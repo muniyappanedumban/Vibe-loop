@@ -85,6 +85,8 @@ import { watchConv } from '../useChat';
 import { keepPlace } from '../../lib/chatSync';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
 import { useCovered, withVault } from '../../components/VaultGate';
+import { VoiceTranscript, MsgTranslate, openChatFile } from '../MsgExtras';
+import { okToUploadNow } from '../../lib/netWarn';
 import { useShown, useVault, useVaultForCounts, useVaultIds, vaultNow } from '../vault';
 import { quietKeyboard } from '../../lib/quietKeyboard';
 import { shownChat } from '../../lib/vaultRules';
@@ -109,11 +111,11 @@ export function SignInNeeded({ navigation }: any) {
   );
 }
 
-const FOLDERS = [['all', 'All'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ['groups', 'Groups'], ['requests', 'Requests']] as const;
+const FOLDERS = [['all', 'All'], ['unread', 'Unread'], ['pinnedf', 'Pinned'], ['mutedf', 'Muted'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ['groups', 'Groups'], ['requests', 'Requests']] as const;
 const NOTE_RING = 48 * 0.36 + 4.5;   // the note picture's own corner (CAvatar) plus the ring around it, so it fits in every design
 export function ChatList({ navigation }: any) {
   const sideRoom = useSideRoom();
-  const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const myLists = useChatLists(x => x.lists); const [addingList, setAddingList] = useState<string | null>(null); useEffect(() => { useChatLists.getState().load(); }, []); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false);
+  const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const [sortBy, setSortBy] = useState<'recent' | 'unread' | 'name'>('recent'); const myLists = useChatLists(x => x.lists); const [addingList, setAddingList] = useState<string | null>(null); useEffect(() => { useChatLists.getState().load(); }, []); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false);
   const shown = useShown(); const vaultIds = useVaultForCounts() ?? []; const vaultOn = useFeature('hiddenVault'); const [menu, setMenu] = useState<Conv | null>(null); const { toast: vToast, show: vShow } = useCToast();
   // one-time migration: chats archived locally (old useChatPrefs) move to the server-side archive
   useEffect(() => { if (!online() || !prefs.archived.length || !st.convs.length) return; const ids = prefs.archived.filter(id => st.convs.some(c => c.id === id && !c.archived)); useChatPrefs.setState({ archived: [] }); ids.forEach(id => chat.archive(id, true).catch(() => {})); }, [st.convs.length]);
@@ -121,8 +123,8 @@ export function ChatList({ navigation }: any) {
   const archived = st.convs.filter(c => c.archived && shown(c.id));
   const smart = smartOn(useConfig(c => c.cfg.features) as any, prefs.smartFolders);   // audit-A H11 (OFF by default)
   const auto = smart ? autoFolders(st.convs.filter(c => shown(c.id)), prefs.noSort) : {};
-  const list = st.convs.filter(c => shown(c.id)).filter(c => (showArch ? !!c.archived : !c.archived) && (f === 'requests' ? c.request : !c.request) && (showArch || f === 'all' || f === 'requests' || (isSmart(f) ? inSmart(c, f, prefs.unread.includes(c.id)) : c.folder === f || auto[c.id] === f) || (f === 'groups' && c.group)))
-    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (b.last?.at ?? 0) - (a.last?.at ?? 0));
+  const list = st.convs.filter(c => shown(c.id)).filter(c => (showArch ? !!c.archived : !c.archived) && (f === 'requests' ? c.request : !c.request) && (showArch || f === 'all' || f === 'requests' || (isSmart(f) ? inSmart(c, f, prefs.unread.includes(c.id)) : c.folder === f || auto[c.id] === f) || (f === 'groups' && c.group) || (f === 'unread' && (c.unread > 0 || prefs.unread.includes(c.id))) || (f === 'pinnedf' && c.pinned) || (f === 'mutedf' && c.muted)))
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (sortBy === 'name' ? a.title.localeCompare(b.title) : sortBy === 'unread' ? b.unread - a.unread : 0) || (b.last?.at ?? 0) - (a.last?.at ?? 0));
   const reqs = st.convs.filter(c => c.request).length; const look = chatRowLook(design(), isDark('chat'));   // R110: how rows are drawn; the list above decides which
   return (
     <View style={{ flex: 1 }}>
@@ -152,7 +154,7 @@ export function ChatList({ navigation }: any) {
             </ScrollView>);
         })()}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginBottom: S.md }}>
-          {FOLDERS.map(([k, l]) => <Ev key={k} motionKey="hush.folders_tabs" kind="pop" when={f === k} trigger={f}><Ev motionKey="hush.requests" kind="pop" when={k === 'requests' && reqs > 0} trigger={reqs}><CChip label={tr(`chat.folder.${k}`, l)} icon={k === 'requests' ? 'shield' : 'folder'} active={f === k} count={k === 'requests' ? reqs : undefined} onPress={() => setF(k)} /></Ev></Ev>)}
+          {FOLDERS.filter(([k]) => !smart || (k !== 'unread' && k !== 'mutedf')).map(([k, l]) => <Ev key={k} motionKey="hush.folders_tabs" kind="pop" when={f === k} trigger={f}><Ev motionKey="hush.requests" kind="pop" when={k === 'requests' && reqs > 0} trigger={reqs}><CChip label={tr(`chat.folder.${k}`, l)} icon={k === 'requests' ? 'shield' : 'folder'} active={f === k} count={k === 'requests' ? reqs : undefined} onPress={() => setF(k)} /></Ev></Ev>)}
           {smart ? SMART.map(([k, l]) => <CChip key={k} label={k === 's_unread' ? $t("app.chat.screens.Chats.smart_unread", "Unread") : $t("app.chat.screens.Chats.smart_muted", "Muted")} icon={k === 's_unread' ? 'chats' : 'mute'} active={f === k} onPress={() => setF(k)} />) : null}
           {myLists.map(l => <CChip key={l.id} label={l.name} icon="folder" active={f === l.id} onPress={() => setF(l.id)} />)}
           <CChip icon="switch" label={`Sort: ${sortBy === 'recent' ? 'recent' : sortBy === 'unread' ? 'unread first' : 'A–Z'}`} onPress={() => setSortBy(sortBy === 'recent' ? 'unread' : sortBy === 'unread' ? 'name' : 'recent')} />
@@ -173,7 +175,7 @@ export function ChatList({ navigation }: any) {
       {menu ? <View style={[s.sheet, { bottom: 110 }]}>
         <Text style={[ct.h3, { marginBottom: S.sm }]} numberOfLines={1}>{menu.title}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
-          <CChip icon="folder" label={menu.archived ? 'Unarchive' : 'Archive'} onPress={() => { const { id, archived: was } = menu; setMenu(null); chat.archive(id, !was).then(() => vShow(was ? 'Chat moved back to your list' : 'Chat archived')).catch(e => vShow(e?.message ?? 'Couldn’t change the chat', true)); }} />
+          <CChip icon="folder" label={menu.archived ? 'Unarchive' : 'Archive'} onPress={() => { const { id, archived: was } = menu; setMenu(null); chat.archive(id, !was).then(() => vShow(was ? 'Chat moved back to your list' : 'Chat archived', false, () => { chat.archive(id, !!was).catch(e => vShow(e?.message ?? 'Couldn’t change the chat', true)); })).catch(e => vShow(e?.message ?? 'Couldn’t change the chat', true)); }} />
           {vaultOn ? <CChip icon="ghost" label={$t("app.chat.screens.Chats.move_to_vault", "Move to Vault")} onPress={() => { const id = menu.id; setMenu(null); useVault.getState().hide(id).then(() => vShow('Moved to your Hidden Vault')).catch(e => { vShow(e?.message ?? 'Couldn’t move the chat', true); if (!useVault.getState().open) navigation.navigate('HushVault'); }); }} /> : null}
           <CChip icon="close" label={$t("app.chat.screens.Chats.cancel", "Cancel")} onPress={() => setMenu(null)} />
         </View></View> : null}
@@ -254,8 +256,6 @@ function ChatRoomScreen({ navigation, route }: any) {
   const pull = () => { if (more) return loadOlder(); setOlderBusy(true); setOlderErr(false); chat.resync(id).then(() => chat.markRead(id)).catch(() => setOlderErr(true)).finally(() => setOlderBusy(false)); };
   const onScroll = (e: any) => { const n = e.nativeEvent; pos.y = n.contentOffset.y; pos.view = n.layoutMeasurement.height; pos.atEnd = n.contentSize.height - pos.y - pos.view < 120; const far = n.contentSize.height - pos.y - pos.view > pos.view; setJump(j => (j === far ? j : far)); if (pos.drag && pos.y < 80) { pos.drag = false; loadOlder(); } };
   const onSize = (_: number, h: number) => { if (pos.hold != null) { const y = keepPlace(pos.y, pos.hold, h); pos.hold = null; scroll.current?.scrollTo({ y, animated: false }); } else if (pos.atEnd) scroll.current?.scrollToEnd({ animated: false }); pos.h = h; };
-  const sealedOn = useConfig(st => (st.cfg.features as any)?.sealed === true);   // hooks before any early return
-  const [newDev, setNewDev] = useState<{ devices: { userId: string; deviceId: string; name?: string; key?: string }[]; text: string; meta: any } | null>(null);
   const myKey = useMyKey(!!e2eeOn);
   // R23 Sealed v3 (Megolm, audited engine): admin `sealed` (+ `sealedGroups` for groups), a sealed conversation, and an engine that runs here.
   const sealedOn = useConfig(x => x.cfg.features.sealed === true); const sealedGroupsOn = useConfig(x => (x.cfg.features as any).sealedGroups === true);
@@ -306,6 +306,7 @@ function ChatRoomScreen({ navigation, route }: any) {
     // V7 media: pick up to 10 photos/videos at once; each is its own message (caption on the first), uploads queue in order
     const list = await pickMany(source, cropFirst ? { allow: 'images', max: 1, aspect: [4, 3] } : { allow, max: source === 'gallery' ? 10 : 1 }); if (!list.length) return;  // curated #075: crop/rotate in the system editor first
     await mayGoPlain(c, 'photo');   // one question for the whole pick
+    if (!(await okToUploadNow(list.reduce((n, f) => n + (f.size ?? 0), 0), 'hush'))) return;   // big, and on mobile data
     for (let i = 0; i < list.length; i++) { const f = list[i]; await chat.send(id, { text: i === 0 ? txt.trim() : '', kind: 'file', replyTo: i === 0 ? reply?.id : undefined, ...(expSec ? { expireAfterSec: expSec } : {}) }, { uri: f.uri, name: f.name, mime: f.mime, size: f.size }, true); }
     const one = list.length === 1 ? (list[0].kind === 'video' ? 'Video' : 'Photo') : `${list.length} items`;
     setTxt(''); setReply(null); show(netOn ? `${one} uploading — keep chatting` : 'Saved offline — sends when you reconnect');
@@ -484,24 +485,13 @@ function ChatRoomScreen({ navigation, route }: any) {
           </View>)}</View> : null}
         <View style={s.composer}>
           <Pressable accessibilityRole="button" onPress={() => setAttach(!attach)} style={s.round} accessibilityLabel={$t("app.chat.screens.Chats.attach", "Attach")}><ChatIcon name="plus" size={20} color={CC.ink} /></Pressable>
+          {txt.length > 3500 ? <Text style={{ position: 'absolute', right: 70, top: -18, fontSize: 11, fontWeight: '700', color: txt.length > 4000 ? CC.coral : CC.inkSoft }} accessibilityLiveRegion="polite">{4000 - txt.length} left</Text> : null}
           {mode !== 'poll' ? <TextInput {...quietKeys} value={txt} onChangeText={onType} keyboardAppearance={keyboardLook('chat')} placeholder={voice.on ? 'Recording… release to send' : c.request && msgs.some(m => m.from === 'me') ? 'Waiting for them to accept…' : 'Message'} placeholderTextColor="#94A9AD" style={[s.input, { fontSize: 15 * fs }]} multiline={!hp.enterToSend} returnKeyType={hp.enterToSend ? 'send' : 'default'} blurOnSubmit={false} onSubmitEditing={hp.enterToSend ? () => { if (txt.trim()) send(); } : undefined} accessibilityLabel={$t("app.chat.screens.Chats.message", "Message")} /> : <View style={{ flex: 1 }} />}
           {copyOn && !txt ? <Pressable accessibilityRole="button" onPress={() => Clipboard.getStringAsync().then(t => t && setTxt(t.slice(0, 4000)))} style={s.round} accessibilityLabel={$t("app.chat.screens.Chats.paste", "Paste")}><ChatIcon name="clip" size={18} color={CC.ink} /></Pressable> : null}
           {polishOn && txt.trim().length > 3 ? <Pressable accessibilityRole="button" onPress={() => { const p = polish(txt); if (!p.changes) show('Looks good already'); else { setTxt(p.text); show(`Polished · ${p.changes} fix${p.changes > 1 ? 'es' : ''}`); } }} style={s.round} accessibilityLabel={$t("app.chat.screens.Chats.quick_polish", "Quick Polish")}><ChatIcon name="spark" size={18} color={CC.teal} /></Pressable> : null}
           <Pressable onPress={txt.trim() || mode === 'poll' || !voiceOn ? send : () => show('Hold to record a voice note')} onLongPress={!txt.trim() && mode !== 'poll' && voiceOn && Platform.OS !== 'web' ? () => { if (!sealed || voiceOk.current) { voiceTold.current = voiceOk.current; voiceOk.current = false; return voice.start(); } run(async () => { await mayGoPlain(c, 'voice'); voiceOk.current = true; clearTimeout(voiceEnds.current); voiceEnds.current = setTimeout(() => { voiceOk.current = false; }, 60_000); show('Hold again to record'); }); } : undefined} onPressOut={() => voice.stop(true)} delayLongPress={250} accessibilityLabel={txt.trim() ? 'Send' : 'Send or hold for voice note'} accessibilityRole="button"><LinearGradient colors={voice.on ? ['#E5484D', '#E5484D'] as any : theme} style={s.send}><Mo motionKey="hush.r72_hush_messages_send_button_morph" trigger={!!txt.trim()}><ChatIcon name={txt.trim() || mode === 'poll' ? 'send' : 'mic'} size={20} color="#fff" fill="rgba(255,255,255,.3)" /></Mo></LinearGradient></Pressable>
         </View>
       </View>
-      {newDev ? <View style={{ position: 'absolute', left: 12, right: 12, bottom: 90, backgroundColor: CC.surface, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: CC.line }} accessibilityViewIsModal>
-        <Text style={[ct.h3, { marginBottom: S.xs }]}>New device in this chat</Text>
-        <Text style={[ct.small, { marginBottom: S.sm }]}>Your message wasn't sent. Approve only devices you expect — if unsure, ask them in person and compare the code.</Text>
-        {newDev.devices.map(d => { const who = c.members.find(m => `@${m.id}:vibeloop` === d.userId)?.name ?? d.userId;
-          const fp = (d.key ?? '').replace(/[^A-Za-z0-9]/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim() || 'no key shown';
-          return <View key={d.userId + d.deviceId} style={{ marginBottom: S.sm }}><Text style={{ color: CC.ink, fontWeight: '700' }}>{who} · {d.name || d.deviceId}</Text><Text style={[ct.small, { fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }]}>{fp}</Text>
-            <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.xs }}>
-              <CBtn small title="Approve" onPress={() => run(async () => { const S = require('../sealed/machine'); await S.decideDevice(d.userId, d.deviceId, true); const rest = newDev.devices.filter(x => x !== d); if (rest.length) setNewDev({ ...newDev, devices: rest }); else { const n = newDev; setNewDev(null); await sendText(n.text, n.meta); setTxt(''); } })} />
-              <CBtn small kind="coral" title="Block" onPress={() => run(async () => { const S = require('../sealed/machine'); await S.decideDevice(d.userId, d.deviceId, false); const rest = newDev.devices.filter(x => x !== d); if (rest.length) setNewDev({ ...newDev, devices: rest }); else { const n = newDev; setNewDev(null); await sendText(n.text, n.meta); setTxt(''); } }, 'Blocked — that device won\'t get your messages')} />
-            </View></View>; })}
-        <CBtn small kind="ghost" title="Not now" onPress={() => setNewDev(null)} />
-      </View> : null}
       {shield ? <Fx on={moBlock} kind="stamp" style={{ position: 'absolute', top: 110, alignSelf: 'center' }}><ChatIcon name="shield" size={34} color={CC.teal} /></Fx> : null}{keyTurn ? <Fx on={moKey} kind="spin" trigger={keyTurn} style={{ position: 'absolute', top: 110, alignSelf: 'center' }}><ChatIcon name="key" size={30} color={CC.coral} /></Fx> : null}{toast}{viewer.viewer}
     </KeyboardAvoidingView>
   );
@@ -565,16 +555,17 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
         <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="clip" size={20} color={me ? '#fff' : CC.teal} /></View>
         <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }} numberOfLines={1}>{msg.attachment?.name ?? msg.text}</Text><Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{msg.attachment ? `${((msg.attachment.size ?? 0) / 1048576).toFixed(1)} MB` : ''}{msg.failed ? ` · ${msg.failed}` : msg.pending ? ' · uploading' : ' · tap to open'}</Text></View>
       </Pressable>)
-    : msg.kind === 'voice' && msg.attachment?.url && !msg.pending ? <VoicePlayer uri={msg.attachment.url.startsWith('/') ? useSession.getState().apiUrl + msg.attachment.url : msg.attachment.url} me={me} durationSec={msg.durationSec ?? undefined} />
+    : msg.kind === 'voice' && msg.attachment?.url && !msg.pending ? <View><VoicePlayer uri={msg.attachment.url.startsWith('/') ? useSession.getState().apiUrl + msg.attachment.url : msg.attachment.url} me={me} durationSec={msg.durationSec ?? undefined} /><VoiceTranscript msgId={msg.id} me={me} /></View>
     : msg.kind === 'voice' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>Voice note{msg.failed ? ` · ${msg.failed}` : msg.pending ? ' · sending…' : ''}</Text>
     : msg.kind === 'snap' ? (
       <Pressable accessibilityRole="button" onPress={me ? undefined : onSnap} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }} accessibilityLabel={$t("app.chat.screens.Chats.open_zap", "Open Zap")}><View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: msg.opened ? 'transparent' : (me ? '#fff' : '#E5484D'), borderWidth: 2, borderColor: me ? '#fff' : '#E5484D' }} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.pending ? 'Zap · sending' : msg.opened ? 'Zap opened' : me ? 'Zap delivered' : 'Tap to view Zap'}</Text></Pressable>)
     : msg.kind === 'call' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
-    : msg.enc ? <View>{hasLock(msg.enc, msg.plain) ? <Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>END-TO-END</Text> : null}{parseSticker(said) ? <ToneMoji id={parseSticker(said)!.id} size={84} /> : parseCustom(said) ? <StickerView s={parseCustom(said)!} /> : parseToken(said) ? <TokenCard tk={parseToken(said)!} me={me} onOpenId={onId} /> : <RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} />}</View>
+    : msg.enc ? <View>{hasLock(msg.enc, msg.plain) ? <Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>END-TO-END</Text> : null}{parseSticker(said) ? <ToneMoji id={parseSticker(said)!.id} size={84} /> : parseCustom(said) ? <StickerView s={parseCustom(said)!} /> : parseToken(said) ? <TokenCard tk={parseToken(said)!} me={me} onOpenId={onId} /> : <RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} />}{!me && msg.plain && hasLock(msg.enc, msg.plain) && !parseSticker(said) && !parseCustom(said) && !parseToken(said) ? <MsgTranslate text={msg.plain} e2ee /> : null}</View>
     : msg.kind === 'ping' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
     : parseSticker(msg.text) ? <ToneMoji id={parseSticker(msg.text)!.id} size={84} />
     : parseCustom(said) ? <StickerView s={parseCustom(said)!} />
     : parseToken(msg.text) ? <><TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />{dateOf(msg.text) ? <AddToPlans msg={msg} {...dateOf(msg.text)!} /> : null}</>
+    : !me && msg.kind === 'text' ? <View><RichText text={msg.text} me={me} onMention={onId} scale={fs} /><MsgTranslate text={msg.text} /></View>
     : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
   const ownControls = hasOwnControls(msg, pressableWords(said)) || !!parseToken(said);
   const reacts = msg.reactions.reduce<Record<number, number>>((a, r) => ((a[r.moji] = (a[r.moji] || 0) + 1), a), {});

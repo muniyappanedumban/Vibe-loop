@@ -4,7 +4,7 @@ import React, { useState } from 'react';
 import { Text, Pressable, Alert, Linking, View, Platform } from 'react-native';
 import { CC } from './theme';
 import { call, useSession } from '../lib/api';
-import { useConfig } from '../lib/config';
+import { useConfig, useShownLang } from '../lib/config';
 
 const tone = (me: boolean) => (me ? 'rgba(255,255,255,.85)' : CC.teal);
 
@@ -22,7 +22,7 @@ export function VoiceTranscript({ msgId, me }: { msgId: string; me: boolean }) {
 /** 087: translate one incoming message in place; the original stays one tap away. End-to-end encrypted texts are only
  *  sent after the person agrees, because translating means our server sees that message. */
 export function MsgTranslate({ text, e2ee }: { text: string; e2ee?: boolean }) {
-  const on = useConfig(s => s.cfg.features?.translation === true); const lang = useConfig(s => s.cfg.resolvedFor?.lang ?? 'en');
+  const on = useConfig(s => s.cfg.features?.translation === true); const lang = useShownLang();
   const [out, setOut] = useState<string | null>(null); const [show, setShow] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   if (!on || !text?.trim() || text.length > 5000) return null;
   const go = () => {
@@ -46,7 +46,7 @@ export function openChatFile(att: { url: string; name?: string; size?: number; m
   const url = att.url.startsWith('/') ? useSession.getState().apiUrl + att.url : att.url;
   const name = att.name ?? 'file'; const mb = (att.size ?? 0) / 1048576;
   const lines = [`${name}`, `${att.mime || 'unknown type'} · ${mb >= 1 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round((att.size ?? 0) / 1024)) + ' KB'}`];
-  if (!fromMe && RISKY.test(name)) lines.push('\n⚠️ This kind of file can install apps or run code. Only open it if you trust the sender and expected it. VibeLoop will never ask you to install an app from a chat.');
+  if (!fromMe && RISKY.test(name)) lines.push('\nThis kind of file can install apps or run code. Only open it if you trust the sender and expected it. VibeLoop will never ask you to install an app from a chat.');
   else if (!fromMe && ARCHIVE.test(name)) lines.push('\nThis is a compressed folder. Files inside it were not checked by VibeLoop.');
   if (mb > 50) lines.push(`\nThis is a large download (${mb.toFixed(0)} MB). Use Wi-Fi if you can.`);
   if (Platform.OS === 'web') { if ((globalThis as any).confirm?.(lines.join('\n'))) Linking.openURL(url).catch(() => {}); return; }

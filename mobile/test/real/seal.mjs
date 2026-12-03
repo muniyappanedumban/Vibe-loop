@@ -50,4 +50,11 @@ for (const [n, f] of [['send', () => chat.send('sealed', { text: '', kind: 'cont
     await api.activateAccount('A'); useChat.setState({ convs: [conv('sealed', true), conv('normal', false)], msgs: { sealed: [{ id: 'o', text: 'old', from: 'me' }], normal: [{ id: 'p', kind: 'file', text: '', from: 'me' }] } }); sent.length = 0; let was = 0;
     asker.ask = async () => { was++; await api.activateAccount('B'); return true; }; await assert.rejects(f(), /Not sent/); asker.ask = ask; await wait(20);
     assert.equal(was, 1); assert.deepEqual(sent.filter(x => /\/(messages|forward|share|reply)/.test(x[1])), []); assert.equal(useOutbox.getState().items.length, 0); });
+const { mayGoPlain, dmWith } = await import(at('chat/sealGate.ts')); await api.activateAccount('A');
+const strict = on => useConfig.setState(s => ({ cfg: { ...s.cfg, features: { ...s.cfg.features, sealed: on } } }));
+await t('Sealed ON: a photo, a voice note, words, a share and a Blink reply are refused in every chat, without a question', async () => {
+  answer = true; strict(true); try { for (const to of ['sealed', 'normal', 'group']) for (const f of [() => chat.send(to, { text: 'c', kind: 'file' }, { uri: 'x', name: 'n', mime: 'image/jpeg', size: 1 }), () => chat.send(to, { text: '', kind: 'voice' }, { uri: 'x', name: 'n', mime: 'audio/m4a', size: 1 }, true),
+    () => chat.send(to, { text: 'hi' }), () => chat.share(to, 'post', 'x'), () => mayGoPlain(dmWith(useChat.getState().convs, 'p'), 'share')]) await assert.rejects(f(), /wasn't sent/);
+    await assert.rejects(chat.replyStatus('s', 'hi', 'p'), /wasn't sent/); assert.equal(asked, 0); assert.equal(out(), 0); assert.deepEqual(posts(), []);
+    enqueue({ id: 'old', kind: 'msg', path: '/conv/normal/messages', body: { id: 'old', kind: 'text', text: 'waited' }, label: 'm' }); await wait(50); assert.deepEqual(posts(), []); } finally { strict(false); } });
 console.log(bad ? `${bad} bad` : 'all good'); process.exit(bad ? 1 : 0);
