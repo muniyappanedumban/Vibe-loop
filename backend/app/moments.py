@@ -49,9 +49,10 @@ def moment_ref(db: Session, show_sec: int | None, replay: str | None) -> dict:
     if rp not in c["replays"]: raise HTTPException(400, "That replay option is turned off")
     return {"type": "moment", "showSec": sec, "replay": rp}
 
+_Sticker, _MOST = layers.Sticker, layers.BLINK_MAX   # in the class below `layers` is the field
 class SnapLook(BaseModel):
     """R150 (features.snapLooks, off): the lens, words, drawings and town over a Zap. Kept with the message, given out only when it is opened."""
-    lens: str | None = Field(default=None, pattern=r"^[a-z]{1,20}$"); layers: list[layers.Sticker] = Field(default_factory=list, max_length=layers.BLINK_MAX)
+    lens: str | None = Field(default=None, pattern=r"^[a-z]{1,20}$"); layers: list[_Sticker] = Field(default_factory=list, max_length=_MOST)
     def words(self) -> str: return layers.words([s.model_dump() for s in self.layers])
 
 def snap_look(db: Session, u: M.User, look: SnapLook | None) -> dict:
