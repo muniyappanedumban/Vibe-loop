@@ -6,7 +6,11 @@ from urllib.parse import urlsplit
 from sqlalchemy.orm import Session
 
 IN_APP = re.compile(r"^vibeloop://open/([A-Za-z][A-Za-z0-9]{0,40})(\?[\w\-.%=&]*)?$")
-NEVER = frozenset({"Call", "GroupCall", "SignIn", "AccountRecovery", "TwoFactor", "Devices", "DeleteAccount", "Payout", "PayoutDetails", "GuardianConsent"})
+# With OPEN, every name of SENSITIVE in mobile/src/lib/quietRules.ts (tests/test_safe_links.py compares them), so a new one has to be decided here.
+NEVER = frozenset({"Call", "GroupCall", "CallLinkOpen", "LiveCamera", "SnapView", "SignIn", "Onboarding", "AccountRecovery", "GuardianConsent",
+                   "TwoFactor", "Devices", "DeviceCode", "DeviceApprovals", "DeleteAccount", "DeactivateAccount", "ChangeEmail", "ChangePassword", "ChangeHandle", "AddPhone",
+                   "ChatSecurity", "HushSecurity", "HushVault", "ChatBackup", "Payments", "PaymentResult", "Payout", "PayoutDetails"})
+OPEN = frozenset({"SecurityCenter", "AccountStanding", "Consents", "LiveRoom", "WatchParty", "Stash", "ProductView", "BackstagePass", "Props", "BusinessBilling", "BoostCreate", "RefundRequests"})
 
 def problem(link: str | None, blocked: list[str] = ()) -> str | None:
     """None: allowed. Otherwise why not."""
@@ -19,6 +23,7 @@ def problem(link: str | None, blocked: list[str] = ()) -> str | None:
     if port not in (None, 443): return "Use the normal https port"
     try: ipaddress.ip_address(host); return "Use a domain name, not an IP address"
     except ValueError: pass
+    if re.fullmatch(r"\d+|0x[0-9a-f]*", host.rsplit(".", 1)[-1]): return "Use a domain name, not an IP address"      # 127.1 and 0x7f.0.0.1 are addresses to a browser
     if "." not in host: return "Use a full domain name"
     if any(p.startswith("xn--") for p in host.split(".")) or not host.isascii(): return "This domain can look like another one"
     if any(host == d or host.endswith("." + d) for d in blocked): return f"{host} is on the staff link blocklist"

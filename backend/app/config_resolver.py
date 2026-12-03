@@ -571,7 +571,7 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
     for k, v in override.items():
         if k not in TOP_KEYS: return f"Unknown config key: {k}"
         if not isinstance(v, TOP_KEYS[k]): return f"{k} has the wrong type"
-    if isinstance(bn := override.get("banner"), dict) and (l := bn.get("link")):
+    if isinstance(bn := override.get("banner"), dict) and (l := bn.get("link")) and l != (((existing or {}).get(key) or {}).get("banner") or {}).get("link"):      # an older one stops no other change
         from .safe_links import problem
         if p := problem(l if isinstance(l, str) else "x"): return f"banner.link: {p}"
     if key.startswith("lang:"):
