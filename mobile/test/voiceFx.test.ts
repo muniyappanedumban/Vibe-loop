@@ -16,5 +16,6 @@ test('a chosen voice is never dropped quietly', () => {
   assert.equal(voiceOf({ voice: 'off' }), null); assert.equal(voiceStop({}, { ...ok, mode: 'story' }), null); assert.equal(voiceStop(e, ok), null);
   assert.equal(voiceStop(e, { ...ok, mode: 'story' }), 'blink'); assert.equal(voiceStop(e, { ...ok, items: 2 }), 'one'); assert.equal(voiceStop(e, { ...ok, collab: '@riya' }), 'collab');
   const s = read('../src/screens/Studio.tsx'); assert.match(s, /if \(stop\) return show\(stopText\(stop\)/); assert.match(s, /v\.voice \? \{ voice: v\.voice \}/);      // another file keeps the choice
+  assert.match(s, /voice: voiceOf\(b\)/); assert.match(s, /voiceOf\(vEdit\) \? \{ voice/);      // and so does a saved draft
 });
 test('strictly OFF', () => assert.match(read('../src/components/VoiceFx.tsx'), /voiceEffects === true/));

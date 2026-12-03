@@ -102,7 +102,7 @@ function PostDetailScreen({ navigation, route }: any) {
   const cut = React.useMemo(() => (moments && !whole && p && (p as any).mediaKind === 'video' && !(p as any).edit?.duetOf ? momentTrim((p as any).edit, mt, mEnd) : null), [moments, whole, p, mt, mEnd]);
   const shownPost = React.useMemo(() => (cut && p ? ({ ...p, edit: { ...((p as any).edit ?? {}), ...cut, own: { trimStart: (p as any).edit?.trimStart ?? 0, trimEnd: (p as any).edit?.trimEnd ?? 0 } } } as Post) : p), [cut, p]);
   return (
-    <Screen>
+    <View style={{ flex: 1 }}><Screen>
       {w.view}
       <Header title={$t("app.screens.PostMedia.drop", "Drop")} right={focus.offered ? <Btn small kind={focus.on ? 'prism' : 'ghost'} title={focus.on ? $t("app.screens.PostMedia.focus_on", "Focus on") : $t("app.screens.PostMedia.focus", "Focus")} onPress={focus.toggle} /> : undefined} />
       {busy ? <SkeletonCard /> :
@@ -116,8 +116,7 @@ function PostDetailScreen({ navigation, route }: any) {
           <MomentCard p={p} />
           {p.scheduled ? null : <RelatedPosts id={p.id} navigation={navigation} />}
         </>) : null}
-      {toast}
-    </Screen>
+    </Screen>{toast}</View>
   );
 }
 
