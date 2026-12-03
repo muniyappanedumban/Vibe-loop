@@ -13,7 +13,8 @@ import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
 import { useReduceMotion, Celebrate, Fx, useMotion } from '../../lib/motion';
 import { DUR } from '../../theme/motionTokens';
-import { useGameMatch, matchLine } from '../../lib/gameMatch';
+import { useMatch } from '../../lib/useMatch';
+import { matchLine } from '../../lib/phoneGames';
 import { delivery, play, matchNew, record, ballNo, overs, OVERS, WICKETS, type Ball, type Shot, type Match } from '../../lib/games16/cricket';
 
 const BOUNCE: Record<Ball['length'], number> = { full: 0.86, good: 0.72, short: 0.55 };
@@ -21,10 +22,11 @@ const LINE_X: Record<Ball['line'], number> = { leg: -0.09, middle: 0, off: 0.07,
 const RUNUP = DUR.long;   // the bowler's run-up before release
 
 /** route.params.gameId = a game with somebody on another phone (the server judges every ball). */
-export function GameCricket({ route }: any = {}) {
-  const matchId: string | undefined = route?.params?.gameId; const other: string = route?.params?.other || 'Opponent'; const match = useGameMatch(matchId); const myId = useSession(x => x.activeId);
+export function GameCricket({ route, navigation }: any = {}) {
+  const matchId: string | undefined = route?.params?.gameId; const other: string = route?.params?.other || 'Opponent'; const myId = useSession(x => x.activeId);
+  const match = useMatch<any>(matchId, navigation); const st = match.g?.state?.players ? match.g.state : null; const result = st?.result; const myTurn = match.g?.status === 'open' && !!st && st.turn === myId && !match.busy;
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_cricket === true);
-  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const mine = (me as any)?.name || 'You'; const names = matchId ? (match.seat === 1 ? [other, mine] : [mine, other]) : [mine, 'Friend'];
+  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const mine = (me as any)?.name || 'You'; const names = matchId ? (st?.players[1] === myId ? [other, mine] : [mine, other]) : [mine, 'Friend'];
   const { width } = useWindowDimensions(); const W = Math.min(width - 32, 420), H = Math.round(W * 1.15);
   const [m, setM] = useState<Match>(matchNew); const [phase, setPhase] = useState<'ready' | 'runup' | 'ball' | 'shot'>('ready'); const [t, setT] = useState(0);
   const [shot, setShot] = useState<Shot | null>(null); const [party, setParty] = useState(false);
@@ -38,12 +40,12 @@ export function GameCricket({ route }: any = {}) {
     if (phase === 'shot' && t >= (rm ? 0 : DUR.longer)) { setT(0); setPhase('ready'); }
   }, [t, phase]);
   // The other person's ball arrives from the server and plays here; my own has already played, so it is only confirmed.
-  const st = match.g?.state; const result = st?.result; const seen = useRef<number | null>(null);
+  const seen = useRef<number | null>(null);
   useEffect(() => { if (!matchId || !Array.isArray(st?.inn)) return; const n: Match = { inn: st.inn, batting: st.batting, over: !!result, winner: result?.winner ? (st.players.indexOf(result.winner) as 0 | 1) : null, tie: !!result?.draw };
     const count = n.inn[0].balls + n.inn[1].balls; setM(n);
     if (seen.current != null && count > seen.current) { const log = n.inn[n.inn[1].balls ? 1 : 0].log; setShot(log[log.length - 1]); setT(0); setPhase('shot'); }
     seen.current = count; if (result?.winner && result.winner === myId) setParty(true); }, [match.g?.version]);
-  const canBat = !matchId || match.myTurn;
+  const canBat = !matchId || myTurn;
   const moBowl = useMotion('glow.game_cricket_bowl'); const moHit = useMotion('glow.game_cricket_hit'); const moBoundary = useMotion('glow.game_cricket_four_six'); const moWicket = useMotion('glow.game_cricket_wicket'); const moOver = useMotion('glow.game_cricket_over_done'); const moWin = useMotion('glow.game_cricket_win');   // R124 game motions (games area, OFF), hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Cricket.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   function finish(s: Shot) {
@@ -64,7 +66,7 @@ export function GameCricket({ route }: any = {}) {
     : shot.out ? (shot.how === 'caught' ? 'Edged and caught behind!' : shot.how === 'lbw' ? 'Plumb in front: LBW!' : 'Bowled him!') : shot.kind === 'six' ? 'SIX!' : shot.kind === 'four' ? 'FOUR!' : shot.kind === 'dot' ? 'Left alone. Dot ball.' : `${shot.runs} run${shot.runs === 1 ? '' : 's'}`;
   const fly = phase === 'shot' && shot && !shot.out && shot.runs >= 4 && !rm ? Math.min(1, t / DUR.longer) : 0;
   return <Screen><View testID="game-cricket">
-    {matchId ? <Text style={[T.small, { marginBottom: S.sm }]} accessibilityLiveRegion="polite">{match.msg ?? (!match.g ? $t("app.screens.games16.match.loading", "Loading…") : matchLine({ status: match.g.status, waiting: !match.ready, mine: match.myTurn, result: !!result, winner: result?.winner, draw: result?.draw, me: myId }, other))}</Text> : null}
+    {matchId ? <Text style={[T.small, { marginBottom: S.sm }]} accessibilityLiveRegion="polite">{match.msg ?? matchLine(match.g, myTurn, myId, other)}</Text> : null}
     {matchId && match.msg ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={match.load} /> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{names.map((n, i) => { const I = m.inn[i]; return <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: m.batting === i && !m.over ? 2 : 1, borderColor: m.batting === i && !m.over ? '#3E63DD' : C.line, backgroundColor: m.batting === i && !m.over ? '#E8EEFD' : C.surface }}>
       <Text accessibilityLabel={m.batting === i && !m.over ? `${n}, batting` : n} numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}{m.batting === i && !m.over ? <> <Icon name="play" size={13} color="#3E63DD" /></> : null}</Text><Text style={{ fontWeight: '800', fontSize: 18, color: C.ink }}>{I.runs}/{I.wkts}</Text><Text style={T.small}>{overs(I.balls)} {$t("app.screens.games16.Cricket.of", "of")} {OVERS} {$t("app.screens.games16.Cricket.overs", "overs")}</Text></View>; })}</View>

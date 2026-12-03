@@ -10,21 +10,28 @@ import { call, useSession } from '../../lib/api';
 import { onEvent } from '../../lib/realtime';
 import { useConfig } from '../../lib/config';
 import { gamesOn } from '../../lib/games';
+import { PHONE_SCREEN } from '../../lib/phoneGames';
 import { GAME_NAMES, MAX_OPEN, STALE, validMove, myTurn, waitingForPlayers, minPlayers, type ChatGame } from '../../lib/chatGames';
 
 function ChatGamesListScreen({ navigation, route }: any) {
   const on = useConfig(x => gamesOn(x.cfg.features)); const cid: string = route?.params?.convId ?? ''; const { toast, show } = useCToast();
   const [games, setGames] = useState<ChatGame[] | null>(null);
+  const [more, setMore] = useState<{ id: string; name: string }[]>([]);   // the bigger games the admin and the person have on
+  useEffect(() => { if (on) call<any[]>('GET', '/games/registry').then(r => setMore((Array.isArray(r) ? r : []).filter(x => x.open && PHONE_SCREEN[x.id]))).catch(() => {}); }, [on]);
   const load = () => call<ChatGame[]>('GET', `/conv/${cid}/games`).then(r => setGames(Array.isArray(r) ? r : (r as any)?.items ?? [])).catch(e => show(e?.message ?? 'Could not load', true));
   useEffect(() => { if (on && cid) { load(); const off = onEvent('game.updated', ev => { if (ev?.convId === cid) load(); }); return () => { off(); }; } }, [on, cid]);
   if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.play_in_this_chat", "Play in this chat")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></CScreen>;
   const open = (games ?? []).filter(g => g.status === 'open');
-  const start = (game: ChatGame['game']) => call<ChatGame>('POST', `/conv/${cid}/games`, { game }).then(g => navigation.navigate('ChatGameRoom', { id: g.id })).catch(e => show(e?.message ?? 'Could not start', true));
+  const go = (g: ChatGame) => (PHONE_SCREEN[g.game] ? navigation.navigate(PHONE_SCREEN[g.game], { gameId: g.id }) : navigation.navigate('ChatGameRoom', { id: g.id }));
+  // Only people who joined can play, so a tap on one of the bigger games takes a free seat first.
+  const enter = (g: ChatGame) => { if (!PHONE_SCREEN[g.game] || g.mine) return go(g); call<ChatGame>('POST', `/games/${g.id}/join`).then(go).catch(e => show(e?.message ?? 'Could not join', true)); };
+  const nameOf = (id: string) => (GAME_NAMES as Record<string, string>)[id] ?? more.find(x => x.id === id)?.name ?? 'Game';
+  const start = (game: string) => call<ChatGame>('POST', `/conv/${cid}/games`, { game }).then(go).catch(e => show(e?.message ?? 'Could not start', true));
   return <View style={{ flex: 1 }}><CScreen><View testID="chat-games">
     <CHeader title={$t("app.chat.screens.ChatGames.play_in_this_chat", "Play in this chat")} sub={$t("app.chat.screens.ChatGames.everyone_plays_on_their_own_phone_games_", "Everyone plays on their own phone. Games end after 24 hours.")} />
-    {open.map(g => <CCard key={g.id} onPress={() => navigation.navigate('ChatGameRoom', { id: g.id })} style={{ marginBottom: 8 }}>
-      <Text style={ct.h3}>{GAME_NAMES[g.game]}</Text><Text style={ct.small}>{g.players.length} {$t("app.chat.screens.ChatGames.playing", "playing")}{g.mine ? '' : ' · tap to join'}</Text></CCard>)}
-    {open.length < MAX_OPEN ? (Object.keys(GAME_NAMES) as ChatGame['game'][]).map(k => <CBtn key={k} small kind="ghost" title={`Start ${GAME_NAMES[k]}`} onPress={() => start(k)} style={{ marginTop: 6 }} />)
+    {open.map(g => <CCard key={g.id} onPress={() => enter(g)} style={{ marginBottom: 8 }}>
+      <Text style={ct.h3}>{nameOf(g.game)}</Text><Text style={ct.small}>{g.players.length} {$t("app.chat.screens.ChatGames.playing", "playing")}{g.mine ? '' : ' · tap to join'}</Text></CCard>)}
+    {open.length < MAX_OPEN ? [...Object.keys(GAME_NAMES), ...more.map(x => x.id)].map(k => <CBtn key={k} small kind="ghost" title={`Start ${nameOf(k)}`} onPress={() => start(k)} style={{ marginTop: 6 }} />)
       : <Text style={ct.small}>{$t("app.chat.screens.ChatGames.this_chat_has", "This chat has")} {MAX_OPEN} {$t("app.chat.screens.ChatGames.games_going_finish_one_to_start_another", "games going. Finish one to start another.")}</Text>}
     <CBtn small kind="ghost" title={$t("app.chat.screens.ChatGames.games_on_this_phone_only", "Games on this phone only")} onPress={() => navigation.navigate('GameConsole')} style={{ marginTop: 12 }} />
   </View></CScreen>{toast}</View>;

@@ -13,16 +13,18 @@ import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
 import { useReduceMotion, Celebrate, Fx, useMotion } from '../../lib/motion';
 import { DUR } from '../../theme/motionTokens';
-import { useGameMatch, matchLine } from '../../lib/gameMatch';
+import { useMatch } from '../../lib/useMatch';
+import { matchLine } from '../../lib/phoneGames';
 import { kick, take, shootoutNew, goals, type Zone, type Kick, type Shootout } from '../../lib/games16/football';
 
 const meter = (t: number, period = 1200) => { const p = ((t % period) + period) % period / period; return p < 0.5 ? p * 2 : 2 - p * 2; };
 
 /** route.params.gameId = a game with somebody on another phone (the server judges every kick). */
-export function GameFootball({ route }: any = {}) {
-  const matchId: string | undefined = route?.params?.gameId; const other: string = route?.params?.other || 'Opponent'; const match = useGameMatch(matchId); const myId = useSession(x => x.activeId);
+export function GameFootball({ route, navigation }: any = {}) {
+  const matchId: string | undefined = route?.params?.gameId; const other: string = route?.params?.other || 'Opponent'; const myId = useSession(x => x.activeId);
+  const match = useMatch<any>(matchId, navigation); const st = match.g?.state?.players ? match.g.state : null; const result = st?.result; const myTurn = match.g?.status === 'open' && !!st && st.turn === myId && !match.busy;
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_football === true);
-  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const mine = (me as any)?.name || 'You'; const names = matchId ? (match.seat === 1 ? [other, mine] : [mine, other]) : [mine, 'Friend'];
+  const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const mine = (me as any)?.name || 'You'; const names = matchId ? (st?.players[1] === myId ? [other, mine] : [mine, other]) : [mine, 'Friend'];
   const { width } = useWindowDimensions(); const W = Math.min(width - 32, 420), H = Math.round(W * 1.05);
   const [s, setS] = useState<Shootout>(shootoutNew); const [aim, setAim] = useState<Zone | null>(null); const [phase, setPhase] = useState<'aim' | 'power' | 'fly' | 'done'>('aim');
   const [t, setT] = useState(0); const [last, setLast] = useState<Kick | null>(null); const [party, setParty] = useState(false);
@@ -32,12 +34,12 @@ export function GameFootball({ route }: any = {}) {
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); }; }, [phase]);
   useEffect(() => { if (phase === 'fly' && t >= DUR.slow) setPhase('done'); if (phase === 'done' && t >= DUR.longer) { setPhase('aim'); setAim(null); } }, [t, phase]);
   // The other person's kick arrives from the server and plays here; my own has already played, so it is only confirmed.
-  const st = match.g?.state; const result = st?.result; const seen = useRef<number | null>(null);
+  const seen = useRef<number | null>(null);
   useEffect(() => { if (!matchId || !Array.isArray(st?.kicks)) return; const n: Shootout = { kicks: st.kicks, turn: st.players?.[0] === st.turn ? 0 : 1, winner: result?.winner ? (st.players.indexOf(result.winner) as 0 | 1) : null };
     const count = n.kicks[0].length + n.kicks[1].length; const by = n.kicks[0].length > n.kicks[1].length ? 0 : 1; setS(n);
     if (seen.current != null && count > seen.current) { setLast(n.kicks[by][n.kicks[by].length - 1]); setPhase(rm ? 'done' : 'fly'); }
     seen.current = count; if (result?.winner && result.winner === myId) setParty(true); }, [match.g?.version]);
-  const canAim = !matchId ? s.winner == null : match.myTurn;
+  const canAim = !matchId ? s.winner == null : myTurn;
   const moShot = useMotion('glow.game_football_shot'); const moGoal = useMotion('glow.game_football_goal'); const moSave = useMotion('glow.game_football_save'); const moWin = useMotion('glow.game_football_win');   // R124 game motions (games area, OFF), hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Football.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
 
@@ -57,7 +59,7 @@ export function GameFootball({ route }: any = {}) {
   const word = phase === 'done' && last ? ({ goal: 'GOAL!', saved: 'Saved!', over: 'Over the bar!', post: 'Off the post!' } as const)[last.result] : '';
   const shooter = s.turn; const dots = (i: 0 | 1) => [...s.kicks[i], ...Array(Math.max(0, 5 - s.kicks[i].length)).fill(null)];
   return <Screen><View testID="game-football">
-    {matchId ? <Text style={[T.small, { marginBottom: S.sm }]} accessibilityLiveRegion="polite">{match.msg ?? (!match.g ? $t("app.screens.games16.match.loading", "Loading…") : matchLine({ status: match.g.status, waiting: !match.ready, mine: match.myTurn, result: !!result, winner: result?.winner, draw: result?.draw, me: myId }, other))}</Text> : null}
+    {matchId ? <Text style={[T.small, { marginBottom: S.sm }]} accessibilityLiveRegion="polite">{match.msg ?? matchLine(match.g, myTurn, myId, other)}</Text> : null}
     {matchId && match.msg ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={match.load} /> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{([0, 1] as const).map(i => <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: shooter === i && s.winner == null ? 2 : 1, borderColor: shooter === i && s.winner == null ? '#30A46C' : C.line, backgroundColor: shooter === i && s.winner == null ? '#E6F6EC' : C.surface }}>
       <Text accessibilityLabel={shooter === i && s.winner == null ? `${names[i]}, shooting` : names[i]} numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{names[i]}{shooter === i && s.winner == null ? <> <Icon name="play" size={13} color="#30A46C" /></> : null}</Text>

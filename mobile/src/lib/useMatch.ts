@@ -17,10 +17,10 @@ export function useMatch<S>(id: string | undefined, navigation?: any) {
     const back = navigation?.addListener?.('focus', load), front = AppState.addEventListener('change', s => { if (s === 'active') load(); });   // an event can be missed while the phone sleeps
     return () => { off(); back?.(); front.remove(); };
   }, [path, id, load, navigation]);
-  const send = async (move: object) => {
-    if (!g || busy || !path) return; setBusy(true); setMsg(null); const who = scope();
-    try { const r = await call<Match<S>>('POST', `${path}/move`, { version: g.version, move }); if (same(who)) setG(x => newer(x, r)); }
-    catch (e: any) { await load(); if (same(who)) setMsg(e?.message ?? 'Move not sent'); } finally { setBusy(false); }
+  const send = async (move: object): Promise<boolean> => {   // false: not played
+    if (!g || busy || !path) return false; setBusy(true); setMsg(null); const who = scope();
+    try { const r = await call<Match<S>>('POST', `${path}/move`, { version: g.version, move }); if (same(who)) setG(x => newer(x, r)); return true; }
+    catch (e: any) { await load(); if (same(who)) setMsg(e?.message ?? 'Move not sent'); return false; } finally { setBusy(false); }
   };
   return { g, msg, busy, load, send };
 }

@@ -13,6 +13,8 @@ import { gamesOn } from '../lib/games';
 import { tabAlias } from '../lib/tabs';
 import { mineNow, tookOne, tookRegistry } from '../lib/myGames';
 import { regModes, regRules } from '../lib/gameRegShape';
+import { FindPlayer } from '../components/FindPlayer';
+import { PHONE_SCREEN, inChat } from '../lib/phoneGames';
 import { GAMES30, GROUP_NAMES, MODE_NAMES, type GameDef, type Group } from '../lib/gameCatalog';
 
 type Reg = GameDef & { open?: boolean; mine?: boolean; judged?: boolean; admin?: boolean };
@@ -47,7 +49,8 @@ export function GamesHub({ navigation }: any) {
       <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm, flexWrap: 'wrap' }}>
         <Btn small kind="ghost" title={rules === g.id ? 'Hide rules' : 'Rules'} onPress={() => setRules(rules === g.id ? null : g.id)} />
         {g.built && g.open && LOCAL_ROUTE[g.id] ? <Btn small title={$t("app.screens.GamesHub.play_here", "Play here")} onPress={() => navigation.navigate(LOCAL_ROUTE[g.id])} /> : null}
-        {g.built && g.open && g.max > 1 ? <Btn small kind="ghost" title={$t("app.screens.GamesHub.play_in_a_chat", "Play in a chat")} onPress={() => navigation.navigate(tabAlias('Chats'))} /> : null}
+        {g.built && g.open && g.max > 1 && inChat(g.id) ? <Btn small kind="ghost" title={$t("app.screens.GamesHub.play_in_a_chat", "Play in a chat")} onPress={() => navigation.navigate(tabAlias('Chats'))} /> : null}
+        {g.built && g.open && PHONE_SCREEN[g.id] ? <FindPlayer game={g.id} onFound={gameId => navigation.navigate(PHONE_SCREEN[g.id], { gameId })} /> : null}
       </View>
       {rules === g.id ? <View style={{ marginTop: S.sm }}>{regRules(g).map((r, i) => <Text key={i} style={T.small}>{i + 1}. {r}</Text>)}{g.note ? <Text style={[T.small, { marginTop: 4 }]}>{g.note}</Text> : null}</View> : null}
     </View></Card>)}

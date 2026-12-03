@@ -50,6 +50,17 @@ def test_match_then_ticks_and_snapshot(client, riya, monkeypatch):
     with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.commit()
 
 
+def test_the_one_who_waited_gets_the_same_game_once(client, riya, monkeypatch):
+    from tests.conftest import login
+    _on(monkeypatch, "football"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app"); ask = lambda who: client.post("/games/match", headers=who, json={"game": "football"}).json()
+    assert ask(riya)["status"] == "waiting"; g = ask(two)["game"]
+    r = ask(riya); assert r["status"] == "matched" and r["game"]["id"] == g["id"] and r["game"]["turn"] == "usr_riya"
+    m = client.post(f"/games/{g['id']}/move", headers=riya, json={"version": g["version"], "move": {"col": 2, "row": 2, "power": 0.85}})
+    assert m.status_code == 200 and m.json()["state"]["kicks"][0][0]["result"] == "goal" and m.json()["turn"] != "usr_riya"
+    assert ask(riya)["status"] == "waiting"                                                                                    # asking again is a new search
+    with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.query(M.KV).filter(M.KV.ns.in_((P.QNS, P.FOUND))).delete(); db.commit()
+
+
 def test_turn_game_in_a_match_and_no_match_across_a_block_or_bands(client, riya, monkeypatch):
     from tests.conftest import login
     _on(monkeypatch, "chess"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app")

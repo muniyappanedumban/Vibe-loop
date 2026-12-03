@@ -11,3 +11,17 @@ test('cricket: every ball and timing', () => {
   const server = py('print(json.dumps([cricket.play(n, t) for n in range(24) for t in [None, *range(0, 1000, 3)]]))'); let i = 0;
   for (let n = 0; n < 24; n++) for (const t of [null, ...Array.from({ length: 334 }, (_, k) => k * 3)]) assert.deepEqual(server[i++], play(delivery(n), t), `ball ${n}, tap ${t}`);
 });
+import { PHONE_SCREEN, inChat, matchLine } from '../src/lib/phoneGames';
+import { readFileSync } from 'node:fs';
+test('every two-phone game has a screen that takes the game id; others are never offered in a chat', () => {
+  const routes = readFileSync(new URL('../src/navigation/routes.ts', import.meta.url), 'utf8');
+  for (const s of Object.values(PHONE_SCREEN)) assert.ok(routes.includes(`'${s}'`), s);
+  assert.ok(inChat('chess') && inChat('wordchain')); assert.equal(inChat('volleyball'), false);
+});
+test('the line above the board', () => {
+  const g = (state: any, status = 'open') => ({ status, state }); const P = { players: ['a', 'b'] };
+  assert.equal(matchLine(null, false, 'a', 'Asha'), 'Loading…'); assert.equal(matchLine(g({ _wait: 'x' }), false, 'a', 'Asha'), 'Waiting for players.');
+  assert.equal(matchLine(g(P), true, 'a', 'Asha'), 'Your turn'); assert.equal(matchLine(g(P), false, 'a', 'Asha'), 'Waiting for Asha');
+  assert.equal(matchLine(g({ ...P, result: { winner: 'b' } }, 'done'), false, 'a', 'Asha'), 'Asha wins'); assert.equal(matchLine(g({ ...P, result: { draw: true } }, 'done'), false, 'a', 'Asha'), 'A draw');
+  assert.equal(matchLine(g(P, 'done'), false, 'a', 'Asha'), 'This game is over');
+});

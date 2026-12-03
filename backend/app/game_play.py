@@ -19,6 +19,7 @@ from .security import current_user
 
 router = APIRouter()
 QNS, WAIT_MS, TICK_BYTES, SNAP_BYTES = "gmatchq", 120_000, 512, 32_000
+FOUND = "gmatched"   # person -> the game they were just paired into, so the one who waited gets it too (also after a missed event)
 
 
 class TickIn(BaseModel): seq: int = Field(ge=0, le=2**31); m: dict
@@ -84,8 +85,10 @@ def _at():
 
 def sweep(db: Session) -> int:
     """From the purge loop (not from requests): waits older than 2 minutes go; rows another request holds are skipped."""
-    keys = db.scalars(select(M.KV.key).where(M.KV.ns == QNS, _at() < M.now_ms() - WAIT_MS).with_for_update(skip_locked=True).limit(500)).all()
-    if keys: db.execute(delete(M.KV).where(M.KV.ns == QNS, M.KV.key.in_(keys)))
+    keys = db.execute(select(M.KV.ns, M.KV.key).where(M.KV.ns.in_((QNS, FOUND)), _at() < M.now_ms() - WAIT_MS).with_for_update(skip_locked=True).limit(500)).all()
+    for ns in (QNS, FOUND):
+        mine = [k for n, k in keys if n == ns]
+        if mine: db.execute(delete(M.KV).where(M.KV.ns == ns, M.KV.key.in_(mine)))
     db.commit(); return len(keys)
 
 
@@ -120,6 +123,11 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     except OperationalError:
         db.rollback(); raise HTTPException(409, "Still matching your last request")
     if not me: raise HTTPException(409, "Still matching your last request")
+    had = db.get(M.KV, (FOUND, u.id), populate_existing=True)
+    if had:                                                                                              # somebody took me while I waited: the same game, once
+        g = db.get(M.GameSession, had.value["gid"]); db.delete(had)
+        if g and g.status == "open" and g.game == b.game and u.id in g.players and now - had.value["at"] <= WAIT_MS:
+            db.delete(me); db.commit(); return {"status": "matched", "game": G.game_json(g, u)}
     if (me.value or {}).get("game") != b.game: me.value = {"game": b.game, "at": now}                 # one wait per person: the newest game
     rows = db.scalars(select(M.KV).where(M.KV.ns == QNS, M.KV.key != u.id, M.KV.value["game"].as_string() == b.game)
                       .order_by(_at()).with_for_update(skip_locked=True).limit(50)).all()
@@ -138,7 +146,9 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     st = G.new_state(b.game, players) if G.judged(b.game) else {"log": []} if G.play(b.game) == "turn" else {"snap": {}}
     g = M.GameSession(conv_id=f"{G.MATCH}{M.nid('mq')}"[:40], game=b.game, players=players, state=st, turn=players[0], created_by=players[0],
                       expires_at=now + 2 * 3600_000)
-    db.add(g); db.commit(); G._tell(db, g); return {"status": "matched", "game": G.game_json(g, u)}
+    db.add(g); db.flush()
+    for r in mates: db.merge(M.KV(ns=FOUND, key=r.key, value={"gid": g.id, "at": now}))
+    db.commit(); G._tell(db, g); return {"status": "matched", "game": G.game_json(g, u)}
 
 
 @router.delete("/games/match/{game}")
