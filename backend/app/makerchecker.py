@@ -207,6 +207,14 @@ def list_requests(status: str | None = "pending", action: str | None = None, lim
     if action: q = q.where(ApprovalRequest.action == action)
     return [{**req_json(r), "mine": r.requested_by == a.id} for r in db.scalars(q)]
 
+@router.get("/admin/approvals/content")
+def content_requests(a: M.User = Depends(STAFF_ANY), db: Session = Depends(get_db)):
+    """What waits before it reaches many people, for those who may decide it and for who asked: they needn't have the finance permission."""
+    from .perms import user_perms
+    expire_old(db); db.commit(); mine = user_perms(db, a)
+    rows = db.scalars(select(ApprovalRequest).where(ApprovalRequest.action == "publish", ApprovalRequest.status == "pending").order_by(ApprovalRequest.at.desc()).limit(100))
+    return [{**req_json(r), "mine": r.requested_by == a.id} for r in rows if r.requested_by == a.id or approver_perm(r) in mine]
+
 class DecideIn(BaseModel): note: str = Field(default="", max_length=300)
 
 def approver_perm(r: "ApprovalRequest") -> str:
@@ -235,7 +243,7 @@ def reject(rid: str, b: DecideIn, request: Request, a: M.User = Depends(STAFF_AN
     return req_json(decide(db, rid, a, False, b.note))
 
 @router.post("/admin/approvals/requests/{rid}/cancel")
-def cancel(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def cancel(rid: str, a: M.User = Depends(STAFF_ANY), db: Session = Depends(get_db)):
     r = db.get(ApprovalRequest, rid, with_for_update=True, populate_existing=True)   # or a decision made meanwhile would be written over
     if not r or r.requested_by != a.id: raise HTTPException(404, "Request not found")
     if r.status != "pending": raise HTTPException(409, f"Request is {r.status}")

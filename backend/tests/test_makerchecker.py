@@ -120,7 +120,8 @@ def test_what_reaches_many_people_waits_only_when_asked_for(client, admin):
     r = client.post("/admin/announcements", json=a, headers=admin); assert r.status_code == 202
     assert client.post("/admin/announcements/gated", json={"title": "Danger", "body": "x", "priority": "security"}, headers=admin).status_code == 200
     db = SessionLocal(); db.get(M.User, "u6").role = "super_admin"; db.commit(); email = db.get(M.User, "u6").email; db.close()
-    url = f"/admin/approvals/requests/{r.json()['request']['id']}/approve"
+    url = f"/admin/approvals/requests/{r.json()['request']['id']}/approve"; C = "/admin/approvals/content"
+    assert client.get(C, headers=finance_staff(client)).json() == [] and [x["mine"] for x in client.get(C, headers=admin).json()] == [True] and [x["mine"] for x in client.get(C, headers=login(client, email)).json()] == [False]
     assert client.post(url, json={}, headers=finance_staff(client)).status_code == 403          # money staff don't decide about content
     assert client.post(url, json={}, headers=admin).status_code == 403                             # nobody approves their own
     assert client.post(url, json={}, headers=login(client, email)).json()["status"] == "executed"

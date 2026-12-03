@@ -7,6 +7,7 @@ import { Blueprint } from './pages/Blueprint';
 import { KycDesk } from './pages/KycDesk';
 import { AppFamily } from './pages/AppFamily';
 import { Approvals } from './pages/Approvals';
+import { ContentApprovals } from './pages/ContentApprovals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
 import { WorkPricing } from './pages/WorkPricing';
@@ -3083,7 +3084,7 @@ function Console() {
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
         <div className="content">{showsIntro(slug) && <section className="card page-intro" aria-label={`About ${title}`}><p><b>{HELP[slug] ?? title}</b></p><p className="muted">{NEXT[slug]}</p></section>}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
-          : can(slug) ? <View /> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace('_', ' ')}) doesn't include <code>{PAGE_PERM[slug]?.replace('|', ' or ')}</code>. Ask the owner to grant it in the Role Matrix.</p></Card>}</PermCtx.Provider></div>
+          : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<View /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace('_', ' ')}) doesn't include <code>{PAGE_PERM[slug]?.replace('|', ' or ')}</code>. Ask the owner to grant it in the Role Matrix.</p></Card>}</PermCtx.Provider></div>
       </main>
       {toastMsg && <div className={'toast' + (toastMsg.startsWith('Error') ? ' bad' : '')} role="status"><Icon name={toastMsg.startsWith('Error') ? 'x' : 'check'} size={16} />{toastMsg}</div>}
     </div>

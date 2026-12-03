@@ -9,7 +9,7 @@ import { useRun } from './SmallCards';
 type Rules = Record<string, boolean | number>;
 const TICKS: [string, string, string][] = [
   ['commissionRules', 'Commission rules', 'every change'], ['taxSettings', 'Tax settings', 'GSTIN, rate and state'], ['feeSwitches', 'Platform fee and money switches', 'the fee, payouts, publishing and AI generation'],
-  ['publicPosts', 'What reaches many people', 'announcements, house ads, promos and brand drops; safety notices never wait. Whoever approves needs the Finance permission and the one for that content'],
+  ['publicPosts', 'What reaches many people', 'announcements, house ads, promos and brand drops; safety notices never wait'],
 ];
 const SUMS: [string, string][] = [['adjustmentAbove', 'Ledger corrections above'], ['refundAbove', 'Refunds from'], ['payoutAbove', 'Payouts from']];
 
