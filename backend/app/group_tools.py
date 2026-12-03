@@ -67,7 +67,7 @@ def member(cid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_
     if "label" in b:
         need(db, 29, G["labels"]); v = b["label"]
         if v is None: d["labels"].pop(uid, None)
-        elif not isinstance(v, str) or not 0 < len(v) <= 24: raise HTTPException(400, "label up to 24 chars")
+        elif not isinstance(v, str) or not 0 < len(v) <= 24: raise HTTPException(400, "A label can be up to 24 characters")
         else: d["labels"][uid] = v
     for key, field, area in (("muteMin", "muted", "mute"), ("restrictMin", "restricted", "restrict")):
         if key in b:
@@ -79,7 +79,7 @@ def member(cid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_
     if "note" in b:
         need(db, 30, MOD["notes"]); v = b["note"]
         if v is None: d["notes"].pop(uid, None)
-        elif not isinstance(v, str) or len(v) > 500: raise HTTPException(400, "note up to 500 chars")
+        elif not isinstance(v, str) or len(v) > 500: raise HTTPException(400, "A note can be up to 500 characters")
         else: d["notes"][uid] = v
     save(db, cid, d); db.commit(); return extras(cid, u, db)
 

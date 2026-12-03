@@ -107,7 +107,7 @@ def request_hls(b: HlsIn, u: M.User = Depends(current_user), db: Session = Depen
     m = _media(db, b.url)
     if not m or m.owner_id != u.id: raise HTTPException(404, "Video not found")
     if not servable(m, db): raise HTTPException(400, "Only a public, checked video can be streamed")
-    if not render.FFMPEG: raise HTTPException(503, "Video processing is not available on this server")
+    if not render.FFMPEG: raise HTTPException(503, "Video processing isn't available right now")
     from .ai_stop import refuse
     refuse(db)
     cur = db.get(M.KV, (NS, m.id))

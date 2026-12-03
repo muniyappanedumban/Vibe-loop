@@ -67,7 +67,7 @@ def thumbnails(mid: str, u: M.User = Depends(write_limit("insights")), db: Sessi
 
 def _run(db: Session, u: M.User, mf: M.MediaFile, key: str, R, deadline: float) -> dict:
     import time
-    if not R.FFMPEG: raise HTTPException(503, "Thumbnails aren't available on this server")
+    if not R.FFMPEG: raise HTTPException(503, "Thumbnails aren't available right now")
     src = R.path_of(f"/media/{mf.id}.{(mf.mime or 'video/mp4').split('/')[-1]}") or next(
         (R.path_of(f"/media/{mf.id}.{x}") for x in ("mp4", "mov", "webm") if R.path_of(f"/media/{mf.id}.{x}")), None)
     if not src: raise HTTPException(404, "Video not found")

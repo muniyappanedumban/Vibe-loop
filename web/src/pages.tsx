@@ -759,7 +759,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
         <div className={`drop${over ? ' drop--over' : ''}`} onDragOver={e => { if (up.busy) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={e => { e.preventDefault(); setOver(false); if (up.busy) return; const fs = [...e.dataTransfer.files]; const ok = fs.filter(x => accepts(accept, x));
             if (!ok.length) { setDropErr(fs.length ? 'That file type isn’t accepted here. Use one of the types listed for this field.' : null); return; }
-            setDropErr(ok.length < fs.length ? `${fs.length - ok.length} file(s) of a type that isn’t accepted were left out.` : null); add(many ? ok : ok.slice(0, 1)); }}>
+            setDropErr(ok.length < fs.length ? fs.length - ok.length === 1 ? '1 file was left out: its type isn’t accepted.' : `${fs.length - ok.length} files were left out: their type isn’t accepted.` : null); add(many ? ok : ok.slice(0, 1)); }}>
           <span className="drop__hint muted small" aria-hidden="true">Drop {many ? 'files' : 'a file'} here, or</span>
           <input type="file" accept={accept} multiple={many} disabled={up.busy}
             onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; setDropErr(null); add(files); }} />

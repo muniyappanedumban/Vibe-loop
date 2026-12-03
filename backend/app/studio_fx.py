@@ -3,7 +3,7 @@ Your own uploads in, a new private upload out. FFmpeg only — no AI, no outside
 
   POST /studio/fx {op, …}        → {id, status: queued}     GET /studio/fx/{id} → {status, mediaUrl?, error?}
     op=audiogram  {audioUrl, imageUrl?, color?}                 PRD-091 waveform video from any of your audio (≤ 180 s)
-    op=motion     {imageUrl, effect: zoom|pan|parallax, seconds 3–15}   PRD-097 image-to-motion
+    op=motion     {imageUrl, effect: zoom|pan|parallax, Choose 3 to 15 seconds}   PRD-097 image-to-motion
     op=freeze     {videoUrl, at, hold 1–5, zoom: false|true}    PRD-101 freeze-frame (+ reaction zoom on the held frame)
     op=lowerthird {videoUrl, title, subtitle?, from?, seconds?} PRD-096 lower-third title card (needs a font on the server)
     op=counter    {videoUrl, from, to, label?, seconds?}        PRD-096 animated counter overlay
@@ -149,7 +149,7 @@ def build_cmd(op: str, v: dict, inp: dict, out: str) -> list[str]:
 @router.post("/studio/fx")
 def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
-    if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing on the server is switched off")
+    if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing is switched off right now")
     from .ai_stop import refuse
     refuse(db)
     op = b.get("op"); v = {"op": op, "height": int(b.get("height") or 720)}
@@ -161,7 +161,7 @@ def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session =
         _mf(db, b.get("imageUrl"), u, ("image",)); v["imageUrl"] = b["imageUrl"]
         if b.get("effect") not in ("zoom", "pan", "parallax"): raise HTTPException(400, "effect: zoom, pan or parallax")
         s = b.get("seconds", 6)
-        if not isinstance(s, int) or not 3 <= s <= 15: raise HTTPException(400, "seconds 3–15")
+        if not isinstance(s, int) or not 3 <= s <= 15: raise HTTPException(400, "Choose 3 to 15 seconds")
         v.update(effect=b["effect"], seconds=s)
     elif op == "preset":
         from .motion_presets import PRESETS
@@ -195,13 +195,13 @@ def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session =
             if not isinstance(at, (int, float)) or not 0 <= at < dur or not isinstance(hold, (int, float)) or not 1 <= hold <= 5: raise HTTPException(400, "at inside the clip, hold 1–5 s")
             v.update(at=float(at), hold=float(hold), zoom=bool(b.get("zoom")))
         else:
-            if not font(): raise HTTPException(503, "Text overlays need ffmpeg with drawtext and a font on the server (set STUDIO_FONT)")
+            if not font(): raise HTTPException(503, "Text on videos isn't available right now")
             st = float(b.get("from") or 0); se = float(b.get("seconds") or 4)
             if not 0 <= st < dur or not 1 <= se <= 30: raise HTTPException(400, "from inside the clip, seconds 1–30")
             v.update(**{"from": st, "seconds": se})
             if op == "lowerthird":
                 t = str(b.get("title", "")).strip()
-                if not 1 <= len(t) <= 40: raise HTTPException(400, "title 1–40 characters")
+                if not 1 <= len(t) <= 40: raise HTTPException(400, "A title has 1 to 40 characters")
                 v.update(title=t, subtitle=str(b.get("subtitle", "")).strip()[:50])
             else:
                 a, z = b.get("from_n"), b.get("to_n")
@@ -327,7 +327,7 @@ def beats_of(path: str, rate: int = 8000, win: float = 0.05) -> dict:
 @router.get("/studio/beats")
 def beats(audioUrl: str | None = Query(default=None, max_length=200), soundId: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
-    if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing on the server is switched off")
+    if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing is switched off right now")
     from .ai_stop import refuse
     refuse(db)
     if bool(audioUrl) == bool(soundId): raise HTTPException(400, "Pick a sound or your own audio")
@@ -337,7 +337,7 @@ def beats(audioUrl: str | None = Query(default=None, max_length=200), soundId: s
         audioUrl = music_url(db, u, MusicIn(soundId=soundId))
     else: _mf(db, audioUrl, u, ("audio", "video"))
     from .render import path_of, release, FFMPEG
-    if not FFMPEG: raise HTTPException(503, "Audio analysis isn't installed on this server")
+    if not FFMPEG: raise HTTPException(503, "Finding the beat isn't available right now")
     p = path_of(audioUrl)
     if not p: raise HTTPException(404, "File missing")
     try: out = beats_of(p)

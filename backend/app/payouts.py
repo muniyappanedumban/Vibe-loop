@@ -82,9 +82,9 @@ def submit_kyc(b: KycIn, u: M.User = Depends(current_user), db: Session = Depend
     from .adult import need_adult; need_adult(u, "Payouts are for adults")
     pan = b.pan.upper().strip()
     if not PAN_RE.match(pan): raise HTTPException(400, "Enter a valid PAN (e.g. ABCDE1234F)")
-    if not (b.bankAccount or b.vpa): raise HTTPException(400, "Add a bank account or a UPI id")
+    if not (b.bankAccount or b.vpa): raise HTTPException(400, "Add a bank account or a UPI ID")
     if b.bankAccount and not (b.ifsc and IFSC_RE.match(b.ifsc.upper())): raise HTTPException(400, "Enter a valid IFSC (e.g. HDFC0001234)")
-    if b.vpa and not VPA_RE.match(b.vpa.strip()): raise HTTPException(400, "Enter a valid UPI id (e.g. name@bank)")
+    if b.vpa and not VPA_RE.match(b.vpa.strip()): raise HTTPException(400, "Enter a valid UPI ID (e.g. name@bank)")
     k = db.get(CreatorKyc, u.id) or CreatorKyc(creator_id=u.id, legal_name="", pan_enc="")
     k.legal_name, k.pan_enc = b.legalName.strip(), C.encrypt(pan)
     k.bank_enc = C.encrypt(json.dumps({"account": b.bankAccount, "ifsc": b.ifsc.upper()})) if b.bankAccount else None

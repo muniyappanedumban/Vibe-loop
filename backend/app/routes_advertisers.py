@@ -204,7 +204,7 @@ def _india_only(b: "AdvIn") -> dict:
         out["phone"] = p
     else: out["phone"] = ""
     t = b.taxId.strip().upper().replace(" ", "")
-    if t and not (re.match(PAN_RE, t) or gst.valid_gstin(t)): raise HTTPException(400, "Tax id must be a PAN (10 characters) or a GSTIN (15 characters)")
+    if t and not (re.match(PAN_RE, t) or gst.valid_gstin(t)): raise HTTPException(400, "The tax ID must be a PAN (10 characters) or a GSTIN (15 characters)")
     out["taxId"] = t
     return out
 

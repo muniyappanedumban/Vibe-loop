@@ -205,7 +205,7 @@ def pdf(d: dict, sections: tuple = SECTIONS) -> bytes:
 
 def _pdf_response(data: dict, sections, name: str) -> Response:
     try: body = pdf(data, tuple(sections))
-    except ImportError: raise HTTPException(503, "PDF export needs the reportlab package on the server")
+    except ImportError: raise HTTPException(503, "PDF export isn't available right now")
     return Response(body, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}.pdf"', "Cache-Control": "private, no-store"})
 
 

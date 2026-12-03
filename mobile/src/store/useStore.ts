@@ -91,10 +91,10 @@ export const useStore = create<State & Actions>()(persist(immer((set, get) => ({
   },
   consumeToken: (tokenId, payload) => {
     const t = get().tokens.find(x => x.id === tokenId);
-    if (!t) return { ok: false, reason: 'Unknown approval token' };
-    if (t.used) return { ok: false, reason: 'Token already used' };
-    if (t.expiresAt < now()) return { ok: false, reason: 'Token expired' };
-    if (t.payloadHash !== hash(payload)) return { ok: false, reason: 'Token does not match this action' };
+    if (!t) return { ok: false, reason: 'This approval isn’t valid. Please try again.' };
+    if (t.used) return { ok: false, reason: 'This approval was already used. Please try again.' };
+    if (t.expiresAt < now()) return { ok: false, reason: 'This approval has expired. Please try again.' };
+    if (t.payloadHash !== hash(payload)) return { ok: false, reason: 'This changed after it was approved. Please approve it again.' };
     set(s => { s.tokens.find(x => x.id === tokenId)!.used = true; });
     return { ok: true };
   },

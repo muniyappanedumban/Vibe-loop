@@ -135,7 +135,7 @@ export function Devices({ navigation }: any) {
     try { await call('DELETE', `/me/sessions/${s.id}`); if (s.current) { await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); return; } show(`Signed out ${s.device}`); reload(); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
-  const others = async () => { setBusy(true); try { const r = await call<any>('POST', '/me/sessions/revoke-others'); show(`Signed out ${r.revoked} other device(s)`); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const others = async () => { setBusy(true); try { const r = await call<any>('POST', '/me/sessions/revoke-others'); show(r.revoked === 1 ? 'Signed out 1 other device' : `Signed out ${r.revoked} other devices`); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}>
       <Screen>

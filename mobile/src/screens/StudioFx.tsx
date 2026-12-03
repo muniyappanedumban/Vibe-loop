@@ -69,7 +69,7 @@ function Effects({ navigation }: any) {
     try {
       const j = await call<any>('POST', '/studio/fx', body());
       await follow(String(j.id));
-    } catch (e: any) { show(e?.status === 403 ? 'Video editing on the server is switched off' : e.message, 'err'); } finally { setBusy(''); }
+    } catch (e: any) { show(e?.status === 403 ? 'Video editing is switched off right now' : e.message, 'err'); } finally { setBusy(''); }
   };
   const post = () => postOnce({ kind: 'photo', text: caption.trim() || 'New Flick', mediaUrl: out }).then(() => { show('Posted'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err'));
   return (<View style={{ flex: 1 }}><Screen>
