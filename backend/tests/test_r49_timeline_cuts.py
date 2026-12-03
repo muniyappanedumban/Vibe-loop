@@ -74,7 +74,10 @@ def test_a_saved_edit_is_put_on_the_video_once_however_often(client, riya, monke
     assert "timeline" not in client.get(f"/posts/{pid}/render", headers=riya).json()
     assert go() == "done"
     first, e = post(); assert first != "/media/cutsrc.mp4" and e["captions"][0]["at"] == 2 and any("select=" in " ".join(c) for c in seen)
-    g = client.get(url, headers=riya).json(); assert g["shown"] == 1 and g["base"] == "/media/cutsrc.mp4"
+    g = client.get(url, headers=riya).json(); assert g["shown"] == 1 and g["base"] == "/media/cutsrc.mp4" and g["seconds"] == 6
+    with SessionLocal() as db:                                                                                   # what was cut out can't be opened at the old address either
+        from app import media_scope
+        mf = db.get(M.MediaFile, "cutsrc"); assert not media_scope.is_open(db, mf) and not media_scope.may_view(db, mf, "usr_admin") and media_scope.may_view(db, mf, "usr_riya")
     assert "tl" not in (client.get(f"/posts/{pid}", headers=riya).json()["edit"])                                # cut-out words never leave the server
     seen.clear(); assert client.put(url, json={"version": 1, "tracks": []}, headers=riya).status_code == 200
     assert client.post(url + "/render", json={"version": 2}, headers=riya).status_code == 200 and go() == "done"

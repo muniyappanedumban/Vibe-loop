@@ -37,12 +37,14 @@ test('the timeline screen is OFF unless videoTimeline is exactly true, and Hush 
 test('R49: the document goes to the server and comes back the same; a shorter version is a cut; a track locked elsewhere is untouched', async () => {
   const { fromServer, toServer, addSuggested, setCut } = await import('../src/lib/timeline.ts');
   let h = hNew(60); h = add(h, { id: 'c', track: 'captions', start: 1, end: 3, label: 'வணக்கம்' }); h = add(h, { id: 'a', track: 'animation', start: 0, end: 2, label: 'Zoom' }); h = add(h, { id: 'm', track: 'motion', start: 0, end: 2, label: 'T' });
-  h = apply(h, parse('make a 30 second version')).h;
-  const s = toServer(h.now, 60); assert.deepEqual(s.map(t => t.kind).sort(), ['captions', 'gfx', 'video']);
+  h = { ...h, now: { ...h.now, posted: true } }; const steps = h.past.length; h = apply(h, parse('make a 30 second version')).h; assert.equal(h.past.length, steps + 1);
+  const s = toServer(h.now); assert.deepEqual(s.map(t => t.kind).sort(), ['captions', 'gfx', 'video']);
   assert.equal(s.find(t => t.kind === 'captions')!.items[0].text, 'வணக்கம்'); assert.deepEqual(s.find(t => t.kind === 'video')!.items.map(i => [i.at, i.until, i.cut]), [[30, 60, true]]);
-  const back = fromServer(s, 60); assert.equal(back.duration, 30); assert.deepEqual(back.els.map(e => [e.id, e.track]).sort(), [['a', 'animation'], ['c', 'captions'], ['m', 'motion']]); assert.deepEqual(toServer(back, 60), s);
+  const back = fromServer(s, 60); assert.equal(back.duration, 60); assert.deepEqual(back.els.map(e => [e.id, e.track]).sort(), [['a', 'animation'], ['c', 'captions'], ['end-cut', 'video'], ['m', 'motion']]); assert.deepEqual(toServer(back), s);
+  const again = apply({ past: [], now: back, future: [] }, parse('make a 60 second version')); assert.equal(again.h.now.els.some(e => e.id === 'end-cut'), false);   // longer again after reopening
+  const local = apply(hNew(60), parse('make a 30 second version')).h; assert.equal(undo(local).now.duration, 60);
   const fixed = { id: 'music', kind: 'music', locked: true, items: [{ id: 'x', at: 0, until: 5, src: '/media/a.mp3' }] };
-  const d = fromServer([fixed], 60); assert.equal(d.els[0].locked, true); assert.deepEqual(toServer(d, 60, [fixed]), [fixed]);
+  const d = fromServer([fixed], 60); assert.equal(d.els[0].locked, true); assert.deepEqual(toServer(d, [fixed]), [fixed]);
   const p = addSuggested(hNew(20), [{ at: 2, until: 4 }, { at: 0, until: 0.2 }], []); assert.equal(p.n, 1); assert.deepEqual([p.h.now.els[0].start, p.h.now.els[0].end], [2.12, 3.88]); assert.equal(undo(p.h).now.els.length, 0);
   assert.equal(addSuggested(p.h, [{ at: 2, until: 4 }]).n, 0);   // asked twice: not added twice
   const k = setCut(setCut(p.h, p.h.now.els[0].id, false), p.h.now.els[0].id, true); assert.deepEqual(k.now.els[0].data, { cut: true });

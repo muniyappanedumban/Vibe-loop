@@ -79,7 +79,17 @@ def get_timeline(pid: str, u: M.User = Depends(current_user), db: Session = Depe
 
 
 def _seconds(db: Session, url: str | None) -> float | None:
-    mf = db.get(M.MediaFile, (url or "").split("/")[-1].split(".")[0]); return float(mf.duration_sec) if mf and mf.duration_sec else None
+    """The video's real length; measured once when the upload didn't say (a guess would move every item that lies after it)."""
+    mf = db.get(M.MediaFile, (url or "").split("/")[-1].split(".")[0])
+    if mf and not mf.duration_sec:
+        from . import render as R
+        from .routes_uploads import probe_duration
+        path = R.path_of(url or "")
+        if path:
+            try: sec = probe_duration(path)
+            finally: R.release(path)
+            if sec: mf.duration_sec = sec; db.commit()
+    return float(mf.duration_sec) if mf and mf.duration_sec else None
 
 
 def _state(p: M.Post) -> dict:
@@ -150,7 +160,7 @@ def render_edit(pid: str, b: RenderIn, u: M.User = Depends(current_user), db: Se
     if e.get("duetOf"): raise HTTPException(400, "A duet can't be edited on the timeline")
     if e.get("render") in ("queued", "running"): raise HTTPException(409, "The video is still being prepared. Try again in a minute")
     if not R.enabled(db, u): raise HTTPException(403, "Video editing isn't available right now")
-    if not e.get("rendered") and (e.get("trimStart") or e.get("trimEnd") or float(e.get("speed") or 1) != 1):   # its trim must be in the file first, or it would come back
+    if not e.get("rendered") and (e.get("trimStart") or e.get("trimEnd") or e.get("denoise") or e.get("loudness") or float(e.get("speed") or 1) != 1):   # its trim and sound must be in the file first, or it would come back
         R.enqueue(db, p, u); db.commit(); raise HTTPException(409, "The video is still being prepared. Try again in a minute")
     cuts = TR.cuts_of(doc); base = _state(p)["base"]
     if len(cuts) > TR.MAX_CUTS: raise HTTPException(400, f"At most {TR.MAX_CUTS} cuts in one video")
