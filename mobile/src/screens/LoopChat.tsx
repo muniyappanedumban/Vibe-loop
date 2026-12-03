@@ -1,7 +1,7 @@
 // R155 inside a Hush chat: tasks (LifeSync) and approvals (ApproveFlow). Server: loop_chat.py. Both OFF until an admin switches them on.
 import { t as $t, useConfig } from '../lib/config';
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Share, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Screen, useToast } from '../components/UI';
@@ -30,7 +30,14 @@ export function RemindButton({ tabId, show }: { tabId: string; show: (m: string,
   return ok ? <Btn small kind="ghost" title={$t(K + 'remind', 'Send a reminder')} disabled={busy} onPress={go} style={{ marginTop: 8 }} /> : null;
 }
 
-function ChatRecords({ chat, kind }: { chat: string; kind: 'tasks' | 'requests' }) {
+/** Shared expenses as text: only the person's own share, never anybody else's name or balance. */
+export function ShareTabs({ rows }: { rows: { title: string; total: string; mine: string; settled: boolean }[] }) {
+  const ok = useConfig(s => on(s.cfg.features as any, 'splitNow'));
+  const text = rows.map(r => `${r.title}: ${r.total}${r.mine ? `, ${$t(K + 'my_share', 'my share')} ${r.mine}${r.settled ? ` (${$t(K + 'settled', 'settled')})` : ''}` : ''}`).join('\n');
+  return ok && rows.length ? <Btn small kind="ghost" icon="send" title={$t(K + 'share_tabs', 'Share my expenses')} onPress={() => { Share.share({ message: text }).catch(() => {}); }} style={{ marginTop: S.md }} /> : null;
+}
+
+function ChatRecords({ chat, kind, navigation }: { chat: string; kind: 'tasks' | 'requests'; navigation?: any }) {
   const cid = encodeURIComponent(chat); const tasks = kind === 'tasks';
   const [d, setD] = useState<List | null>(null); const [err, setErr] = useState(''); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState(''); const [about, setAbout] = useState(''); const [who, setWho] = useState<string[]>([]); const [days, setDays] = useState(0); const [why, setWhy] = useState<Record<string, string>>({});
@@ -43,6 +50,7 @@ function ChatRecords({ chat, kind }: { chat: string; kind: 'tasks' | 'requests' 
     setTitle(''); setAbout(''); setWho([]); setDays(0);
   });
   const act = (r: Rec, body: object) => run(() => call('POST', `/loop-chat/${kind}/${r.id}`, body));
+  const again = (r: Rec) => { setTitle(r.title); setAbout(r.about); setWho(r.people.flatMap(p => p.user && d?.members.some(m => m.id === p.user!.id) ? [p.user.id] : [])); show($t(K + 'copied', 'Copied to the form at the top')); };
   const del = async (r: Rec) => { if (await confirm({ title: $t(K + 'delete_q', 'Delete this?'), ok: $t(K + 'delete', 'Delete'), cancel: $t(K + 'keep', 'Keep'), destructive: true })) run(() => call('DELETE', `/loop-chat/${kind}/${r.id}`)); };
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     <Header title={tasks ? $t(K + 'tasks', 'Tasks') : $t(K + 'approvals', 'Approvals')} sub={tasks ? $t(K + 'tasks_sub', 'Who does what, and by when') : $t(K + 'approvals_sub', 'Ask people here to approve something')} />
@@ -55,6 +63,7 @@ function ChatRecords({ chat, kind }: { chat: string; kind: 'tasks' | 'requests' 
         {tasks ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{([[0, $t(K + 'no_date', 'No date')], [1, $t(K + 'day', 'In 1 day')], [3, $t(K + 'days3', 'In 3 days')], [7, $t(K + 'week', 'In 1 week')]] as const).map(([n, l]) => <Chip key={n} label={l} active={days === n} onPress={() => setDays(n)} />)}</View> : null}
         <Btn title={$t(K + 'add', 'Add')} disabled={busy || !title.trim() || !who.length} onPress={add} />
       </Card>
+      {tasks && navigation ? <Btn small kind="ghost" title={$t(K + 'files', 'Files shared in this chat')} onPress={() => navigation.navigate('ChatMedia', { id: chat })} style={{ marginTop: S.md }} /> : null}
       {!d.items.length ? <Text style={[T.small, { marginTop: S.md }]}>{$t(K + 'none', 'Nothing here yet.')}</Text> : d.items.map(r => <Card key={r.id} style={{ marginTop: S.md }}>
         <Text style={T.h3}>{r.title}</Text>
         <Text style={T.small}>{[statusName(r.status), r.dueAt ? new Date(r.dueAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '', left(r.by)].filter(Boolean).join(' · ')}</Text>
@@ -65,12 +74,13 @@ function ChatRecords({ chat, kind }: { chat: string; kind: 'tasks' | 'requests' 
           {tasks && (r.mine || r.myTurn) ? (['open', 'doing', 'done'] as const).map(x => <Chip key={x} label={statusName(x)} active={r.status === x} onPress={() => { if (r.status !== x) act(r, { status: x }); }} />) : null}
           {!tasks && r.myTurn ? <><Btn small title={$t(K + 'approve', 'Approve')} disabled={busy} onPress={() => act(r, { approve: true, text: (why[r.id] ?? '').trim() })} />
             <Btn small kind="danger" title={$t(K + 'refuse', 'Say no')} disabled={busy || !(why[r.id] ?? '').trim()} onPress={() => act(r, { approve: false, text: why[r.id].trim() })} /></> : null}
+          {!tasks && r.mine ? <Btn small kind="ghost" title={$t(K + 'again', 'Use again')} disabled={busy} onPress={() => again(r)} /> : null}
           {r.mine && r.status !== 'approved' && r.status !== 'rejected' ? <Btn small kind="ghost" title={$t(K + 'delete', 'Delete')} disabled={busy} onPress={() => del(r)} /> : null}</View>
       </Card>)}
     </>}
   </Screen>{toast}</View>;
 }
-function ChatTasksScreen({ route }: any) { return <ChatRecords chat={String(route?.params?.convId ?? '')} kind="tasks" />; }
+function ChatTasksScreen({ route, navigation }: any) { return <ChatRecords chat={String(route?.params?.convId ?? '')} kind="tasks" navigation={navigation} />; }
 export const ChatTasks = withVault('ChatTasks', ChatTasksScreen);
 function ChatApprovalsScreen({ route }: any) { return <ChatRecords chat={String(route?.params?.convId ?? '')} kind="requests" />; }
 export const ChatApprovals = withVault('ChatApprovals', ChatApprovalsScreen);

@@ -45,4 +45,5 @@ KINDS |= {"helpLoop": {"tech": "Phones and computers", "study": "Study", "home":
           "splitNow": {"home": "Home", "trips": "Trips", "study": "Study"}, "approveFlow": {"community": "Community", "event": "Events", "grant": "Support and grants"}}
 FUNCTIONS |= {m: {"photos": "Photos", "anyHost": "People who aren't verified can publish in Glow", "noReview": "Publish in Glow without staff approval",
                   **{f"kind_{k}": v for k, v in KINDS[m].items()}} for m in POST_MODULES}
+FUNCTIONS["decisionHub"]["discussion"] = "Discussion under a poll"
 FUNCTIONS |= {"queueLive": {}, "safeCircle": {}}      # built; nothing inside to switch one by one

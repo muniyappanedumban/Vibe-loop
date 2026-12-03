@@ -90,3 +90,15 @@ def test_the_private_side_of_chat_modules_is_not_a_post(client, riya, admin):
 def test_a_found_document_has_no_photo(client, riya, admin):
     rule(client, admin, "findBack", "anyHost", "noReview", "photos", "kind_papers")
     assert client.post("/loop-posts", headers=riya, json=body(module="findBack", type="found", kind="papers", price=None, photo="/media/x.jpg")).status_code == 400
+
+def test_people_discuss_a_poll_only_where_that_is_on(client, riya, admin, u1, u3):
+    b = body(module="decisionHub", type="poll", kind="fun", price=None, area="", title="Film night?", options=["Yes", "No"])
+    rule(client, admin, "decisionHub", "anyHost", "noReview", "kind_fun"); pid = client.post("/loop-posts", headers=riya, json=b).json()["id"]; url = f"/loop-posts/{pid}/comments"
+    assert client.get(f"/loop-posts/{pid}", headers=u1).json()["discussion"] is False and client.post(url, headers=u1, json={"text": "Friday?"}).status_code == 404
+    rule(client, admin, "decisionHub", "anyHost", "noReview", "kind_fun", "discussion")
+    x = client.post(url, headers=u1, json={"text": "Friday?"}).json()["items"]; assert [(i["text"], i["user"]["id"], i["mine"]) for i in x] == [("Friday?", "u1", True)]
+    seen = client.get(url, headers=u3).json()["items"][0]; assert not seen["canDelete"] and client.delete(f"/loop-posts/comments/{x[0]['id']}", headers=u3).status_code == 404
+    with SessionLocal() as db: db.add(M.Edge(user_id="u3", target="u1", kind="block")); db.commit()
+    assert client.get(url, headers=u3).json()["items"] == []
+    assert client.delete(f"/loop-posts/comments/{x[0]['id']}", headers=riya).status_code == 200 and client.get(url, headers=riya).json()["items"] == []
+    client.post(f"/loop-posts/{pid}/close", headers=riya); assert client.post(url, headers=riya, json={"text": "Too late"}).status_code == 409

@@ -1,5 +1,5 @@
 import { ModuleLinks } from './LoopPosts';
-import { RemindButton } from './LoopChat';
+import { RemindButton, ShareTabs } from './LoopChat';
 import { t as $t } from '../lib/config';
 import { CollapsibleSection } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
@@ -13,7 +13,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from '../components/Icon';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag } from '../components/UI';
-import { call } from '../lib/api';
+import { call, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { ago } from '../lib/util';
 import { ADDON_ENTRIES } from './extras/index';
@@ -167,7 +167,7 @@ export const Pacts = withVault('Pacts', PactsScreen);
 // ---------------- Hush · Tab ----------------
 type TabT = { id: string; title: string; amount: number; currency: string; at: number; mine?: boolean; paidBy: U; split: { user: U; share: number; settled: boolean }[] };
 function HushTabScreen({ route }: any) {
-  const cid = route?.params?.convId; const { toast, show } = useToast();
+  const cid = route?.params?.convId; const { toast, show } = useToast(); const me = useSession(x => x.activeId);
   const [d, err, reload] = useLoad<{ tabs: TabT[]; balances: { user: U; net: number }[]; myNet: number }>(cid ? `/addons/convs/${cid}/tabs` : null);
   const [title, setTitle] = useState(''); const [amt, setAmt] = useState('');
   const add = () => { const minor = Math.round(parseFloat(amt) * 100); if (!(minor > 0)) return show('Enter an amount', 'err');
@@ -189,6 +189,7 @@ function HushTabScreen({ route }: any) {
         right={!s.settled ? <Btn small kind="ghost" title={$t("app.screens.Addons.settled", "Settled")} onPress={() => settle(t, s.user?.id)} /> : <Tag label={$t("app.screens.Addons.settled_2", "SETTLED")} color="#0D795C" bg={C.mintSoft} />} />)}
       {t.mine && t.split.some(s => !s.settled) ? <RemindButton tabId={t.id} show={show} /> : null}
     </Card>)}
+    {d ? <ShareTabs rows={d.tabs.map(t => { const s = t.split.find(x => x.user?.id === me); return { title: t.title, total: money(t.amount, t.currency), mine: s ? money(s.share, t.currency) : '', settled: !!s?.settled }; })} /> : null}
     {d && !d.tabs.length ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Addons.nothing_on_the_tab_yet", "Nothing on the Tab yet.")}</Text> : null}
   </Screen>{toast}</View>;
 }

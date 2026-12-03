@@ -7,6 +7,7 @@ ReuseLoop, Loop Services, LocalLoop, DecisionHub; the public side of SplitNow an
 
   POST /loop-posts · GET /loop-posts?module=&side=&view=open|mine&type=&kind=&q= · GET /loop-posts/{id} · POST /loop-posts/{id}/reply {text, amount?} · DELETE /loop-posts/{id}/reply
   POST /loop-posts/{id}/choose {userId} · /reopen · /complete · /close (owner) · /confirm (the chosen person)
+  A poll's discussion (function "discussion"): GET · POST /loop-posts/{id}/comments {text} · DELETE /loop-posts/comments/{id} (who wrote it, or who asked)
   Staff: GET /admin/loop-posts?status= · POST /admin/loop-posts/{id} {action: approve|refuse|stop, reason}"""
 import re
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -52,6 +53,15 @@ class LoopReply(Base):
     confirmed: Mapped[bool] = mapped_column(Boolean, default=False); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
 
 
+class LoopComment(Base):
+    """What people say about a poll. Not their vote: that stays secret."""
+    __tablename__ = "loop_post_comments"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("lc"))
+    post_id: Mapped[str] = mapped_column(ForeignKey("loop_posts.id", ondelete="CASCADE")); user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str] = mapped_column(String(300)); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+    __table_args__ = (Index("ix_loop_post_comments_list", "post_id", "at"),)
+
+
 # ---------------------------------------------------------------- rules
 def allowed(db: Session, u: M.User, module: str, side: str, fn: str | None = None) -> bool: return module in POST_MODULES and not (side == "hush" and module in GLOW_ONLY) and may(db, u, module, side, fn)
 
@@ -89,7 +99,7 @@ def show(db: Session, p: LoopPost, me: M.User) -> dict:
     out = line(p) | {"about": p.about, "isOwner": mine, "quotes": p.module in QUOTES, "talks": p.module in TALKS, "owner": user_json(db.get(M.User, p.owner_id)),
                      "my": {"status": r.status, "text": r.text, "amount": r.amount, "confirmed": r.confirmed} if r else None}
     if p.module in VOTES:      # only counts, for who asked, who voted, and everybody once it is over
-        out["options"] = p.options
+        out["options"] = p.options; out["discussion"] = allowed(db, me, p.module, p.side, "discussion")
         if mine or (r and r.status == "sent") or p.status == "closed":
             n = dict(db.execute(select(LoopReply.text, func.count()).where(LoopReply.post_id == p.id, LoopReply.status == "sent").group_by(LoopReply.text)).all()); out["votes"] = [n.get(x, 0) for x in p.options] if sum(n.values()) >= VOTES_SHOWN else None
     elif mine:
@@ -219,6 +229,36 @@ def take_back(pid: str, u: M.User = Depends(current_user), db: Session = Depends
     if r.status == "chosen": p.status, p.chosen_id = "open", None; tell(db, p, p.owner_id, "The person you chose can't do it", by=u.id)
     db.delete(r); done(db); return {"ok": True}
 
+class CommentIn(BaseModel): text: str = Field(min_length=1, max_length=300)
+
+def talk(db: Session, u: M.User, pid: str) -> LoopPost:
+    p, _ = get(db, u, pid)
+    if p.module not in VOTES or not allowed(db, u, p.module, p.side, "discussion"): raise HTTPException(404, "Not available")
+    return p
+
+@router.get("/loop-posts/{pid}/comments")
+def comments(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .v2common import user_json
+    p = talk(db, u, pid); rows = list(db.scalars(select(LoopComment).where(LoopComment.post_id == pid).order_by(LoopComment.at.desc()).limit(100))); gone = hidden(db, u, list({x.user_id for x in rows}))
+    return {"items": [{"id": x.id, "user": user_json(db.get(M.User, x.user_id)), "text": x.text, "at": x.at, "mine": x.user_id == u.id, "canDelete": u.id in (x.user_id, p.owner_id)} for x in reversed(rows) if x.user_id not in gone]}
+
+@router.post("/loop-posts/{pid}/comments")
+def comment(pid: str, b: CommentIn, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
+    from .routes_trust import assert_not_restricted
+    p = talk(db, u, pid); adult(u); assert_not_restricted(u); words(p.module, b.text)
+    if not b.text.strip(): raise HTTPException(400, "Write something")
+    if p.status != "open" or p.expires_at <= M.now_ms(): raise HTTPException(409, "This poll has ended")
+    db.add(LoopComment(post_id=pid, user_id=u.id, text=b.text.strip()))
+    if p.owner_id != u.id: tell(db, p, p.owner_id, f"{u.name} commented on your poll", by=u.id)
+    done(db); return comments(pid, u, db)
+
+@router.delete("/loop-posts/comments/{cid}")
+def comment_delete(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Also with the module off."""
+    x = db.get(LoopComment, cid); p = db.get(LoopPost, x.post_id) if x else None
+    if not p or u.id not in (x.user_id, p.owner_id): raise HTTPException(404, "Not found")
+    db.delete(x); db.commit(); return {"ok": True}
+
 class ChooseIn(BaseModel): userId: str = Field(max_length=40)
 
 @router.post("/loop-posts/{pid}/choose")
@@ -298,5 +338,13 @@ def _report_target():
         if p and p.status in ACTIVE: stop(db, p); done(db)
         return f"removed post:{i}" if p else None
     register_target("loop_post", others_only=True, info=info, visible=visible, remove=remove)
+    def c_info(db, i): x = db.get(LoopComment, i); return x and {"label": x.text[:80], "userId": x.user_id}
+    def c_visible(db, u, i):
+        x = db.get(LoopComment, i)
+        return bool(x and x.user_id != u.id and visible(db, u, x.post_id))
+    def c_remove(db, i):
+        if not (x := db.get(LoopComment, i)): return None
+        db.delete(x); db.commit(); return f"removed comment:{i}"
+    register_target("loop_talk", others_only=True, info=c_info, visible=c_visible, remove=c_remove)
 
 _report_target()

@@ -15,7 +15,7 @@ import { mediaUri } from './Studio';
 
 type Side = 'hush' | 'glow'; type U = { id: string; name: string; handle: string };
 type Line = { id: string; module: string; side: Side; type: string; typeName: string; kind: string | null; title: string; area: string; price: number | null; photo: string | null; status: 'review' | 'open' | 'agreed' | 'done' | 'closed'; isOwner?: boolean };
-type Post = Line & { about: string; quotes: boolean; talks: boolean; options?: string[]; votes?: number[] | null; owner: U; my: { status: string; text: string; amount: number | null; confirmed: boolean } | null; matches?: Line[]; replies?: { user: U; text: string; amount: number | null; status: string; confirmed: boolean }[] };
+type Post = Line & { about: string; quotes: boolean; talks: boolean; options?: string[]; discussion?: boolean; votes?: number[] | null; owner: U; my: { status: string; text: string; amount: number | null; confirmed: boolean } | null; matches?: Line[]; replies?: { user: U; text: string; amount: number | null; status: string; confirmed: boolean }[] };
 type Options = { name: string; sides: Side[]; types: Record<string, string>; kinds: Record<string, string>; adult: boolean; photos: boolean; reviewed: boolean; mayPublish: boolean };
 type List = { items: Line[]; next: string | null };
 
@@ -101,6 +101,23 @@ function NewPost({ module, side, o, busy, run, done, close }: { module: string; 
   </Card>;
 }
 
+type Said = { id: string; user: U; text: string; mine: boolean; canDelete: boolean };
+/** Under a poll, where the admin has switched discussion on. Nobody's vote is in it. */
+function Discussion({ id, open, navigation }: { id: string; open: boolean; navigation: any }) {
+  const url = `/loop-posts/${encodeURIComponent(id)}/comments`; const [d, setD] = useState<Said[] | null>(null); const [err, setErr] = useState(''); const [text, setText] = useState('');
+  const load = useCallback(() => { setErr(''); call<{ items: Said[] }>('GET', url).then(x => setD(x.items)).catch(e => setErr(e.message)); }, [url]);
+  useEffect(load, [load]); const { toast, busy, run } = useRun(load);
+  return <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'discussion', 'Discussion')}</Text>
+    {err ? <Failed err={err} retry={load} /> : !d ? <ActivityIndicator color={C.violet} /> : d.map(x => <View key={x.id} style={{ marginBottom: 12 }}>
+      <Text style={T.small}>{x.user.name} (@{x.user.handle})</Text><Text style={T.body}>{x.text}</Text>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+        {x.canDelete ? <Btn small kind="ghost" title={$t(K + 'delete', 'Delete')} disabled={busy} onPress={() => run(() => call('DELETE', `/loop-posts/comments/${x.id}`))} /> : null}
+        {x.mine ? null : <Btn small kind="ghost" title={$t(K + 'report', 'Report')} icon="flag" onPress={() => navigation.navigate('SpeakUp', { target: { type: 'loop_talk', id: x.id } })} />}</View></View>)}
+    {d && !d.length ? <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'quiet', 'Nobody has said anything yet.')}</Text> : null}
+    {open ? <><Field label={$t(K + 'say', 'Your comment')} value={text} onChangeText={setText} maxLength={300} multiline />
+      <Btn small title={$t(K + 'send', 'Send')} disabled={busy || !text.trim()} onPress={() => run(async () => { await call('POST', url, { text: text.trim() }); setText(''); })} /></> : null}{toast}</Card>;
+}
+
 export function LoopPost({ navigation, route }: any) {
   const id: string = String(route?.params?.id ?? ''); const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState(''); const [text, setText] = useState(''); const [amount, setAmount] = useState('');
   const load = useCallback(() => { setErr(''); call<Post>('GET', `/loop-posts/${encodeURIComponent(id)}`).then(setP).catch(e => { setP(null); setErr(e.message); }); }, [id]);
@@ -126,6 +143,7 @@ export function LoopPost({ navigation, route }: any) {
       ? <Row key={x} icon={p.my?.text === x ? 'check' : 'chart'} title={x} right={<Text style={T.body}>{p.votes![i]}</Text>} />
       : <Btn key={x} kind="ghost" title={x} disabled={busy || p.status !== 'open' || p.isOwner || !!replied} onPress={() => run(() => post('reply', { text: x }))} style={{ marginBottom: 8 }} />)}
       <Text style={T.small}>{$t(K + 'secret', 'Nobody sees who voted for what.')}{p.votes === null ? ` ${$t(K + 'few', 'Results appear after 3 votes.')}` : ''}</Text></Card> : null}
+    {p.discussion && p.status !== 'review' ? <Discussion id={p.id} open={p.status === 'open'} navigation={navigation} /> : null}
     {!p.isOwner && !replied && !p.options && p.status === 'open' ? <Card style={{ marginTop: S.md }}>
       <Field label={$t(K + 'reply', 'Your reply')} value={text} onChangeText={setText} maxLength={300} multiline />
       {p.quotes ? <Text style={[T.small, { marginBottom: 8 }]}>{$t(K + 'pros', 'Only verified professionals and organisations can answer.')}</Text> : null}

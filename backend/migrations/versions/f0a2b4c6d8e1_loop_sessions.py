@@ -1,4 +1,4 @@
-"""R155: shared sessions and posts of the Hush & Glow modules (all OFF). Ten new tables; nothing that exists changes.
+"""R155: shared sessions and posts of the Hush & Glow modules (all OFF). Eleven new tables; nothing that exists changes.
 
 Revision ID: f0a2b4c6d8e1
 Revises: c7d9e1f3a5b8 (ID from vibeloop1. Goes after e9f1a3b5c7d0 once that one is in the base)
@@ -45,6 +45,10 @@ def upgrade() -> None:
         sa.Column('post_id', s(40), sa.ForeignKey('loop_posts.id', ondelete='CASCADE'), primary_key=True), sa.Column('user_id', s(40), sa.ForeignKey('users.id', ondelete='CASCADE'), primary_key=True),
         sa.Column('status', s(8), nullable=False), sa.Column('text', s(300), nullable=False), sa.Column('amount', sa.Integer(), nullable=True), sa.Column('confirmed', sa.Boolean(), nullable=False), sa.Column('at', sa.BigInteger(), nullable=False))
     op.create_index('ix_loop_post_replies_user_id', 'loop_post_replies', ['user_id'])
+    op.create_table('loop_post_comments',
+        sa.Column('id', s(40), primary_key=True), sa.Column('post_id', s(40), sa.ForeignKey('loop_posts.id', ondelete='CASCADE'), nullable=False),
+        sa.Column('user_id', s(40), sa.ForeignKey('users.id', ondelete='CASCADE'), nullable=False), sa.Column('text', s(300), nullable=False), sa.Column('at', sa.BigInteger(), nullable=False))
+    op.create_index('ix_loop_post_comments_user_id', 'loop_post_comments', ['user_id']); op.create_index('ix_loop_post_comments_list', 'loop_post_comments', ['post_id', 'at'])
 
     op.create_table('loop_records',
         sa.Column('id', s(40), primary_key=True), sa.Column('module', s(20), nullable=False), sa.Column('conv_id', s(40), nullable=False),
@@ -74,5 +78,5 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_table('loop_tickets'); op.drop_table('loop_queues'); op.drop_table('loop_help_answers')
     op.drop_table('loop_record_people'); op.drop_table('loop_records')
-    op.drop_table('loop_post_replies'); op.drop_table('loop_posts')
+    op.drop_table('loop_post_comments'); op.drop_table('loop_post_replies'); op.drop_table('loop_posts')
     op.drop_table('loop_session_items'); op.drop_table('loop_session_people'); op.drop_table('loop_sessions')
