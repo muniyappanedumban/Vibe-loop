@@ -16,6 +16,7 @@ SIDES = (('a_user', 'users.id'), ('b_user', 'users.id'), ('a_post', 'posts.id'),
 
 
 def upgrade() -> None:
+    if op.get_bind().dialect.name == 'postgresql': op.execute("SET LOCAL lock_timeout = '900ms'")      # three busy tables at once: we give up before Postgres (1 s) ends somebody's request as a deadlock
     op.create_table('loop_battles', sa.Column('id', sa.String(40), primary_key=True),
         *(sa.Column(c, sa.String(40), sa.ForeignKey(t, ondelete='CASCADE'), nullable=False) for c, t in SIDES),
         sa.Column('status', sa.String(10), nullable=False), sa.Column('ends_at', sa.BigInteger(), nullable=True), sa.Column('at', sa.BigInteger(), nullable=False),
