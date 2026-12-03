@@ -84,7 +84,7 @@ function FormGroup({ id, join, changed }: { id: string; join: Join | null; chang
     <div data-mscreen="FormGroup" className="card"><h2>Group</h2>
       <Gate q={t}>{ts => <Field label="People who answer can join" hint={ts.length ? 'Each person chooses. Nobody is added without agreeing.' : 'You don’t run a group or Hood yet.'}><select value={val(join)} disabled={a.busy} onChange={e => set(e.target.value)}><option value="">No group</option>
         {join && !ts.some(x => val(x) === val(join)) ? <option value={val(join)}>A group you no longer run</option> : null}{ts.map(x => <option key={val(x)} value={val(x)}>{x.title}</option>)}</select></Field>}</Gate>
-      {join || n.data?.pending ? <div className="row">{join ? <button className="btn" disabled={a.busy} onClick={() => { if (window.confirm('Invite everybody who answered this form and agreed to be contacted?')) invite(); }}>Invite people who answered</button> : null}
+      {join || n.data?.pending ? <div className="row">{join ? <button className="btn" disabled={a.busy} onClick={async () => { if (await ask('Invite everybody who answered this form and agreed to be contacted?', 'Invite')) invite(); }}>Invite people who answered</button> : null}
         {n.data?.pending ? <button className="btn btn--link" disabled={a.busy} onClick={() => a.run(async () => { await api(`/lead-forms/${id}/invites`, { method: 'DELETE' }); setDone(null); n.reload(); })}>Take back open invitations</button> : null}
         {n.data ? <span className="muted small">{`${n.data.pending ?? 0} waiting · ${n.data.accepted ?? 0} accepted · ${n.data.declined ?? 0} declined`}</span> : null}</div> : null}
       {done ? <p className="small" role="status">{done}</p> : null}<FormError err={a.err} />

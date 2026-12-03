@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { ask, sure } from '../Ask';
 
 type Policy = { placements: string[]; hushAds?: boolean; hushPlacements?: Record<string, boolean>; maxPerUserDay: number; maxPerSession: number; minSpacing: number; requireVerified: boolean };
 const GLOW = [['feed', 'Home feed'], ['explore', 'Explore'], ['flicks', 'Between Flicks'], ['blinks', 'Between Blinks']] as const;
@@ -14,7 +15,7 @@ export function AdsControls() {
   const { Card, Toggle, Pill } = KIT;
   const q = useApi<Policy>('/admin/ads/policy'); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   /** Hush changes need a reason (≥ 5 characters) for the audit log (server rule, vibeloop3 #487). */
-  const askReason = (what: string) => { const r = window.prompt(`Reason for changing ${what} (kept in the audit log)`); return r && r.trim().length >= 5 ? r.trim() : null; };
+  const askReason = async (what: string) => { const r = await ask(`Reason for changing ${what} (kept in the audit log)`); return r && r.trim().length >= 5 ? r.trim() : null; };
   const save = async (patch: Partial<Policy> & { reason?: string }, what: string) => {
     setBusy(true); setMsg(null);
     try { await api('/admin/ads/policy', { method: 'PUT', body: patch }); setMsg(`${what} saved`); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
@@ -35,14 +36,14 @@ export function AdsControls() {
         }} /></div>)}
       <h4 className="mt">Hush</h4>
       <div className="frow"><div className="grow"><b>All Hush ads</b><small>Master switch. When off, no Hush place shows ads whatever is set below.</small></div>
-        <Toggle danger disabled={busy} label="All Hush ads" on={!!p.hushAds} onClick={() => {
-          if (!p.hushAds && !window.confirm('Turn on Hush ads? They go live for known adults on the Hush places switched on below. Only do this after the Hush ads safety sign-off.')) return;
-          const reason = askReason('the Hush master switch'); if (!reason) { setMsg('Not changed: a reason of at least 5 characters is needed.'); return; }
+        <Toggle danger disabled={busy} label="All Hush ads" on={!!p.hushAds} onClick={async () => {
+          if (!p.hushAds && !await sure('Turn on Hush ads? They go live for known adults on the Hush places switched on below. Only do this after the Hush ads safety sign-off.')) return;
+          const reason = await askReason('the Hush master switch'); if (!reason) { setMsg('Not changed: a reason of at least 5 characters is needed.'); return; }
           save({ hushAds: !p.hushAds, reason }, 'Hush master switch');
         }} /></div>
       {HUSH.map(([k, label]) => <div key={k} className="frow"><div className="grow"><b>{label}</b><small>{k}{!p.hushAds ? ' · inactive while the master switch is off' : ''}</small></div>
-        <Toggle disabled={busy} label={`Hush ${label}`} on={hushOn(k)} onClick={() => {
-          const reason = askReason(`Hush ${label}`); if (!reason) { setMsg('Not changed: a reason of at least 5 characters is needed.'); return; }
+        <Toggle disabled={busy} label={`Hush ${label}`} on={hushOn(k)} onClick={async () => {
+          const reason = await askReason(`Hush ${label}`); if (!reason) { setMsg('Not changed: a reason of at least 5 characters is needed.'); return; }
           save({ hushPlacements: { [k]: !hushOn(k) }, reason }, `Hush ${label}`);
         }} /></div>)}
       <p className="small mt">Never inside a chat, call, Vault, payment, security, support or sign-in screen. Hush ads go only to people known to be adults and never use what they write, who they talk to or their contacts. Every change is in the audit log.</p>
