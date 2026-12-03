@@ -449,7 +449,10 @@ def get_modes(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return
 def put_mode(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """mode on = the layers decide; off = master OFF everywhere; read_only = reads keep working, writes 423;
     maintenance = the feature answers 503 with a notice. Optional platforms [android|ios|web] and minAppVersion."""
-    key = _key(key); reason = _reason(b); md, pl, mv = b.get("mode"), b.get("platforms"), b.get("minAppVersion")
+    out = _set_mode(db, _key(key), b.get("mode"), b.get("platforms"), b.get("minAppVersion"), a, _reason(b)); db.commit()
+    return out
+
+def _set_mode(db: Session, key: str, md, pl, mv, a: M.User, reason: str) -> dict:
     _check_mode(key, md, pl, mv)
     ms = modes(db); prev = ms.get(key)
     if md == "on" and not pl and not mv: ms.pop(key, None)
@@ -457,8 +460,28 @@ def put_mode(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sess
                      "previous": {k: v for k, v in (prev or {}).items() if k != "previous"} or None}
     _put(db, "featureModes", ms); log_change(db, key, "mode", {k: v for k, v in (prev or {}).items() if k != "previous"} or None,
                                              {k: v for k, v in (ms.get(key) or {}).items() if k != "previous"} or None, a, reason)
-    audit(db, a.id, "feature.mode", f"{key} → {md} {pl or ''} {mv or ''} ({reason})"[:300]); db.commit()
+    audit(db, a.id, "feature.mode", f"{key} → {md} {pl or ''} {mv or ''} ({reason})"[:300])
     return ms.get(key) or {"mode": "on"}
+
+BULK_MAX = 100
+
+@router.post("/admin/features/bulk")
+def bulk_mode(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """R67: many switches at once, all or none. off = master OFF for everyone; on = lifts that OFF, so the layers decide again (it never turns on
+    what is OFF by default). Each switch keeps its platform and version limits, its own history entry and its own audit row."""
+    reason = _reason(b); md, keys = b.get("mode"), b.get("keys")
+    if md not in ("on", "off"): raise HTTPException(422, "mode must be on or off")
+    if not isinstance(keys, list) or not keys or any(not isinstance(k, str) for k in keys): raise HTTPException(422, "keys must be a list of switches")
+    keys = list(dict.fromkeys(_key(k) for k in keys))
+    if len(keys) > BULK_MAX: raise HTTPException(422, f"At most {BULK_MAX} switches at once")
+    if md == "off" and (stuck := [k for k in keys if k in NEVER_LIFTED]): raise HTTPException(400, f"Protected, can't be switched off: {', '.join(stuck)}")
+    changed = []
+    for k in keys:
+        cur = modes(db).get(k) or {"mode": "on"}
+        if cur["mode"] == md or (md == "on" and cur["mode"] != "off"): continue      # read only and maintenance are lifted one by one
+        _set_mode(db, k, md, cur.get("platforms"), cur.get("minAppVersion"), a, reason); db.flush(); changed.append(k)      # flush: the next switch reads what this one wrote
+    db.commit()
+    return {"changed": changed, "unchanged": [k for k in keys if k not in changed]}
 
 
 # ---------------------------------------------------------------- R44 switch desk: one page per switch (vibeloop5)
