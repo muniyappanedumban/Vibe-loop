@@ -147,6 +147,14 @@ def _clear_sql(t: str, c: str) -> tuple[str, dict]:
     if (t, c) not in DETACH: return f'DELETE FROM "{t}" WHERE "{c}" = :u', {}
     was, now = DETACH[(t, c)]
     return f'UPDATE "{t}" SET "{c}" = NULL, status = CASE WHEN status = :was THEN :now ELSE status END WHERE "{c}" = :u', {"was": was, "now": now}
+def _tell_owners(db: Session, uid: str):
+    """Who was counting on them hears it, without their name. Only notices: this runs inside the erasure, which may still be undone."""
+    from .addons.routes_addons_b5 import OfficeSlot
+    from .loop_posts import LoopPost
+    from .loop_sessions import host_left
+    host_left(db, uid)
+    for p in db.scalars(select(LoopPost).where(LoopPost.chosen_id == uid, LoopPost.status == "agreed")): db.add(M.Notice(user_id=p.owner_id, kind="addon", title="The person you chose can't do it", body=p.title, route="LoopPost", params={"id": p.id}))
+    for s in db.scalars(select(OfficeSlot).where(OfficeSlot.booked_by == uid, OfficeSlot.status == "booked", OfficeSlot.starts_at > M.now_ms())): db.add(M.Notice(user_id=s.creator_id, kind="addon", title="A booked slot is free again", body=s.topic, route="OfficeHours"))
 # Columns without a foreign key that still hold a user id (erased by name).
 PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id"),
                ("product_access", "user_id"), ("product_revocations", "user_id"),  # HGV2-23 paid files
@@ -206,7 +214,7 @@ def erase_steps(db: Session, uid: str) -> list[str]:
     from .safe_arrival import forget_first
     left = [] if forget_first(db, uid) else ["safe arrival watchers"]   # first, and in its own transaction
     if not erase_extra._try(db, "trust vault", lambda: __import__("app.trust", fromlist=["erase"]).erase(db, uid)): left.append("trust vault")   # R123: blobs before the rows that name them
-    if not erase_extra._try(db, "hosted sessions", lambda: __import__("app.loop_sessions", fromlist=["host_left"]).host_left(db, uid)): left.append("hosted sessions")   # before the rows go: who was coming hears it
+    if not erase_extra._try(db, "telling the others", lambda: _tell_owners(db, uid)): left.append("telling the others")   # before the rows go
     done = {t for t, _ in PURGE_DELETE}
     todo = [*PURGE_DELETE, *PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]
     for _ in range(2):   # twice: a row another of these tables still pointed at can be deleted once that one is gone
@@ -359,6 +367,8 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
                 "interests": raw('SELECT module, interest_id AS "interest", level, until, at FROM user_interests WHERE user_id = :u', u=u.id),
                 "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
     other, miss = ({}, []) if no_chats else export_other_tables(db, u.id); incomplete += miss
+    emergency = __import__("app.emergency", fromlist=["export"]).export(db, u.id) if by == u.handle else None
+    if emergency and not emergency.pop("readable"): incomplete.append("emergencyInfo")
     sec_event(db, u, "data_exported", "" if by == u.handle else f"by staff {by}", req)
     audit(db, by, "privacy.export", "" if by == u.handle else f"user {u.id} (staff DSAR export)" + (f": {reason}" if reason else "")); db.commit()
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
@@ -373,7 +383,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
             "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals], "activity": activity,
             "consents": __import__("app.consents", fromlist=["history"]).history(db, u.id),  # ENT-11
             "loopOffers": __import__("app.routes_loop_extras", fromlist=["my_offers"]).my_offers(db, u.id),
-            "emergencyInfo": __import__("app.emergency", fromlist=["export"]).export(db, u.id) if by == u.handle else None,   # only to the person: staff see it by two people's decision alone
+            "emergencyInfo": emergency,   # only to the person: staff see it by two people's decision alone
             "adConversions": __import__("app.routes_ad_measure", fromlist=["export"]).export(db, u.id),
             "otherData": other}
 

@@ -29,6 +29,7 @@ def test_the_owner_keeps_the_post_and_the_creator_the_slot(client):
     with SessionLocal() as db:
         p, s = db.get(P.LoopPost, pid), db.get(OfficeSlot, sid)
         assert (p.status, p.chosen_id) == ("open", None) and (s.status, s.booked_by) == ("open", None) and db.get(Layout, yid)
+        assert {"The person you chose can't do it", "A booked slot is free again"} <= {n.title for n in db.query(M.Notice).filter_by(user_id="usr_riya")}
         assert db.get(P.LoopReply, (pid, "u3")) and not db.get(P.LoopReply, (pid, "u1"))
 
 
@@ -61,4 +62,7 @@ def test_the_download_has_rows_without_a_foreign_key(client):
         db.add(EmergencyInfo(user_id="u3", data_enc=encrypt('{"bloodGroup": "O+"}'), consent_version="1", consented_at=1, updated_at=1)); db.commit()
         u = db.get(M.User, "u3"); own = T.build_export(db, u, None, by=u.handle); staff = T.build_export(db, db.get(M.User, "u3"), None, by="@boss", no_chats="left out")
     w = own["otherData"]["wallet_entries"][0]; assert w["amount"] == 5 and "reason" not in w and "by" not in w
-    assert own["emergencyInfo"]["bloodGroup"] == "O+" and staff["emergencyInfo"] is None
+    assert own["emergencyInfo"]["bloodGroup"] == "O+" and "emergencyInfo" not in own["incomplete"] and staff["emergencyInfo"] is None
+    with SessionLocal() as db:
+        db.get(EmergencyInfo, "u3").data_enc = "enc:unreadable"; db.commit(); u = db.get(M.User, "u3")
+        assert "emergencyInfo" in T.build_export(db, u, None, by=u.handle)["incomplete"]      # said, not silently empty
