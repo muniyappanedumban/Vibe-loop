@@ -35,6 +35,12 @@ QUOTE_TTL = 30 * 60_000
 MAX_QTY = 100
 MIN_DIRECT = 1000  # paise: the smallest amount paid directly (₹10 = the smallest credit pack)
 
+# R123 Trust & Seals (trust.py reads these codes): no amounts yet, all OFF. The codes have levels, so they are named here instead of by code_of.
+TRUST_NAMES: dict[str, str] = {
+    **{f"Realmark {p.title()}, {m} month{'s' if m > 1 else ''}, {w}": f"trust.realmark.{p}.{m}m.{w.lower()}" for p in ("spark", "flame", "blaze", "nova") for m in (1, 3, 6, 12) for w in ("Glow", "Hush", "Both")},
+    **{f"Seal check, {k}": f"trust.seal_check.{c}" for c, k in (("maker", "Maker"), ("inner_circle", "Inner Circle"), ("seva", "Seva"), ("pro", "Pro"))},
+    **{f"Trustcheck, {k}": f"trust.trustcheck.{k}" for k in ("local", "regional", "national", "seva")}}
+
 # (section, audience, name, rupees, refundable). audience: individual | company | any. Codes are derived from section + name.
 _I, _C, _A = "individual", "company", "any"
 SEED: list[tuple[str, str, str, int, bool]] = [
@@ -80,6 +86,7 @@ SEED: list[tuple[str, str, str, int, bool]] = [
     *[("ads", _A, f"Hush {n} placement rate", 0, False) for n in ("inbox", "moods", "channels", "directory")],
     *[("credit_packs", _A, f"{n} package", r, False) for n, r in [("Mini", 10), ("Basic", 25), ("Standard", 50), ("Professional", 100), ("Business", 250),
         ("Corporate", 500), ("Enterprise", 1000)]],
+    *[("trust", _A, n, 0, not c.startswith("trust.realmark")) for n, c in TRUST_NAMES.items()],
 ]
 SECTIONS = tuple(dict.fromkeys(s for s, *_ in SEED))
 
@@ -88,7 +95,7 @@ SECTIONS = tuple(dict.fromkeys(s for s, *_ in SEED))
 # packages, lead bundles) are REFERENCE ONLY: seeded disabled and can never be activated. Proposed amounts (ad rate
 # card, plans) are disabled sandbox SKUs until the owner approves them.
 HISTORICAL = {"installs", "company_installs", "lead_packs"}
-PROPOSED = {"ads", "downloads", "badges"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
+PROPOSED = {"ads", "downloads", "badges", "trust"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
 ADS_CPL = "leads.valid_lead_response"
 RANGE = {"service": (100, 900), "pack": (1000, 100_000), "review": (4900, 4900)}
 
@@ -110,6 +117,7 @@ META: dict[str, dict] = {
                      "refundPolicy": "refund_if_review_not_performed"},
     "company_jobs": {**_SVC, "module": "work", "unit": "posting", "payer": "employer", "entitlement": "one_posting"},
     "company_meetings": {**_SVC, "module": "work", "unit": "meeting", "payer": "employer", "entitlement": "one_meeting"},
+    "trust": {**_SVC, "module": "trust", "unit": "seal_or_check", "feeType": "trust", "entitlement": "one_seal_or_check", "refundPolicy": "check_refunded_if_not_approved"},
     "credit_packs": {**_SVC, "module": "wallet", "unit": "pack", "feeType": "pack", "entitlement": "service_credits",
                      "refundPolicy": "unused_credits_refundable_no_cash_out"},
     "downloads": {**_SVC, "module": "glow", "unit": "media_item", "payer": "viewer", "beneficiary": "creator_and_platform",
@@ -164,7 +172,7 @@ NOTE = {"downloads": "One photo or video, no watermark. The creator chooses whet
         "company_jobs": "Media budget, if any, is separate", "company_meetings": "Candidates never pay an interview fee", "verification": "Refunded if no review is carried out; paying does not guarantee approval",
         "credit_packs": "Prepaid service credits: non-transferable, no cash-out"}
 
-def code_of(section: str, name: str) -> str: return f"{section}.{re.sub(r'[^a-z0-9]+', '_', name.lower().replace(',', '')).strip('_')}"[:60]
+def code_of(section: str, name: str) -> str: return TRUST_NAMES[name] if section == "trust" and name in TRUST_NAMES else f"{section}.{re.sub(r'[^a-z0-9]+', '_', name.lower().replace(',', '')).strip('_')}"[:60]
 
 
 class PriceItem(Base):
