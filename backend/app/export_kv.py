@@ -39,6 +39,9 @@ GIVEN = {
     "ctool": (["research:{u}", "outlines:{u}", "series:{u}", "cal:{u}", "note:{u}:*"], _own),
     "assistantConv": (["=user"], some("module", "lang", "at", "messages")), "enq": (["=from"], some("brand", "email", "budget", "message", "status", "at")),
     "org_enquiry": (["=from"], some("subject", "message", "topic", "contact", "status", "at")), "store_revoked": (["*:{u}"], some("reason", "at")), "biz_page": (["=owner"], some("on", "about")), "biz_update": (["=by"], some("kind", "text", "until", "at")),
+    "acct_mode": (["{u}"], some("mode", "platform", "context", "notifications", "changedAt")), "ent": (["{u}"], lambda v: {k: some("until")(x) for k, x in v.items() if isinstance(x, dict)}),
+    "hoodrules": (["*:{u}"], some("at")), "r78winner": (["{u}:*"], some("competition", "game", "rank", "at")), "r78grant": (["{u}:*"], some("type", "name", "amount", "status", "at")),
+    "intcert": (["=uid"], some("pid", "at")), "feedlog": (["{u}:*"], lambda v: {"shownAt": v.get("at"), "signals": v.get("f")}),      # a small sample of shown posts, kept 7 days
     "idea": (["=by"], some("title", "body", "app", "status", "note", "at")), "gifs": (["=owner"], some("url", "tags", "at")), "transfer": (["=owner"], lambda v: {**some("name", "at", "cancelled")(v), **each("files", "path", "size")(v)}),
 }
 # Not given, and why.
@@ -48,7 +51,7 @@ LEFT = {
     "what others wrote or shared, or work between two people": "notes_in planner_in col_shared cheer leadinv org_invite gmatchq gmatched sa_raise sa_told",
     "kept by the service to do its work (counters, timers, waiting pushes, job states)": "group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy wmcopy cutroom studiofx lifereel trust_views contact_find idea_vote",
     "staff decisions and records": "signupReview audienceReview access_groups acadone themereport mood_held",
-    "OPEN: about the person and not given yet": "acct_mode ent feedlog suggestlog hoodrules r78winner r78grant intcert",
+    "its keys are other people's accounts (who was suggested to them)": "suggestlog",
 }
 
 
