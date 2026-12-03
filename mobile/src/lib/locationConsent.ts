@@ -20,3 +20,12 @@ export function pointFor(choice: Choice | null, lat: number, lng: number, accura
   return { lat: +lat.toFixed(2), lng: +lng.toFixed(2), accuracyM: Math.max(1000, Math.round(accuracyM)) };
 }
 export const notNowKey = (account: string) => `vl-loc-notnow-${account}`;
+
+/** Reads and sends one point for ONE account. The account is checked again after every wait: a switch meanwhile means nothing is sent (the call would carry the new account's sign-in). */
+export async function sendPoint(d: { choice: Choice | null; mine(): boolean; permission(): Promise<{ granted: boolean; precise: boolean }>; position(high: boolean): Promise<{ lat: number; lng: number; accuracyM: number }>; post(p: { lat: number; lng: number; accuracyM: number }): Promise<any> }): Promise<boolean> {
+  if ((d.choice !== 'approx' && d.choice !== 'precise') || !d.mine()) return false;
+  const perm = await d.permission(); if (!perm.granted || !d.mine()) return false;
+  const at = await d.position(d.choice === 'precise' && perm.precise); if (!d.mine()) return false;
+  const p = pointFor(d.choice, at.lat, at.lng, at.accuracyM, perm.precise); if (!p) return false;
+  await d.post(p); return true;
+}

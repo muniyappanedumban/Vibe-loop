@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { shouldAsk, pointFor, LOCATION_NOTICE } from '../src/lib/locationConsent.ts';
+import { shouldAsk, pointFor, sendPoint, LOCATION_NOTICE } from '../src/lib/locationConsent.ts';
 const day = 86_400_000, now = Date.UTC(2026, 11, 3);
 test('asks only when on, undecided, and not "Not now" in the last 30 days', () => {
   assert.equal(shouldAsk(false, { choice: null }, null, now), false);
@@ -24,6 +24,12 @@ test('the host is strictly gated, asks with our words before the phone, and send
   const s = readFileSync(new URL('../src/components/LocationConsentHost.tsx', import.meta.url), 'utf8');
   assert.match(s, /location_consent === true/); assert.match(s, /LOCATION_NOTICE/);
   const put = s.indexOf("'PUT', '/me/location-consent'"), req = s.indexOf('requestForegroundPermissionsAsync'); assert.ok(put > 0 && req > put, 'our choice is recorded before the phone prompt');
-  assert.match(s, /getForegroundPermissionsAsync\(\); if \(!perm\?\.granted\) return;/); assert.match(s, /Not now/); assert.match(s, /Don’t use my location/);
+  assert.match(s, /Not now/); assert.match(s, /Don’t use my location/); assert.match(s, /setAsk\(null\); setErr\(null\);/); assert.doesNotMatch(s, /catch \{\}/);
   assert.match(readFileSync(new URL('../App.tsx', import.meta.url), 'utf8'), /<LocationConsentHost \/>/);
 });
+const run = async (switchAt: string | null, choice: any = 'precise', granted = true) => { let me = 'A'; const sent: any[] = []; const step = (n: string) => { if (n === switchAt) me = 'B'; };
+  const ok = await sendPoint({ choice, mine: () => me === 'A', permission: async () => { step('permission'); return { granted, precise: true }; }, position: async () => { step('position'); return { lat: 12.12345, lng: 78.16789, accuracyM: 8 }; }, post: async p => { sent.push(p); } }); return [ok, sent.length]; };
+test('an account switch while the phone is being asked or the spot is being read: nothing is sent', async () => {
+  assert.deepEqual(await run(null), [true, 1]); assert.deepEqual(await run('permission'), [false, 0]); assert.deepEqual(await run('position'), [false, 0]);
+});
+test('no yes, or the phone says no: nothing is sent', async () => { assert.deepEqual(await run(null, 'none'), [false, 0]); assert.deepEqual(await run(null, null), [false, 0]); assert.deepEqual(await run(null, 'precise', false), [false, 0]); });
