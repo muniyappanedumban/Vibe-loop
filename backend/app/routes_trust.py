@@ -12,7 +12,7 @@ Every behaviour has an admin switch in User App Settings (privacy.*, safety.*, s
 import hashlib, logging, os, threading
 from datetime import date, datetime
 from .resilience import http as httpx  # EM-21-032 circuit breaker per provider host
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import Session
@@ -673,9 +673,12 @@ def hash_add(b: HashIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db
     for m in db.scalars(select(M.MediaFile).where(M.MediaFile.sha256 == h)): m.scan_status = "blocked"; m.scan_note = "on hash blocklist"; n += 1
     audit(db, a.handle, "media.hash_add", f"{h} {b.label}"); db.commit(); return {"ok": True, "matchedExisting": n}
 @router.delete("/admin/hash-blocklist/{h}")
-def hash_del(h: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    if r := db.get(M.BlockedHash, h.lower()): db.delete(r)
-    audit(db, a.handle, "media.hash_remove", h); db.commit(); return {"ok": True}
+def hash_del(h: str, reason: str = Query(min_length=5, max_length=300), a: M.User = Depends(perm("security.write")), db: Session = Depends(get_db)):
+    """Removing a known-abuse file lets it be uploaded again: security staff only, with a reason, and the label is kept in the audit."""
+    r = db.get(M.BlockedHash, h.lower())
+    if not r: raise HTTPException(404, "Not on the blocklist")
+    if len(reason.strip()) < 5: raise HTTPException(422, "Say why (at least 5 characters)")
+    audit(db, a.handle, "media.hash_remove", f"{r.sha256} [{r.label}] added by {r.added_by} · {reason.strip()}"); db.delete(r); db.commit(); return {"ok": True}
 
 # =====================================================================
 # 7 · incidents
