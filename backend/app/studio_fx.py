@@ -172,6 +172,7 @@ def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session =
             mf = _mf(db, b["videoUrl"], u, ("video",)); v["videoUrl"] = b["videoUrl"]; s = mf.duration_sec
             if not s: raise HTTPException(400, "The length of this video isn't known, so it can't be used here")
             if s > 60: raise HTTPException(400, "Videos up to 60 seconds")
+            if s > 30 and v["height"] > 720: raise HTTPException(400, "Above 720p: videos up to 30 seconds")      # a render stops after 5 minutes
         else:
             _mf(db, b.get("imageUrl"), u, ("image",)); v["imageUrl"] = b["imageUrl"]
             if not isinstance(s, int) or not 3 <= s <= 15: raise HTTPException(400, "seconds 3–15")
@@ -274,7 +275,10 @@ def _run(jid: str):
                 tmp = None; mf.public = False
                 db.commit(); _set(jid, status="done", mediaUrl=url)
             finally: db.close()
-        except Exception as e: _set(jid, status="failed", error=str(e)[:300])
+        except subprocess.TimeoutExpired: _set(jid, status="failed", error="This took too long. Try a shorter video.")
+        except Exception as e:      # FFmpeg's own words name the server's files: for the log, never for the person
+            import logging; logging.getLogger("vibeloop.studio").warning("studio effect %s failed: %s", jid, str(e)[:400])
+            _set(jid, status="failed", error="It couldn't be made. Please try again.")
         finally:
             for p in paths: render.release(p)
             if tmp and os.path.exists(tmp): os.remove(tmp)
