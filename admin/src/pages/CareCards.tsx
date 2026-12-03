@@ -1,28 +1,11 @@
 /* Cards for rules and lists the server already had without buttons. Each is shown inside an existing page.
-   ApprovalRules: GET/PUT /admin/approvals/settings (Approvals). PrivacyDue: GET /admin/privacy/queue and /admin/privacy/purge-left (Data retention).
+   PrivacyDue: GET /admin/privacy/queue and /admin/privacy/purge-left (Data retention).
    StoreRules: GET/PUT /admin/money/billing-rules (Payment Methods). */
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 
-type Rules = { enabled: boolean; commissionRules: boolean; taxSettings: boolean; feeSwitches: boolean; adjustmentAbove: number; refundAbove: number; payoutAbove: number; expiryHours: number };
-const YES = [['enabled', 'A second person has to approve money actions'], ['commissionRules', 'Also for commission rules'], ['taxSettings', 'Also for tax settings'], ['feeSwitches', 'Also for fee switches']] as const;
-const ABOVE = [['refundAbove', 'Refunds above (₹)'], ['payoutAbove', 'Payouts above (₹)'], ['adjustmentAbove', 'Ledger adjustments above (₹)']] as const;
 const when = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
-
-export function ApprovalRules() {
-  const { Card, ApiErr } = KIT; const r = useApi<Rules>('/admin/approvals/settings'); const [d, setD] = useState<Partial<Rules>>({}); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
-  if (r.error) return <ApiErr msg={r.error} retry={r.reload} />;
-  if (!r.data) return <Card title="What needs a second person"><p className="muted">Loading…</p></Card>;
-  const v = { ...r.data, ...d };
-  const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/approvals/settings', { method: 'PUT', body: d }); setMsg('Saved');   /* less strict rules: api() says that a second person has to approve */ setD({}); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  return <Card title="What needs a second person">
-    {YES.map(([k, l]) => <label key={k} className="row"><input type="checkbox" checked={v[k]} onChange={e => setD({ ...d, [k]: e.target.checked })} /> {l}</label>)}
-    <div className="row mt">{ABOVE.map(([k, l]) => <label key={k} className="small">{l} <input type="number" min={0} max={10_000_000} value={v[k] / 100} onChange={e => setD({ ...d, [k]: Math.round(Number(e.target.value) * 100) })} /></label>)}
-      <label className="small">A request ends after (hours) <input type="number" min={1} max={720} value={v.expiryHours} onChange={e => setD({ ...d, expiryHours: Math.round(Number(e.target.value)) })} /></label></div>
-    <div className="row mt"><button className="btn sm prism" disabled={busy || !Object.keys(d).length} onClick={save}>Save</button>{msg ? <span className="small" role="status">{msg}</span> : null}</div>
-  </Card>;
-}
 
 type Due = { id: string; user: string; kind: string; at: number; dueAt: number; overdue: boolean }; type Left = { userId: string; steps: string[]; ageHours: number | null; tries: number; nextTry: number };
 export function PrivacyDue() {

@@ -38,8 +38,8 @@ test('the Work tab hides what is switched off, as the screen itself does', () =>
   assert.match(s, /sectionOn\(x\.route, cfg\.features\)/); for (const r of ['ProHome', 'Jobs']) assert.match(s, new RegExp(`route: '${r}'[^}]*flag: 'glow\\.jobs'`));
 });
 test('a tapped notification always lands somewhere: a tab in its section, its screen, or the notices', async () => {
-  const { landing } = await import('../src/lib/pushOpen'); const names = ['Main', 'ChatMain', 'CallLog', 'ChatRoom', 'Notifications'];
-  assert.deepEqual(landing('Calls', names), { screen: 'CallLog' }); assert.deepEqual(landing('Town', names), { tab: 'chat', screen: 'Towns' }); assert.deepEqual(landing('Home', names), { tab: 'social', screen: 'Home' });
+  const { landing } = await import('../src/lib/pushOpen'); const names = ['Main', 'ChatMain', 'CallLog', 'ChatRoom', 'TownRoom', 'Notifications'];
+  assert.deepEqual(landing('Calls', names), { screen: 'CallLog' }); assert.deepEqual(landing('Town', names), { screen: 'TownRoom' }); assert.deepEqual(landing('Home', names), { tab: 'social', screen: 'Home' });
   assert.deepEqual(landing('Marketplace', names), { screen: 'Notifications' }); assert.deepEqual(landing('ChatRoom', []), { screen: 'ChatRoom' });
   const s = __RFS(new URL('../src/chat/screens/Parity.tsx', import.meta.url), 'utf8'); assert.match(s, /r\.incoming \|\| r\.peer \? <CallRoom/);   // never a call to nobody
 });

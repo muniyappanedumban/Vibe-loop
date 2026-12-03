@@ -3,7 +3,6 @@
    own request — you can only cancel it. GET/POST /admin/approvals/requests… */
 import { useState } from 'react';
 import { KIT } from '../App';
-import { ApprovalRules } from './CareCards';
 import { api, useApi } from '../api';
 import { SendConfirm } from './PayoutSend';
 import { ApprovalRules } from './ApprovalRules';
