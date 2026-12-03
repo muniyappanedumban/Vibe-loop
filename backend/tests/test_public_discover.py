@@ -22,7 +22,7 @@ def seed():
         a = M.Post(author_id=u.id, kind="motion", media_kind="video", media_url="/media/x.mp4", text="Public Flick for Watch", interest="Food", audience="public")
         db.add_all([a, M.Post(author_id=u.id, kind="motion", media_kind="video", text="Circle-only Flick", interest="Food", audience="circle"),
                     M.Town(name="Open Hood QA", open=True, owner_id=u.id), M.Town(name="Closed Hood QA", open=False, owner_id=u.id)])
-        db.flush(); db.add(M.PostReaction(user_id="u1", post_id=a.id, kind="love") if hasattr(M.PostReaction, "kind") else M.PostReaction(user_id="u1", post_id=a.id)); db.commit(); return a.id
+        db.flush(); db.add(M.PostReaction(user_id="u1", post_id=a.id, key="heart")); db.commit(); return a.id
 
 
 def test_off_by_default(client):
