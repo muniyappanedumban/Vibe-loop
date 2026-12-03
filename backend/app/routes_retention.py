@@ -115,6 +115,7 @@ def _security_records(db: Session, cut: int, dry: bool) -> dict:
 
 def execute(db: Session, dry: bool, by: str) -> dict:
     p = policy(db); now = M.now_ms(); res = {}
+    if p["securityLogsDays"] and not dry: audit(db, by, "retention.sign_in_records", f"older than {p['securityLogsDays']} days")      # written with the first step
     if p["securityLogsDays"]: res.update(_security_records(db, now - p["securityLogsDays"] * DAY, dry))      # first: it commits as it goes
     if not dry:
         from .search_ux import purge_old
