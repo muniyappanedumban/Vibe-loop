@@ -245,6 +245,7 @@ def export(db: Session, uid: str) -> list[dict]:
 @router.post("/ads/app-events")
 def app_event(b: AppEventIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not db.get(A.Advertiser, b.advertiserId): raise HTTPException(404, "Business not found")
+    if not measures(db, b.advertiserId): return {"eventId": b.eventId, "status": "rejected", "reason": "Conversion tracking is turned off"}
     r = record(db, b.advertiserId, {"event": b.event, "eventId": _app_event(u, b.eventId), "value": b.value}, "app", user=u); db.commit()
     return {**told(r), "eventId": b.eventId}   # the person's own name for it
 
