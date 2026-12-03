@@ -1,5 +1,6 @@
 import { HolidayNote } from './holidays';
 import { useEffect, useState, type FormEvent, type MouseEvent, useMemo } from 'react';
+import { Logo } from './brand';
 import { GoogleSignIn } from './googleSignIn';
 import { Icon } from './icons';
 import { defaultName } from './optional';
@@ -53,23 +54,8 @@ type CampaignAction = keyof typeof CAMPAIGN_ACTION;
 export function SignIn() {
   const [step, setStep] = useState<SignInStep>({ kind: 'ask', method: 'code' });
   const [ident, setIdent] = useState(''); const [password, setPassword] = useState(''); const [code, setCode] = useState('');
-  const [g, setG] = useState<{ enabled: boolean; clientId: string | null } | null>(null); const [gNote, setGNote] = useState<string | null>(null);
   const a = useAction();
   const done = (r: SignInAnswer) => { const n = afterAnswer(r); if ('token' in n) setToken(n.token, n.refreshToken); else if ('step' in n) { setCode(''); setStep(n.step); } else throw new Error(n.error); };
-  useEffect(() => { api<{ enabled: boolean; clientId: string | null }>('/auth/google/config').then(setG).catch(() => setG({ enabled: false, clientId: null })); }, []);
-  useEffect(() => {   // the official Google button, only on the first step and only when the admin switched Google sign-in on
-    if (step.kind !== 'ask' || !g?.enabled || !g.clientId) return;
-    const mount = () => {
-      const el = document.getElementById('g-btn'); if (!el || !window.google?.accounts?.id) return;
-      window.google.accounts.id.initialize({ client_id: g.clientId, callback: (resp: { credential: string }) => a.run(async () => {
-        try { done(await api<SignInAnswer>('/auth/google', { method: 'POST', body: { idToken: resp.credential } })); }
-        catch (e) { if (e instanceof ApiError && e.status === 404) { setGNote('No VibeLoop account uses this Google email yet. Create one in Glow on the web first, then sign in here.'); return; } throw e; }
-      }) });
-      window.google.accounts.id.renderButton(el, { theme: 'outline', size: 'large', text: 'signin_with', shape: 'pill', width: 300 });
-    };
-    if (window.google?.accounts?.id) { mount(); return; }
-    const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = mount; document.head.appendChild(s);
-  }, [step.kind, g]);  // eslint-disable-line react-hooks/exhaustive-deps
   const submit = (e: FormEvent) => {
     e.preventDefault();
     a.run(async () => {
