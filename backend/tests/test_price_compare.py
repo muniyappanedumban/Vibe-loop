@@ -80,3 +80,20 @@ def test_ride_quote_is_never_made_up(client, admin, riya, monkeypatch):
         connected = True
         def quote(self, **k): return [{"product": "Auto", "etaMin": 4, "priceMinor": 9000, "currency": "INR", "asOf": 1, "driver": "secret"}]
     monkeypatch.setattr(K, "connector", lambda a: C()); assert ask().json() == {"options": [{"partner": "Namma Auto", "product": "Auto", "etaMin": 4, "priceMinor": 9000, "currency": "INR", "asOf": 1}]}
+    monkeypatch.setattr(C, "quote", lambda self, **k: [{"product": "Auto"}]); assert ask().status_code == 502      # an answer without a price
+
+def test_a_site_taken_off_the_list_closes_its_links(client, admin, riya):
+    on(client, admin); a = partner(client, admin); send(client, a, [item()]); assert client.post(P + "/out", headers=riya, json={"partner": "shopa"}).status_code == 200
+    partner(client, admin, hosts=["newshop.in"], rotateKey=False)
+    assert client.post(P + "/out", headers=riya, json={"partner": "shopa"}).status_code == 404 and client.get(P, headers=riya).json()["offers"] == [] and client.get("/compare/products", headers=riya).json()["items"] == []
+
+def test_a_partner_takes_over_the_text_of_one_that_is_off(client, admin, riya):
+    on(client, admin); a, b = partner(client, admin), partner(client, admin, "shopb"); send(client, a, [item()])
+    again = lambda: send(client, b, [item("shopb", title="Right Name Bottle")], "shopb") and client.get(P, headers=riya).json()["title"]
+    assert again() == "Steel Water Bottle 1L"; partner(client, admin, enabled=False, rotateKey=False); assert again() == "Right Name Bottle"
+
+def test_a_long_feed_without_a_length_is_stopped(client):
+    from app.price_compare import MAX_BYTES
+    def parts():
+        for _ in range(MAX_BYTES // 65536 + 2): yield b"x" * 65536
+    assert client.post("/partner-api/compare/feed", content=parts()).status_code == 413

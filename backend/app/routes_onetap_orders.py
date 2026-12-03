@@ -110,10 +110,12 @@ def ride_quote(b: RideIn, u: M.User = Depends(write_limit("post")), db: Session 
     need(db, u, "ride"); c = K.connector("ride")
     if not c.connected: raise HTTPException(503, str(NotConnectedError("ride")))
     name = K.name_of(db, "ride"); db.rollback()      # no connection to the database is held while the other server thinks
-    try: rows = c.quote(start=(b.start.lat, b.start.lng), to=(b.to.lat, b.to.lng))
+    try:
+        rows = c.quote(start=(b.start.lat, b.start.lng), to=(b.to.lat, b.to.lng))
+        opts = [{"partner": name, **{k: r[k] for k in ("product", "etaMin", "priceMinor", "currency", "asOf")}} for r in rows[:20]]
     except Refused as e: raise HTTPException(409, str(e))
     except Exception as e: log.error("onetap ride: quote failed (%s)", type(e).__name__); raise HTTPException(502, f"{name} didn't answer. Please try again.")
-    return {"options": [{"partner": name, **{k: r[k] for k in ("product", "etaMin", "priceMinor", "currency", "asOf")}} for r in rows[:20]]}
+    return {"options": opts}
 
 @router.post("/onetap/orders/{oid}/ask")
 def ask(oid: str, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):

@@ -58,6 +58,10 @@ def _fresh(db: Session) -> tuple:
     on = [k for k, p in partners(db).items() if p.get("enabled") is True]
     return (PartnerOffer.partner_id.in_(on), PartnerOffer.hidden == False, PartnerOffer.as_of > M.now_ms() - limit(db, "limits.compareStaleHours", 24, 1, 168) * 3_600_000)  # noqa: E712
 
+def _link_ok(names: dict, o: PartnerOffer) -> bool:
+    """Asked again whenever a link is shown or opened: staff may have taken the site off the partner's list since it was saved."""
+    x = urlsplit(o.url); return x.scheme == "https" and _host_ok(x.hostname or "", (names.get(o.partner_id) or {}).get("hosts") or [])
+
 def product(db: Session, pid: str) -> PartnerProduct:
     p = db.get(PartnerProduct, pid[:40])
     if not p or p.hidden: raise HTTPException(404, "Not found")
@@ -73,14 +77,15 @@ def products(q: str = Query("", max_length=80), category: str = Query("", max_le
     if q.strip(): s = s.where(or_(P.title.ilike(_like(q), escape="\\"), P.brand.ilike(_like(q), escape="\\")))
     if category: s = s.where(P.category == category)
     rows = db.scalars(s.order_by(P.id).limit(limit + 1)).all(); more = len(rows) > limit; rows = rows[:limit]; offers: dict[str, list] = {}
-    for o in db.scalars(select(PartnerOffer).where(PartnerOffer.product_id.in_([r.id for r in rows]), *fresh).order_by(PartnerOffer.in_stock.desc(), PartnerOffer.price, PartnerOffer.partner_id)): offers.setdefault(o.product_id, []).append(o)
+    for o in db.scalars(select(PartnerOffer).where(PartnerOffer.product_id.in_([r.id for r in rows]), *fresh).order_by(PartnerOffer.in_stock.desc(), PartnerOffer.price, PartnerOffer.partner_id)):
+        if _link_ok(names, o): offers.setdefault(o.product_id, []).append(o)
     return {"items": [{"id": r.id, "title": r.title, "brand": r.brand, "category": r.category, "image": None, "offers": len(os),
                        "lowest": {"priceMinor": os[0].price, "currency": "INR", "partner": names[os[0].partner_id]["name"]}} for r in rows if (os := offers.get(r.id))], "next": rows[-1].id if more else None}
 
 @router.get("/compare/products/{pid}")
 def one(pid: str, u: M.User = Depends(viewer), db: Session = Depends(get_db)):
     p = product(db, pid); names = partners(db)
-    os = db.scalars(select(PartnerOffer).where(PartnerOffer.product_id == p.id, *_fresh(db)).order_by(PartnerOffer.price, PartnerOffer.partner_id)).all()      # by price only: nobody pays for a place
+    os = [o for o in db.scalars(select(PartnerOffer).where(PartnerOffer.product_id == p.id, *_fresh(db)).order_by(PartnerOffer.price, PartnerOffer.partner_id)) if _link_ok(names, o)]      # by price only: nobody pays for a place
     return {"id": p.id, "title": p.title, "brand": p.brand, "category": p.category, "image": None, "specs": p.specs, "note": NOTE, "cheapest": next((i for i, o in enumerate(os) if o.in_stock), None),
             "offers": [{"partner": {"id": o.partner_id, "name": names[o.partner_id]["name"]}, "priceMinor": o.price, "currency": "INR", "url": o.url, "inStock": o.in_stock, "asOf": o.as_of,
                         "source": "partner_feed", "sponsored": o.sponsored, "affiliate": bool(names[o.partner_id].get("affTag"))} for o in os]}
@@ -91,8 +96,9 @@ class OutIn(BaseModel): partner: str = Field(max_length=20)
 def out(pid: str, b: OutIn, u: M.User = Depends(viewer), _: M.User = Depends(write_limit("react")), db: Session = Depends(get_db)):
     from .kvutil import kv_lock
     p = product(db, pid); o = db.scalar(select(PartnerOffer).where(PartnerOffer.product_id == p.id, PartnerOffer.partner_id == b.partner, *_fresh(db)))
-    if not o: raise HTTPException(404, "Not found")
-    who = partners(db)[b.partner]; url = o.url
+    names = partners(db)
+    if not o or not _link_ok(names, o): raise HTTPException(404, "Not found")
+    who = names[b.partner]; url = o.url
     if who.get("affTag"):
         x = urlsplit(url); url = urlunsplit(x._replace(query=urlencode([*((k, v) for k, v in parse_qsl(x.query, keep_blank_values=True) if k != who["affParam"]), (who["affParam"], who["affTag"])])))
     r = kv_lock(db, "compare_out", f"{b.partner}:{time.strftime('%Y%m%d', time.gmtime())}", {"n": 0}); r.value = {"n": int((r.value or {}).get("n", 0)) + 1}; db.commit()
@@ -158,9 +164,11 @@ def _not_sold_here(i: Item) -> bool:
 
 async def _body(req: Request) -> bytes:
     if int(req.headers.get("content-length") or 0) > MAX_BYTES: raise HTTPException(413, "Too long")
-    raw = await req.body()
-    if len(raw) > MAX_BYTES: raise HTTPException(413, "Too long")
-    return raw
+    raw = bytearray()
+    async for part in req.stream():      # counted while reading: not every caller says the length first
+        raw += part
+        if len(raw) > MAX_BYTES: raise HTTPException(413, "Too long")
+    return bytes(raw)
 
 @router.post("/partner-api/compare/feed", dependencies=[Depends(ip_limit("partner_feed"))])
 def feed(req: Request, raw: bytes = Depends(_body), db: Session = Depends(get_db)):
@@ -181,10 +189,10 @@ def feed(req: Request, raw: bytes = Depends(_body), db: Session = Depends(get_db
             good[i.code] = (i, url)
         except ValidationError as e: refused.append({"n": n, "why": f"{e.errors()[0]['loc'][0] if e.errors()[0]['loc'] else 'item'}: {e.errors()[0]['msg']}"[:200]})
         except (ValueError, HTTPException) as e: refused.append({"n": n, "why": str(getattr(e, "detail", None) or e)[:200]})
-    at = int(ts) * 1000; P, O = PartnerProduct, PartnerOffer
+    at = int(ts) * 1000; P, O = PartnerProduct, PartnerOffer; on = [k for k, v in partners(db).items() if v.get("enabled") is True]
     for code in sorted(good):      # always in the same order: two partners sending the same products never wait for each other in a ring
         i, url = good[code]; d = {"title": clean(i.title), "brand": clean(i.brand), "category": clean(i.category).lower(), "specs": {clean(k)[:40]: clean(v)[:120] for k, v in i.specs.items()}, "at": at}
-        s = insert(P).values(id="pp_" + code, source=pid, hidden=False, **d); db.execute(s.on_conflict_do_update(index_elements=[P.id], set_=d, where=(P.source == pid) & (P.at <= at)))
+        s = insert(P).values(id="pp_" + code, source=pid, hidden=False, **d); db.execute(s.on_conflict_do_update(index_elements=[P.id], set_={**d, "source": pid}, where=((P.source == pid) & (P.at <= at)) | P.source.notin_(on)))
         o = {"price": i.priceMinor, "url": url, "in_stock": i.inStock, "sponsored": i.sponsored, "as_of": at}
         s = insert(O).values(product_id="pp_" + code, partner_id=pid, hidden=False, **o); db.execute(s.on_conflict_do_update(index_elements=[O.product_id, O.partner_id], set_=o, where=O.as_of <= at))      # an older feed that arrives late, or is sent again, changes nothing
     db.commit(); return {"accepted": len(good), "refused": refused}

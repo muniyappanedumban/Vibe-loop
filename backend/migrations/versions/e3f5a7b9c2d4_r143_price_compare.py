@@ -1,14 +1,14 @@
 """R143: partner_products, partner_offers (prices partners send; no person's data). Tables only.
 
 Revision ID: e3f5a7b9c2d4
-Revises: d1e3f5a7b9c2 (vibeloop8; vibeloop1 to approve)
+Revises: f8b0d2e4a6c9 (vibeloop8; approved by vibeloop1)
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'e3f5a7b9c2d4'
-down_revision: Union[str, Sequence[str], None] = 'd1e3f5a7b9c2'
+down_revision: Union[str, Sequence[str], None] = 'f8b0d2e4a6c9'
 branch_labels = None
 depends_on = None
 
