@@ -1,3 +1,4 @@
+import { refusedByServer } from '../lib/retryId';
 import { authLook, authLayout, authPanel } from '../theme/authLook';
 import { isDark } from '../theme/appearance';
 import { design } from '../theme/designs';
@@ -76,7 +77,7 @@ export default function SignIn({ navigation, route }: any) {
       if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaCode(''); setStep('mfa'); return; }
       if (moOk) { setUnlocked(true); setTimeout(() => goHome(r), 450); } else goHome(r);   // both.otp_success: lock opens, then home
     }
-    catch (e: any) { show(e.message, 'err'); setCode(''); } finally { setBusy(false); }
+    catch (e: any) { show(e.message, 'err'); if (refusedByServer(e)) setCode(''); } finally { setBusy(false); }
   };
   // #137 sign-up: verify whichever codes are filled; the account becomes active when both email and phone are done
   const verifyBoth = async (ec = eCode, pc = pCode) => {
@@ -99,13 +100,13 @@ export default function SignIn({ navigation, route }: any) {
     if (busy || ident.trim().length < 3 || !pw) return;
     sess.setApiUrl(url); setBusy(true);
     try { const r: any = await signIn(ident.trim(), pw); setPw(''); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaCode(''); setStep('mfa'); return; } goHome(r); }
-    catch (e: any) { setPw(''); show(e.message, 'err'); } finally { setBusy(false); }
+    catch (e: any) { if (refusedByServer(e)) setPw(''); show(e.message, 'err'); } finally { setBusy(false); }
   };
   const deviceCode = async () => {
     if (dHandle.trim().length < 2 || dCode.length !== 6) return;
     setBusy(true);
     try { const r = await deviceCodeLogin(dHandle.startsWith('@') ? dHandle : '@' + dHandle, dCode); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setStep('mfa'); return; } goHome(r); }
-    catch (e: any) { show(e.message, 'err'); setDCode(''); } finally { setBusy(false); }
+    catch (e: any) { show(e.message, 'err'); if (refusedByServer(e)) setDCode(''); } finally { setBusy(false); }
   };
   const startApprove = async () => {
     if (dHandle.trim().length < 2) return show('Enter your @ID', 'err');
@@ -139,7 +140,7 @@ export default function SignIn({ navigation, route }: any) {
     const c = mfaCode.trim(); if (c.replace(/-/g, '').length !== 6 && c.replace(/-/g, '').length !== 16) return show('Enter the 6-digit code or a recovery code', 'err');
     setBusy(true);
     try { await verifyMfa(mfaTicket, c); goHome(); }
-    catch (e: any) { show(e.message, 'err'); setMfaCode(''); if (e instanceof ApiError && e.status === 401) setStep('id'); } finally { setBusy(false); }
+    catch (e: any) { show(e.message, 'err'); if (refusedByServer(e)) setMfaCode(''); if (e instanceof ApiError && e.status === 401) setStep('id'); } finally { setBusy(false); }
   };
   const test = async () => { sess.setApiUrl(url); setPing('…'); try { const h = await call<any>('GET', '/health'); setPing(h.ok ? 'Connected' : 'Unhealthy'); } catch (e: any) { setPing(e.message); } };
 

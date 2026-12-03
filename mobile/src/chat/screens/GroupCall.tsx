@@ -145,7 +145,8 @@ export function GroupCall({ navigation, route }: any) {
   useEffect(() => { if (phase !== 'in') return; const t = setInterval(() => setSecs(x => x + 1), 1000); return () => clearInterval(t); }, [phase]);
 
   const raise = () => { tell({ hand: !hand }); setHand(!hand); };
-  const chatSend = () => { const t = say.trim(); if (!t || !callId.current) return; rtSend({ type: 'call.group.chat', callId: callId.current, text: t }); setLines(l => [...l, { who: 'You', text: t }].slice(-50)); setSay(''); };
+  const NOT_SENT = $t("app.chat.screens.GroupCall.not_sent", "Not sent. The connection is coming back; try again in a moment.");
+  const chatSend = () => { const t = say.trim(); if (!t || !callId.current) return; if (!rtSend({ type: 'call.group.chat', callId: callId.current, text: t })) { setErr(NOT_SENT); return; } setErr(e => (e === NOT_SENT ? null : e)); setLines(l => [...l, { who: 'You', text: t }].slice(-50)); setSay(''); };
   const tell = (st: any) => callId.current && rtSend({ type: 'call.group.status', callId: callId.current, state: st });
   // Screen share (only when the host allows it): swap the camera track for the screen track on every peer, no renegotiation.
   const [sharing, setSharing] = useState(false); const screen = useRef<any>(null);

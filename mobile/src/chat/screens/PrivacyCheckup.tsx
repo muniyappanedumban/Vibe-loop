@@ -4,7 +4,7 @@ import { t as $t } from '../../lib/config';
 import { inTurn, saver } from '../../lib/saver';
 import React, { useEffect, useState, useRef } from 'react';
 import { View, Text } from 'react-native';
-import { CScreen, CHeader, CCard, CChip, CRow, CToggle, useCToast, ct } from '../ui';
+import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CToggle, useCToast, ct } from '../ui';
 import { CC } from '../theme';
 import { call, online } from '../../lib/api';
 
@@ -53,7 +53,7 @@ export function PrivacyCheckup({ navigation }: any) {
         </CCard>))}
     </CScreen>{toast}</View>
   );
-  if (err) return <CScreen><CHeader title={$t("app.chat.screens.PrivacyCheckup.privacy_checkup", "Privacy checkup")} /><Text style={ct.small}>{err}</Text></CScreen>;
+  if (err) return <CScreen><CHeader title={$t("app.chat.screens.PrivacyCheckup.privacy_checkup", "Privacy checkup")} /><Text style={ct.small}>{err}</Text><CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /></CScreen>;
   if (!s) return <CScreen><CHeader title={$t("app.chat.screens.PrivacyCheckup.privacy_checkup", "Privacy checkup")} /><Text style={ct.small}>{$t("app.chat.screens.PrivacyCheckup.loading", "Loading…")}</Text></CScreen>;
   return (
     <View style={{ flex: 1 }}><CScreen>

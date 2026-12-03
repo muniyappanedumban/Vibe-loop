@@ -67,7 +67,7 @@ export function LiveRoom({ navigation, route }: any) {
     const peak = setInterval(() => { const n = roomRef.current?.remoteParticipants?.size; if (mine && typeof n === 'number') call('POST', `/live/${id}/viewers`, { viewers: n }).catch(() => {}); }, 15000);
     return () => { alive = false; clearInterval(poll); clearInterval(peak); try { roomRef.current?.disconnect(); } catch {} };
   }, [id]);
-  const send = () => { const t = txt.trim(); if (!t) return; setTxt(''); call('POST', `/live/${id}/comments`, { text: t }).catch(e => show(e.message, 'err')); };
+  const send = () => { const t = txt.trim(); if (!t) return; setTxt(''); call('POST', `/live/${id}/comments`, { text: t }).catch(e => { setTxt(now => now || t); show(e.message, 'err'); }); };
   const [ended, setEnded] = useState(false); const [rp, setRp] = useState<string | null>(null);
   const end = () => call('POST', `/live/${id}/end`).then(() => { show('Live ended'); setEnded(true); }).catch(e => show(e.message, 'err'));
   const replay = async () => {
@@ -109,17 +109,18 @@ type Vote = { id: string; question: string; options: { text: string; votes: numb
 function LiveExtras({ id, host, show }: { id: string; host: boolean; show: (m: string, k?: any) => void }) {
   const [tot, setTot] = useState<Record<string, number> | null>(null); const [qs, setQs] = useState<Q[] | null>(null); const [vote, setVote] = useState<Vote | undefined>(undefined);
   const [q, setQ] = useState(''); const [vq, setVq] = useState(''); const [opts, setOpts] = useState(['', '']);
+  const off = (hide: () => void) => (e: any) => { if (e?.status === 403 || e?.status === 404) hide(); };   // switched off; a short network gap hides nothing
   const load = () => {
-    call<any>('GET', `/live/${id}/reactions`).then(r => setTot(r?.totals ?? r)).catch(() => setTot(null));
-    call<Q[]>('GET', `/live/${id}/questions`).then(setQs).catch(() => setQs(null));
-    call<{ vote: Vote }>('GET', `/live/${id}/vote`).then(r => setVote(r.vote)).catch(() => setVote(undefined));
+    call<any>('GET', `/live/${id}/reactions`).then(r => setTot(r?.totals ?? r)).catch(off(() => setTot(null)));
+    call<Q[]>('GET', `/live/${id}/questions`).then(setQs).catch(off(() => setQs(null)));
+    call<{ vote: Vote }>('GET', `/live/${id}/vote`).then(r => setVote(r.vote)).catch(off(() => setVote(undefined)));
   };
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [id]);
   const err = (e: any) => show(e?.status === 429 ? 'Slow down a little' : e.message, 'err');
   const react = (k: string) => call<any>('POST', `/live/${id}/reactions`, { key: k }).then(r => setTot(r?.totals ?? r)).catch(err);
   const ask = () => { const t = q.trim(); if (t.length < 3) return; call<Q[]>('POST', `/live/${id}/questions`, { text: t }).then(r => { setQ(''); setQs(r); }).catch(err); };
   const act = (path: string, body?: any) => call('POST', `/live/${id}/${path}`, body).then(load).catch(err);
-  const startVote = () => { const o = opts.map(x => x.trim()).filter(Boolean); if (vq.trim().length < 3 || o.length < 2) return show('Add a question and at least 2 options', 'err'); act('vote', { question: vq.trim(), options: o }); setVq(''); setOpts(['', '']); };
+  const startVote = () => { const o = opts.map(x => x.trim()).filter(Boolean); if (vq.trim().length < 3 || o.length < 2) return show('Add a question and at least 2 options', 'err'); call('POST', `/live/${id}/vote`, { question: vq.trim(), options: o }).then(() => { setVq(''); setOpts(['', '']); load(); }).catch(err); };
   return (<>
     {tot ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8, flexWrap: 'wrap' }}>{REACTS.map(([k, e]) => <Ev key={k} motionKey="glow.r72_glow_live_hearts_stream_right" kind="pop" trigger={tot[k] ?? 0}><Chip label={`${e} ${tot[k] ?? 0}`} onPress={() => react(k)} /></Ev>)}</View> : null}
     {vote !== undefined ? <Card style={{ marginBottom: 8 }}>

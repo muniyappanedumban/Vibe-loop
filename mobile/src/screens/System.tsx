@@ -98,12 +98,12 @@ const PUSH_CATS: [string, any, string, string][] = [
 export function PushPrefsCard() {
   const moBell = useMotion('both.notifications_toggle'); const [ring, setRing] = useState<string | null>(null);
   const [p, setP] = useState<{ categories: Record<string, boolean>; devices: number } | null>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings arrive with the next server update.' : e.message)); }, []);
+  const load = () => { setErr(null); if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings arrive with the next server update.' : e.message)); }; useEffect(load, []);
   const [no, setNo] = useState(''); const keep = useRef(inTurn(saver<any>({ set: r => { setP(r); setNo(''); }, load: () => call('GET', '/me/push-prefs'), fail: e => setNo(e.message) }))).current;
   const [ok, setOk] = useState(false); useEffect(() => { if (!ok) return; const h = setTimeout(() => setOk(false), 2500); return () => clearTimeout(h); }, [ok]);
   const set = (k: string, v: boolean) => { if (!p) return; setRing(k + v); setOk(false); keep(() => call<any>('PUT', '/me/push-prefs', { [k]: v })).then(setOk); };
   if (!online()) return <Card><Text style={T.small}>{$t("app.screens.System.sign_in_to_choose_which_push_notificatio", "Sign in to choose which push notifications you get.")}</Text></Card>;
-  if (err) return <Card><Text style={T.small}>{err}</Text></Card>;
+  if (err) return <Card><Text style={T.small}>{err}</Text><Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /></Card>;
   if (!p) return <Card><Text style={T.small}>{$t("app.screens.System.loading", "Loading…")}</Text></Card>;
   return (
     <Card>

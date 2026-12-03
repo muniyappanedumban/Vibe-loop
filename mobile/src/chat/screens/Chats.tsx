@@ -242,7 +242,9 @@ function ChatRoomScreen({ navigation, route }: any) {
   const gifOn = useFlag('gifLibrary'); const [gifOpen, setGifOpen] = useState(false);
   const voiceOk = useRef(false); const voiceEnds = useRef<any>(null); const voiceTold = useRef(false);   // in an encrypted chat the question comes before recording, so a No never costs a recording
   const voice = useVoiceRecorder(f => run(() => chat.send(id, { text: `Voice note · ${f.durationSec}s`, kind: 'voice', durationSec: Math.max(1, f.durationSec) }, { uri: f.uri, name: `voice-${Date.now()}.m4a`, mime: 'audio/m4a', size: 0 }, voiceTold.current).then(() => show('Voice note sent'))), m => show(m, true));
-  useEffect(() => { chat.ensure(); watchConv(id, true); if (id) chat.openConv(id).then(() => chat.markRead(id)).catch(() => {}); const t = setInterval(() => { if (id && useRealtime.getState().status !== 'live') chat.openConv(id).then(() => chat.markRead(id)).catch(() => {}); }, 5000); return () => { clearInterval(t); watchConv(id, false); }; }, [id]);
+  const [no, setNo] = useState<string | null>(null);      // why a chat that isn't on this phone yet can't be shown
+  const look = () => { if (!id) return; setNo(null); Promise.all([chat.ensure(), chat.openConv(id).then(() => chat.markRead(id))]).then(() => { const x = useChat.getState(); if (x.ready && !x.convs.some(v => v.id === id)) setNo('gone'); }).catch((e: any) => setNo(e?.message || 'Could not load')); };
+  useEffect(() => { if (!id) chat.ensure(); watchConv(id, true); look(); const t = setInterval(() => { if (id && useRealtime.getState().status !== 'live') chat.openConv(id).then(() => chat.markRead(id)).catch(() => {}); }, 5000); return () => { clearInterval(t); watchConv(id, false); }; }, [id]);
   // Follow new messages only when the reader is at the bottom (or sent one); keep the place when older ones are added on top.
   const more = st.older[id] ?? false; const [olderBusy, setOlderBusy] = useState(false); const [olderErr, setOlderErr] = useState(false);
   const pos = useRef({ y: 0, h: 0, view: 0, atEnd: true, hold: null as null | number, drag: false }).current;
@@ -276,7 +278,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const vaultHere = useVaultIds(); const quietKeys = quietKeyboard(useConfig(x => (x.cfg.features as any).quietKeyboard === true), vaultHere.includes(c?.id ?? ''));   // H14
   const hushed = useCovered(); useEffect(() => { if (hushed) Speech.stop(); }, [hushed]); useEffect(() => () => { Speech.stop(); }, []);   // reading aloud ends with the chat, and when the vault locks
   const hadIt = useRef(false); if (c) hadIt.current = true;   // the chat went away while open (a block): say so, never spin
-  if (!c) return <CScreen><CHeader title={$t("app.chat.screens.Chats.hush", "Hush")} /><Text style={ct.small}>{hadIt.current ? 'This chat is closed.' : $t("app.chat.screens.Chats.loading", "Loading…")}</Text></CScreen>;
+  if (!c) return <CScreen><CHeader title={$t("app.chat.screens.Chats.hush", "Hush")} /><Text style={ct.small}>{hadIt.current ? 'This chat is closed.' : no === 'gone' ? $t("app.chat.screens.Chats.not_here", "This chat isn't in your list any more.") : no ?? $t("app.chat.screens.Chats.loading", "Loading…")}</Text>{no && no !== 'gone' && !hadIt.current ? <CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={look} /> : null}</CScreen>;
   if (c.locked && lockOn && !unlocked) return <LockGate onOpen={() => setUnlocked(true)} title={c.title} />;
   const theme = BUBBLE_THEMES[c.theme ?? hp.bubbleTheme] ?? BUBBLE_THEMES.aqua;
   const run = async (fn: () => Promise<any>, ok?: string) => { try { await fn(); if (ok) show(ok); } catch (e: any) { show(e.message, true); } };

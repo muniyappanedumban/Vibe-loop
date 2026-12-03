@@ -312,7 +312,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
         if (moji != null || x.mediaUrl) return <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingTop: S.xs }}><Text style={{ fontWeight: '700', color: C.ink }}>{creator(x.by, p.authors).handle}</Text>{moji != null ? <VibeMoji id={moji} size={28} /> : null}{x.mediaUrl ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.xs }}><Icon name="image" size={14} color={C.inkSoft} /><Text style={{ color: C.inkSoft }}>{$t("app.screens.Social.photo_reply", "photo reply")}</Text></View> : null}{x.text?.trim() && !parseSticker(x.text) ? <Text style={{ color: C.inkSoft, flexShrink: 1 }} numberOfLines={1}>{x.text}</Text> : null}</View>;
         return <Text key={i} style={{ paddingHorizontal: 14, paddingTop: S.xs, color: C.inkSoft }}><Text style={{ fontWeight: '700', color: C.ink }}>{creator(x.by, p.authors).handle} </Text><Folded folded={(x as any).folded}>{x.text}</Folded></Text>;
       })}
-      <View style={{ paddingHorizontal: 10 }}><SuggestBar text={cm} kind="vibe" onPick={m => { st.comment(p.id, stickerToken('vibe', m)); setCm(''); }} /></View>
+      <View style={{ paddingHorizontal: 10 }}><SuggestBar text={cm} kind="vibe" onPick={m => { const was = cm; st.comment(p.id, stickerToken('vibe', m), () => setCm(now => now || was)); setCm(''); }} /></View>
       {!canComment(p) ? <Text style={[T.small, { padding: S.md }]} accessibilityRole="text">{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, padding: S.md }}>
         <TextInput value={cm} onChangeText={setCm} placeholder={$t("app.screens.Social.add_a_comment", "Add a comment…")} placeholderTextColor="#A6A2BC" style={s.cIn} />
         <Pressable accessibilityRole="button" onPress={() => { const t = cm.trim(); if (t) { st.comment(p.id, t, () => setCm(now => now || t)); setCm(''); } }} accessibilityLabel={$t("app.screens.Social.post_comment", "Post comment")}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.post", "Post")}</Text></Pressable>
@@ -465,7 +465,7 @@ export function Home({ navigation }: any) {
       <View style={{ height: S.lg }} />
       {tileFeed ? <TileGrid posts={list} navigation={navigation} cuAt={cuAt} catchUp={catchUpLine} boxes={boxes} /> : list.map((p, i) => <React.Fragment key={p.id}>{i === cuAt ? catchUpLine : null}<View onLayout={e => { boxes.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}><FadeInUp index={i}><PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} /></FadeInUp></View>{i === 0 ? <PromoSlot placement="feed" /> : null}{i === 2 ? <SponsoredCard place="feed" /> : null}</React.Fragment>)}
       {live && srv.loading && !list.length ? <View><SkeletonCard /><SkeletonCard /></View>
-        : !list.length ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>{feed === 'Circle' ? 'Nothing here yet — follow creators to fill your Circle.' : `No Drops in ${feed}${tag ? ` · ${tag}` : ''} yet.`}</Text> : null}
+        : !list.length && !srv.err ? <Text style={[T.small, { textAlign: 'center', marginTop: 30 }]}>{feed === 'Circle' ? 'Nothing here yet — follow creators to fill your Circle.' : `No Drops in ${feed}${tag ? ` · ${tag}` : ''} yet.`}</Text> : null}
       {srv.err && online() ? <Btn small kind="ghost" title={`Couldn't load ${feed} — retry`} icon="clock" onPress={() => fetchTab(null)} style={{ marginTop: S.sm }} /> : null}
       {live && srv.next !== null ? (srv.loading ? <Text style={[T.small, { textAlign: 'center', marginVertical: S.lg }]}>{$t("app.screens.Social.loading_more", "Loading more…")}</Text> : <View style={{ height: 24 }} />)
         : !live && online() && more !== null ? <Btn small kind="ghost" title={more === -1 ? 'Loading…' : 'Load older Drops'} icon="clock" disabled={more === -1} onPress={loadMore} style={{ marginTop: S.sm }} /> : null}
@@ -573,6 +573,8 @@ function SparksScreen({ navigation, route }: any) {
   useEffect(() => { if (!sp || adOn) return; rememberBoosts('blink', [sp as any], true); boostStart(sp.id, 'blink'); return () => boostEnd(sp.id); }, [sp?.id, adOn]);   // a boosted Blink counts when it is seen, not under the ad
   useBlinkShot(adOn ? undefined : sp?.id, sp?.by === 'me');
   useEffect(() => { if (prog >= 1) advance(); }, [prog]);
+  const nothing = !sp || !c; const seen = useRef(false); if (!nothing) seen.current = true;
+  useEffect(() => { if (nothing && !adOn && (seen.current || st.sparks.length)) { if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('Main'); } }, [nothing, adOn, st.sparks.length]);   // the Blink ended or was removed while it was open: never a blank page. Not while the list is still loading
   if (adOn && blinkAd) return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <SponsoredPage ad={blinkAd} place="blinks" height={winH} onHide={() => { setAdOn(false); setI(x => x + 1); }} />

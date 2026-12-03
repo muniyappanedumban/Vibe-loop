@@ -15,5 +15,5 @@ test('strict switch, the server\'s words shown, fields cleared after every answe
   assert.match(readFileSync('src/screens/Security.tsx', 'utf8'), /passwordChange === true/); assert.match(readFileSync('src/lib/quietRules.ts', 'utf8'), /'ChangePassword'/);
 });
 test('sign-in and "confirm it\'s you" show what the server says', () => {
-  assert.match(readFileSync('src/screens/SignIn.tsx', 'utf8'), /catch \(e: any\) \{ setPw\(''\); show\(e\.message, 'err'\); \}/); assert.match(readFileSync('src/components/StepUpHost.tsx', 'utf8'), /setErr\(e\.message\)/);
+  assert.match(readFileSync('src/screens/SignIn.tsx', 'utf8'), /catch \(e: any\) \{ if \(refusedByServer\(e\)\) setPw\(''\); show\(e\.message, 'err'\); \}/); assert.match(readFileSync('src/components/StepUpHost.tsx', 'utf8'), /setErr\(e\.message\)/);
 });

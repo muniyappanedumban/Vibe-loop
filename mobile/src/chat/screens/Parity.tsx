@@ -129,6 +129,9 @@ export function CallScreen({ navigation, route }: any) {
     if (!incoming) start();
     return () => { offs.forEach(f => f()); cleanup(); if (v2Ref.current) routeAudio(true); };
   }, []);
+  // Nobody answers, or the end of the call never reached this phone: it doesn't ring for ever (the server counts a call as missed after 60 seconds).
+  const rings = state === 'calling' || state === 'ringing' || state === 'incoming';
+  useEffect(() => { if (!rings) return; const t = setTimeout(() => { if (isCaller) setErr($t("app.chat.screens.Parity.no_answer", "No answer")); end(isCaller); }, 62_000); return () => clearTimeout(t); }, [rings]);
   // Signalling came back after a drop → renegotiate right away instead of waiting for the ICE timers.
   useEffect(() => { if (rt === 'live' && stateRef.current === 'reconnecting') restart(); }, [rt]);
   const live = state === 'connected' || state === 'reconnecting';
