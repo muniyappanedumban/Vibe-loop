@@ -114,3 +114,32 @@ def test_schedules_modes_holds_and_bulk(client, admin):
     refused(client.post("/admin/features/history/money/rollback", headers=h, json={"index": 0, **why}))
     assert client.put("/admin/features/holds/money", headers=h, json={"kind": "legal", **why}).status_code == 200; refused(client.request("DELETE", "/admin/features/holds/money", headers=h, json=why))
     assert client.put("/admin/features/rollouts/money", headers=h, json={"pct": 50, **why}).status_code == 200; refused(client.post("/admin/features/rollouts/money/submit", headers=h, json=why))
+
+def protections():
+    """Every protecting setting the app has now: path, its value, a weaker one, a stricter one (None: no stricter value to try)."""
+    from app.config_resolver import BASE
+    from app.settings_guard import PROTECT
+    for p, (need, kind) in PROTECT.items():
+        top, k = p.split("."); v = BASE[top].get(k)
+        if v is None: continue      # not built here yet
+        yield (p, need, *((True, False, True) if kind == "off" else (v, v - 1, v + 1 if kind == "lower" else None)))
+
+@pytest.mark.parametrize("p,need,strong,weak,stricter", list(protections()))
+def test_settings_staff_may_not_weaken_what_protects_people(client, admin, p, need, strong, weak, stricter):
+    top, k = p.split("."); b = base(client, admin); w = lambda v, s=b: {**s, top: {**(s.get(top) or {}), k: v}}
+    assert put(client, admin, w(strong)).status_code == 200; h = as_role(client, "config_manager")
+    for layer, body in (("base", w(weak)), ("country:IN", {top: {k: weak}})):
+        r = put(client, h, body, layer=layer); assert r.status_code == 403 and r.json()["detail"]["code"] == "protects_people" and r.json()["detail"]["switches"] == [k], r.text
+    from app.config_resolver import BASE
+    if BASE[top][k] is False: assert put(client, h, b).status_code == 403      # leaving the key out falls back to OFF
+    assert put(client, admin, w(weak)).status_code == 200
+    if stricter is not None: assert put(client, h, w(stricter)).status_code == 200
+    assert put(client, admin, w(strong)).status_code == 200
+    if need != "roles.manage": assert put(client, as_role(client, "super_admin"), w(weak)).status_code == 200
+    else: assert put(client, as_role(client, "super_admin"), w(weak)).status_code == 403
+
+def test_the_other_ways_to_stop_a_protection(client, admin):
+    h = as_role(client, "config_manager"); why = {"reason": "testing this"}; item = {"key": "m1", "feature": "hoodWatch", "on": False, "startAt": M.now_ms()}
+    for r in (client.put("/admin/feature-schedules", headers=h, json=[item]), client.put("/admin/features/modes/hoodWatch", headers=h, json={"mode": "off", **why}),
+              client.post("/admin/features/bulk", headers=h, json={"mode": "off", "keys": ["hoodWatch"], **why}), client.put("/admin/features/holds/hoodWatch", headers=h, json={"kind": "legal", **why})):
+        assert r.status_code == 403 and r.json()["detail"]["code"] == "protects_people", r.text

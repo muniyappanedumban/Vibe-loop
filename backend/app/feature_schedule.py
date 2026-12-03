@@ -57,9 +57,9 @@ def put_items(b: list = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
             raise HTTPException(400, f"{s['key']}: startAt (ms) and an optional later endAt")
         if not isinstance(s.get("zones", []), list): raise HTTPException(400, f"{s['key']}: zones is a list")
         if len(str(s.get("note", ""))) > 200: raise HTTPException(400, f"{s['key']}: note ≤ 200")
-    from .settings_guard import money_key, hold
+    from .settings_guard import money_key, protect_key, hold
     hold(db); was = items(db)
-    for s in [x for x in b if x not in was] + [x for x in was if x not in b]: money_key(db, a, s["feature"])      # a money switch can't be scheduled, changed or unscheduled without finance
+    for s in [x for x in b if x not in was] + [x for x in was if x not in b]: money_key(db, a, s["feature"]); protect_key(db, a, s["feature"])      # a money switch can't be scheduled, changed or unscheduled without finance
     db.merge(M.KV(ns="appcfg", key="featureSchedules", value={"items": b}))
     from .routes_config import bump
     bump(db); audit(db, a.handle, "config.feature_schedules", ",".join(sorted(keys))[:300]); db.commit(); return b

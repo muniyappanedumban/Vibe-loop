@@ -359,8 +359,8 @@ def draft(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session
 
 def _transition(db, a, key, b, allowed_from, fn, action):
     key = _key(key); reason = _reason(b); rs = rollouts(db); r = rs.get(key)
-    from .settings_guard import money_key
-    if action != "pause": money_key(db, a, key)      # a wider or archived rollout can let a money switch reach more people
+    from .settings_guard import money_key, protect_key
+    if action != "pause": money_key(db, a, key); protect_key(db, a, key)      # a wider rollout can let money reach more people, a narrower one takes a protection away
     if not r: raise HTTPException(404, "No rollout for this feature")
     if r.get("state") not in allowed_from: raise HTTPException(409, f"Not allowed from state {r.get('state')}")
     fn(r, a, reason); rs[key] = r; _put(db, "featureRollouts", rs)
@@ -428,6 +428,7 @@ def put_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sess
     key = _key(key)
     if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be held off")
     if b.get("kind") not in HOLD_KINDS: raise HTTPException(422, "kind must be safety, legal or parent")
+    from .settings_guard import protect_key; protect_key(db, a, key)
     reason = _reason(b); hs = holds(db); before = hs.get(key); hs[key] = {"kind": b["kind"], "reason": reason, "by": a.id, "at": _now()}
     _put(db, "featureHolds", hs); log_change(db, key, "hold", before, hs[key], a, reason); audit(db, a.id, "feature.hold", f"{key} {b['kind']} ({reason})"); db.commit()
     return hs[key]
@@ -470,8 +471,9 @@ def put_mode(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sess
     return out
 
 def _set_mode(db: Session, key: str, md, pl, mv, a: M.User, reason: str) -> dict:
-    from .settings_guard import money_key
+    from .settings_guard import money_key, protect_key
     if md != "off": money_key(db, a, key)      # anybody may stop it; letting it run again is for finance
+    if md != "on" or pl or mv: protect_key(db, a, key)      # what protects people is the other way round
     _check_mode(key, md, pl, mv)
     ms = modes(db); prev = ms.get(key)
     if md == "on" and not pl and not mv: ms.pop(key, None)
@@ -552,7 +554,7 @@ def switch_view(key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_
 def rollback_change(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Put back what one history entry changed (its "before"). The putting back is itself a new history entry."""
     key = _key(key); reason = _reason(b); rows = history(db).get(key) or []
-    from .settings_guard import money_key; money_key(db, a, key)
+    from .settings_guard import money_key, protect_key; money_key(db, a, key); protect_key(db, a, key)
     i = b.get("index")
     if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(rows): raise HTTPException(422, "index must name a history entry")
     e = rows[i]; store = KINDS[e["kind"]]; cur = _kv(db, store); now = cur.get(key)

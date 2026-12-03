@@ -4,7 +4,7 @@ An admin page sends back the whole settings layer it loaded. An old page so undi
 only the "config" permission could switch money on. Every route that writes a layer, schedules a switch or lifts a stop asks here first.
   hold(db)                     one save at a time: take it before reading what will be changed (kept until the commit)
   tag(value)                   short hash of a layer's content; a page sends back the one it loaded (?was=), "none" when there was no layer
-  check(db, a, layer, before, after, was)   409 settings_changed · 403 money_switch | staff_security · 401 step_up_required"""
+  check(db, a, layer, before, after, was)   409 settings_changed · 403 money_switch | staff_security | protects_people · 401 step_up_required"""
 import hashlib, json
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -12,6 +12,14 @@ from . import models as M
 
 
 STAFF_SECURITY = ("staffMfaRequired", "stepUp", "adminIpAllow", "granularRoles", "staffSessionHours")      # turning one of these off would undo this guard: the owner only
+
+# What protects people: anybody with the settings page may make it stricter; making it weaker needs the permission of those who answer for it (vibeloop5, 3 Dec 2026).
+# off = turning it off is weaker · lower = a lower number is weaker · both = either way takes something from people
+PROTECT = {**{f"safety.{k}": ("roles.manage", "off") for k in ("ageGate", "parentalConsent", "teenDefaults", "scanUploads", "hashBlocklist")}, "safety.minAge": ("roles.manage", "lower"),
+           **{p: ("moderation.write", "off") for p in ("safety.appeals", "features.speakUp", "features.safeSearch", "features.hoodWatch", "features.safetyRules", "features.safetyWords")},
+           "safety.appealWindowDays": ("moderation.write", "lower"),
+           **{f"features.{k}": ("security.write", "off") for k in ("e2ee", "sealed", "piiEncrypted")}, "features.sealedOnly": ("security.write", "both"),
+           **{f"privacy.{k}": ("privacy.write", "off") for k in ("selfDelete", "selfExport", "nominee")}, "privacy.deletionGraceDays": ("privacy.write", "both")}
 
 def money_switches() -> set:
     from .feature_registry import META
@@ -39,6 +47,32 @@ def money_key(db: Session, a: M.User, key: str) -> None:
     """A route about ONE feature that could let a money switch come on (a schedule, a lifted hold or mode, a rollout)."""
     if key.split(".")[-1] in money_switches(): _finance(db, a, [key])
 
+def _weaker(db: Session, a: M.User, paths: list[str]) -> None:
+    from .perms import user_perms
+    if a.role == "owner": return
+    mine = user_perms(db, a)
+    if no := [p for p in paths if PROTECT[p][0] not in mine]:
+        refuse([p.split(".")[-1] for p in no], "protects_people", "{} can't be made weaker with your permissions (" + ", ".join(sorted({"the owner only" if PROTECT[p][0] == "roles.manage" else PROTECT[p][0] for p in no})) + ").")
+
+def protect_key(db: Session, a: M.User, key: str) -> None:
+    """A route about ONE feature that could stop or limit what protects people (a schedule, a hold, a mode, a rollout)."""
+    if (p := "features." + key.split(".")[-1]) in PROTECT: _weaker(db, a, [p])
+
+def _weakened(db: Session, before, after, base: bool) -> list[str]:
+    from .config_resolver import BASE, layers
+    under = {} if base else layers(db).get("base") or {}; out = []
+    say = lambda layer, top, k: ((layer.get(top) if isinstance(layer, dict) else None) or {}).get(k)  # noqa: E731
+    for path, (_, kind) in PROTECT.items():
+        top, k = path.split("."); b, c = say(before, top, k), say(after, top, k)
+        if b == c: continue
+        below = say(under, top, k); below = (BASE.get(top) or {}).get(k) if below is None else below      # what counts when this layer says nothing
+        was, now = below if b is None else b, below if c is None else c
+        if kind == "both": weak = was != now or (not base and c is not None)
+        elif kind == "off": weak = (was is True and now is not True) or (not base and c is not None and c is not True)      # an OFF put in one country's layer waits there until the base is ON
+        else: weak = (was or 0) > (now or 0) or (not base and b is None and (now or 0) <= (was or 0))
+        if weak: out.append(path)
+    return out
+
 def _part(layer, top: str, base: bool) -> dict:
     """One part of a layer. In the base layer, what is left out means its default; in any other layer it means "as the layer below"."""
     from .config_resolver import BASE
@@ -57,3 +91,4 @@ def check(db: Session, a: M.User, key: str, before, after, was: str | None = Non
     if fees := _changed(before, after, "fees", base): refuse(sorted(fees), "money_switch", "The platform fee ({}) is changed in Money settings, where a second person approves it.")
     if (sec := _changed(before, after, "security", base) & set(STAFF_SECURITY)) and a.role != "owner": refuse(sorted(sec), "staff_security", "Only the owner can change: {}.")
     if money := {k for k in _changed(before, after, "features", base) if k.split(".")[-1] in money_switches()}: _finance(db, a, sorted(money))
+    if weak := _weakened(db, before, after, base): _weaker(db, a, weak)
