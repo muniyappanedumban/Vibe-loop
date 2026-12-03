@@ -74,10 +74,10 @@ except ImportError:
 def judged(game: str) -> bool: return game in RULES
 
 
-# Played live between two phones; in a competition every shot and point passes a referee first (game_play.tick).
+# Played live between two phones; in a competition every shot and point passes a referee first, or the server plays the match itself (game_play.tick).
 try:
-    from .game_rules import badminton_ref as _BR
-    REFEREES = {"badminton": _BR}
+    from .game_rules import badminton_ref as _BR, football_ref as _FR
+    REFEREES = {"badminton": _BR, "footballmatch": _FR}
 except ImportError: REFEREES = {}
 
 

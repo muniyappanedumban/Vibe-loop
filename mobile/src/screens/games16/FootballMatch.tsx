@@ -16,8 +16,8 @@ import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
 import { Celebrate, Fx, useMotion } from '../../lib/motion';
-import { useLiveGame } from '../../lib/useGameLink';
-import { act, fmNew, FM_LIVE, FORMS, GOAL, HALF, L, PLANS, ready, step, type Act, type FM, type Form, type Plan } from '../../lib/games16/footballMatch';
+import { useLiveGame, useServerPlay } from '../../lib/useGameLink';
+import { act, fmGlide, fmNew, fmSee, fmSteer, FM_LIVE, FORMS, GOAL, HALF, L, PLANS, ready, step, type Act, type FM, type Form, type Plan } from '../../lib/games16/footballMatch';
 
 const KIT = ['#2F5FE0', '#D7263D'], KEEPER = ['#F5B400', '#25A36F'], SKIN = ['#8D5A3B', '#C68A5E', '#A9714B', '#E0AC83', '#6F452C'], HAIR = ['#1D130C', '#2B1B10', '#111111'];
 const fresh = (mode: 'solo' | 'pass', form: Form, plan: Plan): FM => ({ ...fmNew(form, plan, mode, Math.floor(Math.random() * 1e6)), wait: true, msg: '' });
@@ -95,20 +95,22 @@ export function GameFootballMatch({ route, navigation }: any = {}) {
   const cur = useRef(s); const dir = useRef({ x: 0, y: 0 }); const drawn = useRef(0);
   const show = (n: FM, now = false) => { const t = Date.now(); if (now || n.winner != null || t - drawn.current > 30) { drawn.current = t; setS(n); } };   // 30 pictures a second are enough for ten players
   const live = useLiveGame<FM>(matchId, on, navigation, FM_LIVE, cur, n => show(n), () => setParty(true)); const playing = !matchId || live.playing; const put = useRef(live.put); put.current = live.put;
+  const seat = Math.max(0, live.g?.players.indexOf(me?.id ?? '') ?? 0), server = live.server;
+  const tell = useServerPlay(matchId, on && playing && server, seat, (k, a) => fmSteer(cur.current, k, dir.current.x, dir.current.y, a as Act | undefined), v => { const was = cur.current, n = fmSee(was, v, seat); if (n === was) return; cur.current = n; show(n); if (n.winner === 0 && was.winner == null) setParty(true); }, live.load);
   useEffect(() => {
     if (!on || !playing) return; let raf = 0, last = Date.now();
-    const tick = () => { const now = Date.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; const was = cur.current, n = step(was, dt, dir.current.x, dir.current.y);
+    const tick = () => { const now = Date.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; const was = cur.current, n = (server ? fmGlide : step)(was, dt, dir.current.x, dir.current.y);
       if (n !== was) { put.current(n); if (n.winner === 0 && was.winner == null && n.mode !== 'pass') setParty(true); else if (n.winner != null && n.winner !== 2 && was.winner == null && n.mode === 'pass') setParty(true); }
       raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
-  }, [on, playing]);
+  }, [on, playing, server]);
   const moGoal = useMotion('glow.game_football_goal'); const moWin = useMotion('glow.game_football_win');   // R124 game motions (games area, OFF), hooks before the early return
   const title = <Header title={$t("app.screens.games16.FootballMatch.title", "Football match")} />;
   if (!on) return <Screen>{title}<Text style={T.small}>{$t("app.screens.games16.FootballMatch.off", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const notice = live.notice(other);
   if (notice) return <Screen>{title}<Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}<PlayAgain g={live.g} other={other} navigation={navigation} route={route} /></Screen>;
   const friend = $t("app.screens.games16.FootballMatch.friend", "Friend"); const pair = matchId ? [myName, other] : s.mode === 'pass' ? [myName, friend] : [myName, $t("app.screens.games16.FootballMatch.computer", "Computer")]; const names = s.swapped ? [pair[1], pair[0]] : pair;
-  const change = (n: FM) => { cur.current = n; show(n, true); }; const press = (a: Act) => { const n = act(cur.current, a, dir.current.x, dir.current.y); if (n !== cur.current) put.current(n); };
+  const change = (n: FM) => { cur.current = n; show(n, true); }; const press = (a: Act) => { if (server) return tell(a); const n = act(cur.current, a, dir.current.x, dir.current.y); if (n !== cur.current) put.current(n); };
   const again = (mode: 'solo' | 'pass') => { setParty(false); change(fresh(mode, cur.current.form[cur.current.swapped ? 1 : 0], cur.current.plan[cur.current.swapped ? 1 : 0])); };
   const mine = s.has != null && s.has < 5, left = Math.max(0, Math.ceil(HALF - s.clock)), over = s.winner != null;
   const word = over && s.mode === 'pass' && s.winner !== 2 ? `${names[s.winner!]} ${$t("app.screens.games16.FootballMatch.wins", "wins the match!")}` : s.msg;

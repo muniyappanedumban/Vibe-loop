@@ -1,6 +1,6 @@
 // R77 Football match: rules, the computer's team, formations, two people on one phone, and two phones.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { act, flip, fmApply, fmEvent, fmNew, FM_LIVE, FORMS, HALF, L, ready, simulate, step, target, type Act, type FM, type Form } from '../src/lib/games16/footballMatch.ts';
+import { act, BOX, DRIBBLE, EXTRA, flip, fmApply, fmEvent, fmGlide, fmNew, fmSee, fmSteer, FM_LIVE, FORMS, GOAL, HALF, KEEPER, L, PASS, REACT, ready, RUN, SAFE, SAVE, SHOT, simulate, step, target, TOUCH, type Act, type FM, type Form } from '../src/lib/games16/footballMatch.ts';
 
 const run = (s: FM, sec: number, x = 0, y = 0) => { for (let i = 0; i < sec * 60; i++) s = step(s, 1 / 60, x, y); return s; };
 const kicked = () => run(fmNew(), 1);                                                                  // after the kick-off whistle
@@ -90,4 +90,27 @@ test('two phones: a broken message changes nothing', () => {
 test('screen: its own switch, exactly true; the shoot-out stays; no level to pick', () => {
   const s = readFileSync(new URL('../src/screens/games16/FootballMatch.tsx', import.meta.url), 'utf8'); assert.match(s, /game_footballmatch === true/); assert.ok(!/[Dd]ifficulty|Level \d|Easy|Medium/.test(s));
   const hub = readFileSync(new URL('../src/screens/GamesHub.tsx', import.meta.url), 'utf8'); assert.match(hub, /footballmatch: 'GameFootballMatch'/); assert.match(hub, /football: 'GameFootball'/);
+});
+
+test('two phones: the time comes from the phone that decides, however long the other one waited', () => {
+  const a = fmNew('1-2-1', 'balanced', 'live', 7, 0, '1-2-1'), waited = { ...fmNew('1-2-1', 'balanced', 'live', 7, 1, '1-2-1'), auth: false, clock: 80 };
+  const ev = fmEvent({ ...a, clock: 20 }, { ...a, clock: 20, auth: false, has: 9, last: 9 })!; assert.equal(fmApply(waited, ev).clock, 20);
+  const late = fmEvent({ ...a, half: 3, clock: 700 }, { ...a, half: 3, clock: 700, auth: false, has: 9, last: 9 })!; assert.equal(fmApply(waited, late).half, 3);   // not refused
+});
+
+test('a competition: the phone draws what the server says, from its own end, and runs at once', () => {
+  const pl = Array.from({ length: 10 }, (_, i) => [300 + i * 40, i < 5 ? 1200 : 300]).flat();
+  const see = (t: number, more: Record<number, number> = {}) => { const v = [t, 1, 3, 4, 1, 0, 1, 20000, -1, 7, 7, 2, 7, 0, 0, 580, 300, 0, 0, ...pl, ...Array(10).fill(0), 0, 1, 0, 2]; for (const k in more) v[+k] = more[k]; return v; };
+  const s = fmNew('2-2', 'press', 'live'), a = fmSee(s, see(5000), 0), b = fmSee(s, see(5000), 1);
+  assert.deepEqual([a.score, a.has, a.me, b.score, b.has, b.me], [[1, 0], 7, 2, [0, 1], 2, 2]); assert.ok(Math.abs(b.ball.x - 0.42) < 1e-9 && Math.abs(b.ball.y - 1.2) < 1e-9); assert.deepEqual([b.form[0], b.form[1]], ['2-2', '1-2-1']);
+  assert.equal(fmSee(a, see(4000), 0), a); assert.equal(fmSee(a, [1, 2], 0), a); assert.equal(fmSee(a, 'x', 0), a);
+  let g = a; for (let i = 0; i < 6; i++) g = fmGlide(g, 1 / 60, 1, 0); assert.ok(g.pl[2].x > a.pl[2].x + 0.01 && Math.abs(g.pl[3].x - a.pl[3].x) < 1e-9);
+  assert.equal(fmSee(a, see(6000, { 4: 2 }), 0).msg, 'GOAL!'); assert.equal(fmSee(a, see(6000, { 8: 1 }), 1).winner, 0);
+  assert.deepEqual(fmSteer(a, 9, 3, 4, 'tackle'), [9, 600, 800, 3, 1, 1]);
+});
+test('a competition: the server plays by the same numbers', () => {
+  const py = readFileSync(new URL('../../backend/app/game_rules/football_ref.py', import.meta.url), 'utf8'), read = (names: string) => { const m = py.match(new RegExp(`^${names} = ([^#\\n]+)`, 'm'))!; return m[1].replace(/[()\s]/g, '').split(',').map(Number); };
+  assert.deepEqual(read('L, GOAL, HALF, EXTRA, LAST, TOUCH, SAVE').filter((_, i) => i !== 5), [L, ...GOAL, HALF, EXTRA, TOUCH, SAVE]);
+  assert.deepEqual(read('RUN, DRIBBLE, KEEPER, PASS, SHOT, BOX, REACT, SAFE'), [RUN, DRIBBLE, KEEPER, PASS, SHOT, BOX, REACT, SAFE]);
+  for (const [f, at] of Object.entries(FORMS)) assert.ok(py.replace(/\s/g, '').includes(`"${f}":(${at.map(p => `(${p.map(n => String(n).replace(/^0/, '')).join()})`).join()})`), f);
 });

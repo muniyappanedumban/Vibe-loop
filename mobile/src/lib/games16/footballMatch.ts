@@ -239,7 +239,7 @@ function follow(s: FM, dt: number) {
 /** What the other phone must hear about. Every message is the whole match, so a lost one does no harm. Null: nothing. */
 export function fmEvent(a: FM, b: FM): number[] | null {
   if (!a.auth || (b.auth && a.score[0] === b.score[0] && a.score[1] === b.score[1] && a.half === b.half && a.winner === b.winner)) return null;
-  return [...b.score, b.half, th(b.clock), b.auth ? 0 : 1, b.winner ?? -1, b.has ?? -1, b.last, th(Math.max(0, b.freeze - b.t)), ...[b.ball, b.v, ...b.pl].flatMap(p => [th(p.x), th(p.y)])];
+  return [...b.score, b.half, Math.min(600_000, th(b.clock)), b.auth ? 0 : 1, b.winner ?? -1, b.has ?? -1, b.last, th(Math.max(0, b.freeze - b.t)), ...[b.ball, b.v, ...b.pl].flatMap(p => [th(p.x), th(p.y)])];
 }
 /** The other phone's message, turned round. Anything malformed changes nothing. */
 export function fmApply(s: FM, v: number[]): FM {
@@ -247,13 +247,14 @@ export function fmApply(s: FM, v: number[]): FM {
   if (v.length !== 33 || !v.every(Number.isFinite) || !whole(v[0], 0, 99) || !whole(v[1], 0, 99) || !whole(v[2], 1, 3) || !whole(v[5], -1, 1) || !whole(v[6], -1, 9) || !whole(v[7], 0, 9) || v[8] < 0 || v[8] > 3000) return s;
   const pt = (n: number): P => ({ x: un(v[n]), y: un(v[n + 1]) }), pl = Array.from({ length: 10 }, (_, i) => pt(13 + i * 2)); if (pl.some(p => p.x < 0 || p.x > 1 || p.y < 0 || p.y > L)) return s;
   const [b, speed] = [pt(9), pt(11)]; if (b.x < -0.1 || b.x > 1.1 || b.y < -0.1 || b.y > L + 0.1 || Math.hypot(speed.x, speed.y) > 2 || v[3] < 0 || v[3] > 600_000) return s;
-  const f = flip({ ...s, score: [v[0], v[1]], half: v[2] as FM['half'], clock: v[2] === s.half ? Math.max(s.clock, un(v[3])) : un(v[3]), winner: v[5] < 0 ? null : (v[5] as Team), has: v[6] < 0 ? null : v[6], last: v[7], to: null, ball: b, v: speed, pl, run: pl.map(() => ({ x: 0, y: 0 })) });
+  const f = flip({ ...s, score: [v[0], v[1]], half: v[2] as FM['half'], clock: un(v[3]), winner: v[5] < 0 ? null : (v[5] as Team), has: v[6] < 0 ? null : v[6], last: v[7], to: null, ball: b, v: speed, pl, run: pl.map(() => ({ x: 0, y: 0 })) });
   const mine = f.score[0] > s.score[0], theirs = f.score[1] > s.score[1];
   return { ...f, form: s.form, plan: s.plan, first: s.first, auth: v[4] === 1, heard: -1, ask: null, freeze: s.t + un(v[8]), held: s.t, press: 0, down: Array(10).fill(0), think: s.t, me: f.has != null && f.has < 5 ? f.has : s.me || 4,
     msg: f.winner != null ? (f.winner === 0 ? 'You win the match!' : 'They win the match.') : mine ? 'GOAL!' : theirs ? 'They score.' : f.half !== s.half ? (f.half === 2 ? 'Second half.' : 'Extra time: the next goal wins.') : v[4] === 1 ? 'Won the ball!' : s.msg };
 }
 /** For useLiveGame. */
 export const FM_LIVE = {
+  server: true,   // in a competition
   start: (iServe: boolean): FM => fmNew('1-2-1', 'balanced', 'live', 7, iServe ? 0 : 1, '1-2-1'), event: fmEvent, apply: fmApply,
   /** 1, my five players and the ball (this phone decides), or 0, my five players, the one I steer and how many tackles I have tried. */
   stand: (s: FM) => [s.auth ? 1 : 0, ...[...s.pl.slice(0, 5), ...(s.auth ? [s.ball] : [])].flatMap(p => [th(p.x), th(p.y)]), ...(s.auth ? [] : [s.me, s.lunges])],
@@ -264,3 +265,27 @@ export const FM_LIVE = {
     const i = p[11] + 5; return { ...s, net, heard: p[12], ask: s.heard >= 0 && p[12] > s.heard && i > 5 && i < 10 && Number.isInteger(i) ? i : s.ask };   // the first count after I get the ball is only where to count from; the tackle itself happens in step()
   },
 };
+
+// ---- a competition: the server plays the match (backend game_rules/football_ref.py). This phone steers, and draws what the server says.
+/** The server's picture, turned round for seat 1. An older one, or anything malformed, changes nothing. heard: the server's time of the last one. */
+export function fmSee(s: FM, v: unknown, seat: number): FM {
+  if (!Array.isArray(v) || v.length !== 53 || !v.every(Number.isInteger) || v[0] < s.heard) return s;
+  const pt = (n: number): P => ({ x: un(v[n]), y: un(v[n + 1]) }), all = Object.keys(FORMS) as Form[], t = un(v[0]);
+  const seen: FM = { ...s, t, score: [v[4], v[5]], half: v[6], clock: un(v[7]), winner: v[8] < 0 ? null : v[8], has: v[9] < 0 ? null : v[9], last: v[10], freeze: t + un(v[13]), air: v[14] ? t + 0.1 : 0, ball: pt(15), v: pt(17),
+    pl: Array.from({ length: 10 }, (_, i) => pt(19 + i * 2)), run: s.run, down: v.slice(39, 49).map((d: number) => (d ? t + 0.6 : 0)), form: [all[v[49]], all[v[50]]], plan: [PLANS[v[51]], PLANS[v[52]]] };
+  const n = seat ? { ...flip(seen), run: s.run } : seen, jump = s.heard < 0 || n.half !== s.half || n.score[0] + n.score[1] !== s.score[0] + s.score[1];   // a new kick-off: everybody is at once where they belong
+  const msg = n.winner != null ? (n.winner === 0 ? 'You win the match!' : 'They win the match.') : !v[1] ? 'Waiting for the other player.' : n.score[0] > s.score[0] ? 'GOAL!' : n.score[1] > s.score[1] ? 'They score.' : n.half !== s.half ? (n.half === 2 ? 'Second half.' : 'Extra time: the next goal wins.') : n.t < n.freeze && s.msg !== 'Waiting for the other player.' ? s.msg : '';
+  return { ...n, me: v[11 + seat] - seat * 5, form: [s.form[0], n.form[1]], plan: [s.plan[0], n.plan[1]], heard: v[0], net: [...n.pl, n.ball], pl: jump ? n.pl : s.pl, ball: jump ? n.ball : s.ball, msg };
+}
+/** Between two pictures: my player runs at once, everybody else runs to where the server says they are. */
+export function fmGlide(s: FM, dt: number, mx = 0, my = 0): FM {
+  if (!s.net || s.winner != null) return s; const t = s.t + dt; if (t < s.freeze || s.msg === 'Waiting for the other player.') return { ...s, t };
+  const m = Math.max(1, Math.hypot(mx, my)), v = s.has === s.me ? DRIBBLE : RUN, mine = standing(s, s.me) && !isKeeper(s.me), k = Math.min(1, dt * 9);
+  const net = s.net.map((p, i) => (i === 10 && s.has == null ? { x: p.x + s.v.x * dt, y: p.y + s.v.y * dt } : p));            // a kicked ball flies on
+  const pl = s.pl.map((p, i) => { const own = i === s.me && mine, q = own ? Math.min(1, dt * 3) : k, a = own ? { x: p.x + (mx / m) * v * dt, y: p.y + (my / m) * v * dt } : p; return { x: clamp(a.x + (net[i].x - a.x) * q, 0, 1), y: clamp(a.y + (net[i].y - a.y) * q, 0, L) }; });
+  const run = pl.map((p, i) => ({ x: (p.x - s.pl[i].x) / dt, y: (p.y - s.pl[i].y) / dt })), c = s.has;
+  const ball = c != null ? { x: pl[c].x + run[c].x * 0.06, y: pl[c].y + run[c].y * 0.06 } : { x: s.ball.x + s.v.x * dt + (net[10].x - s.ball.x - s.v.x * dt) * k, y: s.ball.y + s.v.y * dt + (net[10].y - s.ball.y - s.v.y * dt) * k };
+  return { ...s, t, clock: s.clock + dt, net, pl, run, ball };
+}
+/** What the phone sends: the count, the stick, a button (0: none), formation and plan. */
+export const fmSteer = (s: FM, k: number, x: number, y: number, a?: Act): number[] => { const m = Math.max(1, Math.hypot(x, y)); return [k, th(x / m), th(y / m), a ? ['pass', 'shoot', 'tackle', 'switch'].indexOf(a) + 1 : 0, Object.keys(FORMS).indexOf(s.form[0]), PLANS.indexOf(s.plan[0])]; };
