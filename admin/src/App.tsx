@@ -277,7 +277,6 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   switches: 'config.read',
   schedules: 'config.read',
   discovery: 'config.read',
-  workdesk: 'moderation.read',
   trustdesk: 'trust_docs.read',
   safetydesk: 'moderation.read',
   professioncerts: 'trust_docs.read',

@@ -10,7 +10,7 @@ import { decisionBody, decisionProblem, isStale, questionLines, REASON_MAX, type
 
 type Org = { legal?: Record<string, string> | null; orgId: string; name: string; businessStatus: string; seats?: number; members: number; verification: { status?: string; at?: number; note?: string; evidence?: string[] } };
 type Pro = { userId: string; handle: string; name: string; headline?: string; skills: string[]; status?: string; at?: number; note?: string; kind?: string; evidence?: string[] };
-type Job = { id: string; title: string; description?: string; employer?: { name?: string; verified?: boolean } | null; salaryMin?: number | null; salaryMax?: number | null; jobType: string; workMode: string; state?: string | null; status: string; at: number; reportList?: { reason: string; details?: string }[] };
+type Job = { id: string; title: string; description?: string; employer?: { name?: string; verified?: boolean } | null; salaryMin?: number | null; salaryMax?: number | null; jobType: string; workMode: string; state?: string | null; status: string; at: number; waits?: boolean; reportList?: { reason: string; details?: string }[] };
 const STATUSES = ['pending', 'verified', 'rejected', 'all'] as const;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) : '—');
 
@@ -37,11 +37,11 @@ function Jobs() {
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Gate rs={[r]}>{() => !r.data!.items.length ? <p className="muted small">Nothing here.</p> : <table className="tbl"><thead><tr><th>Job</th><th>Employer</th><th>Pay and type</th><th>Reports</th><th>Status</th><th>Decide</th></tr></thead><tbody>
       {r.data!.items.map(j => { const ok = (notes[j.id] ?? '').trim().length >= 3 && !busy; const btn = (d: 'approve' | 'reject' | 'remove', l: string) => <button className={d === 'approve' ? 'btn sm' : 'btn sm ghost'} disabled={!ok} onClick={() => decide(j, d)}>{l}</button>;
-        return <tr key={j.id}><td><b>{j.title}</b><div className="small muted">{(j.description ?? '').slice(0, 240)}</div></td><td>{j.employer?.name ?? '—'}{j.employer?.verified ? ' ✓' : ''}</td>
+        return <tr key={j.id}><td><b>{j.title}</b><div className="small muted">{(j.description ?? '').slice(0, 240)}</div></td><td>{j.employer?.name ?? '—'}{j.employer?.verified ? ' (verified)' : ''}</td>
           <td className="small">{[j.salaryMin ? inr(j.salaryMin) + (j.salaryMax ? `–${inr(j.salaryMax)}` : '') : '', j.jobType, j.workMode, j.state].filter(Boolean).join(' · ')}</td>
           <td className="small">{j.reportList?.length ? j.reportList.map((x, i) => <div key={i}>{x.reason}{x.details ? `: ${x.details}` : ''}</div>) : '—'}</td><td>{j.status.replace(/_/g, ' ')}<div className="small muted">{day(j.at)}</div></td>
           <td><span className="row"><input aria-label={`Note for ${j.title}`} placeholder="Note (3–300)" maxLength={300} value={notes[j.id] ?? ''} onChange={e => setNotes({ ...notes, [j.id]: e.target.value })} />
-            {j.status !== 'open' ? btn('approve', 'Approve') : j.reportList?.length ? btn('approve', 'Keep it') : null}{j.status === 'pending_review' ? btn('reject', 'Reject') : null}{j.status === 'open' || j.status === 'paused' ? btn('remove', 'Remove') : null}</span></td></tr>; })}</tbody></table>}</Gate></Card>;
+            {['pending_review', 'rejected', 'removed'].includes(j.status) ? btn('approve', 'Approve') : j.waits || (j.status === 'open' && j.reportList?.length) ? btn('approve', 'Keep it') : null}{j.status === 'pending_review' ? btn('reject', 'Reject') : null}{j.status === 'open' || j.status === 'paused' ? btn('remove', 'Remove') : null}</span></td></tr>; })}</tbody></table>}</Gate></Card>;
 }
 
 export function WorkDesk() {
