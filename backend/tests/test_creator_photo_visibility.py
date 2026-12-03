@@ -65,8 +65,8 @@ def test_a_list_costs_at_most_one_extra_query(client, riya):
     db.add_all(us); db.flush(); db.add_all([M.Friend(user_id=x.id, friend_id=FRIEND) for x in us[:25]]); db.commit()
     ids = [x.id for x in us]
     try:
-        for x in us: db.refresh(x)
-        n = []; hook = lambda *a: n.append(a[2]); eng = db.get_bind(); tok = V.VIEWER.set({"id": FRIEND, "lsv": True}); event.listen(eng, "before_cursor_execute", hook)
+        for x in us: db.refresh(x)      # "blocks": the viewer's block list, read once per request for last seen; here only the photo rule is counted
+        n = []; hook = lambda *a: n.append(a[2]); eng = db.get_bind(); tok = V.VIEWER.set({"id": FRIEND, "lsv": True, "blocks": set()}); event.listen(eng, "before_cursor_execute", hook)
         try:
             out = [serial.creator_json(x, 0, pf)["avatar"] for pf in [V.photo_friends(db, us)] for x in us]; q = len(n)
             n.clear(); V.photo_friends(db, [])
