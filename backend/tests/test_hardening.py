@@ -147,6 +147,7 @@ def test_production_config_guard():
     assert any("AI_HASH_KEY must be at least" in p for p in production_problems({**good, "AI_HASH_KEY": "short"}))
     for same in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY"):         # the email/phone index key is its own (R113)
         assert any("PII_INDEX_KEY must differ" in p for p in production_problems({**good, "PII_INDEX_KEY": good[same]})), same
+    for other in ("HMAC_ROOT_KEY", "MEDIA_LINK_KEY"): assert any("PII_INDEX_KEY must differ" in p for p in production_problems({**good, other: good["PII_INDEX_KEY"]})), other
     assert any("PII_INDEX_KEY must be at least" in p for p in production_problems({**good, "PII_INDEX_KEY": "short"}))
     for same in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY"):         # the media-link key is its own too
         assert any("MEDIA_LINK_KEY must differ" in p for p in production_problems({**good, "MEDIA_LINK_KEY": good[same]})), same

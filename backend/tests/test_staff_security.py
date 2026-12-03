@@ -110,3 +110,23 @@ def test_a_zone_limit_covers_people_lists_and_reports_without_naming_a_zone(clie
     assert {near, far} <= {u["id"] for u in client.get("/admin/users", headers=admin).json()}      # the owner is never limited
     with SessionLocal() as db: db.delete(db.get(M.KV, ("staff_scope", uid))); db.commit()
     assert far in {u["id"] for u in client.get("/admin/users", headers=h).json()}      # no limit: as before
+
+
+def test_a_zone_limit_covers_records_and_people_named_in_the_body(client, admin):
+    """Money, tickets, appeals and privacy requests name a record, not a person: the record's owner counts."""
+    h, uid = staff(client, "u1@demo.vibeloop.app", "super_admin")
+    with SessionLocal() as db:
+        a, b = db.query(M.User).filter(M.User.role == "creator", M.User.id != uid).limit(2).all(); a.state, b.state = "TN", "KA"; near, far = a.id, b.id
+        made = {}
+        for who in (near, far):
+            o = M.Order(user_id=who, kind="tip", ref_id="z", amount=100, currency="INR", provider="razorpay"); t = M.Ticket(code=f"Z{who[-8:]}"[:12], reporter_id=who, category="other")
+            ap = M.Appeal(user_id=who, kind="ban"); pr = M.PrivacyRequest(user_id=who, kind="access"); po = M.Payout(creator_id=who, amount=1, token_id="z")
+            db.add_all([o, t, ap, pr, po]); db.flush()
+            made[who] = [f"/admin/money/orders/{o.id}/recheck", f"/admin/support/tickets/{t.id}/reply", f"/admin/appeals/{ap.id}/decide", f"/admin/privacy/{pr.id}/nothing", f"/admin/payouts/{po.id}/send", f"/admin/kyc/{who}"]
+        db.merge(M.KV(ns="staff_scope", key=uid, value={"modules": [], "zones": ["TN"]})); db.commit()
+    said = lambda path, body: str(client.post(path, headers=h, json=body).json().get("detail"))  # noqa: E731
+    for path in made[far]: assert "this person's state" in said(path, {}), path
+    for path in made[near]: assert "this person's state" not in said(path, {}), path
+    orders = {w: p[0].split("/")[4] for w, p in made.items()}
+    assert "this person's state" in said("/admin/money/refunds", {"orderId": orders[far]}) and "this person's state" not in said("/admin/money/refunds", {"orderId": orders[near]})
+    with SessionLocal() as db: db.delete(db.get(M.KV, ("staff_scope", uid))); db.commit()

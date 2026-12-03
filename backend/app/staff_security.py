@@ -5,7 +5,7 @@
     the owner is exempt, so a bad list can always be fixed.
   * Scope per staff member (kv ns "staff_scope", key = user id): {modules: [hush|glow], zones: [state codes]}. Module scope is
     enforced from the admin path (routes tagged hush/glow below, plus ?module=); zone scope is enforced when a request names ?zone= / ?state=
-    or a person ({uid} in the path, ?user= / ?userId=), and filters the member and report lists (staff_zones). Unscoped staff see everything their role allows.
+    or a person ({uid} in the path, ?user= / ?userId=, the body, or the owner of a payout, ticket, order, refund, appeal or privacy request), and filters the member and report lists (staff_zones). Unscoped staff see everything their role allows.
   * Break-glass (emergency access): a security_admin with 2FA can grant themselves full staff permissions for ≤ 60 minutes
     with a reason. The owner and every security admin are notified; it is audited and expires on its own; it can be ended early.
   * Private content: no role, including break-glass, has a permission that reads end-to-end encrypted messages — the server
@@ -77,6 +77,30 @@ def outside_zones(db: Session, zones: list[str], uid: str) -> bool:
     """A person whose state is another one, or isn't known, is outside. Nobody there: the route says so itself."""
     t = db.get(M.User, uid); return bool(t and (t.state or "").upper() not in zones)
 
+# A record in the path -> whose it is. Order matters: the first that fits.
+RECORDS = (("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admin/kyc/", "cid", lambda: (M.User, "id")),
+           ("/admin/support/tickets/", "tid", lambda: (M.Ticket, "reporter_id")), ("/admin/speakup/", "tid", lambda: (M.Ticket, "reporter_id")),
+           ("/admin/money/refund-requests/", "tid", lambda: (M.Ticket, "reporter_id")), ("/admin/money/orders/", "oid", lambda: (M.Order, "user_id")),
+           ("/admin/appeals/", "aid", lambda: (M.Appeal, "user_id")), ("/admin/privacy/", "rid", lambda: (M.PrivacyRequest, "user_id")))
+BODY_PEOPLE = ("userId", "user_id", "uid", "creatorId")
+
+def people_named(db: Session, request: Request, path: str) -> set[str]:
+    """Everyone a staff request is about: named in the path, the query or the body, or the owner of the record it names."""
+    q, p = request.query_params, request.path_params
+    out = {p.get("uid"), q.get("user"), q.get("userId")}
+    body = getattr(request, "_json", None)      # FastAPI has read the body before it asks who is calling
+    body = body if isinstance(body, dict) else {}
+    out |= {body.get(k) for k in BODY_PEOPLE if isinstance(body.get(k), str)}
+    for start, name, of in RECORDS:
+        if path.startswith(start) and p.get(name):
+            m, col = of(); out.add(db.scalar(select(getattr(m, col)).where(m.id == str(p[name])))); break
+    order = body.get("orderId")
+    if path.startswith("/admin/money/refunds/") and p.get("rid"):
+        from .models_recon import Refund
+        order = db.scalar(select(Refund.order_id).where(Refund.id == str(p["rid"])))
+    if isinstance(order, str): out.add(db.scalar(select(M.Order.user_id).where(M.Order.id == order)))
+    return out - {None, ""}
+
 def report_in_zones(zones: list[str]):
     """Reports about a person, or a post by a person, in these zones. Any other target has no known place and is left to staff without a limit."""
     near = select(M.User.id).where(M.User.state.in_(zones))
@@ -114,7 +138,7 @@ def enforce_staff(db: Session, u: M.User, request: Request):
     z = request.query_params.get("zone") or request.query_params.get("state")
     if sc["zones"] and z and z not in sc["zones"]: raise HTTPException(403, f"Your admin access doesn't cover {z}")
     if sc["zones"]:
-        for who in {request.path_params.get("uid"), request.query_params.get("user"), request.query_params.get("userId")} - {None, "", u.id}:
+        for who in people_named(db, request, route_path(request.scope)) - {u.id}:
             if outside_zones(db, sc["zones"], str(who)): raise HTTPException(403, "Your admin access doesn't cover this person's state")
 
 
