@@ -135,7 +135,7 @@ export function LoveTrail({ navigation }: any) {
     <Screen>
       <Header title={$t("app.screens.Micro.love_trail", "Love Trail")} sub={$t("app.screens.Micro.everything_you_reacted_to_private_to_you", "Everything you reacted to — private to you")} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {items.map(p => <Pressable key={p.id} style={{ width: '31.5%' }} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={mediaUri(p.mediaUrl)} hue={p.hue ?? 200} lens={lensOf(p)} h={130} radius={12} /></Pressable>)}
+        {items.map(p => <Pressable key={p.id} style={{ width: '31.5%' }} accessibilityRole="button" accessibilityLabel={p.text || $t("app.screens.Micro.open_drop", "Open Drop")} onPress={() => navigation.navigate('Comments', { id: p.id })}><Media uri={mediaUri(p.mediaUrl)} hue={p.hue ?? 200} lens={lensOf(p)} h={130} radius={12} /></Pressable>)}
       </View>
       <LoadState offline={phase === 'offline'} loading={phase === 'loading'} err={phase === 'err' ? err : null} onRetry={load} empty={phase === 'ok' && !items.length ? "React to Drops and they'll show up here." : null} />
     </Screen>
