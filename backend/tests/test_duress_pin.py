@@ -151,6 +151,23 @@ def test_a_pin_stored_before_the_server_secret_still_works_and_gets_it(client, a
     for pin, hidden in (("1111", False), ("2468", True), ("2468", True)):
         h, _ = signin(client); assert client.post("/me/duress", headers=h, json={"pin": pin}).json() == {"ok": True}
         assert ("cv_u1" not in ids(client, h)) is hidden and (row()["hash"] != old) is hidden
-    assert row()["keyed"] is True
+    assert row()["key"].startswith("enc:")
     real, _ = signin(client); client.put("/me/duress-pin", headers=real, json={"pin": "1357"}); v = row()
     assert v["hash"] != D._hash("1357", bytes.fromhex(v["salt"])).hex()      # the row alone isn't enough to try PINs
+
+
+def test_a_pin_survives_a_new_server_key(client, admin, monkeypatch):
+    from cryptography.fernet import Fernet
+    from app import crypto_store as K, duress as D
+    set_features(client, admin, duressPin=True); lock()
+    old, new = Fernet.generate_key().decode(), Fernet.generate_key().decode()
+    try:
+        monkeypatch.setenv("MASTER_KEY", old); K.reset(); D._dummy_key.cache_clear()
+        real, _ = signin(client); client.put("/me/duress-pin", headers=real, json={"pin": "2468"})
+        monkeypatch.setenv("MASTER_KEY", new); monkeypatch.setenv("MASTER_KEY_PREVIOUS", old); K.reset(); D._dummy_key.cache_clear()
+        h, _ = signin(client); client.post("/me/duress", headers=h, json={"pin": "2468"}); assert "cv_u1" not in ids(client, h)
+        with SessionLocal() as db:      # what the re-encrypt job does to every stored value; then the old key goes
+            r = db.get(M.KV, ("duress", "usr_riya")); r.value = {**r.value, "key": K.rotate(r.value["key"])}; db.commit()
+        monkeypatch.delenv("MASTER_KEY_PREVIOUS"); K.reset(); D._dummy_key.cache_clear()
+        h, _ = signin(client); client.post("/me/duress", headers=h, json={"pin": "2468"}); assert "cv_u1" not in ids(client, h)
+    finally: monkeypatch.undo(); K.reset(); D._dummy_key.cache_clear()

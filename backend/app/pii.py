@@ -69,10 +69,12 @@ def phones_in(db: Session, nums):
     return M.User.phone_bidx.in_([bidx("phone", n) for n in nums]) if on(db) else M.User.phone.in_(nums)
 
 
-def admin_match(db: Session, q: str, like: str):
+def admin_match(db: Session, a: M.User, q: str, like: str):
     """Staff search: handle/name by substring as today; email by substring while OFF, by exact address once ON (encrypted data can't be
     searched inside — R113, said in the Admin Academy)."""
     base = [M.User.handle.ilike(like), M.User.name.ilike(like)]
+    from .staff_security import CONTACT, may_see
+    if not may_see(db, a, *CONTACT): return or_(*base)      # or a masked address could be found letter by letter
     return or_(*base, M.User.email_bidx == bidx("email", q)) if on(db) else or_(*base, M.User.email.ilike(like))
 
 
