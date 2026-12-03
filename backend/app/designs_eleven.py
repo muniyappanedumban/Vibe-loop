@@ -46,4 +46,8 @@ GROUNDS = {
     "intheloop": {"social": [("#F4FBFF", "#0E2F66")], "chat": [("#F5F2FC", "#2B2150")]},
     "yours": {"social": [("#FFFFFF", "#1A3022")], "chat": [("#FFFFFF", "#20232F")]},
     "atrium": {"social": [("#DCE6EC", "#15222C")], "chat": [("#DCE6EC", "#15222C")]},
+    # the earlier ones with their own ground (mobile/src/theme/designLook.ts)
+    "stage": {m: [("#EEF1FB", "#1A0F22")] for m in ("social", "chat")},
+    "aura": {m: [("#E4EAFF", "#302342")] for m in ("social", "chat")},
+    "midnight": {m: [("#EEF1FA", "#0B1022")] for m in ("social", "chat")},
 }
