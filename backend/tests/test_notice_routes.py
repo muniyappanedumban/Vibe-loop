@@ -53,7 +53,6 @@ APP_ROUTES = {
 KNOWN_MISSING = {
     "Admin",            # staff notices (payouts, pay_orders, makerchecker, routes_recon, disputes): staff work in the web admin
     "OrgInvites",       # routes_org.py invitation notice
-    "JobApplication",   # job_board.py push
     "Chat",             # routes_ad_creatives.py reply (the app's screen is ChatRoom)
 }
 
