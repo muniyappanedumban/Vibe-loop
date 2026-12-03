@@ -1,6 +1,6 @@
 // R78 for verified winners (all OFF): prizes (gameRewards), their details (winnerDetails) and internships. Servers: r78_rewards.py, internships.py.
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Alert, Platform, Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, LoadState, Row, Screen, Section, Toggle, useToast } from '../components/UI';
 import { PhoneField, validPhone } from '../components/PhoneField';
@@ -9,7 +9,7 @@ import { call, online } from '../lib/api';
 import { useGet } from '../lib/useGet';
 import { APPLY_STATUS, canWithdraw, fromSaved, rewardLine, toSend, type Details } from '../lib/competitions';
 
-const useOn = (k: 'gameRewards' | 'winnerDetails' | 'internships') => useConfig(s => (s.cfg.features as Record<string, unknown>)[k] === true) && online();
+const useOn = (k: 'gameRewards' | 'internships') => useConfig(s => (s.cfg.features as Record<string, unknown>)[k] === true) && online();
 const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
 const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><Text style={T.small}>{$t("app.screens.Winners.off", "This isn't switched on right now.")}</Text></Screen>;
 
@@ -21,20 +21,24 @@ export function GamePrizes() {
     {d ? <Text style={[T.small, { marginTop: S.md }]}>{d.note}</Text> : null}<DetailsForm /></Screen>;
 }
 
+const sure = (go: () => void) => { const q = 'Delete your saved details?'; if (Platform.OS === 'web') { if ((globalThis as any).confirm?.(q)) go(); return; } Alert.alert(q, undefined, [{ text: 'Keep', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: go }]); };
 /** What a winner shares with VibeLoop staff. Address, phone and email are kept encrypted and never shown to anybody else. */
-export function DetailsForm({ onSaved }: { onSaved?: () => void }) {
-  const on = useOn('winnerDetails'); const { d, err, load } = useGet<any>(on ? '/me/r78/details' : null); const [edit, setEdit] = useState<Details | null>(null); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
-  if (!on) return null;
+export function DetailsForm({ savedOnly }: { savedOnly?: boolean }) {
+  const { d, err, load } = useGet<any>(online() ? '/me/r78/details' : null); const [edit, setEdit] = useState<Details | null>(null); const [ok, setOk] = useState(false); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
+  if (!d) return err ? <LoadState err={err} onRetry={load} /> : null;
+  if (savedOnly ? !d.saved : !d.saved && !d.can) return null;   // the form is only for winners of 18 or over; what is saved can always be seen and deleted
   const f = edit ?? fromSaved(d); const set = (k: keyof Details) => (v: string) => setEdit({ ...f, [k]: v });
-  const run = async (method: string, body?: object) => { setBusy(true); try { await call(method, '/me/r78/details', body); await load(); setEdit(null); setOk(false); show(body ? 'Saved' : 'Deleted'); if (body) onSaved?.(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
-  return <Section title={$t("app.screens.Winners.details", "My details")}><Card>{!d ? <LoadState loading={!err} err={err} onRetry={load} /> : <>
+  const run = async (method: string, body?: object) => { setBusy(true); try { await call(method, '/me/r78/details', body); await load(); setEdit(null); setOk(false); show(body ? 'Saved' : 'Deleted'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  return <Section title={$t("app.screens.Winners.details", "My details")}><Card>{d.can ? <>
     <Field label={$t("app.screens.Winners.name", "Name")} value={f.name} onChangeText={set('name')} maxLength={80} /><Field label={$t("app.screens.Winners.location", "City")} value={f.location} onChangeText={set('location')} maxLength={80} />
     <Field label={$t("app.screens.Winners.profession", "Work or study")} value={f.profession} onChangeText={set('profession')} maxLength={80} /><Field label={$t("app.screens.Winners.skills", "Skills, with commas between them")} value={f.skills} onChangeText={set('skills')} maxLength={400} />
     <Text style={T.small}>{$t("app.screens.Winners.private", "Only VibeLoop staff can read the next three, and each time is recorded.")}</Text>
     <PhoneField label={$t("app.screens.Winners.phone", "Phone (optional)")} value={f.phone} onChange={set('phone')} /><Field label={$t("app.screens.Winners.email", "Email (optional)")} value={f.email} onChangeText={set('email')} maxLength={120} keyboardType="email-address" autoCapitalize="none" />
     <Field label={$t("app.screens.Winners.address", "Address for prizes (optional)")} value={f.address} onChangeText={set('address')} maxLength={300} multiline />
     <Row title={$t("app.screens.Winners.agree", "I agree that VibeLoop staff use these for my prizes and applications")} right={<Toggle value={ok} onChange={setOk} label={$t("app.screens.Winners.agree", "I agree that VibeLoop staff use these for my prizes and applications")} />} />
-    <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t("app.screens.Winners.save", "Save")} disabled={busy || !ok || f.name.trim().length < 2 || (!!f.phone && !validPhone(f.phone))} onPress={() => run('PUT', toSend(f))} />{d.saved ? <Btn small kind="danger" title={$t("app.screens.Winners.delete", "Delete my details")} disabled={busy} onPress={() => run('DELETE')} /> : null}</View></>}</Card>{toast}</Section>;
+    <View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t("app.screens.Winners.save", "Save")} disabled={busy || !ok || f.name.trim().length < 2 || (!!f.phone && !validPhone(f.phone))} onPress={() => run('PUT', toSend(f))} /></View></>
+      : <Text selectable style={T.body}>{[f.name, f.location, f.profession, f.skills, f.phone, f.email, f.address].filter(Boolean).join('\n')}</Text>}
+    {d.saved ? <Btn small kind="danger" style={{ marginTop: S.sm }} title={$t("app.screens.Winners.delete", "Delete my details")} disabled={busy} onPress={() => sure(() => run('DELETE'))} /> : null}</Card>{toast}</Section>;
 }
 
 type Prog = { id: string; title: string; partner: string; about: string; seats: number | null; closesAt: number; applied: string | null };

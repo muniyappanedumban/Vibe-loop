@@ -4,7 +4,7 @@
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { View, Text, Pressable, useWindowDimensions } from 'react-native';
+import { AppState, View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, G, Path, Circle, Text as SText } from 'react-native-svg';
 import { Screen, Btn } from '../../components/UI';
 import { C, T, S } from '../../theme/tokens';
@@ -49,7 +49,7 @@ export function matchResult(r: { winner?: string | null; draw?: boolean; reason?
 }
 
 /** route.params.gameId = a competition match: the same board, the other side is a person (Competitions.tsx). */
-export function GameChess({ route }: any = {}) {
+export function GameChess({ route, navigation }: any = {}) {
   const matchId: string | undefined = route?.params?.gameId; const other: string = route?.params?.other || 'Opponent'; const myId = useSession(x => x.activeId);
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_chess === true);
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You';
@@ -57,13 +57,15 @@ export function GameChess({ route }: any = {}) {
   const [local, setLocal] = useState<Chess>(chessNew); const [sel, setSel] = useState<number | null>(null); const [party, setParty] = useState(false);
   const [cpu, setCpu] = useState<any | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
   const loadMatch = () => (matchId ? call<any>('GET', `/games/${encodeURIComponent(matchId)}`).then(g => { setCpu(g); setMsg(null); }).catch(e => setMsg(e?.message ?? 'Could not load')) : undefined);
-  useEffect(() => { if (!matchId) return; loadMatch(); const off = onEvent('game.updated', ev => { if (ev?.gameId === matchId) loadMatch(); }); return () => { off(); }; }, [matchId]);
+  useEffect(() => { if (!matchId) return; loadMatch(); const off = onEvent('game.updated', ev => { if (ev?.gameId === matchId) loadMatch(); });
+    const back = navigation?.addListener?.('focus', loadMatch), front = AppState.addEventListener('change', x => { if (x === 'active') loadMatch(); });   // a match lasts days: an event can be missed while the phone sleeps
+    return () => { off(); back?.(); front.remove(); }; }, [matchId]);
   useEffect(() => { if (matchId) return; AsyncStorage.getItem(CPU_KEY).then(id => { if (id && online()) call<any>('GET', `/games/${encodeURIComponent(id)}`).then(g => { if (g?.status === 'open') setCpu(g); else AsyncStorage.removeItem(CPU_KEY); }).catch(e => { if (forgetOn(e)) AsyncStorage.removeItem(CPU_KEY); }); }).catch(() => {}); }, []);   // a network blip keeps the id; the server also hands the open game back on the next start
   const startCpu = () => { if (!online()) { setMsg('Playing the computer needs a connection.'); return; } setBusy(true); setMsg(null); setParty(false);
     call<any>('POST', '/games/computer', { game: 'chess' }).then(g => { setCpu(g); setSel(null); AsyncStorage.setItem(CPU_KEY, g.id).catch(() => {}); }).catch(e => setMsg(e?.message ?? 'Could not start')).finally(() => setBusy(false)); };
   const sendCpu = (move: object) => { if (!cpu || busy) return; setBusy(true); setMsg(null);
     call<any>('POST', `/games/${cpu.id}/move`, { version: cpu.version, move }).then(g => { setCpu(g); if (!matchId && g?.status !== 'open') AsyncStorage.removeItem(CPU_KEY).catch(() => {}); if (g?.state?.result?.winner && (matchId ? g.state.result.winner === myId : g.state.result.winner !== 'computer')) setParty(true); })
-      .catch(e => { if (matchId) loadMatch(); setMsg(e?.message ?? 'Move not sent'); }).finally(() => setBusy(false)); };
+      .catch(async e => { await loadMatch(); setMsg(e?.message ?? 'Move not sent'); }).finally(() => setBusy(false)); };
   const white = !matchId || cpu?.players?.[0] === myId || cpu?.state?.colour?.[myId ?? ''] === 'w'; const vsCpu = !!cpu || !!matchId; const s: Chess = vsCpu ? fromServer(cpu?.state) : local; const setS = setLocal;
   const names = matchId ? (white ? [myName, other] : [other, myName]) : [myName, vsCpu ? $t("app.screens.games16.Chess.computer", "Computer") : 'Friend'];
   const moMove = useMotion('glow.game_chess_piece_move'); const moCapture = useMotion('glow.game_chess_capture'); const moCheck = useMotion('glow.game_chess_check'); const moMate = useMotion('glow.game_chess_mate'); const moCastle = useMotion('glow.game_chess_castle'); const moPromote = useMotion('glow.game_chess_promote');   // hooks before the early return

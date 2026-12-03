@@ -21,7 +21,7 @@ export function Internships() {
   const closesAt = istToMs(f.closes);
   const save = () => run(async () => { await api(`/admin/internships/${f.id}`, { method: 'PUT', body: { title: f.title.trim(), partner: f.partner.trim(), about: f.about, seats: f.seats ? Number(f.seats) : null, closesAt, open: f.open } }); setF(EMPTY); await load(); }, 'Saved.');
   const step = (u: string, status: string) => run(async () => { await api(`/admin/internships/${pid}/applications/${u}`, { method: 'POST', body: { status, note: note.trim() } }); setNote(''); await show(pid!); }, 'Done. The person was told.');
-  const read = (u: string) => run(async () => { const d = await api<{ phone?: string; email?: string; address?: string }>(`/admin/r78/details/${u}?reason=${encodeURIComponent(note.trim())}`); setContact({ id: u, text: [d.phone, d.email, d.address].filter(Boolean).join(' · ') || 'No contact details given' }); });
+  const read = (u: string) => run(async () => { const d = await api<{ phone?: string; email?: string; address?: string }>(`/admin/r78/details/${u}`, { method: 'POST', body: { reason: note.trim() } }); setNote(''); setContact({ id: u, text: [d.phone, d.email, d.address].filter(Boolean).join(' · ') || 'No contact details given' }); });
   const why = note.trim().length >= 5;
   return <>
     {msg ? <p className="small" role="status">{msg}</p> : null}
