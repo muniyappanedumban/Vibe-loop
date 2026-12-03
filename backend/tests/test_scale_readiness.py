@@ -28,6 +28,11 @@ def count(fn) -> int:
     return n[0]
 
 
+def steady(fn) -> int:
+    """The fewest queries of three identical requests: a cache that expires inside one of them (the config cache lives 5 s) is not a query per row; an N+1 is in all three."""
+    return min(count(fn) for _ in range(3))
+
+
 def person(uid: str) -> dict:
     with SessionLocal() as db:
         db.merge(M.User(id=uid, email=f"{uid}@t.example", handle=f"@{uid}", name=uid, role="user", password_hash="!x")); db.commit()
@@ -64,7 +69,7 @@ def test_hot_reads_cost_the_same_queries_with_more_data(client, riya):
     def measure(path):
         client.get(path, headers=riya)                        # warm caches (config, ranking config, session)
         r = client.get(path, headers=riya); assert r.status_code == 200, f"{path}: {r.status_code} {r.text[:200]}"
-        return count(lambda: client.get(path, headers=riya))
+        return steady(lambda: client.get(path, headers=riya))
     grow(client, riya, 0, 1)                                 # one of everything first: every hydration branch already runs in the baseline
     first = {p: measure(p) for p in HOT}
     cid = grow(client, riya, 1, N + 1)
@@ -82,14 +87,14 @@ def test_chat_messages_cost_the_same_with_more_senders(client, riya):
     cid = client.post("/conv", headers=riya, json={"members": ["usr_scalem0"], "group": True, "name": "Scale msgs"}).json()["id"]
     client.post(f"/conv/{cid}/messages", headers=h1, json={"text": "first"})
     path = f"/conv/{cid}/messages"
-    client.get(path, headers=riya); a = count(lambda: client.get(path, headers=riya))
+    client.get(path, headers=riya); a = steady(lambda: client.get(path, headers=riya))
     hs = [person(f"usr_scalem{i}") for i in range(1, N + 1)]
     r = client.post(f"/conv/{cid}/members", headers=riya, json={"ids": [f"usr_scalem{i}" for i in range(1, N + 1)]})
     if r.status_code >= 400:
         with SessionLocal() as db:
             c = db.get(M.Conv, cid); c.members = list(dict.fromkeys([*(c.members or []), *[f"usr_scalem{i}" for i in range(1, N + 1)]])); db.commit()
     for i, h in enumerate(hs): client.post(path, headers=h, json={"text": f"m{i}"})
-    client.get(path, headers=riya); b = count(lambda: client.get(path, headers=riya))
+    client.get(path, headers=riya); b = steady(lambda: client.get(path, headers=riya))
     assert b <= a + SLACK, f"GET {path}: queries {a} -> {b} with {N} more senders (N+1?)"
 
 
