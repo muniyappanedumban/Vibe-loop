@@ -22,8 +22,8 @@ export function RichText({ text, me, onMention, scale = 1 }: { text: string; me:
       if (/^_[^_]+_$/.test(p)) return <Text key={i} style={{ fontStyle: 'italic' }}>{p.slice(1, -1)}</Text>;
       if (/^~[^~]+~$/.test(p)) return <Text key={i} style={{ textDecorationLine: 'line-through' }}>{p.slice(1, -1)}</Text>;
       if (/^`[^`]+`$/.test(p)) return <Text key={i} style={{ fontFamily: 'monospace', backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft }}>{p.slice(1, -1)}</Text>;
-      if (/^\|\|[^|]+\|\|$/.test(p)) return <Text key={i} onPress={() => setShown(s => ({ ...s, [i]: true }))} style={shown[i] ? {} : { backgroundColor: me ? 'rgba(255,255,255,.85)' : CC.ink, color: me ? 'rgba(255,255,255,.85)' : CC.ink }}>{p.slice(2, -2)}</Text>;
-      if (/^@[a-z0-9._]{3,20}$/i.test(p)) return <Text key={i} onPress={() => onMention?.(p)} style={{ fontWeight: '700', color: me ? '#fff' : CC.teal, textDecorationLine: 'underline' }}>{p}</Text>;
+      if (/^\|\|[^|]+\|\|$/.test(p)) return <Text key={i} accessibilityRole={shown[i] ? undefined : 'button'} accessibilityLabel={shown[i] ? undefined : $t("app.chat.smart.hidden_words", "Hidden words, press to show")} onPress={() => setShown(s => ({ ...s, [i]: true }))} style={shown[i] ? {} : { backgroundColor: me ? 'rgba(255,255,255,.85)' : CC.ink, color: me ? 'rgba(255,255,255,.85)' : CC.ink }}>{p.slice(2, -2)}</Text>;
+      if (/^@[a-z0-9._]{3,20}$/i.test(p)) return <Text key={i} accessibilityRole="link" onPress={() => onMention?.(p)} style={{ fontWeight: '700', color: me ? '#fff' : CC.teal, textDecorationLine: 'underline' }}>{p}</Text>;
       return <Text key={i}>{p}</Text>;
     })}</Text>
   );

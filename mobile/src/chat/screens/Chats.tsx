@@ -45,7 +45,7 @@ import { ToneMoji } from '../ToneMoji';
 import { StickerStudio, StickerView, useStickersOn } from '../../components/StickerStudio';
 import { customToken, parseCustom } from '../../lib/stickerRules';
 import { shortWords } from '../shortWords';
-import { hasOwnControls } from '../ownControls';
+import { hasOwnControls, pressableWords } from '../ownControls';
 import { EditHistory, EditNotice, forwardedWords } from '../EditHistory';
 import { RichText, TokenCard, parseToken, tok, SLASH, runSlash, smartReplies, suggestOn, useChatPrefs } from '../smart';
 import { CatchUpRow } from './HushCatchUp';
@@ -537,7 +537,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
     : parseCustom(said) ? <StickerView s={parseCustom(said)!} />
     : parseToken(msg.text) ? <TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />
     : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
-  const ownControls = hasOwnControls(msg, !!parseToken(said));
+  const ownControls = hasOwnControls(msg, !!parseToken(said) || pressableWords(said));
   const reacts = msg.reactions.reduce<Record<number, number>>((a, r) => ((a[r.moji] = (a[r.moji] || 0) + 1), a), {});
   return (
     <View style={{ alignItems: me ? 'flex-end' : 'flex-start', marginBottom: Object.keys(reacts).length ? 18 : 8 }}>
@@ -557,7 +557,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
         {forwardedWords(msg) ? <Text style={[ct.small, { fontSize: 10, fontStyle: 'italic' }]}>{forwardedWords(msg)} ·</Text> : null}
         {msg.starred ? <Fx on={moStar} kind="pop" changesOnly trigger={msg.starred}><ChatIcon name="star" size={11} color={CC.sun} /></Fx> : null}{msg.pinned ? <ChatIcon name="pin" size={11} color={CC.teal} /> : null}{msg.expiresAt ? <ChatIcon name="fade" size={11} color={CC.aqua} /> : null}
         {msg.unverified ? <Text style={[ct.small, { fontSize: 10, color: CC.coral }]}>{unverifiedSenderNote(name || 'this person')}</Text> : null}
-        {(() => { const t = <Text style={[ct.small, { fontSize: 10 }]}>{msg.pending ? 'Pending · sends when online' : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : when(msg.at)}</Text>; const b = ownControls ? <Pressable onPress={onLong} hitSlop={14} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.screens.Chats.message_actions", "Message actions")}, ${when(msg.at)}`}>{t}</Pressable> : t; return msg.pending ? <Mo motionKey="hush.r72_hush_messages_pending_clock_tick">{b}</Mo> : b; })()}<Mo motionKey="hush.r72_hush_messages_edited_label_fade" trigger={msg.edited}>{msg.edited ? <Text style={[ct.small, { fontSize: 10 }]}> · edited</Text> : null}</Mo>{msg.silent ? <Text style={[ct.small, { fontSize: 10 }]} accessibilityLabel={$t("app.chat.screens.Chats.sent_silently", "Sent silently")}> · silent</Text> : null}{me && msg.status ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><Text accessibilityLabel={`Message ${msg.status}`} style={{ fontSize: 11, fontWeight: '700', color: msg.status === 'read' ? '#2B8CFF' : CC.inkSoft }}>{msg.status === 'sent' ? '✓' : '✓✓'}</Text></Fx> : null}
+        {(() => { const t = <Text style={[ct.small, { fontSize: 10 }]}>{msg.pending ? 'Pending · sends when online' : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : when(msg.at)}</Text>; const b = ownControls ? <Pressable onPress={onLong} hitSlop={{ top: 2, bottom: 14, left: 14, right: 14 }} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.screens.Chats.message_actions", "Message actions")}, ${when(msg.at)}`}>{t}</Pressable> : t; return msg.pending ? <Mo motionKey="hush.r72_hush_messages_pending_clock_tick">{b}</Mo> : b; })()}<Mo motionKey="hush.r72_hush_messages_edited_label_fade" trigger={msg.edited}>{msg.edited ? <Text style={[ct.small, { fontSize: 10 }]}> · edited</Text> : null}</Mo>{msg.silent ? <Text style={[ct.small, { fontSize: 10 }]} accessibilityLabel={$t("app.chat.screens.Chats.sent_silently", "Sent silently")}> · silent</Text> : null}{me && msg.status ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><Text accessibilityLabel={`Message ${msg.status}`} style={{ fontSize: 11, fontWeight: '700', color: msg.status === 'read' ? '#2B8CFF' : CC.inkSoft }}>{msg.status === 'sent' ? '✓' : '✓✓'}</Text></Fx> : null}
       </View>
     </View>
   );
