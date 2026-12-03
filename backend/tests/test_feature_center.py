@@ -54,6 +54,6 @@ def test_one_switch_changes_nothing_else(client, admin):      # needs a database
     body = {"limits": {"postVideoMaxSec": 45}, "features": {"relatedPosts": False}}
     assert client.put("/admin/config/base", headers=admin, json=body).status_code == 200
     for k in ("relatedPosts", "addons.glow.kudos"): assert client.put(f"/admin/features/center/{k}/switch", headers=admin, json={"on": True, "reason": "a test of one switch"}).status_code == 200
-    now = client.get("/admin/config", headers=admin).json(); text = str(now)
+    now = client.get("/admin/config/layers", headers=admin).json(); text = str(now)
     assert "'postVideoMaxSec': 45" in text and "'relatedPosts': True" in text
     assert client.put("/admin/features/center/nothing/switch", headers=admin, json={"on": True, "reason": "a test of one switch"}).status_code == 404

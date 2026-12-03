@@ -409,15 +409,15 @@ def own_switch(key: str, b: SwitchIn, a: M.User = Depends(STAFF), db: Session = 
 
 @router.post("/admin/features/center/bulk")
 def bulk(b: BulkIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    """dryRun: only what would change. Off never touches an essential or a core feature: those are switched one by one."""
-    from .settings_guard import hold_settings
+    """dryRun: only what would change. Off never touches an essential or a core feature, nor money (payouts, cancelling): those are switched one by one."""
+    from .settings_guard import hold_settings, money_switches
     if (b.ids is None) == (b.category is None): raise HTTPException(422, "Give ids or a category")
-    hold_settings(db); _, rules = _doc(db); rules = dict(rules); cat = {k: about(k, rules.get(k))["category"] for k in ids()}
+    hold_settings(db); _, rules = _doc(db); rules = dict(rules); money = {*money_switches(), "payouts", "earn", "subscriptions", "wallet", "credits", "money"}; cat = {k: about(k, rules.get(k))["category"] for k in ids()}
     if bad := [k for k in b.ids or [] if k not in cat]: raise HTTPException(404, f"Unknown feature: {', '.join(bad)[:100]}")
     want = b.ids or [k for k, c in cat.items() if (c != "core" if b.category == "nonessential" else c == b.category)]; changed, skipped = [], []
     for k in sorted(set(want)):
         cur = rules.get(k) or {}
-        if essential(k) or (not b.enabled and cat[k] == "core"): skipped.append(k); continue
+        if essential(k) or (not b.enabled and (cat[k] == "core" or k in money)): skipped.append(k); continue
         if (cur.get("enabled") is not False) == b.enabled: continue
         new = {x: y for x, y in cur.items() if x != "enabled"} | ({} if b.enabled else {"enabled": False}); changed.append(k)
         if new: rules[k] = new
