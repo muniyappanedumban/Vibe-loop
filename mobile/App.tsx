@@ -27,6 +27,7 @@ import { startUsageReporter } from './src/lib/usage';
 import { startWellbeingNudges } from './src/lib/wellbeingNudge';
 import { WellbeingNudge } from './src/components/WellbeingNudge';
 import { KindNudge } from './src/components/KindNudge';
+import { BlockedPost } from './src/components/BlockedPost';
 import { useConfig, loadConfig, navItems } from './src/lib/config';
 import { chat } from './src/chat/useChat';
 import { gate } from './src/components/Gate';
@@ -250,6 +251,7 @@ export default function App() {
       <LocationConsentHost />
       <WellbeingNudge />
       <KindNudge />
+      <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />
       <AnnouncementHost />
       <InAppHost />
       <FlashHost />
