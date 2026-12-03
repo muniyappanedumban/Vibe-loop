@@ -103,7 +103,7 @@ test('no screen lists chats, search results or starred messages without asking w
 test('every list row that opens a chat is filtered, and a backup leaves the vault out while it is locked', () => {
   const bad: string[] = [];
   for (const f of files) if (!/chat\/vault\.tsx$/.test(f)) read('src/' + f).split('\n').forEach((l, i) => { if (/\.map\(/.test(l) && /navigate\('ChatRoom', \{ id: \w+\.(id|convId) \}/.test(l) && !/shown\(/.test(l) && !/newConv\(/.test(l)) bad.push(`${f}:${i + 1}`); });
-  assert.deepEqual(bad.filter(b => !/screens\/Chats\.tsx/.test(b) || !/list\.map/.test(read('src/' + b.split(':')[0]).split('\n')[+b.split(':')[1] - 1])), []);
+  assert.deepEqual(bad.filter(b => !/screens\/Chats\.tsx/.test(b) || !/[{]list\.slice\(0, drawn\)\.map/.test(read('src/' + b.split(':')[0]).split('\n')[+b.split(':')[1] - 1])), []);
   const b = read('src/chat/screens/ChatBackup.tsx'); assert.match(b, /convs = all\.filter\(c => shownChat\(vault, c\.id\) \|\| \(vault\.ready && opens\(vault, c\.id\)\)\)/); assert.match(b, /collect\(convs,/);
 });
 test('the chat store asks before loading, marking read, and on live messages', () => {
