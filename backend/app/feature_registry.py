@@ -140,6 +140,7 @@ META.update({"fontChoice": ("core", "vibeloop5", "normal", [])})   # owner: user
 META.update({"videoControls": ("core", "vibeloop5", "normal", [])})   # owner media spec 3
 META.update({"ghostSchedule": ("hush", "vibeloop5", "normal", [])})   # owner row 643
 META.update({"adCards": ("glow", "vibeloop5", "normal", ["ads"])})   # carousel and event ads in the app
+META.update({k: ("glow", "vibeloop7", "normal", ["adsManager"]) for k in ("adEnquiries", "adArea")})     # R153
 META.update({"adLeadForm": ("glow", "vibeloop5", "normal", ["ads"])})   # lead-form ads: the form in the app
 META.update({"importantDigest": ("hush", "vibeloop6", "normal", [])})   # curated 034
 META.update({"savedHub": ("core", "vibeloop6", "normal", [])})   # curated 009
