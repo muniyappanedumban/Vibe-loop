@@ -19,8 +19,9 @@ export function gateAfterRefresh(o: { why: string }, callerId: string | null | u
   if (o.why === 'refused') return true;                      // that account was just forgotten (activeId is null now): say so
   return !switchedSince(callerId, nowId);
 }
-/** Only these mean that the sign-in itself is over. 429, 5xx and the like are the server's trouble: nobody is signed out for them (vibeloop3). */
-export const refreshRefused = (status: number): boolean => status === 400 || status === 401 || status === 403;
-/** How long no renewal is tried after such trouble. Too many tries (429): what the server asks, at most 5 minutes. Anything else: 10 s, because the server may
- *  have renewed although its answer was lost, and it takes the old code again for only 30 s (refresh_tokens.py GRACE_SEC). */
-export const refreshPause = (status: number, retryAfter: string | null): number => status !== 429 ? 10_000 : Math.min(300, Math.max(5, parseInt(retryAfter ?? '', 10) || 60)) * 1000;
+/** Only these mean that the sign-in itself is over: the server refuses with 401, and 422 is a stored code it can't read. 429, 5xx and the like are the server's trouble,
+ *  400 or 403 would come from something in front of it: nobody is signed out for them (vibeloop3, vibeloop5). */
+export const refreshRefused = (status: number): boolean => status === 401 || status === 422;
+/** How long no renewal is tried after such trouble. Too many tries (429): what the server asks, at most 5 minutes. Anything else: 5 s, because the server may
+ *  have renewed although its answer was lost, and it takes the old code again for only 30 s (refresh_tokens.py GRACE_SEC), of which the request itself may use 20. */
+export const refreshPause = (status: number, retryAfter: string | null): number => status !== 429 ? 5_000 : Math.min(300, Math.max(5, parseInt(retryAfter ?? '', 10) || 60)) * 1000;
