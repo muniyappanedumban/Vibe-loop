@@ -10,3 +10,5 @@ export const nameFont = (t: ProfileTheme | null | undefined, os: string): { font
 /** How wide Drop number i is drawn. usual: the width without a theme. Mosaic: one wide, then two side by side. */
 export const dropWidth = (t: ProfileTheme | null | undefined, i: number, usual: string): string =>
   t?.layout === 'grid' ? '32%' : t?.layout === 'list' ? '100%' : t?.layout === 'mosaic' ? (i % 3 ? '48.5%' : '100%') : usual;
+/** A full-width Drop is taller, so its picture isn't cut to a strip. */
+export const dropHeight = (t: ProfileTheme | null | undefined, i: number, usual: number): number => (dropWidth(t, i, '') === '100%' ? 320 : usual);
