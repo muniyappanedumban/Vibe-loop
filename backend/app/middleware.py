@@ -163,12 +163,14 @@ def touch_presence(authz: str) -> dict | None:
     """Who is signed in; record last_seen_at at most once per 60 s. Returns the viewer context or None."""
     if not authz.startswith("Bearer "): return None
     from .security import signed_in
+    from .v2common import ghost_now
     db = SessionLocal()
     try:
         u = signed_in(db, authz)
         if not u: return None
         now = M.now_ms()
-        if not u.last_seen_at or now - u.last_seen_at >= PRESENCE_EVERY_MS: u.last_seen_at = now; db.commit()
+        if not u.last_seen_at or now - u.last_seen_at >= PRESENCE_EVERY_MS:
+            if not ghost_now(u): u.last_seen_at = now; db.commit()
         return {"id": u.id, "lsv": u.last_seen_visible is not False}
     except Exception: return None
     finally: db.close()

@@ -26,6 +26,7 @@ import { useChatPrefs } from '../smart';
 import { visibleSections } from '../../lib/creatorGrowth';
 import { fingerprint, myPublicKey, ensureKeys } from '../e2ee';
 import { SignInNeeded } from './Chats';
+import { GhostHours } from '../GhostHours';
 import { QuietNights } from '../QuietNights'; import type { Nights } from '../quietRules';
 
 import { useHushPrefs, HushPrefs } from '../hushPrefs';
@@ -168,6 +169,7 @@ export function HushPrivacy({ navigation }: any) {
       <CCard style={{ marginTop: 12 }}>
         <CRow icon="clock" title={$t("app.chat.screens.HushSettings.last_seen", "Last seen")} sub={$t("app.chat.screens.HushSettings.off_you_won_t_see_others_last_seen_eithe", "Off = you won't see others' last seen either")} right={<CToggle value={p?.last_seen_visible !== false} onChange={v => save({ last_seen_visible: v })} label={$t("app.chat.screens.HushSettings.last_seen", "Last seen")} />} />
         <CRow icon="moon" title={$t("app.chat.screens.HushSettings.ghost_hours", "Ghost hours")} sub={$t("app.chat.screens.HushSettings.hide_online_status_typing", "Hide online status & typing")} right={<CToggle value={!!p?.ghost_hours} onChange={v => save({ ghost_hours: v })} label={$t("app.chat.screens.HushSettings.ghost_hours", "Ghost hours")} />} />
+        <GhostHours at={p.ghost_at} save={b => save(b)} />
         {fRR ? <CRow icon="check" title={$t("app.chat.screens.HushSettings.read_receipts", "Read receipts")} sub={$t("app.chat.screens.HushSettings.off_no_seen_ticks_both_ways", "Off = no seen ticks both ways")} right={<CToggle value={p?.chat_read_receipts !== false} onChange={v => save({ chat_read_receipts: v })} label={$t("app.chat.screens.HushSettings.read_receipts", "Read receipts")} />} /> : null}
         <CRow icon="bell" title={$t("app.chat.screens.HushSettings.let_friends_mark_urgent", "Let friends mark urgent")} sub={$t("app.chat.screens.HushSettings.a_friend_can_mark_up_to_3_messages_a_day", "A friend can mark up to 3 messages a day as urgent; those still reach you in quiet hours or a pause. Mutes still apply.")} right={<CToggle value={s.allowUrgent === 'friends'} onChange={v => patch({ allowUrgent: v ? 'friends' : 'nobody' })} label={$t("app.chat.screens.HushSettings.let_friends_mark_urgent", "Let friends mark urgent")} />} />
         <CRow icon="heart" title={$t("app.chat.screens.HushSettings.private_reactions", "Private reactions")} sub={$t("app.chat.screens.HushSettings.others_see_the_reaction_not_that_it_was_", "Others see the reaction, not that it was you (applies to new reactions)")} right={<CToggle value={!!s.privateReactions} onChange={v => patch({ privateReactions: v })} label={$t("app.chat.screens.HushSettings.private_reactions", "Private reactions")} />} />

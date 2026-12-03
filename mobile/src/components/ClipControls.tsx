@@ -12,8 +12,8 @@ export function ClipControls({ player, muted, top, onReplay }: { player: any; mu
   useEffect(() => { try { player.volume = v; } catch {} }, [player, v]);
   const pct = `${Math.round(v * 100)}%`;
   return (<>
-    <Pressable onPress={onReplay} hitSlop={4} accessibilityRole="button" accessibilityLabel={$t('app.components.ClipControls.start_again', 'Start again')} style={[x.b, { top }]}><Icon name="undo" size={18} color="#fff" /></Pressable>
-    {muted ? null : <Pressable onPress={() => { level = nextLevel(v); setV(level); }} hitSlop={4} accessibilityRole="button" accessibilityLabel={$t('app.components.ClipControls.volume', 'Volume. Tap to change')} accessibilityValue={{ text: pct }}
+    <Pressable onPress={onReplay} hitSlop={4} accessibilityRole="button" accessibilityLabel={$t("app.components.ClipControls.start_again", "Start again")} style={[x.b, { top }]}><Icon name="undo" size={18} color="#fff" /></Pressable>
+    {muted ? null : <Pressable onPress={() => { level = nextLevel(v); setV(level); }} hitSlop={4} accessibilityRole="button" accessibilityLabel={$t("app.components.ClipControls.volume", "Volume. Tap to change")} accessibilityValue={{ text: pct }}
       style={[x.b, x.wide, { top: top + 44 }]}><Text style={x.t}>{pct}</Text></Pressable>}
   </>);
 }

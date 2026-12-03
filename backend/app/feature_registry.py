@@ -138,6 +138,7 @@ META.update({k: ("hush", "vibeloop6", "normal", []) for k in ("unreadBrief", "ac
 META.update({k: ("core", "vibeloop6", "normal", []) for k in ("plainMode", "hapticControls")})   # curated 048 / 049
 META.update({"fontChoice": ("core", "vibeloop5", "normal", [])})   # owner: user font choice
 META.update({"videoControls": ("core", "vibeloop5", "normal", [])})   # owner media spec 3
+META.update({"ghostSchedule": ("hush", "vibeloop5", "normal", [])})   # owner row 643
 META.update({"importantDigest": ("hush", "vibeloop6", "normal", [])})   # curated 034
 META.update({"savedHub": ("core", "vibeloop6", "normal", [])})   # curated 009
 META.update({"focusRing": ("core", "vibeloop6", "normal", [])})   # curated 045
