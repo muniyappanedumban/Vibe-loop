@@ -1,4 +1,5 @@
 {
+ "app.chat.CallMedia.tap_to_hear": "Tap anywhere to hear the call",
  "app.chat.ChatSafety.block": "Block",
  "app.chat.ChatSafety.block_ask": "Block this person? You can undo it in Settings.",
  "app.chat.ChatSafety.block_sub": "They can’t message or call you. They aren’t told.",
@@ -298,7 +299,6 @@
  "app.chat.screens.GroupCall.remove": "Remove",
  "app.chat.screens.GroupCall.say_something": "Say something",
  "app.chat.screens.GroupCall.send": "Send",
- "app.chat.screens.GroupCall.video_tiles_show_in_the_mobile_app": "Video tiles show in the mobile app",
  "app.chat.screens.GroupCall.waiting_for_others_to_join": "Waiting for others to join…",
  "app.chat.screens.GroupCall.waiting_room": "Waiting room",
  "app.chat.screens.GroupInfo.a_one_time_6_digit_code_for_one_person_v": "A one-time 6-digit code for one person, valid 24 hours. They open the join link and type the code.",
