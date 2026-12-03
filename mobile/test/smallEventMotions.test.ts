@@ -55,3 +55,6 @@ for (const [file, key, rule] of PLAYS) test(`${key} plays on its own event only`
   assert.equal(placeAllowed(ROWS[key], {}, key, false), false); assert.equal(placeAllowed(ROWS[key], on, key, false), true); assert.equal(placeAllowed(ROWS[key], on, key, true), false);
 });
 test('hush.invite_qr plays for each new invite code', () => assert.ok(at('../src/chat/screens/QrJoin.tsx').includes('<Ev key={fresh.link} motionKey="hush.invite_qr" kind="pop">')));
+test('the reminder motion plays once: a section opened again later has nothing left to play', () => {
+  assert.match(readFileSync(new URL('../src/screens/extras/B10.tsx', import.meta.url), 'utf8'), /setTimeout\(\(\) => setAsked\(null\), 1500\)[^\n]*\[d\]\)/);
+});

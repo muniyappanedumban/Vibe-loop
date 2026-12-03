@@ -3,7 +3,7 @@ import { usePulled } from '../../lib/usePulled';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 10 (Glow): Sunrise Notes · Remix Relay · Neighbour Nod · Creator Polls Board · Compliment Cards · Event Countdowns.
 // Every screen talks to /addons/b10/* — the server enforces each switch (addons.glow.*), privacy, blocks and every limit.
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
@@ -280,6 +280,7 @@ const left = (t: number) => { const ms = t - Date.now(); if (ms <= 0) return 'Ha
 export function EventCountdowns() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ mine: Cd[]; subscribed: Cd[]; discover: Cd[]; max: number }>('/addons/b10/countdowns'); const { busy, run } = useAct(show, reload);
   const [title, setTitle] = useState(''); const [date, setDate] = useState(''); const [asked, setAsked] = useState<string | null>(null);   // the reminder just asked for
+  useEffect(() => { if (!asked) return; const t = setTimeout(() => setAsked(null), 1500); return () => clearTimeout(t); }, [d]);   // once, after the list has reloaded: reopening the section doesn't play it again
   const at = parseWhen(date, 18);
   const sub = (c: Cd) => <SmallTag on={c.subscribed} label={c.subscribed ? 'Subscribed' : 'Remind me'} onPress={() => !busy && run(() => call('POST', `/addons/b10/countdowns/${c.id}/subscribe`).then(() => setAsked(c.subscribed ? null : c.id)), c.subscribed ? 'Unsubscribed' : 'We\'ll remind you the day before')} />;
   return <View style={{ flex: 1 }}><Screen>
