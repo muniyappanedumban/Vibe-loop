@@ -17,7 +17,7 @@ def on(client, dated, monkeypatch):
 @pytest.fixture()
 def drop(client):
     """A public Drop of u1's, with nothing from riya on it."""
-    with SessionLocal() as db: p = M.Post(id="p_rules", author_id="u1", type="text", text="Hello", at=M.now_ms()); db.add(p); db.commit()
+    with SessionLocal() as db: p = M.Post(id="p_rules", author_id="u1", kind="text", text="Hello", at=M.now_ms()); db.add(p); db.commit()
     return "p_rules"
 
 def rule(uid, **v):
@@ -50,7 +50,7 @@ def test_the_same_comment_sent_again_is_no_second_one(client, riya, on, drop):
     assert [client.post(f"/posts/{drop}/comments", json=b, headers=riya).status_code for _ in "ab"] == [200, 200]
 
 def test_ones_own_drop_has_no_slow_mode(client, riya, on):
-    with SessionLocal() as db: db.add(M.Post(id="p_mine", author_id="usr_riya", type="text", text="Mine", at=M.now_ms())); db.commit()
+    with SessionLocal() as db: db.add(M.Post(id="p_mine", author_id="usr_riya", kind="text", text="Mine", at=M.now_ms())); db.commit()
     rule("usr_riya", slowSec=900); assert [say(client, riya, "p_mine").status_code for _ in "ab"] == [200, 200]
 
 @pytest.mark.parametrize("who,follows,told", [("everyone", False, 1), ("following", False, 0), ("following", True, 1), ("nobody", True, 0)])
