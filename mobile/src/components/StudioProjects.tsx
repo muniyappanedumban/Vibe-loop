@@ -13,7 +13,7 @@ import { toBody, fromBody, same, type Edit, type Project } from '../lib/studioPr
 export function StudioProjects({ edit, upload, onOpen, busy, setBusy }: { edit: Edit; upload: () => Promise<Edit>; onOpen: (e: Edit) => void; busy: boolean; setBusy: (b: boolean) => void }) {
   const [items, setItems] = useState<Project[] | null>(null); const [title, setTitle] = useState(''); const [msg, setMsg] = useState('');
   const [cur, setCur] = useState<{ id: string; version: number } | null>(null); const [saved, setSaved] = useState<object | null>(null);
-  const [newer, setNewer] = useState<Project | null>(null); const [ask, setAsk] = useState<{ kind: 'open' | 'delete'; p: Project } | null>(null);
+  const [newer, setNewer] = useState<Project | null>(null); const [fresh, setFresh] = useState(false); const [ask, setAsk] = useState<{ kind: 'open' | 'delete'; p: Project } | null>(null);
   const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const fail = (e: any) => { if (here.current) setMsg(e?.message ?? $t("app.components.StudioProjects.did_not_work", "That didn't work. Try again.")); };
   const load = () => call<{ items: Project[] }>('GET', '/me/drafts?kind=studio').then(r => { if (here.current) setItems(r.items); });
@@ -34,6 +34,8 @@ export function StudioProjects({ edit, upload, onOpen, busy, setBusy }: { edit: 
     const e = fromBody(p.body); const name = String(p.body?.title ?? ''); onOpen(e);
     setTitle(name); setCur({ id: p.id, version: p.version }); setSaved(toBody(name, e)); setNewer(null); setAsk(null); setItems(null); setMsg('');
   };
+  /** The saved project stays as it is; what comes next is saved as another one. */
+  const start = () => { onOpen(fromBody(null)); setTitle(''); setCur(null); setSaved(null); setNewer(null); setAsk(null); setFresh(false); setMsg(''); };
   const del = async (p: Project) => {
     if (busy) return; setBusy(true); setMsg('');
     try { await deleteDraft(p.id); if (!here.current) return; setAsk(null); setItems(x => x?.filter(y => y.id !== p.id) ?? null); if (cur?.id === p.id) { setCur(null); setSaved(null); } }
@@ -46,7 +48,11 @@ export function StudioProjects({ edit, upload, onOpen, busy, setBusy }: { edit: 
     <View style={row}>
       <Btn small title={$t("app.components.StudioProjects.save", "Save project")} disabled={busy || !dirty} onPress={() => save()} />
       <Btn small kind="ghost" title={$t("app.components.StudioProjects.mine", "My projects")} disabled={busy} onPress={() => { setMsg(''); if (items) setItems(null); else load().catch(fail); }} />
+      {cur || edit.clips.length ? <Btn small kind="ghost" title={$t("app.components.StudioProjects.new", "New project")} disabled={busy} onPress={() => (dirty ? setFresh(true) : start())} /> : null}
     </View>
+    {fresh ? <View><Text style={[T.small, { marginTop: 6 }]}>{$t("app.components.StudioProjects.new_sure", "Start a new project? What you haven't saved here is lost.")}</Text><View style={row}>
+      <Btn small title={$t("app.components.StudioProjects.start_new", "Start new")} disabled={busy} onPress={start} />
+      <Btn small kind="ghost" title={$t("app.components.StudioProjects.cancel", "Cancel")} onPress={() => setFresh(false)} /></View></View> : null}
     {msg ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6 }]}>{msg}</Text> : null}
     {newer ? <View><Text style={[T.small, { marginTop: 6 }]}>{$t("app.components.StudioProjects.changed", "This project was changed on another phone.")}</Text><View style={row}>
       <Btn small title={$t("app.components.StudioProjects.open_newer", "Open the newer one")} disabled={busy} onPress={() => open(newer)} />
