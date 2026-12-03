@@ -113,6 +113,7 @@ RANK = {"member": 0, "moderator": 1, "admin": 2, "owner": 3}
 class BanIn(BaseModel): reason: str = Field(default="", max_length=200)
 
 def _moderate(db: Session, tid: str, uid: str, u: M.User):
+    db.get(M.Town, tid, with_for_update=True)          # before any member is read: not while the Hood is being handed over
     from .routes_chat import get_town
     t, mem = get_town(db, tid, u)
     if not mem or RANK.get(mem.role, 0) < 1: raise HTTPException(403, "Only Hood moderators, admins and the owner can do this")
