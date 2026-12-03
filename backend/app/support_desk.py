@@ -27,12 +27,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from .config_resolver import BASE
 from .db import get_db
 from . import models as M
 from . import support_rules as SR
 from .security import audit, current_user
 from .perms import perm
 
+BASE["features"].setdefault("liveSupport", False)
 router = APIRouter()
 SUP = perm("support")
 SUPPORT_CATS = ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback")
@@ -92,12 +94,19 @@ def rating(t: M.Ticket) -> dict | None:
     r = next((h for h in reversed(t.history or []) if "rating" in h), None)
     return {"stars": r["rating"], "note": r.get("ratingNote", ""), "at": r["at"]} if r else None
 
+def live(db: Session, t: M.Ticket, department: str | None) -> bool:
+    """EM-06-025 live chat: an open ticket during support hours is a conversation that both sides see grow. features.liveSupport is OFF."""
+    from .help_center import availability
+    from .realtime import feature
+    return t.status in OPEN_STATES and feature(db, None, "liveSupport") is True and availability(db, department)["status"] in ("available", "limited")
+
 def view(db: Session, t: M.Ticket, staff: bool = False) -> dict:
     from .routes_speakup import ticket_json
     m = meta(db, t.id)
     out = {**ticket_json(db, t, staff), "module": m.get("module"), "subject": m.get("subject"), "department": m.get("department"),
            "rating": rating(t), "mergedInto": m.get("mergedInto"), "related": m.get("related", []), "possibleDuplicateOf": m.get("possibleDuplicateOf"),
-           "conversation": _thread(t, staff), "statusLabel": LABEL.get(t.status, t.status)}
+           "conversation": _thread(t, staff), "statusLabel": LABEL.get(t.status, t.status),
+           "live": not m.get("mergedInto") and live(db, t, m.get("department"))}
     if staff:
         from .routes_speakup import sla
         from .grievance_desk import assignee
@@ -151,14 +160,14 @@ def create(b: NewIn, req: Request, u: M.User = Depends(current_user), db: Sessio
     audit(db, u.handle, "support.create", f"{t.code} {b.module}/{b.category}" + (f" dup?{dup.code}" if dup else "")); db.commit()
     return view(db, t)
 
-def _own(db: Session, u: M.User, tid: str) -> M.Ticket:
-    t = db.get(M.Ticket, tid, with_for_update=True)
+def _own(db: Session, u: M.User, tid: str, lock: bool = True) -> M.Ticket:
+    t = db.get(M.Ticket, tid, with_for_update=lock)
     if not t or t.reporter_id != u.id: raise HTTPException(404, "Ticket not found")
     return t
 
 @router.get("/support/tickets/{tid}")
 def get_one(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return view(db, _own(db, u, tid))
+    return view(db, _own(db, u, tid, lock=False))      # read every few seconds in a live chat: never waits for a write
 
 class ReplyIn(BaseModel): text: str = Field(min_length=1, max_length=2000); attachments: list[str] = Field(default_factory=list, max_length=5)
 

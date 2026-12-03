@@ -1,14 +1,14 @@
 /* EM-07 Vibe Desk (support perm): support-ticket queue by department, conversation with internal notes, canned replies
    in the user's language, status / priority / department, merge and link, departments + routing rules, and reports
    (per agent, CSAT, low ratings, pending by department). Backed by /admin/support/* (support_desk.py). */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 
 type Row = { tags?: string[]; personFirst?: boolean; id: string; ticket: string; status: string; priority: string; category: string; module: string | null; subject: string | null;
   department: string | null; assignee: string | null; possibleDuplicateOf: string | null; updatedAt: number };
 type Msg = { at: number; from: string; by: string | null; text: string; internal?: boolean };
-type Ticket = Row & { details: string; conversation: Msg[]; related: string[]; mergedInto: string | null; rating: { stars: number; note: string } | null };
+type Ticket = Row & { details: string; conversation: Msg[]; related: string[]; live?: boolean; mergedInto: string | null; rating: { stars: number; note: string } | null };
 type Dept = { id: string; name: string };
 type Rule = { tags?: string[]; priority?: string | null; on?: boolean; department: string | null; category?: string | null; module?: string | null; keyword?: string | null };
 type Report = { tickets: number; pendingByDepartment: Record<string, number>; csat: { ratings: number; average: number | null; distribution: Record<string, number> };
@@ -56,6 +56,8 @@ function Queue({ go }: { go: Go }) {
 function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: Go; reload: () => void }) {
   const { Card, Gate } = KIT;
   const full = useApi<Ticket>(`/admin/support/tickets/${id}/view`);
+  const live = full.data?.live === true, refresh = full.reload;      // EM-06-025 live chat: the person's answers appear by themselves (features.liveSupport, OFF)
+  useEffect(() => { if (!live) return; const t = setInterval(() => { if (!document.hidden) refresh(); }, 8000); return () => clearInterval(t); }, [live, refresh]);
   const canned = useApi<{ id: string; title: string; texts?: Record<string, string> }[]>('/admin/speakup/canned');
   const [text, setText] = useState(''); const [internal, setInternal] = useState(false); const [wait, setWait] = useState(false);
   const [cid, setCid] = useState(''); const [lang, setLang] = useState('en'); const [into, setInto] = useState('');
@@ -72,7 +74,7 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
       <select value={x.priority} onChange={e => set({ priority: e.target.value })}>{['urgent', 'high', 'normal'].map(s => <option key={s}>{s}</option>)}</select>
       <select value={x.department ?? ''} onChange={e => set({ department: e.target.value })}><option value="">No department</option>{depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
     </div>
-    <h6 className="dsec">Conversation</h6>
+    <h6 className="dsec">Conversation{x.live ? ' · live, the person may be reading now' : ''}</h6>
     {x.conversation.length === 0 ? <p className="muted small">No messages yet.</p> : x.conversation.map((m, i) =>
       <div key={i} className={m.internal ? 'note' : ''}><b className="small">{m.from === 'user' ? 'Member' : m.by ?? 'Staff'}{m.internal ? ' · internal' : ''}</b> <span className="muted small">{when(m.at)}</span><div>{m.text}</div></div>)}
     <div className="row wrap mt">
