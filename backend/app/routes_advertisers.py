@@ -786,7 +786,7 @@ class RefundIn(BaseModel):
 @router.post("/admin/campaigns/{cid}/refund")
 def refund_campaign(cid: str, b: RefundIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Return spend to the advertiser's wallet (e.g. invalid traffic). Reverses the recognised ad revenue."""
-    c = db.get(A.Campaign, cid)
+    c = db.get(A.Campaign, cid, with_for_update=True, populate_existing=True)      # two refunds at once can't pass what was spent
     if not c: raise HTTPException(404, "Campaign not found")
     already = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.campaign_id == cid, A.AdWalletEntry.kind == "refund")) or 0)
     if b.amount > c.spent - already: raise HTTPException(400, f"Refund exceeds what was spent (refundable ₹{(c.spent - already) / 100:g})")
