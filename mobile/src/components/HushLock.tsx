@@ -9,7 +9,7 @@ import { useHushPrefs } from '../chat/hushPrefs';
 import { CC } from '../chat/theme';
 import { onForgetAccount, useSession } from '../lib/api';
 import { onLeave } from '../lib/accountScope';
-import { lockCovers, lockState } from '../lib/hushLockRules';
+import { lockCovers, lockState, staysOpen } from '../lib/hushLockRules';
 
 const KEY = (id: string) => `vl.hushLock.${id}`;
 type S = { of: string | null; saved: boolean | null | undefined; tried: boolean; unlocked: boolean };
@@ -29,7 +29,7 @@ function Inner({ children }: { children: React.ReactNode }) {
   useEffect(() => { if (id) read(id); }, [id]);
   useEffect(() => { held++; return () => { held--; setTimeout(() => { if (!held) useLock.setState({ unlocked: false }); }, 0); }; }, []);
   const state = !id ? 'open' : lockState(st.of === id ? { ...st, set } : { ...NEW, set });
-  useEffect(() => { if (id && state === 'open' && !useLock.getState().unlocked && useLock.getState().of === id) useLock.setState({ unlocked: true }); }, [id, state]);   // switching the lock on doesn't lock the person out of the screen they are on
+  useEffect(() => { if (id && staysOpen(set) && !useLock.getState().unlocked && useLock.getState().of === id) useLock.setState({ unlocked: true }); }, [id, set, st.of]);   // switching the lock on doesn't lock the person out of the screen they are on
   if (state === 'wait') return <View style={{ flex: 1, backgroundColor: CC.bg, justifyContent: 'center' }}><ActivityIndicator color={CC.teal} /></View>;
   return state === 'ask' ? <LockGate title="Hush" onOpen={() => useLock.setState({ unlocked: true })} /> : <>{children}</>;
 }

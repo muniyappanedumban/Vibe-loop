@@ -20,3 +20,4 @@ export const call = async () => null, decrypt = async () => '';
 export const useConfig = (f: any) => f({ cfg: { screens: flags.screens, resolvedFor: {} } }); export const useBlueprint = () => flags.bp; export const BlueprintScreen = () => <div>LAYOUT</div>;
 export const Screen = Box, Header = (p: any) => <h1>{p.title}</h1>, Btn = CBtn, Icon = () => null; export const C: any = {}, T: any = {};
 export const t = (_k: string, words: string) => words, online = () => true, safeUrl = () => true, onForgetAccount = () => {};
+export const HushLock = (p: any) => <>{p.children}</>;   // Lock Hush has its own tests (test/hushLock.test.ts); this page is about the vault
