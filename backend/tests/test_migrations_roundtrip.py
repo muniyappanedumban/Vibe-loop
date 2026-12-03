@@ -27,8 +27,8 @@ def test_migrations_build_models_and_roundtrip():
         from app.db import Base
         eng = create_engine(url)
         # R104 (CE 2 Dec, vibeloop2): the *_trgm expression indexes are written as DDL (migration d5e7a9c1b3f4 + models' after_create), not as
-        # metadata Index objects, because create_all must not fail where pg_trgm is missing; so compare is told to leave exactly those names out.
-        skip = lambda obj, name, kind, reflected, other: not (kind == "index" and (name or "").endswith("_trgm"))   # noqa: E731
+        # metadata Index objects, because create_all must not fail where pg_trgm is missing; so compare is told to leave exactly those names out. The studio job indexes (d6f8b0c2e4a5) are written as DDL too (models.py).
+        skip = lambda obj, name, kind, reflected, other: not (kind == "index" and ((name or "").endswith("_trgm") or (name or "").startswith("ix_kv_studiojob_")))   # noqa: E731
         with eng.connect() as c: diffs = compare_metadata(MigrationContext.configure(c, opts={"include_object": skip}), Base.metadata)
         assert not diffs, f"models and migrations disagree ({len(diffs)}): {[str(d)[:160] for d in diffs[:10]]}"
         _alembic(url, "downgrade", "base")
