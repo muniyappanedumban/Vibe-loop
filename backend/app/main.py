@@ -379,7 +379,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         "published": [{"loopId": p.loop_id, "at": p.at, "visibility": p.visibility, "approver": p.approver, "tokenId": p.token_id} for p in pub],
         "settings": public_settings(u.settings), "duetsAllowed": duets_allowed(u),   # as the server acts on it; settings.allowDuets is only what was chosen
         "social": {
-            "creators": [creator_json(o, fol.get(o.id, 0), _pf) for o in others],
+            "creators": __import__("app.trust", fromlist=["add_seals"]).add_seals(db, [creator_json(o, fol.get(o.id, 0), _pf) for o in others], "glow"),
             "posts": posts_json(db, posts, u),
             "sparks": [{"id": s.id, "by": "me" if s.author_id == u.id else s.author_id, "hue": s.hue, "text": s.text, "poll": s.poll, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": _blink_url(s), "place": _safe_place(s.place), "expiresAt": s.expires_at or s.at + 86_400_000, "chainId": s.chain_id, "chainOpen": bool(s.chain_open),
                         "authors": {s.author_id: _sa[s.author_id]} if s.author_id != u.id and s.author_id in _sa else {},

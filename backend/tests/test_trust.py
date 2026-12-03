@@ -265,3 +265,23 @@ def test_a_twelve_digit_bank_account_is_fine(client, admin, riya):
     r = client.post("/me/trust/docs", headers=riya, json={"kind": "bank", "number": "123456789012", "fields": {"name": "Riya", "ifsc": "HDFC0001234"}})
     assert r.status_code == 200 and r.json()["last4"] == "9012"
     assert client.post("/me/trust/docs", headers=riya, json={"kind": "business_reg", "number": "123456789012"}).status_code == 422
+
+
+def test_seals_show_on_profile_search_posts_and_chats_and_only_then(client, admin, riya):
+    v = login(client, "u4@demo.vibeloop.app")
+    with SessionLocal() as db:
+        for t in ("realmark", "trusted_business"): db.merge(TrustSeal(user_id="usr_riya", type=t, scope="both", from_at=M.now_ms()))
+        db.commit()
+    pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "sealhello"}).json()["id"]
+    assert client.post("/conv", headers=v, json={"members": ["usr_riya"]}).status_code == 200
+    def seen():      # profile, the person in search, the author of a post, a chat in the list, a person looked up in Hush
+        s = client.get("/search?q=sealhello", headers=v).json(); p = client.get("/search?q=riya", headers=v).json()["people"]
+        chat = [m for c in client.get("/conv", headers=v).json() if not c["group"] for m in c["members"] if m["id"] == "usr_riya"]
+        who = [client.get("/users/usr_riya/posts", headers=v).json()["user"], next(x for x in p if x["id"] == "usr_riya"),
+               next(x["authors"]["usr_riya"] for x in s["posts"] if x["id"] == pid), chat[0], client.get("/users/lookup", params={"handle": client.get("/me", headers=riya).json()["handle"]}, headers=v).json()]
+        return [sorted(x["type"] for x in w.get("seals", [])) for w in who]
+    assert seen() == [[]] * 5                                                          # every switch OFF
+    on(client, admin)
+    assert client.put("/admin/trust/rules", headers=admin, json={"seals": {"realmark": {"enabled": True}, "trusted_business": {"enabled": True, "ads": True}}}).status_code == 200
+    assert seen() == [["realmark", "trusted_business"]] * 5
+    with SessionLocal() as db: assert T.ad_seals(db, "usr_riya", "glow") == [{"type": "trusted_business"}]      # on ads: only the types the admin allows there

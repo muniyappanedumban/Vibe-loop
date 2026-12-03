@@ -361,6 +361,18 @@ def seals_for(db: Session, user_ids, side: Literal["glow", "hush"]) -> dict[str,
                 out.setdefault(uid, []).append({"type": seal, "from": "badge"})
     return out
 
+def add_seals(db: Session, people: list[dict], side: Literal["glow", "hush"]) -> list[dict]:
+    """Puts "seals" on these people (dicts with an id): ONE lookup for the whole page. No seal to show = no key, so nothing changes while it is OFF."""
+    got = seals_for(db, [p.get("id") for p in people], side)
+    for p in people:
+        if got.get(p.get("id")): p["seals"] = got[p["id"]]
+    return people
+
+def ad_seals(db: Session, owner_id: str, side: Literal["glow", "hush"]) -> list[dict]:
+    """An advertiser's seals that the admin lets ads show (seal type setting "ads")."""
+    types = cfg(db)["seals"]
+    return [x for x in seals_for(db, [owner_id], side).get(owner_id, []) if (types.get(x["type"]) or {}).get("ads")]
+
 @router.get("/me/trust/seals")
 def my_seals(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "realmark"); _adult(u)
