@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from . import models_hiring as H
+from .ratelimit import write_limit
 from .security import current_user, audit
 
 router = APIRouter()
@@ -38,9 +39,9 @@ def _code() -> str:
     s = "".join(secrets.choice(_CODE) for _ in range(8)); return f"VLM-{s[:4]}-{s[4:]}"
 
 def can_host(db: Session, u: M.User) -> tuple[bool, str | None]:
-    from .routes_trust import is_teen
+    from .adult import is_known_adult
     from .routes_hiring import poster_org
-    if is_teen(u) or u.suspended: return False, None
+    if not is_known_adult(u) or u.suspended: return False, None
     if (oid := poster_org(db, u)): return True, oid
     mode = db.get(M.KV, ("acct_mode", u.id))
     return ((mode.value or {}).get("mode") in ("professional", "organisation") if mode else False), None
@@ -56,6 +57,15 @@ def _hidden(db: Session, me: M.User, ids) -> set[str]:
     if not ids: return set()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))}
     return blocked_with(db, me.id, ids) | {i for i in ids if gone_for(me, users.get(i))}
+
+def check_words(*strict: str, loose: tuple = ()):
+    """What the host writes reaches others in a notice. strict: no links, phone numbers, scams or abuse. loose (a meeting link, a phone number to call, minutes): abuse only.
+    The rules read 1000 characters at a time, so a long text goes in overlapping pieces."""
+    from .ai_abuse import rule as abuse
+    from .job_board import _clean
+    cut = lambda t: [t[i:i + 1000] for i in range(0, len(t), 900)]
+    for t in strict: _clean(*cut(t))
+    if any(abuse({"text": x}).get("score", 0) >= 0.8 for t in loose for x in cut(t)): raise HTTPException(422, "Please rephrase: this text looks abusive.")
 
 def _tell(db: Session, m: H.Meeting, uid: str, title: str, body: str, link: bool = True):
     """A notice about a meeting, unless the host and this person no longer see each other."""
@@ -91,14 +101,19 @@ class MeetIn(BaseModel):
     applicationId: str | None = Field(default=None, max_length=40); recording: bool = False; feeInr: int = Field(default=0, ge=0)
 
 @router.post("/meetings")
-def create(b: MeetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def create(b: MeetIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    from .adult import is_known_adult
+    from .routes_trust import assert_not_restricted
+    assert_not_restricted(u)
     ok, oid = can_host(db, u)
-    if not ok: raise HTTPException(403, "Official meetings need a professional or organisation account")
+    if not ok: raise HTTPException(403, "Official meetings need an adult with a professional or organisation account")
     if b.feeInr:
         if b.kind in ("interview", "recruitment"): raise HTTPException(400, "Candidates never pay for interviews")
         raise HTTPException(409, "Paid meetings open with checkout — not available yet")
     if b.startsAt < M.now_ms() + 5 * 60_000: raise HTTPException(400, "Pick a time at least 5 minutes from now")
     if b.mode == "in_person" and len(b.place.strip()) < 5: raise HTTPException(400, "Add the address")
+    if b.mode == "in_person": check_words(b.title, b.agenda, b.place)
+    else: check_words(b.title, b.agenda, loose=(b.place,))
     from .v2common import can_message, find_by_handle
     def open_to(t: M.User) -> bool:      # blocks, people leaving and "who can message me" count here too: an invitation carries the host's words
         try: can_message(db, u, t); return True
@@ -106,7 +121,7 @@ def create(b: MeetIn, u: M.User = Depends(current_user), db: Session = Depends(g
     guests, cand = [], None
     for h in dict.fromkeys(x.strip() for x in b.invite if x.strip()):
         t = find_by_handle(db, h)
-        if not t or t.id == u.id or not open_to(t): raise HTTPException(400, f"Can't invite {h}")
+        if not t or t.id == u.id or not is_known_adult(t) or not open_to(t): raise HTTPException(400, f"Can't invite {h}")
         guests.append(t)
     if b.kind == "interview":
         if not b.applicationId: raise HTTPException(400, "Interviews are scheduled from an application")
@@ -115,7 +130,7 @@ def create(b: MeetIn, u: M.User = Depends(current_user), db: Session = Depends(g
         if not a or not j or not _manages(db, u, j): raise HTTPException(404, "Application not found")
         if a.status not in ("shortlisted", "interview"): raise HTTPException(409, "Shortlist the candidate first")
         cand = db.get(M.User, a.applicant_id)
-        if _hidden(db, u, [a.applicant_id]): raise HTTPException(409, "This candidate isn't available")
+        if not is_known_adult(cand) or _hidden(db, u, [a.applicant_id]): raise HTTPException(409, "This candidate isn't available")
         if a.status == "shortlisted":
             a.status, a.updated_at = "interview", M.now_ms(); a.history = [*a.history, {"at": M.now_ms(), "status": "interview", "by": u.handle}]
     m = None
@@ -177,7 +192,8 @@ class RescheduleIn(BaseModel): startsAt: int; durationMin: int | None = Field(de
 
 @router.post("/meetings/{mid}/reschedule")
 def reschedule(mid: str, b: RescheduleIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    m, me = _mine(db, u, mid, host=True, lock=True)
+    from .routes_trust import assert_not_restricted
+    assert_not_restricted(u); m, me = _mine(db, u, mid, host=True, lock=True)
     if m.status in ("cancelled", "completed"): raise HTTPException(409, f"This meeting is {m.status}")
     if m.starts_at <= M.now_ms(): raise HTTPException(409, "This meeting has started. Set a new one")      # it keeps its time, attendance and minutes
     if b.startsAt < M.now_ms() + 5 * 60_000: raise HTTPException(400, "Pick a time at least 5 minutes from now")
@@ -238,6 +254,7 @@ class MinutesIn(BaseModel): minutes: str = Field(default="", max_length=20_000);
 def minutes(mid: str, b: MinutesIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     m, me = _mine(db, u, mid, host=True)
     if m.starts_at > M.now_ms() or m.status == "cancelled": raise HTTPException(409, "Minutes can be written once the meeting has started")
+    check_words(loose=(b.minutes, *(x for i in b.actionItems for x in (i.text, i.owner or ""))))
     m.minutes, m.action_items, m.updated_at = b.minutes, [i.model_dump() for i in b.actionItems], M.now_ms()
     audit(db, u.handle, "meeting.minutes", m.code); db.commit()
     return meeting_json(db, m, me)

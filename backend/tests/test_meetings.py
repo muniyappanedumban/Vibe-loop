@@ -113,3 +113,23 @@ def test_withdrawing_cancels_the_interview(client, admin, riya):
     held, next_ = (client.post("/meetings", headers=riya, json=body).json()["id"] for _ in range(2)); set_start(held, M.now_ms() - 60_000)
     assert client.post(f"/hiring/applications/{a['id']}/withdraw", headers=c).status_code == 200
     assert [client.get(f"/meetings/{x}", headers=riya).json()["status"] for x in (held, next_)] == ["scheduled", "cancelled"]
+
+def test_adults_only(client, riya):
+    a, = host_and(client, riya, "u1"); assert invite(client, riya, a).status_code == 200
+    def undate(h):
+        with SessionLocal() as db: x = db.get(M.User, me(client, h)["id"]); x.profile = {k: v for k, v in x.profile.items() if k != "birthDate"}; db.commit()
+    undate(a); assert invite(client, riya, a).status_code == 400                                        # a guest not known to be an adult
+    undate(riya); assert invite(client, riya).status_code == 403                                       # a host
+
+def test_a_restricted_host(client, riya):
+    a, = host_and(client, riya, "u1"); url = f"/meetings/{invite(client, riya, a).json()['id']}/reschedule"
+    with SessionLocal() as db:
+        x = db.get(M.User, me(client, riya)["id"]); x.settings = {**(x.settings or {}), "restrictedUntil": later()}; db.commit()
+    assert invite(client, riya, a).status_code == client.post(url, headers=riya, json={"startsAt": later(48)}).status_code == 403
+
+def test_words_are_checked(client, riya):
+    a, = host_and(client, riya, "u1"); b = {"kind": "business", "title": "Vendor sync", "startsAt": later(), "mode": "video", "place": "https://meet.example/x", "invite": [me(client, a)["handle"]]}
+    put = lambda **k: client.post("/meetings", headers=riya, json={**b, **k}).status_code
+    assert put(title="Double your money") == put(agenda="Prices. " * 200 + "Join t.me/x") == put(mode="in_person", place="Ask at wa.me/123") == 422 and put() == 200
+    mid = invite(client, riya, a).json()["id"]; set_start(mid, M.now_ms() - 60_000)
+    assert [client.post(f"/meetings/{mid}/minutes", headers=riya, json={"minutes": t}).status_code for t in ("Notes. " * 200 + "kill yourself", "Notes: https://meet.example/x")] == [422, 200]

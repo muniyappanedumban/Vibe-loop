@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .ratelimit import write_limit
 from .security import current_user, audit
 
 router = APIRouter()
@@ -57,7 +58,7 @@ def theirs(handle: str, u: M.User = Depends(current_user), db: Session = Depends
 class BookIn(BaseModel): startsAt: int; note: str = Field(default="", max_length=500)
 
 @router.post("/users/{handle}/services/{sid}/book")
-def book(handle: str, sid: str, b: BookIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def book(handle: str, sid: str, b: BookIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .v2common import find_by_handle
     from . import models_hiring as H
     from .routes_meetings import _code
@@ -65,8 +66,12 @@ def book(handle: str, sid: str, b: BookIn, u: M.User = Depends(current_user), db
     if not t or t.suspended or t.id == u.id or not _verified_provider(db, t): raise HTTPException(404, "No such service")
     svc = next((i for i in _list(db, t.id) if i["id"] == sid and i.get("active")), None)
     if not svc: raise HTTPException(404, "No such service")
-    from .routes_meetings import _hidden
-    if _hidden(db, u, [t.id]): raise HTTPException(404, "No such service")      # blocked either way, or leaving
+    from .adult import is_known_adult
+    from .routes_meetings import _hidden, check_words
+    from .routes_trust import assert_not_restricted
+    if _hidden(db, u, [t.id]) or not is_known_adult(t): raise HTTPException(404, "No such service")      # blocked either way, leaving, or not known to be an adult
+    if not is_known_adult(u): raise HTTPException(403, "Bookings are for adults (18+)")
+    assert_not_restricted(u); check_words(b.note)
     if svc["pricePaise"]: raise HTTPException(409, "Paid bookings open with checkout — not available yet")
     if b.startsAt < M.now_ms() + 30 * 60_000: raise HTTPException(400, "Pick a time at least 30 minutes from now")
     m = H.Meeting(code=_code(), host_id=t.id, kind="business", title=svc["title"][:120], agenda=(b.note or "")[:4000], starts_at=b.startsAt,
