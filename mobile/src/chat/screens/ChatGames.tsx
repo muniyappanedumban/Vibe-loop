@@ -65,10 +65,10 @@ export function ChatGameRoom({ route }: any) {
     {g.game === 'line3' ? <View testID="chat-game-board" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, width: 268, alignSelf: 'center', marginVertical: 16 }}>
       {(s.cells ?? Array(9).fill(null)).map((v: number | null, i: number) => <Pressable key={i} accessibilityRole="button" accessibilityLabel={`Square ${i + 1}${v == null ? '' : v === 0 ? ', X' : ', O'}`} disabled={!turn || v != null} onPress={() => move(i)}
         style={{ width: 84, height: 84, borderRadius: 14, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 36, fontWeight: '800', color: CC.ink }}>{v == null ? '' : v === 0 ? 'X' : 'O'}</Text></Pressable>)}
-      {s.winner != null ? <Text style={ct.h3}>{s.winner === 'draw' ? 'A draw' : `${s.winner === 0 ? 'X' : 'O'} wins`}</Text> : null}
+      {g.status === 'done' && (s.winner || (s.cells ?? []).every((v: any) => v != null)) ? <Text style={ct.h3}>{s.winner ? `${s.winner === g.players[0] ? 'X' : 'O'} wins` : 'A draw'}</Text> : null}
     </View> : null}
     {g.game === 'guess' ? <View testID="chat-game-board" style={{ marginVertical: 12 }}>
-      <Text style={ct.small}>{s.tries ?? 0} {$t("app.chat.screens.ChatGames.tries", "tries")}{s.hint ? ` · last guess: ${s.hint === 'right' ? 'right!' : `go ${s.hint}`}` : ''}{s.answer != null ? ` · it was ${s.answer}` : ''}</Text>
+      <Text style={ct.small}>{(s.tries ?? []).length} {$t("app.chat.screens.ChatGames.tries", "tries")}{s.hint ? ` · last guess: ${s.hint === 'right' ? 'right!' : `go ${s.hint}`}` : ''}{s.answer != null ? ` · it was ${s.answer}` : ''}</Text>
       {g.status === 'open' ? <><CInput label={$t("app.chat.screens.ChatGames.your_guess_1_100", "Your guess (1–100)")} value={guess} onChangeText={t => setGuess(t.replace(/\D/g, '').slice(0, 3))} keyboardType="number-pad" /><CBtn title={$t("app.chat.screens.ChatGames.guess", "Guess")} disabled={!turn} onPress={() => { move(Number(guess)); setGuess(''); }} /></> : null}
     </View> : null}
     {g.game === 'chain' ? <View testID="chat-game-board" style={{ marginVertical: 12 }}>
