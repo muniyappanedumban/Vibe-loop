@@ -9,7 +9,7 @@ the original method unless the person chooses credit (refund_requests decides; t
 import secrets
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, Index, Integer, String, UniqueConstraint, func, select
+from sqlalchemy import DDL, BigInteger, Index, event, Integer, String, UniqueConstraint, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
@@ -34,6 +34,14 @@ class WalletEntry(Base):
     expires_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True); category: Mapped[str | None] = mapped_column(String(40), nullable=True)
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
     __table_args__ = (UniqueConstraint("user_id", "idem_key", name="uq_wallet_idem"), Index("ix_wallet_user_at", "user_id", "at"))   # vibeloop5 MED-1: per person
+
+
+# Postgres itself refuses an edit. Not DELETE: account erasure removes a person's rows. One list for the migration and for create_all (tests).
+WALLET_LOCK_SQL = (
+    "CREATE OR REPLACE FUNCTION wallet_entries_no_edit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'wallet_entries is append-only'; END $$",
+    "DROP TRIGGER IF EXISTS wallet_entries_no_change ON wallet_entries",
+    "CREATE TRIGGER wallet_entries_no_change BEFORE UPDATE ON wallet_entries FOR EACH ROW EXECUTE FUNCTION wallet_entries_no_edit()")
+for _sql in WALLET_LOCK_SQL: event.listen(WalletEntry.__table__, "after_create", DDL(_sql).execute_if(dialect="postgresql"))
 
 
 def balance(db: Session, uid: str) -> int:

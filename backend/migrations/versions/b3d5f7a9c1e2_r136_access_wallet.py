@@ -1,14 +1,14 @@
 """R136: access_grants (the 5-layer access resolver) and wallet_entries (credits, append-only)
 
 Revision ID: b3d5f7a9c1e2
-Revises: a9b1c3d5e7f8 (vibeloop1 re-points onto the single head when placing it)
+Revises: d1e3f5a7b9c2 (the head of the E+F line 919d30375, as vibeloop1 placed it)
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = "b3d5f7a9c1e2"
-down_revision: Union[str, Sequence[str], None] = "a9b1c3d5e7f8"
+down_revision: Union[str, Sequence[str], None] = "d1e3f5a7b9c2"
 branch_labels = None
 depends_on = None
 
@@ -28,8 +28,12 @@ def upgrade() -> None:
         sa.Column("new_balance", sa.Integer(), nullable=False), sa.Column("expires_at", sa.BigInteger(), nullable=True), sa.Column("category", sa.String(40), nullable=True),
         sa.Column("at", sa.BigInteger(), nullable=False), sa.UniqueConstraint("user_id", "idem_key", name="uq_wallet_idem"))
     op.create_index("ix_wallet_user_at", "wallet_entries", ["user_id", "at"])
+    if op.get_bind().dialect.name == "postgresql":      # never edited (wallet.WALLET_LOCK_SQL); erasure may delete
+        op.execute("CREATE OR REPLACE FUNCTION wallet_entries_no_edit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'wallet_entries is append-only'; END $$")
+        op.execute("CREATE TRIGGER wallet_entries_no_change BEFORE UPDATE ON wallet_entries FOR EACH ROW EXECUTE FUNCTION wallet_entries_no_edit()")
 
 
 def downgrade() -> None:
-    op.drop_index("ix_wallet_user_at", table_name="wallet_entries"); op.drop_table("wallet_entries")
+    op.drop_index("ix_wallet_user_at", table_name="wallet_entries"); op.drop_table("wallet_entries")      # its trigger goes with it
+    if op.get_bind().dialect.name == "postgresql": op.execute("DROP FUNCTION IF EXISTS wallet_entries_no_edit()")
     op.drop_index("ix_access_grants_subject", table_name="access_grants"); op.drop_table("access_grants")

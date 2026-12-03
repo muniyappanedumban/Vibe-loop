@@ -125,3 +125,24 @@ def test_a_paid_grant_shows_the_price_books_price(client, riya, admin, monkeypat
         i = PriceItem(code="test.hd", section="test", audience="users", name="HD", price=4900); db.add(i); db.commit()
     g = lambda code: AC._price(SessionLocal(), SessionLocal().get(M.User, "usr_riya"), AC.AccessGrant(price_code=code, renew="none"))
     assert g("test.hd") == {"code": "test.hd", "amount": 4900, "currency": "INR", "period": "once"} and g("gone")["amount"] is None
+
+
+def test_the_database_refuses_an_edited_wallet_entry(client):
+    """Postgres only: the trigger. Deleting stays possible, because account erasure deletes these rows."""
+    from sqlalchemy import text
+    from sqlalchemy.exc import DBAPIError
+    with SessionLocal() as db:
+        if db.get_bind().dialect.name != "postgresql": pytest.skip("needs Postgres")
+        W.post(db, "usr_riya", "credit", 10, "t", "usr_admin", "k-lock-1"); db.commit()
+        with pytest.raises(DBAPIError, match="append-only"): db.execute(text("UPDATE wallet_entries SET amount = 99"))
+        db.rollback(); db.execute(text("DELETE FROM wallet_entries")); db.commit()
+
+
+def test_erasure_takes_access_rows_too(client):
+    from app import erase_extra as X
+    with SessionLocal() as db:
+        db.add_all([AC.AccessGrant(subject=s, subject_id=i, feature="hd_export", model="free", start_at=1, reason="r", by_admin="usr_admin") for s, i in (("user", "u1"), ("user", "u2"), ("zone", "IN-TN"))])
+        db.add_all([M.KV(ns=n, key="u1", value={}) for n in ("ent", "access_pref", "access_groups")]); db.commit()
+        X.run(db, "u1"); db.commit()
+        assert {g.subject_id for g in db.query(AC.AccessGrant)} == {"u2", "IN-TN"}
+        assert not [n for n in ("ent", "access_pref", "access_groups") if db.get(M.KV, (n, "u1"))]

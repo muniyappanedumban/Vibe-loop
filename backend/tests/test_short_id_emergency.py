@@ -109,3 +109,29 @@ def test_a_new_account_gets_an_id_while_on(client, monkeypatch):
     with SessionLocal() as db:
         u = M.User(id="usr_new1", email="new1@vibeloop.app", handle="@new1", name="New", password_hash="x"); db.add(u); apply_defaults(db, u); db.commit()
         assert SID.well_formed(db.get(M.User, "usr_new1").short_id)
+
+
+def test_only_senior_staff_ask_and_one_pending_request_is_kept_by_the_database(client, riya, admin, monkeypatch):
+    """The notice says "two senior staff together"; two requests at the same moment must not both be stored."""
+    from sqlalchemy.exc import IntegrityError
+    on(monkeypatch, "emergency_info", "short_id"); client.post("/admin/short-ids/backfill?batch=2000", headers=admin)
+    with SessionLocal() as db:
+        sid = db.get(M.User, "usr_riya").short_id; pw = db.get(M.User, "usr_admin").password_hash
+        db.add(M.User(id="usr_sup", email="sup1@vibeloop.app", handle="@sup1", name="S", role="ops_admin", password_hash=pw)); db.commit()
+    from tests.conftest import login
+    low = login(client, "sup1@vibeloop.app"); body = {"userShortId": sid, "reason": "missing_person", "proofRef": "FIR copy 12"}
+    assert client.post("/admin/emergency/requests", headers=low, json=body).status_code == 403
+    row = lambda: EM.EmergencyRequest(user_id="usr_riya", requester_id="usr_admin", reason="missing_person", proof_ref="p", note="")
+    with SessionLocal() as db:
+        db.add(row()); db.commit(); db.add(row())
+        with pytest.raises(IntegrityError): db.flush()
+
+
+def test_what_was_saved_can_be_seen_and_deleted_after_the_feature_is_switched_off(client, riya, monkeypatch):
+    on(monkeypatch, "emergency_info")
+    assert client.put("/me/emergency-info", headers=riya, json={"bloodGroup": "O+", "consent": True, "noticeVersion": EM.NOTICE_VERSION}).status_code == 200
+    monkeypatch.setitem(BASE["features"], "emergency_info", False)
+    from app.cache import cache
+    cache.clear()
+    assert client.get("/me/emergency-info", headers=riya).json()["bloodGroup"] == "O+"
+    assert client.delete("/me/emergency-info", headers=riya).status_code == 200 and client.get("/me/emergency-info", headers=riya).status_code == 404

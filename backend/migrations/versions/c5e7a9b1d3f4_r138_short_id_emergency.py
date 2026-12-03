@@ -28,6 +28,7 @@ def upgrade() -> None:
                     sa.Column("requested_at", sa.BigInteger(), nullable=False), sa.Column("decided_at", sa.BigInteger(), nullable=True),
                     sa.Column("approved_until", sa.BigInteger(), nullable=True))
     op.create_index("ix_emergency_requests_status", "emergency_requests", ["status", "requested_at"])
+    op.create_index("uq_emergency_requests_pending", "emergency_requests", ["user_id", "requester_id"], unique=True, postgresql_where=sa.text("status = 'pending'"))
     op.create_table("emergency_access_log", sa.Column("id", sa.String(40), primary_key=True), sa.Column("request_id", sa.String(40), nullable=False),
                     sa.Column("actor_id", sa.String(40), nullable=False), sa.Column("action", sa.String(20), nullable=False),
                     sa.Column("detail", sa.String(300), nullable=False), sa.Column("at", sa.BigInteger(), nullable=False))
@@ -43,6 +44,6 @@ def downgrade() -> None:
         op.execute("DROP TRIGGER IF EXISTS emergency_access_log_no_truncate ON emergency_access_log")
         op.execute("DROP TRIGGER IF EXISTS emergency_access_log_no_change ON emergency_access_log")
         op.execute("DROP FUNCTION IF EXISTS emergency_access_log_append_only()")
-    op.drop_table("emergency_access_log"); op.drop_index("ix_emergency_requests_status", table_name="emergency_requests"); op.drop_table("emergency_requests")
+    op.drop_table("emergency_access_log"); op.drop_index("uq_emergency_requests_pending", table_name="emergency_requests"); op.drop_index("ix_emergency_requests_status", table_name="emergency_requests"); op.drop_table("emergency_requests")
     op.drop_table("emergency_info"); op.drop_table("retired_short_ids")
     op.drop_index("uq_users_short_id", table_name="users"); op.drop_column("users", "short_id")

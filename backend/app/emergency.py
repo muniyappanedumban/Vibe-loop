@@ -11,7 +11,8 @@ import json
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, Index, String, Text, select
+from sqlalchemy import BigInteger, Index, String, Text, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
 from .db import Base, get_db
@@ -42,7 +43,8 @@ class EmergencyRequest(Base):
     approver_id: Mapped[str | None] = mapped_column(String(40), nullable=True); decided_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
     requested_at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms); decided_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     approved_until: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
-    __table_args__ = (Index("ix_emergency_requests_status", "status", "requested_at"),)
+    __table_args__ = (Index("ix_emergency_requests_status", "status", "requested_at"),
+                      Index("uq_emergency_requests_pending", "user_id", "requester_id", unique=True, postgresql_where=text("status = 'pending'"), sqlite_where=text("status = 'pending'")))
 
 
 class EmergencyAccessLog(Base):
@@ -55,6 +57,11 @@ class EmergencyAccessLog(Base):
 def _on(db: Session, u: M.User | None):
     from .realtime import feature
     if not feature(db, u, "emergency_info"): raise HTTPException(404, "Not found")
+
+
+def _senior(a: M.User):
+    """The consent notice promises "two senior staff together": the one who asks and views is senior too, not only the one who approves."""
+    if a.role not in ("super_admin", "owner"): raise HTTPException(403, "Only a super admin can ask for emergency info")
 
 
 def _log(db: Session, rid: str, actor: str, action: str, detail: str = ""):
@@ -85,7 +92,7 @@ def _json(r: EmergencyInfo) -> dict:
 
 @router.get("/me/emergency-info")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); r = db.get(EmergencyInfo, u.id)
+    r = db.get(EmergencyInfo, u.id)      # also while OFF: what is kept can always be seen and deleted
     if not r: raise HTTPException(404, "No emergency info")
     return _json(r)
 
@@ -105,8 +112,7 @@ def save(b: InfoIn, u: M.User = Depends(current_user), db: Session = Depends(get
 
 @router.delete("/me/emergency-info")
 def delete(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Hard delete (no copy is kept)."""
-    _on(db, u)
+    """Hard delete (no copy is kept). Works also while the feature is OFF: the notice says "you can delete it at any time"."""
     if (r := db.get(EmergencyInfo, u.id)): db.delete(r); db.commit()
     return {"ok": True}
 
@@ -135,7 +141,7 @@ def _status(r: EmergencyRequest) -> str:
 
 @router.post("/admin/emergency/requests")
 def ask(b: AskIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    _on(db, a)
+    _on(db, a); _senior(a)
     from .short_id import find
     u = find(db, b.userShortId)
     if not u: raise HTTPException(404, "No account has this ID")
@@ -144,7 +150,10 @@ def ask(b: AskIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
                                                       EmergencyRequest.status.in_(("pending", "approved", "viewed")))).all()
     if any(x.status == "pending" or (x.approved_until or 0) >= M.now_ms() for x in mine_): raise HTTPException(409, "You already have an open request for this person")
     r = EmergencyRequest(user_id=u.id, requester_id=a.id, reason=b.reason, proof_ref=b.proofRef.strip(), note=b.note.strip())
-    db.add(r); db.flush(); _log(db, r.id, a.id, "request", b.reason); audit(db, a.handle, "emergency.request", f"{r.id} {b.reason}"); db.commit()
+    db.add(r)
+    try: db.flush()
+    except IntegrityError: db.rollback(); raise HTTPException(409, "You already have an open request for this person")      # two at the same moment: the index decides
+    _log(db, r.id, a.id, "request", b.reason); audit(db, a.handle, "emergency.request", f"{r.id} {b.reason}"); db.commit()
     return _rj(r, a, db)
 
 
@@ -176,7 +185,7 @@ def decide(rid: str, action: Literal["approve", "refuse"], b: DecideIn, a: M.Use
 
 @router.get("/admin/emergency/requests/{rid}/view")
 def view(rid: str, response: Response, a: M.User = Depends(STAFF), _s=Depends(require_step_up("admin_change")), db: Session = Depends(get_db)):
-    _on(db, a)
+    _on(db, a); _senior(a)
     response.headers["Cache-Control"] = "no-store"
     r = db.get(EmergencyRequest, rid, with_for_update=True)
     if not r or r.requester_id != a.id: raise HTTPException(404, "Request not found")

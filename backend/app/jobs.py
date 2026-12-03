@@ -89,7 +89,7 @@ def _run(name: str, fn, stop: threading.Event, args: tuple, leader: bool = True)
         except Exception: log.exception("job %s crashed — retrying", name)
         finally:
             if conn is not None:
-                try: conn.close()  # releases the session lock
+                try: conn.invalidate(); conn.close()  # the session really ends, and its lock with it: a connection only handed back to the pool would keep the lock
                 except Exception: pass
         stop.wait(30)
 
