@@ -18,7 +18,8 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
 from .ratelimit import client_ip, enforce
-from .security import audit, current_user, hash_password, password_ok, require, retired, verify_password
+from .routes_roles import owner_only
+from .security import audit, current_user, hash_password, password_ok, retired, verify_password
 
 class _NoEcho(APIRoute):
     """The default 422 answer repeats what was sent. Here that could be a password, so it says only that the request wasn't right."""
@@ -87,7 +88,7 @@ class ResetIn(BaseModel):
     password: str = Field(max_length=200); totp: str | None = Field(default=None, max_length=24); reason: str = Field(min_length=5, max_length=200)
 
 @router.post("/admin/users/{uid}/password-reset")
-def make_code(uid: str, b: ResetIn, req: Request, a: M.User = Depends(require("owner")), db: Session = Depends(get_db)):
+def make_code(uid: str, b: ResetIn, req: Request, a: M.User = Depends(owner_only), db: Session = Depends(get_db)):
     _on(db); _limit(a.id, req)
     if not (not retired(b.password) and verify_password(b.password, a.password_hash) and _factor_ok(db, a, b.totp)):
         audit(db, a.handle, "account.password_reset_refused", uid); db.commit(); raise HTTPException(403, "Your own password or code didn't match. Nothing was changed.")
