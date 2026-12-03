@@ -46,10 +46,19 @@ def put_reminder(b: ReminderIn, u: M.User = Depends(current_user), db: Session =
     db.commit(); return get_reminder(u, db)
 
 def remind_due(db: Session) -> int:
+    """Everybody whose time has come, 200 at a time (each commit lets go of its rows); at most 50 rounds, so that the other reminders get their turn."""
+    n = 0
+    for _ in range(50):
+        sent, rows = _round(db); n += sent
+        if rows < 200: break
+    return n
+
+def _round(db: Session) -> tuple[int, int]:
     """From the schedule loop. Two workers: each row is one's. Switched off or the account is leaving: this one is left out, not kept for later."""
     now = M.now_ms(); n = 0
-    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, kv_ms("next") <= now).order_by(M.KV.key).limit(200).with_for_update(skip_locked=True)).all():
+    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, kv_ms("next") <= now).order_by(M.KV.key).limit(200).with_for_update(skip_locked=True)).all()
+    for r in rows:
         u = db.get(M.User, r.key); r.value = {**r.value, "next": now + DAYS.get(r.value.get("every"), 91) * DAY}
         if not u or u.suspended or (u.settings or {}).get("deletedAt") or not feature(db, u, "backupReminder"): continue
         db.add(M.Notice(user_id=u.id, kind="system", title="Time to download your data", body="You asked to be reminded.", route="MyData", params={})); n += 1
-    db.commit(); return n
+    db.commit(); return n, len(rows)

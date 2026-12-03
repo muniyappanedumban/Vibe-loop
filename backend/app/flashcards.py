@@ -91,10 +91,19 @@ def put_reminder(b: ReminderIn, u: M.User = Depends(on), db: Session = Depends(g
     db.commit(); return {"hour": b.hour}
 
 def remind_due(db: Session) -> int:
+    """Everybody whose time has come, 200 at a time (each commit lets go of its rows); at most 50 rounds, so that the other reminders get their turn."""
+    n = 0
+    for _ in range(50):
+        sent, rows = _round(db); n += sent
+        if rows < 200: break
+    return n
+
+def _round(db: Session) -> tuple[int, int]:
     """From the schedule loop. Two workers: each row is one's."""
     now = M.now_ms(); n = 0
-    for r in db.scalars(select(M.KV).where(M.KV.ns == REM, kv_ms("next") <= now).order_by(M.KV.key).limit(200).with_for_update(skip_locked=True)).all():
+    rows = db.scalars(select(M.KV).where(M.KV.ns == REM, kv_ms("next") <= now).order_by(M.KV.key).limit(200).with_for_update(skip_locked=True)).all()
+    for r in rows:
         u = db.get(M.User, r.key); r.value = {**r.value, "next": next_at(db, r.key, r.value["hour"], now)}
         if not u or u.suspended or (u.settings or {}).get("deletedAt") or not feature(db, u, "flashcards"): continue
         if due := sum(c["due"] <= now for c in deck(db, u.id)): db.add(M.Notice(user_id=u.id, kind="system", title=f"{due} flashcard{'s' if due > 1 else ''} to revise", body="A few minutes now keeps them fresh.")); n += 1
-    db.commit(); return n
+    db.commit(); return n, len(rows)
