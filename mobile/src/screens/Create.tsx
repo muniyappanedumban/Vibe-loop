@@ -6,6 +6,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Line } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, Thumb, Section, Field, NotReady, Row, Toggle, useToast, IconBtn, hsl } from '../components/UI';
+import { WriteHelp } from '../components/WriteHelp';
 import { Icon, IconName } from '../components/Icon';
 import { Fx, useMotion } from '../lib/motion';
 import { useStore } from '../store/useStore';
@@ -66,7 +67,8 @@ function generate(brief: string, st: ReturnType<typeof useStore.getState>) {
   const formats = ['9:16 short (≤35s — your Loops flag 60s+ as slow)', '1:1 carousel recap', '16:9 long-form with chapters'];
   return { hooks, captions, formats, basedOn: wins };
 }
-export function Copilot() {
+export function Copilot({ navigation }: any) {
+  const write = useConfig(c => (c.cfg.features as any).studioWrite === true);
   const st = useStore();
   const [brief, setBrief] = useState('');
   const [out, setOut] = useState<ReturnType<typeof generate> | null>(null);
@@ -90,11 +92,12 @@ export function Copilot() {
             <Card><Text style={T.tiny}>{$t("app.screens.Create.captions", "CAPTIONS")}</Text>{out.captions.map(c => <Row key={c} icon="text" title={c} tint={C.pink} />)}</Card>
             <Card><Text style={T.tiny}>{$t("app.screens.Create.formats", "FORMATS")}</Text>{out.formats.map(f => <Row key={f} icon="layers" title={f} tint={C.tangerine} />)}</Card>
             <Text style={T.small}>{$t("app.screens.Create.based_on", "Based on")} {out.basedOn.length} {$t("app.screens.Create.winning_hook_s", "winning hook(s):")} {out.basedOn.join(' · ') || 'none yet'}. Rule-based, no AI model used.</Text>
-            <NotReady feature="Model-based generation" why="Server AI models aren't connected in this build." fallback="use these local suggestions or write your own." />
+            {write ? null : <NotReady feature="Model-based generation" why="Server AI models aren't connected in this build." fallback="use these local suggestions or write your own." />}
           </View>
         ) : null}</Mo>
         <View style={{ marginTop: S.xl }}><Field placeholder={$t("app.screens.Create.describe_your_idea", "Describe your idea…")} value={brief} onChangeText={setBrief} multiline /></View>
         <Btn title={$t("app.screens.Create.build_package", "Build package")} icon="wand" onPress={run} />
+        <WriteHelp idea={brief} kinds={['script', 'caption', 'title', 'description']} use={$t("app.screens.Create.use_in_post", "Use in a new post")} onUse={text => navigation.navigate('NewPost', { text, aiMade: true })} />
       </Screen>
       {toast}
     </View>
