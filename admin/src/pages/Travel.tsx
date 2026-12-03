@@ -2,6 +2,7 @@
    (state, city, plan, language, share of people), so nothing is kept twice. GET /admin/travel · PUT /admin/travel/switch, /account ·
    POST /admin/travel/places, /starter · DELETE /admin/travel/places */
 import { useState } from 'react';
+import { sure as areYouSure } from '../Ask';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 
@@ -90,6 +91,6 @@ function Notes({ areas }: { areas: string[] }) {
     <div className="row mt"><button className="btn sm prism" disabled={busy || f.title.trim().length < 3 || !f.url.startsWith('https://')}
       onClick={() => run(async () => { await api('/admin/travel/notes', { method: 'POST', body: { ...rest, ...(alert ? { hours } : { part }) } }); setF(EMPTY); }, 'Added')}>Add</button></div>
     <Gate rs={[r]}>{() => <table><tbody>{r.data!.items.map(n => <tr key={n.id}><td><b>{n.title}</b><div className="muted">{n.sort === 'alert' ? `Alert until ${new Date(n.until!).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}` : 'Link'}, {n.area || 'all of India'}</div></td>
-      <td className="r"><button className="btn sm danger" disabled={busy} onClick={() => run(() => api(`/admin/travel/notes?id=${encodeURIComponent(n.id)}`, { method: 'DELETE' }), 'Removed')}>Remove</button></td></tr>)}</tbody></table>}</Gate>
+      <td className="r"><button className="btn sm danger" disabled={busy} onClick={async () => { if (await areYouSure('Remove this from the area guide?')) run(() => api(`/admin/travel/notes?id=${encodeURIComponent(n.id)}`, { method: 'DELETE' }), 'Removed'); }}>Remove</button></td></tr>)}</tbody></table>}</Gate>
   </Card>;
 }

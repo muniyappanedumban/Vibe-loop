@@ -36,14 +36,14 @@ export function AdsDesk() {
   const totals = (all.data ?? []).reduce((a, c) => ({ spend: a.spend + (c.spent ?? 0), imp: a.imp + (c.impressions ?? 0), clicks: a.clicks + (c.clicks ?? 0), live: a.live + (c.status === 'active' ? 1 : 0), pending: a.pending + (c.status === 'pending' ? 1 : 0) }), { spend: 0, imp: 0, clicks: 0, live: 0, pending: 0 });
   const noteBox = (id: string) => <input aria-label="Note" placeholder="Note (needed to reject)" value={note[id] ?? ''} onChange={e => setNote(n => ({ ...n, [id]: e.target.value }))} style={{ minWidth: 160 }} />;
   const needNote = (id: string) => (note[id] ?? '').trim().length < 3;
-  const fin = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms.includes('finance.read');      // advertisers are for finance staff
+  const perms = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? [], fin = perms.includes('finance.read');      // advertisers are for finance staff
   const money = all.data?.[0]?.spent !== undefined;      // the server leaves money out for staff who only review ads
   return (
     <div className="grid">
-      {money ? <><ReachStop /><AdsControls /></> : null}
+      {perms.some(p => ['finance.read', 'marketing.write', 'ops.write'].includes(p)) ? <ReachStop /> : null}{fin ? <AdsControls /> : null}
       {money ? <Card title="Ads revenue" extra={sandbox ? <Pill tone="amber">SANDBOX · test money</Pill> : null}>
         <div className="kpis">
-          <Kpi label="Ad spend (all campaigns)" value={inr(totals.spend)} />
+          <Kpi label={`Ad spend (${all.data!.length < 500 ? 'all' : 'newest 500'} campaigns)`} value={inr(totals.spend)} />
           <Kpi label="Impressions" value={totals.imp.toLocaleString('en-IN')} />
           <Kpi label="Clicks" value={totals.clicks.toLocaleString('en-IN')} sub={totals.imp ? `CTR ${((100 * totals.clicks) / totals.imp).toFixed(2)}%` : undefined} />
           <Kpi label="eCPM" value={totals.imp ? inr((totals.spend * 1000) / totals.imp) : '—'} />

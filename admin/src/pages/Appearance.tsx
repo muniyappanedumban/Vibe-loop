@@ -3,6 +3,7 @@
    Reads GET /admin/config/layers, writes PUT /admin/config/{layer} with the layer's other keys kept. */
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
+import { With } from './SmallCards';
 import { api, useApi } from '../api';
 
 type Mode = 'light' | 'dark' | 'system' | 'schedule';
@@ -71,7 +72,7 @@ export function AppearancePage() {
         <textarea value={json} onChange={e => setJson(e.target.value)} rows={12} style={{ width: '100%', fontFamily: 'monospace' }} />
       </Card>
       <div><button className="btn" onClick={save}>Save {layer}</button></div>
-      <ReportedThemes />
+      <With perm="moderation.read"><ReportedThemes /></With>
     </div>
   );
 }

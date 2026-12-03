@@ -39,9 +39,9 @@ export function EarnSwitches() {
     {!s ? <p className="muted">{msg ?? 'Loading…'}</p> : <>
       {ROWS.map(([k, label, help]) => <div key={k} className="frow" data-switch={`earn.${k}`}><div className="grow"><b>{label}</b><div className="small muted">{help}</div></div>
         <Toggle label={label} on={!!s[k]} disabled={busy} onClick={() => flip(k)} /></div>)}
-      <div className="frow" data-switch="features.membersPosts"><div className="grow"><b>Members-only posts</b>
+      {base ? <div className="frow" data-switch="features.membersPosts"><div className="grow"><b>Members-only posts</b>
         <div className="small muted">Creators post for paying members only. Also needs: memberships above, Earn on, and the Glow side on <a href="#/switchdesk">Switch Desk</a>.</div></div>
-        <Toggle label="Members-only posts" on={postsOn} disabled={busy || !base} onClick={flipPosts} /></div>
+        <Toggle label="Members-only posts" on={postsOn} disabled={busy} onClick={flipPosts} /></div> : null}
       {s.tierMin != null ? <div className="frow"><div className="grow"><b>Membership price limits</b>
         <div className="small muted">What creators may charge a month, from ₹10 to ₹1,00,000. Existing prices stay until the creator changes them or puts the tier on sale again.</div></div>
         <div className="row"><input aria-label="Lowest price in rupees" inputMode="decimal" style={{ width: 90 }} value={low} onChange={e => setLow(e.target.value)} />

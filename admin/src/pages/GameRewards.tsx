@@ -5,7 +5,7 @@
    - Winners are verified by staff with evidence; a reward goes once per winner and reward; nobody can reward themselves.
    - Winner details (address, contact) are private and encrypted; reading them needs a reason and is audited (Members → winner details). */
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../api';
+import { ApiError, api } from '../api';
 import { KIT } from '../App';
 
 type Key = { key: string; master: boolean; hush: boolean; glow: boolean };
@@ -17,21 +17,22 @@ const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: '
 
 export function GameRewards() {
   const { Card, Pill } = KIT;
-  const [ov, setOv] = useState<Overview | null>(null); const [items, setItems] = useState<Reward[]>([]); const [wins, setWins] = useState<Winner[]>([]);
+  const [ov, setOv] = useState<Overview | null>(null); const [items, setItems] = useState<Reward[] | null>(null); const [wins, setWins] = useState<Winner[] | null>(null);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [nr, setNr] = useState({ id: '', type: 'badge' as Reward['type'], name: '', rupees: '', stock: '' });
   const [nw, setNw] = useState({ uid: '', competition: '', game: '', rank: '1', evidence: '' });
   const [legal, setLegal] = useState({ reference: '', note: '' });
   const load = useCallback(async () => {
+    const may = <T,>(p: Promise<T>) => p.catch(e => { if (e instanceof ApiError && e.status === 403) return null; throw e; });      // a part this role may not read isn't shown
     try {
-      setOv(await api<Overview>('/admin/r78/overview'));
+      setOv(await may(api<Overview>('/admin/r78/overview')));
+      setWins((await may(api<{ items: Winner[] }>('/admin/r78/winners')))?.items ?? null);
       setItems((await api<{ items: Reward[] }>('/admin/r78/rewards')).items);
-      setWins((await api<{ items: Winner[] }>('/admin/r78/winners')).items);
     } catch (e) { setMsg((e as Error).message); }
   }, []);
   useEffect(() => { load(); }, [load]);
   const run = async (f: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(null); try { await f(); setMsg(ok); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  if (!ov) return <Card title="Game rewards"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
+  if (!items) return <Card title="Game rewards"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
 
   const addReward = () => {
     const body: Reward = { id: nr.id.trim(), type: nr.type, name: nr.name.trim(), active: true,
@@ -40,15 +41,15 @@ export function GameRewards() {
   };
   return (
     <div className="grid">
-      <Card title="Game rewards · switches" extra={<Pill tone="amber">all OFF until turned on</Pill>}>
+      {msg ? <p className="small" role="status">{msg}</p> : null}
+      {ov ? <Card title="Game rewards · switches" extra={<Pill tone="amber">all OFF until turned on</Pill>}>
         <p className="muted small">Each needs its master AND the Hush / Glow side on. Change them on Switch Desk (every change versioned, audited, put back).</p>
         <table className="tbl"><thead><tr><th>Switch</th><th>Master</th><th>Hush</th><th>Glow</th></tr></thead>
           <tbody>{ov.keys.map(k => <tr key={k.key}><td><a href="#/switchdesk">{k.key}</a></td>
             {[k.master, k.hush, k.glow].map((v, i) => <td key={i}><Pill tone={v ? 'mint' : 'gray'}>{v ? 'ON' : 'OFF'}</Pill></td>)}</tr>)}</tbody></table>
-        {msg ? <p className="small" role="status">{msg}</p> : null}
-      </Card>
+      </Card> : null}
 
-      <Card title="Wallet cash rewards (₹10–₹100)" extra={<Pill tone={ov.cashLegal.cashConfirmed ? 'mint' : 'coral'}>{ov.cashLegal.cashConfirmed ? 'legal check recorded' : 'locked'}</Pill>}>
+      {ov ? <Card title="Wallet cash rewards (₹10–₹100)" extra={<Pill tone={ov.cashLegal.cashConfirmed ? 'mint' : 'coral'}>{ov.cashLegal.cashConfirmed ? 'legal check recorded' : 'locked'}</Pill>}>
         <p className="muted small">Cash rewards stay refused until the owner records a lawyer's confirmation under India's online gaming law, even if the switch is on.
           A cash reward is only recorded as "pending payout"; no money moves from this page.</p>
         {ov.cashLegal.cashConfirmed ? <p className="small">Recorded by {ov.cashLegal.by}: {ov.cashLegal.reference}</p> : null}
@@ -57,7 +58,7 @@ export function GameRewards() {
           <button className="btn sm" disabled={busy || legal.reference.trim().length < 5} onClick={() => run(() => api('/admin/r78/legal', { method: 'PUT', body: { cashConfirmed: true, reference: legal.reference.trim(), note: legal.note } }), 'Legal check recorded (owner only)')}>Record legal check (owner)</button>
           {ov.cashLegal.cashConfirmed ? <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api('/admin/r78/legal', { method: 'PUT', body: { cashConfirmed: false, reference: 'withdrawn by owner', note: '' } }), 'Cash rewards locked again')}>Lock cash again</button> : null}
         </div>
-      </Card>
+      </Card> : null}
 
       <Card title={`Rewards catalogue · ${items.length}`}>
         <table className="tbl"><thead><tr><th>Id</th><th>Type</th><th>Name</th><th>Amount</th><th>Stock</th><th>Active</th></tr></thead>
@@ -74,7 +75,7 @@ export function GameRewards() {
         </div>
       </Card>
 
-      <Card title={`Verified winners · ${wins.length}`}>
+      {wins ? <Card title={`Verified winners · ${wins.length}`}>
         <p className="muted small">Add a winner only after checking the signed result: for a VibeLoop competition, put "competition &lt;id&gt;, badge comp_winner" as the evidence
           (the server gives that badge on the signed final). Then give a reward from the winner's row; each reward goes once.</p>
         <div className="row">
@@ -91,7 +92,7 @@ export function GameRewards() {
             <td><select aria-label="Give reward" disabled={busy} defaultValue="" onChange={e => { const id = e.target.value; e.target.value = '';
               if (id) run(() => api('/admin/r78/grants', { method: 'POST', body: { winnerKey: `${w.uid}:${w.id}`, rewardId: id } }), 'Reward given'); }}>
               <option value="">Give…</option>{items.filter(r => r.active).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select></td></tr>)}</tbody></table>
-      </Card>
+      </Card> : null}
     </div>
   );
 }

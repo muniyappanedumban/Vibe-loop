@@ -1,6 +1,7 @@
 /* One person's account, for staff who were asked about it: agreed documents, nominee (DPDP s.14), a one-time password code (owner only), holds on a chat.
    Below: the location gate (location_gate.py): who may test places, and the two-person legal sign-off, which opens nothing by itself. */
 import { useState, type ReactNode } from 'react';
+import { sure } from '../Ask';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Allowed } from './Allowed';
@@ -31,7 +32,7 @@ function ChatHold() { const { Card } = KIT; const r = useApi<{ cid: string; kind
   const put = async () => { if (await go(() => api(`/admin/conv/${encodeURIComponent(v.cid.trim())}/hold`, { method: 'PUT', body: { kind: v.kind, reason: v.why.trim() } }), 'On hold')) setV({ cid: '', kind: 'moderation', why: '' }); r.reload(); };
   return <Card title="Keep a chat’s messages"><p className="note">Messages in a chat on hold aren’t deleted automatically. Staff can’t read them because of it.</p><div className="row"><Text label="Chat id" max={60} v={v.cid} on={cid => setV({ ...v, cid })} /><select aria-label="Kind of hold" value={v.kind} onChange={e => setV({ ...v, kind: e.target.value })}><option value="moderation">for moderation</option><option value="legal">by law</option></select>
     <Text label="Why" v={v.why} on={why => setV({ ...v, why })} /><button className="btn sm" disabled={busy || !v.cid.trim() || v.why.trim().length < 5} onClick={put}>Keep</button></div>{msg ? <p className="small" role="status">{msg}</p> : null}{r.error ? <p role="alert">{r.error}</p> : null}
-    {r.data?.length ? <ul className="small">{r.data.map(h => <li key={h.cid}><code>{h.cid}</code> {h.kind}, {h.reason} ({h.by}, {when(h.at)}) <button className="btn sm ghost" disabled={busy} onClick={async () => { await go(() => api(`/admin/conv/${encodeURIComponent(h.cid)}/hold`, { method: 'DELETE' }), 'Ended'); r.reload(); }}>End</button></li>)}</ul> : null}</Card>; }
+    {r.data?.length ? <ul className="small">{r.data.map(h => <li key={h.cid}><code>{h.cid}</code> {h.kind}, {h.reason} ({h.by}, {when(h.at)}) <button className="btn sm ghost" disabled={busy} onClick={async () => { if (!await sure('End this hold? The chat’s messages can be deleted automatically again.')) return; await go(() => api(`/admin/conv/${encodeURIComponent(h.cid)}/hold`, { method: 'DELETE' }), 'Ended'); r.reload(); }}>End</button></li>)}</ul> : null}</Card>; }
 
 type Gate = { stage: boolean; signedOff: boolean; signoff: { text?: string; by?: string; approvedAt?: number | null } | null; testers: string[] };
 function Location() { const { Card } = KIT; const r = useApi<Gate>('/admin/location/gate'); const [who, setWho] = useState(''); const [why, setWhy] = useState(''); const [text, setText] = useState(''); const { busy, msg, go } = useDo(); const ok = why.trim().length >= 10; const d = r.data; const waits = !!d?.signoff?.text && !d.signoff.approvedAt;

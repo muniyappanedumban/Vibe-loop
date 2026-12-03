@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { SafetyWords } from './SafetyWords';
+import { With } from './SmallCards';
 import { ACTION_TEXT, TYPE_TEXT, allowed, lengthProblem, type Alert, type Rules } from '../safetyDesk';
 
 type Layer = Record<string, unknown> & { contentRules?: { rules?: Record<string, Record<string, string>>; warningsBeforeSuspend?: number; newAccountDays?: number } };
@@ -60,7 +61,7 @@ export function SafetyDesk() {
       </tbody></table></div>
       <div className="row mt"><label className="small">Warnings before an urgent alert <select value={warn ?? rules.warningsBeforeSuspend} onChange={e => setWarn(Number(e.target.value))}>{[1, 2, 3].map(n => <option key={n}>{n}</option>)}</select></label>
         {rules.newAccountDays === undefined ? null : <label className="small">New accounts: every match is urgent for <select value={fresh ?? rules.newAccountDays} onChange={e => setFresh(Number(e.target.value))}>{[...new Set([0, 3, 7, 14, 30, rules.newAccountDays])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n ? `${n} days` : 'off'}</option>)}</select></label>}
-        <button className="btn sm" disabled={busy || !dirty} onClick={save}>Save rules</button></div>
+        <With perm="config.write"><button className="btn sm" disabled={busy || !dirty} onClick={save}>Save rules</button></With></div>
     </Card> : null}
     <SafetyWords />
   </div>;
