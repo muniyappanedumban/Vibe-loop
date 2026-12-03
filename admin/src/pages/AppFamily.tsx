@@ -2,6 +2,7 @@
    Every edit is a proposed change; a different staff member approves it (the owner's own changes too, unless the owner turned that rule off) before users see anything.
    Per app: on/off, name, tagline, icon, order, Android / iOS / web links (each switchable), where it shows
    (everywhere or chosen states/cities). The VibeLoop row holds latest + minimum version per platform for the update note. */
+import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, uploadFile, API_URL } from '../api';
@@ -87,15 +88,15 @@ export function AppFamily() {
   const { live, pending, history, taps, secondPerson, canSwitchSecondPerson, confirmOff, me } = v.data;
   const own = (c: any) => c.byId === me; const canSelf = (c: any) => !secondPerson && c.needsSecond === false;
   const switchSecond = async () => { const on = !secondPerson;
-    const confirm = on ? '' : prompt(`With this off, one person can put an Our Apps change live alone. Changes already waiting still need a second person. Type ${confirmOff} to turn it off.`); if (confirm === null) return;
-    const reason = prompt('Reason (kept in the audit trail)'); if (!reason) return;
+    const confirm = on ? '' : await ask(`With this off, one person can put an Our Apps change live alone. Changes already waiting still need a second person. Type ${confirmOff} to turn it off.`); if (confirm === null) return;
+    const reason = await ask('Reason (kept in the audit trail)'); if (!reason) return;
     try { await api('/admin/app-family/second-person', { method: 'PUT', body: { on, reason, confirm } }); setMsg(on ? 'A second person must approve again' : 'Second person is off for Our Apps'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
   const decide = async (cid: string, d: 'approve' | 'reject' | 'withdraw') => { try { const body = { note: '' }; await (d === 'approve' ? api(`/admin/app-family/changes/${cid}/approve`, { method: 'POST', body }) : d === 'reject' ? api(`/admin/app-family/changes/${cid}/reject`, { method: 'POST', body }) : api(`/admin/app-family/changes/${cid}/withdraw`, { method: 'POST', body })); setMsg(d === 'approve' ? 'Approved — live now' : d === 'withdraw' ? 'Withdrawn' : 'Rejected'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
   const cur = (): Section & { reason: string } => sec ?? { ...v.data!.live.section, reason: '' };
   const patch = (x: Partial<Section & { reason: string }>) => setSec({ ...cur(), ...x });
   const proposeSection = async (enabled: boolean) => { const s = cur();
     try { const { reason, ...rest } = s; await api('/admin/app-family/section', { method: 'PUT', body: { ...rest, enabled, reason: reason || (enabled ? 'show section' : 'hide section') } }); setMsg('Sent for approval'); setSec(null); v.reload(); } catch (e) { setMsg((e as Error).message); } };
-  const remove = async (id: string) => { const r = prompt(`Reason for removing ${id}?`); if (!r) return; try { await api(`/admin/app-family/apps/${id}?reason=${encodeURIComponent(r)}`, { method: 'DELETE' }); setMsg('Removal sent for approval'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
+  const remove = async (id: string) => { const r = await ask(`Reason for removing ${id}?`); if (!r) return; try { await api(`/admin/app-family/apps/${id}?reason=${encodeURIComponent(r)}`, { method: 'DELETE' }); setMsg('Removal sent for approval'); v.reload(); } catch (e) { setMsg((e as Error).message); } };
   const apps = Object.entries(live.apps).sort((a, b) => (a[1].order ?? 99) - (b[1].order ?? 99));
   return <div className="grid">
     {msg ? <p className="small">{msg}</p> : null}

@@ -97,6 +97,7 @@ def start_loops(stop):
     from .addons.routes_addons_b15 import b15_loop; jobs.start("addons-b15", b15_loop, stop)   # wake-up calls, countdowns, old place notes
     from .colour_search import loop as colour_loop; jobs.start("postcolour", colour_loop, stop)  # G16: main colours of photo posts (features.colourSearch)
     from .module_stats import loop as module_loop; jobs.start("modulestats", module_loop, stop)   # item 34: yesterday's numbers, once
+    from .suspend_days import loop as suspend_loop; jobs.start("suspenddays", suspend_loop, stop)   # R132 screen 62
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
 
 @asynccontextmanager
@@ -996,11 +997,17 @@ def bulk_suspend(b: BulkSuspendIn, a: M.User = Depends(perm("users")), db: Sessi
     if staff_zones(db, a): raise HTTPException(403, "Your admin access covers some states only: change accounts one by one")
     audit(db, a.handle, "admin.users_bulk", f"{'suspend' if b.suspended else 'restore'} {len(set(b.ids))}: {b.reason}"); db.commit()
     from .child_safety import reported
+    from .routes_deactivate import is_deactivated
     done, failed, kept = [], {}, set() if b.suspended else reported(db, b.ids)
     for uid in dict.fromkeys(b.ids):
         x = db.get(M.User, uid)
         if not x or x.id == a.id or x.role in STAFF_ROLES: failed[uid] = "Staff accounts are changed one by one" if x else "Not found"; continue
-        if x.suspended == b.suspended: continue
+        if x.suspended == b.suspended and not (b.suspended and is_deactivated(x)):      # deactivated by its owner: signing in would open it again
+            try:
+                if b.suspended and suspend_days.no_end(db, x): audit(db, a.handle, "safety.no_end", f"{uid} {b.reason[:200]}"); done.append(uid)
+                db.commit()
+            except HTTPException as e: db.rollback(); failed[uid] = str(e.detail)
+            continue
         if uid in kept: failed[uid] = "Restore one by one"; continue      # a child-safety report is on record
         try: admin_user(uid, {"suspended": b.suspended}, a, db, None); done.append(uid)
         except HTTPException as e: db.rollback(); failed[uid] = str(e.detail)
@@ -1142,7 +1149,10 @@ def _aud(v) -> str:
     return v
 @app.post("/admin/announcements")
 def ann_create(b: dict, a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
-    x = M.Announcement(title=text_field(b.get("title"), "title", 200, True), body=text_field(b.get("body"), "body", 5000, True), audience=_aud(b.get("audience", "all")), by=a.handle); db.add(x)
+    b = {"title": text_field(b.get("title"), "title", 200, True), "body": text_field(b.get("body"), "body", 5000, True), "audience": _aud(b.get("audience", "all"))}
+    from . import makerchecker as MC
+    if (g := MC.gate(db, a, "publish", "announce.send", {**b, "by": a.id}, 0, f"announcement to {b['audience']}: {b['title']}")): return g
+    x = M.Announcement(**b, by=a.handle); db.add(x)
     # Fan-out insert in one statement (INSERT … SELECT) instead of one ORM object per user. At very large scale this belongs in a job queue.
     from sqlalchemy import insert, literal
     db.flush()
@@ -1150,6 +1160,8 @@ def ann_create(b: dict, a: M.User = Depends(perm("content")), db: Session = Depe
                  literal(False), literal(M.now_ms()), literal("social")).where(announcement_audience(x.audience))
     db.execute(insert(M.Notice).from_select(["id", "user_id", "kind", "title", "body", "read", "at", "module"], ins))
     audit(db, a.handle, "announcement.broadcast", x.title); db.commit(); return {"id": x.id}
+from . import makerchecker as _MCK  # noqa: E402
+_MCK.register("announce.send")(lambda db, p, ap: ann_create(p, _MCK.asker(db, p, "content.write"), db))
 @app.get("/admin/search")
 def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depends(perm("users.read")), db: Session = Depends(get_db)):
     """Sections the caller can't open elsewhere come back empty and are not queried (same permissions as their own pages)."""
@@ -1207,7 +1219,7 @@ from . import marketing_plans; app.include_router(marketing_plans.router)  # R13
 from . import access_requests; app.include_router(access_requests.router)  # R136 item 3: asking for a feature (OFF)
 from . import studio_jobs; app.include_router(studio_jobs.router)  # R132 Studio job queue (features.studioJobs, OFF)
 from . import safety_words; app.include_router(safety_words.router)   # R127 word check of public text, for staff review
-from . import safety_rules; app.include_router(safety_rules.router)  # R132 safety rules, alerts, actions (features.safetyRules, OFF)
+from . import safety_rules; app.include_router(safety_rules.router); from . import suspend_days, device_block  # noqa: E702,F401  R132 safety rules, alerts, actions (features.safetyRules, OFF), suspensions with an end (suspendDays, OFF)
 from . import message_info; app.include_router(message_info.router)  # R114 port: message info (features.messageInfo, OFF)
 from . import routes_password; app.include_router(routes_password.router)  # change and reset a password (features.passwordChange, OFF)
 from . import related_posts; app.include_router(related_posts.router)  # G17 more like this (features.relatedPosts, OFF)
@@ -1338,6 +1350,7 @@ from . import video_edit; app.include_router(video_edit.router)  # R49 edit docu
 from . import dual_camera; app.include_router(dual_camera.router)  # M15 (features.dualCamera OFF)
 from . import ai as _ai; app.include_router(_ai.router)  # R71 own small models: registry, gate, activate, rollback (all OFF)
 from . import ai_suggest  # noqa: F401  R71 people-you-may-know (features.ai_suggest, OFF)
+from . import ai_fraud, ai_spam  # noqa: F401  R71 order of fraud flags, spam comments (features.ai_fraud, features.ai_spam, OFF); loaded here so the AI models page lists them
 from . import ai_feed  # noqa: F401  R71 learned feed weights (features.ai_feed, OFF)
 from . import ai_abuse  # noqa: F401  R71 hurtful-comment fold (features.ai_abuse, OFF)
 from . import ai_saathi  # noqa: F401  R71 Saathi model (registers features.ai_saathi, OFF)

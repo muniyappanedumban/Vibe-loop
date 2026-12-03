@@ -1,5 +1,6 @@
 /* ADMIN-9 Data retention + staff DSAR export (privacy perm; every action audited server-side).
    GET/PUT /admin/retention/policy, POST /admin/retention/run, GET /admin/privacy/users/{uid}/export */
+import { sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { PrivacyDue } from './CareCards';
@@ -15,7 +16,7 @@ export function Retention() {
   const pol = useApi<Policy>('/admin/retention/policy');
   const [edit, setEdit] = useState<Partial<Record<DayKey, number>>>({}); const [msg, setMsg] = useState<string | null>(null); const [uid, setUid] = useState(''); const [why, setWhy] = useState('');
   const run = async (dry: boolean) => {
-    if (!dry && !confirm('Delete everything past its retention window now?')) return;
+    if (!dry && !await sure('Delete everything past its retention window now?')) return;
     try { const r = await api<{ wouldDelete?: Record<string, number>; deleted?: Record<string, number> }>(`/admin/retention/run?dryRun=${dry}`, { method: 'POST' });
       setMsg(`${dry ? 'Would delete' : 'Deleted'}: ${JSON.stringify(r.wouldDelete ?? r.deleted)}`); } catch (e) { setMsg((e as Error).message); }
   };

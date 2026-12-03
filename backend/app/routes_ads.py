@@ -59,6 +59,10 @@ def admin_ads(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return
 @router.put("/admin/ads")
 def put_ads(items: list[AdIn] = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Full replace: ads missing from the list are deleted."""
+    seen = {x.id: {k: v for k, v in ad_json(x).items() if k in AdIn.model_fields} for x in db.scalars(select(M.Ad))}
+    if new := [it for it in items if it.active and it.model_dump() != seen.get(it.id)]:
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "publish", "house.ads", {"items": [it.model_dump() for it in items], "seen": seen, "by": a.id}, 0, f"house ads: {', '.join(x.title for x in new)}")): return g
     keep = set()
     for it in items:
         x = db.get(M.Ad, it.id) if it.id else None
@@ -69,6 +73,14 @@ def put_ads(items: list[AdIn] = Body(...), a: M.User = Depends(STAFF), db: Sessi
     for x in db.scalars(select(M.Ad)):
         if x.id not in keep: db.delete(x)
     audit(db, a.handle, "ads.put", ",".join(sorted(keep))); db.commit(); return admin_ads(a, db)
+
+def _register():
+    from . import makerchecker as MC
+    def do(db, p, ap):
+        if {x.id: {k: v for k, v in ad_json(x).items() if k in AdIn.model_fields} for x in db.scalars(select(M.Ad))} != p["seen"]: raise HTTPException(409, "The ads were changed meanwhile. Nothing was published")
+        return {"ads": len(put_ads([AdIn(**x) for x in p["items"]], MC.asker(db, p, "marketing.write"), db))}
+    MC.register("house.ads")(do)
+_register()
 
 @router.get("/admin/ads/slabs")
 def get_ad_slabs(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return ad_slabs(db)

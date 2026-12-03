@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, text
 from sqlalchemy.orm import Session
+from .cache import cache
 from .db import get_db
 from . import models as M
 from .security import current_user
@@ -170,21 +171,24 @@ def api_usage(limit: int = Query(50, ge=1, le=500), a: M.User = Depends(ANA)):
 def retention(weeks: int = Query(8, ge=1, le=26), a: M.User = Depends(ANA), db: Session = Depends(get_db)):
     """Signup cohorts by week; share of each cohort active on day 1, 7 and 30 after signing up (IST days, from active_days).
     Cohorts under K_MIN people are reported as too small (privacy)."""
+    return cache.get_or_set(f"pulse_retention:{weeks}", 600, lambda: _retention(db, weeks))
+
+
+# The sign-up day is the Indian calendar day, as activity.today(). (user_id, day) is the key of active_days: at most one row for each join.
+_BACK = text("""WITH n AS (SELECT id, DATE '1970-01-01' + CAST(floor((created_at + 19800000) / 86400000.0) AS integer) AS d FROM users WHERE created_at >= :since AND role = 'user')
+  SELECT to_char(n.d, 'YYYY-MM-DD'), count(*), count(a.day), count(b.day), count(c.day) FROM n
+  LEFT JOIN active_days a ON a.user_id = n.id AND a.day = to_char(n.d + 1, 'YYYY-MM-DD')
+  LEFT JOIN active_days b ON b.user_id = n.id AND b.day = to_char(n.d + 7, 'YYYY-MM-DD')
+  LEFT JOIN active_days c ON c.user_id = n.id AND c.day = to_char(n.d + 30, 'YYYY-MM-DD') GROUP BY n.d""")
+
+def _retention(db: Session, weeks: int) -> dict:
+    """Counted in the database: no account is loaded here, however many joined."""
     from . import activity as AC
-    since = M.now_ms() - weeks * 7 * DAY
-    users = db.execute(select(M.User.id, M.User.created_at).where(M.User.created_at >= since, M.User.role == "user")).all()
-    if not users: return {"cohorts": []}
-    days = {}
-    for uid, d in db.execute(select(AC.ActiveDay.user_id, AC.ActiveDay.day).where(AC.ActiveDay.user_id.in_([u for u, _ in users]))).all():
-        days.setdefault(uid, set()).add(d)
     t = AC.today(); groups: dict = {}
-    for uid, at in users:
-        d0 = AC.today(at); wk = dt.date.fromisoformat(d0).isocalendar(); key = f"{wk[0]}-W{wk[1]:02d}"
-        g = groups.setdefault(key, {"size": 0, "d1": [0, 0], "d7": [0, 0], "d30": [0, 0]})
-        g["size"] += 1
-        for n, k in ((1, "d1"), (7, "d7"), (30, "d30")):
-            target = AC.day_add(d0, n)
-            if target <= t: g[k][1] += 1; g[k][0] += target in days.get(uid, set())
+    for d0, people, *came in db.execute(_BACK, {"since": M.now_ms() - weeks * 7 * DAY}):
+        wk = dt.date.fromisoformat(d0).isocalendar(); g = groups.setdefault(f"{wk[0]}-W{wk[1]:02d}", {"size": 0, "d1": [0, 0], "d7": [0, 0], "d30": [0, 0]}); g["size"] += people
+        for (n, k), x in zip(((1, "d1"), (7, "d7"), (30, "d30")), came):
+            if AC.day_add(d0, n) <= t: g[k][1] += people; g[k][0] += x
     out = []
     for key in sorted(groups):
         g = groups[key]

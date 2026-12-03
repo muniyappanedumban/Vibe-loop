@@ -7,6 +7,7 @@
    Places and times are placeholders ({city}, {time}, …) the phone fills from what the person chose; the server refuses coordinates. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
+import { PhotoLooks, FilterPerson } from './StaffTools';
 import { KIT } from '../App';
 
 type Layer = Record<string, unknown>;
@@ -116,6 +117,8 @@ export function SmartFilters() {
           <tbody>{cur.history.map(h => <tr key={`${h.version}-${h.at}`}><td>v{h.version}</td><td>{h.what}</td><td>{h.by}</td><td>{when(h.at)}</td><td className="small">{h.reason}</td>
             <td>{h.version !== cur.version ? <button className="btn sm ghost" disabled={busy || !ok} onClick={() => act(cur, 'restore', { version: h.version })}>Restore as draft</button> : null}</td></tr>)}</tbody></table>
       </Card> : null}
+      <PhotoLooks />
+      <FilterPerson />
     </div>
   );
 }

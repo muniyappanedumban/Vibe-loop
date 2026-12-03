@@ -1,6 +1,7 @@
 /* Ads Desk (#73 admin side): verify advertisers, review campaigns and creatives, and see ad revenue at a glance.
    Credit lines go through maker-checker (a 202 shows "Sent for approval" via api()). Sandbox money on staging. */
 import { useState } from 'react';
+import { WhichAd } from './StaffTools';
 import { KIT } from '../App';
 import { api, useApi, API_URL } from '../api';
 import { AdRefund } from './AdRefund';
@@ -119,6 +120,7 @@ export function AdsDesk() {
                 </tr>))}</tbody></table>)}
         </>)}
       </Card>
+      <WhichAd />
     </div>
   );
 }

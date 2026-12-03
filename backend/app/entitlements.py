@@ -36,9 +36,20 @@ def master_on(db: Session, u, key: str) -> bool:
     return key not in set(_admin(db, u).get("off") or [])
 
 
-def has(db: Session, u: M.User | None, key: str) -> bool:
+def has(db: Session, u: M.User | None, key: str, rules: bool = True) -> bool:
+    """rules: the admin's access rules and the person's own "off" (access.py) decide first, while features.access_v2 is ON."""
     if not u or key not in keys() or u.suspended: return False
     if not master_on(db, u, key): return False
+    if rules:
+        from .realtime import feature
+        if feature(db, u, "access_v2"):
+            from .access import ADULT_ONLY, own_pref, ruling
+            from .adult import is_known_adult
+            if key in ADULT_ONLY and not is_known_adult(u): return False
+            r = ruling(db, u, key)
+            if not r and (h := ruling(db, u, key, "hush")) and h.model == "free": r = h      # who asks has no section: given in one is given; refused in Hush alone isn't refused in Glow
+            if (r and r.model == "denied") or own_pref(db, u, key) is False: return False
+            if r and r.model == "free": return True      # "partial" names parts only its own screen knows: the plan decides here
     if key in set(_admin(db, u).get("free") or []): return True
     from .routes_subs import has_feature, FEATURE_KEYS
     if key in FEATURE_KEYS and has_feature(db, u, key): return True

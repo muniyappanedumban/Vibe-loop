@@ -89,6 +89,7 @@
 /admin/campaigns/{cid}/review
 /admin/catalog10k/item/{iid}
 /admin/catalog10k/section/{skey}
+/admin/cheers/reports/{cid}
 /admin/commission/rules/{rid}/end
 /admin/compare/offers/{pid}/{partner}/hidden
 /admin/compare/partners/{pid}
@@ -204,6 +205,7 @@
 /admin/stickers/{stid}/responses
 /admin/stickers/{stid}/{action}
 /admin/store/products/{pid}
+/admin/support/problems/{pid}
 /admin/themes/{code}/{action}
 /admin/towns/{tid}
 /admin/towns/{tid}/rules

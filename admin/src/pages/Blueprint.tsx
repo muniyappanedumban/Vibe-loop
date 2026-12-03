@@ -2,8 +2,10 @@
    version, preview for a user at a time, publish now / scheduled / to a % or named users (a different staff member
    must publish), restore an old version, archive, phone preview, last-known-good + emergency rollback, internal testers,
    export/import between environments. API: /admin/blueprint (routes_blueprint.py). Switch: features.blueprint. */
+import { sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
+import { istToMs } from '../schedules';
 import { api, useApi } from '../api';
 import { BlueprintEditor } from './BlueprintEditor';
 import { readLayout, type Block } from '../blueprintEdit';
@@ -72,9 +74,9 @@ export function Blueprint() {
       <Card title="Preview for a person">
         <div className="row">
           <input placeholder="User id" value={prev.userId} onChange={e => setPrev({ ...prev, userId: e.target.value.trim() })} />
-          <input type="datetime-local" aria-label="At time" value={prev.at} onChange={e => setPrev({ ...prev, at: e.target.value })} />
+          <input type="datetime-local" aria-label="At time (India)" value={prev.at} onChange={e => setPrev({ ...prev, at: e.target.value })} />
           <button className="btn sm ghost" disabled={!okScreen || !prev.userId} onClick={() => go(async () => {
-            const at = prev.at ? `&at=${new Date(prev.at).getTime()}` : '';
+            const at = prev.at ? `&at=${istToMs(prev.at)}` : '';
             const r = await api<{ layout: Layout | null }>(`/admin/blueprint/preview?screen=${screen}&platform=${platform}&userId=${encodeURIComponent(prev.userId)}${at}`);
             return r.layout ? `They would see v${r.layout.version}` : 'They would see the built-in screen (nothing published applies)';
           })}>Preview</button>
@@ -84,7 +86,7 @@ export function Blueprint() {
         <div className="row small">
           <label>Rollout % <input type="number" min={0} max={100} value={pub.pct} onChange={e => setPub({ ...pub, pct: e.target.value })} style={{ width: 70 }} /></label>
           <input placeholder="Also these user ids (comma-separated)" value={pub.users} onChange={e => setPub({ ...pub, users: e.target.value })} />
-          <label>Publish at <input type="datetime-local" value={pub.at} onChange={e => setPub({ ...pub, at: e.target.value })} /></label>
+          <label>Publish at (India time) <input type="datetime-local" value={pub.at} onChange={e => setPub({ ...pub, at: e.target.value })} /></label>
         </div>
         <table><thead><tr><th>v</th><th>Status</th><th>Rollout</th><th>Publish at (IST)</th><th>Note</th><th></th></tr></thead><tbody>
           {(rows.data ?? []).map(x => (
@@ -94,7 +96,7 @@ export function Blueprint() {
               <td className="row">
                 {['draft', 'scheduled'].includes(x.status) ? <button className="btn sm prism" onClick={() => go(async () => {
                   const r = await api<Layout>(`/admin/blueprint/${x.id}/publish`, { method: 'POST', body: { rolloutPct: Number(pub.pct), testers: pub.users === '@testers', rolloutUsers: pub.users === '@testers' ? [] : pub.users.split(',').map(s => s.trim()).filter(Boolean),
-                    publishAt: pub.at ? new Date(pub.at).getTime() : null } });
+                    publishAt: istToMs(pub.at) } });
                   return `v${r.version} is ${r.status}`;
                 })}>Publish</button> : null}
                 <button className="btn sm ghost" onClick={() => setSpec(JSON.stringify(x.spec, null, 2))}>Load</button>
@@ -112,7 +114,7 @@ export function Blueprint() {
         <div className="row">
           <input placeholder="Reason (at least 5 characters)" maxLength={200} value={reason} onChange={e => setReason(e.target.value)} />
           <button className="btn sm danger" disabled={!okScreen || reason.trim().length < 5} onClick={() => go(async () => {
-            if (!window.confirm(`Roll ${screen} (${platform}) back now for everyone?`)) return 'Cancelled';
+            if (!await sure(`Roll ${screen} (${platform}) back now for everyone?`)) return 'Cancelled';
             const r = await api<{ archived: number[]; lastKnownGood: number | null; liveForEveryoneNow: number | null }>(`/admin/blueprint/rollback?screen=${screen}&platform=${platform}&reason=${encodeURIComponent(reason.trim())}`, { method: 'POST' });
             setReason(''); return `Archived v${r.archived.join(', v') || '—'}; everyone now sees ${r.liveForEveryoneNow ? `v${r.liveForEveryoneNow}` : 'the built-in screen'}`;
           })}>Roll back now</button>

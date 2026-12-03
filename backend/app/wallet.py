@@ -177,7 +177,7 @@ def adjust(uid: str, b: AdjustIn, a: M.User = Depends(FIN), db: Session = Depend
     if b.kind == "credit" and b.category in BOUGHT: raise HTTPException(400, "Only a payment or a refund makes these credits")
     p = {"uid": uid, "kind": b.kind, "amount": b.amount if b.kind == "credit" else -b.amount, "reason": b.reason, "idem": f"adm:{b.idemKey}",
          "expiresAt": b.expiresAt, "category": b.category, "by": a.id}
-    if b.amount > _single_max(db):      # vibeloop5 MED-2 / R136: above the limit a second finance person approves (makerchecker)
+    if _over(db, p):      # vibeloop5 MED-2 / R136: above the limit a second finance person approves (makerchecker)
         from . import makerchecker as MC
         if (r := MC.gate(db, a, "adjustment", "wallet.adjust", p, b.amount, f"wallet {b.kind} {b.amount} for {uid}", always=True)): return r
     e = _apply(db, p, a)
@@ -187,6 +187,18 @@ def adjust(uid: str, b: AdjustIn, a: M.User = Depends(FIN), db: Session = Depend
 def _single_max(db: Session) -> int:
     from .user_app import setting
     return int(setting(db, "limits.walletAdminSingleMax") or 500)
+
+
+def _over(db: Session, p: dict) -> bool:
+    """Above what one finance person may change alone: in one go, or in small steps for the same person within a day (bigger ones had their second person)."""
+    if db.scalar(select(WalletEntry.id).where(WalletEntry.user_id == p["uid"], WalletEntry.idem_key == p["idem"][:80])): return False      # a retry: nothing new happens
+    most = _single_max(db)
+    if abs(p["amount"]) > most: return True
+    db.get(M.User, p["uid"], with_for_update=True, populate_existing=True)      # two steps at once: the second counts the first
+    n = func.abs(WalletEntry.amount); same = WalletEntry.amount > 0 if p["amount"] > 0 else WalletEntry.amount < 0
+    done = db.scalar(select(func.sum(n)).where(WalletEntry.user_id == p["uid"], WalletEntry.by == p["by"], WalletEntry.at > M.now_ms() - 86_400_000, n <= most, same,
+                                              WalletEntry.idem_key.like("adm:%") | WalletEntry.idem_key.like("cor:%"))) or 0
+    return int(done) + abs(p["amount"]) > most
 
 
 def _apply(db: Session, p: dict, approver: M.User) -> WalletEntry:
@@ -214,7 +226,7 @@ def correct(eid: str, b: CorrectIn, a: M.User = Depends(FIN), db: Session = Depe
     if not old: raise HTTPException(404, "Entry not found")
     if old.user_id == a.id: raise HTTPException(403, "Somebody else has to correct your own credits")
     p = {"uid": old.user_id, "kind": "correction", "amount": b.amount, "reason": f"correction of {eid}: {b.reason}", "idem": f"cor:{b.idemKey}", "ref": eid, "by": a.id}
-    if abs(b.amount) > _single_max(db):
+    if _over(db, p):
         from . import makerchecker as MC
         if (r := MC.gate(db, a, "adjustment", "wallet.adjust", p, abs(b.amount), f"wallet correction {b.amount} of {eid}", always=True)): return r
     e = _apply(db, p, a)

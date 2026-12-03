@@ -1,6 +1,6 @@
 // R123 Trust & Seals staff screens (vibeloop8 server, §12 of R123_DESIGN). Pure; test/trustDesk.test.ts.
 export type Doc = { id: string; kind: string; last4: string | null; status: string; reason: string | null; files: number | unknown[]; userId: string; seen: number; alsoOn?: number; at: number };
-export type Check = { id: string; kind: string; slab?: string | null; scope: string; docs: string[]; status: string; reason: string | null; userId: string; seen: number; at: number };
+export type Check = { id: string; kind: string; slab?: string | null; scope: string; docs: string[]; status: string; reason: string | null; userId: string; seen: number; at: number; first?: 'you' | 'other' };
 export const REASON_MIN = 10, REASON_MAX = 300;
 export const KEEP = { docFileKeepDays: [1, 90], consentKeepDays: [365, 2555] } as const;   // the server's ranges (vibeloop5 condition)
 

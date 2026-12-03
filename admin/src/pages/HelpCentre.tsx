@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { HelpRules } from './HelpRules';
 
 type Avail = { status: string; opens?: string | null; closes?: string | null; nextOpen?: string | null; ai: boolean; estimatedResponseHours: number; message?: string; timezone: string };
 type Cat = { id: string; name: string; names?: Record<string, string>; icon?: string };
@@ -13,15 +14,15 @@ const TONE: Record<string, string> = { available: 'mint', limited: 'amber', clos
 
 export function HelpCentre() {
   const { Card } = KIT;
-  const [tab, setTab] = useState<'hours' | 'content' | 'contacts' | 'stats'>('hours'); const [msg, setMsg] = useState<string | null>(null);
+  const [tab, setTab] = useState<'hours' | 'content' | 'rules' | 'contacts' | 'stats'>('hours'); const [msg, setMsg] = useState<string | null>(null);
   const go = async (fn: () => Promise<unknown>, ok: string, after?: () => void) => { try { await fn(); setMsg(ok); after?.(); } catch (e) { setMsg((e as Error).message); } };
   return <div className="grid">
-    <Card title="Help centre" extra={<div className="row">{(['hours', 'content', 'contacts', 'stats'] as const).map(t =>
-      <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{{ hours: 'Support hours', content: 'Categories & welcome', contacts: 'Contacts', stats: 'Stats' }[t]}</button>)}</div>}>
-      <p className="note">Write articles in Page Studio (FAQ / guide). Targeting by platform, language and region is set per article there.</p>
+    <Card title="Help centre" extra={<div className="row">{(['hours', 'content', 'rules', 'contacts', 'stats'] as const).map(t =>
+      <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{{ hours: 'Support hours', content: 'Categories & welcome', rules: 'Who sees it', contacts: 'Contacts', stats: 'Stats' }[t]}</button>)}</div>}>
+      <p className="note">Write articles in Page Studio (FAQ / guide). Choose who sees each one under Who sees it.</p>
       {msg && <p className="small" role="status">{msg}</p>}
     </Card>
-    {tab === 'hours' && <Hours go={go} />}{tab === 'content' && <Content go={go} />}{tab === 'contacts' && <Contacts go={go} />}{tab === 'stats' && <StatsView />}
+    {tab === 'hours' && <Hours go={go} />}{tab === 'content' && <Content go={go} />}{tab === 'rules' && <HelpRules />}{tab === 'contacts' && <Contacts go={go} />}{tab === 'stats' && <StatsView />}
   </div>;
 }
 type Go = (fn: () => Promise<unknown>, ok: string, after?: () => void) => Promise<void>;

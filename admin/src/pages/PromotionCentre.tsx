@@ -5,6 +5,7 @@
    Promotions: 12-state workflow; the person who last changed one can't review it; reach shows accounts vs devices —
    /admin/promotions, /{id}/{action}, /{id}/versions, /{id}/reach, /{id}/rollback.
    Announcement rules: gated announcements with acknowledgement counts per version — /admin/announcements/rules. */
+import { ask, sure } from '../Ask';
 import { Fragment, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, uploadFile } from '../api';
@@ -79,7 +80,7 @@ function SettingsTab({ go }: { go: Go }) {
       <p className="note">Stops every promotion, in-app message, business ad, “From VibeLoop” promo and Spark Boost at once. Security announcements are never affected.</p>
       {d.killedAt
         ? <button className="btn" onClick={() => go(() => api('/admin/promotions/unkill', { method: 'POST' }), 'Resumed', s.reload)}>Resume promotions</button>
-        : <button className="btn danger" onClick={() => confirm('Stop all promotions and ads now?') && go(() => api('/admin/promotions/kill', { method: 'POST' }), 'Stopped', s.reload)}>Stop promotions and ads now</button>}
+        : <button className="btn danger" onClick={async () => await sure('Stop all promotions and ads now?') && go(() => api('/admin/promotions/kill', { method: 'POST' }), 'Stopped', s.reload)}>Stop promotions and ads now</button>}
     </Card>
     <Card title="Switches">
       <div className="row"><Toggle on={d.enabled} label="Promotions on" onClick={() => put({ enabled: !d.enabled })} /><span>Promotions on (master switch)</span></div>
@@ -128,8 +129,8 @@ function PromotionsTab({ go }: { go: Go }) {
   const { Card, Gate, Pill } = KIT;
   const [status, setStatus] = useState(''); const [f, setF] = useState(EMPTY_PROMO); const [open, setOpen] = useState<string | null>(null);
   const p = useApi<Promo[]>(`/admin/promotions${status ? `?status=${status}` : ''}`); const brands = useApi<Brand[]>('/admin/brands?status=active');
-  const act = (x: Promo, a: string) => {
-    const reason = NEEDS_REASON.includes(a) ? prompt(`Reason to ${a.replace('_', ' ')} “${x.title}”`) : '';
+  const act = async (x: Promo, a: string) => {
+    const reason = NEEDS_REASON.includes(a) ? await ask(`Reason to ${a.replace('_', ' ')} “${x.title}”`) : '';
     if (reason === null) return;
     const call = PROMO_ACT[a]; if (!call) return;
     go(() => call(x.id, { reason: reason || '' }), `${a.replace('_', ' ')}: done`, p.reload);

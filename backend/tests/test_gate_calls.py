@@ -62,6 +62,7 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     for above, code in ((100_000, 200), (50_000, 200), (200_000, 202), (None, 202)): assert client.put("/admin/ad-review/settings", json={"secondApprovalAbove": above}, headers=admin).status_code == code   # looser always waits
     from tests.test_ad_review import no_limit; no_limit()
     assert client.put("/admin/earn/settings", headers=admin, json={"tierMin": 2000}).status_code == 202   # membership price limits: always a second person (vibeloop8, 3 Dec)
+    doctor = lambda v: {"professions": {"doctor": {"label": "Doctor", "enabled": True, "items": {"selfie": v}}}}; U("/admin/trust/rules", doctor("optional")); U("/admin/trust/rules", doctor("needed"))  # noqa: E731, E702
     assert client.put("/admin/trust/rules", headers=admin, json={"docFileKeepDays": 20}).status_code == 202   # R123 retention: always a second person (vibeloop8, CE 4 Dec)
     U("/admin/ad-review/settings", {"secondApprovalAbove": 100}); assert client.put("/admin/ad-review/settings", json={"secondApprovalAbove": None}, headers=admin).status_code == 202   # fewer second looks at ads: always a second person
     ps = client.get("/admin/money/plans", headers=admin).json(); p0 = ps[0]
@@ -69,6 +70,16 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
                                                             "prices": {c: v + 100 for c, v in p["prices"].items()} if p is p0 else p["prices"]} for p in ps])
     client.put(f"/admin/money/plans/{p0['id']}/meta", headers=admin, json={"trialDays": 9})
     from app.models import now_ms
+    # staff sweep, 4 Dec: weaker checks, free plan days and what reaches many people (none waits while approvals are off)
+    from app import models as M
+    with SessionLocal() as db: db.add(M.Subscription(id="sub_gate", user_id="u1", plan_id=p0["id"], renews_at=now_ms() + 86_400_000, order_id="ord_gate")); db.commit()
+    P("/admin/subscriptions/sub_gate/action", {"action": "extend", "days": 5, "reason": "gate calls"})
+    U("/admin/earn/settings", {"requireApproval": False}); U("/admin/kyc/settings", {"required": False}); U("/admin/risk/settings", {"autoHoldOnHigh": False})
+    P("/admin/announcements", {"title": "Gate", "body": "gate calls", "audience": "staff"})
+    U(f"/admin/announcements/{P('/admin/announcements/gated', {'title': 'Gate', 'body': 'gate calls'})['id']}/rules", {"active": True})
+    U("/admin/ads", [{"title": "Gate", "url": "https://a.example/x", "sponsor": "Gate"}])
+    promo = P("/admin/promos", {"title": "Gate", "placement": ["feed"], "target": {"global": True}})["id"]; ok(client.patch(f"/admin/promos/{promo}", json={"title": "Gate 2"}, headers=admin))
+    brand = P("/admin/brands", {"name": "Gate brand", "ownership": "own"})["id"]; drop = P(f"/admin/brands/{brand}/drops", {"title": "Gate drop"})["id"]; U(f"/admin/brands/{brand}/drops/{drop}", {"title": "Gate drop 2"})
     assert client.post("/admin/money/coupons", headers=admin, json={"code": "GATE1", "percent": 5, "startAt": now_ms(), "endAt": now_ms() + 86_400_000, "reason": "gate calls"}).status_code == 202   # always a second person
     from tests.test_admin_roles import as_role
     code = "jobs.individual_job_posting"; two = as_role(client, "finance_approver")

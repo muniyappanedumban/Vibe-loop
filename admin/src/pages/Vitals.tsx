@@ -1,8 +1,11 @@
 /* Vitals: live system health from GET /admin/vitals (ops.read). Every number is measured by the API when the page
    loads (or on Refresh). A probe that fails shows its error instead of a number; nothing is sampled or invented. */
+import { ServerCalls } from './StaffTools';
 import { KIT } from '../App';
 import { useState } from 'react';
+import { sure } from '../Ask';
 import { api, useApi } from '../api';
+import { AppQuality } from './AppQuality';
 
 type Probe = { ok: boolean | null; ms?: number; error?: string; status?: string };
 type Sender = Probe & { plug: string | null; sent: number; failed: number };
@@ -37,9 +40,10 @@ function WhoIsTold() {
     <p><Toggle label="Notice for staff" disabled={busy} on={s.tellStaff} onClick={() => put({ tellStaff: !s.tellStaff })} /> A notice in the app for the owner and staff who may see Vitals, once a day for each alert</p>
     <p><Toggle label="Email to the owner" disabled={busy} on={s.emailOwner} onClick={() => put({ emailOwner: !s.emailOwner })} /> An email to the owner, through your own mail server (Plugs)</p>
     <p><Toggle label="Webhook" disabled={busy || !s.webhookUrl} on={s.enabled} onClick={() => put({ enabled: !s.enabled })} /> A message to your own web address: {s.webhookUrl || 'none set'}. Only this one works while the database is down.</p>
-    <div className="row"><input aria-label="Webhook address" placeholder="https://…" value={url} onChange={e => setUrl(e.target.value)} />
+    <div className="row"><input type="password" autoComplete="off" maxLength={500} aria-label="Webhook address" placeholder="https://…" value={url} onChange={e => setUrl(e.target.value)} />
       <button className="btn sm" disabled={busy || !url.startsWith('https://')} onClick={() => run(async () => { await api('/admin/ops/alert-sink', { method: 'PUT', body: { webhookUrl: url.trim() } }); setUrl(''); return 'Saved'; })}>Save address</button>
       <button className="btn sm ghost" disabled={busy || !s.webhookUrl} onClick={() => run(async () => (await api<{ ok: boolean }>('/admin/ops/alert-sink/test', { method: 'POST' })).ok ? 'The test message arrived' : 'The test message did not arrive')}>Send a test</button>
+      {s.webhookUrl ? <button className="btn sm ghost" disabled={busy} onClick={async () => { if (await sure('Remove the address? No more messages are sent there.')) put({ webhookUrl: '', enabled: false }); }}>Remove</button> : null}
       <select aria-label="From which severity" value={s.minSeverity} disabled={busy} onChange={e => put({ minSeverity: e.target.value as Sink['minSeverity'] })}><option value="low">All alerts</option><option value="medium">Medium and high</option><option value="high">High only</option></select></div>
     {msg && <p className="note" role="status">{msg}</p>}
   </>; }}</Gate></Card>;
@@ -83,6 +87,7 @@ export function VitalsPage() {
       <p className="note">Last hour: {o.data.lastHour.requests.toLocaleString('en-IN')} requests · {o.data.lastHour.e5} server errors · {o.data.lastHour.e4} client errors · p95 ≈ {o.data.lastHour.p95ms ?? '—'} ms.
         Error tracking: {o.data.sentry ? <Pill tone="mint">Sentry on</Pill> : <Pill tone="gray">built-in only (set SENTRY_DSN to forward)</Pill>}{o.data.release ? ` · release ${o.data.release.slice(0, 7)}` : ''}</p>
     </Card>}
+    <AppQuality />
     <WhoIsTold />
     {o.data?.groups?.length ? <Card title="Most frequent errors"><table><thead><tr><th>Times</th><th>Where</th><th>Message</th><th>Last</th></tr></thead><tbody>
       {o.data.groups.map((g, i) => <tr key={i}><td>{g.count}</td><td className="small">{[g.source, g.where].filter(Boolean).join(' ')}</td><td className="small">{g.message}</td><td className="small">{new Date(g.last).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td></tr>)}</tbody></table></Card> : null}
@@ -100,5 +105,6 @@ export function VitalsPage() {
             <td className="muted small">{w.byStatus ? Object.entries(w.byStatus).map(([s, n]) => `${s} ${n}`).join(' · ') || 'empty' : '—'}</td></tr>; })}
       </tbody></table>
     </Card>
+    <ServerCalls />
   </>;
 }

@@ -60,10 +60,11 @@ def test_terrorism_is_urgent(client, riya, admin, monkeypatch):
     on(monkeypatch)
     assert post(client, riya, "BANNED-X").status_code == 403
     assert client.get("/admin/safety/alerts", headers=admin).json()["items"][0]["urgent"] is True
+    t = client.get("/admin/safety/summary", headers=admin).json(); assert t["urgent"] >= 1 and t["open"] >= t["urgent"] and t["blockedToday"] >= 1 and client.get("/admin/safety/summary", headers=riya).status_code == 403
 
 
 @pytest.mark.parametrize("bad", [{"rules": {"csam": {"glow": "block"}}}, {"rules": {"adult_sexual": {"glow": "off"}}}, {"rules": {"nope": {}}},
-                                 {"warningsBeforeSuspend": 5}, {"rules": {"gambling": {"moon": "block_urgent"}}}])
+                                 {"warningsBeforeSuspend": 5}, {"newAccountDays": 31}, {"newAccountDays": True}, {"rules": {"gambling": {"moon": "block_urgent"}}}])
 def test_rules_only_ever_stricter(client, admin, bad):
     cur = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
     assert client.put("/admin/config/base", headers=admin, json={**cur, "contentRules": bad}).status_code == 400
@@ -117,3 +118,25 @@ def test_closed_alerts_go_by_the_retention_policy(client, admin):
     assert client.put(P, headers=admin, json={"safetyAlertsDays": 180}).status_code == 200
     try: assert client.post(RUN, headers=admin).json()["deleted"]["safetyAlerts"] == 2 and left() == {"sa_new", "sa_open"}
     finally: client.put(P, headers=admin, json={"safetyAlertsDays": 0})
+
+
+def test_a_new_accounts_first_match_is_urgent_for_as_long_as_staff_say(client, riya, admin, monkeypatch):
+    """R132 screen 63."""
+    on(monkeypatch)
+    def born(days):
+        with SessionLocal() as db: db.get(M.User, "usr_riya").created_at = M.now_ms() - days * 86_400_000; db.commit()
+    def first():
+        assert post(client, riya, "ADULT-X").status_code == 403
+        with SessionLocal() as db:
+            a = db.query(M.KV).filter_by(ns=SR.NS_ALERT).one().value["urgent"]
+            db.query(M.KV).filter(M.KV.ns.in_((SR.NS_ALERT, SR.NS_WARN))).delete(); db.commit(); return a
+    born(1); assert first() is False                      # off until staff choose a number of days
+    cur = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
+    assert client.put("/admin/config/base", headers=admin, json={**cur, "contentRules": {"newAccountDays": 7}}).status_code == 200
+    assert first() is True
+    born(8); assert first() is False
+
+
+def test_the_apps_never_see_how_strict_the_checks_are(client, riya, admin):
+    for h in ({}, riya, admin):
+        c = client.get("/app-config", headers=h); assert c.status_code == 200 and not {"contentRules", "spam"} & set(c.json()) and "features" in c.json()

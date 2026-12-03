@@ -1,7 +1,8 @@
-/* R132 screen 40: subscriptions, over the existing routes_subs.py. Cancelling needs a reason the person sees. No totals: the server has no count route. */
+/* R132 screen 40: subscriptions, over the existing routes_subs.py. Cancelling needs a reason the person sees. Totals: /admin/subscriptions/summary. */
+import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { api, downloadCsv } from '../api';
+import { api, downloadCsv, useApi } from '../api';
 import { SealPrices } from './SealPrices';
 
 type Sub = { id: string; planName: string; status: string; renewsAt: number; cancelAtPeriodEnd: boolean; graceUntil: number | null; failedRenewals: number; userId: string; handle: string };
@@ -25,7 +26,7 @@ function Files() {
 }
 
 export function SubscriptionsDesk() {
-  const { Card, Pill, Toggle } = KIT;
+  const { Card, Kpi, Pill, Toggle } = KIT; const sum = useApi<{ active: number; renewing7d: number; late: number; cancelled30d: number }>('/admin/subscriptions/summary');
   const [status, setStatus] = useState('active'); const [from, setFrom] = useState(0); const [rows, setRows] = useState<Sub[] | null>(null);
   const [r, setR] = useState<Rules | null>(null); const [days, setDays] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -37,10 +38,10 @@ export function SubscriptionsDesk() {
   useEffect(() => { api<Rules>('/admin/subscriptions/settings').then(setR).catch(e => setMsg((e as Error).message)); }, []);
   const run = async (f: () => Promise<unknown>, ok: string) => { setBusy(true); setMsg(null); try { await f(); setMsg(ok); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const put = (body: object) => run(async () => { setR(await api<Rules>('/admin/subscriptions/settings', { method: 'PUT', body })); setDays({}); }, 'Saved');
-  const act = (s: Sub, action: 'cancel_now' | 'extend' | 'reactivate') => {
-    const n = action === 'extend' ? Number(prompt('How many days to add, free of charge? (1 to 365)') ?? '') : 0;
+  const act = async (s: Sub, action: 'cancel_now' | 'extend' | 'reactivate') => {
+    const n = action === 'extend' ? Number(await ask('How many days to add, free of charge? (1 to 365)') ?? '') : 0;
     if (action === 'extend' && !(Number.isInteger(n) && n >= 1 && n <= 365)) return;
-    const reason = (prompt(action === 'reactivate' ? 'Why? (kept in the audit log)' : 'Why? The person sees this.') ?? '').trim(); if (reason.length < 3) return;
+    const reason = (await ask(action === 'reactivate' ? 'Why? (kept in the audit log)' : 'Why? The person sees this.') ?? '').trim(); if (reason.length < 3) return;
     run(async () => { await api(`/admin/subscriptions/${encodeURIComponent(s.id)}/action`, { method: 'POST', body: { action, days: n, reason } }); await load(); }, 'Saved');
   };
   const num = (k: 'graceDays' | 'renewalNoticeDays', label: string) => { const v = days[k] ?? String(r?.[k] ?? ''); const ok = /^\d+$/.test(v) && Number(v) <= 30;
@@ -48,6 +49,7 @@ export function SubscriptionsDesk() {
       <button className="btn sm" disabled={busy || !ok || Number(v) === r?.[k]} onClick={() => put({ [k]: Number(v) })}>Save</button></div>; };
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
+    {sum.data ? <div className="kpis"><Kpi label="Active" value={sum.data.active.toLocaleString('en-IN')} /><Kpi label="Renewing in 7 days" value={sum.data.renewing7d.toLocaleString('en-IN')} /><Kpi label="Payment late" value={sum.data.late.toLocaleString('en-IN')} /><Kpi label="Cancelled in 30 days" value={sum.data.cancelled30d.toLocaleString('en-IN')} /></div> : null}
     <Card title="Renewal rules">{r ? <>
       {num('renewalNoticeDays', 'Remind people this many days before renewal (0 to 30)')}{num('graceDays', 'Days to pay after a missed renewal (0 to 30)')}
       <div className="frow"><div className="grow">People can change plan</div><Toggle label="People can change plan" on={r.allowPlanChange} disabled={busy} onClick={() => put({ allowPlanChange: !r.allowPlanChange })} /></div>

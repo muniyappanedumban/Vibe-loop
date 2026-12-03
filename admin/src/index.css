@@ -553,3 +553,11 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 /* #98: page intro for pages that are often empty — purpose + next step (same tokens as the rest of the panel) */
 .page-intro { border-left: 3px solid var(--violet); padding: 14px 18px; margin-bottom: 16px; }
 .page-intro p { margin: 0; } .page-intro p + p { margin-top: 6px; }
+
+/* Ask.tsx: questions in our own window */
+.ask { width: 420px; max-width: 92vw; margin: auto; color: var(--ink); } .ask::backdrop { background: rgba(0,0,0,.45); } .ask p { white-space: pre-wrap; overflow-wrap: anywhere; } .ask input { width: 100%; }
+/* Rows with a form in them: on a phone each row is a block, not a table to push sideways */
+@media (max-width: 640px) {
+  table.stack { white-space: normal; overflow: visible; } table.stack thead { display: none; } table.stack tbody, table.stack tr, table.stack td { display: block; width: auto; text-align: left; }
+  table.stack tr { padding: 10px 0; border-bottom: 1px solid var(--line); } table.stack td { border: 0; padding: 3px 0; } table.stack td:empty { display: none; } table.stack td[data-l]::before { content: attr(data-l) ': '; font-weight: 400; }
+}

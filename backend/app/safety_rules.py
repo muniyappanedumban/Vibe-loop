@@ -10,6 +10,7 @@ Screen 63: honest limit. With end-to-end encryption the server can't read privat
 Detection is pluggable: DETECTORS is a list of functions (text, media_ids) → category | None. No model is shipped (downloads need the owner's yes),
 so in production nothing matches until one is registered; tests register a fake one."""
 import secrets
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -28,18 +29,20 @@ LOCKED = {"adult_sexual": "block_alert", "csam": "block_suspend", "terrorism": "
           "gambling": "block_alert", "hate_threats": "block_alert"}
 WORDS = {"adult_sexual": "adult content", "csam": "child safety", "terrorism": "violent extremism", "illegal_goods": "illegal goods",
          "gambling": "gambling", "hate_threats": "hate and threats"}
-DEFAULT = {"rules": {c: {a: act for a in APPS} for c, act in LOCKED.items()}, "warningsBeforeSuspend": 3}
+DEFAULT = {"rules": {c: {a: act for a in APPS} for c, act in LOCKED.items()}, "warningsBeforeSuspend": 3, "newAccountDays": 0}
 DETECTORS: list = []                    # (text, media_ids) -> category | None; registered by a model once the owner allows the download
 NS_ALERT, NS_WARN = "safety_alert", "safety_warn"
 
 
 def validate(override: dict) -> str | None:
-    """A layer may only make an action stricter; a locked rule can never be removed, loosened or switched off."""
+    """A layer may only make an action stricter; a locked rule can never be removed, loosened or switched off. newAccountDays is extra on top: the narrower layer's number counts, also 0."""
     s = override.get("contentRules")
     if s is None: return None
-    if not isinstance(s, dict) or set(s) - {"rules", "warningsBeforeSuspend"}: return "contentRules has rules and warningsBeforeSuspend"
+    if not isinstance(s, dict) or set(s) - set(DEFAULT): return "contentRules has rules, warningsBeforeSuspend and newAccountDays"
     w = s.get("warningsBeforeSuspend")
     if w is not None and (not isinstance(w, int) or isinstance(w, bool) or not 1 <= w <= 3): return "contentRules.warningsBeforeSuspend is 1, 2 or 3 (never looser than 3)"
+    d = s.get("newAccountDays")
+    if d is not None and (not isinstance(d, int) or isinstance(d, bool) or not 0 <= d <= 30): return "contentRules.newAccountDays is a whole number from 0 to 30"
     rules = s.get("rules", {})
     if not isinstance(rules, dict): return "contentRules.rules must be an object"
     for c, per in rules.items():
@@ -60,7 +63,7 @@ def _cfg(db: Session, u: M.User | None) -> dict:
     from .config_resolver import resolve
     s = (resolve(db, u).get("contentRules") or {})
     rules = {c: {a: max(((s.get("rules") or {}).get(c) or {}).get(a, LOCKED[c]), LOCKED[c], key=ACTIONS.index) for a in APPS} for c in LOCKED}
-    return {"rules": rules, "warningsBeforeSuspend": min(int(s.get("warningsBeforeSuspend") or 3), 3)}
+    return {"rules": rules, "warningsBeforeSuspend": min(int(s.get("warningsBeforeSuspend") or 3), 3), "newAccountDays": int(s.get("newAccountDays") or 0)}
 
 
 def detect(text: str | None, media_ids: list | None = None) -> str | None:
@@ -80,6 +83,7 @@ def check(db: Session, u: M.User, app: str, text: str | None, media_ids: list | 
     cfg = _cfg(db, u); act = cfg["rules"][c][app]; limit = cfg["warningsBeforeSuspend"]
     # vibeloop5 LOW-1: written in a session of its own, so nothing the calling route had pending is committed with it
     from .db import SessionLocal
+    fresh = M.now_ms() - int(u.created_at or 0) < cfg["newAccountDays"] * 86_400_000      # screen 63: a new account's first match already asks a person
     uid = u.id; db.rollback()      # the request is refused anyway; a caller that already holds this person's row would wait for itself
     with SessionLocal() as s2:
         x = s2.get(M.User, uid, with_for_update=True)
@@ -88,7 +92,7 @@ def check(db: Session, u: M.User, app: str, text: str | None, media_ids: list | 
         # vibeloop5 LOW-2: an automated match suspends at once only for block_suspend rules (CSAM-type); reaching the warning limit raises an
         # urgent alert for a person to decide, unless the owner chooses otherwise later
         suspended = act == "block_suspend"
-        if act != "block" or n >= limit: _alert(s2, x, app, c, ref, urgent=act in ("block_urgent", "block_suspend") or n >= limit)
+        if act != "block" or n >= limit or fresh: _alert(s2, x, app, c, ref, urgent=act in ("block_urgent", "block_suspend") or n >= limit or fresh)
         if suspended: _suspend(s2, x, f"safety rule: {c}")
         audit(s2, "system", "safety.block", f"{uid} {app} {c} {act} w{n}"); s2.commit()
     raise HTTPException(403, {"code": "blocked_content", "message": "This can't be posted", "rule": WORDS[c],
@@ -119,6 +123,16 @@ def alerts(status: str = "open", a: M.User = Depends(MOD), db: Session = Depends
     return {"items": [{k: r.get(k) for k in ("id", "at", "app", "type", "uid", "status", "urgent")} | {"preview": "blurred"} for r in rows[:200]]}
 
 
+@router.get("/admin/safety/summary")
+def summary(a: M.User = Depends(MOD), db: Session = Depends(get_db)):
+    """R132 screen 61: the figures above the list."""
+    from sqlalchemy import func
+    n = lambda m, *w: db.scalar(select(func.count()).select_from(m).where(*w)) or 0  # noqa: E731
+    midnight = (M.now_ms() + 19_800_000) // 86_400_000 * 86_400_000 - 19_800_000      # India time
+    new = [M.KV.ns == NS_ALERT, M.KV.value["status"].as_string() == "open"]
+    return {"urgent": n(M.KV, *new, M.KV.value["urgent"].as_string() == "true"), "open": n(M.KV, *new), "blockedToday": n(M.Audit, M.Audit.at >= midnight, M.Audit.action == "safety.block", M.Audit.actor == "system"),
+            "appeals": n(M.Appeal, M.Appeal.status == "open")}
+
 class ViewIn(BaseModel): reason: str = Field(min_length=10, max_length=300)
 
 @router.post("/admin/safety/alerts/{aid}/view")
@@ -132,6 +146,8 @@ def view(aid: str, b: ViewIn, a: M.User = Depends(MOD), db: Session = Depends(ge
 
 class ActionIn(BaseModel):
     action: str = Field(pattern="^(warn|suspend|block|dismiss)$"); reason: str = Field(min_length=5, max_length=300); alertId: str | None = Field(default=None, max_length=40)
+    days: Literal[7, 30] | None = None      # suspend only: ends by itself (features.suspendDays)
+    devices: bool = False                   # block only: their phones and browsers too (features.deviceBlock)
 
 @router.post("/admin/safety/accounts/{uid}/action")
 def act(uid: str, b: ActionIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
@@ -140,22 +156,38 @@ def act(uid: str, b: ActionIn, a: M.User = Depends(MOD), db: Session = Depends(g
     if not u: raise HTTPException(404, "Account not found")
     if u.id == a.id: raise HTTPException(403, "Somebody else has to act on your own account")
     if u.role in STAFF_ROLES and b.action != "dismiss": raise HTTPException(400, "Staff accounts are handled by the owner")
+    until, devices = None, 0
+    if b.devices:
+        from . import device_block as DB
+        if b.action != "block": raise HTTPException(400, "Only a block can reach the devices")
+        if not DB.on(db): raise HTTPException(403, "Blocking devices is off")
+    if b.days:
+        from . import suspend_days as SD
+        if b.action != "suspend": raise HTTPException(400, "Only a suspension can end after some days")
+        if not SD.on(db): raise HTTPException(403, "Suspensions with an end are off")
+        db.refresh(u, with_for_update=True)
+        if "suspendedAt" in (u.settings or {}): raise HTTPException(409, "This account is suspended already, without an end. Lift that first.")
     if b.action == "warn":
         w = db.get(M.KV, (NS_WARN, u.id), with_for_update=True); n = int(((w.value if w else None) or {}).get("n") or 0) + 1
         db.merge(M.KV(ns=NS_WARN, key=u.id, value={"n": n, "at": M.now_ms()}))
     elif b.action in ("suspend", "block"):
+        away = SD.away_since(u) if b.days else None
         _suspend(db, u, b.reason)
+        if b.days: until = SD.end_after(db, u, b.days, away)
         if b.action == "block": db.merge(M.KV(ns="safety_blocked", key=u.id, value={"at": M.now_ms(), "by": a.id}))   # a block has no appeal window
+        if b.devices: devices = DB.block(db, u.id)
     if b.action != "dismiss":
-        db.add(M.Notice(user_id=u.id, kind="system", title={"warn": "A warning on your account", "suspend": "Your account is suspended", "block": "Your account is blocked"}[b.action], body=b.reason))
+        db.add(M.Notice(user_id=u.id, kind="system", title={"warn": "A warning on your account", "suspend": "Your account is suspended", "block": "Your account is blocked"}[b.action], body=b.reason + (f" It ends after {b.days} days." if b.days else "")))
     if b.alertId and (r := db.get(M.KV, (NS_ALERT, b.alertId[:40]), with_for_update=True)): r.value = {**r.value, "status": "dismissed" if b.action == "dismiss" else "actioned", "closedAt": M.now_ms()}
-    audit(db, a.handle, f"safety.{b.action}", f"{uid} {b.reason[:200]}"); db.commit()
-    return {"ok": True, "action": b.action}
+    audit(db, a.handle, f"safety.{b.action}", f"{uid} {f'{b.days} days: ' if b.days else ''}{f'{devices} devices: ' if b.devices else ''}{b.reason[:200]}"); db.commit()
+    return {"ok": True, "action": b.action, "until": until, "devices": devices}
 
 
 @router.get("/admin/safety/rules")
 def rules(a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    return {**_cfg(db, None), "locked": LOCKED, "actions": ACTIONS, "apps": APPS,
+    from .suspend_days import CHOICES, on as days_on
+    from .device_block import on as devices_on
+    return {**_cfg(db, None), "suspendDays": CHOICES if days_on(db) else [], "deviceBlock": devices_on(db), "locked": LOCKED, "actions": ACTIONS, "apps": APPS,
             "honestLimit": "With end-to-end encryption VibeLoop cannot read private chats and calls; safety there is on-phone checks and reports (a lawyer to confirm IT Rules 2021 rule 4(2))."}
 
 
@@ -167,5 +199,6 @@ def closed_before(cut: int) -> list:
 
 def erase(db: Session, uid: str):
     """The alerts stay: they may be evidence. They go with the retention policy (safetyAlertsDays), never by a person's own erasure."""
-    for ns in (NS_WARN, "safety_blocked"):
+    from .device_block import forget; forget(db, uid)
+    for ns in (NS_WARN, "safety_blocked", "suspend_until"):
         if (r := db.get(M.KV, (ns, uid))): db.delete(r)

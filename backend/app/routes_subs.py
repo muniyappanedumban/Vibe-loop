@@ -11,7 +11,7 @@ import datetime as dt, logging, threading
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, Boolean, ForeignKey, select, text
+from sqlalchemy import String, Integer, BigInteger, Boolean, ForeignKey, func, select, text
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db, SessionLocal
 from . import models as M
@@ -352,6 +352,17 @@ def admin_list(status: Literal["active", "past_due", "expired", "cancelled"] | N
     out = [{**sub_json(db, s), "userId": s.user_id, "handle": users[s.user_id].handle if s.user_id in users else ""} for s in rows]
     db.commit(); return out
 
+@router.get("/admin/subscriptions/summary")
+def admin_totals(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """R132 screen 40: totals only. One read of the table each; a page that refreshes doesn't ask again within the minute."""
+    from .cache import cache
+    def count():
+        S, now = M.Subscription, M.now_ms(); n = lambda *w: func.count().filter(*w)  # noqa: E731
+        active, renewing, late = db.execute(select(n(S.status == "active"), n(S.status == "active", S.renews_at >= now, S.renews_at < now + 7 * DAY), n(S.status == "past_due")).select_from(S)).one()
+        gone = db.scalar(select(func.count()).select_from(SubLifecycle).where(SubLifecycle.cancel_at_period_end == True, SubLifecycle.cancelled_at >= now - 30 * DAY)) or 0  # noqa: E712
+        return {"active": active, "renewing7d": renewing, "late": late, "cancelled30d": gone}
+    return cache.get_or_set("subs:totals", 60, count)
+
 @router.get("/admin/subscriptions/{sid}/events")
 def admin_events(sid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     return [{"kind": e.kind, "detail": e.detail, "by": e.by, "at": e.at} for e in db.scalars(select(SubEvent).where(SubEvent.sub_id == sid).order_by(SubEvent.at.desc()).limit(200))]
@@ -365,6 +376,9 @@ class AdminActIn(BaseModel):
 def admin_action(sid: str, b: AdminActIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     s = db.get(M.Subscription, sid)
     if not s: raise HTTPException(404, "Subscription not found")
+    if b.action == "extend" and b.days:
+        from . import makerchecker as MC      # free time on a paid plan is money given away
+        if (g := MC.gate(db, a, "policy", "subs.extend", {"sid": sid, **b.model_dump()}, 0, f"extend plan {s.plan_id} of {s.user_id} by {b.days} days for free: {b.reason}")): return g
     lc = life(db, s)
     if b.action == "cancel_now":
         if s.status in ("expired", "cancelled"): raise HTTPException(409, f"Already {s.status}")
@@ -381,6 +395,10 @@ def admin_action(sid: str, b: AdminActIn, a: M.User = Depends(FIN), db: Session 
     event(db, s, f"admin_{b.action}", f"{b.days}d {b.reason}" if b.action == "extend" else b.reason, a.handle)
     audit(db, a.handle, f"subscription.{b.action}", f"{sid} {b.reason}"); db.commit()
     return sub_json(db, s)
+
+
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("subs.extend")(lambda db, p, ap: admin_action(p["sid"], AdminActIn(**{k: v for k, v in p.items() if k != "sid"}), ap, db))
 
 
 # ---------------- per-feature entitlements (social spec §19, vlq #336) ----------------
@@ -401,4 +419,9 @@ def has_feature(db: Session, u: M.User | None, key: str) -> bool:
 def my_features(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     settle_time(db, u.id); db.commit(); s = current_sub(db, u.id)
     keys = plan_features(db, s.plan_id) if s and entitled(s) else []
+    from .realtime import feature
+    if feature(db, u, "access_v2"):      # the admin's access rules count too
+        from .entitlements import has
+        from .access import touched
+        ruled = touched(db, u); return {"features": {k: has(db, u, k) if k in ruled else k in keys for k in FEATURE_KEYS}}
     return {"features": {k: k in keys for k in FEATURE_KEYS}}

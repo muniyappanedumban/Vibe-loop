@@ -1,6 +1,6 @@
 // R123 rules editor and R132 screens 16 and 38 (trust.py cfg / validate_rules). Lists mirror trust_models.py. Pure; test/trustRules.test.ts. The server checks again.
 export type Level = 'needed' | 'optional' | 'off'; export type Sides = { glow?: Level; hush?: Level }; export type Rules = Record<string, Record<string, Sides>>;
-export type Seal = { enabled: boolean; glow: boolean; hush: boolean; ads?: boolean };
+export type Seal = { enabled: boolean; glow: boolean; hush: boolean; ads?: boolean; two?: boolean };
 /** R132 screen 16: what may ask for a check (trust.py activityList). */
 export type Activity = { id: string; name: string; needs: string[][] | null; blocked: boolean };
 // Saved, but the server doesn't ask for them anywhere yet (vibeloop8, 3 Dec): no single route starts them.

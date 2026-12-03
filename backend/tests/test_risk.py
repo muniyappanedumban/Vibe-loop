@@ -117,3 +117,30 @@ def test_a_state_limit_covers_the_person_behind_a_flag(client):
         db.add(RiskFlag(id="rf_z2", kind="x", severity="low", subject_type="post", subject_id="po_1", evidence={"authorId": "u4"}, dedupe="z2")); db.flush()
         ask = lambda i: people_named(db, N(query_params={}, path_params={"fid": i}, _json={}), f"/admin/risk/flags/{i}/resolve")
         assert ask("rf_z1") == {"u1"} and ask("rf_z2") == {"u4"}; db.rollback()
+
+
+def test_a_failed_query_loses_only_its_own_flags(client, admin, monkeypatch):
+    from sqlalchemy import text
+    from app import routes_risk as K
+    def good(i): return lambda db, cfg, now: [K.flag(db, "repeat_refunds", "low", "user", f"u{i}", {}, cfg, key="sql")]
+    def bad(db, cfg, now): K.flag(db, "repeat_refunds", "low", "user", "u9", {}, cfg, key="sql"); db.execute(text("SELECT 1/0"))
+    g1, g2 = good(1), good(2); monkeypatch.setattr(K, "DETECTORS", [g1, bad, g2])
+    assert client.post("/admin/risk/scan", headers=admin).json()["newFlags"] == 2
+    db = SessionLocal(); got = {f.subject_id for f in db.query(K.RiskFlag).filter(K.RiskFlag.dedupe.endswith(":sql"))}; db.close()
+    assert got == {"u1", "u2"}
+
+
+def test_one_coupon_paid_by_several_accounts_on_one_device(client, admin):
+    """A code counts once per person: several accounts on one phone are the way round it. OFF until staff turn it on."""
+    now = M.now_ms()
+    with SessionLocal() as db:
+        for i, (u, dev, code) in enumerate((("u1", "phone", "SAVE10"), ("u4", "phone", "SAVE10"), ("u5", "phone", "SAVE10"), ("u6", "phone", "OTHER1"), ("u2", "", "SAVE10"), ("u3", "own", "SAVE10"))):
+            db.add(M.AuthSession(user_id=u, device_id=dev)); db.add(M.AuthSession(user_id=u, device_id=dev))       # signed in twice: still one account
+            db.add(M.Order(id=f"ord_cp{i}", user_id=u, kind="subscription", ref_id="pro", amount=100, provider="razorpay", test_mode=False, status="paid", note=f"coupon:{code}", paid_at=now - H if u != "u5" else now - 9 * DAY))
+        db.commit()
+    scan = lambda: client.post("/admin/risk/scan", headers=admin).json()["byKind"].get("coupon_abuse", 0)
+    assert scan() == 0
+    client.put("/admin/risk/settings", json={"couponCheck": True, "couponAccounts": 4}, headers=admin); assert scan() == 0
+    client.put("/admin/risk/settings", json={"couponAccounts": 3}, headers=admin); assert scan() == 2 and scan() == 0      # u5 paid long ago: counted, not flagged
+    got = flags(client, admin, kind="coupon_abuse")
+    assert {f["subjectId"] for f in got} == {"u1", "u4"} and got[0]["evidence"] == {"coupon": "SAVE10", "accountsOnDevice": 3}

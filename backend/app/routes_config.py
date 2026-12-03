@@ -18,6 +18,7 @@ router.include_router(_I18N.router)
 from .perms import perm
 from . import settings_guard as SG  # noqa: E402
 STAFF = perm("config")
+STAFF_ONLY = ("contentRules", "spam")      # R132 screen 63: nobody outside sees how strict the safety checks are (anyone can read /app-config, signed in or not)
 def optional_user(db: Session, authorization: str) -> M.User | None:
     from .security import signed_in
     return signed_in(db, authorization)
@@ -65,6 +66,7 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     from .vibemoji_art import hidden, pictures
     cfg = {**cfg, "moods": mood_names(db), "vibemojiHidden": hidden(db), "vibemojiPictures": pictures(db) if (cfg.get("features") or {}).get("vibemojiPictures") is True else {}}
     cfg = {**cfg, "capabilities": capabilities(req.app)}   # not editable in admin: what this server can really do
+    cfg = {k: v for k, v in cfg.items() if k not in STAFF_ONLY}
     body = json.dumps(cfg, separators=(",", ":"), ensure_ascii=False).encode()
     etag = '"' + hashlib.sha256(body).hexdigest()[:20] + '"'
     hdr = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Authorization, X-Country, X-Platform, X-App-Version"}

@@ -1,5 +1,6 @@
 /* R67 one person's billing: orders, plans, memberships, refunds and receipts. GET /admin/users/{id}/billing (finance; features.personBilling, OFF; looking is audited).
    The one action here already existed: POST /admin/subscriptions/{id}/action (extend, with a reason the person sees). */
+import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -34,8 +35,8 @@ function Bills({ id, say }: { id: string; say: (m: string) => void }) {
   const cursor = next === undefined ? d.next : next;
   const older = async () => { try { const x = await api<{ orders: Order[]; next: string | null }>(`/admin/users/${encodeURIComponent(id)}/billing?before=${cursor}`); setMore(m => [...m, ...x.orders]); setNext(x.next); } catch (e) { say((e as Error).message); } };
   const extend = async (sid: string) => {
-    const days = Number(prompt('Extend by how many days? (1 to 365)') ?? ''); if (!Number.isInteger(days) || days < 1 || days > 365) return;
-    const reason = prompt('Reason (the person sees it)')?.trim() ?? ''; if (reason.length < 3) return;
+    const days = Number(await ask('Extend by how many days? (1 to 365)') ?? ''); if (!Number.isInteger(days) || days < 1 || days > 365) return;
+    const reason = (await ask('Reason (the person sees it)'))?.trim() ?? ''; if (reason.length < 3) return;
     try { await api(`/admin/subscriptions/${sid}/action`, { method: 'POST', body: { action: 'extend', days, reason } }); say(`Extended by ${days} days`); r.reload(); } catch (e) { say((e as Error).message); } };
   return <>
     <Card title={`${d.user.name} ${d.user.handle}`}>

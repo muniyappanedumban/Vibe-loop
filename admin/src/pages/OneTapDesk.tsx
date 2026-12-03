@@ -1,6 +1,7 @@
 /* R114 port (OneTapDesk from 7e6615a25): OneTap orders and rides placed through partner apps (vibeloop8 server, OFF: features.oneTapOrders
    + oneTapFood / oneTapRide, adults only). Counts only; people masked; opening an order's details needs a reason (kept, audited) and never
    your own order. VibeLoop takes no money here. GET /admin/onetap, GET /admin/onetap/orders (support.read), POST …/details (support). */
+import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
@@ -19,7 +20,7 @@ export function OneTapDesk() {
   }, [app]);
   useEffect(() => { load(); }, [load]);
   const details = async (o: Order) => {
-    const reason = window.prompt('Why do you need to read this order? (5–300, kept in the audit log)') ?? '';
+    const reason = await ask('Why do you need to read this order? (5–300, kept in the audit log)') ?? '';
     if (reason.trim().length < 5) return;
     try { setOpen(await api<Order>(`/admin/onetap/orders/${encodeURIComponent(o.id)}/details`, { method: 'POST', body: { reason: reason.trim() } })); setMsg(null); }
     catch (e) { setMsg((e as Error).message); }

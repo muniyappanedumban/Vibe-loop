@@ -1,5 +1,5 @@
 """R136 item 1: who may use a feature, as ONE resolver inside the R135 §6 entitlement system (entitlements.py). features.access_v2 is OFF
-(missing or off = today's behaviour; nothing here is asked by other routes yet).
+(missing or off = today's behaviour). While ON, entitlements.has() follows the rules too.
 
 access(db, user, feature, mode) walks five layers in a fixed order and stops at the first that decides:
   1 legal / security   suspended account; an adult-only feature for someone not known to be an adult. Admin can't switch these off.
@@ -10,7 +10,8 @@ access(db, user, feature, mode) walks five layers in a fixed order and stops at 
   4 entitlement        entitlements.has() (a plan, the admin's free list, a seat, a one-time grant).
   5 the person's own   pref off → not used. A preference can only narrow, never widen.
 Grants are table rows (access_grants), never edited: a change is a new row, an end is revoked_at. Every admin write needs a reason and is audited."""
-from typing import Literal
+from typing import Annotated, Literal
+import re
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, Index, JSON, String, select, or_
@@ -76,6 +77,28 @@ def _price(db: Session, u: M.User, g: AccessGrant) -> dict:
     return {"code": g.price_code, "amount": amount, "currency": "INR", "period": "once" if g.renew == "none" else None}      # the price book has no period for renewing lines yet: never guessed
 
 
+def ruling(db: Session, u: M.User, feature: str, mode: str = "glow") -> AccessGrant | None:
+    """Layer 3: the admin's rule that counts for this person. The most specific wins; at the same level a refusal does, then the newest."""
+    now = M.now_ms()
+    rows = db.scalars(select(AccessGrant).where(AccessGrant.feature == feature, AccessGrant.revoked_at.is_(None), AccessGrant.start_at <= now,
+                                                or_(AccessGrant.end_at.is_(None), AccessGrant.end_at > now), AccessGrant.mode.in_((mode, "both")),
+                                                or_(*[(AccessGrant.subject == s) & (AccessGrant.subject_id == i) for s, i in _subjects(db, u)]))).all()
+    if not rows: return None
+    best = min(LEVEL[r.subject] for r in rows); top = [r for r in rows if LEVEL[r.subject] == best]
+    return next((r for r in top if r.model == "denied"), None) or max(top, key=lambda r: r.at)
+
+
+def own_pref(db: Session, u: M.User, feature: str, mode: str = "glow") -> bool | None:
+    return (((db.get(M.KV, (NS_PREF, u.id)) or M.KV(value={})).value or {}).get(feature) or {}).get(mode)
+
+
+def touched(db: Session, u: M.User) -> set[str]:
+    """The features a rule or the person's own choice says something about: the only ones worth asking one by one."""
+    from .entitlements import keys
+    mine = or_(*[(AccessGrant.subject == s) & (AccessGrant.subject_id == i) for s, i in _subjects(db, u)])
+    return set(db.scalars(select(AccessGrant.feature).where(AccessGrant.revoked_at.is_(None), mine))) | (set((db.get(M.KV, (NS_PREF, u.id)) or M.KV(value={})).value or {}) & set(keys()))
+
+
 def access(db: Session, u: M.User | None, feature: str, mode: str = "glow") -> dict:
     out = lambda allowed, layer, why, **k: {"feature": feature, "allowed": allowed, "layer": layer, "why": why, "model": k.get("model"),
                                            "parts": k.get("parts"), "price": k.get("price"), "endsAt": k.get("endsAt"), "pref": k.get("pref")}
@@ -83,21 +106,13 @@ def access(db: Session, u: M.User | None, feature: str, mode: str = "glow") -> d
     from .adult import is_known_adult
     if u.suspended or (u.settings or {}).get("deletedAt") or (feature in ADULT_ONLY and not is_known_adult(u)): return out(False, 1, "legal")
     if not _switch(db, u, feature, mode): return out(False, 2, "switch_off")
-    now = M.now_ms(); subs = _subjects(db, u)
-    rows = db.scalars(select(AccessGrant).where(AccessGrant.feature == feature, AccessGrant.revoked_at.is_(None), AccessGrant.start_at <= now,
-                                                or_(AccessGrant.end_at.is_(None), AccessGrant.end_at > now), AccessGrant.mode.in_((mode, "both")),
-                                                or_(*[(AccessGrant.subject == s) & (AccessGrant.subject_id == i) for s, i in subs]))).all()
-    pref = (((db.get(M.KV, (NS_PREF, u.id)) or M.KV(value={})).value or {}).get(feature) or {}).get(mode)
-    decided = None
-    if rows:
-        best = min(LEVEL[r.subject] for r in rows); top = [r for r in rows if LEVEL[r.subject] == best]
-        decided = next((r for r in top if r.model == "denied"), None) or max(top, key=lambda r: r.at)
-        if decided.model == "denied": return out(False, 3, "denied", model="denied", endsAt=decided.end_at)
+    pref = own_pref(db, u, feature, mode); decided = ruling(db, u, feature, mode)
+    if decided and decided.model == "denied": return out(False, 3, "denied", model="denied", endsAt=decided.end_at)
     from .entitlements import has, keys
     from .feature_center import ids
     if decided and decided.model in ("free", "partial"):
         res = dict(allowed=True, layer=3, why="granted", model=decided.model, parts=decided.parts, endsAt=decided.end_at)
-    elif has(db, u, feature):
+    elif has(db, u, feature, rules=False):      # the rules were asked above
         res = dict(allowed=True, layer=4, why="plan", model="paid", parts=None, endsAt=None)
     elif not decided and feature not in keys() and feature in ids(): res = dict(allowed=True, layer=4, why="ok", model=None, parts=None, endsAt=None)      # nobody sells it: its switch and its rule (feature_center) decided above
     else:
@@ -112,7 +127,7 @@ def may_give(db: Session, a: M.User, feature: str, model: str, req: Request):
     from .entitlements import keys
     from .perms import money_step_up, user_perms
     if model not in ("free", "partial") or feature not in keys(): return
-    if a.role != "owner" and "finance.write" not in user_perms(db, a): raise HTTPException(403, "This is a paid feature. Giving it for free requires permission: finance.write")
+    if a.role != "owner" and "finance.write" not in user_perms(db, a): raise HTTPException(403, "This is a paid feature. Changing who has it requires permission: finance.write")
     money_step_up(db, a, req)
 
 
@@ -125,8 +140,7 @@ def _on(db: Session, u: M.User | None):
 def my_access(mode: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     from .entitlements import keys
-    granted = {r for (r,) in db.execute(select(AccessGrant.feature).where(AccessGrant.revoked_at.is_(None), or_(*[(AccessGrant.subject == s) & (AccessGrant.subject_id == i) for s, i in _subjects(db, u)])))}
-    return {"mode": mode, "items": [access(db, u, f, mode) for f in sorted(set(keys()) | granted)]}
+    return {"mode": mode, "items": [access(db, u, f, mode) for f in sorted(set(keys()) | touched(db, u))]}
 
 
 class PrefIn(BaseModel): mode: Literal["glow", "hush"]; on: bool
@@ -143,6 +157,12 @@ def set_pref(feature: str, b: PrefIn, u: M.User = Depends(current_user), db: Ses
     db.commit(); return access(db, u, feature, b.mode)
 
 
+GROUP = r"^[a-z0-9][a-z0-9_-]{1,39}$"
+
+def not_own(db: Session, a: M.User, subject: str, sid: str):
+    if sid == a.id: raise HTTPException(403, "Somebody else has to grant you access")
+    if subject == "group" and ("group", sid) in _subjects(db, a): raise HTTPException(403, "You are in this group: somebody else has to decide for it")
+
 class GrantIn(BaseModel):
     subject: Literal["user", "account", "creator", "employee", "advertiser", "zone", "group"]; subjectId: str = Field(min_length=1, max_length=60)
     feature: str = Field(min_length=2, max_length=60); mode: Literal["glow", "hush", "both"] = "both"
@@ -158,8 +178,10 @@ def add_grant(b: GrantIn, req: Request, a: M.User = Depends(ADM), db: Session = 
     if b.endAt is not None and b.endAt <= start: raise HTTPException(400, "The end must be after the start")
     if b.model == "partial" and not b.parts: raise HTTPException(400, "A partial grant names its parts")
     if b.model == "paid" and not b.priceCode: raise HTTPException(400, "A paid grant names its price (price book code)")
-    if b.subject in ("user", "account", "creator", "employee", "advertiser") and b.subjectId == a.id: raise HTTPException(403, "Somebody else has to grant you access")
-    may_give(db, a, b.feature, b.model, req)
+    if b.subject == "group":
+        if not re.fullmatch(GROUP, b.subjectId): raise HTTPException(400, "A group's name has small letters, numbers, - and _ (2 to 40), for example doctors")      # people can't be in any other
+    not_own(db, a, b.subject, b.subjectId)
+    may_give(db, a, b.feature, "free" if b.model == "denied" else b.model, req)      # a refusal can take away what somebody pays for
     g = AccessGrant(subject=b.subject, subject_id=b.subjectId, feature=b.feature, mode=b.mode, model=b.model, parts=b.parts, start_at=start,
                     end_at=b.endAt, renew=b.renew, price_code=b.priceCode, reason=b.reason.strip(), by_admin=a.id)
     db.add(g); audit(db, a.handle, "access.grant", f"{b.subject}:{b.subjectId} {b.feature} {b.mode} {b.model} {b.reason[:120]}"); db.commit()
@@ -183,10 +205,11 @@ def list_grants(subjectId: str | None = Query(default=None, max_length=60), feat
 
 
 @router.delete("/admin/access/grants/{gid}")
-def end_grant(gid: str, reason: str = Query(min_length=5, max_length=300), a: M.User = Depends(ADM), db: Session = Depends(get_db)):
+def end_grant(gid: str, req: Request, reason: str = Query(min_length=5, max_length=300), a: M.User = Depends(ADM), db: Session = Depends(get_db)):
     _on(db, a)
     g = db.get(AccessGrant, gid, with_for_update=True)
     if not g or g.revoked_at: raise HTTPException(404, "Grant not found")
+    not_own(db, a, g.subject, g.subject_id); may_give(db, a, g.feature, "free", req)      # without this rule, another, free one may count
     g.revoked_at = M.now_ms(); audit(db, a.handle, "access.revoke", f"{gid} {reason[:200]}"); db.commit()
     from .feature_center import forget; forget(g.subject_id); return _gj(g)
 
@@ -201,15 +224,48 @@ def explain(user: str = Query(max_length=40), feature: str = Query(max_length=60
     return {**access(db, u, feature, mode), "order": ["1 legal/security", "2 global switch", "3 admin grant/deny", "4 entitlement", "5 own preference"]}
 
 
-@router.get("/admin/access/lookup")
-def lookup(mobile: str = Query(min_length=8, max_length=16), a: M.User = Depends(perm("users.read")), db: Session = Depends(get_db)):
+class GroupsIn(BaseModel):
+    groups: list[Annotated[str, Field(pattern=GROUP)]] = Field(max_length=20); was: list[str] = Field(max_length=20)
+    reason: str = Field(min_length=5, max_length=300)
+
+@router.get("/admin/access/people/{uid}/groups")
+def groups_of(uid: str, a: M.User = Depends(ADM), db: Session = Depends(get_db)):
+    _on(db, a)
+    u = db.get(M.User, uid)
+    if not u: raise HTTPException(404, "Account not found")
+    r = db.get(M.KV, ("access_groups", uid)); return {"userId": uid, "handle": u.handle, "groups": ((r.value if r else None) or {}).get("groups") or []}
+
+@router.put("/admin/access/people/{uid}/groups")
+def set_groups(uid: str, b: GroupsIn, req: Request, a: M.User = Depends(ADM), db: Session = Depends(get_db)):
+    """R132 screen 57: the people a group's rules are for (a profession whose papers staff have seen, a team). Joining a group gives what the group has,
+    so it asks the same permission as giving those features one by one."""
+    _on(db, a)
+    if uid == a.id: raise HTTPException(403, "Somebody else has to change your own groups")
+    if not db.get(M.User, uid): raise HTTPException(404, "Account not found")
+    from .kvutil import kv_lock
+    r = kv_lock(db, "access_groups", uid); was = (r.value or {}).get("groups") or []; now = sorted(set(b.groups))
+    if sorted(was) != sorted(b.was): raise HTTPException(409, "Somebody changed these groups meanwhile. Look at them again.")
+    t = M.now_ms(); touched = set(was) ^ set(now)      # leaving counts too: it can end a refusal
+    for f in db.scalars(select(AccessGrant.feature).distinct().where(AccessGrant.subject == "group", AccessGrant.subject_id.in_(touched), AccessGrant.revoked_at.is_(None),
+                                                                                     or_(AccessGrant.end_at.is_(None), AccessGrant.end_at > t))).all():
+        may_give(db, a, f, "free", req)      # whatever the rule says: coming or going can make another, free one count
+    r.value = {"groups": now, "at": t, "by": a.id}
+    audit(db, a.handle, "access.groups", f"{uid} {','.join(was) or '-'} -> {','.join(now) or '-'} {b.reason.strip()[:120]}"); db.commit(); return groups_of(uid, a, db)
+
+
+class NumberIn(BaseModel):
+    mobile: str = Field(min_length=8, max_length=16)
+
+
+@router.post("/admin/access/lookup")      # POST: a number in an address ends up in server logs
+def lookup(b: NumberIn, a: M.User = Depends(perm("support.write")), db: Session = Depends(get_db)):
     """Finds the account a number belongs to, with what is verified. A mobile number is never an identity on its own."""
     _on(db, a)
     from .ratelimit import limiter
     if (ra := limiter.hit(f"access_lookup:{a.id}", 30, 3600)): raise HTTPException(429, {"message": "Too many lookups", "retryAfter": ra})   # vibeloop5 LOW: no enumeration
-    from .pii import bidx, phone_is; cond = phone_is(db, mobile)
+    from .pii import bidx, phone_is; cond = phone_is(db, b.mobile)
     u = db.scalar(select(M.User).where(cond).limit(1))
-    tag = (bidx("phone", mobile) or "")[:16]
+    tag = (bidx("phone", b.mobile) or "")[:16]
     audit(db, a.handle, "access.lookup", f"mobile #{tag}"); db.commit()      # traceable without keeping the number
     if not u: return {"found": False}
     return {"found": True, "userId": u.id, "handle": u.handle, "phoneVerified": bool(getattr(u, "phone_verified", False)),

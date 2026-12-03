@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { GstSeriesCard } from './OwnerPricing';
+import { Journal } from './Journal';
 
 const inr = (p?: number | null) => (p == null ? '—' : `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`);
 const ym = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
@@ -58,6 +59,7 @@ export function FinanceLedger() {
         </>)}
       </Card>
       <GstSeriesCard />
+      <Journal />
     </>
   );
 }

@@ -20,3 +20,12 @@ def test_custom_role_lifecycle(client, admin):
     assert client.put("/admin/custom-roles/other", headers=h, json={"label": "Other", "perms": ["audit.read"]}).status_code == 403   # owner only
     assert client.delete("/admin/custom-roles/trust_lead", headers=admin).status_code == 409   # still held
     assert client.get("/admin/custom-roles", headers=admin).json()["roles"]["trust_lead"]["holders"] == [uid]
+
+def test_moving_someone_off_an_own_role_frees_it(client, admin):
+    assert client.put("/admin/custom-roles/short_lead", headers=admin, json={"label": "Short lead", "perms": ["audit.read"]}).status_code == 200
+    uid = me(client, login(client, "u2@demo.vibeloop.app"))["id"]
+    assert client.post(f"/admin/users/{uid}/custom-role", headers=admin, json={"name": "short_lead"}).status_code == 200
+    got = client.get("/admin/custom-roles", headers=admin).json()["roles"]["short_lead"]; assert got["holders"] == [uid] and uid in got["handles"]
+    assert client.patch(f"/admin/users/{uid}", headers=admin, json={"role": "fan"}).status_code == 200
+    assert client.get("/admin/custom-roles", headers=admin).json()["roles"]["short_lead"]["holders"] == []
+    assert client.delete("/admin/custom-roles/short_lead", headers=admin).status_code == 200      # was 409 for ever

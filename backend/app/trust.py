@@ -19,7 +19,7 @@ Staff (perm "trust_docs": NOT in any default role; the owner grants it per named
   GET/PUT /admin/trust/rules                (validated; retention changes need a second person via makerchecker "policy")
 Rules: require(db, u, purpose, item) is the ONLY reader of BASE["trust"]["rules"]. just_me can never need anything; a priced item
 can never be needed. Display: seals_for(db, ids, side) once per page; user_json never queries."""
-import hashlib, hmac, io, os, re, secrets, struct
+import hashlib, hmac, io, os, re, secrets, struct, time
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Response
 from pydantic import BaseModel, Field
@@ -481,7 +481,7 @@ def queue(kind: str | None = None, after: str | None = Query(None, max_length=80
     if kind: q = q.where(TrustCheck.kind == kind)
     from .paging import oldest
     rows, nxt = oldest(db, q, TrustCheck.at, TrustCheck.id, limit, after)
-    return {"items": [{**check_json(k), "userId": k.user_id, "seen": k.version} for k in rows], "next": nxt}
+    return {"items": [{**check_json(k), "userId": k.user_id, "seen": k.version, **({"first": "you" if f == a.id else "other"} if (f := first_yes(k)) else {})} for k in rows], "next": nxt}
 
 @router.get("/admin/trust/docs")
 def staff_docs(user: str, status: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -553,6 +553,10 @@ def decide_doc(did: str, b: DocDecideIn, a: M.User = Depends(STAFF), db: Session
                     body=b.reason.strip()[:300], route="Badges"))
     audit(db, a.handle, f"trust.doc.{b.action}", f"{did} {b.reason.strip()[:120]}"); db.commit(); return _staff_doc(d)
 
+def first_yes(k: TrustCheck) -> str | None:
+    """R132 screen 36: the staff member who approved first, while a second one is needed. It counts for the version they saw: a changed check starts again."""
+    p = (k.decided_by or "").split(":"); return p[1] if k.status == "in_review" and len(p) == 3 and p[0] == "first" and p[2] == str(k.version) else None
+
 class CheckDecideIn(BaseModel):
     action: Literal["approve", "refuse", "unable"]; reason: str = Field(default="", max_length=300); seen: int = Field(ge=1)
 
@@ -564,6 +568,12 @@ def decide_check(cid: str, b: CheckDecideIn, a: M.User = Depends(STAFF), db: Ses
     if k.status != "in_review": raise HTTPException(409, f"Only a check in review can be decided (this one is {k.status})")
     if b.seen != k.version: raise HTTPException(409, "The check changed, reload")
     if b.action != "approve" and not b.reason.strip(): raise HTTPException(400, "Tell the person why")
+    if b.action == "approve" and (cfg(db)["seals"].get(k.kind) or {}).get("two"):
+        f = first_yes(k)
+        if f == a.id: raise HTTPException(409, "You approved this. Somebody else has to approve it too.")
+        if not f:
+            k.version += 1; k.decided_by = f"first:{a.id}:{k.version}"
+            audit(db, a.handle, "trust.check.first_yes", f"{cid} {k.kind}"); db.commit(); return {**check_json(k), "userId": k.user_id, "seen": k.version, "first": "you"}
     if b.action == "approve":
         now = M.now_ms(); k.status, k.reason, k.decided_at, k.version, k.decided_by = "approved", "", now, k.version + 1, a.handle
         keep = int(cfg(db)["consentKeepDays"]) * DAY
@@ -616,11 +626,13 @@ def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depend
             new[k] = b[k]
     if "seals" in b:
         if not isinstance(b["seals"], dict) or set(b["seals"]) - set(SEAL_TYPES): raise HTTPException(400, f"Seal types: {', '.join(SEAL_TYPES)}")
-        new["seals"] = {**cur["seals"], **{t: {**cur["seals"][t], **{x: bool(v) for x, v in (w or {}).items() if x in ("enabled", "glow", "hush", "ads")}} for t, w in b["seals"].items()}}
+        new["seals"] = {**cur["seals"], **{t: {**cur["seals"][t], **{x: bool(v) for x, v in (w or {}).items() if x in ("enabled", "glow", "hush", "ads", "two")}} for t, w in b["seals"].items()}}
     if "activities" in b: new["activities"] = {**cur["activities"], **{a: {**cur["activities"][a], **s} for a, s in validate_activities(b["activities"]).items()}}
     if needed(cur) - needed(new):
         from .settings_guard import need; need(db, a, "users.write", "Asking people for fewer checks")
-    if "professions" in b: new["professions"] = validate_professions(db, b["professions"])
+    newly: dict = {}
+    if "professions" in b:
+        new["professions"] = validate_professions(db, b["professions"]); newly = now_needed(cur["professions"] or {}, new["professions"])
     if "lengths" in b: new["lengths"] = {k: bool(b["lengths"].get(k, cur["lengths"].get(k))) for k in ("1", "3", "6", "12")}
     if "notices" in b or "notice" in b:
         notices = {**cur["notices"], **{str(k)[:20]: str(v)[:2000] for k, v in (b.get("notices") or {}).items() if k not in cur["notices"]}}   # versions are never rewritten
@@ -632,6 +644,16 @@ def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depend
         from . import makerchecker as MC
         pending = MC.gate(db, a, "policy", "trust.retention", {"keep": {k: new[k] for k in changed}}, summary=f"Trust retention: {', '.join(f'{k}={new[k]}' for k in changed)}", always=True)
         if pending is not None: return pending
+    from . import makerchecker as MC
+    if newly:      # R132 screen 65: "Needed" waits for a second person when approvals are on, everything else in the list is saved now
+        if MC.needed(db, "policy"):
+            for pid, items in newly.items():
+                was = ((cur["professions"] or {}).get(pid) or {}).get("items") or {}
+                for i in items: new["professions"][pid]["items"][i] = was.get(i) if was.get(i) in ("optional", "off") else "optional"
+            row.value = new; audit(db, a.handle, "trust.rules", ",".join(sorted(b)))
+        pending = MC.gate(db, a, "policy", "trust.needed", {"needed": newly}, summary="Certificates needed: " + "; ".join(f"{new['professions'][p]['label']}: {', '.join(i)}" for p, i in newly.items()))
+        if pending is not None: return pending
+    start_needed(new["professions"], newly)
     row.value = new; audit(db, a.handle, "trust.rules", ",".join(sorted(b))); db.commit(); return cfg(db)
 
 
@@ -649,6 +671,44 @@ def validate_professions(db: Session, v) -> dict:
         out[pid] = {"label": str(p.get("label") or pid)[:60], "enabled": bool(p.get("enabled")), "items": items}
     return out
 
+NEEDED_AFTER = 7 * DAY
+def now_needed(old: dict, new: dict) -> dict[str, list[str]]:
+    """Certificates that become Needed for a profession people may have chosen already. Keeps in `new` from when the others are. A brand-new profession has nobody to tell."""
+    out = {}
+    for pid, p in new.items():
+        was = old.get(pid)
+        if not was or not p["enabled"]: continue
+        want = [i for i, v in p["items"].items() if v == "needed"]
+        have = [i for i in want if was.get("enabled") and (was.get("items") or {}).get(i) == "needed"]
+        if (f := {i: t for i, t in (was.get("from") or {}).items() if i in have}): p["from"] = f
+        if (n := [i for i in want if i not in have]): out[pid] = n
+    return out
+
+def start_needed(profs: dict, newly: dict) -> None:
+    for pid, items in newly.items():
+        if pid in profs: profs[pid]["items"] = {**profs[pid]["items"], **dict.fromkeys(items, "needed")}; profs[pid]["from"] = {**(profs[pid].get("from") or {}), **dict.fromkeys(items, M.now_ms() + NEEDED_AFTER)}
+
+def _apply_needed(db: Session, p: dict, approver: M.User) -> dict:
+    from .kvutil import kv_lock
+    row = kv_lock(db, "trust", "cfg"); new = {**cfg(db)}; new["professions"] = {k: {**v} for k, v in (new["professions"] or {}).items()}
+    start_needed(new["professions"], p["needed"]); ok = validate_professions(db, new["professions"])      # a certificate may have got a price while this waited
+    for pid, x in new["professions"].items(): ok[pid].update({"from": x["from"]} if x.get("from") else {})
+    row.value = {**new, "professions": ok}; audit(db, approver.handle, "trust.rules.approved", str(p["needed"])[:300]); db.commit(); return {"ok": True}
+
+def tell_needed(db: Session, now: int) -> int:
+    """Each person of the profession once, 7 days before a certificate is needed. What they were told stands in their own row. 500 at a time."""
+    from sqlalchemy import or_
+    n = 0
+    for pid, p in (cfg(db)["professions"] or {}).items():
+        for item, t in (p.get("from") or {}).items():
+            if not p.get("enabled") or t <= now: continue
+            mark = M.KV.value[f"told_{item}"].as_string()
+            for r in db.scalars(select(M.KV).where(M.KV.ns == "trust_profession", M.KV.value["id"].as_string() == pid, or_(mark.is_(None), mark != str(t))).limit(500 - n).with_for_update(skip_locked=True)):
+                day = time.strftime("%d %B %Y", time.gmtime(t / 1000 + 19800)).lstrip("0"); r.value = {**r.value, f"told_{item}": str(t)}; n += 1
+                db.add(M.Notice(user_id=r.key, kind="account", title="Your profession will need a certificate", body=f"{p['label']}: {item.replace('_', ' ')}, from {day}.", route="Badges"))
+            if n >= 500: return n
+    return n
+
 def my_profession(db: Session, uid: str) -> str | None:
     r = db.get(M.KV, ("trust_profession", uid)); return (r.value or {}).get("id") if r else None
 
@@ -656,7 +716,7 @@ def require_profession(db: Session, u: M.User, item: str) -> None:
     """For routes of a profession (e.g. a doctor's consult): needed only when this person's chosen profession says so."""
     from .realtime import feature
     pid = my_profession(db, u.id); p = (cfg(db)["professions"] or {}).get(pid or "") or {}
-    if not feature(db, u, "trust") or not feature(db, u, "professionPlans") or not p.get("enabled") or (p.get("items") or {}).get(item) != "needed": return
+    if not feature(db, u, "trust") or not feature(db, u, "professionPlans") or not p.get("enabled") or (p.get("items") or {}).get(item) != "needed" or (p.get("from") or {}).get(item, 0) > M.now_ms(): return
     ok = db.scalar(select(TrustDoc.id).where(TrustDoc.user_id == u.id, TrustDoc.kind == item, TrustDoc.status == "accepted").limit(1)) if item in DOC_KINDS else \
          db.scalar(select(TrustCheck.id).where(TrustCheck.user_id == u.id, TrustCheck.kind == item, TrustCheck.status == "approved").limit(1))
     if not ok: raise HTTPException(403, {"code": "trust_needed", "profession": pid, "item": item, "message": "Your profession needs this certificate first"})
@@ -689,7 +749,7 @@ def get_profession(u: M.User = Depends(current_user), db: Session = Depends(get_
     pid = my_profession(db, u.id); p = (cfg(db)["professions"] or {}).get(pid or "") or {}
     if not p.get("enabled"): return {"profession": None, "items": []}
     have = set(db.scalars(select(TrustDoc.kind).where(TrustDoc.user_id == u.id, TrustDoc.status == "accepted"))) | set(db.scalars(select(TrustCheck.kind).where(TrustCheck.user_id == u.id, TrustCheck.status == "approved")))
-    return {"profession": {"id": pid, "label": p["label"]}, "items": [{"item": k, "level": v, "have": k in have} for k, v in sorted(p["items"].items()) if v != "off"]}
+    return {"profession": {"id": pid, "label": p["label"]}, "items": [{"item": k, "level": v, "have": k in have, **({"from": p["from"][k]} if v == "needed" and k in (p.get("from") or {}) else {})} for k, v in sorted(p["items"].items()) if v != "off"]}
 
 
 # ---------------------------------------------------------------- hourly sweep (batched 500)
@@ -713,6 +773,8 @@ def sweep(db: Session, now: int | None = None) -> dict:
 
 def sweep_all(db: Session) -> None:
     """The hourly run (routes_trust.purge_loop): batches of 500 until nothing is left, at most 20."""
+    while tell_needed(db, M.now_ms()): db.commit()      # until everybody knows: a rule must not start for somebody who wasn't told
+    db.commit()
     for _ in range(20):
         if max(sweep(db).values()) < 500: return
 
@@ -743,4 +805,4 @@ def _apply_retention(db: Session, p: dict, ap: M.User):
     audit(db, ap.handle, "trust.rules.approved", ", ".join(f"{k}={v}" for k, v in keep.items())); db.commit()
 
 from . import makerchecker as _MC  # noqa: E402
-_MC.register("trust.retention")(_apply_retention)
+_MC.register("trust.retention")(_apply_retention); _MC.register("trust.needed")(_apply_needed)

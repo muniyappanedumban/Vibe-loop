@@ -1,19 +1,20 @@
 /* R132 screens 61-63 (vibeloop2's safety_rules.py; features.safetyRules OFF): alerts, what to do with the account, and the rules.
    Alerts are listed without their content; opening one needs a reason and is audited. Rules can only be made stricter. */
+import { sure } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { api } from '../api';
+import { api, useApi } from '../api';
 import { SafetyWords } from './SafetyWords';
 import { ACTION_TEXT, TYPE_TEXT, allowed, lengthProblem, type Alert, type Rules } from '../safetyDesk';
 
-type Layer = Record<string, unknown> & { contentRules?: { rules?: Record<string, Record<string, string>>; warningsBeforeSuspend?: number } };
+type Layer = Record<string, unknown> & { contentRules?: { rules?: Record<string, Record<string, string>>; warningsBeforeSuspend?: number; newAccountDays?: number } };
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function SafetyDesk() {
-  const { Card, Pill } = KIT;
+  const { Card, Kpi, Pill } = KIT; const sum = useApi<{ urgent: number; open: number; blockedToday: number; appeals: number }>('/admin/safety/summary');
   const [status, setStatus] = useState('open'); const [items, setItems] = useState<Alert[] | null>(null); const [rules, setRules] = useState<Rules | null>(null);
   const [sel, setSel] = useState<Alert | null>(null); const [detail, setDetail] = useState<Record<string, unknown> | null>(null); const [why, setWhy] = useState('');
-  const [draft, setDraft] = useState<Record<string, Record<string, string>>>({}); const [warn, setWarn] = useState<number | null>(null);
+  const [draft, setDraft] = useState<Record<string, Record<string, string>>>({}); const [warn, setWarn] = useState<number | null>(null); const [fresh, setFresh] = useState<number | null>(null);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
     try { setItems((await api<{ items: Alert[] }>(`/admin/safety/alerts?status=${status}`)).items); } catch (e) { setItems([]); setMsg((e as Error).message); }
@@ -24,17 +25,18 @@ export function SafetyDesk() {
   const pick = (a: Alert) => { setSel(a); setDetail(null); setWhy(''); setMsg(null); };
   const open = () => { if (!sel) return; const p = lengthProblem(why, 10); if (p) { setMsg(p); return; }
     run(async () => { setDetail(await api<Record<string, unknown>>(`/admin/safety/alerts/${encodeURIComponent(sel.id)}/view`, { method: 'POST', body: { reason: why.trim() } })); setMsg('Opened. This is in the audit log.'); }); };
-  const act = (action: 'warn' | 'suspend' | 'block' | 'dismiss') => { if (!sel) return; const p = lengthProblem(why, 5); if (p) { setMsg(p); return; }
-    if (action === 'block' && !confirm('Block this account? A block has no appeal window.')) return;
-    run(async () => { await api(`/admin/safety/accounts/${encodeURIComponent(sel.uid)}/action`, { method: 'POST', body: { action, reason: why.trim(), alertId: sel.id } }); setSel(null); await load(); setMsg('Done'); }); };
+  const act = async (action: 'warn' | 'suspend' | 'block' | 'dismiss', days?: number, devices?: boolean) => { if (!sel) return; const p = lengthProblem(why, 5); if (p) { setMsg(p); return; }
+    if (action === 'block' && !await sure(devices ? 'Block this account and its devices? Nobody can sign in on those devices then, people who share them neither. A block has no appeal window.' : 'Block this account? A block has no appeal window.')) return;
+    run(async () => { await api(`/admin/safety/accounts/${encodeURIComponent(sel.uid)}/action`, { method: 'POST', body: { action, reason: why.trim(), alertId: sel.id, ...(days ? { days } : {}), ...(devices ? { devices } : {}) } }); setSel(null); sum.reload(); await load(); setMsg('Done'); }); };
   const save = () => run(async () => {
     const base: Layer = { ...((await api<{ layers: Record<string, Layer> }>('/admin/config/layers')).layers.base ?? {}) }; const cr = base.contentRules ?? {};
     const next = { ...(cr.rules ?? {}) }; for (const [c, per] of Object.entries(draft)) next[c] = { ...(next[c] ?? {}), ...per };
-    await api('/admin/config/base', { method: 'PUT', body: { ...base, contentRules: { ...cr, rules: next, ...(warn === null ? {} : { warningsBeforeSuspend: warn }) } } });
-    setDraft({}); setWarn(null); await load(); setMsg('Saved (versioned, audited)'); });
-  const dirty = warn !== null || Object.keys(draft).length > 0;
+    await api('/admin/config/base', { method: 'PUT', body: { ...base, contentRules: { ...cr, rules: next, ...(warn === null ? {} : { warningsBeforeSuspend: warn }), ...(fresh === null ? {} : { newAccountDays: fresh }) } } });
+    setDraft({}); setWarn(null); setFresh(null); await load(); setMsg('Saved (versioned, audited)'); });
+  const dirty = warn !== null || fresh !== null || Object.keys(draft).length > 0;
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
+    {sum.data ? <div className="kpis"><Kpi label="Urgent now" value={String(sum.data.urgent)} tone={sum.data.urgent ? 'bad' : ''} /><Kpi label="Waiting" value={String(sum.data.open)} /><Kpi label="Blocked today" value={sum.data.blockedToday.toLocaleString('en-IN')} /><Kpi label="Appeals" value={String(sum.data.appeals)} /></div> : null}
     <Card title={`Safety alerts · ${items?.length ?? '…'}`} extra={<div className="tabs">{['open', 'actioned', 'dismissed', 'all'].map(s => <button key={s} className={status === s ? 'on' : ''} onClick={() => { setSel(null); setStatus(s); }}>{s}</button>)}</div>}>
       <table className="tbl"><thead><tr><th>Time</th><th>Where</th><th>Type</th><th>Account</th><th>Status</th><th /></tr></thead><tbody>
         {(items ?? []).map(a => <tr key={a.id}><td>{when(a.at)}</td><td>{a.app}</td><td>{TYPE_TEXT[a.type] ?? a.type}</td><td><code>{a.uid}</code></td>
@@ -46,8 +48,8 @@ export function SafetyDesk() {
       <p className="muted small">The reason goes in the audit log. For a warning, suspension or block, the person sees it too.</p>
       <div className="row"><input aria-label="Reason" placeholder="Reason" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
         <button className="btn sm ghost" disabled={busy} onClick={open}>Open the details</button>
-        <button className="btn sm" disabled={busy} onClick={() => act('warn')}>Warn</button><button className="btn sm" disabled={busy} onClick={() => act('suspend')}>Suspend</button>
-        <button className="btn sm danger" disabled={busy} onClick={() => act('block')}>Block</button><button className="btn sm ghost" disabled={busy} onClick={() => act('dismiss')}>Dismiss</button></div>
+        <button className="btn sm" disabled={busy} onClick={() => act('warn')}>Warn</button><button className="btn sm" disabled={busy} onClick={() => act('suspend')}>Suspend</button>{rules?.suspendDays?.map(d => <button key={d} className="btn sm" disabled={busy} onClick={() => act('suspend', d)}>Suspend {d} days</button>)}
+        <button className="btn sm danger" disabled={busy} onClick={() => act('block')}>Block</button>{rules?.deviceBlock ? <button className="btn sm danger" disabled={busy} onClick={() => act('block', undefined, true)}>Block with devices</button> : null}<button className="btn sm ghost" disabled={busy} onClick={() => act('dismiss')}>Dismiss</button></div>
       {detail ? <ul className="small">{Object.entries(detail).map(([k, v]) => <li key={k}>{k}: {String(v)}</li>)}</ul> : null}
     </Card> : null}
     {rules ? <Card title="Rules (can only be made stricter)">
@@ -57,6 +59,7 @@ export function SafetyDesk() {
           onChange={e => setDraft({ ...draft, [c]: { ...(draft[c] ?? {}), [a]: e.target.value } })}>{allowed(rules, c).map(x => <option key={x} value={x}>{ACTION_TEXT[x] ?? x}</option>)}</select></td>)}</tr>)}
       </tbody></table></div>
       <div className="row mt"><label className="small">Warnings before an urgent alert <select value={warn ?? rules.warningsBeforeSuspend} onChange={e => setWarn(Number(e.target.value))}>{[1, 2, 3].map(n => <option key={n}>{n}</option>)}</select></label>
+        {rules.newAccountDays === undefined ? null : <label className="small">New accounts: every match is urgent for <select value={fresh ?? rules.newAccountDays} onChange={e => setFresh(Number(e.target.value))}>{[...new Set([0, 3, 7, 14, 30, rules.newAccountDays])].sort((a, b) => a - b).map(n => <option key={n} value={n}>{n ? `${n} days` : 'off'}</option>)}</select></label>}
         <button className="btn sm" disabled={busy || !dirty} onClick={save}>Save rules</button></div>
     </Card> : null}
     <SafetyWords />

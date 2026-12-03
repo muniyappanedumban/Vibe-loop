@@ -1,14 +1,14 @@
 """R154 places and travel: public places from an imported file, and a person's own travel list. New tables only.
 
 Revision ID: e9f1a3b5c7d0
-Revises: c7d9e1f3a5b8 (ID from vibeloop1; goes after d8e0f2a4b6c9 once that one is in the base)
+Revises: d8e0f2a4b6c9 (ID from vibeloop1; goes after d8e0f2a4b6c9 once that one is in the base)
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'e9f1a3b5c7d0'
-down_revision: Union[str, Sequence[str], None] = 'c7d9e1f3a5b8'
+down_revision: Union[str, Sequence[str], None] = 'd8e0f2a4b6c9'
 branch_labels = None
 depends_on = None
 

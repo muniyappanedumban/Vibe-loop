@@ -125,7 +125,13 @@ def put_kyc_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(ge
     for k, v in b.items():
         if k != "required" or not isinstance(v, bool): raise HTTPException(400, "Only 'required' (true/false) can be set")
         s[k] = v
+    if kyc_settings(db)["required"] and not s["required"]:
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "policy", "kyc.settings", b, 0, "Payouts without checked identity and bank details")): return g
     db.merge(M.KV(ns="money", key="kyc", value=s)); audit(db, a.handle, "kyc.settings", str(s)); db.commit(); return s
+
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("kyc.settings")(lambda db, p, ap: put_kyc_settings(p, ap, db))
 
 
 # ---------------- send + settle ----------------

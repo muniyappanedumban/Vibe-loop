@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { refusal } from './refusal';
 import { CHANGED, keepTags, withWas } from './settingsTag';
 import { shouldRefresh, singleFlight, mayRefresh, sameSignIn, refreshRefused } from './tokenRefresh';
 
@@ -96,7 +97,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     if (res.status === 409 && own?.code === 'settings_changed') { dispatchEvent(new Event('vl-settings')); throw new ApiError(CHANGED, 409); }   // never sent again by itself
     if (own?.switches && own.message)      // money_switch, staff_security, protects_people: which settings, and who may change them
       throw new ApiError(own.message, res.status);
-    const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
+    const msg = refusal(d, res.status);
     const wrong = (data as { code?: string } | null)?.code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
     if (shouldRefresh(res.status, !!tok, retried, (data as { code?: unknown } | null)?.code ?? (d as { code?: unknown } | null)?.code, path)) {
       const cur = getToken();
@@ -129,7 +130,7 @@ export function useSettingsChanged(reload: () => void) {
 export class ApprovalPending extends Error { requestId: string; constructor(msg: string, id: string) { super(msg); this.name = 'ApprovalPending'; this.requestId = id; } }
 
 /** Staff roles the server accepts on admin routes (permissions per role come from /admin/me/permissions). */
-export const STAFF = ['owner', 'super_admin', 'ops_admin', 'moderator', 'security_admin', 'finance_admin', 'marketing_admin', 'analyst', 'support', 'admin'];
+export const STAFF = ['owner', 'super_admin', 'ops_admin', 'moderator', 'security_admin', 'finance_admin', 'marketing_admin', 'analyst', 'support', 'rights_reviewer', 'auditor', 'admin', 'custom', 'hush_admin', 'glow_admin', 'regional_admin', 'support_manager', 'ads_manager', 'brand_manager', 'verification_manager', 'creator_manager', 'config_manager', 'devops_admin', 'compliance_officer', 'translator', 'campaign_reviewer', 'read_only', 'finance_viewer', 'pricing_editor', 'finance_approver', 'refund_operator', 'payout_approver', 'ads_operator'];
 /** Password sign-in. Returns { mfaTicket } when the account has two-factor on; finish with loginMfa. */
 export async function login(email: string, password: string): Promise<{ mfaTicket?: string }> {
   const r = await api<{ token?: string; refreshToken?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/login', { method: 'POST', body: { email, password } });
@@ -203,7 +204,7 @@ export async function postDownload(path: string, body: unknown, filename: string
   if (!res.ok) {
     const j = await res.json().catch(() => ({})); const d = j?.detail;
     if (res.status === 401 && d?.code === 'step_up_required' && !stepUp && stepUpHandler) { const t = await stepUpHandler(d); if (t) return postDownload(path, body, filename, t); }
-    throw new ApiError(typeof d === 'string' ? d : d?.message ?? `Request failed (${res.status})`, res.status);
+    throw new ApiError(refusal(d, res.status), res.status);
   }
   const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

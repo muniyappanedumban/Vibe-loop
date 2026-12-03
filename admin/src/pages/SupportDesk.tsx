@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
+import { SupportProblems } from './SupportProblems';
 
 type Row = { tags?: string[]; personFirst?: boolean; id: string; ticket: string; status: string; priority: string; category: string; module: string | null; subject: string | null;
   department: string | null; assignee: string | null; possibleDuplicateOf: string | null; updatedAt: number };
@@ -21,15 +22,15 @@ const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asi
 
 export function SupportDesk() {
   const { Card } = KIT;
-  const [tab, setTab] = useState<'queue' | 'setup' | 'reports'>('queue'); const [msg, setMsg] = useState<string | null>(null);
+  const [tab, setTab] = useState<'queue' | 'problems' | 'setup' | 'reports'>('queue'); const [msg, setMsg] = useState<string | null>(null);
   const go = async (fn: () => Promise<unknown>, ok: string, after?: () => void) => { try { await fn(); setMsg(ok); after?.(); } catch (e) { setMsg((e as Error).message); } };
   return <div className="grid">
-    <Card title="Vibe Desk" extra={<div className="row">{(['queue', 'setup', 'reports'] as const).map(t =>
-      <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{{ queue: 'Tickets', setup: 'Departments & routing', reports: 'Reports' }[t]}</button>)}</div>}>
+    <Card title="Vibe Desk" extra={<div className="row">{(['queue', 'problems', 'setup', 'reports'] as const).map(t =>
+      <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{{ queue: 'Tickets', problems: 'Repeated problems', setup: 'Departments & routing', reports: 'Reports' }[t]}</button>)}</div>}>
       <p className="note">Support tickets share one system with Speak Up. A ticket holds only what the person sent — never their chats.</p>
       {msg && <p className="small" role="status">{msg}</p>}
     </Card>
-    {tab === 'queue' && <Queue go={go} />}{tab === 'setup' && <Setup go={go} />}{tab === 'reports' && <Reports />}
+    {tab === 'queue' && <Queue go={go} />}{tab === 'problems' && <SupportProblems />}{tab === 'setup' && <Setup go={go} />}{tab === 'reports' && <Reports />}
   </div>;
 }
 type Go = (fn: () => Promise<unknown>, ok: string, after?: () => void) => Promise<void>;

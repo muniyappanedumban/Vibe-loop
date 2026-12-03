@@ -48,9 +48,12 @@ def same_target(t: str) -> list[str]:
     """Apps send a post as its id, "post:<id>" names the same one."""
     return [t, t.removeprefix("post:")] if t.startswith("post:") else [t, f"post:{t}"]
 
+IN_KV = ("idea", "biz_update")      # the idea board, business updates
+
 def found(db: Session, target: str) -> tuple[str, object | None]:
     from .report_target import _kinds
     kinds = _kinds(); kind, sep, i = target.partition(":")
+    if kind in IN_KV: return kind, db.get(M.KV, (kind, i))
     if sep: return (kind, db.get(kinds[kind], i)) if kind in kinds else ("", None)      # an ad, or a kind this server doesn't know
     for kind in ("post", "user", "spark", "comment"):
         if (x := db.get(kinds[kind], target)): return kind, x
@@ -59,6 +62,7 @@ def found(db: Session, target: str) -> tuple[str, object | None]:
 def whose(db: Session, kind: str, x) -> str | None:
     if x is None or kind in ("campaign", "ad"): return None
     if kind == "user": return x.id
+    if kind in IN_KV: return (x.value or {}).get("by")
     if kind == "sticker": return (s.author_id if (s := db.get(M.Spark, x.spark_id)) else None)
     return next((v for c in ("author_id", "owner_id", "user_id", "by") if (v := getattr(x, c, None))), None)
 
@@ -76,6 +80,7 @@ def content(db: Session, target: str) -> dict:
         d |= {"text": "\n".join(w for w in (x.text, post_words(x.canvas)) if w), "removed": bool(x.hidden), "media": list(dict.fromkeys(m for m in (x.media_url, *[s.get("url") if isinstance(s, dict) else s for s in (x.media or [])]) if isinstance(m, str)))}
     elif kind == "user": d |= {"text": str((x.profile or {}).get("bio") or ""), "removed": bool(x.suspended)}
     elif kind == "sticker": d["text"] = str({k: v for k, v in (x.config or {}).items() if isinstance(v, (str, list))})
+    elif kind in IN_KV: d |= {"text": "\n".join(v for c in ("title", "body", "text") if isinstance(v := (x.value or {}).get(c), str) and v), "removed": x.value.get("status") == "hidden"}
     elif kind == "campaign": d["text"] = x.name if hasattr(x, "name") else x.id
     else:
         d["text"] = "\n".join(v for c in ("title", "text", "body") if isinstance(v := getattr(x, c, None), str) and v)
@@ -128,7 +133,7 @@ def tell(db: Session, uid: str | None, title: str, body: str, route: str = "Acco
 def taken_down(db: Session, uid: str | None, post: bool):
     tell(db, uid, "Something you shared was taken down", "It goes against the House Rules. " + ("If you think that's a mistake, ask us to look again." if post else "If you think that's a mistake, write to us in Speak Up."), "AccountStanding" if post else "SpeakUp")
 
-NAMES = {"comment": "Comment", "spark": "Blink", "status": "Mood", "sticker": "Blink sticker", "review": "Review", "job": "Job"}
+NAMES = {"comment": "Comment", "spark": "Blink", "status": "Mood", "sticker": "Blink sticker", "review": "Review", "job": "Job", "idea": "Idea", "biz_update": "Business update"}
 def remove(db: Session, a: M.User, kind: str, x, target: str, quiet: bool = False) -> tuple[bool, str]:
     """(was something done, what staff are told). quiet: the person isn't told. Caller commits."""
     if x is None: return False, "It was gone already."
@@ -138,6 +143,9 @@ def remove(db: Session, a: M.User, kind: str, x, target: str, quiet: bool = Fals
         tell(db, uid, "A heads-up from the VibeLoop team", "Your account was reported and something on it goes against the House Rules. Repeat issues can lead to a suspension.", "AccountStanding")
         return True, "They were warned. To suspend the account, open it under Users."
     if kind == "campaign": return False, "Nothing was taken down: ads are stopped under Ads."
+    if kind == "biz_update":      # as its own route asks (routes_business_buzz.staff_remove)
+        from .perms import user_perms
+        if "content.write" not in user_perms(db, a): raise HTTPException(403, "Requires permission: content.write")
     again = True
     if kind == "post": take_post(db, x)
     else:
@@ -148,7 +156,8 @@ def remove(db: Session, a: M.User, kind: str, x, target: str, quiet: bool = Fals
             elif kind == "spark": x.include_ids, x.expires_at = [], M.now_ms()      # out of the tray, chains and highlights; its author still has it
             elif kind == "review": x.status = "hidden"
             elif kind == "job": x.status = "removed"
-            else:      # a Mood, a sticker
+            elif kind == "idea": x.value = {**x.value, "status": "hidden"}
+            else:      # a Mood, a sticker, a business update
                 if kind == "status": B.close_file(db, x)
                 db.delete(x)
         again = B.save(db, uid, label, kind, a.id, seen, quiet)
