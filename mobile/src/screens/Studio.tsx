@@ -23,6 +23,8 @@ import { CanvasText } from '../components/CanvasText';
 import { useLooksOn } from '../lib/config';
 import { MediaTray } from '../components/MediaTray';
 import { MoodPick } from '../components/MoodPick';
+import { useMoods } from '../lib/useMoods';
+import { moodFor } from '../lib/moodList';
 import { AltTexts, useAltOn } from '../components/AltTexts';
 import { anyAlt, moved, newMedia, type Alts } from '../lib/imageAlt';
 import { EditedMedia } from '../components/EditedMedia';
@@ -46,7 +48,6 @@ import { schedulePresets, fmt } from './PostMedia';
 import { useSoundPick } from '../store/useSoundPick';
 import { ProductTagPicker } from '../components/ProductTags';
 
-const MOODS = ['Happy', 'Funny', 'Inspiring', 'Relaxing', 'Emotional'];
 const BGS = ['#6C3BFF', '#FF3D9A', '#FF8A3D', '#14B88D', '#0E1838', '#FFC23D'];
 export const mediaUri = (u?: string | null) => (u ? (u.startsWith('/media/') ? useSession.getState().apiUrl + u : u) : null);
 
@@ -71,7 +72,7 @@ export function NewPost({ navigation, route }: any) {
   const so = useSocial(); const isOnline = online();
   const [mode, setMode] = useState<'post' | 'thought' | 'story'>(route?.params?.mode ?? 'post');
   const [text, setText] = useState<string>(() => (typeof route?.params?.text === 'string' ? route.params.text.slice(0, 200) : '')); const [lens, setLens] = useState<string>('none'); const [power, setPower] = useState(1); const [layers, setLayers] = useState<Layer[]>([]); const looks = useLooksOn(); const drawn = lensWith(lens, { look: lens, strength: power }, looks); const [look, setLook] = useState<string | null>(null); const [hue, setHue] = useState(280); const [bg, setBg] = useState(BGS[0]);
-  const [vEdit, setVEdit] = useState<VideoEdit>({ trimStart: 0, trimEnd: 0, speed: 1, captions: [] }); const [capText, setCapText] = useState(''); const [capAlign, setCapAlign] = useState<Caption['align']>('center'); const [capStyle, setCapStyle] = useState<Caption['style']>('pop'); const [capAt, setCapAt] = useState(0); const [mood, setMood] = useState('Happy');
+  const [vEdit, setVEdit] = useState<VideoEdit>({ trimStart: 0, trimEnd: 0, speed: 1, captions: [] }); const [capText, setCapText] = useState(''); const [capAlign, setCapAlign] = useState<Caption['align']>('center'); const [capStyle, setCapStyle] = useState<Caption['style']>('pop'); const [capAt, setCapAt] = useState(0); const [moodPicked, setMood] = useState('Happy'); const moods = useMoods(), mood = moodFor(moods, moodPicked);
   const [place, setPlace] = useState(''); const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null); const [locOpen, setLocOpen] = useState(false);
   const [collab, setCollab] = useState(''); const [sound, setSound] = useState<string | null>(null); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet' | 'members'>('public'); const [minTier, setMinTier] = useState<string | null>(null); /* R105: 'members' only with both levels on */ const [heldChoice, setHeldChoice] = useState(false);   // a draft said "only these people": not sent until it is chosen again
   const choose = (a: typeof audience) => { setAudience(a); setHeldChoice(false); };
@@ -343,8 +344,8 @@ export function NewPost({ navigation, route }: any) {
           <LocationPicker visible={locOpen} onClose={() => setLocOpen(false)} current={place ? { place, lat: coords?.lat ?? null, lng: coords?.lng ?? null, approximate: true } : null}
             onPick={(p: PickedPlace | null) => { setPlace(p?.place ?? ''); setCoords(p && p.lat != null && p.lng != null ? { lat: p.lat, lng: p.lng } : null); }} />
           {mode !== 'story' ? (<>
-            <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Studio.mood_tag", "MOOD TAG")}</Text>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>{MOODS.map(m => <Chip key={m} label={m} active={mood === m} onPress={() => setMood(m)} />)}</View>
+            {moods.length ? <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Studio.mood_tag", "MOOD TAG")}</Text> : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>{moods.map(m => <Chip key={m.key} label={m.label} active={mood === m.key} onPress={() => setMood(m.key)} />)}</View>
             <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Studio.mini_vote_optional_poll", "MINI VOTE (OPTIONAL POLL)")}</Text>
             <Field placeholder={$t("app.screens.Studio.question_e_g_dosa_or_idli", "Question (e.g. Dosa or idli?)")} value={pollQ} onChangeText={setPollQ} maxLength={80} />
             <Field placeholder={$t("app.screens.Studio.options_comma_separated_2_4", "Options, comma separated (2–4)")} value={pollO} onChangeText={setPollO} />
