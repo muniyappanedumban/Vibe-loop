@@ -160,3 +160,21 @@ def test_asking_for_fewer_checks_needs_more_than_settings(client, admin):
     from app.trust import ACTIVITIES
     a = next(k for k, v in ACTIVITIES.items() if v[1] is not None)
     assert put(h, "needed") == 200 and put(h, "off") == 403 and put(admin, "off") == 200
+
+
+def test_staff_never_review_their_own_gif_theme_or_job(client):
+    from app.gif_library import NS
+    h = login(client, _set("u5", role="super_admin"))
+    with SessionLocal() as db:
+        for ns, key in ((NS, "gown"), ("themes", "OWNTHEME01")): db.merge(M.KV(ns=ns, key=key, value={"owner": "u5", "shared": "pending"}))
+        db.commit()
+    for path, b in (("/admin/gifs/gown/review", {"approve": True}), ("/admin/themes/owntheme01/unhide", None)): assert client.post(path, headers=h, json=b).status_code == 403
+
+
+def test_a_new_handle_does_not_make_a_second_reviewer(client):
+    from app.rights import AssetRightsEvent, MediaAsset
+    h = login(client, _set("u5", role="super_admin"))
+    with SessionLocal() as db:
+        x = MediaAsset(type="sound", title="t", rights_holder="h", source="x", license_name="l", status="PENDING_REVIEW"); db.add(x); db.flush()
+        db.add(AssetRightsEvent(asset_id=x.id, action="create", by="@before", detail={})); db.add(M.HandleChange(user_id="u5", old="@before", new="@after")); db.commit(); i = x.id
+    r = client.post(f"/admin/rights/assets/{i}/approve", headers=h, json={}); assert r.status_code == 403 and "Another" in r.text
