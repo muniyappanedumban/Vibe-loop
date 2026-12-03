@@ -34,7 +34,7 @@ def test_only_real_growth(client, riya, ready): assert ids(client, riya) == ["u1
 
 def test_off_is_not_found(client, riya, monkeypatch): assert client.get("/discovery/rising", headers=riya).status_code == 404
 
-@pytest.mark.parametrize("why", ["blocked", "followed", "suspended", "private", "big", "quiet", "teen", "teen viewer"])
+@pytest.mark.parametrize("why", ["blocked", "followed", "suspended", "private", "big", "quiet", "teen", "teen viewer", "limited by staff", "labelled sensitive", "muted", "muted edge", "not interested", "hidden profile"])
 def test_who_is_left_out(client, riya, ready, monkeypatch, why):
     from app.cache import cache
     from app.private_account import set_private
@@ -46,5 +46,14 @@ def test_who_is_left_out(client, riya, ready, monkeypatch, why):
     if why == "big": monkeypatch.setattr(R, "MOST", 2)
     if why == "quiet":
         with SessionLocal() as db: db.get(M.Post, "rise-u1").audience = "circle"; db.commit()
+    if why == "limited by staff":
+        with SessionLocal() as db: x = db.get(M.User, "u1"); x.settings = {**(x.settings or {}), "restrictedUntil": M.now_ms() + R.DAY}; db.commit()
+    if why == "labelled sensitive":
+        with SessionLocal() as db: db.add(M.KV(ns="user_label", key="u1", value={"sensitive": True})); db.commit()
+    if why == "muted edge":
+        with SessionLocal() as db: db.add(M.Edge(user_id="usr_riya", kind="mute", target="u1")); db.commit()
+    if why in ("muted", "not interested", "hidden profile"):
+        from app.content_prefs import ContentPref
+        with SessionLocal() as db: db.add(ContentPref(user_id="usr_riya", module="glow", kind={"muted": "mute", "not interested": "ni"}.get(why, "hide"), target_type="profile" if why == "hidden profile" else "author", target="u1", **({"scope": "all"} if why == "muted" else {}))); db.commit()
     if why.startswith("teen"): monkeypatch.setattr("app.adult.is_known_adult", lambda x: x.id != ("usr_riya" if "viewer" in why else "u1"))
     cache.clear(); assert ids(client, riya) == []

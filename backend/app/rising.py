@@ -28,15 +28,20 @@ def candidates(db: Session) -> list[str]:
 @router.get("/discovery/rising")
 def rising(limit: int = Query(12, ge=1, le=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .adult import is_known_adult
+    from .content_prefs import active, muted_author
     from .leaving import away_sql
     from .realtime import feature
     from .routes_search2 import here
     from .private_account import is_private
+    from .routes_trust import restricted
+    from .safe_search import _labelled
     from .v2common import prof, user_json
     if feature(db, u, "risingCreators") is not True: raise HTTPException(404, "Not found")
     if not is_known_adult(u): return {"items": []}
     ids = cache.get_or_set("rising", 3600, lambda: candidates(db))
     people = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids), M.User.id != u.id, M.User.id.in_(here(u)), away_sql(M.User.id, u.id),
-                                                               M.User.id.not_in(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind.in_(("follow", "restrict"))))))} if ids else {}
-    out = [x for i in ids if (x := people.get(i)) and is_known_adult(x) and not is_private(x) and not prof(x)["hidden"]]
+                                                               M.User.id.not_in(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind.in_(("follow", "restrict", "mute"))))))} if ids else {}
+    # asked now, not once an hour: limited by staff, labelled sensitive by a moderator (left out for everybody), and what this viewer muted or isn't interested in
+    bad = _labelled(db, "user_label", list(people)); mine = active(db, u); no = bad.union(mine["ni"].get("author", ()), mine["ni"].get("profile", ()), mine["hide"].get("profile", ()))
+    out = [x for i in ids if (x := people.get(i)) and i not in no and not restricted(x) and not muted_author(mine, i, "posts") and is_known_adult(x) and not is_private(x) and not prof(x)["hidden"]]
     return {"items": [{"user": user_json(x)} for x in out[:limit]]}
