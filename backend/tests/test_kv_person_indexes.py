@@ -42,3 +42,12 @@ def test_only_mine_comes_back(client, riya):
         with SessionLocal() as db: assert db.get(M.KV, ("assistantConv", "kvt1")) is None and db.get(M.KV, ("assistantConv", "kvt2")) is not None
     finally:
         with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns == "assistantConv", M.KV.key.in_(("kvt1", "kvt2"))).delete(); db.commit()
+
+
+def test_keys_that_start_with_an_id(client):
+    """ids hold "_", a wildcard in LIKE: escaped, or the index would only see the first letters."""
+    from sqlalchemy import text
+    q = str(select(M.KV).where(M.KV.ns == "r78grant", M.KV.key.startswith("usr_riya:", autoescape=True)).compile(dialect=engine.dialect, compile_kwargs={"literal_binds": True})).replace("%%", "%")
+    with engine.connect() as c:
+        c.exec_driver_sql("SET LOCAL enable_seqscan = off"); p = "\n".join(r[0] for r in c.execute(text("EXPLAIN " + q.replace(":", "\\:"))))
+    assert "usr_riya:" in p and "~>=~" in p, p

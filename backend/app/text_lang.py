@@ -7,7 +7,7 @@ from .text_script import script_lang
 
 LANGS = {"en": "English", "hi": "Hindi", "ta": "Tamil", "te": "Telugu", "ml": "Malayalam", "kn": "Kannada", "bn": "Bengali", "mr": "Marathi", "gu": "Gujarati", "pa": "Punjabi", "or": "Odia", "ur": "Urdu"}
 _W = lambda s: frozenset(s.split())   # noqa: E731
-MARATHI = _W("आहे आहेत नाही मी आम्ही तुम्ही माझा माझी माझे आणि काय होते झाले झाला करा पण मला तुला")
+MARATHI = _W("आहे आहेत नाही मी आम्ही तुम्ही माझा माझी माझे आणि काय झाले झाला करा पण मला तुला")
 LATIN = {"hi": _W("hai hain nahi nahin kya kyu kyun mera meri mere tera teri aur bhi yaar bhai acha accha achha kaise kaisa kar karo raha rahi rahe tum aap hum mein toh bahut kuch abhi wala wali sab"),
          "ta": _W("enna illa irukku iruku iruken naan nee neenga enga epdi eppadi romba nalla machan machi panna panren pannunga vanakkam da dei ipo ippo athu ithu unga enaku enakku sollu paaru vaanga"),
          "te": _W("nenu nuvvu meeru emi enti ela undi unnaru ledu kaadu chala bagundi cheppu chesthunna ra anna kada nuvu naku neeku emaindi vachindi"),

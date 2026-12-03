@@ -80,12 +80,12 @@ HIST_NS = "config_hist"; HIST_KEEP = 50
 def _snapshot(db: Session, layer_key: str, before, after, a: M.User, v: int, action: str):
     db.merge(M.KV(ns=HIST_NS, key=f"{layer_key}:{v}", value={"layer": layer_key, "version": v, "action": action, "before": before, "after": after,
                                                           "by": a.handle, "at": M.now_ms()}))
-    keys = sorted((r.key for r in db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.like(f"{layer_key}:%")))), key=lambda k: int(k.rsplit(":", 1)[1]))
+    keys = sorted((r.key for r in db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.startswith(f"{layer_key}:", autoescape=True)))), key=lambda k: int(k.rsplit(":", 1)[1]))
     for k in keys[:-HIST_KEEP]: db.delete(db.get(M.KV, (HIST_NS, k)))
 
 @router.get("/admin/config/{layer_key}/history")
 def layer_history(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.like(f"{layer_key}:%")))]
+    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.startswith(f"{layer_key}:", autoescape=True)))]
     return sorted(rows, key=lambda x: -x["version"])
 
 @router.post("/admin/config/{layer_key}/rollback/{version}")

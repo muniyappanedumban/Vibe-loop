@@ -170,6 +170,6 @@ def settings(pid: str, b: DlSettings, u: M.User = Depends(current_user), db: Ses
 @router.get("/me/media-entitlements")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from sqlalchemy import select
-    rows = db.scalars(select(M.KV).where(M.KV.ns == "mediaent", M.KV.key.like(f"{u.id}:%"))).all()
+    rows = db.scalars(select(M.KV).where(M.KV.ns == "mediaent", M.KV.key.startswith(f"{u.id}:", autoescape=True))).all()
     return [{"ref": r.value.get("ref"), **{k: _live(r.value["grants"].get(k)) for k in KINDS}} for r in rows
             if isinstance(r.value, dict) and r.value.get("v") == 2]

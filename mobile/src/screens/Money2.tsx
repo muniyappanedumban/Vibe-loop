@@ -77,9 +77,10 @@ function SellForm({ show, reload, onDone }: { show: (m: string, k?: any) => void
   const [title, setTitle] = useState(''); const [price, setPrice] = useState(''); const [desc, setDesc] = useState('');
   const [file, setFile] = useState<{ url: string; name: string } | null>(null); const [busy, setBusy] = useState(''); const [made, setMade] = useState<{ id: string; note: string } | null>(null);
   const pick = async () => {
-    const a = await pickFile(); if (!a) return;
-    setBusy($t("app.screens.Money2.uploading", "Uploading…"));
-    try { const up = await uploadMedia(a.uri, a.mime, a.name, p => setBusy(`${$t("app.screens.Money2.uploading", "Uploading…")} ${Math.round(p * 100)}%`)); setFile({ url: up.url, name: a.name }); }
+    try {
+      const a = await pickFile(); if (!a) return;
+      setBusy($t("app.screens.Money2.uploading", "Uploading…")); const up = await uploadMedia(a.uri, a.mime, a.name, p => setBusy(`${$t("app.screens.Money2.uploading", "Uploading…")} ${Math.round(p * 100)}%`)); setFile({ url: up.url, name: a.name });
+    }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); }
   };
   const save = async () => {

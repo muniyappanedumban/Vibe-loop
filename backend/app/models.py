@@ -652,6 +652,7 @@ for _f in ("owner", "status"):   # Studio jobs (migration d6f8b0c2e4a5)
 KV_BY = (("assistantConv", "user"), ("enq", "from"), ("enq", "to"), ("collab", "partner"), ("duet", "of"), ("scoped_code", "issuer"), ("gifs", "owner"), ("gifs", "media"),
          ("gifs", "shared"), ("ctool", "author"), ("ctool", "from"), ("adMeasure", "keySha"))
 KV_MS = (("assistantConv", "at"), ("enq", "at"), ("premiere", "startAt"))
+event.listen(KV.__table__, "after_create", DDL("CREATE INDEX IF NOT EXISTS ix_kv_ns_key_prefix ON kv (ns, key varchar_pattern_ops)").execute_if(dialect="postgresql"))   # "everything of this person": key starts with their id
 for _n, _f in KV_BY: event.listen(KV.__table__, "after_create", DDL(f"CREATE INDEX IF NOT EXISTS ix_kv_{_n.lower()}_{_f.lower()} ON kv ((value ->> '{_f}')) WHERE ns = '{_n}'").execute_if(dialect="postgresql"))
 for _n, _f in KV_MS: event.listen(KV.__table__, "after_create", DDL(f"CREATE INDEX IF NOT EXISTS ix_kv_{_n.lower()}_{_f.lower()} ON kv ((CAST(value ->> '{_f}' AS BIGINT))) WHERE ns = '{_n}'").execute_if(dialect="postgresql"))
 

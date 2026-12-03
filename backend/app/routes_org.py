@@ -98,7 +98,7 @@ def _view(db: Session, adv: A.Advertiser, org: dict, role: str) -> dict:
     owner = users.get(adv.owner_id)
     members = [{"userId": adv.owner_id, "handle": owner.handle if owner else None, "name": owner.name if owner else None, "role": "owner", "department": None}]
     members += [{"userId": k, "handle": users[k].handle if k in users else None, "name": users[k].name if k in users else None, **v} for k, v in org["members"].items()]
-    pending = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "org_invite", M.KV.key.like(f"{adv.id}:%")))] if role in MANAGE else []
+    pending = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "org_invite", M.KV.key.startswith(f"{adv.id}:", autoescape=True)))] if role in MANAGE else []
     return {"orgId": adv.id, "name": adv.business_name, "businessStatus": adv.status, "myRole": role, "legal": org["legal"], "departments": org["departments"],
             "seats": org["seats"], "seatsUsed": 1 + len(org["members"]) + len(pending), "members": members, "invites": pending,
             "verification": {k: v for k, v in org["verification"].items() if k != "evidence" or role in MANAGE}}
@@ -237,7 +237,7 @@ def invite(b: MemberIn, u: M.User = Depends(current_user), db: Session = Depends
     from .adult import is_known_adult
     if not is_known_adult(t): raise HTTPException(400, "Organisation seats are for adults (this account has no confirmed age of 18 or more)")
     if b.department and b.department not in org["departments"]: raise HTTPException(400, "Unknown department")
-    pending = db.scalars(select(M.KV).where(M.KV.ns == "org_invite", M.KV.key.like(f"{adv.id}:%"))).all()
+    pending = db.scalars(select(M.KV).where(M.KV.ns == "org_invite", M.KV.key.startswith(f"{adv.id}:", autoescape=True))).all()
     if 1 + len(org["members"]) + len(pending) >= org["seats"]: raise HTTPException(409, f"All {org['seats']} seats are used — remove someone or ask for more seats")
     key = f"{adv.id}:{t.id}"
     if _kv(db, "org_invite", key): raise HTTPException(409, "Already invited")

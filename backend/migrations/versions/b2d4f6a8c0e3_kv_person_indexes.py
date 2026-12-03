@@ -17,7 +17,8 @@ BY = [("assistantConv", "user"), ("enq", "from"), ("enq", "to"), ("collab", "par
       ("gifs", "shared"), ("ctool", "author"), ("ctool", "from"), ("adMeasure", "keySha")]
 MS = [("assistantConv", "at"), ("enq", "at"), ("premiere", "startAt")]
 INDEXES = [(f"ix_kv_{n.lower()}_{f.lower()}", f"kv ((value ->> '{f}')) WHERE ns = '{n}'") for n, f in BY] + \
-          [(f"ix_kv_{n.lower()}_{f.lower()}", f"kv ((CAST(value ->> '{f}' AS BIGINT))) WHERE ns = '{n}'") for n, f in MS]
+          [(f"ix_kv_{n.lower()}_{f.lower()}", f"kv ((CAST(value ->> '{f}' AS BIGINT))) WHERE ns = '{n}'") for n, f in MS] + \
+          [("ix_kv_ns_key_prefix", "kv (ns, key varchar_pattern_ops)")]      # keys that start with an id: the primary key can't do this unless the database sorts by bytes
 
 
 def upgrade() -> None:

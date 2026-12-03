@@ -7,7 +7,7 @@ from app.text_lang import language
 
 def test_the_language_of_a_post():
     for text, want in (("This is the best day of my life and I love it", "en"), ("yaar kya baat hai bahut accha laga", "hi"), ("machan enna panra romba nalla irukku", "ta"), ("nenu ela unnaru chala bagundi", "te"),
-                       ("நான் இன்று வந்தேன்", "ta"), ("मी आज आलो आहे", "mr"), ("मैं आज आया हूँ", "hi"), ("వంట చేసాను", "te"), ("Riya Kapoor", ""), ("Taj Mahal Agra India", ""), ("", ""), (None, ""), ("#love @riya https://x.in/is-the-and", "")):
+                       ("நான் இன்று வந்தேன்", "ta"), ("मी आज आलो आहे", "mr"), ("मैं आज आया हूँ", "hi"), ("वे खुश होते हैं", "hi"), ("వంట చేసాను", "te"), ("Riya Kapoor", ""), ("Taj Mahal Agra India", ""), ("", ""), (None, ""), ("#love @riya https://x.in/is-the-and", "")):
         assert language(text) == want, text
     t = time.perf_counter(); [language(f"{i} இன்று நான் வந்தேன் " * 20) for i in range(600)]; assert time.perf_counter() - t < 1      # a whole feed's candidates
 

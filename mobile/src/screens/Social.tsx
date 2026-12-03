@@ -42,6 +42,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, PRISM, R, S, T, VIVID, INK_ON_LIGHT } from '../theme/tokens';
 import { sendReport, reportWords, ReportState } from '../lib/report';
+import { LoadState } from '../components/UI';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Field, Row, IconBtn, useToast, hsl, StatStrip, shadow } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
@@ -555,12 +556,13 @@ export function Motion({ navigation }: any) {
   );
 }
 
-export const Sparks = withParams(BlinkAt, [], 'Blink', p => !!p.route?.params?.id || useSocial.getState().sparks.length > 0);
+export const Sparks = withParams((p: any) => <BlinkAt key={p.route?.params?.id ?? ''} {...p} />, [], 'Blink', (p: any) => !!p.route?.params?.id || useSocial.getState().sparks.length > 0);
 /** Opened from a notification with a Blink's id: that one, also when the phone's list is older than it. */
 function BlinkAt(p: any) {
   const id: string | undefined = p.route?.params?.id; const find = () => useSocial.getState().sparks.findIndex(x => x.id === id);
   const [start, setStart] = useState<number | null>(() => { const n = find(); return !id ? Number(p.route?.params?.start ?? 0) : n >= 0 ? n : null; }); const [gone, setGone] = useState(false);
   useEffect(() => { if (start !== null) return; let live = true; refresh().catch(() => {}).finally(() => { if (!live) return; const n = find(); n >= 0 ? setStart(n) : setGone(true); }); return () => { live = false; }; }, []);
+  if (gone && !online()) return <Screen><Header title="Blink" /><LoadState offline loading={false} err={null} onRetry={() => {}} empty={null} /></Screen>;
   if (gone) return <MissingParam navigation={p.navigation} what="Blink" />;
   return start === null ? <View style={{ flex: 1, backgroundColor: '#000', justifyContent: 'center' }}><ActivityIndicator color="#fff" /></View> : <SparksScreen {...p} start={start} />;
 }
