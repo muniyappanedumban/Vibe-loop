@@ -13,7 +13,7 @@ test('every staff role the server knows can sign in to the panel', () => {
 
 test('fraud limits: every server limit has a row; rupees and per cent come back as they were', () => {
   const py = readFileSync(new URL('../../backend/app/routes_risk.py', import.meta.url), 'utf8');
-  const keys = [...py.slice(py.indexOf('DEFAULTS = {'), py.indexOf('class RiskFlag')).matchAll(/"(\w+)": /g)].map(m => m[1]).filter(k => !['enabled', 'autoHoldOnHigh', 'adClickCheck'].includes(k));
+  const keys = [...py.slice(py.indexOf('DEFAULTS = {'), py.indexOf('class RiskFlag')).matchAll(/"(\w+)": /g)].map(m => m[1]).filter(k => !['enabled', 'autoHoldOnHigh', 'adClickCheck', 'couponCheck'].includes(k));
   assert.deepEqual(LIMITS.map(l => l[0]).sort(), keys.sort());
   for (const [v, u] of [[2000000, 'rs'], [0.3, 'pct'], [0.6, 'pct'], [10, 'n']] as const) assert.equal(kept(shown(v, u), u), v);
   assert.equal(evidence({ spend24h: 2000000 }), '₹20,000 spent in 24 hours');
