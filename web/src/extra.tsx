@@ -189,9 +189,9 @@ export function Analytics() {
             <Stat label="Spent" value={rupees(t.spent)} note={`of ${rupees(t.budget)} budgeted`} /></div>
           <div className="row"><button className="btn" disabled={!rows.length} onClick={() => saveBlob(new Blob([toCsv(rows)], { type: 'text/csv' }), 'campaigns.csv')}>Export all campaigns (CSV)</button></div>
           <FormError err={err} />
-          {rows.length ? <table className="table"><thead><tr><th>Campaign</th><th>Status</th><th>Impressions</th><th>Clicks</th><th>CTR</th><th>Spent</th><th></th></tr></thead>
+          {rows.length ? <div className="table-wrap"><table><thead><tr><th>Campaign</th><th>Status</th><th>Impressions</th><th>Clicks</th><th>CTR</th><th>Spent</th><th></th></tr></thead>
             <tbody>{live.map((c, i) => <tr key={c.id}><td><a href={`#/campaigns/${c.id}`}>{c.name}</a></td><td><Status s={c.status} /></td><td>{num(c.impressions)}</td><td>{num(c.clicks)}</td><td>{rows[i].ctr || '—'}</td><td>{rupees(c.spent)}</td>
-              <td><button className="btn btn--link" onClick={() => download(`/business/campaigns/${c.id}/report.csv`, `${c.name}.csv`).catch(e => setErr(missing(e) ? 'Detailed report files need a newer server.' : e.message))}>Full report</button></td></tr>)}</tbody></table>
+              <td><button className="btn btn--link" onClick={() => download(`/business/campaigns/${c.id}/report.csv`, `${c.name}.csv`).catch(e => setErr(missing(e) ? 'Detailed report files need a newer server.' : e.message))}>Full report</button></td></tr>)}</tbody></table></div>
             : <Empty title="No running or finished campaigns yet">Numbers appear once a campaign has been submitted.</Empty>}
           <p className="muted small">Numbers count valid, deduplicated delivery only. Reach is an estimate.</p>
         </>; }}</Gate>

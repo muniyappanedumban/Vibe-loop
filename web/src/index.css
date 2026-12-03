@@ -187,3 +187,4 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 /* R125 J10 grievance block */
 .grievance-foot{margin-top:32px;padding-top:12px;border-top:1px solid var(--line,#ddd)}
 [data-mscreen="AdvertiserType"]{margin-bottom:28px}
+.card>h2:first-child,.card>h3:first-child{margin-top:0}
