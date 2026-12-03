@@ -1,7 +1,9 @@
 """EM-16-014 skip event (never charged, needs an impression, once a day) + EM-16-043 delete a draft that never ran."""
 from tests.conftest import login
 from tests.test_campaign_reports import live, ev
-from tests.test_adworks import campaign, post, fake_provider  # noqa: F401
+from tests.test_adworks import business, campaign, post, fake_provider  # noqa: F401
+import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # who buys and sells here is an adult; the seed's people have no date
 
 
 def test_skip_event(client, admin, riya):
@@ -27,7 +29,7 @@ def test_a_draft_that_was_reviewed_once_keeps_its_records(client, admin, riya):
     """An edited rejected campaign is a draft again: its review history isn't deletable."""
     from app import models as M
     from app.db import SessionLocal
-    d = campaign(client, riya, post(client, riya))
+    business(client, admin, riya); d = campaign(client, riya, post(client, riya))
     with SessionLocal() as db:
         k = db.get(M.KV, ("adCampaignVersions", d["id"])); k.value = [*k.value, {"n": 2, "action": "reject", "by": "x", "role": "staff"}, {"n": 3, "action": "edit", "by": "x"}]; db.commit()
     assert client.delete(f"/business/campaigns/{d['id']}", headers=riya).status_code == 409

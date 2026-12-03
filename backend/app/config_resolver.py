@@ -80,6 +80,7 @@ BASE = {
 BASE["features"]["settingsSearch"] = True  # settings search in Glow and Hush (owner, 30 Nov); each person can also hide it (settings.showSettingsSearch)
 BASE["features"]["onboardingV2"] = True  # Onboarding v2 (own line so it never collides with the shared flags line)
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
+BASE["features"].setdefault("passkeys", False)  # A11 sign in with a passkey (passkeys.py); also needs PASSKEY_RP_ID and PASSKEY_ORIGINS
 BASE["features"].setdefault("imageAlt", False)  # M23: people's own descriptions of their pictures, for screen readers
 BASE["features"].setdefault("editHistory", False)  # P18: earlier texts of an edited Hush message are kept (5) and shown to its readers
 BASE["features"].setdefault("forwardLabel", False)  # P02: "Forwarded" on a passed-on Hush message (a count, never from whom)

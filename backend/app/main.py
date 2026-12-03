@@ -1092,6 +1092,7 @@ from . import access, wallet; app.include_router(access.router); app.include_rou
 from . import studio_jobs; app.include_router(studio_jobs.router)  # R132 Studio job queue (features.studioJobs, OFF)
 from . import safety_rules; app.include_router(safety_rules.router)  # R132 safety rules, alerts, actions (features.safetyRules, OFF)
 from . import message_info; app.include_router(message_info.router)  # R114 port: message info (features.messageInfo, OFF)
+from . import passkeys; app.include_router(passkeys.router)  # A11 passkey sign-in (features.passkeys, OFF)
 from . import trusted_devices; app.include_router(trusted_devices.router)  # R114 port: CAT10K M027 trusted devices (checkup = Vibe Shield)
 from . import geo_india_ready; app.include_router(geo_india_ready.router)  # R114 port: two staff declare the place list ready (location_gate asks it)
 from . import routes_analytics; app.include_router(routes_analytics.router)  # DAU/WAU/MAU, retention, funnel

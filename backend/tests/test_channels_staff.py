@@ -77,7 +77,7 @@ def test_staff_cannot_open_the_door_themselves(client, riya, ch):
 @pytest.mark.parametrize("action", ["remove_content", "warn", "suspend_user"])
 @pytest.mark.parametrize("own", [True, False])
 def test_staff_act_on_somebody_elses_report_only(client, ch, kind, action, own):
-    cid, pid = ch[False]; mod = as_role(client, "moderator"); client.post(f"/channels/{cid}/subscribe", headers=mod); m = member(client, cid)
+    cid, pid = ch[False]; mod = as_role(client, "super_admin"); client.post(f"/channels/{cid}/subscribe", headers=mod); m = member(client, cid)      # acting on a ticket needs support.write, which moderators no longer have
     code = report(client, mod if own else m, kind, pid if kind == "chan_post" else cid).json()["ticket"]
     with SessionLocal() as db: tid = db.query(M.Ticket).filter_by(code=code).one().id
     r = client.patch(f"/admin/speakup/{tid}", headers=mod, json={"action": action, "note": "x"})
