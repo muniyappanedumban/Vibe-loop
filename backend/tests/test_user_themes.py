@@ -80,3 +80,17 @@ def test_one_report_per_person_and_admin_list_in_sql(client, admin, riya):
     assert client.post(f"/themes/{code}/report", headers=other, json={"details": "spam name"}).status_code == 200
     assert client.post(f"/themes/{code}/report", headers=other, json={"details": "again"}).status_code == 409
     assert [r["reports"] for r in client.get("/admin/themes?reported=true", headers=admin).json() if r["code"] == code] == [1]
+
+
+def test_colours_kept_on_the_phone_only(client, admin, riya):
+    """Curated 060: checked here, kept nowhere here; OFF until an admin turns features.phoneColors on."""
+    on(client, admin)
+    put = lambda **kw: client.put("/me/theme-colors", headers=riya, json={"module": "glow", "colors": OK, **kw})
+    mine = lambda: client.get("/me/theme-colors", headers=riya).json()["colors"]
+    assert put().status_code == 200 and client.put("/me/theme-colors", headers=riya, json={"module": "hush", "colors": OK}).status_code == 200
+    assert put(keep=False).status_code == 403 and set(mine()) == {"glow", "hush"}                 # switch off: refused, nothing lost
+    assert client.put("/admin/config/base", headers=admin, json={"appearance": {"colorStudio": {"enabled": True}}, "features": {"phoneColors": True}}).status_code == 200
+    assert put(keep=False, colors={**OK, "ink": "#CCCCCC"}).status_code == 400 and "glow" in mine()   # unreadable: refused, nothing lost
+    r = put(keep=False, adjust=True, colors={**OK, "ink": "#CCCCCC"}).json()
+    assert r["kept"] is False and r["colors"]["ink"] == "#000000" and set(mine()) == {"hush"}        # the earlier Glow copy is gone, Hush stays
+    assert put().status_code == 200 and set(mine()) == {"glow", "hush"}                              # back to the account

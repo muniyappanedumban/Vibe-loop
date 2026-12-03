@@ -1,11 +1,12 @@
 // APPEAR-3: personal colour studio (Glow and Hush separately, WCAG AA checked on the server) + shareable themes
 // (publish → code, import by code with a preview first, report). Both only show when the admin has switched them on.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, Pressable } from 'react-native';
 import { C, T } from '../theme/tokens';
 import { Btn, Segmented, Toggle, useToast } from '../components/UI';
 import { useConfig, t as $t } from '../lib/config';
-import { call } from '../lib/api';
+import { call, useSession } from '../lib/api';
+import { keepPal, phonePals } from '../lib/phoneColors';
 import { myColors, restartToApply } from '../theme/appearance';
 import { checks } from '../lib/contrast';
 import { useMyThemeFavs, useThemeFavs } from '../lib/themeFavs';
@@ -49,11 +50,16 @@ export function ThemeStudio() {
   const saved = (myColors() as any)[mod] as Pal | undefined;
   const [pal, setPal] = useState<Pal>(saved ?? START[mod]);
   const [adjust, setAdjust] = useState(true);
+  const phoneOn = useConfig(s => (s.cfg.features as any).phoneColors === true); const me = useSession(s => s.activeId);
+  const [onPhone, setOnPhone] = useState<{ glow?: boolean; hush?: boolean }>({});   // curated 060: what is kept on this phone only, then what the person changed
+  useEffect(() => { let here = true; setOnPhone({}); if (phoneOn) phonePals(me).then(p => { if (here) setOnPhone(x => ({ glow: !!p.glow, hush: !!p.hush, ...x })); }).catch(() => {}); return () => { here = false; }; }, [phoneOn, me]);
   const [name, setName] = useState(''); const [code, setCode] = useState(''); const [pv, setPv] = useState<any>(null);
   if (a?.colorStudio?.enabled !== true && a?.sharedThemes?.enabled !== true) return null;   // R114 port: strict, missing = OFF
   const pick = (m: 'glow' | 'hush') => { setMod(m); setPal(((myColors() as any)[m] as Pal) ?? START[m]); };
   const save = async (p: Pal, m = mod) => {
-    try { const r = await call<any>('PUT', '/me/theme-colors', { module: m, colors: p, adjust });
+    try { const local = phoneOn && !!me && (onPhone[m] ?? !!(await phonePals(me))[m]);
+      const r = await call<any>('PUT', '/me/theme-colors', { module: m, colors: p, adjust, ...(local ? { keep: false } : {}) });
+      if (me && phoneOn) await keepPal(me, m, local ? r.colors : null);
       setPal(r.colors); show(r.adjusted?.length ? `Saved — ${r.adjusted.join('; ')}. Restarting…` : 'Saved — restarting to apply');
       const { syncMyColors } = require('../theme/appearance'); await syncMyColors(true); setTimeout(restartToApply, 1200);
     } catch (e: any) { show(e.message, true); }
@@ -81,6 +87,10 @@ export function ThemeStudio() {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
           <Text style={[T.small, { flex: 1 }]}>Fix unreadable colours for me</Text><Toggle value={adjust} onChange={setAdjust} label="Fix unreadable colours" />
         </View>
+        {phoneOn ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
+          <Text style={[T.small, { flex: 1 }]}>{$t("app.screens.ThemeStudio.phone_only", "Keep these colours on this phone only")}</Text>
+          <Toggle value={!!onPhone[mod]} onChange={v => setOnPhone(x => ({ ...x, [mod]: v }))} label={$t("app.screens.ThemeStudio.phone_only", "Keep these colours on this phone only")} />
+        </View> : null}
         <Text style={[T.tiny, { marginTop: 4 }]}>Text must stay readable (WCAG AA, 4.5:1). Glow and Hush are saved separately.</Text>
         <Btn small title={`Save ${mod === 'hush' ? 'Hush' : 'Glow'} colours`} style={{ marginTop: 8 }} disabled={!KEYS.every(k => hex(pal[k]))} onPress={() => save(pal)} />
       </> : null}

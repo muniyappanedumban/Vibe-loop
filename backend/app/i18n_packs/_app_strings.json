@@ -3124,6 +3124,7 @@
  "app.screens.ThemeStudio.add_favourite": "Add to favourites",
  "app.screens.ThemeStudio.already_reported": "You already reported this theme",
  "app.screens.ThemeStudio.favourites": "Favourites",
+ "app.screens.ThemeStudio.phone_only": "Keep these colours on this phone only",
  "app.screens.ThemeStudio.preview_button": "Button",
  "app.screens.ThemeStudio.preview_text": "This is how your text looks.",
  "app.screens.ThemeStudio.remove_favourite": "Remove favourite",

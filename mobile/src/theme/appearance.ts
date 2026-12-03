@@ -92,7 +92,9 @@ export async function syncMyColors(enabled?: boolean) {
   try {
     if (enabled !== true) { await AsyncStorage.removeItem(MYC_KEY); return; }
     const { call, online } = require('../lib/api'); if (!online()) return;
-    const r = await call('GET', '/me/theme-colors'); await AsyncStorage.setItem(MYC_KEY, JSON.stringify(r?.colors ?? {}));
+    const { scope, same } = require('../lib/accountScope'); const { phoneColorsOn, phonePals } = require('../lib/phoneColors'); const { shownPals } = require('../lib/phoneColorsRule');
+    const at = scope(); const phone = await phonePals(); const r = await call('GET', '/me/theme-colors'); if (!same(at)) return;   // another account came in meanwhile: its own sync writes
+    await AsyncStorage.setItem(MYC_KEY, JSON.stringify(shownPals(r?.colors, r?.enabled === false ? {} : phone, phoneColorsOn())));
   } catch {}
 }
 export const myColors = () => mine;
@@ -110,6 +112,7 @@ export function previewPalette(mod: Mod, mode: AppearanceMode): PreviewPal {
 /** Reset: forget my looks so the admin defaults apply, and clear wallpapers / my colours on the server. */
 export async function resetAppearance() {
   try { const { call, online } = require('../lib/api'); if (online()) await call('POST', '/me/appearance/reset'); } catch {}
+  try { await require('../lib/phoneColors').forgetPals(); } catch {}
   await AsyncStorage.multiRemove([KEY, KEYS.social, KEYS.chat, KB_KEY, 'vl.glow.homeWallpaper', MYC_KEY]);
   try { const { call, online } = require('../lib/api'); if (online()) { await call('DELETE', '/me/theme-colors?module=glow'); await call('DELETE', '/me/theme-colors?module=hush'); } } catch {}
   reloadApp();
