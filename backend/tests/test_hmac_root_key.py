@@ -9,7 +9,7 @@ from app import config, hmac_keys as H
 def test_prod_guard():
     from app.config import production_problems
     good = {"DATABASE_URL": "x", "JWT_SECRET": "j" * 40, "APPROVAL_SECRET": "a" * 40, "OTP_SECRET": "o" * 40, "MASTER_KEY": "m" * 44, "CORS_ORIGINS": "https://a.b",
-            "DEMO_OTP": "0", "AI_HASH_KEY": "h" * 40, "MEDIA_LINK_KEY": "k" * 40, "HMAC_ROOT_KEY": "r" * 40}
+            "DEMO_OTP": "0", "AI_HASH_KEY": "h" * 40, "MEDIA_LINK_KEY": "k" * 40, "PII_INDEX_KEY": "p" * 40, "HMAC_ROOT_KEY": "r" * 40}
     assert production_problems(good) == []
     assert any("HMAC_ROOT_KEY" in p for p in production_problems({**good, "HMAC_ROOT_KEY": ""}))
     assert any("HMAC_ROOT_KEY must be at least" in p for p in production_problems({**good, "HMAC_ROOT_KEY": "short"}))
