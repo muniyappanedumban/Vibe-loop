@@ -43,7 +43,7 @@ def test_soc_originals(client, riya, admin, monkeypatch):
     assert fm["creator"] is not None and fm["endsAt"] > 0
 
 
-def test_local_talent(client, riya, monkeypatch):
+def test_local_talent(client, dated, riya, monkeypatch):
     """150 list #80: only who asked, only in their own state, and gone again when they say so."""
     from app import models as M
     from app.db import SessionLocal
