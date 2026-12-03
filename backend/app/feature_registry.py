@@ -115,6 +115,7 @@ META.update({"remarks": ("core", "vibeloop2", "normal", [])})   # R114 Remarks i
 META.update({"tabEditor": ("core", "vibeloop4", "normal", [])})   # audit 5C tab editor
 META.update({"languagePacks": ("core", "vibeloop4", "normal", [])})   # R100 English only until native review
 META.update({"whatNext": ("glow", "vibeloop6", "normal", [])})   # audit A/L2 viewer picks what happens next
+META.update({"profileSong": ("glow", "vibeloop6", "normal", [])})   # audit A/P4 profile song
 META.update({"profileThemes": ("glow", "vibeloop6", "normal", [])})   # audit A/P2 profile looks
 META.update({"homeLayout": ("glow", "vibeloop6", "normal", [])})   # audit A/W9 own home page layout
 META.update({"amoledTheme": ("core", "vibeloop4", "normal", [])})   # R90 Black (AMOLED) appearance choice

@@ -8,6 +8,7 @@ import React from 'react';
 import { View, Text, Image, Platform, Pressable, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { ProfileSong, type Song } from './ProfileSong';
 import { C, S, T, VIVID } from '../theme/tokens';
 import { Avatar, StatStrip, Tag } from './UI';
 import { useSession } from '../lib/api';
@@ -26,7 +27,7 @@ function CoverVideo({ uri }: { uri: string }) {
 }
 
 export type HeroUser = { name: string; handle: string; hue?: number; avatar?: string | null; cover?: string | null; profileVideo?: string | null; pronouns?: string; badge?: boolean;
-  posts?: number; followers?: number; following?: number; mutuals?: { count: number; sample: { id: string; name: string; hue?: number; avatar?: string | null }[] }; mutualFriends?: number; theme?: ProfileTheme | null };
+  posts?: number; followers?: number; following?: number; mutuals?: { count: number; sample: { id: string; name: string; hue?: number; avatar?: string | null }[] }; mutualFriends?: number; theme?: ProfileTheme | null; song?: Song | null };
 
 export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar }: { user: HeroUser; top?: React.ReactNode; tag?: string; onStat?: (k: 'posts' | 'followers' | 'following') => void; onMutuals?: () => void; onAvatar?: () => void }) {
   const video = abs(user.profileVideo); const cover = abs(user.cover);
@@ -51,6 +52,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar }: { u
           {look?.nameOnCover ? null : <Text style={[T.h1, mid]} accessibilityRole="header"><Text style={font}>{user.name}</Text></Text>}<Seals of={user} size={20} />{user.badge ? <Shine motionKey="glow.verified_badge"><Text style={{ color: C.violet, fontWeight: '900' }} accessibilityLabel={$t("app.components.ProfileHero.verified", "Verified")}>✓</Text></Shine> : null}{user.badge ? <MotionArt slot="admin.badge_artwork" motionKey="admin.badge_artwork" kind="fade" style={{ width: 22, height: 22 }} /> : null}{tag ? <Tag label={tag} /> : null}
         </View>
         {look?.nameOnCover ? null : <Text style={[T.small, mid]}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>}
+        <ProfileSong song={user.song} />
         {mutualLine || user.mutualFriends ? (
           <Pressable onPress={onMutuals} disabled={!onMutuals} accessibilityRole={onMutuals ? 'button' : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
             {m?.sample.length ? <View style={{ flexDirection: 'row' }}>{m.sample.map((x, i) => <Mo key={x.id} motionKey="glow.r72_profile_creator_mutual_followers_stack" style={{ marginLeft: i ? -10 : 0, borderRadius: 14, borderWidth: 2, borderColor: C.bg }}><View><Avatar name={x.name} hue={x.hue ?? 260} size={24} uri={abs(x.avatar) ?? undefined} /></View></Mo>)}</View> : null}
