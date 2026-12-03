@@ -5,6 +5,8 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { uid, HOUR, DAY } from '../lib/util';
 import { bg, replacePost, replaceChat } from '../lib/sync';
+import { call } from '../lib/api';
+import { kindly } from '../lib/kindNudge';
 import { resolveAuthor, type Author } from '../lib/authors';
 
 export type Creator = { id: string; name: string; handle: string; hue: number; city: string; badge?: boolean; bio: string; followers: number };
@@ -98,7 +100,7 @@ export const useSocial = create<S & A>()(persist(immer(set => ({
     }));
     set(s => { if ((s.requested ?? []).includes(id)) { s.requested = s.requested.filter(x => x !== id); return; } s.following = s.following.includes(id) ? s.following.filter(x => x !== id) : [...s.following, id]; });
   },
-  comment: (id, text) => { bg('POST', `/posts/${id}/comments`, { text }, (r: any) => replacePost(r.post)); set(s => { const p = s.posts.find(x => x.id === id); if (!p) return; const bad = s.privacy.commentGuard && s.privacy.guardWords.some(w => text.toLowerCase().includes(w.toLowerCase())); if (!bad) p.comments.push({ by: 'me', text }); }); },
+  comment: (id, text) => { bg('POST', `/posts/${id}/comments`, { text }, (r: any) => replacePost(r.post), kindly(call)); set(s => { const p = s.posts.find(x => x.id === id); if (!p) return; const bad = s.privacy.commentGuard && s.privacy.guardWords.some(w => text.toLowerCase().includes(w.toLowerCase())); if (!bad) p.comments.push({ by: 'me', text }); }); },
   share: id => { bg('POST', `/posts/${id}/share`); set(s => { const p = s.posts.find(x => x.id === id); if (p) p.shares++; }); },
   addPost: p => { const id = uid('p'); bg('POST', '/posts', { ...p, id }, replacePost); set(s => { s.posts.unshift({ ...p, id, by: 'me', at: Date.now(), reactions: { heart: 0, fire: 0, laugh: 0, touch: 0, clap: 0, boom: 0 }, comments: [], shares: 0, views: 0, mine: true }); }); },
   deletePost: id => { bg('DELETE', `/posts/${id}`); set(s => { s.posts = s.posts.filter(p => p.id !== id); }); },

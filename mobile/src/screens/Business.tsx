@@ -13,6 +13,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, Segmented, StatStrip, Tag, useToast, LoadError } from '../components/UI';
 import { FixedFooter, FooterHost } from '../components/UI';
 import { Icon } from '../components/Icon';
+import { BillCard, useBill } from '../components/BillPreview';
 import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { MediaTray } from '../components/MediaTray';
 import { useMediaTray } from '../lib/media';
@@ -222,7 +223,7 @@ function AdPreview({ c }: { c: any }) {
 export function BusinessCampaign({ route }: any) {
   const id = route?.params?.id; const r = useLoad<any>(`/business/campaigns/${id}/report`); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const act = async (a: 'submit' | 'pause' | 'resume' | 'cancel') => { setBusy(true); try { await (a === 'submit' ? call('POST', `/business/campaigns/${id}/submit`) : a === 'pause' ? call('POST', `/business/campaigns/${id}/pause`) : a === 'resume' ? call('POST', `/business/campaigns/${id}/resume`) : call('POST', `/business/campaigns/${id}/cancel`)); show(a === 'submit' ? 'Submitted for review' : a === 'pause' ? 'Paused' : a === 'resume' ? 'Resumed' : 'Cancelled'); r.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
-  const c = r.d; const max = Math.max(1, ...((c?.byDay ?? []).map((d: any) => d.impressions)));
+  const c = r.d; const toSend = ['draft', 'changes', 'rejected'].includes(c?.status); const bill = useBill(id, toSend); const max = Math.max(1, ...((c?.byDay ?? []).map((d: any) => d.impressions)));
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={c?.name ?? 'Campaign'} sub={c ? `${c.objective} · ${day(c.startAt)} – ${day(c.endAt)}` : ''} right={c ? <Pill s={c.status} /> : undefined} />
@@ -238,8 +239,9 @@ export function BusinessCampaign({ route }: any) {
             : <Text style={T.small}>{$t("app.screens.Business.no_delivery_yet", "No delivery yet.")}</Text>}
           <Text style={[T.small, { marginTop: 8 }]}>{c.metricsNote}</Text>
         </Card>
+        {toSend ? <BillCard b={bill} /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
-          {['draft', 'changes', 'rejected'].includes(c.status) ? <Btn small title={$t("app.screens.Business.submit_for_review", "Submit for review")} icon="send" disabled={busy} onPress={() => act('submit')} /> : null}
+          {toSend ? <Btn small title={$t("app.screens.Business.submit_for_review", "Submit for review")} icon="send" disabled={busy || !bill.ready} onPress={() => act('submit')} /> : null}
           {['approved', 'active'].includes(c.status) ? <Btn small kind="ghost" title={$t("app.screens.Business.pause", "Pause")} icon="pause" disabled={busy} onPress={() => act('pause')} /> : null}
           {c.status === 'paused' ? <Btn small title={$t("app.screens.Business.resume", "Resume")} icon="play" disabled={busy} onPress={() => act('resume')} /> : null}
           {!['cancelled', 'completed'].includes(c.status) ? <Btn small kind="danger" title={$t("app.screens.Business.cancel", "Cancel")} icon="close" disabled={busy} onPress={() => act('cancel')} /> : null}

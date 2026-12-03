@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { shouldAsk, pointFor, sendPoint, LOCATION_NOTICE } from '../src/lib/locationConsent.ts';
+import { shouldAsk, pointFor, sendPoint, locationNotice } from '../src/lib/locationConsent.ts';
 const day = 86_400_000, now = Date.UTC(2026, 11, 3);
 test('asks only when on, undecided, and not "Not now" in the last 30 days', () => {
   assert.equal(shouldAsk(false, { choice: null }, null, now), false);
@@ -19,10 +19,10 @@ test('nothing is sent without a yes; approximate is about 1 km; precise needs bo
   assert.deepEqual(pointFor('precise', 12.12345, 78.16789, 8, false), { lat: 12.12, lng: 78.17, accuracyM: 1000 });
   assert.equal(pointFor('approx', NaN, 1, 1, true), null); assert.equal(pointFor('approx', 91, 1, 1, true), null);
 });
-test('the notice says what, how exact, how to turn it off, and never in Hush', () => { for (const w of [/about 1 km/, /exact spot/, /turn it off/, /never use it in Hush/]) assert.match(LOCATION_NOTICE, w); });
+test('the notice says it is for ads, how exact, how to turn it off, and never in Hush; Precise only where it is open', () => { for (const w of [/ads and offers near you/, /about 1 km/, /turn it off any time in Settings/, /never use it in Hush/]) for (const p of [true, false]) assert.match(locationNotice(p), w); assert.match(locationNotice(true), /exact spot/); assert.doesNotMatch(locationNotice(false), /[Pp]recise|exact/); });
 test('the host is strictly gated, asks with our words before the phone, and sends only after a yes', () => {
   const s = readFileSync(new URL('../src/components/LocationConsentHost.tsx', import.meta.url), 'utf8');
-  assert.match(s, /location_consent === true/); assert.match(s, /LOCATION_NOTICE/);
+  assert.match(s, /location_consent === true/); assert.match(s, /locationNotice\(precise\)/);
   const put = s.indexOf("'PUT', '/me/location-consent'"), req = s.indexOf('requestForegroundPermissionsAsync'); assert.ok(put > 0 && req > put, 'our choice is recorded before the phone prompt');
   assert.match(s, /Not now/); assert.match(s, /Don’t use my location/); assert.match(s, /setAsk\(null\); setErr\(null\);/); assert.doesNotMatch(s, /catch \{\}/);
   assert.match(readFileSync(new URL('../App.tsx', import.meta.url), 'utf8'), /<LocationConsentHost \/>/);
@@ -33,3 +33,7 @@ test('an account switch while the phone is being asked or the spot is being read
   assert.deepEqual(await run(null), [true, 1]); assert.deepEqual(await run('permission'), [false, 0]); assert.deepEqual(await run('position'), [false, 0]);
 });
 test('no yes, or the phone says no: nothing is sent', async () => { assert.deepEqual(await run(null, 'none'), [false, 0]); assert.deepEqual(await run(null, null), [false, 0]); assert.deepEqual(await run(null, 'precise', false), [false, 0]); });
+test('it can really be turned off in Settings, also after the feature is; without location_precise only about 1 km is ever sent', () => {
+  const h = readFileSync(new URL('../src/components/LocationConsentHost.tsx', import.meta.url), 'utf8'); assert.match(readFileSync(new URL('../src/screens/System.tsx', import.meta.url), 'utf8'), /<LocationChoiceCard \/>/);
+  assert.match(h, /\['none', 'Off'\]/); assert.match(h, /wanted === 'precise' && !exactOpen\(\) \? 'approx' : wanted/); assert.match(h, /\{precise \? <Btn kind="ghost" title="Precise"/);
+});

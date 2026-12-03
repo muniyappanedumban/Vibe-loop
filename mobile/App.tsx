@@ -26,6 +26,7 @@ import { refresh } from './src/lib/sync';
 import { startUsageReporter } from './src/lib/usage';
 import { startWellbeingNudges } from './src/lib/wellbeingNudge';
 import { WellbeingNudge } from './src/components/WellbeingNudge';
+import { KindNudge } from './src/components/KindNudge';
 import { useConfig, loadConfig, navItems } from './src/lib/config';
 import { chat } from './src/chat/useChat';
 import { gate } from './src/components/Gate';
@@ -248,6 +249,7 @@ export default function App() {
       <ConsentGate />
       <LocationConsentHost />
       <WellbeingNudge />
+      <KindNudge />
       <AnnouncementHost />
       <InAppHost />
       <FlashHost />

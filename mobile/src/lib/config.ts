@@ -39,7 +39,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   version: 0, resolvedFor: { country: 'IN', zone: 'IN', slab: 'starter', lang: 'en' }, modules: { social: true, chat: true },
   nav: { social: nav([['Home', 'Hub', 'home'], ['Explore', 'Drift', 'compass'], ['Create', 'Make', 'plus'], ['Motion', 'Flicks', 'motion'], ['Profile', 'Me', 'user']]),
          chat: nav([['Chats', 'Hush', 'chats'], ['Friends', 'Squad', 'friends'], ['Vibes', 'Moods', 'vibes'], ['Towns', 'Hoods', 'towns'], ['ChatMe', 'Me', 'me']]) },
-  screens: {}, features: {}, limits: { maxAccounts: 5, statusHours: 24, editWindowMin: 15, undoWindowMin: 60 }, fees: { platformFee: 0.08 },
+  screens: {}, features: {}, limits: { maxAccounts: 5, statusHours: 24, editWindowMin: 15, undoWindowMin: 60 }, fees: { platformFee: 0 },   // no fee until the server says there is one (it is 0 until the owner approves one)
   languages: { default: 'en', available: ['en'], strings: {} }, banner: null,
 };
 export const LANG_NAMES: Record<string, string> = { en: 'English', hi: 'हिन्दी', ta: 'தமிழ்', te: 'తెలుగు', kn: 'ಕನ್ನಡ', ml: 'മലയാളം', mr: 'मराठी', bn: 'বাংলা',

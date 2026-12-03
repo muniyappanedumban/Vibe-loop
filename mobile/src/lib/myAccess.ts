@@ -27,9 +27,19 @@ export const showsPref = (i: AccessItem) => i.allowed || i.layer === 5;
 export const isAccessItem = (x: any): x is AccessItem => !!x && typeof x.feature === 'string' && typeof x.allowed === 'boolean' && [1, 2, 3, 4, 5].includes(x.layer) && typeof x.why === 'string';
 export const isWallet = (x: any): x is Wallet => !!x && [x.balance, x.available, x.expired].every(n => Number.isInteger(n) && n >= 0) && Array.isArray(x.history);
 
-export const NOT_CASH = 'VibeLoop credits can be used for VibeLoop purchases only. They are not cash and cannot be withdrawn or sent to anyone.';
+export const NOT_CASH = 'Wallet credits can be used for VibeLoop purchases only. They are not cash and cannot be withdrawn or sent to anyone.';
 export function walletLine(e: WalletEntry): { title: string; sub: string } {
   const plus = e.kind === 'credit' || (e.kind === 'correction' && e.amount > 0);
   const what = { credit: 'Added', debit: 'Used', expire: 'Expired', correction: 'Correction' }[e.kind];
-  return { title: `${what} ${plus ? '+' : '−'}${Math.abs(e.amount)} credits`, sub: `${e.reason} · ${day(e.at)}${e.expiresAt && e.kind === 'credit' ? ` · expires ${day(e.expiresAt)}` : ''}` };
+  return { title: `${what} ${plus ? '+' : '−'}${Math.abs(e.amount)} wallet credits`, sub: `${e.reason} · ${day(e.at)}${e.expiresAt && e.kind === 'credit' ? ` · expires ${day(e.expiresAt)}` : ''}` };
+}
+
+// ---- asking for access (R136 §9; features.accessRequests) ----
+export type AccessAsk = { id: string; feature: string; mode: Mode | 'both'; status: 'pending' | 'approved' | 'rejected' | 'withdrawn'; reason?: string | null; sentAt: number; decidedAt?: number | null; canResubmit?: boolean };
+export const askLine = (a: AccessAsk) => [{ pending: 'Waiting for VibeLoop to decide', approved: 'Approved', rejected: 'Not approved', withdrawn: 'You withdrew it' }[a.status] ?? a.status, a.reason ?? '', day(a.decidedAt ?? a.sentAt)].filter(Boolean).join(' · ');
+/** Can be asked for: not available, not simply for sale, not one's own choice, not already waiting, and not refused for good. A legal block or a switched-off feature can't be asked away. */
+export function canAsk(i: AccessItem, asks: AccessAsk[], mode: Mode): boolean {
+  if (i.allowed || ![3, 4].includes(i.layer) || priceWords(i.price)) return false;
+  const last = asks.filter(a => a.feature === i.feature && (a.mode === mode || a.mode === 'both')).sort((a, b) => b.sentAt - a.sentAt)[0];
+  return !last || last.status === 'withdrawn' || last.status === 'approved' || (last.status === 'rejected' && last.canResubmit === true);
 }

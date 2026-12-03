@@ -16,7 +16,7 @@ import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, ScoreRing, Thumb, Avatar
 import { ProfileHero } from '../components/ProfileHero';
 import { GetStartedCard } from './GetStarted';
 import { Icon } from '../components/Icon';
-import { useStore, balanceOf, PLATFORM_FEE } from '../store/useStore';
+import { useStore, balanceOf } from '../store/useStore';
 import { loopScore } from '../lib/score';
 import { useSocial, compact } from '../store/useSocial';
 import { VibeMoji } from '../components/VibeMoji';

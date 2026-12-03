@@ -14,16 +14,17 @@ const useOn = () => useConfig(x => (x.cfg.features as any).oneTap === true && (x
 export function Compare({ navigation }: any) {
   const on = useOn();
   const [q, setQ] = useState(''); const [items, setItems] = useState<any[] | null>(null); const [next, setNext] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null); const asked = useRef(0);
-  const load = (more = false) => { if (!on || !online()) return; const n = ++asked.current; setErr(null);
+  const load = (more = false) => { if (!on) return; if (!online()) { setErr('Connect to the internet to compare prices.'); return; } const n = ++asked.current; setErr(null);
     call<any>('GET', `/compare/products?q=${encodeURIComponent(q.trim())}&limit=30${more && next ? `&cursor=${encodeURIComponent(next)}` : ''}`)
       .then(r => { if (n !== asked.current) return; setItems(x => [...(more ? x ?? [] : []), ...(Array.isArray(r?.items) ? r.items : [])]); setNext(r?.next ?? null); })
       .catch(e => { if (n === asked.current) setErr(e.message); }); };
-  useEffect(() => { const t = setTimeout(() => load(), 300); return () => clearTimeout(t); }, [q, on]);
+  useEffect(() => { setNext(null); const t = setTimeout(() => load(), 300); return () => clearTimeout(t); }, [q, on]);   // an old cursor never goes with new words
   if (!on) return <Screen><Header title="Compare prices" /><Text style={T.small}>{OFF}</Text></Screen>;
   return <Screen><Header title="Compare prices" sub="Prices from our partner shops" />
     <Field placeholder="Search a product" value={q} onChangeText={setQ} />
     {!items ? <LoadState loading={!err} err={err} onRetry={() => load()} /> : !items.length ? <Text style={T.body}>Nothing found.</Text>
       : <Card>{items.map(p => <Row key={p.id} icon="shop" title={p.title} sub={`${p.brand ? p.brand + ' · ' : ''}${p.offers} offer${p.offers === 1 ? '' : 's'}${p.lowest ? ` · from ${money(p.lowest.priceMinor, p.lowest.currency)} at ${p.lowest.partner}` : ''}`} onPress={() => navigation.navigate('CompareProduct', { id: p.id })} />)}</Card>}
+    {items && err ? <View style={{ marginTop: S.sm }}><Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{err}</Text><Btn small kind="ghost" title="Try again" onPress={() => load()} /></View> : null}
     {next ? <Btn kind="ghost" title="More" onPress={() => load(true)} style={{ marginTop: S.sm }} /> : null}
   </Screen>;
 }
@@ -52,7 +53,7 @@ export function CompareProduct({ route, navigation }: any) {
 
 function Reviews({ id, show }: { id: string; show: (m: string, k?: any) => void }) {
   const [d, setD] = useState<{ avg: number | null; count: number; items: Review[]; next?: string | null } | null>(null); const [rating, setRating] = useState(0); const [text, setText] = useState(''); const [busy, setBusy] = useState(false); const [sure, setSure] = useState<string | null>(null);
-  const load = () => call<any>('GET', `/compare/products/${encodeURIComponent(id)}/reviews`).then(setD).catch(e => show(e.message, 'err'));
+  const load = (cursor?: string) => call<any>('GET', `/compare/products/${encodeURIComponent(id)}/reviews${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`).then(r => setD(x => (cursor && x ? { ...r, items: [...x.items, ...(r.items ?? [])] } : r))).catch(e => show(e.message, 'err'));
   useEffect(() => { load(); }, [id]);
   const post = async () => { const p = reviewProblem(rating, text); if (p) return show(p, 'err'); if (busy) return; setBusy(true);
     try { await call('POST', `/compare/products/${encodeURIComponent(id)}/reviews`, { rating, text: text.trim() }); setText(''); show('Review saved'); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -65,6 +66,7 @@ function Reviews({ id, show }: { id: string; show: (m: string, k?: any) => void 
       {r.text ? <Text style={T.body}>{r.text}</Text> : null}
       <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}><Text style={T.small}>{ago(r.at)}{r.verifiedPurchase ? ' · bought it' : ''}</Text><Chip label={sure === r.id ? 'Tap again to report' : 'Report'} icon="flag" onPress={() => report(r.id)} /></View>
     </View>)}
+    {d?.next ? <Btn small kind="ghost" title="More reviews" onPress={() => load(d.next!)} /> : null}
     <Text style={[T.h3, { marginTop: S.md }]}>Your review</Text>
     <View style={{ flexDirection: 'row', gap: S.xs, marginVertical: S.xs }}>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={`${n}`} icon="star" active={rating === n} onPress={() => setRating(n)} />)}</View>
     <Field placeholder="What was it like? (optional)" value={text} onChangeText={setText} maxLength={1000} multiline />

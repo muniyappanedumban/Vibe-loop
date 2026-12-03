@@ -11,6 +11,7 @@ test('short ID: 5 characters, capitals and digits, both kinds, no look-alikes', 
 test('emergency info: up to 2 contacts with real numbers, a listed blood group, short notes, not empty', () => {
   const c = { name: 'Raman S', relation: 'father', phone: '+91 98765 11100' };
   assert.equal(infoProblem({ contacts: [c] }), null);
+  assert.match(infoProblem({ contacts: [{ ...c, relation: ' ' }] })!, /how you know/);   // the server refuses a blank one (vibeloop9)
   assert.match(infoProblem({ contacts: [c, c, c] })!, /up to 2/); assert.match(infoProblem({ contacts: [{ ...c, phone: '12' }] })!, /mobile number/);
   assert.match(infoProblem({ contacts: [], bloodGroup: 'Z+' })!, /blood group/); assert.match(infoProblem({ contacts: [] })!, /at least one/);
   assert.match(infoProblem({ contacts: [], medicalNotes: 'x'.repeat(301) })!, /300/);
@@ -39,4 +40,12 @@ test('own ID at the start and in Settings; another account\'s answer is dropped;
   const r = (f: string) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
   assert.match(r('components/ShortIdChip.tsx'), /useSession\.getState\(\)\.activeId === account\) setMine/); for (const f of ['screens/GetStarted.tsx', 'screens/System.tsx']) assert.match(r(f), /<MyShortId /, f);
   assert.match(r('screens/System.tsx'), /n\.kind !== 'security' && g\[0\]\.kind === n\.kind/);
+});
+test('turned off: what was saved can still be found and deleted, nothing can be added', () => {
+  const e = readFileSync(new URL('../src/screens/EmergencyInfo.tsx', import.meta.url), 'utf8'); const off = e.slice(e.indexOf('if (!on) return'), e.indexOf('const setC ='));
+  assert.match(off, /onPress=\{remove\}/); assert.doesNotMatch(off, /onPress=\{save\}|<Field/); assert.match(readFileSync(new URL('../src/screens/System.tsx', import.meta.url), 'utf8'), /emergencyOn \|\| emergencyKept \?/);
+});
+test('emergency info, access and wallet start again when the account changes', () => {
+  const r = (f: string) => readFileSync(new URL('../src/screens/' + f, import.meta.url), 'utf8');
+  assert.match(r('EmergencyInfo.tsx'), /fill\(null\); setInfo\(undefined\);[^\n]*\[on, account\]/); assert.match(r('MyAccess.tsx'), /setItems\(null\); load\(\); \}, \[mode, on, account\]/); assert.match(r('MyAccess.tsx'), /setW\(null\); load\(\); \}, \[on, account\]/);
 });

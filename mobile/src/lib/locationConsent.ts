@@ -4,7 +4,8 @@ export type Choice = 'none' | 'approx' | 'precise';
 export type ConsentState = { choice: Choice | null; noticeVersion?: string; decidedAt?: number | null };
 export const NOTICE_VERSION = '2026-12-03';
 export const NOT_NOW_DAYS = 30;
-export const LOCATION_NOTICE = 'VibeLoop can use where you are to show nearby places and local offers. Approximate means your area (about 1 km). Precise means your exact spot. You can change this or turn it off any time in Settings. We never use it in Hush.';
+/** What it is for comes first (vibeloop5): ads. "Precise" is named only where VibeLoop has opened it (features.location_precise). */
+export const locationNotice = (precise: boolean) => `VibeLoop would use where you are to show you ads and offers near you, and nearby places. Approximate means your area, about 1 km.${precise ? ' Precise means your exact spot.' : ''} We keep only the latest one. You can change this or turn it off any time in Settings, under Privacy & data. We never use it in Hush.`;
 
 /** Ask only when the feature is on, the person has never decided, and they didn't say "Not now" in the last 30 days. */
 export function shouldAsk(on: boolean, s: ConsentState | null, notNowAt: number | null, now = Date.now()): boolean {

@@ -19,6 +19,7 @@ import { useConfig } from '../lib/config';
 import { mayChange } from '../lib/askPerson';
 import { useAi } from '../lib/aiSwitch';
 import { MyShortId } from '../components/ShortIdChip';
+import { LocationChoiceCard } from '../components/LocationConsentHost';
 import { thisPhone } from '../lib/thisPhone';
 import { ago } from '../lib/util';
 import { online, useSession, call } from '../lib/api';
@@ -129,7 +130,8 @@ function Grp({ deep, i, id, title, children }: { deep: boolean; i: number; id: s
 }
 export function Settings({ route, navigation }: any) {
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
-  const emergencyOn = useConfig(c => (c.cfg.features as any).emergency_info === true);   // R138
+  const emergencyOn = useConfig(c => (c.cfg.features as any).emergency_info === true); const [emergencyKept, setEmergencyKept] = useState(false); const meNow = useSession(x => x.activeId);   // R138: off, but saved info must stay deletable
+  useEffect(() => { setEmergencyKept(false); if (emergencyOn || !meNow || !online() || !show_('privacy')) return; let live = true; call<any>('GET', '/me/emergency-info').then(r => { if (live && Array.isArray(r?.contacts)) setEmergencyKept(true); }).catch(() => {}); return () => { live = false; }; }, [emergencyOn, meNow]);
   const st = useStore(); const s = st.settings; const set = st.setSetting; const uq = useUploadQuality(); const cfgLimits = useConfig(c => c.cfg.limits);
   const { toast, show } = useToast();
   const demo = useSession(x => x.mode === 'demo'); const handle = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle) ?? st.user.handle;
@@ -168,11 +170,12 @@ export function Settings({ route, navigation }: any) {
         </Grp> : null}
         {show_('privacy') ? <Grp deep={!!sec} i={1} id="privacy-data" title={$t("app.screens.System.privacy_data", "Privacy & data")}>
           <SeoCard />
+          <LocationChoiceCard />
           {ai.ai.state !== 'none' ? <Card style={{ marginBottom: 12 }}><Row icon="spark" title="AI features" sub={aiSays} right={ai.ai.state === 'on' || ai.ai.state === 'off' ? <Toggle value={ai.ai.state === 'on'} onChange={setAi} label="AI features" /> : ai.ai.state === 'unknown' ? <View style={{ gap: 6 }}><Btn small kind="ghost" title="Read again" onPress={ai.load} /><Btn small kind="ghost" title="Switch off" disabled={ai.busy} onPress={() => setAi(false)} /></View> : undefined} /></Card> : null}
           <Card style={{ marginBottom: 12 }}>
             <Row icon="shield" title={$t("app.screens.System.guardian_consent", "Guardian consent")} sub={$t("app.screens.System.for_accounts_under_18", "For accounts under 18")} onPress={() => navigation.navigate('GuardianConsent')} />
             <Row icon="user" title={$t("app.screens.System.nominee", "Nominee")} sub={$t("app.screens.System.someone_who_can_act_on_your_data_if_you_", "Someone who can act on your data if you can't")} onPress={() => navigation.navigate('Nominee')} />
-            {emergencyOn ? <Row icon="heart" title="Emergency info" sub="Optional contacts and medical notes for a real emergency" onPress={() => navigation.navigate('EmergencyInfo')} /> : null}
+            {emergencyOn || emergencyKept ? <Row icon="heart" title="Emergency info" sub="Optional contacts and medical notes for a real emergency" onPress={() => navigation.navigate('EmergencyInfo')} /> : null}
           </Card>
           <Card>
             <Row icon="eye" title={$t("app.screens.System.muted_blocked", "Muted & blocked")} sub={$t("app.screens.System.accounts_words_and_posts_you_ve_muted_hi", "Accounts, words and posts you've muted, hidden, restricted or blocked")} onPress={() => navigation.navigate('MutedAndBlocked')} />

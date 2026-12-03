@@ -17,7 +17,7 @@ test('shapes are checked; a negative or fractional balance is refused', () => {
   assert.equal(isAccessItem({ ...base, layer: 7 }), false); assert.equal(isWallet({ balance: -1, available: 0, expired: 0, history: [] }), false); assert.equal(isWallet({ balance: 1.5, available: 0, expired: 0, history: [] }), false); assert.equal(isWallet({ balance: 0, available: 0, expired: 0, history: [] }), true);
 });
 test('wallet lines sign the amount and show the balance after', () => {
-  assert.equal(walletLine({ id: 'a', kind: 'debit', amount: 150, reason: 'Creator Pro', at: Date.UTC(2026, 11, 3) }).title, 'Used −150 credits');
+  assert.equal(walletLine({ id: 'a', kind: 'debit', amount: 150, reason: 'Creator Pro', at: Date.UTC(2026, 11, 3) }).title, 'Used −150 wallet credits');
   assert.match(walletLine({ id: 'b', kind: 'credit', amount: 500, reason: 'Promo', at: Date.UTC(2026, 11, 3), expiresAt: Date.UTC(2027, 2, 3) }).sub, /^Promo · 3 Dec 2026 · expires 3 Mar 2027$/);
 });
 test('the wallet screen says "not cash" and offers no withdraw or transfer, and both screens are strictly gated', () => {
@@ -27,3 +27,17 @@ test('the wallet screen says "not cash" and offers no withdraw or transfer, and 
   assert.ok(NOT_CASH.includes('not cash'));
 });
 test('no billing period: the price is shown without one, never "/ null"', () => { assert.match(accessLine({ ...base, layer: 4, why: 'not_entitled', price: { code: 'x', amount: 19900, currency: 'INR', period: null } }).words, /^₹199 incl\. GST\./); });
+import { askLine, canAsk, type AccessAsk } from '../src/lib/myAccess.ts';
+import { isBill, lineWords } from '../src/lib/billPreview.ts';
+const ask = (o: Partial<AccessAsk>): AccessAsk => ({ id: '1', feature: 'studio_video', mode: 'glow', status: 'pending', sentAt: 1, ...o }); const no = { ...base, layer: 4 as const, why: 'not_entitled' as const };
+test('asking: only where a person could say yes; never a legal block, a switched-off feature or something for sale', () => { assert.equal(canAsk(no, [], 'glow'), true); for (const layer of [1, 2, 5] as const) assert.equal(canAsk({ ...no, layer }, [], 'glow'), false); assert.equal(canAsk({ ...no, price: { code: 'x', amount: 100, currency: 'INR', period: null } }, [], 'glow'), false); });
+test('asking again: not while waiting, not after a final no; the newest answer counts, per side', () => {
+  assert.equal(canAsk(no, [ask({})], 'glow'), false); assert.equal(canAsk(no, [ask({})], 'hush'), true); assert.equal(canAsk(no, [ask({ mode: 'both' })], 'hush'), false);
+  assert.equal(canAsk(no, [ask({ status: 'rejected' })], 'glow'), false); assert.equal(canAsk(no, [ask({ status: 'rejected', canResubmit: true })], 'glow'), true); assert.equal(canAsk(no, [ask({ status: 'withdrawn', sentAt: 1 }), ask({ sentAt: 2 })], 'glow'), false);
+  assert.match(askLine(ask({ status: 'rejected', reason: 'Too new', sentAt: Date.UTC(2026, 11, 3) })), /^Not approved · Too new · 3 Dec 2026$/);
+});
+test('campaign cost: an odd answer is not a cost; while the preview is on nothing is sent without one', () => {
+  const b = { type: 'Fixed', targeting: null, days: 14, lines: [{ code: 'a', label: 'Fee', amount: 150000, unit: 'per campaign' }], taxPct: 18, tax: 27000, totalMax: 177000, paymentNeeded: true, refundTerms: null };
+  assert.equal(isBill(b), true); assert.equal(lineWords(b.lines[0]), 'Fee: ₹1,500 per campaign'); for (const x of [null, {}, { ...b, totalMax: -1 }, { ...b, totalMax: 1.5 }, { ...b, lines: [{ label: 'x' }] }]) assert.equal(isBill(x), false);
+  const s = readFileSync(new URL('../src/screens/Business.tsx', import.meta.url), 'utf8'); assert.match(s, /disabled=\{busy \|\| !bill\.ready\} onPress=\{\(\) => act\('submit'\)\}/); assert.match(readFileSync(new URL('../src/components/BillPreview.tsx', import.meta.url), 'utf8'), /billPreview === true/);
+});

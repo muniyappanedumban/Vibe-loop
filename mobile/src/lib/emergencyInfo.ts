@@ -7,7 +7,7 @@ export const NOTICE = 'This is optional. We keep only what you type here, encryp
 /** Checks before sending; the server checks again. Returns the first problem or null. */
 export function infoProblem(i: EmergencyInfo): string | null {
   if (i.contacts.length > 2) return 'Add up to 2 emergency contacts.';
-  for (const c of i.contacts) { if (c.name.trim().length < 2) return 'Add the contact’s name.'; if (!/^\+?\d{10,13}$/.test(c.phone.replace(/[\s-]/g, ''))) return 'Add the contact’s 10-digit mobile number.'; }
+  for (const c of i.contacts) { if (c.name.trim().length < 2) return 'Add the contact’s name.'; if (!c.relation.trim()) return 'Add how you know this contact, for example father or friend.'; if (!/^\+?\d{10,13}$/.test(c.phone.replace(/[\s-]/g, ''))) return 'Add the contact’s 10-digit mobile number.'; }
   if (i.bloodGroup && !BLOOD.includes(i.bloodGroup)) return 'Choose a blood group from the list.';
   if ((i.medicalNotes ?? '').length > 300) return 'Medical notes can be up to 300 letters.';
   if (!i.contacts.length && !i.bloodGroup && !(i.medicalNotes ?? '').trim()) return 'Add at least one emergency contact, or your blood group, or a medical note.';
