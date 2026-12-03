@@ -95,7 +95,9 @@ def ticket_json(db: Session, t: M.Ticket, admin: bool = False) -> dict:
         if (z := db.info.get("staff_zones")) and t.target_id and t.target_type != "none":      # staff with a state limit: never the words or name of somebody who lives elsewhere (or whose place isn't known)
             from .staff_security import outside_zones
             who = (d["target"] or {}).get("userId")
-            if not who or outside_zones(db, z, who): d["target"], d["targetId"] = {"label": "Somebody in another state"}, None
+            if not who or outside_zones(db, z, who):
+                d["target"], d["targetId"] = {"label": "Not shown: outside your states"}, None
+                d["history"] = [{k: v for k, v in h.items() if k != "result"} for h in d["history"]]      # "suspended @name"
     return d
 
 def post_note(p: M.Post) -> dict:
@@ -271,6 +273,7 @@ def do_action(db: Session, a: M.User, t: M.Ticket, action: str) -> str:
     info = target_info(db, t)
     if not info: raise HTTPException(400, "This ticket has no actionable target")
     uid = info["userId"]
+    if not uid and db.info.get("staff_zones"): raise HTTPException(403, "Your admin access doesn't cover this person's state")      # whose it is isn't known
     if action == "warn":
         db.add(M.Notice(user_id=uid, kind="system", title="A heads-up from the VibeLoop team",
                         body="Something you shared was reported and goes against House Rules. Please give them a read — repeat issues can lead to a suspension.", route="PageView", params={"slug": "house-rules"}))

@@ -205,7 +205,7 @@ def test_no_open_page_shows_somebody_from_another_state(client, admin):
             except Exception: pass      # noqa: BLE001      a table with rules of its own: the other test covers the main ones
         near = db.query(M.User).filter(M.User.role == "creator", M.User.id.notin_([uid, fid])).first(); near.state = "TN"
         db.add_all([M.Post(id="po_farz", author_id=fid, kind="thought", text="Farperson wrote this"), M.Loop(id="lo_farz", owner_id=fid, title="Farperson loop", template="x"),
-                    M.Ticket(id="ti_farz", code="FARZ", reporter_id=near.id, category="harassment", target_type="user", target_id=fid), M.Ticket(id="ti_farp", code="FARP", reporter_id=near.id, category="harassment", target_type="post", target_id="po_farz")])
+                    M.Ticket(id="ti_farz", code="FARZ", reporter_id=near.id, category="harassment", target_type="user", target_id=fid, history=[{"at": 1, "result": "suspended " + handle}]), M.Ticket(id="ti_farp", code="FARP", reporter_id=near.id, category="harassment", target_type="post", target_id="po_farz")])
         db.merge(M.KV(ns="staff_scope", key=uid, value={"modules": [], "zones": ["TN"]})); db.commit()
     assert len(wrote) >= 12, wrote
     def walk(rs):
@@ -221,7 +221,9 @@ def test_no_open_page_shows_somebody_from_another_state(client, admin):
         r = client.get("/admin/" + p + ("?q=Farperson" if p == "search" else ""), headers=h)
         if r.status_code >= 500 or any(x in r.text for x in (fid, "Farperson", f'"{handle}"')): bad[p] = r.text[:160]
     one = client.get("/admin/speakup/ti_farz", headers=h); mails = client.get("/admin/identity", headers=h).json()["accountsPerEmail"]
-    assert one.status_code == 200 and fid not in one.text and "another state" in one.text and len(mails) < len(client.get("/admin/identity", headers=admin).json()["accountsPerEmail"])
+    assert one.status_code == 200 and fid not in one.text and "outside your states" in one.text and "Farperson" not in one.text and len(mails) < len(client.get("/admin/identity", headers=admin).json()["accountsPerEmail"])
+    assert handle not in one.text
+    for act in ("warn", "remove_content", "suspend_user"): assert client.patch("/admin/speakup/ti_farp", headers=h, json={"action": act}).status_code == 403, act
     assert "Farperson wrote" in client.get("/admin/search?q=Farperson", headers=admin).text      # nobody else is narrowed
     with SessionLocal() as db: db.delete(db.get(M.KV, ("staff_scope", uid))); db.commit()
     assert not bad, bad
