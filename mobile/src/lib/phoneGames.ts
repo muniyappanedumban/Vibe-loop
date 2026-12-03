@@ -1,8 +1,11 @@
 // Games people play on different phones, and the screen each opens in with { gameId }. Pure (tested).
 import { GAME, GAME_SCREEN } from './competitions';
 import type { ChatGame } from './chatGames';
-export const PHONE_SCREEN: Record<string, string> = { ...GAME_SCREEN, mokshapatam: 'GameSnakes', football: 'GameFootball', cricket: 'GameCricket', badminton: 'GameBadminton', volleyball: 'GameVolleyball' };
-const NAME: Record<string, string> = { ...GAME, mokshapatam: 'Snakes & Ladders', football: 'Football', cricket: 'Cricket', badminton: 'Badminton', volleyball: 'Volleyball' };
+export const PHONE_SCREEN: Record<string, string> = { ...GAME_SCREEN, mokshapatam: 'GameSnakes', football: 'GameFootball', cricket: 'GameCricket', badminton: 'GameBadminton', badminton4: 'GameBadminton', volleyball: 'GameVolleyball' };
+const NAME: Record<string, string> = { ...GAME, mokshapatam: 'Snakes & Ladders', football: 'Football', cricket: 'Cricket', badminton: 'Badminton', badminton4: 'Badminton doubles', volleyball: 'Volleyball' };
+/** Badminton doubles is the same game, behind the same switch, for four phones. */
+export const switchOf = (game: string) => (game === 'badminton4' ? 'badminton' : game);
+export const phonesFor = (game: string) => (game === 'badminton4' ? 4 : 2);
 export const boardOf = (game: string) => (Object.prototype.hasOwnProperty.call(PHONE_SCREEN, game) ? { route: PHONE_SCREEN[game], name: NAME[game] ?? game } : null);
 /** Started from a chat's Games page: the games above, and the two the chat page draws itself. */
 export const inChat = (id: string) => !!boardOf(id) || id === 'tictactoe' || id === 'wordchain';

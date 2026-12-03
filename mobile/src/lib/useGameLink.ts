@@ -9,20 +9,20 @@ import { onEvent } from './realtime';
 export type Live = { n: number; v: number[] };
 /** Where the talk between the phones stands: kept on this phone so that a restart goes on from there. */
 export type Talk = { n: number; held: Live | null };
-export function useGameLink(id: string | undefined, on: boolean, from: MutableRefObject<Talk>, got: (m: Live) => void, at: (p: number[]) => void) {
-  const seq = useRef(0), heard = useRef(0); const [here, setHere] = useState(true);
+export function useGameLink(id: string | undefined, on: boolean, from: MutableRefObject<Talk>, got: (m: Live) => void, at: (p: number[]) => void, others = 1) {
+  const seq = useRef(0), heard = useRef<Record<string, number>>({}); const [here, setHere] = useState(true);
   const cb = useRef({ got, at }); cb.current = { got, at };
   const post = useCallback((m: object) => { if (id) call('POST', `/games/${encodeURIComponent(id)}/tick`, { seq: ++seq.current, m }).catch(() => {}); }, [id]);
   useEffect(() => {
-    if (!id || !on) return; heard.current = Date.now(); seq.current = 0;
+    if (!id || !on) return; const began = Date.now(); heard.current = {}; seq.current = 0;
     const off = onEvent('game.tick', (ev: any) => {
-      if (ev?.gid !== id) return; heard.current = Date.now(); setHere(true); const m = ev.m ?? {};
+      if (ev?.gid !== id) return; heard.current[ev.from] = Date.now(); const m = ev.m ?? {};
       if (Array.isArray(m.p)) cb.current.at(m.p);
       if (Array.isArray(m.v) && m.n > from.current.n) { from.current = { n: m.n, held: null }; cb.current.got(m); }
     });
-    const t = setInterval(() => { if (from.current.held) post(from.current.held); setHere(Date.now() - heard.current < 10_000); }, 1000);
+    const t = setInterval(() => { if (from.current.held) post(from.current.held); const now = Date.now(); setHere(now - began < 10_000 || Object.values(heard.current).filter(x => now - x < 10_000).length >= others); }, 1000);
     return () => { off(); clearInterval(t); };
-  }, [id, on, post]);
+  }, [id, on, post, others]);
   /** Something happened on my side. */
   const send = (v: number[]) => { const n = from.current.n + 1, held = { n, v }; from.current = { n, held }; post(held); };
   /** Where I stand: not repeated when lost. */
@@ -31,17 +31,18 @@ export function useGameLink(id: string | undefined, on: boolean, from: MutableRe
 }
 
 /** How a game takes part in live play. Pure functions of the game's own rules file. */
-export type LiveRules<G> = { start: (iServe: boolean) => G; event: (before: G, after: G) => number[] | null; apply: (g: G, v: number[]) => G; stand: (g: G) => number[]; at: (g: G, p: number[]) => G };
+export type LiveRules<G> = { seats?: number; start: (iServe: boolean, seat: number) => G; event: (before: G, after: G) => number[] | null; apply: (g: G, v: number[]) => G; stand: (g: G) => number[]; at: (g: G, p: number[]) => G };
 /** A whole live match on this phone: `put` takes every change on my side. The phone that loses the match ends it on the server. */
-export function useLiveGame<G extends { winner: number | null }>(id: string | undefined, on: boolean, navigation: any, rules: LiveRules<G>, cur: MutableRefObject<G>, show: (g: G) => void, won: () => void) {
-  const me = useSession(s => s.activeId); const { g, msg, load, send } = useMatch<any>(id, navigation); const open = !!id && g?.status === 'open' && g.players.length === 2; const first = g?.players[0];
+export function useLiveGame<G extends { winner: number | null }>(id: string | undefined, on: boolean, navigation: any, pick: LiveRules<G> | ((game?: string) => LiveRules<G>), cur: MutableRefObject<G>, show: (g: G) => void, won: () => void) {
+  const me = useSession(s => s.activeId); const { g, msg, load, send } = useMatch<any>(id, navigation); const rules = typeof pick === 'function' ? pick(g?.game) : pick, seats = rules.seats ?? 2, side = (who: string | null) => Math.floor((g?.players.indexOf(who ?? '') ?? -1) / (seats / 2));
+  const open = !!id && g?.status === 'open' && g.players.length === seats; const first = g?.players[0];
   const [ready, setReady] = useState(false); const playing = open && ready; const talk = useRef<Talk>({ n: 0, held: null }); const key = `vl_live_${me}_${id}`;
   const set = (n: G) => { cur.current = n; show(n); };
   const keep = () => { AsyncStorage.setItem(key, JSON.stringify({ talk: talk.current, g: cur.current })).catch(() => {}); };
-  const link = useGameLink(id, on && playing, talk, m => { const was = cur.current.winner; set(rules.apply(cur.current, m.v)); keep(); if (was == null && cur.current.winner === 0) won(); }, p => { cur.current = rules.at(cur.current, p); });
+  const link = useGameLink(id, on && playing, talk, m => { const was = cur.current.winner; set(rules.apply(cur.current, m.v)); keep(); if (was == null && cur.current.winner === 0) won(); }, p => { cur.current = rules.at(cur.current, p); }, seats - 1);
   useEffect(() => {   // a match left half way goes on where this phone was
     if (!open) return; let live = true; setReady(false); talk.current = { n: 0, held: null };
-    AsyncStorage.getItem(key).then(r => (r ? JSON.parse(r) : null)).catch(() => null).then(old => { if (!live) return; if (old?.g && old.talk) talk.current = old.talk; set(old?.g ?? rules.start(first === me)); setReady(true); });
+    AsyncStorage.getItem(key).then(r => (r ? JSON.parse(r) : null)).catch(() => null).then(old => { if (!live) return; if (old?.g && old.talk) talk.current = old.talk; set(old?.g ?? rules.start(first === me, g!.players.indexOf(me ?? ''))); setReady(true); });
     return () => { live = false; };
   }, [open, first, key]);
   useEffect(() => { if (id && g && g.status !== 'open') AsyncStorage.removeItem(key).catch(() => {}); }, [g?.status, key]);
@@ -51,6 +52,6 @@ export function useLiveGame<G extends { winner: number | null }>(id: string | un
   const put = (n: G) => { const was = cur.current; set(n); if (!playing) return; const ev = rules.event(was, n); if (ev) { link.send(ev); keep(); } if (n.winner === 1 && was.winner == null) send({ end: true }); };
   const end = g?.state?.log?.slice(-1)[0]; const lost: string | null = end?.m?.end ? end.by : null;
   /** Shown instead of the board while there is nothing to play. */
-  const notice = (other: string) => (!id || playing ? null : msg ?? (!g ? 'Loading…' : g.status === 'open' ? 'Waiting for players.' : !lost ? 'This game is over.' : lost === me ? `${other} wins the match.` : 'You win the match!'));
+  const notice = (other: string) => (!id || playing ? null : msg ?? (!g ? 'Loading…' : g.status === 'open' ? 'Waiting for players.' : !lost ? 'This game is over.' : side(lost) === side(me) ? `${other} wins the match.` : 'You win the match!'));
   return { g, playing, put, notice, failed: !!msg, load, here: link.here };
 }

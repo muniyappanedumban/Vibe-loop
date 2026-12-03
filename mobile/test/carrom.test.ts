@@ -49,3 +49,9 @@ test("the other side's last coin is a foul and comes back; a coin that comes bac
   const s0 = carromNew(); const gone = { ...s0, discs: s0.discs.map(d => (d.kind === OWN[1] ? { ...d, in: true } : d)) }; const e = settle(gone, [gone.discs.find(d => d.id === 'r1')!]);
   assert.equal(e.score[1], 8); assert.equal(e.turn, 1); const on = e.discs.filter(d => !d.in && d.kind !== 'striker'); for (const a of on) for (const b of on) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= a.r + b.r - 1e-6);
 });
+import { moveStriker } from '../src/lib/games16/carrom.ts';
+test('Move takes the striker past a coin lying on the line, and stops at the ends', () => {
+  const s0 = carromNew(); const s = { ...s0, discs: s0.discs.map(d => (d.id === 'o1' ? { ...d, x: 0.6, y: BASE[0] } : d)) }; const x = (c: Carrom) => c.discs.find(d => d.kind === 'striker')!.x;
+  let a: Carrom = s; for (let i = 0; i < 20; i++) a = moveStriker(a, 1); assert.equal(x(a), 0.8); for (let i = 0; i < 20; i++) a = moveStriker(a, -1); assert.equal(x(a), 0.2);
+  const far = { ...s, discs: s.discs.map(d => (d.id === 'o1' ? { ...d, x: 0.79 } : d)) }; let b: Carrom = far; for (let i = 0; i < 9; i++) b = moveStriker(b, 1); assert.ok(x(b) > 0.65 && x(b) < 0.73);
+});

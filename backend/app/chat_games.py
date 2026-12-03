@@ -47,6 +47,9 @@ def _shape(g: dict) -> dict:
     return out
 REG = {g["id"]: g for g in REGISTRY}
 for _g in REGISTRY: BASE["features"].setdefault(f"game_{_g['id']}", False)     # each game OFF until the admin says exactly true
+SAME_SWITCH = {"badminton4": "badminton"}                                     # four phones, two against two: the same game and the same admin switch
+for _k, _of in SAME_SWITCH.items():
+    if _of in REG: REG[_k] = {**REG[_of], "id": _k, "min": 4, "max": 4}
 ENGINE = {"tictactoe": "line3", "wordchain": "chain"}                          # registry games the server already judges; the rest are relayed
 def rules_version(gid: str) -> str: return _hl.sha256(_json.dumps(REG[gid]["rules"], ensure_ascii=False).encode()).hexdigest()[:12]
 SEATS = {"line3": 2, "guess": 1, "chain": 12}        # the most who can play
@@ -85,6 +88,7 @@ RETIRED = {"kabaddi", "gillidanda", "kabaddi2", "gillidanda2"}   # owner R79: ke
 def game_open(db: Session, u: M.User, game: str) -> bool:
     """R51: a registry game needs the chats master, its own switch (exactly true) and the person not having turned it off."""
     if game in SEATS: return True
+    game = SAME_SWITCH.get(game, game)
     if game in RETIRED: return False
     from . import config_resolver as R
     from .feature_registry import asked
@@ -360,8 +364,8 @@ def again(gid: str, req: Request, u: M.User = Depends(current_user), db: Session
 def leave(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     g = _get(db, gid, u, lock=True)
     if u.id not in g.players: raise HTTPException(409, "You're not playing")
-    g.players = [p for p in g.players if p != u.id]; g.version += 1
-    if g.status == "open" and (seats(g.game) == 2 or len(g.players) < min_players(g.game) or not g.players): g.status = "done"
+    began = len(g.players) >= min_players(g.game); g.players = [p for p in g.players if p != u.id]; g.version += 1
+    if g.status == "open" and (seats(g.game) == 2 or (began and len(g.players) < min_players(g.game)) or not g.players): g.status = "done"   # still gathering players: the others go on waiting
     elif g.turn == u.id and g.players: g.turn = g.players[0]
     if g.conv_id.startswith("comp:"):
         from . import competitions; competitions.forfeit(db, g, u.id)      # R78: leaving a competition game hands the match to the other side
@@ -403,6 +407,7 @@ class MineIn(BaseModel): on: bool
 @router.put("/me/games/{game}")
 def my_game(game: str, b: MineIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The person's own ON/OFF for one game (R51). Turning it off always works; on counts only where the admin has it on."""
+    game = SAME_SWITCH.get(game, game)
     if game not in REG: raise HTTPException(404, "No such game")
     from .private_account import fresh_settings; fresh_settings(db, u)
     s = dict(u.settings or {}); off = [x for x in (s.get("gamesOff") or []) if x in REG and x != game]

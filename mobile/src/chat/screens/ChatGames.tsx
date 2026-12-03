@@ -11,7 +11,7 @@ import { onEvent } from '../../lib/realtime';
 import { useConfig } from '../../lib/config';
 import { gamesOn } from '../../lib/games';
 import { useChat } from '../useChat';
-import { PHONE_SCREEN, boardOf, boardStep } from '../../lib/phoneGames';
+import { PHONE_SCREEN, boardOf, boardStep, phonesFor, switchOf } from '../../lib/phoneGames';
 import { GAME_NAMES, MAX_OPEN, STALE, validMove, myTurn, waitingForPlayers, minPlayers, type ChatGame } from '../../lib/chatGames';
 
 function ChatGamesListScreen({ navigation, route }: any) {
@@ -21,16 +21,17 @@ function ChatGamesListScreen({ navigation, route }: any) {
   const load = () => call<ChatGame[]>('GET', `/conv/${cid}/games`).then(r => setGames(Array.isArray(r) ? r : (r as any)?.items ?? [])).catch(e => show(e?.message ?? 'Could not load', true));
   useEffect(() => { if (on && cid) { load(); const off = onEvent('game.updated', ev => { if (ev?.convId === cid) load(); }); return () => { off(); }; } }, [on, cid]);
   if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.play_in_this_chat", "Play in this chat")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></CScreen>;
-  const open = (games ?? []).filter(g => g.status === 'open'); const boards = Object.keys(PHONE_SCREEN).filter(k => mayPlay.includes(k));
+  const open = (games ?? []).filter(g => g.status === 'open'); const boards = Object.keys(PHONE_SCREEN).filter(k => mayPlay.includes(switchOf(k)) && (conv?.members.length ?? 2) >= phonesFor(k));
   const nameOf = (id?: string) => conv?.members.find(m => m.id === id)?.name; const act = (go: Promise<ChatGame>, then?: (g: ChatGame) => void) => { setBusy(true); go.then(g => { then?.(g); return load(); }).catch(e => show(e?.message ?? 'Could not start', true)).finally(() => setBusy(false)); };
-  const who = (g: ChatGame) => { const m = conv?.members.find(x => x.id === g.players.find(p => p !== me)); return { other: m?.name, hue: m?.hue, pic: m?.avatar }; };
+  const who = (g: ChatGame) => { const m = conv?.members.find(x => x.id === g.players.find(p => p !== me)); return { other: m?.name, hue: m?.hue, pic: m?.avatar, ...(phonesFor(g.game) === 4 ? { people: Object.fromEntries((conv?.members ?? []).filter(x => x.id !== me).map(x => [x.id, { name: x.name, hue: x.hue, pic: x.avatar }])) } : {}) }; };
   const play = (g: ChatGame) => navigation.navigate(boardOf(g.game)!.route, { gameId: g.id, ...who(g) });
   const start = (game: ChatGame['game']) => call<ChatGame>('POST', `/conv/${cid}/games`, { game }).then(g => navigation.navigate('ChatGameRoom', { id: g.id })).catch(e => show(e?.message ?? 'Could not start', true));
   return <View style={{ flex: 1 }}><CScreen><View testID="chat-games">
     <CHeader title={$t("app.chat.screens.ChatGames.play_in_this_chat", "Play in this chat")} sub={$t("app.chat.screens.ChatGames.everyone_plays_on_their_own_phone_games_", "Everyone plays on their own phone. Games end after 24 hours.")} />
     {open.filter(g => boardOf(g.game)).map(g => { const step = boardStep(g, me), by = nameOf(g.players[0]); return <CCard key={g.id} style={{ marginBottom: 8 }}>
       <Text style={ct.h3}>{boardOf(g.game)!.name}</Text>
-      <Text style={ct.small}>{step === 'play' ? (g.turn === me ? 'Your turn' : `${nameOf(g.turn ?? undefined) ?? 'The other player'} plays now`) : step === 'wait' ? 'Waiting for somebody in this chat to join' : step === 'join' ? `${by ?? 'Somebody'} wants to play` : 'Every seat is taken'}</Text>
+      {phonesFor(g.game) === 4 && step !== 'play' ? <Text style={ct.small}>{g.players.length} {$t("app.chat.screens.ChatGames.of_4", "of 4 have joined. The first two play together.")}</Text> : null}
+      <Text style={ct.small}>{step === 'play' && phonesFor(g.game) === 4 ? $t("app.chat.screens.ChatGames.all_here", "Everybody has joined") : step === 'play' ? (g.turn === me ? 'Your turn' : `${nameOf(g.turn ?? undefined) ?? 'The other player'} plays now`) : step === 'wait' ? 'Waiting for somebody in this chat to join' : step === 'join' ? `${by ?? 'Somebody'} wants to play` : 'Every seat is taken'}</Text>
       {step === 'play' ? <CBtn small title={$t("app.chat.screens.ChatGames.open_board", "Open the board")} onPress={() => play(g)} style={{ marginTop: 6 }} />
         : step === 'join' ? <CBtn small title={$t("app.chat.screens.ChatGames.join_board", "Join")} disabled={busy} onPress={() => act(call<ChatGame>('POST', `/games/${g.id}/join`), play)} style={{ marginTop: 6 }} />
         : step === 'wait' ? <CBtn small kind="ghost" title={$t("app.chat.screens.ChatGames.cancel_board", "Cancel")} disabled={busy} onPress={() => act(call<ChatGame>('POST', `/games/${g.id}/leave`))} style={{ marginTop: 6 }} /> : null}</CCard>; })}

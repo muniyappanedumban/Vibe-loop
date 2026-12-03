@@ -76,3 +76,40 @@ test('doubles: matches end, effort pays, and old states are not changed', () => 
   }
   console.log('doubles margins', mine, lazy); assert.ok(mine > lazy);
 });
+
+// ---- doubles between four phones
+import { BAD_LIVE4 } from '../src/lib/games16/badminton.ts';
+/** Four phones playing a match, each with useGameLink's rule: an event is sent again until a newer one is heard. `lose` drops that share of the messages. */
+function fourPhones(lose: number, until = 3600) {
+  let r = 11; const rnd = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648; const L = BAD_LIVE4;
+  const ph = [0, 1, 2, 3].map(seat => ({ s: L.start(seat === 0, seat), n: 0, held: null as null | { n: number; v: number[] } })); let clash = 0; const late: [number, number, { n: number; v: number[] }][] = [];
+  const say = (i: number, m: { n: number; v: number[] }, t: number) => { for (let j = 0; j < 4; j++) if (j !== i && rnd() >= lose) late.push([t + 0.03 + rnd() * 0.05, j, m]); };
+  let t = 0; for (let k = 0; t < until && ph.some(p => p.s.winner == null); k++, t = k / 60) {
+    for (let q = late.length - 1; q >= 0; q--) if (late[q][0] <= t) { const [, j, m] = late.splice(q, 1)[0], p = ph[j]; if (m.n === p.n && p.held && m.v.join() !== p.held.v.join()) clash++; if (m.n > p.n) { p.n = m.n; p.held = null; p.s = L.apply(p.s, m.v); } }
+    ph.forEach((p, i) => {
+      const a = tracker(p.s), miss = !!p.s.sh && Math.sin((p.n + 1) * 91.7 + i * 47.3) > 0.5; let was = p.s; const did = (n: Bad) => { const v = L.event(was, n); p.s = was = n; if (v) { p.held = { n: ++p.n, v }; say(i, p.held, t); } };
+      if (p.s.winner != null) { if (k % 60 === 0 && p.held) say(i, p.held, t); return; }
+      if (a.shot && !miss) did(hit(p.s, a.shot, a.aim)); did(step(p.s, 1 / 60, a.move, a.fwd));
+      if (k % 12 === i) { const at = L.stand(p.s); ph.forEach((o, j) => { if (j !== i) o.s = L.at(o.s, at); }); }
+      if (k % 60 === 0 && p.held) say(i, p.held, t);
+    });
+  }
+  return { ph, clash, t };
+}
+test('four phones: a whole match agrees on the score, the server and the winner, also when messages are lost', () => {
+  for (const lose of [0, 0.3]) {
+    const { ph, clash, t } = fourPhones(lose); const s = ph.map(p => p.s); console.log('four phones', lose, s[0].score, Math.round(t) + ' s');
+    assert.equal(clash, 0, 'two phones never speak at once'); assert.deepEqual(s.map(x => x.winner != null), [true, true, true, true]);
+    assert.deepEqual(s[1].score, s[0].score); for (const i of [2, 3]) assert.deepEqual([...s[i].score].reverse(), s[0].score);
+    assert.equal(s[0].winner, s[1].winner); assert.equal(s[2].winner, s[3].winner); assert.notEqual(s[0].winner, s[2].winner);
+    assert.ok(Math.max(...s[0].score) >= POINTS && Math.min(...s[0].score) > 2, 'both sides win points and serve');
+  }
+});
+test('four phones: one serves, the court is the same for everybody, and bad messages change nothing', () => {
+  const L = BAD_LIVE4, s = [0, 1, 2, 3].map(i => L.start(i === 0, i)); assert.deepEqual(s.map(myServe), [true, false, false, false]);
+  assert.ok(s[0].me.x === s[1].pair!.a.x && Math.abs(s[2].cpu.x - (1 - s[0].me.x)) < 1e-9, 'the same place, seen from the other side');
+  const b = hit(s[0], 'drop', 0.5), v = L.event(s[0], b)!; const on = [1, 2, 3].map(i => L.apply(s[i], v)); assert.deepEqual(on.map(x => x.sh!.to), [2, 0, 1]); assert.deepEqual(on.map(x => x.sh!.by), [0, 1, 1]);
+  assert.ok(v.every(Number.isInteger) && v.length <= 64 && JSON.stringify({ seq: 9, n: 999, v }).length < 400);
+  for (const bad of [[], [1], v.map((x, i) => (i === 7 ? 1 : x)), v.map((x, i) => (i === 10 ? 9 : x)), v.map(() => NaN)]) assert.equal(L.apply(s[2], bad), s[2]);
+  assert.equal(L.at(s[1], [9, 1, 1]), s[1]);
+});

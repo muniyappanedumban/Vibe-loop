@@ -4384,5 +4384,11 @@
  "app.screens.games16.Volleyball.teammate": "teammate",
  "app.screens.games16.Volleyball.the_computer_can_mis_aim_slightly_like_a": "The computer can mis-aim slightly, like a person.",
  "app.screens.games16.Volleyball.this_game_is_turned_off_by_vibeloop": "This game is turned off by VibeLoop.",
- "app.screens.games16.Volleyball.you": "you"
+ "app.screens.games16.Volleyball.you": "you",
+ "app.screens.games16.Badminton.opponent": "Opponent",
+ "app.screens.games16.Badminton.partner": "Partner",
+ "app.screens.games16.Badminton.other_side": "The other side",
+ "app.screens.games16.Badminton.somebody": "Somebody",
+ "app.chat.screens.ChatGames.of_4": "of 4 have joined. The first two play together.",
+ "app.chat.screens.ChatGames.all_here": "Everybody has joined"
 }
