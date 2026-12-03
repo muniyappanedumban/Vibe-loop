@@ -135,7 +135,7 @@ KEPT = {
     ],
     'Hush: chats, groups, rooms, calls and Orbit among people who are in them together; the name stays there': [
         "DELETE /conv/{cid}/members/{uid}", "GET /calls", "GET /calls/group/active", "GET /conv", "GET /conv/{cid}/group", "GET /conv/{cid}/requests", "GET /conv/{cid}/rooms",
-        "PATCH /conv/{cid}", "PATCH /conv/{cid}/group", "POST /conv/{cid}/group/reports", "POST /groups/{cid}/join", "PUT /conv/{cid}/visibility", "GET /conv/{cid}/bans", "POST /conv", "POST /conv/{cid}/close", "POST /conv/{cid}/members", "POST /conv/{cid}/messages", "POST /conv/{cid}/owner", "POST /conv/{cid}/owner/answer", "POST /conv/{cid}/rooms/template",
+        "PATCH /conv/{cid}", "PATCH /conv/{cid}/group", "POST /conv/{cid}/group/reports", "POST /groups/{cid}/join", "PUT /conv/{cid}/visibility", "GET /conv/{cid}/bans", "POST /conv", "POST /conv/{cid}/close", "POST /conv/{cid}/members", "POST /conv/{cid}/messages", "POST /conv/{cid}/owner", "POST /conv/{cid}/owner/answer",
         "POST /conv/{cid}/reopen", "POST /conv/{cid}/rooms", "POST /conv/{cid}/rooms/{rid}/join", "POST /status", "PUT /conv/{cid}/community", "PUT /conv/{cid}/wrapup",
     ],
     '_visible_user asks leaving before the page': [
@@ -188,7 +188,7 @@ KEPT = {
         "GET /me/accounts-for-email",
     ],
     "one's own lists and one's own copy of one's data": [
-        "GET /me/blocked", "GET /me/export", "GET /me/hush-archive", "GET /me/hush-export",
+        "GET /me/blocked", "GET /me/export", "GET /me/wallet", "GET /me/hush-archive", "GET /me/hush-export",
     ],
     "one's own record: who asked, whom one muted, who paid": [
         "GET /me/content-prefs", "GET /me/earn/members", "GET /me/removal-requests",
@@ -198,7 +198,7 @@ KEPT = {
         "POST /status/{sid}/reply",
     ],
     "one's own workspace": [
-        "GET /org", "POST /org/verify", "PUT /org/departments", "PUT /org/legal", "PUT /org/members/{uid}",
+        "GET /org", "POST /org/verify", "POST /org/verify/withdraw", "PUT /org/departments", "PUT /org/legal", "PUT /org/members/{uid}",
     ],
     'people() and the other parts ask away_ids': [
         "GET /search/suggest", "GET /search/v2",

@@ -126,7 +126,8 @@ def test_a_paid_grant_shows_the_price_books_price(client, riya, admin, monkeypat
     from app.price_book import PriceItem
     with SessionLocal() as db:
         i = PriceItem(code="test.hd", section="test", audience="users", name="HD", price=4900); db.add(i); db.commit()
-    g = lambda code: AC._price(SessionLocal(), SessionLocal().get(M.User, "usr_riya"), AC.AccessGrant(price_code=code, renew="none"))
+    def g(code):
+        with SessionLocal() as db: return AC._price(db, db.get(M.User, "usr_riya"), AC.AccessGrant(price_code=code, renew="none"))
     assert g("test.hd") == {"code": "test.hd", "amount": 4900, "currency": "INR", "period": "once"} and g("gone")["amount"] is None
 
 
