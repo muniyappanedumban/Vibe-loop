@@ -12,6 +12,8 @@ import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag } f
 import { call } from '../../lib/api';
 import { ago, DAY } from '../../lib/util';
 import { useConfig } from '../../lib/config';
+import { useTravelOn } from '../../lib/travel';
+import { Trip, TripDays } from '../Trips';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -180,15 +182,12 @@ export function HabitBuddies() {
 }
 
 // ---------------- Trip Planner ----------------
-type Stop = { id: string; time: string; title: string; note: string };
-type Trip = { id: string; mine: boolean; title: string; createdBy: U; days: { id: string; label: string; items: Stop[] }[]; stops: number };
 function TripPlannerScreen({ route }: any) {
   const cid = route?.params?.convId; const [d, err, reload] = useLoad<Trip[]>(cid ? `/addons/b7/convs/${cid}/trips` : null);
   const { toast, run, busy } = useAct(reload); const [title, setTitle] = useState(''); const [n, setN] = useState('2');
-  const [open, setOpen] = useState<string | null>(null); const [f, setF] = useState<{ dayId: string; time: string; title: string; note: string } | null>(null);
+  const [open, setOpen] = useState<string | null>(route?.params?.trip ?? null); const plus = useTravelOn('travelTrips', 'hush');
   if (!isOn('tripPlanner')) return <Off title={$t("app.screens.extras.B7.trip_planner", "Trip Planner")} />;
   const make = async () => { if (await run('POST', `/addons/b7/convs/${cid}/trips`, { title: title.trim(), days: Math.max(1, parseInt(n, 10) || 1) }, 'Trip created')) setTitle(''); };
-  const patch = (t: Trip, body: any, ok?: string) => run('PATCH', `/addons/b7/trips/${t.id}`, body, ok);
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B7.trip_planner", "Trip Planner")} sub={$t("app.screens.extras.B7.plan_the_days_together", "Plan the days together")} />
     <Card><Field label={$t("app.screens.extras.B7.trip_name", "Trip name")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B7.hampi_weekend", "Hampi weekend")} />
@@ -196,29 +195,7 @@ function TripPlannerScreen({ route }: any) {
       <Btn title={$t("app.screens.extras.B7.create_trip", "Create trip")} icon="compass" disabled={busy || !title.trim() || !cid} onPress={make} /></Card>
     <CollapsibleSection screen="TripPlanner" id="trips" index={0} title={$t("app.screens.extras.B7.trips", "Trips")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No trips planned in this chat yet." /> : d.map(t => <Card key={t.id} style={{ marginBottom: S.sm }}>
       <Row icon="compass" title={t.title} sub={`${t.days.length} days · ${t.stops} stops · by ${t.createdBy?.name ?? '—'}`} onPress={() => setOpen(open === t.id ? null : t.id)} />
-      {open === t.id ? <>
-        {t.days.map(dy => <View key={dy.id} style={{ marginTop: S.sm }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={T.h3}>{dy.label}</Text>
-            <View style={{ flexDirection: 'row', gap: 6 }}><Btn small kind="ghost" title="+ Stop" onPress={() => setF({ dayId: dy.id, time: '', title: '', note: '' })} />
-              {t.days.length > 1 ? <Btn small kind="ghost" title="" icon="trash" disabled={busy} onPress={() => patch(t, { op: 'removeDay', dayId: dy.id }, 'Day removed')} /> : null}</View></View>
-          {!dy.items.length ? <Text style={T.small}>{$t("app.screens.extras.B7.no_stops_yet", "No stops yet.")}</Text> : dy.items.map((it, k) => <Row key={it.id} icon="pin" title={`${it.time ? it.time + ' · ' : ''}${it.title}`} sub={it.note || undefined}
-            right={<View style={{ flexDirection: 'row', gap: 10 }}>
-              {k > 0 ? <Pressable accessibilityRole="button" onPress={() => patch(t, { op: 'moveItem', itemId: it.id, dir: -1 })} accessibilityLabel={$t("app.screens.extras.B7.move_up", "Move up")} hitSlop={6}><Text style={T.body}>▲</Text></Pressable> : null}
-              {k < dy.items.length - 1 ? <Pressable accessibilityRole="button" onPress={() => patch(t, { op: 'moveItem', itemId: it.id, dir: 1 })} accessibilityLabel={$t("app.screens.extras.B7.move_down", "Move down")} hitSlop={6}><Text style={T.body}>▼</Text></Pressable> : null}
-              <Pressable accessibilityRole="button" onPress={() => patch(t, { op: 'deleteItem', itemId: it.id }, 'Stop removed')} accessibilityLabel={$t("app.screens.extras.B7.delete_stop", "Delete stop")} hitSlop={6}><Text style={[T.body, { color: C.danger }]}>✕</Text></Pressable>
-            </View>} />)}
-          {f?.dayId === dy.id ? <View style={{ marginTop: S.sm }}>
-            <Field label={$t("app.screens.extras.B7.time_hh_mm_optional", "Time (HH:MM, optional)")} value={f.time} onChangeText={v => setF({ ...f, time: v })} maxLength={5} placeholder="09:30" />
-            <Field label={$t("app.screens.extras.B7.what", "What")} value={f.title} onChangeText={v => setF({ ...f, title: v })} maxLength={100} placeholder={$t("app.screens.extras.B7.breakfast_at_the_river_caf", "Breakfast at the river café")} />
-            <Field label={$t("app.screens.extras.B7.note", "Note")} value={f.note} onChangeText={v => setF({ ...f, note: v })} maxLength={300} />
-            <Btn small title={$t("app.screens.extras.B7.add_stop", "Add stop")} disabled={busy || !f.title.trim()} onPress={async () => { if (await patch(t, { op: 'addItem', dayId: dy.id, time: f.time.trim(), title: f.title.trim(), note: f.note.trim() }, 'Stop added')) setF(null); }} />
-          </View> : null}
-        </View>)}
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md }}>
-          <Btn small kind="ghost" title={$t("app.screens.extras.B7.add_day", "Add day")} icon="calendar" disabled={busy} onPress={() => patch(t, { op: 'addDay' }, 'Day added')} style={{ flex: 1 }} />
-{t.mine ? <Btn small kind="danger" title={$t("app.screens.extras.B7.delete_trip", "Delete trip")} disabled={busy} onPress={() => run('DELETE', `/addons/b7/trips/${t.id}`, undefined, 'Trip deleted')} style={{ flex: 1 }} /> : null}
-        </View>
-      </> : null}
+      {open === t.id ? <TripDays t={t} plus={plus} busy={busy} onPlan={a => run('POST', `/travel/trips/${t.id}/plan`, { area: a }, 'Days planned')} patch={(b, ok) => run('PATCH', `/addons/b7/trips/${t.id}`, b, ok)} remove={t.mine ? () => run('DELETE', `/addons/b7/trips/${t.id}`, undefined, 'Trip deleted') : undefined} /> : null}
     </Card>)}</CollapsibleSection>
   </Screen>{toast}</View>;
 }

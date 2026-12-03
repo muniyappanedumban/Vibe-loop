@@ -100,6 +100,7 @@ import { AppFeedbackPage } from './pages/AppFeedback';
 import { EarnBooksPage } from './pages/EarnBooks';
 import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
+import { TravelPage } from './pages/Travel';
 import { VitalsPage } from './pages/Vitals';
 import { WebPropertiesPage } from './pages/WebProperties';
 import { limitRows } from './limitRows';
@@ -137,6 +138,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['statusnotices', 'Status Page'],
   ['appfeedback', 'App Feedback'],
   ['location', 'Maps & Location'],
+  ['travel', 'Places & Travel'],
   ['announcements', 'Megaphone'],
   ['campaigns', 'Campaigns'],
   ['roles', 'Role Matrix'],
@@ -355,6 +357,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   statusnotices: 'ops.read',
   appfeedback: 'analytics.read',
   location: 'privacy.read',
+  travel: 'config.read',
   copyright: 'moderation.read',
   rights: 'rights.read',
   uploadrights: 'rights.read',
@@ -2105,6 +2108,13 @@ const PLUGS: { k: string; name: string; desc: string; fields: [string, string, b
   { k: 'expo', name: 'Expo push', desc: 'Push notifications via the Expo Push API. Works without a token; add an access token if Enhanced Push Security is on.', fields: [['accessToken', 'Access token (optional)', true]] },
   { k: 'payu', name: 'PayU', desc: 'PayU payment keys (merchant key + salt). Stored encrypted now; checkout uses Razorpay/Cashfree until the PayU adapter ships.', fields: [['merchantKey', 'Merchant key', false], ['salt', 'Salt (v2)', true], ['webhookSecret', 'Webhook secret (optional)', true]] },
   { k: 'jioTrueConnect', name: 'Jio TrueConnect (SMS)', desc: 'Alternative DLT SMS route. Stored encrypted now; login SMS uses MSG91 until this adapter ships.', fields: [['apiKey', 'API key', true], ['entityId', 'DLT entity ID', false], ['senderId', 'Sender ID (header)', false], ['templateId', 'OTP template ID', false], ['apiUrl', 'API base URL', false]] },
+  { k: 'razorpayx', name: 'RazorpayX (creator payouts)', desc: 'Sends creator payouts. Nothing is paid out until payouts are switched on.', fields: [['keyId', 'Key ID', false], ['accountNumber', 'Account number', false], ['keySecret', 'Key secret', true], ['webhookSecret', 'Webhook secret', true]] },
+  { k: 'cashfreePayouts', name: 'Cashfree Payouts', desc: 'The other way to send creator payouts.', fields: [['clientId', 'Client ID', false], ['clientSecret', 'Client secret', true], ['webhookSecret', 'Webhook secret', true]] },
+  { k: 'livekit', name: 'LiveKit', desc: 'Media server for Glow Live and big group calls.', fields: [['url', 'Server URL (wss://)', false], ['apiKey', 'API key', false], ['apiSecret', 'API secret', true]] },
+  { k: 'scanner', name: 'Safety scanner', desc: 'Checks uploads. Test sends one empty request.', fields: [['url', 'URL', false], ['apiKey', 'API key', true]] },
+  ...([['stays', 'Hotels and stays'], ['trains', 'Trains'], ['buses', 'Buses'], ['flights', 'Flights'], ['cabs', 'Cabs'], ['foodOrders', 'Food'], ['weather', 'Weather']] as const).map(([k, t]) => ({
+    k, name: `Travel: ${t}`, desc: 'Paste the partner’s key here. It is stored encrypted; the app does not call this partner yet.',
+    fields: [['partner', 'Partner name', false], ['apiUrl', 'API address', false], ['apiKey', 'API key', true], ['apiSecret', 'Secret (optional)', true]] as [string, string, boolean][] })),
   { k: 'googleSignIn', name: 'Sign in with Google', desc: 'OAuth client ID(s) from Google Cloud Console (free; comma-separated for web / Android / iOS). Only existing accounts sign in; new people finish the normal sign-up.', fields: [['clientIds', 'OAuth client ID(s)', false]] },
   { k: 'smtp', name: 'SMTP email', desc: 'Your own mail server for sign-in codes and notices (alternative to MSG91 email). Test logs in without sending.', fields: [['host', 'Host', false], ['port', 'Port (587 = STARTTLS)', false], ['username', 'Username', false], ['password', 'Password', true], ['fromEmail', 'From email', false], ['fromName', 'From name', false]] },
   { k: 'ai', name: 'AI / chatbot', desc: 'Key for AI features and the assistant (Anthropic, OpenAI or Google Gemini). Test lists models — no tokens are spent.', fields: [['apiKey', 'API key', true], ['model', 'Model (optional)', false]] },
@@ -2122,7 +2132,7 @@ function PlugCard({ p, v: v0, reload }: { p: typeof PLUGS[number]; v?: Plug; rel
     {!v0 && <p className="note">This Plug isn’t on the server yet — update the backend to save it.</p>}
     {p.k === 'maps' && <Field label="Provider"><select value={String(val('provider'))} onChange={e => setD({ ...d, provider: e.target.value })}><option value="google">Google</option><option value="mapbox">Mapbox</option></select></Field>}
     {p.k === 'ai' && <Field label="Provider"><select value={String(val('provider') || 'anthropic')} onChange={e => setD({ ...d, provider: e.target.value })}><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option></select></Field>}
-    {(p.k === 'ai' || p.k === 'smtp' || p.k === 'jioTrueConnect' || p.k === 'googleSignIn') && <Field label="Enabled" hint="Off = keys kept but not used."><Toggle label={`${p.name} enabled`} on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
+    {v0 && 'enabled' in v0 && p.k !== 'msg91' && <Field label="Enabled" hint="Off = keys kept but not used."><Toggle label={`${p.name} enabled`} on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
     {p.k === 'msg91' && <Field label="Send login codes via MSG91" hint="Off = demo codes only."><Toggle label="MSG91 enabled" on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
     {p.fields.map(([k, l, secret]) => <Field key={k} label={l} hint={secret ? (v[k] ? `Saved: ${v[k]}` : 'Not saved') : undefined}>
       <input type={secret ? 'password' : 'text'} autoComplete="off" className="mono" aria-label={`${p.name} ${l}`} value={k in d ? String(d[k]) : secret ? '' : String(v[k] ?? '')}
@@ -2932,6 +2942,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   learn: LearnPage,
   limits: LimitsPage,
   location: LocationPage,
+  travel: TravelPage,
   moderation: Moderation,
   money: MoneyPage,
   navigation: NavigationPage,

@@ -38,6 +38,10 @@ DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "tes
             "smtp": {"host": "", "port": "587", "username": "", "fromEmail": "", "fromName": "VibeLoop", "tls": True, "enabled": False},
             "ai": {"provider": "anthropic", "model": "", "enabled": False}, "livekit": {"url": "", "apiKey": ""}, "googleSignIn": {"clientIds": "", "enabled": False}}
 
+# R154: one key per kind of travel partner. Stored and switched here; nothing calls them until the owner signs with a partner and that part ships.
+PARTNERS = {"stays": "Hotels and stays", "trains": "Trains", "buses": "Buses", "flights": "Flights", "cabs": "Cabs", "foodOrders": "Food", "weather": "Weather"}
+for _k in PARTNERS: SPEC[_k] = (["mode", "partner", "apiUrl", "enabled"], ["apiKey", "apiSecret"], ["apiKey"]); DEFAULTS[_k] = {"mode": "test", "partner": "", "apiUrl": "", "enabled": False}
+
 def _raw(db: Session, name: str) -> dict:
     r = db.get(M.KV, ("integrations", name)); return dict(r.value) if r else dict(DEFAULTS[name])
 
@@ -175,6 +179,6 @@ def test_integration(name: str, a: M.User = Depends(STAFF), db: Session = Depend
     cfg = get_config(db, name)
     if not cfg: return {"ok": False, "configured": False, "message": "Not configured — add the keys and save first"}
     from .providers import razorpayx, cashfree_payouts
-    res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "smtp": test_smtp, "ai": test_ai, "payu": test_stored_only("PayU"), "jioTrueConnect": test_stored_only("Jio TrueConnect"), "scanner": test_scanner}[name](cfg)
+    res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "smtp": test_smtp, "ai": test_ai, "payu": test_stored_only("PayU"), "jioTrueConnect": test_stored_only("Jio TrueConnect"), "scanner": test_scanner, **{k: test_stored_only(t) for k, t in PARTNERS.items()}}.get(name, lambda c: {"ok": True, "message": "Saved. This one has no test call; it is tried when the feature is used."})(cfg)
     audit(db, a.handle, "integrations.test", f"{name} ok={res['ok']}"); db.commit()
     return {**res, "configured": True, "mode": cfg.get("mode")}

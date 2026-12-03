@@ -1231,6 +1231,9 @@ from . import routes_wellbeing; app.include_router(routes_wellbeing.router)  # w
 from . import routes_copyright; app.include_router(routes_copyright.router)  # copyright notice-and-takedown
 from . import routes_blink_stickers; app.include_router(routes_blink_stickers.router)  # interactive Blink stickers
 from . import routes_ledger; app.include_router(routes_ledger.router)  # commission rules + creator ledger (VibeLoop Earn)
+from . import travel; app.include_router(travel.router)  # R154 places and travel, OFF
+from . import trips; app.include_router(trips.router)  # R154 trips, OFF
+from . import travel_guide; app.include_router(travel_guide.router)  # R154 area guide, alerts, day plans, OFF
 from . import routes_places; app.include_router(routes_places.router)  # Places: Google Maps search/preview, nearby (features.places)
 from . import moments; app.include_router(moments.router)  # Moments/Sparks: names, show time, replays, shorter Moods (vlq #335)
 from . import magic_filters; app.include_router(magic_filters.router)  # magic filters baked by FFmpeg (vlq #329, features.magicFilters)

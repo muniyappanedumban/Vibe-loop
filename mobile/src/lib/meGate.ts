@@ -5,7 +5,7 @@ export const ROUTE_NEEDS = new Map<string, string>([
   ['LeadFormFill', 'leadForms'], ['Call', 'calls'], ['GroupCall', 'groupCalls'], ['CallLog', 'calls'], ['LiveCamera', 'liveCamera'], ['SnapView', 'snaps'], ['FollowRequests', 'followRequests'],
   ['CashFlow', 'money'], ['Features', 'trendcheck'],   // not in App.tsx's needs(): as the default rows have it
 ]);
-const OPT_IN = new Set(['money', 'trendcheck']);
+const OPT_IN = new Set(['money', 'trendcheck', 'travelList', 'travelTrips', 'travelGuide']);
 type Flags = Record<string, unknown>;
 const on = (feats: Flags, n?: string) => !n || (OPT_IN.has(n) ? feats[n] === true : feats[n] !== false);
 /** `names`: the routes this navigator has; empty = unknown, so nothing is hidden for that reason. */

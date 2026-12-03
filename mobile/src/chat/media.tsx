@@ -12,6 +12,8 @@ import { CC } from './theme';
 import { useCovered } from '../components/VaultGate';
 import { ensurePlaybackMode } from '../lib/sound';
 import { trimOf, correct, nextLook } from '../lib/trim';
+import { untouched } from '../lib/travel';
+import { Look360 } from '../components/Look360';
 import { EditedMedia } from '../components/EditedMedia';
 import { MediaViewer as SharedViewer, useViewerOn } from '../components/MediaViewer';
 
@@ -103,6 +105,7 @@ export function MediaViewer({ media, onClose, theme = 'hush' }: { media: ViewMed
     <MoModal visible={!!media && !covered} transparent={false} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
         {media ? (media.kind === 'image' ? <ZoomImage uri={absUrl(media.uri)} edit={media.photoEdit} /> : <FullVideo uri={absUrl(media.uri)} edit={media.edit} />) : null}
+        {media && untouched(media.photoEdit, media.edit) ? <Look360 uri={absUrl(media.uri)} kind={media.kind} side={theme} style={{ bottom: media.caption ? 110 : 40 }} /> : null}
         {media?.caption ? <View style={st.cap}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{media.caption}</Text></View> : null}
         <Pressable onPress={onClose} style={st.close} accessibilityLabel={$t("app.chat.media.close_viewer", "Close viewer")} accessibilityRole="button"><ChatIcon name="close" size={22} color="#fff" /></Pressable>
       </View>

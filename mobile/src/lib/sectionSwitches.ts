@@ -27,8 +27,9 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   Business: ['money', 'ads'], BusinessCampaignNew: ['money', 'ads'], BusinessCampaign: ['money', 'ads'], BusinessLeads: ['money', 'ads'],
   BoostCreate: ['money', 'ads'], Boosts: ['money', 'ads'], BoostDetail: ['money', 'ads'],
   Stash: ['money'],
+  TravelPlace: ['travel'], TravelGuide: ['travel', 'travelGuide'], TravelSettings: ['travel|view360'],   // R154; a|b: one is enough
 };
-export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { const need = OPT_IN_ROUTES[route]; if (need && !need.every(k => features?.[k] === true)) return false; const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };
+export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { const need = OPT_IN_ROUTES[route]; if (need && !need.every(k => k.split('|').some(x => features?.[x] === true))) return false; const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };
 /** Glow/Hush Extras: whether an entry is listed. Its own add-on switch, if it has one, and its section's switch, so a row never leads to a "switched off" page. */
 export const extraShown = (e: { route: string; flag?: string }, addons: any, features: Record<string, boolean> | undefined) => { const [m, k] = (e.flag ?? '').split('.'); return addons?.[m]?.[k] !== false && sectionOn(e.route, features); };
 /** Tab filter: a nav item shows when enabled; Explore (Drift) is the discover section and follows features.discover. */

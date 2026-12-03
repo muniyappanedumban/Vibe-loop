@@ -1,0 +1,287 @@
+"""Places and travel, step 1 (R154, owner 3 Dec 2026). Everything OFF. Who decides, in this order: the admin's switches (the config layers: India, state, city, plan, language, one account;
+feature_registry: roll-out, hold; one more per section, "glow.travelStays"), a known adult,  then the person's own switch. All asked by may().
+
+Places are public places from a file the staff import (OpenStreetMap, ODbL): nothing here calls an outside service, and nothing is made up. What the file doesn't
+say (a price, a free room, a rating) isn't shown. A position is only ever of a PLACE: a post's is its area (serial.area), never the phone's, and none is stored."""
+import json, math, pathlib
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy import BigInteger, Boolean, Float, ForeignKey, Index, Integer, String, delete, func, select, text
+from sqlalchemy.orm import Mapped, Session, mapped_column
+from . import models as M
+from .config_resolver import BASE
+from .db import Base, get_db
+from .perms import perm
+from .security import audit, current_user
+
+router = APIRouter(tags=["travel"])
+READ, WRITE = perm("config"), perm("config")
+for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360"): BASE["features"].setdefault(_k, False)
+PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
+         "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos"}
+KEYS = ("travel", *PARTS)
+ALONE = {"view360"}   # works without Places and travel, and for every age: it only turns a picture
+KINDS = {"travelSights": ("attraction", "museum", "gallery", "viewpoint"), "travelStays": ("hotel", "guest_house", "hostel"), "travelFood": ("restaurant", "cafe"),
+         "travelWays": ("ferry_terminal", "bus_station", "station", "metro"), "travelHelp": ("hospital", "pharmacy", "police", "fuel", "charging_station", "atm", "toilets")}
+ALL_KINDS = {k for v in KINDS.values() for k in v}
+Side = Literal["glow", "hush"]
+REACH = {"travelWays": 5.0, "travelHelp": 5.0}   # km; the others 2
+SHOWN, SAVES = 10, 300
+STARTER = pathlib.Path(__file__).parent / "data" / "travel_fort_kochi.json"
+
+
+class TravelPlace(Base):
+    """A public place from an imported file. cell: the square of 0.02 degrees (about 2 km) it lies in."""
+    __tablename__ = "travel_places"
+    id: Mapped[str] = mapped_column(String(24), primary_key=True); area: Mapped[str] = mapped_column(String(60), index=True)
+    name: Mapped[str] = mapped_column(String(120), index=True); kind: Mapped[str] = mapped_column(String(20)); cell: Mapped[str] = mapped_column(String(16))
+    lat: Mapped[float] = mapped_column(Float); lng: Mapped[float] = mapped_column(Float)
+    hours: Mapped[str] = mapped_column(String(120), default=""); phone: Mapped[str] = mapped_column(String(40), default=""); site: Mapped[str] = mapped_column(String(200), default="")
+    about: Mapped[str] = mapped_column(String(500), default=""); about_url: Mapped[str] = mapped_column(String(200), default=""); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+    __table_args__ = (Index("ix_travel_places_cell_kind", "cell", "kind"), Index("ix_travel_places_begin", text("lower(name) text_pattern_ops")))
+
+class TravelSave(Base):
+    """One place on a person's own travel list. Only they see it. The name is kept: the place may leave the next file."""
+    __tablename__ = "travel_saves"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("ts"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE")); place: Mapped[str] = mapped_column(String(120)); area: Mapped[str] = mapped_column(String(60), default="")
+    note: Mapped[str] = mapped_column(String(300), default=""); budget: Mapped[int | None] = mapped_column(Integer, nullable=True); month: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    visited: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false"); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+    __table_args__ = (Index("uq_travel_saves_user_place", "user_id", "place", "area", unique=True),)
+
+
+# ---------- who may ----------
+def _off(u: M.User) -> set:
+    v = ((u.settings or {}).get("travel") or {}).get("off"); return {x for x in v if isinstance(x, str)} if isinstance(v, list) else set()
+
+def closed_by(db: Session, u: M.User, key: str, side: str) -> str | None:
+    """None = open. "admin" | "age" | "you"."""
+    from .adult import is_known_adult
+    from .realtime import feature
+    free = key in ALONE
+    if not (free or feature(db, u, "travel", side)) or not feature(db, u, key, side): return "admin"
+    if not free and not is_known_adult(u): return "age"
+    off = _off(u); return "you" if f"{side}.{key}" in off or (not free and f"{side}.travel" in off) else None
+
+def may(db: Session, u: M.User, key: str, side: str) -> bool: return closed_by(db, u, key, side) is None
+
+def _need(db: Session, u: M.User, key: str, side: str):
+    if w := closed_by(db, u, key, side): raise HTTPException(403, {"admin": "This isn't available right now", "age": "This is for people over 18", "you": "You turned this off in Places and travel"}[w])
+
+
+# ---------- places ----------
+def _cell(lat: float, lng: float) -> tuple[int, int]: return math.floor(lat * 50), math.floor(lng * 50)
+
+def km(a: float, b: float, c: float, d: float) -> float:
+    from .routes_places import _km
+    return _km(a, b, c, d)
+
+def _json(p: TravelPlace, d: float | None = None) -> dict:
+    return {"id": p.id, "name": p.name, "kind": p.kind, "hours": p.hours, "phone": p.phone, "site": p.site, "lat": p.lat, "lng": p.lng, **({} if d is None else {"km": round(d, 2)})}
+
+def near(db: Session, lat: float, lng: float, kinds: tuple, reach: float, skip: str | None = None, n: int = SHOWN) -> list[dict]:
+    """The nearest ones. Looks only in the squares around the place."""
+    y, x = _cell(lat, lng); r = math.ceil(reach / 2)
+    cells = [f"{a}:{b}" for a in range(y - r, y + r + 1) for b in range(x - r, x + r + 1)]
+    dy, dx = TravelPlace.lat - lat, (TravelPlace.lng - lng) * math.cos(math.radians(lat))
+    rows = db.scalars(select(TravelPlace).where(TravelPlace.cell.in_(cells), TravelPlace.kind.in_(kinds)).order_by(dy * dy + dx * dx).limit(n + 5))
+    out = sorted(((km(lat, lng, p.lat, p.lng), p.name, p) for p in rows if p.id != skip), key=lambda t: t[:2])
+    return [_json(p, d) for d, _, p in out if d <= reach][:n]
+
+def find(db: Session, label: str, at: tuple[float, float] | None) -> TravelPlace | None:
+    """The place a label names: the nearest of that name within 3 km; without a position only a name that exists once."""
+    name = label.split(",")[0].strip()
+    rows = list(db.scalars(select(TravelPlace).where(TravelPlace.name.in_({name, label.strip()})).limit(50))) if name else []
+    if at is None: return rows[0] if len(rows) == 1 else None
+    best = min(rows, key=lambda p: km(*at, p.lat, p.lng), default=None)
+    return best if best and km(*at, best.lat, best.lng) <= 3 else None
+
+def search(db: Session, u: M.User, q: str, n: int = 6) -> list[dict]:
+    """For the place picker: imported places whose name begins like this."""
+    q = " ".join(q.lower().split())
+    if len(q) < 2 or not may(db, u, "travel", "glow"): return []
+    rows = db.scalars(select(TravelPlace).where(func.lower(TravelPlace.name).startswith(q, autoescape=True), TravelPlace.kind != "area").order_by(TravelPlace.name).limit(n))
+    return [{"name": p.name, "address": p.area, "lat": p.lat, "lng": p.lng, "placeId": None, "source": "vibeloop"} for p in rows]
+
+def details(db: Session, u: M.User, label: str, at: tuple[float, float] | None, side: str) -> dict:
+    """Everything this person may see about a place. exact = it is in the list; otherwise distances are from its area (about 1 km)."""
+    p = find(db, label, at); spot = (p.lat, p.lng) if p else at; parts = []
+    for k, kinds in KINDS.items():
+        if spot and may(db, u, k, side) and (items := near(db, *spot, kinds, REACH.get(k, 2.0), p.id if p else None)): parts.append({"key": k, "title": PARTS[k], "items": items})
+    about = None
+    if p and p.about and may(db, u, "travelAbout", side): about = {"text": p.about, "url": p.about_url}
+    elif p and may(db, u, "travelAbout", side) and (a := db.scalar(select(TravelPlace).where(TravelPlace.area == p.area, TravelPlace.kind == "area").limit(1))) and a.about: about = {"text": a.about, "url": a.about_url, "of": a.name}
+    return {"place": {**_json(p), "area": p.area} if p else {"name": label, "area": ""}, "exact": bool(p), "about": about, "parts": parts, "canSave": may(db, u, "travelList", side), "street": bool(p) and may(db, u, "travelStreet", side),
+            "source": "OpenStreetMap contributors"}
+
+
+@router.get("/travel/post/{pid}")
+def of_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The place of a Drop this person may see. 404 says nothing about why."""
+    from .routes_feed import can_see
+    from .routes_v6 import hidden_private
+    from .serial import area, safe_place
+    from .leaving import Blocked
+    _need(db, u, "travel", "glow"); p = db.get(M.Post, pid)
+    if not p or p.hidden or p.publish_at or not (label := safe_place(p.place)) or (p.author_id != u.id and Blocked(db, u.id).among({p.author_id})) or not can_see(db, p, u, None, hidden_private(db, u).load([p.author_id])):
+        raise HTTPException(404, "No place")
+    return details(db, u, label, area(p), "glow")
+
+class SpotIn(BaseModel):
+    name: str = Field(max_length=120); lat: float = Field(ge=-90, le=90); lng: float = Field(ge=-180, le=180)
+
+@router.post("/travel/spot")
+def of_spot(b: SpotIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A place someone sent in Hush, asked only when the person taps it. In the body, so no log holds it; rounded to its area here too; nothing is kept."""
+    _need(db, u, "travel", "hush")
+    return details(db, u, b.name, (round(b.lat, 2), round(b.lng, 2)), "hush")
+
+
+# ---------- the person's own switches ----------
+def _mine(db: Session, u: M.User) -> dict:
+    off = _off(u); why = {s: {k: closed_by(db, u, k, s) for k in KEYS} for s in ("glow", "hush")}
+    return {s: [{"key": k, "title": "Places and travel" if k == "travel" else PARTS[k], "on": f"{s}.{k}" not in off} for k in KEYS if why[s][k] in (None, "you")] for s in why}
+
+@router.get("/travel/me")
+def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return _mine(db, u)   # a switch the admin closed isn't listed at all
+
+class MineIn(BaseModel): side: Side; key: str; on: bool
+
+@router.put("/travel/me")
+def set_mine(b: MineIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if b.key not in KEYS: raise HTTPException(422, "Unknown switch")
+    from .private_account import fresh
+    if b.on and closed_by(db, u, b.key, b.side) in ("admin", "age"): raise HTTPException(403, "This isn't available right now")
+    fresh(db, u); off = _off(u); name = f"{b.side}.{b.key}"
+    off = off - {name} if b.on else off | {name}
+    u.settings = {**(u.settings or {}), "travel": {"off": sorted(off)}}; db.commit()
+    return _mine(db, u)
+
+
+# ---------- travel list ----------
+def _save_json(s: TravelSave) -> dict: return {"id": s.id, "place": s.place, "area": s.area, "note": s.note, "budget": s.budget, "month": s.month, "visited": s.visited}
+
+@router.get("/travel/list")
+def saves(side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Who has something on the list can always see and remove it, also with the switch off."""
+    items = [_save_json(s) for s in db.scalars(select(TravelSave).where(TravelSave.user_id == u.id).order_by(TravelSave.visited, TravelSave.at.desc()).limit(SAVES))]
+    if not items: _need(db, u, "travelList", side)
+    return {"items": items, "max": SAVES, "open": may(db, u, "travelList", side)}
+
+class SaveIn(BaseModel):
+    place: str = Field(min_length=2, max_length=120); area: str = Field("", max_length=60)
+
+class EditIn(BaseModel):
+    note: str | None = Field(None, max_length=300); budget: int | None = Field(None, ge=0, le=100_000_000)
+    month: str | None = Field(None, pattern=r"^20\d\d-(0[1-9]|1[0-2])$"); visited: bool | None = None
+
+@router.post("/travel/list")
+def add_save(b: SaveIn, side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from sqlalchemy.exc import IntegrityError
+    from .serial import no_coords
+    _need(db, u, "travelList", side); name, area = no_coords(" ".join(b.place.split())), no_coords(" ".join(b.area.split()))
+    if len(name) < 2: raise HTTPException(422, "Write a place")
+    same = lambda: db.scalar(select(TravelSave).where(TravelSave.user_id == u.id, TravelSave.place == name, TravelSave.area == area))
+    if s := same(): return _save_json(s)
+    if (db.scalar(select(func.count()).select_from(TravelSave).where(TravelSave.user_id == u.id)) or 0) >= SAVES: raise HTTPException(409, f"Your list holds {SAVES} places. Remove one first.")
+    s = TravelSave(user_id=u.id, place=name, area=area); db.add(s)
+    try: db.commit()
+    except IntegrityError: db.rollback(); s = same()   # two taps at once
+    if not s: raise HTTPException(409, "Please try again")
+    return _save_json(s)
+
+def _own(db: Session, sid: str, u: M.User) -> TravelSave:
+    s = db.get(TravelSave, sid)
+    if not s or s.user_id != u.id: raise HTTPException(404, "Not found")
+    return s
+
+@router.patch("/travel/list/{sid}")
+def edit_save(sid: str, b: EditIn, side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "travelList", side); s = _own(db, sid, u)
+    for k, v in b.model_dump(exclude_unset=True).items():
+        if v is None and k in ("note", "visited"): continue
+        setattr(s, k, v)
+    db.commit(); return _save_json(s)
+
+@router.delete("/travel/list/{sid}")
+def drop_save(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Taking something away works with every switch off."""
+    db.delete(_own(db, sid, u)); db.commit(); return {"ok": True}
+
+
+_AREAS: dict = {"at": 0, "rows": []}
+def areas(db: Session) -> list[dict]:
+    """The areas and how many places each has. Only an import changes them: kept for a minute, and forgotten here at once after one."""
+    if M.now_ms() - _AREAS["at"] > 60_000:
+        rows = db.execute(select(TravelPlace.area, func.count()).where(TravelPlace.kind != "area").group_by(TravelPlace.area).order_by(TravelPlace.area)).all()
+        _AREAS.update(at=M.now_ms(), rows=[{"area": a, "places": n} for a, n in rows])
+    return _AREAS["rows"]
+
+# ---------- staff ----------
+@router.get("/admin/travel")
+def overview(a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    from .config_resolver import resolve
+    f = resolve(db, None)["features"]
+    rows = db.execute(select(TravelPlace.area, func.count(), func.max(TravelPlace.at)).where(TravelPlace.kind != "area").group_by(TravelPlace.area).order_by(TravelPlace.area)).all()
+    return {"switches": [{"key": k, "title": "Everything" if k == "travel" else PARTS[k], "on": f.get(k) is True, "glow": f.get(f"glow.{k}") is not False, "hush": f.get(f"hush.{k}") is not False} for k in KEYS],
+            "areas": [{"area": x, "places": n, "at": t} for x, n, t in rows], "starter": "Fort Kochi"}
+
+class SwitchIn(BaseModel): key: str; side: Side | None = None; on: bool
+
+def _set(db: Session, layer: str, name: str, on: bool | None, a: M.User):
+    """Through the one place that saves settings: its lock, checks, history, undo and audit log. on None = take the switch out, so it is as for everybody."""
+    from .config_resolver import USER_NS
+    from .routes_config import save_layer
+    from .settings_guard import hold_settings
+    hold_settings(db); ns, key = (USER_NS, layer[5:]) if layer.startswith("user:") else ("config", layer)
+    row = db.get(M.KV, (ns, key), populate_existing=True); v = dict(row.value) if row and isinstance(row.value, dict) else {}
+    f = {k: x for k, x in (v.get("features") or {}).items() if k != name}
+    if on is not None: f[name] = on
+    save_layer(db, a, layer, {**v, "features": f})
+
+@router.put("/admin/travel/switch")
+def switch(b: SwitchIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """All of India. One state, city, plan or language: the config layers; a share of people, a hold or a timetable: the feature registry. Same switches, no second system."""
+    if b.key not in KEYS: raise HTTPException(422, "Unknown switch")
+    _set(db, "base", f"{b.side}.{b.key}" if b.side else b.key, b.on, a); return overview(a, db)
+
+class CloseIn(BaseModel): userId: str = Field(min_length=2, max_length=40, pattern=r"^\w+$"); closed: bool
+
+@router.put("/admin/travel/account")
+def account(b: CloseIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """One account: closed, or as everybody else again. It can't open what is off for all."""
+    _set(db, "user:" + b.userId, "travel", False if b.closed else None, a)
+    return {"userId": b.userId, "closed": b.closed}
+
+class PlaceIn(BaseModel):
+    id: str = Field(min_length=2, max_length=24, pattern=r"^[\w:-]+$"); name: str = Field(min_length=1, max_length=120); kind: str
+    lat: float = Field(ge=6, le=38); lng: float = Field(ge=68, le=98)   # India
+    hours: str = Field("", max_length=120); phone: str = Field("", max_length=40); site: str = Field("", max_length=200, pattern=r"^(https?://.*)?$")
+    about: str = Field("", max_length=500); about_url: str = Field("", max_length=200, pattern=r"^(https://.*)?$")
+
+class FileIn(BaseModel): area: str = Field(min_length=2, max_length=60); places: list[PlaceIn] = Field(min_length=1, max_length=5_000)   # about what fits in one request (1 MB)
+
+def _load(db: Session, f: FileIn) -> int:
+    if bad := {p.kind for p in f.places} - ALL_KINDS - {"area"}: raise HTTPException(422, f"Unknown kind: {', '.join(sorted(bad))[:100]}")
+    rows = {p.id: p for p in f.places}; now = M.now_ms()
+    ids = list(rows)
+    for i in range(0, len(ids), 500):   # an id that came with another area's file moves here
+        db.execute(delete(TravelPlace).where(TravelPlace.id.in_(ids[i:i + 500])))
+    db.execute(delete(TravelPlace).where(TravelPlace.area == f.area)); db.flush()
+    db.add_all(TravelPlace(**p.model_dump(), area=f.area, cell="{}:{}".format(*_cell(p.lat, p.lng)), at=now) for p in rows.values())
+    return len(rows)
+
+@router.post("/admin/travel/places")
+def load(b: FileIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """A new file replaces the area's old one, whole."""
+    n = _load(db, b); audit(db, a.handle, "travel.places", f"{b.area}: {n}"); db.commit(); _AREAS["at"] = 0; return overview(a, db)
+
+@router.post("/admin/travel/starter")
+def starter(a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    n = _load(db, FileIn(**json.loads(STARTER.read_text()))); audit(db, a.handle, "travel.places", f"Fort Kochi: {n}"); db.commit(); _AREAS["at"] = 0; return overview(a, db)
+
+@router.delete("/admin/travel/places")
+def unload(area: str = Query(min_length=2, max_length=60), a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    n = db.execute(delete(TravelPlace).where(TravelPlace.area == area)).rowcount
+    audit(db, a.handle, "travel.places.remove", f"{area}: {n}"); db.commit(); _AREAS["at"] = 0; return overview(a, db)
