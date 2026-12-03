@@ -386,6 +386,7 @@ def get_settings(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): ret
 
 @router.put("/admin/money/settings")
 def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from .settings_guard import hold; hold(db)      # onto the settings as they are now, not as they were when this request began
     s = settings(db); before = dict(s)
     for k, v in b.items():
         if k in FLAGS:

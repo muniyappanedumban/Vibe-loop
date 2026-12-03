@@ -1,7 +1,7 @@
 """Server-driven app config: public resolver + owner admin for layers, zones, slabs, languages."""
 import jwt, json, hashlib
 from fastapi.responses import Response
-from fastapi import APIRouter, Depends, HTTPException, Header, Body, Request
+from fastapi import APIRouter, Depends, HTTPException, Header, Body, Request, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -15,6 +15,7 @@ router.include_router(_MP.router)
 from . import i18n_admin as _I18N  # noqa: E402  ADMIN-1 translations (PUT /keys declared before /{lang})
 router.include_router(_I18N.router)
 from .perms import perm
+from . import settings_guard as SG  # noqa: E402
 STAFF = perm("config")
 def optional_user(db: Session, authorization: str) -> M.User | None:
     from .security import signed_in
@@ -71,7 +72,7 @@ def bump(db: Session) -> int:
     v = R.version(db) + 1; db.merge(M.KV(ns="config_meta", key="version", value={"v": v})); return v
 
 @router.get("/admin/config/layers")
-def get_layers(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return {"version": R.version(db), "layers": R.layers(db)}
+def get_layers(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): ls = R.layers(db); return {"version": R.version(db), "layers": ls, "tags": {k: SG.tag(v) for k, v in ls.items()}}
 
 # EM-24-010 / EM-25-026: every layer change keeps a snapshot of the layer before it, so any change can be rolled back.
 HIST_NS = "config_hist"; HIST_KEEP = 50
@@ -88,11 +89,12 @@ def layer_history(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depe
     return sorted(rows, key=lambda x: -x["version"])
 
 @router.post("/admin/config/{layer_key}/rollback/{version}")
-def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20)):
     """Put the layer back the way it was just before change `version` (validated like any other write; itself undoable)."""
     h = db.get(M.KV, (HIST_NS, f"{layer_key}:{version}"))
     if not h: raise HTTPException(404, "No such change for this layer")
-    target = h.value["before"]; cur = db.get(M.KV, ("config", layer_key)); before = cur.value if cur else None
+    SG.hold(db); target = h.value["before"]; cur = db.get(M.KV, ("config", layer_key), populate_existing=True); before = cur.value if cur else None
+    SG.check(db, a, before, target, was)
     if target is None:
         if layer_key == "base": raise HTTPException(400, "The base layer can't be removed")
         if cur: db.delete(cur)
@@ -103,16 +105,22 @@ def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db:
     audit(db, a.handle, "config.layer_rollback", f"{layer_key} to before v{version} -> v{v}"); db.commit(); return {"ok": True, "version": v}
 
 @router.put("/admin/config/{layer_key}")
-def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), commit: bool = True):
+def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20)):
+    return save_layer(db, a, layer_key, override, was)
+
+def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str | None = None, commit: bool = True) -> dict:
+    SG.hold(db)
     if err := R.validate_layer(layer_key, override, R.layers(db)): raise HTTPException(400, err)
     if layer_key.startswith("user:"):        # R67: its own namespace; no global version bump, no cache flush
         uid = layer_key[5:]
         if not db.get(M.User, uid): raise HTTPException(404, "No such person")
+        mine = db.get(M.KV, (R.USER_NS, uid), populate_existing=True); SG.check(db, a, mine.value if mine else None, override, was)
         db.merge(M.KV(ns=R.USER_NS, key=uid, value=override)); audit(db, a.handle, "config.user_layer", f"{uid} {sorted(override)}"[:200])
         if commit: db.commit()
         return {"ok": True, "version": R.version(db)}
     if err := R.validate_theme_layer(layer_key, override, R.layers(db)): raise HTTPException(422, err)
-    cur = db.get(M.KV, ("config", layer_key)); before = cur.value if cur else None
+    cur = db.get(M.KV, ("config", layer_key), populate_existing=True); before = cur.value if cur else None
+    SG.check(db, a, before, override, was)
     from .media_publish import files_in, goes_live
     old = set(files_in(before))
     for f in files_in(override):      # a layer is live when it is saved; files that were in it already were published then (or are old rows: saved again by staff)
@@ -123,14 +131,17 @@ def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(ST
     return {"ok": True, "version": v}
 
 @router.delete("/admin/config/{layer_key}")
-def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20)):
+    SG.hold(db)
     if layer_key == "base": raise HTTPException(400, "The base layer can't be deleted")
     if layer_key.startswith("user:"):
-        r = db.get(M.KV, (R.USER_NS, layer_key[5:]))
+        r = db.get(M.KV, (R.USER_NS, layer_key[5:]), populate_existing=True)
         if not r: raise HTTPException(404, "No such layer")
+        SG.check(db, a, r.value, None, was)
         db.delete(r); audit(db, a.handle, "config.user_layer_delete", layer_key[5:]); db.commit(); return {"ok": True, "version": R.version(db)}
-    r = db.get(M.KV, ("config", layer_key))
+    r = db.get(M.KV, ("config", layer_key), populate_existing=True)
     if not r: raise HTTPException(404, "No such layer")
+    SG.check(db, a, r.value, None, was)
     rest = {k: v for k, v in R.layers(db).items() if k != layer_key}
     if "base" in rest and (err := R.validate_layer("base", rest["base"], rest)): raise HTTPException(400, err)
     before = r.value; db.delete(r); v = bump(db); _snapshot(db, layer_key, before, None, a, v, "delete"); audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
@@ -287,13 +298,14 @@ def preview_draft(layer_key: str, userId: str | None = None, a: M.User = Depends
 
 
 @router.post("/admin/config/{layer_key}/publish")
-def publish_draft(layer_key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def publish_draft(layer_key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20)):
     """The draft goes live with a reason (≥ 5 characters), audited with the version; the draft is cleared."""
     reason = str(b.get("reason") or "").strip()
     if len(reason) < 5: raise HTTPException(422, "Say why (at least 5 characters)")
+    SG.hold(db)
     r = db.get(M.KV, ("config_draft", layer_key))
     if not r: raise HTTPException(404, "No draft")
-    out = put_layer(layer_key, r.value["override"], a, db, commit=False)        # one commit for the layer, the cleared draft and the audit row
+    out = save_layer(db, a, layer_key, r.value["override"], was, commit=False)        # one commit for the layer, the cleared draft and the audit row
     db.delete(r); audit(db, a.handle, "config.publish", f"{layer_key} v{out['version']}: {reason}"[:300]); db.commit()
     return out
 

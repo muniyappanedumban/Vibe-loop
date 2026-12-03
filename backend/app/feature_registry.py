@@ -359,6 +359,8 @@ def draft(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session
 
 def _transition(db, a, key, b, allowed_from, fn, action):
     key = _key(key); reason = _reason(b); rs = rollouts(db); r = rs.get(key)
+    from .settings_guard import money_key
+    if action != "pause": money_key(db, a, key)      # a wider or archived rollout can let a money switch reach more people
     if not r: raise HTTPException(404, "No rollout for this feature")
     if r.get("state") not in allowed_from: raise HTTPException(409, f"Not allowed from state {r.get('state')}")
     fn(r, a, reason); rs[key] = r; _put(db, "featureRollouts", rs)
@@ -433,6 +435,7 @@ def put_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sess
 @router.delete("/admin/features/holds/{key}")
 def drop_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     key = _key(key); reason = _reason(b); hs = holds(db)
+    from .settings_guard import money_key; money_key(db, a, key)
     if key not in hs: raise HTTPException(404, "No hold on this feature")
     before = hs.pop(key); _put(db, "featureHolds", hs); log_change(db, key, "hold", before, None, a, reason); audit(db, a.id, "feature.hold.release", f"{key} ({reason})"); db.commit()
     return {"ok": True}
@@ -467,6 +470,8 @@ def put_mode(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sess
     return out
 
 def _set_mode(db: Session, key: str, md, pl, mv, a: M.User, reason: str) -> dict:
+    from .settings_guard import money_key
+    if md != "off": money_key(db, a, key)      # anybody may stop it; letting it run again is for finance
     _check_mode(key, md, pl, mv)
     ms = modes(db); prev = ms.get(key)
     if md == "on" and not pl and not mv: ms.pop(key, None)
@@ -547,6 +552,7 @@ def switch_view(key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_
 def rollback_change(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Put back what one history entry changed (its "before"). The putting back is itself a new history entry."""
     key = _key(key); reason = _reason(b); rows = history(db).get(key) or []
+    from .settings_guard import money_key; money_key(db, a, key)
     i = b.get("index")
     if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(rows): raise HTTPException(422, "index must name a history entry")
     e = rows[i]; store = KINDS[e["kind"]]; cur = _kv(db, store); now = cur.get(key)
