@@ -25,6 +25,7 @@ import { useConfig as useCfgGate, versionLt } from './src/lib/config';
 import { refresh } from './src/lib/sync';
 import { startUsageReporter } from './src/lib/usage';
 import { startWellbeingNudges } from './src/lib/wellbeingNudge';
+import { startComfortSync } from './src/lib/comfortSync';
 import { WellbeingNudge } from './src/components/WellbeingNudge';
 import { useConfig, loadConfig, navItems } from './src/lib/config';
 import { chat } from './src/chat/useChat';
@@ -199,6 +200,7 @@ export default function App() {
   const linkSub = useRef<{ remove(): void } | null>(null);  // §18 incoming-link listener (set in onReady)
   useEffect(() => () => linkSub.current?.remove(), []);
   useEffect(() => startImportantDigest(), []);   // 034 (features.importantDigest, OFF)
+  useEffect(() => startComfortSync(), []);   // P19 (features.comfortSync, OFF)
   useEffect(() => {
     const wait = (p: any) => (p.hasHydrated() ? Promise.resolve() : new Promise<void>(r => p.onFinishHydration(() => r())));
     Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken()]).then(() => {
