@@ -37,7 +37,7 @@ export function ColourDays({ can }: { can: boolean }) {
 export function ProductOnPost() {
   const { Card } = KIT; const { busy, run, said } = useRun(); const [id, setId] = useState(''); const [reason, setReason] = useState('');
   return <Card title="Take the product off a post"><p className="note">The post stays. Its author is told the reason and can’t add a product to it again.</p>{said}
-    <div className="row" style={{ flexWrap: 'wrap' }}><input aria-label="Number of the post" placeholder="Number of the post" maxLength={60} value={id} onChange={e => setId(e.target.value)} /><input aria-label="Reason the author reads" placeholder="Reason (the author reads it)" maxLength={300} value={reason} onChange={e => setReason(e.target.value)} />
+    <div className="row" style={{ flexWrap: 'wrap' }}><input aria-label="Number of the post" placeholder="Number of the post" maxLength={60} value={id} onChange={e => setId(e.target.value)} /><input aria-label="Reason the author reads" style={{ flex: '1 1 230px' }} placeholder="Reason (the author reads it)" maxLength={300} value={reason} onChange={e => setReason(e.target.value)} />
       <button className="btn sm danger" disabled={busy || id.trim().length < 3 || reason.trim().length < 3} onClick={() => run(async () => { if (!await sure('Take the product off this post? It can’t be put back.')) return; await api(`/admin/worthit/${encodeURIComponent(id.trim())}?reason=${encodeURIComponent(reason.trim())}`, { method: 'DELETE' }); setId(''); setReason(''); return 'Taken off'; })}>Take it off</button></div></Card>;
 }
 

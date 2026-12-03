@@ -51,7 +51,7 @@ function ByNumber() {
   const go = async () => { setBusy(true); setMsg(null); try { await api(address(kind, id.trim()), { method: 'DELETE' }); setMsg({ ok: true, text: 'Done. If nothing had that number, nothing was removed.' }); setId(''); } catch (e) { setMsg({ ok: false, text: no(e) }); } finally { setBusy(false); setSure(false); } };
   return <Card title="Remove by its number"><p className="note">For things staff don’t read: use the number from the report.</p>
     {msg ? <p className={msg.ok ? 'small' : 'small error'} role={msg.ok ? 'status' : 'alert'}>{msg.text}</p> : null}
-    <div className="row" style={{ flexWrap: 'wrap' }}><select aria-label="What it is" value={kind} onChange={e => { setKind(e.target.value); setSure(false); }}>{BY_NUMBER.map(([p, l]) => <option key={p} value={p}>{l}</option>)}</select>
+    <div className="row" style={{ flexWrap: 'wrap' }}><select aria-label="What it is" style={{ maxWidth: '100%' }} value={kind} onChange={e => { setKind(e.target.value); setSure(false); }}>{BY_NUMBER.map(([p, l]) => <option key={p} value={p}>{l}</option>)}</select>
       <input aria-label="Number" placeholder="Number from the report" maxLength={60} value={id} onChange={e => { setId(e.target.value); setSure(false); }} />
       {sure ? <><button className="btn sm danger" disabled={busy} onClick={go}>Yes, remove for good</button><button className="btn sm ghost" onClick={() => setSure(false)}>Back</button></> : <button className="btn sm" disabled={busy || id.trim().length < 3} onClick={() => setSure(true)}>Remove</button>}</div></Card>;
 }
