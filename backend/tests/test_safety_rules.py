@@ -102,3 +102,18 @@ def test_times_in_kv_are_64_bit_in_sql():
     assert "BIGINT" in str(kv_ms("at").compile(dialect=postgresql.dialect()))
     bad = [p.name for p in pathlib.Path(SR.__file__).parent.rglob("*.py") if re.search(r'\["at"\]\.as_integer\(\)', p.read_text())]
     assert not bad, bad
+
+
+def test_closed_alerts_go_by_the_retention_policy(client, admin):
+    """Kept until a period is set; then closed ones past it go, an erased person's too. Open ones wait for staff."""
+    day = 86_400_000; now = M.now_ms(); P = "/admin/retention/policy"; RUN = "/admin/retention/run?dryRun=false"
+    def row(i, status, at, **kv): return M.KV(ns=SR.NS_ALERT, key=i, value={"id": i, "at": at, "app": "glow", "type": "gambling", "uid": "u1", "ref": "", "status": status, "urgent": False, **kv})
+    with SessionLocal() as db:
+        db.add_all([row("sa_old", "dismissed", now - 300 * day, closedAt=now - 200 * day), row("sw_old", "actioned", now - 200 * day), row("sa_new", "actioned", now - 300 * day, closedAt=now - 10 * day),
+                    row("sa_open", "open", now - 900 * day)]); SR.erase(db, "u1"); db.commit()
+    def left():
+        with SessionLocal() as db: return {k.key for k in db.query(M.KV).filter_by(ns=SR.NS_ALERT)}
+    assert client.post(RUN, headers=admin).status_code == 200 and left() == {"sa_old", "sw_old", "sa_new", "sa_open"}      # 0 = keep
+    assert client.put(P, headers=admin, json={"safetyAlertsDays": 180}).status_code == 200
+    try: assert client.post(RUN, headers=admin).json()["deleted"]["safetyAlerts"] == 2 and left() == {"sa_new", "sa_open"}
+    finally: client.put(P, headers=admin, json={"safetyAlertsDays": 0})
