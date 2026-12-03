@@ -294,8 +294,8 @@ def admin_purge_left(a: M.User = Depends(perm("privacy")), db: Session = Depends
 
 @router.post("/admin/privacy/purge-due/privacy")  # ADMIN-9: privacy staff can run it too
 def admin_purge_due_priv(a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)): return admin_purge_due(a, db)
-@router.post("/admin/privacy/purge-due")
-def admin_purge_due(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+@router.post("/admin/privacy/purge-due")  # erases people: privacy staff only, not every moderator
+def admin_purge_due(a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
     n = purge_due(db); audit(db, a.handle, "privacy.purge_due", str(n)); db.commit(); return {"erased": n}
 
 @router.get("/me/export")
