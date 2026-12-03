@@ -10,7 +10,7 @@ from .security import current_user, require
 from .v2common import are_friends, blocked_between, prof, user_json
 
 router = APIRouter()
-RING_TIMEOUT_MS = 60_000
+RING_TIMEOUT_MS = 60_000; NEWS_MS = 10 * 60_000
 CALL_ID = re.compile(r"^[\w-]{3,40}$")
 
 def silenced(db: Session, a: M.User, b: M.User) -> bool:
@@ -42,6 +42,7 @@ def move(db: Session, c: M.Call, frm: str, to: str) -> bool:
 def missed(db: Session, c: M.Call):
     from .v2common import chat_notice
     if not move(db, c, "ringing", "missed"): return
+    if M.now_ms() - c.started_at > NEWS_MS: return      # an old row nobody closed: put right, but no news any more
     from .vault_privacy import hides
     caller = db.get(M.User, c.caller_id); who = "" if hides(db, c.callee_id, c.caller_id) else f" from {caller.name if caller else 'someone'}"
     chat_notice(db, c.callee_id, "call", f"Missed {'video' if c.media == 'video' else 'voice'} call{who}", "", "Calls", {"callId": c.id})

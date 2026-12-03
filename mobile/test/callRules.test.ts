@@ -15,9 +15,9 @@ test('a second caller cannot take over the screen, and an older call that ends l
 });
 test("a chat's words leave the outbox in order; files, failed ones and other chats hold nobody up", () => {
   const i = (id: string, more: any = {}): any => ({ id, account: 'A', kind: 'msg', path: '/conv/1/messages', status: 'queued', at: 1, body: { text: id }, ...more });
-  const first = i('1', { nextAt: 9e15 }), second = i('2');
+  const first = i('1', { nextAt: Date.now() + 5000 }), second = i('2');
   assert.equal(waitsForEarlier(second, [first, second]), true); assert.equal(waitsForEarlier(first, [first, second]), false);
-  for (const more of [{ status: 'failed' }, { status: 'paused' }, { file: {} }, { path: '/conv/2/messages' }, { account: 'B' }]) assert.equal(waitsForEarlier(second, [i('1', more), second]), false);
+  for (const more of [{ nextAt: Date.now() + 60_000 }, { status: 'failed' }, { status: 'paused' }, { file: {} }, { path: '/conv/2/messages' }, { account: 'B' }]) assert.equal(waitsForEarlier(second, [i('1', more), second]), false);
   assert.equal(waitsForEarlier(i('f', { file: {} }), [first]), false);
   assert.deepEqual(textsWaiting([first, second, i('f', { file: {} })], 'A', first.path).map(x => x.id), ['1', '2']);
 });

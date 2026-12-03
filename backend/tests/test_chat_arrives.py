@@ -60,7 +60,7 @@ def test_both_call_at_once(client, riya):
 def test_a_call_changes_once_and_a_forgotten_ring_becomes_missed(client):
     from app import calls
     with SessionLocal() as db:
-        db.add(M.Call(id="call_race", caller_id="usr_riya", callee_id="u1", media="audio")); db.add(M.Call(id="call_old", caller_id="usr_riya", callee_id="u1", media="audio", started_at=M.now_ms() - 61_000)); db.commit()
+        db.add(M.Call(id="call_race", caller_id="usr_riya", callee_id="u1", media="audio")); db.add(M.Call(id="call_weeks", caller_id="usr_riya", callee_id="u1", media="audio", started_at=M.now_ms() - 20 * 86_400_000)); db.add(M.Call(id="call_old", caller_id="usr_riya", callee_id="u1", media="audio", started_at=M.now_ms() - 61_000)); db.commit()
     with SessionLocal() as a, SessionLocal() as b:
         x, y = a.get(M.Call, "call_race"), b.get(M.Call, "call_race")
         assert calls.move(a, x, "ringing", "answered"); a.commit()
@@ -71,3 +71,4 @@ def test_a_call_changes_once_and_a_forgotten_ring_becomes_missed(client):
         assert calls.sweep(a) >= 1; calls.missed(b, late); b.commit()
         assert first.status == late.status == "missed" and calls.sweep(a) == 0
         n = [x for x in a.query(M.Notice).filter(M.Notice.user_id == "u1") if (x.params or {}).get("callId") == "call_old"]; assert len(n) == 1
+        assert a.get(M.Call, "call_weeks").status == "missed" and not [x for x in a.query(M.Notice).filter(M.Notice.user_id == "u1") if (x.params or {}).get("callId") == "call_weeks"]      # weeks old: no notice
