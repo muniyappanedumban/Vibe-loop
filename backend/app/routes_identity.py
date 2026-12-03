@@ -3,7 +3,7 @@ import hashlib, hmac, os, re, secrets
 from datetime import datetime, timezone
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, or_, and_, delete
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -220,10 +220,17 @@ def profile_json(u: M.User) -> dict:
 @router.get("/me/profile")
 def get_profile(u: M.User = Depends(current_user)): return profile_json(u)
 
+class GhostAt(BaseModel):
+    start: int = Field(ge=0, le=23); end: int = Field(ge=0, le=23); tz: int = Field(default=330, ge=-720, le=840)
+    @model_validator(mode="after")
+    def _some(self):
+        if self.start == self.end: raise ValueError("Choose two different hours")
+        return self
+
 class ProfilePatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=60); social_bio: str | None = Field(default=None, max_length=300)
     chat_bio: str | None = Field(default=None, max_length=140); hidden: bool | None = None
-    who_can_message: Literal["everyone", "friends", "nobody"] | None = None; ghost_hours: bool | None = None; focus_social_muted: bool | None = None
+    who_can_message: Literal["everyone", "friends", "nobody"] | None = None; ghost_hours: bool | None = None; ghost_at: GhostAt | None = None; focus_social_muted: bool | None = None
     sound_clips: bool | None = None      # my own switch for cropping sounds (Soundlab)
     social_private: bool | None = None; chat_read_receipts: bool | None = None; mood: int | None = Field(default=None, ge=0, le=10000)
     country: str | None = Field(default=None, pattern=r"^[A-Za-z]{2}$"); lang: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
@@ -237,6 +244,12 @@ class ProfilePatch(BaseModel):
 def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .private_account import fresh; fresh(db, u)
     d = b.model_dump(exclude_unset=True)
+    if b.ghost_at is not None:      # taking one's own hours back always works
+        from .realtime import feature
+        if not feature(db, u, "ghostSchedule"): raise HTTPException(403, "Not enabled")
+        d["ghost_at"] = b.ghost_at.model_dump()
+    from .v2common import ghost_now
+    hid = ghost_now(u)
     from .user_app import setting
     for k, key in (("name", "limits.nameMax"), ("social_bio", "limits.bioMax"), ("chat_bio", "limits.chatBioMax")):   # R96: admin may lower (model = ceiling)
         mx = setting(db, key, u)
@@ -258,7 +271,11 @@ def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Sessio
     if private is not None:
         from .private_account import set_private
         set_private(u, private)
-    db.commit(); return profile_json(u)
+    db.commit(); out, uid, now = profile_json(u), u.id, ghost_now(u)
+    if now != hid or "ghost_at" in d:      # friends see it at once, not at the next connection
+        from .realtime import hub
+        hub.hidden(uid, now)
+    return out
 
 class HandleIn(BaseModel): handle: str = Field(min_length=1, max_length=21)
 @router.post("/me/handle")

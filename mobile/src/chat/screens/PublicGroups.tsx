@@ -1,5 +1,6 @@
 // R44 #2: find and join public group chats (GET /groups/discover, POST /groups/{id}/join). No member lists are shown.
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CChip, CInput, useCToast, ct } from '../ui';
@@ -14,6 +15,7 @@ export function PublicGroups({ navigation }: any) {
   const [q, setQ] = useState(''); const [cat, setCat] = useState<string | null>(null); const [items, setItems] = useState<Item[] | null>(null); const [next, setNext] = useState<string | null>(null); const [asked, setAsked] = useState<string[]>([]);
   const load = (before?: string | null) => call<{ items: Item[]; next: string | null }>('GET', `/groups/discover?q=${encodeURIComponent(q.trim())}${cat ? `&category=${cat}` : ''}${before ? `&before=${encodeURIComponent(before)}` : ''}&limit=20`)
     .then(r => { setItems(x => (before && x ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => show(e?.message ?? 'Could not load', true));
+  usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) { const t = setTimeout(() => load(), 300); return () => clearTimeout(t); } }, [on, q, cat]);
   if (!on) return <CScreen><CHeader title={$t("app.chat.screens.PublicGroups.public_group_chats", "Public group chats")} /><Text style={ct.small}>{$t("app.chat.screens.PublicGroups.public_group_chats_are_turned_off_by_vib", "Public group chats are turned off by VibeLoop.")}</Text></CScreen>;
   const join = (g: Item) => call<any>('POST', `/groups/${g.id}/join`).then(r => { const j = joinResult(r); if ('asked' in j) { setAsked(a => [...a, g.id]); show('Asked the admins to let you in'); } else { chat.loadAll?.(); navigation.navigate('ChatRoom', { id: j.open }); } }).catch(e => show(e?.message ?? 'Could not join', true));

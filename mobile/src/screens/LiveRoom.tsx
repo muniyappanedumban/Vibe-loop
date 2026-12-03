@@ -3,6 +3,7 @@
 // client when it is in the build (web today). Without it — or without the media server keys in Admin → Plugs — the
 // screen says so plainly; it never pretends a broadcast is playing.
 import { Ev } from '../lib/motionEvent';
+import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Platform, ScrollView } from 'react-native';
@@ -18,6 +19,7 @@ export function LiveNow({ navigation }: any) {
   const [rows, setRows] = useState<Live[] | null>(null); const [err, setErr] = useState<string | null>(null); const [title, setTitle] = useState(''); const [aud, setAud] = useState<'everyone' | 'followers'>('everyone'); const [mode, setMode] = useState<'video' | 'audio'>('video');
   const { toast, show } = useToast();
   const load = () => { if (!online()) return setErr('Sign in to see who is live.'); call<Live[]>('GET', '/live').then(r => { setRows(r); setErr(null); }).catch(e => setErr(e.status === 403 || e.status === 404 ? 'Live is switched off right now.' : e.message)); };
+  usePulled(() => load());
   useEffect(load, []);
   const start = () => call<Live>('POST', '/live', { title: title.trim(), audience: aud, mode }).then(v => navigation.navigate('LiveRoom', { id: v.id, live: v })).catch(e => show(e.message, 'err'));
   if (err) return <Card style={{ marginBottom: 10 }}><Text style={T.small}>{err}</Text></Card>;
@@ -153,6 +155,7 @@ function LiveShield({ id, show }: { id: string; show: (m: string, k?: any) => vo
   const [sh, setSh] = useState<{ removed: string[]; guests: string[]; words: string[] } | null>(null);
   const [h, setH] = useState(''); const [w, setW] = useState('');
   const load = () => call<any>('GET', `/live/${id}/shield`).then(setSh).catch(() => setSh(null));
+  usePulled(() => load());
   useEffect(() => { load(); }, [id]);
   const handle = () => h.trim().replace(/^@/, '');
   const act = (path: string, body: any, ok: string) => call('POST', `/live/${id}/${path}`, body).then(() => { show(ok); setH(''); load(); }).catch(e => show(e.message, 'err'));

@@ -11,7 +11,9 @@
     PUT  /admin/colorday {days: {YYYY-MM-DD: {name, hex}}}   content perm; days without an entry use a built-in rotation
   60-Second Fame (SOC-114) — rotating spotlight for emerging creators (under 1,000 followers, a public Drop in the last
   7 days, not suspended, not teens). The pick changes every 60 seconds and is the same for everyone.
-    GET  /fame                            {creator, post, endsAt}"""
+    GET  /fame                            {creator, post, endsAt}
+  Local Talent (150 list #80) — emerging creators of the reader's own state who asked to be shown there.
+    GET  /fame/local · PUT /fame/local {on}"""
 import time
 from fastapi import APIRouter, Depends, HTTPException, Body
 from sqlalchemy import select, func
@@ -26,6 +28,7 @@ BASE["features"].setdefault("socOriginals", False)
 router = APIRouter()
 STAFF = perm("content")
 IST = 19800
+WEEK = 7 * 86_400_000
 ROTATION = [("Sunrise orange", "#FF8A3D"), ("Peacock blue", "#1F6FB2"), ("Leaf green", "#3BA55C"), ("Marigold", "#F2B807"),
             ("Kumkum red", "#D7263D"), ("Lotus pink", "#E86A92"), ("Monsoon grey", "#6B7A8F")]
 
@@ -153,18 +156,66 @@ def set_colorday(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = 
 # ---- 60-Second Fame ----
 @router.get("/fame")
 def fame(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _gate(db, u); since = M.now_ms() - 7 * 86_400_000
-    recent = db.execute(select(M.Post.author_id, func.max(M.Post.at)).where(M.Post.at >= since, M.Post.hidden == False, M.Post.audience == "public").group_by(M.Post.author_id)).all()
-    from .leaving import gone_for
-    from .private_account import is_private
-    cands = []
-    for aid, _ in sorted(recent, key=lambda r: r[0]):
-        x = db.get(M.User, aid)
-        if gone_for(None, x) or _teen(x) or is_private(x): continue
-        fol = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == aid)) or 0
-        if fol < 1000: cands.append(x)
-    slot = int(time.time() // 60)
+    _gate(db, u); slot = int(time.time() // 60)
+    # The newest public Drops, not all of the week's: the same work for a thousand people as for ten million. Those from before this minute first, so that the pick stays the same within it.
+    q = select(M.Post.author_id).where(M.Post.at >= M.now_ms() - WEEK, M.Post.hidden == False, M.Post.audience == "public").order_by(M.Post.at.desc()).limit(2000)  # noqa: E712
+    cands = _emerging(db, set(db.scalars(q.where(M.Post.at < slot * 60_000)))) or _emerging(db, set(db.scalars(q)))
     if not cands: return {"creator": None, "post": None, "endsAt": (slot + 1) * 60_000}
     x = cands[slot % len(cands)]
     p = db.scalar(select(M.Post).where(M.Post.author_id == x.id, M.Post.hidden == False, M.Post.audience == "public").order_by(M.Post.at.desc()).limit(1))
     return {"creator": {"id": x.id, "handle": x.handle, "name": x.name}, "post": p.id if p else None, "endsAt": (slot + 1) * 60_000}
+
+
+def _emerging(db: Session, ids: set[str]) -> list[M.User]:
+    """Those of them who may be shown to everyone and have under 1,000 followers, by id."""
+    from .leaving import gone_for
+    from .private_account import is_private
+    if not ids: return []
+    ok = [x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)).order_by(M.User.id)) if not (gone_for(None, x) or _teen(x) or is_private(x))]
+    n = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([x.id for x in ok])).group_by(M.Edge.target)).tuples().all())
+    return [x for x in ok if n.get(x.id, 0) < 1000]
+
+
+# ---- Local Talent (150 list #80) ----
+TALENT = "localtalent"      # KV key "<state>:<uid>": only people who asked to be shown in their state (a state is private account data)
+
+def _home(u: M.User) -> str | None:
+    from .india_states import codes
+    return min(codes(u.state), default=None)
+
+@router.get("/fame/local")
+def local_talent(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Up to 20 emerging creators of my own state, other ones each day."""
+    import hashlib
+    _gate(db, u); st = _home(u)
+    if not st: return {"state": None, "on": False, "canJoin": False, "creators": []}
+    day = _today(); start = f"{st}:usr_{hashlib.sha256(f'{day}{st}'.encode()).hexdigest()[:4]}"; q = select(M.KV.key).where(M.KV.ns == TALENT, M.KV.key.startswith(st + ":", autoescape=True)).order_by(M.KV.key).limit(100)
+    keys = list(db.scalars(q.where(M.KV.key >= start)))
+    if len(keys) < 100: keys += db.scalars(q.where(M.KV.key < start).limit(100 - len(keys)))
+    ids = [k.partition(":")[2] for k in keys]
+    posts = {a: p for a, p in db.execute(select(M.Post.author_id, M.Post.id).distinct(M.Post.author_id).where(M.Post.author_id.in_(ids), M.Post.at >= M.now_ms() - WEEK, M.Post.hidden == False, M.Post.audience == "public").order_by(M.Post.author_id, M.Post.at.desc())).tuples()} if ids else {}  # noqa: E712
+    from .adult import is_known_adult
+    from .leaving import Blocked
+    hide = Blocked(db, u.id).load(posts); ok = {x.id: x for x in _emerging(db, set(posts)) if x.id not in hide and x.id != u.id and _home(x) == st and is_known_adult(x)}      # moved away: no longer in this list
+    return {"state": st, "on": db.get(M.KV, (TALENT, f"{st}:{u.id}")) is not None, "canJoin": _may_join(u),
+            "creators": [{"id": i, "handle": ok[i].handle, "name": ok[i].name, "post": posts[i]} for i in ids if i in ok][:20]}
+
+def _may_join(u: M.User) -> bool:
+    from .adult import is_known_adult
+    from .private_account import is_private
+    return is_known_adult(u) and not is_private(u)
+
+@router.put("/fame/local")
+def join_local_talent(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from sqlalchemy import delete
+    from sqlalchemy.dialects.postgresql import insert
+    from .geo_india import STATES
+    from .india_states import PAIRS
+    st = _home(u); on = b.get("on")
+    if not isinstance(on, bool): raise HTTPException(422, "on must be true or false")
+    if on: _gate(db, u)      # taking it back always works
+    if on and not st: raise HTTPException(409, "Add your state to your profile first")
+    if on and not _may_join(u): raise HTTPException(403, "Only public accounts of adults can be shown")
+    db.execute(delete(M.KV).where(M.KV.ns == TALENT, M.KV.key.in_([f"{c}:{u.id}" for c in {*(s[0] for s in STATES), *PAIRS, st} if c])))      # also the one of a state they lived in before
+    if on: db.execute(insert(M.KV).values(ns=TALENT, key=f"{st}:{u.id}", value={"at": M.now_ms()}).on_conflict_do_nothing())
+    db.commit(); return {"on": on}

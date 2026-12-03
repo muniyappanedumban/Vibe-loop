@@ -50,7 +50,7 @@ function SettingRow({ s, eff, draft, upd, disabled }: { s: Setting; eff: J; draf
   else if (s.type === 'enum') input = <select aria-label={s.label} disabled={disabled} value={String(v)} onChange={ev => put(typeof s.options![0] === 'number' ? Number(ev.target.value) : ev.target.value)}>{s.options!.map(o => <option key={o} value={String(o)}>{String(o)}</option>)}</select>;
   else if (s.type === 'multi') input = <div className="row" style={{ flexWrap: 'wrap', gap: 6, maxWidth: 520 }}>
     {s.options!.map(o => { const on = (v ?? []).includes(o); return <button key={o} type="button" disabled={disabled} className={'chip lchip' + (on ? ' on' : '')} style={{ opacity: on ? 1 : 0.45, paddingRight: 12 }}
-      aria-pressed={on} onClick={() => put(on ? (v as J[]).filter(x => x !== o) : [...(v ?? []), o])}>{String(o)}</button>; })}
+      aria-pressed={on} onClick={() => put([...((v ?? []) as J[]).filter(x => x !== o && s.options!.includes(x)), ...(on ? [] : [o])])}>{String(o)}</button>; })}
     <button type="button" className="linkbtn" disabled={disabled} onClick={() => put([...s.options!])}>all</button><button type="button" className="linkbtn" disabled={disabled} onClick={() => put([])}>none</button></div>;
   else input = <input aria-label={s.label} disabled={disabled} value={v ?? ''} maxLength={s.maxLen ?? 20} placeholder={s.type === 'version' ? '1.2.3' : ''} onChange={ev => put(ev.target.value)} />;
   return <div className="frow" data-setting={s.path}>

@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { ListSkeleton } from '../lib/motion';
 // EM-17-110/111/113 · My payments: history, the result after checkout (pending / paid / failed + retry) and receipt.
 // Status always comes from the server (/me/orders): an order is paid only after the verified provider webhook,
@@ -28,6 +29,7 @@ export function Payments({ navigation }: any) {
   const [rows, setRows] = useState<Order[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { setErr(null); if (!online()) { setErr('You’re offline. Connect and try again.'); return; }
     call<{ orders: Order[] }>('GET', '/me/orders?limit=50').then(r => setRows(r.orders)).catch(e => setErr(e.message)); }, []);
+  usePulled(() => load());
   useEffect(() => { load(); }, [load]);
   return (
     <Screen>
@@ -47,6 +49,7 @@ export function PaymentResult({ route, navigation }: any) {
   const [o, setO] = useState<Order | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const tries = useRef(0);
   const load = useCallback(() => { setErr(null); call<Order>('GET', `/me/orders/${encodeURIComponent(id)}`).then(setO).catch(e => setErr(e.message)); }, [id]);
+  usePulled(() => load());
   useEffect(() => { load(); }, [load]);
   // While waiting: check again when the person returns from the checkout, and gently every few seconds (max ~2 min).
   useEffect(() => {

@@ -1,6 +1,7 @@
 // Add-on batch 14 (Hush) — Night Owl Mode · Group Roles · Shared Shopping List · Polls with Deadlines · Voice Note Notes · Chat Streak.
 // Chat-bound screens take route.params.convId. Everything talks to /addons/b14/*; the server enforces every rule and the addons.hush.* switches (403 when off).
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
@@ -18,6 +19,7 @@ type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null, needConv = true): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) { setErr(needConv ? 'Open this from a chat' : 'Nothing to show'); return; } setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path, needConv]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }

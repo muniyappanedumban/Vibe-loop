@@ -2,6 +2,7 @@
 // screenshots/documents you uploaded), see the conversation, reply, reopen within 7 days, escalate after 48 h, rate.
 // Reports about people or content stay in Speak Up; this is for help with your account, payments, bugs and feedback.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { AppState, View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -46,6 +47,7 @@ export function ContactSupport({ navigation, route }: any) {
 export function SupportTicket({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useToast(); const [t, setT] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const load = () => call<any>('GET', `/support/tickets/${id}`).then(x => { setT(x); setErr(null); }).catch(e => setErr(e.message));
+  usePulled(() => load());
   useEffect(() => { load(); }, [id]);
   // EM-06-025 live chat (features.liveSupport, OFF): while support is there, answers appear by themselves. Only with this screen in front.
   const live = t?.live === true;

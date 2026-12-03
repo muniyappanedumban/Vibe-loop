@@ -27,7 +27,7 @@ import { useConfig } from '../lib/config';
 import { useMoney } from '../screens/Money2';
 
 export type HushPlace = 'hush_inbox' | 'hush_moods' | 'hush_channels' | 'hush_directory';
-export type Place = 'feed' | 'explore' | 'flicks' | 'blinks' | HushPlace;
+export type Place = 'feed' | 'explore' | 'settings' | 'flicks' | 'blinks' | HushPlace;
 const isHush = (p: Place) => p.startsWith('hush_');
 type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string; url?: string; mediaUrl?: string; token?: string; type?: string };
 const SESSION = Math.random().toString(36).slice(2, 14);
@@ -119,8 +119,8 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
   );
 }
 
-/** Feed / Explore card. Renders nothing without an ad (or in Hush). */
-export function SponsoredCard({ place }: { place: 'feed' | 'explore' }) {
+/** Feed / Explore / Control Room card. Renders nothing without an ad (or in Hush). */
+export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'settings' }) {
   const quiet = useFocus().hides('sponsored');   // only when staff list ads among the panels Focus Viewing hides
   const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone || quiet ? null : ad0; const ev = useAdEvents(ad); const go = useAdButton(ad, ev.click); const menu = useState<'menu' | 'why' | null>(null);
   if (!ad) return null;

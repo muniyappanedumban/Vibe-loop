@@ -45,3 +45,10 @@ def test_duet_permissions(client, admin, riya, tmp_path):
         r.profile = {**(r.profile or {}), "teen": True}; db.commit()
     assert client.post(f"/posts/{orig['id']}/duet", headers=u1, json=body()).status_code == 403      # teens' videos never
     assert client.put("/me/duet-settings", headers=riya, json={"allow": True}).status_code == 403
+
+@need_ffmpeg
+def test_a_duet_needs_no_words(client, admin, riya, tmp_path):      # R5: a caption is optional, also here
+    set_features(client, admin, duets=True); data = clip(tmp_path); orig, _ = video_post(client, riya, data)
+    u1 = login(client, "u1@demo.vibeloop.app")
+    r = client.post(f"/posts/{orig['id']}/duet", headers=u1, json={"mediaUrl": mine(client, u1, data)})
+    assert r.status_code == 200 and r.json()["text"] == ""

@@ -1,6 +1,7 @@
 // R44 #8: games played together in a chat, each person on their own phone (vibeloop2 60d776e4). OFF: features.chatGames.
 // Original games only. The server holds the state and refuses stale moves (409) — the app never decides who won.
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import { withVault } from '../../components/VaultGate';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
@@ -19,6 +20,7 @@ function ChatGamesListScreen({ navigation, route }: any) {
   const [games, setGames] = useState<ChatGame[] | null>(null); const [busy, setBusy] = useState(false); const me = useSession(s => s.activeId); const conv = useChat(s => s.convs.find(c => c.id === cid)); const [mayPlay, setMayPlay] = useState<string[]>([]);   // on for the admin and for this person
   useEffect(() => { if (on) call<any[]>('GET', '/games/registry').then(r => setMayPlay((Array.isArray(r) ? r : []).filter(x => x.open).map(x => x.id))).catch(() => {}); }, [on]);
   const load = () => call<ChatGame[]>('GET', `/conv/${cid}/games`).then(r => setGames(Array.isArray(r) ? r : (r as any)?.items ?? [])).catch(e => show(e?.message ?? 'Could not load', true));
+  usePulled(() => { if (on && cid) load(); });
   useEffect(() => { if (on && cid) { load(); const off = onEvent('game.updated', ev => { if (ev?.convId === cid) load(); }); return () => { off(); }; } }, [on, cid]);
   if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.play_in_this_chat", "Play in this chat")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></CScreen>;
   const open = (games ?? []).filter(g => g.status === 'open'); const boards = Object.keys(PHONE_SCREEN).filter(k => mayPlay.includes(k));
@@ -47,6 +49,7 @@ export function ChatGameRoom({ route }: any) {
   const on = useConfig(x => gamesOn(x.cfg.features)); const id: string = route?.params?.id ?? ''; const me = useSession(s => s.activeId); const { toast, show } = useCToast();
   const [g, setG] = useState<ChatGame | null>(null); const [word, setWord] = useState(''); const [guess, setGuess] = useState('');
   const load = () => call<ChatGame>('GET', `/games/${id}`).then(setG).catch(e => show(e?.message ?? 'Could not load', true));
+  usePulled(() => { if (on && id) load(); });
   useEffect(() => { if (on && id) { load(); const off = onEvent('game.updated', ev => { if (ev?.gameId === id) load(); }); return () => { off(); }; } }, [on, id]);
   if (!on) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.game", "Game")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></CScreen>;
   if (!g) return <CScreen><CHeader title={$t("app.chat.screens.ChatGames.game", "Game")} /><Text style={ct.small}>{$t("app.chat.screens.ChatGames.loading", "Loading…")}</Text></CScreen>;

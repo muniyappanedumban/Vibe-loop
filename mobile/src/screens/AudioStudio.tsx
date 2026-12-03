@@ -3,6 +3,7 @@
 //  Library → trending this week (GET /sounds/trending) + most used / search (GET /sounds) → preview → "Use this sound" (picked sound is attached to your next post).
 // Admin switches: features.sounds (library + saving), features.audioPosts (audio Drops), limits.soundMaxSec.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { audio } from '../lib/sound';
 import { micHold } from '../lib/micHold';
 import React, { useEffect, useRef, useState } from 'react';
@@ -203,6 +204,7 @@ export function SoundRights() {
   // A 404 means the server doesn't have rights declarations yet (stay hidden); any other failure keeps the last data and offers a retry.
   const [err, setErr] = useState<string | null>(null);
   const load = () => call<any>('GET', '/me/rights/declarations').then(r => { setD(r); setErr(null); }).catch((e: any) => { if (e?.status === 404) { setD(null); setErr(null); } else setErr(e?.message || 'Could not load your sound rights'); });
+  usePulled(() => load());
   useEffect(() => { load(); }, []);
   if (err && !d) return <Card style={{ marginTop: 14 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.AudioStudio.your_sound_rights", "Your sound rights")}</Text><Text style={{ color: C.danger, fontSize: 12, marginTop: 4 }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.AudioStudio.try_again", "Try again")} onPress={load} /></Card>;
   if (!d || !d.items?.length) return null;

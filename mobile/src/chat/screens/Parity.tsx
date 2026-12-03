@@ -1,6 +1,7 @@
 // v6 parity screens: 1:1 calls (WebRTC), live camera + snaps, snap viewer, call log, follow requests, story viewers & replies.
 // Every screen is gated by an admin flag (calls, liveCamera, snaps, followRequests, storyViewers) through gate() in App.tsx.
 import { Ev } from '../../lib/motionEvent';
+import { usePulled } from '../../lib/usePulled';
 import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { holdCall } from '../../lib/guard';
@@ -306,6 +307,7 @@ export const SnapView = withVault('SnapView', SnapViewScreen);
 export function FollowRequests() {
   const [d, setD] = useState<{ incoming: any[]; outgoing: any[] } | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = () => call<any>('GET', '/follow/requests').then(setD).catch(e => setErr(e.message));
+  usePulled(load);
   useEffect(() => { online() ? load() : setErr('Offline'); }, []);
   const act = (id: string, a: 'accept' | 'decline') => (a === 'accept' ? call('POST', `/follow/requests/${id}/accept`) : call('POST', `/follow/requests/${id}/decline`)).then(() => { show(a === 'accept' ? 'Accepted' : 'Declined'); load(); }).catch(e => show(e.message, true));
   return (

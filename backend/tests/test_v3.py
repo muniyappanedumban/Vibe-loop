@@ -117,6 +117,9 @@ def test_ads_slot_only_for_enabled_slab(client, riya, admin):
     r = client.get("/ads/slot?place=feed", headers=riya).json()
     assert r["ad"] and r["ad"]["label"] == "Sponsored" and r["frequency"] == 8
     assert client.get("/ads/slot?place=explore", headers=riya).json()["ad"] is None  # place not enabled for slab
+    client.put("/admin/ads", headers=admin, json=[*client.get("/admin/ads", headers=admin).json(), {"id": "ad_set", "title": "Our news", "url": "https://example.com/x", "sponsor": "VibeLoop", "places": ["settings"], "active": True}])
+    s = lambda: client.get("/ads/slot?place=settings", headers=riya).json()["ad"]; assert s() is None      # off until the admin picks the place  # noqa: E731
+    client.put("/admin/ads/slabs", json={"starter": {"enabled": True, "places": ["settings"], "frequency": 8}}, headers=admin); assert s()["id"] == "ad_set"
     assert client.put("/admin/ads/slabs", json={"nope": {"enabled": True}}, headers=admin).status_code == 400
     money_on(client, admin, ads=False)
     assert client.get("/ads/slot?place=feed", headers=riya).status_code == 403

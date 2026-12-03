@@ -1,6 +1,7 @@
 import { useGet } from '../lib/useGet';
 import { ownTotals } from '../lib/ownTotals';
 import { stateName } from '../lib/india';
+import { SponsoredCard } from '../components/Sponsored';
 import { useMotionPick, useMyPicks } from '../lib/motionPick';
 import { MyPlansRow } from './MyPlans';
 import { Ev } from '../lib/motionEvent';
@@ -26,7 +27,8 @@ import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, useToast, Field, Bar, Segmented, LoadState } from '../components/UI';
 import { QuickTapEditor } from '../components/QuickTaps';
 import { DesignPicker } from '../components/DesignPicker';
-import { a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, resetAppearance } from '../theme/appearance';
+import { fontChoices, type FontId } from '../theme/fonts';
+import { fontPref, setFont, a11yPrefs, setA11y, appearanceMode, setAppearance, AppearanceMode, appearanceModes, previewPalette, keyboardChoice, setKeyboardLook, resetAppearance } from '../theme/appearance';
 import { HomeWallpaperPicker } from '../chat/Wallpaper';
 import { ComfortToggles } from '../components/ComfortToggles';
 import { comfortChanged } from '../lib/comfortSync';
@@ -283,6 +285,7 @@ function AppearanceCard() {
 }
 /** EM-18-022 / 024: bigger text and high contrast (applied at start-up like Dark; the app restarts once). */
 function AccessibilityCard() {
+  const fontOn = useConfig(x => x.cfg.features.fontChoice === true);   // OFF until the admin turns it on
   const [a, setA] = useState(a11yPrefs());
   const save = (n: typeof a) => { setA(n); comfortChanged({ ...(n.text !== a.text ? { text: n.text } : {}), ...(n.contrast !== a.contrast ? { contrast: n.contrast } : {}) }).then(() => setA11y(n)); };
   return (
@@ -292,6 +295,8 @@ function AccessibilityCard() {
       <Segmented options={[{ key: 's', label: 'Small' }, { key: 'm', label: 'Default' }, { key: 'l', label: 'Large' }, { key: 'xl', label: 'Largest' }]} value={a.text}
         onChange={(v: string) => save({ ...a, text: v as any })} />
       <View style={{ marginTop: 10 }}><Toggle label={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} value={a.contrast} onChange={v => save({ ...a, contrast: v })} /></View>
+      {fontOn ? <View style={{ marginTop: 12 }}><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Extras.font", "Font")}</Text>
+        <Segmented options={fontChoices(Platform.OS)} value={fontPref()} onChange={(v: string) => { setFont(v as FontId); }} /></View> : null}
       <ComfortToggles />
       <ComfortSyncRow />
     </Card>
@@ -378,6 +383,7 @@ export function SettingsHub({ navigation }: any) {
       </Card>
       </CollapsibleSection>
       <MadeBy style={{ marginTop: 8 }} />
+      <SponsoredCard place="settings" />
     </Screen>
   );
 }

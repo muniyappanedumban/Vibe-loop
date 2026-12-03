@@ -10,7 +10,7 @@ RESERVED = {"admin", "support", "vibeloop", "staff", "root", "help", "security",
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[a-z]{2,24}$")
 MAX_ACCOUNTS_PER_EMAIL = 5
 DAY = 86_400_000
-PROFILE_DEFAULTS = {"chat_bio": "", "hidden": False, "who_can_message": "everyone", "ghost_hours": False, "focus_social_muted": False,
+PROFILE_DEFAULTS = {"chat_bio": "", "hidden": False, "who_can_message": "everyone", "ghost_hours": False, "ghost_at": None, "focus_social_muted": False,
                     "social_private": False, "chat_read_receipts": True, "sound_clips": True, "mood": None, "country": None, "lang": None}
 
 def bare_handle(raw: str) -> str: return (raw or "").strip().lstrip("@").lower()
@@ -45,6 +45,15 @@ def mask_ip(ip: str) -> str:
 def prof(u: M.User) -> dict:
     from .private_account import is_private
     return {**PROFILE_DEFAULTS, **(u.profile or {}), "social_private": is_private(u)}   # one truth: either of the two switches (private_account.py)
+
+def ghost_now(u: M.User) -> bool:
+    """Hidden now: always (ghost_hours), or in the hours the person chose (ghost_at). The switch ghostSchedule decides only who may choose hours: what was chosen goes on hiding."""
+    p = u.profile or {}
+    if p.get("ghost_hours"): return True
+    g = p.get("ghost_at")
+    if not isinstance(g, dict): return False
+    from .push import in_quiet_hours
+    return in_quiet_hours({"quietHours": {"on": True, "from": g.get("start"), "to": g.get("end"), "tzOffsetMin": g.get("tz", 330)}})
 
 # v4: per-request viewer context (set by RequestContextMiddleware) → module-appropriate avatar + reciprocal last-seen
 from contextvars import ContextVar

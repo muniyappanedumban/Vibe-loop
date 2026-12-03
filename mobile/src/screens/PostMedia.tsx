@@ -1,4 +1,5 @@
 import { isGone } from '../lib/gone';
+import { usePulled } from '../lib/usePulled';
 import { Ev } from '../lib/motionEvent';
 import { useAi } from '../lib/aiSwitch';
 import { lostAnswer, tookCaptions, type Row as CapRow } from '../lib/captionPoll';
@@ -85,6 +86,7 @@ function PostDetailScreen({ navigation, route }: any) {
   const [p, setP] = useState<Post | null>(null); const [err, setErr] = useState<string | null>(null); const [errStatus, setErrStatus] = useState<number | undefined>(); const [busy, setBusy] = useState(true);
   useScreenGuard('glow', !!p && !!(p as any).audience && (p as any).audience !== 'public');   // R44 #3: private posts only, admin AND person on
   const load = useCallback(() => { setBusy(true); setErr(null); call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(setP).catch(e => { setErrStatus(e.status); setErr(e.message ?? 'Could not load this post'); }).finally(() => setBusy(false)); }, [id]);
+  usePulled(() => load());
   useEffect(load, [load]);
   // Back from Edit (or anywhere else): the post as it is now, without the loading card. The first focus is the load above.
   const came = useRef(false); useEffect(() => { came.current = false; }, [id]);
@@ -123,6 +125,7 @@ function CaptionsCard({ postId }: { postId: string }) {
   const edited = useRef(false); const [made, setMade] = useState<CapRow[] | null>(null); const now = useRef(rows); now.current = rows;
   const edit = (f: (x: CapRow[]) => CapRow[]) => { edited.current = true; setRows(f); };
   const load = () => call<any>('GET', `/posts/${postId}/captions`).then(r => { const t = tookCaptions(now.current, edited.current, r); setD(r); setRows(x => (edited.current ? x : t.rows)); setMade(t.made); }).catch(() => setD(lostAnswer));
+  usePulled(() => load());
   useEffect(() => { load(); }, [postId]);
   useEffect(() => { if (!d || !['queued', 'running'].includes(d.status)) return; const t = setTimeout(load, 4000); return () => clearTimeout(t); }, [d]);   // every answer, also the same one: a waiting job is asked for until it is done
   const auto = () => { setBusy(true); call<any>('POST', `/posts/${postId}/captions/auto`).then(r => { setD(x => ({ ...(x ?? { captions: [] }), ...r })); if (r.status === 'unavailable') show(r.error, 'err'); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };

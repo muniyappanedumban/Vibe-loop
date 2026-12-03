@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import { useConfig } from '../../lib/config';
 import { publicGroupsOn, LABEL_HOOD } from '../../lib/publicGroups';
 import { R, S } from '../../theme/tokens';
@@ -281,6 +282,7 @@ function HoodRules({ tid, t, show }: { tid: string; t: Town; show: (m: string, e
 function HoodRequests({ tid, show }: { tid: string; show: (m: string, err?: boolean) => void }) {
   const [rows, setRows] = useState<any[] | null>(null);
   const load = () => call<any[]>('GET', `/towns/${tid}/requests`).then(setRows).catch(e => show(e.message, true));
+  usePulled(() => load());
   useEffect(() => { load(); }, [tid]);
   const decide = (uid: string, d: 'approve' | 'reject') => (d === 'approve' ? call('POST', `/towns/${tid}/requests/${uid}/approve`) : call('POST', `/towns/${tid}/requests/${uid}/reject`)).then(() => { show(d === 'approve' ? 'Approved — welcome message sent' : 'Request declined'); load(); chat.town(tid).catch(() => {}); }).catch(e => show(e.message, true));
   if (!rows?.length) return null;

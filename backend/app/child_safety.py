@@ -83,6 +83,11 @@ def cases(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     return {"items": [_case(db, i) for i in rows], "agencies": AGENCIES}
 
 
+def reported(db: Session, uids) -> set[str]:
+    """Those of them with a report to the authority on record."""
+    rows = db.execute(select(M.Incident.id, M.Incident.user_id).where(M.Incident.kind.in_(KINDS), M.Incident.user_id.in_(list(uids)))).all()
+    return {u for i, u in rows if _kv(db, "childsafety", f"case:{i}").get("reports")}
+
 def _get(db: Session, cid: str) -> M.Incident:
     i = db.get(M.Incident, cid)
     if not i or i.kind not in KINDS: raise HTTPException(404, "Case not found")

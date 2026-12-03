@@ -2,6 +2,7 @@
 // shows only games the admin turned on, lets the person switch each one off or on for themselves, shows the rules, and plays
 // a game here or starts it in a chat. A game that isn't built yet is never shown as playable.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { Screen, Header, Card, Btn, Toggle, Chip } from '../components/UI';
@@ -27,6 +28,7 @@ export function GamesHub({ navigation }: any) {
   const sounds = useConfig(x => gameSoundsOn(x.cfg.features)); const [mySounds, setMySounds] = useMySounds();
   const [rules, setRules] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { if (!online()) { setErr('Games need a connection.'); return; } call<Reg[]>('GET', '/games/registry').then(r => { const rows = (Array.isArray(r) ? r : (r as any)?.items ?? []).filter((g: any) => !g.hidden); tookRegistry(rows); setReg(rows.map((g: Reg) => mineNow(g, useConfig.getState().cfg.features as any))); setErr(null); }).catch(e => setErr(e?.message ?? 'Could not load games')); };
+  usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Screen><Header title={$t("app.screens.GamesHub.games", "Games")} /><Text style={T.small}>{$t("app.screens.GamesHub.games_are_turned_off_by_vibeloop", "Games are turned off by VibeLoop.")}</Text></Screen>;
   const toggle = (g: Reg, v: boolean) => call<any>('PUT', `/me/games/${g.id}`, { on: v }).then(r => { const mine = r?.mine ?? v; tookOne(g.id, mine); setReg(xs => (xs ?? []).map(x => (x.id === g.id ? { ...x, mine, open: r?.open === true && mine } : x))); setErr(null); }).catch(e => setErr(e?.message ?? 'Not changed'));
