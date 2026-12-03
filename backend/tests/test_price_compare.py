@@ -72,7 +72,11 @@ def test_ride_quote_is_never_made_up(client, admin, riya, monkeypatch):
     from app import onetap_connect as K
     trip = {"from": {"lat": 12.12, "lng": 78.15}, "to": {"lat": 12.13, "lng": 78.2}}; ask = lambda: client.post("/onetap/ride/quote", headers=riya, json=trip)
     assert ask().status_code == 404; on(client, admin, oneTapOrders=True, oneTapRide=True); assert ask().status_code == 503
+    assert client.get("/onetap/status", headers=riya).json() == {"apps": [{"app": "ride", "name": "Ride partner", "connected": False}]}      # crashed before: the name was asked as a setting that doesn't exist
+    b = client.get("/admin/config/layers", headers=admin).json()["layers"]["base"]
+    assert client.put("/admin/config/base", headers=admin, json={**b, "onetap": {"partners": {"ride": {"name": "Namma Auto"}}}}).status_code == 200
+    assert client.get("/onetap/status", headers=riya).json()["apps"][0]["name"] == "Namma Auto"
     class C:
         connected = True
         def quote(self, **k): return [{"product": "Auto", "etaMin": 4, "priceMinor": 9000, "currency": "INR", "asOf": 1, "driver": "secret"}]
-    monkeypatch.setattr(K, "connector", lambda a: C()); assert ask().json() == {"options": [{"partner": "Ride partner", "product": "Auto", "etaMin": 4, "priceMinor": 9000, "currency": "INR", "asOf": 1}]}
+    monkeypatch.setattr(K, "connector", lambda a: C()); assert ask().json() == {"options": [{"partner": "Namma Auto", "product": "Auto", "etaMin": 4, "priceMinor": 9000, "currency": "INR", "asOf": 1}]}

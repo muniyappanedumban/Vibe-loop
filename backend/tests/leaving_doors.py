@@ -164,6 +164,7 @@ KEPT = {
         "GET /me/memberships", "GET /me/storage/duplicates", "GET /me/storage/large", "GET /me/subscription", "GET /metrics", "GET /money/plans", "GET /promos/slot",
         "GET /qr/scan/{tok}", "POST /business/billing/recharge", "POST /business/brands", "POST /business/brands/{bid}/archive", "POST /business/campaigns",
         "POST /business/campaigns/from-package", "POST /business/campaigns/{cid}/archive", "POST /business/campaigns/{cid}/unarchive",   # R90: one's own campaigns (from-package = create_campaign, the same door as POST /business/campaigns)
+        "POST /compare/products/{pid}/out",   # R143: a partner shop's link
         "GET /trust/seals/catalogue", "POST /me/trust/checks",   # R123: seal types and prices; one's own check on one's own documents (nobody else named)
         "POST /business/audiences",   # R114 campaign_wizard: one's own saved audience (targeting only, nobody named)
         "POST /business/campaigns/{cid}/{action}", "POST /business/experiments", "POST /business/experiments/{xid}/end", "POST /business/wallet/topup", "POST /lead-forms",
@@ -246,13 +247,13 @@ KEPT = {
         "POST /posts/{pid}/duet",
     ],
     "the reporter's own record": [
-        "POST /reports",
+        "POST /reports", "POST /compare/reviews/{rid}/report",   # R143
     ],
     'live_spark asks the Blink rule': [
         "POST /sparks/{sid}/reply",
     ],
     "reviews: summary() leaves out whoever is away; POST answers one's own": [
-        "POST /store/products/{pid}/reviews", "POST /vouches",
+        "POST /store/products/{pid}/reviews", "POST /vouches", "POST /compare/products/{pid}/reviews",   # R143: one's own review
     ],
     "the person's own name, just written": [
         "PUT /creators/{cid}/credits/me",

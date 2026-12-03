@@ -12,8 +12,10 @@ _CR.TOP_KEYS.setdefault("onetap", dict)
 
 def name_of(db, app: str) -> str:
     """The partner's name as the admin typed it (R111/R114: no outside brand in code)."""
-    from .user_app import setting
-    v = setting(db, f"onetap.partners.{app}.name") if db is not None else None
+    v = None
+    if db is not None:      # not one of user_app's settings, so read from the layers themselves
+        p = (_CR.resolve(db, None).get("onetap") or {}).get("partners"); p = p.get(app) if isinstance(p, dict) else None
+        v = p.get("name") if isinstance(p, dict) else None
     return v.strip()[:40] if isinstance(v, str) and v.strip() else APPS[app]
 
 class NotConnectedError(Exception):
