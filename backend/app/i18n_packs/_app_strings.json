@@ -2952,7 +2952,7 @@
  "app.screens.Studio.collab_drop_co_creator_id": "Collab Drop — co-creator @ID",
  "app.screens.Studio.couldn_t_open_your_draft_autosave_is_pau": "Couldn't open your draft. Autosave is paused so it isn't overwritten.",
  "app.screens.Studio.cover_frame": "COVER FRAME",
- "app.screens.Studio.done_when_the_video_is_made_nothing_is_s": "Done when the video is made. Nothing is sent to anyone else.",
+ "app.screens.Studio.done_on_our_servers": "Done on our servers when the video is made. Nothing is sent to anyone else.",
  "app.screens.Studio.drafts": "Drafts",
  "app.screens.Studio.drawing": "DRAWING",
  "app.screens.Studio.drop": "Drop",
