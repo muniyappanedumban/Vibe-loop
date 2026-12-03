@@ -51,5 +51,5 @@ def remind_due(db: Session) -> int:
     for r in db.scalars(select(M.KV).where(M.KV.ns == NS, kv_ms("next") <= now).order_by(M.KV.key).limit(200).with_for_update(skip_locked=True)).all():
         u = db.get(M.User, r.key); r.value = {**r.value, "next": now + DAYS.get(r.value.get("every"), 91) * DAY}
         if not u or u.suspended or (u.settings or {}).get("deletedAt") or not feature(db, u, "backupReminder"): continue
-        db.add(M.Notice(user_id=u.id, kind="system", title="Time to download your data", body="You asked to be reminded: Privacy, then Download my data.", route="Privacy", params={})); n += 1
+        db.add(M.Notice(user_id=u.id, kind="system", title="Time to download your data", body="You asked to be reminded.", route="MyData", params={})); n += 1
     db.commit(); return n
