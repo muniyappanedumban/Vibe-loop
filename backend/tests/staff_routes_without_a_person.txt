@@ -146,6 +146,7 @@
 /admin/money/plans/{pid}/meta
 /admin/money/reconcile/runs/{run_id}
 /admin/motion/assets/{key}
+/admin/notice-words/{key}
 /admin/pages/{slug}
 /admin/pages/{slug}/publish
 /admin/pages/{slug}/restore
