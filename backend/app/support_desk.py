@@ -240,7 +240,8 @@ def queue(department: str | None = None, status: str | None = None, limit: int =
     # urgent tickets are read on their own: one that has waited long can't drop out behind 2,000 newer ones
     rows = list({t.id: t for t in [*db.scalars(q.where(M.Ticket.priority == "urgent")), *db.scalars(q)]}.values()); ms = metas(db, [t.id for t in rows])
     if department: rows = [t for t in rows if ms.get(t.id, {}).get("department") == department or ms.get(t.id, {}).get("personFirst")]   # shown to every department
-    from .routes_speakup import sla
+    from .routes_speakup import sla, target_info
+    if a.role != "owner": rows = [t for t in rows if not t.target_id or (target_info(db, t) or {}).get("userId") != a.id]      # a report about themselves
     rows.sort(key=lambda t: not ms.get(t.id, {}).get("personFirst"))        # a person looks at these first
     return [{"id": t.id, "tags": ms.get(t.id, {}).get("tags", []), "personFirst": ms.get(t.id, {}).get("personFirst") is True, "ticket": t.code, "status": t.status, "statusLabel": LABEL.get(t.status, t.status), "sla": sla(t), "priority": t.priority, "category": t.category, "module": ms.get(t.id, {}).get("module"),
              "subject": ms.get(t.id, {}).get("subject"), "department": ms.get(t.id, {}).get("department"), "assignee": assignee(t),

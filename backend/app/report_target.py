@@ -38,6 +38,18 @@ def states(db: Session, targets: list[str]) -> dict[str, str]:
         out |= {t: "here" if i in have else "gone" for i, t in ids.items()}
     return out
 
+def of_person(uid: str) -> list:
+    """Queries for every target that is this person's: their profile and what they made."""
+    from sqlalchemy import literal, select
+    from .models_ads import Advertiser
+    k = _kinds(); C, S = k["campaign"], k["sticker"]
+    out = [select(literal(uid)), select(literal("user:" + uid)), select(M.Post.id).where(M.Post.author_id == uid),
+           select("campaign:" + C.id).join(Advertiser, Advertiser.id == C.advertiser_id).where(Advertiser.owner_id == uid), select("sticker:" + S.id).join(M.Spark, M.Spark.id == S.spark_id).where(M.Spark.author_id == uid)]
+    for name, m in k.items():
+        col = next((getattr(m, c) for c in ("author_id", "owner_id", "user_id", "by") if c in m.__table__.c), None)
+        if col is not None and name != "user": out.append(select(f"{name}:" + m.id).where(col == uid))
+    return out
+
 def owner(db: Session, target: str) -> str | None:
     """Whose it is: a bare id is a person's or a post's."""
     kind, sep, i = target.partition(":")
