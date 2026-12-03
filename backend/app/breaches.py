@@ -20,6 +20,7 @@ from .kvutil import kv_lock
 router = APIRouter()
 PRIV = perm("privacy")
 H = 3_600_000
+AT_ONCE = 5000
 
 
 def meta(db: Session, iid: str) -> dict:
@@ -93,13 +94,16 @@ class NotifyIn(BaseModel): message: str = Field(min_length=20, max_length=1000)
 
 @router.post("/admin/privacy/breaches/{iid}/notify-users")
 def notify(iid: str, b: NotifyIn, a: M.User = Depends(PRIV), db: Session = Depends(get_db)):
-    i = _get(db, iid); row = kv_lock(db, "breach", iid); db.refresh(i); m = dict(row.value or {}); listed = m.get("userIds") or []
-    if not listed: raise HTTPException(400, "No affected user ids recorded for this breach")
-    new = listed[told(m):]
-    if not new: raise HTTPException(409, "Everybody on the list has had this notice")      # a second press never sends it twice
-    ids = [u for k in range(0, len(new), 5000) for u in db.scalars(select(M.User.id).where(M.User.id.in_(new[k:k + 5000])))]
-    for uid in ids: db.add(M.Notice(user_id=uid, kind="system", title="Important: a security incident affected your data", body=b.message, route="SecurityCenter"))
-    if ids: m["usersNotifiedAt"] = M.now_ms()
-    m["usersNotified"] = (m.get("usersNotified") or 0) + len(ids); m["sentTo"] = len(listed); row.value = m
-    _tl(i, a.handle, f"notified {len(ids)} users"); audit(db, a.handle, "breach.notify_users", f"{iid} {len(ids)}"); db.commit()
-    return {**bj(db, i), "sentNow": len(ids)}      # 0: none of them has an account here (any more)
+    i = _get(db, iid); sent = 0; began = False
+    while True:      # AT_ONCE people per commit, with how far it got: a stop half-way loses nobody, and the next press goes on from there
+        row = kv_lock(db, "breach", iid); m = dict(row.value or {}); listed = m.get("userIds") or []; at = told(m); new = listed[at:at + AT_ONCE]
+        if not listed: raise HTTPException(400, "No affected user ids recorded for this breach")
+        if not new: break
+        began = True; ids = db.scalars(select(M.User.id).where(M.User.id.in_(new))).all()
+        db.add_all([M.Notice(user_id=uid, kind="system", title="Important: a security incident affected your data", body=b.message, route="SecurityCenter") for uid in ids])
+        if ids: m["usersNotifiedAt"] = M.now_ms()
+        m["usersNotified"] = (m.get("usersNotified") or 0) + len(ids); m["sentTo"] = at + len(new); row.value = m; sent += len(ids)
+        audit(db, a.handle, "breach.notify_users", f"{iid} {len(ids)}"); db.commit()
+    if not began: raise HTTPException(409, "Everybody on the list has had this notice")      # a second press never sends it twice
+    db.refresh(i); _tl(i, a.handle, f"notified {sent} users"); db.commit()      # the row is still locked by the last look
+    return {**bj(db, i), "sentNow": sent}      # 0: none of them has an account here (any more)

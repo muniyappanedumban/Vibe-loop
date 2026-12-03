@@ -45,6 +45,24 @@ def test_breach_register(client, admin, riya):
     db = SessionLocal(); acts = {a.action for a in db.query(M.Audit).filter(M.Audit.action.like("breach.%"))}; db.close()
     assert acts == {"breach.open", "breach.notify_users", "breach.update"}
 
+def test_a_breach_notice_that_stops_half_way_goes_on_from_there(client, admin, monkeypatch):
+    import pytest
+    from app import breaches as B
+    who = ["u5", "usr_riya", "u4"]; monkeypatch.setattr(B, "AT_ONCE", 1)
+    b = client.post("/admin/privacy/breaches", json={"title": "Two groups", "userIds": who}, headers=admin).json()
+    url = f"/admin/privacy/breaches/{b['id']}/notify-users"; say = {"message": "Half-way notice: please change your password today."}; real = B.audit; n = []
+    def stops(*a):
+        n.append(1)
+        if len(n) == 2: raise RuntimeError("stopped")
+        return real(*a)
+    monkeypatch.setattr(B, "audit", stops)
+    with pytest.raises(RuntimeError): client.post(url, json=say, headers=admin)
+    def told():
+        with SessionLocal() as db: return [db.query(M.Notice).filter_by(user_id=x, body=say["message"]).count() for x in who]
+    assert told() == [1, 0, 0]
+    r = client.post(url, json=say, headers=admin).json(); assert r["sentNow"] == 2 and r["usersNotified"] == 3 and not r["usersPending"] and told() == [1, 1, 1]
+    assert client.post(url, json=say, headers=admin).status_code == 409
+
 def test_rbac(client, riya):
     db = SessionLocal(); u = db.get(M.User, "u5"); u.role = "moderator"; db.commit(); email = u.email; db.close()
     h = login(client, email)
