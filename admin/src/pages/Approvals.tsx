@@ -34,13 +34,13 @@ export function Approvals() {
         {msg ? <p className="small">{msg}</p> : null}
         {need.data && need.data.stuck + need.data.unclear > 0 ? <div className="banner" role="alert">{need.data.stuck + need.data.unclear} approved {need.data.stuck + need.data.unclear === 1 ? 'action needs' : 'actions need'} checking: <button className="btn sm ghost" onClick={() => setStatus('executing')}>never finished {need.data.stuck}</button> <button className="btn sm ghost" onClick={() => setStatus('unclear')}>no clear result {need.data.unclear}</button></div> : null}
         {list.error ? <p className="muted">{list.error}</p> : list.loading && !list.data ? <p className="muted">Loading…</p> : !list.data?.length ? <p className="muted">Nothing {status}.</p> : (
-          <table className="mt"><thead><tr><th>Action</th><th>What</th><th>Amount</th><th>Requested</th><th>Status</th><th /></tr></thead>
+          <table className="mt stack"><thead><tr><th>Action</th><th>What</th><th>Amount</th><th>Requested</th><th>Status</th><th /></tr></thead>
             <tbody>{list.data.map(r => (
               <tr key={r.id}>
                 <td><b>{ACTION[r.action] ?? r.action}</b><div className="small muted"><code>{r.target}</code></div></td>
                 <td style={{ maxWidth: 320 }}>{r.summary}{r.result && Object.keys(r.result as object).length ? <div className="small muted">{Object.entries(r.result as Record<string, unknown>).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join(' · ').slice(0, 400)}</div> : null}</td>
-                <td>{inr(r.amount)}</td>
-                <td className="small">{r.requestedBy}{r.mine ? ' (you)' : ''}<br />{when(r.at)}</td>
+                <td data-l="Amount">{inr(r.amount)}</td>
+                <td className="small" data-l="Requested">{r.requestedBy}{r.mine ? ' (you)' : ''}<br />{when(r.at)}</td>
                 <td><Pill tone={r.status === 'executed' ? 'green' : r.status === 'pending' || (r.status === 'executing' && !r.stuck) ? 'amber' : 'red'}>{r.status}</Pill>{r.decidedBy ? <div className="small muted">{r.decidedBy} · {when(r.decidedAt)}{r.note ? ` · ${r.note}` : ''}</div> : null}</td>
                 <td>{r.status === 'executing' && !r.stuck ? 'Being carried out now.' : r.status === 'executing' || r.status === 'unclear' ? <div className="small">{r.status === 'executing' ? `Approved ${Math.floor((Date.now() - (r.decidedAt ?? r.at)) / 60_000)} min ago and never finished: the server stopped in between.` : 'It gave no clear result.'} It may or may not have been done. Check: {r.look} Ask again only if it wasn’t done.
                   {r.mine && r.action !== 'policy' ? <div>You asked for it, so another finance staff member closes it.</div> : <div className="row"><input aria-label={`What you found for ${r.id}`} placeholder="What you found (10 letters or more)" value={notes[r.id] ?? ''} onChange={e => setNotes(n => ({ ...n, [r.id]: e.target.value }))} /><button className="btn sm ghost" disabled={busy === r.id || (notes[r.id] ?? '').trim().length < 10} onClick={() => act(r, 'close')}>Checked: close it</button></div>}</div> : r.status !== 'pending' ? null : r.mine ? (
