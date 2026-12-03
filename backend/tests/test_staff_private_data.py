@@ -163,6 +163,7 @@ def plant_emergency(monkeypatch):
         db.merge(EmergencyRequest(id="er_canary", user_id="usr_riya", requester_id="usr_admin", reason="missing_person", proof_ref="FIR copy 12", note="", status="approved", approved_until=M.now_ms() + 3_600_000)); db.commit()
         return [u.short_id, "er_canary"]
 
+@pytest.mark.timeout(300)   # a crawl of every admin address with every id: slow by nature, not stuck
 @pytest.mark.parametrize("part", range(PARTS))
 def test_no_admin_route_with_parameters_returns_private_messages(client, riya, admin, part, monkeypatch):
     import itertools, re

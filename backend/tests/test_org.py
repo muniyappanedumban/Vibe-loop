@@ -18,7 +18,7 @@ GST = gstin("33ABCDE1234F1Z")
 LEGAL = {"legalName": "Shopkart Private Limited", "address": "12 Main Road, Dharmapuri, Tamil Nadu 636701", "gstin": GST, "cin": "U72900TN2020PTC123456"}
 
 def biz(client, admin, h):
-    client.put("/admin/money/settings", json={"money": True, "ads": True}, headers=admin)
+    client.put("/admin/money/settings", json={"money": True, "ads": True, "reason": "test setup"}, headers=admin)
     assert client.post("/business/account", json={"businessName": "Shopkart", "email": "a@b.co", "category": "tech"}, headers=h).status_code == 200
 
 def me(client, h): return client.get("/me", headers=h).json()

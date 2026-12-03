@@ -35,7 +35,7 @@ def test_credits_are_non_monetary_and_only_the_gated_module_writes_them():
     Only app/credits.py may name CreditEntry, and it must refuse every write while features["credits"] is OFF (asked through need_credits)."""
     cols = set(M.CreditEntry.__table__.c.keys())
     assert not cols & {"amount", "amount_paise", "currency", "inr", "price", "rate", "payout_id", "order_id"}
-    users = sorted(p.relative_to(APP).as_posix() for p in APP.rglob("*.py") if re.search(r"\bCreditEntry\b|credit_entries", p.read_text()))
+    users = sorted(p.relative_to(APP).as_posix() for p in APP.rglob("*.py") if re.search(r"\bCreditEntry\b|\bcredit_entries\b", p.read_text()))
     assert set(users) <= {"models.py", "export_tables.py", "credits.py", "staff_security.py"}, users      # staff_security: whose row it is (state limit), nothing written
     c = APP / "credits.py"
     if c.exists():

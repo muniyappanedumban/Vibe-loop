@@ -78,4 +78,5 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "wallet", True); cache.clear()
     r = client.post("/admin/wallet/usr_riya/adjust", headers=admin, json={"kind": "credit", "amount": 501, "reason": "gate calls", "idemKey": "gate-calls-wallet"}); cache.clear()
     assert r.status_code == 202, r.text      # over the limit: always a second person
+    client.post("/admin/service-credits/usr_riya/adjust", headers=admin, json={"amount": 100, "reason": "gate calls", "key": "gc1"})   # released: service credits (HGV2-22)
     assert TARGETS - set(asked) == set()

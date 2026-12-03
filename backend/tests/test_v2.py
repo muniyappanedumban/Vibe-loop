@@ -306,9 +306,9 @@ def test_app_config_endpoint_and_admin(client, riya, admin):
     assert s["resolvedFor"]["zone"] == "IN-SOUTH" and s["banner"]["suggestLang"] == "ta"
     assert [n["key"] for n in c["nav"]["chat"]] == ["Chats", "Friends", "Vibes", "Towns", "ChatMe"]
     assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200   # R100: Hindi only once an admin turns languagePacks on (CE 2 Dec)
-    us = client.get("/app-config?country=US&lang=hi").json()
-    assert not us["features"]["payouts"] and not us["screens"]["Payout"] and us["nav"]["social"][0]["label"] == "हब"
-    assert client.get("/app-config", headers={"X-Country": "US"}).json()["resolvedFor"]["country"] == "US"
+    hi = client.get("/app-config?country=US&lang=hi").json()
+    assert hi["resolvedFor"]["country"] == "IN" and hi["nav"]["social"][0]["label"] == "हब"   # India-only (owner, 28 Nov): any country → IN
+    assert client.get("/app-config", headers={"X-Country": "US"}).json()["resolvedFor"]["country"] == "IN"
     assert len(client.get("/app-config?lang=te").json()["languages"]["strings"]) >= 40
     assert client.get("/app-config", headers=riya).json()["resolvedFor"]["slab"] == "starter"
     assert client.get("/admin/config/preview?slab=pro", headers=admin).json()["fees"]["platformFee"] == 0.0  # §13: % fees off until approved

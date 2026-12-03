@@ -10,7 +10,7 @@ pytestmark = pytest.mark.usefixtures("dated")
 
 def outcomes_on(c, admin):
     assert c.put("/admin/config/base", headers=admin, json={"features": {"adsManager": True, "adsOutcomeBilling": True}}).status_code == 200
-    c.put("/admin/money/settings", json={"money": True, "ads": True}, headers=admin)   # the base PUT replaces the feature map: ads back on
+    c.put("/admin/money/settings", json={"money": True, "ads": True, "reason": "test setup"}, headers=admin)   # the base PUT replaces the feature map: ads back on
 
 def lead_campaign(client, admin, riya, bid=10000):   # ₹100 a lead: 10000 × 0.01 × 0.1 × 1000 = floor
     a, cp = setup(client, admin, riya); go_live(client, admin, riya, cp)
@@ -102,5 +102,5 @@ def test_no_payment_page_while_money_or_ads_is_off(client, admin, riya, monkeypa
     setup(client, admin, riya); calls = []
     monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: calls.append(k) or {"ref": "r" + k["order_id"], "url": "https://rzp.example/x"})
     assert client.post("/business/wallet/topup", json={"amount": 70000}, headers=riya).status_code == 200 and len(calls) == 1      # on: works
-    client.put("/admin/money/settings", json=off, headers=admin)
+    client.put("/admin/money/settings", json={**off, "reason": "test setup"}, headers=admin)
     assert client.post("/business/wallet/topup", json={"amount": 80000}, headers=riya).status_code == 403 and len(calls) == 1

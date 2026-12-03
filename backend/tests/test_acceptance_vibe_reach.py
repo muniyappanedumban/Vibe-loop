@@ -236,7 +236,7 @@ def test_a13_admin_switch_enforced_and_audited(client, admin, riya):
     c = live(client, admin, riya)
     v = login(client, "u4@demo.vibeloop.app")
     assert (client.get("/ads/slot?place=feed", headers=v).json()["ad"] or {}).get("campaignId") == c["id"]
-    assert client.put("/admin/money/settings", json={"ads": False}, headers=admin).status_code == 200    # kill switch
+    assert client.put("/admin/money/settings", json={"ads": False, "reason": "test setup"}, headers=admin).status_code == 200    # kill switch
     r = client.get("/ads/slot?place=feed", headers=v)
     assert r.status_code == 403 or not (r.json().get("ad") or {}).get("campaignId")                        # API stops serving
     now = M.now_ms()
@@ -250,7 +250,7 @@ def test_a13_admin_switch_enforced_and_audited(client, admin, riya):
         from sqlalchemy import select
         a = db.scalars(select(M.Audit).where(M.Audit.action == "money.settings").order_by(M.Audit.id.desc())).first()
         assert a and a.actor and '"ads": false' in a.detail                                              # actor recorded
-    client.put("/admin/money/settings", json={"ads": True}, headers=admin)
+    client.put("/admin/money/settings", json={"ads": True, "reason": "test setup"}, headers=admin)
     assert blocked_new, f"with ads switched off a new campaign could still be submitted for review (HTTP {sub})"
     print("A13 PARTIAL: switch enforced at API + client config and audited with actor; no free-text 'reason' on money/settings; "
           "price-book version/rollback covered by tests/test_price_book.py::test_drafts_publish_versions_rollback")
