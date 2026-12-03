@@ -11,7 +11,7 @@ import type { Msg } from './useChat';
 type Answer = { versions: { text: string; at: number }[]; current: string };
 const when = (at: number) => new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 /** The texts a message had before, newest first. Closes with the message: an unsent one shows nothing. */
-export function EditHistory({ m, onClose }: { m: Msg; onClose: () => void }) {
+export function EditHistory({ m, copy, onClose }: { m: Msg; /** may texts be copied (admin's chatCopy) */ copy: boolean; onClose: () => void }) {
   const [a, setA] = useState<Answer | null>(null); const [err, setErr] = useState(false); const [again, setAgain] = useState(0);
   useEffect(() => { let live = true; const mine = scope(); setErr(false); setA(null);
     call<Answer>('GET', `/messages/${encodeURIComponent(m.id)}/edits`).then(r => { if (live && same(mine)) setA(r); }).catch(() => { if (live) setErr(true); });
@@ -22,7 +22,7 @@ export function EditHistory({ m, onClose }: { m: Msg; onClose: () => void }) {
       : !a ? <Text style={ct.small}>{$t("app.chat.EditHistory.loading", "Loading…")}</Text>
       : m.deleted || !a.versions.length ? <Text style={ct.small}>{$t("app.chat.EditHistory.none", "No earlier texts.")}</Text>
       : <ScrollView style={{ maxHeight: 260 }}>{[...a.versions].reverse().map((v, i) => <View key={`${v.at}-${i}`} style={{ marginTop: 8 }}>
-          <Text style={ct.small}>{$t("app.chat.EditHistory.until", "Until")} {when(v.at)}</Text><Text selectable style={{ color: CC.ink, lineHeight: 21 }}>{shortWords(v.text)}</Text></View>)}</ScrollView>}
+          <Text style={ct.small}>{$t("app.chat.EditHistory.until", "Until")} {when(v.at)}</Text><Text selectable={copy} style={{ color: CC.ink, lineHeight: 21 }}>{shortWords(v.text)}</Text></View>)}</ScrollView>}
     <CBtn small kind="ghost" title={$t("app.chat.EditHistory.close", "Close")} onPress={onClose} />
   </>;
 }
