@@ -9,7 +9,7 @@ from typing import Sequence, Union
 from alembic import op
 
 revision: str = 'd5e7a9c1b3f4'
-down_revision: Union[str, Sequence[str], None] = 'c9a4e2b6d8f1'
+down_revision: Union[str, Sequence[str], None] = 'b7d9f1a3c5e8'
 branch_labels = None
 depends_on = None
 
