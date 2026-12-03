@@ -1,7 +1,7 @@
 """R154 step 2, trips: the first day of a trip, and the friends asked to a trip of one's own. Nothing existing changes.
 
 Revision ID: a1c3e5d7f9b2
-Revises: e9f1a3b5c7d0 (ID from vibeloop1; goes after f0a2b4c6d8e1 once that one is in the base)
+Revises: f0a2b4c6d8e1
 """
 from typing import Sequence, Union
 from alembic import op
