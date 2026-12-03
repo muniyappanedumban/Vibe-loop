@@ -37,6 +37,22 @@ def test_a_lost_dispute_ends_it_a_won_one_does_not(client, admin, fan):
         r = client.post(f"/admin/money/disputes/{d['id']}/resolve", json={"outcome": outcome, "note": "bank letter"}, headers=admin); assert r.status_code == 200, r.text
         assert member() is left
 
+def dispute(c, admin, oid, amount, ref):
+    d = c.post("/admin/money/disputes", json={"orderId": oid, "amount": amount, "providerRef": ref, "reason": "card holder dispute"}, headers=admin).json()
+    r = c.post(f"/admin/money/disputes/{d['id']}/resolve", json={"outcome": "lost", "note": "bank letter"}, headers=admin); assert r.status_code == 200, r.text
+
+def test_a_part_dispute_keeps_the_days(client, admin, fan):
+    h, order = fan; a = order(); pay(a); dispute(client, admin, a, 4000, "dp_1"); assert mine(client, h)["status"] == "active" and member()
+
+def test_a_part_refund_and_a_dispute_for_the_rest_end_them(client, admin, fan):
+    h, order = fan; a = order(); pay(a); refund(client, admin, a, 5900); assert member()
+    dispute(client, admin, a, 4000, "dp_1"); assert mine(client, h)["status"] == "expired" and not member()
+
+def test_a_refund_of_another_payment_keeps_a_part_disputed_one(client, admin, fan):
+    h, order = fan; a = order(); pay(a); one = mine(client, h)["renewsAt"]; b = order(); pay(b)
+    dispute(client, admin, a, 4000, "dp_1"); assert mine(client, h)["renewsAt"] == one + PERIOD
+    refund(client, admin, b); m = mine(client, h); assert abs(m["renewsAt"] - one) < 60_000 and m["status"] == "active" and member()
+
 def test_payments_at_the_same_moment_all_count(client, fan):
     h, order = fan; pay(order()); one = mine(client, h)["renewsAt"]; ids = []
     from app import models as M2

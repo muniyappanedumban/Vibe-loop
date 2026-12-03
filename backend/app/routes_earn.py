@@ -263,11 +263,15 @@ def _one_at_a_time(db: Session, o: M.Order) -> None:
     db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"membership:{o.user_id}:{o.ref_id}"})
 
 def on_membership_back(db: Session, o: M.Order) -> None:
-    """The whole payment went back (refund or lost dispute): the membership lasts as long as the payments that are left, 30 days each."""
+    """Money of this order went back (refund or lost dispute). A payment counts until all of it has gone back, whichever way; the membership lasts 30 days for each that still counts."""
     if o.kind != "membership": return
+    from .ledger import LedgerEntry as L
     _one_at_a_time(db, o); db.flush(); now = M.now_ms(); end = 0
-    for at in db.scalars(select(M.Order.paid_at).where(M.Order.user_id == o.user_id, M.Order.kind == "membership", M.Order.ref_id == o.ref_id, M.Order.status == "paid", M.Order.paid_at != None).order_by(M.Order.paid_at)):  # noqa: E711
-        end = max(end, at) + PERIOD
+    orders = db.execute(select(M.Order.id, M.Order.amount, M.Order.status, M.Order.paid_at).where(M.Order.user_id == o.user_id, M.Order.kind == "membership", M.Order.ref_id == o.ref_id,
+                                                                                      M.Order.status.in_(("paid", "refunded", "chargeback")), M.Order.paid_at != None).order_by(M.Order.paid_at)).all()  # noqa: E711
+    back = dict(db.execute(select(L.order_id, -func.sum(L.gross)).where(L.order_id.in_([x.id for x in orders]), L.account == "platform", L.kind == "refund").group_by(L.order_id)).all())
+    for x in orders:
+        if x.status != "refunded" and (back.get(x.id) or 0) < x.amount: end = max(end, x.paid_at) + PERIOD
     for m in db.scalars(select(E.Membership).where(E.Membership.member_id == o.user_id, E.Membership.tier_id == o.ref_id, E.Membership.status.in_(("active", "cancelled"))).execution_options(populate_existing=True)):
         m.renews_at = min(m.renews_at, max(end, now))
         if m.renews_at <= now: m.status = "expired"
