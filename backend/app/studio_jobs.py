@@ -13,7 +13,7 @@ import secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import String, literal_column, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .kvutil import kv_ms
@@ -29,6 +29,11 @@ QUALITIES = ("480p", "720p", "1080p", "2k", "4k")
 VIDEO_FORMATS, AUDIO_FORMATS, BITRATES = ("mp4", "webm", "mov"), ("mp3", "aac", "wav", "ogg"), (128, 192, 320)   # what a job may ask; studio_ffmpeg.can_make narrows it to what the engine makes
 TOOLS = ("export", "convert_audio", "tts", "cut_video", "cut_audio", "import")
 DEFAULT = {t: {"on": True, "glow": True, "hush": False, "maxQuality": "4k", "perDay": 20} for t in TOOLS}
+
+
+def _where(field: Literal["owner", "status"], is_: str) -> tuple:
+    """Written as constants, not bound parameters: only then does Postgres always use the partial indexes ix_kv_studiojob_* (d6f8b0c2e4a5)."""
+    return M.KV.ns == literal_column(f"'{NS}'"), literal_column(f"(kv.value ->> '{field}')", String) == is_
 
 
 def _stub(job: dict) -> dict:
@@ -109,7 +114,7 @@ def create(b: JobIn, u: M.User = Depends(write_limit("upload_init")), db: Sessio
         try: mark = watermark_for(db, u, b.watermark)                       # R135 §4: what the file will carry, decided and shown now
         except PermissionError as e: raise HTTPException(402, str(e))
     day = M.now_ms() - 86_400_000
-    mine = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == u.id, kv_ms("at") > day).limit(1001))]
+    mine = [r.value for r in db.scalars(select(M.KV).where(*_where("owner", u.id), kv_ms("at") > day).limit(1001))]
     if sum(1 for j in mine if j.get("type") == b.type) >= c["perDay"]: raise HTTPException(429, f"Up to {c['perDay']} a day for this tool")
     jid = "sj_" + secrets.token_hex(8)
     job = {"id": jid, "owner": u.id, "type": b.type, "src": b.src, "side": b.side, "status": "queued", "at": M.now_ms(), "tries": 0,
@@ -125,7 +130,7 @@ def _out(j: dict) -> dict:
 
 @router.get("/studio/jobs")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == u.id).order_by(kv_ms("at").desc()).limit(100))]
+    rows = [r.value for r in db.scalars(select(M.KV).where(*_where("owner", u.id)).order_by(kv_ms("at").desc()).limit(100))]
     return {"items": [_out(j) for j in sorted(rows, key=lambda j: -int(j.get("at") or 0))]}
 
 
@@ -140,7 +145,7 @@ def _requeue_lost(db: Session):
     """A server that stopped mid-way leaves its jobs "running": past the longest a batch may take, each counts as one failed try."""
     from .studio_ffmpeg import TIMEOUT
     old = M.now_ms() - (4 * TIMEOUT + 600) * 1000
-    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "running").limit(200).with_for_update(skip_locked=True)):
+    for r in db.scalars(select(M.KV).where(*_where("status", "running")).limit(200).with_for_update(skip_locked=True)):
         if int(r.value.get("startedAt") or 0) > old: continue
         t = int(r.value.get("tries") or 0) + 1; fail = t >= MAX_TRIES
         r.value = {**r.value, "tries": t, "status": "failed" if fail else "queued", "error": "It couldn't be made. Please try again." if fail else None}
@@ -153,7 +158,7 @@ def run_once(db: Session, limit: int = 4) -> int:
     from .ai_stop import stopped
     if stopped(db): return 0
     _requeue_lost(db)
-    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "queued").order_by(kv_ms("at"), M.KV.key).limit(limit).with_for_update(skip_locked=True)).all()
+    rows = db.scalars(select(M.KV).where(*_where("status", "queued")).order_by(kv_ms("at"), M.KV.key).limit(limit).with_for_update(skip_locked=True)).all()
     todo = []
     for r in rows: r.value = {**r.value, "status": "running", "startedAt": M.now_ms()}; todo.append(dict(r.value))
     db.commit(); n = 0
@@ -185,10 +190,10 @@ def creatives(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Screen 74 / vibeloop3's Creative library: the advertiser's own finished Studio exports marked for ads. ai=true: the label is locked on."""
     from .realtime import feature
     if not feature(db, u, "adworks.studioCreatives"): raise HTTPException(404, "Not found")
-    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == u.id).order_by(kv_ms("at").desc()).limit(500))]
+    rows = [r.value for r in db.scalars(select(M.KV).where(*_where("owner", u.id)).order_by(kv_ms("at").desc()).limit(500))]
     return {"items": [{"id": j["id"], "title": (j.get("params") or {}).get("title") or j["type"], "madeWith": "Studio", "size": j.get("size"), "status": j["status"], "ai": bool(j.get("ai"))}
                       for j in rows if j.get("forAds") and j.get("status") == "done"]}
 
 
 def erase(db: Session, uid: str):
-    for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["owner"].as_string() == uid)): db.delete(r)
+    for r in db.scalars(select(M.KV).where(*_where("owner", uid))): db.delete(r)

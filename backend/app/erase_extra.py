@@ -204,6 +204,9 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("hood events", lambda: __import__("app.hood_plus", fromlist=["erase"]).erase(db, uid)))   # events they made go with EVERYONE's answers to them
     steps.append(("chat games", lambda: _games(db, uid)))        # R51: games they began go; in others their moves' words and their name go      # before TABLES deletes the rows: the counts go down with them
     for ns, f in BY_OWNER.items():
+        if ns == "lifereel":      # its cards are emptied in the same step as the shares go: a failure keeps both, and the list, for the retry
+            from .routes_lifereel import erase_cards
+            steps.append(("kv lifereel", lambda: erase_cards(db, uid))); continue
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))
     for t, c in TABLES:
         tab = Base.metadata.tables[t]; steps.append((f"{t}.{c}", lambda tab=tab, c=c: db.execute(tab.delete().where(tab.c[c] == uid))))
