@@ -55,6 +55,7 @@ export function ProHome({ navigation }: any) {
       <Row icon="user" title="My services" sub={`${h.services.active} active`} onPress={() => navigation.navigate('ProServices')} />
       {pages && h.organisation.orgId ? <Row icon="shop" title={$t('app.screens.BusinessPage.my_business', 'My business')} sub={$t('app.screens.BusinessPage.my_business_sub', 'Page, customers, team and ads in one place')} onPress={() => navigation.navigate('BusinessHome')} /> : null}
       <Row icon="user" title="Business account" sub={h.organisation.orgId ? (h.organisation.verified ? 'Verified organisation' : 'Organisation workspace') : 'Register your business'} onPress={() => navigation.navigate(h.organisation.orgId ? 'OrgEnquiries' : 'BusinessRegister')} />
+      {h.organisation.owner && h.organisation.orgId && !h.organisation.verified ? <Row icon="check" title={$t('app.screens.BusinessPage.get_verified', 'Get verified (optional)')} onPress={() => navigation.navigate('BusinessRegister')} /> : null}
       {h.organisation.verified ? <Row icon="user" title="Local updates" sub="Post news, offers and events" onPress={() => navigation.navigate('OrgUpdates')} /> : null}
     </> : <Text style={T.small}>Jobs, professional profiles and business tools are for adults (18+).</Text>}
   </Screen>;
@@ -113,7 +114,7 @@ export function ProVerify({ route }: any) {
 export function BusinessRegister({ navigation }: any) {
   const { toast, show } = useToast(); const [step, setStep] = useState<0 | 1>(0); const [busy, setBusy] = useState(false);
   const [b, setB] = useState({ businessName: '', email: '', category: 'other' }); const [l, setL] = useState({ legalName: '', address: '', gstin: '', cin: '', udyam: '' });
-  useEffect(() => { call<any>('GET', '/org').then(() => setStep(1)).catch(() => {}); }, []);
+  useEffect(() => { call<any>('GET', '/org').then(o => { const g = o.legal ?? {}; setL({ legalName: g.legalName ?? '', address: g.address ?? '', gstin: g.gstin ?? '', cin: g.cin ?? '', udyam: g.udyam ?? '' }); setStep(1); }).catch(() => {}); }, []);
   const go = (p: Promise<any>, next: () => void) => { setBusy(true); p.then(next).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const clean = (o: any) => Object.fromEntries(Object.entries(o).map(([k, v]: any) => [k, typeof v === 'string' && !v.trim() ? null : typeof v === 'string' ? v.trim().toUpperCase() === v.trim() ? v.trim() : v.trim() : v]));
   return <Screen>
