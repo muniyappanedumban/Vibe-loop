@@ -15,6 +15,15 @@ def test_what_is_replaced():
     assert R.dumps({"a": "\U0001f600"}) == json.dumps({"a": "\U0001f600"})
 
 
+def test_rows_joined_into_one_statement():
+    """SQLAlchemy says executemany=True for them, with one set of values."""
+    assert R.clean_all({"a__0": "x\x00", "a__1": "y"}) == {"a__0": "x\ufffd", "a__1": "y"} and R.clean_all(("x\x00", 1)) == ("x\ufffd", 1)
+    assert R.clean_all([{"a": "x\x00"}, {"a": "y"}]) == [{"a": "x\ufffd"}, {"a": "y"}]
+    from sqlalchemy import Column, Integer, MetaData, String, Table, create_engine, insert
+    e = R.guard(create_engine("sqlite://")); t = Table("t", MetaData(), Column("id", Integer, primary_key=True), Column("s", String)); t.create(e)
+    with e.begin() as c: assert c.execute(insert(t).returning(t.c.s), [{"s": "a\x00"}, {"s": "b"}]).scalars().all() == ["a\ufffd", "b"]
+
+
 def test_a_chat_message_is_saved(client, riya):
     r = client.post("/conv/cv_u1/messages", headers=riya, json={"text": "readable a\x00b"}); assert r.status_code == 200, r.text
     with SessionLocal() as db: assert db.get(M.ChatMsg, r.json()["id"]).text == "readable a\ufffdb"

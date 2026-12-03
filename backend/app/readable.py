@@ -27,9 +27,13 @@ def _row(p):
     if isinstance(p, dict): return {k: _one(v) for k, v in p.items()}
     return type(p)(_one(v) for v in p) if type(p) in (list, tuple) else p
 
+def clean_all(params):
+    """One statement's values, or a list of them. By what it is and not by the event's `executemany`: that says True as well for a batch of rows joined into one statement."""
+    return [_row(p) for p in params] if type(params) is list and isinstance(params[0], (dict, tuple)) else _row(params)
+
 def guard(engine):
     @event.listens_for(engine, "before_cursor_execute", retval=True)
     def clean(conn, cursor, statement, params, context, many):
-        if params: params = [_row(p) for p in params] if many else _row(params)
+        if params: params = clean_all(params)
         return statement, params
     return engine
