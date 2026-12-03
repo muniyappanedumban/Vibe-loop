@@ -17,6 +17,7 @@ import { chatOf, dmWith, loaded, mayGoPlain, noteSealed, OLD_PLAIN, outKind, sea
 import { lexText } from '../lib/lexicon';
 import { chatMayLoad } from '../lib/vaultState';
 import { PAGE } from '../lib/msgPages';
+import { forDisk } from '../lib/diskMsgs';
 import { chatSync } from '../lib/chatSync';
 import { onLeave, same, scope, type Scope } from '../lib/accountScope';
 import { openOnce } from './openOnce';
@@ -26,10 +27,12 @@ const lastRead: Record<string, string> = {};
 async function openWords(convId: string, todo: Msg[]) {
   const c = useChat.getState().convs.find(x => x.id === convId); const peer = c && !c.group ? c.members[0]?.id : null;
   const out: Record<string, string> = {}; const unv: Record<string, boolean> = {};
+  let synced = false;   // new keys are fetched once for all of them
   for (const m of todo) {
     if ((m.enc as any)?.v === 3) {   // R23 Sealed (Megolm): 1:1 and groups; only where the engine runs (web today)
       const S = await import('./sealed/machine'); const me = useSession.getState().activeId ?? '';
-      const r = S.sealedReadyFor(me) ? await S.openMessageInfo(convId, { id: m.id, senderId: m.from === 'me' ? me : m.from, at: m.at, enc: m.enc as any }) : null;
+      if (!synced && S.sealedReadyFor(me)) { await S.syncSealed().catch(() => {}); synced = true; }
+      const r = S.sealedReadyFor(me) ? await S.openMessageInfo(convId, { id: m.id, senderId: m.from === 'me' ? me : m.from, at: m.at, enc: m.enc as any }, true) : null;
       out[m.id] = r?.text ?? CANT_OPEN; if (r?.unverified) unv[m.id] = true; continue;
     }
     if (!peer) continue; out[m.id] = (await decrypt(m.enc!, peer, m.from === 'me')) ?? CANT_OPEN;
@@ -130,6 +133,8 @@ export const chat = {
     } catch { missed++; if (same(mine)) out.push(...(get().msgs[id] ?? []).filter(m => m.starred)); } };
     await Promise.all(Array.from({ length: 6 }, work)); return same(mine) ? { rows: out, missed } : { rows: [], missed: 0 };
   },
+  /** The Sealed engine is ready: what was loaded before it can be opened now. */
+  openSealed: (id: string) => decryptAll(id, (get().msgs[id] ?? []).filter(m => (m.enc as any)?.v === 3 && (m.plain === undefined || m.plain === CANT_OPEN)).map(m => ({ ...m, plain: undefined }))),
   /** The page before the oldest message on screen. Safe to call twice: the second call waits for the first. */
   loadOlder: (id: string): Promise<void> => (online() ? wrap(sync.loadOlder(id)) : Promise.resolve()),
   /** Reload everything on screen, so deletes and edits made while we weren't listening show. */
@@ -228,7 +233,7 @@ useChat.subscribe(st => {
   const id = useSession.getState().activeId, mine = scope(); if (!id || !st.ready || mine.account !== id) return;
   clearTimeout(saveT); saveT = setTimeout(() => {
     if (!same(mine)) return;
-    const msgs = Object.fromEntries(Object.entries(st.msgs).map(([k, v]) => [k, v.slice(-200)]));
+    const msgs = Object.fromEntries(Object.entries(st.msgs).map(([k, v]) => [k, v.slice(-200).map(forDisk)]));
     AsyncStorage.setItem(cacheKey(id), JSON.stringify({ owner: id, profile: st.profile, friends: st.friends, incoming: st.incoming, outgoing: st.outgoing, convs: st.convs, msgs, statuses: st.statuses, towns: st.towns, townMsgs: st.townMsgs })).catch(() => {});
   }, 800);
 });
