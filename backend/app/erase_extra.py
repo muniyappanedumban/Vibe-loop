@@ -18,7 +18,7 @@ POST_KEPT = {"likes_off": "a yes/no", "comments_off": "a yes/no", "id": "comment
              "synthetic": "the AI-made label (ONE LIST 1507): says nothing about the person"}
 
 # KV rows of these namespaces go when one part of the key (parts are split by ':') is the person's id.
-BY_PERSON = {"pwreset": "a password reset code (its hash)", "app_feedback_last": "the week they were last asked for feedback", "comment_rules": "who can mention them, slow mode on their Drops", "contact_find": "that they can be found by phone number", "passkeys": "their passkeys (public keys, names)", "trust_profession": "R129 the profession a person chose", "trust_subject": "R123 person→consent subject_ref link (deleted so kept consents lead to nobody)", "trust_views": "R123 staff file-view counter (key staffid:day)", "notes": "private notes", "notes_in": "notes inbox", "planner": "private planner", "planner_in": "planner inbox", "col_shared": "collections shared with them", "notif_digest": "held notices",
+BY_PERSON = {"pwreset": "a password reset code (its hash)", "group_notice": "when a group last sent them a push", "app_feedback_last": "the week they were last asked for feedback", "comment_rules": "who can mention them, slow mode on their Drops", "contact_find": "that they can be found by phone number", "passkeys": "their passkeys (public keys, names)", "trust_profession": "R129 the profession a person chose", "trust_subject": "R123 person→consent subject_ref link (deleted so kept consents lead to nobody)", "trust_views": "R123 staff file-view counter (key staffid:day)", "notes": "private notes", "notes_in": "notes inbox", "planner": "private planner", "planner_in": "planner inbox", "col_shared": "collections shared with them", "notif_digest": "held notices",
              "enq_open": "enquiry note", "pro_profile": "professional profile", "shield_dismiss": "hidden tips", "email_change": "holds an email address", "email_own": "holds an email address and a phone", "late_proof": "the order of an address's accounts", "recovery_cooldown": "", "acct_mode": "account mode",
              "usage_split": "daily use", "helpVotes": "help votes", "leadinv": "invitations", "ctool": "private notes, research, outlines, requests", "loopx": "private loop notes", "cheer": "cheers inbox",
              "guardian": "guardian's name and email", "org_invite": "invitations", "totpUsed": "last 2-step code step", "recovered": "an address given by staff that isn't proved yet", "signup_from": "the phone an unfinished sign-up was begun on", "audienceReview": "their own request for a follower review (R54)",
@@ -89,6 +89,38 @@ def _copied_names(db: Session, uid: str):
     from .routes_loop_extras import forget_member; forget_member(db, uid)
     for s in db.scalars(select(BlinkSticker).where(BlinkSticker.kind == "mention", cast(BlinkSticker.config, String).contains(uid, autoescape=True))):
         if isinstance(s.config, dict) and s.config.get("userId") == uid: s.config = {**s.config, "handle": "", "name": "Deleted account"}
+
+def _named_by_others(db: Session, uid: str):
+    """R114 port of e995d7c24, what was missing: a Drop's collaborator (asked or accepted) and the names a creator shows as supporters. Each row is taken and read again."""
+    from sqlalchemy import String, cast
+    for key in sorted(db.scalars(select(M.KV.key).where(M.KV.ns == "collab", M.KV.value["partner"].as_string() == uid))):
+        k = db.get(M.KV, ("collab", key), with_for_update=True, populate_existing=True)
+        if not k or not isinstance(k.value, dict) or k.value.get("partner") != uid: continue
+        if p := db.get(M.Post, key, with_for_update=True, populate_existing=True): p.collab = None
+        db.delete(k)
+    for key in sorted(db.scalars(select(M.KV.key).where(M.KV.ns == "creator", M.KV.key.startswith("credits:", autoescape=True), cast(M.KV.value, String).contains(uid, autoescape=True)))):
+        k = db.get(M.KV, ("creator", key), with_for_update=True, populate_existing=True)
+        if k and isinstance(k.value, dict) and uid in k.value: k.value = {i: n for i, n in k.value.items() if i != uid}
+
+def _typed_handle(db: Session, uid: str):
+    """Where only the @ID stands, which the erasure still knows (a retry after it changed finds nothing more): the newest friends in others' LifeReels, a tag, a collaborator from before there were requests.
+    Whole, whatever the case. Free text (captions, comments) keeps what its writer typed."""
+    from sqlalchemy import String, cast, func
+    u = db.get(M.User, uid); h = (u.handle if u else "").lstrip("@").lower()
+    if not h or h.startswith("deleted_"): return
+    # The JSON text is searched with its quotes: "@raj" doesn't find, and lock, every post tagged @rajesh. Reads all posts once for an erasure (no index on tags as text): for the list of indexes.
+    same = lambda x: isinstance(x, str) and x.startswith("@") and x[1:].lower() == h  # noqa: E731
+    for key in sorted(db.scalars(select(M.KV.key).where(M.KV.ns == "lifereel", func.lower(cast(M.KV.value, String)).contains(f'"@{h}"', autoescape=True)))):
+        k = db.get(M.KV, ("lifereel", key), with_for_update=True, populate_existing=True); v = k.value if k and isinstance(k.value, dict) else {}
+        d = v.get("data") if isinstance(v.get("data"), dict) else {}; f = d.get("friends") if isinstance(d.get("friends"), dict) else {}
+        if not isinstance(f.get("newest"), list): continue
+        now = [x for x in f["newest"] if not (isinstance(x, dict) and same(x.get("handle")))]
+        if now != f["newest"]: k.value = {**v, "data": {**d, "friends": {**f, "newest": now}}}
+    for i in sorted(db.scalars(select(M.Post.id).where(func.lower(cast(M.Post.tags, String)).contains(f'"@{h}"', autoescape=True) | (func.lower(func.ltrim(M.Post.collab, "@")) == h)))):
+        p = db.get(M.Post, i, with_for_update=True, populate_existing=True)
+        if not p: continue
+        if (p.collab or "").lstrip("@").lower() == h: p.collab = None
+        if isinstance(p.tags, list) and any(same(x) for x in p.tags): p.tags = [x for x in p.tags if not same(x)]
 
 def _conversions(db: Session, uid: str):
     from .routes_ad_measure import forget
@@ -203,6 +235,8 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("competition teams", lambda: __import__("app.competitions", fromlist=["erase"]).erase(db, uid)))   # R78: off every team; empty teams → walkovers
     steps.append(("saathi learning rows", lambda: __import__("app.ai_saathi", fromlist=["erase"]).erase(db, uid)))   # R71 (rows keyed by a person hash)
     steps.append(("copied names", lambda: _copied_names(db, uid)))
+    steps.append(("named by others", lambda: _named_by_others(db, uid)))
+    steps.append(("typed @ID", lambda: _typed_handle(db, uid)))
     steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
     steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))

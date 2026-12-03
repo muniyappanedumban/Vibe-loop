@@ -116,16 +116,18 @@ def get_rules(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def put_rules(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .private_account import fresh_settings; fresh_settings(db, u)
     r = rules(u)
-    def ids(v, name, model):
+    def ids(v, name, model):      # only what is new is asked: somebody who was deleted since doesn't stop every later change, they fall out of the list
         if not isinstance(v, list) or len(v) > 100 or not all(isinstance(x, str) for x in v): raise HTTPException(400, f"{name}: up to 100 ids")
         v = list(dict.fromkeys(v))
-        if len(db.scalars(select(model.id).where(model.id.in_(v))).all()) != len(v): raise HTTPException(400, f"{name}: unknown id")
-        return v
+        known = set(db.scalars(select(model.id).where(model.id.in_(v))))
+        if any(x not in known and x not in r[name] for x in v): raise HTTPException(400, f"{name}: unknown id")
+        return [x for x in v if x in known]
     if "priority" in b: need(db, "priority", 4); r["priority"] = ids(b["priority"], "priority", M.User)
     if "mentionOnly" in b:
         need(db, "mention", 5); v = ids(b["mentionOnly"], "mentionOnly", M.Conv)
-        if any(not (c := db.get(M.Conv, x)).group or u.id not in (c.members or []) for x in v): raise HTTPException(400, "mentionOnly: your groups only")
-        r["mentionOnly"] = v
+        mine = lambda x: (c := db.get(M.Conv, x)) is not None and c.group and u.id in (c.members or [])
+        if any(not mine(x) and x not in r["mentionOnly"] for x in v): raise HTTPException(400, "mentionOnly: your groups only")
+        r["mentionOnly"] = [x for x in v if mine(x)]
     if "sound" in b:  # {"scope": "chat"|"contact", "id": "...", "sound"?: ..., "vibration"?: ..., "clear"?: true}
         o = b["sound"] or {}; sc = o.get("scope")
         if sc not in ("chat", "contact") or not isinstance(o.get("id"), str) or not 0 < len(o["id"]) <= 64: raise HTTPException(400, "sound: scope chat|contact + id")
@@ -149,3 +151,12 @@ def put_rules(b: dict = Body(...), u: M.User = Depends(current_user), db: Sessio
         if every not in (30, 60, 180, 360, 720, 1440): raise HTTPException(400, "everyMin 30|60|180|360|720|1440")
         r["digest"] = {"on": bool(d.get("on", r["digest"].get("on"))), "everyMin": every}
     u.settings = {**(u.settings or {}), "notifRules": r}; db.commit(); return r
+
+@router.post("/me/notif-rules/item")
+def put_item(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """{key: priority|mentionOnly, id, on}: one in or out, on what stands there NOW (two devices don't put back each other's change)."""
+    from .private_account import fresh_settings; fresh_settings(db, u)
+    k, i, on_ = b.get("key"), b.get("id"), b.get("on")
+    if k not in ("priority", "mentionOnly") or not isinstance(i, str) or not 0 < len(i) <= 64 or not isinstance(on_, bool): raise HTTPException(400, "key priority|mentionOnly, id, on")
+    v = rules(u)[k]; v = v if isinstance(v, list) else []
+    return put_rules({k: [x for x in v if x != i] + ([i] if on_ else [])}, u, db)

@@ -1121,6 +1121,7 @@ from . import comment_rules; app.include_router(comment_rules.router)
 from . import colour_search; app.include_router(colour_search.router)
 from . import routes_installs; app.include_router(routes_installs.router)
 from . import ad_numbers  # noqa: F401  registers its switch
+from . import group_notices  # noqa: F401  registers its switch
 from . import routes_app_feedback; app.include_router(routes_app_feedback.router)
 from . import passkeys; app.include_router(passkeys.router)  # A11 passkey sign-in (features.passkeys, OFF)
 from . import trusted_devices; app.include_router(trusted_devices.router)  # R114 port: CAT10K M027 trusted devices (checkup = Vibe Shield)
