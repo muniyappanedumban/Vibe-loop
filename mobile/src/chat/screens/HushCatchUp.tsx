@@ -1,6 +1,6 @@
 // Curated #082 + #090: what's new in unread chats, and messages that ask you for something. Rules and limits: chat/catchUpRules.ts.
 import { t as $t } from '../../lib/config';
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { CBtn, CCard, CHeader, CRow, CScreen, CToggle, ct } from '../ui';
 import { CC } from '../theme';
@@ -8,6 +8,7 @@ import { S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useChat, uname } from '../useChat';
 import { useShown } from '../vault';
+import { useSocial } from '../../store/useSocial';
 import { actions, actionsOffered, brief, briefOffered } from '../catchUpRules';
 import { useCatchUp, useMine } from '../catchUpStore';
 
@@ -20,8 +21,10 @@ export function HushCatchUp({ navigation }: any) {
   const f = useConfig(s => s.cfg.features); const mine = useMine(); const set = useCatchUp(s => s.set); const shown = useShown();
   const convs = useChat(s => s.convs); const msgs = useChat(s => s.msgs); const friends = useChat(s => s.friends); const handle = useChat(s => s.profile?.handle) ?? '';
   const showBrief = briefOffered(f) && mine.brief; const showActs = actionsOffered(f) && mine.actions;
-  const b = useMemo(() => (showBrief ? brief(convs, msgs, shown, handle, Date.now()) : []), [showBrief, convs, msgs, shown, handle]);
-  const a = useMemo(() => (showActs ? actions(convs, msgs, shown, handle, mine.done, Date.now()) : []), [showActs, convs, msgs, shown, handle, mine.done]);
+  const blocked = useSocial(s => s.blocked);
+  const [tick, setTick] = useState(0); useEffect(() => { const i = setInterval(() => setTick(n => n + 1), 30_000); return () => clearInterval(i); }, []);   // disappearing messages leave this screen too
+  const b = useMemo(() => (showBrief ? brief(convs, msgs, shown, handle, blocked, Date.now()) : []), [showBrief, convs, msgs, shown, handle, blocked, tick]);
+  const a = useMemo(() => (showActs ? actions(convs, msgs, shown, handle, mine.done, blocked, Date.now()) : []), [showActs, convs, msgs, shown, handle, mine.done, blocked, tick]);
   const who = (convId: string, from: string) => convs.find(c => c.id === convId)?.members.find(m => m.id === from)?.name ?? uname(from, friends);
   const open = (id: string) => navigation.navigate('ChatRoom', { id });
   return (
