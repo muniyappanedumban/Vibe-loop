@@ -17,6 +17,7 @@ import { useBlinkShot } from '../lib/useBlinkShot';
 import { MotionArt } from '../components/MotionArt';
 import { lensOf } from '../lib/config';
 import { tabAlias } from '../lib/tabs';
+import { LoopsFirst, useHomeLook } from '../components/HomeLayoutCard';
 import { useLiveSync } from '../lib/sync';
 import { Wallpaper } from '../chat/Wallpaper';
 import { useHomeWallpaper } from '../theme/homeWallpaper';
@@ -406,7 +407,7 @@ export function Home({ navigation }: any) {
   const removedMap = useRemoved(x => x.map); const backTick = useRemoved(x => x.tick); const firstTick = React.useRef(backTick);
   useEffect(() => { if (backTick !== firstTick.current && online()) fetchTab(null); firstTick.current = backTick; }, [backTick]);  // Undo after a refresh: the list on screen no longer has that Drop
   const list = live ? feedList(srv.items, st.posts, removedMap, st.blocked) : local;
-  const tileFeed = layoutFor(design()).feed === 'tile';
+  const look = useHomeLook(layoutFor(design()).feed === 'tile'), tileFeed = look.grid;   // W9: the person's own choice, else the design's
   const catchUpLine = <View accessibilityRole="header" style={{ alignItems: 'center', paddingVertical: S.lg, gap: S.xs }}><Icon name="check" size={22} color={C.violet} /><Text style={T.h3}>{$t("app.screens.Social.all_caught_up", "You're all caught up")}</Text><Text style={T.small}>{$t("app.screens.Social.caught_up_sub", "You've seen the new Drops since your last visit")}</Text><Pressable onPress={() => { setCuOff(true); hideCatchUp(acctId); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.dont_show_this_line", "Don't show this line")}</Text></Pressable></View>;   // R110 layouts: Tiles = a grid; design off = today's list
   const cuAt = feed === 'Circle' && catchUpOn({ catchUp: cuFeature }, cuOff) ? catchUpIndex(list, since) : -1;
   // Continuous watch (features.mediaViewer): tap a video, then keep going up and down through this feed's videos.
@@ -440,6 +441,7 @@ export function Home({ navigation }: any) {
       </Pressable> : null}
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="home_banner" />
+      {look.loops ? <LoopsFirst navigation={navigation} /> : null}
       <SparkRow navigation={navigation} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginTop: S.lg }}>{tabs.map(f => <Chip key={f} label={f} active={feed === f} onPress={() => setFeed(f)} />)}</ScrollView>
       {feed === 'For You' ? <FeedDial onChanged={() => fetchTab(0)} /> : null}
