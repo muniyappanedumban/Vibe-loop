@@ -13,8 +13,7 @@ def protected(db: Session, u: M.User | None) -> bool:
     if u is None: return True                       # no such account: nothing real to show
     if u.role in STAFF_ROLES: return True
     if not u.email: return False
-    try: from .pii import email_is; same = email_is(db, u.email)       # R113: through the blind index once that is on
-    except ImportError: same = M.User.email == u.email
+    from .pii import email_is; same = email_is(db, u.email)       # R113: through the blind index once that is on
     return db.scalar(select(M.User.id).where(same, M.User.role.in_(STAFF_ROLES)).limit(1)) is not None
 
 def shown(db: Session, u: M.User | None, code: str) -> str:

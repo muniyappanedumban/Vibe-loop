@@ -64,6 +64,11 @@ def phone_is(db: Session, v):
     return M.User.phone_bidx == bidx("phone", v) if on(db) else M.User.phone == norm_phone(v)
 
 
+def phones_in(db: Session, nums):
+    """Condition for User rows with one of these (already normalised) phones."""
+    return M.User.phone_bidx.in_([bidx("phone", n) for n in nums]) if on(db) else M.User.phone.in_(nums)
+
+
 def admin_match(db: Session, q: str, like: str):
     """Staff search: handle/name by substring as today; email by substring while OFF, by exact address once ON (encrypted data can't be
     searched inside — R113, said in the Admin Academy)."""

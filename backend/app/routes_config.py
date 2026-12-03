@@ -93,7 +93,7 @@ def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db:
     """Put the layer back the way it was just before change `version` (validated like any other write; itself undoable)."""
     h = db.get(M.KV, (HIST_NS, f"{layer_key}:{version}"))
     if not h: raise HTTPException(404, "No such change for this layer")
-    SG.hold(db); target = h.value["before"]; cur = db.get(M.KV, ("config", layer_key), populate_existing=True); before = cur.value if cur else None
+    SG.hold_settings(db); target = h.value["before"]; cur = db.get(M.KV, ("config", layer_key), populate_existing=True); before = cur.value if cur else None
     SG.check(db, a, layer_key, before, target, was)
     if target is None:
         if layer_key == "base": raise HTTPException(400, "The base layer can't be removed")
@@ -109,7 +109,7 @@ def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(ST
     return save_layer(db, a, layer_key, override, was)
 
 def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str | None = None, commit: bool = True) -> dict:
-    SG.hold(db)
+    SG.hold_settings(db)
     if err := R.validate_layer(layer_key, override, R.layers(db)): raise HTTPException(400, err)
     if layer_key.startswith("user:"):        # R67: its own namespace; no global version bump, no cache flush
         uid = layer_key[5:]
@@ -132,7 +132,7 @@ def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str 
 
 @router.delete("/admin/config/{layer_key}")
 def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20)):
-    SG.hold(db)
+    SG.hold_settings(db)
     if layer_key == "base": raise HTTPException(400, "The base layer can't be deleted")
     if layer_key.startswith("user:"):
         r = db.get(M.KV, (R.USER_NS, layer_key[5:]), populate_existing=True)
@@ -302,7 +302,7 @@ def publish_draft(layer_key: str, b: dict = Body(...), a: M.User = Depends(STAFF
     """The draft goes live with a reason (≥ 5 characters), audited with the version; the draft is cleared."""
     reason = str(b.get("reason") or "").strip()
     if len(reason) < 5: raise HTTPException(422, "Say why (at least 5 characters)")
-    SG.hold(db)
+    SG.hold_settings(db)
     r = db.get(M.KV, ("config_draft", layer_key))
     if not r: raise HTTPException(404, "No draft")
     out = save_layer(db, a, layer_key, r.value["override"], was, commit=False)        # one commit for the layer, the cleared draft and the audit row

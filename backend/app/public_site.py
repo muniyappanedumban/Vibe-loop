@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user
+from .route_path import route_path
 from . import site_settings as SS
 
 E = lambda s: html.escape(str(s if s is not None else ""), quote=True)
@@ -54,7 +55,7 @@ class _Stop(Exception):
 
 def site_gate(req: Request, db: Session = Depends(get_db)):
     """Runs before every public page, in the worker threads like the page itself (never on the event loop)."""
-    path = req.url.path[len("/_site"):] or "/"; sec = section_of(path)
+    path = route_path(req.scope)[len("/_site"):] or "/"; sec = section_of(path)
     if path in ALWAYS: return      # before any read: these work while the database is down
     s = req.state.site = SS.current(db)
     if sec == "legal": return

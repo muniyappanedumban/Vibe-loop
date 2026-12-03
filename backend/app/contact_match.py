@@ -53,7 +53,7 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     enforce_daily("contact_match", u.id); enforce_daily("contact_match_ip", client_ip(req))
     nums = {n for p in b.phones if len(p) <= 30 and (n := normalize_phone(p))} - {u.phone}
     if not nums: return {"items": []}
-    cond = M.User.phone_bidx.in_([pii.bidx("phone", n) for n in nums]) if pii.on(db) else M.User.phone.in_(nums)
+    cond = pii.phones_in(db, nums)
     rows = db.scalars(select(M.User).where(cond, M.User.phone_verified == True, M.User.id != u.id, M.User.id.in_(here(u)), away_sql(M.User.id, u.id),  # noqa: E712
                                            M.User.id.in_(select(M.KV.key).where(M.KV.ns == NS))).order_by(M.User.handle))
     return {"items": [person_json(x) for x in rows if is_known_adult(x) and not leaving(x) and findable(db, x.id)]}

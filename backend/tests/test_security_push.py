@@ -36,6 +36,7 @@ def sent(monkeypatch):
     monkeypatch.setattr(session_end, "live", lambda db, u: [] if u.suspended else db.all())   # which phones count is test_push_session's
     from app import config_resolver as CR, focus_modes as FM, realtime, routes_integrations as RI
     monkeypatch.setattr(RI, "get_config", lambda db, k: {}); monkeypatch.setattr(realtime, "feature", lambda *a: True)
+    from app import user_app; monkeypatch.setattr(user_app, "setting", lambda *a, **k: None)      # the admin settings a push reads (sandbox, preview): none set
     monkeypatch.setattr(push, "in_quiet_hours", lambda s, now=None: bool((s.get("quietHours") or {}).get("on")))
     monkeypatch.setattr(FM, "gate", lambda db, u, m, d: (u.settings.get("focus") or {}).get("active") is None)
     from app import notif_rules as NR

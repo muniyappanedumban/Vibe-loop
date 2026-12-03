@@ -103,7 +103,7 @@ def all_meta(db: Session) -> dict:
 
 def _save(db: Session, a: M.User, lang: str, strings: dict, action: str, detail: str):
     from .routes_config import bump
-    from .settings_guard import hold; hold(db)
+    from .settings_guard import hold_settings; hold_settings(db)
     key = _layer_key(lang); ls = R.layers(db); layer = dict(ls.get(key) or {})
     layer["languages"] = {**(layer.get("languages") or {}), "strings": strings}
     if err := R.validate_layer(key, layer, ls): raise HTTPException(400, err)
