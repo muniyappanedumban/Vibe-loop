@@ -249,7 +249,7 @@ export function TownRoom({ route, navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={t.name} sub={`${t.open ? 'Open' : 'Secret'} Town · ${t.members} members · you are ${t.role ?? 'visitor'}`} />
-      {t.role ? null : <TownJoin id={id} code={code} town={t} show={show} onIn={enter} />}
+      {t.role ? null : <TownJoin id={id} code={code} town={t} show={show} onIn={open} />}
       {t.board.length || admin ? (
         <CCard style={{ marginBottom: S.md, backgroundColor: CC.sunSoft, borderColor: CC.sun }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><ChatIcon name="board" size={18} color="#C98A00" /><Text style={ct.h3}>{$t("app.chat.screens.People.hood_board", "Hood Board")}</Text></View>

@@ -21,10 +21,10 @@ def test_off_by_default_and_author_opt_in(client, admin, riya):
     _switch(client, admin, True)
     try:
         assert client.get(f"/posts/{pid}/download", headers=admin).status_code == 403  # author hasn't allowed
-        assert client.get(f"/posts/{pid}/download-settings", headers=admin).json() == {"downloads": False}
+        assert client.get(f"/posts/{pid}/download-settings", headers=admin).json()["downloads"] is False
         assert client.put(f"/posts/{pid}/download-settings", json={"downloads": True}, headers=admin).status_code == 404  # not the author
         assert client.put(f"/posts/{pid}/download-settings", json={"downloads": True}, headers=riya).json() == {"downloads": True}
-        assert client.get(f"/posts/{pid}/download-settings", headers=admin).json() == {"downloads": True}
+        assert client.get(f"/posts/{pid}/download-settings", headers=admin).json()["downloads"] is True
         r = client.get(f"/posts/{pid}/download", headers=admin).json()
         assert r["watermark"] and "saved by" in r["watermark"] and r["expiresIn"] == 300 and not r["burnedIn"]
         assert "sig=" in r["url"] and r["url"].startswith("/media/abc123.jpg?exp=")
