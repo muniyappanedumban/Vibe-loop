@@ -14,3 +14,6 @@ test('no hold is put on a Pressable whose first child is a card or row with its 
   const bad = all.flatMap(([f, s]) => [...s.matchAll(/<Pressable[^\n]*?onLongPress=[^\n]*?>\s*<(CCard|Card|CRow|Row|PressScale)\s[^\n]*?onPress=/g)].map(m => `${f}: ${m[0].slice(0, 60)}`));
   assert.deepEqual(bad, []);
 });
+test('a hold only opens the menu: it never archives by itself, and the vault choice needs the vault switch', () => {
+  const s = src('chat/screens/Chats.tsx'); assert.match(s, /onLong=\{\(\) => setMenu\(c\)\}/); assert.match(s, /\{vaultOn \? <CChip icon="ghost"/);
+});
