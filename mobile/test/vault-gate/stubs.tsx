@@ -17,6 +17,6 @@ const Box = (p: any) => <div>{p.children}</div>;
 export const CScreen = Box, CCard = Box; export const CHeader = (p: any) => <h1>{p.title}</h1>; export const CBtn = (p: any) => <button onClick={p.onPress}>{p.title}</button>; export const ct: any = {}; export const ChatIcon = () => null;
 export const MissingParam = (p: any) => <div id="gone">missing {p.what}</div>;
 export const call = async () => null, decrypt = async () => '';
-export const useConfig = (f: any) => f({ cfg: { screens: flags.screens, resolvedFor: {} } }); export const useBlueprint = () => flags.bp; export const BlueprintScreen = () => <div>LAYOUT</div>;
+export const useConfig = (f: any) => f({ cfg: { features: {}, screens: flags.screens, resolvedFor: {} } }); export const useBlueprint = () => flags.bp; export const BlueprintScreen = () => <div>LAYOUT</div>;
 export const Screen = Box, Header = (p: any) => <h1>{p.title}</h1>, Btn = CBtn, Icon = () => null; export const C: any = {}, T: any = {};
 export const t = (_k: string, words: string) => words, online = () => true, safeUrl = () => true, onForgetAccount = () => {};
