@@ -8,14 +8,14 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
-    "AccountActivity", "AccountMode", "AccountRecovery", "AccountStanding", "Accounts", "AdPreferences", "AddPhone", "Archive", "AskBox", "AskOrShare",
+    "AccountActivity", "AccountMode", "AccountRecovery", "AccountStanding", "Accounts", "AdPreferences", "AddPhone", "Archive", "AskBox", "AskOrShare", "Asks",
     "AudienceGrowth", "Audio", "BackstagePass", "Badges", "BirthdayBuddy", "BlinkArchive", "BlinkChain", "BlinkStickersEdit", "Blog", "BookNook",
     "BoostCreate", "BoostDetail", "Boosts", "BrandEnquiries", "BubbleMojiGallery", "BucketBoard", "BucketBoardPerson", "Business", "BusinessBilling",
     "BusinessCampaign", "BusinessCampaignNew", "BusinessLeads", "Call", "CallLinkOpen", "CallLinks", "CallLog", "Capsules", "CashFlow", "ChangeEmail",
     "ChangeHandle", "Channel", "Channels", "ChatBackup", "ChatDecisions", "ChatGameRoom", "ChatGamesList", "ChatMain", "ChatMe", "ChatMedia", "ChatRoom",
     "ChatSearch", "ChatSecurity", "Chats", "CheckInCircle", "Cheers", "ChoreRotation", "CollabCanvas", "CollabRequests", "ColorDay", "Comments",
     "ComplimentCards", "ComplimentShelf", "ConfessionBox", "Consents", "ContactSupport", "ContentHub", "Copilot", "Copyright", "CopyrightReport",
-    "CountdownTogether", "Create", "CreateHub", "CreateTown", "CreatorGrowth", "CreatorHub", "CreatorInsights", "CreatorMilestone", "CreatorMilestones",
+    "DailyDigest", "CountdownTogether", "Create", "CreateHub", "CreateTown", "CreatorGrowth", "CreatorHub", "CreatorInsights", "CreatorMilestone", "CreatorMilestones",
     "CreatorPollsBoard", "CreatorPollsOf", "CreatorProfile", "CreatorTools", "CuriousCorner", "CuriousQuestion", "DailyDoodlePrompt", "DailySpark",
     "DataUse", "DeactivateAccount", "DecisionDice", "DeleteAccount", "DeviceApprovals", "DeviceCode", "Devices", "Drafts", "Duet", "DuetSettings",
     "EarnTools", "Earnings", "EditPost", "EditProfile", "Editor", "EmergencyCard", "Emoji", "EventCountdowns", "ExpenseCards", "Explore", "Fame",
@@ -52,8 +52,6 @@ APP_ROUTES = {
 # they are listed so this test still guards every other route. Drop a name once the app registers it or the server stops writing it.
 KNOWN_MISSING = {
     "Admin",            # staff notices (payouts, pay_orders, makerchecker, routes_recon, disputes): staff work in the web admin
-    "Asks",             # glow_asks.py
-    "DailyDigest",      # glow_discovery.py
     "OrgInvites",       # routes_org.py invitation notice
     "JobApplication",   # job_board.py push
     "Chat",             # routes_ad_creatives.py reply (the app's screen is ChatRoom)

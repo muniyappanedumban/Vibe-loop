@@ -209,3 +209,10 @@ Object.assign(ADDON_SCREENS, { ChangePassword });
 import { LOCAL_ROUTE } from '../GamesHub';
 import { withMyGame } from '../../components/MyGameGate';   // R135 §2: last, so every game registered above is covered
 for (const r of new Set(Object.values(LOCAL_ROUTE))) if ((ADDON_SCREENS as any)[r]) (ADDON_SCREENS as any)[r] = withMyGame(r, LOCAL_ROUTE, (ADDON_SCREENS as any)[r]);
+
+// Audit B/59 Glow finds: questions, trails, premieres and short lists that end (all switches OFF)
+import { Asks } from '../Asks';
+import { Trails, TrailView, TrailNew } from '../Trails';
+import { Premieres, PremiereView } from '../Premieres';
+import { TimeBox, DiscoveryReset, LoopPulse, DailyDigest } from '../GlowDiscovery';
+Object.assign(ADDON_SCREENS, { Asks, Trails, TrailView, TrailNew, Premieres, PremiereView, TimeBox, DiscoveryReset, LoopPulse, DailyDigest });
