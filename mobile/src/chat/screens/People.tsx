@@ -4,6 +4,7 @@ import { publicGroupsOn, LABEL_HOOD } from '../../lib/publicGroups';
 import { R, S } from '../../theme/tokens';
 import { Fx, useMotion } from '../../lib/motion';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
+import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { HushSponsoredRow } from '../../components/Sponsored';
 import { View, Text, Pressable, ScrollView, StyleSheet, Share } from 'react-native';
@@ -195,7 +196,7 @@ export function StatusView({ navigation, route }: any) {
   const react = (m: number) => call('POST', `/status/${v.id}/view`, { moji: m }).then(() => { setReacted(m); show('Reaction sent'); }).catch(e => show(e.message, true));
   return (
     <View style={{ flex: 1, backgroundColor: v.media ? '#000' : v.bg ?? CC.teal }}>
-      <CScreen>
+      <CScreen ground="transparent"><StatusBar style="light" />
         {!isVideo ? <View style={{ height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,.3)', marginBottom: 10, overflow: 'hidden' }} accessibilityLabel={paused ? 'Paused' : 'Playing'}><View style={{ width: `${pct * 100}%`, height: 3, backgroundColor: '#fff' }} /></View> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><CIconBtn name="back" label={$t("app.chat.screens.People.back", "Back")} onPress={() => navigation.goBack()} /><CAvatar name={by.name} h={by.hue} size={38} /><View style={{ flex: 1 }}><Text style={[ct.h3, { color: '#fff' }]}>{by.name}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, fontWeight: '700' }}>{when(v.at)} · {v.audience}</Text></View></View>
         <Pressable onPressIn={() => setPaused(true)} onPressOut={() => setPaused(false)} delayLongPress={200} accessibilityHint={$t("app.chat.screens.People.hold_to_pause", "Hold to pause")} style={{ alignItems: 'center', justifyContent: 'center', minHeight: 420 }}>{v.media ? (<View style={{ width: '100%' }}>

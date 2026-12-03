@@ -133,6 +133,6 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
     return data as T;
   } catch (e: any) {
     if (e instanceof ApiError) throw e; if (gone()) throw changed();
-    throw new ApiError(0, e?.name === 'AbortError' ? 'Server did not respond' : `Can't reach server at ${apiUrl}`);
+    throw new ApiError(0, e?.name === 'AbortError' ? 'Server did not respond' : "Can't reach VibeLoop. Check your internet and try again.");
   } finally { clearTimeout(timer); }
 }

@@ -126,7 +126,7 @@ export function EditProfile({ navigation, route }: any) {
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.EditProfile.only_your_display_name_is_needed_everyth", "Only your display name is needed. Everything else is optional.")}</Text>
     </Screen>
     <View style={{ paddingHorizontal: S.lg, paddingTop: 8, paddingBottom: 16 + ins.bottom, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line }}>
-      <Pop motionKey="glow.edit_profile_save" trigger={saved}><Btn title={busy ? 'Saving…' : saved ? '✓ Saved' : 'Save profile'} icon="check" disabled={busy} onPress={save} /></Pop>
+      <Pop motionKey="glow.edit_profile_save" trigger={saved}><Btn title={busy ? 'Saving…' : saved ? 'Saved' : 'Save profile'} icon="check" disabled={busy} onPress={save} /></Pop>
     </View>{toast}</KeyboardAvoidingView>
   );
 }
