@@ -64,3 +64,35 @@ def test_you_need_a_confirmed_number_and_age(client, riya, on):
     assert want(client, riya).status_code == 409
     with SessionLocal() as db: x = db.get(M.User, "usr_riya"); x.phone_verified = True; x.profile = {**x.profile, "teen": True}; db.commit()
     assert want(client, riya).status_code == 403
+
+
+def test_a_failing_lookup_tells_no_log_the_number(client, riya, on):
+    """The exception's text is what a server writes to its log; recent() is what capture() kept."""
+    import json
+    from sqlalchemy import event
+    from sqlalchemy.exc import DBAPIError
+    from app import observability as O
+    want(client, riya)
+    with SessionLocal() as db: engine = db.get_bind()
+    def spoil(conn, cur, st, params, ctx, many): return (st + " ))" if "phone" in st and NUMBER in str(params) else st), params
+    NUMBER = "9800000002"; event.listen(engine, "before_cursor_execute", spoil, retval=True)
+    try:
+        with pytest.raises(DBAPIError) as e: ask(client, riya, NUMBER)
+    finally: event.remove(engine, "before_cursor_execute", spoil)
+    assert NUMBER not in str(e.value) and O.recent(5) and NUMBER not in json.dumps(O.recent(5))
+
+
+def test_every_engine_hides_the_values_and_the_scrubber_takes_the_rest():
+    from app import observability as O
+    from app.db import make_engine
+    assert make_engine("sqlite://").hide_parameters and make_engine("postgresql+psycopg://x@127.0.0.1:1/x").hide_parameters
+    s = O.scrub("DETAIL: Key (phone)=(+919800000002) exists; +91 98000-00002, 9800000002, at 1764750000000", 300)
+    assert "98000" not in s and "Key (phone)=" in s and "1764750000000" in s
+
+
+def test_sentry_gets_no_bodies_and_no_variables(monkeypatch):
+    import sys, types
+    from app import observability as O
+    got = {}; monkeypatch.setitem(sys.modules, "sentry_sdk", types.SimpleNamespace(init=lambda **k: got.update(k))); monkeypatch.setenv("SENTRY_DSN", "https://x@example.test/1")
+    monkeypatch.setattr(O, "SENTRY", False); O.init_sentry()
+    assert got["include_local_variables"] is False and got["max_request_body_size"] == "never" and got["send_default_pii"] is False

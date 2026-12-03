@@ -18,7 +18,7 @@ def test_new_goals_and_honest_results(client, admin, riya):
     with SessionLocal() as db: db.get(A.Campaign, cp["id"]).objective = "events"; db.commit()
     ev = client.get(f"/business/campaigns/{cp['id']}/results", headers=riya).json()
     assert ev["measured"] is False and ev["count"] is None and "Not measured" in ev["note"]
-    other = client.post("/auth/login", json={"email": "u5@demo.vibeloop.app", "password": "Vibeloop2026"}).json().get("token")
+    other = client.post("/auth/login", json={"email": "u5@demo.vibeloop.app", "password": __import__("app.seed", fromlist=["x"]).DEMO_PASSWORD}).json().get("token")
     assert client.get(f"/business/campaigns/{cp['id']}/results", headers={"Authorization": f"Bearer {other}"}).status_code in (403, 404)
 
 

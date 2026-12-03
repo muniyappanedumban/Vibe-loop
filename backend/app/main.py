@@ -98,6 +98,7 @@ async def lifespan(_app):
     import logging as _lg
     _lg.getLogger("vibeloop").warning("VibeLoop API starting: ENV=%s demo_otp=%s cors=%s rate_limiter=%s", ENV, DEMO_OTP, "*" if "*" in _co else f"{len(_co)} origins",
                                       __import__("app.ratelimit", fromlist=["limiter"]).limiter.name)
+    from .set_password import warn_at_start; warn_at_start()
     from .routes_uploads import cleanup_abandoned
     n = cleanup_abandoned()  # abandoned resumable uploads (> 24 h)
     if n: import logging; logging.getLogger("vibeloop").warning("removed %d abandoned upload sessions", n)
@@ -283,6 +284,8 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     ip = client_ip(req)
     if (why := ato.blocked(db, ident, ip)):   # EM-20-018: paused after distributed guessing / stuffing — same answer either way
         raise HTTPException(429, "Too many sign-in attempts — use a sign-in code instead, or try again later", headers={"Retry-After": str(ato.LOCK_MIN * 60)})
+    from .security import RETIRED_SIGN_IN, retired
+    if retired(b.password): raise HTTPException(403, RETIRED_SIGN_IN)      # before any account is looked up: the answer is the same whether there is one or not
     q = select(M.User).where(M.User.handle == "@" + bare_handle(ident)) if ident.startswith("@") else select(M.User).where(__import__("app.pii", fromlist=["email_is"]).email_is(db, ident)).order_by(M.User.created_at)
     cands = db.scalars(q).all()
     u = next((x for x in cands if verify_password(b.password, x.password_hash)), None)  # email may hold up to 5 accounts
@@ -1094,6 +1097,7 @@ from . import access, wallet; app.include_router(access.router); app.include_rou
 from . import studio_jobs; app.include_router(studio_jobs.router)  # R132 Studio job queue (features.studioJobs, OFF)
 from . import safety_rules; app.include_router(safety_rules.router)  # R132 safety rules, alerts, actions (features.safetyRules, OFF)
 from . import message_info; app.include_router(message_info.router)  # R114 port: message info (features.messageInfo, OFF)
+from . import routes_password; app.include_router(routes_password.router)  # change and reset a password (features.passwordChange, OFF)
 from . import related_posts; app.include_router(related_posts.router)  # G17 more like this (features.relatedPosts, OFF)
 from . import contact_match; app.include_router(contact_match.router)  # O3 people by phone number (features.contactMatch, OFF)
 from . import passkeys; app.include_router(passkeys.router)  # A11 passkey sign-in (features.passkeys, OFF)

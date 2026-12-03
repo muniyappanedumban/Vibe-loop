@@ -22,6 +22,12 @@ def signup(client, dev=ME, **b):
 def register(client, dev=ME, email=V, phone=None, handle=None):
     r = post(client, "/auth/register", dev, birthDate="1995-01-01", handle=handle or f"p{next(N):04d}x", name="N", email=email, **({"phone": phone} if phone else {})); assert r.status_code == 200, r.text; return r.json()
 def code(client, ident=V, dev=ME): r = post(client, "/auth/otp/request", dev, identifier=ident); assert r.status_code == 200, r.text; return r.json()["demoCode"]
+def mailed(client, ident):
+    """The code as it was sent. A staff account's is never in the answer (demo_codes)."""
+    from unittest.mock import patch
+    from app import auth_otp
+    with patch.object(auth_otp, "deliver") as d: code(client, ident)
+    return d.call_args.args[4]
 def enter(client, c, ident=V, dev=ME, **own): return post(client, "/auth/otp/verify", dev, identifier=ident, code=c, **own)
 def own():
     """What whoever proves the address gives for a sign-up that isn't surely this phone's (own_details): their own date, name and a new @ID."""
@@ -55,7 +61,7 @@ def test_it_happens_once(client):
 def test_nobody_who_was_proved_before_loses_anything(client):
     """The seeded, staff and every finished account: their passwords stay, also when they use a code for the first time."""
     for e in ("riya@vibeloop.app", "admin@vibeloop.app"):
-        r = enter(client, code(client, e), e); assert r.status_code == 200
+        r = enter(client, mailed(client, e), e); assert r.status_code == 200
         with SessionLocal() as db: assert all(verify_password(seed.DEMO_PASSWORD, u.password_hash) for u in db.query(M.User).filter_by(email=e) if not u.password_hash.startswith("!"))
         assert post(client, "/auth/login", email=e, password=seed.DEMO_PASSWORD).status_code == 200
 def test_staff_are_never_changed_by_it(client):
@@ -306,7 +312,7 @@ def finished(client, **kw):
 PHONE = {"phone": "+919876500077", "phone_verified": True}
 @pytest.mark.parametrize("role", ["creator", "support"])
 def test_a_finished_one_by_sms(client, role):
-    finished(client, role=role, **PHONE); r = enter(client, code(client, "9876500077"), "9876500077"); assert r.status_code == 200 and r.json()["user"]["id"] == "usr_done" and users()["usr_done"] == (True, False, True)
+    finished(client, role=role, **PHONE); r = enter(client, mailed(client, "9876500077"), "9876500077"); assert r.status_code == 200 and r.json()["user"]["id"] == "usr_done" and users()["usr_done"] == (True, False, True)
 @pytest.mark.parametrize("ident", [V, "@done1x"])
 def test_a_finished_one_by_the_address(client, ident):
     finished(client); r = enter(client, code(client, ident), ident); assert r.status_code == 200 and r.json()["user"]["id"] == "usr_done" and users()["usr_done"] == (True, True, False)

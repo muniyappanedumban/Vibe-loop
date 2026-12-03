@@ -31,7 +31,7 @@ cd admin && npm install && npm run dev
 cd mobile && npm install && npx expo start
 ```
 
-Demo logins (seeded, dev only): `riya@vibeloop.app` / `admin@vibeloop.app`, password in `backend/app/seed.py`.
+Demo logins (seeded, dev only): `riya@vibeloop.app` / `admin@vibeloop.app`, password: the `SEED_PASSWORD` you seed with (none is written here). Without it each account gets a random one; set it with `python -m app.set_password @handle`.
 Never use the seed in a shared or production environment.
 
 ## Tests

@@ -16,7 +16,7 @@ Exit 1 on any failure.
 import argparse, json, os, re, sys, time, urllib.request, urllib.error
 
 DEFAULT_API = "https://api-staging.vibeloop.dendoadd.in"
-PW = os.environ.get("VL_SMOKE_PASSWORD", "Vibeloop2026")  # seed value (backend/app/seed.py), demo-only
+PW = os.environ.get("VL_SMOKE_PASSWORD") or sys.exit("Set VL_SMOKE_PASSWORD")
 
 
 def req(base, path, token=None):

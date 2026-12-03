@@ -70,6 +70,7 @@ META.update({k: ("hush", "vibeloop2", "normal", []) for k in ("editHistory", "fo
 META["quietKeyboard"] = ("hush", "vibeloop4", "normal", ["hiddenVault"])
 META["vaultTap"] = ("hush", "vibeloop4", "normal", ["hiddenVault"])
 META["moodPick"] = ("glow", "vibeloop4", "normal", [])
+META["passwordChange"] = ("core", "vibeloop2", "normal", [])
 META["blinkShots"] = ("glow", "vibeloop2", "normal", [])
 META["relatedPosts"] = ("glow", "vibeloop2", "normal", [])
 META["contactMatch"] = ("core", "vibeloop2", "normal", [])
