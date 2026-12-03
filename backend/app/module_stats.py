@@ -38,8 +38,10 @@ def run(stop=None) -> int:
         for d in (A.day_add(t, -i) for i in range(1, BACK + 1)):
             if d in have: continue
             if stop and stop.is_set(): break
-            if db.get_bind().dialect.name == "postgresql": db.execute(text("SET LOCAL statement_timeout = '10min'"))
-            db.merge(M.KV(ns=NS, key=d, value=count(db, d))); db.commit(); done += 1
+            try:
+                if db.get_bind().dialect.name == "postgresql": db.execute(text("SET LOCAL statement_timeout = '10min'"))
+                db.merge(M.KV(ns=NS, key=d, value=count(db, d))); db.commit(); done += 1
+            except Exception: db.rollback(); logging.getLogger("vibeloop").exception("module numbers of %s", d)      # one bad day never holds the others up
         for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key < A.day_add(t, -KEEP))): db.delete(r)
         db.commit(); return done
 

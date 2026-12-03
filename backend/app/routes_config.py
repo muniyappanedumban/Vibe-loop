@@ -194,10 +194,11 @@ def put_theme_campaigns(items: list = Body(...), a: M.User = Depends(STAFF), db:
     db.merge(M.KV(ns="appcfg", key="themeCampaigns", value={"items": items})); bump(db); audit(db, a.handle, "config.theme_campaigns", ",".join(keys)); db.commit()
     return items
 
+def zones_tag(z: dict) -> str: return hashlib.sha256(json.dumps(list(z.items())).encode()).hexdigest()[:16]
 @router.get("/admin/zones")
 def get_zones(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.zones(db)
 @router.put("/admin/zones")
-def put_zones(z: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def put_zones(z: dict = Body(...), was: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     import re as _re
     for k, v in z.items():
         if not isinstance(v, dict) or not isinstance(v.get("countries", []), list) or len(k) > 30: raise HTTPException(400, f"Zone {k} is invalid")
@@ -213,14 +214,17 @@ def put_zones(z: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
         while cur and cur not in seen: seen.add(cur); cur = z[cur].get("parent")
         if cur: raise HTTPException(400, f"Zone {k}: parent chain loops")
     from sqlalchemy.orm.attributes import flag_modified
-    old = R.zones(db); past = (R.kv(db, "appcfg", "zonesPast") or {}).get("items") or []
+    from .kvutil import kv_lock
+    kv_lock(db, "appcfg", "zones", {}); old = R.zones(db)
+    if was and was != zones_tag(old): db.rollback(); raise HTTPException(409, "Somebody changed the zones since. Load them again")
+    past = (R.kv(db, "appcfg", "zonesPast") or {}).get("items") or []
     if list(old.items()) != list(z.items()): db.merge(M.KV(ns="appcfg", key="zonesPast", value={"items": [{"at": M.now_ms(), "by": a.handle, "zones": old}, *past][:10]}))
     flag_modified(db.merge(M.KV(ns="appcfg", key="zones", value=z)), "value")      # the order counts: the same zones in another order are a change
     bump(db); audit(db, a.handle, "config.zones", ",".join(z)); db.commit(); return z
 @router.get("/admin/zones/history")
 def zones_history(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    """The last 10 lists that were replaced, newest first. Put one back by saving it."""
-    return (R.kv(db, "appcfg", "zonesPast") or {}).get("items") or []
+    """The last 10 lists that were replaced, newest first. Put one back by saving it. `tag` names today's list: PUT /admin/zones?was=<tag> refuses when it was changed since."""
+    return {"tag": zones_tag(R.zones(db)), "items": (R.kv(db, "appcfg", "zonesPast") or {}).get("items") or []}
 
 @router.get("/admin/slabs")
 def get_slabs(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.slabs(db)

@@ -39,9 +39,11 @@ def test_config_layer_per_zone_and_my_region(client, admin, riya):
 
 def test_the_order_is_saved_and_an_earlier_list_comes_back(client, admin, riya):
     two = {"A": {"countries": [], "states": ["TN"]}, "B": {"countries": [], "states": ["TN"]}}; turned = {"B": two["B"], "A": two["A"]}
-    put = lambda z: client.put("/admin/zones", headers=admin, json=z).status_code == 200  # noqa: E731
+    put = lambda z, **k: client.put("/admin/zones", headers=admin, json=z, params=k).status_code == 200  # noqa: E731
+    hist = lambda: client.get("/admin/zones/history", headers=admin).json(); tag = hist()["tag"]  # noqa: E731
     assert put(two) and put(turned) and list(client.get("/admin/zones", headers=admin).json()) == ["B", "A"]
     with SessionLocal() as db: assert R.zone_for("IN", R.zones(db), "TN") == "B"
-    h = client.get("/admin/zones/history", headers=admin).json(); assert list(h[0]["zones"]) == ["A", "B"] and h[0]["by"] and len(h) == 2
-    assert put(turned) and len(client.get("/admin/zones/history", headers=admin).json()) == 2      # nothing changed: nothing kept
+    h = hist()["items"]; assert list(h[0]["zones"]) == ["A", "B"] and h[0]["by"] and len(h) == 2
+    assert put(turned) and len(hist()["items"]) == 2      # nothing changed: nothing kept
     assert client.get("/admin/zones/history", headers=riya).status_code == 403
+    assert not put(two, was=tag) and put(two, was=hist()["tag"])      # changed since the page was loaded

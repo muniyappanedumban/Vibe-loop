@@ -17,3 +17,12 @@ def test_modules(client, admin, riya, monkeypatch):
     assert p["before"] is not None and get(30)["before"] is None      # nothing to compare with: said so, not 0
     r = client.get("/admin/analytics/modules", headers=admin); assert "ms0" not in r.text and r.json()["counted"] == S.BACK
     assert client.get("/admin/analytics/modules", headers=riya).status_code == 403
+
+
+def test_one_bad_day_does_not_stop_the_others(client, monkeypatch):
+    y = A.day_add(A.today(), -1); real = S.count
+    def bad(db, d):
+        if d == y: raise RuntimeError("too slow")
+        return real(db, d)
+    monkeypatch.setattr(S, "count", bad); assert S.run() == S.BACK - 1
+    monkeypatch.setattr(S, "count", real); assert S.run() == 1

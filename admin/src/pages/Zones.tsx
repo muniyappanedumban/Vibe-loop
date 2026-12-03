@@ -12,11 +12,11 @@ const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'A
 
 export function Zones() {
   const { Card, Pill } = KIT;
-  const [saved, setSaved] = useState(''); const [zs, setZs] = useState<List | null>(null); const [names, setNames] = useState<Record<string, string>>({}); const [past, setPast] = useState<Past[]>([]);
+  const [saved, setSaved] = useState(''); const [tag, setTag] = useState(''); const [zs, setZs] = useState<List | null>(null); const [names, setNames] = useState<Record<string, string>>({}); const [past, setPast] = useState<Past[]>([]);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [at, setAt] = useState<string | null>(null); const [nk, setNk] = useState('');
   const load = useCallback(async () => { try {
+    const h = await api<{ tag: string; items: Past[] }>('/admin/zones/history'); setPast(h.items); setTag(h.tag);      // first: a change in between is refused, never overwritten
     const z = Object.entries(await api<Record<string, Zone>>('/admin/zones')); setZs(z); setSaved(JSON.stringify(z));
-    setPast(await api<Past[]>('/admin/zones/history'));
     setNames(Object.fromEntries((await api<{ code: string; name: string }[]>('/geo/states')).map(s => [code(s.code), s.name])));
   } catch (e) { setMsg((e as Error).message); } }, []);
   useEffect(() => { load(); }, [load]);
@@ -24,7 +24,7 @@ export function Zones() {
   const dirty = JSON.stringify(zs) !== saved; const warn = zoneWarnings(zs, names);
   const set = (i: number, p: Partial<Zone>) => setZs(zs.map((x, j) => (j === i ? [x[0], { ...x[1], ...p }] : x)));
   const up = (i: number) => { const n = [...zs]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; setZs(n); };
-  const save = async () => { setBusy(true); setMsg(null); try { await api('/admin/zones', { method: 'PUT', body: Object.fromEntries(zs) }); await load(); setMsg('Zones saved'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const save = async () => { setBusy(true); setMsg(null); try { await api('/admin/zones?was=' + tag, { method: 'PUT', body: Object.fromEntries(zs) }); await load(); setMsg('Zones saved'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const move = (state: string, key: string) => setZs(zs.map(([k, z]) => { const rest = (z.states ?? []).filter(s => code(s) !== state); return [k, k === key ? { ...z, states: [...rest, state] } : z.states ? { ...z, states: rest } : z]; }));
   const hue = (k: string) => `hsl(${Math.max(0, zs.findIndex(x => x[0] === k)) * 67 % 360} 70% 88%)`;
   return <div className="grid g2-1">
