@@ -192,6 +192,8 @@ import { MyTrust, MyTrustAsk, MyTrustDoc } from '../MyTrust';   // R123, strict 
 Object.assign(ADDON_SCREENS, { MyTrust, MyTrustAsk, MyTrustDoc });
 import { DualCamera } from '../DualCamera';   // M15, strict OFF
 Object.assign(ADDON_SCREENS, { DualCamera });
+import { MyPlans } from '../MyPlans';   // notes & plans, strict OFF
+Object.assign(ADDON_SCREENS, { MyPlans });
 import { MyAccess, Wallet } from '../MyAccess';   // R136 app half, strict OFF
 Object.assign(ADDON_SCREENS, { MyAccess, Wallet });
 import { EmergencyInfo } from '../EmergencyInfo';   // R138, strict OFF
