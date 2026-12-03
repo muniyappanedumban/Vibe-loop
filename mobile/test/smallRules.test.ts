@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { oneTimer, oneVoice, followBackId, areaName } from '../src/lib/smallRules';
+import { oneTimer, oneVoice, followBackId, areaName, keepTyped } from '../src/lib/smallRules';
 const src = (f: string) => readFileSync(`src/${f}`, 'utf8');
 test('a second message stays its full time (row 691)', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -32,4 +32,8 @@ test('a place is shown as a name, never as numbers (row 665)', () => {
   for (const s of ['Koramangala, Bengaluru', 'Sector 12, Noida']) assert.equal(areaName(s), s);
   assert.doesNotMatch(src('components/LocationPicker.tsx'), /Near \$\{/);
   assert.doesNotMatch(src('chat/smart.tsx'), /\{tk\.name \|\|/);
+});
+test('a reload never replaces what a person is typing', () => {
+  assert.equal(keepTyped('', undefined, 'Trip'), 'Trip'); assert.equal(keepTyped('Trip', 'Trip', 'Trek'), 'Trek'); assert.equal(keepTyped('Trip to G', 'Trip', 'Trek'), 'Trip to G');
+  assert.equal((src('chat/screens/GroupInfo.tsx').match(/=> keepTyped\(t, /g) ?? []).length, 3); assert.match(src('screens/BrandEnquiry.tsx'), /setNote\(n => keepTyped\(/);
 });

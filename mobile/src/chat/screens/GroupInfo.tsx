@@ -3,6 +3,7 @@
 // POST /conv/{cid}/owner, PUT /conv/{cid}/community. The server enforces every rule; buttons only show what your role allows.
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
+import { keepTyped } from '../../lib/smallRules';
 import React, { useEffect, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { withVault } from '../../components/VaultGate';
@@ -27,7 +28,7 @@ function GroupInfoScreen({ navigation, route }: any) {
   const [g, setG] = useState<G | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState(''); const [purpose, setPurpose] = useState(''); const [rules, setRules] = useState(''); const [towns, setTowns] = useState<{ id: string; name: string; role?: string }[]>([]);
   const load = () => { if (!online()) { setErr('Group info needs a connection.'); return; } setErr(null);
-    call<G>('GET', `/conv/${id}/group`).then(x => { setG(x); setTitle(x.title); setPurpose(x.purpose); setRules(x.rules ?? ''); }).catch(e => setErr(e.message)); };
+    call<G>('GET', `/conv/${id}/group`).then(x => { setG(x); setTitle(t => keepTyped(t, g?.title, x.title)); setPurpose(t => keepTyped(t, g?.purpose, x.purpose)); setRules(t => keepTyped(t, g ? g.rules ?? '' : undefined, x.rules ?? '')); }).catch(e => setErr(e.message)); };
   usePulled(() => load());
   useEffect(load, [id]);
   useEffect(() => { if (g && g.myRole !== 'member') call<any[]>('GET', '/towns').then(xs => setTowns(xs.filter(t => ['owner', 'admin'].includes(t.myRole ?? t.role)))).catch(() => {}); }, [g?.myRole]);

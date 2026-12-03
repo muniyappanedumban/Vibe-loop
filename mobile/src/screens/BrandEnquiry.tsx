@@ -1,5 +1,6 @@
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
+import { keepTyped } from '../lib/smallRules';
 import { date } from '../lib/locale';
 // Brand enquiry forms (EM-13-112): "Work with me" on a creator's profile. Brands send a structured enquiry that lands in
 // the creator's Enquiries inbox, not their DMs. The creator switches it on/off here and marks each one replied / declined / spam.
@@ -42,10 +43,10 @@ export function WorkWithMe({ route, navigation }: any) {
 /** Creator side: inbox + on/off. */
 export function BrandEnquiries() {
   const { toast, show } = useToast(); const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  const [on, setOn] = useState<boolean | null>(null); const [note, setNote] = useState('');   // null: not known yet, so nothing is shown or saved
+  const given = React.useRef<string | undefined>(undefined); const [on, setOn] = useState<boolean | null>(null); const [note, setNote] = useState('');   // null: not known yet, so nothing is shown or saved
   const load = () => {
     if (!online()) return setErr('Sign in to see brand enquiries.'); setErr(null);
-    call<any>('GET', '/me').then(m => { return call<any>('GET', `/users/${m.id}/enquiry-form`); }).then(f => { setOn(f.open); setNote(f.note); }).catch(e => setErr(e.message));
+    call<any>('GET', '/me').then(m => { return call<any>('GET', `/users/${m.id}/enquiry-form`); }).then(f => { setOn(f.open); const was = given.current; given.current = f.note; setNote(n => keepTyped(n, was, f.note)); }).catch(e => setErr(e.message));
     call<any[]>('GET', '/me/enquiries').then(setRows).catch(e => setErr(e.message));
   };
   usePulled(load);

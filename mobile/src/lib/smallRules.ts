@@ -21,3 +21,5 @@ export const followBackId = (n: { kind?: string; params?: any }, following: stri
 };
 /** A place is a name: a position written as numbers (as the server's serial.COORDS) counts as no name. */
 export const areaName = (s?: string | null) => (s && !/-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+/.test(s) ? s.trim() : '');
+/** What a box shows after a reload: what the person typed stays; untouched text follows the server. `was`: what the server last gave. */
+export const keepTyped = (now: string, was: string | undefined, next: string) => (was === undefined || now === was ? next : now);
