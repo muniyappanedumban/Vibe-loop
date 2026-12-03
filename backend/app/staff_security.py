@@ -116,6 +116,9 @@ def people_named(db: Session, request: Request, path: str) -> set[str]:
     if path.startswith("/admin/money/refunds/") and p.get("rid"): refund(p["rid"])
     if path.startswith("/admin/money/disputes/") and p.get("did") and (d := db.get(M.KV, ("disputes", str(p["did"])))): orders.add((d.value or {}).get("orderId"))
     if path.startswith("/admin/safety/alerts/") and p.get("aid") and (al := db.get(M.KV, ("safety_alert", str(p["aid"])[:40]))): out.add((al.value or {}).get("uid"))
+    if path.startswith("/admin/ideas/"):      # the idea board; "into": the one it is combined with
+        for i in (p.get("iid"), body.get("into")):
+            if isinstance(i, str) and (r := db.get(M.KV, ("idea", i[:80]))): out.add((r.value or {}).get("by"))
     if path.startswith("/admin/ads/billing-events/") and p.get("eid"):
         from .models_ads import Advertiser
         from .ad_outcomes import AdBillingEvent
