@@ -122,7 +122,7 @@ def protections():
     for p, (need, kind) in PROTECT.items():
         top, k = p.split("."); v = BASE[top].get(k)
         if v is None: continue      # not built here yet
-        yield (p, need, *((True, False, True) if kind == "off" else (v, v - 1, v + 1 if kind == "lower" else None)))
+        yield (p, need, *((True, False, True) if kind == "off" else (v + 1, v, v + 2) if kind == "lower" else (v, v - 1, None)))
 
 @pytest.mark.parametrize("p,need,strong,weak,stricter", list(protections()))
 def test_settings_staff_may_not_weaken_what_protects_people(client, admin, p, need, strong, weak, stricter):
