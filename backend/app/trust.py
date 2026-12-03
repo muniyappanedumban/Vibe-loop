@@ -786,10 +786,9 @@ def erase(db: Session, uid: str) -> None:
         for f in d.files_enc or []:
             _rm(f["blob"])
         db.delete(d)
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "trust_blob")):
-        if (r.value or {}).get("uid") == uid:
-            _rm(r.key)
-            db.delete(r)
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "trust_blob", M.KV.value["uid"].as_string() == uid)):
+        _rm(r.key)
+        db.delete(r)
     if (r := db.get(M.KV, ("trust_profession", uid))): db.delete(r)
     db.execute(update(TrustConsent).where(TrustConsent.user_id == uid).values(user_id=None, doc_id=None, keep_until=func.coalesce(TrustConsent.keep_until, now + keep)))
     for T in (TrustCheck, TrustSeal, TrustSealOrder): db.execute(T.__table__.delete().where(T.user_id == uid))
