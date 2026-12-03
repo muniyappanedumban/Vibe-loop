@@ -1,14 +1,14 @@
 """R155: shared sessions and posts of the Hush & Glow modules (all OFF). Fourteen new tables; nothing that exists changes.
 
 Revision ID: f0a2b4c6d8e1
-Revises: c7d9e1f3a5b8 (ID from vibeloop1. Goes after e9f1a3b5c7d0 once that one is in the base)
+Revises: e9f1a3b5c7d0
 """
 from typing import Sequence, Union
 from alembic import op
 import sqlalchemy as sa
 
 revision: str = 'f0a2b4c6d8e1'
-down_revision: Union[str, Sequence[str], None] = 'c7d9e1f3a5b8'
+down_revision: Union[str, Sequence[str], None] = 'e9f1a3b5c7d0'
 branch_labels = None
 depends_on = None
 
