@@ -15,7 +15,7 @@ export function ApprovalRules() {
   if (r.error) return <ApiErr msg={r.error} retry={r.reload} />;
   if (!r.data) return <Card title="What needs a second person"><p className="muted">Loading…</p></Card>;
   const v = { ...r.data, ...d };
-  const save = async () => { setBusy(true); setMsg(''); try { const x = await api<{ approvalRequired?: boolean }>('/admin/approvals/settings', { method: 'PUT', body: d }); setMsg(x.approvalRequired ? 'Less strict rules need a second person too. The request is waiting above.' : 'Saved'); setD({}); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/approvals/settings', { method: 'PUT', body: d }); setMsg('Saved');   /* less strict rules: api() says that a second person has to approve */ setD({}); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="What needs a second person">
     {YES.map(([k, l]) => <label key={k} className="row"><input type="checkbox" checked={v[k]} onChange={e => setD({ ...d, [k]: e.target.checked })} /> {l}</label>)}
     <div className="row mt">{ABOVE.map(([k, l]) => <label key={k} className="small">{l} <input type="number" min={0} max={10_000_000} value={v[k] / 100} onChange={e => setD({ ...d, [k]: Math.round(Number(e.target.value) * 100) })} /></label>)}
