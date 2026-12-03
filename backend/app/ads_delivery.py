@@ -84,8 +84,9 @@ def tips(t: dict) -> list[str]:
 
 
 @router.get("/business/campaigns/{cid}/delivery")
-def delivery(cid: str, days: int = Query(7, ge=7, le=KEEP_DAYS), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def delivery(cid: str, days: int = Query(7), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not on(db): raise HTTPException(404, "Not available")
+    if days not in (7, 28, KEEP_DAYS): raise HTTPException(422, "days is 7, 28 or 90")      # 8 days less 7 days would be one day
     from .routes_advertisers import owned_campaign
     owned_campaign(db, u, cid)
     rows = db.scalars(select(M.KV.value).where(M.KV.ns == "addeliv", M.KV.key.in_([f"{cid}:{_day(back=i)}" for i in range(days)]))).all()
