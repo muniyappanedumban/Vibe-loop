@@ -114,7 +114,7 @@ function BrandsTab({ go }: { go: Go }) {
         <table className="tbl"><thead><tr><th>Name</th><th>Ownership</th><th>Admins</th><th /></tr></thead><tbody>
           {b.data!.map(x => <tr key={x.id}><td>{x.name} {x.verified && <Pill tone="blue">verified</Pill>}<div className="muted small">{x.slug}</div></td>
             <td>{x.ownership}{x.advertiserId && <div className="muted small">{x.advertiserId}</div>}</td><td>{x.admins.length || 'any marketing staff'}</td>
-            <td>{x.status === 'active' && <button className="btn sm ghost" onClick={() => setDrops(x)}>Drops</button>}<button className="btn sm ghost" onClick={() => go(() => api(`/admin/brands/${x.id}/${x.status === 'active' ? 'archive' : 'restore'}`, { method: 'POST' }), 'Done', b.reload)}>
+            <td>{x.status === 'active' && <button className="btn sm ghost" onClick={() => setDrops(x)}>Drops</button>}<button className="btn sm ghost" onClick={() => go(() => api(`/admin/brands/${x.id}/${x.status === 'active' ? 'archive' : 'restore'}`, { method: 'POST' }), 'Done', () => { if (drops?.id === x.id) setDrops(null); b.reload(); })}>
               {x.status === 'active' ? 'Archive' : 'Restore'}</button></td></tr>)}
         </tbody></table>}</Gate>
     </Card>
