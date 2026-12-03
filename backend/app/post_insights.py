@@ -49,6 +49,12 @@ def _people_ok(db: Session, author: M.User, col):
                 col.notin_(select(M.KV.key).where(M.KV.ns == LIST)))
 
 
+def _states(rows, people: int) -> dict:
+    """{state: coarse count}: none at all under small_groups.FLOOR different people, else a few accounts of one's own in a state would show where one real viewer lives (vibeloop5)."""
+    from . import small_groups as SG
+    return {s: k(n) for s, n in rows if s and n >= K} if people >= SG.FLOOR else {}
+
+
 def _viewers(db: Session, author: M.User, pids, since: int | None = None, until: int | None = None):
     """(organic, paid, few) : subqueries of (viewer, at) for these posts. few: an ad campaign reached fewer people than its advertiser may read (ad_numbers), and they're in neither."""
     from .models_signals import PostView
@@ -106,13 +112,12 @@ def _insights(db: Session, u: M.User, p: M.Post) -> dict:
         fav = db.scalar(select(func.count()).select_from(M.Edge).join(firsts, firsts.c.v == M.Edge.user_id).where(
             M.Edge.kind == "follow", M.Edge.target == u.id, M.Edge.at >= firsts.c.f, M.Edge.at <= firsts.c.f + DAY)) or 0
         src = dict(db.execute(select(o.c.src, func.count(func.distinct(o.c.v))).group_by(o.c.src)).all())
-        st = dict(db.execute(select(M.User.state, func.count()).where(M.User.id.in_(select(both.c.v))).group_by(M.User.state)).all())
-        shown = {s: k(n) for s, n in st.items() if s and n >= K}
+        shown = _states(db.execute(select(M.User.state, func.count()).where(M.User.id.in_(select(both.c.v))).group_by(M.User.state)).all(), tot)
         out.append({"label": label, "reached": True,
                     "organic": {"reach": k(_count(db, o))}, "paid": {"reach": _paid(_count(db, pd), few)},
                     "total": {"reach": k(tot), "engagement": k(eng), "saves": k(saves)},
                     "followsAfterView": k(fav), "sources": {s or "other": k(n) for s, n in src.items()},
-                    "states": shown})          # only states with 5+ people, each coarse; no "other" remainder (it would be exact)
+                    "states": shown})          # 50+ viewers, states with 5+ of them, each coarse; no "other" remainder (it would be exact)
     return {"postId": p.id, "publishedAt": t0, "windows": out,
             "method": "Reporting windows after publish, not promised delivery. People counts are coarse (multiples of 5; under 5 = 'fewer than 5'); "
                       "a window that adds fewer than 5 people shows the earlier numbers. Reach counts each person once. Follows within 24 h after a view. IST clock."}
@@ -142,6 +147,20 @@ def _growth(db: Session, u: M.User, days: int) -> dict:
             "topPosts": top, "organicVsPaid": {"organic": k(_count(db, o)), "paid": _paid(_count(db, only_paid), few), "total": k(_count(db, both))},
             "method": "New followers per India day (unfollows aren't recorded, so 'net' = new). Coarse counts (multiples of 5; under 5 = 'fewer than 5'). "
                       "Paid = people reached only by boosts or sponsored posts."}
+
+
+@router.get("/me/audience/places")
+def places(req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Audience map (ONE LIST 1056): the states of the people who saw this person's Drops without an ad in 28 days. One fixed window, counted once a day, so two answers can't be subtracted."""
+    _need(db, u, "creatorAnalytics"); _limit(req, u)
+    from .cache import cache
+    return cache.get_or_set(f"places:{u.id}", 86_400, lambda: _places(db, u))
+
+
+def _places(db: Session, u: M.User) -> dict:
+    o, _, _ = _viewers(db, u, select(M.Post.id).where(M.Post.author_id == u.id), since=M.now_ms() - 28 * DAY)
+    st = db.execute(select(M.User.state, func.count()).where(M.User.id.in_(select(o.c.v))).group_by(M.User.state)).all()
+    return {"days": 28, "states": sorted(({"state": s, "people": n} for s, n in _states(st, _count(db, o)).items()), key=lambda x: (-x["people"], x["state"]))}
 
 
 def _signal(db: Session, u: M.User) -> dict:
