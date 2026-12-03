@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { oneTimer, oneVoice, followBackId } from '../src/lib/smallRules';
+import { oneTimer, oneVoice, followBackId, areaName } from '../src/lib/smallRules';
 const src = (f: string) => readFileSync(`src/${f}`, 'utf8');
 test('a second message stays its full time (row 691)', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -26,4 +26,10 @@ test('follow back is offered for a new follower only (row 569)', () => {
   assert.equal(followBackId(n, ['u2'], []), null); assert.equal(followBackId(n, [], ['u2']), null);
   assert.equal(followBackId({ kind: 'like', params: { id: 'u2' } }, [], []), null); assert.equal(followBackId({ kind: 'follow' }, [], []), null);
   assert.match(src('screens/System.tsx'), /followBackId\(/);
+});
+test('a place is shown as a name, never as numbers (row 665)', () => {
+  for (const s of ['Near 12.97, 77.59', '12.9716,77.5946', '', null, undefined]) assert.equal(areaName(s), '');
+  for (const s of ['Koramangala, Bengaluru', 'Sector 12, Noida']) assert.equal(areaName(s), s);
+  assert.doesNotMatch(src('components/LocationPicker.tsx'), /Near \$\{/);
+  assert.doesNotMatch(src('chat/smart.tsx'), /\{tk\.name \|\|/);
 });

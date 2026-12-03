@@ -95,7 +95,7 @@ def search(q: str = Query(..., min_length=2, max_length=80), lat: float | None =
 @router.get("/places/reverse")
 def reverse(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-180, le=180),
             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Name of the area around the user's position — locality level only, coordinates rounded."""
+    """Name of the area around the user's position — locality level only, coordinates rounded. "" when there is none: numbers aren't a name (serial.no_coords refuses them)."""
     _on(db, u)
     la, ln = coarse(lat), coarse(lng); key = _key(db)
     if key:
@@ -104,7 +104,7 @@ def reverse(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-
             res = (d.get("results") or [])
             if res: return {"name": res[0].get("formatted_address", "")[:120], "lat": la, "lng": ln, "approximate": True}
         except (httpx.HTTPError, ValueError): pass
-    return {"name": f"Near {la:.2f}, {ln:.2f}", "lat": la, "lng": ln, "approximate": True}
+    return {"name": "", "lat": la, "lng": ln, "approximate": True}
 
 
 @router.get("/places/preview")

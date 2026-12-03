@@ -19,3 +19,5 @@ export const followBackId = (n: { kind?: string; params?: any }, following: stri
   const id = n.kind === 'follow' ? n.params?.id : null;
   return id && !following.includes(id) && !requested.includes(id) ? id : null;
 };
+/** A place is a name: a position written as numbers (as the server's serial.COORDS) counts as no name. */
+export const areaName = (s?: string | null) => (s && !/-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+/.test(s) ? s.trim() : '');
