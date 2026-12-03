@@ -183,7 +183,7 @@ def rem_act(rid: str, b: RemAct, u: M.User = Depends(current_user), db: Session 
 
 @by_itself
 def deliver_due(db: Session) -> int:
-    rows = db.scalars(select(Reminder).where(Reminder.status == "pending", Reminder.due_at <= now_ms()).limit(500)).all()
+    rows = db.scalars(select(Reminder).where(Reminder.status == "pending", Reminder.due_at <= now_ms()).limit(500).with_for_update(skip_locked=True).execution_options(populate_existing=True)).all()      # two processes at once: each reminder goes out once
     from ..v2common import blocked_between
     for r in rows:
         if blocked_between(db, r.from_id, r.to_id): r.status = "cancelled"; continue   # blocked since it was written

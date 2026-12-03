@@ -76,11 +76,16 @@ def hold_for_quiet(db, u, kind: str, title: str) -> None:
     else: db.add(M.KV(ns=QUIET_NS, key=u.id, value=v))
     db.commit()
 
+def _row(db: Session, ns: str, key: str) -> M.KV | None:
+    """Locked, or None: another process sends this one, or has sent it."""
+    return db.scalar(select(M.KV).where(M.KV.ns == ns, M.KV.key == key).with_for_update(skip_locked=True).execution_options(populate_existing=True))
+
 def quiet_due(db: Session) -> int:
     """After a person's quiet hours: one push saying what came in. Runs with the digest (routes_schedule)."""
     from . import push
     n = 0
-    for r in db.scalars(select(M.KV).where(M.KV.ns == QUIET_NS).order_by(M.KV.key).limit(500)).all():   # 500 a run; the rest next minute
+    for key in db.scalars(select(M.KV.key).where(M.KV.ns == QUIET_NS).order_by(M.KV.key).limit(500)).all():   # 500 a run; the rest next minute
+        if not (r := _row(db, QUIET_NS, key)): continue
         u = db.get(M.User, r.key); v = r.value if isinstance(r.value, dict) else {}
         if not u or u.suspended or (u.settings or {}).get("deletedAt") or not v.get("items"):
             db.delete(r); continue
@@ -101,7 +106,8 @@ def digest_due(db: Session) -> int:
     from . import push
     from .realtime import feature
     t = int(time.time() * 1000); n = 0
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "notif_digest")).all():
+    for key, seen in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == "notif_digest")).all():
+        if not (seen or {}).get("items") or not (r := _row(db, "notif_digest", key)): continue
         u = db.get(M.User, r.key); v = r.value or {}
         if not u or not v.get("items"): continue
         d = digest_of(db, u)
@@ -110,9 +116,9 @@ def digest_due(db: Session) -> int:
         from .routes_wellbeing import quiet_now
         if quiet_now(db, u): continue      # it goes out after the quiet time, nothing is lost
         items = v["items"]; body = "; ".join(items[:3]) + (f" and {len(items) - 3} more" if len(items) > 3 else "")
-        push.queue(u.id, "digest", f"{len(items)} updates on Glow", body, {"route": "Notifications", "kind": "digest"}, force=True)
-        db.merge(M.KV(ns="notif_digest", key=u.id, value={"items": [], "since": t})); n += 1
-    if n: db.commit()
+        r.value = {"items": [], "since": t}; db.commit()
+        push.queue(u.id, "digest", f"{len(items)} updates on Glow", body, {"route": "Notifications", "kind": "digest"}, force=True); n += 1
+    db.commit()
     return n
 
 @router.get("/me/notif-rules")
