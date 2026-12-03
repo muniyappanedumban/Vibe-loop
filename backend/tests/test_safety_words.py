@@ -54,3 +54,20 @@ def test_admin_edits_the_lists(client, admin, riya):
     assert r["lists"]["gambling"] == ["lucky draw + upi"] and r["lists"]["terrorism"] == W.DEFAULT["lists"]["terrorism"]
     t = lambda s: client.post("/admin/safety/words/test", headers=admin, json={"text": s}).json()["category"]  # noqa: E731
     assert t("Lucky draw! Pay by UPI") == "gambling" and t("School lucky draw, pay by UPI") is None and t("satta matka") is None
+
+
+def test_a_scheduled_or_archived_post_is_read_when_it_opens_not_before(client, admin, riya):
+    from app.routes_schedule import publish_due
+    switch(client, admin); p = say(client, riya, "satta matka", publishAt=M.now_ms() + 3_600_000); assert alerts(client, admin) == []
+    with SessionLocal() as db: db.get(M.Post, p["id"]).publish_at = M.now_ms() - 1; db.commit(); publish_due(db)
+    assert [x["type"] for x in alerts(client, admin)] == ["gambling"]
+    q = say(client, riya, "hello"); assert client.post(f"/posts/{q['id']}/archive", headers=riya).status_code == 200
+    with SessionLocal() as db: db.get(M.Post, q["id"]).text = "join isis"; db.commit()
+    assert len(alerts(client, admin)) == 1 and client.post(f"/posts/{q['id']}/unarchive", headers=riya).status_code == 200 and len(alerts(client, admin)) == 2
+
+
+def test_a_held_comment_is_not_read(client, admin, riya):
+    switch(client, admin); p = say(client, riya, "hello")
+    with SessionLocal() as db:
+        a = db.get(M.User, "u1"); post = db.get(M.Post, p["id"]); W.comment(db, a, post, M.Comment(id="cm_held", post_id=post.id, by="u1", text="satta matka", held=True)); db.commit()
+    assert alerts(client, admin) == []

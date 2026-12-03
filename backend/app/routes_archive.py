@@ -36,7 +36,8 @@ def archive(pid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 def unarchive(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = _mine(db, pid, u)
     if p.publish_at != ARCHIVED: raise HTTPException(409, "This post isn't archived")
-    p.publish_at = None; audit(db, u.handle, "post.unarchive", p.id); db.commit()  # keeps its original date
+    from . import safety_words
+    p.publish_at = None; safety_words.post(db, u, p); audit(db, u.handle, "post.unarchive", p.id); db.commit()  # keeps its original date
     return {"ok": True, "archived": False}
 
 

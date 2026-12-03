@@ -84,14 +84,15 @@ def look(db: Session, u: M.User, app: str, text: str | None, ref: str) -> None:
     db.add(M.KV(ns=NS_ALERT, key=aid, value={"id": aid, "at": M.now_ms(), "app": app, "type": m[0], "uid": u.id, "ref": ref[:80], "status": "open", "urgent": m[0] == "terrorism", "by": "words", "match": m[1]}))
 
 
-def post(db: Session, u: M.User, p: M.Post) -> None:
+def post(db: Session, u: M.User | None, p: M.Post) -> None:
+    """Only what everybody can see now. A scheduled, archived or soft-launched post is looked at when it opens to all (the callers below)."""
     from .private_account import is_private
-    if p.audience == "public" and not is_private(u): look(db, u, "flicks" if p.kind == "motion" else "glow", p.text, f"post:{p.id}")
+    if u and p.publish_at is None and p.audience == "public" and not is_private(u): look(db, u, "flicks" if p.kind == "motion" else "glow", p.text, f"post:{p.id}")
 
 
 def comment(db: Session, u: M.User, p: M.Post, c: M.Comment) -> None:
     from .private_account import is_private
-    if p.audience == "public" and not is_private(db.get(M.User, p.author_id)): look(db, u, "glow", c.text, f"comment:{c.id}")
+    if not c.held and p.publish_at is None and p.audience == "public" and not is_private(db.get(M.User, p.author_id)): look(db, u, "glow", c.text, f"comment:{c.id}")
 
 
 def ad_flags(db: Session, text: str) -> list[dict]:
