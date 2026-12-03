@@ -337,7 +337,7 @@ def refuse_for_now(db: Session, ref: str | None, ans: dict | None, made_at) -> N
     Not for Cashfree: it sends an event only a few times, and switches the webhook off after six failures in a row."""
     if not ans or not ans.get("again") or not isinstance(made_at, (int, float)) or time.time() - made_at > RESEND_SEC: return
     from . import pay_orders as PO
-    PO.apply(db, ref, ans, "webhook:razorpay", claimed_paid=True); db.commit()
+    PO.apply(db, ref, {**ans, "refused": True}, "webhook:razorpay", claimed_paid=True); db.commit()
     raise HTTPException(503, "The payment can't be checked right now. Send this event again")
 
 def confirm_and_mark(db: Session, ref: str | None, provider: str, ans: dict | None = None) -> M.Order | None:

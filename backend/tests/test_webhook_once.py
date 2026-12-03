@@ -72,3 +72,6 @@ def test_an_event_is_refused_while_the_gateway_cannot_be_asked_and_counts_when_s
     # an old one is accepted, so that the webhook isn't switched off; the order waits for the re-check
     monkeypatch.setattr(razorpay, "link_paid", down); late = order("created", ref="pl_late")
     assert send(*event(late, RM.RESEND_SEC + 60))["status"] == "unknown" and marks() == n + 2
+    with SessionLocal() as db:      # only then are the owners told
+        told = lambda o: db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(o)).count()      # noqa: E731
+        assert (told(oid), told(late)) == (0, 1)

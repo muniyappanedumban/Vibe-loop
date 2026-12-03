@@ -127,6 +127,7 @@ def apply(db: Session, oid: str, ans: dict, by: str, claimed_paid: bool = False)
         if o.status in (*OPEN, "failed") and (st != "down" or claimed_paid or o.status == "creating"): o.status = "unknown"
         if st == "mismatch": alert(db, o, ans["why"])
         elif claimed_paid and st != "down": alert(db, o, "a signed payment event arrived, but the gateway has no open or paid link")
+        elif claimed_paid and not ans.get("refused"): alert(db, o, "a signed payment event arrived, but the gateway couldn't be asked whether it was paid")
     elif st == "open":
         if o.status in UNRESOLVED and ans.get("ref"):
             if not o.provider_ref: o.provider_ref, o.pay_url = ans["ref"], ans.get("url")
