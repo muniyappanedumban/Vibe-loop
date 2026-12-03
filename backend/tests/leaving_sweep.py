@@ -74,6 +74,7 @@ def kv(db, ids, now):
         db.merge(M.KV(ns="ctool", key=f"series:{o}", value={"items": [{"id": "ser_" + o, "title": "swp", "posts": ids.get("posts") or [], "plan": []}]})); db.merge(M.KV(ns="ctool", key=f"seriesowner:ser_{o}", value={"owner": o}))
         db.merge(M.KV(ns="lifereel", key="lr_" + o, value={"owner": o, "audience": "public", "sections": ["you"], "createdAt": now, "expiresAt": now + DAY, "data": {"period": "year", "you": {"handle": "@swpzorkhandle" if o == WHO else "@swp_follower", "name": "Swp Zorkname" if o == WHO else "x"}}}))
 
+REFUSES = set()
 def seed(S) -> dict:
     """{table: [ids]}: the person in every table, once per status word."""
     now, ids = M.now_ms(), {}
@@ -88,14 +89,22 @@ def seed(S) -> dict:
             cls = models.get(table.name)
             if cls is None or table.name in ("users", "kv", "audit", "audits", "audit_log", "push_tokens", "push_sends"): continue
             ids.setdefault(table.name, [])
-            for flip, n in [(f, i) for i in range(len(STATUS) if "status" in table.c else 2) for f in (False, True)]:
+            jobs = [(f, i) for i in range(len(STATUS) if "status" in table.c else 2) for f in (False, True)]
+            def add(flip, n):
                 kw = {}
                 for p in insp(cls).column_attrs:
                     v = value(p.columns[0], table.name, n, now, ids, flip)
                     if v is not None: kw[p.key] = v
+                o = cls(**kw); db.add(o); db.flush(); ids[table.name].append(getattr(o, insp(cls).primary_key[0].name, None))
+            if table.name not in REFUSES:      # all of a table's rows behind one savepoint; a table that refuses one gets them one by one
                 try:
-                    with db.begin_nested(): o = cls(**kw); db.add(o); db.flush()
-                    ids[table.name].append(getattr(o, insp(cls).primary_key[0].name, None))
+                    with db.begin_nested():
+                        for j in jobs: add(*j)
+                    continue
+                except Exception: ids[table.name] = []; REFUSES.add(table.name)
+            for j in jobs:
+                try:
+                    with db.begin_nested(): add(*j)
                 except Exception: pass
         db.commit()
         kv(db, ids, now)
@@ -149,7 +158,9 @@ def opened(S, viewer):
         for k, v in list(vars(m).items()):
             if isinstance(v, ThreadPoolExecutor): setattr(m, k, type("Idle", (), {"submit": lambda self, *a, **kw: Future()})()); put.append((m, k, v))
     bare = FastAPI(); bare.router = main.app.router
-    try: yield TestClient(bare, raise_server_exceptions=False)
+    from tests.conftest import one_loop
+    try:
+        with one_loop(TestClient(bare, raise_server_exceptions=False)) as c: yield c
     finally:
         over.clear(); over.update(keep)
         for m, k, v in put: setattr(m, k, v)
