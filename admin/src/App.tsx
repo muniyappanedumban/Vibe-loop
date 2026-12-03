@@ -3301,7 +3301,7 @@ type TicketRow = { id: string; ticket: string; category: string; targetType: str
   reporter: { id: string; handle: string; name: string } | null; target: { label: string; userId: string; [k: string]: unknown } | null;
   history: { at: number; by: string; status: string | null; note?: string | null; action?: string | null; result?: string | null; public?: string | null }[]; sla?: TicketSla };
 type TicketList = { items: TicketRow[]; counts: Record<string, number>; urgentOpen: number; overdue?: number };
-/** IT Rules 2021 grievance timers from the API (ack 24h; resolve 15d, removal 72h, intimate imagery 2h, legal orders 3h). */
+/** IT Rules 2021 grievance timers from the API (ack 24h; resolve 7d, removal 36h, intimate imagery 2h, legal orders 3h). */
 type TicketSla = { ackDueAt: number; ackAt: number | null; resolveDueAt: number; resolvedAt: number | null; ackOverdue: boolean; resolveOverdue: boolean; windowHours: number };
 const slaLate = (t: TicketRow) => !!t.sla && !['actioned', 'closed'].includes(t.status) && (t.sla.ackOverdue || t.sla.resolveOverdue);
 const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'grievance', 'intimate_imagery', 'child_safety', 'legal_order', 'account_recovery', 'other'];
@@ -3323,7 +3323,7 @@ function SpeakUpPage() {
         <select aria-label="status filter" value={st} onChange={e => setSt(e.target.value)}><option value="">Any status</option>{['open', 'reviewing', 'actioned', 'closed'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select>
         <label className="row"><input type="checkbox" checked={late} onChange={e => setLate(e.target.checked)} /> Overdue only{q.data?.overdue ? <Pill tone="red">{q.data.overdue}</Pill> : null}</label></div>
       <LegalOrderForm onDone={q.reload} />
-      <p className="note">Grievance timers (IT Rules 2021): acknowledge within 24 h · resolve within 7 days · content-removal requests within 36 h · intimate or morphed imagery within 2 h · court or government orders within 3 h (2026 amendment). The first staff update counts as the acknowledgement.</p>
+      <p className="note">Grievance timers (IT Rules 2021): acknowledge within 24 h · resolve within 7 days · content-removal requests within 36 h · intimate or morphed imagery and impersonation within 2 h · court or government orders within 3 h (2026 amendment). The first staff update counts as the acknowledgement.</p>
     </Card>
     <Gate rs={[q]}>{() => <div className="grid sugrid">
       <Card title={`Queue · ${q.data!.items.length}`} className="suq">

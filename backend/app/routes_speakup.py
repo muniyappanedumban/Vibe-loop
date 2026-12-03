@@ -39,12 +39,12 @@ PRIORITY_RANK = {"urgent": 0, "high": 1, "normal": 2}
 DAILY_CAP = 20
 # India IT Rules 2021, Rule 3(2) (+ 2022 amendment): acknowledge every grievance within 24 hours; dispose of it within 7 days (15 before 20 Feb 2026);
 # requests to remove unlawful content within 36 hours (was 72); content showing a person's private area / nudity / sexual act or
-# impersonation in morphed images ("intimate_imagery") must be removed within 2 hours of the complaint (2026 amendment).
+# impersonation of them, morphed images included ("intimate_imagery", "impersonation"), must be removed within 2 hours of the complaint (2026 amendment).
 HOUR = 3_600_000
 ACK_MS = 24 * HOUR
-RESOLVE_MS = {"intimate_imagery": 2 * HOUR, "child_safety": 24 * HOUR, "legal_order": 3 * HOUR}  # IT (Amendment) Rules 2026, in force 20 Feb 2026: a court/government order (Rule 3(1)(d)) within 3 hours (was 36); non-consensual intimate imagery within 2 hours (was 24). R125 row 9
+RESOLVE_MS = {"intimate_imagery": 2 * HOUR, "impersonation": 2 * HOUR, "child_safety": 24 * HOUR, "legal_order": 3 * HOUR}  # IT (Amendment) Rules 2026, in force 20 Feb 2026: a court/government order (Rule 3(1)(d)) within 3 hours (was 36); non-consensual intimate imagery within 2 hours (was 24). R125 row 9
 REMOVAL_MS = 36 * HOUR; DEFAULT_RESOLVE_MS = 7 * 24 * HOUR
-REMOVAL_CATS = {"harassment", "violation", "scam", "impersonation"}
+REMOVAL_CATS = {"harassment", "violation", "scam"}
 DONE = ("actioned", "closed")
 SOS = {"page": "sos-lane", "title": "SOS Lane", "message": "If you're in danger right now, call 112. You're not alone — our team reads urgent reports first.",
        "lines": [{"label": "Emergency (India)", "value": "112", "type": "phone"}, {"label": "Cyber crime helpline", "value": "1930", "type": "phone"},

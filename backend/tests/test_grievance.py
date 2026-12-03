@@ -47,3 +47,10 @@ def test_grievance_officer_page(client, admin):
     assert client.post("/admin/pages/grievance-officer/publish", headers=admin, json={"published": True}).status_code == 200
     r = client.get("/speakup/grievance-officer").json()
     assert r["configured"] is True and r["contacts"][0]["value"] == "grievance@example.com"
+
+
+def test_every_time_the_website_promises_is_the_servers_own():
+    """landing/src/pages/Legal.tsx: 7 days, 36 hours for urgent removals, 2 hours for intimate images and impersonation."""
+    from app.routes_speakup import HOUR, resolve_window
+    w = lambda cat, on="post": resolve_window(M.Ticket(category=cat, target_type=on)) // HOUR  # noqa: E731
+    assert (w("other", "none"), w("harassment"), w("intimate_imagery"), w("impersonation"), w("impersonation", "none")) == (168, 36, 2, 2, 2)
