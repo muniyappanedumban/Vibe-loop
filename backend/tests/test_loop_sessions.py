@@ -153,3 +153,10 @@ def test_kinds_are_opened_one_by_one_and_tasks_attendance_and_news_work(client, 
 def test_public_volunteering_is_for_verified_organisations(client, riya, admin):
     rule(client, admin, "volunteerNow", "video", "anyHost", "noReview", "kind_teach")
     r = client.post("/loop-sessions", headers=riya, json=body(module="volunteerNow", kind="teach")); assert r.status_code == 403 and "organisations" in r.text
+
+def test_livecart_shows_only_the_sellers_real_products(client, riya):
+    me = client.get("/me", headers=riya).json()["id"]
+    with SessionLocal() as db:
+        db.add_all([M.Product(id="prd_lc1", creator_id=me, title="Lamp", price=50000, stock=3), M.Product(id="prd_lc2", creator_id=me, title="Old", active=False), M.Product(id="prd_lc3", creator_id=me, title="Demo", demo=True)]); db.commit()
+        got = {p["id"]: p["stock"] for p in L.goods(db, me, db.get(M.User, me))}; from app.realtime import feature
+        assert (got.get("prd_lc1") == 3 and not {"prd_lc2", "prd_lc3"} & set(got)) if feature(db, db.get(M.User, me), "store") else got == {}

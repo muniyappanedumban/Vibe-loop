@@ -14,7 +14,7 @@ type Side = 'hush' | 'glow'; type How = 'video' | 'audio' | 'in_person';
 type U = { id: string; name: string; handle: string };
 type Status = 'review' | 'open' | 'live' | 'done' | 'cancelled';
 type Session = { id: string; module: string; side: Side; title: string; about: string; kind: string | null; how: How; area: string; place?: string; startsAt: number; minutes: number; seats: number; taken: number; status: Status;
-  isHost: boolean; my: string | null; myRating: number | null; host: U; convId?: string | null; people?: { user: U; status: string; note?: string; attended?: boolean | null }[]; items?: { id: string; text: string; done: boolean; who: string | null; mine: boolean }[]; feedback?: { average: number; count: number; texts: string[] } };
+  products?: { id: string; title: string; price: number; stock: number | null }[]; isHost: boolean; my: string | null; myRating: number | null; host: U; convId?: string | null; people?: { user: U; status: string; note?: string; attended?: boolean | null }[]; items?: { id: string; text: string; done: boolean; who: string | null; mine: boolean }[]; feedback?: { average: number; count: number; texts: string[] } };
 type Options = { name: string; sides: Side[]; how: How[]; maxMinutes: number; maxPeople: number; adult: boolean; reviewed: boolean; mayPublish: boolean; orgOnly: boolean; tasks: boolean; kinds: Record<string, string>; hasKinds: boolean };
 
 const K = 'app.screens.LoopSessions.';
@@ -140,6 +140,8 @@ export function LoopSession({ navigation, route }: any) {
     {joined.length ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'people', 'People')}</Text>{joined.map(p => <Row key={p.user.id} icon="users" title={p.user.name} sub={`@${p.user.handle}`}
       right={s.isHost && (s.status === 'live' || s.status === 'done') ? <Chip label={p.attended ? $t(K + 'came', 'Came') : $t(K + 'mark', 'Mark as here')} active={!!p.attended} onPress={() => run(() => post(`people/${p.user.id}/attended`, { attended: !p.attended }))} />
         : s.isHost && s.status === 'open' ? <Btn small kind="ghost" title={$t(K + 'remove', 'Remove')} disabled={busy} onPress={() => run(() => post(`people/${p.user.id}`, { action: 'remove' }))} /> : undefined} />)}</Card> : null}
+    {s.products?.length ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'products', 'Products')}</Text>{s.products.map(p => <Row key={p.id} icon="shop" title={p.title}
+      sub={[`₹${(p.price / 100).toLocaleString('en-IN')}`, p.stock == null ? '' : p.stock > 0 ? `${$t(K + 'stock', 'In stock')}: ${p.stock}` : $t(K + 'sold_out', 'Sold out')].filter(Boolean).join(' · ')} onPress={() => navigation.navigate('ProductView', { id: p.id })} />)}</Card> : null}
     {s.items && (s.items.length || s.isHost) ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'tasks', 'Tasks and materials')}</Text>
       {s.items.map(i => { const p = joined.find(x => x.user.id === i.who); return <Row key={i.id} icon={i.done ? 'check' : 'bulb'} title={i.text} sub={i.mine ? $t(K + 'yours', 'For you') : p ? `@${p.user.handle}` : undefined}
         right={<View style={{ flexDirection: 'row', gap: 6 }}>{i.mine || s.isHost ? <Chip label={i.done ? $t(K + 'task_done', 'Done') : $t(K + 'task_do', 'Mark done')} active={i.done} onPress={() => run(() => post(`items/${i.id}`, { done: !i.done }))} /> : null}

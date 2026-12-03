@@ -112,6 +112,13 @@ def hosted(db: Session, u: M.User, sid: str, gate: bool = True) -> LoopSession:
     if s.host_id != u.id: raise HTTPException(403, "Only the host can do this")
     return s
 
+def goods(db: Session, host: str, me: M.User) -> list[dict]:
+    """What the seller really has in the store now, with the stock of that record (None: not counted). Buying is the product page's."""
+    from .realtime import feature
+    if not feature(db, me, "store"): return []
+    return [{"id": p.id, "title": p.title, "price": p.price, "stock": p.stock} for p in
+            db.scalars(select(M.Product).where(M.Product.creator_id == host, M.Product.active == True, M.Product.demo == False).order_by(M.Product.at.desc()).limit(50))]  # noqa: E712
+
 def show(db: Session, s: LoopSession, me: M.User, ps: list | None = None) -> dict:      # ps: from a list, without the items
     from .v2common import user_json
     full = ps is None; ps = people(db, s.id) if full else ps; host = s.host_id == me.id; mine = next((p for p in ps if p.user_id == me.id), None)
@@ -127,6 +134,7 @@ def show(db: Session, s: LoopSession, me: M.User, ps: list | None = None) -> dic
                 "people": [{"user": user_json(db.get(M.User, p.user_id)), "status": p.status, "attended": p.attended, **({"note": p.note} if host else {})} for p in listed if p.user_id not in gone]}
         if full: out["items"] = [{"id": i.id, "text": i.text, "done": i.done, "who": i.user_id if i.user_id not in gone else None, "mine": i.user_id == me.id}
                                  for i in db.scalars(select(LoopSessionItem).where(LoopSessionItem.session_id == s.id).order_by(LoopSessionItem.at, LoopSessionItem.id))]
+    if full and s.module == "liveCart": out["products"] = goods(db, s.host_id, me)
     if host and (rated := [p for p in ps if p.rating]):
         gone = hidden(db, me, [p.user_id for p in rated])
         out["feedback"] = {"average": round(sum(p.rating for p in rated) / len(rated), 1), "count": len(rated), "texts": [p.feedback for p in rated if p.feedback and p.user_id not in gone]}
