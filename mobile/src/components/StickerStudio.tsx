@@ -4,14 +4,14 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { C, T } from '../theme/tokens';
 import { Btn, Field } from './UI';
-import { MAX_WORDS, PAINTS, SHAPES, Sticker, tidy, valid as hasWords } from '../lib/stickerRules';
+import { MAX_WORDS, PAINTS, SHAPES, Sticker, tidy, valid as hasWords, wordSize } from '../lib/stickerRules';
 import { useMyStickers, useStickers } from '../lib/stickers';
 
 export function StickerView({ s, size = 120 }: { s: Sticker; size?: number }) {
   const [bg, ink] = PAINTS[s.paint]; const k = SHAPES[s.shape]; const r = size / 2;
   return <View accessible accessibilityRole="image" accessibilityLabel={`Sticker: ${s.words}`} style={{ width: size, height: k === 'pill' ? size * 0.5 : size, padding: size * 0.1, alignItems: 'center', justifyContent: 'center', backgroundColor: bg, borderWidth: 2, borderColor: ink,
     borderRadius: k === 'square' ? size * 0.12 : r, ...(k === 'bubble' ? { borderBottomLeftRadius: 4 } : null) }}>
-    <Text maxFontSizeMultiplier={1} adjustsFontSizeToFit minimumFontScale={0.5} numberOfLines={k === 'pill' ? 1 : 3} style={{ color: ink, fontSize: size * 0.17, fontWeight: '800', textAlign: 'center' }}>{s.words}</Text>
+    <Text maxFontSizeMultiplier={1} adjustsFontSizeToFit minimumFontScale={0.5} numberOfLines={k === 'pill' ? 1 : 3} style={{ color: ink, fontSize: size * wordSize(s.words, k === 'pill'), fontWeight: '800', textAlign: 'center' }}>{s.words}</Text>
   </View>;
 }
 /** Missing (older server) = off. */

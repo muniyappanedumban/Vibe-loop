@@ -15,3 +15,5 @@ export function parseCustom(t: string): Sticker | null {
 export const cleanMine = (v: unknown): Sticker[] => (Array.isArray(v) ? v.filter(valid).slice(0, MAX_MINE).map(s => ({ shape: s.shape, paint: s.paint, words: tidy(s.words).trim() })) : []);
 /** Newest first; the same sticker is kept once. */
 export const addMine = (l: Sticker[], s: Sticker) => { const k = customToken(s); return cleanMine([s, ...l.filter(x => customToken(x) !== k)]); };
+/** Letter size as a share of the sticker, so the longest word fits on one line (a pill has one line for all of it). */
+export const wordSize = (words: string, oneLine: boolean) => Math.min(0.17, 1.15 / Math.max(1, ...(oneLine ? [words] : words.split(/\s+/)).map(w => [...w].length)));
