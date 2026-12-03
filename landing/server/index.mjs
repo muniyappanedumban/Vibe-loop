@@ -150,6 +150,14 @@ async function loadFile(path) {
   return entry;
 }
 
+/** "/x" without slashes (or %2f) at the end and with exactly one at the start. A loop, not a pattern: a pattern takes seconds on an address with thousands of slashes. */
+export function oneSlash(p) {
+  let a = 0, b = p.length;
+  while (a < b && (p[a] === '/' || p[a] === '\\')) a++;
+  for (;;) { if (b > a && p[b - 1] === '/') b--; else if (b - a >= 3 && p.slice(b - 3, b).toLowerCase() === '%2f') b -= 3; else break; }
+  return '/' + p.slice(a, b);
+}
+
 async function serveStatic(req, res, cfg) {
   if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, { Allow: 'GET, HEAD' }); return res.end(); }
   const url = new URL(req.url, 'http://x');
@@ -159,7 +167,7 @@ async function serveStatic(req, res, cfg) {
   if (!abs.startsWith(cfg.dist)) { res.writeHead(400); return res.end(); }
   // Trailing-slash URLs redirect to the canonical form (/about/ → /about).
   if (rel.length > 1 && rel.endsWith('/')) {      // the address as it was sent, behind exactly one slash: "/%5Cevil.example/" must never become "/\\evil.example", which a browser reads as another site
-    res.writeHead(301, { Location: '/' + url.pathname.replace(/^[/\\]+|(\/|%2f)+$/gi, '') + url.search }); return res.end();
+    res.writeHead(301, { Location: oneSlash(url.pathname) + url.search }); return res.end();
   }
   let file = await loadFile(abs) || await loadFile(join(abs, 'index.html'));
   let status = 200;
