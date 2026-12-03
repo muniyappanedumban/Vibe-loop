@@ -8,6 +8,7 @@ import { AppState, View, Text, Pressable, useWindowDimensions } from 'react-nati
 import Svg, { Rect, G, Path, Circle, Text as SText } from 'react-native-svg';
 import { Screen, Btn } from '../../components/UI';
 import { FindPlayer } from '../../components/FindPlayer';
+import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
@@ -117,6 +118,7 @@ export function GameChess({ route, navigation }: any = {}) {
     {vsCpu ? (cpu?.status === 'open' ? <Btn kind="ghost" title={$t("app.screens.games16.Chess.resign", "Resign")} disabled={busy} onPress={() => sendCpu({ resign: true })} style={{ marginTop: S.sm }} />
       : matchId ? null : <Btn kind="ghost" title={$t("app.screens.games16.Chess.new_game_vs_computer", "New game vs the computer")} disabled={busy} onPress={startCpu} style={{ marginTop: S.sm }} />)
       : over || s.history.length ? <Btn kind="ghost" title={$t("app.screens.games16.Chess.new_game", "New game")} onPress={() => { setS(chessNew()); setSel(null); setParty(false); }} style={{ marginTop: S.sm }} /> : null}
+    <GameSound cues={[['move', s.history.length], ['hit', captured], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

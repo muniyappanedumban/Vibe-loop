@@ -13,6 +13,7 @@ import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
 import { Celebrate, Fx, useMotion } from '../../lib/motion';
 import { FindPlayer } from '../../components/FindPlayer';
+import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { useLiveGame } from '../../lib/useGameLink';
 import { VB_LIVE, vbNew, play, step, ballAt, canTouch, NET_Y, type VB, type Shot } from '../../lib/games16/volleyball';
@@ -104,6 +105,7 @@ export function GameVolleyball({ route, navigation }: any = {}) {
           (['bump', 'set', 'spike', 'tip'] as Shot[]).map(k => <Btn key={k} title={k[0].toUpperCase() + k.slice(1)} kind={mine ? 'prism' : 'ghost'} onPress={() => doShot(k)} />)}
       </View>
     </> : matchId ? null : <Btn title={$t("app.screens.games16.Volleyball.play_again", "Play again")} onPress={() => { const n = vbNew(Math.floor(Math.random() * 1e6)); cur.current = n; setS(n); }} style={{ marginTop: S.sm }} />}
+    <GameSound cues={[['hit', s.ball?.t0 ?? 0], ['point', s.score[0] + s.score[1]], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

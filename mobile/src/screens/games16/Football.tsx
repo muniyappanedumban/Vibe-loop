@@ -8,6 +8,7 @@ import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Circle, G, Line, Path, Ellipse, Defs, LinearGradient, RadialGradient, Stop, Text as SText } from 'react-native-svg';
 import { Screen, Btn } from '../../components/UI';
 import { FindPlayer } from '../../components/FindPlayer';
+import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
@@ -109,6 +110,7 @@ export function GameFootball({ route, navigation }: any = {}) {
     <Fx on={moShot} kind="slide" changesOnly trigger={s.kicks[0].length + s.kicks[1].length}><Fx on={moGoal} kind="pop" changesOnly trigger={goals(s.kicks[0]) + goals(s.kicks[1])}><Fx on={moSave} kind="wobble" changesOnly trigger={s.kicks[0].concat(s.kicks[1]).filter(k => k.result === 'saved').length}><Fx on={moWin && s.winner != null} kind="rise" changesOnly trigger={s.winner}><Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{s.winner != null ? `${names[s.winner]} wins the shoot-out!` : phase === 'aim' ? `${names[shooter]}: tap where to shoot` : phase === 'power' ? 'Now set the power' : ''}</Text></Fx></Fx></Fx></Fx>
     {phase === 'power' ? <Btn title={$t("app.screens.games16.Football.shoot_2", "Shoot!")} onPress={() => shoot(v)} style={{ marginTop: S.sm }} /> : null}
     {!matchId && s.winner != null ? <Btn kind="ghost" title={$t("app.screens.games16.Football.new_shoot_out", "New shoot-out")} onPress={() => { setS(shootoutNew()); setLast(null); setAim(null); setPhase('aim'); setParty(false); }} style={{ marginTop: S.sm }} /> : null}
+    <GameSound cues={[['hit', s.kicks[0].length + s.kicks[1].length], ['point', goals(s.kicks[0]) + goals(s.kicks[1])], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

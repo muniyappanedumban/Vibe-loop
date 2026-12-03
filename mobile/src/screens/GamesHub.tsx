@@ -13,6 +13,7 @@ import { gamesOn } from '../lib/games';
 import { tabAlias } from '../lib/tabs';
 import { mineNow, tookOne, tookRegistry } from '../lib/myGames';
 import { regModes, regRules } from '../lib/gameRegShape';
+import { gameSoundsOn, useMySounds } from '../components/GameSound';
 import { inChat } from '../lib/phoneGames';
 import { GAMES30, GROUP_NAMES, MODE_NAMES, type GameDef, type Group } from '../lib/gameCatalog';
 
@@ -23,6 +24,7 @@ export function GamesHub({ navigation }: any) {
   const moEnter = useMotion('both.r132_screen_gaming_section_enter');   // R132 (OFF until the admin)
   const on = useConfig(x => gamesOn(x.cfg.features)); const [reg, setReg] = useState<Reg[] | null>(null); const [group, setGroup] = useState<Group | 'all'>('all');
   const comps = useConfig(x => ['competitions', 'gamingPassport', 'gameRewards', 'internships'].some(k => (x.cfg.features as Record<string, unknown>)[k] === true));   // R78, OFF
+  const sounds = useConfig(x => gameSoundsOn(x.cfg.features)); const [mySounds, setMySounds] = useMySounds();
   const [rules, setRules] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { if (!online()) { setErr('Games need a connection.'); return; } call<Reg[]>('GET', '/games/registry').then(r => { const rows = (Array.isArray(r) ? r : (r as any)?.items ?? []).filter((g: any) => !g.hidden); tookRegistry(rows); setReg(rows.map((g: Reg) => mineNow(g, useConfig.getState().cfg.features as any))); setErr(null); }).catch(e => setErr(e?.message ?? 'Could not load games')); };
   useEffect(() => { if (on) load(); }, [on]);
@@ -38,6 +40,7 @@ export function GamesHub({ navigation }: any) {
       <Chip label={$t("app.screens.GamesHub.all", "All")} active={group === 'all'} onPress={() => setGroup('all')} />
       {(Object.keys(GROUP_NAMES) as Group[]).map(k => <Chip key={k} label={GROUP_NAMES[k]} active={group === k} onPress={() => setGroup(k)} />)}
     </View>
+    {sounds ? <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: S.md }}><Text style={[T.body, { flex: 1 }]}>{$t("app.screens.GamesHub.game_sounds", "Game sounds")}</Text><Toggle label={$t("app.screens.GamesHub.game_sounds", "Game sounds")} value={mySounds} onChange={setMySounds} /></View> : null}
     {reg && !list.length ? <Text style={T.small}>{$t("app.screens.GamesHub.no_games_are_on_right_now", "No games are on right now.")}</Text> : null}
     {list.map(g => <Card key={g.id} style={{ marginBottom: S.sm }}><View testID={`games-hub-${g.id}`}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>

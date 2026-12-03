@@ -8,6 +8,7 @@ import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Circle, G, Line, Path, Ellipse, Polygon, Defs, LinearGradient, RadialGradient, Stop, Text as SText } from 'react-native-svg';
 import { Screen, Btn } from '../../components/UI';
 import { FindPlayer } from '../../components/FindPlayer';
+import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
@@ -108,6 +109,7 @@ export function GameCricket({ route, navigation }: any = {}) {
     {!m.over ? <Btn title={phase === 'ball' ? 'Swing!' : phase === 'runup' ? 'Bowler running in…' : `Bowl · ball ${inn.balls + 1}`} disabled={phase === 'runup' || phase === 'shot' || (phase === 'ready' && !canBat)} onPress={phase === 'ball' ? swing : bowl} style={{ marginTop: S.sm }} />
       : matchId ? null : <Btn kind="ghost" title={$t("app.screens.games16.Cricket.new_match", "New match")} onPress={() => { setM(matchNew()); setShot(null); setParty(false); setPhase('ready'); }} style={{ marginTop: S.sm }} />}
     <Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{OVERS} {$t("app.screens.games16.Cricket.overs_2", "overs,")} {WICKETS} {$t("app.screens.games16.Cricket.wickets_each_timing_is_everything", "wickets each. Timing is everything.")}</Text>
+    <GameSound cues={[['hit', m.inn[0].runs + m.inn[1].runs], ['out', m.inn[0].wkts + m.inn[1].wkts], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

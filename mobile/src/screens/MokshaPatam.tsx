@@ -7,6 +7,7 @@ import { View, Text, Pressable, Animated, useWindowDimensions } from 'react-nati
 import Svg, { Rect, Text as SText, Path, Line, Circle, G, Defs, LinearGradient, Stop, Ellipse } from 'react-native-svg';
 import { Screen, Btn } from '../components/UI';
 import { FindPlayer } from '../components/FindPlayer';
+import { GameSound } from '../components/GameSound';
 import { PlayAgain } from '../components/PlayAgain';
 import { C, T, S } from '../theme/tokens';
 import { useConfig } from '../lib/config';
@@ -110,6 +111,7 @@ export function GameSnakes({ route, navigation }: any = {}) {
     </View>
     {msg ? <Text accessibilityRole="alert" style={[T.small, { textAlign: 'center', color: C.danger, marginTop: S.sm }]}>{msg}</Text> : null}
     {s.winner != null && !matchId ? <Btn kind="ghost" title={$t("app.screens.MokshaPatam.play_again", "Play again")} onPress={() => { setS(slNew(2)); setShown([0, 0]); setParty(false); }} style={{ marginTop: S.md }} /> : null}
+    <GameSound cues={[['dice', busy ? 1 : 0], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

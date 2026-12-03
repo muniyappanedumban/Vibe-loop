@@ -13,6 +13,7 @@ import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
 import { Celebrate, Fx, useMotion } from '../../lib/motion';
 import { FindPlayer } from '../../components/FindPlayer';
+import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { useLiveGame } from '../../lib/useGameLink';
 import { BAD_LIVE, badNew, hit, step, shuttle, reach, NET_Y, type Bad, type Shot } from '../../lib/games16/badminton';
@@ -98,6 +99,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
         {(['clear', 'drop', 'drive', 'smash'] as Shot[]).map(k => <Btn key={k} title={k[0].toUpperCase() + k.slice(1)} kind={canHit || (serving && (k === 'clear' || k === 'drop')) ? 'prism' : 'ghost'} onPress={() => shoot(k)} />)}
       </View>
     </> : matchId ? null : <Btn title={$t("app.screens.games16.Badminton.play_again", "Play again")} onPress={() => { const n = badNew(Math.floor(Math.random() * 1e6)); cur.current = n; setS(n); }} style={{ marginTop: S.sm }} />}
+    <GameSound cues={[['hit', s.sh?.t0 ?? 0], ['point', s.score[0] + s.score[1]], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

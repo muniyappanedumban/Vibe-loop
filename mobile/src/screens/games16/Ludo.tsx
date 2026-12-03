@@ -5,6 +5,7 @@ import { View, Text, Pressable, Animated, useWindowDimensions } from 'react-nati
 import Svg, { Rect, Circle, G, Path, Polygon, Text as SText, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Screen, Btn, Chip } from '../../components/UI';
 import { FindPlayer } from '../../components/FindPlayer';
+import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
@@ -94,6 +95,7 @@ export function GameLudo({ route, navigation }: any = {}) {
     {v && !over && ludoLast(v, nameOf) ? <Text style={[T.small, { textAlign: 'center', marginTop: S.sm }]}>{ludoLast(v, nameOf)}</Text> : null}
     {msg ? <Text accessibilityRole="alert" style={[T.small, { textAlign: 'center', color: C.danger, marginTop: S.sm }]}>{msg}</Text> : null}
     {s.winner != null && !matchId ? <Btn kind="ghost" title={$t("app.screens.games16.Ludo.play_again", "Play again")} onPress={() => restart(four)} style={{ marginTop: S.md }} /> : null}
+    <GameSound cues={[['dice', rolls], ['move', moves], ['hit', ev.cap], ['point', ev.home], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

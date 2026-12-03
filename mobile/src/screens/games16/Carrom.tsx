@@ -7,6 +7,7 @@ import { View, Text, Pressable, useWindowDimensions, PanResponder } from 'react-
 import Svg, { Rect, Circle, G, Line, Path, Defs, RadialGradient, LinearGradient, Stop } from 'react-native-svg';
 import { Screen, Btn, Chip } from '../../components/UI';
 import { FindPlayer } from '../../components/FindPlayer';
+import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
@@ -92,6 +93,7 @@ export function GameCarrom({ route, navigation }: any = {}) {
     </> : null}
     {msg ? <Text accessibilityRole="alert" style={[T.small, { textAlign: 'center', color: C.danger, marginTop: S.sm }]}>{msg}</Text> : null}
     {s.winner != null && !matchId ? <Btn kind="ghost" title={$t("app.screens.games16.Carrom.play_again", "Play again")} onPress={() => { setS(carromNew()); setParty(false); }} style={{ marginTop: S.md }} /> : null}
+    <GameSound cues={[['point', s.score[0] + s.score[1]], ['out', s.fouls[0] + s.fouls[1]], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }
