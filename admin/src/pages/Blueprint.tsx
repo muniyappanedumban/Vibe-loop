@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { BlueprintEditor } from './BlueprintEditor';
+import { readLayout, type Block } from '../blueprintEdit';
 
 type Layout = { id: string; screen: string; platform: 'hush' | 'glow'; version: number; status: string; spec: unknown; note: string;
   rolloutPct: number; rolloutUsers: string[]; publishAt: number | null; createdBy: string; publishedBy: string | null; at: number };
@@ -14,19 +15,18 @@ const SAMPLE = JSON.stringify({ sections: [
   { id: 'hello', component: 'banner', props: { title: 'Welcome', tone: 'brand', action: { type: 'navigate', screen: 'Explore' } } },
   { id: 'feed', component: 'feed', props: { source: 'forYou', pageSize: 20 } }] }, null, 2);
 
-type Section = { id: string; component: string; props?: Record<string, unknown>; visible?: boolean };
 /** EM-03-020 visual preview: a phone-sized outline of the draft, one block per section in order, before saving.
  *  It shows structure and text only (no images or remote data are loaded here). */
 function PhonePreview({ spec, platform }: { spec: string; platform: 'hush' | 'glow' }) {
-  let doc: { sections?: Section[]; title?: string; theme?: { background?: string } } = {};
-  try { doc = JSON.parse(spec); } catch { return <p className="small">Fix the JSON to see the preview.</p>; }
+  const layout = readLayout(spec, {}); if (!layout) return <p className="small">Fix the layout text to see the preview.</p>;
+  const doc = layout.doc as { title?: unknown; theme?: { background?: string } };
   const bg = /^#[0-9A-Fa-f]{6}$/.test(doc.theme?.background ?? '') ? doc.theme!.background! : platform === 'hush' ? '#F2F7F7' : '#FFFFFF';
-  const label = (x: Section) => { const p = x.props ?? {}; const t = p.title ?? p.body ?? p.text ?? p.label ?? p.source ?? p.handle ?? p.topic ?? '';
+  const label = (x: Block) => { const p = x.props ?? {}; const t = p.title ?? p.body ?? p.text ?? p.label ?? p.source ?? p.handle ?? p.topic ?? '';
     return typeof t === 'string' ? t.slice(0, 60) : ''; };
   return (
     <div aria-label="Phone preview" style={{ width: 240, minHeight: 420, border: '8px solid #222', borderRadius: 28, padding: 10, background: bg, overflow: 'hidden' }}>
-      {doc.title ? <div style={{ fontWeight: 700, marginBottom: 8 }}>{doc.title}</div> : null}
-      {(doc.sections ?? []).map(x => (
+      {typeof doc.title === 'string' && doc.title ? <div style={{ fontWeight: 700, marginBottom: 8 }}>{doc.title}</div> : null}
+      {layout.blocks.map(x => (
         <div key={x.id} style={{ opacity: x.visible === false ? 0.35 : 1, border: '1px dashed #999', borderRadius: 8, padding: 6, marginBottom: 6, fontSize: 12 }}>
           <b>{x.component}</b>{x.visible === false ? ' (hidden)' : ''}<div>{label(x)}</div>
         </div>))}
