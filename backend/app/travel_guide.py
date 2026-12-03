@@ -38,8 +38,7 @@ def _middle(db: Session, area: str) -> tuple[float, float] | None:
 @router.get("/travel/guide")
 def areas(side: T.Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     T._need(db, u, "travelGuide", side)
-    rows = db.execute(select(P.area, func.count()).where(P.kind != "area").group_by(P.area).order_by(P.area)).all()
-    return {"areas": [{"area": a, "places": n} for a, n in rows], "notes": notes_for(db, u, side, "")}
+    return {"areas": T.areas(db), "notes": notes_for(db, u, side, "")}
 
 @router.get("/travel/guide/area")
 def area(area: str = Query(min_length=2, max_length=60), part: str = Query("", max_length=20), q: str = Query("", max_length=60), after: int = Query(0, ge=0, le=5_000), side: T.Side = "glow",
@@ -66,7 +65,8 @@ def plan(db: Session, area: str, days: int, used: set[str], food: bool) -> list[
     """For each day up to three sights that lie near each other and, if food is open, a place to eat near the second and the last. Nothing twice."""
     mid = _middle(db, area)
     if not mid: return []
-    get = lambda kinds: [p for p in db.scalars(select(P).where(P.area == area, P.kind.in_(kinds)).limit(1_000)) if p.id not in used]
+    dy, dx = P.lat - mid[0], (P.lng - mid[1]) * 0.94
+    get = lambda kinds: [p for p in db.scalars(select(P).where(P.area == area, P.kind.in_(kinds)).order_by(dy * dy + dx * dx, P.id).limit(1_000)) if p.id not in used]
     sights, eat = get(T.KINDS["travelSights"]), get(T.KINDS["travelFood"]) if food else []
     def take(pool, at):
         if not pool: return None

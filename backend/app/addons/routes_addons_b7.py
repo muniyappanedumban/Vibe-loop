@@ -398,7 +398,8 @@ class TripPatch(BaseModel):
 @router.patch("/addons/b7/trips/{tid}")
 def trip_update(tid: str, b: TripPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t = _trip(db, u, tid); extra = {}
-    if b.op == "dates" or b.place or b.cost is not None or b.done is not None:
+    sent = b.model_fields_set
+    if b.op == "dates" or sent & {"place", "cost", "done"}:
         from .. import travel, trips
         travel._need(db, u, trips.KEY, "hush" if t.conv_id else "glow")
         if b.place:
@@ -406,7 +407,8 @@ def trip_update(tid: str, b: TripPatch, u: M.User = Depends(current_user), db: S
             if not p: raise HTTPException(404, "Place not found")
             extra["place"] = {"id": p.id, "name": p.name, "kind": p.kind, "lat": p.lat, "lng": p.lng}
             if b.op == "addItem" and not b.title.strip(): b.title = p.name[:100]
-        if b.cost is not None: extra["cost"] = b.cost
+        elif "place" in sent: extra["place"] = None      # taken off again
+        if "cost" in sent: extra["cost"] = b.cost
         if b.done is not None: extra["done"] = b.done
     days = [{**d, "items": [dict(i) for i in d.get("items") or []]} for d in (t.days or [])]
     day = next((d for d in days if d["id"] == b.dayId), None)
@@ -433,7 +435,6 @@ def trip_update(tid: str, b: TripPatch, u: M.User = Depends(current_user), db: S
         d, k = loc
         if b.op == "deleteItem": d["items"].pop(k)
         elif b.op == "editItem":      # only what was sent
-            sent = b.model_fields_set
             if "title" in sent and not b.title.strip(): raise HTTPException(400, "Give the stop a title")
             d["items"][k] = {**d["items"][k], **{f: getattr(b, f).strip() for f in ("time", "title", "note") if f in sent}, **extra}
         elif 0 <= k + b.dir < len(d["items"]): d["items"][k], d["items"][k + b.dir] = d["items"][k + b.dir], d["items"][k]

@@ -29,6 +29,7 @@ def test_stops_with_places_dates_and_costs(client, riya, on):
     assert i["title"] == "Sunset View" and i["cost"] == 250 and i["place"]["lat"] == 9.967
     i = client.patch(p, headers=riya, json={"op": "editItem", "itemId": i["id"], "done": True, "note": "Go early"}).json()["days"][0]["items"][0]
     assert (i["title"], i["note"], i["cost"], i["done"]) == ("Sunset View", "Go early", 250, True)
+    j = client.patch(p, headers=riya, json={"op": "editItem", "itemId": i["id"], "place": None, "cost": None}).json()["days"][0]["items"][0]; assert not j["place"] and j["cost"] is None and j["done"]
     assert client.patch(p, headers=riya, json={"op": "addItem", "dayId": d1, "place": "nope"}).status_code == 404
     assert client.patch(p, headers=riya, json={"op": "dates", "starts": None}).json()["starts"] is None
 
@@ -48,6 +49,11 @@ def test_only_friends_who_said_yes(client, riya, on):
     assert client.post(ppl, headers=f, json={"userId": "u5"}).status_code == 404                         # only the maker asks
     assert client.patch(f"/addons/b7/trips/{tid}", headers=f, json={"op": "addDay"}).status_code == 200 and client.delete(f"/addons/b7/trips/{tid}", headers=f).status_code == 403
     assert client.patch(f"/addons/b7/trips/{tid}", headers=g, json={"op": "addDay"}).status_code == 404
+    def asked():
+        with SessionLocal() as db: return db.query(M.Notice).filter(M.Notice.user_id == "u4", M.Notice.title.contains("asks you to join a trip")).count()
+    n = asked(); assert client.delete(f"{ppl}/u4", headers=riya).status_code == 200 and client.get(one, headers=f).status_code == 404
+    assert client.post(ppl, headers=riya, json={"userId": "u4"}).status_code == 200 and asked() == n      # asked again, told once
+    assert client.post(one + "/answer", headers=f, json={"yes": True}).status_code == 200
     with SessionLocal() as db: db.add(M.Edge(user_id="u4", target="usr_riya", kind="block")); db.commit()
     assert client.get(one, headers=f).status_code == 404 and tid not in str(client.get("/travel/trips", headers=riya).json()["asked"])
     with SessionLocal() as db: db.query(M.Edge).filter_by(user_id="u4", target="usr_riya", kind="block").delete(); db.commit()

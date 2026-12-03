@@ -42,9 +42,9 @@ export const spread = (lat: number, lng: number, items: { lat: number; lng: numb
   const p = items.map(i => ({ x: (i.lng - lng) * Math.cos(lat * Math.PI / 180), y: lat - i.lat })); const m = Math.max(1e-9, ...p.map(q => Math.hypot(q.x, q.y)));
   return p.map(q => ({ x: q.x / m, y: q.y / m })); };
 /** The stops of a day in order, as a route in Maps (its links hold 9 between the first and the last). */
-export const routeLink = (items: { place?: { lat: number; lng: number } }[]) => { const p = items.filter(i => i.place).map(i => `${i.place!.lat},${i.place!.lng}`); if (p.length < 2) return null;
+export const routeLink = (items: { place?: { lat: number; lng: number } | null }[]) => { const p = items.filter(i => i.place).map(i => `${i.place!.lat},${i.place!.lng}`); if (p.length < 2) return null;
   const mid = p.slice(1, -1).slice(0, 9); return `https://www.google.com/maps/dir/?api=1&origin=${p[0]}&destination=${p[p.length - 1]}${mid.length ? `&waypoints=${encodeURIComponent(mid.join('|'))}` : ''}`; };
-export const tripCost = (days: { items: { cost?: number }[] }[]) => days.reduce((n, d) => n + d.items.reduce((m, i) => m + (i.cost ?? 0), 0), 0);
+export const tripCost = (days: { items: { cost?: number | null }[] }[]) => days.reduce((n, d) => n + d.items.reduce((m, i) => m + (i.cost ?? 0), 0), 0);
 /** Day n (from 0) of a trip that starts on this date: "Sat 30 Jan". */
 export const tripDay = (starts: string | null | undefined, n: number) => { const d = starts ? new Date(`${starts}T00:00:00Z`) : null; if (!d || Number.isNaN(+d)) return '';
   d.setUTCDate(d.getUTCDate() + n); return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).replace(',', ''); };

@@ -210,6 +210,14 @@ def drop_save(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     db.delete(_own(db, sid, u)); db.commit(); return {"ok": True}
 
 
+_AREAS: dict = {"at": 0, "rows": []}
+def areas(db: Session) -> list[dict]:
+    """The areas and how many places each has. Only an import changes them: kept for a minute, and forgotten here at once after one."""
+    if M.now_ms() - _AREAS["at"] > 60_000:
+        rows = db.execute(select(TravelPlace.area, func.count()).where(TravelPlace.kind != "area").group_by(TravelPlace.area).order_by(TravelPlace.area)).all()
+        _AREAS.update(at=M.now_ms(), rows=[{"area": a, "places": n} for a, n in rows])
+    return _AREAS["rows"]
+
 # ---------- staff ----------
 @router.get("/admin/travel")
 def overview(a: M.User = Depends(READ), db: Session = Depends(get_db)):
@@ -267,13 +275,13 @@ def _load(db: Session, f: FileIn) -> int:
 @router.post("/admin/travel/places")
 def load(b: FileIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """A new file replaces the area's old one, whole."""
-    n = _load(db, b); audit(db, a.handle, "travel.places", f"{b.area}: {n}"); db.commit(); return overview(a, db)
+    n = _load(db, b); audit(db, a.handle, "travel.places", f"{b.area}: {n}"); db.commit(); _AREAS["at"] = 0; return overview(a, db)
 
 @router.post("/admin/travel/starter")
 def starter(a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    n = _load(db, FileIn(**json.loads(STARTER.read_text()))); audit(db, a.handle, "travel.places", f"Fort Kochi: {n}"); db.commit(); return overview(a, db)
+    n = _load(db, FileIn(**json.loads(STARTER.read_text()))); audit(db, a.handle, "travel.places", f"Fort Kochi: {n}"); db.commit(); _AREAS["at"] = 0; return overview(a, db)
 
 @router.delete("/admin/travel/places")
 def unload(area: str = Query(min_length=2, max_length=60), a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     n = db.execute(delete(TravelPlace).where(TravelPlace.area == area)).rowcount
-    audit(db, a.handle, "travel.places.remove", f"{area}: {n}"); db.commit(); return overview(a, db)
+    audit(db, a.handle, "travel.places.remove", f"{area}: {n}"); db.commit(); _AREAS["at"] = 0; return overview(a, db)

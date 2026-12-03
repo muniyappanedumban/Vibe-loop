@@ -8,16 +8,17 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M, travel as T
 from .addons.routes_addons_b7 import B7Trip, trip_json
 from .db import Base, get_db
-from .leaving import gone_for
+from .leaving import Blocked, gone_for
 from .security import current_user
 from .v2common import are_friends, blocked_between
 
 router = APIRouter(tags=["travel"])
+HERE = ("asked", "in")
 KEY, TRIPS, PEOPLE = "travelTrips", 50, 20
 
 
 class TripPerson(Base):
-    """A friend asked to a trip of one's own. asked | in | no (said no: not asked again)."""
+    """A friend asked to a trip of one's own. asked | in | out (left or taken out: can be asked again, without another notice) | no (said no: not asked again)."""
     __tablename__ = "travel_trip_people"
     trip_id: Mapped[str] = mapped_column(ForeignKey("b7_trips.id", ondelete="CASCADE"), primary_key=True); user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True)
     state: Mapped[str] = mapped_column(String(6), default="asked"); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
@@ -36,10 +37,10 @@ def own_trip(db: Session, u: M.User, t: B7Trip, change: bool):
     if change: T._need(db, u, KEY, "glow")
 
 def view(db: Session, u: M.User, t: B7Trip) -> dict:
-    rows = db.execute(select(TripPerson, M.User).join(M.User, M.User.id == TripPerson.user_id).where(TripPerson.trip_id == t.id, TripPerson.state != "no").order_by(TripPerson.at)).all()
+    rows = db.execute(select(TripPerson, M.User).join(M.User, M.User.id == TripPerson.user_id).where(TripPerson.trip_id == t.id, TripPerson.state.in_(HERE)).order_by(TripPerson.at)).all(); blocked = Blocked(db, u.id).among({x.id for _, x in rows})
     o = db.get(M.User, t.created_by)
     return trip_json(db, t, u.id) | {"createdBy": None if gone_for(u, o) else {"id": o.id, "name": o.name, "handle": o.handle}, "plus": T.may(db, u, KEY, "glow"),
-        "people": [{"id": x.id, "name": x.name, "state": p.state} for p, x in rows if not gone_for(u, x) and (p.state == "in" or t.created_by == u.id)]}
+        "people": [{"id": x.id, "name": x.name, "state": p.state} for p, x in rows if x.id not in blocked and not gone_for(u, x) and (p.state == "in" or t.created_by == u.id)]}
 
 
 class NewIn(BaseModel):
@@ -63,7 +64,7 @@ def most_days(db: Session, u: M.User) -> int:
 def trips(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """One's own and those one said yes to, and what one is asked. With the switch off only what is there already."""
     mine = list(db.scalars(select(B7Trip).where(B7Trip.created_by == u.id, B7Trip.conv_id == "").order_by(B7Trip.at.desc()).limit(TRIPS)))
-    rows = db.execute(select(TripPerson.state, B7Trip).join(B7Trip, B7Trip.id == TripPerson.trip_id).where(TripPerson.user_id == u.id, TripPerson.state != "no").order_by(TripPerson.at.desc()).limit(100)).all()
+    rows = db.execute(select(TripPerson.state, B7Trip).join(B7Trip, B7Trip.id == TripPerson.trip_id).where(TripPerson.user_id == u.id, TripPerson.state.in_(HERE)).order_by(TripPerson.at.desc()).limit(100)).all()
     if not mine and not rows: T._need(db, u, KEY, "glow")
     ppl = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({t.created_by for _, t in rows} or {""})))}
     rows = [(s, t) for s, t in rows if (o := ppl.get(t.created_by)) and not gone_for(u, o) and not blocked_between(db, u.id, o.id)]
@@ -113,10 +114,11 @@ def ask(tid: str, b: AskIn, u: M.User = Depends(current_user), db: Session = Dep
     T._need(db, u, KEY, "glow"); t = _held(db, tid, u.id, b.userId)
     if t.created_by != u.id: raise HTTPException(404, "Trip not found")
     f = db.get(M.User, b.userId); p = db.get(TripPerson, (tid, b.userId))
-    if p and p.state != "no": return view(db, u, t)
-    if p or b.userId == u.id or gone_for(u, f) or not are_friends(db, u.id, b.userId) or not T.may(db, f, KEY, "glow"): raise HTTPException(409, "This friend can't be asked")      # says nothing about their age or settings
-    if (db.scalar(select(func.count()).select_from(TripPerson).where(TripPerson.trip_id == tid, TripPerson.state != "no")) or 0) >= PEOPLE: raise HTTPException(409, f"A trip holds {PEOPLE} friends")
-    db.add(TripPerson(trip_id=tid, user_id=f.id)); db.add(M.Notice(user_id=f.id, kind="system", title=f"{u.name or u.handle} asks you to join a trip", body=t.title, route="Trips", params={}))
+    if p and p.state in HERE: return view(db, u, t)
+    if (p and p.state == "no") or b.userId == u.id or gone_for(u, f) or not are_friends(db, u.id, b.userId) or not T.may(db, f, KEY, "glow"): raise HTTPException(409, "This friend can't be asked")      # says nothing about their age or settings
+    if (db.scalar(select(func.count()).select_from(TripPerson).where(TripPerson.trip_id == tid, TripPerson.state.in_(HERE))) or 0) >= PEOPLE: raise HTTPException(409, f"A trip holds {PEOPLE} friends")
+    if p: p.state = "asked"      # one notice per friend and trip
+    else: db.add(TripPerson(trip_id=tid, user_id=f.id)); db.add(M.Notice(user_id=f.id, kind="system", title=f"{u.name or u.handle} asks you to join a trip", body=t.title, route="Trips", params={}))
     db.commit(); return view(db, u, t)
 
 class AnswerIn(BaseModel): yes: bool
@@ -126,7 +128,7 @@ def answer(tid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session
     """A no is always possible."""
     if b.yes: T._need(db, u, KEY, "glow")
     owner = db.scalar(select(B7Trip.created_by).where(B7Trip.id == tid)) or u.id; t = _held(db, tid, u.id, owner); p = db.get(TripPerson, (tid, u.id), populate_existing=True)
-    if not p or p.state != "asked" or (b.yes and (blocked_between(db, u.id, owner) or gone_for(u, db.get(M.User, owner)))): raise HTTPException(404, "Trip not found")
+    if not p or p.state != "asked" or (b.yes and (not are_friends(db, u.id, owner) or gone_for(u, db.get(M.User, owner)))): raise HTTPException(404, "Trip not found")
     p.state = "in" if b.yes else "no"
     if b.yes and not gone_for(db.get(M.User, owner), u): db.add(M.Notice(user_id=owner, kind="system", title=f"{u.name or u.handle} joins your trip", body=t.title, route="Trip", params={"id": t.id}))
     db.commit(); return {"ok": True}
@@ -135,5 +137,5 @@ def answer(tid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session
 def leave(tid: str, uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The maker takes somebody out, or a friend leaves: always possible. Who left or was taken out can be asked again; who said no can't."""
     t = _held(db, tid, u.id); p = db.get(TripPerson, (tid, uid), populate_existing=True)
-    if u.id not in (t.created_by, uid) or not p or p.state == "no": raise HTTPException(404, "Not on this trip")
-    db.delete(p); db.commit(); return {"ok": True}
+    if u.id not in (t.created_by, uid) or not p or p.state not in HERE: raise HTTPException(404, "Not on this trip")
+    p.state = "out"; db.commit(); return {"ok": True}

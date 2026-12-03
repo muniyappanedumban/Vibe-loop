@@ -11,7 +11,7 @@ import { call } from '../lib/api';
 import { Side, mapLink, routeLink, tripCost, tripDay, useTravelOn } from '../lib/travel';
 import { showIsoDate, toIsoDate } from '../lib/whenField';
 
-export type Stop = { id: string; time: string; title: string; note: string; cost?: number; done?: boolean; place?: { id: string; name: string; kind: string; lat: number; lng: number } };
+export type Stop = { id: string; time: string; title: string; note: string; cost?: number | null; done?: boolean; place?: { id: string; name: string; kind: string; lat: number; lng: number } | null };
 export type Trip = { id: string; mine: boolean; title: string; starts?: string | null; createdBy: { id: string; name: string; handle: string } | null; days: { id: string; label: string; items: Stop[] }[]; stops: number };
 type Person = { id: string; name: string; state: string };
 type Own = Trip & { plus: boolean; people: Person[] };
@@ -50,7 +50,7 @@ export function TripDays({ t, plus, people = 1, busy, patch, remove, fixed, side
           onPress={fixed ? undefined : () => setF(f?.id === it.id ? null : { dayId: dy.id, id: it.id, time: it.time, title: it.title, note: it.note, cost: it.cost ? String(it.cost) : '' })}
           right={fixed ? undefined : <View style={{ flexDirection: 'row' }}>
             {k > 0 ? <Arrow up on={() => patch({ op: 'moveItem', itemId: it.id, dir: -1 })} /> : null}{k < dy.items.length - 1 ? <Arrow on={() => patch({ op: 'moveItem', itemId: it.id, dir: 1 })} /> : null}</View>} />
-        {f?.id === it.id ? <>{form}{plus ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Chip icon="check" label={it.done ? 'Not there yet' : 'We were there'} active={!!it.done} onPress={() => patch({ op: 'editItem', itemId: it.id, done: !it.done })} />{it.place ? <Chip icon="compass" label={$t("app.screens.Travel.open_map", "Open map")} onPress={() => Linking.openURL(mapLink(it.place!.lat, it.place!.lng))} /> : null}</View> : null}</> : null}
+        {f?.id === it.id ? <>{form}{plus ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Chip icon="check" label={it.done ? 'Not there yet' : 'We were there'} active={!!it.done} onPress={() => patch({ op: 'editItem', itemId: it.id, done: !it.done })} />{it.place ? <Chip icon="compass" label={$t("app.screens.Travel.open_map", "Open map")} onPress={() => Linking.openURL(mapLink(it.place!.lat, it.place!.lng))} /> : null}{it.place ? <Chip icon="close" label={$t("app.screens.Trips.take_the_place_off", "Take the place off")} onPress={() => patch({ op: 'editItem', itemId: it.id, place: null })} /> : null}</View> : null}</> : null}
       </View>)}
       {way ? <Btn small kind="ghost" icon="compass" title={$t("app.screens.Trips.route_in_maps", "Route in Maps")} onPress={() => Linking.openURL(way)} /> : null}
       {f && !f.id && f.dayId === dy.id ? form : null}
