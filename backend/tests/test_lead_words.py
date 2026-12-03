@@ -28,6 +28,7 @@ def test_writing_it_differently_does_not_help(text): assert LW.look(text) == ("b
 Q = lambda label, **k: {"id": "x", "label": label, **k}  # noqa: E731
 
 
+@pytest.mark.usefixtures("dated")   # lead forms are for adults
 def test_a_form_that_asks_is_refused_on_create_and_edit_only_while_switched_on(client, admin, riya):
     on(client, admin); bad = {**FORM, "questions": [Q("Aadhaar number")]}; ok = {**FORM, "questions": [Q("How many guests?")]}
     old = client.post("/lead-forms", headers=riya, json=bad); assert old.status_code == 200, old.text      # OFF = as before

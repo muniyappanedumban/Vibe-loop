@@ -6,6 +6,9 @@ from tests.conftest import login
 from tests.test_ads_auction import setup, advertiser, campaign, fake_provider  # noqa: F401
 
 
+pytestmark = pytest.mark.usefixtures("dated")   # advertisers are adults; the seed's people have no date
+
+
 @pytest.fixture(autouse=True)
 def empty():
     with D._lock: D._buf.clear()
@@ -21,8 +24,8 @@ def test_off_counts_nothing_then_won_and_outranked_and_never_the_preview(client,
     hi = campaign(client, admin, riya, bid={"bidType": "cpm", "maxBid": 50000}); lo = campaign(client, admin, bob, bid={"bidType": "cpm", "maxBid": 20000})
     viewer = login(client, "u5@demo.vibeloop.app")
     client.get("/ads/slot?place=feed", headers=viewer); assert not D._buf and client.get(f"/business/campaigns/{hi['id']}/delivery", headers=riya).status_code == 404
-    base = client.get("/admin/config/base", headers=admin); f = (base.json().get("features") or {}) if base.status_code == 200 else {}
-    assert client.put("/admin/config/base", headers=admin, json={"features": {**f, "adsDelivery": True}}).status_code == 200
+    base = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}      # kept: a save replaces the whole layer
+    assert client.put("/admin/config/base", headers=admin, json={**base, "features": {**(base.get("features") or {}), "adsDelivery": True}}).status_code == 200
     client.get("/admin/ads/auction/preview?userId=u5&place=feed", headers=admin); assert not D._buf
     assert client.get("/ads/slot?place=feed", headers=viewer).json()["ad"]["campaignId"] == hi["id"]
     assert flush() == 2 and flush() == 0
