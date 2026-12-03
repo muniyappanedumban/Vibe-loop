@@ -34,9 +34,12 @@ def put_key(b: KeyIn, u: M.User = Depends(current_user), db: Session = Depends(g
             from .security import audit; audit(db, u.handle, "e2ee.key_replaced", b.deviceId)
         k.public_key, k.at = b.publicKey, M.now_ms()
     else:
+        for old in db.scalars(select(M.DeviceKey).where(M.DeviceKey.user_id == u.id, M.DeviceKey.public_key == b.publicKey)): db.delete(old)      # the same phone under its earlier name ("android-…", shared by all of a person's Android phones)
+        db.flush()
         from .user_app import setting
         mx = int(setting(db, "limits.maxDevices", u) or MAX_DEVICES)   # R96: admin value (default 5)
-        if db.scalar(select(func.count()).select_from(M.DeviceKey).where(M.DeviceKey.user_id == u.id)) >= mx: raise HTTPException(409, f"At most {mx} devices — remove one first")
+        from .e2ee_ready import make_room
+        if not make_room(db, u.id, mx): raise HTTPException(409, f"At most {mx} devices — remove one first")
         db.add(M.DeviceKey(user_id=u.id, device_id=b.deviceId, public_key=b.publicKey))
     db.commit(); return {"ok": True, "deviceId": b.deviceId}
 
@@ -67,7 +70,7 @@ def admin_e2ee(a: M.User = Depends(perm("security")), db: Session = Depends(get_
     return {"usersWithKeys": users, "devices": db.scalar(select(func.count()).select_from(M.DeviceKey)) or 0, "e2eeConvs": convs,
             "encryptedMessages": db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.enc.is_not(None))) or 0,
             "note": "Staff (and the database) see only ciphertext for encrypted messages (not for a whole chat): no text, no search, no moderation of content. Metadata — who talked to whom, when, sizes — is still visible. "
-                    "Scope today: NaCl box per message to each device key, no forward secrecy yet; Signal-style double ratchet is the future path. "
+                    "A chat is only encrypted while every phone and browser of both people has a key; e2eeConvs counts all where both have at least one. Scope today: NaCl box per message to each device key, no forward secrecy yet; Signal-style double ratchet is the future path. "
                     "A legacy device key that is replaced is audited (e2ee.key_replaced) but chat partners are not told; Sealed (/e2ee, key-change warnings) is the real E2EE."}
 
 # ---------- Blink (spark) viewers + replies ----------

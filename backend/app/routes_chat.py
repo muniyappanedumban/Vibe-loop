@@ -9,6 +9,7 @@ from .db import get_db
 from . import models as M
 from .security import current_user, audit
 from .ratelimit import write_limit
+from .e2ee_ready import check as check_boxes, pair_ready, ready as e2ee_ready
 from .chat_due import MAX_WAITING, hold, not_sent, shown_at, shown_send_at, waiting_count
 from .v2common import user_json, are_friends, blocked_between, can_message, chat_notice, prof, DAY
 
@@ -166,7 +167,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     unread = pre["unread"].get(c.id, 0) if pre is not None else unread_count(db, c, me)
     from .trust import add_seals      # R123: a list's seals come with prefetch_convs, in one lookup
     seals_on = (lambda ms: add_seals(db, ms, "hush")) if pre is None else (lambda ms: [{**m, "seals": pre["seals"][m["id"]]} if m["id"] in pre["seals"] else m for m in ms])
-    e2ee = (not c.group and len(c.members) == 2 and all(m in pre["keys"] for m in c.members)) if pre is not None else conv_e2ee(db, c)
+    e2ee = (not c.group and pair_ready(c.members, pre["keys"])) if pre is not None else conv_e2ee(db, c)
     return {"id": c.id, "title": title, "group": c.group, "members": seals_on([user_json(x) for x in others]), "folder": st.get("folder"), "wallpaper": st.get("wallpaper"), "wallpaperUrl": _wall_url(st.get("wallpaper")),
             "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "module": getattr(c, "module", None) or "hush", "fadeSec": c.fade_sec, "privacy": __import__("app.chat_privacy", fromlist=["status"]).status(db, c, me), "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
@@ -190,13 +191,12 @@ def prefetch_convs(db: Session, convs: list, me: M.User) -> dict:
              .where(M.ChatMsg.sender != me.id, M.ChatMsg.at > lr.c.lr, M.ChatMsg.deleted == False, live_filter(now)).group_by(M.ChatMsg.conv_id))  # noqa: E712
         unread = dict(db.execute(q).all())
     pair_members = {i for c in convs if not c.group and len(c.members) == 2 for i in c.members}
-    keys = set(db.scalars(select(M.DeviceKey.user_id).where(M.DeviceKey.user_id.in_(pair_members)).distinct())) if pair_members else set()
+    keys = e2ee_ready(db, pair_members)
     from .trust import seals_for
     return {"users": users, "last": last, "unread": unread, "keys": keys, "seals": seals_for(db, member_ids - {me.id}, "hush")}
 
 def conv_e2ee(db: Session, c: M.Conv) -> bool:
-    if c.group or len(c.members) != 2: return False
-    return db.scalar(select(func.count(func.distinct(M.DeviceKey.user_id))).where(M.DeviceKey.user_id.in_(c.members))) == 2
+    return not c.group and pair_ready(c.members, e2ee_ready(db, set(c.members)))
 
 def pair_key(a: str, b: str) -> str: return "|".join(sorted((a, b)))
 
@@ -538,7 +538,8 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     if b.enc:
         if not feature(db, u, "e2ee"): raise HTTPException(403, "Not enabled")
         if kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Encrypted messages carry only enc (kind text)")
-        if not conv_e2ee(db, c): raise HTTPException(409, "Both people need to publish keys before sending encrypted messages")
+        if c.group: raise HTTPException(409, "Group chats can't be encrypted yet")
+        check_boxes(c.members, u.id, e2ee_ready(db, set(c.members)), b.enc)
         enc = b.enc.model_dump(exclude_none=True); extra_kw["enc"] = enc
     if b.sealed:
         if not feature(db, u, "sealed"): raise HTTPException(403, "Sealed encryption is turned off")

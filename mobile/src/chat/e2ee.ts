@@ -5,7 +5,7 @@ import nacl from 'tweetnacl';
 import { encodeBase64, decodeBase64, encodeUTF8, decodeUTF8 } from 'tweetnacl-util';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { call, useSession } from '../lib/api';
+import { call, loadDeviceId, useSession } from '../lib/api';
 import { feature } from '../lib/config';
 import { asker, KEY_CHANGED, OWN_NEW } from './sealGate';
 import { pinDiff } from './keyPins';
@@ -17,10 +17,14 @@ const dir = new Map<string, { keys: string[]; at: number }>();
 let mine: nacl.BoxKeyPair | null = null;   // the ACTIVE account's: emptied before another one is active, or its messages would be sealed with this key
 onLeave(() => { mine = null; dir.clear(); });
 const still = (s: ReturnType<typeof scope>) => { if (!same(s)) throw new Error('You switched accounts'); };
-const deviceId = () => `${Platform.OS}-${useSession.getState().activeId}`;
 /** v1: one box to one device (legacy). v2: one box per recipient device key (peer's devices + the sender's own). */
 export type Enc = { v: number; nonce: string; box?: string; boxes?: Record<string, string>; senderKey: string };
 
+/** Under this phone's own id, the one its sign-in has: the server encrypts a chat only when every signed-in device has a key here (backend e2ee_ready.py). Tried again if it fails. */
+async function publish(at: ReturnType<typeof scope>, publicKey: string, tries = 0): Promise<void> {
+  const deviceId = await loadDeviceId(); if (!same(at)) return;
+  try { await call('PUT', '/keys', { publicKey, deviceId }); } catch { if (tries < 5) setTimeout(() => { publish(at, publicKey, tries + 1); }, 15_000 * 2 ** tries); }
+}
 /** Create (once) and publish this device's public key. */
 export async function ensureKeys() {
   const id = useSession.getState().activeId; if (!id || !feature('e2ee')) return null;
@@ -29,7 +33,7 @@ export async function ensureKeys() {
   else { pair = nacl.box.keyPair(); await store.set(KEY(id), JSON.stringify({ pk: encodeBase64(pair.publicKey), sk: encodeBase64(pair.secretKey) })); }
   if (!same(at)) return null;
   mine = pair;
-  call('PUT', '/keys', { publicKey: encodeBase64(mine.publicKey), deviceId: deviceId() }).catch(() => {});
+  publish(at, encodeBase64(pair.publicKey)).catch(() => {});
   return encodeBase64(mine.publicKey);
 }
 
@@ -73,7 +77,7 @@ export async function encryptFor(userId: string, text: string): Promise<{ enc: E
   still(at); await store.set(place, JSON.stringify([...new Set([...(known ?? []), ...diff.fresh])]));
   const myPk = encodeBase64(mine.publicKey); let own: string[] = [];
   if (me) {   // my other devices: a new one is asked about too, or a key added to my account could read along
-    const had = await agreed(me), spot = AGREED(me); still(at); try { own = (await deviceKeys(me)).keys.filter(k => k !== myPk); } catch {}
+    const had = await agreed(me), spot = AGREED(me); still(at); try { own = (await deviceKeys(me, true)).keys.filter(k => k !== myPk); } catch {}
     still(at); const d = pinDiff(had ?? [], own);
     if (own.length && (!had || d.changed) && !(await asker.ask(OWN_NEW, 'New device'))) throw new Error('Not sent. A new device was added to your account.');
     still(at); if (!had || d.fresh.length || !had.includes(myPk)) await store.set(spot, JSON.stringify([...new Set([...(had ?? []), myPk, ...own])]));
