@@ -247,6 +247,30 @@ def on_topup_paid(db: Session, o: M.Order) -> bool:
         if a: db.add(M.Notice(user_id=a.owner_id, kind="business", title="Ad wallet topped up", body=f"₹{o.amount / 100:g} added", route="Business"))
     return True
 
+def _topup_back(db: Session, o: M.Order, rid: str, want: int, unused_only: bool = False) -> None:
+    """Of this top-up, `want` paise are out of the ad wallet because of this refund or lost dispute. Calling it again changes nothing. Order first, then advertiser."""
+    db.get(A.Advertiser, o.ref_id, with_for_update=True); db.flush()
+    rows = list(db.scalars(select(A.AdWalletEntry.amount).where(A.AdWalletEntry.order_id == o.id, A.AdWalletEntry.kind == "topup_back", A.AdWalletEntry.note == f"refund {rid}")))
+    more = want + sum(rows)
+    if unused_only and more > (left := max(0, wallet(db, o.ref_id))): raise HTTPException(409, f"Only unused ad money can be refunded: ₹{left / 100:g} is left in the ad wallet")
+    if more: wallet_add(db, o.ref_id, "topup_back", -more, idem=f"topupback:{rid}:{len(rows)}", order_id=o.id, note=f"refund {rid}")
+
+def topup_refund(db: Session, o: M.Order | None, r, live: bool, ask: bool = False) -> None:
+    """Asked for: the money leaves the ad wallet at once, so it can't be spent while it goes back. Failed: it returns."""
+    if o and o.kind == "ad_topup": _topup_back(db, o, r.id, r.amount if live else 0, unused_only=ask)
+
+def topup_returned(db: Session, o: M.Order, rid: str, amount: int) -> None:
+    """The money did go back (refund or lost dispute): wallet and books follow, together never for more than the top-up. Spent already: the wallet goes below zero and nothing more runs."""
+    from . import journal, models_recon as R
+    from .pay_orders import alert
+    gone = int(db.scalar(select(func.coalesce(func.sum(R.Refund.amount), 0)).where(R.Refund.order_id == o.id, R.Refund.status == "processed", R.Refund.id != rid)) or 0) \
+        - int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.order_id == o.id, A.AdWalletEntry.kind == "topup_back", A.AdWalletEntry.note.like("refund cb\\_%", escape="\\"),
+                                                                                         A.AdWalletEntry.note != f"refund {rid}")) or 0)
+    n = max(0, min(amount, o.amount - gone))
+    if amount > n: alert(db, o, f"{amount - n} paise of {rid} went back beyond the top-up ({o.amount}); they are not in the books. Decide with the accountant")
+    _topup_back(db, o, rid, n)
+    if n: journal.post(db, "refund", [("gateway_clearing", None, -n), ("advertiser_wallet", o.ref_id, n)], idem=f"refund:{rid}", ref=rid, memo=f"ad wallet top-up {o.id}", currency=o.currency, test_mode=o.test_mode)
+
 class CampaignIn(BaseModel):
     name: str = Field(default="", max_length=120)   # R61: optional; an empty name is given one (validate_campaign)
     type: Literal["sponsored_post", "profile_promotion"] = "sponsored_post"
