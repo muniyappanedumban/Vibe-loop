@@ -16,7 +16,7 @@ export const Notes = ({ notes }: { notes: TravelNote[] }) => <>{notes.map(n => <
 
 type Page = { area: string; about: { text: string; url: string } | null; parts: { key: string; title: string; places: number }[]; items: TravelItem[]; next: number | null; notes: TravelNote[] };
 export function TravelGuide({ navigation, route }: any) {
-  const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const [area, setArea] = useState<string>(route?.params?.area ?? '');
+  const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const area: string = route?.params?.area ?? '';
   const [all, setAll] = useState<{ areas: { area: string; places: number }[]; notes: TravelNote[] } | null>(null); const [d, setD] = useState<Page | null>(null); const [err, setErr] = useState<string | null>(null);
   const [part, setPart] = useState(''); const [q, setQ] = useState(''); const [now, setNow] = useState(false); const [cmp, setCmp] = useState<TravelItem[]>([]); const [busy, setBusy] = useState(false); const { toast, show } = useToast(); const asked = useRef(0);
   const path = (after: number) => `/travel/guide/area?side=${side}&area=${encodeURIComponent(area)}&part=${part}&q=${encodeURIComponent(q.trim())}&after=${after}`;
@@ -25,8 +25,8 @@ export function TravelGuide({ navigation, route }: any) {
   useEffect(() => { const h = setTimeout(load, q ? 300 : 0); return () => clearTimeout(h); }, [area, part, q]);
   const more = () => { const n = asked.current; setBusy(true); call<Page>('GET', path(d!.next!)).then(r => { if (n === asked.current) setD(x => ({ ...r, items: [...x!.items, ...r.items] })); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   if (!area) return <Screen><Header title={$t("app.screens.TravelGuide.area_guide", "Area guide")} sub={$t("app.screens.TravelGuide.choose_an_area", "Choose an area.")} />
-    <LoadState loading={!all && !err} err={err} onRetry={load} empty={all && !all.areas.length ? 'No area is loaded yet.' : null} />{all ? <Notes notes={all.notes} /> : null}
-    {all?.areas.length ? <Card>{all.areas.map(a => <Row key={a.area} icon="pin" title={a.area} sub={`${a.places} places`} onPress={() => setArea(a.area)} />)}</Card> : null}</Screen>;
+    <LoadState loading={!all && !err} err={err} onRetry={load} empty={all && !all.areas.length ? $t("app.screens.TravelGuide.no_area_is_loaded_yet", "No area is loaded yet.") : null} />{all ? <Notes notes={all.notes} /> : null}
+    {all?.areas.length ? <Card>{all.areas.map(a => <Row key={a.area} icon="pin" title={a.area} sub={`${a.places} places`} onPress={() => navigation.push('TravelGuide', { area: a.area, side })} />)}</Card> : null}</Screen>;
   const at = new Date(); const items = (d?.items ?? []).filter(i => !now || isOpen(i.hours, at)); const picked = (i: TravelItem) => cmp.some(x => x.id === i.id);
   return <View style={{ flex: 1 }}><Screen>
     <Header title={area} sub={$t("app.screens.TravelGuide.nearest_to_the_middle_first", "Nearest to the middle first")} />
@@ -39,7 +39,7 @@ export function TravelGuide({ navigation, route }: any) {
       {cmp.length ? <Section title={$t("app.screens.TravelGuide.compare", "Compare")}><Card>{cmp.map(i => <Row key={i.id} icon={ICON.travelStays} title={i.name} sub={[word(i.kind), far(i.km), i.phone ? 'phone' : '', i.site ? 'website' : ''].filter(Boolean).join(', ')} right={<Btn small kind="ghost" title={$t("app.screens.Travel.remove", "Remove")} onPress={() => setCmp(cmp.filter(x => x.id !== i.id))} />} />)}
         <Text style={T.small}>{$t("app.screens.TravelGuide.ask_them_for_price_and_free_rooms", "Ask them for the price and free rooms.")}</Text></Card></Section> : null}
       {items.length ? <Card style={{ marginTop: S.md }}>{items.map((i, n) => { const k = d.parts.find(p => p.key === part)?.key ?? partOf(i.kind); return <Item key={i.id} i={i} icon={ICON[k]} tint={TINT[k]} last={n === items.length - 1}
-        extra={k === 'travelStays' ? <Chip label={picked(i) ? 'In the comparison' : 'Compare'} active={picked(i)} onPress={() => setCmp(picked(i) ? cmp.filter(x => x.id !== i.id) : [...cmp, i].slice(-4))} /> : undefined} />; })}</Card> : <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.TravelGuide.nothing_found_here", "Nothing found here.")}</Text>}
+        extra={k === 'travelStays' ? <Chip label={picked(i) ? $t("app.screens.TravelGuide.in_the_comparison", "In the comparison") : $t("app.screens.TravelGuide.compare", "Compare")} active={picked(i)} onPress={() => setCmp(picked(i) ? cmp.filter(x => x.id !== i.id) : [...cmp, i].slice(-4))} /> : undefined} />; })}</Card> : <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.TravelGuide.nothing_found_here", "Nothing found here.")}</Text>}
       {d.next != null ? <Btn small kind="ghost" title={$t("app.screens.TravelGuide.show_more", "Show more")} disabled={busy} onPress={more} style={{ marginTop: S.md }} /> : null}
       <TextLink on={() => openLinkSafely('https://www.openstreetmap.org/copyright')} style={[T.small, { marginTop: S.lg }]}>{"\u00a9"} OpenStreetMap contributors</TextLink></> : null}
   </Screen>{toast}</View>;
