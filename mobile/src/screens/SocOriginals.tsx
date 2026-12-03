@@ -6,6 +6,7 @@ import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Row, Toggle, useToast } from '../components/UI';
 import { call } from '../lib/api';
+import { stateName } from '../lib/india';
 
 const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet.' : e?.message ?? 'Something went wrong');
 
@@ -70,5 +71,22 @@ export function Fame({ navigation }: any) {
         {d.post ? <Btn small title={$t("app.screens.SocOriginals.see_their_drop", "See their Drop")} onPress={() => navigation.navigate('PostDetail', { id: d.post })} /> : null}
         <Btn small kind="ghost" title={$t("app.screens.SocOriginals.send_a_cheer", "Send a cheer")} onPress={() => navigation.navigate('Cheers', { userId: d.creator.id, name: d.creator.name })} />
       </View></Card> : <Card><Text style={T.small}>{$t("app.screens.SocOriginals.no_emerging_creators_right_now_check_bac", "No emerging creators right now — check back soon.")}</Text></Card>) : null}
+    <LocalTalent navigation={navigation} />
   </Screen></View>);
+}
+
+/** Emerging creators of your own state. Only people who asked to be shown. */
+function LocalTalent({ navigation }: any) {
+  const { toast, show } = useToast(); const [d, setD] = useState<{ state: string | null; on: boolean; canJoin: boolean; creators: { id: string; handle: string; name: string; post: string }[] } | null>(null);
+  const load = () => call<any>('GET', '/fame/local').then(setD).catch(() => setD(null));
+  useEffect(() => { load(); }, []);
+  if (!d?.state) return null;
+  const set = (on: boolean) => call('PUT', '/fame/local', { on }).catch(e => show(off(e), 'err')).then(load);
+  return (<><Card style={{ marginTop: 12 }}>
+    <Text style={T.h3}>{$t("app.screens.SocOriginals.local_talent", "Local Talent")} · {stateName(d.state) ?? d.state}</Text>
+    {d.creators.length ? d.creators.map(c => <Row key={c.id} icon="star" title={c.name} sub={c.handle} onPress={() => navigation.navigate('PostDetail', { id: c.post })} />)
+      : <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.SocOriginals.no_local_creators", "No creators from your state yet.")}</Text>}
+    {d.canJoin || d.on ? <Row icon="pin" title={$t("app.screens.SocOriginals.show_me_here", "Show me here")} sub={$t("app.screens.SocOriginals.show_me_here_sub", "Everyone can find out that you live in this state")}
+      right={<Toggle value={d.on} onChange={set} label={$t("app.screens.SocOriginals.show_me_here", "Show me here")} />} /> : null}
+  </Card>{toast}</>);
 }

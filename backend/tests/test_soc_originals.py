@@ -41,3 +41,29 @@ def test_soc_originals(client, riya, admin, monkeypatch):
     # 60-Second Fame: someone with a recent public Drop and < 1000 followers
     fm = client.get("/fame", headers=fan).json()
     assert fm["creator"] is not None and fm["endsAt"] > 0
+
+
+def test_local_talent(client, riya, monkeypatch):
+    """150 list #80: only who asked, only in their own state, and gone again when they say so."""
+    from app import models as M
+    from app.db import SessionLocal
+    fan = login(client, "fan2@demo.vibeloop.app"); assert client.get("/fame/local", headers=riya).status_code == 404
+    monkeypatch.setitem(BASE["features"], "socOriginals", True)
+    rid, fid = (client.get("/me", headers=h).json()["id"] for h in (riya, fan))
+    def live(i, st):
+        with SessionLocal() as db: db.get(M.User, i).state = st; db.commit()
+    live(rid, ""); assert client.put("/fame/local", headers=riya, json={"on": True}).status_code == 409
+    live(rid, "TN"); live(fid, "TN"); client.post("/posts", headers=riya, json={"kind": "thought", "text": "kolam of the day"})
+    seen = lambda: rid in [c["id"] for c in client.get("/fame/local", headers=fan).json()["creators"]]  # noqa: E731
+    assert not seen()                                             # never without asking
+    assert client.put("/fame/local", headers=riya, json={"on": "yes"}).status_code == 422
+    assert client.put("/fame/local", headers=riya, json={"on": True}).json() == {"on": True} and seen()
+    def born(d):
+        with SessionLocal() as db: x = db.get(M.User, rid); old = (x.profile or {}).get("birthDate"); x.profile = {**(x.profile or {}), "birthDate": d}; db.commit(); return old
+    date = born(None); assert not seen() and client.put("/fame/local", headers=riya, json={"on": True}).status_code == 403; born(date); assert seen()      # an unknown age is never shown
+    live(fid, "KA"); assert not seen()
+    live(rid, "KA"); assert not seen()                            # moved: the old state's list no longer shows them, the new one not until they ask
+    live(fid, "TN"); assert not seen()
+    client.put("/fame/local", headers=riya, json={"on": False}); live(rid, "TN"); assert not seen()      # off takes every state's entry away
+    monkeypatch.setitem(BASE["features"], "socOriginals", False)
+    assert [client.put("/fame/local", headers=riya, json={"on": x}).status_code for x in (False, True)] == [200, 404]
