@@ -97,11 +97,11 @@ def advance(db: Session, s: M.Subscription, now: int | None = None) -> M.Subscri
     if s.status == "active" and is_trial(s) and now >= s.renews_at:
         # a free trial simply ends: no charge, no grace, no automatic paid plan
         s.status = "expired"; event(db, s, "trial_ended", "free trial ended — nothing was charged")
-        notify(db, s, "Your free trial has ended", "Nothing was charged. Pick a plan any time to continue."); db.flush(); return s
+        notify(db, s, "plan.trial"); db.flush(); return s
     if s.status == "active":
         if now >= s.renews_at:
             if lc.cancel_at_period_end:
-                s.status = "expired"; event(db, s, "expired", "cancelled at period end"); notify(db, s, "Your subscription has ended")
+                s.status = "expired"; event(db, s, "expired", "cancelled at period end"); notify(db, s, "plan.closed")
             else:
                 s.status = "past_due"; lc.grace_until = s.renews_at + cfg["graceDays"] * DAY; lc.failed_renewals += 1
                 event(db, s, "past_due", f"renewal not paid; grace until {fmt(lc.grace_until)}")
@@ -367,12 +367,12 @@ def admin_action(sid: str, b: AdminActIn, a: M.User = Depends(FIN), db: Session 
     lc = life(db, s)
     if b.action == "cancel_now":
         if s.status in ("expired", "cancelled"): raise HTTPException(409, f"Already {s.status}")
-        s.status = "cancelled"; notify(db, s, "Your subscription was cancelled", b.reason)
+        s.status = "cancelled"; notify(db, s, "plan.cancelled", reason=b.reason)
     elif b.action == "extend":
         if b.days < 1: raise HTTPException(400, "days must be at least 1")
         base = max(s.renews_at, M.now_ms()) if s.status in ("expired", "past_due") else s.renews_at
         s.renews_at = base + b.days * DAY; s.status = "active"; lc.grace_until = None
-        notify(db, s, f"Your plan was extended by {b.days} days", b.reason)
+        notify(db, s, "plan.extended", days=b.days, reason=b.reason)
     else:
         if s.status not in ("expired", "cancelled"): raise HTTPException(409, "Only ended subscriptions can be reactivated")
         if s.renews_at <= M.now_ms(): raise HTTPException(409, "Period already over — extend instead")
