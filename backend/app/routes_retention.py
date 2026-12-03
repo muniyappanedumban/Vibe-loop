@@ -26,7 +26,7 @@ DEFAULTS = {"readNoticesDays": 0, "searchHistoryDays": 0, "scheduled": False, "d
             "safetyAlertsDays": 0}      # no confirmed period: a lawyer gives it, before features.safetyRules or safetyWords goes ON
 MODULE_KEYS = {  # key → (label, module, a route that exists once the module is live)
     "leadFormsDays": ("Lead form responses (after the form closes)", "Lead forms (#269)", "GET /lead-forms"),
-    "tempGroupsDays": ("Messages of wrapped-up groups (the app tells people the history stays readable)", "Temporary groups (#302)", "POST /conv/{cid}/close"),
+    "tempGroupsDays": ("Messages of wrapped-up groups (older apps tell people they stay readable)", "Temporary groups (#302)", "POST /conv/{cid}/close"),
     "cvAfterJobCloseDays": ("CVs / applications (after the job closes)", "Hiring (#396)", "GET /admin/hiring/jobs"),
     "meetingRecordsDays": ("Meeting records", "Meetings (#396)", "GET /admin/hiring/jobs"),
 }
