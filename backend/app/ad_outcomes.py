@@ -81,14 +81,14 @@ def _gate(db: Session) -> None:
     if not on(db): raise HTTPException(404, "Not available")
 
 @router.get("/business/campaigns/{cid}/billing-events")
-def list_events(cid: str, after: int | None = Query(None, ge=0), limit: int = Query(50, ge=1, le=200), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def list_events(cid: str, after: str | None = Query(None, max_length=80), limit: int = Query(50, ge=1, le=200), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db)
     from .routes_advertisers import owned_campaign
     _, c = owned_campaign(db, u, cid)
     q = select(AdBillingEvent).where(AdBillingEvent.campaign_id == c.id)
-    if after is not None: q = q.where(AdBillingEvent.at > after)
-    rows = db.scalars(q.order_by(AdBillingEvent.at, AdBillingEvent.id).limit(limit)).all()
-    return {"items": [ev_json(e) for e in rows], "next": rows[-1].at if len(rows) == limit else None}
+    from .paging import oldest
+    rows, nxt = oldest(db, q, AdBillingEvent.at, AdBillingEvent.id, limit, after)
+    return {"items": [ev_json(e) for e in rows], "next": nxt}
 
 class DisputeIn(BaseModel): reason: str = Field(min_length=10, max_length=300)
 

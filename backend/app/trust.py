@@ -425,12 +425,12 @@ def _staff_doc(d: TrustDoc, also: int = 0) -> dict:
     return {**doc_json(d), "userId": d.user_id, "seen": d.version, **({"alsoOn": also} if d.number_bidx else {})}
 
 @router.get("/admin/trust/queue")
-def queue(kind: str | None = None, after: int | None = Query(None, ge=0), limit: int = Query(50, ge=1, le=200), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def queue(kind: str | None = None, after: str | None = Query(None, max_length=80), limit: int = Query(50, ge=1, le=200), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(TrustCheck).where(TrustCheck.status == "in_review", TrustCheck.user_id != a.id)
     if kind: q = q.where(TrustCheck.kind == kind)
-    if after is not None: q = q.where(TrustCheck.at > after)
-    rows = db.scalars(q.order_by(TrustCheck.at, TrustCheck.id).limit(limit)).all()
-    return {"items": [{**check_json(k), "userId": k.user_id, "seen": k.version} for k in rows], "next": rows[-1].at if len(rows) == limit else None}
+    from .paging import oldest
+    rows, nxt = oldest(db, q, TrustCheck.at, TrustCheck.id, limit, after)
+    return {"items": [{**check_json(k), "userId": k.user_id, "seen": k.version} for k in rows], "next": nxt}
 
 @router.get("/admin/trust/docs")
 def staff_docs(user: str, status: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

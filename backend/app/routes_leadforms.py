@@ -361,14 +361,14 @@ from .perms import perm  # noqa: E402
 REVIEWER = perm("moderation")
 
 @router.get("/admin/lead-forms/review")
-def review_queue(after: int | None = Query(None, ge=0), limit: int = Query(50, ge=1, le=200), a: M.User = Depends(REVIEWER), db: Session = Depends(get_db)):
+def review_queue(after: str | None = Query(None, max_length=80), limit: int = Query(50, ge=1, le=200), a: M.User = Depends(REVIEWER), db: Session = Depends(get_db)):
     """Held forms, oldest first; pass `next` back as `after`."""
     q = select(LeadForm).where(LeadForm.status == "held")
-    if after is not None: q = q.where(LeadForm.at > after)
-    rows = db.scalars(q.order_by(LeadForm.at, LeadForm.id).limit(limit)).all()
+    from .paging import oldest
+    rows, nxt = oldest(db, q, LeadForm.at, LeadForm.id, limit, after)
     owners = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({f.owner_id for f in rows})))} if rows else {}
     return {"items": [{**form_json(f), "seen": f.version, "owner": {"id": f.owner_id, "handle": getattr(owners.get(f.owner_id), "handle", None)}, "at": f.at} for f in rows],
-            "next": rows[-1].at if len(rows) == limit else None}
+            "next": nxt}
 
 class ReviewIn(BaseModel):
     action: Literal["approve", "refuse"]; reason: str = Field(default="", max_length=300)
