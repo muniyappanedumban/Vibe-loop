@@ -4,7 +4,7 @@ import { t as $t } from '../../lib/config';
 import { inTurn, saver } from '../../lib/saver';
 import React, { useEffect, useState, useRef } from 'react';
 import { View, Text } from 'react-native';
-import { CScreen, CHeader, CCard, CChip, CRow, CToggle, useCToast, ct } from '../ui';
+import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CToggle, useCToast, ct } from '../ui';
 import { CC } from '../theme';
 import { call, online } from '../../lib/api';
 

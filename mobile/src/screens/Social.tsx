@@ -573,7 +573,8 @@ function SparksScreen({ navigation, route }: any) {
   useEffect(() => { if (!sp || adOn) return; rememberBoosts('blink', [sp as any], true); boostStart(sp.id, 'blink'); return () => boostEnd(sp.id); }, [sp?.id, adOn]);   // a boosted Blink counts when it is seen, not under the ad
   useBlinkShot(adOn ? undefined : sp?.id, sp?.by === 'me');
   useEffect(() => { if (prog >= 1) advance(); }, [prog]);
-  const nothing = !sp || !c; useEffect(() => { if (nothing && !adOn) { if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('Main'); } }, [nothing, adOn]);   // the Blink ended or was removed while it was open: never a blank page
+  const nothing = !sp || !c; const seen = useRef(false); if (!nothing) seen.current = true;
+  useEffect(() => { if (nothing && !adOn && (seen.current || st.sparks.length)) { if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('Main'); } }, [nothing, adOn, st.sparks.length]);   // the Blink ended or was removed while it was open: never a blank page. Not while the list is still loading
   if (adOn && blinkAd) return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <SponsoredPage ad={blinkAd} place="blinks" height={winH} onHide={() => { setAdOn(false); setI(x => x + 1); }} />

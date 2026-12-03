@@ -104,10 +104,10 @@ export const useSocial = create<S & A>()(persist(immer(set => ({
   },
   /** kept: the person chose to change the words (lib/kindNudge), so the box gets them back. */
   comment: (id, text, kept) => {
-    const who = scope(), what = `${who.account}:${id}:${text}`;
+    const who = scope(), what = `${who.account}:${id}:${text}`; let shown = false;   // the word guard may keep it off the page
     bg('POST', `/posts/${id}/comments`, { id: retryId(what), text }, (r: any) => { arrived(what); replacePost(r.post); }, (m, p, b) => kindly(call)(m, p, b).catch((e: any) => {
-      if (same(who)) { set(s => { const c = s.posts.find(x => x.id === id)?.comments; const i = c ? c.map(x => x.by === 'me' && x.text === text).lastIndexOf(true) : -1; if (i >= 0) c!.splice(i, 1); }); kept?.(); }   // not posted: it doesn't stay on the page, and the words go back to the box
-      throw e; })); set(s => { const p = s.posts.find(x => x.id === id); if (!p) return; const bad = s.privacy.commentGuard && s.privacy.guardWords.some(w => text.toLowerCase().includes(w.toLowerCase())); if (!bad) p.comments.push({ by: 'me', text }); }); },
+      if (same(who)) { if (shown) set(s => { const c = s.posts.find(x => x.id === id)?.comments; const i = c ? c.map(x => x.by === 'me' && x.text === text).lastIndexOf(true) : -1; if (i >= 0) c!.splice(i, 1); }); kept?.(); }   // not posted: it doesn't stay on the page, and the words go back to the box
+      throw e; })); set(s => { const p = s.posts.find(x => x.id === id); if (!p) return; const bad = s.privacy.commentGuard && s.privacy.guardWords.some(w => text.toLowerCase().includes(w.toLowerCase())); if (!bad) { p.comments.push({ by: 'me', text }); shown = true; } }); },
   share: id => { bg('POST', `/posts/${id}/share`); set(s => { const p = s.posts.find(x => x.id === id); if (p) p.shares++; }); },
   addPost: p => { const id = uid('p'); bg('POST', '/posts', { ...p, id }, replacePost); set(s => { s.posts.unshift({ ...p, id, by: 'me', at: Date.now(), reactions: { heart: 0, fire: 0, laugh: 0, touch: 0, clap: 0, boom: 0 }, comments: [], shares: 0, views: 0, mine: true }); }); },
   deletePost: id => { bg('DELETE', `/posts/${id}`); set(s => { s.posts = s.posts.filter(p => p.id !== id); }); },

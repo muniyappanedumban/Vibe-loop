@@ -26,6 +26,7 @@ import { mediaUri } from './Studio';
 import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar';
 import { call, online } from '../lib/api';
 import { arrived, retryId } from '../lib/retryId';
+import { scope } from '../lib/accountScope';
 import { pictureLabel } from '../lib/pictureLabel';
 import { creator, useSocial } from '../store/useSocial';
 import { ago } from '../lib/util';
@@ -67,7 +68,7 @@ export function Comments({ route }: any) {
   const sending = React.useRef(false);      // a second tap on a slow connection
   const send = async (text: string) => {
     if (!text.trim() || sending.current) return;
-    const what = `${pid}:${replyTo?.id ?? ''}:${text}`; sending.current = true;
+    const what = `${scope().account}:${pid}:${replyTo?.id ?? ''}:${text}`; sending.current = true;
     try {
       if (editing) await call('PATCH', `/comments/${editing.id}`, { text });
       else { await kindly(call)('POST', `/posts/${pid}/comments`, { id: retryId(what), text, replyTo: replyTo?.id }); arrived(what); }
