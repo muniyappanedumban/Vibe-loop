@@ -162,7 +162,7 @@ export function HotTakeDuel({ route, navigation }: any) {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Duel>(id ? `/addons/b2/duels/${id}` : null); const { busy, run } = useAct(show, reload);
   const [side, setSide] = useState<'a' | 'b'>('a'); const [arg, setArg] = useState('');
   if (!id) return <Screen><Header title={$t("app.screens.extras.B2.duel", "Duel")} /><Card><Empty text="Open a duel from the list." /></Card></Screen>;
-  const col = (title: string, takes: Take[] = []) => <CollapsibleSection screen="HotTakeDuel" id="duel" index={0} title={title}><Card>
+  const col = (title: string, takes: Take[] = []) => <CollapsibleSection screen="HotTakeDuel" id="duel" index={0} own title={title}><Card>
     {takes.map(t => <Row key={t.id} icon="comment" title={t.argument} sub={`${t.user?.name ?? 'Someone'}${t.mine ? ' (you)' : ''} · ${ago(t.at)}`}
       right={t.mine ? <Tag label={`+${t.backers}`} /> : <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B2.back_this_argument", "Back this argument")} onPress={() => !busy && run(() => call('POST', `/addons/b2/duels/takes/${t.id}/back`))}>
         <Tag label={`${t.backed ? '★' : '☆'} ${t.backers}`} color={t.backed ? C.violet : C.inkSoft} bg={t.backed ? C.violetSoft : C.track} /></Pressable>} />)}

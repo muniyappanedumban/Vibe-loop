@@ -55,7 +55,7 @@ export function LocalPulse() {
       <Chip label={$t("app.screens.extras.B3.all_areas", "All areas")} active={!area} onPress={() => setArea(null)} />
       {(areas || []).map(x => <Chip key={x.area} label={`${x.area} · ${x.count}`} active={area?.toLowerCase() === x.area.toLowerCase()} onPress={() => setArea(x.area)} />)}
     </View>
-    <CollapsibleSection screen="LocalPulse" id="latest" index={0} title={area ? `In ${area}` : 'Latest'}>
+    <CollapsibleSection screen="LocalPulse" id="latest" index={0} own title={area ? `In ${area}` : 'Latest'}>
       {!d ? <Wait err={err} retry={reload} /> : !d.items.length ? <Empty text="No live updates here. Updates fade after a few hours." /> : d.items.map(p =>
         <Card key={p.id} style={{ marginBottom: S.sm }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Tag label={p.area} /><Text style={T.tiny}>{ago(p.at)}</Text></View>
