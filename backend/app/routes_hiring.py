@@ -361,7 +361,9 @@ def admin_jobs(status: str = "pending_review", a: M.User = Depends(ADMIN), db: S
     if status == "reported": s = s.where(func.json_array_length(H.Job.reports) > 0)
     elif status != "all": s = s.where(H.Job.status == status)
     js = db.scalars(s).all()
-    return {"items": [{**d, "reportList": j.reports, "waits": waits(j)} for j, d in zip(js, jobs_json(js, db, True))]}
+    from .staff_security import may_see
+    who = may_see(db, a, "moderation.write")      # who reported it: for those who decide
+    return {"items": [{**d, "reportList": [x if who or not isinstance(x, dict) else {**x, "by": None} for x in j.reports or []], "waits": waits(j)} for j, d in zip(js, jobs_json(js, db, True))]}
 
 class ReviewIn(BaseModel): decision: str = Field(pattern="^(approve|reject|remove)$"); note: str = Field(min_length=3, max_length=300)
 

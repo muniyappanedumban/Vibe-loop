@@ -92,6 +92,7 @@ def quiet_due(db: Session) -> int:
     n, last = 0, ""
     while rows := db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == QUIET_NS, M.KV.key > last).order_by(M.KV.key).limit(500)).all():
         last = rows[-1][0]
+        _people = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_([k for k, _ in rows])))}      # kept, so db.get below finds them without asking again
         for key, seen in rows:      # locked only when it is due: whoever adds to a row doesn't wait for this round
             if not _quiet_ready(db, key, seen) or not (r := _row(db, QUIET_NS, key)): continue
             u = db.get(M.User, key); v = r.value if isinstance(r.value, dict) else {}
