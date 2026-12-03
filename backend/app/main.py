@@ -309,7 +309,7 @@ def _lives_for(db: Session, u: M.User, hide: set, n: int) -> list[dict]:
     a followers-only live only for its followers (the rule of routes_live._may_watch). Was: every row of every status (vibeloop4)."""
     soon = M.now_ms() - 15 * 60_000
     follows = select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")
-    q = select(M.LiveEvent).where(M.LiveEvent.status.in_(("scheduled", "live")), (M.LiveEvent.status == "live") | (M.LiveEvent.at > soon),
+    q = select(M.LiveEvent).where(M.LiveEvent.status.in_(("scheduled", "live")), M.LiveEvent.audience != "hood", (M.LiveEvent.status == "live") | (M.LiveEvent.at > soon),
                                   (M.LiveEvent.audience != "followers") | (M.LiveEvent.author_id == u.id) | M.LiveEvent.author_id.in_(follows))   # in SQL, so the list is never short
     from .leaving import blocked_sql
     q = q.where(blocked_sql(M.LiveEvent.author_id, u.id)) if hasattr(hide, "load") else (q.where(M.LiveEvent.author_id.not_in(hide)) if hide else q)
