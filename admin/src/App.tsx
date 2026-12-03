@@ -92,6 +92,7 @@ import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
 import { NEXT, showsIntro } from './pageIntro';
+import { istToMs, msToIst } from './schedules';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
 import { tagLike, was } from './settingsTag';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
@@ -689,7 +690,7 @@ function Flags() {
       <Card title="Emergency kill switches" className="ink">{DEFAULT_FLAGS.map(f => { const on = isOn(f.key); return <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small><code>kill/{f.key}</code>
         {arm === f.key && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => set(f.key, true)}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
         <Toggle danger disabled={busy} label={f.label} on={on} onClick={() => on ? set(f.key, false) : setArm(f.key)} /></div>; })}
-        <p className="note">Engaging requires a confirm step. Taking a stop off: the owner, or a second person in Approvals. The API enforces the publishing and payouts switches; every change is written to the audit log.</p></Card>
+        <p className="note">Engaging requires a confirm step. Taking a stop off: the owner, or a second person in Approvals. The server enforces all of them; every change is written to the audit log.</p></Card>
     </div>;
   }}</Gate>;
 }
@@ -715,7 +716,7 @@ function Privacy() {
     return <div className="grid g2-1">
       <Card title="Data subject requests" extra={<LivePill />}><table><thead><tr><th>ID</th><th>User</th><th>Type</th><th>Received</th><th>Status</th><th /></tr></thead><tbody>
         {r.data!.map(x => <tr key={x.id}><td className="mono">{x.id}</td><td>{x.user}</td><td><Pill tone={x.kind.includes('delet') ? 'red' : 'violet'}>{x.kind}</Pill></td><td className="muted">{when(x.at)}</td><td><St v={x.status} />{x.overdue ? <Pill tone="red">overdue</Pill> : null}{x.undated ? <Pill tone="gold">no waiting time</Pill> : null}{x.moneySince ? <Pill tone="gold">{`waits for money since ${when(x.moneySince)}`}</Pill> : null}{x.held ? <Pill tone="red">{`held since ${when(x.heldSince!)}: suspended`}</Pill> : null}{x.first ? <Pill tone="violet">{`1 of 2: ${x.first.action} by ${x.first.by}, until ${when(x.first.until)}${x.first.reason ? `: ${x.first.reason}` : ''}`}</Pill> : null}</td>
-          <td className="r">{['pending', 'scheduled'].includes(x.status) && <div className="row end">{x.undated && <button disabled={busy} className="btn sm" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/start`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id}: the waiting time runs, the person was told`, r.reload)}>Start waiting time</button>}<button disabled={busy} className="btn sm prism" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/fulfil`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id} fulfilled`, r.reload)}>Fulfil</button><button disabled={busy} className="btn sm ghost" onClick={() => run(async () => { const reason = await ask('Why? The person reads this sentence.') || ''; const y = await api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/reject`, { method: 'POST', body: { reason } }); if (y.secondPerson) throw new Error(y.message); return y; }, `${x.id} rejected`, r.reload)}>Reject</button></div>}</td></tr>)}
+          <td className="r">{['pending', 'scheduled'].includes(x.status) && <div className="row end">{x.undated && <button disabled={busy} className="btn sm" onClick={async () => await sure(`Start the waiting time of this request (${x.kind})? The person is told.`) && run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/start`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id}: the waiting time runs, the person was told`, r.reload)}>Start waiting time</button>}<button disabled={busy} className="btn sm prism" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/fulfil`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id} fulfilled`, r.reload)}>Fulfil</button><button disabled={busy} className="btn sm ghost" onClick={() => run(async () => { const reason = await ask('Why? The person reads this sentence.') || ''; const y = await api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/reject`, { method: 'POST', body: { reason } }); if (y.secondPerson) throw new Error(y.message); return y; }, `${x.id} rejected`, r.reload)}>Reject</button></div>}</td></tr>)}
         {!r.data!.length && <tr><td colSpan={6} className="empty">No privacy requests. Users file them from the mobile app’s privacy settings.</td></tr>}
       </tbody></table></Card>
       <Card title="Retention policy"><p className="small">How long each kind of data is kept, and the dry run, are on <a className="link" href="#/retention">Retention</a>.</p></Card>
@@ -842,7 +843,7 @@ function ScanQueue() {
       <Card title={`Hash blocklist${hl.data ? ` · ${hl.data.length}` : ''}`}>
         <div className="row"><input placeholder="SHA-256 (64 hex)" value={hash} onChange={e => setHash(e.target.value.trim())} className="mono" /><input placeholder="Label" value={label} onChange={e => setLabel(e.target.value)} />
           <button className="btn sm prism" disabled={busy || !/^[0-9a-fA-F]{64}$/.test(hash)} onClick={() => run(() => api<{ matchedExisting: number }>('/admin/hash-blocklist', { method: 'POST', body: { sha256: hash, label } }), 'Added', x => { setHash(''); setLabel(''); hl.reload(); r.reload(); if (x?.matchedExisting) tell(`${x.matchedExisting} stored file(s) matched and were blocked`); })}>Add</button></div>
-        <div className="mlist mt">{hl.data?.map(h => <div key={h.sha256} className="mitem"><div className="grow"><code className="mono">{h.sha256.slice(0, 20)}…</code><small>{h.label} · {h.addedBy} · {ago(h.at)}</small></div><button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/hash-blocklist/${h.sha256}`, { method: 'DELETE' }), 'Removed', hl.reload)}>Remove</button></div>)}</div>
+        <div className="mlist mt">{hl.data?.map(h => <div key={h.sha256} className="mitem"><div className="grow"><code className="mono">{h.sha256.slice(0, 20)}…</code><small>{h.label} · {h.addedBy} · {ago(h.at)}</small></div><button className="btn sm ghost" disabled={busy} onClick={async () => await sure(`Take “${h.label}” off the blocklist? This file can be uploaded again.`) && run(() => api(`/admin/hash-blocklist/${h.sha256}`, { method: 'DELETE' }), 'Removed', hl.reload)}>Remove</button></div>)}</div>
       </Card>
     </div>
   </>;
@@ -869,7 +870,7 @@ function Extras() {
   const [edit, setEdit] = useState<Record<string, string>>({});
   const names: Record<string, [string, string]> = { dailySpark: ['Daily Spark', 'addons.glow.dailySpark'], capsules: ['Time Capsules', 'addons.glow.capsules'], kudos: ['Kudos', 'addons.glow.kudos'],
     pacts: ['Pacts', 'addons.hush.pacts'], tab: ['Hush Tab', 'addons.hush.tab'], safeArrival: ['Safe Arrival', 'addons.hush.safeArrival'] };
-  const today = new Date().toISOString().slice(0, 10);
+  const today = msToIst(Date.now()).slice(0, 10);
   const batches = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
   type AddonBatch = { title: string; module: string; items: { name: string; flag: string; on: boolean; week: number }[] };
   const ADDON_GET: Record<number, () => Promise<AddonBatch>> = { 2: () => api<AddonBatch>('/admin/addons/b2'), 3: () => api<AddonBatch>('/admin/addons/b3'), 4: () => api<AddonBatch>('/admin/addons/b4'), 5: () => api<AddonBatch>('/admin/addons/b5'), 6: () => api<AddonBatch>('/admin/addons/b6'), 7: () => api<AddonBatch>('/admin/addons/b7'), 8: () => api<AddonBatch>('/admin/addons/b8'), 9: () => api<AddonBatch>('/admin/addons/b9'), 10: () => api<AddonBatch>('/admin/addons/b10'), 11: () => api<AddonBatch>('/admin/addons/b11'), 12: () => api<AddonBatch>('/admin/addons/b12'), 13: () => api<AddonBatch>('/admin/addons/b13'), 14: () => api<AddonBatch>('/admin/addons/b14'), 15: () => api<AddonBatch>('/admin/addons/b15'), 16: () => api<AddonBatch>('/admin/addons/b16'), 17: () => api<AddonBatch>('/admin/addons/b17') };   // one literal api() per batch (r236 api-map reads each)
@@ -998,7 +999,7 @@ function Roles() {
           {m.roles.map(role => { const cur = m.matrix[role] ?? []; const on = cur.includes(p); return <td key={role} className="c">
           <button aria-label={`${role} ${p}`} aria-pressed={on} className={'cell' + (on ? ' on' : '')} disabled={!m.editable || busy}
             onClick={() => put(role, on ? cur.filter(x => x !== p) : [...cur, p], `${role}: ${on ? 'revoked' : 'granted'} ${p}`)}>{on && <Icon name="check" size={14} />}</button></td>; })}</tr>)}
-        {m.editable && <tr><td><b>Reset to defaults</b></td><td />{m.roles.map(role => <td key={role} className="c"><button className="btn sm ghost" disabled={busy || !m.custom[role]} onClick={() => run(() => api(`/admin/roles/${role}/reset`, { method: 'POST' }), `${role} reset`, r.reload)}>Reset</button></td>)}</tr>}
+        {m.editable && <tr><td><b>Reset to defaults</b></td><td />{m.roles.map(role => <td key={role} className="c"><button className="btn sm ghost" disabled={busy || !m.custom[role]} onClick={async () => await sure(`Set ${role} back to its standard permissions? It counts at once for everybody with this role.`) && run(() => api(`/admin/roles/${role}/reset`, { method: 'POST' }), `${role} reset`, r.reload)}>Reset</button></td>)}</tr>}
       </tbody></table></div>
       <p className="note">Enforced by the API on every admin route. Owner always holds every permission and is the only role that edits this matrix or grants staff roles. Turn staff roles off with <code>security.granularRoles</code> in User App Settings.</p>
     </Card>;
@@ -1422,7 +1423,7 @@ function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
     {e.err && <div className="errbox" role="alert">Server rejected the save: {e.err}</div>}
     <div className={'savebar' + (e.dirty ? ' dirty' : '')}>
       <span>{e.dirty ? `Unsaved changes to ${e.layer}.` : 'Saves go to the API, bump the config version and are written to the audit log.'}</span>
-      <div className="row">{e.layer !== 'base' && e.exists && <button className="btn sm danger" disabled={e.busy} onClick={e.remove}>Delete layer</button>}
+      <div className="row">{e.layer !== 'base' && e.exists && <button className="btn sm danger" disabled={e.busy} onClick={async () => { if (await sure(`Delete the settings of ${e.layer}? People there get the wider settings at once. The history can put them back.`)) e.remove(); }}>Delete layer</button>}
         <button className="btn sm ghost" disabled={!e.dirty || e.busy} onClick={e.discard}>Discard</button>
         <button className="btn sm prism" disabled={!e.dirty || e.busy || MODS.some(m => { const v = e.isLang ? e.draft.languages?.strings?.['module.' + m] : e.draft.moduleNames?.[m]; return v !== undefined && !!modNameErr(v); })} onClick={e.save}>Save to {e.layer}</button></div>
     </div>
@@ -2182,8 +2183,7 @@ const PROMO_KINDS = ['banner', 'card', 'video', 'image', 'link', 'post'];
 const NEW_PROMO: PromoRow = { title: '', body: '', kind: 'card', mediaUrl: null, url: 'https://vibeloop.app', cta: 'Learn more', placement: ['feed'],
   target: { global: true, countries: [], zones: [], states: [] }, startAt: null, endAt: null, active: true, priority: 0 };
 const mediaSrc = (u: string | null) => !u ? null : u.startsWith('/media/') ? API_URL + u : u;
-const toLocal = (t: number | null) => t ? new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
-const fromLocal = (s: string) => s ? new Date(s).getTime() : null;
+const toLocal = msToIst; const fromLocal = istToMs;
 const targetText = (t: PromoTarget) => t.global ? 'Global' : [t.countries.length && t.countries.join(', '), t.zones.length && 'zone ' + t.zones.join(', '), t.states.length && 'state ' + t.states.join(', ')].filter(Boolean).join(' · ') || '—';
 const windowText = (p: PromoRow) => {
   const now = Date.now();
@@ -2270,8 +2270,8 @@ function PromosPage() {
               <p className="note">Filled lists combine with AND — countries IN + states TN reaches Tamil Nadu only.</p></>}
           </div>
           <span className="lbl">Schedule</span>
-          <div className="fgrid"><label><small>Starts</small><input type="datetime-local" value={toLocal(d.startAt)} onChange={e => set({ startAt: fromLocal(e.target.value) })} /></label>
-            <label><small>Ends</small><input type="datetime-local" value={toLocal(d.endAt)} onChange={e => set({ endAt: fromLocal(e.target.value) })} /></label></div>
+          <div className="fgrid"><label><small>Starts (India time)</small><input type="datetime-local" value={toLocal(d.startAt)} onChange={e => set({ startAt: fromLocal(e.target.value) })} /></label>
+            <label><small>Ends (India time)</small><input type="datetime-local" value={toLocal(d.endAt)} onChange={e => set({ endAt: fromLocal(e.target.value) })} /></label></div>
           <Field label="Active" hint="Paused promos are never served."><Toggle label="Active" on={d.active} onClick={() => set({ active: !d.active })} /></Field>
           <div className="row end mt">{d.id && <button className="btn sm danger" disabled={busy} onClick={async () => await sure(`Delete “${d.title}”?`) && run(() => api(`/admin/promos/${d.id}`, { method: 'DELETE' }), 'Promo deleted', () => { list.reload(); prev.reload(); open(null); })}>Delete</button>}
             <button className="btn sm ghost" onClick={() => open(null)}>Cancel</button><button className="btn sm prism" disabled={busy || !d.title.trim() || !d.placement.length} onClick={save}>{d.id ? 'Save promo' : 'Create promo'}</button></div>

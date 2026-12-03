@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { refusal } from './refusal';
 import { CHANGED, keepTags, withWas } from './settingsTag';
 import { shouldRefresh, singleFlight, mayRefresh, sameSignIn, refreshRefused } from './tokenRefresh';
 
@@ -96,7 +97,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     if (res.status === 409 && own?.code === 'settings_changed') { dispatchEvent(new Event('vl-settings')); throw new ApiError(CHANGED, 409); }   // never sent again by itself
     if (own?.switches && own.message)      // money_switch, staff_security, protects_people: which settings, and who may change them
       throw new ApiError(own.message, res.status);
-    const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
+    const msg = refusal(d, res.status);
     const wrong = (data as { code?: string } | null)?.code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
     if (shouldRefresh(res.status, !!tok, retried, (data as { code?: unknown } | null)?.code ?? (d as { code?: unknown } | null)?.code, path)) {
       const cur = getToken();
@@ -203,7 +204,7 @@ export async function postDownload(path: string, body: unknown, filename: string
   if (!res.ok) {
     const j = await res.json().catch(() => ({})); const d = j?.detail;
     if (res.status === 401 && d?.code === 'step_up_required' && !stepUp && stepUpHandler) { const t = await stepUpHandler(d); if (t) return postDownload(path, body, filename, t); }
-    throw new ApiError(typeof d === 'string' ? d : d?.message ?? `Request failed (${res.status})`, res.status);
+    throw new ApiError(refusal(d, res.status), res.status);
   }
   const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
