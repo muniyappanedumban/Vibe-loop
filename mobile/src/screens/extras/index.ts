@@ -54,6 +54,10 @@ import { CreatorBooks } from '../CreatorBooks';
 import { CreatorSales, SaleSplit, SupporterInvite } from '../CreatorSales';
 Object.assign(ADDON_SCREENS, { CreatorBooks, CreatorSales, SaleSplit, SupporterInvite });
 Object.assign(ADDON_SCREENS, { EarnTools });
+// Paid 1:1 sessions and paid partnerships (both lead from Earn; the server's notices open them too)
+import { Coaching } from '../Coaching';
+import { Marketplace } from '../Marketplace';
+Object.assign(ADDON_SCREENS, { Coaching, Marketplace });
 // Hush group info (HGV2-08)
 import { GroupInfo, JoinCode } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo, JoinCode });

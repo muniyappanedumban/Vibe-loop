@@ -137,9 +137,9 @@ export function MyMeetings({ navigation }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>Nothing scheduled.</Text> :
         rows.map(m => <Card key={m.id} holds style={{ marginBottom: 8 }} onPress={pages ? () => navigation.navigate('MeetingView', { id: m.id }) : undefined}>
           <Text style={T.h3}>{m.title}</Text>
-          <Text style={T.small}>{ist(m.startsAt, WHEN)} · {m.durationMin} min · {m.mode === 'video' ? 'Video' : m.mode === 'phone' ? 'Phone' : m.place || 'In person'} · {m.status}</Text>
+          <Text style={T.small}>{ist(m.startsAt, WHEN)} · {m.durationMin} min · {m.mode === 'video' ? 'Video' : m.mode === 'phone' ? 'Phone' : m.place || 'In person'} · {m.status !== 'scheduled' ? m.status : m.startsAt + m.durationMin * 60_000 > Date.now() ? 'waiting for an answer' : 'not confirmed'}</Text>
           {m.agenda ? <Text style={[T.small, { marginTop: 4 }]} numberOfLines={3}>{m.agenda}</Text> : null}
-          {tab === 'upcoming' && m.status !== 'cancelled' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+          {tab === 'upcoming' && m.status !== 'cancelled' && m.startsAt + m.durationMin * 60_000 > Date.now() ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
             {(m.myRole !== 'host' ? m.myResponse !== 'accepted' : m.myResponse === 'pending') ? <Btn small title="Accept" onPress={() => respond(m.id, 'accept')} /> : null}
             {(m.myRole !== 'host' ? m.myResponse !== 'declined' : m.myResponse === 'pending') ? <Btn small kind="ghost" title="Decline" onPress={() => respond(m.id, 'decline')} /> : null}
             {!pages && m.myResponse !== 'declined' ? <Btn small kind="ghost" title="Join" onPress={() => join(m.id)} /> : null}

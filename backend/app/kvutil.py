@@ -13,9 +13,9 @@ def kv_put(db: Session, ns: str, key: str, value: dict) -> None:
         if isinstance(obj, M.KV) and obj.ns == ns and obj.key == key: db.expire(obj)
 
 
-def kv_lock(db: Session, ns: str, key: str, default: dict | None = None) -> M.KV:
+def kv_lock(db: Session, ns: str, key: str, default: dict | list | None = None) -> M.KV:
     """The (ns, key) row locked for update, inserted with `default` if missing (never raises on a concurrent insert)."""
-    db.execute(insert(M.KV).values(ns=ns, key=key, value=default or {}).on_conflict_do_nothing(index_elements=[M.KV.ns, M.KV.key]))
+    db.execute(insert(M.KV).values(ns=ns, key=key, value={} if default is None else default).on_conflict_do_nothing(index_elements=[M.KV.ns, M.KV.key]))
     return db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.key == key).with_for_update().execution_options(populate_existing=True)).one()
 
 

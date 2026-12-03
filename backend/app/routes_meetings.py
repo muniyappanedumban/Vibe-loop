@@ -189,6 +189,23 @@ def _confirm_if_ready(db: Session, m: H.Meeting):
     host = [p for p in parts if p.role == "host"]; there = [p for p in parts if p.role != "host" and p.response != "declined" and p.user_id not in gone]
     m.status = "confirmed" if there and all(p.response == "accepted" for p in host + there) else "scheduled"
 
+def _one_at_a_time(db: Session, host_id: str):
+    from sqlalchemy import text
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"meethost:{host_id}"})
+
+def _busy(db: Session, m: H.Meeting) -> bool:
+    """Has the provider already said yes to somebody else at this time? Two people ask for the same hour; one gets it.
+    Asked when the provider says yes to a request. Moving a meeting already accepted, or being there (join), isn't stopped: somebody may put two of their own meetings together."""
+    end = m.starts_at + m.duration_min * 60_000
+    rows = db.scalars(select(H.Meeting).join(H.MeetingParticipant, H.MeetingParticipant.meeting_id == H.Meeting.id).where(
+        H.Meeting.host_id == m.host_id, H.Meeting.id != m.id, H.Meeting.status.in_(("scheduled", "confirmed")), H.MeetingParticipant.user_id == m.host_id,
+        H.MeetingParticipant.response == "accepted", H.Meeting.starts_at < end, H.Meeting.starts_at + H.Meeting.duration_min * 60_000 > m.starts_at)).all()
+    host = db.get(M.User, m.host_id)
+    for x in rows:
+        guests = [p.user_id for p in _parts(db, x.id) if p.role != "host" and p.response != "declined"]
+        if set(guests) - _hidden(db, host, guests): return True      # somebody is still coming
+    return False
+
 class RespondIn(BaseModel):
     response: str | None = Field(default=None, pattern="^(accept|decline|propose)$"); proposeAt: int | None = None; recordingConsent: bool | None = None
 
@@ -203,10 +220,18 @@ def respond(mid: str, b: RespondIn, u: M.User = Depends(current_user), db: Sessi
     if M.now_ms() > m.starts_at + m.duration_min * 60_000 and (b.response or b.recordingConsent): raise HTTPException(409, "This meeting is over")      # taking back an agreement to record stays possible
     if b.response == "propose": _soon(b.proposeAt or 0)
     if m.recording and p.recording_consent and b.recordingConsent is False: _tell(db, m, m.host_id, f"{u.name} doesn't agree to a recording any more · {m.title}", f"{ist(m.starts_at)} · Meeting {m.code}")      # the host stops it
+    if p.role == "host" and b.response == "propose": return reschedule(mid, RescheduleIn(startsAt=b.proposeAt), u, db)      # the provider's other time: the guest answers it
+    if p.role == "host" and b.response == "accept":
+        _one_at_a_time(db, m.host_id)
+        if _busy(db, m): raise HTTPException(409, "You already have a meeting at this time. Choose another time or decline")
     if b.recordingConsent is not None: p.recording_consent = b.recordingConsent
     if b.response:
         was = (p.response, p.proposed_at)
         p.response, p.proposed_at = {"accept": "accepted", "decline": "declined", "propose": "proposed"}[b.response], b.proposeAt if b.response == "propose" else None
+        host = p if p.role == "host" else db.get(H.MeetingParticipant, (mid, m.host_id))
+        if b.response == "decline" and host and (p is host or (host.response == "pending" and len(_parts(db, m.id)) == 2)):      # a booking request: the provider said no, or who asked took it back
+            _cancel(db, m, but=u.id); audit(db, u.handle, "meeting.respond", f"{m.code} declined"); db.commit()
+            return meeting_json(db, m, p)
         _confirm_if_ready(db, m)
         notify = [x.user_id for x in _parts(db, m.id) if x.user_id != u.id] if p.role == "host" else [m.host_id]
         for to in notify if was != (p.response, p.proposed_at) else (): _tell(db, m, to, f"{u.name} {p.response} · {m.title}", f"{ist(p.proposed_at or m.starts_at)} · Meeting {m.code}")      # the same answer again tells nobody
@@ -225,7 +250,10 @@ def reschedule(mid: str, b: RescheduleIn, u: M.User = Depends(current_user), db:
     _soon(b.startsAt)
     m.starts_at, m.status, m.reminded, m.updated_at = b.startsAt, "scheduled", False, M.now_ms()
     if b.durationMin: m.duration_min = b.durationMin
-    me.response, me.proposed_at = "accepted", None      # choosing the time is agreeing to it, also for a booking they had declined
+    if me.response != "accepted":      # a booking request: choosing another time is the provider's yes to it
+        _one_at_a_time(db, m.host_id)
+        if _busy(db, m): raise HTTPException(409, "You already have a meeting at this time. Choose another time")
+    me.response, me.proposed_at = "accepted", None
     for p in _parts(db, m.id):
         if p.role != "host":
             p.response, p.proposed_at = "pending", None
@@ -256,12 +284,13 @@ def cancel(mid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
 
 @router.post("/meetings/{mid}/join")
 def join(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    m, p = _mine(db, u, mid)
+    m, p = _mine(db, u, mid, lock=True)
     now = M.now_ms()
     if m.status in ("cancelled", "completed"): raise HTTPException(409, f"This meeting is {m.status}")
     if not (m.starts_at - JOIN_EARLY_MS <= now <= m.starts_at + m.duration_min * 60_000): raise HTTPException(409, "You can join from 15 minutes before the start until the end")
     if p.response == "declined": raise HTTPException(409, "You declined this meeting")
     p.attended, p.joined_at = True, p.joined_at or now
+    if p.response != "accepted": p.response, p.proposed_at = "accepted", None; _confirm_if_ready(db, m)      # coming is a yes
     audit(db, u.handle, "meeting.join", m.code); db.commit()
     return meeting_json(db, m, p)
 
@@ -315,11 +344,24 @@ def complete(mid: str, u: M.User = Depends(current_user), db: Session = Depends(
 # ---------- background (called from the hiring loop) ----------
 def remind_meetings(db: Session) -> int:
     now, n = M.now_ms(), 0
-    for m in db.scalars(select(H.Meeting).where(H.Meeting.status.in_(("scheduled", "confirmed")), H.Meeting.reminded == False, H.Meeting.starts_at.between(now, now + 3_600_000))):  # noqa: E712
+    _unanswered(db, now)
+    for m in db.scalars(select(H.Meeting).where(H.Meeting.status.in_(("scheduled", "confirmed")), H.Meeting.reminded == False, H.Meeting.starts_at.between(now, now + 3_600_000))  # noqa: E712
+                        .with_for_update(skip_locked=True).execution_options(populate_existing=True)).all():      # not while it is being moved or cancelled
         yes = [p for p in _parts(db, m.id) if p.response == "accepted"]      # somebody who hasn't answered doesn't cost the others their reminder
         for p in yes if len(yes) > 1 else (): _tell(db, m, p.user_id, f"Starting within an hour: {m.title}", f"{ist(m.starts_at)} · Meeting {m.code}")
         m.reminded = True; n += 1
     db.commit(); return n
+
+def _unanswered(db: Session, now: int):
+    """A booking request the provider hadn't answered when its time was over: it ends, and who asked hears it. Not one that took place (somebody came), and only the last two days."""
+    P = H.MeetingParticipant; end = H.Meeting.starts_at + H.Meeting.duration_min * 60_000
+    came = select(P.meeting_id).where(P.attended.is_(True), P.meeting_id == H.Meeting.id).correlate(H.Meeting).exists()
+    for m in db.scalars(select(H.Meeting).join(P, P.meeting_id == H.Meeting.id).where(H.Meeting.status == "scheduled", end.between(now - 2 * 86_400_000, now), P.user_id == H.Meeting.host_id, P.response.in_(("pending", "proposed")), ~came)
+                        .with_for_update(of=H.Meeting, skip_locked=True).execution_options(populate_existing=True)).all():
+        m.status, m.updated_at = "cancelled", now
+        for p in _parts(db, m.id):
+            if p.role != "host": _tell(db, m, p.user_id, f"Not answered: {m.title}", f"Your request {m.code} wasn't answered in time. You can ask for another time.", link=False)
+    db.commit()
 
 def prune_meetings(db: Session) -> int:
     cut, n = M.now_ms() - KEEP_MS, 0

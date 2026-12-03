@@ -6,8 +6,9 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, Row, Screen, Section, Segmented, useToast } from '../components/UI';
 import { RefundRule } from '../components/RefundRule';
 import { call, useSession } from '../lib/api';
-import { linkReady, pct, shareReady, slotReady, slotWhen, type Part, type ShopLink, type Slot, type Split } from '../lib/creatorMoney';
+import { linkReady, pct, shareReady, slotReady, slotWhen, whenText, type Part, type ShopLink, type Slot, type Split } from '../lib/creatorMoney';
 import { day, paiseOf, rupees } from '../lib/earnTools';
+import { confirm } from '../lib/dialog';
 import { openLinkSafely } from '../lib/linkSafety';
 import { useGet } from './CreatorBooks';
 import { checkout, useMoney } from './Money2';
@@ -60,25 +61,38 @@ function Links({ me, show }: { me: string; show: Show }) {
 }
 
 function Sessions({ me, show, navigation }: { me: string; show: Show; navigation: any }) {
-  const { a, load, wait } = useGet<Slot[]>(`/creators/${me}/coaching`); const { busy, send } = useSend(show);
+  const { a, load, wait } = useGet<Slot[]>(`/creators/${me}/coaching`); const { busy, send } = useSend(show); const [edit, setEdit] = useState<Slot | null>(null);
   const [f, setF] = useState({ title: '', when: '', minutes: '30', price: '' }); const set = (k: keyof typeof f) => (v: string) => setF(x => ({ ...x, [k]: v }));
   if (wait) return wait;
-  const add = async () => { const r = slotReady(f.title, f.when, f.minutes, f.price); if (!r.ok) return show(r.say, 'err'); if (await send('POST', '/me/coaching/slots', r.body, $t("app.screens.CreatorSales.time_added", "Time added"))) { setF(x => ({ ...x, when: '' })); load(); } };
+  const paid = edit?.state === 'booked'; const stop = () => { setEdit(null); setF({ title: '', when: '', minutes: '30', price: '' }); };
+  const save = async () => {
+    const r = slotReady(f.title, f.when, f.minutes, f.price); if (!r.ok) return show(r.say, 'err'); const { startAt, minutes } = r.body;
+    const done = !edit ? $t("app.screens.CreatorSales.time_added", "Time added") : paid ? $t("app.screens.CreatorSales.moved_and_told", "Changed. Who booked it was told.") : $t("app.screens.CreatorSales.changed", "Changed");
+    if (await send(edit ? 'PATCH' : 'POST', `/me/coaching/slots${edit ? `/${edit.id}` : ''}`, paid ? { startAt, minutes } : r.body, done)) { edit ? stop() : setF(x => ({ ...x, when: '' })); load(); }
+  };
+  const take = (x: Slot) => { setEdit(x); setF({ title: x.title, when: whenText(x.startAt), minutes: String(x.minutes), price: String(x.price / 100) }); };
+  const cancel = async (x: Slot) => {
+    if (!await confirm({ title: $t("app.screens.CreatorSales.cancel_session", "Cancel this session?"), message: $t("app.screens.CreatorSales.cancel_session_note", "Who booked it is told, and their money is asked back for them."), ok: $t("app.screens.CreatorSales.cancel_it", "Cancel session"), cancel: $t("app.screens.CreatorSales.keep_it", "Keep it"), destructive: true })) return;
+    await send('DELETE', `/me/coaching/slots/${x.id}`, undefined, $t("app.screens.CreatorSales.cancelled_told", "Cancelled. They were told.")); load();
+  };
   return <>
     <Section title={$t("app.screens.CreatorSales.my_times", "My times")}>
       {a!.length ? [...a!].sort((x, y) => x.startAt - y.startAt).map(x => <Card key={x.id} style={{ marginBottom: 8 }}>
         <Text style={T.h3}>{x.title}</Text><Text style={T.small}>{slotWhen(x)} · {rupees(x.price)}</Text>
-        {x.state === 'booked' ? <Row icon="user" title={`${$t("app.screens.CreatorSales.booked_by", "Booked by")} ${x.bookedName ?? $t("app.screens.CreatorSales.someone_who_left", "someone who has left")}`} sub={$t("app.screens.CreatorSales.paid_write_to_them", "Paid. Write to them to agree how you meet.")} onPress={x.bookedName ? () => navigation.navigate('CreatorProfile', { id: x.bookedBy }) : undefined} />
-          : x.state === 'held' ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.CreatorSales.somebody_is_paying", "Somebody is paying for this time now.")}</Text>
-          : <Btn small kind="ghost" title={$t("app.screens.CreatorSales.remove", "Remove")} disabled={busy} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={async () => { await send('DELETE', `/me/coaching/slots/${x.id}`, undefined, $t("app.screens.CreatorSales.removed", "Removed")); load(); }} />}
+        {x.state === 'booked' ? <Row icon="user" title={`${$t("app.screens.CreatorSales.booked_by", "Booked by")} ${x.bookedName ?? $t("app.screens.CreatorSales.someone_who_left", "someone who has left")}`} sub={$t("app.screens.CreatorSales.paid_write_to_them", "Paid. Write to them to agree how you meet.")} onPress={x.bookedName ? () => navigation.navigate('CreatorProfile', { id: x.bookedBy }) : undefined} /> : null}
+        {x.state === 'held' ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.CreatorSales.somebody_is_paying", "Somebody is paying for this time now.")}</Text>
+          : <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small kind="ghost" title={$t("app.screens.CreatorSales.change", "Change")} disabled={busy} onPress={() => take(x)} />
+            {x.state === 'booked' ? <Btn small kind="ghost" title={$t("app.screens.CreatorSales.cancel_it", "Cancel session")} disabled={busy} onPress={() => cancel(x)} />
+              : <Btn small kind="ghost" title={$t("app.screens.CreatorSales.remove", "Remove")} disabled={busy} onPress={async () => { await send('DELETE', `/me/coaching/slots/${x.id}`, undefined, $t("app.screens.CreatorSales.removed", "Removed")); load(); }} />}</View>}
       </Card>) : <Text style={T.small}>{$t("app.screens.CreatorSales.no_times", "No times yet. Add one and it shows on your profile.")}</Text>}
     </Section>
-    <Section title={$t("app.screens.CreatorSales.add_a_time", "Add a time")}>
-      <Field label={$t("app.screens.CreatorSales.what_the_session_is", "What the session is")} value={f.title} onChangeText={set('title')} maxLength={60} />
+    <Section title={edit ? $t("app.screens.CreatorSales.change_this_time", "Change this time") : $t("app.screens.CreatorSales.add_a_time", "Add a time")}>
+      {paid ? null : <Field label={$t("app.screens.CreatorSales.what_the_session_is", "What the session is")} value={f.title} onChangeText={set('title')} maxLength={60} />}
       <Field label={$t("app.screens.CreatorSales.day_and_time", "Day and time")} value={f.when} onChangeText={set('when')} placeholder="25-12-2026 18:00" maxLength={16} />
       <Field label={$t("app.screens.CreatorSales.minutes", "Minutes")} value={f.minutes} onChangeText={set('minutes')} keyboardType="number-pad" maxLength={3} />
-      <Field label={$t("app.screens.CreatorSales.price_in_rupees", "Price in rupees")} value={f.price} onChangeText={set('price')} keyboardType="decimal-pad" maxLength={12} />
-      <Btn title={$t("app.screens.CreatorSales.add_time", "Add time")} disabled={busy} onPress={add} />
+      {paid ? null : <Field label={$t("app.screens.CreatorSales.price_in_rupees", "Price in rupees")} value={f.price} onChangeText={set('price')} keyboardType="decimal-pad" maxLength={12} />}
+      <Btn title={edit ? $t("app.screens.CreatorSales.save", "Save") : $t("app.screens.CreatorSales.add_time", "Add time")} disabled={busy} onPress={save} />
+      {edit ? <Btn kind="ghost" title={$t("app.screens.CreatorSales.dont_change", "Don’t change")} style={{ marginTop: 8 }} onPress={stop} /> : null}
     </Section>
   </>;
 }
@@ -177,8 +191,8 @@ export function LoopSupport({ loopId, creatorId, show }: { loopId: string; creat
 }
 
 /** On a creator's profile: shop links, sessions to book, and who is thanked. Nothing when there is nothing. */
-export function CreatorShelf(p: { creatorId: string; show: Show }) { return useSales() ? <Shelf key={p.creatorId} {...p} /> : null; }
-function Shelf({ creatorId, show }: { creatorId: string; show: Show }) {
+export function CreatorShelf(p: { creatorId: string; show: Show; navigation: any }) { return useSales() ? <Shelf key={p.creatorId} {...p} /> : null; }
+function Shelf({ creatorId, show, navigation }: { creatorId: string; show: Show; navigation: any }) {
   const base = `/creators/${encodeURIComponent(creatorId)}`; const me = useSession(s => s.activeId); const tips = useMoney('tips'); const { busy, send } = useSend(show); const [pick, setPick] = useState<string | null>(null); const [paying, setPaying] = useState(false); const [name, setName] = useState('');
   const links = useGet<ShopLink[]>(`${base}/merch`).a ?? []; const slots = useGet<Slot[]>(`${base}/coaching`); const thanks = useGet<{ names: string[]; mine: string | null; canBeNamed: boolean }>(`${base}/credits`);
   const own = me === creatorId; const times = [...(slots.a ?? [])].filter(x => x.mine || x.state === 'open').sort((x, y) => x.startAt - y.startAt); const c = thanks.a;
@@ -188,7 +202,7 @@ function Shelf({ creatorId, show }: { creatorId: string; show: Show }) {
   return <>
     {links.length ? <Section title={$t("app.screens.CreatorSales.shop", "Shop")}><Card>{links.map(l => <Row key={l.i} icon="link" title={l.title} sub={l.url.replace(/^https:\/\//, '').split('/')[0]} onPress={() => open(l)} />)}</Card></Section> : null}
     {times.length ? <Section title={$t("app.screens.CreatorSales.book_a_session", "Book a session")}>{times.map(x => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{slotWhen(x)}</Text>
-      {x.state === 'booked' ? <Text style={[T.body, { marginTop: 8, color: C.money }]}>{$t("app.screens.CreatorSales.you_booked", "You booked this. Write to them to agree how you meet.")}</Text>
+      {x.state === 'booked' ? <><Text style={[T.body, { marginTop: 8, color: C.money }]}>{$t("app.screens.CreatorSales.you_booked", "You booked this. Write to them to agree how you meet.")}</Text><Btn small kind="ghost" title={$t("app.screens.CreatorSales.my_sessions", "My sessions")} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => navigation.navigate('Coaching')} /></>
         : own || !tips ? <Text style={[T.small, { marginTop: 8 }]}>{rupees(x.price)}</Text>
         : pick === x.id ? <><RefundRule creatorId={creatorId} /><View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={`${$t("app.screens.CreatorSales.pay", "Pay")} ${rupees(x.price)}`} disabled={paying} onPress={() => book(x)} /><Btn small kind="ghost" title={$t("app.screens.CreatorSales.back", "Back")} disabled={paying} onPress={() => setPick(null)} /></View></>
         : x.state === 'held' ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.CreatorSales.finish_paying", "Held for you until the payment is finished. Open it again under Payments.")}</Text>

@@ -144,10 +144,17 @@ def reserved(db: Session, p: M.Product, but_user: str) -> int:
     return db.scalar(select(func.count(func.distinct(O.user_id))).where(O.kind == "product", O.ref_id == p.id, O.user_id != but_user, or_(
         and_(O.status == "created", O.at > now - STOCK_HOLD_MS), and_(O.status.in_(UNRESOLVED), O.at > now - LINK_TTL_MS)))) or 0
 
+def _meet(db: Session, u: M.User, p: M.Product):
+    """For anything new between the two; an order that was begun stays as it is."""
+    from .leaving import gone_for
+    from .v2common import blocked_between
+    if gone_for(u, db.get(M.User, p.creator_id)) or blocked_between(db, u.id, p.creator_id): raise HTTPException(404, "Product not found")
+
 def keep_one(db: Session, u: M.User, pid: str):
     """Called in the order's own transaction: under the product's lock, so two buyers of the last item take turns. The second gets no order."""
     p = db.get(M.Product, pid, with_for_update=True, populate_existing=True)
     if not p or not p.active: raise HTTPException(404, "Product not found")
+    _meet(db, u, p)
     if p.stock is not None and p.stock <= 0: raise HTTPException(409, "Sold out")
     if p.stock is not None and p.stock <= reserved(db, p, u.id): raise HTTPException(409, "Someone is paying for the last one right now. Try again in half an hour")
 
@@ -163,7 +170,13 @@ def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session 
     if owns(db, u, p): raise HTTPException(409, "You already own this — open it from your purchases")
     if p.stock is not None and p.stock <= 0: raise HTTPException(409, "Sold out")
     if p.price == 0:  # v5: record the claim so free claimers can write Real Talk (no payment order is created)
+        _meet(db, u, p)
+        p = db.get(M.Product, p.id, with_for_update=True, populate_existing=True)      # one after another: the last one goes to one person, a double tap takes one
+        if not p or not p.active or p.price: raise HTTPException(409, "This item has just changed. Please open it again")
         if not db.get(M.StoreClaim, (u.id, p.id)):
+            if p.stock is not None:
+                if p.stock <= 0: raise HTTPException(409, "Sold out")
+                p.stock -= 1
             db.add(M.StoreClaim(user_id=u.id, product_id=p.id, creator_id=p.creator_id)); audit(db, u.handle, "store.claim_free", p.id); db.commit()
         return {"orderId": None, "status": "free", "payUrl": None, "provider": None, "testMode": False, "message": "This one is free — no payment needed.", "mediaUrl": file_link(p)}
     return create_order(db, u, kind="product", ref_id=p.id, creator_id=p.creator_id, amount=p.price, currency=p.currency, provider=b.provider, description=p.title,
