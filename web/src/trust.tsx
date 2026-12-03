@@ -35,6 +35,7 @@ export function TrustcheckPage({ showType, account }: { showType: boolean; accou
   const rows = docRows(chosen, serverDocs ? vaultFromServer(serverDocs) : null, needs.data?.available ? needsFromServer(needs.data.data.items) : {});
   const last = checks.data?.available ? latestTrustcheck(checks.data.data) : null;
   const ids = serverDocs ? liveDocIds(serverDocs) : [];
+  const priced = slabs.find(s => s.key === chosen)?.price != null;   // never start a check whose price nobody has published
   const canStart = !!catalogue && !!serverDocs && checks.data?.available === true;
   const start = () => a.run(async () => {
     if (!catalogue) return;
@@ -53,11 +54,11 @@ export function TrustcheckPage({ showType, account }: { showType: boolean; accou
       <h1>Trustcheck your business before your first campaign</h1>
       {account.trustedBusiness === true && <p><TrustedSeal /> Trusted Business</p>}
       {cat.error ? <ErrorBox error={cat.error} retry={cat.reload} /> : cat.loading && !cat.data ? <Loading rows={2} label="Loading Trustcheck" /> : null}
-      {cat.data && !cat.data.available && <p className="notice" role="status">Trustcheck isn’t available on this server yet. Prices below are the standard ones; you can’t start a check until it is.</p>}
+      {cat.data && !cat.data.available && <p className="notice" role="status">Trustcheck isn’t available on this server yet. You can’t start a check until it is.</p>}
       {last && <p>Your check: <Status s={last.status} />{last.reason ? <span className="muted small"> {last.reason}</span> : null}</p>}
       <div className="cards choice" role="radiogroup" aria-label="Trustcheck slab">{slabs.map(s => (
         <button key={s.key} type="button" role="radio" aria-checked={chosen === s.key} className="card choice__opt" onClick={() => setPick(s.key)}>
-          <b>{s.name}</b><span className="choice__price">{rupees(s.price)}</span><span className="muted small">{s.note} · one time · incl. GST</span>
+          <b>{s.name}</b>{s.price === null ? <span className="muted">Price not published yet</span> : <span className="choice__price">{rupees(s.price)}</span>}<span className="muted small">{s.note} · one time · incl. GST</span>
         </button>))}</div>
       <h2>Documents (from your Trust Vault)</h2>
       {vault.data && !vault.data.available && <p className="muted small">Your Trust Vault isn’t connected on this server yet, so every document shows as not added.</p>}
@@ -69,7 +70,7 @@ export function TrustcheckPage({ showType, account }: { showType: boolean; accou
       {canStart && catalogue && (<div className="card card--flat">
         {catalogue.noticeText && <p className="small">{catalogue.noticeText}</p>}
         <label className="check"><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} /> I agree to this notice and to VibeLoop checking these documents</label>
-        <p><button className="btn btn--primary" disabled={a.busy || !agree} aria-busy={a.busy} onClick={start}>Start Trustcheck</button></p>
+        <p><button className="btn btn--primary" disabled={a.busy || !agree || !priced} aria-busy={a.busy} onClick={start}>Start Trustcheck</button></p>{!priced && <p className="muted small">You can start this check once its price is published.</p>}
       </div>)}
       {msg && <p className="notice" role="status">{msg}</p>}<FormError err={a.err} />
     </section>

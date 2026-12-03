@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FALLBACK_SLABS, mergeSlabs, pickSlab, docNeed, docRows, ADV_TYPES, extraNeed, madeWithAi, creativeLabels, showSeal, SEAL_GREEN,
+import { TRUST_SLABS, mergeSlabs, pickSlab, docNeed, docRows, ADV_TYPES, extraNeed, madeWithAi, creativeLabels, showSeal, SEAL_GREEN,
   trustcheckOn, advertiserTypeOn, studioCreativesOn, trustedSealOn, type DocKey, type SlabKey, type Need } from '../src/trustModel.ts';
 import { WEB_HOOKS } from '../src/configHooks.ts';
 
@@ -14,14 +14,14 @@ test('every R132 switch is OFF unless exactly true, and listed in WEB_HOOKS', ()
     assert.equal(f({ [k]: true }), true); assert.ok(WEB_HOOKS.some(([x]) => x === k), k);
   }
 });
-test('fallback slabs are ₹179 / ₹449 / ₹1,299 / ₹0', () => {
-  assert.deepEqual(FALLBACK_SLABS.map(s => [s.key, s.price]), [['local', 17900], ['regional', 44900], ['national', 129900], ['seva', 0]]);
-  assert.deepEqual(mergeSlabs(undefined), FALLBACK_SLABS); assert.deepEqual(mergeSlabs(null), FALLBACK_SLABS); assert.deepEqual(mergeSlabs('x'), FALLBACK_SLABS);
+test('no published price: no amount is shown (the prototype prices were samples); charity is ₹0', () => {
+  assert.deepEqual(TRUST_SLABS.map(s => [s.key, s.price]), [['local', null], ['regional', null], ['national', null], ['seva', 0]]);
+  assert.deepEqual(mergeSlabs(undefined), TRUST_SLABS); assert.deepEqual(mergeSlabs(null), TRUST_SLABS); assert.deepEqual(mergeSlabs('x'), TRUST_SLABS);
 });
-test('server prices win; bad prices keep the fallback; seva stays free', () => {
+test('published prices are used; bad ones count as not published; seva stays free', () => {
   const m = mergeSlabs({ local: 19900, regional: { price: 49900 }, national: -1, seva: 5000 });
-  assert.deepEqual(m.map(s => s.price), [19900, 49900, 129900, 0]);
-  assert.deepEqual(mergeSlabs({ local: 1.5, regional: '449' }).map(s => s.price), [17900, 44900, 129900, 0]);
+  assert.deepEqual(m.map(s => s.price), [19900, 49900, null, 0]);
+  assert.deepEqual(mergeSlabs({ local: 1.5, regional: '449' }).map(s => s.price), [null, null, null, 0]);
 });
 test('slab selection', () => {
   assert.equal(pickSlab({}), 'local'); assert.equal(pickSlab({ states: 1 }), 'local'); assert.equal(pickSlab({ states: 2 }), 'regional'); assert.equal(pickSlab({ states: 3 }), 'regional');
@@ -81,7 +81,7 @@ test('server needs can never make GSTIN or Udyam Needed', () => {
   assert.equal(docRows('national', null, n).length, 4);
 });
 test('catalogue prices feed the slabs; seva stays free', () => {
-  assert.deepEqual(mergeSlabs(slabPricesFromCatalogue({ 'trust.trustcheck.local': 19900, 'trust.trustcheck.national': 99900, 'trust.trustcheck.seva': 100 })).map(s => s.price), [19900, 44900, 99900, 0]);
+  assert.deepEqual(mergeSlabs(slabPricesFromCatalogue({ 'trust.trustcheck.local': 19900, 'trust.trustcheck.national': 99900, 'trust.trustcheck.seva': 100 })).map(s => s.price), [19900, null, 99900, 0]);
   assert.deepEqual(slabPricesFromCatalogue({ 'trusted_business.local': 19900, trusted_business_national: 1 }), {});   // old guessed codes are ignored
   assert.deepEqual(slabPricesFromCatalogue(null), {});
 });

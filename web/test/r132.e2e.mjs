@@ -42,6 +42,7 @@ const axe = async (p, what) => { scans++; const r = await new AxeBuilder({ page:
 for (const [scheme, width] of [['light', 1280], ['dark', 390]]) { const t = `${scheme}-${width}`; const { p, ctx, calls } = await page({ scheme, width });
   await go(p, '/trustcheck'); await shot(p, `trustcheck-${t}`); await wide(p, `trustcheck ${t}`); await axe(p, `trustcheck ${t}`);
   ok(/199/.test(await p.locator('[role=radio]', { hasText: 'Local' }).first().innerText()), 'Trustcheck: price comes from the price list (₹199)');
+  ok(await p.getByText('Price not published yet').count() === 2, 'a slab with no published price shows no amount');
   ok(/Optional/.test(await p.locator('tr', { hasText: 'GSTIN' }).innerText()), 'GSTIN stays Optional even when the server says Needed');
   const box = await p.locator('[data-mscreen=Trustcheck] input[type=checkbox]').boundingBox(), lab = await p.locator('[data-mscreen=Trustcheck] label.check').boundingBox();
   ok(box && lab && box.width <= 30 && box.x - lab.x < 10, 'consent box sits at the start of its line');

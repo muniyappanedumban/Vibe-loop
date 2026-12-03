@@ -15,19 +15,19 @@ export const trustedSealOn = on(TRUSTED_SEAL_FLAG);
 
 // ---------- Trustcheck slabs ----------
 export type SlabKey = 'local' | 'regional' | 'national' | 'seva';
-export type Slab = { key: SlabKey; name: string; price: number; note: string };   // price in paise, incl. GST, one time
-/** Fallback prices (paise) used only when the server sends none. The server config is the source of truth. */
-export const FALLBACK_SLABS: Slab[] = [
-  { key: 'local', name: 'Local', price: 17900, note: 'One city or PIN area' },
-  { key: 'regional', name: 'Regional', price: 44900, note: 'Up to 3 states' },
-  { key: 'national', name: 'National', price: 129900, note: 'All of India' },
+export type Slab = { key: SlabKey; name: string; price: number | null; note: string };   // price in paise, incl. GST, one time; null = not published
+/** No prices here: an amount is shown only when the admin's price list publishes it (the prototype's numbers were samples). */
+export const TRUST_SLABS: Slab[] = [
+  { key: 'local', name: 'Local', price: null, note: 'One city or PIN area' },
+  { key: 'regional', name: 'Regional', price: null, note: 'Up to 3 states' },
+  { key: 'national', name: 'National', price: null, note: 'All of India' },
   { key: 'seva', name: 'Registered charity', price: 0, note: '12A/80G proof' },
 ];
-const KEYS = FALLBACK_SLABS.map(s => s.key);
-/** Server prices win slab by slab; a missing, negative or non-integer price keeps the fallback. Charity is always free. */
+const KEYS = TRUST_SLABS.map(s => s.key);
+/** Published price per slab; a missing, negative or non-integer one is null (never a made-up amount). Charity is always free. */
 export function mergeSlabs(server: unknown): Slab[] {
   const m = server && typeof server === 'object' ? server as Record<string, unknown> : {};
-  return FALLBACK_SLABS.map(s => {
+  return TRUST_SLABS.map(s => {
     if (s.key === 'seva') return s;
     const v = m[s.key];
     const price = typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : (v && typeof v === 'object' && Number.isInteger((v as { price?: unknown }).price) && (v as { price: number }).price >= 0 ? (v as { price: number }).price : s.price);
