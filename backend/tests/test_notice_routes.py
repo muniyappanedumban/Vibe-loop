@@ -8,6 +8,7 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
+    "HiringApplication", "HiringJob", "HiringNewJob", "Meeting", "Meetings", "OrgEnquiries", "ProProfile", "ProVerify",
     "AccountActivity", "AccountMode", "AccountRecovery", "AccountStanding", "Accounts", "AdPreferences", "AddPhone", "Archive", "AskBox", "AskOrShare", "Asks",
     "AudienceGrowth", "Audio", "BackstagePass", "Badges", "BirthdayBuddy", "BlinkArchive", "BlinkChain", "BlinkStickersEdit", "Blog", "BookNook",
     "BoostCreate", "BoostDetail", "Boosts", "BrandEnquiries", "BubbleMojiGallery", "BucketBoard", "BucketBoardPerson", "Business", "BusinessBilling",
