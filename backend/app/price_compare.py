@@ -131,9 +131,9 @@ def reviews(pid: str, cursor: str = Query("", max_length=80), u: M.User = Depend
 class ReportIn(BaseModel): reason: str = Field(min_length=2, max_length=500)
 
 @router.post("/compare/reviews/{rid}/report")
-def report(rid: str, b: ReportIn, u: M.User = Depends(viewer), _: M.User = Depends(write_limit("report")), db: Session = Depends(get_db)):
+def report(rid: str, b: ReportIn, req: Request, u: M.User = Depends(viewer), _: M.User = Depends(write_limit("report")), db: Session = Depends(get_db)):
     from .routes_speakup import SpeakUpIn, speak_up
-    speak_up(SpeakUpIn(category="complaint", targetType="partner_rv", targetId=rid[:60], details=b.reason), u, db); return {"ok": True}
+    speak_up(SpeakUpIn(category="complaint", targetType="partner_rv", targetId=rid[:60], details=b.reason), req, u, db); return {"ok": True}
 
 def _rv(db: Session, rid: str) -> M.Review | None: r = db.get(M.Review, rid); return r if r and r.type == TYPE else None
 def _info(db: Session, rid: str): r = _rv(db, rid); return {"label": f"Product review: {r.text[:80]}", "userId": r.author_id, "status": r.status} if r else None
