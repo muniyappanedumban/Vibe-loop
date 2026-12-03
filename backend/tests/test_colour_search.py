@@ -85,11 +85,15 @@ def test_the_same_people_are_left_out_as_in_post_search(client, riya, on, why):
         db.commit()
     assert ids(find(client, riya)) == []
 
-def test_by_mood(client, riya, on):
+def test_by_mood(client, riya, on, monkeypatch):
     with SessionLocal() as db: db.query(M.Post).update({M.Post.mood: "Other"}); db.commit()
     post("p_fun", mood="Funny"); post("p_sad", mood="Emotional"); post("p_quiet", mood="Funny", audience="quiet")
     ask = lambda m: client.get("/search/mood", params={"m": m}, headers=riya)  # noqa: E731
-    assert ids(ask("funny")) == ["p_fun"] and ids(ask("emotional")) == ["p_sad"] and ask("angry").status_code == 422
+    assert ids(ask("funny")) == ["p_fun"] and ids(ask("emotional")) == ["p_sad"] and ids(ask("FUNNY ")) == ["p_fun"] and ask("angry").status_code == 404 and ask("x" * 31).status_code == 422 and ask("").status_code == 422
+    from app import glow_discovery as G
+    old = G.settings; moods = [{"key": "Festive"}, {"key": "Funny", "on": False}]
+    monkeypatch.setattr(G, "settings", lambda db: {**old(db), "mood": {**old(db)["mood"], "moods": moods}})
+    post("p_new", mood="Festive"); assert ids(ask("festive")) == ["p_new"] and ask("funny").status_code == 404      # one that staff added, one they switched off
 
 @pytest.mark.parametrize("where", ["/search/mood?m=funny", "/search/colour?c=red"])
 def test_safe_search_leaves_sensitive_posts_out(client, riya, on, where):

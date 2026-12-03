@@ -127,9 +127,12 @@ def by_colour(c: Colour, cursor: str | None = Query(None, max_length=400), u: M.
     _on(db, u, "colourSearch"); return _answer(db, u, M.Post.id.in_(select(PostColour.post_id).where(PostColour.colour == c, PostColour.at > M.now_ms() - DAYS * 86_400_000)), cursor)
 
 @router.get("/search/mood")
-def by_mood(m: Literal["happy", "funny", "inspiring", "relaxing", "emotional"], cursor: str | None = Query(None, max_length=400),
+def by_mood(m: str = Query(min_length=1, max_length=30), cursor: str | None = Query(None, max_length=400),
             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """By the mood its author chose. Not /feed/v2?mode=mood: that is a feed, without safe search."""
-    _on(db, u, "moodSearch"); return _answer(db, u, func.lower(M.Post.mood) == m, cursor)
+    """By the mood its author chose, one that staff left on (glow_discovery). Not /feed/v2?mode=mood: that is a feed, without safe search."""
+    from .glow_discovery import settings
+    _on(db, u, "moodSearch")
+    if m.strip().lower() not in {str(x["key"]).lower() for x in settings(db)["mood"]["moods"] if x.get("on", True)}: raise HTTPException(404, "No such mood")
+    return _answer(db, u, func.lower(M.Post.mood) == m.strip().lower(), cursor)
 
 COLOURS = get_args(Colour)
