@@ -123,6 +123,10 @@ def retention_loop(stop, every_sec: int = 3600):
     while not stop.wait(every_sec):
         db = SessionLocal()
         try:
+            try:
+                from .addons.addon_safety import sweep; sweep(db)      # R152: add-on notes older than admin's number of days (0 = keep)
+            except Exception:
+                import logging; logging.getLogger("vibeloop.retention").exception("add-on sweep failed"); db.rollback()
             p = policy(db); today = dt.datetime.now(dt.timezone.utc)
             last = (db.get(M.KV, ("privacy", "retention_last")) or M.KV(value={})).value or {}
             if p["scheduled"] and today.hour >= 2 and last.get("day") != today.strftime("%Y-%m-%d"):

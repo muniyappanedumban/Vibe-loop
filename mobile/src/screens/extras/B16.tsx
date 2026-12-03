@@ -210,8 +210,8 @@ export const PackingKits = withVault('PackingKits', PackingKitsScreen);
 // ---------------- Mood Weather ----------------
 const SKY_C: Record<string, string> = { sunny: '#F5A524', partly: '#C9A400', cloudy: '#8B8D98', rainy: '#3E63DD', stormy: '#6E56CF' };
 type Weather = { day: string; skies: { sky: string; label: string }[]; forecast: string | null; forecastLabel: string | null; counts: Record<string, number>; reported: number; members: number;
-  mine: { sky: string; note: string } | null; people: { user: U; sky: string | null; note: string }[]; week: { day: string; forecast: string | null; reports: number }[] };
-function MoodWeatherScreen({ route }: any) {
+  mine: { sky: string; note: string } | null; people: { id?: string | null; user: U; sky: string | null; note: string }[]; week: { day: string; forecast: string | null; reports: number }[] };
+function MoodWeatherScreen({ route, navigation }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<Weather>(cid ? `/addons/b16/convs/${cid}/weather` : null); const { busy, act } = useAct(reload, show);
   const [note, setNote] = useState('');
@@ -235,11 +235,14 @@ function MoodWeatherScreen({ route }: any) {
         <Field value={note} onChangeText={setNote} maxLength={100} placeholder={d.mine?.note || 'Add a line (optional), then tap a sky'} />
         {d.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B16.clear_my_weather", "Clear my weather")} disabled={busy} onPress={() => act('DELETE', `/addons/b16/convs/${cid}/weather`, undefined, 'Cleared')} /> : null}
       </Card>
+      <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.extras.B16.mood_not_medical", "Everybody in this group sees it. This is not medical advice.")}</Text>
+      {d.mine?.sky === 'stormy' ? <Btn small kind="ghost" title={$t("app.screens.extras.B16.find_help_now", "Find help now")} onPress={() => navigation.navigate('PageView', { slug: 'sos-lane' })} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B16.today_in_the_group", "Today in the group")}</Text>
       {d.people.map(p => <Card key={p.user?.id} style={{ marginTop: S.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ width: 28, marginRight: 10, alignItems: 'center' }}>{p.sky ? <SkyIcon sky={p.sky} size={26} /> : <Text style={T.small}>·</Text>}</View>
           <View style={{ flex: 1 }}><Text style={T.body}>{p.user?.name ?? 'Member'}</Text>{p.note ? <Text style={T.small}>“{p.note}”</Text> : !p.sky ? <Text style={T.small}>{$t("app.screens.extras.B16.not_reported_yet", "Not reported yet")}</Text> : null}</View>
+          {p.note && p.id ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B16.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'mood', id: p.id } })} /> : null}
         </View>
       </Card>)}
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B16.last_7_days", "Last 7 days")}</Text>

@@ -54,3 +54,14 @@ def test_hood(client, by_owner):
     assert see("u4") == ["m_blk"]
     block(*(("u5", "u4") if by_owner else ("u4", "u5"))); block("u6", "u5")
     assert see("u4") == [] and see("u5") == see("u6") == ["m_blk"]
+
+
+@WAYS
+def test_job(client, admin, riya, monkeypatch, by_owner):
+    from tests import test_hiring as T
+    monkeypatch.setitem(BASE["features"], "adsManager", True)
+    T.verified_employer(client, admin, riya); j = T.live_job(client, admin, riya)["id"]; c, d = T.candidate(client), T.candidate(client, "u5@demo.vibeloop.app")
+    owner = T.me(client, riya)["id"]
+    block(*((owner, "u1") if by_owner else ("u1", owner)))
+    send = lambda h: client.post(f"/hiring/jobs/{j}/apply", headers=h, json={"answers": ["3"], "consent": True}).status_code
+    assert (send(c), send(d)) == (404, 200)

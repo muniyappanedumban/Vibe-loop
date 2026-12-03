@@ -249,12 +249,17 @@ def admin_list(status: str | None = None, a: M.User = Depends(MOD), db: Session 
 
 class RemoveIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
 
+def take_down(db: Session, br: Brief, reason: str):
+    """Staff remove a brief, here or after a report. Who applied and who wrote it are told. Caller commits."""
+    if br.status == "removed": return
+    br.status, br.note = "removed", reason
+    for x in db.scalars(select(Application).where(Application.brief_id == br.id, Application.status.in_(("applied", "accepted")))):
+        _set(x, "rejected", "Brief removed by VibeLoop"); _notice(db, x.creator_id, f"Brief removed: {br.title}")
+    _notice(db, br.owner_id, f"Brief removed: {br.title}", reason)
+
 @router.post("/admin/briefs/{bid}/remove")
 def admin_remove(bid: str, b: RemoveIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     br = db.get(Brief, bid)
     if not br: raise HTTPException(404, "Brief not found")
-    br.status, br.note = "removed", b.reason.strip()
-    for x in db.scalars(select(Application).where(Application.brief_id == bid, Application.status.in_(("applied", "accepted")))):
-        _set(x, "rejected", "Brief removed by VibeLoop"); _notice(db, x.creator_id, f"Brief removed: {br.title}")
-    _notice(db, br.owner_id, f"Brief removed: {br.title}", b.reason)
+    take_down(db, br, b.reason.strip())
     audit(db, a.handle, "brief.remove", f"{bid} {b.reason}"); db.commit(); return bj(br, db)

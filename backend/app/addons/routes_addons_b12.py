@@ -9,7 +9,7 @@
 """
 from datetime import datetime, timezone
 from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, ForeignKey, UniqueConstraint, select, func
 from sqlalchemy.orm import Session, Mapped, mapped_column
@@ -436,13 +436,17 @@ def deal_upvote(did: str, u: M.User = Depends(current_user), db: Session = Depen
     return deal_json(db, d, u)
 
 @router.post("/addons/b12/deals/{did}/report")
-def deal_report(did: str, b: DealReport, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def deal_report(did: str, b: DealReport, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_DEAL, "Local Deals Board"); d = get_deal(db, did, u)
     if d.user_id == u.id: raise HTTPException(400, "You can't report your own deal")
     if db.scalar(select(B12DealReport.id).where(B12DealReport.deal_id == d.id, B12DealReport.user_id == u.id)): raise HTTPException(409, "You already reported this deal")
     db.add(B12DealReport(deal_id=d.id, user_id=u.id, reason=b.reason)); db.flush()
     n = db.scalar(select(func.count()).select_from(B12DealReport).where(B12DealReport.deal_id == d.id)) or 0
-    if n >= on(db, None, "addons.glow.localDealsHideAt"): d.hidden = True  # held for staff review
+    if n >= on(db, None, "addons.glow.localDealsHideAt") and not d.hidden:      # held for staff review: in their queue (Speak Up), filed while it can still be seen
+        from ..routes_speakup import SpeakUpIn, speak_up
+        try: speak_up(SpeakUpIn(category={"fake": "scam", "offensive": "violation"}.get(b.reason, "complaint"), targetType="deal", targetId=d.id, details=f"Local deal hidden after {n} reports, the last one: {b.reason}"), req, u, db)
+        except HTTPException: pass      # this person reported a lot today: hidden all the same, and in the list of reported deals
+        d.hidden = True
     db.commit(); return {"ok": True, "hidden": d.hidden}
 
 @router.delete("/addons/b12/deals/{did}")

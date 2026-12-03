@@ -1,5 +1,6 @@
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
+import { ReportFlag } from '../../components/ReportFlag';
 import { date } from '../../lib/locale';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 3 (Glow): Local Pulse · Skill Swap Board · Ask Box · Memory Lane · Goal Ladder · Wish Shelf.
@@ -89,7 +90,7 @@ export function SkillSwapBoard({ navigation }: any) {
   const SkillCard = ({ s, req }: { s: Skill; req?: boolean }) => <Card style={{ marginBottom: S.sm }}>
     <Text style={T.h3}>{$t("app.screens.extras.B3.teaches", "Teaches")} {s.teach}</Text><Text style={T.small}>{$t("app.screens.extras.B3.wants_to_learn", "Wants to learn")} {s.learn} · {name(s.user)}</Text>
     {s.perfect ? <Tag label={$t("app.screens.extras.B3.perfect_swap", "PERFECT SWAP")} color={C.ink} bg={C.lime} /> : null}
-    {req ? <Btn small title={$t("app.screens.extras.B3.request_swap", "Request swap")} disabled={busy} onPress={() => ask(s)} style={{ marginTop: 8 }} /> : null}
+    {req ? <Btn small title={$t("app.screens.extras.B3.request_swap", "Request swap")} disabled={busy} onPress={() => ask(s)} style={{ marginTop: 8 }} /> : null}{req ? <ReportFlag id={`skill:${s.id}`} /> : null}
   </Card>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B3.skill_swap_board", "Skill Swap Board")} sub={$t("app.screens.extras.B3.teach_one_thing_learn_another", "Teach one thing, learn another")} />
@@ -111,7 +112,7 @@ export function SkillSwapBoard({ navigation }: any) {
       <CollapsibleSection screen="SkillSwapBoard" id="requests" index={1} title={$t("app.screens.extras.B3.requests", "Requests")}>{!swaps?.length ? <Empty text="No swap requests yet." /> : swaps.map(s => <Row key={s.id} icon="users"
         title={s.incoming ? `${name(s.from)} wants a swap` : `You asked ${name(s.to)}`} sub={`${s.listing ? `${s.listing.teach} ⇄ ${s.listing.learn} · ` : ''}${s.status}`}
         right={s.incoming && s.status === 'pending' ? <View style={{ flexDirection: 'row', gap: 6 }}>
-          <Btn small title={$t("app.screens.extras.B3.accept", "Accept")} onPress={() => answer(s, 'accept')} /><Btn small kind="ghost" title={$t("app.screens.extras.B3.decline", "Decline")} onPress={() => answer(s, 'decline')} /></View> : undefined} />)}</CollapsibleSection>
+          <Btn small title={$t("app.screens.extras.B3.accept", "Accept")} onPress={() => answer(s, 'accept')} /><Btn small kind="ghost" title={$t("app.screens.extras.B3.decline", "Decline")} onPress={() => answer(s, 'decline')} /><ReportFlag id={`swap:${s.id}`} /></View> : undefined} />)}</CollapsibleSection>
       <CollapsibleSection screen="SkillSwapBoard" id="board" index={2} title={$t("app.screens.extras.B3.board", "Board")}><Field value={q} onChangeText={setQ} placeholder={$t("app.screens.extras.B3.search_skills", "Search skills")} />
         {!shown.length ? <Empty text="Nothing on the board yet." /> : shown.map(s => <SkillCard key={s.id} s={s} req />)}</CollapsibleSection>
     </>}
@@ -134,7 +135,7 @@ function AskBoxOf({ target }: { target: string }) {
       <Card><Field label={$t("app.screens.extras.B3.your_question", "Your question")} value={txt} onChangeText={setTxt} maxLength={300} multiline placeholder={$t("app.screens.extras.B3.what_got_you_started", "What got you started?")} />
         <Toggle value={anon} onChange={setAnon} label={$t("app.screens.extras.B3.hide_my_name_from_them_staff_can_still_s", "Hide my name from them (staff can still see it)")} />
         <Btn title={busy ? 'Sending…' : 'Send question'} disabled={busy || txt.trim().length < 3} onPress={send} style={{ marginTop: 8 }} /></Card>
-      <CollapsibleSection screen="AskBox" id="answered" index={0} title={$t("app.screens.extras.B3.answered", "Answered")}>{!d.answered.length ? <Empty text="No answers yet." /> : d.answered.map(q => <QCard key={q.id} q={q} />)}</CollapsibleSection>
+      <CollapsibleSection screen="AskBox" id="answered" index={0} title={$t("app.screens.extras.B3.answered", "Answered")}>{!d.answered.length ? <Empty text="No answers yet." /> : d.answered.map(q => <QCard key={q.id} q={q}><ReportFlag id={`askreply:${q.id}`} mine={q.mine} /></QCard>)}</CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
 }
@@ -161,7 +162,7 @@ function AskInbox() {
           {tab === 'pending' ? <Field value={drafts[q.id] || ''} onChangeText={t => setDrafts({ ...drafts, [q.id]: t })} maxLength={1000} multiline placeholder={$t("app.screens.extras.B3.answer_publicly", "Answer publicly…")} /> : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
             {tab === 'pending' ? <Btn small title={$t("app.screens.extras.B3.answer", "Answer")} disabled={busy || !(drafts[q.id] || '').trim()} onPress={() => run(() => call('POST', `/addons/b3/ask/q/${q.id}/answer`, { text: drafts[q.id].trim() }), 'Answered publicly', reload)} /> : null}
-            <Btn small kind="ghost" title={$t("app.screens.extras.B3.delete", "Delete")} onPress={() => run(() => call('DELETE', `/addons/b3/ask/q/${q.id}`), 'Deleted', reload)} />
+            <Btn small kind="ghost" title={$t("app.screens.extras.B3.delete", "Delete")} onPress={() => run(() => call('DELETE', `/addons/b3/ask/q/${q.id}`), 'Deleted', reload)} /><ReportFlag type="ask" id={q.id} />
           </View></>}
       </QCard>)}</View>
     </>}
@@ -202,7 +203,7 @@ export function GoalLadder() {
   const tick = (g: Goal, step: string) => run(async () => { const r = await call<{ celebrate: boolean }>('POST', `/addons/b3/goals/${g.id}/tick`, { step }); if (r.celebrate) show(`You finished “${g.title}”!`); }, undefined, reload);
   const GoalCard = ({ g }: { g: Goal }) => <Card style={{ marginBottom: S.sm, backgroundColor: g.complete ? C.violetSoft : undefined }}>
     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={T.h3}>{g.title}</Text>{g.complete ? <Tag label={$t("app.screens.extras.B3.done", "DONE")} color={C.ink} bg={C.lime} /> : null}</View>
-    {!g.mine ? <Text style={T.small}>{name(g.user)}</Text> : null}
+    {!g.mine ? <Text style={T.small}>{name(g.user)}</Text> : null}<ReportFlag id={`goal:${g.id}`} mine={g.mine} />
     <Bar pct={g.total ? (100 * g.done) / g.total : 0} /><Text style={[T.tiny, { marginTop: 4 }]}>{g.done}/{g.total} {$t("app.screens.extras.B3.milestones", "MILESTONES ·")} {g.cheers} {$t("app.screens.extras.B3.cheers", "CHEERS")}</Text>
     {g.steps.map(s => <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: s.done }} aria-checked={s.done} disabled={!g.mine || busy} onPress={() => tick(g, s.id)} style={{ flexDirection: 'row', paddingVertical: 4 }}>
       <Text style={[T.body, { textDecorationLine: s.done ? 'line-through' : 'none' }]}>{s.done ? '✓' : '☐'} {s.text}</Text></Pressable>)}

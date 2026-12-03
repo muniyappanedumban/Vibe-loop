@@ -1,6 +1,7 @@
 import { SessionsLink } from '../LoopSessions';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
+import { ReportFlag } from '../../components/ReportFlag';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 5 (Glow): Collab Canvas · Creator Office Hours · Fan Missions · Moodboard Pins · Time-Lock Polls · Thank-You Stories.
 // Every screen talks to /addons/b5/* — the server enforces the admin switches (addons.glow.*) and every rule.
@@ -136,7 +137,7 @@ export function FanMissions() {
       </Card></CollapsibleSection>
       {d.review.length ? <CollapsibleSection screen="FanMissions" id="to-review" index={2} title={`To review · ${d.review.length}`}><Card>{d.review.map(c => <Row key={c.id} icon="check" title={`${c.fan?.name} · ${c.mission}`} sub={c.proof}
         right={<View style={{ flexDirection: 'row', gap: 6 }}><Btn small title={$t("app.screens.extras.B5.ok", "OK")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/claims/${c.id}`, { approve: true }), `+${c.points} pts awarded`)} />
-          <Btn small kind="ghost" title={$t("app.screens.extras.B5.no", "No")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/claims/${c.id}`, { approve: false }), 'Declined')} /></View>} />)}</Card></CollapsibleSection> : null}
+          <Btn small kind="ghost" title={$t("app.screens.extras.B5.no", "No")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/claims/${c.id}`, { approve: false }), 'Declined')} /><ReportFlag id={`proof:${c.id}`} /></View>} />)}</Card></CollapsibleSection> : null}
       {d.mine.length ? <CollapsibleSection screen="FanMissions" id="your-missions" index={3} title={$t("app.screens.extras.B5.your_missions", "Your missions")}><Card>{d.mine.map(m => <Row key={m.id} icon="flag" tint={m.active ? C.violet : C.inkSoft} title={m.title} sub={`${m.points} pts · ${m.completed} done${m.active ? '' : ' · closed'}`}
         right={m.active ? <Btn small kind="ghost" title={$t("app.screens.extras.B5.close", "Close")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/${m.id}/close`), 'Mission closed')} /> : undefined} />)}</Card></CollapsibleSection> : null}
       <CollapsibleSection screen="FanMissions" id="your-top-fans" index={4} title={$t("app.screens.extras.B5.your_top_fans", "Your top fans")}><Card>{d.board.map((b, i) => <Row key={b.user?.id ?? i} icon="trophy" tint={i < 3 ? C.tangerine : C.violet} title={`${i + 1}. ${b.user?.name}`} right={<Tag label={`${b.points} pts`} />} />)}
@@ -211,7 +212,7 @@ export function TimeLockPolls() {
             : p.myVote === null ? <Btn small kind="ghost" title={o} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/polls/${p.id}/vote`, { choice: i }), 'Vote locked in')} />
             : <Text style={T.body}>{p.myVote === i ? '● ' : '○ '}{o}</Text>}
         </View>)}
-        {!p.revealed && p.myVote !== null ? <Tag label={$t("app.screens.extras.B5.voted_sealed_until_reveal", "Voted · sealed until reveal")} /> : null}
+        <ReportFlag id={`lockpoll:${p.id}`} mine={p.mine} />{!p.revealed && p.myVote !== null ? <Tag label={$t("app.screens.extras.B5.voted_sealed_until_reveal", "Voted · sealed until reveal")} /> : null}
         {p.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B5.delete", "Delete")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b5/polls/${p.id}`), 'Poll deleted')} style={{ marginTop: 6 }} /> : null}
       </Card>)}
       {!d.length ? <Card><Empty t="No polls yet — seal the first one." /></Card> : null}
@@ -235,11 +236,11 @@ export function ThankYouStories() {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
       {d.inbox.length ? <CollapsibleSection screen="ThankYouStories" id="waiting-ok" index={0} title={`Waiting for your OK · ${d.inbox.length}`}><Card>{d.inbox.map(t => <View key={t.id} style={{ marginBottom: 10 }}>
-        <Row icon="gift" title={`From ${t.author?.name}`} sub={t.text} />
+        <Row icon="gift" title={`From ${t.author?.name}`} sub={t.text} right={<ReportFlag id={`thanks:${t.id}`} />} />
         <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={$t("app.screens.extras.B5.show_publicly", "Show publicly")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/thanks/${t.id}/decide`, { approve: true }), 'Now on your profile')} />
           <Btn small kind="ghost" title={$t("app.screens.extras.B5.keep_private", "Keep private")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/thanks/${t.id}/decide`, { approve: false }), 'Declined')} /></View>
       </View>)}</Card></CollapsibleSection> : null}
-      <CollapsibleSection screen="ThankYouStories" id="thanks-about-you" index={1} title={$t("app.screens.extras.B5.thanks_about_you", "Thanks about you")}><Card>{d.aboutMe.map(t => <Row key={t.id} icon="heart" title={t.author?.name ?? ''} sub={`${t.text} · ${ago(t.at)}`} />)}{!d.aboutMe.length ? <Empty t="Approved stories appear here and on your profile." /> : null}</Card></CollapsibleSection>
+      <CollapsibleSection screen="ThankYouStories" id="thanks-about-you" index={1} title={$t("app.screens.extras.B5.thanks_about_you", "Thanks about you")}><Card>{d.aboutMe.map(t => <Row key={t.id} icon="heart" title={t.author?.name ?? ''} sub={`${t.text} · ${ago(t.at)}`} right={<ReportFlag id={`thanks:${t.id}`} />} />)}{!d.aboutMe.length ? <Empty t="Approved stories appear here and on your profile." /> : null}</Card></CollapsibleSection>
       <CollapsibleSection screen="ThankYouStories" id="you-wrote" index={2} title={$t("app.screens.extras.B5.you_wrote", "You wrote")}><Card>{d.written.map(t => <Row key={t.id} icon="send" title={`To ${t.subject?.name}`} sub={t.text}
         right={<Tag label={t.status} color={t.status === 'approved' ? C.money : C.inkSoft} bg={t.status === 'approved' ? C.moneySoft : C.track} />} />)}{!d.written.length ? <Empty t="Nothing yet." /> : null}</Card></CollapsibleSection>
     </>}

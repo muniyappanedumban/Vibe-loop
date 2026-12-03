@@ -69,6 +69,7 @@ export function TrustcheckPage({ showType, account }: { showType: boolean; accou
       <p className="muted small">GSTIN and Udyam are always optional. Invoices show your GSTIN only if you added one.</p>
       {canStart && catalogue && (<div className="card card--flat">
         {catalogue.noticeText && <p className="small">{catalogue.noticeText}</p>}
+        <p className="muted">Trustcheck looks at the documents you give us. It isn’t a government approval and doesn’t guarantee your products or services.</p>
         <label className="check"><input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} /> I agree to this notice and to VibeLoop checking these documents</label>
         <p><button className="btn btn--primary" disabled={a.busy || !agree || !priced} aria-busy={a.busy} onClick={start}>Start Trustcheck</button></p>{!priced && <p className="muted small">You can start this check once its price is published.</p>}
       </div>)}

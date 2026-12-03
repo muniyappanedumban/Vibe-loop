@@ -5,6 +5,7 @@
 import { Ev } from '../lib/motionEvent';
 import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
+import { ReportFlag } from '../components/ReportFlag';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Platform, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -92,7 +93,7 @@ export function LiveRoom({ navigation, route }: any) {
         <LiveExtras id={id} host={!!mine} show={show} />
         {mine && !ended ? <LiveShield id={id} show={show} /> : null}
         {(v as any)?.guest ? <Ev motionKey="glow.host_joins_guest" kind="rise"><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.LiveRoom.you_re_a_guest_on_this_live_your_camera_", "You're a guest on this live — your camera and mic are on.")}</Text></Ev> : null}
-        <Card style={{ maxHeight: 260, marginBottom: 8 }}><ScrollView>{msgs.length ? msgs.map(m => <Ev key={m.id} motionKey="glow.live_comments" kind="rise" when={m.at > (opened.current ?? Infinity)}><Text style={[T.small, { marginBottom: 4 }]}><Text style={{ fontWeight: '700', color: C.ink }}>@{m.by.replace(/^@/, '')}</Text> {m.text}</Text></Ev>) : <Text style={T.small}>{$t("app.screens.LiveRoom.no_comments_yet", "No comments yet.")}</Text>}</ScrollView></Card>
+        <Card style={{ maxHeight: 260, marginBottom: 8 }}><ScrollView>{msgs.length ? msgs.map(m => <Ev key={m.id} motionKey="glow.live_comments" kind="rise" when={m.at > (opened.current ?? Infinity)}><Text style={[T.small, { marginBottom: 4 }]}><Text style={{ fontWeight: '700', color: C.ink }}>@{m.by.replace(/^@/, '')}</Text> {m.text}</Text><ReportFlag id={`livecomment:${m.id}`} mine={m.mine} /></Ev>) : <Text style={T.small}>{$t("app.screens.LiveRoom.no_comments_yet", "No comments yet.")}</Text>}</ScrollView></Card>
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.LiveRoom.say_something_nice", "Say something nice")} maxLength={300} /></View><Btn small title={$t("app.screens.LiveRoom.send", "Send")} onPress={send} /></View>
         {mine && !ended ? <Btn kind="ghost" title={$t("app.screens.LiveRoom.end_live", "End live")} style={{ marginTop: S.md }} onPress={end} /> : null}
         {mine && ended ? <Ev motionKey="glow.end_of_live_summary" kind="rise"><Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t("app.screens.LiveRoom.post_a_replay", "Post a replay?")}</Text>

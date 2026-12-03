@@ -120,7 +120,7 @@ def box_create(cid: str, b: BoxIn, u: M.User = Depends(current_user), db: Sessio
     need(db, u, *CB); c = conv_for(db, cid, u)
     if not c.group: raise HTTPException(400, "Confession Box works in group chats only")
     x = ConfessionBox(conv_id=c.id, created_by=u.id, title=b.title.strip()); db.add(x); db.commit()
-    notify(c, u, "Confession Box opened", f"“{x.title}” — drop a note, nobody sees who", "ConfessionBox"); return box_json(db, x, u)
+    notify(c, u, "Confession Box opened", f"“{x.title}” — drop a note. Members don’t see who wrote it; VibeLoop can, if it is reported", "ConfessionBox"); return box_json(db, x, u)
 
 @router.get("/addons/b9/convs/{cid}/confession-boxes")
 def box_list(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -167,12 +167,22 @@ def box_close(bid: str, u: M.User = Depends(current_user), db: Session = Depends
 
 @router.get("/admin/addons/b9/confessions")
 def admin_confessions(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    rows = db.scalars(select(Confession).order_by(Confession.at.desc()).limit(100)).all()
+    """Only notes somebody reported: the rest of a private group's notes, and who wrote them, are none of our business."""
+    rows = db.scalars(select(Confession).where(Confession.id.in_(select(M.Ticket.target_id).where(M.Ticket.target_type == "confession"))).order_by(Confession.at.desc()).limit(100)).all()
+    from ..routes_speakup import sealed_for
+    hide = {t.target_id for t in db.scalars(select(M.Ticket).where(M.Ticket.target_type == "confession", M.Ticket.target_id.in_([f.id for f in rows]))) if sealed_for(db, t, a)}
+    rows = [f for f in rows if f.id not in hide]      # staff in the group, or who reported it, never learn who wrote it
+    audit(db, a.handle, "addons.b9.confessions_read", f"{len(rows)} reported notes"); db.commit()
     return [{"id": f.id, "boxId": f.box_id, "text": f.text, "at": f.at, "sender": who(db, f.user_id)} for f in rows]
 
 @router.delete("/admin/addons/b9/confessions/{fid}")
 def admin_conf_remove(fid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    if f := db.get(Confession, fid): db.delete(f)
+    from ..routes_speakup import refuse_sealed
+    for t in db.scalars(select(M.Ticket).where(M.Ticket.target_type == "confession", M.Ticket.target_id == fid)): refuse_sealed(db, t, a)
+    if f := db.get(Confession, fid):
+        from .addon_safety import confession_insiders
+        if a.id in confession_insiders(db, fid): raise HTTPException(403, "Somebody who isn't in this group has to decide")
+        db.delete(f)
     audit(db, a.handle, "addons.b9.confession_remove", fid); db.commit(); return {"ok": True}
 
 # =====================================================================

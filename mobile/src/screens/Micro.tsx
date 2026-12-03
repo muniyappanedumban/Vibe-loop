@@ -1,5 +1,6 @@
 import { shown } from '../lib/gone';
 import { usePulled } from '../lib/usePulled';
+import { sendReport, reportWords, type ReportState } from '../lib/report';
 import { kindly } from '../lib/kindNudge';
 import { mentionQuery, applyMention } from '../lib/mentions';
 import { threadFolded, countReplies } from '../lib/commentThreads';
@@ -38,6 +39,12 @@ import { EchoPanel } from '../components/Signature';
 type Cm = { creatorHeart?: boolean; id: string; by: any; user?: any; text: string; at: number; likes: number; liked?: boolean; mine?: boolean; replyTo?: string | null; editedAt?: number | null; pinned?: boolean; mediaUrl?: string | null; moji?: number | null };
 type Sort = 'old' | 'new' | 'top';
 // Comments v2 — threads (one level), reply, edit, author pin, sort Top / Newest / Oldest.
+/** Report somebody else's comment: the second tap sends it, so one slip of a finger doesn't. */
+function ReportComment({ id, refused }: { id: string; refused: (words: string) => void }) {
+  const [sure, setSure] = useState(false); const [st, setSt] = useState<ReportState>('idle');
+  const words = reportWords(st, sure ? $t("app.screens.Micro.tap_again_to_report", "Tap again to report") : $t("app.screens.Micro.report", "Report"), $t("app.screens.Micro.reported", "Reported"));
+  return <Pressable disabled={st !== 'idle'} onPress={() => { if (!sure) return setSure(true); sendReport(call, `comment:${id}`, 'Reported comment', setSt, refused); }} accessibilityRole="button" accessibilityLabel={words} hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }}><Text style={[T.small, sure && st === 'idle' && { color: C.danger, fontWeight: '700' }]}>{words}</Text></Pressable>;
+}
 export function Comments({ route }: any) {
   const pid = route?.params?.id; const [all, setItems] = useState<Cm[]>([]); const blocked = useSocial(x => x.blocked); const items = shown(blocked, all); const [cursor, setCursor] = useState<number | null>(null); const [txt, setTxt] = useState(''); const { toast, show } = useToast();
   const [sort, setSort] = useState<Sort>('top'); const [replyTo, setReplyTo] = useState<Cm | null>(null); const [editing, setEditing] = useState<Cm | null>(null);
@@ -103,6 +110,7 @@ export function Comments({ route }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 4 }}>
           <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/like`))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityState={{ selected: !!c.liked }} accessibilityLabel={$t("app.screens.Micro.glow_comment", "Glow comment")}><Mo motionKey="glow.r72_glow_feed_comment_like_pip" trigger={c.liked}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="heart" size={14} color={c.liked ? C.violet : C.inkSoft} /><Text style={[T.small, c.liked && { color: C.violet }]}>{c.likes || ''}</Text></View></Mo></Pressable>
           <Pressable onPress={() => { setEditing(null); setReplyTo(c); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={$t("app.screens.Micro.reply", "Reply")}><Text style={T.small}>{$t("app.screens.Micro.reply", "Reply")}</Text></Pressable>
+          {!c.mine ? <ReportComment id={c.id} refused={w => show(w, 'err')} /> : null}
           {c.mine && !stk ? <Pressable onPress={() => { setReplyTo(null); setEditing(c); setTxt(c.text); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={$t("app.screens.Micro.edit_comment", "Edit comment")}><Text style={T.small}>{$t("app.screens.Micro.edit", "Edit")}</Text></Pressable> : null}
           {isAuthor && !child ? <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/pin`))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={c.pinned ? 'Unpin comment' : 'Pin comment'}><Text style={T.small}>{c.pinned ? 'Unpin' : 'Pin'}</Text></Pressable> : null}
           {c.mine || isAuthor ? <Pressable onPress={() => { if (sureDel !== c.id) { setSureDel(c.id); return; } setSureDel(null); act(() => call('DELETE', `/comments/${c.id}`)); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={sureDel === c.id ? 'Confirm delete comment' : 'Delete comment'}><Text style={[T.small, sureDel === c.id && { color: C.danger, fontWeight: '700' }]}>{sureDel === c.id ? 'Tap again to delete' : 'Delete'}</Text></Pressable> : null}

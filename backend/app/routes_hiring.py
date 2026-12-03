@@ -222,6 +222,8 @@ def apply(jid: str, b: ApplyIn, req: Request, u: M.User = Depends(current_user),
     j = db.get(H.Job, jid)
     if not j or j.status != "open" or j.deadline_at < M.now_ms(): raise HTTPException(404, "This job isn't taking applications")
     if _manages(db, u, j): raise HTTPException(400, "You can't apply to your own job")
+    from .v2common import blocked_between
+    if blocked_between(db, u.id, j.poster_id): raise HTTPException(404, "This job isn't taking applications")
     if not can_apply(db, u): raise HTTPException(403, "Turn on 'Open to job applications' in your professional profile first (adults only)")
     if not b.consent: raise HTTPException(400, "Agree to share your professional profile with this employer to apply")
     for i, q in enumerate(j.screening or []):

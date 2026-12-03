@@ -1,5 +1,6 @@
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
+import { ReportFlag } from '../../components/ReportFlag';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 10 (Glow): Sunrise Notes · Remix Relay · Neighbour Nod · Creator Polls Board · Compliment Cards · Event Countdowns.
 // Every screen talks to /addons/b10/* — the server enforces each switch (addons.glow.*), privacy, blocks and every limit.
@@ -109,7 +110,7 @@ export function RemixRelayChain({ route, navigation }: any) {
         <View style={{ marginTop: 8 }}><Tag label={d.status === 'open' ? 'OPEN' : 'CLOSED'} color={d.status === 'open' ? C.money : C.inkSoft} /></View>
       </Card>
       <CollapsibleSection screen="RemixRelayChain" id="the-chain" index={0} title={$t("app.screens.extras.B10.the_chain", "The chain")}><Card>
-        {(d.links ?? []).map(l => <Row key={l.id} icon="text" title={l.line} sub={`#${l.position} · ${l.user ? nm(l.user) : 'Hidden'}${l.mine ? ' (you)' : ''} · ${ago(l.at)}`} />)}
+        {(d.links ?? []).map(l => <Row key={l.id} icon="text" title={l.line} sub={`#${l.position} · ${l.user ? nm(l.user) : 'Hidden'}${l.mine ? ' (you)' : ''} · ${ago(l.at)}`} right={<ReportFlag id={`relayline:${l.id}`} mine={l.mine} />} />)}
       </Card></CollapsibleSection>
       {d.canAdd ? <Card style={{ marginTop: S.md }}>
         <Field label={$t("app.screens.extras.B10.continue_from_the_last_line", "Continue from the last line")} value={line} onChangeText={setLine} maxLength={200} multiline placeholder={$t("app.screens.extras.B10.and_then", "And then…")} />
@@ -132,7 +133,7 @@ export function NeighbourNod() {
     <Header title={$t("app.screens.extras.B10.neighbour_nod", "Neighbour Nod")} sub={$t("app.screens.extras.B10.nod_at_someone_in_your_area_names_show_o", "Nod at someone in your area — names show only if you both nod")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
-        <Row icon="pin" title={d.area ? `Your area: ${d.area}` : 'No area set'} sub={$t("app.screens.extras.B10.use_the_same_area_name_as_in_local_pulse", "Use the same area name as in Local Pulse")} />
+        <Row icon="pin" title={d.area ? `Your area: ${d.area}` : 'No area set'} sub={$t("app.screens.extras.B10.area_shows_your_name", "People who set the same area see your name. Leave it any time.")} />
         <Field label={d.area ? 'Change area' : 'Your area'} value={area} onChangeText={setArea} maxLength={60} placeholder={$t("app.screens.extras.B10.indiranagar", "Indiranagar")} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Btn title={$t("app.screens.extras.B10.save_area", "Save area")} disabled={busy || area.trim().length < 2} onPress={() => run(() => call('PUT', '/addons/b10/nod/area', { area: area.trim() }).then(() => setArea('')), 'Area saved')} />
@@ -169,7 +170,7 @@ function PollCard({ p, busy, run, nav }: { p: Poll; busy: boolean; run: (fn: () 
       {p.options.map((o, i) => <Chip key={i} label={o} active={p.myVote === i} onPress={() => !busy && run(() => call('POST', `/addons/b10/polls/${p.id}/vote`, { option: i }), 'Vote saved')} />)}
       {p.myVote !== null ? <Chip label={$t("app.screens.extras.B10.clear", "Clear")} onPress={() => !busy && run(() => call('DELETE', `/addons/b10/polls/${p.id}/vote`))} /> : null}
     </View> : null}
-    {p.outcome ? <Card style={{ marginTop: 10, backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.extras.B10.outcome", "OUTCOME")}</Text><Text style={T.body}>{p.outcome}</Text></Card> : null}
+    <ReportFlag id={`poll:${p.id}`} mine={p.mine} />{p.outcome ? <Card style={{ marginTop: 10, backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.extras.B10.outcome", "OUTCOME")}</Text><Text style={T.body}>{p.outcome}</Text></Card> : null}
     {p.mine && p.status === 'open' ? <View style={{ marginTop: 10 }}>
       <Field label={$t("app.screens.extras.B10.outcome_note_closes_voting", "Outcome note (closes voting)")} value={note} onChangeText={setNote} maxLength={300} placeholder={$t("app.screens.extras.B10.you_voted_here_s_what_happens_next", "You voted — here's what happens next")} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -254,7 +255,7 @@ export function ComplimentCards({ navigation }: any) {
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
             <SmallTag on={c.status === 'shown'} label={c.status === 'shown' ? 'On shelf · take down' : 'Show on shelf'} onPress={() => !busy && run(() => call('POST', `/addons/b10/cards/${c.id}/shelf`, { show: c.status !== 'shown' }), c.status === 'shown' ? 'Taken down' : 'On your shelf')} />
             {c.status === 'pending' ? <SmallTag label={$t("app.screens.extras.B10.keep_private", "Keep private")} onPress={() => !busy && run(() => call('POST', `/addons/b10/cards/${c.id}/shelf`, { show: false }), 'Kept private')} /> : null}
-            <SmallTag label={$t("app.screens.extras.B10.delete", "Delete")} onPress={() => !busy && run(() => call('DELETE', `/addons/b10/cards/${c.id}`), 'Deleted')} />
+            <SmallTag label={$t("app.screens.extras.B10.delete", "Delete")} onPress={() => !busy && run(() => call('DELETE', `/addons/b10/cards/${c.id}`), 'Deleted')} /><ReportFlag id={`card:${c.id}`} />
           </View></View>)}
         {!d.inbox.length ? <Empty text="No cards yet." /> : null}
       </Card></CollapsibleSection>
@@ -280,7 +281,7 @@ export function EventCountdowns() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ mine: Cd[]; subscribed: Cd[]; discover: Cd[]; max: number }>('/addons/b10/countdowns'); const { busy, run } = useAct(show, reload);
   const [title, setTitle] = useState(''); const [date, setDate] = useState('');
   const at = parseWhen(date, 18);
-  const sub = (c: Cd) => <SmallTag on={c.subscribed} label={c.subscribed ? 'Subscribed' : 'Remind me'} onPress={() => !busy && run(() => call('POST', `/addons/b10/countdowns/${c.id}/subscribe`), c.subscribed ? 'Unsubscribed' : 'We\'ll remind you the day before')} />;
+  const sub = (c: Cd) => <ReportFlag id={`countdown:${c.id}`}><SmallTag on={c.subscribed} label={c.subscribed ? 'Subscribed' : 'Remind me'} onPress={() => !busy && run(() => call('POST', `/addons/b10/countdowns/${c.id}/subscribe`), c.subscribed ? 'Unsubscribed' : 'We\'ll remind you the day before')} /></ReportFlag>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B10.event_countdowns", "Event Countdowns")} sub={$t("app.screens.extras.B10.count_down_to_your_events_subscribers_ge", "Count down to your events — subscribers get a push the day before")} />
     <Card>
@@ -313,7 +314,7 @@ export const SCREENS: Record<string, React.ComponentType<any>> = {
 export const ENTRIES: AddonEntry[] = [
   { route: 'SunriseNotes', title: 'Sunrise Notes', sub: 'A note that appears on your profile at sunrise', icon: 'spark', module: 'glow', flag: 'glow.sunriseNotes' },
   { route: 'RemixRelays', title: 'Remix Relay', sub: 'Chain stories, one line each', icon: 'link', module: 'glow', flag: 'glow.remixRelay' },
-  { route: 'NeighbourNod', title: 'Neighbour Nod', sub: 'Anonymous nods in your area, revealed if mutual', icon: 'pin', module: 'glow', flag: 'glow.neighbourNod' },
+  { route: 'NeighbourNod', title: 'Neighbour Nod', sub: 'Nod at neighbours; you both see it if it is mutual', icon: 'pin', module: 'glow', flag: 'glow.neighbourNod' },
   { route: 'CreatorPollsBoard', title: 'Creator Polls Board', sub: 'Pin questions, fans vote, post the outcome', icon: 'chart', module: 'glow', flag: 'glow.creatorPollsBoard' },
   { route: 'ComplimentCards', title: 'Compliment Cards', sub: 'Cards for friends, shown on their shelf', icon: 'gift', module: 'glow', flag: 'glow.complimentCards' },
   { route: 'EventCountdowns', title: 'Event Countdowns', sub: 'Count down to events, remind followers', icon: 'calendar', module: 'glow', flag: 'glow.eventCountdowns' },

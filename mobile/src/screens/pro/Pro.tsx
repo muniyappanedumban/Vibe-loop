@@ -4,6 +4,7 @@
 //   Companies (EM-11-017 directory) · CompanyPage (EM-15-005) · CompanyEnquiry (EM-17-107) · OrgEnquiries (inbox)
 //   LocalJobs (EM-11-012) · ProServices (EM-21-013 offerings) · BookService (EM-17-105 booking; the meetings list is MyMeetings in Jobs.tsx)
 // Every number and list comes from the API — no sample data. Adults only (the server enforces it; screens explain it).
+import { ReportFlag } from '../../components/ReportFlag';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
@@ -301,7 +302,7 @@ export function BookService({ route, navigation }: any) {
     {!data.items.length ? <Text style={T.small}>No bookable services right now.</Text> : data.items.map((s: any) =>
       <Card key={s.id} style={{ marginBottom: 8, borderWidth: sid === s.id ? 2 : 0 }} onPress={() => setSid(s.id)}>
         <Text style={T.h3}>{s.title}</Text><Text style={T.small}>{s.durationMin} min · {s.mode.replace('_', ' ')} · {inr(s.pricePaise)}</Text>
-        {s.description ? <Text style={[T.body, { marginTop: 4 }]}>{s.description}</Text> : null}</Card>)}
+        {s.description ? <Text style={[T.body, { marginTop: 4 }]}>{s.description}</Text> : null}<ReportFlag type="service" id={`${String(handle).replace(/^@/, '')}:${s.id}`} /></Card>)}
     {sid ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{days.map(d => <Chip key={d} label={new Date(Date.now() + d * 86_400_000).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric' })} active={day === d} onPress={() => setDay(d)} />)}</View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{slots.map(h => <Chip key={h} label={`${h > 12 ? h - 12 : h}:00 ${h >= 12 ? 'PM' : 'AM'}`} active={slot === h} onPress={() => setSlot(h)} />)}</View>

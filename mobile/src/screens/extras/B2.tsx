@@ -1,5 +1,6 @@
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
+import { ReportFlag } from '../../components/ReportFlag';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 2 (Glow): Vibe Meter · Streak Garden · Micro Challenges · Spotlight Wall · Hot Take Duels · Gratitude Jar.
 // Every screen talks to /addons/b2/* — the server enforces each switch (addons.glow.*) and every rule.
@@ -112,8 +113,8 @@ export function MicroChallenge({ route }: any) {
         </Card>}
       <CollapsibleSection screen="MicroChallenge" id="entries" index={1} title={`Entries (${d.list?.length ?? 0})`}><Card>
         {(d.list ?? []).map(e => <Row key={e.id} icon={e.mediaUrl ? 'image' : 'text'} title={`${e.user?.name ?? 'Someone'}${e.mine ? ' (you)' : ''}`} sub={`${e.text} · ${ago(e.at)}`}
-          right={e.mine || d.ended ? <Tag label={`▲ ${e.votes}`} /> : <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B2.upvote", "Upvote")} onPress={() => !busy && run(() => call('POST', `/addons/b2/challenges/entries/${e.id}/vote`))}>
-            <Tag label={`${e.voted ? '▲' : '△'} ${e.votes}`} color={e.voted ? C.violet : C.inkSoft} bg={e.voted ? C.violetSoft : C.track} /></Pressable>} />)}
+          right={<ReportFlag id={`entry:${e.id}`} mine={e.mine}>{e.mine || d.ended ? <Tag label={`▲ ${e.votes}`} /> : <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B2.upvote", "Upvote")} onPress={() => !busy && run(() => call('POST', `/addons/b2/challenges/entries/${e.id}/vote`))}>
+            <Tag label={`${e.voted ? '▲' : '△'} ${e.votes}`} color={e.voted ? C.violet : C.inkSoft} bg={e.voted ? C.violetSoft : C.track} /></Pressable>}</ReportFlag>} />)}
         {!(d.list ?? []).length ? <Empty text="No entries yet — be the first." /> : null}
       </Card></CollapsibleSection>
     </>}
@@ -164,15 +165,15 @@ export function HotTakeDuel({ route, navigation }: any) {
   if (!id) return <Screen><Header title={$t("app.screens.extras.B2.duel", "Duel")} /><Card><Empty text="Open a duel from the list." /></Card></Screen>;
   const col = (title: string, takes: Take[] = []) => <CollapsibleSection screen="HotTakeDuel" id="duel" index={0} title={title}><Card>
     {takes.map(t => <Row key={t.id} icon="comment" title={t.argument} sub={`${t.user?.name ?? 'Someone'}${t.mine ? ' (you)' : ''} · ${ago(t.at)}`}
-      right={t.mine ? <Tag label={`+${t.backers}`} /> : <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B2.back_this_argument", "Back this argument")} onPress={() => !busy && run(() => call('POST', `/addons/b2/duels/takes/${t.id}/back`))}>
-        <Tag label={`${t.backed ? '★' : '☆'} ${t.backers}`} color={t.backed ? C.violet : C.inkSoft} bg={t.backed ? C.violetSoft : C.track} /></Pressable>} />)}
+      right={<ReportFlag id={`take:${t.id}`} mine={t.mine}>{t.mine ? <Tag label={`+${t.backers}`} /> : <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B2.back_this_argument", "Back this argument")} onPress={() => !busy && run(() => call('POST', `/addons/b2/duels/takes/${t.id}/back`))}>
+        <Tag label={`${t.backed ? '★' : '☆'} ${t.backers}`} color={t.backed ? C.violet : C.inkSoft} bg={t.backed ? C.violetSoft : C.track} /></Pressable>}</ReportFlag>} />)}
     {!takes.length ? <Empty text="No arguments on this side yet." /> : null}</Card></CollapsibleSection>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B2.hot_take", "Hot Take")} sub={d ? `${d.countA + d.countB} people picked a side` : ''} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.h2}>{d.statement}</Text><Text style={T.small}>{$t("app.screens.extras.B2.by", "by")} {d.author?.name ?? 'someone'}</Text>
         <View style={{ marginTop: 8 }}><Bar pct={d.countA + d.countB ? Math.round(100 * d.countA / (d.countA + d.countB)) : 50} /></View>
-        <Text style={T.tiny}>{d.sideA} {d.countA} · {d.sideB} {d.countB}</Text></Card>
+        <Text style={T.tiny}>{d.sideA} {d.countA} · {d.sideB} {d.countB}</Text><ReportFlag id={`duel:${d.id}`} mine={d.mineDuel} /></Card>
       <Card style={{ marginTop: S.md }}>
         <View style={{ flexDirection: 'row', gap: 8 }}><Chip label={d.sideA} active={side === 'a'} onPress={() => setSide('a')} /><Chip label={d.sideB} active={side === 'b'} onPress={() => setSide('b')} /></View>
         <Field label={d.myTake ? `Your take: “${d.myTake.argument}” — change it` : 'Your one-line argument'} value={arg} onChangeText={setArg} maxLength={140} placeholder={$t("app.screens.extras.B2.make_it_count", "Make it count")} />
