@@ -272,7 +272,7 @@ export function Help() {
               ['/features/blinks', 'blinks', 'Blinks & Moods', 'Disappearing moments, close-circle audiences, Glints and Squad updates.'],
               ['/features/vibe-studio', 'studio', 'Creating posts', 'Vibeworks, Vibe Lenses, captions, #tags, @mentions and drafts.'],
               ['/features/personas', 'persona', 'Facets & profile', 'Public, inner-circle and work faces, private profile and Knocks (follow requests).'],
-              ['/features/vault', 'vault', 'Vault', 'Your private keep inside Hush — only you can see it.'],
+              ['/features/vault', 'vault', 'Vault', 'Your private keep inside Hush. Other members can’t see it.'],
               ['/features/echo', 'echo', 'Echo voice reactions', 'React to a Drop with a 10-second voice clip.'],
               ['/features/feed-dial', 'dial', 'Streamdial', 'Turn parts of your Glow Stream up or down.'],
               ['/safety#controls', 'lock', 'Account & security', 'Two-step sign-in, your devices, account activity and account standing.'],

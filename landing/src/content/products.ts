@@ -50,14 +50,14 @@ export const PRODUCT_PAGES: ProductPage[] = [
     tagline: 'Drive on your terms.',
     story: [
       'Nxa Ride Partner was built in collaboration with drivers, for drivers. You decide when to go online; ride requests arrive in real time and you accept with a single tap.',
-      'Everything a driver needs is in one place: step-by-step navigation to pickups and drops, secure chat with passengers, and a clear view of trips, daily income and wallet balance — with settlements straight to your bank.',
+      'Everything a driver needs is in one place: step-by-step navigation to pickups and drops, chat with passengers, and a clear view of trips, daily income and wallet balance — with settlements straight to your bank.',
     ],
     graphic: 'driver',
     Glints: [
       { icon: 'wellbeing', title: 'Flexible schedule', body: 'Drive whenever you want — you control your hours.' },
       { icon: 'bell', title: 'Real-time bookings', body: 'Instant ride requests in your city, accepted with one tap.' },
       { icon: 'pin', title: 'Built-in navigation', body: 'Step-by-step routing for every pickup and drop.' },
-      { icon: 'hush', title: 'In-app chat', body: 'Coordinate with passengers through secure real-time chat.' },
+      { icon: 'hush', title: 'In-app chat', body: 'Coordinate with passengers through real-time chat.' },
       { icon: 'dial', title: 'Transparent earnings', body: 'Ride statistics, daily income and wallet balance.' },
       { icon: 'download', title: 'Fast payouts', body: 'Request settlements straight to your bank account.' },
     ],
