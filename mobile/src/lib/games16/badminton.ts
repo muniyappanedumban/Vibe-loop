@@ -152,3 +152,8 @@ export function badApply(s: Bad, v: number[]): Bad {
   const f: Flight = { x0: 1 - x0, y0: 1 - y0, tx: 1 - tx, ty: 1 - ty, t0: s.t, T, h, z0, by: 1, kind }; const q = (NET_Y - f.y0) / (f.ty - f.y0);
   return { ...n, sh: { ...f, dead: f.z0 * (1 - q) + 4 * f.h * q * (1 - q) < NET_H }, cpu: { x: f.x0, y: f.y0 }, last: kind, rally: s.rally + 1, msg: '' };
 }
+/** For useLiveGame. */
+export const BAD_LIVE = {
+  start: (iServe: boolean): Bad => ({ ...badNew(), friend: true, server: iServe ? 0 : 1, msg: iServe ? 'Your serve: pick a shot.' : 'They serve.' }), event: badEvent, apply: badApply,
+  stand: (s: Bad) => [th(s.me.x), th(s.me.y)], at: (s: Bad, p: number[]): Bad => (p.length === 2 ? { ...s, cpu: { x: 1 - p[0] / 1000, y: 1 - p[1] / 1000 } } : s),
+};

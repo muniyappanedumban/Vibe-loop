@@ -1,7 +1,8 @@
 // Live play between two phones (POST /games/{id}/tick → game.tick): each phone runs its own side and sends what happened there.
 // An event is sent again every second until the other side answers with a newer one, so a lost message never stops the game.
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { call } from './api';
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { call, useSession } from './api';
+import { useMatch } from './useMatch';
 import { onEvent } from './realtime';
 
 export type Live = { n: number; v: number[] };
@@ -24,4 +25,20 @@ export function useGameLink(id: string | undefined, on: boolean, got: (m: Live) 
   /** Where I stand: not repeated when lost. */
   const stand = (p: number[]) => post({ p });
   return { send, stand, here };
+}
+
+/** How a game takes part in live play. Pure functions of the game's own rules file. */
+export type LiveRules<G> = { start: (iServe: boolean) => G; event: (before: G, after: G) => number[] | null; apply: (g: G, v: number[]) => G; stand: (g: G) => number[]; at: (g: G, p: number[]) => G };
+/** A whole live match on this phone: `put` takes every change on my side. The phone that loses the match ends it on the server. */
+export function useLiveGame<G extends { winner: number | null }>(id: string | undefined, on: boolean, navigation: any, rules: LiveRules<G>, cur: MutableRefObject<G>, show: (g: G) => void, won: () => void) {
+  const me = useSession(s => s.activeId); const { g, msg, load, send } = useMatch<any>(id, navigation); const playing = !!id && g?.status === 'open' && g.players.length === 2; const first = g?.players[0];
+  const set = (n: G) => { cur.current = n; show(n); };
+  const link = useGameLink(id, on && playing, m => { const was = cur.current.winner; set(rules.apply(cur.current, m.v)); if (was == null && cur.current.winner === 0) won(); }, p => { cur.current = rules.at(cur.current, p); });
+  useEffect(() => { if (playing) set(rules.start(first === me)); }, [playing, first, me]);
+  useEffect(() => { if (!playing) return; let was = '', at = 0; const t = setInterval(() => { const p = rules.stand(cur.current); if (p.join() !== was || Date.now() - at > 3000) { was = p.join(); at = Date.now(); link.stand(p); } }, 200); return () => clearInterval(t); }, [playing]);
+  const put = (n: G) => { const was = cur.current; set(n); if (!playing) return; const ev = rules.event(was, n); if (ev) link.send(ev); if (n.winner === 1 && was.winner == null) send({ end: true }); };
+  const end = g?.state?.log?.slice(-1)[0]; const lost: string | null = end?.m?.end ? end.by : null;
+  /** Shown instead of the board while there is nothing to play. */
+  const notice = (other: string) => (!id || playing ? null : msg ?? (!g ? 'Loading…' : g.status === 'open' ? 'Waiting for players.' : !lost ? 'This game is over.' : lost === me ? `${other} wins the match.` : 'You win the match!'));
+  return { playing, put, notice, failed: !!msg, load, here: link.here };
 }

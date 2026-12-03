@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs';
 test('every two-phone game has a screen that takes the game id; others are never offered in a chat', () => {
   const routes = readFileSync(new URL('../src/navigation/routes.ts', import.meta.url), 'utf8');
   for (const s of Object.values(PHONE_SCREEN)) assert.ok(routes.includes(`'${s}'`), s);
-  assert.ok(inChat('chess') && inChat('wordchain')); assert.equal(inChat('volleyball'), false);
+  assert.ok(inChat('chess') && inChat('wordchain')); assert.equal(inChat('memory'), false);
 });
 test('the line above the board', () => {
   const g = (state: any, status = 'open') => ({ status, state }); const P = { players: ['a', 'b'] };
@@ -31,5 +31,5 @@ test('what a person can do with a game in their chat', () => {
   assert.deepEqual([['a'], ['a', 'b'], ['b', 'c'], ['b', 'c', 'd', 'e']].map(players => boardStep({ players, seats: 4, minPlayers: 2 }, 'a')), ['wait', 'play', 'join', 'full']);   // Ludo
 });
 test('every two-phone game offers Find a player on its own screen', () => {
-  for (const [id, f] of Object.entries({ chess: 'games16/Chess', ludo: 'games16/Ludo', carrom: 'games16/Carrom', football: 'games16/Football', cricket: 'games16/Cricket', badminton: 'games16/Badminton', mokshapatam: 'MokshaPatam' })) { assert.ok(id in PHONE_SCREEN, id); assert.ok(readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8').includes(`<FindPlayer game="${id}"`), f); }
+  for (const [id, f] of Object.entries({ chess: 'games16/Chess', ludo: 'games16/Ludo', carrom: 'games16/Carrom', football: 'games16/Football', cricket: 'games16/Cricket', badminton: 'games16/Badminton', volleyball: 'games16/Volleyball', mokshapatam: 'MokshaPatam' })) { assert.ok(id in PHONE_SCREEN, id); assert.ok(readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8').includes(`<FindPlayer game="${id}"`), f); }
 });

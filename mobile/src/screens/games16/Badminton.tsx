@@ -13,9 +13,8 @@ import { useSession } from '../../lib/api';
 import { gamesOn } from '../../lib/games';
 import { Celebrate, Fx, useMotion } from '../../lib/motion';
 import { FindPlayer } from '../../components/FindPlayer';
-import { useMatch } from '../../lib/useMatch';
-import { useGameLink } from '../../lib/useGameLink';
-import { badApply, badEvent, badNew, hit, step, shuttle, reach, NET_Y, type Bad, type Shot } from '../../lib/games16/badminton';
+import { useLiveGame } from '../../lib/useGameLink';
+import { BAD_LIVE, badNew, hit, step, shuttle, reach, NET_Y, type Bad, type Shot } from '../../lib/games16/badminton';
 
 const COURT = '#2E8B57', COURT2 = '#267A4C', LINE = '#F4F1E8';
 
@@ -34,24 +33,18 @@ function Player({ x, y, w, h, colour, far, glow }: { x: number; y: number; w: nu
 
 /** route.params.gameId = a live game with somebody on another phone. Otherwise you play the computer. */
 export function GameBadminton({ route, navigation }: any = {}) {
-  const matchId: string | undefined = route?.params?.gameId; const other: string = matchId ? route?.params?.other || 'Opponent' : 'Computer'; const myId = useSession(x => x.activeId);
-  const match = useMatch<any>(matchId, navigation); const playing = !matchId || (match.g?.status === 'open' && match.g.players.length === 2); const first = match.g?.players[0];
+  const matchId: string | undefined = route?.params?.gameId; const other: string = matchId ? route?.params?.other || 'Opponent' : 'Computer';
   const on = useConfig(x => gamesOn(x.cfg.features) && x.cfg.features.game_badminton === true);
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || 'You';
   const { width } = useWindowDimensions(); const W = Math.min(width - 32, 360), H = W * 1.55;
   const [s, setS] = useState<Bad>(() => badNew(Math.floor(Math.random() * 1e6)));
   const [party, setParty] = useState(false);
   const cur = useRef(s); cur.current = s; const dir = useRef({ move: 0, fwd: 0 }); const raf = useRef<number | null>(null); const last = useRef(Date.now());
-  const link = useGameLink(matchId, on && playing, m => { const n = badApply(cur.current, m.v); cur.current = n; setS(n); if (n.winner === 0) setParty(true); }, p => { if (p.length === 2) cur.current = { ...cur.current, cpu: { x: 1 - p[0] / 1000, y: 1 - p[1] / 1000 } }; });
-  /** Every change on my side goes through here, so the other phone hears of each shot and lost point. */
-  const put = (n: Bad) => { const was = cur.current; cur.current = n; setS(n); const ev = matchId ? badEvent(was, n) : null; if (ev) link.send(ev); if (matchId && n.winner === 1 && was.winner == null) match.send({ end: true }); };
-  const putRef = useRef(put); putRef.current = put;
-  useEffect(() => { if (matchId && playing) { const n: Bad = { ...badNew(), friend: true, server: first === myId ? 0 : 1, msg: first === myId ? 'Your serve: pick a shot.' : 'They serve.' }; cur.current = n; setS(n); last.current = Date.now(); } }, [matchId, playing, first]);
-  useEffect(() => { if (!matchId || !playing) return; let was = '', at = 0; const t = setInterval(() => { const p = [Math.round(cur.current.me.x * 1000), Math.round(cur.current.me.y * 1000)]; if (p.join() !== was || Date.now() - at > 3000) { was = p.join(); at = Date.now(); link.stand(p); } }, 200); return () => clearInterval(t); }, [matchId, playing]);
+  const live = useLiveGame<Bad>(matchId, on, navigation, BAD_LIVE, cur, setS, () => setParty(true)); const playing = !matchId || live.playing; const put = useRef(live.put); put.current = live.put;
   useEffect(() => {
     if (!on || !playing) return;
     const tick = () => { const now = Date.now(); const dt = Math.min(0.05, (now - last.current) / 1000); last.current = now;
-      const n = step(cur.current, dt, dir.current.move, dir.current.fwd); if (n !== cur.current) { putRef.current(n); if (n.winner === 0) setParty(true); }
+      const n = step(cur.current, dt, dir.current.move, dir.current.fwd); if (n !== cur.current) { put.current(n); if (n.winner === 0) setParty(true); }
       raf.current = requestAnimationFrame(tick); };
     raf.current = requestAnimationFrame(tick);
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); };
@@ -59,14 +52,14 @@ export function GameBadminton({ route, navigation }: any = {}) {
   const moSmash = useMotion('glow.game_badminton_smash'); const moPoint = useMotion('glow.game_badminton_point'); const moWin = useMotion('glow.game_badminton_win'); const moServe = useMotion('glow.game_badminton_serve');   // R124 game motions (games area, OFF), hooks before the early return
   if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.Badminton.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const p = shuttle(s); const canHit = reach(s, 0); const serving = !s.sh && s.server === 0 && s.winner == null;
-  const shoot = (k: Shot) => { const aim = s.cpu.x < 0.5 ? 0.9 : 0.1; put(hit(cur.current, k, aim)); };
+  const shoot = (k: Shot) => { const aim = s.cpu.x < 0.5 ? 0.9 : 0.1; put.current(hit(cur.current, k, aim)); };
   const hold = (m: number, f: number) => ({ onPressIn: () => { dir.current = { move: m, fwd: f }; }, onPressOut: () => { dir.current = { move: 0, fwd: 0 }; } });
   const shz = p ? Math.min(1, p.z / 3.5) : 0;
-  const end = match.g?.state?.log?.slice(-1)[0]; const lost: string | null = end?.m?.end ? end.by : null;   // the loser's phone ends the match
-  if (matchId && !playing) return <Screen><Text style={T.small}>{match.msg ?? (!match.g ? 'Loading…' : match.g.status === 'open' ? 'Waiting for players.' : !lost ? 'This game is over.' : lost === myId ? `${other} wins the match.` : 'You win the match!')}</Text>{match.msg ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={match.load} /> : null}</Screen>;
+  const notice = live.notice(other);
+  if (notice) return <Screen><Text style={T.small}>{notice}</Text>{live.failed ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={live.load} /> : null}</Screen>;
   return <Screen><View testID="game-badminton">
     {!matchId && navigation ? <FindPlayer game="badminton" navigation={navigation} /> : null}
-    {matchId && !link.here ? <Text accessibilityRole="alert" style={[T.small, { marginBottom: S.sm }]}>{`${other} isn't answering. The game goes on when they're back.`}</Text> : null}
+    {matchId && !live.here ? <Text accessibilityRole="alert" style={[T.small, { marginBottom: S.sm }]}>{`${other} isn't answering. The game goes on when they're back.`}</Text> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{[[myName, 0, '#3E63DD'], [other, 1, '#D7263D']].map(([n, i, col]) =>
       <View key={String(i)} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: col as string }} /><View style={{ flex: 1, minWidth: 0 }}>
