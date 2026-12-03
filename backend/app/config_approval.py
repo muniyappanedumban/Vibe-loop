@@ -1,0 +1,78 @@
+"""Settings changes wait for a second person (R67 "change approval"; KV money/makerchecker.appSettings, OFF).
+
+While it is ON, saving, publishing, rolling back or deleting a settings layer makes an approval request (makerchecker) instead. Only the DIFFERENCES are kept: who approves sees exactly
+them, other people's changes in the meantime stay, and if one of the same values was changed meanwhile nothing is saved. Who may change what (settings_guard) is asked of the person who
+asks; the second person needs config.write, or finance.write when money switches or fees change. One person's own settings ("user:" layers), emergency stops and holds never wait.
+  GET /admin/config-approvals      ON or OFF, what waits, and whether I may decide it. Decide: POST /admin/approvals/requests/{id}/approve | reject | cancel"""
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from . import makerchecker as MC, models as M
+from .db import get_db
+from .perms import perm
+
+router = APIRouter(tags=["config"])
+TARGET = "config.layer"
+
+
+def diff(a, b, path: tuple = ()) -> list[dict]:
+    """One row per value that differs. A key that isn't there has no "old" (or "new")."""
+    if not (isinstance(a, dict) and isinstance(b, dict)):
+        return [] if a == b and type(a) is type(b) else [{"path": list(path), **({} if a is None and not path else {"old": a}), **({} if b is None and not path else {"new": b})}]
+    out = []
+    for k in sorted({*a, *b}):
+        if k not in b: out.append({"path": [*path, k], "old": a[k]})
+        elif k not in a: out.append({"path": [*path, k], "new": b[k]})
+        else: out += diff(a[k], b[k], (*path, k))
+    return out
+
+
+def apply(now, changes: list[dict]):
+    """`now` with the changes. 409 if one of these values isn't what it was when the change was asked for."""
+    import copy
+    top = {"layer": copy.deepcopy(now)} if now is not None else {}
+    for c in changes:
+        *way, last = ["layer", *c["path"]]; at = top
+        for k in way: at = at.get(k) if isinstance(at, dict) else None
+        if not isinstance(at, dict) or ("old" in c) != (last in at) or ("old" in c and at[last] != c["old"]):
+            raise HTTPException(409, f"{'.'.join(c['path']) or 'These settings'} changed after this was asked for. Nothing was saved: make the change again")
+        if "new" in c: at[last] = c["new"]
+        else: del at[last]
+    return top.get("layer")
+
+
+def gate(db: Session, a: M.User, layer: str, before, after, why: str = ""):
+    """Call after settings_guard.check, before anything is written. None = go ahead, otherwise the 202 answer."""
+    if not MC.needed(db, "settings"): return None
+    changes = diff(before, after)
+    if not changes: return None
+    from . import settings_guard as SG
+    base = layer == "base"
+    money = bool(SG._changed(before, after, "fees", base) or any(k.split(".")[-1] in SG.money_switches() for k in SG._changed(before, after, "features", base)))
+    names = ", ".join(".".join(c["path"]) or "everything" for c in changes[:4]) + (f" and {len(changes) - 4} more" if len(changes) > 4 else "")
+    return MC.gate(db, a, "settings", TARGET, {"layer": layer, "changes": changes, "by": a.id, "money": money, "why": why}, 0, f"Settings {layer}: {names}" + (f" ({why})" if why else ""), always=True)
+
+
+@MC.register(TARGET)
+def _run(db: Session, p: dict, approver: M.User) -> dict:
+    from . import routes_config as C, settings_guard as SG
+    from .perms import user_perms
+    u = db.get(M.User, p["by"])
+    if not u or u.suspended or (u.role != "owner" and "config.write" not in user_perms(db, u)): raise HTTPException(403, "Whoever asked for this can't change settings any more")
+    SG.hold_settings(db)
+    r = db.get(M.KV, ("config", p["layer"]), populate_existing=True); new = apply(r.value if r else None, p["changes"])
+    if new is None: return C.remove_layer(db, approver, p["layer"])
+    d = db.get(M.KV, ("config_draft", p["layer"]))
+    if d and (d.value or {}).get("override") == new: db.delete(d)      # it was this draft
+    return C.save_layer(db, approver, p["layer"], new, asked_by=u.id)
+
+
+@router.get("/admin/config-approvals")
+def waiting(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    from .perms import user_perms
+    MC.expire_old(db); db.commit(); R = MC.ApprovalRequest
+    mine = user_perms(db, a); rows = db.scalars(select(R).where(R.target == TARGET).order_by((R.status == "pending").desc(), R.at.desc()).limit(50))
+    return {"on": MC.settings(db)["appSettings"],
+            "items": [{"id": r.id, "status": r.status, "layer": r.payload["layer"], "why": r.payload.get("why") or "", "total": len(r.payload["changes"]), "changes": r.payload["changes"][:100],
+                       "requestedBy": r.requested_handle, "decidedBy": r.decided_by, "note": r.note, "error": str((r.result or {}).get("error") or "")[:300], "at": r.at,
+                       "mine": r.requested_by == a.id, "mayDecide": r.requested_by != a.id and (a.role == "owner" or MC.approver_perm(r) in mine)} for r in rows]}
