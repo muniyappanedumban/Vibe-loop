@@ -49,7 +49,7 @@ import { useStore } from '../store/useStore';
 import { ago } from '../lib/util';
 import { useMoods } from '../lib/useMoods';
 import { moodFor, moodLabel } from '../lib/moodList';
-import { useFeature, useT, useConfig } from '../lib/config';
+import { feature, useFeature, useT, useConfig } from '../lib/config';
 import { Media } from '../components/Lens';
 import { VideoClip } from '../components/VideoClip';
 import { isVideoUrl } from '../lib/uploads';
@@ -80,7 +80,7 @@ import { hide, watchList, type Hidden } from '../lib/watchFeed';
 import { TopMenu } from '../components/MenuHost';
 import { DuetPlayer } from './Duet';
 import { Linking, Platform, Alert } from 'react-native';
-import { chat } from '../chat/useChat';
+import { chat } from '../chat/useChat'; import { hopChat } from '../chat/starRules'; import { vaultNow } from '../chat/vault'; import { shownChat } from '../lib/vaultRules'; import { hushIsOpen } from '../components/HushLock';
 import { online, useSession } from '../lib/api';
 import { switchModule, DSwitch } from '../components/ModuleSwitch';
 import { OutboxBanner } from './OutboxScreen';
@@ -270,7 +270,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
         <Pressable accessibilityRole="button" onPress={() => online() ? navigation.navigate('Comments', { id: p.id }) : undefined} accessibilityLabel={$t("app.screens.Social.comments", "Comments")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="comment" size={23} /><Text style={{ fontWeight: '700', color: C.ink }}>{p.comments.length}</Text></Pressable>
         <Pressable accessibilityRole="button" onPress={() => { st.share(p.id); setSharedTap(n => n + 1); shareOutside(p); }} accessibilityLabel={$t("app.screens.Social.share", "Share")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Fx on={moShare} kind="slide" changesOnly trigger={sharedTap}><Icon name="send" size={22} /></Fx><Text style={{ fontWeight: '700', color: C.ink }}>{p.shares}</Text></Pressable>
         <View style={{ flex: 1 }} />
-        {p2c ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text })} onLongPress={() => { const last = [...chat.convsSorted()][0]; if (last) chat.share(last.id, 'post', p.id).then(() => setHop(`Sent to ${last.title}`)).catch(() => {}); }} accessibilityLabel={$t("app.screens.Social.send_to_chat_long_press_hop_share_to_you", "Send to chat (long-press: Hop Share to your latest chat)")} style={{ marginRight: tight ? 4 : 12 }}><Icon name="chat" size={23} color={C.violet} /></Pressable> : null}
+        {p2c ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text })} onLongPress={() => { hushIsOpen().then(open => { const last = hopChat(chat.convsSorted(), x => shownChat(vaultNow(), x), feature('chatLock'), open); return last ? chat.share(last.id, 'post', p.id).then(() => setHop(`Sent to ${last.title}`)) : navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }); }).catch(() => {}); }} accessibilityLabel={$t("app.screens.Social.send_to_chat_long_press_hop_share_to_you", "Send to chat (long-press: Hop Share to your latest chat)")} style={{ marginRight: tight ? 4 : 12 }}><Icon name="chat" size={23} color={C.violet} /></Pressable> : null}
         <Pressable accessibilityRole="button" onPress={() => st.save(p.id)} onLongPress={() => online() && navigation.navigate('SaveStack', { add: p.id })} accessibilityLabel={$t("app.screens.Social.save_long_press_for_save_stack", "Save (long-press for Save Stack)")}><Fx on={moSave} kind="pop" changesOnly trigger={st.saved.includes(p.id)}><Icon name="bookmark" size={23} color={st.saved.includes(p.id) ? C.violet : C.ink} /></Fx></Pressable>
       </View>
       <ReactionSheet kind="vibe" open={lib} onClose={() => setLib(false)} onPick={id => { st.react(p.id, `m${id}`); setPick(false); }} />

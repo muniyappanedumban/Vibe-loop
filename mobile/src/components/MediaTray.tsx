@@ -42,7 +42,7 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
         {tray.items.map((it, i) => (
           <View key={it.id} style={{ width: size }}>
-            <Pressable {...HOLDS} disabled={tray.locked} onPress={() => (editable ? setEditId(it.id) : run('gallery', undefined, it.id))} accessibilityRole="button" accessibilityLabel={editable ? `Edit item ${i + 1}: size, crop, filter` : `Replace item ${i + 1}`} style={[st.thumb, { width: size, height: size, borderColor: it.status === 'failed' ? k.bad : k.line }]}>
+            <Pressable {...(it.status === 'failed' ? HOLDS : null)} disabled={tray.locked} onPress={() => (editable ? setEditId(it.id) : run('gallery', undefined, it.id))} accessibilityRole="button" accessibilityLabel={editable ? `Edit item ${i + 1}: size, crop, filter` : `Replace item ${i + 1}`} style={[st.thumb, { width: size, height: size, borderColor: it.status === 'failed' ? k.bad : k.line }]}>
               {it.file.kind === 'image' ? <EditedMedia uri={it.file.uri} edit={toApiEdit(it.edit, it.file.width, it.file.height) ?? { rotate: 0, flip: false, srcAr: rotatedAr(it.file.width, it.file.height) }} width={size - 3} height={size - 3} />
                 : <View style={[StyleSheet.absoluteFill, { backgroundColor: '#101828', alignItems: 'center', justifyContent: 'center' }]}><Icon name="play" size={22} color="#fff" /></View>}
               {!isNoEdit(it.edit) ? <View style={[st.edited, { backgroundColor: k.brand }]}><Icon name="wand" size={11} color="#fff" /></View> : null}

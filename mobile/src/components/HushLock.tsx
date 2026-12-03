@@ -42,9 +42,16 @@ function Inner({ children, inline }: { inline?: boolean; children: React.ReactNo
   if (state === 'wait') return <View style={{ flex: 1, backgroundColor: CC.bg, justifyContent: 'center' }}><ActivityIndicator color={CC.teal} /></View>;
   return state === 'ask' ? <LockGate title="Hush" onOpen={() => useLock.setState({ unlocked: true })} /> : <>{children}</>;
 }
-/** screen: a stack screen's name, asked by its rule. Without it the children are always Hush. */
 /** A list of chats inside a Glow page: a button stands in its place until Hush is unlocked. */
 export const HushLockInline = ({ children }: { children: React.ReactNode }) => <Inner inline>{children}</Inner>;
+/** Hush may be used from Glow without asking. Not known counts as locked. */
+export async function hushIsOpen(): Promise<boolean> {
+  const id = useSession.getState().activeId; if (!id) return false;
+  read(id); if (!useHushPrefs.getState().loaded) await useHushPrefs.getState().load().catch(() => {});
+  const st = useLock.getState(), p = useHushPrefs.getState();
+  return useSession.getState().activeId === id && st.of === id && lockState({ ...st, set: p.loaded ? p.prefs.chatLock : null }) === 'open';
+}
+/** screen: a stack screen's name, asked by its rule. Without it the children are always Hush. */
 export function HushLock({ screen, params, children }: { screen?: string; params?: unknown; children: React.ReactNode }) {
   return screen === undefined || lockCovers(screen, params) ? <Inner>{children}</Inner> : <>{children}</>;
 }
