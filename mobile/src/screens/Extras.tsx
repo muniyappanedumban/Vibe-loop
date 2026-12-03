@@ -27,6 +27,8 @@ import { HomeWallpaperPicker } from '../chat/Wallpaper';
 import { ThemeStudio } from './ThemeStudio';
 import { useVibeLite, vibeLiteOn, loadVibeLite, restoreIfOff } from '../lib/vibeLite';
 import { Icon } from '../components/Icon';
+import { design } from '../theme/designs';
+import { settingsTiles } from '../theme/designLook';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
 import { useSocial, creator, CREATORS, compact } from '../store/useSocial';
@@ -295,7 +297,8 @@ export function SettingsHub({ navigation }: any) {
       <QuickTapEditor />
       <SectionsToolbar screen="SettingsHub" />
       <CollapsibleSection screen="SettingsHub" id="settings" index={0} title={$t("app.screens.Extras.settings", "Settings")} summary={SET_SECTIONS.length}>
-      <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>
+      {settingsTiles(design()) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{SET_SECTIONS.map(x => <Card key={x.key} onPress={() => navigation.navigate('Settings', { section: x.key })} style={{ width: '47%', flexGrow: 1, minHeight: 118 }}><Icon name={x.icon as any} size={24} color={C.violet} /><Text style={[T.h3, { marginTop: 10 }]}>{x.t}</Text><Text style={T.small}>{x.d}</Text></Card>)}</View>
+      : <Card>{SET_SECTIONS.map(x => <Row key={x.key} icon={x.icon as any} title={x.t} sub={x.d} onPress={() => navigation.navigate('Settings', { section: x.key })} />)}</Card>}
       </CollapsibleSection>
       <CollapsibleSection screen="SettingsHub" id="look" index={1} title={$t("app.screens.Extras.look_accessibility", "Look & accessibility")}>
       <AppearanceCard />

@@ -60,3 +60,16 @@ export function layoutFor(d: DesignName | null | undefined): ScreenLayout {
   if (d === 'saffron' || d === 'clean' || d === 'midnight') return { feed: 'flat', profile: 'today', chatList: 'today' };   // vibeloop4's lane may refine
   return TODAY_LAYOUT;
 }
+
+/** R110: the profile header per design (layoutFor(d).profile). null = today's header exactly.
+ *  Stage: a tall cover with the name on it, beside the avatar; Tiles: each number is its own tile; Aura: a centred glass sheet. */
+export type ProfileLook = { cover: ViewStyle; nameOnCover: boolean; statTiles: boolean; sheet: ViewStyle | null; center: boolean };
+export function profileLook(d: DesignName | null | undefined, dark: boolean): ProfileLook | null {
+  const p = layoutFor(d).profile;
+  if (p === 'cover') return { cover: { height: 300, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }, nameOnCover: true, statTiles: false, sheet: null, center: false };
+  if (p === 'tiles') return { cover: { height: 170, marginHorizontal: 12, borderRadius: 22 }, nameOnCover: false, statTiles: true, sheet: null, center: false };
+  if (p === 'glass') return { cover: { height: 210, borderBottomLeftRadius: 36, borderBottomRightRadius: 36 }, nameOnCover: false, statTiles: false, sheet: { marginHorizontal: 12, paddingHorizontal: 16, paddingBottom: 16, ...cardLook(d, dark) }, center: true };
+  return null;
+}
+/** R110: the settings sections as a two-column grid (Tiles); every other design and today: the list. */
+export const settingsTiles = (d: DesignName | null | undefined): boolean => d === 'tiles';
