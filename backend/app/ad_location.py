@@ -42,15 +42,16 @@ class ConsentIn(BaseModel): choice: Literal["none", "approx", "precise"]; notice
 
 @router.get("/me/location-consent")
 def get_consent(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); return consent(db, u.id)
+    if not db.get(M.KV, (NS_CONSENT, u.id)): _on(db, u)      # a saved choice can be seen and taken back also while the feature is OFF
+    return consent(db, u.id)
 
 
 @router.put("/me/location-consent")
 def put_consent(b: ConsentIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u)
+    if b.choice != "none" or not db.get(M.KV, (NS_CONSENT, u.id)): _on(db, u)
     from .adult import is_known_adult
     if b.choice != "none" and not is_known_adult(u): raise HTTPException(403, "Location for ads is only for adults")
-    if b.noticeVersion != NOTICE_VERSION: raise HTTPException(400, "Read the notice about ads targeting first")
+    if b.choice != "none" and b.noticeVersion != NOTICE_VERSION: raise HTTPException(400, "Read the notice about ads targeting first")
     v = {"choice": b.choice, "noticeVersion": b.noticeVersion, "decidedAt": M.now_ms()}
     db.merge(M.KV(ns=NS_CONSENT, key=u.id, value=v))
     if b.choice == "none" and (p := db.get(M.KV, (NS_POINT, u.id))): db.delete(p)      # withdrawn: cleared at once
