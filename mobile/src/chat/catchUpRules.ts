@@ -45,6 +45,13 @@ export function actions(convs: C[], msgs: Record<string, M[] | undefined>, shown
 type F = Record<string, unknown> | null | undefined;
 export const briefOffered = (features: F) => features?.unreadBrief === true; export const actionsOffered = (features: F) => features?.actionInbox === true;
 /** One account's choices: both start off; `done` keeps the last 500 ids. */
-export type Mine = { brief: boolean; actions: boolean; done: string[] };
+/** digest: the hour of the daily reminder (curated 034); absent = off. */
+export type Mine = { brief: boolean; actions: boolean; done: string[]; digest?: number };
+export const DIGEST_HOURS = [9, 13, 20] as const;
 export const NONE: Mine = { brief: false, actions: false, done: [] };
-export const cleanMine = (v: any): Mine => ({ brief: v?.brief === true, actions: v?.actions === true, done: Array.isArray(v?.done) ? v.done.filter((x: unknown) => typeof x === 'string').slice(-500) : [] });
+export const cleanMine = (v: any): Mine => ({ brief: v?.brief === true, actions: v?.actions === true, done: Array.isArray(v?.done) ? v.done.filter((x: unknown) => typeof x === 'string').slice(-500) : [], ...(DIGEST_HOURS.includes(v?.digest) ? { digest: v.digest } : {}) });
+export const digestOffered = (features: F) => features?.importantDigest === true;
+/** Is there an unread message that names you or asks you for something? Only this yes or no goes into the reminder. */
+export const anyImportant = (b: readonly Brief[]): boolean => b.some(c => c.lines.some(l => l.why === 'mention' || l.why === 'ask'));
+/** The next time it is `hour` o'clock on this phone. */
+export function nextAt(hour: number, now: number): Date { const d = new Date(now); d.setHours(hour, 0, 0, 0); if (d.getTime() <= now) d.setDate(d.getDate() + 1); return d; }

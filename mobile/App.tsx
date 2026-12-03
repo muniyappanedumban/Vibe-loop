@@ -74,6 +74,7 @@ import { BoostCreate, Boosts, BoostDetail } from './src/screens/Boost';
 import { GuardianConsent, Nominee } from './src/screens/Dpdp';
 import { Emoji, Growth, Trust, SettingsHub } from './src/screens/Extras';
 import { HushCatchUp } from './src/chat/screens/HushCatchUp';
+import { startImportantDigest } from './src/chat/importantDigest';
 import { ChatList, ChatRoom, NewChat, ShareToChat, ChatSearch, Starred, LockGate, ChatDecisions } from './src/chat/screens/Chats';
 import { ChatMedia } from './src/chat/screens/ChatMedia';
 import { useHushPrefs } from './src/chat/hushPrefs';
@@ -197,6 +198,7 @@ export default function App() {
   useBackNav(navRef);  // EM-05-016 admin-configured back on the home screens
   const linkSub = useRef<{ remove(): void } | null>(null);  // §18 incoming-link listener (set in onReady)
   useEffect(() => () => linkSub.current?.remove(), []);
+  useEffect(() => startImportantDigest(), []);   // 034 (features.importantDigest, OFF)
   useEffect(() => {
     const wait = (p: any) => (p.hasHydrated() ? Promise.resolve() : new Promise<void>(r => p.onFinishHydration(() => r())));
     Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken()]).then(() => {
