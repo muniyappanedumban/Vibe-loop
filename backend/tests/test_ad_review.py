@@ -1,4 +1,5 @@
-"""Ads Desk review controls: hold, archive, assign, two-person approval, staff edit of words."""
+"""Ads Desk review controls: hold, archive, assign, two-person approval, staff edit of words. (The word "/business/" turns the Ads Manager on here: conftest.)"""
+import time
 import pytest
 from app import ad_review as R, models as M, models_ads as A
 from app.db import SessionLocal
@@ -15,7 +16,7 @@ def edit(client, h, cid, **kw): return client.put(f"/admin/campaigns/{cid}/modif
 def person(uid, role="campaign_reviewer"):
     from app.security import make_access
     with SessionLocal() as db:
-        db.merge(M.User(id=uid, email=f"{uid}@vibeloop.app", handle=f"@{uid}", name=uid, role=role, password_hash="!x", hue=1, settings={})); db.commit(); return {"Authorization": "Bearer " + make_access(db.get(M.User, uid))}
+        db.merge(M.User(id=uid, email=f"{uid}@vibeloop.app", handle=f"@{uid}", name=uid, role=role, password_hash="!x", suspended=False, hue=1, settings={})); db.commit(); return {"Authorization": "Bearer " + make_access(db.get(M.User, uid), auth=int(time.time()))}
 
 @pytest.fixture()
 def sent(run): return run(approve=False)
@@ -66,7 +67,7 @@ def test_an_unreadable_limit_asks_for_two(client, admin, two, bad):
     assert ok(client, admin, two["id"]).json().get("awaitingSecondApproval")
 
 def test_fewer_second_looks_need_two_people(client, admin, two):
-    h = person("ar_conf", "admin"); r = client.put("/admin/ad-review/settings", json={"secondApprovalAbove": None}, headers=h); assert r.status_code in (202, 403) and client.get("/admin/ad-review/meta", headers=admin).json()["secondApprovalAbove"] == 100
+    h = person("ar_conf", "ops_admin"); r = client.put("/admin/ad-review/settings", json={"secondApprovalAbove": None}, headers=h); assert r.status_code == 202 and client.get("/admin/ad-review/meta", headers=admin).json()["secondApprovalAbove"] == 100
 
 def test_changed_between_opening_and_approving(client, admin, sent):
     c = sent["id"]; s = rows(client, admin)[c]["seen"]

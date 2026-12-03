@@ -17,7 +17,8 @@ from .perms import is_staff, perm, user_perms
 from .security import audit
 
 router = APIRouter(tags=["ads"])
-REVIEW, SETTINGS = perm("adreview"), perm("config")
+REVIEW = perm("adreview")
+SETTINGS = perm("config")
 NS, SET = "adreview", "_settings"
 CODES = {"policy": "Breaks the ad policy", "creative_quality": "Creative quality", "targeting": "Targeting not allowed", "misleading": "Misleading or unverifiable claim",
          "legal": "Legal or regulatory issue", "payment": "Payment or billing issue", "other": "Other"}

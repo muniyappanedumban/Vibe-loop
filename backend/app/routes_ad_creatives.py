@@ -49,7 +49,7 @@ FORMAT_PLACEMENTS = {"image": ("feed", "explore") + _HUSH, "video": ("feed", "ex
                      "event": ("feed", "explore"), "group_invite": ("feed", "explore"), "banner_ad": ("feed", "explore")}
 # Owner 28 Nov: audio ads (one sound ≤60 s + optional cover photo) and text ads in professional templates (no media).
 TEXT_STYLES = ("classic", "bold", "spotlight", "minimal", "announcement", "offer", "hiring", "event")
-CTAS = ("Learn more", "Shop now", "Sign up", "Book now", "Contact us", "Message us", "Download", "Get offer", "Apply now", "Watch more", "Join group", "Order now", "Install")
+CTAS = ("Learn more", "Shop now", "Sign up", "Book now", "Contact us", "Message us", "Download", "Get offer", "Apply now", "Watch more", "Join group", "Order now", "Install", "Call now")
 LEAD_FIELDS = ("name", "phone", "email", "city")
 SAFETY_DEFAULTS = {"blockedTerms": ["guaranteed returns", "miracle cure", "100% cure", "get rich quick", "fairness cream", "lose 10 kg in"],
                    "reviewTerms": ["free", "limited time", "only today", "cure", "investment", "loan"],
@@ -148,6 +148,7 @@ def validate(db: Session, owner_id: str, fmt: str, media: list[dict], b) -> None
         if len(b.title.strip()) < 3 or len(b.body.strip()) < 10: raise HTTPException(400, "Text ads need a headline and at least a sentence")
         if (b.style or "classic") not in TEXT_STYLES: raise HTTPException(400, f"Text styles: {', '.join(TEXT_STYLES)}")
     if fmt == "click_to_chat" and b.cta != "Message us": raise HTTPException(400, "Click-to-chat ads use the 'Message us' button")
+    if b.cta == "Call now" and not call_phone(db, db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == owner_id).limit(1))): raise HTTPException(400, "The 'Call now' button isn't available, or your business profile has no phone number")
     if b.cta == "Join group" and fmt != "group_invite": raise HTTPException(400, "'Join group' is for group-invite ads")
     if fmt == "event": event_of(b)
     if fmt == "group_invite": invite_group(db, owner_id, b)
@@ -189,9 +190,16 @@ def _group_card(db: Session, cr) -> dict | None:
     return {"id": c.id, "title": c.title, "category": c.category}
 
 
+def call_phone(db: Session, a: A.Advertiser | None) -> str:
+    """The number of the business's own profile, never one typed into an ad. Empty: no call button (features.adCallButton, OFF)."""
+    from .realtime import feature
+    return a.phone if a and a.phone and feature(db, None, "adCallButton") else ""
+
+
 def _still_valid(db: Session, cr) -> bool:
     """Served only while it still holds: an event that has started, or a group that went private, stops showing."""
     lf = cr.lead_form or {}
+    if cr.cta == "Call now" and (not lf.get("phone") or lf["phone"] != call_phone(db, db.get(A.Advertiser, cr.advertiser_id))): return False      # the number changed since its review
     if cr.format == "event": return int((lf.get("event") or {}).get("startAt") or 0) > M.now_ms()
     if cr.format == "group_invite": return _group_card(db, cr) is not None
     return True
@@ -206,6 +214,7 @@ def cr_json(db: Session, cr: AdCreative, full: bool = True) -> dict:
          "leadForm": {k: v for k, v in (cr.lead_form or {}).items() if k in ("fields", "privacyUrl", "thankYou")} or None,
          "placements": list(FORMAT_PLACEMENTS[cr.format]), "style": (cr.lead_form or {}).get("style") if cr.format == "text" else None,
          "event": (cr.lead_form or {}).get("event") if cr.format == "event" else None, "group": _group_card(db, cr) if cr.format == "group_invite" else None}
+    if cr.cta == "Call now": d["phone"] = (cr.lead_form or {}).get("phone")
     if full: d.update({"status": cr.status, "safety": cr.safety, "reviewNote": cr.review_note, "reviewedBy": cr.reviewed_by, "at": cr.at})
     return d
 
@@ -220,7 +229,7 @@ def for_slot(db: Session, c: A.Campaign, place: str, u: M.User) -> AdCreative | 
     from .ads_auction import known_adult
     teen = not known_adult(u)   # or not known to be 18
     ok = [x for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id, AdCreative.status == "approved").order_by(AdCreative.at)).all()
-          if place in FORMAT_PLACEMENTS[x.format] and not (teen and x.format in ("lead_form", "group_invite")) and format_on(db, x.format) and _still_valid(db, x)]
+          if place in FORMAT_PLACEMENTS[x.format] and not (teen and (x.format in ("lead_form", "group_invite") or x.cta == "Call now")) and format_on(db, x.format) and _still_valid(db, x)]
     return ok[sum(map(ord, u.id)) % len(ok)] if ok else None
 
 def servable(db: Session, c: A.Campaign, place: str, u: M.User) -> bool:
@@ -257,6 +266,7 @@ def _apply(db: Session, a: A.Advertiser, c: A.Campaign, cr: AdCreative, b: Creat
     cr.format, cr.title, cr.body, cr.cta, cr.url, cr.media = b.format, b.title.strip(), b.body.strip(), b.cta, b.url.strip(), media
     cr.lead_form = {k: v for k, v in (b.leadForm or {}).items() if k in ("fields", "privacyUrl", "thankYou")} if b.format == "lead_form" else ({"style": b.style or "classic"} if b.format == "text" else
                     {"event": event_of(b)} if b.format == "event" else {"groupId": b.groupId} if b.format == "group_invite" else {})  # text ads keep their template here
+    if b.cta == "Call now": cr.lead_form = {**cr.lead_form, "phone": call_phone(db, a)}
     cr.status, cr.review_note = "draft", ""
     cr.safety = {"flags": check(db, cr, c), "checkedAt": M.now_ms()}
 
@@ -270,9 +280,9 @@ def add_creative(cid: str, b: CreativeIn, u: M.User = Depends(current_user), db:
 
 @router.get("/business/campaigns/{cid}/creatives")
 def list_creatives(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _own(db, u, cid)
+    a, _ = _own(db, u, cid)
     return {"creatives": [cr_json(db, x) for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == cid).order_by(AdCreative.at))],
-            "formats": {f: list(p) for f, p in FORMAT_PLACEMENTS.items()}, "ctas": list(CTAS), "leadFields": list(LEAD_FIELDS)}
+            "formats": {f: list(p) for f, p in FORMAT_PLACEMENTS.items()}, "ctas": [x for x in CTAS if x != "Call now" or call_phone(db, a)], "leadFields": list(LEAD_FIELDS)}
 
 @router.put("/business/creatives/{crid}")
 def edit_creative(crid: str, b: CreativeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
