@@ -98,3 +98,25 @@ def test_an_old_job_with_an_own_private_chat_file_fails_and_the_post_stays_as_it
     with SessionLocal() as db: p = db.scalar(select(M.Post).where(M.Post.media_url == url)); assert p.edit["render"] == "failed" and not p.hidden; pid = p.id
     got = client.get(f"/posts/{pid}", headers=riya).json(); assert got["id"] == pid and url[7:] in str(got["mediaUrl"])
     r = client.get(f"/posts/{pid}/render", headers=riya); assert r.status_code == 200 and r.json()["status"] == "failed" and "Upload it again" in r.json()["error"]
+
+
+@pytest.mark.parametrize("change", ["choices", "captions", "replaced", "removed"])
+def test_what_the_author_changed_while_the_video_was_being_made_stays(client, worker, monkeypatch, change):
+    """The worker read the post before ffmpeg started: it must not write that old copy back."""
+    src, other = upload("usr_riya", public=True), upload("usr_riya", public=True); made, nxt = render.run, [{"label": "Run", "post": "x"}]
+    def run(cmd):
+        made(cmd)
+        with SessionLocal() as db:
+            p = db.scalar(select(M.Post).where(M.Post.media_url == src))
+            if p and change == "choices": p.edit = {"next": nxt}
+            elif p and change == "captions": p.edit = {"captions": [{"text": "new words", "at": 1}]}
+            elif p and change == "replaced": p.media_url, p.edit = other, None
+            elif p: p.hidden = True
+            db.commit()
+    monkeypatch.setattr(render, "run", run)
+    st, new = job("usr_riya", src)
+    with SessionLocal() as db:
+        if change == "choices": assert st == "done" and db.scalar(select(M.Post).where(M.Post.edit["source"].as_string() == src)).edit["next"] == nxt
+        elif change == "captions": assert st == "done" and [c["text"] for c in db.scalar(select(M.Post).where(M.Post.edit["source"].as_string() == src)).edit["captions"]] == ["new words"]
+        elif change == "replaced": assert (st, new) == ("dropped", 0) and db.scalar(select(M.Post).where(M.Post.media_url == other)).edit is None
+        else: assert (st, new) == ("dropped", 0) and db.scalar(select(M.Post).where(M.Post.media_url == src)).hidden

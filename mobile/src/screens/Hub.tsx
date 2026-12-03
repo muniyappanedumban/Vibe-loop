@@ -19,6 +19,7 @@ import { View, Text, Pressable, Linking, Image, ScrollView } from 'react-native'
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Tag, Avatar, useToast, Section, NotReady, IconBtn, LoadState } from '../components/UI';
 import { ProfileHero } from '../components/ProfileHero';
+import { dropHeight, dropWidth } from '../lib/profileTheme';
 import { Icon, IconName } from '../components/Icon';
 import { ShortIdChip } from '../components/ShortIdChip';
 import { call, online, useSession } from '../lib/api';
@@ -195,7 +196,7 @@ function CreatorProfileShown({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen pad={false}>
       <ProfileHero onMutuals={undefined} tag={srv?.user?.tagline ? String(srv.user.tagline).toUpperCase() : undefined} onStat={k => navigation.push('FollowList', { uid: srv?.user?.id ?? id, tab: k === 'following' ? 'following' : 'followers', name: shown.name })}
         user={{ name: shown.name, handle: `${c.handle}${c.city ? ` · ${c.city}` : ''}${face && face.face !== 'public' ? ` · ${face.face === 'close' ? 'Inner Circle face' : 'Work face'}` : ''}`, hue: c.hue, avatar: (c as any).avatar, cover: srv?.user?.cover,
-          profileVideo: srv?.user?.profileVideo, pronouns: srv?.user?.pronouns, posts: srv?.user?.posts ?? posts.length, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? 0, mutuals: srv?.user?.mutuals, mutualFriends: srv?.user?.mutualFriends }}
+          profileVideo: srv?.user?.profileVideo, theme: srv?.user?.theme, song: srv?.user?.song, pronouns: srv?.user?.pronouns, posts: srv?.user?.posts ?? posts.length, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? 0, mutuals: srv?.user?.mutuals, mutualFriends: srv?.user?.mutualFriends }}
         top={<View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }}><IconBtn dark name="back" label={$t("app.screens.Hub.back", "Back")} onPress={() => navigation.goBack()} /><IconBtn dark name="more" label={$t("app.screens.Hub.more_options", "More options")} onPress={() => setMore(m => !m)} /></View>} />
       <View style={{ paddingHorizontal: 20 }}>
       <ShortIdChip id={srv?.user?.shortId} onCopied={() => show('ID copied')} />
@@ -232,7 +233,7 @@ function CreatorProfileShown({ navigation, route }: any) {
       <CollapsibleSection screen="CreatorProfile" id="drops" index={0} title={`Drops · ${srv?.user?.posts ?? posts.length}`}>
         {!srv && online() ? <LoadState loading={!srvErr} err={srvErr} onRetry={loadSrv} /> : null}
         {srv?.locked ? <Text style={T.small}>{$t("app.screens.Hub.this_profile_is_private_follow_to_see_th", "This profile is private — follow to see their Drops.")}</Text> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{posts.map((p, gi) => <Rise motionKey="glow.grid_load" index={gi} key={p.id} style={{ width: '32%' }}>{p.pinned ? <Drop motionKey="glow.pinned_post" style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}><View accessible accessibilityLabel={$t("app.screens.Hub.pinned", "Pinned")}><Icon name="pin" size={16} color={C.ink} /></View></Drop> : null}<Pressable accessibilityRole="button" accessibilityLabel={pictureLabel(p as any, creator(p.by, p.authors).name)} style={{ width: '100%' }} onPress={() => openDrop(p)}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable></Rise>)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{posts.map((p, gi) => <Rise motionKey="glow.grid_load" index={gi} key={p.id} style={{ width: dropWidth(srv?.user?.theme, gi, '32%') as any }}>{p.pinned ? <Drop motionKey="glow.pinned_post" style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}><View accessible accessibilityLabel={$t("app.screens.Hub.pinned", "Pinned")}><Icon name="pin" size={16} color={C.ink} /></View></Drop> : null}<Pressable accessibilityRole="button" accessibilityLabel={pictureLabel(p as any, creator(p.by, p.authors).name)} style={{ width: '100%' }} onPress={() => openDrop(p)}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={dropHeight(srv?.user?.theme, gi, 130)} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable></Rise>)}</View>
       </CollapsibleSection>
       <ShopShelf creatorId={id} navigation={navigation} />
       {!srv?.locked ? <PassportRow id={id} navigation={navigation} /> : null}

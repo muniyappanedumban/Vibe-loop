@@ -244,7 +244,8 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
     locked = t.id != u.id and bool(rows) and not vis
     from .trust import add_seals
     return {"user": {**add_seals(db, [creator_json(t, followers)], "glow")[0], "following": following, "posts": total, "followState": "self" if t.id == u.id else _follow_state(db, u, t),
-                     "profileVideo": (t.profile or {}).get("profile_video"), **_relation(db, u, t)},
+                     "profileVideo": (t.profile or {}).get("profile_video"), **_relation(db, u, t), "theme": __import__("app.profile_theme", fromlist=["x"]).shown(db, u, t),
+                     "song": __import__("app.profile_song", fromlist=["x"]).shown(db, u, t)},
             "items": posts_json(db, vis, u), "locked": locked, "nextCursor": cursor + PAGE if more else None}
 
 @router.get("/search")

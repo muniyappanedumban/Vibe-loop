@@ -21,6 +21,8 @@ import { useBlinkShot } from '../lib/useBlinkShot';
 import { MotionArt } from '../components/MotionArt';
 import { lensOf } from '../lib/config';
 import { tabAlias } from '../lib/tabs';
+import { WhatNext } from '../components/WhatNext';
+import { LoopsFirst, useHomeLook } from '../components/HomeLayoutCard';
 import { useLiveSync } from '../lib/sync';
 import { Wallpaper } from '../chat/Wallpaper';
 import { useHomeWallpaper } from '../theme/homeWallpaper';
@@ -424,7 +426,7 @@ export function Home({ navigation }: any) {
   const removedMap = useRemoved(x => x.map); const backTick = useRemoved(x => x.tick); const firstTick = React.useRef(backTick);
   useEffect(() => { if (backTick !== firstTick.current && online()) fetchTab(null); firstTick.current = backTick; }, [backTick]);  // Undo after a refresh: the list on screen no longer has that Drop
   const list = live ? feedList(srv.items, st.posts, removedMap, st.blocked) : local;
-  const tileFeed = layoutFor(design()).feed === 'tile';
+  const look = useHomeLook(layoutFor(design()).feed === 'tile'), tileFeed = look.grid;   // W9: the person's own choice, else the design's
   const eleven = partOf('feed');   // the eleven designs lay the Drops out their own way; the lists, tabs and counts above stay the same
   const catchUpLine = <View accessibilityRole="header" style={{ alignItems: 'center', paddingVertical: S.lg, gap: S.xs }}><Icon name="check" size={22} color={C.violet} /><Text style={T.h3}>{$t("app.screens.Social.all_caught_up", "You're all caught up")}</Text><Text style={T.small}>{$t("app.screens.Social.caught_up_sub", "You've seen the new Drops since your last visit")}</Text><Pressable onPress={() => { setCuOff(true); hideCatchUp(acctId); }} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Social.dont_show_this_line", "Don't show this line")}</Text></Pressable></View>;   // R110 layouts: Tiles = a grid; design off = today's list
   const cuAt = feed === 'Circle' && catchUpOn({ catchUp: cuFeature }, cuOff) ? catchUpIndex(list, since) : -1;
@@ -480,6 +482,7 @@ export function Home({ navigation }: any) {
       <PromoSlot placement="home_banner" /></>
         : <>{bits.quick}{bits.hello}{bits.stats}<OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="home_banner" />{bits.blinks}{bits.tabs}{bits.spark}{rest}</>}
+      {look.loops ? <LoopsFirst navigation={navigation} /> : null}
       <View style={{ height: S.lg }} />
       {isEleven(eleven) ? <ElevenFeed key={key} d={eleven} mid={<View style={{ gap: S.lg, marginBottom: S.xl }}>{(Object.keys(bits) as HomePart[]).filter(k => !home!.before.includes(k)).map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}{rest}</View>} posts={list} navigation={navigation} cuAt={cuAt} catchUp={catchUpLine} boxes={boxes} play={!watch} full={p => <PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} />} promo={<PromoSlot placement="feed" />} ad={<SponsoredCard place="feed" />} /> : <>{tileFeed ? <TileGrid posts={list} navigation={navigation} cuAt={cuAt} catchUp={catchUpLine} boxes={boxes} /> : list.map((p, i) => <React.Fragment key={p.id}>{i === cuAt ? catchUpLine : null}<View onLayout={e => { boxes.current[p.id] = { y: e.nativeEvent.layout.y, h: e.nativeEvent.layout.height }; }}><FadeInUp index={i}><PostCard p={p} navigation={navigation} active={!watch} onWatch={openWatch} onHide={hideCard} /></FadeInUp></View>{i === 0 ? <PromoSlot placement="feed" /> : null}{i === 2 ? <SponsoredCard place="feed" /> : null}</React.Fragment>)}</>}
       {live && srv.loading && !list.length ? <View><SkeletonCard /><SkeletonCard /></View>
@@ -568,6 +571,7 @@ export function Motion({ navigation }: any) {
                 <Ev motionKey="glow.follow_from_flick" kind="pop" trigger={followLabel(st, p.by)}><Pressable accessibilityRole="button" onPress={() => st.follow(p.by)} style={s.followBtn}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{followLabel(st, p.by)}</Text></Pressable></Ev>
               </View>
               <Ev motionKey="glow.swipe_next" kind="pop" when={activeId === p.id} trigger={activeId}><Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: 15, lineHeight: 21 }} numberOfLines={REEL_MIN ? 2 : undefined}>{p.text}</Text></Ev>
+              {(p as any).edit?.next ? <WhatNext key={p.id} id={p.id} navigation={navigation} flick /> : null}
               <Ev motionKey="glow.sound_tag" kind="pop" when={activeId === p.id} trigger={activeId}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: S.sm }}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>{$t("app.screens.Social.original_audio", "Original audio ·")} {c.name}</Text></View></Ev>
               <PlaceStrip p={p} navigation={navigation} light />
             </View>

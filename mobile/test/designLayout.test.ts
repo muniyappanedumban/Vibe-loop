@@ -71,7 +71,7 @@ test('Tiles feed: a two-column grid of tiles that open the Drop; every other des
   const { layoutFor } = await import('../src/theme/designLook');
   for (const d of [null, 'stage', 'aura', 'saffron', 'clean', 'midnight'] as any[]) assert.notEqual(layoutFor(d).feed, 'tile');
   const s = readFileSync(new URL('../src/screens/Social.tsx', import.meta.url), 'utf8');
-  assert.match(s, /const tileFeed = layoutFor\(design\(\)\)\.feed === 'tile';/); assert.match(s, /\{tileFeed \? <TileGrid posts=\{list\} navigation=\{navigation\} cuAt=\{cuAt\} catchUp=\{catchUpLine\} boxes=\{boxes\} \/> : list\.map\(\(p, i\) => <React\.Fragment key=\{p\.id\}>/);
+  assert.match(s, /const look = useHomeLook\(layoutFor\(design\(\)\)\.feed === 'tile'\), tileFeed = look\.grid;/); assert.match(s, /\{tileFeed \? <TileGrid posts=\{list\} navigation=\{navigation\} cuAt=\{cuAt\} catchUp=\{catchUpLine\} boxes=\{boxes\} \/> : list\.map\(\(p, i\) => <React\.Fragment key=\{p\.id\}>/);
   assert.match(s, /onPress=\{\(\) => navigation\.navigate\('PostDetail', \{ id: p\.id \}\)\} accessibilityRole="button" accessibilityLabel=/);
 });
 test('Tiles grid keeps today\'s feed events: view pings, catch-up line, promo and ad slots (vibeloop6 read)', () => {

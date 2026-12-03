@@ -142,6 +142,13 @@ META.update({"phoneColors": ("core", "vibeloop9", "normal", [])})   # curated 06
 META.update({"remarks": ("core", "vibeloop2", "normal", [])})   # R114 Remarks in /app-config
 META.update({"tabEditor": ("core", "vibeloop4", "normal", [])})   # audit 5C tab editor
 META.update({"languagePacks": ("core", "vibeloop4", "normal", [])})   # R100 English only until native review
+META.update({"whatNext": ("glow", "vibeloop6", "normal", [])})   # audit A/L2 viewer picks what happens next
+META.update({"ghostMood": ("hush", "vibeloop6", "normal", [])})   # audit A/MO7 Ghost Mood
+META.update({"creatorPassport": ("glow", "vibeloop6", "normal", [])})   # B/60 Creator Passport
+META.update({"docPreview": ("hush", "vibeloop6", "normal", [])})   # audit E/077 chat files: what it is before it opens
+META.update({"profileSong": ("glow", "vibeloop6", "normal", [])})   # audit A/P4 profile song
+META.update({"profileThemes": ("glow", "vibeloop6", "normal", [])})   # audit A/P2 profile looks
+META.update({"homeLayout": ("glow", "vibeloop6", "normal", [])})   # audit A/W9 own home page layout
 META.update({"amoledTheme": ("core", "vibeloop4", "normal", [])})   # R90 Black (AMOLED) appearance choice
 META.update({"transparencyReport": ("core", "vibeloop6", "normal", [])})   # audit A/L3 public transparency report
 META.update({"liveSupport": ("core", "vibeloop6", "normal", [])})   # EM-06-025 live chat with support, in its opening hours

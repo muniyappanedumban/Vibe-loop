@@ -1,5 +1,8 @@
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
 import { useUnsavedGuard } from '../lib/unsaved';
+import { ProfileThemeCard } from '../components/ProfileThemeCard';
+import { usePassportOn } from './Passport';
+import { ProfileSongCard } from '../components/ProfileSong';
 import { t as $t } from '../lib/config';
 import { Pop } from '../lib/motionKit';
 import { IN_STATES } from '../lib/india';
@@ -38,7 +41,7 @@ export function EditProfile({ navigation, route }: any) {
   const [saved, setSaved] = useState(0); const [allTags, setAllTags] = useState(false);   // glow.edit_profile_save
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
-  const ins = useSafeAreaInsets(); const [f, setF] = useState<any>({}); const [busy, setBusy] = useState(false);
+  const ins = useSafeAreaInsets(); const [f, setF] = useState<any>({}); const passportOn = usePassportOn(); const [busy, setBusy] = useState(false);
   useEffect(() => { if (!p) chat.loadAll().catch(() => {}); }, []);
   const base = React.useRef<string>('');
   useEffect(() => { if (p) setF({ name: p.name, tagline: (p as any).tagline ?? '', social_bio: p.social_bio, chat_bio: p.chat_bio, pronouns: p.pronouns ?? '', links: (p.links ?? []).join(' '), state: p.state ?? '', last_seen_visible: p.last_seen_visible !== false, avatar_social: p.avatar_social, avatar_chat: p.avatar_chat, cover: p.cover, profile_video: p.profile_video }); }, [p]);
@@ -88,6 +91,7 @@ export function EditProfile({ navigation, route }: any) {
         right={f.profile_video ? <Btn small kind="ghost" title={$t("app.screens.EditProfile.remove", "Remove")} onPress={() => setF((x: any) => ({ ...x, profile_video: null }))} /> : undefined} />
       </Card>
       </CollapsibleSection>
+      {which === 'social' ? <>{passportOn ? <Btn small kind="ink" title={$t("app.screens.EditProfile.passport", "Creator Passport")} onPress={() => navigation.navigate('Passport')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}<ProfileThemeCard show={show} /><ProfileSongCard show={show} /></> : null}
       <CollapsibleSection screen="EditProfile" id="basics" index={0} title={$t("app.screens.EditProfile.basics", "Basics")}>
       <Card>
         <Field label={$t("app.screens.EditProfile.display_name", "Display name")} value={f.name ?? ''} onChangeText={v => setF({ ...f, name: v })} maxLength={40} />

@@ -1245,6 +1245,12 @@ from . import speech; app.include_router(speech.router)  # voice typing via self
 from . import local_ai; app.include_router(local_ai.router)  # self-hosted read aloud (Piper) + translation (LibreTranslate), off by default
 from . import routes_vitals; app.include_router(routes_vitals.router)  # Vitals: real system health for Admin → Vitals (ops.read)
 from . import ads_delivery; app.include_router(ads_delivery.router)   # R114 port: why an ad did or did not show
+from . import what_next; app.include_router(what_next.router)  # audit A/L2 viewer picks the next video (OFF)
+from . import ghost_mood  # noqa: F401  audit A/MO7 Ghost Mood switch (OFF)
+from . import passport; app.include_router(passport.router)  # Creator Passport (OFF)
+from . import profile_song; app.include_router(profile_song.router)  # audit A/P4 profile song (OFF)
+from . import profile_theme; app.include_router(profile_theme.router)  # audit A/P2 profile looks (OFF)
+from . import app_switches  # noqa: F401  switches of app-only parts (OFF)
 from . import transparency; app.include_router(transparency.router); app.include_router(transparency.site)  # audit A/L3 public transparency report (OFF)
 from . import public_site, business_site; app.include_router(public_site.router); app.include_router(public_site.me_router)  # public website (SEO/GEO) under /_site + /me/seo
 from . import media_scope  # noqa: F401  piece two: its before_flush listener narrows in the same transaction

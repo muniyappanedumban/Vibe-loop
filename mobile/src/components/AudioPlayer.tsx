@@ -12,7 +12,7 @@ import { useCovered } from './VaultGate';
 
 export const mediaUri = (u: string) => (u.startsWith('/') ? useSession.getState().apiUrl + u : u);
 
-export function AudioPlayer({ url, title, sub, durationSec, dark }: { url: string; title?: string; sub?: string; durationSec?: number; dark?: boolean }) {
+export function AudioPlayer({ url, title, sub, durationSec, dark, start }: { url: string; title?: string; sub?: string; durationSec?: number; dark?: boolean; start?: boolean }) {
   const player = useAudioPlayer(mediaUri(url)); const st = useAudioPlayerStatus(player); const [rate, setRate] = useState(1);
   const covered = useCovered(); useEffect(() => { if (covered) try { player.pause(); } catch {} }, [covered]);
   useEffect(() => { try { player.setPlaybackRate(rate); } catch {} }, [rate]);
@@ -22,6 +22,7 @@ export function AudioPlayer({ url, title, sub, durationSec, dark }: { url: strin
     await ensurePlaybackMode();
     if (st.playing) player.pause(); else { if (dur && (st.currentTime || 0) >= dur - 0.1) player.seekTo(0); player.play(); }
   };
+  useEffect(() => { if (start) toggle(); }, []);   // start: the tap that opened this player was the tap to play
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={st.playing ? 'Pause' : 'Play'}
