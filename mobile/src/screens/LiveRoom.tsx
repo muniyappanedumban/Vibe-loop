@@ -82,9 +82,9 @@ export function LiveRoom({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={v?.title ?? 'Live'} sub={v?.host ? `${v.host.name} · LIVE` : 'LIVE'} />
       {err ? <Card><Text style={T.small}>{err}</Text></Card> : <>
-        {v?.mode === 'audio' ? <Card style={{ marginBottom: 10, alignItems: 'center', paddingVertical: 30 }}><Text style={T.h3}>{$t("app.screens.LiveRoom.audio_room", "Audio room")}</Text><Text style={T.small}>{media === 'on' ? 'Listening live' : media === 'connecting' ? 'Connecting…' : 'Audio for lives isn\'t in this app build yet — comments work.'}</Text>{Platform.OS === 'web' ? <View ref={box} style={{ height: 0, overflow: 'hidden' }} /> : null}</Card> : <View style={{ height: 260, borderRadius: 18, backgroundColor: '#111', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 10 }}>
+        {v?.mode === 'audio' ? <Card style={{ marginBottom: 10, alignItems: 'center', paddingVertical: 30 }}><Text style={T.h3}>{$t("app.screens.LiveRoom.audio_room", "Audio room")}</Text><Text style={T.small}>{media === 'on' ? 'Listening live' : media === 'connecting' ? 'Connecting…' : 'You can\'t listen here. Comments work.'}</Text>{Platform.OS === 'web' ? <View ref={box} style={{ height: 0, overflow: 'hidden' }} /> : null}</Card> : <View style={{ height: 260, borderRadius: 18, backgroundColor: '#111', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', marginBottom: 10 }}>
           {Platform.OS === 'web' ? <View ref={box} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
-          {media !== 'on' ? <Text style={{ color: '#fff', textAlign: 'center', padding: 20 }}>{media === 'connecting' ? 'Connecting…' : media === 'unsupported' ? 'Video for lives isn\'t in this app build yet — comments work. (Needs the media client; the live is real on the server.)' : 'Loading…'}</Text> : null}
+          {media !== 'on' ? <Text style={{ color: '#fff', textAlign: 'center', padding: 20 }}>{media === 'connecting' ? 'Connecting…' : media === 'unsupported' ? 'You can\'t watch here. Comments work.' : 'Loading…'}</Text> : null}
         </View>}
         <LiveExtras id={id} host={!!mine} show={show} />
         {mine && !ended ? <LiveShield id={id} show={show} /> : null}

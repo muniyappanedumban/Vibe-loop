@@ -2,6 +2,7 @@
 // Rules: the person who JOINS sends an offer to everyone already in the call (no offer glare); ICE that arrives before
 // the remote description is queued. Route params: { convId, media, title } to start, or { callId, convId, media, title,
 // ring: true } from an incoming ring (shows Join / Not now first).
+import { CallSound, CallVideo, callVideoWorks } from '../CallMedia';
 import { rtcConfig } from '../../lib/callIce';
 import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
@@ -20,7 +21,6 @@ import { joinSfu, SfuHandle, SfuPeer } from '../sfuCall';
 const RTC: any = Platform.OS === 'web'
   ? { RTCPeerConnection: (globalThis as any).RTCPeerConnection, RTCSessionDescription: (globalThis as any).RTCSessionDescription, RTCIceCandidate: (globalThis as any).RTCIceCandidate, mediaDevices: (globalThis as any).navigator?.mediaDevices }
   : (() => { try { return require('react-native-webrtc'); } catch { return null; } })();
-const RTCView: any = Platform.OS === 'web' ? null : RTC?.RTCView;
 type P = { id: string; name: string; hue?: number; avatar?: string | null };
 type Peer = { pc: any; stream: any | null; ice: any[]; muted?: boolean; camOff?: boolean; hand?: boolean; conn: string };
 
@@ -63,7 +63,7 @@ export function GroupCall({ navigation, route }: any) {
 
   const getMedia = async () => {
     if (local.current) return local.current;
-    if (!RTC?.RTCPeerConnection) throw new Error('Group calls need the VibeLoop app build with WebRTC');
+    if (!RTC?.RTCPeerConnection) throw new Error("This version of VibeLoop can't make calls. Please update it.");
     const s = await RTC.mediaDevices.getUserMedia({ audio: true, video: media === 'video' ? { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 15 } } : false });
     local.current = s; redraw(); return s;
   };
@@ -188,15 +188,15 @@ export function GroupCall({ navigation, route }: any) {
               : <CAvatar name={x.name} h={x.hue ?? 190} size={72} uri={x.avatar} />}
             <Text style={gs.name} numberOfLines={1}>{x.name}{sp?.muted ? ' · muted' : ''}{sp?.screen ? ' · screen' : ''}</Text>
             {!sp ? <Text style={gs.conn}>{$t("app.chat.screens.GroupCall.connecting", "connecting…")}</Text> : null}
-          </View>; }) : others.map(x => { const p = peers.current.get(x.id); const video = media === 'video' && p?.stream && RTCView && !p.camOff;
+          </View>; }) : others.map(x => { const p = peers.current.get(x.id); const video = media === 'video' && p?.stream && callVideoWorks && !p.camOff;
           return <View key={x.id} style={gs.tile} accessible accessibilityLabel={`${x.name}${p?.muted ? ', muted' : ''}${p && p.conn !== 'connected' ? ', connecting' : ''}`}>
-            {video ? <RTCView streamURL={p!.stream.toURL()} style={StyleSheet.absoluteFill} objectFit="cover" /> : <CAvatar name={x.name} h={x.hue ?? 190} size={72} uri={x.avatar} />}
+            <CallSound stream={p?.stream} />{video ? <CallVideo stream={p!.stream} style={StyleSheet.absoluteFill} /> : <CAvatar name={x.name} h={x.hue ?? 190} size={72} uri={x.avatar} />}
             <Text style={gs.name} numberOfLines={1}>{x.name}{p?.hand ? ' · hand raised' : ''}{p?.muted ? ' · muted' : ''}</Text>
             {p && p.conn !== 'connected' ? <Text style={gs.conn}>{p.conn === 'failed' ? "can't connect (network)" : 'connecting…'}</Text> : null}
           </View>; })}
         {phase === 'in' && !others.length ? <Text style={[gs.sub, { marginTop: 40 }]}>{$t("app.chat.screens.GroupCall.waiting_for_others_to_join", "Waiting for others to join…")}</Text> : null}
       </ScrollView>
-      {media === 'video' && local.current && RTCView && !camOff ? <RTCView streamURL={local.current.toURL()} style={gs.self} objectFit="cover" mirror /> : null}
+      {media === 'video' && local.current && callVideoWorks && !camOff ? <CallVideo stream={local.current} style={gs.self} mirror /> : null}
       {onSfu ? <Text style={[gs.sub, { fontSize: 12 }]}>{$t("app.chat.screens.GroupCall.big_call", "Big call")}</Text> : null}
       {Platform.OS === 'web' && media === 'video' && !onSfu ? <Text style={[gs.sub, { fontSize: 12 }]}>{$t("app.chat.screens.GroupCall.video_tiles_show_in_the_mobile_app", "Video tiles show in the mobile app")}</Text> : null}
       {chatOpen && phase === 'in' ? <View style={{ backgroundColor: 'rgba(0,0,0,.55)', marginHorizontal: 12, borderRadius: 14, padding: 10, maxHeight: 220 }}>
