@@ -36,7 +36,7 @@ export function First100({ route }: any) {
   return (<View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.SocOriginals.first_100_club", "First 100 Club")} sub={$t("app.screens.SocOriginals.the_earliest_supporters_in_the_order_the", "The earliest supporters, in the order they followed")} />
     {err ? <Card><Text style={T.small}>{err}</Text></Card> : d ? <Card>
-      {d.youreIn ? <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.SocOriginals.you_re_in_this_club", "You're in this club 🏆")}</Text> : null}
+      {d.youreIn ? <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.SocOriginals.you_re_in_this_club", "You're in this club")}</Text> : null}
       {d.members.length ? d.members.map((m: any, i: number) => <Row key={m.handle} icon="trophy" title={`${i + 1}. ${m.name}`} sub={m.handle} />) : <Text style={T.small}>{$t("app.screens.SocOriginals.no_followers_yet", "No followers yet.")}</Text>}
     </Card> : null}
   </Screen></View>);

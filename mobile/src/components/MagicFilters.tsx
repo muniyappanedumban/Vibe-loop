@@ -22,7 +22,7 @@ export function MagicFilters({ tray, onError }: { tray: any; onError: (m: string
   };
   return (
     <View style={{ marginVertical: 8 }}>
-      <Text style={[T.small, { marginBottom: 4 }]}>✨ Magic filters — applied to your first photo</Text>
+      <Text style={[T.small, { marginBottom: 4 }]}>Magic filters — applied to your first photo</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
         {list.map(m => <Pressable key={m.id} disabled={!!busy || tray.locked} onPress={() => apply(m.id)} accessibilityRole="button" accessibilityLabel={`Magic filter ${m.label}`}
           style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: C.violetSoft }}><Text style={{ color: C.ink, fontWeight: '600' }}>{busy === m.id ? '…' : m.label}</Text></Pressable>)}

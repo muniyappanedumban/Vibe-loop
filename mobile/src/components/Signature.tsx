@@ -1,5 +1,5 @@
 // VibeLoop signature features, each behind an admin switch (features.feedDial / moodRing / echoes):
-//  • Streamdial — the user tunes their own For You (Friends ↔ Discover, Calm ↔ Hype).
+//  • Streamdial — the user tunes their own For You (Friends to Discover, Calm to Hype).
 //  • Mood Ring — a person's live Mood colours the ring around their avatar everywhere.
 //  • Echo — 10-second voice reactions on a Drop.
 import { t as $t } from '../lib/config';

@@ -58,7 +58,7 @@ function Art({ k }: { k: string }) {
     </View>);
   if (k === 'hush') return (
     <View style={[s.collage, { justifyContent: 'center', gap: 10, paddingHorizontal: 6 }]}>
-      <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)' }]}><Text style={s.bubT}>{$t("app.screens.Onboarding.saturday_8am", "Saturday 8am? ☕")}</Text></View>
+      <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)' }]}><Text style={s.bubT}>{$t("app.screens.Onboarding.saturday_8am", "Saturday 8am?")}</Text></View>
       <View style={[s.bub, { alignSelf: 'flex-end', backgroundColor: '#0D795C' }]}><Text style={s.bubT}>{$t("app.screens.Onboarding.in_bringing_the_camera", "In. Bringing the camera")}</Text><Text style={{ color: '#9BE7FF', fontSize: 11, fontWeight: '700', alignSelf: 'flex-end' }}>✓✓</Text></View>
       <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)', flexDirection: 'row', alignItems: 'center', gap: 8 }]}><Icon name="mic" size={16} color="#fff" /><View style={{ width: 120, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.4)' }} /><Text style={s.bubT}>0:12</Text></View>
       <Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '700', marginLeft: 4 }}>{$t("app.screens.Onboarding.typing", "typing…")}</Text>

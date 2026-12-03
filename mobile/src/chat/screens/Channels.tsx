@@ -23,7 +23,7 @@ function Row({ c, onPress, right }: { c: Channel; onPress: () => void; right?: R
     <CCard onPress={onPress} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="speaker" color="#fff" /></View>
       <View style={{ flex: 1 }}>
-        <Text style={ct.h3} numberOfLines={1}>{c.name}{c.public ? '' : ' 🔒'}</Text>
+        <Text style={ct.h3} numberOfLines={1}>{c.name}{c.public ? '' : ' · private'}</Text>
         <Text style={ct.small} numberOfLines={1}>{c.owner?.handle} · {c.subscribers} {$t("app.chat.screens.Channels.subscriber", "subscriber")}{c.subscribers === 1 ? '' : 's'}{c.lastPostAt ? ` · ${when(c.lastPostAt)}` : ''}{c.muted ? ' · muted' : ''}</Text>
       </View>
       {right}
