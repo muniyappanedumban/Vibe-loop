@@ -23,6 +23,7 @@ from .leaving import gone_for
 from .leaving import away_ids
 from .db import get_db
 from . import models as M
+from .kvutil import kv_by
 from .security import current_user, audit
 
 router = APIRouter()
@@ -87,7 +88,7 @@ def list_duets(pid: str, u: M.User = Depends(current_user), db: Session = Depend
     from .routes_feed import can_see, blocked_ids
     from .serial import post_json
     orig, _ = _original(db, pid, u); blocked = __import__("app.leaving", fromlist=["Away"]).Away(db, u)
-    keys = [r.key for r in db.scalars(select(M.KV).where(M.KV.ns == NS)) if (r.value or {}).get("of") == orig.id]
+    keys = list(db.scalars(select(M.KV.key).where(*kv_by(NS, "of", orig.id))))
     posts = [p for p in __import__("app.leaving", fromlist=["pre"]).pre(blocked, db.scalars(select(M.Post).where(M.Post.id.in_(keys or [""]))), "author_id") if p and not p.hidden and p.author_id not in blocked and can_see(db, p, u)]
     return {"items": [post_json(db, p, u) for p in sorted(posts, key=lambda x: -x.at)][:50]}
 

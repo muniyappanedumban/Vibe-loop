@@ -24,3 +24,17 @@ def kv_ms(field: str):
     from sqlalchemy import BigInteger, cast
     from . import models as M
     return cast(M.KV.value[field].as_string(), BigInteger)
+
+
+def kv_by(ns: str, field: str, value: str) -> tuple:
+    """The rows of `ns` whose value names this person or thing. Constants, not bound parameters: only then does Postgres always use the partial index (models.KV_BY)."""
+    from sqlalchemy import String, literal_column
+    if (ns, field) not in M.KV_BY: raise KeyError(f"{ns}.{field} has no index")
+    return M.KV.ns == literal_column(f"'{ns}'"), literal_column(f"(kv.value ->> '{field}')", String) == value
+
+
+def kv_ms_col(ns: str, field: str) -> tuple:
+    """(only this ns, its time) for comparing and sorting with the index (models.KV_MS)."""
+    from sqlalchemy import BigInteger, literal_column
+    if (ns, field) not in M.KV_MS: raise KeyError(f"{ns}.{field} has no index")
+    return M.KV.ns == literal_column(f"'{ns}'"), literal_column(f"CAST(kv.value ->> '{field}' AS BIGINT)", BigInteger)

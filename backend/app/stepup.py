@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .kvutil import kv_by
 from .security import current_user, current_user_any, audit, decode_access, proved_within, verify_password
 from .ratelimit import enforce, client_ip
 from .route_path import route_path
@@ -156,7 +157,7 @@ def create_code(b: CodeIn, u: M.User = Depends(current_user), db: Session = Depe
     reg = _SCOPES.get(b.scope)
     if not reg: raise HTTPException(409, f"{b.scope} codes aren't available yet")
     if not reg[0](db, u, b.targetId): raise HTTPException(403, "You can't issue codes for this")
-    live = [r for r in db.scalars(select(M.KV).where(M.KV.ns == CODE_NS)) if (r.value or {}).get("issuer") == u.id and (r.value or {}).get("exp", 0) > M.now_ms()]
+    live = [r for r in db.scalars(select(M.KV).where(*kv_by(CODE_NS, "issuer", u.id))) if (r.value or {}).get("exp", 0) > M.now_ms()]
     if len(live) >= 200: raise HTTPException(429, "Too many live codes — revoke some first")
     for _ in range(20):   # the row key IS the code's HMAC, so a redemption is one indexed lookup (no scan, no table lock)
         code = f"{secrets.randbelow(10**6):06d}"; cid = _h(b.scope, b.targetId, code)[:64]
@@ -170,7 +171,7 @@ def create_code(b: CodeIn, u: M.User = Depends(current_user), db: Session = Depe
 
 @router.get("/codes")
 def list_codes(scope: str, targetId: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = [r for r in db.scalars(select(M.KV).where(M.KV.ns == CODE_NS)) if (r.value or {}).get("issuer") == u.id and r.value.get("scope") == scope and r.value.get("target") == targetId]
+    rows = [r for r in db.scalars(select(M.KV).where(*kv_by(CODE_NS, "issuer", u.id))) if r.value.get("scope") == scope and r.value.get("target") == targetId]
     return {"items": [{"id": r.key, "expiresAt": r.value["exp"], "uses": r.value["uses"], "used": r.value["used"], "revoked": r.value.get("revoked", False)} for r in rows]}
 
 @router.delete("/codes/{cid}")

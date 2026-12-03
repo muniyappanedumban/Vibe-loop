@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from .leaving import gone_for
 from .db import get_db
 from . import models as M
+from .kvutil import kv_by, kv_ms_col
 from .security import current_user
 
 router = APIRouter()
@@ -74,11 +75,10 @@ def send(uid: str, b: EnqIn, u: M.User = Depends(current_user), db: Session = De
     from .adult import need_adult; need_adult(u, "Brand enquiries are for adult accounts")
     if not EMAIL.match(b.email.strip()): raise HTTPException(400, "Enter a valid contact email")
     if b.budget not in BUDGETS: raise HTTPException(400, f"Budget: one of {', '.join(BUDGETS)}")
-    now = M.now_ms(); mine = []
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "enq")):
-        v = r.value or {}
-        if now - v.get("at", 0) > KEEP: db.delete(r); continue
-        if v.get("from") == u.id: mine.append(v)
+    now = M.now_ms()
+    ns, at = kv_ms_col("enq", "at")
+    for r in db.scalars(select(M.KV).where(ns, at < now - KEEP).limit(1000)): db.delete(r)
+    mine = [r.value for r in db.scalars(select(M.KV).where(*kv_by("enq", "from", u.id))) if now - r.value.get("at", 0) <= KEEP]
     if any(v["to"] == uid and v["status"] == "spam" for v in mine): raise HTTPException(404, "This creator isn't taking enquiries")
     if any(v["to"] == uid and v["status"] == "new" for v in mine): raise HTTPException(409, "You already have an open enquiry with this creator")
     if sum(1 for v in mine if now - v["at"] < DAY) >= PER_DAY: raise HTTPException(429, "Daily enquiry limit reached — try tomorrow")
@@ -94,9 +94,9 @@ def send(uid: str, b: EnqIn, u: M.User = Depends(current_user), db: Session = De
 def inbox(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
     now = M.now_ms(); out = []
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "enq")):
+    for r in db.scalars(select(M.KV).where(*kv_by("enq", "to", u.id))):
         v = r.value or {}
-        if v.get("to") != u.id or v.get("status") == "spam" or now - v.get("at", 0) > KEEP: continue
+        if v.get("status") == "spam" or now - v.get("at", 0) > KEEP: continue
         a = db.get(M.User, v["from"])
         if gone_for(u, a): continue
         out.append({**v, "from": {"id": a.id, "name": a.name, "handle": a.handle}})
@@ -106,7 +106,7 @@ def inbox(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.get("/me/enquiries/sent")
 def sent(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
-    rows = [dict(r.value) for r in db.scalars(select(M.KV).where(M.KV.ns == "enq")) if (r.value or {}).get("from") == u.id]
+    rows = [dict(r.value) for r in db.scalars(select(M.KV).where(*kv_by("enq", "from", u.id)))]
     for v in rows:
         v.pop("email", None); v["status"] = "declined" if v["status"] == "spam" else v["status"]  # sender never learns they were marked spam
     return sorted(rows, key=lambda x: -x["at"])[:200]

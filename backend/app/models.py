@@ -648,6 +648,13 @@ _trgm(Post.__table__, "ix_posts_text_trgm", "lower(text)"); _trgm(Town.__table__
 for _f in ("owner", "status"):   # Studio jobs (migration d6f8b0c2e4a5)
     event.listen(KV.__table__, "after_create", DDL(f"CREATE INDEX IF NOT EXISTS ix_kv_studiojob_{_f} ON kv ((value ->> '{_f}')) WHERE ns = 'studiojob'").execute_if(dialect="postgresql"))
 
+# Rows of kv that belong to a person or a thing named inside the value: one partial index each, so one person's page never reads everybody's (kvutil.kv_by / kv_before).
+KV_BY = (("assistantConv", "user"), ("enq", "from"), ("enq", "to"), ("collab", "partner"), ("duet", "of"), ("scoped_code", "issuer"), ("gifs", "owner"), ("gifs", "media"),
+         ("gifs", "shared"), ("ctool", "author"), ("ctool", "from"), ("adMeasure", "keySha"))
+KV_MS = (("assistantConv", "at"), ("enq", "at"), ("premiere", "startAt"))
+for _n, _f in KV_BY: event.listen(KV.__table__, "after_create", DDL(f"CREATE INDEX IF NOT EXISTS ix_kv_{_n.lower()}_{_f.lower()} ON kv ((value ->> '{_f}')) WHERE ns = '{_n}'").execute_if(dialect="postgresql"))
+for _n, _f in KV_MS: event.listen(KV.__table__, "after_create", DDL(f"CREATE INDEX IF NOT EXISTS ix_kv_{_n.lower()}_{_f.lower()} ON kv ((CAST(value ->> '{_f}' AS BIGINT))) WHERE ns = '{_n}'").execute_if(dialect="postgresql"))
+
 def has_member(col, uid: str):
     """SQL filter: JSON member list contains uid (uses the GIN index above)."""
     return cast(col, JSONB).contains([uid])
