@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { PassportRow } from './Competitions';
 import { linkKey } from '../lib/linkKey';
 import { block, restrict } from '../lib/blocked';   // R114 port (hood-revoke): the wanted state is sent; shown only after the server's yes
 import { chatbotOn } from '../lib/saathi';
@@ -229,6 +230,7 @@ function CreatorProfileShown({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{posts.map((p, gi) => <Rise motionKey="glow.grid_load" index={gi} key={p.id} style={{ width: '32%' }}>{p.pinned ? <Drop motionKey="glow.pinned_post" style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}><View accessible accessibilityLabel={$t("app.screens.Hub.pinned", "Pinned")}><Icon name="pin" size={16} color={C.ink} /></View></Drop> : null}<Pressable accessibilityRole="button" accessibilityLabel={pictureLabel(p as any, creator(p.by, p.authors).name)} style={{ width: '100%' }} onPress={() => openDrop(p)}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={130} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable></Rise>)}</View>
       </CollapsibleSection>
       <ShopShelf creatorId={id} navigation={navigation} />
+      {!srv?.locked ? <PassportRow id={id} navigation={navigation} /> : null}
       {online() && !srv?.locked ? <MembersJoinCard creatorId={id} show={show} /> : null}
       {online() && !srv?.locked ? <JoinTiers creatorId={id} show={show} /> : null}
       {online() && !srv?.locked ? <Support creatorId={id} name={shown.name} show={show} /> : null}

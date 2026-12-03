@@ -4,7 +4,8 @@ Everything is OFF until the admin switches it on: features.competitions, feature
 Competitions (single elimination, solo or team):
   staff (perm config, reason + audit):  POST /admin/competitions {game, title, kind, teamMin, teamMax, entryMax, startsAt, adultsOnly}
                                         POST /admin/competitions/{id}/{open|start|cancel} {reason}
-  people:  GET /competitions · GET /competitions/{id} (bracket) · POST /competitions/{id}/entries {name?} (solo: yourself; team: you are
+                                        GET /admin/competitions · GET /admin/competitions/{id} (the matches with their entries' ids)
+  people:  GET /competitions · GET /competitions/{id} (bracket; while a team competition is open, its teams) · POST /competitions/{id}/entries {name?} (solo: yourself; team: you are
            captain) · POST /competitions/{id}/entries/{eid}/join (a team member, up to teamMax) · DELETE /competitions/{id}/entries/mine
 Every match is a normal JUDGED game session (chat_games + vibeloop6's game_rules, conv_id "comp:<id>"); the server's signed result is the
 ONLY source of a win (chat_games calls on_result). A team plays through its captain. A bye advances on its own. The final's winner gets a
@@ -125,6 +126,22 @@ def create(b: CompIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db))
     c = Competition(game=b.game, title=" ".join(b.title.split()), kind=b.kind, team_min=b.teamMin, team_max=b.teamMax, entry_max=b.entryMax,
                     starts_at=b.startsAt, adults_only=b.adultsOnly, created_by=a.handle)
     db.add(c); db.flush(); audit(db, a.handle, "competition.create", f"{c.id} {b.reason}"[:300]); db.commit(); return comp_json(db, c)
+
+
+@router.get("/admin/competitions")
+def staff_list(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    return {"items": [comp_json(db, c) for c in db.scalars(select(Competition).order_by(Competition.at.desc()).limit(100))]}
+
+
+@router.get("/admin/competitions/{cid}")
+def staff_one(cid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    c = db.get(Competition, cid)
+    if not c: raise HTTPException(404, "Competition not found")
+    es = {e.id: e for e in db.scalars(select(CompetitionEntry).where(CompetitionEntry.competition_id == c.id))}
+    side = lambda i: {"id": i, "name": es[i].name} if i in es else None   # noqa: E731
+    ms = db.scalars(select(CompetitionMatch).where(CompetitionMatch.competition_id == c.id).order_by(CompetitionMatch.round, CompetitionMatch.slot))
+    return {**comp_json(db, c), "matches": [{"id": m.id, "round": m.round, "slot": m.slot, "a": side(m.a_entry), "b": side(m.b_entry), "winner": side(m.winner_entry),
+                                             "state": "decided" if m.winner_entry else m.result_sig or ("playing" if m.session_id else "waiting")} for m in ms]}
 
 
 @router.post("/admin/competitions/{cid}/{action}")
@@ -321,9 +338,14 @@ def one(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     if not c or c.status == "draft" or not _band_ok(c, u): raise HTTPException(404, "Competition not found")
     ms = db.scalars(select(CompetitionMatch).where(CompetitionMatch.competition_id == c.id).order_by(CompetitionMatch.round, CompetitionMatch.slot)).all()
     es = {e.id: e for e in db.scalars(select(CompetitionEntry).where(CompetitionEntry.competition_id == c.id))}
+    own = next((e for e in es.values() if e.status != "gone" and u.id in (e.members or [])), None); teams = []
+    if c.kind == "team" and c.status == "open":
+        from .routes_feed import blocked_ids
+        hide = blocked_ids(db, u)      # as in join(): a team with a blocked person in it isn't there
+        teams = [{"id": e.id, "name": e.name, "members": len(e.members or []), "mine": e is own} for e in es.values() if e.status == "in" and not hide.intersection(e.members or [])]
     nm = lambda i: es[i].name if i in es else None   # noqa: E731
     cap = lambda i: es[i].captain_id if i in es else None   # noqa: E731
-    return {**comp_json(db, c, u), "matches": [{"id": m.id, "round": m.round, "slot": m.slot, "a": nm(m.a_entry), "b": nm(m.b_entry), "winner": nm(m.winner_entry),
+    return {**comp_json(db, c, u), "in": own is not None, "myName": own.name if own else None, "teams": teams, "matches": [{"id": m.id, "round": m.round, "slot": m.slot, "a": nm(m.a_entry), "b": nm(m.b_entry), "winner": nm(m.winner_entry),
                                                 "state": "decided" if m.winner_entry else m.result_sig or ("playing" if m.session_id else "waiting"),
                                                 "sessionId": m.session_id if u.id in (cap(m.a_entry), cap(m.b_entry)) else None} for m in ms]}
 
