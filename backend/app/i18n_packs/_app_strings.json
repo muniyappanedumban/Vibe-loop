@@ -4419,5 +4419,15 @@
  "app.screens.GameHistory.last": "Last games",
  "app.screens.GameHistory.sure": "This can't be undone.",
  "app.screens.GameHistory.delete": "Delete my history",
- "app.screens.GameHistory.keep": "Keep it"
+ "app.screens.GameHistory.keep": "Keep it",
+ "app.components.FeedDiscovery.languages": "Languages you read",
+ "app.components.FeedDiscovery.some": "Posts in these languages come first.",
+ "app.components.FeedDiscovery.all": "None chosen: posts in every language.",
+ "app.components.FeedDiscovery.place": "Near you",
+ "app.components.FeedDiscovery.state": "More posts from my state",
+ "app.screens.Money2.uploading": "Uploading…",
+ "app.screens.Money2.saving": "Saving…",
+ "app.screens.Money2.save_this_price": "Save this price",
+ "app.screens.Money2.price_is_right": "The price is right",
+ "app.screens.Money2.add_the_file": "Add the file buyers get"
 }

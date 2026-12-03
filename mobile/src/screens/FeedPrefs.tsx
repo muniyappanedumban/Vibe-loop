@@ -9,6 +9,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Row, Section, Toggle, Field, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
+import { FeedDiscovery } from '../components/FeedDiscovery';
 
 type Pref = { id: number; kind: 'interested' | 'ni' | 'hide' | 'mute'; targetType: string; target: string; scope?: string; reason?: string; until?: number | null; user?: { name: string; handle: string } };
 type Prefs = { items: Pref[]; blocked: { user: { name: string } }[]; restricted: { user: { name: string } }[]; durations: string[] };
@@ -70,6 +71,7 @@ export function FeedPrefs({ navigation }: any) {
           {prefs.blocked.map((b, i) => <Row key={'b' + i} icon="close" title={b.user?.name ?? ''} sub={$t("app.screens.FeedPrefs.blocked", "Blocked")} />)}
           {prefs.restricted.map((b, i) => <Row key={'r' + i} icon="lock" title={b.user?.name ?? ''} sub={$t("app.screens.FeedPrefs.restricted", "Restricted")} />)}
         </Card></Section> : null}
+        <FeedDiscovery fail={no} />
         {pz ? <Section title={$t("app.screens.FeedPrefs.personalisation", "Personalisation")}><Card>
           <Toggle label={$t("app.screens.FeedPrefs.use_my_activity_to_rank_what_i_see", "Use my activity to rank what I see")} value={pz.activity} onChange={v => savePz({ ...pz, activity: v })} />
           <Toggle label={$t("app.screens.FeedPrefs.let_hush_and_glow_share_interests", "Let Hush and Glow share interests")} value={pz.crossModule} onChange={v => savePz({ ...pz, crossModule: v })} />
