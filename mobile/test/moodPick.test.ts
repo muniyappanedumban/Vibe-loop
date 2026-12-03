@@ -11,7 +11,8 @@ test('the mood, the hour and the weather each change the pick', () => {
 });
 test('only allowed lenses; another tap gives another one; none allowed = none', () => {
   assert.equal(pickLens('Happy', 12, 'sun', ['none', 'peach']), 'peach'); assert.equal(pickLens('Happy', 12, null, ['none']), null);
-  const a = pickLens('Happy', 12, null, keys)!; assert.notEqual(pickLens('Happy', 12, null, keys, a), a);
+  const seen: string[] = []; for (let i = 0; i < 5; i++) seen.push(pickLens('Happy', 12, null, keys, seen)!); assert.equal(new Set(seen).size, 5);   // not back and forth between two (vibeloop3)
+  assert.equal(pickLens('Happy', 12, null, ['peach', 'citrus'], ['peach', 'citrus']), 'peach');
 });
 test('strict switch, OFF on the server, and the create screen offers it with the lenses it shows', () => {
   assert.match(read('src/components/MoodPick.tsx'), /moodPick === true/); assert.match(read('../backend/app/config_resolver.py'), /setdefault\("moodPick", False\)/);
