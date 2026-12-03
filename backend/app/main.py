@@ -1178,7 +1178,7 @@ from . import meetings as _meetings; app.include_router(_meetings.router)  # aud
 from . import access_requests; app.include_router(access_requests.router)  # R136 item 3: asking for a feature (OFF)
 from . import studio_jobs; app.include_router(studio_jobs.router)  # R132 Studio job queue (features.studioJobs, OFF)
 from . import safety_words; app.include_router(safety_words.router)   # R127 word check of public text, for staff review
-from . import safety_rules; app.include_router(safety_rules.router); from . import suspend_days  # noqa: E702,F401  R132 safety rules, alerts, actions (features.safetyRules, OFF), suspensions with an end (suspendDays, OFF)
+from . import safety_rules; app.include_router(safety_rules.router); from . import suspend_days, device_block  # noqa: E702,F401  R132 safety rules, alerts, actions (features.safetyRules, OFF), suspensions with an end (suspendDays, OFF)
 from . import message_info; app.include_router(message_info.router)  # R114 port: message info (features.messageInfo, OFF)
 from . import routes_password; app.include_router(routes_password.router)  # change and reset a password (features.passwordChange, OFF)
 from . import related_posts; app.include_router(related_posts.router)  # G17 more like this (features.relatedPosts, OFF)

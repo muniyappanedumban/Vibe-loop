@@ -25,9 +25,9 @@ export function SafetyDesk() {
   const pick = (a: Alert) => { setSel(a); setDetail(null); setWhy(''); setMsg(null); };
   const open = () => { if (!sel) return; const p = lengthProblem(why, 10); if (p) { setMsg(p); return; }
     run(async () => { setDetail(await api<Record<string, unknown>>(`/admin/safety/alerts/${encodeURIComponent(sel.id)}/view`, { method: 'POST', body: { reason: why.trim() } })); setMsg('Opened. This is in the audit log.'); }); };
-  const act = async (action: 'warn' | 'suspend' | 'block' | 'dismiss', days?: number) => { if (!sel) return; const p = lengthProblem(why, 5); if (p) { setMsg(p); return; }
-    if (action === 'block' && !await sure('Block this account? A block has no appeal window.')) return;
-    run(async () => { await api(`/admin/safety/accounts/${encodeURIComponent(sel.uid)}/action`, { method: 'POST', body: { action, reason: why.trim(), alertId: sel.id, ...(days ? { days } : {}) } }); setSel(null); await load(); setMsg('Done'); }); };
+  const act = async (action: 'warn' | 'suspend' | 'block' | 'dismiss', days?: number, devices?: boolean) => { if (!sel) return; const p = lengthProblem(why, 5); if (p) { setMsg(p); return; }
+    if (action === 'block' && !await sure(devices ? 'Block this account and its devices? Nobody can sign in on those devices then, people who share them neither. A block has no appeal window.' : 'Block this account? A block has no appeal window.')) return;
+    run(async () => { await api(`/admin/safety/accounts/${encodeURIComponent(sel.uid)}/action`, { method: 'POST', body: { action, reason: why.trim(), alertId: sel.id, ...(days ? { days } : {}), ...(devices ? { devices } : {}) } }); setSel(null); await load(); setMsg('Done'); }); };
   const save = () => run(async () => {
     const base: Layer = { ...((await api<{ layers: Record<string, Layer> }>('/admin/config/layers')).layers.base ?? {}) }; const cr = base.contentRules ?? {};
     const next = { ...(cr.rules ?? {}) }; for (const [c, per] of Object.entries(draft)) next[c] = { ...(next[c] ?? {}), ...per };
@@ -48,7 +48,7 @@ export function SafetyDesk() {
       <div className="row"><input aria-label="Reason" placeholder="Reason" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
         <button className="btn sm ghost" disabled={busy} onClick={open}>Open the details</button>
         <button className="btn sm" disabled={busy} onClick={() => act('warn')}>Warn</button><button className="btn sm" disabled={busy} onClick={() => act('suspend')}>Suspend</button>{rules?.suspendDays?.map(d => <button key={d} className="btn sm" disabled={busy} onClick={() => act('suspend', d)}>Suspend {d} days</button>)}
-        <button className="btn sm danger" disabled={busy} onClick={() => act('block')}>Block</button><button className="btn sm ghost" disabled={busy} onClick={() => act('dismiss')}>Dismiss</button></div>
+        <button className="btn sm danger" disabled={busy} onClick={() => act('block')}>Block</button>{rules?.deviceBlock ? <button className="btn sm danger" disabled={busy} onClick={() => act('block', undefined, true)}>Block with devices</button> : null}<button className="btn sm ghost" disabled={busy} onClick={() => act('dismiss')}>Dismiss</button></div>
       {detail ? <ul className="small">{Object.entries(detail).map(([k, v]) => <li key={k}>{k}: {String(v)}</li>)}</ul> : null}
     </Card> : null}
     {rules ? <Card title="Rules (can only be made stricter)">
