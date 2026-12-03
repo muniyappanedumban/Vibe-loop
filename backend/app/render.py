@@ -186,16 +186,17 @@ def _process(db: Session, job_row: M.KV) -> str:
         if not voice_effects.on(db, db.get(M.User, p.author_id)): return finish("failed", "Voice effects are switched off")
         edit["voice"] = p.edit["voice"]
     other_path = None
+    def go(cmd): db.commit(); return run(cmd)      # nothing is held while ffmpeg works: the database ends a transaction that idles for a minute
     try:
         if duet:
             other_path = path_of(duet.get("other") or "")
             if not other_path: raise RuntimeError("The original video of this duet is missing")
-            run(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
+            go(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
         else:
-            run(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
+            go(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
             from . import timeline_render   # R49: music/SFX mix with ducking + caption burn-in (features.videoTimeline, OFF)
-            timeline_render.apply(db, p, tmp_vid, has_audio(src_path), run, path_of, FFMPEG, media_dir())
-        run(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
+            timeline_render.apply(db, p, tmp_vid, has_audio(src_path), go, path_of, FFMPEG, media_dir())
+        go(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
     except Exception as e:
         for f in (tmp_vid, tmp_jpg):
             try: os.remove(f)
@@ -206,6 +207,9 @@ def _process(db: Session, job_row: M.KV) -> str:
     finally:
         release(src_path)   # s3 mode: drop the temp copy of the source
         if other_path: release(other_path)
+    if not db.scalar(select(M.Post.id).where(M.Post.id == p.id)):
+        os.remove(tmp_vid); os.remove(tmp_jpg); p = None; return finish("dropped", "Post removed")      # while ffmpeg worked
+    db.refresh(p)
     vid_mf, vid_url = _new_media(db, p.author_id, tmp_vid, "video", "video/mp4", "mp4", src_mf)
     # vlq #378: the measured output must respect the admin limit for its format (Short vs Full), not just the client's trim
     from .user_app import setting as _ua
@@ -240,7 +244,7 @@ def _process(db: Session, job_row: M.KV) -> str:
 def take_job(db: Session) -> M.KV | None:
     q = select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "queued").order_by(M.KV.key).limit(1).with_for_update(skip_locked=True)
     row = db.scalars(q).first()
-    if row: row.value = {**row.value, "status": "running", "at": M.now_ms()}; db.flush()
+    if row: row.value = {**row.value, "status": "running", "at": M.now_ms()}; db.commit()      # one whose worker dies: requeue_stale
     return row
 
 def run_pending(limit: int = 5) -> int:
@@ -262,7 +266,7 @@ def run_pending(limit: int = 5) -> int:
 def requeue_stale(db: Session, older_ms: int = 15 * 60_000) -> int:
     """Jobs stuck in "running" (worker died mid-render) go back to the queue."""
     n = 0
-    for row in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "running")):
+    for row in db.scalars(select(M.KV).where(M.KV.ns.in_((NS, "captions")), M.KV.value["status"].as_string() == "running")):
         if M.now_ms() - int(row.value.get("at", 0)) > older_ms: row.value = {**row.value, "status": "queued"}; n += 1
     db.commit(); return n
 

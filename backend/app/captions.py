@@ -112,6 +112,7 @@ def process(db: Session, row: M.KV) -> str:
     src = path_of(used)
     if not src: return finish("failed", "Video file is missing")
     base = os.path.join(media_dir(), f"cap-{secrets.token_hex(6)}"); wav = base + ".wav"
+    db.commit()      # nothing is held while whisper listens
     try:
         subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-i", src, "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", wav], check=True, timeout=120, capture_output=True)
         subprocess.run([whisper_bin(), "-m", whisper_model(), "-f", wav, "-oj", "-of", base, "-l", "auto", "-t", str(THREADS), "-np"], check=True, timeout=TIMEOUT_SEC, capture_output=True)
@@ -151,7 +152,7 @@ def run_pending(limit: int = 2) -> int:
             q = select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "queued").order_by(M.KV.key).limit(1).with_for_update(skip_locked=True)
             row = db.scalars(q).first()
             if not row: db.rollback(); break
-            row.value = {**row.value, "status": "running", "at": M.now_ms()}; db.flush()
+            row.value = {**row.value, "status": "running", "at": M.now_ms()}; db.commit()
             process(db, row); n += 1
         except Exception:
             log.exception("captions worker error"); db.rollback()
