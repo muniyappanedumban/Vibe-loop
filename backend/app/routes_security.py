@@ -257,6 +257,7 @@ def revoke_session(ses_id: str, req: Request, u: M.User = Depends(current_user),
     if not s or s.user_id != u.id or s.revoked_at: raise HTTPException(404, "No such device")
     from .session_end import end; end(db, u.id, [s.id]); event(db, u, "session_revoked", s.device_name, client_ip(req))
     from .routes_sealed import forget_device; forget_device(db, u.id, s.id)   # #54: a revoked device's encryption keys go too
+    if s.id != sid: from .e2ee_ready import signed_out; signed_out(db, u.id, [s.id])
     db.commit()
     return {"ok": True, "signedOutSelf": ses_id == sid}
 
@@ -266,6 +267,7 @@ def revoke_others(req: Request, u: M.User = Depends(current_user), sid: str | No
     from .routes_sealed import forget_device
     ended = end(db, u.id, keep=sid, by=sid); n = len(ended)
     for x in ended: forget_device(db, u.id, x)
+    from .e2ee_ready import signed_out; signed_out(db, u.id, ended)
     if not sid: u.token_version = (u.token_version or 0) + 1  # legacy token without a session: fall back to logout-all
     event(db, u, "sessions_revoked", f"{n} device(s)", client_ip(req)); db.commit()
     return {"ok": True, "revoked": n}

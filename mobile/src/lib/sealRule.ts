@@ -16,7 +16,7 @@ const WHY: Record<Exclude<Keys, 'ready'>, string> = {
   'theirs missing': 'They have no key yet, so nothing can be sent encrypted. Nothing was sent.',
   unknown: 'The keys couldn’t be checked. Nothing was sent. Please try again.',
 };
-const STOPPED = 'This chat was encrypted and now isn’t. If you didn’t change that, don’t send anything private. Go on without encryption?';
+const STOPPED = 'This chat was encrypted and now isn’t. It happens when one of you signs in with an older app. If you didn’t change that, don’t send anything private. Go on without encryption?';
 /** told: the person was told, for this message, that it isn't encrypted, and goes on. opened: they were told that this chat stopped being encrypted, and go on (their answer ends the memory, not the server's). */
 export function wayOut(kind: Out, c: Chat, keys: Keys, told = false, opened = false): Way {
   if (typeof c?.sealed !== 'boolean' || typeof c.group !== 'boolean' || typeof c.was !== 'boolean') return { how: 'refuse', words: CHAT_UNKNOWN };
