@@ -25,12 +25,13 @@ import { useChatPrefs } from '../smart';
 import { visibleSections } from '../../lib/creatorGrowth';
 import { fingerprint, myPublicKey, ensureKeys } from '../e2ee';
 import { SignInNeeded } from './Chats';
+import { QuietNights } from '../QuietNights'; import type { Nights } from '../quietRules';
 
 import { useHushPrefs, HushPrefs } from '../hushPrefs';
 import { useShown } from '../vault';
 export type { HushPrefs };
 type Who = HushPrefs['whoCanCall'];
-type Quiet = { on: boolean; from: number; to: number; tzOffsetMin: number; weekend?: { on: boolean; from: number; to: number } };
+type Quiet = { on: boolean; from: number; to: number; tzOffsetMin: number; weekend?: { on: boolean; from: number; to: number }; days?: Nights };
 type HushState = { settings: HushPrefs; quietHours: Quiet; storage: { uploads: number; bytes: number }; archived: number; blocked: number };
 
 /** Loads /me/hush-settings on focus; `patch` moves when the server has said yes (lib/saver). */
@@ -243,6 +244,7 @@ export function HushNotifications() {
                 <Chips opts={HOURS.filter(h => h >= 5 && h <= 12).map(h => [h, `${h}:00`] as [number, string])} value={w.to} onPick={v => setW({ to: v })} />
               </> : null}
             </>; })()}
+          <QuietNights days={q.days} usual={q} save={days => patch({ quietHours: { days, tzOffsetMin: tz } })} />
         </> : null}
       </CCard>
       </CollapsibleSection>
