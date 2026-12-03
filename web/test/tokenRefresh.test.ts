@@ -19,6 +19,7 @@ test('which 401s are an expired token', () => {
   assert.equal(shouldRefresh(401, true, true, undefined, '/business/campaigns'), false);         // retried once already
   assert.equal(shouldRefresh(401, true, false, 'step_up_required', '/business/billing'), false); // the step-up sheet answers it
   for (const p of ['/auth/login', '/auth/refresh', '/otp/verify', '/login']) assert.equal(shouldRefresh(401, true, false, undefined, p), false);
+  assert.equal(shouldRefresh(401, true, false, undefined, '/auth/logout-all'), true);            // "Sign out everywhere": else only this tab is signed out
   assert.equal(shouldRefresh(401, false, false, undefined, '/me'), false);
   assert.equal(shouldRefresh(403, true, false, undefined, '/me'), false);
 });

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { advertiserId } from './shortId';
-import { dropDrafts } from './draftModel';
+import { autosaveOn, dropDrafts } from './draftModel';
+import { Keeping } from './kept';
 import { Grievance } from './grievance';
 import { Icon } from './icons';
 import { api, getToken, rupees, setToken, type Advertiser } from './api';
@@ -118,7 +119,7 @@ function Workspace() {
         {MORE.filter(([p]) => forms || p !== '/forms').map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         <SiteMenu look={site} />
       </nav>
-      <main id="main" tabIndex={-1}>{body}<Grievance /></main>
+      <main id="main" tabIndex={-1}><Keeping.Provider value={autosaveOn(cfg.data?.features) ? me.data?.handle ?? null : null}>{body}</Keeping.Provider><Grievance /></main>
     </div>
   );
 }

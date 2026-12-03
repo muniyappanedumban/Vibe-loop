@@ -10,6 +10,7 @@ import { go } from './router';
 
 import { formState } from './formState';
 import { ask } from './ask';
+import { useKept } from './kept';
 
 export function CreateHub({ adv, forms }: { adv: Advertiser; forms: boolean }) {
   const tiles: [string, string, string][] = [
@@ -70,7 +71,7 @@ export function LeadForms() {
 
 function FormBuilder({ done }: { done: () => void }) {
   const [f, setF] = useState({ name: '', purpose: '', template: 'local_service', fields: ['name', 'phone'] as string[], consent: '', retentionDays: 90 });
-  const [join, setJoin] = useState(''); const a = useAction();
+  const [join, setJoin] = useState(''); const a = useAction(); const [kept, sent] = useKept('leadform', f, setF);
   // #347: people who answer may tick a separate box to join one of YOUR Hush groups or Towns (admin caps members per group).
   const places = useLoad(() => Promise.all([
     api<{ id: string; title?: string; group?: boolean; members?: unknown[] }[]>('/conv').catch(() => []),
@@ -78,7 +79,7 @@ function FormBuilder({ done }: { done: () => void }) {
   ]).then(([cs, ts]) => [...cs.filter(c => c.group || (c.members?.length ?? 0) > 2).map(c => ({ v: `group:${c.id}`, label: `Hush group · ${c.title ?? c.id}` })),
     ...(Array.isArray(ts) ? ts : ts.towns ?? []).map(t => ({ v: `town:${t.id}`, label: `Town · ${t.name}` }))]), []);
   return (
-    <form data-mscreen="FormBuilder" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { const [kind, refId] = join.split(':'); await api('/lead-forms', { method: 'POST', body: { ...f, name: f.name.trim().length >= 2 ? f.name.trim() : formName(f.purpose), ...(join ? { join: { kind, refId } } : {}) } }); done(); }); }}>
+    <form data-mscreen="FormBuilder" className="card" onSubmit={e => { e.preventDefault(); a.run(async () => { const [kind, refId] = join.split(':'); await api('/lead-forms', { method: 'POST', body: { ...f, name: f.name.trim().length >= 2 ? f.name.trim() : formName(f.purpose), ...(join ? { join: { kind, refId } } : {}) } }); sent(); done(); }); }}>{kept}
       <div className="grid2">
         <Field label="Form name" hint="Optional. Left empty, it's named after the purpose."><input value={f.name} onChange={e => setF({ ...f, name: e.target.value })} maxLength={80} /></Field>
         <Field label="Template"><select value={f.template} onChange={e => setF({ ...f, template: e.target.value })}>{TEMPLATES.map(t => <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>)}</select></Field>

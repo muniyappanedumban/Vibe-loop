@@ -41,4 +41,22 @@ ok(c.st[0] === null && c.st[1] === null && c.signin === 1, 'a refused refresh si
   ok(await p.evaluate(() => sessionStorage.getItem('vibeloop.adworks.token')) === 'two', 'the token was renewed while the form was open');
   ok(await p.locator('textarea').first().inputValue() === 'Half an hour of typing that must not be lost', 'the half-filled form is still there');
 }
+// The session really ends (renewal refused) while somebody writes: after signing in again the text is offered (adworks.autosave ON).
+{
+  const p = await b.newPage(); let good = 'one';
+  await p.addInitScript(() => { if (!sessionStorage.getItem('seen')) { sessionStorage.setItem('seen', '1'); sessionStorage.setItem('vibeloop.adworks.token', 'one'); sessionStorage.setItem('vibeloop.adworks.token.refresh', 'rt-1'); } });
+  await p.route('**/auth/refresh', r => r.fulfill({ status: 401, contentType: 'application/json', body: '{"detail":"Session ended"}' }));
+  await p.route(u => !/\/auth\//.test(u.pathname) && u.port === '8787', r => {
+    const path = new URL(r.request().url()).pathname, json = (status, body) => r.fulfill({ status, contentType: 'application/json', body });
+    if (path === '/app-config') return json(200, '{"features":{"adworks.autosave":true}}');
+    if (r.request().headers().authorization !== 'Bearer ' + good) return json(401, '{"detail":"Token expired"}');
+    json(200, path === '/me' ? '{"handle":"@d","name":"D"}' : path === '/business/account' ? '{"id":"a","businessName":"Demo","status":"verified","wallet":0,"at":0}' : '[]'); });
+  await p.goto(base + '/#/support'); await p.locator('textarea').first().waitFor(); await p.waitForTimeout(500);
+  await p.locator('form input:not([type=file]):not([type=checkbox])').first().fill('Invoice question');
+  await p.locator('textarea').first().fill('This was written before the session ended'); good = 'three';
+  await p.locator('textarea').first().locator('xpath=ancestor::form').locator('button:not([type=button])').last().click(); await p.locator('#auth-h').waitFor();
+  await p.evaluate(() => sessionStorage.setItem('vibeloop.adworks.token', 'three')); await p.reload();
+  await p.getByRole('button', { name: 'Continue it' }).click();
+  ok(await p.locator('textarea').first().inputValue() === 'This was written before the session ended', 'after signing in again the unfinished text can be continued');
+}
 await b.close(); console.log(fail ? `${fail} failed` : 'all passed'); process.exit(fail ? 1 : 0);

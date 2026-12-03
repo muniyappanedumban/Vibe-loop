@@ -4,6 +4,7 @@
    Every server call that belongs to a not-yet-merged PR treats 404/405 as "not available on this server" and hides
    the feature instead of showing a dead button. Hush never carries ads: the Hush landing only links to Hush's own
    non-ad business tools in the web app. */
+import { useKept } from './kept';
 import { Departments, MemberDepartment } from './departments';
 import { MemberRole } from './portal';
 import { delivered, hiddenNote } from './dashboard';
@@ -83,12 +84,13 @@ export function OrgPage() {
 // ---------- 2. organic composer: an ordinary Glow post from the business, which a campaign can then promote ----------
 export function Compose() {
   const [text, setText] = useState(''); const a = useAction(); const [done, setDone] = useState<{ id: string } | null>(null);
-  const post = (e: FormEvent) => { e.preventDefault(); a.run(async () => { setDone(await api<{ id: string }>('/posts', { method: 'POST', body: { kind: 'thought', text: text.trim(), audience: 'public' } })); setText(''); }); };
+  const [kept, sent] = useKept('post', { text }, d => setText(d.text));
+  const post = (e: FormEvent) => { e.preventDefault(); a.run(async () => { setDone(await api<{ id: string }>('/posts', { method: 'POST', body: { kind: 'thought', text: text.trim(), audience: 'public' } })); sent(); setText(''); }); };
   return (
     <section data-mscreen="Compose" className="page narrow">
       <h1>Post to Glow</h1>
       <p className="muted">An ordinary, free post on your business profile. It isn't an ad and isn't labelled Sponsored. You can promote it later as a sponsored post.</p>
-      <form className="card" onSubmit={post}>
+      <form className="card" onSubmit={post}>{kept}
         <Field label="Your post *" hint="Up to 2,200 characters. Photos and videos: post them from the Glow app."><textarea rows={6} value={text} onChange={e => setText(e.target.value)} required maxLength={2200} /></Field>
         <FormError err={a.err} />
         <button className="btn btn--primary" disabled={a.busy || !text.trim()}>{a.busy ? 'Posting…' : 'Post now'}</button>
