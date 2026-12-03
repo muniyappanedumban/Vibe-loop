@@ -15,6 +15,7 @@ from ..leaving import gone_for
 from ..db import get_db
 from ..models import Base, nid, now_ms
 from .. import models as M
+from ..adult import may_meet
 from ..security import current_user, require, audit
 from ..v2common import find_by_handle
 from ..leaving import blocked_between
@@ -226,13 +227,13 @@ def office_of(ref: str, u: M.User = Depends(current_user), db: Session = Depends
     c = db.get(M.User, ref) or find_by_handle(db, ref)
     if not c or blocked_between(db, u.id, c.id): raise HTTPException(404, "No one with that @ID")
     rows = db.scalars(select(OfficeSlot).where(OfficeSlot.creator_id == c.id, OfficeSlot.status != "cancelled", OfficeSlot.starts_at > now_ms()).order_by(OfficeSlot.starts_at)).all()
-    return {"creator": who(db, c.id), "canBook": c.id == u.id or follows(db, u.id, c.id), "slots": [slot_json(db, s, u) for s in rows]}
+    return {"creator": who(db, c.id), "canBook": c.id == u.id or (follows(db, u.id, c.id) and may_meet(db, u, c)), "slots": [slot_json(db, s, u) for s in rows]}
 
 @router.post("/addons/b5/office/{sid}/book")
 def office_book(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_OFFICE, "Creator Office Hours")
     s = db.get(OfficeSlot, sid)
-    if not s or s.status == "cancelled" or blocked_between(db, u.id, s.creator_id): raise HTTPException(404, "Slot not found")
+    if not s or s.status == "cancelled" or blocked_between(db, u.id, s.creator_id) or not may_meet(db, u, db.get(M.User, s.creator_id)): raise HTTPException(404, "Slot not found")
     if s.creator_id == u.id: raise HTTPException(400, "You can't book your own slot")
     if not follows(db, u.id, s.creator_id): raise HTTPException(403, "Follow this creator to book their office hours")
     if s.starts_at <= now_ms(): raise HTTPException(400, "This slot has already started")
@@ -487,6 +488,7 @@ class ThanksIn(BaseModel): to: str = Field(min_length=1, max_length=60); text: s
 def thanks_write(b: ThanksIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_THANKS, "Thank-You Stories"); restricted_check(u)
     t = person(db, b.to, u, "thank")
+    if not may_meet(db, u, t): raise HTTPException(403, "You can't thank this person")
     used = db.scalar(select(func.count()).select_from(Thanks).where(Thanks.author_id == u.id, Thanks.at > now_ms() - DAY)) or 0
     if used >= (cap := on(db, u, "addons.glow.thankYouPerDay")): raise HTTPException(429, f"You've written {cap} thank-you stories today — more tomorrow")
     x = Thanks(author_id=u.id, subject_id=t.id, text=b.text.strip(), context=b.context); db.add(x); db.commit()
