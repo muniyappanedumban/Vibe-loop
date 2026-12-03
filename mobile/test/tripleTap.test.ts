@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spotHidden } from '../src/lib/vaultRules.ts';
-import { tripleTap } from '../src/lib/tripleTap.ts';
+import { inTextBox, tripleTap } from '../src/lib/tripleTap.ts';
 const run = (taps: [number, number, number][]) => { let t = 0; const f = tripleTap(() => t); return taps.map(([at, x, y]) => { t = at; return f(x, y); }); };
 test('three quick taps in one place; not slow ones, not ones far apart, and it starts again after', () => {
   assert.deepEqual(run([[0, 10, 10], [200, 12, 9], [400, 11, 14], [500, 11, 14]]), [false, false, true, false]);
@@ -24,4 +24,9 @@ test('going back to Hush never lands on the PIN page of a locked vault', () => {
 test('reading aloud stops when the chat closes and when it is covered, also after its menu was closed', () => {
   const s = readFileSync('src/chat/screens/Chats.tsx', 'utf8'); const room = s.slice(s.indexOf('function ChatRoomScreen'), s.indexOf("withVault('ChatRoom'"));
   assert.match(room, /useEffect\(\(\) => \(\) => \{ Speech\.stop\(\); \}, \[\]\)/); assert.match(room, /if \(hushed\) Speech\.stop\(\)/);
+});
+test('three clicks in a text box select its text: they never hide the vault', () => {
+  const box = { closest: (q: string) => (/textarea/.test(q) ? {} : null) }, spot = { closest: () => null };
+  assert.equal(inTextBox(box), true); for (const x of [spot, 42, null, undefined, {}]) assert.equal(inTextBox(x), false);
+  assert.match(readFileSync('src/components/VaultGate.tsx', 'utf8'), /hides && !inTextBox\(e\.target\) && taps\(/);
 });

@@ -10,7 +10,7 @@ import { VaultPad, VaultWait, useVault, useVaultView } from '../chat/vault';
 import { useConfig } from '../lib/config';
 import { inCall } from '../lib/guard';
 import { useSession } from '../lib/api';
-import { tripleTap } from '../lib/tripleTap';
+import { inTextBox, tripleTap } from '../lib/tripleTap';
 import { gateFor, texts, vaultChatIn } from '../lib/vaultRules';
 import { callIsReal } from '../lib/vaultState';
 import { MissingParam } from './RouteGuard';
@@ -42,7 +42,7 @@ export function VaultGate({ screen, params, navigation, children }: { screen: st
   const tapOn = useConfig(s => (s.cfg.features as any).vaultTap === true); const taps = useRef(tripleTap()).current;
   const hides = tapOn && !inside && !covered && !!v.open && (!!chat || screen === 'HushVault');
   const onTap = (e: any) => {
-    if (hides && taps(e.nativeEvent.pageX, e.nativeEvent.pageY) && !inCall()) { useVault.getState().lock(); useSession.getState().setModule('chat'); let n = navigation; while (n?.getParent?.()) n = n.getParent(); n?.reset?.({ index: 0, routes: [{ name: 'ChatMain' }] }); }
+    if (hides && !inTextBox(e.target) && taps(e.nativeEvent.pageX, e.nativeEvent.pageY) && !inCall()) { useVault.getState().lock(); useSession.getState().setModule('chat'); let n = navigation; while (n?.getParent?.()) n = n.getParent(); n?.reset?.({ index: 0, routes: [{ name: 'ChatMain' }] }); }
     return false;
   };
   const outerCovered = useContext(Covered); const around = useMemo(() => ({ screen, key }), [screen, key]);
