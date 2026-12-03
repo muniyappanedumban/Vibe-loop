@@ -29,7 +29,6 @@ from .security import current_user, audit
 from .perms import perm
 
 from . import ad_zones as ZN  # noqa: E402  #177 ZoneLock for paid campaigns
-from . import ad_targeting as AT  # noqa: E402  EM-16 extra targeting
 from . import campaign_reports as CR  # noqa: E402  #179 report extensions
 router = APIRouter()
 router.include_router(ZN.router)
@@ -43,6 +42,8 @@ from . import app_installs as _AI  # noqa: E402  R114 port (#178): app-install c
 router.include_router(_AI.router)
 from . import campaign_wizard as WZ  # noqa: E402  R114 port (560fa98e2): templates, audiences, creative library, versions, appeals
 router.include_router(WZ.router)
+from . import ad_review as _AR  # noqa: E402  Ads Desk: hold, archive, assign, two-person approval, staff changes (released, owner 28 Nov)
+router.include_router(_AR.router)
 from . import ad_targeting as AT  # noqa: E402  R114 port: language / city / app version / IST dayparting
 FIN = perm("finance")
 MOD = perm("moderation")
@@ -323,7 +324,9 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     if b.endAt - b.startAt > 90 * DAY: raise HTTPException(400, "Campaigns run at most 90 days")
     if b.dailyCap is not None and b.dailyCap > b.budget: raise HTTPException(400, "Daily cap can't exceed the budget")
     goal_on(db, b.objective)
-    if any(p not in pol["placements"] for p in b.placements): raise HTTPException(400, f"Allowed placements: {', '.join(pol['placements'])}")
+    from .ads_auction import HUSH_PLACEMENTS as _HP
+    allowed = list(dict.fromkeys([*pol["placements"], *(x for x in _HP if hush_on(pol, x))]))
+    if any(p not in allowed for p in b.placements): raise HTTPException(400, f"Allowed placements: {', '.join(allowed)}")
     if b.type == "sponsored_post":
         p = db.get(M.Post, b.postId) if b.postId else None
         if not sponsorable(p, a.owner_id): raise HTTPException(400, "Pick one of your own public, live posts to sponsor")
@@ -402,6 +405,8 @@ def delete_draft(cid: str, u: M.User = Depends(current_user), db: Session = Depe
 def business_action(cid: str, action: Literal["submit", "pause", "resume", "cancel"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a, c = owned_campaign(db, u, cid); c = HOLD.locked(db, cid)
     if action in ("submit", "resume"):
+        from .routes_money import gate
+        gate(db, u, "ads")      # A13, released: pausing and cancelling always go
         from .money_settled import may_begin; may_begin(db, a.owner_id if a.owner_id == u.id else None, a.owner_id)   # pausing and cancelling always go
     if action == "submit":
         if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, f"Can't submit a {c.status} campaign")
@@ -497,7 +502,6 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
         d = km_between(at, (r["lat"], r["lng"]))
         if d > r["km"] or d < float(r.get("minKm") or 0): return False   # ring (annulus) when minKm > 0
     if (g := t.get("polygon")) and (not at or not in_polygon(at, g["points"])): return False
-    if not AT.allowed(u, t, now, db.info.get("app_version")): return False  # EM-16 language / city / version / hours
     if t.get("interests"):
         from .ads_auction import personalized
         if not personalized(u, db): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
@@ -579,7 +583,7 @@ def sponsorable(p, owner_id) -> bool:
 def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float] | None = None) -> dict | None:
     """Runs the ADS-1 auction among eligible campaigns and returns the winner with a sealed price token."""
     from . import ads_auction as AU
-    if place not in AU.PLACEMENTS: return None  # never Hush, calls, Vault
+    if place not in AU.PLACEMENTS: return None  # never chats, calls, Vault, payments, security, support, sign-in
     from .reach_stop import stopped
     if stopped(db): return None      # also one that started in the same moment as the stop
     now = M.now_ms(); pol = policy(db); cfg = auction_cfg(db, pol)
@@ -615,7 +619,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
                    "title": (c.creative or {}).get("title"), "body": (c.creative or {}).get("body"), "cta": (c.creative or {}).get("cta") or "Learn more",
                    "url": (c.creative or {}).get("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"),
                    **({"seals": sl} if (sl := ad_seals(db, adv.owner_id, "hush" if place in CRV._HUSH else "glow") if adv else []) else {}),
-                   "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now)},
+                   "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now, place)},
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
 
 class EventIn(BaseModel):
@@ -699,9 +703,8 @@ def _count_place(db: Session, cid: str, place: str, kind: str, cost: int):
 
 @router.get("/business/campaigns/{cid}/placements")
 def placement_report(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    c = db.get(A.Campaign, cid); adv = db.get(A.Advertiser, c.advertiser_id) if c else None
-    if not c or not adv or adv.owner_id != u.id: raise HTTPException(404, "Campaign not found")
-    tot: dict = {}
+    from . import ad_numbers as NUM
+    owned_campaign(db, u, cid); few = NUM.on(db); tot: dict = {}      # few: how many different people a placement reached isn't kept, so only what was paid is said
     for r in db.scalars(select(M.KV).where(M.KV.ns == "adplace", M.KV.key.like(f"{cid}:%"))):
         for pl, x in (r.value or {}).items():
             t = tot.setdefault(pl, {})
@@ -709,8 +712,8 @@ def placement_report(cid: str, u: M.User = Depends(current_user), db: Session = 
     out = []
     for pl, x in sorted(tot.items()):
         imp = x.get("impression", 0); clk = x.get("click", 0)
-        out.append({"placement": pl, "app": "hush" if pl.startswith("hush_") else "glow", "impressions": imp, "clicks": clk, "views": x.get("view", 0),
-                    "spent": x.get("cost", 0), "ctr": round(clk / imp, 4) if imp else None})
+        out.append({"placement": pl, "app": "hush" if pl.startswith("hush_") else "glow", "spent": x.get("cost", 0), "impressions": None if few else imp, "clicks": None if few else clk,
+                    "views": None if few else x.get("view", 0), "ctr": round(clk / imp, 4) if imp and not few else None})
     return {"placements": out, "note": "Each placement is billed and reported separately; None = no impressions yet."}
 
 
@@ -759,7 +762,7 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
     if ({"hushAds", "hushPlacements"} & set(b)) and len(reason) < 5: raise HTTPException(400, "Changing Hush ad switches needs a reason (≥ 5 characters)")
     if b.get("usePriceBook") is True and not p.get("usePriceBook"):   # it changes what advertisers pay: a second person; switching OFF never waits
         from . import makerchecker as MC
-        if (g := MC.gate(db, a, "policy", "ads.policy", b, 0, "Ads Manager starts using price book rates", always=True)): return g
+        if (g := MC.gate(db, a, "policy", "ads.policy", {**b, "reason": reason}, 0, "Ads Manager starts using price book rates", always=True)): return g
     for k in b:
         if k in live: raise HTTPException(409, f"{k} comes from the price book ({live[k]}) while that line is live; change it there")
     ranges = {"maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
@@ -857,6 +860,8 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     if b.action == "pause" and c.status == "paused" and HOLD.by(db, c) == "staff": raise HTTPException(409, "Our team has paused it already")
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
     if b.action in ("approve", "resume"): never_gambling(c)
+    if b.action == "approve" and (waiting := _AR.second_approval(db, c, a)): return {**cmp_json(c, True), **waiting}      # two people above the limit
+    if b.action in ("reject", "request_changes", "cancel"): _AR.start_over(db, c)
     if b.action == "pause": HOLD.pause(db, c, "staff")      # also one the business paused: from now on only staff resume it
     elif b.action == "resume": HOLD.resume(db, c, staff=True)
     else: c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "cancel": "cancelled"}[b.action]; HOLD.forget(db, c)
