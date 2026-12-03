@@ -9,7 +9,7 @@ from .models import now_ms, nid
 
 DOC_KINDS = ("pan", "aadhaar", "passport", "driving_licence", "voter_id", "gstin", "udyam", "bank", "business_reg", "professional_licence", "charity_reg", "selfie")
 NEVER_NEEDED = ("gstin", "udyam")   # R128 (owner): GST and Udyam are optional only, never asked of everyone
-CHECK_KINDS = ("realmark", "maker", "inner_circle", "trusted_business", "seva", "pro", "payout", "selling", "job_post", "regulated_ad", "adult_area")
+CHECK_KINDS = ("realmark", "maker", "inner_circle", "trusted_business", "seva", "pro", "payout", "selling", "job_post", "regulated_ad")
 SEAL_TYPES = ("realmark", "maker", "inner_circle", "trusted_business", "seva", "pro")
 
 

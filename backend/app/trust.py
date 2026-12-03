@@ -206,7 +206,7 @@ def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Sessi
     else:
         number = re.sub(r"\s", "", (b.number or "")).upper()
         if not re.fullmatch(NUMBER[b.kind], number): raise HTTPException(400, "That number doesn't look right")
-        if re.fullmatch(r"\d{12}", number): raise HTTPException(422, "A 12-digit number looks like Aadhaar: it is never kept")
+        if b.kind != "bank" and re.fullmatch(r"\d{12}", number): raise HTTPException(422, "A 12-digit number looks like Aadhaar: it is never kept")   # many bank account numbers do have 12 digits (vibeloop4)
         last4 = number[-4:]
     bad = set(b.fields) - FIELDS[b.kind]
     if bad: raise HTTPException(400, f"Not asked for: {', '.join(sorted(bad))}")

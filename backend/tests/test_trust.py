@@ -254,3 +254,9 @@ def test_an_approved_retention_change_keeps_rules_changed_meanwhile(client, admi
     ok = client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", headers=admin, json={}); assert ok.status_code == 200 and ok.json()["status"] == "executed", ok.text
     now = client.get("/admin/trust/rules", headers=staff).json()
     assert now["docFileKeepDays"] == 20 and now["rules"]["business"] == {"pan": {"glow": "needed"}}
+
+def test_a_twelve_digit_bank_account_is_fine(client, admin, riya):
+    on(client, admin)
+    r = client.post("/me/trust/docs", headers=riya, json={"kind": "bank", "number": "123456789012", "fields": {"name": "Riya", "ifsc": "HDFC0001234"}})
+    assert r.status_code == 200 and r.json()["last4"] == "9012"
+    assert client.post("/me/trust/docs", headers=riya, json={"kind": "business_reg", "number": "123456789012"}).status_code == 422
