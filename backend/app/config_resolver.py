@@ -605,7 +605,7 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
     """Return an error message, or None if the layer is valid."""
     if not LAYER_RE.match(key): return "Layer key must be base | country:XX | zone:KEY | slab:key | lang:code | role:name | city:name | device:android|ios|web | appver:1.2.3 | plan:id | acct:general|professional|organisation | mode:hush|glow | user:id"
     if not isinstance(override, dict): return "Layer must be a JSON object"
-    if key.startswith("user:") and set(override) - {"features", "modules", "screens"}: return "A person's layer may only turn features, modules or screens off"
+    if key.startswith("user:") and (set(override) - {"features", "modules", "screens", "defaults"} or override.get("defaults", NO_MOODS) != NO_MOODS): return "A person's layer may only turn features, modules or screens off"
     if not isinstance(override, dict): return "Layer must be a JSON object"
     for k, v in override.items():
         if k not in TOP_KEYS: return f"Unknown config key: {k}"
@@ -746,6 +746,8 @@ def validate_theme_layer(key: str, override, existing: dict) -> str | None:
 
 
 
+NO_MOODS = {"hush": {"moods": {"post": False}}}      # the one default a person's layer may hold: staff stopped them posting Moods (moods.py)
+
 def user_overlay(cfg: dict, ul: dict) -> dict:
     """A per-person layer (R67) only takes things AWAY: features/modules/screens set false are OFF for this person; a true can't switch
     on what the layers above have OFF (the admin's master OFF wins)."""
@@ -756,6 +758,7 @@ def user_overlay(cfg: dict, ul: dict) -> dict:
             for k, v in ul[part].items():
                 if v is False and k in cur: cur[k] = False
             out[part] = cur
+    if ul.get("defaults") == NO_MOODS: out["defaults"] = deep_merge(cfg.get("defaults") or {}, NO_MOODS)
     return out      # no limits: for some a lower value is looser (cooldowns, minimum ages), so a person's layer never touches them
 
 BASE["features"].update(dict.fromkeys(R112_ON, True))   # R112, last so no earlier default line puts them back OFF
