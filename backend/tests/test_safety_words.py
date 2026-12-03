@@ -71,3 +71,21 @@ def test_a_held_comment_is_not_read(client, admin, riya):
     with SessionLocal() as db:
         a = db.get(M.User, "u1"); post = db.get(M.Post, p["id"]); W.comment(db, a, post, M.Comment(id="cm_held", post_id=post.id, by="u1", text="satta matka", held=True)); db.commit()
     assert alerts(client, admin) == []
+
+
+def test_a_failing_check_never_stops_a_post(client, admin, riya, monkeypatch):
+    from app.routes_schedule import publish_due
+    switch(client, admin); p = say(client, riya, "hello", publishAt=M.now_ms() + 3_600_000)
+    def broken(*a, **k): raise RuntimeError("damaged list")
+    monkeypatch.setattr(W, "match", broken)
+    with SessionLocal() as db: db.get(M.Post, p["id"]).publish_at = M.now_ms() - 1; db.commit(); assert publish_due(db) == 1
+    with SessionLocal() as db: assert db.get(M.Post, p["id"]).publish_at is None
+    q = say(client, riya, "hello again"); assert client.post(f"/posts/{q['id']}/comments", headers=admin, json={"text": "nice", "confirmed": True}).status_code == 200
+    with SessionLocal() as db: assert W.ad_flags(db, "any words") == [] and alerts(client, admin) == []
+
+
+def test_a_damaged_saved_list_never_stops_a_post(client, admin, riya):
+    from app.cache import cache
+    switch(client, admin)
+    with SessionLocal() as db: db.merge(M.KV(ns="safety", key="words", value={"lists": {"gambling": 5}})); db.commit()
+    cache.delete(W.KEY); say(client, riya, "satta matka"); assert alerts(client, admin) == []

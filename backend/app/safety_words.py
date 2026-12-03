@@ -8,7 +8,7 @@ Looked at: public posts of public accounts, comments under them, open Hoods (any
   POST /admin/safety/words/test   moderation   {text} → what it would match; nothing is stored
 
 An entry is a phrase of whole words ("fake aadhaar"). "ganja + sale" = both within 8 words of each other. `allow` phrases are taken out first ("water pistol")."""
-import hashlib, unicodedata
+import hashlib, logging, unicodedata
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -18,6 +18,7 @@ from .db import get_db
 from .perms import perm
 from .security import audit
 
+log = logging.getLogger("vibeloop.safety")
 router = APIRouter(tags=["safety"])
 CATEGORIES = ("terrorism", "hate_threats", "gambling", "illegal_goods")
 GROUPS = ("muslims", "hindus", "christians", "sikhs", "dalits", "jews", "tribals", "biharis", "kashmiris")
@@ -73,9 +74,21 @@ def on(db: Session) -> bool:
     return bool(((layers(db).get("base") or {}).get("features") or {}).get("safetyWords", BASE["features"].get("safetyWords", False)))
 
 
+def _safely(db: Session, f, otherwise=None):
+    """This check never stops anybody from posting: an error in it (a damaged word list, say) is logged, and only its own work is undone."""
+    db.flush()      # the caller's own errors are the caller's
+    try:
+        with db.begin_nested(): return f()
+    except Exception: log.exception("word check failed"); return otherwise
+
+
 def look(db: Session, u: M.User, app: str, text: str | None, ref: str) -> None:
+    if text: _safely(db, lambda: _look(db, u, app, text, ref))
+
+
+def _look(db: Session, u: M.User, app: str, text: str, ref: str) -> None:
     """After public text is written, in the caller's transaction. One alert per text: the same words again, or words staff already dismissed, don't ring twice."""
-    if not text or not on(db): return
+    if not on(db): return
     m = match(_ready(db), text)
     if not m: return
     from .safety_rules import NS_ALERT
@@ -97,7 +110,7 @@ def comment(db: Session, u: M.User, p: M.Post, c: M.Comment) -> None:
 
 def ad_flags(db: Session, text: str) -> list[dict]:
     """For the ad reviewer: a warning beside the other checks. Gambling ads have their own rule (vibeloop8)."""
-    m = match(_ready(db), text, skip=("gambling",)) if on(db) else None
+    m = _safely(db, lambda: match(_ready(db), text, skip=("gambling",)) if on(db) else None)
     return [{"code": "public_safety_words", "level": "warn", "detail": f"{m[0].replace('_', ' ')}: {m[1]}"}] if m else []
 
 
