@@ -164,7 +164,7 @@ def test_every_admin_route_with_an_id_is_decided():
 
 def test_a_zone_limit_covers_the_lists_too(client, admin):
     """Opening a far person's record was refused, but the lists still showed them."""
-    from app.staff_security import EVERYWHERE, LISTS
+    from app.staff_security import LISTS
     from app.db import Base
     h, uid = staff(client, "u1@demo.vibeloop.app", "super_admin")
     with SessionLocal() as db:
@@ -178,7 +178,44 @@ def test_a_zone_limit_covers_the_lists_too(client, admin):
     with SessionLocal() as db: db.merge(M.KV(ns="staff_scope", key=uid, value={"modules": [], "zones": ["TN"]})); db.commit()
     for p, k in paths.items():
         r = client.get(p, headers=h); assert r.status_code == 200 and k + near in r.text and far not in r.text, (p, r.text[:300])
-    got = {p: client.get(p, headers=h).status_code for p in EVERYWHERE}; assert set(got.values()) <= {403, 404}, got
+    for p in ("/admin/creators", "/admin/risk/flags", "/admin/ads/invoices", "/admin/gst/report", "/admin/audit", "/admin/uploads", "/admin/towns"): assert client.get(p, headers=h).status_code == 403, p
+    assert client.get(f"/admin/users/{near}", headers=h).status_code == 200 and client.get("/admin/zones", headers=h).status_code == 200
     assert client.get("/admin/payouts", headers=admin).text.count("po_z") >= 2      # nobody else is narrowed
     known = {m.class_.__name__: m.class_ for m in Base.registry.mappers}; missing = [f"{n}.{c}" for n, c in LISTS.items() if n in known and not hasattr(known[n], c)]; assert not missing
     with SessionLocal() as db: db.delete(db.get(M.KV, ("staff_scope", uid))); db.commit()
+
+
+def test_no_open_page_shows_somebody_from_another_state(client, admin):
+    """Every page on the list is opened by somebody limited to TN, with records of a KA person in each table they come from."""
+    from app.staff_security import LISTS, PEOPLE_PAGES, SETTINGS_PAGES
+    from app.db import Base
+    from app.main import app
+    h, uid = staff(client, "u1@demo.vibeloop.app", "super_admin"); wrote = set()
+    with SessionLocal() as db:
+        far = db.query(M.User).filter(M.User.role == "creator", M.User.id != uid).first(); far.state, far.name = "KA", "Farperson Zed"; fid, handle = far.id, far.handle; db.commit()
+        for m in Base.registry.mappers:
+            if not (col := LISTS.get(m.class_.__name__)): continue
+            v = {col: fid}
+            for c in m.columns:
+                if c.key in v or c.nullable or c.default is not None or c.server_default is not None or (c.primary_key and c.autoincrement is True) or (c.primary_key and str(c.type).upper() in ("INTEGER", "BIGINT")): continue
+                t = str(c.type).upper(); v[c.key] = {} if "JSON" in t else False if "BOOL" in t else 1 if "INT" in t or "FLOAT" in t or "NUMERIC" in t else ("z" + m.class_.__name__)[:getattr(c.type, "length", None) or 20]
+            try:
+                with db.begin_nested(): db.add(m.class_(**v)); db.flush()
+                wrote.add(m.class_.__name__)
+            except Exception: pass      # noqa: BLE001      a table with rules of its own: the other test covers the main ones
+        db.merge(M.KV(ns="staff_scope", key=uid, value={"modules": [], "zones": ["TN"]})); db.commit()
+    assert len(wrote) >= 12, wrote
+    def walk(rs):
+        for r in rs:
+            if hasattr(r, "path"): yield r
+            elif (inner := getattr(r, "original_router", None) or getattr(r, "router", None)) is not None: yield from walk(inner.routes)
+    import re as _re
+    there = {_re.sub(r"{[^}]+}", "{}", r.path) for r in walk(app.routes) if "GET" in (getattr(r, "methods", None) or ())}
+    pages = (PEOPLE_PAGES + " " + SETTINGS_PAGES).split(); assert not [p for p in pages if "/admin/" + p not in there]
+    bad = {}
+    for p in pages:
+        if "{" in p: continue
+        r = client.get("/admin/" + p, headers=h)
+        if r.status_code >= 500 or any(x in r.text for x in (fid, "Farperson", f'"{handle}"')): bad[p] = r.text[:160]
+    with SessionLocal() as db: db.delete(db.get(M.KV, ("staff_scope", uid))); db.commit()
+    assert not bad, bad

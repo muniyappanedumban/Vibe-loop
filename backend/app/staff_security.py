@@ -13,7 +13,7 @@
 
   GET/PUT /admin/staff/{uid}/scope · POST /admin/break-glass {reason, minutes} · DELETE /admin/break-glass · GET /admin/break-glass
 """
-import ipaddress
+import ipaddress, re
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import event, select
@@ -87,6 +87,13 @@ RECORDS = (("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admi
            ("/admin/onetap/orders/", "oid", lambda: (__import__("app.models_onetap", fromlist=["OneTapOrder"]).OneTapOrder, "user_id")), ("/admin/subscriptions/", "sid", lambda: (M.Subscription, "user_id")),
            ("/admin/support/tickets/", "tid", lambda: (M.Ticket, "reporter_id")), ("/admin/speakup/", "tid", lambda: (M.Ticket, "reporter_id")),
            ("/admin/money/refund-requests/", "tid", lambda: (M.Ticket, "reporter_id")), ("/admin/money/orders/", "oid", lambda: (M.Order, "user_id")),
+           ("/admin/emergency/requests/", "rid", lambda: (__import__("app.emergency", fromlist=["EmergencyRequest"]).EmergencyRequest, "user_id")),
+           ("/admin/trust/docs/", "did", lambda: (__import__("app.trust_models", fromlist=["TrustDoc"]).TrustDoc, "user_id")),
+           ("/admin/trust/checks/", "cid", lambda: (__import__("app.trust_models", fromlist=["TrustCheck"]).TrustCheck, "user_id")),
+           ("/admin/wallet/entries/", "eid", lambda: (__import__("app.wallet", fromlist=["WalletEntry"]).WalletEntry, "user_id")),
+           ("/admin/channels/", "cid", lambda: (__import__("app.models_channels", fromlist=["HushChannel"]).HushChannel, "owner_id")),
+           ("/admin/child-safety/cases/", "cid", lambda: (M.Incident, "user_id")),
+           ("/admin/access/grants/", "gid", lambda: (__import__("app.access", fromlist=["AccessGrant"]).AccessGrant, "subject_id")),
            ("/admin/appeals/", "aid", lambda: (M.Appeal, "user_id")), ("/admin/privacy/", "rid", lambda: (M.PrivacyRequest, "user_id")))
 SETTINGS_KV = ("flag", "kill", "settings", "emoji", "feature", "reserved")      # no people in these (the ones PUT /admin/kv takes)
 BODY_PEOPLE = ("userId", "user_id", "uid", "creatorId")
@@ -107,6 +114,11 @@ def people_named(db: Session, request: Request, path: str) -> set[str]:
         orders.add(db.scalar(select(Refund.order_id).where(Refund.id == str(rid))))
     if path.startswith("/admin/money/refunds/") and p.get("rid"): refund(p["rid"])
     if path.startswith("/admin/money/disputes/") and p.get("did") and (d := db.get(M.KV, ("disputes", str(p["did"])))): orders.add((d.value or {}).get("orderId"))
+    if path.startswith("/admin/safety/alerts/") and p.get("aid") and (al := db.get(M.KV, ("safety_alert", str(p["aid"])[:40]))): out.add((al.value or {}).get("uid"))
+    if path.startswith("/admin/ads/billing-events/") and p.get("eid"):
+        from .models_ads import Advertiser
+        from .ad_outcomes import AdBillingEvent
+        out.add(db.scalar(select(Advertiser.owner_id).join(AdBillingEvent, AdBillingEvent.advertiser_id == Advertiser.id).where(AdBillingEvent.id == str(p["eid"]))))
     if path.startswith("/admin/speakup/") and body.get("action") == "suspend_user" and (t := db.get(M.Ticket, str(p.get("tid") or ""))):
         from .routes_speakup import target_info
         out.add((target_info(db, t) or {}).get("userId"))      # the action hits the reported person, not only the reporter
@@ -130,10 +142,22 @@ LISTS = {"Payout": "creator_id", "PayoutHold": "creator_id", "CreatorKyc": "crea
          "OneTapOrder": "user_id", "StoreClaim": "user_id", "CreditEntry": "user_id", "Ticket": "reporter_id", "Appeal": "user_id", "PrivacyRequest": "user_id", "ConsentRecord": "user_id",
          "SpamFlag": "user_id", "Incident": "user_id", "RightsStrike": "user_id", "OtpRequest": "user_id", "HandleChange": "user_id", "SecurityEvent": "user_id", "LeadResponse": "user_id",
          "TrustDoc": "user_id", "TrustCheck": "user_id", "Advertiser": "owner_id"}
-# Lists that can't be narrowed this way (stored as settings rows, or written about anybody): not for staff with a state limit.
-EVERYWHERE = ("/admin/approvals/requests", "/admin/audit", "/admin/audit.csv", "/admin/guardian-consent", "/admin/money/disputes", "/admin/money/exceptions", "/admin/pro-verifications",
-              "/admin/badges/requests", "/admin/conv/holds", "/admin/signup/reviews", "/admin/audience/reviews", "/admin/academy/progress", "/admin/safety/alerts", "/admin/journal",
-              "/admin/finance/income", "/admin/uploads", "/admin/scan-queue", "/admin/calls", "/admin/e2ee")
+# What somebody with a state limit may read (GET). Everything else is refused, so a new page can't leak by being forgotten (vibeloop3, 3 Dec).
+# Pages about ONE person or record (RECORDS, {uid}) are open too: people_named asks whose it is.
+PEOPLE_PAGES = """users reports search payouts payouts/send-screen kyc appeals privacy privacy/consents privacy/queue speakup speakup/queue support/queue money/orders money/orders.csv money/refunds
+ money/refund-requests ledger subscriptions trust/queue trust/docs otp identity incidents"""      # narrowed: LISTS, or the route itself
+SETTINGS_PAGES = """overview me/permissions permission-groups custom-roles roles zones slabs languages pages pages/{} user-app/schema kv/{} config/layers config/tree theme/campaigns theme/presets designs/looks
+ features/registry features/modes features/switch/{} feature-schedules academy/lessons academy/lessons/{} ads/brand-safety ads/policy ads/slabs app-family assistant/faq assistant/settings badges/types boosts/settings
+ catalog10k catalog10k/item/{} catalog10k/section/{} connect earn/settings earn/gifts games/tuning glow/discovery glow/premiere glow/trails gst/settings help/categories help/{}/rules i18n i18n/{} kyc/settings
+ leads/settings legal media/presets moments money/billing-rules money/country-pricing money/methods money/plans money/plans/{}/meta money/settings money/recon/settings moods motion/assets motion/catalogue
+ notice-words onboarding/art prices/ranges promotions/settings quality/availability quality/crash-free ranking/config retention/policy risk/settings safety/rules safety/now search/restricted search/sensitive
+ search/synonyms site/settings smart-filters/templates speakup/canned status/notices subscriptions/settings support/contacts support/departments support/hours support/reasons support/routing trust/rules
+ web-properties break-glass approvals/settings"""      # no people in these
+OPEN = re.compile("/admin/(?:" + "|".join(re.escape(x).replace(r"\{\}", "[^/]+") for x in (PEOPLE_PAGES + " " + SETTINGS_PAGES).split()) + ")/?")
+def may_read(request: Request, path: str) -> bool:
+    p = request.path_params
+    about_one = "uid" in p or any(path.startswith(a) and n in p for a, n, _ in RECORDS) or path.startswith(("/admin/money/refunds/", "/admin/money/disputes/")) and bool(p)
+    return about_one or bool(OPEN.fullmatch(path))
 NOT_HERE = "Your admin access covers some states only, and these records are about people everywhere"
 
 def narrow(db: Session, zones: list[str]) -> None:
@@ -187,7 +211,7 @@ def enforce_staff(db: Session, u: M.User, request: Request):
     if sc["zones"] and z and z not in sc["zones"]: raise HTTPException(403, f"Your admin access doesn't cover {z}")
     if sc["zones"] and route_path(request.scope).startswith("/admin/kv/") and request.path_params.get("ns") not in SETTINGS_KV:
         raise HTTPException(403, NOT_HERE)
-    if sc["zones"] and route_path(request.scope).rstrip("/") in EVERYWHERE: raise HTTPException(403, NOT_HERE)
+    if sc["zones"] and request.method in ("GET", "HEAD") and not may_read(request, route_path(request.scope)): raise HTTPException(403, NOT_HERE)
     if sc["zones"]:
         for who in people_named(db, request, route_path(request.scope)) - {u.id}:
             if outside_zones(db, sc["zones"], str(who)): raise HTTPException(403, "Your admin access doesn't cover this person's state")

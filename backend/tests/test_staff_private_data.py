@@ -148,13 +148,28 @@ def test_the_parts_are_every_address_once():
     assert all(parts) and sorted(p for ps in parts for p in ps) == sorted(every) and len(set(every)) == len(every)
 
 
+def plant_emergency(monkeypatch):
+    """Both are off as shipped: an account's short ID, and an approved emergency opening asked for by the admin who looks."""
+    from app import models as M, short_id
+    from app.cache import cache
+    from app.config_resolver import BASE
+    from app.db import SessionLocal
+    from app.emergency import EmergencyRequest
+    for k in ("short_id", "emergency_info"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya")
+        if not u.short_id: short_id.assign(db, u)
+        db.merge(EmergencyRequest(id="er_canary", user_id="usr_riya", requester_id="usr_admin", reason="missing_person", proof_ref="FIR copy 12", note="", status="approved", approved_until=M.now_ms() + 3_600_000)); db.commit()
+        return [u.short_id, "er_canary"]
+
 @pytest.mark.parametrize("part", range(PARTS))
-def test_no_admin_route_with_parameters_returns_private_messages(client, riya, admin, part):
+def test_no_admin_route_with_parameters_returns_private_messages(client, riya, admin, part, monkeypatch):
     import itertools, re
     from app import catalog10k as C
     assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
-    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute(), plant_r78_details(), plant_lesson(), plant_internship()] + ["00001", "00023", "M001", "M001.A01", "A01", "live"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
+    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute(), plant_r78_details(), plant_lesson(), plant_internship()] + plant_emergency(monkeypatch) + ["00001", "00023", "M001", "M001.A01", "A01", "live"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
     paths = part_of(every, part)
     client = type(client)(app, raise_server_exceptions=False); leaks, opened = [], set()
     for p in paths:

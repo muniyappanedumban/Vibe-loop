@@ -42,6 +42,7 @@
 /admin/addons/b9/confessions/{fid}
 /admin/addons/spark/answers/{aid}
 /admin/addons/spark/{day}
+/admin/ads/billing-events/{eid}/decide
 /admin/ads/creatives/{crid}/review
 /admin/ads/invoices/{iid}
 /admin/ai/models/{name}/rollback
@@ -73,14 +74,17 @@
 /admin/brands/{bid}/{action}
 /admin/campaigns/{cid}/approve
 /admin/campaigns/{cid}/cancel
+/admin/campaigns/{cid}/delivery
 /admin/campaigns/{cid}/refund
 /admin/campaigns/{cid}/report
 /admin/campaigns/{cid}/report.csv
 /admin/campaigns/{cid}/review
 /admin/catalog10k/item/{iid}
 /admin/catalog10k/section/{skey}
-/admin/channels/{cid}/suspend
 /admin/commission/rules/{rid}/end
+/admin/compare/offers/{pid}/{partner}/hidden
+/admin/compare/partners/{pid}
+/admin/compare/products/{pid}/hidden
 /admin/competitions/{cid}/matches/{mid}/decide
 /admin/competitions/{cid}/{action}
 /admin/config/{layer_key}
@@ -170,6 +174,7 @@
 /admin/risk/flags/{fid}/resolve
 /admin/roles/{role}
 /admin/roles/{role}/reset
+/admin/safety/alerts/{aid}/view
 /admin/smart-filters/templates/{tid}
 /admin/smart-filters/templates/{tid}/{action}
 /admin/sounds/{sid}
@@ -181,5 +186,6 @@
 /admin/towns/{tid}
 /admin/towns/{tid}/rules
 /admin/towns/{tid}/transfer
+/admin/users/by-short-id/{sid}
 /admin/web-properties/{key}
 /admin/worthit/{pid}
