@@ -21,7 +21,7 @@ export function TrustRules({ cfg, busy, save }: { cfg: Cfg; busy: boolean; save:
         <Toggle label={`Plan length ${m} months`} on={!!cfg.lengths?.[m]} disabled={busy} onClick={() => save(async () => ({ lengths: { [m]: !cfg.lengths?.[m] } }))} /></span>)}</div>
     </Card>
     {cfg.activityList?.length ? <Card title="Checks per activity">
-      <p className="muted small">What people must prove before they can start each activity. Everything starts as "Not asked".</p>
+      <p className="muted small">What people must prove before they can start each activity. Everything starts as "Not asked". "Needed" in Glow or Hush asks everyone who starts this activity.</p>
       <table className="tbl"><thead><tr><th>Activity</th><th>What proves it</th><th>Glow</th><th>Hush</th></tr></thead><tbody>
         {cfg.activityList.map(a => <tr key={a.id}><td>{a.name}{NOT_ASKED_YET.includes(a.id) ? <div className="muted small">Saved, but not asked anywhere yet</div> : null}</td>
           <td>{a.blocked ? 'Not allowed' : needsText(a.needs)}</td>{(['glow', 'hush'] as const).map(side => <td key={side}>

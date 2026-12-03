@@ -5,7 +5,7 @@ from app.user_app import setting, BY_PATH
 OLD = {"limits.supportReopenDays": 7, "limits.shopTagsMax": 5, "limits.bookingHoldMin": 30, "limits.adsMaxBrands": 20, "limits.campaignMaxAudience": 200000, "limits.adLeadRetentionDays": 90}
 
 
-def test_defaults_are_the_old_constants():
+def test_defaults_are_the_old_constants(client):
     with SessionLocal() as db:
         for k, v in OLD.items(): assert k in BY_PATH and setting(db, k) == v, k
 
