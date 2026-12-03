@@ -17,7 +17,6 @@ export const TOUR: TourItem[] = [
   { file: 'vibemoji', title: 'VibeMoji', caption: '1,000 original emoji to react with.', to: '/features/glow', tag: '1,000 emoji', icon: 'moods' },
   { file: 'wellbeing', title: 'Wellbeing', caption: 'Limits, breaks and bedtime.', to: '/features/wellbeing', tag: 'Your time', icon: 'wellbeing' },
   // R100 (owner, 2 Dec): the 'languages' tile (English, தமிழ், हिन्दी and more · 8 languages) is held back: English only until each language is native-reviewed.
-  { file: 'outbox', title: 'Outbox', caption: 'Made offline? It sends itself later.', to: '/features/vibe-studio', tag: 'Works offline', icon: 'download' },
 ];
 
 function Item({ it, hidden }: { it: TourItem; hidden?: boolean }) {

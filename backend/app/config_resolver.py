@@ -112,6 +112,7 @@ BASE["features"]["plainMode"] = False  # curated 048: plain mode in the accessib
 BASE["features"]["hapticControls"] = False  # curated 049: vibration on taps, off/light/strong (Android), OFF until the admin turns it on
 BASE["features"]["importantDigest"] = False  # curated 034: daily reminder about unread Hush messages that may need an answer (on the phone only), OFF until the admin turns it on
 BASE["features"]["savedHub"] = False  # curated 009: starred Hush messages beside saved posts in Saved, OFF until the admin turns it on
+BASE["features"]["prefsBackup"] = False  # curated 020: a passphrase-locked file of the person's app settings, kept by them (app only), OFF until the admin turns it on
 BASE["features"]["smartFolders"] = False  # audit-A H11: automatic Unread/Muted chat folders (vibeloop7), OFF until the admin turns it on
 BASE["features"]["smartReplyChoice"] = False  # curated 089: the person's own "Suggested replies" off switch in Hush settings, OFF until the admin turns it on
 BASE["features"]["catchUp"] = False  # audit-A G9: "You are all caught up" line in the Circle feed (vibeloop7), OFF until the admin turns it on
@@ -138,6 +139,7 @@ BASE["features"]["leadFormReview"] = False  # R114 (vibeloop1): a new or edited 
 BASE["features"]["adsOutcomeBilling"] = False  # R135 §8 pay per lead / install / download (vibeloop8)
 BASE.setdefault("limits", {})["outcomeDisputeDays"] = 7   # R135 §8 (app-config limits)
 for _k in ("trust", "trustVault", "realmark", "trustcheck", "sealsGlow", "sealsHush", "professionPlans"): BASE["features"].setdefault(_k, False)  # R123 Trust & Seals (vibeloop8)
+BASE["features"].update({"quietDays": False, "pushBundles": False})  # audit E/039 quiet hours per night, E/036 Glow pushes in bundles
 BASE["features"].setdefault("mojiFavs", False)  # E/079 favourite BubbleMojis, kept on the phone
 BASE["features"].setdefault("mineSearch", False)  # E/085 own notes, plans and saved Drops in Search
 BASE["features"].setdefault("myPlans", False)  # the app's notes & plans screen
@@ -229,6 +231,8 @@ BASE["features"]["safetyWords"] = False  # R127: word check of public text, for 
 BASE["features"]["safetyRules"] = False  # R132 safety rules, alerts, actions (safety_rules.py); OFF until a detector and the staff screens exist
 BASE["features"]["sealedGroups"] = False  # R23: Sealed (Megolm) in GROUP chats, on top of features.sealed; OFF until the legal r.4(2) sign-off and the app half are proven
 BASE["features"]["messageInfo"] = False  # R114 port: message info (who got / read my message), OFF until an admin turns it on
+BASE["features"]["pushCounts"] = False  # a Hush message push says how many wait in that chat ("3 new messages"); OFF until an admin turns it on
+BASE["features"]["phoneColors"] = False  # curated 060: a person may keep their own colours on the phone only; OFF until an admin turns it on
 BASE["features"]["remarks"] = False  # R114 Remarks shown by the apps (vibeloop5 admin page, vibeloop4 Gate/NotReady); OFF until an admin turns it on
 # R112 (owner, 4 Dec: "switch on what's ready"; list from vibeloop1): ON in the code defaults; staff can still turn each one OFF.
 # Left OFF on purpose: chatExport (a chat's messages, the other person's too, leave the platform as a file; also waits on the Indian-script font pack, R21).

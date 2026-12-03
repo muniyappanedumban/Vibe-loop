@@ -44,7 +44,7 @@ export function TrustcheckPage({ showType, account }: { showType: boolean; accou
     let r;
     try { r = await startTrustcheck(trustcheckBody(chosen, ids, catalogue.notice)); }
     catch (e) { if ((e as { status?: number }).status === 409) { cat.reload(); setAgree(false); } throw e; }   // notice changed: read it again
-    setMsg(r.available ? 'Trustcheck started. We will tell you when it is done.' : 'Trustcheck isn’t available on this server yet.');
+    setMsg(r.available ? 'Trustcheck started. We will tell you when it is done.' : 'Trustcheck is turned off right now.');
     checks.reload();
   });
   const advType = typeof account.advertiserKind === 'string' && ADV_TYPES.some(x => x.key === account.advertiserKind) ? account.advertiserKind as AdvType : null;
@@ -54,14 +54,14 @@ export function TrustcheckPage({ showType, account }: { showType: boolean; accou
       <h1>Trustcheck your business before your first campaign</h1>
       {account.trustedBusiness === true && <p><TrustedSeal /> Trusted Business</p>}
       {cat.error ? <ErrorBox error={cat.error} retry={cat.reload} /> : cat.loading && !cat.data ? <Loading rows={2} label="Loading Trustcheck" /> : null}
-      {cat.data && !cat.data.available && <p className="notice" role="status">Trustcheck isn’t available on this server yet. You can’t start a check until it is.</p>}
+      {cat.data && !cat.data.available && <p className="notice" role="status">Trustcheck is turned off right now, so you can’t start a check.</p>}
       {last && <p>Your check: <Status s={last.status} />{last.reason ? <span className="muted small"> {last.reason}</span> : null}</p>}
       <div className="cards choice" role="radiogroup" aria-label="Trustcheck slab">{slabs.map(s => (
         <button key={s.key} type="button" role="radio" aria-checked={chosen === s.key} className="card choice__opt" onClick={() => setPick(s.key)}>
           <b>{s.name}</b>{s.price === null ? <span className="muted">Price not published yet</span> : <span className="choice__price">{rupees(s.price)}</span>}<span className="muted small">{s.note} · one time · incl. GST</span>
         </button>))}</div>
       <h2>Documents (from your Trust Vault)</h2>
-      {vault.data && !vault.data.available && <p className="muted small">Your Trust Vault isn’t connected on this server yet, so every document shows as not added.</p>}
+      {vault.data && !vault.data.available && <p className="muted small">Trust Vault is turned off right now, so every document shows as not added.</p>}
       {vault.error && <ErrorBox error={vault.error} retry={vault.reload} />}
       <div className="table-wrap"><table><thead><tr><th>Document</th><th>Needed</th><th>Status</th></tr></thead><tbody>
         {rows.map(r => { const [t, tone] = STATE_TEXT[r.state]; return <tr key={r.key}><td>{r.name}</td><td>{r.need === 'needed' ? 'Yes' : 'Optional'}</td><td><span className={`pill pill--${tone}`}>{t}</span></td></tr>; })}
@@ -81,7 +81,7 @@ function AdvertiserTypeChooser({ current }: { current: AdvType | null }) {
   const [t, setT] = useState<AdvType | null>(current);
   const a = useAction(); const [msg, setMsg] = useState<string | null>(null);
   const sel = ADV_TYPES.find(x => x.key === t);
-  const choose = (k: AdvType) => { setT(k); a.run(async () => { const r = await setAdvertiserType(k); setMsg(r.available ? null : 'Saving the advertiser type isn’t available on this server yet; your choice is shown here only.'); }); };
+  const choose = (k: AdvType) => { setT(k); a.run(async () => { const r = await setAdvertiserType(k); setMsg(r.available ? null : 'Your choice couldn’t be saved. It’s shown here only.'); }); };
   return (
     <div data-mscreen="AdvertiserType">
       <h1>Who is advertising?</h1>
@@ -96,14 +96,14 @@ function AdvertiserTypeChooser({ current }: { current: AdvType | null }) {
 
 export function StudioCreatives() {
   const q = useLoad(getStudioCreatives, []);
+  if (q.data && !q.data.available) return null;      // nothing to show or pick from
   return (
     <div data-mscreen="StudioCreatives" className="studio">
       <h2>Make an ad with free Studio tools</h2>
       <p className="muted small">Make these in the Studio app; finished creatives show up here.</p>
       <div className="cards">{STUDIO_TOOLS.map(([n, d]) => <div key={n} className="card card--flat"><b>{n}</b><br /><span className="muted small">{d}</span></div>)}</div>
       {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : q.loading && !q.data ? <Loading rows={2} label="Loading Studio creatives" />
-      : !q.data?.available ? <p className="muted">Studio creatives aren’t available on this server yet.</p>
-      : !q.data.data.length ? <Empty title="No Studio creatives yet">Ads you make with Studio tools appear here.</Empty>
+      : !q.data?.available ? null : !q.data.data.length ? <Empty title="No Studio creatives yet">Ads you make with Studio tools appear here.</Empty>
       : <div className="table-wrap"><table><thead><tr><th>Creative</th><th>Made with</th><th>Size</th><th>Status</th></tr></thead><tbody>
           {q.data.data.map(c => <tr key={c.id}><td>{c.title}{creativeLabels(c).map(l => <span key={l} className="pill pill--muted ai-label" aria-label={l}> {l}</span>)}</td><td>{c.madeWith}</td><td>{c.size ?? '—'}</td><td><Status s={c.status} /></td></tr>)}
         </tbody></table></div>}

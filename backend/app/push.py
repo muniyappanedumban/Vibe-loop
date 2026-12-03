@@ -52,6 +52,11 @@ def in_quiet_hours(settings: dict, now: datetime | None = None) -> bool:
     except (TypeError, ValueError): return False
     local = (now or datetime.now(timezone.utc)) + timedelta(minutes=off)
     def window(day_index: int) -> tuple[int, int] | None:
+        d = q.get("days"); d = d.get(str(day_index)) if isinstance(d, dict) else None   # audit E/039: this night has its own times (0 = Monday)
+        if isinstance(d, dict):
+            if d.get("off") is True: return None
+            try: return int(d.get("from", 22)) % 24, int(d.get("to", 7)) % 24
+            except (TypeError, ValueError): return None
         w = q.get("weekend") or {}
         src = w if day_index in (4, 5) and w.get("on") else q  # Fri, Sat evenings
         try: return int(src.get("from", 22)) % 24, int(src.get("to", 7)) % 24
@@ -280,6 +285,27 @@ def minimise(module: str | None, kind: str, title: str, body: str, data: dict | 
     return "VibeLoop", GLOW_WORDS.get(kind) or "Something new for you", out      # R125 (vibeloop5 MED): no name, no user-written text leaves India unless the owner turns previews on
 
 
+def waiting_words(db, u: M.User, data: dict) -> str | None:
+    """"3 new messages": how many wait for this person in that chat (features.pushCounts, OFF). A number only, never words. None = say "New message":
+    one message, previews or sender names switched off, a locked chat that shows no preview, or a chat that isn't named here any more (Hidden Vault).
+    A muted chat sends no push at all (routes_chat)."""
+    from .realtime import feature
+    cid = ((data or {}).get("params") or {}).get("id")
+    if not cid or not feature(db, u, "pushCounts"): return None
+    n = ((u.settings or {}).get("hush") or {}).get("notif") or {}
+    if n.get("previews") is False or n.get("senders") is False: return None
+    c = db.get(M.Conv, cid)
+    if c is None or u.id not in (c.members or []): return None
+    from . import private_chats as PCx
+    if PCx.no_preview(db, u, c): return None
+    from .routes_chat import live_filter, my_state
+    # the rows of routes_chat.unread_count, but never more than 100 of them: this runs for each push, and above 99 the words are the same
+    rows = (select(M.ChatMsg.id).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != u.id, M.ChatMsg.at > my_state(c, u.id).get("lastRead", 0),
+                                       M.ChatMsg.deleted == False, live_filter(M.now_ms())).limit(100).subquery())  # noqa: E712
+    n = db.scalar(select(func.count()).select_from(rows)) or 0
+    return None if n < 2 else "99+ new messages" if n > 99 else f"{n} new messages"
+
+
 UNCAPPED = {"messages", "calls", "money", "account", "location"}
 
 def notify_hold(db, u: M.User, kind: str, force: bool = False) -> str | None:
@@ -364,6 +390,10 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
         system = (force and kind != "digest") or kind in SYSTEM_WORDS      # the server's own words (alarms, digests, reminders, security): kept, scrubbed of contact details
         full = data      # what it is about (an alarm, whose arrival) is read from this one, here and at a retry; Expo gets only the minimised copy
         title, body, data = minimise(module, kind, title, body, data, system or bool(_setting(db, "privacy.pushPreview")))   # R125: what leaves for Expo's servers abroad: no message text, nothing beyond the shown line
+        if kind == "message" and body == "New message":
+            try:
+                with db.begin_nested(): body = waiting_words(db, u, data) or body
+            except Exception as e: log.warning("waiting messages not counted (%s)", type(e).__name__)      # the push still goes out
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
             if t.provider != "expo" and not _retrying: db.add(M.PushSend(user_id=uid, kind=as_kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))

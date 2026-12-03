@@ -1,4 +1,5 @@
 import { isGone } from '../lib/gone';
+import { Ev } from '../lib/motionEvent';
 import { useAi } from '../lib/aiSwitch';
 import { lostAnswer, tookCaptions, type Row as CapRow } from '../lib/captionPoll';
 import { useRemoved } from '../lib/flash';
@@ -35,6 +36,9 @@ import { call } from '../lib/api';
 import { useSocial, Post } from '../store/useSocial';
 import { mediaUri } from './Studio';
 import { PostCard } from './Social';
+import { MomentCard, useMoments } from '../components/MomentCard';
+import { momentTrim } from '../lib/moment';
+import { useFocus } from '../lib/focusView';
 
 export type MediaItem = { url: string; kind: 'image' | 'video' };
 
@@ -55,7 +59,7 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos,
       </ScrollView>
       {items.length > 1 ? (<>
         <View style={st.count}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{idx + 1}/{items.length}</Text></View>
-        <View style={st.dots} pointerEvents="none">{items.map((_, i) => <View key={i} style={[st.dot, i === idx && { backgroundColor: '#fff', width: 16 }]} />)}</View>
+        <View style={st.dots} pointerEvents="none">{items.map((_, i) => <Ev key={i} motionKey="glow.carousel_dots" kind="pop" when={i === idx} trigger={idx}><View style={[st.dot, i === idx && { backgroundColor: '#fff', width: 16 }]} /></Ev>)}</View>
       </>) : null}
     </View>
   );
@@ -88,16 +92,22 @@ function PostDetailScreen({ navigation, route }: any) {
   // Deleted from this page: go back instead of leaving an empty one.
   const deleted = useRemoved(x => x.map[id]) === 'deleted'; useEffect(() => { if (deleted && focused) { if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('Main'); } }, [deleted]);
   const w = useDropWatch(navigation, p); const gone = useSocial(s => isGone(s.blocked, p));
+  // Opened from a shared moment: only that part plays here until the person asks for the whole Drop.
+  const focus = useFocus(); const moments = useMoments(); const { t: mt, end: mEnd } = route?.params ?? {}; const [whole, setWhole] = useState(false); useEffect(() => { setWhole(false); }, [id, mt, mEnd]);
+  const cut = React.useMemo(() => (moments && !whole && p && (p as any).mediaKind === 'video' && !(p as any).edit?.duetOf ? momentTrim((p as any).edit, mt, mEnd) : null), [moments, whole, p, mt, mEnd]);
+  const shownPost = React.useMemo(() => (cut && p ? ({ ...p, edit: { ...((p as any).edit ?? {}), ...cut, own: { trimStart: (p as any).edit?.trimStart ?? 0, trimEnd: (p as any).edit?.trimEnd ?? 0 } } } as Post) : p), [cut, p]);
   return (
     <Screen>
       {w.view}
-      <Header title={$t("app.screens.PostMedia.drop", "Drop")} />
+      <Header title={$t("app.screens.PostMedia.drop", "Drop")} right={focus.offered ? <Btn small kind={focus.on ? 'prism' : 'ghost'} title={focus.on ? $t("app.screens.PostMedia.focus_on", "Focus on") : $t("app.screens.PostMedia.focus", "Focus")} onPress={focus.toggle} /> : undefined} />
       {busy ? <SkeletonCard /> :
         err ? <Card><StatusPanel status={errStatus} message={err} onRetry={load} /></Card> :
         p && gone ? <Card><Text style={T.small}>You blocked the person who shared this. You can undo it in Muted &amp; blocked.</Text></Card> :
         p ? (<>
           {p.scheduled ? <Card style={{ marginBottom: 12 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.PostMedia.scheduled_for", "Scheduled for")} {fmt(p.publishAt!)}</Text><Text style={T.small}>{$t("app.screens.PostMedia.only_you_can_see_this_until_then", "Only you can see this until then.")}</Text></Card> : null}
-          <PostCard p={p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
+          {cut ? <Btn small kind="ghost" title={$t("app.screens.PostMedia.whole_drop", "Moment playing. Play the whole Drop")} style={{ marginBottom: S.sm }} onPress={() => setWhole(true)} /> : null}
+          <PostCard p={shownPost ?? p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
+          <MomentCard p={p} />
           {p.scheduled ? null : <RelatedPosts id={p.id} navigation={navigation} />}
         </>) : null}
     </Screen>

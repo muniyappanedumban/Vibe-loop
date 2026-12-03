@@ -90,6 +90,9 @@ ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Hoods near you', sub: 'Comm
 import { ChatBackup } from '../../chat/screens/ChatBackup';
 Object.assign(ADDON_SCREENS, { ChatBackup });
 ADDON_ENTRIES.push({ route: 'ChatBackup', title: 'Back up chats', sub: 'A passphrase-locked file you keep', icon: 'lock', module: 'hush', flag: 'hush.chatBackup' });
+// Curated 020: app settings in a passphrase-locked file the person keeps. Opened from Control Room (features.prefsBackup, OFF)
+import { SettingsBackup } from '../SettingsBackup';
+Object.assign(ADDON_SCREENS, { SettingsBackup });
 // Creator PRD tools without AI (vlq #225–#230)
 import { CreatorTools, RemovalRequests, ResearchNotes } from '../CreatorTools';
 Object.assign(ADDON_SCREENS, { CreatorTools, RemovalRequests, ResearchNotes });
@@ -209,3 +212,10 @@ Object.assign(ADDON_SCREENS, { ChangePassword });
 import { LOCAL_ROUTE } from '../GamesHub';
 import { withMyGame } from '../../components/MyGameGate';   // R135 §2: last, so every game registered above is covered
 for (const r of new Set(Object.values(LOCAL_ROUTE))) if ((ADDON_SCREENS as any)[r]) (ADDON_SCREENS as any)[r] = withMyGame(r, LOCAL_ROUTE, (ADDON_SCREENS as any)[r]);
+
+// Audit B/59 Glow finds: questions, trails, premieres and short lists that end (all switches OFF)
+import { Asks } from '../Asks';
+import { Trails, TrailView, TrailNew } from '../Trails';
+import { Premieres, PremiereView } from '../Premieres';
+import { TimeBox, DiscoveryReset, LoopPulse, DailyDigest } from '../GlowDiscovery';
+Object.assign(ADDON_SCREENS, { Asks, Trails, TrailView, TrailNew, Premieres, PremiereView, TimeBox, DiscoveryReset, LoopPulse, DailyDigest });

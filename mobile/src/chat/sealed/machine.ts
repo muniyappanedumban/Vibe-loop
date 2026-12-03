@@ -199,16 +199,17 @@ export async function sealToConv(convId: string, myId: string, text: string): Pr
 /** Decrypt a received v3 message. Returns null (shown as "Waiting for this message's key") when the key hasn't arrived yet. */
 /** Like openMessage, plus whether the sending device is one this user hasn't approved yet (review LOW): the chat shows
  *  an "unverified device" mark on those messages. */
-export async function openMessageInfo(convId: string, msg: Parameters<typeof openMessage>[1]): Promise<{ text: string; unverified: boolean } | null> {
-  const m = machine, text = await openMessage(convId, msg); if (text == null || !m || m !== machine || !sdk) return null;
+export async function openMessageInfo(convId: string, msg: Parameters<typeof openMessage>[1], synced = false): Promise<{ text: string; unverified: boolean } | null> {
+  const m = machine, text = await openMessage(convId, msg, synced); if (text == null || !m || m !== machine || !sdk) return null;
   const last = lastSenderDevice.get(msg.id);
   const dev = last ? await m.getDevice(new sdk.UserId(MX(msg.senderId)), new sdk.DeviceId(last)) : null;
   return { text, unverified: !dev || dev.localTrustState !== sdk.LocalTrust.Verified };
 }
 
-export async function openMessage(convId: string, msg: { id: string; senderId: string; at: number; enc: { v: number; megolm: Record<string, unknown> } }): Promise<string | null> {
+export async function openMessage(convId: string, msg: { id: string; senderId: string; at: number; enc: { v: number; megolm: Record<string, unknown> } }, synced = false): Promise<string | null> {
   const m = machine; if (!m || !sdk || msg.enc?.v !== 3) return null;
-  await syncSealed(); if (m !== machine) return null;
+  if (!synced) await syncSealed().catch(() => {});   // no connection: the keys that are here may do
+  if (m !== machine) return null;
   const ev = { type: 'm.room.encrypted', event_id: '$' + msg.id, sender: MX(msg.senderId), origin_server_ts: msg.at, room_id: roomOf(convId).toString(), content: msg.enc.megolm };
   try {
     const d = await m.decryptRoomEvent(JSON.stringify(ev), roomOf(convId), new sdk.DecryptionSettings(sdk.TrustRequirement.Untrusted));

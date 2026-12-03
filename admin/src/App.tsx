@@ -88,6 +88,7 @@ import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
 import { VitalsPage } from './pages/Vitals';
 import { WebPropertiesPage } from './pages/WebProperties';
+import { limitRows } from './limitRows';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 
 /* Demo-only state (abuse rules / flagged accounts) — everything else comes from the API. */
@@ -1805,7 +1806,7 @@ function PreviewPage() {
             <span className="lbl">{cap(m)} · {c.theme[m].preset} · {c.theme[m].navStyle} · {c.theme[m].radius} · {c.theme[m].density}</span>
             <div className="chips">{THEME_COLORS[m].map(k => <span key={k} className="chip tsw"><i style={{ background: c.theme[m][k] }} />{k} <code>{c.theme[m][k]}</code></span>)}</div></div>)}
             <a className="link small" href="#/themes">Edit themes →</a></Card>}
-          <Card title="Limits & fees"><div className="kv">{Object.entries({ ...c.limits, ...c.fees } as Record<string, number>).map(([k, v]) => <Fragment key={k}><span>{k}</span><b className="num">{k === 'platformFee' ? (v * 100).toFixed(1) + '%' : v}</b></Fragment>)}</div>
+          <Card title="Limits & fees"><div className="kv">{limitRows({ ...c.limits, ...c.fees }).map(([k, v]) => <Fragment key={k}><span>{k}</span><b className="num">{v}</b></Fragment>)}</div>
             <p className="note">Language default <code>{c.languages.default}</code> · {Object.keys(c.languages.strings ?? {}).length} strings resolved.</p></Card>
         </div>
       </div>

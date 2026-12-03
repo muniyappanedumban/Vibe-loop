@@ -74,20 +74,24 @@ export async function loadDeviceId() {
 }
 loadDeviceId();
 /** Platform gates from the server: force-update (426) or maintenance (503). App root shows a blocking screen. */
-import { shouldRefresh, singleFlight, switchedSince, gateAfterRefresh, type RefreshOutcome } from './tokenRefresh';
+import { shouldRefresh, singleFlight, switchedSince, gateAfterRefresh, refreshPause, refreshRefused, type RefreshOutcome } from './tokenRefresh';
 export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspended' | 'session' | 'region'; message: string }>(() => ({ kind: null, message: '' }));
 /** EM-20-006 token rotation (server lane): on a 401, exchange the stored refresh token once (POST /auth/refresh) for a new
  *  access + refresh pair and retry. Concurrent 401s share one refresh (each refresh token works only once; replaying an
- *  old one ends the session on the server). A failed refresh signs the account out. Servers without /auth/refresh → no-op. */
+ *  old one ends the session on the server). A refused refresh signs the account out; a busy or broken server doesn't. Servers without /auth/refresh → no-op. */
+const notBefore = new Map<string, number>();   // account → no renewal before this time
 export const refreshOutcome = singleFlight(async (): Promise<RefreshOutcome> => {
     const { apiUrl, activeId } = useSession.getState(); if (!activeId) return { why: 'none' };
+    const wait = (notBefore.get(activeId) ?? 0) - Date.now(); if (wait > 0 && wait <= 300_000) return { why: 'offline' };   // a clock set back doesn't hold it up for longer
     const rt = await secure.get('rt.' + activeId); if (!rt) return { why: 'none' };
     const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 20_000);   // a hung refresh would hang every caller
     try {
       const r = await fetch(apiUrl + '/auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION }, body: JSON.stringify({ refreshToken: rt }), signal: ctl.signal });
       if (r.status === 404) return { why: 'none' };
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.token) { await forgetAccount(activeId); return { why: 'refused' }; }
+      if (refreshRefused(r.status)) { await forgetAccount(activeId); return { why: 'refused' }; }
+      if (!r.ok || !d.token) { notBefore.set(activeId, Date.now() + refreshPause(r.status, r.headers.get('retry-after'))); return { why: 'offline' }; }
+      notBefore.delete(activeId);
       await secure.set(activeId, d.token); if (d.refreshToken) await secure.set('rt.' + activeId, d.refreshToken);
       if (switchedSince(activeId, useSession.getState().activeId)) return { why: 'switched' };   // vibeloop3 M1: kept for the old account only; the new one is untouched
       useSession.setState({ token: d.token }); return { token: d.token as string };
@@ -122,6 +126,7 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
       const o = await refreshOutcome(); if ('token' in o) return call<T>(method, path, body, timeoutMs, stepUp, true);
       if (gateAfterRefresh(o, callerId, useSession.getState().activeId)) useGate.setState({ kind: 'session', message: 'You were signed out — please sign in again.' });   // refresh failed; never over an account switched to meanwhile
       if (gone()) throw changed();   // the account changed meanwhile: this answer belongs to nobody on screen
+      if ('why' in o && o.why === 'offline') throw new ApiError(0, "Can't reach the server right now. Try again in a moment.");   // like no connection: what waits to be sent keeps waiting
     }
     if (r.status === 401 && data?.detail?.code === 'step_up_required' && !stepUp) {  // #281: confirm it's you, then retry once
       const { requestStepUp } = require('../components/StepUpHost');

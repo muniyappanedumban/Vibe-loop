@@ -78,7 +78,7 @@ export function MyPlans({ route }: any) {
   );
 }
 
-const said = (at: number) => new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
+export const said = (at: number) => new Date(at).toLocaleString('en-IN', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' });
 
 /** What others want to share: nothing stands in the lists before the person said yes. An older server has no invitations: then nothing is shown. */
 function Invites({ base, show, changed }: { base: string; show: (m: string, k?: any) => void; changed: () => void }) {
@@ -95,7 +95,7 @@ function Invites({ base, show, changed }: { base: string; show: (m: string, k?: 
 }
 
 /** Date and time in two fields. Says undefined while they make no sense. */
-function When({ from, onChange, future }: { from: number; onChange: (at: number | undefined) => void; future?: boolean }) {
+export function When({ from, onChange, future }: { from: number; onChange: (at: number | undefined) => void; future?: boolean }) {
   const [date, setDate] = useState(dateText(new Date(from))); const [time, setTime] = useState(timeText(new Date(from)));
   const read = (d: string, t: string) => { const at = whenOf(d, t); return at === null || (future && at <= Date.now()) ? undefined : at; };
   return <>
@@ -104,7 +104,7 @@ function When({ from, onChange, future }: { from: number; onChange: (at: number 
     {read(date, time) === undefined ? <Text accessibilityRole="alert" style={T.small}>{future ? $t("app.screens.MyPlans.bad_future", "Pick a date and time that is still to come.") : $t("app.screens.MyPlans.bad_date", "Check the date and time.")}</Text> : null}
   </>;
 }
-const soon = () => Math.ceil((Date.now() + 3_600_000) / 60_000) * 60_000;
+export const soon = () => Math.ceil((Date.now() + 3_600_000) / 60_000) * 60_000;
 
 /** "Remind me" with its date. null: no reminder; undefined: not a usable time yet. */
 function Remind({ at, setAt }: { at: number | null | undefined; setAt: (v: number | null | undefined) => void }) {

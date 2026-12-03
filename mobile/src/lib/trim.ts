@@ -11,3 +11,8 @@ export function trimOf(e?: { trimStart?: number; trimEnd?: number } | null): Tri
 export const correct = (tr: Trim | null, t: number): number | null => (tr && Number.isFinite(t) && ((tr.b && t >= tr.b) || t < tr.a - 0.25) ? tr.a : null);
 /** Milliseconds until the next look: the usual 200, or exactly the end of the trim when it comes sooner (never under 16). */
 export const nextLook = (tr: Trim | null, t: number, speed = 1): number => (tr && tr.b && tr.b > t ? Math.max(16, Math.min(200, ((tr.b - t) / (speed > 0 ? speed : 1)) * 1000)) : 200);
+/** A shared moment narrows the trim and keeps the author's own in `own`. This gives the author's back. */
+type Cut = { trimStart?: number; trimEnd?: number; own?: { trimStart: number; trimEnd: number } };
+export const ownEdit = <T extends Cut | null | undefined>(e: T): T => (e?.own ? { ...e, ...e.own, own: undefined } : e);
+/** The moment starts at or after the end of the video (an old or made-up link): it can't play. */
+export const pastEnd = (e: Cut | null | undefined, duration: number) => !!e?.own && duration > 0 && n(e.trimStart) >= duration - 0.25;

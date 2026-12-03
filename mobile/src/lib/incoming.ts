@@ -1,8 +1,9 @@
 // What a link from OUTSIDE the app may open. Any website or app can send us a vibeloop:// link, so this is a short allow-list with
 // checked params: never calls, camera, payouts, account or security screens, and never a url to load. Server-made links inside the
 // app (announcements, notices) keep using guard.openLink. Pure, so it can be tested.
+import { momentOf } from './moment';
 export type Target = { route: string; params: Record<string, string> };
-export type Parsed = { kind: 'open'; target: Target } | { kind: 'resolve'; url: string } | null;
+export type Parsed = { kind: 'open'; target: Target } | { kind: 'resolve'; url: string; moment?: { t: string; end?: string } } | null;
 export const OUTSIDE: Record<string, Record<string, RegExp>> = { PaymentResult: { orderId: /^[A-Za-z0-9_-]{1,64}$/ }, QrJoin: { token: /^[A-Za-z0-9_-]{10,64}$/ } };
 
 export function parseIncoming(raw: string | null | undefined): Parsed {
@@ -18,6 +19,8 @@ export function parseIncoming(raw: string | null | undefined): Parsed {
     return { kind: 'open', target: { route: open[1], params } };
   }
   // Post and profile links only; the query is dropped so nothing from it reaches the server's logs. Anything else is ignored, never guessed.
-  const web = /^https:\/\/[^\s?]+/i.exec(url); if (web) return { kind: 'resolve', url: web[0] };
-  const app = /^vibeloop:\/\/(?:p\/|@)[A-Za-z0-9._-]{1,64}\/?(?=$|\?)/i.exec(url); return app ? { kind: 'resolve', url: app[0] } : null;
+  // A moment's time (two plain numbers) stays on the phone and goes to the Drop page.
+  const m = momentOf(url), extra = m ? { moment: m } : {};
+  const web = /^https:\/\/[^\s?]+/i.exec(url); if (web) return { kind: 'resolve', url: web[0], ...extra };
+  const app = /^vibeloop:\/\/(?:p\/|@)[A-Za-z0-9._-]{1,64}\/?(?=$|\?)/i.exec(url); return app ? { kind: 'resolve', url: app[0], ...extra } : null;
 }

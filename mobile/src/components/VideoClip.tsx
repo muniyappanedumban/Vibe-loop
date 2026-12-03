@@ -1,5 +1,6 @@
 // Plays a posted/recorded clip with its non-destructive edit: trim window, speed and timed captions (Auto Words style).
 // The original file is never modified — the edit is metadata applied at playback (PRD: non-destructive edits).
+import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, AppState, ViewStyle } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -10,11 +11,11 @@ import { SlowZoom } from './SlowZoom';
 import { lensFx } from '../lib/lensFx';
 import { SeekBar } from './SeekBar';
 import { PlaySample, SeekLink } from '../lib/seek';
-import { trimOf, correct, nextLook } from '../lib/trim';
+import { trimOf, correct, nextLook, ownEdit, pastEnd } from '../lib/trim';
 import { useStream, useQuality } from '../lib/stream';
 
 export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon' };
-export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; denoise?: boolean; loudness?: 'off' | 'auto' };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
+export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; own?: { trimStart: number; trimEnd: number }; denoise?: boolean; loudness?: 'off' | 'auto' };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
 
 export function CaptionView({ c }: { c: Caption }) {
   const box = c.style === 'pop' ? s.pop : c.style === 'neon' ? s.neon : s.clean;
@@ -55,6 +56,8 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
   useEffect(() => { link.current.reset(); }, [uri]);
   useEffect(() => { sample.current?.pause(false); }, [uri, active]);
   useEffect(() => { setPaused(false); }, [uri, active]);   // another clip, or coming back to this one, starts as it always did
+  const [late, setLate] = useState(false); useEffect(() => { setLate(false); }, [uri, edit?.trimStart]);   // a moment past the end: the Drop plays as its author left it
+  if (late) edit = ownEdit(edit);
   const e: VideoEdit = { trimStart: 0, trimEnd: 0, speed: 1, ...(edit ?? {}), captions: Array.isArray(edit?.captions) ? edit!.captions : [] };   // render worker writes partial edit {render:'queued'}
   const tr = trimOf(e);
   const stream = useStream(once ? '' : uri); const src = once ? uri : stream.src; const [quality, setQuality] = useQuality();
@@ -73,7 +76,7 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
     if (!muted) ensurePlaybackMode();
     if (!playing) { try { player.pause(); } catch {} return; }
     const h = setTimeout(() => { try { player.muted = muted; player.play(); } catch {} }, 50); return () => clearTimeout(h);
-  }, [player, playing, muted]);
+  }, [player, playing, muted, late]);
   useEffect(() => () => { try { player.pause(); } catch {} }, [player]);
   // #381 playback quality (Flicks only, aggregate): time from play request to first frame, and how often it stalled.
   useEffect(() => {
@@ -88,7 +91,7 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
   }, [player, wants, sound]);
   useEffect(() => {
     try { player.loop = !tr && !onEnd; } catch {}   // the native loop restarts at 0, outside the trim
-    let h: any; const look = () => { let ct = 0; try { ct = player.currentTime ?? 0; const c = correct(tr, ct); if (c != null) { player.currentTime = c; ct = c; } } catch {} setT(ct); h = setTimeout(look, nextLook(tr, ct, e.speed)); };
+    let h: any; const look = () => { let ct = 0; try { if (pastEnd(edit, player.duration)) { setLate(true); player.currentTime = ownEdit(edit)?.trimStart || 0; return; } ct = player.currentTime ?? 0; const c = correct(tr, ct); if (c != null) { player.currentTime = c; ct = c; } } catch {} setT(ct); h = setTimeout(look, nextLook(tr, ct, e.speed)); };
     look(); return () => clearTimeout(h);
   }, [player, e.trimStart, e.trimEnd, e.speed]);
   useEffect(() => { if (!tr) return; let sub: any; try { sub = player.addListener('playToEnd', () => { try { player.currentTime = tr.a; if (playing) player.play(); } catch {} }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, playing, e.trimStart, e.trimEnd]);
@@ -106,7 +109,7 @@ export function VideoClip({ uri, edit, lens, city, h = 420, autoPlay = true, mut
         accessibilityLabel={`Video quality: ${quality === 'auto' ? 'automatic' : quality}. Tap to change`} style={[s.snd, { top: ctlTop == null ? 108 : ctlTop + 44, width: undefined, paddingHorizontal: 10 }]}>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{quality === 'auto' ? 'Auto' : quality}</Text></Pressable> : null}
       {sound || localSound ? <Pressable onPress={toggle} hitSlop={12} accessibilityRole="button" accessibilityLabel={muted ? 'Turn sound on' : 'Turn sound off'} accessibilityState={{ checked: !muted }} style={[s.snd, ctlTop == null ? null : { top: ctlTop }]}>
-        <Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Pressable> : null}
+        <Ev motionKey="glow.mute_toggle" kind="pop" when={sound && !once && !seek} trigger={muted}><Svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><Path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />{muted ? <Path d="m16 9.5 5 5m0-5-5 5" /> : <Path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />}</Svg></Ev></Pressable> : null}
     </View>
   );
 }

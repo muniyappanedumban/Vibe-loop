@@ -56,7 +56,7 @@ export function OrgPage() {
   const [handle, setHandle] = useState(''); const [role, setRole] = useState('member'); const a = useAction();
   if (q.loading) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} retry={q.reload} />;
-  if (!q.data) return <section data-mscreen="OrgPage" className="page"><h1>Team</h1><Empty title="Team workspaces aren't on this server yet">Your business works as a single owner account until organisation workspaces are switched on.</Empty></section>;
+  if (!q.data) return <section data-mscreen="OrgPage" className="page"><h1>Team</h1><Empty title="No team workspace">Your business works as a single owner account.</Empty></section>;
   const o = q.data; const canManage = ['owner', 'admin'].includes(o.myRole);
   const invite = (e: FormEvent) => { e.preventDefault(); a.run(async () => { await api('/org/members', { method: 'POST', body: { handle: handle.trim(), role } }); setHandle(''); q.reload(); }); };
   return (
@@ -143,7 +143,7 @@ export function TargetingExtra({ x, set, radius }: { x: ExtraTargeting; set: (x:
         <div className="row">{DAYS.map(d => <label key={d} className="check"><input type="checkbox" checked={x.days.includes(d)} onChange={e => f('days', e.target.checked ? [...x.days, d] : x.days.filter(y => y !== d))} /> {d}</label>)}</div>
         <div className="grid2"><Field label="From"><input type="time" value={x.from} onChange={e => f('from', e.target.value)} /></Field><Field label="To"><input type="time" value={x.to} onChange={e => f('to', e.target.value)} /></Field></div>
       </fieldset>
-      <p className="muted small">People we know too little about never match a narrowed campaign. If this server doesn't support a rule yet, saving tells you which one.</p>
+      <p className="muted small">People we know too little about never match a narrowed campaign.</p>
     </details>
   );
 }
@@ -191,7 +191,7 @@ export function Analytics() {
           <FormError err={err} />
           {rows.length ? <div className="table-wrap"><table><thead><tr><th>Campaign</th><th>Status</th><th>Impressions</th><th>Clicks</th><th>CTR</th><th>Spent</th><th></th></tr></thead>
             <tbody>{live.map((c, i) => <tr key={c.id}><td><a href={`#/campaigns/${c.id}`}>{c.name}</a></td><td><Status s={c.status} /></td><td>{num(c.impressions)}</td><td>{num(c.clicks)}</td><td>{rows[i].ctr || '—'}</td><td>{rupees(c.spent)}</td>
-              <td><button className="btn btn--link" onClick={() => download(`/business/campaigns/${c.id}/report.csv`, `${c.name}.csv`).catch(e => setErr(missing(e) ? 'Detailed report files need a newer server.' : e.message))}>Full report</button></td></tr>)}</tbody></table></div>
+              <td><button className="btn btn--link" onClick={() => download(`/business/campaigns/${c.id}/report.csv`, `${c.name}.csv`).catch(e => setErr(e.message))}>Full report</button></td></tr>)}</tbody></table></div>
             : <Empty title="No running or finished campaigns yet">Numbers appear once a campaign has been submitted.</Empty>}
           <p className="muted small">Numbers count valid, deduplicated delivery only. Reach is an estimate.</p>
         </>; }}</Gate>
@@ -235,9 +235,9 @@ export function HushLanding() {
       <div data-mscreen="HushLanding" className="card auth__card">
         <p className="brand">Hush <b>for business</b></p>
         <h1>Reach people on Hush, respectfully</h1>
-        <p>Hush is VibeLoop's private side. Sponsored posts can appear in a few Hush places, such as the chat list, between Moods and in Channels, <b>only where VibeLoop has switched them on</b>. Ads never appear inside a conversation or a call, and they never use what people write, who they talk to, or their contacts.</p>
+        <p>Hush is VibeLoop's private side.{hushOn && <> Sponsored posts can appear in a few Hush places, such as the chat list, between Moods and in Channels, <b>only where VibeLoop has switched them on</b>.</>} Ads never appear inside a conversation or a call, and they never use what people write, who they talk to, or their contacts.</p>
         <ul className="list">
-          <li><a href="#/campaigns/new">Create a campaign</a> and choose Hush placements in the placement step{pol.data && !hushOn ? ' (Hush placements are switched off right now)' : ''}.</li>
+          {hushOn && <li><a href="#/campaigns/new">Create a campaign</a> and choose Hush placements in the placement step.</li>}
           <li><a href={app('Channels')}>Broadcast channels</a>: people subscribe to your updates and can leave any time.</li>
           <li><a href={app('Chats')}>Message requests</a>: customers start the chat; you reply from your business account.</li>
         </ul>

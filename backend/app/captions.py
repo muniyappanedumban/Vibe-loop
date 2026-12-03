@@ -136,7 +136,9 @@ def process(db: Session, row: M.KV) -> str:
         caps = keep(caps, (p.edit or {}).get("trimStart"), (p.edit or {}).get("trimEnd"))
     if not caps: return finish("done", "No speech found")
     manual = [c for c in ((p.edit or {}).get("captions") or []) if not c.get("auto")]  # keep anything the creator typed
+    from . import ad_seen; approved = ad_seen.of_post(db, p.id)      # an approved ad with this post: our own captions aren't a change by its author
     p.edit = {**(p.edit or {}), "captions": sorted(manual + caps, key=lambda c: c.get("at", 0))[:MAX_SEGMENTS]}
+    for c in approved: ad_seen.keep(db, c)
     return finish("done")
 
 def run_pending(limit: int = 2) -> int:

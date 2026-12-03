@@ -61,7 +61,7 @@ for (const [code, re] of [[403, /Only the business owner/], [404, /isn’t in yo
   ok(await p.locator('tbody select').count() === 2, 'no /org on the server (single owner account): picker shown'); await ctx.close(); }
 { const { p, ctx, errs } = await page({ old: true }); await go(p, '/leads');
   ok(await p.locator('th', { hasText: 'Stage' }).count() === 0 && await p.locator('tbody .pill.stage').count() === 0, 'older server (no stage): no stage column');
-  await go(p, '/library'); ok(/isn’t available on this server yet/.test(await p.locator('[data-mscreen="Library"]').textContent()) && await p.locator('.cards').count() === 0 && await p.locator('[role="alert"]').count() === 0, 'older server: library 404 → a short note, no error');
+  await go(p, '/library'); ok(/Your creatives are in each campaign/.test(await p.locator('[data-mscreen="Library"]').textContent()) && await p.locator('.cards').count() === 0 && await p.locator('[role="alert"]').count() === 0, 'older server: library 404 → a short note, no error');
   await go(p, '/campaigns/c0'); ok(await p.locator('h2', { hasText: 'History' }).count() === 0 && await p.locator('[role="alert"]').count() === 0, 'older server: versions 404 → history hidden, no error');
   ok(!errs.some(e => !/404|Failed to load resource/.test(e)), 'older server: no console errors beyond the 404s');
   await ctx.close(); }

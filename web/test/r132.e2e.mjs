@@ -56,7 +56,7 @@ for (const [scheme, width] of [['light', 1280], ['dark', 390]]) { const t = `${s
   await go(p, '/profile'); await shot(p, `profile-${t}`); await wide(p, `profile ${t}`); await axe(p, `profile ${t}`);
   ok(await p.locator('[data-advertiser-id]', { hasText: 'K7M2Q' }).count() === 1, 'Advertiser ID on the profile');
   await go(p, '/support'); await shot(p, `support-${t}`); await wide(p, `support ${t}`); await axe(p, `support ${t}`);
-  ok(/coming soon/.test(await p.locator('section[data-grievance]').innerText()), 'Help & support has the full grievance block');
+  ok(/Have a complaint/.test(await p.locator('section[data-grievance]').innerText()), 'Help & support has the full grievance block');
   ok(await p.locator('footer[data-grievance]').count() === 1, 'and the footer has the short one'); await ctx.close(); }
 { const { p, ctx, calls } = await page({ on: false }); await go(p, '/profile'); ok(await p.locator('[data-advertiser-id], .seal').count() === 0, 'switches OFF: no Advertiser ID, no seal');
   await go(p, '/campaigns/c0'); ok(await p.getByText('Billed outcomes').count() === 0, 'switches OFF: no outcome billing');
