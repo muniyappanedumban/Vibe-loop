@@ -19,7 +19,7 @@ function Limits({ can }: { can: boolean }) {
   const [edit, setEdit] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const put = async (body: Settings) => { setBusy(true); setMsg(''); try { await api('/admin/risk/settings', { method: 'PUT', body }); setEdit({}); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Gate rs={[r]}>{() => { const s = r.data!; return <div className="mt">
-    {([['enabled', 'Check by itself'], ['autoHoldOnHigh', 'Hold a creator’s payouts at once on a high flag'], ['adClickCheck', 'Check ad clicks once a day']] as const).map(([k, l]) =>
+    {([['enabled', 'Check by itself'], ['autoHoldOnHigh', 'Hold a creator’s payouts at once on a high flag'], ['adClickCheck', 'Check ad clicks once a day'], ['couponCheck', 'Check coupons for several accounts on one device']] as const).map(([k, l]) =>
       <div key={k} className="row" style={{ marginBottom: 8 }}><Toggle label={l} on={!!s[k]} disabled={busy || !can} onClick={() => put({ [k]: !s[k] })} /><span className="small">{l}</span></div>)}
     <table className="mt stack"><tbody>{LIMITS.map(([k, l, u]) => <tr key={k}><td><label htmlFor={`risk-${k}`}>{l}</label></td>
       <td className="r"><input id={`risk-${k}`} type="number" min={0} step="any" style={{ width: 120 }} disabled={!can} value={edit[k] ?? shown(Number(s[k]), u)} onChange={e => setEdit({ ...edit, [k]: e.target.value })} /></td></tr>)}</tbody></table>

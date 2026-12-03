@@ -16,7 +16,7 @@ BY_SEVERITY = {"high": 0.8, "medium": 0.5, "low": 0.2}
 WORDS = {"ordersLastHour": "orders in an hour", "spend24h": "spending in a day", "refunds30d": "refunds in 30 days", "sales30d": "sales in 30 days",
          "refunded30d": "refunded sales", "ratio": "the refunded share", "devices": "shared devices", "earned24h": "earnings in a day",
          "avgDaily30d": "usual daily earnings", "accountAgeDays": "the account's age", "reactions": "reactions", "fromNewAccounts": "reactions or clicks from new accounts",
-         "clicks": "ad clicks", "campaigns": "campaigns clicked"}
+         "clicks": "ad clicks", "campaigns": "campaigns clicked", "accountsOnDevice": "accounts on one device"}
 
 
 def signs(x: dict) -> list[str]:

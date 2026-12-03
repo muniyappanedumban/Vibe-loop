@@ -9,6 +9,7 @@ Detectors (thresholds in KV risk/settings, all admin-editable):
   earnings_spike     creator's last-24h earnings far above their 30-day daily average, or a new account earning big
   fake_engagement    a post whose recent reactions mostly come from accounts created in the last 24 h
   ad_clicks          (adClickCheck, OFF) a campaign clicked mostly by new accounts, or one account clicking very many campaigns in a day
+  coupon_abuse       (couponCheck, OFF) one coupon code paid with by several accounts signed in on one device
 Flags are deduplicated per detector + subject + day. High-severity creator flags can put payouts on hold automatically
 (ledger payout hold, reason "risk:<flag id>"). Staff review: dismiss, confirm, hold, release, suspend — all audited.
 The scan runs in the background every scanEveryMin (advisory lock) and on demand."""
@@ -33,7 +34,8 @@ DEFAULTS = {"enabled": True, "scanEveryMin": 15, "autoHoldOnHigh": True,
             "velocityOrdersPerHour": 10, "velocitySpend24h": 2_000_000, "repeatRefunds30d": 3, "creatorRefundRatio": 0.3, "creatorRefundMinSales": 5,
             "spikeMultiplier": 10, "spikeMin24h": 500_000, "newAccountDays": 7, "newAccountEarnings": 200_000,
             "fakeEngagementWindowH": 6, "fakeEngagementMinReactions": 20, "fakeEngagementNewShare": 0.6,
-            "adClickCheck": False, "adClicksMin": 30, "adClicksNewShare": 0.6, "adClicksPerPerson": 40}
+            "adClickCheck": False, "adClicksMin": 30, "adClicksNewShare": 0.6, "adClicksPerPerson": 40,
+            "couponCheck": False, "couponAccounts": 3}
 
 
 class RiskFlag(Base):
@@ -194,7 +196,23 @@ def d_ad_clicks(db, cfg, now):
     db.merge(M.KV(ns="risk", key="adClicksDay", value={"day": d}))
     return out
 
-DETECTORS = [d_velocity, d_refunds, d_circular, d_shared_device, d_spike, d_fake_engagement, d_ad_clicks]
+def d_coupons(db, cfg, now):
+    """A code counts once per person, so the way round it is more accounts. Families share phones: couponAccounts decides how many are too many.
+    One flag per person and code, for whoever paid in the last day."""
+    if not cfg["couponCheck"]: return []
+    from sqlalchemy.orm import aliased
+    from .coupons import note
+    O, S = aliased(M.Order), aliased(M.AuthSession); used = M.Order.note.startswith(note("")) & (M.Order.kind == "subscription")
+    rows = db.execute(select(M.Order.user_id, M.Order.note, func.count(func.distinct(O.user_id)))
+                      .join(M.AuthSession, and_(M.AuthSession.user_id == M.Order.user_id, M.AuthSession.device_id != ""))
+                      .join(S, S.device_id == M.AuthSession.device_id).join(O, and_(O.user_id == S.user_id, O.note == M.Order.note, O.kind == "subscription", O.status.in_(("paid", "refunded"))))
+                      .where(live_orders(), used, M.Order.paid_at >= now - DAY)
+                      .group_by(M.Order.user_id, M.Order.note, M.AuthSession.device_id).having(func.count(func.distinct(O.user_id)) >= cfg["couponAccounts"])).all()
+    most: dict = {}
+    for uid, n, c in rows: most[uid, n] = max(c, most.get((uid, n), 0))      # several shared devices: the one with the most accounts
+    return [flag(db, "coupon_abuse", "medium", "user", uid, {"coupon": n.removeprefix(note("")), "accountsOnDevice": c}, cfg, key=n) for (uid, n), c in most.items()]
+
+DETECTORS = [d_velocity, d_refunds, d_circular, d_shared_device, d_spike, d_fake_engagement, d_ad_clicks, d_coupons]
 
 def scan(db: Session, force: bool = False) -> dict | None:
     if not db.scalar(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": LOCK}): return None

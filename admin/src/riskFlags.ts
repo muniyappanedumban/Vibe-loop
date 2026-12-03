@@ -1,7 +1,7 @@
 // Fraud flags (RiskFlags page): what each flag and number means, in words. Pure; test/staffDesks.test.ts. Server: routes_risk.py.
 export const KINDS: Record<string, string> = {
   payment_velocity: 'Too many or too large payments', repeat_refunds: 'Many refunds to one person', creator_refunds: 'Many sales refunded',
-  circular_money: 'Two accounts paying each other', shared_device: 'Payer and creator on one device', earnings_spike: 'Sudden earnings', fake_engagement: 'Reactions from new accounts', ad_clicks: 'Odd ad clicks',
+  circular_money: 'Two accounts paying each other', shared_device: 'Payer and creator on one device', earnings_spike: 'Sudden earnings', fake_engagement: 'Reactions from new accounts', ad_clicks: 'Odd ad clicks', coupon_abuse: 'One coupon, several accounts',
 };
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
 const SAY: Record<string, (v: never) => string> = {
@@ -11,6 +11,7 @@ const SAY: Record<string, (v: never) => string> = {
   earned24h: (v: number) => `${rs(v)} earned in 24 hours`, avgDaily30d: (v: number) => `usually ${rs(v)} a day`, accountAgeDays: (v: number) => `account is ${v} days old`,
   reactions: (v: number) => `${v} reactions`, fromNewAccounts: (v: number) => `${v} from new accounts`, authorId: (v: string) => `author ${v}`,
   clicks: (v: number) => `${v} ad clicks in a day`, campaigns: (v: number) => `clicked ${v} campaigns in a day`,
+  coupon: (v: string) => `code ${v}`, accountsOnDevice: (v: number) => `paid with by ${v} accounts on one device`,
 };
 export const evidence = (e: Record<string, unknown>): string =>
   Object.entries(e ?? {}).filter(([, v]) => v != null).map(([k, v]) => SAY[k] ? SAY[k](v as never) : `${k}: ${String(v)}`).join(' · ');
@@ -27,6 +28,7 @@ export const LIMITS: [string, string, Unit][] = [
   ['spikeMultiplier', 'Earnings: times the usual day', 'n'], ['spikeMin24h', '… and at least (₹)', 'rs'], ['newAccountDays', 'New account: days', 'n'], ['newAccountEarnings', 'New account: earnings in 24 hours (₹)', 'rs'],
   ['fakeEngagementWindowH', 'Reactions: hours looked at', 'n'], ['fakeEngagementMinReactions', 'Reactions: at least', 'n'], ['fakeEngagementNewShare', 'Reactions: share from new accounts (%)', 'pct'],
   ['adClicksMin', 'Ad clicks: at least, in a day', 'n'], ['adClicksNewShare', 'Ad clicks: share from new accounts (%)', 'pct'], ['adClicksPerPerson', 'Ad clicks: campaigns one person clicks in a day', 'n'],
+  ['couponAccounts', 'Coupons: accounts on one device that paid with the same code', 'n'],
 ];
 const K: Record<Unit, number> = { n: 1, rs: 100, pct: 0.01 };
 export const shown = (v: number, u: Unit) => String(Number((v / K[u]).toFixed(2)));
