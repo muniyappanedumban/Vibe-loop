@@ -42,7 +42,7 @@ export function actions(convs: C[], msgs: Record<string, M[] | undefined>, shown
   return out.sort((a, b) => b.at - a.at).slice(0, 50);
 }
 type F = Record<string, unknown> | null | undefined;
-export const briefOffered = (f: F) => f?.unreadBrief === true; export const actionsOffered = (f: F) => f?.actionInbox === true;
+export const briefOffered = (features: F) => features?.unreadBrief === true; export const actionsOffered = (features: F) => features?.actionInbox === true;
 /** One account's choices: both start off; `done` keeps the last 500 ids. */
 export type Mine = { brief: boolean; actions: boolean; done: string[] };
 export const NONE: Mine = { brief: false, actions: false, done: [] };
