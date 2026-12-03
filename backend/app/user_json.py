@@ -87,6 +87,7 @@ ANY = D()
 WHO = E("everyone", "friends", "nobody")
 
 SETTINGS = {
+    "travel": D({"off": L(S)}),   # R154: places and travel switches the person turned off
     "hush": D({"photoVisibility": WHO, "whoCanCall": WHO, "silenceUnknown": B, "typingVisible": B, "privateReactions": B, "allowUrgent": E("nobody", "friends"), "callDataSaver": B, "notif": F("messages", "groups", "calls", "moods", "previews", "senders", closed={"previews": False, "senders": False}), "defaultFadeSec": I(0, 10**9),
                "bubbleTheme": S, "fontSize": S, "enterToSend": B, "blinkUnseen": B, "autoDownload": F("wifi", "cellular"), "chatLock": B, "blockScreenshots": B},
               closed={"photoVisibility": "friends", "whoCanCall": "friends", "typingVisible": False, "blinkUnseen": True, "privateReactions": True, "allowUrgent": "nobody"}),
@@ -129,7 +130,7 @@ SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False, "aiEnabled": Fals
 SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deleteMovedAt", "deletedAt", "deletedBy", "guardianConsent", "privateChats"}, "social": set()}
 # privateChats (CAT10K M028 lock PIN / recovery / unlock hashes) is SERVER: never echoed in /me or settings answers, never in a data export; private_chats.py writes it.
 # OWN_ROUTE: written only by their validated, audited routes; the free-form writers drop them (not refuse: older builds echo everything back).
-OWN_ROUTE = {"settings": {"trustedDevices", "mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "privateChats", "digest", "gamesOff", "discovery", "passport", "aiEnabled"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
+OWN_ROUTE = {"settings": {"travel", "trustedDevices", "mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "privateChats", "digest", "gamesOff", "discovery", "passport", "aiEnabled"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
 CLIENT = {"settings": {"quietHours", "activity", "minPayout", "lang", "language", "showSettingsSearch"},
           "social": {"privacy", "reactionPack", "lessons", "reminders", "profileMood", "interests", "onboarding", "vibe", "vibeQuiz", "feedDial"}}
 

@@ -7,6 +7,7 @@ OWN = {t: cols.split() for t, cols in {
     "advertisers": "id owner_id business_name legal_name email phone category website address tax_id representative status at",
     "loop_battle_votes": "battle_id user_id choice at",
     "assets": "id owner_id title kind hue synthetic core_identity versions",
+    "travel_saves": "id user_id place area note budget month visited at",   # R154: the travel list
     "b10_countdowns": "id owner_id title event_at reminded at",
     "credit_entries": "id user_id delta reason ref at",
     "access_requests": "id user_id feature mode note status reason sent_at decided_at",   # R136
