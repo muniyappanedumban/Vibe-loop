@@ -27,11 +27,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from .config_resolver import BASE
 from .db import get_db
 from . import models as M
 from .security import audit, current_user
 from .perms import perm
 
+BASE["features"].setdefault("liveSupport", False)
 router = APIRouter()
 SUP = perm("support")
 SUPPORT_CATS = ("account", "login", "payment", "ads_billing", "technical", "privacy_help", "feature_request", "feedback")
@@ -90,12 +92,19 @@ def rating(t: M.Ticket) -> dict | None:
     r = next((h for h in reversed(t.history or []) if "rating" in h), None)
     return {"stars": r["rating"], "note": r.get("ratingNote", ""), "at": r["at"]} if r else None
 
+def live(db: Session, t: M.Ticket, department: str | None) -> bool:
+    """EM-06-025 live chat: an open ticket during support hours is a conversation that both sides see grow. features.liveSupport is OFF."""
+    from .help_center import availability
+    from .realtime import feature
+    return t.status in OPEN_STATES and feature(db, None, "liveSupport") is True and availability(db, department)["status"] in ("available", "limited")
+
 def view(db: Session, t: M.Ticket, staff: bool = False) -> dict:
     from .routes_speakup import ticket_json
     m = meta(db, t.id)
     out = {**ticket_json(db, t, staff), "module": m.get("module"), "subject": m.get("subject"), "department": m.get("department"),
            "rating": rating(t), "mergedInto": m.get("mergedInto"), "related": m.get("related", []), "possibleDuplicateOf": m.get("possibleDuplicateOf"),
-           "conversation": _thread(t, staff), "statusLabel": LABEL.get(t.status, t.status)}
+           "conversation": _thread(t, staff), "statusLabel": LABEL.get(t.status, t.status),
+           "live": not m.get("mergedInto") and live(db, t, m.get("department"))}
     if staff:
         from .routes_speakup import sla
         from .grievance_desk import assignee

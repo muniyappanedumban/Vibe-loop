@@ -2916,6 +2916,7 @@
  "app.screens.SupportTickets.e_g_can_t_upload_a_video": "e.g. Can't upload a video",
  "app.screens.SupportTickets.escalate_no_reply_after_48_h": "Escalate (no reply after 48 h)",
  "app.screens.SupportTickets.how_did_we_do": "How did we do?",
+ "app.screens.SupportTickets.live_now": "Support is here now. Stay on this page and the answers appear by themselves.",
  "app.screens.SupportTickets.merged_into_another_ticket_replies_conti": "Merged into another ticket — replies continue there.",
  "app.screens.SupportTickets.never_share_your_password_or_otp_our_tea": "Never share your password or OTP — our team will never ask for them. To report a person or a post, use Speak Up.",
  "app.screens.SupportTickets.not_fixed_reopen": "Not fixed? Reopen",
