@@ -284,6 +284,7 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     ident = b.email.strip().lower()[:200]
     from . import ato
     from .ratelimit import client_ip
+    if ident.startswith("@"): ident = "@" + bare_handle(ident)      # "@@riya" is the same account: one count for all spellings, here and in ato
     ip = client_ip(req); enforce("login", ident, ip=ip)
     if (why := ato.blocked(db, ident, ip)):   # EM-20-018: paused after distributed guessing / stuffing — same answer either way
         raise HTTPException(429, "Too many sign-in attempts — use a sign-in code instead, or try again later", headers={"Retry-After": str(ato.LOCK_MIN * 60)})

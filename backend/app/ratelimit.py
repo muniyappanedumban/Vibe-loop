@@ -86,7 +86,8 @@ LIMITS = {"otp_request": 5, "otp_verify": 10, "login": 10, "register": 5, "mfa_v
 # The same 15 minutes for one network address. Indian mobile networks put thousands of people behind one, so these only stop a flood;
 # guessing is stopped by the limit per account above, by the tries per code and by ato.py.
 NET_LIMITS = {"otp_request": 100, "otp_verify": 300, "login": 300, "refresh": 3000, "register": 100, "mfa_verify": 300, "export": 100, "appeal": 100,
-              "handle_check": 1000, "session_end": 1000}
+              "handle_check": 1000, "session_end": 1000,
+              "recovery": 20, "pow": 100, "password": 300}      # only per address: an own count each
 
 def _deny(retry: int):
     raise HTTPException(429, "Too many attempts — try again later", headers={"Retry-After": str(retry)})

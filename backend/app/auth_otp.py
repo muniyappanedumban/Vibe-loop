@@ -47,6 +47,13 @@ def detect(identifier: str) -> tuple[str, str]:
     if not p: raise HTTPException(400, "Enter a valid mobile number (10 digits) or email")
     return "phone", p
 
+def one_name(identifier: str) -> str:
+    """What is counted for a typed identifier: the same for every spelling of one number, address or @ID."""
+    from .v2common import bare_handle
+    try: kind, v = detect(identifier)
+    except HTTPException: return identifier.strip().lower()[:200]
+    return "@" + bare_handle(v) if kind == "handle" else v
+
 def mask_phone(p: str | None) -> str:
     if not p: return ""
     return f"{p[:3]} {p[3:5]}•••••{p[-3:]}" if p.startswith("+91") and len(p) == 13 else f"{p[:3]}•••••{p[-3:]}"
@@ -103,7 +110,8 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
     """Create (and deliver) a code. A new code supersedes older unused ones of the same user + purpose + channel."""
     from .routes_identity import otp_hash, OTP_TTL_MS
     from .config import DEMO_OTP
-    who = identifier.lower()[:200]; enforce("otp_request", who, ip=ip); enforce_daily("otp_send", who); enforce_daily("otp_send_sms" if channel == "sms" else "otp_send_email", ip=ip)
+    who = identifier.lower()[:200]; to = dict.fromkeys((who, target.lower()[:200]))      # the account, and the number or mail address it goes to
+    enforce("otp_request", *to, ip=ip); enforce_daily("otp_send", *to); enforce_daily("otp_send_sms" if channel == "sms" else "otp_send_email", ip=ip)
     code = f"{secrets.randbelow(10**6):06d}"
     if u:
         for old in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at == None,  # noqa: E711

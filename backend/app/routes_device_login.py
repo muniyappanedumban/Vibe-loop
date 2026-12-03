@@ -22,6 +22,7 @@ from .db import get_db
 from . import models as M
 from .security import current_sid, current_user, audit
 from .ratelimit import enforce, client_ip
+from .v2common import bare_handle
 
 router = APIRouter()
 CODE_TTL_MS = 60_000
@@ -85,7 +86,7 @@ class DeviceCodeIn(BaseModel):
 
 @router.post("/auth/device-code")
 def device_code_login(b: DeviceCodeIn, req: Request, db: Session = Depends(get_db)):
-    ip = client_ip(req); enforce("login", "devcode:" + b.handle.strip().lower(), ip=ip)
+    ip = client_ip(req); enforce("login", "devcode:" + bare_handle(b.handle), ip=ip)
     u = _user_by_handle(db, b.handle)
     if not u: raise HTTPException(400, BAD)
     if _bad_recent(db, u.id) >= MAX_BAD:
@@ -111,7 +112,7 @@ class ApproveReqIn(BaseModel): handle: str = Field(min_length=2, max_length=60)
 def approve_request(b: ApproveReqIn, req: Request, db: Session = Depends(get_db)):
     from .routes_identity import otp_hash
     from .routes_security import device_of
-    ip = client_ip(req); enforce("otp_request", "devapprove:" + b.handle.strip().lower(), ip=ip)
+    ip = client_ip(req); enforce("otp_request", "devapprove:" + bare_handle(b.handle), ip=ip)
     secret = secrets.token_urlsafe(24); u = _user_by_handle(db, b.handle)
     _, name = device_of(req)
     r = M.OtpRequest(user_id=u.id if u else None, identifier=b.handle.strip()[:200], ip=ip, expires_at=M.now_ms() + APPROVE_TTL_MS,

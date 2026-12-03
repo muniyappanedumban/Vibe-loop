@@ -170,7 +170,7 @@ class RecoveryIn(BaseModel):
 
 @router.post("/account-recovery")
 def recovery_request(b: RecoveryIn, req: Request, db: Session = Depends(get_db)):
-    enforce("appeal", ip="recovery:" + client_ip(req))
+    enforce("recovery", ip=client_ip(req))
     from .v2common import find_by_handle
     from .routes_speakup import new_code
     u = find_by_handle(db, b.handle)

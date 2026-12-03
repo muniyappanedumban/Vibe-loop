@@ -10,7 +10,7 @@ def refused(f) -> bool:
     try: f(); return False
     except HTTPException as e: assert e.status_code == 429 and int(e.headers["Retry-After"]) > 0; return True
 
-@pytest.mark.parametrize("bucket", sorted(RL.NET_LIMITS))
+@pytest.mark.parametrize("bucket", sorted(set(RL.NET_LIMITS) & set(RL.LIMITS)))
 def test_one_person_is_limited_as_before_and_others_on_the_address_are_not(bucket):
     n = RL.LIMITS[bucket]; assert RL.NET_LIMITS[bucket] >= 10 * n
     assert [refused(lambda: RL.enforce(bucket, "one", ip="203.0.113.5")) for _ in range(n + 1)] == [False] * n + [True]
@@ -28,7 +28,7 @@ def test_an_account_name_never_counts_as_an_address(monkeypatch):
 
 def test_ipv6_counts_by_its_64(monkeypatch):
     assert RL.net("2001:db8:1:2:aaaa::1") == RL.net("2001:db8:1:2::ffff") != RL.net("2001:db8:1:3::1")
-    assert RL.net("::ffff:203.0.113.5") == "203.0.113.5" == RL.net("203.0.113.5") and RL.net("pow:203.0.113.5") == "pow:203.0.113.5"
+    assert RL.net("::ffff:203.0.113.5") == "203.0.113.5" == RL.net("203.0.113.5")
 
 def test_sent_codes_a_day_sms_and_mail_apart(monkeypatch):
     monkeypatch.setitem(RL.NET_DAILY, "otp_send_sms", 1)
@@ -38,3 +38,27 @@ def test_sent_codes_a_day_sms_and_mail_apart(monkeypatch):
 def test_renewing_does_not_use_up_sign_ins():
     for i in range(400): RL.enforce("refresh", f"u{i}", ip="203.0.113.5")
     RL.enforce("login", "x", ip="203.0.113.5")
+
+def test_every_spelling_of_one_account_is_one_count(client):
+    """vibeloop5: the address's own limit is high now, so "@riya" and "@@riya" must not be two accounts."""
+    n = RL.LIMITS["login"]; got = [client.post("/auth/login", json={"email": "@" * (i + 1) + "riya", "password": "not-the-password"}).status_code for i in range(n + 1)]
+    assert got == [401] * n + [429]
+    n = RL.LIMITS["otp_request"]; got = [client.post("/auth/device-approve", json={"handle": "@" * i + "nobody_here"}).status_code for i in range(n + 1)]
+    assert got == [200] * n + [429]
+
+def test_one_number_is_one_count_however_it_is_typed():
+    from app.auth_otp import one_name
+    assert {one_name(x) for x in ("98765 43210", "+91 98765-43210", "09876543210", "9876543210")} == {"+919876543210"}
+    assert one_name("riya") == one_name("@Riya") == "@riya" and one_name("A@B.in ") == "a@b.in" and one_name("12") == "12"
+
+def test_a_number_gets_no_more_codes_through_several_sign_ups(client):
+    from app.auth_otp import issue
+    from app.db import SessionLocal
+    n = RL.LIMITS["otp_request"]
+    with SessionLocal() as db:
+        go = lambda i: issue(db, None, channel="sms", purpose="login", target="+919876500001", identifier=f"p{i}@example.com", ip="203.0.113.5")
+        assert [refused(lambda: go(i)) for i in range(n + 1)] == [False] * n + [True]
+
+def test_address_only_limits_count_ipv6_by_its_64():
+    for b in ("recovery", "pow", "password"):
+        assert [refused(lambda: RL.enforce(b, ip=f"2001:db8:1:2::{i + 1:x}")) for i in range(RL.NET_LIMITS[b] + 1)][-1]
