@@ -1,6 +1,7 @@
 // Vibe Reach owner spec (28 Nov) §05/§12 screens that reuse existing APIs — no new backend:
 //   Create hub (ad campaign / promote a post / app-install / lead form), Audiences (#313 saved audiences),
 //   OneForm lead forms + inbox (#269 /lead-forms: builder, web link placement, responses triage, CSV export).
+import { FormCounts, LeadStep, LeadTools } from './leadTools';
 import { formName } from './optional';
 import { useState } from 'react';
 import { api, download, rupees, when, type Advertiser } from './api';
@@ -8,7 +9,6 @@ import { Empty, Field, FormError, Gate, useAction, useLoad } from './ui';
 import { go } from './router';
 
 import { formState } from './formState';
-import { FormCounts, LeadStep, LeadTools } from './leadTools';
 
 export function CreateHub({ adv, forms }: { adv: Advertiser; forms: boolean }) {
   const tiles: [string, string, string][] = [
@@ -45,7 +45,7 @@ export function Audiences() {
 
 // ---------------- OneForm lead forms (#269) ----------------
 type Form = { id: string; name: string; purpose: string; template: string; version: number; fields: string[]; status: string; responses?: number; expiresAt?: number | null; targetCount?: number | null; refused?: string | null };
-type Resp = { id: string; version: number; source?: { kind: string } | string | null; answers: Record<string, string>; status: string; note?: string; at: number; billing?: { billed: boolean; amount: number; reason: string } };
+type Resp = { id: string; version: number; source?: { kind: string } | string | null; answers: Record<string, string>; status: string; at: number; billing?: { billed: boolean; amount: number; reason: string } };
 const TEMPLATES = ['custom', 'local_service', 'event_rsvp', 'community_interest', 'feedback', 'hiring', 'client_vendor', 'business_meeting', 'app_promotion'];
 const STD = ['name', 'phone', 'email', 'city', 'state', 'pin'];
 
