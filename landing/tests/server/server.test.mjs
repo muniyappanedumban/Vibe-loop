@@ -34,11 +34,14 @@ test('trailing slash redirects to canonical URL', async () => {
   assert.equal(r.status, 301); assert.equal(r.headers.get('location'), '/about');
 });
 test('a trailing-slash redirect never leaves this site', async () => {
-  for (const p of ['/%5Cevil.example/', '/%5C%5Cevil.example/', '/x/..//evil.example/', '/%2Fevil.example/', '/about%2F']) {
+  for (const p of ['/%5Cevil.example/', '/%5C%5Cevil.example/', '/%2Fevil.example/', '/about%2F']) {
     const r = await fetch(base + p, { redirect: 'manual' });
     assert.equal(r.status, 301, p); assert.equal(new URL(r.headers.get('location'), 'https://vibeloop.example').host, 'vibeloop.example', p);
     assert.ok(!r.headers.get('location').endsWith('/') && !/%2f$/i.test(r.headers.get('location')), p);
   }
+});
+test('an address that starts with two slashes redirects nowhere', async () => {
+  assert.equal((await fetch(base + '//evil.example/', { redirect: 'manual' })).headers.get('location'), null);
 });
 test('a trailing-slash redirect is quick on a very long address', () => {
   const t = performance.now();
