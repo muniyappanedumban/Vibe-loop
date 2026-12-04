@@ -89,6 +89,7 @@ export function Comments({ route, navigation }: any) {
   };
   const act = (fn: () => Promise<any>) => fn().then(() => load()).catch(e => show(e.message, 'err'));
   const roots = items.filter(c => !c.replyTo || !items.some(x => x.id === c.replyTo));
+  const newestId = roots.reduce<Cm | null>((a, c) => (!a || (c as any).at > (a as any).at ? c : a), null)?.id;   // R72: only the newest comment slots in
   const repliesOf = (id: string) => items.filter(c => c.replyTo === id);
   const byId = (id?: string | null) => items.find(x => x.id === id);
   // Threads nest three levels deep; deeper replies line up under the third level with a "replying to" label.
@@ -124,7 +125,7 @@ export function Comments({ route, navigation }: any) {
       <Header title={$t("app.screens.Micro.comments", "Comments")} sub={$t("app.screens.Micro.be_kind_comment_guard_is_on", "Be kind — Comment Guard is on")} />
       <EchoPanel postId={pid} isAuthor={isAuthor} show={show} />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{([['top', 'Top'], ['new', 'Newest'], ['old', 'Oldest']] as const).map(([k, l]) => <Chip key={k} label={l} active={sort === k} onPress={() => { setSort(k); reload(k); }} />)}</View>
-      <Mo motionKey="glow.r72_glow_feed_comment_posted_slot" trigger={items.length}>{roots.map(c => tree(c, 0))}</Mo>
+      {roots.map(c => c.id === newestId ? <Mo key="newest-slot" motionKey="glow.r72_glow_feed_comment_posted_slot" trigger={newestId}>{tree(c, 0)}</Mo> : tree(c, 0))}
       {cursor ? <Btn small kind="ghost" title={$t("app.screens.Micro.load_more", "Load more")} onPress={() => load(true)} /> : null}
       {waiting ? <Row icon="chat" title={$t("app.screens.Micro.to_review", "Comments to review")} sub={String(waiting)} onPress={() => navigation.navigate('HeldComments')} /> : null}
       {!items.length || phase !== 'ok' ? <LoadState offline={phase === 'offline'} loading={phase === 'loading' && !items.length} err={phase === 'err' ? loadErr : null} onRetry={() => reload()} empty={!items.length ? 'No comments yet — start it.' : null} /> : null}

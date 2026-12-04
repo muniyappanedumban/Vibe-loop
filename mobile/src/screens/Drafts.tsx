@@ -25,7 +25,7 @@ export function Drafts({ navigation }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Drafts.drafts", "Drafts")} sub={d ? `${d.items.length} of ${d.max} · synced across your devices` : 'Loading…'} />
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
-      <Mo motionKey="glow.r72_create_make_draft_delete_fold" trigger={d?.items.length}>{d?.items.map(x => (
+      {/* R72: useLeave('glow.r72_create_make_draft_delete_fold') (vl4-r72) when joined: the fold goes on the row that leaves, not the list */}{d?.items.map(x => (
         <Mo key={x.id} motionKey="glow.r72_create_make_draft_resume_zoom" trigger={opened === x.id}><Card holds onPress={() => { setOpened(x.id); navigation.navigate('NewPost', { draftId: x.id, mode: x.kind }); }} style={{ marginBottom: S.md, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}><Tag label={KIND[x.kind] ?? x.kind} />{x.body?.pollQ ? <Tag label={$t("app.screens.Drafts.poll", "POLL")} color={C.ink} bg={C.line} /> : null}</View>
@@ -33,7 +33,7 @@ export function Drafts({ navigation }: any) {
             <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Drafts.edited", "Edited")} {ago(x.updatedAt)}{x.device ? ` · on ${x.device}` : ''}</Text>
           </View>
           <Pressable onPress={() => deleteDraft(x.id).then(() => { show('Draft deleted'); load(); }).catch(e => show(e.message, 'err'))} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.screens.Drafts.delete_draft", "Delete draft")}><Icon name="trash" size={20} color={C.inkSoft} /></Pressable>
-        </Card></Mo>))}</Mo>
+        </Card></Mo>))}
       {d && !d.items.length ? <Card style={{ alignItems: 'center', gap: 8 }}><Icon name="archive" size={28} color={C.inkSoft} /><Text style={T.h3}>{$t("app.screens.Drafts.no_drafts", "No drafts")}</Text><Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Drafts.start_writing_in_make_it_saves_here_auto", "Start writing in Make — it saves here automatically.")}</Text></Card> : null}
     </Screen>{toast}</View>
   );
