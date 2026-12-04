@@ -32,7 +32,7 @@ const seen = new Map<string, string>();      // this session only, in memory: a 
 onLeave(() => { seen.clear(); useChatTranslate.setState({ convId: null, target: null, locked: false, since: 0 }); });      // a shared phone: the next account sees none of these
 
 export function MsgTranslate({ msgId, text, at }: { msgId: string; text: string; at?: number }) {
-  const on = useConfig(s => s.cfg.features?.translation === true); const lang = useShownLang(); const { target: chosen, locked, since } = useChatTranslate(); const auto = chosen && (at ?? 0) >= since ? chosen : null;      // only what arrives after the choice: scrolling up never spends the day's translations
+  const on = useConfig(s => s.cfg.features?.translation === true); const lang = useShownLang(); const { target: chosen, locked, since } = useChatTranslate(); const auto = chosen && (at ?? 0) >= since - 300_000 ? chosen : null;      // 5 minutes: the phone's clock may run ahead of the server's      // only what arrives after the choice: scrolling up never spends the day's translations
   const target = chosen || (TR_LANGS.includes(lang) ? lang : 'en'); const key = `${msgId}:${target}`;
   const [out, setOut] = useState<string | null>(seen.get(key) ?? null); const [show, setShow] = useState(!!auto && seen.has(key)); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const run = () => { setBusy(true); setErr(null); call<any>('POST', `/messages/${msgId}/translate`, { target })
