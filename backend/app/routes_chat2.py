@@ -69,3 +69,29 @@ def conv_media(cid: str, kind: Literal["media", "files", "links"] = "media", bef
         out.append(item)
     # the cursor is the last row looked at, shown or not; nextId is for apps that page by (at, id)
     return {"items": out, "next": rows[-1].at if more else None, "nextId": rows[-1].id if more else None}
+
+
+# R164 (owner, 4 Dec): "Message yourself" / saved messages. A Hush chat with one member, the person; features.selfChat, OFF (admin, and per person,
+# place, account type and plan through the usual config targeting). One per person (pair_key "<id>|<id>"). Nobody else is in it, so nothing is
+# announced, pushed or counted unread. Switched off: what is in it stays readable and can be deleted or exported; nothing new is written into it.
+from .config_resolver import BASE  # noqa: E402
+from .feature_registry import META  # noqa: E402
+BASE["features"].setdefault("selfChat", False); META["selfChat"] = ("hush", "vibeloop2", "normal", [])
+SELF_TITLE = "Message yourself"
+
+
+def is_self(c: M.Conv) -> bool: return not c.group and list(dict.fromkeys(c.members or [])) == list(c.members or []) and len(c.members or []) == 1
+
+
+@router.post("/conv/self")
+def self_chat(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import section_on; section_on(db, u, "selfChat")
+    from .routes_chat import conv_json, pair_key
+    from sqlalchemy.exc import IntegrityError
+    k = pair_key(u.id, u.id)
+    if c := db.scalar(select(M.Conv).where(M.Conv.pair_key == k)): return conv_json(db, c, u)
+    c = M.Conv(title=SELF_TITLE, group=False, members=[u.id], created_by=u.id, state={u.id: {}}, pair_key=k, module="hush")
+    try:
+        with db.begin_nested(): db.add(c); db.flush()
+    except IntegrityError: c = db.scalar(select(M.Conv).where(M.Conv.pair_key == k))      # two taps at once: one chat
+    db.commit(); return conv_json(db, c, u)

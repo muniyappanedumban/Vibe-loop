@@ -440,6 +440,9 @@ def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = ""):
         if (wait := slow_wait(db, c, u.id)): raise HTTPException(429, {"code": "slow_mode", "message": f"Slow mode is on — you can post again in {wait} s", "retryAfterSec": wait})
     others = [i for i in c.members if i != u.id]
     if not c.group and others: one_to_one_ok(db, u, others[0])
+    if not c.group and not others:      # R164 "Message yourself": written into only while its switch is on
+        from .realtime import feature
+        if not feature(db, u, "selfChat"): raise HTTPException(403, "Message yourself is switched off")
     if any((c.state or {}).get(i, {}).get("request") for i in others):
         sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id, M.ChatMsg.id != but))
         if sent >= 1: raise HTTPException(409, "Wait until they accept your message request")

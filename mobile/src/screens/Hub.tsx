@@ -262,6 +262,7 @@ function CreatorProfileShown({ navigation, route }: any) {
         {srv?.locked ? <Text style={T.small}>{$t("app.screens.Hub.this_profile_is_private_follow_to_see_th", "This profile is private — follow to see their Drops.")}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{posts.map((p, gi) => <Rise motionKey="glow.grid_load" index={gi} key={p.id} style={{ width: dropWidth(srv?.user?.theme, gi, '32%') as any }}>{p.pinned ? <Drop motionKey="glow.pinned_post" style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}><View accessible accessibilityLabel={$t("app.screens.Hub.pinned", "Pinned")}><Icon name="pin" size={16} color={C.ink} /></View></Drop> : null}<Pressable accessibilityRole="button" accessibilityLabel={pictureLabel(p as any, creator(p.by, p.authors).name)} style={{ width: '100%' }} onPress={() => openDrop(p)}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={dropHeight(srv?.user?.theme, gi, 130)} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable></Rise>)}</View>
       </CollapsibleSection>
+      <TaggedShelf id={id} navigation={navigation} />
       <ShopShelf creatorId={id} navigation={navigation} />
       {!srv?.locked ? <PassportRow id={id} navigation={navigation} /> : null}
       {online() && !srv?.locked ? <MembersJoinCard creatorId={id} show={show} /> : null}
@@ -439,6 +440,22 @@ function ShopShelf({ creatorId, navigation }: { creatorId: string; navigation: a
             {p.owned ? <Tag label={$t("app.screens.Hub.yours", "YOURS")} /> : null}{p.demo ? <Tag label={$t("app.screens.Hub.demo", "DEMO")} /> : null}
           </Card></Pressable>)}
       </ScrollView>
+    </CollapsibleSection>
+  );
+}
+
+
+/** R163 "Tagged" (features.taggedTab, OFF): Drops by others that name this person as an accepted collaborator. The server applies every visibility rule. */
+function TaggedShelf({ id, navigation }: { id: string; navigation: any }) {
+  const on = useConfig(s => (s.cfg.features as any).taggedTab === true); const [items, setItems] = useState<any[]>([]);
+  useEffect(() => { if (on && online() && id) call<any>('GET', `/users/${id}/tagged`).then(r => setItems(r.items ?? [])).catch(() => setItems([])); }, [on, id]);
+  if (!on || !items.length) return null;
+  return (
+    <CollapsibleSection screen="CreatorProfile" id="tagged" index={1} title={`${$t("app.screens.Hub.tagged", "Tagged")} · ${items.length}`}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {items.map(p => <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={p.text || $t("app.screens.Hub.tagged_drop", "Tagged Drop")} onPress={() => navigation.navigate('PostDetail', { id: p.id })} style={{ width: '32%', aspectRatio: 1, borderRadius: 10, backgroundColor: `hsl(${p.hue ?? 200}, 60%, 85%)`, padding: 6, justifyContent: 'flex-end' }}>
+          <Text style={T.small} numberOfLines={3}>{p.text}</Text></Pressable>)}
+      </View>
     </CollapsibleSection>
   );
 }

@@ -76,7 +76,7 @@ def has_mobile(db: Session, u: M.User) -> bool: return bool(u.phone_verified) or
 
 def provable(db: Session, u: M.User) -> bool:
     """Can it show on a new phone who it is? Otherwise a group would lock it out there."""
-    from .routes_security import mfa_on
+    from .routes_security import authenticator_on as mfa_on      # the authenticator only: a fixed PIN never stands in for the email proof (vibeloop5)
     from .signup_proof import says_proved
     return mfa_on(db, u) or (bool(u.email) and says_proved(db, u))
 
@@ -273,7 +273,7 @@ class AskIn(BaseModel): ticket: str = Field(min_length=20, max_length=400); acco
 def ask_proof(b: AskIn, req: Request, db: Session = Depends(get_db)):
     """The same answer for an account of this number, of another one, and for none."""
     from .auth_otp import issue
-    from .routes_security import mfa_on
+    from .routes_security import authenticator_on as mfa_on      # the authenticator only: a fixed PIN never stands in for the email proof (vibeloop5)
     from .signup_proof import says_proved
     f, v, group = _ticket(db, b.ticket, req, "asks"); v["exp"] = max(v["exp"], M.now_ms() + MAIL_MS); _put(db, TICKET, f.id, v); db.commit()      # a mail takes longer than an SMS
     u = _typed(group, b.account); out = {}
@@ -295,7 +295,7 @@ def prove(b: ProveIn, req: Request, db: Session = Depends(get_db)):
     _hold(db, fid, u.id); t = _row(db, TICKET, fid)                                  # people before code rows; somebody else may have used the ticket meanwhile
     if not t or not hmac.compare_digest(t["h"], _h(_parts(b.ticket)[1])): db.rollback(); raise bad
     try:
-        if RS.mfa_on(db, u):                                                         # asked first: without it the next line would be a session
+        if RS.authenticator_on(db, u):                                                         # asked first: without it the next line would be a session
             t = RS.sign_in_or_challenge(db, u, req, "phone code", proved=True).get("mfaTicket")
             if not t: raise bad
             out = RS.mfa_verify(RS.MfaIn(ticket=t, code=b.code), req, db); _drop(db, TICKET, fid); db.commit(); return {**out, "accounts": [a for a in out["accounts"] if a["id"] == out["user"]["id"]]}

@@ -23,6 +23,7 @@ from sqlalchemy import select, func, text as sql
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .v2common import publish_as
 from .models import now_ms
 from .models_group_calls import GroupCall
 from .security import current_user
@@ -124,7 +125,7 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         c = GroupCall(conv_id=conv.id, started_by=u.id, media=media, participants=[{"id": u.id, "joinedAt": now_ms(), "leftAt": None}])
         db.add(c); db.commit()
         others = _seen_by(db, u.id, list(conv.members))   # nobody is rung (or pushed) by someone they blocked, or who blocked them
-        publish(others, {"type": "call.group.ring", "callId": c.id, "convId": conv.id, "title": conv.title or "Group", "from": user_json(u), "media": media})
+        publish_as(publish, others, {"type": "call.group.ring", "callId": c.id, "convId": conv.id, "title": conv.title or "Group", "from": user_json(u), "media": media}, "from", u)
         from . import push
         for m in others:
             if not hub.online(m):
@@ -143,7 +144,7 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
             ps = [dict(p) for p in (c.participants or []) if p["id"] != u.id or p.get("leftAt")]
             ps.append({"id": u.id, "joinedAt": now_ms(), "leftAt": None}); c.participants = ps
         db.commit()
-        publish(_seen_by(db, u.id, ids), {"type": "call.group.joined", "callId": c.id, "user": user_json(u)})
+        publish_as(publish, _seen_by(db, u.id, ids), {"type": "call.group.joined", "callId": c.id, "user": user_json(u)}, "user", u)
         from .group_call_rooms import after_join  # #298: past 6 people → everyone moves to the SFU
         after_join(db, c, u, sorted(set(ids) | {u.id}))
         return {"type": "call.group.state", **_state(db, c, u.id)}
@@ -166,7 +167,7 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         text = str(msg.get("text", "")).strip()[:300]
         if not text: return err("bad_request", "text required", t)
         if u.id not in ids: return err("bad_state", "Join the call first", t)
-        db.commit(); publish(_seen_by(db, u.id, ids), {"type": "call.group.chat", "callId": c.id, "from": user_json(u), "text": text, "at": now_ms()})
+        db.commit(); publish_as(publish, _seen_by(db, u.id, ids), {"type": "call.group.chat", "callId": c.id, "from": user_json(u), "text": text, "at": now_ms()}, "from", u)
         return {"type": "call.group.chat.sent", "callId": c.id, "text": text}
     if t == "call.group.leave":
         _set(c, u.id, leftAt=now_ms()); ended = _end_if_empty(db, c); db.commit()
