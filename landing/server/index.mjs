@@ -133,6 +133,26 @@ async function csp(cfg) {
   ].join('; '));
 }
 
+// R160: pages staff hid in admin Websites (site_look hidePages, landing only). The built files still exist, so the server answers 404 for them and leaves
+// them out of sitemap.xml, as the app does: search engines drop them. Asked from the API at most once a minute; no API, or it fails: the last answer stays.
+export const HIDEABLE = ['features', 'products', 'creators', 'business', 'advertisers', 'about'];
+let hidden = { at: 0, pages: [] };
+export async function hiddenPages(cfg, now = Date.now()) {
+  if (!cfg.apiOrigin || now - hidden.at < 60_000) return hidden.pages;
+  hidden.at = now;
+  try {
+    const r = await fetch(`${cfg.apiOrigin}/web-properties`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(3000) });
+    const j = r.ok ? await r.json() : null; const l = Array.isArray(j) ? j.find(x => x?.key === 'landing')?.look : null;
+    if (r.ok) hidden.pages = (Array.isArray(l?.hidePages) ? l.hidePages : []).filter(x => typeof x === 'string' && HIDEABLE.includes(x));
+  } catch { /* the last answer stays */ }
+  return hidden.pages;
+}
+export const _resetHidden = () => { hidden = { at: 0, pages: [] }; };
+/** The page a path belongs to ("/features/hush" → "features"). */
+const pageOf = rel => rel.replace(/^[/\\]+/, '').split(/[/\\]/)[0];
+/** sitemap.xml without the hidden pages' entries. */
+export const sitemapWithout = (xml, pages) => !pages.length ? xml : xml.split('\n').filter(line => !pages.some(p => new RegExp(`<loc>[^<]*/${p}(/[^<]*)?</loc>`).test(line))).join('\n');
+
 const fileCache = new Map();
 async function loadFile(path) {
   const s = await stat(path).catch(() => null);
@@ -169,8 +189,13 @@ async function serveStatic(req, res, cfg) {
   if (rel.length > 1 && rel.endsWith('/')) {      // the address as it was sent, behind exactly one slash: "/%5Cevil.example/" must never become "/\\evil.example", which a browser reads as another site
     res.writeHead(301, { Location: oneSlash(url.pathname) + url.search }); return res.end();
   }
-  let file = await loadFile(abs) || await loadFile(join(abs, 'index.html'));
+  const hide = await hiddenPages(cfg);
+  let file = hide.includes(pageOf(rel)) ? null : await loadFile(abs) || await loadFile(join(abs, 'index.html'));
   let status = 200;
+  if (file && rel === '/sitemap.xml' && hide.length) {      // a fresh body: the cached file and its compressed copies stay as built
+    const body = Buffer.from(sitemapWithout(file.body.toString('utf8'), hide));
+    file = { body, type: file.type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
+  }
   if (!file) { file = await loadFile(join(cfg.dist, '404.html')); status = 404; }
   if (!file) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
   const immutable = rel.startsWith('/assets/');
