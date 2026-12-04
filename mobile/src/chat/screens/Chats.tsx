@@ -593,7 +593,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
     : parseSticker(msg.text) ? <ToneMoji id={parseSticker(msg.text)!.id} size={84} />
     : parseCustom(said) ? <StickerView s={parseCustom(said)!} />
     : parseToken(msg.text) ? <><TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />{dateOf(msg.text) ? <AddToPlans msg={msg} {...dateOf(msg.text)!} /> : null}</>
-    : !me && msg.kind === 'text' ? <View><RichText text={msg.text} me={me} onMention={onId} scale={fs} /><MsgTranslate msgId={msg.id} text={msg.text} /></View>
+    : !me && msg.kind === 'text' ? <View><RichText text={msg.text} me={me} onMention={onId} scale={fs} /><MsgTranslate msgId={msg.id} text={msg.text} at={msg.at} /></View>
     : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
   const ownControls = hasOwnControls(msg, pressableWords(said)) || !!parseToken(said);
   const reacts = msg.reactions.reduce<Record<number, number>>((a, r) => ((a[r.moji] = (a[r.moji] || 0) + 1), a), {});
@@ -867,18 +867,19 @@ export const ChatSearch = withVault('ChatSearch', ChatSearchScreen);
 
 /** "Translate this chat" (owner, 4 Dec): one person's own choice; the others aren't told. Our own model, nothing kept. */
 const LANG_NAMES: Record<string, string> = { en: 'English', as: 'Assamese', bn: 'Bengali', brx: 'Bodo', doi: 'Dogri', gu: 'Gujarati', hi: 'Hindi', kn: 'Kannada', ks: 'Kashmiri', kok: 'Konkani', mai: 'Maithili', ml: 'Malayalam', mni: 'Manipuri', mr: 'Marathi', ne: 'Nepali', or: 'Odia', pa: 'Punjabi', sa: 'Sanskrit', sat: 'Santali', sd: 'Sindhi', ta: 'Tamil', te: 'Telugu', ur: 'Urdu' };
+const langName = (l: string) => $t(`app.lang.${l}`, LANG_NAMES[l] ?? l);
 function TranslateChat({ convId, locked }: { convId: string; locked: boolean }) {
   const on = useFeature('translation'); const lang = useShownLang(); const setTr8 = useChatTranslate(s => s.set);
   const [st, setSt] = useState<{ auto: boolean; target: string | null; available?: boolean } | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (on && !locked) call<any>('GET', `/conv/${encodeURIComponent(convId)}/translate`).then(setSt).catch(e => setErr(e.message)); }, [on, locked, convId]);
   if (!on) return null;
-  if (locked) return <Text style={[ct.small, { marginVertical: S.sm }]}>Translation is never used in a locked chat.</Text>;
+  if (locked) return <Text style={[ct.small, { marginVertical: S.sm }]}>{$t('app.chat.screens.Chats.translate_never_locked', 'Translation is never used in a locked chat.')}</Text>;
   const put = (auto: boolean, target: string | null) => call<any>('PUT', `/conv/${encodeURIComponent(convId)}/translate`, { auto, target })
     .then(r => { setSt({ ...st, ...r }); setErr(null); setTr8({ convId, target: r.auto ? r.target : null, locked: false }); }).catch(e => setErr(e.message));
   const target = st?.target || (TR_LANGS.includes(lang) ? lang : 'en');
   return <View>
-    <CRow icon="spark" title="Translate this chat" sub={st?.available === false ? 'Translation isn\'t set up yet' : st?.auto ? `Into ${LANG_NAMES[target] ?? target} · only you see this` : 'Off · only you see this'}
-      right={<CToggle value={!!st?.auto} onChange={v => put(v, v ? target : null)} label="Translate this chat" />} />
-    {st?.auto ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: 6 }}>{TR_LANGS.map(l => <CChip key={l} label={LANG_NAMES[l] ?? l} active={l === target} onPress={() => put(true, l)} />)}</View> : null}
+    <CRow icon="spark" title={$t('app.chat.screens.Chats.translate_this_chat', 'Translate this chat')} sub={st?.available === false ? $t('app.chat.screens.Chats.translate_not_set_up', 'Translation isn\'t set up yet') : st?.auto ? `${$t('app.chat.screens.Chats.translate_into', 'New messages into')} ${langName(target)} · ${$t('app.chat.screens.Chats.translate_counts', 'counts toward your daily translations · only you see this')}` : $t('app.chat.screens.Chats.translate_off', 'Off · only you see this')}
+      right={<CToggle value={!!st?.auto} onChange={v => put(v, v ? target : null)} label={$t('app.chat.screens.Chats.translate_this_chat', 'Translate this chat')} />} />
+    {st?.auto ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: 6 }}>{TR_LANGS.map(l => <CChip key={l} label={langName(l)} active={l === target} onPress={() => put(true, l)} />)}</View> : null}
     {err ? <Text style={ct.small}>{err}</Text> : null}</View>;
 }

@@ -7,7 +7,8 @@ import { Text, Pressable, Linking, View } from 'react-native';
 import { CC } from './theme';
 import { confirm } from '../lib/dialog';
 import { call, useSession } from '../lib/api';
-import { useConfig, useShownLang } from '../lib/config';
+import { useConfig, useShownLang, t as $t } from '../lib/config';
+import { onLeave } from '../lib/accountScope';
 
 const tone = (me: boolean) => (me ? 'rgba(255,255,255,.85)' : CC.teal);
 
@@ -25,20 +26,22 @@ export function VoiceTranscript({ msgId, me }: { msgId: string; me: boolean }) {
 /** 087 (owner, 4 Dec): translate one incoming message in place, by VibeLoop's own model; "Show original" is one tap away. Never for a chat
  *  locked with the PIN, an encrypted or a view-once message (the server refuses them too). A chat set to translate does it by itself. */
 export const TR_LANGS = ['en', 'as', 'bn', 'brx', 'doi', 'gu', 'hi', 'kn', 'ks', 'kok', 'mai', 'ml', 'mni', 'mr', 'ne', 'or', 'pa', 'sa', 'sat', 'sd', 'ta', 'te', 'ur'];
-export const useChatTranslate = create<{ convId: string | null; target: string | null; locked: boolean; set: (v: { convId: string | null; target: string | null; locked: boolean }) => void }>(set => ({ convId: null, target: null, locked: false, set: v => set(v) }));
+type TrState = { convId: string | null; target: string | null; locked: boolean; since: number };
+export const useChatTranslate = create<TrState & { set: (v: Omit<TrState, 'since'>) => void }>(set => ({ convId: null, target: null, locked: false, since: 0, set: v => set({ ...v, since: Date.now() }) }));
 const seen = new Map<string, string>();      // this session only, in memory: a translation is never written to the phone either
+onLeave(() => { seen.clear(); useChatTranslate.setState({ convId: null, target: null, locked: false, since: 0 }); });      // a shared phone: the next account sees none of these
 
-export function MsgTranslate({ msgId, text }: { msgId: string; text: string }) {
-  const on = useConfig(s => s.cfg.features?.translation === true); const lang = useShownLang(); const { target: auto, locked } = useChatTranslate();
-  const target = auto || (TR_LANGS.includes(lang) ? lang : 'en'); const key = `${msgId}:${target}`;
+export function MsgTranslate({ msgId, text, at }: { msgId: string; text: string; at?: number }) {
+  const on = useConfig(s => s.cfg.features?.translation === true); const lang = useShownLang(); const { target: chosen, locked, since } = useChatTranslate(); const auto = chosen && (at ?? 0) >= since ? chosen : null;      // only what arrives after the choice: scrolling up never spends the day's translations
+  const target = chosen || (TR_LANGS.includes(lang) ? lang : 'en'); const key = `${msgId}:${target}`;
   const [out, setOut] = useState<string | null>(seen.get(key) ?? null); const [show, setShow] = useState(!!auto && seen.has(key)); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const run = () => { setBusy(true); setErr(null); call<any>('POST', `/messages/${msgId}/translate`, { target })
     .then(r => { seen.set(key, r.text); setOut(r.text); setShow(true); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   useEffect(() => { if (on && auto && !locked && !out && !busy && text?.trim()) run(); }, [on, auto, locked]);      // eslint-disable-line react-hooks/exhaustive-deps
   if (!on || locked || !msgId || !text?.trim() || text.length > 5000) return null;
   return <View>
-    {show && out ? <Mo motionKey="hush.r72_hush_messages_translate_bubble_swap" trigger={show}><View style={{ marginTop: 4 }}><Text style={{ color: CC.ink }}>{out}</Text><Text style={{ fontSize: 10, color: CC.inkSoft }}>Machine translation · may be wrong</Text></View></Mo> : null}
-    <Pressable onPress={() => out ? setShow(!show) : run()} disabled={busy} hitSlop={8} accessibilityRole="button"><Text style={{ fontSize: 11, fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? 'Translating…' : show ? 'Show original' : 'Translate'}</Text></Pressable>
+    {show && out ? <Mo motionKey="hush.r72_hush_messages_translate_bubble_swap" trigger={show}><View style={{ marginTop: 4 }}><Text style={{ color: CC.ink }}>{out}</Text><Text style={{ fontSize: 10, color: CC.inkSoft }}>{$t('app.chat.MsgExtras.machine_translation', 'Machine translation · may be wrong')}</Text></View></Mo> : null}
+    <Pressable onPress={() => out ? setShow(!show) : run()} disabled={busy} hitSlop={8} accessibilityRole="button"><Text style={{ fontSize: 11, fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? $t('app.chat.MsgExtras.translating', 'Translating…') : show ? $t('app.chat.MsgExtras.show_original', 'Show original') : $t('app.chat.MsgExtras.translate', 'Translate')}</Text></Pressable>
     {err ? <Text style={{ fontSize: 10, color: CC.inkSoft }}>{err}</Text> : null}</View>;
 }
 
