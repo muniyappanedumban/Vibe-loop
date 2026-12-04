@@ -41,6 +41,7 @@ def put_key(b: KeyIn, u: M.User = Depends(current_user), sid: str | None = Depen
         mx = int(setting(db, "limits.maxDevices", u) or MAX_DEVICES)   # R96: admin value (default 5)
         if not make_room(db, u.id, mx): raise HTTPException(409, f"At most {mx} devices — remove one first")
         db.add(M.DeviceKey(user_id=u.id, device_id=dev, public_key=b.publicKey))
+    db.flush(); from .e2ee_devices import keep_root; keep_root(db, u.id)      # R164: the first device is written down as the root while the device check is on
     db.commit(); return {"ok": True, "deviceId": dev}
 
 @router.delete("/keys/{device_id}")
@@ -56,7 +57,10 @@ def get_keys(uid: str, u: M.User = Depends(current_user), db: Session = Depends(
     if gone_for(u, t):      # a chat partner needs them; a stranger doesn't
         from .v2common import are_friends
         if not are_friends(db, u.id, t.id) and db.scalar(select(M.Conv.id).where(M.has_member(M.Conv.members, u.id), M.has_member(M.Conv.members, t.id)).limit(1)) is None: raise HTTPException(404, "Unknown user")
-    return [{"deviceId": k.device_id, "publicKey": k.public_key, "at": k.at} for k in db.scalars(select(M.DeviceKey).where(M.DeviceKey.user_id == t.id).order_by(M.DeviceKey.at.desc()))]
+    from . import e2ee_devices as ED
+    extra = ED.key_rows(db, t.id) if ED.on(db) else {}      # R164: each device's signing key and whether it is confirmed
+    return [{"deviceId": k.device_id, "publicKey": k.public_key, "at": k.at, **({"signKey": extra.get(k.device_id, {}).get("signKey"), "trusted": extra.get(k.device_id, {}).get("trusted", False)} if extra or ED.on(db) else {})}
+            for k in db.scalars(select(M.DeviceKey).where(M.DeviceKey.user_id == t.id).order_by(M.DeviceKey.at.desc()))]
 
 @router.get("/admin/e2ee")
 def admin_e2ee(a: M.User = Depends(perm("security")), db: Session = Depends(get_db)):

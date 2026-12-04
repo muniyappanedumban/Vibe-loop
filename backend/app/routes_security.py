@@ -121,7 +121,12 @@ def pin_ok(db: Session, u: M.User, code: str) -> bool:
     code = (code or "").strip()
     if not (pin_on(db, u) and code.isdigit() and len(code) == 6): return False
     from .security import verify_password
-    return verify_password(code, u.settings["totpPin"])
+    return verify_password(_peppered(code), u.settings["totpPin"])
+
+def _peppered(pin: str) -> str:
+    """Six digits are a million tries: a copy of the database alone mustn't be enough to find them, so the hash is over a keyed MAC (vibeloop2 bg)."""
+    from .hmac_keys import mac
+    return mac("two-step-pin", pin.encode())
 
 # ---------- sessions & events ----------
 def event(db: Session, u: M.User, kind: str, detail: str = "", ip: str = ""):
@@ -379,8 +384,10 @@ def pin_set(b: PinIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     _pw(db, u, req, b.password)
     from .private_account import fresh_settings; fresh_settings(db, u)
     from .security import hash_password
-    u.settings = {**(u.settings or {}), "totpPin": hash_password(b.pin)}; event(db, u, "two_step_pin_on", "", client_ip(req)); db.commit()
-    return {"available": True, "on": True}
+    u.settings = {**(u.settings or {}), "totpPin": hash_password(_peppered(b.pin))}; event(db, u, "two_step_pin_on", "", client_ip(req))
+    codes = new_recovery_codes(db, u) if not db.scalar(select(func.count()).select_from(M.RecoveryCode).where(M.RecoveryCode.user_id == u.id, M.RecoveryCode.used_at == None)) else None  # noqa: E711
+    db.commit()      # recovery codes: a forgotten PIN isn't a locked account (check_second_factor takes them on the same ticket); shown once
+    return {"available": True, "on": True, **({"recoveryCodes": codes} if codes else {})}
 
 @router.delete("/me/two-step-pin")
 def pin_off(b: PinOffIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

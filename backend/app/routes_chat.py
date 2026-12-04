@@ -570,7 +570,8 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         if not feature(db, u, "e2ee"): raise HTTPException(403, "Not enabled")
         if kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Encrypted messages carry only enc (kind text)")
         if c.group: raise HTTPException(409, "Group chats can't be encrypted yet")
-        check_boxes(c.members, u.id, e2ee_ready(db, set(c.members)), b.enc)
+        from .e2ee_devices import on as _device_check
+        check_boxes(c.members, u.id, e2ee_ready(db, set(c.members)), b.enc, strict=_device_check(db))
         enc = b.enc.model_dump(exclude_none=True); extra_kw["enc"] = enc
         if b.encFiles: enc["files"] = sealed_files(db, u, c.id, b.encFiles)
     elif b.encFiles: raise HTTPException(400, "Encrypted files travel only in an encrypted message")

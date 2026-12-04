@@ -16,6 +16,7 @@ import { useConfig } from '../lib/config';
 import { ago } from '../lib/util';
 import { useAppPin } from '../lib/appPin';
 import { usePhoneAccounts } from '../lib/phoneKeys';
+import { confirmDevice, myDevices, MyDevice } from '../chat/e2ee';
 
 type Sec = { twoFactor?: boolean; newDeviceAlerts?: boolean; sessionList?: boolean };
 const useSec = (): Sec => useConfig(s => (s.cfg as any).security) ?? { twoFactor: true, newDeviceAlerts: true, sessionList: true };
@@ -161,9 +162,33 @@ export function Devices({ navigation }: any) {
           {d.items.filter(s => !s.current).length ? <Btn kind="danger" title={$t("app.screens.Security.sign_out_all_other_devices", "Sign out all other devices")} disabled={busy} onPress={others} style={{ marginTop: S.md }} /> : null}
           <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Security.don_t_recognise_a_device_sign_it_out_the", "Don't recognise a device? Sign it out, then turn on two-factor sign-in.")}</Text>
         </>)}
+        <DeviceCheck />
       </Screen>
       {toast}
     </View>
+  );
+}
+
+/** R164 (features.e2eeDeviceCheck, OFF): a new device reads encrypted chats only once one of yours that is already confirmed says it is yours.
+ *  Compare the code on both screens first: it is that device's own key. */
+function DeviceCheck() {
+  const on = useConfig(s => (s.cfg.features as any).e2eeDeviceCheck === true); const { toast, show } = useToast();
+  const [list, setList] = useState<MyDevice[] | null>(null); const [busy, setBusy] = useState(false);
+  const load = useCallback(() => { if (on) myDevices().then(setList).catch(() => setList([])); }, [on]);
+  useFocusEffect(load);
+  if (!on || !list) return null;
+  const self = list.find(d => d.me); const waiting = list.filter(d => !d.trusted && !d.me);
+  const ok = async (d: MyDevice) => { setBusy(true); try { await confirmDevice(d); show($t("app.screens.Security.device_confirmed", "Confirmed: it can read your encrypted chats now")); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  return (
+    <Section title={$t("app.screens.Security.encrypted_chats_devices", "Encrypted chats on your devices")}>
+      <Card>
+        {self ? <Text style={T.small}>{$t("app.screens.Security.this_device_code", "This device's code")}: <Text style={{ fontWeight: '800', color: C.ink }}>{self.code}</Text>{self.trusted ? '' : ' · ' + $t("app.screens.Security.waiting_for_confirmation", "waiting: confirm it from one of your other devices")}</Text> : null}
+        {self?.trusted ? waiting.map(d => <Row key={d.deviceId} icon="lock" title={d.code} sub={$t("app.screens.Security.confirm_only_if_same", "Confirm only if your new device shows this same code: compare all six groups")}
+          right={<Btn small title={$t("app.screens.Security.confirm", "Confirm")} disabled={busy} onPress={() => ok(d)} />} />) : null}
+        {self?.trusted && !waiting.length ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Security.all_devices_confirmed", "All your devices are confirmed.")}</Text> : null}
+      </Card>
+      {toast}
+    </Section>
   );
 }
 
@@ -192,16 +217,17 @@ export function AccountActivity() {
 /** R163 two-step PIN (features.twoStepPin, OFF): six digits asked after the password on a new sign-in. Setting and removing need the password. */
 function TwoStepPin() {
   const { toast, show } = useToast(); const [st, , reload] = useLoad<{ available: boolean; on: boolean }>('/me/two-step-pin');
-  const [pin, setPin] = useState(''); const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false);
+  const [pin, setPin] = useState(''); const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false); const [codes, setCodes] = useState<string[] | null>(null);
   if (!st || (!st.available && !st.on)) return null;
   const go = async (method: 'PUT' | 'DELETE') => {
     setBusy(true);
-    try { await call(method, '/me/two-step-pin', method === 'PUT' ? { pin, password: pw } : { password: pw }); setPin(''); setPw(''); show(method === 'PUT' ? $t("app.screens.Security.pin_on", "Two-step PIN is on") : $t("app.screens.Security.pin_off", "Two-step PIN is off")); reload(); }
+    try { const r = await call<any>(method, '/me/two-step-pin', method === 'PUT' ? { pin, password: pw } : { password: pw }); if (r?.recoveryCodes) setCodes(r.recoveryCodes); setPin(''); setPw(''); show(method === 'PUT' ? $t("app.screens.Security.pin_on", "Two-step PIN is on") : $t("app.screens.Security.pin_off", "Two-step PIN is off")); reload(); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   return (
     <Section title={$t("app.screens.Security.two_step_pin", "Two-step PIN")}>
       <Card>
+        {codes ? <View style={{ marginBottom: 8 }}><Text style={T.h3}>{$t("app.screens.Security.pin_recovery_codes", "Recovery codes: write them down now")}</Text><Text style={[T.body, { fontWeight: '700' }]}>{codes.join('   ')}</Text><Text style={T.small}>{$t("app.screens.Security.pin_recovery_why", "Shown only once. If you forget your PIN, one of these lets you sign in.")}</Text></View> : null}
         <Text style={T.small}>{st.on ? $t("app.screens.Security.pin_on_sub", "On: a new sign-in asks for your six-digit PIN after your password.") : $t("app.screens.Security.pin_off_sub", "Add a six-digit PIN that a new sign-in asks for after your password.")}</Text>
         {st.available ? <Field label={st.on ? $t("app.screens.Security.new_pin", "New PIN (6 digits)") : $t("app.screens.Security.pin", "PIN (6 digits)")} value={pin} keyboardType="number-pad" secureTextEntry maxLength={6} onChangeText={t => setPin(t.replace(/\D/g, ''))} /> : null}
         <Field label={$t("app.screens.Security.your_password", "Your password")} value={pw} secureTextEntry onChangeText={setPw} />
