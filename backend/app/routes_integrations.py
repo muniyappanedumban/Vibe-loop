@@ -164,6 +164,16 @@ def test_ai(cfg: dict) -> dict:
 def test_stored_only(name: str):
     return lambda cfg: {"ok": True, "message": f"{name} keys are stored (encrypted). VibeLoop doesn't call {name} yet, so they can't be tested live — they'll be used when that adapter ships."}
 
+def test_onetap(app: str):
+    """Food and ride partners (owner 4 Dec): one signed catalogue read. Places nothing."""
+    def run(cfg: dict) -> dict:
+        from . import onetap_connect as K
+        if not K.safe_url(cfg.get("apiUrl")): return {"ok": False, "message": "The address must be https with a real host name"}
+        try: K.Partner(app, K.safe_url(cfg["apiUrl"]), cfg["apiKey"], cfg.get("apiSecret") or "").catalog()
+        except Exception as e: return {"ok": False, "message": f"The partner didn't answer properly ({type(e).__name__})"}
+        return {"ok": True, "message": "The partner answered a signed request" + ("" if cfg.get("enabled") else ". It is still switched off")}
+    return run
+
 def test_scanner(cfg: dict) -> dict:
     hdr = {"Authorization": f"Bearer {cfg['apiKey']}"} if cfg.get("apiKey") else {}
     try: r = httpx.post(cfg["url"], json={"ping": True}, headers=hdr, timeout=TIMEOUT)
@@ -179,6 +189,6 @@ def test_integration(name: str, a: M.User = Depends(STAFF), db: Session = Depend
     cfg = get_config(db, name)
     if not cfg: return {"ok": False, "configured": False, "message": "Not configured — add the keys and save first"}
     from .providers import razorpayx, cashfree_payouts
-    res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "smtp": test_smtp, "ai": test_ai, "payu": test_stored_only("PayU"), "jioTrueConnect": test_stored_only("Jio TrueConnect"), "scanner": test_scanner, **{k: test_stored_only(t) for k, t in PARTNERS.items()}}.get(name, lambda c: {"ok": True, "message": "Saved. This one has no test call; it is tried when the feature is used."})(cfg)
+    res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "smtp": test_smtp, "ai": test_ai, "payu": test_stored_only("PayU"), "jioTrueConnect": test_stored_only("Jio TrueConnect"), "scanner": test_scanner, **{k: test_stored_only(t) for k, t in PARTNERS.items()}, "foodOrders": test_onetap("food"), "cabs": test_onetap("ride")}.get(name, lambda c: {"ok": True, "message": "Saved. This one has no test call; it is tried when the feature is used."})(cfg)
     audit(db, a.handle, "integrations.test", f"{name} ok={res['ok']}"); db.commit()
     return {**res, "configured": True, "mode": cfg.get("mode")}

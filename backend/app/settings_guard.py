@@ -51,7 +51,8 @@ def _finance(db: Session, a: M.User, switches: list[str]) -> None:
 # Keys of outside services, by the permission of those who answer for them. With a payment key one could call an order paid or move payouts; with the
 # senders of codes or the sign-in one could get into other people's accounts; the others see people's calls and uploads (vibeloop5, 3 Dec 2026).
 PLUGS = {**dict.fromkeys(("razorpay", "cashfree", "payu", "razorpayx", "cashfreePayouts"), "finance.write"),
-         **dict.fromkeys(("smtp", "msg91", "jioTrueConnect", "googleSignIn", "scanner", "livekit", "turn"), "security.write")}
+         **dict.fromkeys(("smtp", "msg91", "jioTrueConnect", "googleSignIn", "scanner", "livekit", "turn"), "security.write"),
+         **dict.fromkeys(("foodOrders", "cabs"), "security.write")}   # owner 4 Dec: the food and ride partners get people's orders
 
 def plug_key(db: Session, a: M.User, name: str) -> None:
     from .perms import money_step_up, user_perms
