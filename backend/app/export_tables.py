@@ -6,7 +6,6 @@ is not plainly known to both."""
 OWN = {t: cols.split() for t, cols in {
     "advertisers": "id owner_id business_name legal_name email phone category website address tax_id representative status at",
     "loop_sessions": "id module side host_id title about kind how area place starts_at minutes seats status at",
-    "loop_posts": "id module side type kind owner_id title about area price photo options status expires_at at",
     "loop_help_answers": "check_id user_id status at",
     "loop_queues": "id owner_id title area open most last at",
     "loop_tickets": "id queue_id user_id number status at",
@@ -200,7 +199,6 @@ OWN = {t: cols.split() for t, cols in {
 DROP = {t: cols.split() for t, cols in {
     "credit_entries": "by",   # the staff member who granted it
     "loop_sessions": "conv_id reminded alerted",
-    "loop_posts": "chosen_id alerted",
     "loop_queues": "stopped",
     "loop_records": "reminded",
     "loop_session_items": "text",   # the host's words
@@ -285,6 +283,8 @@ DROP = {t: cols.split() for t, cols in {
 # Two people in one row: for each side's column, what that side may have. A side that is missing gets nothing, not even that the row exists.
 TWO = {t: {side: cols.split() for side, cols in v.items()} for t, v in {
     "loop_battles": {"a_user": "a_post a_loop status ends_at at", "b_user": "b_post b_loop status ends_at at"},
+    "loop_posts": {"owner_id": "id module side type kind title about area price photo options status expires_at at",      # c2: also names who was chosen: two people now
+                   "chosen_id": "id module side type kind title area status at"},      # the one chosen sees what they were chosen for, not the owner's other fields
     "b10_compliment_cards": {"from_id": "template message"}, "b10_nods": {"from_id": "area_key"}, "b11_shoutouts": {"from_id": "note"}, "b11_swap_pairs": {},
     "b13_lang_requests": {"from_id": "message"}, "b14_group_roles": {"user_id": "conv_id label"}, "b15_appreciations": {"from_id": "conv_id week text"},
     "b15_wake_calls": {"from_id": "due_at note", "to_id": "due_at status on_time woke_at"}, "b16_workout_nudges": {"from_id": "conv_id"},
