@@ -106,7 +106,7 @@ function proxyApi(req, res, cfg) {
   if (!cfg.apiOrigin) return json(res, 503, { detail: 'VibeLoop accounts are not connected on this site.' });
   const path = req.url.replace(/^\/api\/vibeloop/, '') || '/';
   const bare = path.split('?')[0];
-  if (!/^\/auth\/(login|signup|logout|mfa\/verify)$/.test(bare) && !(req.method === 'GET' && bare === '/public/legal')) return json(res, 404, { detail: 'Not found' });   // R111a: the registered business name (GET only)
+  if (!/^\/auth\/(login|signup|logout|mfa\/verify)$/.test(bare) && !(req.method === 'GET' && (bare === '/public/legal' || bare === '/web-properties'))) return json(res, 404, { detail: 'Not found' });   // R11; /web-properties: staff's banner, links and search settings for this site (siteLook.ts), the same for everyone1a: the registered business name (GET only)
   const target = new URL(path, cfg.apiOrigin);
   const headers = { 'content-type': req.headers['content-type'] || 'application/json', accept: 'application/json', 'x-forwarded-for': clientIp(req, cfg) };
   if (req.headers.authorization) headers.authorization = req.headers.authorization;
