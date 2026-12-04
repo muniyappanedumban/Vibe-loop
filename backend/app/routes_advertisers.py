@@ -648,12 +648,15 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
         from .serial import post_json
         post = post_json(db, p, u)
     adv = db.get(A.Advertiser, c.advertiser_id)
-    cr = CRV.for_slot(db, c, place, u)
+    cr = CRV.for_slot(db, c, place, u); old = c.creative or {}
+    say = lambda k: (getattr(cr, k) if cr else None) or old.get(k)      # the approved ad's own words and page; every app reads them here, not in "creative"
+    words = {"title": cr.title, "body": cr.body} if cr and (cr.title or cr.body) else old      # never half of one and half of the other
+    cta = say("cta") if not cr or cr.cta not in ("Call now", "Message us", "Join group") else None      # apps without those buttons open the page: it never promises a call or a chat
     from .business_brands import sponsor_name   # A01: the campaign's brand names the ad
     from .trust import ad_seals
     return {"ad": {"format": cr.format if cr else "sponsored_post", "creative": CRV.cr_json(db, cr, full=False) if cr else None,"campaignId": c.id, "label": "Sponsored", "sponsor": sponsor_name(db, adv, c.creative), "type": c.type, "post": post,
-                   "title": (c.creative or {}).get("title"), "body": (c.creative or {}).get("body"), "cta": (c.creative or {}).get("cta") or "Learn more",
-                   "url": (c.creative or {}).get("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"),
+                   "title": words.get("title"), "body": words.get("body"), "cta": cta or "Learn more",
+                   "url": say("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"),
                    **({"seals": sl} if (sl := ad_seals(db, adv.owner_id, "hush" if place in CRV._HUSH else "glow") if adv else []) else {}),
                    "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now, place)},
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
