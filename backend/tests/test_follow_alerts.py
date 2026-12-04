@@ -46,3 +46,27 @@ def test_page_follow_tells_about_a_new_version_only(client, riya, monkeypatch):
         p = db.get(M.Page, "r72-rules"); p.version = 2; db.commit(); F.tick(db); F.tick(db)
     assert [g for g in got if g[0] == me] == [(me, "A page you follow changed", "PageView")]
     assert client.post("/pages/not-there/follow", headers=riya).status_code == 404
+
+
+def test_a_long_slug_is_refused_not_a_crash(client, riya, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "pageFollow", True)
+    with SessionLocal() as db: db.merge(M.Page(slug="r72-" + "x" * 50, title="Long", body="b", published=True, version=1)); db.commit()
+    assert client.post("/pages/r72-" + "x" * 50 + "/follow", headers=riya).status_code == 400
+
+
+def test_a_big_audience_goes_out_over_several_ticks_once_each(client, admin, monkeypatch):
+    from app import config, follow_alerts as F
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); got = _sent(monkeypatch)
+    monkeypatch.setattr(F, "PER_TICK", 2); monkeypatch.setattr(F, "BATCH", 2)
+    for k in ("brandDrops", "dropAlerts"): monkeypatch.setitem(BASE["features"], k, True)
+    b = client.post("/admin/brands", json={"name": "Big Store", "ownership": "own"}, headers=admin).json()
+    with SessionLocal() as db:
+        ids = [u.id for u in db.query(M.User).filter(M.User.suspended.is_(False)).order_by(M.User.id).limit(5)]
+        for i in ids: db.merge(M.Edge(user_id=i, kind="dropalert", target=b["id"]))
+        db.commit()
+    client.post(f"/admin/brands/{b['id']}/drops", json={"title": "Now"}, headers=admin)
+    for _ in range(4):
+        with SessionLocal() as db: F.tick(db)
+    mine = [g[0] for g in got if g[1] == "New from Big Store"]
+    assert sorted(mine) == sorted(i for i in ids if i in mine) and len(mine) == len(set(mine)) and len(mine) >= 4
