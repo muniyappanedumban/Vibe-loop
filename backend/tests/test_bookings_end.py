@@ -123,7 +123,7 @@ def test_a_coach_changes_and_removes_a_session(client, sales, riya):
     oid = order(sid, "u1"); hold(sid, oid, "u1")
     assert client.patch(url, headers=riya, json={"price": 100}).status_code == 409                              # paid: only the time moves
     assert client.patch(url, headers=riya, json={"startAt": at + 5 * HOUR}).status_code == 200
-    b = client.get("/me/coaching", headers=a).json(); assert [(x["id"], x["moved"], x["state"]) for x in b["booked"]] == [(sid, True, "booked")] and b["paymentsOpen"] is False
+    b = client.get("/me/coaching", headers=a).json(); assert [(x["id"], x["moved"], x["state"]) for x in b["booked"]] == [(sid, True, "booked")] and b["paymentsOpen"] is True      # the fixture turns money on now
     assert client.get("/me/coaching", headers=riya).json()["mine"][-1]["bookedBy"]["id"] == "u1"
     assert client.delete(url, headers=riya).json()["state"] == "booked" and refunds(oid) == 1
     assert client.delete(f"/me/coaching/slots/{two}", headers=riya).json()["state"] == "open" and client.get("/me/coaching", headers=riya).json()["mine"] == []
