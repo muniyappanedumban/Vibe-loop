@@ -109,14 +109,21 @@ class TrIn(BaseModel):
     source: str = Field(default="auto", pattern="^(auto|" + "|".join(CODES) + ")$")
 
 def _engine(db: Session, u: M.User, text: str, target: str, source: str = "auto") -> dict:
-    """One translation by our own model. Nothing is kept, nothing logged but the failure's kind."""
-    base = lt_url()
-    if not base: raise HTTPException(503, "Translation isn't set up on this server yet.")
+    """One translation for a person, counted against limits.translatePerDay."""
+    if not lt_url(): raise HTTPException(503, "Translation isn't set up on this server yet.")
     from .ratelimit import limiter
     from .user_app import setting
     most = max(1, min(int(setting(db, "limits.translatePerDay", u) or 200), 5000))
     if (retry := limiter.hit(f"translate:day:{u.id}", most, 86_400)): raise HTTPException(429, f"You can translate {most} times a day.", headers={"Retry-After": str(retry)})
     db.commit()      # no connection is held while the model works
+    return translate_text(text, target, source)
+
+def translate_text(text: str, target: str, source: str = "auto") -> dict:
+    """One translation by our own model, without any per-person count: for server jobs that keep their own limit (dubbing on the render
+    worker). Nothing is kept, nothing logged but the failure's kind. 503 missing or slow, 422 a language it lacks. The caller holds no row."""
+    base = lt_url()
+    if not base: raise HTTPException(503, "Translation isn't set up on this server yet.")
+    if target not in CODES or (source != "auto" and source not in CODES): raise HTTPException(422, "This language can't be translated here yet.")
     try:
         r = httpx.post(f"{base}/translate", json={"q": text, "source": source, "target": target, "format": "text"}, timeout=30)
     except httpx.TimeoutException: raise HTTPException(503, "Translation is slow right now. Try again in a moment.", headers={"Retry-After": "30"})

@@ -111,3 +111,12 @@ def test_auto_is_my_own_choice_and_admin_sees_the_state(client, riya, admin, mon
 def test_chat_translation_is_off_by_default(client, riya):
     mid = _msg(client, riya)
     assert client.post(f"/messages/{mid}/translate", headers=riya, json={"target": "hi"}).status_code == 404 and client.get("/conv/cv_u1/translate", headers=riya).status_code == 404
+
+def test_translate_text_for_server_jobs_counts_nobody(monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    _engine(monkeypatch); from app.ratelimit import limiter
+    monkeypatch.setattr(limiter, "hit", lambda *a: 60)      # a person's limit doesn't apply here
+    assert local_ai.translate_text("thank you", "ta")["text"] == "நன்றி"
+    with pytest.raises(HTTPException) as e: local_ai.translate_text("x", "fr")
+    assert e.value.status_code == 422
