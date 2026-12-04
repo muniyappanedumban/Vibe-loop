@@ -76,6 +76,7 @@ def test_roles_take_away_links_and_give_a_member_mute_but_not_over_admins(client
     assert client.get(f"/conv/{g}/group/roles", headers=u1).json()["mine"] == ["links", "mute", "post"]
     assert client.put(f"/conv/{g}/group/members/u2", headers=u1, json={"muteMin": 5}).status_code in (200, 403)   # 403 only if the catalog mute item is off
     assert client.put(f"/conv/{g}/group/members/usr_riya", headers=u1, json={"muteMin": 5}).status_code == 403
+    client.put(f"/conv/{g}/group/members/u2", headers=riya, json={"muteMin": 0})      # the mute above is a separate rule: lift it
     set_features(client, admin, groupRoles=False)
     assert send(client, u2, g, text="see www.example.com").status_code == 200      # switch off: roles are not applied
 
