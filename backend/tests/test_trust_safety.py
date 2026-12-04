@@ -144,7 +144,12 @@ def test_scan_hold_and_review(client, admin, riya):
     assert client.get(up2["url"], headers=riya).status_code == 404   # blocked: gone even for the owner
     st = client.get("/me/standing", headers=riya).json(); assert any(m["id"] == up2["id"] for m in st["heldMedia"])
     a = client.post("/appeals", headers=riya, json={"kind": "media", "target": up2["id"], "reason": "It's my own drawing, nothing wrong."}).json()
-    client.post(f"/admin/appeals/{a['id']}/decide", headers=admin, json={"decision": "reverse"})
+    assert client.post(f"/admin/appeals/{a['id']}/decide", headers=admin, json={"decision": "reverse"}).status_code == 409      # still on the hash blocklist: security staff take it off first
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db: h = db.get(M.MediaFile, up2["id"]).sha256
+    assert client.delete(f"/admin/hash-blocklist/{h}?reason=appeal+upheld", headers=admin).status_code == 200
+    assert client.post(f"/admin/appeals/{a['id']}/decide", headers=admin, json={"decision": "reverse"}).status_code == 200
     assert client.get(up2["url"], headers=riya).status_code == 200 and client.get(up2["url"]).status_code == 404   # back for its owner; unpublished stays private
 
 # ---------- 7 · incidents ----------
