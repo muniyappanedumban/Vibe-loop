@@ -118,6 +118,7 @@ export function TwoFactor({ navigation }: any) {
             <Btn small kind="ghost" icon="copy" title={$t("app.screens.Security.copy_key", "Copy key")} onPress={() => copy(setup.secret, 'Key')} />
             <Text style={[T.h3, { marginTop: S.lg }]}>2 · Enter the 6-digit code it shows</Text>
             <Field value={code} onChangeText={t => setCode(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" placeholder="123456" />
+            <View accessible={false} importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>{[0, 1, 2, 3, 4, 5].map(i => <Ev key={i} motionKey="hush.r72_hush_safety_privacy_code_digits_fill" kind="pop" when={i === code.length - 1} trigger={code.length}><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: i < code.length ? C.violet : C.line }} /></Ev>)}</View>
             <Btn title={busy ? 'Checking…' : 'Turn on'} icon="check" disabled={busy || code.length !== 6} onPress={enable} />
           </Card>
         )}

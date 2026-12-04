@@ -1,5 +1,6 @@
 // Add-on batch 17 (Hush) — Silent Check · Shared Notes Pad · Group Anniversary · Poll of Plans.
 // Every screen talks to /addons/b17/* — the server enforces each switch (addons.hush.*), membership, friendship and every rule.
+import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useState } from 'react';
@@ -81,14 +82,14 @@ export function SilentCheck() {
         </Card>}
       </Section>
       <Section title={$t("app.screens.extras.B17.sent", "Sent")}>
-        {!d.sent.length ? <Card><Empty text="You haven’t checked on anyone yet." /></Card> : d.sent.map(c => <Card key={c.id} style={{ marginBottom: S.sm }}>
+        {!d.sent.length ? <Card><Empty text="You haven’t checked on anyone yet." /></Card> : d.sent.map(c => <Ev key={c.id} motionKey="hush.r72_hush_safety_privacy_silent_ping_sent" kind="rise"><Card style={{ marginBottom: S.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={[T.body, { flex: 1 }]}>{c.target?.name ?? 'Friend'}</Text>
             <Tag label={c.answer ? ANS[c.answer].label.toUpperCase() : 'WAITING'} color={c.answer ? ANS[c.answer].color : C.inkSoft} />
           </View>
           <Text style={[T.tiny, { marginTop: 2 }]}>{ago(c.at)}{c.note ? ` · “${c.note}”` : ''}</Text>
           {!c.answer ? <Btn small kind="ghost" title={$t("app.screens.extras.B17.withdraw", "Withdraw")} disabled={busy} onPress={() => act('DELETE', `/addons/b17/silent/${c.id}`, undefined, 'Withdrawn')} style={{ marginTop: 8 }} /> : null}
-        </Card>)}
+        </Card></Ev>)}
       </Section>
       <Section title={$t("app.screens.extras.B17.my_helpers", "My helpers")}>
         <Card>
