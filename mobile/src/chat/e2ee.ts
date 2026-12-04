@@ -108,5 +108,19 @@ export async function decrypt(enc: Enc, otherUserId: string, fromMe: boolean): P
     return null;
   } catch { return null; }
 }
+/** Receiving (R162, vibeloop2): the keys first seen sending to me for this person are remembered (trust on first use, as for sending).
+ *  A later message from a key that is neither among them nor one I agreed to send to is shown as unverified (unverifiedSenderNote):
+ *  a key put into the directory by somebody else can't speak for them silently. Agreeing to send to it, after the warning, makes it known. */
+const SEEN = (userId: string) => `${KEY(useSession.getState().activeId ?? 'anon')}.seen.${userId.replace(/[^\w.-]/g, '_')}`;
+export async function senderKnown(userId: string, senderKey: string): Promise<boolean> {
+  try {
+    const at = scope(); const raw = await store.get(SEEN(userId)); still(at);
+    let seen: string[] = []; try { const v = JSON.parse(raw ?? 'null'); if (Array.isArray(v)) seen = v.filter(x => typeof x === 'string'); } catch {}
+    if (!raw) { await store.set(SEEN(userId), JSON.stringify([senderKey])); return true; }      // the very first: as on first sending
+    if (seen.includes(senderKey)) return true;
+    const ag = await store.get(AGREED(userId)); try { const v = JSON.parse(ag ?? '[]'); if (Array.isArray(v) && v.includes(senderKey)) { await store.set(SEEN(userId), JSON.stringify([...seen, senderKey])); return true; } } catch {}
+    return false;
+  } catch { return false; }
+}
 export const fingerprint = (pk?: string | null) => (pk ? pk.replace(/[^A-Za-z0-9]/g, '').slice(0, 24).match(/.{1,4}/g)!.join(' ') : '—');
 export const myPublicKey = () => (mine ? encodeBase64(mine.publicKey) : null);

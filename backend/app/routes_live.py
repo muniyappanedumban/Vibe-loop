@@ -65,7 +65,11 @@ def room_token(cfg: dict, room: str, identity: str, name: str, publish: bool, ad
     if admin: grant = {"room": room, "roomAdmin": True, "roomCreate": True}
     return jwt.encode({"iss": cfg["apiKey"], "sub": identity, "name": name, "nbf": now, "exp": now + ttl, "video": grant}, cfg["apiSecret"], "HS256")
 
-def _http_base(url: str) -> str: return url.replace("wss://", "https://").replace("ws://", "http://").rstrip("/")
+def _http_base(url: str) -> str:
+    """Our own media server may sit on the private network; never this machine or the metadata address (R162)."""
+    from .safe_links import outbound_problem
+    if outbound_problem(url, private_ok=True): raise __import__("httpx").HTTPError("LiveKit URL points at this machine or the metadata address")
+    return url.replace("wss://", "https://").replace("ws://", "http://").rstrip("/")
 
 def close_room(cfg: dict, room: str) -> bool:
     """RoomService.DeleteRoom on the media server: everyone is disconnected. Returns False if the server didn't answer."""

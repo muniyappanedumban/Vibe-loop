@@ -1,0 +1,40 @@
+"""R162 (owner, 4 Dec): security, encryption and network. What the check found and fixed: addresses staff type in never reach this
+machine or the cloud's metadata address, identity papers survive a key rotation, a Cashfree event is known by what it signs."""
+import socket
+import pytest
+from app import safe_links as S
+
+
+@pytest.fixture
+def dns(monkeypatch):
+    table = {}
+    def fake(host, *a, **k):
+        if host not in table: raise socket.gaierror("no such name")
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 0)) for ip in table[host]]
+    monkeypatch.setattr(socket, "getaddrinfo", fake); return table
+
+def test_outbound_never_reaches_inside(dns):
+    dns.update({"hooks.example.com": ["93.184.216.34"], "sneaky.example.com": ["169.254.169.254"], "lan.example.com": ["10.0.0.5"], "both.example.com": ["93.184.216.34", "127.0.0.1"]})
+    assert S.outbound_problem("https://hooks.example.com/x") is None
+    for u in ("https://sneaky.example.com/", "https://127.0.0.1/", "https://[::1]/", "https://both.example.com/", "https://lan.example.com/", "https://u:p@hooks.example.com/", "https://nowhere.example.com/"):
+        assert S.outbound_problem(u), u
+    assert S.outbound_problem("https://lan.example.com/", private_ok=True) is None      # our own scanner or LiveKit on the private network
+    assert S.outbound_problem("https://sneaky.example.com/", private_ok=True) and S.outbound_problem("smtp.lan.example.com") 
+
+def test_alert_webhook_inside_is_refused(client, admin, dns):
+    dns["sneaky.example.com"] = ["169.254.169.254"]
+    r = client.put("/admin/ops/alert-sink", headers=admin, json={"webhookUrl": "https://sneaky.example.com/hook"}); assert r.status_code == 400 and "inside" in r.text
+
+def test_identity_papers_survive_a_key_rotation(monkeypatch, tmp_path):
+    from cryptography.fernet import Fernet
+    from app import crypto_store as C, key_rotation as K, trust
+    old, new = Fernet.generate_key().decode(), Fernet.generate_key().decode()
+    monkeypatch.setattr(trust, "BLOB_DIR", str(tmp_path))
+    try:
+        monkeypatch.setenv("MASTER_KEY", old); monkeypatch.delenv("MASTER_KEY_PREVIOUS", raising=False); C.reset()
+        (tmp_path / "paper1").write_bytes(C.fernet().encrypt(b"PAN card"))
+        monkeypatch.setenv("MASTER_KEY", new); monkeypatch.setenv("MASTER_KEY_PREVIOUS", old); C.reset()
+        st = {"unreadable": 0, "rotated": 0}; K._files(st); assert st["files"] == 1 and st["unreadable"] == 0
+        monkeypatch.delenv("MASTER_KEY_PREVIOUS"); C.reset()
+        assert C.fernet().decrypt((tmp_path / "paper1").read_bytes()) == b"PAN card"      # readable with the new key alone
+    finally: monkeypatch.undo(); C.reset()

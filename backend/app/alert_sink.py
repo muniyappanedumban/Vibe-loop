@@ -111,6 +111,8 @@ def evaluate_and_send(db: Session, post=None) -> list[dict]:
 def send(s: dict, a: dict, post=None) -> dict | None:
     """One alert to the webhook. Not taken: {} when it answered no, None when nobody answered."""
     if not (s["enabled"] and s["webhookUrl"]): return None
+    from .safe_links import outbound_problem
+    if outbound_problem(s["webhookUrl"]): __import__("logging").getLogger("vibeloop.alerts").error("alert webhook points inside our network: not called"); return None
     body = {"status": "firing" if a["firing"] else "resolved", **{k: a[k] for k in ("key", "severity", "title", "detail", "runbook")},
             "at": int(time.time() * 1000), "env": os.environ.get("ENV", "dev"), "text": f"[{'FIRING' if a['firing'] else 'RESOLVED'}] {a['title']} — {a['detail']}"}
     try:
@@ -146,6 +148,8 @@ def put_sink(b: dict, a: M.User = Depends(OPS), db: Session = Depends(get_db)):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         elif k == "webhookUrl":
             if not isinstance(v, str) or (v and (not v.startswith("https://") or len(v) > 500)): raise HTTPException(400, "webhookUrl must be an https URL")
+            from .safe_links import outbound_problem
+            if v and (why := outbound_problem(v)): raise HTTPException(400, why)      # an outside chat or paging service, never our own network (R162)
         elif k == "minSeverity":
             if v not in SEV: raise HTTPException(400, "minSeverity is low, medium or high")
         else: raise HTTPException(400, f"Unknown setting: {k}")
@@ -157,6 +161,8 @@ def put_sink(b: dict, a: M.User = Depends(OPS), db: Session = Depends(get_db)):
 def test_sink(a: M.User = Depends(OPS), db: Session = Depends(get_db)):
     s = sink(db)
     if not s["webhookUrl"]: raise HTTPException(400, "Set a webhook URL first")
+    from .safe_links import outbound_problem
+    if (why := outbound_problem(s["webhookUrl"])): raise HTTPException(400, why)
     import httpx
     try: r = httpx.post(s["webhookUrl"], json={"status": "test", "text": "VibeLoop alert sink test", "env": os.environ.get("ENV", "dev")}, timeout=5); ok = r.status_code < 300
     except Exception as e: ok = False; r = type(e).__name__

@@ -653,6 +653,8 @@ def scan_media(db: Session, mid: str) -> str | None:
     body = {"mediaId": mf.id, "kind": mf.kind, "mime": mf.mime, "sha256": mf.sha256, "url": scan_link(media_name(mf))}
     hdr = {"Authorization": f"Bearer {cfg['apiKey']}"} if cfg.get("apiKey") else {}
     db.commit()      # nothing is held while the scanner is asked
+    from .safe_links import outbound_problem
+    if outbound_problem(cfg.get("url"), private_ok=True): log.error("scanner URL points at this machine or the metadata address: not called"); return None      # stays pending → manual queue
     try: r = httpx.post(cfg["url"], json=body, headers=hdr, timeout=20); data = r.json() if r.status_code < 400 else {}
     except Exception as e: log.warning("scanner unreachable: %s", type(e).__name__); return None  # stays pending → manual queue
     mf = db.get(M.MediaFile, mid, populate_existing=True)

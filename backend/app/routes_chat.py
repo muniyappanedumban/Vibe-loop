@@ -1223,7 +1223,7 @@ def board(tid: str, b: BoardIn, u: M.User = Depends(current_user), db: Session =
 
 class InviteIn(BaseModel): revoke: bool = False; to: str | None = Field(default=None, max_length=40)
 @router.post("/towns/{tid}/invite")
-def invite(tid: str, b: InviteIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def invite(tid: str, b: InviteIn | None = None, u: M.User = Depends(write_limit("friend_request")), db: Session = Depends(get_db)):
     t, mem = get_town(db, tid, u); need_role(mem, "owner", "admin"); b = b or InviteIn()
     if b.revoke: t.invite_code = None
     elif not b.to or not t.invite_code: t.invite_code = new_code()

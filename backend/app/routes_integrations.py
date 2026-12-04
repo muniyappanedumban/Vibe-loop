@@ -142,6 +142,8 @@ def test_smtp(cfg: dict) -> dict:
     import smtplib
     from .providers import smtp
     how = {"ssl": "implicit TLS", "starttls": "STARTTLS", "none": "no TLS"}[smtp.tls_mode(cfg)]
+    from .safe_links import outbound_problem
+    if (why := outbound_problem(cfg.get("host"))): return {"ok": False, "message": why}      # a mail service outside, never a port inside our network
     try:
         with smtp.connect(cfg, timeout=10): pass
         return {"ok": True, "message": f"SMTP server accepted the connection{' and login' if cfg.get('username') else ''} over {how} — no email was sent"}
@@ -166,6 +168,8 @@ def test_stored_only(name: str):
 
 def test_scanner(cfg: dict) -> dict:
     hdr = {"Authorization": f"Bearer {cfg['apiKey']}"} if cfg.get("apiKey") else {}
+    from .safe_links import outbound_problem
+    if (why := outbound_problem(cfg.get("url"), private_ok=True)): return {"ok": False, "message": why}
     try: r = httpx.post(cfg["url"], json={"ping": True}, headers=hdr, timeout=TIMEOUT)
     except httpx.HTTPError as e: return {"ok": False, "message": f"Scanner unreachable ({type(e).__name__})"}
     return {"ok": r.status_code < 400, "message": f"Scanner answered HTTP {r.status_code}"}

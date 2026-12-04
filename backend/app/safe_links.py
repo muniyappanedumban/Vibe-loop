@@ -35,3 +35,21 @@ def need(db: Session, *links: str | None) -> None:
     bad = [d.lower() for d in blocklist(db)["blockedDomains"]]
     for l in links:
         if p := problem(l, bad): raise HTTPException(400, p)
+
+
+def outbound_problem(url: str | None, private_ok: bool = False) -> str | None:
+    """R162: before the server itself calls an address staff typed in (scanner, alert webhook, LiveKit, SMTP). None: allowed.
+    Never this machine, link-local or the cloud's metadata address (169.254.169.254), checked on every address the name resolves to,
+    so a domain pointing inside is caught too. private_ok: our own services may sit on the private network (LiveKit, a scanner)."""
+    import socket
+    if not url: return "No address"
+    try: u = urlsplit(url if "://" in url else f"smtp://{url}"); host = (u.hostname or "").strip().rstrip(".")
+    except ValueError: return "That address isn't valid"
+    if not host or "@" in u.netloc: return "Use a plain address, without a user name"
+    try: infos = socket.getaddrinfo(host, None)
+    except OSError: return "That address can't be found"
+    for *_, sa in infos:
+        ip = ipaddress.ip_address(sa[0].split("%")[0])
+        if ip.is_loopback or ip.is_link_local or ip.is_unspecified or ip.is_multicast or ip.is_reserved or (ip.is_private and not private_ok):
+            return "This address points inside our own network"
+    return None

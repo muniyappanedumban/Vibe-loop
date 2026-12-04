@@ -414,7 +414,7 @@ def _wh_cashfree(db: Session, body: bytes, x_webhook_signature: str | None, x_we
         log.warning("cashfree webhook rejected: timestamp outside tolerance"); raise HTTPException(401, "Stale webhook timestamp")
     try: ev = json.loads(body)
     except ValueError: raise HTTPException(400, "Bad JSON")
-    eid = idem[:100] or "sha256:" + hashlib.sha256((x_webhook_timestamp or "").encode() + body).hexdigest()
+    eid = "sha256:" + hashlib.sha256((x_webhook_timestamp or "").encode() + body).hexdigest()      # R162: from what is signed; the idempotency header isn't, so a captured body could come again under another one
     ref = cashfree.paid_reference(ev); ans = ask_first(db, ref, "cashfree", eid)
     if not first_time(db, "cashfree", eid): return {"ok": True, "duplicate": True}
     from .disputes import from_webhook

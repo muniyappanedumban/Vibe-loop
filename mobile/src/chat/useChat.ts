@@ -13,7 +13,7 @@ import { textsWaiting } from '../lib/outOrder';
 import { UploadFile } from '../lib/uploads';
 import { feature, useConfig } from '../lib/config';
 import { onEvent, rtSend, useRealtime } from '../lib/realtime';
-import { encryptFor, decrypt, Enc } from './e2ee';
+import { encryptFor, decrypt, senderKnown, Enc } from './e2ee';
 import { CHAT_UNKNOWN } from '../lib/sealRule';
 import { chatOf, dmWith, loaded, mayGoPlain, noteSealed, OLD_PLAIN, outKind, sealBy } from './sealGate';
 import { lexText } from '../lib/lexicon';
@@ -37,7 +37,8 @@ async function openWords(convId: string, todo: Msg[]) {
       const r = S.sealedReadyFor(me) ? await S.openMessageInfo(convId, { id: m.id, senderId: m.from === 'me' ? me : m.from, at: m.at, enc: m.enc as any }, true) : null;
       out[m.id] = r?.text ?? CANT_OPEN; if (r?.unverified) unv[m.id] = true; continue;
     }
-    if (!peer) continue; out[m.id] = (await decrypt(m.enc!, peer, m.from === 'me')) ?? CANT_OPEN;
+    if (!peer) continue; const txt = await decrypt(m.enc!, peer, m.from === 'me'); out[m.id] = txt ?? CANT_OPEN;
+    if (txt != null && m.from !== 'me' && m.enc?.senderKey && !(await senderKnown(peer, m.enc.senderKey))) unv[m.id] = true;      // a key that appeared later, not yet agreed to
   }
   return { c, out, unv };
 }
