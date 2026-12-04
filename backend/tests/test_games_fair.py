@@ -36,7 +36,7 @@ def test_a_roll_of_somebody_who_left_is_not_played_by_the_next():
     g = table("ludo", ["a", "b", "c"], moved=False); goes(g, "a"); assert g.state["players"] == ["b", "c"] and g.turn == "b"
 
 
-def test_silence_loses_a_competition_match(monkeypatch):
+def test_silence_loses_a_competition_match(client, monkeypatch):
     lost = []; monkeypatch.setattr(C, "forfeit", lambda db, g, who: lost.append((g.id, who)))
     with SessionLocal() as db:
         late = table("chess", ["u1", "u2"], conv="comp:c1:m1"); late.turn = "u2"; late.expires_at = M.now_ms() - 5
@@ -56,7 +56,7 @@ def test_one_place_per_person_also_with_two_accounts(monkeypatch):
     C._one_each(None, "c", U("stranger"))      # typed the address, never proved it: neither kept out nor keeping anybody out
 
 
-def test_erasing_a_player_leaves_no_name_in_a_judged_game():
+def test_erasing_a_player_leaves_no_name_in_a_judged_game(client):
     from app.erase_extra import _games
     with SessionLocal() as db:
         g = table("ludo", ["u1", "u2", "u3"]); db.add(g); db.commit(); gid = g.id
