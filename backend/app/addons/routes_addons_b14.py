@@ -11,7 +11,7 @@
 from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func, delete
+from sqlalchemy import or_, String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func, delete
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
 from ..v2common import by_itself
@@ -448,7 +448,8 @@ def streak_for(db: Session, c: M.Conv, u: M.User, tz: int) -> dict:
     a, b = (c.members + ["-", "-"])[:2]
     since = now_ms() - 400 * DAY
     rows = db.execute(select(M.ChatMsg.sender, M.ChatMsg.at).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False, M.ChatMsg.kind != "system",  # noqa: E712
-                                                                  M.ChatMsg.at >= since, M.ChatMsg.at <= now_ms())).all()
+                                                                  M.ChatMsg.at >= since, M.ChatMsg.at <= now_ms(),
+                                                                  or_(M.ChatMsg.send_at.is_(None), M.ChatMsg.send_at <= now_ms()))).all()   # a held or planned message hasn't been sent: it keeps no streak
     day = lambda t: (datetime.fromtimestamp(t / 1000, timezone.utc) + timedelta(minutes=tz)).date()  # noqa: E731
     sent: dict[str, set] = {a: set(), b: set()}
     for s, t in rows:
