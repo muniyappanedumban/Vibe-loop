@@ -299,7 +299,7 @@ def _may_touch(a: M.User, u: M.User) -> None:
     if u.role in STAFF_ROLES and a.role != "owner" and u.id != a.id: raise HTTPException(403, "Only the owner can change staff accounts")
 
 @router.post("/admin/users/{uid}/2fa-reset")
-def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db), _s=Depends(require_step_up("admin_change"))):
+def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db), _s=Depends(require_step_up("admin_change", always=True))):
     """Support path for a user who lost both their authenticator and recovery codes (after identity checks offline)."""
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "No such user")
@@ -313,7 +313,7 @@ def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(
     return {"ok": True}
 
 @router.post("/admin/users/{uid}/sessions/revoke")
-def admin_revoke_all(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db), _s=Depends(require_step_up("admin_change"))):
+def admin_revoke_all(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db), _s=Depends(require_step_up("admin_change", always=True))):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "No such user")
     _may_touch(a, u)
