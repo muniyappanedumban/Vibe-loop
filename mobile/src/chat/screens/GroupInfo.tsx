@@ -10,7 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { withVault } from '../../components/VaultGate';
 import { View, Text, Share } from 'react-native';
 import { GroupExtrasCard } from '../cat10kCards';  // CAT10K M029/M030 extras
-import { TopicsCard, RolesCard, AutomodCard, BotsCard, VoiceRoomCard } from '../CommunityCards';  // R164 (each OFF until its switch)
+import { TopicsCard, RolesCard, AutomodCard, BotsCard, VoiceRoomCard, BoostNicknameCard } from '../CommunityCards';  // R164 (each OFF until its switch)
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CInput, CToggleRow, CAvatar, useCToast, ct } from '../ui';
 import { useConfig } from '../../lib/config';
 import { CATEGORIES, catLabel, publicGroupsOn, LABEL_GROUP } from '../../lib/publicGroups';
@@ -99,6 +99,7 @@ function GroupInfoScreen({ navigation, route }: any) {
       <RolesCard cid={id} admin={admin} members={g.members.filter(m => g.roles[m.id] === 'member')} show={show} />
       <AutomodCard cid={id} admin={admin} show={show} />
       <BotsCard cid={id} admin={admin} show={show} />
+      <BoostNicknameCard cid={id} show={show} />
       </CollapsibleSection>
       <CollapsibleSection hush screen="GroupInfo" id="community" index={4} title={$t("app.chat.screens.GroupInfo.community", "Community")}>
       {admin ? <CCard style={{ marginBottom: 10 }}>

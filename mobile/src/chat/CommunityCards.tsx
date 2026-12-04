@@ -106,3 +106,28 @@ export function VoiceRoomCard({ cid, admin, show, join }: { cid: string; admin: 
     </CCard>
   );
 }
+
+export function BoostNicknameCard({ cid, show }: { cid: string; show: Show }) {
+  const boostOn = useOn('groupBoost'), nickOn = useOn('groupNicknames');
+  const b = useGet<{ boosts: number; level: number; next: number | null; mine: boolean; canBoost: boolean }>(boostOn ? `/conv/${cid}/boost` : null);
+  const [nick, setNick] = useState('');
+  if (!boostOn && !nickOn) return null;
+  return (
+    <CCard style={{ marginBottom: 10 }}>
+      {boostOn && b.d ? <>
+        <Text style={[ct.h3, { marginBottom: 6 }]}>{$t('app.chat.community.boost', 'Boost')}</Text>
+        <Text style={ct.small}>{b.d.boosts} {$t('app.chat.community.boosts', 'boosts')} · {$t('app.chat.community.level', 'level')} {b.d.level}{b.d.next ? ` · ${b.d.next - b.d.boosts} ${$t('app.chat.community.to_next', 'more to the next level')}` : ''}</Text>
+        {b.d.mine ? <CChip label={$t('app.chat.community.unboost', 'Stop boosting')} onPress={() => run(call('DELETE', `/conv/${cid}/boost`), $t('app.chat.community.unboosted', 'Boost removed'), show, b.load)} />
+          : b.d.canBoost ? <CChip label={$t('app.chat.community.boost_this', 'Boost this group')} onPress={() => run(call('POST', `/conv/${cid}/boost`), $t('app.chat.community.boosted', 'Boosted'), show, b.load)} />
+          : <Text style={ct.small}>{$t('app.chat.community.boost_plan', 'Boosting comes with a plan that includes community boost.')}</Text>}
+      </> : null}
+      {nickOn ? <>
+        <Text style={[ct.h3, { marginVertical: 6 }]}>{$t('app.chat.community.nickname', 'My nickname here')}</Text>
+        <CInput label={$t('app.chat.community.nickname', 'My nickname here')} value={nick} onChangeText={setNick} maxLength={32} />
+        <CRow title="" right={<>
+          <CChip label={$t('app.chat.community.save', 'Save')} onPress={() => nick.trim() && run(call('PUT', `/conv/${cid}/nickname`, { nickname: nick.trim() }), $t('app.chat.community.saved', 'Saved'), show)} />
+          <CChip label={$t('app.chat.community.clear', 'Clear')} onPress={() => run(call('PUT', `/conv/${cid}/nickname`, { nickname: null }), $t('app.chat.community.cleared', 'Cleared'), show, () => setNick(''))} /></>} />
+      </> : null}
+    </CCard>
+  );
+}
