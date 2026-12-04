@@ -23,6 +23,7 @@ import { chat, normStatus, Status, useChat } from '../useChat';
 import { CAvatar, CBtn, CCard, CHeader, CIconBtn, CInput, CScreen, CToggle, ct, useCToast, when } from '../ui';
 import { VoicePlayer } from '../VoiceNote';
 import { SignInNeeded } from './Chats';
+import { Mo } from '../../lib/motionKit';
 
 export const audienceName = (a: string) => a === 'close' ? $t("app.chat.screens.Mood.inner_circle", "Inner Circle") : a === 'public' ? $t("app.chat.screens.Mood.everyone", "Everyone")
   : a === 'selected' ? $t("app.chat.screens.Mood.chosen_people", "Chosen people") : $t("app.chat.screens.Mood.my_squad", "My Squad");
@@ -90,8 +91,8 @@ export function StatusView({ navigation, route }: any) {
     try { if (sealBy(c)) await beside(); else { await mayGoPlain(c, 'share');      // Cancel ends it here: nothing goes
       await call('POST', `/status/${v!.id}/react`, { moji: m }).catch(e => { if (e instanceof ApiError && [403, 404, 409].includes(e.status)) return beside(); throw e; }); } show($t("app.chat.screens.Mood.reaction_sent", "Reaction sent")); }
     catch (e: any) { setReacted(was); show(e.message, true); } };
-  const [sending, setSending] = useState(false);
-  const reply = () => { const t = r.trim(); if (!t || sending) return; setSending(true); chat.replyStatus(v!.id, t, by.id).then(() => { setR(''); show($t("app.chat.screens.Mood.reply_sent", "Reply sent to your chat")); }).catch(e => show(e.message, true)).finally(() => setSending(false)); };
+  const [sending, setSending] = useState(false); const [replied, setReplied] = useState(0);
+  const reply = () => { const t = r.trim(); if (!t || sending) return; setSending(true); chat.replyStatus(v!.id, t, by.id).then(() => { setR(''); setReplied(n => n + 1); show($t("app.chat.screens.Mood.reply_sent", "Reply sent to your chat")); }).catch(e => show(e.message, true)).finally(() => setSending(false)); };
 
   if (!online()) return <SignInNeeded navigation={navigation} />;
   if (gone === 'ended' && !deleting) return <View style={{ flex: 1 }}><CScreen><CHeader title={$t("app.chat.screens.Mood.moods", "Moods")} />
@@ -138,7 +139,7 @@ export function StatusView({ navigation, route }: any) {
         {mine ? <RedBtn icon="trash" title={$t("app.chat.screens.Mood.delete_mood", "Delete Mood")} disabled={deleting} onPress={() => setSheet('delete')} /> : <>
           {v.canReact !== false ? <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{CHAT_REACTIONS.map(m => <Pressable key={m} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.screens.Mood.react", "React")} ${m}`} accessibilityState={{ selected: reacted === m }} onPress={() => react(m)}
             style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: reacted === m ? CC.tealSoft : 'transparent' }}><BubbleMoji id={m} size={34} /></Pressable>)}</View> : null}
-          {v.canReply !== false ? <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.Mood.reply_privately", "Reply privately")} value={r} onChangeText={setR} maxLength={1000} /></View><CBtn title={$t("app.chat.screens.Mood.send", "Send")} disabled={!r.trim() || sending} onPress={reply} /></View> : null}</>}
+          {v.canReply !== false ? <Mo motionKey="glow.r72_blinks_stories_reply_to_blink_sent" trigger={replied}><View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.Mood.reply_privately", "Reply privately")} value={r} onChangeText={setR} maxLength={1000} /></View><CBtn title={$t("app.chat.screens.Mood.send", "Send")} disabled={!r.trim() || sending} onPress={reply} /></View></Mo> : null}</>}
       </ScrollView></KeyboardAvoidingView>
 
       <Sheet open={sheet === 'delete'} onClose={() => { if (!busy.current) { setSheet(null); setFailed(false); } }}>

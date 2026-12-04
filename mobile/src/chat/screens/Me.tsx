@@ -35,6 +35,7 @@ import { savePrivate } from '../../lib/privateAccount';
 import { privateDeps } from '../../lib/privateDeps';
 import { SignInNeeded } from './Chats';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Mo } from '../../lib/motionKit';
 
 export function ChatMe({ navigation }: any) {
   const maxAcc = useLimit('maxAccounts', MAX_ACCOUNTS);   // R96: the admin key, not a fixed 5
@@ -159,7 +160,7 @@ export function LanguageRegion() {
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.state_union_territory_optional", "STATE / UNION TERRITORY (OPTIONAL)")}</Text>
         <CInput label={$t("app.chat.screens.Me.pin_code_fills_the_state_for_you", "PIN code (fills the state for you)")} value={pin} onChangeText={v => setPin(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} />
         {pin.length === 6 ? <Text style={[ct.tiny, { marginTop: S.xs }]}>{stateForPin(pin) ? `Looks like ${stateName(stateForPin(pin))} — tap it below to save` : 'We couldn’t match that PIN — pick your state below'}</Text> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{IN_STATES.map(st => <CChip key={st.code} label={st.name} active={myState === st.code || (!myState && stateForPin(pin) === st.code)} onPress={() => !busy && apply({ state: st.code }, `${st.name} saved`).then(() => setMyState(st.code))} />)}</View>
+        <Mo motionKey="both.r72_shared_region_flag_slide" trigger={myState}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{IN_STATES.map(st => <CChip key={st.code} label={st.name} active={myState === st.code || (!myState && stateForPin(pin) === st.code)} onPress={() => !busy && apply({ state: st.code }, `${st.name} saved`).then(() => setMyState(st.code))} />)}</View></Mo>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.used_for_regional_features_and_language_", "Used for regional features and language suggestions. Your PIN code isn’t saved.")}</Text>
       </CCard> : null}
       <CCard style={{ marginTop: S.md }}>

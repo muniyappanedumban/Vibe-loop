@@ -12,6 +12,7 @@ import { BrainNodes } from '../components/BrainNodes';
 import { realDna } from '../lib/brainNodes';
 import { loopScore } from '../lib/score';
 import { ago } from '../lib/util';
+import { Mo } from '../lib/motionKit';
 
 export function Library({ navigation }: any) {
   const st = useStore();
@@ -70,14 +71,14 @@ export function Memory({ navigation }: any) {
       <Screen>
         <Header title={$t("app.screens.Library.brain_map", "Brain Map")} sub={$t("app.screens.Library.what_works_uniquely_for_you", "What works — uniquely for you")} />
         {topics.length ? <LinearGradient colors={['#22389F', '#0E1838']} style={{ borderRadius: 28, padding: 8 }}>
-          <Svg width="100%" height={250} viewBox="0 0 300 250">
+          <Mo motionKey="glow.r72_loops_lifereel_memory_nodes_connect"><Svg width="100%" height={250} viewBox="0 0 300 250">
             {nodes.slice(1).map((n, i) => <Line key={i} x1={150} y1={110} x2={n.x} y2={n.y} stroke="rgba(255,255,255,0.18)" strokeWidth={2} />)}
             {nodes.map(n => (<React.Fragment key={n.label}>
               <Circle cx={n.x} cy={n.y} r={n.r + 6} fill={n.c} opacity={0.25} />
               <Circle cx={n.x} cy={n.y} r={n.r} fill={n.label === 'You' ? C.lime : n.c} />
               <SText x={n.x} y={n.y + 4} fontSize={n.label === 'You' ? 13 : 9} fontWeight="800" fill={n.label === 'You' ? C.ink : '#fff'} textAnchor="middle">{n.label}</SText>
             </React.Fragment>))}
-          </Svg>
+          </Svg></Mo>
         </LinearGradient> : (
           <Card><Text style={T.h3}>{$t("app.screens.Library.your_map_starts_with_a_loop", "Your map starts with a Loop")}</Text><Text style={T.small}>{$t("app.screens.Library.make_a_loop_and_its_topic_shows_here", "Make a Loop and its topic shows here.")}</Text></Card>)}
         <BrainNodes loops={scored} navigation={navigation} />

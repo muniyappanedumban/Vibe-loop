@@ -1396,3 +1396,5 @@ from . import safety_now; app.include_router(safety_now.router)  # R132 screen 5
 from . import holidays; app.include_router(holidays.router)  # C/8 the staff's holiday list for anyone choosing a date (features.holidayDates OFF; vibeloop3)
 from . import app_packages; app.include_router(app_packages.router)  # owner decision 5: switches and pins for certificate pinning, receiving shares, 360° sphere (all OFF; native parts wait for the install; tab vibeloop4)
 from . import follow_alerts; app.include_router(follow_alerts.router)  # R72 slice 4: opt in to brand drop alerts, follow an info page (features.dropAlerts, pageFollow OFF; tab vibeloop4)
+from . import trust_score; app.include_router(trust_score.router)  # R72 slice 4: own trust score and today's vibe, seen only by the person (features.trustScore, vibeMeter OFF; tab vibeloop4)
+from . import word_cards; app.include_router(word_cards.router)  # R72 slice 4: team-written word cards in Indian languages (features.wordCards OFF; tab vibeloop4)

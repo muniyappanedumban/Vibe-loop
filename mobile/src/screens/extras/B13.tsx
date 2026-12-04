@@ -1,5 +1,5 @@
 import { SessionsLink } from '../LoopSessions';
-import { t as $t } from '../../lib/config';
+import { t as $t, useConfig } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
 import { FixedFooter, FooterHost } from '../../components/UI';
@@ -11,10 +11,12 @@ import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, useToast } from '../../components/UI';
-import { call } from '../../lib/api';
+import { call, useSession } from '../../lib/api';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
 import type { AddonEntry } from './B2';
+import { Mo } from '../../lib/motionKit';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -142,8 +144,16 @@ export function WanderLists({ navigation }: any) {
     </CollapsibleSection>
   </Screen>;
 }
+/** features.wanderVisited (OFF): tick the stops you've been to. Kept on this phone only, per account and list; nothing is sent. */
+function useVisited(id: string | undefined): [string[], (k: string) => void] {
+  const on = useConfig(c => (c.cfg.features as any).wanderVisited === true); const who = useSession(x => x.activeId); const key = `vl.wander.visited.${who}.${id}`;
+  const [v, setV] = useState<string[]>([]);
+  useEffect(() => { setV([]); if (on && id) AsyncStorage.getItem(key).then(x => setV(x ? JSON.parse(x) : [])).catch(() => {}); }, [key, on]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const flip = (k: string) => setV(cur => { const n = cur.includes(k) ? cur.filter(x => x !== k) : [...cur, k]; AsyncStorage.setItem(key, JSON.stringify(n)).catch(() => {}); return n; });
+  return [on ? v : [], on ? flip : (() => {}) as any];
+}
 export function WanderList({ route, navigation }: any) {
-  const id = route?.params?.id as string | undefined;
+  const id = route?.params?.id as string | undefined; const [visited, flipVisited] = useVisited(id); const visitOn = useConfig(c => (c.cfg.features as any).wanderVisited === true);
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Guide>(id ? `/addons/b13/guides/${id}` : null); const { busy, run } = useAct(show, reload);
   if (!id) return <Screen><Header title={$t("app.screens.extras.B13.wander_list", "Wander List")} /><Card><Empty text="Open a list from Wander Lists." /></Card></Screen>;
   return <View style={{ flex: 1 }}><Screen>
@@ -158,8 +168,9 @@ export function WanderList({ route, navigation }: any) {
           onPress={() => run(() => call('POST', `/addons/b13/guides/${id}/follow`), d.following ? 'Unfollowed' : "Following — we'll tell you when it changes")} />}<ReportFlag id={`guide:${d.id}`} mine={d.mine} />
       </View>
       <CollapsibleSection screen="WanderList" id="stops" index={0} title={`${d.stops?.length ?? 0} stops`}><Card>
-        {(d.stops ?? []).map((s, i) => <Row key={`${i}-${s.name}`} icon={s.gem ? 'star' : 'pin'} title={`${i + 1}. ${s.name}`}
-          sub={[s.area, s.note, s.gem ? `Hidden Gem · ▲ ${s.gem.upvotes}` : ''].filter(Boolean).join(' · ')} />)}
+        {(d.stops ?? []).map((s, i) => { const k = `${i}-${s.name}`; const been = visited.includes(k); return <Mo key={k} motionKey="glow.r72_glow_extras_wander_list_check_map" trigger={been}><Row icon={been ? 'check' : s.gem ? 'star' : 'pin'} title={`${i + 1}. ${s.name}`}
+          sub={[s.area, s.note, s.gem ? `Hidden Gem · ▲ ${s.gem.upvotes}` : ''].filter(Boolean).join(' · ')}
+          right={visitOn ? <Chip label={been ? 'Been there' : 'Mark visited'} active={been} onPress={() => flipVisited(k)} /> : undefined} /></Mo>; })}
       </Card></CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
@@ -230,6 +241,16 @@ type LProfile = { user: U; speaks: string[]; learning: string[]; note: string; o
 type LReq = { id: string; message: string; status: string; at: number; incoming: boolean; user: U };
 type LHome = { languages: Record<string, string>; profile: LProfile | null; incoming: LReq[]; outgoing: LReq[]; buddies: LReq[] };
 type LMatch = LProfile & { teachesYou: string[]; learnsFromYou: string[]; request: string | null };
+/** features.wordCards (OFF): word cards the team wrote and a named person checked (decision 6); tap one to turn it to its other language. */
+function WordCards() {
+  const on = useConfig(c => (c.cfg.features as any).wordCards === true); const [items, setItems] = useState<{ word: string; lang: string; other: string; otherLang: string; note: string }[]>([]); const [flipped, setFlipped] = useState<Record<number, boolean>>({});
+  useEffect(() => { setItems([]); if (on) call<any>('GET', '/word-cards').then(r => setItems(r.items ?? [])).catch(() => setItems([])); }, [on]);
+  if (!on || !items.length) return null;
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{items.slice(0, 12).map((c, i) => { const f = !!flipped[i]; return (
+    <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${f ? c.other : c.word}, tap to turn`} onPress={() => setFlipped(x => ({ ...x, [i]: !f }))}>
+      <Mo motionKey="glow.r72_glow_extras_word_flip_language" trigger={f}><Card style={{ minWidth: 96, alignItems: 'center' }}><Text style={T.h3}>{f ? c.other : c.word}</Text><Text style={T.tiny}>{(f ? c.otherLang : c.lang).toUpperCase()}</Text></Card></Mo>
+    </Pressable>); })}</View>;
+}
 export function TongueSwap({ navigation }: any) {
   const { toast, show } = useToast();
   const [d, err, reload] = useLoad<LHome>('/addons/b13/lang');
@@ -244,6 +265,7 @@ export function TongueSwap({ navigation }: any) {
   const editing = edit || !d.profile;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B13.tongue_swap", "Tongue Swap")} sub={$t("app.screens.extras.B13.teach_what_you_speak_learn_what_they_spe", "Teach what you speak, learn what they speak")} />
+    <WordCards />
     {editing ? <Card>
       <Text style={T.tiny}>{$t("app.screens.extras.B13.i_speak_up_to_8", "I SPEAK (UP TO 8)")}</Text>
       <Chips>{Object.entries(d.languages).map(([c, n]) => <Chip key={c} label={n} active={speaks.includes(c)} onPress={() => { toggle(speaks, setSpeaks, c, 8); setLearning(learning.filter(x => x !== c)); }} />)}</Chips>

@@ -18,6 +18,7 @@ import { ago, HOUR } from '../lib/util';
 import { call, online, useSession } from '../lib/api';
 import { must } from '../lib/sync';
 import { InviteSupporters, LoopSupport } from './CreatorSales';
+import { Mo } from '../lib/motionKit';
 
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
   testing: { label: 'TESTING', color: C.violet, bg: C.violetSoft }, locked: { label: 'LOCKED', color: C.inkSoft, bg: '#ECE9F5' },
@@ -111,13 +112,15 @@ export function NewLoop({ navigation, route }: any) {
   );
 }
 
+/** features.loopStagePill (OFF): where a Loop is, in order. */
+const LOOP_STAGES: [string, string][] = [['testing', 'Testing'], ['released', 'Released'], ['archived', 'Archived']];
 export function LoopDetail({ navigation, route }: any) {
   const id = route?.params?.id ?? 'l1';
   const st = useStore();
   const l = st.loops.find(x => x.id === id); const [inviting, setInviting] = useState(false);
   const [ver, setVer] = useState<'A' | 'B' | undefined>(undefined);
   const [note, setNote] = useState('');
-  const { toast, show } = useToast(); const extras = useLoopExtras();
+  const { toast, show } = useToast(); const extras = useLoopExtras(); const stagesOn = useConfig(c => (c.cfg.features as any).loopStagePill === true);   // OFF
   if (!l) return online() ? <FanReact navigation={navigation} route={route} /> : <Screen><Header title={$t("app.screens.Loops.loop_not_found", "Loop not found")} /></Screen>;   // one I'm a member of isn't in my own list
   const sc = loopScore(l, ver); const b = breakdown(l, ver); const h = loopHealth(l); const sen = sentiment(l);
   const left = Math.max(0, l.openedAt + l.windowHours * HOUR - Date.now());
@@ -128,6 +131,7 @@ export function LoopDetail({ navigation, route }: any) {
       <Screen>
         <Header title={l.title} sub={`${l.template} · ${l.members.length}/${l.sizeLimit} members`} right={<IconBtn name="link" label={$t("app.screens.Loops.invite_link", "Invite link")} onPress={() => { if (online()) return setInviting(x => !x); const c = st.makeInvite(l.id); show(`One-time invite ${c} · expires in 24h`); }} />} />
         {inviting ? <InviteCard id={l.id} invite={l.invite} onClose={() => setInviting(false)} /> : null}
+        {stagesOn ? <Mo motionKey="glow.r72_loops_lifereel_loop_stage_advance" trigger={l.status} style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>{LOOP_STAGES.map(([k, label]) => <Tag key={k} label={label} color={l.status === k ? C.ink : C.inkSoft} bg={l.status === k ? C.lime : C.track} />)}</Mo> : null}
         <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.dark}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <ScoreRing score={sc} dark size={124} target={l.minScore} />
@@ -229,7 +233,7 @@ export function FanReact({ navigation, route }: any) {
   const [kind, setKind] = useState<VibeKind | null>(null);
   const [text, setText] = useState('');
   const [anon, setAnon] = useState(false);
-  const { toast, show } = useToast();
+  const { toast, show } = useToast(); const tallyOn = useConfig(c => (c.cfg.features as any).fanTally === true);   // features.fanTally (OFF): after your own reaction, how this version's reactions add up
   if (!l) return <Screen><Header title={$t("app.screens.Loops.loop", "Loop")} />{err ? <><LoopOffers only={id} onJoin={() => setN(x => x + 1)} /><LoadError msg={err} onRetry={() => setN(n + 1)} /></> : <Text style={T.small}>{live ? 'Loading…' : 'Sign in to see this Loop'}</Text>}</Screen>;
   const may = canReact(l, me, ver);
   const mine = may === 'notMember' ? null : me;   // only for oneself, and only as a member
@@ -268,6 +272,7 @@ export function FanReact({ navigation, route }: any) {
             </Pressable>
           ))}
         </View>
+        {tallyOn && mine && (l.reactions ?? []).some((r: any) => r.version === d.version && (r.mine === true || r.memberId === mine)) ? <Mo motionKey="glow.r72_loops_lifereel_fan_vote_tally" trigger={(l.reactions ?? []).length} style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{(['share', 'forme', 'work', 'skip'] as VibeKind[]).map(k => <Text key={k} style={{ flex: 1, color: '#fff', fontSize: 12, textAlign: 'center' }}>{(l.reactions ?? []).filter((r: any) => r.version === d.version && r.kind === k).length}</Text>)}</Mo> : null}
         <Field placeholder={$t("app.screens.Loops.tell_the_creator_why_helps_quality_score", "Tell the creator why (helps quality score)")} value={text} onChangeText={setText} multiline style={{ marginTop: 14, backgroundColor: '#1E1938', borderColor: '#2E2752', color: '#fff' } as any} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <Toggle value={anon} onChange={setAnon} label={$t("app.screens.Loops.anonymous", "Anonymous")} /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Loops.send_anonymously", "Send anonymously")}</Text>

@@ -36,6 +36,8 @@ import { AppState, Image, Platform } from 'react-native';
 import { SignInNeeded } from './Chats';
 import { audienceName, loadMoodRules, MoodRules } from './Mood';
 import { HoodBadges, HoodEventsRow } from './HoodEvents';
+import { Mo } from '../../lib/motionKit';
+import { VibeMeterCard } from '../../components/OwnScores';
 
 export function Friends({ navigation }: any) {
   const st = useChat(); const tr = useT(); const [h, setH] = useState(''); const { toast, show } = useCToast();
@@ -111,6 +113,7 @@ export function Vibes({ navigation }: any) {
     <CScreen>
       <CTop title={tr('nav.Vibes', 'Moods')} right={<CIconBtn name="gear" label={$t("app.chat.screens.Mood.mood_settings", "Mood settings")} onPress={() => navigation.navigate('MoodSettings')} />} />
       <OfflineNote what="Moods" />
+      <VibeMeterCard />
       <CCard onPress={() => navigation.navigate('StatusCompose')} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: 14 }}>
         <LinearGradient colors={AQUA as any} style={{ width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="plus" color="#fff" /></LinearGradient>
         <View style={{ flex: 1 }}><Text style={ct.h3}>{mine.length ? `Your Moods · ${mine.length} active` : 'Share a Mood'}</Text><Text style={ct.small}>{mediaOn ? 'Photo, video, text or mood' : 'Text or mood'} · disappears after {statusH} {$t("app.chat.screens.People.hours", "hours")}</Text></View>
@@ -165,7 +168,7 @@ export function StatusCompose({ navigation }: any) {
         </View>
         <CInput value={text} onChangeText={setText} placeholder={$t("app.chat.screens.People.add_a_caption_optional", "Add a caption (optional)")} maxLength={300} />
       </>) : (<>
-      <View style={[s.preview, { backgroundColor: bg }]}>{kind === 'mood' ? <BubbleMoji id={moji} size={120} /> : <Text style={{ color: inkOn(bg), fontWeight: '700', fontSize: 24, textAlign: 'center' }}>{text || 'Type your Vibe…'}</Text>}</View>
+      <Mo motionKey="glow.r72_blinks_stories_bg_colour_cycle" trigger={bg}><View style={[s.preview, { backgroundColor: bg }]}>{kind === 'mood' ? <BubbleMoji id={moji} size={120} /> : <Text style={{ color: inkOn(bg), fontWeight: '700', fontSize: 24, textAlign: 'center' }}>{text || 'Type your Vibe…'}</Text>}</View></Mo>
       <View style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.md }}>{BGS.map(b => <Pressable key={b} accessibilityRole="button" accessibilityState={{ selected: bg === b }} onPress={() => setBg(b)} accessibilityLabel={`${$t("app.lib.colourName.background", "Background colour")}: ${colourName(b)}`} hitSlop={4} style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: b, borderWidth: bg === b ? 3 : 0, borderColor: CC.sun }} />)}</View>
       {kind === 'text' ? <CInput value={text} onChangeText={setText} placeholder={$t("app.chat.screens.People.what_s_the_vibe", "What's the vibe?")} multiline maxLength={200} /> : (<>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>{BUBBLE_CATEGORIES.map(c => <CChip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
@@ -216,10 +219,10 @@ export function Towns({ navigation }: any) {
             <LinearGradient colors={[hue(t.hue, 70, 55), hue(t.hue + 50, 70, 40)]} style={s.townIcon}><ChatIcon name={t.open ? 'towns' : 'lock'} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
             <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{t.about || (t.open ? 'Open Hood' : 'Invite only')} · {t.members} {$t("app.chat.screens.People.members_2", "members")}</Text></View>
           </View>
-          {t.rules && rulesFor === t.id ? <View style={{ marginTop: 10, padding: S.md, borderRadius: 14, backgroundColor: CC.bg }}>
+          {t.rules && rulesFor === t.id ? <Mo motionKey="glow.r72_squad_moods_hoods_town_card_unfold" now><View style={{ marginTop: 10, padding: S.md, borderRadius: 14, backgroundColor: CC.bg }}>
             <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.People.hood_rules", "HOOD RULES")}</Text><Text style={{ color: CC.ink, lineHeight: 20 }}>{t.rules}</Text>
             <CBtn small title={t.approval ? 'I accept · request to join' : 'I accept · join'} style={{ marginTop: 10 }} onPress={() => { setRulesFor(null); chat.joinTown(t.id, code[t.id], true).then((r: any) => { show(r?.requested ? `Request sent to ${t.name}'s moderators` : `Joined ${t.name}`); if (!r?.requested) setJoinN(n => n + 1); }).catch(e => show(e.message, true)); }} />
-          </View> : null}
+          </View></Mo> : null}
           {t.requested ? <Text style={[ct.small, { marginTop: 10 }]}>{$t("app.chat.screens.People.request_sent_waiting_for_a_moderator", "Request sent · waiting for a moderator")}</Text>
           : t.open ? <CBtn small title={t.approval ? 'Request to join' : 'Join'} icon="plus" style={{ marginTop: 10 }} onPress={() => t.rules ? setRulesFor(t.id) : chat.joinTown(t.id).then((r: any) => { show(r?.requested ? `Request sent to ${t.name}'s moderators` : `Joined ${t.name}`); if (!r?.requested) setJoinN(n => n + 1); }).catch(e => show(e.message, true))} />
             : <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 10 }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.People.invite_code", "Invite code")} value={code[t.id] ?? ''} onChangeText={v => setCode({ ...code, [t.id]: v })} autoCapitalize="characters" /></View><CBtn small title={$t("app.chat.screens.People.join", "Join")} onPress={() => chat.joinTown(t.id, code[t.id]).then(() => { show('Joined'); setJoinN(n => n + 1); }).catch(e => show(e.message, true))} style={{ height: 50 }} /></View>}
@@ -254,7 +257,7 @@ export function TownRoom({ route, navigation }: any) {
   };
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={t.name} sub={`${t.open ? 'Open' : 'Secret'} Town · ${t.members} members · you are ${t.role ?? 'visitor'}`} />
+      <Mo motionKey="glow.r72_squad_moods_hoods_member_join_bubble" trigger={t.members}><CHeader title={t.name} sub={`${t.open ? 'Open' : 'Secret'} Town · ${t.members} members · you are ${t.role ?? 'visitor'}`} /></Mo>
       {t.role ? null : <TownJoin id={id} code={code} town={t} show={show} onIn={open} />}
       {t.board.length || admin ? (
         <CCard style={{ marginBottom: S.md, backgroundColor: CC.sunSoft, borderColor: CC.sun }}>

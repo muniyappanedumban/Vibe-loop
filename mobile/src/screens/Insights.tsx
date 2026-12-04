@@ -13,6 +13,7 @@ import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Bar, Section, Tag,
 import { call, online } from '../lib/api';
 import { lexText } from '../lib/lexicon';
 import { ago } from '../lib/util';
+import { Mo } from '../lib/motionKit';
 
 function useLoad<X>(path: string | null, deps: any[] = []) {
   const [data, setData] = useState<X | null>(null); const [err, setErr] = useState('');
@@ -54,8 +55,8 @@ export function Wellbeing() {
         <Text style={T.tiny}>{$t("app.screens.Insights.today", "TODAY")}</Text>
         <Text style={[T.h1, { marginTop: 4 }]}>{fmtMin(s.minutesToday)}</Text>
         <Text style={T.small}>{p.dailyLimitMin ? `of your ${fmtMin(p.dailyLimitMin)} daily limit` : 'No daily limit set'} · 7-day average {fmtMin(s.averageMin)}</Text>
-        {p.dailyLimitMin ? <View style={{ marginTop: 10 }}><Bar pct={Math.min(100, (100 * s.minutesToday) / p.dailyLimitMin)} color={s.limitReached ? C.danger : C.violet} /></View> : null}
-        {s.nudges.map((n: string) => <Text key={n} style={[T.body, { marginTop: 8, color: s.limitReached ? C.danger : C.ink }]}>{n}</Text>)}
+        {p.dailyLimitMin ? <Mo motionKey="both.r72_shared_screen_time_ring" style={{ marginTop: 10 }}><Bar pct={Math.min(100, (100 * s.minutesToday) / p.dailyLimitMin)} color={s.limitReached ? C.danger : C.violet} /></Mo> : null}
+        {s.nudges.map((n: string) => <Mo key={n} motionKey="both.r72_shared_take_a_break_fade"><Text style={[T.body, { marginTop: 8, color: s.limitReached ? C.danger : C.ink }]}>{n}</Text></Mo>)}
         <View style={[st2.chips, { marginTop: 10 }]}>{([7, 30] as const).map(n => <Chip key={n} label={`${n} days`} active={span === n} onPress={() => setSpan(n)} />)}</View>
         {s.split && (s.split.glow || s.split.hush) ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Insights.last", "Last")} {span} {$t("app.screens.Insights.days_glow", "days · Glow")} {fmtMin(s.split.glow)} · Hush {fmtMin(s.split.hush)}{s.busiestDay ? ` · busiest day ${s.busiestDay.slice(5)}` : ''}</Text> : null}
         <View style={st2.week}>
@@ -256,7 +257,7 @@ export function Copyright({ navigation }: any) {
         <CollapsibleSection screen="Copyright" id="about-your-posts" index={0} title={$t("app.screens.Insights.about_your_posts", "About your posts")}>
           {x.againstMe.length ? x.againstMe.map((n: any) => (
             <Card key={n.id} style={{ marginBottom: S.sm }}>
-              <Text style={T.h3}>{STATUS[n.status] ?? n.status}</Text>
+              <Mo motionKey="both.r72_shared_claim_status_steps" trigger={n.status}><Text style={T.h3}>{STATUS[n.status] ?? n.status}</Text></Mo>
               <Text style={T.small}>{$t("app.screens.Insights.claim_by", "Claim by")} {n.claimantName} · {ago(n.at)}</Text>
               <Text style={[T.body, { marginTop: 6 }]} numberOfLines={3}>{n.work}</Text>
               {n.decisionNote ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Insights.note", "Note:")} {n.decisionNote}</Text> : null}

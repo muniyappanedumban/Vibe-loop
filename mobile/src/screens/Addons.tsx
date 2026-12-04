@@ -21,6 +21,7 @@ import { ago } from '../lib/util';
 import { lost, reach, said, title, warn, words, type Action } from '../lib/safeArrival';
 import { ADDON_ENTRIES } from './extras/index';
 import { extraShown } from '../lib/sectionSwitches';
+import { Mo } from '../lib/motionKit';
 
 type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
@@ -73,7 +74,7 @@ export function DailySpark() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.Addons.daily_spark", "Daily Spark")} sub={d ? `${d.total} answer${d.total === 1 ? '' : 's'} today` : 'Today’s question'} />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.Addons.today", "TODAY ·")} {d.day}</Text><Text style={[T.h2, { marginTop: 6 }]}>{d.question}</Text></Card>
+      <Mo motionKey="glow.r72_glow_extras_spark_of_day_glint"><Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.Addons.today", "TODAY ·")} {d.day}</Text><Text style={[T.h2, { marginTop: 6 }]}>{d.question}</Text></Card></Mo>
       {!d.answered || edit ? <Card style={{ marginTop: S.md }}>
         <Field label={d.answered ? 'Edit your answer' : 'Your answer (others’ answers unlock after you post)'} value={txt} onChangeText={setTxt} multiline maxLength={280} placeholder={$t("app.screens.Addons.keep_it_real", "Keep it real…")} />
         <Btn title={busy ? 'Posting…' : d.answered ? 'Save' : 'Post answer'} disabled={busy || !txt.trim()} onPress={send} />
@@ -130,7 +131,7 @@ export function Kudos() {
         <Field label={$t("app.screens.Addons.to_id", "To (@ID)")} value={to} onChangeText={setTo} autoCapitalize="none" placeholder="@name" />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{Object.entries(d.kinds).map(([k, l]) => <Chip key={k} label={l} active={kind === k} onPress={() => setKind(k)} />)}</View>
         <Field label={$t("app.screens.Addons.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={140} placeholder={$t("app.screens.Addons.your_tips_saved_my_trip", "Your tips saved my trip")} />
-        <Btn title={busy ? 'Sending…' : 'Send kudos'} icon="heart" disabled={busy || to.trim().length < 2 || d.left < 1} onPress={give} />
+        <Mo motionKey="glow.r72_squad_moods_hoods_kudos_card_slide" trigger={d.left}><Btn title={busy ? 'Sending…' : 'Send kudos'} icon="heart" disabled={busy || to.trim().length < 2 || d.left < 1} onPress={give} /></Mo>
       </Card>
       <CollapsibleSection screen="Kudos" id="kudos-board-this-week" index={0} title={$t("app.screens.Addons.kudos_board_this_week", "Kudos Board · this week")}><Card>{d.board.map((b, i) => <Row key={b.user?.id ?? i} icon="star" tint={i < 3 ? C.tangerine : C.violet} title={`${i + 1}. ${b.user?.name}`} sub={b.user?.handle} right={<Tag label={String(b.count)} />} />)}
         {!d.board.length ? <Text style={T.small}>{$t("app.screens.Addons.no_kudos_this_week_yet_be_the_first", "No kudos this week yet — be the first.")}</Text> : null}</Card></CollapsibleSection>

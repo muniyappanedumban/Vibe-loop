@@ -46,7 +46,7 @@ import { settingsTiles } from '../theme/designLook';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS } from '../lib/vibemoji';
 import { useSocial, creator, compact } from '../store/useSocial';
-import { useStore } from '../store/useStore';
+import { useStore, RESETTABLE } from '../store/useStore';
 import { useSession, online, call } from '../lib/api';
 import { readPrivate, savePrivate } from '../lib/privateAccount';
 import { REPORT_CHIPS } from '../lib/report';
@@ -55,6 +55,8 @@ import { signOut, refresh } from '../lib/sync';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AssessmentsRow } from './Assessments';
+import { Mo } from '../lib/motionKit';
+import { TrustScoreCard } from '../components/OwnScores';
 
 export function Emoji({ route }: any) {
   const ins = useSafeAreaInsets();
@@ -74,9 +76,9 @@ export function Emoji({ route }: any) {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 14 }}>{['All', 'My Pack', ...VIBEMOJI_CATEGORIES].map(c => <Chip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
         </View>}
         renderItem={({ item }) => (
-          <Pressable accessibilityRole="button" onPress={() => setSel(item.id)} style={[s.cell, st.reactionPack.includes(item.id) && { borderColor: C.violet }]} accessibilityLabel={item.name}>
+          <Mo motionKey="both.r72_shared_emoji_grid_category_jump" trigger={cat}><Pressable accessibilityRole="button" onPress={() => setSel(item.id)} style={[s.cell, st.reactionPack.includes(item.id) && { borderColor: C.violet }]} accessibilityLabel={item.name}>
             <VibeMoji id={item.id} size={46} />
-          </Pressable>)} />
+          </Pressable></Mo>)} />
       {m ? (
         <View style={s.sheet}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
@@ -162,6 +164,7 @@ export function Trust({ navigation }: any) {
       <Screen>
         <Ev motionKey="both.r132_screen_privacy_enter" kind="rise"><Header title={$t("app.screens.Extras.privacy_safety", "Privacy & Safety")} sub={$t("app.screens.Extras.privacy_lock_block_shield_comment_guard", "Privacy Lock · Block Shield · Comment Guard")} /></Ev>
         <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.trustHero}><Icon name="shield" color={C.lime} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Extras.you_re_in_control", "You're in control")}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} {$t("app.screens.Extras.blocked", "blocked ·")} {st.restricted.length} {$t("app.screens.Extras.restricted", "restricted ·")} {st.reports.length} {$t("app.screens.Extras.reports", "reports")}</Text></View></LinearGradient>
+        <TrustScoreCard />
         <Card style={{ marginTop: S.lg }}>
           <Row icon="lock" title={$t("app.screens.Extras.private_account", "Private account")} sub={live && priv === undefined ? 'Loading' : live && priv === null ? 'Not loaded. Tap here to try again.' : 'Only approved followers see your posts'} onPress={priv === null && live ? load : undefined}
             right={live && typeof priv !== 'boolean' ? undefined : <Toggle value={live ? !!priv : p.privateAccount} onChange={setPriv} label={$t("app.screens.Extras.private_account", "Private account")} />} />
@@ -230,11 +233,14 @@ function LiteCard() {  // EM-14-016 / EM-18-013/016
 function MotionCard() {
   const cfg = useConfig(c => c.cfg); const picks = useMyPicks(); const set = useMotionPick(s => s.set); const mods = MOTION_MODS.filter(m => pickShown(cfg, m.key));
   const moPreview = useMotion('both.r132_settings_motion_setting_preview');   // R132 (OFF until the admin): the title moves when a choice changes, so the person sees what they picked
+  const tileOn = cfg.features ? (cfg.features as any).motionPreview === true : false; const [played, setPlayed] = useState(0);   // features.motionPreview (OFF): a tile that plays a sample on tap
   if (!mods.length) return null;
   return (
     <Card style={{ marginBottom: 12 }}>
       <Fx on={moPreview} kind="rise" changesOnly trigger={mods.map(m => picks[m.key]).join()}><Text style={T.h3}>{$t("app.screens.Extras.motion", "Motion")}</Text></Fx>
       <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.motion_phone_wins", "If Reduce Motion is on in your phone, nothing moves, whatever you choose here.")}</Text>
+      {tileOn ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Extras.motion_preview", "Play a motion sample")} onPress={() => setPlayed(n => n + 1)} style={{ alignSelf: 'flex-start', marginBottom: 10 }}>
+        <Mo motionKey="both.r72_shared_motion_preview_tile" trigger={played}><View style={{ width: 72, height: 48, borderRadius: 12, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Text style={T.tiny}>{$t("app.screens.Extras.motion_preview_tap", "Tap")}</Text></View></Mo></Pressable> : null}
       {mods.map(m => (
         <View key={m.key} style={{ marginBottom: 10 }}>
           <Text style={[T.body, { marginBottom: 6 }]}>{m.key === 'chat' ? $t("app.screens.Extras.motion_hush", "Hush") : $t("app.screens.Extras.motion_glow", "Glow")}</Text>
@@ -243,6 +249,15 @@ function MotionCard() {
       ))}
     </Card>
   );
+}
+/** features.settingsReset (OFF): notifications, quiet hours, render quality and autosave back to the defaults (RESETTABLE). Asks once more first. */
+function ResetCard() {
+  const set = useStore(s => s.setSetting); const [sure, setSure] = useState(false); const [done, setDone] = useState(0);
+  const go = () => { if (!sure) return setSure(true); (Object.keys(RESETTABLE) as (keyof typeof RESETTABLE)[]).forEach(k => set(k as any, RESETTABLE[k] as any)); setSure(false); setDone(n => n + 1); };
+  return <Mo motionKey="both.r72_shared_reset_defaults_rewind" trigger={done}><Card style={{ marginBottom: 12 }}>
+    <Row icon="undo" title={$t("app.screens.Extras.reset_defaults", "Reset to defaults")} sub={$t("app.screens.Extras.reset_defaults_sub", "Notifications, quiet hours, video quality and autosave. Sign-in, privacy and money settings stay as they are.")} />
+    <Btn small kind={sure ? 'danger' : 'ghost'} title={sure ? $t("app.screens.Extras.reset_defaults_sure", "Tap again to reset") : $t("app.screens.Extras.reset_defaults_go", "Reset")} onPress={go} style={{ marginTop: 8 }} />
+  </Card></Mo>;
 }
 function AppearanceCard() {
   const [m, setM] = useState<AppearanceMode>(appearanceMode()); const moTheme = useMotion('both.theme_toggle');
@@ -322,11 +337,12 @@ export function SettingsHub({ navigation }: any) {
   return (
     <Screen>
       <SyncCard navigation={navigation} />
-      <Header title={$t("app.screens.Extras.control_room", "Control Room")} sub={$t("app.screens.Extras.everything_in_one_place", "Everything, in one place")} />
+      <Mo motionKey="both.r72_shared_language_switch_crossfade" trigger={strings}><Header title={$t("app.screens.Extras.control_room", "Control Room")} sub={$t("app.screens.Extras.everything_in_one_place", "Everything, in one place")} /></Mo>
       <SettingsFinder navigation={navigation} side="glow" />
       {liteOn ? <LiteCard /> : null}
       <AppLockCard />
       <QuickTapEditor />
+      {(feats as any).settingsReset === true ? <ResetCard /> : null}
       <MyPlansRow navigation={navigation} />
       <SectionsToolbar screen="SettingsHub" />
       <CollapsibleSection screen="SettingsHub" id="settings" index={0} title={$t("app.screens.Extras.settings", "Settings")} summary={SET_SECTIONS.length}>

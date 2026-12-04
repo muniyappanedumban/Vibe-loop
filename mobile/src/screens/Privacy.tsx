@@ -16,6 +16,7 @@ import { forgetSealed } from '../chat/sealGate';
 import { ago } from '../lib/util';
 import { canServer } from '../lib/capabilities';
 import { useConfig } from '../lib/config';
+import { Mo } from '../lib/motionKit';
 
 function useLoad<X>(path: string): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -50,12 +51,12 @@ export function DeleteAccount({ navigation }: any) {
       <Screen>
         <Header title={$t("app.screens.Privacy.delete_account", "Delete account")} sub={$t("app.screens.Privacy.leave_vibeloop_for_good", "Leave VibeLoop for good")} />
         {!d ? (err ? <Card><Text style={T.body}>{err}</Text></Card> : <ActivityIndicator color={C.violet} />) : d.scheduled ? (
-          <Card style={{ borderColor: C.danger }}>
+          <Mo motionKey="both.r72_shared_delete_steps_plain" now><Card style={{ borderColor: C.danger }}>
             <Text style={T.h3}>{$t("app.screens.Privacy.your_account_is_scheduled_for_deletion", "Your account is scheduled for deletion")}</Text>
             <Text style={[T.small, { marginVertical: 8 }]}>{d.erasureHeld ? 'It will be fully erased after a review, within the period the law allows.' : `It will be erased on ${d.deleteAt ? when(d.deleteAt) : 'soon'}.`} {$t("app.screens.Privacy.changed_your_mind_keep_it", "Changed your mind? Keep it.")}</Text>
             {d.waits ? <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Privacy.there_is", "There is")} {d.waits}. The account stays hidden from others and is erased once that is settled.</Text> : null}
             <Btn title={busy ? 'Working…' : 'Keep my account'} kind="ink" disabled={busy} onPress={cancel} />
-          </Card>
+          </Card></Mo>
         ) : (
           <Card>
             <Text style={T.h3}>{$t("app.screens.Privacy.what_happens", "What happens")}</Text>
@@ -135,7 +136,7 @@ export function MyData() {
         <Card>
           <Text style={T.small}>{$t("app.screens.Privacy.one_json_file_with_your_account_profile_", "One JSON file with your account, profile, settings, posts, comments, Hush chats (encrypted messages stay encrypted), uploads list, devices, security events and appeals. You can download it 3 times per hour.")}</Text>
           <Btn title={busy ? 'Preparing…' : 'Download my data'} icon="download" disabled={busy} onPress={run} style={{ marginTop: 12 }} />
-          {sum ? <Text style={[T.small, { marginTop: 10 }]}>{sum}</Text> : null}
+          {sum ? <Mo motionKey="both.r72_shared_export_ready_tick" now><Text style={[T.small, { marginTop: 10 }]}>{sum}</Text></Mo> : null}
         </Card>
         <DetailsForm savedOnly />
       </Screen>

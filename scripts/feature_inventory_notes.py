@@ -12,6 +12,8 @@ hush.pacts|C|Groups|hush.packingKits makes Pacts; hush.shopList|S
 hush.tab|C|Groups|hush.sharedBudget, hush.expenseCards|amounts of money people owe; no money moves
 hush.safeArrival|B|Messages|hush.silentCheck|safety: a missed alert matters; location is not collected
 glow.vibeMeter|B|Feed|glowLikes, glow.reactions|S
+musicSticker|Music sticker|Put one of our own sounds on a Blink, with small moving bars
+wordCards|Word cards|Word cards that turn to another Indian language, added by the team
 glow.streakGarden|C|Extensions|hush.chatStreak, hush.habitBuddies|may push people to come back daily
 glow.microChallenges|B|Communities|glow.photoPrompt, glow.dailyDoodle, competitions|public posts
 glow.spotlightWall|B|Explore|socOriginals (60-Second Fame)|chosen by staff
@@ -200,6 +202,19 @@ shareReceive|Share into VibeLoop|Share photos, videos, links and text from other
 view360Sphere|360 sphere|Turn 360 photos as a real sphere on phones
 dropAlerts|Drop alerts|Be told when a brand you chose launches a new drop
 pageFollow|Follow a page|Be told when a help or rules page you follow changes
+quizTimer|Quiz timer|A countdown bar for each Team Quiz question
+wanderVisited|Visited stops|Tick the Wander List stops you've been to, kept on the phone
+loopStagePill|Loop stages|Shows whether a Loop is testing, released or archived
+hubTabs|Help tabs|Glow and Hush tabs on the Help & Support page
+motionPreview|Motion sample|A tile that plays a sample motion in the motion settings
+settingsReset|Reset to defaults|Puts notifications, quiet hours and quality back to the defaults
+permissionExplain|Permission notes|Says what the phone will ask for, before it asks
+saathiSources|Helper sources|Shows the help articles behind a Saathi answer on request
+saathiSuggest|Helper suggestions|Suggests a follow-up question under a Saathi answer
+speakUpVoice|Speak Up by voice|Say a Speak Up report instead of typing it
+fanTally|Reaction tally|After your own reaction, how a Loop version's reactions add up
+trustScore|Own trust score|Your own score from account age, verification and standing, seen only by you
+vibeMeter|Today's vibe|Your own activity today as a meter, seen only by you
 extensions|Extensions|Where people switch extras on and off
 appIcons|App icons|Choose the app's icon
 tabEditor|Edit tabs|Move or hide the optional tabs
