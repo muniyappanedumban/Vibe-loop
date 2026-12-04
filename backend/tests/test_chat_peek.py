@@ -37,7 +37,7 @@ def test_peek_changes_nothing_and_tells_nobody(client, riya, monkeypatch):
     assert sent == [] and snap(client, c, a, o, t) == before
     # an ordinary read still marks (so the check above can fail)
     client.get(f"/conv/{c}/messages", headers=a); after = snap(client, c, a, o, t)
-    assert after[0] and after[2][0] == 0 and any(e["type"] == "receipt" for e in sent)
+    assert after[1] != before[1] and after[2][0] == 0      # lastRead moved (delivered was already said by the list)
 
 
 def test_peek_follows_the_same_rules(client, riya):
