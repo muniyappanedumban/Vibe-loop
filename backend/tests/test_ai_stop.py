@@ -137,7 +137,9 @@ KNOWN = {"captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "h
          "magic_filters.py": "asks", "media_helpers.py": "asks", "video_ops.py": "asks",
          "studio_ffmpeg.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks ai_stop before every batch)",          # R114 port: on the tip since the branch
          "colour_search.py": "never stopped: the main colours of a photo, no AI",
-         "timeline_render.py": "inside render's job (render.py asks before every job); can_burn only lists ffmpeg's filters"}
+         "timeline_render.py": "inside render's job (render.py asks before every job); can_burn only lists ffmpeg's filters",
+         "wm_copy.py": "asks",
+         "media_positions.py": "never stopped: a tool the owner runs by hand (nothing in the server calls it); reads a file's own data, no AI"}
 def test_every_file_that_runs_a_program_is_known():
     app = pathlib.Path(A.__file__).parent; found = set()
     for p in app.rglob("*.py"):

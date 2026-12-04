@@ -144,7 +144,10 @@ def test_scan_hold_and_review(client, admin, riya):
     assert client.get(up2["url"], headers=riya).status_code == 404   # blocked: gone even for the owner
     st = client.get("/me/standing", headers=riya).json(); assert any(m["id"] == up2["id"] for m in st["heldMedia"])
     a = client.post("/appeals", headers=riya, json={"kind": "media", "target": up2["id"], "reason": "It's my own drawing, nothing wrong."}).json()
-    client.post(f"/admin/appeals/{a['id']}/decide", headers=admin, json={"decision": "reverse"})
+    assert client.post(f"/admin/appeals/{a['id']}/decide", headers=admin, json={"decision": "reverse"}).status_code == 409   # ba72d8366: while its fingerprint is on the blocklist, an appeal can't bring it back
+    sha = next(h["sha256"] for h in client.get("/admin/hash-blocklist", headers=admin).json() if h["label"] == "rules")
+    assert client.delete(f"/admin/hash-blocklist/{sha}", headers=admin).status_code == 200                           # security staff take it off first
+    assert client.post(f"/admin/appeals/{a['id']}/decide", headers=admin, json={"decision": "reverse"}).status_code == 200
     assert client.get(up2["url"], headers=riya).status_code == 200 and client.get(up2["url"]).status_code == 404   # back for its owner; unpublished stays private
 
 # ---------- 7 · incidents ----------
