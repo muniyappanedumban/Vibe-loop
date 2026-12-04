@@ -5,7 +5,9 @@ import { KIT } from '../App';
 import { api } from '../api';
 
 type L = { text: string; link: string };
-type Look = { banner: { text: string; link: string; until: number | null }; header: L[]; footer: L[]; note: string; title: string; description: string; hideFromSearch: boolean };
+/** R160: landing pages staff may hide (backend/app/site_look.py Look.hidePages). */
+const LANDING_PAGES: [string, string][] = [['features', 'Features'], ['products', 'Our other apps'], ['creators', 'Creators'], ['business', 'Business'], ['advertisers', 'Advertisers'], ['about', 'About']];
+type Look = { banner: { text: string; link: string; until: number | null }; header: L[]; footer: L[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages?: string[] };
 const PATH = '/admin/site-look';
 const NAMES: Record<string, string> = { pages: 'Public profile, post and help pages', landing: 'Public website', webapp: 'User web app', adsPortal: 'Ads Manager website' };
 const day = (t: number | null) => (t ? new Date(t + 19_800_000 - 1).toISOString().slice(0, 10) : '');      // the last day it is shown, India time
@@ -43,6 +45,8 @@ export function SiteLook() {
       <label className="small">Title in search results <input value={v.title} maxLength={70} style={{ width: 320 }} onChange={e => up({ title: e.target.value })} /></label>
       <label className="small">Description in search results <textarea value={v.description} maxLength={300} rows={2} onChange={e => up({ description: e.target.value })} /></label>
       <label className="small"><input type="checkbox" checked={v.hideFromSearch} onChange={e => up({ hideFromSearch: e.target.checked })} /> Ask search engines not to list this website</label>
+      {site === 'landing' ? <div><b>Pages shown</b> <span className="muted small">Legal, safety, help, contact and sign-in pages always stay.</span><span className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
+        {LANDING_PAGES.map(([k, name]) => <label key={k} className="small"><input type="checkbox" checked={!(v.hidePages ?? []).includes(k)} onChange={e => up({ hidePages: e.target.checked ? (v.hidePages ?? []).filter(x => x !== k) : [...(v.hidePages ?? []), k] })} /> {name}</label>)}</span></div> : null}
     </div>
     <div className="row" style={{ flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
       <label className="small">Reason <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>

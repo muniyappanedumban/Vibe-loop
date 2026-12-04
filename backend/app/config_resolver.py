@@ -589,8 +589,9 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     from .feature_schedule import apply as _sched  # EM-02-031: time-boxed feature switches (overlay, never cached)
     cfg = _sched(cfg, m.get("schedules") or [], zone)
     # after the schedules, so a hold, rollout or protected key wins over a schedule that turns something on (deny wins)
+    from .screen_rules import keep as _keep_screens   # R160: account, safety and law screens stay reachable
     from .feature_registry import only_true   # a section or a screen whose value nobody can read is OFF
-    cfg = {**cfg, "modules": only_true(cfg.get("modules"), BASE["modules"]), "screens": only_true(cfg.get("screens"), BASE["screens"])}
+    cfg = {**cfg, "modules": only_true(cfg.get("modules"), BASE["modules"]), "screens": _keep_screens(only_true(cfg.get("screens"), BASE["screens"]))}
     from .first_release import overlay
     if not narrow: return nav_tabs(overlay(cfg))
     from .feature_center import narrow as _rules      # R152: who may use what; before the registry, so that what depends on a closed feature closes too
@@ -672,6 +673,8 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
     if err := _DES.validate(override.get("designs")): return err
     if err := _REM.validate(key, override, BASE["screens"], BASE["features"]): return err
     if err := _SAF.validate(override): return err
+    from .screen_rules import validate as _scr
+    if err := _scr(override): return err
     if err := _STJ.validate(override): return err
     if err := _ENT.validate(override): return err
     wv = override.get("wallet")

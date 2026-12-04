@@ -1,0 +1,16 @@
+"""R160: screens that no layer may switch off: signing in, account, security, privacy, safety reports, the person's data,
+deletion, appeals, guardians, and money already owed or paid. Switching them off would take away what the law or the
+person's own safety needs. Kept equal to admin/src/appScreens.ts ESSENTIAL_SCREENS (tests/test_screen_rules.py)."""
+ESSENTIAL = frozenset({'Account', 'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'BackstagePass', 'BusinessBilling', 'CashFlow', 'ChatSecurity', 'Copyright', 'CopyrightReport', 'DeleteAccount', 'Devices', 'Earnings', 'FollowList', 'GuardianConsent', 'HeldComments', 'MeSections', 'MutedAndBlocked', 'MyData', 'MyReceipts', 'Nominee', 'Onboarding', 'PaymentResult', 'Payments', 'PayoutDetails', 'Payouts', 'Privacy', 'PrivacyDashboard', 'Props', 'Security', 'Settings', 'SettingsHub', 'SignIn', 'SpeakUp', 'SupportTickets', 'TwoFactor', 'Wellbeing'})
+
+
+def validate(override: dict) -> str | None:
+    s = override.get("screens")
+    if not isinstance(s, dict): return None
+    bad = sorted(k for k, v in s.items() if v is False and k in ESSENTIAL)
+    return f"These screens can't be switched off (account, safety, law or money owed): {', '.join(bad)}" if bad else None
+
+
+def keep(screens: dict) -> dict:
+    """An older saved layer that switched one off: it stays on."""
+    return {**screens, **{k: True for k in ESSENTIAL if screens.get(k) is False}}

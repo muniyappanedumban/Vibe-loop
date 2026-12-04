@@ -5,6 +5,7 @@ Sites: "pages" (the pages this server makes: /@handle, /p/…, help) and the web
 Nothing here can remove what is built in: the menu, the legal links and the credit stay."""
 import re, time
 from fastapi import APIRouter, Depends, HTTPException
+from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 from . import models as M
@@ -36,6 +37,7 @@ class Look(BaseModel):
     banner: Banner = Banner(); header: list[Link] = Field(default_factory=list, max_length=4); footer: list[Link] = Field(default_factory=list, max_length=8)
     note: str = Field(default="", max_length=200); title: str = Field(default="", max_length=70); description: str = Field(default="", max_length=300)
     hideFromSearch: bool = False
+    hidePages: list[Literal["features", "products", "creators", "business", "advertisers", "about"]] = Field(default_factory=list, max_length=6)   # R160: landing only; legal, safety, help, contact and sign-in pages always stay
 EMPTY = Look().model_dump()
 
 def looks(db: Session) -> dict[str, dict]:
@@ -57,6 +59,7 @@ def get_looks(a: M.User = Depends(perm("config.read")), db: Session = Depends(ge
 def put_look(site: str, b: LookIn, a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
     from .kvutil import kv_lock
     if site not in SITES: raise HTTPException(404, "Unknown website")
+    if b.hidePages and site != "landing": raise HTTPException(422, "Only the landing website has pages that can be hidden")
     r = kv_lock(db, NS, site, {}); new = b.model_dump(exclude={"was", "reason"})
     if {**EMPTY, **(r.value or {})} != b.was.model_dump(): db.rollback(); raise HTTPException(409, "Somebody changed this website since. Load it again")
     r.value = new; changed = [k for k in new if new[k] != b.was.model_dump()[k]]
