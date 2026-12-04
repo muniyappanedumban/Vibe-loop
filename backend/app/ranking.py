@@ -196,7 +196,7 @@ def score(f: dict, cfg: dict, ctx: dict) -> float:
     w["engagement"] *= 0.5 + ctx["hypeDial"]             # Feed Dial: calm ↔ hype
     if ctx.get("coldStart"):                             # new person (day 1): chosen interests + quality + freshness lead
         w["category"] *= 2; w["interaction"] = 0; w["search"] *= 0.5
-    total = sum(w[k] * f[k] for k in w if k != "skip") - w.get("skip", 0) * f.get("skip", 0)
+    total = sum(w[k] * f.get(k, 0.0) for k in w if k != "skip")      # a weight without its signal counts nothing - w.get("skip", 0) * f.get("skip", 0)
     if f.get("seen"): total *= 1 - float(cfg.get("seenPenalty", 0.5))  # already seen recently: sinks, so the feed moves on
     return total
 
