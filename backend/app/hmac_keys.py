@@ -16,6 +16,7 @@ fixed label. JWT_SECRET then signs sign-ins only, so rotating it after a leak br
 Rotating HMAC_ROOT_KEY (R162): set the new one as HMAC_ROOT_KEY and the old one as HMAC_ROOT_KEY_PREVIOUS. What is checked by recomputing a stored
 keyed value (the two-step PIN) asks macs(): the current root first, then the previous. A match on the previous one is stored again with the current
 (the caller does it at the next correct use). Remove HMAC_ROOT_KEY_PREVIOUS once nothing needs it; anything not used by then must be set again.
+The safety PIN (duress.py) doesn't depend on this root: each PIN has its own key, stored encrypted under MASTER_KEY, which rotates on its own.
 
 Rollover: what was signed with the OLD derivation (from JWT_SECRET) is still accepted while HMAC_LEGACY_UNTIL (unix seconds, env) is in the
 future, so live step-up tokens, ad tokens, click ids and game results don't break at the switch. Set it at deploy to deploy time + the longest
