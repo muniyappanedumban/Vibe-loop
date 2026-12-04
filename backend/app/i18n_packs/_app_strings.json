@@ -5977,5 +5977,6 @@
  "app.screens.Marketplace.why_you_20_letters_or_more": "Why you (20 letters or more)",
  "app.screens.Marketplace.write_the_last_day_like_24_12_2026": "Write the last day like 24-12-2026",
  "app.screens.Marketplace.you_applied": "You applied",
- "app.screens.Marketplace.you_haven_t_applied_for_anything": "You haven’t applied for anything."
+ "app.screens.Marketplace.you_haven_t_applied_for_anything": "You haven’t applied for anything.",
+ "app.chat.screens.Chats.draft": "Draft"
 }

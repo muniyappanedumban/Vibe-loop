@@ -110,6 +110,7 @@ BASE["features"]["tabEditor"] = False  # audit 5C: people reorder / hide optiona
 BASE["features"].setdefault("membersPosts", False)  # R105: members-only posts (with Earn memberships and the creator's own tiers)
 BASE["features"]["languagePacks"] = False  # R100 (owner, 2 Dec): English only until a native reviewer signs off each language; ON = the 18 packs apply
 BASE["features"]["amoledTheme"] = False  # R90: the Black (AMOLED) appearance choice (vibeloop4), OFF until the admin turns it on
+for _k in ("viewerSwipeDown", "searchJump", "draftLabel"): BASE["features"][_k] = False   # R72 slice 1 parts (tab vibeloop4), OFF
 BASE["features"]["emojiSections"] = False  # R90: section chips in the reaction picker (vibeloop4), OFF until the admin turns it on
 BASE["features"]["unreadBrief"] = False  # curated 082: unread catch-up in Hush (on the phone only), OFF until the admin turns it on
 BASE["features"]["actionInbox"] = False  # curated 090: messages that ask you for something, across Hush chats (on the phone only), OFF until the admin turns it on

@@ -42,3 +42,5 @@ export function useComposerDraft(conv: string | undefined, text: string, setText
   }, [conv, text, paused]);
 }
 export const clearComposerDraft = (conv: string) => write(conv, '');
+/** Only whether this chat has a draft on this phone (the chat list's Draft label, features.draftLabel); its words stay where they are. */
+export const hasComposerDraft = async (conv: string): Promise<boolean> => !!(await read(conv));

@@ -167,6 +167,7 @@ META.update({"profileSong": ("glow", "vibeloop6", "normal", [])})   # audit A/P4
 META.update({"profileThemes": ("glow", "vibeloop6", "normal", [])})   # audit A/P2 profile looks
 META.update({"homeLayout": ("glow", "vibeloop6", "normal", [])})   # audit A/W9 own home page layout
 META.update({"amoledTheme": ("core", "vibeloop4", "normal", [])})   # R90 Black (AMOLED) appearance choice
+META.update({"viewerSwipeDown": ("hush", "vibeloop4", "normal", []), "searchJump": ("hush", "vibeloop4", "normal", []), "draftLabel": ("hush", "vibeloop4", "normal", [])})   # R72 slice 1 parts, OFF
 META.update({"transparencyReport": ("core", "vibeloop6", "normal", [])})   # audit A/L3 public transparency report
 META.update({"liveSupport": ("core", "vibeloop6", "normal", [])})   # EM-06-025 live chat with support, in its opening hours
 META.update({"supportProblems": ("core", "vibeloop5", "normal", [])})   # R67: repeated support problems become a help article or a staff task
