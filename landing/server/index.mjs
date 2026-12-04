@@ -151,7 +151,13 @@ export const _resetHidden = () => { hidden = { at: 0, pages: [] }; };
 /** The page a path belongs to ("/features/hush" → "features"). */
 const pageOf = rel => rel.replace(/^[/\\]+/, '').split(/[/\\]/)[0];
 /** sitemap.xml without the hidden pages' entries. */
-export const sitemapWithout = (xml, pages) => !pages.length ? xml : xml.split('\n').filter(line => !pages.some(p => new RegExp(`<loc>[^<]*/${p}(/[^<]*)?</loc>`).test(line))).join('\n');
+const esc = p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** sitemap.xml without the hidden pages: whole <url> blocks whose <loc> is the page or under it, on one line or many (vibeloop5). */
+export const sitemapWithout = (xml, pages) => !pages.length ? xml
+  : xml.replace(new RegExp(`[ \\t]*<url>(?:(?!</url>)[\\s\\S])*?<loc>[^<]*/(?:${pages.map(esc).join('|')})(?:/[^<]*)?</loc>[\\s\\S]*?</url>[ \\t]*\\n?`, 'g'), '');
+/** llms.txt without the lines that name a hidden page (a link to it or its address). */
+export const llmsWithout = (txt, pages) => !pages.length ? txt
+  : txt.split('\n').filter(line => !new RegExp(`(?:\\]\\(|https?://[^\\s)]*)/(?:${pages.map(esc).join('|')})(?:[/)\\s#?]|$)`).test(line)).join('\n');
 
 const fileCache = new Map();
 async function loadFile(path) {
@@ -192,8 +198,8 @@ async function serveStatic(req, res, cfg) {
   const hide = await hiddenPages(cfg);
   let file = hide.includes(pageOf(rel)) ? null : await loadFile(abs) || await loadFile(join(abs, 'index.html'));
   let status = 200;
-  if (file && rel === '/sitemap.xml' && hide.length) {      // a fresh body: the cached file and its compressed copies stay as built
-    const body = Buffer.from(sitemapWithout(file.body.toString('utf8'), hide));
+  if (file && (rel === '/sitemap.xml' || rel === '/llms.txt' || rel === '/llms-full.txt') && hide.length) {      // a fresh body: the cached file and its compressed copies stay as built
+    const body = Buffer.from((rel === '/sitemap.xml' ? sitemapWithout : llmsWithout)(file.body.toString('utf8'), hide));
     file = { body, type: file.type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
   }
   if (!file) { file = await loadFile(join(cfg.dist, '404.html')); status = 404; }

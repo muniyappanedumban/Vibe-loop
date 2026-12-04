@@ -1,7 +1,7 @@
 // R160: pages hidden in admin Websites answer 404 from the landing server and leave the sitemap (search engines drop them).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hiddenPages, sitemapWithout, _resetHidden } from '../../server/index.mjs';
+import { hiddenPages, llmsWithout, sitemapWithout, _resetHidden } from '../../server/index.mjs';
 
 const XML = ['<?xml version="1.0"?>', '<urlset>', '  <url><loc>https://x.in/</loc></url>', '  <url><loc>https://x.in/features</loc></url>',
   '  <url><loc>https://x.in/features/hush</loc></url>', '  <url><loc>https://x.in/featuresque</loc></url>', '  <url><loc>https://x.in/privacy</loc></url>', '</urlset>'].join('\n');
@@ -22,4 +22,15 @@ test('the hidden list comes from the API, known pages only, asked once a minute,
     assert.deepEqual(await hiddenPages({ apiOrigin: 'http://api' }, 1_100_000), ['about', 'features']);      // the last answer stays
     assert.deepEqual(await hiddenPages({ apiOrigin: '' }, 1_200_000), ['about', 'features']);
   } finally { globalThis.fetch = real; _resetHidden(); }
+});
+
+test('a sitemap written over several lines loses whole <url> blocks, never leaving one without its <loc>', () => {
+  const xml = ['<urlset>', '  <url>', '    <loc>https://x.in/about</loc>', '    <lastmod>2026-12-05</lastmod>', '  </url>', '  <url>', '    <loc>https://x.in/help</loc>', '  </url>', '</urlset>'].join('\n');
+  const out = sitemapWithout(xml, ['about']);
+  assert.ok(!out.includes('/about') && out.includes('/help') && !out.includes('<lastmod>') && (out.match(/<url>/g) || []).length === 1);
+});
+
+test('llms.txt loses the lines naming a hidden page, keeps the rest', () => {
+  const txt = ['# VibeLoop', '- [Features](https://x.in/features): what it does', '- [Hush](https://x.in/features/hush)', '- [Help](https://x.in/help)', 'Our features are many.'].join('\n');
+  assert.equal(llmsWithout(txt, ['features']), ['# VibeLoop', '- [Help](https://x.in/help)', 'Our features are many.'].join('\n'));
 });
