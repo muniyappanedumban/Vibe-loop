@@ -531,6 +531,10 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if prof.get("teen") and norm_cat(t.get("category")) in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
+    if (t.get("cities") or t.get("radius") or t.get("polygon")) and not is_known_adult(u): return False   # owner 4 Dec: location targeting never reaches under-18s (or anyone not known to be an adult)
+    from .leaving import blocked_between
+    adv = db.get(A.Advertiser, c.advertiser_id)
+    if adv and adv.owner_id and blocked_between(db, u.id, adv.owner_id): return False   # blocked either way: none of that business's ads (vibeloop4)
     if not AT.allowed(u, t, now, db.info.get("app_version")): return False  # language / city / version / hours
     if (r := t.get("radius")):  # needs the viewer's coarse (~1 km) point, sent per request and never stored; no point → not shown
         if not at: return False

@@ -6,6 +6,12 @@ import pytest
 pytestmark = pytest.mark.usefixtures("dated")   # a business account is for known adults (as test_ad_creatives)
 from tests.test_ad_creatives import setup, go_live, upload, fake_provider  # noqa: F401  (fixture re-export)
 
+@pytest.fixture(autouse=True)
+def place_gate_open(monkeypatch):
+    """Owner 4 Dec: serving by place also asks the one place gate (location_gate.allowed, tested in test_location_gate). Open here; closed on purpose below."""
+    from app import location_gate
+    monkeypatch.setattr(location_gate, "allowed", lambda db, u: True)
+
 CBE = {"lat": 11.0168, "lng": 76.9558, "km": 10, "label": "Coimbatore"}
 
 def audio(owner, dur):
@@ -103,3 +109,32 @@ def test_a_map_area_is_never_tiny_and_the_point_is_not_logged(client, admin, riy
     from app.logsafe import redact
     assert "11.02" not in redact("GET /ads/slot?place=feed&lat=11.02&lng=76.96 200") and "76.96" not in redact("lat=11.02&lng=76.96")
     assert client.get(f"/business/account", headers=riya).json()["policy"]["radius"]["enabled"] is True
+
+
+def test_location_ads_need_the_gate_an_adult_and_no_block(client, admin, riya, monkeypatch):
+    """Owner 4 Dec: ads use people's place, by city or an area (about 1 km), never for under-18s, only while the place gate is open; vibeloop4: blocks hold."""
+    from app import location_gate
+    a, cp = setup(client, admin, riya); radius_on(client, admin)
+    body = {**{k: cp[k] for k in ("name", "type", "budget")}, "startAt": cp["startAt"], "endAt": cp["endAt"], "placements": ["feed"], "targeting": {"radius": CBE}}
+    assert client.put(f"/business/campaigns/{cp['id']}", json=body, headers=riya).status_code == 200
+    go_live(client, admin, riya, cp); v = viewer(client, admin); inside = "/ads/slot?place=feed&lat=11.02&lng=76.96"
+    monkeypatch.setattr(location_gate, "allowed", lambda db, u: False)
+    assert client.get(inside, headers=v).json()["ad"] is None                                    # gate closed: the point is not used
+    monkeypatch.setattr(location_gate, "allowed", lambda db, u: True)
+    assert client.get(inside, headers=v).json()["ad"]["campaignId"] == cp["id"]
+    import app.adult as AD
+    real = AD.is_known_adult; monkeypatch.setattr(AD, "is_known_adult", lambda u, *a, **k: False)
+    from app.routes_advertisers import eligible as el
+    from app.models_ads import Campaign as Cmp
+    with SessionLocal() as db:      # not a known adult (an under-18 among them): no place-targeted ad, by area or by city
+        assert el(db, db.get(M.User, "u5"), db.get(Cmp, cp["id"]), "feed", M.now_ms(), (11.02, 76.96)) is False
+        c = db.get(Cmp, cp["id"]); c.targeting = {"cities": ["Coimbatore"]}; db.commit()
+        assert el(db, db.get(M.User, "u5"), db.get(Cmp, cp["id"]), "feed", M.now_ms(), None) is False
+        c = db.get(Cmp, cp["id"]); c.targeting = {"radius": CBE}; db.commit()
+    monkeypatch.setattr(AD, "is_known_adult", real)
+    from app.routes_advertisers import eligible
+    from app.models_ads import Campaign
+    import app.leaving as LV
+    monkeypatch.setattr(LV, "blocked_between", lambda db, me, other: True)
+    with SessionLocal() as db:
+        c = db.get(Campaign, cp["id"]); assert eligible(db, db.get(M.User, "u5"), c, "feed", M.now_ms(), (11.02, 76.96)) is False   # blocked either way
