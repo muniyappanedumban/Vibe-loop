@@ -8,7 +8,7 @@ import * as SecureStore from 'expo-secure-store';
 import { call, loadDeviceId, useSession } from '../lib/api';
 import { feature } from '../lib/config';
 import { asker, KEY_CHANGED, OWN_NEW } from './sealGate';
-import { pinDiff } from './keyPins';
+import { pairDigits, pinDiff } from './keyPins';
 import { onLeave, same, scope } from '../lib/accountScope';
 
 const KEY = (id: string) => `vibeloop.e2ee.${id.replace(/[^\w.-]/g, '_')}`;
@@ -123,29 +123,30 @@ export async function senderState(userId: string, senderKey: string): Promise<Se
   } catch { return 'changed'; }
 }
 
-/** Safety number (R162): one number for the two people, from every device key of both, sorted, so both phones show the same one.
- *  Compared aloud or by scanning the other phone's code. Once it is marked verified, a change of their keys is shown until checked again. */
+/** Safety numbers (R162, vibeloop5's read): one number per pair of devices, made from THIS phone's own key and one device key of theirs,
+ *  so a key planted in the directory can't make two phones agree: it is a device of its own in their list, which they can count, and its
+ *  number matches nothing on their phone. Their phone's QR carries its own public key: scanning it checks the key itself. */
 const VERIFIED = (userId: string) => `${KEY(useSession.getState().activeId ?? 'anon')}.verified.${userId.replace(/[^\w.-]/g, '_')}`;
-async function bothSides(userId: string): Promise<{ theirs: string[]; all: string[] }> {
+export type SafetyDevice = { key: string; digits: string; verified: boolean };
+export async function safetyNumbers(userId: string): Promise<{ myQr: string; devices: SafetyDevice[] }> {
   if (!mine) await ensureKeys(); if (!mine) throw new Error('Encryption is off');
-  const me = useSession.getState().activeId ?? ''; const theirs = (await deviceKeys(userId, true)).seal;
-  let ours: string[] = [encodeBase64(mine.publicKey)]; try { ours = [...new Set([...ours, ...(await deviceKeys(me, true)).seal])]; } catch {}
-  return { theirs, all: [...new Set([...ours, ...theirs])].sort() };
-}
-export async function safetyNumber(userId: string): Promise<{ digits: string; qr: string; theirs: string[] }> {
-  const { theirs, all } = await bothSides(userId);
+  const myPk = encodeBase64(mine.publicKey); const theirs = (await deviceKeys(userId, true)).seal;
   if (!theirs.length) throw new Error('They haven’t set up encryption yet');
-  const h = nacl.hash(decodeUTF8('vibeloop-safety-1|' + all.join('|'))); const groups: string[] = [];
-  for (let i = 0; i < 12; i++) groups.push(String(((h[i * 3] << 16) | (h[i * 3 + 1] << 8) | h[i * 3 + 2]) % 100000).padStart(5, '0'));
-  const digits = groups.join(' '); return { digits, qr: 'vlsafe:1:' + groups.join(''), theirs };
+  const ok = list(await store.get(VERIFIED(userId))) ?? [];
+  return { myQr: 'vlsafe:2:' + myPk, devices: theirs.map(k => ({ key: k, digits: pairDigits(myPk, k), verified: ok.includes(k) })) };
 }
-export async function markVerified(userId: string, theirs: string[]): Promise<void> { await store.set(VERIFIED(userId), JSON.stringify([...theirs].sort())); await store.set(AGREED(userId), JSON.stringify([...new Set([...(list(await store.get(AGREED(userId))) ?? []), ...theirs])])); }
-export async function clearVerified(userId: string): Promise<void> { await store.set(VERIFIED(userId), ''); }
-/** 'none': never checked; 'verified': the same keys as when checked; 'changed': checked once, their keys differ now. */
+/** A scanned code: their phone's own key. Accepted only if it is one of their listed device keys. */
+export const scannedKey = (data: string): string | null => { const m = /^vlsafe:2:([A-Za-z0-9+/]{43}=)$/.exec(data.trim()); return m ? m[1] : null; };
+export async function markVerified(userId: string, keys: string[]): Promise<void> {
+  const ok = list(await store.get(VERIFIED(userId))) ?? []; await store.set(VERIFIED(userId), JSON.stringify([...new Set([...ok, ...keys])]));
+  await store.set(AGREED(userId), JSON.stringify([...new Set([...(list(await store.get(AGREED(userId))) ?? []), ...keys])]));
+}
+export async function clearVerified(userId: string): Promise<void> { await store.set(VERIFIED(userId), '[]'); }
+/** 'none': nothing checked, or unknown now; 'verified': every device of theirs checked; 'changed': checked before, and a device of theirs isn't. */
 export async function verifyState(userId: string): Promise<'none' | 'verified' | 'changed'> {
-  const v = list(await store.get(VERIFIED(userId))); if (!v || !v.length) return 'none';
-  let now: string[] = []; try { now = (await deviceKeys(userId)).seal; } catch { return 'verified'; }
-  return [...now].sort().join('|') === v.join('|') ? 'verified' : 'changed';
+  const v = list(await store.get(VERIFIED(userId))) ?? []; if (!v.length) return 'none';
+  let now: string[] = []; try { now = (await deviceKeys(userId)).seal; } catch { return 'none'; }
+  return now.length && now.every(k => v.includes(k)) ? 'verified' : 'changed';
 }
 export const fingerprint = (pk?: string | null) => (pk ? pk.replace(/[^A-Za-z0-9]/g, '').slice(0, 24).match(/.{1,4}/g)!.join(' ') : '—');
 export const myPublicKey = () => (mine ? encodeBase64(mine.publicKey) : null);

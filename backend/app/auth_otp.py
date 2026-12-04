@@ -109,11 +109,12 @@ def deliver(db: Session, channel: str, target: str, name: str, code: str, kind: 
 
 def sms_total(db: Session) -> None:
     """R162: the whole service's SMS for a day (limits.smsPerDayTotal, 0 = none). Reaching it is an error in the log, so somebody looks."""
+    import logging
     from .ratelimit import _deny, limiter
     from .user_app import setting
     most = int(setting(db, "limits.smsPerDayTotal") or 0)
     if most and (retry := limiter.hit("sms:day:all", most, 86_400)):
-        logging.getLogger("vibeloop.otp").error("the day's SMS total (%s) is reached: sign-in codes go by email until it resets", most); _deny(retry)
+        logging.getLogger("vibeloop.otp").error("the day's SMS total (%s) is reached: SMS sign-in codes stop until it resets", most); _deny(retry)
 
 def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: str, identifier: str, ip: str) -> dict:
     """Create (and deliver) a code. A new code supersedes older unused ones of the same user + purpose + channel."""

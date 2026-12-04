@@ -290,7 +290,7 @@ class AddressLimitMiddleware:
         if most:
             from starlette.requests import Request
             from .ratelimit import client_ip, limiter, net
-            if (retry := limiter.hit(f"addr:min:{net(client_ip(Request(scope)))}", most, 60)):
+            if (retry := await run_in_threadpool(limiter.hit, f"addr:min:{net(client_ip(Request(scope)))}", most, 60)):      # Redis is a network call: never on the event loop
                 from starlette.responses import JSONResponse
                 return await JSONResponse({"detail": "Too many requests from this network. Try again in a moment."}, status_code=429, headers={"Retry-After": str(retry)})(scope, receive, send)
         return await self.app(scope, receive, send)

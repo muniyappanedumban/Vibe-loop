@@ -1,3 +1,4 @@
+import nacl from 'tweetnacl';
 // Row 427 key-change warning: trust-on-first-use pins (pure, tested; used by e2ee.ts deviceKeys).
 /** New keys not pinned before; `changed` only when someone was already pinned (the very first key is trusted silently). */
 export function pinDiff(pins: string[], keys: string[]): { fresh: string[]; changed: boolean } {
@@ -26,3 +27,9 @@ export const unverifiedSenderNote = (name: string) => `Sent from a device of ${n
 export const keyStateNote = (name: string, st: 'first' | 'changed') => st === 'first'
   ? `First message from this device of ${name} on this phone — compare safety numbers to be sure`
   : `${name}'s security code changed — a new phone, or somebody else: compare safety numbers`;
+/** R162 safety number of one pair of device keys: the same on both phones, whichever side computes it. 12 groups of 5 digits. */
+export const pairDigits = (a: string, b: string) => {
+  const h = nacl.hash(new TextEncoder().encode('vibeloop-safety-1|' + [a, b].sort().join('|'))); const g: string[] = [];
+  for (let i = 0; i < 12; i++) g.push(String(((h[i * 3] << 16) | (h[i * 3 + 1] << 8) | h[i * 3 + 2]) % 100000).padStart(5, '0'));
+  return g.join(' ');
+};
