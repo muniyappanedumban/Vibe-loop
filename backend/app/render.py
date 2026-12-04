@@ -107,6 +107,16 @@ def build_duet_cmd(left: str, right: str, out: str, layout: str, audio_l: bool, 
     cmd += ["-shortest", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
     return cmd
 
+def build_stitch_cmd(orig: str, mine: str, out: str, secs: int, audio_o: bool, audio_m: bool) -> list[str]:
+    """R164 stitch: the first `secs` seconds of the original, then the new clip, one after the other, both fitted into 720x1280.
+    Sound only when both have it (a silent half can't be joined to one with sound without guessing its length)."""
+    fit = "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30"
+    snd = audio_o and audio_m
+    fc = f"[0:v]{fit}[v0];[1:v]{fit}[v1];" + ("[0:a]aresample=44100[a0];[1:a]aresample=44100[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]" if snd else "[v0][v1]concat=n=2:v=1:a=0[v]")
+    cmd = [FFMPEG, "-y", "-v", "error", "-t", str(max(1, min(5, int(secs)))), "-i", orig, "-i", mine, "-filter_complex", fc, "-map", "[v]"]
+    cmd += ["-map", "[a]", "-c:a", "aac", "-b:a", "128k"] if snd else ["-an"]
+    return cmd + ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
+
 def poster_cmd(src: str, out: str, at: float = 0.3) -> list[str]:
     return [FFMPEG, "-y", "-v", "error", "-ss", f"{max(0.0, at):.3f}", "-i", src, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", out]
 
@@ -201,7 +211,8 @@ def _process(db: Session, job_row: M.KV) -> str:
         if duet:
             db.commit(); other_path = path_of(duet.get("other") or "")
             if not other_path: raise RuntimeError("The original video of this duet is missing")
-            go(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
+            if duet.get("layout") == "stitch": go(build_stitch_cmd(other_path, src_path, tmp_vid, int(duet.get("secs") or 5), has_audio(other_path), has_audio(src_path)))
+            else: go(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
         else:
             go(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
             from . import timeline_render   # R49: music/SFX mix with ducking + caption burn-in (features.videoTimeline, OFF)

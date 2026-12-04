@@ -264,6 +264,8 @@
  "app.screens.Spotlight.off": "Spotlight isn't available right now.",
  "app.screens.Spotlight.sub": "Most-watched short videos",
  "app.screens.Spotlight.title": "Spotlight",
+ "app.screens.Duet.stitch": "Theirs first, then mine",
+ "app.screens.Duet.stitch_secs": "Seconds of theirs:",
  "app.chat.screens.Chats.jump_to_mention": "Go to the message that mentions you",
  "app.chat.screens.Chats.jump_to_the_newest_message": "Jump to the newest message",
  "app.chat.screens.Chats.label": "Label",
