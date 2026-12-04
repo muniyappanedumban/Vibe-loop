@@ -47,11 +47,11 @@ export function Duet({ navigation, route }: any) {
       <Header title={$t("app.screens.Duet.duet", "Pairclip")} sub={$t("app.screens.Duet.your_video_next_to_theirs", "Your video next to theirs")} />
       <Card style={{ marginBottom: 10 }}>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.Duet.layout", "Layout")}</Text>
-        <Ev motionKey="glow.duet_split" kind="slide" trigger={layout}><View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+        <Ev motionKey="glow.duet_split" kind="slide" trigger={layout}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
           <Chip label={$t("app.screens.Duet.side_by_side", "Side by side")} active={layout === 'side'} onPress={() => setLayout('side')} /><Chip label={$t("app.screens.Duet.top_and_bottom", "Top and bottom")} active={layout === 'top'} onPress={() => setLayout('top')} />
         {stitchOn ? <Chip label={$t("app.screens.Duet.stitch", "Theirs first, then mine")} active={layout === 'stitch'} onPress={() => setLayout('stitch')} /> : null}
         </View></Ev>
-        {layout === 'stitch' && stitchOn ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}><Text style={T.small}>{$t("app.screens.Duet.stitch_secs", "Seconds of theirs:")}</Text>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={String(n)} active={secs === n} onPress={() => setSecs(n)} />)}</View> : null}
+        {layout === 'stitch' && stitchOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 10 }}><Text style={T.small}>{$t("app.screens.Duet.stitch_secs", "Seconds of theirs:")}</Text>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={String(n)} active={secs === n} onPress={() => setSecs(n)} />)}</View> : null}
         <Field value={text} onChangeText={setText} placeholder={$t("app.screens.Duet.say_something_optional", "Say something (optional)")} maxLength={300} />
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
           <Btn title={$t("app.screens.Duet.record", "Record")} icon="camera" disabled={!!busy} onPress={() => make('camera')} /><Btn kind="ghost" title={$t("app.screens.Duet.pick_a_video", "Pick a video")} disabled={!!busy} onPress={() => make('gallery')} />
