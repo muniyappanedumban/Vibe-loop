@@ -338,9 +338,6 @@ def cleanup_abandoned(max_age_ms: int = 24 * 3600_000) -> int:
     finally: db.close()
     return n
 
-def abandoned_loop(stop):
-    while not stop.wait(3600): cleanup_abandoned()
-
 # ---------- admin ----------
 from .security import require
 @router.get("/admin/uploads")
