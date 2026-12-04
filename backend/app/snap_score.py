@@ -1,4 +1,4 @@
-"""R164 snap score (tab vibeloop6): how many Zaps (snaps) a person has sent and received, Snapchat style. features.snapScore (strict OFF).
+"""R164 Zap count (tab vibeloop6): how many Zaps a person has sent and received. features.snapScore (strict OFF).
 Adults only: an under-18 has no score and sees none. Hidden unless the person chooses who may see it (settings.snapScoreWho:
 nobody (default) / friends / everyone); blocked either way: not found. Counted from messages that exist (deleted ones don't count)."""
 from typing import Literal
@@ -52,5 +52,6 @@ class WhoIn(BaseModel): who: Literal["nobody", "friends", "everyone"]
 @router.put("/me/snap-score")
 def set_who(b: WhoIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    u.settings = {**(u.settings or {}), "snapScoreWho": b.who}; db.commit()
+    from .private_account import fresh_settings
+    fresh_settings(db, u); u.settings = {**(u.settings or {}), "snapScoreWho": b.who}; db.commit()   # read anew under the row lock (settings_lock rule)
     return {"who": b.who}
