@@ -64,6 +64,23 @@ def test_formats_validation_and_brand_safety(client, admin, riya):
     assert client.get("/admin/ads/creatives", headers=riya).status_code == 403
 
 
+def test_an_ad_shows_its_own_words_and_page(client, admin, riya):
+    """Apps read title, body, cta and url of the ad itself: an approved ad without them had no text and no button."""
+    _, cp = setup(client, admin, riya); go_live(client, admin, riya, cp); v = login(client, "u5@demo.vibeloop.app")
+    cr = client.post(f"/business/campaigns/{cp['id']}/creatives", headers=riya, json={"format": "image", "title": "Masala dosa", "body": "Hot till 11", "cta": "Order now",
+                     "url": "https://dosa.example.in", "media": [{"mediaId": upload(client, riya)}]}).json()
+    client.post(f"/business/creatives/{cr['id']}/submit", headers=riya)
+    assert client.post(f"/admin/ads/creatives/{cr['id']}/review", json={"action": "approve"}, headers=admin).status_code == 200
+    ad = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
+    assert [ad[k] for k in ("title", "body", "cta", "url")] == ["Masala dosa", "Hot till 11", "Order now", "https://dosa.example.in"]
+    with SessionLocal() as db:      # only a title: the campaign's older text isn't put under it
+        from app.routes_advertisers import A
+        c = db.get(A.Campaign, cp["id"]); c.creative = {**(c.creative or {}), "title": "Old", "body": "Old text"}
+        from app.routes_ad_creatives import AdCreative
+        db.get(AdCreative, cr["id"]).body = ""; db.commit()
+    ad = client.get("/ads/slot?place=feed", headers=v).json()["ad"]; assert ad["title"] == "Masala dosa" and not ad["body"]
+
+
 def test_only_approved_creative_serves_and_edit_resets(client, admin, riya):
     a, cp = setup(client, admin, riya, placements=("feed", "flicks"))
     go_live(client, admin, riya, cp)
