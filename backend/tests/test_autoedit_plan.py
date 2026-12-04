@@ -30,3 +30,8 @@ def test_one_tap_is_off_and_needs_its_own_switch(client, riya):
     assert BASE["features"]["autoEditOneTap"] is False and BASE["features"]["autoEdits"] is False
     from app.feature_registry import META
     assert META["autoEditOneTap"][3] == ["autoEdits", "videoTimeline"]
+
+
+def test_on_beat_counts_only_kept_splits():
+    p = plan_of([{"at": 1.0, "until": 3.0}], [2.1, 6.1], [2.0, 6.0], 10.0)   # 2.1 moves to 2.0 but lies in the cut, so it is dropped
+    assert p["splits"] == [6.0] and p["onBeat"] == 1

@@ -47,8 +47,8 @@ SNAP = 0.25       # a scene split moves to a beat this close
 
 
 def plan_of(cuts: list[dict], splits: list[float], beats: list[float], dur: float, min_cut: float = 0.8) -> dict:
-    """R125 one-tap edit, pure: the pauses worth cutting (shortened by PAD on each side, at least min_cut long after that), and the scene
-    splits, each moved to the nearest beat within SNAP seconds. Nothing here touches the video: the app adds the plan to the timeline as one
+    """R125 one-tap edit, pure: the pauses worth cutting (not trimmed: PAD is 0 because the app keeps the air; at least min_cut long), and the scene
+    splits, each moved to the nearest beat within SNAP seconds. The beat finder reads only the first 180 s of sound, so later splits stay where they are. Nothing here touches the video: the app adds the plan to the timeline as one
     step the person can undo. Splits inside a cut are dropped, and so are two splits closer than half a second."""
     out_cuts = []
     for c in cuts:
@@ -60,10 +60,10 @@ def plan_of(cuts: list[dict], splits: list[float], beats: list[float], dur: floa
         return round(best, 2) if best is not None and abs(best - t) <= SNAP else t
     out_splits, onbeat = [], 0
     for t in sorted(splits):
-        s = near(t); onbeat += s != t
+        s = near(t)
         if any(c["at"] <= s <= c["until"] for c in out_cuts) or (dur and not 0 < s < dur): continue
         if out_splits and s - out_splits[-1] < 0.5: continue
-        out_splits.append(s)
+        out_splits.append(s); onbeat += s != t        # counted only for a split that is kept
     kept = (dur - sum(c["until"] - c["at"] for c in out_cuts)) if dur else None
     return {"cuts": out_cuts[:300], "splits": out_splits[:300], "onBeat": onbeat, "keptSec": round(kept, 2) if kept is not None else None}
 
