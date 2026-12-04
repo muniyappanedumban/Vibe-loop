@@ -1,14 +1,15 @@
 """Owner decision 5 (4 Dec): three free app packages in one new app version. The native parts wait for the install; this is
 what the server and admin need, all OFF:
-  features.certPinning    the app pins the API's certificate keys. Safe way out: each launch starts UNpinned, asks GET /app/pinning first
-                          and pins only when that answer says so. If the certificate changes, the admin turns certPinning off (or adds
-                          the new key) and every phone stops pinning on its next launch. A host always has at least two keys (a backup).
+  features.certPinning    the app pins the API's certificate keys. GET /app/pinning is SIGNED (Ed25519, key in VL_PIN_SIGNING_KEY,
+                          public key in the app; vibeloop2's read: an unsigned answer could be faked by whoever sits in the middle).
+                          The phone pins on the first signed "on" and keeps the pins; "off" or new keys count only when signed and newer.
+                          Way out when the certificate changes: the backup key (every host has at least two), or a signed "off".
   features.shareReceive   other apps can share photos, videos, links and text into VibeLoop (the app shows a picker; nothing is sent unasked)
   features.view360Sphere  360° photos on phones as a real sphere (bundled viewer, no outside address), beside R154's view360
 Admin: GET/PUT /admin/pinning (security). Each change is audited."""
 import base64
 import re
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M
@@ -39,13 +40,40 @@ def _get(db: Session) -> dict:
     r = db.get(M.KV, (NS, KEY)); return dict(r.value) if r and r.value else {"hosts": {}}
 
 
-@router.get("/app/pinning")
-def public_pins(db: Session = Depends(get_db)):
-    """Asked by the app at every launch BEFORE it pins anything, so this answer can always switch pinning off."""
+SIGN_ENV = "VL_PIN_SIGNING_KEY"      # base64 of a raw Ed25519 private key (32 bytes); its public key is built into the app
+TTL_MS = 7 * 86_400_000             # how long a signed answer counts on the phone
+
+
+def _signer():
+    import os
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    raw = os.environ.get(SIGN_ENV, "").strip()
+    if not raw: return None
+    try: return Ed25519PrivateKey.from_private_bytes(base64.b64decode(raw))
+    except Exception: return None
+
+
+def answer(db: Session) -> dict:
+    """Signed, so a man in the middle can't fake it. The phone pins on the first signed "on" and keeps the pins; afterwards it accepts
+    "off" (or new keys) only with a valid signature, newer than the one it holds. No signing key on the server: nobody pins."""
+    import json
     from .realtime import feature
-    if not feature(db, None, "certPinning"): return {"on": False, "hosts": {}}
-    hosts = {h: p for h, p in _get(db).get("hosts", {}).items() if len(set(p)) >= 2}
-    return {"on": bool(hosts), "hosts": hosts}
+    k = _signer(); on = bool(feature(db, None, "certPinning")) and k is not None
+    hosts = {h: p for h, p in _get(db).get("hosts", {}).items() if len(set(p)) >= 2} if on else {}
+    body = {"on": bool(hosts), "hosts": hosts, "at": M.now_ms(), "until": M.now_ms() + TTL_MS}
+    if k is None: return {**body, "sig": None}
+    msg = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+    return {**body, "sig": base64.b64encode(k.sign(msg)).decode()}
+
+
+@router.get("/app/pinning")
+def public_pins(request: Request, db: Session = Depends(get_db)):
+    """No sign-in (it's asked at launch). Limited per network address and cached for a minute: one database read a minute, whoever asks."""
+    from .cache import cache
+    from .ratelimit import NET_LIMITS, client_ip, enforce
+    NET_LIMITS.setdefault("pinning", 600)
+    enforce("pinning", ip=client_ip(request))
+    return cache.get_or_set("app:pinning", 60, lambda: answer(db))
 
 
 @router.get("/admin/pinning")
