@@ -12,7 +12,7 @@ def allowed(eng, table: str) -> dict[str, list[str]]:
     out = {}
     for ck in inspect(eng).get_check_constraints(table):
         sql = ck.get("sqltext") or ""
-        m = re.search(r"\(?\(?(\w+)\)?(?:::\w+(?: \w+)?)?\)?\s*(?:IN\s*\(|=\s*ANY\s*\(\s*\(?ARRAY\[)(.*?)[\])]", sql, re.I | re.S)
+        m = re.search(r"\(*\"?(\w+)\"?\)*(?:::\w+(?: \w+)?)?\)*\s*(?:IN\s*\(|=\s*ANY\s*\(+ARRAY\[)(.*?)[\])]", sql, re.I | re.S)      # a quoted name too: "precision" is a reserved word
         if m: out[m.group(1)] = re.findall(r"'((?:[^']|'')*)'", m.group(2))
     return out
 
