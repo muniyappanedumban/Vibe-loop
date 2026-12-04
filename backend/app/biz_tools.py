@@ -209,7 +209,7 @@ def cast(lid: str, b: CastIn, u: M.User = Depends(current_user), db: Session = D
         if not t or t.suspended or gone_for(u, t) or blocked_between(db, u.id, uid): continue
         try:      # the one send path: the business's restrictions, spam rules and the person's own "who can message me" (vibeloop2)
             from .routes_chat import MsgIn, send_into
-            send_into(db, open_dm(db, u, t), MsgIn(text=b.text.strip()), u, ref={"broadcast": lid}); sent.append(uid)
+            send_into(db, open_dm(db, u, t), MsgIn(text=b.text.strip()), u, ref={"broadcast": lid}, broadcast=True); sent.append(uid)
         except HTTPException: db.rollback()      # their chat rules say no: skipped
     audit(db, u.handle, "biz.broadcast", f"{lid} to {len(sent)}"); db.commit()
     return {"sent": len(sent), "skipped": len(lst["members"]) - len(sent)}

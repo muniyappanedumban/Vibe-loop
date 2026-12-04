@@ -539,7 +539,7 @@ def flag(db: Session, u: M.User, kind: str, detail: str, restrict_hours: int = 2
         event(db, u, "restricted", kind)
     audit(db, "system", f"spam.{kind}", f"{u.handle} {detail[:120]}")
 
-def check_message(db: Session, u: M.User, c: M.Conv, text: str):
+def check_message(db: Session, u: M.User, c: M.Conv, text: str, broadcast: bool = False):
     """Called before a chat message is stored. Raises 403/429; may add a spam flag + restriction (committed even on refusal)."""
     if u.role in STAFF_ROLES: return
     assert_not_restricted(u)
@@ -554,7 +554,7 @@ def check_message(db: Session, u: M.User, c: M.Conv, text: str):
             if started >= ua(db, "spam.newAccountDmPerHour"):
                 db.add(M.SpamFlag(user_id=u.id, kind="new_account_burst", detail=f"{started} new chats in 1 h")); db.commit()
                 raise HTTPException(429, "New accounts can start only a few chats per hour — try again later")
-    n = ua(db, "spam.bulkSameText"); t = (text or "").strip()
+    n = 0 if broadcast else ua(db, "spam.bulkSameText"); t = (text or "").strip()      # a business broadcast (R163) has its own daily cap
     if n and len(t) >= 8:
         same = db.scalar(select(func.count(func.distinct(M.ChatMsg.conv_id))).where(M.ChatMsg.sender == u.id, M.ChatMsg.text == t, M.ChatMsg.at > now - 10 * 60_000, M.ChatMsg.conv_id != c.id))
         if same + 1 >= n:

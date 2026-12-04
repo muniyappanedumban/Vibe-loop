@@ -535,7 +535,7 @@ class MsgIn(BaseModel):
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     return send_into(db, get_conv(db, cid, u), b, u)
 
-def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = None):
+def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = None, broadcast: bool = False):
     """The one message-send path (all checks: privacy/blocks, trust, group tools, feature switches, attachment owner/size/type).
     `ref` lets callers such as Blink replies (routes_v6.reply_spark) attach context; it never overrides a contact/peek ref."""
     from .user_app import setting as _setting
@@ -549,7 +549,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     check_can_send(db, c, u)
     from .routes_trust import check_message
     said = " ".join(x for x in (b.text, b.look.words() if b.look else "") if x)   # words drawn on a Zap follow the same rules
-    check_message(db, u, c, said)
+    check_message(db, u, c, said, broadcast)      # broadcast: server-only, from biz_tools.cast
     from . import group_tools  # CAT10K M029/M030: announcements-only, mute/restriction, slow mode, keyword filter
     group_tools.check_send(db, c, u, said, bool(b.enc))
     now = M.now_ms(); kind = "viewonce" if b.viewOnce else ("poll" if b.poll else (b.kind if b.kind in ("voice", "snap") else ("file" if b.attachment else b.kind)))

@@ -125,3 +125,15 @@ def test_a_shop_asks_for_payment_in_the_chat(client, admin, riya, monkeypatch):
         assert db.get(M.KV, ("bizpay", rid)).value["status"] == "paid" and db.get(M.Order, o["orderId"]).status == "paid"
         assert len([m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == cid)) if (m.meta or {}).get("auto") == "paid"]) == 1
     assert client.post(f"/pay-requests/{rid}/pay", headers=u1).status_code == 409
+
+
+def test_a_broadcast_to_many_does_not_restrict_the_business(client, admin, riya, monkeypatch):
+    """The 'same text to many chats' spam rule (spam.bulkSameText, 8) doesn't count a broadcast: its own daily cap does (vibeloop2)."""
+    ads_on(client, admin); business(client, admin, riya); parts(monkeypatch, "bizBroadcast")
+    people = ["u1", "u2", "u3", "u4", "u5", "u6", "m1", "m2", "m3"]
+    for p in people:
+        with SessionLocal() as db: e = db.get(M.User, p).email
+        assert client.put("/businesses/usr_riya/broadcasts", headers=login(client, e), json={"on": True}).status_code == 200
+    assert client.put("/me/broadcast-lists/all", headers=riya, json={"name": "All", "members": people}).status_code == 200
+    assert client.post("/me/broadcast-lists/all/send", headers=riya, json={"text": "New stock of Darjeeling tea is in"}).json()["sent"] == len(people)
+    with SessionLocal() as db: assert not (db.get(M.User, "usr_riya").settings or {}).get("restrictedUntil")
