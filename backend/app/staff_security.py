@@ -196,8 +196,10 @@ def not_about_yourself(db: Session, a: M.User, request: Request, path: str) -> N
     who |= {accused, *case_of(db, path, p)}
     if a.id in who and not path.startswith(OWN_OK) and not path.endswith("/sessions/revoke") and not (path.startswith("/admin/approvals/") and not path.endswith("/approve")):
         if t and path.startswith("/admin/speakup/") and t.reporter_id == a.id:      # the same line the route writes for a report one filed oneself
+            body = getattr(request, "_json", None); what = body.get("action") if isinstance(body, dict) and body.get("action") else "status or note"      # FastAPI read the body before the guard
+            from .db import SessionLocal
             from .security import audit
-            audit(db, a.handle, "speakup.own_refused", f"{t.code} {(getattr(request, '_json', None) or {}).get('action') if isinstance(getattr(request, '_json', None), dict) else None}"); db.commit()
+            with SessionLocal() as log_db: audit(log_db, a.handle, "speakup.own_refused", f"{t.code} {what}"); log_db.commit()      # its own session: the request's stays untouched
         raise HTTPException(403, "Somebody else has to decide what is about you")
     if path.startswith(STAFF_CASES) and (others := who - {a.id, None, ""}):
         from .perms import STAFF_ROLES
