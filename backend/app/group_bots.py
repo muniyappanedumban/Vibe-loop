@@ -3,9 +3,12 @@
 A person makes up to MAX_PER_OWNER bots. Each gets a token shown once ("vlb_<id>_<secret>"); only an HMAC of it is kept (hmac_keys sub-key
 "bot.token"), so a leaked database gives no working token. A group's owner or admins add a bot to their group (Conv.state._g.bots); the bot
 can then post text there, and nowhere else, at most limits.botPerMinute messages a minute (shared rate limiter, every server agrees).
-A bot reads nothing: it can't list members or messages. Its messages are marked ref {"type": "bot"} so the app shows them as a bot's."""
+A bot reads nothing: it can't list members or messages. Not in end-to-end encrypted groups (they promise that the server sees no words), and not
+once its owner is suspended, erased or leaving; erasing the owner removes the bots (erase_extra BY_OWNER). The tokens are HMACs under the
+hmac_keys sub-key "bot.token": if HMAC_ROOT_KEY is ever changed, every bot token stops working and owners make new ones (admin note). Its messages are marked ref {"type": "bot"} so the app shows them as a bot's."""
 import hashlib, hmac, secrets
 from fastapi import APIRouter, Body, Depends, Header, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from .config_resolver import BASE
 from .db import get_db
@@ -92,14 +95,21 @@ def add_to_group(cid: str, bid: str, b: dict = Body(...), u: M.User = Depends(cu
     return {"bots": have}
 
 
+class BotSendIn(BaseModel):
+    convId: str = Field(min_length=1, max_length=40); text: str = Field(min_length=1, max_length=MAX_TEXT)
+
+
 @router.post("/bot/send")
-def bot_send(b: dict = Body(...), authorization: str = Header(""), db: Session = Depends(get_db)):
+def bot_send(body: BotSendIn, authorization: str = Header(""), db: Session = Depends(get_db)):
     """Authorization: Bot vlb_<id>_<secret>. Body {"convId", "text"}. Only to groups that added this bot."""
     if not _on(db, None): raise HTTPException(403, "Bots are turned off")
     tok = authorization.removeprefix("Bot ").strip(); parts = tok.split("_", 2)
     bot = _bot(db, parts[1]) if len(parts) == 3 and parts[0] == "vlb" else None
     if not bot or not hmac.compare_digest(bot.get("mac", ""), _mac(parts[2])): raise HTTPException(401, "Bad bot token")
-    bid = parts[1]; c = db.get(M.Conv, str(b.get("convId") or "")[:40]); text = str(b.get("text") or "").strip()
+    from .leaving import gone_for
+    if gone_for(None, db.get(M.User, bot["owner"])): raise HTTPException(403, "This bot's owner is no longer here")      # suspended, erased or leaving
+    bid = parts[1]; c = db.get(M.Conv, body.convId); text = body.text.strip()
+    if c and ((c.state or {}).get("_g") or {}).get("sealedAt"): raise HTTPException(409, "This group is end-to-end encrypted: a bot can't post in it")
     if not c or not c.group or bid not in ((((c.state or {}).get("_g") or {}).get("bots")) or []): raise HTTPException(403, "This bot isn't in that group")
     if not 0 < len(text) <= MAX_TEXT: raise HTTPException(400, f"Text is 1-{MAX_TEXT} characters")
     from .user_app import limit

@@ -74,7 +74,7 @@ def boost(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     db.get(M.KV, (OF, u.id), with_for_update=True)
     if (of := db.get(M.KV, (OF, u.id))) and (old := of.value.get("cid")) and old != c.id:
         b = _boosters(db, old); b.pop(u.id, None); db.merge(M.KV(ns=NS, key=old, value=b))
-    b = _boosters(db, c.id); b[u.id] = M.now_ms(); db.merge(M.KV(ns=NS, key=c.id, value=b)); db.merge(M.KV(ns=OF, key=u.id, value={"cid": c.id}))
+    b = _boosters(db, c.id); b[u.id] = M.now_ms(); db.merge(M.KV(ns=NS, key=c.id, value=b)); db.merge(M.KV(ns=OF, key=u.id, value={"cid": c.id, "uid": u.id}))
     db.commit(); return level(db, c)
 
 
@@ -100,7 +100,7 @@ def put_nick(cid: str, b: dict = Body(...), u: M.User = Depends(current_user), d
     if not 1 <= len(v) <= 32: raise HTTPException(400, "A nickname is 1-32 characters")
     from .routes_trust import check_message
     check_message(db, u, c, v)      # the same word rules as a message
-    db.merge(M.KV(ns=NICK, key=f"{c.id}:{u.id}", value={"n": v, "at": M.now_ms()})); db.commit(); return {"nickname": v}
+    db.merge(M.KV(ns=NICK, key=f"{c.id}:{u.id}", value={"n": v, "uid": u.id, "at": M.now_ms()})); db.commit(); return {"nickname": v}
 
 
 @router.get("/conv/{cid}/nicknames")

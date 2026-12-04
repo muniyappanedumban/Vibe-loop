@@ -46,3 +46,13 @@ def test_reads_from_the_table_answer_like_the_json_list(client, riya, admin):
         assert client.get("/conv/cv_mt2/members", headers=riya).status_code == 403
     finally:
         set_features(client, admin, membersTable=False)
+
+
+def test_the_member_list_leaves_out_who_is_suspended(client, riya, admin):
+    with SessionLocal() as db: db.add(M.Conv(id="cv_mt3", group=True, members=["usr_riya", "u1", "u2"])); db.get(M.User, "u2").suspended = True; db.commit()
+    try:
+        set_features(client, admin, membersTable=True)
+        assert client.get("/conv/cv_mt3/members", headers=riya).json()["items"] == ["u1", "usr_riya"]
+    finally:
+        set_features(client, admin, membersTable=False)
+        with SessionLocal() as db: db.get(M.User, "u2").suspended = False; db.commit()

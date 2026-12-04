@@ -38,4 +38,5 @@ def downgrade() -> None:
     if op.get_bind().dialect.name == "postgresql":
         with op.get_context().autocommit_block():
             for name, _ in reversed(INDEXES): op.execute(f"DROP INDEX CONCURRENTLY IF EXISTS {name}")
+        op.execute("SET LOCAL lock_timeout = '5s'")
     op.drop_column("chat_messages", "topic"); op.drop_column("chat_messages", "thread_root")

@@ -191,3 +191,21 @@ def test_a_nickname_is_per_group_and_for_its_members(client, riya, admin, g):
     assert client.get(f"/conv/{g}/nicknames?ids=u1", headers=login(client, "u3@demo.vibeloop.app")).status_code in (403, 404)
     assert client.put(f"/conv/{g}/nickname", headers=u1, json={"nickname": None}).json() == {"nickname": None}
     assert client.get(f"/conv/{g}/nicknames?ids=u1", headers=riya).json() == {"items": {}}
+
+
+def test_a_bot_stops_with_its_owner_and_never_writes_into_an_encrypted_group(client, riya, admin, g):
+    set_features(client, admin, groupBots=True); u1 = login(client, "u1@demo.vibeloop.app")
+    b = client.post("/bots", headers=u1, json={"name": "Watcher"}).json(); hdr = {"Authorization": f"Bot {b['token']}"}
+    client.put(f"/conv/{g}/bots/{b['id']}", headers=riya, json={"on": True})
+    assert client.post("/bot/send", headers=hdr, json={"convId": g, "text": 5}).status_code == 422
+    assert client.post("/bot/send", headers=hdr, json={"convId": g, "text": "ok"}).status_code == 200
+    with SessionLocal() as db: db.get(M.User, "u1").suspended = True; db.commit()
+    try: assert client.post("/bot/send", headers=hdr, json={"convId": g, "text": "still?"}).status_code == 403
+    finally:
+        with SessionLocal() as db: db.get(M.User, "u1").suspended = False; db.commit()
+    with SessionLocal() as db:
+        c = db.get(M.Conv, g); st = dict(c.state or {}); st["_g"] = {**(st.get("_g") or {}), "sealedAt": 1}; c.state = st; db.commit()
+    assert client.post("/bot/send", headers=hdr, json={"convId": g, "text": "secret"}).status_code == 409
+    with SessionLocal() as db:
+        c = db.get(M.Conv, g); st = dict(c.state or {}); st["_g"] = {k: v for k, v in (st.get("_g") or {}).items() if k != "sealedAt"}; c.state = st; db.commit()
+    client.delete(f"/bots/{b['id']}", headers=u1)

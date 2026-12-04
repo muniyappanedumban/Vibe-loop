@@ -572,6 +572,8 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         if c.group and not feature(db, u, "sealedGroups"): raise HTTPException(403, "Sealed encryption in groups is turned off")   # R23: groups have their own switch (waits on the r.4(2) legal sign-off)
         if b.enc or kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Sealed messages carry only the encrypted content (kind text)")
         enc = {"v": 3, "megolm": b.sealed.model_dump(exclude_none=True)}; extra_kw["enc"] = enc   # works in 1:1 and group chats
+        if c.group and not ((c.state or {}).get("_g") or {}).get("sealedAt"):      # R164: from now on this group is end-to-end encrypted (bots may not post in it)
+            from .routes_groups import save as _gsave; _g = dict((c.state or {}).get("_g") or {}); _g["sealedAt"] = now; _gsave(c, _g)
     if b.sendAt is not None and not (now < b.sendAt <= now + 30 * DAY): raise HTTPException(400, "Choose a time in the next 30 days")
     if b.sendAt is not None and waiting_count(db, c.id, u.id) >= MAX_WAITING: raise HTTPException(409, f"You can plan up to {MAX_WAITING} messages in a chat")
     text = b.text.strip(); poll = None; att = None

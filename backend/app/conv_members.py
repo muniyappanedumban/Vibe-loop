@@ -32,5 +32,8 @@ def members(cid: str, after: str = Query("", max_length=40), limit: int = Query(
     from .routes_chat import get_conv
     c = get_conv(db, cid, u)
     ids = list(db.scalars(select(ConvMember.user_id).where(ConvMember.conv_id == c.id, ConvMember.user_id > after).order_by(ConvMember.user_id).limit(limit + 1)))
-    more = len(ids) > limit; ids = ids[:limit]
-    return {"items": ids, "next": ids[-1] if more else None}
+    more = len(ids) > limit; ids = ids[:limit]; nxt = ids[-1] if more else None
+    from .leaving import gone_for
+    users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))} if ids else {}
+    ids = [i for i in ids if not gone_for(u, users.get(i))]      # who is suspended, erased or leaving isn't listed (the page cursor still moves past them)
+    return {"items": ids, "next": nxt}

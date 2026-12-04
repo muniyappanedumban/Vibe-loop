@@ -16,6 +16,7 @@ depends_on = None
 
 def upgrade() -> None:
     if "conv_members" in sa.inspect(op.get_bind()).get_table_names(): return
+    if op.get_bind().dialect.name == "postgresql": op.execute("SET LOCAL lock_timeout = '5s'")      # the foreign key locks convs briefly: never queue every chat write behind a long transaction
     op.create_table("conv_members",
                     sa.Column("conv_id", sa.String(40), sa.ForeignKey("convs.id", ondelete="CASCADE"), primary_key=True),
                     sa.Column("user_id", sa.String(40), primary_key=True),
