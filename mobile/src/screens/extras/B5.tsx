@@ -227,7 +227,7 @@ export function ThankYouStories() {
   const [to, setTo] = useState(''); const [text, setText] = useState(''); const [ctx, setCtx] = useState('help'); const [busy, run] = useAct(show, reload);
   const send = () => run(() => call('POST', '/addons/b5/thanks', { to: to.trim(), text: text.trim(), context: ctx }).then(() => { setTo(''); setText(''); }), 'Sent — it shows once they approve');
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B5.thank_you_stories", "Thank-You Stories")} sub={$t("app.screens.extras.B5.say_thanks_out_loud_with_their_ok", "Say thanks out loud — with their OK")} />
+    <Header title={$t("app.screens.extras.B5.thank_you_stories", "Thankyous")} sub={$t("app.screens.extras.B5.say_thanks_out_loud_with_their_ok", "Say thanks out loud — with their OK")} />
     <Card>
       <Field label={$t("app.screens.extras.B5.who_helped_you_id", "Who helped you (@ID)")} value={to} onChangeText={setTo} autoCapitalize="none" placeholder="@name" />
       <View style={chips}><Chip label={$t("app.screens.extras.B5.helped_me", "Helped me")} active={ctx === 'help'} onPress={() => setCtx('help')} /><Chip label={$t("app.screens.extras.B5.we_collabed", "We collabed")} active={ctx === 'collab'} onPress={() => setCtx('collab')} /></View>
@@ -254,5 +254,5 @@ export const ENTRIES: AddonEntry[] = [
   { route: 'FanMissions', title: 'Fan Missions', sub: 'Complete creator quests, climb their board', icon: 'flag', module: 'glow', flag: 'glow.fanMissions' },
   { route: 'MoodboardPins', title: 'Moodboard Pins', sub: 'Your photos + notes in named boards', icon: 'palette', module: 'glow', flag: 'glow.moodboards' },
   { route: 'TimeLockPolls', title: 'Time-Lock Polls', sub: 'Results stay sealed until the reveal', icon: 'clock', module: 'glow', flag: 'glow.timeLockPolls' },
-  { route: 'ThankYouStories', title: 'Thank-You Stories', sub: 'Public thanks, shown once they approve', icon: 'gift', module: 'glow', flag: 'glow.thankYouStories' },
+  { route: 'ThankYouStories', title: 'Thankyous', sub: 'Public thanks, shown once they approve', icon: 'gift', module: 'glow', flag: 'glow.thankYouStories' },
 ];

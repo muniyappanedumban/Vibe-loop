@@ -292,5 +292,5 @@ export const ENTRIES: AddonEntry[] = [
   { route: 'HushShopList', title: 'Shared Shopping List', sub: 'One list, quantities and who bought it', icon: 'shop', module: 'hush', flag: 'hush.shopList', needsConv: true },
   { route: 'HushDeadlinePolls', title: 'Polls with Deadlines', sub: 'Polls that close themselves and post the result', icon: 'chart', module: 'hush', flag: 'hush.deadlinePolls', needsConv: true },
   { route: 'HushVoiceNoteNotes', title: 'Voice Note Notes', sub: 'Add a written summary to your voice notes', icon: 'mic', module: 'hush', flag: 'hush.voiceNoteNotes', needsConv: true },
-  { route: 'HushChatStreak', title: 'Chat Streak', sub: 'Days in a row you both kept talking', icon: 'flame', module: 'hush', flag: 'hush.chatStreak', needsConv: true },
+  { route: 'HushChatStreak', title: 'Chatflame', sub: 'Days in a row you both kept talking', icon: 'flame', module: 'hush', flag: 'hush.chatStreak', needsConv: true },
 ];

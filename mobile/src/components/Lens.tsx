@@ -14,7 +14,7 @@ import { parseLens } from '../lib/recipe';
 type LensDef = { key: string; name: string; t?: string; g?: [string, string, ...string[]]; f?: string };
 export const LENSES: LensDef[] = [
   { key: 'none', name: 'Raw' }, { key: 'warm', name: 'Golden Hour' }, { key: 'cool', name: 'Monsoon' }, { key: 'noir', name: 'Noir' }, { key: 'neon', name: 'Neon Edge' },
-  { key: 'vintage', name: 'Old Reel' }, { key: 'festival', name: 'Festival' }, { key: 'city', name: 'City Lens' }, { key: 'mood', name: 'Mood Lens' }, { key: 'sparkle', name: 'Sparkle' },
+  { key: 'vintage', name: 'Old Film' }, { key: 'festival', name: 'Festival' }, { key: 'city', name: 'City Tint' }, { key: 'mood', name: 'Mood Tint' }, { key: 'sparkle', name: 'Sparkle' },
   { key: 'chai', name: 'Chai Tone', t: 'rgba(176,112,60,0.28)' }, { key: 'mint', name: 'Mint Haze', t: 'rgba(80,220,180,0.22)' }, { key: 'dusk', name: 'Dusk Drive', g: ['rgba(255,120,80,0.30)', 'rgba(80,60,160,0.35)'] },
   { key: 'blush', name: 'Blush', t: 'rgba(255,150,180,0.24)' }, { key: 'arctic', name: 'Arctic', t: 'rgba(170,220,255,0.30)' }, { key: 'matcha', name: 'Matcha', t: 'rgba(150,190,90,0.26)' },
   { key: 'velvet', name: 'Velvet Night', g: ['rgba(40,20,80,0.15)', 'rgba(20,10,40,0.55)'] }, { key: 'sunburst', name: 'Sunburst', g: ['rgba(255,210,80,0.40)', 'rgba(255,120,60,0.05)'] },
