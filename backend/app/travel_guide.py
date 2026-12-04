@@ -5,7 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from . import models as M, travel as T
+from . import models as M
+from . import travel as T
+from .perms import perm
 from .db import get_db
 from .kvutil import kv_lock
 from .security import audit, current_user
@@ -34,6 +36,9 @@ def _middle(db: Session, area: str) -> tuple[float, float] | None:
     a = db.scalar(select(P).where(P.area == area, P.kind == "area").limit(1))
     if a: return a.lat, a.lng
     x = db.execute(select(func.avg(P.lat), func.avg(P.lng)).where(P.area == area)).one(); return (float(x[0]), float(x[1])) if x[0] is not None else None
+
+READ = perm("config")
+WRITE = perm("config")      # as travel.py; named here so the static guard check sees them
 
 @router.get("/travel/guide")
 def areas(side: T.Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -103,10 +108,10 @@ class NoteIn(BaseModel):
     url: str = Field(max_length=300, pattern=r"^https://[^\s/]+\.[^\s]+$"); hours: int | None = Field(None, ge=1, le=336)
 
 @router.get("/admin/travel/notes")
-def all_notes(a: M.User = Depends(T.READ), db: Session = Depends(get_db)): return {"items": _notes(db)}
+def all_notes(a: M.User = Depends(READ), db: Session = Depends(get_db)): return {"items": _notes(db)}
 
 @router.post("/admin/travel/notes")
-def add_note(b: NoteIn, a: M.User = Depends(T.WRITE), db: Session = Depends(get_db)):
+def add_note(b: NoteIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """An alert needs its official source (url) and an end; a link leads to the official site, where people book and pay."""
     if b.sort == "alert" and not b.hours: raise HTTPException(422, "Say how long the alert holds")
     if b.part and b.part not in T.KINDS: raise HTTPException(422, "Unknown part")
@@ -116,7 +121,7 @@ def add_note(b: NoteIn, a: M.User = Depends(T.WRITE), db: Session = Depends(get_
     row.value = {"items": [n, *items]}; audit(db, a.handle, "travel.note", f"{b.sort}: {b.title}"); db.commit(); return all_notes(a, db)
 
 @router.delete("/admin/travel/notes")
-def drop_note(id: str = Query(min_length=2, max_length=40), a: M.User = Depends(T.WRITE), db: Session = Depends(get_db)):
+def drop_note(id: str = Query(min_length=2, max_length=40), a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     row = kv_lock(db, "travel", "notes", {"items": []}); items = _notes(db)
     if all(n["id"] != id for n in items): raise HTTPException(404, "Not found")
     row.value = {"items": [n for n in items if n["id"] != id]}; audit(db, a.handle, "travel.note.remove", id); db.commit(); return all_notes(a, db)
