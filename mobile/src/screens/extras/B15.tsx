@@ -149,12 +149,12 @@ function PlaceNoteDropScreen({ route }: any) {
       <Btn title={$t("app.screens.extras.B15.drop_note", "Drop note")} icon="pin" disabled={busy || !place.trim() || !cid} onPress={() => act('POST', `/addons/b15/convs/${cid}/place-notes`, { place: place.trim(), note: note.trim(), minutes: mins }, 'Note dropped').then(r => { if (r) { setPlace(''); setNote(''); } })} />
     </Card>
     <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B15.right_now", "Right now")}</Text>
-    {!d ? <Wait err={err} retry={reload} /> : !d.notes.length ? <Empty text="No one has dropped a note. Out somewhere? Let the chat know." /> : d.notes.map(n => <Card key={n.id} style={{ marginTop: S.sm }}>
+    {!d ? <Wait err={err} retry={reload} /> : !d.notes.length ? <Empty text="No one has dropped a note. Out somewhere? Let the chat know." /> : d.notes.map(n => <Ev key={n.id} motionKey="hush.r72_orbit_location_sharing_place_note_pin" kind="pop"><Card style={{ marginTop: S.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{n.place}</Text><Tag label={`UNTIL ${clock(n.untilAt)}`} /></View>
       {n.note ? <Text style={[T.body, { marginTop: 4 }]}>{n.note}</Text> : null}
       <Text style={[T.small, { marginTop: 4 }]}>{n.mine ? 'You' : n.user?.name} · {left(n.minutesLeft)} {$t("app.screens.extras.B15.left", "left")}</Text>
       {n.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B15.take_it_down", "Take it down")} disabled={busy} onPress={() => act('DELETE', `/addons/b15/place-notes/${n.id}`, undefined, 'Note removed')} style={{ marginTop: 8 }} /> : null}
-    </Card>)}
+    </Card></Ev>)}
   </Screen>{toast}</View>;
 }
 export const PlaceNoteDrop = withVault('PlaceNoteDrop', PlaceNoteDropScreen);
