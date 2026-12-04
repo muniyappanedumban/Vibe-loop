@@ -252,7 +252,7 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
     vis = [p for p in rows if can_see(db, p, u)]
     total = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
                                                                    *(() if t.id == u.id else (M.Post.audience != "quiet",)))) or 0      # nobody else counts "Only me" posts
-    locked = t.id != u.id and bool(rows) and not vis
+    locked = t.id != u.id and any(p.audience != "quiet" for p in rows) and not vis      # "Only me" posts are nobody's reason to show a lock
     from .trust import add_seals
     return {"user": {**add_seals(db, [creator_json(t, followers)], "glow")[0], "following": following, "posts": total, "followState": "self" if t.id == u.id else _follow_state(db, u, t),
                      "profileVideo": (t.profile or {}).get("profile_video"), **_relation(db, u, t), "theme": __import__("app.profile_theme", fromlist=["x"]).shown(db, u, t),

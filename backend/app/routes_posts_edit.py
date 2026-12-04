@@ -56,6 +56,8 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         from .serial import no_coords
         new = no_coords((b.place or "").strip()) or None
         if new != p.place: p.place, p.lat, p.lng = new, None, None      # the old position doesn't belong to another name, and a removed place leaves none
+    if p.audience == "quiet" and b.audience not in (None, "quiet") and p.publish_at is None:
+        from .v2common import publishing_open; publishing_open(db)      # others see it for the first time
     if b.audience == "quiet" and p.collab: raise HTTPException(400, "Remove the collaborator before making it \"Only me\"")
     if b.audience in (None, "members") and p.audience == "members" and "minTier" not in b.model_fields_set: pass      # stays as it is, with its tier
     elif b.audience == "members" or (b.audience is None and p.audience == "members"):
