@@ -84,7 +84,7 @@ function PlanBoardScreen({ route }: any) {
       <Field label={$t("app.screens.extras.B6.when_dd_mm_yyyy_hh_mm", "When (DD-MM-YYYY HH:MM)")} value={at} onChangeText={setAt} placeholder="24-12-2026 19:00" autoCapitalize="none" />
       <Btn title={$t("app.screens.extras.B6.add_plan", "Add plan")} icon="calendar" disabled={!title.trim() || !at.trim()} onPress={add} />
     </Card>
-    {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Card key={p.id} style={{ marginTop: S.md }}>
+    {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Ev key={p.id} motionKey="hush.r72_squad_moods_hoods_plan_card_drag" kind="slide"><Card style={{ marginTop: S.md }}>
       <Text style={T.h3}>{p.title}</Text>
       <Text style={[T.small, { marginTop: 2 }]}>{when(p.startsAt)}{p.place ? ` · ${p.place}` : ''} · by {p.createdBy?.name}</Text>
       <Fx on={moEvent} kind="pop" changesOnly trigger={p.me ?? ''}><View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
@@ -93,7 +93,7 @@ function PlanBoardScreen({ route }: any) {
       </View></Fx>
       {p.rsvps.length ? <Ev motionKey="hush.rsvp" kind="pop" trigger={p.counts.yes}><Text style={[T.small, { marginTop: 8 }]}>{p.rsvps.filter(r => r.answer === 'yes').map(r => r.user?.name).join(', ') || 'No one confirmed yet'}</Text></Ev> : null}
       {p.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B6.remove", "Remove")} onPress={() => act('DELETE', `/addons/b6/plans/${p.id}`, undefined, 'Removed')} style={{ marginTop: 8 }} /> : null}
-    </Card>)}
+    </Card></Ev>)}
     {d && !d.length ? <Empty text="No upcoming plans. Add the first one." /> : null}
   </Screen>{toast}</View>;
 }
@@ -147,7 +147,7 @@ function RideRotaScreen({ route }: any) {
       <Field label={$t("app.screens.extras.B6.free_seats", "Free seats")} value={seats} onChangeText={t => setSeats(t.replace(/\D/g, '').slice(0, 2))} keyboardType="number-pad" />
       <Btn title={$t("app.screens.extras.B6.i_m_driving", "I’m driving")} icon="compass" disabled={!dest.trim() || !at.trim() || !+seats} onPress={add} />
     </Card>
-    {!d ? <Wait err={err} retry={reload} /> : d.map(r => <Card key={r.id} style={{ marginTop: S.md }}>
+    {!d ? <Wait err={err} retry={reload} /> : d.map(r => <Ev key={r.id} motionKey="hush.r72_hush_extras_ride_rota_next_slide" kind="slide"><Card style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{r.dest}</Text>
         <Tag label={r.closed ? 'CLOSED' : `${r.left}/${r.seats} FREE`} color={r.closed ? C.inkSoft : r.left ? C.money : C.pink} /></View>
       <Text style={[T.small, { marginTop: 2 }]}>{when(r.leavesAt)} · {r.driver?.name} {$t("app.screens.extras.B6.driving", "driving")}</Text>
@@ -155,7 +155,7 @@ function RideRotaScreen({ route }: any) {
       {r.closed ? null : r.isDriver ? <Btn small kind="ink" title={$t("app.screens.extras.B6.close_trip", "Close trip")} onPress={() => ride(r, 'close', 'Trip closed')} style={{ marginTop: 8 }} />
         : r.riding ? <Btn small kind="ghost" title={$t("app.screens.extras.B6.give_up_my_seat", "Give up my seat")} onPress={() => ride(r, 'release', 'Seat released')} style={{ marginTop: 8 }} />
         : <Btn small title={$t("app.screens.extras.B6.claim_a_seat", "Claim a seat")} disabled={!r.left} onPress={() => ride(r, 'claim', 'Seat claimed')} style={{ marginTop: 8 }} />}
-    </Card>)}
+    </Card></Ev>)}
     {d && !d.length ? <Empty text="No trips yet. Driving somewhere? Post it." /> : null}
   </Screen>{toast}</View>;
 }

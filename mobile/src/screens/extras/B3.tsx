@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { Ev } from '../../lib/motionEvent';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
 import { date } from '../../lib/locale';
@@ -179,12 +180,12 @@ export function MemoryLane() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B3.memory_lane", "Memory Lane")} sub={d ? `On this day · ${d.day}` : 'Your posts from years past'} />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <CollapsibleSection screen="MemoryLane" id="on-this-day" index={0} title={$t("app.screens.extras.B3.on_this_day", "On this day")}>{!d.onThisDay.length ? <Empty text="No posts from this day in earlier years — come back tomorrow." /> : d.onThisDay.map(p => <Card key={p.id} style={{ marginBottom: S.sm }}>
+      <CollapsibleSection screen="MemoryLane" id="on-this-day" index={0} title={$t("app.screens.extras.B3.on_this_day", "On this day")}>{!d.onThisDay.length ? <Empty text="No posts from this day in earlier years — come back tomorrow." /> : d.onThisDay.map(p => <Ev key={p.id} motionKey="hush.r72_hush_extras_memory_lane_scroll" kind="rise"><Card style={{ marginBottom: S.sm }}>
         <Tag label={`${thisYear - p.year} YEAR${thisYear - p.year > 1 ? 'S' : ''} AGO`} /><Text style={[T.body, { marginTop: 6 }]}>{p.text}</Text>
         {p.pinId ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.extras.B3.pinned", "Pinned ✓")}</Text> : <>
           <Field value={notes[p.id] || ''} onChangeText={t => setNotes({ ...notes, [p.id]: t })} maxLength={200} placeholder={$t("app.screens.extras.B3.add_a_note_optional", "Add a note (optional)")} />
           <Btn small icon="pin" title={$t("app.screens.extras.B3.pin_memory", "Pin memory")} disabled={busy} onPress={() => run(() => call('POST', '/addons/b3/memories', { postId: p.id, note: (notes[p.id] || '').trim() }), 'Pinned', reload)} /></>}
-      </Card>)}</CollapsibleSection>
+      </Card></Ev>)}</CollapsibleSection>
       <CollapsibleSection screen="MemoryLane" id="pinned-memories" index={1} title={$t("app.screens.extras.B3.pinned_memories", "Pinned memories")}>{!d.pinned.length ? <Empty text="Pin a memory to keep it here." /> : d.pinned.map(m => <Card key={m.id} style={{ marginBottom: S.sm }}>
         <Text style={T.tiny}>{date(m.post.at)}</Text><Text style={[T.body, { marginTop: 4 }]}>{m.post.text}</Text>
         {m.note ? <Text style={[T.small, { marginTop: 4 }]}>“{m.note}”</Text> : null}

@@ -1,4 +1,5 @@
 import { SessionsLink } from '../LoopSessions';
+import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { CollapsibleSection } from '../../components/Collapsible';
@@ -134,12 +135,12 @@ function ReadLaterShelfScreen({ route }: any) {
       <Btn title={$t("app.screens.extras.B9.add_to_shelf", "Add to shelf")} disabled={busy || !/^https?:\/\/\S+$/.test(url.trim()) || !title.trim()} onPress={add} /></Card>
     {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="ReadLaterShelf" id="shelf" index={0} title={$t("app.screens.extras.B9.shelf", "Shelf")}>
       <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}><Chip label={$t("app.screens.extras.B9.all", "All")} active={!only} onPress={() => setOnly(false)} /><Chip label={$t("app.screens.extras.B9.unread", "Unread")} active={only} onPress={() => setOnly(true)} /></View>
-      {!items.length ? <Empty text={only ? 'All caught up.' : 'Nothing shelved yet.'} /> : items.map(i => <Card key={i.id} style={{ marginBottom: S.sm }}>
+      {!items.length ? <Empty text={only ? 'All caught up.' : 'Nothing shelved yet.'} /> : items.map(i => <Ev key={i.id} motionKey="hush.r72_hush_extras_read_later_slide_in" kind="slide"><Card style={{ marginBottom: S.sm }}>
         <Text style={T.h3} onPress={() => Linking.openURL(i.url)}>{i.title}</Text>
         <Text style={T.tiny} numberOfLines={1}>{i.url}</Text>{i.note ? <Text style={[T.small, { marginTop: 4 }]}>{i.note}</Text> : null}
         <Text style={[T.tiny, { marginTop: 4 }]}>{i.by?.name} · {ago(i.at)} · read by {i.readCount}/{d.members}</Text>
         <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}><Chip label={i.read ? 'Read ✓' : 'Mark read'} active={i.read} onPress={() => mark(i)} />
-          {i.mine ? <Chip label={$t("app.screens.extras.B9.remove", "Remove")} icon="trash" onPress={() => del(i)} /> : null}</View></Card>)}</CollapsibleSection>}
+          {i.mine ? <Chip label={$t("app.screens.extras.B9.remove", "Remove")} icon="trash" onPress={() => del(i)} /> : null}</View></Card></Ev>)}</CollapsibleSection>}
   </Screen>{toast}</View>;
 }
 export const ReadLaterShelf = withVault('ReadLaterShelf', ReadLaterShelfScreen);
@@ -197,7 +198,7 @@ function SharedBudgetScreen({ route, navigation }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B9.shared_budget", "Shared Budget")} sub={$t("app.screens.extras.B9.plan_together_nothing_is_charged", "Plan together — nothing is charged")} />
     {!list ? <Wait err={err} retry={reload} /> : <>
-      {!list.length ? <Empty text="No budgets in this chat yet." /> : list.map(b => <Card key={b.id} style={{ marginBottom: S.md }}>
+      {!list.length ? <Empty text="No budgets in this chat yet." /> : list.map(b => <Ev key={b.id} motionKey="hush.r72_squad_moods_hoods_budget_split_bars" kind="rise"><Card style={{ marginBottom: S.md }}>
         <Text style={T.h2}>{b.title}</Text><Text style={T.tiny}>{money(b.totalSpent, b.currency)} {$t("app.screens.extras.B9.of", "of")} {money(b.totalLimit, b.currency)} · by {b.createdBy?.name}</Text>
         {b.categories.map(k => <View key={k.id} style={{ marginTop: 10 }}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={T.body}>{k.name}</Text>
@@ -211,7 +212,7 @@ function SharedBudgetScreen({ route, navigation }: any) {
           sub={`${s.by?.name} · ${ago(s.at)}${s.note ? ' · ' + s.note : ''}`} onPress={() => delSpend(s.id)} right={<Text style={T.tiny}>{$t("app.screens.extras.B9.remove_2", "remove")}</Text>} />)}
         <Btn small kind="ghost" title={$t("app.screens.extras.B9.delete_budget", "Delete budget")} onPress={() => delBudget(b)} style={{ marginTop: 8 }} />
         {b.createdBy?.id !== me ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B9.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'budget', id: b.id } })} /> : null}
-      </Card>)}
+      </Card></Ev>)}
       <Card style={{ marginTop: S.md }}><Field label={$t("app.screens.extras.B9.new_budget_title", "New budget title")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B9.e_g_goa_trip", "e.g. Goa trip")} />
         <Field label={$t("app.screens.extras.B9.categories_name_limit_comma_separated", "Categories (name:limit, comma separated)")} value={cats} onChangeText={setCats} />
         <Btn title={$t("app.screens.extras.B9.create_budget", "Create budget")} disabled={busy || !title.trim() || !parsed.length} onPress={create} /></Card>

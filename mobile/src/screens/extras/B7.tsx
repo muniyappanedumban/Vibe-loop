@@ -111,7 +111,7 @@ function SecretSantaScreen({ route }: any) {
     <Card><Field label={$t("app.screens.extras.B7.draw_name", "Draw name")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B7.year_end_gifts", "Year-end gifts")} />
       <Field label={$t("app.screens.extras.B7.budget_optional", "Budget (optional)")} value={budget} onChangeText={setBudget} maxLength={40} placeholder="₹500" />
       <Btn title={$t("app.screens.extras.B7.open_a_draw", "Open a draw")} icon="gift" disabled={busy || !title.trim() || !cid} onPress={make} /></Card>
-    <CollapsibleSection screen="SecretSanta" id="draws" index={0} title={$t("app.screens.extras.B7.draws", "Draws")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No draws yet. Needs a group chat of 3 or more." /> : d.map(s => <Card key={s.id} style={{ marginBottom: S.sm }}>
+    <CollapsibleSection screen="SecretSanta" id="draws" index={0} title={$t("app.screens.extras.B7.draws", "Draws")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No draws yet. Needs a group chat of 3 or more." /> : d.map(s => <Ev key={s.id} motionKey="hush.r72_squad_moods_hoods_name_card_reveal" kind="pop"><Card style={{ marginBottom: S.sm }}>
       <Row icon="gift" title={s.title} sub={`${s.budget ? s.budget + ' · ' : ''}by ${s.organiser?.name ?? '—'} · ${s.members.length} joined`} right={<Tag label={s.status === 'drawn' ? 'DRAWN' : 'OPEN'} />} />
       <Text style={T.tiny}>{s.members.map(m => m?.name).join(', ')}</Text>
       {s.status === 'drawn' ? (s.myMatch ? <Card style={{ backgroundColor: C.violetSoft, marginTop: S.sm }}><Text style={T.tiny}>{$t("app.screens.extras.B7.you_re_gifting", "YOU’RE GIFTING")}</Text><Text style={T.h2}>{s.myMatch.name}</Text></Card>
@@ -121,7 +121,7 @@ function SecretSantaScreen({ route }: any) {
           {s.isOrganiser ? <Btn small title={$t("app.screens.extras.B7.draw_names", "Draw names")} icon="spark" disabled={busy || s.members.length < 3} onPress={() => act(s, 'draw', 'Drawn — everyone can see their match')} style={{ flex: 1 }} /> : null}
         </View>}
       {s.isOrganiser ? <Btn small kind="ghost" title={$t("app.screens.extras.B7.delete_draw", "Delete draw")} icon="trash" disabled={busy} onPress={() => run('DELETE', `/addons/b7/santa/${s.id}`, undefined, 'Draw deleted')} style={{ marginTop: 8 }} /> : null}
-    </Card>)}</CollapsibleSection>
+    </Card></Ev>)}</CollapsibleSection>
   </Screen>{toast}</View>;
 }
 export const SecretSanta = withVault('SecretSanta', SecretSantaScreen);
@@ -195,10 +195,10 @@ function TripPlannerScreen({ route }: any) {
     <Card><Field label={$t("app.screens.extras.B7.trip_name", "Trip name")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B7.hampi_weekend", "Hampi weekend")} />
       <Field label={$t("app.screens.extras.B7.days", "Days")} value={n} onChangeText={setN} keyboardType="number-pad" maxLength={2} />
       <Btn title={$t("app.screens.extras.B7.create_trip", "Create trip")} icon="compass" disabled={busy || !title.trim() || !cid} onPress={make} /></Card>
-    <CollapsibleSection screen="TripPlanner" id="trips" index={0} title={$t("app.screens.extras.B7.trips", "Trips")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No trips planned in this chat yet." /> : d.map(t => <Card key={t.id} style={{ marginBottom: S.sm }}>
+    <CollapsibleSection screen="TripPlanner" id="trips" index={0} title={$t("app.screens.extras.B7.trips", "Trips")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No trips planned in this chat yet." /> : d.map(t => <Ev key={t.id} motionKey="hush.r72_squad_moods_hoods_day_route_draw" kind="rise"><Card style={{ marginBottom: S.sm }}>
       <Row icon="compass" title={t.title} sub={`${t.days.length} days · ${t.stops} stops · by ${t.createdBy?.name ?? '—'}`} onPress={() => setOpen(open === t.id ? null : t.id)} />
       {open === t.id ? <TripDays t={t} plus={plus} busy={busy} onPlan={a => run('POST', `/travel/trips/${t.id}/plan`, { area: a }, 'Days planned')} patch={(b, ok) => run('PATCH', `/addons/b7/trips/${t.id}`, b, ok)} remove={t.mine ? () => run('DELETE', `/addons/b7/trips/${t.id}`, undefined, 'Trip deleted') : undefined} /> : null}
-    </Card>)}</CollapsibleSection>
+    </Card></Ev>)}</CollapsibleSection>
   </Screen>{toast}</View>;
 }
 export const TripPlanner = withVault('TripPlanner', TripPlannerScreen);
