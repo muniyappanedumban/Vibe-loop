@@ -1,7 +1,7 @@
 // v6 parity screens: 1:1 calls (WebRTC), live camera + snaps, snap viewer, call log, follow requests, story viewers & replies.
 // Every screen is gated by an admin flag (calls, liveCamera, snaps, followRequests, storyViewers) through gate() in App.tsx.
 import { CALL_KINDS, CALLS_PAGE, callsPath, type CallKind } from '../callList';
-import { Ev } from '../../lib/motionEvent';
+import { Ev, useLeave, Leaving } from '../../lib/motionEvent';
 import { usePulled } from '../../lib/usePulled';
 import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
@@ -397,12 +397,13 @@ export function FollowRequests() {
   const load = () => call<any>('GET', '/follow/requests').then(setD).catch(e => setErr(e.message));
   usePulled(load);
   useEffect(() => { online() ? load() : setErr('Offline'); }, []);
-  const act = (id: string, a: 'accept' | 'decline') => (a === 'accept' ? call('POST', `/follow/requests/${id}/accept`) : call('POST', `/follow/requests/${id}/decline`)).then(() => { show(a === 'accept' ? 'Accepted' : 'Declined'); load(); }).catch(e => show(e.message, true));
+  const yes = useLeave('glow.r72_profile_creator_knock_accept_slide'); const no = useLeave('glow.r72_profile_creator_knock_decline_slide');   // the one fade-out piece (useLeave)
+  const act = (id: string, a: 'accept' | 'decline') => (a === 'accept' ? yes : no).leave(id, () => (a === 'accept' ? call('POST', `/follow/requests/${id}/accept`) : call('POST', `/follow/requests/${id}/decline`)).then(() => { show(a === 'accept' ? 'Accepted' : 'Declined'); return load(); }).catch(e => show(e.message, true)));      // the row stays faded until the list is read again; it comes back if that fails
   return (
     <CScreen><CHeader title={$t("app.chat.screens.Parity.follow_knocks", "Follow Knocks")} sub={$t("app.chat.screens.Parity.requests_to_follow_your_private_profile", "Requests to follow your private profile")} />
       {err ? <CNotReady what="Unavailable" why={err} /> : null}
       <Text style={ct.tiny}>{$t("app.chat.screens.Parity.incoming", "INCOMING")}</Text>
-      {d?.incoming.map(r => <CRow key={r.id} icon="user" title={r.user?.name} sub={`${r.user?.handle ?? ''} · ${when(r.at)}`} right={<View style={{ flexDirection: 'row', gap: 6 }}><CChip label={$t("app.chat.screens.Parity.accept", "Accept")} active onPress={() => act(r.id, 'accept')} /><CChip label={$t("app.chat.screens.Parity.decline", "Decline")} onPress={() => act(r.id, 'decline')} /></View>} />)}
+      {d?.incoming.map(r => <Leaving key={r.id} going={yes.going.has(r.id) || no.going.has(r.id)}><CRow icon="user" title={r.user?.name} sub={`${r.user?.handle ?? ''} · ${when(r.at)}`} right={<View style={{ flexDirection: 'row', gap: 6 }}><CChip label={$t("app.chat.screens.Parity.accept", "Accept")} active onPress={() => act(r.id, 'accept')} /><CChip label={$t("app.chat.screens.Parity.decline", "Decline")} onPress={() => act(r.id, 'decline')} /></View>} /></Leaving>)}
       {d && !d.incoming.length ? <Text style={[ct.small, { marginVertical: 8 }]}>{$t("app.chat.screens.Parity.no_pending_requests_turn_on_a_private_pr", "No pending requests. Turn on a private profile in Glow settings to approve followers.")}</Text> : null}
       <Text style={[ct.tiny, { marginTop: 14 }]}>{$t("app.chat.screens.Parity.sent", "SENT")}</Text>
       {d?.outgoing.map(r => <CRow key={r.id} icon="clock" title={r.user?.name} sub={$t("app.chat.screens.Parity.waiting_for_approval", "Waiting for approval")} />)}
