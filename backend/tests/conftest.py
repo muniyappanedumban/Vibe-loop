@@ -85,16 +85,20 @@ def _join_background_scans(timeout: float = 30.0):
 def _end_left_transactions(idle_sec: int = 2):
     """C1 full run (device_codes_live x4): a thread an earlier test started and gave up on (join with a timeout) can still hold an open transaction
     on kv, and seed.run's DROP TABLE then waits until statement_timeout. In THIS test database only, a connection left idle inside a transaction
-    for more than `idle_sec` is ended. It is said on stderr, so the leak itself stays visible."""
+    for more than `idle_sec` is ended. Each one is named on stderr with its last statement, so the leak stays visible; VL_FAIL_ON_LEAK=1 makes it fail instead (to hunt one down)."""
     import sys
     from sqlalchemy import text
     from app.db import engine
     if engine.dialect.name != "postgresql": return
     with engine.connect() as c:
-        ended = c.execute(text("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()"
+        ended = c.execute(text("SELECT left(query, 300), pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()"
                                " AND state LIKE 'idle in transaction%' AND now() - state_change > make_interval(secs => :s)"), {"s": idle_sec}).all()
         c.commit()
-    if ended: print(f"conftest: ended {len(ended)} transaction(s) an earlier test left open", file=sys.stderr)
+    if not ended: return
+    import os
+    where = os.environ.get("PYTEST_CURRENT_TEST", "?")      # the test about to start; the leak is from the one before it on this worker
+    for q, _ in ended: print(f"conftest: ended a transaction left open before {where}; its last statement: {q}", file=sys.stderr)
+    if os.environ.get("VL_FAIL_ON_LEAK") == "1": pytest.fail(f"{len(ended)} transaction(s) left open before {where}: see stderr")
 
 def _drain_push_pool(timeout: float | None = None):
     """A push the previous test queued (push.POOL, not SYNC) may still be writing push_sends or reading tokens: its transaction would race this test's
