@@ -108,7 +108,7 @@ export function SkillSwapBoard() {
       </Card>)}</CollapsibleSection>
       <CollapsibleSection screen="SkillSwapBoard" id="requests" index={1} title={$t("app.screens.extras.B3.requests", "Requests")}>{!swaps?.length ? <Empty text="No swap requests yet." /> : swaps.map(s => <Row key={s.id} icon="users"
         title={s.incoming ? `${name(s.from)} wants a swap` : `You asked ${name(s.to)}`} sub={`${s.listing ? `${s.listing.teach} ⇄ ${s.listing.learn} · ` : ''}${s.status}`}
-        right={s.incoming && s.status === 'pending' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '60%', gap: 6 }}>
+        right={s.incoming && s.status === 'pending' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '48%', gap: 6 }}>
           <Btn small title={$t("app.screens.extras.B3.accept", "Accept")} onPress={() => answer(s, 'accept')} /><Btn small kind="ghost" title={$t("app.screens.extras.B3.decline", "Decline")} onPress={() => answer(s, 'decline')} /></View> : undefined} />)}</CollapsibleSection>
       <CollapsibleSection screen="SkillSwapBoard" id="board" index={2} title={$t("app.screens.extras.B3.board", "Board")}><Field value={q} onChangeText={setQ} placeholder={$t("app.screens.extras.B3.search_skills", "Search skills")} />
         {!shown.length ? <Empty text="Nothing on the board yet." /> : shown.map(s => <SkillCard key={s.id} s={s} req />)}</CollapsibleSection>
