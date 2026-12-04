@@ -3,6 +3,7 @@ import { usePulled } from '../../lib/usePulled';
 import { t as $t } from '../../lib/config';
 import { block } from '../../lib/blocked';   // R114 port: unblock sends 'off', never a toggle that could block again
 import { Mo, Rise } from '../../lib/motionKit';
+import { offeredTones, toneName, type Tone } from '../../lib/tonePreview';
 import { Ev } from '../../lib/motionEvent';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
@@ -232,6 +233,7 @@ export function HushNotifications() {
         {N('moods', 'vibes', 'Moods', 'When your Squad drops a Mood')}
         <PausePings />
         {N('previews', 'eye', 'Message previews', 'Show text in the banner')}
+        <TonePreview />
         {N('senders', 'user', 'Show who wrote', 'Off: banners say only “VibeLoop · New message”')}
       </CCard>
       </CollapsibleSection>
@@ -414,14 +416,24 @@ export function HushStorage({ navigation }: any) {
 /** Curated #078: where your sent files are, biggest first. Remove from inside the chat (delete for me / unsend). */
 function StorageBreakdown({ navigation }: any) {
   const shown = useShown();   // vault: hidden chats' files are never listed here
-  const [d, setD] = useState<{ byChat: { convId: string; title: string; files: number; bytes: number }[]; largest: { messageId: string; convId: string; name: string; bytes: number; at: number }[] } | null>(null);
+  const [d, setD] = useState<{ byType?: { type: 'photos' | 'videos' | 'voice' | 'files' | 'other'; files: number; bytes: number }[]; byChat: { convId: string; title: string; files: number; bytes: number }[]; largest: { messageId: string; convId: string; name: string; bytes: number; at: number }[] } | null>(null);
   const [err, setErr] = useState<string | null>(null); const convs = useChat(x => x.convs);
   const load = () => call<any>('GET', '/me/storage').then(r => { setD(r); setErr(null); }).catch(e => setErr(e.message));
   useEffect(() => { if (online()) load(); }, []);
   const name = (id: string, t: string) => convs.find(c => c.id === id)?.title ?? t;
   if (err) return <CCard style={{ marginTop: 12 }}><Text style={ct.small}>{err}</Text><CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.try_again", "Try again")} onPress={load} /></CCard>;
   if (!d) return null;
+  const types = (d.byType ?? []).filter(x => x.bytes > 0); const all = types.reduce((n, x) => n + x.bytes, 0);
+  const TYPE_NAME = { photos: $t("app.chat.screens.HushSettings.type_photos", "Photos"), videos: $t("app.chat.screens.HushSettings.type_videos", "Videos"), voice: $t("app.chat.screens.HushSettings.type_voice", "Voice"), files: $t("app.chat.screens.HushSettings.type_files", "Files"), other: $t("app.chat.screens.HushSettings.type_other", "Other") };
+  const TYPE_COLOUR = { photos: CC.teal, videos: CC.coral, voice: CC.aqua, files: CC.sun, other: CC.inkSoft };
   return (<>
+    {all ? <CCard style={{ marginTop: 12 }}>
+      <Text style={ct.h3} accessibilityRole="header">{$t("app.chat.screens.HushSettings.storage_by_type", "Space by type")}</Text>
+      <View style={{ flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', marginVertical: 8, backgroundColor: CC.line }} accessible accessibilityLabel={types.map(x => `${TYPE_NAME[x.type]} ${mb(x.bytes)}`).join(', ')}>
+        {types.map((x, i) => <Rise key={x.type} motionKey="hush.r72_hush_media_private_storage_bar_segments" index={i} style={{ width: `${(100 * x.bytes) / all}%`, backgroundColor: TYPE_COLOUR[x.type] }}><View style={{ flex: 1 }} /></Rise>)}
+      </View>
+      {types.map(x => <Text key={x.type} style={ct.small}><Text style={{ color: TYPE_COLOUR[x.type], fontWeight: '800' }}>■</Text> {TYPE_NAME[x.type]} · {x.files} · {mb(x.bytes)}</Text>)}
+    </CCard> : null}
     <CCard style={{ marginTop: 12 }}>
       <Text style={ct.h3} accessibilityRole="header">{$t("app.chat.screens.HushSettings.files_you_sent_by_chat", "Files you sent, by chat")}</Text>
       {d.byChat.length ? d.byChat.slice(0, 10).map(r => <CRow key={r.convId} icon="folder" title={name(r.convId, r.title)} sub={`${r.files} file${r.files === 1 ? '' : 's'} · ${mb(r.bytes)}`} onPress={() => navigation.navigate('ChatMedia', { id: r.convId, title: name(r.convId, r.title) })} />)
@@ -495,4 +507,21 @@ function PausePings() {
       {err ? <Text style={[ct.small, { color: CC.coral }]} accessibilityRole="alert">{err}</Text> : null}
     </View>
   );
+}
+
+const TONE_FILE: Record<Tone, number> = { move: require('../../../assets/sounds/move.wav'), hit: require('../../../assets/sounds/hit.wav'), dice: require('../../../assets/sounds/dice.wav'), point: require('../../../assets/sounds/point.wav'), win: require('../../../assets/sounds/win.wav'), out: require('../../../assets/sounds/out.wav') };
+/** R72: hear the tones the admin offers (features.tonePreview, OFF). A preview only. */
+function TonePreview() {
+  const on = useConfig(x => (x.cfg.features as any).tonePreview === true); const tones = useConfig(x => offeredTones((x.cfg as any).defaults?.hush?.tones));
+  const [playing, setPlaying] = useState<Tone | null>(null); const [no, setNo] = useState(false); const player = useRef<any>(null);
+  useEffect(() => () => { try { player.current?.remove(); } catch {} player.current = null; }, []);
+  if (!on || !tones.length) return null;
+  const play = (t: Tone) => { setNo(false); try { const { createAudioPlayer } = require('expo-audio'); try { player.current?.remove(); } catch {} const p = createAudioPlayer(TONE_FILE[t]); player.current = p; p.volume = 0.7; p.play(); setPlaying(t); setTimeout(() => setPlaying(x => (x === t ? null : x)), 1200); } catch { setNo(true); } };
+  return <View style={{ marginTop: 8 }}>
+    <Text style={ct.small}>{$t("app.chat.screens.HushSettings.hear_a_tone", "Hear a tone")}</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{tones.map(t => <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <CChip icon="bell" label={toneName(t)} active={playing === t} onPress={() => play(t)} />
+      {playing === t ? <Ev motionKey="hush.r72_hush_settings_tone_preview_wave" kind="pop" trigger={playing}><ChatIcon name="speaker" size={16} color={CC.teal} /></Ev> : null}</View>)}</View>
+    {no ? <Text style={[ct.small, { color: CC.coral }]}>{$t("app.chat.screens.HushSettings.tone_failed", "This phone couldn't play the tone.")}</Text> : null}
+  </View>;
 }

@@ -88,6 +88,7 @@ SETTINGS = [
     _s("addons.glow.kudosPerDay", "glow", "Kudos each person can give per day", "int", 5, True, min=1, max=100),
     # ---------------- Hush ----------------
     _s("defaults.hush.whoCanMessage", "hush", "Default: who can message", "enum", "everyone", options=AUD3),
+    _s("defaults.hush.tones", "hush", "Tones people can preview in Hush notifications (features.tonePreview)", "multi", ["point", "win"], options=["move", "hit", "dice", "point", "win", "out"]),
     _s("defaults.hush.readReceipts", "hush", "Default: read receipts on", "bool", True),
     _s("defaults.hush.lastSeen", "hush", "Default: who sees last seen", "enum", "everyone", options=AUD3),
     _s("defaults.hush.typing", "hush", "Default: typing indicators on", "bool", True),
