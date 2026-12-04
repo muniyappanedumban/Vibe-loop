@@ -163,6 +163,8 @@ for _k in ("trust", "trustVault", "realmark", "trustcheck", "sealsGlow", "sealsH
 BASE["features"].update({"quietDays": False, "pushBundles": False})  # audit E/039 quiet hours per night, E/036 Glow pushes in bundles
 BASE["features"].setdefault("meetingPages", False)  # setting up meetings and interviews in the app, and a page per meeting
 BASE["features"].setdefault("mojiFavs", False)  # E/079 favourite BubbleMojis, kept on the phone
+BASE["features"].setdefault("emojiKeyboard", False)  # owner 4 Dec: our drawn emojis typed into chat, comments and posts (older apps show the normal emoji)
+BASE.setdefault("emojiKeyboard", {"packs": ["vibe", "bubble"]})  # which packs the keyboard shows: vibe = VibeMoji, bubble = BubbleMoji; none = both
 BASE["features"].setdefault("mineSearch", False)  # E/085 own notes, plans and saved Drops in Search
 BASE.setdefault("limits", {}).update({"businessPlanSeats": 5, "businessPlanUpdates": 5, "accountsPerPhone": 5}); BASE["features"].setdefault("phoneAccounts", False); BASE["features"].setdefault("businessPlans", False); BASE["features"].setdefault("businessPage", False)  # R153 business profile (business_page.py)
 BASE["features"].setdefault("myPlans", False)  # the app's notes & plans screen
@@ -397,6 +399,7 @@ def user_layer(db: Session, uid: str) -> dict | None:
     r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None
 TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 TOP_KEYS["appearance"] = dict  # APPEAR-2
+TOP_KEYS["emojiKeyboard"] = dict
 
 def deep_merge(a, b):
     """b over a. dicts merge recursively; nav lists merge by item key; other values replace."""

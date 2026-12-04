@@ -120,6 +120,7 @@ META.update({"trust": ("core", "vibeloop8", "normal", []), **{k: ("core", "vibel
 META.update({"quietDays": ("hush", "vibeloop2", "normal", ["push"]), "pushBundles": ("glow", "vibeloop2", "normal", ["push"])})   # audit E/039, E/036, OFF
 META["meetingPages"] = ("glow", "vibeloop8", "normal", [])   # OFF
 META.update({"mojiFavs": ("hush", "vibeloop4", "normal", [])})   # E/079, OFF
+META.update({"emojiKeyboard": ("core", "vibeloop3", "normal", [])})   # owner 4 Dec, OFF
 META.update({"mineSearch": ("glow", "vibeloop4", "normal", [])})   # E/085, OFF
 META.update({"myPlans": ("core", "vibeloop4", "normal", [])})   # notes & plans, OFF
 META.update({"viewOnceMark": ("hush", "vibeloop4", "normal", ["snaps"])})   # the viewer's name across view-once media, OFF
