@@ -5,7 +5,8 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { uid } from '../lib/util';
 import { bg, replacePost, replaceChat } from '../lib/sync';
-import { call } from '../lib/api';
+import { call, online } from '../lib/api';
+import { prefsLoaded } from '../lib/prefsLoaded';
 import { kindly } from '../lib/kindNudge';
 import { arrived, retryId } from '../lib/retryId';
 import { same, scope } from '../lib/accountScope';
@@ -37,7 +38,9 @@ type A = {
   seeSpark: (id: string) => void; vote: (id: string, v: 'a' | 'b') => void; setPrivacy: (k: keyof S['privacy'], v: any) => void;
   togglePack: (id: number) => void; doneLesson: (id: string) => void; remind: (id: string) => void; setMood: (id: number) => void; setBio: (b: string) => void;
 };
-const prefs = () => { const s = useSocial.getState(); bg('PUT', '/social-prefs', { privacy: s.privacy, reactionPack: s.reactionPack, lessons: s.lessons, profileMood: s.profileMood, bio: s.bio }); };
+/** Only what was changed is sent, and nothing is changed before the server's own values are here (offline: as before). */
+const may = () => !online() || prefsLoaded();
+const send = (...k: ('privacy' | 'reactionPack' | 'lessons' | 'profileMood' | 'bio')[]) => { const s = useSocial.getState(); bg('PUT', '/social-prefs', Object.fromEntries(k.map(x => [x, s[x]]))); };
 export const useSocial = create<S & A>()(persist(immer(set => ({
   creators: [], tribes: [], lives: [],
   posts: [], sparks: [], chats: [], following: [], requested: [], saved: [], myReacts: {}, joined: [], blocked: [], restricted: [], reports: [], seenSparks: [], votes: {},
@@ -72,11 +75,11 @@ export const useSocial = create<S & A>()(persist(immer(set => ({
   join: id => { bg('POST', `/edges/join/${id}`); set(s => { s.joined = s.joined.includes(id) ? s.joined.filter(x => x !== id) : [...s.joined, id]; }); },
   seeSpark: id => set(s => { if (!s.seenSparks.includes(id)) s.seenSparks.push(id); }),
   vote: (id, v) => { if (!useSocial.getState().votes[id]) bg('POST', `/sparks/${id}/vote`, { v }); set(s => { const sp = s.sparks.find(x => x.id === id); if (!sp?.poll || s.votes[id]) return; s.votes[id] = v; v === 'a' ? sp.poll.va++ : sp.poll.vb++; }); },
-  setPrivacy: (k, v) => { set(s => { (s.privacy as any)[k] = v; }); prefs(); },
-  togglePack: id => { set(s => { s.reactionPack = s.reactionPack.includes(id) ? s.reactionPack.filter(x => x !== id) : [...s.reactionPack, id].slice(-12); }); prefs(); },
-  doneLesson: id => { set(s => { s.lessons = s.lessons.includes(id) ? s.lessons.filter(x => x !== id) : [...s.lessons, id]; }); prefs(); },
+  setPrivacy: (k, v) => { if (!may()) return; set(s => { (s.privacy as any)[k] = v; }); bg('PUT', '/social-prefs', { privacy: { [k]: v } }); },
+  togglePack: id => { if (!may()) return; set(s => { s.reactionPack = s.reactionPack.includes(id) ? s.reactionPack.filter(x => x !== id) : [...s.reactionPack, id].slice(-12); }); send('reactionPack'); },
+  doneLesson: id => { if (!may()) return; set(s => { s.lessons = s.lessons.includes(id) ? s.lessons.filter(x => x !== id) : [...s.lessons, id]; }); send('lessons'); },
   remind: id => { bg('POST', `/edges/remind/${id}`); set(s => { s.reminders = s.reminders.includes(id) ? s.reminders.filter(x => x !== id) : [...s.reminders, id]; }); },
-  setMood: id => { set(s => { s.profileMood = id; }); prefs(); }, setBio: b => { set(s => { s.bio = b; }); prefs(); },
+  setMood: id => { if (!may()) return; set(s => { s.profileMood = id; }); send('profileMood'); }, setBio: b => { if (!may()) return; set(s => { s.bio = b; }); send('bio'); },
 })), { name: 'vibeloop-social-v1', storage: createJSONStorage(() => AsyncStorage), ...owned<any>(() => useSocial.setState(useSocial.getInitialState(), true)) }));
 /** `sent` = the authors map that came with the post/Blink (server); used when the account isn't in the creators list. */
 export const creator = (id: string, sent?: Record<string, Author> | null): any => resolveAuthor(id, useSocial.getState().creators, sent) ?? { id, name: id === 'me' ? 'You' : 'Unknown', handle: id === 'me' ? '@you' : '@unknown', hue: 280, city: '', bio: '', followers: 0 };
