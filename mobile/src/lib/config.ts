@@ -101,3 +101,5 @@ export const looksOn = () => (useConfig.getState().cfg.features as any).lookReci
 export const useLooksOn = () => useConfig(s => (s.cfg.features as any).lookRecipes === true);
 /** p: a Drop (recipe inside edit) or a Blink (recipe on it). */
 export const lensOf = (p: any): string | null => lensWith(p?.lens, p?.edit?.recipe ?? p?.recipe, looksOn());
+/** A switch that must be exactly true (missing or anything else = off). R72 slice 3 screen parts use it: off = the screen as before. */
+export const useSwitch = (key: string) => useConfig(s => (s.cfg.features as any)?.[key] === true);

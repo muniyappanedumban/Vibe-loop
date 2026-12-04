@@ -138,6 +138,17 @@ def get_sound(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     return {"sound": sound_json(s, db.get(M.User, s.created_by)), "posts": posts_json(db, posts, u)}
 
 
+@router.get("/posts/{pid}/sound")
+def post_sound(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R72 slice 3 (Flicks sound page, features.flicksSoundPage in the app): the catalogue sound a Drop uses, with the other Drops using it."""
+    _on(db, u, "sounds")
+    from .routes_feed import viewable_post
+    viewable_post(db, pid[:40], u)
+    sid = db.scalar(select(PostSound.sound_id).where(PostSound.post_id == pid[:40]).limit(1))
+    if not sid: raise HTTPException(404, "This Drop has no sound from the library")
+    return get_sound(sid, u, db)
+
+
 class SoundIn(BaseModel):
     mediaUrl: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$")
     title: str = Field(min_length=1, max_length=80)
