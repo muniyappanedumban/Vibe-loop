@@ -23,12 +23,13 @@ def test_list_uses_the_prefetched_set_and_asks_nothing(r, parents, want): assert
 def test_odd_state():
     for st in (None, {}, {"_g": None}, {"_g": {}}): assert room_parent(None, N(id="c", members=["u1"], state=st), ME) is None
 
-def test_it_is_in_the_json():
+def test_it_is_in_the_json(client):
     c = M.Conv(id="cv_r", title="Plans", group=True, members=["u1"], state={"u1": {}, "_g": {"parent": "cv_g"}})
     pre = {"users": {}, "last": {}, "unread": {}, "keys": set(), "seals": {}, "parents": {"cv_g"}}
     from app.db import SessionLocal
     with SessionLocal() as db:      # the chat-privacy line asks the switches once per request: a real session
-        assert conv_json(db, c, ME, pre)["parent"] == "cv_g" and conv_json(db, c, ME, {**pre, "parents": set()})["parent"] is None
+        me = db.get(M.User, "u1")      # a real person: the switches are resolved for them
+        assert conv_json(db, c, me, pre)["parent"] == "cv_g" and conv_json(db, c, me, {**pre, "parents": set()})["parent"] is None
 
 
 def test_a_hidden_groups_room_is_never_named():
