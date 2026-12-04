@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { Ev } from '../../lib/motionEvent';
 import { usePulled } from '../../lib/usePulled';
 import { PhoneField, storedPhone } from '../../components/PhoneField';
 import { CollapsibleSection } from '../../components/Collapsible';
@@ -189,7 +190,7 @@ function MemoryJarScreen({ route }: any) {
     <Header title={$t("app.screens.extras.B8.memory_jar", "Memory Jar")} sub={d ? `${d.total} saved moment${d.total === 1 ? '' : 's'} in this chat` : 'Favourite messages, kept together'} />
     {cands ? <Card>
       <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.extras.B8.pick_a_message", "PICK A MESSAGE")}</Text>
-      {cands.map(c => <Row key={c.id} icon="chat" title={c.text} sub={`${c.sender?.name} · ${ago(c.at)}`} right={c.saved ? <Tag label={$t("app.screens.extras.B8.in_jar", "In jar")} /> : <Btn small title={$t("app.screens.extras.B8.save", "Save")} onPress={() => save(c)} />} />)}
+      {cands.map(c => <Ev key={c.id} motionKey="hush.r72_hush_extras_memory_jar_shake" kind="wobble"><Row icon="chat" title={c.text} sub={`${c.sender?.name} · ${ago(c.at)}`} right={c.saved ? <Tag label={$t("app.screens.extras.B8.in_jar", "In jar")} /> : <Btn small title={$t("app.screens.extras.B8.save", "Save")} onPress={() => save(c)} />} /></Ev>)}
       {!cands.length ? <Empty text="No recent text messages here." /> : null}
       <Btn small kind="ghost" title={$t("app.screens.extras.B8.close", "Close")} onPress={() => setCands(null)} />
     </Card> : <Btn title={$t("app.screens.extras.B8.add_a_message", "Add a message")} icon="bookmark" onPress={pick} />}
