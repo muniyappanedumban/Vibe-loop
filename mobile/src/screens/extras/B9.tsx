@@ -99,7 +99,7 @@ function TimeZoneBoardScreen({ route }: any) {
     <Header title={$t("app.screens.extras.B9.time_zone_board", "Time Zone Board")} sub={$t("app.screens.extras.B9.everyone_s_clock_and_when_you_re_all_awa", "Everyone's clock, and when you're all awake")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="TimeZoneBoard" id="right-now" index={0} title={$t("app.screens.extras.B9.right_now", "Right now")}>{!d.people.length ? <Empty text="Nobody has shared a city yet — be first." /> : <Card>{d.people.map(p =>
-        <Row key={p.user?.id} icon="globe" title={`${p.user?.name ?? '—'} · ${p.city}`} sub={`${fmtOff(p.offsetMin)} · awake ${p.wake}:00–${p.sleep}:00`} right={<Text style={T.h2}>{hhmm(p.localMinute)}</Text>} />)}</Card>}
+        <Ev key={p.user?.id} motionKey="hush.r72_hush_extras_zone_clock_hands" kind="pop"><Row icon="globe" title={`${p.user?.name ?? '—'} · ${p.city}`} sub={`${fmtOff(p.offsetMin)} · awake ${p.wake}:00–${p.sleep}:00`} right={<Text style={T.h2}>{hhmm(p.localMinute)}</Text>} /></Ev>)}</Card>}
         {d.missing ? <Text style={[T.tiny, { marginTop: 6 }]}>{d.missing} {$t("app.screens.extras.B9.member", "member")}{d.missing > 1 ? 's' : ''} {$t("app.screens.extras.B9.haven_t_shared_yet", "haven't shared yet")}</Text> : null}</CollapsibleSection>
       <CollapsibleSection screen="TimeZoneBoard" id="good-overlap-your-time" index={1} title={$t("app.screens.extras.B9.good_overlap_your_time", "Good overlap (your time)")}>{!d.people.length ? null : !d.overlapUtcHours.length ? <Empty text="No hour suits everyone — try shifting wake/sleep hours." /> :
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{d.overlapUtcHours.map(h => <Tag key={h} label={hhmm((((h * 60 + myOff) % 1440) + 1440) % 1440)} />)}</View>}</CollapsibleSection>
@@ -166,7 +166,7 @@ function StudySprintScreen({ route, navigation }: any) {
         <Text style={[T.h1, { marginTop: 8 }]}>{hhmm(Math.floor(left / 60000))}:{String(Math.floor(left / 1000) % 60).padStart(2, '0')}</Text>
         <Bar pct={100 - (left / (cur.minutes * 60000)) * 100} />
         <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.extras.B9.in", "In:")} {cur.members.filter(m => !cur.quit.some(q => q?.id === m?.id)).map(m => m?.name).join(', ')}</Text>
-        <Btn title={cur.joined ? 'Leave sprint' : 'Join sprint'} kind={cur.joined ? 'ghost' : 'prism'} disabled={busy} onPress={() => act(cur.joined ? 'leave' : 'join')} style={{ marginTop: 10 }} />
+        <Ev motionKey="hush.r72_hush_extras_sprint_timer_ring" kind="pop" trigger={cur.joined}><Btn title={cur.joined ? 'Leave sprint' : 'Join sprint'} kind={cur.joined ? 'ghost' : 'prism'} disabled={busy} onPress={() => act(cur.joined ? 'leave' : 'join')} style={{ marginTop: 10 }} /></Ev>
       </Card> : <Card>
         <Text style={T.small}>{$t("app.screens.extras.B9.length", "Length")}</Text><View style={{ flexDirection: 'row', gap: 6, marginVertical: 8 }}>{[25, 50].map(m => <Chip key={m} label={`${m} min`} active={mins === m} onPress={() => setMins(m)} />)}</View>
         <Field label={$t("app.screens.extras.B9.goal_optional", "Goal (optional)")} value={goal} onChangeText={setGoal} maxLength={120} placeholder={$t("app.screens.extras.B9.e_g_finish_chapter_4", "e.g. Finish chapter 4")} />

@@ -81,7 +81,7 @@ function WatchQueueScreen({ route }: any) {
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}><Chip label={$t("app.screens.extras.B7.movie", "Movie")} icon="film" active={kind === 'movie'} onPress={() => setKind('movie')} /><Chip label={$t("app.screens.extras.B7.show", "Show")} icon="play" active={kind === 'show'} onPress={() => setKind('show')} /></View>
       <Btn title={$t("app.screens.extras.B7.add", "Add")} disabled={busy || !title.trim() || !cid} onPress={add} /></Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <CollapsibleSection screen="WatchQueue" id="up-next" index={0} title={$t("app.screens.extras.B7.up_next", "Up next")}>{!d.queue.length ? <Empty text="Queue is empty — add something above." /> : <Card>{d.queue.map(w => <View key={w.id}>
+      <CollapsibleSection screen="WatchQueue" id="up-next" index={0} title={$t("app.screens.extras.B7.up_next", "Up next")}>{!d.queue.length ? <Empty text="Queue is empty — add something above." /> : <Card>{d.queue.map(w => <Ev key={w.id} motionKey="hush.r72_hush_extras_watch_queue_reorder" kind="slide" trigger={d.queue.indexOf(w)}><View>
         <Row icon={w.kind === 'show' ? 'play' : 'film'} title={w.title} sub={`Added by ${w.addedBy?.name ?? 'someone'}`}
           right={<Pressable onPress={() => run('POST', `/addons/b7/watch/${w.id}/vote`)} accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B7.upvote", "Upvote")}><Tag label={`▲ ${w.votes}`} color={w.voted ? C.violet : C.inkSoft} bg={w.voted ? C.violetSoft : C.track} /></Pressable>} />
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
@@ -89,7 +89,7 @@ function WatchQueueScreen({ route }: any) {
           {w.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B7.remove", "Remove")} icon="trash" onPress={() => run('DELETE', `/addons/b7/watch/${w.id}`, undefined, 'Removed')} /> : null}
         </View>
         {rate === w.id ? <Stars v={null} onPick={n => { setRate(null); run('POST', `/addons/b7/watch/${w.id}/rate`, { stars: n }, 'Rated — moved to Watched'); }} /> : null}
-      </View>)}</Card>}</CollapsibleSection>
+      </View></Ev>)}</Card>}</CollapsibleSection>
       <CollapsibleSection screen="WatchQueue" id="watched" index={1} title={$t("app.screens.extras.B7.watched", "Watched")}>{!d.watched.length ? <Empty text="Nothing watched yet." /> : <Card>{d.watched.map(w => <View key={w.id}>
         <Row icon="star" title={w.title} sub={`${w.avg ?? '—'}★ average · ${w.ratings} rating${w.ratings === 1 ? '' : 's'}`} right={<Stars v={w.myRating} onPick={n => run('POST', `/addons/b7/watch/${w.id}/rate`, { stars: n }, 'Rating saved')} />} />
       </View>)}</Card>}</CollapsibleSection>
