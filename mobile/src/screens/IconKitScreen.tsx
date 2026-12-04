@@ -7,6 +7,7 @@ import { KitIconView } from '../components/KitIcon';
 import { Header, Chip } from '../components/UI';
 import { C, T } from '../theme/tokens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Mo } from '../lib/motionKit';
 
 export function IconKitScreen({ route }: any) {
   const ins = useSafeAreaInsets();
@@ -23,7 +24,7 @@ export function IconKitScreen({ route }: any) {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 12 }}>{['all', ...ICON_STYLES].map(st => <Chip key={st} label={st[0].toUpperCase() + st.slice(1)} active={style === st} onPress={() => setStyle(st)} />)}</ScrollView>
         </View>}
         renderItem={({ item: i }) => <Pressable accessibilityRole="button" onPress={() => setSel(i.id)} style={[s.cell, sel === i.id && { borderColor: kit === 'glow' ? C.violet : '#00B39B' }]} accessibilityLabel={i.name}><KitIconView kit={kit} id={i.id} size={28} /></Pressable>} />
-      {item ? <View style={s.sheet}><KitIconView kit={kit} id={item.id} size={64} /><View style={{ flex: 1 }}><Text style={T.h3}>{item.name}</Text><Text style={T.small}>#{item.id} · {kit === 'glow' ? 'Glow' : 'Hush'} {$t("app.screens.IconKitScreen.kit", "kit")}</Text></View><Pressable accessibilityRole="button" onPress={() => setSel(null)}><Text style={{ fontWeight: '700', color: C.violet }}>{$t("app.screens.IconKitScreen.close", "Close")}</Text></Pressable></View> : null}
+      {item ? <View style={s.sheet}><Mo motionKey="both.r72_shared_icon_preview_scale" trigger={item.id} now><KitIconView kit={kit} id={item.id} size={64} /></Mo><View style={{ flex: 1 }}><Text style={T.h3}>{item.name}</Text><Text style={T.small}>#{item.id} · {kit === 'glow' ? 'Glow' : 'Hush'} {$t("app.screens.IconKitScreen.kit", "kit")}</Text></View><Pressable accessibilityRole="button" onPress={() => setSel(null)}><Text style={{ fontWeight: '700', color: C.violet }}>{$t("app.screens.IconKitScreen.close", "Close")}</Text></Pressable></View> : null}
     </View>
   );
 }

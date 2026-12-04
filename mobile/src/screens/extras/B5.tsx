@@ -14,6 +14,7 @@ import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag, To
 import { call, useSession } from '../../lib/api';
 import { uploadMedia } from '../../lib/uploads';
 import { ago, DAY, HOUR } from '../../lib/util';
+import { Mo } from '../../lib/motionKit';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -124,7 +125,7 @@ export function FanMissions() {
     <Header title={$t("app.screens.extras.B5.fan_missions", "Fan Missions")} sub={$t("app.screens.extras.B5.small_quests_from_creators_earn_points", "Small quests from creators — earn points")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="FanMissions" id="missions-from-creators-you-follow" index={0} title={$t("app.screens.extras.B5.missions_from_creators_you_follow", "Missions from creators you follow")}>{d.feed.map(m => <Card key={m.id} style={{ marginBottom: S.md }}>
-        <Row icon="flag" title={m.title} sub={`${m.creator?.name} · ${m.points} pts · ${m.completed} done`} right={m.myClaim ? <Tag label={m.myClaim.status} /> : undefined} />
+        <Mo motionKey="glow.r72_brand_drops_promotions_mission_step_check" trigger={m.myClaim?.status}><Row icon="flag" title={m.title} sub={`${m.creator?.name} · ${m.points} pts · ${m.completed} done`} right={m.myClaim ? <Tag label={m.myClaim.status} /> : undefined} /></Mo>
         {m.detail ? <Text style={[T.body, { marginBottom: 8 }]}>{m.detail}</Text> : null}
         {m.myClaim?.status !== 'approved' ? <><Field label={m.myClaim ? 'Update your proof' : 'Proof (what you did)'} value={proof[m.id] ?? ''} onChangeText={t => setProof({ ...proof, [m.id]: t })} maxLength={500} placeholder={$t("app.screens.extras.B5.shared_it_on_my_story_at_9pm", "Shared it on my story at 9pm")} />
           <Btn small title={$t("app.screens.extras.B5.mark_done", "Mark done")} disabled={busy || (proof[m.id] ?? '').trim().length < 3} onPress={() => run(() => call('POST', `/addons/b5/missions/${m.id}/claim`, { proof: proof[m.id].trim() }), 'Sent for approval')} /></> : null}
@@ -173,11 +174,11 @@ export function MoodboardPins() {
     </Card></CollapsibleSection>}
     {openId ? <CollapsibleSection screen="MoodboardPins" id="moodboard" index={1} own title={b?.name ?? 'Moodboard'}>{!b ? <Wait err={berr} retry={breload} /> : <Card>
       <ToggleRow value={b.public} onChange={v => run(() => call('PATCH', `/addons/b5/moodboards/${b.id}`, { public: v }), v ? 'Now public' : 'Now private')} label={$t("app.screens.extras.B5.public", "Public")} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 }}>{(b.pins ?? []).map(p => <View key={p.id} style={{ width: '47%', borderRadius: 12, backgroundColor: C.violetSoft, padding: 6 }}>
+      <Mo motionKey="glow.r72_glow_extras_pin_board_drop" trigger={(b.pins ?? []).length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 }}>{(b.pins ?? []).map(p => <View key={p.id} style={{ width: '47%', borderRadius: 12, backgroundColor: C.violetSoft, padding: 6 }}>
         {p.mediaUrl ? <Image source={src(p.mediaUrl)} style={{ width: '100%', height: 110, borderRadius: 8 }} accessibilityLabel={p.note || 'Pinned photo'} /> : null}
         {p.note ? <Text style={[T.small, { marginTop: 4 }]}>{p.note}</Text> : null}
         <Btn small kind="ghost" title={$t("app.screens.extras.B5.unpin", "Unpin")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b5/moodboards/${b.id}/pins/${p.id}`), 'Unpinned')} style={{ marginTop: 4 }} />
-      </View>)}</View>
+      </View>)}</View></Mo>
       {!(b.pins ?? []).length ? <Empty t="Pin a photo or a note to start." /> : null}
       {media ? <Image source={src(media)} style={{ width: 80, height: 80, borderRadius: 8, marginBottom: 8 }} accessibilityLabel={$t("app.screens.extras.B5.photo_to_pin", "Photo to pin")} /> : null}
       <Btn small kind="ghost" title={media ? 'Change photo' : 'Add photo'} icon="image" disabled={busy} onPress={pick} />

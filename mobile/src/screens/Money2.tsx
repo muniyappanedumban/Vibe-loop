@@ -22,6 +22,7 @@ import { creator } from '../store/useSocial';
 import { openPaymentResult } from './Payments';
 import { RefundRule } from '../components/RefundRule';
 import { PlanBuy } from '../components/PlanBuy';
+import { Mo } from '../lib/motionKit';
 
 export const useMoney = (flag?: string) => useConfig(s => s.cfg.features.money === true && (!flag || s.cfg.features[flag] === true));
 type Price = { amount: number; currency: string; display: string };
@@ -134,8 +135,8 @@ export function Stash({ navigation }: any) {
             </Pressable>
             <View style={{ paddingHorizontal: 10, paddingBottom: 10 }}>
               <Text style={{ fontWeight: '700', fontSize: 18, marginVertical: 6, color: C.ink }}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text>
-              {p.owned ? <Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} icon="download" onPress={() => openPurchase(p.id, show)} />
-                : <Btn small title={p.price.amount === 0 ? 'Get' : 'Buy'} onPress={() => checkout('/store/orders', { productId: p.id }, show)} />}
+              <Mo motionKey="glow.r72_kiosk_shop_paid_files_stash_item_tuck" trigger={!!p.owned}>{p.owned ? <Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} icon="download" onPress={() => openPurchase(p.id, show)} />
+                : <Btn small title={p.price.amount === 0 ? 'Get' : 'Buy'} onPress={() => checkout('/store/orders', { productId: p.id }, show)} />}</Mo>
             </View>
           </Card>); })}
       </View>

@@ -11,6 +11,7 @@ import { Screen, Header, Card, Btn, Chip, Tag } from '../components/UI';
 import { PostCard } from './Social';
 import { useWatch } from './useWatch';
 import { call, online } from '../lib/api';
+import { Mo } from '../lib/motionKit';
 
 const RADII = [1, 3, 5, 10, 25];
 type Item = any & { distanceKm: number };
@@ -56,7 +57,7 @@ export function Nearby({ navigation }: any) {
           <Drop motionKey="glow.nearby" style={{ marginTop: S.md }}><Btn title={busy ? 'Locating…' : 'Show what’s near me'} icon="pin" onPress={start} disabled={busy} /></Drop>
         </Card>) : (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
-          {RADII.map(r => <Chip key={r} label={`${r} km`} active={radius === r} onPress={() => pickRadius(r)} />)}
+          {RADII.map(r => <Mo key={r} motionKey="glow.r72_discover_search_radius_ring_expand" trigger={radius === r && radius}><Chip label={`${r} km`} active={radius === r} onPress={() => pickRadius(r)} /></Mo>)}
         </View>)}
       {err ? <Text style={[T.small, { color: C.danger, marginTop: S.md }]}>{err}</Text> : null}
       {busy && !items ? <ActivityIndicator color={C.violet} style={{ marginTop: S.xl }} /> : null}

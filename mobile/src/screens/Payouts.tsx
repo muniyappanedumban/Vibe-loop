@@ -21,6 +21,7 @@ import { switchModule } from '../components/ModuleSwitch';
 import { useMoney } from './Money2';
 import { RELEASE_AS, RELEASE_SAYS, releasedAs } from '../lib/release';
 import { publishOnline, payoutOnline } from '../lib/sync';
+import { Mo } from '../lib/motionKit';
 
 /** Hold-to-sign: the explicit human approval step that mints a one-time token. */
 function SignButton({ title, onSigned, disabled }: { title: string; onSigned: () => void; disabled?: boolean }) {
@@ -69,7 +70,7 @@ export function ReleaseGate({ navigation, route }: any) {
         </Section>
         <Section title={$t("app.screens.Payouts.rights_checklist", "Rights checklist")}>
           <Card>{items.filter(([k]) => k !== 'synthetic' || synth || true).map(([k, t]) => (
-            <Row key={k} icon={checks[k] ? 'check' : 'shield'} tint={checks[k] ? '#0D795C' : C.inkSoft} title={t} sub={k === 'synthetic' && !synth ? 'No synthetic media detected in this draft' : undefined} right={<Toggle value={checks[k]} onChange={v => setChecks({ ...checks, [k]: v })} label={t} />} />
+            <Mo key={k} motionKey="glow.r72_loops_lifereel_gate_checks_tick" trigger={checks[k]}><Row icon={checks[k] ? 'check' : 'shield'} tint={checks[k] ? '#0D795C' : C.inkSoft} title={t} sub={k === 'synthetic' && !synth ? 'No synthetic media detected in this draft' : undefined} right={<Toggle value={checks[k]} onChange={v => setChecks({ ...checks, [k]: v })} label={t} />} /></Mo>
           ))}</Card>
         </Section>
         <View style={{ marginTop: S.xl }}>

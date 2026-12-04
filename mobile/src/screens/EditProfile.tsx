@@ -20,6 +20,7 @@ import { CollapsibleSection } from '../components/Collapsible';
 import { useSectionsOpen } from '../lib/sectionsOpenStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BirthDateCard } from '../components/BirthDateCard';
+import { Mo } from '../lib/motionKit';
 
 // All 28 states + 8 UTs (lib/india); same codes as before (TN, KA, KL, MH, DL, WB, TS, GJ …).
 // Avatar & cover use the same resumable /uploads flow as Drops and Blinks.
@@ -82,7 +83,7 @@ export function EditProfile({ navigation, route }: any) {
         {(['social', 'chat'] as const).map(m => (
           <Pressable accessibilityRole="button" key={m} onPress={() => pick(m === 'social' ? 'avatar_social' : 'avatar_chat')} style={{ alignItems: 'center' }} accessibilityHint={$t("app.screens.EditProfile.choose_a_new_photo", "Choose a new photo")}>
             <View>
-            <Avatar name={me.name} hue={280} size={78} ring uri={f[m === 'social' ? 'avatar_social' : 'avatar_chat']} /></View>
+            <Mo motionKey="glow.r72_profile_creator_avatar_crop_circle" trigger={f[m === 'social' ? 'avatar_social' : 'avatar_chat']}><Avatar name={me.name} hue={280} size={78} ring uri={f[m === 'social' ? 'avatar_social' : 'avatar_chat']} /></Mo></View>
             <Text style={[T.small, { marginTop: 4, fontWeight: '700' }]}>{m === 'social' ? 'Glow photo' : 'Hush photo'}</Text>
           </Pressable>))}
       </View>

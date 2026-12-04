@@ -13,6 +13,7 @@ import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, ToggleR
 import { call } from '../../lib/api';
 import { SessionsLink } from '../LoopSessions';
 import { ago } from '../../lib/util';
+import { Mo } from '../../lib/motionKit';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -55,7 +56,7 @@ export function LocalPulse() {
     </Card>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.md }}>
       <Chip label={$t("app.screens.extras.B3.all_areas", "All areas")} active={!area} onPress={() => setArea(null)} />
-      {(areas || []).map(x => <Chip key={x.area} label={`${x.area} · ${x.count}`} active={area?.toLowerCase() === x.area.toLowerCase()} onPress={() => setArea(x.area)} />)}
+      {(areas || []).map(x => <Mo key={x.area} motionKey="glow.r72_discover_search_pulse_dots_twinkle"><Chip label={`${x.area} · ${x.count}`} active={area?.toLowerCase() === x.area.toLowerCase()} onPress={() => setArea(x.area)} /></Mo>)}
     </View>
     <CollapsibleSection screen="LocalPulse" id="latest" index={0} own title={area ? `In ${area}` : 'Latest'}>
       {!d ? <Wait err={err} retry={reload} /> : !d.items.length ? <Empty text="No live updates here. Updates fade after a few hours." /> : d.items.map(p =>
@@ -107,7 +108,7 @@ export function SkillSwapBoard({ navigation }: any) {
           <Btn small title={$t("app.screens.extras.B3.find_matches", "Find matches")} disabled={busy} onPress={() => find(s.id)} />
           <Btn small kind="ghost" title={$t("app.screens.extras.B3.close", "Close")} onPress={() => run(() => call('DELETE', `/addons/b3/skills/${s.id}`), 'Closed', refresh)} />
         </View> : null}
-        {matches?.id === s.id ? (matches.rows.length ? matches.rows.map(m => <SkillCard key={m.id} s={m} req />) : <Empty text="No matches yet — check back soon." />) : null}
+        {matches?.id === s.id ? (matches.rows.length ? <Mo motionKey="glow.r72_glow_extras_skill_match_connect" trigger={matches.rows.length} now>{matches.rows.map(m => <SkillCard key={m.id} s={m} req />)}</Mo> : <Empty text="No matches yet — check back soon." />) : null}
       </Card>)}</CollapsibleSection>
       <CollapsibleSection screen="SkillSwapBoard" id="requests" index={1} title={$t("app.screens.extras.B3.requests", "Requests")}>{!swaps?.length ? <Empty text="No swap requests yet." /> : swaps.map(s => <Row key={s.id} icon="users"
         title={s.incoming ? `${name(s.from)} wants a swap` : `You asked ${name(s.to)}`} sub={`${s.listing ? `${s.listing.teach} ⇄ ${s.listing.learn} · ` : ''}${s.status}`}
@@ -253,8 +254,8 @@ export function WishShelf() {
       <Field label={$t("app.screens.extras.B3.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={200} placeholder={$t("app.screens.extras.B3.size_colour", "Size, colour…")} />
       <Btn title={$t("app.screens.extras.B3.add_to_shelf", "Add to shelf")} disabled={busy || title.trim().length < 2} onPress={add} /></Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <CollapsibleSection screen="WishShelf" id="my-shelf" index={0} title={$t("app.screens.extras.B3.my_shelf", "My shelf")}>{!d.items.length ? <Empty text="Your shelf is empty." /> : d.items.map(w => <Item key={w.id} w={w}>
-        <Btn small kind="ghost" title={$t("app.screens.extras.B3.remove", "Remove")} onPress={() => run(() => call('DELETE', `/addons/b3/wishes/${w.id}`), 'Removed', reload)} style={{ marginTop: 6 }} /></Item>)}</CollapsibleSection>
+      <CollapsibleSection screen="WishShelf" id="my-shelf" index={0} title={$t("app.screens.extras.B3.my_shelf", "My shelf")}>{!d.items.length ? <Empty text="Your shelf is empty." /> : <Mo motionKey="glow.r72_glow_extras_wish_shelf_place" trigger={d.items.length}>{d.items.map(w => <Item key={w.id} w={w}>
+        <Btn small kind="ghost" title={$t("app.screens.extras.B3.remove", "Remove")} onPress={() => run(() => call('DELETE', `/addons/b3/wishes/${w.id}`), 'Removed', reload)} style={{ marginTop: 6 }} /></Item>)}</Mo>}</CollapsibleSection>
       <CollapsibleSection screen="WishShelf" id="friends-shelves" index={1} title={$t("app.screens.extras.B3.friends_shelves", "Friends’ shelves")}>{!d.friends.length ? <Empty text="No friend has a shelf yet." /> : d.friends.map(x => x.user && <Row key={x.user.id} icon="gift"
         title={x.user.name} sub={`${x.count} wish${x.count === 1 ? '' : 'es'}`} onPress={() => setOf(x.user!.id)} />)}</CollapsibleSection>
     </>}

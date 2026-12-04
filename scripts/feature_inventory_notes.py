@@ -195,6 +195,17 @@ personas|Personas|Public, close-friends and work side of one profile
 postArchive|Post archive|Hide own posts without deleting them
 phoneColors|Own colours|Choose colours kept on this phone
 amoledTheme|Black appearance|A fully black look that saves battery
+quizTimer|Quiz timer|A countdown bar for each Team Quiz question
+wanderVisited|Visited stops|Tick the Wander List stops you've been to, kept on the phone
+loopStagePill|Loop stages|Shows whether a Loop is testing, released or archived
+hubTabs|Help tabs|Glow and Hush tabs on the Help & Support page
+motionPreview|Motion sample|A tile that plays a sample motion in the motion settings
+settingsReset|Reset to defaults|Puts notifications, quiet hours and quality back to the defaults
+permissionExplain|Permission notes|Says what the phone will ask for, before it asks
+saathiSources|Helper sources|Shows the help articles behind a Saathi answer on request
+saathiSuggest|Helper suggestions|Suggests a follow-up question under a Saathi answer
+speakUpVoice|Speak Up by voice|Say a Speak Up report instead of typing it
+fanTally|Reaction tally|After your own reaction, how a Loop version's reactions add up
 extensions|Extensions|Where people switch extras on and off
 appIcons|App icons|Choose the app's icon
 tabEditor|Edit tabs|Move or hide the optional tabs

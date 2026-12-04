@@ -13,6 +13,7 @@ import { Icon } from '../../components/Icon';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
+import { Mo } from '../../lib/motionKit';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag?: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -66,7 +67,7 @@ export function StreakGarden() {
     <Header title={$t("app.screens.extras.B2.streak_garden", "Flame Garden")} sub={$t("app.screens.extras.B2.post_or_answer_something_each_day_to_wat", "Post or answer something each day to water your plant")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
-        <Icon name="spark" size={64} color={C.violet} /><Text style={T.h2}>{PLANT[d.stage] ?? 'Sprout'}</Text>
+        <Mo motionKey="glow.r72_glow_extras_garden_sprout_grow" trigger={d.stage}><Icon name="spark" size={64} color={C.violet} /></Mo><Text style={T.h2}>{PLANT[d.stage] ?? 'Sprout'}</Text>
         <Text style={T.h2}>{d.stageName}</Text>
         <Text style={T.small}>{d.streak}-day streak{d.nextStageAt ? ` · next stage at ${d.nextStageAt} days` : ' · fully grown'}</Text>
         <View style={{ marginTop: 8 }}><Tag label={d.wateredToday ? 'WATERED TODAY' : 'THIRSTY — POST TODAY'} color={d.wateredToday ? C.money : C.pink} /></View>
@@ -109,7 +110,7 @@ export function MicroChallenge({ route }: any) {
         : <Card style={{ marginTop: S.md }}>
           <Field label={d.mine ? 'Edit your entry' : 'Your entry'} value={txt} onChangeText={setTxt} multiline maxLength={500} placeholder={d.mine?.text ?? 'Describe your entry…'} />
           <Field label={$t("app.screens.extras.B2.media_url_optional_upload_it_first", "Media URL (optional — upload it first)")} value={media} onChangeText={setMedia} maxLength={200} autoCapitalize="none" placeholder="/media/…" />
-          <Btn title={busy ? 'Sending…' : d.mine ? 'Update entry' : 'Submit entry'} disabled={busy || !txt.trim()} onPress={() => run(() => call('POST', `/addons/b2/challenges/${id}/entry`, { text: txt.trim(), mediaUrl: media.trim() || null }).then(() => { setTxt(''); setMedia(''); }), 'Entry saved')} />
+          <Mo motionKey="glow.r72_glow_extras_challenge_accepted_stamp" trigger={!!d.mine}><Btn title={busy ? 'Sending…' : d.mine ? 'Update entry' : 'Submit entry'} disabled={busy || !txt.trim()} onPress={() => run(() => call('POST', `/addons/b2/challenges/${id}/entry`, { text: txt.trim(), mediaUrl: media.trim() || null }).then(() => { setTxt(''); setMedia(''); }), 'Entry saved')} /></Mo>
         </Card>}
       <CollapsibleSection screen="MicroChallenge" id="entries" index={1} title={`Entries (${d.list?.length ?? 0})`}><Card>
         {(d.list ?? []).map(e => <Row key={e.id} icon={e.mediaUrl ? 'image' : 'text'} title={`${e.user?.name ?? 'Someone'}${e.mine ? ' (you)' : ''}`} sub={`${e.text} · ${ago(e.at)}`}
@@ -128,9 +129,9 @@ export function SpotlightWall() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B2.spotlight_wall", "Spotlight Wall")} sub={$t("app.screens.extras.B2.creators_the_vibeloop_team_wants_you_to_", "Creators the VibeLoop team wants you to meet")} />
     {!d ? <Wait err={err} retry={reload} /> : <Card>
-      {d.map(s => <Row key={s.id} icon="star" title={`${s.user?.name ?? 'Creator'} ${s.user?.handle ?? ''}`} sub={s.reason}
+      {d.map(s => <Mo key={s.id} motionKey="glow.r72_squad_moods_hoods_spotlight_sweep"><Row icon="star" title={`${s.user?.name ?? 'Creator'} ${s.user?.handle ?? ''}`} sub={s.reason}
         right={s.me ? <Tag label={$t("app.screens.extras.B2.you", "YOU")} /> : <Btn small kind={s.following ? 'ghost' : 'prism'} title={s.following ? 'Following' : 'Follow'} disabled={busy}
-          onPress={() => s.user && run(() => setEdge((p, b) => call('POST', p, b), 'follow', s.user!.id, !s.following), s.following ? 'Unfollowed' : 'Following')} />} />)}
+          onPress={() => s.user && run(() => setEdge((p, b) => call('POST', p, b), 'follow', s.user!.id, !s.following), s.following ? 'Unfollowed' : 'Following')} />} /></Mo>)}
       {!d.length ? <Empty text="The wall is empty right now — new creators are added often." /> : null}
     </Card>}
   </Screen>{toast}</View>;
@@ -172,10 +173,10 @@ export function HotTakeDuel({ route, navigation }: any) {
     <Header title={$t("app.screens.extras.B2.hot_take", "Hot Take")} sub={d ? `${d.countA + d.countB} people picked a side` : ''} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.h2}>{d.statement}</Text><Text style={T.small}>{$t("app.screens.extras.B2.by", "by")} {d.author?.name ?? 'someone'}</Text>
-        <View style={{ marginTop: 8 }}><Bar pct={d.countA + d.countB ? Math.round(100 * d.countA / (d.countA + d.countB)) : 50} /></View>
+        <Mo motionKey="glow.r72_glow_extras_duel_percent_fill" trigger={d.countA + d.countB} style={{ marginTop: 8 }}><Bar pct={d.countA + d.countB ? Math.round(100 * d.countA / (d.countA + d.countB)) : 50} /></Mo>
         <Text style={T.tiny}>{d.sideA} {d.countA} · {d.sideB} {d.countB}</Text><ReportFlag id={`duel:${d.id}`} mine={d.mineDuel} /></Card>
       <Card style={{ marginTop: S.md }}>
-        <View style={{ flexDirection: 'row', gap: 8 }}><Chip label={d.sideA} active={side === 'a'} onPress={() => setSide('a')} /><Chip label={d.sideB} active={side === 'b'} onPress={() => setSide('b')} /></View>
+        <Mo motionKey="glow.r72_glow_extras_duel_sides_split"><View style={{ flexDirection: 'row', gap: 8 }}><Chip label={d.sideA} active={side === 'a'} onPress={() => setSide('a')} /><Chip label={d.sideB} active={side === 'b'} onPress={() => setSide('b')} /></View></Mo>
         <Field label={d.myTake ? `Your take: “${d.myTake.argument}” — change it` : 'Your one-line argument'} value={arg} onChangeText={setArg} maxLength={140} placeholder={$t("app.screens.extras.B2.make_it_count", "Make it count")} />
         <Btn title={busy ? 'Sending…' : d.myTake ? 'Update my take' : 'Take this side'} disabled={busy || arg.trim().length < 2} onPress={() => run(() => call('POST', `/addons/b2/duels/${id}/take`, { side, argument: arg.trim() }).then(() => setArg('')), 'Take posted')} />
       </Card>

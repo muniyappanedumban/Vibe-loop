@@ -14,6 +14,7 @@ import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
 import type { AddonEntry } from './B2';
 import { Ev } from '../../lib/motionEvent';
+import { Mo } from '../../lib/motionKit';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -80,8 +81,8 @@ export function RemixRelays({ navigation }: any) {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ open: Relay[]; closed: Relay[] }>('/addons/b10/relays'); const { busy, run } = useAct(show, reload);
   const [f, setF] = useState({ title: '', first: '', max: '8' });
   const max = parseInt(f.max, 10);
-  const item = (r: Relay) => <Row key={r.id} icon="link" title={r.title} sub={`${r.count}/${r.maxLinks} lines · ${nm(r.owner)}${r.lastLine ? ` · “${r.lastLine}”` : ''}`}
-    right={r.canAdd ? <Tag label={$t("app.screens.extras.B10.your_turn", "YOUR TURN")} /> : undefined} onPress={() => navigation.navigate('RemixRelayChain', { id: r.id })} />;
+  const item = (r: Relay) => <Mo key={r.id} motionKey="glow.r72_glow_extras_relay_chain_link" trigger={r.count}><Row icon="link" title={r.title} sub={`${r.count}/${r.maxLinks} lines · ${nm(r.owner)}${r.lastLine ? ` · “${r.lastLine}”` : ''}`}
+    right={r.canAdd ? <Tag label={$t("app.screens.extras.B10.your_turn", "YOUR TURN")} /> : undefined} onPress={() => navigation.navigate('RemixRelayChain', { id: r.id })} /></Mo>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B10.remix_relay", "Twist Relay")} sub={$t("app.screens.extras.B10.start_a_story_everyone_adds_one_line_con", "Start a story — everyone adds one line continuing the last")} />
     <Card>
@@ -165,7 +166,7 @@ function PollCard({ p, busy, run, nav }: { p: Poll; busy: boolean; run: (fn: () 
     <Pressable accessibilityRole="button" disabled={!nav || !p.creator} onPress={() => nav && p.creator && nav(p.creator.id)}><Text style={T.tiny}>{nm(p.creator).toUpperCase()}{p.mine ? ' · YOU' : ''}</Text></Pressable>
     <Text style={[T.h3, { marginTop: 4 }]}>{p.question}</Text>
     {p.options.map((o, i) => <View key={i} style={{ marginTop: 8 }}>
-      <Text style={T.small}>{o} · {p.tally[i]}{p.myVote === i ? ' · your vote' : ''}</Text><Bar pct={p.total ? Math.round(100 * p.tally[i] / p.total) : 0} />
+      <Text style={T.small}>{o} · {p.tally[i]}{p.myVote === i ? ' · your vote' : ''}</Text><Mo motionKey="glow.r72_glow_extras_poll_board_results_grow" trigger={p.total}><Bar pct={p.total ? Math.round(100 * p.tally[i] / p.total) : 0} /></Mo>
     </View>)}
     {p.status === 'open' && !p.mine ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
       {p.options.map((o, i) => <Chip key={i} label={o} active={p.myVote === i} onPress={() => !busy && run(() => call('POST', `/addons/b10/polls/${p.id}/vote`, { option: i }), 'Vote saved')} />)}
