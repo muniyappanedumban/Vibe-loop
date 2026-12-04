@@ -26,7 +26,6 @@ import { Icon, IconName } from '../components/Icon';
 import { ShortIdChip } from '../components/ShortIdChip';
 import { call, online, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
-import { Mo } from '../lib/motionKit';
 import { readNext } from '../lib/learnNext';
 import { useViewer, useViewerOn } from '../components/MediaViewer';
 import { gridSet, postOf } from '../lib/viewerSet';
