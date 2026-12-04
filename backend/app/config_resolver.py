@@ -95,6 +95,7 @@ BASE["features"].setdefault("imageAlt", True)  # ON: the released app has it. M2
 BASE["features"].setdefault("editHistory", True)  # ON: the released app has it. P18: earlier texts of an edited Hush message are kept (5) and shown to its readers
 BASE["features"].setdefault("chatSafety", False)  # P11: block, report or leave from a Hush chat's own panel
 BASE["features"].setdefault("forwardLabel", True)  # ON: the released app has it. P02: "Forwarded" on a passed-on Hush message (a count, never from whom)
+BASE["features"].setdefault("mentionJump", False)  # R72 (tab vibeloop6): a button that jumps to a message naming me in a Hush chat
 BASE["features"].setdefault("quietKeyboard", False)  # H14: no keyboard suggestions in vault chats
 BASE["features"].setdefault("moodSearch", False)  # G16: posts by mood on the search page
 BASE["features"].setdefault("vaultTap", False)  # H13: three taps on an empty spot hide the open vault
