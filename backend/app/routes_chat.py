@@ -160,7 +160,12 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     else: others = [pre["users"][i] for i in c.members if i != me.id and i in pre["users"]]
     last = pre["last"].get(c.id) if pre is not None else db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, live_filter(M.now_ms())).order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(1))
     lt = None
+    if last and last.id in (gone := st.get("hidden") or []):      # "delete for me": the list doesn't show it either
+        last = db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.id.not_in(gone), live_filter(M.now_ms())).order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(1))
     if last: lt = {"text": "" if last.deleted or last.kind in ("viewonce", "snap") or last.enc else (last.text or (last.poll or {}).get("q", "")), "at": last.at, "from": me_id(last.sender, me)}
+    if lt and st.get("locked"):
+        from .private_chats import shut
+        if shut(db, me, c): lt["text"] = ""      # locked with the PIN: its words need the unlock here too
     title = c.title if c.group else (others[0].name if others else c.title)
     unread = pre["unread"].get(c.id, 0) if pre is not None else unread_count(db, c, me)
     from .trust import add_seals      # R123: a list's seals come with prefetch_convs, in one lookup
@@ -262,6 +267,8 @@ def create_conv(b: ConvIn, u: M.User = Depends(write_limit("conv_create")), db: 
             can_message(db, u, t)
             if prof(t)["who_can_message"] == "friends" and not are_friends(db, u.id, t.id): raise HTTPException(403, f"{t.handle} only accepts messages from friends")
             st[t.id] = {"request": not are_friends(db, u.id, t.id)}
+        if db.scalar(select(M.Edge.user_id).where(M.Edge.kind == "block", M.Edge.user_id.in_(ids), M.Edge.target.in_(ids)).limit(1)):
+            raise HTTPException(403, "Someone you picked can't be added to this group")      # as when adding people later (routes_groups.add_members)
         c = M.Conv(title=(b.title or ", ".join(x.name.split()[0] for x in users))[:80], group=True, members=[u.id, *ids], created_by=u.id, state=st, module=b.module)
         db.add(c); db.flush()
     fade = (((u.settings or {}).get("hush") or {}).get("defaultFadeSec"))
@@ -313,6 +320,8 @@ def reset_chat_looks(u: M.User = Depends(current_user), db: Session = Depends(ge
 @router.patch("/conv/{cid}")
 def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); d = b.model_dump(exclude_unset=True)
+    if d.get("locked") is False:
+        from .private_chats import reading; reading(db, u, c)      # taking the lock off needs the PIN, as reading does
     if "fadeSec" in d:
         from . import chat_privacy as CP
         CP.check(db, u, d["fadeSec"], c)       # R44 item 4: offered (master AND this chat's mode), inside the bounds; off is always allowed
@@ -689,6 +698,7 @@ class ReactIn(BaseModel): moji: int = Field(ge=0, le=10000)
 @router.post("/messages/{mid}/react")
 def react(mid: str, b: ReactIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     m, c = get_msg(db, mid, u); _may_touch(db, c, u)
+    db.refresh(m, with_for_update=True)          # one at a time per message: two people's reactions at once are both kept
     if m.deleted: raise HTTPException(409, "Message was unsent")
     rs = [r for r in (m.reactions or []) if r["by"] != u.id]
     if not any(r["by"] == u.id and r["moji"] == b.moji for r in (m.reactions or [])): rs.append({"moji": b.moji, "by": u.id, **({"priv": True} if (((u.settings or {}).get("hush") or {}).get("privateReactions")) else {})})
@@ -873,7 +883,10 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
         l = db.get(M.Loop, b.id)
         if not l or l.owner_id != u.id: raise HTTPException(404, "Loop not found")  # Draft Bridge: own loops only
         kind, ref = "draft", {"type": "loop", "id": l.id, "title": l.title, "hue": (l.drafts or [{}])[0].get("hue", 200)}
-    m = add_message(db, c, u, kind, (b.note or "").strip(), ref=ref); db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
+    note = (b.note or "").strip()
+    from .routes_trust import check_message; check_message(db, u, c, note)      # the same filters as a message, and a group's mute
+    from . import group_tools; group_tools.check_send(db, c, u, note, False)
+    m = add_message(db, c, u, kind, note, ref=ref); db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
 
 # ---------- vibes (status, 24h) ----------
 MOOD_MAX_HOURS = 72
@@ -904,7 +917,7 @@ def status_visible(db: Session, s: M.Status, me: M.User) -> bool:
     f = db.get(M.Friend, (s.user_id, me.id))
     if not f and gone_for(me, db.get(M.User, s.user_id)): return False   # a stranger who is leaving; friends keep them, as the chat does
     if me.id in (s.hide_ids or []): return False                       # Mood Circle: hidden from me
-    if s.audience == "selected": return me.id in (s.audience_ids or [])
+    if s.audience == "selected": return bool(f) and me.id in (s.audience_ids or [])      # as in the list: chosen among friends
     if s.audience == "public": return True
     return bool(f) and (s.audience == "friends" or (s.audience == "close" and f.close) or __import__("app.ghost_mood", fromlist=["x"]).seen_now(db, s, me))
 
@@ -1033,6 +1046,7 @@ def reply_status(sid: str, b: ReplyIn, u: M.User = Depends(current_user), db: Se
     from .moods import need
     need(db, s, u, "reply")
     c = open_dm(db, u, db.get(M.User, s.user_id)); check_can_send(db, c, u)
+    from .routes_trust import check_message; check_message(db, u, c, b.text)      # a reply is a message
     snippet = s.text[:60] if s.text else {"photo": "photo", "video": "video"}.get(s.kind, "mood")
     m = add_message(db, c, u, "text", f"Replied to your Vibe “{snippet}”: {b.text.strip()}"); db.commit(); publish_msg(db, c, m)
     return {"conv": conv_json(db, c, u), "message": msg_json(db, m, u)}

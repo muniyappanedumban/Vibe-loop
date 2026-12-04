@@ -938,6 +938,7 @@ def vote(sid: str, b: dict, u: M.User = Depends(current_user), db: Session = Dep
     try: s = live_spark(db, sid, u)
     except HTTPException: raise HTTPException(400, "Invalid")  # one answer for "doesn't exist" and "not for you"
     if not s.poll or v not in ("a", "b"): raise HTTPException(400, "Invalid")
+    db.refresh(s, with_for_update=True)          # one vote at a time: none lost, no double one
     if db.get(M.Edge, (u.id, "vote", sid)): raise HTTPException(409, "Already voted")
     db.add(M.Edge(user_id=u.id, kind="vote", target=sid)); poll = dict(s.poll); poll["va" if v == "a" else "vb"] += 1; s.poll = poll; db.commit(); return s.poll
 

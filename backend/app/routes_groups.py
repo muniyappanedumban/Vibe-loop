@@ -131,13 +131,13 @@ def patch_group(cid: str, b: GroupPatch, u: M.User = Depends(current_user), db: 
         if not feature(db, u, "teamSpaces"): raise HTTPException(403, "Team spaces are switched off")
     if "slowModeSec" in d and d["slowModeSec"] not in SLOW: raise HTTPException(400, f"Slow mode must be one of {', '.join(map(str, SLOW))} seconds")
     if d.get("photo") and not (d["photo"].startswith("/media/") or d["photo"].startswith("https://")): raise HTTPException(400, "Photo must be an uploaded image")
-    if d.get("photo", "").startswith("/media/"):
+    if (d.get("photo") or "").startswith("/media/"):
         from .routes_uploads import media_for
         mf = media_for(db, d["photo"].split("?")[0])
         if not mf or mf.kind != "image" or (mf.owner_id != u.id and not mf.public) or mf.view_once or "?" in d["photo"]: raise HTTPException(400, "Use a picture you uploaded yourself")
     if "photo" in d: d["photoBy"] = u.id if d.get("photo") else None      # who set it: its link is signed only for that person's own file
     g = {**((c.state or {}).get(G) or {}), **settings(c)}
-    if "title" in d: c.title = " ".join(d.pop("title").split())
+    if "title" in d: c.title = " ".join((d.pop("title") or "").split()) or c.title
     g.update({k: v for k, v in d.items()}); save(c, g)
     changed(db, c, u, f"{u.name} updated the group settings"); return out(db, c, u)
 
@@ -482,6 +482,8 @@ def decide_request(cid: str, uid: str, b: DecideIn, u: M.User = Depends(current_
     if b.approve and closed(c): raise HTTPException(409, "This group has been wrapped up")
     from .v2common import blocked_between
     if b.approve and any(blocked_between(db, uid, m) for m in c.members): raise HTTPException(403, "They can't join this group")   # a block made after the request
+    from .user_app import setting as ua_setting
+    if b.approve and uid not in c.members and len(c.members) + 1 > ua_setting(db, "limits.maxGroupSize", u): raise HTTPException(409, "This group is full")
     g["requests"] = [r for r in reqs if r.get("uid") != uid]; save(c, g)
     t = db.get(M.User, uid)
     from .leaving import gone_for
@@ -564,7 +566,7 @@ def resolve(cid: str, rid: str, b: ResolveIn, u: M.User = Depends(current_user),
     if b.action == "remove":
         m = db.get(M.ChatMsg, r["messageId"])
         if m and m.conv_id == c.id and not m.deleted:
-            m.deleted, m.text = True, ""
+            m.deleted, m.text, m.poll, m.ref, m.enc, m.meta = True, "", None, None, None, None      # as when its sender takes it back
             from .taken_back import take_back; take_back(db, c.id, [m.attachment])
-            changed(db, c, u, f"{u.name} (admin) removed a reported message"); return {"ok": True, "removed": True}
+            changed(db, c, u, f"{u.name} (admin) removed a reported message"); publish_msg(db, c, m, "message.updated"); return {"ok": True, "removed": True}
     db.commit(); return {"ok": True, "removed": False}
