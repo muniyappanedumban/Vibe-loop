@@ -169,7 +169,9 @@ def test_onetap(app: str):
     def run(cfg: dict) -> dict:
         from . import onetap_connect as K
         if not K.safe_url(cfg.get("apiUrl")): return {"ok": False, "message": "The address must be https with a real host name"}
-        try: K.Partner(app, K.safe_url(cfg["apiUrl"]), cfg["apiKey"], cfg.get("apiSecret") or "").catalog()
+        if not cfg.get("apiSecret"): return {"ok": False, "message": "Add the signing secret (apiSecret) first"}
+        try: K.Partner(app, K.safe_url(cfg["apiUrl"]), cfg["apiKey"], cfg["apiSecret"]).catalog()
+        except K.UnsafeAddress: return {"ok": False, "message": "That address points at a private network or this server. Nothing was sent"}
         except Exception as e: return {"ok": False, "message": f"The partner didn't answer properly ({type(e).__name__})"}
         return {"ok": True, "message": "The partner answered a signed request" + ("" if cfg.get("enabled") else ". It is still switched off")}
     return run

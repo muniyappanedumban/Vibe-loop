@@ -14,10 +14,12 @@ class FakePartner:
         self.key, self.secret, self.seen, self.orders, self.mode = key, secret, [], {}, "ok"
     def __call__(self, req: httpx.Request) -> httpx.Response:
         body = req.content.decode()
-        want = hmac.new(self.secret.encode(), f"{req.headers['X-Timestamp']}.{req.method}.{req.url.path}.{body}".encode(), hashlib.sha256).hexdigest()
+        full = req.url.raw_path.decode()      # exactly what was sent: path, then ?query
+        want = hmac.new(self.secret.encode(), f"{req.headers['X-Timestamp']}.{req.method}.{full}.{body}".encode(), hashlib.sha256).hexdigest()
         if req.headers.get("X-Key-Id") != self.key or not hmac.compare_digest(want, req.headers.get("X-Signature", "")): return httpx.Response(401)
-        self.seen.append((req.method, req.url.path, req.headers.get("Idempotency-Key")))
+        self.seen.append((req.method, req.url.raw_path.decode().split("?")[0], req.headers.get("Idempotency-Key")))
         p = req.url.path.removeprefix("/api")
+        self.query = req.url.query.decode() if isinstance(req.url.query, bytes) else str(req.url.query)
         if p == "/v1/catalog": return httpx.Response(200, json={"items": [{"id": "idli", "name": "Idli set", "priceMinor": 6000}]})
         if p == "/v1/quote":
             if self.mode == "refuse": return httpx.Response(409, json={"code": "refused", "message": "No rides in this area now"})
@@ -45,7 +47,9 @@ def plug(app_name: str, **v):
 
 @pytest.fixture()
 def partner(client, monkeypatch):      # client: the tables exist
-    f = FakePartner(); monkeypatch.setattr(K, "_transport", httpx.MockTransport(f))
+    f = FakePartner(); monkeypatch.setattr(K, "_transport", httpx.MockTransport(f)); K._VERDICT.clear(); K._CLIENTS.clear()
+    import socket
+    monkeypatch.setattr(K, "_resolve", lambda h, *a, **k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34" if h == "partner.example.in" else "10.0.0.7", 443))])
     yield f
     with SessionLocal() as db:
         for n in ("foodOrders", "cabs"):
@@ -115,3 +119,30 @@ def test_the_key_is_protected_and_never_shown(client, admin):
     v = client.get("/admin/integrations", headers=admin).json()["cabs"]
     assert "kid_secret_1234" not in json.dumps(v) and v["apiKey"].endswith("1234") and v["apiKey"].startswith("••••")
     with SessionLocal() as db: r = db.get(M.KV, ("integrations", "cabs")); db.delete(r); db.commit()
+
+
+def test_no_signing_secret_means_not_connected(partner):
+    plug("foodOrders", apiKey="kid_1"); assert not K.connector("food").connected          # never signs with the key it sends
+    with pytest.raises(ValueError): K.Partner("food", BASE, "kid_1", "")
+
+
+def test_a_name_pointing_inside_is_never_called(partner, monkeypatch):
+    import socket
+    plug("foodOrders", apiKey="kid_1", apiSecret="s3cret")
+    for ip in ("10.0.0.7", "127.0.0.1", "169.254.169.254", "::1"):
+        K._VERDICT.clear(); monkeypatch.setattr(K, "_resolve", lambda h, *a, ip=ip, **k: [(socket.AF_INET6 if ":" in ip else socket.AF_INET, socket.SOCK_STREAM, 6, "", (ip, 443))])
+        assert not K.connector("food").connected
+        with pytest.raises(K.UnsafeAddress): K.Partner("food", BASE, "kid_1", "s3cret").catalog()
+    assert partner.seen == []
+
+
+def test_the_query_is_signed_and_the_key_is_quoted(partner):
+    plug("foodOrders", apiKey="kid_1", apiSecret="s3cret"); c = K.connector("food")
+    assert c.catalog(zone="TN 1&x=2")[0] == {"id": "idli", "name": "Idli set", "priceMinor": 6000}      # a changed query would fail the signature
+    assert partner.query == "zone=TN+1%26x%3D2"
+    assert c.ask("a/b?c") is None and partner.seen[-1][1] == "/api/v1/orders/a%2Fb%3Fc"
+
+
+def test_one_client_is_reused(partner):
+    plug("foodOrders", apiKey="kid_1", apiSecret="s3cret")
+    assert K.connector("food").http is K.connector("food").http and len(K._CLIENTS) == 1
