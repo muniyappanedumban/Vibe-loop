@@ -12,13 +12,15 @@ import { ZoomImage } from '../chat/media';
 import { Icon } from './Icon';
 import { C } from '../theme/tokens';
 
-const WISH = 'vl.kiosk.wishlist';
+import { ownKey } from '../lib/ownPhoneKeys';
+import { useSession } from '../lib/api';
+const WISH = () => ownKey('vl.kiosk.wishlist');
 export function ProductHeart({ id }: { id: string }) {
-  const on = useSwitch('productWishlist'); const [list, setList] = useState<string[]>([]); const [n, setN] = useState(0);
-  useEffect(() => { if (on) AsyncStorage.getItem(WISH).then(v => v && setList(JSON.parse(v))).catch(() => {}); }, [on]);
+  const on = useSwitch('productWishlist'); const acct = useSession(x => x.activeId); const [list, setList] = useState<string[]>([]); const [n, setN] = useState(0);
+  useEffect(() => { setList([]); if (on) AsyncStorage.getItem(WISH()).then(v => v && setList(JSON.parse(v))).catch(() => {}); }, [on, acct]);
   if (!on || !id) return null;
   const has = list.includes(id);
-  const toggle = () => { const next = has ? list.filter(x => x !== id) : [id, ...list].slice(0, 300); setList(next); setN(x => x + 1); AsyncStorage.setItem(WISH, JSON.stringify(next)).catch(() => {}); };
+  const toggle = () => { const next = has ? list.filter(x => x !== id) : [id, ...list].slice(0, 300); setList(next); setN(x => x + 1); AsyncStorage.setItem(WISH(), JSON.stringify(next)).catch(() => {}); };
   return <Pressable onPress={toggle} hitSlop={10} accessibilityRole="button" accessibilityState={{ checked: has }} accessibilityLabel={has ? $t("app.components.HubParts.remove_wishlist", "Remove from wishlist") : $t("app.components.HubParts.add_wishlist", "Add to wishlist")} style={s.heart}>
     <Mo motionKey="glow.r72_kiosk_shop_paid_files_wishlist_heart_fill" trigger={n}><Icon name="heart" size={20} color={has ? C.danger : C.inkSoft} /></Mo>
     <Text style={{ fontSize: 12, fontWeight: '700', color: has ? C.danger : C.inkSoft }}>{has ? $t("app.components.HubParts.wishlisted", "In your wishlist") : $t("app.components.HubParts.wishlist", "Wishlist")}</Text></Pressable>;

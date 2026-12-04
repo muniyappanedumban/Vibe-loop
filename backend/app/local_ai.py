@@ -22,6 +22,7 @@ from .ratelimit import write_limit
 
 BASE["features"]["speechOutput"] = False
 BASE["features"]["translation"] = False
+__import__("app.feature_registry", fromlist=["META"]).META.setdefault("translation", ("core", "vibeloop4", "normal", []))   # R72: exploreTranslate depends on it
 router = APIRouter(tags=["speech"])
 LANGS = r"^(en|hi|ta|te|kn|ml|mr|bn|gu|pa|ur|or)$"
 

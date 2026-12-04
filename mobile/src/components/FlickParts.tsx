@@ -60,12 +60,13 @@ const s = StyleSheet.create({
   again: { backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 22, paddingHorizontal: 18, paddingVertical: 10 },
 });
 
-const HINT = 'vl.flicks.swipeHintSeen';
+import { ownKey } from '../lib/ownPhoneKeys';
+const HINT = () => ownKey('vl.flicks.swipeHintSeen');
 /** flicksSwipeHint: the first time someone opens Flicks, "Swipe up for more" until they swipe once. Kept on this phone. */
 export function useSwipeHint(swiped: boolean) {
   const on = useSwitch('flicksSwipeHint'); const [show, setShow] = useState(false);
-  useEffect(() => { if (on) AsyncStorage.getItem(HINT).then(v => setShow(!v)).catch(() => {}); }, [on]);
-  useEffect(() => { if (on && swiped && show) { setShow(false); AsyncStorage.setItem(HINT, '1').catch(() => {}); } }, [swiped, on, show]);
+  useEffect(() => { if (on) AsyncStorage.getItem(HINT()).then(v => setShow(!v)).catch(() => {}); }, [on]);
+  useEffect(() => { if (on && swiped && show) { setShow(false); AsyncStorage.setItem(HINT(), '1').catch(() => {}); } }, [swiped, on, show]);
   return on && show;
 }
 export function SwipeHint() {

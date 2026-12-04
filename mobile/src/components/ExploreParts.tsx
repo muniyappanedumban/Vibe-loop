@@ -12,7 +12,7 @@ import Svg, { Polyline } from 'react-native-svg';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MoModal } from '../lib/motion';
 import { Mo } from '../lib/motionKit';
-import { call, online } from '../lib/api';
+import { call, online, useSession } from '../lib/api';
 import { C, S, T } from '../theme/tokens';
 import { Avatar, Btn } from './UI';
 import { Media } from './Lens';
@@ -61,7 +61,7 @@ export function ExplorePeek({ p, onClose, navigation }: { p: Post | null; onClos
     if (!id || !online()) return;
     if (saveOn) call<any[]>('GET', '/collections').then(r => setCols(r)).catch(() => setCols([]));
     if (statsOn && p?.mine) call<any>('GET', `/posts/${id}/insights`).then(r => setReach((r.windows ?? []).filter((w: any) => w.reached && typeof w.total?.reach === 'number').map((w: any) => w.total.reach))).catch(() => setReach([]));
-  }, [id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id, saveOn, statsOn]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!p) return null;
   const c = creator(p.by, p.authors); const alt = (p.media ?? []).map(m => (m as any).alt).find((a: any) => typeof a === 'string' && a.trim()) as string | undefined;
   const mine = so.myReacts[p.id];
@@ -101,18 +101,19 @@ export function ExplorePeek({ p, onClose, navigation }: { p: Post | null; onClos
 }
 
 type Sug = { user: { id: string; handle: string; name: string; hue?: number; avatar?: string | null }; reason: string; private: boolean };
-const HIDE = 'vl.explore.hiddenSuggestions';
+import { ownKey } from '../lib/ownPhoneKeys';
+const HIDE = () => ownKey('vl.explore.hiddenSuggestions');
 /** People to follow, as cards. */
 export function ExploreSuggestions({ navigation }: { navigation: any }) {
-  const on = useSwitch('exploreSuggestions'); const so = useSocial();
+  const on = useSwitch('exploreSuggestions'); const so = useSocial(); const acct = useSession(x => x.activeId);
   const [list, setList] = useState<Sug[]>([]); const [hidden, setHidden] = useState<string[]>([]); const [shuffles, setShuffles] = useState(0);
-  useEffect(() => { if (!on || !online()) return;
-    AsyncStorage.getItem(HIDE).then(v => v && setHidden(JSON.parse(v))).catch(() => {});
-    call<Sug[]>('GET', '/onboarding/suggestions?limit=12').then(setList).catch(() => setList([])); }, [on]);
+  useEffect(() => { setHidden([]); if (!on || !online()) return;
+    AsyncStorage.getItem(HIDE()).then(v => v && setHidden(JSON.parse(v))).catch(() => {});
+    call<Sug[]>('GET', '/onboarding/suggestions?limit=12').then(setList).catch(() => setList([])); }, [on, acct]);
   if (!on) return null;
   const shown = list.filter(x => !hidden.includes(x.user.id) && !so.blocked.includes(x.user.id));
   if (!shown.length) return null;
-  const hide = (uid: string) => { const n = [...hidden, uid].slice(-200); setHidden(n); AsyncStorage.setItem(HIDE, JSON.stringify(n)).catch(() => {}); };
+  const hide = (uid: string) => { const n = [...hidden, uid].slice(-200); setHidden(n); AsyncStorage.setItem(HIDE(), JSON.stringify(n)).catch(() => {}); };
   const shuffle = () => { setList(l => [...l].sort(() => Math.random() - 0.5)); setShuffles(n => n + 1); };
   return (
     <View style={{ marginBottom: S.md }}>
