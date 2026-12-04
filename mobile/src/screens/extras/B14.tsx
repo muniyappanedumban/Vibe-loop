@@ -149,7 +149,7 @@ function HushShopListScreen({ route }: any) {
           <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: i.bought }} aria-checked={i.bought} accessibilityLabel={`${i.name} bought`}
             onPress={() => quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { bought: !i.bought }))}
             style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: C.violet, backgroundColor: i.bought ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-            {i.bought ? <Icon name="check" size={16} color="#fff" /> : null}
+            <Ev motionKey="hush.r72_hush_messages_item_check_strike" kind="pop" trigger={i.bought}>{i.bought ? <Icon name="check" size={16} color="#fff" /> : <View />}</Ev>
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={[T.body, i.bought && { textDecorationLine: 'line-through' }]}>{i.name} · {i.qty}{i.unit ? ` ${i.unit}` : ''}</Text>
@@ -219,7 +219,7 @@ function HushVoiceNoteNotesScreen({ route }: any) {
   const act = useAct(reload, show); const [edit, setEdit] = useState<string | null>(null); const [text, setText] = useState('');
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B14.voice_note_notes", "Voice Note Notes")} sub={$t("app.screens.extras.B14.add_a_written_summary_to_your_own_voice_", "Add a written summary to your own voice notes — everyone here can read it")} />
-    {!d ? <Wait err={err} retry={reload} /> : d.map(v => <Card key={v.msgId} style={{ marginTop: S.sm }}>
+    {!d ? <Wait err={err} retry={reload} /> : d.map(v => <Ev key={v.msgId} motionKey="hush.r72_hush_messages_note_attach_fold" kind="rise"><Card style={{ marginTop: S.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Icon name="mic" size={18} color={C.violet} />
         <Text style={[T.body, { flex: 1 }]}>{v.mine ? 'You' : v.from?.name ?? 'Someone'}{v.durationSec ? ` · ${Math.round(v.durationSec)}s` : ''}</Text>
@@ -238,7 +238,7 @@ function HushVoiceNoteNotesScreen({ route }: any) {
           {v.note ? <Btn small kind="ghost" title={$t("app.screens.extras.B14.remove", "Remove")} onPress={() => quiet(act('DELETE', `/addons/b14/messages/${v.msgId}/voice-note`, undefined, 'Note removed'))} /> : null}
         </View> : null}
       </>}
-    </Card>)}
+    </Card></Ev>)}
     {d && !d.length ? <Empty text="No voice notes in this chat yet." /> : null}
   </Screen>{toast}</View>;
 }

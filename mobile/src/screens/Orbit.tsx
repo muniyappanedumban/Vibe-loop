@@ -139,7 +139,7 @@ export function Orbit({ navigation }: any) {
                 <Text style={T.small}>{s.position ? `Updated ${ago(s.position.at)}` : st.enabled ? 'No position yet' : 'Paused'} · ends in {left(s.expiresAt)}</Text></View>
               {s.position?.stale ? <Tag label={$t("app.screens.Orbit.old", "OLD")} color={C.inkSoft} bg={C.line} /> : <Tag label={s.precision === 'precise' ? 'PRECISE' : 'APPROX'} />}
             </View>
-            {s.position ? <MapPreview lat={s.position.lat} lng={s.position.lng} name={`${s.owner.name} — ${s.precision === 'precise' ? 'here' : 'around here'}`} h={140} /> : null}
+            {s.position ? <Ev motionKey="hush.r72_orbit_location_sharing_friend_dot_glide" kind="slide" trigger={s.position.at}><MapPreview lat={s.position.lat} lng={s.position.lng} name={`${s.owner.name} — ${s.precision === 'precise' ? 'here' : 'around here'}`} h={140} /></Ev> : null}
             <Pressable onPress={() => stop(s.id)} accessibilityRole="button" style={{ marginTop: S.sm }}><Text style={[T.small, { color: C.violet }]}>{$t("app.screens.Orbit.hide_from_my_list", "Hide from my list")}</Text></Pressable>
           </Card>))}
       </>}

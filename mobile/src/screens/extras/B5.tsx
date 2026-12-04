@@ -1,4 +1,5 @@
 import { SessionsLink } from '../LoopSessions';
+import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -205,7 +206,7 @@ export function TimeLockPolls() {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="TimeLockPolls" id="polls-from-you-people-you-follow" index={0} title={$t("app.screens.extras.B5.polls_from_you_people_you_follow", "Polls from you + people you follow")}>
       {d.map(p => <Card key={p.id} style={{ marginBottom: S.md }}>
-        <Text style={T.tiny}>{p.creator?.name} · {p.revealed ? 'RESULTS OUT' : `REVEALS ${when(p.revealAt).toUpperCase()}`} · {p.votes} {$t("app.screens.extras.B5.vote", "vote")}{p.votes === 1 ? '' : 's'}</Text>
+        <Ev motionKey="hush.r72_hush_messages_unlock_time_reached" kind="pop" when={p.revealed} trigger={p.revealed}><Text style={T.tiny}>{p.creator?.name} · {p.revealed ? 'RESULTS OUT' : `REVEALS ${when(p.revealAt).toUpperCase()}`} · {p.votes} {$t("app.screens.extras.B5.vote", "vote")}{p.votes === 1 ? '' : 's'}</Text></Ev>
         <Text style={[T.h2, { marginVertical: 6 }]}>{p.question}</Text>
         {p.options.map((o, i) => <View key={i} style={{ marginBottom: 8 }}>
           {p.revealed && p.results ? <><Text style={T.body}>{o}{p.myVote === i ? ' · your vote' : ''} — {p.results[i]}</Text><Bar pct={p.votes ? (p.results[i] / p.votes) * 100 : 0} /></>

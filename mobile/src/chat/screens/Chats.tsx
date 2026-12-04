@@ -41,6 +41,8 @@ import { DocFile } from '../DocFile';
 import * as DocumentPicker from 'expo-document-picker';
 import { AccessibilityInfo, AppState, useWindowDimensions } from 'react-native';
 import { nearScreen } from '../../lib/nearScreen';
+import { mentionAbove } from '../../lib/mentionJump';
+import { forEach, outcome, stillThere, toggle } from '../../lib/multiSelect';
 import { FarRow } from '../FarRow';
 import { useOutbox } from '../../lib/outbox';
 import { currentUploadMax } from '../../lib/uploads';
@@ -126,7 +128,7 @@ export function ChatList({ navigation }: any) {
   const [drawn, setDrawn] = useState(30);   // a long list is drawn as you scroll
   const sideRoom = useSideRoom();
   const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const [sortBy, setSortBy] = useState<'recent' | 'unread' | 'name'>('recent'); const myLists = useChatLists(x => x.lists); const [addingList, setAddingList] = useState<string | null>(null); useEffect(() => { useChatLists.getState().load(); }, []); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false);
-  const shown = useShown(); const vaultIds = useVaultForCounts() ?? []; const vaultOn = useFeature('hiddenVault'); const [menu, setMenu] = useState<Conv | null>(null); const { toast: vToast, show: vShow } = useCToast();
+  const shown = useShown(); const vaultIds = useVaultForCounts() ?? []; const vaultOn = useFeature('hiddenVault'); const [menu, setMenu] = useState<Conv | null>(null); const pickOn = useConfig(x => (x.cfg.features as any).chatMultiSelect === true); const [picked, setPicked] = useState<string[] | null>(null); const [bulkBusy, setBulkBusy] = useState(false); const { toast: vToast, show: vShow } = useCToast();   // R72 multi-select (OFF)
   // one-time migration: chats archived locally (old useChatPrefs) move to the server-side archive
   useEffect(() => { if (!online() || !prefs.archived.length || !st.convs.length) return; const ids = prefs.archived.filter(id => st.convs.some(c => c.id === id && !c.archived)); useChatPrefs.setState({ archived: [] }); ids.forEach(id => chat.archive(id, true).catch(() => {})); }, [st.convs.length]);
   const feats = useConfig(c => c.cfg.features) as any;
@@ -136,6 +138,7 @@ export function ChatList({ navigation }: any) {
   const auto = smart ? autoFolders(st.convs.filter(c => shown(c.id)), prefs.noSort) : {};
   const list = st.convs.filter(c => shown(c.id)).filter(c => (showArch ? !!c.archived : !c.archived) && (f === 'requests' ? c.request : !c.request) && (showArch || f === 'all' || f === 'requests' || (isSmart(f) ? inSmart(c, f, prefs.unread.includes(c.id)) : c.folder === f || auto[c.id] === f) || (f === 'groups' && c.group) || (f === 'unread' && (c.unread > 0 || prefs.unread.includes(c.id))) || (f === 'pinnedf' && c.pinned) || (f === 'mutedf' && c.muted)))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (sortBy === 'name' ? a.title.localeCompare(b.title) : sortBy === 'unread' ? b.unread - a.unread : 0) || (b.last?.at ?? 0) - (a.last?.at ?? 0));
+  const pk = stillThere(picked, list.map(c => c.id));   // a picked chat that left the list drops out
   const reqs = st.convs.filter(c => c.request).length; const look = chatRowLook(partOf('chats'), isDark('chat'));   // R110: how rows are drawn; the list above decides which
   return (
     <View style={{ flex: 1 }}>
@@ -177,7 +180,7 @@ export function ChatList({ navigation }: any) {
         {st.error ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: S.sm }}><Text style={[ct.small, { color: CC.coral, flex: 1 }]}>{st.error}</Text><CBtn small title={$t("app.chat.screens.Chats.retry", "Retry")} onPress={() => chat.loadAll().catch((e: any) => useChat.setState({ error: e?.message ?? 'Couldn’t load chats' }))} /></View> : null}
         {archived.length || showArch ? <CCard onPress={() => setShowArch(!showArch)} style={{ marginBottom: S.sm, padding: S.md, flexDirection: 'row', alignItems: 'center', gap: 10 }}><ChatIcon name="folder" size={18} color={CC.teal} /><Ev motionKey="hush.archive" kind="pop" trigger={archived.length} style={{ flex: 1 }}><Text style={ct.h3}>{showArch ? '← Back to chats' : `Archived (${archived.length})`}</Text></Ev></CCard> : null}
         <CatchUpRow navigation={navigation} />
-        <Mo motionKey="hush.r72_hush_chats_unread_filter_swap" trigger={f} style={look?.list}>{list.slice(0, drawn).map((c, i) => <Rise motionKey="hush.chats_list" key={c.id} index={i} style={look?.cell}><ConvRow c={c} marked={prefs.unread.includes(c.id)} onLong={() => setMenu(c)} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} />{i === 2 && !look?.cell && !showArch && f !== 'requests' ? <HushSponsoredRow place="hush_inbox" /> : null}</Rise>)}</Mo>
+        <Mo motionKey="hush.r72_hush_chats_unread_filter_swap" trigger={f} style={look?.list}>{list.slice(0, drawn).map((c, i) => <Rise motionKey="hush.chats_list" key={c.id} index={i} style={look?.cell}><ConvRow c={c} marked={prefs.unread.includes(c.id)} picked={pk ? pk.includes(c.id) : undefined} onPick={() => setPicked(p => toggle(stillThere(p, list.map(x => x.id)), c.id))} onLong={() => setMenu(c)} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} />{i === 2 && !look?.cell && !showArch && f !== 'requests' ? <HushSponsoredRow place="hush_inbox" /> : null}</Rise>)}</Mo>
         {look?.cell && list.length > 2 && !showArch && f !== 'requests' ? <HushSponsoredRow place="hush_inbox" /> : null}
         {!st.ready && !st.error ? <ListSkeleton rows={5} label={$t("app.chat.screens.Chats.loading_chats", "Loading chats")} /> : null}
         {!list.length && st.ready && !(st.error && !st.convs.length) ? <CCard style={{ alignItems: 'center', gap: 6 }}><BubbleMoji id={120} size={56} /><Text style={ct.h3}>{f === 'requests' ? 'No message requests' : 'No chats here yet'}</Text><Text style={ct.small}>{$t("app.chat.screens.Chats.find_friends_by_their_exact_id", "Find friends by their exact @ID.")}</Text></CCard> : null}
@@ -187,19 +190,32 @@ export function ChatList({ navigation }: any) {
         <Text style={[ct.h3, { marginBottom: S.sm }]} numberOfLines={1}>{menu.title}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
           <CChip icon="folder" label={menu.archived ? 'Unarchive' : 'Archive'} onPress={() => { const { id, archived: was } = menu; setMenu(null); chat.archive(id, !was).then(() => vShow(was ? 'Chat moved back to your list' : 'Chat archived', false, () => { chat.archive(id, !!was).catch(e => vShow(e?.message ?? 'Couldn’t change the chat', true)); })).catch(e => vShow(e?.message ?? 'Couldn’t change the chat', true)); }} />
+          {pickOn ? <CChip icon="check" label={$t("app.chat.screens.Chats.select", "Select")} onPress={() => { const id = menu.id; setMenu(null); setPicked([id]); }} /> : null}
           {vaultOn ? <CChip icon="ghost" label={$t("app.chat.screens.Chats.move_to_vault", "Move to Vault")} onPress={() => { const id = menu.id; setMenu(null); useVault.getState().hide(id).then(() => vShow('Moved to your Hidden Vault')).catch(e => { vShow(e?.message ?? 'Couldn’t move the chat', true); if (!useVault.getState().open) navigation.navigate('HushVault'); }); }} /> : null}
           <CChip icon="close" label={$t("app.chat.screens.Chats.cancel", "Cancel")} onPress={() => setMenu(null)} />
         </View></View> : null}
+      {pk ? <Mo motionKey="hush.r72_hush_chats_bulk_action_bar_rise" now trigger={pk.length > 0} style={[s.sheet, { bottom: 110 }]}>
+        <Text style={[ct.h3, { marginBottom: S.sm }]} accessibilityLiveRegion="polite">{pk.length} {$t("app.chat.screens.Chats.selected", "selected")}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+          {([['folder', $t("app.chat.screens.Chats.bulk_archive", "Archive"), (id: string) => chat.archive(id, true)],
+            ['mute', $t("app.chat.screens.Chats.bulk_mute", "Mute"), (id: string) => chat.patchConv(id, { muted: true })],
+            ['check', $t("app.chat.screens.Chats.bulk_read", "Mark read"), async (id: string) => { prefs.toggleUnread(id, false); }]] as const).map(([icon, label, act]) => (
+            <CChip key={label} icon={icon as any} label={label} onPress={() => { if (bulkBusy) return; const ids = pk; setBulkBusy(true);
+              forEach(ids, act).then(r => { const o = outcome(r.done, r.failed, label); vShow(o.text, o.bad); if (!r.failed) setPicked(null); }).finally(() => setBulkBusy(false)); }} />))}
+          <CChip icon="close" label={$t("app.chat.screens.Chats.cancel", "Cancel")} onPress={() => setPicked(null)} />
+        </View></Mo> : null}
       {vToast}
       <Pressable onPress={() => navigation.navigate('NewChat')} style={[s.fab, { right: 18 + sideRoom }]} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Chats.new_chat", "New chat")}><LinearGradient colors={AQUA as any} style={s.fabIn}><ChatIcon name="plus" size={26} color="#fff" /></LinearGradient></Pressable>
     </View>
   );
 }
-function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void; marked?: boolean; onLong?: () => void }) {
+function ConvRow({ c, onPress: open, marked, onLong: hold, picked, onPick }: { c: Conv; onPress: () => void; marked?: boolean; onLong?: () => void; /** undefined: not picking */ picked?: boolean; onPick?: () => void }) {
+  const picking = picked !== undefined && !!onPick; const onPress = picking ? onPick! : open; const onLong = picking ? onPick : hold;
   const moUnread = useMotion('hush.unread_badge'); const moPin = useMotion('hush.pin_chat'); const moMute = useMotion('hush.mute');
   const other = c.members[0]; const look = chatRowLook(partOf('chats'), isDark('chat')); const tight = useWindowDimensions().width < 360 && design() === 'tiles'; const av = look && tight ? Math.min(look.avatar, 40) : look?.avatar ?? 50;
   return (
-    <CCard onPress={onPress} onLongPress={onLong} hint={onLong ? 'Hold for more choices' : undefined} style={{ marginBottom: S.sm, padding: 10, flexDirection: 'row', alignItems: 'center', gap: S.md, ...look?.card }}>
+    <CCard onPress={onPress} onLongPress={onLong} hint={picked !== undefined ? (picked ? 'Selected. Tap to unselect' : 'Tap to select') : onLong ? 'Hold for more choices' : undefined} style={{ marginBottom: S.sm, padding: 10, flexDirection: 'row', alignItems: 'center', gap: S.md, ...look?.card }}>
+      {picked !== undefined ? <Mo motionKey="hush.r72_hush_chats_multi_select_check_in" trigger={picked}><View accessible accessibilityLabel={picked ? 'Selected' : 'Not selected'} style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: picked ? CC.teal : CC.line, backgroundColor: picked ? CC.teal : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{picked ? <ChatIcon name="check" size={14} color={inkOn(CC.teal)} /> : null}</View></Mo> : null}
       {c.group ? <LinearGradient colors={AQUA as any} style={{ width: av, height: av, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="friends" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient> : <CAvatar name={other?.name ?? c.title} h={other?.hue ?? 180} size={av} uri={other?.avatar} online={!!other?.lastSeen && Date.now() - other.lastSeen < 120_000} />}
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
@@ -262,6 +278,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const goTo = useRef<string | null>(null); const tapSeen = useRef(0); const tap = Number(route?.params?.tap ?? 0);
   if (tap && tap !== tapSeen.current && msgs.length) { tapSeen.current = tap; if (msgs.some(m => m.id === route.params.at)) { goTo.current = route.params.at; pos.atEnd = false; } }
   // Jump to the newest message: shown once the reader is more than a screen above the end (state changes only when it flips)
+  const mentionOn = useConfig(x => (x.cfg.features as any).mentionJump === true); const myHandle = useChat(x => x.profile?.handle); const [mentionAt, setMentionAt] = useState<string | null>(null);   // R72: jump to a message that names me (OFF)
   const [jump, setJump] = useState(false); const moJump = useMotion('hush.scroll_to_bottom'); const moTyping = useMotion('hush.typing'); const last = msgs[msgs.length - 1];
   useEffect(() => { if (last?.from === 'me' && !goTo.current) pos.atEnd = true; if (!pos.atEnd) return; const t = setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 50); return () => clearTimeout(t); }, [last?.id]);
   const firstId = msgs[0]?.id; const prevIds = useRef<string[]>([]);
@@ -272,7 +289,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const { width, height } = useWindowDimensions(); const [near] = useState(() => nearScreen(height)); const [all, setAll] = useState(Platform.OS === 'web'); const [readAll, setReadAll] = useState(Platform.OS === 'web');
   useEffect(() => { const t = setTimeout(() => { if (!pos.atEnd) pos.hold = pos.h; setAll(true); }, 350); return () => clearTimeout(t); }, []);
   useEffect(() => { AccessibilityInfo.isScreenReaderEnabled().then(on => setReadAll(r => r || on)).catch(() => {}); const a = AccessibilityInfo.addEventListener('screenReaderChanged', on => setReadAll(Platform.OS === 'web' || on)); return () => a?.remove(); }, []);
-  const onScroll = (e: any) => { const n = e.nativeEvent; pos.y = n.contentOffset.y; pos.view = n.layoutMeasurement.height; near.scroll(pos.y, pos.view); pos.atEnd = n.contentSize.height - pos.y - pos.view < 120; const far = n.contentSize.height - pos.y - pos.view > pos.view; setJump(j => (j === far ? j : far)); if (pos.drag && pos.y < 80) { pos.drag = false; loadOlder(); } };
+  const onScroll = (e: any) => { const n = e.nativeEvent; pos.y = n.contentOffset.y; pos.view = n.layoutMeasurement.height; near.scroll(pos.y, pos.view); if (mentionOn) { const at = mentionAbove(msgs, near.boxes, pos.y, myHandle); setMentionAt(x => (x === at ? x : at)); } pos.atEnd = n.contentSize.height - pos.y - pos.view < 120; const far = n.contentSize.height - pos.y - pos.view > pos.view; setJump(j => (j === far ? j : far)); if (pos.drag && pos.y < 80) { pos.drag = false; loadOlder(); } };
   const onSize = (_: number, h: number) => { if (pos.hold != null) { const y = keepPlace(pos.y, pos.hold, h); pos.hold = null; scroll.current?.scrollTo({ y, animated: false }); } else if (pos.atEnd) scroll.current?.scrollToEnd({ animated: false }); pos.h = h; };
   const myKey = useMyKey(!!e2eeOn);
   // R23 Sealed v3 (Megolm, audited engine): admin `sealed` (+ `sealedGroups` for groups), a sealed conversation, and an engine that runs here.
@@ -379,6 +396,7 @@ function ChatRoomScreen({ navigation, route }: any) {
       </ScrollView></View>
       {typingNow ? <View accessibilityLiveRegion="polite" accessibilityLabel={`${c.group ? 'Someone' : c.title} is typing`} style={{ position: 'absolute', left: 14, bottom: 96, flexDirection: 'row', gap: S.xs, backgroundColor: CC.surface, borderRadius: R.md, paddingHorizontal: S.md, paddingVertical: S.sm }}>
         {[0, 1, 2].map(d => <Fx key={d} on={moTyping} kind="nudge"><View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: CC.inkSoft }} /></Fx>)}</View> : null}
+      {mentionOn && mentionAt && near.boxes[mentionAt] ? <Mo motionKey="hush.r72_hush_messages_mention_jump_arrow" now trigger={mentionAt} style={{ position: 'absolute', right: 14, bottom: 150 }}><Pressable onPress={() => { const b = near.boxes[mentionAt]; if (!b) return; pos.atEnd = false; setMentionAt(null); scroll.current?.scrollTo({ y: Math.max(0, b.y - 60), animated: !reduceMotion() }); }} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Chats.jump_to_mention", "Go to the message that mentions you")} style={{ minWidth: 44, height: 44, paddingHorizontal: S.md, borderRadius: R.lg, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center', elevation: 4 }}><Text style={{ color: inkOn(CC.teal), fontWeight: '800' }}>@</Text></Pressable></Mo> : null}
       {jump ? <Fx on={moJump} kind="pop" style={{ position: 'absolute', right: 14, bottom: 96 }}><Pressable onPress={() => { pos.atEnd = true; setJump(false); scroll.current?.scrollToEnd({ animated: !reduceMotion() }); }} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Chats.jump_to_the_newest_message", "Jump to the newest message")}
         style={{ width: 44, height: 44, borderRadius: R.lg, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center', elevation: 4 }}><View style={{ transform: [{ rotate: '-90deg' }] }}><ChatIcon name="back" size={20} color={inkOn(CC.teal)} /></View></Pressable></Fx> : null}
       {sel ? (
@@ -432,7 +450,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         </View>) : null}
       <ReactionSheet kind="bubble" open={!!lib} onClose={() => setLib(null)} onPick={m => { if (!lib) return; useRecentReactions.getState().use(m); run(() => chat.msgAction(id, lib.id, 'react', { moji: m })); }} />
       {tr ? <View style={s.sheet}><Text style={ct.h3}>{$t("app.chat.screens.Chats.phrasebook", "Phrasebook")}</Text><Text style={[ct.small, { marginVertical: 6 }]}>“{tr.text}”</Text><Text style={{ fontWeight: '700', lineHeight: 22, color: CC.ink }}>{tr.out ?? 'Not in the phrasebook. Full translation needs a translation service, which isn\'t connected yet.'}</Text><CBtn small kind="ghost" title={$t("app.chat.screens.Chats.close", "Close")} style={{ marginTop: 10 }} onPress={() => setTr(null)} /></View> : null}
-      {infoOf ? <View style={s.sheet}><MessageInfo m={infoOf} onClose={() => setInfoId(null)} /></View> : null}
+      {infoOf ? <Mo motionKey="hush.r72_hush_messages_message_info_sheet" now trigger={infoOf.id}><View style={s.sheet}><MessageInfo m={infoOf} onClose={() => setInfoId(null)} /></View></Mo> : null}
       {histOf ? <View style={s.sheet}><EditHistory m={histOf} copy={copyOn} onClose={() => setHist(null)} /></View> : null}
       {fwd ? (
         <View style={s.sheet}><Text style={[ct.h3, { marginBottom: S.sm }]}>{$t("app.chat.screens.Chats.forward_to", "Forward to…")}</Text>

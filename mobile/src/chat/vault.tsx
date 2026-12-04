@@ -1,5 +1,5 @@
 // Hidden Vault (Hush): chats you move here leave every list, and every screen that would open one asks the vault PIN first (lib/vaultRules, VaultGate in
-// components/Gate). On this phone only: the list is kept on the phone, so another phone, the web and our server know nothing of it.
+// components/Gate). On this phone only: the list is kept on the phone, so another phone and the web know nothing of it. Our server only gets a mark per chat, so notices and pushes don't name it (mark(), below).
 // A decoy PIN opens an empty vault. The vault locks again whenever the app leaves the foreground.
 // The PIN never leaves the device: only a salted slow hash is kept (SecureStore on phones). Wrong PINs: lib/pinLimit.
 // Admin switch: features.hiddenVault.
@@ -14,6 +14,7 @@ import { decodeBase64, decodeUTF8, encodeBase64 } from 'tweetnacl-util';
 import { deriveKey } from './backup';
 import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
+import { Ev } from '../lib/motionEvent';
 import { CScreen, CHeader, CCard, CBtn, ct } from './ui';
 import { chat, useChat } from './useChat';
 import { feature, useConfig, useFeature } from '../lib/config';
@@ -145,7 +146,7 @@ function VaultPage({ navigation }: any) {
   if (v.theirs) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>This phone has a vault from before vaults were kept per account, and it isn’t known to be this account’s. Its PIN isn’t asked here. If it is yours, confirm with this phone’s unlock, then its PIN is asked. To start a vault of your own, confirm with this phone’s unlock: the other vault stays as it is; chats of this account that are in it come back to your list.</Text><Reset mine title="This vault is mine" onError={setErr} /><Reset title="Start my own vault" onError={setErr} />{err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10 }]}>{err}</Text> : null}</CScreen>;
   if (!v.saved) return (
     <CScreen><CHeader title="Hidden Vault" sub="On this phone only" />
-      {step !== 'decoy' ? <PinPad title={first ? 'Repeat your Vault PIN' : 'Choose a 6-digit Vault PIN'} sub={WEB + "Works on this phone only: your other phones and the web still show these chats, and notifications still name them. Separate from your phone lock. We can't recover it — if you forget it, resetting the vault moves its chats back to your list."} onDone={p => {
+      {step !== 'decoy' ? <PinPad title={first ? 'Repeat your Vault PIN' : 'Choose a 6-digit Vault PIN'} sub={WEB + "Works on this phone only: your other phones and the web still show these chats. So that notifications don't name them, VibeLoop's server knows which chats are in the vault, never your PIN. Separate from your phone lock. We can't recover it — if you forget it, resetting the vault moves its chats back to your list."} onDone={p => {
           if (!first) { setFirst(p); setErr(''); return; } if (p !== first) { setFirst(''); setErr("PINs didn't match — start again"); return; } setStep('decoy'); }} />
         : <PinPad title="Optional: a decoy PIN" sub="Typing this PIN opens an empty vault. Use a different 6 digits, or skip." onDone={d => {
           if (d === first) { setErr('The decoy must differ from your real PIN'); return; } setErr('Saving…'); v.setPins(first, d).then(() => { setStep(null); setFirst(''); setErr(''); }, e => setErr(e?.message ?? 'Couldn’t save')); }} />}
@@ -154,19 +155,21 @@ function VaultPage({ navigation }: any) {
     </CScreen>);
   if (!v.open) return (
     <CScreen><CHeader title="Hidden Vault" />
-      <PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app. After 5 wrong PINs you wait, longer each time, up to an hour. A right PIN doesn't reset that; one wrong try is forgotten for every hour the app is running." onDone={p => { setErr('Checking…'); v.unlock(p).then(r => { if (r.text !== 'Checking…') setErr(r.text); }, () => setErr('Try again')); }} />
+      <Ev motionKey="hush.r72_hush_media_private_vault_relock_fade" kind="drop"><PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app. After 5 wrong PINs you wait, longer each time, up to an hour. A right PIN doesn't reset that; one wrong try is forgotten for every hour the app is running." onDone={p => { setErr('Checking…'); v.unlock(p).then(r => { if (r.text !== 'Checking…') setErr(r.text); }, () => setErr('Try again')); }} />
       {err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10, textAlign: 'center' }]}>{err}</Text> : null}
-      <Reset title="Forgot PIN? Reset vault" onError={setErr} />
+      <Reset title="Forgot PIN? Reset vault" onError={setErr} /></Ev>
     </CScreen>);
   const saved = v.open === 'decoy' ? decoyIds(v.own, v.old) : hiddenIds(v.own, v.old); const shows = inVault(v.own, v.old, convs);   // a room is here because of its group: move the group back, not the room
   const list = convs.filter(c => (v.open === 'decoy' ? shows.dec : shows.ids).includes(c.id));
   return (
     <CScreen>
       <CHeader title="Hidden Vault" sub={`${list.length} hidden chat${list.length === 1 ? '' : 's'}`} right={<CBtn small kind="ghost" title="Lock" onPress={() => { v.lock(); navigation.goBack(); }} />} />
+      <Ev motionKey="hush.r72_hush_media_private_vault_door_slide" kind="slide" trigger={v.open}>
       {list.map(c => (
           <CCard key={c.id} onLongPress={saved.includes(c.id) ? () => { v.unhide(c.id).catch(() => setErr('Couldn’t save. Nothing was changed.')); } : undefined} hint={saved.includes(c.id) ? 'Long-press to move back to your chats' : undefined} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3} numberOfLines={1}>{c.title}</Text><Text style={ct.small}>{saved.includes(c.id) ? 'Long-press to move back' : 'Room of a group in the vault'}</Text></View>
           </CCard>))}
+      </Ev>
       {tapOn ? <Text style={[ct.small, { marginVertical: 8 }]}>To hide the vault quickly, tap an empty spot three times.</Text> : null}
       {err ? <Text style={[ct.small, { color: CC.coral }]}>{err}</Text> : null}
       {!list.length ? <CCard style={{ alignItems: 'center', gap: 6 }}><ChatIcon name="ghost" size={34} color={CC.inkSoft} /><Text style={ct.h3}>Nothing here</Text>

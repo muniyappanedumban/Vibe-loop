@@ -38,6 +38,20 @@ def storage_of(db: Session, u: M.User) -> dict:
     n, b = db.execute(select(func.count(), func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id, own_files())).one()
     return {"uploads": int(n), "bytes": int(b)}
 
+TYPES = (("photos", ("image",)), ("videos", ("video",)), ("voice", ("audio",)), ("files", ("file",)))
+def by_type(rows) -> list[dict]:
+    """R72 storage bar: (kind, files, bytes) rows -> photos, videos, voice, files, other, in that order, empty ones included."""
+    got = {k: (int(n or 0), int(b or 0)) for k, n, b in rows}; out = []
+    for name, kinds in TYPES:
+        mine = [got.pop(k) for k in kinds if k in got]
+        out.append({"type": name, "files": sum(n for n, _ in mine), "bytes": sum(b for _, b in mine)})
+    out.append({"type": "other", "files": sum(n for n, _ in got.values()), "bytes": sum(b for _, b in got.values())}); return out
+
+def storage_types(db: Session, u: M.User) -> list[dict]:
+    """One grouped query on the owner's files (media_files.owner_id is indexed): never a scan of everyone's files."""
+    from .wm_copy import own_files
+    return by_type(db.execute(select(M.MediaFile.kind, func.count(), func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id, own_files()).group_by(M.MediaFile.kind)).all())
+
 def payload(db: Session, u: M.User) -> dict:
     return {"settings": hush_of(u), "quietHours": {**QUIET_DEFAULT, **((u.settings or {}).get("quietHours") or {})},
             "storage": storage_of(db, u), "archived": len(archived_convs(db, u)), "blocked": len(blocked_users(db, u))}
@@ -185,5 +199,5 @@ def storage_breakdown(u: M.User = Depends(current_user), db: Session = Depends(g
         a = m.attachment or {}; size = int(a.get("size") or 0)
         x = per.setdefault(m.conv_id, {"convId": m.conv_id, "title": convs[m.conv_id].title or "Chat", "files": 0, "bytes": 0}); x["files"] += 1; x["bytes"] += size
         files.append({"messageId": m.id, "convId": m.conv_id, "name": a.get("name") or a.get("kind") or "file", "kind": a.get("kind"), "bytes": size, "at": m.at})
-    return {"total": storage_of(db, u), "byChat": sorted(per.values(), key=lambda r: -r["bytes"])[:50],
+    return {"total": storage_of(db, u), "byType": storage_types(db, u), "byChat": sorted(per.values(), key=lambda r: -r["bytes"])[:50],
             "largest": sorted(files, key=lambda f: -f["bytes"])[:20]}

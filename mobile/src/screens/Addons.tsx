@@ -1,4 +1,5 @@
 import { ModuleLinks } from './LoopPosts';
+import { Ev } from '../lib/motionEvent';
 import { RemindButton, ShareTabs } from './LoopChat';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
@@ -154,7 +155,7 @@ function PactsScreen({ route }: any) {
       <Field label={$t("app.screens.Addons.items_one_per_line", "Items (one per line)")} value={items} onChangeText={setItems} multiline placeholder={'Book train\nPack sunscreen'} />
       <Btn title={$t("app.screens.Addons.create_pact", "Create Pact")} icon="check" disabled={!title.trim()} onPress={make} />
     </Card>
-    {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Card key={p.id} style={{ marginTop: S.md }}>
+    {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Ev key={p.id} motionKey="hush.r72_hush_extras_pact_signed_seal" kind="stamp"><Card style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text><Tag label={`${p.done}/${p.total}`} color={p.done === p.total && p.total ? C.money : C.violet} /></View>
       {p.items.map(i => <Pressable key={i.id} {...HOLDS} onPress={() => act(p, { toggle: i.id })} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
         <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? C.money : C.line, backgroundColor: i.done ? C.money : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Text style={{ color: '#fff', fontWeight: '700' }}>✓</Text> : null}</View>
@@ -163,7 +164,7 @@ function PactsScreen({ route }: any) {
       </Pressable>)}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}><View style={{ flex: 1 }}><Field value={adds[p.id] ?? ''} onChangeText={t => setAdds({ ...adds, [p.id]: t })} placeholder={$t("app.screens.Addons.add_an_item", "Add an item")} /></View>
         <Btn small title={$t("app.screens.Addons.add", "Add")} disabled={!(adds[p.id] ?? '').trim()} onPress={() => { act(p, { add: adds[p.id] }); setAdds({ ...adds, [p.id]: '' }); }} style={{ marginBottom: 12 }} /></View>
-    </Card>)}
+    </Card></Ev>)}
     {d && !d.length ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Addons.no_pacts_in_this_chat_yet", "No Pacts in this chat yet.")}</Text> : null}
   </Screen>{toast}</View>;
 }
@@ -179,7 +180,7 @@ function HushTabScreen({ route }: any) {
     call('POST', `/addons/convs/${cid}/tabs`, { title: title.trim(), amount: minor }).then(() => { setTitle(''); setAmt(''); reload(); show('Added and split equally'); }).catch(e => show(e.message, 'err')); };
   const settle = (t: TabT, uid?: string) => call('POST', `/addons/tabs/${t.id}/settle${uid ? `?uid=${uid}` : ''}`).then(() => { reload(); show('Marked settled'); }).catch(e => show(e.message, 'err'));
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.Addons.hush_tab", "Hush Tab")} sub={$t("app.screens.Addons.who_paid_who_owes_no_money_moves_here", "Who paid, who owes — no money moves here")} />
+    <Ev motionKey="hush.r72_hush_chats_hush_header_calm_in" kind="rise"><Header title={$t("app.screens.Addons.hush_tab", "Hush Tab")} sub={$t("app.screens.Addons.who_paid_who_owes_no_money_moves_here", "Who paid, who owes — no money moves here")} /></Ev>
     {d ? <Card style={{ backgroundColor: d.myNet >= 0 ? C.mintSoft : '#FFE9EC' }}><Text style={T.tiny}>{$t("app.screens.Addons.your_balance_in_this_chat", "YOUR BALANCE IN THIS CHAT")}</Text>
       <Text style={[T.h2, { marginTop: 4 }]}>{d.myNet === 0 ? 'All square' : d.myNet > 0 ? `You’re owed ${money(d.myNet, 'INR')}` : `You owe ${money(-d.myNet, 'INR')}`}</Text></Card> : null}
     <Card style={{ marginTop: S.md }}>
@@ -244,7 +245,7 @@ export function SafeArrival() {
       {choose ? <Btn small kind="ghost" title={$t("app.screens.Addons.back", "Back")} onPress={() => setChoose(false)} style={{ marginTop: 8 }} /> : null}
       {choose ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Addons.safe_runs_on", "The one that is running goes on until the new one has started.")}</Text> : null}
     </Card>}
-    {d?.watching.length ? <Section title={$t("app.screens.Addons.you_re_watching", "You’re watching")}><Card>{d.watching.map(s => <Row key={s.id} icon={s.status === 'alerted' ? 'flag' : 'clock'} tint={s.status === 'alerted' ? C.danger : C.violet}
-      title={`${s.user?.name}${s.status === 'alerted' ? ' — overdue' : ''}`} sub={`Due ${when(s.dueAt)}${s.note ? ' · ' + s.note : ''}`} />)}</Card></Section> : null}
+    {d?.watching.length ? <Section title={$t("app.screens.Addons.you_re_watching", "You’re watching")}><Card>{d.watching.map(s => <Ev key={s.id} motionKey="hush.r72_orbit_location_sharing_arrival_path_draw" kind="rise"><Row icon={s.status === 'alerted' ? 'flag' : 'clock'} tint={s.status === 'alerted' ? C.danger : C.violet}
+      title={`${s.user?.name}${s.status === 'alerted' ? ' — overdue' : ''}`} sub={`Due ${when(s.dueAt)}${s.note ? ' · ' + s.note : ''}`} /></Ev>)}</Card></Section> : null}
   </Screen>{toast}</View>;
 }

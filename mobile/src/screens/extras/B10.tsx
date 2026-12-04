@@ -61,7 +61,7 @@ export function SunriseNotes() {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="SunriseNotes" id="waiting" index={0} title={`Waiting for sunrise (${d.scheduled.length + d.live.length}/${d.maxPending})`}><Card>
-        {d.scheduled.map(n => <Row key={n.id} icon="clock" title={n.text} sub={`Shows ${when(n.showAt)}`} right={del(n)} />)}
+        {d.scheduled.map(n => <Ev key={n.id} motionKey="hush.r72_squad_moods_hoods_note_unfold_morning" kind="rise"><Row icon="clock" title={n.text} sub={`Shows ${when(n.showAt)}`} right={del(n)} /></Ev>)}
         {d.live.map(n => <Row key={n.id} icon="spark" title={n.text} sub={`On your profile until ${when(n.hideAt)}`} right={del(n)} />)}
         {!d.scheduled.length && !d.live.length ? <Empty text="Nothing scheduled — write one for tomorrow morning." /> : null}
       </Card></CollapsibleSection>

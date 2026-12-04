@@ -3,7 +3,8 @@ import { maySignOut } from '../../lib/maySignOut';
 import { usePulled } from '../../lib/usePulled';
 import { t as $t } from '../../lib/config';
 import { block } from '../../lib/blocked';   // R114 port: unblock sends 'off', never a toggle that could block again
-import { Mo } from '../../lib/motionKit';
+import { Mo, Rise } from '../../lib/motionKit';
+import { offeredTones, toneName, type Tone } from '../../lib/tonePreview';
 import { Ev } from '../../lib/motionEvent';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
@@ -43,6 +44,7 @@ type HushState = { settings: HushPrefs; quietHours: Quiet; storage: { uploads: n
 
 /** Loads /me/hush-settings on focus; `patch` moves when the server has said yes (lib/saver). */
 function useHush() {
+  const [saved, setSaved] = useState(0);   // successful changes: the tick (R72)
   const [st, setSt] = useState<HushState | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { if (online()) call<HushState>('GET', '/me/hush-settings').then(r => { setSt(r); setErr(null); useHushPrefs.getState().set(r.settings); }).catch(e => setErr(e.message)); }, []);
   usePulled(load);
@@ -51,15 +53,15 @@ function useHush() {
   const keep = (r: HushState) => { latest.current = r; setSt(r); useHushPrefs.getState().set(r.settings); };
   const save = useRef(inTurn(saver<HushState>({ set: keep, load: () => call<HushState>('GET', '/me/hush-settings'), fail: () => {} }))).current;
   /** A body made by a function is made when its turn comes, from what is saved by then: the server replaces a part like the weekend times as a whole. */
-  const patch = async (body: any, ok = 'Saved') => { let no: any = null; if (await save(() => call<HushState>('PATCH', '/me/hush-settings', typeof body === 'function' ? body(latest.current) : body).catch(e => { no = e; throw e; }))) show(ok); else if (no) show(no.message, true); };
-  return { st, err, patch, toast, show, reload: load };
+  const patch = async (body: any, ok = 'Saved') => { let no: any = null; if (await save(() => call<HushState>('PATCH', '/me/hush-settings', typeof body === 'function' ? body(latest.current) : body).catch(e => { no = e; throw e; }))) { show(ok); setSaved(n => n + 1); } else if (no) show(no.message, true); };
+  return { st, err, patch, toast, show, reload: load, saved };
 }
 function useProfileSave() {
-  const p = useChat(s => s.profile); const { toast, show } = useCToast();
+  const p = useChat(s => s.profile); const { toast, show } = useCToast(); const [saved, setSaved] = useState(0);
   useEffect(() => { if (!p && online()) chat.loadAll().catch(() => {}); }, [p]);
   const run = useRef(inTurn(saver<void>({ set: () => {}, load: () => chat.loadAll(), fail: () => {} }))).current;
-  const save = async (b: any, ok = 'Saved') => { let no: any = null; if (await run(() => chat.saveProfile(b).then(() => {}, e => { no = e; throw e; }))) show(ok); else if (no) show(no.message, true); };
-  return { p, save, toast, show };
+  const save = async (b: any, ok = 'Saved') => { let no: any = null; if (await run(() => chat.saveProfile(b).then(() => {}, e => { no = e; throw e; }))) { show(ok); setSaved(n => n + 1); } else if (no) show(no.message, true); };
+  return { p, save, toast, show, saved };
 }
 const Sec = ({ t }: { t: string }) => <Text style={[ct.tiny, { marginTop: 16, marginBottom: 8 }]}>{t}</Text>;
 const Chips = <T extends string | number | null>({ opts, value, onPick }: { opts: [T, string][]; value: T; onPick: (v: T) => void }) => (
@@ -90,14 +92,14 @@ export function HushSettings({ navigation }: any) {
       </CCard>
       <SectionsToolbar hush screen="HushSettings" />
       <CollapsibleSection hush screen="HushSettings" id="account" index={0} title={$t("app.chat.screens.HushSettings.account", "Account")} summary={3}>
-      <CCard>
+      <Rise motionKey="hush.r72_hush_settings_section_rows_stagger" index={0}><CCard>
         <CRow icon="user" title={$t("app.chat.screens.HushSettings.hush_profile", "Hush profile")} sub={$t("app.chat.screens.HushSettings.name_hush_bio_hush_photo", "Name, Hush bio, Hush photo")} onPress={go('HushProfile')} />
         <CRow icon="key" title={$t("app.chat.screens.HushSettings.change_id", "Change @ID")} sub={$t("app.chat.screens.HushSettings.once_every_30_days", "Once every 30 days")} onPress={go('ChangeHandle')} />
         <CRow icon="switch" title={$t("app.chat.screens.HushSettings.accounts", "Accounts")} sub={`Switch between up to 5 · ${sess.accounts.length} on this device`} onPress={go('Accounts')} />
-      </CCard>
+      </CCard></Rise>
       </CollapsibleSection>
       <CollapsibleSection hush screen="HushSettings" id="vibe-check" index={1} title={$t("app.chat.screens.HushSettings.vibe_check", "Vibe check")} summary={9}>
-      <CCard>
+      <Rise motionKey="hush.r72_hush_settings_section_rows_stagger" index={1}><CCard>
         <CRow icon="ghost" title={$t("app.chat.screens.HushSettings.privacy", "Privacy")} sub={$t("app.chat.screens.HushSettings.who_can_whisper_you_last_seen_ghost_hour", "Who can Whisper you, last seen, ghost hours, receipts")} onPress={go('HushPrivacy')} />
         <CRow icon="lock" title={$t("app.chat.screens.HushSettings.screenshot_protection", "Screenshot protection")} sub={$t("app.chat.screens.HushSettings.block_screenshots_in_chats_where_your_ph", "Block screenshots in chats, where your phone allows it")} onPress={go('ScreenProtection')} />
         <CRow icon="shield" title={$t("app.chat.screens.HushSettings.privacy_checkup", "Privacy checkup")} sub={$t("app.chat.screens.HushSettings.six_quick_checks_with_one_tap_fixes", "Six quick checks with one-tap fixes")} onPress={go('PrivacyCheckup')} />
@@ -108,15 +110,15 @@ export function HushSettings({ navigation }: any) {
         <CRow icon="phone" title={$t("app.chat.screens.HushSettings.calls", "Calls")} sub={$t("app.chat.screens.HushSettings.who_can_ring_you_data_saver", "Who can ring you, data saver")} onPress={go('HushCalls')} />
         <CRow icon="lock" title={$t("app.chat.screens.HushSettings.security", "Security")} sub={$t("app.chat.screens.HushSettings.encryption_key_chat_lock_sessions", "Encryption key, chat lock, sessions")} onPress={go('HushSecurity')} />
         <CRow icon="clip" title={$t("app.chat.screens.HushSettings.storage_data", "Storage & data")} sub={st ? `${st.storage.uploads} uploads · ${mb(st.storage.bytes)}` : 'Outbox, uploads, cache'} onPress={go('HushStorage')} />
-      </CCard>
+      </CCard></Rise>
       </CollapsibleSection>
       <CollapsibleSection hush screen="HushSettings" id="more" index={2} title={$t("app.chat.screens.HushSettings.more", "More")} summary={3}>
-      <CCard>
+      <Rise motionKey="hush.r72_hush_settings_section_rows_stagger" index={2}><CCard>
         <CRow icon="globe" title={$t("app.chat.screens.HushSettings.language_region", "Language & region")} onPress={go('LanguageRegion')} />
         <CRow icon="board" title={$t("app.chat.screens.HushSettings.help", "Help")} sub={$t("app.chat.screens.HushSettings.hush_guide_house_rules_sos_lane", "Hush Guide, House Rules, SOS Lane")} onPress={go('ContentHub', { module: 'hush' })} />
         <CRow icon="spark" title={$t("app.chat.screens.HushSettings.about_hush", "About Hush")} onPress={go('HushAbout')} />
         <SettingsSearchToggle hush />
-      </CCard>
+      </CCard></Rise>
       </CollapsibleSection>
       <MadeBy style={{ marginTop: 8 }} />
     </CScreen>
@@ -125,7 +127,7 @@ export function HushSettings({ navigation }: any) {
 
 // ---------------- profile ----------------
 export function HushProfile({ navigation }: any) {
-  const { p, save, toast } = useProfileSave(); const [name, setName] = useState(p?.name ?? ''); const [bio, setBio] = useState(p?.chat_bio ?? '');
+  const { p, save, toast, saved } = useProfileSave(); const [name, setName] = useState(p?.name ?? ''); const [bio, setBio] = useState(p?.chat_bio ?? '');
   useEffect(() => { setName(p?.name ?? ''); setBio(p?.chat_bio ?? ''); }, [p?.name, p?.chat_bio]);
   return (
     <View style={{ flex: 1 }}><CScreen>
@@ -137,7 +139,7 @@ export function HushProfile({ navigation }: any) {
       </CCard>
       <CCard style={{ marginTop: 12 }}>
         <CInput label={$t("app.chat.screens.HushSettings.name", "Name")} value={name} onChangeText={setName} maxLength={60} />
-        <CInput label={$t("app.chat.screens.HushSettings.hush_bio_140", "Hush bio (140)")} value={bio} onChangeText={setBio} maxLength={140} placeholder={$t("app.chat.screens.HushSettings.lowkey_online", "lowkey online")} />
+        <Ev motionKey="hush.r72_hush_settings_about_text_saved" kind="rise" trigger={saved}><CInput label={$t("app.chat.screens.HushSettings.hush_bio_140", "Hush bio (140)")} value={bio} onChangeText={setBio} maxLength={140} placeholder={$t("app.chat.screens.HushSettings.lowkey_online", "lowkey online")} /></Ev>
         <CBtn small title={$t("app.chat.screens.HushSettings.save", "Save")} icon="check" disabled={!name.trim()} onPress={() => save({ name: name.trim(), chat_bio: bio }, 'Profile updated')} />
       </CCard>
     </CScreen>{toast}</View>
@@ -147,7 +149,7 @@ export function HushProfile({ navigation }: any) {
 // ---------------- privacy ----------------
 export function HushPrivacy({ navigation }: any) {
   const growthOn = useConfig(x => visibleSections({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'hush').length > 0);   // R53/R54 picture P: Hush's own switches (OFF)
-  const { p, save, toast: t1 } = useProfileSave(); const { st, err, patch, toast, show, reload } = useHush();
+  const { p, save, toast: t1, saved: s1 } = useProfileSave(); const { st, err, patch, toast, show, reload, saved: s2 } = useHush();
   const fRR = useFeature('readReceipts'); const fTyping = useFeature('typing');
   const moodCircleOn = useFeature('moodCircle'); const [muted, setMuted] = useState<any[]>([]);
   useEffect(() => { if (moodCircleOn && online()) call<any[]>('GET', '/me/mood-mutes').then(setMuted).catch(() => {}); }, [moodCircleOn]); const vaultOn = useFeature('hiddenVault');
@@ -157,6 +159,7 @@ export function HushPrivacy({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.privacy", "Privacy")} sub={$t("app.chat.screens.HushSettings.vibe_check_who_gets_in", "Vibe check who gets in")} />
+      {s1 + s2 ? <Ev motionKey="hush.r72_hush_safety_privacy_setting_row_confirm_tick" kind="pop" trigger={s1 + s2} style={{ alignSelf: 'flex-end', marginTop: -36, marginBottom: 12 }}><View accessible accessibilityLabel={$t("app.chat.screens.HushSettings.saved", "Saved")}><ChatIcon name="check" size={18} color={CC.teal} /></View></Ev> : null}
       <PrivacyExceptionsCard />
       {moodCircleOn && muted.length ? <CCard style={{ marginBottom: 12 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.HushSettings.muted_moods", "Muted Moods ·")} {muted.length}</Text>
@@ -231,6 +234,7 @@ export function HushNotifications() {
         {N('moods', 'vibes', 'Moods', 'When your Squad drops a Mood')}
         <PausePings />
         {N('previews', 'eye', 'Message previews', 'Show text in the banner')}
+        <TonePreview />
         {N('senders', 'user', 'Show who wrote', 'Off: banners say only “VibeLoop · New message”')}
       </CCard>
       </CollapsibleSection>
@@ -312,7 +316,7 @@ export function HushChats({ navigation }: any) {
       <CCard>
         <CRow icon="folder" title={$t("app.chat.screens.HushSettings.archived_chats", "Archived chats")} sub={`${st.archived} archived`} onPress={() => navigation.navigate('HushArchive')} />
         {fExport ? <CRow icon="share" title={$t("app.chat.screens.HushSettings.export_all_chats", "Export all chats")} sub={$t("app.chat.screens.HushSettings.json_file_encrypted_messages_stay_sealed", "A file for your own records. Encrypted messages stay sealed")} onPress={exportAll} /> : null}
-        <Ev motionKey="both.storage_cleanup" kind="pop" trigger={cleared}><CRow icon="undo" title={$t("app.chat.screens.HushSettings.clear_saved_copies", "Clear saved copies")} sub={`${$t("app.chat.screens.HushSettings.removes_chats_saved_on_this_device_only", "Removes chats saved on this device only")}${cacheKB != null && catalogOn(itemId(46, 7, 1), 'hush') ? ` · using ${cacheKB >= 1024 ? (cacheKB / 1024).toFixed(1) + ' MB' : cacheKB + ' KB'}` : ''}`} onPress={clearCache} /></Ev>
+        <Ev motionKey="both.storage_cleanup" kind="pop" trigger={cleared}><Ev motionKey="hush.r72_hush_media_private_free_up_done" kind="drop" trigger={cleared}><CRow icon="undo" title={$t("app.chat.screens.HushSettings.clear_saved_copies", "Clear saved copies")} sub={`${$t("app.chat.screens.HushSettings.removes_chats_saved_on_this_device_only", "Removes chats saved on this device only")}${cacheKB != null && catalogOn(itemId(46, 7, 1), 'hush') ? ` · using ${cacheKB >= 1024 ? (cacheKB / 1024).toFixed(1) + ' MB' : cacheKB + ' KB'}` : ''}`} onPress={clearCache} /></Ev></Ev>
       </CCard>
     </CScreen>{toast}</View>
   );
@@ -413,14 +417,24 @@ export function HushStorage({ navigation }: any) {
 /** Curated #078: where your sent files are, biggest first. Remove from inside the chat (delete for me / unsend). */
 function StorageBreakdown({ navigation }: any) {
   const shown = useShown();   // vault: hidden chats' files are never listed here
-  const [d, setD] = useState<{ byChat: { convId: string; title: string; files: number; bytes: number }[]; largest: { messageId: string; convId: string; name: string; bytes: number; at: number }[] } | null>(null);
+  const [d, setD] = useState<{ byType?: { type: 'photos' | 'videos' | 'voice' | 'files' | 'other'; files: number; bytes: number }[]; byChat: { convId: string; title: string; files: number; bytes: number }[]; largest: { messageId: string; convId: string; name: string; bytes: number; at: number }[] } | null>(null);
   const [err, setErr] = useState<string | null>(null); const convs = useChat(x => x.convs);
   const load = () => call<any>('GET', '/me/storage').then(r => { setD(r); setErr(null); }).catch(e => setErr(e.message));
   useEffect(() => { if (online()) load(); }, []);
   const name = (id: string, t: string) => convs.find(c => c.id === id)?.title ?? t;
   if (err) return <CCard style={{ marginTop: 12 }}><Text style={ct.small}>{err}</Text><CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.try_again", "Try again")} onPress={load} /></CCard>;
   if (!d) return null;
+  const types = (d.byType ?? []).filter(x => x.bytes > 0); const all = types.reduce((n, x) => n + x.bytes, 0);
+  const TYPE_NAME = { photos: $t("app.chat.screens.HushSettings.type_photos", "Photos"), videos: $t("app.chat.screens.HushSettings.type_videos", "Videos"), voice: $t("app.chat.screens.HushSettings.type_voice", "Voice"), files: $t("app.chat.screens.HushSettings.type_files", "Files"), other: $t("app.chat.screens.HushSettings.type_other", "Other") };
+  const TYPE_COLOUR = { photos: CC.teal, videos: CC.coral, voice: CC.aqua, files: CC.sun, other: CC.inkSoft };
   return (<>
+    {all ? <CCard style={{ marginTop: 12 }}>
+      <Text style={ct.h3} accessibilityRole="header">{$t("app.chat.screens.HushSettings.storage_by_type", "Space by type")}</Text>
+      <View style={{ flexDirection: 'row', height: 12, borderRadius: 6, overflow: 'hidden', marginVertical: 8, backgroundColor: CC.line }} accessible accessibilityLabel={types.map(x => `${TYPE_NAME[x.type]} ${mb(x.bytes)}`).join(', ')}>
+        {types.map((x, i) => <Rise key={x.type} motionKey="hush.r72_hush_media_private_storage_bar_segments" index={i} style={{ width: `${(100 * x.bytes) / all}%`, backgroundColor: TYPE_COLOUR[x.type] }}><View style={{ flex: 1 }} /></Rise>)}
+      </View>
+      {types.map(x => <Text key={x.type} style={ct.small}><Text style={{ color: TYPE_COLOUR[x.type], fontWeight: '800' }}>■</Text> {TYPE_NAME[x.type]} · {x.files} · {mb(x.bytes)}</Text>)}
+    </CCard> : null}
     <CCard style={{ marginTop: 12 }}>
       <Text style={ct.h3} accessibilityRole="header">{$t("app.chat.screens.HushSettings.files_you_sent_by_chat", "Files you sent, by chat")}</Text>
       {d.byChat.length ? d.byChat.slice(0, 10).map(r => <CRow key={r.convId} icon="folder" title={name(r.convId, r.title)} sub={`${r.files} file${r.files === 1 ? '' : 's'} · ${mb(r.bytes)}`} onPress={() => navigation.navigate('ChatMedia', { id: r.convId, title: name(r.convId, r.title) })} />)
@@ -494,4 +508,21 @@ function PausePings() {
       {err ? <Text style={[ct.small, { color: CC.coral }]} accessibilityRole="alert">{err}</Text> : null}
     </View>
   );
+}
+
+const TONE_FILE: Record<Tone, number> = { move: require('../../../assets/sounds/move.wav'), hit: require('../../../assets/sounds/hit.wav'), dice: require('../../../assets/sounds/dice.wav'), point: require('../../../assets/sounds/point.wav'), win: require('../../../assets/sounds/win.wav'), out: require('../../../assets/sounds/out.wav') };
+/** R72: hear the tones the admin offers (features.tonePreview, OFF). A preview only. */
+function TonePreview() {
+  const on = useConfig(x => (x.cfg.features as any).tonePreview === true); const tones = useConfig(x => offeredTones((x.cfg as any).defaults?.hush?.tones));
+  const [playing, setPlaying] = useState<Tone | null>(null); const [no, setNo] = useState(false); const player = useRef<any>(null);
+  useEffect(() => () => { try { player.current?.remove(); } catch {} player.current = null; }, []);
+  if (!on || !tones.length) return null;
+  const play = (t: Tone) => { setNo(false); try { const { createAudioPlayer } = require('expo-audio'); try { player.current?.remove(); } catch {} const p = createAudioPlayer(TONE_FILE[t]); player.current = p; p.volume = 0.7; p.play(); setPlaying(t); setTimeout(() => setPlaying(x => (x === t ? null : x)), 1200); } catch { setNo(true); } };
+  return <View style={{ marginTop: 8 }}>
+    <Text style={ct.small}>{$t("app.chat.screens.HushSettings.hear_a_tone", "Hear a tone")}</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{tones.map(t => <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+      <CChip icon="bell" label={toneName(t)} active={playing === t} onPress={() => play(t)} />
+      {playing === t ? <Ev motionKey="hush.r72_hush_settings_tone_preview_wave" kind="pop" trigger={playing}><ChatIcon name="speaker" size={16} color={CC.teal} /></Ev> : null}</View>)}</View>
+    {no ? <Text style={[ct.small, { color: CC.coral }]}>{$t("app.chat.screens.HushSettings.tone_failed", "This phone couldn't play the tone.")}</Text> : null}
+  </View>;
 }

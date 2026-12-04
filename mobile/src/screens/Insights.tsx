@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { Ev } from '../lib/motionEvent';
 import { usePulled } from '../lib/usePulled';
 import { CollapsibleSection } from '../components/Collapsible';
 // vibeloop3 feature screens: Wellbeing, Blink archive + highlights, Creator insights, Privacy dashboard, Copyright.
@@ -206,9 +207,9 @@ export function PrivacyDashboard({ navigation }: any) {
     <Screen>
       <Header title={$t("app.screens.Insights.privacy_dashboard", "Privacy dashboard")} sub={$t("app.screens.Insights.what_we_hold_about_you_and_who_can_see_w", "What we hold about you, and who can see what")} />
       {d.err ? <Empty text={d.err} /> : !x ? <Empty text="Loading…" /> : (<>
-        <CollapsibleSection screen="PrivacyDashboard" id="your-data" index={0} title={$t("app.screens.Insights.your_data", "Your data")}>
+        <Ev motionKey="hush.r72_hush_safety_privacy_checkup_progress_fill" kind="rise"><CollapsibleSection screen="PrivacyDashboard" id="your-data" index={0} title={$t("app.screens.Insights.your_data", "Your data")}>
           <Card><View style={st2.dataGrid}>{Object.entries(x.data).map(([k, v]) => <View key={k} style={st2.dataCell}><Text style={T.h3}>{String(v)}</Text><Text style={T.tiny}>{(DATA_LABELS[k] ?? k).toUpperCase()}</Text></View>)}</View></Card>
-        </CollapsibleSection>
+        </CollapsibleSection></Ev>
         <Card style={{ marginBottom: 12 }} onPress={() => navigation.navigate('Consents')}><Row icon="check" title={$t("app.screens.Insights.consents", "Consents")} sub={$t("app.screens.Insights.terms_privacy_and_offers_you_agreed_to_r", "Terms, Privacy and offers you agreed to — review or withdraw")} /></Card>
         <CollapsibleSection screen="PrivacyDashboard" id="your-privacy-settings" index={1} title={$t("app.screens.Insights.your_privacy_settings", "Your privacy settings")}>
           <Card>{x.settings.map((s: any) => <Row key={s.key} title={s.label} right={<Tag label={String(s.value).toUpperCase()} />} />)}</Card>

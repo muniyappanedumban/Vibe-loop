@@ -1,5 +1,7 @@
 // Add-on batch 17 (Hush) — Silent Check · Shared Notes Pad · Group Anniversary · Poll of Plans.
 // Every screen talks to /addons/b17/* — the server enforces each switch (addons.hush.*), membership, friendship and every rule.
+import Svg, { Path, Rect } from 'react-native-svg';
+import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useState } from 'react';
@@ -81,14 +83,14 @@ export function SilentCheck() {
         </Card>}
       </Section>
       <Section title={$t("app.screens.extras.B17.sent", "Sent")}>
-        {!d.sent.length ? <Card><Empty text="You haven’t checked on anyone yet." /></Card> : d.sent.map(c => <Card key={c.id} style={{ marginBottom: S.sm }}>
+        {!d.sent.length ? <Card><Empty text="You haven’t checked on anyone yet." /></Card> : d.sent.map(c => <Ev key={c.id} motionKey="hush.r72_hush_safety_privacy_silent_ping_sent" kind="rise"><Card style={{ marginBottom: S.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Text style={[T.body, { flex: 1 }]}>{c.target?.name ?? 'Friend'}</Text>
             <Tag label={c.answer ? ANS[c.answer].label.toUpperCase() : 'WAITING'} color={c.answer ? ANS[c.answer].color : C.inkSoft} />
           </View>
           <Text style={[T.tiny, { marginTop: 2 }]}>{ago(c.at)}{c.note ? ` · “${c.note}”` : ''}</Text>
           {!c.answer ? <Btn small kind="ghost" title={$t("app.screens.extras.B17.withdraw", "Withdraw")} disabled={busy} onPress={() => act('DELETE', `/addons/b17/silent/${c.id}`, undefined, 'Withdrawn')} style={{ marginTop: 8 }} /> : null}
-        </Card>)}
+        </Card></Ev>)}
       </Section>
       <Section title={$t("app.screens.extras.B17.my_helpers", "My helpers")}>
         <Card>
@@ -129,7 +131,7 @@ function SharedNotesPadScreen({ route }: any) {
     <Header title={$t("app.screens.extras.B17.shared_notes_pad", "Shared Notes Pad")} sub={$t("app.screens.extras.B17.one_pad_for_this_chat_everyone_can_edit", "One pad for this chat — everyone can edit")} />
     {!pad ? <Wait err={err} retry={() => load()} /> : <>
       <Card>
-        <Text style={T.small}>{pad.editedBy ? `Last edited by ${pad.editedBy.name}${pad.editedAt ? ` · ${ago(pad.editedAt)}` : ''} · v${pad.version}` : 'Nobody has written here yet.'}</Text>
+        <Ev motionKey="hush.r72_hush_messages_collab_cursor_fade" kind="rise" trigger={pad.version}><Text style={T.small}>{pad.editedBy ? `Last edited by ${pad.editedBy.name}${pad.editedAt ? ` · ${ago(pad.editedAt)}` : ''} · v${pad.version}` : 'Nobody has written here yet.'}</Text></Ev>
         <Field value={draft} onChangeText={t => { setDraft(t); setDirty(true); }} multiline maxLength={pad.maxChars} placeholder={$t("app.screens.extras.B17.packing_list_addresses_ideas", "Packing list, addresses, ideas…")} style={{ height: 220, marginTop: 8 }} />
         <Text style={T.tiny}>{draft.length}/{pad.maxChars}{dirty ? ' · unsaved changes' : ''}</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
@@ -148,6 +150,12 @@ function SharedNotesPadScreen({ route }: any) {
 export const SharedNotesPad = withVault('SharedNotesPad', SharedNotesPadScreen);
 
 // ---------------- Group Anniversary ----------------
+/** A drawn candle for the anniversary day (no emoji, R135). Its flame flickers only with the admin's motion key. */
+function Candle() {
+  return <View accessible accessibilityLabel={$t("app.screens.extras.B17.candle", "A candle for the anniversary")}><Svg width={26} height={48} viewBox="0 0 26 48">
+    <Path d="M13 2c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12z" fill="#FFB020" /><Path d="M13 8c2 3 3 5 3 6.5a3 3 0 0 1-6 0C10 13 11 11 13 8z" fill="#FFE08A" />
+    <Rect x={8} y={21} width={10} height={25} rx={2} fill={C.violet} /><Rect x={12.5} y={18} width={1} height={4} fill={C.ink} /></Svg></View>;
+}
 type Anniv = { convId: string; title: string; muted: boolean; createdAt: number; createdOn: string; years: number; days: number; isToday: boolean; next: string; nextYears: number; inDays: number;
   stats: { messages: number; messagesLastYear: number; members: number; topSenders: { user: U; messages: number }[] } };
 function GroupAnniversaryScreen({ route }: any) {
@@ -157,7 +165,7 @@ function GroupAnniversaryScreen({ route }: any) {
     <Header title={$t("app.screens.extras.B17.group_anniversary", "Group Anniversary")} sub={$t("app.screens.extras.B17.how_long_this_group_has_been_together", "How long this group has been together")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
-        <Icon name={d.isToday ? 'gift' : 'calendar'} size={56} color={C.violet} />
+        {d.isToday ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}><Icon name="gift" size={56} color={C.violet} /><Ev motionKey="hush.r72_squad_moods_hoods_anniversary_candle" kind="wobble"><Candle /></Ev></View> : <Icon name="calendar" size={56} color={C.violet} />}
         <Text style={T.h2}>{d.isToday ? `${d.title} turns ${d.years} today!` : d.years ? `${d.years} year${d.years === 1 ? '' : 's'} together` : `${d.days} day${d.days === 1 ? '' : 's'} together`}</Text>
         <Text style={T.small}>{$t("app.screens.extras.B17.started", "Started")} {new Date(d.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</Text>
         {!d.isToday ? <View style={{ marginTop: 8 }}><Tag label={d.inDays === 1 ? 'TOMORROW' : `${d.nextYears}${d.nextYears === 1 ? 'ST' : d.nextYears === 2 ? 'ND' : d.nextYears === 3 ? 'RD' : 'TH'} IN ${d.inDays} DAYS`} /></View> : null}
@@ -206,7 +214,7 @@ function PollOfPlansScreen({ route }: any) {
       </View>
       <Btn title={$t("app.screens.extras.B17.ask_the_chat", "Ask the chat")} icon="calendar" disabled={busy || !title.trim() || slots.some(s => !s.trim())} onPress={create} style={{ marginTop: 10 }} />
     </Card>
-    {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Card key={p.id} style={{ marginTop: S.md }}>
+    {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Ev key={p.id} motionKey="hush.r72_squad_moods_hoods_plan_winner_rise" kind="rise"><Card style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text>
         {p.closed ? <Tag label={$t("app.screens.extras.B17.locked_in", "LOCKED IN")} color="#0D795C" /> : <Tag label={`${p.responded} REPLIED`} />}</View>
       <Text style={[T.small, { marginTop: 2 }]}>{p.place ? `${p.place} · ` : ''}{$t("app.screens.extras.B17.by", "by")} {p.createdBy?.name ?? 'someone'} · {ago(p.at)}</Text>
@@ -224,7 +232,7 @@ function PollOfPlansScreen({ route }: any) {
         <Btn small kind="ink" title={$t("app.screens.extras.B17.lock_in_best_time", "Lock in best time")} disabled={busy || p.best === null} onPress={() => act('POST', `/addons/b17/plan-polls/${p.id}/close`, {}, 'Time locked in')} />
         <Btn small kind="ghost" title={$t("app.screens.extras.B17.delete", "Delete")} disabled={busy} onPress={() => act('DELETE', `/addons/b17/plan-polls/${p.id}`, undefined, 'Poll deleted')} />
       </View> : null}
-    </Card>)}
+    </Card></Ev>)}
     {d && !d.length ? <Empty text="No polls yet. Suggest a few times above." /> : null}
   </Screen>{toast}</View>;
 }

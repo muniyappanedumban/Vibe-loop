@@ -1,5 +1,6 @@
 // Add-on batch 15 (Hush) — Expense Cards · House Rules · Place Note Drop · Countdown Together · Wake-up Buddy · Gratitude Round.
 // Every screen talks to /addons/b15/* — the server enforces each addons.hush.* switch, membership, friendship and every rule.
+import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -148,12 +149,12 @@ function PlaceNoteDropScreen({ route }: any) {
       <Btn title={$t("app.screens.extras.B15.drop_note", "Drop note")} icon="pin" disabled={busy || !place.trim() || !cid} onPress={() => act('POST', `/addons/b15/convs/${cid}/place-notes`, { place: place.trim(), note: note.trim(), minutes: mins }, 'Note dropped').then(r => { if (r) { setPlace(''); setNote(''); } })} />
     </Card>
     <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B15.right_now", "Right now")}</Text>
-    {!d ? <Wait err={err} retry={reload} /> : !d.notes.length ? <Empty text="No one has dropped a note. Out somewhere? Let the chat know." /> : d.notes.map(n => <Card key={n.id} style={{ marginTop: S.sm }}>
+    {!d ? <Wait err={err} retry={reload} /> : !d.notes.length ? <Empty text="No one has dropped a note. Out somewhere? Let the chat know." /> : d.notes.map(n => <Ev key={n.id} motionKey="hush.r72_orbit_location_sharing_place_note_pin" kind="pop"><Card style={{ marginTop: S.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{n.place}</Text><Tag label={`UNTIL ${clock(n.untilAt)}`} /></View>
       {n.note ? <Text style={[T.body, { marginTop: 4 }]}>{n.note}</Text> : null}
       <Text style={[T.small, { marginTop: 4 }]}>{n.mine ? 'You' : n.user?.name} · {left(n.minutesLeft)} {$t("app.screens.extras.B15.left", "left")}</Text>
       {n.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B15.take_it_down", "Take it down")} disabled={busy} onPress={() => act('DELETE', `/addons/b15/place-notes/${n.id}`, undefined, 'Note removed')} style={{ marginTop: 8 }} /> : null}
-    </Card>)}
+    </Card></Ev>)}
   </Screen>{toast}</View>;
 }
 export const PlaceNoteDrop = withVault('PlaceNoteDrop', PlaceNoteDropScreen);
@@ -203,7 +204,7 @@ export function WakeUpBuddy() {
   const send = () => { const t = nextClock(time); if (isNaN(t)) return show('Use a time like 06:30', 'err');
     act('POST', '/addons/b15/wake', { to, dueAt: t, note: note.trim() }, `Wake-up set for ${when(t)}`).then(r => { if (r) { setTime(''); setNote(''); } }); };
   const row = (w: Wake) => { const [label, color] = STATUS[w.status] ?? [w.status.toUpperCase(), C.violet];
-    return <Card key={w.id} style={{ marginTop: S.sm }}>
+    return <Ev key={w.id} motionKey="hush.r72_squad_moods_hoods_sunrise_gradient" kind="rise"><Card style={{ marginTop: S.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Text style={[T.h3, { flex: 1 }]}>{w.sentByMe ? `Waking ${w.to?.name ?? 'a friend'}` : `${w.from?.name ?? 'A friend'} wakes you`}</Text>
         <Tag label={w.status === 'awake' && !w.onTime ? 'AWAKE · LATE' : label} color={color} />
@@ -213,7 +214,7 @@ export function WakeUpBuddy() {
         {w.canConfirm ? <Btn small title={$t("app.screens.extras.B15.i_m_up", "I'm up!")} icon="check" disabled={busy} onPress={() => act('POST', `/addons/b15/wake/${w.id}/awake`, undefined, 'Good morning')} /> : null}
         {w.canCancel ? <Btn small kind="ghost" title={$t("app.screens.extras.B15.cancel", "Cancel")} disabled={busy} onPress={() => act('POST', `/addons/b15/wake/${w.id}/cancel`, undefined, 'Cancelled')} /> : null}
       </View>
-    </Card>; };
+    </Card></Ev>; };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B15.wake_up_buddy", "Wake-up Buddy")} sub={$t("app.screens.extras.B15.wake_a_friend_up_they_confirm_streaks_gr", "Wake a friend up — they confirm, flames grow")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
