@@ -25,15 +25,21 @@ def ready(db: Session, uids) -> dict[str, set[str]]:
     keys: dict[str, dict[str, str]] = {}
     for k in db.scalars(select(M.DeviceKey).where(M.DeviceKey.user_id.in_(uids), ~M.DeviceKey.device_id.startswith(OUT))) if uids else (): keys.setdefault(k.user_id, {})[k.device_id] = k.public_key
     on, fresh = signed_in_on(db, set(keys)), M.now_ms() - STARTING_MS
+    from . import e2ee_devices as ED
+    if ED.on(db):      # R164: only confirmed devices read; one waiting for its confirmation neither gets boxes nor keeps the chat from being encrypted
+        t = ED.trusted(db, set(keys)); keys = {u: {d: k for d, k in ks.items() if d in t.get(u, set())} for u, ks in keys.items()}
+        on = {u: {d: m for d, m in ds.items() if d in t.get(u, set())} for u, ds in on.items()}
+        keys = {u: ks for u, ks in keys.items() if ks}
     return {u: set(ks.values()) for u, ks in keys.items() if all(d in ks or made > fresh for d, made in on.get(u, {}).items())}
 
 def pair_ready(members: list[str], keys: dict[str, set[str]]) -> bool:
     return len(members) == 2 and all(m in keys for m in members) and len(keys[members[0]] | keys[members[1]]) <= MAX_BOXES
 
-def check(members: list[str], me: str, keys: dict[str, set[str]], enc) -> None:
+def check(members: list[str], me: str, keys: dict[str, set[str]], enc, strict: bool = False) -> None:
     """The message has a box for every device that is to open it, or it isn't taken: the app asks for the keys again and seals it anew."""
     if not pair_ready(members, keys): raise HTTPException(409, "This chat isn't encrypted right now, because one of the devices can't read encrypted messages. Nothing was sent.")
     theirs = keys[next(m for m in members if m != me)] if members[0] != members[1] else keys[me]
+    if strict and enc.boxes is not None and set(enc.boxes) - (theirs | keys[me]): raise HTTPException(409, "A box was made for a device that isn't confirmed. Nothing was sent.")      # R164 (e2ee_devices): nothing is sealed to an unconfirmed device
     if (enc.boxes is None and (len(theirs) > 1 or len(keys[me]) > 1)) or (enc.boxes is not None and (theirs | keys[me]) - set(enc.boxes)): raise HTTPException(409, "A device was added to this chat. Nothing was sent. Please send it again.")
 
 def name_of(db: Session, uid: str, sid: str | None, said: str) -> str:
