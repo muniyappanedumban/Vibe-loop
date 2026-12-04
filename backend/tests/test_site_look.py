@@ -31,3 +31,12 @@ def test_a_website_reads_its_own(client, admin):
     assert "look" not in mine(); r = put(client, admin, "landing", hideFromSearch=True); assert mine()["look"]["hideFromSearch"] is True
     assert client.get("/admin/site-look", headers=admin).json()["pages"] == EMPTY      # only its own
     assert put(client, admin, "landing", was=r.json()).status_code == 200; client.put("/admin/web-properties/landing", headers=admin, json={"enabled": False, "reason": "look test"})
+
+
+def test_landing_pages_can_be_hidden_and_only_there(client, admin):
+    """R160: staff hide a page of the landing website; legal, safety and sign-in pages can't be named, and other websites have none."""
+    assert put(client, admin, "pages", hidePages=["features"]).status_code == 422
+    for bad in (["privacy"], ["login"], ["safety"], ["delete-account"]): assert put(client, admin, "landing", hidePages=bad).status_code == 422, bad
+    r = put(client, admin, "landing", hidePages=["features", "products"]); assert r.status_code == 200, r.text
+    assert client.get("/admin/site-look", headers=admin).json()["landing"]["hidePages"] == ["features", "products"]
+    assert put(client, admin, "landing", was=r.json()).status_code == 200
