@@ -117,6 +117,8 @@ def seed(S) -> dict:
         from app.routes_chat import live_filter
         for c in {j.conv_id for j in db.scalars(_sel(JarItem))}:      # the Memory Jar keeps only words of a message still in the chat: point one at a live one
             m = db.scalar(_sel(M.ChatMsg.id).where(M.ChatMsg.conv_id == c, M.ChatMsg.deleted.is_(False), live_filter(now)).limit(1))
+            if not m and db.get(M.Conv, c):      # no chat row of the seed made it into this chat (a column the filler can't fill): write one plain message by the person
+                m = M.nid('msg'); db.add(M.ChatMsg(id=m, conv_id=c, sender=WHO, kind='text', text='swpword', at=now)); db.flush()
             j = db.scalar(_sel(JarItem).where(JarItem.conv_id == c).limit(1))
             if m and j and not db.scalar(_sel(JarItem.id).where(JarItem.conv_id == c, JarItem.msg_id == m)): j.msg_id = m
         for i in (ids.get("towns") or [])[:1]:
