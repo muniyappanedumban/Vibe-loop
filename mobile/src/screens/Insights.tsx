@@ -151,7 +151,7 @@ export function Highlights({ navigation, route }: any) {
       {(h.data ?? []).map((x: any) => (
         <Card key={x.id} style={{ marginBottom: S.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Pressable disabled={!viewOn || !x.items.length} onPress={() => setWatch(x)} accessibilityRole={viewOn ? 'button' : undefined} accessibilityLabel={viewOn ? $t("app.screens.Insights.open_highlight", "Open {t}").replace('{t}', x.title) : undefined}>            <Mo motionKey="glow.r72_blinks_stories_add_to_highlight_pulse" trigger={x.count}><View style={[st2.cover, { backgroundColor: `hsl(${x.hue}, 70%, 60%)` }]}><Text style={st2.coverText} numberOfLines={2}>{x.cover?.text ?? x.title}</Text></View></Mo></Pressable>
+            <Pressable disabled={!viewOn || !x.items.length} onPress={() => setWatch(x)} accessibilityRole={viewOn ? 'button' : undefined} accessibilityLabel={viewOn ? $t("app.screens.Insights.open_highlight", "Open {t}").replace('{t}', x.title) : undefined}><Mo motionKey="glow.r72_blinks_stories_add_to_highlight_pulse" trigger={x.count}><View style={[st2.cover, { backgroundColor: `hsl(${x.hue}, 70%, 60%)` }]}><Text style={st2.coverText} numberOfLines={2}>{x.cover?.text ?? x.title}</Text></View></Mo></Pressable>
             <View style={{ flex: 1 }}><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{x.count} {$t("app.screens.Insights.blink", "Blink")}{x.count === 1 ? '' : 's'}</Text></View>
           </View>
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
