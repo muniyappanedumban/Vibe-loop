@@ -63,12 +63,12 @@ class DuetIn(BaseModel):
 def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .v2common import publishing_open; publishing_open(db)
     _enabled(db, u)
+    if b.layout == "stitch":
+        from .realtime import feature
+        if not feature(db, u, "stitch"): raise HTTPException(404, "Not available")   # R164 (tab vibeloop6), strict OFF; asked first, so nothing about the original shows
     orig, author = _original(db, pid, u)
     if db.get(M.KV, (NS, orig.id)): raise HTTPException(400, "You can't duet a duet — duet the original")
     if author.id != u.id and not author_allows(db, author, orig): raise HTTPException(403, f"{author.name} doesn't allow duets on this video")
-    if b.layout == "stitch":
-        from .realtime import feature
-        if not feature(db, u, "stitch"): raise HTTPException(503, "Stitch isn't turned on yet")   # R164 (tab vibeloop6), strict OFF; the same "the author allows it" rule as duets
     mf = db.get(M.MediaFile, b.mediaUrl.split("/")[-1].split(".")[0])
     if not mf or mf.owner_id != u.id or mf.kind != "video": raise HTTPException(400, "Record or upload your own video first")
     from .main import create_post, PostIn

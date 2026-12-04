@@ -1,6 +1,6 @@
 """R164 avatar maker (tab vibeloop6): a drawn avatar made from parts, drawn on the server as a PNG with Pillow (no outside service, no cost).
 features.avatarMaker (strict OFF; per user / place / account / plan through the usual layers). The spec is checked part by part; nothing the
-person types is drawn, so the picture can't carry words. The PNG is a public file like any profile photo; the app then sets it as the photo."""
+person types is drawn, so the picture can't carry words. The PNG is private like any upload; the app then sets it as the photo. Unused ones are tidied (_tidy)."""
 import io, os, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
@@ -57,6 +57,21 @@ def draw(s: Spec) -> bytes:
     out = io.BytesIO(); im.save(out, "PNG", optimize=True); return out.getvalue()
 
 
+KEEP = 3   # made but not used: the newest few stay (a person may go back to one), older ones go
+
+
+def _tidy(db: Session, u: M.User, new: str):
+    """Avatars made earlier that are neither photo: only the newest KEEP stay, so pressing again and again leaves nothing behind."""
+    from sqlalchemy import select
+    used = {(x or "").split("/")[-1].split(".")[0] for x in (u.avatar_social, u.avatar_chat)}
+    old = db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == u.id, M.MediaFile.name == "avatar.png", M.MediaFile.id != new).order_by(M.MediaFile.at.desc())).all()
+    from .render import media_dir
+    for f in [f for f in old if f.id not in used][KEEP - 1:]:
+        db.delete(f)
+        try: os.remove(os.path.join(media_dir(), f"{f.id}.png"))
+        except OSError: pass
+
+
 @router.post("/me/avatar-maker")
 def make(s: Spec, u: M.User = Depends(write_limit("search")), db: Session = Depends(get_db)):
     from .realtime import feature
@@ -65,7 +80,8 @@ def make(s: Spec, u: M.User = Depends(write_limit("search")), db: Session = Depe
     from .render import media_dir
     mid = secrets.token_hex(12); path = os.path.join(media_dir(), f"{mid}.png")
     with open(path, "wb") as f: f.write(png)
-    db.add(M.MediaFile(id=mid, owner_id=u.id, mime="image/png", size=len(png), kind="image", public=True, scan_status="clean", name="avatar.png")); db.commit()
+    db.add(M.MediaFile(id=mid, owner_id=u.id, mime="image/png", size=len(png), kind="image", scan_status="clean", name="avatar.png"))   # private like any upload until it is the photo
+    _tidy(db, u, mid); db.commit()
     from . import storage; storage.commit(path, f"{mid}.png", "image/png")   # s3 mode: the row first, then the bucket
     return {"url": f"/media/{mid}.png"}
 

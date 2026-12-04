@@ -24,7 +24,7 @@ def test_off_then_on_and_rendered(client, admin, riya, tmp_path):
     u1 = login(client, "u1@demo.vibeloop.app")
     body = {"mediaUrl": mine(client, u1, data), "text": "", "layout": "stitch", "stitchSec": 2}
     set_features(client, admin, duets=True)
-    assert client.post(f"/posts/{orig['id']}/duet", headers=u1, json=body).status_code == 503          # stitch has its own switch, off
+    assert client.post(f"/posts/{orig['id']}/duet", headers=u1, json=body).status_code == 404          # stitch has its own switch, off
     set_features(client, admin, duets=True, stitch=True)
     client.put("/me/duet-settings", headers=riya, json={"allow": False})
     assert client.post(f"/posts/{orig['id']}/duet", headers=u1, json=body).status_code == 403          # the author doesn't allow it

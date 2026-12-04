@@ -28,7 +28,7 @@ def test_on_it_makes_my_own_picture(client, riya, monkeypatch):
     assert r.status_code == 200, r.text
     mid = r.json()["url"].split("/")[-1].split(".")[0]
     with SessionLocal() as db: f = db.get(M.MediaFile, mid); assert f.owner_id == "usr_riya" and f.mime == "image/png" and f.kind == "image"
-    assert client.get(r.json()["url"]).status_code == 200
+    assert client.get(r.json()["url"], headers=riya).status_code == 200
 
 
 def test_preview_saves_nothing(client, riya, monkeypatch):
@@ -37,3 +37,11 @@ def test_preview_saves_nothing(client, riya, monkeypatch):
     r = client.post("/me/avatar-maker/preview", headers=riya, json={"hair": "long"})
     assert r.status_code == 200 and r.json()["image"].startswith("data:image/png;base64,")
     with SessionLocal() as db: assert db.query(M.MediaFile).count() == n
+
+
+def test_unused_ones_are_tidied_and_the_file_is_private(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "avatarMaker", True)
+    urls = [client.post("/me/avatar-maker", headers=riya, json={"bg": i % 6}).json()["url"] for i in range(6)]
+    with SessionLocal() as db:
+        mine = db.query(M.MediaFile).filter(M.MediaFile.owner_id == "usr_riya", M.MediaFile.name == "avatar.png").all()
+        assert len(mine) == 3 and not any(f.public for f in mine) and urls[-1].split("/")[-1].split(".")[0] in {f.id for f in mine}
