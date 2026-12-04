@@ -14,6 +14,7 @@ import { decodeBase64, decodeUTF8, encodeBase64 } from 'tweetnacl-util';
 import { deriveKey } from './backup';
 import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
+import { Ev } from '../lib/motionEvent';
 import { CScreen, CHeader, CCard, CBtn, ct } from './ui';
 import { chat, useChat } from './useChat';
 import { feature, useConfig, useFeature } from '../lib/config';
@@ -154,19 +155,21 @@ function VaultPage({ navigation }: any) {
     </CScreen>);
   if (!v.open) return (
     <CScreen><CHeader title="Hidden Vault" />
-      <PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app. After 5 wrong PINs you wait, longer each time, up to an hour. A right PIN doesn't reset that; one wrong try is forgotten for every hour the app is running." onDone={p => { setErr('Checking…'); v.unlock(p).then(r => { if (r.text !== 'Checking…') setErr(r.text); }, () => setErr('Try again')); }} />
+      <Ev motionKey="hush.r72_hush_media_private_vault_relock_fade" kind="drop"><PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app. After 5 wrong PINs you wait, longer each time, up to an hour. A right PIN doesn't reset that; one wrong try is forgotten for every hour the app is running." onDone={p => { setErr('Checking…'); v.unlock(p).then(r => { if (r.text !== 'Checking…') setErr(r.text); }, () => setErr('Try again')); }} />
       {err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10, textAlign: 'center' }]}>{err}</Text> : null}
-      <Reset title="Forgot PIN? Reset vault" onError={setErr} />
+      <Reset title="Forgot PIN? Reset vault" onError={setErr} /></Ev>
     </CScreen>);
   const saved = v.open === 'decoy' ? decoyIds(v.own, v.old) : hiddenIds(v.own, v.old); const shows = inVault(v.own, v.old, convs);   // a room is here because of its group: move the group back, not the room
   const list = convs.filter(c => (v.open === 'decoy' ? shows.dec : shows.ids).includes(c.id));
   return (
     <CScreen>
       <CHeader title="Hidden Vault" sub={`${list.length} hidden chat${list.length === 1 ? '' : 's'}`} right={<CBtn small kind="ghost" title="Lock" onPress={() => { v.lock(); navigation.goBack(); }} />} />
+      <Ev motionKey="hush.r72_hush_media_private_vault_door_slide" kind="slide" trigger={v.open}>
       {list.map(c => (
           <CCard key={c.id} onLongPress={saved.includes(c.id) ? () => { v.unhide(c.id).catch(() => setErr('Couldn’t save. Nothing was changed.')); } : undefined} hint={saved.includes(c.id) ? 'Long-press to move back to your chats' : undefined} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3} numberOfLines={1}>{c.title}</Text><Text style={ct.small}>{saved.includes(c.id) ? 'Long-press to move back' : 'Room of a group in the vault'}</Text></View>
           </CCard>))}
+      </Ev>
       {tapOn ? <Text style={[ct.small, { marginVertical: 8 }]}>To hide the vault quickly, tap an empty spot three times.</Text> : null}
       {err ? <Text style={[ct.small, { color: CC.coral }]}>{err}</Text> : null}
       {!list.length ? <CCard style={{ alignItems: 'center', gap: 6 }}><ChatIcon name="ghost" size={34} color={CC.inkSoft} /><Text style={ct.h3}>Nothing here</Text>

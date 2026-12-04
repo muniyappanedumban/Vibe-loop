@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { Ev } from '../../lib/motionEvent';
 import { usePulled } from '../../lib/usePulled';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 7 (Hush): Chore Rotation · Watch Queue · Secret Santa · Lend Log · Habit Buddies · Trip Planner.
@@ -9,6 +10,7 @@ import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag } from '../../components/UI';
+import { Icon } from '../../components/Icon';
 import { call } from '../../lib/api';
 import { ago, DAY } from '../../lib/util';
 import { useConfig } from '../../lib/config';
@@ -143,7 +145,7 @@ function LendLogScreen({ route }: any) {
       <CollapsibleSection screen="LendLog" id="entries" index={0} title={$t("app.screens.extras.B7.entries", "Entries")}>{!d.entries.length ? <Empty text="Nothing lent or borrowed yet." /> : <Card>{d.entries.map(x => <View key={x.id} style={{ marginBottom: S.sm }}>
         <Row icon={x.returned ? 'check' : 'archive'} tint={x.overdue ? C.danger : x.returned ? C.inkSoft : C.violet} title={x.item}
           sub={`${x.iLent ? `Lent to ${x.borrower?.name}` : `Borrowed from ${x.lender?.name}`}${x.returned ? ' · returned' : x.dueAt ? ` · due ${day(x.dueAt)}` : ''}`}
-          right={x.overdue ? <Tag label={$t("app.screens.extras.B7.overdue", "OVERDUE")} color={C.danger} bg="#FDE8EA" /> : undefined} />
+          right={x.returned ? <Ev motionKey="hush.r72_hush_extras_lend_returned_tick" kind="pop" trigger={x.returned}><Icon name="check" size={18} color={C.violet} /></Ev> : x.overdue ? <Tag label={$t("app.screens.extras.B7.overdue", "OVERDUE")} color={C.danger} bg="#FDE8EA" /> : undefined} />
         {x.iLent ? <View style={{ flexDirection: 'row', gap: 8 }}>
           <Btn small kind="ghost" title={x.returned ? 'Not returned' : 'Got it back'} icon="check" disabled={busy} onPress={() => run('POST', `/addons/b7/lends/${x.id}/returned`, undefined, 'Updated')} />
           {!x.returned ? <Btn small kind="ghost" title={$t("app.screens.extras.B7.remind", "Remind")} icon="bell" disabled={busy} onPress={() => run('POST', `/addons/b7/lends/${x.id}/remind`, undefined, 'Reminder sent')} /> : null}

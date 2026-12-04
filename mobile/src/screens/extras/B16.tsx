@@ -1,5 +1,6 @@
 // Add-on batch 16 (Hush) — Recipe Swap Chat · Workout Log Pair · Packing Kits · Mood Weather · Question of the Night · Lost & Found Board.
 // Every screen lives inside a chat (route.params.convId), talks to /addons/b16/* and respects addons.hush.* switches (server returns 403 when off).
+import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useState } from 'react';
@@ -171,7 +172,7 @@ function PackingKitsScreen({ route }: any) {
       <Bar pct={p.total ? (100 * p.done) / p.total : 0} color={p.done === p.total && p.total ? GREEN : C.violet} />
       {p.items.map(i => <Pressable key={i.id} {...HOLDS} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done}
         onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { toggle: i.id })} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
-        <Text style={[T.body, { flex: 1, textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.done ? '✓' : '☐'} {i.text}</Text>
+        <Ev motionKey="hush.r72_hush_extras_pack_item_tick" kind="pop" trigger={i.done} style={{ flex: 1 }}><Text style={[T.body, { textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.done ? '✓' : '☐'} {i.text}</Text></Ev>
         {i.done && i.byUser ? <Text style={T.tiny}>{i.byUser.name}</Text> : null}
         <Pressable accessibilityRole="button" hitSlop={8} accessibilityLabel={`Remove ${i.text}`} disabled={busy} onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { remove: i.id })}><Text style={[T.small, { marginLeft: 10 }]}>✕</Text></Pressable>
       </Pressable>)}
