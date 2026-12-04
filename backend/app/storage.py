@@ -18,7 +18,7 @@ No AWS call is made unless MEDIA_BACKEND=s3. Settings are env (the bucket is inf
 MEDIA_PUBLIC_BASE (CloudFront) is NOT used yet: the provisioned bucket policy lets CloudFront read only public/*, and
 publishing public copies there (plus invalidation on takedown) is a follow-up. Runbook: docs/operations/MEDIA_STORAGE.md.
 """
-import json, logging, os, secrets, threading, time
+import json, logging, os, secrets, shutil, threading, time
 
 log = logging.getLogger("vibeloop.storage")
 
@@ -365,7 +365,10 @@ def join_parts(names: list[str], path: str) -> None:
     tmp = f"{path}.{secrets.token_hex(4)}"
     try:
         with open(tmp, "wb") as f:
-            for n in names: client().download_fileobj(_bucket(), _key(n), f)
+            for n in names:      # one after the other, appended: download_fileobj seeks to each part's own offset from the start and would write over the one before
+                body = client().get_object(Bucket=_bucket(), Key=_key(n))["Body"]
+                try: shutil.copyfileobj(body, f, 1 << 20)
+                finally: body.close()
         os.replace(tmp, path)
     finally: _quiet_remove(tmp)
 
