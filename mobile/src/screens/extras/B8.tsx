@@ -119,8 +119,8 @@ export function RemindThem() {
         {!d.inbox.length ? <Empty text="No reminders waiting for you." /> : null}
       </Card></CollapsibleSection>
       <CollapsibleSection screen="RemindThem" id="you-scheduled" index={1} title={$t("app.screens.extras.B8.you_scheduled", "You scheduled")}><Card>
-        {d.sent.map(r => <Row key={r.id} icon="clock" title={`${r.to?.name}: ${r.note}`} sub={`${when(r.dueAt)}${r.snoozes ? ` · snoozed ${r.snoozes}×` : ''}`}
-          right={r.status === 'pending' ? <Btn small kind="ghost" title={$t("app.screens.extras.B8.cancel", "Cancel")} onPress={() => act(r, 'cancel')} /> : <Tag label={r.status} />} />)}
+        {d.sent.map(r => <Ev key={r.id} motionKey="hush.r72_hush_messages_reminder_set_check" kind="pop"><Row icon="clock" title={`${r.to?.name}: ${r.note}`} sub={`${when(r.dueAt)}${r.snoozes ? ` · snoozed ${r.snoozes}×` : ''}`}
+          right={r.status === 'pending' ? <Btn small kind="ghost" title={$t("app.screens.extras.B8.cancel", "Cancel")} onPress={() => act(r, 'cancel')} /> : <Tag label={r.status} />} /></Ev>)}
         {!d.sent.length ? <Empty text="Nothing scheduled yet." /> : null}
       </Card></CollapsibleSection>
     </>}
