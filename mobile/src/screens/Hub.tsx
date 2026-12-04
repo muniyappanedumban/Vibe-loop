@@ -1,5 +1,5 @@
 import { FeeLine } from '../components/FeeLine';
-import { ProductHeart, ZoomablePicture, useReadProgress } from '../components/HubParts';
+import { ProductHeart, ProductSwatches, ZoomablePicture, useReadProgress } from '../components/HubParts';
 import { useSwitch } from '../lib/config';
 import { speakUp } from '../lib/speakUp';
 import { t as $t } from '../lib/config';
@@ -300,6 +300,7 @@ export function ProductView({ navigation, route }: any) {
       <Header title={p.title} sub={`by ${creator(p.creatorId).name}`} />
       <ZoomablePicture uri={p.mediaUrl ? mediaUri(p.mediaUrl) : null}><Media uri={mediaUri(p.mediaUrl)} hue={(p.title.length * 37) % 360} h={200} radius={18} /></ZoomablePicture>
       <ProductHeart id={p.id} />
+      <ProductSwatches id={p.id} mine={p.creatorId === useSession.getState().activeId} />
       <Swing motionKey="glow.shop_item" style={{ alignSelf: 'flex-start', marginTop: 12 }}><Text style={T.h1}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text></Swing>
       {p.compareAt && p.compareAt.display !== p.price.display ? <PriceChange motionKey="glow.price_change" oldText={p.compareAt.display} newText={p.price.display} style={T.body} /> : null}
       <Text style={{ marginTop: 6, lineHeight: 21 }}>{p.desc}</Text>

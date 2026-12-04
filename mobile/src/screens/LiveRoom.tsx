@@ -1,3 +1,4 @@
+import { useIsFocused } from '@react-navigation/native';
 import { useSwitch } from '../lib/config';
 // Glow Live (ENT-6, API in vibeloop1's #284): live now list, go live, watch, comments, end.
 // The API signs a short-lived room token for our self-hosted LiveKit-class media server; video uses the LiveKit JS
@@ -53,11 +54,12 @@ export function LiveRoom({ navigation, route }: any) {
   const over = useRef(false), host = useRef(false);
   // R72 slice 3, each OFF until the admin turns it on: liveSignalBars (the host's connection, from the live room itself, shown when weak)
   // and liveNewFollowers (the host sees how many people followed them since this live opened; a count only, no names).
-  const sigOn = useSwitch('liveSignalBars'), folOn = useSwitch('liveNewFollowers'); const [sig, setSig] = useState<string | null>(null); const [newFol, setNewFol] = useState(0);
+  const sigOn = useSwitch('liveSignalBars'), folOn = useSwitch('liveNewFollowers'); const [sig, setSig] = useState<string | null>(null); const [newFol, setNewFol] = useState(0); const baseFol = useRef<number | null>(null);
   const sigRef = useRef(sigOn); sigRef.current = sigOn;
-  useEffect(() => { if (!folOn || !mine || !online()) return; let base: number | null = null;
-    const look = () => call<any>('GET', '/users/me/posts').then(r => { const n = Number(r?.user?.followers ?? 0); if (base === null) base = n; else setNewFol(Math.max(0, n - base)); }).catch(() => {});
-    look(); const t = setInterval(look, 30000); return () => clearInterval(t); }, [folOn, mine]);
+  const seen = useIsFocused();
+  useEffect(() => { if (!folOn || !mine || !seen || !online()) return; let base: number | null = baseFol.current;
+    const look = () => call<{ followers: number }>('GET', '/me/followers-count').then(r => { const n = Number(r?.followers ?? 0); if (baseFol.current === null) baseFol.current = n; if (base === null) base = n; else setNewFol(Math.max(0, n - base)); }).catch(() => {});
+    look(); const t = setInterval(look, 30000); return () => clearInterval(t); }, [folOn, mine, seen]);   // only while this screen is in front
   useEffect(() => {
     let alive = true, again: any = null;
     const gone = (e: any) => { if (!alive || over.current) return; setErr(e?.status === 410 ? 'This live has ended.' : e?.message ?? 'Could not join'); try { roomRef.current?.disconnect(); } catch {} };

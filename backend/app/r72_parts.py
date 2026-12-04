@@ -15,6 +15,8 @@ PARTS: dict[str, list[str]] = {
     "blogReadProgress": [], "earnDonut": [], "earnPayoutCountdown": [], "insightsReachBars": [], "growthStreak": [],
     "lensTapFocus": [], "lensGrid": [], "liveSignalBars": [], "liveNewFollowers": [], "flopLessonFlip": [],
     "editorTimelinePinch": [], "editorClipDrag": [],
+    # round 2 (coordinator): server parts too
+    "photoTags": [], "reposts": [], "duckCurve": ["videoTimeline"], "productVariants": ["store"],
 }
 for _k, _d in PARTS.items():
     BASE["features"].setdefault(_k, False)
