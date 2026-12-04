@@ -176,7 +176,7 @@ def test_a_new_handle_does_not_make_a_second_reviewer(client):
     from app.rights import AssetRightsEvent, MediaAsset
     h = login(client, _set("u5", role="super_admin"))
     with SessionLocal() as db:
-        x = MediaAsset(type="sound", created_by="usr_admin", title="t", rights_holder="h", source="x", license_name="l", status="PENDING_REVIEW"); db.add(x); db.flush()
+        x = MediaAsset(type="sound", created_by="usr_admin", created_handle="@admin", title="t", rights_holder="h", source="x", license_name="l", status="PENDING_REVIEW"); db.add(x); db.flush()
         db.add(AssetRightsEvent(asset_id=x.id, action="create", by="@before", detail={})); db.add(M.HandleChange(user_id="u5", old="@before", new="@after")); db.commit(); i = x.id
     r = client.post(f"/admin/rights/assets/{i}/approve", headers=h, json={}); assert r.status_code == 403 and "Another" in r.text
 
