@@ -106,7 +106,8 @@ def test_a_real_backup_comes_back_with_the_script(db, tmp_path):
     e = create_engine(u.set(drivername=engine.url.drivername, database=name))
     with e.connect() as c: got = c.execute(text("select count(*), max(name) filter (where id = 'ar_real') from users")).one()
     e.dispose()
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as c: c.execute(text(f'DROP DATABASE "{name}"'))
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as c:      # cleanup only: a busy machine can take longer than the app's statement limit to drop a database
+        c.execute(text("SET statement_timeout = 0")); c.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
     assert tuple(got) == (rows, "Name ar_real")
 
 
