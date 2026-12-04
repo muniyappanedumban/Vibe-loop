@@ -179,6 +179,7 @@ SETTINGS = [
     _s("limits.chatExportMaxMsgs", "hush", "Chat export: newest messages included (at most 20000)", "int", 5000, True, "R96: was MAX_MSGS (the export keeps the newest ones)", min=100, max=20000),
     _s("limits.liveGuestsMax", "glow", "Guests on a live (at most 6)", "int", 3, True, "R96: was MAX_GUESTS", min=0, max=6),
     _s("limits.liveScheduledMax", "glow", "Upcoming scheduled lives per person", "int", 5, True, "R96: was MAX_PENDING", min=0, max=20),
+    _s("limits.translatePerDay", "global", "Chat and text translations per person per day", "int", 200, True, "Our own model; counts every translation", min=1, max=5000),
     _s("limits.speakupPerDay", "global", "Speak Up reports per person per day (urgent ones always go through)", "int", 20, True, "R96: was DAILY_CAP in code", min=1, max=200),
     _s("access.maintenance", "global", "Maintenance mode", "bool", False, True, "On: non-staff API calls get 503; the app shows the message."),
     _s("access.maintenanceMessage", "global", "Maintenance message", "str", "We're tuning things up — back soon.", maxLen=200),

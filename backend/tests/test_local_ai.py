@@ -46,3 +46,68 @@ def test_say_with_fake_piper(client, riya, monkeypatch, tmp_path):
         assert local_ai.sweep(db) == 2
         db.expire_all(); assert db.get(M.MediaFile, mid) is None
     assert client.get(u).status_code == 404
+
+
+# ---------- chat translation (owner, 4 Dec) ----------
+def _engine(monkeypatch, seen=None, status=200, boom=None):
+    import httpx
+    monkeypatch.setitem(BASE["features"], "translation", True); monkeypatch.setenv("LIBRETRANSLATE_URL", "http://lt:5000")
+    class R:
+        status_code = status
+        def raise_for_status(self):
+            if status >= 400: raise httpx.HTTPStatusError("x", request=None, response=None)
+        def json(self): return {"translatedText": "நன்றி", "detectedLanguage": {"language": "en"}}
+    def post(url, json, timeout):
+        if boom: raise boom
+        (seen if seen is not None else []).append(json); return R()
+    monkeypatch.setattr(local_ai.httpx, "post", post)
+
+def _msg(client, h, text="thank you"):
+    return client.post("/conv/cv_u1/messages", headers=h, json={"text": text}).json()["id"]
+
+def test_a_message_is_translated_and_nothing_kept(client, riya, monkeypatch):
+    seen = []; _engine(monkeypatch, seen); mid = _msg(client, riya)
+    r = client.post(f"/messages/{mid}/translate", headers=riya, json={"target": "ta"})
+    assert r.status_code == 200 and r.json()["text"] == "நன்றி" and r.json()["machine"] and r.headers["cache-control"] == "no-store" and seen[0]["q"] == "thank you"
+    assert client.post(f"/messages/{mid}/translate", headers=riya, json={"target": "sat"}).status_code == 200      # all 22 languages are asked for
+    assert client.post(f"/messages/{mid}/translate", headers=riya, json={"target": "fr"}).status_code == 422
+    from app import models as M
+    from app.db import SessionLocal
+    with SessionLocal() as db: assert not [x for x in db.query(M.KV) if "நன்றி" in str(x.value)]
+
+def test_never_locked_encrypted_or_view_once(client, riya, monkeypatch):
+    _engine(monkeypatch); mid = _msg(client, riya)
+    from app import models as M, private_chats as PCx
+    from app.db import SessionLocal
+    monkeypatch.setattr(PCx, "is_locked", lambda db, u, c: True)
+    assert client.post(f"/messages/{mid}/translate", headers=riya, json={"target": "hi"}).status_code == 403
+    assert client.put("/conv/cv_u1/translate", headers=riya, json={"auto": True, "target": "hi"}).status_code == 403
+    monkeypatch.setattr(PCx, "is_locked", lambda db, u, c: False)
+    for k in ({"enc": {"v": 1}}, {"kind": "viewonce"}):
+        with SessionLocal() as db: m = db.get(M.ChatMsg, mid); [setattr(m, a, v) for a, v in k.items()]; db.commit()
+        assert client.post(f"/messages/{mid}/translate", headers=riya, json={"target": "hi"}).status_code == 409
+        with SessionLocal() as db: m = db.get(M.ChatMsg, mid); m.enc, m.kind = None, "text"; db.commit()
+
+def test_honest_when_missing_slow_or_over_the_limit(client, riya, admin, monkeypatch):
+    import httpx
+    mid = _msg(client, riya); monkeypatch.setitem(BASE["features"], "translation", True); monkeypatch.delenv("LIBRETRANSLATE_URL", raising=False)
+    r = client.post(f"/messages/{mid}/translate", headers=riya, json={"target": "hi"}); assert r.status_code == 503 and "set up" in r.text
+    monkeypatch.setenv("LIBRETRANSLATE_URL", "https://translate.example.com"); assert local_ai.lt_url() is None      # not a machine of ours
+    _engine(monkeypatch, boom=httpx.ReadTimeout("slow"))
+    r = client.post(f"/messages/{mid}/translate", headers=riya, json={"target": "hi"}); assert r.status_code == 503 and "slow" in r.text and r.headers["retry-after"]
+    _engine(monkeypatch); from app.ratelimit import limiter
+    monkeypatch.setattr(limiter, "hit", lambda key, n, w: 60 if key.startswith("translate:day:") else None)
+    assert client.post(f"/messages/{mid}/translate", headers=riya, json={"target": "hi"}).status_code == 429
+
+def test_auto_is_my_own_choice_and_admin_sees_the_state(client, riya, admin, monkeypatch):
+    _engine(monkeypatch)
+    assert client.put("/conv/cv_u1/translate", headers=riya, json={"auto": True}).status_code == 400
+    assert client.put("/conv/cv_u1/translate", headers=riya, json={"auto": True, "target": "ml"}).json() == {"auto": True, "target": "ml"}
+    assert client.get("/conv/cv_u1/translate", headers=riya).json()["target"] == "ml"
+    assert client.put("/conv/cv_u1/translate", headers=riya, json={"auto": False}).json() == {"auto": False, "target": None}
+    s = client.get("/admin/translation", headers=admin).json(); assert s["on"] and s["engine"] and len(s["languages"]) == 23 and s["perDay"] == 200
+    assert client.get("/admin/translation", headers=riya).status_code == 403
+
+def test_chat_translation_is_off_by_default(client, riya):
+    mid = _msg(client, riya)
+    assert client.post(f"/messages/{mid}/translate", headers=riya, json={"target": "hi"}).status_code == 404 and client.get("/conv/cv_u1/translate", headers=riya).status_code == 404
