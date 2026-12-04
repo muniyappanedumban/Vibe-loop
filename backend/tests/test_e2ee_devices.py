@@ -52,3 +52,16 @@ def test_the_root_doesnt_move_when_it_is_signed_out(client, check):
         from app.session_end import end; end(db, "u1", ids); signed_out(db, "u1", ids); db.commit()
     assert send(client, a, 1, 1, 3) == 409                                 # dev-b2 is still waiting for a confirmation
     with SessionLocal() as db: assert db.get(M.KV, ("e2eeroot", "u1")).value["device"] == "dev-b"
+    with SessionLocal() as db:                                             # a week later the lost phone no longer holds the account back (no lock-out)
+        for x in db.query(M.AuthSession).filter_by(user_id="u1", device_id="dev-b"): x.revoked_at -= 8 * 86_400_000
+        db.commit()
+    assert send(client, a, 1, 1, 3) == 200
+
+
+def test_a_reinstalled_root_phone_starts_again(client, check):
+    """vibeloop7 FIX 2: the only phone gets a new key (reinstalled): the person is reachable again, and the new root is written down as a reset."""
+    a, b = phone(client, RIYA, "dev-a"), phone(client, U1, "dev-b"); put(client, a, 1); put(client, b, 2)
+    assert send(client, a, 1, 1, 2) == 200
+    put(client, b, 7)                                                          # same device, new key: the old confirmation of the root doesn't fit
+    assert send(client, a, 1, 1, 7) == 200
+    with SessionLocal() as db: v = db.get(M.KV, ("e2eeroot", "u1")).value; assert v["device"] == "dev-b" and v["pk"] == key(7) and v.get("rootReset")

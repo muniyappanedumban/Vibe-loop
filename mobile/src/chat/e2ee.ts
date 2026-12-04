@@ -15,8 +15,8 @@ const KEY = (id: string) => `vibeloop.e2ee.${id.replace(/[^\w.-]/g, '_')}`;
 const store = { get: async (k: string) => (Platform.OS === 'web' ? globalThis.localStorage?.getItem(k) ?? null : SecureStore.getItemAsync(k)), set: async (k: string, v: string) => (Platform.OS === 'web' ? globalThis.localStorage?.setItem(k, v) : SecureStore.setItemAsync(k, v)) };
 const dir = new Map<string, { keys: string[]; seal: string[]; at: number }>();   // seal: without phones that were signed out from another one (their earlier messages are still checked)
 let mine: nacl.BoxKeyPair | null = null;   // the ACTIVE account's: emptied before another one is active, or its messages would be sealed with this key
-let signer: nacl.SignKeyPair | null = null; let myDevice: string | null = null;   // R164 device check: this device's Ed25519 pair (kept beside the box key) and its id on the server
-onLeave(() => { mine = null; signer = null; myDevice = null; dir.clear(); });
+let signer: nacl.SignKeyPair | null = null; let myDevice: string | null = null; let signing: Promise<void> | null = null;   // R164 device check: this device's Ed25519 pair (kept beside the box key) and its id on the server
+onLeave(() => { mine = null; signer = null; myDevice = null; signing = null; dir.clear(); });
 const checkOn = () => useConfig.getState().cfg.features.e2eeDeviceCheck === true;   // ON only when the server says so: an older server sends no such key
 const still = (s: ReturnType<typeof scope>) => { if (!same(s)) throw new Error('You switched accounts'); };
 /** v1: one box to one device (legacy). v2: one box per recipient device key (peer's devices + the sender's own). */
@@ -38,7 +38,7 @@ export async function ensureKeys() {
   if (checkOn()) {      // R164: the signing pair lives in the same stored entry as the box pair, made once
     if (!j.ssk) { const sp = nacl.sign.keyPair(); j = { ...j, spk: encodeBase64(sp.publicKey), ssk: encodeBase64(sp.secretKey) }; await store.set(KEY(id), JSON.stringify(j)); if (!same(at)) return null; }
     signer = { publicKey: decodeBase64(j.spk), secretKey: decodeBase64(j.ssk) };
-    call<{ deviceId: string }>('PUT', '/keys/sign', { signKey: j.spk }).then(r => { if (same(at)) myDevice = r.deviceId; }).catch(() => {});
+    signing = call<{ deviceId: string }>('PUT', '/keys/sign', { signKey: j.spk }).then(r => { if (same(at)) myDevice = r.deviceId; }).catch(() => {});
   }
   mine = pair;
   publish(at, encodeBase64(pair.publicKey)).catch(() => {});
@@ -80,7 +80,7 @@ export async function encryptFor(userId: string, text: string): Promise<{ enc: E
   const me = useSession.getState().activeId;
   const known = await agreed(userId); const place = AGREED(userId); still(at);
   const peer = await deviceKeys(userId, true);
-  if (!peer.seal.length) throw new Error('They haven’t set up encryption yet');
+  if (!peer.seal.length) throw new Error(checkOn() ? 'Not sent: their device isn’t confirmed yet' : 'They haven’t set up encryption yet');   // never a plain copy instead
   const diff = pinDiff(known ?? [], peer.seal), changed = !known || diff.changed; still(at);
   if (changed && !(await asker.ask(KEY_CHANGED, 'Security code changed'))) throw new Error('Not sent. Their security code changed.');
   still(at); await store.set(place, JSON.stringify([...new Set([...(known ?? []), ...diff.fresh])]));
@@ -130,7 +130,7 @@ export async function myDevices(): Promise<MyDevice[]> {
 /** Confirm another device of mine after its owner saw the same code on both screens. Signed here; the server only checks the signature. */
 export async function confirmDevice(d: MyDevice): Promise<void> {
   const me = useSession.getState().activeId; const at = scope();
-  if (!signer || !myDevice) await ensureKeys(); still(at);
+  if (!signer || !myDevice) { await ensureKeys(); await signing; } still(at);
   if (!me || !signer || !myDevice) throw new Error('This device can’t confirm others yet. Try again in a moment.');
   const sig = nacl.sign.detached(decodeUTF8(`vibeloop-vouch:v1:${me}:${d.deviceId}:${d.publicKey}`), signer.secretKey);
   await call('POST', `/keys/${encodeURIComponent(d.deviceId)}/vouch`, { by: myDevice, sig: encodeBase64(sig) }); dir.clear();

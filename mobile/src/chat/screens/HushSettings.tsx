@@ -500,11 +500,13 @@ function PausePings() {
 
 /** R163 (features.photoExcept, OFF): friends who never see the Hush photo, whatever the choice above says. A list already set can always be emptied. */
 function PhotoExcept({ hidden, onChange }: { hidden: string[]; onChange: (ids: string[]) => void }) {
-  const on = useConfig(x => (x.cfg.features as any).photoExcept === true); const friends = useChat(x => x.friends);
+  const on = useConfig(x => (x.cfg.features as any).photoExcept === true); const all = useChat(x => x.friends); const [q, setQ] = useState('');
+  const friends = q.trim() ? all.filter(f => `${f.name} ${f.handle}`.toLowerCase().includes(q.trim().toLowerCase())) : all;
   if (!on && !hidden.length) return null;
   const flip = (id: string) => onChange(hidden.includes(id) ? hidden.filter(x => x !== id) : [...hidden, id]);
   return (<>
     <Text style={[ct.small, { fontWeight: '700', color: CC.ink, marginTop: 8 }]}>{$t("app.chat.screens.HushSettings.hide_photo_from", "Hide my photo from")}</Text>
+    {on && all.length > 12 ? <CInput placeholder={$t("app.chat.screens.HushSettings.find_a_friend", "Find a friend")} value={q} onChangeText={setQ} /> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
       {(on ? friends : friends.filter(f => hidden.includes(f.id))).slice(0, 60).map(f => <CChip key={f.id} icon={hidden.includes(f.id) ? 'check' : 'user'} label={f.name} active={hidden.includes(f.id)} onPress={() => flip(f.id)} />)}
       {!on ? <CChip icon="close" label={$t("app.chat.screens.HushSettings.clear_list", "Clear the list")} onPress={() => onChange([])} /> : null}

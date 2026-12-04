@@ -27,7 +27,12 @@ def test_asked_after_the_password(client, on, monkeypatch):
     h = login(client, EMAIL)
     assert client.put("/me/two-step-pin", headers=h, json={"pin": "482913", "password": "wrong"}).status_code == 403
     for weak in ("111111", "123456", "654321"): assert client.put("/me/two-step-pin", headers=h, json={"pin": weak, "password": seed.DEMO_PASSWORD}).status_code == 400
-    assert client.put("/me/two-step-pin", headers=h, json={"pin": "482913", "password": seed.DEMO_PASSWORD}).json()["on"] is True
+    got = client.put("/me/two-step-pin", headers=h, json={"pin": "482913", "password": seed.DEMO_PASSWORD}).json(); assert got["on"] is True and len(got["recoveryCodes"]) >= 5
+    from app import models as M
+    from app.db import SessionLocal
+    from app.security import verify_password
+    with SessionLocal() as db: assert not verify_password("482913", db.get(M.User, "u1").settings["totpPin"])      # the stored hash is over a keyed MAC, never the bare six digits
+    rec = client.post("/auth/mfa/verify", json={"ticket": sign_in(client)["mfaTicket"], "code": got["recoveryCodes"][0]}); assert rec.status_code == 200      # a forgotten PIN: a recovery code gets in
     assert "totpPin" not in str(client.get("/me", headers=h).json())                                   # never echoed
     r = sign_in(client); assert r.get("mfaRequired") and r["method"] == "pin" and "token" not in r
     assert client.post("/auth/mfa/verify", json={"ticket": r["mfaTicket"], "code": "000000"}).status_code == 400
@@ -45,7 +50,7 @@ def test_never_instead_of_an_authenticator_or_for_staff(client, on):
     from app.security import hash_password
     from app.perms import STAFF_ROLES
     with SessionLocal() as db:
-        x = db.get(M.User, "u1"); x.settings = {**(x.settings or {}), "totpPin": hash_password("482913")}; x.totp_secret = None; db.commit()
+        x = db.get(M.User, "u1"); x.settings = {**(x.settings or {}), "totpPin": hash_password(RS._peppered("482913"))}; x.totp_secret = None; db.commit()
         assert RS.pin_ok(db, x, "482913") and RS.check_second_factor(db, x, "482913") is None       # sign-in only: check_second_factor (step-up, resets) never takes it
         x.role = sorted(STAFF_ROLES)[0]; assert not RS.pin_ok(db, x, "482913")
         x.role = "user"; x.totp_secret = "x"; assert not RS.pin_ok(db, x, "482913"); db.rollback()
@@ -57,7 +62,7 @@ def test_a_pin_never_replaces_the_email_proof_on_a_new_phone(client, on):
     from app.db import SessionLocal
     from app.security import hash_password
     with SessionLocal() as db:
-        x = db.get(M.User, "u1"); x.settings = {**(x.settings or {}), "totpPin": hash_password("482913")}; x.totp_secret = None; db.commit()
+        x = db.get(M.User, "u1"); x.settings = {**(x.settings or {}), "totpPin": hash_password(RS._peppered("482913"))}; x.totp_secret = None; db.commit()
         assert RS.mfa_on(db, x) and not RS.authenticator_on(db, x)
     import app.phone_accounts as PA, inspect
     src = inspect.getsource(PA); assert "RS.mfa_on(" not in src and "import mfa_on" not in src

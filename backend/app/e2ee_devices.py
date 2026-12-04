@@ -75,15 +75,39 @@ def trusted(db: Session, uids) -> dict[str, set[str]]:
                 d = _bare(k.device_id); v = vouches.get(f"{uid}:{d}")
                 if d not in ok and v and v.get("by") in ok and v.get("pk") == k.public_key and valid(signs.get(f"{uid}:{v['by']}"), uid, d, k.public_key, v.get("sig", "")):
                     ok.add(d); grew = True
-        out[uid] = {k.device_id for k in ks if not k.device_id.startswith(OUT) and k.device_id in ok}
+        live = [k for k in ks if not k.device_id.startswith(OUT)]
+        if live and not any(k.device_id in ok for k in live):      # nobody of theirs is confirmed: without a way back nobody could ever be again
+            again = next((k for k in live if k.device_id == rt["device"]), None)      # the root phone itself, reinstalled (same device, new key): it starts again
+            if again is None and _out_for(db, uid, rt["device"]) > RESET_AFTER: again = live[-1]      # the root phone signed out a week ago or more (lost, replaced): the newest one
+            if again is not None: ok = {again.device_id}           # as trust on first use did: peers' phones ask "security code changed"; keep_root writes it down as a reset
+        out[uid] = {k.device_id for k in live if k.device_id in ok}
     return out
+
+
+RESET_AFTER = 7 * 86_400_000      # a root phone signed out this long ago no longer holds the others back (vibeloop7 point 4 against a lock-out)
+
+def _out_for(db: Session, uid: str, device: str) -> int:
+    """How long ago this device's last sign-in ended; 0 while one is open or none ended."""
+    S = M.AuthSession
+    if db.scalar(select(S.id).where(S.user_id == uid, S.device_id == device, S.revoked_at.is_(None)).limit(1)): return 0
+    from sqlalchemy import func
+    at = db.scalar(select(func.max(S.revoked_at)).where(S.user_id == uid, S.device_id == device))
+    return M.now_ms() - at if at else 0
 
 
 def keep_root(db: Session, uid: str) -> None:
     """Written once, in the publishing request (never in a read): from then on the root doesn't move when that device is signed out."""
-    if not on(db) or db.get(M.KV, (ROOT, uid)): return
-    k = db.scalar(select(M.DeviceKey).where(M.DeviceKey.user_id == uid).order_by(M.DeviceKey.at, M.DeviceKey.device_id).limit(1))
-    if k: db.add(M.KV(ns=ROOT, key=uid, value={"device": _bare(k.device_id), "pk": k.public_key, "at": M.now_ms()}))
+    if not on(db): return
+    r = db.get(M.KV, (ROOT, uid))
+    if r is None:
+        k = db.scalar(select(M.DeviceKey).where(M.DeviceKey.user_id == uid).order_by(M.DeviceKey.at, M.DeviceKey.device_id).limit(1))
+        if k: db.add(M.KV(ns=ROOT, key=uid, value={"device": _bare(k.device_id), "pk": k.public_key, "at": M.now_ms()}))
+        return
+    db.flush(); t = trusted(db, {uid}).get(uid, set()); v = r.value or {}
+    cur = db.get(M.DeviceKey, (uid, v.get("device") or ""))
+    if t and not (cur and cur.device_id in t and cur.public_key == v.get("pk")):      # the root started again (reinstalled or replaced): written down, with the time, so it can be seen
+        d = sorted(t)[0]; k = db.get(M.DeviceKey, (uid, d))
+        if k: r.value = {"device": d, "pk": k.public_key, "at": M.now_ms(), "rootReset": M.now_ms(), "was": v.get("device")}
 
 
 def trusted_keys(db: Session, uids) -> dict[str, set[str]]:
