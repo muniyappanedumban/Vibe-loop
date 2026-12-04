@@ -2,7 +2,7 @@
 from types import SimpleNamespace as N
 import pytest
 from fastapi import HTTPException
-from app import models as M, routes_groups as RG, routes_qr as RQ, lead_billing as LB, user_app, v2common, realtime, security
+from app import models as M, routes_groups as RG, routes_qr as RQ, lead_billing as LB, user_app, v2common, realtime, security, join_alerts
 
 IN, OUT, ADM = "u_in", "u_out", "u_adm"
 class DB:
@@ -26,7 +26,7 @@ def quiet(monkeypatch):
     for mod, name, f in [(v2common, "blocked_between", lambda *a: False), (user_app, "setting", lambda *a: 100), (RG, "add_message", lambda *a: None), (RG, "changed", lambda *a: None),
                          (RG, "publish_msg", lambda *a: None), (RG, "out", lambda db, c, u: {"members": c.members}), (RG, "get_conv", lambda db, cid, u: db.c[cid]), (realtime, "publish", lambda *a: None),
                          (RG, "can_message", lambda *a: None), (RG, "prof", lambda t: {"who_can_message": "everyone"}), (RG, "are_friends", lambda *a: True), (RG, "user_json", lambda t: {"id": t.id}),
-                         (RQ, "_on", lambda *a: None), (RQ, "_count_use", lambda *a: COUNTED.append(1)), (RQ, "audit", lambda *a: None), (LB, "settings", lambda db: {"joinCaps": {"group": 100}})]:
+                         (RQ, "_on", lambda *a: None), (RQ, "_count_use", lambda *a: COUNTED.append(1)), (RQ, "audit", lambda *a: None), (LB, "settings", lambda db: {"joinCaps": {"group": 100}}), (join_alerts, "came", lambda *a: None)]:      # its own tests (test_join_alerts); this stand-in database has no config
         monkeypatch.setattr(mod, name, f)
     COUNTED.clear()
 COUNTED = []
