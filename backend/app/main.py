@@ -150,6 +150,7 @@ async def _twice(req, exc):
     return _J({"detail": "That was sent twice at once. Please check it and try again if needed."}, status_code=409)
 from .route_path import route_path  # noqa: E402
 from .biz_access import BusinessAccessMiddleware  # noqa: E402
+from .moji_text import TagClean; app.add_middleware(TagClean)   # vibeloop2 MED: stray invisible tag letters removed from JSON bodies before any route or word filter (inside the body cap)
 app.add_middleware(BusinessAccessMiddleware)  # Vibe Reach §03: team roles on every /business/* request
 from .flags_enforce import FeatureGateMiddleware
 app.add_middleware(FeatureGateMiddleware)  # Switchboard v2: admin kill switches for newer modules

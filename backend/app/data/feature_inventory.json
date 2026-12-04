@@ -2178,6 +2178,12 @@
   "category": "core",
   "place": "Explore"
  },
+ "emojiKeyboard": {
+  "name": "Emoji keyboard",
+  "purpose": "Our drawn emojis in chat, comments and posts",
+  "category": "social",
+  "place": "Messages"
+ },
  "mojiFavs": {
   "name": "Favourite BubbleMojis",
   "purpose": "Kept on the phone",
