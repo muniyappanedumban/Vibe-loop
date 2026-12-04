@@ -1,0 +1,69 @@
+// Photos and videos encrypted on the phone (features.e2eeMedia, OFF): the pure parts, tested in test/sealMedia.test.ts.
+// The file is cleaned (no place or camera details), sealed with its own random key (NaCl secretbox), and the server keeps only
+// MAGIC + nonce + sealed bytes. Its key travels inside the end-to-end encrypted message (e2ee.ts), so only the chat's phones can open it.
+import nacl from 'tweetnacl';
+
+export const MAGIC = new TextEncoder().encode('VLENC1\n');      // routes_uploads.SEALED_MAGIC
+export type SealedFile = { url: string; key: string; mime: string; name: string; size: number; w?: number; h?: number; dur?: number };
+export type SealedMedia = { vlm: 1; text: string; files: SealedFile[] };
+const TAG = '\u0001vlm:';
+
+export const SEALABLE = ['image/jpeg', 'image/png', 'video/mp4', 'video/quicktime'];
+export const packMedia = (text: string, files: SealedFile[]): string => TAG + JSON.stringify({ vlm: 1, text, files } satisfies SealedMedia);
+/** null: an ordinary message. A broken or foreign payload is null too: never half shown. */
+export function parseMedia(plain?: string | null): SealedMedia | null {
+  if (!plain || !plain.startsWith(TAG)) return null;
+  try {
+    const j = JSON.parse(plain.slice(TAG.length));
+    if (j?.vlm !== 1 || typeof j.text !== 'string' || !Array.isArray(j.files) || !j.files.length || j.files.length > 10) return null;
+    const ok = j.files.every((f: any) => typeof f?.url === 'string' && /^\/media\/[\w-]+\.vlenc$/.test(f.url) && typeof f.key === 'string' && f.key.length === 44
+      && typeof f.mime === 'string' && /^(image|video)\//.test(f.mime) && typeof f.name === 'string');
+    return ok ? j as SealedMedia : null;
+  } catch { return null; }
+}
+
+/** Seal: MAGIC | 24-byte nonce | secretbox. */
+export function seal(bytes: Uint8Array, key: Uint8Array): Uint8Array {
+  const nonce = nacl.randomBytes(nacl.secretbox.nonceLength); const box = nacl.secretbox(bytes, nonce, key);
+  const out = new Uint8Array(MAGIC.length + nonce.length + box.length); out.set(MAGIC); out.set(nonce, MAGIC.length); out.set(box, MAGIC.length + nonce.length); return out;
+}
+/** null: not ours, or changed on the way (the MAC fails). */
+export function unseal(data: Uint8Array, key: Uint8Array): Uint8Array | null {
+  if (data.length < MAGIC.length + 24 + 16 || MAGIC.some((b, i) => data[i] !== b)) return null;
+  const n = MAGIC.length; return nacl.secretbox.open(data.subarray(n + 24), data.subarray(n, n + 24), key);
+}
+
+/** The server can no longer clean an encrypted file, so the phone does it first: JPEG APP1 (EXIF, GPS, XMP) and APP13 (IPTC);
+ *  PNG text and eXIf chunks; MP4/MOV place atoms ((c)xyz, loci): their place blanked with zeros (the atom names stay), sizes unchanged.
+ *  Only these types may be sealed (SEALABLE): a HEIC or WebP photo would keep its place, so it is refused before sealing. */
+export function cleanMeta(b: Uint8Array, mime: string): Uint8Array {
+  if (mime === 'image/jpeg' && b[0] === 0xff && b[1] === 0xd8) {
+    const parts: Uint8Array[] = [b.subarray(0, 2)]; let i = 2;
+    while (i + 4 <= b.length && b[i] === 0xff) {
+      const m = b[i + 1]; if (m === 0xda) break;      // start of scan: the picture itself follows
+      const len = (b[i + 2] << 8) | b[i + 3]; const end = i + 2 + len; if (len < 2 || end > b.length) return b;
+      if (m !== 0xe1 && m !== 0xed) parts.push(b.subarray(i, end)); i = end;
+    }
+    parts.push(b.subarray(i)); return join(parts);
+  }
+  if (mime === 'image/png' && b[0] === 0x89 && b[1] === 0x50) {
+    const parts: Uint8Array[] = [b.subarray(0, 8)]; let i = 8; const drop = new Set(['tEXt', 'iTXt', 'zTXt', 'eXIf', 'tIME']);
+    while (i + 12 <= b.length) {
+      const len = ((b[i] << 24) >>> 0) + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3]; const type = String.fromCharCode(...b.subarray(i + 4, i + 8)); const end = i + 12 + len;
+      if (end > b.length) return b;
+      if (!drop.has(type)) parts.push(b.subarray(i, end)); i = end;
+    }
+    return join(parts);
+  }
+  if (mime.startsWith('video/')) {
+    const out = b.slice(); const names = [[0xa9, 0x78, 0x79, 0x7a], [0x6c, 0x6f, 0x63, 0x69]];      // (c)xyz, loci
+    for (let i = 4; i + 4 <= out.length; i++) {
+      if (!names.some(n => out[i] === n[0] && out[i + 1] === n[1] && out[i + 2] === n[2] && out[i + 3] === n[3])) continue;
+      const size = ((out[i - 4] << 24) >>> 0) + (out[i - 3] << 16) + (out[i - 2] << 8) + out[i - 1];
+      if (size >= 8 && i - 4 + size <= out.length) out.fill(0, i + 4, i - 4 + size);
+    }
+    return out;
+  }
+  return b;
+}
+const join = (p: Uint8Array[]) => { const o = new Uint8Array(p.reduce((n, x) => n + x.length, 0)); let k = 0; for (const x of p) { o.set(x, k); k += x.length; } return o; };

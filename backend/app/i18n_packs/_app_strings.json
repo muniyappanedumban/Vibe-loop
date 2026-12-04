@@ -305,6 +305,7 @@
  "app.chat.screens.Chats.remind_me_about_this": "Remind me about this",
  "app.chat.screens.Chats.reply": "Reply",
  "app.chat.screens.Chats.report": "Report",
+ "app.chat.screens.Chats.report_sealed_media": "Its encrypted photos or videos are opened on this phone and a copy goes with the report.",
  "app.chat.screens.Chats.report_this_message": "Report this message",
  "app.chat.screens.Chats.request_gate": "Request Gate",
  "app.chat.screens.Chats.retry": "Retry",

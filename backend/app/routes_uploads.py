@@ -41,10 +41,13 @@ ALLOWED = {
     "xlsx": ("file", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "zip"),
     "pptx": ("file", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "zip"),
     "txt": ("file", "text/plain", "text"),
+    "vlenc": ("sealed", "application/octet-stream", "sealed"),      # a chat photo/video encrypted on the phone (features.e2eeMedia): the server never sees inside
 }
+SEALED_MAGIC = b"VLENC1\n"
 EXEC_MAGIC = (b"MZ", b"\x7fELF", b"#!", b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\x00asm")
 
 def family(head: bytes) -> str | None:
+    if head.startswith(SEALED_MAGIC): return "sealed"      # before the rest: what follows is random-looking bytes
     if any(head.startswith(m) for m in EXEC_MAGIC): return "exec"
     if head.startswith(b"\xff\xd8\xff"): return "jpeg"
     if head.startswith(b"\x89PNG\r\n\x1a\n"): return "png"
@@ -139,6 +142,9 @@ def start(b: UploadIn, u: M.User = Depends(write_limit("upload_init")), db: Sess
     ext = ext_of(b.filename)
     if ext not in ALLOWED: raise HTTPException(415, "This file type isn't allowed")
     kind, mime, _ = ALLOWED[ext]
+    if kind == "sealed":
+        from .realtime import feature
+        if not feature(db, u, "e2eeMedia"): raise HTTPException(403, "Encrypted photos and videos are turned off")
     if b.videoType: type_check(db, u, b.videoType, b.durationSec if kind == "video" else None)
     name = os.path.basename(b.filename.replace("\\", "/"))[:200]
     s = M.UploadSession(owner_id=u.id, filename=name, ext=ext, mime=mime, kind=kind, size=b.size, sha256=(b.sha256 or "").lower() or None, duration_sec=b.durationSec)

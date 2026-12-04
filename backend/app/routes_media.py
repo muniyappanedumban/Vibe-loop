@@ -246,6 +246,9 @@ def serve(name: str, w: int | None = Query(default=None, ge=1, le=10000), exp: i
     path = os.path.join(MEDIA_DIR, f"{mid}.{ext}")
     on_disk = os.path.isfile(path)   # s3 mode: only files not yet copied to the bucket (or MEDIA_KEEP_LOCAL=1) are still here
     if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not (on_disk or storage.is_s3()): raise HTTPException(404, "Not found")
+    if m.kind == "sealed":      # an encrypted chat file opens only for its sender and the chat it was sent into through sealed_files, whatever else it was attached to
+        from .routes_chat import sealed_reader
+        if not sealed_reader(db, m, _viewer_id(db, authorization)): raise HTTPException(404, "Not found")
     private = m.view_once or not m.public or is_paid(db, m.id)   # R114 port: a sold file too. whatever wasn't published: sent in a chat or not (a draft, a proof, evidence, a paid file)
     narrow = False
     if not private:      # piece two: published, but for whom? Only `everyone` opens for anybody; else the content's own rule for this viewer, now
