@@ -106,3 +106,22 @@ def test_catalogue_cart_and_order_in_chat(client, admin, riya, monkeypatch):
     assert any((m.get("ref") or {}).get("order", {}).get("total") == 179800 for m in got)
     assert client.post(f"/conv/{o['convId']}/catalogue-card", headers=riya, json={"productId": pid}).json()["ref"]["catalogue"]["id"] == pid
     assert client.post(f"/conv/{o['convId']}/catalogue-card", headers=u1, json={"productId": pid}).status_code == 403
+
+
+def test_a_shop_asks_for_payment_in_the_chat(client, admin, riya, monkeypatch):
+    from tests.test_earn import fake_provider, pay  # noqa: F401
+    from app.providers import razorpay
+    monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/" + k["order_id"]})
+    ads_on(client, admin); business(client, admin, riya); client.post("/admin/commission/defaults", headers=admin)
+    u1 = login(client, "u1@demo.vibeloop.app"); cid = chat("u1", "usr_riya")
+    assert client.post(f"/conv/{cid}/pay-request", headers=riya, json={"amount": 49900}).status_code == 404          # OFF
+    parts(monkeypatch, "bizPay", "bizCatalog")
+    assert client.post(f"/conv/{cid}/pay-request", headers=u1, json={"amount": 49900}).status_code == 403           # not a business
+    rid = client.post(f"/conv/{cid}/pay-request", headers=riya, json={"amount": 49900, "note": "2 chappals"}).json()["ref"]["payRequest"]["id"]
+    assert client.post(f"/pay-requests/{rid}/pay", headers=riya).status_code == 404                                    # only the customer pays
+    o = client.post(f"/pay-requests/{rid}/pay", headers=u1).json(); assert o["orderId"]
+    pay(o["orderId"]); pay(o["orderId"])
+    with SessionLocal() as db:
+        assert db.get(M.KV, ("bizpay", rid)).value["status"] == "paid" and db.get(M.Order, o["orderId"]).status == "paid"
+        assert len([m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == cid)) if (m.meta or {}).get("auto") == "paid"]) == 1
+    assert client.post(f"/pay-requests/{rid}/pay", headers=u1).status_code == 409

@@ -17,7 +17,7 @@ from .security import current_user
 
 router = APIRouter()
 
-LABEL = {"subscription": "Backstage Pass", "membership": "Membership", "product": "Kiosk purchase", "tip": "Props (tip)", "gift": "Gift",
+LABEL = {"shop": "Shop order", "subscription": "Backstage Pass", "membership": "Membership", "product": "Kiosk purchase", "tip": "Props (tip)", "gift": "Gift",
          "ad_topup": "Ad wallet top-up", "coaching": "Coaching session", "service": "VibeLoop services"}
 # Where the person starts again after a failed / expired payment (app route names; the web portal maps ad_topup itself).
 RESTART = {"subscription": "Money", "membership": "Money", "product": "Money", "tip": "Money", "gift": "Money", "ad_topup": "BusinessBilling", "coaching": "CreatorProfile", "service": "Money"}

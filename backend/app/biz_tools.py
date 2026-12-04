@@ -280,3 +280,48 @@ def card(cid: str, b: CardIn, u: M.User = Depends(current_user), db: Session = D
     _need(db, u, "bizCatalog"); c = get_conv(db, cid, u); p = db.get(M.Product, b.productId)
     if not p or p.creator_id != u.id or not p.active: raise HTTPException(404, "Item not found")
     return send_into(db, c, MsgIn(text=f"{p.title} · ₹{p.price / 100:,.2f}"), u, ref={"catalogue": _item(p) | {"shop": u.id}})
+
+
+# ---------- paying a shop in the chat (row 6), through the existing gateways: UPI and every other way the gateway offers. features.bizPay OFF ----------
+# A business asks for the amount of an order in the chat; the customer pays the business like any sale in the store (the business is paid out as
+# a creator is, after the platform fee). Not person-to-person money: nobody sends money to a friend here. Nothing moves while money is off.
+BASE["features"].setdefault("bizPay", False); META["bizPay"] = ("money", "vibeloop3", "money", ["money", "bizCatalog"])
+
+class AskPayIn(BaseModel): amount: int = Field(ge=100, le=10_000_000); note: str = Field(default="", max_length=200)
+
+@router.post("/conv/{cid}/pay-request")
+def ask_pay(cid: str, b: AskPayIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    import secrets
+    from .routes_chat import MsgIn, get_conv, send_into
+    from .routes_meetings import check_words
+    _need(db, u, "bizPay"); c = get_conv(db, cid, u)
+    if c.group or len(c.members) != 2: raise HTTPException(400, "Only in a chat with one customer")
+    if b.note: check_words(b.note)
+    buyer = next(i for i in c.members if i != u.id); rid = "bpr_" + secrets.token_hex(6)
+    db.add(M.KV(ns="bizpay", key=rid, value={"conv": cid, "biz": u.id, "buyer": buyer, "amount": b.amount, "note": b.note.strip(), "status": "open", "orderId": None, "at": M.now_ms()}))
+    return send_into(db, c, MsgIn(text=f"Payment requested: ₹{b.amount / 100:,.2f}" + (f" · {b.note.strip()}" if b.note.strip() else "")), u, ref={"payRequest": {"id": rid, "amount": b.amount, "currency": "INR"}})
+
+@router.post("/pay-requests/{rid}/pay")
+def pay(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_money import create_order, gate
+    r = db.get(M.KV, ("bizpay", rid), with_for_update=True, populate_existing=True); v = (r.value if r else None) or {}
+    if not v or v["buyer"] != u.id: raise HTTPException(404, "Payment request not found")
+    if not _on(db, u, "bizPay"): raise HTTPException(404, "Not available")
+    gate(db, u, "money")
+    if v["status"] == "paid": raise HTTPException(409, "Already paid")
+    biz = db.get(M.User, v["biz"])
+    if not biz or biz.suspended or not is_business(db, biz.id): raise HTTPException(409, "This shop can't take payments now")
+    from .v2common import blocked_between
+    if blocked_between(db, u.id, biz.id): raise HTTPException(404, "Payment request not found")
+    def link(o): r.value = {**v, "orderId": o.id}
+    return create_order(db, u, kind="shop", ref_id=rid, creator_id=biz.id, amount=v["amount"], currency="INR", provider=None, description=f"Order with {biz.name or biz.handle}"[:120], note=rid, on_created=link)
+
+def on_shop_paid(db: Session, o: M.Order) -> None:
+    """From mark_paid, once per order: the request is paid and both are told in their chat."""
+    r = db.get(M.KV, ("bizpay", o.ref_id), with_for_update=True, populate_existing=True)
+    if not r or r.value.get("status") == "paid": return
+    r.value = {**r.value, "status": "paid", "orderId": o.id, "paidAt": M.now_ms()}
+    c = db.get(M.Conv, r.value["conv"]); biz = db.get(M.User, r.value["biz"])
+    if c and biz:
+        from .routes_chat import add_message
+        add_message(db, c, biz, "text", f"Paid: ₹{o.amount / 100:,.2f}. Thank you!", meta={"auto": "paid"}, ref={"payRequest": {"id": o.ref_id, "amount": o.amount, "currency": "INR", "status": "paid"}})
