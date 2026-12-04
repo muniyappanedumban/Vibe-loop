@@ -5,8 +5,10 @@ Why signatures: the server must not be the one deciding which keys may read a ch
 publishes an Ed25519 signing key, and a trusted device signs the new device's box key ("vouch") after its owner compared the safety code
 on both screens. The server keeps the statement and checks the signature; it can refuse, never invent.
 
-Trusted devices of a person: their oldest published box key (the first device), and every device whose current box key carries a valid
-vouch from a trusted device. A vouch names the box key it was made for: a replaced key needs a new one. While the switch is on:
+Trusted devices of a person: the root (their first device, written down once in kv e2eeroot when a key or signing key is first published
+while on; until then their oldest key, signed out ones included) and every live device whose current box key carries a valid vouch along a
+chain from the root. A signed-out device stays in the chain (its statements were checked when made) but reads nothing; the next device
+never becomes the root by itself (vibeloop7). A vouch names the box key it was made for: a replaced key needs a new one. While the switch is on:
   - e2ee_ready.ready() counts only trusted devices (a new, unconfirmed phone simply can't read yet, and doesn't make the chat unready);
   - e2ee_ready.check() refuses a message with a box for an untrusted key (nothing is sealed to it, whatever an app sends).
 Switched off: as before. Statements stay; they are only read while it is on.
@@ -26,7 +28,9 @@ from .security import audit, current_sid, current_user
 
 BASE["features"].setdefault("e2eeDeviceCheck", False); META["e2eeDeviceCheck"] = ("hush", "vibeloop2", "normal", ["e2ee"])
 router = APIRouter(tags=["e2ee"])
-SIGN, VOUCH = "e2eesign", "e2eevouch"
+SIGN, VOUCH, ROOT = "e2eesign", "e2eevouch", "e2eeroot"
+OUT = "out-"
+def _bare(d: str) -> str: return d[len(OUT):] if d.startswith(OUT) else d      # a signed-out device keeps its key under "out-<id>"; its statements stay under <id>
 
 
 def msg(uid: str, device: str, box_key: str) -> bytes: return f"vibeloop-vouch:v1:{uid}:{device}:{box_key}".encode()
@@ -61,18 +65,25 @@ def trusted(db: Session, uids) -> dict[str, set[str]]:
     like = lambda ns: select(M.KV).where(M.KV.ns == ns, M.KV.key.in_([f"{k.user_id}:{k.device_id}" for ks in keys.values() for k in ks] or [""]))  # noqa: E731
     signs = {r.key: (r.value or {}).get("sign") for r in db.scalars(like(SIGN))}; vouches = {r.key: r.value or {} for r in db.scalars(like(VOUCH))}
     out: dict[str, set[str]] = {}
+    roots = {r.key: (r.value or {}) for r in db.scalars(select(M.KV).where(M.KV.ns == ROOT, M.KV.key.in_(list(keys) or [""])))}
     for uid, ks in keys.items():
-        live = [k for k in ks if not k.device_id.startswith("out-")]
-        if not live: out[uid] = set(); continue
-        ok = {live[0].device_id}; grew = True
+        rt = roots.get(uid) or {"device": _bare(ks[0].device_id), "pk": ks[0].public_key}
+        ok = {rt["device"]} if any(_bare(k.device_id) == rt["device"] and k.public_key == rt.get("pk") for k in ks) else set(); grew = bool(ok)
         while grew:      # a chain: a device confirmed by a confirmed device
             grew = False
-            for k in live:
-                v = vouches.get(f"{uid}:{k.device_id}")
-                if k.device_id not in ok and v and v.get("by") in ok and v.get("pk") == k.public_key and valid(signs.get(f"{uid}:{v['by']}"), uid, k.device_id, k.public_key, v.get("sig", "")):
-                    ok.add(k.device_id); grew = True
-        out[uid] = ok
+            for k in ks:
+                d = _bare(k.device_id); v = vouches.get(f"{uid}:{d}")
+                if d not in ok and v and v.get("by") in ok and v.get("pk") == k.public_key and valid(signs.get(f"{uid}:{v['by']}"), uid, d, k.public_key, v.get("sig", "")):
+                    ok.add(d); grew = True
+        out[uid] = {k.device_id for k in ks if not k.device_id.startswith(OUT) and k.device_id in ok}
     return out
+
+
+def keep_root(db: Session, uid: str) -> None:
+    """Written once, in the publishing request (never in a read): from then on the root doesn't move when that device is signed out."""
+    if not on(db) or db.get(M.KV, (ROOT, uid)): return
+    k = db.scalar(select(M.DeviceKey).where(M.DeviceKey.user_id == uid).order_by(M.DeviceKey.at, M.DeviceKey.device_id).limit(1))
+    if k: db.add(M.KV(ns=ROOT, key=uid, value={"device": _bare(k.device_id), "pk": k.public_key, "at": M.now_ms()}))
 
 
 def trusted_keys(db: Session, uids) -> dict[str, set[str]]:
@@ -106,7 +117,7 @@ def put_sign(b: SignIn_, u: M.User = Depends(current_user), sid: str | None = De
         for v in db.scalars(select(M.KV).where(M.KV.ns == VOUCH, M.KV.key.startswith(f"{u.id}:", autoescape=True))):
             if (v.value or {}).get("by") == dev: db.delete(v)
         audit(db, u.handle, "e2ee.sign_replaced", dev)
-    r.value = {"sign": b.signKey, "at": M.now_ms()}; db.commit(); return {"deviceId": dev}
+    r.value = {"sign": b.signKey, "at": M.now_ms()}; keep_root(db, u.id); db.commit(); return {"deviceId": dev}
 
 
 class VouchIn(BaseModel): by: str = Field(min_length=1, max_length=64); sig: str = Field(min_length=80, max_length=100)

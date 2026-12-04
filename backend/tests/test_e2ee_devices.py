@@ -39,3 +39,16 @@ def test_a_new_device_reads_once_confirmed(client, check):
     keys = {x["deviceId"]: x["trusted"] for x in client.get("/users/u1/keys", headers=a).json()}; assert keys == {"dev-b": True, "dev-b2": True}
     put(client, b2, 5); assert send(client, a, 1, 1, 2, 5) == 409                      # a replaced key needs a new confirmation
     assert client.request("DELETE", "/keys/dev-b2/vouch", headers=b).status_code == 200
+
+
+def test_the_root_doesnt_move_when_it_is_signed_out(client, check):
+    """vibeloop7: signing the first device out must not make the next one trusted without a confirmation."""
+    a = phone(client, RIYA, "dev-a"); b = phone(client, U1, "dev-b"); put(client, a, 1); put(client, b, 2)
+    time.sleep(0.01); b2 = phone(client, U1, "dev-b2"); put(client, b2, 3)
+    sid = next(s["id"] for s in client.get("/me/sessions", headers=b2).json()["items"] if not s["current"] and s["device"] != "x")
+    from app.e2ee_ready import signed_out
+    with SessionLocal() as db:
+        ids = [s.id for s in db.query(M.AuthSession).filter_by(user_id="u1", device_id="dev-b")]
+        from app.session_end import end; end(db, "u1", ids); signed_out(db, "u1", ids); db.commit()
+    assert send(client, a, 1, 1, 3) == 409                                 # dev-b2 is still waiting for a confirmation
+    with SessionLocal() as db: assert db.get(M.KV, ("e2eeroot", "u1")).value["device"] == "dev-b"
