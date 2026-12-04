@@ -95,6 +95,7 @@ BASE["features"].setdefault("imageAlt", True)  # ON: the released app has it. M2
 BASE["features"].setdefault("editHistory", True)  # ON: the released app has it. P18: earlier texts of an edited Hush message are kept (5) and shown to its readers
 BASE["features"].setdefault("chatSafety", False)  # P11: block, report or leave from a Hush chat's own panel
 BASE["features"].setdefault("forwardLabel", True)  # ON: the released app has it. P02: "Forwarded" on a passed-on Hush message (a count, never from whom)
+BASE["features"].setdefault("friendMap", False)  # R164 (tab vibeloop6): Orbit's people around me by direction and distance; my position stays on the phone
 BASE["features"].setdefault("stitch", False)  # R164 (tab vibeloop6): the first seconds of someone's video, then yours; only where they allow duets
 BASE["features"].setdefault("spotlight", False)  # R164 (tab vibeloop6): the most-watched short videos, never paid for
 BASE["features"].setdefault("avatarMaker", False)  # R164 (tab vibeloop6): a drawn avatar made from parts, drawn on our server
