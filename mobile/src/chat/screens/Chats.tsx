@@ -48,6 +48,7 @@ import { sizeLabel } from '../../lib/uploadLoop';
 import { useSession } from '../../lib/api';
 import { useLimit, useDefaults, useConfig } from '../../lib/config';
 import { useNavigation } from '@react-navigation/native';
+import { checkout } from '../../screens/Money2';
 import { ADDON_ENTRIES } from '../../screens/extras/index';
 import { CC, AQUA, BUBBLE_THEMES } from '../theme';
 import { ChatIcon } from '../ChatIcon';
@@ -532,7 +533,7 @@ const dateOf = (text: string) => { const k = parseToken(text); return k?.t === '
 const rowSig = (m: Msg, look: string) => [look, m.text, m.plain, m.edited, m.deleted, m.reactions.length, m.starred, m.pinned, m.opened, m.status, m.failed, m.attachment?.url ? 1 : 0, m.poll?.options.map(o => o.votes).join()].join('|');
 function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSnap, onMedia, onBroken, fs = 1, hold, onLoadMedia }: any) {
   const msg: Msg = m;
-  const bizNav = useNavigation<any>(); const shopRef = (msg.ref as any)?.catalogue as { shop: string; title: string; price: number } | undefined;   // R163: a shop's item card in a chat
+  const bizNav = useNavigation<any>(); const payRef = (msg.ref as any)?.payRequest as { id: string; amount: number; status?: string } | undefined; const shopRef = (msg.ref as any)?.catalogue as { shop: string; title: string; price: number } | undefined;   // R163: a shop's item card in a chat
   // catalogued motion places (owner-approved 28 Nov): each one switchable by admin and off under Reduce Motion
   const moSend = useMotion('hush.send_message'); const moReact = useMotion('hush.reactions'); const moStar = useMotion('hush.star_message'); const moRead = useMotion('hush.delivered_read'); const moPoll = useMotion('hush.poll_in_chat');
   const said = (msg.enc ? msg.plain : msg.text) ?? '';   // cards and stickers look the same when the message came encrypted
@@ -546,6 +547,11 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
             <Text style={{ fontWeight: '700', flex: 1, color: CC.ink }}>{msg.poll!.myVote === i ? '✓ ' : ''}{o.text}</Text><Fx on={moPoll} kind="pop" changesOnly trigger={o.votes}><Text style={{ fontWeight: '700', color: CC.ink }}>{o.votes}</Text></Fx>
           </Pressable>); })}
       </View>)
+    : payRef ? (
+      <View style={{ gap: 4, minWidth: 180 }}><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>₹{(payRef.amount / 100).toLocaleString('en-IN')}</Text>
+        {payRef.status === 'paid' ? <Text style={{ color: me ? '#fff' : CC.aqua, fontWeight: '700' }}>{$t('app.chat.BizShop.paid', 'Paid')}</Text>
+          : !me ? <Pressable accessibilityRole="button" onPress={() => checkout(`/pay-requests/${payRef.id}/pay`, {}, (m: string) => m && undefined)}><Text style={{ fontWeight: '700', color: CC.aqua }}>{$t('app.chat.BizShop.pay_now', 'Pay now (UPI or card)')}</Text></Pressable> : null}
+        <Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{said}</Text></View>)
     : shopRef ? (
       <Pressable onPress={() => bizNav.navigate('BizShop', { id: shopRef.shop })} accessibilityRole="button" accessibilityLabel={`${shopRef.title}, ${$t('app.chat.BizShop.open_shop', 'Open shop')}`} style={{ gap: 4, minWidth: 180 }}>
         <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{shopRef.title}</Text><Text style={{ color: me ? '#fff' : CC.inkSoft }}>₹{(shopRef.price / 100).toLocaleString('en-IN')}</Text>
