@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { HelpAsk } from './HelpAsk';
 import { Icon } from './Icon';
 import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
@@ -225,6 +226,7 @@ export function Layout() {
         <Outlet />
       </main>
       <Footer look={look} />
+      <HelpAsk />
     </>
   );
 }

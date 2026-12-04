@@ -1355,6 +1355,7 @@ from . import ai_fraud, ai_spam  # noqa: F401  R71 order of fraud flags, spam co
 from . import ai_feed  # noqa: F401  R71 learned feed weights (features.ai_feed, OFF)
 from . import ai_abuse  # noqa: F401  R71 hurtful-comment fold (features.ai_abuse, OFF)
 from . import ai_saathi  # noqa: F401  R71 Saathi model (registers features.ai_saathi, OFF)
+from . import public_help_ask; app.include_router(public_help_ask.router)  # owner 4 Dec: landing AI help box from our help articles (features.landingHelpAsk OFF)
 from . import ai_search; app.include_router(ai_search.router)  # R71 click-trained Glow search order (features.ai_search OFF)
 from . import competitions; app.include_router(competitions.router)  # R78 competitions, badges, Gaming Passport (features.competitions/passport OFF)
 from . import ai_signup; app.include_router(ai_signup.router)  # R71 sign-up spam score → staff review (features.ai_signup OFF)
