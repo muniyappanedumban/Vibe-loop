@@ -6001,5 +6001,19 @@
  "app.chat.BizChatTools.add": "Add",
  "app.chat.BizChatTools.labels": "Chat labels",
  "app.chat.BizChatTools.labels_hint": "Only you see them. Put them on a chat from its menu.",
- "app.chat.BizChatTools.new_label": "New label, e.g. Paid"
+ "app.chat.BizChatTools.new_label": "New label, e.g. Paid",
+ "app.chat.BizBroadcasts.title": "Broadcast lists",
+ "app.chat.BizBroadcasts.sent_to": "Sent to",
+ "app.chat.BizBroadcasts.said_yes": "customers said yes",
+ "app.chat.BizBroadcasts.rule": "Each person gets it in their own chat with you. Only people who said yes; up to 2 broadcasts a day.",
+ "app.chat.BizBroadcasts.message": "Message",
+ "app.chat.BizBroadcasts.people": "people",
+ "app.chat.BizBroadcasts.send": "Send",
+ "app.chat.BizBroadcasts.new_list": "New list name",
+ "app.chat.BizShop.sent": "Order sent to the shop",
+ "app.chat.BizShop.title": "Shop",
+ "app.chat.BizShop.sold_out": "Sold out",
+ "app.chat.BizShop.in_cart": "in cart",
+ "app.chat.BizShop.total": "Total",
+ "app.chat.BizShop.send_order": "Send order in chat"
 }
