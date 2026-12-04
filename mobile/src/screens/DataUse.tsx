@@ -44,7 +44,7 @@ export function DataUse({ navigation }: any) {
               right={i.on === null ? undefined : <Tag label={i.on ? 'On' : 'Off'} color={i.on ? C.violet : C.inkSoft} />} />
           </View>)}
         </Card>))}
-      <Text style={[T.small, { marginBottom: 20 }]}>{$t("app.screens.DataUse.hush_1_1_messages_are_end_to_end_encrypt", "Text you type in a 1:1 Hush chat can be end-to-end encrypted when both of you have keys. A lock on the message shows that it was. Our servers can read every other message, including groups, photos, files, voice notes, polls, stickers and forwarded messages. See Privacy dashboard for everything we hold about you.")}</Text>
+      <Text style={[T.small, { marginBottom: 20 }]}>{$t("app.screens.DataUse.hush_1_1_messages_are_end_to_end_encrypt", "Text you type in a 1:1 Hush chat can be end-to-end encrypted when both of you have keys. The words END-TO-END above a message show that it was. Our servers can read every other message, including groups, photos, files, voice notes, polls, stickers and forwarded messages. See Privacy dashboard for everything we hold about you.")}</Text>
     </Screen>
   );
 }

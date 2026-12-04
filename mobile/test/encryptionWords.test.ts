@@ -11,13 +11,13 @@ for (const on of [true, false]) for (const group of [true, false]) for (const se
   const s = { on, group, server, key }; const want = on && !group && server && key === 'k';
   test(`chat words ${JSON.stringify(s)}`, () => {
     assert.equal(reallySealed(s), want);
-    if (want) assert.equal(chatWords(s), 'Text is sealed when it can be; a lock on the message shows it.'); else assert.match(chatWords(s), /isn’t end-to-end encrypted/);
+    if (want) assert.equal(chatWords(s), 'Text is sealed when it can be; END-TO-END above a message shows it.'); else assert.match(chatWords(s), /isn’t end-to-end encrypted/);
   });
 }
 test('a missing server answer is not yes', () => assert.equal(reallySealed({ on: true, group: false, server: undefined as any, key: 'k' }), false));
 test('a device without a key says so', () => assert.match(deviceWords(true, null).body, /aren’t end-to-end encrypted/));
 test('off says so even with a key', () => assert.match(deviceWords(false, 'k').body, /aren’t end-to-end encrypted/));
-test('with a key it still promises only some text', () => { assert.match(deviceWords(true, 'k').title, /some 1:1 text only/); assert.match(deviceWords(true, 'k').body, /can be.*a lock on a message/); });
+test('with a key it still promises only some text', () => { assert.match(deviceWords(true, 'k').title, /some 1:1 text only/); assert.match(deviceWords(true, 'k').body, /can be.*END-TO-END above a message/); });
 const src = (f: string) => __RFS(new URL(`../${f}`, import.meta.url), 'utf8');
 test('screens no longer carry their own claims', () => {
   const all = ['Me', 'Chats', 'HushSettings'].map(f => src(`src/chat/screens/${f}.tsx`)).join('\n') + src('src/screens/Onboarding.tsx');
