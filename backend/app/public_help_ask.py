@@ -3,7 +3,8 @@
 It answers only from our own published help articles and their FAQ items, like Saathi: no paid service, no outside model,
 nothing invented. A question in English, Hinglish or Tanglish goes through Saathi's word map (ai_saathi.expand), then our
 own small ranking model picks the best FAQ answer or article summary. No match: it says so and points to the contact page.
-Signed out, nothing stored about the asker (only the monthly miss count the help search keeps), limited per IP.
+Signed out, nothing stored about the asker: a miss is counted by the words of it that our help uses (help_center.record_miss), limited per IP.
+Behind the landing proxy the backend needs TRUST_PROXY=1 to see each visitor's address; without it all visitors share one per-IP budget.
 
   GET /public/help/ask/status   → {on}
   GET /public/help/ask?q=…      → {answer, source: {slug, title}, more: [{slug, title}], automated: true} | {answer: null, contact: true}
@@ -79,8 +80,7 @@ def status(db: Session = Depends(get_db)): return {"on": on(db)}
 @router.get("/public/help/ask", dependencies=[Depends(ip_limit("help_search"))])
 def ask(q: str = Query(..., min_length=2, max_length=200), db: Session = Depends(get_db)):
     if not on(db): raise HTTPException(404, "Not found")
-    from .help_center import _articles, _ctx, _bump, _norm
-    import datetime as dt
+    from .help_center import _articles, _ctx, record_miss
     out = answer(q, _articles(db, _ctx(None, "web", None, None, None, None, None)))
-    if out["answer"] is None: _bump(db, "helpMisses", dt.datetime.now(dt.timezone.utc).strftime("%Y-%m"), _norm(q) or "-"); db.commit()
+    if out["answer"] is None: record_miss(db, q); db.commit()      # scrubbed and capped (vibeloop2 MED)
     return out

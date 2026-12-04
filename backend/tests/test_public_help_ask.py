@@ -29,3 +29,19 @@ def test_off_by_default_then_answers(client, admin):
     assert r["automated"] is True and (r["answer"] is None or r["source"]["slug"])
     assert client.get("/public/help/ask?q=x").status_code == 422
     miss = client.get("/public/help/ask?q=zebra crossing quantum").json(); assert miss["contact"] is True
+
+
+def test_a_miss_keeps_only_our_help_words(client, admin):
+    """vibeloop2 MED: visitors type numbers, emails and names; staff see only words our help uses, and the month's list is capped."""
+    import datetime as dt
+    from app.db import SessionLocal
+    from app import models as M, help_center as HC
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"landingHelpAsk": True}}).status_code == 200
+    client.get("/public/help/ask?q=98765 43210 ravi@example.in @ravi.s quantum zebra")
+    with SessionLocal() as db:
+        row = (db.get(M.KV, ("helpMisses", dt.datetime.now(dt.timezone.utc).strftime("%Y-%m"))).value or {})
+        text = " ".join(row)
+        for bad in ("98765", "43210", "example", "ravi.s", "@"): assert bad not in text.lower(), row
+        assert HC.miss_words(db, "my password 123456 forgot") == "my password forgot"
+        assert HC.miss_words(db, "call 98765-43210 or mail a.b@c.in https://x.in/y") == "call or mail"
+        assert HC.miss_words(db, "9876543210 a@b.in") == "-"
