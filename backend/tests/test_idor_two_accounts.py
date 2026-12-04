@@ -73,6 +73,7 @@ def test_an_assistant_conversation_is_its_persons_only(client, riya, monkeypatch
 
 # ---- business: a campaign, its money and its creatives are its advertiser's only ----
 @pytest.mark.usefixtures("dated")
+@pytest.mark.usefixtures("dated")      # buying ads is for known adults; the seed's people have no date of birth (as test_adworks)
 def test_a_campaign_is_its_advertisers_only(client, admin, riya, monkeypatch):
     from tests import test_adworks as AW
     from app.providers import razorpay

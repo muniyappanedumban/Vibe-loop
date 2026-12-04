@@ -134,7 +134,8 @@ from sqlalchemy.exc import IntegrityError as _Integrity  # noqa: E402
 @app.exception_handler(_Integrity)
 async def _twice(req, exc):
     """Add-ons: a double tap makes the same row twice. The first is saved; the second gets 409 instead of 500. Anything else stays an error."""
-    if getattr(exc.orig, "sqlstate", None) != "23505" or not req.url.path.startswith(("/addons/", "/admin/addons/")): raise exc
+    from .route_path import route_path
+    if getattr(exc.orig, "sqlstate", None) != "23505" or not route_path(req.scope).startswith(("/addons/", "/admin/addons/")): raise exc      # the one way to ask where a request goes (test_route_path)
     import logging; logging.getLogger("vibeloop.addons").warning("saved twice at once: %s %s %s", req.method, getattr(req.scope.get("route"), "path", "?"),
                                                         getattr(getattr(exc.orig, "diag", None), "constraint_name", None))      # often the same one: a real fault, not double taps
     from fastapi.responses import JSONResponse as _J
