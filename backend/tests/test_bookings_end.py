@@ -91,8 +91,8 @@ def test_delivered_work_can_be_finished_after_the_brief_was_removed(client, admi
 
 @pytest.fixture
 def sales(client, admin):
-    from tests.test_creator_money import switches
-    switches(client, admin)
+    from tests.test_creator_money import on
+    on(client, admin)      # money first: creatorSales is a money switch and depends on it (feature_registry)
 
 
 def test_a_coach_adds_a_slot_while_another_is_booked(client, sales, riya):
