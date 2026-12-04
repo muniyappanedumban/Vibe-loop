@@ -208,7 +208,7 @@ def test_switched_off_stops_new_ones_only(client, riya, monkeypatch):
     from app import routes_services as S
     monkeypatch.setattr(S, "_verified_provider", lambda db, t: True); monkeypatch.setattr(S, "_list", lambda db, uid: [{"id": "s1", "title": "Advice", "active": True}])
     theirs = f"/users/{me(client, riya)['handle']}/services"; assert len(client.get(theirs, headers=u1).json()["items"]) == 1
-    monkeypatch.setitem(BASE["features"], "officialMeetings", False)
+    monkeypatch.setitem(BASE["features"], "officialMeetings", False); from app.cache import cache; cache.clear()      # the settings are cached between requests
     assert client.get(theirs, headers=u1).json()["items"] == []
     r = client.post("/meetings", headers=riya, json=body); assert r.status_code == 403 and "switched off" in r.json()["detail"]
     assert "switched off" in client.post("/users/x/services/y/book", headers=u1, json={"startsAt": later()}).json()["detail"]
