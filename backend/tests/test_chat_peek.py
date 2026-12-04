@@ -19,17 +19,18 @@ def setup(client, riya):
 
 
 def snap(client, c, *heads):
+    unread = [next(x for x in client.get("/conv", headers=h).json() if x["id"] == c)["unread"] for h in heads]      # first: the chat list marks delivered (receipts.caught_up)
     with SessionLocal() as db:
         rec = sorted((r.message_id, r.user_id, r.delivered_at, r.read_at) for r in db.scalars(select(M.MessageReceipt)) if r.message_id.startswith("pk"))
         state = db.get(M.Conv, c).state
-    return rec, state, [next(x for x in client.get("/conv", headers=h).json() if x["id"] == c)["unread"] for h in heads]
+    return rec, state, unread
 
 
 def test_peek_changes_nothing_and_tells_nobody(client, riya, monkeypatch):
     c, a, o, t = setup(client, riya); sent = []
     monkeypatch.setattr("app.realtime.publish", lambda ids, ev: sent.append(ev))
     before = snap(client, c, a, o, t); sent.clear()
-    assert before[2][0] == 8 and before[0] == []
+    assert before[2][0] == 8 and not any(r[3] for r in before[0])      # delivered by the list, read by nobody
     for h in (a, o, t):
         for q in ("", "&limit=3", f"&before={M.now_ms()}&beforeId=pk9"):
             assert client.get(f"/conv/{c}/messages?peek=1{q}", headers=h).status_code == 200
