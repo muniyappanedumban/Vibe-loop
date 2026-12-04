@@ -149,6 +149,7 @@ BASE["features"]["stickerStudio"] = False  # V2: people make their own Hush stic
 BASE["features"]["appIcons"] = False  # EM-04-040: alternate app icons (needs a store build with expo-alternate-app-icons)
 BASE["features"]["brandDrops"] = False  # SOC-122: off until marketing turns it on (public rail + brand page drops)
 BASE["features"]["chatBackup"] = False  # EM-12-060: passphrase-locked backup file kept by the user (app side only; off until checked on devices)
+BASE["features"]["starUnstar"] = False  # R72 (vibeloop4): an Unstar button in the Star Box; the row fades out (hush.r72_hush_chats_unstar_fade)
 BASE["features"]["autoCaptions"] = False  # #98: off until CPU on the staging box is measured
 BASE["features"]["cutroomLooks"] = False  # ONE LIST 579: transitions and video shapes in Join clips
 BASE["features"]["cutroomMix"] = False  # #299 Cutroom music + voice-over mixing (render worker) — off until CPU on staging is measured

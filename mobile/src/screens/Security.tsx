@@ -1,6 +1,6 @@
 // Login safety screens: Security center, Two-factor (authenticator + recovery codes), Devices, Account activity.
 // All data comes from the server (/me/2fa, /me/sessions, /me/security-events); admin switches live in app-config.security.
-import { Ev } from '../lib/motionEvent';
+import { Ev, Leaving, useLeave } from '../lib/motionEvent';
 import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -129,6 +129,7 @@ export function TwoFactor({ navigation }: any) {
 
 type Ses = { id: string; device: string; ip: string; createdAt: number; lastSeen: number; current: boolean };
 export function Devices({ navigation }: any) {
+  const { going, leave } = useLeave('hush.r72_hush_safety_privacy_device_logged_out_fade');   // R72 (OFF): another device's row fades after its sign-out
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ items: Ses[] }>('/me/sessions'); const [busy, setBusy] = useState(false);
   const out = async (s: Ses) => {
     setBusy(true);
@@ -142,8 +143,8 @@ export function Devices({ navigation }: any) {
         <Header title={$t("app.screens.Security.your_devices", "Your devices")} sub={$t("app.screens.Security.where_your_id_is_signed_in", "Where your @ID is signed in")} />
         {!d ? <Loading err={err} retry={reload} /> : (<>
           <Card>
-            {d.items.map(s => <Row key={s.id} icon={s.current ? 'check' : 'layers'} tint={s.current ? '#0D795C' : C.violet} title={s.device} sub={`${s.current ? 'This device · ' : ''}active ${ago(s.lastSeen)} · signed in ${ago(s.createdAt)}${s.ip ? ' · ' + s.ip : ''}`}
-              right={<Btn small kind={s.current ? 'ghost' : 'danger'} title={$t("app.screens.Security.sign_out", "Sign out")} disabled={busy} onPress={() => out(s)} />} />)}
+            {d.items.map(s => <Leaving key={s.id} going={going.has(s.id)}><Row icon={s.current ? 'check' : 'layers'} tint={s.current ? '#0D795C' : C.violet} title={s.device} sub={`${s.current ? 'This device · ' : ''}active ${ago(s.lastSeen)} · signed in ${ago(s.createdAt)}${s.ip ? ' · ' + s.ip : ''}`}
+              right={<Btn small kind={s.current ? 'ghost' : 'danger'} title={$t("app.screens.Security.sign_out", "Sign out")} disabled={busy} onPress={() => { if (going.has(s.id)) return; if (s.current) out(s); else leave(s.id, () => out(s)); }} />} /></Leaving>)}
             {!d.items.length ? <Text style={T.small}>{$t("app.screens.Security.no_active_devices", "No active devices.")}</Text> : null}
           </Card>
           {d.items.filter(s => !s.current).length ? <Btn kind="danger" title={$t("app.screens.Security.sign_out_all_other_devices", "Sign out all other devices")} disabled={busy} onPress={others} style={{ marginTop: S.md }} /> : null}

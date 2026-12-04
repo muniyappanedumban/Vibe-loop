@@ -152,6 +152,7 @@ META.update({"studioWrite": ("glow", "vibeloop3", "normal", ["aiLabels"])})   # 
 META.update({"safetyWords": ("core", "vibeloop3", "normal", [])})   # R127
 META.update({"safetyRules": ("core", "vibeloop2", "normal", [])})   # R132 safety rules
 META.update({"sealedGroups": ("hush", "vibeloop2", "normal", ["sealed"])})   # R23: needs sealed ON too
+META.update({"starUnstar": ("hush", "vibeloop4", "normal", [])})   # R72: Unstar from the Star Box, OFF
 META.update({"messageInfo": ("hush", "vibeloop2", "normal", [])})   # R114 port: message info
 META.update({"pushCounts": ("hush", "vibeloop2", "normal", ["push"])})   # message pushes say how many are waiting
 META.update({"phoneColors": ("core", "vibeloop9", "normal", [])})   # curated 060: own colours kept on the phone only
