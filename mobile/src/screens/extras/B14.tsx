@@ -149,7 +149,7 @@ function HushShopListScreen({ route }: any) {
           <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: i.bought }} aria-checked={i.bought} accessibilityLabel={`${i.name} bought`}
             onPress={() => quiet(act('PATCH', `/addons/b14/shop/${i.id}`, { bought: !i.bought }))}
             style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: C.violet, backgroundColor: i.bought ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
-            {i.bought ? <Icon name="check" size={16} color="#fff" /> : null}
+            <Ev motionKey="hush.r72_hush_messages_item_check_strike" kind="pop" trigger={i.bought}>{i.bought ? <Icon name="check" size={16} color="#fff" /> : <View />}</Ev>
           </Pressable>
           <View style={{ flex: 1 }}>
             <Text style={[T.body, i.bought && { textDecorationLine: 'line-through' }]}>{i.name} · {i.qty}{i.unit ? ` ${i.unit}` : ''}</Text>
