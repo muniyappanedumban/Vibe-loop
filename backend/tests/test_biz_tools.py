@@ -70,3 +70,16 @@ def test_open_hours_over_midnight():
     import datetime as dt
     at = lambda h: int(dt.datetime(2026, 12, 7, h, 0, tzinfo=B.IST).timestamp() * 1000)
     assert B._open_now(a, at(23)) and B._open_now(a, at(3)) and not B._open_now(a, at(12))
+
+
+def test_broadcast_only_to_who_said_yes(client, admin, riya, monkeypatch):
+    ads_on(client, admin); business(client, admin, riya); parts(monkeypatch, "bizBroadcast")
+    u1, u2 = login(client, "u1@demo.vibeloop.app"), login(client, "u2@demo.vibeloop.app")
+    assert client.put("/me/broadcast-lists/offers", headers=riya, json={"name": "Offers", "members": ["u1"]}).status_code == 409      # u1 never said yes
+    assert client.put("/businesses/usr_riya/broadcasts", headers=u1, json={"on": True}).status_code == 200
+    assert client.put("/me/broadcast-lists/offers", headers=riya, json={"name": "Offers", "members": ["u1"]}).status_code == 200
+    assert client.post("/me/broadcast-lists/offers/send", headers=riya, json={"text": "Diwali sale: 20% off"}).json()["sent"] == 1
+    client.put("/businesses/usr_riya/broadcasts", headers=u1, json={"on": False})                                                     # a no, at any time
+    assert client.post("/me/broadcast-lists/offers/send", headers=riya, json={"text": "Last day"}).json()["sent"] == 0
+    assert client.post("/me/broadcast-lists/offers/send", headers=riya, json={"text": "Again"}).status_code == 429                    # 2 a day
+    assert client.get("/me/broadcast-lists", headers=u2).status_code == 403

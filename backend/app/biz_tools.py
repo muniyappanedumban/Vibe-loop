@@ -150,3 +150,66 @@ def after_message(db: Session, c: M.Conv, m: M.ChatMsg, sender: M.User) -> M.Cha
         db.commit(); publish_msg(db, c, r); return r
     except Exception:
         db.rollback(); __import__("logging").getLogger("vibeloop").exception("business automatic reply failed"); return None
+
+
+# ---------- broadcast lists (row 4): only people who said yes, with limits against spam ----------
+BASE["features"].setdefault("bizBroadcast", False); META["bizBroadcast"] = ("chat", "vibeloop3", "normal", [])
+OPTIN = "bizoptin"; MAX_LIST = 256
+
+def opted(db: Session, biz: str) -> set:
+    r = db.get(M.KV, (OPTIN, biz)); return set((r.value if r else None) or [])
+
+class OptIn(BaseModel): on: bool
+
+@router.put("/businesses/{biz}/broadcasts")
+def opt_in(biz: str, b: OptIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The customer's own yes or no to a business's broadcasts. A no is always possible, also with the switch off."""
+    from .kvutil import kv_lock
+    if b.on and not _on(db, u, "bizBroadcast"): raise HTTPException(404, "Not available")
+    if b.on and not is_business(db, biz): raise HTTPException(404, "Business not found")
+    r = kv_lock(db, OPTIN, biz, []); s = set(r.value or [])
+    (s.add if b.on else s.discard)(u.id); r.value = sorted(s); db.commit(); return {"business": biz, "on": b.on}
+
+class ListIn(BaseModel): name: str = Field(min_length=1, max_length=40); members: list[str] = Field(max_length=MAX_LIST)
+
+@router.get("/me/broadcast-lists")
+def my_lists(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "bizBroadcast"); yes = opted(db, u.id); r = db.get(M.KV, ("bizlists", u.id))
+    return {"lists": [{**x, "members": [i for i in x["members"] if i in yes]} for x in ((r.value if r else None) or [])], "optedIn": len(yes)}
+
+@router.put("/me/broadcast-lists/{lid}")
+def put_list(lid: str, b: ListIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
+    _need(db, u, "bizBroadcast")
+    if not re.match(r"^[a-z0-9_-]{1,20}$", lid): raise HTTPException(400, "A list name is a short word")
+    if set(b.members) - opted(db, u.id): raise HTTPException(409, "Only people who said yes to your broadcasts can be on a list")
+    r = kv_lock(db, "bizlists", u.id, []); ls = [x for x in (r.value or []) if x["id"] != lid]
+    if len(ls) >= 10: raise HTTPException(409, "Up to 10 lists")
+    r.value = [*ls, {"id": lid, "name": b.name.strip(), "members": list(dict.fromkeys(b.members))}]; db.commit(); return my_lists(u, db)
+
+class CastIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
+
+@router.post("/me/broadcast-lists/{lid}/send")
+def cast(lid: str, b: CastIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Each person gets it in their own 1:1 chat with the business. Who said no since, blocked, or left: skipped."""
+    from .kvutil import kv_lock
+    from .routes_chat import add_message, open_dm, publish_msg
+    from .routes_meetings import check_words
+    from .user_app import setting
+    from .v2common import blocked_between
+    _need(db, u, "bizBroadcast"); check_words(loose=(b.text,))
+    most = int(setting(db, "limits.bizBroadcastsPerDay", u) or 2)
+    log = kv_lock(db, "bizcast", u.id, []); now = M.now_ms(); recent = [x for x in (log.value or []) if x > now - DAY]
+    if len(recent) >= most: raise HTTPException(429, f"Up to {most} broadcasts a day")
+    lst = next((x for x in ((db.get(M.KV, ("bizlists", u.id)) or M.KV(value=[])).value or []) if x["id"] == lid), None)
+    if not lst: raise HTTPException(404, "List not found")
+    yes = opted(db, u.id); sent = []
+    log.value = [*recent, now]; db.commit()      # counted before sending: a second tap waits and is refused
+    for uid in [i for i in lst["members"] if i in yes]:
+        t = db.get(M.User, uid)
+        if not t or t.suspended or blocked_between(db, u.id, uid): continue
+        try:
+            c = open_dm(db, u, t); m = add_message(db, c, u, "text", b.text.strip(), meta={"broadcast": lid}); db.commit(); publish_msg(db, c, m); sent.append(uid)
+        except HTTPException: db.rollback()      # their chat rules say no: skipped
+    audit(db, u.handle, "biz.broadcast", f"{lid} to {len(sent)}"); db.commit()
+    return {"sent": len(sent), "skipped": len(lst["members"]) - len(sent)}
