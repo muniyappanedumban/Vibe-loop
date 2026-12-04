@@ -25,5 +25,6 @@ test('OFF unless the admin switches it on; the picker and the chip read the same
 });
 test('one chip at a time: with a script picked, the Hindi and Tamil chips step aside', () => {
   const c = at('../src/chat/screens/Chats.tsx');
-  assert.match(c, /\{tanglishOn && !\(indicOn && typingScript\) && mode === 'text'/); assert.match(c, /\{hinglishOn && !\(indicOn && typingScript\) && mode === 'text'/);
+  assert.match(c, /const picked = indicOn && !!typingScript && SCRIPTS\.includes\(typingScript\);/);   // an unknown stored value counts as none
+  assert.match(c, /\{tanglishOn && !picked && mode === 'text'/); assert.match(c, /\{hinglishOn && !picked && mode === 'text'/);
 });
