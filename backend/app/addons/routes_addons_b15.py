@@ -117,9 +117,21 @@ class CardPatch(BaseModel):
     note: str | None = Field(default=None, max_length=80)
 class ShareIn(BaseModel): cardId: str = Field(min_length=1, max_length=40)
 
+NS_SETTLED = "b15_settled"   # R72 (vibeloop1, 5 Dec): a hand-made "settled" mark on a card shared in a chat; key = the share's id. No money, no balance.
+
+def erase_settled(db: Session, uid: str) -> None:
+    """Account erasure: the marks this person made go (a small namespace; nothing looks them up by person otherwise)."""
+    for k in db.scalars(select(M.KV).where(M.KV.ns == NS_SETTLED, M.KV.value["by"].as_string() == uid)).all(): db.delete(k)
+
+def settled_on(db: Session, u: M.User) -> bool:
+    from ..realtime import feature
+    return feature(db, u, "expenseSettled") is True
+
 def card_json(db: Session, c: B15PayCard, me: M.User, share: B15CardShare | None = None) -> dict:
     out = {"id": c.id, "name": c.name, "upi": c.upi, "note": c.note, "owner": who(db, c.owner_id), "mine": c.owner_id == me.id, "at": c.at}
-    if share: out["sharedAt"] = share.at
+    if share:
+        out["sharedAt"] = share.at
+        if settled_on(db, me) and (k := db.get(M.KV, (NS_SETTLED, share.id))) and isinstance(k.value, dict): out["settled"] = {"by": who(db, k.value.get("by")), "at": k.value.get("at")}
     return out
 
 def my_card(db: Session, card_id: str, u: M.User) -> B15PayCard:
@@ -160,6 +172,8 @@ def card_edit(card_id: str, b: CardPatch, u: M.User = Depends(current_user), db:
 @router.delete("/addons/b15/cards/{card_id}")
 def card_delete(card_id: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_CARD, "Expense Cards"); c = my_card(db, card_id, u)
+    for sid in db.scalars(select(B15CardShare.id).where(B15CardShare.card_id == c.id)).all():      # its "settled" marks go with it
+        if (k := db.get(M.KV, (NS_SETTLED, sid))): db.delete(k)
     db.delete(c); db.commit(); return {"ok": True}
 
 @router.get("/addons/b15/convs/{cid}/cards")
@@ -179,10 +193,29 @@ def card_share(cid: str, b: ShareIn, u: M.User = Depends(current_user), db: Sess
     for m in others(c, u.id): push(m, f"{u.name} shared a payee card", f"{card.name} · tap to copy the UPI ID", "ExpenseCards", {"convId": c.id})
     return card_json(db, card, u, s)
 
+class SettledIn(BaseModel): settled: bool
+
+@router.post("/addons/b15/convs/{cid}/cards/{card_id}/settled")
+def card_settled(cid: str, card_id: str, b: SettledIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Anyone in the chat marks a shared card settled, or takes the mark back. Everyone there sees who and when. Nothing is paid or counted."""
+    need(db, u, F_CARD, "Expense Cards")
+    if not settled_on(db, u): raise HTTPException(404, "Not found")
+    c = conv_for(db, cid, u); restricted(u)
+    s = gone(db.scalar(select(B15CardShare).where(B15CardShare.card_id == card_id, B15CardShare.conv_id == c.id)), "Shared card")
+    card = db.get(B15PayCard, s.card_id)
+    from ..v2common import blocked_between
+    if not card or card.owner_id not in c.members or (card.owner_id != u.id and blocked_between(db, u.id, card.owner_id)): raise HTTPException(404, "Shared card not found")
+    k = db.get(M.KV, (NS_SETTLED, s.id))
+    if b.settled: db.merge(M.KV(ns=NS_SETTLED, key=s.id, value={"by": u.id, "at": now_ms(), "conv": c.id}))
+    elif k: db.delete(k)
+    audit(db, u.handle, "b15.card_settled", f"{s.id} {b.settled}"); db.commit()
+    return card_json(db, card, u, s)
+
 @router.delete("/addons/b15/convs/{cid}/cards/{card_id}")
 def card_unshare(cid: str, card_id: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_CARD, "Expense Cards"); c = conv_for(db, cid, u); card = my_card(db, card_id, u)
     s = gone(db.scalar(select(B15CardShare).where(B15CardShare.card_id == card.id, B15CardShare.conv_id == c.id)), "Shared card")
+    if (k := db.get(M.KV, (NS_SETTLED, s.id))): db.delete(k)      # the mark goes with the share
     db.delete(s); db.commit(); return {"ok": True}
 
 # =====================================================================

@@ -156,6 +156,7 @@ META.update({"starUnstar": ("hush", "vibeloop4", "normal", [])})   # R72: Unstar
 META.update({"callMissedLabel": ("hush", "vibeloop4", "normal", ["calls"]), "callLogSwipe": ("hush", "vibeloop4", "normal", ["calls"])})   # R72, OFF
 META.update({"chatDateChips": ("hush", "vibeloop4", "normal", []), "chatUnreadDivider": ("hush", "vibeloop4", "normal", [])})   # R72, OFF
 META.update({"callControlsAutoHide": ("hush", "vibeloop4", "normal", ["calls"]), "callSwipeAnswer": ("hush", "vibeloop4", "normal", ["calls"])})   # R72, OFF
+META.update({"expenseSettled": ("hush", "vibeloop4", "normal", [])})   # R72, OFF; needs addons.hush.expenseCards
 META.update({"messageInfo": ("hush", "vibeloop2", "normal", [])})   # R114 port: message info
 META.update({"pushCounts": ("hush", "vibeloop2", "normal", ["push"])})   # message pushes say how many are waiting
 META.update({"phoneColors": ("core", "vibeloop9", "normal", [])})   # curated 060: own colours kept on the phone only

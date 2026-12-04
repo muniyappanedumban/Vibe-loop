@@ -156,6 +156,7 @@ BASE["features"]["chatDateChips"] = False  # R72 (vibeloop4): Today / Yesterday 
 BASE["features"]["chatUnreadDivider"] = False  # R72 (vibeloop4): an "Unread messages" line where the unread ones start, fixed when the chat opens (hush.r72_hush_messages_new_messages_divider)
 BASE["features"]["callControlsAutoHide"] = False  # R72 (vibeloop4): a watched video call hides its buttons after 4 s, a tap shows them; never with a screen reader (hush.r72_hush_calls_call_controls_auto_hide)
 BASE["features"]["callSwipeAnswer"] = False  # R72 (vibeloop4): slide to answer instead of the Answer button; a tap or a screen reader still answers (hush.r72_hush_calls_swipe_to_answer_track)
+BASE["features"]["expenseSettled"] = False  # R72 (vibeloop1, 5 Dec): a hand-made "Settled" mark on a card shared in a chat, with who and when, can be undone; no money, no balance (hush.r72_squad_moods_hoods_settle_up_stamp)
 BASE["features"]["autoCaptions"] = False  # #98: off until CPU on the staging box is measured
 BASE["features"]["cutroomLooks"] = False  # ONE LIST 579: transitions and video shapes in Join clips
 BASE["features"]["cutroomMix"] = False  # #299 Cutroom music + voice-over mixing (render worker) — off until CPU on staging is measured

@@ -1,6 +1,6 @@
 // Add-on batch 15 (Hush) — Expense Cards · House Rules · Place Note Drop · Countdown Together · Wake-up Buddy · Gratitude Round.
 // Every screen talks to /addons/b15/* — the server enforces each addons.hush.* switch, membership, friendship and every rule.
-import { t as $t } from '../../lib/config';
+import { t as $t, useConfig } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useEffect, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
@@ -42,7 +42,7 @@ function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void)
 }
 
 // ---------------- Expense Cards ----------------
-type PayCard = { id: string; name: string; upi: string; note: string; owner: U; mine: boolean; at: number; sharedAt?: number };
+type PayCard = { id: string; name: string; upi: string; note: string; owner: U; mine: boolean; at: number; sharedAt?: number; settled?: { by: U; at: number } };
 function ExpenseCardsScreen({ route, navigation }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [mine, errM, reloadM] = useLoad<{ cards: PayCard[]; max: number }>('/addons/b15/cards', false);
@@ -53,6 +53,7 @@ function ExpenseCardsScreen({ route, navigation }: any) {
     : act('POST', '/addons/b15/cards', { name: name.trim(), upi: upi.trim(), note: note.trim() }, 'Card saved')).then(r => { if (r) { setName(''); setUpi(''); setNote(''); setEdit(null); } });
   const copy = (c: PayCard) => Clipboard.setStringAsync(c.upi).then(() => show(`Copied ${c.upi}`));
   const sharedIds = new Set((shared ?? []).map(s => s.id));
+  const settledOn = useConfig(x => (x.cfg.features as any).expenseSettled === true);   // R72 (OFF): a hand-made mark both people see; no money, no balance
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B15.expense_cards", "Expense Cards")} sub={$t("app.screens.extras.B15.payee_cards_your_chat_can_copy_in_one_ta", "Payee cards your chat can copy in one tap — no money moves here")} />
     {cid ? <>
@@ -64,6 +65,11 @@ function ExpenseCardsScreen({ route, navigation }: any) {
           <Btn small kind="ink" icon="copy" title={$t("app.screens.extras.B15.copy", "Copy")} onPress={() => copy(c)} />
         </View>
         {!c.mine ? <><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.extras.B15.check_before_paying", "Check with the person before you pay. VibeLoop doesn’t check UPI IDs.")}</Text><Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B15.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'paycard', id: c.id } })} style={{ marginTop: 8 }} /></> : null}
+        {settledOn ? (c.settled ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+          <Ev motionKey="hush.r72_squad_moods_hoods_settle_up_stamp" kind="pop" trigger={c.settled.at}><Tag label={$t("app.screens.extras.B15.settled", "SETTLED")} color="#0D795C" /></Ev>
+          <Text style={[T.small, { flex: 1 }]}>{c.settled.by?.name ?? 'Someone'} · {ago(c.settled.at)}</Text>
+          <Btn small kind="ghost" title={$t("app.screens.extras.B15.undo", "Undo")} disabled={busy} onPress={() => act('POST', `/addons/b15/convs/${cid}/cards/${c.id}/settled`, { settled: false }, 'Mark taken back')} /></View>
+          : <Btn small kind="ghost" icon="check" title={$t("app.screens.extras.B15.mark_settled", "Mark as settled")} disabled={busy} onPress={() => act('POST', `/addons/b15/convs/${cid}/cards/${c.id}/settled`, { settled: true }, 'Marked as settled')} style={{ marginTop: 8 }} />) : null}
         {c.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B15.stop_sharing_here", "Stop sharing here")} disabled={busy} onPress={() => act('DELETE', `/addons/b15/convs/${cid}/cards/${c.id}`, undefined, 'Unshared')} style={{ marginTop: 8 }} /> : null}
       </Card>)}
     </> : null}
