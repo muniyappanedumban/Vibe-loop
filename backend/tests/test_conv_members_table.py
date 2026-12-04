@@ -11,7 +11,7 @@ from tests.test_v5 import set_features
 def rows(db, cid): return set(db.scalars(select(ConvMember.user_id).where(ConvMember.conv_id == cid)))
 
 
-def test_every_change_of_the_json_list_is_mirrored_in_the_same_transaction():
+def test_every_change_of_the_json_list_is_mirrored_in_the_same_transaction(client):
     with SessionLocal() as db:
         db.add(M.Conv(id="cv_mt1", group=True, members=["usr_riya", "u1"])); db.commit(); assert rows(db, "cv_mt1") == {"usr_riya", "u1"}
         c = db.get(M.Conv, "cv_mt1"); c.members = ["usr_riya", "u2", "u3"]; db.commit(); assert rows(db, "cv_mt1") == {"usr_riya", "u2", "u3"}
@@ -19,7 +19,7 @@ def test_every_change_of_the_json_list_is_mirrored_in_the_same_transaction():
         db.delete(db.get(M.Conv, "cv_mt1")); db.commit(); assert rows(db, "cv_mt1") == set()
 
 
-def test_the_backfill_copies_repairs_and_resumes():
+def test_the_backfill_copies_repairs_and_resumes(client):
     with SessionLocal() as db:
         for i in range(5): db.add(M.Conv(id=f"cv_bf{i}", members=["usr_riya", f"u{i % 3 + 1}"]))
         db.commit()
