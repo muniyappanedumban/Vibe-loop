@@ -52,6 +52,7 @@ export function SecurityCenter({ navigation }: any) {
         {shared ? <Row icon="user" title={$t("app.screens.PhoneAccounts.title", "Accounts on your number")} sub={$t("app.screens.PhoneAccounts.row", "Who can sign in with your mobile number")} onPress={() => navigation.navigate('PhoneAccounts')} /> : null}
         <Row icon="shield" title={$t("app.screens.Security.sign_in_another_device", "Sign in another device")} sub={$t("app.screens.Security.show_a_6_digit_code_or_approve_a_sign_in", "Show a 6-digit code, or approve a sign-in request — no SMS or email needed")} onPress={() => navigation.navigate('DeviceCode')} />
       </Card>
+      <TwoStepPin />
       <Section title={$t("app.screens.Security.privacy_standing", "Privacy & standing")}>
         <Card>
           <Row icon="flag" title={$t("app.screens.Security.account_standing", "Account standing")} sub={$t("app.screens.Security.removed_content_limits_and_your_appeals", "Removed content, limits and your appeals")} onPress={() => navigation.navigate('AccountStanding')} />
@@ -130,6 +131,12 @@ export function TwoFactor({ navigation }: any) {
 type Ses = { id: string; device: string; ip: string; createdAt: number; lastSeen: number; current: boolean };
 export function Devices({ navigation }: any) {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ items: Ses[] }>('/me/sessions'); const [busy, setBusy] = useState(false);
+  const namesOn = useConfig(s => (s.cfg.features as any).deviceNames === true); const [naming, setNaming] = useState<{ id: string; name: string } | null>(null);   // R163 (OFF until the admin)
+  const rename = async () => {
+    if (!naming) return; setBusy(true);
+    try { await call('PUT', `/me/sessions/${naming.id}/name`, { name: naming.name }); setNaming(null); show($t("app.screens.Security.device_renamed", "Name saved")); reload(); }
+    catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
   const out = async (s: Ses) => {
     setBusy(true);
     try { await call('DELETE', `/me/sessions/${s.id}`); if (s.current) { await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); return; } show(`Signed out ${s.device}`); reload(); }
@@ -143,9 +150,13 @@ export function Devices({ navigation }: any) {
         {!d ? <Loading err={err} retry={reload} /> : (<>
           <Card>
             {d.items.map(s => <Row key={s.id} icon={s.current ? 'check' : 'layers'} tint={s.current ? '#0D795C' : C.violet} title={s.device} sub={`${s.current ? 'This device · ' : ''}active ${ago(s.lastSeen)} · signed in ${ago(s.createdAt)}${s.ip ? ' · ' + s.ip : ''}`}
-              right={<Btn small kind={s.current ? 'ghost' : 'danger'} title={$t("app.screens.Security.sign_out", "Sign out")} disabled={busy} onPress={() => out(s)} />} />)}
+              right={<View style={{ flexDirection: 'row', gap: 6 }}>{namesOn ? <Btn small kind="ghost" title={$t("app.screens.Security.rename_device", "Name")} disabled={busy} onPress={() => setNaming({ id: s.id, name: s.device })} /> : null}<Btn small kind={s.current ? 'ghost' : 'danger'} title={$t("app.screens.Security.sign_out", "Sign out")} disabled={busy} onPress={() => out(s)} /></View>} />)}
             {!d.items.length ? <Text style={T.small}>{$t("app.screens.Security.no_active_devices", "No active devices.")}</Text> : null}
           </Card>
+          {naming ? <Card style={{ marginTop: S.md }}>
+            <Field label={$t("app.screens.Security.device_name", "Device name (only you see it)")} value={naming.name} maxLength={60} onChangeText={t => setNaming({ ...naming, name: t })} />
+            <View style={{ flexDirection: 'row', gap: 8 }}><Btn title={$t("app.screens.Security.save", "Save")} disabled={busy || !naming.name.trim()} onPress={rename} /><Btn kind="ghost" title={$t("app.screens.Security.cancel", "Cancel")} onPress={() => setNaming(null)} /></View>
+          </Card> : null}
           {d.items.filter(s => !s.current).length ? <Btn kind="danger" title={$t("app.screens.Security.sign_out_all_other_devices", "Sign out all other devices")} disabled={busy} onPress={others} style={{ marginTop: S.md }} /> : null}
           <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Security.don_t_recognise_a_device_sign_it_out_the", "Don't recognise a device? Sign it out, then turn on two-factor sign-in.")}</Text>
         </>)}
@@ -173,5 +184,32 @@ export function AccountActivity() {
           {!d.items.length ? <Text style={T.small}>{$t("app.screens.Security.nothing_yet", "Nothing yet.")}</Text> : null}
         </Card>)}
     </Screen>
+  );
+}
+
+
+/** R163 two-step PIN (features.twoStepPin, OFF): six digits asked after the password on a new sign-in. Setting and removing need the password. */
+function TwoStepPin() {
+  const { toast, show } = useToast(); const [st, , reload] = useLoad<{ available: boolean; on: boolean }>('/me/two-step-pin');
+  const [pin, setPin] = useState(''); const [pw, setPw] = useState(''); const [busy, setBusy] = useState(false);
+  if (!st || (!st.available && !st.on)) return null;
+  const go = async (method: 'PUT' | 'DELETE') => {
+    setBusy(true);
+    try { await call(method, '/me/two-step-pin', method === 'PUT' ? { pin, password: pw } : { password: pw }); setPin(''); setPw(''); show(method === 'PUT' ? $t("app.screens.Security.pin_on", "Two-step PIN is on") : $t("app.screens.Security.pin_off", "Two-step PIN is off")); reload(); }
+    catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
+  return (
+    <Section title={$t("app.screens.Security.two_step_pin", "Two-step PIN")}>
+      <Card>
+        <Text style={T.small}>{st.on ? $t("app.screens.Security.pin_on_sub", "On: a new sign-in asks for your six-digit PIN after your password.") : $t("app.screens.Security.pin_off_sub", "Add a six-digit PIN that a new sign-in asks for after your password.")}</Text>
+        {st.available ? <Field label={st.on ? $t("app.screens.Security.new_pin", "New PIN (6 digits)") : $t("app.screens.Security.pin", "PIN (6 digits)")} value={pin} keyboardType="number-pad" secureTextEntry maxLength={6} onChangeText={t => setPin(t.replace(/\D/g, ''))} /> : null}
+        <Field label={$t("app.screens.Security.your_password", "Your password")} value={pw} secureTextEntry onChangeText={setPw} />
+        <View style={{ flexDirection: 'row', gap: 8 }}>
+          {st.available ? <Btn title={$t("app.screens.Security.save_pin", "Save PIN")} disabled={busy || pin.length !== 6 || !pw} onPress={() => go('PUT')} /> : null}
+          {st.on ? <Btn kind="danger" title={$t("app.screens.Security.remove_pin", "Remove PIN")} disabled={busy || !pw} onPress={() => go('DELETE')} /> : null}
+        </View>
+      </Card>
+      {toast}
+    </Section>
   );
 }

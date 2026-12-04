@@ -697,8 +697,11 @@ function NewChatScreen({ navigation, route }: any) {
   const find = async () => { setFound(null); const v = h.trim().replace(/^@+/, ''); if (v.length < 2) { show('Type their @ID first', true); return; } try { setFound(await chat.lookup(h.startsWith('@') ? h : '@' + h)); } catch (e: any) { show(e.message, true); } };
   const open = async (members: string[], t?: string) => { try { const c = await chat.newConv(members, t); navigation.replace('ChatRoom', { id: c.id }); } catch (e: any) { show(e.message, true); } };
   const isFriend = found && st.friends.some(f => f.id === found.id);
+  const selfOn = useConfig(x => (x.cfg.features as any).selfChat === true);   // R164 "Message yourself" (OFF until the admin)
+  const mine = async () => { try { const c = await call<{ id: string }>('POST', '/conv/self'); await chat.refreshConvs(); navigation.replace('ChatRoom', { id: c.id }); } catch (e: any) { show(e.message, true); } };
   return (
     <View style={{ flex: 1 }}><CScreen>
+      {selfOn && !addTo ? <CRow icon="star" title={$t("app.chat.screens.Chats.message_yourself", "Message yourself")} sub={$t("app.chat.screens.Chats.notes_links_and_files_only_you_see", "Notes, links and files only you see")} onPress={mine} /> : null}
       <CHeader title={$t("app.chat.screens.Chats.start_a_hush", "Start a Hush")} sub={$t("app.chat.screens.Chats.find_people_by_their_exact_id", "Find people by their exact @ID")} right={<View style={{ flexDirection: 'row' }}><CIconBtn name="camera" label={$t("app.chat.screens.Chats.scan_to_join", "Scan to join")} onPress={() => navigation.navigate('QrJoin')} /><CIconBtn name="qr" label={$t("app.chat.screens.Chats.my_code", "My code")} onPress={() => navigation.navigate('MyCode')} /></View>} />
       <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder="@exact.id" value={h} onChangeText={t => setH(t.trim().toLowerCase())} autoCapitalize="none" /></View><CBtn title={$t("app.chat.screens.Chats.find", "Find")} icon="search" onPress={find} style={{ marginTop: 0, height: 50 }} /></View>
       {found ? (

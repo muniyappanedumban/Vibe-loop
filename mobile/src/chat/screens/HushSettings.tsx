@@ -171,6 +171,7 @@ export function HushPrivacy({ navigation }: any) {
         <Chips opts={WHO} value={(p?.who_can_message ?? 'everyone') as Who} onPick={v => save({ who_can_message: v })} />
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.who_sees_my_hush_photo", "Who sees my Hush photo")}</Text>
         <Chips opts={WHO} value={s.photoVisibility} onPick={v => patch({ photoVisibility: v })} />
+        <PhotoExcept hidden={(s as any).photoHideFrom ?? []} onChange={ids => patch({ photoHideFrom: ids })} />
       </CCard>
       <CCard style={{ marginTop: 12 }}>
         <CRow icon="clock" title={$t("app.chat.screens.HushSettings.last_seen", "Last seen")} sub={$t("app.chat.screens.HushSettings.off_you_won_t_see_others_last_seen_eithe", "Off = you won't see others' last seen either")} right={<CToggle value={p?.last_seen_visible !== false} onChange={v => save({ last_seen_visible: v })} label={$t("app.chat.screens.HushSettings.last_seen", "Last seen")} />} />
@@ -494,4 +495,19 @@ function PausePings() {
       {err ? <Text style={[ct.small, { color: CC.coral }]} accessibilityRole="alert">{err}</Text> : null}
     </View>
   );
+}
+
+
+/** R163 (features.photoExcept, OFF): friends who never see the Hush photo, whatever the choice above says. A list already set can always be emptied. */
+function PhotoExcept({ hidden, onChange }: { hidden: string[]; onChange: (ids: string[]) => void }) {
+  const on = useConfig(x => (x.cfg.features as any).photoExcept === true); const friends = useChat(x => x.friends);
+  if (!on && !hidden.length) return null;
+  const flip = (id: string) => onChange(hidden.includes(id) ? hidden.filter(x => x !== id) : [...hidden, id]);
+  return (<>
+    <Text style={[ct.small, { fontWeight: '700', color: CC.ink, marginTop: 8 }]}>{$t("app.chat.screens.HushSettings.hide_photo_from", "Hide my photo from")}</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+      {(on ? friends : friends.filter(f => hidden.includes(f.id))).slice(0, 60).map(f => <CChip key={f.id} icon={hidden.includes(f.id) ? 'check' : 'user'} label={f.name} active={hidden.includes(f.id)} onPress={() => flip(f.id)} />)}
+      {!on ? <CChip icon="close" label={$t("app.chat.screens.HushSettings.clear_list", "Clear the list")} onPress={() => onChange([])} /> : null}
+    </View>
+  </>);
 }
