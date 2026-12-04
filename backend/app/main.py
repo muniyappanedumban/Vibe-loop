@@ -70,6 +70,7 @@ def start_loops(stop):
                      ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop()), ("deadletter", deadletter_loop),
                      ("hiring", hiring_loop)):
         jobs.start(name, fn, stop)
+    from .follow_alerts import loop as followalerts_loop; jobs.start("followalerts", followalerts_loop, stop)  # R72: drop alerts and followed pages, each told once (OFF until the admin)
     from .pay_orders import loop as payorders_loop; jobs.start("payorders", payorders_loop, stop)  # orders whose gateway answer was lost, and expired links
     from .media_scope import scope_loop; jobs.start("mediascope", scope_loop, stop)  # piece two backstop: only widening can wait for it (10 min)
     from .ads_delivery import flush_loop as _addeliv; jobs.start("addeliv", _addeliv, stop, leader=False, everywhere=True)   # each process writes its own counts, so the API processes too
@@ -1394,3 +1395,4 @@ from . import child_safety; app.include_router(child_safety.router)  # vlq #355 
 from . import safety_now; app.include_router(safety_now.router)  # R132 screen 59: fixed safety rules beside what runs now (features.safetyRules OFF; vibeloop7)
 from . import holidays; app.include_router(holidays.router)  # C/8 the staff's holiday list for anyone choosing a date (features.holidayDates OFF; vibeloop3)
 from . import app_packages; app.include_router(app_packages.router)  # owner decision 5: switches and pins for certificate pinning, receiving shares, 360° sphere (all OFF; native parts wait for the install; tab vibeloop4)
+from . import follow_alerts; app.include_router(follow_alerts.router)  # R72 slice 4: opt in to brand drop alerts, follow an info page (features.dropAlerts, pageFollow OFF; tab vibeloop4)
