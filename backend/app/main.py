@@ -218,6 +218,8 @@ from . import notif_rules; app.include_router(notif_rules.router)  # CAT10K M024
 from . import privacy_rules; app.include_router(privacy_rules.router)  # CAT10K M026 privacy exceptions
 from . import group_tools; app.include_router(group_tools.router)  # CAT10K M029 groups + M030 moderation
 from . import group_threads; app.include_router(group_threads.router)  # R164 threads + topics (groupThreads, groupTopics OFF)
+from . import models_conv_members, conv_members  # noqa: F401  R164 members table: mirror of Conv.members (membersTable OFF)
+app.include_router(conv_members.router)
 from . import group_stage; app.include_router(group_stage.router)  # R164 voice rooms + stage (voiceRooms, groupStage OFF)
 from . import group_bots; app.include_router(group_bots.router)  # R164 bots through our own API (groupBots OFF)
 from . import group_roles; app.include_router(group_roles.router)  # R164 group roles + automod (groupRoles, groupAutomod OFF)

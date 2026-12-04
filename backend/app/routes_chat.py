@@ -23,7 +23,8 @@ def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 # ---------- conversations ----------
 def get_conv(db: Session, cid: str, u: M.User) -> M.Conv:
     c = db.get(M.Conv, cid)
-    if not c or u.id not in c.members: raise HTTPException(404, "Conversation not found")
+    from .conv_members import is_member
+    if not c or not is_member(db, c, u): raise HTTPException(404, "Conversation not found")
     if my_state(c, u.id).get("locked"):
         from .duress import decoy
         if decoy(db): raise HTTPException(404, "Conversation not found")   # a decoy session: a locked chat isn't there
