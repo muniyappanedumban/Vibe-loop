@@ -2184,6 +2184,12 @@
   "category": "social",
   "place": "Messages"
  },
+ "landingHelpAsk": {
+  "name": "Help box on the website",
+  "purpose": "Answers from our help articles only",
+  "category": "core",
+  "place": "Website"
+ },
  "mojiFavs": {
   "name": "Favourite BubbleMojis",
   "purpose": "Kept on the phone",

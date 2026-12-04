@@ -125,6 +125,22 @@ def put_hours(b: dict, a: M.User = Depends(STAFF), db: Session = Depends(get_db)
 
 
 # ---------------- help content ----------------
+MAX_MISS_KEYS = 500
+SCRUB = re.compile(r"\S+@\S+|@[\w.]+|\d[\d\s-]{3,}\d|\d{4,}")
+
+def miss_words(db: Session, q: str) -> str:
+    """What staff may see of a missed question (vibeloop2 MED): emails, @IDs, links and every word with a digit gone; only plain words of
+    letters (2 to 20 long), at most 6 of them. Nothing left: "-". (Only words our help already uses would show nothing at all: any such word
+    finds an article, so it is never a miss.)"""
+    ws = [w for w in _norm(SCRUB.sub(" ", re.sub(r"https?://\S+", " ", q or ""))).split() if 2 <= len(w) <= 20 and not any(c.isdigit() for c in w) and w.isalpha()]
+    return " ".join(ws[:6])[:80] or "-"
+
+def record_miss(db: Session, q: str):
+    """One counter row per month; at most MAX_MISS_KEYS different texts, after that only "-" grows (any number of addresses can ask)."""
+    m = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m"); k = miss_words(db, q)
+    if k != "-" and k not in (row := _kv(db, "helpMisses", m, {})) and len(row) >= MAX_MISS_KEYS: k = "-"
+    _bump(db, "helpMisses", m, k)
+
 def _norm(q: str) -> str: return " ".join(re.findall(r"\w+", (q or "").lower()))[:80]
 
 def _ctx(module, platform, mode, lang, state, district, appVersion):
@@ -157,7 +173,7 @@ def search(q: str = Query(..., min_length=2, max_length=80), module: str | None 
         score = sum(3 for w in words if w in title) + sum(1 for w in words if w in rest)
         if score: hits.append((score, a))
     hits.sort(key=lambda x: (-x[0], x[1]["title"]))
-    if not hits: _bump(db, "helpMisses", dt.datetime.now(dt.timezone.utc).strftime("%Y-%m"), _norm(q) or "-")
+    if not hits: record_miss(db, q)
     db.commit()
     return {"q": q, "items": [_card(db, a) for _, a in hits[:20]], "contactSupport": not hits}
 
