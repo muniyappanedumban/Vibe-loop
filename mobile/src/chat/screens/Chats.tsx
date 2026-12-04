@@ -42,6 +42,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { AccessibilityInfo, AppState, useWindowDimensions } from 'react-native';
 import { nearScreen } from '../../lib/nearScreen';
 import { mentionAbove } from '../../lib/mentionJump';
+import { TheirSnapScore } from '../SnapScore';
 import { forEach, outcome, stillThere, toggle } from '../../lib/multiSelect';
 import { FarRow } from '../FarRow';
 import { useOutbox } from '../../lib/outbox';
@@ -648,6 +649,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
   return (
     <CCard style={{ marginBottom: S.md }}>
       <SectionsToolbar hush screen="ChatInfo" />
+      {c.group ? null : <TheirSnapScore uid={c.members[0]?.id} />}
       <CollapsibleSection hush screen="ChatInfo" id="shared" index={0} title={$t("app.chat.screens.Chats.shared_in_this_chat", "Shared in this chat")}>
       <CRow icon="folder" title={$t("app.chat.screens.Chats.media_files_links", "Media, files & links")} sub={$t("app.chat.screens.Chats.everything_shared_in_this_chat", "Everything shared in this chat")} onPress={() => { onDone(); nav.navigate('ChatMedia', { id: c.id, title: c.title }); }} />
       {exportOn ? <CRow icon="share" title={exporting ? 'Exporting…' : 'Export chat (PDF)'} sub={$t("app.chat.screens.Chats.your_own_copy_encrypted_messages_stay_en", "Your own copy; encrypted messages stay encrypted")} onPress={exportPdf} /> : null}
