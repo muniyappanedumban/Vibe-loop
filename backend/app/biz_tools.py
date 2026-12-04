@@ -267,6 +267,8 @@ def send_order(biz: str, u: M.User = Depends(current_user), db: Session = Depend
     if not lines: raise HTTPException(409, "Your cart is empty")
     if not all(x["inStock"] for x in lines): raise HTTPException(409, "Something in your cart is sold out. Change the cart first")
     c = open_dm(db, u, shop)
+    from .routes_chat import set_state
+    set_state(c, shop.id, request=False)      # an order to the shop's own catalogue is no stranger's request (as a lead form, lead_billing)
     text = "Order: " + ", ".join(f"{x['qty']} × {x['title']}" for x in lines) + f". Total ₹{total / 100:,.2f}"
     m = add_message(db, c, u, "text", text[:1000], ref={"order": {"items": lines, "total": total, "currency": "INR"}})
     r.value = []; db.commit(); publish_msg(db, c, m); return {"convId": c.id, "messageId": m.id, "total": total}
