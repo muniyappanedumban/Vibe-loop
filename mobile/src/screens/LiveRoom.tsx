@@ -1,3 +1,4 @@
+import { useSwitch } from '../lib/config';
 // Glow Live (ENT-6, API in vibeloop1's #284): live now list, go live, watch, comments, end.
 // The API signs a short-lived room token for our self-hosted LiveKit-class media server; video uses the LiveKit JS
 // client when it is in the build (web today). Without it — or without the media server keys in Admin → Plugs — the
@@ -50,6 +51,13 @@ export function LiveRoom({ navigation, route }: any) {
   const after = useRef(0); const opened = useRef<number | null>(null);   // the newest comment when the room opened: only later ones move
   const me = useSession(s => s.activeId); const mine = !!v?.token && v.hostId === me;  // also when the host comes back to a live that is still on
   const over = useRef(false), host = useRef(false);
+  // R72 slice 3, each OFF until the admin turns it on: liveSignalBars (the host's connection, from the live room itself, shown when weak)
+  // and liveNewFollowers (the host sees how many people followed them since this live opened; a count only, no names).
+  const sigOn = useSwitch('liveSignalBars'), folOn = useSwitch('liveNewFollowers'); const [sig, setSig] = useState<string | null>(null); const [newFol, setNewFol] = useState(0);
+  const sigRef = useRef(sigOn); sigRef.current = sigOn;
+  useEffect(() => { if (!folOn || !mine || !online()) return; let base: number | null = null;
+    const look = () => call<any>('GET', '/users/me/posts').then(r => { const n = Number(r?.user?.followers ?? 0); if (base === null) base = n; else setNewFol(Math.max(0, n - base)); }).catch(() => {});
+    look(); const t = setInterval(look, 30000); return () => clearInterval(t); }, [folOn, mine]);
   useEffect(() => {
     let alive = true, again: any = null;
     const gone = (e: any) => { if (!alive || over.current) return; setErr(e?.status === 410 ? 'This live has ended.' : e?.message ?? 'Could not join'); try { roomRef.current?.disconnect(); } catch {} };
@@ -62,6 +70,7 @@ export function LiveRoom({ navigation, route }: any) {
         if (!L || !j.url || !j.token) { setMedia('unsupported'); return; }
         setMedia('connecting'); box.current?.replaceChildren?.();
         const room = new L.Room(); roomRef.current = room;
+        if (sigRef.current && L.RoomEvent.ConnectionQualityChanged) room.on(L.RoomEvent.ConnectionQualityChanged, (q: any, p: any) => { if (p?.identity === j.hostId || (p?.isLocal && host.current)) setSig(String(q)); });
         room.on(L.RoomEvent.TrackSubscribed, (track: any) => { if (box.current && track.kind !== 'data') box.current.appendChild(track.attach()); });
         room.on(L.RoomEvent.Disconnected, (why: any) => { if (why === 2 && alive && roomRef.current === room) { over.current = true; setErr($t("app.screens.LiveRoom.open_elsewhere", "This live is open on another device or tab. It goes on there.")); return; }   // 2 = the same account joined again: coming back would throw the other one out
           if (alive && !over.current && roomRef.current === room) { setMedia('connecting'); clearTimeout(again); again = setTimeout(() => go(false), 3000); } });   // the live goes on: back in, or told that it ended
@@ -101,6 +110,10 @@ export function LiveRoom({ navigation, route }: any) {
           {Platform.OS === 'web' ? <View ref={box} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} /> : null}
           {media !== 'on' ? <Text style={{ color: '#fff', textAlign: 'center', padding: 20 }}>{media === 'connecting' ? 'Connecting…' : media === 'unsupported' ? 'You can\'t watch here. Comments work.' : 'Loading…'}</Text> : null}
         </View>}
+        {sigOn && (sig === 'poor' || sig === 'lost') ? <Mo motionKey="glow.r72_glow_live_connection_weak_bars" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, marginBottom: 8 }}>
+          {[6, 10, 14].map((h, i) => <View key={h} style={{ width: 5, height: h, borderRadius: 2, backgroundColor: i === 0 && sig === 'poor' ? C.tangerine : C.line }} />)}
+          <Text style={[T.small, { marginLeft: 6 }]} accessibilityLiveRegion="polite">{mine ? $t("app.screens.LiveRoom.your_signal_weak", "Your connection is weak") : $t("app.screens.LiveRoom.host_signal_weak", "The host's connection is weak")}</Text></Mo> : null}
+        {folOn && mine && newFol > 0 ? <Mo motionKey="glow.r72_glow_live_new_follower_toast" trigger={newFol} style={{ alignSelf: 'flex-start', marginBottom: 8 }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{(newFol === 1 ? $t("app.screens.LiveRoom.one_new_follower", "1 new follower since you went live") : $t("app.screens.LiveRoom.n_new_followers", "{n} new followers since you went live")).replace('{n}', String(newFol))}</Text></Mo> : null}
         <LiveExtras id={id} host={!!mine} show={show} />
         {mine && !ended ? <LiveShield id={id} show={show} /> : null}
         {(v as any)?.guest ? <Ev motionKey="glow.host_joins_guest" kind="rise"><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.LiveRoom.you_re_a_guest_on_this_live_your_camera_", "You're a guest on this live — your camera and mic are on.")}</Text></Ev> : null}
