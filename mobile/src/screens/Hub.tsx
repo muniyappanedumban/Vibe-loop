@@ -1,4 +1,6 @@
 import { FeeLine } from '../components/FeeLine';
+import { ProductHeart, ZoomablePicture, useReadProgress } from '../components/HubParts';
+import { useSwitch } from '../lib/config';
 import { speakUp } from '../lib/speakUp';
 import { t as $t } from '../lib/config';
 import { PassportRow } from './Competitions';
@@ -66,6 +68,8 @@ export function ContentHub({ navigation, route }: any) {
   const [pages, setPages] = useState<Page[]>([]); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { Promise.all([call<Page[]>('GET', '/pages?module=glow'), call<Page[]>('GET', '/pages?module=hush')]).then(([a, b]) => { const seen = new Set<string>(); setPages([...a, ...b].filter(p => (seen.has(p.slug) ? false : (seen.add(p.slug), true)))); }).catch(e => setErr(e.message)); }, []);
   const info = pages.filter(p => !['blog', 'news'].includes(p.kind) && (p.kind !== 'links' || f.appLinks !== false));
+  const tabsOn = useSwitch('helpHubTabs'); const [kind, setKind] = useState<string | null>(null);   // R72 slice 3: tabs by page kind (OFF = one list, as before)
+  const kinds = [...new Set(info.map(p => p.kind))]; const shownInfo = tabsOn && kind ? info.filter(p => p.kind === kind) : info;
   return (
     <Screen>
       <Header title={$t("app.screens.Hub.help_support", "Help & Support")} sub={$t("app.screens.Hub.help_hub_rules_privacy_guides_support_up", "Help Hub, rules, privacy, guides, support & updates")} />
@@ -75,7 +79,9 @@ export function ContentHub({ navigation, route }: any) {
       <Card style={{ marginBottom: 12, borderColor: C.danger }} onPress={() => navigation.navigate('PageView', { slug: 'sos-lane' })}>
         <Row icon="shield" tint={C.danger} title={$t("app.screens.Hub.sos_lane", "SOS Lane")} sub={$t("app.screens.Hub.in_danger_call_112_cyber_crime_1930_wome", "In danger? Call 112 · Cyber crime 1930 · Women helpline 181")} />
       </Card>
-      <Card>{info.map(p => <Row key={p.slug} icon={ICON[p.slug] ?? 'book'} title={p.title} sub={p.summary} onPress={() => navigation.navigate('PageView', { slug: p.slug })} />)}</Card>
+      {tabsOn && kinds.length > 1 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: 10 }}><Mo motionKey="glow.r72_glow_extras_hub_tabs_slide" trigger={kind} style={{ flexDirection: 'row', gap: 8 }}>
+        <Chip label={$t("app.screens.Hub.all_pages", "All")} active={!kind} onPress={() => setKind(null)} />{kinds.map(k => <Chip key={k} label={k.charAt(0).toUpperCase() + k.slice(1)} active={kind === k} onPress={() => setKind(k)} />)}</Mo></ScrollView> : null}
+      <Card>{shownInfo.map(p => <Row key={p.slug} icon={ICON[p.slug] ?? 'book'} title={p.title} sub={p.summary} onPress={() => navigation.navigate('PageView', { slug: p.slug })} />)}</Card>
       <CollapsibleSection screen="ContentHub" id="speak-up" index={0} title={$t("app.screens.Hub.speak_up", "Speak Up")}>
         <Card><Row icon="flag" tint={C.danger} title={$t("app.screens.Hub.report_something", "Report something")} sub={$t("app.screens.Hub.harassment_violations_scams_collab_dispu", "Harassment, violations, scams, collab disputes")} onPress={() => navigation.navigate('SpeakUp')} />
           <Row icon="clock" title={$t("app.screens.Hub.my_tickets", "My tickets")} sub={$t("app.screens.Hub.track_what_happened_to_your_reports", "Track what happened to your reports")} onPress={() => navigation.navigate('SpeakUp', { tab: 'mine' })} /></Card>
@@ -96,6 +102,7 @@ function SosLines() {
 export function PageView({ navigation, route }: any) {
   const moFaq = useMotion('both.faq_expand');
   const slug = route?.params?.slug; const [p, setP] = useState<Page | null>(null); const [open, setOpen] = useState<number | null>(0); const [err, setErr] = useState<string | null>(null);
+  const readOn = useSwitch('blogReadProgress'); const rp = useReadProgress(readOn && !!p && ['blog', 'news'].includes(p.kind));   // R72 slice 3 (OFF = as before)
   const [missing, setMissing] = useState(false); const load = () => { setErr(null); setMissing(false); call<Page>('GET', `/pages/${slug}`).then(setP).catch(e => { setMissing(e?.status === 404); setErr(e.message); }); }; useEffect(load, [slug]);
   if (slug === 'sos-lane' && !p) return (
     <Screen>
@@ -105,8 +112,8 @@ export function PageView({ navigation, route }: any) {
     </Screen>);
   if (err) return <Screen><Header title={$t("app.screens.Hub.page", "Page")} />{missing ? <NotReady always feature="This page" why={err} /> : <LoadState err={err} onRetry={load} />}</Screen>;
   if (!p) return <Screen><Header title={$t("app.screens.Hub.loading", "Loading…")} /></Screen>;
-  return (
-    <Screen>
+  return (<View style={{ flex: 1 }}>
+    <Screen onScrollY={rp.onScrollY}>
       <Header title={p.title} sub={p.updatedAt ? `Updated ${date(p.updatedAt)}${p.version ? ` · v${p.version}` : ''}` : undefined} />
       {p.coverUrl ? <Image source={{ uri: mediaUri(p.coverUrl)! }} style={{ height: 160, borderRadius: 18, marginBottom: 12 }} /> : null}
       {p.kind === 'faq' && p.items ? p.items.map((it: any, i: number) => (
@@ -121,7 +128,7 @@ export function PageView({ navigation, route }: any) {
       {p.slug === 'hit-us-up' || p.slug === 'sos-lane' ? <Btn icon="flag" title={$t("app.screens.Hub.open_a_speak_up_ticket", "Open a Speak Up ticket")} style={{ marginTop: 12 }} onPress={() => navigation.navigate('SpeakUp')} /> : null}
       {p.slug === 'help-hub' ? <GrievanceOfficerCard /> : null}
       {p.slug === 'help-hub' ? <MadeBy style={{ marginTop: 16 }} /> : null}
-    </Screen>
+    </Screen>{rp.bar}</View>
   );
 }
 
@@ -286,7 +293,8 @@ export function ProductView({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={p.title} sub={`by ${creator(p.creatorId).name}`} />
-      <Media uri={mediaUri(p.mediaUrl)} hue={(p.title.length * 37) % 360} h={200} radius={18} />
+      <ZoomablePicture uri={p.mediaUrl ? mediaUri(p.mediaUrl) : null}><Media uri={mediaUri(p.mediaUrl)} hue={(p.title.length * 37) % 360} h={200} radius={18} /></ZoomablePicture>
+      <ProductHeart id={p.id} />
       <Swing motionKey="glow.shop_item" style={{ alignSelf: 'flex-start', marginTop: 12 }}><Text style={T.h1}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text></Swing>
       {p.compareAt && p.compareAt.display !== p.price.display ? <PriceChange motionKey="glow.price_change" oldText={p.compareAt.display} newText={p.price.display} style={T.body} /> : null}
       <Text style={{ marginTop: 6, lineHeight: 21 }}>{p.desc}</Text>

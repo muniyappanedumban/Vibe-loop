@@ -33,7 +33,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   /** Optional full-bleed layer drawn behind the content (e.g. the Glow home wallpaper). */ background?: React.ReactNode;
   /** Pull to refresh (both.pull_to_refresh: brand-coloured ring). */ onRefresh?: () => Promise<any> | void;
   /** Infinite scroll: called (at most once per 800 ms) when the user is within ~1.5 screens of the end. */ onEndReached?: () => void;
-  /** Scroll position + viewport height, for screens that track what's on screen (view pings). */ onScrollY?: (y: number, viewportH: number) => void }) {
+  /** Scroll position + viewport height, for screens that track what's on screen (view pings). */ onScrollY?: (y: number, viewportH: number, contentH: number) => void }) {
   const ins = useSafeAreaInsets(); const lastEnd = React.useRef(0);
   const moPull = useMotion('both.pull_to_refresh'); const [refreshing, setRefreshing] = React.useState(false); const [pullErr, setPullErr] = React.useState(false);
   // R90: pull-to-refresh everywhere. A screen without its own refresh pulls the account's data from the server (the same sync the app
@@ -43,7 +43,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   const pull = doRefresh ? async () => { setRefreshing(true); setPullErr(false); try { await doRefresh(); } catch { setPullErr(true); } finally { setRefreshing(false); } } : undefined;
   const extra = (onEndReached || onScrollY) ? (e: any) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
-    onScrollY?.(contentOffset.y, layoutMeasurement.height);
+    onScrollY?.(contentOffset.y, layoutMeasurement.height, contentSize.height);
     if (onEndReached && contentOffset.y + layoutMeasurement.height > contentSize.height - layoutMeasurement.height * 1.5 && Date.now() - lastEnd.current > 800) { lastEnd.current = Date.now(); onEndReached(); }
   } : undefined;
   const sh = useScrollHost(extra);
