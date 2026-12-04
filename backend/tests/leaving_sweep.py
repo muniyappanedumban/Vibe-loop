@@ -103,6 +103,13 @@ def seed(S) -> dict:
         for a, b in ((FR, WHO), (WHO, FR)):
             if not db.get(M.Friend, (a, b)): db.add(M.Friend(user_id=a, friend_id=b))
         for i in (ids.get("posts") or [])[:3]: db.get(M.Post, i).at = now - 1000
+        from sqlalchemy import select as _sel
+        from app.addons.routes_addons_b8 import JarItem
+        from app.routes_chat import live_filter
+        for c in {j.conv_id for j in db.scalars(_sel(JarItem))}:      # the Memory Jar keeps only words of a message still in the chat: point one at a live one
+            m = db.scalar(_sel(M.ChatMsg.id).where(M.ChatMsg.conv_id == c, M.ChatMsg.deleted.is_(False), live_filter(now)).limit(1))
+            j = db.scalar(_sel(JarItem).where(JarItem.conv_id == c).limit(1))
+            if m and j and not db.scalar(_sel(JarItem.id).where(JarItem.conv_id == c, JarItem.msg_id == m)): j.msg_id = m
         for i in (ids.get("towns") or [])[:1]:
             if not db.get(M.TownMember, (i, FO)): db.add(M.TownMember(town_id=i, user_id=FO, role="owner"))
         for a in (FO,):
@@ -241,7 +248,7 @@ def run(S, n: int) -> dict:
 PAIR = "one's own record with that one person (swap, mentorship, booking, gift, habit, wake-up, kind note, money, calls, requests one sent)"
 FRIEND = "a friend: friends keep each other, as the chat does"
 HUSH = "Hush: a group the viewer is in with them"
-IDS_ONLY = {"/bootstrap"}
+IDS_ONLY = {"/bootstrap", "/topics/{tag}"}      # /topics/{tag}: the page says back the tag that was asked for, which the sweep fills with the id
 OWN = "a list of ids or names the viewer made"
 SHOWN = {**dict.fromkeys(("/addons/b15/wake", "/addons/b3/swaps", "/addons/b4/mentors", "/addons/b4/mentorships/{mid}/notes", "/addons/b5/office", "/addons/b5/office/creator/{ref}", "/addons/b5/thanks", "/addons/b7/habits",
                           "/addons/b8/away/{uid}", "/addons/b8/kindness", "/addons/b8/kindness/{uid}", "/addons/b8/reminders", "/addons/safe-arrival", "/calls", "/follow/requests", "/me/earn/members", "/me/gifts", "/me/hush-export",
