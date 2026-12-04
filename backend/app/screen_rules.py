@@ -1,7 +1,7 @@
 """R160: screens that no layer may switch off: signing in, account, security, privacy, safety reports, the person's data,
-deletion, appeals, guardians, and money already owed or paid. Switching them off would take away what the law or the
+deletion, appeals, guardians, own locks (app PIN, passkeys, password), Hush blocking and privacy, emergency info, and money already owed, paid or held. Switching them off would take away what the law or the
 person's own safety needs. Kept equal to admin/src/appScreens.ts ESSENTIAL_SCREENS (tests/test_screen_rules.py)."""
-ESSENTIAL = frozenset({'Account', 'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'BackstagePass', 'BusinessBilling', 'CashFlow', 'ChatSecurity', 'Copyright', 'CopyrightReport', 'DeleteAccount', 'Devices', 'Earnings', 'FollowList', 'GuardianConsent', 'HeldComments', 'MeSections', 'MutedAndBlocked', 'MyData', 'MyReceipts', 'Nominee', 'Onboarding', 'PaymentResult', 'Payments', 'PayoutDetails', 'Payouts', 'Privacy', 'PrivacyDashboard', 'Props', 'Security', 'Settings', 'SettingsHub', 'SignIn', 'SpeakUp', 'SupportTickets', 'TwoFactor', 'Wellbeing'})
+ESSENTIAL = frozenset({'Account', 'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'AppPin', 'BackstagePass', 'BusinessBilling', 'CashFlow', 'ChangePassword', 'ChatSecurity', 'Copyright', 'CopyrightReport', 'DeleteAccount', 'Devices', 'Earnings', 'EmergencyInfo', 'FollowList', 'GuardianConsent', 'HeldComments', 'HushBlocked', 'HushPrivacy', 'MeSections', 'MutedAndBlocked', 'MyData', 'MyReceipts', 'Nominee', 'Onboarding', 'Passkeys', 'PaymentResult', 'Payments', 'PayoutDetails', 'Payouts', 'Privacy', 'PrivacyDashboard', 'Props', 'Security', 'Settings', 'SettingsHub', 'SignIn', 'SpeakUp', 'SupportTickets', 'TwoFactor', 'Wallet', 'Wellbeing'})
 
 
 def validate(override: dict) -> str | None:

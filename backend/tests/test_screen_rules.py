@@ -12,7 +12,7 @@ def test_refused_when_saved(client, admin):
 
 def test_an_old_layer_is_ignored():
     assert keep({"DeleteAccount": False, "Blog": False}) == {"DeleteAccount": True, "Blog": False}
-    assert {"SignIn", "DeleteAccount", "MyData", "SpeakUp", "Payouts", "AccountStanding"} <= ESSENTIAL
+    assert {"SignIn", "DeleteAccount", "MyData", "SpeakUp", "Payouts", "AccountStanding", "AppPin", "Passkeys", "ChangePassword", "HushBlocked", "HushPrivacy", "EmergencyInfo", "Wallet"} <= ESSENTIAL
 
 
 def test_a_screen_can_still_be_switched_off(client, admin):

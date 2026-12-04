@@ -34,8 +34,9 @@ export const APP_SCREENS: string[] = [
   'WakeUpBuddy', 'Wallet', 'WanderLists', 'WatchQueue', 'Wellbeing', 'WishShelf', 'WorkoutPair',
 ];
 export const ESSENTIAL_SCREENS: string[] = [
-  'Account', 'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'BackstagePass', 'BusinessBilling', 'CashFlow', 'ChatSecurity', 'Copyright',
-  'CopyrightReport', 'DeleteAccount', 'Devices', 'Earnings', 'FollowList', 'GuardianConsent', 'HeldComments', 'MeSections', 'MutedAndBlocked', 'MyData',
-  'MyReceipts', 'Nominee', 'Onboarding', 'PaymentResult', 'Payments', 'PayoutDetails', 'Payouts', 'Privacy', 'PrivacyDashboard', 'Props',
-  'Security', 'Settings', 'SettingsHub', 'SignIn', 'SpeakUp', 'SupportTickets', 'TwoFactor', 'Wellbeing',
+  'Account', 'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'AppPin', 'BackstagePass', 'BusinessBilling', 'CashFlow', 'ChangePassword',
+  'ChatSecurity', 'Copyright', 'CopyrightReport', 'DeleteAccount', 'Devices', 'Earnings', 'EmergencyInfo', 'FollowList', 'GuardianConsent', 'HeldComments',
+  'HushBlocked', 'HushPrivacy', 'MeSections', 'MutedAndBlocked', 'MyData', 'MyReceipts', 'Nominee', 'Onboarding', 'Passkeys', 'PaymentResult',
+  'Payments', 'PayoutDetails', 'Payouts', 'Privacy', 'PrivacyDashboard', 'Props', 'Security', 'Settings', 'SettingsHub', 'SignIn',
+  'SpeakUp', 'SupportTickets', 'TwoFactor', 'Wallet', 'Wellbeing',
 ];
