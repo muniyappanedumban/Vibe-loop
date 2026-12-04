@@ -65,11 +65,12 @@ def test_a_seat_on_a_plan(client):
     with SessionLocal() as db: db.add_all([M.KV(ns="plans", key="seats:kvt_a", value=["usr_riya", "u9"]), M.KV(ns="plans", key="seats:kvt_b", value=["u9"]), M.KV(ns="plans", key="kvt_other", value={"usr_riya": 1})]); db.commit()
     try:
         with SessionLocal() as db: assert list(db.scalars(seat_rows("usr_riya"))) == ["seats:kvt_a"] and list(db.scalars(seat_rows("usr_ri"))) == []
-        with engine.connect() as c:
-            c.exec_driver_sql("SET LOCAL enable_seqscan = off"); c.exec_driver_sql("SET LOCAL enable_indexscan = off")
+        with engine.connect() as c:      # on a few rows the planner may take the primary key: it is hidden here, in a transaction that is rolled back
+            c.exec_driver_sql("SET LOCAL enable_seqscan = off"); c.exec_driver_sql("SET LOCAL enable_indexscan = off"); c.exec_driver_sql("ALTER TABLE kv DROP CONSTRAINT kv_pkey")
             q = seat_rows("u1").compile(dialect=engine.dialect); esc = q.escaped_bind_names or {}
             vals = {esc.get(k, k): json.dumps(v) if isinstance(v, list) else v for k, v in q.params.items()}
-            assert "ix_kv_plans_seats" in "\n".join(r[0] for r in c.exec_driver_sql("EXPLAIN " + q.string, vals))
+            p = "\n".join(r[0] for r in c.exec_driver_sql("EXPLAIN " + q.string, vals)); c.rollback()
+            assert "ix_kv_plans_seats" in p, p
     finally:
         with SessionLocal() as db: db.query(M.KV).filter(M.KV.key.in_(("seats:kvt_a", "seats:kvt_b", "kvt_other"))).delete(); db.commit()
 
@@ -98,5 +99,9 @@ def test_bad_old_values_fail_neither_the_upgrade_nor_the_saving(client):
 def test_prefix_lists_use_their_small_index(client, ns):
     from sqlalchemy import text
     q = str(select(M.KV).where(M.KV.ns == ns, M.KV.key.startswith("usr_riya:", autoescape=True)).compile(dialect=engine.dialect, compile_kwargs={"literal_binds": True})).replace("%%", "%")
-    with engine.connect() as c:
-        c.exec_driver_sql("SET LOCAL enable_seqscan = off"); assert "ix_kv_key_prefix" in "\n".join(r[0] for r in c.execute(text("EXPLAIN " + q.replace(":", "\\:"))))
+    with engine.connect() as c:      # a namespace with its own "by field" index too (leadinv, org_invite): on a few rows that one may win, so it is hidden here, rolled back after
+        c.exec_driver_sql("SET LOCAL enable_seqscan = off")
+        for (n, f) in M.KV_BY:
+            if n == ns: c.exec_driver_sql(f"DROP INDEX IF EXISTS ix_kv_{n.lower()}_{f.lower()}")
+        p = "\n".join(r[0] for r in c.execute(text("EXPLAIN " + q.replace(":", "\\:")))); c.rollback()
+    assert "ix_kv_key_prefix" in p, p
