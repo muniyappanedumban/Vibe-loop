@@ -129,14 +129,21 @@ def photo_rule(u: M.User) -> str:
 def photo_visible(u: M.User, friends: set | None = None) -> bool:
     """Hush photoVisibility: may the current viewer see u's chat photo? Lists pass `friends` (see photo_friends) to avoid a query each."""
     w = photo_rule(u)
-    if w == "everyone": return True
     v = VIEWER.get()
     if v and v["id"] == u.id: return True
+    if v and v["id"] in photo_hidden_from(u): return False      # R163 "except these people", whatever the rule says
+    if w == "everyone": return True
     if w == "nobody" or not v: return False
     if friends is not None: return u.id in friends
     from sqlalchemy.orm import object_session
     db = object_session(u)
     return bool(db) and are_friends(db, u.id, v["id"])
+
+def photo_hidden_from(u: M.User):
+    """hush.photoHideFrom: people who never see this person's chat photo. Unreadable: hidden from everybody (user_json HideAll)."""
+    from .user_json import HideAll
+    h = ((u.settings or {}).get("hush") or {}).get("photoHideFrom")
+    return HideAll() if h is not None and not (isinstance(h, list) and all(isinstance(x, str) for x in h)) else HideAll() if h and "*" in h else set(h or [])
 
 def glow_photo(u: M.User, friends: set | None = None) -> str | None:
     """Photo for Glow content: the Glow one, else the Hush one only for people its photoVisibility allows."""
