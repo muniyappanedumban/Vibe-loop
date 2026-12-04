@@ -77,7 +77,7 @@ test('gate after a token-less refresh: refused → signed out (even though the a
   assert.equal(gateAfterRefresh({ why: 'none' }, 'A', 'A'), true);         // no refresh token / old server: the 401 stands
   assert.equal(gateAfterRefresh({ why: 'none' }, 'A', 'B'), false);
   const s = __RFS('src/lib/api.ts', 'utf8');
-  assert.match(s, /await forgetAccount\(activeId, true\); return \{ why: 'refused' \}/); assert.match(s, /catch \{ return \{ why: 'offline' \}; \}/);
+  assert.match(s, /await forgetAccount\(activeId\); return \{ why: 'refused' \}/); assert.match(s, /catch \{ return \{ why: 'offline' \}; \}/);
 });
 
 test('signing out of A while somebody switches to B forgets A and leaves B alone', async () => {
