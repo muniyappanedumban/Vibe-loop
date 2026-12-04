@@ -1,6 +1,8 @@
 // Small per-message helpers for Hush bubbles (curated 046/074, 087, 077). Each one is opt-in per tap and says plainly
 // what leaves the phone.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { create } from 'zustand';
+import { Mo } from '../lib/motionKit';
 import { Text, Pressable, Linking, View } from 'react-native';
 import { CC } from './theme';
 import { confirm } from '../lib/dialog';
@@ -20,22 +22,23 @@ export function VoiceTranscript({ msgId, me }: { msgId: string; me: boolean }) {
     <Text style={{ fontSize: 11, fontWeight: '700', color: tone(me), marginTop: 4 }}>{busy ? 'Transcribing…' : 'Show transcript'}</Text>{err ? <Text style={{ fontSize: 10, color: tone(me) }}>{err}</Text> : null}</Pressable>;
 }
 
-/** 087: translate one incoming message in place; the original stays one tap away. End-to-end encrypted texts are only
- *  sent after the person agrees, because translating means our server sees that message. */
-export function MsgTranslate({ text, e2ee }: { text: string; e2ee?: boolean }) {
-  const on = useConfig(s => s.cfg.features?.translation === true); const lang = useShownLang();
-  const [out, setOut] = useState<string | null>(null); const [show, setShow] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
-  if (!on || !text?.trim() || text.length > 5000) return null;
-  const go = () => {
-    if (out) return setShow(!show);
-    const run = () => { setBusy(true); setErr(null); call<any>('POST', '/translate', { text, target: /^(en|hi|ta|te|kn|ml|mr|bn|gu|pa|ur|or)$/.test(lang) ? lang : 'en' })
-      .then(r => { setOut(r.text); setShow(true); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
-    if (e2ee) confirm({ title: 'Translate this message?', message: 'This message is end-to-end encrypted. To translate it, its text is sent to VibeLoop\'s own server, which doesn\'t keep it. Only this message is sent.', ok: 'Translate' }).then(yes => { if (yes) run(); });
-    else run();
-  };
+/** 087 (owner, 4 Dec): translate one incoming message in place, by VibeLoop's own model; "Show original" is one tap away. Never for a chat
+ *  locked with the PIN, an encrypted or a view-once message (the server refuses them too). A chat set to translate does it by itself. */
+export const TR_LANGS = ['en', 'as', 'bn', 'brx', 'doi', 'gu', 'hi', 'kn', 'ks', 'kok', 'mai', 'ml', 'mni', 'mr', 'ne', 'or', 'pa', 'sa', 'sat', 'sd', 'ta', 'te', 'ur'];
+export const useChatTranslate = create<{ convId: string | null; target: string | null; locked: boolean; set: (v: { convId: string | null; target: string | null; locked: boolean }) => void }>(set => ({ convId: null, target: null, locked: false, set: v => set(v) }));
+const seen = new Map<string, string>();      // this session only, in memory: a translation is never written to the phone either
+
+export function MsgTranslate({ msgId, text }: { msgId: string; text: string }) {
+  const on = useConfig(s => s.cfg.features?.translation === true); const lang = useShownLang(); const { target: auto, locked } = useChatTranslate();
+  const target = auto || (TR_LANGS.includes(lang) ? lang : 'en'); const key = `${msgId}:${target}`;
+  const [out, setOut] = useState<string | null>(seen.get(key) ?? null); const [show, setShow] = useState(!!auto && seen.has(key)); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const run = () => { setBusy(true); setErr(null); call<any>('POST', `/messages/${msgId}/translate`, { target })
+    .then(r => { seen.set(key, r.text); setOut(r.text); setShow(true); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
+  useEffect(() => { if (on && auto && !locked && !out && !busy && text?.trim()) run(); }, [on, auto, locked]);      // eslint-disable-line react-hooks/exhaustive-deps
+  if (!on || locked || !msgId || !text?.trim() || text.length > 5000) return null;
   return <View>
-    {show && out ? <View style={{ marginTop: 4 }}><Text style={{ color: CC.ink }}>{out}</Text><Text style={{ fontSize: 10, color: CC.inkSoft }}>Machine translation</Text></View> : null}
-    <Pressable onPress={go} disabled={busy} hitSlop={8} accessibilityRole="button"><Text style={{ fontSize: 11, fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? 'Translating…' : show ? 'Show original' : 'Translate'}</Text></Pressable>
+    {show && out ? <Mo motionKey="hush.r72_hush_messages_translate_bubble_swap" trigger={show}><View style={{ marginTop: 4 }}><Text style={{ color: CC.ink }}>{out}</Text><Text style={{ fontSize: 10, color: CC.inkSoft }}>Machine translation · may be wrong</Text></View></Mo> : null}
+    <Pressable onPress={() => out ? setShow(!show) : run()} disabled={busy} hitSlop={8} accessibilityRole="button"><Text style={{ fontSize: 11, fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? 'Translating…' : show ? 'Show original' : 'Translate'}</Text></Pressable>
     {err ? <Text style={{ fontSize: 10, color: CC.inkSoft }}>{err}</Text> : null}</View>;
 }
 
