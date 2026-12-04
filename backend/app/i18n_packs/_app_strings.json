@@ -6018,5 +6018,6 @@
  "app.chat.BizShop.send_order": "Send order in chat",
  "app.chat.BizShop.open_shop": "Open shop",
  "app.chat.BizShop.paid": "Paid",
- "app.chat.BizShop.pay_now": "Pay now (UPI or card)"
+ "app.chat.BizShop.pay_now": "Pay now (UPI or card)",
+ "app.chat.BizChatTools.chat": "chat"
 }

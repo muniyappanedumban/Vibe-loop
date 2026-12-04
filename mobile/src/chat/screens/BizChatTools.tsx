@@ -23,7 +23,7 @@ export function BizChatTools({ navigation }: any) {
   return <View style={{ flex: 1 }}><CScreen>
     <CHeader title={$t('app.chat.BizChatTools.title', 'Business chat tools')} sub={$t('app.chat.BizChatTools.sub', 'Replies and order for your customers')} />
     {t.parts.bizStats && st ? <CCard style={{ marginBottom: 12 }}><Text style={ct.h3}>{$t('app.chat.BizChatTools.last_7', 'Last 7 days')}</Text>
-      <Text style={ct.small}>{st.chats} {$t('app.chat.BizChatTools.chats', 'chats')} · {st.received} {$t('app.chat.BizChatTools.received', 'received')} · {st.sent} {$t('app.chat.BizChatTools.sent', 'sent')} · {st.answered} {$t('app.chat.BizChatTools.answered', 'answered')}</Text></CCard> : null}
+      <Text style={ct.small}>{st.chats} {st.chats === 1 ? $t('app.chat.BizChatTools.chat', 'chat') : $t('app.chat.BizChatTools.chats', 'chats')} · {st.received} {$t('app.chat.BizChatTools.received', 'received')} · {st.sent} {$t('app.chat.BizChatTools.sent', 'sent')} · {st.answered} {$t('app.chat.BizChatTools.answered', 'answered')}</Text></CCard> : null}
     {t.parts.bizBroadcast ? <CBtn small kind="ghost" title={$t('app.chat.BizBroadcasts.title', 'Broadcast lists')} onPress={() => navigation.navigate('BizBroadcasts')} style={{ marginBottom: 12, alignSelf: 'flex-start' }} /> : null}
     {t.parts.bizGreeting ? <CCard style={{ marginBottom: 12 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={ct.h3}>{$t('app.chat.BizChatTools.greeting', 'Greeting message')}</Text>
       <Switch accessibilityLabel={$t('app.chat.BizChatTools.greeting', 'Greeting message')} value={t.greeting.on} onValueChange={on => save({ greeting: { ...t.greeting, on } })} /></View>

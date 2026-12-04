@@ -68,7 +68,7 @@ class ToolsIn(BaseModel):
 @router.get("/me/biz-tools")
 def get_tools(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); t = tools(db, u.id)
-    return {**t, "parts": {p: _on(db, u, p) for p in PARTS}}
+    return {**t, "parts": {p: _on(db, u, p) for p in (*PARTS, "bizBroadcast", "bizCatalog", "bizPay")}}
 
 @router.put("/me/biz-tools")
 def put_tools(b: ToolsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
