@@ -16,7 +16,7 @@ router = APIRouter(tags=["spotlight"])
 
 def score(views: int, eng: dict) -> float:
     """Watching counts, and what people did after watching counts more. Pure, tested."""
-    return views + 5 * eng.get("reactions", 0) + 8 * eng.get("comments", 0) + 10 * eng.get("saves", 0)
+    return views + 15 * eng.get("reactions", 0) + 25 * eng.get("comments", 0) + 30 * eng.get("saves", 0)
 
 
 def clamp(v, lo: int, hi: int, dflt: int) -> int:
