@@ -165,7 +165,7 @@ function StudySprintScreen({ route }: any) {
         <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.extras.B9.in", "In:")} {cur.members.filter(m => !cur.quit.some(q => q?.id === m?.id)).map(m => m?.name).join(', ')}</Text>
         <Btn title={cur.joined ? 'Leave sprint' : 'Join sprint'} kind={cur.joined ? 'ghost' : 'prism'} disabled={busy} onPress={() => act(cur.joined ? 'leave' : 'join')} style={{ marginTop: 10 }} />
       </Card> : <Card>
-        <Text style={T.small}>{$t("app.screens.extras.B9.length", "Length")}</Text><View style={{ flexDirection: 'row', gap: 6, marginVertical: 8 }}>{[25, 50].map(m => <Chip key={m} label={`${m} min`} active={mins === m} onPress={() => setMins(m)} />)}</View>
+        <Text style={T.small}>{$t("app.screens.extras.B9.length", "Length")}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{[25, 50].map(m => <Chip key={m} label={`${m} min`} active={mins === m} onPress={() => setMins(m)} />)}</View>
         <Field label={$t("app.screens.extras.B9.goal_optional", "Goal (optional)")} value={goal} onChangeText={setGoal} maxLength={120} placeholder={$t("app.screens.extras.B9.e_g_finish_chapter_4", "e.g. Finish chapter 4")} />
         <Btn title={$t("app.screens.extras.B9.start_sprint", "Start sprint")} icon="clock" disabled={busy} onPress={start} /></Card>}
       <CollapsibleSection screen="StudySprint" id="this-week-s-minutes" index={0} title={$t("app.screens.extras.B9.this_week_s_minutes", "This week's minutes")}>{!d.board.length ? <Empty text="Complete a sprint to get on the board." /> : <Card>{d.board.map((b, i) =>
@@ -198,7 +198,7 @@ function SharedBudgetScreen({ route }: any) {
       {!list.length ? <Empty text="No budgets in this chat yet." /> : list.map(b => <Card key={b.id} style={{ marginBottom: S.md }}>
         <Text style={T.h2}>{b.title}</Text><Text style={T.tiny}>{money(b.totalSpent, b.currency)} {$t("app.screens.extras.B9.of", "of")} {money(b.totalLimit, b.currency)} · by {b.createdBy?.name}</Text>
         {b.categories.map(k => <View key={k.id} style={{ marginTop: 10 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={T.body}>{k.name}</Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={[T.body, { flexShrink: 1 }]}>{k.name}</Text>
             <Text style={[T.small, k.remaining < 0 ? { color: C.pink } : null]}>{k.remaining < 0 ? 'over by ' + money(-k.remaining, b.currency) : money(k.remaining, b.currency) + ' left'}</Text></View>
           <Bar pct={Math.min(100, (k.spent / k.limit) * 100)} color={k.remaining < 0 ? C.pink : C.violet} /></View>)}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>{b.categories.map(k => <Chip key={k.id} label={k.name} active={sel[b.id] === k.id} onPress={() => setSel({ ...sel, [b.id]: k.id })} />)}</View>

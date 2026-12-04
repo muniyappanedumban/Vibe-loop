@@ -24,7 +24,7 @@ import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput, Pla
 import { signedInLabel } from '../lib/signedInLabel';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, R, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, useToast, Field, Bar, Segmented, LoadState } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Section, Row, Toggle, useToast, Field, Bar, Segmented, LoadState, Choices } from '../components/UI';
 import { QuickTapEditor } from '../components/QuickTaps';
 import { DesignPicker } from '../components/DesignPicker';
 import { TypingThemePick } from '../components/TypingThemePick';
@@ -175,7 +175,7 @@ export function Trust({ navigation }: any) {
         <CollapsibleSection screen="Trust" id="accounts" index={1} title={$t("app.screens.Extras.accounts", "Accounts")}>
           {st.creators.slice(0, 4).map(c => (
             <Card key={c.id} style={{ marginBottom: 8, padding: 10 }}>
-              <Row title={c.name} sub={c.handle} right={<View style={{ flexDirection: 'row', gap: 6 }}>
+              <Row title={c.name} sub={c.handle} right={<View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '60%', gap: 6 }}>
                 <Chip label={st.restricted.includes(c.id) ? 'Restricted' : 'Restrict'} active={st.restricted.includes(c.id)} onPress={() => edge('restrict', c)} />
                 <Chip label={edging === `block ${c.id}` ? 'Blocking…' : sure === c.id ? 'Tap again to block' : st.blocked.includes(c.id) ? 'Blocked' : 'Block'} active={st.blocked.includes(c.id) || sure === c.id} onPress={() => edge('block', c)} />
               </View>} />
@@ -257,11 +257,11 @@ function AppearanceCard() {
     <Card style={{ marginBottom: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={m}><Icon name="palette" size={20} /></Fx><Text style={T.h3}>{$t("app.screens.Extras.appearance", "Appearance")}</Text></View>
       <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.light_dark_or_follow_your_phone_the_app_", "Light, Dark or follow your phone. The app restarts once to apply it.")}</Text>
-      <Segmented options={opts()} value={fix(m)} onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
+      <Choices options={opts()} value={fix(m)} onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
       {splitOn ? <View style={{ marginTop: 12 }}>
         <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.Extras.glow_and_hush_separately", "Glow and Hush separately")}</Text>
-        <Text style={[T.small, { marginBottom: 4 }]}>{$t("app.screens.Extras.motion_glow", "Glow")}</Text><Segmented options={opts('social')} value={fix(shown.social)} onChange={(v: string) => pick('social', v)} />
-        <Text style={[T.small, { marginTop: 8, marginBottom: 4 }]}>{$t("app.screens.Extras.motion_hush", "Hush")}</Text><Segmented options={opts('chat')} value={fix(shown.chat)} onChange={(v: string) => pick('chat', v)} />
+        <Text style={[T.small, { marginBottom: 4 }]}>{$t("app.screens.Extras.motion_glow", "Glow")}</Text><Choices options={opts('social')} value={fix(shown.social)} onChange={(v: string) => pick('social', v)} />
+        <Text style={[T.small, { marginTop: 8, marginBottom: 4 }]}>{$t("app.screens.Extras.motion_hush", "Hush")}</Text><Choices options={opts('chat')} value={fix(shown.chat)} onChange={(v: string) => pick('chat', v)} />
         {draft ? <View style={{ marginTop: 10 }}>
           <View style={{ flexDirection: 'row', gap: 10 }}>{(['social', 'chat'] as const).map(mod => { const p = previewPalette(mod, draft[mod]); return (
             <View key={mod} style={{ flex: 1, borderRadius: 14, padding: 10, backgroundColor: p.bg, borderWidth: 1, borderColor: C.line }} accessibilityLabel={mod === 'social' ? $t("app.screens.Extras.glow_preview", "Glow preview") : $t("app.screens.Extras.hush_preview", "Hush preview")}>
@@ -299,7 +299,7 @@ function AccessibilityCard() {
         onChange={(v: string) => save({ ...a, text: v as any })} />
       <View style={{ marginTop: 10 }}><Toggle label={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} value={a.contrast} onChange={v => save({ ...a, contrast: v })} /></View>
       {fontOn ? <View style={{ marginTop: 12 }}><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Extras.font", "Font")}</Text>
-        <Segmented options={fontChoices(Platform.OS)} value={fontPref()} onChange={(v: string) => { setFont(v as FontId); }} /></View> : null}
+        <Choices options={fontChoices(Platform.OS)} value={fontPref()} onChange={(v: string) => { setFont(v as FontId); }} /></View> : null}
       <ComfortToggles />
       <ComfortSyncRow />
     </Card>

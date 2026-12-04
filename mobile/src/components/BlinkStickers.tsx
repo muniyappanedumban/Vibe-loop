@@ -155,8 +155,8 @@ function BlinkStickersEditScreen({ route }: any) {
             ))}
             {opts.length < 4 ? <Btn small kind="ghost" title={$t("app.components.BlinkStickers.add_option", "Add option")} onPress={() => setOpts(x => [...x, ''])} /> : null}
           </>) : null}
-          {kind === 'slider' ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{['😍', '🔥', '😂', '😮', '💜'].map(e => <Chip key={e} label={e} active={emoji === e} onPress={() => setEmoji(e)} />)}</View> : null}
-          {kind === 'countdown' ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{[1, 6, 24, 72].map(h => <Chip key={h} label={`${h}h`} active={hours === h} onPress={() => setHours(h)} />)}</View> : null}
+          {kind === 'slider' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{['😍', '🔥', '😂', '😮', '💜'].map(e => <Chip key={e} label={e} active={emoji === e} onPress={() => setEmoji(e)} />)}</View> : null}
+          {kind === 'countdown' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{[1, 6, 24, 72].map(h => <Chip key={h} label={`${h}h`} active={hours === h} onPress={() => setHours(h)} />)}</View> : null}
           {kind === 'link' ? (<><Field label={$t("app.components.BlinkStickers.link_https_only", "Link (https only)")} value={url} onChangeText={setUrl} autoCapitalize="none" maxLength={300} /><Field label={$t("app.components.BlinkStickers.button_text", "Button text")} value={label} onChangeText={setLabel} maxLength={40} /></>) : null}
           <Btn title={$t("app.components.BlinkStickers.add_sticker", "Add sticker")} icon="plus" onPress={add} />
         </Card>

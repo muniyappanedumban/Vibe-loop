@@ -28,8 +28,8 @@ export function LiveNow({ navigation }: any) {
       <Card style={{ marginBottom: 10 }}>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.LiveRoom.go_live", "Go live")}</Text>
         <Field value={title} onChangeText={setTitle} placeholder={$t("app.screens.LiveRoom.what_s_your_live_about", "What's your live about?")} maxLength={120} />
-        <View style={{ flexDirection: 'row', gap: 8, marginVertical: 8 }}>{(['everyone', 'followers'] as const).map(a => <Chip key={a} label={a === 'everyone' ? 'Everyone' : 'Followers'} active={aud === a} onPress={() => setAud(a)} />)}</View>
-        <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{(['video', 'audio'] as const).map(m => <Chip key={m} label={m === 'video' ? 'Video' : 'Audio room'} active={mode === m} onPress={() => setMode(m)} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 }}>{(['everyone', 'followers'] as const).map(a => <Chip key={a} label={a === 'everyone' ? 'Everyone' : 'Followers'} active={aud === a} onPress={() => setAud(a)} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{(['video', 'audio'] as const).map(m => <Chip key={m} label={m === 'video' ? 'Video' : 'Audio room'} active={mode === m} onPress={() => setMode(m)} />)}</View>
         <Btn title={$t("app.screens.LiveRoom.start_live", "Start live")} icon="live" disabled={title.trim().length < 3} onPress={start} />
       </Card>
       {rows?.length ? rows.map(v => <Card key={v.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('LiveRoom', { id: v.id })}>

@@ -74,7 +74,7 @@ export function StudioFx({ navigation }: any) {
       <Btn small kind="ghost" title={src ? `Change ${kind === 'audio' ? 'audio' : kind === 'images' ? 'photo' : 'video'}` : `Pick ${kind === 'audio' ? 'an audio or video' : kind === 'images' ? 'a photo' : 'a video'}`} onPress={pick} />
       {src ? <Text style={[T.small, { marginTop: 4 }]}>{src.name}</Text> : null}
       {op === 'audiogram' ? <Btn small kind="ghost" title={img ? 'Change cover photo' : 'Add a cover photo (optional)'} onPress={pickCover} style={{ marginTop: 6 }} /> : null}
-      {op === 'motion' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{(['zoom', 'pan', 'parallax'] as const).map(e => <Chip key={e} label={e} active={effect === e} onPress={() => setEffect(e)} />)}</View>
+      {op === 'motion' ? <><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{(['zoom', 'pan', 'parallax'] as const).map(e => <Chip key={e} label={e} active={effect === e} onPress={() => setEffect(e)} />)}</View>
         <Field value={secs} onChangeText={setSecs} placeholder={$t("app.screens.StudioFx.seconds_3_15", "Seconds (3–15)")} keyboardType="number-pad" maxLength={2} /></> : null}
       {op === 'frame' ? <><View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>{(['polaroid', 'film', 'border', 'split2'] as const).map(k => <Chip key={k} label={k === 'split2' ? 'Side by side' : k} active={style === k} onPress={() => setStyle(k)} />)}</View>
         {style === 'split2' ? <Btn small kind="ghost" title={img ? 'Change second photo' : 'Pick the second photo'} onPress={pickCover} style={{ marginTop: 6 }} /> : null}</> : null}
@@ -83,7 +83,7 @@ export function StudioFx({ navigation }: any) {
         <Chip label={zoom ? 'Reaction zoom on' : 'Reaction zoom off'} active={zoom} onPress={() => setZoom(!zoom)} /></> : null}
       {op === 'lowerthird' ? <><Field value={title} onChangeText={setTitle} placeholder={$t("app.screens.StudioFx.name_or_title", "Name or title")} maxLength={40} /><Field value={sub} onChangeText={setSub} placeholder={$t("app.screens.StudioFx.second_line_optional", "Second line (optional)")} maxLength={50} /></> : null}
       {op === 'counter' ? <><Field value={from} onChangeText={setFrom} placeholder={$t("app.screens.StudioFx.from", "From")} keyboardType="number-pad" /><Field value={to} onChangeText={setTo} placeholder={$t("app.screens.StudioFx.to", "To")} keyboardType="number-pad" /><Field value={label} onChangeText={setLabel} placeholder={$t("app.screens.StudioFx.label_e_g_fans", "Label, e.g. fans")} maxLength={20} /></> : null}
-      {heights.length > 1 ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{heights.map(h => <Chip key={h} label={`${h}p`} active={height === h} onPress={() => setHeight(h)} />)}</View> : null}
+      {heights.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>{heights.map(h => <Chip key={h} label={`${h}p`} active={height === h} onPress={() => setHeight(h)} />)}</View> : null}
       {waits && jobId && !busy ? <><Text style={[T.small, { marginTop: 8 }]}>{waits}</Text><View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small title="Check again" onPress={again} /><Btn small kind="ghost" title="Start over" onPress={() => { setJobId(null); setWaits(''); }} /></View></> : null}
       <Btn title={busy || 'Render'} disabled={!src || !!busy || !!jobId || (op === 'lowerthird' && !title.trim()) || (op === 'frame' && style === 'split2' && !img)} onPress={make} style={{ marginTop: 10 }} />
     </Card>

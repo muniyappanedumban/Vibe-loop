@@ -30,7 +30,7 @@ export function Premieres({ navigation }: any) {
       <Text style={T.h3}>{$t("app.screens.Premieres.your_video", "Your video")}</Text>
       {mine.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: S.sm }}>{mine.map(p => <Chip key={p.id} label={(p.text || 'Video').slice(0, 30)} active={pick === p.id} onPress={() => setPick(p.id)} />)}</View> : <LoadState loading={!own.d && !own.err} err={own.err} onRetry={own.load} empty={own.d ? 'You have no public video Drops yet.' : null} />}
       <Text style={T.h3}>{$t("app.screens.Premieres.starts_in", "Starts in")}</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.sm }}>{[1, 3, 24].map(x => <Chip key={x} label={x === 24 ? '1 day' : `${x} h`} active={h === x} onPress={() => setH(x)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: S.sm }}>{[1, 3, 24].map(x => <Chip key={x} label={x === 24 ? '1 day' : `${x} h`} active={h === x} onPress={() => setH(x)} />)}</View>
       <Btn small title={$t("app.screens.Premieres.plan_premiere", "Plan premiere")} disabled={busy || !pick} onPress={create} /></Card> : null}
     {d?.map(p => <Card key={p.id} style={{ marginBottom: S.md }} onPress={() => navigation.navigate('PremiereView', { id: p.id })}>
       <Text style={T.h3}>{p.title || 'Premiere'}</Text><Text style={T.small}>{[p.host?.name, p.status === 'live' ? 'live now' : `starts ${when(p.startAt)}`].filter(Boolean).join(' · ')}</Text></Card>)}

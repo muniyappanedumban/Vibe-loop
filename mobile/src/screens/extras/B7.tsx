@@ -142,7 +142,7 @@ function LendLogScreen({ route }: any) {
         <Row icon={x.returned ? 'check' : 'archive'} tint={x.overdue ? C.danger : x.returned ? C.inkSoft : C.violet} title={x.item}
           sub={`${x.iLent ? `Lent to ${x.borrower?.name}` : `Borrowed from ${x.lender?.name}`}${x.returned ? ' · returned' : x.dueAt ? ` · due ${day(x.dueAt)}` : ''}`}
           right={x.overdue ? <Tag label={$t("app.screens.extras.B7.overdue", "OVERDUE")} color={C.danger} bg="#FDE8EA" /> : undefined} />
-        {x.iLent ? <View style={{ flexDirection: 'row', gap: 8 }}>
+        {x.iLent ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Btn small kind="ghost" title={x.returned ? 'Not returned' : 'Got it back'} icon="check" disabled={busy} onPress={() => run('POST', `/addons/b7/lends/${x.id}/returned`, undefined, 'Updated')} />
           {!x.returned ? <Btn small kind="ghost" title={$t("app.screens.extras.B7.remind", "Remind")} icon="bell" disabled={busy} onPress={() => run('POST', `/addons/b7/lends/${x.id}/remind`, undefined, 'Reminder sent')} /> : null}
           <Btn small kind="ghost" title="" icon="trash" disabled={busy} onPress={() => run('DELETE', `/addons/b7/lends/${x.id}`, undefined, 'Deleted')} />
@@ -198,7 +198,7 @@ function TripPlannerScreen({ route }: any) {
       <Row icon="compass" title={t.title} sub={`${t.days.length} days · ${t.stops} stops · by ${t.createdBy?.name ?? '—'}`} onPress={() => setOpen(open === t.id ? null : t.id)} />
       {open === t.id ? <>
         {t.days.map(dy => <View key={dy.id} style={{ marginTop: S.sm }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={T.h3}>{dy.label}</Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={[T.h3, { flexShrink: 1 }]}>{dy.label}</Text>
             <View style={{ flexDirection: 'row', gap: 6 }}><Btn small kind="ghost" title="+ Stop" onPress={() => setF({ dayId: dy.id, time: '', title: '', note: '' })} />
               {t.days.length > 1 ? <Btn small kind="ghost" title="" icon="trash" disabled={busy} onPress={() => patch(t, { op: 'removeDay', dayId: dy.id }, 'Day removed')} /> : null}</View></View>
           {!dy.items.length ? <Text style={T.small}>{$t("app.screens.extras.B7.no_stops_yet", "No stops yet.")}</Text> : dy.items.map((it, k) => <Row key={it.id} icon="pin" title={`${it.time ? it.time + ' · ' : ''}${it.title}`} sub={it.note || undefined}

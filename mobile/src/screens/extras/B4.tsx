@@ -97,7 +97,7 @@ export function MentorMatch({ navigation }: any) {
       <CollapsibleSection screen="MentorMatch" id="your-mentorships" index={0} title={$t("app.screens.extras.B4.your_mentorships", "Your mentorships")}><Card>
         {d.mentorships.map(m => <Row key={m.id} icon="users" title={`${m.topic} · ${m.iAmMentor ? m.mentee?.name : m.mentor?.name}`} sub={`${m.iAmMentor ? 'You mentor' : 'Your mentor'} · ${m.status}${m.note ? ' · ' + m.note : ''}`}
           onPress={m.status === 'active' ? () => navigation.navigate('MentorNotes', { id: m.id }) : undefined}
-          right={m.status === 'pending' && m.iAmMentor ? <View style={{ flexDirection: 'row', gap: 6 }}><Btn small title={$t("app.screens.extras.B4.accept", "Accept")} onPress={() => act(m, 'accept')} /><Btn small kind="ghost" title={$t("app.screens.extras.B4.decline", "Decline")} onPress={() => act(m, 'decline')} /></View>
+          right={m.status === 'pending' && m.iAmMentor ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '48%', gap: 6 }}><Btn small title={$t("app.screens.extras.B4.accept", "Accept")} onPress={() => act(m, 'accept')} /><Btn small kind="ghost" title={$t("app.screens.extras.B4.decline", "Decline")} onPress={() => act(m, 'decline')} /></View>
             : <Btn small kind="ghost" title={$t("app.screens.extras.B4.end", "End")} onPress={() => act(m, 'end')} />} />)}
         {!d.mentorships.length ? <Empty text="No mentorships yet." /> : null}
       </Card></CollapsibleSection>
@@ -241,7 +241,7 @@ export function BookNook() {
       {!d ? <Wait err={err} retry={reload} /> : (['reading', 'want', 'done'] as const).map(s => <Section key={s} title={`${SHELF[s]} · ${d.counts[s] ?? 0}`}><Card>
         {d.books.filter(b => b.status === s).map(b => <View key={b.id}>
           <Row icon="book" title={b.title} sub={[b.author, stars(b.rating), b.review].filter(Boolean).join(' · ')}
-            right={<View style={{ flexDirection: 'row', gap: 6 }}>
+            right={<View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '48%', gap: 6 }}>
               {s === 'want' ? <Btn small title={$t("app.screens.extras.B4.start", "Start")} onPress={() => patch(b.id, { status: 'reading' })} /> : null}
               {s === 'reading' ? <Btn small title={$t("app.screens.extras.B4.finish", "Finish")} onPress={() => setEdit({ id: b.id, rating: 4, review: '' })} /> : null}
               {s === 'done' ? <Btn small kind="ghost" title={$t("app.screens.extras.B4.review", "Review")} onPress={() => setEdit({ id: b.id, rating: b.rating ?? 4, review: b.review })} /> : null}

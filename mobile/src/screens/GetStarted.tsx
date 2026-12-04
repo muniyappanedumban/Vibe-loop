@@ -116,7 +116,7 @@ export function GetStarted({ navigation }: any) {
         {([['friends', 'Posts from people you follow'], ['hype', 'Trending and new creators']] as const).map(([k, label]) => (
           <Card key={k} style={{ marginBottom: 8 }}>
             <Text style={[T.h3, { marginBottom: 8 }]}>{label}</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>{LEVELS.map(l => <Chip key={l.l} label={l.l} active={Math.abs(dial[k] - l.v) < 0.17} onPress={() => setDial(d => ({ ...d, [k]: l.v }))} />)}</View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{LEVELS.map(l => <Chip key={l.l} label={l.l} active={Math.abs(dial[k] - l.v) < 0.17} onPress={() => setDial(d => ({ ...d, [k]: l.v }))} />)}</View>
           </Card>))}
         <Btn title={busy ? 'Saving…' : 'Continue'} icon="check" disabled={busy} style={{ marginTop: S.md }} onPress={saveDial} />
       </>) : step === 'interests' ? (<>
