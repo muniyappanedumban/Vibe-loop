@@ -146,7 +146,9 @@ export async function clearVerified(userId: string): Promise<void> { await store
 export async function verifyState(userId: string): Promise<'none' | 'verified' | 'changed'> {
   const v = list(await store.get(VERIFIED(userId))) ?? []; if (!v.length) return 'none';
   let now: string[] = []; try { now = (await deviceKeys(userId)).seal; } catch { return 'none'; }
-  return now.length && now.every(k => v.includes(k)) ? 'verified' : 'changed';
+  const kept = v.filter(k => now.includes(k)); if (kept.length !== v.length) await store.set(VERIFIED(userId), JSON.stringify(kept));      // a device they removed is forgotten here too
+  if (!kept.length) return 'changed';
+  return now.length && now.every(k => kept.includes(k)) ? 'verified' : 'changed';
 }
 export const fingerprint = (pk?: string | null) => (pk ? pk.replace(/[^A-Za-z0-9]/g, '').slice(0, 24).match(/.{1,4}/g)!.join(' ') : '—');
 export const myPublicKey = () => (mine ? encodeBase64(mine.publicKey) : null);
