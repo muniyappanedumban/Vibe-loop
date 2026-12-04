@@ -80,6 +80,21 @@ def _join_background_scans(timeout: float = 30.0):
     for t in threading.enumerate():
         if t is not threading.current_thread() and ("_scan_async" in t.name or t.name == "sa_aside"): t.join(timeout)
     _drain_push_pool()
+    _end_left_transactions()
+
+def _end_left_transactions(idle_sec: int = 2):
+    """C1 full run (device_codes_live x4): a thread an earlier test started and gave up on (join with a timeout) can still hold an open transaction
+    on kv, and seed.run's DROP TABLE then waits until statement_timeout. In THIS test database only, a connection left idle inside a transaction
+    for more than `idle_sec` is ended. It is said on stderr, so the leak itself stays visible."""
+    import sys
+    from sqlalchemy import text
+    from app.db import engine
+    if engine.dialect.name != "postgresql": return
+    with engine.connect() as c:
+        ended = c.execute(text("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()"
+                               " AND state LIKE 'idle in transaction%' AND now() - state_change > make_interval(secs => :s)"), {"s": idle_sec}).all()
+        c.commit()
+    if ended: print(f"conftest: ended {len(ended)} transaction(s) an earlier test left open", file=sys.stderr)
 
 def _drain_push_pool(timeout: float | None = None):
     """A push the previous test queued (push.POOL, not SYNC) may still be writing push_sends or reading tokens: its transaction would race this test's
