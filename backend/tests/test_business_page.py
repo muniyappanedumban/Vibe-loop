@@ -56,7 +56,7 @@ def test_page(client, admin, riya):
     from app.routes_speakup import saved_target, sealed_for
     r = client.post("/speakup", headers=u1, json={"category": "scam", "targetType": "biz_prof", "targetId": oid, "details": "Not a real shop"}); assert r.status_code == 200, r.text
     with SessionLocal() as db:
-        t = db.query(M.Ticket).filter_by(target_type="biz_prof", target_id=oid).one(); owner = db.get(M.User, db.get(A.Advertiser, oid).owner_id); boss = db.query(M.User).filter_by(role="admin").first()
+        t = db.query(M.Ticket).filter_by(target_type="biz_prof", target_id=oid).one(); owner = db.get(M.User, db.get(A.Advertiser, oid).owner_id); boss = db.query(M.User).filter_by(email="admin@vibeloop.app").one()
         assert P["about"] in saved_target(t)["label"] and owner.id in saved_target(t)["insiders"] and sealed_for(db, t, owner) and not sealed_for(db, t, boss)
     assert client.post(f"/admin/orgs/{oid}/page/remove", headers=riya, json={"reason": "mine"}).status_code == 403
     assert client.post(f"/admin/orgs/{oid}/page/remove", headers=admin, json={"reason": "copied pictures"}).status_code == 200
