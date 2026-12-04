@@ -199,12 +199,12 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
   const moUnread = useMotion('hush.unread_badge'); const moPin = useMotion('hush.pin_chat'); const moMute = useMotion('hush.mute');
   const other = c.members[0]; const look = chatRowLook(partOf('chats'), isDark('chat')); const tight = useWindowDimensions().width < 360 && design() === 'tiles'; const av = look && tight ? Math.min(look.avatar, 40) : look?.avatar ?? 50;
   return (
-    <CCard onPress={onPress} onLongPress={onLong} hint={onLong ? 'Hold for more choices' : undefined} style={{ marginBottom: S.sm, padding: 10, flexDirection: 'row', alignItems: 'center', gap: S.md, ...look?.card }}>
+    <Ev motionKey="hush.r72_hush_chats_chat_moved_to_top" kind="slide" trigger={c.last?.at}><CCard onPress={onPress} onLongPress={onLong} hint={onLong ? 'Hold for more choices' : undefined} style={{ marginBottom: S.sm, padding: 10, flexDirection: 'row', alignItems: 'center', gap: S.md, ...look?.card }}>
       {c.group ? <LinearGradient colors={AQUA as any} style={{ width: av, height: av, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="friends" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient> : <CAvatar name={other?.name ?? c.title} h={other?.hue ?? 180} size={av} uri={other?.avatar} online={!!other?.lastSeen && Date.now() - other.lastSeen < 120_000} />}
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
           <Text style={ct.h3} numberOfLines={1}>{c.title}{c.module === 'glow' ? <Text style={[ct.tiny, { color: CC.inkSoft }]}>{'  · from Glow'}</Text> : null}</Text>{c.group ? null : <Seals of={c.members[0]} side="hush" />}
-          {c.pinned ? <Fx on={moPin} kind="pop" changesOnly trigger={c.pinned}><ChatIcon name="pin" size={13} color={CC.teal} /></Fx> : null}{c.locked ? <ChatIcon name="lock" size={13} color={CC.ink} /> : null}{c.muted ? <Fx on={moMute} kind="pop" changesOnly trigger={c.muted}><ChatIcon name="mute" size={13} color={CC.inkSoft} /></Fx> : null}<Mo motionKey="hush.r72_hush_messages_disappearing_timer_icon" trigger={c.fadeSec ?? 0}>{c.fadeSec ? <ChatIcon name="fade" size={13} color={CC.aqua} /> : null}</Mo>
+          {c.pinned ? <Fx on={moPin} kind="pop" changesOnly trigger={c.pinned}><ChatIcon name="pin" size={13} color={CC.teal} /></Fx> : null}{c.locked ? <ChatIcon name="lock" size={13} color={CC.ink} /> : null}{c.muted ? <Ev motionKey="hush.r72_hush_chats_muted_icon_settle" kind="rise" trigger={c.muted}><Fx on={moMute} kind="pop" changesOnly trigger={c.muted}><ChatIcon name="mute" size={13} color={CC.inkSoft} /></Fx></Ev> : null}<Mo motionKey="hush.r72_hush_messages_disappearing_timer_icon" trigger={c.fadeSec ?? 0}>{c.fadeSec ? <ChatIcon name="fade" size={13} color={CC.aqua} /> : null}</Mo>
         </View>
         <Text style={ct.small} numberOfLines={look?.lines ?? 1}>{c.locked ? 'Locked chat' : c.request ? 'Message request · tap to review' : c.last ? `${c.last.from === 'me' ? 'You: ' : ''}${parseToken(c.last.text || '') ? 'Sent a card' : /^\[\[(v|b|s):/.test(c.last.text || '') ? 'Sent a sticker' : c.last.text || 'Shared a post'}` : 'Say hi'}</Text>
       </View>
@@ -212,7 +212,7 @@ function ConvRow({ c, onPress, marked, onLong }: { c: Conv; onPress: () => void;
         <Text style={[ct.small, { fontSize: 11 }]}>{c.last ? when(c.last.at) : ''}</Text>
         {c.unread || marked ? <Fx on={moUnread} kind="pop" changesOnly trigger={c.unread} style={s.unread}><Text style={{ color: inkOn(CC.teal), fontWeight: '700', fontSize: 11 }}>{c.unread || '•'}</Text></Fx> : null}
       </View>
-    </CCard>
+    </CCard></Ev>
   );
 }
 

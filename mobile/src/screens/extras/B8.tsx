@@ -10,6 +10,7 @@ import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, ToggleRow, useToast } from '../../components/UI';
+import { Ev } from '../../lib/motionEvent';
 import { call, useSession } from '../../lib/api';
 import { ago, DAY, HOUR } from '../../lib/util';
 
@@ -87,7 +88,7 @@ export function EmergencyCard({ route }: any) {
         {d.sharedWithMe.map(s => <Row key={s.user?.id} icon="shield" tint={C.pink} title={s.user?.name ?? 'Friend'} sub={`Updated ${ago(s.updatedAt)}`} onPress={() => open(s.user!.id)} />)}
         {!d.sharedWithMe.length ? <Empty text="No friend has shared a card with you." /> : null}
       </Card></CollapsibleSection>
-      {view && !view.mine ? <CardView c={view} /> : null}
+      {view && !view.mine ? <Ev motionKey="hush.r72_hush_safety_privacy_card_expand_plain" kind="pop" trigger={view.user?.id ?? view}><CardView c={view} /></Ev> : null}
     </>}
   </Screen>{toast}</View>;
 }
@@ -253,7 +254,7 @@ export function QuietReply() {
     {!w ? <Wait err={err} retry={reload} /> : <>
       {d ? <Card style={{ backgroundColor: d.quietNow ? C.violetSoft : undefined }}>
         <ToggleRow label={$t("app.screens.extras.B8.quiet_reply_on", "Quiet Reply on")} value={d.enabled} onChange={toggle} />
-        <Text style={[T.small, { marginTop: 6 }]}>{d.quietNow ? 'You are quiet right now — senders see your note.' : `Quiet from ${hhmm(d.startMin)} to ${hhmm(d.endMin)}.`}</Text>
+        <Ev motionKey="hush.r72_hush_messages_quiet_send_soft" kind="rise" trigger={`${d.enabled}:${d.quietNow}:${d.text}`}><Text style={[T.small, { marginTop: 6 }]}>{d.quietNow ? 'You are quiet right now — senders see your note.' : `Quiet from ${hhmm(d.startMin)} to ${hhmm(d.endMin)}.`}</Text></Ev>
       </Card> : <Card><Text style={T.body}>{$t("app.screens.extras.B8.no_away_note_yet_write_one_below", "No away note yet — write one below.")}</Text></Card>}
       <Card style={{ marginTop: S.md }}>
         <Field label={$t("app.screens.extras.B8.away_note", "Away note")} value={form.text} onChangeText={v => setF({ ...form, text: v })} maxLength={280} multiline placeholder={$t("app.screens.extras.B8.offline_for_the_evening_i_ll_reply_tomor", "Offline for the evening — I'll reply tomorrow")} />

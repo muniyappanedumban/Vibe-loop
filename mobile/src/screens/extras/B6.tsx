@@ -46,7 +46,7 @@ function CheckInCircleScreen({ route, navigation }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
         <Text style={T.h3}>{d.prompt}</Text>
-        <Text style={[T.small, { marginTop: 4 }]}>{d.answered ? 'You checked in today — tap to update.' : `${d.todayCount} checked in so far`}</Text>
+        <Ev motionKey="hush.r72_squad_moods_hoods_check_in_ring" kind="pop" when={!!d.answered} trigger={d.answered}><Text style={[T.small, { marginTop: 4 }]}>{d.answered ? 'You checked in today — tap to update.' : `${d.todayCount} checked in so far`}</Text></Ev>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginVertical: S.md }}>
           {MOODS.map((m, i) => <Pressable accessibilityRole="button" key={i} onPress={() => setMood(i + 1)} accessibilityLabel={`Mood ${i + 1} of 5`}
             style={{ padding: 8, borderRadius: 14, borderWidth: 2, borderColor: mood === i + 1 ? MOOD_C[i] : 'transparent' }}><Text style={{ fontSize: 30 }}>{m}</Text></Pressable>)}
@@ -122,7 +122,7 @@ function BirthdayBuddyScreen({ route }: any) {
       {d.upcoming.map(b => <Card key={b.user?.id} style={{ marginTop: S.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Text style={[T.body, { flex: 1 }]}>{b.user?.name}{b.mine ? ' (you)' : ''} · {b.day} {MONTHS[b.month - 1]}</Text>
-          <Tag label={b.inDays === 0 ? 'TODAY' : b.inDays === 1 ? 'TOMORROW' : `IN ${b.inDays} DAYS`} color={b.inDays <= 1 ? C.pink : C.violet} />
+          <Ev motionKey="hush.r72_hush_extras_birthday_reminder_soft" kind="rise" when={b.inDays <= 1}><Tag label={b.inDays === 0 ? 'TODAY' : b.inDays === 1 ? 'TOMORROW' : `IN ${b.inDays} DAYS`} color={b.inDays <= 1 ? C.pink : C.violet} /></Ev>
         </View>
       </Card>)}
       {!d.upcoming.length ? <Empty text="No birthdays shared in this chat yet." /> : null}
@@ -217,7 +217,7 @@ function GiftPoolScreen({ route, navigation }: any) {
         {g.purchased ? <Tag label={$t("app.screens.extras.B6.bought", "BOUGHT")} color="#0D795C" /> : <Tag label={`${g.pct}%`} />}</View>
       {g.idea ? <Text style={[T.small, { marginTop: 2 }]}>{g.idea}</Text> : null}
       <Text style={[T.body, { marginTop: 8 }]}>{cur(g.pledged, g.currency)} {$t("app.screens.extras.B6.of", "of")} {cur(g.target, g.currency)}</Text>
-      <Bar pct={g.pct} color={g.purchased ? C.money : C.violet} />
+      <Ev motionKey="hush.r72_squad_moods_hoods_pool_jar_fill" kind="rise" trigger={g.pct}><Bar pct={g.pct} color={g.purchased ? C.money : C.violet} /></Ev>
       <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.extras.B6.organised_by", "Organised by")} {g.organiser?.name}{g.pledges.length ? ` · ${g.pledges.map(p => `${p.user?.name} ${cur(p.amount, g.currency)}`).join(', ')}` : ''}</Text>
       {!g.purchased ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
         <View style={{ flex: 1 }}><Field value={pl[g.id] ?? ''} onChangeText={t => setPl({ ...pl, [g.id]: t })} keyboardType="decimal-pad" placeholder={g.myPledge ? `Yours: ${(g.myPledge / 100).toFixed(0)} — 0 to withdraw` : 'Your pledge'} /></View>
