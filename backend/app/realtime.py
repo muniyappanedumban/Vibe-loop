@@ -420,6 +420,16 @@ class Hub:
         if d.get("node") != NODE:      # its own phones got the events
             for c in self._to(d["to"]): _close(c, TRY_LATER)
 
+    def follow(self, messages, again: bool):
+        """again: this process heard nothing for a while. Once it hears again, its phones connect again and get what they missed, instead of never knowing."""
+        for m in messages:
+            if m.get("type") == "subscribe" and again:
+                with self.lock: uids = list(self.conns)
+                for c in self._to(uids): _close(c, TRY_LATER)
+            if m.get("type") == "message":
+                try: self.heard(json.loads(m["data"]))
+                except Exception: log.exception("ALARM realtime: one event from Redis couldn't be handed on")      # never the whole subscription
+
     def _redis(self):
         if self.redis is None:
             import redis; self.redis = redis.Redis.from_url(REDIS_URL, socket_timeout=REDIS_SEC, socket_connect_timeout=REDIS_SEC, retry=redis.retry.Retry(redis.backoff.NoBackoff(), 0))      # never repeated: a slow Redis would number an event twice
@@ -429,14 +439,13 @@ class Hub:
         if not REDIS_URL or self.sub_started: return
         self.sub_started = True
         def run():
+            again = False
             while True:
                 try:
                     import redis; ps = redis.Redis.from_url(REDIS_URL, socket_timeout=None, socket_keepalive=True).pubsub(); ps.subscribe(CHANNEL)      # it waits for events as long as it takes
-                    for m in ps.listen():
-                        if m.get("type") == "message":
-                            self.heard(json.loads(m["data"]))
+                    self.follow(ps.listen(), again)
                 except Exception as e:
-                    log.warning("realtime redis subscriber error (%s), retrying", type(e).__name__); time.sleep(2)
+                    again = True; log.warning("realtime redis subscriber error (%s), retrying", type(e).__name__); time.sleep(2)
         threading.Thread(target=run, daemon=True, name="vl-rt-sub").start()
         threading.Thread(target=self._heartbeat, daemon=True, name="vl-rt-presence").start()
 
