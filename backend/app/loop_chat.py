@@ -62,9 +62,9 @@ def file_of(db: Session, u: M.User, c: M.Conv, mid: str | None) -> dict | None:
 
 def show(db: Session, r: LoopRecord, me: M.User, c: M.Conv) -> dict:
     """Names only of people who are still in the chat and whom this person may see."""
-    from .loop_sessions import hidden
+    from .loop_sessions import hidden_from
     from .v2common import user_json
-    ps = people(db, r.id); gone = hidden(db, me, [r.user_id, *(p.user_id for p in ps)])
+    ps = people(db, r.id); gone = hidden_from(db, me, [r.user_id, *(p.user_id for p in ps)])
     name = lambda i: user_json(db.get(M.User, i)) if i in c.members and i not in gone else None      # noqa: E731
     now = next((p for p in ps if p.status == "waiting"), None)
     return {"id": r.id, "title": r.title, "about": r.about, "status": r.status, "dueAt": r.due_at, "at": r.at, "mine": r.user_id == me.id, "by": name(r.user_id), "hasFile": r.file_id is not None, "file": file_of(db, me, c, r.file_id),
@@ -73,10 +73,10 @@ def show(db: Session, r: LoopRecord, me: M.User, c: M.Conv) -> dict:
 
 def tell(db: Session, r: LoopRecord, uid: str, title: str, by: str | None = None):
     """After the commit. Never to somebody who left the chat, across a block, or with the module off for them. The chat may be locked: no title in the push."""
-    from .loop_sessions import hidden
+    from .loop_sessions import hidden_from
     from .push import queue
     u, c = db.get(M.User, uid), db.get(M.Conv, r.conv_id)
-    if not u or not c or uid not in c.members or (by and (uid == by or hidden(db, u, [by]))) or not may(db, u, r.module, "hush"): return
+    if not u or not c or uid not in c.members or (by and (uid == by or hidden_from(db, u, [by]))) or not may(db, u, r.module, "hush"): return
     queue(uid, "addon", title, "Open the chat to see it", {"route": ROUTE[r.module], "params": {"convId": r.conv_id}, "feature": r.module})
 
 def load(db: Session, u: M.User, rid: str, module: str, gate: bool = True) -> tuple[LoopRecord, M.Conv]:
@@ -91,17 +91,17 @@ def listed(db: Session, u: M.User, cid: str, module: str) -> dict:
     need(db, u, module); c = conv_for(db, cid, u); q = select(LoopRecord).where(LoopRecord.conv_id == c.id, LoopRecord.module == module)
     if module == "approveFlow": q = q.where((LoopRecord.user_id == u.id) | LoopRecord.id.in_(select(LoopRecordPerson.record_id).where(LoopRecordPerson.user_id == u.id)))
     from .v2common import user_json
-    from .loop_sessions import hidden
-    gone = hidden(db, u, list(c.members))
+    from .loop_sessions import hidden_from
+    gone = hidden_from(db, u, list(c.members))
     return {"items": [show(db, r, u, c) for r in db.scalars(q.order_by(LoopRecord.at.desc()).limit(100))],
             "members": [user_json(x) for i in c.members if i not in gone and (x := db.get(M.User, i)) and (i != u.id or module == "lifeSync")]}
 
 def create(db: Session, u: M.User, cid: str, module: str, b, who: list[str], status: str, due: int | None = None, file: str | None = None) -> tuple[LoopRecord, M.Conv]:
-    from .loop_sessions import hidden
+    from .loop_sessions import hidden_from
     from .routes_trust import assert_not_restricted
     need(db, u, module); assert_not_restricted(u); c = conv_for(db, cid, u); who = list(dict.fromkeys(who)); title = " ".join(b.title.split())
     if not title: raise HTTPException(400, "Add a title")
-    gone = hidden(db, u, [i for i in who if i != u.id])
+    gone = hidden_from(db, u, [i for i in who if i != u.id])
     if any(i not in c.members or i in gone or not (t := db.get(M.User, i)) or not may(db, t, module, "hush") for i in who): raise HTTPException(400, "Choose people who are in this chat and can use this")
     if file and not file_of(db, u, c, file): raise HTTPException(400, "This file isn't in the chat any more")
     most = OPEN_MAX if (n := limit(db, u, module)) is None else n
@@ -124,6 +124,8 @@ def tasks(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get
 @router.post("/loop-chat/{cid}/tasks")
 def task_add(cid: str, b: TaskIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     if b.dueAt is not None and not M.now_ms() < b.dueAt < M.now_ms() + 366 * DAY: raise HTTPException(400, "Choose a time in the coming year")
+    from .loop_sessions import hidden_from
+    if b.who and hidden_from(db, u, [b.who]): raise HTTPException(404, "This person isn't here")
     r, c = create(db, u, cid, "lifeSync", b, [b.who], "open", b.dueAt); tell(db, r, b.who, f"{u.name} gave you a task", u.id); return show(db, r, u, c)
 
 @router.post("/loop-chat/tasks/{rid}")
@@ -180,7 +182,7 @@ def request_delete(rid: str, u: M.User = Depends(current_user), db: Session = De
 # ---------------------------------------------------------------- SplitNow
 @router.post("/loop-chat/tabs/{tid}/remind")
 def remind(tid: str, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
-    from .loop_sessions import hidden
+    from .loop_sessions import hidden_from
     from .push import queue
     from .routes_trust import assert_not_restricted
     need(db, u, "splitNow"); assert_not_restricted(u)
@@ -191,7 +193,7 @@ def remind(tid: str, u: M.User = Depends(write_limit("post")), db: Session = Dep
     if t.paid_by != u.id: raise HTTPException(403, "Only who paid can remind the others")
     k = db.get(M.KV, ("tab_remind", tid))
     if k and (k.value or {}).get("at", 0) > M.now_ms() - DAY: raise HTTPException(429, "You can send one reminder a day")
-    owing = [i for i in t.split or {} if i != u.id and i not in (t.settled or []) and i in c.members]; gone = hidden(db, u, owing); owing = [i for i in owing if i not in gone]
+    owing = [i for i in t.split or {} if i != u.id and i not in (t.settled or []) and i in c.members]; gone = hidden_from(db, u, owing); owing = [i for i in owing if i not in gone]
     if not owing: raise HTTPException(409, "Nobody owes anything on this")
     if k: k.value = {"at": M.now_ms()}
     else: db.add(M.KV(ns="tab_remind", key=tid, value={"at": M.now_ms()}))

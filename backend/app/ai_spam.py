@@ -15,7 +15,7 @@ from . import ai_signup as NB   # the shared tiny classifier (grams / train / sc
 NAME, BAR, DAY = "spam", 0.8, 86_400_000
 RULES = ((re.compile(r"(t\.me/|wa\.me/|bit\.ly/|tinyurl\.|telegram\.me|chat\.whatsapp)"), 0.4, "a chat or short link"),
          (re.compile(r"(?<![a-z])(otp|kyc|upi pin|lottery|jackpot|double your money|guaranteed returns?|investment plan|work from home|earn \S*\s?(daily|per day))(?![a-z])"), 0.5, "money-scam words"),
-         (re.compile(r"(?<!\d)(\+?91[\s-]?)?[6-9]\d{9}(?!\d)"), 0.3, "a phone number"),
+         (re.compile(r"(?<!\d)(\+?91[\s-]?)?[6-9](?:[\s.-]?\d){9}(?!\d)"), 0.3, "a phone number"),      # also 98765 43210, 987-654-3210
          (re.compile(r"(?<![a-z])(dm me|check my (bio|profile)|follow back|f4f|free followers)(?![a-z])"), 0.4, "asks people to go elsewhere"),
          (re.compile(r"(.)\1{7,}"), 0.2, "the same character again and again"))
 

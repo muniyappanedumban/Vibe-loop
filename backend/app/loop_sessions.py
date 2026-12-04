@@ -90,7 +90,7 @@ def adult(u: M.User):
     if not is_known_adult(u): raise HTTPException(403, "Sessions are for people aged 18 and over. Add your date of birth first.")
     assert_not_restricted(u)
 
-def hidden(db: Session, me: M.User, ids) -> set[str]:
+def hidden_from(db: Session, me: M.User, ids) -> set[str]:
     from .routes_meetings import _hidden
     return _hidden(db, me, ids)
 
@@ -106,7 +106,7 @@ def get(db: Session, u: M.User, sid: str, lock: bool = False, gate: bool = True)
     if not s or not (mine or (s.side == "glow" and s.status in ("open", "live") and not p)): raise HTTPException(404, "Session not found")
     if gate:
         need(db, u, s.module, s.side)
-        if hidden(db, u, [s.host_id]): raise HTTPException(404, "Session not found")
+        if hidden_from(db, u, [s.host_id]): raise HTTPException(404, "Session not found")
     return s, p
 
 def hosted(db: Session, u: M.User, sid: str, gate: bool = True) -> LoopSession:
@@ -138,7 +138,7 @@ def show(db: Session, s: LoopSession, me: M.User, ps: list | None = None) -> dic
            "myRating": mine.rating if mine else None, "host": user_json(db.get(M.User, s.host_id))}
     if inside:
         listed = [p for p in ps if p.status == "accepted" or (host and p.status in ("asked", "invited"))]
-        gone = hidden(db, me, [p.user_id for p in listed])
+        gone = hidden_from(db, me, [p.user_id for p in listed])
         if s.how == "in_person" and s.status in ("open", "live") and blocked_here(db, me.id, ps): out["blockedComing"] = True
         out |= {"place": s.place, "convId": s.conv_id,
                 "people": [{"user": user_json(db.get(M.User, p.user_id)), "status": p.status, "attended": p.attended, **({"note": p.note} if host else {})} for p in listed if p.user_id not in gone]}
@@ -146,14 +146,14 @@ def show(db: Session, s: LoopSession, me: M.User, ps: list | None = None) -> dic
                                  for i in db.scalars(select(LoopSessionItem).where(LoopSessionItem.session_id == s.id).order_by(LoopSessionItem.at, LoopSessionItem.id))]
     if full and s.module == "liveCart": out["products"] = goods(db, s.host_id, me)
     if host and (rated := [p for p in ps if p.rating]):
-        gone = hidden(db, me, [p.user_id for p in rated])
+        gone = hidden_from(db, me, [p.user_id for p in rated])
         out["feedback"] = {"average": round(sum(p.rating for p in rated) / len(rated), 1), "count": len(rated), "texts": [p.feedback for p in rated if p.feedback and p.user_id not in gone]}
     return out
 
 def tell(db: Session, s: LoopSession, uid: str, title: str, body: str = "", by: str | None = None):
     """In the app, live, and as a push (without the words: a locked screen shows those). Never across a block, also not to the host (by: who this is about)."""
     u = db.get(M.User, uid)
-    if not u or hidden(db, u, [i for i in (s.host_id, by) if i]): return
+    if not u or hidden_from(db, u, [i for i in (s.host_id, by) if i]): return
     p = {"id": s.id}
     db.add(M.Notice(user_id=uid, kind="addon", title=title[:200], body=(body or s.title)[:500], route="LoopSession", params=p))
     db.info.setdefault("ls_out", []).append((uid, title, "", p, s.status, "LoopSession", s.module))
@@ -175,14 +175,16 @@ def chat_members(db: Session, s: LoopSession):
     ps = {p.user_id: p.status for p in people(db, s.id)}
     members = [m for m in c.members or [] if ps.get(m, "accepted") == "accepted"]; out = {i for i, x in ps.items() if x != "accepted"}
     st = {k: v for k, v in (c.state or {}).items() if k not in out}
-    h = db.get(M.User, s.host_id); gone = hidden(db, h, ps) if h else set(ps)      # blocked since, leaving or suspended: not put in
+    h = db.get(M.User, s.host_id); gone = hidden_from(db, h, ps) if h else set(ps)      # blocked since, leaving or suspended: not put in
     for uid, status in ps.items():
         if status == "accepted" and uid not in gone and uid not in members and uid not in st: members.append(uid); st[uid] = {}
     if members != c.members or st != c.state: c.members, c.state = members, st
 
 def close(db: Session, s: LoopSession, status: str, title: str, who: tuple = ("invited", "asked", "accepted")):
-    s.status = status
-    for p in people(db, s.id, *who): tell(db, s, p.user_id, title)
+    from .leaving import leaving_ids
+    s.status = status; away = leaving_ids(db)      # nobody leaving is written to
+    for p in people(db, s.id, *who):
+        if p.user_id not in away: tell(db, s, p.user_id, title)
 
 
 # ---------------------------------------------------------------- people
@@ -253,7 +255,7 @@ def listing(module: str = Query(max_length=20), side: str = Query(pattern="^(hus
         from .leaving import away_sql
         from .paging import oldest
         rows, nxt = oldest(db, q.where(LoopSession.status == "open", LoopSession.starts_at > M.now_ms(), away_sql(LoopSession.host_id, u.id)), LoopSession.starts_at, LoopSession.id, 30, after)
-    gone = hidden(db, u, {s.host_id for s in rows}); ps: dict = {}      # hidden() also loads the hosts, the next query everybody in the sessions
+    gone = hidden_from(db, u, {s.host_id for s in rows}); ps: dict = {}      # hidden_from() also loads the hosts, the next query everybody in the sessions
     for p in db.scalars(select(LoopSessionPerson).where(LoopSessionPerson.session_id.in_([s.id for s in rows])).order_by(LoopSessionPerson.at)) if rows else (): ps.setdefault(p.session_id, []).append(p)
     return {"items": [show(db, s, u, ps.get(s.id, [])) for s in rows if s.host_id not in gone], "next": nxt}
 
@@ -324,7 +326,7 @@ class ActIn(BaseModel): action: str = Field(pattern="^(accept|decline|remove)$")
 def decide(sid: str, uid: str, b: ActIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = hosted(db, u, sid, gate=b.action == "accept"); p = db.get(LoopSessionPerson, (sid, uid), populate_existing=True)
     if s.status not in ACTIVE: raise HTTPException(409, "This session is over")
-    if not p or (b.action == "accept" and hidden(db, u, [uid])): raise HTTPException(404, "This person isn't here")
+    if not p or (b.action == "accept" and hidden_from(db, u, [uid])): raise HTTPException(404, "This person isn't here")
     if p.status not in (("accepted", "invited") if b.action == "remove" else ("asked",)): raise HTTPException(409, "Already answered")
     if b.action == "accept":
         t = db.get(M.User, uid); adult(u)
@@ -358,7 +360,7 @@ def start(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     s = hosted(db, u, sid); adult(u); now = M.now_ms()
     if s.status != "open": raise HTTPException(409, "This session can't be started")
     if now < s.starts_at - START_EARLY: raise HTTPException(409, "You can start up to 15 minutes early")
-    ids = [p.user_id for p in people(db, sid, "accepted")]; gone = hidden(db, u, ids); ids = [i for i in ids if i not in gone]      # asked again: a lot can happen after a yes
+    ids = [p.user_id for p in people(db, sid, "accepted")]; gone = hidden_from(db, u, ids); ids = [i for i in ids if i not in gone]      # asked again: a lot can happen after a yes
     if not ids: raise HTTPException(409, "Nobody has joined yet")
     c = M.Conv(title=s.title, group=True, members=[u.id, *ids], created_by=u.id, state={i: {} for i in (u.id, *ids)}, module=s.side); db.add(c); db.flush()
     s.conv_id, s.status = c.id, "live"
@@ -425,7 +427,7 @@ def item_add(sid: str, b: ItemIn, u: M.User = Depends(write_limit("comment")), d
     if (db.scalar(select(func.count()).select_from(LoopSessionItem).where(LoopSessionItem.session_id == sid)) or 0) >= ITEMS_MAX: raise HTTPException(409, f"Up to {ITEMS_MAX} tasks")
     if b.who and b.who != u.id:
         p = db.get(LoopSessionPerson, (sid, b.who))
-        if not p or p.status != "accepted": raise HTTPException(404, "This person isn't here")
+        if not p or p.status != "accepted" or hidden_from(db, u, [b.who]): raise HTTPException(404, "This person isn't here")
         tell(db, s, b.who, "A task for you", b.text.strip())
     db.add(LoopSessionItem(session_id=sid, user_id=b.who, text=b.text.strip())); done(db); return show(db, s, u)
 

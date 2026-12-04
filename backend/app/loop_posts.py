@@ -18,7 +18,7 @@ from . import models as M
 from .db import Base, get_db
 from .feature_center import PLATFORM_OK, limit, may
 from .loop_modules import GLOW_ONLY, KINDS, MODULES, POST_MODULES, POST_TYPES, QUOTES, TALKS, VOTES
-from .loop_sessions import StaffIn, adult, done, hidden
+from .loop_sessions import StaffIn, adult, done, hidden_from
 from .ratelimit import write_limit
 from .perms import perm
 from .security import audit, current_user
@@ -81,7 +81,7 @@ def get(db: Session, u: M.User, pid: str, lock: bool = False, gate: bool = True)
     if not p or not (p.owner_id == u.id or (r and p.status != "review") or (p.side == "glow" and p.status == "open")): raise HTTPException(404, "Not found")
     if gate:
         need(db, u, p.module, p.side)
-        if hidden(db, u, [p.owner_id]): raise HTTPException(404, "Not found")
+        if hidden_from(db, u, [p.owner_id]): raise HTTPException(404, "Not found")
     return p, r
 
 def own(db: Session, u: M.User, pid: str, gate: bool = True) -> LoopPost:
@@ -107,7 +107,7 @@ def show(db: Session, p: LoopPost, me: M.User) -> dict:
         if mine or (r and r.status == "sent") or p.status == "closed":
             n = dict(db.execute(select(LoopReply.text, func.count()).where(LoopReply.post_id == p.id, LoopReply.status == "sent").group_by(LoopReply.text)).all()); out["votes"] = [n.get(x, 0) for x in p.options] if sum(n.values()) >= VOTES_SHOWN else None
     elif mine:
-        rs = replies(db, p.id, "sent", "chosen"); gone = hidden(db, me, [x.user_id for x in rs])
+        rs = replies(db, p.id, "sent", "chosen"); gone = hidden_from(db, me, [x.user_id for x in rs])
         out["replies"] = [{"user": user_json(db.get(M.User, x.user_id)), "text": x.text, "amount": x.amount, "status": x.status, "confirmed": x.confirmed} for x in rs if x.user_id not in gone]
         if p.status == "open" and p.side == "glow" and len(POST_TYPES[p.module]) == 2 and p.module not in TALKS:      # lost ↔ found, need ↔ offer
             from .leaving import away_sql
@@ -119,7 +119,7 @@ def show(db: Session, p: LoopPost, me: M.User) -> dict:
 def tell(db: Session, p: LoopPost, uid: str, title: str, body: str = "", by: str | None = None):
     """by: who this is about. Nothing goes between two people who no longer see each other."""
     u = db.get(M.User, uid)
-    if not u or (by and hidden(db, u, [by])): return
+    if not u or (by and hidden_from(db, u, [by])): return
     d = {"id": p.id}; db.add(M.Notice(user_id=uid, kind="addon", title=title[:200], body=(body or p.title)[:500], route="LoopPost", params=d))
     db.info.setdefault("ls_out", []).append((uid, title, "", d, p.status, "LoopPost", p.module))
 
@@ -246,7 +246,7 @@ def comments(pid: str, u: M.User = Depends(current_user), db: Session = Depends(
     from .v2common import user_json
     p = talk(db, u, pid)
     if not is_known_adult(u): raise HTTPException(403, "The discussion is for people aged 18 and over")
-    rows = list(db.scalars(select(LoopComment).where(LoopComment.post_id == pid).order_by(LoopComment.at.desc()).limit(100))); gone = hidden(db, u, list({x.user_id for x in rows}))
+    rows = list(db.scalars(select(LoopComment).where(LoopComment.post_id == pid).order_by(LoopComment.at.desc()).limit(100))); gone = hidden_from(db, u, list({x.user_id for x in rows}))
     return {"items": [{"id": x.id, "user": user_json(db.get(M.User, x.user_id)), "text": x.text, "at": x.at, "mine": x.user_id == u.id, "canDelete": u.id in (x.user_id, p.owner_id)} for x in reversed(rows) if x.user_id not in gone]}
 
 @router.post("/loop-posts/{pid}/comments")
@@ -274,7 +274,7 @@ def choose(pid: str, b: ChooseIn, u: M.User = Depends(current_user), db: Session
     p = own(db, u, pid); adult(u); r = db.get(LoopReply, (pid, b.userId), populate_existing=True); t = db.get(M.User, b.userId)
     if p.module in VOTES + TALKS: raise HTTPException(400, "Nobody is chosen here")
     if p.status != "open": raise HTTPException(409, "You already chose somebody")
-    if not r or r.status != "sent" or not t or hidden(db, u, [b.userId]): raise HTTPException(404, "This reply is gone")
+    if not r or r.status != "sent" or not t or hidden_from(db, u, [b.userId]): raise HTTPException(404, "This reply is gone")
     if not allowed(db, t, p.module, p.side): raise HTTPException(409, "This person can't take part any more")
     c = open_dm(db, u, t, p.side)      # they talk where everybody talks; if they can't, nobody is chosen
     r.status, p.status, p.chosen_id = "chosen", "agreed", t.id

@@ -33,14 +33,16 @@ def running(db: Session, uid: str) -> Check | None:
 
 def show(db: Session, u: M.User) -> dict:
     from .addons.routes_addons_b17 import sent
-    from .v2common import blocked_between, user_json
-    names = lambda ids: [user_json(x) for i in ids if (x := db.get(M.User, i))]      # noqa: E731
+    from .loop_sessions import hidden_from
+    from .v2common import user_json
+    names = lambda ids: (lambda g: [user_json(x) for i in ids if i not in g and (x := db.get(M.User, i))])(hide(ids))      # noqa: E731
+    hide = lambda ids: hidden_from(db, u, list(ids))      # noqa: E731  blocked either way, suspended, leaving or gone
     c = running(db, u.id); mine = None
     if c:
-        a = {x.user_id: x.status for x in db.scalars(select(HelpAnswer).where(HelpAnswer.check_id == c.id))}
-        mine = {"id": c.id, "note": c.note, "at": c.answered_at, "sent": sent(db, c), "people": [{"user": user_json(x), "status": a.get(i)} for i in c.alerted or [] if not blocked_between(db, u.id, i) and (x := db.get(M.User, i))]}
+        gone = hide(c.alerted or []); a = {x.user_id: x.status for x in db.scalars(select(HelpAnswer).where(HelpAnswer.check_id == c.id))}
+        mine = {"id": c.id, "note": c.note, "at": c.answered_at, "sent": sent(db, c), "people": [{"user": user_json(x), "status": a.get(i)} for i in c.alerted or [] if i not in gone and (x := db.get(M.User, i))]}
     rows = db.execute(select(Check, HelpAnswer.status).join(HelpAnswer, HelpAnswer.check_id == Check.id).where(HelpAnswer.user_id == u.id, Check.answer == "need_help", Check.answered_at >= M.now_ms() - DAY).order_by(Check.answered_at.desc())).all()
-    calls = [x for x, _ in rows if not blocked_between(db, u.id, x.target_id)]; ans = {x.id: st for x, st in rows}
+    gone = hide({x.target_id for x, _ in rows}); calls = [x for x, _ in rows if x.target_id not in gone]; ans = {x.id: st for x, st in rows}
     return {"note": NOTE, "helpers": names(helpers_of(db, u.id)), "mine": mine, "calls": [{"id": x.id, "user": user_json(db.get(M.User, x.target_id)), "note": x.note, "at": x.answered_at, "my": ans.get(x.id)} for x in calls]}
 
 @router.get("/safe-circle")
@@ -92,12 +94,12 @@ def answer(cid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session
 def end(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Always possible. What is still on its way to a helper isn't sent any more (safe_arrival.still_true)."""
     from .push import queue
-    from .v2common import blocked_between
+    from .loop_sessions import hidden_from
     db.get(M.User, u.id, with_for_update=True, populate_existing=True)      # as ask(): one after the other
     c = db.get(Check, cid, with_for_update=True, populate_existing=True)
     if not c or c.asker_id != u.id or c.target_id != u.id: raise HTTPException(404, "Not found")
     if c.answer != "need_help" and (r := running(db, u.id)): c = r      # from an older screen: the newer call ends
-    first = c.answer == "need_help"; c.answer = "ok"; who = [i for i in c.alerted or [] if not blocked_between(db, u.id, i)]; db.commit()
+    first = c.answer == "need_help"; c.answer = "ok"; gone = hidden_from(db, u, c.alerted or []); who = [i for i in c.alerted or [] if i not in gone]; db.commit()
     if first:
         for i in who: queue(i, "addon", f"{u.name[:60]} ended their call for help", "Call them if you're unsure", {"route": "SafeCircle", "params": {}, "must": True})
     return {"ok": True}

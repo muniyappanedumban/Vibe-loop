@@ -309,7 +309,7 @@ def after_a_real_erasure(S):
 from tests.leaving_doors import IN_ADDONS, KEPT as KEPT_ROUTES, RULES, red_routes
 CHATS = ("addons/routes_addons_b6.py", "addons/routes_addons_b7.py", "addons/routes_addons_b8.py", "addons/routes_addons_b9.py", "addons/routes_addons_b14.py", "addons/routes_addons_b15.py", "addons/routes_addons_b16.py", "addons/routes_addons_b17.py",
          "calls.py", "group_calls.py", "group_call_rooms.py", "routes_chat.py", "routes_groups.py", "routes_hush_settings.py", "routes_orbit.py")      # Hush: among people who are in a chat or friends, the name stays
-OWN = {"auth_otp.py:register_verify", "routes_identity.py:otp_verify", "routes_identity.py:accounts_for_email", "routes_security.py:mfa_verify"}      # the person themselves
+OWN = {"auth_otp.py:register_verify", "phone_accounts.py:_enter", "routes_identity.py:otp_verify", "routes_identity.py:accounts_for_email", "routes_security.py:mfa_verify"}      # the person themselves
 KEPT = {"routes_identity.py:patch_friend": "one's own friend", "routes_social2.py:status_viewers": "Hush Moods, friends", "routes_social2.py:list_bans": "moderators", "routes_social2.py:mood_mutes": "one's own list",
         "routes_social2.py:hood_requests": "moderators", "addons/routes_addons_b11.py:bucket_mine": "oneself", "addons/routes_addons_b10.py:board": "behind profile_owner", "addons/routes_addons_b4.py:mentor_notes": "the pair of a mentorship",
         "addons/routes_addons_b4.py:mentor_note_add": "the pair of a mentorship", "addons/routes_addons_b3.py:wish_mine": "oneself", "routes_addons.py:tab_list": "a split among friends"}

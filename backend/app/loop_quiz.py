@@ -9,7 +9,7 @@ from sqlalchemy import BigInteger, ForeignKey, Integer, JSON, String, func, sele
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
 from .db import Base, get_db
-from .loop_sessions import LoopSession, adult, fn, get, hidden, hosted, people
+from .loop_sessions import LoopSession, adult, fn, get, hidden_from, hosted, people
 from .ratelimit import write_limit
 from .security import current_user
 
@@ -57,7 +57,7 @@ def show(db: Session, s: LoopSession, me: M.User) -> dict:
     def right(uid): return sum(given[i].get(uid) == c for i, c in over.items())
     if over and not host: out["score"] = {"right": right(me.id), "of": len(over)}
     if over and host:
-        gone = hidden(db, me, inside)
+        gone = hidden_from(db, me, inside)
         out["scores"] = [{"userId": i, "right": right(i), "of": len(over)} for i in inside if i not in gone]
     return out
 

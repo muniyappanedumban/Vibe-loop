@@ -41,9 +41,9 @@ def provider(db: Session, u: M.User | None) -> bool:
     return bool(u and not u.suspended and _verified_provider(db, u))
 
 def get(db: Session, u: M.User, qid: str, lock: bool = False) -> LoopQueue:
-    from .loop_sessions import hidden
+    from .loop_sessions import hidden_from
     q = db.get(LoopQueue, qid, with_for_update=lock or None, populate_existing=lock)
-    if not q or (q.owner_id != u.id and (q.stopped or hidden(db, u, [q.owner_id]) or not provider(db, db.get(M.User, q.owner_id)))): raise HTTPException(404, "Not found")
+    if not q or (q.owner_id != u.id and (q.stopped or hidden_from(db, u, [q.owner_id]) or not provider(db, db.get(M.User, q.owner_id)))): raise HTTPException(404, "Not found")
     return q
 
 def mine(db: Session, qid: str, uid: str) -> LoopTicket | None:
@@ -54,10 +54,11 @@ def waiting(db: Session, qid: str, before: int | None = None) -> int:
     return db.scalar(s.where(LoopTicket.number < before) if before is not None else s) or 0
 
 def show(db: Session, q: LoopQueue, u: M.User) -> dict:
+    from .loop_sessions import hidden_from
     from .v2common import user_json
-    t = mine(db, q.id, u.id); now = db.scalar(select(LoopTicket).where(LoopTicket.queue_id == q.id, LoopTicket.status == "called").order_by(LoopTicket.number.desc()).limit(1))
+    t = mine(db, q.id, u.id); gone = hidden_from(db, u, [q.owner_id]); now = db.scalar(select(LoopTicket).where(LoopTicket.queue_id == q.id, LoopTicket.status == "called").order_by(LoopTicket.number.desc()).limit(1))
     return {"id": q.id, "title": q.title, "area": q.area, "open": q.open and not q.stopped, "stopped": q.stopped, "most": q.most, "waiting": waiting(db, q.id), "serving": now.number if now else None, "isOwner": q.owner_id == u.id,
-            "owner": user_json(db.get(M.User, q.owner_id)), "my": {"number": t.number, "status": t.status, "ahead": waiting(db, q.id, t.number) if t.status == "waiting" else 0} if t else None}
+            "owner": None if q.owner_id in gone else user_json(db.get(M.User, q.owner_id)), "my": {"number": t.number, "status": t.status, "ahead": waiting(db, q.id, t.number) if t.status == "waiting" else 0} if t else None}
 
 def after(db: Session, q: LoopQueue, says: list[tuple[str, str]] = ()):
     """Commit, then everybody in the line sees the new numbers; only whose turn it is gets a push."""

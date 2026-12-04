@@ -116,7 +116,7 @@ def test_the_clock_reminds_once_and_closes_old_ones(client, riya, admin):
 def test_it_can_be_reported_and_staff_remove_it(client, riya, admin, u1):
     from app.routes_speakup import REPORT_TARGETS
     on(client, admin, "anyHost", "noReview"); sid = client.post("/loop-sessions", headers=riya, json=body()).json()["id"]
-    r = client.post("/speakup", headers=u1, json={"category": "scam", "text": "Asks for money first", "targetType": "session", "targetId": sid}); assert r.status_code == 200, r.text
+    r = client.post("/speakup", headers=u1, json={"category": "scam", "details": "Asks for money first", "targetType": "session", "targetId": sid}); assert r.status_code == 200, r.text
     with SessionLocal() as db: assert REPORT_TARGETS["session"]["remove"](db, sid) and db.get(L.LoopSession, sid).status == "cancelled"
 
 def test_location_account_plan_and_user_switches_are_enforced_by_the_server(client, riya, admin, u1):

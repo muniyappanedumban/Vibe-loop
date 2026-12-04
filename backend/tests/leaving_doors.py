@@ -85,7 +85,20 @@ KEPT = {
     "no person's name: price-item names (price book), a staff handle into the audit, the live's own fields without its host (FINAL B, vibeloop2)": [
         "GET /badges/types", "GET /me/service-orders", "GET /me/service-orders/{oid}/receipt", "GET /media/{name}", "GET /pricing", "POST /auth/session/end",
         "POST /live/scheduled", "POST /live/scheduled/{lid}/remind", "POST /live/scheduled/{lid}/start", "POST /me/badges/{t}/apply", "POST /pricing/quote", "POST /pricing/quotes/{qid}/confirm"],
-    "inside a chat: the members' own record (leaving.py: chats stay)": ["GET /conv/{cid}/export.pdf"],
+    "inside a chat: the members' own record (leaving.py: chats stay); publish_msg sends a chat message to the chat's members only": ["GET /conv/{cid}/export.pdf",
+        "DELETE /me/lifereel/shares/{sid}", "DELETE /messages/{mid}", "PATCH /messages/{mid}", "POST /conv/{cid}/group/reports/{rid}/resolve", "POST /conv/{cid}/leave",
+        "POST /conv/{cid}/rooms/template", "POST /me/lifereel/shares/{sid}/send", "POST /messages/{mid}/forward", "POST /messages/{mid}/open", "POST /messages/{mid}/pin",
+        "POST /messages/{mid}/react", "POST /messages/{mid}/vote", "PUT /conv/{cid}/bans/{uid}"],
+    "the person themselves: a sign-in or step-up code to their own address, the accounts on their own phone number, their own profile card, their own held comments (only they see them) (joined-c1, vibeloop8 tab)": [
+        "POST /auth/otp/request", "POST /auth/otp/resend", "POST /me/phone/start", "POST /me/step-up/code", "POST /auth/phone/ask", "POST /auth/phone/known", "POST /auth/phone/open",
+        "POST /auth/phone/prove", "GET /me/phone/accounts", "POST /me/phone/accounts/{uid}", "DELETE /me/phone/accounts/{uid}", "GET /me/profile-card", "GET /me/profile-card.pdf",
+        "GET /me/comments/held"],
+    "no person's name: counts only (boost reach), the groups and towns the person runs, search words that PEOPLE or more searched with names taken out (search_pause.no_names), erasure of the person's own AI rows (joined-c1, vibeloop8 tab)": [
+        "GET /boosts", "GET /boosts/{bid}", "POST /boosts", "POST /boosts/{bid}/stop", "GET /lead-forms/join-targets", "GET /search/trending", "PUT /me/ai", "PUT /settings"],
+    "staff or a company: a store item taken back after a second person approves (the buyer is not shown to others); a company's own page with its jobs; a report goes to staff only (joined-c1, vibeloop8 tab)": [
+        "POST /store/products/{pid}/revoke", "GET /companies/{oid}", "POST /addons/b12/deals/{did}/report"],
+    "SafeCircle: a call for help still reaches the helpers the person chose while one of them is leaving; erased people get nothing (safe_arrival.later). OWNER to confirm (joined-c1, vibeloop8 tab)": [
+        "POST /safe-circle"],
     "asked by the helper that loads the thing (get_..., leaving's blocked_between), or the author's own change": [
         "DELETE /addons/b10/polls/{qid}/vote", "DELETE /addons/b5/moodboards/{bid}/pins/{pid}", "GET /addons/b12/fits/{fid}", "GET /addons/b12/pets/{pid}",
         "GET /addons/b13/guides/{gid}", "GET /addons/b13/needs/{vid}", "GET /addons/b5/moodboards/{bid}", "PATCH /addons/b5/moodboards/{bid}",
@@ -181,11 +194,6 @@ KEPT = {
     'applications() leaves out whoever is away (Away)': [
         "GET /jobs/{jid}/applications",
     ],
-    "meetings: _hidden asks gone_for and blocked_between for everybody shown, told or invited": [
-        "GET /meetings", "GET /meetings/{mid}", "POST /meetings", "POST /meetings/{mid}/attendance", "POST /meetings/{mid}/cancel",
-        "POST /meetings/{mid}/complete", "POST /meetings/{mid}/feedback", "POST /meetings/{mid}/join", "POST /meetings/{mid}/minutes", "POST /meetings/{mid}/reschedule",
-        "POST /meetings/{mid}/respond",
-    ],
     "_emerging asks gone_for about everyone who could be picked": ["GET /fame"],
     "why_not_join asks gone_for about the Loop's owner": ["GET /me/loop-offers"],
     "status_visible asks gone_for about a stranger; friends keep the Mood, as the chat does": ["GET /status/{sid}/mood", "POST /status/{sid}/view"],
@@ -238,7 +246,7 @@ KEPT = {
         "GET /towns/{tid}/bans", "GET /towns/{tid}/requests",
     ],
     "one's own thing, just made or changed": [
-        "PATCH /addons/b4/books/{bid}", "PATCH /comments/{cid}", "POST /addons/b10/polls", "POST /addons/b11/pins", "POST /addons/b11/throwback/{prid}/entry",
+        "PATCH /addons/b4/books/{bid}", "POST /addons/b10/polls", "POST /addons/b11/pins", "POST /addons/b11/throwback/{prid}/entry",
         "POST /addons/b11/truths", "POST /addons/b11/truths/{gid}/reveal", "POST /addons/b12/deals", "POST /addons/b12/doodles", "POST /addons/b12/fits", "POST /addons/b12/notes",
         "POST /addons/b12/pets", "POST /addons/b13/guides", "POST /addons/b13/needs", "POST /addons/b2/challenges/{cid}/entry", "POST /addons/b3/goals",
         "POST /addons/b3/goals/{gid}/tick", "POST /addons/b3/pulse", "POST /addons/b3/skills", "POST /addons/b4/books", "POST /addons/b4/gems",
@@ -293,7 +301,6 @@ KEPT = {
         "POST /business/campaigns/from-package",
         "POST /business/campaigns/{cid}/archive",
         "POST /business/campaigns/{cid}/unarchive",
-        "POST /competitions/{cid}/entries",
         "POST /hiring/applications/{aid}/status",
         "POST /hiring/applications/{aid}/withdraw",
         "POST /hiring/jobs",
