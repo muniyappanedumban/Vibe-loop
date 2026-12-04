@@ -64,3 +64,22 @@ def test_daily_sms_total(client, monkeypatch):
         with pytest.raises(HTTPException) as e: auth_otp.sms_total(db)
         assert e.value.status_code == 429
     limiter.reset()
+
+
+def test_a_keyed_value_survives_a_new_hmac_root(monkeypatch):
+    """R162 (vibeloop1): HMAC_ROOT_KEY can change without breaking what was stored with the old one; upgraded at the next correct use."""
+    from app import config, hmac_keys as H
+    old, new = "o" * 40, "n" * 40
+    monkeypatch.setattr(config, "HMAC_ROOT_KEY", old); monkeypatch.setattr(config, "HMAC_ROOT_KEY_PREVIOUS", "")
+    stored = H.macs("two-step-pin", b"482913")[0]
+    monkeypatch.setattr(config, "HMAC_ROOT_KEY", new)
+    assert H.verify_rotating("two-step-pin", b"482913", lambda m: m == stored) == (False, False)      # without the previous key: gone
+    monkeypatch.setattr(config, "HMAC_ROOT_KEY_PREVIOUS", old)
+    assert H.verify_rotating("two-step-pin", b"482913", lambda m: m == stored) == (True, True)        # matches, and asks to be stored again
+    assert H.verify_rotating("two-step-pin", b"111111", lambda m: m == stored) == (False, False)
+    again = H.macs("two-step-pin", b"482913")[0]
+    monkeypatch.setattr(config, "HMAC_ROOT_KEY_PREVIOUS", "")
+    assert H.verify_rotating("two-step-pin", b"482913", lambda m: m == again) == (True, False)       # after the upgrade the old key can go
+    env = {**{k: "k" * 40 + k for k in config.PROD_REQUIRED}, "HMAC_ROOT_KEY": "x" * 40}
+    assert not [p for p in config.production_problems({**env, "HMAC_ROOT_KEY_PREVIOUS": "y" * 40}) if "PREVIOUS" in p]
+    assert [p for p in config.production_problems({**env, "HMAC_ROOT_KEY_PREVIOUS": "x" * 40}) if "PREVIOUS" in p]      # the same key twice is no rotation
