@@ -1393,3 +1393,4 @@ from . import trust as _trust; app.include_router(_trust.router)  # R123 Trust &
 from . import child_safety; app.include_router(child_safety.router)  # vlq #355 child-safety launch gate + case workflow
 from . import safety_now; app.include_router(safety_now.router)  # R132 screen 59: fixed safety rules beside what runs now (features.safetyRules OFF; vibeloop7)
 from . import holidays; app.include_router(holidays.router)  # C/8 the staff's holiday list for anyone choosing a date (features.holidayDates OFF; vibeloop3)
+from . import biz_tools; app.include_router(biz_tools.router)  # R163 business chat tools (features.bizAway/bizGreeting/bizLabels/bizReplies/bizStats OFF; vibeloop3)

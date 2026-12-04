@@ -1,0 +1,152 @@
+"""R163 small-business toolkit for chats (WhatsApp Business parity, PARITY_IG_WA rows 1, 2, 3, 12, 13). Each part has its own switch, OFF:
+  bizAway       away message: an automatic reply outside the business's hours (India time), at most once a day per chat
+  bizGreeting   greeting message: an automatic first reply to somebody who writes for the first time (again after 14 days of silence)
+  bizLabels     the business's own labels on its chats ("new customer", "paid"); only the business sees them
+  bizReplies    saved replies with a short word, the app offers them while typing ("/thanks")
+  bizStats      how many chats and messages, and how many were answered, over 7 or 30 days (counts only, no words)
+Who counts as a business: the owner of an ads business account that isn't suspended or rejected. Automatic replies only in 1:1 chats,
+never to a blocked person or in a group, never an answer to an answer. Stored in KV "biztools" per business owner.
+  GET/PUT /me/biz-tools            GET /me/biz-tools/stats?days=7|30
+  PUT /conv/{cid}/biz-labels {labels: [ids]}"""
+import datetime as dt
+import re
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field, field_validator
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+from . import models as M
+from .config_resolver import BASE
+from .db import get_db
+from .feature_registry import META
+from .security import audit, current_user
+
+router = APIRouter(tags=["business-chat"])
+NS = "biztools"; DAY = 86_400_000; IST = dt.timezone(dt.timedelta(hours=5, minutes=30)); QUIET = 14 * DAY
+PARTS = ("bizAway", "bizGreeting", "bizLabels", "bizReplies", "bizStats")
+for _k in PARTS: BASE["features"].setdefault(_k, False); META[_k] = ("chat", "vibeloop3", "normal", [])
+DEFAULT = {"away": {"on": False, "text": "", "days": [0, 1, 2, 3, 4, 5], "from": "09:00", "to": "19:00"}, "greeting": {"on": False, "text": ""}, "labels": [], "replies": []}
+HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+
+
+def _on(db: Session, u: M.User | None, part: str) -> bool:
+    from .realtime import feature
+    return bool(u and feature(db, u, part))
+
+def is_business(db: Session, uid: str) -> bool:
+    from . import models_ads as A
+    return bool(db.scalar(select(A.Advertiser.id).where(A.Advertiser.owner_id == uid, A.Advertiser.status.not_in(("suspended", "rejected"))).limit(1)))
+
+def tools(db: Session, uid: str) -> dict:
+    r = db.get(M.KV, (NS, uid)); v = (r.value if r else None) or {}
+    return {**DEFAULT, **{k: v[k] for k in DEFAULT if k in v}}
+
+def _need(db: Session, u: M.User, part: str | None = None):
+    if not any(_on(db, u, p) for p in ([part] if part else PARTS)): raise HTTPException(404, "Not available")
+    if not is_business(db, u.id): raise HTTPException(403, "Business chat tools are for business accounts")
+
+
+class AwayIn(BaseModel):
+    on: bool = False; text: str = Field(default="", max_length=500); days: list[int] = Field(default_factory=lambda: [0, 1, 2, 3, 4, 5], max_length=7)
+    from_: str = Field(default="09:00", alias="from"); to: str = "19:00"
+    @field_validator("days")
+    @classmethod
+    def _d(cls, v):
+        if any(d not in range(7) for d in v): raise ValueError("days are 0 (Monday) to 6 (Sunday)")
+        return sorted(set(v))
+    @field_validator("from_", "to")
+    @classmethod
+    def _t(cls, v):
+        if not HHMM.match(v): raise ValueError("a time is HH:MM")
+        return v
+class GreetIn(BaseModel): on: bool = False; text: str = Field(default="", max_length=500)
+class LabelIn(BaseModel): id: str = Field(min_length=1, max_length=20, pattern=r"^[a-z0-9_-]+$"); name: str = Field(min_length=1, max_length=30); color: str = Field(default="#6B7280", pattern=r"^#[0-9A-Fa-f]{6}$")
+class ReplyIn(BaseModel): short: str = Field(min_length=1, max_length=20, pattern=r"^[a-z0-9_-]+$"); text: str = Field(min_length=1, max_length=1000)
+class ToolsIn(BaseModel):
+    away: AwayIn | None = None; greeting: GreetIn | None = None; labels: list[LabelIn] | None = Field(default=None, max_length=20); replies: list[ReplyIn] | None = Field(default=None, max_length=50)
+
+
+@router.get("/me/biz-tools")
+def get_tools(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u); t = tools(db, u.id)
+    return {**t, "parts": {p: _on(db, u, p) for p in PARTS}}
+
+@router.put("/me/biz-tools")
+def put_tools(b: ToolsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
+    from .routes_meetings import check_words
+    _need(db, u); r = kv_lock(db, NS, u.id); v = {**DEFAULT, **(r.value or {})}
+    for part, key, val in (("bizAway", "away", b.away), ("bizGreeting", "greeting", b.greeting), ("bizLabels", "labels", b.labels), ("bizReplies", "replies", b.replies)):
+        if val is None: continue
+        if not _on(db, u, part): raise HTTPException(404, f"{part} isn't available")
+        if key in ("away", "greeting"):
+            x = val.model_dump(by_alias=True)
+            if x["on"] and not x["text"].strip(): raise HTTPException(400, f"Write the {key} message first")
+            if x["text"].strip(): check_words(loose=(x["text"],))
+            v[key] = {**x, "text": x["text"].strip()}
+        else:
+            ids = [x.id if key == "labels" else x.short for x in val]
+            if len(set(ids)) != len(ids): raise HTTPException(400, "Each one needs its own name")
+            for x in val:
+                if key == "replies": check_words(loose=(x.text,))
+            v[key] = [x.model_dump() for x in val]
+    r.value = v; audit(db, u.handle, "biz_tools.save", ",".join(k for k in ("away", "greeting", "labels", "replies") if getattr(b, k) is not None)); db.commit()
+    return get_tools(u, db)
+
+
+class ConvLabelsIn(BaseModel): labels: list[str] = Field(max_length=10)
+
+@router.put("/conv/{cid}/biz-labels")
+def label_chat(cid: str, b: ConvLabelsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_chat import get_conv, set_state
+    _need(db, u, "bizLabels"); c = db.get(M.Conv, cid, with_for_update=True, populate_existing=True)
+    if not c or u.id not in c.members: raise HTTPException(404, "Conversation not found")
+    get_conv(db, cid, u); known = {x["id"] for x in tools(db, u.id)["labels"]}
+    if set(b.labels) - known: raise HTTPException(400, "Unknown label")
+    set_state(c, u.id, bizLabels=list(dict.fromkeys(b.labels))); db.commit(); return {"convId": cid, "labels": list(dict.fromkeys(b.labels))}
+
+
+@router.get("/me/biz-tools/stats")
+def stats(days: int = Query(7), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Counts of the business's own 1:1 chats. Words are never read."""
+    _need(db, u, "bizStats")
+    if days not in (7, 30): raise HTTPException(422, "days is 7 or 30")
+    since = M.now_ms() - days * DAY; C, X = M.Conv, M.ChatMsg
+    mine = select(C.id).where(C.group.is_(False), C.pair_key.is_not(None), C.pair_key.contains(u.id)).scalar_subquery()
+    rows = db.execute(select(X.conv_id, X.sender == u.id, func.count(), func.min(X.at)).where(X.conv_id.in_(mine), X.at >= since, X.deleted.is_(False), X.send_at.is_(None))
+                      .group_by(X.conv_id, X.sender == u.id)).all()
+    got: dict[str, tuple[int, int]] = {}; sent: dict[str, int] = {}
+    for cid, me, n, first in rows:
+        if me: sent[cid] = n
+        else: got[cid] = (n, first)
+    auto = db.scalar(select(func.count()).where(X.conv_id.in_(mine), X.sender == u.id, X.at >= since, X.meta["auto"].as_string().is_not(None))) or 0
+    return {"days": days, "chats": len(got), "received": sum(n for n, _ in got.values()), "sent": sum(sent.values()), "automatic": int(auto),
+            "answered": sum(1 for cid in got if sent.get(cid)), "note": "Counts only. Automatic replies are counted as sent, and also on their own."}
+
+
+# ---------- automatic replies ----------
+def _open_now(away: dict, now: int) -> bool:
+    t = dt.datetime.fromtimestamp(now / 1000, IST); hm = t.strftime("%H:%M")
+    if t.weekday() not in away["days"]: return False
+    return away["from"] <= hm < away["to"] if away["from"] < away["to"] else (hm >= away["from"] or hm < away["to"])      # over midnight
+
+def after_message(db: Session, c: M.Conv, m: M.ChatMsg, sender: M.User) -> M.ChatMsg | None:
+    """From the send path, after the customer's message is saved: at most one automatic reply. Never raises: a chat is never stopped by this."""
+    try:
+        if c.group or len(c.members or []) != 2 or m.sender != sender.id or (m.meta or {}).get("auto") or m.send_at or m.enc: return None
+        biz = db.get(M.User, next(i for i in c.members if i != sender.id))
+        if not biz or biz.suspended or not is_business(db, biz.id): return None
+        from .v2common import blocked_between
+        if blocked_between(db, biz.id, sender.id): return None
+        t = tools(db, biz.id); now = M.now_ms(); X = M.ChatMsg
+        before = db.scalar(select(func.max(X.at)).where(X.conv_id == c.id, X.id != m.id, X.at < m.at)) or 0
+        kind = text = None
+        if _on(db, biz, "bizGreeting") and t["greeting"]["on"] and (not before or now - before > QUIET): kind, text = "greeting", t["greeting"]["text"]
+        elif _on(db, biz, "bizAway") and t["away"]["on"] and not _open_now(t["away"], now):
+            last = db.scalar(select(func.max(X.at)).where(X.conv_id == c.id, X.sender == biz.id, X.meta["auto"].as_string() == "away"))
+            if not last or now - last > DAY: kind, text = "away", t["away"]["text"]
+        if not kind or not text: return None
+        from .routes_chat import add_message, publish_msg
+        with db.begin_nested(): r = add_message(db, c, biz, "text", text, meta={"auto": kind})
+        db.commit(); publish_msg(db, c, r); return r
+    except Exception:
+        db.rollback(); __import__("logging").getLogger("vibeloop").exception("business automatic reply failed"); return None

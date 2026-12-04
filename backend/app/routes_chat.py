@@ -627,7 +627,10 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     if enc: text = "[encrypted]"
     if ref and "ref" not in extra_kw: extra_kw["ref"] = ref
     m = add_message(db, c, u, kind, text, reply_to=b.replyTo, poll=poll, send_at=hold(b.sendAt) if b.sendAt else None, attachment=att, **extra, **extra_kw)
-    db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
+    db.commit(); publish_msg(db, c, m); out = msg_json(db, m, u)
+    if not c.group:
+        from . import biz_tools; biz_tools.after_message(db, c, m, u)      # R163: away or greeting message of a business (switches OFF)
+    return out
 
 def make_snap(db: Session, mf: M.MediaFile, url: str) -> dict:
     """Snap media: image/video, fresh (never shared or public), then served only to the sender or via the 60 s open link."""

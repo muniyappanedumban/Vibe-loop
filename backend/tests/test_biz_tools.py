@@ -1,0 +1,72 @@
+"""R163 business chat tools: each part OFF until switched on; automatic replies once, only for a business, only in 1:1 chats."""
+import pytest
+from sqlalchemy import select
+from app import biz_tools as B, models as M
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app.routes_chat import open_dm
+from tests.conftest import login
+from tests.test_adworks import business, on as ads_on
+pytestmark = pytest.mark.usefixtures("dated")
+
+
+def parts(monkeypatch, *keys):
+    from app.cache import cache
+    for k in keys or B.PARTS: monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()
+
+def chat(a, b):
+    with SessionLocal() as db: c = open_dm(db, db.get(M.User, a), db.get(M.User, b)); db.commit(); return c.id
+
+def autos(cid):
+    with SessionLocal() as db: return [m.meta["auto"] for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == cid).order_by(M.ChatMsg.at)) if (m.meta or {}).get("auto")]
+
+
+def test_off_by_default_and_business_only(client, admin, riya):
+    assert client.get("/me/biz-tools", headers=riya).status_code == 404
+    u1 = login(client, "u1@demo.vibeloop.app"); cid = chat("u1", "usr_riya")
+    client.post(f"/conv/{cid}/messages", headers=u1, json={"text": "hi"}); assert autos(cid) == []
+
+
+def test_greeting_and_away_once(client, admin, riya, monkeypatch):
+    ads_on(client, admin); business(client, admin, riya); parts(monkeypatch)
+    u1 = login(client, "u1@demo.vibeloop.app")
+    r = client.put("/me/biz-tools", headers=riya, json={"greeting": {"on": True, "text": "Namaste! We reply within the hour."},
+                                                        "away": {"on": True, "text": "We're closed now, back at 9.", "days": [], "from": "09:00", "to": "19:00"}})
+    assert r.status_code == 200, r.text; assert r.json()["greeting"]["on"]
+    cid = chat("u1", "usr_riya")
+    for t in ("hi", "price?", "hello"): assert client.post(f"/conv/{cid}/messages", headers=u1, json={"text": t}).status_code == 200
+    assert autos(cid) == ["greeting", "away"]                  # the first message: a greeting; closed every day: one away reply a day
+    client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "Sure, ₹499"}); assert autos(cid) == ["greeting", "away"]      # the business itself never gets one
+
+
+def test_not_a_business_gets_nothing(client, riya, monkeypatch):
+    parts(monkeypatch)
+    assert client.get("/me/biz-tools", headers=riya).status_code == 403
+    u1 = login(client, "u1@demo.vibeloop.app"); cid = chat("u1", "usr_riya")
+    client.post(f"/conv/{cid}/messages", headers=u1, json={"text": "hi"}); assert autos(cid) == []
+
+
+def test_labels_replies_stats(client, admin, riya, monkeypatch):
+    ads_on(client, admin); business(client, admin, riya)
+    assert client.put("/me/biz-tools", headers=riya, json={"labels": [{"id": "paid", "name": "Paid"}]}).status_code == 404     # all parts off
+    parts(monkeypatch, "bizLabels", "bizReplies", "bizStats")
+    assert client.put("/me/biz-tools", headers=riya, json={"greeting": {"on": True, "text": "x"}}).status_code == 404               # that part is off
+    assert client.put("/me/biz-tools", headers=riya, json={"labels": [{"id": "paid", "name": "Paid"}, {"id": "paid", "name": "Again"}]}).status_code == 400
+    j = client.put("/me/biz-tools", headers=riya, json={"labels": [{"id": "paid", "name": "Paid", "color": "#16A34A"}], "replies": [{"short": "thanks", "text": "Thank you for your order!"}]}).json()
+    assert j["labels"][0]["id"] == "paid" and j["replies"][0]["short"] == "thanks"
+    u1 = login(client, "u1@demo.vibeloop.app"); cid = chat("u1", "usr_riya")
+    client.post(f"/conv/{cid}/messages", headers=u1, json={"text": "order please"}); client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "Done"})
+    assert client.put(f"/conv/{cid}/biz-labels", headers=riya, json={"labels": ["nope"]}).status_code == 400
+    assert client.put(f"/conv/{cid}/biz-labels", headers=riya, json={"labels": ["paid"]}).json()["labels"] == ["paid"]
+    assert client.put(f"/conv/{cid}/biz-labels", headers=u1, json={"labels": []}).status_code in (403, 404)                    # not a business
+    s = client.get("/me/biz-tools/stats?days=7", headers=riya).json()
+    assert (s["chats"], s["received"], s["sent"], s["answered"]) == (1, 1, 1, 1)
+    assert client.get("/me/biz-tools/stats?days=3", headers=riya).status_code == 422
+
+
+def test_open_hours_over_midnight():
+    a = {"days": [0, 1, 2, 3, 4, 5, 6], "from": "22:00", "to": "06:00"}
+    import datetime as dt
+    at = lambda h: int(dt.datetime(2026, 12, 7, h, 0, tzinfo=B.IST).timestamp() * 1000)
+    assert B._open_now(a, at(23)) and B._open_now(a, at(3)) and not B._open_now(a, at(12))
