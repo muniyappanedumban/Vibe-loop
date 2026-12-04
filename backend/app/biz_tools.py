@@ -275,7 +275,8 @@ def send_order(biz: str, u: M.User = Depends(current_user), db: Session = Depend
     set_state(c, shop.id, request=False)      # an order to the shop's own catalogue is no stranger's request (as a lead form, lead_billing)
     text = "Order: " + ", ".join(f"{x['qty']} × {x['title']}" for x in lines) + f". Total ₹{total / 100:,.2f}"
     m = add_message(db, c, u, "text", text[:1000], ref={"order": {"items": lines, "total": total, "currency": "INR"}})
-    r.value = []; db.commit(); publish_msg(db, c, m); return {"convId": c.id, "messageId": m.id, "total": total}
+    r.value = []; db.commit(); publish_msg(db, c, m); after_message(db, c, m, u)      # the shop's greeting or away reply, as for any message
+    return {"convId": c.id, "messageId": m.id, "total": total}
 
 class CardIn(BaseModel): productId: str = Field(max_length=40)
 
