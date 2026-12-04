@@ -254,7 +254,8 @@ SHOWN = {**dict.fromkeys(("/addons/b15/wake", "/addons/b3/swaps", "/addons/b4/me
                           "/addons/b8/away/{uid}", "/addons/b8/kindness", "/addons/b8/kindness/{uid}", "/addons/b8/reminders", "/addons/safe-arrival", "/calls", "/follow/requests", "/me/earn/members", "/me/gifts", "/me/hush-export",
                           "/me/removal-requests", "/money/me", "/status/{sid}/viewers", "/orbit/status", "/addons/b9/confession-boxes/{bid}"), PAIR),
          **dict.fromkeys(("/addons/b17/silent", "/addons/b3/wishes", "/friends", "/lifereel/{sid}", "/me/lifereel", "/moods/rings", "/status", "/status/{sid}/mood", "/users/lookup"), FRIEND),
-         **dict.fromkeys(("/me/mood-mutes",), OWN)}
+         **dict.fromkeys(("/me/mood-mutes",), OWN),
+         **dict.fromkeys(("/me/export",), "the viewer's own data download: whom they follow and wrote with, as their own record (leaving_doors KEPT)")}
 def allowed(path: str) -> str | None: return SHOWN.get(path) or (HUSH if "/conv/{cid}" in path or "/convs/{cid}" in path or path in ("/conv", "/convs") else None)   # the chat list shows the same group chats /conv/{cid} does
 # Every route that showed the ordinary person in the last whole run (SQLite runner on integration 9d9928c2, 1 Dec; 171 routes, the same
 # total as the old per-slice LEAST). Named, not counted per slice: slices are cut by path, so new routes move routes between
