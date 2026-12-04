@@ -19,3 +19,7 @@ test('designs, appearance and fonts are chips: a Segmented row cut the seven des
   assert.match(at('components/DesignPicker'), /<Choices options=/); const x = at('screens/Extras');
   for (const o of ["opts()", "opts('social')", "opts('chat')", 'fontChoices(']) assert.ok(x.includes(`<Choices options={${o}`), o);
 });
+test('in Look & accessibility every switch shows its words, and the text sizes are chips (cut to "S…" at 320 px before)', () => {
+  const x = readFileSync(new URL('../src/screens/Extras.tsx', import.meta.url), 'utf8');
+  assert.match(x, /<Choices options=\{\[\{ key: 's', label: 'Small' \}/); assert.match(x, /<Row title=\{\$t\("app\.screens\.Extras\.high_contrast/); assert.match(x, /<SettingsSearchCard \/>/);
+});
