@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { Mo } from '../../lib/motionKit';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
 import { CollapsibleSection } from '../../components/Collapsible';
@@ -242,12 +243,12 @@ export function BookNook() {
       </Card>
       {!d ? <Wait err={err} retry={reload} /> : (['reading', 'want', 'done'] as const).map(s => <Section key={s} title={`${SHELF[s]} · ${d.counts[s] ?? 0}`}><Card>
         {d.books.filter(b => b.status === s).map(b => <View key={b.id}>
-          <Row icon="book" title={b.title} sub={[b.author, stars(b.rating), b.review].filter(Boolean).join(' · ')}
+          <Mo motionKey="glow.r72_glow_extras_book_spine_tilt" trigger={edit?.id === b.id}><Row icon="book" title={b.title} sub={[b.author, stars(b.rating), b.review].filter(Boolean).join(' · ')}
             right={<View style={{ flexDirection: 'row', gap: 6 }}>
               {s === 'want' ? <Btn small title={$t("app.screens.extras.B4.start", "Start")} onPress={() => patch(b.id, { status: 'reading' })} /> : null}
               {s === 'reading' ? <Btn small title={$t("app.screens.extras.B4.finish", "Finish")} onPress={() => setEdit({ id: b.id, rating: 4, review: '' })} /> : null}
               {s === 'done' ? <Btn small kind="ghost" title={$t("app.screens.extras.B4.review", "Review")} onPress={() => setEdit({ id: b.id, rating: b.rating ?? 4, review: b.review })} /> : null}
-              <Btn small kind="ghost" title="✕" onPress={() => del(b.id)} /></View>} />
+              <Btn small kind="ghost" title="✕" onPress={() => del(b.id)} /></View>} /></Mo>
           {edit?.id === b.id ? <View style={{ marginLeft: 52, marginBottom: 10 }}>
             <Chips>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={'★'.repeat(n)} active={edit.rating === n} onPress={() => setEdit({ ...edit, rating: n })} />)}</Chips>
             <Field label={$t("app.screens.extras.B4.short_review", "Short review")} value={edit.review} onChangeText={t => setEdit({ ...edit, review: t })} maxLength={500} multiline />

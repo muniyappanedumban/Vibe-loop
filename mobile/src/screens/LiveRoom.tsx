@@ -3,6 +3,7 @@
 // client when it is in the build (web today). Without it — or without the media server keys in Admin → Plugs — the
 // screen says so plainly; it never pretends a broadcast is playing.
 import { Ev } from '../lib/motionEvent';
+import { Mo } from '../lib/motionKit';
 import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
 import { ReportFlag } from '../components/ReportFlag';
@@ -18,7 +19,7 @@ const lk = () => { try { return require('livekit-client'); } catch { return null
 /** Live now (GET /live) + Go live (POST /live). Shown at the top of Live Lane. */
 export function LiveNow({ navigation }: any) {
   const [rows, setRows] = useState<Live[] | null>(null); const [err, setErr] = useState<string | null>(null); const [title, setTitle] = useState(''); const [aud, setAud] = useState<'everyone' | 'followers'>('everyone'); const [mode, setMode] = useState<'video' | 'audio'>('video');
-  const { toast, show } = useToast();
+  const { toast, show } = useToast(); const [joining, setJoining] = useState('');
   const load = () => { if (!online()) return setErr('Sign in to see who is live.'); call<Live[]>('GET', '/live').then(r => { setRows(r); setErr(null); }).catch(e => setErr(e.status === 403 || e.status === 404 ? 'Live is switched off right now.' : e.message)); };
   usePulled(() => load());
   useEffect(load, []);
@@ -33,8 +34,8 @@ export function LiveNow({ navigation }: any) {
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{(['video', 'audio'] as const).map(m => <Chip key={m} label={m === 'video' ? 'Video' : 'Audio room'} active={mode === m} onPress={() => setMode(m)} />)}</View>
         <Btn title={$t("app.screens.LiveRoom.start_live", "Start live")} icon="live" disabled={title.trim().length < 3} onPress={start} />
       </Card>
-      {rows?.length ? rows.map(v => <Card key={v.id} style={{ marginBottom: 8 }} onPress={() => navigation.navigate('LiveRoom', { id: v.id })}>
-        <Row icon="live" title={v.title} sub={`${v.host?.name ?? 'Live'} · ${v.mode === 'audio' ? 'AUDIO' : 'LIVE'}${v.peakViewers ? ` · ${v.peakViewers} watching at peak` : ''}`} /></Card>)
+      {rows?.length ? rows.map(v => <Mo key={v.id} motionKey="glow.r72_glow_live_join_live_zoom" trigger={joining === v.id}><Card style={{ marginBottom: 8 }} onPress={() => { setJoining(v.id); navigation.navigate('LiveRoom', { id: v.id }); }}>
+        <Row icon="live" title={v.title} sub={`${v.host?.name ?? 'Live'} · ${v.mode === 'audio' ? 'AUDIO' : 'LIVE'}${v.peakViewers ? ` · ${v.peakViewers} watching at peak` : ''}`} /></Card></Mo>)
         : rows ? <Text style={[T.small, { marginBottom: 10 }]}>{$t("app.screens.LiveRoom.nobody_is_live_right_now", "Nobody is live right now.")}</Text> : null}
       {toast}
     </View>

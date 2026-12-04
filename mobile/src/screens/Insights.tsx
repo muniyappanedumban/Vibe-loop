@@ -8,6 +8,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
+import { Mo } from '../lib/motionKit';
 import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Bar, Section, Tag, useToast, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
 import { lexText } from '../lib/lexicon';
@@ -144,7 +145,7 @@ export function Highlights({ navigation, route }: any) {
       {(h.data ?? []).map((x: any) => (
         <Card key={x.id} style={{ marginBottom: S.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <View style={[st2.cover, { backgroundColor: `hsl(${x.hue}, 70%, 60%)` }]}><Text style={st2.coverText} numberOfLines={2}>{x.cover?.text ?? x.title}</Text></View>
+            <Mo motionKey="glow.r72_blinks_stories_add_to_highlight_pulse" trigger={x.count}><View style={[st2.cover, { backgroundColor: `hsl(${x.hue}, 70%, 60%)` }]}><Text style={st2.coverText} numberOfLines={2}>{x.cover?.text ?? x.title}</Text></View></Mo>
             <View style={{ flex: 1 }}><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{x.count} {$t("app.screens.Insights.blink", "Blink")}{x.count === 1 ? '' : 's'}</Text></View>
           </View>
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
@@ -190,7 +191,7 @@ export function CreatorInsights() {
           </Card>
         </CollapsibleSection>
         <CollapsibleSection screen="CreatorInsights" id="top-posts" index={2} title={$t("app.screens.Insights.top_posts", "Top posts")}>
-          {d.topPosts.length ? d.topPosts.map((p: any) => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${p.views} views${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />) : <Empty text="No posts in this window." />}
+          {d.topPosts.length ? <Mo motionKey="glow.r72_profile_creator_top_post_rank_shift">{d.topPosts.map((p: any) => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${p.views} views${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />)}</Mo> : <Empty text="No posts in this window." />}
         </CollapsibleSection>
         <Text style={[T.small, { marginTop: S.md }]}>{d.note}</Text>
       </>)}
