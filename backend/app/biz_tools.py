@@ -194,7 +194,9 @@ def cast(lid: str, b: CastIn, u: M.User = Depends(current_user), db: Session = D
     from .routes_meetings import check_words
     from .user_app import setting
     from .v2common import blocked_between
-    _need(db, u, "bizBroadcast"); check_words(loose=(b.text,))
+    from .routes_trust import assert_not_restricted
+    from .leaving import gone_for
+    _need(db, u, "bizBroadcast"); assert_not_restricted(u); check_words(loose=(b.text,))
     most = int(setting(db, "limits.bizBroadcastsPerDay", u) or 2)
     log = kv_lock(db, "bizcast", u.id, []); now = M.now_ms(); recent = [x for x in (log.value or []) if x > now - DAY]
     if len(recent) >= most: raise HTTPException(429, f"Up to {most} broadcasts a day")
@@ -204,9 +206,10 @@ def cast(lid: str, b: CastIn, u: M.User = Depends(current_user), db: Session = D
     log.value = [*recent, now]; db.commit()      # counted before sending: a second tap waits and is refused
     for uid in [i for i in lst["members"] if i in yes]:
         t = db.get(M.User, uid)
-        if not t or t.suspended or blocked_between(db, u.id, uid): continue
-        try:
-            c = open_dm(db, u, t); m = add_message(db, c, u, "text", b.text.strip(), meta={"broadcast": lid}); db.commit(); publish_msg(db, c, m); sent.append(uid)
+        if not t or t.suspended or gone_for(u, t) or blocked_between(db, u.id, uid): continue
+        try:      # the one send path: the business's restrictions, spam rules and the person's own "who can message me" (vibeloop2)
+            from .routes_chat import MsgIn, send_into
+            send_into(db, open_dm(db, u, t), MsgIn(text=b.text.strip()), u, ref={"broadcast": lid}); sent.append(uid)
         except HTTPException: db.rollback()      # their chat rules say no: skipped
     audit(db, u.handle, "biz.broadcast", f"{lid} to {len(sent)}"); db.commit()
     return {"sent": len(sent), "skipped": len(lst["members"]) - len(sent)}
@@ -263,7 +266,8 @@ def send_order(biz: str, u: M.User = Depends(current_user), db: Session = Depend
     """The cart goes to the shop as one message in the 1:1 chat; the shop answers there. Nothing is charged or held."""
     from .kvutil import kv_lock
     from .routes_chat import add_message, open_dm, publish_msg
-    shop = _shop(db, u, biz); r = kv_lock(db, "bizcart", f"{u.id}:{biz}", []); lines, total = _lines(db, biz, r.value or [])
+    from .routes_trust import assert_not_restricted
+    assert_not_restricted(u); shop = _shop(db, u, biz); r = kv_lock(db, "bizcart", f"{u.id}:{biz}", []); lines, total = _lines(db, biz, r.value or [])
     if not lines: raise HTTPException(409, "Your cart is empty")
     if not all(x["inStock"] for x in lines): raise HTTPException(409, "Something in your cart is sold out. Change the cart first")
     c = open_dm(db, u, shop)
