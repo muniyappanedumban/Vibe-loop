@@ -112,6 +112,7 @@ class MeetIn(BaseModel):
     startsAt: int = Field(ge=0); durationMin: int = Field(default=30, ge=5, le=480); mode: str = Field(pattern="^(video|in_person|phone)$")
     place: str = Field(default="", max_length=300); invite: list[str] = Field(default_factory=list, max_length=50)
     applicationId: str | None = Field(default=None, max_length=40); recording: bool = False; feeInr: int = Field(default=0, ge=0)
+    orderId: str | None = Field(default=None, max_length=40)        # R149: the host's paid meeting order, needed while fees.meetingFee is on
 
 @router.post("/meetings")
 def create(b: MeetIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
@@ -162,6 +163,8 @@ def create(b: MeetIn, u: M.User = Depends(write_limit("post")), db: Session = De
         db.add(H.MeetingParticipant(meeting_id=m.id, user_id=t.id, role=role))
         db.add(M.Notice(user_id=t.id, kind="meeting", title=f"Meeting invite: {m.title}", body=f"{u.name} invited you · {ist(m.starts_at)} · ID {m.code}" + (" · will be recorded if everyone agrees" if b.recording else ""),
                         route="MyMeetings", params={"meetingId": m.id}))
+    from . import work_fees as WF      # after the code retry above (its rollback would drop the order's lock); the host pays, never the people invited
+    if WF.asked(db, u, "fees.meetingFee"): audit(db, u.handle, "meeting.fee", f"{m.code} {WF.use_paid_order(db, u, b.orderId, WF.MEETINGS, 'meeting', m.id, 'meeting fee')}")
     audit(db, u.handle, "meeting.create", f"{m.code} {m.kind} people={len(people)}"); db.commit()
     return meeting_json(db, m, db.get(H.MeetingParticipant, (m.id, u.id)))
 
