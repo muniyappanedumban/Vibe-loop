@@ -94,9 +94,14 @@ def check_second_factor(db: Session, u: M.User, code: str) -> str | None:
         if r and db.execute(update(M.RecoveryCode).where(M.RecoveryCode.id == r.id, M.RecoveryCode.used_at == None).values(used_at=M.now_ms())).rowcount == 1: return "recovery"  # noqa: E711
     return None
 
-def mfa_on(db: Session, u: M.User) -> bool:
+def authenticator_on(db: Session, u: M.User) -> bool:
+    """An authenticator app is this person's second step. Where only a rotating code may prove an account (a new phone, phone_accounts), ask this, not mfa_on."""
     from .perms import STAFF_ROLES
-    return (bool(u.totp_secret) and (u.role in STAFF_ROLES or bool(ua(db, "security.twoFactor")))) or pin_on(db, u)      # no setting turns off the second step of staff and the owner
+    return bool(u.totp_secret) and (u.role in STAFF_ROLES or bool(ua(db, "security.twoFactor")))
+
+def mfa_on(db: Session, u: M.User) -> bool:
+    """A second step is asked at sign-in: the authenticator, or the two-step PIN."""
+    return authenticator_on(db, u) or pin_on(db, u)      # no setting turns off the second step of staff and the owner
 
 # R163 (owner, 4 Dec): a two-step PIN for everybody, beside the authenticator (features.twoStepPin, OFF). Six digits, asked after the password (or a sign-in
 # code) on the same ticket as the authenticator code, with its limits and its "somebody is guessing" alert. Kept as a password hash in settings.totpPin

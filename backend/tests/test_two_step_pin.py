@@ -49,3 +49,15 @@ def test_never_instead_of_an_authenticator_or_for_staff(client, on):
         assert RS.pin_ok(db, x, "482913") and RS.check_second_factor(db, x, "482913") is None       # sign-in only: check_second_factor (step-up, resets) never takes it
         x.role = sorted(STAFF_ROLES)[0]; assert not RS.pin_ok(db, x, "482913")
         x.role = "user"; x.totp_secret = "x"; assert not RS.pin_ok(db, x, "482913"); db.rollback()
+
+
+def test_a_pin_never_replaces_the_email_proof_on_a_new_phone(client, on):
+    """vibeloop5 FIX 3: phone_accounts asks the authenticator only, so a PIN-only person keeps the email code there."""
+    from app import models as M, routes_security as RS
+    from app.db import SessionLocal
+    from app.security import hash_password
+    with SessionLocal() as db:
+        x = db.get(M.User, "u1"); x.settings = {**(x.settings or {}), "totpPin": hash_password("482913")}; x.totp_secret = None; db.commit()
+        assert RS.mfa_on(db, x) and not RS.authenticator_on(db, x)
+    import app.phone_accounts as PA, inspect
+    src = inspect.getsource(PA); assert "RS.mfa_on(" not in src and "import mfa_on" not in src
