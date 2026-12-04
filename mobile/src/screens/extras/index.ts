@@ -61,6 +61,8 @@ Object.assign(ADDON_SCREENS, { Coaching, Marketplace });
 // Hush group info (HGV2-08)
 import { GroupInfo, JoinCode } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo, JoinCode });
+import { GroupThread } from '../../chat/screens/GroupThread';   // R164 threads and topics (groupThreads / groupTopics OFF)
+Object.assign(ADDON_SCREENS, { GroupThread });
 
 // Glow Live room (ENT-6)
 import { LiveRoom } from '../LiveRoom';
