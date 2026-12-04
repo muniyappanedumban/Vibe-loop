@@ -207,7 +207,7 @@ function PollOfPlansScreen({ route }: any) {
       </View>
       <Btn title={$t("app.screens.extras.B17.ask_the_chat", "Ask the chat")} icon="calendar" disabled={busy || !title.trim() || slots.some(s => !s.trim())} onPress={create} style={{ marginTop: 10 }} />
     </Card>
-    {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Card key={p.id} style={{ marginTop: S.md }}>
+    {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Ev key={p.id} motionKey="hush.r72_squad_moods_hoods_plan_winner_rise" kind="rise"><Card style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text>
         {p.closed ? <Tag label={$t("app.screens.extras.B17.locked_in", "LOCKED IN")} color="#0D795C" /> : <Tag label={`${p.responded} REPLIED`} />}</View>
       <Text style={[T.small, { marginTop: 2 }]}>{p.place ? `${p.place} · ` : ''}{$t("app.screens.extras.B17.by", "by")} {p.createdBy?.name ?? 'someone'} · {ago(p.at)}</Text>
@@ -225,7 +225,7 @@ function PollOfPlansScreen({ route }: any) {
         <Btn small kind="ink" title={$t("app.screens.extras.B17.lock_in_best_time", "Lock in best time")} disabled={busy || p.best === null} onPress={() => act('POST', `/addons/b17/plan-polls/${p.id}/close`, {}, 'Time locked in')} />
         <Btn small kind="ghost" title={$t("app.screens.extras.B17.delete", "Delete")} disabled={busy} onPress={() => act('DELETE', `/addons/b17/plan-polls/${p.id}`, undefined, 'Poll deleted')} />
       </View> : null}
-    </Card>)}
+    </Card></Ev>)}
     {d && !d.length ? <Empty text="No polls yet. Suggest a few times above." /> : null}
   </Screen>{toast}</View>;
 }

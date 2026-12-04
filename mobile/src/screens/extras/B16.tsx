@@ -285,10 +285,10 @@ function NightQuestionScreen({ route }: any) {
         </View>}
       </Card>}
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B16.past_nights", "Past nights")}</Text>
-      {d.past.map(n => <Card key={n.id} style={{ marginTop: S.sm }}>
+      {d.past.map(n => <Ev key={n.id} motionKey="hush.r72_hush_extras_night_question_fade" kind="rise"><Card style={{ marginTop: S.sm }}>
         <Text style={T.tiny}>{n.night}</Text><Text style={[T.body, { fontWeight: '700', marginTop: 2 }]}>{n.question}</Text>
         <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.extras.B16.you_2", "You:")} {n.mine}</Text><Text style={T.small}>{n.them?.name ?? 'Them'}: {n.theirs}</Text>
-      </Card>)}
+      </Card></Ev>)}
       {!d.past.length ? <Empty text="Nights you both answered will show up here." /> : null}
     </>}
   </Screen>{toast}</View>;

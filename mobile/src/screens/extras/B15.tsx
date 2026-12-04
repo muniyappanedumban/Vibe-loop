@@ -1,5 +1,6 @@
 // Add-on batch 15 (Hush) — Expense Cards · House Rules · Place Note Drop · Countdown Together · Wake-up Buddy · Gratitude Round.
 // Every screen talks to /addons/b15/* — the server enforces each addons.hush.* switch, membership, friendship and every rule.
+import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -203,7 +204,7 @@ export function WakeUpBuddy() {
   const send = () => { const t = nextClock(time); if (isNaN(t)) return show('Use a time like 06:30', 'err');
     act('POST', '/addons/b15/wake', { to, dueAt: t, note: note.trim() }, `Wake-up set for ${when(t)}`).then(r => { if (r) { setTime(''); setNote(''); } }); };
   const row = (w: Wake) => { const [label, color] = STATUS[w.status] ?? [w.status.toUpperCase(), C.violet];
-    return <Card key={w.id} style={{ marginTop: S.sm }}>
+    return <Ev key={w.id} motionKey="hush.r72_squad_moods_hoods_sunrise_gradient" kind="rise"><Card style={{ marginTop: S.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Text style={[T.h3, { flex: 1 }]}>{w.sentByMe ? `Waking ${w.to?.name ?? 'a friend'}` : `${w.from?.name ?? 'A friend'} wakes you`}</Text>
         <Tag label={w.status === 'awake' && !w.onTime ? 'AWAKE · LATE' : label} color={color} />
@@ -213,7 +214,7 @@ export function WakeUpBuddy() {
         {w.canConfirm ? <Btn small title={$t("app.screens.extras.B15.i_m_up", "I'm up!")} icon="check" disabled={busy} onPress={() => act('POST', `/addons/b15/wake/${w.id}/awake`, undefined, 'Good morning')} /> : null}
         {w.canCancel ? <Btn small kind="ghost" title={$t("app.screens.extras.B15.cancel", "Cancel")} disabled={busy} onPress={() => act('POST', `/addons/b15/wake/${w.id}/cancel`, undefined, 'Cancelled')} /> : null}
       </View>
-    </Card>; };
+    </Card></Ev>; };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B15.wake_up_buddy", "Wake-up Buddy")} sub={$t("app.screens.extras.B15.wake_a_friend_up_they_confirm_streaks_gr", "Wake a friend up — they confirm, flames grow")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
