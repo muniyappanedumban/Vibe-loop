@@ -3,7 +3,7 @@
 It answers only from our own published help articles and their FAQ items, like Saathi: no paid service, no outside model,
 nothing invented. A question in English, Hinglish or Tanglish goes through Saathi's word map (ai_saathi.expand), then our
 own small ranking model picks the best FAQ answer or article summary. No match: it says so and points to the contact page.
-Signed out, nothing stored about the asker: a miss is counted by the words of it that our help uses (help_center.record_miss), limited per IP.
+Signed out, nothing stored about the asker: a miss keeps at most 6 plain words, with emails, @IDs, links and anything with a digit removed, 500 texts a month at most (help_center.record_miss), limited per IP.
 Behind the landing proxy the backend needs TRUST_PROXY=1 to see each visitor's address; without it all visitors share one per-IP budget.
 
   GET /public/help/ask/status   → {on}
