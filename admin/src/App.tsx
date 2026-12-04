@@ -115,6 +115,7 @@ import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { SectionsPage } from './pages/Sections';
 import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
+import { WordCardsPage } from './pages/WordCards';
 import { MomentsSettingsPage } from './pages/MomentsSettings';
 import { OnboardingArtPage } from './pages/OnboardingArt';
 import { GifReviewPage } from './pages/GifReview';
@@ -158,6 +159,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['trends', 'Regional Trends'],
   ['feedsearch', 'Feed & Search'],
   ['sounds', 'Sound Library'],
+  ['wordcards', 'Word cards'],
   ['moments', 'Zaps / Sparks'],
   ['obart', 'Onboarding Art'],
   ['gifs', 'GIF Review'],
@@ -401,6 +403,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   trends: 'analytics.read',
   feedsearch: 'config.read',
   sounds: 'content.read',
+  wordcards: 'content.read',
   moments: 'config.read',
   obart: 'content.read',
   gifs: 'content.read',
@@ -3065,6 +3068,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   settings: SettingsPage,
   slabs: SlabsPage,
   sounds: SoundsPage,
+  wordcards: WordCardsPage,
   moments: MomentsSettingsPage,
   obart: OnboardingArtPage,
   gifs: GifReviewPage,

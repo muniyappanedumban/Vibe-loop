@@ -37,6 +37,7 @@ import { SignInNeeded } from './Chats';
 import { audienceName, loadMoodRules, MoodRules } from './Mood';
 import { HoodBadges, HoodEventsRow } from './HoodEvents';
 import { Mo } from '../../lib/motionKit';
+import { VibeMeterCard } from '../../components/OwnScores';
 
 export function Friends({ navigation }: any) {
   const st = useChat(); const tr = useT(); const [h, setH] = useState(''); const { toast, show } = useCToast();
@@ -112,6 +113,7 @@ export function Vibes({ navigation }: any) {
     <CScreen>
       <CTop title={tr('nav.Vibes', 'Moods')} right={<CIconBtn name="gear" label={$t("app.chat.screens.Mood.mood_settings", "Mood settings")} onPress={() => navigation.navigate('MoodSettings')} />} />
       <OfflineNote what="Moods" />
+      <VibeMeterCard />
       <CCard onPress={() => navigation.navigate('StatusCompose')} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, marginBottom: 14 }}>
         <LinearGradient colors={AQUA as any} style={{ width: 52, height: 52, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="plus" color="#fff" /></LinearGradient>
         <View style={{ flex: 1 }}><Text style={ct.h3}>{mine.length ? `Your Moods · ${mine.length} active` : 'Share a Mood'}</Text><Text style={ct.small}>{mediaOn ? 'Photo, video, text or mood' : 'Text or mood'} · disappears after {statusH} {$t("app.chat.screens.People.hours", "hours")}</Text></View>

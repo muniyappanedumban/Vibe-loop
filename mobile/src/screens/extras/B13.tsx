@@ -241,6 +241,16 @@ type LProfile = { user: U; speaks: string[]; learning: string[]; note: string; o
 type LReq = { id: string; message: string; status: string; at: number; incoming: boolean; user: U };
 type LHome = { languages: Record<string, string>; profile: LProfile | null; incoming: LReq[]; outgoing: LReq[]; buddies: LReq[] };
 type LMatch = LProfile & { teachesYou: string[]; learnsFromYou: string[]; request: string | null };
+/** features.wordCards (OFF): word cards the team wrote and a named person checked (decision 6); tap one to turn it to its other language. */
+function WordCards() {
+  const on = useConfig(c => (c.cfg.features as any).wordCards === true); const [items, setItems] = useState<{ word: string; lang: string; other: string; otherLang: string; note: string }[]>([]); const [flipped, setFlipped] = useState<Record<number, boolean>>({});
+  useEffect(() => { setItems([]); if (on) call<any>('GET', '/word-cards').then(r => setItems(r.items ?? [])).catch(() => setItems([])); }, [on]);
+  if (!on || !items.length) return null;
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{items.slice(0, 12).map((c, i) => { const f = !!flipped[i]; return (
+    <Pressable key={i} accessibilityRole="button" accessibilityLabel={`${f ? c.other : c.word}, tap to turn`} onPress={() => setFlipped(x => ({ ...x, [i]: !f }))}>
+      <Mo motionKey="glow.r72_glow_extras_word_flip_language" trigger={f}><Card style={{ minWidth: 96, alignItems: 'center' }}><Text style={T.h3}>{f ? c.other : c.word}</Text><Text style={T.tiny}>{(f ? c.otherLang : c.lang).toUpperCase()}</Text></Card></Mo>
+    </Pressable>); })}</View>;
+}
 export function TongueSwap({ navigation }: any) {
   const { toast, show } = useToast();
   const [d, err, reload] = useLoad<LHome>('/addons/b13/lang');
@@ -255,6 +265,7 @@ export function TongueSwap({ navigation }: any) {
   const editing = edit || !d.profile;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B13.tongue_swap", "Tongue Swap")} sub={$t("app.screens.extras.B13.teach_what_you_speak_learn_what_they_spe", "Teach what you speak, learn what they speak")} />
+    <WordCards />
     {editing ? <Card>
       <Text style={T.tiny}>{$t("app.screens.extras.B13.i_speak_up_to_8", "I SPEAK (UP TO 8)")}</Text>
       <Chips>{Object.entries(d.languages).map(([c, n]) => <Chip key={c} label={n} active={speaks.includes(c)} onPress={() => { toggle(speaks, setSpeaks, c, 8); setLearning(learning.filter(x => x !== c)); }} />)}</Chips>

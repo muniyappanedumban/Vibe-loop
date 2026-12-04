@@ -5987,5 +5987,16 @@
  "app.screens.Onboarding.perm_notifications": "Notifications: messages, calls and sign-in alerts",
  "app.screens.Onboarding.perm_camera": "Camera and microphone: only when you film, call or record",
  "app.screens.Onboarding.perm_photos": "Photos: only the ones you pick",
- "app.screens.Onboarding.perm_say_no": "You can say no to any of them and change it later in your phone's settings."
+ "app.screens.Onboarding.perm_say_no": "You can say no to any of them and change it later in your phone's settings.",
+ "app.components.OwnScores.trust_title": "Your trust score",
+ "app.components.OwnScores.trust_parts": "Account age",
+ "app.components.OwnScores.trust_verified": "Verified",
+ "app.components.OwnScores.trust_standing": "Standing",
+ "app.components.OwnScores.trust_only_you": "Only you see this. It changes nothing about who sees your posts.",
+ "app.components.OwnScores.vibe_title": "Today's vibe",
+ "app.components.OwnScores.vibe_drops": "Drops",
+ "app.components.OwnScores.vibe_moods": "Moods",
+ "app.components.OwnScores.vibe_comments": "comments",
+ "app.components.OwnScores.vibe_only_you": "only you see this",
+ "app.components.BlinkStickers.find_our_sound": "Find one of our own sounds"
 }
