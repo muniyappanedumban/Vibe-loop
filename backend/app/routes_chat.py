@@ -100,13 +100,25 @@ def ref_for(db: Session, m: M.ChatMsg, me: M.User, drops: set | None = None):
     if not isinstance(r, dict) or r.get("type") != "post": return r
     return r if str(r.get("id") or "") in (shared_posts(db, [m], me) if drops is None else drops) else {"type": "post", "id": r.get("id"), "title": NO_DROP, "hue": r.get("hue", 200)}
 
-def meta_json(db: Session, m: M.ChatMsg, me: M.User) -> dict:
-    """"Forwarded" and "edited n times" (P02/P18): no such fields while their switches are OFF."""
-    from .realtime import feature
+def meta_json(db: Session, m: M.ChatMsg, me: M.User, flags: tuple[bool, bool] | None = None) -> dict:
+    """"Forwarded" and "edited n times" (P02/P18): no such fields while their switches are OFF. flags: (forwardLabel, editHistory) already
+    decided by the caller (publish_msg decides them once per kind of reader, not once per member)."""
+    fwd_on, edit_on = flags if flags is not None else _meta_flags(db, me)
     x = m.meta or {}; n = x.get("fwd") or 0
-    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if feature(db, me, "forwardLabel") else {}), **({"editCount": len(x.get("hist") or [])} if feature(db, me, "editHistory") else {})}
+    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {})}
 
-def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, drops: set | None = None) -> dict:
+
+def _meta_flags(db: Session, me: M.User) -> tuple[bool, bool]:
+    from .realtime import feature
+    return feature(db, me, "forwardLabel"), feature(db, me, "editHistory")
+
+
+def _reader_kind(u: M.User) -> tuple:
+    """What the config layers that can switch these two differ by, read from the row in hand (no query): place, role, city, language."""
+    p = u.profile or {}
+    return (u.state or "", str(p.get("district") or ""), str(p.get("pin") or ""), u.role or "", (u.city or "").strip().lower(), str(p.get("lang") or ""))
+
+def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, drops: set | None = None, flags: tuple[bool, bool] | None = None) -> dict:
     rep = None
     if m.reply_to and (r := db.get(M.ChatMsg, m.reply_to)):
         gone = r.deleted or r.kind == "viewonce" or not visible(r, me, M.now_ms())     # sweep 3: a faded or not-yet-sent message isn't quoted
@@ -136,7 +148,7 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, d
             status = statuses(db, [m], me, c).get(m.id)
     return {"id": m.id, "convId": m.conv_id, "from": me_id(m.sender, me), "kind": m.kind, "text": text, "replyTo": rep,
             "reactions": [{"moji": r["moji"], "by": me_id(r["by"], me) if (r["by"] == me.id or not r.get("priv")) else "someone"} for r in (m.reactions or [])], "starred": me.id in (m.starred_by or []), "starLabel": (((me.settings or {}).get("starLabels") or {}).get(m.id)) if me.id in (m.starred_by or []) else None,
-            "pinned": m.pinned, "edited": m.edited, **meta_json(db, m, me), "deleted": m.deleted, "at": shown_at(m), "expiresAt": m.expires_at, "sendAt": shown_send_at(m), **({"notSent": True} if not_sent(m) else {}),
+            "pinned": m.pinned, "edited": m.edited, **meta_json(db, m, me, flags), "deleted": m.deleted, "at": shown_at(m), "expiresAt": m.expires_at, "sendAt": shown_send_at(m), **({"notSent": True} if not_sent(m) else {}),
             "poll": poll, "ref": None if m.deleted else ref_for(db, m, me, drops), "silent": isinstance(m.ref, dict) and m.ref.get("silent") is True, "opened": opened, "attachment": att,
             "enc": None if m.deleted else m.enc, "status": (status or None) if mine else None,
             **({"viewsLeft": max(0, limit - seen), "viewUntil": until} if m.kind == "viewonce" and not mine else {}),
@@ -414,9 +426,12 @@ def publish_msg(db: Session, c: M.Conv, m: M.ChatMsg, kind: str = "message.new")
             now = M.now_ms()      # a phone that fetches the chat right now writes the same row (receipts.mark_delivered_ids): that must not stop the message
             db.execute(insert(M.MessageReceipt).values([{"message_id": m.id, "user_id": i, "delivered_at": now} for i in sorted(online)]).on_conflict_do_nothing()); db.commit()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(c.members or [""])))}; same: dict[str, tuple[dict, list]] = {}
+    kinds: dict[tuple, tuple[bool, bool]] = {}      # scale: the two meta switches once per kind of reader (place, role, city, language), not per member
     for i in c.members:
         if viewer := users.get(i):
-            evt = {"type": kind, "convId": c.id, "message": msg_json(db, m, viewer)}; same.setdefault(json.dumps(evt, sort_keys=True, default=str), (evt, []))[1].append(i)
+            k = _reader_kind(viewer)
+            if k not in kinds: kinds[k] = _meta_flags(db, viewer)
+            evt = {"type": kind, "convId": c.id, "message": msg_json(db, m, viewer, flags=kinds[k])}; same.setdefault(json.dumps(evt, sort_keys=True, default=str), (evt, []))[1].append(i)
     for evt, who in same.values(): publish(who, evt)      # most members see the same: one event for all of them, not one each
 
 def one_to_one_ok(db: Session, u: M.User, other: str):
