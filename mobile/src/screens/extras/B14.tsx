@@ -253,7 +253,7 @@ function HushChatStreakScreen({ route, navigation }: any) {
   const [d, err, reload] = useLoad<Streak>(cid ? `/addons/b14/convs/${cid}/streak?tz=${tz}` : null);
   const [all, allErr, reloadAll] = useLoad<StreakRow[]>(`/addons/b14/streaks?tz=${tz}`, false);
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B14.chat_streak", "Chat Flame")} sub={$t("app.screens.extras.B14.days_in_a_row_you_both_sent_at_least_one", "Days in a row you both sent at least one message")} />
+    <Header title={$t("app.screens.extras.B14.chat_streak", "Chatflame")} sub={$t("app.screens.extras.B14.days_in_a_row_you_both_sent_at_least_one", "Days in a row you both sent at least one message")} />
     {cid ? (!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: d.atRisk ? C.pinkSoft : C.violetSoft }}>
         <Icon name="flame" size={40} color={d.current ? C.violet : C.inkSoft} />

@@ -187,7 +187,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['emergency', 'Emergency Info Access'],
   ['safetydesk', 'Safety Alerts & Rules'],
   ['childsafety', 'Child Safety'],
-  ['safetytools', 'Rooms, Sign-ups & Labels'],
+  ['safetytools', 'Livelane, Sign-ups & Labels'],
   ['wordrules', 'Word Lists & Limits'],
   ['openwork', 'Open Work'],
   ['accounttools', 'Account Tools'],
