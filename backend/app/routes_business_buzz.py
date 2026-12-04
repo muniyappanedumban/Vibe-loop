@@ -1,6 +1,6 @@
 """Local Business Buzz (Social roadmap SOC-125): verified organisations post short updates — news, an offer or an event —
-and people see the ones from businesses in their area. Area = the company's state from its verified GSTIN (the directory
-rule in routes_directory.org_state); a company without a GSTIN shows only on its own page. No migration: kv ns "biz_update",
+and people see the ones from businesses in their area. Area = the company's state, from its verified GSTIN or address
+(business_site.AREA). No migration: kv ns "biz_update",
 key "<orgId>:<updateId>". Switch user-app setting features.businessBuzz (off by default).
 
   POST   /org/updates            {kind: news|offer|event, text, validUntil?, imageUrl?, link?}   owner/admin of a verified org
@@ -15,7 +15,7 @@ import re, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import and_, func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -111,14 +111,14 @@ def local_updates(state: str | None = None, following: bool = False, limit: int 
     _on(db, u)
     from .routes_hiring import state_code
     from . import models_ads as A
-    from .business_site import GST, GSTIN, businesses, live
+    from .business_site import AREA, GST, businesses, live
     from .kvutil import kv_ms
     st = state_code(state) if state else (u.state or "").upper()
     from .business_page import followed, on as pages_on
     mine = followed(db, u) if following and pages_on(db, u) else None      # R153: the businesses I follow, wherever they are
     if mine is None and not st: return {"needsRegion": True, "state": None, "items": []}
     if mine is None and st not in GST: return {"needsRegion": False, "state": st, "items": []}
-    which = A.Advertiser.id.in_(mine) if mine is not None else and_(func.length(GSTIN) == 15, func.substr(GSTIN, 1, 2) == GST[st])
+    which = A.Advertiser.id.in_(mine) if mine is not None else AREA == GST[st]
     rows = db.execute(businesses(u.id).add_columns(M.KV).join(M.KV, M.KV.value["orgId"].as_string() == A.Advertiser.id).where(live(M.now_ms()), which).order_by(kv_ms("at").desc()).limit(limit)).all()
     return {"needsRegion": False, "state": st, "items": [_json(db, r.value, a) for a, _, r in rows]}
 

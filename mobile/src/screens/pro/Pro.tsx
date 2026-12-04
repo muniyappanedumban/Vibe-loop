@@ -55,6 +55,7 @@ export function ProHome({ navigation }: any) {
       <Row icon="user" title="My services" sub={`${h.services.active} active`} onPress={() => navigation.navigate('ProServices')} />
       {pages && h.organisation.orgId ? <Row icon="shop" title={$t('app.screens.BusinessPage.my_business', 'My business')} sub={$t('app.screens.BusinessPage.my_business_sub', 'Page, customers, team and ads in one place')} onPress={() => navigation.navigate('BusinessHome')} /> : null}
       <Row icon="user" title="Business account" sub={h.organisation.orgId ? (h.organisation.verified ? 'Verified organisation' : 'Organisation workspace') : 'Register your business'} onPress={() => navigation.navigate(h.organisation.orgId ? 'OrgEnquiries' : 'BusinessRegister')} />
+      {h.organisation.owner && h.organisation.orgId && !h.organisation.verified ? <Row icon="check" title={$t('app.screens.BusinessPage.get_verified', 'Get verified (optional)')} onPress={() => navigation.navigate('BusinessRegister')} /> : null}
       {h.organisation.verified ? <Row icon="user" title="Local updates" sub="Post news, offers and events" onPress={() => navigation.navigate('OrgUpdates')} /> : null}
     </> : <Text style={T.small}>Jobs, professional profiles and business tools are for adults (18+).</Text>}
   </Screen>;
@@ -101,10 +102,10 @@ export function ProVerify({ route }: any) {
     <Header title={org ? 'Verify your organisation' : 'Get verified'} sub="Reviewed by people, never bought" />
     {!org ? <Segmented options={[{ key: 'document', label: 'Document' }, { key: 'work_email', label: 'Work email' }, { key: 'portfolio', label: 'Portfolio' }]} value={kind} onChange={setKind as any} /> : null}
     <Field label="What should the reviewer check?" value={note} onChangeText={setNote} multiline maxLength={1000} />
-    <Text style={T.small}>{org ? 'Upload GST / CIN / Udyam certificate (images or PDF, up to 8).' : 'Upload proof (up to 5). Files stay private — only reviewers see them.'}</Text>
+    <Text style={T.small}>{org ? 'Any proof helps: a photo of your shop, a bill, your website or a certificate (images or PDF, up to 8). GST, CIN and Udyam papers are never required.' : 'Upload proof (up to 5). Files stay private — only reviewers see them.'}</Text>
     {files.map((f, i) => <Tag key={f} label={`File ${i + 1}`} />)}
     <Btn kind="ghost" small title="Add a file" onPress={add} disabled={files.length >= (org ? 8 : 5)} style={{ marginVertical: 8 }} />
-    <Btn title={busy ? 'Sending…' : 'Send for review'} disabled={busy || (org ? !files.length : note.trim().length < 10)} onPress={send} />
+    <Btn title={busy ? 'Sending…' : 'Send for review'} disabled={busy || (note.trim().length < 10 && !(org && files.length))} onPress={send} />
     {toast}
   </Screen>;
 }
@@ -113,7 +114,7 @@ export function ProVerify({ route }: any) {
 export function BusinessRegister({ navigation }: any) {
   const { toast, show } = useToast(); const [step, setStep] = useState<0 | 1>(0); const [busy, setBusy] = useState(false);
   const [b, setB] = useState({ businessName: '', email: '', category: 'other' }); const [l, setL] = useState({ legalName: '', address: '', gstin: '', cin: '', udyam: '' });
-  useEffect(() => { call<any>('GET', '/org').then(() => setStep(1)).catch(() => {}); }, []);
+  useEffect(() => { call<any>('GET', '/org').then(o => { const g = o.legal ?? {}; setL({ legalName: g.legalName ?? '', address: g.address ?? '', gstin: g.gstin ?? '', cin: g.cin ?? '', udyam: g.udyam ?? '' }); setStep(1); }).catch(() => {}); }, []);
   const go = (p: Promise<any>, next: () => void) => { setBusy(true); p.then(next).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const clean = (o: any) => Object.fromEntries(Object.entries(o).map(([k, v]: any) => [k, typeof v === 'string' && !v.trim() ? null : typeof v === 'string' ? v.trim().toUpperCase() === v.trim() ? v.trim() : v.trim() : v]));
   return <Screen>
@@ -130,7 +131,8 @@ export function BusinessRegister({ navigation }: any) {
       <Field label="CIN (optional)" value={l.cin} onChangeText={v => setL({ ...l, cin: v.toUpperCase() })} autoCapitalize="characters" maxLength={21} />
       <Field label="Udyam number (optional)" value={l.udyam} onChangeText={v => setL({ ...l, udyam: v.toUpperCase() })} autoCapitalize="characters" maxLength={19} />
       <Text style={T.small}>Numbers are checked for format and shown to reviewers only — your public page says just which ones were verified.</Text>
-      <Btn title="Save and verify" disabled={busy} onPress={() => go(call('PUT', '/org/legal', clean(l)), () => navigation.navigate('ProVerify', { org: true }))} style={{ marginTop: 8 }} />
+      <Btn title="Save" disabled={busy} onPress={() => go(call('PUT', '/org/legal', clean(l)), () => navigation.goBack())} style={{ marginTop: 8 }} />
+      <Btn kind="ghost" title="Save and get verified (optional)" disabled={busy} onPress={() => go(call('PUT', '/org/legal', clean(l)), () => navigation.navigate('ProVerify', { org: true }))} style={{ marginTop: 8 }} />
     </>}
     {toast}
   </Screen>;

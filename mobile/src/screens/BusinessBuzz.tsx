@@ -1,5 +1,5 @@
 // Local Business Buzz (SOC-125; API vibeloop4 routes_business_buzz.py, switch businessBuzz): news, offers and events from
-// verified businesses in your state, and a composer for your own organisation's updates. Area = the company's GSTIN state.
+// verified businesses in your state, and a composer for your own organisation's updates. Area = the company's state.
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, Linking } from 'react-native';
 import { T } from '../theme/tokens';
