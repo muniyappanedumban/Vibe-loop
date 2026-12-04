@@ -103,7 +103,7 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
     from .routes_trust import check_age, apply_age
     age = check_age(db, b.birthDate)
     ip = client_ip(req)
-    try: enforce("register", email, ip=ip)
+    try: enforce("register", email, f"tel:{phone}" if phone else "", ip=ip)      # the number too: else numbers could be tried without end from a shared network
     except HTTPException: log_limited(db, email, ip); raise
     SP.begun_again(db, req, b.handle, phone, take=True)
     if phone and not free_phone_from_pending(db, phone, why="freed at a new sign-up, not yet proved"): raise HTTPException(409, "This number is already used by another account")
