@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from .serial import safe_place as _safe_place, no_coords as _no_coords  # a place is a name, never a position (#64)
 from .db import get_db
 from . import models as M
+from .v2common import publish_as
 from .security import current_user
 from .v2common import are_friends, blocked_between, user_json
 
@@ -242,7 +243,7 @@ def handle_party(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         st = {"postId": p.id, "mediaUrl": p.media_url, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "host": u.id, "playing": False, "pos": 0.0, "updatedAt": now, "by": u.id}
         if row: row.value = st
         else: db.add(M.KV(ns=PARTY_NS, key=c.id, value=st))
-        db.commit(); publish(others, {"type": "party.start", "convId": c.id, "state": st, "from": user_json(u)}); return {"type": "party.state", "convId": c.id, "state": st}
+        db.commit(); publish_as(publish, others, {"type": "party.start", "convId": c.id, "state": st, "from": user_json(u)}, "from", u); return {"type": "party.state", "convId": c.id, "state": st}
     if not row: return err("not_found", "No watch-party in this chat", t)
     if t == "party.sync":
         try: pos = max(0.0, min(36_000.0, float(msg.get("pos", 0))))

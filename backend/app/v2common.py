@@ -145,6 +145,14 @@ def photo_hidden_from(u: M.User):
     h = ((u.settings or {}).get("hush") or {}).get("photoHideFrom")
     return HideAll() if h is not None and not (isinstance(h, list) and all(isinstance(x, str) for x in h)) else HideAll() if h and "*" in h else set(h or [])
 
+def publish_as(publish, uids, evt: dict, key: str, u: M.User) -> None:
+    """A realtime frame that carries u's user_json (made in u's own request, so u's photo is in it) under `key`: the people on u's
+    hush.photoHideFrom get the same frame without the photo. publish is realtime.publish (passed in: no import cycle)."""
+    hid = photo_hidden_from(u); uids = list(uids or [])
+    them = [i for i in uids if i in hid]; rest = [i for i in uids if i not in hid]
+    if rest: publish(rest, evt)
+    if them: publish(them, {**evt, key: {**(evt.get(key) or {}), "avatar": None}})
+
 def glow_photo(u: M.User, friends: set | None = None) -> str | None:
     """Photo for Glow content: the Glow one, else the Hush one only for people its photoVisibility allows."""
     if u.avatar_social: return u.avatar_social

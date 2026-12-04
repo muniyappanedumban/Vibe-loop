@@ -89,9 +89,6 @@ def check_second_factor(db: Session, u: M.User, code: str) -> str | None:
     """'totp' | 'recovery' when the code is valid (and consumes it), else None. A TOTP step is accepted once."""
     code = (code or "").strip()
     if use_totp(db, u, code): return "totp"
-    if pin_on(db, u) and code.isdigit() and len(code) == 6:
-        from .security import verify_password
-        if verify_password(code, (u.settings or {})["totpPin"]): return "pin"
     if len(code.replace("-", "")) == 16:
         r = db.scalar(select(M.RecoveryCode).where(M.RecoveryCode.user_id == u.id, M.RecoveryCode.code_hash == rc_hash(code), M.RecoveryCode.used_at == None))  # noqa: E711
         if r and db.execute(update(M.RecoveryCode).where(M.RecoveryCode.id == r.id, M.RecoveryCode.used_at == None).values(used_at=M.now_ms())).rowcount == 1: return "recovery"  # noqa: E711
@@ -109,9 +106,17 @@ from .feature_registry import META as _META  # noqa: E402
 _BASE["features"].setdefault("twoStepPin", False); _META["twoStepPin"] = ("core", "vibeloop2", "normal", [])
 
 def pin_on(db: Session, u: M.User) -> bool:
-    if not isinstance((u.settings or {}).get("totpPin"), str): return False
-    from .realtime import feature
-    return bool(feature(db, u, "twoStepPin"))
+    """A PIN the person set is asked whatever the switch says now (R152: no OFF takes away a lock somebody chose); the switch decides only whether
+    new ones can be set. Never instead of an authenticator, and never for staff: they keep the rotating code."""
+    from .perms import STAFF_ROLES
+    return isinstance((u.settings or {}).get("totpPin"), str) and not u.totp_secret and u.role not in STAFF_ROLES
+
+def pin_ok(db: Session, u: M.User, code: str) -> bool:
+    """The PIN as the second step of a sign-in only (/auth/mfa/verify): never at step-up, a reset or anything else that asks check_second_factor."""
+    code = (code or "").strip()
+    if not (pin_on(db, u) and code.isdigit() and len(code) == 6): return False
+    from .security import verify_password
+    return verify_password(code, u.settings["totpPin"])
 
 # ---------- sessions & events ----------
 def event(db: Session, u: M.User, kind: str, detail: str = "", ip: str = ""):
@@ -178,7 +183,7 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     if not u.verified:
         asked = u.email; SP.hold(db, asked, u.id)   # the accounts first, then the code rows; read again: a first proof may have ended what this ticket was made for
         if (u.settings or {}).get("deletedAt") or u.suspended or u.email != asked or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
-    how = check_second_factor(db, u, b.code)
+    how = check_second_factor(db, u, b.code) or ("pin" if pin_ok(db, u, b.code) else None)
     if not how:
         event(db, u, "mfa_failed", "", client_ip(req)); db.flush()
         recent = db.scalar(select(func.count()).select_from(M.SecurityEvent).where(M.SecurityEvent.user_id == u.id, M.SecurityEvent.kind == "mfa_failed",
@@ -363,6 +368,8 @@ def pin_state(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.put("/me/two-step-pin")
 def pin_set(b: PinIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import section_on; section_on(db, u, "twoStepPin")
+    from .perms import STAFF_ROLES
+    if u.role in STAFF_ROLES or u.totp_secret: raise HTTPException(409, "You already sign in with an authenticator code")
     if len(set(b.pin)) == 1 or b.pin in "0123456789" or b.pin in "9876543210": raise HTTPException(400, "Choose a PIN that is harder to guess")
     _pw(db, u, req, b.password)
     from .private_account import fresh_settings; fresh_settings(db, u)

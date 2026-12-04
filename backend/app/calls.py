@@ -7,6 +7,7 @@ from sqlalchemy import select, or_, and_, text, update
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .v2common import publish_as
 from .security import current_user, require
 from .v2common import are_friends, blocked_between, prof, user_json
 
@@ -98,7 +99,7 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         if blocked_between(db, u.id, to.id):   # blocked between the check above and this call being saved (end_between commits: it ends this transaction)
             end_between(db, u.id, to.id); return err("call_not_allowed", "You can't call this person", t)
         silent = silenced(db, u, to)   # ONE LIST 1475: a caller who isn't a friend rings silently (shown, no sound, no push) when the person asks for it
-        publish([to.id], {"type": "call.invite", "callId": cid, "from": user_json(u), "media": media, "sdp": sdp, "silent": silent})
+        publish_as(publish, [to.id], {"type": "call.invite", "callId": cid, "from": user_json(u), "media": media, "sdp": sdp, "silent": silent}, "from", u)
         if not hub.online(to.id) and not silent:
             from . import push
             from .vault_privacy import hides
@@ -122,7 +123,7 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         if t == "call.wake": publish([peer], {"type": t, "callId": c.id}); db.commit(); return None
         sdp = msg.get("sdp")
         if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
-        publish([peer], {"type": "call.invite", "callId": c.id, "from": user_json(u), "media": c.media, "sdp": sdp, "silent": silenced(db, u, db.get(M.User, peer))}); db.commit(); return None
+        publish_as(publish, [peer], {"type": "call.invite", "callId": c.id, "from": user_json(u), "media": c.media, "sdp": sdp, "silent": silenced(db, u, db.get(M.User, peer))}, "from", u); db.commit(); return None
     if t == "call.answer":
         if u.id != c.callee_id or c.status != "ringing": return err("bad_state", f"Call is {c.status}", t)
         n = db.execute(update(M.Call).where(M.Call.id == c.id, M.Call.status == "ringing").values(status="answered", answered_at=M.now_ms())

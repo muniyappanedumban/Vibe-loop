@@ -33,7 +33,19 @@ def test_asked_after_the_password(client, on, monkeypatch):
     assert client.post("/auth/mfa/verify", json={"ticket": r["mfaTicket"], "code": "000000"}).status_code == 400
     ok = client.post("/auth/mfa/verify", json={"ticket": sign_in(client)["mfaTicket"], "code": "482913"}); assert ok.status_code == 200 and ok.json()["token"]
     monkeypatch.setitem(BASE["features"], "twoStepPin", False); cache.clear()
-    assert "token" in sign_in(client)                                                                    # switched off: not asked
+    assert sign_in(client).get("mfaRequired")                                                            # switched off: a PIN somebody set is still asked (R152)
     assert client.request("DELETE", "/me/two-step-pin", headers=h, json={"password": seed.DEMO_PASSWORD}).json()["on"] is False   # removing always works
-    monkeypatch.setitem(BASE["features"], "twoStepPin", True); cache.clear()
     assert "token" in sign_in(client)
+
+
+def test_never_instead_of_an_authenticator_or_for_staff(client, on):
+    """vibeloop5 FIX 1: a fixed PIN never stands in for a rotating code, and is never a step-up answer."""
+    from app import models as M, routes_security as RS
+    from app.db import SessionLocal
+    from app.security import hash_password
+    from app.perms import STAFF_ROLES
+    with SessionLocal() as db:
+        x = db.get(M.User, "u1"); x.settings = {**(x.settings or {}), "totpPin": hash_password("482913")}; x.totp_secret = None; db.commit()
+        assert RS.pin_ok(db, x, "482913") and RS.check_second_factor(db, x, "482913") is None       # sign-in only: check_second_factor (step-up, resets) never takes it
+        x.role = sorted(STAFF_ROLES)[0]; assert not RS.pin_ok(db, x, "482913")
+        x.role = "user"; x.totp_secret = "x"; assert not RS.pin_ok(db, x, "482913"); db.rollback()

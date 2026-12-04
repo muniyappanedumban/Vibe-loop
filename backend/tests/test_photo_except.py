@@ -35,3 +35,14 @@ def test_hidden_from_the_chosen_only(client, riya, on):
             t = VIEWER.set({"id": who, "lsv": True})
             try: assert photo_visible(r) is sees, who
             finally: VIEWER.reset(t)
+
+
+def test_frames_made_in_the_senders_request_leave_the_photo_out_for_the_hidden():
+    """vibeloop5: a call ring, a group-call join or chat line and a watch party carry the sender's user_json, built in the sender's own request."""
+    from types import SimpleNamespace as N
+    from app.v2common import publish_as
+    u = N(id="usr_riya", settings={"hush": {"photoHideFrom": ["u1"]}}); sent = []
+    publish_as(lambda who, e: sent.append((sorted(who), e)), ["u1", "u4"], {"type": "call.invite", "from": {"id": "usr_riya", "avatar": "/media/face.jpg"}}, "from", u)
+    got = dict((tuple(w), e["from"]["avatar"]) for w, e in sent)
+    assert got == {("u4",): "/media/face.jpg", ("u1",): None}
+    sent.clear(); publish_as(lambda who, e: sent.append(who), ["u4"], {"from": {"avatar": "x"}}, "from", N(id="a", settings={})); assert sent == [["u4"]]   # no list: one frame, as before
