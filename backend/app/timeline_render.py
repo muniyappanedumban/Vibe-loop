@@ -108,7 +108,20 @@ def caption_lines(caps: list, write_text) -> list[dict]:
     return out
 
 
-def build(ff: str, src: str, out: str, audio: list[dict], lines: list[dict], has_voice: bool, height: int = 1080, cuts=()) -> list[str]:
+# R72 (features.duckCurve, OFF): how far and how fast the music goes down under the voice. OFF = "normal", the curve used before.
+DUCK = {"light": (0.1, 4, 40, 500), "normal": (0.05, 8, 20, 300), "strong": (0.02, 20, 10, 200)}
+
+def duck_filter(level: str = "normal") -> str:
+    th, ratio, attack, release = DUCK.get(level, DUCK["normal"])
+    return f"[bed][key]sidechaincompress=threshold={th}:ratio={ratio}:attack={attack}:release={release}[ducked]"
+
+def duck_level(doc: dict, on: bool) -> str:
+    """doc["duckLevel"] comes from KV ns "duckcurve" (key = the post id, set by PUT /posts/{pid}/timeline/duck), not from the timeline itself."""
+    v = doc.get("duckLevel") if on else None
+    return v if v in DUCK else "normal"
+
+
+def build(ff: str, src: str, out: str, audio: list[dict], lines: list[dict], has_voice: bool, height: int = 1080, cuts=(), duck: str = "normal") -> list[str]:
     cmd = [ff, "-y", "-v", "error", "-i", src]
     for a in audio: cmd += ["-i", a["path"]]
     v = f"[0:v]scale=-2:'min({height},ih)':flags=bicubic"
@@ -133,7 +146,7 @@ def build(ff: str, src: str, out: str, audio: list[dict], lines: list[dict], has
         ducked = [f"[m{i}]" for i, d in mix if d]; plain = [f"[m{i}]" for i, d in mix if not d]
         if ducked:
             fc.append("".join(ducked) + f"amix=inputs={len(ducked)}:normalize=0[bed]")
-            fc.append("[bed][key]sidechaincompress=threshold=0.05:ratio=8:attack=20:release=300[ducked]")
+            fc.append(duck_filter(duck))
             plain = ["[ducked]", *plain]
         else: fc.append("[key]anullsink")
         fc.append("[voice]" + "".join(plain) + f"amix=inputs={1 + len(plain)}:duration=first:normalize=0[a]")
@@ -172,6 +185,7 @@ def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: st
     if not author or not feature(db, author, "videoTimeline"): return False
     if doc is None: r = db.get(M.KV, ("timeline", p.id)); doc = dict(r.value) if r and r.value else {}
     if not doc.get("tracks"): return False
+    dk = db.get(M.KV, ("duckcurve", p.id)); doc = {**doc, "duckLevel": (dk.value or {}).get("level") if dk else None}
     doc = {**doc, "tracks": [{**t, "items": [i for i in t.get("items") or [] if not i.get("hidden")]} for t in doc["tracks"]]}
     e = p.edit or {}
     doc = _shift(doc, _num(e.get("trimStart"), 0, 3600, 0), _num(e.get("speed"), 0.25, 4, 1))
@@ -198,7 +212,7 @@ def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: st
     try:
         lines = caption_lines(caps, write_text) if caps and can_burn(ff) else []
         if not audio and not lines and not cuts: return False
-        run(build(ff, video, out, audio, lines, has_voice, cuts=cuts))
+        run(build(ff, video, out, audio, lines, has_voice, cuts=cuts, duck=duck_level(doc, feature(db, author, "duckCurve"))))
         os.replace(out, video); temps.remove(out); return True
     finally:
         for f in temps:
