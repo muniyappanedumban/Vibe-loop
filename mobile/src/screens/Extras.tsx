@@ -18,7 +18,7 @@ import { openLink } from '../lib/guard';
 import { switchModule } from '../components/ModuleSwitch';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MadeBy } from '../components/MadeBy';
-import { SettingsFinder, SettingsSearchToggle } from './SettingsFinder';
+import { SettingsFinder, SettingsSearchCard } from './SettingsFinder';
 import { useAppLock } from '../lib/appLock';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView, TextInput, Platform } from 'react-native';
 import { signedInLabel } from '../lib/signedInLabel';
@@ -295,9 +295,9 @@ function AccessibilityCard() {
     <Card style={{ marginBottom: 12 }}>
       <Text style={T.h3}>{$t("app.screens.Extras.text_and_contrast", "Text and contrast")}</Text>
       <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.your_phone_s_text_size_still_applies_thi", "Your phone's text size still applies; this adds a step on top. The app restarts once to apply it.")}</Text>
-      <Segmented options={[{ key: 's', label: 'Small' }, { key: 'm', label: 'Default' }, { key: 'l', label: 'Large' }, { key: 'xl', label: 'Largest' }]} value={a.text}
+      <Choices options={[{ key: 's', label: 'Small' }, { key: 'm', label: 'Default' }, { key: 'l', label: 'Large' }, { key: 'xl', label: 'Largest' }]} value={a.text}
         onChange={(v: string) => save({ ...a, text: v as any })} />
-      <View style={{ marginTop: 10 }}><Toggle label={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} value={a.contrast} onChange={v => save({ ...a, contrast: v })} /></View>
+      <View style={{ marginTop: 10 }}><Row title={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} right={<Toggle label={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} value={a.contrast} onChange={v => save({ ...a, contrast: v })} />} /></View>
       {fontOn ? <View style={{ marginTop: 12 }}><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Extras.font", "Font")}</Text>
         <Choices options={fontChoices(Platform.OS)} value={fontPref()} onChange={(v: string) => { setFont(v as FontId); }} /></View> : null}
       <ComfortToggles />
@@ -332,7 +332,7 @@ export function SettingsHub({ navigation }: any) {
       <AppearanceCard />
       <DesignPicker />
       <MotionCard />
-      <Card><SettingsSearchToggle /></Card>
+      <SettingsSearchCard />
       <AccessibilityCard />
       <SettingsBackupRow navigation={navigation} />
       <TabEditor />
