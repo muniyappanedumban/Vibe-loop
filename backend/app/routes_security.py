@@ -120,13 +120,17 @@ def pin_ok(db: Session, u: M.User, code: str) -> bool:
     """The PIN as the second step of a sign-in only (/auth/mfa/verify): never at step-up, a reset or anything else that asks check_second_factor."""
     code = (code or "").strip()
     if not (pin_on(db, u) and code.isdigit() and len(code) == 6): return False
-    from .security import verify_password
-    return verify_password(_peppered(code), u.settings["totpPin"])
+    from .security import hash_password, verify_password
+    from .hmac_keys import macs, verify_rotating
+    ok, again = verify_rotating("two-step-pin", code.encode(), lambda m: verify_password(m, u.settings["totpPin"]))
+    if ok and again: u.settings = {**u.settings, "totpPin": hash_password(macs("two-step-pin", code.encode())[0])}      # matched under HMAC_ROOT_KEY_PREVIOUS: stored again with the current root
+    return ok
 
 def _peppered(pin: str) -> str:
-    """Six digits are a million tries: a copy of the database alone mustn't be enough to find them, so the hash is over a keyed MAC (vibeloop2 bg)."""
-    from .hmac_keys import mac
-    return mac("two-step-pin", pin.encode())
+    """Six digits are a million tries: a copy of the database alone mustn't be enough to find them, so the hash is over a keyed MAC (vibeloop2 bg).
+    During a root rotation the previous root still matches (hmac_keys.verify_rotating)."""
+    from .hmac_keys import macs
+    return macs("two-step-pin", pin.encode())[0]
 
 # ---------- sessions & events ----------
 def event(db: Session, u: M.User, kind: str, detail: str = "", ip: str = ""):

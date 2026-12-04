@@ -66,3 +66,17 @@ def test_a_pin_never_replaces_the_email_proof_on_a_new_phone(client, on):
         assert RS.mfa_on(db, x) and not RS.authenticator_on(db, x)
     import app.phone_accounts as PA, inspect
     src = inspect.getsource(PA); assert "RS.mfa_on(" not in src and "import mfa_on" not in src
+
+
+def test_a_root_rotation_keeps_the_pin(client, on, monkeypatch):
+    """R162: with the old root as HMAC_ROOT_KEY_PREVIOUS, a PIN set before still works and is stored again under the new root."""
+    from app import config, models as M, routes_security as RS
+    from app.db import SessionLocal
+    from app.security import hash_password, verify_password
+    with SessionLocal() as db:
+        x = db.get(M.User, "u1"); x.settings = {**(x.settings or {}), "totpPin": hash_password(RS._peppered("482913"))}; x.totp_secret = None; db.commit()
+    old = config.HMAC_ROOT_KEY; monkeypatch.setattr(config, "HMAC_ROOT_KEY", "n" * 40); monkeypatch.setattr(config, "HMAC_ROOT_KEY_PREVIOUS", old)
+    with SessionLocal() as db:
+        x = db.get(M.User, "u1"); assert RS.pin_ok(db, x, "482913") and verify_password(RS._peppered("482913"), x.settings["totpPin"])      # upgraded to the new root
+    monkeypatch.setattr(config, "HMAC_ROOT_KEY_PREVIOUS", "")
+    with SessionLocal() as db: assert not RS.pin_ok(db, db.get(M.User, "u1"), "482913")      # without the previous root, an old hash no longer matches
