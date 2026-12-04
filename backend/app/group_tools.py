@@ -25,12 +25,17 @@ def meta(db, cid) -> dict:
     return d
 def save(db, cid, d): db.merge(M.KV(ns="group_meta", key=cid, value=d))
 def _g(): from . import routes_groups as RG; return RG
-def admin(db, cid, u):
-    RG = _g(); c = RG.group(db, cid, u); RG.need_admin(c, u); return c
+def admin(db, cid, u, perm: str | None = None):
+    """Owner and admins; with features.groupRoles a member whose role gives `perm` too (group_roles)."""
+    RG = _g(); c = RG.group(db, cid, u)
+    if perm and RG.role(c, u.id) == "member":
+        from .group_roles import may
+        if may(db, c, u, perm): return c
+    RG.need_admin(c, u); return c
 def log(db, d, actor, action, target=None, detail=""):
     if on(db, 30, MOD["log"]): d["log"] = (d["log"] + [{"at": now_ms(), "by": actor, "action": action, "target": target, "detail": detail[:200]}])[-300:]
 
-def check_send(db, c: M.Conv, u: M.User, text: str | None, encrypted: bool):
+def check_send(db, c: M.Conv, u: M.User, text: str | None, encrypted: bool, attachment: bool = False):
     """routes_chat.send hook for group chats: timed mute, temporary restriction, keyword filter (plaintext only)."""
     if not c.group or not db.get(M.KV, ("group_meta", c.id)): return
     if _g().role(c, u.id) in ("owner", "admin"): return
@@ -40,6 +45,8 @@ def check_send(db, c: M.Conv, u: M.User, text: str | None, encrypted: bool):
     if d["keywords"] and text and not encrypted and on(db, 30, MOD["keywords"]):
         low = text.lower()
         if any(re.search(r"\b" + re.escape(k) + r"\b", low) for k in d["keywords"]): raise HTTPException(400, "This message has a word the group doesn't allow")
+    from .group_roles import check      # R164: roles that limit posting, links and media; links / flood automod with a review queue
+    check(db, c, u, text, encrypted, d, attachment)
 
 @router.get("/conv/{cid}/group/extras")
 def extras(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -60,9 +67,10 @@ def keywords(cid: str, b: dict = Body(...), u: M.User = Depends(current_user), d
 @router.put("/conv/{cid}/group/members/{uid}")
 def member(cid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """{"label": str|null}, {"muteMin": int}, {"restrictMin": int}, {"note": str|null} — admins; the owner can't be moderated."""
-    RG = _g(); c = admin(db, cid, u)
+    RG = _g(); c = admin(db, cid, u, "mute")
     if uid not in c.members: raise HTTPException(404, "Not a member")
     if RG.role(c, uid) == "owner": raise HTTPException(403, "The owner can't be moderated")
+    if RG.role(c, u.id) == "member" and RG.role(c, uid) != "member": raise HTTPException(403, "Only the owner or admins can moderate an admin")
     d = meta(db, cid); t = now_ms()
     if "label" in b:
         need(db, 29, G["labels"]); v = b["label"]

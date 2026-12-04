@@ -217,6 +217,8 @@ from . import storage_tools; app.include_router(storage_tools.router)  # CAT10K 
 from . import notif_rules; app.include_router(notif_rules.router)  # CAT10K M024 notification rules
 from . import privacy_rules; app.include_router(privacy_rules.router)  # CAT10K M026 privacy exceptions
 from . import group_tools; app.include_router(group_tools.router)  # CAT10K M029 groups + M030 moderation
+from . import group_threads; app.include_router(group_threads.router)  # R164 threads + topics (groupThreads, groupTopics OFF)
+from . import group_roles; app.include_router(group_roles.router)  # R164 group roles + automod (groupRoles, groupAutomod OFF)
 from . import routes_money, routes_store, routes_ads, routes_integrations, billing_rules
 for _r in (routes_money, routes_store, routes_ads, routes_integrations, billing_rules): app.include_router(_r.router)
 from . import loop_invites as _loop_invites; app.include_router(_loop_invites.router)  # Loop invite codes
