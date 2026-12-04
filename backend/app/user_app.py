@@ -26,6 +26,8 @@ SETTINGS = [
     _s("limits.blinkHours", "glow", "Blink (story) max duration (hours)", "enum", 24, True, "Longest timer a Blink may use.", options=[1, 6, 12, 24]),
     _s("limits.orgDefaultSeats", "global", "Seats a new organisation workspace starts with", "int", 5, True, "Also counts for an organisation that has never saved anything in its workspace.", min=1, max=10000),
     _s("limits.postVideoMaxSec", "glow", "Full video max length (s)", "int", 60, True, "vlq #378: longest 'Full video' Drop after trimming (also the cap for videos in carousels).", min=5, max=3600),
+    _s("limits.spotlightDays", "glow", "Spotlight: days counted", "int", 7, True, "R164: how far back Spotlight looks for the most-watched short videos.", min=1, max=30),
+    _s("limits.spotlightSize", "glow", "Spotlight: videos shown", "int", 20, True, "R164: how many videos Spotlight shows.", min=5, max=50),
     _s("limits.shortVideoMaxSec", "glow", "Short (Flick) max length (s)", "int", 60, True, "vlq #378: longest Short after trimming; the app's trim slider stops here.", min=5, max=180),
     _s("limits.videoMinSec", "glow", "Video min length (s)", "int", 1, True, "vlq #378: shortest video Drop after trimming.", min=1, max=30),
     _s("limits.blinkVideoMaxSec", "glow", "Blink video max length (s)", "int", 60, True, min=5, max=600),
