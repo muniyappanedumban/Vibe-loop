@@ -13,7 +13,7 @@ export function TheirSnapScore({ uid }: { uid?: string }) {
   const on = useOn(); const [n, setN] = useState<number | null>(null);
   useEffect(() => { setN(null); if (on && uid && online()) call<{ score: number }>('GET', `/users/${encodeURIComponent(uid)}/snap-score`).then(r => setN(r.score)).catch(() => {}); }, [on, uid]);
   if (!on || n === null) return null;
-  return <Text style={[ct.small, { marginBottom: S.sm }]}>{$t("app.chat.SnapScore.their", "Zap score")}: {n.toLocaleString('en-IN')}</Text>;
+  return <Text style={[ct.small, { marginBottom: S.sm }]}>{$t("app.chat.SnapScore.their", "Zap count")}: {n.toLocaleString('en-IN')}</Text>;
 }
 /** My own score and who may see it, in Hush privacy. */
 export function MySnapScore({ uid }: { uid?: string | null }) {
@@ -23,7 +23,7 @@ export function MySnapScore({ uid }: { uid?: string | null }) {
   const pick = (who: Who) => call<{ who: Who }>('PUT', '/me/snap-score', { who }).then(r => setD(x => (x ? { ...x, who: r.who } : x))).catch(e => setErr(e.message));
   const names: Record<Who, string> = { nobody: $t("app.chat.SnapScore.nobody", "Only me"), friends: $t("app.chat.SnapScore.friends", "Squad"), everyone: $t("app.chat.SnapScore.everyone", "Everyone") };
   return <View style={{ marginVertical: S.sm }}>
-    <Text style={ct.h3}>{$t("app.chat.SnapScore.mine", "Your Zap score")}: {d.score.toLocaleString('en-IN')}</Text>
+    <Text style={ct.h3}>{$t("app.chat.SnapScore.mine", "Your Zap count")}: {d.score.toLocaleString('en-IN')}</Text>
     <Text style={ct.small}>{$t("app.chat.SnapScore.how", "Zaps you sent and got. Who can see it:")}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(['nobody', 'friends', 'everyone'] as Who[]).map(w => <CChip key={w} label={names[w]} active={d.who === w} onPress={() => pick(w)} />)}</View>
     {err ? <Text style={ct.small}>{err}</Text> : null}

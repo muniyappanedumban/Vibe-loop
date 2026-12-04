@@ -16,8 +16,8 @@ export function Spotlight({ navigation }: any) {
   const load = () => { if (!online()) return; setBusy(true); setErr(null); call<any>('GET', '/spotlight').then(setD).catch(e => setErr(e?.message ?? 'Could not load')).finally(() => setBusy(false)); };
   useEffect(() => { if (on) load(); }, [on]);
   return <Screen onRefresh={on && online() ? async () => load() : undefined}>
-    <Header title={$t("app.screens.Spotlight.title", "Spotlight")} sub={d ? `${$t("app.screens.Spotlight.sub", "Most-watched short videos")} · ${d.days} ${$t("app.screens.Spotlight.days", "days")}` : $t("app.screens.Spotlight.sub", "Most-watched short videos")} />
-    {!on ? <Text style={T.small}>{$t("app.screens.Spotlight.off", "Spotlight isn't available right now.")}</Text>
+    <Header title={$t("app.screens.Spotlight.title", "Stage")} sub={d ? `${$t("app.screens.Spotlight.sub", "Most-watched short videos")} · ${d.days} ${$t("app.screens.Spotlight.days", "days")}` : $t("app.screens.Spotlight.sub", "Most-watched short videos")} />
+    {!on ? <Text style={T.small}>{$t("app.screens.Spotlight.off", "Stage isn't available right now.")}</Text>
       : <LoadState offline={!online()} loading={busy && !d} err={d ? null : err} onRetry={load} empty={d && !d.items.length ? $t("app.screens.Spotlight.empty", "No short videos to show yet.") : null} />}
     {on && d ? d.items.map(p => <PostCard key={p.id} p={p} navigation={navigation} />) : null}
   </Screen>;
