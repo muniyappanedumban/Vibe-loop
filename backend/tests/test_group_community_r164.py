@@ -5,7 +5,7 @@ from app.db import SessionLocal
 from tests.conftest import login
 from tests.test_v5 import set_features
 
-ALL = ("groupThreads", "groupTopics", "groupRoles", "groupAutomod", "groupBots", "voiceRooms", "groupStage")
+ALL = ("groupThreads", "groupTopics", "groupRoles", "groupAutomod", "groupBots", "voiceRooms", "groupStage", "groupBoost", "groupNicknames")
 
 
 @pytest.fixture
@@ -153,3 +153,41 @@ def test_on_a_stage_only_speakers_may_send(client, riya, admin, g):
     client.put(f"/calls/group/{cid}/stage", headers=riya, json={"on": False})
     with SessionLocal() as db: assert R.perms(R.state(db, cid), "u2")["mic"] is True
     set_features(client, admin, groupCallRooms=False)
+
+
+def test_a_boost_needs_the_entitlement_counts_while_it_lasts_and_gives_more_topics(client, riya, admin, g):
+    from app import entitlements as E
+    assert client.post(f"/conv/{g}/boost", headers=riya).status_code == 403      # switch off
+    set_features(client, admin, groupBoost=True, groupTopics=True); u1 = login(client, "u1@demo.vibeloop.app")
+    assert client.post(f"/conv/{g}/boost", headers=u1).status_code == 402        # no plan, no grant: nothing to boost with (payments stay off)
+    with SessionLocal() as db:
+        for i in ("usr_riya", "u1"): E.grant(db, i, "community_boost", f"ord_r164_{i}", None, "admin")
+        db.commit()
+    try:
+        client.post(f"/conv/{g}/boost", headers=riya); r = client.post(f"/conv/{g}/boost", headers=u1).json()
+        assert r["boosts"] == 2 and r["level"] == 1
+        many = [{"id": f"t{i}", "name": f"T{i}"} for i in range(110)]
+        assert client.put(f"/conv/{g}/topics", headers=riya, json={"topics": many}).status_code == 200      # 100 + 25 at level 1
+        assert client.put(f"/conv/{g}/topics", headers=riya, json={"topics": many + [{"id": f"x{i}", "name": "x"} for i in range(20)]}).status_code == 400
+        with SessionLocal() as db: E.revoke(db, "u1", "community_boost", "ord_r164_u1"); db.commit()
+        assert client.get(f"/conv/{g}/boost", headers=riya).json()["boosts"] == 1      # the entitlement ended: it stops counting
+        assert client.delete(f"/conv/{g}/boost", headers=riya).json()["boosts"] <= 1
+    finally:
+        with SessionLocal() as db:
+            for i in ("usr_riya", "u1"):
+                for ns, k in (("ent", i), ("groupBoostOf", i)):
+                    if (x := db.get(M.KV, (ns, k))): db.delete(x)
+            if (x := db.get(M.KV, ("groupBoost", g))): db.delete(x)
+            db.commit()
+
+
+def test_a_nickname_is_per_group_and_for_its_members(client, riya, admin, g):
+    u1 = login(client, "u1@demo.vibeloop.app")
+    assert client.put(f"/conv/{g}/nickname", headers=u1, json={"nickname": "Captain"}).status_code == 403
+    set_features(client, admin, groupNicknames=True)
+    assert client.put(f"/conv/{g}/nickname", headers=u1, json={"nickname": "x" * 40}).status_code == 400
+    assert client.put(f"/conv/{g}/nickname", headers=u1, json={"nickname": "  Captain   Cool "}).json() == {"nickname": "Captain Cool"}
+    assert client.get(f"/conv/{g}/nicknames?ids=u1,u2,stranger", headers=riya).json() == {"items": {"u1": "Captain Cool"}}
+    assert client.get(f"/conv/{g}/nicknames?ids=u1", headers=login(client, "u3@demo.vibeloop.app")).status_code in (403, 404)
+    assert client.put(f"/conv/{g}/nickname", headers=u1, json={"nickname": None}).json() == {"nickname": None}
+    assert client.get(f"/conv/{g}/nicknames?ids=u1", headers=riya).json() == {"items": {}}

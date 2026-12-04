@@ -94,7 +94,9 @@ def put_roles(cid: str, b: dict = Body(...), u: M.User = Depends(current_user), 
     RG = _groups(); c = RG.group(db, cid, u); RG.need_admin(c, u); T = _tools(); d = T.meta(db, cid)
     if "roles" in b:
         r = b["roles"]
-        if not isinstance(r, dict) or len(r) > MAX_ROLES: raise HTTPException(400, f"Up to {MAX_ROLES} roles")
+        from .group_boost import extra
+        most = MAX_ROLES + extra(db, c, "Roles")      # boost levels give more (admin settings)
+        if not isinstance(r, dict) or len(r) > most: raise HTTPException(400, f"Up to {most} roles")
         clean = {}
         for name, ps in r.items():
             name = str(name).strip()[:24]

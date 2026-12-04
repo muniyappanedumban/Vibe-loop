@@ -114,7 +114,9 @@ def put_topics(cid: str, b: dict = Body(...), u: M.User = Depends(current_user),
     if not _on(db, u, "groupTopics"): raise HTTPException(403, "Topics are turned off")
     from .routes_groups import group, need_admin, settings, save, changed
     c = group(db, cid, u); need_admin(c, u); v = b.get("topics")
-    if not isinstance(v, list) or len(v) > MAX_TOPICS: raise HTTPException(400, f"Up to {MAX_TOPICS} topics")
+    from .group_boost import extra
+    most = MAX_TOPICS + extra(db, c, "Topics")      # boost levels give more (admin settings)
+    if not isinstance(v, list) or len(v) > most: raise HTTPException(400, f"Up to {most} topics")
     clean, seen = [], set()
     for t in v:
         tid, name = str((t or {}).get("id") or ""), str((t or {}).get("name") or "").strip()
