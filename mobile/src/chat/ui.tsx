@@ -5,6 +5,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { remarkFor } from '../lib/remarks';
 import { useScrollHost, ScrollHostCtx, BackToTop, TopEdge } from '../components/ScrollHost';
 import { useMotion } from '../lib/motion';
+import { Ev } from '../lib/motionEvent';
 import { tabAlias } from '../lib/tabs';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { design, partOf } from '../theme/designs';
@@ -130,7 +131,7 @@ export function CRow({ icon, title, sub, right, onPress, tint = CC.teal }: { ico
 export function CToggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => onChange(!value)} hitSlop={8} style={{ width: 48, height: 28, borderRadius: 10, padding: 3, backgroundColor: value ? CC.teal : CC.line }}>
-      <View style={{ width: 22, height: 22, borderRadius: 7, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }] }} />
+      <Ev motionKey="hush.r72_hush_settings_toggle_thumb_soft" kind="slide" trigger={value}><View style={{ width: 22, height: 22, borderRadius: 7, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }] }} /></Ev>
     </Pressable>
   );
 }

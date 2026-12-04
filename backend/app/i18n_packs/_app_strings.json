@@ -612,6 +612,7 @@
  "app.chat.screens.HushSettings.return_key_sends_instead_of_new_line": "Return key sends instead of new line",
  "app.chat.screens.HushSettings.ring_log": "Ring Log",
  "app.chat.screens.HushSettings.save": "Save",
+ "app.chat.screens.HushSettings.saved": "Saved",
  "app.chat.screens.HushSettings.screenshot_protection": "Screenshot protection",
  "app.chat.screens.HushSettings.security": "Security",
  "app.chat.screens.HushSettings.see_and_sign_out_devices": "See and sign out devices",
