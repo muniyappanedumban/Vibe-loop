@@ -29,7 +29,7 @@ export function ProductTags({ postId, count, navigation }: { postId: string; cou
       {open ? (items === null ? <ActivityIndicator color={C.violet} style={{ marginTop: 6 }} /> : (
         <View style={{ gap: 6, marginTop: 6 }}>
           {items.map(p => (
-            <Pressable key={p.id} onPress={() => navigation.navigate('ProductView', { id: p.id, product: p })} accessibilityRole="button" accessibilityLabel={`${p.title}, ${p.price.display}`}
+            <Pressable key={p.id} onPress={() => (p as any).orderInChat ? navigation.navigate('BizShop', { id: p.creatorId }) : navigation.navigate('ProductView', { id: p.id, product: p })} accessibilityRole="button" accessibilityLabel={`${p.title}, ${p.price.display}`}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
               <Icon name="shop" size={18} color={C.violet} />
               <Text style={{ flex: 1, fontWeight: '700', color: C.ink }} numberOfLines={1}>{p.title}</Text>

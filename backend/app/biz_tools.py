@@ -112,14 +112,11 @@ def stats(days: int = Query(7), u: M.User = Depends(current_user), db: Session =
     if days not in (7, 30): raise HTTPException(422, "days is 7 or 30")
     since = M.now_ms() - days * DAY; C, X = M.Conv, M.ChatMsg
     mine = select(C.id).where(C.group.is_(False), C.pair_key.is_not(None), C.pair_key.contains(u.id)).scalar_subquery()
-    rows = db.execute(select(X.conv_id, X.sender == u.id, func.count(), func.min(X.at)).where(X.conv_id.in_(mine), X.at >= since, X.deleted.is_(False), X.send_at.is_(None))
-                      .group_by(X.conv_id, X.sender == u.id)).all()
-    got: dict[str, tuple[int, int]] = {}; sent: dict[str, int] = {}
-    for cid, me, n, first in rows:
-        if me: sent[cid] = n
-        else: got[cid] = (n, first)
+    live = (X.conv_id.in_(mine), X.at >= since, X.deleted.is_(False), X.send_at.is_(None))
+    got = dict(db.execute(select(X.conv_id, func.count()).where(*live, X.sender != u.id).group_by(X.conv_id)).all())
+    sent = dict(db.execute(select(X.conv_id, func.count()).where(*live, X.sender == u.id).group_by(X.conv_id)).all())
     auto = db.scalar(select(func.count()).where(X.conv_id.in_(mine), X.sender == u.id, X.at >= since, X.meta["auto"].as_string().is_not(None))) or 0
-    return {"days": days, "chats": len(got), "received": sum(n for n, _ in got.values()), "sent": sum(sent.values()), "automatic": int(auto),
+    return {"days": days, "chats": len(got), "received": sum(got.values()), "sent": sum(sent.values()), "automatic": int(auto),
             "answered": sum(1 for cid in got if sent.get(cid)), "note": "Counts only. Automatic replies are counted as sent, and also on their own."}
 
 
@@ -138,7 +135,7 @@ def after_message(db: Session, c: M.Conv, m: M.ChatMsg, sender: M.User) -> M.Cha
         from .v2common import blocked_between
         if blocked_between(db, biz.id, sender.id): return None
         t = tools(db, biz.id); now = M.now_ms(); X = M.ChatMsg
-        before = db.scalar(select(func.max(X.at)).where(X.conv_id == c.id, X.id != m.id, X.at < m.at)) or 0
+        before = db.scalar(select(func.max(X.at)).where(X.conv_id == c.id, X.sender == sender.id, X.id != m.id)) or 0      # this customer's last message before
         kind = text = None
         if _on(db, biz, "bizGreeting") and t["greeting"]["on"] and (not before or now - before > QUIET): kind, text = "greeting", t["greeting"]["text"]
         elif _on(db, biz, "bizAway") and t["away"]["on"] and not _open_now(t["away"], now):

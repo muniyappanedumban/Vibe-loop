@@ -193,6 +193,7 @@ SETTINGS = [
 # R96 (owner: everything admin-controlled) — vibeloop5's lane; defaults equal the old constants, bounds keep them sane
 SETTINGS += [
     _s("limits.supportReopenDays", "global", "Days a closed support ticket can be reopened", "int", 7, True, "R96: was REOPEN_DAYS", min=1, max=60),
+    _s("limits.bizBroadcastsPerDay", "global", "Broadcasts a business may send a day", "int", 2, True, "R163: against spam", min=1, max=10),
     _s("limits.shopTagsMax", "glow", "Product tags per post", "int", 5, True, "R96: was MAX_TAGS", min=1, max=20),
     _s("limits.bookingHoldMin", "global", "Minutes an unpaid booking holds its slot", "int", 30, True, "R96: was HOLD_MS", min=5, max=240),
     _s("limits.adsMaxBrands", "global", "Active brands per business", "int", 20, True, "R96: was MAX_BRANDS", min=1, max=200),
