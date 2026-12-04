@@ -37,3 +37,10 @@ def test_someone_outside_the_chat_cannot_mark(client, admin, riya):
     from tests.conftest import login
     cid, card = setup(client, admin, riya); u2 = login(client, "u2@demo.vibeloop.app")
     assert client.post(f"/addons/b15/convs/{cid}/cards/{card}/settled", headers=u2, json={"settled": True}).status_code in (403, 404)
+
+def test_no_name_across_a_block(client, admin, riya):
+    from tests.conftest import login
+    cid, card = setup(client, admin, riya); u1 = login(client, "u1@demo.vibeloop.app")
+    client.post(f"/addons/b15/convs/{cid}/cards/{card}/settled", headers=u1, json={"settled": True})
+    with SessionLocal() as db: db.add(M.Edge(user_id="usr_riya", kind="block", target="u1")); db.commit()
+    seen = client.get(f"/addons/b15/convs/{cid}/cards", headers=riya).json()[0]["settled"]; assert seen["by"] is None and seen["at"]

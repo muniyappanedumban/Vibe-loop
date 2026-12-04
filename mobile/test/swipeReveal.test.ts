@@ -17,5 +17,5 @@ test('slide to answer: past 70 % answers, the Answer button stays when the switc
   const t = readFileSync(new URL('../src/components/SwipeToAnswer.tsx', import.meta.url), 'utf8'); assert.ok(t.includes('dx >= (TRACK_W - KNOB) * 0.7'));
   const p = readFileSync(new URL('../src/chat/screens/Parity.tsx', import.meta.url), 'utf8');
   assert.ok(p.includes("state === 'incoming' && swipeAnswerOn ? <SwipeToAnswer") && p.includes("state === 'incoming' && !swipeAnswerOn ? <Pressable"));
-  assert.ok(p.includes('&& !reader && idle'), 'controls never hide for a screen reader');
+  assert.ok(p.includes('&& !reader && idle'), 'controls never hide for a screen reader'); assert.ok(p.includes("autoHideOn && Platform.OS !== 'web'"), 'never on the web: a mouse sends no touches');
 });

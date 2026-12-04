@@ -227,7 +227,7 @@ function CallRoom({ navigation, route }: any) {
     <Pressable accessibilityRole="button" onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? '#0B1F24' : '#fff'} /></Pressable>
   );
   const seen = media === 'video' && !!remote && callVideoWorks && !peerSt.camOff;
-  const hideCtl = autoHideOn && seen && live && !onHold && !reader && idle;   // R72 (OFF): a watched video call hides its buttons after 4 s; a tap shows them
+  const hideCtl = autoHideOn && Platform.OS !== 'web' && seen && live && !onHold && !reader && idle;   // web: a mouse sends no touches, so never hidden there (vibeloop5 FIX 1)   // R72 (OFF): a watched video call hides its buttons after 4 s; a tap shows them
   return (
     <View style={{ flex: 1, backgroundColor: '#0B1F24' }} onTouchStart={wake}>
       <CallSound stream={remote} />

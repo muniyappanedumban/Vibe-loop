@@ -120,7 +120,7 @@ class ShareIn(BaseModel): cardId: str = Field(min_length=1, max_length=40)
 NS_SETTLED = "b15_settled"   # R72 (vibeloop1, 5 Dec): a hand-made "settled" mark on a card shared in a chat; key = the share's id. No money, no balance.
 
 def erase_settled(db: Session, uid: str) -> None:
-    """Account erasure: the marks this person made go (a small namespace; nothing looks them up by person otherwise)."""
+    """Account erasure: the marks this person made go. value["by"] has no index (not in models.KV_BY): fine while the namespace is small (one row per marked share); add one with a migration if it grows."""
     for k in db.scalars(select(M.KV).where(M.KV.ns == NS_SETTLED, M.KV.value["by"].as_string() == uid)).all(): db.delete(k)
 
 def settled_on(db: Session, u: M.User) -> bool:
@@ -131,7 +131,10 @@ def card_json(db: Session, c: B15PayCard, me: M.User, share: B15CardShare | None
     out = {"id": c.id, "name": c.name, "upi": c.upi, "note": c.note, "owner": who(db, c.owner_id), "mine": c.owner_id == me.id, "at": c.at}
     if share:
         out["sharedAt"] = share.at
-        if settled_on(db, me) and (k := db.get(M.KV, (NS_SETTLED, share.id))) and isinstance(k.value, dict): out["settled"] = {"by": who(db, k.value.get("by")), "at": k.value.get("at")}
+        if settled_on(db, me) and (k := db.get(M.KV, (NS_SETTLED, share.id))) and isinstance(k.value, dict):
+            from ..v2common import blocked_between
+            by = k.value.get("by"); hide = by and by != me.id and blocked_between(db, me.id, by)      # vibeloop5 LOW 3: no name across a block
+            out["settled"] = {"by": None if hide else who(db, by), "at": k.value.get("at")}
     return out
 
 def my_card(db: Session, card_id: str, u: M.User) -> B15PayCard:
