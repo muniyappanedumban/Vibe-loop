@@ -10,7 +10,7 @@ PAST = 1000
 
 def _ready(what: str):
     """(the row that is due, the job's round)"""
-    if what == "remind": return B8.Reminder(from_id="u1", to_id="usr_riya", note="x", due_at=PAST, status="pending"), B8.deliver_due
+    if what == "remind": return B8.Reminder(from_id="u1", to_id="usr_riya", note="x", due_at=M.now_ms() - 60_000, status="pending")      # a minute late: over a day late is listed without a push (deliver_due), B8.deliver_due
     if what == "wake": return B15.B15WakeCall(from_id="u1", to_id="usr_riya", note="x", due_at=PAST, status="pending"), B15.ring_due
     if what == "digest": return M.KV(ns="notif_digest", key="usr_riya", value={"items": ["a"], "since": PAST}), N.digest_due
     return M.KV(ns=N.QUIET_NS, key="usr_riya", value={"items": [{"title": "a"}]}), N.quiet_due
