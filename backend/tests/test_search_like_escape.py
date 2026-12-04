@@ -15,7 +15,7 @@ def _person(uid, name):
 
 
 def test_percent_and_underscore_are_literal(client, riya):
-    _person("usr_lk1", "Fifty%Off Shop"); _person("usr_lk2", "Plain Name")
+    _person("usr_lk1", "Fifty %Off Shop")      # one letter is looked for at the start of a word (routes_search2.has: the index can be read); _person("usr_lk2", "Plain Name")
     for path in ("/search/v2?q=%25&type=people", "/search/v2?q=_&type=people"):
         ids = {p["id"] for p in client.get(path, headers=riya).json()["people"]}
         assert "usr_lk2" not in ids, f"{path}: a wildcard matched everybody"

@@ -477,3 +477,4 @@ def test_show_settings_search_is_a_kept_yes_no():
     assert UJ.clean("settings", {"showSettingsSearch": False})["showSettingsSearch"] is False
     with pytest.raises(HTTPException) as e: UJ.accept("settings", {"showSettingsSearch": "no"})
     assert e.value.status_code == 422
+
