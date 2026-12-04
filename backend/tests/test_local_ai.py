@@ -79,8 +79,10 @@ def test_never_locked_encrypted_or_view_once(client, riya, monkeypatch):
     _engine(monkeypatch); mid = _msg(client, riya)
     from app import models as M, private_chats as PCx
     from app.db import SessionLocal
-    monkeypatch.setattr(PCx, "is_locked", lambda db, u, c: True)
-    assert client.post(f"/messages/{mid}/translate", headers=riya, json={"target": "hi"}).status_code == 403
+    monkeypatch.setattr(PCx, "is_locked", lambda db, u, c: True); monkeypatch.setattr(PCx, "shut", lambda db, u, c: True)
+    assert client.post(f"/messages/{mid}/translate", headers=riya, json={"target": "hi"}).status_code == 423      # still locked: the chat's own answer
+    monkeypatch.setattr(PCx, "shut", lambda db, u, c: False)
+    assert client.post(f"/messages/{mid}/translate", headers=riya, json={"target": "hi"}).status_code == 403      # unlocked, but locked with the PIN: never
     assert client.put("/conv/cv_u1/translate", headers=riya, json={"auto": True, "target": "hi"}).status_code == 403
     monkeypatch.setattr(PCx, "is_locked", lambda db, u, c: False)
     for k in ({"enc": {"v": 1}}, {"kind": "viewonce"}):
@@ -90,7 +92,7 @@ def test_never_locked_encrypted_or_view_once(client, riya, monkeypatch):
 
 def test_honest_when_missing_slow_or_over_the_limit(client, riya, admin, monkeypatch):
     import httpx
-    mid = _msg(client, riya); monkeypatch.setitem(BASE["features"], "translation", True); monkeypatch.delenv("LIBRETRANSLATE_URL", raising=False)
+    monkeypatch.setitem(BASE["features"], "translation", True); monkeypatch.delenv("LIBRETRANSLATE_URL", raising=False); mid = _msg(client, riya)      # switch first: settings are cached
     r = client.post(f"/messages/{mid}/translate", headers=riya, json={"target": "hi"}); assert r.status_code == 503 and "set up" in r.text
     monkeypatch.setenv("LIBRETRANSLATE_URL", "https://translate.example.com"); assert local_ai.lt_url() is None      # not a machine of ours
     _engine(monkeypatch, boom=httpx.ReadTimeout("slow"))

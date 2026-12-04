@@ -128,7 +128,7 @@ def translate_text(text: str, target: str, source: str = "auto") -> dict:
         r = httpx.post(f"{base}/translate", json={"q": text, "source": source, "target": target, "format": "text"}, timeout=30)
     except httpx.TimeoutException: raise HTTPException(503, "Translation is slow right now. Try again in a moment.", headers={"Retry-After": "30"})
     except Exception: raise HTTPException(503, "Translation isn't reachable right now. Try again in a moment.", headers={"Retry-After": "30"})
-    if r.status_code == 400: raise HTTPException(422, "This language can't be translated here yet.")
+    if getattr(r, "status_code", 200) == 400: raise HTTPException(422, "This language can't be translated here yet.")
     try: r.raise_for_status(); j = r.json()
     except Exception: raise HTTPException(503, "Translation is busy. Try again in a moment.", headers={"Retry-After": "30"})
     src = (j.get("detectedLanguage") or {}).get("language") or source
