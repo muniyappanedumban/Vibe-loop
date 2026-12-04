@@ -1,5 +1,5 @@
 """R72 slice 4: word cards that turn to another Indian language (features.wordCards, OFF). The words are written by the team in the
-admin (content.write), never machine-made: the owner's decision 6 wants a native speaker to check Indian languages, so the list
+admin (content.write), never machine-made. PUT replaces the whole list (audited); two admins saving at once: the last one wins: the owner's decision 6 wants a native speaker to check Indian languages, so the list
 stays empty until somebody adds checked words. Each change is audited."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field

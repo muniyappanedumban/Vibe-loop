@@ -1,7 +1,8 @@
 """R72 slice 4: the person's own trust score (features.trustScore, OFF until the owner decides; built with the recommended answer).
 Seen only by the person themselves: never by others, never in ranking, never sent to advertisers.
 Out of 100: account age up to 40 (a full year), verification up to 30 (phone 15, email 15), standing up to 30
-(10 off for each post removed by moderation in the last year; 0 while suspended or restricted)."""
+(10 off for each removal by moderation in the last year: staff take-downs, kept even if the author deletes the post later, or posts
+hidden by moderation, whichever is more; 0 while suspended or restricted)."""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -24,7 +25,10 @@ def score(db: Session, u: M.User) -> dict:
     owner_deleted = db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == "post_deleted", M.KV.key.in_(
         select(M.Post.id).where(M.Post.author_id == u.id, M.Post.hidden.is_(True), M.Post.at >= now - YEAR)))) or 0
     restricted = ((u.settings or {}).get("restrictedUntil") or 0) > now
-    standing = 0 if (u.suspended or restricted) else max(0, 30 - 10 * max(0, removed - owner_deleted))
+    from .removed_content import items as taken_down
+    staff = sum(1 for x in taken_down(db, u.id) if x.get("at", 0) >= now - YEAR)      # what staff took down stays counted, also if its author deletes it later (vibeloop2)
+    strikes = max(staff, removed - owner_deleted)
+    standing = 0 if (u.suspended or restricted) else max(0, 30 - 10 * strikes)
     return {"score": age + ver + standing, "parts": {"age": age, "verified": ver, "standing": standing}, "max": {"age": 40, "verified": 30, "standing": 30}}
 
 
