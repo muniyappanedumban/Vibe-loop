@@ -607,6 +607,7 @@ def run_pairing(db: Session, month: str) -> dict:
     for a, b in pairs:
         db.add(B11SwapPair(month=month, a_id=a, b_id=b, rec_a={}, rec_b={}))
         for x in (a, b): push(x, "Your Vibe Swap partner is here", "Send them one recommendation", "VibeSwap")
+    db.flush()      # the session has autoflush off: whoever asks next in it (the admin count, a test) sees the pairs
     unpaired = [x for x in uids if not any(x in p for p in pairs)]
     return {"month": month, "optedIn": len(uids), "pairs": len(pairs), "unpaired": len(unpaired)}
 

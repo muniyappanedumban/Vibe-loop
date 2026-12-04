@@ -256,6 +256,7 @@ def test_two_first_proofs_at_once_are_one(client):
 def test_signing_up_is_counted_per_person_behind_a_proxy(client, monkeypatch):
     """Behind the load balancer everybody comes from one address: the limit is for whoever it names, not for all of them together."""
     monkeypatch.setattr(ratelimit, "TRUST_PROXY", True); ratelimit.limiter.reset()
+    monkeypatch.setitem(ratelimit.NET_LIMITS, "register", 5)      # dc8d044bb: an address has its own, higher limit (shared networks); small here so it is reached
     go = lambda i, ip: client.post("/auth/signup", json={"email": f"px{i}@example.com", "password": PW, "name": "P", "handle": f"proxy{i}x", "birthDate": ADULT}, headers={"x-forwarded-for": f"{ip}, 10.0.0.1"}).status_code
     assert [go(i, f"203.0.113.{i}") for i in range(8)] == [200] * 8 and [go(20 + i, "203.0.113.99") for i in range(6)][-1] == 429
 
