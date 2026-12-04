@@ -55,7 +55,9 @@ def test_approved_or_a_person_removes_nothing(client, riya, admin):
 def test_not_about_your_own_words(client, riya, admin):
     from tests.test_staff_security import staff
     h, uid = staff(client, "u5@demo.vibeloop.app", "moderator"); put(M.Comment(id="cm_own", post_id="p1", by=uid, text="x"))
-    assert report(client, riya, h, "comment:cm_own").status_code == 403
+    assert client.post("/reports", headers=riya, json={"target": "comment:cm_own", "reason": "Spam"}).status_code == 200
+    rid = next(x["id"] for x in client.get("/admin/reports", headers=admin).json() if x["target"] == "comment:cm_own")
+    assert client.patch(f"/admin/reports/{rid}", headers=h, json={"status": "removed", "reasonCode": "R-SPAM"}).status_code == 403
     with SessionLocal() as db:
         assert db.get(M.Comment, "cm_own").held is False
         assert db.query(M.Report).filter(M.Report.target == "comment:cm_own").one().status == "open"
@@ -65,4 +67,4 @@ def test_a_sticker_goes_alone(client, riya, admin):
     from app.routes_blink_stickers import BlinkSticker
     put(M.Spark(id="sp_rs", author_id="u2", hue=1, text="x")); put(BlinkSticker(id="stk_rr", spark_id="sp_rs", kind="poll"))
     r = report(client, riya, admin, "sticker:stk_rr"); assert r.status_code == 200 and not r.json()["note"], r.text
-    with SessionLocal() as db: assert db.get(BlinkSticker, "stk_rr") is None and db.get(M.Spark, "sp_rs").expires_at > NOW()
+    with SessionLocal() as db: assert db.get(BlinkSticker, "stk_rr") is None and (db.get(M.Spark, "sp_rs").expires_at or NOW() + 1) > NOW()

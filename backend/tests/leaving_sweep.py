@@ -103,6 +103,15 @@ def seed(S) -> dict:
         for a, b in ((FR, WHO), (WHO, FR)):
             if not db.get(M.Friend, (a, b)): db.add(M.Friend(user_id=a, friend_id=b))
         for i in (ids.get("posts") or [])[:3]: db.get(M.Post, i).at = now - 1000
+        from sqlalchemy import select as _sel
+        from app.addons.routes_addons_b8 import JarItem
+        from app.routes_chat import live_filter
+        for c in {j.conv_id for j in db.scalars(_sel(JarItem))}:      # the Memory Jar keeps only words of a message still in the chat: point one at a live one
+            m = db.scalar(_sel(M.ChatMsg.id).where(M.ChatMsg.conv_id == c, M.ChatMsg.deleted.is_(False), live_filter(now)).limit(1))
+            if not m and db.get(M.Conv, c):      # no chat row of the seed made it into this chat (a column the filler can't fill): write one plain message by the person
+                m = M.nid('msg'); db.add(M.ChatMsg(id=m, conv_id=c, sender=WHO, kind='text', text='swpword', at=now)); db.flush()
+            j = db.scalar(_sel(JarItem).where(JarItem.conv_id == c).limit(1))
+            if m and j and not db.scalar(_sel(JarItem.id).where(JarItem.conv_id == c, JarItem.msg_id == m)): j.msg_id = m
         for i in (ids.get("towns") or [])[:1]:
             if not db.get(M.TownMember, (i, FO)): db.add(M.TownMember(town_id=i, user_id=FO, role="owner"))
         for a in (FO,):
@@ -241,13 +250,19 @@ def run(S, n: int) -> dict:
 PAIR = "one's own record with that one person (swap, mentorship, booking, gift, habit, wake-up, kind note, money, calls, requests one sent)"
 FRIEND = "a friend: friends keep each other, as the chat does"
 HUSH = "Hush: a group the viewer is in with them"
-IDS_ONLY = {"/bootstrap"}
+IDS_ONLY = {"/bootstrap", "/topics/{tag}"}      # /topics/{tag}: the page says back the tag that was asked for, which the sweep fills with the id
 OWN = "a list of ids or names the viewer made"
 SHOWN = {**dict.fromkeys(("/addons/b15/wake", "/addons/b3/swaps", "/addons/b4/mentors", "/addons/b4/mentorships/{mid}/notes", "/addons/b5/office", "/addons/b5/office/creator/{ref}", "/addons/b5/thanks", "/addons/b7/habits",
                           "/addons/b8/away/{uid}", "/addons/b8/kindness", "/addons/b8/kindness/{uid}", "/addons/b8/reminders", "/addons/safe-arrival", "/calls", "/follow/requests", "/me/earn/members", "/me/gifts", "/me/hush-export",
                           "/me/removal-requests", "/money/me", "/status/{sid}/viewers", "/orbit/status", "/addons/b9/confession-boxes/{bid}"), PAIR),
          **dict.fromkeys(("/addons/b17/silent", "/addons/b3/wishes", "/friends", "/lifereel/{sid}", "/me/lifereel", "/moods/rings", "/status", "/status/{sid}/mood", "/users/lookup"), FRIEND),
-         **dict.fromkeys(("/me/mood-mutes",), OWN)}
+         **dict.fromkeys(("/me/mood-mutes",), OWN),
+         **dict.fromkeys(("/me/export",), "the viewer's own data download: whom they follow and wrote with, as their own record (leaving_doors KEPT)")}
+def where(path: str) -> str:
+    """The file and function behind a GET path, for a failure message that says whose line to add (tests/leaving_doors.py, SHOWN here)."""
+    from app import main
+    r = next((r for r in gets(main.app.router) if r.path == path), None)
+    return f"{r.endpoint.__module__.replace('.', '/')}.py:{r.endpoint.__name__}" if r else "?"
 def allowed(path: str) -> str | None: return SHOWN.get(path) or (HUSH if "/conv/{cid}" in path or "/convs/{cid}" in path or path in ("/conv", "/convs") else None)   # the chat list shows the same group chats /conv/{cid} does
 # Every route that showed the ordinary person in the last whole run (SQLite runner on integration 9d9928c2, 1 Dec; 171 routes, the same
 # total as the old per-slice LEAST). Named, not counted per slice: slices are cut by path, so new routes move routes between

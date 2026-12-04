@@ -181,8 +181,8 @@ def chat_members(db: Session, s: LoopSession):
     if members != c.members or st != c.state: c.members, c.state = members, st
 
 def close(db: Session, s: LoopSession, status: str, title: str, who: tuple = ("invited", "asked", "accepted")):
-    from .leaving import leaving_ids
-    s.status = status; away = leaving_ids(db)      # nobody leaving is written to
+    from .leaving import Leaving
+    s.status = status; away = Leaving(db)      # nobody leaving is written to; asked about these people only (never the whole list)
     for p in people(db, s.id, *who):
         if p.user_id not in away: tell(db, s, p.user_id, title)
 

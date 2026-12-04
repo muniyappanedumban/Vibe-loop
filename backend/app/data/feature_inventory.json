@@ -2283,12 +2283,6 @@
   "category": "core",
   "place": "Notifications"
  },
- "officialMeetings": {
-  "name": "Official meetings",
-  "purpose": "Checked meetings with staff",
-  "category": "core",
-  "place": "Safety and account"
- },
  "onboardingV2": {
   "name": "Welcome steps",
   "purpose": "First steps for new people",

@@ -1214,6 +1214,7 @@ from . import loop_release; app.include_router(loop_release.router)  # PRD relea
 from . import disputes; app.include_router(disputes.router)  # chargebacks: dispute → payout hold → won / lost (ledger reversal)
 from . import user_themes; app.include_router(user_themes.router)  # APPEAR-3: personal colour studio (WCAG AA) + shareable themes
 from . import ad_location; app.include_router(ad_location.router)  # R144 location for ads, opt-in (OFF)
+from . import legal_drafts; app.include_router(legal_drafts.router)  # vibeloop1 4 Dec: Privacy and Terms as unpublished CMS drafts for the lawyer
 from . import short_id as _sid, emergency; app.include_router(_sid.router); app.include_router(emergency.router)  # R138 short ID + emergency info (OFF)
 from . import access, wallet; app.include_router(access.router); app.include_router(wallet.router)  # R136 access resolver + wallet credits (OFF)
 from . import marketing_plans; app.include_router(marketing_plans.router)  # R136 item 5 (OFF)

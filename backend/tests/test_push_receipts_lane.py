@@ -25,6 +25,8 @@ class FakeDB:
 @pytest.fixture
 def lane(monkeypatch):
     FakeDB.rows = {}
+    from app import session_end
+    monkeypatch.setattr(session_end, "live", lambda db, u: FakeDB().all())      # which phones are still signed in: a real query, not this lane's question
     monkeypatch.setattr(push, "SessionLocal", FakeDB); monkeypatch.setattr(push, "SYNC", False); monkeypatch.setattr(push, "RECEIPT_DELAY_SEC", 1.0)
     from app import routes_integrations as RI
     monkeypatch.setattr(RI, "get_config", lambda db, k: {})
@@ -53,6 +55,7 @@ def test_receipts_still_arrive_after_the_delay(lane):
 def test_one_failing_receipt_check_does_not_stop_the_rest(lane, monkeypatch):
     seen = []
     def check(items, hdr, uid, data, got):
+        if uid not in ("a", "b"): return      # an earlier test's receipt still due on the shared thread
         seen.append((items, uid))
         if len(seen) == 1: raise RuntimeError("boom")
     monkeypatch.setattr(push, "_receipts", check); monkeypatch.setattr(push, "RECEIPT_DELAY_SEC", 0)

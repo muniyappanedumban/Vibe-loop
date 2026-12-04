@@ -347,7 +347,6 @@ piiEncrypted|Protected email and phone|Looks people up without reading the plain
 emergency_info|Emergency information|For an emergency; every look is recorded
 qrTokens|QR invites|QR codes that end and have one purpose
 transparencyReport|Transparency report|Public numbers for each half year
-officialMeetings|Official meetings|Checked meetings with staff
 [A|Support]
 supportRules|Support rules|Sorts new support tickets
 liveSupport|Live support|Answers appear by themselves while support is there

@@ -329,8 +329,14 @@ def every_door_asks(S):
     assert set(bad) == OWN | set(KEPT), (set(bad) ^ (OWN | set(KEPT)))
 def every_route_is_on_a_list(S):
     """From the app itself, all routes: whoever names somebody unasked stands in leaving_doors with a reason; nothing stands there that isn't so (any more)."""
-    red, kept = set(red_routes()), [k for ks in KEPT_ROUTES.values() for k in ks]
-    assert len(kept) == len(set(kept)) and not red - set(kept) and not set(kept) - red, (sorted(red - set(kept)), sorted(set(kept) - red))
+    found = red_routes(); red, kept = set(found), [k for ks in KEPT_ROUTES.values() for k in ks]
+    twice = sorted({k for k in kept if kept.count(k) > 1})
+    missing = [f"{r}  <- {', '.join(map(str, found[r]))}" for r in sorted(red - set(kept))]
+    stale = sorted(set(kept) - red)
+    assert not twice and not missing and not stale, "\n".join(      # each owner adds their own line in tests/leaving_doors.py (KEPT: a reason, then the routes)
+        (["names somebody unasked, not in tests/leaving_doors.py KEPT (route  <- where):"] + ["  " + m for m in missing] if missing else [])
+        + (["in tests/leaving_doors.py KEPT but no longer names anybody (remove it):"] + ["  " + x for x in stale] if stale else [])
+        + (["in tests/leaving_doors.py KEPT twice (keep one):"] + ["  " + x for x in twice] if twice else []))
 def doors_that_build_the_name_themselves(S):
     from app import call_links as CL, routes_loop_extras as LX, routes_micro as MI, routes_soc_originals as SO, routes_sounds as SND
     setup(S, at=None)

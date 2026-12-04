@@ -4,6 +4,7 @@ from app import models as M, safety_signals as S
 from app.db import SessionLocal
 from tests.conftest import login
 from tests.test_trust_safety import cfg
+from app.perms import STAFF_ROLES
 
 DAY = 86_400_000
 
@@ -15,7 +16,7 @@ def people(client, admin):
     """One adult and three minors without any earlier chats, friendships or flags."""
     cfg(client, admin, {"features": {"safetySignals": True}, "safety": {"minorContacts": 2}})
     with SessionLocal() as db:
-        ids = [x.id for x in db.query(M.User).filter(M.User.role == "user", M.User.suspended == False).order_by(M.User.id).limit(4)]  # noqa: E712
+        ids = [x.id for x in db.query(M.User).filter(~M.User.role.in_(STAFF_ROLES), M.User.suspended == False).order_by(M.User.id).limit(4)]  # noqa: E712   # seeded people are "creator"; no account has the role "user"
         assert len(ids) == 4
         for i, x in enumerate(ids): y = db.get(M.User, x); y.profile = {**(y.profile or {}), "birthDate": "1990-01-01" if not i else None, "teen": bool(i)}
         db.query(M.Friend).filter(M.Friend.user_id.in_(ids)).delete(); db.query(M.Friend).filter(M.Friend.friend_id.in_(ids)).delete()

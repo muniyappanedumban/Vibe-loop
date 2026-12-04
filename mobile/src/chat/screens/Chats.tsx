@@ -88,7 +88,7 @@ import { useChat, chat, Conv, Msg, Status } from '../useChat';
 import { BackupNudge } from './ChatBackup';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../../components/MojiKeyboard';
 import { GifPicker } from '../GifPicker';
-import { useFeature, useT } from '../../lib/config';
+import { useFeature, useT, useShownLang } from '../../lib/config';
 import { switchModule } from '../../components/ModuleSwitch';
 import { online, call } from '../../lib/api';
 import { useRealtime, typingIn } from '../../lib/realtime';
@@ -96,7 +96,7 @@ import { watchConv } from '../useChat';
 import { keepPlace } from '../../lib/chatSync';
 import { useVoiceRecorder, VoicePlayer } from '../VoiceNote';
 import { useCovered, withVault } from '../../components/VaultGate';
-import { VoiceTranscript, MsgTranslate, openChatFile } from '../MsgExtras';
+import { VoiceTranscript, MsgTranslate, openChatFile, useChatTranslate, TR_LANGS } from '../MsgExtras';
 import { okToUploadNow } from '../../lib/netWarn';
 import { useShown, useVault, useVaultForCounts, useVaultIds, vaultNow } from '../vault';
 import { quietKeyboard } from '../../lib/quietKeyboard';
@@ -241,6 +241,11 @@ function ChatRoomScreen({ navigation, route }: any) {
   const moBlock = useMotion('hush.block_confirm'); const [shield, setShield] = useState(false);   // status only: a shield, no decoration
   const id = route?.params?.id; const st = useChat(); const c = st.convs.find(x => x.id === id); const outbox = useOutbox(s => s.items); const netOn = useOutbox(s => s.online);
   const msgs = [...(st.msgs[id] ?? []), ...chat.pendingFor(id)]; void outbox;
+  const trOn = useFeature('translation'); const setTr8 = useChatTranslate(s => s.set);
+  useEffect(() => {      // this person's own "translate this chat": never for a chat locked with the PIN
+    setTr8({ convId: id, target: null, locked: !!c?.locked }); if (!trOn || !id || c?.locked) return; let alive = true;
+    call<{ auto: boolean; target: string | null }>('GET', `/conv/${encodeURIComponent(id)}/translate`).then(r => alive && setTr8({ convId: id, target: r.auto ? r.target : null, locked: false })).catch(() => {});
+    return () => { alive = false; setTr8({ convId: null, target: null, locked: false }); }; }, [id, trOn, c?.locked]);      // eslint-disable-line react-hooks/exhaustive-deps
 
   // Group calls (features.groupCalls): show a "Join call" banner while a call is running in this group (polls every 15 s).
   const [gcall, setGcall] = useState<{ callId: string; participants: any[]; media: 'audio' | 'video' } | null>(null);
@@ -452,11 +457,11 @@ function ChatRoomScreen({ navigation, route }: any) {
       {reporting ? (  // curated #010: report one message. Only what the reporter can already read is shared, and only after they choose to.
         <View style={s.sheet} accessibilityViewIsModal>
           <Text style={ct.h3} accessibilityRole="header">{$t("app.chat.screens.Chats.report_this_message", "Report this message")}</Text>
-          <Text style={[ct.small, { marginVertical: 6 }]} numberOfLines={3}>“{reporting.enc ? reporting.plain ?? '' : reporting.text}”</Text>{reporting.media?.length ? <Text style={[ct.small, { marginBottom: 6 }]}>{$t("app.chat.screens.Chats.report_sealed_media", "Its encrypted photos or videos are opened on this phone and a copy goes with the report.")}</Text> : null}
+          <Text style={[ct.small, { marginVertical: 6 }]} numberOfLines={3}>“{reporting.enc ? reporting.plain ?? '' : reporting.enc ? reporting.plain ?? '' : reporting.text}”</Text>{reporting.media?.length ? <Text style={[ct.small, { marginBottom: 6 }]}>{$t("app.chat.screens.Chats.report_sealed_media", "Its encrypted photos or videos are opened on this phone and a copy goes with the report.")}</Text> : null}
           <Text style={[ct.small, { marginBottom: S.sm }]}>{$t("app.chat.screens.Chats.the_text_of_this_one_message_is_shared_w", "The text of this one message is shared with VibeLoop safety staff so they can review it. Nothing else from this chat is shared. They won't be told who reported it.")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
             {([['harassment', 'Harassment'], ['scam', 'Scam or fraud'], ['impersonation', 'Pretending to be someone'], ['intimate_imagery', 'Intimate images'], ['self_harm', 'Self-harm concern'], ['other', 'Something else']] as const).map(([cat, label]) =>
-              <CChip key={cat} label={label} onPress={() => { const m = reporting; setReporting(null); run(async () => speakUp(call, useSession.getState().activeId, { category: cat, targetType: 'message', targetId: m.id, details: `Reported message: ${m.enc ? m.plain ?? '' : m.text}`.slice(0, 2000), evidence: m.media?.length ? await (await import('../sealMedia')).evidenceOf(m.media) : [], urgent: cat === 'self_harm' }), 'Reported — thank you. You can also block this person from the chat menu.'); }} />)}
+              <CChip key={cat} label={label} onPress={() => { const m = reporting; setReporting(null); run(async () => speakUp(call, useSession.getState().activeId, { category: cat, targetType: 'message', targetId: m.id, details: `Reported message: ${m.enc ? m.plain ?? '' : m.enc ? m.plain ?? '' : m.text}`.slice(0, 2000), evidence: m.media?.length ? await (await import('../sealMedia')).evidenceOf(m.media) : [], urgent: cat === 'self_harm' }), 'Reported — thank you. You can also block this person from the chat menu.'); }} />)}
             <CChip icon="close" label={$t("app.chat.screens.Chats.cancel", "Cancel")} onPress={() => setReporting(null)} />
           </View>
         </View>) : null}
@@ -615,12 +620,12 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
     : msg.kind === 'snap' ? (
       <Pressable accessibilityRole="button" onPress={me ? undefined : onSnap} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }} accessibilityLabel={$t("app.chat.screens.Chats.open_zap", "Open Zap")}><View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: msg.opened ? 'transparent' : (me ? '#fff' : '#E5484D'), borderWidth: 2, borderColor: me ? '#fff' : '#E5484D' }} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.pending ? 'Zap · sending' : msg.opened ? 'Zap opened' : me ? 'Zap delivered' : 'Tap to view Zap'}</Text></Pressable>)
     : msg.kind === 'call' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
-    : msg.enc ? <View>{hasLock(msg.enc, msg.plain) ? <Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>END-TO-END</Text> : null}{msg.media?.length ? <SealedBubble files={msg.media} caption={msg.plain || undefined} me={me} onOpen={onSealedOpen} /> : parseSticker(said) ? <ToneMoji id={parseSticker(said)!.id} size={84} /> : parseCustom(said) ? <StickerView s={parseCustom(said)!} /> : parseToken(said) ? <TokenCard tk={parseToken(said)!} me={me} onOpenId={onId} /> : <RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} />}{!me && msg.plain && hasLock(msg.enc, msg.plain) && !parseSticker(said) && !parseCustom(said) && !parseToken(said) ? <MsgTranslate text={msg.plain} e2ee /> : null}</View>
+    : msg.enc ? <View>{hasLock(msg.enc, msg.plain) ? <Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>END-TO-END</Text> : null}{msg.media?.length ? <SealedBubble files={msg.media} caption={msg.plain || undefined} me={me} onOpen={onSealedOpen} /> : parseSticker(said) ? <ToneMoji id={parseSticker(said)!.id} size={84} /> : parseCustom(said) ? <StickerView s={parseCustom(said)!} /> : parseToken(said) ? <TokenCard tk={parseToken(said)!} me={me} onOpenId={onId} /> : <RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} />}{/* an encrypted message is never sent for translation (owner, 4 Dec) */}</View>
     : msg.kind === 'ping' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
     : parseSticker(msg.text) ? <ToneMoji id={parseSticker(msg.text)!.id} size={84} />
     : parseCustom(said) ? <StickerView s={parseCustom(said)!} />
     : parseToken(msg.text) ? <><TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />{dateOf(msg.text) ? <AddToPlans msg={msg} {...dateOf(msg.text)!} /> : null}</>
-    : !me && msg.kind === 'text' ? <View><RichText text={msg.text} me={me} onMention={onId} scale={fs} /><MsgTranslate text={msg.text} /></View>
+    : !me && msg.kind === 'text' ? <View><RichText text={msg.text} me={me} onMention={onId} scale={fs} /><MsgTranslate msgId={msg.id} text={msg.text} at={msg.at} /></View>
     : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
   const ownControls = hasOwnControls(msg, pressableWords(said)) || !!parseToken(said);
   const reacts = msg.reactions.reduce<Record<number, number>>((a, r) => ((a[r.moji] = (a[r.moji] || 0) + 1), a), {});
@@ -677,6 +682,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       {!c.muted ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: 6 }}>{([[60, '1 hour'], [480, '8 hours'], [1440, '1 day'], [10080, '1 week']] as const).map(([m, l]) =>
         <CChip key={m} icon="mute" label={`Mute ${l}`} onPress={() => patch({ muteForMin: m })} />)}</View> : null}
       <CRow icon="lock" title={$t("app.chat.screens.Chats.vibe_lock", "Vibe Lock")} sub={$t("app.chat.screens.Chats.needs_device_authentication_to_open", "Needs device authentication to open")} right={<CToggle value={c.locked} onChange={v => patch({ locked: v })} label={$t("app.chat.screens.Chats.lock_chat", "Lock chat")} />} />
+      <TranslateChat convId={c.id} locked={!!c.locked} />
       <ChatExceptions convId={c.id} group={!!c.group} peerId={(c.members as any)[0]?.id} show={show} />
       <Text style={[ct.tiny, { marginTop: S.sm }]}>{$t("app.chat.screens.Chats.fade_chat_disappearing", "FADE CHAT (DISAPPEARING)")}</Text>
       {!fadeOffered ? <Text style={[ct.small, { marginVertical: S.sm }]}>{$t("app.chat.screens.Chats.disappearing_messages_are_turned_off_by_", "Disappearing messages are turned off by VibeLoop.")}</Text> : null}
@@ -893,3 +899,22 @@ const st2 = StyleSheet.create({
   bubbleT: { fontSize: 11, fontWeight: '600', color: CC.ink, textAlign: 'center' },
 });
 export const ChatSearch = withVault('ChatSearch', ChatSearchScreen);
+
+/** "Translate this chat" (owner, 4 Dec): one person's own choice; the others aren't told. Our own model, nothing kept. */
+const LANG_NAMES: Record<string, string> = { en: 'English', as: 'Assamese', bn: 'Bengali', brx: 'Bodo', doi: 'Dogri', gu: 'Gujarati', hi: 'Hindi', kn: 'Kannada', ks: 'Kashmiri', kok: 'Konkani', mai: 'Maithili', ml: 'Malayalam', mni: 'Manipuri', mr: 'Marathi', ne: 'Nepali', or: 'Odia', pa: 'Punjabi', sa: 'Sanskrit', sat: 'Santali', sd: 'Sindhi', ta: 'Tamil', te: 'Telugu', ur: 'Urdu' };
+const langName = (l: string) => $t(`app.lang.${l}`, LANG_NAMES[l] ?? l);
+function TranslateChat({ convId, locked }: { convId: string; locked: boolean }) {
+  const on = useFeature('translation'); const lang = useShownLang(); const setTr8 = useChatTranslate(s => s.set);
+  const [st, setSt] = useState<{ auto: boolean; target: string | null; available?: boolean } | null>(null); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (on && !locked) call<any>('GET', `/conv/${encodeURIComponent(convId)}/translate`).then(setSt).catch(e => setErr(e.message)); }, [on, locked, convId]);
+  if (!on) return null;
+  if (locked) return <Text style={[ct.small, { marginVertical: S.sm }]}>{$t('app.chat.screens.Chats.translate_never_locked', 'Translation is never used in a locked chat.')}</Text>;
+  const put = (auto: boolean, target: string | null) => call<any>('PUT', `/conv/${encodeURIComponent(convId)}/translate`, { auto, target })
+    .then(r => { setSt({ ...st, ...r }); setErr(null); setTr8({ convId, target: r.auto ? r.target : null, locked: false }); }).catch(e => setErr(e.message));
+  const target = st?.target || (TR_LANGS.includes(lang) ? lang : 'en');
+  return <View>
+    <CRow icon="spark" title={$t('app.chat.screens.Chats.translate_this_chat', 'Translate this chat')} sub={st?.available === false ? $t('app.chat.screens.Chats.translate_not_set_up', 'Translation isn\'t set up yet') : st?.auto ? `${$t('app.chat.screens.Chats.translate_into', 'New messages into')} ${langName(target)} · ${$t('app.chat.screens.Chats.translate_counts', 'counts toward your daily translations · only you see this')}` : $t('app.chat.screens.Chats.translate_off', 'Off · only you see this')}
+      right={<CToggle value={!!st?.auto} onChange={v => put(v, v ? target : null)} label={$t('app.chat.screens.Chats.translate_this_chat', 'Translate this chat')} />} />
+    {st?.auto ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: 6 }}>{TR_LANGS.map(l => <CChip key={l} label={langName(l)} active={l === target} onPress={() => put(true, l)} />)}</View> : null}
+    {err ? <Text style={ct.small}>{err}</Text> : null}</View>;
+}

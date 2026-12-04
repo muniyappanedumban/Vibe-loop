@@ -214,10 +214,19 @@ def my_adv(db: Session, u: M.User) -> A.Advertiser:
     from .biz_access import resolve
     return resolve(db, u)
 
+def drafts_open(db: Session, u: M.User):
+    """vibeloop1 4 Dec, after the real-user check: a business, campaigns, creatives and lead forms can be made as drafts while ads is ON, also with
+    payments OFF; only sending for review, resuming and spending need money (submit and the money routes ask gate(.., "money") as before)."""
+    from . import config_resolver as CR
+    if CR.resolve(db, u)["features"].get("ads") is not True: raise HTTPException(403, "Ads are switched off by VibeLoop at the moment. Nothing was saved.")
+
+def spending_open(db: Session, u: M.User):
+    from .routes_money import feature_on
+    if not feature_on(db, u, "ads"): raise HTTPException(403, "Campaigns can be sent for review once payments are open on VibeLoop. Your draft is kept.")
+
 @router.post("/business/account")
 def create_account(b: AdvIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .routes_money import gate
-    gate(db, u, "ads")
+    drafts_open(db, u)
     from .adult import need_adult; need_adult(u, "Business accounts are for adults")
     db.get(M.User, u.id, with_for_update=True)      # a second tap, or accepting an invitation, at the same moment waits
     if db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == u.id)): raise HTTPException(409, "You already have a business account")
@@ -400,8 +409,7 @@ def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Ca
 
 @router.post("/business/campaigns")
 def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .routes_money import gate
-    gate(db, u, "ads")  # A13: the money "ads" switch is enforced on every advertiser write
+    drafts_open(db, u)  # A13: the "ads" switch is enforced on every advertiser write; a draft needs no payments (vibeloop1 4 Dec)
     a = my_adv(db, u); validate_campaign(db, a, b)
     t = ZN.clean(dict(b.targeting or {}))
     if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
@@ -440,8 +448,7 @@ def delete_draft(cid: str, u: M.User = Depends(current_user), db: Session = Depe
 def business_action(cid: str, action: Literal["submit", "pause", "resume", "cancel"], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a, c = owned_campaign(db, u, cid); c = HOLD.locked(db, cid)
     if action in ("submit", "resume"):
-        from .routes_money import gate
-        gate(db, u, "ads")      # A13, released: pausing and cancelling always go
+        spending_open(db, u)      # A13 (money and ads), released: pausing and cancelling always go
         from .money_settled import may_begin; may_begin(db, a.owner_id if a.owner_id == u.id else None, a.owner_id)   # pausing and cancelling always go
     if action == "submit":
         if c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, f"Can't submit a {c.status} campaign")

@@ -453,7 +453,7 @@ function StorageBreakdown({ navigation }: any) {
 /** What Hush encryption does today, in plain words (v7 §13/§30.2). Opened from the chat list's "Learn more". */
 export function E2eeFacts() {
   const rows: [string, string][] = [
-    ['Only some 1:1 text', 'Text can be end-to-end encrypted when your device and theirs both have keys. A device without a key can’t encrypt. A lock on a message shows that it was; without the lock, it wasn’t.'],
+    ['Only some 1:1 text', 'Text can be end-to-end encrypted when your device and theirs both have keys. A device without a key can’t encrypt. END-TO-END above a message shows that it was; without it, it wasn’t.'],
     ['No forward secrecy yet', "Messages use your long-term keys. If a device key leaked, older messages could be read. Rotating session keys are planned."],
     ['Groups are not end-to-end yet', 'Group chats, photos, videos, voice notes and calls are protected in transit (HTTPS) and stored on our server.'],
     ['Independent review pending', "The encryption hasn't been audited by an outside security firm yet. We'll publish the result when it is."],

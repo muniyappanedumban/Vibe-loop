@@ -88,13 +88,13 @@ export default function SignIn({ navigation, route }: any) {
   const verifyBoth = async (ec = eCode, pc = pCode) => {
     const codes: any = {}; if (!done2.email && ec.length === 6) codes.emailCode = ec; if (!done2.phone && pc.length === 6) codes.phoneCode = pc;
     if (!Object.keys(codes).length) return;
-    setBusy(true);
+    setBusy(true); let in_ = false;
     try {
       const r: any = await verifySignup(email, codes);
       if (r.done === false) { setDone2({ email: r.emailVerified, phone: r.phoneVerified }); show(r.emailVerified && !r.phoneVerified ? 'Email verified — now the SMS code' : 'Phone verified — now the email code'); return; }
       if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin((r as any).method === 'pin'); setStep('mfa'); return; }
-      goHome(r);
-    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+      setDone2({ email: true, phone: true }); in_ = true; await goHome(r);      // signed in: the codes are used up, so the button stays off while Home opens (a second tap sent a used code)
+    } catch (e: any) { show(e.message, 'err'); } finally { if (!in_) setBusy(false); }
   };
   const resend2 = async (ch: 'email' | 'sms') => {
     try { const t = await resendSignupCode(email, ch); setTwo(x => x ? (ch === 'sms' ? { ...x, phone: t } : { ...x, email: t }) : x); ch === 'sms' ? setPWait(t.resendIn ?? 30) : setEWait(t.resendIn ?? 30); show('New code sent'); }

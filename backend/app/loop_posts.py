@@ -29,7 +29,7 @@ PLATFORM_OK.update(POST_MODULES)
 DAY, OPEN_MAX, REPLIES_MAX = 86_400_000, 10, 200
 VOTES_SHOWN = 3      # fewer votes would say whose they are
 ACTIVE = ("review", "open", "agreed")
-SERIAL = re.compile(r"\b(?!\d{1,4}-\d{1,2}-\d{1,4}\b)(?=[A-Za-z0-9-]*\d)(?=(?:[A-Za-z-]*\d){5})[A-Za-z0-9-]{8,}\b")      # IMEI, serial, document and account numbers; a date isn't one
+SERIAL = re.compile(r"(?<![A-Za-z0-9-])(?!\d{1,4}-\d{1,2}-\d{1,4}\b)(?=[A-Za-z0-9-]*\d)(?=(?:[A-Za-z-]*\d){5})[A-Za-z0-9-]{8,}\b")      # IMEI, serial, document and account numbers; a date isn't one
 
 
 class LoopPost(Base):

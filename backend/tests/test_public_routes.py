@@ -5,6 +5,10 @@ the public site, help, geo lookups, public config and the media/HLS readers (the
 from app.main import app
 
 PUBLIC = {
+    "POST /auth/phone/ask",      # R153 shared number: needs the sealed ticket an SMS code gave this device (expires, tries counted, otp_verify limit by ticket and IP); the same answer for any account typed
+    "POST /auth/phone/known",      # R153 shared number: needs the sealed ticket an SMS code gave this device (expires, tries counted, otp_verify limit by ticket and IP); names only accounts this phone holds a key of
+    "POST /auth/phone/open",      # R153 shared number: needs the sealed ticket an SMS code gave this device (expires, tries counted, otp_verify limit by ticket and IP); one held key, used up
+    "POST /auth/phone/prove",      # R153 shared number: needs the sealed ticket an SMS code gave this device (expires, tries counted, otp_verify limit by ticket and IP); the same refusal for a wrong account or code
     "GET /interests/catalog",      # the interest list shown before sign-up, the same for everyone (interests)
     "GET /l/{code}",      # promotional short link redirect to a brand's allowed page, 404 while off (promo_links)
     "GET /retention/policy",      # how long data is kept, in plain words for anyone (routes_retention)

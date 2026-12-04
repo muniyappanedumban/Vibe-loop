@@ -6,11 +6,13 @@ pytestmark = pytest.mark.usefixtures("dated", "fan0_dated")   # new members of a
 
 @pytest.fixture()
 def fan0_dated(dated):
-    """fan0 (m0) asks to join here, so it is a known adult too; conftest's SEED_ADULTS leaves m0 without a date on purpose."""
+    """fan0 (m0) and fan9 (m9) join Loops here, so they are known adults too; conftest's SEED_ADULTS leaves m0 without a date on purpose."""
     from app import models as M
     from app.db import SessionLocal
     with SessionLocal() as db:
-        u = db.get(M.User, "m0"); u.profile = {**(u.profile or {}), "birthDate": "1995-01-01", "teen": False}; db.commit()
+        for i in ("m0", "m9"):      # fan0 asks to join, fan9 is given a Loop
+            u = db.get(M.User, i); u.profile = {**(u.profile or {}), "birthDate": "1995-01-01", "teen": False}
+        db.commit()
 
 D = {"title": "T", "hook": "h", "caption": "", "hue": 1, "durationSec": 30, "synthetic": False}
 
