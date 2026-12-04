@@ -61,3 +61,8 @@ def test_bulk_suspension_reaches_who_deactivated(client, admin):
     with SessionLocal() as db: u = db.get(M.User, "u1"); u.suspended = True; u.settings = {**(u.settings or {}), KEY: M.now_ms()}; db.commit()
     r = client.post("/admin/users/suspend", headers=admin, json={"ids": ["u1"], "suspended": True, "reason": "Spam before leaving"}); assert r.json()["done"] == ["u1"], r.text
     with SessionLocal() as db: u = db.get(M.User, "u1"); assert u.suspended and not is_deactivated(u) and "suspendedAt" in u.settings
+
+
+def test_the_away_key_is_the_deactivation_key():
+    from app import routes_deactivate, suspend_days
+    assert suspend_days.AWAY == routes_deactivate.KEY

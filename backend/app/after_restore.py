@@ -175,7 +175,7 @@ def _settle(db: Session, v: dict, check: bool) -> dict:
                     n["erasedLater" if what == "erase" else "leaving"] += 1
                 else:      # they took their deletion back after the backup
                     if (s.get("deleteRequestedAt") or 0) > v["at"]: db.rollback(); continue      # they asked after the restore: it stands
-                    for k in ("deleteAt", "deleteRequestedAt", "deleteMovedAt"): s.pop(k, None)
+                    s.pop("deleteAt", None); s.pop("deleteRequestedAt", None); s.pop("deleteMovedAt", None)
                     u.settings = s; n["kept"] += 1
                 db.rollback() if check else db.commit()
             except Exception as e: db.rollback(); n["failed"] += 1; log.error("an account couldn't be settled (%s)", type(e).__name__)

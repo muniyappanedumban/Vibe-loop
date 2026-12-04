@@ -14,14 +14,16 @@ from .security import audit
 NS, DAY, CHOICES = "suspend_until", 86_400_000, (7, 30)
 BASE["features"].setdefault("suspendDays", False); META["suspendDays"] = ("core", "vibeloop5", "normal", [])
 
+AWAY = "_deactivatedAt"   # routes_deactivate.KEY, written out so the settings registry check can read it (test_suspend_days asserts they are equal)
+
 def on(db: Session) -> bool:
     from .config_resolver import resolve
     return resolve(db, None)["features"].get("suspendDays") is True
 
 def away_since(u: M.User) -> int | None:
     """Asked before the suspension: setting users.suspended takes the marker away (routes_deactivate)."""
-    from .routes_deactivate import KEY, is_deactivated
-    return u.settings[KEY] if is_deactivated(u) else None
+    from .routes_deactivate import is_deactivated
+    return u.settings[AWAY] if is_deactivated(u) else None
 
 def no_end(db: Session, u: M.User) -> bool:
     """Staff suspend somebody again whose suspension would have ended: from now on it doesn't. False: there was no end. The caller commits."""
@@ -52,7 +54,7 @@ def _lift(db: Session, uid: str) -> bool:
         if r and v["until"] > M.now_ms(): db.commit(); return False      # extended meanwhile
         if r and s.get("suspendedAt") == v["since"]:
             s.pop("suspendedAt"); back = True
-            if v.get("away"): from .routes_deactivate import KEY; u.settings = {**s, KEY: v["away"]}      # suspended stays set: the owner is still away
+            if v.get("away"): u.settings = {**s, AWAY: v["away"]}      # suspended stays set: the owner is still away
             else: u.settings = s; u.suspended = False; moved = after_suspension(db, u)
             db.add(M.Notice(user_id=uid, kind="system", title="Your suspension is over", body="Please keep to the House Rules."))
             audit(db, "system", "safety.suspension_over", uid)
