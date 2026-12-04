@@ -21,7 +21,11 @@ def meta(mid):
     with SessionLocal() as db: return db.scalar(select(M.ChatMsg.meta).where(M.ChatMsg.id == mid))
 def elsewhere(c, h): return next(x["id"] for x in c.get("/conv", headers=h).json() if x["id"] != "cv_u1" and not x.get("request") and not x.get("group"))
 
-def test_off_keeps_and_shows_nothing(client, riya):
+def test_off_keeps_and_shows_nothing(client, riya, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    for k in ("editHistory", "forwardLabel"): monkeypatch.setitem(BASE["features"], k, False)      # ON by default (the released app has them)
+    cache.clear()
     m = send(client, riya); edit(client, riya, m, "v2")
     f = client.post(f"/messages/{m['id']}/forward", headers=riya, json={"convId": elsewhere(client, riya)}).json()
     assert not {"editCount", "forwarded", "forwardedMany"} & {*m, *f} and meta(m["id"]) is None and meta(f["id"]) is None
@@ -79,7 +83,7 @@ def test_forward_and_edit_history(client, riya, on):
     other = next(c["id"] for c in client.get("/conv", headers=riya).json() if c["id"] != "cv_u1" and not c.get("request"))
     f = client.post(f"/messages/{m['id']}/forward", headers=riya, json={"convId": other}).json()
     assert f["forwarded"] is True and "from" not in str(f.get("forwardedFrom", ""))
-    for _ in range(6): client.patch(f"/messages/{m['id']}", headers=riya, json={"text": "again"})
+    for i in range(6): client.patch(f"/messages/{m['id']}", headers=riya, json={"text": f"again {i}"})      # the same words twice are no new version
     assert len(client.get(f"/messages/{m['id']}/edits", headers=riya).json()["versions"]) == 5  # capped
     client.delete(f"/messages/{m['id']}", headers=riya)
     assert client.get(f"/messages/{m['id']}/edits", headers=riya).json()["versions"] == []

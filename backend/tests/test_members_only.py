@@ -34,7 +34,8 @@ def test_needs_tier_then_only_members_see(client, admin, riya, monkeypatch):
     assert pid not in str(client.get("/feed?mode=fresh", headers=other).json())
 
 
-def test_switch_to_members_needs_tier(client, admin, riya):
+def test_switch_to_members_needs_tier(client, admin, riya, monkeypatch):
+    from tests.test_r105_members_posts import _admin; _admin(monkeypatch)
     on(client, admin)
     p = client.post("/posts", headers=riya, json={"kind": "thought", "text": "hello"}).json()["id"]
     assert client.patch(f"/posts/{p}", headers=riya, json={"audience": "members"}).status_code == 403
