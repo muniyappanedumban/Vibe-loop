@@ -711,7 +711,6 @@
  "app.chat.screens.Me.your_id_is_your_public_username_not_your": "Your @ID is your public username, not your password. To stop impersonation and squatting you can change it once every 30 days, and your old @ID stays reserved for 30 days.",
  "app.chat.screens.Me.your_sign_in_is_kept_in_this_phone_s_sec": "Your sign-in is kept in this phone's secure storage",
  "app.chat.screens.Me.your_vibeloop_story_hush_counts_only_if_": "Your VibeLoop story — Hush counts only if you choose",
- "app.chat.screens.Me.passkeys": "Passkeys",
  "app.chat.screens.Parity.calls_all": "All",
  "app.chat.screens.Parity.calls_missed": "Missed",
  "app.chat.screens.Parity.calls_in": "Incoming",
@@ -5976,5 +5975,8 @@
  "app.screens.Marketplace.why_you_20_letters_or_more": "Why you (20 letters or more)",
  "app.screens.Marketplace.write_the_last_day_like_24_12_2026": "Write the last day like 24-12-2026",
  "app.screens.Marketplace.you_applied": "You applied",
- "app.screens.Marketplace.you_haven_t_applied_for_anything": "You haven’t applied for anything."
+ "app.screens.Marketplace.you_haven_t_applied_for_anything": "You haven’t applied for anything.",
+ "app.chat.screens.HushSettings.typing_help": "Typing help",
+ "app.chat.screens.HushSettings.typing_help_sub": "Type in English letters and tap the word in your script. Made on this phone; nothing is sent.",
+ "app.chat.screens.HushSettings.typing_help_off": "Off"
 }
