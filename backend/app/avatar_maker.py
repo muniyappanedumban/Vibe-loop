@@ -65,11 +65,10 @@ def _tidy(db: Session, u: M.User, new: str):
     from sqlalchemy import select
     used = {(x or "").split("/")[-1].split(".")[0] for x in (u.avatar_social, u.avatar_chat)}
     old = db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == u.id, M.MediaFile.name == "avatar.png", M.MediaFile.id != new).order_by(M.MediaFile.at.desc())).all()
-    from .render import media_dir
-    for f in [f for f in old if f.id not in used][KEEP - 1:]:
-        db.delete(f)
-        try: os.remove(os.path.join(media_dir(), f"{f.id}.png"))
-        except OSError: pass
+    gone = [f for f in old if f.id not in used][KEEP - 1:]
+    for f in gone: db.delete(f)
+    if gone:
+        from . import storage; storage.erase([f"{f.id}.png" for f in gone], db)   # the local copy and, with S3, the object
 
 
 @router.post("/me/avatar-maker")
