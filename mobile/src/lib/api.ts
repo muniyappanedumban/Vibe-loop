@@ -100,7 +100,7 @@ async function renewNow(activeId: string): Promise<RefreshOutcome> {
       const r = await fetch(apiUrl + '/auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION }, body: JSON.stringify({ refreshToken: rt }), signal: ctl.signal });
       if (r.status === 404) return { why: 'none' };
       const d = await r.json().catch(() => ({}));
-      if (refreshRefused(r.status)) { await forgetAccount(activeId, true); return { why: 'refused' }; }
+      if (refreshRefused(r.status)) { await forgetAccount(activeId); return { why: 'refused' }; }
       if (!r.ok || !d.token) { notBefore.set(activeId, Date.now() + refreshPause(r.status, r.headers.get('retry-after'))); return { why: 'offline' }; }
       notBefore.delete(activeId);
       await secure.set(activeId, d.token); if (d.refreshToken) await secure.set('rt.' + activeId, d.refreshToken);

@@ -19,7 +19,7 @@ type S = { items: OutItem[]; online: boolean };
 export const useOutbox = create<S>()(persist((): S => ({ items: [], online: true }), { name: 'vibeloop-outbox', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ items: s.items }) as any }));
 const set = (fn: (s: S) => Partial<S>) => useOutbox.setState(fn as any);
 registerOutboxPurge(account => set(s => ({ items: s.items.filter(i => i.account !== account) })));
-// The server ended a sign-in: its unsent things wait here, seen and sent by that account only, and are deleted when it doesn't come back.
+// Unsent things of an account no longer on this phone (counted from when each was written), seen and sent by that account only, and are deleted when it doesn't come back.
 const tidy = () => { if (!useOutbox.persist.hasHydrated() || !useSession.persist.hasHydrated()) return; const { items } = useOutbox.getState(); const here = useSession.getState().accounts.map(a => a.id); const old = staleUnsent(items, here, Date.now()); if (old.length) set(s => ({ items: s.items.filter(i => !old.includes(i.id)) })); };
 useOutbox.persist.onFinishHydration(tidy); useSession.persist.onFinishHydration(tidy); tidy();
 const patch = (id: string, p: Partial<OutItem>) => set(s => ({ items: s.items.map(i => (i.id === id ? { ...i, ...p } : i)) }));
