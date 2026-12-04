@@ -203,6 +203,9 @@ def not_about_yourself(db: Session, a: M.User, request: Request, path: str) -> N
     if t and t.category == "legal_order": who.discard(t.reporter_id)      # whoever filed a court order acts on it, within 3 hours
     who |= {accused, *case_of(db, path, p)}
     if a.id in who and not path.startswith(OWN_OK) and not path.endswith("/sessions/revoke") and not (path.startswith("/admin/approvals/") and not path.endswith("/approve")):
+        if t and path.startswith("/admin/speakup/") and t.reporter_id == a.id:      # the same line the route writes for a report one filed oneself
+            from .security import audit
+            audit(db, a.handle, "speakup.own_refused", f"{t.code} {(getattr(request, '_json', None) or {}).get('action') if isinstance(getattr(request, '_json', None), dict) else None}"); db.commit()
         raise HTTPException(403, "Somebody else has to decide what is about you")
     if path.startswith(STAFF_CASES) and (others := who - {a.id, None, ""}):
         from .perms import STAFF_ROLES
