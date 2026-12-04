@@ -3,6 +3,12 @@ self-hosted, nothing sent to an outside company.
 
   POST /speech/say {text, lang}          → {url} a WAV made by Piper on this server       (features.speechOutput)
   POST /translate {text, target, source?} → {text, source, target} via our own LibreTranslate (features.translation)
+  POST /messages/{mid}/translate {target}  → the same for one chat message: never in a PIN-locked chat, never an encrypted or view-once message
+  GET/PUT /conv/{cid}/translate {auto, target} → this person's own "translate this chat" choice, kept in the chat's state for them (the app asks
+                                            message by message; nothing translated is stored anywhere)
+  GET /admin/translation                    → is the model there, which languages, the daily limit (config.read)
+The 22 scheduled languages of India and English. The engine is ours (owner, 4 Dec: no paid service, no new package); a language it lacks
+gets an honest 422, a missing engine 503, a slow one 503 with Retry-After. limits.translatePerDay counts every translation of a person.
 
 Piper: PIPER_BIN (default `piper` on PATH) + PIPER_VOICES, a folder of `<lang>.onnx` voices (e.g. en.onnx, hi.onnx).
 LibreTranslate: LIBRETRANSLATE_URL, an internal URL of the self-hosted container (default unset = off). Speech is
@@ -18,18 +24,35 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
 from .db import get_db
+from .perms import perm
 from .ratelimit import write_limit
 
 BASE["features"]["speechOutput"] = False
 BASE["features"]["translation"] = False
 router = APIRouter(tags=["speech"])
-LANGS = r"^(en|hi|ta|te|kn|ml|mr|bn|gu|pa|ur|or)$"
+
+def current_user_lazy():
+    from .security import current_user
+    return current_user
+
+CODES = ("en", "as", "bn", "brx", "doi", "gu", "hi", "kn", "ks", "kok", "mai", "ml", "mni", "mr", "ne", "or", "pa", "sa", "sat", "sd", "ta", "te", "ur")
+LANGS = "^(" + "|".join(CODES) + ")$"
 
 def piper_bin() -> str | None: return os.environ.get("PIPER_BIN") or shutil.which("piper")
 def voice(lang: str) -> str | None:
     d = os.environ.get("PIPER_VOICES"); p = os.path.join(d, f"{lang}.onnx") if d else None
     return p if p and os.path.isfile(p) else None
-def lt_url() -> str | None: return (os.environ.get("LIBRETRANSLATE_URL") or "").rstrip("/") or None
+def lt_url() -> str | None:
+    """Only a machine of ours (as studio_write.url): this computer, a private address, or a name inside our own network."""
+    import ipaddress, re
+    from urllib.parse import urlsplit
+    u = (os.environ.get("LIBRETRANSLATE_URL") or "").strip().rstrip("/")
+    if not u: return None
+    try: p = urlsplit(u); h = p.hostname or ""; p.port
+    except ValueError: return None
+    try: ours = ipaddress.ip_address(h).is_private and not ipaddress.ip_address(h).is_unspecified and not ipaddress.ip_address(h).is_link_local
+    except ValueError: ours = bool(re.fullmatch(r"[A-Za-z][A-Za-z0-9-]*", h))
+    return u if ours and p.scheme in ("http", "https") and not p.username else None
 
 SAY_NS, SAY_KEEP_MS = "readAloud", 3_600_000   # one row per audio file, its time first in the key
 
@@ -83,16 +106,76 @@ def say(b: SayIn, u: M.User = Depends(write_limit("search")), db: Session = Depe
 class TrIn(BaseModel):
     text: str = Field(min_length=1, max_length=5000)
     target: str = Field(pattern=LANGS)
-    source: str = Field(default="auto", pattern=r"^(auto|en|hi|ta|te|kn|ml|mr|bn|gu|pa|ur|or)$")
+    source: str = Field(default="auto", pattern="^(auto|" + "|".join(CODES) + ")$")
+
+def _engine(db: Session, u: M.User, text: str, target: str, source: str = "auto") -> dict:
+    """One translation by our own model. Nothing is kept, nothing logged but the failure's kind."""
+    base = lt_url()
+    if not base: raise HTTPException(503, "Translation isn't set up on this server yet.")
+    from .ratelimit import limiter
+    from .user_app import setting
+    most = max(1, min(int(setting(db, "limits.translatePerDay", u) or 200), 5000))
+    if (retry := limiter.hit(f"translate:day:{u.id}", most, 86_400)): raise HTTPException(429, f"You can translate {most} times a day.", headers={"Retry-After": str(retry)})
+    db.commit()      # no connection is held while the model works
+    try:
+        r = httpx.post(f"{base}/translate", json={"q": text, "source": source, "target": target, "format": "text"}, timeout=30)
+    except httpx.TimeoutException: raise HTTPException(503, "Translation is slow right now. Try again in a moment.", headers={"Retry-After": "30"})
+    except Exception: raise HTTPException(503, "Translation isn't reachable right now. Try again in a moment.", headers={"Retry-After": "30"})
+    if r.status_code == 400: raise HTTPException(422, "This language can't be translated here yet.")
+    try: r.raise_for_status(); j = r.json()
+    except Exception: raise HTTPException(503, "Translation is busy. Try again in a moment.", headers={"Retry-After": "30"})
+    src = (j.get("detectedLanguage") or {}).get("language") or source
+    return {"text": str(j.get("translatedText") or "")[:6000], "source": src, "target": target, "machine": True}
 
 @router.post("/translate")
 def translate(b: TrIn, u: M.User = Depends(write_limit("search")), db: Session = Depends(get_db)):
     _on(db, u, "translation")
-    base = lt_url()
-    if not base: raise HTTPException(503, "Translation isn't available yet.")
-    try:
-        r = httpx.post(f"{base}/translate", json={"q": b.text, "source": b.source, "target": b.target, "format": "text"}, timeout=30)
-        r.raise_for_status(); j = r.json()
-    except Exception: raise HTTPException(503, "Translation is busy — try again in a moment.")
-    src = (j.get("detectedLanguage") or {}).get("language") or b.source
-    return {"text": str(j.get("translatedText") or "")[:6000], "source": src, "target": b.target, "machine": True}
+    return _engine(db, u, b.text, b.target, b.source)
+
+
+# ---------- chats ----------
+NEVER_HERE = "Messages of a locked chat, encrypted messages and view-once messages are never sent for translation."
+
+def _chat_ok(db: Session, u: M.User, c: M.Conv) -> None:
+    from . import private_chats as PCx
+    if PCx.is_locked(db, u, c): raise HTTPException(403, NEVER_HERE)      # locked with the PIN: not even after unlocking
+
+class MsgTrIn(BaseModel): target: str = Field(pattern=LANGS)
+
+@router.post("/messages/{mid}/translate")
+def translate_message(mid: str, b: MsgTrIn, u: M.User = Depends(write_limit("search")), db: Session = Depends(get_db)):
+    from fastapi.responses import JSONResponse
+    from .routes_chat import get_msg
+    _on(db, u, "translation")
+    m, c = get_msg(db, mid, u); _chat_ok(db, u, c)
+    if m.enc or m.kind not in ("text",) or not (m.text or "").strip(): raise HTTPException(409, NEVER_HERE if m.enc or m.kind == "viewonce" else "Only the words of a message can be translated.")
+    out = _engine(db, u, m.text[:5000], b.target)
+    return JSONResponse({**out, "messageId": m.id}, headers={"Cache-Control": "no-store"})
+
+class AutoIn(BaseModel): auto: bool; target: str | None = Field(default=None, pattern=LANGS)
+
+def _auto_json(c: M.Conv, uid: str) -> dict:
+    from .routes_chat import my_state
+    t = my_state(c, uid).get("translateTo"); return {"auto": bool(t), "target": t}
+
+@router.get("/conv/{cid}/translate")
+def get_auto(cid: str, u: M.User = Depends(current_user_lazy()), db: Session = Depends(get_db)):
+    from .routes_chat import get_conv
+    _on(db, u, "translation"); c = get_conv(db, cid, u); return {**_auto_json(c, u.id), "available": bool(lt_url())}
+
+@router.put("/conv/{cid}/translate")
+def put_auto(cid: str, b: AutoIn, u: M.User = Depends(current_user_lazy()), db: Session = Depends(get_db)):
+    """Only this person's own choice; the other side never learns of it."""
+    from .routes_chat import get_conv, set_state
+    _on(db, u, "translation"); get_conv(db, cid, u); c = db.get(M.Conv, cid, with_for_update=True, populate_existing=True)      # the state is one value: two changes one after the other
+    if b.auto:
+        _chat_ok(db, u, c)
+        if not b.target: raise HTTPException(400, "Choose the language to translate into.")
+    set_state(c, u.id, translateTo=b.target if b.auto else None); db.commit(); return _auto_json(c, u.id)
+
+@router.get("/admin/translation")
+def admin_status(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    from .config_resolver import resolve
+    from .user_app import setting
+    return {"on": resolve(db, None)["features"].get("translation") is True, "engine": bool(lt_url()), "languages": list(CODES),
+            "perDay": int(setting(db, "limits.translatePerDay") or 200), "address": "LIBRETRANSLATE_URL (a private address of ours; set on the server)"}
