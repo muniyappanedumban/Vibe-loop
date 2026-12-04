@@ -22,3 +22,7 @@ export function groupDeviceLines(before: DeviceMap, now: DeviceMap, nameOf: (id:
 }
 /** Receive side (closes R22's open half): a message from a device of the sender this person hasn't approved yet. */
 export const unverifiedSenderNote = (name: string) => `Sent from a device of ${name} you haven't checked yet — compare safety numbers in Hush settings`;
+/** R162: a v2 message whose key wasn't known on this phone. "first": nothing to compare with yet; "changed": a new device or a new key. */
+export const keyStateNote = (name: string, st: 'first' | 'changed') => st === 'first'
+  ? `First message from this device of ${name} on this phone — compare safety numbers to be sure`
+  : `${name}'s security code changed — a new phone, or somebody else: compare safety numbers`;

@@ -40,7 +40,8 @@ def need(db: Session, *links: str | None) -> None:
 def outbound_problem(url: str | None, private_ok: bool = False) -> str | None:
     """R162: before the server itself calls an address staff typed in (scanner, alert webhook, LiveKit, SMTP). None: allowed.
     Never this machine, link-local or the cloud's metadata address (169.254.169.254), checked on every address the name resolves to,
-    so a domain pointing inside is caught too. private_ok: our own services may sit on the private network (LiveKit, a scanner)."""
+    so a domain pointing inside is caught too. private_ok: our own services may sit on the private network (LiveKit, a scanner).
+    Known limit (LOW, staff-only input): the request resolves the name again, so a name that changes its answer in between isn't caught."""
     import socket
     if not url: return "No address"
     try: u = urlsplit(url if "://" in url else f"smtp://{url}"); host = (u.hostname or "").strip().rstrip(".")

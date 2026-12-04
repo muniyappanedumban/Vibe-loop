@@ -38,3 +38,29 @@ def test_identity_papers_survive_a_key_rotation(monkeypatch, tmp_path):
         monkeypatch.delenv("MASTER_KEY_PREVIOUS"); C.reset()
         assert C.fernet().decrypt((tmp_path / "paper1").read_bytes()) == b"PAN card"      # readable with the new key alone
     finally: monkeypatch.undo(); C.reset()
+
+
+def test_per_address_limit_is_off_until_set_and_answers_429(client, admin, monkeypatch):
+    from app import middleware as MW
+    from app.ratelimit import limiter
+    assert client.get("/app-config").status_code == 200      # 0 = off, the default: nothing changes today
+    monkeypatch.setattr(MW.AddressLimitMiddleware, "most", lambda self: 3); monkeypatch.setattr(MW, "time_due", lambda at: True); limiter.reset()
+    codes = [client.get("/app-config").status_code for _ in range(5)]
+    assert codes[:3] == [200] * 3 and codes[3] == 429 and client.get("/app-config").headers.get("retry-after")
+    assert client.post("/webhooks/razorpay", content=b"{}").status_code != 429      # payment webhooks are never counted
+    limiter.reset()
+
+def test_daily_sms_total(client, monkeypatch):
+    import pytest
+    from fastapi import HTTPException
+    from app import auth_otp, user_app
+    from app.db import SessionLocal
+    from app.ratelimit import limiter
+    limiter.reset()
+    with SessionLocal() as db:
+        auth_otp.sms_total(db)      # 0 = no total, the default
+        monkeypatch.setattr(user_app, "setting", lambda db, path, *a, **k: 2 if path == "limits.smsPerDayTotal" else None)
+        auth_otp.sms_total(db); auth_otp.sms_total(db)
+        with pytest.raises(HTTPException) as e: auth_otp.sms_total(db)
+        assert e.value.status_code == 429
+    limiter.reset()

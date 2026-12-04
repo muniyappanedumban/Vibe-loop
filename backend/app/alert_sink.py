@@ -111,8 +111,9 @@ def evaluate_and_send(db: Session, post=None) -> list[dict]:
 def send(s: dict, a: dict, post=None) -> dict | None:
     """One alert to the webhook. Not taken: {} when it answered no, None when nobody answered."""
     if not (s["enabled"] and s["webhookUrl"]): return None
+    from .cache import cache
     from .safe_links import outbound_problem
-    if outbound_problem(s["webhookUrl"]): __import__("logging").getLogger("vibeloop.alerts").error("alert webhook points inside our network: not called"); return None
+    if cache.get_or_set("alertsink:ok:" + __import__("hashlib").sha256(s["webhookUrl"].encode()).hexdigest()[:16], 600, lambda: outbound_problem(s["webhookUrl"]) or ""): __import__("logging").getLogger("vibeloop.alerts").error("alert webhook points inside our network: not called"); return None
     body = {"status": "firing" if a["firing"] else "resolved", **{k: a[k] for k in ("key", "severity", "title", "detail", "runbook")},
             "at": int(time.time() * 1000), "env": os.environ.get("ENV", "dev"), "text": f"[{'FIRING' if a['firing'] else 'RESOLVED'}] {a['title']} — {a['detail']}"}
     try:

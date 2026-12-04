@@ -81,6 +81,10 @@ def _files(stats: dict, beat=lambda: None) -> None:
     from .trust import BLOB_DIR
     stats.setdefault("files", 0)
     if not BLOB_DIR or not os.path.isdir(BLOB_DIR): return
+    for name in os.listdir(BLOB_DIR):      # what an earlier run left half-done
+        if name.endswith(".tmp"):
+            try: os.remove(os.path.join(BLOB_DIR, name))
+            except OSError: pass
     for name in sorted(os.listdir(BLOB_DIR)):
         p = os.path.join(BLOB_DIR, name)
         if not os.path.isfile(p) or name.endswith(".tmp"): continue
@@ -90,6 +94,7 @@ def _files(stats: dict, beat=lambda: None) -> None:
         if new == old: continue
         tmp = p + ".tmp"; fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "wb") as f: f.write(new); f.flush(); os.fsync(f.fileno())
+        if not os.path.exists(p): os.remove(tmp); continue      # erased (or the paper deleted) meanwhile: never written back (vibeloop5)
         os.replace(tmp, p); stats["files"] += 1; stats["rotated"] += 1; beat()
 
 
