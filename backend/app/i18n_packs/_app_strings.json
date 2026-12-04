@@ -244,6 +244,7 @@
  "app.chat.screens.Chats.join": "Join",
  "app.chat.screens.Chats.join_the_group_call": "Join the group call",
  "app.chat.screens.Chats.joined": "joined",
+ "app.chat.screens.Chats.jump_to_mention": "Go to the message that mentions you",
  "app.chat.screens.Chats.jump_to_the_newest_message": "Jump to the newest message",
  "app.chat.screens.Chats.label": "Label",
  "app.chat.screens.Chats.label_this_message": "Label this message",
