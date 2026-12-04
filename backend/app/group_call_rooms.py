@@ -64,7 +64,8 @@ def is_host(db: Session, c: GroupCall, uid: str) -> bool:
 
 
 def perms(d: dict, uid: str) -> dict:
-    return {"mic": True, "cam": True, "screen": False, **(d["perms"].get(uid) or {})}
+    from .group_stage import stage_perms      # R164: on a stage only speakers send
+    return stage_perms(d, uid, {"mic": True, "cam": True, "screen": False, **(d["perms"].get(uid) or {})})
 
 
 def gate_join(db: Session, c: GroupCall, u: M.User) -> dict | None:

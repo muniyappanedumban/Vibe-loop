@@ -5,7 +5,7 @@ from app.db import SessionLocal
 from tests.conftest import login
 from tests.test_v5 import set_features
 
-ALL = ("groupThreads", "groupTopics", "groupRoles", "groupAutomod")
+ALL = ("groupThreads", "groupTopics", "groupRoles", "groupAutomod", "groupBots", "voiceRooms", "groupStage")
 
 
 @pytest.fixture
@@ -96,3 +96,59 @@ def test_automod_refuses_or_holds_links_and_an_admin_decides(client, riya, admin
     client.put(f"/conv/{g}/group/automod", headers=riya, json={"floodPerMin": 2})
     u2 = login(client, "u2@demo.vibeloop.app"); codes = [send(client, u2, g, text=f"m{i}").status_code for i in range(3)]
     assert codes[:2] == [200, 200] and codes[2] == 429
+
+
+def test_bots_post_only_where_added_with_a_token_kept_as_a_hash(client, riya, admin, g):
+    set_features(client, admin, groupBots=True); u1 = login(client, "u1@demo.vibeloop.app")
+    b = client.post("/bots", headers=u1, json={"name": "Reminder"}).json(); tok = b["token"]
+    with SessionLocal() as db: assert tok.split("_", 2)[2] not in str(db.get(M.KV, ("groupBot", b["id"])).value)    # only the HMAC is kept
+    hdr = {"Authorization": f"Bot {tok}"}
+    assert client.post("/bot/send", headers=hdr, json={"convId": g, "text": "hello"}).status_code == 403     # not added yet
+    assert client.put(f"/conv/{g}/bots/{b['id']}", headers=u1, json={"on": True}).status_code == 403          # members can't add bots
+    assert client.put(f"/conv/{g}/bots/{b['id']}", headers=riya, json={"on": True}).status_code == 200
+    r = client.post("/bot/send", headers=hdr, json={"convId": g, "text": "hello"}); assert r.status_code == 200
+    msgs = client.get(f"/conv/{g}/messages", headers=riya).json(); m = next(x for x in msgs if x["id"] == r.json()["id"])
+    assert m["ref"]["type"] == "bot" and m["ref"]["name"] == "Reminder"
+    assert client.post("/bot/send", headers={"Authorization": f"Bot {tok}x"}, json={"convId": g, "text": "x"}).status_code == 401
+    new = client.post(f"/bots/{b['id']}/token", headers=u1).json()["token"]
+    assert client.post("/bot/send", headers=hdr, json={"convId": g, "text": "old"}).status_code == 401             # rotated: the old one stops
+    assert client.post("/bot/send", headers={"Authorization": f"Bot {new}"}, json={"convId": g, "text": "new"}).status_code == 200
+    client.delete(f"/bots/{b['id']}", headers=u1)
+    assert client.post("/bot/send", headers={"Authorization": f"Bot {new}"}, json={"convId": g, "text": "gone"}).status_code == 401
+
+
+def test_a_voice_room_rings_nobody_and_stays_open_when_empty(client, riya, admin, g):
+    from app import group_calls as GC, group_stage as S
+    from app.models_group_calls import GroupCall
+    assert client.put(f"/conv/{g}/voice-room", headers=riya, json={"on": True}).status_code == 403
+    set_features(client, admin, voiceRooms=True)
+    assert client.put(f"/conv/{g}/voice-room", headers=login(client, "u1@demo.vibeloop.app"), json={"on": True}).status_code == 403
+    assert client.put(f"/conv/{g}/voice-room", headers=riya, json={"on": True}).json() == {"voiceRoom": True}
+    with SessionLocal() as db:
+        c = GroupCall(conv_id=g, started_by="usr_riya", media="audio", participants=[{"id": "usr_riya", "joinedAt": 1, "leftAt": 2}]); db.add(c); db.commit()
+        assert S.standing(db, db.get(M.Conv, g)) and GC._end_if_empty(db, c) is False and c.ended_at is None
+        cid = c.id
+    assert client.get(f"/conv/{g}/voice-room", headers=riya).json()["callId"] == cid
+    client.put(f"/conv/{g}/voice-room", headers=riya, json={"on": False})
+    with SessionLocal() as db:
+        c = db.get(GroupCall, cid); assert GC._end_if_empty(db, c) is True; db.commit()
+
+
+def test_on_a_stage_only_speakers_may_send(client, riya, admin, g):
+    from app import group_call_rooms as R
+    from app.models_group_calls import GroupCall
+    with SessionLocal() as db:
+        c = GroupCall(conv_id=g, started_by="usr_riya", media="audio", participants=[{"id": i, "joinedAt": 1, "leftAt": None} for i in ("usr_riya", "u1", "u2")]); db.add(c); db.commit(); cid = c.id
+    set_features(client, admin, groupCallRooms=True)
+    assert client.put(f"/calls/group/{cid}/stage", headers=riya, json={"on": True}).status_code == 403          # groupStage off
+    set_features(client, admin, groupStage=True)
+    assert client.put(f"/calls/group/{cid}/stage", headers=login(client, "u1@demo.vibeloop.app"), json={"on": True}).status_code == 403   # host only
+    assert client.put(f"/calls/group/{cid}/stage", headers=riya, json={"on": True, "speakers": ["u3"]}).status_code == 400   # not a member
+    assert client.put(f"/calls/group/{cid}/stage", headers=riya, json={"on": True, "speakers": ["u1"]}).json()["speakers"] == ["usr_riya", "u1"]
+    with SessionLocal() as db:
+        d = R.state(db, cid)
+        assert R.perms(d, "u1")["mic"] and R.perms(d, "usr_riya")["mic"] and R.perms(d, "u2") == {"mic": False, "cam": False, "screen": False}
+    assert client.get(f"/calls/group/{cid}/stage", headers=login(client, "u2@demo.vibeloop.app")).json()["speaking"] is False
+    client.put(f"/calls/group/{cid}/stage", headers=riya, json={"on": False})
+    with SessionLocal() as db: assert R.perms(R.state(db, cid), "u2")["mic"] is True
+    set_features(client, admin, groupCallRooms=False)

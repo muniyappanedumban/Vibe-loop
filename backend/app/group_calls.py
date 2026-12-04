@@ -72,6 +72,8 @@ def _set(c: GroupCall, uid: str, **kw):
 
 def _end_if_empty(db: Session, c: GroupCall) -> bool:
     if c.ended_at is None and not _live(c):
+        from .group_stage import standing
+        if standing(db, db.get(M.Conv, c.conv_id)): return False      # R164 voice room: stays open when empty
         c.ended_at = now_ms(); return True
     return False
 
@@ -123,6 +125,8 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
             db.commit(); return {"type": "call.group.exists", **_state(db, c, u.id)}
         c = GroupCall(conv_id=conv.id, started_by=u.id, media=media, participants=[{"id": u.id, "joinedAt": now_ms(), "leftAt": None}])
         db.add(c); db.commit()
+        from .group_stage import standing
+        if standing(db, conv): return {"type": "call.group.state", **_state(db, c, u.id)}      # R164 voice room: nobody is rung
         others = _seen_by(db, u.id, list(conv.members))   # nobody is rung (or pushed) by someone they blocked, or who blocked them
         publish(others, {"type": "call.group.ring", "callId": c.id, "convId": conv.id, "title": conv.title or "Group", "from": user_json(u), "media": media})
         from . import push
