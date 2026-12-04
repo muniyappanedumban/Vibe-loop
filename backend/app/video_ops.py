@@ -42,7 +42,7 @@ def parse_scenes(stderr: str) -> list[float]:
     return sorted({round(float(m.group(1)), 2) for m in SCENE.finditer(stderr)})[:500]
 
 
-PAD = 0.15        # seconds of a pause kept on each side, so a cut doesn't clip the first or last sound
+PAD = 0.0         # no trim here: the app leaves the air around each pause itself (lib/timeline.ts addSuggested), so it isn't trimmed twice
 SNAP = 0.25       # a scene split moves to a beat this close
 
 

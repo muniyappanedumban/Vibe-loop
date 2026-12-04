@@ -2,9 +2,10 @@
 from app.video_ops import plan_of, PAD, SNAP
 
 
-def test_pauses_become_cuts_with_a_little_kept_on_each_side():
+def test_pauses_become_cuts_untrimmed_because_the_app_leaves_the_air():
+    assert PAD == 0.0                                                      # lib/timeline.ts addSuggested keeps 0.12 s on each side itself
     p = plan_of([{"at": 2.0, "until": 3.5}, {"at": 7.0, "until": 7.5}], [], [], 10.0)
-    assert p["cuts"] == [{"at": 2.0 + PAD, "until": 3.5 - PAD}]           # the 0.5 s pause is too short to cut
+    assert p["cuts"] == [{"at": 2.0, "until": 3.5}]                         # the 0.5 s pause is too short to cut
     assert p["keptSec"] == round(10.0 - (3.5 - PAD - 2.0 - PAD), 2)
 
 

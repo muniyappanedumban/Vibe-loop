@@ -8,12 +8,12 @@ import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { hNew, fromServer, toServer, addSuggested, type Hist, type SrvTrack } from '../lib/timeline';
 
-export type Ask = { kind: 'silence' | 'scenes'; n: number };
+export type Ask = { kind: 'silence' | 'scenes' | 'auto'; n: number };
 type Srv = { version: number; tracks: SrvTrack[]; render?: string | null; shown: number; seconds: number | null };
 const busyState = (r?: string | null) => r === 'queued' || r === 'running';
 
 export function TimelineSync({ id, h, setH, ask, onOpen }: { id: string; h: Hist; setH: (h: Hist) => void; ask: Ask | null; onOpen: () => void }) {
-  const path = `/posts/${encodeURIComponent(id)}`; const suggestOn = useConfig(x => (x.cfg.features as any).autoEdits === true);
+  const path = `/posts/${encodeURIComponent(id)}`; const suggestOn = useConfig(x => (x.cfg.features as any).autoEdits === true); const oneTapOn = useConfig(x => (x.cfg.features as any).autoEditOneTap === true);   // R125 (OFF)
   const [srv, setSrv] = useState<Srv | null>(null); const [saved, setSaved] = useState<Hist['now'] | null>(null); const [busy, setBusy] = useState(false); const [finding, setFinding] = useState(false); const [msg, setMsg] = useState('');
   const [newer, setNewer] = useState(false); const alive = useRef(true); const latest = useRef(h); latest.current = h;
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -57,7 +57,9 @@ export function TimelineSync({ id, h, setH, ask, onOpen }: { id: string; h: Hist
       await new Promise(r => setTimeout(r, 3000)); if (!alive.current) return;
       const r = await call<any>('GET', `${path}/suggest`); if (busyState(r.status)) continue;
       if (!alive.current) return; if (r.status !== 'done') { setMsg(r.error || $t("app.components.TimelineSync.did_not_work", "That didn't work. Try again.")); return; }
-      const a = addSuggested(latest.current, r.cuts ?? [], r.splits ?? []); setH(a.h);
+      const plan = kind === 'auto' ? r.plan : null;   // R125: one plan: pauses worth cutting, scene splits moved onto the beat
+      const a = addSuggested(latest.current, (plan ?? r).cuts ?? [], (plan ?? r).splits ?? []); setH(a.h);
+      if (plan && a.n && plan.onBeat) { setMsg(`${a.n} ${$t("app.components.TimelineSync.added", "added to the timeline. Undo takes them all out.")} ${plan.onBeat} ${$t("app.components.TimelineSync.on_the_beat", "scene changes moved onto the beat.")}`); return; }
       setMsg(a.n ? `${a.n} ${$t("app.components.TimelineSync.added", "added to the timeline. Undo takes them all out.")}` : $t("app.components.TimelineSync.nothing_found", "Nothing found in this video.")); return;
     }
     if (alive.current) setMsg($t("app.components.TimelineSync.still_looking", "This is taking long. Try again in a few minutes."));
@@ -66,6 +68,7 @@ export function TimelineSync({ id, h, setH, ask, onOpen }: { id: string; h: Hist
   if (!srv) return <View style={{ marginTop: S.md }}><Text style={T.small}>{msg || $t("app.components.TimelineSync.opening", "Opening the saved timeline…")}</Text>{msg ? <Btn small kind="ghost" title={$t("app.components.TimelineSync.try_again", "Try again")} disabled={busy} onPress={load} /> : null}</View>;
   return <View testID="timeline-sync" style={{ marginTop: S.md, gap: S.sm }}>
     {suggestOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+      {oneTapOn ? <Btn small title={$t("app.components.TimelineSync.edit_for_me", "Edit for me")} icon="spark" disabled={finding} onPress={() => find('auto')} /> : null}
       <Btn small kind="ghost" title={$t("app.components.TimelineSync.find_pauses", "Find pauses")} disabled={finding} onPress={() => find('silence')} />
       <Btn small kind="ghost" title={$t("app.components.TimelineSync.find_scenes", "Find scene changes")} disabled={finding} onPress={() => find('scenes')} />
     </View> : null}
