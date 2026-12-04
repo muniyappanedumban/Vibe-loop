@@ -1,3 +1,4 @@
+import { FlickSound, SwipeHint, useSwipeHint } from '../components/FlickParts';
 import { confirm } from '../lib/dialog';
 import { pageAt } from '../lib/flickPage';
 import { tall } from '../lib/tall';
@@ -539,11 +540,13 @@ export function Motion({ navigation }: any) {
   useEffect(() => { if (!srv.loading && srv.next && srv.items.length < 3 && empties.current < 4) { empties.current++; load(srv.next); } }, [srv.next, srv.loading]);
   const reels = (srv.items.length && !srv.failed ? srv.items.map(p => st.posts.find(q => q.id === p.id) ?? p) : st.posts.filter(isVid)).filter(p => !st.blocked.includes(p.by));
   const [burst, setBurst] = useState<string | null>(null); const bare = useFocus().hides('counts');
+  const tapReact = (p: Post) => { if (!canLike(p)) return; st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); };
+  const [swiped, setSwiped] = useState(false); const hint = useSwipeHint(swiped);   // R72 slice 3: flicksSwipeHint (OFF = no hint)
   const current = useRef<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);   // only the visible Flick plays (audio fix)
   const at = useRef(0);   // the page in view
   const onView = useRef(({ viewableItems }: any) => {
-    if (viewableItems?.[0]?.index != null) at.current = viewableItems[0].index;
+    if (viewableItems?.[0]?.index != null) { at.current = viewableItems[0].index; if (at.current > 0) setSwiped(true); }
     const it0 = viewableItems?.[0]?.item; const id = it0 && !it0.__ad ? it0.id : null; setActiveId(it0?.id ?? null);  // sponsored pages are counted by the ad events, not as Flick views
     if (current.current && current.current !== id) viewEnd(current.current);
     if (id && id !== current.current) viewStart(id, 'flicks');
@@ -565,8 +568,8 @@ export function Motion({ navigation }: any) {
         onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
         ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Ev motionKey="glow.loading_flick" kind="pop" when={srv.loading}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{srv.loading ? 'Loading Flicks…' : 'No Flicks yet — be the first to post a video.'}</Text></Ev></View>}
         renderItem={({ item: p0 }: { item: any }) => { if (p0.__ad) return <SponsoredPage key={p0.id} ad={p0.__ad} place="flicks" active={activeId === p0.id} height={height} onHide={() => setAdGone(true)} />; const p = p0 as Post; const c = creator(p.by, p.authors); const mine = st.myReacts[p.id]; return (
-          <Pressable key={p.id} {...HOLDS} onPress={() => { if (!canLike(p)) return; st.react(p.id, 'heart'); setBurst(p.id); setTimeout(() => setBurst(null), 700); }} style={{ width, height }}>
-            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} h={height} sound active={activeId === p.id && focused} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
+          <Pressable key={p.id} {...HOLDS} onPress={() => tapReact(p)} style={{ width, height }}>
+            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} h={height} sound active={activeId === p.id && focused} flick={{ onTap: () => tapReact(p) }} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
             <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
             {burst === p.id ? <View style={s.burst}><VibeMoji id={7} size={120} /></View> : null}
             <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} />
@@ -592,12 +595,13 @@ export function Motion({ navigation }: any) {
               <Ev motionKey="glow.swipe_next" kind="pop" when={activeId === p.id} trigger={activeId}><Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: 15, lineHeight: 21 }} numberOfLines={REEL_MIN ? 2 : undefined}>{p.text}</Text></Ev>
               {p.aiMade ? <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, marginTop: S.xs }}>{$t("app.screens.Social.ai_made", "Made with AI")}</Text> : null}
               {(p as any).edit?.next ? <WhatNext key={p.id} id={p.id} navigation={navigation} flick /> : null}
-              <Ev motionKey="glow.sound_tag" kind="pop" when={activeId === p.id} trigger={activeId}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: S.sm }}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>{$t("app.screens.Social.original_audio", "Original audio ·")} {c.name}</Text></View></Ev>
+              <Ev motionKey="glow.sound_tag" kind="pop" when={activeId === p.id} trigger={activeId}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: S.sm }}><FlickSound postId={p.id} has={!!p.sound} navigation={navigation}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>{$t("app.screens.Social.original_audio", "Original audio ·")} {c.name}</Text></FlickSound></View></Ev>
               <PlaceStrip p={p} navigation={navigation} light />
             </View>
           </Pressable>); }} />
       {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 80, alignSelf: 'center', color: '#fff', backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: S.md, paddingVertical: 5, fontWeight: '700' }}>{$t("app.screens.Social.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
+      {hint && withAd.length > 1 ? <SwipeHint /> : null}
     </View>
   );
 }
