@@ -58,7 +58,7 @@ def test_people_may_vouch_once_both_say_it_is_done(client, riya, admin, u1, u3):
 
 def test_a_clock_job_that_fails_tells_nobody_and_the_next_one_runs(client, monkeypatch):
     from app import push, realtime
-    from app.loop_sessions import done
+    from app.loop_sessions import commit_then_tell as done
     from app.routes_hiring import each
     sent, ran = [], []
     monkeypatch.setattr(push, "queue", lambda *a, **k: sent.append(a)); monkeypatch.setattr(realtime, "publish", lambda *a, **k: sent.append(a))

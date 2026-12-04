@@ -158,7 +158,7 @@ def tell(db: Session, s: LoopSession, uid: str, title: str, body: str = "", by: 
     db.add(M.Notice(user_id=uid, kind="addon", title=title[:200], body=(body or s.title)[:500], route="LoopSession", params=p))
     db.info.setdefault("ls_out", []).append((uid, title, "", p, s.status, "LoopSession", s.module))
 
-def done(db: Session):
+def commit_then_tell(db: Session):
     """Commit first, then what others hear: nobody is told about something that was rolled back."""
     out = db.info.pop("ls_out", []); db.commit()
     from .push import queue
@@ -237,7 +237,7 @@ def create(b: SessionIn, u: M.User = Depends(write_limit("post")), db: Session =
     for i in guests:
         db.add(LoopSessionPerson(session_id=s.id, user_id=i, status="invited"))
         if s.status == "open": tell(db, s, i, f"{u.name} invited you to a session")
-    audit(db, u.handle, "loop_session.create", f"{s.id} {s.module}.{s.side}"); done(db)
+    audit(db, u.handle, "loop_session.create", f"{s.id} {s.module}.{s.side}"); commit_then_tell(db)
     return show(db, s, u)
 
 @router.get("/loop-sessions")
@@ -305,7 +305,7 @@ def ask(sid: str, b: AskIn, u: M.User = Depends(write_limit("post")), db: Sessio
     if p and p.status != "left": raise HTTPException(409, "You already asked" if p.status == "asked" else "You can't ask again")
     if p: p.status, p.note, p.at = "asked", b.note.strip(), M.now_ms()
     else: db.add(LoopSessionPerson(session_id=sid, user_id=u.id, status="asked", note=b.note.strip()))
-    db.flush(); tell(db, s, s.host_id, f"{u.name} wants to join your session", by=u.id); done(db)
+    db.flush(); tell(db, s, s.host_id, f"{u.name} wants to join your session", by=u.id); commit_then_tell(db)
     return show(db, s, u)
 
 class AnswerIn(BaseModel): accept: bool
@@ -317,7 +317,7 @@ def answer(sid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session
     if b.accept: adult(u); seat(db, s, u.id)
     p.status = "accepted" if b.accept else "declined"; db.flush()
     if b.accept: chat_members(db, s)
-    tell(db, s, s.host_id, f"{u.name} {'is coming' if b.accept else 'can not come'}", by=u.id); done(db)
+    tell(db, s, s.host_id, f"{u.name} {'is coming' if b.accept else 'can not come'}", by=u.id); commit_then_tell(db)
     return show(db, s, u) if b.accept else {"id": sid, "my": "declined"}
 
 class ActIn(BaseModel): action: str = Field(pattern="^(accept|decline|remove)$")
@@ -333,7 +333,7 @@ def decide(sid: str, uid: str, b: ActIn, u: M.User = Depends(current_user), db: 
         if not t or not allowed(db, t, s.module, s.side): raise HTTPException(409, "This person can't join this session")
         seat(db, s, uid)
     p.status, p.swap = {"accept": "accepted", "decline": "declined", "remove": "removed"}[b.action], False; db.flush(); chat_members(db, s)
-    tell(db, s, uid, {"accept": "You're in", "decline": "Your request was declined", "remove": "You were removed from a session"}[b.action]); done(db)
+    tell(db, s, uid, {"accept": "You're in", "decline": "Your request was declined", "remove": "You were removed from a session"}[b.action]); commit_then_tell(db)
     return show(db, s, u)
 
 @router.post("/loop-sessions/{sid}/leave")
@@ -342,7 +342,7 @@ def leave(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     if not p or p.status not in ("asked", "accepted"): raise HTTPException(409, "You aren't in this session")
     was = p.status; p.status, p.swap = "left", False; db.flush(); chat_members(db, s)
     if was == "accepted" and s.status in ACTIVE: tell(db, s, s.host_id, f"{u.name} left your session", by=u.id)
-    done(db); return {"id": sid, "my": "left"}
+    commit_then_tell(db); return {"id": sid, "my": "left"}
 
 class SwapIn(BaseModel): on: bool
 
@@ -353,7 +353,7 @@ def swap(sid: str, b: SwapIn, u: M.User = Depends(write_limit("post")), db: Sess
     if not p or p.status != "accepted" or s.status != "open" or s.starts_at <= M.now_ms(): raise HTTPException(409, "This shift can't be swapped")
     new = p.swap != b.on; p.swap = b.on; db.flush()
     if new: tell(db, s, s.host_id, f"{u.name} {'wants somebody else to take the shift' if b.on else 'keeps the shift'}", by=u.id)
-    done(db); return show(db, s, u)
+    commit_then_tell(db); return show(db, s, u)
 
 @router.post("/loop-sessions/{sid}/start")
 def start(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -365,14 +365,14 @@ def start(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     c = M.Conv(title=s.title, group=True, members=[u.id, *ids], created_by=u.id, state={i: {} for i in (u.id, *ids)}, module=s.side); db.add(c); db.flush()
     s.conv_id, s.status = c.id, "live"
     for i in ids: tell(db, s, i, "Your session has started")
-    audit(db, u.handle, "loop_session.start", s.id); done(db)
+    audit(db, u.handle, "loop_session.start", s.id); commit_then_tell(db)
     return show(db, s, u)
 
 @router.post("/loop-sessions/{sid}/finish")
 def finish(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = hosted(db, u, sid, gate=False)
     if s.status != "live": raise HTTPException(409, "This session isn't live")
-    close(db, s, "done", "Session finished. How was it?", ("accepted",)); audit(db, u.handle, "loop_session.finish", s.id); done(db)
+    close(db, s, "done", "Session finished. How was it?", ("accepted",)); audit(db, u.handle, "loop_session.finish", s.id); commit_then_tell(db)
     return show(db, s, u)
 
 @router.post("/loop-sessions/{sid}/cancel")
@@ -381,7 +381,7 @@ def cancel(sid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     if s.status not in ("review", "open"): raise HTTPException(409, "This session can't be cancelled")
     if s.status == "review": s.status = "cancelled"      # nobody was told about it yet
     else: close(db, s, "cancelled", "A session was cancelled")
-    audit(db, u.handle, "loop_session.cancel", s.id); done(db)
+    audit(db, u.handle, "loop_session.cancel", s.id); commit_then_tell(db)
     return show(db, s, u)
 
 class RateIn(BaseModel): rating: int = Field(ge=1, le=5); text: str = Field(default="", max_length=400)
@@ -391,7 +391,7 @@ def rate(sid: str, b: RateIn, u: M.User = Depends(write_limit("post")), db: Sess
     from .routes_meetings import check_words
     s, p = get(db, u, sid, lock=True)
     if s.status != "done" or not p or p.status != "accepted": raise HTTPException(409, "Feedback is for people who took part, after the session")
-    check_words(b.text); p.rating, p.feedback = b.rating, b.text.strip(); done(db)
+    check_words(b.text); p.rating, p.feedback = b.rating, b.text.strip(); commit_then_tell(db)
     return show(db, s, u)
 
 
@@ -404,7 +404,7 @@ def update(sid: str, b: UpdateIn, u: M.User = Depends(write_limit("comment")), d
     s = hosted(db, u, sid); adult(u); check_words(b.text)
     if s.status not in ("open", "live"): raise HTTPException(409, "This session is over")
     for p in people(db, sid, "accepted"): tell(db, s, p.user_id, "News about your session", b.text.strip())
-    done(db); return {"ok": True}
+    commit_then_tell(db); return {"ok": True}
 
 class AttendedIn(BaseModel): attended: bool
 
@@ -413,7 +413,7 @@ def attended(sid: str, uid: str, b: AttendedIn, u: M.User = Depends(current_user
     s = hosted(db, u, sid); p = db.get(LoopSessionPerson, (sid, uid), populate_existing=True)
     if s.status not in ("live", "done"): raise HTTPException(409, "Attendance starts with the session")
     if not p or p.status != "accepted": raise HTTPException(404, "This person isn't here")
-    p.attended = b.attended; done(db); return show(db, s, u)
+    p.attended = b.attended; commit_then_tell(db); return show(db, s, u)
 
 ITEMS_MAX = 50
 class ItemIn(BaseModel): text: str = Field(min_length=2, max_length=300); who: str | None = Field(default=None, max_length=40)
@@ -429,7 +429,7 @@ def item_add(sid: str, b: ItemIn, u: M.User = Depends(write_limit("comment")), d
         p = db.get(LoopSessionPerson, (sid, b.who))
         if not p or p.status != "accepted" or hidden_from(db, u, [b.who]): raise HTTPException(404, "This person isn't here")
         tell(db, s, b.who, "A task for you", b.text.strip())
-    db.add(LoopSessionItem(session_id=sid, user_id=b.who, text=b.text.strip())); done(db); return show(db, s, u)
+    db.add(LoopSessionItem(session_id=sid, user_id=b.who, text=b.text.strip())); commit_then_tell(db); return show(db, s, u)
 
 def _item(db: Session, sid: str, iid: str) -> LoopSessionItem:
     i = db.get(LoopSessionItem, iid, with_for_update=True)
@@ -442,11 +442,11 @@ class DoneIn(BaseModel): done: bool
 def item_done(sid: str, iid: str, b: DoneIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s, p = get(db, u, sid); i = _item(db, sid, iid)
     if u.id not in (s.host_id, i.user_id) or (u.id != s.host_id and (not p or p.status != "accepted")): raise HTTPException(403, "This task is somebody else's")
-    i.done = b.done; done(db); return show(db, s, u)
+    i.done = b.done; commit_then_tell(db); return show(db, s, u)
 
 @router.delete("/loop-sessions/{sid}/items/{iid}")
 def item_delete(sid: str, iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = hosted(db, u, sid, gate=False); db.delete(_item(db, sid, iid)); done(db); return show(db, s, u)
+    s = hosted(db, u, sid, gate=False); db.delete(_item(db, sid, iid)); commit_then_tell(db); return show(db, s, u)
 
 
 # ---------------------------------------------------------------- staff
@@ -479,7 +479,7 @@ def staff_act(sid: str, b: StaffIn, a: M.User = Depends(STAFF), db: Session = De
         for p in people(db, sid, "invited"): tell(db, s, p.user_id, f"{host.name} invited you to a session")
     elif b.action == "refuse": s.status = "cancelled"; tell(db, s, s.host_id, "Your session wasn't approved", b.reason)
     else: stop(db, s)
-    audit(db, a.handle, f"loop_session.{b.action}", f"{sid} {before} → {s.status} ({b.reason})"[:300]); done(db)
+    audit(db, a.handle, f"loop_session.{b.action}", f"{sid} {before} → {s.status} ({b.reason})"[:300]); commit_then_tell(db)
     return {"id": sid, "status": s.status}
 
 
@@ -506,7 +506,7 @@ def tidy(db: Session) -> int:
             if t and allowed(db, t, s.module, s.side): tell(db, s, i, "Your session starts within an hour", "Somebody you blocked is also coming." if s.how == "in_person" and blocked_here(db, i, ps) else "")
     for s in db.scalars(select(LoopSession).where(LoopSession.status.in_(ACTIVE), LoopSession.starts_at < now - DAY).limit(500).with_for_update(skip_locked=True)):
         s.status = "done" if s.status == "live" else "cancelled"; n += 1
-    done(db); return n
+    commit_then_tell(db); return n
 
 def _report_target():
     from .routes_speakup import register_target
@@ -516,7 +516,7 @@ def _report_target():
         return bool(s and (s.host_id == u.id or p or (s.side == "glow" and s.status != "review")))      # also who was removed, and with the module off
     def remove(db, i):
         s = db.get(LoopSession, i, with_for_update=True)
-        if s and s.status in ACTIVE: stop(db, s); done(db)
+        if s and s.status in ACTIVE: stop(db, s); commit_then_tell(db)
         return f"removed session:{i}" if s else None
     register_target("session", others_only=True, info=info, visible=visible, remove=remove)
 
