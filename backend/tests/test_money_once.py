@@ -74,7 +74,8 @@ def test_what_expires_is_the_credit_that_expired(client):
     with SessionLocal() as db:
         W.post(db, "u4", "credit", 100, "stays", "t", "mo_credit_1"); W.post(db, "u4", "credit", 50, "ends", "t", "mo_credit_2", expires_at=M.now_ms() - 1)
         assert W.expire_due(db, "u4") == 50 and W.expire_due(db, "u4") == 0
-        assert [(r.reason, n) for r, n in W._unspent_credits(db, "u4")] == [("stays", 100)]
+        stays = db.scalar(__import__("sqlalchemy").select(W.WalletEntry.id).where(W.WalletEntry.user_id == "u4", W.WalletEntry.reason == "stays"))
+        assert [(p.key, p.left) for p in W._pots(db, "u4")] == [(stays, 100)]      # wallet.py keeps credits as pots now (R136 C/61)
 
 def test_backfill_books_nothing_that_is_booked(client, admin, topup):
     """A paid lead and a refunded outcome, as lead_billing.charge and ad_outcomes._refund book them."""
