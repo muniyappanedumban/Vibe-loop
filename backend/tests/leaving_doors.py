@@ -97,7 +97,7 @@ KEPT = {
         "GET /boosts", "GET /boosts/{bid}", "POST /boosts", "POST /boosts/{bid}/stop", "GET /lead-forms/join-targets", "GET /search/trending", "PUT /me/ai", "PUT /settings"],
     "staff or a company: a store item taken back after a second person approves (the buyer is not shown to others); a company's own page with its jobs; a report goes to staff only (joined-c1, vibeloop8 tab)": [
         "POST /store/products/{pid}/revoke", "GET /companies/{oid}", "POST /addons/b12/deals/{did}/report"],
-    "SafeCircle: a call for help still reaches the helpers the person chose while one of them is leaving; erased people get nothing (safe_arrival.later). OWNER to confirm (joined-c1, vibeloop8 tab)": [
+    "SafeCircle: a call for help still reaches the helpers the person chose while one of them is leaving; erased people get nothing (safe_arrival.later). Owner decided 4 Dec, relayed by vibeloop1: keep it (joined-c1, vibeloop8 tab)": [
         "POST /safe-circle"],
     "asked by the helper that loads the thing (get_..., leaving's blocked_between), or the author's own change": [
         "DELETE /addons/b10/polls/{qid}/vote", "DELETE /addons/b5/moodboards/{bid}/pins/{pid}", "GET /addons/b12/fits/{fid}", "GET /addons/b12/pets/{pid}",
