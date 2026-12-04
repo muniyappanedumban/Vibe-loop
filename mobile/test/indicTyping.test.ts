@@ -23,3 +23,7 @@ test('OFF unless the admin switches it on; the picker and the chip read the same
   assert.match(at('../src/chat/screens/Chats.tsx'), /features as any\)\.indicTyping === true/); assert.match(at('../src/chat/screens/HushSettings.tsx'), /features as any\)\.indicTyping === true/);
   assert.match(at('../../backend/app/config_resolver.py'), /"tanglishTyping", "indicTyping",/);
 });
+test('one chip at a time: with a script picked, the Hindi and Tamil chips step aside', () => {
+  const c = at('../src/chat/screens/Chats.tsx');
+  assert.match(c, /\{tanglishOn && !\(indicOn && typingScript\) && mode === 'text'/); assert.match(c, /\{hinglishOn && !\(indicOn && typingScript\) && mode === 'text'/);
+});
