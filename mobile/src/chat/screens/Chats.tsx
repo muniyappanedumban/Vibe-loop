@@ -1,4 +1,5 @@
 import { useChatModules } from '../../screens/LoopChat';
+import { speakUp } from '../../lib/speakUp';
 import { inkOn } from '../../lib/contrast';
 import { t as $t } from '../../lib/config';
 import { linkKey } from '../../lib/linkKey';
@@ -425,7 +426,7 @@ function ChatRoomScreen({ navigation, route }: any) {
           <Text style={[ct.small, { marginBottom: S.sm }]}>{$t("app.chat.screens.Chats.the_text_of_this_one_message_is_shared_w", "The text of this one message is shared with VibeLoop safety staff so they can review it. Nothing else from this chat is shared. They won't be told who reported it.")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
             {([['harassment', 'Harassment'], ['scam', 'Scam or fraud'], ['impersonation', 'Pretending to be someone'], ['intimate_imagery', 'Intimate images'], ['self_harm', 'Self-harm concern'], ['other', 'Something else']] as const).map(([cat, label]) =>
-              <CChip key={cat} label={label} onPress={() => { const m = reporting; setReporting(null); run(() => call('POST', '/speakup', { category: cat, targetType: 'message', targetId: m.id, details: `Reported message: ${m.text}`.slice(0, 2000), urgent: cat === 'self_harm' }), 'Reported — thank you. You can also block this person from the chat menu.'); }} />)}
+              <CChip key={cat} label={label} onPress={() => { const m = reporting; setReporting(null); run(() => speakUp(call, useSession.getState().activeId, { category: cat, targetType: 'message', targetId: m.id, details: `Reported message: ${m.text}`.slice(0, 2000), urgent: cat === 'self_harm' }), 'Reported — thank you. You can also block this person from the chat menu.'); }} />)}
             <CChip icon="close" label={$t("app.chat.screens.Chats.cancel", "Cancel")} onPress={() => setReporting(null)} />
           </View>
         </View>) : null}

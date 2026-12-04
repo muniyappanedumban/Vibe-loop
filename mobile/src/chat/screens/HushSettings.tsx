@@ -1,4 +1,5 @@
 import { shortWords } from '../shortWords';
+import { maySignOut } from '../../lib/maySignOut';
 import { usePulled } from '../../lib/usePulled';
 import { t as $t } from '../../lib/config';
 import { block } from '../../lib/blocked';   // R114 port: unblock sends 'off', never a toggle that could block again
@@ -385,7 +386,7 @@ export function HushSecurity({ navigation }: any) {
         <CRow icon="close" title={$t("app.chat.screens.HushSettings.delete_account", "Delete account")} sub={$t("app.chat.screens.HushSettings.signed_out_and_hidden_now_erased_later_y", "Signed out and hidden now, erased later; you can cancel")} onPress={() => navigation.navigate('DeleteAccount')} />
         <CRow icon="shield" title={$t("app.chat.screens.HushSettings.lockdown_details", "Lockdown details")} sub={$t("app.chat.screens.HushSettings.login_method_codes_this_device", "Login method, codes, this device")} onPress={() => navigation.navigate('ChatSecurity')} />
       </CCard>
-      <CBtn kind="coral" icon="close" title={$t("app.chat.screens.HushSettings.sign_out_on_all_devices", "Sign out on all devices")} style={{ marginTop: 16 }} onPress={() => signOutEverywhere().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] })).catch(e => show(e.message, true))} />
+      <CBtn kind="coral" icon="close" title={$t("app.chat.screens.HushSettings.sign_out_on_all_devices", "Sign out on all devices")} style={{ marginTop: 16 }} onPress={() => maySignOut().then(ok => ok && signOutEverywhere().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] }))).catch(e => show(e.message, true))} />
       <Text style={[ct.small, { marginTop: 8 }]}>{$t("app.chat.screens.HushSettings.signs_you_out_everywhere_including_here", "Signs you out everywhere, including here.")}</Text>
     </CScreen>{toast}</View>
   );

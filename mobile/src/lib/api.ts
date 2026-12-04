@@ -52,8 +52,9 @@ export const registerOutboxPurge = (fn: (account: string) => void) => { purgeOut
 /** Other per-account local state registers its clean-up here (no import cycle: the store imports api, not the other way). */
 const forgetHooks: ((account: string) => void)[] = [];
 export const onForgetAccount = (fn: (account: string) => void) => { if (!forgetHooks.includes(fn)) forgetHooks.push(fn); };
-export async function forgetAccount(id: string) {
-  await secure.set(id, null); await secure.set('rt.' + id, null); purgeOutbox?.(id);
+/** keep: the server ended the sign-in, not the person. What wasn't sent yet waits for this account to sign in again (lib/outbox KEEP_MS). */
+export async function forgetAccount(id: string, keep = false) {
+  await secure.set(id, null); await secure.set('rt.' + id, null); if (!keep) purgeOutbox?.(id);
   { const k = searchKeys(id); await AsyncStorage.multiRemove([k.favs, k.recent]).catch(() => {}); }
   for (const f of forgetHooks) { try { f(id); } catch { /* one failing clean-up never stops the others */ } }      // settings-search lists of this account (every way out: sign-out, everywhere, remove, expired)
   const s = useSession.getState(); const rest = s.accounts.filter(a => a.id !== id);

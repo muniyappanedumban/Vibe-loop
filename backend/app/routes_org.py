@@ -51,9 +51,14 @@ def gstin_ok(g: str) -> bool:
 
 def _kv(db: Session, ns: str, key: str): return db.get(M.KV, (ns, key))
 
+def default_seats(db: Session) -> int:
+    """Seats a new organisation starts with: admin setting limits.orgDefaultSeats (falls back to DEFAULT_SEATS)."""
+    from .user_app import limit
+    return limit(db, "limits.orgDefaultSeats", DEFAULT_SEATS, 1, 10_000)
+
 def _org(db: Session, oid: str) -> dict:
     r = db.get(M.KV, ("org", oid), populate_existing=True)   # fresh from the database, and a deep copy: nested dicts are mutated before _save
-    return copy.deepcopy(r.value) if r else {"members": {}, "departments": [], "seats": DEFAULT_SEATS, "legal": {}, "verification": {"status": "none"}}
+    return copy.deepcopy(r.value) if r else {"members": {}, "departments": [], "seats": default_seats(db), "legal": {}, "verification": {"status": "none"}}
 
 def lock(db: Session, oid: str):
     """Before a read that leads to a write: the workspace is one value (members, departments, seats, legal), two writers may not overwrite each other."""

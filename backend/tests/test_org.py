@@ -83,3 +83,14 @@ def test_no_business_needs_gst_cin_or_udyam(client, admin, riya):
     found = lambda st: [(x["name"], x["state"]) for x in client.get(f"/companies?state={st}", headers=riya).json()["items"]]
     assert ("Shopkart", "TN") in found("TN") and not found("KL")
     assert client.put("/org/legal", headers=riya, json=plain).json()["verification"]["status"] == "verified"      # the same details again
+
+
+def test_default_seats_from_setting(client, admin):
+    from app.db import SessionLocal
+    from app.routes_org import default_seats
+    from tests.test_trust_safety import cfg
+    with SessionLocal() as db: assert default_seats(db) == 5
+    try:
+        cfg(client, admin, {"limits": {"orgDefaultSeats": 12}})
+        with SessionLocal() as db: assert default_seats(db) == 12
+    finally: cfg(client, admin, {"limits": {"orgDefaultSeats": 5}})

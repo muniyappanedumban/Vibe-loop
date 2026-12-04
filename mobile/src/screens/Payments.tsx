@@ -51,6 +51,10 @@ export function PaymentResult({ route, navigation }: any) {
   const load = useCallback(() => { setErr(null); call<Order>('GET', `/me/orders/${encodeURIComponent(id)}`).then(setO).catch(e => setErr(e.message)); }, [id]);
   usePulled(() => load());
   useEffect(() => { load(); }, [load]);
+  // "Check again": the server asks the payment provider where it may, at most every 10 seconds per order; until then the button rests.
+  const [rest, setRest] = useState(false); const here = useRef(id); here.current = id;
+  useEffect(() => { if (!rest) return; const t = setTimeout(() => setRest(false), 10_000); return () => clearTimeout(t); }, [rest]);
+  const check = () => { setRest(true); call<Order>('POST', `/me/orders/${encodeURIComponent(id)}/check`).then(r => { if (here.current === id) setO(r); }).catch(e => show(e?.message ?? 'Something went wrong', 'err')); };
   // While waiting: check again when the person returns from the checkout, and gently every few seconds (max ~2 min).
   useEffect(() => {
     if (o?.status !== 'pending') return;
@@ -85,7 +89,7 @@ export function PaymentResult({ route, navigation }: any) {
       </Card>
       <View style={{ gap: 8, marginTop: 4 }}>
         {o.canRetry ? <Btn title={busy ? 'Opening…' : 'Open payment again'} disabled={busy} onPress={retry} /> : null}
-        {o.status === 'pending' ? <Btn kind="ghost" title={$t("app.screens.Payments.check_again", "Check again")} onPress={load} /> : null}
+        {o.status === 'pending' ? <Btn kind="ghost" title={rest ? $t("app.screens.Payments.please_wait", "Please wait…") : $t("app.screens.Payments.check_again", "Check again")} disabled={rest} onPress={check} /> : null}
         {(o.status === 'failed' || o.status === 'expired') && o.restartRoute ? <Btn title={$t("app.screens.Payments.try_again", "Try again")} onPress={() => navigation.navigate(o.restartRoute, o.restartParams ?? undefined)} /> : null}
       </View>
       {o.receipt ? <Slide motionKey="both.receipt" from="top"><Card style={{ marginTop: 12 }}>
