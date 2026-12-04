@@ -248,7 +248,7 @@ def writers(mp):
            ("duets", lambda: RD.account_setting(RD.AllowIn(allow=True), me, db)), ("recall", lambda: SIG.clear_recently_viewed(me, db)),
            ("restrict", lambda: RT.flag(db, me, "spam", "x")), ("suspend", lambda: me.__setattr__("settings", {**me.settings, "suspendedAt": M.now_ms()})),
            ("delete", lambda: RT.request_delete(RT.DeleteIn(confirm="@u"), Req(), me, FakeDB())),
-           ("2fa setup", lambda: SEC.mfa_setup(me, db)), ("2fa on", lambda: (mp.setattr(SEC, "totp_match", lambda *a: 58_000_000), mp.setattr(SEC, "decrypt", lambda x: "S"), mp.setattr(SEC, "enforce", lambda *a, **k: None), mp.setattr("app.kvutil.kv_put", lambda *a, **k: None),
+           ("2fa setup", lambda: (mp.setattr("app.stepup.fresh", lambda *a: True), SEC.mfa_setup(u=me, db=db))), ("2fa on", lambda: (mp.setattr(SEC, "totp_match", lambda *a: 58_000_000), mp.setattr(SEC, "decrypt", lambda x: "S"), mp.setattr(SEC, "enforce", lambda *a, **k: None), mp.setattr("app.kvutil.kv_put", lambda *a, **k: None),
                               me.__setattr__("totp_secret", None), SEC.mfa_enable(SEC.CodeIn(code="123456"), Req(), me, db))),   # a used code is kept in its own row now, not in settings; switching on is what writes them
            ("search engines", lambda: PS.put_seo(PS.SeoIn(indexProfile=True), me, db)), ("hide ad", lambda: RA.hide_ad("c", me, db)), ("unhide ad", lambda: RA.unhide_ad("c", me, db)),
            ("ad prefs", lambda: RA.put_ad_prefs(RA.AdPrefsIn(personalized=False), me, db)), ("feed dial", lambda: S2.put_dial(S2.DialIn(friends=0.4, hype=1.0, boosts=False), me, db) if hasattr(S2, "put_dial") else None),
