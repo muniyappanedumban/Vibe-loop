@@ -14,7 +14,6 @@ from . import models as M
 from .security import current_user
 
 BASE["features"].setdefault("groupBots", False); META["groupBots"] = ("hush", "vibeloop9", "normal", [])
-BASE.setdefault("limits", {}).setdefault("botPerMinute", 20)
 router = APIRouter()
 NS, MAX_PER_OWNER, MAX_TEXT = "groupBot", 5, 4000
 
@@ -103,10 +102,9 @@ def bot_send(b: dict = Body(...), authorization: str = Header(""), db: Session =
     bid = parts[1]; c = db.get(M.Conv, str(b.get("convId") or "")[:40]); text = str(b.get("text") or "").strip()
     if not c or not c.group or bid not in ((((c.state or {}).get("_g") or {}).get("bots")) or []): raise HTTPException(403, "This bot isn't in that group")
     if not 0 < len(text) <= MAX_TEXT: raise HTTPException(400, f"Text is 1-{MAX_TEXT} characters")
-    from .config_resolver import resolve
+    from .user_app import limit
     from .ratelimit import limiter
-    try: per = max(1, min(600, int((resolve(db, None).get("limits") or {}).get("botPerMinute") or 20)))     # admin setting (Config layers)
-    except (TypeError, ValueError): per = 20
+    per = limit(db, "limits.botPerMinute", 20, 1, 600)      # admin setting (user_app SETTINGS)
     if (retry := limiter.hit(f"bot:{bid}", per, 60)): raise HTTPException(429, f"Too fast: try again in {retry} s")
     from .routes_groups import closed
     if closed(c): raise HTTPException(409, "This group is closed")
