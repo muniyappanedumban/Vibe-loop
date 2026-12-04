@@ -83,3 +83,26 @@ def test_broadcast_only_to_who_said_yes(client, admin, riya, monkeypatch):
     assert client.post("/me/broadcast-lists/offers/send", headers=riya, json={"text": "Last day"}).json()["sent"] == 0
     assert client.post("/me/broadcast-lists/offers/send", headers=riya, json={"text": "Again"}).status_code == 429                    # 2 a day
     assert client.get("/me/broadcast-lists", headers=u2).status_code == 403
+
+
+def test_catalogue_cart_and_order_in_chat(client, admin, riya, monkeypatch):
+    ads_on(client, admin); business(client, admin, riya)
+    client.put("/admin/money/settings", json={"store": True}, headers=admin)
+    shoe = {"title": "Kolhapuri chappal", "price": 89900, "kind": "physical", "stock": 2}
+    assert client.post("/store/products", headers=riya, json=shoe).status_code == 400                     # OFF: still no physical items
+    parts(monkeypatch, "bizCatalog")
+    pid = client.post("/store/products", headers=riya, json=shoe).json()["id"]
+    u1 = login(client, "u1@demo.vibeloop.app")
+    assert client.post("/store/products", headers=u1, json=shoe).status_code == 400                       # not a business
+    assert client.post("/store/orders", headers=u1, json={"productId": pid}).status_code == 409           # never paid online
+    assert [x["id"] for x in client.get("/businesses/usr_riya/catalogue", headers=u1).json()] == [pid]
+    assert client.put("/businesses/usr_riya/cart", headers=u1, json={"items": [{"productId": pid, "qty": 3}]}).status_code == 200
+    assert client.post("/businesses/usr_riya/cart/order", headers=u1).status_code == 409                  # only 2 left
+    c = client.put("/businesses/usr_riya/cart", headers=u1, json={"items": [{"productId": pid, "qty": 2}]}).json(); assert c["total"] == 179800
+    o = client.post("/businesses/usr_riya/cart/order", headers=u1).json(); assert o["total"] == 179800
+    assert client.get("/businesses/usr_riya/cart", headers=u1).json()["items"] == []
+    msgs = client.get(f"/conv/{o['convId']}/messages", headers=riya).json()
+    got = msgs["messages"] if isinstance(msgs, dict) else msgs
+    assert any((m.get("ref") or {}).get("order", {}).get("total") == 179800 for m in got)
+    assert client.post(f"/conv/{o['convId']}/catalogue-card", headers=riya, json={"productId": pid}).json()["ref"]["catalogue"]["id"] == pid
+    assert client.post(f"/conv/{o['convId']}/catalogue-card", headers=u1, json={"productId": pid}).status_code == 403

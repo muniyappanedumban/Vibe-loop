@@ -104,7 +104,7 @@ def meta_json(db: Session, m: M.ChatMsg, me: M.User) -> dict:
     """"Forwarded" and "edited n times" (P02/P18): no such fields while their switches are OFF."""
     from .realtime import feature
     x = m.meta or {}; n = x.get("fwd") or 0
-    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if feature(db, me, "forwardLabel") else {}), **({"editCount": len(x.get("hist") or [])} if feature(db, me, "editHistory") else {})}
+    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if feature(db, me, "forwardLabel") else {}), **({"editCount": len(x.get("hist") or [])} if feature(db, me, "editHistory") else {}), **({"automatic": True} if x.get("auto") else {})}      # R163: a business's away or greeting reply
 
 def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, drops: set | None = None) -> dict:
     rep = None

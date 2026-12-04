@@ -213,3 +213,73 @@ def cast(lid: str, b: CastIn, u: M.User = Depends(current_user), db: Session = D
         except HTTPException: db.rollback()      # their chat rules say no: skipped
     audit(db, u.handle, "biz.broadcast", f"{lid} to {len(sent)}"); db.commit()
     return {"sent": len(sent), "skipped": len(lst["members"]) - len(sent)}
+
+
+# ---------- catalogue, cart and order in a chat (row 5; R164 catalogue card). Nothing is paid here: payments in chat come last and stay OFF ----------
+BASE["features"].setdefault("bizCatalog", False); META["bizCatalog"] = ("chat", "vibeloop3", "normal", [])
+
+def _item(p: M.Product) -> dict:
+    return {"id": p.id, "title": p.title, "desc": p.desc, "price": p.price, "currency": "INR", "kind": p.kind, "picture": p.preview_url, "inStock": p.stock is None or p.stock > 0}
+
+def _shop(db: Session, u: M.User, biz: str) -> M.User:
+    from .v2common import blocked_between
+    if not _on(db, u, "bizCatalog"): raise HTTPException(404, "Not available")
+    b = db.get(M.User, biz)
+    if not b or b.suspended or not is_business(db, biz) or (u.id != biz and blocked_between(db, u.id, biz)): raise HTTPException(404, "Shop not found")
+    return b
+
+@router.get("/businesses/{biz}/catalogue")
+def catalogue(biz: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _shop(db, u, biz)
+    return [_item(p) for p in db.scalars(select(M.Product).where(M.Product.creator_id == biz, M.Product.active.is_(True)).order_by(M.Product.at.desc()).limit(200))]
+
+class Line(BaseModel): productId: str = Field(max_length=40); qty: int = Field(ge=1, le=99)
+class CartIn(BaseModel): items: list[Line] = Field(max_length=30)
+
+def _lines(db: Session, biz: str, items: list) -> tuple[list, int]:
+    out = []; total = 0
+    for x in items:
+        p = db.get(M.Product, x["productId"])
+        if not p or p.creator_id != biz or not p.active: continue      # gone from the shop since: left out
+        out.append({"productId": p.id, "title": p.title, "qty": x["qty"], "price": p.price, "inStock": p.stock is None or p.stock >= x["qty"]}); total += p.price * x["qty"]
+    return out, total
+
+@router.get("/businesses/{biz}/cart")
+def get_cart(biz: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _shop(db, u, biz); r = db.get(M.KV, ("bizcart", f"{u.id}:{biz}")); lines, total = _lines(db, biz, (r.value if r else None) or [])
+    return {"items": lines, "total": total, "currency": "INR", "note": "Prices include GST where the shop charges it. You pay the shop as you agree in the chat."}
+
+@router.put("/businesses/{biz}/cart")
+def put_cart(biz: str, b: CartIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .kvutil import kv_put
+    _shop(db, u, biz)
+    if biz == u.id: raise HTTPException(400, "That's your own shop")
+    for x in b.items:
+        p = db.get(M.Product, x.productId)
+        if not p or p.creator_id != biz or not p.active: raise HTTPException(404, "Item not found")
+    merged: dict[str, int] = {}
+    for x in b.items: merged[x.productId] = min(99, merged.get(x.productId, 0) + x.qty)
+    kv_put(db, "bizcart", f"{u.id}:{biz}", [{"productId": k, "qty": n} for k, n in merged.items()]); db.commit(); return get_cart(biz, u, db)
+
+@router.post("/businesses/{biz}/cart/order")
+def send_order(biz: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The cart goes to the shop as one message in the 1:1 chat; the shop answers there. Nothing is charged or held."""
+    from .kvutil import kv_lock
+    from .routes_chat import add_message, open_dm, publish_msg
+    shop = _shop(db, u, biz); r = kv_lock(db, "bizcart", f"{u.id}:{biz}", []); lines, total = _lines(db, biz, r.value or [])
+    if not lines: raise HTTPException(409, "Your cart is empty")
+    if not all(x["inStock"] for x in lines): raise HTTPException(409, "Something in your cart is sold out. Change the cart first")
+    c = open_dm(db, u, shop)
+    text = "Order: " + ", ".join(f"{x['qty']} × {x['title']}" for x in lines) + f". Total ₹{total / 100:,.2f}"
+    m = add_message(db, c, u, "text", text[:1000], ref={"order": {"items": lines, "total": total, "currency": "INR"}})
+    r.value = []; db.commit(); publish_msg(db, c, m); return {"convId": c.id, "messageId": m.id, "total": total}
+
+class CardIn(BaseModel): productId: str = Field(max_length=40)
+
+@router.post("/conv/{cid}/catalogue-card")
+def card(cid: str, b: CardIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R164: the shop puts one of its items in a chat as a card; the other person can add it to the cart."""
+    from .routes_chat import MsgIn, get_conv, send_into
+    _need(db, u, "bizCatalog"); c = get_conv(db, cid, u); p = db.get(M.Product, b.productId)
+    if not p or p.creator_id != u.id or not p.active: raise HTTPException(404, "Item not found")
+    return send_into(db, c, MsgIn(text=f"{p.title} · ₹{p.price / 100:,.2f}"), u, ref={"catalogue": _item(p) | {"shop": u.id}})
