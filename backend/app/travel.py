@@ -152,9 +152,9 @@ class MineIn(BaseModel): side: Side; key: str; on: bool
 @router.put("/travel/me")
 def set_mine(b: MineIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if b.key not in KEYS: raise HTTPException(422, "Unknown switch")
-    from .private_account import fresh
+    from .private_account import fresh_settings
     if b.on and closed_by(db, u, b.key, b.side) in ("admin", "age"): raise HTTPException(403, "This isn't available right now")
-    fresh(db, u); off = _off(u); name = f"{b.side}.{b.key}"
+    fresh_settings(db, u); off = _off(u)   # the settings are read anew under the row lock: a change made meanwhile is kept; name = f"{b.side}.{b.key}"
     off = off - {name} if b.on else off | {name}
     u.settings = {**(u.settings or {}), "travel": {"off": sorted(off)}}; db.commit()
     return _mine(db, u)
