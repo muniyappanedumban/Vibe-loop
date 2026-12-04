@@ -428,7 +428,7 @@ def company_page(oid: str, u: M.User = Depends(current_user), db: Session = Depe
     """A verified organisation's public page: name, verified legal identity, departments, open jobs. Unverified → 404."""
     from .business_site import one
     from .routes_org import _org
-    from . import business_page as BP
+    from . import business_page as BP, models_ads as A
     oid = BP.resolve(db, oid, u); adv = db.get(A.Advertiser, oid); page = BP.visible(db, adv, u)
     try: adv = one(db, u, oid)
     except HTTPException:
