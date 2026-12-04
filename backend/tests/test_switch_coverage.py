@@ -18,3 +18,11 @@ def test_the_admin_api_lists_them(client, admin):
     from app.config_resolver import BASE
     keys = {r["key"] for r in client.get("/admin/features/registry", headers=admin).json()}
     assert set(BASE["features"]) <= keys
+
+
+def test_switches_exist_before_their_module_is_first_used():
+    """Two were declared only when somebody joined a group or uploaded a file: until then the admin got "Unknown feature"."""
+    import subprocess, sys
+    r = subprocess.run([sys.executable, "-c", "import app.main; from app.config_resolver import BASE; print([k for k in ('joinAlerts', 'nearCopies', 'vibeSafe') if BASE['features'].get(k) is not False])"],
+                       capture_output=True, text=True, timeout=240)
+    assert r.stdout.strip().endswith("[]"), r.stdout + r.stderr[-800:]

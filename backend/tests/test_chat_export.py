@@ -48,6 +48,6 @@ def test_request_must_be_accepted_and_rate_limit(client, on):
     cid = dm(client, a, "usr_cx_g").json()["id"]; send(client, a, cid)
     assert client.get(f"/conv/{cid}/export.pdf", headers=b).status_code == 409          # pending request
     client.patch(f"/conv/{cid}", headers=b, json={"accept": True})
-    # the bucket counts every attempt (3 per hour), the refused one above included: two more exports, then 429
-    codes = [client.get(f"/conv/{cid}/export.pdf", headers=b).status_code for _ in range(3)]
-    assert codes == [200, 200, 429]
+    # the bucket counts exports that were allowed (3 per hour); the refused one above costs nothing
+    codes = [client.get(f"/conv/{cid}/export.pdf", headers=b).status_code for _ in range(4)]
+    assert codes == [200, 200, 200, 429]

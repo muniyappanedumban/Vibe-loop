@@ -13,6 +13,7 @@ x-api-env: &api-env
   ENV: prod
   DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@pgbouncer:5432/${POSTGRES_DB}
   DATABASE_READ_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@pgbouncer-ro:5432/${POSTGRES_DB}
+  DATABASE_DIRECT_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db-primary:5432/${POSTGRES_DB}   # the locks of the background jobs: through PgBouncer a job would run twice or never
   PGBOUNCER: "1"
   POOL_SIZE: ${POOL_SIZE:-5}
   MAX_OVERFLOW: ${MAX_OVERFLOW:-5}

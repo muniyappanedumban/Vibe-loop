@@ -89,3 +89,11 @@ def test_a_phone_that_fetches_the_chat_meanwhile_does_not_stop_the_message(clien
         phone.add(M.MessageReceipt(message_id=mid, user_id="u2", delivered_at=1)); phone.flush()      # u2's phone, not committed yet
         t = threading.Thread(target=say); t.start(); t.join(2); phone.commit()
     t.join(20); assert not bad and set(sent) == {"u1", "u2"}
+
+
+def test_after_a_lost_subscription_this_process_s_phones_connect_again(monkeypatch):
+    hub = RT.Hub(); closed = []; monkeypatch.setattr(RT, "_close", lambda c, code: closed.append((c, code))); monkeypatch.setattr(hub, "_to", lambda uids: sorted(uids))
+    hub.conns = {"u1": set(), "u2": set()}; heard = []; monkeypatch.setattr(hub, "heard", lambda d: heard.append(d["n"] / d["n"]))
+    said = [{"type": "subscribe"}, {"type": "message", "data": '{"n": 0}'}, {"type": "message", "data": '{"n": 2}'}]
+    hub.follow(said, False); assert closed == [] and heard == [1]      # the first time nothing was missed; one broken event doesn't end it
+    hub.follow(said, True); assert closed == [("u1", RT.TRY_LATER), ("u2", RT.TRY_LATER)]

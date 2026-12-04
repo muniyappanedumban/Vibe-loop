@@ -6,7 +6,7 @@ from tests.test_r112_on_set import ON as R112
 
 RELEASED_ON = set("""
     addonsHub appLinks audioPosts blinkChains blinkStickers blog broadcastChannels calls callsV2 canvasPosts catalog chatCopy chatLock chatMedia
-    chatPrivacyMode collabRequests commentsV2 copyrightFlow createHub darkroom demoMode discover draftBridge drafts dswitch e2ee earn echoes emojiSuggest
+    chatPrivacyMode collabRequests commentsV2 copyrightFlow createHub darkroom discover draftBridge drafts dswitch e2ee earn echoes emojiSuggest
     fadeChat feedDial feedPrefs focusSwitch followRequests glowComments glowLikes glowShares groupCalls groupInvites hiddenVault highlights hoodWatch
     hopBack hushSettings insights keepers levelUp lifeReel live liveCamera loops memeMaker moodCircle moodMedia moodRing news notInterested noticeGrouping
     onboardingV2 outbox paidLoops payouts personas phrasebook places polls post2chat postArchive posterMaker productReviews promos push quickPolish
@@ -46,3 +46,6 @@ def test_released_motions_stay_on():
 def test_decided_otherwise():
     assert CR.BASE["languages"]["available"] == ["en"]               # owner R100
     assert CR.BASE["features"]["membersPosts"] is False              # payments are closed in the first release
+    # R151 (owner, 3 Dec): no demo or made-up data in the app. Released apps up to android-prod-2026120202 still read
+    # demoMode (test_dead_switches OLD_APPS), so the key stays and answers OFF; it was ON in the released app.
+    assert "demoMode" in CR.BASE["features"] and CR.BASE["features"]["demoMode"] is False

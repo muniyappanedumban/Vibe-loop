@@ -13,7 +13,7 @@ from .loop_chat import LoopRecord
 from .loop_modules import MODULES, POST_MODULES, SESSION_MODULES
 from .loop_posts import LoopPost, LoopReply, tell as tell_post
 from .loop_queue import LoopQueue, LoopTicket
-from .loop_sessions import LoopSession, LoopSessionPerson, adult, done, tell as tell_session
+from .loop_sessions import LoopSession, LoopSessionPerson, adult, commit_then_tell, tell as tell_session
 from .ratelimit import write_limit
 from .perms import perm
 from .security import current_user
@@ -65,7 +65,7 @@ def tidy(db: Session) -> int:
             if sent >= PER_RUN: return sent      # the rest next time
             x = db.scalar(select(model).where(model.id == i, model.alerted == False, model.status == "open").with_for_update(skip_locked=True))      # noqa: E712
             if not x: continue
-            x.alerted = True; sent += _tell(db, x, x.host_id if model is LoopSession else x.owner_id, tell); done(db)
+            x.alerted = True; sent += _tell(db, x, x.host_id if model is LoopSession else x.owner_id, tell); commit_then_tell(db)
     return sent
 
 def _tell(db: Session, x, owner: str, tell) -> int:

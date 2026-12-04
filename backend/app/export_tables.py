@@ -155,7 +155,7 @@ OWN = {t: cols.split() for t, cols in {
     "live_events": "id author_id title at hue status started_at ended_at peak_viewers",
     "loops": "id owner_id title template size_limit min_score window_hours status opened_at silent paid_only fail_reason demo",
     "meeting_participants": "meeting_id user_id role response proposed_at recording_consent attended joined_at",   # HGV2-21
-    "meetings": "id code host_id org_id kind title agenda starts_at duration_min mode place application_id status recording minutes reminded pruned at updated_at",
+    "meetings": "id code host_id org_id kind title agenda starts_at duration_min mode place status recording minutes at updated_at",
     "message_receipts": "message_id user_id delivered_at read_at",
     "notices": "id user_id kind route read at module",
     "orbit_positions": "owner_id lat lng at",

@@ -12,6 +12,7 @@ A restore to a point in time (RDS) loses minutes; a nightly dump loses up to a d
 import argparse, json, logging, os, re, secrets, threading
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
+from fastapi import HTTPException
 from . import models as M
 from .db import SessionLocal
 from .kvutil import kv_lock, kv_put
@@ -160,8 +161,13 @@ def _settle(db: Session, v: dict, check: bool) -> dict:
     for what, ids in todo.items():
         for uid in ids:
             try:
-                u = db.get(M.User, uid, with_for_update=True, populate_existing=True); s = dict((u.settings if u else None) or {})
-                if not u or s.get("deletedAt"): db.rollback(); continue
+                u = db.get(M.User, uid)
+                if not u or (u.settings or {}).get("deletedAt"): db.rollback(); continue
+                from .private_account import fresh_settings
+                try: fresh_settings(db, u, staff=True, whole=True)   # the row locked and the settings read anew: the settings_lock rule
+                except HTTPException: db.rollback(); continue        # erased meanwhile: nothing left to settle
+                s = dict(u.settings or {})
+                if s.get("deletedAt"): db.rollback(); continue
                 if what == "erase" and not held():
                     if not check:
                         from .routes_trust import purge_user

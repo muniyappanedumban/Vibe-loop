@@ -26,7 +26,9 @@ def test_odd_state():
 def test_it_is_in_the_json():
     c = M.Conv(id="cv_r", title="Plans", group=True, members=["u1"], state={"u1": {}, "_g": {"parent": "cv_g"}})
     pre = {"users": {}, "last": {}, "unread": {}, "keys": set(), "seals": {}, "parents": {"cv_g"}}
-    assert conv_json(None, c, ME, pre)["parent"] == "cv_g" and conv_json(None, c, ME, {**pre, "parents": set()})["parent"] is None
+    from app.db import SessionLocal
+    with SessionLocal() as db:      # the chat-privacy line asks the switches once per request: a real session
+        assert conv_json(db, c, ME, pre)["parent"] == "cv_g" and conv_json(db, c, ME, {**pre, "parents": set()})["parent"] is None
 
 
 def test_a_hidden_groups_room_is_never_named():

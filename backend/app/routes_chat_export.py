@@ -6,7 +6,7 @@ sent, not faded/expired). End-to-end encrypted messages are NOT readable by the 
 FONTS (R21-font, owner OK 1 Dec): Noto Sans + Tamil/Devanagari/Telugu (OFL) in app/assets/fonts via app/pdf_fonts.py.
 Glyphs render; full shaping of conjuncts needs the free `uharfbuzz` package (reportlab uses it when installed) — not added yet.
 Limits: 5000 newest messages; 3 exports per person per hour; audited (who, which chat, how many)."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -45,9 +45,10 @@ def rows_for(db: Session, c: M.Conv, u: M.User) -> list[list[str]]:
     return out
 
 @router.get("/conv/{cid}/export.pdf")
-def export_pdf(cid: str, u: M.User = Depends(write_limit("chat_export")), db: Session = Depends(get_db)):
+def export_pdf(cid: str, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); reading(db, u, c); _on(db, u)    # members only (404 otherwise)
     if my_state(c, u.id).get("request"): raise HTTPException(409, "Accept the message request first")
+    write_limit("chat_export")(req, u, db)      # counted (and asked of under-18s) only once it is allowed: a locked or switched-off try costs no export
     rows = rows_for(db, c, u)
     from .lead_billing import export_bytes
     title = f"Hush chat — {c.title or 'conversation'} — exported for you ({len(rows)} messages, times in IST)"

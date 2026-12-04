@@ -18,7 +18,7 @@ from . import models as M
 from .db import Base, get_db
 from .feature_center import PLATFORM_OK, limit, may
 from .loop_modules import GLOW_ONLY, KINDS, MODULES, POST_MODULES, POST_TYPES, QUOTES, TALKS, VOTES
-from .loop_sessions import StaffIn, adult, done, hidden_from
+from .loop_sessions import StaffIn, adult, commit_then_tell, hidden_from
 from .ratelimit import write_limit
 from .perms import perm
 from .security import audit, current_user
@@ -173,7 +173,7 @@ def create(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = De
                  status="review" if b.side == "glow" and not on("noReview") else "open", expires_at=M.now_ms() + setting(db, f"addons.glow.{b.module}PostDays", u) * DAY)
     db.add(p); db.flush()
     for i in guests: db.add(LoopReply(post_id=p.id, user_id=i, status="shared")); tell(db, p, i, f"{u.name} shared something with you", by=u.id)
-    audit(db, u.handle, "loop_post.create", f"{p.id} {p.module}.{p.side}"); done(db); return show(db, p, u)
+    audit(db, u.handle, "loop_post.create", f"{p.id} {p.module}.{p.side}"); commit_then_tell(db); return show(db, p, u)
 
 @router.get("/loop-posts")
 def listing(module: str = Query(max_length=20), side: str = Query(pattern="^(hush|glow)$"), view: str = Query("open", pattern="^(open|mine)$"), type: str | None = Query(None, max_length=8),
@@ -223,7 +223,7 @@ def reply(pid: str, b: ReplyIn, u: M.User = Depends(write_limit("comment")), db:
     else: db.add(LoopReply(post_id=pid, user_id=u.id, status="sent", text=b.text if vote else b.text.strip(), amount=b.amount))
     db.flush()
     if not vote: tell(db, p, p.owner_id, f"{u.name} replied to your post", by=u.id)
-    done(db); return show(db, p, u)
+    commit_then_tell(db); return show(db, p, u)
 
 @router.delete("/loop-posts/{pid}/reply")
 def take_back(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -231,7 +231,7 @@ def take_back(pid: str, u: M.User = Depends(current_user), db: Session = Depends
     p = db.get(LoopPost, pid, with_for_update=True); r = db.get(LoopReply, (pid, u.id), populate_existing=True) if p else None
     if not r or p.status in ("done", "closed"): raise HTTPException(404, "Not found")
     if r.status == "chosen": p.status, p.chosen_id = "open", None; tell(db, p, p.owner_id, "The person you chose can't do it", by=u.id)
-    db.delete(r); done(db); return {"ok": True}
+    db.delete(r); commit_then_tell(db); return {"ok": True}
 
 class CommentIn(BaseModel): text: str = Field(min_length=1, max_length=300)
 
@@ -257,7 +257,7 @@ def comment(pid: str, b: CommentIn, u: M.User = Depends(write_limit("comment")),
     if p.status != "open" or p.expires_at <= M.now_ms(): raise HTTPException(409, "This poll has ended")
     db.add(LoopComment(post_id=pid, user_id=u.id, text=b.text.strip()))
     if p.owner_id != u.id: tell(db, p, p.owner_id, f"{u.name} commented on your poll", by=u.id)
-    done(db); return comments(pid, u, db)
+    commit_then_tell(db); return comments(pid, u, db)
 
 @router.delete("/loop-posts/comments/{cid}")
 def comment_delete(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -278,20 +278,20 @@ def choose(pid: str, b: ChooseIn, u: M.User = Depends(current_user), db: Session
     if not allowed(db, t, p.module, p.side): raise HTTPException(409, "This person can't take part any more")
     c = open_dm(db, u, t, p.side)      # they talk where everybody talks; if they can't, nobody is chosen
     r.status, p.status, p.chosen_id = "chosen", "agreed", t.id
-    tell(db, p, t.id, f"{u.name} chose you", by=u.id); audit(db, u.handle, "loop_post.choose", p.id); done(db); return show(db, p, u) | {"convId": c.id}
+    tell(db, p, t.id, f"{u.name} chose you", by=u.id); audit(db, u.handle, "loop_post.choose", p.id); commit_then_tell(db); return show(db, p, u) | {"convId": c.id}
 
 @router.post("/loop-posts/{pid}/reopen")
 def reopen(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = own(db, u, pid)
     if p.status != "agreed": raise HTTPException(409, "Nobody is chosen")
     if (r := db.get(LoopReply, (pid, p.chosen_id or ""))): r.status = "passed"; r.confirmed = False; tell(db, p, r.user_id, "The owner is looking for somebody else", by=u.id)
-    p.status, p.chosen_id = "open", None; done(db); return show(db, p, u)
+    p.status, p.chosen_id = "open", None; commit_then_tell(db); return show(db, p, u)
 
 @router.post("/loop-posts/{pid}/confirm")
 def confirm(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p, r = get(db, u, pid, lock=True)
     if not r or r.status != "chosen" or p.status != "agreed": raise HTTPException(409, "There is nothing to confirm")
-    r.confirmed = True; tell(db, p, p.owner_id, f"{u.name} says it's done", by=u.id); done(db); return show(db, p, u)
+    r.confirmed = True; tell(db, p, p.owner_id, f"{u.name} says it's done", by=u.id); commit_then_tell(db); return show(db, p, u)
 
 @router.post("/loop-posts/{pid}/complete")
 def complete(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -299,13 +299,13 @@ def complete(pid: str, u: M.User = Depends(current_user), db: Session = Depends(
     if p.status != "agreed": raise HTTPException(409, "Choose somebody first")
     p.status = "done"
     if p.chosen_id: tell(db, p, p.chosen_id, "Marked as done", by=u.id)
-    audit(db, u.handle, "loop_post.complete", p.id); done(db); return show(db, p, u)
+    audit(db, u.handle, "loop_post.complete", p.id); commit_then_tell(db); return show(db, p, u)
 
 @router.post("/loop-posts/{pid}/close")
 def close(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = own(db, u, pid, gate=False)
     if p.status not in ACTIVE: raise HTTPException(409, "Already closed")
-    end(db, p, "closed", "A post you replied to was closed"); done(db); return show(db, p, u)
+    end(db, p, "closed", "A post you replied to was closed"); commit_then_tell(db); return show(db, p, u)
 
 
 # ---------------------------------------------------------------- staff, the clock, reports
@@ -326,7 +326,7 @@ def staff_act(pid: str, b: StaffIn, a: M.User = Depends(STAFF), db: Session = De
     if b.action == "approve": p.status = "open"; tell(db, p, p.owner_id, "Your post is published")
     elif b.action == "refuse": p.status = "closed"; tell(db, p, p.owner_id, "Your post wasn't approved", b.reason)
     else: stop(db, p)
-    audit(db, a.handle, f"loop_post.{b.action}", f"{pid} {before} → {p.status} ({b.reason})"[:300]); done(db); return {"id": pid, "status": p.status}
+    audit(db, a.handle, f"loop_post.{b.action}", f"{pid} {before} → {p.status} ({b.reason})"[:300]); commit_then_tell(db); return {"id": pid, "status": p.status}
 
 def stop(db: Session, p: LoopPost):
     end(db, p, "closed", "A post was removed by VibeLoop staff"); tell(db, p, p.owner_id, "Your post was removed by VibeLoop staff")
@@ -334,7 +334,7 @@ def stop(db: Session, p: LoopPost):
 def tidy(db: Session) -> int:
     rows = list(db.scalars(select(LoopPost).where(LoopPost.status.in_(("review", "open")), LoopPost.expires_at < M.now_ms()).limit(500).with_for_update(skip_locked=True)))
     for p in rows: p.status = "closed"; tell(db, p, p.owner_id, "Your post has ended")
-    done(db); return len(rows)
+    commit_then_tell(db); return len(rows)
 
 def _report_target():
     from .routes_speakup import register_target
@@ -342,7 +342,7 @@ def _report_target():
     def visible(db, u, i): p = db.get(LoopPost, i); return bool(p and (p.owner_id == u.id or db.get(LoopReply, (i, u.id)) or (p.side == "glow" and p.status != "review")))
     def remove(db, i):
         p = db.get(LoopPost, i, with_for_update=True)
-        if p and p.status in ACTIVE: stop(db, p); done(db)
+        if p and p.status in ACTIVE: stop(db, p); commit_then_tell(db)
         return f"removed post:{i}" if p else None
     register_target("loop_post", others_only=True, info=info, visible=visible, remove=remove)
     def reply(db, i): pid, _, uid = i.partition(":"); return db.get(LoopReply, (pid, uid))

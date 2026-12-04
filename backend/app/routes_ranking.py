@@ -180,7 +180,7 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     p = viewable_post(db, pid, u); cfg = RK.get_config(db); ctx = RK.user_context(db, u); RK.attach_states(db, [p], ctx)
     f = RK.features(p, ctx, RK.engagement_counts(db, [p.id]), RK.completion_rates(db, [p.id]), M.now_ms(), cfg)
     w = dict(cfg["weights"]); w["relationship"] *= 2 * ctx["friendsDial"]; w["engagement"] *= 0.5 + ctx["hypeDial"]  # same as RK.score
-    contrib = {k: w[k] * f[k] for k in w if k != "skip"}
+    contrib = {k: w[k] * f.get(k, 0.0) for k in w if k != "skip"}
     age_h = max(0.0, (M.now_ms() - p.at) / 3_600_000)
     text = {
         "relationship": "You're close friends" if f["relationship"] >= 1.5 else ("You're friends" if p.author_id in ctx["friends"] else "You follow this person"),
@@ -191,9 +191,10 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
         "completion": "Most people watch it to the end",
         "search": "It matches something you searched for recently",
         "location": "It's from your state (you turned on location discovery)",
+        "language": "It's in a language you chose for your feed",
     }
-    floor = {"location": 0.1, "relationship": 0.01, "interaction": 0.3, "category": 0.3, "engagement": 0.3, "recency": 0.25, "completion": 0.5, "search": 0.5}
-    shown = [k for k in sorted(contrib, key=lambda k: -contrib[k]) if f[k] >= floor[k] and contrib[k] > 0][:4]
+    floor = {"language": 0.5, "location": 0.1, "relationship": 0.01, "interaction": 0.3, "category": 0.3, "engagement": 0.3, "recency": 0.25, "completion": 0.5, "search": 0.5}
+    shown = [k for k in sorted(contrib, key=lambda k: -contrib[k]) if k in text and f.get(k, 0) >= floor.get(k, 1) and contrib[k] > 0][:4]
     details = [{"code": k, "text": text[k]} for k in shown]
     fd, hd = ctx["friendsDial"], ctx["hypeDial"]
     dial = {"friends": fd, "hype": hd, "text": ("Your Feed Dial favours people you know" if fd >= 0.7 else "Your Feed Dial favours discovery" if fd <= 0.3 else "Your Feed Dial is balanced")

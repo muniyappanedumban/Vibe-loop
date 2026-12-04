@@ -115,6 +115,7 @@ import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { SectionsPage } from './pages/Sections';
 import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
+import { PinningPage } from './pages/Pinning';
 import { MomentsSettingsPage } from './pages/MomentsSettings';
 import { OnboardingArtPage } from './pages/OnboardingArt';
 import { GifReviewPage } from './pages/GifReview';
@@ -141,6 +142,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['health', 'Vitals'],
   ['costs', 'What VibeLoop costs'],
   ['flags', 'Switchboard'],
+  ['pinning', 'Certificate pinning'],
   ['audit', 'Paper Trail'],
   ['privacy', 'Privacy Desk'],
   ['retention', 'Retention'],
@@ -313,6 +315,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   monetization: 'finance.read',
   sparkboost: 'marketing.read',
   flags: 'config.read',
+  pinning: 'security.read',
   gamesdesk: 'config.read',
   smartfilters: 'config.read',
   switchdesk: 'config.read',
@@ -2972,6 +2975,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   feedsearch: FeedSearch,
   finance: FinancePage,
   flags: Flags,
+  pinning: PinningPage,
   geo: GeoIndia,
   grievance: GrievanceDesk,
   helpcentre: HelpCentre,

@@ -37,7 +37,7 @@ def recording(db: Session):
             if old is None: continue
             if gone: seen.append({"t": t.name, "row": dict(old)}); _kids(conn, t, old, seen)
             else:
-                new = {c.name: getattr(o, m.get_property_by_column(c).key) for c in t.c if c in m.columns}
+                new = {c.name: getattr(o, m.get_property_by_column(c).key) for c in t.c if m.columns.contains_column(c)}
                 if (ch := {k: [old[k], v] for k, v in new.items() if old[k] != v}): seen.append({"t": t.name, "pk": pk, "set": ch})
     event.listen(db, "before_flush", look)
     try: yield seen; db.flush()

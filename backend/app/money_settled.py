@@ -29,7 +29,7 @@ def unsettled(db: Session, uid: str) -> list[str]:
         orders = {str(v["orderId"]) for v in ds.values() if isinstance(v, dict) and v.get("orderId")}
         of = set(db.scalars(select(O.id).where(mine, O.id.in_(orders)))) if orders else set()
         out += [f"dispute:{k}" for k, v in sorted(ds.items()) if isinstance(v, dict) and str(v.get("orderId")) in of]   # unmatched ones belong to nobody yet
-        ahead = {s["orderId"]: s["id"] for s in getattr(db.get(M.KV, ("creator", f"slots:{uid}"), populate_existing=True), "value", None) or [] if s.get("orderId") and s["startAt"] > M.now_ms()}      # as the coach: held, or cancelled and paid back
+        ahead = {s["orderId"]: s["id"] for s in getattr(db.get(M.KV, ("creator", "slots:" + uid), populate_existing=True), "value", None) or [] if s.get("orderId") and s["startAt"] > M.now_ms()}      # as the coach: held, or cancelled and paid back
         out += [f"session:{ahead[i]}" for i in db.scalars(select(O.id).where(O.id.in_(ahead), O.status == "paid").order_by(O.id))] if ahead else []
     return out
 
