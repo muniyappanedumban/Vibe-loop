@@ -1,4 +1,5 @@
 import { useMyBusiness } from '../../screens/BusinessPage';
+import { Mo } from '../../lib/motionKit';
 import { maySignOut } from '../../lib/maySignOut';
 import { dropPhoneKey } from '../../lib/phoneKeys';
 import { t as $t } from '../../lib/config';
@@ -35,7 +36,6 @@ import { savePrivate } from '../../lib/privateAccount';
 import { privateDeps } from '../../lib/privateDeps';
 import { SignInNeeded } from './Chats';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Mo } from '../../lib/motionKit';
 
 export function ChatMe({ navigation }: any) {
   const maxAcc = useLimit('maxAccounts', MAX_ACCOUNTS);   // R96: the admin key, not a fixed 5
@@ -208,11 +208,11 @@ export function Accounts({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.Me.your_accounts", "Your accounts")} sub={`${sess.accounts.length} of ${maxAcc} on this device`} />
-      {sess.accounts.map(a => (
+      <Mo motionKey="both.r72_shared_add_account_slot" trigger={sess.accounts.length}>{sess.accounts.map(a => (
         <CCard key={a.id} style={{ marginBottom: S.sm }}>
           <CRow title={a.name} sub={a.handle} right={a.id === sess.activeId ? <ChatIcon name="check" size={22} color={CC.teal} /> : <CBtn small title={$t("app.chat.screens.Me.switch", "Switch")} onPress={() => switchAccount(a.id).then(() => { chat.reset(); loadConfig(); navigation.reset({ index: 0, routes: [{ name: sess.module === 'chat' ? 'ChatMain' : 'Main' }] }); }).catch(e => show(e.message, true))} />} />
           {a.id !== sess.activeId ? <CBtn small kind="ghost" title={$t("app.chat.screens.Me.remove_from_this_device", "Remove from this device")} onPress={() => maySignOut(a.id).then(ok => { if (ok) return forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show('Removed')); })} /> : null}
-        </CCard>))}
+        </CCard>))}</Mo>
       {!sess.accounts.length ? <Text style={ct.small}>{$t("app.chat.screens.Me.no_signed_in_accounts", "No signed-in accounts.")}</Text> : null}
       <BusinessRow navigation={navigation} />
       <CBtn icon="plus" title={sess.accounts.length >= maxAcc ? 'Limit reached — remove one to add' : 'Add account'} disabled={sess.accounts.length >= maxAcc} onPress={() => navigation.navigate('SignIn', { add: true })} style={{ marginTop: S.sm }} />

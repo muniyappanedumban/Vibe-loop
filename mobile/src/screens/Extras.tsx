@@ -1,3 +1,5 @@
+import { Mo } from '../lib/motionKit';
+import { useSwitch } from '../lib/config';
 import { CommentRules } from '../components/PersonRules';
 import { maySignOut } from '../lib/maySignOut';
 import { useGet } from '../lib/useGet';
@@ -55,7 +57,6 @@ import { signOut, refresh } from '../lib/sync';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AssessmentsRow } from './Assessments';
-import { Mo } from '../lib/motionKit';
 import { TrustScoreCard } from '../components/OwnScores';
 
 export function Emoji({ route }: any) {
@@ -100,12 +101,17 @@ export function Growth() {
   const { d: year, err, load } = useGet<YearTotals>(live ? '/me/creator/analytics?days=365' : null);
   const { d: best } = useGet<{ slots: { day: string; hour: number; drops: number }[]; caveat?: string }>(live ? '/me/best-times' : null);   // 404 while features.creatorTools is off
   const placesOn = useConfig(x => x.cfg.features.creatorAnalytics === true) && live; const places = useGet<{ states: { state: string; people: number }[] }>(placesOn ? '/me/audience/places' : null);
+  const streakOn = useSwitch('growthStreak');   // R72 slice 3: days in a row with a Drop (OFF = as before)
+  const streak = streakOn ? postingStreak(st.posts.filter(p => p.mine && !(p as any).scheduled).map(p => p.at)) : 0;
   const d = live ? year : ownTotals(st.posts.filter(p => p.mine));
   if (!d) return <Screen><Header title={$t("app.screens.Extras.pulse_board", "Pulse Board")} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   const { views, reactions, shares, posts, engagementRate: rate } = d.totals;
   return (
     <Screen onRefresh={live ? load : undefined}>
       <Header title={$t("app.screens.Extras.pulse_board", "Pulse Board")} sub={posts ? $t("app.screens.Extras.your_posts_year", "Your posts in the last year") : $t("app.screens.Extras.no_posts_year", "No posts in the last year")} />
+      {streakOn ? <Mo motionKey="both.r72_shared_growth_streak_bar" style={{ marginBottom: 10 }}><Card>
+        <Text style={T.h3}>{streak === 1 ? $t("app.screens.Extras.streak_one", "1 day in a row with a Drop") : $t("app.screens.Extras.streak_n", "{n} days in a row with a Drop").replace('{n}', String(streak))}</Text>
+        <Bar pct={Math.min(100, (streak / 7) * 100)} /><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Extras.streak_how", "Counted from the Drops on this phone. A week is a full bar.")}</Text></Card></Mo> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
         {[['eye', 'Views', compact(views)], ['heart', 'Reactions', compact(reactions)], ['send', 'Shares', compact(shares)], ['users', 'Circle', String(st.following.length)]].map(([i, l, v]) => (
           <Card key={l} style={{ width: '48%' }}><Icon name={i as any} color={C.violet} /><Text style={[T.h1, { marginTop: 8 }]}>{v}</Text><Text style={T.small}>{l}</Text></Card>))}
@@ -444,3 +450,12 @@ const s = StyleSheet.create({
   trustHero: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 26, padding: 18 },
   learnHero: { borderRadius: 26, padding: 20, marginBottom: S.lg },
 });
+
+/** Days in a row, ending today or yesterday (India time on the phone), with at least one Drop. */
+export function postingStreak(ats: number[]): number {
+  const day = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`; };
+  const have = new Set(ats.map(day)); let n = 0; let t = Date.now();
+  if (!have.has(day(t))) t -= 86400000;
+  while (have.has(day(t))) { n++; t -= 86400000; }
+  return n;
+}

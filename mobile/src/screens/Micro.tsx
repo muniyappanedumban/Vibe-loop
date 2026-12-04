@@ -89,6 +89,7 @@ export function Comments({ route, navigation }: any) {
   };
   const act = (fn: () => Promise<any>) => fn().then(() => load()).catch(e => show(e.message, 'err'));
   const roots = items.filter(c => !c.replyTo || !items.some(x => x.id === c.replyTo));
+  const newestId = roots.reduce<Cm | null>((a, c) => (!a || (c as any).at > (a as any).at ? c : a), null)?.id;   // R72: only the newest comment slots in
   const repliesOf = (id: string) => items.filter(c => c.replyTo === id);
   const byId = (id?: string | null) => items.find(x => x.id === id);
   // Threads nest three levels deep; deeper replies line up under the third level with a "replying to" label.
@@ -96,7 +97,7 @@ export function Comments({ route, navigation }: any) {
   const tree = (c: Cm, depth: number): React.ReactNode => { const rs = repliesOf(c.id); const folded = foldOn && threadFolded(rs.length, !!openT[c.id]);
     return <View key={c.id} style={{ marginLeft: depth === 0 ? 0 : 22 }}>{one(c, depth > 0)}
       {folded ? <Pressable onPress={() => setOpenT(o => ({ ...o, [c.id]: true }))} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', marginLeft: 22 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{(n => n === 1 ? $t("app.screens.Micro.view_1_reply", "View 1 reply") : $t("app.screens.Micro.view_n_replies", "View {n} replies").replace('{n}', String(n)))(countReplies(items, c.id))}</Text></Pressable>
-        : <>{rs.map(r => tree(r, Math.min(depth + 1, 2)))}{foldOn && rs.length ? <Pressable onPress={() => setOpenT(o => ({ ...o, [c.id]: false }))} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', marginLeft: 22 }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.Micro.hide_replies", "Hide replies")}</Text></Pressable> : null}</>}</View>; };
+        : <Mo motionKey="glow.r72_glow_feed_thread_expand_line" trigger={!!openT[c.id]}>{rs.map(r => tree(r, Math.min(depth + 1, 2)))}{foldOn && rs.length ? <Pressable onPress={() => setOpenT(o => ({ ...o, [c.id]: false }))} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', marginLeft: 22 }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.Micro.hide_replies", "Hide replies")}</Text></Pressable> : null}</Mo>}</View>; };
   const one = (c: Cm, child = false) => { const u = c.user ?? (typeof c.by === 'string' ? creator(c.by) : c.by); const stk = parseSticker(c.text); return (
     <View key={c.id} style={{ flexDirection: 'row', gap: 10, marginBottom: 14, ...(c.id === about ? { backgroundColor: C.violetSoft, borderRadius: 14, padding: 8 } : {}) }}>
       <Avatar name={u?.name ?? '?'} hue={u?.hue ?? 200} size={child ? 28 : 34} uri={u?.avatar} />
@@ -124,7 +125,7 @@ export function Comments({ route, navigation }: any) {
       <Header title={$t("app.screens.Micro.comments", "Comments")} sub={$t("app.screens.Micro.be_kind_comment_guard_is_on", "Be kind — Comment Guard is on")} />
       <EchoPanel postId={pid} isAuthor={isAuthor} show={show} />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{([['top', 'Top'], ['new', 'Newest'], ['old', 'Oldest']] as const).map(([k, l]) => <Chip key={k} label={l} active={sort === k} onPress={() => { setSort(k); reload(k); }} />)}</View>
-      {roots.map(c => tree(c, 0))}
+      {roots.map(c => c.id === newestId ? <Mo key="newest-slot" motionKey="glow.r72_glow_feed_comment_posted_slot" trigger={newestId}>{tree(c, 0)}</Mo> : tree(c, 0))}
       {cursor ? <Btn small kind="ghost" title={$t("app.screens.Micro.load_more", "Load more")} onPress={() => load(true)} /> : null}
       {waiting ? <Row icon="chat" title={$t("app.screens.Micro.to_review", "Comments to review")} sub={String(waiting)} onPress={() => navigation.navigate('HeldComments')} /> : null}
       {!items.length || phase !== 'ok' ? <LoadState offline={phase === 'offline'} loading={phase === 'loading' && !items.length} err={phase === 'err' ? loadErr : null} onRetry={() => reload()} empty={!items.length ? 'No comments yet — start it.' : null} /> : null}
@@ -138,7 +139,7 @@ export function Comments({ route, navigation }: any) {
         <Chip icon="smile" label={$t("app.screens.Micro.vibemoji", "VibeMoji")} onPress={() => setMojiOpen(true)} />
       </View> : null}
       <ReactionSheet kind="vibe" open={mojiOpen} onClose={() => setMojiOpen(false)} onPick={m => { setMojiOpen(false); sendRich({ moji: m }); }} />
-      {commentsOff ? <Text style={T.small}>{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}>{mentionOn && mq && ment.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.xs }}>{ment.map((p: any) => <Chip key={p.id ?? p.handle} icon="user" label={`@${String(p.handle).replace(/^@/, '')}`} onPress={() => { setTxt(applyMention(txt, p.handle)); setMent([]); }} />)}</View> : null}<Field placeholder={replyTo ? 'Write a reply…' : 'Add a comment…'} value={txt} onChangeText={setTxt} maxLength={1000} /></View><Btn small title={editing ? 'Save' : 'Post'} onPress={() => send(txt)} style={{ marginTop: 6 }} /></View>}
+      {commentsOff ? <Text style={T.small}>{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}>{mentionOn && mq && ment.length ? <Mo motionKey="glow.r72_glow_feed_mention_autocomplete_rise" trigger={ment.length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.xs }}>{ment.map((p: any) => <Chip key={p.id ?? p.handle} icon="user" label={`@${String(p.handle).replace(/^@/, '')}`} onPress={() => { setTxt(applyMention(txt, p.handle)); setMent([]); }} />)}</View></Mo> : null}<Field placeholder={replyTo ? 'Write a reply…' : 'Add a comment…'} value={txt} onChangeText={setTxt} maxLength={1000} /></View><Btn small title={editing ? 'Save' : 'Post'} onPress={() => send(txt)} style={{ marginTop: 6 }} /></View>}
     </Screen>{toast}</View>
   );
 }

@@ -19,10 +19,15 @@ import { useT } from '../lib/config';
 import { loadExplorePage, exploreEmpty, type ExploreState } from '../lib/explorePages';
 import { PromoSlot } from '../components/PromoSlot';
 import { GlowFinds } from '../components/GlowFinds';
+import { TileExtras, ExplorePeek, ExploreSuggestions } from '../components/ExploreParts';
+import { useSwitch } from '../lib/config';
+import { useMotion } from '../lib/motion';
 
 export function Explore({ navigation }: any) {
   useLiveSync();
-  const so = useSocial(); const tr = useT(); const [tag, setTag] = useState<string | null>(null);
+  const so = useSocial(); const tr = useT(); const [tag, setTag] = useState<string | null>(null); const [railSwipes, setRailSwipes] = useState(0);
+  const peekOn = useSwitch('explorePeek'); const [peek, setPeek] = useState<any>(null); const [lift, setLift] = useState<{ id: string; n: number }>({ id: '', n: 0 });   // R72 slice 3 parts (OFF = as before)
+  const tiltOn = useMotion('glow.r72_glow_feed_card_tilt_on_scroll'); const [tilt, setTilt] = useState(0); const tiltAt = React.useRef(0);
   // VibeReach T2: server-side trending tags for your state (GET /trends/regional, vibeloop3 #185). Falls back to the
   // tags counted from posts already on this phone when the server doesn't have it yet or you're offline.
   const [reg, setReg] = useState<{ state: string | null; tags: { key: string; pinned?: boolean }[] } | null>(null);
@@ -49,27 +54,29 @@ export function Explore({ navigation }: any) {
   const exploreHasMore = paged ? !pg.done : false;   // "all caught up" only after the server's last page (never offline)
   const grid = (paged ? pg.items as typeof so.posts : so.posts).filter(p => !so.blocked.includes(p.by) && p.kind !== 'thought' && (paged || !tag || (p.tags ?? []).includes(tag) || '#' + (p.interest ?? '').toLowerCase() === tag));
   return (
-    <Screen onEndReached={() => { if (exploreHasMore && !pg.err) loadPage(); }} onRefresh={() => Promise.all([import('../lib/sync').then(m => m.pullSync()), online() ? loadTrends() : null, loadPage(true)])}>
+    <Screen onScrollY={tiltOn ? (y => { const b = Math.floor(y / 400); if (b !== tiltAt.current) { tiltAt.current = b; setTilt(n => n + 1); } }) : undefined} onEndReached={() => { if (exploreHasMore && !pg.err) loadPage(); }} onRefresh={() => Promise.all([import('../lib/sync').then(m => m.pullSync()), online() ? loadTrends() : null, loadPage(true)])}>
       <Text style={[T.h1, { marginBottom: S.md }]}>{tr('nav.Explore', 'Drift')}</Text>
       <Pressable onPress={() => navigation.navigate('Search')} style={s.search} accessibilityRole="search"><Icon name="search" size={18} color={C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}>{$t("app.screens.Discover.seek_people_drops_tags_hoods", "Seek people, Drops, #tags, Hoods…")}</Text></Pressable>
       <GlowFinds navigation={navigation} />
       {hot.length ? <Text style={[T.tiny, { marginBottom: 6 }]}>{reg?.state ? `TRENDING IN ${(stateName(reg.state) ?? reg.state).toUpperCase()}` : 'TRENDING NEAR YOU'}</Text> : null}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: S.md }}>
+      <Mo motionKey="glow.r72_discover_search_category_rail_bounce" trigger={railSwipes}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: S.md }} onScrollEndDrag={() => setRailSwipes(n => n + 1)}>
         <Mo motionKey="glow.r72_glow_feed_feed_filter_chip_slide" trigger={tag}><Chip label={$t("app.screens.Discover.all", "All")} active={!tag} onPress={() => setTag(null)} /></Mo>{chips.map(t => <Pop motionKey="glow.interest_chips" trigger={tag === t} key={t}>{(() => { const ch = <Chip label={hot.includes(t) ? `Hot: ${t.slice(1)}` : t} icon={hot.includes(t) ? undefined : 'hash'} active={tag === t} onPress={() => setTag(t)} />; return hot.includes(t) ? <Shine motionKey="glow.trending_tag" loops={2}>{ch}</Shine> : ch; })()}</Pop>)}
-      </ScrollView>
+      </ScrollView></Mo>
+      <ExploreSuggestions navigation={navigation} />
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="explore" />
       <SponsoredCard place="explore" />
       <View style={s.grid} onLayout={e => setGridBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}>
         {grid.map((p, i) => (
-          <Rise motionKey="glow.explore_grid" index={i} key={p.id} style={[s.cell, i % 7 === 0 && s.big]}><Pressable accessibilityRole="button" onPress={() => navigation.navigate('Comments', { id: p.id })} accessibilityLabel={p.text}>
+          <Rise motionKey="glow.explore_grid" index={i} key={p.id} style={[s.cell, i % 7 === 0 && s.big]}><Mo motionKey="glow.r72_glow_feed_card_tilt_on_scroll" trigger={tilt}><Mo motionKey="glow.r72_discover_search_explore_tile_hover_lift" trigger={lift.id === p.id ? lift.n : 0}><Pressable accessibilityRole="button" onPress={() => navigation.navigate('Comments', { id: p.id })} onLongPress={peekOn ? () => { setLift(l => ({ id: p.id, n: l.n + 1 })); setPeek(p); } : undefined} accessibilityLabel={p.text}>
             <Mo motionKey="glow.r72_glow_feed_image_blur_up"><Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={i % 7 === 0 ? 250 : 124} radius={4}>
               {(p as any).mediaKind === 'video' || p.kind === 'motion' ? <View style={s.badge}><Icon name="play" size={12} color="#fff" /></View> : null}
             </Media></Mo>
-          </Pressable></Rise>))}
+          </Pressable></Mo></Mo><TileExtras p={p} /></Rise>))}
       </View>
       {paged && pg.err && grid.length ? <Pressable onPress={() => { setPg(x => ({ ...x, err: undefined })); setTimeout(() => loadPage(), 0); }} accessibilityRole="button" style={{ paddingVertical: S.md, alignItems: 'center' }}><Text style={[T.small, { color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Discover.couldn_t_load_more_retry", "Couldn't load more · Retry")}</Text></Pressable> : null}
       {!grid.length ? <Text style={T.small}>{tag ? 'Nothing for this tag yet.' : 'Nothing to drift through yet. Check back soon.'}</Text> : paged && pg.done ? <Mo motionKey="glow.r72_glow_feed_seen_all_caught_up"><Text style={[T.small, { textAlign: 'center', marginTop: S.lg }]}>{$t("app.screens.Discover.you_re_all_caught_up", "You're all caught up")}</Text></Mo> : null}
+      {peekOn && peek ? <ExplorePeek p={peek} navigation={navigation} onClose={() => setPeek(null)} /> : null}
     </Screen>
   );
 }

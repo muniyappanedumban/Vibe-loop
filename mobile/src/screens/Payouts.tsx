@@ -1,5 +1,6 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
 import { t as $t } from '../lib/config';
+import { Mo } from '../lib/motionKit';
 import { FlipIn, Slide, Drop } from '../lib/motionKit';
 import React, { useEffect, useState } from 'react';
 import { KycStatusCard } from './PayoutDetails';
@@ -21,7 +22,6 @@ import { switchModule } from '../components/ModuleSwitch';
 import { useMoney } from './Money2';
 import { RELEASE_AS, RELEASE_SAYS, releasedAs } from '../lib/release';
 import { publishOnline, payoutOnline } from '../lib/sync';
-import { Mo } from '../lib/motionKit';
 
 /** Hold-to-sign: the explicit human approval step that mints a one-time token. */
 function SignButton({ title, onSigned, disabled }: { title: string; onSigned: () => void; disabled?: boolean }) {
@@ -147,7 +147,7 @@ export function Payout({ navigation }: any) {
         <KycStatusCard navigation={navigation} />
         <Card style={{ alignItems: 'center', paddingVertical: 26 }}>
           <Text style={T.small}>{$t("app.screens.Payouts.amount", "Amount")}</Text>
-          <Text style={{ fontSize: 48, fontWeight: '700', letterSpacing: -2, color: C.ink }}>{money(n)}</Text>
+          <Mo motionKey="both.r72_shared_payout_slider_amount" trigger={n}><Text style={{ fontSize: 48, fontWeight: '700', letterSpacing: -2, color: C.ink }}>{money(n)}</Text></Mo>
           {live && loadErr ? <View style={{ alignItems: 'center', marginTop: 6 }}><Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{$t("app.screens.Payouts.couldn_t_load_your_balance", "Couldn't load your balance:")} {loadErr}</Text><Chip label={$t("app.screens.Payouts.retry", "Retry")} onPress={() => setTick(t => t + 1)} /></View>
             : live && !srv ? <Text style={T.small}>{$t("app.screens.Payouts.loading_your_balance", "Loading your balance…")}</Text>
             : <Text style={T.small}>{$t("app.screens.Payouts.available", "Available")} {money(bal)} · minimum {money(minPayout)}{srv?.onHold ? ' · payouts are on hold for your account' : ''}</Text>}

@@ -52,7 +52,7 @@ export function CollabCanvas({ route }: any) {
   const Board = ({ c }: { c: Cnv }) => <Card style={{ marginBottom: S.md }}>
     <Row icon={c.locked ? 'lock' : 'layers'} title={c.title} sub={`${c.authors.map(a => a?.name).join(', ')}${c.locked ? ' · final' : c.nextUp ? ` · next: ${c.nextUp.name}` : ''}`} onPress={() => setOpen(open === c.id ? null : c.id)} />
     {open === c.id ? <View>
-      {c.tiles.map((t, i) => <View key={t.id} style={{ padding: 10, borderRadius: 12, backgroundColor: C.violetSoft, marginBottom: 6 }}><Text style={T.body}>{t.text}</Text><Text style={T.tiny}>{i + 1} · {t.by?.name}</Text></View>)}
+      {c.tiles.map((t, i) => <Mo key={t.id} motionKey="glow.r72_glow_extras_canvas_stroke_fade"><View style={{ padding: 10, borderRadius: 12, backgroundColor: C.violetSoft, marginBottom: 6 }}><Text style={T.body}>{t.text}</Text><Text style={T.tiny}>{i + 1} · {t.by?.name}</Text></View></Mo>)}
       {!c.tiles.length ? <Empty t="No tiles yet." /> : null}
       {c.isAuthor && !c.locked ? (c.myTurn ? <View style={{ marginTop: 8 }}><Field label={$t("app.screens.extras.B5.your_tile", "Your tile")} value={tile} onChangeText={setTile} maxLength={280} multiline placeholder={$t("app.screens.extras.B5.add_the_next_line", "Add the next line…")} />
         <Btn small title={$t("app.screens.extras.B5.add_tile", "Add tile")} disabled={busy || !tile.trim()} onPress={() => add(c)} /></View> : <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.extras.B5.waiting_for", "Waiting for")} {c.nextUp?.name}’s turn.</Text>) : null}

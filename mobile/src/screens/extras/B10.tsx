@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { Mo } from '../../lib/motionKit';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
 import { CollapsibleSection } from '../../components/Collapsible';
@@ -14,7 +15,6 @@ import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
 import type { AddonEntry } from './B2';
 import { Ev } from '../../lib/motionEvent';
-import { Mo } from '../../lib/motionKit';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -253,7 +253,7 @@ export function ComplimentCards({ navigation }: any) {
       </Card>
       <Btn kind="ghost" title={$t("app.screens.extras.B10.view_my_shelf", "View my shelf")} style={{ marginTop: S.md }} onPress={() => navigation.navigate('ComplimentShelf', { id: 'me' })} />
       <CollapsibleSection screen="ComplimentCards" id="cards-for-you" index={0} title={$t("app.screens.extras.B10.cards_for_you", "Cards for you")}><Card>
-        {d.inbox.map(c => <View key={c.id} style={{ marginBottom: S.md }}><CardFace c={c} />
+        {d.inbox.map(c => <View key={c.id} style={{ marginBottom: S.md }}><Mo motionKey="glow.r72_glow_extras_compliment_card_deal"><CardFace c={c} /></Mo>
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
             <SmallTag on={c.status === 'shown'} label={c.status === 'shown' ? 'On shelf · take down' : 'Show on shelf'} onPress={() => !busy && run(() => call('POST', `/addons/b10/cards/${c.id}/shelf`, { show: c.status !== 'shown' }), c.status === 'shown' ? 'Taken down' : 'On your shelf')} />
             {c.status === 'pending' ? <SmallTag label={$t("app.screens.extras.B10.keep_private", "Keep private")} onPress={() => !busy && run(() => call('POST', `/addons/b10/cards/${c.id}/shelf`, { show: false }), 'Kept private')} /> : null}

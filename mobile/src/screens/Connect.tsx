@@ -1,3 +1,4 @@
+import { useSwitch } from '../lib/config';
 import { shown } from '../lib/gone';
 import { isShortId, normSid } from '../lib/shortId';   // R138 search by VibeLoop ID
 import { t as $t } from '../lib/config';
@@ -43,7 +44,8 @@ export function Search({ navigation, route }: any) {
   const filtOn = useCatalogOn(itemId(47, 8, 1), 'glow'); const [only, setOnly] = useState<'' | 'people' | 'posts' | 'tags' | 'hoods' | 'loops'>('');
   const showSec = (k: string) => !filtOn || !only || only === k;
   const [hist, setHist] = useState<{ q: string }[]>([]); const [sugg, setSugg] = useState<any[]>([]);
-  const [histErr, setHistErr] = useState<string | null>(null);   // still in the history: never said to be cleared
+  const [histErr, setHistErr] = useState<string | null>(null);
+  const oneOff = useSwitch('searchRecentRemove');    // R72 slice 3: remove one recent search (OFF = only Clear all)   // still in the history: never said to be cleared
   const loadHist = () => { if (online()) call<any[]>('GET', '/me/search-history').then(setHist).catch(() => {}); };
   useEffect(loadHist, []);
   // Saved searches: only when the admin switched them on (opt-in)
@@ -99,7 +101,7 @@ export function Search({ navigation, route }: any) {
       </Section> : null}
       {!k ? <><MoodSearch navigation={navigation} /><ColourSearch navigation={navigation} /></> : null}
       <Mo motionKey="glow.r72_discover_search_clear_query_collapse" trigger={clearN}>{!k && hist.length ? <Section title={$t("app.screens.Connect.recent_searches", "Recent searches")} action="Clear all" onAction={() => clearHist()}>{histErr ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: 8 }]}>{histErr}</Text> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map((h, hi) => <Rise motionKey="glow.recent_searches" index={hi} key={h.q}><Chip label={h.q} icon="clock" onPress={() => setQ(h.q)} /></Rise>)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map((h, hi) => <Rise motionKey="glow.recent_searches" index={hi} key={h.q}>{oneOff ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>{/* R72: useLeave('glow.r72_discover_search_recent_remove_swipe') (vl4-r72) when joined */}<Chip label={h.q} icon="clock" onPress={() => setQ(h.q)} /><Pressable onPress={() => { clearHist(h.q); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.Connect.remove_recent", "Remove {q} from recent searches").replace('{q}', h.q)} style={{ padding: 4 }}><Icon name="close" size={14} color={C.inkSoft} /></Pressable></View> : <Chip label={h.q} icon="clock" onPress={() => setQ(h.q)} />}</Rise>)}</View>
       </Section> : null}</Mo>
       {k && sugg.length ? <Mo motionKey="glow.r72_discover_search_typeahead_row_stagger" now trigger={sugg.map((x: any) => x.text).join('|')}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{sugg.map((x: any) => <Chip key={x.kind + x.text} label={x.text} icon={x.kind === 'history' ? 'clock' : x.kind === 'tag' ? 'hash' : x.kind === 'hood' ? 'users' : 'user'} onPress={() => setQ(x.text)} />)}</View></Mo> : null}
       {k && v3 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{(['all', 'people', 'posts', 'tags', 'loops'] as const).map(t => <Mo key={t} motionKey="glow.r72_discover_search_search_tabs_underline" trigger={tabHits[t] ?? 0}><Chip label={{ all: 'All', people: 'People', posts: 'Drops', tags: 'Hashtags', loops: 'Loops' }[t]} active={ty === t} onPress={() => { setTy(t); setTabHits(h => ({ ...h, [t]: (h[t] ?? 0) + 1 })); }} /></Mo>)}</View> : null}

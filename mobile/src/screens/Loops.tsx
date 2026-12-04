@@ -1,3 +1,5 @@
+import { Mo } from '../lib/motionKit';
+import { useSwitch } from '../lib/config';
 import { InviteCard } from './LoopInvite';
 import { t as $t, useConfig } from '../lib/config';
 import { useFeature } from '../lib/config';
@@ -18,7 +20,6 @@ import { ago, HOUR } from '../lib/util';
 import { call, online, useSession } from '../lib/api';
 import { must } from '../lib/sync';
 import { InviteSupporters, LoopSupport } from './CreatorSales';
-import { Mo } from '../lib/motionKit';
 
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
   testing: { label: 'TESTING', color: C.violet, bg: C.violetSoft }, locked: { label: 'LOCKED', color: C.inkSoft, bg: '#ECE9F5' },
@@ -289,12 +290,21 @@ export function FanReact({ navigation, route }: any) {
 export function Archive({ navigation }: any) {
   const st = useStore();
   const arch = st.loops.filter(l => l.status === 'archived');
+  // R72 slice 3 (features.flopLessonFlip, OFF = cards as before): the card shows the experiment; a tap turns it to the lesson (why + notes) and back.
+  const flipOn = useSwitch('flopLessonFlip'); const [lesson, setLesson] = useState<Record<string, boolean>>({}); const [flips, setFlips] = useState<Record<string, number>>({});
+  const flip = (id: string) => { setLesson(x => ({ ...x, [id]: !x[id] })); setFlips(x => ({ ...x, [id]: (x[id] ?? 0) + 1 })); };
   return (
     <Screen>
       <Header title={$t("app.screens.Loops.flop_files", "Flop Files")} sub={$t("app.screens.Loops.every_experiment_that_didn_t_land_and_wh", "Every experiment that didn't land — and why")} />
       <LinearGradient colors={['#FFF0E3', '#FFE6F2']} style={s.tip}><Icon name="bulb" color={C.tangerine} /><Text style={{ flex: 1, fontWeight: '600' }}>{$t("app.screens.Loops.failed_experiments_stay_here_permanently", "Failed experiments stay here permanently. Learnings survive even if you delete the media.")}</Text></LinearGradient>
-      {arch.map(l => (
-        <Card key={l.id} style={{ marginBottom: 12 }}>
+      {arch.map(l => flipOn && !lesson[l.id] ? (
+        <Mo key={l.id} motionKey="glow.r72_loops_lifereel_lesson_card_flip" trigger={flips[l.id] ?? 0}><Card style={{ marginBottom: 12 }} onPress={() => flip(l.id)}>
+          <View style={{ flexDirection: 'row', gap: 12 }}><Thumb hue={l.drafts[0].hue} w={70} h={96} radius={14} />
+            <View style={{ flex: 1 }}><Tag label={`SCORE ${loopScore(l) ?? '—'}`} color={C.danger} bg={C.dangerSoft} /><Text style={[T.h3, { marginTop: 6 }]}>{l.title}</Text>
+              <Text style={[T.small, { marginTop: 6, color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Loops.tap_for_the_lesson", "Tap for the lesson")}</Text></View></View>
+        </Card></Mo>
+      ) : (
+        <Mo key={l.id} motionKey="glow.r72_loops_lifereel_lesson_card_flip" trigger={flips[l.id] ?? 0}><Card holds style={{ marginBottom: 12 }} onPress={flipOn ? () => flip(l.id) : undefined}>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <Thumb hue={l.drafts[0].hue} w={70} h={96} radius={14} />
             <View style={{ flex: 1 }}>
@@ -308,7 +318,7 @@ export function Archive({ navigation }: any) {
             <Btn small kind="ghost" title={$t("app.screens.Loops.never_suggest_again", "Never suggest again")} icon="close" onPress={() => st.neverAgain(l.title)} style={{ flex: 1 }} />
             <Btn small kind="ink" title={$t("app.screens.Loops.retry_as_clone", "Retry as clone")} icon="copy" onPress={() => { const id = st.cloneLoop(l.id); navigation.navigate('LoopDetail', { id }); }} style={{ flex: 1 }} />
           </View>
-        </Card>
+        </Card></Mo>
       ))}
       {!arch.length ? <Text style={T.small}>{$t("app.screens.Loops.nothing_archived_yet", "Nothing archived yet.")}</Text> : null}
       <Section title={$t("app.screens.Loops.never_again_list", "Never-again list")}>

@@ -11,6 +11,7 @@ import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { boostCount, boostViews } from '../lib/boostRules';
 import { SandboxBadge } from './Business';
+import { Mo } from '../lib/motionKit';
 
 const inr = (p?: number) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
@@ -74,7 +75,7 @@ export function Boosts({ navigation }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !d ? <SkeletonCard media={false} /> : !d.length ? <Card><Text style={T.small}>{$t("app.screens.Boost.no_boosts_yet_open_on_one_of_your_public", "No boosts yet. Open ••• on one of your public Drops → Boost this.")}</Text></Card> :
         d.map((b, i) => (
           <FadeInUp key={b.id} index={i}><Card style={{ marginBottom: 10 }} onPress={() => navigation.navigate('BoostDetail', { id: b.id })}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><BoostedTag /><Text style={[T.h3, { flex: 1 }]}>{b.targetKind === 'blink' ? 'Blink' : 'Drop'} · {b.kind === 'awarded' ? 'awarded' : inr(b.budget)}</Text><Tag label={b.status.toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Mo motionKey="glow.r72_glow_extras_boost_rocket_trail" trigger={b.status}><BoostedTag /></Mo><Text style={[T.h3, { flex: 1 }]}>{b.targetKind === 'blink' ? 'Blink' : 'Drop'} · {b.kind === 'awarded' ? 'awarded' : inr(b.budget)}</Text><Tag label={b.status.toUpperCase()} color={b.status === 'active' ? C.money : C.inkSoft} bg={b.status === 'active' ? C.moneySoft : C.track} /></View>
             <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Boost.paid_reach", "Paid reach")} {boostCount(b.paid?.reach)} · organic reach {boostCount(b.organic?.reach)} · {day(b.startsAt)} – {day(b.endsAt)}</Text>
           </Card></FadeInUp>))}
     </Screen>
