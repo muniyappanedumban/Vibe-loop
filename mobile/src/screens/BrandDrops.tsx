@@ -3,10 +3,12 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, ScrollView, Pressable, Linking } from 'react-native';
 import { T } from '../theme/tokens';
-import { Screen, Header, Card, Tag } from '../components/UI';
+import { Screen, Header, Card, Tag, Btn } from '../components/UI';
 import { call, online } from '../lib/api';
 import { mediaUri } from './Studio';
 import { linkKey } from '../lib/linkKey';
+import { useConfig } from '../lib/config';
+import { Mo } from '../lib/motionKit';
 
 type Drop = { id: string; title: string; body?: string; mediaUrl?: string | null; link?: string | null; launchAt: number; label: string; brand: { id: string; name: string; logoUrl?: string | null; verified?: boolean } };
 const open = (l?: string | null) => { if (l && /^https:\/\//.test(l)) Linking.openURL(l).catch(() => {}); };
@@ -38,6 +40,9 @@ export function BrandDropsRail({ navigation }: { navigation: any }) {
 /** Brand page: the brand card + its live drops. */
 export function BrandPage({ route }: any) {
   const id: string = route?.params?.id; const [b, setB] = useState<any>(null); const [items, setItems] = useState<Drop[]>([]); const [err, setErr] = useState<string | null>(null);
+  const alertsOn = useConfig(c => (c.cfg.features as any).dropAlerts === true); const [bell, setBell] = useState<boolean | null>(null);   // features.dropAlerts (OFF)
+  useEffect(() => { setBell(null); if (alertsOn && online()) call<any>('GET', `/brands/${id}/drop-alerts`).then(r => setBell(!!r.on)).catch(() => setBell(null)); }, [id, alertsOn]);
+  const ring = () => { const want = !bell; call<any>(want ? 'POST' : 'DELETE', `/brands/${id}/drop-alerts`).then(r => setBell(!!r.on)).catch(() => {}); };
   useEffect(() => {
     call<any>('GET', `/brands/${id}`).then(setB).catch(e => setErr(e?.status === 404 ? 'This brand isn’t available.' : e.message));
     call<any>('GET', `/brands/${id}/drops`).then(r => setItems(Array.isArray(r) ? r : r?.items ?? [])).catch(() => setItems([]));
@@ -45,6 +50,7 @@ export function BrandPage({ route }: any) {
   return (<View style={{ flex: 1 }}><Screen>
     <Header title={b?.name ?? 'Brand'} sub={b?.verified ? 'Verified brand' : undefined} />
     {err ? <Card><Text style={T.small}>{err}</Text></Card> : <>
+      {bell !== null ? <Mo motionKey="glow.r72_brand_drops_promotions_drop_notify_bell_shake" trigger={bell}><Btn small kind={bell ? 'ghost' : 'prism'} icon="bell" title={bell ? 'Drop alerts on' : 'Tell me about new drops'} onPress={ring} style={{ alignSelf: 'flex-start', marginBottom: 10 }} /></Mo> : null}
       {b?.logoUrl ? <Image source={{ uri: mediaUri(b.logoUrl) ?? b.logoUrl }} style={{ width: 72, height: 72, borderRadius: 36, marginBottom: 10 }} accessibilityLabel={`${b.name} logo`} /> : null}
       {items.length ? items.map(d => <DropCard key={d.id} d={d} wide />) : <Text style={T.small}>No drops right now.</Text>}
     </>}

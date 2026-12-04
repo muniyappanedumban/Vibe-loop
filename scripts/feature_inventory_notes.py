@@ -195,6 +195,8 @@ personas|Personas|Public, close-friends and work side of one profile
 postArchive|Post archive|Hide own posts without deleting them
 phoneColors|Own colours|Choose colours kept on this phone
 amoledTheme|Black appearance|A fully black look that saves battery
+dropAlerts|Drop alerts|Be told when a brand you chose launches a new drop
+pageFollow|Follow a page|Be told when a help or rules page you follow changes
 extensions|Extensions|Where people switch extras on and off
 appIcons|App icons|Choose the app's icon
 tabEditor|Edit tabs|Move or hide the optional tabs

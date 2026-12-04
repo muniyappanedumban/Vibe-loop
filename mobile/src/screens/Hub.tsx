@@ -26,6 +26,7 @@ import { Icon, IconName } from '../components/Icon';
 import { ShortIdChip } from '../components/ShortIdChip';
 import { call, online, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
+import { Mo } from '../lib/motionKit';
 import { readNext } from '../lib/learnNext';
 import { useViewer, useViewerOn } from '../components/MediaViewer';
 import { gridSet, postOf } from '../lib/viewerSet';
@@ -96,6 +97,9 @@ function SosLines() {
 export function PageView({ navigation, route }: any) {
   const moFaq = useMotion('both.faq_expand');
   const slug = route?.params?.slug; const [p, setP] = useState<Page | null>(null); const [open, setOpen] = useState<number | null>(0); const [err, setErr] = useState<string | null>(null);
+  const followOn = useConfig(c => (c.cfg.features as any).pageFollow === true); const [follows, setFollows] = useState<boolean | null>(null);   // features.pageFollow (OFF)
+  useEffect(() => { setFollows(null); if (followOn && slug && online()) call<any>('GET', `/pages/${slug}/follow`).then(r => setFollows(!!r.on)).catch(() => setFollows(null)); }, [slug, followOn]);
+  const flipFollow = () => { const want = !follows; call<any>(want ? 'POST' : 'DELETE', `/pages/${slug}/follow`).then(r => setFollows(!!r.on)).catch(() => {}); };
   const [missing, setMissing] = useState(false); const load = () => { setErr(null); setMissing(false); call<Page>('GET', `/pages/${slug}`).then(setP).catch(e => { setMissing(e?.status === 404); setErr(e.message); }); }; useEffect(load, [slug]);
   if (slug === 'sos-lane' && !p) return (
     <Screen>
@@ -108,6 +112,7 @@ export function PageView({ navigation, route }: any) {
   return (
     <Screen>
       <Header title={p.title} sub={p.updatedAt ? `Updated ${date(p.updatedAt)}${p.version ? ` · v${p.version}` : ''}` : undefined} />
+      {follows !== null ? <Mo motionKey="glow.r72_glow_extras_page_follow_pop" trigger={follows}><Btn small kind={follows ? 'ghost' : 'prism'} icon="bell" title={follows ? 'Following this page' : 'Tell me when this page changes'} onPress={flipFollow} style={{ alignSelf: 'flex-start', marginBottom: 10 }} /></Mo> : null}
       {p.coverUrl ? <Image source={{ uri: mediaUri(p.coverUrl)! }} style={{ height: 160, borderRadius: 18, marginBottom: 12 }} /> : null}
       {p.kind === 'faq' && p.items ? p.items.map((it: any, i: number) => (
         <Card key={i} style={{ marginBottom: 8 }} onPress={() => setOpen(open === i ? null : i)}>
