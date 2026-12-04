@@ -12,6 +12,9 @@ fixed label. JWT_SECRET then signs sign-ins only, so rotating it after a leak br
   subkey("onetap.<app>")     the name a OneTap partner knows a person by
   subkey("webviews")         one visitor of a public page counts once a day (web_views)
   subkey("ads.convdedupe")   the key that makes an app conversion count once
+  subkey("search.day")       the day's pseudonym of a searcher (search_ux; quality numbers count people, never name them)
+  subkey("promo.visitor")    the day's pseudonym of a promo link's visitor (promo_links; the address is never stored)
+  subkey("two-step-pin")     the two-step PIN is hashed over this MAC, checked with verify_rotating
 
 Rotating HMAC_ROOT_KEY (R162): set the new one as HMAC_ROOT_KEY and the old one as HMAC_ROOT_KEY_PREVIOUS. What is checked by recomputing a stored
 keyed value (the two-step PIN) asks macs(): the current root first, then the previous. A match on the previous one is stored again with the current
