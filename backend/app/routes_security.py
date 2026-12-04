@@ -82,12 +82,16 @@ def use_totp(db: Session, u: M.User, code: str) -> bool:
 def clear_second_factor(db: Session, u: M.User):
     """Staff reset: off, and the used-step row goes too, so a damaged one can't lock the person out."""
     u.totp_secret = None; u.mfa_required = False
+    if "totpPin" in (u.settings or {}): u.settings = {k: v for k, v in u.settings.items() if k != "totpPin"}      # the two-step PIN too
     if row := db.get(M.KV, (TOTP_NS, u.id)): db.delete(row)
 
 def check_second_factor(db: Session, u: M.User, code: str) -> str | None:
     """'totp' | 'recovery' when the code is valid (and consumes it), else None. A TOTP step is accepted once."""
     code = (code or "").strip()
     if use_totp(db, u, code): return "totp"
+    if pin_on(db, u) and code.isdigit() and len(code) == 6:
+        from .security import verify_password
+        if verify_password(code, (u.settings or {})["totpPin"]): return "pin"
     if len(code.replace("-", "")) == 16:
         r = db.scalar(select(M.RecoveryCode).where(M.RecoveryCode.user_id == u.id, M.RecoveryCode.code_hash == rc_hash(code), M.RecoveryCode.used_at == None))  # noqa: E711
         if r and db.execute(update(M.RecoveryCode).where(M.RecoveryCode.id == r.id, M.RecoveryCode.used_at == None).values(used_at=M.now_ms())).rowcount == 1: return "recovery"  # noqa: E711
@@ -95,7 +99,19 @@ def check_second_factor(db: Session, u: M.User, code: str) -> str | None:
 
 def mfa_on(db: Session, u: M.User) -> bool:
     from .perms import STAFF_ROLES
-    return bool(u.totp_secret) and (u.role in STAFF_ROLES or bool(ua(db, "security.twoFactor")))      # no setting turns off the second step of staff and the owner
+    return (bool(u.totp_secret) and (u.role in STAFF_ROLES or bool(ua(db, "security.twoFactor")))) or pin_on(db, u)      # no setting turns off the second step of staff and the owner
+
+# R163 (owner, 4 Dec): a two-step PIN for everybody, beside the authenticator (features.twoStepPin, OFF). Six digits, asked after the password (or a sign-in
+# code) on the same ticket as the authenticator code, with its limits and its "somebody is guessing" alert. Kept as a password hash in settings.totpPin
+# ("totp…" keys are server-only: never echoed, never exported). Switched off: not asked; what was set stays, so switching on again brings it back.
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_BASE["features"].setdefault("twoStepPin", False); _META["twoStepPin"] = ("core", "vibeloop2", "normal", [])
+
+def pin_on(db: Session, u: M.User) -> bool:
+    if not isinstance((u.settings or {}).get("totpPin"), str): return False
+    from .realtime import feature
+    return bool(feature(db, u, "twoStepPin"))
 
 # ---------- sessions & events ----------
 def event(db: Session, u: M.User, kind: str, detail: str = "", ip: str = ""):
@@ -139,7 +155,7 @@ def sign_in_or_challenge(db: Session, u: M.User, req: Request, how: str, extra: 
         exp = int(time.time()) + MFA_TICKET_SEC
         ticket = jwt.encode({"sub": u.id, "act": "mfa", "how": how, "tv": u.token_version or 0, "exp": exp}, APPROVAL_SECRET, "HS256")
         db.commit()
-        return {"mfaRequired": True, "mfaTicket": ticket, "expiresIn": MFA_TICKET_SEC}
+        return {"mfaRequired": True, "mfaTicket": ticket, "expiresIn": MFA_TICKET_SEC, "method": "totp" if u.totp_secret else "pin"}
     tok = start_session(db, u, req, how, proved)
     from .refresh_tokens import end_code, issue, sid_of
     rt = issue(db, u, sid_of(tok), auth_of(tok)); db.commit()
@@ -329,3 +345,36 @@ def admin_revoke_all(uid: str, a: M.User = Depends(STAFF), db: Session = Depends
     u.token_version = (u.token_version or 0) + 1
     event(db, u, "sessions_revoked", f"by staff {a.handle}"); audit(db, a.handle, "security.sessions_revoke", uid); db.commit()
     return {"ok": True}
+
+
+class PinIn(BaseModel): pin: str = Field(pattern=r"^\d{6}$"); password: str = Field(min_length=1, max_length=200)
+class PinOffIn(BaseModel): password: str = Field(min_length=1, max_length=200)
+
+def _pw(db: Session, u: M.User, req: Request, password: str):
+    from .security import verify_password
+    enforce("mfa_verify", u.id, ip=client_ip(req))
+    if not verify_password(password, u.password_hash or ""): raise HTTPException(403, "Wrong password")
+
+@router.get("/me/two-step-pin")
+def pin_state(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    return {"available": bool(feature(db, u, "twoStepPin")), "on": isinstance((u.settings or {}).get("totpPin"), str)}
+
+@router.put("/me/two-step-pin")
+def pin_set(b: PinIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import section_on; section_on(db, u, "twoStepPin")
+    if len(set(b.pin)) == 1 or b.pin in "0123456789" or b.pin in "9876543210": raise HTTPException(400, "Choose a PIN that is harder to guess")
+    _pw(db, u, req, b.password)
+    from .private_account import fresh_settings; fresh_settings(db, u)
+    from .security import hash_password
+    u.settings = {**(u.settings or {}), "totpPin": hash_password(b.pin)}; event(db, u, "two_step_pin_on", "", client_ip(req)); db.commit()
+    return {"available": True, "on": True}
+
+@router.delete("/me/two-step-pin")
+def pin_off(b: PinOffIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Always possible, also with the switch off; the password proves it is them."""
+    _pw(db, u, req, b.password)
+    from .private_account import fresh_settings; fresh_settings(db, u)
+    u.settings = {k: v for k, v in (u.settings or {}).items() if k != "totpPin"}; event(db, u, "two_step_pin_off", "", client_ip(req)); db.commit()
+    from .realtime import feature
+    return {"available": bool(feature(db, u, "twoStepPin")), "on": False}
