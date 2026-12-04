@@ -6,7 +6,7 @@ from app.cache import cache
 from app.db import SessionLocal
 
 pytestmark = [pytest.mark.usefixtures("dated"), pytest.mark.skipif(not render.FFMPEG or not render.FFPROBE, reason="needs ffmpeg")]
-MID = "a" * 24
+MID = "a" * 20 + f"{int((os.environ.get('PYTEST_XDIST_WORKER') or 'gw0')[2:] or 0):04d}"      # one per worker: the media folder is shared by parallel workers
 
 @pytest.fixture
 def post(client, riya, monkeypatch):
