@@ -1,0 +1,24 @@
+// R72 (vibeloop4): swipe the pill right to answer (features.callSwipeAnswer, OFF). Built-in PanResponder, no package. Released early, it
+// snaps back. Screen readers get one button that answers (no drag needed), and so does a plain tap on the pill.
+import React, { useRef } from 'react';
+import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
+import { useMotion } from '../lib/motion';
+export const TRACK_W = 260, KNOB = 64;
+/** Pure: a release past 70 % of the track answers. */
+export const answers = (dx: number) => dx >= (TRACK_W - KNOB) * 0.7;
+export function SwipeToAnswer({ label, onAnswer }: { label: string; onAnswer: () => void }) {
+  const animate = useMotion('hush.r72_hush_calls_swipe_to_answer_track'); const x = useRef(new Animated.Value(0)).current; const done = useRef(false);
+  const back = () => animate ? Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start() : x.setValue(0);
+  const go = () => { if (done.current) return; done.current = true; onAnswer(); };
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onPanResponderMove: (_, g) => x.setValue(Math.max(0, Math.min(TRACK_W - KNOB, g.dx))),
+    onPanResponderRelease: (_, g) => { if (answers(g.dx)) { x.setValue(TRACK_W - KNOB); go(); } else if (Math.abs(g.dx) < 6) go(); else back(); },
+    onPanResponderTerminate: back,
+  })).current;
+  return <View accessible accessibilityRole="button" accessibilityLabel={label} onAccessibilityTap={go} accessibilityActions={[{ name: 'activate', label }]} onAccessibilityAction={go}
+    style={{ width: TRACK_W, height: KNOB + 8, borderRadius: (KNOB + 8) / 2, backgroundColor: 'rgba(255,255,255,.18)', justifyContent: 'center', padding: 4 }}>
+    <Text style={{ position: 'absolute', alignSelf: 'center', color: '#fff', fontWeight: '700' }} importantForAccessibility="no">{label} ›</Text>
+    <Animated.View {...pan.panHandlers} style={{ width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: '#1DB954', transform: [{ translateX: x }] }} />
+  </View>;
+}

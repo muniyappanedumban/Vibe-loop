@@ -4,6 +4,7 @@ import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { CollapsibleSection } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
+import { Ev, LEAVE_MS } from '../lib/motionEvent';
 // VibeLoop add-ons (batch 1). Every screen talks to /addons/* and respects the admin switches (addons.glow.* / addons.hush.*).
 // Glow: Daily Spark · Time Capsules · Kudos.  Hush: Pacts · Hush Tab · Safe Arrival.  Hubs: GlowExtras · HushExtras.
 import React, { useCallback, useRef, useState } from 'react';
@@ -52,13 +53,15 @@ export function GlowExtras({ navigation }: any) {
 }
 export function HushExtras({ navigation }: any) {
   const sa = addon('hush.safeArrival');
+  const tileOn = useMotion('hush.r72_hush_settings_extra_tile_open'); const [tapped, setTapped] = useState(''); useFocusEffect(useCallback(() => { setTapped(''); }, []));   // R72 (OFF): the tile grows, then its screen opens
+  const open = (route: string) => { setTapped(route); if (tileOn) setTimeout(() => navigation.navigate(route), LEAVE_MS); else navigation.navigate(route); };
   return <Screen><Header title={$t("app.screens.Addons.hush_extras", "Hush Extras")} sub={$t("app.screens.Addons.practical_tools_for_your_people", "Practical tools for your people")} />
     <ModuleLinks side="hush" navigation={navigation} />
     <Card>
       {sa ? <Row icon="clock" title={$t("app.screens.Addons.safe_arrival", "Safe Arrival")} sub={$t("app.screens.Addons.check_in_when_you_get_there_or_your_peop", "Check in when you get there — or your people get a nudge")} onPress={() => navigation.navigate('SafeArrival')} /> : null}
       {addon('hush.pacts') ? <Row icon="check" title={$t("app.screens.Addons.pacts", "Pacts")} sub={$t("app.screens.Addons.shared_checklists_open_any_chat_pacts", "Shared checklists — open any chat › ⋯ › Pacts")} /> : null}
       {addon('hush.tab') ? <Row icon="cash" title={$t("app.screens.Addons.hush_tab", "Hush Tab")} sub={$t("app.screens.Addons.split_costs_in_a_chat_open_any_chat_hush", "Split costs in a chat — open any chat › ⋯ › Hush Tab")} /> : null}
-      {ADDON_ENTRIES.filter(e => e.module === 'hush' && extra(e)).map(e => <Row key={e.route} icon={e.icon as any} title={e.title} sub={e.needsConv ? `${e.sub} — open a chat › ⋯ › Extras` : e.sub} onPress={e.needsConv ? undefined : () => navigation.navigate(e.route)} />)}
+      {ADDON_ENTRIES.filter(e => e.module === 'hush' && extra(e)).map(e => <Ev key={e.route} motionKey="hush.r72_hush_settings_extra_tile_open" kind="rise" when={tapped === e.route} trigger={tapped === e.route}><Row icon={e.icon as any} title={e.title} sub={e.needsConv ? `${e.sub} — open a chat › ⋯ › Extras` : e.sub} onPress={e.needsConv ? undefined : () => open(e.route)} /></Ev>)}
     </Card></Screen>;
 }
 
