@@ -13,6 +13,10 @@ from .e2ee_ready import check as check_boxes, pair_ready, ready as e2ee_ready
 from .chat_due import MAX_WAITING, hold, not_sent, shown_at, shown_send_at, waiting_count
 from .v2common import user_json, are_friends, blocked_between, can_message, chat_notice, prof, DAY
 
+from .config_resolver import BASE as _BASE
+from .feature_registry import META as _META
+_BASE["features"].setdefault("e2eeMedia", False); _META["e2eeMedia"] = ("hush", "vibeloop7", "normal", ["e2ee"])      # photos and videos encrypted on the phone (OFF until tried on two phones)
+
 router = APIRouter()
 FOLDERS = ("friends", "family", "work", "groups")
 FADES = (None, 3600, 86400, 604800)
@@ -522,6 +526,7 @@ class MsgIn(BaseModel):
     text: str = Field(default="", max_length=4000); kind: Literal["text", "poll", "viewonce", "ping", "file", "voice", "snap", "contact"] = "text"
     contactId: str | None = Field(default=None, max_length=40)  # EM-12-020: share someone's @ID card (never their phone or email)
     durationSec: int | None = Field(default=None, ge=1, le=300); enc: EncIn | None = None
+    encFiles: list[str] = Field(default=[], max_length=10)      # features.e2eeMedia: the encrypted photos/videos whose keys are inside enc
     replyTo: str | None = Field(default=None, max_length=40); poll: PollIn | None = None; viewOnce: bool = False; sendAt: int | None = None
     # HGV2-17 Peekvault: a view-once text can allow 1 or 3 opens per person and/or close after a time window
     viewLimit: Literal[1, 3] = 1; viewForSec: int | None = Field(default=None, ge=60, le=7 * 86400)
@@ -564,6 +569,8 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         if c.group: raise HTTPException(409, "Group chats can't be encrypted yet")
         check_boxes(c.members, u.id, e2ee_ready(db, set(c.members)), b.enc)
         enc = b.enc.model_dump(exclude_none=True); extra_kw["enc"] = enc
+        if b.encFiles: enc["files"] = sealed_files(db, u, c.id, b.encFiles)
+    elif b.encFiles: raise HTTPException(400, "Encrypted files travel only in an encrypted message")
     if b.sealed:
         if not feature(db, u, "sealed"): raise HTTPException(403, "Sealed encryption is turned off")
         if c.group and not feature(db, u, "sealedGroups"): raise HTTPException(403, "Sealed encryption in groups is turned off")   # R23: groups have their own switch (waits on the r.4(2) legal sign-off)
@@ -636,6 +643,20 @@ def make_snap(db: Session, mf: M.MediaFile, url: str) -> dict:
         raise HTTPException(400, "Zaps need a fresh upload")
     mf.view_once = True
     return {"url": url, "name": None, "size": mf.size, "mime": mf.mime, "kind": mf.kind}
+
+def sealed_files(db: Session, u: M.User, conv_id: str, urls: list[str]) -> list[str]:
+    """Photos and videos encrypted on the phone: the sender's own .vlenc uploads, size-checked, then readable by the chat (still only as encrypted bytes)."""
+    from .realtime import feature
+    from .routes_uploads import media_for
+    from .user_app import setting as ua_setting
+    if not feature(db, u, "e2eeMedia"): raise HTTPException(403, "Encrypted photos and videos are turned off")
+    if len(set(urls)) != len(urls): raise HTTPException(400, "The same file twice")
+    for url in urls:
+        mf = media_for(db, url)
+        if not mf or mf.owner_id != u.id or mf.kind != "sealed": raise HTTPException(400, "Upload the encrypted file first")
+        if mf.size and mf.size > ua_setting(db, "limits.fileMaxMB", u) * 1024 * 1024: raise HTTPException(413, f"Files in chats must be {ua_setting(db, 'limits.fileMaxMB', u)} MB or smaller")
+    for url in urls: grant_media(db, media_for(db, url).id, conv_id)
+    return urls
 
 def grant_media(db: Session, media_id: str, conv_id: str):
     """Chat attachments are private to the conversation: /media serves them only to members (or via a signed link)."""
