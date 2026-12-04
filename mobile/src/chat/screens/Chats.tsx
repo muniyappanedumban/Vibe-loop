@@ -422,11 +422,11 @@ function ChatRoomScreen({ navigation, route }: any) {
       {reporting ? (  // curated #010: report one message. Only what the reporter can already read is shared, and only after they choose to.
         <View style={s.sheet} accessibilityViewIsModal>
           <Text style={ct.h3} accessibilityRole="header">{$t("app.chat.screens.Chats.report_this_message", "Report this message")}</Text>
-          <Text style={[ct.small, { marginVertical: 6 }]} numberOfLines={3}>“{reporting.text}”</Text>
+          <Text style={[ct.small, { marginVertical: 6 }]} numberOfLines={3}>“{reporting.enc ? reporting.plain ?? '' : reporting.text}”</Text>
           <Text style={[ct.small, { marginBottom: S.sm }]}>{$t("app.chat.screens.Chats.the_text_of_this_one_message_is_shared_w", "The text of this one message is shared with VibeLoop safety staff so they can review it. Nothing else from this chat is shared. They won't be told who reported it.")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
             {([['harassment', 'Harassment'], ['scam', 'Scam or fraud'], ['impersonation', 'Pretending to be someone'], ['intimate_imagery', 'Intimate images'], ['self_harm', 'Self-harm concern'], ['other', 'Something else']] as const).map(([cat, label]) =>
-              <CChip key={cat} label={label} onPress={() => { const m = reporting; setReporting(null); run(() => speakUp(call, useSession.getState().activeId, { category: cat, targetType: 'message', targetId: m.id, details: `Reported message: ${m.text}`.slice(0, 2000), urgent: cat === 'self_harm' }), 'Reported — thank you. You can also block this person from the chat menu.'); }} />)}
+              <CChip key={cat} label={label} onPress={() => { const m = reporting; setReporting(null); run(() => speakUp(call, useSession.getState().activeId, { category: cat, targetType: 'message', targetId: m.id, details: `Reported message: ${m.enc ? m.plain ?? '' : m.text}`.slice(0, 2000), urgent: cat === 'self_harm' }), 'Reported — thank you. You can also block this person from the chat menu.'); }} />)}
             <CChip icon="close" label={$t("app.chat.screens.Chats.cancel", "Cancel")} onPress={() => setReporting(null)} />
           </View>
         </View>) : null}
