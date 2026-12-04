@@ -8,6 +8,7 @@ export type SealedFile = { url: string; key: string; mime: string; name: string;
 export type SealedMedia = { vlm: 1; text: string; files: SealedFile[] };
 const TAG = '\u0001vlm:';
 
+export const SEALABLE = ['image/jpeg', 'image/png', 'video/mp4', 'video/quicktime'];
 export const packMedia = (text: string, files: SealedFile[]): string => TAG + JSON.stringify({ vlm: 1, text, files } satisfies SealedMedia);
 /** null: an ordinary message. A broken or foreign payload is null too: never half shown. */
 export function parseMedia(plain?: string | null): SealedMedia | null {
@@ -33,7 +34,8 @@ export function unseal(data: Uint8Array, key: Uint8Array): Uint8Array | null {
 }
 
 /** The server can no longer clean an encrypted file, so the phone does it first: JPEG APP1 (EXIF, GPS, XMP) and APP13 (IPTC);
- *  PNG text and eXIf chunks; MP4/MOV place atoms ((c)xyz, loci) overwritten with zeros, sizes unchanged. Anything else: as it is. */
+ *  PNG text and eXIf chunks; MP4/MOV place atoms ((c)xyz, loci): their place blanked with zeros (the atom names stay), sizes unchanged.
+ *  Only these types may be sealed (SEALABLE): a HEIC or WebP photo would keep its place, so it is refused before sealing. */
 export function cleanMeta(b: Uint8Array, mime: string): Uint8Array {
   if (mime === 'image/jpeg' && b[0] === 0xff && b[1] === 0xd8) {
     const parts: Uint8Array[] = [b.subarray(0, 2)]; let i = 2;

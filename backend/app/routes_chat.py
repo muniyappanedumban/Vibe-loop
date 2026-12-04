@@ -587,6 +587,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         mf = db.get(M.MediaFile, b.attachment.url.split("/")[-1].split(".")[0])
         from .gif_library import is_shared_gif
         if not mf or (mf.owner_id != u.id and not (kind == "file" and is_shared_gif(db, mf.id))): raise HTTPException(400, "Upload the file first")
+        if mf.kind == "sealed": raise HTTPException(400, "An encrypted file goes only inside an encrypted message")
         from .transfer_limits import fits_section; fits_section(db, u, mf, "hush")   # R96: a chat is Hush, whatever the upload claimed
         from .user_app import setting as ua_setting
         if mf.size and mf.size > ua_setting(db, "limits.fileMaxMB", u) * 1024 * 1024: raise HTTPException(413, f"Files in chats must be {ua_setting(db, 'limits.fileMaxMB', u)} MB or smaller")
@@ -655,8 +656,19 @@ def sealed_files(db: Session, u: M.User, conv_id: str, urls: list[str]) -> list[
         mf = media_for(db, url)
         if not mf or mf.owner_id != u.id or mf.kind != "sealed": raise HTTPException(400, "Upload the encrypted file first")
         if mf.size and mf.size > ua_setting(db, "limits.fileMaxMB", u) * 1024 * 1024: raise HTTPException(413, f"Files in chats must be {ua_setting(db, 'limits.fileMaxMB', u)} MB or smaller")
-    for url in urls: grant_media(db, media_for(db, url).id, conv_id)
+    for url in urls:
+        mid = media_for(db, url).id; grant_media(db, mid, conv_id)
+        if not db.get(M.KV, (SEALED_NS, f"{mid}:{conv_id}")): db.add(M.KV(ns=SEALED_NS, key=f"{mid}:{conv_id}", value={"conv": conv_id}))
     return urls
+
+SEALED_NS = "sealed_media"      # <media id>:<chat>: the only chats an encrypted file opens in
+def sealed_reader(db: Session, m: M.MediaFile, uid: str | None) -> bool:
+    if not uid: return False
+    if uid == m.owner_id: return True
+    for r in db.scalars(select(M.KV).where(M.KV.ns == SEALED_NS, M.KV.key.startswith(f"{m.id}:", autoescape=True))):
+        c = db.get(M.Conv, r.value["conv"])
+        if c and uid in c.members: return True
+    return False
 
 def grant_media(db: Session, media_id: str, conv_id: str):
     """Chat attachments are private to the conversation: /media serves them only to members (or via a signed link)."""

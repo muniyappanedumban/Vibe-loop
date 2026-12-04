@@ -32,3 +32,11 @@ def test_encrypted_photo_reaches_only_the_chat(client, riya, admin):
     assert m.json()["enc"]["files"] == [f["url"]] and m.json()["text"] == "[encrypted]"
     got = client.get(f["url"], headers=a1); assert got.status_code == 200 and got.content == SEALED      # the same encrypted bytes, nothing changed or read
     assert client.get(f["url"], headers=stranger).status_code in (403, 404)
+
+def test_sealed_file_has_one_door(client, riya, admin):
+    """vibeloop5 FIX 1: an encrypted file can't go out as an ordinary attachment (a group, a plain chat) nor open anywhere it was attached otherwise."""
+    a1, enc = setup(client, riya, admin); set_features(client, admin, e2eeMedia=True)
+    f = upload(client, riya, "photo.vlenc", SEALED)
+    for conv in ("cv_weekend", "cv_u1"):
+        assert client.post(f"/conv/{conv}/messages", headers=riya, json={"kind": "file", "attachment": {"url": f["url"]}}).status_code == 400
+    assert client.get(f["url"], headers=riya).status_code == 200 and client.get(f["url"], headers=a1).status_code == 404
