@@ -209,3 +209,21 @@ def test_a_bot_stops_with_its_owner_and_never_writes_into_an_encrypted_group(cli
     with SessionLocal() as db:
         c = db.get(M.Conv, g); st = dict(c.state or {}); st["_g"] = {k: v for k, v in (st.get("_g") or {}).items() if k != "sealedAt"}; c.state = st; db.commit()
     client.delete(f"/bots/{b['id']}", headers=u1)
+
+
+def test_a_group_sealed_before_the_mark_existed_is_found_once(client, riya, admin, g):
+    set_features(client, admin, groupBots=True); u1 = login(client, "u1@demo.vibeloop.app")
+    b = client.post("/bots", headers=u1, json={"name": "Old"}).json(); hdr = {"Authorization": f"Bot {b['token']}"}
+    client.put(f"/conv/{g}/bots/{b['id']}", headers=riya, json={"on": True})
+    with SessionLocal() as db:
+        c = db.get(M.Conv, g); st = dict(c.state or {}); st["_g"] = {k: v for k, v in (st.get("_g") or {}).items() if k not in ("sealedAt", "sealChecked")}; c.state = st
+        db.add(M.ChatMsg(conv_id=g, sender="usr_riya", kind="text", text="[encrypted]", enc={"v": 3, "megolm": {}})); db.commit()
+    try:
+        assert client.post("/bot/send", headers=hdr, json={"convId": g, "text": "hi"}).status_code == 409
+        with SessionLocal() as db: assert (db.get(M.Conv, g).state["_g"]).get("sealedAt")
+        assert client.put(f"/conv/{g}/bots/{b['id']}", headers=riya, json={"on": True}).status_code == 409
+    finally:
+        with SessionLocal() as db:
+            for m in db.query(M.ChatMsg).filter(M.ChatMsg.conv_id == g, M.ChatMsg.enc.is_not(None)): db.delete(m)
+            c = db.get(M.Conv, g); st = dict(c.state or {}); st["_g"] = {k: v for k, v in (st.get("_g") or {}).items() if k not in ("sealedAt", "sealChecked")}; c.state = st; db.commit()
+        client.delete(f"/bots/{b['id']}", headers=u1)

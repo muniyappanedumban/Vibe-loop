@@ -49,6 +49,19 @@ def _new_token(db: Session, bid: str, b: dict) -> str:
 def _public(bid: str, b: dict) -> dict: return {"id": bid, "name": b["name"], "owner": b["owner"], "at": b["at"]}
 
 
+def sealed(db: Session, c: M.Conv) -> bool:
+    """Is this group end-to-end encrypted? Marked on its first sealed message (routes_chat). Groups sealed before that mark existed are
+    found once by one query on their messages and marked then (sealChecked: asked once, never again per message)."""
+    g = dict((c.state or {}).get("_g") or {})
+    if g.get("sealedAt"): return True
+    if g.get("sealChecked"): return False
+    from sqlalchemy import select as _sel
+    hit = db.scalar(_sel(M.ChatMsg.at).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.enc.is_not(None)).limit(1))
+    from .routes_groups import save
+    g["sealedAt" if hit else "sealChecked"] = hit or M.now_ms(); save(c, g); db.commit()
+    return bool(hit)
+
+
 @router.post("/bots")
 def make(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _on(db, u): raise HTTPException(403, "Bots are turned off")
@@ -87,6 +100,7 @@ def add_to_group(cid: str, bid: str, b: dict = Body(...), u: M.User = Depends(cu
     if not _on(db, u): raise HTTPException(403, "Bots are turned off")
     from .routes_groups import group, need_admin, save, changed
     c = group(db, cid, u); need_admin(c, u); bot = _bot(db, bid)
+    if b.get("on") and sealed(db, c): raise HTTPException(409, "This group is end-to-end encrypted: bots can't be added")
     if not bot: raise HTTPException(404, "Bot not found")
     g = dict((c.state or {}).get("_g") or {}); have = [x for x in (g.get("bots") or []) if x != bid]
     if b.get("on"): have.append(bid)
@@ -109,7 +123,7 @@ def bot_send(body: BotSendIn, authorization: str = Header(""), db: Session = Dep
     from .leaving import gone_for
     if gone_for(None, db.get(M.User, bot["owner"])): raise HTTPException(403, "This bot's owner is no longer here")      # suspended, erased or leaving
     bid = parts[1]; c = db.get(M.Conv, body.convId); text = body.text.strip()
-    if c and ((c.state or {}).get("_g") or {}).get("sealedAt"): raise HTTPException(409, "This group is end-to-end encrypted: a bot can't post in it")
+    if c and c.group and sealed(db, c): raise HTTPException(409, "This group is end-to-end encrypted: a bot can't post in it")
     if not c or not c.group or bid not in ((((c.state or {}).get("_g") or {}).get("bots")) or []): raise HTTPException(403, "This bot isn't in that group")
     if not 0 < len(text) <= MAX_TEXT: raise HTTPException(400, f"Text is 1-{MAX_TEXT} characters")
     from .user_app import limit
