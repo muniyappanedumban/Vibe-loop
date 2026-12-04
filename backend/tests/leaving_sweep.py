@@ -108,6 +108,8 @@ def seed(S) -> dict:
         from app.routes_chat import live_filter
         for c in {j.conv_id for j in db.scalars(_sel(JarItem))}:      # the Memory Jar keeps only words of a message still in the chat: point one at a live one
             m = db.scalar(_sel(M.ChatMsg.id).where(M.ChatMsg.conv_id == c, M.ChatMsg.deleted.is_(False), live_filter(now)).limit(1))
+            if not m and db.get(M.Conv, c):      # no chat row of the seed made it into this chat (a column the filler can't fill): write one plain message by the person
+                m = M.nid('msg'); db.add(M.ChatMsg(id=m, conv_id=c, sender=WHO, kind='text', text='swpword', at=now)); db.flush()
             j = db.scalar(_sel(JarItem).where(JarItem.conv_id == c).limit(1))
             if m and j and not db.scalar(_sel(JarItem.id).where(JarItem.conv_id == c, JarItem.msg_id == m)): j.msg_id = m
         for i in (ids.get("towns") or [])[:1]:
@@ -256,6 +258,11 @@ SHOWN = {**dict.fromkeys(("/addons/b15/wake", "/addons/b3/swaps", "/addons/b4/me
          **dict.fromkeys(("/addons/b17/silent", "/addons/b3/wishes", "/friends", "/lifereel/{sid}", "/me/lifereel", "/moods/rings", "/status", "/status/{sid}/mood", "/users/lookup"), FRIEND),
          **dict.fromkeys(("/me/mood-mutes",), OWN),
          **dict.fromkeys(("/me/export",), "the viewer's own data download: whom they follow and wrote with, as their own record (leaving_doors KEPT)")}
+def where(path: str) -> str:
+    """The file and function behind a GET path, for a failure message that says whose line to add (tests/leaving_doors.py, SHOWN here)."""
+    from app import main
+    r = next((r for r in gets(main.app.router) if r.path == path), None)
+    return f"{r.endpoint.__module__.replace('.', '/')}.py:{r.endpoint.__name__}" if r else "?"
 def allowed(path: str) -> str | None: return SHOWN.get(path) or (HUSH if "/conv/{cid}" in path or "/convs/{cid}" in path or path in ("/conv", "/convs") else None)   # the chat list shows the same group chats /conv/{cid} does
 # Every route that showed the ordinary person in the last whole run (SQLite runner on integration 9d9928c2, 1 Dec; 171 routes, the same
 # total as the old per-slice LEAST). Named, not counted per slice: slices are cut by path, so new routes move routes between

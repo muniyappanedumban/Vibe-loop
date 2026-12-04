@@ -16,13 +16,13 @@ def allowed(eng, table: str) -> dict[str, list[str]]:
         if m: out[m.group(1)] = re.findall(r"'((?:[^']|'')*)'", m.group(2))
     return out
 
-def _value(table: str, c, i: int, ok: dict | None = None):
+def _value(table: str, c, i: int, ok: dict | None = None, k: int = 0):
     if (table, c.name) in WORDS: return WORDS[table, c.name]
     if ok and ok.get(c.name): return ok[c.name][i % len(ok[c.name])]
     t = str(c.type).upper(); n = getattr(c.type, "length", None)
     if "JSON" in t: return {"n": i}
     if "BOOL" in t: return False
-    if "BIGINT" in t: return PAST + i
+    if "BIGINT" in t: return PAST + i + 60_000 * k      # later columns a minute later each: checks like expires_at > started_at hold
     if "INT" in t: return i + 1
     if any(x in t for x in ("FLOAT", "DOUBLE", "NUMERIC", "REAL")): return i + 0.5
     if "BYTEA" in t: return b"x%d" % i
@@ -41,9 +41,9 @@ def fill(eng) -> dict[str, int]:
             ok = allowed(eng, t.name)
             for i in range(n):
                 r = {}
-                for col in t.columns:
+                for k, col in enumerate(t.columns):
                     if col.computed is not None or col.identity is not None: continue
-                    if (fk := fks.get(col.name)) is None: r[col.name] = _value(t.name, col, i, ok); continue
+                    if (fk := fks.get(col.name)) is None: r[col.name] = _value(t.name, col, i, ok, k); continue
                     up = made.get(fk.column.table.name) if fk.column.table is not t else None
                     if up: r[col.name] = up[i % len(up)].get(fk.column.name)
                     else: assert col.nullable, f"{t.name}.{col.name} needs a row of {fk.column.table.name}"; r[col.name] = None
