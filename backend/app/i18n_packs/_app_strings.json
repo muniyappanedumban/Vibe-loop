@@ -6732,5 +6732,9 @@
  "app.components.QuestsCard.title": "Missions",
  "app.components.QuestsCard.sub": "Visit the places and check in to tick them off",
  "app.components.QuestsCard.complete": "Done!",
- "app.components.QuestsCard.tap_start": "Tap to start"
+ "app.components.QuestsCard.tap_start": "Tap to start",
+ "app.chat.CallsTop.link": "Call link",
+ "app.chat.CallsTop.plan": "Plan a call",
+ "app.chat.CallsTop.favourites": "Favourites \u00b7 your pinned chats",
+ "app.chat.CallsTop.call": "Call"
 }

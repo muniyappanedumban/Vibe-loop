@@ -1477,3 +1477,4 @@ from . import glow_creator; app.include_router(glow_creator.router)  # Glow gaps
 from . import glow_admin; app.include_router(glow_admin.router)  # Glow gaps batch 4: ranking simulator, usage per creator, product experiments (tab vibeloop7, all OFF)
 from . import glow_business; app.include_router(glow_business.router)  # R169 5.2 Glow Business settings (features.glowBusiness OFF; vibeloop3)
 from . import admin_settings_registry; app.include_router(admin_settings_registry.router)  # R168 VibeGovern admin side (vibeloop5 bg)
+from . import r171_hush  # noqa: F401  R171 Hush redesign switches (callsHub OFF; vibeloop2)
