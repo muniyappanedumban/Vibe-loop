@@ -46,7 +46,8 @@ def test_a_repeat_infringer_is_flagged_only_when_the_admin_sets_a_number(client,
     from tests.test_v5 import set_features      # noqa: F401  (same admin helpers)
     bob = login(client, "u5@demo.vibeloop.app")
     def takedown():
-        pid = client.post("/posts", json={"kind": "thought", "text": "copied again"}, headers=bob).json()["id"]
+        with SessionLocal() as db:      # made directly: four posts in a row would meet the posting limit, which isn't what is tested
+            p = M.Post(author_id="u5", kind="thought", text="copied again"); db.add(p); db.commit(); pid = p.id
         n = client.post("/copyright/notices", json={**NOTICE, "postId": pid}, headers=riya).json()
         assert client.post(f"/admin/copyright/{n['id']}/decide", json={"action": "takedown"}, headers=admin).status_code == 200
     flags = lambda: SessionLocal().query(M.SpamFlag).filter_by(user_id="u5", kind="repeat_infringer").count()      # noqa: E731
