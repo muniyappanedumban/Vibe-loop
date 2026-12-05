@@ -94,6 +94,7 @@ BASE["features"].setdefault("colourSearch", False)   # G16: find posts by colour
 BASE["features"].setdefault("moodSearch", False)  # G16: posts by mood on the search page
 BASE["features"].setdefault("passkeys", False)  # A11 sign in with a passkey (passkeys.py); also needs PASSKEY_RP_ID and PASSKEY_ORIGINS
 BASE["features"].setdefault("imageAlt", True)  # ON: the released app has it. M23: people's own descriptions of their pictures, for screen readers
+for _k in ("mysteryDrop", "togetherTimer", "placeDrop"): BASE["features"].setdefault(_k, True)   # ON: the released app has these chat cards; L1792 (vibeloop5 bg): the admin's switches now close them
 BASE["features"].setdefault("editHistory", True)  # ON: the released app has it. P18: earlier texts of an edited Hush message are kept (5) and shown to its readers
 BASE["features"].setdefault("safetyNumbers", False)  # R162: compare a code with the other person (E2EE chats), a warning when it changes
 BASE["features"].setdefault("chatSafety", False)  # P11: block, report or leave from a Hush chat's own panel

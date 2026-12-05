@@ -689,6 +689,21 @@ audienceHours|Active hours|A creator sees at which hours their audience reacts, 
 vibeRooms|VibeRooms|Room themes the admin keeps; a group's admins apply one in one step
 feedStats|Feed numbers|Staff see how the feed is used: impressions and sources, rounded and never per person
 searchTop|Popular searches|Staff see the most searched words, only words many different people searched
+||||||| parent of 4597ab3fc (Feature inventory notes for vibeloop5's 13 switches (gen_feature_inventory.py stopped without them) [skip ci])
+[C|Admin and settings, vibeloop5]
+adCards|Carousel and event ads|Ads with several cards or an event date, shown in the app when ads are on
+adLeadForm|Lead-form ads|An ad that opens a short form so a business can ask to be contacted
+callFilters|Call filters|Choose who may call: everyone, people you know, or nobody new
+coupons|Plan coupons|Codes that lower the price of a plan, set by staff
+fontChoice|Font choice|Each person picks the letter style the app uses for them
+ghostSchedule|Ghost schedule|Set times when one appears offline in Hush
+homeDistrict|Home district|A person's own district, used for local things they choose
+moneyReminders|Money reminders|Tell people before a price quote ends or when a campaign has used most of its budget
+notifTypes|Notification types|Turn single kinds of notifications on or off, one by one
+supportProblems|Support patterns|Problems that keep coming to support become a help article or a staff task
+vibemojiPictures|VibeMoji pictures|Our own drawn emoji pictures in pickers
+videoControls|Video controls|Playback speed, skip and captions on videos
+watchHistory|Watch history|The Drops one watched, kept for the person and clearable by them
 """
 
 # Category D: why people can't have it yet (first match wins: key, then place)
