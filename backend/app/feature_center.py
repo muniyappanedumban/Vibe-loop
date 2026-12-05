@@ -140,6 +140,19 @@ class Viewer:
         return x["glow"] if len(x) == 2 and x["glow"] == x["hush"] else None      # which section isn't known: only what holds in both
 
 USER_OFF = {"vibeId", "vibeConstellation", "vibeTrace", "vibeCapsule", "vibeEcho", "vibeArchive", "vibeFlow", "vibeCapsulePlace"}      # R167 (owner 5 Dec): every innovation module can be switched off by the person, unless the admin's rule says userOff false
+# Admin switch audit (vibeloop7, .coord/ADMIN_SWITCH_GAPS_vibeloop7.md): Glow switches the code reads but META had no owner for.
+# Each stays at its BASE default (setdefault: never changes a released ON, unset ones start OFF), the app keeps reading `=== true`.
+GLOW7 = ("algorithmGuide audienceGrowth audioPosts autoEdits blinkChains blinkChoose canvasPosts captionExport captionGuide competitions creatorAnalytics "
+         "creatorGrowth creatorTools darkroom drafts dswitch duets feedDial followRequests glowComments glowLikes glowShares learningCentre lifeReel linkPosts "
+         "loopBattles loopExtras magicFilters mediaViewer moodRing notInterested personas postInteractionControls questionPosts savedSearches scheduledLive "
+         "shoppingTags smartFilters sfAnimatedText sfAutoTime sfCustomTemplates sfDate sfFestival sfMood sfMultilingual sfSmartText sfTime sfWeather sfWeatherInfo "
+         "sounds statuses stickerStudio swipeWorlds topicFollow trendcheck videoGuide videoRender videoTimeline watchEvents").split()
+LATE_ON = {"glowComments", "glowLikes", "glowShares"}      # interactions.py loads later and sets these ON (released app); a False here first would win
+for _k in GLOW7:
+    if _k not in LATE_ON: BASE["features"].setdefault(_k, False)
+    META.setdefault(_k, ("glow", "vibeloop7", "normal", []))
+GLOW7_LOOKS = {"darkroom", "magicFilters", "moodRing", "smartFilters", "sfAnimatedText", "sfCustomTemplates", "sfFestival", "sfMood", "sfWeather", "stickerStudio"}
+USER_OFF |= GLOW7_LOOKS      # looks: each person may switch them off for themselves (feature_center user toggle), unless the admin's rule says userOff false
 
 
 def may_switch_off(key: str, rule: dict) -> bool:
