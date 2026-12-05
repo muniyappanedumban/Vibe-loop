@@ -13,6 +13,7 @@ MISSION = {"items": [{"id": "south-blr", "title": "South Bengaluru walk", "steps
 def gate(monkeypatch):
     from app import location_gate as G
     monkeypatch.setattr(G, "allowed", lambda db, u: True)
+    age("usr_riya", "1990-01-01", False)      # a known adult (the demo account has no date of birth)
 
 
 def test_off_and_staff_only(client, admin, riya):
