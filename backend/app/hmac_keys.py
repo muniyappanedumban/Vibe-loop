@@ -12,6 +12,8 @@ fixed label. JWT_SECRET then signs sign-ins only, so rotating it after a leak br
   subkey("onetap.<app>")     the name a OneTap partner knows a person by
   subkey("webviews")         one visitor of a public page counts once a day (web_views)
   subkey("bot.token")       a group bot's token is kept only as this HMAC (group_bots)
+  subkey("search.who")      the daily pseudonym in search logs (search_ux; groups change once at the switch)
+  subkey("promo.visitor")   one visitor of a promo link counts once a day (promo_links)
   subkey("ads.convdedupe")   the key that makes an app conversion count once
   subkey("search.day")       the day's pseudonym of a searcher (search_ux; quality numbers count people, never name them)
   subkey("promo.visitor")    the day's pseudonym of a promo link's visitor (promo_links; the address is never stored)

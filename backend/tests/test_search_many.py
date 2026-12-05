@@ -5,6 +5,18 @@ from app.db import SessionLocal, engine
 from tests.conftest import login
 
 
+@pytest.fixture(autouse=True)
+def _trigrams(client):
+    """Close spellings need pg_trgm (migration b2d6f0a4c8e1 makes it; a test database from create_all may not have it). It was made by
+    another test file earlier in the run, so this file failed when run alone or first."""
+    from sqlalchemy import text
+    from app import routes_search2
+    with SessionLocal() as db:
+        if db.get_bind().dialect.name == "postgresql" and not db.execute(text("select 1 from pg_extension where extname = 'pg_trgm'")).first():
+            db.execute(text("create extension if not exists pg_trgm")); db.commit(); routes_search2._trgm.clear()
+    yield
+
+
 def _people(*rows):
     with SessionLocal() as db:
         for uid, name, k in rows: db.add(M.User(id=uid, email=f"{uid}@t.example", handle="@" + uid, name=name, role="user", password_hash="!x", **k))
@@ -38,7 +50,7 @@ def test_hidden_in_hush_is_for_friends(client, riya):
 
 
 def test_the_website_finds_the_exact_name_among_many_who_did_not_choose_it(client):
-    yes = {"social": {"privacy": {"searchEngines": True}}}
+    yes = {"social": {"privacy": {"searchEngines": True}}, "verified": True}      # the website shows only verified public profiles (public_site._visible_user)
     _people(*((f"wb{i}", f"Kaveri {i}", {}) for i in range(80)), ("wb_yes", "Kaveri", yes))
     h = client.get("/_site/search?q=kaveri").text
     assert "/@wb_yes" in h and "/@wb1" not in h

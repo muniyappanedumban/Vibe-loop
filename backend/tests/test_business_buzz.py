@@ -15,7 +15,7 @@ def test_buzz(client, admin, riya):
     n = client.post("/org/updates", headers=riya, json={"text": "Grand opening this Sunday"}).json()
     assert client.post("/org/updates", headers=riya, json={"kind": "offer", "text": "20% off all week"}).status_code == 400   # offer needs end date
     end = int(time.time() * 1000) + 3 * 86_400_000
-    client.post("/org/updates", headers=riya, json={"kind": "offer", "text": "20% off all week", "validUntil": end, "link": "https://dendo.example.test/offer"})
+    client.post("/org/updates", headers=riya, json={"kind": "offer", "text": "20% off all week", "validUntil": end, "link": "https://shop.example.test/offer"})
     assert client.post("/org/updates", headers=riya, json={"text": "bad link here", "link": "http://x.test"}).status_code == 400
     u1 = login(client, "u1@demo.vibeloop.app")
     with SessionLocal() as db: db.get(M.User, client.get("/me", headers=u1).json()["id"]).state = "TN"; db.commit()

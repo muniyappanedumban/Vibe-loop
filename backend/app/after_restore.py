@@ -178,6 +178,9 @@ def _settle(db: Session, v: dict, check: bool) -> dict:
                     if leaving(u) and (s.get("deleteAt") or 0) >= listed: db.rollback(); continue
                     at = max(listed, now + 7 * DAY) if what == "leaving" else listed      # somebody who took it back after the restore can do so again
                     u.settings = {**s, "deleteRequestedAt": s.get("deleteRequestedAt") or now, "deleteAt": at}; u.token_version = (u.token_version or 0) + 1
+                    if not check:      # the same steps as a deletion asked for in the app (routes_trust.request_delete): location shares end, every phone is signed out and its push token goes
+                        from .routes_orbit import end_for; end_for(db, u.id)
+                        from .session_end import end; end(db, u.id, tell=False, words="deleting")
                     n["erasedLater" if what == "erase" else "leaving"] += 1
                 else:      # they took their deletion back after the backup
                     if (s.get("deleteRequestedAt") or 0) > v["at"]: db.rollback(); continue      # they asked after the restore: it stands
@@ -203,7 +206,16 @@ def run(check: bool = False, sign_out: bool = False, accounts: int | None = None
         if name and not _known(db).get("list"): v = read(name)      # a backup from before the list existed; never the list of another database
         else: v = older(db)
         out["olderCopy"] = v is not None; out["keysDontFit"] = _keys_fit(db)
-        end = lambda: db.execute(update(M.AuthSession).where(M.AuthSession.revoked_at.is_(None)).values(revoked_at=M.now_ms()).execution_options(synchronize_session=False)).rowcount      # noqa: E731
+        def end() -> int:
+            """Everybody signed out after a restore, through session_end.end (sessions, known phones and push tokens together), one person at a time
+            in batches of 500 people, committed per batch: a big database never holds one huge transaction."""
+            from .session_end import end as end_sessions
+            n, last = 0, ""
+            while True:
+                who = list(db.scalars(select(M.AuthSession.user_id).where(M.AuthSession.revoked_at.is_(None), M.AuthSession.user_id > last).distinct().order_by(M.AuthSession.user_id).limit(500)))
+                if not who: return n
+                for uid in who: n += len(end_sessions(db, uid, tell=False, words="out"))
+                db.commit(); last = who[-1]
         if v is None:
             k = _known(db)
             if sign_out and not check: out["signInsEnded"] = end(); db.commit()

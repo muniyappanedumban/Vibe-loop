@@ -57,7 +57,7 @@ def test_a_group_message_costs_the_same_however_many_read_it(client, monkeypatch
     def run(n):
         with SessionLocal() as db:
             ids = ["u1"]
-            for i in range(n): u = M.User(id=f"many{n}_{i}", handle=f"many{n}_{i}", name="M", email=f"many{n}_{i}@demo.vibeloop.app"); db.add(u); ids.append(u.id)
+            for i in range(n): u = M.User(id=f"many{n}_{i}", handle=f"many{n}_{i}", name="M", email=f"many{n}_{i}@demo.vibeloop.app", password_hash="!x"); db.add(u); ids.append(u.id)
             db.flush(); c = M.Conv(title="Big", group=True, members=ids); db.add(c); db.flush()
             m = M.ChatMsg(conv_id=c.id, sender="u1", kind="text", text="hello"); db.add(m); db.commit(); cid, mid = c.id, m.id
         sent.clear(); q = []
