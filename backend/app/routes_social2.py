@@ -308,7 +308,7 @@ def hood_owner(tid: str, b: HoodOwnerIn, u: M.User = Depends(current_user), db: 
     t, mem = _mod(db, tid, u, 3); new = db.get(M.TownMember, (t.id, b.uid)); who = db.get(M.User, b.uid)
     from .leaving import gone_for
     from .v2common import blocked_between
-    if not new or new.role != "admin" or who.suspended or blocked_between(db, u.id, who.id) or gone_for(u, who): raise HTTPException(409, "Pick one of the Hood's admins")
+    if not new or not who or new.role != "admin" or who.suspended or blocked_between(db, u.id, who.id) or gone_for(u, who): raise HTTPException(409, "Pick one of the Hood's admins")
     mem.role, new.role, t.owner_id = "admin", "owner", who.id
     db.add(M.Notice(user_id=who.id, kind="system", title=f"You now own the Hood {t.name}", body=f"{u.name} handed it to you.")); audit(db, u.handle, "town.owner", f"{t.id} -> {who.id}"); db.commit()
     from .routes_chat import town_json
@@ -328,10 +328,13 @@ def hood_decide(tid: str, uid: str, decision: str, u: M.User = Depends(current_u
     r = db.get(M.TownJoinRequest, (t.id, uid[:40]))
     if not r: raise HTTPException(404, "No pending request")
     db.delete(r)
-    if decision == "approve" and not db.get(M.TownMember, (t.id, r.user_id)) and not db.get(M.TownBan, (t.id, r.user_id)):
-        db.add(M.TownMember(town_id=t.id, user_id=r.user_id, role="member"))
+    from .leaving import gone_for
+    who = db.get(M.User, r.user_id); was = db.get(M.TownMember, (t.id, r.user_id))
+    joined = decision == "approve" and not was and not db.get(M.TownBan, (t.id, r.user_id)) and not gone_for(u, who)      # banned or gone since asking: not let in
+    if joined: db.add(M.TownMember(town_id=t.id, user_id=r.user_id, role="member"))
     from .v2common import chat_notice
-    chat_notice(db, r.user_id, "town", f"{'Welcome to' if decision == 'approve' else 'Not approved for'} {t.name}", "", "TownRoom" if decision == "approve" else "Towns", {"id": t.id})
+    if who and not gone_for(None, who):      # told what really happened: never "Welcome" to somebody who wasn't let in
+        chat_notice(db, r.user_id, "town", f"{'Welcome to' if joined or was else 'Not approved for'} {t.name}", "", "TownRoom" if joined or was else "Towns", {"id": t.id})
     audit(db, u.handle, f"town.request_{decision}", f"{t.id} {uid}"); db.commit(); return {"ok": True}
 
 @router.delete("/towns/{tid}/messages/{mid}")
