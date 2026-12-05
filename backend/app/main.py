@@ -1274,6 +1274,9 @@ from . import gif_library; app.include_router(gif_library.router)  # GIFs from u
 from . import service_status; app.include_router(service_status.router)  # EM-17-128 public service status + staff notices
 from . import speech; app.include_router(speech.router)  # voice typing via self-hosted whisper (EM-09-003, features.speechInput)
 from . import local_ai; app.include_router(local_ai.router)  # self-hosted read aloud (Piper) + translation (LibreTranslate), off by default
+from . import avatar_maker; app.include_router(avatar_maker.router)  # R164 avatar maker (features.avatarMaker, OFF)
+from . import spotlight; app.include_router(spotlight.router)  # R164 Spotlight (features.spotlight, OFF)
+from . import snap_score; app.include_router(snap_score.router)  # R164 snap score (features.snapScore, OFF, adults only)
 from . import routes_vitals; app.include_router(routes_vitals.router)  # Vitals: real system health for Admin → Vitals (ops.read)
 from . import ads_delivery; app.include_router(ads_delivery.router)   # R114 port: why an ad did or did not show
 from . import what_next; app.include_router(what_next.router)  # audit A/L2 viewer picks the next video (OFF)
