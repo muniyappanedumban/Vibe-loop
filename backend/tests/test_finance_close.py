@@ -10,7 +10,8 @@ DAY = 86_400_000; IST = 19_800_000
 @pytest.fixture()
 def on(monkeypatch):
     from app.cache import cache
-    monkeypatch.setitem(BASE["features"], "financeClose", True); cache.clear()
+    for k in ("money", "financeClose"): monkeypatch.setitem(BASE["features"], k, True)      # it depends on money (feature_registry)
+    cache.clear()
 
 def yesterday():
     d = dt.datetime.fromtimestamp((M.now_ms() + IST) / 1000, dt.timezone.utc).date() - dt.timedelta(days=1)
