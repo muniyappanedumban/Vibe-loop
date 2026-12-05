@@ -121,6 +121,8 @@ SETTINGS = [
     # ---------------- Global ----------------
     _s("access.signupOpen", "global", "Sign-up open", "bool", True, True),
     _s("auth.requirePhone", "global", "Require a verified phone number (members with only an email are asked to add one at sign-in)", "bool", False, True),
+    _s("limits.aiPerDay", "global", "AI tools: uses per person per day, all tools together (0 = no cap; the hourly rate limit still applies)", "int", 0, True, "AI-area gap L1560: a cost cap on our own AI servers (captions, voice typing, Saathi, Studio Write).", min=0, max=10000),
+    _s("limits.aiPerDayEach", "global", "AI tools: uses per person per day for each tool (0 = no cap)", "int", 0, True, "L1560: one tool can't use up the whole day.", min=0, max=10000),
     _s("limits.otpResendSec", "global", "OTP resend cooldown (s, 0 = off; the rate limiter still applies)", "int", 0, True, min=0, max=600),
     _s("limits.walletMaxBalance", "global", "Wallet: most credits one person can hold", "int", 100000, True, "R136 wallet credits (separate from Points).", min=1, max=10_000_000),
     _s("limits.walletAdminSingleMax", "global", "Wallet: credits one finance person may add or take at once", "int", 500, True, "R136: above this a second person approves (makerchecker).", min=1, max=1_000_000),

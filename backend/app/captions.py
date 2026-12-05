@@ -72,7 +72,7 @@ def request_auto(pid: str, u: M.User = Depends(current_user), db: Session = Depe
     from .realtime import feature
     if not feature(db, u, "autoCaptions"): raise HTTPException(403, "Auto captions are switched off")
     from .ai_stop import refuse, refuse_own
-    refuse_own(u); refuse(db)
+    refuse_own(u); refuse(db); from .ai_stop import spend; spend(db, u, "captions")
     p = _video_post(db, pid, u)
     j = _job(db, p.id)
     if j and (j.value or {}).get("status") in ("queued", "running"): return {"status": j.value["status"], "captions": (p.edit or {}).get("captions") or []}

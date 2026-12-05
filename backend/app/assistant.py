@@ -112,7 +112,7 @@ def start(b: NewIn, req: Request, u: M.User = Depends(current_user), db: Session
     _on(db, u)
     if not settings(db)["enabled"]: raise HTTPException(403, "Saathi is switched off right now — use Help or Speak Up")
     from .ai_stop import refuse, refuse_own
-    refuse_own(u); refuse(db); enforce_write("assistant", u.id, client_ip(req))
+    refuse_own(u); refuse(db); enforce_write("assistant", u.id, client_ip(req)); from .ai_stop import spend; spend(db, u, "saathi")
     cid = "asc_" + uuid.uuid4().hex[:16]; lang = b.lang.lower() if b.lang.lower() in LABEL else "en"
     from .config_resolver import english_only_now
     if english_only_now(db): lang = "en"      # R100: English only while languagePacks is OFF

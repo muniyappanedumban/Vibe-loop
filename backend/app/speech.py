@@ -44,6 +44,7 @@ def transcribe(b: SpeechIn, u: M.User = Depends(write_limit("assistant")), db: S
     m = db.get(M.MediaFile, mid) if mid.isalnum() else None
     if not m or m.owner_id != u.id or m.kind not in ("audio", "video"): raise HTTPException(404, "Voice clip not found")
     if m.duration_sec and m.duration_sec > MAX_SEC: raise HTTPException(400, f"Keep it under {MAX_SEC} seconds")
+    from .ai_stop import spend; spend(db, u, "voice")      # L1560 cost cap
     from .ai_stop import WORDS, stopped
     if why := WORDS if stopped(db) else None if FFMPEG and captions.capable() else "Voice typing isn't available on this server yet — please type instead.":
         _drop(db, m, None); raise HTTPException(503, why)      # what somebody said isn't kept because we couldn't read it
