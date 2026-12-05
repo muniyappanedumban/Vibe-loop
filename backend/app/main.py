@@ -1333,6 +1333,7 @@ from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped 
 from . import media_rights; app.include_router(media_rights.router)  # §5 media downloads + watermark-free/UHD entitlements (features.mediaDownloads)
 from . import badges; app.include_router(badges.router)  # #348 verification badge types (admin on/off, paid review SKU off)
 from . import motion_cfg; app.include_router(motion_cfg.router)  # 266-place motion & graphics (owner approved 28 Nov)
+from . import vibemarks; app.include_router(vibemarks.router)  # R166 VibeMarks: one VL_* mark library + admin drafts/publish/rollback (features.vibeMarks, OFF)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
 from . import routes_deactivate; app.include_router(routes_deactivate.router)  # EM-17-044 temporary deactivation, reactivate on sign-in
 from . import link_safety; app.include_router(link_safety.router)  # curated #016 safe links: staff blocklist (checks run on device)

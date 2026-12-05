@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { indexMarks, resolveMark } from '../src/lib/vibemarks';
+const MARKS = indexMarks(JSON.parse(fs.readFileSync('src/lib/vibemarks.json', 'utf8')));
+
+test('every mark id is unique, named, and its built-in icon exists in our own icon set', () => {
+  const icons = fs.readFileSync('src/components/Icon.tsx', 'utf8');
+  const rows = Object.values(MARKS); assert.ok(rows.length > 300);
+  for (const r of rows) { assert.match(r.id, /^VL_[A-Z]+_[A-Z0-9_]+$/); assert.ok(r.name); if (r.icon) assert.ok(icons.includes(`'${r.icon}'`), r.id); }
+});
+
+test('OFF draws today\'s icon; ON draws published art; missing art or icon falls back, never blank', () => {
+  const art = { VL_NAV_HOME: { light: '/media/a.png', dark: '/media/b.png', alt: 'Home' } };
+  assert.deepEqual(resolveMark(MARKS, 'VL_NAV_HOME', art, { on: false }), { kind: 'icon', icon: 'home', alt: 'Home' });
+  assert.equal((resolveMark(MARKS, 'VL_NAV_HOME', art, { on: true }) as any).uri, '/media/a.png');
+  assert.equal((resolveMark(MARKS, 'VL_NAV_HOME', art, { on: true, dark: true }) as any).uri, '/media/b.png');
+  assert.equal(resolveMark(MARKS, 'VL_MODE_AVAILABILITY', {}, { on: true }).kind, 'text');
+  assert.equal(resolveMark(MARKS, 'VL_UNKNOWN_THING', null, { on: true }).alt, 'thing');
+});
