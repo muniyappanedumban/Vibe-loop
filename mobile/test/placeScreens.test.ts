@@ -5,11 +5,12 @@ import { sectionOn } from '../src/lib/sectionSwitches';
 
 const NEED: Record<string, Record<string, boolean>> = {
   TravelList: { travel: true, travelList: true }, Trips: { travel: true, travelTrips: true }, Trip: { travel: true, travelTrips: true },
-  Notes: { travel: true, travelGuide: true }, OneTap: { oneTap: true }, WorthItCompare: { worthit: true }, WorthItEdit: { worthit: true },
+  OneTap: { oneTap: true }, WorthItCompare: { worthit: true }, WorthItEdit: { worthit: true },
 };
 test('places screens are closed unless their switches are on', () => {
   for (const [r, on] of Object.entries(NEED)) {
     assert.equal(sectionOn(r, undefined), false, r); assert.equal(sectionOn(r, {}), false, r); assert.equal(sectionOn(r, on), true, r);
   }
   assert.equal(sectionOn('TravelList', { travelList: true }), false);   // the travel section itself must be on too
+  assert.equal(sectionOn('Notes', {}), true);   // 'Notes' is the released personal notes screen, never a travel one
 });

@@ -32,7 +32,7 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   BoostCreate: ['money', 'ads'], Boosts: ['money', 'ads'], BoostDetail: ['money', 'ads'],
   Stash: ['money'], CreatorPlan: ['creatorTools'], DropTools: ['creatorTools'], CreatorLearn: ['creatorTools'], CreatorPlanner: ['creatorTools'], DropLabels: ['creatorTools'], SeriesView: ['creatorTools'], AskRemoval: ['creatorTools'], CreatorBooks: ['money', 'creatorBooks'], CreatorSales: ['money', 'creatorSales'],
   TravelPlace: ['travel'], TravelGuide: ['travel', 'travelGuide'], TravelSettings: ['travel|view360'],   // R154; a|b: one is enough
-  TravelList: ['travel', 'travelList'], Trips: ['travel', 'travelTrips'], Trip: ['travel', 'travelTrips'], Notes: ['travel', 'travelGuide'],   // places screens (vibeloop7's sweep): the server's own switches, OFF until the admin opens them
+  TravelList: ['travel', 'travelList'], Trips: ['travel', 'travelTrips'], Trip: ['travel', 'travelTrips'],   // places screens (vibeloop7's sweep): the server's own switches, OFF until the admin opens them
   OneTap: ['oneTap'], WorthItCompare: ['worthit'], WorthItEdit: ['worthit'],
   MeetingNew: ['meetingPages'], MeetingView: ['meetingPages'],
 };
