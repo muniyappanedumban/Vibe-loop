@@ -5,11 +5,9 @@ ix_post_reactions_post_key; the throttle sits in the shared rate limiter, so eve
 not lost: the next event (or the author opening the Drop) carries the newest counts."""
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from .config_resolver import BASE
-from .feature_registry import META
 from . import models as M
 
-BASE["features"].setdefault("liveReactionCounts", False); META["liveReactionCounts"] = ("glow", "vibeloop9", "normal", [])
+# features.liveReactionCounts is declared in config_resolver and feature_registry (no switch depends on import order)
 THROTTLE_SEC = 2
 
 
