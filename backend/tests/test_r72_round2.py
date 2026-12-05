@@ -223,3 +223,27 @@ def test_last_piece_of_a_colour_is_sold_once(client, riya, admin, on, monkeypatc
         alerts = (db.get(M.KV, (pay_orders.NS, obid)).value or {}).get("alerts", [])
         assert any("sold out" in x for x in alerts)
         assert not (db.get(M.KV, (pay_orders.NS, oa.json()["orderId"])) and any("sold out" in x for x in (db.get(M.KV, (pay_orders.NS, oa.json()["orderId"])).value or {}).get("alerts", [])))
+
+
+def test_tags_from_someone_leaving_are_not_asked_or_approved(client, riya, on):
+    """The leaving rule (test_erasure_waits): a tag by somebody who is leaving is neither listed nor approvable."""
+    from app.leaving import LIST
+    on("photoTags"); pid = _photo(client, riya, "leaving"); zoya = login(client, U4)
+    assert client.post(f"/posts/{pid}/tags", headers=riya, json={"userId": "u4", "x": 0.4, "y": 0.4}).status_code == 200
+    def leave(on):
+        with SessionLocal() as db:
+            u = db.get(M.User, "usr_riya"); st = dict(u.settings or {})
+            if on: st["deleteAt"] = M.now_ms() + 86_400_000
+            else: st.pop("deleteAt", None)
+            u.settings = st; db.flush()      # the leaving list follows the settings by itself
+            if on and not db.get(M.KV, (LIST, "usr_riya")): db.add(M.KV(ns=LIST, key="usr_riya", value={"at": 1}))
+            if not on: db.query(M.KV).filter(M.KV.ns == LIST, M.KV.key == "usr_riya").delete()
+            db.commit()
+    leave(True)
+    try:
+        assert client.get("/me/tags/pending", headers=zoya).json()["items"] == []
+        assert client.post(f"/posts/{pid}/tags/u4/approve", headers=zoya).status_code == 404
+    finally:
+        leave(False)
+    assert client.post(f"/posts/{pid}/tags/u4/approve", headers=zoya).status_code == 200
+

@@ -89,6 +89,9 @@ def approve(pid: str, uid: str, u: M.User = Depends(current_user), db: Session =
     _on(db, u)
     r = db.get(M.KV, (NS, f"{pid[:40]}:{uid[:40]}"))
     if not r or uid != u.id or (r.value or {}).get("status") == "declined": raise HTTPException(404, "Tag not found")
+    from .leaving import gone_for
+    p = db.get(M.Post, pid[:40]); by = db.get(M.User, str((r.value or {}).get("by") or ""))
+    if not p or p.hidden or gone_for(u, by) or gone_for(u, db.get(M.User, p.author_id)): raise HTTPException(404, "Tag not found")      # the tagger or author is leaving or gone
     r.value = {**(r.value or {}), "status": "approved"}; db.commit(); return _json(db, r)
 
 
@@ -108,6 +111,9 @@ def remove(pid: str, uid: str, u: M.User = Depends(current_user), db: Session = 
 def pending(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     rows = [r for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.endswith(":" + u.id))) if (r.value or {}).get("status") == "pending"]
+    from .leaving import Leaving
+    lv = Leaving(db, but=u.id); lv.load({str((r.value or {}).get("by") or "") for r in rows})      # one query for the people in hand
+    rows = [r for r in rows if str((r.value or {}).get("by") or "") not in lv]
     return {"items": [{"postId": r.key.split(":", 1)[0], **_json(db, r)} for r in rows]}
 
 
