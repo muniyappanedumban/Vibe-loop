@@ -584,6 +584,8 @@ callSwipeAnswer|Slide to answer|Slide to answer a call instead of the Answer but
 expenseSettled|Settled mark|Anyone in the chat can mark a shared payee card settled, or take it back; everyone sees who and when; no money moves
 meetingPages|Meeting pages|Set up meetings and interviews in the app, with a page for each meeting
 adCallButton|Call button on ads|A "Call now" button on an ad that dials the business's own profile number
+vibeSphere|VibeSphere|One page with what is happening around the person now: friends sharing their place, their Hoods, places with live Blinks; counts only
+vibeQuest|VibeQuest|Missions in the real world; a step can be checking in at a place by its name, never coordinates, never for under-18s
 priceCheck|Price check for sellers|When a seller sets a price far off what similar items cost here (a zero too many, paise for rupees), they are asked to look again; nothing is refused or changed
 jobApplicationsExpire|Old job applications go|Applications to a job that closed long ago are deleted with the retention run, unless a complaint about it is open
 ai_spam|Spam check on comments|Our own small model holds a likely spam or scam comment on a public post for the author to review; nothing is deleted, Hush is never read
