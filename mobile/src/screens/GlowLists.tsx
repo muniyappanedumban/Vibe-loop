@@ -1,0 +1,109 @@
+// Glow gaps batch 1 (tab vibeloop7; server backend/app/glow_lists.py). Festival Flow, Foodie Streets, Most Saved / Discussed and
+// look search. Each reads its own switch with === true; the state is the one the person picks here, never their position.
+import { t as $t } from '../lib/config';
+import React, { useEffect, useState } from 'react';
+import { View, Text, Pressable, ScrollView } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { T, S } from '../theme/tokens';
+import { Screen, Header, Card, Chip, Field, Btn } from '../components/UI';
+import { call } from '../lib/api';
+import { useSwitch } from '../lib/config';
+import { IN_STATES } from '../lib/india';
+import { Mo } from '../lib/motionKit';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { onLeave } from '../lib/accountScope';
+
+type Drop = { id: string; text?: string; author?: { handle?: string; name?: string }; people?: number };
+
+/** "1 person", "3 people": never "1 people". */
+export const peopleLabel = (n: number) => n === 1 ? $t("app.screens.GlowLists.one_person", "1 person") : $t("app.screens.GlowLists.n_people", "{n} people").replace('{n}', String(n));
+
+function Drops({ items, empty }: { items: Drop[] | null; empty: string }) {
+  const nav = useNavigation<any>();
+  if (!items) return null;
+  if (!items.length) return <Text style={T.small}>{empty}</Text>;
+  return <Mo motionKey="glow.r72_discover_search_typeahead_row_stagger" trigger={items.length}>{items.map(p => <Pressable key={p.id} accessibilityRole="button" onPress={() => nav.navigate('PostDetail', { id: p.id })}>
+    <Card style={{ marginBottom: S.sm }}>
+      <Text style={T.body} numberOfLines={3}>{p.text || $t("app.screens.GlowLists.a_drop", "A Drop")}</Text>
+      <Text style={T.small}>{p.author?.handle ?? ''}{typeof p.people === 'number' ? ` · ${peopleLabel(p.people)}` : ''}</Text>
+    </Card></Pressable>)}</Mo>;
+}
+
+function StatePicker({ value, onPick }: { value: string | null; onPick: (c: string) => void }) {
+  return <View style={{ marginBottom: S.md }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      {IN_STATES.map(s => <Chip key={s.code} label={s.name} active={value === s.code} onPress={() => onPick(s.code)} />)}
+    </ScrollView>
+    {value ? null : <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.GlowLists.pick_a_state", "Pick a state to see its Drops.")}</Text>}
+  </View>;
+}
+
+const Off = () => <Card><Text style={T.small}>{$t("app.screens.GlowLists.not_on_yet", "This isn't switched on yet.")}</Text></Card>;
+
+const PICK = 'vl.glow.pickedState';      // the state the person last picked on these lists (this phone only; gone at sign-out)
+onLeave(() => { AsyncStorage.removeItem(PICK).catch(() => {}); });
+
+function useStateList(path: string, on: boolean) {
+  const [st, setSt] = useState<string | null>(null); const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { AsyncStorage.getItem(PICK).then(v => { if (v) setSt(v); }).catch(() => {}); }, []);
+  const pick = (c: string) => { setSt(c); AsyncStorage.setItem(PICK, c).catch(() => {}); };
+  useEffect(() => { if (!on || !st) return; setErr(null); call<any>('GET', `${path}${path.includes('?') ? '&' : '?'}state=${st}`).then(setD).catch(e => setErr(e?.message ?? 'Error')); }, [st, on, path]);
+  return { st, setSt: pick, d, err };
+}
+
+export function FestivalFlow() {
+  const on = useSwitch('festivalFlow'); const { st, setSt, d, err } = useStateList('/glow/festival', on);
+  return <Screen><Header title={$t("app.screens.GlowLists.festival_flow", "Festival Flow")} sub={$t("app.screens.GlowLists.festival_sub", "Drops for the festival in the state you pick")} />
+    {!on ? <Off /> : <>
+      <StatePicker value={st} onPick={setSt} />
+      {err ? <Text style={T.small}>{err}</Text> : d?.festival ? <Text style={[T.h3, { marginBottom: S.sm }]}>{d.festival.name}</Text> : d ? <Text style={T.small}>{$t("app.screens.GlowLists.no_festival", "No festival in this state right now.")}</Text> : null}
+      {d?.festival ? <Drops items={d.items} empty={$t("app.screens.GlowLists.no_drops", "Nothing here yet.")} /> : null}
+    </>}</Screen>;
+}
+
+export function FoodieStreets() {
+  const on = useSwitch('foodieStreets'); const { st, setSt, d, err } = useStateList('/glow/foodie', on);
+  return <Screen><Header title={$t("app.screens.GlowLists.foodie_streets", "Foodie Streets")} sub={$t("app.screens.GlowLists.foodie_sub", "Food Drops people in the state you pick watched most this week")} />
+    {!on ? <Off /> : <>
+      <StatePicker value={st} onPick={setSt} />
+      {err ? <Text style={T.small}>{err}</Text> : <Drops items={d ? d.items : null} empty={$t("app.screens.GlowLists.no_drops", "Nothing here yet.")} />}
+    </>}</Screen>;
+}
+
+export function MostLists() {
+  const on = useSwitch('mostLists'); const [by, setBy] = useState<'saved' | 'discussed'>('saved'); const [d, setD] = useState<Drop[] | null>(null);
+  useEffect(() => { if (on) call<any>('GET', `/glow/most?by=${by}`).then(r => setD(r.items)).catch(() => setD([])); }, [by, on]);
+  return <Screen><Header title={$t("app.screens.GlowLists.most_title", "Most saved and discussed")} sub={$t("app.screens.GlowLists.most_sub", "Counted in different people, last 7 days")} />
+    {!on ? <Off /> : <>
+      <View style={{ flexDirection: 'row', marginBottom: S.md }}>
+        <Chip label={$t("app.screens.GlowLists.most_saved", "Most saved")} active={by === 'saved'} onPress={() => setBy('saved')} />
+        <Chip label={$t("app.screens.GlowLists.most_discussed", "Most discussed")} active={by === 'discussed'} onPress={() => setBy('discussed')} />
+      </View>
+      <Drops items={d} empty={$t("app.screens.GlowLists.no_drops", "Nothing here yet.")} />
+    </>}</Screen>;
+}
+
+export function LookSearch() {
+  const on = useSwitch('lookSearch'); const [emoji, setEmoji] = useState('');
+  const [d, setD] = useState<Drop[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const go = () => { setErr(null); call<any>('GET', `/glow/look?emoji=${encodeURIComponent(emoji.trim())}`).then(r => setD(r.items)).catch(e => setErr(e?.message ?? 'Error')); };
+  return <Screen><Header title={$t("app.screens.GlowLists.emoji_title", "Search by emoji")} sub={$t("app.screens.GlowLists.emoji_sub", "Find Drops that use an emoji")} />
+    {!on ? <Off /> : <>
+      <Field value={emoji} onChangeText={setEmoji} placeholder={$t("app.screens.GlowLists.an_emoji", "An emoji")} maxLength={8} />
+      <Btn title={$t("app.screens.GlowLists.search", "Search")} disabled={!emoji.trim()} onPress={go} style={{ marginVertical: S.sm }} />
+      {err ? <Text style={T.small}>{err}</Text> : <Drops items={d} empty={$t("app.screens.GlowLists.no_drops", "Nothing here yet.")} />}
+    </>}</Screen>;
+}
+
+const DESI_LANGS: [string, string][] = [['', 'Any'], ['hi', 'Hindi'], ['ta', 'Tamil'], ['te', 'Telugu'], ['ml', 'Malayalam'], ['kn', 'Kannada'], ['bn', 'Bengali'], ['mr', 'Marathi'], ['gu', 'Gujarati'], ['pa', 'Punjabi'], ['en', 'English']];
+/** L991: the state and the language the person picks. */
+export function DesiVibes() {
+  const on = useSwitch('desiVibes'); const [lang, setLang] = useState('');
+  const { st, setSt, d, err } = useStateList(lang ? `/glow/desi?lang=${lang}` : '/glow/desi', on);
+  return <Screen><Header title={$t("app.screens.GlowLists.desi_vibes", "Desi Vibes")} sub={$t("app.screens.GlowLists.desi_sub", "Drops from the state and language you pick")} />
+    {!on ? <Off /> : <>
+      <StatePicker value={st} onPick={setSt} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: S.md }}>{DESI_LANGS.map(([k, n]) => <Chip key={k || 'any'} label={n} active={lang === k} onPress={() => setLang(k)} />)}</ScrollView>
+      {err ? <Text style={T.small}>{err}</Text> : <Drops items={d ? d.items : null} empty={$t("app.screens.GlowLists.no_drops", "Nothing here yet.")} />}
+    </>}</Screen>;
+}

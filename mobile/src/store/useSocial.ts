@@ -27,7 +27,7 @@ type S = {
   creators: Creator[]; tribes: Tribe[]; lives: LiveEv[];
   posts: Post[]; sparks: Spark[]; chats: Chat[]; following: string[]; requested: string[]; saved: string[]; myReacts: Record<string, string>; joined: string[];
   blocked: string[]; restricted: string[]; reports: { id: string; target: string; reason: string; at: number }[]; seenSparks: string[]; votes: Record<string, 'a' | 'b'>;
-  privacy: { privateAccount: boolean; teenSpace: boolean; hideLikes: boolean; commentGuard: boolean; guardWords: string[]; msgRequests: boolean; guardStrangers?: boolean; guardNew?: boolean };
+  privacy: { privateAccount: boolean; teenSpace: boolean; hideLikes: boolean; commentGuard: boolean; guardWords: string[]; msgRequests: boolean; guardStrangers?: boolean; guardNew?: boolean; hideViews?: boolean; hideShares?: boolean; hideCommentCount?: boolean };
   reactionPack: number[]; lessons: string[]; reminders: string[]; profileMood: number; bio: string;
 };
 type A = {

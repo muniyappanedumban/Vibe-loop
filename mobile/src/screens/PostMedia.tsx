@@ -49,6 +49,7 @@ import { PostCard } from './Social';
 import { MomentCard, useMoments } from '../components/MomentCard';
 import { momentTrim } from '../lib/moment';
 import { useFocus } from '../lib/focusView';
+import { WorthAsk } from './GlowCreator';
 
 export type MediaItem = { url: string; kind: 'image' | 'video'; alt?: string };
 
@@ -131,6 +132,7 @@ function PostDetailScreen({ navigation, route }: any) {
           <MomentCard p={p} />
           <PhotoTags p={p} navigation={navigation} show={show} />
           <Reposts p={p} navigation={navigation} show={show} />
+          {p.scheduled ? null : <WorthAsk postId={p.id} mine={!!(p as any).mine} />}
           {p.text ? <View style={{ paddingHorizontal: S.xs }}><Translate text={p.text} /><ReadAloud text={p.text} /></View> : null}
           {p.scheduled ? null : <DropTags id={p.id} navigation={navigation} />}
           {p.scheduled ? null : <RelatedPosts id={p.id} navigation={navigation} />}

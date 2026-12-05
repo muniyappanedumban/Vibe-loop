@@ -54,7 +54,7 @@ class StickerIn(BaseModel):
     handle: str | None = Field(default=None, max_length=40)  # mention (EM-13-065)
     soundId: str | None = Field(default=None, max_length=40)  # music (R72, features.musicSticker OFF): one of our own sounds only
 
-def validate(b: StickerIn) -> dict:
+def validate(b: StickerIn, db: Session | None = None) -> dict:
     if b.kind == "quiz":
         opts = [o.strip()[:60] for o in b.options if o.strip()]
         if not b.prompt.strip() or not 2 <= len(opts) <= 4: raise HTTPException(400, "A quiz needs a question and 2–4 options")
@@ -69,6 +69,8 @@ def validate(b: StickerIn) -> dict:
         if not b.endsAt or b.endsAt <= M.now_ms(): raise HTTPException(400, "A countdown needs a future end time")
         return {"prompt": b.prompt.strip() or "Countdown", "endsAt": b.endsAt}
     if not b.url: raise HTTPException(400, "A link sticker needs an https:// URL")
+    if db is not None:      # L962 Link Spark: the same approved-link rule as link Drops (no IP, no localhost, not on the staff blocklist)
+        from .routes_post_kinds import clean_link; clean_link(db, b.url)
     return {"url": b.url, "label": b.label.strip() or "Open link"}
 
 
@@ -112,7 +114,7 @@ def add_sticker(sid: str, b: StickerIn, u: M.User = Depends(current_user), db: S
         snd = db.get(Sound, b.soundId) if b.soundId else None
         if not snd or snd.source != "original" or snd.status != "active": raise HTTPException(400, "Pick one of our own sounds")
         cfg = {"soundId": snd.id, "title": snd.title[:60]}
-    else: cfg = validate(b)
+    else: cfg = validate(b, db)
     st = BlinkSticker(spark_id=s.id, kind=b.kind, config=cfg); db.add(st); db.flush()
     if b.kind == "mention":
         from .social_notify import activity
