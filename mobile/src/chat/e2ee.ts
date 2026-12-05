@@ -9,10 +9,17 @@ import { call, loadDeviceId, useSession } from '../lib/api';
 import { feature, useConfig } from '../lib/config';
 import { asker, KEY_CHANGED, OWN_NEW } from './sealGate';
 import { pairDigits, pinDiff } from './keyPins';
+import { wrap as wrapKey, unwrap as unwrapKey } from './keyWrap';
+import { disk as keepDisk } from './sealed/keep';
 import { onLeave, same, scope } from '../lib/accountScope';
 
 const KEY = (id: string) => `vibeloop.e2ee.${id.replace(/[^\w.-]/g, '_')}`;
-const store = { get: async (k: string) => (Platform.OS === 'web' ? globalThis.localStorage?.getItem(k) ?? null : SecureStore.getItemAsync(k)), set: async (k: string, v: string) => (Platform.OS === 'web' ? globalThis.localStorage?.setItem(k, v) : SecureStore.setItemAsync(k, v)) };
+// L1513: in the browser the stored key pair is wrapped by a non-extractable browser key (keyWrap.ts, features.webKeyWrap OFF for new saves; a wrapped one is always read)
+const wrapOn = () => useConfig.getState().cfg.features?.webKeyWrap === true;
+const store = {
+  get: async (k: string) => (Platform.OS === 'web' ? unwrapKey(keepDisk, globalThis.localStorage?.getItem(k) ?? null) : SecureStore.getItemAsync(k)),
+  set: async (k: string, v: string) => (Platform.OS === 'web' ? globalThis.localStorage?.setItem(k, await wrapKey(keepDisk, v, wrapOn())) : SecureStore.setItemAsync(k, v)),
+};
 const dir = new Map<string, { keys: string[]; seal: string[]; at: number }>();   // seal: without phones that were signed out from another one (their earlier messages are still checked)
 let mine: nacl.BoxKeyPair | null = null;   // the ACTIVE account's: emptied before another one is active, or its messages would be sealed with this key
 let signer: nacl.SignKeyPair | null = null; let myDevice: string | null = null; let signing: Promise<void> | null = null;   // R164 device check: this device's Ed25519 pair (kept beside the box key) and its id on the server
