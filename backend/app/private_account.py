@@ -89,9 +89,19 @@ def holds(db: Session, author: M.User, by: M.User, text: str) -> bool:
     """Does this comment wait for the Drop's author? The one question for a new comment and for an edited one. Their own never waits: nobody could let it through."""
     if author.id == by.id: return False
     g = (author.social or {}).get("privacy") or {}
-    if g.get("commentGuard", True) and any(w.lower() in text.lower() for w in g.get("guardWords", DEMO["guardWords"])): return True      # the words the screen shows
+    if guard_words_hit(author, text): return True      # the words the screen shows
     if db.get(M.Edge, (author.id, "restrict", by.id)) is not None or guarded(db, author, by): return True
     from . import ai_spam; return ai_spam.should_hold(db, author, text)      # R71: spam/scam (features.ai_spam OFF)
+
+def guard_words_hit(author: M.User | None, text: str) -> bool:
+    """The author's own guard words are in this text (the one hold the writer is told about: they can change their words)."""
+    g = ((author.social if author else None) or {}).get("privacy") or {}
+    return bool(g.get("commentGuard", True)) and any(w.lower() in (text or "").lower() for w in g.get("guardWords", DEMO["guardWords"]))
+
+def writer_told(db: Session, author_id: str, uid: str, held: bool, text: str) -> bool:
+    """What the writer sees as "held". L1045 Quiet Restrict and the spam model (ai_spam: "the writer isn't told") are silent; the author's
+    other filters too. Only a hold for the author's guard words is shown, so the writer can change their words."""
+    return held and author_id != uid and guard_words_hit(db.get(M.User, author_id), text)
 
 def guarded(db: Session, author: M.User, by: M.User) -> bool:
     """Audit C4 (features.commentFilters OFF): the author asked to review comments of people who don't follow them, or of accounts younger than a week.

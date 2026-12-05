@@ -132,10 +132,16 @@ def comment_shown(db: Session, c: M.Comment, me: M.User):
     from .serial import comments_visible
     if not db.scalar(select(M.Comment.id).where(M.Comment.id == c.id, comments_visible([c.post_id], me))): raise HTTPException(404, "Comment not found")
 
+def _held_shown(db: Session, c: M.Comment, me: M.User) -> bool:
+    """Other people never see a held comment; the writer is told only of a guard-word hold; the post's author sees every hold."""
+    if not c.held or c.by != me.id: return bool(c.held)
+    from .private_account import writer_told
+    p = db.get(M.Post, c.post_id); return bool(p) and writer_told(db, p.author_id, me.id, True, c.text)
+
 def comment_json(db: Session, c: M.Comment, me: M.User) -> dict:
     by = db.get(M.User, c.by)
     return {"id": c.id, "postId": c.post_id, "by": me_id(c.by, me), "user": user_json(by) if by else None, "text": c.text, "at": c.at,
-            "replyTo": c.reply_to, "likes": len(c.liked_by or []), "liked": me.id in (c.liked_by or []), "mine": c.by == me.id, "held": c.held,
+            "replyTo": c.reply_to, "likes": len(c.liked_by or []), "liked": me.id in (c.liked_by or []), "mine": c.by == me.id, "held": _held_shown(db, c, me),
             "editedAt": c.edited_at, "pinned": bool(c.pinned), "mediaUrl": c.media_url, "moji": c.moji, "folded": _fold(db, me, c),
             "creatorHeart": _creator_heart(db, c, me)}
 
