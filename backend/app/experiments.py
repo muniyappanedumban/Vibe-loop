@@ -1,7 +1,8 @@
 """L274 experiments with holdouts (tab vibeloop9), on top of the existing rollouts (feature_registry: pct cohort by sha256(salt:key:user)).
 A rollout can carry a holdout (0-50 %): people in it never get the feature, even when the rollout reaches 100 %, so staff can compare.
 
-  PUT /admin/features/experiments/{key}/holdout {holdout: 0-50, reason}   config permission, audited; changes only the holdout
+  PUT /admin/features/experiments/{key}/holdout {holdout: 0-50, reason}   config permission, audited; a DRAFT of the rollout: it takes effect
+                                     only when another staff member publishes it (/admin/features/rollouts/{key}/submit, /publish), under the money and protection guards
   GET /admin/features/experiments/{key}?days=14                             analytics: days active per person, holdout vs the rest
 
 The readout: people active in the window (active_days, at most SAMPLE of them, newest first), split into holdout / in the rollout / neither,
@@ -28,11 +29,18 @@ def set_holdout(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: S
     if key in FR.NEVER_LIFTED: raise HTTPException(400, "This feature is protected and has no holdout")
     h = b.get("holdout")
     if not isinstance(h, int) or isinstance(h, bool) or not 0 <= h <= 50: raise HTTPException(422, "holdout must be a whole number 0-50")
-    reason = FR._reason(b); rs = FR.rollouts_locked(db); cur = dict(rs.get(key) or {})
+    reason = FR._reason(b)
+    from .settings_guard import money_key, protect_key
+    money_key(db, a, key); protect_key(db, a, key)      # the same guards as a rollout change: it takes the feature away from up to half
+    rs = FR.rollouts_locked(db); cur = dict(rs.get(key) or {})
     if not cur.get("salt"): raise HTTPException(409, "Start a rollout for this feature first; the holdout uses its cohort salt")
-    cur["holdout"] = h; rs[key] = cur; FR._put(db, "featureRollouts", rs)
-    audit(db, a.id, "feature.experiment.holdout", f"{key} holdout {h}% ({reason})"); db.commit()
-    return {"key": key, "holdout": h, "pct": cur.get("pct"), "state": cur.get("state")}
+    if cur.get("state") == "review": raise HTTPException(409, "A change is waiting for review; approve or withdraw it first")
+    pend = dict(cur.get("pending") or {}); pend.setdefault("pct", cur.get("pct", 0))
+    cur["pending"] = {**pend, "holdout": h, "by": a.id, "reason": reason, "at": FR._now()}      # waits: submit, then a SECOND staff member publishes
+    if cur.get("state") not in ("published", "paused"): cur["state"] = "draft"
+    rs[key] = cur; FR._put(db, "featureRollouts", rs)
+    audit(db, a.id, "feature.experiment.holdout.draft", f"{key} holdout {h}% ({reason})"); db.commit()
+    return {"key": key, "pending": cur["pending"], "holdout": cur.get("holdout") or 0, "state": cur.get("state")}
 
 
 @router.get("/admin/features/experiments/{key}")

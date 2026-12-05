@@ -423,7 +423,7 @@ def _reason(b: dict) -> str:
     if not 5 <= len(r) <= 300: raise HTTPException(422, "A reason (5–300 characters) is required")
     return r
 
-def _snap(r: dict) -> dict: return {k: r[k] for k in ("pct", "version", "publishedBy", "publishedAt") if k in r}
+def _snap(r: dict) -> dict: return {k: r[k] for k in ("pct", "holdout", "version", "publishedBy", "publishedAt") if k in r}
 
 @router.get("/admin/features/registry")
 def get_registry(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -489,6 +489,7 @@ def publish(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sessi
         if p.get("by") == a.id: raise HTTPException(403, "A second staff member must approve this rollout")
         if r.get("version"): r["history"] = ([_snap(r)] + r.get("history", []))[:MAX_HISTORY]
         r.update(pct=p["pct"], version=r.get("version", 0) + 1, publishedBy=a.id, publishedAt=_now(), state="published")
+        if "holdout" in p: r["holdout"] = p["holdout"]      # L274: a holdout goes the same way as pct (second person, money and protection guards)
         r.pop("pending", None); r.pop("review", None)
     return _transition(db, a, key, b, ("review",), fn, "publish")
 

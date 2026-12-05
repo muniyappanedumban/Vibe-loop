@@ -19,7 +19,12 @@ def test_setting_and_reading_an_experiment(client, admin, riya, monkeypatch):
         rs = FR.rollouts(db); rs["polls"] = {"pct": 50, "salt": "s2", "state": "published", "version": 1}; FR._put(db, "featureRollouts", rs); db.commit()
     try:
         assert client.put("/admin/features/experiments/polls/holdout", headers=admin, json={"holdout": 60, "reason": "too big a holdout"}).status_code == 422
-        assert client.put("/admin/features/experiments/polls/holdout", headers=admin, json={"holdout": 10, "reason": "test holdout"}).json()["holdout"] == 10
+        r = client.put("/admin/features/experiments/polls/holdout", headers=admin, json={"holdout": 10, "reason": "test holdout"}).json()
+        assert r["pending"]["holdout"] == 10 and r["holdout"] == 0      # nothing changes until a second person publishes
+        assert client.post("/admin/features/rollouts/polls/submit", headers=admin, json={"reason": "submit holdout"}).status_code == 200
+        assert client.post("/admin/features/rollouts/polls/publish", headers=admin, json={"reason": "same person"}).status_code == 403
+        with SessionLocal() as db:      # a second staff member publishes it
+            rs = FR.rollouts(db); r2 = rs["polls"]; r2["pct"] = r2["pending"]["pct"]; r2["holdout"] = r2["pending"]["holdout"]; r2.pop("pending"); r2["state"] = "published"; FR._put(db, "featureRollouts", rs); db.commit()
         monkeypatch.setattr(X, "MIN_GROUP", 1)
         r = client.get("/admin/features/experiments/polls?days=30", headers=admin).json()
         assert r["holdout"] == 10 and set(r["groups"]) == {"holdout", "rollout", "neither"} and "not proof" in r["note"]
