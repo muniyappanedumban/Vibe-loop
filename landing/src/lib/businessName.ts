@@ -30,8 +30,8 @@ export function useBusinessName(): string {
 
 // vl5tab: Admin > Company & legal details (GET /legal/company, public fields only). Until the owner fills a field, or when the
 // API doesn't answer, the built-in text (COMPANY / GRIEVANCE) stays, so nothing goes blank.
-export type PublicCompany = { supportEmail: string; officerName: string; officerEmail: string; postalAddress: string; ackHours: number; resolveDays: number; courtCity: string };
-const FALLBACK: PublicCompany = { supportEmail: COMPANY.email, officerName: '', officerEmail: '', postalAddress: '', ackHours: 24, resolveDays: 15, courtCity: 'Dharmapuri, Tamil Nadu' };
+export type PublicCompany = { supportEmail: string; officerName: string; officerEmail: string; postalAddress: string; ackHours: number; resolveDays: number; courtCity: string; refundText: string; refundUpdatedAt: number | null };
+const FALLBACK: PublicCompany = { supportEmail: COMPANY.email, officerName: '', officerEmail: '', postalAddress: '', ackHours: 24, resolveDays: 15, courtCity: 'Dharmapuri, Tamil Nadu', refundText: '', refundUpdatedAt: null };
 const okEmail = (v: unknown) => typeof v === 'string' && /^[^@\s<>]+@[^@\s<>]+\.[A-Za-z]{2,}$/.test(v.trim()) ? v.trim() : '';
 const text = (v: unknown, n: number) => typeof v === 'string' && v.trim().length <= n && !/[<>{}]/.test(v) ? v.trim() : '';
 const num = (v: unknown, d: number) => typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : d;
@@ -42,7 +42,8 @@ function loadCompany(): Promise<PublicCompany> {
   coPending ??= fetch(`${config.apiBaseUrl}/legal/company`, { credentials: 'omit' }).then(r => (r.ok ? r.json() : null)).then(j => {
     const g = j?.grievanceOfficer ?? {};
     return (coCached = { supportEmail: okEmail(j?.supportEmail) || FALLBACK.supportEmail, officerName: text(g.name, 120), officerEmail: okEmail(g.email), postalAddress: text(g.postalAddress, 400),
-      ackHours: num(j?.complaintAckHours, 24), resolveDays: num(j?.complaintResolveDays, 15), courtCity: text(j?.courtCity, 80) || FALLBACK.courtCity });
+      ackHours: num(j?.complaintAckHours, 24), resolveDays: num(j?.complaintResolveDays, 15), courtCity: text(j?.courtCity, 80) || FALLBACK.courtCity,
+      refundText: typeof j?.refundPolicyText === 'string' ? j.refundPolicyText.slice(0, 20000).trim() : '', refundUpdatedAt: typeof j?.refundPolicyUpdatedAt === 'number' ? j.refundPolicyUpdatedAt : null });
   }).catch(() => FALLBACK);
   return coPending;
 }

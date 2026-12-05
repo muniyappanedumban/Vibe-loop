@@ -40,8 +40,8 @@ function ContactBlock() {
   const COMPANY_LEGAL = useBusinessName(); const { supportEmail } = useCompany();
   return (
     <address style={{ fontStyle: 'normal' }}>
+      {COMPANY_LEGAL}<br />
       Email: <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
-      Email: <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
     </address>
   );
 }
@@ -178,7 +178,7 @@ export function Terms() {
       <p>If you break these terms or the law and someone makes a claim against us because of it, you agree to cover the reasonable losses that result, to the extent allowed by law.</p>
 
       <h2>11. Disputes and governing law</h2>
-      <p>If you have a problem, please contact our Grievance Officer first — most issues can be resolved quickly. These terms are governed by the laws of India, and the courts at Dharmapuri, Tamil Nadu have exclusive jurisdiction, subject to any rights you have under the Consumer Protection Act, 2019.</p>
+      <p>If you have a problem, please contact our Grievance Officer first — most issues can be resolved quickly. These terms are governed by the laws of India, and the courts at <CourtCity /> have exclusive jurisdiction, subject to any rights you have under the Consumer Protection Act, 2019.</p>
 
       <h2>12. Changes</h2>
       <p>We may update these terms. If changes are important, we'll tell you in the app or on this page before they take effect.</p>
@@ -232,9 +232,27 @@ export function Cookies() {
  *  change them here if the policy changes, and bump MONEY_UPDATED. */
 export const MONEY_UPDATED = '27 November 2026';
 
+function CourtCity() { return <>{useCompany().courtCity}</>; }
+
+/** vl5tab: the owner's refund policy (Admin > Company & legal details), as plain React text: blank lines split paragraphs,
+ *  "# " lines become headings, "- " lines list items. No HTML is ever injected. */
+function PlainPolicy({ text }: { text: string }) {
+  return <>{text.split(/\n\s*\n/).map((b, i) => {
+    const lines = b.split('\n').map(l => l.trim()).filter(Boolean);
+    if (lines.length === 1 && /^#{1,6}\s/.test(lines[0])) return <h2 key={i}>{lines[0].replace(/^#+\s*/, '')}</h2>;
+    if (lines.every(l => /^[-*]\s/.test(l))) return <ul key={i}>{lines.map((l, j) => <li key={j}>{l.replace(/^[-*]\s*/, '')}</li>)}</ul>;
+    return <p key={i}>{lines.join(' ').replace(/\*\*|__/g, '')}</p>;
+  })}</>;
+}
+
 export function Refunds() {
-  const COMPANY_LEGAL = useBusinessName();
+  const COMPANY_LEGAL = useBusinessName(); const co = useCompany();
   const mail = `mailto:${COMPANY.email}?subject=${encodeURIComponent('Refund request: VibeLoop')}`;
+  if (co.refundText) return (
+    <LegalShell title="Refund and cancellation policy" crumb="Refunds" updated={co.refundUpdatedAt ? new Date(co.refundUpdatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : MONEY_UPDATED} intro={`This page explains how paid VibeLoop features are cancelled and when you get money back. VibeLoop is provided by ${COMPANY_LEGAL} ("we", "us").`}>
+      <PlainPolicy text={co.refundText} />
+    </LegalShell>
+  );
   return (
     <LegalShell title="Refund and cancellation policy" crumb="Refunds" updated={MONEY_UPDATED} intro={`This page explains how paid VibeLoop features are cancelled and when you get money back. VibeLoop is provided by ${COMPANY_LEGAL} ("we", "us").`}>
       <h2>1. What you can pay for</h2>
