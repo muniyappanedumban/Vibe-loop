@@ -67,10 +67,10 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     from .vibemoji_art import hidden, pictures
     cfg = {**cfg, "moods": mood_names(db), "vibemojiHidden": hidden(db), "vibemojiPictures": pictures(db) if (cfg.get("features") or {}).get("vibemojiPictures") is True else {}}
     from .config import IS_PROD
-    from .feature_registry import STAFF_ONLY
+    from .feature_registry import STAFF_ONLY as STAFF_AIDS      # not this module's STAFF_ONLY (config sections only staff see), which is used below
     from .perms import STAFF_ROLES
     if IS_PROD and not (u and (u.role in STAFF_ROLES or u.role == "owner")):      # showNotReady, demoMode: staff and development aids, never shown to people in production (defaults unchanged)
-        cfg = {**cfg, "features": {**(cfg.get("features") or {}), **dict.fromkeys(STAFF_ONLY, False)}}
+        cfg = {**cfg, "features": {**(cfg.get("features") or {}), **dict.fromkeys(STAFF_AIDS, False)}}
     cfg = {**cfg, "capabilities": capabilities(req.app)}   # not editable in admin: what this server can really do
     cfg = {k: v for k, v in cfg.items() if k not in STAFF_ONLY}
     body = json.dumps(cfg, separators=(",", ":"), ensure_ascii=False).encode()
