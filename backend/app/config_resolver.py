@@ -103,6 +103,7 @@ BASE["features"].setdefault("tonePreview", False)  # R72 (tab vibeloop6): hear t
 BASE["features"].setdefault("chatMultiSelect", False)  # R72 (tab vibeloop6): pick several Hush chats and archive, mute or mark them read at once
 BASE["features"].setdefault("mentionJump", False)  # R72 (tab vibeloop6): a button that jumps to a message naming me in a Hush chat
 BASE["features"].setdefault("chatMultiSend", False)  # L1203/L1204/L1208: several files of mixed types in one Hush send (POST /conv/{cid}/messages/batch), "Original quality" photos; up to limits.chatMultiSendMax
+BASE["features"].setdefault("multiIdentity", False)  # L1179: one account, personal and creator Glow profile presentations (/me/identity); creator needs a professional account mode; limits.creatorLinksMax
 BASE["features"].setdefault("snapScore", False)  # R164 (tab vibeloop6): Zaps sent and received; adults only; hidden unless the person picks who sees it
 BASE["features"].setdefault("friendMap", False)  # R164 (tab vibeloop6): Orbit's people around me by direction and distance; my position stays on the phone
 BASE["features"].setdefault("stitch", False)  # R164 (tab vibeloop6): the first seconds of someone's video, then yours; only where they allow duets

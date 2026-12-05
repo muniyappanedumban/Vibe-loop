@@ -74,6 +74,7 @@ SETTINGS = [
     _s("limits.edgeRatePerIp10m", "global", "Follows / likes / saves per IP per 10 min", "int", 30000, True, "Many people share one IP: keep high.", min=100, max=10_000_000),
     _s("limits.creditsMaxBalance", "global", "Credits: most one person can hold (points, never money)", "int", 100000, True, "R90 credits (vibeloop5).", min=1, max=10_000_000),
     _s("limits.uploadOpenSessions", "glow", "Unfinished resumable uploads per person", "int", 20, True, "R96: each reserves disk until finished or the 24 h cleanup.", min=1, max=100),
+    _s("limits.creatorLinksMax", "glow", "Links on a creator profile", "int", 5, True, "L1179: features.multiIdentity (/me/identity/creator)", min=1, max=10),
     _s("limits.transferMaxFiles", "glow", "Files per folder transfer", "int", 500, True, "R96.", min=1, max=5000),
     _s("limits.profileVideoMaxSec", "glow", "Profile video max length (s)", "int", 30, True, "R96: the clip on a Glow profile.", min=5, max=120),
     _s("limits.cutroomMaxSec", "glow", "Joined video (Cut Room) max length (s)", "int", 180, True, "R96: total length after joining clips. At most 10 min: the render worker's FFmpeg timeout is fixed, so longer joins could fail.", min=10, max=600),

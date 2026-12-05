@@ -6760,5 +6760,22 @@
  "app.chat.FriendCode.make": "Make my code",
  "app.chat.FriendCode.hidden": "Your code is shown only right after you make it.",
  "app.chat.FriendCode.add": "Add friend",
- "app.chat.FriendCode.live_until": "A code is live until {when}"
+ "app.chat.FriendCode.live_until": "A code is live until {when}",
+ "app.screens.MultiIdentity.links_https": "Links must start with https://",
+ "app.screens.MultiIdentity.links_too_many": "Up to {n} links",
+ "app.screens.MultiIdentity.saved": "Creator profile saved",
+ "app.screens.MultiIdentity.title": "Profile people see",
+ "app.screens.MultiIdentity.about": "One account, two profiles. Followers, privacy and blocks stay the same; people see the one you pick.",
+ "app.screens.MultiIdentity.personal": "Personal",
+ "app.screens.MultiIdentity.now_personal": "People now see your personal profile",
+ "app.screens.MultiIdentity.creator": "Creator",
+ "app.screens.MultiIdentity.now_creator": "People now see your creator profile",
+ "app.screens.MultiIdentity.needs_pro": "A creator profile needs a Professional account. Choose Professional above.",
+ "app.screens.MultiIdentity.set_up": "Set up creator profile",
+ "app.screens.MultiIdentity.edit": "Edit creator profile",
+ "app.screens.MultiIdentity.name": "Creator name",
+ "app.screens.MultiIdentity.bio": "Creator bio",
+ "app.screens.MultiIdentity.links": "Links, one per line",
+ "app.screens.MultiIdentity.category": "Category",
+ "app.screens.MultiIdentity.save": "Save"
 }
