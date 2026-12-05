@@ -47,7 +47,7 @@ export function EditProfile({ navigation, route }: any) {
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
   const ins = useSafeAreaInsets(); const [f, setF] = useState<any>({}); const passportOn = usePassportOn(); const [busy, setBusy] = useState(false);
-  const gBio = useMojiField(f.social_bio ?? '', v => setF((x: any) => ({ ...x, social_bio: v }))); const hBio = useMojiField(f.chat_bio ?? '', v => setF((x: any) => ({ ...x, chat_bio: v })));   // L124: the same emoji keyboard as captions and comments (its own admin switch)
+  const gBio = useMojiField(f.social_bio ?? '', v => setF((x: any) => (v.length > 160 ? x : { ...x, social_bio: v }))); const hBio = useMojiField(f.chat_bio ?? '', v => setF((x: any) => (v.length > 140 ? x : { ...x, chat_bio: v })));   /* an emoji that would pass the limit is not put in (never cut half-way) */   // L124: the same emoji keyboard as captions and comments (its own admin switch)
   useEffect(() => { if (!p) chat.loadAll().catch(() => {}); }, []);
   const base = React.useRef<string>('');
   useEffect(() => { if (p) setF({ name: p.name, tagline: (p as any).tagline ?? '', social_bio: p.social_bio, chat_bio: p.chat_bio, pronouns: p.pronouns ?? '', links: (p.links ?? []).join(' '), state: p.state ?? '', last_seen_visible: p.last_seen_visible !== false, avatar_social: p.avatar_social, avatar_chat: p.avatar_chat, cover: p.cover, profile_video: p.profile_video }); }, [p]);
