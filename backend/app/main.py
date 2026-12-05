@@ -803,7 +803,7 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     if cid is not None and (not isinstance(cid, str) or not re.match(r'^[\w-]{3,40}$', cid)): raise HTTPException(400, "Invalid id")
     if cid and (ex := db.get(M.Comment, cid)):  # v4 idempotent
         if ex.by != u.id or ex.post_id != pid: raise HTTPException(409, "Comment id exists")
-        return {"post": post_json(db, p, u), "held": ex.held and not __import__("app.private_account", fromlist=["quietly_restricted"]).quietly_restricted(db, p.author_id, u.id), "comment": {"id": ex.id}}
+        return {"post": post_json(db, p, u), "held": __import__("app.private_account", fromlist=["writer_told"]).writer_told(db, p.author_id, u.id, ex.held, ex.text), "comment": {"id": ex.id}}
     from .comment_rules import slow; slow(db, p, u)
     reply = b.get("replyTo")
     if reply is not None and (not isinstance(reply, str) or len(reply) > 40): raise HTTPException(400, "Invalid replyTo")
@@ -819,7 +819,7 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     db.flush(); from . import safety_words; safety_words.comment(db, u, p, cm)
     from .social_notify import comment as _notify_comment; _notify_comment(db, u, p, cm)   # author, reply target, @mentions
     db.commit()
-    return {"post": post_json(db, p, u), "held": held and not __import__("app.private_account", fromlist=["quietly_restricted"]).quietly_restricted(db, p.author_id, u.id), "comment": {"id": cm.id}}
+    return {"post": post_json(db, p, u), "held": __import__("app.private_account", fromlist=["writer_told"]).writer_told(db, p.author_id, u.id, held, text), "comment": {"id": cm.id}}
 @app.post("/posts/{pid}/share")
 def share(pid: str, b: dict | None = Body(default=None), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = viewable_post(db, pid, u)
