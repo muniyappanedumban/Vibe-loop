@@ -433,6 +433,7 @@ searchMoreTypes|Jobs and businesses in search|Glow search also finds open jobs a
 partnerHubRoles|More business team roles|Marketing manager and customer support roles in a business team
 adPools|House and external ads|Our own products are advertised apart from businesses and are never charged
 adZones|Ad zones|Places with their own advertising rules, switched on one by one by staff
+adGroups|Ad groups|Groups of ads inside a campaign; a group can only narrow who and where its ads show
 smartChips|Reply suggestions|Short answers to tap
 smartReplyChoice|Turn off suggestions|The person's own switch
 slashCommands|Slash commands|Type / for a quick action

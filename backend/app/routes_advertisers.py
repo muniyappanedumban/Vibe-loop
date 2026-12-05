@@ -246,7 +246,7 @@ def get_account(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     can = GRANTS.get(role_in(db, u)[1], set()); money = "billing.read" in can      # payments and the tax ID only for roles that may see billing
     hist = db.scalars(select(A.AdWalletEntry).where(A.AdWalletEntry.advertiser_id == a.id).order_by(A.AdWalletEntry.at.desc()).limit(50)) if money else []
     return {**adv_json(a, db), **({} if money else {"taxId": ""}), "can": sorted(can), "walletHistory": [{"kind": e.kind, "amount": e.amount, "campaignId": e.campaign_id, "orderId": e.order_id, "note": "" if e.kind == "topup_back" else e.note, "at": e.at} for e in hist],
-            "policy": {**{k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate", "placements")}, "goalsOff": policy(db).get("goalsOff") or [], "radius": radius_policy(db)}}   # the web shows radius only when enabled
+            "policy": {**{k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate", "placements")}, "goalsOff": _goals_off(db), "radius": radius_policy(db)}}   # the web shows radius only when enabled
 
 class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider: Literal["razorpay", "cashfree"] | None = None
 
@@ -300,7 +300,7 @@ def topup_returned(db: Session, o: M.Order, rid: str, amount: int) -> None:
 class CampaignIn(BaseModel):
     name: str = Field(default="", max_length=120)   # R61: optional; an empty name is given one (validate_campaign)
     type: Literal["sponsored_post", "profile_promotion"] = "sponsored_post"
-    objective: Literal["reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events"] = "reach"   # R90 goals (ads_goals)
+    objective: Literal["reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events", "discovery", "enquiries", "creator_promo", "subscriptions"] = "reach"   # R90 goals (ads_goals); the last four R169, OFF until offered
     postId: str | None = Field(default=None, max_length=40)
     creative: dict = Field(default_factory=dict)
     pricing: Literal["cpm", "fixed"] = "cpm"
@@ -356,9 +356,14 @@ def km_between(a: tuple[float, float], b: tuple[float, float]) -> float:
     h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
     return 6371 * 2 * math.asin(math.sqrt(h))
 
+def _goals_off(db: Session) -> list:
+    from .ads_goals import goals_off
+    return goals_off(policy(db))
+
+
 def goal_on(db: Session, objective: str):
     """Audit I2: the admin switches each goal off by itself (policy goalsOff). New campaigns only: one that was approved runs on."""
-    if objective in (policy(db).get("goalsOff") or []): raise HTTPException(400, "This goal isn't offered right now. Pick another one")
+    if objective in _goals_off(db): raise HTTPException(400, "This goal isn't offered right now. Pick another one")
 
 
 def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
@@ -830,7 +835,7 @@ def get_bid(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 
 # ================= staff =================
 @router.get("/admin/ads/policy")
-def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return policy(db)
+def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return {**policy(db), "goalsOff": _goals_off(db)}
 
 @router.put("/admin/ads/policy")
 def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
@@ -861,7 +866,12 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
         elif k == "goalsOff":
             from . import ads_goals as _AG
             if not isinstance(v, list) or any(x not in _AG.OBJECTIVES for x in v): raise HTTPException(400, "goalsOff: a list of " + ", ".join(_AG.OBJECTIVES))
-            v = [o for o in _AG.OBJECTIVES if o in v]
+            v = [o for o in _AG.OBJECTIVES if o in v and o not in _AG.NEW_GOALS]      # old goals only: a new goal is offered only through goalsOn (vibeloop4)
+        elif k == "goalsOn":      # R169: the new goals the admin offers, each by name
+            from . import ads_goals as _AG
+            if not isinstance(v, list) or any(x not in _AG.NEW_GOALS for x in v): raise HTTPException(400, "goalsOn: a list of " + ", ".join(_AG.NEW_GOALS))
+            was = set(p.get("goalsOn") or []); v = [g for g in _AG.NEW_GOALS if g in v]
+            changes["goals"] = ("withdrawn: " + (", ".join(sorted(was - set(v))) or "none"), "offered: " + (", ".join(g for g in v if g not in was) or "none"))
         elif k == "windows": v = MEAS.check_windows(v)      # how long an ad gets the credit, per goal
         elif k == "packages":               # R90: admin-set packages (ads_goals)
             from . import ads_goals as _AG; v = _AG.check_packages(v)
@@ -878,7 +888,9 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
         else: raise HTTPException(400, f"Unknown setting: {k}")
         changes[k] = (p.get(k), v); p[k] = v
     db.merge(M.KV(ns="ads", key="policy", value=p))
-    audit(db, a.handle, "ads.policy", (f"{reason} · " if reason else "") + "; ".join(f"{k}: {o} → {n}" for k, (o, n) in changes.items())[:900]); db.commit(); return p
+    audit(db, a.handle, "ads.policy", (f"{reason} · " if reason else "") + "; ".join(f"{k}: {o} → {n}" for k, (o, n) in changes.items())[:900]); db.commit()
+    from .ads_goals import goals_off
+    return {**p, "goalsOff": goals_off(p)}
 
 @router.get("/admin/advertisers")
 def list_advertisers(status: str | None = None, type: str | None = Query(default=None, pattern="^(normal|professional)$"), a: M.User = Depends(FIN), db: Session = Depends(get_db)):

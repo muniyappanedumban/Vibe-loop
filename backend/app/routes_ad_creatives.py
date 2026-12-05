@@ -33,6 +33,7 @@ from sqlalchemy.exc import IntegrityError
 from .db import Base, get_db
 from . import models as M
 from . import models_ads as A
+from . import ad_groups as AG
 from .security import current_user, audit
 from .perms import perm
 from .ratelimit import write_limit
@@ -327,7 +328,8 @@ def for_slot(db: Session, c: A.Campaign, place: str, u: M.User) -> AdCreative | 
     from .ads_auction import known_adult
     teen = not known_adult(u)   # or not known to be 18
     ok = [x for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id, AdCreative.status == "approved").order_by(AdCreative.at)).all()
-          if place in FORMAT_PLACEMENTS[x.format] and not (teen and (x.format in ("lead_form", "group_invite", "job_ad", "click_to_chat", "service_ad") or x.cta == "Call now")) and format_on(db, x.format) and _still_valid(db, x)]
+          if place in FORMAT_PLACEMENTS[x.format] and not (teen and (x.format in ("lead_form", "group_invite", "job_ad", "click_to_chat", "service_ad") or x.cta == "Call now")) and format_on(db, x.format) and _still_valid(db, x)
+          and AG.creative_ok(db, c, x.id, place, u, M.now_ms())]      # L1549: its ad group (adGroups OFF = as before)
     return ok[sum(map(ord, u.id)) % len(ok)] if ok else None
 
 def servable(db: Session, c: A.Campaign, place: str, u: M.User) -> bool:
@@ -503,7 +505,14 @@ def click_to_chat(crid: str, u: M.User = Depends(current_user), db: Session = De
     if not cr or cr.format != "click_to_chat" or cr.status != "approved" or not known_adult(u) or not _shown(db, cr, u): raise HTTPException(404, "Ad not found")
     adv = db.get(A.Advertiser, cr.advertiser_id); owner = db.get(M.User, adv.owner_id) if adv else None
     if not owner or owner.id == u.id: raise HTTPException(404, "Ad not found")
-    conv = open_dm(db, u, owner); db.commit()
+    conv = open_dm(db, u, owner)
+    from .routes_advertisers import day      # the Business enquiries goal: one chat per person per campaign, never charged
+    from sqlalchemy.exc import IntegrityError
+    if not db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == f"chat:{cr.campaign_id}:{u.id}")):
+        try:
+            with db.begin_nested(): db.add(A.AdEvent(campaign_id=cr.campaign_id, user_id=u.id, kind="chat", dedupe=f"chat:{cr.campaign_id}:{u.id}", cost=0, day=day(M.now_ms()))); db.flush()
+        except IntegrityError: pass      # two taps at once: one is counted
+    db.commit()
     return {"convId": conv.id, "business": adv.business_name, "route": "Chat"}
 
 

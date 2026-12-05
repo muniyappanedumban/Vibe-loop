@@ -9,6 +9,10 @@ export const GOALS = [
   ['followers', 'Followers', 'Grow your own account. Counts people who followed after seeing the ad.'],
   ['app_installs', 'App installs', 'Needs your measurement key, so installs can be counted.'],
   ['events', 'Event sign-ups', "VibeLoop can't count event sign-ups for ads yet. The campaign still runs; results show as not measured."],
+  ['discovery', 'Product discovery', 'Get people to look at your store items. Counts taps that open them.'],
+  ['enquiries', 'Business enquiries', 'Get people to message you or send a lead form. Counts chats opened from the ad and forms sent.'],
+  ['creator_promo', 'Creator promotion', 'Grow your creator account. Counts people who followed after seeing the ad.'],
+  ['subscriptions', 'Subscriptions', 'Needs your measurement key, so subscriptions can be counted.'],
 ] as const;
 export type Goal = typeof GOALS[number][0];
 export const goalLabel = (g: string) => GOALS.find(x => x[0] === g)?.[1] ?? String(g ?? '').replace(/_/g, ' ');
