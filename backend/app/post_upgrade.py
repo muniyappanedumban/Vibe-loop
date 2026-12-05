@@ -13,6 +13,9 @@ from sqlalchemy import inspect, text
 from .db import SessionLocal, engine
 from . import models as M
 
+# KEEP_OFF runs on EVERY deploy: when the lawyer clears Game Rewards or the owner allows adsOutcomeBilling, take it out of this list in
+# that same release, or each deploy turns the admin's ON back OFF. Writing the base layer here skips settings_guard's second person:
+# it is the one sanctioned exception (a deploy step, audited as "system"), listed in the release notes.
 KEEP_OFF = ("gameRewards", "rewardBadge", "rewardSkin", "adsOutcomeBilling")
 BATCH = 500
 FILL = ("UPDATE convs SET last_at = (SELECT max(m.at) FROM chat_messages m WHERE m.conv_id = convs.id AND m.at <= :now) "
