@@ -67,3 +67,19 @@ def test_an_under_18_or_suspended_authors_event_does_not_show_to_strangers(clien
         ids = {e["id"] for e in ask(client, riya, "quasarfest", cats="events").json()["results"]["events"]}
         assert ids == {"lv_sa3"}
     finally: set_features(client, admin, unifiedSearch=False)
+
+
+def test_business_search_only_shows_verified_live_pages_and_names_no_private_records(client, riya, admin):
+    """R169 s10: businesses, products, services and offers are categories of the same search."""
+    from app.models_ads import Advertiser
+    with SessionLocal() as db:
+        for i, owner, st in (("adv_sa1", "u2", "verified"), ("adv_sa2", "u3", "pending")):
+            if not db.get(Advertiser, i): db.add(Advertiser(id=i, owner_id=owner, business_name=f"Marigoldmart {st}", email=f"{i}@t.example", category="grocery", status=st))
+        db.commit()
+    set_features(client, admin, unifiedSearch=True, businessPage=True)
+    try:
+        r = ask(client, riya, "marigoldmart", cats="businesses,products,services,offers").json()
+        assert set(r["results"]) == {"businesses", "products", "services", "offers"} and r["failed"] == []
+        assert all(b["id"] != "adv_sa2" for b in r["results"]["businesses"])      # not verified: never
+        assert ask(client, riya, "marigoldmart", cats="businesses", businessCategory="pharmacy").json()["results"]["businesses"] == []
+    finally: set_features(client, admin, unifiedSearch=False, businessPage=False)

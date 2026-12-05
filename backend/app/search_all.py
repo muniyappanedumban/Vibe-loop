@@ -13,6 +13,10 @@ the rules below. Nothing found in one category ever shows in another.
   travel, food, stays  travel.TravelPlace by kind (travel.KINDS), each only when that travel part is open to the viewer (travel.may)
   events             live events that are public and live or planned, by a host who is here
   jobs               open job posts by somebody here, only while features.jobs is on; never for somebody under 18
+  businesses         verified businesses whose page is live and visible (business_page.visible), filter businessCategory=
+  products           active store products (not demo) while features.store is on; sellers through the same author rule
+  services           open Loop Services posts, Glow side, through the board's own rule (loop_posts.allowed)
+  offers             still-valid offers and events posted by verified businesses whose page u may see (kv biz_update)
   ads                active admin ads marked "Sponsored", at most one, only while features.ads is on; never for somebody under 18
 Under 18: the viewer sees no jobs, stays or ads; and an adult sees no under-18 person they aren't already connected to.
 India-only: every place-like result is from the Indian data the app holds; there is no foreign source.
@@ -28,10 +32,11 @@ from .security import current_user
 
 BASE["features"].setdefault("unifiedSearch", False); META["unifiedSearch"] = ("core", "vibeloop9", "normal", [])
 router = APIRouter()
-CATS = ("people", "creators", "posts", "flicks", "blinks", "hashtags", "groups", "hoods", "places", "travel", "food", "stays", "events", "jobs", "ads")
+CATS = ("people", "creators", "posts", "flicks", "blinks", "hashtags", "groups", "hoods", "places", "travel", "food", "stays", "events", "jobs", "ads",
+        "businesses", "products", "services", "offers")      # R169 s10: business search is part of this one search, not a second one
 MARK = {c: f"VL_SEARCH_SEARCH_{n}" for c, n in (("people", "PEOPLE"), ("creators", "CREATORS"), ("posts", "POSTS"), ("flicks", "FLICKS"), ("blinks", "BLINKS"),
           ("hashtags", "HASHTAGS"), ("groups", "GROUPS"), ("hoods", "COMMUNITIES"), ("places", "LOCATIONS"), ("travel", "TRAVEL"), ("food", "FOOD"),
-          ("stays", "ACCOMMODATION"), ("events", "EVENTS"), ("jobs", "JOBS"))}      # the one id library: data/vibemarks.json (tab vibeloop6); ads carry the "Sponsored" label, no mark
+          ("stays", "ACCOMMODATION"), ("events", "EVENTS"), ("jobs", "JOBS"), ("businesses", "BUSINESS_OPPORTUNITIES"), ("services", "BUSINESS_OPPORTUNITIES"))}      # the one id library: data/vibemarks.json (tab vibeloop6); ads carry the "Sponsored" label, no mark
 EMPTY = "VL_STATE_EMPTY_SEARCH_RESULTS"
 REPORT = {"people": "user", "creators": "user", "posts": "post", "flicks": "post", "hoods": "hood"}      # speakup target types that exist
 
@@ -155,6 +160,58 @@ def _ads(db, u, q, n):
     return [{"id": a.id, "title": a.title, "sponsor": a.sponsor, "label": "Sponsored"}] if a else []
 
 
+def _businesses(db, u, q, n, category: str = ""):
+    """Verified businesses whose page is live and visible to u (business_page.visible: switch, blocks, owner gone). Public data only."""
+    from .business_page import visible, public_json
+    from .models_ads import Advertiser as A
+    from .routes_search2 import esc
+    like = f"%{esc(q)}%"; w = [A.status == "verified", or_(func.lower(A.business_name).like(like, escape="\\"), func.lower(A.category).like(like, escape="\\"))]
+    if category: w.append(func.lower(A.category) == category.lower())
+    out = []
+    for a in db.scalars(select(A).where(*w).order_by(A.business_name).limit(n * 3)):
+        if (p := visible(db, a, u)) and a.owner_id in _authors_ok(db, u, {a.owner_id}): out.append({"id": a.id, "name": a.business_name, "category": a.category, **public_json(db, a, p, u, True)})
+    return out[:n]
+
+
+def _products(db, u, q, n):
+    from .routes_money import feature_on
+    if not feature_on(db, u, "store"): return []
+    from .routes_search2 import esc
+    like = f"%{esc(q)}%"; P = M.Product
+    rows = db.scalars(select(P).where(P.active == True, P.demo == False, or_(func.lower(P.title).like(like, escape="\\"), func.lower(P.desc).like(like, escape="\\"))).order_by(P.at.desc()).limit(n * 3)).all()  # noqa: E712
+    ok = _authors_ok(db, u, {p.creator_id for p in rows})
+    return [{"id": p.id, "title": p.title, "price": p.price, "currency": p.currency, "kind": p.kind, "sellerId": p.creator_id} for p in rows if p.creator_id in ok][:n]
+
+
+def _services(db, u, q, n):
+    """Open service requests and offers on the Loop Services board (loopServices), Glow side only, through that board's own rule."""
+    from .loop_posts import LoopPost, allowed
+    if not allowed(db, u, "loopServices", "glow"): return []
+    from .routes_search2 import esc
+    like = f"%{esc(q)}%"
+    rows = db.scalars(select(LoopPost).where(LoopPost.module == "loopServices", LoopPost.side == "glow", LoopPost.status == "open",
+                                             or_(func.lower(LoopPost.title).like(like, escape="\\"), func.lower(LoopPost.about).like(like, escape="\\"))).limit(n * 3)).all()
+    ok = _authors_ok(db, u, {p.owner_id for p in rows})
+    return [{"id": p.id, "title": p.title, "kind": p.kind, "area": p.area} for p in rows if p.owner_id in ok][:n]
+
+
+def _offers(db, u, q, n):
+    """Offers and events that verified businesses posted (routes_business_buzz, kv biz_update), still valid, from a page u may see."""
+    from .business_page import visible
+    from .models_ads import Advertiser as A
+    from sqlalchemy import String, cast
+    from .routes_search2 import esc
+    now = M.now_ms(); out = []
+    rows = db.scalars(select(M.KV).where(M.KV.ns == "biz_update", func.lower(cast(M.KV.value, String)).like(f"%{esc(q)}%", escape="\\")).limit(n * 5)).all()
+    for r in rows:
+        v = r.value or {}
+        if v.get("kind") not in ("offer", "event") or (v.get("validUntil") or now + 1) < now: continue
+        a = db.get(A, r.key.split(":", 1)[0])
+        if a and a.status == "verified" and visible(db, a, u) and q.lower() in (v.get("text") or "").lower():
+            out.append({"id": r.key, "kind": v["kind"], "text": v.get("text", "")[:200], "validUntil": v.get("validUntil"), "business": {"id": a.id, "name": a.business_name}})
+    return out[:n]
+
+
 def _places(db, u, q, n):
     from .routes_places import _found
     return _found(db, u, q)[:n] if len(q) >= 2 else []
@@ -167,11 +224,12 @@ def finders():
             "blinks": _blinks, "hashtags": lambda db, u, q, n: __import__("app.routes_search2", fromlist=["tags"]).tags(db, u, q, n),
             "groups": _groups, "hoods": _hoods, "places": _places, "travel": lambda db, u, q, n: _travel(db, u, q, n, (), "travel"),
             "food": lambda db, u, q, n: _travel(db, u, q, n, food, "travelFood"), "stays": lambda db, u, q, n: [] if _minor(u) else _travel(db, u, q, n, stays, "travelStays"),
-            "events": _events, "jobs": _jobs, "ads": _ads}
+            "events": _events, "jobs": _jobs, "ads": _ads, "businesses": _businesses, "products": _products, "services": _services, "offers": _offers}
 
 
 @router.get("/search/all")
-def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Query("", max_length=200), limit: int = Query(5, ge=1, le=20), private: bool = False,
+def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Query("", max_length=300), limit: int = Query(5, ge=1, le=20), private: bool = False,
+               businessCategory: str = Query("", max_length=40),
                u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Every category asked (or those in cats=a,b), up to `limit` each. A category that fails is named in "failed", the rest still come."""
     if not _on(db, u, "unifiedSearch"): raise HTTPException(404, "Not available")
@@ -185,7 +243,7 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
     for c in want:
         sp = db.begin_nested()
         try:
-            items = F[c](db, u, qq, limit); sp.commit()
+            items = (_businesses(db, u, qq, limit, businessCategory) if c == "businesses" else F[c](db, u, qq, limit)); sp.commit()
             out[c] = [{**x, **({"report": {"targetType": REPORT[c], "targetId": x.get("id")}} if c in REPORT and isinstance(x, dict) and x.get("id") else {})} for x in items]
         except Exception:
             sp.rollback(); failed.append(c)
