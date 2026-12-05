@@ -108,6 +108,9 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     r = client.post("/admin/wallet/usr_riya/adjust", headers=admin, json={"kind": "credit", "amount": 501, "reason": "gate calls", "idemKey": "gate-calls-wallet"}); cache.clear()
     assert r.status_code == 202, r.text      # over the limit: always a second person
     client.post("/admin/service-credits/usr_riya/adjust", headers=admin, json={"amount": 100, "reason": "gate calls", "key": "gc1"})   # released: service credits (HGV2-22)
+    for k in ("adsManager", "adCoupons"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()      # L1485 (it depends on adsManager) ad credit codes: the whole budget always waits for a second person
+    assert client.post("/admin/money/ad-coupons", headers=admin, json={"code": "GATEAD1", "amount": 10000, "max": 2, "startAt": now_ms(), "endAt": now_ms() + 86_400_000, "reason": "gate calls"}).status_code == 202
     monkeypatch.setitem(BASE["features"], "storeRevoke", True); cache.clear()
     with SessionLocal() as db:
         from app import models as M
