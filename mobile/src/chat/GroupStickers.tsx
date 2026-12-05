@@ -9,7 +9,7 @@ import { ARTS } from '../lib/layers';
 import { CanvasArt } from '../components/CanvasArt';
 import { CBtn, ct } from './ui';
 
-export type GroupSticker = { id: string; text: string; art?: string; moji?: number; by: string; at: number };
+export type GroupSticker = { id: string; text: string; art?: string; moji?: number; mine: boolean; at: number };
 
 export function GroupStickers({ cid, onPick }: { cid: string; onPick?: (s: GroupSticker) => void }) {
   const on = useConfig(s => (s.cfg.features as any)?.groupStickers === true);
