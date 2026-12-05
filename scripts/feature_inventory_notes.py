@@ -565,6 +565,8 @@ callSwipeAnswer|Slide to answer|Slide to answer a call instead of the Answer but
 expenseSettled|Settled mark|Anyone in the chat can mark a shared payee card settled, or take it back; everyone sees who and when; no money moves
 meetingPages|Meeting pages|Set up meetings and interviews in the app, with a page for each meeting
 adCallButton|Call button on ads|A "Call now" button on an ad that dials the business's own profile number
+ai_spam|Spam check on comments|Our own small model holds a likely spam or scam comment on a public post for the author to review; nothing is deleted, Hush is never read
+suspendDays|Suspensions that end|Staff can suspend an account for 7 or 30 days, and it ends by itself instead of lasting until somebody lifts it
 """
 
 # Category D: why people can't have it yet (first match wins: key, then place)
