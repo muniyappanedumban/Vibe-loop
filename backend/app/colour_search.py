@@ -137,6 +137,6 @@ def by_mood(m: str = Query(min_length=1, max_length=30), cursor: str | None = Qu
     if m.strip().lower() not in {str(x["key"]).lower() for x in settings(db)["mood"]["moods"] if x.get("on", True)}: raise HTTPException(404, "No such mood")
     k = m.strip().lower()      # duplicate report D2: the same rule as /discovery/mood (glow_discovery.mood_list): the mood, or its #mood tag
     from sqlalchemy import String, or_
-    return _answer(db, u, or_(func.lower(M.Post.mood) == k, func.lower(func.cast(M.Post.tags, String)).contains(f'"#{k}"')), cursor)
+    return _answer(db, u, or_(func.lower(M.Post.mood) == k, func.lower(func.cast(M.Post.tags, String)).contains(f'"#{k}"', autoescape=True)), cursor)
 
 COLOURS = get_args(Colour)
