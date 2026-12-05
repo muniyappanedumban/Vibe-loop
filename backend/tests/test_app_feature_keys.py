@@ -3,7 +3,7 @@ So every key the app asks for by name must be one the server sends, or the app w
 import os, re
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..", "mobile")
-ASKS = re.compile(r"""\b(?:useFeature|feature|needs)\(\s*['"]([A-Za-z0-9_.]+)['"]""")
+ASKS = re.compile(r"""\b(?:useFeature|useFlag|feature|needs)\(\s*['"]([A-Za-z0-9_.]+)['"]|\bneeds:\s*['"]([A-Za-z0-9_.]+)['"]""")      # useFlag: Chats.tsx's name for useFeature
 
 
 def app_keys() -> set[str]:
@@ -11,7 +11,7 @@ def app_keys() -> set[str]:
     for base in ("src", "app"):
         for d, _, files in os.walk(os.path.join(ROOT, base)):
             for f in files:
-                if f.endswith((".ts", ".tsx")): out |= set(ASKS.findall(open(os.path.join(d, f), encoding="utf-8").read()))
+                if f.endswith((".ts", ".tsx")): out |= {a or b for a, b in ASKS.findall(open(os.path.join(d, f), encoding="utf-8").read())}
     return out
 
 
