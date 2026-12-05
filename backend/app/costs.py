@@ -24,7 +24,21 @@ def costs(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_d
     rows = db.scalars(select(M.KV).where(M.KV.ns == NS).order_by(M.KV.key.desc()).limit(600)).all()
     use = [(p, C.usage(p), C.policy(db, p)) for p in C.all_plugs(db)]
     measured = [{"service": p, "spend": u["monthSpendPaise"], "cap": pol["monthlySpendCapPaise"] or None, "callsToday": u["calls"]} for p, u, pol in use if u["monthSpendPaise"] or u["calls"]]
-    return {"now": C._month(), "months": [_month(r.key, r.value or {}) for r in rows], "measured": sorted(measured, key=lambda m: -m["spend"])}
+    out = {"now": C._month(), "months": [_month(r.key, r.value or {}) for r in rows], "measured": sorted(measured, key=lambda m: -m["spend"])}
+    return {**out, "burn": burn(out)}
+
+
+def burn(out: dict) -> dict:
+    """L1680 cost burn: this month's measured spend so far, carried on at the same daily pace to the month's end, against the budget staff
+    set for this month. A projection from measured calls only (never a supplier's account); it says "early" before the 3rd of the month."""
+    import calendar, datetime as dt
+    now = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30)))
+    days = calendar.monthrange(now.year, now.month)[1]; day = now.day + now.hour / 24
+    spent = sum(m["spend"] for m in out["measured"]); per_day = spent / max(day, 1)
+    projected = round(spent + per_day * (days - day))
+    budget = next((m["budget"] for m in out["months"] if m["month"] == out["now"]), None)
+    return {"spentSoFar": spent, "projectedMonth": projected, "budget": budget, "early": now.day < 3,
+            "overBudgetSoon": bool(budget and projected > budget), "perService": [{"service": m["service"], "projected": round(m["spend"] / max(day, 1) * days)} for m in out["measured"]]}
 
 class Bill(BaseModel):
     service: str = Field(min_length=2, max_length=60); amount: int = Field(ge=0, le=100_000_000_000)
