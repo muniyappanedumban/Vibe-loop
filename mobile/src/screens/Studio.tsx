@@ -102,7 +102,7 @@ export function NewPost({ navigation, route }: any) {
   const maxPhotos = useLimit('maxPhotosPerPost', 10); const schedMax = useLimit('scheduleMaxDays', 30);
   // V7 media: one tray for every Drop/Blink — multi-select photo+video, camera, per-item edit (size/crop/filter/light),
   // reorder, replace, remove, upload progress + retry. A Drop holds up to maxPhotos; each Blink item becomes its own Blink.
-  const oneTap = useConfig(c => (c.cfg.features as any).makeOneTap === true); const cutsOn = useConfig(c => makeCutsOn(c.cfg.features)); const [cuts, setCuts] = useState<Cut[]>([]); const [cutFrom, setCutFrom] = useState(''); const [cutTo, setCutTo] = useState(''); const camOn = useConfig(c => (c.cfg.features as any).makeCamera === true);
+  const oneTap = useConfig(c => (c.cfg.features as any).makeOneTap === true); const cutsOn = useConfig(c => makeCutsOn(c.cfg.features)); const toolsOn = useConfig(c => (c.cfg.features as any).videoTools === true); const [cuts, setCuts] = useState<Cut[]>([]); const [cutFrom, setCutFrom] = useState(''); const [cutTo, setCutTo] = useState(''); const camOn = useConfig(c => (c.cfg.features as any).makeCamera === true);
   const tray = useMediaTray(mode === 'thought' ? 0 : mode === 'story' ? 10 : maxPhotos); const darkroomOn = useFeature('darkroom'); const altOn = useAltOn(); const [alts, setAlts] = useState<Alts>({});
   const first = tray.items[0];
   const mediaHelpersOn = useConfig(x => x.cfg.features.mediaHelpers === true);   // R71 area 12 (vibeloop2 e2fc1708), OFF
@@ -354,6 +354,18 @@ export function NewPost({ navigation, route }: any) {
                 <Chip label={$t("app.screens.Studio.start_1s", "Start −1s")} onPress={() => setVEdit(v => ({ ...v, trimStart: Math.max(0, v.trimStart - 1) }))} /><Chip label={$t("app.screens.Studio.start_1s_2", "Start +1s")} onPress={() => setVEdit(v => ({ ...v, trimStart: Math.min(v.trimEnd - 1, v.trimStart + 1) }))} />
                 <Chip label={$t("app.screens.Studio.end_1s", "End −1s")} onPress={() => setVEdit(v => ({ ...v, trimEnd: Math.max(v.trimStart + 1, v.trimEnd - 1) }))} /><Chip label={$t("app.screens.Studio.end_1s_2", "End +1s")} onPress={() => setVEdit(v => ({ ...v, trimEnd: Math.min(local.duration || v.trimEnd + 1, v.trimEnd + 1) }))} />
               </View>
+              {toolsOn && mode === 'post' && isOnline ? <View style={{ marginTop: 12 }}>{/* R171 hands-on video tools: applied when the video is made on the server */}
+                <Text style={T.tiny}>{$t("app.screens.Studio.colour_and_frame", "COLOUR AND FRAME")}</Text>
+                {(['bright', 'contrast', 'saturation'] as const).map(k => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 }}>
+                  <Text style={[T.small, { flex: 1 }]}>{k === 'bright' ? $t("app.screens.Studio.brightness", "Brightness") : k === 'contrast' ? $t("app.screens.Studio.contrast", "Contrast") : $t("app.screens.Studio.saturation", "Colour")} {Math.round((vEdit[k] ?? 0) * 100)}</Text>
+                  <Chip label="−" onPress={() => setVEdit(v => ({ ...v, [k]: Math.max(-1, +((v[k] ?? 0) - 0.1).toFixed(1)) }))} />
+                  <Chip label="+" onPress={() => setVEdit(v => ({ ...v, [k]: Math.min(1, +((v[k] ?? 0) + 0.1).toFixed(1)) }))} />
+                </View>)}
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                  <Chip label={`${$t("app.screens.Studio.rotate", "Rotate")} ${vEdit.rotate ?? 0}°`} icon="redo" onPress={() => setVEdit(v => ({ ...v, rotate: (((v.rotate ?? 0) + 90) % 360) as 0 | 90 | 180 | 270 }))} />
+                  {(['auto', 'hd', 'sd'] as const).map(q => <Chip key={q} label={q === 'auto' ? $t("app.screens.Studio.q_auto", "Quality: auto") : q === 'hd' ? $t("app.screens.Studio.q_hd", "Higher quality") : $t("app.screens.Studio.q_sd", "Smaller file")} active={(vEdit.quality ?? 'auto') === q} onPress={() => setVEdit(v => ({ ...v, quality: q }))} />)}
+                </View>
+              </View> : null}
               {cutsOn && mode === 'post' && isOnline ? <View style={{ marginTop: 12 }}>{/* R171: remove parts of the clip (times on the trimmed clip); applied on the ONE timeline after posting */}
                 <Text style={T.tiny}>{$t("app.screens.Studio.remove_parts", "REMOVE PARTS")}</Text>
                 {cuts.map((c, i) => <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}><Text style={[T.small, { flex: 1 }]}>{c.at.toFixed(1)}s → {c.until.toFixed(1)}s</Text>

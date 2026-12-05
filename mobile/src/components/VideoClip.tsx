@@ -25,7 +25,7 @@ import { Mo } from '../lib/motionKit';
 import { useMotion } from '../lib/motion';
 
 export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon' };
-export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; own?: { trimStart: number; trimEnd: number }; denoise?: boolean; loudness?: 'off' | 'auto'; voice?: 'deep' | 'high' | 'robot' | 'echo' };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
+export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; /** R171 video tools (render-time, features.videoTools) */ bright?: number; contrast?: number; saturation?: number; rotate?: 0 | 90 | 180 | 270; quality?: 'auto' | 'hd' | 'sd'; own?: { trimStart: number; trimEnd: number }; denoise?: boolean; loudness?: 'off' | 'auto'; voice?: 'deep' | 'high' | 'robot' | 'echo' };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
 
 export function CaptionView({ c }: { c: Caption }) {
   const box = c.style === 'pop' ? s.pop : c.style === 'neon' ? s.neon : s.clean;

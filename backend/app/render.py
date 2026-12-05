@@ -80,6 +80,7 @@ def build_cmd(src: str, out: str, edit: dict | None, audio: bool) -> list[str]:
     if end > start: cmd += ["-t", f"{end - start:.3f}"]
     cmd += ["-i", src]
     v = f"scale=-2:'min({MAX_HEIGHT},ih)':flags=bicubic,setpts=PTS/{speed:g}" if speed != 1 else f"scale=-2:'min({MAX_HEIGHT},ih)':flags=bicubic"
+    v += video_tools_filter(e)
     cmd += ["-vf", v]
     if audio:
         from .media_helpers import audio_filters   # R71 #21: noise clean-up / loudness (keys present only while mediaHelpers is ON)
@@ -87,8 +88,23 @@ def build_cmd(src: str, out: str, edit: dict | None, audio: bool) -> list[str]:
         if af: cmd += ["-af", ",".join(af)]
         cmd += ["-c:a", "aac", "-b:a", "128k"]
     else: cmd += ["-an"]
-    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
+    crf = {"hd": "20", "sd": "28"}.get(str(e.get("quality") or "auto"), "23")      # R171 export quality (auto = as before)
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", crf, "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
     return cmd
+
+ROTATE = {90: "transpose=1", 180: "transpose=1,transpose=1", 270: "transpose=2"}
+
+def video_tools_filter(e: dict) -> str:
+    """R171 colour sliders and rotate (features.videoTools; the keys are passed only while it is ON). '' = as filmed."""
+    def n(k):
+        try: return max(-1.0, min(1.0, float(e.get(k) or 0)))
+        except (TypeError, ValueError): return 0.0
+    b, c, s = n("bright"), n("contrast"), n("saturation"); out = ""
+    if b or c or s: out += f",eq=brightness={b * 0.25:.3f}:contrast={1 + c * 0.5:.3f}:saturation={1 + s:.3f}"
+    try: r = int(e.get("rotate") or 0)
+    except (TypeError, ValueError): r = 0
+    if r in ROTATE: out += "," + ROTATE[r]
+    return out
 
 def build_duet_cmd(left: str, right: str, out: str, layout: str, audio_l: bool, audio_r: bool) -> list[str]:
     """Duet (EM-13-052): original + new clip side by side (or stacked), each scaled to the same height/width, length of
@@ -223,6 +239,8 @@ def _process(db: Session, job_row: M.KV) -> str:
     edit = {k: v for k, v in (p.edit or {}).items() if k in ("trimStart", "trimEnd", "speed", "captions")}
     from . import media_helpers
     if media_helpers.on(db, db.get(M.User, p.author_id)): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("denoise", "loudness")}
+    from .realtime import feature as _feature
+    if _feature(db, db.get(M.User, p.author_id), "videoTools"): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("bright", "contrast", "saturation", "rotate", "quality")}   # R171
     held, wish = voice_effects.waiting(p), (p.edit or {}).get("goLive")
     if held:
         if not voice_effects.on(db, db.get(M.User, p.author_id)): return finish("failed", "Voice effects are switched off")

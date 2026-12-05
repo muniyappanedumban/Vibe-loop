@@ -655,6 +655,9 @@ class VideoEdit(BaseModel):
     coverAt: float | None = Field(default=None, ge=0, le=180)  # #366 thumbnail picker: cover frame, seconds in the source video
     denoise: bool = False; loudness: Literal["off", "auto"] = "off"   # R71 #21: render-time only, while features.mediaHelpers is ON
     voice: Literal["off", "deep", "high", "robot", "echo"] = "off"   # A/M26 voice changer: render-time only, while features.voiceEffects is ON
+    # R171 hands-on video tools: render-time only, while features.videoTools is ON (render._process). -1..1 around "as filmed" (0).
+    bright: float = Field(default=0, ge=-1, le=1); contrast: float = Field(default=0, ge=-1, le=1); saturation: float = Field(default=0, ge=-1, le=1)
+    rotate: Literal[0, 90, 180, 270] = 0; quality: Literal["auto", "hd", "sd"] = "auto"
     @model_validator(mode="after")
     def _order(self):
         if self.trimEnd <= self.trimStart: raise ValueError("trimEnd must be greater than trimStart")
