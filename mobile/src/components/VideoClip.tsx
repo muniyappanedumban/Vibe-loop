@@ -71,7 +71,7 @@ function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay = true, mu
   const pausedNow = React.useRef(paused); pausedNow.current = paused; const speedNow = React.useRef(1); speedNow.current = edit?.speed || 1;
   const link = React.useRef(new SeekLink()); const sample = React.useRef<PlaySample | null>(null);
   const pauseBy = (p: boolean) => { sample.current?.pause(p); setPaused(p); }; const seekBy = (at: number) => { sample.current?.seeked(Date.now()); link.current.asked(at, Date.now()); };
-  useEffect(() => { link.current.reset(); }, [uri]);
+  useEffect(() => { link.current.reset(); setWide(false); }, [uri]);   // L1801: a recycled card forgets the last clip's shape
   useEffect(() => { sample.current?.pause(false); }, [uri, active]);
   useEffect(() => { setPaused(false); }, [uri, active]);   // another clip, or coming back to this one, starts as it always did
   const [late, setLate] = useState(false); useEffect(() => { setLate(false); }, [uri, edit?.trimStart]);   // a moment past the end: the Drop plays as its author left it
