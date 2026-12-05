@@ -6008,5 +6008,7 @@
  "app.lang.sd": "Sindhi",
  "app.lang.ta": "Tamil",
  "app.lang.te": "Telugu",
- "app.lang.ur": "Urdu"
+ "app.lang.ur": "Urdu",
+ "app.lib.helpCall.nobody_told": "No helper has been told. Call 112 now.",
+ "app.screens.extras.B17.call_112": "Call 112"
 }

@@ -25,6 +25,11 @@ def watchers_of(db: Session, s: M.SafeArrival) -> list[str]:
     """Without those blocked since, by either of them: they aren't told where the other one is."""
     return [w for w in s.watchers or [] if not blocked_between(db, s.user_id, w)]
 
+def with_phone(db: Session, ids) -> set[str]:
+    """Who of them an alert can reach now: a phone that takes pushes and is still signed in (the rule of the sending itself). SafeCircle's canReach too."""
+    from .session_end import live
+    return {x.id for x in db.scalars(select(M.User).where(M.User.id.in_(list(ids) or [""]))).all() if any(t.provider == "expo" for t in live(db, x))}
+
 def reachable(db: Session, s: M.SafeArrival) -> list[str]:
     """The watchers an alert can reach: not blocked, not suspended or deleted, and with a phone that takes pushes."""
     us = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(s.watchers or [""])))}

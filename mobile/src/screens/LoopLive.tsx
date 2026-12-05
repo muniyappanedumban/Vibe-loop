@@ -13,7 +13,7 @@ const K = 'app.screens.LoopLive.';
 type U = { id: string; name: string; handle: string };
 type Line = { id: string; title: string; area: string; open: boolean; isOwner: boolean };
 type Queue = Line & { stopped: boolean; most: number; waiting: number; serving: number | null; owner: U; my: { number: number; status: 'waiting' | 'called'; ahead: number } | null };
-type Help = { note: string; helpers: U[]; mine: { id: string; note: string; at: number; sent: number | null; people: { user: U; status: string | null }[] } | null; calls: { id: string; user: U; note: string; my: string | null }[] };
+type Help = { note: string; helpers: (U & { canReach?: boolean })[]; mine: { id: string; note: string; at: number; sent: number | null; nobodyTold?: boolean; people: { user: U; status: string | null; told?: boolean }[] } | null; calls: { id: string; user: U; note: string; my: string | null }[] };
 
 function useLive<X>(path: string) {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState(''); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
@@ -87,12 +87,15 @@ export function SafeCircle({ navigation }: any) {
     {failed ? <Card style={{ marginTop: S.md, borderColor: C.danger }}><Text style={T.h3} accessibilityRole="alert">{$t(K + 'not_sent', 'Not sent. Call 112 or try again.')}</Text></Card> : null}
     {!d ? wait : <>
       {d.mine ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'asked', 'You asked for help')}</Text>{d.mine.note ? <Text style={T.small}>{d.mine.note}</Text> : null}
-        {d.mine.people.map(p => <Row key={p.user.id} icon={p.status ? 'check' : 'clock'} title={p.user.name} sub={says(p.status)} />)}
+        {d.mine.nobodyTold ? <View style={{ marginTop: S.sm }} accessibilityLiveRegion="assertive"><Text style={[T.h3, { color: C.danger }]} accessibilityRole="alert">{$t(K + 'nobody_told', 'No helper has been told. Call 112 now.')}</Text>
+          <Btn small kind="danger" title={$t(K + 'call112', 'Call 112')} onPress={() => { Linking.openURL('tel:112').catch(() => {}); }} style={{ marginTop: 6, alignSelf: 'flex-start' }} /></View>
+          : typeof d.mine.sent === 'number' ? <Text style={[T.tiny, { marginTop: 4 }]}>{$t(K + 'sent_to', 'ALERT SENT TO')} {d.mine.sent}/{d.mine.people.length}</Text> : null}
+        {d.mine.people.map(p => <Row key={p.user.id} icon={p.status ? 'check' : 'clock'} title={p.user.name} sub={`${says(p.status)}${p.told === false ? ` · ${$t(K + 'not_told_yet', 'not told yet')}` : ''}`} />)}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}><Btn small title={$t(K + 'fine', 'I’m fine now')} disabled={busy} onPress={() => run(() => call('POST', `/safe-circle/${d.mine!.id}/end`))} />
           {Date.now() - d.mine.at > 600_000 ? <Btn small kind="danger" title={$t(K + 'again', 'Ask again')} disabled={busy} onPress={ask} /> : null}
           <Btn small kind="ghost" icon="pin" title={$t(K + 'location', 'Share my location')} onPress={() => navigation.navigate('Orbit')} /></View></Card>
         : <Card style={{ marginTop: S.md }}>
-          <Text style={[T.small, { marginBottom: 8 }]}>{d.helpers.length ? `${$t(K + 'helpers', 'Your helpers')}: ${d.helpers.map(h => h.name).join(', ')}` : $t(K + 'no_helpers', 'Choose your helpers first.')}</Text>
+          <Text style={[T.small, { marginBottom: 8 }]}>{d.helpers.length ? `${$t(K + 'helpers', 'Your helpers')}: ${d.helpers.map(h => h.canReach === false ? `${h.name} (${$t(K + 'cant_reach', 'an alert can’t reach their phone')})` : h.name).join(', ')}` : $t(K + 'no_helpers', 'Choose your helpers first.')}</Text>
           {d.helpers.length ? <><Field label={$t(K + 'note', 'What’s happening (optional)')} value={note} onChangeText={setNote} maxLength={140} /><Btn kind="danger" title={$t(K + 'ask', 'Ask for help')} disabled={busy} onPress={ask} /></> : null}
           <Btn small kind="ghost" title={$t(K + 'choose', 'Choose helpers')} onPress={() => navigation.navigate('SilentCheck')} style={{ marginTop: 8 }} /></Card>}
       {d.calls.map(c => <Card key={c.id} style={{ marginTop: S.md }}><Text style={T.h3}>{`${c.user.name} ${$t(K + 'needs', 'needs help')}`}</Text>{c.note ? <Text style={T.body}>{c.note}</Text> : null}

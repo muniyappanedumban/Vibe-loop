@@ -12,3 +12,7 @@ test('the screen: nothing claims that helpers were alerted; refetched while open
 });
 test('only a call of two days or more ago loses its line', () => { const n = 1e12; assert.equal(isOld({ answeredAt: n - 2 * 86_400_000 - 1 }, n), true); for (const a of [n, n - 86_400_000, n - 2 * 86_400_000, n + 1e9, null, undefined, NaN]) assert.equal(isOld({ answeredAt: a as any }, n), false); });
 test('asked often at first, then seldom', () => { assert.equal(askAgainIn(0), 5000); assert.equal(askAgainIn(59), 5000); assert.equal(askAgainIn(60), 30000); assert.equal(askAgainIn(5000), 30000); });
+test('when the server says nobody was told, the line says so and points to 112 at once', () => {
+  assert.equal(helpLine({ answer: 'need_help', alerted: 2, sent: 0, nobodyTold: true }), 'No helper has been told. Call 112 now.');
+  assert.doesNotMatch(helpLine({ answer: 'need_help', alerted: 2, sent: 0, nobodyTold: false }), /No helper has been told/);
+});

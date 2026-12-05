@@ -1,12 +1,13 @@
 /** A call for help (Silent Check). `alerted` = how many it goes to, `sent` = for how many of them the push service has taken it (that isn't a phone, and not a person who saw it); only for the person who asked.
  *  Nothing here says somebody knows of it: an older server doesn't answer `sent`, and then nobody does. No phone in here (test/helpCall.test.ts): the screen gives the translations (words). */
-export type Help = { answer: string | null; alerted: number; sent?: number | null };
+export type Help = { answer: string | null; alerted: number; sent?: number | null; nobodyTold?: boolean };
 let $t = (_key: string, english: string): string => english;
 export const words = (f: (key: string, english: string) => string): void => { $t = f; };
 const whole = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0;
 export const callLine = () => $t("app.lib.helpCall.call", "Call someone if you need help, or 112.");
 export function helpLine(c: Help): string {
   if (!whole(c.alerted) || c.alerted === 0) return `${$t("app.lib.helpCall.nobody_set", "Nobody is set to be told.")} ${callLine()}`;
+  if (c.nobodyTold === true) return $t("app.lib.helpCall.nobody_told", "No helper has been told. Call 112 now.");      // the server: no helper's phone can be reached, or nothing went out in 20 s
   if (!whole(c.sent)) return `${$t("app.lib.helpCall.not_confirmed", "Whether it was sent couldn’t be confirmed.")} ${callLine()}`;
   const n = $t("app.lib.helpCall.sent_to", "Sent to {n} of {all} so far.").replace('{n}', String(c.sent)).replace('{all}', String(c.alerted));
   return c.sent === 0 ? `${n} ${callLine()}` : `${n} ${$t("app.lib.helpCall.not_seen", "Nobody may have seen it yet. If nobody answers, call someone, or 112.")}`;
