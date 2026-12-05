@@ -154,6 +154,7 @@ META.update({"viewOnceMark": ("hush", "vibeloop4", "normal", ["snaps"])})   # th
 META.update({"callRelay": ("hush", "vibeloop4", "normal", ["calls"])})   # hide the network address in calls, OFF
 META.update({"dualCamera": ("glow", "vibeloop4", "normal", [])})   # M15, OFF
 META.update({"zapTools": ("hush", "vibeloop2", "normal", ["liveCamera"])})   # ONE LIST 574, OFF
+META["sealedCache"] = ("hush", "vibeloop2", "normal", [])   # L1512, OFF
 META.update({"dualFrame": ("glow", "vibeloop7", "normal", [])})   # ONE LIST 1072, OFF
 META.update({"gameMatch": ("glow", "vibeloop7", "normal", ["chatGames"]), "gameSounds": ("glow", "vibeloop7", "normal", ["chatGames"]), "gameComputer": ("glow", "vibeloop7", "normal", ["chatGames"]), "gameHistory": ("glow", "vibeloop2", "normal", ["chatGames"]), "gameSkill": ("glow", "vibeloop2", "normal", ["gameMatch"])})   # a game with somebody you don't know, OFF
 META.update({"feedLanguages": ("glow", "vibeloop2", "normal", []), "priceCheck": ("core", "vibeloop2", "normal", ["store"])})   # R71 (text_lang.py, price_check.py), OFF

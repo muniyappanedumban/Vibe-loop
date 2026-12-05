@@ -566,6 +566,8 @@ feedLanguages|Feed languages|Each person picks the languages they read, and the 
 moodCity|City on Moods|Show your profile city on a Mood; each person also turns it on for themselves
 safetyNumbers|Safety numbers|Compare a number or scan a QR with a friend to check that a chat's encryption keys are really theirs
 zapTools|Zap camera tools|Gallery, zoom and flash in the Zap camera (the app only)
+legalHold|Legal hold|The owner can stop one account from being erased (a court or police order); the person is not told why
+sealedCache|Sealed chat cache|The offline copy of chats on the phone is encrypted with a key kept in the phone's keychain, and the key is deleted at sign-out
 callRelay|Private call route|Calls go only through the relay, so the other person never sees your network address
 callScreenShare|Share screen in calls|Show your screen to the other person during a video call
 resumeScreen|Pick up where you left|The app opens on the screen you were on before it closed

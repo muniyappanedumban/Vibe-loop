@@ -7,7 +7,9 @@ import { sendOnce, shown, TAP_MS } from '../lib/sendOnce';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { call, online, useSession, ApiError } from '../lib/api';
+import { seal as sealCache, open as openCache, forget as forgetCacheKey } from './cacheSeal';
+import { call, online, useSession, ApiError, onForgetAccount } from '../lib/api';
+onForgetAccount(id => { forgetCacheKey(id).catch(() => {}); });   // L1512: every way out of an account takes its cache key (a sealed cache left behind can't be read)
 import { enqueue, flush, isNetworkError, onSent, outGate, useOutbox } from '../lib/outbox';
 import { textsWaiting } from '../lib/outOrder';
 import { UploadFile } from '../lib/uploads';
@@ -101,7 +103,7 @@ export const chat = {
   reset: () => { sync.reset(); for (const k of Object.keys(lastRead)) delete lastRead[k]; clearTimeout(saveT); saveT = null; set(init, true); },
   convsSorted: () => get().convs.filter(c => !c.request).sort((a, b) => (b.last?.at ?? 0) - (a.last?.at ?? 0)),
   /** Offline cache: restore the last synced chats for the active account (read old chats without internet). */
-  async hydrate() { const id = useSession.getState().activeId, mine = scope(); if (!id) return; try { const raw = await AsyncStorage.getItem(cacheKey(id)); if (!raw || get().ready || !same(mine)) return;
+  async hydrate() { const id = useSession.getState().activeId, mine = scope(); if (!id) return; try { const stored = await AsyncStorage.getItem(cacheKey(id)); const raw = stored ? await openCache(id, stored) : null; if (!raw || get().ready || !same(mine)) return;   // L1512: sealed on the phone when features.sealedCache is on
     const { owner, ...saved } = JSON.parse(raw); if (owner !== id) { await AsyncStorage.removeItem(cacheKey(id)); return; }   // saved by an older build, which could put one account's chats under another's name
     set({ ...saved, convsOf: null, ready: true, error: 'Offline — showing saved chats' }); } catch {} },
   /** Load chat data if a chat screen is opened directly (deep link, notification, Smart Jump). */
@@ -250,7 +252,7 @@ useChat.subscribe(st => {
   clearTimeout(saveT); saveT = setTimeout(() => {
     if (!same(mine)) return;
     const msgs = Object.fromEntries(Object.entries(st.msgs).map(([k, v]) => [k, v.slice(-200).map(forDisk)]));
-    AsyncStorage.setItem(cacheKey(id), JSON.stringify({ owner: id, profile: st.profile, friends: st.friends, incoming: st.incoming, outgoing: st.outgoing, convs: st.convs, msgs, statuses: st.statuses.filter(x => x.audience !== 'ghost'), towns: st.towns, townMsgs: st.townMsgs })).catch(() => {});
+    sealCache(id, JSON.stringify({ owner: id, profile: st.profile, friends: st.friends, incoming: st.incoming, outgoing: st.outgoing, convs: st.convs, msgs, statuses: st.statuses.filter(x => x.audience !== 'ghost'), towns: st.towns, townMsgs: st.townMsgs })).then(v => same(mine) ? AsyncStorage.setItem(cacheKey(id), v) : undefined).catch(() => {});
   }, 800);
 });
 // Words waiting in the queue for a chat that is encrypted by now are kept and explained, not sent. (A chat that isn't in the loaded list: the server refuses it.)

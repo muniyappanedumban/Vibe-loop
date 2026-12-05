@@ -160,6 +160,7 @@ BASE["features"]["loopBattles"] = False  # A/L3 Loop Battles (loop_battles.py)
 BASE["features"]["magicLooks"] = False  # R150: one-tap looks (travel, outing, mood, season) on photos, Blinks and Hush stickers; needs lookRecipes for photos
 BASE["features"]["snapLooks"] = False  # R150: a Zap carries its lens, words and town to the other person (needs lookRecipes for drawings)
 BASE["features"]["zapTools"] = False  # ONE LIST 574: gallery, zoom and flash in the Zap camera (the app only)
+BASE["features"].setdefault("sealedCache", False)  # L1512: the phone keeps its offline chat cache sealed with a key in the device keychain (mobile/src/chat/cacheSeal.ts)
 BASE["features"]["typingThemes"] = False  # R150: colours for the Hush typing area
 BASE["features"]["stickerStudio"] = False  # V2: people make their own Hush stickers
 BASE["features"]["appIcons"] = False  # EM-04-040: alternate app icons (needs a store build with expo-alternate-app-icons)
