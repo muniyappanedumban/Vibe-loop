@@ -2,7 +2,8 @@
 
 biz_update  a verified business posted a Buzz update (news, offer, event): its followers who said yes are told.
             Switch features.bizNotifyUpdates (OFF). Consent: settings.activity.biz_update must be true (marketing starts off).
-            Never to under-18s, blocked either way, suspended people or the business's own people; at most one a day per business per person.
+            Only to known adults (adult.is_known_adult: unknown age gets nothing), never blocked either way, suspended people or the business's own people;
+            the first update of the day per business is told (kv lock on (business, day)). The post only queues; send_due fans out in the background, all followers, paged.
 biz_reply   a business replied to your enquiry. Switch features.bizNotifyReply (OFF; when off the older in-app "system" notice stays).
             The person turns it off in the same notification types list.
 Push then goes through push._send: quiet hours, pause, hourly budget, per-category and per-type switches all apply.
@@ -15,10 +16,10 @@ from .feature_registry import META
 
 BASE["features"].setdefault("bizNotifyUpdates", False); META["bizNotifyUpdates"] = ("business", "vibeloop7", "normal", [])
 BASE["features"].setdefault("bizNotifyReply", False); META["bizNotifyReply"] = ("business", "vibeloop7", "normal", [])
+BASE["features"].setdefault("bizNotifyOrders", False); META["bizNotifyOrders"] = ("business", "vibeloop7", "normal", [])
 CONSENT = {"biz_update"}      # marketing: on only when the person said yes
 DAY = 86_400_000
 ROUTE = "CompanyPage"     # the app screen, params {id}
-MAX_FOLLOWERS = 5000          # one update tells at most this many
 
 
 def _on(db: Session, u: M.User | None, key: str) -> bool:
@@ -31,26 +32,65 @@ def consented(u: M.User, kind: str) -> bool:
     return v is True if kind in CONSENT else v is not False
 
 
-def update_posted(db: Session, author: M.User, adv, v: dict) -> int:
-    """Called after a Buzz update is written. Adds Notices; the after-commit hook pushes them."""
-    if not _on(db, author, "bizNotifyUpdates"): return 0
-    from .adult import is_minor
-    from .v2common import blocked_between
+QUEUE, DAYLOCK, PAGE = "biz_notify_q", "biz_notify_day", 500
+
+
+def update_posted(db: Session, author: M.User, adv, v: dict) -> bool:
+    """Called in the Buzz post request: only queues (one row). The fan-out runs in the background (send_due, from the schedule loop)."""
+    if not _on(db, author, "bizNotifyUpdates"): return False
+    db.add(M.KV(ns=QUEUE, key=f"{adv.id}:{v['id']}", value={"orgId": adv.id, "by": author.id, "updateId": v["id"], "kind": v.get("kind", "news"), "text": v.get("text") or "", "at": M.now_ms()}))
+    return True
+
+
+def fan_out(db: Session, q: dict) -> int:
+    """Every follower who said yes, page by page in follow order (no cap). Batched: a few queries per page of PAGE people."""
+    from . import models_ads as A
+    from .adult import is_known_adult
+    from .kvutil import kv_lock
+    from .v2common import blocked_with
     from .routes_org import _org
+    adv = db.get(A.Advertiser, q["orgId"])
+    if not adv: return 0
+    day = M.now_ms() // DAY
+    lock = kv_lock(db, DAYLOCK, f"{adv.id}:{day}", {})      # (business, day), row-locked: two posts at once can't both send
+    if lock.value.get("sent"): db.commit(); return 0           # one a day per business: the first update of the day is the one told
+    lock.value = {"sent": q["updateId"], "at": M.now_ms()}
     staff = {adv.owner_id, *(_org(db, adv.id).get("members") or {})}
-    fids = list(db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "bizfollow", M.Edge.target == adv.id).limit(MAX_FOLLOWERS)))
-    since, n = M.now_ms() - DAY, 0
-    for fid in fids:
-        if fid in staff: continue
-        t = db.get(M.User, fid)
-        if not t or t.suspended or is_minor(t) or not consented(t, "biz_update"): continue
-        if blocked_between(db, adv.owner_id, fid) or blocked_between(db, author.id, fid): continue
-        if db.scalar(select(M.Notice.id).where(M.Notice.user_id == fid, M.Notice.kind == "biz_update", M.Notice.at > since,
-                                               M.Notice.params["orgId"].as_string() == adv.id).limit(1)): continue   # one a day per business
-        db.add(M.Notice(user_id=fid, module="social", kind="biz_update", title=f"{adv.business_name}: {v.get('kind', 'news')}"[:200],
-                        body=(v.get("text") or "")[:300], route=ROUTE, params={"id": adv.id, "orgId": adv.id, "updateId": v["id"]}))
-        n += 1
-    return n
+    since, n, after = M.now_ms() - DAY, 0, None
+    while True:
+        qy = select(M.Edge.user_id, M.Edge.at).where(M.Edge.kind == "bizfollow", M.Edge.target == adv.id)
+        if after is not None: qy = qy.where((M.Edge.at > after[0]) | ((M.Edge.at == after[0]) & (M.Edge.user_id > after[1])))
+        rows = db.execute(qy.order_by(M.Edge.at, M.Edge.user_id).limit(PAGE)).all()
+        if not rows: break
+        after = (rows[-1].at, rows[-1].user_id)
+        ids = {r.user_id for r in rows} - staff
+        users = [t for t in db.scalars(select(M.User).where(M.User.id.in_(ids), M.User.suspended == False)) if consented(t, "biz_update") and is_known_adult(t)]  # noqa: E712
+        ids = {t.id for t in users}
+        ids -= blocked_with(db, adv.owner_id, ids) | blocked_with(db, q["by"], ids)
+        ids -= set(db.scalars(select(M.Notice.user_id).where(M.Notice.user_id.in_(ids), M.Notice.kind == "biz_update", M.Notice.at > since,
+                                                             M.Notice.params["orgId"].as_string() == adv.id))) if ids else set()
+        for fid in ids:
+            db.add(M.Notice(user_id=fid, module="social", kind="biz_update", title=f"{adv.business_name}: {q.get('kind', 'news')}"[:200],
+                            body=q["text"][:300], route=ROUTE, params={"id": adv.id, "orgId": adv.id, "updateId": q["updateId"]}))
+        n += len(ids); db.commit()                              # a page at a time; the day lock is already taken
+        lock = kv_lock(db, DAYLOCK, f"{adv.id}:{day}", {})
+        if len(rows) < PAGE: break
+    db.commit(); return n
+
+
+def send_due(db: Session) -> int:
+    """Background job (routes_schedule.schedule_loop): every queued update, oldest first; each row is removed once done."""
+    n = 0
+    for r in list(db.scalars(select(M.KV).where(M.KV.ns == QUEUE).limit(50))):
+        q = dict(r.value or {})
+        db.delete(r); db.commit()
+        n += fan_out(db, q)
+    old = M.now_ms() // DAY - 2
+    for r in list(db.scalars(select(M.KV).where(M.KV.ns == DAYLOCK).limit(500))):
+        try:
+            if int(r.key.rsplit(":", 1)[1]) < old: db.delete(r)
+        except ValueError: db.delete(r)
+    db.commit(); return n
 
 
 def enquiry_replied(db: Session, adv, to_id: str, subject: str) -> bool:
@@ -62,3 +102,47 @@ def enquiry_replied(db: Session, adv, to_id: str, subject: str) -> bool:
     db.add(M.Notice(user_id=to_id, module="social", kind="biz_reply", title=f"{adv.business_name} replied to your enquiry"[:200],
                     body=subject[:120], route=ROUTE, params={"id": adv.id, "orgId": adv.id}))
     return True
+
+
+# ---------- orders in chat (vibeloop3's KV "bizorder" {id, shop, buyer, conv, items, total, status, at}; it calls order_event after each commit) ----------
+ORDER_WORDS = {"new": ("New order", "Open the chat to see it"), "accepted": ("{shop} accepted your order", ""), "ready": ("Your order from {shop} is ready", ""),
+               "done": ("Your order from {shop} is complete", ""), "cancelled": ("Order cancelled", "{who} cancelled the order")}
+
+
+def order_event(db: Session, event: str, shop_id: str, buyer_id: str, order_id: str) -> int:
+    """Never raises: a notice that fails must not break an order. Returns how many were told.
+    new -> the shop (owner and its admins); accepted/ready/done -> the buyer; cancelled -> the other side (both when it isn't known who)."""
+    try:
+        return _order_event(db, event, shop_id, buyer_id, order_id)
+    except Exception:
+        import logging; logging.getLogger("vibeloop").exception("order notice failed"); db.rollback(); return 0
+
+
+def _order_event(db: Session, event: str, shop_id: str, buyer_id: str, order_id: str) -> int:
+    from .v2common import blocked_between
+    if event not in ORDER_WORDS: return 0
+    shop, buyer = db.get(M.User, shop_id), db.get(M.User, buyer_id)
+    if not shop or not buyer or not _on(db, buyer, "bizNotifyOrders") or blocked_between(db, shop_id, buyer_id): return 0
+    row = db.get(M.KV, ("bizorder", order_id)); v = (row.value if row else None) or {}
+    by = v.get("cancelledBy") or v.get("by")
+    if event == "new": to = [shop_id]
+    elif event == "cancelled": to = [shop_id] if by == buyer_id else [buyer_id] if by == shop_id else [shop_id, buyer_id]
+    else: to = [buyer_id]
+    if shop_id in to:      # the shop's admins see orders too (the same people who see enquiries)
+        from . import models_ads as A
+        from .routes_org import _org
+        adv = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == shop_id).limit(1))
+        if adv: to += [k for k, m in (_org(db, adv.id).get("members") or {}).items() if (m or {}).get("role") == "admin" and k != buyer_id]
+    name = shop.name or shop.handle or "The shop"
+    n = 0
+    for uid in dict.fromkeys(to):
+        t = db.get(M.User, uid)
+        if not t or t.suspended or not consented(t, "biz_order"): continue
+        if uid != shop_id and uid != buyer_id and blocked_between(db, uid, buyer_id): continue
+        title, body = ORDER_WORDS[event]
+        who = "The shop" if by == shop_id else "The customer" if by == buyer_id else "Someone"
+        params = {"orderId": order_id, **({"convId": v["conv"], "id": v["conv"]} if v.get("conv") else {})}
+        db.add(M.Notice(user_id=uid, module="chat", kind="biz_order", title=title.format(shop=name)[:200], body=body.format(who=who)[:200],
+                        route="ChatRoom" if v.get("conv") else None, params=params))
+        n += 1
+    db.commit(); return n

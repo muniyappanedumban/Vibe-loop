@@ -153,7 +153,7 @@ def schedule_loop(stop: threading.Event, every_sec: int = 30):
         try: from .routes_live import sweep; sweep(db)
         except Exception: log.exception("lives without a host failed"); db.rollback()
         try:
-            from . import jobs, planner, notes, notif_rules, notif_reset, flashcards; jobs.each(db, planner.remind_due, notes.remind_due, notif_rules.digest_due, notif_rules.quiet_due); notif_reset.remind_due(db); flashcards.remind_due(db)  # CAT10K M035/M036 task reminders + event alerts
+            from . import jobs, planner, notes, notif_rules, notif_reset, flashcards; jobs.each(db, planner.remind_due, notes.remind_due, notif_rules.digest_due, notif_rules.quiet_due, __import__('app.business_notify', fromlist=['send_due']).send_due); notif_reset.remind_due(db); flashcards.remind_due(db)  # CAT10K M035/M036 task reminders + event alerts
         except Exception: log.exception("planner reminders failed"); db.rollback()
         try:
             from . import routes_live_schedule; routes_live_schedule.tell_due(db)

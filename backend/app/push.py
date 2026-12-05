@@ -32,7 +32,7 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "copyright": "account", "approval": "account", "test": "account",
             "screenshot": "messages", "collection": "social",
             "reminder": "account", "digest": "social",
-            "biz_update": "social", "biz_reply": "social"}  # R169 s11 (business_notify): business updates you said yes to, replies to your enquiries  # CAT10K planner task reminders + event alerts
+            "biz_update": "social", "biz_reply": "social", "biz_order": "social"}  # R169 s11 (business_notify): business updates you said yes to, replies to your enquiries  # CAT10K planner task reminders + event alerts
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
 PUSH_KINDS = set(CATEGORY)
 CAN_WAIT = {"addon", "channel", "hiring", "internship", "jobs", "loop", "meeting", "social"}  # no category of their own, but a pause holds them back; any other unlisted kind (security, account, safety) arrives
@@ -534,10 +534,10 @@ LABELS = {"comment": "Comments on your posts", "reaction": "Reactions", "mention
           "message": "Messages", "ping": "Pings", "town": "Hood activity", "status": "Moods", "call": "Calls", "group_call": "Group calls",
           "gift": "Gifts", "tip": "Tips", "payment": "Payments", "subscription": "Subscriptions", "earning": "Earnings", "orbit": "Live location shares",
           "reminder": "Reminders", "campaign": "News from VibeLoop",
-          "biz_update": "Updates from businesses you follow", "biz_reply": "Replies to your business enquiries"}
+          "biz_update": "Updates from businesses you follow", "biz_reply": "Replies to your business enquiries", "biz_order": "Shop orders"}
 ESSENTIAL = {"copyright", "approval", "test", "call", "payment"}   # security, legal and money confirmations can't be turned off
 
-BIZ_SWITCH = {"biz_update": "bizNotifyUpdates", "biz_reply": "bizNotifyReply"}
+BIZ_SWITCH = {"biz_update": "bizNotifyUpdates", "biz_reply": "bizNotifyReply", "biz_order": "bizNotifyOrders"}
 
 @router.get("/me/notification-types")
 def notification_types(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
