@@ -31,7 +31,8 @@ def test_a_mission_from_start_to_done(client, admin, riya, gate):
     assert client.post("/quests/south-blr/start", headers=riya).json()["done"] == [False, False]
     uid = client.get("/me", headers=riya).json()["id"]
     with SessionLocal() as db:      # a check-in at A after the start (the real one is once per day, already taken before the start)
-        db.merge(M.KV(ns="questci", key=f"{uid}:{A.lower()}:x", value={"owner": uid, "place": A.lower(), "name": A, "at": M.now_ms() + 1})); db.commit()
+        from app.quest_checkin import _h
+        db.merge(M.KV(ns="questci", key=f"{uid}:{_h(A)}:x", value={"owner": uid, "place": A.lower(), "name": A, "at": M.now_ms() + 1})); db.commit()
     client.post("/quest/checkin", headers=riya, json={"place": B})
     [q] = client.get("/quests", headers=riya).json()["items"]
     assert q["done"] == [True, True] and q["complete"] and q["completedAt"]
