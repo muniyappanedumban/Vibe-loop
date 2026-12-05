@@ -29,6 +29,7 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
+    "bizorder": (["=owner"], some("id", "shop", "items", "total", "status", "at")),   # a buyer's own orders placed with a business in chat (biz_tools); owner = the buyer. The shop sees them on its business side, which is not a person's own data
     "ordervar": (["{u}:*"], some("product", "name", "hex", "at")),   # R72 the colour they chose
     "phototag": (["*:{u}"], some("status", "x", "y", "at")),   # R72 photo tags of them, without who tagged
     "read_hours": (["{u}"], some("h")), "vibeid": (["{u}"], some("show")), "vibeflow": (["{u}"], some("done", "at")), "echochain": (["*:{u}"], _own), "echoparent": (["=by"], some("parent")), "capsule_drop": (["*:{u}"], _own), "capsule_drop_of": (["{u}:*"], some("post")), "capsule_place": (["{u}:*"], some("placeId", "name", "opened")),
