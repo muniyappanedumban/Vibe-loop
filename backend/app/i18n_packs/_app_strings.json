@@ -6406,5 +6406,7 @@
  "app.chat.HoodIdentity.c_0B5F64": "Teal",
  "app.chat.HoodIdentity.c_B8301F": "Brick red",
  "app.chat.HoodIdentity.c_1C7B3C": "Leaf green",
- "app.chat.HoodIdentity.checking": "Your picture is being checked. It appears in a minute."
+ "app.chat.HoodIdentity.checking": "Your picture is being checked. It appears in a minute.",
+ "app.screens.Studio.camera": "Camera",
+ "app.screens.Studio.gallery": "Gallery"
 }

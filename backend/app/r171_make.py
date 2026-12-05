@@ -1,0 +1,9 @@
+"""R171 (owner approved the redesign preview, 5 Dec, tab vibeloop5): Make, camera and editor parts in tab vibeloop6's lane. Each OFF.
+  makeOneTap      one-tap Camera and Gallery at the top of Make
+The filter and preset list is NOT here: tab vibeloop5's one catalog (features.filterCatalog, GET /filters)."""
+from .config_resolver import BASE
+from .feature_registry import META
+
+for _k in ("makeOneTap",):
+    BASE["features"].setdefault(_k, False)
+    META[_k] = ("glow", "vibeloop6", "normal", [])
