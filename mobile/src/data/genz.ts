@@ -2,7 +2,7 @@
 export type GenZ = { n: number; name: string; desc: string; module: 'Glow' | 'Hush' | 'Both'; route?: string };
 const L = `Glow|D-Love|Double-tap a Drop to love it|Explore
 Glow|Vibe Tap|Long-press for the 1000-VibeMoji picker|Explore
-Glow|Lens Lab|36 named Vibe Lenses on photos, videos & Blinks|NewPost
+Glow|Tint Lab|36 named Vibe Tints on photos, videos & Blinks|NewPost
 Glow|Auto Cut|Trim any clip to a 15s hook in one tap|NewPost
 Glow|Caption Align|Left / centre / right captions with Pop, Clean, Neon styles|NewPost
 Glow|Speed Dial|0.5× to 2× playback for Flicks|NewPost
@@ -104,7 +104,7 @@ Glow|Pairclip Split|Side-by-side reply video|
 Glow|Twist Lane|Twist Flicks with permission|
 Glow|Beat Snap|Auto-cut to the beat|
 Glow|Talk-to-Text|Speech-to-captions|
-Glow|AR Lenses|Live face-tracking lenses|
+Glow|Face Tints|Live face-tracking tints|
 Hush|Voice Bubble|Voice messages|
 Hush|Video Note|Round video messages|
 Hush|Call Lane|Voice & video calls|
@@ -137,7 +137,7 @@ Both|Promo Drops|VibeLoop updates targeted to your region|Home
 Both|Region Banner|Language suggestion for your state|Home
 Both|Theme Drop|Colours & nav style change by region, no update needed|LanguageRegion
 Glow|Glossy Moji|Refreshed 1000-emoji look|Emoji
-Glow|Lens 36|Thirty-six named lenses|NewPost
+Glow|Tint 36|Thirty-six named tints|NewPost
 Glow|Video Blinks|Stories with real video|NewPost
 Glow|1-Min Flicks|Drops up to a minute long|NewPost
 Both|Avatar Swap|Change your Glow or Hush photo any time|EditProfile
@@ -145,7 +145,7 @@ Both|Outbox Pulse|See what's still waiting to send|Outbox
 Both|Get the Apps|Download links for every platform|PageView
 Hush|Sticker Guess|Type a word, get matching BubbleMoji|Chats
 Glow|No-Filter Friday|Weekly prompt to post raw, no lens|
-Glow|Glow Up Recap|Monthly reel of your best Drops|
+Glow|Glow Up Recap|Monthly Flick of your best Drops|
 Glow|Spill Box|Anonymous questions on your profile|
 Glow|Main Character Mode|Spotlight one Drop at the top of your profile for 24h|
 Glow|Lowkey Drop|Post visible only after you tap Reveal|

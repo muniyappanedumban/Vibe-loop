@@ -19,8 +19,8 @@ export function MediaPresets() {
   return (
     <div className="grid">
       <Card title="Filter presets" extra={<span className="small muted">{cur.data ? `${cur.data.items.length}/${cur.data.max}` : ''}</span>}>
-        {!cur.data ? <p className="muted">{cur.error ?? 'Loading…'}</p> : !cur.data.items.length ? <p className="muted">No presets yet — the app uses its built-in lenses.</p> : (
-          <table><thead><tr><th>Preset</th><th>Lens</th><th>Light</th><th>Zones</th><th>Teens</th><th>Status</th></tr></thead>
+        {!cur.data ? <p className="muted">{cur.error ?? 'Loading…'}</p> : !cur.data.items.length ? <p className="muted">No presets yet — the app uses its built-in tints.</p> : (
+          <table><thead><tr><th>Preset</th><th>Tint</th><th>Light</th><th>Zones</th><th>Teens</th><th>Status</th></tr></thead>
             <tbody>{cur.data.items.map(p => (
               <tr key={p.id}><td><b>{p.name}</b><div className="small muted"><code>{p.id}</code> · {p.kind}</div></td><td>{p.lens}</td><td>{p.params.light ?? 0}</td>
                 <td className="small">{p.zones?.join(', ') || 'all'}</td><td>{p.teen ? 'yes' : 'hidden'}</td><td><Pill tone={p.enabled ? 'green' : 'red'}>{p.enabled ? 'on' : 'off'}</Pill></td></tr>))}</tbody></table>)}

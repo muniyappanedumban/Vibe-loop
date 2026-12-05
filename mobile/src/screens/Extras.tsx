@@ -207,12 +207,12 @@ export function Trust({ navigation }: any) {
 }
 
 const SET_SECTIONS = [
-  { key: 'account', t: 'Account & security', d: 'Profile, two-factor, devices, sessions', icon: 'lock' },
-  { key: 'privacy', t: 'Privacy & data', d: 'Visibility, export, consents, deletion', icon: 'eye' },
-  { key: 'notifications', t: 'Notifications', d: 'Push categories, quiet hours', icon: 'bell' },
-  { key: 'creation', t: 'Creation & costs', d: 'Upload quality', icon: 'wand' },
-  { key: 'monetisation', t: 'Monetisation', d: 'Payout details and minimum', icon: 'wallet' },
-  { key: 'audit', t: 'Audit trail', d: 'Everything you did on this device', icon: 'shield' },
+  { key: 'account', t: 'VibeID', d: 'Profile, two-factor, devices, sessions', icon: 'lock' },
+  { key: 'privacy', t: 'VibeShield', d: 'Visibility, export, consents, deletion', icon: 'eye' },
+  { key: 'notifications', t: 'VibeNotify', d: 'Push categories, quiet hours', icon: 'bell' },
+  { key: 'creation', t: 'VibeFlow', d: 'Upload quality', icon: 'wand' },
+  { key: 'monetisation', t: 'VibeCreator', d: 'Payout details and minimum', icon: 'wallet' },
+  { key: 'audit', t: 'VibeVault', d: 'Everything you did on this device', icon: 'shield' },
 ];
 function AppLockCard() {  // curated #014
   const l = useAppLock(); const { toast, show } = useToast();

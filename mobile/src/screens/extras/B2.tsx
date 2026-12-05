@@ -65,12 +65,12 @@ const PLANT = ['Soil', 'Seed', 'Sprout', 'Plant', 'Bud', 'Bloom', 'Tree'];   // 
 export function StreakGarden() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Garden>('/addons/b2/garden'); const { busy, run } = useAct(show, reload);
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B2.streak_garden", "Flame Garden")} sub={$t("app.screens.extras.B2.post_or_answer_something_each_day_to_wat", "Post or answer something each day to water your plant")} />
+    <Header title={$t("app.screens.extras.B2.streak_garden", "Flamegrove")} sub={$t("app.screens.extras.B2.post_or_answer_something_each_day_to_wat", "Post or answer something each day to water your plant")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
         <Mo motionKey="glow.r72_glow_extras_garden_sprout_grow" trigger={d.stage}><Icon name="spark" size={64} color={C.violet} /></Mo><Text style={T.h2}>{PLANT[d.stage] ?? 'Sprout'}</Text>
         <Text style={T.h2}>{d.stageName}</Text>
-        <Text style={T.small}>{d.streak}-day streak{d.nextStageAt ? ` · next stage at ${d.nextStageAt} days` : ' · fully grown'}</Text>
+        <Text style={T.small}>{d.streak}-day flame{d.nextStageAt ? ` · next stage at ${d.nextStageAt} days` : ' · fully grown'}</Text>
         <View style={{ marginTop: 8 }}><Tag label={d.wateredToday ? 'WATERED TODAY' : 'THIRSTY — POST TODAY'} color={d.wateredToday ? C.money : C.pink} /></View>
       </Card>
       <CollapsibleSection screen="StreakGarden" id="last-days" index={0} title={$t("app.screens.extras.B2.last_14_days", "Last 14 days")}><Card><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
