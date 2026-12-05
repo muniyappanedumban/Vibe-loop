@@ -54,7 +54,7 @@ def test_the_legal_rule_still_holds(client, admin, riya, v2):
 
 def test_their_own_off_wins(client, admin, riya, v2):
     grant(client, admin)
-    with SessionLocal() as db: db.merge(M.KV(ns="config", key="user:usr_riya", value={"features": {F: False}})); db.commit()
+    with SessionLocal() as db: db.merge(M.KV(ns="config_user", key="usr_riya", value={"features": {F: False}})); db.commit()
     from app.config_resolver import invalidate; invalidate()
     from app.cache import cache; cache.clear()
     assert on(client, riya) is False
