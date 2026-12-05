@@ -95,3 +95,14 @@ def test_the_place_gate_is_asked_each_time(client, riya, monkeypatch):
     monkeypatch.setattr(location_gate, "allowed", lambda db, u: False)
     assert point(client, riya).status_code == 403
     with SessionLocal() as db: assert AL.for_ads(db, db.get(M.User, "usr_riya")) is None
+
+
+def test_the_point_goes_when_someone_is_no_longer_a_known_adult(client, riya, monkeypatch):
+    on(monkeypatch, "location_consent")
+    assert client.put("/me/location-consent", headers=riya, json={"choice": "approx", "noticeVersion": AL.NOTICE_VERSION}).status_code == 200
+    assert point(client, riya).status_code == 200
+    import app.adult as AD
+    monkeypatch.setattr(AD, "is_known_adult", lambda u, *a, **k: False)
+    with SessionLocal() as db:
+        assert AL.for_ads(db, db.get(M.User, "usr_riya")) is None; db.commit()
+        assert db.get(M.KV, (AL.NS_POINT, "usr_riya")) is None

@@ -82,13 +82,17 @@ def for_ads(db: Session, u: M.User) -> tuple[float, float] | None:
     from .ads_auction import personalized
     from .realtime import feature
     from .location_gate import allowed
+    from .adult import is_known_adult
+    if not is_known_adult(u):      # no longer known to be an adult (marked a teen, date of birth changed): the kept point goes now (vibeloop4 point 3)
+        if (r := db.get(M.KV, (NS_POINT, u.id))): db.delete(r); db.flush()
+        return None
     if not feature(db, u, "location_consent") or not personalized(u, db) or not allowed(db, u): return None
     if consent(db, u.id).get("choice") not in ("approx", "precise"): return None
     r = db.get(M.KV, (NS_POINT, u.id)); v = r.value if r and isinstance(r.value, dict) else None
     if not v: return None
     from .user_app import setting
     days = int(setting(db, "limits.adLocationDays") or KEEP_DAYS)
-    if v.get("at", 0) < M.now_ms() - days * 86_400_000: db.delete(r); db.commit(); return None      # too old: gone at once, whatever the caller does next
+    if v.get("at", 0) < M.now_ms() - days * 86_400_000: db.delete(r); db.flush(); return None      # too old: deleted with the caller's commit (the slot commits); the hourly sweep catches any that isn't
     return (round(v["lat"], 2), round(v["lng"], 2))
 
 
