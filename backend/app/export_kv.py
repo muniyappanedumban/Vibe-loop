@@ -38,6 +38,7 @@ GIVEN = {
     "questrun": (["{u}:*"], some("qid", "started", "done")),   # R167.11 the missions one started
     "hushbiz": (["{u}"], some("name", "category", "about", "hours", "settings")),
     "voice_intro": (["{u}"], some("url", "sec", "at")), "voice_caption": (["=by"], some("url", "sec", "at")),   # vl4tab-ai: one's own voice clips (the post id is the key)
+    "moodsong": (["=owner"], some("sound", "at")),   # R171 the song on their Mood
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),
     "pro_profile": (["{u}"], some("headline", "about", "skills", "experience", "education", "portfolio", "location", "workModes", "openToWork", "jobApplicationsOptIn", "visibility")),
