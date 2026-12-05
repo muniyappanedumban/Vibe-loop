@@ -13,8 +13,8 @@ from .feature_registry import META
 from .kvutil import kv_put
 from .security import current_user
 
-BASE["features"].setdefault("voiceIntro", False); BASE["features"].setdefault("voiceCaption", False)
-META["voiceIntro"] = ("glow", "vibeloop4", "normal", []); META["voiceCaption"] = ("glow", "vibeloop4", "normal", [])
+BASE["features"].setdefault("voiceIntro", False); BASE["features"].setdefault("voiceCaption", False); BASE["features"].setdefault("talkCard", False)      # talkCard: the app part only (speech.py does the words)
+META["voiceIntro"] = ("glow", "vibeloop4", "normal", []); META["voiceCaption"] = ("glow", "vibeloop4", "normal", []); META["talkCard"] = ("hush", "vibeloop4", "normal", [])
 router = APIRouter()
 INTRO_SEC, CAPTION_SEC = 30, 60
 

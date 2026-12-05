@@ -6100,5 +6100,17 @@
  "app.components.HubParts.wishlisted": "In your wishlist",
  "app.components.HubParts.wishlist": "Wishlist",
  "app.components.HubParts.open_picture": "Open the picture, pinch to zoom",
- "app.components.HubParts.close": "Close"
+ "app.components.HubParts.close": "Close",
+ "app.components.VoiceBits.saving": "Saving…",
+ "app.components.VoiceBits.stop": "Stop and save",
+ "app.components.VoiceBits.voice_intro": "Voice intro",
+ "app.components.VoiceBits.voice_intro_sub": "Say hello in up to 30 seconds. Only people who can see your profile hear it.",
+ "app.components.VoiceBits.record_again": "Record again",
+ "app.components.VoiceBits.record": "Record",
+ "app.components.VoiceBits.remove": "Remove",
+ "app.components.VoiceBits.voice_note": "Voice note",
+ "app.components.VoiceBits.add_voice_note": "Add a voice note",
+ "app.components.VoiceBits.why_low": "Why this Loop scored low",
+ "app.components.VoiceBits.talk_card": "Say it instead",
+ "app.components.VoiceBits.not_heard": "Didn't catch that. Try again."
 }

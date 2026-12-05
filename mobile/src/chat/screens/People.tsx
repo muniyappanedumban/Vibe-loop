@@ -38,6 +38,7 @@ import { audienceName, loadMoodRules, MoodRules } from './Mood';
 import { HoodBadges, HoodEventsRow } from './HoodEvents';
 import { Mo } from '../../lib/motionKit';
 import { VibeMeterCard } from '../../components/OwnScores';
+import { TalkCardButton } from '../../components/VoiceBits';
 
 export function Friends({ navigation }: any) {
   const st = useChat(); const tr = useT(); const [h, setH] = useState(''); const { toast, show } = useCToast();
@@ -168,6 +169,7 @@ export function StatusCompose({ navigation }: any) {
         </View>
         <CInput value={text} onChangeText={setText} placeholder={$t("app.chat.screens.People.add_a_caption_optional", "Add a caption (optional)")} maxLength={300} />
       </>) : (<>
+      {kind === 'text' ? <TalkCardButton onText={t => setText(x => (x ? x + ' ' : '') + t)} /> : null}
       <Mo motionKey="glow.r72_blinks_stories_bg_colour_cycle" trigger={bg}><View style={[s.preview, { backgroundColor: bg }]}>{kind === 'mood' ? <BubbleMoji id={moji} size={120} /> : <Text style={{ color: inkOn(bg), fontWeight: '700', fontSize: 24, textAlign: 'center' }}>{text || 'Type your Vibe…'}</Text>}</View></Mo>
       <View style={{ flexDirection: 'row', gap: S.sm, marginVertical: S.md }}>{BGS.map(b => <Pressable key={b} accessibilityRole="button" accessibilityState={{ selected: bg === b }} onPress={() => setBg(b)} accessibilityLabel={`${$t("app.lib.colourName.background", "Background colour")}: ${colourName(b)}`} hitSlop={4} style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: b, borderWidth: bg === b ? 3 : 0, borderColor: CC.sun }} />)}</View>
       {kind === 'text' ? <CInput value={text} onChangeText={setText} placeholder={$t("app.chat.screens.People.what_s_the_vibe", "What's the vibe?")} multiline maxLength={200} /> : (<>
