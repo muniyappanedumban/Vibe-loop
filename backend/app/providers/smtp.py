@@ -38,6 +38,8 @@ def connect(cfg: dict, timeout: float = 15):
     """The one way to open an SMTP session for a config — used by the OTP sender and by Admin → Plugs → SMTP → Test, so the
     test checks exactly what a real send does. Implicit TLS on 465, STARTTLS when tls is on, then login if a username is set."""
     host, port, mode = cfg["host"], int(cfg.get("port") or 587), tls_mode(cfg)
+    from ..safe_links import outbound_problem
+    if (why := outbound_problem(host)): raise ConnectionRefusedError(f"SMTP host refused: {why}")      # L1524: every send, not only the admin test (a mail service outside, never a port inside our network)
     ctx = ssl.create_default_context()
     from ..db_held import slow; slow("the mail server")
     with (smtplib.SMTP_SSL(host, port, context=ctx, timeout=timeout) if mode == "ssl" else smtplib.SMTP(host, port, timeout=timeout)) as s:
