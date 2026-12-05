@@ -126,7 +126,8 @@ def may_give(db: Session, a: M.User, feature: str, model: str, req: Request):
     """Giving away what plans are sold for is a money decision: it needs finance too, with the same identity check. Asked by every way to give a feature."""
     from .entitlements import keys
     from .perms import money_step_up, user_perms
-    if model not in ("free", "partial") or feature not in keys(): return
+    from .settings_guard import money_switches
+    if model not in ("free", "partial") or (feature not in keys() and feature.split(".")[-1] not in money_switches()): return
     if a.role != "owner" and "finance.write" not in user_perms(db, a): raise HTTPException(403, "This is a paid feature. Changing who has it requires permission: finance.write")
     money_step_up(db, a, req)
 

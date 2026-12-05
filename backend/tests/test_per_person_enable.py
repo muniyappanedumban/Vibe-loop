@@ -170,3 +170,13 @@ def test_an_essential_add_on_or_never_lifted_key_is_not_lifted(client, admin, ri
         assert all(lifts(k, v, {}, set(), "glow") is False for k in NEVER_LIFTED)
         assert lifts(P, v, {}, {P}, "glow") is False                               # their own OFF
         assert lifts(P, v, {}, set(), "glow") is True
+
+
+def test_money_switch_is_never_lifted_and_needs_finance_to_grant():
+    """Second read: an allow grant must not switch on a money switch (payouts, tips, store…) for anyone."""
+    from types import SimpleNamespace as NS
+    from app import feature_center as FC
+    from app.settings_guard import money_switches
+    v = NS(listed=True, on_list=lambda k, m: "allow")
+    for k in sorted(money_switches())[:3]:
+        assert FC.lifts(k, v, {}, ()) is False

@@ -201,6 +201,8 @@ def lifts(k: str, v: Viewer, modules: dict, own_off, mode: str | None = None) ->
     feature_registry.apply, and close it again."""
     from . import feature_registry as FR
     if not v.listed or k not in ids() or essential(k) or k in FR.NEVER_LIFTED or k in (own_off or ()): return False
+    from .settings_guard import money_switches
+    if k.split(".")[-1] in money_switches(): return False      # money switches are never lifted by a grant (finance decides them)
     mod = None if k.startswith("addons.") else FR.module_of(k)
     return v.on_list(k, side(k) or mode) == "allow" and not (mod and mod in modules and modules[mod] is not True)
 
@@ -414,6 +416,8 @@ def set_user_off(db: Session, a: M.User, key: str, allowed: bool, reason: str) -
     from .feature_registry import _kv, _put
     if key not in ids(): raise HTTPException(404, "Unknown feature")
     if allowed and essential(key): raise HTTPException(400, f"{key} is essential: people can't switch it off")
+    from .settings_guard import hold_settings
+    hold_settings(db)      # a rules save at the same moment waits instead of being lost
     _, rules = _doc(db); r = dict(shown(rules.get(key)))
     if allowed or key.startswith("addons."): r["userOff"] = allowed
     else: r.pop("userOff", None)
