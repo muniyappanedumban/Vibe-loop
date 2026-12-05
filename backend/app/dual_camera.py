@@ -8,6 +8,9 @@ from .db import get_db
 from .security import current_user
 
 router = APIRouter()
+from .config_resolver import BASE as _B
+from .feature_registry import META as _M
+_B["features"].setdefault("nowThen", False); _M["nowThen"] = ("glow", "vibeloop6", "normal", ["dualFrame"])
 LAYOUTS = {"corner": True, "side": "side", "stack": "stack"}   # corner stays True: an older app shows the two others as two photos
 
 @router.put("/posts/{pid}/dual")
@@ -20,4 +23,12 @@ def set_dual(pid: str, b: dict = Body(default={}), u: M.User = Depends(current_u
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
     if [(m or {}).get("kind") for m in (p.media or [])] != ["image", "image"]: raise HTTPException(400, "This needs a Drop with exactly two photos")
-    p.canvas = {**(p.canvas or {}), "dual": LAYOUTS[lay]}; db.commit(); return post_json(db, p, u)
+    labels = b.get("labels")      # L1157 Now & Then (features.nowThen, OFF): a short word on each photo, e.g. "2019" / "Today"
+    cv = {k: v for k, v in (p.canvas or {}).items() if k != "dualLabels"}
+    if labels is not None and lay in ("side", "stack"):
+        if not feature(db, u, "nowThen"): raise HTTPException(403, "This feature is switched off")
+        if not (isinstance(labels, list) and len(labels) == 2 and all(isinstance(x, str) and 0 < len(x.strip()) <= 24 for x in labels)): raise HTTPException(400, "Two labels of 1 to 24 letters")
+        labels = [x.strip() for x in labels]
+        from .safety_rules import check as _safety; _safety(db, u, "glow", " ".join(labels), [], "post")      # as any words on a Drop
+        cv["dualLabels"] = labels
+    p.canvas = {**cv, "dual": LAYOUTS[lay]}; db.commit(); return post_json(db, p, u)

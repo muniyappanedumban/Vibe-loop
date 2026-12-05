@@ -162,6 +162,7 @@ export function NewPost({ navigation, route }: any) {
   const blinkLayers = mode === 'story' && textOk && layers.length ? { layers: layers.map(layerBody) } : {};
   // Dual camera (features.dualCamera, OFF): two photos shown as one picture
   const dualOn = useConfig(c => c.cfg.features.dualCamera === true); const [pair, setPair] = useState<Pair | null>(null); const fromDual = route?.params?.fromDual;
+  const nowThenOn = useConfig(c => (c.cfg.features as any).nowThen === true); const [ntA, setNtA] = useState(''); const [ntB, setNtB] = useState('');
   const frameOn = useConfig(c => c.cfg.features.dualFrame === true); const [frame, setFrame] = useState<DualLayout | null>(null);   // two picked photos as one picture (OFF)
   const twoPhotos = frameOn && mode === 'post' && isOnline && tray.items.length === 2 && tray.items.every(x => x.file.kind === 'image');
   useEffect(() => {
@@ -173,7 +174,7 @@ export function NewPost({ navigation, route }: any) {
   const afterPost = () => (darkroomOn && !!tray.apiEdits()) || (textOk && layers.length > 0) || (drawOk && drawing.length > 0) || (canvasOn && (!!canvasAudio || (capOn && !!canvasCap.trim()))) || shopTags.length > 0 || (frameOn ? twoPhotos && !!frame : dualOn && !!stillPair(pair, tray.current()));
   const applyDual = async (p: any) => {
     const layout = frameOn ? (twoPhotos ? frame : null) : dualOn && mode === 'post' && stillPair(pair, tray.current()) ? 'corner' : null; if (!layout) return p;
-    try { return await call<any>('PUT', `/posts/${p.id}/dual`, { layout }); } catch { show('Posted, but as two separate photos', 'err'); return p; }
+    try { return await call<any>('PUT', `/posts/${p.id}/dual`, { layout, ...(nowThenOn && layout !== 'corner' && ntA.trim() && ntB.trim() ? { labels: [ntA.trim(), ntB.trim()] } : {}) }); } catch { show('Posted, but as two separate photos', 'err'); return p; }
   };
   // Darkroom: per-item edits are saved on the Drop after it exists (a failure never loses the Drop).
   const applyEdits = async (p: any) => {
@@ -322,7 +323,11 @@ export function NewPost({ navigation, route }: any) {
             {dualOn && mode === 'post' && isOnline && Platform.OS !== 'web' && !tray.items.length ? <View style={{ marginTop: 8, flexDirection: 'row' }}><Chip icon="camera" label={$t("app.screens.Studio.front_and_back", "Front and back photo")} onPress={() => navigation.navigate('DualCamera')} /></View> : null}
             {twoPhotos ? <View style={{ marginTop: 8, gap: 8 }}>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{([[null, $t("app.screens.Studio.frame_two", "Two photos")], ['side', $t("app.screens.Studio.frame_side", "Side by side")], ['stack', $t("app.screens.Studio.frame_stack", "One above the other")], ['corner', $t("app.screens.Studio.frame_corner", "One in the corner")]] as const).map(([k, t]) => <Chip key={t} label={t} active={frame === k} onPress={() => setFrame(k)} />)}</View>
-              {frame ? <View style={{ borderRadius: 26, overflow: 'hidden' }}><DualPhoto layout={frame} items={tray.items.map(x => ({ url: x.file.uri }))} lens={drawn} place={place} hue={hue} photos={darkroomOn ? tray.apiEdits() : null} h={330} /></View> : null}</View> : null}
+              {nowThenOn && frame && frame !== 'corner' ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>{/* L1157 Now & Then: a word on each photo */}
+                <View style={{ flex: 1 }}><Field label={$t("app.screens.Studio.then_label", "First photo, e.g. 2019")} value={ntA} onChangeText={setNtA} maxLength={24} /></View>
+                <View style={{ flex: 1 }}><Field label={$t("app.screens.Studio.now_label", "Second photo, e.g. Today")} value={ntB} onChangeText={setNtB} maxLength={24} /></View>
+              </View> : null}
+              {frame ? <View style={{ borderRadius: 26, overflow: 'hidden' }}><DualPhoto labels={nowThenOn && frame !== 'corner' ? [ntA, ntB] : null} layout={frame} items={tray.items.map(x => ({ url: x.file.uri }))} lens={drawn} place={place} hue={hue} photos={darkroomOn ? tray.apiEdits() : null} h={330} /></View> : null}</View> : null}
             {mode === 'post' ? <AltTexts items={tray.items} locked={tray.locked} alts={alts} onChange={setAlts} /> : null}
             <MagicFilters tray={tray} onError={m => show(m, 'err')} onSwap={(was, now) => setAlts(a => moved(a, was, now))} />
             {mode === 'story' && !heldChoice && !tray.items.length ? <VoiceBlink text={text} hue={hue} hours={hoursOk} close={audience !== 'public'} onDone={() => { draft.discard(); show(`Voice Blink live for ${hoursOk}h`); setTimeout(() => navigation.goBack(), 700); }} onError={m => show(m, 'err')} /> : null}

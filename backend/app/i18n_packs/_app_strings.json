@@ -6440,5 +6440,7 @@
  "app.screens.Studio.rotate": "Rotate",
  "app.screens.Studio.q_auto": "Quality: auto",
  "app.screens.Studio.q_hd": "Higher quality",
- "app.screens.Studio.q_sd": "Smaller file"
+ "app.screens.Studio.q_sd": "Smaller file",
+ "app.screens.Studio.then_label": "First photo, e.g. 2019",
+ "app.screens.Studio.now_label": "Second photo, e.g. Today"
 }
