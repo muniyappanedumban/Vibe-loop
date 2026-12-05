@@ -48,3 +48,17 @@ def test_later_settings_and_limits(client, riya, on):
     assert client.post("/hush-business/usr_riya/consent", headers=a5, json={"offers": False}).status_code == 200          # no always works
     codes = [client.post("/me/hush-business/offers", headers=riya, json={"text": f"o{i}"}).status_code for i in range(4)]
     assert codes == [200, 200, 200, 429]
+
+
+def test_offer_reaches_everyone_in_batches(client, riya, on, monkeypatch):
+    from app import hush_business as HB
+    monkeypatch.setattr(HB, "MAX_PER_OFFER", 1)
+    a1 = u(client, "u1")
+    client.put("/me/hush-business", headers=riya, json={"settings": {"identity": "on", "privateOffers": "consented"}})
+    client.post("/hush-business/usr_riya/consent", headers=a1, json={"offers": True})
+    with SessionLocal() as db: db.add(M.KV(ns=HB.CONSENT, key="usr_riya:u9zz", value={"at": 1})); db.commit()      # a yes with no chat: skipped
+    r = client.post("/me/hush-business/offers", headers=riya, json={"text": "Diwali offer"}).json()
+    assert r == {"sent": 1, "queued": 1}
+    with SessionLocal() as db: assert db.scalar(__import__("sqlalchemy").select(M.KV).where(M.KV.ns == HB.SEND)) is not None
+    assert HB.run_pending() == 1
+    with SessionLocal() as db: assert db.scalar(__import__("sqlalchemy").select(M.KV).where(M.KV.ns == HB.SEND)) is None      # all sent, nothing left
