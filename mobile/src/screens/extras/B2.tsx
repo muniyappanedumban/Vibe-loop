@@ -11,6 +11,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Icon } from '../../components/Icon';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
+import { Ev } from '../../lib/motionEvent';
 import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
 import { Mo } from '../../lib/motionKit';
@@ -200,7 +201,7 @@ export function GratitudeJar() {
       <Btn title={busy ? 'Saving…' : 'Drop it in the jar'} disabled={busy || !txt.trim()} onPress={() => run(() => call('POST', '/addons/b2/gratitude', { text: txt.trim() }).then(() => setTxt('')), 'Added to your jar')} />
     </Card>
     {r ? <CollapsibleSection screen="GratitudeJar" id="this-month" index={0} title={$t("app.screens.extras.B2.this_month", "This month")}><Card>
-      <Row icon="heart" title={`${r.notes} note${r.notes === 1 ? '' : 's'} on ${r.days} day${r.days === 1 ? '' : 's'}`} sub={`${r.allTime} in your jar all-time`} />
+      <Ev motionKey="hush.r72_squad_moods_hoods_note_into_jar" kind="pop" trigger={r.allTime}><Row icon="heart" title={`${r.notes} note${r.notes === 1 ? '' : 's'} on ${r.days} day${r.days === 1 ? '' : 's'}`} sub={`${r.allTime} in your jar all-time`} /></Ev>
       {r.throwback ? <Row icon="archive" title={$t("app.screens.extras.B2.from_your_jar", "From your jar")} sub={`${r.throwback.text} · ${r.throwback.day}`} /> : null}
     </Card></CollapsibleSection> : null}
     <CollapsibleSection screen="GratitudeJar" id="notes" index={1} title={$t("app.screens.extras.B2.notes", "Notes")}>{!d ? <Wait err={err} retry={reload} /> : <Card>

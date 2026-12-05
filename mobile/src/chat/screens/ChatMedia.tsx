@@ -8,6 +8,7 @@ import { withVault } from '../../components/VaultGate';
 import { Skeleton } from '../../lib/motion';
 import { View, Text, Pressable, Image, Linking, ActivityIndicator } from 'react-native';
 import { useFeature } from '../../lib/config';
+import { Ev } from '../../lib/motionEvent';
 import { CScreen, CHeader, CCard, CRow, CSegmented, CInput, ct, when } from '../ui';
 import { useCatalogOn, itemId } from '../../lib/catalog10k';
 import { CC } from '../theme';
@@ -34,7 +35,7 @@ function ChatMediaScreen({ route, navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.ChatMedia.media_files_links", "Media, files & links")} sub={title} />
-      <CSegmented options={[{ key: 'media', label: 'Media' }, { key: 'files', label: 'Files' }, { key: 'links', label: 'Links' }]} value={kind} onChange={setKind} style={{ marginBottom: 14 }} />
+      <Ev motionKey="hush.r72_hush_media_private_media_grid_segment" kind="slide" trigger={kind}><CSegmented options={[{ key: 'media', label: 'Media' }, { key: 'files', label: 'Files' }, { key: 'links', label: 'Links' }]} value={kind} onChange={setKind} style={{ marginBottom: 14 }} /></Ev>
       {err ? <Text style={ct.small}>{err}</Text> : null}
       {findOn && kind !== 'media' ? <CInput placeholder={kind === 'files' ? 'Find a file by name' : 'Find a link'} value={q} onChangeText={setQ} accessibilityLabel={kind === 'files' ? 'Find a file by name' : 'Find a link'} /> : null}
       {kind === 'media' ? (

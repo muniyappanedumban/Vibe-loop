@@ -11,7 +11,10 @@ import { Ev } from '../../lib/motionEvent';
 import { holdCall } from '../../lib/guard';
 import { inOneCall, notHeard, onOffer, otherConnection, takeCall } from '../../lib/callRules';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Platform, StyleSheet, ScrollView, TextInput } from 'react-native';
+import { View, Text, Pressable, Platform, StyleSheet, ScrollView, TextInput, LayoutAnimation } from 'react-native';
+import { useMotion } from '../../lib/motion';
+import { DUR } from '../../theme/motionTokens';
+import { loudest } from '../speakerRule';
 import { CAvatar } from '../ui';
 import { ChatIcon } from '../ChatIcon';
 import { call, useSession } from '../../lib/api';
@@ -194,6 +197,12 @@ function GroupRoom({ navigation, route }: any) {
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!on }}
       style={[gs.btn, { backgroundColor: bg ?? (on ? '#fff' : 'rgba(255,255,255,.18)') }]}><ChatIcon name={icon} size={26} color={on && !bg ? '#0B1F24' : '#fff'} /></Pressable>);
   void tick;
+  // R72 (vibeloop4, both OFF): tiles move smoothly when someone joins or leaves; a thin outline follows who is speaking (direct calls: each peer's own audio level from WebRTC stats, nothing sent anywhere)
+  const reflowOn = useMotion('hush.r72_hush_calls_tile_reflow'); const outlineOn = useMotion('hush.r72_hush_calls_active_speaker_outline'); const [speaking, setSpeaking] = useState<string | null>(null);
+  useEffect(() => { if (reflowOn) LayoutAnimation.configureNext(LayoutAnimation.create(DUR.base, 'easeInEaseOut', 'opacity')); }, [others.length]);
+  useEffect(() => { if (!outlineOn || onSfu) { setSpeaking(null); return; } let live = true;
+    const t = setInterval(async () => { const lv: [string, number][] = []; for (const [pid, x] of peers.current) { try { const st = await x.pc.getStats(); st.forEach((r: any) => { if (r.type === 'inbound-rtp' && r.kind === 'audio' && typeof r.audioLevel === 'number') lv.push([pid, r.audioLevel]); }); } catch {} }
+      if (live) setSpeaking(loudest(lv)); }, 600); return () => { live = false; clearInterval(t); }; }, [outlineOn, onSfu]);
   return (
     <View style={{ flex: 1, backgroundColor: '#0B1F24', paddingTop: 56 }}>
       <Text style={gs.title} numberOfLines={1}>{prm.title || 'Group call'}</Text>
@@ -210,11 +219,11 @@ function GroupRoom({ navigation, route }: any) {
             <Text style={gs.name} numberOfLines={1}>{x.name}{sp?.muted ? ' · muted' : ''}{sp?.screen ? ' · screen' : ''}</Text>
             {!sp ? <Text style={gs.conn}>{$t("app.chat.screens.GroupCall.connecting", "connecting…")}</Text> : null}
           </View>; }) : others.map(x => { const p = peers.current.get(x.id); const video = media === 'video' && p?.stream && callVideoWorks && !p.camOff;
-          return <View key={x.id} style={gs.tile} accessible accessibilityLabel={`${x.name}${p?.muted ? ', muted' : ''}${p && p.conn !== 'connected' ? ', connecting' : ''}`}>
+          return <Ev key={x.id} motionKey="hush.r72_hush_calls_active_speaker_outline" kind="rise" when={speaking === x.id} trigger={speaking === x.id}><View style={[gs.tile, speaking === x.id ? { borderWidth: 2, borderColor: '#9EF0C4' } : null]} accessible accessibilityLabel={`${x.name}${speaking === x.id ? ', speaking' : ''}${p?.muted ? ', muted' : ''}${p && p.conn !== 'connected' ? ', connecting' : ''}`}>
             <CallSound stream={p?.stream} />{video ? <CallVideo stream={p!.stream} style={StyleSheet.absoluteFill} /> : <CAvatar name={x.name} h={x.hue ?? 190} size={72} uri={x.avatar} />}
             <Text style={gs.name} numberOfLines={1}>{x.name}{p?.hand ? ' · hand raised' : ''}{p?.muted ? ' · muted' : ''}</Text>
             {p && p.conn !== 'connected' ? <Text style={gs.conn}>{p.conn === 'failed' ? "can't connect (network)" : 'connecting…'}</Text> : null}
-          </View>; })}
+          </View></Ev>; })}
         {phase === 'in' && !others.length ? <Text style={[gs.sub, { marginTop: 40 }]}>{$t("app.chat.screens.GroupCall.waiting_for_others_to_join", "Waiting for others to join…")}</Text> : null}
       </ScrollView>
       {media === 'video' && local.current && callVideoWorks && !camOff ? <CallVideo stream={local.current} style={gs.self} mirror /> : null}

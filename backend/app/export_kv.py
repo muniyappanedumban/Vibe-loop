@@ -41,6 +41,7 @@ GIVEN = {
     "ctool": (["research:{u}", "outlines:{u}", "series:{u}", "cal:{u}", "note:{u}:*"], _own),
     "assistantConv": (["=user"], some("module", "lang", "at", "messages")), "enq": (["=from"], some("brand", "email", "budget", "message", "status", "at")),
     "org_enquiry": (["=from"], some("subject", "message", "topic", "shareContact", "status", "at")), "biz_page": (["=owner"], some("on", "about")), "biz_prof": (["=owner"], some("handle", "about", "live", "hours", "logo", "cover", "showPhone", "showAddress", "at")), "biz_update": (["=by"], some("kind", "text", "validUntil", "link", "at")),
+    "b15_settled": (["=by"], some("at", "conv")),   # R72: "Settled" marks this person put on shared payee cards
     "idea": (["=by"], some("title", "body", "app", "status", "note", "at")), "gifs": (["=owner"], some("url", "tags", "at")), "transfer": (["=owner"], lambda v: {**some("name", "at", "cancelled")(v), **each("files", "path", "size")(v)}),
 }
 # Not given, and why.

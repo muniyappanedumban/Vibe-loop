@@ -53,7 +53,7 @@ export function HushNightOwl({ navigation }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B14.night_owl_mode", "Night Owl Mode")} sub={$t("app.screens.extras.B14.messages_still_arrive_chat_alerts_wait_q", "Messages still arrive — chat alerts wait quietly and come back as one digest")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Card style={{ backgroundColor: d.active ? C.ink : C.violetSoft }}>
+      <Ev motionKey="hush.r72_squad_moods_hoods_night_dimmer" kind="shimmer" when={d.active} trigger={d.active}><Card style={{ backgroundColor: d.active ? C.ink : C.violetSoft }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Icon name="clock" size={22} color={d.active ? C.lime : C.violet} />
           <Text style={[T.h3, { flex: 1, color: d.active ? '#fff' : C.ink }]}>{!d.set ? 'No quiet window yet' : d.active ? 'Quiet window is on' : d.enabled ? 'Awake' : 'Paused'}</Text>
@@ -61,7 +61,7 @@ export function HushNightOwl({ navigation }: any) {
         </View>
         {d.set ? <Text style={[T.small, { marginTop: 6, color: d.active ? '#ddd' : C.inkSoft }]}>
           {hhmm(d.startMin!)} – {hhmm(d.endMin!)}{d.active && d.windowEnd ? ` · digest at ${new Date(d.windowEnd).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : ''}</Text> : null}
-      </Card>
+      </Card></Ev>
       <Card style={{ marginTop: S.md }}>
         <View style={{ flexDirection: 'row', gap: S.md }}>
           <View style={{ flex: 1 }}><Field label={$t("app.screens.extras.B14.quiet_from", "Quiet from")} value={from} onChangeText={setFrom} placeholder="23:00" autoCapitalize="none" keyboardType="numbers-and-punctuation" maxLength={5} /></View>
@@ -103,7 +103,7 @@ function HushGroupRolesScreen({ route }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Text style={[T.body, { flex: 1 }]}>{m.user?.name ?? 'Member'}{m.me ? ' (you)' : ''}</Text>
           {m.isAdmin ? <Tag label={$t("app.screens.extras.B14.admin", "ADMIN")} color={C.ink} bg={C.lime} /> : null}
-          {m.role ? <Tag label={m.role.toUpperCase()} /> : null}
+          {m.role ? <Ev motionKey="hush.r72_squad_moods_hoods_role_badge_swap" kind="rise" trigger={m.role}><Tag label={m.role.toUpperCase()} /></Ev> : null}
         </View>
         {d.iAmAdmin && edit !== m.user?.id ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
           <Btn small kind="ghost" title={m.role ? 'Change role' : 'Give a role'} onPress={() => { setEdit(m.user!.id); setLabel(m.role ?? ''); }} />
@@ -193,7 +193,7 @@ function HushDeadlinePollsScreen({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Card key={p.id} style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Text style={[T.h3, { flex: 1 }]}>{p.question}</Text>
-        <Tag label={p.closed ? 'CLOSED' : left(p.closesAt).toUpperCase()} color={p.closed ? C.inkSoft : C.violet} />
+        <Ev motionKey="hush.r72_hush_messages_deadline_bar_drain" kind="rise" when={!p.closed} trigger={p.closed ? 'closed' : left(p.closesAt)}><Tag label={p.closed ? 'CLOSED' : left(p.closesAt).toUpperCase()} color={p.closed ? C.inkSoft : C.violet} /></Ev>
       </View>
       <Text style={[T.small, { marginTop: 2 }]}>{$t("app.screens.extras.B14.by", "by")} {p.createdBy?.name ?? 'someone'} · {p.voters} {$t("app.screens.extras.B14.voted", "voted ·")} {p.closed ? 'closed' : 'closes'} {clock(p.closed && p.result ? p.result.closedAt : p.closesAt)}</Text>
       {p.options.map(o => { const pct = p.voters ? Math.round(100 * o.votes / p.voters) : 0; const won = p.closed && p.result?.winners.includes(o.i);
@@ -264,8 +264,8 @@ function HushChatStreakScreen({ route, navigation }: any) {
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B14.last_14_days", "Last 14 days")}</Text>
       <Card style={{ marginTop: S.sm }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {d.days.map(x => <View key={x.day} style={{ alignItems: 'center', width: 36 }}>
-            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: DOT[x.state], borderWidth: x.state === 'me' || x.state === 'them' ? 2 : 0, borderColor: C.violet }} />
+          {d.days.map((x, i) => <View key={x.day} style={{ alignItems: 'center', width: 36 }}>
+            <Ev motionKey="hush.r72_squad_moods_hoods_streak_day_dot" kind="rise" when={i === d.days.length - 1} trigger={x.state}><View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: DOT[x.state], borderWidth: x.state === 'me' || x.state === 'them' ? 2 : 0, borderColor: C.violet }} /></Ev>
             <Text style={T.tiny}>{x.day.slice(8)}</Text></View>)}
         </View>
         <Text style={[T.tiny, { marginTop: 8 }]}>{$t("app.screens.extras.B14.filled_you_both_wrote_ring_only_one_of_y", "Filled: you both wrote · ring: only one of you")}</Text>

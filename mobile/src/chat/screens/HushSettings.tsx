@@ -6,7 +6,7 @@ import { block } from '../../lib/blocked';   // R114 port: unblock sends 'off', 
 import { Mo, Rise } from '../../lib/motionKit';
 import { MySnapScore } from '../SnapScore';
 import { offeredTones, toneName, type Tone } from '../../lib/tonePreview';
-import { Ev } from '../../lib/motionEvent';
+import { Ev, Leaving, useLeave } from '../../lib/motionEvent';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
 // Hush Control Room — every Hush (chat) setting in one place, all persisted on the server.
 // Profile-level privacy → PATCH /me/profile · Hush prefs + quiet hours → GET/PATCH /me/hush-settings (backend/app/routes_hush_settings.py)
@@ -197,6 +197,7 @@ export function HushPrivacy({ navigation }: any) {
 }
 
 export function HushBlocked() {
+  const { going, leave } = useLeave('hush.r72_hush_safety_privacy_unblock_row_fade');   // R72 (OFF)
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/blocked').then(setList).catch(e => setErr(e.message)); }, []);
   usePulled(load);
@@ -206,7 +207,7 @@ export function HushBlocked() {
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.blocked", "Blocked")} sub={$t("app.chat.screens.HushSettings.they_can_t_message_call_or_find_you", "They can't message, call or find you")} />
       {err ? <LoadFail what="your blocked list" err={err} onRetry={load} /> : !list ? <Text style={ct.small}>{$t("app.chat.screens.HushSettings.loading", "Loading…")}</Text> : list.length === 0 ? <CCard><Text style={ct.small}>{$t("app.chat.screens.HushSettings.nobody_blocked_peaceful", "Nobody blocked. Peaceful.")}</Text></CCard> : (
-        <CCard>{list.map(x => <CRow key={x.id} title={x.name} sub={x.handle} right={<CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unblock", "Unblock")} onPress={() => unblock(x)} />} />)}</CCard>
+        <CCard>{list.map(x => <Leaving key={x.id} going={going.has(x.id)}><CRow title={x.name} sub={x.handle} right={<CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unblock", "Unblock")} onPress={() => { if (!going.has(x.id)) leave(x.id, () => unblock(x)); }} />} /></Leaving>)}</CCard>
       )}
     </CScreen>{toast}</View>
   );
@@ -333,6 +334,7 @@ export function HushChats({ navigation }: any) {
 }
 
 export function HushArchive({ navigation }: any) {
+  const { going, leave } = useLeave('hush.r72_hush_chats_unarchive_slide_back');   // R72 (OFF)
   const shown = useShown();
   const [list, setList] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = useCallback(() => { setErr(null); call<any[]>('GET', '/me/hush-archive').then(setList).catch(e => setErr(e.message)); }, []);
@@ -343,7 +345,7 @@ export function HushArchive({ navigation }: any) {
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.archive", "Archive")} sub={$t("app.chat.screens.HushSettings.out_of_sight_not_deleted", "Out of sight, not deleted")} />
       {err ? <LoadFail what="your archive" err={err} onRetry={load} /> : !list ? <Text style={ct.small}>{$t("app.chat.screens.HushSettings.loading", "Loading…")}</Text> : list.length === 0 ? <CCard><Text style={ct.small}>{$t("app.chat.screens.HushSettings.nothing_archived_yet", "Nothing archived yet.")}</Text></CCard> : (
-        <CCard>{list.filter(c => shown(c.id)).map(c => <CRow key={c.id} icon="chats" title={c.title} sub={shortWords(c.last?.text) || (c.group ? 'Group' : 'Chat')} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} right={<CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unarchive", "Unarchive")} onPress={() => unarchive(c)} />} />)}</CCard>
+        <CCard>{list.filter(c => shown(c.id)).map(c => <Leaving key={c.id} going={going.has(c.id)}><CRow icon="chats" title={c.title} sub={shortWords(c.last?.text) || (c.group ? 'Group' : 'Chat')} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} right={<CBtn small kind="ghost" title={$t("app.chat.screens.HushSettings.unarchive", "Unarchive")} onPress={() => { if (!going.has(c.id)) leave(c.id, () => unarchive(c)); }} />} /></Leaving>)}</CCard>
       )}
     </CScreen>{toast}</View>
   );

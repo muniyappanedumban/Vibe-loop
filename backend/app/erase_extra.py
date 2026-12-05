@@ -247,6 +247,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("loop offers", lambda: _loop_offers(db, uid)))
     steps.append(("booked sessions", lambda: _sessions(db, uid)))
     steps.append(("ads location", lambda: __import__("app.ad_location", fromlist=["erase"]).erase(db, uid)))   # R144
+    steps.append(("settled marks", lambda: __import__("app.addons.routes_addons_b15", fromlist=["erase_settled"]).erase_settled(db, uid)))   # R72: "Settled" marks they made on shared cards
     steps.append(("emergency info", lambda: __import__("app.emergency", fromlist=["erase"]).erase(db, uid)))   # R138 B: hard delete
     steps.append(("studio jobs", lambda: __import__("app.studio_jobs", fromlist=["erase"]).erase(db, uid)))   # R132
     steps.append(("safety warnings", lambda: __import__("app.safety_rules", fromlist=["erase"]).erase(db, uid)))   # R132: the count; alerts go by the retention policy (safetyAlertsDays)
