@@ -169,10 +169,10 @@ def test_ai(cfg: dict) -> dict:
         elif prov == "gemini": r = httpx.get("https://generativelanguage.googleapis.com/v1beta/models", params={"key": key}, timeout=TIMEOUT)
         else: return {"ok": False, "message": "Provider must be anthropic, openai or gemini"}
     except httpx.HTTPError as e: return {"ok": False, "message": f"{prov} unreachable ({type(e).__name__})"}
-    if r.status_code == 200 and prov == "anthropic" and cfg.get("model"):
-        try: ids = {m.get("id") for m in (r.json().get("data") or [])}
-        except ValueError: ids = set()
-        if ids and cfg["model"] not in ids: return {"ok": False, "message": f"anthropic accepted the key, but there is no model named {cfg['model']}. Use {AI_DEFAULT_MODEL}"}
+    if r.status_code == 200 and prov == "anthropic" and cfg.get("model"):      # the list is paged: ask for the one model by id
+        try: m = httpx.get(f"https://api.anthropic.com/v1/models/{cfg['model']}", headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=TIMEOUT)
+        except httpx.HTTPError: m = None
+        if m is not None and m.status_code == 404: return {"ok": False, "message": f"anthropic accepted the key, but there is no model named {cfg['model']}. Use {AI_DEFAULT_MODEL}"}
     if r.status_code == 200: return {"ok": True, "message": f"{prov} accepted the key" + (f" (model {cfg['model']})" if cfg.get("model") else "")}
     return {"ok": False, "message": f"{prov} rejected the key — {err_text(r)}"}
 
