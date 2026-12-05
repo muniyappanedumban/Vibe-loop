@@ -23,3 +23,12 @@ def test_every_key_the_app_reads_is_sent_by_app_config(client):
     f = client.get("/app-config").json()["features"]
     missing = sorted(k for k in app_keys() if not isinstance(f.get(k), bool))
     assert not missing, f"the app asks for these but /app-config doesn't send them (they would read OFF): {missing}"
+
+
+def test_the_apps_built_in_switches_match_the_server():
+    """mobile/src/lib/defaultFeatures.ts lists every switch the server ships ON, so the app's first launch (before /app-config) shows the same."""
+    from app.config_resolver import BASE
+    src = open(os.path.join(ROOT, "src", "lib", "defaultFeatures.ts"), encoding="utf-8").read()
+    app = set(re.findall(r"^  '([^']+)',$", src, re.M)); server = {k for k, v in BASE["features"].items() if v is True}
+    assert app == server, (f"defaultFeatures.ts differs from the server. Only in the app: {sorted(app - server)}; only on the server: {sorted(server - app)}. "
+                           "Regenerate: every key of BASE['features'] that is True, sorted, one per line.")
