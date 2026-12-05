@@ -53,7 +53,7 @@ export function FeedDial({ onChanged }: { onChanged: () => void }) {
         <Pressable onPress={() => save({ ...d, boosts: d.boosts === false })} accessibilityRole="switch" accessibilityState={{ checked: d.boosts !== false }} aria-checked={d.boosts !== false} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
           <Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.components.Signature.show_boosted_posts", "Show boosted posts")}</Text><Text style={{ fontWeight: '700', color: d.boosts === false ? C.inkSoft : C.violet }}>{d.boosts === false ? 'Off' : 'On'}</Text>
         </Pressable>
-        <Text style={[T.small, { marginTop: S.md }]}>{$t("app.components.Signature.changes_your_for_you_instantly_only_you_", "Changes your For You instantly. Only you can see this.")}</Text>
+        <Text style={[T.small, { marginTop: S.md }]}>{$t("app.components.Signature.changes_your_for_you_instantly_only_you_", "Changes your Mix instantly. Only you can see this.")}</Text>
       </View> : null}
     </View>
   );

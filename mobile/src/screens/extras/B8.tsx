@@ -274,6 +274,6 @@ export const ENTRIES: AddonEntry[] = [
   { route: 'RemindThem', title: 'Remind Them', sub: 'Schedule a nudge to a friend at the right moment', icon: 'bell', module: 'hush', flag: 'hush.remindThem' },
   { route: 'MeetingNotes', title: 'Meeting Notes', sub: 'Chat notes with action items for each member', icon: 'book', module: 'hush', flag: 'hush.meetingNotes', needsConv: true },
   { route: 'MemoryJar', title: 'Memory Jar', sub: 'Keep the chat’s favourite messages in one jar', icon: 'bookmark', module: 'hush', flag: 'hush.memoryJar', needsConv: true },
-  { route: 'KindnessStreak', title: 'Kindness Streak', sub: 'A kind note a day — keep the flame going with each friend', icon: 'flame', module: 'hush', flag: 'hush.kindnessStreak' },
+  { route: 'KindnessStreak', title: 'Kindflame', sub: 'A kind note a day — keep the flame going with each friend', icon: 'flame', module: 'hush', flag: 'hush.kindnessStreak' },
   { route: 'QuietReply', title: 'Quiet Reply', sub: 'An away note your 1:1 chats see during your quiet hours', icon: 'clock', module: 'hush', flag: 'hush.quietReply' },
 ];

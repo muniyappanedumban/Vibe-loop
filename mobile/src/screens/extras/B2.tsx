@@ -127,7 +127,7 @@ type Spot = { id: string; user: U; reason: string; following: boolean; me: boole
 export function SpotlightWall() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Spot[]>('/addons/b2/spotlight'); const { busy, run } = useAct(show, reload);
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B2.spotlight_wall", "Spotlight Wall")} sub={$t("app.screens.extras.B2.creators_the_vibeloop_team_wants_you_to_", "Creators the VibeLoop team wants you to meet")} />
+    <Header title={$t("app.screens.extras.B2.spotlight_wall", "Fame")} sub={$t("app.screens.extras.B2.creators_the_vibeloop_team_wants_you_to_", "Creators the VibeLoop team wants you to meet")} />
     {!d ? <Wait err={err} retry={reload} /> : <Card>
       {d.map(s => <Mo key={s.id} motionKey="glow.r72_squad_moods_hoods_spotlight_sweep"><Row icon="star" title={`${s.user?.name ?? 'Creator'} ${s.user?.handle ?? ''}`} sub={s.reason}
         right={s.me ? <Tag label={$t("app.screens.extras.B2.you", "YOU")} /> : <Btn small kind={s.following ? 'ghost' : 'prism'} title={s.following ? 'Following' : 'Follow'} disabled={busy}
@@ -215,9 +215,9 @@ export const SCREENS: Record<string, React.ComponentType<any>> = {
 };
 export const ENTRIES: AddonEntry[] = [
   { route: 'VibeMeter', title: 'Vibe Meter', sub: 'Rate how posts made you feel, 0–100', icon: 'motion', module: 'glow', flag: 'glow.vibeMeter' },
-  { route: 'StreakGarden', title: 'Streak Garden', sub: 'Daily activity grows your plant', icon: 'flame', module: 'glow', flag: 'glow.streakGarden' },
+  { route: 'StreakGarden', title: 'Flamegrove', sub: 'Daily activity grows your plant', icon: 'flame', module: 'glow', flag: 'glow.streakGarden' },
   { route: 'MicroChallenges', title: 'Micro Challenges', sub: 'Weekly challenge · enter and upvote', icon: 'trophy', module: 'glow', flag: 'glow.microChallenges' },
-  { route: 'SpotlightWall', title: 'Spotlight Wall', sub: 'Featured creators to follow', icon: 'star', module: 'glow', flag: 'glow.spotlightWall' },
+  { route: 'SpotlightWall', title: 'Fame', sub: 'Featured creators to follow', icon: 'star', module: 'glow', flag: 'glow.spotlightWall' },
   { route: 'HotTakeDuels', title: 'Hot Take Duels', sub: 'Pick a side, argue it in one line', icon: 'comment', module: 'glow', flag: 'glow.hotTakeDuels' },
   { route: 'GratitudeJar', title: 'Gratitude Jar', sub: 'Private daily gratitude + monthly recap', icon: 'heart', module: 'glow', flag: 'glow.gratitudeJar' },
 ];

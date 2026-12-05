@@ -203,6 +203,11 @@ export const TERMS: Record<string, string> = {
   "Remix": "Twist",
   "Streaks": "Flames",
   "Streak": "Flame",
+  // R161 (4 Dec): more words of other platforms; display only
+  "For You": "Mix",
+  "Reels": "Flicks",
+  "Reel": "Flick",
+  "Lenses": "Tints",
 };
 
 export const lexName = (title: string) => LEXICON[title] ?? title;

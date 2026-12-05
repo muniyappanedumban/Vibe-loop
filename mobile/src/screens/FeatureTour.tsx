@@ -8,7 +8,7 @@ import { switchModule } from '../components/ModuleSwitch';
 
 const CARDS: { title: string; body: string; cta: string; go: (n: any) => void }[] = [
   { title: 'Glow and Hush', body: 'Glow is your public side — Drops, Flicks and Loops. Hush is private chats and calls with the people you choose. Switch between them any time.', cta: 'Open Hush', go: n => switchModule(n, 'chat') },
-  { title: 'Your Stream, your rules', body: 'For You, Circle and Fresh (newest first). Tune it in Feed preferences, or mark things “Not interested”.', cta: 'Feed preferences', go: n => n.navigate('FeedPrefs') },
+  { title: 'Your Stream, your rules', body: 'Mix, Circle and Fresh (newest first). Tune it in Feed preferences, or mark things “Not interested”.', cta: 'Feed preferences', go: n => n.navigate('FeedPrefs') },
   { title: 'Make something', body: 'Post a Drop, record a Flick, or start a Loop. Studio tools trim, caption and add music.', cta: 'Create', go: n => n.navigate('Main', { screen: 'Create' }) },
   { title: 'Stay safe', body: 'Block, report and two-factor sign-in live in one place, with tips and account recovery.', cta: 'Safety centre', go: n => n.navigate('SafetyCentre') },
   { title: 'Help is here', body: 'Search the Help Centre, or ask Saathi. A person on our team can take over when you need one.', cta: 'Help Centre', go: n => n.navigate('ContentHub') },

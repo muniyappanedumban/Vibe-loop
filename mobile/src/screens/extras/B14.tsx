@@ -253,7 +253,7 @@ function HushChatStreakScreen({ route, navigation }: any) {
   const [d, err, reload] = useLoad<Streak>(cid ? `/addons/b14/convs/${cid}/streak?tz=${tz}` : null);
   const [all, allErr, reloadAll] = useLoad<StreakRow[]>(`/addons/b14/streaks?tz=${tz}`, false);
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B14.chat_streak", "Chat Flame")} sub={$t("app.screens.extras.B14.days_in_a_row_you_both_sent_at_least_one", "Days in a row you both sent at least one message")} />
+    <Header title={$t("app.screens.extras.B14.chat_streak", "Chatflame")} sub={$t("app.screens.extras.B14.days_in_a_row_you_both_sent_at_least_one", "Days in a row you both sent at least one message")} />
     {cid ? (!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: d.atRisk ? C.pinkSoft : C.violetSoft }}>
         <Icon name="flame" size={40} color={d.current ? C.violet : C.inkSoft} />
@@ -292,5 +292,5 @@ export const ENTRIES: AddonEntry[] = [
   { route: 'HushShopList', title: 'Shared Shopping List', sub: 'One list, quantities and who bought it', icon: 'shop', module: 'hush', flag: 'hush.shopList', needsConv: true },
   { route: 'HushDeadlinePolls', title: 'Polls with Deadlines', sub: 'Polls that close themselves and post the result', icon: 'chart', module: 'hush', flag: 'hush.deadlinePolls', needsConv: true },
   { route: 'HushVoiceNoteNotes', title: 'Voice Note Notes', sub: 'Add a written summary to your voice notes', icon: 'mic', module: 'hush', flag: 'hush.voiceNoteNotes', needsConv: true },
-  { route: 'HushChatStreak', title: 'Chat Streak', sub: 'Days in a row you both kept talking', icon: 'flame', module: 'hush', flag: 'hush.chatStreak', needsConv: true },
+  { route: 'HushChatStreak', title: 'Chatflame', sub: 'Days in a row you both kept talking', icon: 'flame', module: 'hush', flag: 'hush.chatStreak', needsConv: true },
 ];
