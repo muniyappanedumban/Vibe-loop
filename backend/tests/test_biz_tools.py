@@ -30,12 +30,16 @@ def test_off_by_default_and_business_only(client, admin, riya):
 
 def test_greeting_and_away_once(client, admin, riya, monkeypatch):
     ads_on(client, admin); business(client, admin, riya); parts(monkeypatch)
-    u1 = login(client, "u1@demo.vibeloop.app")
+    u1 = login(client, "u5@demo.vibeloop.app")      # no earlier chat with riya in the seed: a first message
     r = client.put("/me/biz-tools", headers=riya, json={"greeting": {"on": True, "text": "Namaste! We reply within the hour."},
                                                         "away": {"on": True, "text": "We're closed now, back at 9.", "days": [], "from": "09:00", "to": "19:00"}})
     assert r.status_code == 200, r.text; assert r.json()["greeting"]["on"]
-    cid = chat("u1", "usr_riya")
-    for t in ("hi", "price?", "hello"): assert client.post(f"/conv/{cid}/messages", headers=u1, json={"text": t}).status_code == 200
+    cid = chat("u5", "usr_riya")
+    assert client.post(f"/conv/{cid}/messages", headers=u1, json={"text": "hi"}).status_code == 200
+    with SessionLocal() as db:      # a stranger's chat is a message request until accepted: accepted here, as the business would
+        from app.routes_chat import set_state
+        c = db.get(M.Conv, cid); set_state(c, "u5", request=False); set_state(c, "usr_riya", request=False); db.commit()
+    for t in ("price?", "hello"): assert client.post(f"/conv/{cid}/messages", headers=u1, json={"text": t}).status_code == 200
     assert autos(cid) == ["greeting", "away"]                  # the first message: a greeting; closed every day: one away reply a day
     client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "Sure, ₹499"}); assert autos(cid) == ["greeting", "away"]      # the business itself never gets one
 
@@ -56,12 +60,13 @@ def test_labels_replies_stats(client, admin, riya, monkeypatch):
     j = client.put("/me/biz-tools", headers=riya, json={"labels": [{"id": "paid", "name": "Paid", "color": "#16A34A"}], "replies": [{"short": "thanks", "text": "Thank you for your order!"}]}).json()
     assert j["labels"][0]["id"] == "paid" and j["replies"][0]["short"] == "thanks"
     u1 = login(client, "u1@demo.vibeloop.app"); cid = chat("u1", "usr_riya")
+    before = client.get("/me/biz-tools/stats?days=7", headers=riya).json()
     client.post(f"/conv/{cid}/messages", headers=u1, json={"text": "order please"}); client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "Done"})
     assert client.put(f"/conv/{cid}/biz-labels", headers=riya, json={"labels": ["nope"]}).status_code == 400
     assert client.put(f"/conv/{cid}/biz-labels", headers=riya, json={"labels": ["paid"]}).json()["labels"] == ["paid"]
     assert client.put(f"/conv/{cid}/biz-labels", headers=u1, json={"labels": []}).status_code in (403, 404)                    # not a business
     s = client.get("/me/biz-tools/stats?days=7", headers=riya).json()
-    assert (s["chats"], s["received"], s["sent"], s["answered"]) == (1, 1, 1, 1)
+    assert (s["received"], s["sent"]) == (before["received"] + 1, before["sent"] + 1) and s["answered"] >= 1      # the seed's own chats with riya count too
     assert client.get("/me/biz-tools/stats?days=3", headers=riya).status_code == 422
 
 
@@ -137,3 +142,15 @@ def test_a_broadcast_to_many_does_not_restrict_the_business(client, admin, riya,
     assert client.put("/me/broadcast-lists/all", headers=riya, json={"name": "All", "members": people}).status_code == 200
     assert client.post("/me/broadcast-lists/all/send", headers=riya, json={"text": "New stock of Darjeeling tea is in"}).json()["sent"] == len(people)
     with SessionLocal() as db: assert not (db.get(M.User, "usr_riya").settings or {}).get("restrictedUntil")
+
+
+def test_an_encrypted_message_gets_the_away_reply_too(client, admin, riya, monkeypatch):
+    """The server can't read a sealed message and needn't: the reply depends only on a message arriving (journey C on joined-c2)."""
+    ads_on(client, admin); business(client, admin, riya); parts(monkeypatch, "bizAway")
+    client.put("/me/biz-tools", headers=riya, json={"away": {"on": True, "text": "We're closed now.", "days": [], "from": "09:00", "to": "19:00"}})
+    cid = chat("u5", "usr_riya")
+    with SessionLocal() as db:
+        c = db.get(M.Conv, cid); u = db.get(M.User, "u5")
+        m = M.ChatMsg(conv_id=cid, sender="u5", kind="text", text="[encrypted]", enc={"v": 3, "megolm": {"x": 1}}); db.add(m); db.commit()
+        B.after_message(db, c, m, u)
+    assert autos(cid) == ["away"]

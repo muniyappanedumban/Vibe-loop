@@ -111,7 +111,9 @@ def stats(days: int = Query(7), u: M.User = Depends(current_user), db: Session =
     _need(db, u, "bizStats")
     if days not in (7, 30): raise HTTPException(422, "days is 7 or 30")
     since = M.now_ms() - days * DAY; C, X = M.Conv, M.ChatMsg
-    mine = select(C.id).where(C.group.is_(False), C.pair_key.is_not(None), C.pair_key.contains(u.id)).scalar_subquery()
+    from sqlalchemy import cast
+    from sqlalchemy.dialects.postgresql import JSONB
+    mine = select(C.id).where(C.group.is_(False), cast(C.members, JSONB).contains([u.id])).scalar_subquery()      # 1:1 chats of this business, also older ones that have no pair key
     live = (X.conv_id.in_(mine), X.at >= since, X.deleted.is_(False), X.send_at.is_(None))
     got = dict(db.execute(select(X.conv_id, func.count()).where(*live, X.sender != u.id).group_by(X.conv_id)).all())
     sent = dict(db.execute(select(X.conv_id, func.count()).where(*live, X.sender == u.id).group_by(X.conv_id)).all())
@@ -129,7 +131,7 @@ def _open_now(away: dict, now: int) -> bool:
 def after_message(db: Session, c: M.Conv, m: M.ChatMsg, sender: M.User) -> M.ChatMsg | None:
     """From the send path, after the customer's message is saved: at most one automatic reply. Never raises: a chat is never stopped by this."""
     try:
-        if c.group or len(c.members or []) != 2 or m.sender != sender.id or (m.meta or {}).get("auto") or m.send_at or m.enc: return None
+        if c.group or len(c.members or []) != 2 or m.sender != sender.id or (m.meta or {}).get("auto") or m.send_at: return None      # an encrypted message counts too: the reply needs only "a message arrived", never its words (vibeloop7, journey C)
         biz = db.get(M.User, next(i for i in c.members if i != sender.id))
         if not biz or biz.suspended or not is_business(db, biz.id): return None
         from .v2common import blocked_between
@@ -171,7 +173,9 @@ class ListIn(BaseModel): name: str = Field(min_length=1, max_length=40); members
 
 @router.get("/me/broadcast-lists")
 def my_lists(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u, "bizBroadcast"); yes = opted(db, u.id); r = db.get(M.KV, ("bizlists", u.id))
+    from .leaving import Leaving
+    _need(db, u, "bizBroadcast"); r = db.get(M.KV, ("bizlists", u.id)); ids = opted(db, u.id); away = Leaving(db).load(ids)      # who is leaving or erased isn't on a list the business sees
+    yes = {i for i in ids if i not in away}
     return {"lists": [{**x, "members": [i for i in x["members"] if i in yes]} for x in ((r.value if r else None) or [])], "optedIn": len(yes)}
 
 @router.put("/me/broadcast-lists/{lid}")
@@ -180,6 +184,9 @@ def put_list(lid: str, b: ListIn, u: M.User = Depends(current_user), db: Session
     _need(db, u, "bizBroadcast")
     if not re.match(r"^[a-z0-9_-]{1,20}$", lid): raise HTTPException(400, "A list name is a short word")
     if set(b.members) - opted(db, u.id): raise HTTPException(409, "Only people who said yes to your broadcasts can be on a list")
+    from .leaving import Leaving
+    away = Leaving(db).load(b.members)
+    if any(i in away for i in b.members): raise HTTPException(409, "Someone on this list is no longer on VibeLoop")      # the leaving rule, before the list (with its name) is kept
     r = kv_lock(db, "bizlists", u.id, []); ls = [x for x in (r.value or []) if x["id"] != lid]
     if len(ls) >= 10: raise HTTPException(409, "Up to 10 lists")
     r.value = [*ls, {"id": lid, "name": b.name.strip(), "members": list(dict.fromkeys(b.members))}]; db.commit(); return my_lists(u, db)
@@ -319,7 +326,8 @@ def pay(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     biz = db.get(M.User, v["biz"])
     if not biz or biz.suspended or not is_business(db, biz.id): raise HTTPException(409, "This shop can't take payments now")
     from .v2common import blocked_between
-    if blocked_between(db, u.id, biz.id): raise HTTPException(404, "Payment request not found")
+    from .leaving import gone_for
+    if blocked_between(db, u.id, biz.id) or gone_for(u, biz): raise HTTPException(404, "Payment request not found")      # a shop that is leaving takes no new payment
     def link(o): r.value = {**v, "orderId": o.id}
     return create_order(db, u, kind="shop", ref_id=rid, creator_id=biz.id, amount=v["amount"], currency="INR", provider=None, description=f"Order with {biz.name or biz.handle}"[:120], note=rid, on_created=link)
 

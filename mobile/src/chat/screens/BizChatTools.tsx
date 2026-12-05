@@ -62,11 +62,11 @@ export function BizBroadcasts() {
   const send = async (l: BList) => { if (busy || !text.trim()) return; setBusy(true);
     try { const r = await call<{ sent: number; skipped: number }>('POST', `/me/broadcast-lists/${l.id}/send`, { text: text.trim() }); show(`${$t('app.chat.BizBroadcasts.sent_to', 'Sent to')} ${r.sent}`); setText(''); } catch (e: any) { show(e?.message ?? 'Not sent', true); } finally { setBusy(false); } };
   const add = async () => { const id = slug(name); if (!id) return; try { setD(await call('PUT', `/me/broadcast-lists/${id}`, { name: name.trim(), members: [] })); setName(''); } catch (e: any) { show(e?.message ?? 'Not saved', true); } };
-  return <View style={{ flex: 1 }}><CScreen><CHeader title={$t('app.chat.BizBroadcasts.title', 'Broadcast lists')} sub={d ? `${d.optedIn} ${$t('app.chat.BizBroadcasts.said_yes', 'customers said yes')}` : undefined} />
+  return <View style={{ flex: 1 }}><CScreen><CHeader title={$t('app.chat.BizBroadcasts.title', 'Broadcast lists')} sub={d ? `${d.optedIn} ${d.optedIn === 1 ? $t('app.chat.BizBroadcasts.said_yes_one', 'customer said yes') : $t('app.chat.BizBroadcasts.said_yes', 'customers said yes')}` : undefined} />
     {!d ? <Text style={ct.small}>{no ?? $t('app.chat.BizChatTools.loading', 'Loading…')}</Text> : <>
       <Text style={[ct.small, { marginBottom: 10 }]}>{$t('app.chat.BizBroadcasts.rule', 'Each person gets it in their own chat with you. Only people who said yes; up to 2 broadcasts a day.')}</Text>
       <CInput label={$t('app.chat.BizBroadcasts.message', 'Message')} value={text} maxLength={1000} multiline onChangeText={setText} />
-      {d.lists.map(l => <CCard key={l.id} style={{ marginBottom: 8 }}><Text style={ct.h3}>{l.name}</Text><Text style={ct.small}>{l.members.length} {$t('app.chat.BizBroadcasts.people', 'people')}</Text>
+      {d.lists.map(l => <CCard key={l.id} style={{ marginBottom: 8 }}><Text style={ct.h3}>{l.name}</Text><Text style={ct.small}>{l.members.length} {l.members.length === 1 ? $t('app.chat.BizBroadcasts.person', 'person') : $t('app.chat.BizBroadcasts.people', 'people')}</Text>
         <CBtn small title={$t('app.chat.BizBroadcasts.send', 'Send')} disabled={busy || !text.trim() || !l.members.length} onPress={() => send(l)} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></CCard>)}
       <CInput label={$t('app.chat.BizBroadcasts.new_list', 'New list name')} value={name} maxLength={40} onChangeText={setName} />
       <CBtn small kind="ghost" title={$t('app.chat.BizChatTools.add', 'Add')} disabled={!slug(name)} onPress={add} /></>}

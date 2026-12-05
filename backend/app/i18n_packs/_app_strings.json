@@ -6443,5 +6443,7 @@
  "app.components.VoiceBits.not_heard": "Didn't catch that. Try again.",
  "app.components.VibeSyncCard.title": "Happening soon",
  "app.components.VibeSyncCard.sub": "Join people doing something now",
- "app.components.VibeSyncCard.like_before": "like ones you joined"
+ "app.components.VibeSyncCard.like_before": "like ones you joined",
+ "app.chat.BizBroadcasts.said_yes_one": "customer said yes",
+ "app.chat.BizBroadcasts.person": "person"
 }
