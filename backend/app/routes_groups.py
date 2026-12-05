@@ -589,7 +589,9 @@ def add_guest(cid: str, b: GuestIn, u: M.User = Depends(current_user), db: Sessi
     c = group(db, cid, u); need_admin(c, u)
     if b.uid in c.members: raise HTTPException(409, "They're already in the group")
     add_members(cid, AddIn(ids=[b.uid]), u, db)      # every rule of adding somebody; commits
-    c = _held(db, c); set_guest_until(c, b.uid, M.now_ms() + b.minutes * 60_000); db.commit()
+    try: c = _held(db, c); set_guest_until(c, b.uid, M.now_ms() + b.minutes * 60_000); db.commit()
+    except Exception:      # the end time couldn't be written: no guest stays a member for good
+        db.rollback(); c = _held(db, c); _drop(c, b.uid); db.commit(); raise
     return out(db, c, u)
 
 
@@ -600,6 +602,13 @@ def set_guest_until(c: M.Conv, uid: str, until: int):
 def guest_over(c: M.Conv, uid: str) -> bool:
     until = ((c.state or {}).get(uid) or {}).get("guestUntil")
     return bool(until) and until <= M.now_ms()
+
+
+def expire_guests(db: Session, c: M.Conv) -> list[str]:
+    """Before anything new goes into a group: guests whose time is over are out first, so nothing new reaches them (no commit here)."""
+    gone = [i for i in list(c.members or []) if guest_over(c, i)]
+    for i in gone: _drop(c, i)
+    return gone
 
 
 def end_guest(db: Session, c: M.Conv, uid: str):

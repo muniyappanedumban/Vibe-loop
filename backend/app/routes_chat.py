@@ -259,7 +259,7 @@ def list_convs(resp: Response, limit: int | None = Query(None, ge=1, le=INBOX_MA
     if limit is not None or before is not None:
         rows, nxt = inbox_page(db, u, limit or INBOX_MAX, before)
         if nxt: resp.headers["X-Next-Cursor"] = nxt
-    convs = my_convs(db, u, rows)
+    convs = [c for c in my_convs(db, u, rows) if not (c.group and (my_state(c, u.id).get("guestUntil") or 0) and my_state(c, u.id)["guestUntil"] <= M.now_ms())]      # an ended guest window: not in my list
     from . import private_chats as PCx  # CAT10K M028: hidden entry for locked chats
     if PCx.hide_entry(db, u, x_private_unlock): convs = [c for c in convs if not PCx.is_locked(db, u, c)]
     pre = prefetch_convs(db, convs, u)   # PERF-2: fixed number of queries for the whole list
@@ -447,6 +447,8 @@ def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = ""):
         if sent >= 1: raise HTTPException(409, "Wait until they accept your message request")
 
 def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -> M.ChatMsg:
+    if c.group and any(isinstance(v, dict) and v.get("guestUntil") for v in (c.state or {}).values()):      # R164 Guest Window: ended guests are out before it is sent
+        from .routes_groups import expire_guests; expire_guests(db, c)
     if c.group and kw.get("attachment"): from .routes_groups import need_media; need_media(db, c, u, kw["attachment"])
     urgent = kw.pop("urgent", False)  # P05: notice only; not stored on the message
     held = kw.get("send_at")   # chat_due.hold(): waits, nobody else sees it; the rules are asked again at its time
