@@ -6502,5 +6502,8 @@
  "app.screens.VibeControl.why.not_yet": "Not started yet",
  "app.screens.VibeControl.why.ended": "No longer offered",
  "app.screens.VibeControl.why.update": "Update the app to change this",
- "app.screens.VibeControl.why.set": "Set by VibeLoop"
+ "app.screens.VibeControl.why.set": "Set by VibeLoop",
+ "app.screens.VibeControl.save_media": "Others may save my media",
+ "app.screens.VibeControl.filters": "Photo filters \u00b7 hide the ones you don't use",
+ "app.screens.VibeControl.all": "All"
 }
