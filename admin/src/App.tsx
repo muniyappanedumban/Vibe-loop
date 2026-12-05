@@ -1971,7 +1971,7 @@ function CashFlowPage() {
         <Kpi label="Platform income" value={paise(t.platform)} sub="Fees + Backstage Pass" tone={t.platform ? 'good' : ''} />
         <Kpi label="Paid orders" value={String(i.paidOrders)} sub={`${i.pending} awaiting payment`} />
         <Kpi label="Active Backstage Passes" value={String(i.activeSubscriptions)} sub={paise(t.subs) + ' collected'} />
-        <Kpi label="Boost impressions" value={i.adImpressions.toLocaleString('en-IN')} sub="Ad income ₹0 · no paid booking yet" />
+        <Kpi label="Boost impressions" value={i.adImpressions.toLocaleString('en-IN')} sub={t.ads ? `Ad income ${paise(t.ads)} (when delivered)` : 'No ad income yet'} />
       </div>
       <div className="grid g2-1">
         <Card title="Income by day" extra={<LivePill />}>{i.byDay.length ? <div className="vbars">{i.byDay.slice(-14).map(d => <div key={d.day}><span className="num">{paise(d.fees + d.subs)}</span><i style={{ height: ((d.fees + d.subs) / max) * 160 }} /><small>{d.day.slice(5)}</small></div>)}</div>

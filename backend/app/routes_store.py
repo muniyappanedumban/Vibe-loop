@@ -72,6 +72,7 @@ def create_product(b: ProductIn, u: M.User = Depends(require(*CREATORS)), db: Se
     gate(db, u, "store")
     from .trust import start_activity; start_activity(db, u, "seller")
     if b.kind == "physical": _physical(db, u, b.mediaUrl)
+    from .price_book import within_range; within_range(db, "store_item", b.price)      # L865: the admin's range, when set
     if b.kind == "digital" and b.price > 0 and not b.mediaUrl: raise HTTPException(400, "A paid item needs the file buyers get")
     if b.kind == "digital" and b.price > 0 and not b.rightsDeclared: raise HTTPException(400, RIGHTS)
     _own_file(db, b.mediaUrl, u); _own_file(db, b.previewUrl, u)
@@ -96,6 +97,7 @@ def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), 
     d = b.model_dump(exclude_unset=True)
     if (d.get("kind") or p.kind) == "physical": _physical(db, u, d.get("mediaUrl"))
     price = d.get("price", p.price); old = p.media_url
+    if "price" in d: from .price_book import within_range; within_range(db, "store_item", price)
     if "mediaUrl" in d:
         _own_file(db, d["mediaUrl"], u)
         if price == 0:

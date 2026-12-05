@@ -42,6 +42,8 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def put_mine(items: list[ServiceIn], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _verified_provider(db, u): raise HTTPException(403, "Offering services needs a verified professional profile or organisation")
     if len(items) > 20: raise HTTPException(400, "Up to 20 services")
+    from .price_book import within_range
+    for i in items: within_range(db, "service", i.pricePaise)      # L865
     out = [{**i.model_dump(), "id": i.id or "svc_" + secrets.token_hex(4)} for i in items]
     from .kvutil import kv_put
     kv_put(db, NS, u.id, {"items": out})   # race-safe

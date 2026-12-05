@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field, Header, Row, Screen, Section, Segmented, useToast } from '../components/UI';
 import { RefundRule } from '../components/RefundRule';
+import { FeeLine } from '../components/FeeLine';
 import { call, useSession } from '../lib/api';
 import { linkReady, pct, shareReady, slotReady, slotWhen, whenText, type Part, type ShopLink, type Slot, type Split } from '../lib/creatorMoney';
 import { day, paiseOf, rupees } from '../lib/earnTools';
@@ -204,7 +205,7 @@ function Shelf({ creatorId, show, navigation }: { creatorId: string; show: Show;
     {times.length ? <Section title={$t("app.screens.CreatorSales.book_a_session", "Book a session")}>{times.map(x => <Card key={x.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{x.title}</Text><Text style={T.small}>{slotWhen(x)}</Text>
       {x.state === 'booked' ? <><Text style={[T.body, { marginTop: 8, color: C.money }]}>{$t("app.screens.CreatorSales.you_booked", "You booked this. Write to them to agree how you meet.")}</Text><Btn small kind="ghost" title={$t("app.screens.CreatorSales.my_sessions", "My sessions")} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => navigation.navigate('Coaching')} /></>
         : own || !tips ? <Text style={[T.small, { marginTop: 8 }]}>{rupees(x.price)}</Text>
-        : pick === x.id ? <><RefundRule creatorId={creatorId} /><View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={`${$t("app.screens.CreatorSales.pay", "Pay")} ${rupees(x.price)}`} disabled={paying} onPress={() => book(x)} /><Btn small kind="ghost" title={$t("app.screens.CreatorSales.back", "Back")} disabled={paying} onPress={() => setPick(null)} /></View></>
+        : pick === x.id ? <><FeeLine kind="coaching" amount={x.price} creatorId={creatorId} /><RefundRule creatorId={creatorId} /><View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={`${$t("app.screens.CreatorSales.pay", "Pay")} ${rupees(x.price)}`} disabled={paying} onPress={() => book(x)} /><Btn small kind="ghost" title={$t("app.screens.CreatorSales.back", "Back")} disabled={paying} onPress={() => setPick(null)} /></View></>
         : x.state === 'held' ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.CreatorSales.finish_paying", "Held for you until the payment is finished. Open it again under Payments.")}</Text>
         : <Btn small kind="ghost" title={`${$t("app.screens.CreatorSales.book_for", "Book for")} ${rupees(x.price)}`} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={() => setPick(x.id)} />}</Card>)}</Section> : null}
     {c && (c.names.length || c.canBeNamed) ? <Section title={$t("app.screens.CreatorSales.thanks_to", "Thanks to")}><Card>

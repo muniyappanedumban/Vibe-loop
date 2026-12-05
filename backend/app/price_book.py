@@ -347,6 +347,12 @@ def check_range(db: Session, category: str, amount: int) -> None:
     lo, hi = int(r.value["min"]), int(r.value["max"])
     if not lo <= int(amount) <= hi: raise HTTPException(400, f"Price must be between ₹{lo / 100:,.0f} and ₹{hi / 100:,.0f}")
 
+def within_range(db: Session, category: str, amount: int) -> None:
+    """L865: a price a person sets is refused outside the admin's range for its category; no range set = no limit here yet (sessions, services,
+    store items were sold before ranges existed: fail-closed would stop them all). Categories: session, service, store_item."""
+    r = range_of(db, category)
+    if r and amount and not r["min"] <= int(amount) <= r["max"]: raise HTTPException(400, f"Price must be between ₹{r['min'] / 100:,.0f} and ₹{r['max'] / 100:,.0f}")
+
 class RangeIn(BaseModel):
     min: int = Field(ge=100, le=100_000_000); max: int = Field(ge=100, le=100_000_000); note: str = Field(default="", max_length=200)
 
@@ -363,7 +369,7 @@ def put_range(category: str, b: RangeIn, a: M.User = Depends(perm("pricing.appro
     if not re.match(CAT_RE, category): raise HTTPException(400, "Category: lowercase letters, digits, _ or .")
     if b.min > b.max: raise HTTPException(400, "min must be ≤ max")
     from . import makerchecker as MC
-    if (g := MC.gate(db, a, "policy", "prices.range", {"category": category, **b.model_dump()}, 0, f"price range {category} ₹{b.min / 100:g}–₹{b.max / 100:g}: {b.note}"[:300])): return g
+    if (g := MC.gate(db, a, "policy", "prices.range", {"category": category, **b.model_dump()}, 0, f"price range {category} ₹{b.min / 100:g}–₹{b.max / 100:g}: {b.note}"[:300], always=True)): return g
     old = db.get(M.KV, ("priceRanges", category))
     db.merge(M.KV(ns="priceRanges", key=category, value={"min": b.min, "max": b.max, "by": a.handle, "at": M.now_ms()}))
     audit(db, a.handle, "price.range", f"{category} {old.value if old else None} -> {b.min}-{b.max} {b.note}"[:300]); db.commit()
@@ -412,7 +418,7 @@ def _seen(db: Session, i: PriceItem) -> dict:
     return {"price": i.price, "active": i.active, "slab": slab_of(db, i.code), "rules": rules(db, i.code)}
 
 # Their own routes under pricing permissions: the general approvals page needs finance.write, which finance_approver lacks.
-RULE_TARGETS = ("prices.rule_add", "prices.rule_delete", "prices.publish", "prices.rollback", "plans.set", "plans.meta")   # plans: routes_money, plan_extras
+RULE_TARGETS = ("prices.range", "prices.rule_add", "prices.rule_delete", "prices.publish", "prices.rollback", "plans.set", "plans.meta")   # plans: routes_money, plan_extras
 
 # Everyone who touched a draft, by user id: draft_by keeps only the last handle, and a handle can change.
 def _authors(db: Session, code: str) -> list[str]:
