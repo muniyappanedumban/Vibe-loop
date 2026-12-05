@@ -191,7 +191,9 @@ def held(u: M.User, store: str, value):
     """For readers with no db in hand (prof(), calls): the value in force for this stored setting. Only when the admin has a rule for its
     row (no rule: the person's own value, no extra query beyond one cached KV read per session)."""
     from sqlalchemy.orm import object_session
-    r = BY_STORE.get(store); db = object_session(u)
+    r = BY_STORE.get(store)
+    try: db = object_session(u)
+    except Exception: return value      # not a stored person (a test double, a preview): nothing can hold
     if not r or db is None: return value
     rules = _rules_cached(db)
     if r["id"] not in rules: return value

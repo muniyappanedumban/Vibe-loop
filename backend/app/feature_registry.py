@@ -70,7 +70,12 @@ NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthi
 from .loop_modules import MODULES as _LOOP_MODULES  # noqa: E402  R155: 21 modules, each with a Hush and a Glow side, all OFF
 NEW_OFF.update({k: [] for k in _LOOP_MODULES})
 META.update({k: ("core", "vibeloop4" if k != "location" else "vibeloop2", "normal", d) for k, d in NEW_OFF.items()})
-META.update({"indicTyping": ("hush", "vibeloop7", "normal", [])})   # R162: typing help for Bengali, Gujarati, Gurmukhi, Odia, Telugu, Kannada, Malayalam (app: lib/indicTyping.ts), OFF
+META.update({"indicTyping": ("hush", "vibeloop7", "normal", [])})
+# Hush keys that had no META (vibeloop7's admin-switch audit, 5 Dec): owner, module, needs. Defaults unchanged (vibeloop2).
+META.update({k: ("hush", "vibeloop2", "normal", d) for k, d in {
+    "callLinks": ["calls"], "groupCallRooms": ["calls"], "chatBubble": [], "chatCopy": [], "chatGames": [], "chatPrivacyMode": [], "moodCircle": [],
+    "moodMedia": [], "sealed": [], "slashCommands": [], "smartChips": [], "snaps": [], "voiceTranscripts": [], "broadcastChannels": [], "post2chat": [],
+    "hushToGlow": [], "regionalCommunities": ["towns"]}.items() if k not in META})   # R162: typing help for Bengali, Gujarati, Gurmukhi, Odia, Telugu, Kannada, Malayalam (app: lib/indicTyping.ts), OFF
 META.update({"autoEditOneTap": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTimeline"])})   # R125 one-tap edit plan (video_ops.py), OFF
 META.update({"autoHighlights": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTimeline"])})   # L1356/L1355/L1364 energy curve, chapters, clip picks (video_ops.py kind story), OFF
 META.update({"autoLook": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTimeline"])})   # R125 look suggestions (video_ops.py) and taking one (PATCH /posts/{pid} lens), OFF
