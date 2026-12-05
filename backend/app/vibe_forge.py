@@ -68,9 +68,10 @@ def team(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     mine = db.get(M.KV, (NS, f"{p.id}:{u.id}"))
     if not may_edit(db, p, u) and not (mine and (mine.value or {}).get("status") in ("invited", "accepted")): raise HTTPException(404, "Post not found")
     out = []
+    from .leaving import gone_for
     for r in _rows(db, p.id):
         x = db.get(M.User, r.key.split(":", 1)[1])
-        if x: out.append({"userId": x.id, "handle": x.handle, "name": x.name, "status": (r.value or {}).get("status")})
+        if x and not gone_for(u, x): out.append({"userId": x.id, "handle": x.handle, "name": x.name, "status": (r.value or {}).get("status")})
     return {"author": p.author_id, "editors": out, "max": MAX}
 
 
