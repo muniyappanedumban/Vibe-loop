@@ -7,7 +7,7 @@ export const ROUTE_NEEDS = new Map<string, string>([
 ]);
 const OPT_IN = new Set(['money', 'trendcheck', 'travelList', 'travelTrips', 'travelGuide']);
 type Flags = Record<string, unknown>;
-const on = (feats: Flags, n?: string) => !n || (OPT_IN.has(n) ? feats[n] === true : feats[n] !== false);
+const on = (feats: Flags, n?: string) => !n || (OPT_IN.has(n) || n === 'glowBusiness' ? feats[n] === true : feats[n] !== false);   // glowBusiness: OFF unless on
 /** `names`: the routes this navigator has; empty = unknown, so nothing is hidden for that reason. */
 export const rowShown = (r: { route: string; needs?: string }, feats: Flags, screens: Flags, names: string[]) =>
   screens[r.route] !== false && on(feats, r.needs) && on(feats, ROUTE_NEEDS.get(r.route)) && (!names.length || names.includes(r.route));

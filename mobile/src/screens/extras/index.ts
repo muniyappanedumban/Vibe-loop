@@ -312,3 +312,5 @@ import { OpenLoops } from '../OpenLoops';
 Object.assign(ADDON_SCREENS, { LoopTools, OpenLoops });
 import { HoodEvents } from '../../chat/screens/HoodEvents';   // a Hood's events and rules (audit A HD2/HD4/HD5), strict OFF
 Object.assign(ADDON_SCREENS, { HoodEvents });
+import { GlowBusiness } from '../GlowBusiness';
+Object.assign(ADDON_SCREENS, { GlowBusiness });
