@@ -6485,5 +6485,16 @@
  "app.components.DubPanel.dubbed_in": "Dubbed in",
  "app.components.DubPanel.by_machine": "Made by a machine. Check every line before you use it.",
  "app.components.TimelineSync.captions_not_burned": "Some captions are only in the subtitle file",
- "app.chat.BizChatTools.automatic": "Automatic reply"
+ "app.chat.BizChatTools.automatic": "Automatic reply",
+ "app.screens.Extras.vibecontrol": "VibeControl",
+ "app.screens.Extras.vibecontrol_sub": "Every setting of yours, in one place",
+ "app.screens.VibeControl.on": "On",
+ "app.screens.VibeControl.off": "Off",
+ "app.screens.VibeControl.offline": "You're offline.",
+ "app.screens.VibeControl.unavailable": "This isn't available right now.",
+ "app.screens.VibeControl.failed": "Couldn't load your settings.",
+ "app.screens.VibeControl.title": "VibeControl",
+ "app.screens.VibeControl.sub": "Every setting of yours, in one place",
+ "app.screens.VibeControl.again": "Try again",
+ "app.screens.VibeControl.loading": "Loading…"
 }

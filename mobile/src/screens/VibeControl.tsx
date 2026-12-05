@@ -1,0 +1,48 @@
+// R168/R171 VibeControl (features.vibeControl, OFF): one home for the person's own settings in the owner's 24 sections, light and dark through the
+// theme tokens. It only READS (GET /me/vibecontrol); each row opens the one screen that already changes it, so there is no second settings store.
+// A setting VibeLoop holds shows why (off, set by VibeLoop, update the app, not available) and can't be opened to change.
+import React, { useEffect, useState } from 'react';
+import { Text } from 'react-native';
+import { t as $t } from '../lib/config';
+import { call, online } from '../lib/api';
+import { T } from '../theme/tokens';
+import { Screen, Header, Card, Row, Btn } from '../components/UI';
+
+type Setting = { id: string; name: string; kind: string; value: any; change: string; may: boolean; why?: string };
+type Section = { id: string; name: string; settings: Setting[] };
+
+/** The route that changes a setting → the app screen that already holds it (only these; anything else is shown, not opened). */
+export const OPENS: Record<string, [string, any?]> = {
+  '/me/hush-settings': ['HushSettings'], '/me/profile': ['EditProfile'], '/social-prefs': ['Trust'], '/me/seo': ['Trust'], '/me/handle': ['ChangeHandle'],
+  '/me/export': ['MyData'], '/me/ad-preferences': ['AdPreferences'], '/me/account-mode': ['Accounts'],
+};
+const WHY: Record<string, string> = { off: 'Turned off by VibeLoop', 'not available': 'Not available on your account', 'not yet': 'Not started yet', ended: 'No longer offered',
+  'update the app': 'Update the app to change this', 'set by VibeLoop': 'Set by VibeLoop' };
+
+export function shown(v: any): string {
+  if (v === true) return $t('app.screens.VibeControl.on', 'On'); if (v === false) return $t('app.screens.VibeControl.off', 'Off');
+  if (Array.isArray(v)) return `${v.length}`; if (v == null || typeof v === 'object') return ''; return String(v);
+}
+
+export function VibeControl({ navigation }: any) {
+  const [secs, setSecs] = useState<Section[] | null>(null); const [err, setErr] = useState('');
+  const load = () => { setErr(''); if (!online()) { setErr($t('app.screens.VibeControl.offline', "You're offline.")); return; }
+    call<{ sections: Section[] }>('GET', '/me/vibecontrol').then(r => setSecs(r.sections)).catch(e => setErr(e?.status === 404 ? $t('app.screens.VibeControl.unavailable', "This isn't available right now.") : $t('app.screens.VibeControl.failed', "Couldn't load your settings."))); };
+  useEffect(load, []);
+  return (
+    <Screen onRefresh={load}>
+      <Header title={$t('app.screens.VibeControl.title', 'VibeControl')} sub={$t('app.screens.VibeControl.sub', 'Every setting of yours, in one place')} />
+      {err ? <Card><Text style={T.small}>{err}</Text><Btn small kind="ghost" title={$t('app.screens.VibeControl.again', 'Try again')} onPress={load} /></Card> : null}
+      {!secs && !err ? <Text style={T.small}>{$t('app.screens.VibeControl.loading', 'Loading…')}</Text> : null}
+      {(secs ?? []).map(s => (
+        <Card key={s.id}>
+          <Text style={[T.small, { marginBottom: 4 }]}>{s.name}</Text>
+          {s.settings.map(x => {
+            const to = x.may ? OPENS[x.change] : undefined; const v = shown(x.value);
+            return <Row key={x.id} title={x.name} sub={x.may ? v : `${v ? v + ' · ' : ''}${WHY[x.why ?? ''] ?? x.why ?? ''}`} onPress={to ? () => navigation.navigate(to[0], to[1]) : undefined} />;
+          })}
+        </Card>
+      ))}
+    </Screen>
+  );
+}

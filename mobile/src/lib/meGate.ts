@@ -2,7 +2,7 @@
 // carry no `needs`, and a row must not lead to a "switched off" page. ROUTE_NEEDS must equal App.tsx's needs(...) (test/meSections.test.ts).
 export const ROUTE_NEEDS = new Map<string, string>([
   ...['HushSettings', 'HushProfile', 'HushPrivacy', 'HushBlocked', 'HushNotifications', 'HushChats', 'HushArchive', 'HushCalls', 'HushSecurity', 'HushStorage', 'HushAbout'].map(r => [r, 'hushSettings'] as [string, string]),
-  ['LeadFormFill', 'leadForms'], ['Call', 'calls'], ['GroupCall', 'groupCalls'], ['CallLog', 'calls'], ['LiveCamera', 'liveCamera'], ['SnapView', 'snaps'], ['FollowRequests', 'followRequests'],
+  ['LeadFormFill', 'leadForms'], ['Call', 'calls'], ['GroupCall', 'groupCalls'], ['CallLog', 'calls'], ['LiveCamera', 'liveCamera'], ['SnapView', 'snaps'], ['VibeControl', 'vibeControl'], ['FollowRequests', 'followRequests'],
   ['CashFlow', 'money'], ['Features', 'trendcheck'],   // not in App.tsx's needs(): as the default rows have it
 ]);
 const OPT_IN = new Set(['money', 'trendcheck', 'travelList', 'travelTrips', 'travelGuide']);
