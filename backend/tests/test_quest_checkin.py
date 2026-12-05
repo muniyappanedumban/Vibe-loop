@@ -11,6 +11,7 @@ PLACE = "Jayanagar, Bengaluru Urban"
 def gate(monkeypatch):
     from app import location_gate as G
     monkeypatch.setattr(G, "allowed", lambda db, u: True)      # the gate itself is tested in test_location_gate; here: what it lets through
+    age("usr_riya", "1990-01-01", False)      # a known adult (the demo account has no date of birth)
 
 def me(client, h): return client.get("/me", headers=h).json()["id"]
 

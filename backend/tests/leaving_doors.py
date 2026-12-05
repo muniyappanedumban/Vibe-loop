@@ -175,7 +175,7 @@ KEPT = {
         "POST /measure/conversions", "POST /transfers",
     ],
     "not a person: a place, plan, gift, tier, campaign, form, file, brand or Hood has that name; or one's own business": [
-        "DELETE /quest/checkins/{key}", "GET /quest/checkins", "POST /quest/checkin", "GET /sphere",   # R167.11: one's own check-ins, a place name
+        "GET /sphere",   # R167.2: Hood and place names and counts; no person
         "GET /business/brands", "GET /business/campaigns", "GET /business/campaigns/archived", "GET /business/campaigns/{cid}/report", "GET /business/campaigns/{cid}/report.csv", "GET /business/experiments",
         "GET /earn/gifts", "GET /geo/pin/{pin}", "GET /geo/states", "GET /geo/states/{code}/districts", "GET /health/ready", "GET /lead-forms", "GET /lead-forms/join-targets", "GET /me/earn/tiers", "GET /me/gifts",
         "GET /me/memberships", "GET /me/storage/duplicates", "GET /me/storage/large", "GET /me/subscription", "GET /metrics", "GET /money/plans", "GET /promos/slot",
