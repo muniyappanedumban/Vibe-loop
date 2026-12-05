@@ -109,6 +109,11 @@ async def lifespan(_app):
     _lg.getLogger("vibeloop").warning("VibeLoop API starting: ENV=%s demo_otp=%s cors=%s rate_limiter=%s", ENV, DEMO_OTP, "*" if "*" in _co else f"{len(_co)} origins",
                                       __import__("app.ratelimit", fromlist=["limiter"]).limiter.name)
     from .set_password import warn_at_start; warn_at_start()
+    try:
+        from .db import SessionLocal as _SL
+        from .auth_otp import warn_no_sms_cap
+        with _SL() as _db: warn_no_sms_cap(_db)      # production without a daily SMS total: a warning, the value unchanged
+    except Exception: _lg.getLogger("vibeloop").exception("SMS cap check at start failed")
     from .routes_uploads import cleanup_abandoned
     n = cleanup_abandoned()  # abandoned resumable uploads (> 24 h)
     if n: import logging; logging.getLogger("vibeloop").warning("removed %d abandoned upload sessions", n)

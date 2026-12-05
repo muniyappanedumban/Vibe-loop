@@ -91,6 +91,25 @@ def free_phone_from_pending(db: Session, phone: str, except_uid: str | None = No
     if stale: audit(db, u.handle, "auth.phone_freed", f"unfinished for 7 days; {why}"[:200])
     db.flush(); return True
 
+def paid_send_ok() -> bool:
+    """MSG91 costs money per SMS (and per email): outside production it sends nothing unless SMS_ON_STAGING=1, even with the plug enabled
+    (owner rule: no live SMS spending). Staging then signs in with the DEMO_OTP code, or an email through SMTP."""
+    import os
+    from .config import IS_PROD
+    return IS_PROD or os.environ.get("SMS_ON_STAGING", "").strip() == "1"
+
+
+def warn_no_sms_cap(db: Session) -> None:
+    """At start in production: say so when limits.smsPerDayTotal is 0 (no daily total). Never changes it."""
+    import logging
+    from .config import IS_PROD
+    if not IS_PROD: return
+    from .user_app import setting
+    try: most = int(setting(db, "limits.smsPerDayTotal") or 0)
+    except Exception: return
+    if not most: logging.getLogger("vibeloop.otp").warning("limits.smsPerDayTotal is 0: no daily cap on sign-in SMS for the whole service (set one in the admin panel)")
+
+
 def deliver(db: Session, channel: str, target: str, name: str, code: str, kind: str = ""):
     """kind: what the code is for, where the sender can say it (SMTP; a provider's fixed template can't). Send through MSG91 when enabled; with it off (staging), the DEMO_OTP code in the response is the only path."""
     import logging
@@ -101,6 +120,8 @@ def deliver(db: Session, channel: str, target: str, name: str, code: str, kind: 
     attempt = {}   # Vibe Connect: primary → fallback per capability, gated by each plug's policy (enabled, quotas, caps, emergency off)
     if channel == "email" and (scfg := smtp.config(db)): attempt["smtp"] = lambda: smtp.send_email_otp(scfg, to=target, name=name, code=code, **({"kind": kind} if kind else {}))
     cfg = get_config(db, "msg91")
+    if cfg and cfg.get("enabled") and not paid_send_ok():
+        logging.getLogger("vibeloop.otp").warning("sms skipped (non-prod): %s code not sent through MSG91 (set SMS_ON_STAGING=1 to allow)", channel); cfg = None
     if cfg and cfg.get("enabled"):
         attempt["msg91"] = (lambda: msg91.send_sms_otp(cfg, phone=target, code=code)) if channel == "sms" else (lambda: msg91.send_email_otp(cfg, to=target, name=name, code=code))
     if not attempt: return
