@@ -6445,5 +6445,17 @@
  "app.components.VibeSyncCard.sub": "Join people doing something now",
  "app.components.VibeSyncCard.like_before": "like ones you joined",
  "app.chat.BizBroadcasts.said_yes_one": "customer said yes",
- "app.chat.BizBroadcasts.person": "person"
+ "app.chat.BizBroadcasts.person": "person",
+ "app.screens.VibeMarket.off_for_you": "VibeMarket is off for you. Turn it on again in Settings",
+ "app.screens.VibeMarket.title": "VibeMarket",
+ "app.screens.VibeMarket.sub": "Sessions, services and things people offer",
+ "app.screens.VibeMarket.search": "Search",
+ "app.screens.VibeMarket.loading": "Loading…",
+ "app.screens.VibeMarket.empty": "Nothing here yet.",
+ "app.screens.VibeMarket.free": "Free",
+ "app.screens.VibeMarket.turn_off": "Turn VibeMarket off for me",
+ "app.screens.VibeMarket.k_all": "All",
+ "app.screens.VibeMarket.k_session": "Sessions",
+ "app.screens.VibeMarket.k_service": "Services",
+ "app.screens.VibeMarket.k_item": "Items"
 }

@@ -321,3 +321,5 @@ Object.assign(ADDON_SCREENS, { BizChatTools, BizBroadcasts, BizShop });
 
 import { SearchAll } from '../SearchAll';   // R165 one search over every category (unifiedSearch OFF)
 Object.assign(ADDON_SCREENS, { SearchAll });
+import { VibeMarket } from '../VibeMarket';
+Object.assign(ADDON_SCREENS, { VibeMarket });
