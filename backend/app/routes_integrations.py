@@ -170,7 +170,7 @@ def test_ai(cfg: dict) -> dict:
         else: return {"ok": False, "message": "Provider must be anthropic, openai or gemini"}
     except httpx.HTTPError as e: return {"ok": False, "message": f"{prov} unreachable ({type(e).__name__})"}
     if r.status_code == 200 and prov == "anthropic" and cfg.get("model"):      # the list is paged: ask for the one model by id
-        try: m = httpx.get(f"https://api.anthropic.com/v1/models/{cfg['model']}", headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=TIMEOUT)
+        try: m = httpx.get("https://api.anthropic.com/v1/models/" + __import__("urllib.parse").parse.quote(cfg["model"], safe=""), headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=TIMEOUT)
         except httpx.HTTPError: m = None
         if m is not None and m.status_code == 404: return {"ok": False, "message": f"anthropic accepted the key, but there is no model named {cfg['model']}. Use {AI_DEFAULT_MODEL}"}
     if r.status_code == 200: return {"ok": True, "message": f"{prov} accepted the key" + (f" (model {cfg['model']})" if cfg.get("model") else "")}
