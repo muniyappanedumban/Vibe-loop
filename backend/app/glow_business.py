@@ -49,7 +49,8 @@ def _mine(db: Session, u: M.User):
 @router.get("/business/glow-settings")
 def get_settings(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a = _mine(db, u); s = settings_of(db, a.id)
-    return {"settings": [{"key": k, "label": LABELS[k], "on": s[k]} for k in KEYS], "note": "Glow only. Your Hush Business settings are separate and don't change with these."}
+    c = db.get(M.KV, (NS + "_comm", a.id))
+    return {"settings": [{"key": k, "label": LABELS[k], "on": s[k]} for k in KEYS], "community": (c.value or {}).get("town") if c else None, "note": "Glow only. Your Hush Business settings are separate and don't change with these."}
 
 @router.put("/business/glow-settings")
 def put_settings(b: dict, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

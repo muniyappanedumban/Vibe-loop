@@ -6159,5 +6159,9 @@
  "app.screens.BusinessTeam.r_analyst": "Analyst",
  "app.screens.BusinessTeam.r_lead_operator": "Lead operator",
  "app.screens.BusinessTeam.r_billing_manager": "Billing manager",
- "app.screens.BusinessTeam.r_read_only": "Read only"
+ "app.screens.BusinessTeam.r_read_only": "Read only",
+ "app.common.not_available": "Not available",
+ "app.common.not_saved": "Not saved",
+ "app.common.not_sent": "Not sent",
+ "app.common.not_removed": "Not removed"
 }

@@ -16,12 +16,12 @@ const said = (r: string) => r.replace(/_/g, ' ').replace(/^./, c => c.toUpperCas
 export function BusinessTeam() {
   const { toast, show } = useToast(); const [o, setO] = useState<Org | null>(null); const [no, setNo] = useState<string | null>(null);
   const [handle, setHandle] = useState(''); const [role, setRole] = useState('read_only'); const [busy, setBusy] = useState(false);
-  const load = () => call<Org>('GET', '/org').then(setO).catch(e => setNo(e?.message ?? 'Not available'));
+  const load = () => call<Org>('GET', '/org').then(setO).catch(e => setNo(e?.message ?? $t('app.common.not_available', 'Not available')));
   useEffect(() => { load(); }, []);
   const invite = async () => { if (busy || !handle.trim()) return; setBusy(true);
-    try { setO(await call<Org>('POST', '/org/members', { handle: handle.trim(), role })); setHandle(''); show($t('app.screens.BusinessTeam.invited', 'Invited. They accept it in their app.')); } catch (e: any) { show(e?.message ?? 'Not sent', 'err'); } finally { setBusy(false); } };
+    try { setO(await call<Org>('POST', '/org/members', { handle: handle.trim(), role })); setHandle(''); show($t('app.screens.BusinessTeam.invited', 'Invited. They accept it in their app.')); } catch (e: any) { show(e?.message ?? $t('app.common.not_sent', 'Not sent'), 'err'); } finally { setBusy(false); } };
   const remove = async (m: Member) => { if (!await confirm({ title: $t('app.screens.BusinessTeam.remove_q', 'Remove from the team?'), message: m.name ?? m.handle ?? '', ok: $t('app.screens.BusinessTeam.remove', 'Remove'), cancel: $t('app.screens.BusinessTeam.keep', 'Keep') })) return;
-    try { await call('DELETE', `/org/members/${encodeURIComponent(m.userId)}`); load(); } catch (e: any) { show(e?.message ?? 'Not removed', 'err'); } };
+    try { await call('DELETE', `/org/members/${encodeURIComponent(m.userId)}`); load(); } catch (e: any) { show(e?.message ?? $t('app.common.not_removed', 'Not removed'), 'err'); } };
   const boss = o && ['owner', 'admin'].includes(o.myRole);
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.BusinessTeam.title', 'Team')} sub={o ? `${o.seatsUsed} / ${o.seats} ${$t('app.screens.BusinessTeam.seats', 'seats used')}` : undefined} />
