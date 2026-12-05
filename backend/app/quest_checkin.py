@@ -44,7 +44,7 @@ def _open(db: Session, u: M.User) -> None:
 def checked_in(db: Session, uid: str, key: str, since: int) -> bool:
     """For missions: did this person check in at this place (place_key) at or after `since` (ms)? Their own rows only."""
     pre = f"{uid}:{_h(key)}:"
-    return any((r.value or {}).get("at", 0) >= since for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(pre))))
+    return any((r.value or {}).get("at", 0) >= since for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(pre, autoescape=True))))
 
 
 class CheckIn(BaseModel): place: str = Field(min_length=2, max_length=120)
@@ -60,7 +60,7 @@ def check_in(b: CheckIn, u: M.User = Depends(current_user), db: Session = Depend
     db.get(M.User, u.id, with_for_update=True)      # two taps at once count once
     now = M.now_ms(); day = _day(now); k = f"{u.id}:{_h(name)}:{day}"
     if db.get(M.KV, (NS, k)): return {"key": k, "place": name, "at": db.get(M.KV, (NS, k)).value.get("at"), "new": False}
-    today = db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{u.id}:%:{day}")))
+    today = db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{u.id}:", autoescape=True), M.KV.key.endswith(f":{day}", autoescape=True)))
     if today >= PER_DAY: raise HTTPException(429, "That's enough check-ins for today")
     db.add(M.KV(ns=NS, key=k, value={"owner": u.id, "place": place_key(name), "name": name, "at": now}))
     for t in db.scalars(select(TravelSave).where(TravelSave.user_id == u.id, TravelSave.visited == False)):  # noqa: E712
@@ -72,7 +72,7 @@ def check_in(b: CheckIn, u: M.User = Depends(current_user), db: Session = Depend
 @router.get("/quest/checkins")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _open(db, u)
-    rows = sorted(db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{u.id}:"))), key=lambda r: -(r.value or {}).get("at", 0))[:100]
+    rows = sorted(db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{u.id}:", autoescape=True))), key=lambda r: -(r.value or {}).get("at", 0))[:100]
     return {"items": [{"key": r.key, "place": (r.value or {}).get("name"), "at": (r.value or {}).get("at")} for r in rows]}
 
 
