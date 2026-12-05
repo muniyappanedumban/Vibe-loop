@@ -9,6 +9,7 @@
 ## Fallback rule
 VLEmoji tries the uploaded art first. If there is none, it uses the VibeMoji (`moji`), unless that emoji is hidden, or else the built-in `<Icon>` (`icon`). If neither is there, it shows the row's name as text.
 It never shows a system emoji and never a third-party icon. With `features.vibeMarks` OFF, no uploaded art is shown.
+Only vibeloop6's resolver (`resolveMark` in `mobile/src/lib/vibemarks.ts`) decides what is drawn when the switch is OFF. Today it still returns the VibeMoji when a row has `moji`, even with the switch OFF. vibeloop6 may change this so that OFF draws only the icon or text. Do not rely on either behaviour in your screen, and do not copy the rule into your own code.
 Where today's look is a raw emoji, keep the old branch behind `cfg.features.vibeMarks === true`, as in the Channels proof. OFF must look exactly as it does today.
 
 ## Swap an `<Icon>`
@@ -25,7 +26,7 @@ import { VLEmoji } from '../components/VLEmoji';
 
 ## Props
 `id` (required). `label` is the accessibility label; it defaults to the row name, and should be passed translated. `size` defaults to 22. `state` is `active` (default), `inactive` or `disabled`. `color` is used for the icon and text fallbacks.
-`onPress` makes it a button with a 44 pt touch target, `selected` while active.
+`onPress` makes it a button with a 44 pt touch target, `selected` while active. While `state` is `active` it gets a tinted round background with an edge, so the state shows even when no art is uploaded. `tint` and `edge` default to the theme tokens `C.violetSoft` and `C.violet`. Disabled is drawn at half opacity.
 If the row has `motion` (a motionCatalogue key), the drawing is wrapped in `<Mo motionKey>`. Reduce Motion and the admin motion switches are respected.
 
 ## Ids in use

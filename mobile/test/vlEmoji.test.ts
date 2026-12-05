@@ -1,7 +1,7 @@
 // R165 VLEmoji over R166 VibeMarks: state, fallback (art, then moji or icon, then text), motion, the 44 pt target, and no system emoji.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { markState, touchPad, vlEmojiPlan } from '../src/lib/vlEmoji';
+import { markState, selectedLook, touchPad, vlEmojiPlan } from '../src/lib/vlEmoji';
 import { indexMarks } from '../src/lib/vibemarks';
 
 const marks = indexMarks([
@@ -29,4 +29,13 @@ test('a hidden VibeMoji falls back to the icon; motion comes from the row', () =
 test('44 pt touch target', () => { assert.equal(touchPad(22), 11); assert.equal(touchPad(44), 0); });
 test('no system emoji in the VLEmoji sources', () => {
   for (const f of ['../src/lib/vlEmoji.ts', '../src/components/VLEmoji.tsx']) assert.equal(/\p{Extended_Pictographic}/u.test(readFileSync(new URL(f, import.meta.url), 'utf8')), false, f);
+});
+test('active and inactive look different without any art (FIX 1)', () => {
+  const t = { tint: '#E6E9F5', edge: '#1B2A7A' };
+  const on = selectedLook('active', t), off = selectedLook('inactive', t);
+  assert.notDeepEqual(on, off); assert.equal(on.backgroundColor, t.tint); assert.equal(on.borderColor, t.edge);
+  assert.equal(off.backgroundColor, 'transparent'); assert.equal(off.borderWidth, on.borderWidth);   // no layout jump
+  assert.equal(selectedLook('disabled', t).opacity, 0.5);
+  // the drawn thing itself does not change when there is no art: the look above is what shows the state
+  assert.deepEqual(vlEmojiPlan(marks, 'VL_REACT_CLAP', null, { on: true, dark: false, state: 'active' }), vlEmojiPlan(marks, 'VL_REACT_CLAP', null, { on: true, dark: false, state: 'inactive' }));
 });

@@ -13,3 +13,9 @@ export function vlEmojiPlan(marks: Record<string, MarkRow>, id: string, art: Rec
 }
 export const MIN_TOUCH = 44;
 export const touchPad = (size: number) => Math.max(0, Math.ceil((MIN_TOUCH - size) / 2));
+/** The selected look of a pressable VLEmoji, whatever is drawn (art, moji, icon or text): a tinted round ground and an edge
+ *  while active, a clear edge otherwise, so the size never jumps. The colours are theme tokens passed in by the component. */
+export function selectedLook(state: VLState | undefined, t: { tint: string; edge: string }) {
+  const on = state === 'active';
+  return { borderRadius: 22, borderWidth: 1.5, borderColor: on ? t.edge : 'transparent', backgroundColor: on ? t.tint : 'transparent', opacity: state === 'disabled' ? 0.5 : 1 };
+}

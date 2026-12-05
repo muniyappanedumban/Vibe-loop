@@ -134,7 +134,7 @@ export function Channel({ navigation, route }: any) {
             <Text style={[ct.tiny, { marginTop: 6 }]}>{when(p.at)}</Text>
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               {vlOn ? EMOJI.map(([k]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <VLEmoji id={`VL_REACT_${k.toUpperCase()}`} size={22} color={CC.ink} label={REACT_LABEL[k]()} state={p.myReaction === k ? 'active' : 'inactive'} onPress={() => react(p, k)} />
+                <VLEmoji id={`VL_REACT_${k.toUpperCase()}`} size={22} color={CC.ink} tint={CC.tealSoft} edge={CC.teal} label={REACT_LABEL[k]()} state={p.myReaction === k ? 'active' : 'inactive'} onPress={() => react(p, k)} />
                 {p.reactions[k] ? <Text style={ct.small}>{p.reactions[k]}</Text> : null}</View>)
               : EMOJI.map(([k, e]) => <CChip key={k} label={`${e} ${p.reactions[k] ?? ''}`.trim()} active={p.myReaction === k} onPress={() => react(p, k)} />)}
               {c.mine ? <Pressable onPress={() => act(() => call('DELETE', `/channels/${id}/posts/${p.id}`), 'Deleted')} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Channels.delete_update", "Delete update")} style={{ padding: 6 }}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable> : null}
