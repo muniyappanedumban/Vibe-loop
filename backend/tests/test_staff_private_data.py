@@ -173,7 +173,7 @@ def plant_emergency(monkeypatch):
     from app.config_resolver import BASE
     from app.db import SessionLocal
     from app.emergency import EmergencyRequest
-    for k in ("short_id", "emergency_info", "personBilling", "financeClose"): monkeypatch.setitem(BASE["features"], k, True)      # financeClose: /admin/money/close/{day} opens with a day id
+    for k in ("short_id", "emergency_info", "personBilling", "money", "financeClose"): monkeypatch.setitem(BASE["features"], k, True)      # financeClose (it depends on money): /admin/money/close/{day} opens with a day id
     cache.clear()
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya")
