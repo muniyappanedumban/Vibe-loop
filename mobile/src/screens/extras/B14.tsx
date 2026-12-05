@@ -280,7 +280,7 @@ function HushChatStreakScreen({ route, navigation }: any) {
         {s.atRisk ? <Tag label={$t("app.screens.extras.B14.at_risk", "AT RISK")} color={C.pink} bg={C.pinkSoft} /> : null}
       </View>
     </Card>)}
-    {all && !all.length ? <Empty text="No streaks yet — chat two days in a row to start one." /> : null}
+    {all && !all.length ? <Empty text="No flames yet — chat two days in a row to start one." /> : null}
   </Screen></View>;
 }
 export const HushChatStreak = withVault('HushChatStreak', HushChatStreakScreen);

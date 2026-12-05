@@ -12,7 +12,7 @@ const LESSONS: { id: string; track: string; t: string; d: string; mins: number; 
   { id: 's1', track: 'Start here', t: 'Your @ID, no phone number', d: 'Sign in with a one-time code; keep up to 5 accounts', mins: 2, icon: 'fingerprint', route: 'Accounts' },
   { id: 's2', track: 'Start here', t: 'Glow \u21c4 Hush in one tap', d: 'D-Switch, swipe the switch, Chat Bubble, Dual Pulse, Hop Back', mins: 2, icon: 'chat', route: 'Main' },
   { id: 's3', track: 'Start here', t: 'Two Faces profile', d: 'Separate photo & bio for Glow and Hush', mins: 2, icon: 'user', route: 'EditProfile' },
-  { id: 'c1', track: 'Create', t: 'Make your first Drop', d: `Photo or video, ${LENSES.length} lenses, tags, place, sound`, mins: 3, icon: 'image', route: 'NewPost' },
+  { id: 'c1', track: 'Create', t: 'Make your first Drop', d: `Photo or video, ${LENSES.length} tints, tags, place, sound`, mins: 3, icon: 'image', route: 'NewPost' },
   { id: 'c2', track: 'Create', t: 'Auto Edit a Flick', d: '15s hook, speed, timed captions with alignment', mins: 3, icon: 'film', route: 'NewPost' },
   { id: 'c3', track: 'Create', t: 'Blinks with a timer', d: '1/6/12/24h stories, Circle only', mins: 2, icon: 'clock', route: 'NewPost', params: { mode: 'story' } },
   { id: 'c4', track: 'Create', t: 'Test in the Loop Lab first', d: 'Real reactions \u2192 Loop Score \u2192 Go-Live Gate', mins: 4, icon: 'loops', route: 'Loops' },

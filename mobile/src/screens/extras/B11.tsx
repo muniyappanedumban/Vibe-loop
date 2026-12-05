@@ -308,7 +308,7 @@ export function ShoutoutSwap() {
         right={<Act label={$t("app.screens.extras.B11.cancel", "Cancel")} color={C.inkSoft} bg={C.track} onPress={() => act(s, 'cancel', 'Cancelled')} />} />)}</Card></CollapsibleSection> : null}
     </>}
     <CollapsibleSection screen="ShoutoutSwap" id="creators-in-your-range" index={3} title={$t("app.screens.extras.B11.creators_in_your_range", "Creators in your range")}>{!m ? <Wait err={merr} retry={mreload} /> : <Card>
-      <Field label={$t("app.screens.extras.B11.note_with_your_request_optional", "Note with your request (optional)")} value={note} onChangeText={setNote} maxLength={200} placeholder={$t("app.screens.extras.B11.collab_week_i_ll_share_your_latest_reel", "Collab week? I'll share your latest reel.")} />
+      <Field label={$t("app.screens.extras.B11.note_with_your_request_optional", "Note with your request (optional)")} value={note} onChangeText={setNote} maxLength={200} placeholder={$t("app.screens.extras.B11.collab_week_i_ll_share_your_latest_reel", "Collab week? I'll share your latest Flick.")} />
       {m.map(x => <Row key={x.user?.id} icon="user" title={`${nameOf(x.user)} ${x.user?.handle ?? ''}`} sub={`${x.followers} Fans`}
         right={open_.has(x.user?.id) ? <Tag label={$t("app.screens.extras.B11.open", "OPEN")} color={C.inkSoft} bg={C.track} /> : <Act label={$t("app.screens.extras.B11.ask", "Ask")} a11y={`Ask ${nameOf(x.user)} for a shoutout swap`} onPress={() => !busy && x.user && run(() => call('POST', '/addons/b11/shoutouts', { to: x.user!.id, note: note.trim() }), 'Request sent')} />} />)}
       {!m.length ? <Empty text="No creators in your range right now." /> : null}

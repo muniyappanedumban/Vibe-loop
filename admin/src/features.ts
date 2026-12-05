@@ -10,7 +10,7 @@ const RAW: [string, string, string, string, string[]][] = [
     'Near Me Buzz|Public posts from nearby areas|pin|', 'Loop Trending|Popular public content|flame|Explore', 'Fresh Drops|Recently published posts|clock|Explore',
     'Interest Zone|Content grouped by interests|hash|Explore', 'World Window|Explore content from other regions|globe|', 'Mood Feed|Funny, inspiring, relaxing or emotional picks|smile|Explore', 'My Vault|Saved posts and collections|bookmark|Vault']],
   ['moments', 'Vibe Moments', 'image', '#FF3D9A', [
-    'Moment Drop|Upload single or multiple photos|image|NewPost', 'Swipe Story|Photo carousel posts|layers|NewPost', 'Thought Drop|Text-only social posts|text|NewPost',
+    'Moment Drop|Upload single or multiple photos|image|NewPost', 'Swipe Set|Photo carousel posts|layers|NewPost', 'Thought Drop|Text-only social posts|text|NewPost',
     'Vibe Canvas|Backgrounds, fonts and stickers for text posts|palette|NewPost', 'Frame Magic|Photo frames and layouts|library|', 'Mood Tags|Add emotional or activity tags|smile|NewPost',
     'Place Pin|Tag a location|pin|NewPost', 'Together Post|Collaborative posts|users|', 'Sound Moments|Add licensed music where available|music|', 'Memory Return|Reshare past moments|undo|']],
   ['motion', 'Vibe Motion', 'film', '#FF8A3D', [
@@ -18,7 +18,7 @@ const RAW: [string, string, string, string, string[]][] = [
     'Loop Magic|Seamless looping videos|loops|', 'Duo Motion|Side-by-side reaction videos|layers|', 'Voice Drop|Voiceover-based videos|mic|Audio',
     'Talk Text|Animated video captions|text|Audio', 'Beat Sync|Match cuts with music beats|wave|', 'Motion Twist|Twist permitted creator videos|copy|', 'Hook First|Templates with strong opening hooks|bolt|Copilot']],
   ['sparks', 'Sparks', 'clock', '#C86BFF', [
-    'Sparks|Temporary 24-hour stories|clock|Sparks', 'Close Circle|Private stories for selected followers|heart|Sparks', 'Spark Studio|Story editing with text, stickers and music|palette|',
+    'Sparks|Temporary 24-hour Blinks|clock|Sparks', 'Close Circle|Private Blinks for selected followers|heart|Sparks', 'Spark Studio|Blink editing with text, stickers and music|palette|',
     'Vote Spark|Interactive story polls|chart|Sparks', 'Ask Spark|Question-and-answer stickers|chat|', 'React Spark|VibeMoji reactions on stories|smile|Sparks',
     'Countdown Spark|Event countdowns|calendar|', 'Local Spark|Location-tagged stories|pin|', 'Link Spark|Share approved external links|link|', 'Forever Sparks|Permanent story highlights|star|Profile']],
   ['connect', 'Loop Connect', 'chat', '#14B88D', [

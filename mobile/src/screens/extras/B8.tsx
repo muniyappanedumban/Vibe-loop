@@ -214,7 +214,7 @@ export function KindnessStreak() {
   const send = async () => { setBusy(true); try { const r = await call<{ streak: number }>('POST', '/addons/b8/kindness', { to, text: text.trim() }); setText(''); reload(); show(`Sent · ${r.streak}-day streak`); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const open = (id: string) => call<any>('GET', `/addons/b8/kindness/${id}`).then(setHist).catch(e => show(e.message, 'err'));
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B8.kindness_streak", "Kindness Flame")} sub={$t("app.screens.extras.B8.one_kind_note_a_day_keeps_the_streak_ali", "One kind note a day keeps the flame alive")} />
+    <Header title={$t("app.screens.extras.B8.kindness_streak", "Kindflame")} sub={$t("app.screens.extras.B8.one_kind_note_a_day_keeps_the_streak_ali", "One kind note a day keeps the flame alive")} />
     <Card>
       <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.extras.B8.to", "TO")}</Text>
       <FriendPick friends={friends} picked={to ? [to] : []} onPick={setTo} />
@@ -224,9 +224,9 @@ export function KindnessStreak() {
     {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="KindnessStreak" id="your-streaks" index={0} title={$t("app.screens.extras.B8.your_streaks", "Your flames")}><Card>
       {d.pairs.map(p => <Row key={p.user?.id} icon="flame" tint={p.streak ? '#F07B1F' : C.inkSoft} title={p.user?.name ?? 'Friend'} sub={p.sentToday ? 'Sent today ✓' : 'Not sent today'}
         right={<Tag label={`${p.streak} day${p.streak === 1 ? '' : 's'}`} />} onPress={() => open(p.user!.id)} />)}
-      {!d.pairs.length ? <Empty text="No kind notes yet — start a streak above." /> : null}
+      {!d.pairs.length ? <Empty text="No kind notes yet — start a flame above." /> : null}
     </Card></CollapsibleSection>}
-    {hist ? <CollapsibleSection screen="KindnessStreak" id="streak-with" index={1} own title={`With ${hist.user?.name} · ${hist.streak}-day streak`}><Card>
+    {hist ? <CollapsibleSection screen="KindnessStreak" id="streak-with" index={1} own title={`With ${hist.user?.name} · ${hist.streak}-day flame`}><Card>
       {hist.notes.map(n => <Row key={n.id} icon={n.mine ? 'send' : 'heart'} title={n.text} sub={`${n.mine ? 'You' : n.from?.name} · ${n.day}`} />)}
       {!hist.notes.length ? <Empty text="No notes yet." /> : null}
     </Card></CollapsibleSection> : null}
