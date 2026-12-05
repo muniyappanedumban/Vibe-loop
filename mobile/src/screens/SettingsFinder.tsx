@@ -21,12 +21,12 @@ const SYN: Record<string, string> = {
 
 type Entry = SettingEntry;
 export const SETTINGS_INDEX: Entry[] = ([
-  { id: 'account', t: 'VibeID', d: 'Profile, two-factor, biometrics, sessions', route: 'Settings', params: { section: 'account' }, words: '2fa otp password login devices' },
-  { id: 'privacy', t: 'VibeShield', d: 'Visibility, export, deletion', route: 'Settings', params: { section: 'privacy' }, words: 'download my data delete account' },
-  { id: 'notif', t: 'VibeNotify', d: 'Push categories, quiet hours', route: 'Settings', params: { section: 'notifications' }, words: 'alerts sound push' },
-  { id: 'creation', t: 'VibeFlow', d: 'AI caps, render quality, language', route: 'Settings', params: { section: 'creation' } },
-  { id: 'money', t: 'VibeCreator', d: 'Payout minimum, currency', route: 'Settings', params: { section: 'monetisation' }, words: 'earn payout bank' },
-  { id: 'audit', t: 'VibeVault', d: 'Everything you did on this device', route: 'Settings', params: { section: 'audit' } },
+  { id: 'account', t: 'VibeID', d: 'Profile, two-factor, biometrics, sessions', route: 'Settings', params: { section: 'account' }, words: 'account security 2fa otp password login devices' },
+  { id: 'privacy', t: 'VibeShield', d: 'Visibility, export, deletion', route: 'Settings', params: { section: 'privacy' }, words: 'privacy data download my data delete account' },
+  { id: 'notif', t: 'VibeNotify', d: 'Push categories, quiet hours', route: 'Settings', params: { section: 'notifications' }, words: 'notifications alerts sound push' },
+  { id: 'creation', t: 'VibeFlow', d: 'AI caps, render quality, language', route: 'Settings', params: { section: 'creation' }, words: 'creation costs' },
+  { id: 'money', t: 'VibeCreator', d: 'Payout minimum, currency', route: 'Settings', params: { section: 'monetisation' }, words: 'monetisation money earn payout bank' },
+  { id: 'audit', t: 'VibeVault', d: 'Everything you did on this device', route: 'Settings', params: { section: 'audit' }, words: 'audit trail' },
   { id: 'region', t: 'Region & Lingo', d: 'App language, country, zone', route: 'LanguageRegion', words: 'hindi tamil telugu language' },
   { id: 'trust', t: 'Privacy & Safety', d: 'Private account, block, restrict, Comment Guard', route: 'Trust', words: 'block restrict comments' },
   { id: 'travel', t: 'Places and travel', d: 'Place details, street view, 360°', route: 'TravelSettings', words: 'travel places map trip 360 street' },
