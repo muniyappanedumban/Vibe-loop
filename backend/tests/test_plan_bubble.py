@@ -25,3 +25,8 @@ def test_task_and_event_from_a_message(client, riya, on):
     assert client.post(f"/messages/{m['id']}/plan", headers=riya, json={"kind": "event"}).status_code == 400
     assert client.post(f"/messages/{m['id']}/plan", headers=riya, json={"kind": "event", "at": 1893456000000}).status_code == 200
     assert client.post(f"/messages/{m['id']}/plan", headers=u(client, "u5"), json={"kind": "task"}).status_code == 404      # not in the chat
+
+
+def test_not_from_a_fading_message(client, riya, on):
+    m = client.post("/conv/cv_u1/messages", headers=riya, json={"text": "secret plan", "expireAfterSec": 3600}).json()
+    assert client.post(f"/messages/{m['id']}/plan", headers=riya, json={"kind": "task"}).status_code == 409

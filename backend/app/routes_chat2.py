@@ -140,11 +140,14 @@ class PlanIn(_BM):
 
 
 @router.post("/messages/{mid}/plan")
-def message_to_plan(mid: str, b: PlanIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def message_to_plan(mid: str, b: PlanIn, u: M.User = Depends(__import__("app.ratelimit", fromlist=["write_limit"]).write_limit("post")), db: Session = Depends(get_db)):
     from fastapi import HTTPException as _HE
     from .realtime import section_on; section_on(db, u, "planBubble")
     m, c = get_msg(db, mid, u)
     if m.deleted or m.enc or m.kind in ("viewonce", "snap", "system"): raise _HE(409, "This message can't become a plan")
+    from . import private_chats as PCx
+    if PCx.is_locked(db, u, c): raise _HE(409, "A message from a locked chat can't become a plan")      # its words would sit outside the lock (as translation, local_ai)
+    if m.expires_at: raise _HE(409, "This message fades: it can't become a plan")      # its words would outlive the timer the chat chose
     title = " ".join((b.title or m.text or "").split())[:120]
     if not title: raise _HE(400, "Give it a name")
     from . import planner as P
