@@ -8,9 +8,12 @@ export type Face = { x: number; y: number; width: number; height: number; roll?:
 export type Spot = { x: number; y: number; width: number; height: number; rotate: number };
 
 /** Lenses the admin offers: the main switch AND the lens's own switch, both exactly true. */
+/** Each tint's own admin switch, written out so the switch scanner (test_dead_switches) sees every one read. */
+const SWITCH: Record<LensId, string> = { shades: 'faceLens_shades', crown: 'faceLens_crown', catEars: 'faceLens_catEars', bindi: 'faceLens_bindi',
+  moustache: 'faceLens_moustache', halo: 'faceLens_halo', flowerCrown: 'faceLens_flowerCrown', stars: 'faceLens_stars' };
 export function offered(features: unknown): LensId[] {
   const f = (features ?? {}) as Record<string, unknown>;
-  return f.faceLenses === true ? LENSES.filter(l => f[`faceLens_${l}`] === true) : [];
+  return f.faceLenses === true ? LENSES.filter(l => f[SWITCH[l]] === true) : [];
 }
 
 const mid = (a: Pt, b: Pt): Pt => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
