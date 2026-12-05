@@ -95,7 +95,8 @@ def _seconds(db: Session, url: str | None) -> float | None:
 def _state(p: M.Post) -> dict:
     """render: queued|running|done|failed…; shown: the version the video now has (0 = none); base: the video the timeline's times belong to."""
     e = p.edit or {}; tl = e.get("tl") or {}; on = tl.get("out") == p.media_url
-    return {"render": e.get("render"), "shown": int(tl.get("version") or 0) if on else 0, "base": (e.get("source") if on else None) or p.media_url}
+    return {"render": e.get("render"), "shown": int(tl.get("version") or 0) if on else 0, "base": (e.get("source") if on else None) or p.media_url,
+            "captionsNotBurned": int(tl.get("captionsNotBurned") or 0) if on else 0}      # >0: "Some captions are only in the subtitle file"
 
 
 def _save(db: Session, p: M.Post, u: M.User, tracks: list, why: str) -> dict:

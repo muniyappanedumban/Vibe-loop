@@ -22,3 +22,20 @@ def test_a_line_without_its_font_or_shaping_is_not_burned():
     assert len(T.caption_lines([{"text": "नमस्ते", "alt": "namaste"}], w, shape=True)) == 2
     missing = [k for k, v in SAMPLES.items() if T.font_for(v) is None]
     for k in missing: assert T.caption_lines([{"text": SAMPLES[k]}], w) == [], k
+
+
+def test_skipped_lines_are_counted():
+    w = lambda s: "/tmp/x.txt"; sk = []
+    T.caption_lines([{"text": "नमस्ते", "alt": "namaste"}], w, shape=False, skipped=sk)
+    assert sk == ["नमस्ते"]
+
+
+def test_a_line_in_two_indian_scripts_is_skipped():
+    w = lambda s: "/tmp/x.txt"; sk = []
+    assert T.caption_lines([{"text": "नमस्ते வணக்கம்"}], w, skipped=sk) == [] and len(sk) == 1
+
+
+def test_urdu_needs_bidi_too():
+    w = lambda s: "/tmp/x.txt"; sk = []
+    assert T.caption_lines([{"text": "سلام دوستو"}], w, shape=True, bidi=False, skipped=sk) == [] and len(sk) == 1
+    assert T.can_bidi("/nonexistent/ffmpeg") is False

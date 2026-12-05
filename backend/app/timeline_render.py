@@ -51,6 +51,20 @@ def can_shape(ff: str) -> bool:
     return "text_shaping" in h
 
 
+def can_bidi(ff: str) -> bool:
+    """Right-to-left Urdu/Arabic-script lines also need FFmpeg built with libfribidi (shown in its configuration)."""
+    import subprocess
+    try: return "--enable-libfribidi" in subprocess.run([ff, "-version"], capture_output=True, text=True, timeout=10).stdout
+    except Exception: return False
+
+
+RTL = SCRIPTS[-1][0]   # Arabic script (Urdu)
+
+
+def scripts_in(text: str) -> int:
+    return sum(1 for rx, _ in SCRIPTS if rx.search(text or ""))
+
+
 def _num(v, lo, hi, d):
     try: v = float(v)
     except (TypeError, ValueError): return d
@@ -122,15 +136,20 @@ def audio_items(doc: dict, path_of) -> list[dict]:
     return out
 
 
-def caption_lines(caps: list, write_text, shape: bool = True) -> list[dict]:
+def caption_lines(caps: list, write_text, shape: bool = True, bidi: bool = True, skipped: list | None = None) -> list[dict]:
     """Each caption → up to two drawtext lines; write_text(str) -> path of a file holding that text. A line whose script has no font
-    yet, or that needs shaping when this FFmpeg can't shape (shape=False), is left out: the subtitle side file still has it."""
+    yet, or that needs shaping when this FFmpeg can't shape (shape=False), is left out: the subtitle side file still has it.
+    So is a line mixing two Indian scripts (one font can't draw both) and an Urdu line unless FFmpeg can shape AND do bidi (bidi=False).
+    Each left-out line is appended to `skipped` when a list is given, so the render can tell the creator."""
     out = []
     for c in (caps or [])[:MAX_CAPS]:
         at = _num(c.get("at"), 0, 3600, 0); until = _num(c.get("until"), at + 0.5, 3600, at + 3)
         for i, line in enumerate([x for x in (c.get("text"), c.get("alt")) if x and str(x).strip()][:2]):
             font = font_for(str(line))
-            if not font or (not shape and shaped(str(line))): continue
+            t = str(line)
+            if not font or (not shape and shaped(t)) or scripts_in(t) > 1 or (not bidi and RTL.search(t)):
+                if skipped is not None: skipped.append(t)
+                continue
             out.append({"file": write_text(" ".join(str(line).split())[:200]), "font": font, "at": at, "until": until, "row": i, "size": _num(c.get("size"), 12, 96, 28)})
     return out
 
@@ -201,10 +220,11 @@ def _shift(doc: dict, trim: float, speed: float) -> dict:
     return {**doc, "tracks": out}
 
 
-def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: str, doc: dict | None = None) -> bool:
+def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: str, doc: dict | None = None, report: dict | None = None) -> bool:
     """Second pass on the render worker, after render.build_cmd: mixes the timeline's music/SFX and burns its captions into `video`
     (replaced in place). Nothing happens when features.videoTimeline is OFF for the author, or the timeline has nothing to add.
-    `run` carries the worker's timeout; every temp file is removed in finally. Returns True when the video changed."""
+    `run` carries the worker's timeout; every temp file is removed in finally. Returns True when the video changed.
+    report (a dict) gets captionsNotBurned: caption lines left only in the subtitle side file."""
     import secrets
     from . import models as M
     from .realtime import feature
@@ -237,7 +257,10 @@ def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: st
         return f
     out = os.path.join(scratch, f"tl-{secrets.token_hex(8)}.mp4"); temps.append(out)
     try:
-        lines = caption_lines(caps, write_text, shape=can_shape(ff)) if caps and can_burn(ff) else []
+        skipped: list = []
+        if caps and can_burn(ff): lines = caption_lines(caps, write_text, shape=can_shape(ff), bidi=can_bidi(ff), skipped=skipped)
+        else: lines = []; skipped = [x for c in caps[:MAX_CAPS] for x in [c.get("text"), c.get("alt")][:2] if x and str(x).strip()]
+        if report is not None: report["captionsNotBurned"] = len(skipped)
         if not audio and not lines and not cuts: return False
         run(build(ff, video, out, audio, lines, has_voice, cuts=cuts, duck=duck_level(doc, feature(db, author, "duckCurve"))))
         os.replace(out, video); temps.remove(out); return True
