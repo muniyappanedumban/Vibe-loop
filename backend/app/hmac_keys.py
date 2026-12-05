@@ -11,6 +11,8 @@ fixed label. JWT_SECRET then signs sign-ins only, so rotating it after a leak br
   subkey("ads.click")        the older readable click id's MAC
   subkey("onetap.<app>")     the name a OneTap partner knows a person by
   subkey("webviews")         one visitor of a public page counts once a day (web_views)
+  subkey("search.who")      the daily pseudonym in search logs (search_ux; groups change once at the switch)
+  subkey("promo.visitor")   one visitor of a promo link counts once a day (promo_links)
   subkey("ads.convdedupe")   the key that makes an app conversion count once
 
 Rollover: what was signed with the OLD derivation (from JWT_SECRET) is still accepted while HMAC_LEGACY_UNTIL (unix seconds, env) is in the

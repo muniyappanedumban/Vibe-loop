@@ -340,6 +340,7 @@ def an_old_row_in_the_callers_session_erases_nobody(S):
                 else:
                     try: PA2.act(db, "sl_old", "fulfil", db.get(M.User, STAFF))
                     except Exception as e: assert getattr(e, "status_code", 0) == 409, repr(e)
+                if act == "purge": db.refresh(old)      # purge_due finds who is due in the database (leaving._dated) and loads only them: U isn't, so it isn't loaded again
                 assert (req.status == "cancelled") if act == "request" else old.settings == {"k": 1}, act      # read anew, the same object
         finally: T.purge_user = keep
         assert U not in erased, act
@@ -495,7 +496,7 @@ def test_whoever_ends_a_suspension_gives_time():
             if not w or (p.name, f.name) in OTHER_THINGS: continue
             seen.add((p.name, f.name))
             if not any(isinstance(n, ast.Call) and getattr(n.func, "id", "") == "after_suspension" for n in ast.walk(f)): bad.append((p.name, f.name))
-    assert bad == [] and seen == {("main.py", "admin_user"), ("routes_trust.py", "decide_appeal"), ("routes_deactivate.py", "reactivate")}, (bad, seen)
+    assert bad == [] and seen == {("main.py", "admin_user"), ("routes_trust.py", "decide_appeal"), ("routes_deactivate.py", "reactivate"), ("suspend_days.py", "_lift")}, (bad, seen)      # _lift: a timed suspension's end (suspend_days)
 OTHER_THINGS = {("routes_channels.py", "admin_suspend"), ("routes_identity.py", "admin_town")}      # channels and Hoods, not people
 def test_the_hourly_purge_in_the_same_second(client):
     """The suspension's end is in the middle of its transaction: the purge waits, reads the new date, and erases nobody."""
