@@ -284,7 +284,9 @@ class AddressLimitMiddleware:
         return self._most
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope.get("path", "").startswith(self.SKIP): return await self.app(scope, receive, send)
+        if scope["type"] != "http": return await self.app(scope, receive, send)
+        from .route_path import route_path
+        if route_path(scope).startswith(self.SKIP): return await self.app(scope, receive, send)      # the route's address, also behind a root_path (route_path.py)
         from starlette.concurrency import run_in_threadpool
         most = await run_in_threadpool(self.most) if time_due(self._at) else self._most
         if most:
