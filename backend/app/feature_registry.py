@@ -194,6 +194,7 @@ META.update({"safetyRules": ("core", "vibeloop2", "normal", [])})   # R132 safet
 META.update({"sealedGroups": ("hush", "vibeloop2", "normal", ["sealed"])})   # R23: needs sealed ON too
 META.update({"worldWindow": ("glow", "vibeloop4", "normal", [])})   # L484 World Window, OFF
 META.update({"vibeSphere": ("glow", "vibeloop8", "privacy", []), "vibeQuest": ("glow", "vibeloop4", "privacy", [])})   # vibeQuest: R167.11, missions (tab vibeloop4) and their check-ins (quest_checkin.py); registered once, here   # R167.2 VibeSphere: one page over Orbit, my Hoods and Place Blinks, OFF
+META.update({"vibeBridge": ("glow", "vibeloop8", "normal", [])})   # R167.19 VibeBridge: one hub over jobs, shifts, skill swaps, collab requests, leads, OFF
 META.update({"placeBlinks": ("glow", "vibeloop4", "normal", [])})   # L1327 City Blinks, OFF
 META.update({"starUnstar": ("hush", "vibeloop4", "normal", [])})   # R72: Unstar from the Star Box, OFF
 META.update({"callMissedLabel": ("hush", "vibeloop4", "normal", ["calls"]), "callLogSwipe": ("hush", "vibeloop4", "normal", ["calls"])})   # R72, OFF
