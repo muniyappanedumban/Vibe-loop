@@ -495,6 +495,8 @@ def patch_loop(loop_id: str, b: LoopPatch, u: M.User = Depends(require("creator"
     if b.status:
         if b.status not in ("testing", "locked", "archived"): raise HTTPException(400, "Use the release gate to publish")
         l.status = b.status; audit(db, u.handle, f"loop.{b.status}", l.id)
+        if b.status == "archived":
+            from .loop_learning import on_archive; on_archive(db, u, l)      # L1613 (features.learningArchive, OFF): a failed Loop goes into the owner's private memory
     if b.failReason is not None: l.fail_reason = b.failReason
     if b.silent is not None: l.silent = b.silent
     if b.paidOnly is not None:
@@ -1474,3 +1476,4 @@ from . import glow_profile; app.include_router(glow_profile.router)  # Glow gaps
 from . import glow_creator; app.include_router(glow_creator.router)  # Glow gaps batch 3: media kit, per-Loop rules, viewer survey, contact notes, spoken-word search (tab vibeloop7, all OFF)
 from . import glow_admin; app.include_router(glow_admin.router)  # Glow gaps batch 4: ranking simulator, usage per creator, product experiments (tab vibeloop7, all OFF)
 from . import glow_business; app.include_router(glow_business.router)  # R169 5.2 Glow Business settings (features.glowBusiness OFF; vibeloop3)
+from . import loop_learning; app.include_router(loop_learning.router)  # Glow gaps L1617 Loop vs previous (features.loopCompare OFF) and L1613 Learning Archive (features.learningArchive OFF)
