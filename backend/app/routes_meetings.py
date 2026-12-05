@@ -44,6 +44,11 @@ def _soon(ms: int):
 def _code() -> str:
     s = "".join(secrets.choice(_CODE) for _ in range(8)); return f"VLM-{s[:4]}-{s[4:]}"
 
+def assert_open(db: Session, u: M.User):
+    """features.officialMeetings: OFF stops new meetings, interviews and bookings. The ones already made can still be seen, answered, moved and cancelled."""
+    from .realtime import feature
+    if not feature(db, u, "officialMeetings"): raise HTTPException(403, "New meetings are switched off right now")
+
 def can_host(db: Session, u: M.User) -> tuple[bool, str | None]:
     from .adult import is_known_adult
     from .routes_hiring import poster_org
@@ -117,7 +122,7 @@ class MeetIn(BaseModel):
 def create(b: MeetIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .adult import is_known_adult
     from .routes_trust import assert_not_restricted
-    assert_not_restricted(u)
+    assert_open(db, u); assert_not_restricted(u)
     ok, oid = can_host(db, u)
     if not ok: raise HTTPException(403, "Official meetings need an adult with a professional or organisation account")
     if b.feeInr:
@@ -167,6 +172,7 @@ def create(b: MeetIn, u: M.User = Depends(write_limit("post")), db: Session = De
 
 @router.get("/meetings")
 def list_mine(when: str = Query("upcoming", pattern="^(upcoming|past)$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
     now = M.now_ms()
     s = select(H.Meeting, H.MeetingParticipant).join(H.MeetingParticipant, H.MeetingParticipant.meeting_id == H.Meeting.id).where(H.MeetingParticipant.user_id == u.id)
     ends = H.Meeting.starts_at + H.Meeting.duration_min * 60_000      # one that is running is still upcoming
@@ -176,7 +182,7 @@ def list_mine(when: str = Query("upcoming", pattern="^(upcoming|past)$"), u: M.U
     parts = db.scalars(select(H.MeetingParticipant).where(H.MeetingParticipant.meeting_id.in_(by))).all() if by else []
     for x in parts: by[x.meeting_id].append(x)
     people = _people(db, u, parts)
-    return {"items": [meeting_json(db, m, p, by[m.id], people) for m, p in rows], "canHost": can_host(db, u)[0]}
+    return {"items": [meeting_json(db, m, p, by[m.id], people) for m, p in rows], "canHost": feature(db, u, "officialMeetings") and can_host(db, u)[0]}
 
 @router.get("/meetings/{mid}")
 def get_one(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

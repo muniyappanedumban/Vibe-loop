@@ -199,3 +199,19 @@ def test_a_cancelled_meeting_opens_its_page_only_when_there_is_one(client, riya,
     monkeypatch.setitem(BASE["features"], "meetingPages", on); (a,) = host_and(client, riya, "u1"); m = invite(client, riya, a).json(); uid = me(client, a)["id"]
     assert client.post(f"/meetings/{m['id']}/cancel", headers=riya).status_code == 200
     with SessionLocal() as db: n = db.query(M.Notice).filter(M.Notice.user_id == uid, M.Notice.title.like("Cancelled%")).one(); assert (n.route == "Meeting") is on
+
+def test_switched_off_stops_new_ones_only(client, riya, monkeypatch):
+    from app.config_resolver import BASE
+    u1 = login(client, "u1@demo.vibeloop.app"); client.put("/me/account-mode", headers=riya, json={"mode": "professional"})
+    body = {"kind": "business", "title": "Vendor sync", "startsAt": later(), "mode": "video", "place": "https://meet.example/x", "invite": [me(client, u1)["handle"]]}
+    m = client.post("/meetings", headers=riya, json=body).json(); assert client.get("/meetings", headers=riya).json()["canHost"] is True
+    from app import routes_services as S
+    monkeypatch.setattr(S, "_verified_provider", lambda db, t: True); monkeypatch.setattr(S, "_list", lambda db, uid: [{"id": "s1", "title": "Advice", "active": True}])
+    theirs = f"/users/{me(client, riya)['handle']}/services"; assert len(client.get(theirs, headers=u1).json()["items"]) == 1
+    monkeypatch.setitem(BASE["features"], "officialMeetings", False); from app.cache import cache; cache.clear()      # the settings are cached between requests
+    assert client.get(theirs, headers=u1).json()["items"] == []
+    r = client.post("/meetings", headers=riya, json=body); assert r.status_code == 403 and "switched off" in r.json()["detail"]
+    assert "switched off" in client.post("/users/x/services/y/book", headers=u1, json={"startsAt": later()}).json()["detail"]
+    d = client.get("/meetings", headers=riya).json(); assert d["canHost"] is False and m["id"] in [x["id"] for x in d["items"]]
+    assert client.post(f"/meetings/{m['id']}/respond", headers=u1, json={"response": "accept"}).status_code == 200
+    assert client.post(f"/meetings/{m['id']}/cancel", headers=riya).status_code == 200
