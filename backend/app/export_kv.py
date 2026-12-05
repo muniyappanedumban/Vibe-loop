@@ -45,7 +45,7 @@ GIVEN = {
 }
 # Not given, and why.
 LEFT = {
-    "codes, proofs and locks: giving them would weaken the account": "pwreset totpUsed email_change email_own late_proof recovered recovery_cooldown signup_from trust_subject short_id_reissue phone_key phone_ticket",
+    "codes, proofs and locks: giving them would weaken the account": "pwreset totpUsed email_change email_own late_proof recovered recovery_cooldown signup_from trust_subject short_id_reissue phone_key phone_ticket friendcode_of friendcode",
     "in the download already, from elsewhere": "guardian worth_post worth_review phone_also phone_also_of biz_handle",
     "what others wrote or shared, or work between two people": "notes_in planner_in col_shared cheer leadinv org_invite gmatchq gmatched sa_raise sa_told",
     "kept by the service to do its work (counters, timers, waiting pushes, job states)": "group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy wmcopy cutroom studiofx lifereel trust_views contact_find idea_vote",
