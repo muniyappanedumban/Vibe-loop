@@ -634,7 +634,10 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     if enc: text = "[encrypted]"
     if ref and "ref" not in extra_kw: extra_kw["ref"] = ref
     m = add_message(db, c, u, kind, text, reply_to=b.replyTo, poll=poll, send_at=hold(b.sendAt) if b.sendAt else None, attachment=att, **extra, **extra_kw)
-    db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
+    from .routes_chat2 import answered; answered(db, m)      # R164 Drop Request: a file sent as the answer marks the request sent
+    db.commit(); publish_msg(db, c, m)
+    if m.reply_to and (r := db.get(M.ChatMsg, m.reply_to)) and isinstance(r.ref, dict) and r.ref.get("type") == "filereq": publish_msg(db, c, r, "message.updated")
+    return msg_json(db, m, u)
 
 def make_snap(db: Session, mf: M.MediaFile, url: str) -> dict:
     """Snap media: image/video, fresh (never shared or public), then served only to the sender or via the 60 s open link."""

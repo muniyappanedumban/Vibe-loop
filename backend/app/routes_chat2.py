@@ -69,3 +69,30 @@ def conv_media(cid: str, kind: Literal["media", "files", "links"] = "media", bef
         out.append(item)
     # the cursor is the last row looked at, shown or not; nextId is for apps that page by (at, id)
     return {"items": out, "next": rows[-1].at if more else None, "nextId": rows[-1].id if more else None}
+
+
+# R164 L1277 Drop Request (features.dropRequest, OFF): ask somebody in the chat for a file. It is an ordinary message (so blocks, the PIN lock,
+# fading and every send rule apply) that carries ref {type: "filereq", status}; a file sent as a reply to it marks it "sent".
+from .config_resolver import BASE as _B2  # noqa: E402
+from .feature_registry import META as _M2  # noqa: E402
+_B2["features"].setdefault("dropRequest", False); _M2["dropRequest"] = ("hush", "vibeloop2", "normal", [])
+from pydantic import BaseModel as _BM, Field as _F  # noqa: E402
+
+
+class FileAskIn(_BM): text: str = _F(min_length=1, max_length=200)
+
+
+@router.post("/conv/{cid}/file-request")
+def ask_for_file(cid: str, b: FileAskIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import section_on; section_on(db, u, "dropRequest")
+    from .routes_chat import MsgIn, send_into
+    c = get_conv(db, cid, u)
+    return send_into(db, c, MsgIn(text=b.text.strip()), u, ref={"type": "filereq", "status": "open"})
+
+
+def answered(db: Session, m: M.ChatMsg) -> None:
+    """Called by send_into after a file went out as a reply: the request it answers (somebody else's, open, same chat) is marked sent."""
+    if not m.reply_to or m.kind not in ("file", "voice"): return
+    r = db.get(M.ChatMsg, m.reply_to)
+    if r and r.conv_id == m.conv_id and r.sender != m.sender and isinstance(r.ref, dict) and r.ref.get("type") == "filereq" and r.ref.get("status") == "open":
+        r.ref = {**r.ref, "status": "sent", "by": m.sender, "msg": m.id}
