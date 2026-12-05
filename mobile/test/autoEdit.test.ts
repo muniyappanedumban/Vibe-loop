@@ -11,3 +11,8 @@ test('the plan, not the raw lists, is used for the one-tap kind, and it goes in 
   const h0 = hNew(20); const a = addSuggested(h0, [{ at: 2, until: 4 }], [5, 9]);   // a plan's cuts and on-beat splits
   assert.equal(a.n, 4); assert.deepEqual(undo(a.h).now, h0.now);
 });
+test('look suggestions: OFF unless autoLook; only our own looks are shown; taking one is the post edit with the lens', () => {
+  assert.match(src, /features as any\)\.autoLook === true/); assert.match(src, /\{lookOn \? <Btn small kind="ghost" title=\{\$t\("app\.components\.TimelineSync\.suggest_look"/);
+  assert.match(src, /filter\(\(l: Look\) => LENSES\.some\(x => x\.key === l\.lens\)\)/); assert.match(src, /call\('PATCH', path, \{ lens: l\.lens \}\)/);
+  assert.doesNotMatch(src, /fix(es)? (the|your) (video|clip)/i);   // a look suits a clip; it repairs nothing
+});

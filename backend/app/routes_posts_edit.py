@@ -28,6 +28,7 @@ class PostPatch(BaseModel):
     photos: list[dict | None] | None = Field(default=None, max_length=20)
     aiMade: bool | None = None
     coverUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$')   # R71 #19: one of /media/{id}/thumbnails' candidates
+    lens: str | None = Field(default=None, pattern=r"^[a-z]{1,20}$")   # R125: a suggested look taken on a posted video; only while features.autoLook is on
     likesOff: bool | None = None; commentsOff: bool | None = None     # R44 item 6: author only, while features.postInteractionControls is on
 
 
@@ -46,6 +47,13 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         if not feature(db, u, "postInteractionControls"): raise HTTPException(403, "Turning likes or comments off isn't available right now")
         if b.likesOff is not None: p.likes_off = b.likesOff
         if b.commentsOff is not None: p.comments_off = b.commentsOff
+    if b.lens is not None:
+        from .realtime import feature
+        if not feature(db, u, "autoLook"): raise HTTPException(403, "Changing the look isn't available right now")
+        from .v2common import LENS_KEYS
+        if b.lens not in LENS_KEYS: raise HTTPException(400, "Unknown look")      # the same list a new post is checked against (main.py): no look an app can't draw
+        p.lens = b.lens
+        if (p.edit or {}).get("recipe"): p.edit = {**p.edit, "recipe": {**p.edit["recipe"], "look": b.lens}}   # a recipe always names the post's own lens (look_recipe.py)
     if b.coverUrl is not None:
         from . import media_helpers
         media_helpers.set_cover(db, u, p, b.coverUrl)

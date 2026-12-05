@@ -21,7 +21,8 @@ from .security import audit, current_user
 
 router = APIRouter()
 BASE["features"].setdefault("autoEdits", False)
-BASE["features"].setdefault("autoEditOneTap", False)   # R125: one tap → one edit plan (silences + scenes, splits on the beat); needs autoEdits, OFF
+BASE["features"].setdefault("autoEditOneTap", False)
+BASE["features"].setdefault("autoLook", False)   # R125: one or two of our existing looks suggested from the clip's light and colour; needs autoEdits, OFF   # R125: one tap → one edit plan (silences + scenes, splits on the beat); needs autoEdits, OFF
 NS = "vsuggest"
 SIL_START, SIL_END = re.compile(r"silence_start: (-?[\d.]+)"), re.compile(r"silence_end: (-?[\d.]+)")
 SCENE = re.compile(r"pts_time:([\d.]+)")
@@ -66,6 +67,37 @@ def plan_of(cuts: list[dict], splits: list[float], beats: list[float], dur: floa
         out_splits.append(s); onbeat += s != t        # counted only for a split that is kept
     kept = (dur - sum(c["until"] - c["at"] for c in out_cuts)) if dur else None
     return {"cuts": out_cuts[:300], "splits": out_splits[:300], "onBeat": onbeat, "keptSec": round(kept, 2) if kept is not None else None}
+
+
+STAT = re.compile(r"lavfi\.signalstats\.(YAVG|SATAVG|UAVG|VAVG)=([\d.]+)")
+
+
+def look_cmd(ff: str, src: str) -> list[str]:
+    """One small frame a second, its light and colour printed (signalstats); the sound isn't read."""
+    return [ff, "-hide_banner", "-nostats", "-i", src, "-an", "-vf", "fps=1,scale=160:-2,signalstats,metadata=print", "-f", "null", "-"]
+
+
+def means(text: str) -> tuple[float, float, float, float]:
+    """The clip's average brightness (Y), saturation, blue-difference (U) and red-difference (V), 0–255; 128 is neutral for U and V."""
+    acc: dict[str, list[float]] = {"YAVG": [], "SATAVG": [], "UAVG": [], "VAVG": []}
+    for k, v in STAT.findall(text): acc[k].append(float(v))
+    m = lambda k, d: round(sum(acc[k]) / len(acc[k]), 1) if acc[k] else d
+    return m("YAVG", 128.0), m("SATAVG", 40.0), m("UAVG", 128.0), m("VAVG", 128.0)
+
+
+def look_of(y: float, sat: float, u: float, v: float) -> list[dict]:
+    """R125, pure: at most two of OUR existing looks (mobile/src/components/Lens.tsx), each with why it suits this clip. The looks are colour
+    overlays, so the words say "suits", never that a look repairs the video."""
+    out: list[dict] = []
+    def add(lens: str, why: str):
+        if len(out) < 2 and all(x["lens"] != lens for x in out): out.append({"lens": lens, "why": why})
+    if y < 75: add("neon", "dark")
+    elif y > 185: add("natural", "bright")
+    if sat < 30: add("cinematic", "muted")
+    if v > u + 8: add("warm", "warm")
+    elif u > v + 8: add("cool", "cool")
+    if not out: add("portrait", "balanced")
+    return out
 
 
 def silence_cmd(ff: str, src: str, noise_db: int, min_sec: float) -> list[str]:
@@ -128,7 +160,7 @@ log = logging.getLogger("vibeloop.video_ops")
 
 
 class SuggestIn(BaseModel):
-    kind: Literal["silence", "scenes", "auto"]; minSilenceSec: float = Field(default=0.6, ge=0.2, le=5)
+    kind: Literal["silence", "scenes", "auto", "look"]; minSilenceSec: float = Field(default=0.6, ge=0.2, le=5)
     noiseDb: int = Field(default=-35, ge=-60, le=-10); sceneThreshold: float = Field(default=0.35, ge=0.1, le=0.9)
 
 
@@ -141,9 +173,10 @@ def _mine(db: Session, pid: str, u: M.User) -> M.Post:
 @router.post("/posts/{pid}/suggest")
 def request(pid: str, b: SuggestIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); p = _mine(db, pid, u)
-    if b.kind == "auto":
+    if b.kind in ("auto", "look"):
         from .realtime import feature
-        if not feature(db, u, "autoEditOneTap"): raise HTTPException(403, "One-tap editing isn't available right now")
+        if b.kind == "look" and not feature(db, u, "autoLook"): raise HTTPException(403, "Look suggestions aren't available right now")
+        if b.kind == "auto" and not feature(db, u, "autoEditOneTap"): raise HTTPException(403, "One-tap editing isn't available right now")
     from .ai_stop import refuse; refuse(db)   # R114 ai_stop port: the emergency stop refuses a new video/AI job before anything is written
     j = db.get(M.KV, (NS, p.id))
     if j and (j.value or {}).get("status") in ("queued", "running"): return {"status": j.value["status"]}
@@ -163,7 +196,7 @@ def request(pid: str, b: SuggestIn, u: M.User = Depends(current_user), db: Sessi
 @router.get("/posts/{pid}/suggest")
 def result(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); p = _mine(db, pid, u); j = db.get(M.KV, (NS, p.id)); v = (j.value if j else None) or {"status": "none"}
-    return {k: v.get(k) for k in ("status", "kind", "cuts", "splits", "plan", "error")} | {"usage": {"usedSec": used_sec(db, u.id), "limitSec": limit_sec(db, u)}}
+    return {k: v.get(k) for k in ("status", "kind", "cuts", "splits", "plan", "looks", "error")} | {"usage": {"usedSec": used_sec(db, u.id), "limitSec": limit_sec(db, u)}}
 
 
 @router.get("/me/video/usage")
@@ -183,7 +216,10 @@ def process(db: Session, row: M.KV) -> str:
     src = R.path_of(v.get("src") or "")
     if not src: return finish("failed", error="The video file isn't here")
     try:
-        if req.get("kind") == "auto":
+        if req.get("kind") == "look":
+            r = subprocess.run(look_cmd(R.FFMPEG, src), capture_output=True, text=True, timeout=600)
+            if r.returncode == 0: out = {"looks": look_of(*means(r.stdout + r.stderr))}
+        elif req.get("kind") == "auto":
             ms = float(req.get("minSilenceSec", 0.6))
             r = subprocess.run(silence_cmd(R.FFMPEG, src, int(req.get("noiseDb", -35)), ms), capture_output=True, text=True, timeout=600)
             if r.returncode == 0:

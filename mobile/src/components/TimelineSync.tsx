@@ -2,18 +2,23 @@
 // VideoTimeline shows this only for a Drop's id. A Hush clip has none and never gets here.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
-import { Btn } from './UI';
+import { Btn, Chip } from './UI';
+import { LENSES } from './Lens';
 import { T, S } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { hNew, fromServer, toServer, addSuggested, type Hist, type SrvTrack } from '../lib/timeline';
 
-export type Ask = { kind: 'silence' | 'scenes' | 'auto'; n: number };
+export type Ask = { kind: 'silence' | 'scenes' | 'auto' | 'look'; n: number };
+type Look = { lens: string; why: 'dark' | 'bright' | 'muted' | 'warm' | 'cool' | 'balanced' };
 type Srv = { version: number; tracks: SrvTrack[]; render?: string | null; shown: number; seconds: number | null };
+/** Why a look suits this clip, as the server says it. The looks are colour overlays: the words say "suits", never that a look repairs the video. */
+const WHY = (): Record<Look['why'], string> => ({ dark: $t("app.components.TimelineSync.why_dark", "suits a dark clip"), bright: $t("app.components.TimelineSync.why_bright", "suits a bright clip"), muted: $t("app.components.TimelineSync.why_muted", "suits soft colours"), warm: $t("app.components.TimelineSync.why_warm", "suits warm light"), cool: $t("app.components.TimelineSync.why_cool", "suits cool light"), balanced: $t("app.components.TimelineSync.why_balanced", "suits this clip") });
 const busyState = (r?: string | null) => r === 'queued' || r === 'running';
 
 export function TimelineSync({ id, h, setH, ask, onOpen }: { id: string; h: Hist; setH: (h: Hist) => void; ask: Ask | null; onOpen: () => void }) {
   const path = `/posts/${encodeURIComponent(id)}`; const suggestOn = useConfig(x => (x.cfg.features as any).autoEdits === true); const oneTapOn = useConfig(x => (x.cfg.features as any).autoEditOneTap === true);   // R125 (OFF)
+  const lookOn = useConfig(x => (x.cfg.features as any).autoLook === true); const [looks, setLooks] = useState<Look[] | null>(null);   // R125 look suggestions (OFF)
   const [srv, setSrv] = useState<Srv | null>(null); const [saved, setSaved] = useState<Hist['now'] | null>(null); const [busy, setBusy] = useState(false); const [finding, setFinding] = useState(false); const [msg, setMsg] = useState('');
   const [newer, setNewer] = useState(false); const alive = useRef(true); const latest = useRef(h); latest.current = h;
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -57,6 +62,7 @@ export function TimelineSync({ id, h, setH, ask, onOpen }: { id: string; h: Hist
       await new Promise(r => setTimeout(r, 3000)); if (!alive.current) return;
       const r = await call<any>('GET', `${path}/suggest`); if (busyState(r.status)) continue;
       if (!alive.current) return; if (r.status !== 'done') { setMsg(r.error || $t("app.components.TimelineSync.did_not_work", "That didn't work. Try again.")); return; }
+      if (kind === 'look') { const ls: Look[] = (r.looks ?? []).filter((l: Look) => LENSES.some(x => x.key === l.lens)); setLooks(ls); setMsg(ls.length ? $t("app.components.TimelineSync.looks_pick", "Tap one to use it on this video. Pick another any time.") : $t("app.components.TimelineSync.nothing_found", "Nothing found in this video.")); return; }
       const plan = kind === 'auto' ? r.plan : null;   // R125: one plan: pauses worth cutting, scene splits moved onto the beat
       const a = addSuggested(latest.current, (plan ?? r).cuts ?? [], (plan ?? r).splits ?? []); setH(a.h);
       if (plan && a.n && plan.onBeat) { setMsg(`${a.n} ${$t("app.components.TimelineSync.added", "added to the timeline. Undo takes them all out.")} ${plan.onBeat} ${$t("app.components.TimelineSync.on_the_beat", "scene changes moved onto the beat.")}`); return; }
@@ -68,10 +74,12 @@ export function TimelineSync({ id, h, setH, ask, onOpen }: { id: string; h: Hist
   if (!srv) return <View style={{ marginTop: S.md }}><Text style={T.small}>{msg || $t("app.components.TimelineSync.opening", "Opening the saved timeline…")}</Text>{msg ? <Btn small kind="ghost" title={$t("app.components.TimelineSync.try_again", "Try again")} disabled={busy} onPress={load} /> : null}</View>;
   return <View testID="timeline-sync" style={{ marginTop: S.md, gap: S.sm }}>
     {suggestOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+      {lookOn ? <Btn small kind="ghost" title={$t("app.components.TimelineSync.suggest_look", "Suggest a look")} disabled={finding} onPress={() => find('look')} /> : null}
       {oneTapOn ? <Btn small title={$t("app.components.TimelineSync.edit_for_me", "Edit for me")} icon="spark" disabled={finding} onPress={() => find('auto')} /> : null}
       <Btn small kind="ghost" title={$t("app.components.TimelineSync.find_pauses", "Find pauses")} disabled={finding} onPress={() => find('silence')} />
       <Btn small kind="ghost" title={$t("app.components.TimelineSync.find_scenes", "Find scene changes")} disabled={finding} onPress={() => find('scenes')} />
     </View> : null}
+    {lookOn && looks?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{looks.map(l => <Chip key={l.lens} label={`${LENSES.find(x => x.key === l.lens)!.name} · ${WHY()[l.why]}`} onPress={() => run(async () => { await call('PATCH', path, { lens: l.lens }); if (alive.current) { setLooks(null); setMsg($t("app.components.TimelineSync.look_set", "Look changed. Suggest again to pick another.")); } })} />)}</View> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
       <Btn small kind="ghost" title={$t("app.components.TimelineSync.save", "Save")} disabled={busy || !dirty} onPress={() => run(async () => { await save(); })} />
       <Btn small title={making ? $t("app.components.TimelineSync.making", "Making the video…") : $t("app.components.TimelineSync.put_on_video", "Put on the video")} disabled={busy || making || (!dirty && srv.shown === srv.version)} onPress={put} />

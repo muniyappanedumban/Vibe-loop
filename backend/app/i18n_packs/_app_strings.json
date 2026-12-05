@@ -6389,5 +6389,14 @@
  "app.components.PostR72.duck_title": "MUSIC GOES DOWN WHEN YOU SPEAK",
  "app.components.HubParts.sold_out": "sold out",
  "app.lib.helpCall.nobody_told": "No helper has been told. Call 112 now.",
- "app.screens.extras.B17.call_112": "Call 112"
+ "app.screens.extras.B17.call_112": "Call 112",
+ "app.components.TimelineSync.why_dark": "suits a dark clip",
+ "app.components.TimelineSync.why_bright": "suits a bright clip",
+ "app.components.TimelineSync.why_muted": "suits soft colours",
+ "app.components.TimelineSync.why_warm": "suits warm light",
+ "app.components.TimelineSync.why_cool": "suits cool light",
+ "app.components.TimelineSync.why_balanced": "suits this clip",
+ "app.components.TimelineSync.looks_pick": "Tap one to use it on this video. Pick another any time.",
+ "app.components.TimelineSync.suggest_look": "Suggest a look",
+ "app.components.TimelineSync.look_set": "Look changed. Suggest again to pick another."
 }
