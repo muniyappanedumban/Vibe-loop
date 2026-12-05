@@ -15,5 +15,5 @@ USER_OFF.update(k for k in _LOOKS if k != "appIcons")      # the app's icon is c
 META.setdefault("rewardSkin", ("glow", "vibeloop6", "money", ["gameRewards"]))   # a reward: treated like money
 
 # BubbleMoji gallery is already released: ON by default, admin and per-person can turn it off (vibeloop7 admin sweep, 5 Dec).
-BASE["features"].setdefault("bubbleMojiGallery", True); META["bubbleMojiGallery"] = ("chat", "vibeloop6", "normal", [])
+BASE["features"].setdefault("bubbleMojiGallery", True); META["bubbleMojiGallery"] = ("hush", "vibeloop6", "normal", [])
 USER_OFF.add("bubbleMojiGallery")
