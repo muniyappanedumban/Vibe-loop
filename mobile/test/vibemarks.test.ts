@@ -12,9 +12,15 @@ test('every mark id is unique, named, and its built-in icon exists in our own ic
 
 test('OFF draws today\'s icon; ON draws published art; missing art or icon falls back, never blank', () => {
   const art = { VL_NAV_HOME: { light: '/media/a.png', dark: '/media/b.png', alt: 'Home' } };
-  assert.deepEqual(resolveMark(MARKS, 'VL_NAV_HOME', art, { on: false }), { kind: 'icon', icon: 'home', alt: 'Home' });
+  assert.deepEqual(resolveMark(MARKS, 'VL_NAV_HOME', art, { on: false }), { kind: 'icon', icon: 'home', alt: 'Home', motion: undefined });
   assert.equal((resolveMark(MARKS, 'VL_NAV_HOME', art, { on: true }) as any).uri, '/media/a.png');
   assert.equal((resolveMark(MARKS, 'VL_NAV_HOME', art, { on: true, dark: true }) as any).uri, '/media/b.png');
   assert.equal(resolveMark(MARKS, 'VL_MODE_AVAILABILITY', {}, { on: true }).kind, 'text');
   assert.equal(resolveMark(MARKS, 'VL_UNKNOWN_THING', null, { on: true }).alt, 'thing');
+});
+
+test('moji rows draw the VibeMoji unless staff hid it, then the icon or text', () => {
+  const marks = { VL_X_A: { id: 'VL_X_A', category: 'x', name: 'A', icon: 'heart', moji: 7, motion: 'glow.like' } };
+  assert.deepEqual(resolveMark(marks, 'VL_X_A', null, { on: false }), { kind: 'moji', moji: 7, alt: 'A', motion: 'glow.like' });
+  assert.equal(resolveMark(marks, 'VL_X_A', null, { on: false, hiddenMoji: [7] }).kind, 'icon');
 });

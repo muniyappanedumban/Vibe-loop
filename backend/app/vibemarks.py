@@ -64,7 +64,7 @@ def admin_list(a: M.User = Depends(perm("config")), db: Session = Depends(get_db
 def draft(mid: str, b: MarkIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     from .motion_cfg import clean_image
     for url in (b.light, b.dark, b.active, b.disabled):
-        if url: clean_image(db, url)
+        if url and clean_image(db, url).owner_id != a.id: raise HTTPException(400, "Use images you uploaded yourself")   # published as theirs later
     r = _row(db, mid)
     r.value = {**r.value, "draft": {"light": b.light, "dark": b.dark, "active": b.active, "disabled": b.disabled, "alt": b.alt.strip(), "by": a.id, "at": M.now_ms()}}
     audit(db, a.handle, "vibemark.draft", mid); db.commit(); return r.value
@@ -74,7 +74,7 @@ def _go_live(db: Session, r: M.KV, v: dict, a: M.User, what: str):
     from .motion_cfg import clean_image
     from .media_publish import publish
     for url in (v.get("light"), v.get("dark"), v.get("active"), v.get("disabled")):
-        if url: publish(db, clean_image(db, url), a.id)      # the one door that makes a file public
+        if url: mf = clean_image(db, url); publish(db, mf, mf.owner_id)      # the one door that makes a file public, as its uploader (the drafter)
     hist = ([r.value["live"]] if r.value.get("live") else []) + list(r.value.get("history") or [])
     ver = 1 + max([h.get("version", 0) for h in hist] + [0])
     r.value = {**r.value, "live": {**v, "version": ver, "publishedBy": a.id, "publishedAt": M.now_ms()}, "history": hist[:KEEP]}

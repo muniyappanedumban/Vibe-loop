@@ -8,6 +8,8 @@ import { indexMarks, resolveMark, type MarkArt, type MarkRow } from '../lib/vibe
 import LIB from '../lib/vibemarks.json';
 const MARKS = indexMarks(LIB as MarkRow[]);
 import { Icon, type IconName } from './Icon';
+import { VibeMoji } from './VibeMoji';
+import { useHiddenMoji } from '../lib/mojiOffer';
 import { isDark } from '../theme/appearance';
 import { C } from '../theme/tokens';
 
@@ -28,11 +30,12 @@ function useMarkArt(on: boolean) {
 
 export function Mark({ id, size = 22, color = C.ink, state }: { id: string; size?: number; color?: string; state?: 'active' | 'disabled' }) {
   const on = useConfig(s => (s.cfg.features as any)?.vibeMarks === true); const a = useMarkArt(on);
-  const m = resolveMark(MARKS, id, a, { on, dark: isDark(), state });
+  const hiddenMoji = useHiddenMoji(); const m = resolveMark(MARKS, id, a, { on, dark: isDark(), state, hiddenMoji });
   if (m.kind === 'art') {
     const { mediaUri } = require('../screens/Studio');
     return <Image source={{ uri: mediaUri(m.uri) }} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel={m.alt} accessible />;
   }
+  if (m.kind === 'moji') return <VibeMoji id={m.moji} size={size} />;
   if (m.kind === 'icon') return <Icon name={m.icon as IconName} size={size} color={color} />;
   return <Text style={{ color, fontSize: Math.max(11, size * 0.5), fontWeight: '700' }} accessibilityLabel={m.alt}>{m.alt}</Text>;
 }

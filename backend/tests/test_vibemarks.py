@@ -23,8 +23,12 @@ def test_off_then_two_person_publish_and_rollback(client, riya, admin, monkeypat
     body = {"light": "/media/vmimg1.png", "alt": "Home"}
     assert client.put("/admin/vibemarks/VL_NAV_HOME", headers=admin, json=body).status_code == 200
     assert client.post("/admin/vibemarks/VL_NAV_HOME/publish", headers=admin).status_code == 403      # the drafter can't publish
-    db = SessionLocal(); r = db.get(M.KV, ("vibemark", "VL_NAV_HOME")); r.value = {**r.value, "draft": {**r.value["draft"], "by": "someone_else"}}; db.commit(); db.close()
-    assert client.post("/admin/vibemarks/VL_NAV_HOME/publish", headers=admin).json()["live"]["version"] == 1
+    from tests.conftest import login
+    db = SessionLocal(); x = db.get(M.User, "u5"); x.role = "owner"; email = x.email; db.commit(); db.close()
+    second = login(client, email)                                                                              # a real second staff member
+    assert client.put("/admin/vibemarks/VL_NAV_HOME", headers=second, json={**body, "light": "/media/vmimg2.png"}).status_code == 400   # not their upload
+    r = client.post("/admin/vibemarks/VL_NAV_HOME/publish", headers=second); assert r.status_code == 200, r.text
+    assert r.json()["live"]["version"] == 1
     monkeypatch.setitem(BASE["features"], "vibeMarks", True); cache.clear()
     assert client.get("/vibemarks", headers=riya).json()["VL_NAV_HOME"]["light"] == "/media/vmimg1.png"
     assert client.post("/admin/vibemarks/VL_NAV_HOME/off", headers=admin).json()["live"] is None
