@@ -112,3 +112,11 @@ def test_off_while_safe_search_is_off(client, riya, on, monkeypatch, where):
 def test_older_than_half_a_year_is_not_searched(client, riya, on, where):
     with SessionLocal() as db: db.query(M.Post).update({M.Post.mood: "Other"}); db.commit()
     post("p_now", "red", mood="Funny"); post("p_old", "red", mood="Funny", at=M.now_ms() - 181 * 86_400_000); assert ids(client.get(where, headers=riya)) == ["p_now"]
+
+
+def test_a_mood_tag_counts_as_in_discovery(client, riya, on):
+    """Duplicate report D2: /search/mood finds a post by its mood or by its #mood tag, the same rule as /discovery/mood."""
+    with SessionLocal() as db: db.query(M.Post).update({M.Post.mood: "Other"}); db.commit()
+    post("p_tagged", mood="Other")
+    with SessionLocal() as db: db.get(M.Post, "p_tagged").tags = ["#funny"]; db.commit()
+    assert "p_tagged" in ids(client.get("/search/mood", params={"m": "funny"}, headers=riya))

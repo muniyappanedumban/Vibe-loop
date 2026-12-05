@@ -63,19 +63,29 @@ export function Search({ navigation, route }: any) {
     return () => { on = false; clearTimeout(t); };
   }, [k]);
   // FSI-5 Search v3: one ranked list with how each result matched, a type filter, and "Related" kept separate.
+  const unified = useConfig(x => (x.cfg.features as any).unifiedSearch === true);      // R165 (OFF)
   const [ty, setTy] = useState<'all' | 'people' | 'posts' | 'tags' | 'loops'>('all'); const [tabHits, setTabHits] = useState<Record<string, number>>({});
   const [v3, setV3] = useState<{ results: any[]; related: any[]; expandedWith?: string[]; restricted?: boolean; clickToken?: string } | null>(null);
   useEffect(() => {
     if (!online() || !k) { setV3(null); return; }
-    let on = true; const t = setTimeout(() => call<any>('GET', `/search/v3?q=${encodeURIComponent(k)}&type=${ty}&module=glow&limit=20`).then(x => { if (on) { setV3(x); setV2(null); } })
+    let on = true;
+    if (unified) {      // R165 / duplicate report D1: with unifiedSearch ON the app asks one place (/search/all); v3 and v2 stay for released apps
+      const cats = ({ all: '', people: 'people', posts: 'posts', tags: 'hashtags', loops: 'posts' } as Record<string, string>)[ty];
+      const t1 = setTimeout(() => call<any>('GET', `/search/all?q=${encodeURIComponent(k)}&limit=8${cats ? `&cats=${cats}` : ''}`).then(x => { if (!on) return;
+        const TYPE: Record<string, string> = { people: 'people', creators: 'people', posts: 'posts', flicks: 'posts', hashtags: 'tags', hoods: 'hoods' };
+        const results = Object.entries(x.results ?? {}).flatMap(([c, xs]: [string, any]) => (xs as any[]).map(it => ({ type: TYPE[c] ?? c, id: it.id ?? it.tag, title: it.name ?? it.title ?? (it.tag ? `#${String(it.tag).replace(/^#/, '')}` : it.text ?? ''), sub: it.handle ?? it.category ?? it.area ?? '' })));
+        setV3({ results, related: [] }); setV2(null); }).catch(() => { if (on) setV3(null); }), 300);
+      return () => { on = false; clearTimeout(t1); };
+    }
+    const t = setTimeout(() => call<any>('GET', `/search/v3?q=${encodeURIComponent(k)}&type=${ty}&module=glow&limit=20`).then(x => { if (on) { setV3(x); setV2(null); } })
       .catch(() => { if (!on) return; setV3(null); call<any>('GET', `/search/v2?q=${encodeURIComponent(k)}&type=all&limit=8`).then(x => { if (on) setV2(x); }).catch(() => { if (on) setV2(null); }); }), 300);      // v2 only where v3 is off
     return () => { on = false; clearTimeout(t); };
-  }, [k, ty, again]);
+  }, [k, ty, again, unified]);
   const MATCH: Record<string, string> = { exact: 'Exact', phrase: 'Phrase', prefix: 'Starts with', synonym: 'Also known as', title: 'In title', hashtag: 'Hashtag', partial: 'Partial', typo: 'Close spelling' };
   const openV3 = (x: any) => x.type === 'people' ? navigation.navigate('CreatorProfile', { id: x.id }) : x.type === 'posts' ? navigation.navigate('PostDetail', { id: x.id })
     : x.type === 'tags' ? setQ(x.title) : x.type === 'hoods' ? navigation.navigate('TownRoom', { id: x.id }) : x.type === 'loops' ? navigation.navigate('LoopDetail', { id: x.id }) : undefined;
   const ICON: Record<string, any> = { people: 'users', posts: 'image', tags: 'hash', hoods: 'users', loops: 'loops' };
-  const saveQ = () => { if (online() && k) call('GET', `/search/v2?q=${encodeURIComponent(k)}&type=hoods&limit=1&save=1`).then(loadHist).catch(() => {}); };
+  const saveQ = () => { if (online() && k) call('GET', unified ? `/search/all?q=${encodeURIComponent(k)}&cats=hashtags&limit=1` : `/search/v2?q=${encodeURIComponent(k)}&type=hoods&limit=1&save=1`).then(loadHist).catch(() => {}); };      // ON: one path saves history too
   const clearHist = (one?: string) => call('DELETE', `/me/search-history${one ? `?q=${encodeURIComponent(one)}` : ''}`).then(() => { setHistErr(null); loadHist(); }).catch(e => setHistErr(e?.message ?? 'Not cleared. Please try again.'));
   const r = useMemo(() => k ? {
     creators: srv ? (srv.people.length ? srv.people : (v2?.people ?? []).map((p: any) => ({ ...p, city: '', followers: 0, bio: '' }))).filter((p: any) => !st.blocked.includes(p.id)) : st.creators.filter(c => (c.name + c.handle + c.city + c.bio).toLowerCase().includes(k)),
