@@ -6484,5 +6484,6 @@
  "app.components.DubPanel.making": "Making the dubbed sound. You can leave this screen.",
  "app.components.DubPanel.dubbed_in": "Dubbed in",
  "app.components.DubPanel.by_machine": "Made by a machine. Check every line before you use it.",
- "app.components.TimelineSync.captions_not_burned": "Some captions are only in the subtitle file"
+ "app.components.TimelineSync.captions_not_burned": "Some captions are only in the subtitle file",
+ "app.chat.BizChatTools.automatic": "Automatic reply"
 }

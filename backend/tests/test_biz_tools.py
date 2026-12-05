@@ -154,3 +154,17 @@ def test_an_encrypted_message_gets_the_away_reply_too(client, admin, riya, monke
         m = M.ChatMsg(conv_id=cid, sender="u5", kind="text", text="[encrypted]", enc={"v": 3, "megolm": {"x": 1}}); db.add(m); db.commit()
         B.after_message(db, c, m, u)
     assert autos(cid) == ["away"]
+
+
+def test_an_order_has_steps_the_shop_runs(client, admin, riya, monkeypatch):
+    ads_on(client, admin); business(client, admin, riya); client.put("/admin/money/settings", json={"store": True}, headers=admin)
+    parts(monkeypatch, "bizCatalog")
+    pid = client.post("/store/products", headers=riya, json={"title": "Kolhapuri chappal", "price": 89900, "kind": "physical", "stock": 5}).json()["id"]
+    u1 = login(client, "u1@demo.vibeloop.app")
+    client.put("/businesses/usr_riya/cart", headers=u1, json={"items": [{"productId": pid, "qty": 1}]})
+    oid = client.post("/businesses/usr_riya/cart/order", headers=u1).json()["orderId"]
+    st = lambda h, s: client.post(f"/biz-orders/{oid}/status", headers=h, json={"status": s}).status_code      # noqa: E731
+    assert st(u1, "ready") == 409 and st(riya, "done") == 409                   # the buyer can't run it; the shop can't skip steps
+    assert st(riya, "accepted") == 200 and st(riya, "ready") == 200
+    assert st(u1, "cancelled") == 409                                              # too late for the buyer
+    assert st(riya, "done") == 200 and st(login(client, "u2@demo.vibeloop.app"), "cancelled") == 404

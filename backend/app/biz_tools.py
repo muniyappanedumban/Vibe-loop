@@ -9,6 +9,7 @@ never to a blocked person or in a group, never an answer to an answer. Stored in
   GET/PUT /me/biz-tools            GET /me/biz-tools/stats?days=7|30
   PUT /conv/{cid}/biz-labels {labels: [ids]}"""
 import datetime as dt
+from typing import Literal
 import re
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
@@ -281,9 +282,48 @@ def send_order(biz: str, u: M.User = Depends(current_user), db: Session = Depend
     from .routes_chat import set_state
     set_state(c, shop.id, request=False)      # an order to the shop's own catalogue is no stranger's request (as a lead form, lead_billing)
     text = "Order: " + ", ".join(f"{x['qty']} × {x['title']}" for x in lines) + f". Total ₹{total / 100:,.2f}"
-    m = add_message(db, c, u, "text", text[:1000], ref={"order": {"items": lines, "total": total, "currency": "INR"}})
+    oid = M.nid("bo")
+    m = add_message(db, c, u, "text", text[:1000], ref={"order": {"id": oid, "items": lines, "total": total, "currency": "INR", "status": "new"}})
+    db.add(M.KV(ns="bizorder", key=oid, value={"id": oid, "shop": shop.id, "buyer": u.id, "conv": c.id, "items": lines, "total": total, "status": "new", "at": M.now_ms(), "owner": u.id}))
     r.value = []; db.commit(); publish_msg(db, c, m); after_message(db, c, m, u)      # the shop's greeting or away reply, as for any message
-    return {"convId": c.id, "messageId": m.id, "total": total}
+    _told(db, "new", shop.id, u.id, oid)
+    return {"convId": c.id, "messageId": m.id, "orderId": oid, "total": total}
+
+def _told(db: Session, event: str, shop: str, buyer: str, oid: str):
+    """R169 §11: vibeloop7's business_notify.order_event (its own switch, OFF). Skipped while that module isn't there."""
+    try: from .business_notify import order_event
+    except ImportError: return
+    try: order_event(db, event, shop, buyer, oid); db.commit()
+    except Exception: db.rollback(); __import__("logging").getLogger("vibeloop").exception("order notice failed")
+
+# who may move an order to what: the shop runs it, the buyer can only call it off early
+SHOP_MOVES = {"new": {"accepted", "cancelled"}, "accepted": {"ready", "cancelled"}, "ready": {"done", "cancelled"}}
+BUYER_MOVES = {"new": {"cancelled"}, "accepted": {"cancelled"}}
+SAYS = {"accepted": "Order accepted", "ready": "Order ready", "done": "Order completed", "cancelled": "Order cancelled"}
+
+class StatusIn(BaseModel): status: Literal["accepted", "ready", "done", "cancelled"]
+
+@router.post("/biz-orders/{oid}/status")
+def order_status(oid: str, b: StatusIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The shop accepts, readies, completes or cancels; the buyer may cancel while it is new or accepted. Each step is said in the chat."""
+    from .kvutil import kv_lock
+    from .leaving import gone_for
+    from .routes_chat import add_message, publish_msg
+    from .v2common import blocked_between
+    r0 = db.get(M.KV, ("bizorder", oid))
+    if not r0 or u.id not in (r0.value["shop"], r0.value["buyer"]): raise HTTPException(404, "Order not found")
+    r = kv_lock(db, "bizorder", oid); v = dict(r.value); other = v["buyer"] if u.id == v["shop"] else v["shop"]
+    if blocked_between(db, u.id, other) or gone_for(u, db.get(M.User, other)): raise HTTPException(404, "Order not found")
+    moves = SHOP_MOVES if u.id == v["shop"] else BUYER_MOVES
+    if b.status not in moves.get(v["status"], set()): raise HTTPException(409, f"This order is {v['status']}: it can't be {b.status} now")
+    v.update(status=b.status, updatedAt=M.now_ms(), by=u.id); r.value = v
+    c = db.get(M.Conv, v["conv"]); m = None
+    if c and u.id in c.members:
+        m = add_message(db, c, u, "text", f"{SAYS[b.status]} · ₹{v['total'] / 100:,.2f}", meta={"auto": "order"}, ref={"order": {"id": oid, "status": b.status, "total": v["total"], "currency": "INR"}})
+    db.commit()
+    if m: publish_msg(db, c, m)
+    _told(db, b.status, v["shop"], v["buyer"], oid)
+    return {"orderId": oid, "status": b.status}
 
 class CardIn(BaseModel): productId: str = Field(max_length=40)
 
