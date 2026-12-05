@@ -92,6 +92,12 @@ META["deviceRateLimit"] = ("core", "vibeloop9", "normal", [])      # L64, read i
 META.update({k: ("hush", "vibeloop5", "normal", []) for k in ("mysteryDrop", "togetherTimer", "placeDrop")})   # L1792: chat cards the released app has, ON
 META["chatSafety"] = ("hush", "vibeloop4", "normal", [])
 META["safetyNumbers"] = ("hush", "vibeloop2", "normal", ["e2ee"])   # P11
+# Safety keys (tab vibeloop7's admin audit, vibeloop1 5 Dec): owner lane, module and what each needs; defaults unchanged.
+META.update({"duressPin": ("hush", "vibeloop5", "privacy", []), "screenProtection": ("hush", "vibeloop4", "privacy", []), "safeSearch": ("glow", "vibeloop5", "privacy", []),
+             "copyrightFlow": ("glow", "vibeloop5", "normal", []), "wellbeing": ("core", "vibeloop4", "normal", []), "kindNudge": ("glow", "vibeloop2", "normal", []),
+             "vouches": ("glow", "vibeloop4", "normal", []), "publicGroups": ("hush", "vibeloop2", "normal", []),
+             "showNotReady": ("core", "vibeloop4", "staff", []), "demoMode": ("core", "vibeloop5", "staff", [])})
+STAFF_ONLY = frozenset(k for k, m in META.items() if m[2] == "staff")      # development aids: never ON for people in production (routes_config.app_config)
 META["tonePreview"] = ("hush", "vibeloop6", "normal", [])
 META["chatMultiSelect"] = ("hush", "vibeloop6", "normal", [])
 META["mentionJump"] = ("hush", "vibeloop6", "normal", [])
