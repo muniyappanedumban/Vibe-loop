@@ -90,6 +90,7 @@ META["multiIdentity"] = ("glow", "vibeloop6", "normal", [])   # L1179, OFF
 META["townBoard"] = ("hush", "vibeloop6", "normal", [])   # L1025/L1329, OFF
 META["townPolls"] = ("hush", "vibeloop6", "normal", [])   # L1330, OFF
 META["townMedia"] = ("hush", "vibeloop6", "normal", [])   # L120, OFF
+META["townFiles"] = ("hush", "vibeloop6", "normal", [])   # L1246, OFF
 META["snapScore"] = ("hush", "vibeloop6", "normal", ["snaps"])
 META["friendMap"] = ("glow", "vibeloop6", "normal", ["orbit"])
 META["stitch"] = ("glow", "vibeloop6", "normal", ["duets"])

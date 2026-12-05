@@ -43,6 +43,7 @@ import { FriendCodeCard } from '../FriendCode';
 import { TownBoardCard } from '../TownBoard';
 import { TownPollsCard } from '../TownPolls';
 import { TownCover, TownMediaTab } from '../TownMedia';
+import { TownFilesCard } from '../TownFiles';
 
 export function Friends({ navigation }: any) {
   const st = useChat(); const tr = useT(); const [h, setH] = useState(''); const { toast, show } = useCToast();
@@ -279,6 +280,7 @@ export function TownRoom({ route, navigation }: any) {
       <HoodEventsRow id={id} navigation={navigation} />
       {t.role ? <TownPollsCard tid={id} role={t.role} show={show} /> : null}
       {t.role ? <TownMediaTab tid={id} role={t.role} show={show} /> : null}
+      {t.role ? <TownFilesCard tid={id} role={t.role} show={show} /> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginBottom: S.md }}>{t.channels.map(c => <CChip key={c.id} label={c.name} icon="hash" active={ch === c.id} onPress={() => setCh(c.id)} />)}</ScrollView>
       {msgs.map(m => { const by = typeof m.from === 'string' ? { name: 'You', hue: 180 } : m.from; return (
         <Pressable key={m.id} onLongPress={isMod ? () => call('DELETE', `/towns/${id}/messages/${m.id}`).then(() => { show('Message removed'); chat.townMsgs(id, ch!).catch(() => {}); }).catch(e => show(e.message, true)) : undefined} delayLongPress={450} accessibilityHint={isMod ? 'Long-press to remove' : undefined}>

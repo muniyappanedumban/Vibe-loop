@@ -6827,5 +6827,12 @@
  "app.chat.TownMedia.video": "Video",
  "app.chat.TownMedia.photo": "Photo",
  "app.chat.TownMedia.more": "Show more",
- "app.chat.TownMedia.share": "Share a photo or video"
+ "app.chat.TownMedia.share": "Share a photo or video",
+ "app.chat.TownFiles.bad_type": "This type of file can’t be shared here",
+ "app.chat.TownFiles.too_big": "Files must be {n} MB or smaller",
+ "app.chat.TownFiles.title": "Files",
+ "app.chat.TownFiles.empty": "No files shared yet.",
+ "app.chat.TownFiles.open": "Open {name}",
+ "app.chat.TownFiles.remove": "Remove file",
+ "app.chat.TownFiles.share": "Share a file"
 }

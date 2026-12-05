@@ -247,6 +247,7 @@ from . import multi_identity as _multi_identity; app.include_router(_multi_ident
 from . import town_board as _town_board; app.include_router(_town_board.router)  # L1025 Tribe Board (townBoard OFF)
 from . import town_polls as _town_polls; app.include_router(_town_polls.router)  # L1330 Tribe Polls (townPolls OFF)
 from . import town_media as _town_media; app.include_router(_town_media.router)  # L120 Town cover + media tab (townMedia OFF)
+from . import town_files as _town_files; app.include_router(_town_files.router)  # L1246 Town file library (townFiles OFF)
 from . import adult as _adult_mod; app.include_router(_adult_mod.router)  # date of birth, known adults
 from . import private_chats; app.include_router(private_chats.router)  # CAT10K M028 private chats (LOST restack)
 from . import friend_codes; app.include_router(friend_codes.router)  # R164 L1181 Friend Code (features.friendCode OFF)

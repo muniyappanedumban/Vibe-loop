@@ -1,0 +1,46 @@
+import React, { useEffect, useState } from 'react';
+import { View, Text, Pressable, Linking } from 'react-native';
+import * as DocumentPicker from 'expo-document-picker';
+import { CCard, CBtn, ct, when } from './ui';
+import { ChatIcon } from './ChatIcon';
+import { CC } from './theme';
+import { call, useSession } from '../lib/api';
+import { t as $t, useConfig, useLimit } from '../lib/config';
+import { uploadMedia } from '../lib/uploads';
+import { S } from '../theme/tokens';
+import { TownFile, fileProblem, fileSizeLabel, canRemoveFile } from '../lib/townFiles';
+
+/** L1246 Town file library (features.townFiles, OFF): members share documents into the Hood; open, remove your own (owner and admins: any). */
+export function TownFilesCard({ tid, role, show }: { tid: string; role: string | null; show: (m: string, err?: boolean) => void }) {
+  const on = useConfig(x => (x.cfg.features as any).townFiles === true);
+  const maxMb = useLimit('townFileMaxMb', 25);
+  const [items, setItems] = useState<TownFile[]>([]); const [next, setNext] = useState<number | null>(null); const [any, setAny] = useState(false); const [busy, setBusy] = useState(false);
+  const load = (before?: number) => call<any>('GET', `/towns/${tid}/files${before ? `?before=${before}` : ''}`)
+    .then(r => { setItems(h => (before ? [...h, ...r.items.filter((x: TownFile) => !h.some(y => y.id === x.id))] : r.items)); setNext(r.next); setAny(r.canRemoveAny); }).catch(e => show(e.message, true));
+  useEffect(() => { if (on && role) load(); }, [on, tid, role]);
+  if (!on || !role) return null;
+  const share = async () => {
+    const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true }); const a = r.assets?.[0]; if (r.canceled || !a) return;
+    const why = fileProblem({ name: a.name, size: a.size }, maxMb);
+    if (why) return show(why === 'type' ? $t('app.chat.TownFiles.bad_type', 'This type of file can’t be shared here') : $t('app.chat.TownFiles.too_big', 'Files must be {n} MB or smaller').replace('{n}', String(maxMb)), true);
+    setBusy(true);
+    try { const up = await uploadMedia(a.uri, a.mimeType ?? 'application/octet-stream', a.name); await call('POST', `/towns/${tid}/files`, { url: up.url, name: a.name }); await load(); } catch (e: any) { show(e.message, true); } finally { setBusy(false); }
+  };
+  const open = (f: TownFile) => call<{ url: string }>('GET', `/towns/${tid}/files/${f.id}`).then(r => Linking.openURL(r.url.startsWith('/') ? useSession.getState().apiUrl + r.url : r.url)).catch(e => show(e.message, true));
+  return (
+    <CCard style={{ marginBottom: S.md, gap: S.sm }}>
+      <Text style={ct.h3}>{$t('app.chat.TownFiles.title', 'Files')}</Text>
+      {!items.length ? <Text style={ct.small}>{$t('app.chat.TownFiles.empty', 'No files shared yet.')}</Text> : null}
+      {items.map(f => (
+        <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
+          <Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={$t('app.chat.TownFiles.open', 'Open {name}').replace('{name}', f.name)} onPress={() => open(f)}>
+            <Text style={{ fontWeight: '700' }} numberOfLines={1}>{f.name}</Text>
+            <Text style={ct.small}>{`${fileSizeLabel(f.size || 0)} · ${f.by?.name ?? ''} · ${when(f.at)}`}</Text>
+          </Pressable>
+          {canRemoveFile(f, any) ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.chat.TownFiles.remove', 'Remove file')} hitSlop={8} onPress={() => call('DELETE', `/towns/${tid}/files/${f.id}`).then(() => setItems(h => h.filter(x => x.id !== f.id))).catch(e => show(e.message, true))}><ChatIcon name="close" size={14} color={CC.inkSoft} /></Pressable> : null}
+        </View>))}
+      {next ? <CBtn small kind="ghost" title={$t('app.chat.TownMedia.more', 'Show more')} onPress={() => load(next)} /> : null}
+      <CBtn small disabled={busy} title={$t('app.chat.TownFiles.share', 'Share a file')} onPress={share} />
+    </CCard>
+  );
+}

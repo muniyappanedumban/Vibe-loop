@@ -76,6 +76,7 @@ SETTINGS = [
     _s("limits.uploadOpenSessions", "glow", "Unfinished resumable uploads per person", "int", 20, True, "R96: each reserves disk until finished or the 24 h cleanup.", min=1, max=100),
     _s("limits.creatorLinksMax", "glow", "Links on a creator profile", "int", 5, True, "L1179: features.multiIdentity (/me/identity/creator)", min=1, max=10),
     _s("limits.townBoardPosts", "hush", "Posts on a Hood's Tribe Board", "int", 20, True, "L1025: features.townBoard (/towns/{tid}/board/posts)", min=1, max=100),
+    _s("limits.townFileMaxMb", "hush", "Largest file in a Hood's file library (MB)", "int", 25, True, "L1246: features.townFiles (/towns/{tid}/files); never above limits.fileMaxMB", min=1, max=200),
     _s("limits.transferMaxFiles", "glow", "Files per folder transfer", "int", 500, True, "R96.", min=1, max=5000),
     _s("limits.profileVideoMaxSec", "glow", "Profile video max length (s)", "int", 30, True, "R96: the clip on a Glow profile.", min=5, max=120),
     _s("limits.cutroomMaxSec", "glow", "Joined video (Cut Room) max length (s)", "int", 180, True, "R96: total length after joining clips. At most 10 min: the render worker's FFmpeg timeout is fixed, so longer joins could fail.", min=10, max=600),
