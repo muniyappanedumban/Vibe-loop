@@ -59,7 +59,7 @@ export function ControlTower() {
     </Card>
     <Card title="Recent changes">
       {t.AuditCenter.recent.length ? <table className="tbl"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead><tbody>
-        {t.AuditCenter.recent.map((r, i) => <tr key={i}><td>{new Date(r.at).toLocaleString('en-IN')}</td><td>{r.actor}</td><td>{r.action} <span className="muted small">{r.detail}</span></td></tr>)}</tbody></table>
+        {t.AuditCenter.recent.map((r, i) => <tr key={i}><td>{new Date(r.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td><td>{r.actor}</td><td>{r.action} <span className="muted small">{r.detail}</span></td></tr>)}</tbody></table>
         : <p className="muted">Nothing changed yet.</p>}
     </Card>
   </div>;
