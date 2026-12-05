@@ -1522,3 +1522,4 @@ from . import ad_why; app.include_router(ad_why.router)  # R170 why an ad did no
 from . import loop_learning; app.include_router(loop_learning.router)  # Glow gaps L1617 Loop vs previous (features.loopCompare OFF) and L1613 Learning Archive (features.learningArchive OFF)
 from . import mood_song; app.include_router(mood_song.router)  # R171 Status with a song (features.moodSong OFF; vibeloop2)
 from . import installtrack; app.include_router(installtrack.router)  # R170 InstallTrack (+R169 AppLaunch): install funnel per product, kept once per event (features.installTrack OFF; tab vibeloop4)
+from . import business_appeals  # noqa: E402,F401  R169 refused businesses appeal through /appeals (features.businessAppeals OFF; vibeloop5 bg)
