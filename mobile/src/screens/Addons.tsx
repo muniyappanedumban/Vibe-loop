@@ -4,6 +4,7 @@ import { RemindButton, ShareTabs } from './LoopChat';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { CollapsibleSection } from '../components/Collapsible';
+import { QuestsCard } from '../components/QuestsCard';
 import { Fx, useMotion } from '../lib/motion';
 import { LEAVE_MS } from '../lib/motionEvent';
 // VibeLoop add-ons (batch 1). Every screen talks to /addons/* and respects the admin switches (addons.glow.* / addons.hush.*).
@@ -50,6 +51,7 @@ export function GlowExtras({ navigation }: any) {
     ...ADDON_ENTRIES.filter(e => e.module === 'glow').map(e => ({ k: e.flag, route: e.route, icon: e.icon, title: e.title, sub: e.sub })),
   ].filter(i => extra({ route: i.route, flag: i.k }));
   return <Screen><Header title={$t("app.screens.Addons.glow_extras", "Glow Extras")} sub={`${items.length} extras · little rituals that make Glow yours`} />
+    <QuestsCard />
     <ModuleLinks side="glow" navigation={navigation} />
     <VibeSyncCard navigation={navigation} />
     <Card>{items.map(i => <Row key={i.route} icon={i.icon as any} title={i.title} sub={i.sub} onPress={() => navigation.navigate(i.route)} />)}

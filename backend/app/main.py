@@ -1292,6 +1292,7 @@ from . import passkeys; app.include_router(passkeys.router)  # A11 passkey sign-
 from . import trusted_devices; app.include_router(trusted_devices.router)  # R114 port: CAT10K M027 trusted devices (checkup = Vibe Shield)
 from . import geo_india_ready; app.include_router(geo_india_ready.router)
 from . import quest_checkin; app.include_router(quest_checkin.router)
+from . import vibequest; app.include_router(vibequest.router)  # R167.11 VibeQuest missions (features.vibeQuest, OFF)
 from . import vibe_sphere; app.include_router(vibe_sphere.router)  # R167.2 VibeSphere (features.vibeSphere, OFF)  # R167.11 VibeQuest check-ins (features.vibeQuest, OFF)  # R114 port: two staff declare the place list ready (location_gate asks it)
 from . import vibe_bridge; app.include_router(vibe_bridge.router)  # R167.19 VibeBridge (features.vibeBridge, OFF)
 from . import routes_analytics; app.include_router(routes_analytics.router)  # DAU/WAU/MAU, retention, funnel

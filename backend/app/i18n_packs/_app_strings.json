@@ -6728,5 +6728,9 @@
  "app.components.TimelineSync.clip": "Clip",
  "app.components.TimelineSync.clip_marked": "Marked on the timeline. Undo takes it out.",
  "app.components.TimelineSync.clip_there": "Already marked.",
- "app.components.TimelineSync.part": "Part"
+ "app.components.TimelineSync.part": "Part",
+ "app.components.QuestsCard.title": "Missions",
+ "app.components.QuestsCard.sub": "Visit the places and check in to tick them off",
+ "app.components.QuestsCard.complete": "Done!",
+ "app.components.QuestsCard.tap_start": "Tap to start"
 }
