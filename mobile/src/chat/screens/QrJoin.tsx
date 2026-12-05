@@ -55,7 +55,7 @@ export function QrJoin({ navigation, route }: any) {
 /** Group admins: make / revoke QR codes and handle join requests. Rendered inside Group info. */
 export function GroupQrPanel({ cid }: { cid: string }) {
   const { toast, show } = useCToast(); const [codes, setCodes] = useState<any[]>([]); const [fresh, setFresh] = useState<{ link: string; kind: string } | null>(null);
-  const [reqs, setReqs] = useState<any[]>([]);
+  const [reqs, setReqs] = useState<any[]>([]); const [sure, setSure] = useState<string | null>(null);      // Reset asks once: the old code stops at once
   const QRCode = require('react-native-qrcode-svg').default;
   const load = () => { call<any[]>('GET', `/qr?targetKind=group&targetId=${cid}`).then(setCodes).catch(() => setCodes([])); call<any[]>('GET', `/conv/${cid}/requests`).then(setReqs).catch(() => setReqs([])); };
   usePulled(() => load());
@@ -69,7 +69,8 @@ export function GroupQrPanel({ cid }: { cid: string }) {
         <Text style={ct.small} selectable>{fresh.link}</Text><Text style={ct.tiny}>{$t("app.chat.screens.QrJoin.shown_once_valid_7_days", "Shown once — valid 7 days.")} {fresh.kind === 'join' ? 'Scanning adds people.' : 'Scanning sends you a request.'}</Text></View> : null}
       {codes.filter(c => c.state === 'active').map(c => <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
         <Text style={[ct.small, { flex: 1 }]}>{c.kind === 'join' ? $t("app.chat.screens.QrJoin.kind_join", "Join") : $t("app.chat.screens.QrJoin.kind_request", "Request")} {$t("app.chat.screens.QrJoin.code_used", "code · used")} {c.uses}{c.maxUses ? `/${c.maxUses}` : ''}</Text>
-        <CBtn small kind="ghost" title={$t("app.chat.screens.QrJoin.reset", "Reset")} onPress={() => call<any>('POST', `/qr/${c.id}/rotate`).then(r => { setFresh({ link: r.link, kind: c.kind }); load(); }).catch(e => show(e.message, true))} />
+        <CBtn small kind="ghost" title={sure === c.id ? $t("app.chat.screens.QrJoin.reset_sure", "Old code stops · Reset?") : $t("app.chat.screens.QrJoin.reset", "Reset")}
+          onPress={() => { if (sure !== c.id) { setSure(c.id); return; } setSure(null); call<any>('POST', `/qr/${c.id}/rotate`).then(r => { setFresh({ link: r.link, kind: c.kind }); load(); }).catch(e => show(e.message, true)); }} />
         <CBtn small kind="ghost" title={$t("app.chat.screens.QrJoin.turn_off", "Turn off")} onPress={() => call('POST', `/qr/${c.id}/revoke`).then(load).catch(e => show(e.message, true))} /></View>)}
       {reqs.length ? <Text style={[ct.h3, { marginTop: 10 }]}>{$t("app.chat.screens.QrJoin.asking_to_join", "Asking to join")}</Text> : null}
       {reqs.map(r => <View key={r.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>

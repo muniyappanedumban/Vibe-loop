@@ -6508,5 +6508,6 @@
  "app.screens.VibeControl.all": "All",
  "app.chat.screens.QrJoin.reset": "Reset",
  "app.chat.screens.QrJoin.kind_join": "Join",
- "app.chat.screens.QrJoin.kind_request": "Request"
+ "app.chat.screens.QrJoin.kind_request": "Request",
+ "app.chat.screens.QrJoin.reset_sure": "Old code stops \u00b7 Reset?"
 }
