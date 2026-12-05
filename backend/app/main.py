@@ -606,6 +606,8 @@ def put_social(s: dict, u: M.User = Depends(current_user), db: Session = Depends
     if "privacy" in s:   # the app sends its own switches only: keep what other screens set (search engines has its own checked route)
         s["privacy"] = {**((u.social or {}).get("privacy") or {}), **{k: v for k, v in (s["privacy"] or {}).items() if k != "searchEngines"}}
     if "bio" in s: u.bio = text_field(s.pop("bio"), "bio", 300)
+    from .settings_registry import check_write      # VibeControl
+    check_write(db, u, {f"social.privacy.{k}": v for k, v in (s.get("privacy") or {}).items()} | {f"social.{k}": v for k, v in s.items() if k != "privacy"})
     u.social = small_dict({**(u.social or {}), **s}, "social prefs", 200, 65_536)
     if is_private(u): u.profile = {**(u.profile or {}), "social_private": True}   # the one truth; off only in the profile route
     db.commit(); return u.social

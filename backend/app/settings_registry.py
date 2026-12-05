@@ -150,7 +150,11 @@ def server_version() -> str | None:
     """The app version from the server's own client record (feature_registry.CLIENT), never a header the route reads itself.
     Missing counts as too old: a rule with minAppVersion refuses until a trusted version is known."""
     from .feature_registry import CLIENT
-    return (CLIENT.get() or {}).get("version")
+    c = CLIENT.get()
+    if not c: return WEB      # web and admin: not an app that could be too old
+    return c.get("version")   # the app's own word (only protects people from an app that can't show the setting); missing = too old
+
+WEB = "99999"
 
 BY_STORE = {r["store"]: r for r in ROWS}
 
@@ -164,7 +168,7 @@ def check_write(db: Session, u: M.User, changes: dict) -> None:
     rules = _rules_cached(db)
     for st, new in changes.items():
         r = BY_STORE.get(st)
-        if not r: continue
+        if not r or _read(u, st) == new: continue      # only what really changes
         s = state(db, u, r, rules, server_version())
         if not s["may"]: raise HTTPException(403, f"{r['name']}: {s['why']}")
         allowed = s.get("allowed")

@@ -47,11 +47,32 @@ def test_check_write_and_effective(db_session=None):
     class D: info = {"vc_rules": {"talk.whoCanCall": {"userOverride": False, "default": "friends"}, "talk.silenceUnknown": {"minAppVersion": "9.0.0"}}}
     try: R.check_write(D(), U(), {"settings.hush.whoCanCall": "everyone"}); assert False
     except HTTPException as e: assert e.status_code == 403
-    try: R.check_write(D(), U(), {"settings.hush.silenceUnknown": True}); assert False      # no trusted version = too old
+    from app.feature_registry import CLIENT
+    t = CLIENT.set({"platform": "android", "version": None})
+    try: R.check_write(D(), U(), {"settings.hush.silenceUnknown": True}); assert False      # an app with no version = too old
     except HTTPException as e: assert e.status_code == 403
+    finally: CLIENT.reset(t)
     assert R.effective(D(), U(), "talk.whoCanCall") == "friends"
     D.info = {"vc_rules": {}}
     R.check_write(D(), U(), {"settings.hush.whoCanCall": "everyone"})
     try: R.check_write(D(), U(), {"settings.hush.whoCanCall": "martians"}); assert False
     except HTTPException as e: assert e.status_code == 400
     assert R.effective(D(), U(), "talk.whoCanCall") == "nobody"
+
+
+def test_min_app_version_uses_client_record():
+    from app import settings_registry as R
+    from app.feature_registry import CLIENT
+    from fastapi import HTTPException
+    class U: settings = {"hush": {}}; social = {}; profile = {}; handle = "x"
+    class D: info = {"vc_rules": {"talk.silenceUnknown": {"minAppVersion": "2.0.0"}}}
+    ch = {"settings.hush.silenceUnknown": True}
+    for client, ok in ((None, True), ({"platform": "android", "version": "2.1.0"}, True), ({"platform": "android", "version": "1.9.9"}, False), ({"platform": "ios", "version": None}, False)):
+        t = CLIENT.set(client)
+        try:
+            R.check_write(D(), U(), ch); assert ok
+        except HTTPException as e: assert not ok and e.status_code == 403
+        finally: CLIENT.reset(t)
+    t = CLIENT.set({"platform": "ios", "version": None})
+    try: R.check_write(D(), U(), {"settings.hush.silenceUnknown": None})      # unchanged (not set) is never refused
+    finally: CLIENT.reset(t)

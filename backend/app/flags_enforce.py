@@ -112,7 +112,7 @@ class FeatureGateMiddleware:
         if scope["type"] == "http":
             flags = flags_for(scope["method"], route_path(scope)); h = dict(scope.get("headers") or [])
             from .feature_registry import CLIENT, PLATFORMS
-            plat = h.get(b"x-platform", b"").decode("latin-1")[:10].lower(); CLIENT.set({"platform": plat} if plat in PLATFORMS else None)
+            plat = h.get(b"x-platform", b"").decode("latin-1")[:10].lower(); CLIENT.set({"platform": plat, "version": h.get(b"x-app-version", b"").decode("latin-1")[:12] or None} if plat in PLATFORMS else None)
             if flags:
                 from starlette.concurrency import run_in_threadpool
                 auth = h.get(b"authorization", b"").decode("latin-1")
