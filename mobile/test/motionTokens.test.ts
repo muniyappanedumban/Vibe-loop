@@ -16,7 +16,7 @@ test('every file that animates also checks Reduce Motion (or the admin motion sw
   for (const f of walk('src')) {
     const s = __RFS(f, 'utf8');
     if (!/Animated\.(timing|spring|loop|sequence)|LayoutAnimation\.configureNext/.test(s)) continue;
-    assert.match(s, /useReduceMotion|reduceMotion\(|useMotion\(/, `${f} animates without a Reduce Motion check`);
+    assert.match(s, /useReduceMotion|reduceMotion\(|useMotion\(|useStillFor\(/, `${f} animates without a Reduce Motion check`);
   }
 });
 test('ONE motion scale matches the web table: fast 120-140, base 220-260, enter 320-420; one standard curve', () => {

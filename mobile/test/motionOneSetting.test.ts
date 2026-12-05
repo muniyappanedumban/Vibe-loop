@@ -10,7 +10,7 @@ test('a person\'s choice stops them, for that side only; so do the admin\'s redu
 test('every file that animates asks a shared switch', () => {
   const root = new URL('../src/', import.meta.url); const bad: string[] = [];
   for (const f of readdirSync(root, { recursive: true }) as string[]) if (f.endsWith('.tsx')) { const s = readFileSync(new URL(f, root), 'utf8');
-    if (/Animated\.(timing|spring|loop)\(/.test(s) && !/useReduceMotion\(|useMotion\(|reduceMotion\(/.test(s)) bad.push(f); }
+    if (/Animated\.(timing|spring|loop)\(/.test(s) && !/useReduceMotion\(|useMotion\(|useStillFor\(|reduceMotion\(/.test(s)) bad.push(f); }
   assert.deepEqual(bad, []);
   assert.match(readFileSync(new URL('lib/motion.tsx', root), 'utf8'), /return useConfig\(s => allStill\(s\.cfg, side, picks, phone\)\)/);
 });
