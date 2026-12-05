@@ -24,9 +24,11 @@ export function registryDefaults(reg: RegRow[] | null | undefined): Record<strin
   return Object.fromEntries((reg ?? []).filter(r => isPlainKey(r.key)).map(r => [r.key, r.default === true]));
 }
 
-import { DEAD_FEATURES } from './deadSwitches';
+import { DEAD_FEATURES, PLANNED_SWITCHES } from './deadSwitches';
 /** R114 / Question 61: features no code reads (kept true by backend/tests/test_dead_switches.py). Shown NOT CONNECTED and can't be switched. */
-export const DEAD: ReadonlySet<string> = new Set(DEAD_FEATURES);
+export const DEAD: ReadonlySet<string> = new Set([...DEAD_FEATURES, ...Object.keys(PLANNED_SWITCHES)]);
+/** Why a NOT CONNECTED switch is there: what it is for and which lane connects it (L1792). */
+export const deadNote = (k: string): string => PLANNED_SWITCHES[k] ? `NOT CONNECTED yet: ${PLANNED_SWITCHES[k]}.` : DEAD_NOTE;
 export const DEAD_NOTE = 'NOT CONNECTED: nothing in the server, app or web reads this switch, so changing it would do nothing.';
 
 /** The Games filter: `games`, `game_chess`, `gameRewards`, `brandGames`; not a word that only starts the same way (`gamerTag`). */
