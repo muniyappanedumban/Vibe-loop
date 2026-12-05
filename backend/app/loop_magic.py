@@ -32,6 +32,7 @@ def set_loop(pid: str, b: LoopIn, u: M.User = Depends(current_user), db: Session
     from .realtime import feature
     if not feature(db, u, "loopMagic"): raise HTTPException(404, "Not available")
     p = _mine(db, pid, u)
+    if (p.edit or {}).get("captions"): raise HTTPException(400, "Loop Magic is for videos without captions: their times would move. Remove the captions first")   # the loop starts f s in
     from .video_fx import set_effect
     if not set_effect(db, p, u, "loopMagic", {"fade": b.fade}): raise HTTPException(503, "Video rendering is turned off")
     db.commit(); return {"loopMagic": p.edit["loopMagic"], "render": "queued"}
