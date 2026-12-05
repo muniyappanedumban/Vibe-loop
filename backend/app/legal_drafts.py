@@ -165,17 +165,40 @@ We may update these terms. If changes are important, we'll tell you in the app o
 
 [Name, email, postal address.]"""
 
+REFUND_EMPTY = "[DRAFT: the refund and cancellation policy has not been written yet. Admin > Company & legal details > Refund policy.]"
 DRAFTS = {
     "privacy": ("Privacy policy", "What VibeLoop collects, why, and your choices. " + MARK, PRIVACY),
     "terms": ("Terms of service", "The agreement for using VibeLoop. " + MARK, TERMS),
+    "refund-policy": ("Refund and cancellation policy", "When and how payments are refunded or cancelled. " + MARK, "{refund}"),
 }
+
+
+def render(body: str, c: dict, name_set: bool) -> str:
+    """vl5tab: fill the [brackets] from the company record (legal_settings.company). An empty field keeps its visible
+    placeholder, so nobody publishes a blank without seeing it."""
+    g = c["grievanceOfficer"]; name = c["registeredBusinessName"] if name_set else ""
+    if name: body = body.replace("[registered business name]", name).replace("[Registered business name]", name)
+    if g["name"] and g["email"] and g["postalAddress"]:
+        who = f"{g['name']}, {g['email']}, {g['postalAddress']}"
+        body = body.replace("[name, email, postal address]", who).replace("[Name, email, postal address.]", who + ".")
+    body = body.replace("within 24 hours and resolve it within [7] days", f"within {c['complaintAckHours']} hours and resolve it within {c['complaintResolveDays']} days")
+    body = body.replace("Other complaints are resolved within [7] days", f"Other complaints are resolved within {c['complaintResolveDays']} days")
+    if c["courtCity"]: body = body.replace("the courts at Dharmapuri, Tamil Nadu", f"the courts at {c['courtCity']}")
+    return body.replace("{refund}", c["refundPolicyText"] or REFUND_EMPTY)
+
+
+def rendered(db: Session) -> dict[str, tuple[str, str, str]]:
+    from .legal_settings import company
+    raw = db.get(M.KV, ("legal", "settings")); name_set = bool(raw and (raw.value or {}).get("businessName"))
+    c = company(db)
+    return {k: (t, s, render(b, c, name_set)) for k, (t, s, b) in DRAFTS.items()}
 
 
 def make(db: Session, by: str) -> list[str]:
     """The drafts that don't exist yet, unpublished. Returns the slugs made."""
     from .routes_pages import save_version
     made = []
-    for slug, (title, summary, body) in DRAFTS.items():
+    for slug, (title, summary, body) in rendered(db).items():
         if db.get(M.Page, slug): continue
         p = M.Page(slug=slug, module="both", kind="page", title=title, summary=summary[:400], body=body, published=False, version=1, updated_by=by)
         db.add(p); db.flush(); save_version(db, p, by, "draft for the lawyer"); made.append(slug)
@@ -185,5 +208,13 @@ def make(db: Session, by: str) -> list[str]:
 @router.post("/admin/legal/drafts")
 def post_drafts(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     made = make(db, a.handle)
-    audit(db, a.handle, "legal.drafts", f"made {', '.join(made) or 'nothing (both exist)'}"); db.commit()
+    audit(db, a.handle, "legal.drafts", f"made {', '.join(made) or 'nothing (all exist)'}"); db.commit()
     return {"made": made, "published": False}
+
+
+@router.get("/admin/legal/drafts/{slug}")
+def get_draft(slug: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """The draft as it would be made now, with the company details filled in (empty ones keep their [brackets])."""
+    d = rendered(db).get(slug)
+    if not d: from fastapi import HTTPException; raise HTTPException(404, "No such draft")
+    return {"slug": slug, "title": d[0], "summary": d[1], "body": d[2]}

@@ -1,4 +1,4 @@
-import { useBusinessName } from '../lib/businessName';
+import { useBusinessName, useCompany } from '../lib/businessName';
 import { FeaturePrivacy } from '../components/FeaturePrivacy';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -24,22 +24,23 @@ function LegalShell({ title, crumb, intro, updated = LEGAL_UPDATED, children }: 
 }
 
 function GrievanceBlock() {
-  const COMPANY_LEGAL = useBusinessName();
+  const COMPANY_LEGAL = useBusinessName(); const co = useCompany(); const email = co.officerEmail || co.supportEmail;
   return (
     <address style={{ fontStyle: 'normal' }}>
-      <strong>Grievance Officer:</strong> {GRIEVANCE.name}, {GRIEVANCE.title}<br />
+      <strong>Grievance Officer:</strong> {co.officerName || `${GRIEVANCE.name}, ${GRIEVANCE.title}`}<br />
       {COMPANY_LEGAL}<br />
-      Email: <a href={`mailto:${COMPANY.email}?subject=${encodeURIComponent('Grievance — VibeLoop')}`}>{COMPANY.email}</a> (subject line "Grievance — VibeLoop")<br />
-      We acknowledge complaints within 24 hours and resolve them within 15 days of receipt.
+      {co.postalAddress ? <>{co.postalAddress}<br /></> : null}
+      Email: <a href={`mailto:${email}?subject=${encodeURIComponent('Grievance — VibeLoop')}`}>{email}</a> (subject line "Grievance — VibeLoop")<br />
+      We acknowledge complaints within {co.ackHours} hours and resolve them within {co.resolveDays} days of receipt.
     </address>
   );
 }
 
 function ContactBlock() {
-  const COMPANY_LEGAL = useBusinessName();
+  const COMPANY_LEGAL = useBusinessName(); const { supportEmail } = useCompany();
   return (
     <address style={{ fontStyle: 'normal' }}>
-      {COMPANY_LEGAL}<br />
+      Email: <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
       Email: <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>
     </address>
   );

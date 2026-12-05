@@ -74,6 +74,7 @@ import { GrievanceDesk } from './pages/GrievanceDesk';
 import { PayoutRail, PayoutSend } from './pages/PayoutSend';
 import { IdeaBoard } from './pages/IdeaBoard';
 import { LegalDesk } from './pages/LegalDesk';
+import { CompanyLegal } from './pages/CompanyLegal';
 import { ReconDaily } from './pages/ReconDaily';
 import { AddonDesk } from './pages/AddonDesk';
 import { DisputesPage } from './pages/Disputes';
@@ -156,6 +157,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['addondesk', 'Add-ons desk'],
   ['ideas', 'Ideas'],
   ['legaldesk', 'Business name & documents'],
+  ['companylegal', 'Company & legal details'],
   ['revenue', 'Revenue Pulse'],
   ['analytics', 'Pulse Analytics'],
   ['bi', 'Business Intel'],
@@ -338,6 +340,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   addondesk: 'moderation.read',
   ideas: 'support.read',
   legaldesk: 'privacy.read',
+  companylegal: 'config.read',
   revenue: 'finance.read',
   announcements: 'content.read',
   promocentre: 'marketing.read',
@@ -2976,6 +2979,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   addondesk: AddonDesk,
   ideas: IdeaBoard,
   legaldesk: LegalDesk,
+  companylegal: CompanyLegal,
   features: Features,
   feedsearch: FeedSearch,
   finance: FinancePage,
