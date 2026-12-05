@@ -21,6 +21,7 @@ test('OFF draws today\'s icon; ON draws published art; missing art or icon falls
 
 test('moji rows draw the VibeMoji unless staff hid it, then the icon or text', () => {
   const marks = { VL_X_A: { id: 'VL_X_A', category: 'x', name: 'A', icon: 'heart', moji: 7, motion: 'glow.like' } };
-  assert.deepEqual(resolveMark(marks, 'VL_X_A', null, { on: false }), { kind: 'moji', moji: 7, alt: 'A', motion: 'glow.like' });
-  assert.equal(resolveMark(marks, 'VL_X_A', null, { on: false, hiddenMoji: [7] }).kind, 'icon');
+  assert.equal(resolveMark(marks, 'VL_X_A', null, { on: false }).kind, 'icon');      // OFF: today's icon
+  assert.deepEqual(resolveMark(marks, 'VL_X_A', null, { on: true }), { kind: 'moji', moji: 7, alt: 'A', motion: 'glow.like' });
+  assert.equal(resolveMark(marks, 'VL_X_A', null, { on: true, hiddenMoji: [7] }).kind, 'icon');
 });

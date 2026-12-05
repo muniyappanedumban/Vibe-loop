@@ -16,7 +16,8 @@ export function resolveMark(marks: Record<string, MarkRow>, id: string, art: Rec
     if (uri) return { kind: 'art', uri, alt: a.alt || alt, motion: row?.motion };
   }
   const hidden = Array.isArray(opts.hiddenMoji) && typeof row?.moji === 'number' && opts.hiddenMoji.includes(row.moji);
-  if (typeof row?.moji === 'number' && !hidden) return { kind: 'moji', moji: row.moji, alt, motion: row.motion };
+  /* OFF draws exactly today's icon or text; VibeMoji only while VibeMarks is on */
+  if (opts.on && typeof row?.moji === 'number' && !hidden) return { kind: 'moji', moji: row.moji, alt, motion: row.motion };
   if (row?.icon) return { kind: 'icon', icon: row.icon, alt, motion: row.motion };
   return { kind: 'text', alt };
 }

@@ -4,6 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { Image, Text } from 'react-native';
 import { useConfig } from '../lib/config';
+import { showUrl } from '../lib/showUrl';
 import { indexMarks, resolveMark, type MarkArt, type MarkRow } from '../lib/vibemarks';
 import LIB from '../lib/vibemarks.json';
 const MARKS = indexMarks(LIB as MarkRow[]);
@@ -32,8 +33,7 @@ export function Mark({ id, size = 22, color = C.ink, state }: { id: string; size
   const on = useConfig(s => (s.cfg.features as any)?.vibeMarks === true); const a = useMarkArt(on);
   const hiddenMoji = useHiddenMoji(); const m = resolveMark(MARKS, id, a, { on, dark: isDark(), state, hiddenMoji });
   if (m.kind === 'art') {
-    const { mediaUri } = require('../screens/Studio');
-    return <Image source={{ uri: mediaUri(m.uri) }} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel={m.alt} accessible />;
+    return <Image source={{ uri: showUrl(m.uri) ?? undefined }} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel={m.alt} accessible />;
   }
   if (m.kind === 'moji') return <VibeMoji id={m.moji} size={size} />;
   if (m.kind === 'icon') return <Icon name={m.icon as IconName} size={size} color={color} />;
