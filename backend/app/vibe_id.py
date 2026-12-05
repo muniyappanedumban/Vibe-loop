@@ -41,7 +41,9 @@ def card(db: Session, t: M.User, viewer: M.User) -> dict:
     from .interests import chosen_names
     from .serial import author_json
     from .short_id import shown
+    from .leaving import gone_for
     from .v2common import are_friends
+    if gone_for(viewer, t): raise HTTPException(404, "Not found")      # leaving, erased or suspended: no card (never hidden from oneself)
     own = t.id == viewer.id; show = show_of(db, t.id); friend = own or are_friends(db, viewer.id, t.id)
     ok = {k: own or show[k] == "everyone" or (show[k] == "friends" and friend) for k in PARTS}
     return {**author_json(t), "shortId": shown(t) if ok["shortId"] else None, "interests": sorted(chosen_names(db, t, "glow")) if ok["interests"] else [],
@@ -107,4 +109,6 @@ def verify(code: str, u: M.User = Depends(current_user), db: Session = Depends(g
     v = r.value if r and isinstance(r.value, dict) else {}
     if not v or int(v.get("until") or 0) <= M.now_ms(): raise HTTPException(404, "This code has ended")
     t = _reachable(db, u, v["owner"])
+    from .leaving import gone_for
+    if gone_for(u, t): raise HTTPException(404, "This code has ended")
     return {"handle": t.handle, "seals": _seals(db, t) if show_of(db, t.id)["seals"] != "nobody" else [], "until": v["until"]}

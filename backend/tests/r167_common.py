@@ -21,3 +21,9 @@ def teen(uid):
 
 def kv(ns):
     with SessionLocal() as db: return [(r.key, r.value) for r in db.query(M.KV).filter(M.KV.ns == ns)]
+
+
+def leaving(uid):
+    """Their deletion is running (leaving.py lists them on flush)."""
+    with SessionLocal() as db:
+        x = db.get(M.User, uid); x.settings = {**(x.settings or {}), "deleteAt": 2**45}; db.commit()

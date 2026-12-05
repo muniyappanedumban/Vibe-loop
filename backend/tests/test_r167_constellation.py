@@ -84,3 +84,9 @@ def test_round_robin_and_may_is_bounded(client, admin, dated, monkeypatch):
         return real(db, u, key, *a, **k)
     monkeypatch.setattr(F, "may", counted); monkeypatch.setattr(V, "MAX_PEOPLE", 1)
     assert client.get("/constellation", headers=one).status_code == 200 and len(calls) <= 2
+
+
+def test_someone_leaving_is_not_a_star(client, admin, dated):
+    from tests.r167_common import leaving
+    one, *_ = _setup(client, admin); assert "u2" in _people(client, one)
+    leaving("u2"); assert "u2" not in _people(client, one)

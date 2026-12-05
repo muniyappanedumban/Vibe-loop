@@ -55,7 +55,10 @@ def chain(eid: str, u: M.User = Depends(current_user), db: Session = Depends(get
         if p is None or p.id in seen or not _shown(db, u, p.by): break
         seen.add(p.id); up.append(p); cur = p.id
     kids = [db.get(M.Echo, k.split(":")[1]) for k in db.scalars(select(M.KV.key).where(M.KV.ns == NS, M.KV.key.startswith(f"{e.id}:", autoescape=True)).limit(100))]
-    ok = lambda x: x is not None and _shown(db, u, x.by)      # leaving.blocked_between: also suspended, erased or leaving
+    from .leaving import Leaving
+    lv = Leaving(db, u.id).load([x.by for x in [e, *up, *kids] if x is not None])      # who is leaving, asked once about the people in hand
+    if e.by in lv: raise HTTPException(404, "Echo not found")
+    ok = lambda x: x is not None and x.by not in lv and _shown(db, u, x.by)      # _shown: blocks, and leaving.blocked_between's suspended or erased
     return {"echo": _echo_json(db, e, u), "answers": [_echo_json(db, p, u) for p in reversed(up) if ok(p)],
             "replies": [_echo_json(db, k, u) for k in sorted((k for k in kids if ok(k)), key=lambda k: k.at)]}
 

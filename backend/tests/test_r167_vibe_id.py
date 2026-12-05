@@ -82,3 +82,11 @@ def test_erased_and_exported(client, admin, dated):
         got, _ = X.export(db, "u2"); assert got["vibeid"][0]["show"]["interests"] == "nobody" and "vibeid_link" not in got
         E.run(db, "u2"); db.commit()
         assert db.query(M.KV).filter(M.KV.ns.in_(["vibeid", "vibeid_link", "vibeid_link_of"])).count() == 0
+
+
+def test_someone_leaving_has_no_card_and_no_verify(client, admin, dated):
+    from tests.r167_common import leaving
+    on(client, admin); two = u(client, "u2"); code = client.post("/me/vibe-id/link", headers=two).json()["code"]
+    leaving("u2")
+    assert client.get("/vibe-id/u2", headers=u(client, "u1")).status_code == 404
+    assert client.get(f"/vibe-id/verify/{code}", headers=u(client, "u1")).status_code == 404
