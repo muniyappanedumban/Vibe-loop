@@ -32,7 +32,7 @@ def on(db: Session) -> bool:
 
 def settings_of(db: Session, adv_id: str) -> dict:
     r = db.get(M.KV, (NS, adv_id)); v = (r.value if r else None) or {}
-    return {k: v.get(k, True) is not False for k in KEYS}
+    return {k: v.get(k, True) is not False for k in KEYS}      # "owner" is not a setting
 
 def allows(db: Session, adv_id: str, key: str) -> bool:
     """For the other modules: False only when the admin feature is on and this business turned the part off."""
@@ -56,7 +56,7 @@ def put_settings(b: dict, u: M.User = Depends(current_user), db: Session = Depen
     from .kvutil import kv_lock
     a = _mine(db, u)
     if not isinstance(b, dict) or not b or any(k not in KEYS or not isinstance(v, bool) for k, v in b.items()): raise HTTPException(400, f"Settings are true/false for: {', '.join(KEYS)}")
-    r = kv_lock(db, NS, a.id); before = settings_of(db, a.id); r.value = {**(r.value or {}), **b}
+    r = kv_lock(db, NS, a.id); before = settings_of(db, a.id); r.value = {**(r.value or {}), **b, "owner": a.owner_id}      # owner: erasure and export find it
     audit(db, u.handle, "glow_business.settings", ", ".join(f"{k} {before[k]}->{v}" for k, v in b.items() if before[k] != v)[:300]); db.commit()
     return get_settings(u, db)
 
@@ -92,5 +92,5 @@ def set_community(b: CommunityIn, u: M.User = Depends(current_user), db: Session
         t = db.get(M.Town, b.townId)
         if not t or t.owner_id != a.owner_id: raise HTTPException(404, "Only a Town the business owner runs can be its community")
         if t.suspended or not t.open: raise HTTPException(409, "Only an open Town can be shown on the business page")
-    kv_put(db, NS + "_comm", a.id, {"town": b.townId}); audit(db, u.handle, "glow_business.community", f"{a.id} {b.townId or '-'}"); db.commit()
+    kv_put(db, NS + "_comm", a.id, {"town": b.townId, "owner": a.owner_id}); audit(db, u.handle, "glow_business.community", f"{a.id} {b.townId or '-'}"); db.commit()
     return {"community": community_of(db, a, u)}
