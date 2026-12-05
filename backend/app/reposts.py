@@ -39,8 +39,9 @@ def showable(db: Session, p: M.Post | None, viewer: M.User) -> bool:
     from .leaving import blocked_between, gone_for
     from .routes_feed import can_see
     if not p or p.hidden or p.publish_at or p.audience != "public" or not allowed(db, p): return False
+    from .adult import is_minor
     a = db.get(M.User, p.author_id)
-    if not a or gone_for(viewer, a) or is_private(a): return False
+    if not a or gone_for(viewer, a) or is_private(a) or is_minor(a): return False      # never a minor's Drop
     if a.id != viewer.id and blocked_between(db, viewer.id, a.id): return False
     return can_see(db, p, viewer)
 
@@ -60,7 +61,9 @@ def get_default(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 
 @router.put("/me/reposts-default")
 def put_default(allow: bool = Body(..., embed=True), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); u.settings = {**(u.settings or {}), "repostsDefault": bool(allow)}; db.commit(); return {"allow": bool(allow)}
+    _on(db, u)
+    from .private_account import fresh_settings
+    u = fresh_settings(db, u); u.settings = {**(u.settings or {}), "repostsDefault": bool(allow)}; db.commit(); return {"allow": bool(allow)}
 
 
 class RepostIn(BaseModel): text: str = Field(default="", max_length=2200)

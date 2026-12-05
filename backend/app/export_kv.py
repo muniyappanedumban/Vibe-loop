@@ -29,6 +29,7 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
+    "ordervar": (["{u}:*"], some("product", "name", "hex", "at")),   # R72 the colour they chose
     "phototag": (["*:{u}"], some("status", "x", "y", "at")),   # R72 photo tags of them, without who tagged
     "read_hours": (["{u}"], some("h")),
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
@@ -47,6 +48,7 @@ GIVEN = {
 }
 # Not given, and why.
 LEFT = {
+    "R72: a marker that a notice was sent; the seller's product colours (in the store listing already)": "phototold prodvar",
     "codes, proofs and locks: giving them would weaken the account": "pwreset totpUsed email_change email_own late_proof recovered recovery_cooldown signup_from trust_subject short_id_reissue phone_key phone_ticket e2eesign e2eevouch e2eeroot",
     "in the download already, from elsewhere": "guardian worth_post worth_review phone_also phone_also_of biz_handle",
     "what others wrote or shared, or work between two people": "notes_in planner_in col_shared cheer leadinv org_invite gmatchq gmatched sa_raise sa_told",

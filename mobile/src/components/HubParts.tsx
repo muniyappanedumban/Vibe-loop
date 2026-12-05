@@ -63,10 +63,10 @@ const s = StyleSheet.create({
 
 /** productVariants: the product's colour versions as swatches; picking one shows its picture when the seller added one. Looks only:
  *  the price, the file and the order are the product's own (see backend product_variants.py). */
-export function ProductSwatches({ id, mine }: { id: string; mine?: boolean }) {
+export function ProductSwatches({ id, mine, onPick }: { id: string; mine?: boolean; /** the chosen colour, sent with the order (the server sets its price) */ onPick?: (v: { id: string; name: string; price?: number | null; stock?: number | null } | null) => void }) {
   const [name, setName] = useState(''); const [hex, setHex] = useState('#'); const [err, setErr] = useState<string | null>(null);
-  const on = useSwitch('productVariants'); const [vs, setVs] = useState<{ id: string; name: string; hex: string; previewUrl?: string | null }[]>([]); const [pick, setPick] = useState<string | null>(null);
-  useEffect(() => { setVs([]); setPick(null); if (on && id) call<any>('GET', `/store/products/${id}/variants`).then(r => setVs(r.variants ?? [])).catch(() => setVs([])); }, [on, id]);
+  const on = useSwitch('productVariants'); const [vs, setVs] = useState<{ id: string; name: string; hex: string; previewUrl?: string | null; price?: number | null; stock?: number | null }[]>([]); const [pick, setPick] = useState<string | null>(null);
+  useEffect(() => { setVs([]); setPick(null); onPick?.(null); if (on && id) call<any>('GET', `/store/products/${id}/variants`).then(r => setVs(r.variants ?? [])).catch(() => setVs([])); }, [on, id]);
   if (!on || (!vs.length && !mine)) return null;
   const cur = vs.find(v => v.id === pick);
   const save = (next: typeof vs) => call<any>('PUT', `/store/products/${id}/variants`, { variants: next.map(v => ({ id: v.id, name: v.name, hex: v.hex, previewUrl: v.previewUrl ?? null })) }).then(r => { setVs(r.variants); setErr(null); }).catch((e: any) => setErr(e?.message ?? 'Not saved'));
@@ -80,9 +80,9 @@ export function ProductSwatches({ id, mine }: { id: string; mine?: boolean }) {
     {err ? <Text accessibilityRole="alert" style={{ color: C.danger, fontSize: 12 }}>{err}</Text> : null}
   </View> : null;
   return <View style={{ marginTop: 10 }}>
-    <Text style={{ fontSize: 12, fontWeight: '700', color: C.inkSoft }}>{cur ? cur.name : $t("app.components.HubParts.colours", "Colours")}</Text>
+    <Text style={{ fontSize: 12, fontWeight: '700', color: C.inkSoft }}>{cur ? `${cur.name}${cur.stock === 0 ? ' · ' + $t("app.components.HubParts.sold_out", "sold out") : ''}` : $t("app.components.HubParts.colours", "Colours")}</Text>
     <View style={{ flexDirection: 'row', gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
-      {vs.map(v => <Pressable key={v.id} onPress={() => setPick(v.id)} accessibilityRole="radio" accessibilityState={{ selected: pick === v.id }} accessibilityLabel={v.name} hitSlop={4}>
+      {vs.map(v => <Pressable key={v.id} onPress={() => { setPick(v.id); onPick?.(v); }} accessibilityRole="radio" accessibilityState={{ selected: pick === v.id }} accessibilityLabel={v.name} hitSlop={4}>
         {pick === v.id ? <Mo motionKey="glow.r72_kiosk_shop_paid_files_variant_swatch_ring" now trigger={pick} key={pick}><View style={[s.ring, { borderColor: C.ink }]}><View style={[s.swatch, { backgroundColor: v.hex }]} /></View></Mo>
           : <View style={[s.ring, { borderColor: 'transparent' }]}><View style={[s.swatch, { backgroundColor: v.hex }]} /></View>}
       </Pressable>)}

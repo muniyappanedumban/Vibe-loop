@@ -122,3 +122,79 @@ def test_my_followers_count(client, riya):
         from sqlalchemy import func, select
         n = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == "usr_riya"))
     assert client.get("/me/followers-count", headers=riya).json() == {"followers": n}
+
+
+def _teen(uid, on=True):
+    with SessionLocal() as db:
+        u = db.get(M.User, uid); u.profile = {**(u.profile or {}), "teen": on, "birthDate": "2012-01-01" if on else "1995-01-01"}; db.commit()
+
+
+def test_tags_refuse_minors_declined_stays_and_one_notice(client, riya, on):
+    on("photoTags"); pid = _photo(client, riya, "minors"); zoya = login(client, U4)
+    from app.v2common import are_friends
+    with SessionLocal() as db: stranger = next(i for i in ("u5", "u6", "u3", "u2", "u1") if db.get(M.User, i) and not are_friends(db, "usr_riya", i))
+    _teen(stranger)
+    try: assert client.post(f"/posts/{pid}/tags", headers=riya, json={"userId": stranger, "x": 0.5, "y": 0.5}).status_code == 400   # an adult and a teen who aren't friends
+    finally: _teen(stranger, False)
+    tag = lambda: client.post(f"/posts/{pid}/tags", headers=riya, json={"userId": "u4", "x": 0.5, "y": 0.5}).status_code  # noqa: E731
+    with SessionLocal() as db: before = db.query(M.Notice).filter(M.Notice.user_id == "u4").count()
+    assert tag() == 200 and client.delete(f"/posts/{pid}/tags/u4", headers=riya).status_code == 200 and tag() == 200   # the author's own take-back and again
+    with SessionLocal() as db: assert db.query(M.Notice).filter(M.Notice.user_id == "u4").count() == before + 1   # one notice per Drop and person
+    assert client.delete(f"/posts/{pid}/tags/u4", headers=zoya).status_code == 200                  # they decline: a marker stays
+    assert tag() == 400 and client.get(f"/posts/{pid}/tags", headers=riya).json()["items"] == []    # never shown, no tagging again
+    assert client.delete(f"/posts/{pid}/tags/u4", headers=riya).status_code == 404                  # only they clear it
+    assert client.delete(f"/posts/{pid}/tags/u4", headers=zoya).status_code == 200 and tag() == 200
+    assert client.delete(f"/posts/{pid}", headers=riya).status_code == 200
+    with SessionLocal() as db: assert not db.query(M.KV).filter(M.KV.ns.in_(["phototag", "phototold"]), M.KV.key.startswith(pid + ":")).count()   # gone with the Drop
+
+
+def test_no_reposts_of_a_minors_drop_and_default_is_settings_safe(client, riya, on):
+    on("reposts"); pid = _photo(client, riya, "teen drop"); zoya = login(client, U4)
+    client.put(f"/posts/{pid}/reposts", headers=riya, json={"allow": True})
+    _teen("usr_riya")
+    try: assert client.post(f"/posts/{pid}/repost", headers=zoya, json={}).status_code == 403
+    finally: _teen("usr_riya", False)
+    assert client.put("/me/reposts-default", headers=riya, json={"allow": True}).json() == {"allow": True}
+    from app.user_json import OWN_ROUTE, SHAPES
+    assert "repostsDefault" in OWN_ROUTE["settings"] and SHAPES["settings"].clean({"repostsDefault": "yes"}).get("repostsDefault") in (None, False)
+    client.put("/me/reposts-default", headers=riya, json={"allow": False})
+
+
+def test_product_colours_erased_with_the_seller():
+    from app import erase_extra as E, export_kv as X
+    assert E.BY_OWNER.get("prodvar") == "owner" and "ordervar" in E.BY_PERSON and "ordervar" in X.GIVEN
+
+
+def test_colour_price_stock_and_file_at_checkout(client, riya, admin, on, monkeypatch):
+    """The colour's own price is charged (the app's is never read), a sold-out colour is refused, the paid colour's file opens, the choice is kept."""
+    from app.providers import razorpay
+    from app.routes_money import mark_paid
+    monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/x"})   # test path: no live call
+    client.put("/admin/money/settings", headers=admin, json={"money": True, "store": True})
+    client.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
+    def f(owner="usr_riya"):
+        with SessionLocal() as db: mid = M.nid("f").replace("_", ""); db.add(M.MediaFile(id=mid, owner_id=owner, mime="application/zip", size=10, kind="file")); db.commit()
+        return f"/media/{mid}.zip"
+    pid = client.post("/store/products", json={"title": "Wall pack", "price": 9900, "mediaUrl": f(), "rightsDeclared": True}, headers=riya).json()["id"]
+    buyer = login(client, U4)
+    sea_file = f()
+    on("productVariants")
+    vs = client.put(f"/store/products/{pid}/variants", headers=riya, json={"variants": [{"name": "Sea", "hex": "#2F80ED", "price": 14900, "stock": 1, "fileUrl": sea_file}, {"name": "Mango", "hex": "#FFC23D"}]}).json()["variants"]
+    sea, mango = vs[0]["id"], vs[1]["id"]
+    seen = client.get(f"/store/products/{pid}/variants", headers=buyer).json()["variants"]
+    assert "fileUrl" not in seen[0] and seen[0]["hasFile"] is True                                   # the file stays the seller's
+    assert client.post("/store/orders", headers=buyer, json={"productId": pid, "variantId": "nope"}).status_code == 404
+    o = client.post("/store/orders", headers=buyer, json={"productId": pid, "variantId": sea, "amount": 1}).json()
+    with SessionLocal() as db:
+        assert db.get(M.Order, o["orderId"]).amount == 14900                                         # the colour's price, from the server
+        assert db.get(M.KV, ("ordervar", f"u4:{o['orderId']}")).value["variant"] == sea
+        mark_paid(db, o["orderId"], "razorpay"); db.commit()
+        assert next(v for v in db.get(M.KV, ("prodvar", pid)).value["variants"] if v["id"] == sea)["stock"] == 0
+    link = client.get(f"/store/products/{pid}/access", headers=buyer).json()["url"]
+    assert sea_file.split("/")[-1].split(".")[0] in link                                            # the Sea file
+    other = login(client, "admin@vibeloop.app")
+    assert client.post("/store/orders", headers=other, json={"productId": pid, "variantId": sea}).status_code == 409   # Sea is sold out
+    o2 = client.post("/store/orders", headers=other, json={"productId": pid, "variantId": mango}).json()
+    with SessionLocal() as db: assert db.get(M.Order, o2["orderId"]).amount == 9900                 # no own price: the product's
+    on("productVariants", False)
+    assert client.post("/store/orders", headers=other, json={"productId": pid, "variantId": mango}).status_code == 400   # OFF: colours are refused

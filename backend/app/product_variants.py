@@ -2,9 +2,12 @@
 
   GET /store/products/{pid}/variants                  [{id, name, hex, previewUrl}]; empty for every product made before (unchanged)
   PUT /store/products/{pid}/variants {variants: [...]} the seller sets up to 12 (name, #rrggbb, an optional preview picture of theirs)
-Stored in KV ns "prodvar" (key = the product id; no migration, the Product table has no JSON field). They only show what the versions
-look like: no price difference and no separate file or stock per version, and the chosen colour is not part of the order. Those touch
-payment and delivery (verified on the server, physical goods have no delivery flow yet), so they are the owner's decision, not built here."""
+Stored in KV ns "prodvar" (key = the product id; no migration, the Product table has no JSON field).
+Each colour may carry its own price (minor units), stock and file (the seller's own upload); a value it doesn't have is the
+product's own. At checkout (POST /store/orders {variantId}) the server takes the colour's price from here, never from the app,
+and refuses a colour that is sold out. The chosen colour is kept in KV ns "ordervar", key "<buyer>:<order id or claim-<product>>"
+(erased with the buyer, in their download); the paid or claimed colour's file is what /store/products/{pid}/access opens.
+Products without colours, and every product while the switch is OFF, work exactly as before."""
 import secrets
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -27,6 +30,7 @@ def _on(db: Session, u: M.User):
 class VariantIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,20}$"); name: str = Field(min_length=1, max_length=30)
     hex: str = Field(pattern=r"^#[0-9a-fA-F]{6}$"); previewUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$")
+    price: int | None = Field(default=None, ge=0, le=10_000_000); stock: int | None = Field(default=None, ge=0); fileUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$")
 class VariantsIn(BaseModel): variants: list[VariantIn] = Field(max_length=12)
 
 
@@ -35,7 +39,8 @@ def get_variants(pid: str, u: M.User = Depends(current_user), db: Session = Depe
     _on(db, u)
     p = db.get(M.Product, pid[:40])
     if not p or (not p.active and p.creator_id != u.id): raise HTTPException(404, "Product not found")
-    r = db.get(M.KV, (NS, p.id)); return {"variants": list((r.value or {}).get("variants") or []) if r else []}
+    mine = p.creator_id == u.id
+    return {"variants": [v if mine else {k: x for k, x in v.items() if k != "fileUrl"} | {"hasFile": bool(v.get("fileUrl"))} for v in variants_of(db, p.id)]}
 
 
 @router.put("/store/products/{pid}/variants")
@@ -44,13 +49,64 @@ def put_variants(pid: str, b: VariantsIn, u: M.User = Depends(current_user), db:
     p = db.get(M.Product, pid[:40])
     if not p or p.creator_id != u.id: raise HTTPException(404, "Product not found")
     for v in b.variants:
-        if v.previewUrl:
-            mf = db.get(M.MediaFile, v.previewUrl.split("/")[-1].split(".")[0])
-            if not mf or mf.owner_id != u.id: raise HTTPException(400, "Use a picture you uploaded")
-    out = [{"id": v.id or secrets.token_hex(4), "name": v.name.strip(), "hex": v.hex.upper(), "previewUrl": v.previewUrl} for v in b.variants]
+        for url in (v.previewUrl, v.fileUrl):
+            if not url: continue
+            mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
+            if not mf or mf.owner_id != u.id: raise HTTPException(400, "Use a file you uploaded")
+    out = [{"id": v.id or secrets.token_hex(4), "name": v.name.strip(), "hex": v.hex.upper(), "previewUrl": v.previewUrl, "price": v.price, "stock": v.stock, "fileUrl": v.fileUrl} for v in b.variants]
     r = db.get(M.KV, (NS, p.id))
     if not out:
         if r: db.delete(r)
-    elif r: r.value = {"variants": out}
-    else: db.add(M.KV(ns=NS, key=p.id, value={"variants": out}))
+    elif r: r.value = {"owner": u.id, "variants": out}
+    else: db.add(M.KV(ns=NS, key=p.id, value={"owner": u.id, "variants": out}))      # owner: erased with the seller (erase_extra.BY_OWNER)
     db.commit(); return {"variants": out}
+
+
+# ---------- checkout, payment and the file (called by routes_store / routes_money) ----------
+ORDER_NS = "ordervar"
+
+def on(db: Session, u: M.User) -> bool:
+    from .realtime import feature
+    return feature(db, u, "productVariants")
+
+def variants_of(db: Session, pid: str) -> list[dict]:
+    r = db.get(M.KV, (NS, pid)); return list((r.value or {}).get("variants") or []) if r else []
+
+def pick(db: Session, u: M.User, p: M.Product, vid: str | None) -> dict | None:
+    """The colour asked for at checkout, or None (no colour: the product as before). Refuses an unknown or sold-out colour."""
+    if not vid: return None
+    if not on(db, u): raise HTTPException(400, "Colours are turned off")
+    v = next((x for x in variants_of(db, p.id) if x.get("id") == vid), None)
+    if not v: raise HTTPException(404, "That colour isn't available")
+    if v.get("stock") is not None and v["stock"] <= 0: raise HTTPException(409, "This colour is sold out")
+    return v
+
+def price(p: M.Product, v: dict | None) -> int:
+    return int(v["price"]) if v and v.get("price") is not None else p.price
+
+def remember(db: Session, uid: str, ref: str, p: M.Product, v: dict | None):
+    if v: db.merge(M.KV(ns=ORDER_NS, key=f"{uid}:{ref}"[:80], value={"product": p.id, "variant": v["id"], "name": v["name"], "hex": v["hex"], "at": M.now_ms()}))
+
+def take_stock(db: Session, uid: str, ref: str) -> bool:
+    """One of the chosen colour is gone (claimed or paid). True when the colour keeps its own stock (the product's stays as it is)."""
+    r = db.get(M.KV, (ORDER_NS, f"{uid}:{ref}"[:80]))
+    if not r: return False
+    pv = db.get(M.KV, (NS, (r.value or {}).get("product")), with_for_update=True, populate_existing=True)
+    if not pv: return False
+    vs = [dict(x) for x in (pv.value or {}).get("variants") or []]; hit = False      # copies: an in-place change to the JSON is not seen as a change
+    for v in vs:
+        if v.get("id") == (r.value or {}).get("variant") and v.get("stock") is not None: v["stock"] = max(0, v["stock"] - 1); hit = True
+    if hit: pv.value = {**(pv.value or {}), "variants": vs}
+    return hit
+
+def file_for(db: Session, u: M.User, p: M.Product) -> str | None:
+    """The file of the colour this person paid for or claimed; else the product's own."""
+    from sqlalchemy import select
+    if u.id != p.creator_id:
+        paid = list(db.scalars(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind == "product", M.Order.ref_id == p.id, M.Order.status == "paid")))
+        for ref in [*paid, f"claim-{p.id}"]:
+            r = db.get(M.KV, (ORDER_NS, f"{u.id}:{ref}"[:80]))
+            if r:
+                v = next((x for x in variants_of(db, p.id) if x.get("id") == (r.value or {}).get("variant")), None)
+                if v and v.get("fileUrl"): return v["fileUrl"]
+    return p.media_url

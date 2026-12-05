@@ -755,7 +755,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
 def delete_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = db.get(M.Post, pid)
     if not p or p.author_id != u.id: raise HTTPException(404, "Not found")
-    from .routes_archive import taken_away; taken_away(db, p); from .loop_battles import forget_post; forget_post(db, p.id); db.commit(); return {"ok": True}
+    from .routes_archive import taken_away; taken_away(db, p); from .loop_battles import forget_post; forget_post(db, p.id); from .photo_tags import drop_post; drop_post(db, p.id); db.commit(); return {"ok": True}
 from .user_app import REACTIONS as STD_REACTIONS
 VMOJI_RE = re.compile(r"^m([1-9]\d{0,2}|1000)$")  # any VibeMoji m1..m1000
 @app.post("/posts/{pid}/react")

@@ -16,6 +16,7 @@ from .price_check import note
 from .routes_money import gate, inr, create_order, order_json
 
 router = APIRouter()
+from . import product_variants as PV  # noqa: E402  R72 colours: price, stock, file
 from . import paid_files as PF  # noqa: E402  HGV2-23 preview / history / revoke / watermark / rights
 router.include_router(PF.router)
 CREATORS = ("creator", "owner")
@@ -27,11 +28,12 @@ def owns(db: Session, u: M.User | None, p: M.Product) -> bool:
     if db.get(M.StoreClaim, (u.id, p.id)): return True
     return db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind == "product", M.Order.ref_id == p.id, M.Order.status == "paid").limit(1)) is not None
 
-def file_link(p: M.Product) -> str | None:
-    if not p.media_url: return None
+def file_link(p: M.Product, url: str | None = None) -> str | None:
+    url = url or p.media_url
+    if not url: return None
     from .routes_media import signed_attachment
     from .config import STORE_LINK_TTL_SEC
-    return signed_attachment({"url": p.media_url}, STORE_LINK_TTL_SEC)["url"]      # a refund or a block ends it within this time
+    return signed_attachment({"url": url}, STORE_LINK_TTL_SEC)["url"]      # a refund or a block ends it within this time
 
 def product_json(p: M.Product, db: Session | None = None, u: M.User | None = None, owner_view: bool = False) -> dict:
     mine = owner_view or (db is not None and owns(db, u, p))
@@ -129,7 +131,7 @@ def access(pid: str, mode: Literal["open", "download"] = "open", u: M.User = Dep
     if not p.media_url: raise HTTPException(404, "This item has no file")
     if u.id != p.creator_id: PF.log(db, p.id, u.id, mode)
     wm = PF.watermark(db, u, p); db.commit()
-    return {"productId": p.id, "url": file_link(p), "mode": mode, "watermark": wm,
+    return {"productId": p.id, "url": file_link(p, PV.file_for(db, u, p)), "mode": mode, "watermark": wm,
             "watermarkNote": "Shown over the file in the app to discourage sharing; it can't stop a determined copier."}
 
 @router.get("/me/purchases")
@@ -155,15 +157,16 @@ def _meet(db: Session, u: M.User, p: M.Product):
     from .v2common import blocked_between
     if gone_for(u, db.get(M.User, p.creator_id)) or blocked_between(db, u.id, p.creator_id): raise HTTPException(404, "Product not found")
 
-def keep_one(db: Session, u: M.User, pid: str):
+def keep_one(db: Session, u: M.User, pid: str, skip_stock: bool = False):
     """Called in the order's own transaction: under the product's lock, so two buyers of the last item take turns. The second gets no order."""
     p = db.get(M.Product, pid, with_for_update=True, populate_existing=True)
     if not p or not p.active: raise HTTPException(404, "Product not found")
     _meet(db, u, p)
+    if skip_stock: return      # R72: the chosen colour keeps its own stock (checked in product_variants.pick)
     if p.stock is not None and p.stock <= 0: raise HTTPException(409, "Sold out")
     if p.stock is not None and p.stock <= reserved(db, p, u.id): raise HTTPException(409, "Someone is paying for the last one right now. Try again in half an hour")
 
-class StoreOrderIn(BaseModel): productId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None
+class StoreOrderIn(BaseModel): productId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None; variantId: str | None = Field(default=None, max_length=20)   # R72 productVariants
 @router.post("/store/orders")
 def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "store")
@@ -174,19 +177,24 @@ def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session 
     if p.kind == "physical": raise HTTPException(409, "Order this in a chat with the shop")
     if PF.revoked(db, u.id, p.id): raise HTTPException(403, "Your access to this item was removed. Contact support")
     if owns(db, u, p): raise HTTPException(409, "You already own this — open it from your purchases")
-    if p.stock is not None and p.stock <= 0: raise HTTPException(409, "Sold out")
-    if p.price == 0:  # v5: record the claim so free claimers can write Real Talk (no payment order is created)
+    v = PV.pick(db, u, p, b.variantId); own_stock = v is not None and v.get("stock") is not None   # R72: a colour's own price and stock (server's, never the app's)
+    if not own_stock and p.stock is not None and p.stock <= 0: raise HTTPException(409, "Sold out")
+    amount = PV.price(p, v)
+    if amount == 0:  # v5: record the claim so free claimers can write Real Talk (no payment order is created)
         _meet(db, u, p)
         p = db.get(M.Product, p.id, with_for_update=True, populate_existing=True)      # one after another: the last one goes to one person, a double tap takes one
-        if not p or not p.active or p.price: raise HTTPException(409, "This item has just changed. Please open it again")
+        if not p or not p.active or PV.price(p, v) != amount: raise HTTPException(409, "This item has just changed. Please open it again")
         if not db.get(M.StoreClaim, (u.id, p.id)):
-            if p.stock is not None:
+            PV.remember(db, u.id, f"claim-{p.id}", p, v)
+            if not PV.take_stock(db, u.id, f"claim-{p.id}") and p.stock is not None:
                 if p.stock <= 0: raise HTTPException(409, "Sold out")
                 p.stock -= 1
             db.add(M.StoreClaim(user_id=u.id, product_id=p.id, creator_id=p.creator_id)); audit(db, u.handle, "store.claim_free", p.id); db.commit()
-        return {"orderId": None, "status": "free", "payUrl": None, "provider": None, "testMode": False, "message": "This one is free — no payment needed.", "mediaUrl": file_link(p)}
-    return create_order(db, u, kind="product", ref_id=p.id, creator_id=p.creator_id, amount=p.price, currency=p.currency, provider=b.provider, description=p.title,
-                        on_created=lambda o: keep_one(db, u, p.id))
+        return {"orderId": None, "status": "free", "payUrl": None, "provider": None, "testMode": False, "message": "This one is free — no payment needed.", "mediaUrl": file_link(p, PV.file_for(db, u, p))}
+    def made(o):
+        keep_one(db, u, p.id, skip_stock=own_stock); PV.remember(db, u.id, o.id, p, v)
+    return create_order(db, u, kind="product", ref_id=p.id, creator_id=p.creator_id, amount=amount, currency=p.currency, provider=b.provider, description=p.title + (f" ({v['name']})" if v else ""),
+                        on_created=made)
 
 # ---------- admin moderation ----------
 from .perms import perm

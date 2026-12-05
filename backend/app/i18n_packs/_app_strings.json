@@ -6272,5 +6272,6 @@
  "app.components.PostR72.duck_light": "A little",
  "app.components.PostR72.duck_normal": "Normal",
  "app.components.PostR72.duck_strong": "A lot",
- "app.components.PostR72.duck_title": "MUSIC GOES DOWN WHEN YOU SPEAK"
+ "app.components.PostR72.duck_title": "MUSIC GOES DOWN WHEN YOU SPEAK",
+ "app.components.HubParts.sold_out": "sold out"
 }

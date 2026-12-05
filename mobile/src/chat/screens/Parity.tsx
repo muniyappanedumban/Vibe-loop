@@ -318,7 +318,8 @@ function LiveCameraScreen({ navigation, route }: any) {
   // shows where) and lensGrid (thirds lines to line up a shot). Off: the camera as before.
   const focusOn = useConfig(c => (c.cfg.features as any).lensTapFocus === true) && Platform.OS !== 'web'; const gridOn = useConfig(c => (c.cfg.features as any).lensGrid === true);
   const [af, setAf] = useState<'on' | 'off'>('on'); const [focusAt, setFocusAt] = useState<{ x: number; y: number; n: number } | null>(null); const [grid, setGrid] = useState(false); const [gridN, setGridN] = useState(0);
-  const refocus = (x: number, y: number) => { setAf('off'); setTimeout(() => setAf('on'), 60); setFocusAt(f => ({ x, y, n: (f?.n ?? 0) + 1 })); };
+  const afT = useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (afT.current) clearTimeout(afT.current); }, []);
+  const refocus = (x: number, y: number) => { setAf('off'); if (afT.current) clearTimeout(afT.current); afT.current = setTimeout(() => setAf('on'), 60); setFocusAt(f => ({ x, y, n: (f?.n ?? 0) + 1 })); };
   const onIt = lookOn ? snapLayers(picked, words, town) : []; const look = lookOn ? snapLook(lens, onIt) : {};
   if (!Cam) return <CScreen><CHeader title={$t("app.chat.screens.Parity.live_lens", "Lensbox")} /><CNotReady what="Camera works in the mobile app" why="This browser has no camera access. Open VibeLoop on Android or iOS, or use a browser that allows the camera (https)." /></CScreen>;
   if (!perm?.granted) return <CScreen><CHeader title={$t("app.chat.screens.Parity.live_lens", "Lensbox")} /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: 30 }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>{$t("app.chat.screens.Parity.allow_the_camera", "Allow the camera")}</Text><CBtn title={$t("app.chat.screens.Parity.allow_camera", "Allow camera")} onPress={ask} /></CCard></CScreen>;
