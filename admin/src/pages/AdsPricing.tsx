@@ -11,7 +11,8 @@ import { HUSH_PLACES, withPlace } from '../hushAds';
 
 type Book = { version: number; items: PriceRow[]; drafts: number };
 type Window = { clickDays: number; viewDays: number };
-type Policy = { windows?: Record<string, Window>; goalsOff?: string[]; placements?: string[]; usePriceBook?: boolean; cpmRate: number; minBudget: number; fromPriceBook?: Record<string, string> };
+const NEW_GOALS = ['discovery', 'enquiries', 'creator_promo', 'subscriptions'];   // server ads_goals.NEW_GOALS
+type Policy = { windows?: Record<string, Window>; goalsOff?: string[]; goalsOn?: string[]; placements?: string[]; usePriceBook?: boolean; cpmRate: number; minBudget: number; fromPriceBook?: Record<string, string> };
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
 /** The lines the Ads Manager reads when the switch is ON (same codes as the server's PRICE_BOOK_KEYS / BID_MIN_CODES). */
 const USED: Record<string, string> = {
@@ -48,7 +49,12 @@ export function AdsPricing() {
   }, 'Saved');
 
   const goal = (key: string, offer: boolean) => run(async () => {
-    const off = (await api<Policy>('/admin/ads/policy')).goalsOff ?? [];   // read again: another admin's change stays
+    const pol = await api<Policy>('/admin/ads/policy');   // read again: another admin's change stays
+    if (NEW_GOALS.includes(key)) {      // the R169 goals are offered each by name (policy goalsOn), never by a goalsOff list
+      const on = (pol.goalsOn ?? []).filter(x => x !== key);
+      await api('/admin/ads/policy', { method: 'PUT', body: { goalsOn: offer ? [...on, key] : on } }); return;
+    }
+    const off = (pol.goalsOff ?? []).filter(x => !NEW_GOALS.includes(x));
     await api('/admin/ads/policy', { method: 'PUT', body: { goalsOff: offer ? off.filter(x => x !== key) : [...off.filter(x => x !== key), key] } });
   }, 'Saved');
 

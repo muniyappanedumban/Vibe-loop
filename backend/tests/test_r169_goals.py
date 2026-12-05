@@ -16,8 +16,13 @@ def test_new_goals_off_until_offered(client, admin, riya):
     assert client.get("/business/account", headers=riya).json()["policy"]["goalsOff"] == NEW
     assert client.get("/admin/ads/policy", headers=admin).json()["goalsOff"] == NEW
     assert all(new(o).status_code == 400 for o in NEW) and new("reach").status_code == 200
-    r = client.put("/admin/ads/policy", headers=admin, json={"goalsOff": ["creator_promo", "subscriptions"]})      # the admin offers two
+    assert client.put("/admin/ads/policy", headers=admin, json={"goalsOff": ["clicks"]}).json()["goalsOff"] == ["clicks"] + NEW      # an old-goal change offers no new goal
+    assert client.put("/admin/ads/policy", headers=admin, json={"goalsOff": []}).json()["goalsOff"] == NEW
+    assert client.put("/admin/ads/policy", headers=admin, json={"goalsOn": ["nonsense"]}).status_code == 400
+    r = client.put("/admin/ads/policy", headers=admin, json={"goalsOn": ["discovery", "enquiries"]})      # the admin offers two, by name
     assert r.status_code == 200 and r.json()["goalsOff"] == ["creator_promo", "subscriptions"]
+    from app.db import SessionLocal as S
+    with S() as db: assert db.scalar(select(M.Audit.detail).where(M.Audit.action == "ads.policy").order_by(M.Audit.id.desc()).limit(1)).count("offered: discovery, enquiries")
     assert new("discovery").status_code == 200 and new("enquiries").status_code == 200 and new("subscriptions").status_code == 400
 
 

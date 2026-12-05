@@ -866,8 +866,12 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
         elif k == "goalsOff":
             from . import ads_goals as _AG
             if not isinstance(v, list) or any(x not in _AG.OBJECTIVES for x in v): raise HTTPException(400, "goalsOff: a list of " + ", ".join(_AG.OBJECTIVES))
-            v = [o for o in _AG.OBJECTIVES if o in v]
-            p["goalsOn"] = [g for g in _AG.NEW_GOALS if g not in v]      # a new goal is offered only once the admin takes it off this list
+            v = [o for o in _AG.OBJECTIVES if o in v and o not in _AG.NEW_GOALS]      # old goals only: a new goal is offered only through goalsOn (vibeloop4)
+        elif k == "goalsOn":      # R169: the new goals the admin offers, each by name
+            from . import ads_goals as _AG
+            if not isinstance(v, list) or any(x not in _AG.NEW_GOALS for x in v): raise HTTPException(400, "goalsOn: a list of " + ", ".join(_AG.NEW_GOALS))
+            was = set(p.get("goalsOn") or []); v = [g for g in _AG.NEW_GOALS if g in v]
+            changes["goals"] = ("withdrawn: " + (", ".join(sorted(was - set(v))) or "none"), "offered: " + (", ".join(g for g in v if g not in was) or "none"))
         elif k == "windows": v = MEAS.check_windows(v)      # how long an ad gets the credit, per goal
         elif k == "packages":               # R90: admin-set packages (ads_goals)
             from . import ads_goals as _AG; v = _AG.check_packages(v)

@@ -10,6 +10,6 @@ def test_one_goal_off(client, admin, riya):
     d = new("leads").json(); put = lambda v: client.put("/admin/ads/policy", headers=admin, json={"goalsOff": v}).status_code
     assert put(["nonsense"]) == 400 and put("leads") == 400 and put(["leads", "reach"]) == 200
     assert new("leads").status_code == 400 and new("clicks").status_code == 200 and client.post(f"/business/campaigns/{d['id']}/submit", headers=riya).status_code == 400
-    assert client.get("/business/account", headers=riya).json()["policy"]["goalsOff"] == ["reach", "leads"]
+    assert client.get("/business/account", headers=riya).json()["policy"]["goalsOff"] == ["reach", "leads", "discovery", "enquiries", "creator_promo", "subscriptions"]      # the R169 goals stay off until offered by name
     assert client.post(f"/business/campaigns/{run['id']}/pause", headers=riya).status_code == 200 and client.post(f"/business/campaigns/{run['id']}/resume", headers=riya).status_code == 200
     assert put([]) == 200 and new("leads").status_code == 200
