@@ -154,7 +154,6 @@ def _digest_ready(db: Session, u: M.User | None, v: dict, t: int) -> bool:
 
 def digest_due(db: Session) -> int:
     from . import push
-    from .routes_wellbeing import quiet_now
     t = int(time.time() * 1000); n = 0
     for rows, who in _pages(db, "notif_digest", _HAS_ITEMS):
         out = []

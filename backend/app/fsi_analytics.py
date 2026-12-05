@@ -15,10 +15,9 @@ Never per person: counts only, and an interest picked by fewer than K_MIN people
 Not measured yet: feed impressions aren't logged, so recommendation CTR can't be computed honestly — the response says so."""
 import csv
 import io
-from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
-from sqlalchemy import select, func, and_, Integer, cast
+from sqlalchemy import select, func, Integer, cast
 import secrets
 from sqlalchemy.orm import Session
 from .db import get_db

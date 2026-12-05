@@ -3,7 +3,7 @@ A company's state comes from its verified GSTIN or, as no business needs one, fr
 
   GET /companies?state=&category=&q=&limit=&offset=
 """
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .db import get_db

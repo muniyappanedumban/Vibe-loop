@@ -12,7 +12,6 @@ revoked. Paid files are never public; buyers get short-lived signed links.
 Rights: a paid item can only be listed after the creator declares they own the rights to sell the file (time stored).
 Watermark: every link carries `watermark` ("Licensed to @handle · <order>") for the app to overlay on previews and
 pages. It deters casual sharing; it can't stop a determined copier, and the response says so."""
-from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, select, func, union

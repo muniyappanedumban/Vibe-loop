@@ -18,7 +18,7 @@ with plain rules; nothing is guessed by a model.
   PRD-187 loop conversion     GET /me/loop-conversion  share of your Loops that were released publicly"""
 import re, time
 from fastapi import APIRouter, Depends, HTTPException, Body
-from sqlalchemy import func, literal, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from .leaving import gone_for
 from .config_resolver import BASE

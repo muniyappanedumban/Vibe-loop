@@ -19,7 +19,7 @@ from .db import get_db
 from . import models as M, models_ads as A
 from .security import current_user, audit
 from .ratelimit import write_limit
-from .kvutil import kv_lock, kv_put
+from .kvutil import kv_put
 from .perms import perm
 
 router = APIRouter()

@@ -18,7 +18,7 @@ from sqlalchemy import String, Integer, BigInteger, Text, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
-from .security import current_user, audit
+from .security import current_user
 from .perms import perm
 from .hmac_keys import subkey
 
