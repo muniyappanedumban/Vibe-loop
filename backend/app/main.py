@@ -251,6 +251,7 @@ from . import town_files as _town_files; app.include_router(_town_files.router) 
 from . import language_pulse as _language_pulse; app.include_router(_language_pulse.router)  # L1151 Language Pulse (languagePulse OFF)
 from . import namma_voice as _namma_voice; app.include_router(_namma_voice.router)  # L992 Namma Voice (nammaVoice OFF)
 from . import campus_buzz as _campus_buzz; app.include_router(_campus_buzz.router)  # L997 Campus Buzz (campusBuzz OFF)
+from . import match_vibes as _match_vibes; app.include_router(_match_vibes.router)  # L998 Match Vibes (matchVibes OFF)
 from . import hook_templates as _hook_templates; app.include_router(_hook_templates.router)  # L1101 3-second hooks for Flicks (hookTemplates OFF)
 from . import adult as _adult_mod; app.include_router(_adult_mod.router)  # date of birth, known adults
 from . import private_chats; app.include_router(private_chats.router)  # CAT10K M028 private chats (LOST restack)

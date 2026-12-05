@@ -1,0 +1,77 @@
+"""L998 Match Vibes (features.matchVibes, OFF): staff add matches; a fan room opens 60 min before the start and closes 6 h after; sides, reactions,
+chat with Town safety (text check, bans, blocks, rate limits); no betting."""
+import pytest
+from app import models as M, erase_extra as E, export_kv as X
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from tests.town_kit import people, heads, block, MEM, MEM2, OUT
+
+HOUR = 3600_000
+
+
+@pytest.fixture()
+def on(monkeypatch): monkeypatch.setitem(BASE["features"], "matchVibes", True)
+
+@pytest.fixture()
+def kit(client):
+    ids = people("mvb"); return ids, heads(client, ids)
+
+def _add(client, admin, start_in_ms: int, **k) -> str:
+    item = {"sport": "cricket", "home": "Chennai", "away": "Mumbai", "startAt": M.now_ms() + start_in_ms, "venue": "Chepauk", **k}
+    have = client.get("/admin/match-vibes", headers=admin).json()["items"]
+    r = client.put("/admin/match-vibes", headers=admin, json={"items": [*({kk: m[kk] for kk in ("id", "sport", "home", "away", "startAt", "venue")} for m in have), item]})
+    assert r.status_code == 200, r.text
+    return [m for m in r.json()["items"] if m["startAt"] == item["startAt"] and m["home"] == item["home"]][0]["id"]
+
+
+def test_off_by_default_refused(client, kit):
+    ids, h = kit
+    assert BASE["features"]["matchVibes"] is False
+    assert client.get("/matches", headers=h[MEM]).status_code == 403
+    assert client.get("/matches/mt_x/room", headers=h[MEM]).status_code == 403
+    assert client.post("/matches/mt_x/messages", headers=h[MEM], json={"text": "hi"}).status_code == 403
+
+
+def test_room_side_react_chat(client, kit, admin, on):
+    ids, h = kit; mid = _add(client, admin, 30 * 60_000)          # starts in 30 min: open
+    assert mid in [m["id"] for m in client.get("/matches", headers=h[MEM]).json()["items"]]
+    assert client.post(f"/matches/{mid}/side", headers=h[MEM], json={"side": "home"}).json()["team"] == "Chennai"
+    assert client.post(f"/matches/{mid}/react", headers=h[MEM], json={"emoji": "🔥"}).json()["count"] == 1
+    assert client.post(f"/matches/{mid}/messages", headers=h[MEM], json={"text": "Whistle podu!"}).status_code == 200
+    r = client.get(f"/matches/{mid}/room", headers=h[MEM2]).json()
+    assert r["sides"]["home"] == 1 and r["reactions"]["🔥"] == 1 and r["messages"][0]["side"] == "home" and "No betting" in r["match"]["noBetting"]
+    out, _ = X.export(SessionLocal(), ids[MEM]); assert out.get("matchmsg") and out.get("matchside")
+    assert E.BY_OWNER["matchmsg"] == "by" and "matchban" in E.BY_PERSON
+
+
+def test_refusals(client, kit, admin, on):
+    ids, h = kit; mid = _add(client, admin, 10 * 60_000)
+    assert client.get("/matches/mt_nope/room", headers=h[MEM]).status_code == 404
+    assert client.put("/admin/match-vibes", headers=h[MEM], json={"items": []}).status_code == 403                                    # staff only
+    assert client.put("/admin/match-vibes", headers=admin, json={"items": [{"sport": "cricket", "home": "A team", "away": "a team", "startAt": 1}]}).status_code == 400
+    assert client.put("/admin/match-vibes", headers=admin, json={"items": [{"sport": "ludo", "home": "A1", "away": "B1", "startAt": 1}]}).status_code == 400
+    assert client.post(f"/matches/{mid}/side", headers=h[MEM], json={"side": "draw"}).status_code == 422
+    assert client.post(f"/matches/{mid}/react", headers=h[MEM], json={"emoji": "💰"}).status_code == 400
+    assert client.post(f"/matches/{mid}/messages", headers=h[MEM], json={"text": "who's on satta tonight"}).status_code == 400          # no betting
+    assert client.post(f"/matches/{mid}/messages", headers=h[MEM], json={"text": "x" * 301}).status_code == 422
+    with SessionLocal() as db: u = db.get(M.User, ids[MEM2]); u.profile = {"birthDate": "2012-01-01"}; db.commit()
+    assert client.post(f"/matches/{mid}/messages", headers=h[MEM2], json={"text": "hi"}).status_code == 403                          # under 18
+    assert client.post(f"/admin/match-vibes/{mid}/ban", headers=admin, json={"userId": ids[OUT]}).status_code == 200
+    assert client.post(f"/matches/{mid}/messages", headers=h[OUT], json={"text": "hi"}).status_code == 403                           # banned from the room
+
+
+def test_room_closed_before_and_after(client, kit, admin, on):
+    ids, h = kit
+    soon = _add(client, admin, 3 * HOUR, home="Kolkata")
+    done = _add(client, admin, -7 * HOUR, home="Delhi")
+    assert client.get(f"/matches/{soon}/room", headers=h[MEM]).status_code == 409
+    assert client.post(f"/matches/{done}/messages", headers=h[MEM], json={"text": "late"}).status_code == 409
+    assert done not in [m["id"] for m in client.get("/matches", headers=h[MEM]).json()["items"]]
+
+
+def test_blocked_people_hidden(client, kit, admin, on):
+    ids, h = kit; mid = _add(client, admin, 0, home="Bengaluru")
+    assert client.post(f"/matches/{mid}/messages", headers=h[OUT], json={"text": "from out"}).status_code == 200
+    block(ids[MEM], ids[OUT])
+    assert "from out" not in [m["text"] for m in client.get(f"/matches/{mid}/room", headers=h[MEM]).json()["messages"]]
+    assert "from out" in [m["text"] for m in client.get(f"/matches/{mid}/room", headers=h[MEM2]).json()["messages"]]

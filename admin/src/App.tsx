@@ -123,6 +123,7 @@ import { SoundsPage } from './pages/Sounds';
 import { PinningPage } from './pages/Pinning';
 import { WordCardsPage } from './pages/WordCards';
 import { CampusCollegesPage } from './pages/CampusColleges';
+import { MatchVibesPage } from './pages/MatchVibes';
 import { MomentsSettingsPage } from './pages/MomentsSettings';
 import { OnboardingArtPage } from './pages/OnboardingArt';
 import { GifReviewPage } from './pages/GifReview';
@@ -170,6 +171,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['sounds', 'Sound Library'],
   ['wordcards', 'Word cards'],
   ['campus', 'Campus colleges'],
+  ['matchvibes', 'Match Vibes'],
   ['moments', 'Zaps / Sparks'],
   ['obart', 'Onboarding Art'],
   ['gifs', 'GIF Review'],
@@ -421,6 +423,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   sounds: 'content.read',
   wordcards: 'content.read',
   campus: 'content.read',
+  matchvibes: 'content.read',
   moments: 'config.read',
   obart: 'content.read',
   gifs: 'content.read',
@@ -3095,6 +3098,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   sounds: SoundsPage,
   wordcards: WordCardsPage,
   campus: CampusCollegesPage,
+  matchvibes: MatchVibesPage,
   moments: MomentsSettingsPage,
   obart: OnboardingArtPage,
   gifs: GifReviewPage,

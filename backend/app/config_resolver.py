@@ -111,6 +111,7 @@ BASE["features"].setdefault("townFiles", False)  # L1246 Town file library: memb
 BASE["features"].setdefault("languagePulse", False)  # L1151 Language Pulse: public posts by language (/discover/by-language); posts.lang set at create
 BASE["features"].setdefault("nammaVoice", False)  # L992 Namma Voice: public audio Drops tagged with an Indian language, a shelf by language (/namma-voice); needs audioPosts; limits.nammaVoiceMaxSec
 BASE["features"].setdefault("campusBuzz", False)  # L997 Campus Buzz: college Towns (kind "campus"), joined by a college e-mail code or a request; adults only (/campus, /admin/campus/colleges)
+BASE["features"].setdefault("matchVibes", False)  # L998 Match Vibes: a fan room per match, open 60 min before to 6 h after; sides, reactions, chat; NO betting (/matches, /admin/match-vibes)
 BASE["features"].setdefault("hookTemplates", False)  # L1101 Hook 3: admin-managed 3-second opening hooks for Flicks (/studio/hooks, /admin/hooks); Glow only
 BASE["features"].setdefault("snapScore", False)  # R164 (tab vibeloop6): Zaps sent and received; adults only; hidden unless the person picks who sees it
 BASE["features"].setdefault("friendMap", False)  # R164 (tab vibeloop6): Orbit's people around me by direction and distance; my position stays on the phone

@@ -6868,5 +6868,11 @@
  "app.chat.CampusBuzz.send_code": "Send a code to this e-mail",
  "app.chat.CampusBuzz.code": "6-digit code",
  "app.chat.CampusBuzz.join": "Join",
- "app.chat.CampusBuzz.ask": "No college e-mail? Ask the moderators"
+ "app.chat.CampusBuzz.ask": "No college e-mail? Ask the moderators",
+ "app.components.MatchVibes.title": "MATCH VIBES",
+ "app.components.MatchVibes.live": "Fan room open",
+ "app.components.MatchVibes.opens_in": "Room opens in {n} min",
+ "app.components.MatchVibes.you": "You",
+ "app.components.MatchVibes.say": "Say something to the fans",
+ "app.components.MatchVibes.send": "Send"
 }
