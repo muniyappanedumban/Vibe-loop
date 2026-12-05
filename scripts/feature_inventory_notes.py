@@ -575,6 +575,22 @@ suspendDays|Suspensions that end|Staff can suspend an account for 7 or 30 days, 
 vibeSafe|VibeSafe|A help page about scams: common tricks, how to spot them and how to report one
 ai_fraud|Likely fraud first|Staff see the fraud flags most likely to be real at the top of the queue; off means newest first
 storeRevoke|Take back a store file|Finance staff can withdraw a store file someone bought, and give it back, with the reason recorded
+callRelay|Private call route|Calls go only through the relay, so the other person never sees your network address
+callScreenShare|Share screen in calls|Show your screen to the other person during a video call
+resumeScreen|Pick up where you left|The app opens on the screen you were on before it closed
+viewOnceMark|Name on view-once|The viewer's own name is drawn across a view-once photo or video, so a copy says who took it
+safetySignals|Safety signals|Tells staff when an adult writes first to many under-18s, or when new accounts send a wave of reports; names nobody
+supportReportFile|Support report file|Staff can save a support report as one file for a case
+starUnstar|Unstar in Star Box|Take a message out of the Star Box from the list itself
+callMissedLabel|Missed call label|A MISSED label on missed incoming calls in the Ring Log
+callLogSwipe|Swipe to call back|Swipe a Ring Log row left to call back; a tap still calls
+chatDateChips|Date chips in chats|Today, Yesterday or the date between the days of a chat
+chatUnreadDivider|Unread line|An "Unread messages" line where the new messages start, set when the chat opens
+callControlsAutoHide|Hide call buttons|In a video call the buttons hide after 4 seconds and come back on a tap; never with a screen reader, never on the web
+callSwipeAnswer|Slide to answer|Slide to answer a call instead of the Answer button; a tap or a screen reader still answers
+expenseSettled|Settled mark|Anyone in the chat can mark a shared payee card settled, or take it back; everyone sees who and when; no money moves
+worldWindow|World Window|Discover shows what people in another state the person picks are watching (public Drops, counted without names)
+placeBlinks|Blinks from a place|Tap a Blink's place to see the live Blinks for everyone tagged with it; never under-18s, never coordinates
 """
 
 # Category D: why people can't have it yet (first match wins: key, then place)

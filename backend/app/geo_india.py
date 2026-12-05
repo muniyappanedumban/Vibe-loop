@@ -7,11 +7,12 @@ few demo rows (demo=true) and are filled by CSV import from the admin; real data
   GET  /admin/geo/summary                counts per state (config perm)
   POST /admin/geo/import                 {kind: districts|pincodes, csv}  upsert (config perm, audited)
   POST /admin/geo/demo/clear             remove demo districts/PINs (config perm, audited)
-CSV columns: districts = state_code,name ; pincodes = pin,state_code,district,office (office optional)."""
+CSV columns: districts = state_code,name ; pincodes = pin,state_code,district,office[,latitude,longitude] (office and the point optional;
+India Post's All-India Pincode Directory on data.gov.in has them; the point only names a place in /places/reverse, never shown as numbers)."""
 import csv, io, re
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Boolean, BigInteger, select, func, delete
+from sqlalchemy import String, Boolean, BigInteger, Float, Index, select, func, delete, text
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -52,10 +53,13 @@ class GeoDistrict(Base):
 
 class GeoPin(Base):
     __tablename__ = "geo_pincodes"
+    __table_args__ = (Index("ix_geo_pincodes_lat_lng", "lat", "lng", postgresql_where=text("lat IS NOT NULL")),)   # migration b9d1f3a5c7e0
     pin: Mapped[str] = mapped_column(String(6), primary_key=True)
     state_code: Mapped[str] = mapped_column(String(4), index=True); district_id: Mapped[str] = mapped_column(String(90), index=True)
     office: Mapped[str] = mapped_column(String(120), default=""); demo: Mapped[bool] = mapped_column(Boolean, default=False)
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+    # Post-office location from India Post's open directory (optional, admin CSV): names a place without a paid maps key (L665). Never shown as numbers.
+    lat: Mapped[float | None] = mapped_column(Float, nullable=True); lng: Mapped[float | None] = mapped_column(Float, nullable=True)
 
 
 def slug(s: str) -> str: return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")[:80]
@@ -96,7 +100,27 @@ def summary(a: M.User = Depends(CFG), db: Session = Depends(get_db)):
     pc = dict(db.execute(select(GeoPin.state_code, func.count()).group_by(GeoPin.state_code)).all())
     demo = (db.scalar(select(func.count()).select_from(GeoDistrict).where(GeoDistrict.demo == True)) or 0) + (db.scalar(select(func.count()).select_from(GeoPin).where(GeoPin.demo == True)) or 0)  # noqa: E712
     return {"states": [{**sj(s), "districts": dc.get(s.code, 0), "pincodes": pc.get(s.code, 0)} for s in db.scalars(select(GeoState).order_by(GeoState.name))],
-            "totals": {"districts": sum(dc.values()), "pincodes": sum(pc.values()), "demoRows": demo}}
+            "totals": {"districts": sum(dc.values()), "pincodes": sum(pc.values()), "demoRows": demo,
+                       "pincodesWithLocation": db.scalar(select(func.count()).select_from(GeoPin).where(GeoPin.lat.isnot(None))) or 0}}
+
+def nearest_office(db: Session, lat: float, lng: float, max_km: float = 15.0) -> str | None:
+    """L665: the nearest imported post office within max_km, as "Office, District" (a NAME, never numbers). Bounding-box prefilter on
+    the lat/lng index, then the great-circle distance; None when nothing was imported near there."""
+    import math
+    dlat = max_km / 111.0; dlng = max_km / (111.0 * max(0.2, math.cos(math.radians(lat))))
+    rows = db.execute(select(GeoPin, GeoDistrict.name).join(GeoDistrict, GeoDistrict.id == GeoPin.district_id, isouter=True)
+                      .where(GeoPin.lat.isnot(None), GeoPin.lat.between(lat - dlat, lat + dlat), GeoPin.lng.between(lng - dlng, lng + dlng)).limit(400)).all()
+    best = None
+    for p, dname in rows:
+        a = math.radians(p.lat - lat); b = math.radians(p.lng - lng)
+        h = math.sin(a / 2) ** 2 + math.cos(math.radians(lat)) * math.cos(math.radians(p.lat)) * math.sin(b / 2) ** 2
+        km = 2 * 6371 * math.asin(math.sqrt(min(1.0, h)))
+        if km <= max_km and (best is None or km < best[0]): best = (km, p, dname)
+    if not best: return None
+    _, p, dname = best
+    office = re.sub(r"\s+[BSH]\.?O\.?$", "", (p.office or "").strip())      # "Jayanagar S.O" → "Jayanagar"
+    parts = [x for x in (office, (dname or "").strip()) if x]
+    return ", ".join(dict.fromkeys(parts)) or None
 
 class ImportIn(BaseModel):
     kind: str = Field(pattern="^(districts|pincodes)$"); csv: str = Field(min_length=3, max_length=3_000_000)
@@ -123,6 +147,11 @@ def import_csv(b: ImportIn, a: M.User = Depends(CFG), db: Session = Depends(get_
             else:
                 if len(r) < 3: raise ValueError("needs pin,state_code,district[,office]")
                 pin, st, dist, office = r[0], r[1].upper(), r[2], (r[3] if len(r) > 3 else "")[:120]
+                la = ln = None      # L665: optional latitude,longitude (India Post open directory); a point outside India is dropped, the PIN kept
+                if len(r) > 5 and r[4].strip() and r[5].strip():
+                    try: la, ln = float(r[4]), float(r[5])
+                    except ValueError: raise ValueError("latitude/longitude must be numbers")
+                    if not (6 <= la <= 38 and 68 <= ln <= 98): la = ln = None
                 if not PIN.match(pin): raise ValueError(f"bad PIN {pin}")
                 if st not in codes: raise ValueError(f"unknown state {st}")
                 if not 2 <= len(dist) <= 80: raise ValueError("district is 2–80 characters")
@@ -131,8 +160,11 @@ def import_csv(b: ImportIn, a: M.User = Depends(CFG), db: Session = Depends(get_
                 if not dd: db.add(GeoDistrict(id=did, state_code=st, name=dist)); db.flush()
                 elif dd.demo: dd.demo = False  # real data now backs it
                 p = db.get(GeoPin, pin)
-                if p: p.state_code, p.district_id, p.office, p.demo = st, did, office, False; updated += 1
-                else: db.add(GeoPin(pin=pin, state_code=st, district_id=did, office=office)); added += 1
+                if p:
+                    p.state_code, p.district_id, p.office, p.demo = st, did, office, False
+                    if la is not None: p.lat, p.lng = la, ln
+                    updated += 1
+                else: db.add(GeoPin(pin=pin, state_code=st, district_id=did, office=office, lat=la, lng=ln)); added += 1
         except ValueError as e:
             errors.append({"row": i, "error": str(e)})
             if len(errors) >= 50: break
