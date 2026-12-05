@@ -23,7 +23,7 @@ def test_a_high_row_waits_for_a_second_person(client, admin):
     assert r.status_code == 202 and r.json()["approvalRequired"], r.text
     assert get(client, admin)["version"] == v      # nothing saved yet
     rid = r.json()["request"]["id"]
-    assert client.post(f"/admin/approvals/{rid}/approve", headers=finance_staff(client), json={"note": "checked with legal"}).status_code == 200
+    assert client.post(f"/admin/approvals/requests/{rid}/approve", headers=finance_staff(client), json={"note": "checked with legal"}).status_code == 200
     assert next(x for x in get(client, admin)["rows"] if x["id"] == "shield.private")["rule"] == {"default": True}
 
 

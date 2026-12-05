@@ -19,7 +19,9 @@ from .perms import perm
 from .security import audit
 
 router = APIRouter(tags=["admin"])
-READ, WRITE, NUMBERS = perm("config.read"), perm("config.write"), perm("analytics.read")
+READ = perm("config.read")
+WRITE = perm("config.write")
+NUMBERS = perm("analytics.read")
 TARGET = "settings.registry"
 
 
