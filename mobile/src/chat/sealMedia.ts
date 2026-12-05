@@ -45,6 +45,14 @@ export function openSealed(f: SealedFile): Promise<string | null> {
   return p;
 }
 
+/** A sealed view-once was closed: the opened copies on this phone go (the server's copy went with the ack). */
+export function forgetOpened(files: SealedFile[]) {
+  for (const f of files) {
+    const p = opened.get(f.url); opened.delete(f.url);
+    p?.then(uri => { if (!uri) return; if (Platform.OS === 'web') URL.revokeObjectURL(uri); else try { const { File } = require('expo-file-system'); new File(uri).delete(); } catch {} });
+  }
+}
+
 /** Reporting an encrypted photo/video: the reporter's phone opens it and sends that one copy to safety staff, as an ordinary private upload
  *  (so the server's own cleaning, blocklist and scanning see it). Nothing else of the chat goes with it. */
 export async function evidenceOf(files: SealedFile[]): Promise<string[]> {

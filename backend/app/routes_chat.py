@@ -16,6 +16,8 @@ from .v2common import user_json, are_friends, blocked_between, can_message, chat
 from .config_resolver import BASE as _BASE
 from .feature_registry import META as _META
 _BASE["features"].setdefault("e2eeMedia", False); _META["e2eeMedia"] = ("hush", "vibeloop7", "normal", ["e2ee"])      # photos and videos encrypted on the phone (OFF until tried on two phones)
+_BASE["features"].setdefault("sealedViewOnce", False); _META["sealedViewOnce"] = ("hush", "vibeloop7", "normal", ["e2ee"])      # view-once inside an end-to-end encrypted 1:1 chat: opened once, then the server copy is deleted (OFF)
+def sealed_once(m: M.ChatMsg) -> bool: return m.kind == "viewonce" and isinstance(m.ref, dict) and m.ref.get("type") == "sealedOnce"
 
 router = APIRouter()
 from .config_resolver import BASE as _BASE  # noqa: E402
@@ -164,7 +166,7 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, d
             "enc": None if m.deleted else m.enc, "status": (status or None) if mine else None,
             **({"threadRoot": m.thread_root} if m.thread_root else {}), **({"topic": m.topic} if m.topic else {}),
             **({"viewsLeft": max(0, limit - seen), "viewUntil": until} if m.kind == "viewonce" and not mine else {}),
-            **({"views": len(m.opened_by or [])} if m.kind == "viewonce" and mine else {})}
+            **({"views": len(m.opened_by or [])} if m.kind == "viewonce" and mine else {}), **({"sealedOnce": True} if sealed_once(m) else {})}
 
 def peek_rules(m: M.ChatMsg) -> tuple[int, int | None]:
     r = m.ref if isinstance(m.ref, dict) and m.ref.get("type") == "peek" else {}
@@ -610,9 +612,15 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     if flag and not feature(db, u, flag): raise HTTPException(403, "Not enabled")
     if b.sendAt is not None and not feature(db, u, "sendLater"): raise HTTPException(403, "Send later is turned off")
     enc = None; extra_kw = {}
+    ek = kind      # what the encryption checks see: a sealed view-once is an encrypted text that opens once
+    if kind == "viewonce" and (b.enc or b.sealed):
+        if not feature(db, u, "sealedViewOnce"): raise HTTPException(403, "View-once can't be end-to-end encrypted here yet")
+        if c.group: raise HTTPException(409, "Encrypted view-once is only for one-to-one chats")
+        if b.viewLimit != 1 or b.viewForSec or b.sendAt is not None: raise HTTPException(400, "An encrypted view-once message opens once and is sent now")
+        ek = "text"; extra_kw["ref"] = {"type": "sealedOnce"}
     if b.enc:
         if not feature(db, u, "e2ee"): raise HTTPException(403, "Not enabled")
-        if kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Encrypted messages carry only enc (kind text)")
+        if ek != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Encrypted messages carry only enc (kind text)")
         if c.group: raise HTTPException(409, "Group chats can't be encrypted yet")
         from .e2ee_devices import on as _device_check
         check_boxes(c.members, u.id, e2ee_ready(db, set(c.members)), b.enc, strict=_device_check(db))
@@ -622,7 +630,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     if b.sealed:
         if not feature(db, u, "sealed"): raise HTTPException(403, "Sealed encryption is turned off")
         if c.group and not feature(db, u, "sealedGroups"): raise HTTPException(403, "Sealed encryption in groups is turned off")   # R23: groups have their own switch (waits on the r.4(2) legal sign-off)
-        if b.enc or kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Sealed messages carry only the encrypted content (kind text)")
+        if b.enc or ek != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Sealed messages carry only the encrypted content (kind text)")
         enc = {"v": 3, "megolm": b.sealed.model_dump(exclude_none=True)}; extra_kw["enc"] = enc   # works in 1:1 and group chats
         if c.group and not ((c.state or {}).get("_g") or {}).get("sealedAt"):      # R164: from now on this group is end-to-end encrypted (bots may not post in it)
             from .routes_groups import save as _gsave; _g = dict((c.state or {}).get("_g") or {}); _g["sealedAt"] = now; _gsave(c, _g)
@@ -878,6 +886,7 @@ def open_once(mid: str, u: M.User = Depends(current_user), db: Session = Depends
         from .realtime import feature
         if not feature(db, u, "snaps"): raise HTTPException(403, "Not enabled")
     if m.sender == u.id: raise HTTPException(400, "You sent this one")
+    if sealed_once(m): return open_sealed_once(db, m, u)
     # HGV2-D3: lock the row so two concurrent opens can't both see "not opened yet" and both get the content.
     db.refresh(m, with_for_update=True)
     if m.kind == "snap":
@@ -896,6 +905,37 @@ def open_once(mid: str, u: M.User = Depends(current_user), db: Session = Depends
         left = limit - (m.opened_by or []).count(u.id)
         return {"message": out, "mediaUrl": out["mediaUrl"], "showSec": r.get("showSec", 10), "replaysLeft": max(0, left), **({"look": r["look"]} if r.get("look") and feature(db, u, "snapLooks") else {})}
     return out
+
+def open_sealed_once(db: Session, m: M.ChatMsg, u: M.User) -> dict:
+    """The receiver's "opened" ack for an encrypted view-once message. Its phone already has the ciphertext and shows it once;
+    the server then deletes the ciphertext and its encrypted files, and keeps only the tombstone (opened). Never refused by the switch: deleting is always allowed."""
+    db.refresh(m, with_for_update=True)
+    if m.deleted or m.opened_by: raise HTTPException(409, "Already opened")
+    files = [x for x in ((m.enc or {}).get("files") or []) if isinstance(x, str)]
+    m.opened_by, m.enc, m.text = [u.id], None, ""
+    names = drop_sealed_files(db, m.conv_id, files); db.commit()
+    from . import storage
+    if names: storage.erase(names, db)
+    publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated")
+    return msg_json(db, m, u)
+
+def drop_sealed_files(db: Session, conv_id: str, urls: list[str]) -> list[str]:
+    """The encrypted files of an opened view-once: no longer readable by anyone; returns the stored names to erase after the commit.
+    A file held as child-safety evidence stays stored (only staff reach it)."""
+    from .routes_uploads import media_for
+    from .child_safety import media_on_hold
+    from .routes_trust import media_name
+    from sqlalchemy import delete as _delete
+    names = []
+    for url in urls:
+        mf = media_for(db, url)
+        if not mf or mf.kind != "sealed": continue
+        db.execute(_delete(M.MediaGrant).where(M.MediaGrant.media_id == mf.id))
+        db.execute(_delete(M.KV).where(M.KV.ns == SEALED_NS, M.KV.key.startswith(f"{mf.id}:", autoescape=True)))
+        mf.scan_status = "blocked"; mf.scan_note = "view-once opened"
+        if media_on_hold(db, mf.id): mf.scan_note = "child-safety evidence hold"; continue
+        names.append(media_name(mf))
+    return names
 
 @router.post("/conv/{cid}/screenshot")
 def conv_screenshot(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
