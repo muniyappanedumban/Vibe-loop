@@ -85,7 +85,8 @@ KEPT = {
     "no person's name: price-item names (price book), a staff handle into the audit, the live's own fields without its host (FINAL B, vibeloop2)": [
         "GET /badges/types", "GET /me/service-orders", "GET /me/service-orders/{oid}/receipt", "GET /media/{name}", "GET /pricing", "POST /auth/session/end",
         "POST /live/scheduled", "POST /live/scheduled/{lid}/remind", "POST /live/scheduled/{lid}/start", "POST /me/badges/{t}/apply", "POST /pricing/quote", "POST /pricing/quotes/{qid}/confirm"],
-    "inside a chat: the members' own record (leaving.py: chats stay); publish_msg sends a chat message to the chat's members only": ["GET /conv/{cid}/export.pdf",
+    "inside a chat: the members' own record (leaving.py: chats stay); publish_msg sends a chat message to the chat's members only": [
+        "DELETE /addons/b15/convs/{cid}/cards/{card_id}", "DELETE /addons/b15/countdowns/{cd_id}", "DELETE /addons/b15/place-notes/{note_id}", "DELETE /addons/b16/lost/{lid}", "DELETE /addons/b16/packing/{pid}", "DELETE /addons/b16/recipes/{rid}", "DELETE /addons/b16/workouts/{wid}", "DELETE /addons/b17/plan-polls/{pid}", "DELETE /addons/b6/convs/{cid}/birthdays", "DELETE /addons/b6/plans/{pid}", "DELETE /addons/b7/chores/{xid}", "DELETE /addons/b7/lends/{lid}", "DELETE /addons/b7/santa/{sid}", "DELETE /addons/b7/trips/{tid}", "DELETE /addons/b7/watch/{wid}", "DELETE /addons/b8/jar/{jid}", "DELETE /addons/b8/notes/{nid_}", "DELETE /addons/b9/budgets/{bid}", "DELETE /addons/b9/confessions/{fid}", "DELETE /addons/b9/shelf/{sid}", "DELETE /addons/pacts/{pid}", "DELETE /addons/tabs/{tid}", "DELETE /conv/{cid}/bans/{uid}", "DELETE /conv/{cid}/boost", "DELETE /loop-chat/requests/{rid}", "DELETE /loop-chat/tasks/{rid}", "GET /conv/{cid}/boost", "GET /conv/{cid}/games", "GET /conv/{cid}/group/extras", "GET /conv/{cid}/group/held", "GET /conv/{cid}/group/modlog", "GET /conv/{cid}/group/reports", "GET /conv/{cid}/group/roles", "GET /conv/{cid}/media", "GET /conv/{cid}/messages", "GET /conv/{cid}/nicknames", "GET /conv/{cid}/planned", "GET /conv/{cid}/threads/{mid}", "GET /conv/{cid}/topics", "GET /conv/{cid}/topics/{tid}/messages", "GET /conv/{cid}/translate", "GET /conv/{cid}/voice-room", "GET /games/{gid}", "POST /addons/b9/confession-boxes/{bid}/notes", "POST /addons/b9/confessions/{fid}/react", "POST /businesses/{biz}/cart/order", "POST /conv/{cid}/archive", "POST /conv/{cid}/batch", "POST /conv/{cid}/boost", "POST /conv/{cid}/catalogue-card", "POST /conv/{cid}/file-request", "POST /conv/{cid}/games", "POST /conv/{cid}/group/held/{hid}", "POST /conv/{cid}/pay-request", "POST /conv/{cid}/read", "POST /conv/{cid}/screenshot", "POST /games/{gid}/leave", "POST /games/{gid}/move", "POST /games/{gid}/tick", "POST /loop-chat/requests/{rid}", "POST /loop-chat/tasks/{rid}", "POST /me/hush-business/offers", "PUT /addons/b17/convs/{cid}/anniversary/mute", "PUT /conv/{cid}/biz-labels", "PUT /conv/{cid}/bots/{bid}", "PUT /conv/{cid}/group/automod", "PUT /conv/{cid}/group/keywords", "PUT /conv/{cid}/group/members/{uid}", "PUT /conv/{cid}/group/roles", "PUT /conv/{cid}/nickname", "PUT /conv/{cid}/topics", "PUT /conv/{cid}/translate", "PUT /conv/{cid}/voice-room", "PUT /games/{gid}/snapshot","GET /conv/{cid}/export.pdf",
         "DELETE /me/lifereel/shares/{sid}", "DELETE /messages/{mid}", "PATCH /messages/{mid}", "POST /conv/{cid}/group/reports/{rid}/resolve", "POST /conv/{cid}/leave",
         "POST /conv/{cid}/rooms/template", "POST /me/lifereel/shares/{sid}/send", "POST /messages/{mid}/forward", "POST /messages/{mid}/open", "POST /messages/{mid}/pin",
         "POST /messages/{mid}/react", "POST /messages/{mid}/vote", "PUT /conv/{cid}/bans/{uid}"],
@@ -112,7 +113,7 @@ KEPT = {
         "DELETE /addons/b14/convs/{cid}/roles/{uid}", "DELETE /addons/b14/messages/{mid}/voice-note", "DELETE /addons/b14/shop/{sid}", "DELETE /addons/b16/convs/{cid}/weather",
         "DELETE /addons/b9/budget-spends/{sid}", "DELETE /addons/b9/convs/{cid}/timezones", "DELETE /addons/b9/pins/{pid}", "GET /addons/b14/convs/{cid}/polls",
         "GET /addons/b14/convs/{cid}/roles", "GET /addons/b14/convs/{cid}/shop", "GET /addons/b14/convs/{cid}/streak", "GET /addons/b14/convs/{cid}/voice-notes",
-        "GET /addons/b14/night-owl", "GET /addons/b14/night-owl/digest", "GET /addons/b14/streaks", "GET /addons/b15/cards", "GET /addons/b15/convs/{cid}/countdowns",
+        "GET /addons/b14/night-owl", "GET /addons/b14/night-owl/digest", "GET /addons/b14/streaks", "GET /addons/b15/convs/{cid}/countdowns",
         "GET /addons/b15/convs/{cid}/gratitude", "GET /addons/b15/convs/{cid}/place-notes", "GET /addons/b15/convs/{cid}/rules", "GET /addons/b16/convs/{cid}/lost",
         "GET /addons/b16/convs/{cid}/night", "GET /addons/b16/convs/{cid}/packing", "GET /addons/b16/convs/{cid}/recipes", "GET /addons/b16/convs/{cid}/weather",
         "GET /addons/b16/convs/{cid}/workouts", "GET /addons/b16/packing/templates", "GET /addons/b16/recipes/saved", "GET /addons/b17/convs/{cid}/anniversary",
@@ -123,7 +124,7 @@ KEPT = {
         "GET /addons/b8/convs/{cid}/notes", "GET /addons/b8/emergency", "GET /addons/b8/emergency/{uid}", "GET /addons/b8/kindness", "GET /addons/b8/kindness/{uid}",
         "GET /addons/b9/confession-boxes/{bid}", "GET /addons/b9/convs/{cid}/budgets", "GET /addons/b9/convs/{cid}/confession-boxes", "GET /addons/b9/convs/{cid}/pins",
         "GET /addons/b9/convs/{cid}/shelf", "GET /addons/b9/convs/{cid}/sprints", "GET /addons/b9/convs/{cid}/timezones", "GET /addons/capsules", "GET /addons/capsules/{cid}",
-        "GET /addons/convs/{cid}/pacts", "GET /addons/convs/{cid}/tabs", "GET /addons/safe-arrival", "PATCH /addons/b14/shop/{sid}", "PATCH /addons/b15/cards/{card_id}",
+        "GET /addons/convs/{cid}/pacts", "GET /addons/convs/{cid}/tabs", "GET /addons/safe-arrival", "PATCH /addons/b14/shop/{sid}",
         "PATCH /addons/b16/packing/{pid}", "PATCH /addons/b7/trips/{tid}", "POST /travel/trips/{tid}/plan", "PATCH /addons/b8/notes/{nid_}", "PATCH /addons/pacts/{pid}", "POST /addons/b14/convs/{cid}/polls",
         "POST /addons/b14/convs/{cid}/shop", "POST /addons/b14/convs/{cid}/shop/clear", "POST /addons/b14/polls/{pid}/close", "POST /addons/b14/polls/{pid}/vote",
         "POST /addons/b15/cards", "POST /addons/b15/convs/{cid}/cards", "POST /addons/b15/convs/{cid}/countdowns", "POST /addons/b15/convs/{cid}/gratitude",
@@ -230,7 +231,6 @@ KEPT = {
         "GET /org", "POST /org/verify", "POST /org/verify/withdraw", "PUT /org/departments", "PUT /org/legal", "PUT /org/members/{uid}",
     ],
     "loop_sessions.hidden_from (gone_for per host) before a session is shown (VibeSync)": [
-        "GET /vibesync/now",
     ],
     'people() and the other parts ask away_ids': [
         "GET /search/suggest", "GET /search/v2",
