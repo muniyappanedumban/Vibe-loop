@@ -27,6 +27,9 @@ def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 def get_conv(db: Session, cid: str, u: M.User) -> M.Conv:
     c = db.get(M.Conv, cid)
     if not c or u.id not in c.members: raise HTTPException(404, "Conversation not found")
+    if c.group and my_state(c, u.id).get("guestUntil"):      # R164 Guest Window: from its end on, the group is gone for the guest
+        from .routes_groups import guest_over, end_guest
+        if guest_over(c, u.id): end_guest(db, c, u.id); raise HTTPException(404, "Conversation not found")
     if my_state(c, u.id).get("locked"):
         from .duress import decoy
         if decoy(db): raise HTTPException(404, "Conversation not found")   # a decoy session: a locked chat isn't there
