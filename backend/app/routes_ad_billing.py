@@ -228,7 +228,8 @@ PROMO_NS = "money"
 def promo_used(db: Session, adv_id: str, month: str, start: int, end: int, net: int) -> int:
     """How much of this month's net spend promo ad credit paid for. Promo is used first: unused promo at the start of the month plus promo
     granted in it, up to the spend. The remainder carries over (KV money/adPromoLeft:<adv>); the month's figure is kept once
-    (money/adPromoUsed:<adv>:<month>), so a rerun takes nothing twice. A credit-note month uses none."""
+    (money/adPromoUsed:<adv>:<month>), so a rerun takes nothing twice. A credit-note month uses none.
+    Months must be run in order (the monthly run does): a month never run adds its granted promo to nothing (tab vibeloop3 nit)."""
     from .kvutil import kv_lock
     done = db.get(M.KV, (PROMO_NS, f"adPromoUsed:{adv_id}:{month}"))
     if done: return int((done.value or {}).get("used", 0))
