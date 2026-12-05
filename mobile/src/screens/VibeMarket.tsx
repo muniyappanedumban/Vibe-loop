@@ -17,7 +17,7 @@ export function VibeMarket({ navigation }: any) {
   const load = () => { const p = new URLSearchParams(); if (kind) p.set('kind', kind); if (q.trim()) p.set('q', q.trim());
     call<{ items: Offer[] }>('GET', `/market?${p.toString()}`).then(r => { setRows(r.items); setNo(null); }).catch(e => { setRows([]); setNo(e?.message ?? 'Not available'); }); };
   useEffect(() => { load(); }, [kind]);
-  const off = async () => { try { await call('PUT', '/me/modules/vibeMarket', { on: false }); show($t('app.screens.VibeMarket.off_for_you', 'VibeMarket is off for you. Turn it on again in Settings')); navigation.goBack(); } catch (e: any) { show(e?.message ?? 'Not changed', 'err'); } };
+  const off = async () => { try { await call('PUT', '/me/extensions/vibeMarket', { on: false }); show($t('app.screens.VibeMarket.off_for_you', 'VibeMarket is off for you. Turn it on again in Settings')); navigation.goBack(); } catch (e: any) { show(e?.message ?? 'Not changed', 'err'); } };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t('app.screens.VibeMarket.title', 'VibeMarket')} sub={$t('app.screens.VibeMarket.sub', 'Sessions, services and things people offer')} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.sm }}>{KINDS.map(k => <Chip key={k.label} label={$t(`app.screens.VibeMarket.k_${k.key ?? 'all'}`, k.label)} active={kind === k.key} onPress={() => setKind(k.key)} />)}</View>

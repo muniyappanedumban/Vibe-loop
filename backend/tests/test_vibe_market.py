@@ -16,15 +16,21 @@ def on(client, admin, monkeypatch):
     monkeypatch.setitem(BASE["features"], "vibeMarket", True)
     cache.clear()
 
-def test_off_and_own_off(client, riya, on, monkeypatch):
+def test_off_and_own_off(client, riya, admin, on, monkeypatch):
+    """One way to switch it off for oneself: Feature Center's people control (userOff), no second settings key."""
+    from app.cache import cache
+    monkeypatch.setitem(BASE["features"], "extensions", True); cache.clear()
     u1 = login(client, "u1@demo.vibeloop.app")
     assert client.get("/market", headers=u1).status_code == 200
-    assert client.put("/me/modules/vibeMarket", headers=u1, json={"on": False}).json() == {"available": True, "on": False}
+    assert client.put("/me/extensions/vibeMarket", headers=u1, json={"on": False}).status_code == 403      # the admin hasn't let people switch it off
+    assert client.put("/admin/features/center/vibeMarket", headers=admin, json={"rule": {"userOff": True}, "was": {}, "reason": "people may switch VibeMarket off"}).status_code == 200
+    assert client.put("/me/extensions/vibeMarket", headers=u1, json={"on": False}).status_code == 200
     assert client.get("/market", headers=u1).status_code == 404                     # off for this person only
     assert client.get("/market", headers=riya).status_code == 200
-    client.put("/me/modules/vibeMarket", headers=u1, json={"on": True})
-    monkeypatch.setitem(BASE["features"], "vibeMarket", False); from app.cache import cache; cache.clear()
-    assert client.get("/market", headers=u1).status_code == 404 and client.put("/me/modules/vibeMarket", headers=u1, json={"on": False}).status_code == 200
+    assert client.put("/me/extensions/vibeMarket", headers=u1, json={"on": True}).status_code == 200
+    assert client.get("/market", headers=u1).status_code == 200
+    assert client.get("/me/modules/vibeMarket", headers=u1).status_code in (404, 405)   # the old second key is gone
+    with SessionLocal() as db: assert "modules" not in (db.get(M.User, "u1").settings or {})
 
 def test_lists_sessions_and_items_with_their_rules(client, riya, on):
     sid = client.post("/me/coaching/slots", json={"startAt": M.now_ms() + 48 * HOUR, "minutes": 30, "price": 50000, "title": "Song feedback"}, headers=riya).json()["id"]
