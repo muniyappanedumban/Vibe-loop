@@ -169,6 +169,7 @@ META.update({"studioWrite": ("glow", "vibeloop3", "normal", ["aiLabels"])})   # 
 META.update({"safetyWords": ("core", "vibeloop3", "normal", [])})   # R127
 META.update({"safetyRules": ("core", "vibeloop2", "normal", [])})   # R132 safety rules
 META.update({"sealedGroups": ("hush", "vibeloop2", "normal", ["sealed"])})   # R23: needs sealed ON too
+META.update({"worldWindow": ("glow", "vibeloop4", "normal", [])})   # L484 World Window, OFF
 META.update({"starUnstar": ("hush", "vibeloop4", "normal", [])})   # R72: Unstar from the Star Box, OFF
 META.update({"callMissedLabel": ("hush", "vibeloop4", "normal", ["calls"]), "callLogSwipe": ("hush", "vibeloop4", "normal", ["calls"])})   # R72, OFF
 META.update({"chatDateChips": ("hush", "vibeloop4", "normal", []), "chatUnreadDivider": ("hush", "vibeloop4", "normal", [])})   # R72, OFF

@@ -126,6 +126,26 @@ def public_trends(state: str | None = Query(None, pattern=r"^[A-Za-z]{2,4}$"), h
     if not st: out["note"] = "Set your state in your profile for local trends"
     return out
 
+@router.get("/trends/window")
+def world_window(state: str = Query(..., pattern=r"^[A-Za-z]{2,4}$"), hours: int = Query(48, ge=1, le=168),
+                 u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """L484 World Window (features.worldWindow, OFF): what another state is watching, for a state the person PICKS. Never their position.
+    The same counting as /trends/regional (public posts only, MIN_VIEWERS distinct viewers), and each Drop then goes through the feed's own
+    check for this viewer (routes_feed.viewable_posts: audience, private accounts, blocks both ways, leaving accounts)."""
+    from .realtime import feature, section_on
+    if feature(db, u, "worldWindow") is not True: raise HTTPException(404, "Not found")
+    section_on(db, u, "discover")
+    st = state.upper()
+    from .geo_india import STATES
+    if st not in {c for c, *_ in STATES}: raise HTTPException(400, "Pick a state from the list")
+    r = compute(db, hours, st, None, 20)
+    from .routes_feed import viewable_posts
+    from .serial import posts_json
+    order = [x["postId"] for x in r["posts"]]; ok = viewable_posts(db, order, u)
+    rows = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_(ok)))} if ok else {}
+    return {"state": st, "hours": hours, "tags": curated(db, r["tags"], st)[:20], "posts": posts_json(db, [rows[i] for i in order if i in rows][:12], u)}
+
+
 @router.get("/admin/trends/regional")
 def admin_trends(state: str | None = Query(None, pattern=r"^[A-Za-z]{2,4}$"), country: str | None = Query(None, pattern=r"^[A-Za-z]{2}$"),
                  hours: int = Query(24, ge=1, le=168), a: M.User = Depends(ANA), db: Session = Depends(get_db)):

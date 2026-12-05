@@ -162,6 +162,7 @@ BASE["features"]["stickerStudio"] = False  # V2: people make their own Hush stic
 BASE["features"]["appIcons"] = False  # EM-04-040: alternate app icons (needs a store build with expo-alternate-app-icons)
 BASE["features"]["brandDrops"] = False  # SOC-122: off until marketing turns it on (public rail + brand page drops)
 BASE["features"]["chatBackup"] = False  # EM-12-060: passphrase-locked backup file kept by the user (app side only; off until checked on devices)
+BASE["features"]["worldWindow"] = False  # L484 (vibeloop4): Discover shows what another state the person picks is watching (public posts, k-anonymous counts)
 BASE["features"]["starUnstar"] = False  # R72 (vibeloop4): an Unstar button in the Star Box; the row fades out (hush.r72_hush_chats_unstar_fade)
 BASE["features"]["callMissedLabel"] = False  # R72 (vibeloop4): a MISSED label on missed incoming calls in the Ring Log (hush.r72_hush_calls_missed_call_tint)
 BASE["features"]["callLogSwipe"] = False  # R72 (vibeloop4): swipe a Ring Log row left for Call back (hush.r72_hush_calls_call_back_slide)
