@@ -111,3 +111,22 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     r = client.put("/admin/store/access", headers=admin, json={"productId": pid, "userId": "u4", "revoked": True, "reason": "gate calls"}); cache.clear()
     assert r.status_code == 202, r.text      # paid for: always a second person
     assert TARGETS - set(asked) == set()
+
+
+def test_a_non_owner_loosening_ad_review_waits_for_a_second_person(client, admin):
+    """425179bfa rule ("the owner, or two people"): the owner may loosen the two-approval limit alone (above); anybody else with
+    config rights waits for a second person (202) and the stored limit stays as it was until that person approves."""
+    from app.db import SessionLocal
+    from app import models as M, ad_review as AR
+    from tests.conftest import login
+    assert client.put("/admin/ad-review/settings", json={"secondApprovalAbove": 100}, headers=admin).status_code == 200   # tighter: one person
+    with SessionLocal() as db:
+        u = db.get(M.User, "u5"); u.role = "config_manager"; db.commit(); email = u.email
+    cfg = login(client, email)
+    for looser in (200_000, None):
+        r = client.put("/admin/ad-review/settings", json={"secondApprovalAbove": looser}, headers=cfg)
+        assert r.status_code == 202, r.text
+        with SessionLocal() as db: assert AR.limit(db) == 100          # unchanged until a second person approves
+    rid = r.json()["request"]["id"]
+    assert client.post(f"/admin/approvals/requests/{rid}/approve", json={"note": "second look"}, headers=admin).status_code == 200
+    with SessionLocal() as db: assert AR.limit(db) is None
