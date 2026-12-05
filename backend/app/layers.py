@@ -10,7 +10,8 @@ from pydantic import BaseModel, Field
 
 HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 ART = ("marigold", "diya", "kolam", "lotus", "kite", "chai", "rain", "star",
-       "sun", "hills", "palm", "tent", "train", "boat", "auto", "elephant", "parrot", "cat")   # drawn in mobile/src/components/CanvasArt.tsx
+       "sun", "hills", "palm", "tent", "train", "boat", "auto", "elephant", "parrot", "cat",
+       "pongal", "holi", "rakhi", "crescent")   # L1009 festival stickies (tab vibeloop6), drawn the same way   # drawn in mobile/src/components/CanvasArt.tsx
 THEME = ("petals", "rain", "diyas", "confetti", "stars", "grain")   # moving backgrounds over the picture, drawn live: mobile/src/components/Theme.tsx
 EXTRA = ("anim", "align", "outline", "tag")
 BLINK_MAX = 10
