@@ -24,7 +24,8 @@ URL = r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$"
 REFUSED = ("application/x-msdownload", "application/x-msdos-program", "application/x-executable", "application/x-sh", "application/x-bat", "application/x-msi",
            "application/vnd.microsoft.portable-executable", "application/java-archive", "application/javascript", "text/javascript", "text/html", "application/xhtml+xml",
            "image/svg+xml", "application/x-apple-diskimage", "application/vnd.android.package-archive")
-REFUSED_EXT = (".exe", ".bat", ".cmd", ".com", ".msi", ".sh", ".js", ".jar", ".apk", ".dmg", ".html", ".htm", ".svg", ".scr", ".ps1", ".vbs")
+REFUSED_EXT = (".exe", ".bat", ".cmd", ".com", ".msi", ".sh", ".js", ".jar", ".apk", ".dmg", ".html", ".htm", ".svg", ".scr", ".ps1", ".vbs",
+               ".hta", ".lnk", ".reg", ".wsf", ".pif", ".cpl", ".msix", ".appx", ".ipa", ".deb", ".pkg", ".xhtml", ".svgz")
 
 
 def _on(db: Session, u: M.User) -> None: C.on(db, u, "townFiles", "The Hood file library")
@@ -74,6 +75,8 @@ def share(tid: str, b: FileIn, u: M.User = Depends(write_limit("post")), db: Ses
     if mf.size and mf.size > mx * 1024 * 1024: raise HTTPException(413, f"Files in a Hood must be {mx} MB or smaller")
     fid = "fl" + secrets.token_hex(6); now = M.now_ms()
     db.add(M.KV(ns=NS, key=f"{t.id}:{fid}", value={"town": t.id, "by": u.id, "url": b.url, "name": name, "size": mf.size, "mime": mf.mime, "at": now}))
+    if t.open and not t.approval:      # a public Hood: its text is looked at as a channel message is (routes_chat.channel_send)
+        from . import safety_words; safety_words.look(db, u, "hush", name, f"hood:{t.id}:{fid}")
     audit(db, u.handle, "town.file", f"{t.id} {fid}"); db.commit()
     return {"id": fid, "name": name, "size": mf.size, "mime": mf.mime, "at": now}
 

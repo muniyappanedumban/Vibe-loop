@@ -85,3 +85,14 @@ def test_erasure_takes_polls_and_votes(client, kit, on):
         assert db.get(M.KV, ("townpoll", f"{tid}:{mine}")) is None
         v = db.get(M.KV, ("townpoll", f"{tid}:{other}")).value
     assert ids[MEM] not in v["voters"] and [o["votes"] for o in v["options"]] == [0, 1]
+
+
+def test_public_poll_text_is_looked_at_and_votes_are_rate_limited(client, kit, on, monkeypatch):
+    from app import safety_words, ratelimit
+    seen = []; monkeypatch.setattr(safety_words, "look", lambda db, u, app, text, ref: seen.append((app, text, ref)))
+    ids, h, tid = kit
+    pid = client.post(f"/towns/{tid}/polls", headers=h[OWNER], json=Q).json()["id"]
+    assert seen == [("hush", "Picnic day? Sat Sun", f"hood:{tid}:{pid}")]
+    monkeypatch.setitem(ratelimit.WRITE_LIMITS, "react", (1, 1000, 600)); monkeypatch.setattr(ratelimit, "admin_limits", lambda *a, **k: None)
+    assert client.post(f"/towns/{tid}/polls/{pid}/vote", headers=h[MEM], json={"option": 0}).status_code == 200
+    assert client.post(f"/towns/{tid}/polls/{pid}/vote", headers=h[MEM], json={"option": 1}).status_code == 429

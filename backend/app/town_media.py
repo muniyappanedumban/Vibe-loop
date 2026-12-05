@@ -77,6 +77,8 @@ def share(tid: str, b: MediaIn, u: M.User = Depends(write_limit("post")), db: Se
     if mf.kind not in ("image", "video") or not (mf.mime or "").startswith(("image/", "video/")): raise HTTPException(400, "Only photos and videos go in the media tab")
     mid = "md" + secrets.token_hex(6); now = M.now_ms()
     db.add(M.KV(ns=NS, key=f"{t.id}:{mid}", value={"town": t.id, "by": u.id, "url": b.url, "kind": mf.kind, "caption": b.caption.strip(), "at": now}))
+    if t.open and not t.approval:      # a public Hood: its text is looked at as a channel message is (routes_chat.channel_send)
+        from . import safety_words; safety_words.look(db, u, "hush", b.caption.strip(), f"hood:{t.id}:{mid}")
     audit(db, u.handle, "town.media", f"{t.id} {mid}"); db.commit()
     return {"id": mid, "kind": mf.kind, "at": now}
 

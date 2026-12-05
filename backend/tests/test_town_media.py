@@ -74,3 +74,11 @@ def test_erasure(client, kit, on):
         E.run(db, ids[MEM]); E.run(db, ids[ADMIN]); db.commit()
         left = [r.value["by"] for r in db.query(M.KV).filter(M.KV.ns == "townmedia") if r.key.startswith(f"{tid}:")]
         assert left == [ids[MEM2]] and db.get(M.KV, ("towncover", tid)) is None
+
+
+def test_public_captions_are_looked_at(client, kit, on, monkeypatch):
+    from app import safety_words
+    seen = []; monkeypatch.setattr(safety_words, "look", lambda db, u, app, text, ref: seen.append((app, text, ref)))
+    ids, h, tid = kit
+    r = client.post(f"/towns/{tid}/media", headers=h[MEM], json={"url": upload(ids[MEM], "tmdcap"), "caption": "caption words"}); assert r.status_code == 200, r.text
+    assert seen == [("hush", "caption words", f"hood:{tid}:{r.json()['id']}")]

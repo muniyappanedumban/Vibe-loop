@@ -81,3 +81,14 @@ def test_erasure(client, kit, on):
         E.run(db, ids[MEM]); db.commit()
         left = [r.value["by"] for r in db.query(M.KV).filter(M.KV.ns == "townfile") if r.key.startswith(f"{tid}:")]
     assert left == [ids[MEM2]]
+
+
+def test_public_file_names_are_looked_at_and_more_types_refused(client, kit, on, monkeypatch):
+    from app import safety_words, town_files as F
+    seen = []; monkeypatch.setattr(safety_words, "look", lambda db, u, app, text, ref: seen.append((app, text, ref)))
+    ids, h, tid = kit
+    r = client.post(f"/towns/{tid}/files", headers=h[MEM], json={"url": upload(ids[MEM], "tflnamed", *PDF), "name": "named words.pdf"}); assert r.status_code == 200, r.text
+    assert seen == [("hush", "named words.pdf", f"hood:{tid}:{r.json()['id']}")]
+    for ext in (".hta", ".lnk", ".reg", ".wsf", ".pif", ".cpl", ".msix", ".appx", ".ipa", ".deb", ".pkg", ".xhtml", ".svgz"):
+        assert not F.type_ok("application/octet-stream", f"x{ext}")
+        assert client.post(f"/towns/{tid}/files", headers=h[MEM], json={"url": upload(ids[MEM], f"tflbad{ext[1:]}", *PDF), "name": f"bad{ext}"}).status_code == 400

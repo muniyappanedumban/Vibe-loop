@@ -67,14 +67,17 @@ def create(tid: str, b: TownPollIn, u: M.User = Depends(write_limit("post")), db
     if b.closesAt is not None and not (now < b.closesAt <= now + MAX_OPEN_MS): raise HTTPException(400, "A poll closes within 30 days")
     pid = "pl" + secrets.token_hex(6)
     v = {"town": t.id, "by": u.id, "q": b.q.strip(), "options": [{"text": o.strip(), "votes": 0} for o in b.options], "voters": {}, "at": now, "closesAt": b.closesAt}
-    db.add(M.KV(ns=NS, key=f"{t.id}:{pid}", value=v)); audit(db, u.handle, "town.poll", f"{t.id} {pid}"); db.commit()
+    db.add(M.KV(ns=NS, key=f"{t.id}:{pid}", value=v))
+    if t.open and not t.approval:      # a public Hood: its text is looked at as a channel message is (routes_chat.channel_send)
+        from . import safety_words; safety_words.look(db, u, "hush", " ".join([v["q"], *(o["text"] for o in v["options"])]), f"hood:{t.id}:{pid}")
+    audit(db, u.handle, "town.poll", f"{t.id} {pid}"); db.commit()
     return _json(v, pid, u, {u.id: u})
 
 
 class VoteIn(BaseModel): option: int = Field(ge=0, le=5)
 
 @router.post("/towns/{tid}/polls/{pid}/vote")
-def vote(tid: str, pid: str, b: VoteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def vote(tid: str, pid: str, b: VoteIn, u: M.User = Depends(write_limit("react")), db: Session = Depends(get_db)):
     _on(db, u); t, mem = C.member(db, tid, u)
     r = _get(db, t, pid, lock=True); v = r.value          # one vote at a time per poll (as routes_chat.vote)
     if v.get("by") in C.hidden_from(db, u, mem, {v.get("by")}): raise HTTPException(404, "Poll not found")

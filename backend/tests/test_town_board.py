@@ -82,3 +82,15 @@ def test_erased_with_the_person(client, kit, on):
         E.run(db, ids[MEM]); db.commit()
         left = [r.value["by"] for r in db.query(M.KV).filter(M.KV.ns == "townboardc") if r.key.startswith(f"{bid}:")]
     assert left == [ids[MEM2]]
+
+
+def test_public_board_text_is_looked_at_and_leaving_people_are_hidden(client, kit, on, monkeypatch):
+    from app import safety_words
+    seen = []; monkeypatch.setattr(safety_words, "look", lambda db, u, app, text, ref: seen.append((app, text, ref)))
+    ids, h, tid = kit
+    bid = client.post(f"/towns/{tid}/board/posts", headers=h[OWNER], json={"text": "board words"}).json()["id"]
+    assert client.put(f"/towns/{tid}/board/settings", headers=h[OWNER], json={"comments": True}).status_code == 200
+    cid = client.post(f"/towns/{tid}/board/posts/{bid}/comments", headers=h[MEM2], json={"text": "comment words"}).json()["id"]
+    assert ("hush", "board words", f"hood:{tid}:{bid}") in seen and ("hush", "comment words", f"hood:{tid}:{cid}") in seen
+    with SessionLocal() as db: p = db.get(M.User, ids[MEM2]); p.settings = {**(p.settings or {}), "deleteAt": M.now_ms() + 86_400_000}; db.commit()
+    assert client.get(f"/towns/{tid}/board/posts/{bid}/comments", headers=h[MEM]).json() == []

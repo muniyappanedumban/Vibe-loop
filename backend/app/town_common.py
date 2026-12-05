@@ -1,6 +1,7 @@
 """Shared checks for the Town (Hood) page extras: town_board, town_polls, town_media, town_files.
 Each extra has its own switch; every endpoint answers 403 while it is off. Membership, Hood bans and blocks are checked here, on the server."""
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 
@@ -31,7 +32,10 @@ def hidden_from(db: Session, u: M.User, mem: M.TownMember, ids) -> set[str]:
     """Of `ids`, the people in a block with me (either way). Who keeps order sees everything, as in the channels (routes_chat.channel_messages)."""
     if mem.role in MODS: return set()
     from .v2common import blocked_with
-    return blocked_with(db, u.id, set(ids))
+    from .leaving import gone_for
+    ids = {i for i in ids if i}
+    people = {p.id: p for p in db.scalars(select(M.User).where(M.User.id.in_(ids)))} if ids else {}
+    return blocked_with(db, u.id, ids) | {i for i in ids if gone_for(u, people.get(i))}     # and who is leaving, left or suspended (leaving.gone_for)
 
 
 def limit(db: Session, u: M.User, path: str, default: int, lo: int, hi: int) -> int:

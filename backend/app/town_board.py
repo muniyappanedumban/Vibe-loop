@@ -82,6 +82,8 @@ def add_post(tid: str, b: PostIn, u: M.User = Depends(write_limit("post")), db: 
     text = b.text.strip()
     if not text: raise HTTPException(400, "Write something first")
     x = M.TownBoard(town_id=t.id, text=text); db.add(x); db.flush()
+    if t.open and not t.approval:      # a public Hood: its text is looked at as a channel message is (routes_chat.channel_send)
+        from . import safety_words; safety_words.look(db, u, "hush", text, f"hood:{t.id}:{x.id}")
     if b.pinned: db.merge(M.KV(ns=NS, key=x.id, value={"town": t.id, "pinned": True, "pinnedAt": M.now_ms()}))
     audit(db, u.handle, "town.board_post", f"{t.id} {x.id}"); db.commit()
     return {"id": x.id, "text": x.text, "at": x.at, "pinned": b.pinned}
@@ -139,7 +141,10 @@ def add_comment(tid: str, bid: str, b: CommentIn, u: M.User = Depends(write_limi
     _on(db, u); t, _, x = _comments_open(db, tid, u, bid)
     if not b.text.strip(): raise HTTPException(400, "Write something first")
     cid = "c" + secrets.token_hex(6); now = M.now_ms()
-    db.add(M.KV(ns=CMT, key=f"{x.id}:{cid}", value={"town": t.id, "by": u.id, "text": b.text.strip(), "at": now})); db.commit()
+    db.add(M.KV(ns=CMT, key=f"{x.id}:{cid}", value={"town": t.id, "by": u.id, "text": b.text.strip(), "at": now}))
+    if t.open and not t.approval:      # a public Hood: its text is looked at as a channel message is (routes_chat.channel_send)
+        from . import safety_words; safety_words.look(db, u, "hush", b.text.strip(), f"hood:{t.id}:{cid}")
+    db.commit()
     return {"id": cid, "text": b.text.strip(), "at": now, "mine": True}
 
 
