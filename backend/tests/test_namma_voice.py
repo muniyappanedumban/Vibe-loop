@@ -10,7 +10,10 @@ def _no_upload_review(client):
     with SessionLocal() as db: db.merge(M.KV(ns="rights", key="settings", value={"uploadReview": False})); db.commit()
 
 @pytest.fixture()
-def on(monkeypatch): monkeypatch.setitem(BASE["features"], "nammaVoice", True)
+def on(monkeypatch):
+    from app import config
+    from app.cache import cache
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "nammaVoice", True); cache.clear(); yield; cache.clear()
 
 
 def _audio(mid, owner="usr_riya", sec=20, mime="audio/mp4", kind="audio"):

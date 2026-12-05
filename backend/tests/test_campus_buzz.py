@@ -8,7 +8,10 @@ from tests.town_kit import people, heads, ban, OWNER, ADMIN, MEM, MEM2, OUT
 
 
 @pytest.fixture()
-def on(monkeypatch): monkeypatch.setitem(BASE["features"], "campusBuzz", True)
+def on(monkeypatch):
+    from app import config
+    from app.cache import cache
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "campusBuzz", True); cache.clear(); yield; cache.clear()
 
 @pytest.fixture()
 def kit(client):

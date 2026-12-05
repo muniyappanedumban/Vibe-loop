@@ -10,7 +10,10 @@ HOUR = 3600_000
 
 
 @pytest.fixture()
-def on(monkeypatch): monkeypatch.setitem(BASE["features"], "matchVibes", True)
+def on(monkeypatch):
+    from app import config
+    from app.cache import cache
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "matchVibes", True); cache.clear(); yield; cache.clear()
 
 @pytest.fixture()
 def kit(client):
