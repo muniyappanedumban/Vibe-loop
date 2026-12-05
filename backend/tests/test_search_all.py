@@ -52,3 +52,18 @@ def test_private_search_leaves_no_history(client, riya, admin):
         ask(client, riya, "riya", private=1)
         assert client.get("/me/search-history", headers=riya).json() == before
     finally: set_features(client, admin, unifiedSearch=False)
+
+
+def test_an_under_18_or_suspended_authors_event_does_not_show_to_strangers(client, riya, admin):
+    with SessionLocal() as db:
+        for uid, k in (("sa_kid", {"profile": {"birthDate": "2012-01-01"}}), ("sa_gone", {"suspended": True})):
+            if not db.get(M.User, uid): db.add(M.User(id=uid, email=f"{uid}@t.example", handle="@" + uid.replace("_", ""), name="N " + uid, role="user", password_hash="!x", **k))
+        db.flush()
+        for i, a in (("lv_sa1", "sa_kid"), ("lv_sa2", "sa_gone"), ("lv_sa3", "u1")):
+            if not db.get(M.LiveEvent, i): db.add(M.LiveEvent(id=i, author_id=a, title="Quasarfest night", at=M.now_ms(), status="live", audience="public", started_at=M.now_ms()))
+        db.commit()
+    set_features(client, admin, unifiedSearch=True)
+    try:
+        ids = {e["id"] for e in ask(client, riya, "quasarfest", cats="events").json()["results"]["events"]}
+        assert ids == {"lv_sa3"}
+    finally: set_features(client, admin, unifiedSearch=False)

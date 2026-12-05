@@ -53,6 +53,17 @@ def _connected(db: Session, u: M.User, ids: list[str]) -> set[str]:
     return a | b
 
 
+def _authors_ok(db: Session, u: M.User, ids) -> set[str]:
+    """Authors whose things may show to u here: there (not suspended, erased or leaving, gone_for), and, for an adult viewer, not an
+    under-18 they aren't already connected to (the same rule as the people category)."""
+    from .leaving import gone_for
+    ids = {i for i in ids if i}; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))} if ids else {}
+    ok = {i for i, x in users.items() if not gone_for(u, x)}
+    if not _minor(u):
+        young = {i for i in ok if _minor(users[i])}; ok -= young - _connected(db, u, list(young))
+    return ok
+
+
 def _people(db, u, q, n, creators=False):
     from .routes_search2 import people, person_json
     rows = people(db, u, q, n * 3 if creators else n)
@@ -76,10 +87,10 @@ def _blinks(db, u, q, n):
     from .blink_rule import alive, for_some, removed
     rows = db.scalars(select(M.Spark).where(away_sql(M.Spark.author_id, u.id), M.Spark.author_id.in_(open_to(u)), has(func.lower(M.Spark.text), q))
                       .order_by(M.Spark.at.desc()).limit(n * 4)).all()
-    out = []
+    out = []; ok = _authors_ok(db, u, {s.author_id for s in rows})
     for s in rows:
         a = db.get(M.User, s.author_id)
-        if alive(s) and not for_some(s) and not removed(a): out.append({"id": s.id, "text": (s.text or "")[:140], "at": s.at, "author": {"id": a.id, "handle": a.handle, "name": a.name}})
+        if alive(s) and not for_some(s) and not removed(a) and s.author_id in ok: out.append({"id": s.id, "text": (s.text or "")[:140], "at": s.at, "author": {"id": a.id, "handle": a.handle, "name": a.name}})
     return out[:n]
 
 
@@ -121,7 +132,8 @@ def _events(db, u, q, n):
     from .routes_search2 import esc
     rows = db.scalars(select(M.LiveEvent).where(func.lower(M.LiveEvent.title).like(f"%{esc(q)}%", escape="\\"), M.LiveEvent.status.in_(("live", "scheduled", "planned")),
                                                  M.LiveEvent.audience == "public", away_sql(M.LiveEvent.author_id, u.id)).order_by(M.LiveEvent.id.desc()).limit(n)).all()
-    return [{"id": e.id, "title": e.title, "status": e.status} for e in rows]
+    ok = _authors_ok(db, u, {e.author_id for e in rows})
+    return [{"id": e.id, "title": e.title, "status": e.status} for e in rows if e.author_id in ok]
 
 
 def _jobs(db, u, q, n):
@@ -131,7 +143,8 @@ def _jobs(db, u, q, n):
     J = M.JobPost; like = f"%{esc(q)}%"
     rows = db.scalars(select(J).where(J.status == "open", or_(func.lower(J.title).like(like, escape="\\"), func.lower(J.place).like(like, escape="\\")),
                                       away_sql(J.owner_id, u.id)).order_by(J.created_at.desc()).limit(n)).all()
-    return [{"id": j.id, "title": j.title, "place": j.place, "district": j.district} for j in rows]
+    ok = _authors_ok(db, u, {j.owner_id for j in rows})
+    return [{"id": j.id, "title": j.title, "place": j.place, "district": j.district} for j in rows if j.owner_id in ok]
 
 
 def _ads(db, u, q, n):
