@@ -9,3 +9,5 @@ test('stars groups the people under each interest', () => {
 import { byDay, nextStep, vibeFlowOn } from '../src/lib/vibeModules.ts';
 test('byDay groups newest first', () => { const a = new Date(2026, 0, 2, 10).getTime(), b = new Date(2026, 0, 2, 9).getTime(), c = new Date(2026, 0, 1).getTime(); assert.deepEqual(byDay([{ at: c }, { at: b }, { at: a }]).map(g => g.items.length), [2, 1]); });
 test('nextStep is the first not done', () => { assert.equal(nextStep([{ id: 'a', done: true }, { id: 'b', done: false }])?.id, 'b'); assert.equal(nextStep([{ done: true }]), null); assert.equal(vibeFlowOn({ vibeFlow: 1 }), false); });
+import { within } from '../src/lib/vibeModules.ts';
+test('within: near and far', () => { assert.equal(within({ lat: 13.05, lng: 80.28 }, { lat: 13.0505, lng: 80.2805 }), true); assert.equal(within({ lat: 13.05, lng: 80.28 }, { lat: 12.97, lng: 77.59 }), false); });

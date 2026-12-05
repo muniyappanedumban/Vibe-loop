@@ -27,3 +27,10 @@ export function byDay<T extends { at: number }>(items: T[]): { day: string; item
 }
 /** The first step of the journey not done yet, or null when all are. */
 export const nextStep = <T extends { done: boolean }>(steps: T[]): T | null => steps.find(s => !s.done) ?? null;
+export const capsulePlaceOn = (features: unknown) => f(features, 'vibeCapsulePlace');
+/** R167-08 place capsules: whether the phone is within `km` of the place it kept. Decided on the phone only; no position leaves it. */
+export function within(a: { lat: number; lng: number }, b: { lat: number; lng: number }, km = 0.3): boolean {
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h))) <= km;
+}

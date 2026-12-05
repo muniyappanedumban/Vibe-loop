@@ -122,7 +122,7 @@ class Viewer:
         if mode: return x.get(mode)
         return x["glow"] if len(x) == 2 and x["glow"] == x["hush"] else None      # which section isn't known: only what holds in both
 
-USER_OFF = {"vibeId", "vibeConstellation", "vibeTrace", "vibeCapsule", "vibeEcho", "vibeArchive", "vibeFlow"}      # R167 (owner 5 Dec): every innovation module can be switched off by the person, unless the admin's rule says userOff false
+USER_OFF = {"vibeId", "vibeConstellation", "vibeTrace", "vibeCapsule", "vibeEcho", "vibeArchive", "vibeFlow", "vibeCapsulePlace"}      # R167 (owner 5 Dec): every innovation module can be switched off by the person, unless the admin's rule says userOff false
 
 
 def may_switch_off(key: str, rule: dict) -> bool:

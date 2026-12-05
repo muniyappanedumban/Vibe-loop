@@ -87,6 +87,7 @@ META["vibeId"] = ("glow", "vibeloop7", "normal", [])   # R167-01
 META["vibeConstellation"] = ("glow", "vibeloop7", "normal", [])   # R167-04
 META["vibeTrace"] = ("glow", "vibeloop7", "normal", [])   # R167-07
 META["vibeCapsule"] = ("glow", "vibeloop7", "normal", [])   # R167-08 (Glow part; needs addons.glow.capsules, asked by routes_addons)
+META["vibeCapsulePlace"] = ("glow", "vibeloop7", "normal", ["vibeCapsule"])   # R167-08 place capsules (location: asked by location_gate.allowed)
 META["vibeEcho"] = ("glow", "vibeloop7", "normal", ["echoes"])   # R167-09
 META["vibeArchive"] = ("glow", "vibeloop7", "normal", [])   # R167-10
 META["vibeFlow"] = ("glow", "vibeloop7", "normal", [])   # R167-15

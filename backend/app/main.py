@@ -1288,6 +1288,7 @@ from . import spotlight; app.include_router(spotlight.router)  # R164 Spotlight 
 from . import vibe_id; app.include_router(vibe_id.router)  # R167-01 VibeID (features.vibeId, OFF)
 from . import vibe_constellation; app.include_router(vibe_constellation.router)  # R167-04 (features.vibeConstellation, OFF)
 from . import vibe_trace; app.include_router(vibe_trace.router)  # R167-07 (features.vibeTrace, OFF)
+from . import vibe_capsule_place; app.include_router(vibe_capsule_place.router)  # R167-08 place capsules (features.vibeCapsulePlace, OFF); before vibe_capsule: /vibe-capsules/place
 from . import vibe_capsule; app.include_router(vibe_capsule.router)  # R167-08 (features.vibeCapsule, OFF)
 from . import vibe_echo; app.include_router(vibe_echo.router)  # R167-09 (features.vibeEcho, OFF)
 from . import vibe_archive; app.include_router(vibe_archive.router)  # R167-10 (features.vibeArchive, OFF)
