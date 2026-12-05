@@ -1437,3 +1437,4 @@ from . import finance_close; app.include_router(finance_close.router)  # L1487 d
 from . import voice_bits; app.include_router(voice_bits.router)  # AI-area gaps L1272/L1166: voice intro on a profile, voice note on a photo post (features.voiceIntro, voiceCaption OFF; tab vibeloop4)
 from . import loop_why; app.include_router(loop_why.router)  # AI-area gap L1627: plain reasons after a low Loop Score, owner only (features.loopWhy OFF; tab vibeloop4)
 from . import vibesync; app.include_router(vibesync.router)  # R167-03 VibeSync: open Glow sessions starting soon across the session modules (features.vibeSync OFF; tab vibeloop4)
+from . import vibe_pulse; app.include_router(vibe_pulse.router)  # R167-12 VibePulse: one personal activity dashboard, own eyes only (features.vibePulse OFF)

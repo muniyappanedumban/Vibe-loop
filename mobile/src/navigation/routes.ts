@@ -314,6 +314,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'PollOfPlans', folder: '243-poll-of-plans', query: 'convId=cv_weekend' },
   { name: 'PrivacyDashboard', folder: '244-privacy-dashboard' },
   { name: 'Wellbeing', folder: '245-wellbeing' },
+  { name: 'VibePulse', folder: '245b-vibe-pulse' },
   { name: 'CreatorInsights', folder: '246-creator-insights' },
   { name: 'BlinkArchive', folder: '247-blink-archive' },
   { name: 'ChangePassword', folder: '254-change-password' },
