@@ -101,7 +101,7 @@ export function NewPost({ navigation, route }: any) {
   const maxPhotos = useLimit('maxPhotosPerPost', 10); const schedMax = useLimit('scheduleMaxDays', 30);
   // V7 media: one tray for every Drop/Blink — multi-select photo+video, camera, per-item edit (size/crop/filter/light),
   // reorder, replace, remove, upload progress + retry. A Drop holds up to maxPhotos; each Blink item becomes its own Blink.
-  const oneTap = useConfig(c => (c.cfg.features as any).makeOneTap === true);
+  const oneTap = useConfig(c => (c.cfg.features as any).makeOneTap === true); const camOn = useConfig(c => (c.cfg.features as any).makeCamera === true);
   const tray = useMediaTray(mode === 'thought' ? 0 : mode === 'story' ? 10 : maxPhotos); const darkroomOn = useFeature('darkroom'); const altOn = useAltOn(); const [alts, setAlts] = useState<Alts>({});
   const first = tray.items[0];
   const mediaHelpersOn = useConfig(x => x.cfg.features.mediaHelpers === true);   // R71 area 12 (vibeloop2 e2fc1708), OFF
@@ -127,6 +127,7 @@ export function NewPost({ navigation, route }: any) {
   // Quiet Share is a Drop-only audience; a Blink is either public or Circle, so never let 'quiet' fall through to public.
   useEffect(() => { if (mode === 'story' && audience === 'quiet') setAudience('circle'); }, [mode, audience]);
   // Quick photo (Vibe Tap / CAT10K M094.A03): open straight into the camera once.
+  useEffect(() => { const c = route?.params?.captured; if (Array.isArray(c) && c.length) { tray.add(c); navigation.setParams({ captured: undefined }); } }, [route?.params?.captured]);   // R171: what the Make camera took
   useEffect(() => { if (route?.params?.camera) pickMany('camera', { allow: 'all' }).then(f => { if (f.length) tray.add(f); }).catch(e => show(e.message, 'err')); }, []);
   const frameIds = React.useRef<Record<string, string>>({}); const frameId = (k: string) => (frameIds.current[k] ??= uid('s'));
   const postVidMax = useLimit('postVideoMaxSec', 60); const blinkVidMax = useLimit('blinkVideoMaxSec', 60); const blinkMax = useLimit('blinkHours', 24); const glow = useDefaults()?.glow; const schedOn = glow?.schedulePosts !== false;
@@ -284,7 +285,7 @@ export function NewPost({ navigation, route }: any) {
       <Screen>
         <Ev motionKey="glow.draft_saved" kind="shimmer" when={savedOnce.current} trigger={savedOnce.current}><Header title={$t("app.screens.Studio.make", "Make")} sub={draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : 'Drop, thought or Blink'} right={draftsOn && isOnline ? <Btn small kind="ghost" title={$t("app.screens.Studio.drafts", "Drafts")} icon="archive" onPress={() => navigation.navigate('Drafts')} /> : undefined} /></Ev>
         {oneTap && mode !== 'thought' ? <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>{/* R171: one tap to the camera or the gallery (features.makeOneTap, OFF) */}
-          <Btn title={$t("app.screens.Studio.camera", "Camera")} icon="camera" style={{ flex: 1 }} onPress={() => pickMany('camera', { allow: 'all' }).then(f => { if (f.length) tray.add(f); }).catch((e: any) => show(e.message, 'err'))} />
+          <Btn title={$t("app.screens.Studio.camera", "Camera")} icon="camera" style={{ flex: 1 }} onPress={() => camOn ? navigation.navigate('MakeCamera') : pickMany('camera', { allow: 'all' }).then(f => { if (f.length) tray.add(f); }).catch((e: any) => show(e.message, 'err'))} />
           <Btn title={$t("app.screens.Studio.gallery", "Gallery")} icon="image" kind="ghost" style={{ flex: 1 }} onPress={() => pickMany('gallery', { allow: 'all', max: mode === 'story' ? 10 : maxPhotos }).then(f => { if (f.length) tray.add(f); }).catch((e: any) => show(e.message, 'err'))} />
         </View> : null}
         <Chip label={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} />

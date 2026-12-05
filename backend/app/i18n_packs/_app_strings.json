@@ -6408,5 +6408,22 @@
  "app.chat.HoodIdentity.c_1C7B3C": "Leaf green",
  "app.chat.HoodIdentity.checking": "Your picture is being checked. It appears in a minute.",
  "app.screens.Studio.camera": "Camera",
- "app.screens.Studio.gallery": "Gallery"
+ "app.screens.Studio.gallery": "Gallery",
+ "app.screens.MakeCamera.title": "Camera",
+ "app.screens.MakeCamera.off": "This camera isn't available right now.",
+ "app.screens.MakeCamera.no_camera": "The camera isn't available in this version of the app.",
+ "app.screens.MakeCamera.why": "Make uses your camera for photos and short videos. Nothing is shared until you post.",
+ "app.screens.MakeCamera.allow": "Allow camera",
+ "app.screens.MakeCamera.need_mic": "A video needs the microphone. Allow it, or take a photo.",
+ "app.screens.MakeCamera.failed": "That didn't work. Try again.",
+ "app.screens.MakeCamera.close": "Close camera",
+ "app.screens.MakeCamera.flash": "Flash",
+ "app.screens.MakeCamera.timer": "Timer",
+ "app.screens.MakeCamera.zoom": "Zoom",
+ "app.screens.MakeCamera.flip": "Switch camera",
+ "app.screens.MakeCamera.stop": "Stop recording",
+ "app.screens.MakeCamera.take": "Take photo",
+ "app.screens.MakeCamera.record": "Record video",
+ "app.screens.MakeCamera.photo": "Photo",
+ "app.screens.MakeCamera.video": "Video"
 }

@@ -1,0 +1,90 @@
+/* R171 Make camera (owner approved the redesign, 5 Dec; tab vibeloop6). features.makeCamera, strict OFF.
+   Front/rear, flash, timer 3/10 s, zoom, a 9:16 / 4:5 / 1:1 guide, photo or video 15/30/60 s (never past the admin's
+   limits.shortVideoMaxSec). What you take goes back to Make (route param `captured`), into the same media tray as the Gallery.
+   The looks carousel is tab vibeloop5's ONE filter catalog (features.filterCatalog); it is not drawn here until that ships.
+   Reduce Motion: no animation here. Needs a development build (expo-camera). */
+import React, { useEffect, useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
+import { t as $t, useConfig, useLimit } from '../lib/config';
+import { ASPECTS, TIMERS, VIDEO_SECS, ZOOMS, allowedSecs, guide, makeCameraOn, type Aspect } from '../lib/makeCamera';
+import { Btn, Chip, Header, Screen } from '../components/UI';
+import { Icon } from '../components/Icon';
+import { LightStatusBar } from '../components/LightStatusBar';
+import { S, T } from '../theme/tokens';
+
+const Cam: any = Platform.OS === 'web' ? null : (() => { try { return require('expo-camera'); } catch { return null; } })();
+
+export function MakeCamera({ navigation }: any) {
+  const on = useConfig(s => makeCameraOn(s.cfg.features)); const focused = useIsFocused(); const { width, height } = useWindowDimensions();
+  const max = useLimit('shortVideoMaxSec', 60);
+  const [perm, ask] = Cam?.useCameraPermissions?.() ?? [null, async () => null];
+  const [mic, askMic] = Cam?.useMicrophonePermissions?.() ?? [null, async () => null];
+  const ref = useRef<any>(null);
+  const [facing, setFacing] = useState<'front' | 'back'>('back'); const [flash, setFlash] = useState<'off' | 'on'>('off');
+  const [zoom, setZoom] = useState<number>(0); const [timer, setTimer] = useState<number>(0); const [aspect, setAspect] = useState<Aspect>('9:16');
+  const [mode, setMode] = useState<'photo' | 'video'>('photo'); const [secs, setSecs] = useState<number>(15);
+  const [count, setCount] = useState(0); const [recording, setRecording] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const tick = useRef<any>(null);
+  useEffect(() => () => clearInterval(tick.current), []);
+  if (!on) return <Screen><Header title={$t("app.screens.MakeCamera.title", "Camera")} /><Text style={T.small}>{$t("app.screens.MakeCamera.off", "This camera isn't available right now.")}</Text></Screen>;
+  if (!Cam) return <Screen><Header title={$t("app.screens.MakeCamera.title", "Camera")} /><Text style={T.small}>{$t("app.screens.MakeCamera.no_camera", "The camera isn't available in this version of the app.")}</Text></Screen>;
+  if (!perm?.granted) return <Screen><Header title={$t("app.screens.MakeCamera.title", "Camera")} />
+    <Text style={T.body}>{$t("app.screens.MakeCamera.why", "Make uses your camera for photos and short videos. Nothing is shared until you post.")}</Text>
+    <Btn title={$t("app.screens.MakeCamera.allow", "Allow camera")} onPress={() => { ask().catch(() => {}); }} style={{ marginTop: S.md }} /></Screen>;
+  const back = (f: { uri: string; mime: string; kind: 'image' | 'video'; name: string; width?: number; height?: number; durationSec?: number }) => navigation.navigate('Create', { captured: [{ ...f, size: 0, aspect }] });
+  const shoot = async () => {
+    setErr(null);
+    try {
+      if (mode === 'photo') {
+        const p = await ref.current?.takePictureAsync({ quality: 0.85 });
+        if (p?.uri) back({ uri: p.uri, mime: 'image/jpeg', kind: 'image', name: 'photo.jpg', width: p.width, height: p.height });
+      } else {
+        if (!mic?.granted) { const r = await askMic(); if (!r?.granted) return setErr($t("app.screens.MakeCamera.need_mic", "A video needs the microphone. Allow it, or take a photo.")); }
+        const limit = allowedSecs(secs, max); setRecording(true);
+        const v = await ref.current?.recordAsync({ maxDuration: limit });
+        setRecording(false);
+        if (v?.uri) back({ uri: v.uri, mime: 'video/mp4', kind: 'video', name: 'video.mp4', durationSec: limit });
+      }
+    } catch (e: any) { setRecording(false); setErr(e?.message ?? $t("app.screens.MakeCamera.failed", "That didn't work. Try again.")); }
+  };
+  const press = () => {
+    if (recording) { ref.current?.stopRecording?.(); return; }
+    if (!timer) return void shoot();
+    setCount(timer); clearInterval(tick.current);
+    tick.current = setInterval(() => setCount(c => { if (c <= 1) { clearInterval(tick.current); void shoot(); return 0; } return c - 1; }), 1000);
+  };
+  const g = guide(width, height, aspect);
+  const bar = { position: 'absolute' as const, backgroundColor: 'rgba(0,0,0,0.55)' };
+  return <View style={{ flex: 1, backgroundColor: '#000' }}>
+    <LightStatusBar />
+    <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} flash={flash} enableTorch={mode === 'video' && flash === 'on'} zoom={zoom} mode={mode === 'video' ? 'video' : 'picture'} active={focused} />
+    {/* what the crop keeps: shaded bars outside the chosen shape */}
+    <View pointerEvents="none" style={[bar, { left: 0, right: 0, top: 0, height: g.y }]} /><View pointerEvents="none" style={[bar, { left: 0, right: 0, top: g.y + g.h, bottom: 0 }]} />
+    <View pointerEvents="none" style={[bar, { left: 0, top: g.y, width: g.x, height: g.h }]} /><View pointerEvents="none" style={[bar, { right: 0, top: g.y, width: g.x, height: g.h }]} />
+    <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Pressable onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.close", "Close camera")} hitSlop={10}><Icon name="close" size={26} color="#fff" /></Pressable>
+      <View style={{ flex: 1 }} />
+      <Pressable onPress={() => setFlash(f => (f === 'off' ? 'on' : 'off'))} accessibilityRole="switch" accessibilityState={{ checked: flash === 'on' }} accessibilityLabel={$t("app.screens.MakeCamera.flash", "Flash")} hitSlop={10}><Icon name="bolt" size={24} color={flash === 'on' ? '#FFD54A' : '#fff'} /></Pressable>
+      <Pressable onPress={() => setTimer(t => TIMERS[(TIMERS.indexOf(t as any) + 1) % TIMERS.length])} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.timer", "Timer") + (timer ? ` ${timer}s` : '')} hitSlop={10}>
+        <Text style={{ color: '#fff', fontWeight: '800' }}>{timer ? `${timer}s` : $t("app.screens.MakeCamera.timer", "Timer")}</Text></Pressable>
+      <Pressable onPress={() => setZoom(z => ZOOMS[(ZOOMS.indexOf(z as any) + 1) % ZOOMS.length])} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.zoom", "Zoom")} hitSlop={10}>
+        <Text style={{ color: '#fff', fontWeight: '800' }}>{`${1 + zoom * 4}x`}</Text></Pressable>
+      <Pressable onPress={() => setFacing(f => (f === 'back' ? 'front' : 'back'))} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.flip", "Switch camera")} hitSlop={10}><Icon name="redo" size={24} color="#fff" /></Pressable>
+    </View>
+    {count ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Text style={{ color: '#fff', fontSize: 96, fontWeight: '900' }}>{count}</Text></View> : null}
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 36, alignItems: 'center', gap: 12 }}>
+      {err ? <Text accessibilityRole="alert" style={{ color: '#fff', backgroundColor: 'rgba(200,0,0,0.7)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>{err}</Text> : null}
+      <View style={{ flexDirection: 'row', gap: 8 }}>{(Object.keys(ASPECTS) as Aspect[]).map(a => <Chip key={a} label={a} active={aspect === a} onPress={() => setAspect(a)} />)}</View>
+      {mode === 'video' ? <View style={{ flexDirection: 'row', gap: 8 }}>{VIDEO_SECS.filter(s => s <= max || s === VIDEO_SECS[0]).map(s => <Chip key={s} label={`${s}s`} active={secs === s} onPress={() => setSecs(s)} />)}</View> : null}
+      <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={recording ? $t("app.screens.MakeCamera.stop", "Stop recording") : mode === 'photo' ? $t("app.screens.MakeCamera.take", "Take photo") : $t("app.screens.MakeCamera.record", "Record video")}
+        style={{ width: 78, height: 78, borderRadius: 39, borderWidth: 5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: recording ? 28 : 60, height: recording ? 28 : 60, borderRadius: recording ? 6 : 30, backgroundColor: mode === 'video' ? '#E5484D' : '#fff' }} />
+      </Pressable>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Chip label={$t("app.screens.MakeCamera.photo", "Photo")} active={mode === 'photo'} onPress={() => !recording && setMode('photo')} />
+        <Chip label={$t("app.screens.MakeCamera.video", "Video")} active={mode === 'video'} onPress={() => !recording && setMode('video')} />
+      </View>
+    </View>
+  </View>;
+}
