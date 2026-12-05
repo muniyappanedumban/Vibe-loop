@@ -120,7 +120,8 @@ function proxyApi(req, res, cfg) {
 }
 
 let cspCache;
-async function csp(cfg) {
+export const _resetCsp = () => { cspCache = undefined; };
+export async function csp(cfg) {
   if (cspCache) return cspCache;
   let hashes = [];
   try {
@@ -130,7 +131,10 @@ async function csp(cfg) {
   const api = (() => { try { return cfg.apiOrigin ? new URL(cfg.apiOrigin).origin : ''; } catch { return ''; } })();
   return (cspCache = [
     "default-src 'self'", `script-src 'self' ${hashes.join(' ')}`.trim(), "style-src 'self' 'unsafe-inline'", `img-src 'self' data: ${api}`.trim(),
-    "font-src 'self'", `connect-src 'self' ${api}`.trim(),      // the API: help box, published legal contacts, site look (they fetch it from the browser) "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self' mailto:", "object-src 'none'",
+    // The pages call the API through this server's own proxy (/api/vibeloop, same origin: VITE_API_BASE_URL=/api/vibeloop in both compose files),
+    // so 'self' covers them. The API origin is added only for a build whose VITE_API_BASE_URL is a full https address.
+    "font-src 'self'", `connect-src 'self' ${api}`.trim(),
+    "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self' mailto:", "object-src 'none'",
   ].join('; '));
 }
 
