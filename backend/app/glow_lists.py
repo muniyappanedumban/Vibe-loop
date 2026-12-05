@@ -7,7 +7,7 @@
   GET /glow/most?by=saved|discussed&days=   L1591 Most Saved / Most Discussed: counted in different people, at least MIN_VIEWERS. features.mostLists
   GET /glow/look?emoji=          L1571 search by emoji. features.lookSearch (colour and mood: colour_search.py G16, not repeated here)
 
-The state is the one the person picks (query) or the home state they set by hand (/me/region); never a position. Every Drop shown passes
+The state is the one the person picks now (?state=; the app remembers the pick); never the profile state, never a position. Counted lists are cached KEEP seconds. Every Drop shown passes
 routes_feed.viewable_posts for the viewer (blocks, private accounts, circles, hidden, scheduled), then content preferences."""
 import re
 from typing import Literal
@@ -33,9 +33,18 @@ def _on(db: Session, u: M.User, k: str):
 
 def _state(db: Session, u: M.User, state: str | None) -> str | None:
     from .geo_india import STATES
-    st = (state or u.state or "").strip().upper() or None
+    st = (state or "").strip().upper() or None      # only the state picked now (the app remembers the pick), never the profile's
     if st and st not in {s[0] for s in STATES}: raise HTTPException(400, "Unknown state")
     return st
+
+LOOK_DAYS = 30  # emoji search reads Drops of the last 30 days only
+KEEP = 300      # seconds a counted list is reused (MED 1: the same answer for everyone of a state; who may see each Drop is still asked per viewer)
+
+def top_posts(db: Session, hours: int, state: str, n: int) -> list[str]:
+    """regional_trends.compute's post ids, cached per (hours, state, n)."""
+    from .cache import cache
+    from .regional_trends import compute
+    return cache.get_or_set(f"glow:top:{hours}:{state}:{n}", KEEP, lambda: [x["postId"] for x in compute(db, hours, state, None, n)["posts"]])
 
 def _show(db: Session, u: M.User, ids: list[str], n: int = PAGE) -> list[dict]:
     """In the given order, only what this viewer may see and has not hidden."""
@@ -62,9 +71,8 @@ def festival(state: str | None = Query(None, max_length=4), u: M.User = Depends(
     if not st: return {"state": None, "festival": None, "items": [], "note": "Pick a state"}
     c = festival_now(db, st)
     if not c: return {"state": st, "festival": None, "items": []}
-    from .regional_trends import compute
     from .routes_search2 import tag_posts
-    tag = festival_tag(c); local = [x["postId"] for x in compute(db, 72, st, None, 50)["posts"]]
+    tag = festival_tag(c); local = top_posts(db, 72, st, 50)
     rows = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_(local)))} if local else {}
     ids = [i for i in local if i in rows and tag in _tags(rows[i])] + [p.id for p in tag_posts(db, u, tag, PAGE)]
     return {"state": st, "festival": {"key": c["key"], "name": c.get("name") or c["key"], "tag": tag, "endAt": c["endAt"]}, "items": _show(db, u, ids)}
@@ -73,8 +81,7 @@ def festival(state: str | None = Query(None, max_length=4), u: M.User = Depends(
 def foodie(state: str | None = Query(None, max_length=4), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "foodieStreets"); st = _state(db, u, state)
     if not st: return {"state": None, "items": [], "note": "Pick a state"}
-    from .regional_trends import compute
-    top = [x["postId"] for x in compute(db, 168, st, None, 100)["posts"]]
+    top = top_posts(db, 168, st, 100)
     rows = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_(top)))} if top else {}
     ids = [i for i in top if i in rows and (rows[i].interest == "Food" or _tags(rows[i]) & FOOD)]
     return {"state": st, "items": _show(db, u, ids)}
@@ -85,25 +92,27 @@ def desi(state: str | None = Query(None, max_length=4), lang: str | None = Query
     from .text_lang import LANGS, language
     if lang and lang not in LANGS: raise HTTPException(400, "Unknown language")
     if not st: return {"state": None, "lang": lang, "items": [], "note": "Pick a state"}
-    from .regional_trends import compute
-    top = [x["postId"] for x in compute(db, 168, st, None, 100)["posts"]]
+    top = top_posts(db, 168, st, 100)
     rows = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_(top)))} if top else {}
     ids = [i for i in top if i in rows and (not lang or language(rows[i].text) == lang)]
     return {"state": st, "lang": lang, "langs": LANGS, "items": _show(db, u, ids)}
 
-@router.get("/glow/most")
-def most(by: Literal["saved", "discussed"] = "saved", days: int = Query(7, ge=1, le=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u, "mostLists")
+def _most_rows(db: Session, by: str, days: int) -> list[list]:
+    """[[post id, people]], the 60 most, counted in different people (at least MIN_VIEWERS). Leaving and blocked authors are dropped per viewer by _show."""
     from .regional_trends import MIN_VIEWERS
     from .private_account import private_rows
-    from .leaving import LIST
     since = M.now_ms() - days * 86_400_000
     if by == "saved": who, pid, q = M.Edge.user_id, M.Edge.target, select(M.Edge.target, func.count(func.distinct(M.Edge.user_id))).where(M.Edge.kind == "save", M.Edge.at >= since)
     else: who, pid, q = M.Comment.by, M.Comment.post_id, select(M.Comment.post_id, func.count(func.distinct(M.Comment.by))).where(M.Comment.held == False, M.Comment.at >= since)  # noqa: E712
     n = func.count(func.distinct(who))
-    pub = select(M.Post.id).join(M.User, M.User.id == M.Post.author_id).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public",  # noqa: E712
-                                                                             ~func.coalesce(private_rows(), False), M.Post.author_id.not_in(select(M.KV.key).where(M.KV.ns == LIST)))
-    rows = db.execute(q.where(pid.in_(pub)).group_by(pid).having(n >= MIN_VIEWERS).order_by(n.desc(), pid).limit(60)).all()
+    pub = select(M.Post.id).join(M.User, M.User.id == M.Post.author_id).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", ~func.coalesce(private_rows(), False))  # noqa: E712
+    return [[i, c] for i, c in db.execute(q.where(pid.in_(pub)).group_by(pid).having(n >= MIN_VIEWERS).order_by(n.desc(), pid).limit(60)).all()]
+
+@router.get("/glow/most")
+def most(by: Literal["saved", "discussed"] = "saved", days: int = Query(7, ge=1, le=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "mostLists")
+    from .cache import cache
+    rows = cache.get_or_set(f"glow:most:{by}:{days}", KEEP, lambda: _most_rows(db, by, days))
     count = {i: c for i, c in rows}; items = _show(db, u, [i for i, _ in rows])
     return {"by": by, "days": days, "items": [{**p, "people": count.get(p["id"])} for p in items]}
 
@@ -115,7 +124,7 @@ def look(emoji: str = Query(..., min_length=1, max_length=8), cursor: int = Quer
     from .routes_search2 import open_to
     from .leaving import away_sql
     q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.author_id.in_(open_to(u)), away_sql(M.Post.author_id, u.id),  # noqa: E712
-                             M.Post.text.contains(emoji, autoescape=True))
+                             M.Post.text.contains(emoji, autoescape=True), M.Post.at >= M.now_ms() - LOOK_DAYS * 86_400_000)
     if cursor: q = q.where(M.Post.at < cursor)
     rows = list(db.scalars(q.order_by(M.Post.at.desc()).limit(SCAN)))
     items = _show(db, u, [p.id for p in rows]); at = {p.id: p.at for p in rows}

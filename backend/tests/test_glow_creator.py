@@ -59,6 +59,6 @@ def test_spoken_search(on, client, riya):
     from tests.conftest import login
     u4 = login(client, "u4@demo.vibeloop.app"); pid = client.post("/posts", headers=u4, json={"kind": "thought", "text": "video"}).json()["id"]
     with SessionLocal() as db: db.get(M.Post, pid).edit = {"captions": [{"text": "Namaste from the hills", "at": 1}]}; db.commit()
-    assert pid in [p["id"] for p in client.get("/glow/spoken?q=from the hills", headers=riya).json()["items"]]
+    r = client.get("/glow/spoken?q=from the hills", headers=riya).json(); assert pid in [p["id"] for p in r["items"]] and r["searched"] == "newest 500 captioned Drops"
     with SessionLocal() as db: db.get(M.Post, pid).audience = "quiet"; db.commit()
     assert pid not in [p["id"] for p in client.get("/glow/spoken?q=from the hills", headers=riya).json()["items"]]

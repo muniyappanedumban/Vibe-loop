@@ -10,6 +10,8 @@ import { call } from '../lib/api';
 import { useSwitch } from '../lib/config';
 import { IN_STATES } from '../lib/india';
 import { Mo } from '../lib/motionKit';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { onLeave } from '../lib/accountScope';
 
 type Drop = { id: string; text?: string; author?: { handle?: string; name?: string }; people?: number };
 
@@ -28,17 +30,25 @@ function Drops({ items, empty }: { items: Drop[] | null; empty: string }) {
 }
 
 function StatePicker({ value, onPick }: { value: string | null; onPick: (c: string) => void }) {
-  return <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: S.md }}>
-    {IN_STATES.map(s => <Chip key={s.code} label={s.name} active={value === s.code} onPress={() => onPick(s.code)} />)}
-  </ScrollView>;
+  return <View style={{ marginBottom: S.md }}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      {IN_STATES.map(s => <Chip key={s.code} label={s.name} active={value === s.code} onPress={() => onPick(s.code)} />)}
+    </ScrollView>
+    {value ? null : <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.GlowLists.pick_a_state", "Pick a state to see its Drops.")}</Text>}
+  </View>;
 }
 
 const Off = () => <Card><Text style={T.small}>{$t("app.screens.GlowLists.not_on_yet", "This isn't switched on yet.")}</Text></Card>;
 
+const PICK = 'vl.glow.pickedState';      // the state the person last picked on these lists (this phone only; gone at sign-out)
+onLeave(() => { AsyncStorage.removeItem(PICK).catch(() => {}); });
+
 function useStateList(path: string, on: boolean) {
   const [st, setSt] = useState<string | null>(null); const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (!on) return; setErr(null); call<any>('GET', st ? `${path}${path.includes('?') ? '&' : '?'}state=${st}` : path).then(r => { setD(r); if (!st && r.state) setSt(r.state); }).catch(e => setErr(e?.message ?? 'Error')); }, [st, on, path]);
-  return { st, setSt, d, err };
+  useEffect(() => { AsyncStorage.getItem(PICK).then(v => { if (v) setSt(v); }).catch(() => {}); }, []);
+  const pick = (c: string) => { setSt(c); AsyncStorage.setItem(PICK, c).catch(() => {}); };
+  useEffect(() => { if (!on || !st) return; setErr(null); call<any>('GET', `${path}${path.includes('?') ? '&' : '?'}state=${st}`).then(setD).catch(e => setErr(e?.message ?? 'Error')); }, [st, on, path]);
+  return { st, setSt: pick, d, err };
 }
 
 export function FestivalFlow() {

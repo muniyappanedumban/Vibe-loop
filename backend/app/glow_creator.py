@@ -145,4 +145,4 @@ def spoken(q: str = Query(..., min_length=3, max_length=60), u: M.User = Depends
     rows = db.scalars(select(M.Post).where(M.Post.edit.is_not(None), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public",  # noqa: E712
                                            M.Post.author_id.in_(open_to(u)), away_sql(M.Post.author_id, u.id)).order_by(M.Post.at.desc()).limit(500))
     hit = [p.id for p in rows if any(words in str((c or {}).get("text", "")).lower() for c in ((p.edit or {}).get("captions") or []) if isinstance(c, dict))]
-    return {"q": q, "items": _show(db, u, hit)}
+    return {"q": q, "searched": "newest 500 captioned Drops", "items": _show(db, u, hit)}
