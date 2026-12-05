@@ -55,6 +55,9 @@ const CAMPAIGN_ACTION = {
   submit: (id: string) => api(`/business/campaigns/${id}/submit`, { method: 'POST' }),
 } as const;
 type CampaignAction = keyof typeof CAMPAIGN_ACTION;
+/** R169 InsightFlow: the kinds of numbers on this page (server METRIC_KINDS). */
+const KIND_NOTE = 'Counted by VibeLoop: impressions, clicks, views, completions, reach and spend. Linked to your ad by our rules: leads, installs and sales. Worked out in advance: quotes and audience sizes.';
+
 export function SignIn() {
   const [step, setStep] = useState<SignInStep>({ kind: 'ask', method: 'code' });
   const [ident, setIdent] = useState(''); const [password, setPassword] = useState(''); const [code, setCode] = useState('');
@@ -616,6 +619,7 @@ export function CampaignDetail({ id }: { id: string }) {
           <button className="btn" onClick={() => printPdf(`Campaign report: ${c.name}`, dailyRows(c.byDay), 'By day (IST)')}>PDF</button>
         </>) : c.impressions === null && mayHaveRun(c) ? <Empty title="No days to show">Days with too few viewers aren’t shown. What you spent is above.</Empty> : <Empty title="No delivery yet">Numbers appear once the campaign is approved and starts showing.</Empty>}
         <p className="muted small">{c.metricsNote}</p>
+        <p className="muted small">{KIND_NOTE}</p>
         <Fresh of={c} reload={q.reload} />
         <Creatives campaign={c} />
         <Versions id={c.id} />
@@ -711,13 +715,13 @@ function Creatives({ campaign }: { campaign: Campaign }) {
 }
 
 function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
-  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string; local?: string }[]; fields: string[]; privacyUrl: string; style: string; evName: string; evPlace: string; evStart: string; groupId: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic', evName: '', evPlace: '', evStart: '', groupId: '' });
+  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string; local?: string }[]; fields: string[]; privacyUrl: string; style: string; evName: string; evPlace: string; evStart: string; groupId: string; jobId?: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic', evName: '', evPlace: '', evStart: '', groupId: '' });
   const formats = useLoad(() => api<{ promotions?: { formats?: Record<string, unknown> } }>('/app-config').then(c => c.promotions?.formats ?? {}).catch(() => null), []);
-  const isEvent = f.format === 'event', isGroup = f.format === 'group_invite', isBanner = f.format === 'banner_ad';
+  const isEvent = f.format === 'event', isGroup = f.format === 'group_invite', isBanner = f.format === 'banner_ad', isJob = f.format === 'job_ad';
   const ev = { name: f.evName, place: f.evPlace, startAt: f.evStart ? fromIstInput(f.evStart) : null };
   const { media: _m, ...words } = f;      // pictures and videos are added again
   const [kept, sent] = useKept(`ad.${cid}`, words, d => setF(cur => ({ ...cur, ...d })));
-  const problem = isEvent ? eventProblem(ev) : isBanner ? bannerProblem(f.title, f.body) : isGroup && !f.groupId.trim() ? 'Give the ID of a public group you run.' : null;
+  const problem = isEvent ? eventProblem(ev) : isBanner ? bannerProblem(f.title, f.body) : isGroup && !f.groupId.trim() ? 'Give the ID of a public group you run.' : isJob && !(f.jobId ?? '').trim() ? 'Give the ID of an open job of your business.' : null;
   const a = useAction();
   const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio'; const isText = f.format === 'text'; const isAudio = f.format === 'audio';
   const needsUrl = ['image', 'video', 'carousel'].includes(f.format);
@@ -734,7 +738,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
     <form data-mscreen="CreativeForm" className="card" onSubmit={e => { e.preventDefault(); if (problem) return; a.run(async () => {
       await api(`/business/campaigns/${cid}/creatives`, { method: 'POST', body: { format: f.format, title: f.title, body: f.body, cta: f.cta, url: f.url,
         media: f.media.map(m => ({ mediaId: m.id })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null, style: isText ? f.style : null,
-        ...(isEvent ? { event: { name: ev.name.trim(), place: ev.place.trim(), startAt: ev.startAt } } : {}), ...(isGroup ? { groupId: f.groupId.trim() } : {}) } });
+        ...(isEvent ? { event: { name: ev.name.trim(), place: ev.place.trim(), startAt: ev.startAt } } : {}), ...(isGroup ? { groupId: f.groupId.trim() } : {}), ...(isJob ? { jobId: (f.jobId ?? '').trim() } : {}) } });
       sent(); done();
     }); }}>{kept}
       <div className="grid2">
@@ -752,6 +756,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
         <Field label="Where *" hint="A venue or “Online”. Never a home address."><input value={f.evPlace} onChange={e => setF({ ...f, evPlace: e.target.value })} maxLength={120} required /></Field>
         <Field label="Event starts (IST) *" hint="In the next 12 months. The ad stops once the event starts."><input type="datetime-local" value={f.evStart} onChange={e => setF({ ...f, evStart: e.target.value })} required /></Field>
       </div></fieldset>}
+      {isJob && <Field label="Job ID *" hint="The ID of an open job your business posted. The ad stops when the job closes or its last day passes."><input value={f.jobId ?? ''} onChange={e => setF({ ...f, jobId: e.target.value })} maxLength={40} required /></Field>}
       {isGroup && <Field label="Group ID *" hint="The ID of a public group you own or admin. The ad stops if the group goes private or you stop running it."><input value={f.groupId} onChange={e => setF({ ...f, groupId: e.target.value })} maxLength={40} required /></Field>}
       {isText && <Field label="Text style" hint="A professional layout for a text-only ad"><div className="row">{TEXT_STYLES.map(x => <label key={x} className="check"><input type="radio" name="style" checked={f.style === x} onChange={() => setF({ ...f, style: x })} /> {x}</label>)}</div></Field>}
       {/* R113: one live preview for every format (text ads keep their style); plain text only — React escapes it */}

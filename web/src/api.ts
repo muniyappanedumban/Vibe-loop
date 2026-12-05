@@ -131,10 +131,10 @@ export interface Billing { gstin?: string; stateCode?: string; spendLimitMonth?:
 export interface Lead { id: string; campaignId: string; creativeId: string; fields: Record<string, string>; at: number; stage?: string }   // stage: vibeloop5 23d605a16 (absent on older servers)
 
 export const CATEGORIES = ['retail', 'food', 'education', 'entertainment', 'tech', 'services', 'travel', 'beauty', 'fitness', 'local', 'other'] as const;
-export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form', 'audio', 'text', 'event', 'group_invite', 'banner_ad'] as const;   // R90: the last three are OFF until VibeLoop turns them on
+export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form', 'audio', 'text', 'event', 'group_invite', 'banner_ad', 'job_ad'] as const;   // R90: the last three are OFF until VibeLoop turns them on
 /** Text-ad templates (server TEXT_STYLES). */
 export const TEXT_STYLES = ['classic', 'bold', 'spotlight', 'minimal', 'announcement', 'offer', 'hiring', 'event'] as const;
-export const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Message us', 'Download', 'Get offer', 'Apply now', 'Watch more', 'Join group', 'Order now', 'Install'] as const;
+export const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Message us', 'Download', 'Get offer', 'Apply now', 'Watch more', 'Join group', 'Order now', 'Install', 'See the job'] as const;
 export { GOALS } from './goals';  // R90: the goals list lives in goals.ts (same as the server's ads_goals.OBJECTIVES)
 export const PLACEMENTS = ['feed', 'explore', 'flicks', 'blinks'] as const;  // Glow
 // Owner decision 28 Nov: Hush placements exist behind separate admin switches (default OFF); never in threads, calls or Vault.

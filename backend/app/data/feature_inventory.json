@@ -2190,6 +2190,48 @@
   "category": "core",
   "place": "Website"
  },
+ "adworks.adLibraryPublic": {
+  "name": "Public Ad Library",
+  "purpose": "Ads shown in the last 90 days, for anyone",
+  "category": "social",
+  "place": "Website"
+ },
+ "adworks.linkRecheck": {
+  "name": "Ad link re-check",
+  "purpose": "Approved ad links checked again every hour",
+  "category": "core",
+  "place": "Ads Manager"
+ },
+ "uploadHealthGate": {
+  "name": "Upload health check",
+  "purpose": "Refuse videos the server cannot process now",
+  "category": "core",
+  "place": "Uploads"
+ },
+ "searchMoreTypes": {
+  "name": "Jobs and businesses in search",
+  "purpose": "Open jobs and business pages in Glow search",
+  "category": "social",
+  "place": "Search"
+ },
+ "partnerHubRoles": {
+  "name": "More business team roles",
+  "purpose": "Marketing manager and customer support in a business team",
+  "category": "core",
+  "place": "Ads Manager"
+ },
+ "adPools": {
+  "name": "House and external ads",
+  "purpose": "Our own products advertised apart, never charged",
+  "category": "core",
+  "place": "Admin"
+ },
+ "adZones": {
+  "name": "Ad zones",
+  "purpose": "Places with their own advertising rules",
+  "category": "core",
+  "place": "Admin"
+ },
  "mojiFavs": {
   "name": "Favourite BubbleMojis",
   "purpose": "Kept on the phone",

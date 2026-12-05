@@ -375,6 +375,25 @@ def _one(req: Request, db: Session, slug: str, kinds: tuple, base: str):
 def help_list(req: Request, db: Session = Depends(get_db)): return _list(req, db, ("faq", "guide"), "help", "Help centre")
 
 
+@router.get("/ad-library", response_class=HTMLResponse)
+def ad_library_page(req: Request, q: str = "", db: Session = Depends(get_db)):
+    """Gap L1552: the public Ad Library page (adworks.adLibrary and adworks.adLibraryPublic, OFF): who paid for which ad, when, ranges only."""
+    from .realtime import feature
+    if feature(db, None, "adworks.adLibrary") is not True or feature(db, None, "adworks.adLibraryPublic") is not True: return not_found(req)
+    from .routes_ad_measure import library
+    q = q.strip()[:80]; ads = library(db, None, q, "", 30)["ads"]; c = cfg(req)
+    day = lambda ms: datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%d %b %Y")
+    def one(a):
+        cr = (a.get("creatives") or [{}])[0]
+        return (f'<article class="card"><h2>{E(cr.get("title") or a["sponsor"])}</h2><p>{E(cr.get("body") or "")}</p>'
+                f'<p class="muted">Paid for by <b>{E(a["sponsor"])}</b>{" · verified" if a["verified"] else ""} · {"running" if a["running"] else "ended"} · '
+                f'{day(a["startAt"])} to {day(a["endAt"])} · spend {E(a["spendRange"])} · shown {E(a["impressionsRange"])} times</p></article>')
+    form = f'<form action="{E(c["base"])}/ad-library" role="search"><input name="q" value="{E(q)}" placeholder="Business name" aria-label="Search by business name"></form>'
+    body = (f"<h1>Ad Library</h1><p class='muted'>Ads shown on VibeLoop in the last 90 days, and who paid for them. Spend and views are ranges, not exact figures.</p>"
+            f"{form}<div class='grid'>{''.join(one(a) for a in ads) or '<p>No ads match.</p>'}</div>")
+    return page(req, "Ad Library · VibeLoop", "Ads shown on VibeLoop in the last 90 days and who paid for them.", body, "/ad-library", index=False)
+
+
 @router.get("/help/{slug}", response_class=HTMLResponse)
 def help_one(slug: str, req: Request, db: Session = Depends(get_db)): return _one(req, db, slug, ("faq", "guide", "page"), "help")
 

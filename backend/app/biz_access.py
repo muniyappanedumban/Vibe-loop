@@ -13,6 +13,8 @@ fresh identity check (step-up) when security.stepUp is on.
   lead_operator      campaigns (read), leads (read/write/export)
   billing_manager    billing (read/write: wallet, recharge, invoices, billing profile), campaigns + reports (read)
   read_only / viewer campaigns, creatives, reports, billing (read)
+  marketing_manager  campaigns + creatives + brands (read/write), reports (read + export), leads (read)   — R169 §9, given while features.partnerHubRoles is on
+  customer_support   leads (read/write), campaigns (read): answers the people who wrote in, never money or reports   — R169 §9, same switch
   manager            = campaign_manager (earlier #292 role) · member = campaigns (read)
 """
 import contextvars, re
@@ -22,7 +24,8 @@ from sqlalchemy.orm import Session
 from starlette.middleware.base import BaseHTTPMiddleware
 from . import models as M
 
-AD_ROLES = ("campaign_manager", "creative_editor", "analyst", "lead_operator", "billing_manager", "read_only")
+AD_ROLES = ("campaign_manager", "creative_editor", "analyst", "lead_operator", "billing_manager", "read_only", "marketing_manager", "customer_support")
+NEW_ROLES = ("marketing_manager", "customer_support")      # R169 §9: given only while features.partnerHubRoles is on (OFF); a role given earlier keeps working
 ALL = {"campaigns.read", "campaigns.write", "creatives.read", "creatives.write", "reports.read", "reports.export",
        "leads.read", "leads.write", "leads.export", "billing.read", "billing.write", "measure.write", "brands.read", "brands.write"}
 GRANTS = {
@@ -33,6 +36,8 @@ GRANTS = {
     "lead_operator": {"campaigns.read", "leads.read", "leads.write", "leads.export", "brands.read"},
     "billing_manager": {"billing.read", "billing.write", "campaigns.read", "reports.read", "brands.read"},
     "read_only": {"campaigns.read", "creatives.read", "reports.read", "billing.read", "brands.read"},
+    "marketing_manager": {"campaigns.read", "campaigns.write", "creatives.read", "creatives.write", "reports.read", "reports.export", "leads.read", "brands.read", "brands.write"},
+    "customer_support": {"campaigns.read", "leads.read", "leads.write", "brands.read"},
 }
 GRANTS["viewer"] = GRANTS["read_only"]; GRANTS["manager"] = GRANTS["campaign_manager"]; GRANTS["member"] = {"campaigns.read", "brands.read"}
 

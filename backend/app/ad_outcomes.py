@@ -61,6 +61,9 @@ def room(db: Session, c: A.Campaign, now: int) -> int:
 
 def bill(db: Session, c: A.Campaign | None, kind: str, ref: str) -> AdBillingEvent | None:
     """Called inside the caller's transaction right after the lead / conversion row is written. Never raises on a duplicate."""
+    if c is not None:
+        from .ad_pools import is_house
+        if is_house(db, c): return None      # R170 (vibeloop4 MED): a house campaign is never charged per outcome either
     if c is None or not on(db): return None
     from . import ads_auction as AU
     b = AU.bid_of(db, c)

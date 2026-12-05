@@ -53,6 +53,7 @@ def upload(file: UploadFile = File(...), videoType: str | None = Query(default=N
     if (t := sniff(data[:16])): kind = "image"
     elif (t := sniff_video(data[:16])): kind = "video"
     else: raise HTTPException(415, "Only JPEG, PNG, WebP or GIF images, or MP4, MOV or WebM videos are allowed")
+    from .media_ready import need as can_process; can_process(db, kind)      # gap L1544: never keep an upload that can't be processed (switch, OFF)
     if kind == "image" and len(data) > pmax: raise HTTPException(413, f"Photos must be {pmax // 1048576} MB or smaller")
     if kind == "video" and len(data) > vmax: raise HTTPException(413, f"Videos must be {vmax // 1048576} MB or smaller")
     from .transfer_limits import caps

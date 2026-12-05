@@ -29,6 +29,8 @@ from .security import current_user, audit
 from .perms import perm
 
 from . import ad_zones as ZN  # noqa: E402  #177 ZoneLock for paid campaigns
+from . import ad_pools as AP  # noqa: E402  R170: house campaigns are never charged
+from . import ad_zone_rules as ZR  # noqa: E402  R170 (c): named zones
 from . import campaign_reports as CR  # noqa: E402  #179 report extensions
 router = APIRouter()
 router.include_router(ZN.router)
@@ -384,7 +386,7 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
 def validate_targeting(t: dict, db: Session | None = None) -> dict:
     """The one targeting check (campaigns and saved audiences, R114 port of campaign_wizard): allowed keys, language/city/version/hours,
     ZoneLock zone, India only, radius or map area (checked against the admin's limits when db is given)."""
-    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone", "radius", "polygon", *AT.KEYS}
+    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone", "zones", "radius", "polygon", *AT.KEYS}
     if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, zone, radius, map area, interests, adultsOnly, langs, cities, appVersion, hours)")
     ZN.clean(t)  # #177 ZoneLock: validated here, stored cleaned on create/edit
     AT.clean(t)  # language / city / app version / dayparting
@@ -405,13 +407,14 @@ def validate_targeting(t: dict, db: Session | None = None) -> dict:
 def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Campaign]:
     a = my_adv(db, u); c = db.get(A.Campaign, cid)
     if not c or c.advertiser_id != a.id: raise HTTPException(404, "Campaign not found")
+    if AP.is_house(db, c): raise HTTPException(403, "House campaigns are changed by VibeLoop staff only")      # R170 (vibeloop4): no business route touches a house campaign
     return a, c
 
 @router.post("/business/campaigns")
 def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     drafts_open(db, u)  # A13: the "ads" switch is enforced on every advertiser write; a draft needs no payments (vibeloop1 4 Dec)
     a = my_adv(db, u); validate_campaign(db, a, b)
-    t = ZN.clean(dict(b.targeting or {}))
+    t = ZR.clean_targeting(db, ZN.clean(dict(b.targeting or {})))
     if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
     c = A.Campaign(advertiser_id=a.id, name=b.name.strip(), type=b.type, objective=b.objective, post_id=b.postId, creative=b.creative or {}, pricing=b.pricing,
                    budget=b.budget, daily_cap=b.dailyCap, start_at=b.startAt, end_at=b.endAt, targeting=t, placements=list(dict.fromkeys(b.placements)))
@@ -422,7 +425,7 @@ def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db
     a, c = owned_campaign(db, u, cid); c = HOLD.locked(db, cid)
     if not c or c.status not in ("draft", "changes", "rejected"): raise HTTPException(409, "Only drafts or campaigns sent back for changes can be edited")
     validate_campaign(db, a, b)
-    t = ZN.clean(dict(b.targeting or {}))
+    t = ZR.clean_targeting(db, ZN.clean(dict(b.targeting or {})))
     if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
     c.name, c.type, c.objective, c.post_id, c.creative, c.pricing = b.name.strip(), b.type, b.objective, b.postId, b.creative or {}, b.pricing
     c.budget, c.daily_cap, c.start_at, c.end_at, c.targeting, c.placements = b.budget, b.dailyCap, b.startAt, b.endAt, t, list(dict.fromkeys(b.placements))
@@ -496,7 +499,14 @@ def report(db: Session, c: A.Campaign) -> dict:
     from . import ad_outcomes as AO
     if AO.on(db): extra["outcomes"] = AO.outcomes(db, c.id)
     return {**cmp_json(c, True), **CR.extended(db, c), **extra, "reach": reach, "reachNote": "Unique signed-in viewers (deduplicated).", "refunded": refunded, "byDay": list(days.values()),
-            "metricsNote": "Impressions count once per viewer per hour; clicks, views and completions once per viewer per day. Completions are never charged."}
+            "metricsNote": "Impressions count once per viewer per hour; clicks, views and completions once per viewer per day. Completions are never charged.",
+            "metricKinds": METRIC_KINDS}
+
+# R169 §2 InsightFlow: what kind of number each one is. verified = counted by our server from the event itself; attributed = linked to the ad
+# by our rules (a lead, an install, a sale after it); estimated = worked out before it happens (quotes, audience size).
+METRIC_KINDS = {"impressions": "verified", "clicks": "verified", "views": "verified", "completions": "verified", "reach": "verified", "spend": "verified",
+                "refunded": "verified", "invalid": "verified", "outcomes": "attributed", "appInstalls": "attributed", "conversions": "attributed",
+                "estImpressions": "estimated", "audienceSize": "estimated"}
 
 @router.get("/business/campaigns/{cid}/report")
 def my_report(cid: str, window: Literal["1h", "24h", "7d", "all"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -541,6 +551,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     from .routes_money import country_of
     if place not in (c.placements or []): return False
     if _no_sale(db, c): return False  # nothing more is sold for somebody whose account is being deleted
+    if AP.is_house(db, c) and not AP.house_may_run(db, c): return False  # R170: a house campaign stops with its product (paused, inactive, not authorised) or the switch
     if c.id in hidden_ads(u): return False  # HGV2-D5: "Hide this ad" is saved on the server and applies on every device
     if not CRV.servable(db, c, place, u): return False  # has creatives but none approved for this placement
     if not MEAS.allowed(db, c.id, u): return False  # running A/B test: this viewer belongs to another arm
@@ -554,6 +565,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
     if (t.get("cities") or t.get("radius") or t.get("polygon")) and not is_known_adult(u): return False   # owner 4 Dec: location targeting never reaches under-18s (or anyone not known to be an adult)
     if c.advertiser_id in (blocked if blocked is not None else blocked_advertisers(db, u, [c])): return False   # blocked either way: none of that business's ads (vibeloop4)
+    if not ZR.allowed(db, u, c, place, now): return False  # R170 (c): named zones and their own rules (adZones, OFF)
     if not AT.allowed(u, t, now, db.info.get("app_version")): return False  # language / city / version / hours
     if (r := t.get("radius")):  # needs the viewer's coarse (~1 km) point, sent per request and never stored; no point → not shown
         if not at: return False
@@ -568,7 +580,7 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
         if not mine & {str(x).lower() for x in t["interests"]}: return False
     if c.pricing == "cpm" and c.spent >= c.budget: return False      # a fixed price is taken whole at the start: it runs until its end date
     if c.daily_cap and spent_on(db, c.id, day(now)) >= c.daily_cap: return False
-    if c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now) < 1: return False  # no wallet + credit left, or monthly spend limit reached
+    if c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now) < 1 and not AP.is_house(db, c): return False  # no wallet + credit left, or monthly spend limit reached (R170: house campaigns have no wallet)
     return True
 
 def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
@@ -615,7 +627,8 @@ def _start_fixed(db: Session, c: A.Campaign, now: int) -> None:
     ad_event deadlock); a caller that rolls back undoes the start, charge and all."""
     if not _hold_start(db, c): return      # it starts at a later request
     if c.status != "approved" or c.pricing != "fixed" or now < c.start_at: return      # another request started, paused or changed it meanwhile
-    paid = db.scalar(select(A.AdWalletEntry.id).where(A.AdWalletEntry.idem == f"fixed:{c.id}"))      # started before, paused and resumed: never asked for it again
+    from .ad_pools import is_house
+    paid = is_house(db, c) or db.scalar(select(A.AdWalletEntry.id).where(A.AdWalletEntry.idem == f"fixed:{c.id}"))      # started before, paused and resumed: never asked for it again; R170: a house campaign never pays
     if not paid and BILL.can_spend(db, c.advertiser_id, c.budget, now) < c.budget:
         HOLD.pause(db, c, "money"); c.review_note = "Paused: not enough wallet balance (or spend limit) for the fixed price"; _AN.paused_for_money(db, c); return
     if not paid and wallet_add(db, c.advertiser_id, "spend", -c.budget, idem=f"fixed:{c.id}", campaign_id=c.id, note="fixed price"):
@@ -655,7 +668,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
     cands = []; live = list(running(db)); blocked = blocked_advertisers(db, u, live)
     for c in live:
         if start_if_due(db, c, now): db.commit()      # a fixed start locked rows: commit at once, so no advertiser lock is held across the loop (deadlock); otherwise nothing is locked and one commit after the loop does
-        if c.status == "active" and eligible(db, u, c, place, now, at, blocked): cands.append(c)
+        if c.status == "active" and eligible(db, u, c, place, now, at, blocked) and (not AP.on(db) or AP.serves(db, place, AP.is_house(db, c))): cands.append(c)   # R170 (b): pools per placement
     db.commit()
     from . import ads_delivery as AD
     what: dict = {}; changed = []
@@ -718,7 +731,8 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     bid = AU.bid_of(db, c)
     billing = tok["t"]
     cost = 0
-    if c.pricing == "cpm" and b.type == {"cpm": "impression", "cpc": "click", "cpv": "view"}.get(billing):   # cpl/cpi/cpd: billed per outcome only
+    from .ad_pools import is_house
+    if c.pricing == "cpm" and b.type == {"cpm": "impression", "cpc": "click", "cpv": "view"}.get(billing) and not is_house(db, c):   # cpl/cpi/cpd: billed per outcome only; R170: a house campaign is never charged
         cost = tok["p"]
         if c.daily_cap:   # ONE LIST 1479: the daily cap is checked again when the event is charged, not only when the slot was served
             spent_today = spent_on(db, cid, day(now))
@@ -733,7 +747,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         with db.begin_nested(): db.add(ev); db.flush()
     except IntegrityError:
         return {"counted": False, "reason": "duplicate"}
-    if b.type == "impression": c.impressions += 1
+    if b.type == "impression": c.impressions += 1; ZR.count_impression(db, c, now)
     elif b.type == "click": c.clicks += 1
     _count_place(db, cid, tok.get("pl") or "feed", b.type, cost)
     if cost:
@@ -1001,7 +1015,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     now = M.now_ms(); cfg = auction_cfg(db)
     cands = []
     for c in running(db):
-        if would_run(db, c, now) and eligible(db, u, c, place, now) and SEEN.same(db, c): cands.append(c)
+        if would_run(db, c, now) and eligible(db, u, c, place, now) and SEEN.same(db, c) and (not AP.on(db) or AP.serves(db, place, AP.is_house(db, c))): cands.append(c)
     w = AU.run(db, u, cands, cfg, now)
     rows = []
     for c in cands:
