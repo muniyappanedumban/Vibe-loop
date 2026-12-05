@@ -24,3 +24,20 @@ def test_counts_go_to_the_author_only_and_at_most_once_per_window(client, riya, 
         with SessionLocal() as db: assert LC.counts(db, pid) == {"heart": 1}      # the next event or opening the Drop shows this
     finally:
         set_features(client, admin, liveReactionCounts=False)
+
+
+def test_writes_are_also_counted_per_phone_when_switched_on(client, admin):
+    """L64 (in this file to keep one new file): ratelimit.enforce_write counts a device across accounts, 3 accounts' worth, only with features.deviceRateLimit."""
+    from fastapi import HTTPException
+    from app import ratelimit as R
+    import pytest
+    with SessionLocal() as db:
+        u = db.get(M.User, "u1"); per = R.WRITE_LIMITS["react"][0]
+        for i in range(per * 3 + 1): R.enforce_write("react", f"acct{i % 9}", "", db, u, "phone-x")      # 9 accounts, one phone: OFF, never refused
+    set_features(client, admin, deviceRateLimit=True)
+    try:
+        with SessionLocal() as db:
+            u = db.get(M.User, "u1")
+            with pytest.raises(HTTPException):
+                for i in range(per * 3 + 1): R.enforce_write("react", f"accb{i % 9}", "", db, u, "phone-y")
+    finally: set_features(client, admin, deviceRateLimit=False)
