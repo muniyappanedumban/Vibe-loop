@@ -209,16 +209,16 @@ def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
 
 def loops(db: Session, u: M.User, q: str, limit: int) -> list[M.Loop]:
     """A released Loop: its title, template and owner. Nothing of the drafts."""
-    title = func.lower(M.Loop.title); match = has(title, q)
-    if has_trgm(db) and len(q) > 2: match = or_(match, title.bool_op("%")(q))      # % reads the index; similarity() > 0.3 compared every row
-    return db.scalars(select(M.Loop).where(M.Loop.status == "released", M.Loop.owner_id.in_(open_to(u)), match).order_by(M.Loop.opened_at.desc()).limit(limit)).all()
+    title = func.lower(M.Loop.title); hit = has(title, q)      # not named "match": after ";" ruff 0.8 reads it as a match statement (CI E9)
+    if has_trgm(db) and len(q) > 2: hit = or_(hit, title.bool_op("%")(q))      # % reads the index; similarity() > 0.3 compared every row
+    return db.scalars(select(M.Loop).where(M.Loop.status == "released", M.Loop.owner_id.in_(open_to(u)), hit).order_by(M.Loop.opened_at.desc()).limit(limit)).all()
 
 
 def hoods(db: Session, q: str, limit: int, uid: str) -> list[M.Town]:
     """A closed Hood is found by its members only; with the invite code one joins it without searching."""
-    name = func.lower(M.Town.name); match = or_(has(name, q), has(func.lower(M.Town.about), q))
-    if has_trgm(db) and len(q) > 2: match = or_(match, name.bool_op("%")(q))
-    return db.scalars(select(M.Town).where(M.Town.suspended == False, or_(M.Town.open == True, M.Town.id.in_(select(M.TownMember.town_id).where(M.TownMember.user_id == uid))), match).order_by(M.Town.open.desc(), M.Town.name).limit(limit)).all()  # noqa: E712
+    name = func.lower(M.Town.name); hit = or_(has(name, q), has(func.lower(M.Town.about), q))
+    if has_trgm(db) and len(q) > 2: hit = or_(hit, name.bool_op("%")(q))
+    return db.scalars(select(M.Town).where(M.Town.suspended == False, or_(M.Town.open == True, M.Town.id.in_(select(M.TownMember.town_id).where(M.TownMember.user_id == uid))), hit).order_by(M.Town.open.desc(), M.Town.name).limit(limit)).all()  # noqa: E712
 
 
 def person_json(x: M.User) -> dict:
