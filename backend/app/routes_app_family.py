@@ -274,7 +274,7 @@ def _ad_rights_change(db: Session, aid: str, payload: dict) -> bool:
     old = (live(db)["apps"].get(aid) or {}).get("product") or {}
     keys = ("adAuthorised", "ownership", "advertiserId")
     if not old: return bool(new) and (new.get("adAuthorised") is True or new.get("advertiserId") is not None or new.get("ownership", "platform") != "platform")
-    if not new: return bool(old.get("adAuthorised"))
+    if not new: return any(old.get(k, PRODUCT_DEFAULT[k]) != PRODUCT_DEFAULT[k] for k in keys)      # dropping a non-default record (vibeloop2 LOW)
     return any(new.get(k, PRODUCT_DEFAULT[k]) != old.get(k, PRODUCT_DEFAULT[k]) for k in keys)
 
 class StopIn(BaseModel): reason: str = Field(min_length=3, max_length=300)
