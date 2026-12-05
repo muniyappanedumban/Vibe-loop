@@ -198,3 +198,28 @@ def test_colour_price_stock_and_file_at_checkout(client, riya, admin, on, monkey
     with SessionLocal() as db: assert db.get(M.Order, o2["orderId"]).amount == 9900                 # no own price: the product's
     on("productVariants", False)
     assert client.post("/store/orders", headers=other, json={"productId": pid, "variantId": mango}).status_code == 400   # OFF: colours are refused
+
+
+def test_last_piece_of_a_colour_is_sold_once(client, riya, admin, on, monkeypatch):
+    """Money read (vibeloop3): an open payment page holds the colour's last piece; a payment that comes anyway raises the sold-out alert."""
+    from app.providers import razorpay
+    from app.routes_money import mark_paid
+    from app import pay_orders
+    monkeypatch.setattr(razorpay, "create_link", lambda cfg, **k: {"ref": "pl_" + k["order_id"], "url": "https://rzp.example/x"})   # test path
+    client.put("/admin/money/settings", headers=admin, json={"money": True, "store": True})
+    client.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
+    with SessionLocal() as db: mid = M.nid("f").replace("_", ""); db.add(M.MediaFile(id=mid, owner_id="usr_riya", mime="application/zip", size=10, kind="file")); db.commit()
+    pid = client.post("/store/products", json={"title": "Last one", "price": 9900, "mediaUrl": f"/media/{mid}.zip", "rightsDeclared": True}, headers=riya).json()["id"]
+    on("productVariants")
+    vid = client.put(f"/store/products/{pid}/variants", headers=riya, json={"variants": [{"name": "Ink", "hex": "#111111", "stock": 1}]}).json()["variants"][0]["id"]
+    a, b = login(client, U4), login(client, "admin@vibeloop.app")
+    oa = client.post("/store/orders", headers=a, json={"productId": pid, "variantId": vid}); assert oa.status_code == 200, oa.text
+    assert client.post("/store/orders", headers=b, json={"productId": pid, "variantId": vid}).status_code == 409   # A's open page holds it
+    with SessionLocal() as db:      # a second order made anyway (e.g. before the hold existed), then both paid
+        ob = M.Order(user_id="usr_admin", kind="product", ref_id=pid, creator_id="usr_riya", amount=9900, provider="razorpay", status="created"); db.add(ob); db.flush()
+        db.merge(M.KV(ns="ordervar", key=f"usr_admin:{ob.id}", value={"product": pid, "variant": vid, "name": "Ink", "hex": "#111111", "at": 1})); db.commit(); obid = ob.id
+        mark_paid(db, oa.json()["orderId"], "razorpay"); db.commit()
+        mark_paid(db, obid, "razorpay"); db.commit()
+        alerts = (db.get(M.KV, (pay_orders.NS, obid)).value or {}).get("alerts", [])
+        assert any("sold out" in x for x in alerts)
+        assert not (db.get(M.KV, (pay_orders.NS, oa.json()["orderId"])) and any("sold out" in x for x in (db.get(M.KV, (pay_orders.NS, oa.json()["orderId"])).value or {}).get("alerts", [])))

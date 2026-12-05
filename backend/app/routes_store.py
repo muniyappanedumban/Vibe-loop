@@ -192,7 +192,9 @@ def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session 
             db.add(M.StoreClaim(user_id=u.id, product_id=p.id, creator_id=p.creator_id)); audit(db, u.handle, "store.claim_free", p.id); db.commit()
         return {"orderId": None, "status": "free", "payUrl": None, "provider": None, "testMode": False, "message": "This one is free — no payment needed.", "mediaUrl": file_link(p, PV.file_for(db, u, p))}
     def made(o):
-        keep_one(db, u, p.id, skip_stock=own_stock); PV.remember(db, u.id, o.id, p, v)
+        keep_one(db, u, p.id, skip_stock=own_stock)
+        if own_stock: PV.hold(db, u, p, v)      # the colour's own last pieces: open payment pages of others count (money read, vibeloop3)
+        PV.remember(db, u.id, o.id, p, v)
     return create_order(db, u, kind="product", ref_id=p.id, creator_id=p.creator_id, amount=amount, currency=p.currency, provider=b.provider, description=p.title + (f" ({v['name']})" if v else ""),
                         on_created=made)
 

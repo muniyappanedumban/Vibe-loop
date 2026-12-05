@@ -87,15 +87,38 @@ def price(p: M.Product, v: dict | None) -> int:
 def remember(db: Session, uid: str, ref: str, p: M.Product, v: dict | None):
     if v: db.merge(M.KV(ns=ORDER_NS, key=f"{uid}:{ref}"[:80], value={"product": p.id, "variant": v["id"], "name": v["name"], "hex": v["hex"], "at": M.now_ms()}))
 
-def take_stock(db: Session, uid: str, ref: str) -> bool:
-    """One of the chosen colour is gone (claimed or paid). True when the colour keeps its own stock (the product's stays as it is)."""
+def hold(db: Session, u: M.User, p: M.Product, v: dict):
+    """keep_one for a colour with its own stock: under the colours row's lock, the open payment pages of others for this colour
+    count as taken (as plain products: a created order for STOCK_HOLD_MS, an unresolved one for the link's life). Refuses as keep_one does."""
+    from sqlalchemy import select
+    from .pay_orders import LINK_TTL_MS, UNRESOLVED
+    from .routes_store import STOCK_HOLD_MS
+    pv = db.get(M.KV, (NS, p.id), with_for_update=True, populate_existing=True)
+    cur = next((x for x in ((pv.value or {}).get("variants") or []) if x.get("id") == v["id"]), None) if pv else None
+    if not cur: raise HTTPException(409, "This item has just changed. Please open it again")
+    if cur.get("stock") is None: return
+    if cur["stock"] <= 0: raise HTTPException(409, "This colour is sold out")
+    now, held = M.now_ms(), 0
+    for r in db.scalars(select(M.KV).where(M.KV.ns == ORDER_NS, M.KV.value["product"].as_string() == p.id, M.KV.value["variant"].as_string() == v["id"])):
+        uid, ref = r.key.split(":", 1)
+        if uid == u.id: continue
+        o = db.get(M.Order, ref)
+        if o and ((o.status == "created" and o.at > now - STOCK_HOLD_MS) or (o.status in UNRESOLVED and o.at > now - LINK_TTL_MS)): held += 1
+    if cur["stock"] <= held: raise HTTPException(409, "Someone is paying for the last one right now. Try again in half an hour")
+
+
+def take_stock(db: Session, uid: str, ref: str, sold_out=None) -> bool:
+    """One of the chosen colour is gone (claimed or paid). True when the colour keeps its own stock (the product's stays as it is).
+    sold_out(): called when the colour had none left by then (mark_paid's alert, as for a plain product)."""
     r = db.get(M.KV, (ORDER_NS, f"{uid}:{ref}"[:80]))
     if not r: return False
     pv = db.get(M.KV, (NS, (r.value or {}).get("product")), with_for_update=True, populate_existing=True)
     if not pv: return False
     vs = [dict(x) for x in (pv.value or {}).get("variants") or []]; hit = False      # copies: an in-place change to the JSON is not seen as a change
     for v in vs:
-        if v.get("id") == (r.value or {}).get("variant") and v.get("stock") is not None: v["stock"] = max(0, v["stock"] - 1); hit = True
+        if v.get("id") == (r.value or {}).get("variant") and v.get("stock") is not None:
+            if v["stock"] <= 0 and sold_out: sold_out()
+            v["stock"] = max(0, v["stock"] - 1); hit = True
     if hit: pv.value = {**(pv.value or {}), "variants": vs}
     return hit
 
