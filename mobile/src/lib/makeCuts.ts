@@ -20,13 +20,15 @@ export function withCuts(duration: number, cuts: Cut[], old: SrvTrack[] = []): S
   return [...keep, vid ? { ...vid, items: [...vid.items, ...mine.items] } : mine];
 }
 /** After the Drop is posted: read its timeline, add the cuts, save (409 = someone saved meanwhile: read once more) and render. */
-export async function applyCuts(call: <T>(m: string, p: string, b?: unknown) => Promise<T>, pid: string, duration: number, cuts: Cut[]): Promise<void> {
+export async function applyCuts(call: <T>(m: string, p: string, b?: unknown) => Promise<T>, pid: string, duration: number, cuts: Cut[], speed = 1): Promise<void> {
   if (!cuts.length) return;
-  for (let i = 0; i < 2; i++) {
+  const k = speed > 0 ? speed : 1;     // the posted file is played at `speed` already: times on it are the person's times divided by it
+  const len = duration / k, on = cuts.map(c => ({ at: c.at / k, until: c.until / k }));
+  let saved: { version: number } | null = null;
+  for (let i = 0; i < 2 && !saved; i++) {
     const cur = await call<{ version: number; tracks: SrvTrack[] }>('GET', `/posts/${pid}/timeline`);
-    try {
-      const saved = await call<{ version: number }>('PUT', `/posts/${pid}/timeline`, { version: cur.version, tracks: withCuts(duration, cuts, cur.tracks ?? []) });
-      await call('POST', `/posts/${pid}/timeline/render`, { version: saved.version }); return;
-    } catch (e: any) { if (e?.status !== 409 || i) throw e; }
+    try { saved = await call<{ version: number }>('PUT', `/posts/${pid}/timeline`, { version: cur.version, tracks: withCuts(len, on, cur.tracks ?? []) }); }
+    catch (e: any) { if (e?.status !== 409 || i) throw e; }      // someone saved meanwhile: read once more (only the save is retried)
   }
+  if (saved) await call('POST', `/posts/${pid}/timeline/render`, { version: saved.version });
 }
