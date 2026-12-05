@@ -198,6 +198,7 @@ BASE["features"].setdefault("partnerHubRoles", False)  # R169 §9: Marketing Man
 BASE["features"].setdefault("adPools", False)  # R170 (a): house campaigns of owned products, never charged (ad_pools.py)
 BASE["features"].setdefault("adZones", False)  # R170 (c): named ad zones with their own rules (ad_zone_rules.py)
 BASE["features"].setdefault("adGroups", False)  # L1549: ad groups inside a campaign (ad_groups.py)
+BASE["features"].setdefault("bizWebhooks", False)  # L277: outbound signed webhooks for businesses (biz_webhooks.py)
 BASE["features"].setdefault("emojiKeyboard", False)  # owner 4 Dec: our drawn emojis typed into chat, comments and posts (older apps show the normal emoji)
 BASE.setdefault("emojiKeyboard", {"packs": ["vibe", "bubble"]})  # which packs the keyboard shows: vibe = VibeMoji, bubble = BubbleMoji; none = both
 BASE["features"].setdefault("landingHelpAsk", False)  # owner 4 Dec: help box on the landing site, answers only from our help articles (own model)
