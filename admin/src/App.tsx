@@ -59,6 +59,7 @@ import { AccessDesk } from './pages/AccessDesk';
 import { PublicWebsite } from './pages/PublicWebsite';
 import { ProfessionCertificates } from './pages/ProfessionCertificates';
 import { StudioAdmin } from './pages/StudioAdmin';
+import { ControlTower } from './pages/ControlTower';
 import { OneTapDesk } from './pages/OneTapDesk';
 import { ThemeModeration } from './pages/ThemeModeration';
 import { PrivacyControls } from './pages/PrivacyControls';
@@ -212,6 +213,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['personbilling', "One person's billing"],
   ['settingshealth', 'Settings health'],
   ['studioadmin', 'Studio Tools'],
+  ['controltower', 'VibeReach ControlTower'],
   ['onetap', 'OneTap Orders'],
   ['themesmod', 'Shared Themes'],
   ['gamesdesk', 'Games'],
@@ -376,6 +378,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   personbilling: 'finance.read',
   settingshealth: 'config.read',
   studioadmin: 'config.read',
+  controltower: 'adreview.read',      // the server asks perm("adreview"): read on GET
   emergency: 'users.read',   // as the server (emergency.py STAFF = perm("users")); approving needs a Super admin who isn't the asker
   onetap: 'support.read',
   themesmod: 'moderation.read',
@@ -3061,6 +3064,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   personbilling: PersonBilling,
   settingshealth: SettingsHealth,
   studioadmin: StudioAdmin,
+  controltower: ControlTower,
   onetap: OneTapDesk,
   themesmod: ThemeModeration,
   privacyctl: PrivacyControls,

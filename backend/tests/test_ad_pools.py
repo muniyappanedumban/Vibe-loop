@@ -95,3 +95,13 @@ def test_no_business_route_and_no_outcome_charge_for_a_house_campaign(client, ad
     h = login(client, "u4@demo.vibeloop.app")      # @zoya.draws holds the house account
     assert client.post(f"/business/campaigns/{hc['id']}/pause", headers=h).status_code == 403
     assert client.get(f"/business/campaigns/{hc['id']}/report", headers=h).status_code == 403
+
+
+def test_controltower_overview(client, admin, riya, monkeypatch):
+    """R170 (d): one read over the existing modules; house and external counted apart; reviewers may read, businesses may not."""
+    from tests.test_acceptance_vibe_reach import live
+    c = live(client, admin, riya)
+    r = client.get("/admin/controltower", headers=admin).json()
+    assert r["ExternalCampaigns"]["campaigns"] >= 1 and r["HouseCampaigns"]["campaigns"] == 0 and "spent" not in r["HouseCampaigns"]
+    assert r["InventoryControl"]["feed"] == "external" and "hush_inbox" not in r["InventoryControl"] and r["switches"]["adPools"] is False
+    assert client.get("/admin/controltower", headers=riya).status_code == 403
