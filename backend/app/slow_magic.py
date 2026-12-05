@@ -52,8 +52,10 @@ def set_slow(pid: str, b: SlowIn, u: M.User = Depends(current_user), db: Session
         if b.start >= mf.duration_sec: raise HTTPException(400, f"Your video is {mf.duration_sec:g} s long: start inside it")
         longer = mf.duration_sec + (min(b.end, mf.duration_sec) - b.start) * max(0.0, 1 / b.factor - 1)
         if lim and longer > lim: raise HTTPException(400, f"That makes the video {round(longer)} s, longer than the {lim} s allowed. Slow down a shorter part")
+    end = min(b.end, mf.duration_sec) if mf and mf.duration_sec else b.end      # stored as it will be rendered: a ramp's ease-out stays inside the clip
+    if end - b.start < 0.3: raise HTTPException(400, "Pick at least 0.3 seconds inside your video")
     from .video_fx import set_effect
-    if not set_effect(db, p, u, "slowMagic", {"start": b.start, "end": b.end, "factor": b.factor, "ramp": b.ramp}): raise HTTPException(503, "Video rendering is turned off")
+    if not set_effect(db, p, u, "slowMagic", {"start": b.start, "end": end, "factor": b.factor, "ramp": b.ramp}): raise HTTPException(503, "Video rendering is turned off")
     db.commit(); return {"slowMagic": p.edit["slowMagic"], "render": "queued"}
 
 
