@@ -180,6 +180,8 @@ def _use_group(db: Session, x: QrToken, u: M.User, b: UseIn) -> dict:
     if u.id in c.members: raise HTTPException(409, "Already a member")
     need_parent(db, c, u.id)
     if any(blocked_between(db, u.id, m) for m in c.members): raise HTTPException(403, "You can't join this group")
+    from .public_groups import banned
+    if banned(db, c.id, u.id): raise HTTPException(403, "You can't join this group")      # a ban holds against a QR code too (join and request)
     from .user_app import setting as ua_setting
     if len(c.members) + 1 > ua_setting(db, "limits.maxGroupSize", u): raise HTTPException(409, "This group is full")
     _count_use(db, x)
