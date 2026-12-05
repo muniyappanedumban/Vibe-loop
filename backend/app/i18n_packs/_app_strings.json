@@ -7028,5 +7028,8 @@
  "app.components.MatchVibes.opens_in": "Room opens in {n} min",
  "app.components.MatchVibes.you": "You",
  "app.components.MatchVibes.say": "Say something to the fans",
- "app.components.MatchVibes.send": "Send"
+ "app.components.MatchVibes.send": "Send",
+ "app.screens.Hub.store_off": "The shop is turned off right now.",
+ "app.screens.Payouts.release_gate": "Release gate",
+ "app.screens.Payouts.loops_off": "Loops are turned off right now."
 }
