@@ -93,6 +93,10 @@ def holds(db: Session, author: M.User, by: M.User, text: str) -> bool:
     if db.get(M.Edge, (author.id, "restrict", by.id)) is not None or guarded(db, author, by): return True
     from . import ai_spam; return ai_spam.should_hold(db, author, text)      # R71: spam/scam (features.ai_spam OFF)
 
+def quietly_restricted(db: Session, author_id: str, uid: str) -> bool:
+    """L1045 Quiet Restrict: a person the author restricted is never told their comment waits; it shows to them as usual."""
+    return author_id != uid and db.get(M.Edge, (author_id, "restrict", uid)) is not None
+
 def guarded(db: Session, author: M.User, by: M.User) -> bool:
     """Audit C4 (features.commentFilters OFF): the author asked to review comments of people who don't follow them, or of accounts younger than a week.
     Friends are never held. The same hold as for guard words: the author lets a comment through or not. Emojis are guard words."""

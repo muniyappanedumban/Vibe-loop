@@ -132,10 +132,14 @@ def comment_shown(db: Session, c: M.Comment, me: M.User):
     from .serial import comments_visible
     if not db.scalar(select(M.Comment.id).where(M.Comment.id == c.id, comments_visible([c.post_id], me))): raise HTTPException(404, "Comment not found")
 
+def _quiet(db: Session, c: M.Comment, me: M.User) -> bool:
+    from .private_account import quietly_restricted
+    p = db.get(M.Post, c.post_id); return bool(p) and quietly_restricted(db, p.author_id, me.id)
+
 def comment_json(db: Session, c: M.Comment, me: M.User) -> dict:
     by = db.get(M.User, c.by)
     return {"id": c.id, "postId": c.post_id, "by": me_id(c.by, me), "user": user_json(by) if by else None, "text": c.text, "at": c.at,
-            "replyTo": c.reply_to, "likes": len(c.liked_by or []), "liked": me.id in (c.liked_by or []), "mine": c.by == me.id, "held": c.held,
+            "replyTo": c.reply_to, "likes": len(c.liked_by or []), "liked": me.id in (c.liked_by or []), "mine": c.by == me.id, "held": c.held and not (c.by == me.id and _quiet(db, c, me)),
             "editedAt": c.edited_at, "pinned": bool(c.pinned), "mediaUrl": c.media_url, "moji": c.moji, "folded": _fold(db, me, c),
             "creatorHeart": _creator_heart(db, c, me)}
 
