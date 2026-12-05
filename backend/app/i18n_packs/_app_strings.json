@@ -6107,7 +6107,6 @@
  "app.components.OwnScores.vibe_comments": "comments",
  "app.components.OwnScores.vibe_only_you": "only you see this",
  "app.components.BlinkStickers.find_our_sound": "Find one of our own sounds",
- "app.screens.Marketplace.you_haven_t_applied_for_anything": "You haven’t applied for anything.",
  "app.chat.screens.Parity.tap_to_focus": "Tap to focus",
  "app.chat.screens.Parity.grid": "Grid lines",
  "app.screens.Connect.remove_recent": "Remove {q} from recent searches",
@@ -6448,5 +6447,7 @@
  "app.chat.BizBroadcasts.person": "person",
  "app.screens.Studio.filter_all": "All",
  "app.components.SaveMedia.save_marked": "Save with watermark",
- "app.components.SaveMedia.others_default": "New Drops: others may save my media"
+ "app.components.SaveMedia.others_default": "New Drops: others may save my media",
+ "app.components.LooksCarousel.none": "None",
+ "app.components.LooksCarousel.locked": "locked"
 }
