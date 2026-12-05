@@ -3,13 +3,12 @@
   service   a verified professional's services (routes_services; booked through the normal request, not paid here)
   item      a creator store item (routes_store, features.store)
 Each card opens its own screen, which books or pays through its own checkout: payments stay where they are, and OFF while money is OFF.
-features.vibeMarket (OFF, per user/place/plan through the config layers) AND the person's own settings.modules.vibeMarket (false = off for them,
-always allowed). Every source keeps its own rules: blocks either way, people who are leaving, suspended, adults-only for services and sessions.
+features.vibeMarket (OFF, per user/place/plan through the config layers). A person's own off is the one Feature Center way
+(PUT /me/extensions/vibeMarket {on:false}, where the admin's rule has userOff), which the resolved features already carry. Every source keeps its own rules: blocks either way, people who are leaving, suspended, adults-only for services and sessions.
 A job or a business service belongs in VibeBridge (bg vibeloop3), not here.
-  GET /market?kind=session|service|item&q=&minPrice=&maxPrice=&limit=   GET /me/modules/vibeMarket  PUT /me/modules/vibeMarket {on}"""
+  GET /market?kind=session|service|item&q=&minPrice=&maxPrice=&limit="""
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
@@ -23,24 +22,9 @@ BASE["features"].setdefault("vibeMarket", False); META["vibeMarket"] = ("reach",
 SCAN = 300      # rows read per source at most, in a fixed order (sessions and services by seller, items newest first): a sample while it is OFF; before ON, page it in SQL
 
 
-def mine_off(u: M.User) -> bool: return ((u.settings or {}).get("modules") or {}).get("vibeMarket") is False
-
 def _on(db: Session, u: M.User):
     from .realtime import feature
-    if not feature(db, u, "vibeMarket") or mine_off(u): raise HTTPException(404, "Not available")
-
-class OwnIn(BaseModel): on: bool
-
-@router.get("/me/modules/vibeMarket")
-def own(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .realtime import feature
-    return {"available": bool(feature(db, u, "vibeMarket")), "on": not mine_off(u)}
-
-@router.put("/me/modules/vibeMarket")
-def set_own(b: OwnIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """A person turns it off (or back on) for themselves. Always allowed, also while the admin has it off."""
-    me = db.get(M.User, u.id, with_for_update=True, populate_existing=True); s = dict(me.settings or {})
-    s["modules"] = {**(s.get("modules") or {}), "vibeMarket": bool(b.on)}; me.settings = s; db.commit(); return own(me, db)
+    if not feature(db, u, "vibeMarket"): raise HTTPException(404, "Not available")      # the person's own off (feature_center pref_off) is in it
 
 
 def _people(db: Session, u: M.User, ids: set) -> dict:
