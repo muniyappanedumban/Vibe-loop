@@ -43,11 +43,12 @@ function SaveMediaDefault() {
 /** vibeloop5's "Hide filters I don't use" (features.filterCatalog): the person's own list, nothing while it is off. */
 function HiddenFilters() {
   const on = useConfig(c => (c.cfg.features as any)?.filterCatalog === true);
-  const [items, setItems] = useState<{ id: string; name: string }[] | null>(null); const [hidden, setHidden] = useState<string[]>([]);
+  const [items, setItems] = useState<{ id: string; name: string }[] | null>(null); const [hidden, setHidden] = useState<string[]>([]); const last = React.useRef<string[]>([]); last.current = hidden;      // a hook: before the early return
   useEffect(() => { if (on && online()) call<any>('GET', '/filters?kind=photo').then(r => { setItems(r.items ?? []); setHidden(r.hidden ?? []); }).catch(() => {}); }, [on]);
   if (!on || !items?.length) return null;
-  const flip = (id: string, show: boolean) => { const was = hidden; const next = show ? hidden.filter(x => x !== id) : [...hidden, id]; setHidden(next);
-    call<{ ids: string[] }>('PUT', '/me/filters/hidden', { ids: next }).then(r => setHidden(r.ids)).catch(() => setHidden(was)); };
+  const flip = (id: string, show: boolean) => {      // from the newest list, so two quick taps both count; the newest answer wins
+    const was = last.current; const next = show ? was.filter(x => x !== id) : [...new Set([...was, id])]; last.current = next; setHidden(next);
+    call<{ ids: string[] }>('PUT', '/me/filters/hidden', { ids: next }).then(r => { if (last.current === next) setHidden(r.ids); }).catch(() => { if (last.current === next) { last.current = was; setHidden(was); } }); };
   return <Card><Text style={[T.small, { marginBottom: 4 }]}>{$t('app.screens.VibeControl.filters', "Photo filters · hide the ones you don't use")}</Text>
     {items.map(f => <ToggleRow key={f.id} label={f.name} value={!hidden.includes(f.id)} onChange={v => flip(f.id, v)} />)}</Card>;
 }
