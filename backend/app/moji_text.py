@@ -68,7 +68,8 @@ class TagClean:
         if scope["type"] != "http" or scope.get("method") not in ("POST", "PUT", "PATCH"): return await self.app(scope, receive, send)
         headers = dict(scope.get("headers") or [])
         ct = headers.get(b"content-type", b"").split(b";")[0].strip().lower()
-        if ct != b"application/json" or scope.get("path", "").startswith(RAW): return await self.app(scope, receive, send)
+        from .route_path import route_path
+        if ct != b"application/json" or route_path(scope).startswith(RAW): return await self.app(scope, receive, send)      # the route's address, also behind a root_path
         chunks, more = [], True
         while more:
             msg = await receive()
