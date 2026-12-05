@@ -4,7 +4,8 @@ Nothing new about the account itself: no second account, no second sign-in. Foll
   GET /me/identity              both presentations, which one is active, and whether creator is available
   PUT /me/identity/creator      {name?, bio, avatar?, links, category}: the creator presentation (kv ns "identity")
   PUT /me/identity/active       {active: personal|creator}: which one others see
-  GET /users/{handle}/identity  others: only the presentation that is active now (404 when blocked or gone)
+  GET /users/{handle}/identity  others: only the presentation that is active now (404 when blocked or gone); handle or user id
+The Glow profile header (GET /users/{uid}/posts "user") goes through overlay(), so others see the active presentation there too.
 The creator presentation is available only in a professional or organisation account mode (routes_account_mode). Getting
 there goes through PUT /me/account-mode and its fresh-auth check for upgrades; switching presentations, like switching
 personal and work context, never asks again. If the account goes back to general, others see the personal one again.
@@ -36,9 +37,9 @@ def creator_allowed(db: Session, u: M.User) -> bool:
     from .routes_account_mode import account_mode
     return account_mode(db, u) != "general" and not u.suspended
 
-def active(db: Session, u: M.User) -> str:
+def active(db: Session, u: M.User, v: dict | None = None) -> str:
     """personal | creator: the one others see. Creator only while it exists and the account mode allows it."""
-    v = _get(db, u.id)
+    v = _get(db, u.id) if v is None else v
     return "creator" if v.get("active") == "creator" and v.get("creator") and creator_allowed(db, u) else "personal"
 
 def _personal(u: M.User) -> dict:
@@ -97,13 +98,24 @@ def put_active(b: ActiveIn, u: M.User = Depends(current_user), db: Session = Dep
     kv_put(db, NS, u.id, v); audit(db, u.handle, "identity.active", b.active); db.commit()
     return view(db, u)
 
+def overlay(db: Session, viewer: M.User, t: M.User, d: dict) -> dict:
+    """A profile header (creator_json shape) as others see it: the creator name, bio, photo, links and category while that view is active.
+    Unchanged while features.multiIdentity is off for the viewer. One kv read (the account-mode read only when creator is active).
+    For one profile header at a time, not for every row of a list."""
+    from .realtime import feature
+    if not feature(db, viewer, "multiIdentity"): return d
+    v = _get(db, t.id)
+    if v.get("active") != "creator" or not v.get("creator") or active(db, t, v) != "creator": return d
+    c = _creator(db, t, v["creator"], t.id == viewer.id)
+    return {**d, "name": c["name"], "bio": c["bio"], "avatar": c["avatar"] or d.get("avatar"), "links": c["links"], "category": c["category"], "identity": "creator"}
+
 @router.get("/users/{handle}/identity")
 def theirs(handle: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Only the presentation the person has active now; blocks and gone accounts answer 404 like the profile itself."""
     _on(db, u)
     from .v2common import find_by_handle, blocked_between
     from .leaving import hidden_from
-    t = find_by_handle(db, handle)
+    t = find_by_handle(db, handle) or db.get(M.User, handle[:40])   # a handle, or the id the profile screen has
     if not t or t.suspended or (t.settings or {}).get("deletedAt") or hidden_from(u, t) or (t.id != u.id and blocked_between(db, u.id, t.id)):
         raise HTTPException(404, "Not found")
     a = active(db, t)

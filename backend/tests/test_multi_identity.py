@@ -82,3 +82,14 @@ def test_one_account_no_second_session(client, h, on):
     pro(client, h[ME]); client.put("/me/identity/creator", headers=h[ME], json=CREATOR); client.put("/me/identity/active", headers=h[ME], json={"active": "creator"})
     assert client.get("/me", headers=h[ME]).json()["id"] == ME
     with SessionLocal() as db: assert db.scalar(select(M.User.id).where(M.User.email == f"{ME}@example.com")) == ME
+
+def test_profile_header_shows_the_active_one(client, h, monkeypatch):
+    user = lambda: client.get(f"/users/{ME}/posts", headers=h[OTHER]).json()["user"]
+    monkeypatch.setitem(BASE["features"], "multiIdentity", True)
+    pro(client, h[ME]); client.put("/me/identity/creator", headers=h[ME], json=CREATOR)
+    assert user()["name"] == ME and "identity" not in user()   # creator saved but not active
+    client.put("/me/identity/active", headers=h[ME], json={"active": "creator"})
+    u = user(); assert u["name"] == "Mi Studio" and u["bio"] == "Daily sketches" and u["links"] == CREATOR["links"] and u["category"] == "artist" and u["identity"] == "creator"
+    assert client.get(f"/users/{ME}/identity", headers=h[OTHER]).json()["name"] == "Mi Studio"   # by user id too
+    monkeypatch.setitem(BASE["features"], "multiIdentity", False)
+    u = user(); assert u["name"] == ME and u["bio"] == f"{ME} personal" and "identity" not in u and "category" not in u   # OFF: exactly as before

@@ -6777,5 +6777,9 @@
  "app.screens.MultiIdentity.bio": "Creator bio",
  "app.screens.MultiIdentity.links": "Links, one per line",
  "app.screens.MultiIdentity.category": "Category",
- "app.screens.MultiIdentity.save": "Save"
+ "app.screens.MultiIdentity.save": "Save",
+ "app.screens.MultiIdentity.photo_ready": "Photo ready · tap Save",
+ "app.screens.MultiIdentity.photo": "Creator photo",
+ "app.screens.MultiIdentity.photo_remove": "Use my usual photo",
+ "app.screens.Hub.creator_category": "Creator · {c}"
 }
