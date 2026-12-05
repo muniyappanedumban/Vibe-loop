@@ -21,9 +21,20 @@ async function wrapKey(d: Keep, make: boolean): Promise<CryptoKey | null> {
   return k ?? null;
 }
 
-/** The text to store: wrapped when `on`, else the value as it is. */
-export async function wrap(d: Keep, value: string, on: boolean): Promise<string> {
+/** Whether this browser can keep the wrapping key across reloads (IndexedDB). keep.ts falls back to memory without it: a key kept only in
+ * memory would be gone after a reload, and the wrapped value with it, so there we don't wrap at all (bg vibeloop3's read, LOW 1). */
+export const lasting = () => typeof (globalThis as any).indexedDB !== 'undefined';
+
+/** The text to store: wrapped when `on` (and the browser can keep the key), else the value as it is. Never throws: if wrapping fails
+ * (storage blocked, a private window) the value is stored as before and a warning is logged, so encrypted chats still start. */
+export async function wrap(d: Keep, value: string, on: boolean, keeps: boolean = lasting()): Promise<string> {
   if (!on) return value;
+  if (!keeps) { console.warn('[e2ee] this browser cannot keep a locked key (no IndexedDB): the chat key is stored as before'); return value; }
+  try { return await sealed(d, value); }
+  catch (e) { console.warn('[e2ee] locking the chat key failed, stored as before:', String(e)); return value; }
+}
+
+async function sealed(d: Keep, value: string): Promise<string> {
   const k = await wrapKey(d, true); const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
   const ct = new Uint8Array(await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, k!, new TextEncoder().encode(value)));
   return PREFIX + b64(iv) + ':' + b64(ct);

@@ -15,6 +15,8 @@ import { onLeave, same, scope } from '../lib/accountScope';
 
 const KEY = (id: string) => `vibeloop.e2ee.${id.replace(/[^\w.-]/g, '_')}`;
 // L1513: in the browser the stored key pair is wrapped by a non-extractable browser key (keyWrap.ts, features.webKeyWrap OFF for new saves; a wrapped one is always read)
+// If a wrapped key can't be opened (the browser's storage was cleared), a new pair is made, as after clearing localStorage before: contacts then get
+// the existing "security code changed" notice (keyPins.senderState 'changed', R162), so nobody is silently switched to a new key.
 const wrapOn = () => useConfig.getState().cfg.features?.webKeyWrap === true;
 const store = {
   get: async (k: string) => (Platform.OS === 'web' ? unwrapKey(keepDisk, globalThis.localStorage?.getItem(k) ?? null) : SecureStore.getItemAsync(k)),
