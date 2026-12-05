@@ -1,0 +1,68 @@
+"""R172 Friends & Connections (owner approved the preview, 5 Dec). features.connectionsCenter, OFF by default.
+What already existed is reused (friends and requests: routes_identity; follows and follow requests: routes_v6 and follow_lists;
+contact matching: contact_match; nearby: Orbit, admin-only; blocks). Added here, no new tables:
+  GET    /me/connections                 counts for the Connections screen's tabs (own data only)
+  POST   /friends/requests/{rid}/cancel  the sender takes back a pending friend request (always allowed: taking back is never blocked)
+  DELETE /me/followers/{uid}             remove someone who follows you (they are not told; they can follow again unless blocked)
+  GET    /users/{uid}/mutual             friends you both have, as far as you may see them (leaving rule, blocks)
+Friend requests, follows and nearby stay three separate things: nothing here turns one into another."""
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import and_, delete, func, select
+from sqlalchemy.orm import Session
+from .config_resolver import BASE
+from .feature_registry import META
+from .db import get_db
+from . import models as M
+from .security import current_user
+
+BASE["features"].setdefault("connectionsCenter", False)
+META["connectionsCenter"] = ("core", "vibeloop6", "normal", [])
+router = APIRouter()
+
+
+def _on(db: Session, u: M.User):
+    from .realtime import feature
+    if not feature(db, u, "connectionsCenter"): raise HTTPException(404, "Not available")
+
+
+@router.get("/me/connections")
+def counts(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
+    from .v2common import friends_of
+    n = lambda q: int(db.scalar(q) or 0)  # noqa: E731
+    return {"friends": len(friends_of(db, u.id)),
+            "requests": n(select(func.count()).select_from(M.FriendRequest).where(M.FriendRequest.to_id == u.id, M.FriendRequest.status == "pending")),
+            "sent": n(select(func.count()).select_from(M.FriendRequest).where(M.FriendRequest.from_id == u.id, M.FriendRequest.status == "pending")),
+            "followers": n(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id)),
+            "following": n(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.user_id == u.id)),
+            "followRequests": n(select(func.count()).select_from(M.FollowRequest).where(M.FollowRequest.to_id == u.id, M.FollowRequest.status == "pending")),
+            "blocked": n(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "block", M.Edge.user_id == u.id))}
+
+
+@router.post("/friends/requests/{rid}/cancel")
+def cancel(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    r = db.get(M.FriendRequest, rid[:40])
+    if not r or r.from_id != u.id: raise HTTPException(404, "Request not found")
+    if r.status != "pending": raise HTTPException(409, "Request already handled")
+    r.status = "cancelled"; db.commit(); return {"ok": True, "status": r.status}
+
+
+@router.delete("/me/followers/{uid}")
+def remove_follower(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
+    n = db.execute(delete(M.Edge).where(and_(M.Edge.user_id == uid[:40], M.Edge.kind == "follow", M.Edge.target == u.id))).rowcount
+    if not n: raise HTTPException(404, "Not a follower")
+    db.commit(); return {"ok": True}
+
+
+@router.get("/users/{uid}/mutual")
+def mutual(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
+    from .v2common import friends_of, blocked_between
+    from .leaving import gone_for
+    from .v2common import user_json
+    t = db.get(M.User, uid[:40])
+    if not t or t.id == u.id or gone_for(u, t) or blocked_between(db, u.id, t.id): raise HTTPException(404, "Not found")
+    both = set(friends_of(db, u.id)) & set(friends_of(db, t.id))
+    people = [x for x in (db.get(M.User, i) for i in sorted(both)) if x and not gone_for(u, x) and not blocked_between(db, u.id, x.id)]
+    return {"count": len(people), "items": [user_json(x) for x in people[:20]]}
