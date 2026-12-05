@@ -156,7 +156,7 @@ def check_live(section: str, code: str, price: int, active: bool, slab: dict | N
     if not active: return
     if code.startswith("downloads.watermark_free"):
         from . import watermark as WM
-        if not WM.BURNED_IN: raise HTTPException(409, f"{code}: watermark-free needs §4 burned-in files first")
+        if not WM.burned_in(): raise HTTPException(409, f"{code}: watermark-free needs §4 burned-in files first")
     if slab:
         if code in OWNER_APPROVED: raise HTTPException(409, f"{code}: owner-approved fixed rate — no slab without a new approval")
         from .slabs import unit_amounts

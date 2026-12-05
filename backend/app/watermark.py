@@ -4,9 +4,14 @@ The label is a visible overlay text the app draws (and the render worker burns i
 discourages re-sharing; it cannot stop a determined copier, and the app says so. Never contains private data:
 public handles + a short reference only."""
 
-# False until the §4 render worker produces burned-in derivatives (vibeloop1 #339). While False, the "watermark"
-# is only a label the app draws, so a watermark-free unlock would sell the same file: its SKU cannot go live.
-BURNED_IN = False
+def burned_in(db=None) -> bool:
+    """True only while the global switch burnedWatermark is on (wm_copy.py burns the mark into the free download). While it is off,
+    the "watermark" is only a label the app draws, so a watermark-free unlock would sell the same file: its SKU cannot go live.
+    Going live still needs payments on, which only the owner can switch."""
+    from .realtime import feature
+    if db is not None: return bool(feature(db, None, "burnedWatermark"))
+    from .db import SessionLocal
+    with SessionLocal() as s: return bool(feature(s, None, "burnedWatermark"))
 
 NOTE = "Shown on the file to discourage re-sharing; it can't stop a determined copier."
 

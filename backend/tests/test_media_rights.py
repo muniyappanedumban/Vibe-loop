@@ -74,7 +74,7 @@ def test_download_skus_proposed_off_and_need_ref(client, admin, riya):
 
 def test_clean_sku_blocked_until_burned_in_and_ref_checked(client, admin, riya):
     from app import watermark as WM
-    assert WM.BURNED_IN is False
+    assert WM.burned_in() is False
     import pytest
     from fastapi import HTTPException
     with pytest.raises(HTTPException) as e: PB.check_live("downloads", "downloads.watermark_free_download", 500, True)
@@ -90,3 +90,16 @@ def test_clean_sku_blocked_until_burned_in_and_ref_checked(client, admin, riya):
         assert not MR.ref_ok(db, db.get(M.User, "usr_riya"), f"{pid}:0")  # own media needs no unlock
     finally:
         db.rollback(); db.close()
+
+
+def test_watermark_free_follows_the_burned_in_switch(client, monkeypatch):
+    """burned_in() is the global burnedWatermark switch: off → the clean SKU is refused; on → that check passes (payments still decide)."""
+    from app import watermark as WM, config_resolver as R
+    from app.cache import cache
+    monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0)
+    monkeypatch.setitem(R.BASE["features"], "burnedWatermark", False); cache.clear()
+    assert WM.burned_in() is False
+    monkeypatch.setitem(R.BASE["features"], "burnedWatermark", True); cache.clear()
+    assert WM.burned_in() is False                       # it depends on mediaDownloads, off here
+    monkeypatch.setitem(R.BASE["features"], "mediaDownloads", True); cache.clear()
+    assert WM.burned_in() is True
