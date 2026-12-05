@@ -14,7 +14,7 @@ RELEASED_ON = set("""
     storyViewers studioFx swipeWorlds towns typing videoRender viewOnce voiceNotes vouches watchEvents watchParty wellbeing
 """.split())
 NO_SWITCH_THEN = {"editHistory", "forwardLabel", "imageAlt", "businessPages", "officialMeetings", "mysteryDrop", "togetherTimer", "placeDrop",
-                  "scheduledPosts", "profileBadges", "vibeMoji", "brainMap", "loveTrail", "saveStack", "moodDrop", "bubbleMojiGallery"}   # vibeloop7 screen sweep: released screens, now switchable   # the released version always has these; ours asks a switch (officialMeetings: the released app's meetings, routes_meetings.py, vl8-meetswitch)
+                  "scheduledPosts", "profileBadges", "vibeMoji", "brainMap", "loveTrail", "saveStack", "moodDrop", "bubbleMojiGallery", "hushCatchUp"}   # vibeloop7 screen sweep: released screens, now switchable   # the released version always has these; ours asks a switch (officialMeetings: the released app's meetings, routes_meetings.py, vl8-meetswitch)
 RELEASED_MOTIONS = set("""
     admin.badge_artwork admin.empty_state_art admin.milestone_art both.new_lead both.paying both.payment_confirmed both.payment_failed both.payout_sent
     both.receipt both.refund_status both.subscription_badge both.tab_change both.theme_toggle both.ticket_sent glow.add_to_cart glow.buy_unlock
