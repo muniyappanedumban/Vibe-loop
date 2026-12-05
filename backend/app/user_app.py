@@ -41,6 +41,7 @@ SETTINGS = [
     _s("limits.jobVideoMaxSec", "glow", "Job video: max length (s)", "int", 120, True, min=5, max=600),
     _s("limits.otherVideoMaxSec", "glow", "Other video: max length (s)", "int", 60, True, min=5, max=600),
     _s("limits.maxPhotosPerPost", "glow", "Max photos per post", "int", 10, True, min=1, max=20),
+    _s("limits.nammaVoiceMaxSec", "glow", "Namma Voice: longest voice post (s)", "int", 60, True, "L992: features.nammaVoice (/namma-voice)", min=5, max=300),
     _s("limits.postTextMax", "glow", "Post caption length (at most 2200)", "int", 2200, True, "R96: admins may lower it under the 2200 ceiling", min=100, max=2200),
     _s("limits.postTagsMax", "glow", "Hashtags per post (at most 20)", "int", 20, True, "R96", min=0, max=20),
     _s("defaults.onboarding.steps", "global", "Onboarding v2 steps (new accounts)", "multi", ["welcome", "profile", "vibeQuiz", "interests", "privacy", "feedPrefs", "follow", "hushIntro", "notifications", "done"], True,

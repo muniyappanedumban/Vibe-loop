@@ -27,6 +27,7 @@ import { WorldWindow } from '../components/WorldWindow';
 import { TileExtras, ExplorePeek, ExploreSuggestions } from '../components/ExploreParts';
 import { useSwitch } from '../lib/config';
 import { LanguagePulse } from '../components/LanguagePulse';
+import { NammaVoice } from '../components/NammaVoice';
 import { useMotion } from '../lib/motion';
 
 export function Explore({ navigation }: any) {
@@ -79,6 +80,7 @@ export function Explore({ navigation }: any) {
       </ScrollView></Mo>
       <WorldWindow navigation={navigation} home={reg?.state} />
       <LanguagePulse navigation={navigation} />
+      <NammaVoice />
       <ExploreSuggestions navigation={navigation} />
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="explore" />

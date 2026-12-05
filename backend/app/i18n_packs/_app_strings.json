@@ -6847,5 +6847,15 @@
  "app.components.LanguagePulse.loading": "Loading…",
  "app.components.LanguagePulse.more": "More",
  "app.components.LongThought.more": "Read more",
- "app.components.LongThought.less": "Show less"
+ "app.components.LongThought.less": "Show less",
+ "app.components.NammaVoice.offline": "You're offline",
+ "app.components.NammaVoice.failed": "Could not load",
+ "app.components.NammaVoice.too_long": "At most {n} seconds",
+ "app.components.NammaVoice.title": "NAMMA VOICE",
+ "app.components.NammaVoice.posting": "Posting…",
+ "app.components.NammaVoice.stop": "Stop and post",
+ "app.components.NammaVoice.record": "Record your voice (up to {n}s)",
+ "app.components.NammaVoice.empty": "No voices in this language yet. Be the first.",
+ "app.components.NammaVoice.loading": "Loading…",
+ "app.components.NammaVoice.more": "More"
 }
