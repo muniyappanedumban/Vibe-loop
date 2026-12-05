@@ -262,7 +262,7 @@ BASE["designs"] = dict(_DES.DEFAULT)
 from . import safety_rules as _SAF  # R132: locked safety rules (stricter only)
 BASE["contentRules"] = {k: (v if not isinstance(v, dict) else {c: dict(a) for c, a in v.items()}) for k, v in _SAF.DEFAULT.items()}
 from . import entitlements as _ENT  # R135 §4-6: free/emergency-off keys, watermark policy, paid HD exports
-BASE["entitlements"] = dict(_ENT.DEFAULT); BASE["watermark"] = dict(_ENT.WATERMARK); BASE["exports"] = dict(_ENT.EXPORTS)
+BASE["entitlements"] = dict(_ENT.DEFAULT); BASE["watermark"] = dict(_ENT.WATERMARK); BASE["exports"] = dict(_ENT.EXPORTS); BASE["downloads"] = dict(_ENT.DOWNLOADS)
 from . import studio_jobs as _STJ  # R132 Studio tools: per-tool admin switches and limits
 BASE["studioTools"] = {k: dict(v) for k, v in _STJ.DEFAULT.items()}
 from . import remarks as _REM  # R114 Remarks: admin notes per screen / feature (features.remarks OFF)
@@ -439,7 +439,7 @@ USER_NS = "config_user"   # a person's layer: its own namespace, read by key; sa
 
 def user_layer(db: Session, uid: str) -> dict | None:
     r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None
-TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
+TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "downloads": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 TOP_KEYS["appearance"] = dict  # APPEAR-2
 TOP_KEYS["emojiKeyboard"] = dict
 

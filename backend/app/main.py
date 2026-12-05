@@ -758,6 +758,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     render.enqueue(db, p, u)  # video Drops: real trim/speed render + faststart + poster in the background
     if not publish_at:
         from .social_notify import mentions as _notify_mentions; _notify_mentions(db, p.text, u, p, "in a Drop")
+    from .media_rights import inherit; inherit(db, u, p)      # the author's "others may save my media" becomes this Drop's choice (features.mediaDownloads)
     from . import safety_words; safety_words.post(db, u, p)      # R127: staff are told, nothing is blocked (features.safetyWords OFF)
     audit(db, u.handle, "post.schedule" if publish_at else "post.create", p.id); db.commit(); return post_json(db, p, u)
 @app.delete("/posts/{pid}")

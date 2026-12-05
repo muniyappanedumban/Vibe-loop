@@ -6446,5 +6446,7 @@
  "app.components.VibeSyncCard.like_before": "like ones you joined",
  "app.chat.BizBroadcasts.said_yes_one": "customer said yes",
  "app.chat.BizBroadcasts.person": "person",
- "app.screens.Studio.filter_all": "All"
+ "app.screens.Studio.filter_all": "All",
+ "app.components.SaveMedia.save_marked": "Save with watermark",
+ "app.components.SaveMedia.others_default": "New Drops: others may save my media"
 }
