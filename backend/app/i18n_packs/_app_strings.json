@@ -6428,5 +6428,9 @@
  "app.components.TimelineSync.why_balanced": "suits this clip",
  "app.components.TimelineSync.looks_pick": "Tap one to use it on this video. Pick another any time.",
  "app.components.TimelineSync.suggest_look": "Suggest a look",
- "app.components.TimelineSync.look_set": "Look changed. Suggest again to pick another."
+ "app.components.TimelineSync.look_set": "Look changed. Suggest again to pick another.",
+ "app.components.QuestsCard.title": "Missions",
+ "app.components.QuestsCard.sub": "Visit the places and check in to tick them off",
+ "app.components.QuestsCard.complete": "Done!",
+ "app.components.QuestsCard.tap_start": "Tap to start"
 }
