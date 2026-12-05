@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from .leaving import gone_for
 from .db import get_db
 from . import models as M
-from .security import current_user, require, audit
+from .security import current_user, audit
 from .ratelimit import write_limit
 from . import config_resolver as R
 from .routes_integrations import get_config
@@ -493,7 +493,6 @@ def plans_seen(db: Session) -> dict:
 
 def lock_plans(db: Session):
     """One plan change at a time: a save and an approval can't each overwrite what the other just wrote."""
-    from sqlalchemy import text
     db.execute(text("SELECT pg_advisory_xact_lock(hashtext('plan-prices'))"))
 
 def plan_price_changes(items: list[PlanIn], live: dict) -> list[str]:

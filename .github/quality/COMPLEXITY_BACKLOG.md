@@ -1,0 +1,29 @@
+# Complexity backlog (from the 6 Dec 2026 staging release)
+
+Functions that reached grade F or got more complex between 02ab888d5 and 8b2f708a2. Split each into smaller functions (with tests), then set STRICT: "1" in .github/workflows/duplicates-complexity.yml.
+
+- [ ] backend/app/addons/routes_addons_b7.py::trip_update: F (44), was D (27)
+- [ ] backend/app/calls.py::handle: F (57), was F (45)
+- [ ] backend/app/cutroom.py::_run: F (44), was E (38)
+- [ ] backend/app/feature_center.py::why: F (46), new
+- [ ] backend/app/game_history.py::_note: F (45), new
+- [ ] backend/app/game_rules/badminton_ref.py::check: F (49), new
+- [ ] backend/app/game_rules/volleyball_ref.py::check: F (81), new
+- [ ] backend/app/loop_posts.py::create: F (42), new
+- [ ] backend/app/loop_sessions.py::show: F (42), new
+- [ ] backend/app/main.py::bootstrap: F (58), was F (54)
+- [ ] backend/app/notif_rules.py::put_rules: F (43), was E (36)
+- [ ] backend/app/promotions.py::_validate: F (58), was F (57)
+- [ ] backend/app/push.py::_send: F (133), was F (126)
+- [ ] backend/app/render.py::_process: F (76), was F (47)
+- [ ] backend/app/report_desk.py::content: F (45), new
+- [ ] backend/app/routes_advertisers.py::put_policy: F (48), was E (36)
+- [ ] backend/app/routes_identity.py::otp_verify: F (47), was F (45)
+- [ ] backend/app/routes_media.py::serve: F (53), was F (45)
+- [ ] backend/app/routes_posts_edit.py::edit_post: F (69), was F (60)
+- [ ] backend/app/search_v3.py::run: F (48), was E (31)
+- [ ] backend/app/serial.py::preload_posts: F (49), was F (42)
+- [ ] backend/app/staff_security.py::people_named: F (63), was F (57)
+- [ ] backend/app/studio_fx.py::create: F (52), was F (42)
+- [ ] backend/app/studio_jobs.py::_check: F (67), was E (35)
+- [ ] backend/app/trust.py::put_rules: F (51), was E (40)

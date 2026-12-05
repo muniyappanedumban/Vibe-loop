@@ -25,7 +25,7 @@ def sink(db: Session) -> dict:
     r = db.get(M.KV, ("ops", "alertsink")); return {"enabled": False, "webhookUrl": "", "minSeverity": "medium", "tellStaff": False, "emailOwner": False, **((r.value if r else None) or {})}
 
 def current_alerts(db: Session) -> list[dict]:
-    from . import observability as O, routes_vitals as V, jobs
+    from . import observability as O, routes_vitals as V
     from .watch import guard, rules
     rows = O._series(60); vit = {}; out = []
     for k, f in (("push", lambda: V._push(db)), ("backups", lambda: V._backups(db)), ("media", V._disk)):      # one that fails says so; the others still count

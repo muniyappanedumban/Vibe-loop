@@ -22,7 +22,7 @@ import re
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, select, delete, update
+from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, select, delete
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M

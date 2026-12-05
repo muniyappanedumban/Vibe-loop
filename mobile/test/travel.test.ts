@@ -1,10 +1,10 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { untr } from './untr';
 import * as __fs from 'node:fs';
 const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 const src = __RFS('src/lib/travel.ts', 'utf8').replace(/^import.*$/gm, '').split('export const useTravel')[0] + 'export const ' + __RFS('src/lib/travel.ts', 'utf8').split('export const mapLink')[1].replace(/^/, 'mapLink');
-fs.mkdirSync('/private/tmp/vl6', { recursive: true });
-const f = `/private/tmp/vl6/travel-${process.pid}.ts`; fs.writeFileSync(f, src); const T = await import(f); fs.rmSync(f);
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vl-travel-'));   // the system temp folder, so it runs on Linux CI too (was a fixed macOS path)
+const f = path.join(dir, `travel-${process.pid}.ts`); fs.writeFileSync(f, src); const T = await import(f); fs.rmSync(dir, { recursive: true, force: true });
 
 test('off unless the admin sent true; one side can be shut; 360 works alone', () => {
   assert.equal(T.adminOpen({}, 'travelFood', 'glow'), false);

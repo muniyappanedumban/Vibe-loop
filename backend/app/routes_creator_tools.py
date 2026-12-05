@@ -21,7 +21,7 @@ with plain rules; nothing is guessed by a model.
                               (features.creatorMemory, OFF; also needs creatorTools). Private to the person; deleting works with the switch off."""
 import re, time
 from fastapi import APIRouter, Depends, HTTPException, Body
-from sqlalchemy import func, literal, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from .leaving import gone_for
 from .config_resolver import BASE

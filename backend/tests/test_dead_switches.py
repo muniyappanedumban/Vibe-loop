@@ -25,14 +25,39 @@ def _readers_blob() -> str:
 OLD_APPS = {"demoMode": "SignIn in released apps up to android-prod-2026120202"}      # staff must still be able to switch these; off the list once no such app is in use
 
 
+QUOTED = re.compile(r"""(?=(["'`])((?:glow|hush)\.)?([\w.]+)\1)""")      # lookahead: overlapping quotes are all seen, as re.search per key saw them
+INDEXED = re.compile(r"""features\[["']([\w.]+)["']\]""")
+
+
+def _found(blob: str) -> set[str]:
+    """Every key the three reader shapes name, in ONE pass each over the blob (CI: per-key searches took over 120 s).
+    The same shapes as before: "key" / 'glow.key' / `key`; features…(≤24 chars on the line).key followed by a word boundary; features["key"]."""
+    out = set()
+    for q, side, k in QUOTED.findall(blob): out.add(k); out.add(side + k)      # "glow.worthit" names worthit, and glow.worthit as written
+    for m in re.finditer(r"features", blob):
+        end = blob.find("\n", m.end()); window = blob[m.end(): (len(blob) if end < 0 else end)]
+        for i in [j for j in range(min(25, len(window))) if window[j] == "."]:      # every dot the old [^\n]{0,24}\. could stop at
+            t = re.match(r"[\w.]+", window[i + 1:])
+            if not t: continue
+            tok = t.group(0)
+            for n, ch in enumerate(tok):      # every prefix that ends where \b would: before a dot, or at the token's end
+                if ch == "." and n: out.add(tok[:n])
+            out.add(tok.rstrip("."))
+    out |= set(INDEXED.findall(blob))
+    return out
+
+
 def dead_features(keys, blob: str, parents: dict | None = None) -> list[str]:
     """parents: key -> the keys it needs ON (feature_registry dependsOn). A key that a READ key depends on is read too (transitively):
     asked() checks it before letting the child through (vibeloop2 MED: oneTap / worthit)."""
-    read = set(OLD_APPS)
+    read = set(OLD_APPS); found = _found(blob)
     for k in keys:
         if any(k.startswith(p) and code in blob for p, code in BUILT.items()): read.add(k); continue
-        e = re.escape(k)
-        if re.search(r"""(["'`])(?:(?:glow|hush)\.)?%s\1|features[^\n]{0,24}\.%s\b|features\[["']%s["']\]""" % (e, e, e), blob): read.add(k)   # the per-section side ("glow.worthit") reads it too (vibeloop4)
+        if re.fullmatch(r"[\w.]+", k):
+            if k in found: read.add(k)
+            continue
+        e = re.escape(k)      # a key with other characters (none today): the old search, for that key only
+        if re.search(r"""(["'`])(?:(?:glow|hush)\.)?%s\1|features[^\n]{0,24}\.%s\b|features\[["']%s["']\]""" % (e, e, e), blob): read.add(k)
     todo = list(read)
     while todo:
         for p in (parents or {}).get(todo.pop(), []):

@@ -114,6 +114,7 @@ def whoever_switched_it_off_is_not_tracked(S):
 def selling_and_leads_need_a_known_adult(S):
     from app import routes_leadforms as L, routes_money as RM
     gate, RM.gate = RM.gate, lambda *a: None
+    opened, R.drafts_open = R.drafts_open, lambda *a: None      # the ads / payments switches (OFF by default) answer 403 first; this case is about the age gate (as d921ce204)
     try:
         for p in [ADULT] + MINORS:
             ok = p is ADULT
@@ -122,7 +123,7 @@ def selling_and_leads_need_a_known_adult(S):
                 assert _code(lambda: L._adult(u)) == (None if ok else 403), p
                 assert (_code(lambda: R.create_account(R.AdvIn(businessName="Biz Name", email="a@b.co", category="food"), u, db)) == 403) is not ok, p
                 assert _code(lambda: A.adults_only(u, "x")) == (None if ok else 403)
-    finally: RM.gate = gate
+    finally: RM.gate, R.drafts_open = gate, opened
     from app import routes_ad_creatives as C, spark_boost as B
     keep, B.settings = B.settings, lambda db: {"enabled": True, "minBudget": 100, "maxDays": 9, "maxMultiplier": 2}; pr, B.price = B.price, lambda s: 10
     lead = N(get=lambda m, i: N(format="lead_form", status="approved"))

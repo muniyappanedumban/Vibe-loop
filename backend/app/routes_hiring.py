@@ -28,7 +28,7 @@ from . import models as M
 from . import models_hiring as H
 from .security import current_user, audit
 from .perms import perm
-from .ratelimit import enforce, client_ip
+from .ratelimit import enforce
 
 router = APIRouter()
 CATEGORIES = ("it", "office", "sales", "marketing", "design", "finance", "hr", "operations", "education", "healthcare", "hospitality",

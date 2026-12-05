@@ -62,7 +62,7 @@ def client():
     from app.ratelimit import limiter
     from app.cache import cache
     _join_background_scans()
-    seed.run(reset=True); limiter.reset(); cache.clear()
+    _reset_db(); limiter.reset(); cache.clear()
     from app import ato; ato.reset()   # ATO counters are process memory: one test's wrong passwords must not lock later sign-ins
     return TestClient(app)
 
@@ -113,6 +113,30 @@ def _join_background_scans(timeout: float = 30.0):
         if t is not threading.current_thread() and ("_scan_async" in t.name or t.name == "sa_aside"): t.join(timeout)
     _drain_push_pool()
     _end_left_transactions()
+
+def _end_other_backends() -> int:
+    """Shard 7 on 8b2f708a2 (vibeloop1): a background thread that is busy or only briefly idle (vl-rt-state) still held a lock that DROP TABLE waited on
+    until statement_timeout; _end_left_transactions ends only those idle in a transaction for 2 s. Here, right before the reset, EVERY other connection
+    to THIS test database is ended: each xdist worker has its own database (_gwN), so these are only this process's own threads and pool. Test-only."""
+    from sqlalchemy import text
+    from app.db import engine
+    if engine.dialect.name != "postgresql": return 0
+    engine.dispose()      # this process's pooled connections close cleanly first; a thread that still holds one is ended below
+    with engine.connect() as c:
+        n = len(c.execute(text("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()")).all())
+        c.commit()
+    engine.dispose(); return n
+
+def _reset_db(tries: int = 3):
+    """seed.run(reset=True) with nothing else holding a lock on this test database. A background thread may connect again between the ending and the
+    DROP: a reset cancelled by statement_timeout ends the others again and tries once more (at most `tries`), so the failure is never silent."""
+    from sqlalchemy.exc import OperationalError
+    for i in range(tries):
+        _end_other_backends()
+        try: seed.run(reset=True); return
+        except OperationalError as e:
+            if i == tries - 1 or "statement timeout" not in str(e) and "canceling statement" not in str(e): raise
+            import sys; print(f"conftest: the reset waited on a lock ({str(e).splitlines()[0][:160]}); ending the other connections and trying again", file=sys.stderr)
 
 def _end_left_transactions(idle_sec: int = 2):
     """C1 full run (device_codes_live x4): a thread an earlier test started and gave up on (join with a timeout) can still hold an open transaction

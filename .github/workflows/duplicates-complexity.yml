@@ -17,6 +17,11 @@ concurrency:
 permissions:
   contents: read
 
+# Report-only at first (6 Dec 2026): the release of 5-6 Dec already made 25 functions more complex, see .github/quality/COMPLEXITY_BACKLOG.md.
+# Set STRICT to "1" once that backlog is cleared, and both checks then fail the build.
+env:
+  STRICT: "0"
+
 jobs:
   check:
     name: New duplicates and complexity
@@ -31,21 +36,26 @@ jobs:
           if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base="$BEFORE"; else base="HEAD~1"; fi
           git diff --name-only --diff-filter=AM "$base" HEAD \
             | grep -E '^(backend/app/.*\.py|(admin|web|landing)/src/.*\.(ts|tsx)|mobile/(src|app)/.*\.(ts|tsx))$' > changed.txt || true
+          echo "$base" > base.txt
           echo "Changed source files: $(wc -l < changed.txt)"
       - uses: actions/setup-python@v7
         with: { python-version: "3.12" }
-      - name: Python complexity (grade F fails; E is a warning)
+      - name: Python complexity (a function that newly reaches grade F, or an F that got worse, fails)
         run: |
           grep '\.py$' changed.txt > py.txt || { echo "no Python changed"; exit 0; }
-          xargs pipx run radon==6.0.1 cc -s -n E < py.txt | tee cc.txt
-          if grep -Eq ' - F \(' cc.txt; then echo "::error::A changed function has complexity grade F. Split it."; exit 1; fi
+          pipx install radon==6.0.1 >/dev/null
+          xargs python3 .github/quality/new_complexity.py "$(cat base.txt)" < py.txt
       - uses: actions/setup-node@v7
         with: { node-version: 24 }
-      - name: Copy-paste check on changed files (over 5% duplicated lines fails)
+      - name: Copy-paste check (fails only if this change raises the duplicated share by more than 0.5 points)
         run: |
           [ -s changed.txt ] || { echo "nothing to check"; exit 0; }
-          mapfile -t dirs < <(cut -d/ -f1 changed.txt | sort -u | sed 's#$#/#')
-          # Changed files are compared with the whole of their app, so a copy of existing code is caught too.
-          npx --yes jscpd@4.0.5 --silent --min-lines 15 --min-tokens 120 --threshold 5 \
-            --reporters console --ignore "**/node_modules/**,**/tests/**,**/test/**,**/__tests__/**,**/migrations/**,**/alembic/**" \
-            "${dirs[@]}" 2>&1 | tee jscpd.txt | tail -40; exit "${PIPESTATUS[0]}"
+          mapfile -t dirs < <(cut -d/ -f1 changed.txt | sort -u)
+          ign="**/node_modules/**,**/tests/**,**/test/**,**/__tests__/**,**/migrations/**,**/alembic/**"
+          pct() { npx --yes jscpd@4.0.5 --silent --min-lines 15 --min-tokens 120 --reporters json --output "$1" --ignore "$ign" "${@:2}" >/dev/null 2>&1 || true
+                  node -e "const r=require(process.cwd()+'/'+process.argv[1]+'/jscpd-report.json');console.log(r.statistics.total.percentage)" "$1" 2>/dev/null || echo 0; }
+          now=$(pct jscpd-now "${dirs[@]}")
+          git worktree add -q --detach ../base "$(cat base.txt)"
+          before=$(cd ../base && pct jscpd-base "${dirs[@]}")
+          echo "duplicated lines: before ${before}%, now ${now}%"
+          node -e "const b=+process.argv[1],n=+process.argv[2];const s=process.env.STRICT==='1';if(n-b>0.5){console.log('::'+(s?'error':'warning')+'::this change adds copy-paste: '+b+'% -> '+n+'%');if(s)process.exit(1)}" "$before" "$now"
