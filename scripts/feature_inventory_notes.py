@@ -646,6 +646,36 @@ moodGlow|Moods in Glow|A person's Mood can show in Glow too, if they also turn i
 blinkLimits|Blink open limits|A Blink's photo or video can be opened only 1, 3 or 5 times and shown for 1 to 10 seconds; it does not stop screenshots
 finishMyLine|Finish My Line|A chat game where up to 12 people each add a part to finish a sentence (also needs chatGames)
 cutroomLooks|Join clips looks|Transitions between clips (fade, black, slide, wipe) and a square or wide video shape in Join clips
+[C|Groups]
+groupThreads|Threads|Replies to a group message gather under it instead of filling the chat
+groupTopics|Topics|A group's admins name topics; each message can belong to one
+groupRoles|Roles|A group's admins make roles that allow or take away posting, links, media, pinning or muting
+groupAutomod|Automatic moderation|A group can refuse links or hold them for review, and limit messages a minute per member
+groupBots|Bots|Bots made by members post in groups that add them, through VibeLoop's own API only
+voiceRooms|Voice room|A group's audio room that stays open, rings nobody, and people drop in
+groupStage|Stage|On a group call only the speakers the host chose can talk; the rest listen
+groupBoost|Community boost|Members whose plan includes it boost a group to unlock more topics and roles
+groupNicknames|Nicknames|A member's name in one group, seen only by that group
+membersTable|Members table|Reads who is in a chat from a table built for very large groups
+[C|Loop modules]
+loopServices|Loop Services|Ask for a service on the public board; verified professionals answer with a price
+queueLive|QueueLive|A verified shop or clinic opens a waiting line; people take a number and see how many are ahead
+splitNow|SplitNow|Whoever paid a shared expense reminds the people who still owe, once a day
+findBack|FindBack|A lost and found board; contact happens in a chat, never through numbers in the post
+liveCart|LiveCart|A seller runs a live video session showing their store's products
+safeCircle|SafeCircle|A quiet alert to a few chosen helpers; not an emergency service
+approveFlow|ApproveFlow|Ask up to 5 people in a chat to approve something in turn
+shiftConnect|ShiftConnect|Shifts offered by verified organisations; workers can ask to swap
+reuseLoop|ReuseLoop|Give away things or ask for them on a public board
+learnLive|LearnLive|Live classes as video sessions with quick quizzes; not recorded
+volunteerNow|VolunteerNow|Volunteering with verified organisations, who mark who came
+[C|Platform]
+liveReactionCounts|Live reaction counter|A post's author sees reaction counts change live
+deviceRateLimit|Per-phone limit|Writes are also counted per phone, to slow many accounts on one phone
+feedWindow|Feed window|For You and Trending rank only the newest posts, for very many users
+unifiedSearch|One search|One search over people, posts, places, food, jobs, businesses and more
+audienceHours|Active hours|A creator sees at which hours their audience reacts, counts only
+vibeRooms|VibeRooms|Room themes the admin keeps; a group's admins apply one in one step
 """
 
 # Category D: why people can't have it yet (first match wins: key, then place)
