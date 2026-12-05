@@ -1452,3 +1452,4 @@ from . import one_tap_room; app.include_router(one_tap_room.router)  # gap L1287
 from . import circle_bridge; app.include_router(circle_bridge.router)  # gap L1066 Circle Bridge: invite chosen chat friends into a Hood (features.circleBridge OFF; vibeloop2)
 from . import town_library; app.include_router(town_library.router)  # gap L1246 Town Library: a Hood's shared links (features.townLibrary OFF; vibeloop2)
 from . import r171_hush  # noqa: F401  R171 Hush redesign switches (callsHub OFF; vibeloop2)
+from . import mood_song; app.include_router(mood_song.router)  # R171 Status with a song (features.moodSong OFF; vibeloop2)

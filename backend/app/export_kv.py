@@ -33,6 +33,7 @@ GIVEN = {
     "phototag": (["*:{u}"], some("status", "x", "y", "at")),   # R72 photo tags of them, without who tagged
     "read_hours": (["{u}"], some("h")),
     "hushbiz": (["{u}"], some("name", "category", "about", "hours", "settings")),
+    "moodsong": (["=owner"], some("sound", "at")),   # R171 the song on their Mood
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),
     "pro_profile": (["{u}"], some("headline", "about", "skills", "experience", "education", "portfolio", "location", "workModes", "openToWork", "jobApplicationsOptIn", "visibility")),

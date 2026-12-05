@@ -1031,7 +1031,7 @@ def status_json(db: Session, s: M.Status, me: M.User, life: int | None = None) -
     seen = life is not None
     if life is None: life = __import__("app.moments", fromlist=["mood_life_ms"]).mood_life_ms(db, s.id, mood_ttl(db, me))
     return {"id": s.id, "by": me_id(s.user_id, me), "user": user_json(db.get(M.User, s.user_id)), "kind": s.kind, "text": s.text, "moji": s.moji,
-            "bg": s.bg, "audience": s.audience, "at": s.at, **({"audienceIds": s.audience_ids or [], "hideFrom": s.hide_ids or []} if s.user_id == me.id else {}), "expiresAt": s.at + life, "media": status_media(db, s, me, seen), **__import__("app.moods", fromlist=["extra"]).extra(db, s, me)}
+            "bg": s.bg, "audience": s.audience, "at": s.at, **({"audienceIds": s.audience_ids or [], "hideFrom": s.hide_ids or []} if s.user_id == me.id else {}), "expiresAt": s.at + life, "song": __import__("app.mood_song", fromlist=["song_of"]).song_of(db, s), "media": status_media(db, s, me, seen), **__import__("app.moods", fromlist=["extra"]).extra(db, s, me)}
 
 def status_media(db: Session, s: M.Status, me: M.User, seen: bool = False) -> dict | None:
     """Mood media is private: only viewers the audience allows get an expiring signed URL (same scheme as chat attachments)."""
