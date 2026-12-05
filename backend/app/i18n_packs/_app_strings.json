@@ -6021,5 +6021,6 @@
  "app.chat.BizShop.pay_now": "Pay now (UPI or card)",
  "app.chat.BizChatTools.chat": "chat",
  "app.chat.BizBroadcasts.said_yes_one": "customer said yes",
- "app.chat.BizBroadcasts.person": "person"
+ "app.chat.BizBroadcasts.person": "person",
+ "app.chat.BizChatTools.automatic": "Automatic reply"
 }
