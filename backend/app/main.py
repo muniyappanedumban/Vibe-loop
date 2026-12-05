@@ -691,11 +691,12 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if not b.text and not b.mediaUrl and not b.media and not b.poll and not b._content: raise HTTPException(400, "Write something or add a photo, video or sound")      # a caption is optional; an empty post isn't
     if b.kind == "audio":  # Soundboard: audio posts (features.audioPosts) need an uploaded audio file
         from .routes_sounds import check_audio_post; check_audio_post(db, u, b.mediaUrl)
-    if b.lens and b.lens not in LENS_KEYS: raise HTTPException(400, 'Unknown lens')
+    from . import filter_catalog as FC
+    if b.lens and b.lens not in LENS_KEYS and not FC.usable(db, u, b.lens): raise HTTPException(400, 'Unknown lens')   # a catalog look (features.filterCatalog) is checked there
     from .user_app import get as ua_get
     from .config_resolver import resolve as _resolve
     ucfg = _resolve(db, u)
-    if b.lens and b.lens != "none" and b.lens not in ua_get(ucfg, "defaults.glow.lenses"): raise HTTPException(400, 'This lens is turned off')
+    if b.lens and b.lens != "none" and b.lens in LENS_KEYS and b.lens not in ua_get(ucfg, "defaults.glow.lenses"): raise HTTPException(400, 'This lens is turned off')
     if b.slides and b.slides > (mp := ua_get(ucfg, "limits.maxPhotosPerPost")): raise HTTPException(400, f'Posts can have at most {mp} photos')
     from .routes_schedule import check_media_list, check_publish_at
     from .user_app import video_limit
@@ -1289,6 +1290,7 @@ from . import trips; app.include_router(trips.router)  # R154 trips, OFF
 from . import travel_guide; app.include_router(travel_guide.router)  # R154 area guide, alerts, day plans, OFF
 from . import routes_places; app.include_router(routes_places.router)  # Places: Google Maps search/preview, nearby (features.places)
 from . import moments; app.include_router(moments.router)  # Moments/Sparks: names, show time, replays, shorter Moods (vlq #335)
+from . import filter_catalog; app.include_router(filter_catalog.router)  # one filter catalog: preview filters + lenses + magic filters (features.filterCatalog, OFF)
 from . import magic_filters; app.include_router(magic_filters.router)  # magic filters baked by FFmpeg (vlq #329, features.magicFilters)
 from . import hls; app.include_router(hls.router)  # HLS renditions (EM-18-020, features.hlsRenditions)
 from . import follow_lists; app.include_router(follow_lists.router)  # followers / following lists (EM-17-086/087)

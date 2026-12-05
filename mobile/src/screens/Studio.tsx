@@ -25,6 +25,7 @@ import { Icon } from '../components/Icon';
 import { offeredFor } from '../lib/lensFx';
 import { LENSES, Media } from '../components/Lens';
 import { STRENGTHS, lensWith, recipeOf } from '../lib/recipe';
+import { CATS as FCATS, rowOf, keyOf, type CatalogItem } from '../lib/filterCatalog';
 import { MAX_BLINK, MAX_DROP, layerBody, type Layer } from '../lib/layers';
 import { MagicPick } from '../components/MagicPick';
 import { LayerEditor } from '../components/LayerEditor';
@@ -134,6 +135,10 @@ export function NewPost({ navigation, route }: any) {
   const timelineOn = useConfig(x => x.cfg.features.videoTimeline === true);   // R49 (OFF)
   const vidMax = mode === 'story' ? blinkVidMax : videoMaxSec(videoType, limits, postVidMax); const hashOn = glow?.hashtags !== false; const mentOn = glow?.mentions !== false;
   const lenses = useMemo(() => (Array.isArray(glow?.lenses) ? LENSES.filter(l => l.key === 'none' || glow!.lenses.includes(l.key)) : LENSES), [glow?.lenses]);
+  const catOn = useConfig(x => x.cfg.features.filterCatalog === true); const catKind = local?.kind === 'video' ? 'video' : 'photo';
+  const [catalog, setCatalog] = useState<{ items: CatalogItem[]; hidden: string[]; categories: string[] } | null>(null); const [fcat, setFcat] = useState<string | null>(null);
+  useEffect(() => { if (!catOn || !online()) { setCatalog(null); return; } let live = true; call<any>('GET', `/filters?kind=${catKind}`).then(r => { if (live) setCatalog(r); }).catch(() => { if (live) setCatalog(null); }); return () => { live = false; }; }, [catOn, catKind]);
+  const catRow = useMemo(() => catalog ? rowOf(catalog.items, catalog.hidden, fcat).filter(x => !x.lens || x.lens === 'none' || lenses.some(l => l.key === x.lens)).map(x => ({ key: keyOf(x), name: x.lens ? (LENSES.find(l => l.key === x.lens)?.name ?? x.name) : x.name })) : null, [catalog, fcat, lenses]);
   const hourOpts = [1, 6, 12, 24].filter(h => h <= blinkMax); const hoursOk = hourOpts.includes(hours) ? hours : (hourOpts[hourOpts.length - 1] ?? 1);
   const tags = useMemo(() => Array.from(new Set((text.match(/[#@][\w.]{2,30}/g) ?? []).map(t => t.toLowerCase()))).filter(t => (t.startsWith('#') ? hashOn : mentOn)), [text, hashOn, mentOn]);
 
@@ -374,8 +379,12 @@ export function NewPost({ navigation, route }: any) {
             </Card>) : null}
           <Text style={[T.tiny, { marginTop: S.lg, marginBottom: 8 }]}>{$t("app.screens.Studio.vibe_lenses", "VIBE TINTS")}</Text>
           {local ? <MoodPick mood={mood} lens={lens} allowed={lenses.filter(l => offeredFor(l.key, local?.kind)).map(l => l.key)} onPick={k => { setLens(k); setPower(1); }} /> : null}
+          {catRow && catalog ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: 8 }}>
+            <Chip label={$t("app.screens.Studio.filter_all", "All")} active={!fcat} onPress={() => setFcat(null)} />
+            {FCATS.filter(c => catalog.categories.includes(c)).map(c => <Chip key={c} label={c} active={fcat === c} onPress={() => setFcat(c)} />)}
+          </ScrollView> : null}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-            {lenses.filter(l => offeredFor(l.key, local?.kind)).map(l => (
+            {(catRow ?? lenses).filter(l => offeredFor(l.key, local?.kind)).map(l => (
               <Pressable key={l.key} onPress={() => { setLens(l.key); setPower(1); }} style={{ alignItems: 'center', width: 70 }} accessibilityRole="button" accessibilityLabel={`Lens ${l.name}`} accessibilityState={{ selected: lens === l.key }}>
                 <Ev motionKey="glow.lens_pick" kind="pop" when={lens === l.key} trigger={lens}><View style={[s.lensThumb, lens === l.key && { borderColor: C.violet }]}><Media uri={local?.uri} hue={hue} lens={l.key} city="CITY" h={80} radius={14} /></View></Ev>
                 <Text style={[T.small, { fontSize: 10, marginTop: 4, color: lens === l.key ? C.violet : C.inkSoft }]} numberOfLines={1}>{l.name}</Text>

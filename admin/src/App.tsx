@@ -18,6 +18,7 @@ import { WorkPricing } from './pages/WorkPricing';
 import { AdsPricing } from './pages/AdsPricing';
 import { GamesDesk } from './pages/GamesDesk';
 import { SmartFilters } from './pages/SmartFilters';
+import { FilterManager } from './pages/FilterManager';
 import { SwitchDesk } from './pages/SwitchDesk';
 import { GameRewards } from './pages/GameRewards';
 import { Competitions } from './pages/Competitions';
@@ -216,6 +217,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['themesmod', 'Shared Themes'],
   ['gamesdesk', 'Games'],
   ['smartfilters', 'Smart Filters'],
+  ['filtermanager', 'Filter Manager'],
   ['switchdesk', 'Switch Desk'],
   ['gamerewards', 'Game Rewards'],
   ['competitions', 'Competitions'],
@@ -321,6 +323,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   pinning: 'security.read',
   gamesdesk: 'config.read',
   smartfilters: 'config.read',
+  filtermanager: 'config.read',
   switchdesk: 'config.read',
   settingsapprovals: 'config.read',
   gamerewards: 'finance.read',
@@ -3028,6 +3031,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   adspricing: AdsPricing,
   gamesdesk: GamesDesk,
   smartfilters: SmartFilters,
+  filtermanager: FilterManager,
   switchdesk: SwitchDesk,
   gamerewards: GameRewards,
   competitions: Competitions,

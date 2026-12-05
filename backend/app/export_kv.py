@@ -31,7 +31,7 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 GIVEN = {
     "ordervar": (["{u}:*"], some("product", "name", "hex", "at")),   # R72 the colour they chose
     "phototag": (["*:{u}"], some("status", "x", "y", "at")),   # R72 photo tags of them, without who tagged
-    "read_hours": (["{u}"], some("h")),
+    "read_hours": (["{u}"], some("h")), "filterhide": (["{u}"], some("ids")),
     "hushbiz": (["{u}"], some("name", "category", "about", "hours", "settings")),
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),

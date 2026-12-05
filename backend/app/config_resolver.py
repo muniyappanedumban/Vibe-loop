@@ -200,6 +200,7 @@ BASE["features"].setdefault("viewOnceMark", False)  # the viewer's own name, fai
 BASE["features"].setdefault("callRelay", False)  # people may hide their network address in calls (needs a TURN relay)
 BASE["features"].setdefault("dualCamera", False)  # M15 front and back camera in one picture
 BASE["features"].setdefault("dualFrame", False)  # ONE LIST 1072: two picked photos shown as one picture
+BASE["features"].setdefault("filterCatalog", False)  # one filter catalog (preview: 71 photo filters, 54 video presets) + lenses + magic filters, admin Filter manager (filter_catalog.py)
 BASE["features"]["groupCallRooms"] = False  # #298 group-call lobby / host controls / screen share / SFU above 6 — off by default
 BASE["features"]["sealed"] = False  # #54 Sealed E2EE key directory (routes_sealed.py) — off until the client library ships and is reviewed
 BASE["features"]["blueprint"] = False  # EM-03 server-driven screens (routes_blueprint.py) — off until the app renderer ships

@@ -6445,5 +6445,6 @@
  "app.components.VibeSyncCard.sub": "Join people doing something now",
  "app.components.VibeSyncCard.like_before": "like ones you joined",
  "app.chat.BizBroadcasts.said_yes_one": "customer said yes",
- "app.chat.BizBroadcasts.person": "person"
+ "app.chat.BizBroadcasts.person": "person",
+ "app.screens.Studio.filter_all": "All"
 }
