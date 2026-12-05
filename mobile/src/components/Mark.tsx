@@ -33,14 +33,14 @@ function useMarkArt(on: boolean) {
   return on ? art : null;
 }
 
-export function Mark({ id, size = 22, color = C.ink, state }: { id: string; size?: number; color?: string; state?: 'active' | 'disabled' }) {
+export function Mark({ id, size = 22, color = C.ink, state, stroke, duo }: { id: string; size?: number; color?: string; state?: 'active' | 'disabled'; /** passed to Icon unchanged */ stroke?: number; duo?: boolean }) {
   const on = useConfig(s => (s.cfg.features as any)?.vibeMarks === true); const a = useMarkArt(on);
   const hiddenMoji = useHiddenMoji(); const m = resolveMark(MARKS, id, a, { on, dark: isDark(), state, hiddenMoji });
   if (m.kind === 'art') {
     return <Image source={{ uri: showUrl(m.uri) ?? undefined }} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel={m.alt} accessible />;
   }
   if (m.kind === 'moji') return <VibeMoji id={m.moji} size={size} />;
-  if (m.kind === 'icon') return <Icon name={m.icon as IconName} size={size} color={color} />;
+  if (m.kind === 'icon') return <Icon name={m.icon as IconName} size={size} color={color} {...(stroke != null ? { stroke } : {})} {...(duo != null ? { duo } : {})} />;
   return <Text style={{ color, fontSize: Math.max(11, size * 0.5), fontWeight: '700' }} accessibilityLabel={m.alt}>{m.alt}</Text>;
 }
 
