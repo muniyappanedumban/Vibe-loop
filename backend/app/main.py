@@ -1391,6 +1391,7 @@ from . import vibemarks; app.include_router(vibemarks.router)  # R166 VibeMarks:
 from . import vibe_forge; app.include_router(vibe_forge.router)  # R167-06 VibeForge roles: may_edit() for co-editing (features.vibeForge, OFF)
 from . import loop_seasonal  # noqa: F401  festival Loop templates follow the admin festival theme (features.loopSeasonal, OFF)
 from . import r171_make  # noqa: F401  R171 Make/camera/editor switches (tab vibeloop6), all OFF
+from . import looks_meta  # noqa: F401  registry rows + per-person off for look switches (admin-switch audit)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
 from . import routes_deactivate; app.include_router(routes_deactivate.router)  # EM-17-044 temporary deactivation, reactivate on sign-in
 from . import link_safety; app.include_router(link_safety.router)  # curated #016 safe links: staff blocklist (checks run on device)
