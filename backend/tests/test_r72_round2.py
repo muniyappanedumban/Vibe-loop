@@ -247,3 +247,17 @@ def test_tags_from_someone_leaving_are_not_asked_or_approved(client, riya, on):
         leave(False)
     assert client.post(f"/posts/{pid}/tags/u4/approve", headers=zoya).status_code == 200
 
+
+def test_repost_info_says_whether_the_button_shows(client, riya, on):
+    on("reposts"); pid = _photo(client, riya, "info"); zoya = login(client, U4)
+    info = lambda h: client.get(f"/posts/{pid}/repost-info", headers=h).json()  # noqa: E731
+    assert info(zoya)["canRepost"] is False                                          # reposts off for this Drop
+    client.put(f"/posts/{pid}/reposts", headers=riya, json={"allow": True})
+    assert info(zoya)["canRepost"] is True and info(riya) == {"canRepost": False, "allow": True}   # never your own
+    _teen("usr_riya")
+    try: assert info(zoya)["canRepost"] is False                                     # a minor's Drop
+    finally: _teen("usr_riya", False)
+    with SessionLocal() as db: db.add(M.Edge(user_id="u4", kind="block", target="usr_riya")); db.commit()
+    try: assert client.get(f"/posts/{pid}/repost-info", headers=zoya).status_code == 404 or info(zoya)["canRepost"] is False   # a block
+    finally:
+        with SessionLocal() as db: db.query(M.Edge).filter(M.Edge.user_id == "u4", M.Edge.kind == "block").delete(); db.commit()
