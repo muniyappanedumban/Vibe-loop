@@ -80,7 +80,7 @@ def build_cmd(src: str, out: str, edit: dict | None, audio: bool) -> list[str]:
     if end > start: cmd += ["-t", f"{end - start:.3f}"]
     cmd += ["-i", src]
     v = f"scale=-2:'min({MAX_HEIGHT},ih)':flags=bicubic,setpts=PTS/{speed:g}" if speed != 1 else f"scale=-2:'min({MAX_HEIGHT},ih)':flags=bicubic"
-    v += video_tools_filter(e)
+    v = rotate_filter(e) + v + video_tools_filter(e)      # rotate first, so the height cap applies to the final frame
     cmd += ["-vf", v]
     if audio:
         from .media_helpers import audio_filters   # R71 #21: noise clean-up / loudness (keys present only while mediaHelpers is ON)
@@ -95,16 +95,18 @@ def build_cmd(src: str, out: str, edit: dict | None, audio: bool) -> list[str]:
 ROTATE = {90: "transpose=1", 180: "transpose=1,transpose=1", 270: "transpose=2"}
 
 def video_tools_filter(e: dict) -> str:
-    """R171 colour sliders and rotate (features.videoTools; the keys are passed only while it is ON). '' = as filmed."""
+    """R171 colour sliders (features.videoTools; the keys are passed only while it is ON). '' = as filmed."""
     def n(k):
         try: return max(-1.0, min(1.0, float(e.get(k) or 0)))
         except (TypeError, ValueError): return 0.0
-    b, c, s = n("bright"), n("contrast"), n("saturation"); out = ""
-    if b or c or s: out += f",eq=brightness={b * 0.25:.3f}:contrast={1 + c * 0.5:.3f}:saturation={1 + s:.3f}"
+    b, c, s = n("bright"), n("contrast"), n("saturation")
+    return f",eq=brightness={b * 0.25:.3f}:contrast={1 + c * 0.5:.3f}:saturation={1 + s:.3f}" if b or c or s else ""
+
+def rotate_filter(e: dict) -> str:
+    """R171 rotate, put BEFORE the size cap ('' = as filmed)."""
     try: r = int(e.get("rotate") or 0)
     except (TypeError, ValueError): r = 0
-    if r in ROTATE: out += "," + ROTATE[r]
-    return out
+    return ROTATE[r] + "," if r in ROTATE else ""
 
 def build_duet_cmd(left: str, right: str, out: str, layout: str, audio_l: bool, audio_r: bool) -> list[str]:
     """Duet (EM-13-052): original + new clip side by side (or stacked), each scaled to the same height/width, length of
