@@ -9,19 +9,22 @@ Three parts, all talking to one API:
 | Mobile app (Expo / React Native) | `mobile/` | APK in `build/VibeLoop-1.0.0.apk` |
 
 ## 1. Prerequisites
-- Python 3.11+, Node 20+, PostgreSQL 15+ running locally
+- Python 3.12 (deploy and CI use 3.12), Node 20+, PostgreSQL 16 that you own (a local server or a container; never a shared or production database)
 - Android SDK + JDK 17 (only to build the APK)
 
 ## 2. Backend
 ```bash
 cd backend
-createdb vibeloop                      # once
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-cp .env.example .env                   # edit if needed; dev defaults work
+createdb vibeloop                      # once, on YOUR Postgres
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
+cp .env.example .env                   # dev defaults work, except the address below
 set -a; . ./.env; set +a
+export DATABASE_URL=postgresql+psycopg://<user>:<password>@127.0.0.1:<port>/vibeloop   # .env.example points at localhost:5432
 .venv/bin/alembic upgrade head
+SEED_PASSWORD='<choose one>' .venv/bin/python -m app.seed   # once
 .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8787
 ```
+**The seed is MADE-UP TEST DATA, never on production.** It adds demo people (for example riya@vibeloop.app, admin@vibeloop.app) with the password you choose. Without it a fresh database has no users.
 Check: `curl localhost:8787/health/ready` → `{"ok":true,"db":"up",...}`
 Tests (they drop and recreate every table, use a throwaway Postgres): `DATABASE_URL=postgresql+psycopg://<user>@127.0.0.1:<port>/vibeloop_test .venv/bin/python -m pytest -q`
 
@@ -33,7 +36,32 @@ cd admin
 npm install
 npm run dev                            # http://localhost:5173
 ```
-Uses `VITE_API_URL` (default `http://localhost:8787`).
+Uses `VITE_API_URL` (default `http://localhost:8787`). Build: `VITE_API_URL=https://<api> npm run build` (dist/). Type-check: `npx tsc -p tsconfig.app.json --noEmit` (`-p .` checks nothing).
+
+## 3a. Ads Manager (web/)
+```bash
+cd web
+npm ci
+VITE_API_URL=http://localhost:8787 npm run dev        # http://localhost:5180/ads/
+VITE_API_URL=https://<api> npm run build              # dist/ (base /ads/)
+```
+More: web/README.md.
+
+## 3b. Landing site (landing/)
+```bash
+cd landing
+npm install
+npm run build          # 36 pages + 404 (set VITE_SITE_URL for a sitemap)
+npm run preview        # the production server, http://localhost:5289
+```
+More: landing/README.md.
+
+## 3c. App in a browser (mobile/, web build)
+```bash
+cd mobile
+npm install
+EXPO_PUBLIC_API_URL=http://localhost:8787 npx expo export --platform web --output-dir dist
+```
 Sign in as `@vibeloop.staff` (seeded owner). With `DEMO_OTP=1` the code is shown on screen.
 
 ## 4. Android APK
