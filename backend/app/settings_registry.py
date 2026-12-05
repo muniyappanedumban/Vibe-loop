@@ -159,7 +159,11 @@ WEB = "99999"
 BY_STORE = {r["store"]: r for r in ROWS}
 
 def _rules_cached(db: Session) -> dict:
-    if "vc_rules" not in db.info: db.info["vc_rules"] = rules_of(db)
+    """Per session, re-read after 30 s (a websocket's or a job's long session sees an admin change soon)."""
+    import time
+    c = db.info.setdefault("vc_rules_at", time.monotonic())
+    if "vc_rules" not in db.info or time.monotonic() - c > 30:
+        db.info["vc_rules"] = rules_of(db); db.info["vc_rules_at"] = time.monotonic(); db.info["vc_eff"] = {}
     return db.info["vc_rules"]
 
 def check_write(db: Session, u: M.User, changes: dict) -> None:
@@ -191,4 +195,6 @@ def held(u: M.User, store: str, value):
     if not r or db is None: return value
     rules = _rules_cached(db)
     if r["id"] not in rules: return value
-    return effective(db, u, r["id"])
+    eff = db.info.setdefault("vc_eff", {}); k = (u.id, r["id"])      # lists call prof() for many people: once per person and row
+    if k not in eff: eff[k] = effective(db, u, r["id"])
+    return eff[k]
