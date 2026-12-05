@@ -42,3 +42,20 @@ def test_webhooks(client, admin, riya, monkeypatch):
     assert log[0]["result"].startswith("given up") and any(x["result"].startswith("delivered") for x in log) and len(log) == 7
     monkeypatch.setitem(BASE["features"], "bizWebhooks", False); cache.clear()
     with SessionLocal() as db: W.enqueue(db, a["id"], "lead.created", {}); db.commit(); assert W.send_due(db, post=ok) == 0
+
+
+def test_a_slow_host_never_holds_the_loop(client, admin, riya, monkeypatch):
+    import time as T
+    a, _ = setup(client, admin, riya)
+    monkeypatch.setitem(BASE["features"], "bizWebhooks", True); cache.clear(); monkeypatch.setattr(W, "_url_problem", lambda url: None)
+    client.post("/business/webhook/secret", headers=riya); client.put("/business/webhook", json={"url": "https://slow.example.com/h", "on": True}, headers=riya)
+    assert client.post("/business/webhook/test", headers=riya).status_code == 200 and client.post("/business/webhook/test", headers=riya).status_code == 429   # one ping at a time
+    with SessionLocal() as db:
+        for i in range(12): W.enqueue(db, a["id"], "lead.created", {"leadId": f"l{i}"})
+        db.commit()
+    calls = []
+    def slow(url, hdr, body): calls.append(1); T.sleep(0.3); return 204
+    with SessionLocal() as db:
+        t = T.monotonic(); W.send_due(db, post=slow, budget_s=1.0); took = T.monotonic() - t
+    assert took < 1.0 + 0.3 + 0.5 and len(calls) <= W.PER_ADV      # stops at the budget, and one business gets at most PER_ADV a round
+    with SessionLocal() as db: assert W.send_due(db, post=lambda *x: 204) == W.PER_ADV            # the rest wait for the next rounds

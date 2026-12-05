@@ -27,6 +27,7 @@ NS, QNS, LOGNS = "biz_webhook", "biz_webhook_q", "biz_webhook_log"
 EVENTS = ("lead.created",)
 BACKOFF = (60, 300, 1800, 7200, 21600)      # seconds before try 2…6
 LEASE = 60
+BUDGET_S, PER_ADV = 15.0, 5      # per round of the shared schedule loop: one slow host never holds the other jobs (vibeloop4)
 
 
 def on(db: Session) -> bool:
@@ -76,16 +77,18 @@ def _log(db: Session, adv_id: str, row: dict) -> None:
     k.value = {"items": ([row] + items)[:50]}
 
 
-def send_due(db: Session, post=None, now: int | None = None) -> int:
-    """Background job: every row that is due, one at a time, leased so no two workers send it. Returns how many were delivered."""
+def send_due(db: Session, post=None, now: int | None = None, budget_s: float = BUDGET_S) -> int:
+    """Background job: rows that are due, one at a time, leased so no two workers send it; stops after budget_s of wall time and takes at
+    most PER_ADV rows of one business per round (the rest wait for the next round). Returns how many were delivered."""
     if not on(db): return 0
     from .crypto_store import decrypt
-    post = post or _post; n = 0
+    post = post or _post; n = 0; start = time.monotonic(); per: dict[str, int] = {}
     for _ in range(100):
-        t0 = now or int(time.time())
-        row = db.scalars(select(M.KV).where(M.KV.ns == QNS, M.KV.value["next"].as_integer() <= t0).order_by(M.KV.key).limit(1).with_for_update(skip_locked=True)).first()
+        if time.monotonic() - start >= budget_s: break
+        t0 = now or int(time.time()); full = [k for k, x in per.items() if x >= PER_ADV]
+        row = db.scalars(select(M.KV).where(M.KV.ns == QNS, M.KV.value["next"].as_integer() <= t0, M.KV.value["adv"].as_string().not_in(full or [""])).order_by(M.KV.key).limit(1).with_for_update(skip_locked=True)).first()
         if not row: break
-        v = dict(row.value); v["next"] = t0 + LEASE; row.value = v; db.commit()      # leased: nobody else takes it while it is sent
+        v = dict(row.value); per[v["adv"]] = per.get(v["adv"], 0) + 1; v["next"] = t0 + LEASE; row.value = v; db.commit()      # leased: nobody else takes it while it is sent
         c = _cfg(db, v["adv"]); secret = decrypt(c.get("secret")) if c.get("secret") else None
         if not (c.get("on") and c.get("url") and secret):
             db.delete(db.get(M.KV, (QNS, row.key))); _log(db, v["adv"], {"id": row.key, "event": v["event"], "at": t0, "result": "dropped: the webhook is off"}); db.commit(); continue
@@ -149,5 +152,7 @@ def new_secret(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 def test_hook(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a = _mine(db, u); c = _cfg(db, a.id)
     if not (c.get("on") and c.get("url") and c.get("secret")): raise HTTPException(400, "Switch the webhook on first")
+    if db.scalar(select(M.KV.key).where(M.KV.ns == QNS, M.KV.value["adv"].as_string() == a.id, M.KV.value["event"].as_string() == "ping").limit(1)):
+        raise HTTPException(429, "A test is already on its way")      # one queued ping at a time (vibeloop4 LOW)
     db.add(M.KV(ns=QNS, key="dlv_" + secrets.token_hex(8), value={"adv": a.id, "event": "ping", "data": {}, "tries": 0, "next": int(time.time()), "at": int(time.time())}))
     db.commit(); return {"queued": True}
