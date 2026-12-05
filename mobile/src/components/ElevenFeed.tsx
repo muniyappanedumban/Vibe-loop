@@ -17,6 +17,7 @@ import { mediaUri } from '../screens/Studio';
 import { Avatar } from './UI';
 import { EditedMedia } from './EditedMedia';
 import { Icon } from './Icon';
+import { Mark } from './Mark';
 import { Media } from './Lens';
 import { VideoClip } from './VideoClip';
 
@@ -54,7 +55,7 @@ function Acts({ p, nav, color = C.ink, size = 22, col = false, save = true }: { 
   const b: ViewStyle = { minWidth: 44, minHeight: 44, flexDirection: col ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: col ? 2 : 6 }; const n: TextStyle = { color, fontSize: 13, fontWeight: '600' };
   return <View style={{ flexDirection: col ? 'column' : 'row', alignItems: 'center', gap: col ? 4 : save ? 8 : 0 }}>
     {canLike(p) ? <Pressable onPress={() => react(p.id, 'heart')} style={b} accessibilityRole="button" accessibilityState={{ selected: !!mine }} accessibilityLabel={$t("app.components.ElevenFeed.like", "Like")}><Fx on={moLike} kind="pop" changesOnly trigger={mine ?? ''}><Icon name="heart" size={size} color={mine ? C.pink : color} stroke={mine ? 3 : 2} /></Fx><Text style={n}>{reactionText(p, compact)}</Text></Pressable> : null}
-    <Pressable onPress={() => nav.navigate('Comments', { id: p.id })} style={b} accessibilityRole="button" accessibilityLabel={$t("app.components.ElevenFeed.comments", "Comments")}><Icon name="comment" size={size} color={color} /><Text style={n}>{p.comments.length}</Text></Pressable>
+    <Pressable onPress={() => nav.navigate('Comments', { id: p.id })} style={b} accessibilityRole="button" accessibilityLabel={$t("app.components.ElevenFeed.comments", "Comments")}><Mark id="VL_SOCIAL_COMMENT" size={size} color={color} /><Text style={n}>{p.comments.length}</Text></Pressable>
     {save ? <Pressable onPress={() => keep(p.id)} style={b} accessibilityRole="button" accessibilityState={{ selected: kept }} accessibilityLabel={$t("app.components.ElevenFeed.save", "Save")}><Fx on={moSave} kind="pop" changesOnly trigger={kept}><Icon name="bookmark" size={size} color={kept ? C.pink : color} stroke={kept ? 3 : 2} /></Fx></Pressable> : null}
     <More p={p} size={size} color={color} />
   </View>;
