@@ -6133,5 +6133,9 @@
  "app.screens.GlowBusiness.s_businessNotifications": "Business Notifications",
  "app.screens.GlowBusiness.s_advertisingEligibility": "Advertising Eligibility",
  "app.screens.GlowBusiness.s_businessSubscription": "Business Subscription",
- "app.screens.GlowBusiness.s_publicContentManagement": "Public Content Management"
+ "app.screens.GlowBusiness.s_publicContentManagement": "Public Content Management",
+ "app.screens.Pro.invitations": "Workspace invitations",
+ "app.screens.Pro.invitations_sub": "Join a business that asked you",
+ "app.screens.BusinessPage.legal": "Legal details",
+ "app.screens.BusinessPage.legal_sub": "Legal name, address, GSTIN, CIN or Udyam (each optional)"
 }
