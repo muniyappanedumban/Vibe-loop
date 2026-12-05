@@ -676,6 +676,8 @@ feedWindow|Feed window|For You and Trending rank only the newest posts, for very
 unifiedSearch|One search|One search over people, posts, places, food, jobs, businesses and more
 audienceHours|Active hours|A creator sees at which hours their audience reacts, counts only
 vibeRooms|VibeRooms|Room themes the admin keeps; a group's admins apply one in one step
+feedStats|Feed numbers|Staff see how the feed is used: impressions and sources, rounded and never per person
+searchTop|Popular searches|Staff see the most searched words, only words many different people searched
 """
 
 # Category D: why people can't have it yet (first match wins: key, then place)
