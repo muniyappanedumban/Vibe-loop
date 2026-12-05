@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { viewOnceChoice, isSealedOnce, canShowOnce, dropOnce, mayCopyOrForward } from '../src/chat/sealedOnce';
+import { viewOnceChoice, isSealedOnce, canShowOnce, dropOnce, mayCopyOrForward, onceMediaHidden } from '../src/chat/sealedOnce';
 import { CANT_OPEN } from '../src/lib/encryptionWords';
 
 test('sealed chats never leave a view-once stuck: the button is hidden unless the switch is on (1:1 only)', () => {
@@ -29,4 +29,11 @@ test('after the ack only the tombstone stays on this phone', () => {
 test('view-once is never copied or forwarded', () => {
   assert.ok(!mayCopyOrForward({ id: 'a', kind: 'viewonce' }));
   assert.ok(mayCopyOrForward({ id: 'b', kind: 'text' }));
+});
+
+test('v3 Sealed: photos and videos are hidden for view-once instead of failing on send', () => {
+  assert.ok(onceMediaHidden({ viewOnce: true, once: 'sealed', sealedMedia: false }));
+  assert.ok(!onceMediaHidden({ viewOnce: true, once: 'sealed', sealedMedia: true }));
+  assert.ok(!onceMediaHidden({ viewOnce: false, once: 'sealed', sealedMedia: false }));
+  assert.ok(!onceMediaHidden({ viewOnce: true, once: 'plain', sealedMedia: false }));
 });

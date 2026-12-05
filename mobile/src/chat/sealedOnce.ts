@@ -20,3 +20,5 @@ export function dropOnce<T extends M>(ms: T[], id: string): T[] {
 }
 /** Copy and Forward are never offered for a view-once message. */
 export const mayCopyOrForward = (m: M): boolean => m.kind !== 'viewonce' && m.kind !== 'snap';
+/** Photos and videos can go view-once only where they are sealed on this phone (e2eeMedia, not v3 Sealed): elsewhere their buttons are hidden. */
+export const onceMediaHidden = (o: { viewOnce: boolean; once: OnceChoice; sealedMedia: boolean }): boolean => o.viewOnce && o.once === 'sealed' && !o.sealedMedia;
