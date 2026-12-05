@@ -4,12 +4,13 @@ import pytest
 from app import models as M
 from app.db import SessionLocal
 from tests.conftest import login
-from tests.test_loop_sessions import base, put_rule, handle, MIN
+from tests.test_loop_sessions import put_rule, handle, MIN
+from tests.test_v5 import set_features      # merges into the base: PUT /admin/config/base replaces it
 pytestmark = pytest.mark.usefixtures("dated")
 
 
 def on(client, admin):
-    base(client, admin, {"features": {"liveCart": True}})
+    set_features(client, admin, liveCart=True)
     r = put_rule(client, admin, "liveCart", {"functions": {"video": True}}); assert r.status_code == 200, r.text
 
 
@@ -27,7 +28,7 @@ def test_live_cart_is_off_then_shows_the_sellers_products_to_the_invited_only(cl
         got = client.get(f"/loop-sessions/{sid}", headers=u1); assert got.status_code == 200 and "products" in got.json()
         assert client.get(f"/loop-sessions/{sid}", headers=u3).status_code == 404      # not invited: the session isn't there for them
     finally:
-        base(client, admin, {"features": {"liveCart": False}})
+        set_features(client, admin, liveCart=False)
 
 
 def test_a_minor_cannot_host_a_live_sale(client, riya, admin):
@@ -36,4 +37,4 @@ def test_a_minor_cannot_host_a_live_sale(client, riya, admin):
     try: assert client.post("/loop-sessions", headers=riya, json=body(invite=["@u1"])).status_code in (403, 404)
     finally:
         with SessionLocal() as db: db.get(M.User, "usr_riya").profile = was; db.commit()
-        base(client, admin, {"features": {"liveCart": False}})
+        set_features(client, admin, liveCart=False)
