@@ -37,7 +37,7 @@ CARDS_MAX = 200      # sends of one share that are written down
 
 def _on(db: Session, u: M.User):
     from .realtime import feature
-    if not feature(db, u, "lifeReel"): raise HTTPException(403, "Lifeloop is switched off")
+    if not feature(db, u, "lifeReel"): raise HTTPException(403, "Yearbook is switched off")
 
 
 def _since(period: str) -> int:
@@ -124,11 +124,11 @@ def pdf(d: dict, sections: tuple = SECTIONS) -> bytes:
     W, H = A4; buf = io.BytesIO(); c = canvas.Canvas(buf, pagesize=A4)
     navy, ink, soft, line, glow, teal, green = (HexColor(x) for x in ("#1B2A7A", "#0E1838", "#69718C", "#E2E6F0", "#C13CA8", "#0E8C8C", "#0E7A4F"))
     you = d["you"]; per = {"all": "All time", "year": "This year", "month": "This month"}[d["period"]]
-    c.setTitle(f"Lifeloop · {you['name']}"); c.setAuthor("VibeLoop"); c.setSubject(CREDIT)
+    c.setTitle(f"Yearbook · {you['name']}"); c.setAuthor("VibeLoop"); c.setSubject(CREDIT)
     # cover band
     c.setFillColor(navy); c.rect(0, H - 220, W, 220, stroke=0, fill=1)
     c.setFillColor(glow); c.circle(W - 70, H - 60, 90, stroke=0, fill=1); c.setFillColor(teal); c.circle(W - 150, H - 170, 55, stroke=0, fill=1)
-    c.setFillColor(white); c.setFont("Helvetica-Bold", 34); c.drawString(40, H - 90, "Lifeloop")
+    c.setFillColor(white); c.setFont("Helvetica-Bold", 34); c.drawString(40, H - 90, "Yearbook")
     c.setFont("Helvetica", 14); c.drawString(40, H - 116, "your story on VibeLoop")
     c.setFont("Helvetica-Bold", 20); c.drawString(40, H - 165, you["name"][:40])
     c.setFont("Helvetica", 12); c.drawString(40, H - 185, f"{you['handle']} · {per} · {you['memberDays']} days on VibeLoop")
@@ -212,7 +212,7 @@ def _pdf_response(data: dict, sections, name: str) -> Response:
 @router.get("/me/lifereel.pdf")
 def mine_pdf(period: Literal["all", "year", "month"] = "all", hush: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); secs = [x for x in SECTIONS if x != "hush" or hush]
-    return _pdf_response(build(db, u, period), secs, f"Lifeloop-{u.handle.lstrip('@')}-{period}")
+    return _pdf_response(build(db, u, period), secs, f"Yearbook-{u.handle.lstrip('@')}-{period}")
 
 
 # ---------------------------------------------------------------- sharing
@@ -303,7 +303,7 @@ def _there(db: Session, u: M.User, ids: list[str]) -> dict[str, tuple[str, bool,
 def share(b: ShareIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     mine_n = [k for k in db.scalars(select(M.KV).where(M.KV.ns == "lifereel", M.KV.value["owner"].as_string() == u.id)) if (k.value or {}).get("owner") == u.id and (k.value or {}).get("expiresAt", 0) >= M.now_ms()]      # expired ones take no place
-    if len(mine_n) >= 20: raise HTTPException(409, "You have 20 shared Lifeloops. Delete one first.")
+    if len(mine_n) >= 20: raise HTTPException(409, "You have 20 shared Yearbooks. Delete one first.")
     sid = "lr_" + secrets.token_urlsafe(12)
     data = _filter(build(db, u, b.period, shared=True), list(b.sections))
     _people(db, u)      # nothing of somebody erased meanwhile is put back

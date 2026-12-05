@@ -111,7 +111,7 @@ FEATURES = [  # only what exists in the app today
     ("Flicks", "glow", "Short vertical videos with sounds from the VibeLoop Sound Library."),
     ("Moods", "hush", "Share how you feel with the friends you choose, with an emoji, a line of text, a photo or a short video."),
     ("Orbit", "hush", "Share your location with chosen friends for 15 minutes, 1 hour or 8 hours. Approximate by default and it always stops by itself."),
-    ("Lifeloop", "glow", "Your story on VibeLoop: Drops, reactions, places and friends over time, as animated cards or a PDF you can share."),
+    ("Yearbook", "glow", "Your story on VibeLoop: Drops, reactions, places and friends over time, as animated cards or a PDF you can share."),
     ("Feed Dial", "glow", "Choose how your feed is ordered (friends first, fresh, trending or calm) instead of a hidden algorithm."),
     ("Wellbeing", "glow", "Daily time limits, break reminders, bedtime quiet hours and a calm mode."),
 ]
@@ -276,7 +276,7 @@ def features(req: Request):
     if (r := marketing("/features")): return r
     rows = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h2>{E(n)}</h2><p>{E(d)}</p></article>' for n, m, d in FEATURES)
     ld = [{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "description": d} for i, (n, _, d) in enumerate(FEATURES)]}]
-    return page(req, "VibeLoop features: Glow, Hush, Blinks, Flicks, Moods, Orbit, Lifeloop", "Every VibeLoop feature in one place.", f"<h1>Features</h1><div class='grid'>{rows}</div>", "/features", ld=ld)
+    return page(req, "VibeLoop features: Glow, Hush, Blinks, Flicks, Moods, Orbit, Yearbook", "Every VibeLoop feature in one place.", f"<h1>Features</h1><div class='grid'>{rows}</div>", "/features", ld=ld)
 
 
 @router.get("/safety", response_class=HTMLResponse)

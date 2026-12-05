@@ -145,7 +145,7 @@ Both|Outbox Pulse|See what's still waiting to send|Outbox
 Both|Get the Apps|Download links for every platform|PageView
 Hush|Sticker Guess|Type a word, get matching BubbleMoji|Chats
 Glow|No-Filter Friday|Weekly prompt to post raw, no lens|
-Glow|Glow Up Recap|Monthly reel of your best Drops|
+Glow|Glow Up Recap|Monthly Flick of your best Drops|
 Glow|Spill Box|Anonymous questions on your profile|
 Glow|Main Character Mode|Spotlight one Drop at the top of your profile for 24h|
 Glow|Lowkey Drop|Post visible only after you tap Reveal|

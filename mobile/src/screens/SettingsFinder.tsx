@@ -21,12 +21,12 @@ const SYN: Record<string, string> = {
 
 type Entry = SettingEntry;
 export const SETTINGS_INDEX: Entry[] = ([
-  { id: 'account', t: 'Account & security', d: 'Profile, two-factor, biometrics, sessions', route: 'Settings', params: { section: 'account' }, words: '2fa otp password login devices' },
-  { id: 'privacy', t: 'Privacy & data', d: 'Visibility, export, deletion', route: 'Settings', params: { section: 'privacy' }, words: 'download my data delete account' },
-  { id: 'notif', t: 'Notifications', d: 'Push categories, quiet hours', route: 'Settings', params: { section: 'notifications' }, words: 'alerts sound push' },
-  { id: 'creation', t: 'Creation & costs', d: 'AI caps, render quality, language', route: 'Settings', params: { section: 'creation' } },
-  { id: 'money', t: 'Monetisation', d: 'Payout minimum, currency', route: 'Settings', params: { section: 'monetisation' }, words: 'earn payout bank' },
-  { id: 'audit', t: 'Audit trail', d: 'Everything you did on this device', route: 'Settings', params: { section: 'audit' } },
+  { id: 'account', t: 'VibeID', d: 'Profile, two-factor, biometrics, sessions', route: 'Settings', params: { section: 'account' }, words: '2fa otp password login devices' },
+  { id: 'privacy', t: 'VibeShield', d: 'Visibility, export, deletion', route: 'Settings', params: { section: 'privacy' }, words: 'download my data delete account' },
+  { id: 'notif', t: 'VibeNotify', d: 'Push categories, quiet hours', route: 'Settings', params: { section: 'notifications' }, words: 'alerts sound push' },
+  { id: 'creation', t: 'VibeFlow', d: 'AI caps, render quality, language', route: 'Settings', params: { section: 'creation' } },
+  { id: 'money', t: 'VibeCreator', d: 'Payout minimum, currency', route: 'Settings', params: { section: 'monetisation' }, words: 'earn payout bank' },
+  { id: 'audit', t: 'VibeVault', d: 'Everything you did on this device', route: 'Settings', params: { section: 'audit' } },
   { id: 'region', t: 'Region & Lingo', d: 'App language, country, zone', route: 'LanguageRegion', words: 'hindi tamil telugu language' },
   { id: 'trust', t: 'Privacy & Safety', d: 'Private account, block, restrict, Comment Guard', route: 'Trust', words: 'block restrict comments' },
   { id: 'travel', t: 'Places and travel', d: 'Place details, street view, 360°', route: 'TravelSettings', words: 'travel places map trip 360 street' },
@@ -70,8 +70,8 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'hm-bios', t: 'Two Faces', d: 'Hush Me · a different bio per side', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'bios'], words: 'bio' },
   { id: 'hm-privacy', t: 'Privacy split', d: 'Hush Me · who can message, receipts, private profile', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'privacy'], words: 'message requests read receipts' },
   { id: 'hm-focus', t: 'Focus switch', d: 'Hush Me · mute Glow, keep Hush', route: 'ChatMain', tab: 'ChatMe', side: 'hush', reveal: ['ChatMe', 'focus'], words: 'mute quiet' },
-  { id: 'sx-checkup', t: 'Privacy checkup', d: 'Sanctum · Vibe check', route: 'HushSettings', reveal: ['HushSettings', 'vibe-check'], words: 'review privacy' },
-  { id: 'sx-lang', t: 'Hush language & help', d: 'Sanctum · More', route: 'HushSettings', reveal: ['HushSettings', 'more'], words: 'language region help about' },
+  { id: 'sx-checkup', t: 'Privacy checkup', d: 'HushSpace · Vibe check', route: 'HushSettings', reveal: ['HushSettings', 'vibe-check'], words: 'review privacy' },
+  { id: 'sx-lang', t: 'Hush language & help', d: 'HushSpace · More', route: 'HushSettings', reveal: ['HushSettings', 'more'], words: 'language region help about' },
   { id: 'hblocked', t: 'Blocked people', d: 'People you blocked', route: 'HushBlocked' },
 ] as (Omit<Entry, 'side'> & { side?: Side })[]).map(e => ({ ...e, side: e.side ?? ((e.route.startsWith('Hush') ? 'hush' : 'glow') as Side), syn: SYN[e.id] }));
 const INDEX = build(SETTINGS_INDEX);      // once, in memory
