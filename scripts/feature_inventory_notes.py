@@ -549,6 +549,22 @@ feedLanguages|Feed languages|Each person picks the languages they read, and the 
 moodCity|City on Moods|Show your profile city on a Mood; each person also turns it on for themselves
 safetyNumbers|Safety numbers|Compare a number or scan a QR with a friend to check that a chat's encryption keys are really theirs
 zapTools|Zap camera tools|Gallery, zoom and flash in the Zap camera (the app only)
+callRelay|Private call route|Calls go only through the relay, so the other person never sees your network address
+callScreenShare|Share screen in calls|Show your screen to the other person during a video call
+resumeScreen|Pick up where you left|The app opens on the screen you were on before it closed
+viewOnceMark|Name on view-once|The viewer's own name is drawn across a view-once photo or video, so a copy says who took it
+safetySignals|Safety signals|Tells staff when an adult writes first to many under-18s, or when new accounts send a wave of reports; names nobody
+supportReportFile|Support report file|Staff can save a support report as one file for a case
+starUnstar|Unstar in Star Box|Take a message out of the Star Box from the list itself
+callMissedLabel|Missed call label|A MISSED label on missed incoming calls in the Ring Log
+callLogSwipe|Swipe to call back|Swipe a Ring Log row left to call back; a tap still calls
+chatDateChips|Date chips in chats|Today, Yesterday or the date between the days of a chat
+chatUnreadDivider|Unread line|An "Unread messages" line where the new messages start, set when the chat opens
+callControlsAutoHide|Hide call buttons|In a video call the buttons hide after 4 seconds and come back on a tap; never with a screen reader, never on the web
+callSwipeAnswer|Slide to answer|Slide to answer a call instead of the Answer button; a tap or a screen reader still answers
+expenseSettled|Settled mark|Anyone in the chat can mark a shared payee card settled, or take it back; everyone sees who and when; no money moves
+meetingPages|Meeting pages|Set up meetings and interviews in the app, with a page for each meeting
+adCallButton|Call button on ads|A "Call now" button on an ad that dials the business's own profile number
 """
 
 # Category D: why people can't have it yet (first match wins: key, then place)
