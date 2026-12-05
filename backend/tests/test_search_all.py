@@ -1,0 +1,54 @@
+"""R165 one search over every category: OFF by default; each category keeps its own finder's rules; blocks, private accounts and under-18s."""
+from app import models as M
+from app.db import SessionLocal
+from tests.conftest import login
+from tests.test_v5 import set_features
+
+
+def ask(c, h, q, **kw): return c.get("/search/all", headers=h, params={"q": q, **kw})
+
+
+def test_off_by_default_then_every_category_answers(client, riya, admin):
+    assert ask(client, riya, "kaveri").status_code == 404
+    set_features(client, admin, unifiedSearch=True)
+    try:
+        r = ask(client, riya, "kaveri"); assert r.status_code == 200, r.text
+        from app.search_all import CATS
+        assert r.json()["failed"] == [] and set(r.json()["results"]) == set(CATS)
+        assert set(ask(client, riya, "kaveri", cats="people,hashtags,nope").json()["results"]) == {"people", "hashtags"}
+    finally: set_features(client, admin, unifiedSearch=False)
+
+
+def test_blocked_and_private_people_and_strangers_under_18_stay_out(client, riya, admin):
+    with SessionLocal() as db:
+        for uid, name, k in (("sa_blk", "Zephyrine Blocked", {}), ("sa_teen", "Zephyrine Young", {"profile": {"birthDate": "2012-01-01"}}), ("sa_ok", "Zephyrine Open", {})):
+            if not db.get(M.User, uid): db.add(M.User(id=uid, email=f"{uid}@t.example", handle="@" + uid.replace("_", ""), name=name, role="user", password_hash="!x", **k))
+        db.add(M.Edge(user_id="usr_riya", kind="block", target="sa_blk")); db.commit()
+    set_features(client, admin, unifiedSearch=True)
+    try:
+        ids = {p["id"] for p in ask(client, riya, "zephyrine", cats="people").json()["results"]["people"]}
+        assert "sa_ok" in ids and "sa_blk" not in ids and "sa_teen" not in ids
+        p = ask(client, riya, "zephyrine", cats="people").json()["results"]["people"][0]; assert p["report"] == {"targetType": "user", "targetId": p["id"]}
+    finally:
+        set_features(client, admin, unifiedSearch=False)
+        with SessionLocal() as db: db.query(M.Edge).filter_by(user_id="usr_riya", target="sa_blk").delete(); db.commit()
+
+
+def test_a_minor_sees_no_jobs_stays_or_ads(client, riya, admin):
+    set_features(client, admin, unifiedSearch=True, jobs=True, ads=True)
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); was = dict(u.profile or {}); u.profile = {**was, "birthDate": "2012-01-01"}; db.commit()
+    try:
+        res = ask(client, riya, "shop", cats="jobs,stays,ads").json()["results"]
+        assert res == {"jobs": [], "stays": [], "ads": []}
+    finally:
+        with SessionLocal() as db: db.get(M.User, "usr_riya").profile = was; db.commit()
+        set_features(client, admin, unifiedSearch=False, jobs=False, ads=False)
+
+
+def test_private_search_leaves_no_history(client, riya, admin):
+    set_features(client, admin, unifiedSearch=True)
+    try:
+        before = client.get("/me/search-history", headers=riya).json()
+        ask(client, riya, "riya", private=1)
+        assert client.get("/me/search-history", headers=riya).json() == before
+    finally: set_features(client, admin, unifiedSearch=False)

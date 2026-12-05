@@ -1,0 +1,185 @@
+"""R165 one search over every kind of thing (tab vibeloop9). Switch features.unifiedSearch, OFF. GET /search/all?q=&cats=&limit=
+
+It does not search anything new by itself: each category asks the finder that already exists, with that finder's own rules, and only then
+the rules below. Nothing found in one category ever shows in another.
+
+  people, creators   routes_search2.people (here(), away_sql, leaving); creators = people whose role is creator
+  posts, flicks      routes_search2.text_posts (open_to, away_sql, can_see, content prefs); flicks = posts that are a video or a motion
+  hashtags           routes_search2.tags
+  blinks             a Blink still alive, shown to everybody (not close friends, not a chosen list), by somebody here and open to the viewer
+  groups             public groups (Conv.visibility == "public"), only while features.publicGroups is on for the viewer; banned and closed left out
+  hoods              routes_search2.hoods, plus the block / leaving rule its own route lacked
+  places             routes_places._found (imported places when travel is on, then labels used by enough public people)
+  travel, food, stays  travel.TravelPlace by kind (travel.KINDS), each only when that travel part is open to the viewer (travel.may)
+  events             live events that are public and live or planned, by a host who is here
+  jobs               open job posts by somebody here, only while features.jobs is on; never for somebody under 18
+  ads                active admin ads marked "Sponsored", at most one, only while features.ads is on; never for somebody under 18
+Under 18: the viewer sees no jobs, stays or ads; and an adult sees no under-18 person they aren't already connected to.
+India-only: every place-like result is from the Indian data the app holds; there is no foreign source.
+History: saved like /search/v2 unless private=1 or history is paused (search_ux). Report: each item carries what POST /speakup needs."""
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+from .config_resolver import BASE
+from .db import get_db
+from .feature_registry import META
+from . import models as M
+from .security import current_user
+
+BASE["features"].setdefault("unifiedSearch", False); META["unifiedSearch"] = ("core", "vibeloop9", "normal", [])
+router = APIRouter()
+CATS = ("people", "creators", "posts", "flicks", "blinks", "hashtags", "groups", "hoods", "places", "travel", "food", "stays", "events", "jobs", "ads")
+MARK = {c: f"VL_SEARCH_SEARCH_{n}" for c, n in (("people", "PEOPLE"), ("creators", "CREATORS"), ("posts", "POSTS"), ("flicks", "FLICKS"), ("blinks", "BLINKS"),
+          ("hashtags", "HASHTAGS"), ("groups", "GROUPS"), ("hoods", "COMMUNITIES"), ("places", "LOCATIONS"), ("travel", "TRAVEL"), ("food", "FOOD"),
+          ("stays", "ACCOMMODATION"), ("events", "EVENTS"), ("jobs", "JOBS"))}      # the one id library: data/vibemarks.json (tab vibeloop6); ads carry the "Sponsored" label, no mark
+EMPTY = "VL_STATE_EMPTY_SEARCH_RESULTS"
+REPORT = {"people": "user", "creators": "user", "posts": "post", "flicks": "post", "hoods": "hood"}      # speakup target types that exist
+
+
+def _on(db: Session, u: M.User, k: str) -> bool:
+    from .realtime import feature
+    return feature(db, u, k)
+
+
+def _minor(u: M.User) -> bool:
+    from .adult import is_minor
+    return bool(is_minor(u))
+
+
+def _connected(db: Session, u: M.User, ids: list[str]) -> set[str]:
+    if not ids: return set()
+    a = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow", M.Edge.target.in_(ids))))
+    b = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(ids))))
+    return a | b
+
+
+def _people(db, u, q, n, creators=False):
+    from .routes_search2 import people, person_json
+    rows = people(db, u, q, n * 3 if creators else n)
+    if creators: rows = [x for x in rows if (x.role or "") == "creator"]
+    if not _minor(u):      # an adult finds an under-18 only if already connected
+        known = _connected(db, u, [x.id for x in rows]); rows = [x for x in rows if not _minor(x) or x.id in known]
+    return [person_json(x) for x in rows[:n]]
+
+
+def _posts(db, u, q, n, video=False):
+    from .routes_search2 import text_posts
+    from .serial import post_json
+    rows = text_posts(db, u, q, n * 4 if video else n)
+    if video: rows = [p for p in rows if p.media_kind == "video" or p.kind == "motion"]
+    return [post_json(db, p, u) for p in rows[:n]]
+
+
+def _blinks(db, u, q, n):
+    from .leaving import away_sql
+    from .routes_search2 import has, open_to
+    from .blink_rule import alive, for_some, removed
+    rows = db.scalars(select(M.Spark).where(away_sql(M.Spark.author_id, u.id), M.Spark.author_id.in_(open_to(u)), has(func.lower(M.Spark.text), q))
+                      .order_by(M.Spark.at.desc()).limit(n * 4)).all()
+    out = []
+    for s in rows:
+        a = db.get(M.User, s.author_id)
+        if alive(s) and not for_some(s) and not removed(a): out.append({"id": s.id, "text": (s.text or "")[:140], "at": s.at, "author": {"id": a.id, "handle": a.handle, "name": a.name}})
+    return out[:n]
+
+
+def _groups(db, u, q, n):
+    if not _on(db, u, "publicGroups"): return []
+    from .routes_search2 import esc
+    from .leaving import Leaving
+    rows = db.scalars(select(M.Conv).where(M.Conv.group == True, M.Conv.visibility == "public", func.lower(M.Conv.title).like(f"%{esc(q)}%", escape="\\"))  # noqa: E712
+                      .order_by(M.Conv.last_at.desc().nulls_last()).limit(n * 3)).all()
+    banned = set(db.scalars(select(M.GroupBan.conv_id).where(M.GroupBan.user_id == u.id))) if rows else set()
+    from .routes_groups import closed, settings
+    lv = Leaving(db, u.id).load({settings(c)["owner"] for c in rows})
+    from .v2common import blocked_with
+    owners = [settings(c)["owner"] for c in rows]; no = blocked_with(db, u.id, [o for o in owners if o])
+    return [{"id": c.id, "title": c.title, "category": c.category, "members": len(c.members or [])} for c in rows
+            if c.id not in banned and not closed(c) and settings(c)["owner"] not in no and settings(c)["owner"] not in lv][:n]
+
+
+def _hoods(db, u, q, n):
+    from .routes_search2 import hoods
+    from .v2common import blocked_with
+    rows = hoods(db, q, n * 2, u.id); no = blocked_with(db, u.id, [t.owner_id for t in rows])
+    from .leaving import Leaving
+    lv = Leaving(db, u.id).load({t.owner_id for t in rows})
+    return [{"id": t.id, "name": t.name, "about": (t.about or "")[:140]} for t in rows if t.owner_id not in no and t.owner_id not in lv][:n]
+
+
+def _travel(db, u, q, n, kinds: tuple, part: str):
+    from .travel import TravelPlace, may
+    if not may(db, u, part, "glow"): return []
+    qq = " ".join(q.lower().split())
+    w = [func.lower(TravelPlace.name).startswith(qq, autoescape=True), TravelPlace.kind != "area"]
+    if kinds: w.append(TravelPlace.kind.in_(kinds))
+    return [{"name": p.name, "area": p.area, "kind": p.kind, "lat": p.lat, "lng": p.lng} for p in db.scalars(select(TravelPlace).where(*w).order_by(TravelPlace.name).limit(n))]
+
+
+def _events(db, u, q, n):
+    from .leaving import away_sql
+    from .routes_search2 import esc
+    rows = db.scalars(select(M.LiveEvent).where(func.lower(M.LiveEvent.title).like(f"%{esc(q)}%", escape="\\"), M.LiveEvent.status.in_(("live", "scheduled", "planned")),
+                                                 M.LiveEvent.audience == "public", away_sql(M.LiveEvent.author_id, u.id)).order_by(M.LiveEvent.id.desc()).limit(n)).all()
+    return [{"id": e.id, "title": e.title, "status": e.status} for e in rows]
+
+
+def _jobs(db, u, q, n):
+    if _minor(u) or not _on(db, u, "jobs"): return []
+    from .leaving import away_sql
+    from .routes_search2 import esc
+    J = M.JobPost; like = f"%{esc(q)}%"
+    rows = db.scalars(select(J).where(J.status == "open", or_(func.lower(J.title).like(like, escape="\\"), func.lower(J.place).like(like, escape="\\")),
+                                      away_sql(J.owner_id, u.id)).order_by(J.created_at.desc()).limit(n)).all()
+    return [{"id": j.id, "title": j.title, "place": j.place, "district": j.district} for j in rows]
+
+
+def _ads(db, u, q, n):
+    if _minor(u) or not _on(db, u, "ads"): return []
+    from .routes_search2 import esc
+    like = f"%{esc(q)}%"
+    a = db.scalars(select(M.Ad).where(M.Ad.active == True, or_(func.lower(M.Ad.title).like(like, escape="\\"), func.lower(M.Ad.body).like(like, escape="\\"))).limit(1)).first()  # noqa: E712
+    return [{"id": a.id, "title": a.title, "sponsor": a.sponsor, "label": "Sponsored"}] if a else []
+
+
+def _places(db, u, q, n):
+    from .routes_places import _found
+    return _found(db, u, q)[:n] if len(q) >= 2 else []
+
+
+def finders():
+    from .travel import KINDS
+    food, stays = tuple(KINDS.get("travelFood") or ()), tuple(KINDS.get("travelStays") or ())
+    return {"people": _people, "creators": lambda db, u, q, n: _people(db, u, q, n, True), "posts": _posts, "flicks": lambda db, u, q, n: _posts(db, u, q, n, True),
+            "blinks": _blinks, "hashtags": lambda db, u, q, n: __import__("app.routes_search2", fromlist=["tags"]).tags(db, u, q, n),
+            "groups": _groups, "hoods": _hoods, "places": _places, "travel": lambda db, u, q, n: _travel(db, u, q, n, (), "travel"),
+            "food": lambda db, u, q, n: _travel(db, u, q, n, food, "travelFood"), "stays": lambda db, u, q, n: [] if _minor(u) else _travel(db, u, q, n, stays, "travelStays"),
+            "events": _events, "jobs": _jobs, "ads": _ads}
+
+
+@router.get("/search/all")
+def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Query("", max_length=200), limit: int = Query(5, ge=1, le=20), private: bool = False,
+               u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Every category asked (or those in cats=a,b), up to `limit` each. A category that fails is named in "failed", the rest still come."""
+    if not _on(db, u, "unifiedSearch"): raise HTTPException(404, "Not available")
+    from .ratelimit import enforce_write
+    enforce_write("search", u.id, "", db, u)
+    from .routes_search2 import norm
+    qq = norm(q).lstrip("#@")
+    if not qq: return {"q": q, "results": {}, "failed": []}
+    want = [c for c in (cats.split(",") if cats else CATS) if c in CATS]
+    out, failed, F = {}, [], finders()
+    for c in want:
+        sp = db.begin_nested()
+        try:
+            items = F[c](db, u, qq, limit); sp.commit()
+            out[c] = [{**x, **({"report": {"targetType": REPORT[c], "targetId": x.get("id")}} if c in REPORT and isinstance(x, dict) and x.get("id") else {})} for x in items]
+        except Exception:
+            sp.rollback(); failed.append(c)
+            import logging; logging.getLogger("vibeloop.search_all").exception("search category %s failed", c)
+    from . import search_ux
+    if not private and any(out.values()) and not search_ux.prefs(u)["historyPaused"]:
+        from .routes_search2 import save_history
+        save_history(db, u, qq, "glow")
+    db.commit()
+    return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY}
