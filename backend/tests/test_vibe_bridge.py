@@ -1,5 +1,6 @@
 """R167.19 VibeBridge (bg vibeloop8): one hub over the modules' own listings; nothing copied; parts follow their modules; leads only as a count."""
 import pytest
+pytestmark = pytest.mark.usefixtures("dated")   # business and hiring are for adults; the seed's people have no date of birth
 from app import models as M
 from app.db import SessionLocal
 from tests.test_trust_safety import cfg
@@ -19,8 +20,8 @@ def test_own_choice_off(client, admin, riya, monkeypatch):
     assert client.get("/bridge", headers=riya).status_code == 404
 
 def test_parts_are_the_modules_own_answers(client, admin, riya):
-    cfg(client, admin, {"features": {"vibeBridge": True, "collabRequests": True, "shiftConnect": False, "skillSwap": False}})
     verified_employer(client, admin, riya); j = live_job(client, admin, riya)
+    cfg(client, admin, {"features": {"vibeBridge": True, "collabRequests": True, "shiftConnect": False, "skillSwap": False}})
     d = client.get("/bridge", headers=riya).json()
     assert d["jobs"] == client.get("/hiring/jobs", headers=riya, params={"limit": 5}).json()["items"] and j["id"] in [x["id"] for x in d["jobs"]]
     assert d["shifts"] is None and d["skills"] is None      # their modules are off: the part is left out
@@ -40,8 +41,8 @@ def test_hiring_turned_off_leaves_jobs_out(client, admin, riya, monkeypatch):
     r = client.get("/bridge", headers=riya); assert r.status_code == 200 and r.json()["jobs"] is None
 
 def test_leads_counts_only_this_week(client, admin, riya):
-    cfg(client, admin, {"features": {"vibeBridge": True}})
     verified_employer(client, admin, riya)
+    cfg(client, admin, {"features": {"vibeBridge": True}})
     from app.routes_advertisers import my_adv
     from app.routes_ad_creatives import AdLead
     with SessionLocal() as db:

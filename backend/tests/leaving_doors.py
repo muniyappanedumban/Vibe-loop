@@ -298,7 +298,7 @@ KEPT = {
         "GET /briefs/{bid}",
         "GET /hiring/employer/dashboard",
         "GET /hiring/employer/jobs",
-        "GET /hiring/jobs",
+        "GET /hiring/jobs", "GET /bridge",
         "GET /hiring/jobs/local",
         "GET /hiring/jobs/{jid}",
         "GET /hiring/me/applications",
