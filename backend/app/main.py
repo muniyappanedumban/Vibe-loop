@@ -248,6 +248,7 @@ from . import town_board as _town_board; app.include_router(_town_board.router) 
 from . import town_polls as _town_polls; app.include_router(_town_polls.router)  # L1330 Tribe Polls (townPolls OFF)
 from . import town_media as _town_media; app.include_router(_town_media.router)  # L120 Town cover + media tab (townMedia OFF)
 from . import town_files as _town_files; app.include_router(_town_files.router)  # L1246 Town file library (townFiles OFF)
+from . import language_pulse as _language_pulse; app.include_router(_language_pulse.router)  # L1151 Language Pulse (languagePulse OFF)
 from . import hook_templates as _hook_templates; app.include_router(_hook_templates.router)  # L1101 3-second hooks for Flicks (hookTemplates OFF)
 from . import adult as _adult_mod; app.include_router(_adult_mod.router)  # date of birth, known adults
 from . import private_chats; app.include_router(private_chats.router)  # CAT10K M028 private chats (LOST restack)
@@ -764,6 +765,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if db.get(M.Post, data['id']): raise HTTPException(409, 'Post id exists')
     from .interactions import defaults_for_new
     data.pop('minTier', None); data.pop('hook', None)
+    from .language_pulse import detect as _lang_of; data['lang'] = _lang_of(data.get('text'))   # L1151: stored for every new post (cheap, no AI); read only while languagePulse is ON
     p = M.Post(author_id=u.id, **data, **defaults_for_new(db, u)); db.add(p); db.flush()   # R44 item 6: the person's own defaults
     if _members is not None: from .members_posts import remember; remember(db, p, _members)   # R105 minTier
     from .ai_label import set_by_author; set_by_author(db, u, p, ai_made)   # ONE LIST 1507 (features.aiLabels)

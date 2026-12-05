@@ -6839,5 +6839,11 @@
  "app.components.HookRow.help": "Pick an opening line for the first 3 seconds.",
  "app.components.HookRow.topic": "Your topic",
  "app.components.HookRow.topic_hint": "e.g. street food",
- "app.components.HookRow.none": "No hook"
+ "app.components.HookRow.none": "No hook",
+ "app.components.LanguagePulse.offline": "You're offline",
+ "app.components.LanguagePulse.failed": "Could not load",
+ "app.components.LanguagePulse.title": "LANGUAGES",
+ "app.components.LanguagePulse.empty": "No posts in this language yet.",
+ "app.components.LanguagePulse.loading": "Loading…",
+ "app.components.LanguagePulse.more": "More"
 }
