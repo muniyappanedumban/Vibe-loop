@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { useSectionOn } from '../lib/useSection';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Share } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -16,6 +17,7 @@ import { Mo } from '../lib/motionKit';
 import { ServerMemory } from './GlowCreator';
 
 export function Library({ navigation }: any) {
+  const memoryOn = useSectionOn('Memory');
   const st = useStore();
   const [q, setQ] = useState('');
   const [k, setK] = useState<'all' | 'video' | 'audio' | 'image' | 'script'>('all');
@@ -24,7 +26,7 @@ export function Library({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Library.asset_locker", "Asset Locker")} sub={`${st.assets.length} assets · every version kept`} right={<IconBtn name="graph" label={$t("app.screens.Library.memory_graph", "Memory Graph")} onPress={() => navigation.navigate('Memory')} />} />
-      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Memory')}>
+      <Pressable accessibilityRole="button" onPress={memoryOn ? () => navigation.navigate('Memory') : undefined} disabled={!memoryOn}>
         <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.mem}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Library.your_brain_map", "Your Brain Map")}</Text>

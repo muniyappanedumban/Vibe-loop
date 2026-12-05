@@ -1,4 +1,5 @@
-import { useSwitch } from '../lib/config';
+import { useSwitch, useConfig } from '../lib/config';
+import { sectionOn } from '../lib/sectionSwitches';
 import { MoModal } from '../lib/motion';
 import { t as $t } from '../lib/config';
 import { Ev } from '../lib/motionEvent';
@@ -125,7 +126,7 @@ export function BlinkArchive({ navigation }: any) {
       <View style={st2.grid}>
         {items.map((b, bi) => (
           <React.Fragment key={b.id}>{monthsOn && (bi === 0 || monthOf(items[bi - 1].at) !== monthOf(b.at)) ? <Mo motionKey="glow.r72_blinks_stories_archive_calendar_flip" now style={{ width: '100%', marginTop: bi ? 8 : 0 }}><Text accessibilityRole="header" style={T.tiny}>{monthOf(b.at).toUpperCase()}</Text></Mo> : null}
-          <Pressable onPress={() => toggle(b.id)} onLongPress={() => navigation.navigate('BlinkStickersEdit', { id: b.id })} accessibilityRole="button" accessibilityLabel={`Blink: ${b.text}`}
+          <Pressable onPress={() => toggle(b.id)} onLongPress={() => { if (sectionOn('BlinkStickersEdit', useConfig.getState().cfg.features as any)) navigation.navigate('BlinkStickersEdit', { id: b.id }); }} accessibilityRole="button" accessibilityLabel={`Blink: ${b.text}`}
             style={[st2.tile, { backgroundColor: `hsl(${b.hue}, 70%, 60%)` }, picked.includes(b.id) && { borderColor: C.ink, borderWidth: 3 }]}>
             <Text style={st2.tileText} numberOfLines={4}>{b.text}</Text>
             <Text style={st2.tileMeta}>{b.expired ? 'expired' : 'live'} · {ago(b.at)}{b.close ? ' · close' : ''}</Text>

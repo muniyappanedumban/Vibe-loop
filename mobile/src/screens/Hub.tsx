@@ -1,4 +1,5 @@
 import { FeeLine } from '../components/FeeLine';
+import { useSectionOn } from '../lib/useSection';
 import { ProductHeart, ProductSwatches, ZoomablePicture, useReadProgress } from '../components/HubParts';
 import { Presentation } from '../lib/multiIdentity';
 import { useSwitch } from '../lib/config';
@@ -68,6 +69,7 @@ export function Prose({ body }: { body: string }) {
 }
 
 export function ContentHub({ navigation, route }: any) {
+  const blogOn = useSectionOn('Blog');
   const module: 'glow' | 'hush' = route?.params?.module === 'hush' ? 'hush' : 'glow'; const f = useConfig(s => s.cfg.features);
   const [pages, setPages] = useState<Page[]>([]); const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState<'all' | 'glow' | 'hush'>('all'); const [inMod, setInMod] = useState<Record<string, string[]>>({});   // features.hubTabs (OFF)
@@ -89,7 +91,7 @@ export function ContentHub({ navigation, route }: any) {
           <Row icon="clock" title={$t("app.screens.Hub.my_tickets", "My tickets")} sub={$t("app.screens.Hub.track_what_happened_to_your_reports", "Track what happened to your reports")} onPress={() => navigation.navigate('SpeakUp', { tab: 'mine' })} /></Card>
       </CollapsibleSection>
       {f.blog !== false || f.news !== false ? <CollapsibleSection screen="ContentHub" id="news" index={1} title={module === 'glow' ? 'The Loopdown & Fresh Wire' : 'Hush Notes & Fresh Wire'}>
-        <Btn kind="ghost" icon="book" title={$t("app.screens.Hub.read_posts_news", "Read posts & news")} onPress={() => navigation.navigate('Blog', { module })} />
+        {blogOn ? <Btn kind="ghost" icon="book" title={$t("app.screens.Hub.read_posts_news", "Read posts & news")} onPress={() => navigation.navigate('Blog', { module })} /> : null}
       </CollapsibleSection> : null}
     </Screen>
   );

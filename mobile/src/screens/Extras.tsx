@@ -384,7 +384,7 @@ export function SettingsHub({ navigation }: any) {
         {keep('Accounts') ? <Row icon="users" tint="#14B88D" title={$t("app.screens.Extras.five_faces", "Five Faces")} sub={`Switch between up to ${maxAcc} @IDs`} onPress={() => navigation.navigate('Accounts')} /> : null}
         {keep('LanguageRegion') ? <Row icon="globe" tint={C.violet} title={$t("app.screens.Extras.region_lingo", "Region & Lingo")} sub={$t("app.screens.Extras.app_language_country_zone_tier", "App language, country, zone & tier")} onPress={() => navigation.navigate('LanguageRegion')} /> : null}
         {keep('Trust') ? <Row icon="shield" tint={C.pink} title={$t("app.screens.Extras.privacy_safety", "Privacy & Safety")} sub={$t("app.screens.Extras.private_account_block_restrict_comment_g", "Private account, block, restrict, Comment Guard, reports")} onPress={() => navigation.navigate('Trust')} /> : null}
-        {keep('Emoji') ? <Row icon="smile" tint={C.tangerine} title={$t("app.screens.Extras.vibemoji_reaction_pack", "VibeMoji & Reaction Pack")} sub="1000 original emoji" onPress={() => navigation.navigate('Emoji')} /> : null}
+        {keep('Emoji') && sectionOn('Emoji', feats) ? <Row icon="smile" tint={C.tangerine} title={$t("app.screens.Extras.vibemoji_reaction_pack", "VibeMoji & Reaction Pack")} sub="1000 original emoji" onPress={() => navigation.navigate('Emoji')} /> : null}
       </Card>
       </CollapsibleSection>
       <CollapsibleSection screen="SettingsHub" id="privacy-wellbeing" index={4} title={$t("app.screens.Extras.privacy_wellbeing", "Privacy & wellbeing")}>

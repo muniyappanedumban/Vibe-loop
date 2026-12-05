@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { sectionOn } from '../lib/sectionSwitches';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Mo } from '../lib/motionKit';
 import { View, Text, Pressable, StyleSheet, ScrollView, PanResponder } from 'react-native';
@@ -23,12 +24,12 @@ export function CreateHub({ navigation }: any) {
     { icon: 'mic', t: 'Sound Booth', d: 'Cleanup, silence, dual-language', route: 'Audio', c: ['#1B2F86', '#0E1838'] },
     { icon: 'loops', t: 'Loop Lab', d: 'Get real reactions first', route: 'NewLoop', c: ['#0E1838', '#24242E'] },
   ];
-  const screensOn = useConfig(c => c.cfg.screens) as Record<string, boolean>;  // demo-only screens (Editor/Copilot/Live) are off by default
+  const screensOn = useConfig(c => c.cfg.screens) as Record<string, boolean>; const feats = useConfig(c => c.cfg.features);  // demo-only screens (Editor/Copilot/Live) are off by default
   return (
     <Screen>
       <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.Create.creator_tools", "Creator Tools")} sub={$t("app.screens.Create.make_in_private_prove_it_then_go_live", "Make in private. Prove it. Then go live.")} /></Fx>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        {tools.filter(x => screensOn[x.route] !== false).map((x, i) => (
+        {tools.filter(x => screensOn[x.route] !== false && sectionOn(x.route, feats as any)).map((x, i) => (
           <Pressable key={x.t} onPress={() => navigation.navigate(x.route)} style={{ width: '48%' }} accessibilityRole="button" accessibilityLabel={`${x.t}. ${x.d}`}>
             <Mo motionKey="glow.r72_create_make_tool_tile_stagger"><LinearGradient colors={x.c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.tool, i === 0 && { height: 190 }]}>
               <View style={s.toolIcon}><Icon name={x.icon} color="#fff" /></View>

@@ -151,6 +151,10 @@ LATE_ON = {"glowComments", "glowLikes", "glowShares"}      # interactions.py loa
 for _k in GLOW7:
     if _k not in LATE_ON: BASE["features"].setdefault(_k, False)
     META.setdefault(_k, ("glow", "vibeloop7", "normal", []))
+# Screen sweep (vibeloop7): Glow screens of the released app (android-prod-2026120202) that had only screens.<route>; ON like
+# the released app, now an admin switch each (app: sectionSwitches.SECTION_SWITCH; entry rows: lib/useSection).
+GLOW7_SCREENS = {"scheduledPosts": "Scheduled", "profileBadges": "Badges", "vibeMoji": "Emoji", "brainMap": "Memory", "loveTrail": "LoveTrail", "saveStack": "SaveStack", "moodDrop": "MoodDrop"}
+for _k in GLOW7_SCREENS: BASE["features"].setdefault(_k, True); META.setdefault(_k, ("glow", "vibeloop7", "normal", []))
 GLOW7_LOOKS = {"darkroom", "magicFilters", "moodRing", "smartFilters", "sfAnimatedText", "sfCustomTemplates", "sfFestival", "sfMood", "sfWeather", "stickerStudio"}
 USER_OFF |= GLOW7_LOOKS      # looks: each person may switch them off for themselves (feature_center user toggle), unless the admin's rule says userOff false
 

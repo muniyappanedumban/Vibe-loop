@@ -12,6 +12,9 @@ export const SECTION_SWITCH: Record<string, string> = {
   Learn: 'levelUp', MemeMaker: 'memeMaker', PosterMaker: 'posterMaker', Cheers: 'socOriginals', First100: 'socOriginals', ColorDay: 'socOriginals', Fame: 'socOriginals',
   FestivalFlow: 'festivalFlow', FoodieStreets: 'foodieStreets', MostLists: 'mostLists', LookSearch: 'lookSearch', DesiVibes: 'desiVibes',
   ProfilePreview: 'profilePreview', ThoughtChain: 'thoughtChains',
+  // admin switch audit (vibeloop7, .coord/ADMIN_SWITCH_GAPS_vibeloop7.md): Glow screens that had only the screens.<route> switch
+  BlinkChain: 'blinkChains', BlinkStickersEdit: 'blinkStickers', LoopDetail: 'loops', Copilot: 'createHub', Blog: 'blog', Scheduled: 'scheduledPosts',
+  Badges: 'profileBadges', Emoji: 'vibeMoji', Memory: 'brainMap', LoveTrail: 'loveTrail', SaveStack: 'saveStack', MoodDrop: 'moodDrop',
   MediaKit: 'mediaKit', LoopRules: 'loopRules', ContactNote: 'contactNotes', SpokenSearch: 'spokenSearch',
 };
 /** Sections on the list that are not stack routes of their own (tabs, inner pages): their entry points still need hiding. */

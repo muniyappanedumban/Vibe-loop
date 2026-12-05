@@ -1,5 +1,6 @@
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
+import { useSectionOn } from '../lib/useSection';
 import { AvatarMaker } from '../components/AvatarMaker';
 import { useUnsavedGuard } from '../lib/unsaved';
 import { ProfileThemeCard } from '../components/ProfileThemeCard';
@@ -43,6 +44,7 @@ function StatePicker({ value, onChange }: { value: string; onChange: (code: stri
 }
 
 export function EditProfile({ navigation, route }: any) {
+  const badgesOn = useSectionOn('Badges');
   const [saved, setSaved] = useState(0); const [allTags, setAllTags] = useState(false);   // glow.edit_profile_save
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
@@ -80,7 +82,7 @@ export function EditProfile({ navigation, route }: any) {
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.EditProfile.edit_profile", "Edit profile")} sub={which === 'chat' ? 'Your Hush face' : 'Your Glow face'} />
       <VoiceIntroEditor me={useSession.getState().activeId ?? undefined} />
-      <Btn small title={$t("app.screens.EditProfile.badges", "Badges")} kind="ghost" onPress={() => navigation.navigate('Badges')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} />
+      {badgesOn ? <Btn small title={$t("app.screens.EditProfile.badges", "Badges")} kind="ghost" onPress={() => navigation.navigate('Badges')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
       <CollapsibleSection screen="EditProfile" id="photos" index={1} title={$t("app.screens.EditProfile.photos_video", "Photos & video")}>
       <Pressable accessibilityRole="button" onPress={() => pick('cover')} style={s.cover} accessibilityLabel={f.cover ? 'Change cover' : 'Add a cover photo (optional)'}>{f.cover ? <Image source={{ uri: abs(f.cover)! }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.EditProfile.add_a_cover_photo_optional", "Add a cover photo (optional)")}</Text>}</Pressable>
       {f.cover ? <Btn small kind="ghost" title={$t("app.screens.EditProfile.remove_cover", "Remove cover")} icon="trash" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={() => setF((x: any) => ({ ...x, cover: null }))} /> : null}
