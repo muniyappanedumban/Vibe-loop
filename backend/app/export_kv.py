@@ -29,7 +29,7 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
-    "read_hours": (["{u}"], some("h")), "vibeid": (["{u}"], some("show")), "vibeflow": (["{u}"], some("done", "at")), "echochain": (["*:{u}"], _own), "capsule_drop": (["*:{u}"], _own),
+    "read_hours": (["{u}"], some("h")), "vibeid": (["{u}"], some("show")), "vibeflow": (["{u}"], some("done", "at")), "echochain": (["*:{u}"], _own), "echoparent": (["=by"], some("parent")), "capsule_drop": (["*:{u}"], _own), "capsule_drop_of": (["{u}:*"], some("post")), "capsule_place": (["{u}:*"], some("placeId", "name", "opened")),
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),
     "pro_profile": (["{u}"], some("headline", "about", "skills", "experience", "education", "portfolio", "location", "workModes", "openToWork", "jobApplicationsOptIn", "visibility")),

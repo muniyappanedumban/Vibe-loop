@@ -1,6 +1,7 @@
 """R167-09 VibeEcho (tab vibeloop7): Echoes (routes_social2: 10-second voice reactions on a Drop) that answer each other, as chains.
 A reply IS an ordinary Echo, made by routes_social2.add_echo (same upload, length, 3-per-Drop and notice rules, features.echoes); this module only keeps
-which Echo it answers: KV echochain "<parent echo>:<reply echo>:<who replied>" {} (erased with the person who replied, in their download).
+which Echo it answers: KV echochain "<parent echo>:<reply echo>:<who replied>" {} (down, by key prefix) and echoparent "<reply echo>"
+{parent, by} (up, by key); both erased with the person who replied and in their download.
 features.vibeEcho (admin, strict OFF, targeting) and the person's own off (feature_center.may) on every call. Nobody answers somebody they may not
 meet (adult.may_meet) or is blocked either way; a chain never shows such a person's Echo, nor anyone suspended, erased or leaving."""
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,7 +13,7 @@ from .routes_social2 import EchoIn
 from .security import current_user
 
 router = APIRouter(tags=["vibeEcho"])
-KEY, NS = "vibeEcho", "echochain"
+KEY, NS, UP = "vibeEcho", "echochain", "echoparent"
 
 
 def _gate(db: Session, u: M.User) -> None:
@@ -38,7 +39,7 @@ def reply(eid: str, b: EchoIn, u: M.User = Depends(current_user), db: Session = 
     _gate(db, u); parent = _echo(db, u, eid)
     from .routes_social2 import add_echo
     out = add_echo(parent.post_id, b, u, db)      # commits the Echo with every rule of an Echo
-    db.add(M.KV(ns=NS, key=f"{parent.id}:{out['id']}:{u.id}", value={})); db.commit()
+    db.add(M.KV(ns=NS, key=f"{parent.id}:{out['id']}:{u.id}", value={})); db.add(M.KV(ns=UP, key=out["id"], value={"parent": parent.id, "by": u.id})); db.commit()
     return {**out, "replyTo": parent.id}
 
 
@@ -49,8 +50,8 @@ def chain(eid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     from .routes_social2 import _echo_json
     up, cur, seen = [], e.id, {e.id}
     while len(up) < 20:
-        k = db.scalar(select(M.KV.key).where(M.KV.ns == NS, M.KV.key.like(f"%:{cur}:%")).limit(1))
-        p = db.get(M.Echo, k.split(":")[0]) if k else None
+        k = db.get(M.KV, (UP, cur)); pid = (k.value or {}).get("parent") if k and isinstance(k.value, dict) else None
+        p = db.get(M.Echo, pid) if pid else None
         if p is None or p.id in seen or not _shown(db, u, p.by): break
         seen.add(p.id); up.append(p); cur = p.id
     kids = [db.get(M.Echo, k.split(":")[1]) for k in db.scalars(select(M.KV.key).where(M.KV.ns == NS, M.KV.key.startswith(f"{e.id}:", autoescape=True)).limit(100))]

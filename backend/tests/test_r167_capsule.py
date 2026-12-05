@@ -19,6 +19,7 @@ def test_on_a_drop_sealed_then_open(client, admin, riya, dated):
     _on(client, admin); one = u(client, "u1")
     pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "later"}).json()["id"]
     r = client.post("/vibe-capsules", headers=riya, json={"title": "Wait", "text": "the secret", "unlockAt": M.now_ms() + DAY, "postId": pid}); assert r.status_code == 200, r.text
+    assert client.get("/vibe-capsules", headers=riya).json()["items"][0]["postId"] == pid
     seen = client.get(f"/posts/{pid}/vibe-capsules", headers=one).json()["items"]
     assert seen[0]["title"] == "Wait" and seen[0]["text"] is None and "secret" not in str(seen)
     with SessionLocal() as db:
@@ -30,13 +31,13 @@ def test_on_a_drop_sealed_then_open(client, admin, riya, dated):
     with SessionLocal() as db: stranger = next(i for i in ("u3", "u4", "u5", "u6", "m1", "m2") if not are_friends(db, "usr_riya", i))
     teen(stranger); assert client.get(f"/posts/{pid}/vibe-capsules", headers=u(client, stranger)).status_code == 404
     with SessionLocal() as db:
-        got, _ = X.export(db, "usr_riya"); assert got["capsule_drop"]
+        got, _ = X.export(db, "usr_riya"); assert got["capsule_drop"] and got["capsule_drop_of"][0]["post"] == pid
         E.run(db, "usr_riya"); db.commit()
-    assert kv("capsule_drop") == []
+    assert kv("capsule_drop") == [] and kv("capsule_drop_of") == []
 
 
 def test_to_oneself_and_own_off(client, admin, riya):
     _on(client, admin)
     assert client.post("/vibe-capsules", headers=riya, json={"title": "Me", "text": "hi", "unlockAt": M.now_ms() + DAY}).json()["audience"] == "me"
-    assert len(client.get("/vibe-capsules", headers=riya).json()["items"]) == 1
+    assert [c["postId"] for c in client.get("/vibe-capsules", headers=riya).json()["items"]] == [None]
     own_off(client, riya, "vibeCapsule"); assert client.get("/vibe-capsules", headers=riya).status_code == 404

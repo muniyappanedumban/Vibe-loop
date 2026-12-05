@@ -33,9 +33,9 @@ def test_chain_and_erase_and_export(client, admin, riya, dated):
     ch = client.get(f"/echoes/{eid}/chain", headers=riya).json(); assert [x["id"] for x in ch["replies"]] == [rid]
     assert [x["id"] for x in client.get(f"/echoes/{rid}/chain", headers=riya).json()["answers"]] == [eid]
     with SessionLocal() as db:
-        got, _ = X.export(db, "u2"); assert got["echochain"][0]["id"] == f"{eid}:{rid}:u2"
+        got, _ = X.export(db, "u2"); assert got["echochain"][0]["id"] == f"{eid}:{rid}:u2" and got["echoparent"][0]["parent"] == eid
         E.run(db, "u2"); db.commit()
-    assert kv("echochain") == []
+    assert kv("echochain") == [] and kv("echoparent") == []
 
 
 def test_own_off_and_minors(client, admin, riya, dated):

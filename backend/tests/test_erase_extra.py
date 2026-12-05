@@ -78,6 +78,7 @@ def test_what_is_erased_is_written_down_twice():
                                 "intapp",   # R78 internship applications (vibeloop2)
                                 "trust_subject", "trust_views", "trust_profession",
                                 "phone_also", "phone_also_of", "phone_key", "phone_ticket",   # R153 accounts that share a phone number (vibeloop7tab)
+                                "vibeid", "vibeid_link_of", "echochain", "capsule_drop", "capsule_drop_of", "capsule_place", "vibeflow",   # R167 (tab vibeloop7)
                                 "read_hours"}   # when notifications are read, for the digest hour (notif_rules)   # R123 consent subject link, staff file-view counter (vibeloop8)
 
 def test_empty_values_fit_the_columns():
