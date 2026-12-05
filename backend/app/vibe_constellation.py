@@ -16,8 +16,8 @@ KEY = "vibeConstellation"
 PER_STAR, MAX_STARS, MAX_PEOPLE = 8, 12, 60
 
 
-def visible_people(db: Session, me: M.User, ids) -> dict[str, M.User]:
-    """The ones of `ids` this person may be shown. Cheap filters first, all at once: ONE users query, ONE blocks query (both ways), one
+def visible_people(db: Session, me: M.User, ids) -> dict[str, dict]:
+    """The ones of `ids` this person may be shown, as their public label (serial.author_json). Cheap filters first, all at once: ONE users query, ONE blocks query (both ways), one
     Leaving.load, one follows query for private accounts; then adult.may_meet; feature_center.may (the person's own off, a config resolve)
     last, once per person, for at most MAX_PEOPLE of them."""
     from sqlalchemy import or_
@@ -39,7 +39,8 @@ def visible_people(db: Session, me: M.User, ids) -> dict[str, M.User]:
         if not may_meet(db, me, t): continue
         asked += 1
         if may(db, t, KEY): out[i] = t
-    return out
+    from .serial import author_json
+    return {i: author_json(t) for i, t in out.items()}
 
 
 def round_robin(lists: list[list[str]]) -> list[str]:
@@ -56,7 +57,6 @@ def constellation(per: int = Query(PER_STAR, ge=1, le=20), u: M.User = Depends(c
     from .ratelimit import _deny, limiter
     if retry := limiter.hit(f"constellation:{u.id}", 30, 600): _deny(retry)
     from .interests import UserInterest, mine, name
-    from .serial import author_json
     stars = mine(db, u, "glow")[:MAX_STARS]; now = M.now_ms(); cand: dict[str, list[str]] = {}
     for ui, i in stars:
         cand[i.id] = list(db.scalars(select(UserInterest.user_id).where(UserInterest.interest_id == i.id, UserInterest.module == "glow", UserInterest.user_id != u.id,
@@ -68,6 +68,6 @@ def constellation(per: int = Query(PER_STAR, ge=1, le=20), u: M.User = Depends(c
         shown = [c for c in cand[i.id] if c in ok][:per]
         if len(shown) < per and len(cand[i.id]) == per * 4: more = True      # thin after filtering: more may exist
         for pid in shown:
-            if pid not in seen: seen[pid] = author_json(ok[pid]); nodes.append({"id": f"p:{pid}", "kind": "person", "person": seen[pid]})
+            if pid not in seen: seen[pid] = ok[pid]; nodes.append({"id": f"p:{pid}", "kind": "person", "person": seen[pid]})
             edges.append({"from": f"i:{i.id}", "to": f"p:{pid}"})
     return {"nodes": [{"id": "me", "kind": "me"}] + nodes, "edges": edges, "moreMayExist": more}

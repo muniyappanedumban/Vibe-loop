@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "the person's own capsules: every capsule on these routes is the caller's own (owner_id == the caller), so capsule_json/who names only them; names nobody else (R167-08, tab vibeloop7)": [
+        "GET /vibe-capsules", "POST /vibe-capsules", "POST /vibe-capsules/place", "POST /vibe-capsules/{cid}/arrived"],
     "the person's own: their avatar picture made for themselves, and their own Zap-count choice; neither names anybody else (tab vibeloop6)": [
         "POST /me/avatar-maker", "PUT /me/snap-score"],
     "one search (R165, vibeloop9): people, authors and owners pass here()/away_sql and gone_for (_people, _authors_ok); the only name the checker sees is a travel place's name (_travel), which is a place, not a person": [

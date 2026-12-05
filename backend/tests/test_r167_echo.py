@@ -44,3 +44,12 @@ def test_own_off_and_minors(client, admin, riya, dated):
     teen("u3")
     assert _reply(client, u(client, "u3"), eid, "c.m4a").status_code in (403, 404)   # a minor never answers an adult stranger
     assert kv("echochain") == []
+
+
+def test_a_leaving_author_drops_out_of_the_chain(client, admin, riya, dated):
+    from tests.r167_common import leaving
+    pid, eid, one, two = _setup(client, admin, riya)
+    rid = _reply(client, two, eid, "b.m4a").json()["id"]
+    leaving("u2")
+    assert client.get(f"/echoes/{eid}/chain", headers=riya).json()["replies"] == []
+    assert client.get(f"/echoes/{rid}/chain", headers=riya).status_code == 404
