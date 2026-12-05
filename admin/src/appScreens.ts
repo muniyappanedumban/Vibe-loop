@@ -28,7 +28,7 @@ export const APP_SCREENS: string[] = [
   'PollOfPlans', 'PrivacyDashboard', 'ProductView', 'Profile', 'Props', 'PublicGroups', 'QuietReply', 'ReachWindows', 'ReadLaterShelf', 'RecipeBox',
   'RecipeSwap', 'ReleaseGate', 'RemindThem', 'RemixRelays', 'RideRota', 'Saathi', 'SafeArrival', 'SaveStack', 'ScreenProtection', 'Search',
   'SecretSanta', 'SecurityCenter', 'Settings', 'SettingsHub', 'ShareToChat', 'SharedBudget', 'SharedNotesPad', 'ShoutoutSwap', 'SignIn',
-  'SilentCheck', 'SkillSwapBoard', 'SnapView', 'Sparks', 'SpeakUp', 'Spotlight', 'SpotlightWall', 'Starred', 'Stash', 'StatusCompose', 'StatusView',
+  'SilentCheck', 'SkillSwapBoard', 'SnapView', 'Sparks', 'SpeakUp', 'Spotlight', 'Constellation', 'VibeArchive', 'VibeCapsules', 'VibeFlow', 'VibeId', 'VibeTrace', 'SpotlightWall', 'Starred', 'Stash', 'StatusCompose', 'StatusView',
   'StreakGarden', 'StudioTools', 'StudyNotesExchange', 'StudySprint', 'SunriseNotes', 'ThankYouStories', 'ThrowbackThursday', 'TimeLockPolls',
   'TimeZoneBoard', 'TongueSwap', 'TownRoom', 'Towns', 'TravelGuide', 'TravelList', 'TravelSettings', 'TripPlanner', 'Trips', 'Trust', 'TwoFactor',
   'TwoTruthsGame', 'Vault', 'VibeMeter', 'VibePulse', 'VibeSwap', 'Vibes', 'VideoTimeline', 'VoteToPin', 'WakeUpBuddy', 'Wallet', 'WanderLists',

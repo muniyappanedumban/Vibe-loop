@@ -1479,3 +1479,5 @@ from . import glow_admin; app.include_router(glow_admin.router)  # Glow gaps bat
 from . import glow_business; app.include_router(glow_business.router)  # R169 5.2 Glow Business settings (features.glowBusiness OFF; vibeloop3)
 from . import admin_settings_registry; app.include_router(admin_settings_registry.router)  # R168 VibeGovern admin side (vibeloop5 bg)
 from . import r171_hush  # noqa: F401  R171 Hush redesign switches (callsHub OFF; vibeloop2)
+from . import audit_chain; app.include_router(audit_chain.router)  # R169 6.5 tamper-evident audit (features.auditChain, OFF; vibeloop5 bg)
+from . import ad_why; app.include_router(ad_why.router)  # R170 why an ad did not show: the first failing condition, staff only (vibeloop5 bg)
