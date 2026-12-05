@@ -56,7 +56,7 @@ SEATS = {"line3": 2, "guess": 1, "chain": 12, "finish": 12}        # the most wh
 MIN_PLAYERS = {"line3": 2, "guess": 1, "chain": 1, "finish": 1}
 BASE["features"].setdefault("finishMyLine", False)      # R164 L1267 Finish My Line: its own switch, OFF, on top of chatGames
 __import__("app.feature_registry", fromlist=["META"]).META["finishMyLine"] = ("hush", "vibeloop2", "normal", ["chatGames"])
-LINE_PARTS, LINE_PART = 30, 40   # nobody moves until this many have joined
+LINE_PARTS, LINE_PART = 30, 40   # Finish My Line: parts per sentence, characters per part
 TTL_MS = 24 * 3600_000
 LINES = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
 
