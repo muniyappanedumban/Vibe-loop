@@ -81,9 +81,12 @@ export const useShownLang = (): string => useConfig(s => shownLang(s.cfg));
 /** Translate a UI string from the server-provided language pack, falling back to the English text. */
 export const t = (key: string, fallback: string) => packText(useConfig.getState().cfg, key) ?? fallback;
 export const useT = () => { const cfg = useConfig(s => s.cfg); return (key: string, fallback: string) => packText(cfg, key) ?? fallback; };
-/** Feature flag: unknown keys default ON (base config), admin can switch them off per region / slab. */
-export const useFeature = (key: string) => useConfig(s => s.cfg.features[key] !== false);
-export const feature = (key: string) => useConfig.getState().cfg.features[key] !== false;
+/** Feature flag. Once /app-config has loaded (now or cached), ON only when it says exactly true: a key the server doesn't send reads OFF
+ *  (admin audit, 5 Dec). Before the first config ever arrives (a fresh install still offline) the built-in default applies: not false = ON,
+ *  as before, so the app isn't empty. backend/tests/test_app_feature_keys.py proves every key read here by name is sent by the server. */
+const flagOn = (s: Pick<S, 'cfg' | 'loadedAt'>, key: string) => { const v = s.cfg.features[key]; return s.loadedAt == null ? v !== false : v === true; };
+export const useFeature = (key: string) => useConfig(s => flagOn(s, key));
+export const feature = (key: string) => flagOn(useConfig.getState(), key);
 export const useScreenOn = (key: string) => useConfig(s => s.cfg.screens[key] !== false);
 // Explore (Drift) is the discover section: its admin switch hides the tab (sectionSwitches covers stack routes).
 export const navItems = (cfg: AppConfig, m: 'social' | 'chat') => [...cfg.nav[m]].filter(n => navShown(n, cfg.features)).sort((a, b) => a.order - b.order);
