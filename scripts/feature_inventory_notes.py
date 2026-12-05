@@ -249,6 +249,7 @@ loopCompare|Loop vs previous Loop|A Loop's score and reaction counts next to the
 learningArchive|Learning Archive|A Loop archived under its release mark goes by itself into the owner's private creator memory with its plain reasons
 reportDeepfake|Deepfake report reason|Speak Up and the chat report list offer "a made-up picture, video or voice of a real person"; urgent, resolved within 2 hours like morphed images
 vibePulse|VibePulse|One page of your own week: time in the app, what you made and the replies it got, messages sent, pushes Focus held back; this week next to last week, only for you
+installTrack|Install tracking|Counts installs and first use of promoted apps, once each, per product
 certPinning|Certificate pinning|The app checks it talks to the real VibeLoop server, with a remote off switch
 shareReceive|Share into VibeLoop|Share photos, videos, links and text from other apps
 view360Sphere|360 sphere|Turn 360 photos as a real sphere on phones
