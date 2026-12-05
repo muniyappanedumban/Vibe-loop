@@ -4,12 +4,13 @@ name: Quality
 on:
   push:
     branches: [main, develop, Krishna35250]
+    paths-ignore: ["**/*.md", "VIBELOOP-DOCUMENTATION/**", ".coord/**", "docs/**"]   # docs-only pushes cost no Actions minutes
   pull_request:
   workflow_call:
   workflow_dispatch:
 
 concurrency:
-  group: quality-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: quality-${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/Krishna35250' && github.event_name == 'push' && github.ref) || github.run_id }}
   cancel-in-progress: true
 
 permissions:

@@ -1,0 +1,51 @@
+# Duplicates and complexity: blocks copy-pasted code and over-complex functions in the files a push changes (owner: no duplicates).
+# Only changed files are checked, so old code doesn't fail the build and a small push costs about a minute of Actions time.
+name: Duplicates and complexity
+
+on:
+  push:
+    branches: [Krishna35250]
+    paths: ["backend/app/**", "admin/src/**", "web/src/**", "mobile/src/**", "mobile/app/**", "landing/src/**", ".github/workflows/duplicates-complexity.yml"]
+  pull_request:
+    branches: [Krishna35250]
+  workflow_dispatch:
+
+concurrency:
+  group: dupcx-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: New duplicates and complexity
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - name: Files this push changed
+        env: { BEFORE: "${{ github.event.before || github.event.pull_request.base.sha }}" }
+        run: |
+          if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then base="$BEFORE"; else base="HEAD~1"; fi
+          git diff --name-only --diff-filter=AM "$base" HEAD \
+            | grep -E '^(backend/app/.*\.py|(admin|web|landing)/src/.*\.(ts|tsx)|mobile/(src|app)/.*\.(ts|tsx))$' > changed.txt || true
+          echo "Changed source files: $(wc -l < changed.txt)"
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      - name: Python complexity (grade F fails; E is a warning)
+        run: |
+          grep '\.py$' changed.txt > py.txt || { echo "no Python changed"; exit 0; }
+          xargs pipx run radon==6.0.1 cc -s -n E < py.txt | tee cc.txt
+          if grep -Eq ' - F \(' cc.txt; then echo "::error::A changed function has complexity grade F. Split it."; exit 1; fi
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: Copy-paste check on changed files (over 5% duplicated lines fails)
+        run: |
+          [ -s changed.txt ] || { echo "nothing to check"; exit 0; }
+          mapfile -t dirs < <(cut -d/ -f1 changed.txt | sort -u | sed 's#$#/#')
+          # Changed files are compared with the whole of their app, so a copy of existing code is caught too.
+          npx --yes jscpd@4.0.5 --silent --min-lines 15 --min-tokens 120 --threshold 5 \
+            --reporters console --ignore "**/node_modules/**,**/tests/**,**/test/**,**/__tests__/**,**/migrations/**,**/alembic/**" \
+            "${dirs[@]}" 2>&1 | tee jscpd.txt | tail -40; exit "${PIPESTATUS[0]}"
