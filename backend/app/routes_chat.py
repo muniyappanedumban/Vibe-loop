@@ -431,23 +431,27 @@ def publish_msg(db: Session, c: M.Conv, m: M.ChatMsg, kind: str = "message.new")
             evt = {"type": kind, "convId": c.id, "message": msg_json(db, m, viewer)}; same.setdefault(json.dumps(evt, sort_keys=True, default=str), (evt, []))[1].append(i)
     for evt, who in same.values(): publish(who, evt)      # most members see the same: one event for all of them, not one each
 
-def one_to_one_ok(db: Session, u: M.User, other: str):
+def one_to_one_ok(db: Session, u: M.User, other: str, linked: bool = False):
     """The ONE rule for writing to one person (Hush and the legacy chats): not blocked either way, not gone or leaving
     (suspended, erased, deletion pending: leaving.gone_for), and their "nobody" setting unless friends. Refuses with 403."""
     from .leaving import gone_for
     t = db.get(M.User, other)
-    if blocked_between(db, u.id, other) or gone_for(u, t) or (prof(t)["who_can_message"] == "nobody" and not are_friends(db, u.id, t.id)):
+    if blocked_between(db, u.id, other) or gone_for(u, t) or (prof(t)["who_can_message"] == "nobody" and not are_friends(db, u.id, t.id) and not linked):      # a live VibeLink is the person's own yes
         raise HTTPException(403, "You can't message this person")
 
-def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = ""):
+def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = "", attachment: bool = False):
     if my_state(c, u.id).get("request"): raise HTTPException(409, "Accept the message request first")
+    if not c.group and "_link" in (c.state or {}):      # R167.13 VibeLink: until its end, and only what the link allows
+        from .vibe_link import link_refuses
+        if (why := link_refuses(c, u.id, attachment)): raise HTTPException(403, why)
     if c.group:
         from .routes_groups import can_post
         if not can_post(c, u.id): raise HTTPException(403, "Only admins can post in this group")
         from .routes_groups import slow_wait  # curated #063 slow mode
         if (wait := slow_wait(db, c, u.id)): raise HTTPException(429, {"code": "slow_mode", "message": f"Slow mode is on — you can post again in {wait} s", "retryAfterSec": wait})
     others = [i for i in c.members if i != u.id]
-    if not c.group and others: one_to_one_ok(db, u, others[0])
+    linked = not c.group and isinstance((c.state or {}).get("_link"), dict) and (c.state["_link"].get("until") or 0) > M.now_ms()
+    if not c.group and others: one_to_one_ok(db, u, others[0], linked)
     if any((c.state or {}).get(i, {}).get("request") for i in others):
         sent = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id, M.ChatMsg.id != but))
         if sent >= 1: raise HTTPException(409, "Wait until they accept your message request")
@@ -568,7 +572,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     if b.id and (ex := db.get(M.ChatMsg, b.id)):  # v4 idempotent re-send from the offline outbox
         if ex.sender != u.id or ex.conv_id != c.id: raise HTTPException(409, "Message id exists")
         return msg_json(db, ex, u)
-    check_can_send(db, c, u)
+    check_can_send(db, c, u, attachment=bool(b.attachment))
     from .routes_trust import check_message
     said = " ".join(x for x in (b.text, b.look.words() if b.look else "") if x)   # words drawn on a Zap follow the same rules
     check_message(db, u, c, said)
