@@ -91,9 +91,16 @@ def _my_photo_post(db: Session, u: M.User, pid: str) -> M.Post:
     return p
 
 
+def caption_sec(db: Session, u: M.User) -> int:
+    """L1166: the admin's voice caption length (limits.voiceCaptionMaxSec, 5-120; CAPTION_SEC when unset)."""
+    from .user_app import setting
+    v = setting(db, "limits.voiceCaptionMaxSec", u)
+    return max(5, min(120, int(v))) if v is not None else CAPTION_SEC
+
+
 @router.put("/posts/{pid}/voice-caption")
 def put_caption(pid: str, b: ClipIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u, "voiceCaption"); p = _my_photo_post(db, u, pid); v = _clip(db, u, b.mediaUrl, CAPTION_SEC)
+    _on(db, u, "voiceCaption"); p = _my_photo_post(db, u, pid); v = _clip(db, u, b.mediaUrl, caption_sec(db, u))
     had = db.get(M.KV, ("voice_caption", p.id))
     if had and p.author_id != u.id and (had.value or {}).get("by") != u.id:      # a collaborator never replaces somebody else's voice (vibeloop2)
         raise HTTPException(409, "The post already has a voice note; ask its author to take it off")
@@ -116,4 +123,5 @@ def get_caption(pid: str, u: M.User = Depends(current_user), db: Session = Depen
     p = viewable_post(db, pid[:40], u)      # hidden, audience and blocks: as for the post itself
     r = db.get(M.KV, ("voice_caption", p.id))
     if not r: raise HTTPException(404, "No voice note")
-    return {"url": r.value["url"], "sec": r.value.get("sec")}
+    from .routes_media import signed_attachment      # L1166: an expiring signed link, as for a chat voice note, so the player opens it without the bearer header
+    return {"url": signed_attachment({"url": r.value["url"]})["url"], "sec": r.value.get("sec")}
