@@ -38,3 +38,12 @@ def test_production_without_a_daily_sms_total_warns(monkeypatch, caplog, cap, wa
     monkeypatch.setattr(config, "IS_PROD", True); monkeypatch.setattr(UA, "setting", lambda db, key, u=None: cap)
     with caplog.at_level(logging.WARNING): auth_otp.warn_no_sms_cap(None)
     assert ("no daily cap on sign-in SMS" in caplog.text) is warned
+
+
+def test_every_paid_send_is_guarded():
+    """Every place that sends through MSG91 asks paid_send_ok first (vibeloop3's read found the guardian code as a second door)."""
+    import pathlib, re
+    root = pathlib.Path(auth_otp.__file__).parent
+    unguarded = [str(p.relative_to(root)) for p in root.rglob("*.py") if p.name != "msg91.py"
+                 and re.search(r"msg91\.send_", (t := p.read_text())) and "paid_send_ok" not in t]
+    assert unguarded == [], unguarded

@@ -870,6 +870,9 @@ def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), d
     from .routes_integrations import get_config
     from .providers import msg91
     cfg = get_config(db, "msg91")
+    from .auth_otp import paid_send_ok
+    if cfg and cfg.get("enabled") and not paid_send_ok():
+        log.warning("sms skipped (non-prod): guardian code not sent through MSG91 (set SMS_ON_STAGING=1 to allow)"); cfg = None      # no paid send outside production
     if cfg and cfg.get("enabled"):
         res = msg91.send_email_otp(cfg, to=b.email.lower(), name=b.name, code=code)
         if not res["ok"]: log.warning("guardian code delivery failed: %s", res["message"])
