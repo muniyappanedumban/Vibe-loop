@@ -76,7 +76,24 @@ def about(key: str, rule: dict | None = None) -> dict:
 
 # ---------------------------------------------------------------- the check
 def rules_of(db: Session) -> dict:
-    r = db.get(M.KV, ("appcfg", "featureRules")); return readable(r.value if r else None)
+    r = db.get(M.KV, ("appcfg", "featureRules")); old = db.get(M.KV, ("appcfg", LEGACY_TOGGLE))
+    return with_legacy(readable(r.value if r else None), old.value if old else None)
+
+LEGACY_TOGGLE = "featureUserToggle"      # R44's own store of "people may switch it off"; now only read, as a rule's userOff (AD7)
+
+def with_legacy(rules: dict, legacy) -> dict:
+    """AD7: one source for "people may switch it off themselves": a rule's userOff. A key the old Switch Desk store allowed, whose rule
+    says nothing of userOff, reads as userOff true (migrated on read; the next Switch Desk write moves it into the rule and drops it there)."""
+    if not isinstance(legacy, dict) or not legacy: return rules
+    out = dict(rules)
+    for k, x in legacy.items():
+        r = out.get(k, {})
+        if isinstance(x, dict) and x.get("allowed") is True and k in ids() and isinstance(r, dict) and "userOff" not in r: out[k] = {**r, "userOff": True}
+    return out
+
+def switchable(stored, legacy) -> list[str]:
+    """/app-config userToggles: what the admin let people switch off for themselves (add-ons, which may be by default, only where a rule says so)."""
+    return sorted(k for k, r in with_legacy(readable(stored), legacy).items() if isinstance(r, dict) and "userOff" in r and may_switch_off(k, r))
 
 def readable(v) -> dict: return {k: r for k, r in ((v.get("rules") if isinstance(v, dict) else None) or {}).items()}
 
@@ -185,11 +202,12 @@ def lifts(k: str, v: Viewer, modules: dict, own_off) -> bool:
     mod = FR.module_of(k)
     return v.on_list(k, side(k)) == "allow" and not (mod and mod in modules and modules[mod] is not True)
 
-def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None, own_off=None) -> dict:
+def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None, own_off=None, legacy=None) -> dict:
     """Called by resolve() before the registry's holds and dependencies. A copy: cfg may come from the cache.
-    own_off: features this person's own layer (user:<id>) turned off; an allow never turns those on."""
+    own_off: features this person's own layer (user:<id>) turned off; an allow never turns those on.
+    legacy: the old featureUserToggle store (with_legacy)."""
     f = cfg["features"]; v = Viewer(db, u, f, (cfg.get("resolvedFor") or {}).get("zone"), client)
-    rules = readable(stored); keys = set(rules)
+    rules = with_legacy(readable(stored), legacy); keys = set(rules)
     if v.listed: keys |= set(v.info["lists"])
     if v.own: keys |= set(v.prefs)      # what starts off has a rule, so it is in already
     if not keys: return cfg
@@ -375,6 +393,21 @@ def _closed(db: Session) -> dict:
 def back_on(closed: dict, want) -> set:
     """Of these, what the latest bulk OFF that closed any of them closed. What somebody switched off alone, or an earlier bulk OFF closed, stays off."""
     mine = {k: closed[k] for k in want if k in closed}; last = max(mine.values(), default=None); return {k for k, v in mine.items() if v == last}
+
+def set_user_off(db: Session, a: M.User, key: str, allowed: bool, reason: str) -> None:
+    """AD7: Switch Desk's "people may switch it off" (PUT /admin/features/user-toggle) writes the rule's userOff, a new rules version.
+    Drops the key from the old store. Commits."""
+    from .feature_registry import _kv, _put
+    if key not in ids(): raise HTTPException(404, "Unknown feature")
+    if allowed and essential(key): raise HTTPException(400, f"{key} is essential: people can't switch it off")
+    _, rules = _doc(db); r = dict(shown(rules.get(key)))
+    if allowed or key.startswith("addons."): r["userOff"] = allowed
+    else: r.pop("userOff", None)
+    if r: rules[key] = r
+    else: rules.pop(key, None)
+    old = _kv(db, LEGACY_TOGGLE)
+    if key in old: old.pop(key); _put(db, LEGACY_TOGGLE, old)
+    _save(db, a, rules, reason, f"{key}: people may switch it off" if allowed else f"{key}: people may not switch it off")
 
 def shown(r) -> dict: return {} if r is None else r if isinstance(r, dict) else {"enabled": False}      # a rule nobody can read closes its feature (why)
 

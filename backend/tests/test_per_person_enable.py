@@ -69,3 +69,36 @@ def test_user_toggles_are_in_app_config(client, riya):
     assert client.get("/app-config", headers=riya).json()["userToggles"] == []
     kv("featureUserToggle", {F: {"allowed": True}, "dailyDigest": {"allowed": False}})
     assert client.get("/app-config", headers=riya).json()["userToggles"] == [F]
+
+
+# ---- AD7: one source for "people may switch it off themselves": the rule's userOff
+R = {"reason": "one switch-off source"}
+
+def rule(key):
+    from app.feature_center import rules_of
+    with SessionLocal() as db: return rules_of(db).get(key, {})
+
+def test_switch_desk_writes_the_rule_and_app_config_reads_it(client, admin, riya):
+    assert client.put(f"/admin/features/user-toggle/{F}", headers=admin, json={"allowed": True, **R}).status_code == 200
+    assert rule(F).get("userOff") is True
+    assert F in client.get("/app-config", headers=riya).json()["userToggles"]
+    assert client.get(f"/admin/features/switch/{F}", headers=admin).json()["userToggle"] is True
+    with SessionLocal() as db: assert (db.get(M.KV, ("appcfg", "featureUserToggle")) is None or F not in db.get(M.KV, ("appcfg", "featureUserToggle")).value)
+    assert client.put(f"/admin/features/user-toggle/{F}", headers=admin, json={"allowed": False, **R}).status_code == 200
+    assert "userOff" not in rule(F) and F not in client.get("/app-config", headers=riya).json()["userToggles"]
+
+def test_the_old_store_is_read_as_the_rule(client, admin, riya):
+    kv("featureUserToggle", {F: {"allowed": True}})
+    assert rule(F).get("userOff") is True                                     # migrated on read
+    assert client.get(f"/admin/features/switch/{F}", headers=admin).json()["userToggle"] is True
+    assert client.put(f"/admin/features/user-toggle/{F}", headers=admin, json={"allowed": False, **R}).status_code == 200
+    assert rule(F).get("userOff") is not True and client.get("/app-config", headers=riya).json()["userToggles"] == []
+    with SessionLocal() as db: assert F not in (db.get(M.KV, ("appcfg", "featureUserToggle")).value or {})
+
+def test_a_rule_that_says_no_beats_the_old_store(client, riya):
+    kv("featureUserToggle", {F: {"allowed": True}}); kv("featureRules", {"version": 1, "rules": {F: {"userOff": False}}})
+    assert rule(F)["userOff"] is False and client.get("/app-config", headers=riya).json()["userToggles"] == []
+
+def test_essential_can_not_be_switched_off_by_people(client, admin):
+    assert client.put("/admin/features/user-toggle/passkeys", headers=admin, json={"allowed": True, **R}).status_code == 400
+
