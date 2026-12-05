@@ -13,6 +13,7 @@ import { realDna } from '../lib/brainNodes';
 import { loopScore } from '../lib/score';
 import { ago } from '../lib/util';
 import { Mo } from '../lib/motionKit';
+import { ServerMemory } from './GlowCreator';
 
 export function Library({ navigation }: any) {
   const st = useStore();
@@ -82,6 +83,7 @@ export function Memory({ navigation }: any) {
         </LinearGradient> : (
           <Card><Text style={T.h3}>{$t("app.screens.Library.your_map_starts_with_a_loop", "Your map starts with a Loop")}</Text><Text style={T.small}>{$t("app.screens.Library.make_a_loop_and_its_topic_shows_here", "Make a Loop and its topic shows here.")}</Text></Card>)}
         <BrainNodes loops={scored} navigation={navigation} />
+        <ServerMemory />
         {scored.length ? <Section title={$t("app.screens.Library.loop_score_trend", "Loop Score trend")}>
           <Card>
             <Svg width="100%" height={90} viewBox="0 0 300 90">

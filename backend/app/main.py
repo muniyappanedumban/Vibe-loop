@@ -523,6 +523,7 @@ def react(loop_id: str, b: ReactIn, u: M.User = Depends(current_user), db: Sessi
     member = u.id
     if l.status != "testing": raise HTTPException(409, "This Loop is locked — reactions are closed.")
     if b.kind not in ("share", "skip", "work", "forme") or b.version not in [d["version"] for d in l.drafts]: raise HTTPException(400, "Invalid reaction")
+    from .glow_creator import check_reaction; check_reaction(db, u, l, b.anonymous, b.text)      # L1618 the Loop's own rules (features.loopRules OFF)
     if db.scalar(select(M.Reaction).where(M.Reaction.loop_id == l.id, M.Reaction.member_id == member, M.Reaction.version == b.version)): raise HTTPException(409, "You already reacted to this version.")
     from .safety_rules import check as _safety; _safety(db, u, "glow", b.text)      # the creator reads it
     r = M.Reaction(loop_id=l.id, member_id=member, version=b.version, kind=b.kind, text=b.text[:500], anonymous=b.anonymous); db.add(r)
@@ -1448,3 +1449,5 @@ from . import vibesync; app.include_router(vibesync.router)  # R167-03 VibeSync:
 from . import vibe_market; app.include_router(vibe_market.router)  # R167-18 VibeMarket (features.vibeMarket OFF, own off; vibeloop3)
 from . import glow_lists; app.include_router(glow_lists.router)  # Glow gaps batch 1: Festival Flow, Foodie Streets, Most Saved/Discussed, colour/mood/emoji search (tab vibeloop7, all OFF)
 from . import glow_profile; app.include_router(glow_profile.router)  # Glow gaps batch 2: long thoughts, thought chains, profile preview, layout, hidden metrics (tab vibeloop7, all OFF)
+from . import glow_creator; app.include_router(glow_creator.router)  # Glow gaps batch 3: media kit, per-Loop rules, viewer survey, contact notes, spoken-word search (tab vibeloop7, all OFF)
+from . import glow_admin; app.include_router(glow_admin.router)  # Glow gaps batch 4: ranking simulator, usage per creator, product experiments (tab vibeloop7, all OFF)

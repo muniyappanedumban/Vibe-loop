@@ -47,6 +47,7 @@ import { Support } from './EarnTools';
 import { CreatorShelf } from './CreatorSales';
 import { RefundRule } from '../components/RefundRule';
 import { VoiceIntroPlayer } from '../components/VoiceBits';
+import { ContactNoteRow } from './GlowCreator';
 
 type Page = { slug: string; module: string; kind: string; title: string; summary?: string; body?: string; coverUrl?: string | null; items?: any[]; updatedAt?: number; version?: number };
 const ICON: Record<string, IconName> = { 'help-hub': 'bulb', 'hit-us-up': 'chat', 'house-rules': 'book', 'privacy-promise': 'lock', 'data-receipt': 'archive', 'our-story': 'star', 'sos-lane': 'shield', 'glow-guide': 'spark', 'hush-guide': 'chat', 'get-the-apps': 'download' };
@@ -236,6 +237,7 @@ function CreatorProfileShown({ navigation, route }: any) {
         <Row icon="close" tint={C.danger} title={blockSure ? 'Tap again to block' : 'Block'} sub={$t("app.screens.Hub.they_can_t_find_you_follow_you_or_messag", "They can't find you, follow you or message you")} onPress={() => { if (!blockSure) return setBlockSure(true); block(id, true).then(() => { show('Blocked'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')); }} />
         {books ? <Row icon="clock" title={$t("app.screens.Hub.book_a_session", "Book a session")} sub={$t("app.screens.Hub.book_a_session_sub", "Choose a service and a time. They confirm it.")} onPress={() => { setMore(false); navigation.navigate('BookService', { handle: bookAs }); }} /> : null}
         {require('../lib/config').feature('brandEnquiries') ? <Row icon="send" title={$t("app.screens.Hub.work_with_me", "Work with me")} sub={$t("app.screens.Hub.send_a_brand_enquiry_em_13_112", "Send a brand enquiry")} onPress={() => { setMore(false); navigation.navigate('WorkWithMe', { userId: id }); }} /> : null}
+        <ContactNoteRow userId={id} name={shown.name} navigation={navigation} />
         <Row icon="flag" tint={C.danger} title={$t("app.screens.Hub.report", "Report")} sub={$t("app.screens.Hub.harassment_impersonation_spam", "Harassment, impersonation, spam")} onPress={() => { setMore(false); navigation.navigate('SpeakUp', { target: { type: 'user', id } }); }} />
       </Card> : null}
       {shown.bio ? <Text style={{ lineHeight: 20, marginTop: S.md }}>{shown.bio}</Text> : null}

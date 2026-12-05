@@ -18,7 +18,7 @@ _BASE["features"].setdefault("locationDiscovery", False)   # R53: admin switch f
 DEFAULTS = {
     "version": 1,
     "weights": {"recency": 1.0, "relationship": 0.8, "interaction": 0.6, "engagement": 0.7, "completion": 0.5, "category": 0.4,
-                "search": 0.3, "skip": 0.6, "language": 0.6, "location": 0.0},   # R53: location is one signal, weight 0 until the admin sets one (never "nearby first")
+                "search": 0.3, "skip": 0.6, "language": 0.6, "location": 0.0, "satisfaction": 0.0},   # L1542: viewers' "worth your time?" answers, 0 until staff set a weight   # R53: location is one signal, weight 0 until the admin sets one (never "nearby first")
     "halfLifeHours": 18, "windowDays": 14, "candidateLimit": 600,
     "maxPerAuthorPerPage": 2, "maxSameCategoryRun": 3,
     "safetyReportThreshold": 3, "trendingWindowHours": 48, "pageSize": 20,
@@ -163,7 +163,10 @@ def engagement_counts(db: Session, ids: list[str]) -> dict[str, dict]:
     c = dict(db.execute(select(M.Comment.post_id, func.count()).where(M.Comment.post_id.in_(ids), M.Comment.held == False).group_by(M.Comment.post_id)).all())  # noqa: E712
     s = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "save", M.Edge.target.in_(ids)).group_by(M.Edge.target)).all())
     rep = dict(db.execute(select(M.Report.target, func.count()).where(M.Report.target.in_(ids), M.Report.status == "open").group_by(M.Report.target)).all())
-    return {i: {"reactions": r.get(i, 0), "comments": c.get(i, 0), "saves": s.get(i, 0), "reports": rep.get(i, 0)} for i in ids}
+    sat = {}
+    if float(get_config(db)["weights"].get("satisfaction", 0) or 0) > 0:      # L1542: read only when staff gave it a weight
+        from .glow_creator import satisfaction; sat = satisfaction(db, [i for i in ids if i])
+    return {i: {"reactions": r.get(i, 0), "comments": c.get(i, 0), "saves": s.get(i, 0), "reports": rep.get(i, 0), **({"satisfaction": sat[i]} if i in sat else {})} for i in ids}
 
 def features(p: M.Post, ctx: dict, eng: dict, comp: dict, now: int, cfg: dict) -> dict:
     age_h = max(0.0, (now - p.at) / 3_600_000)
@@ -187,7 +190,7 @@ def features(p: M.Post, ctx: dict, eng: dict, comp: dict, now: int, cfg: dict) -
         from .text_lang import language
         lang = 1.0 if (language(p.text) or next(iter(ctx["langs"]))) in ctx["langs"] else 0.0      # a post without words is for everybody
     return {"language": lang, "location": loc, "recency": 0.5 ** (age_h / cfg["halfLifeHours"]), "relationship": rel, "interaction": min(1.0, ctx["interactions"].get(p.author_id, 0) / 6),
-            "engagement": eng_score, "completion": comp.get(p.id, 0.0), "category": cat, "search": search, "skip": skip,
+            "engagement": eng_score, "completion": comp.get(p.id, 0.0), "satisfaction": e.get("satisfaction", 0.0), "category": cat, "search": search, "skip": skip,
             "seen": p.id in ctx.get("seen", set())}
 
 def score(f: dict, cfg: dict, ctx: dict) -> float:

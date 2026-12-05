@@ -21,6 +21,7 @@ import { call, online, useSession } from '../lib/api';
 import { must } from '../lib/sync';
 import { InviteSupporters, LoopSupport } from './CreatorSales';
 import { LoopWhyCard } from '../components/VoiceBits';
+import { LoopRulesLink } from './GlowCreator';
 
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
   testing: { label: 'TESTING', color: C.violet, bg: C.violetSoft }, locked: { label: 'LOCKED', color: C.inkSoft, bg: '#ECE9F5' },
@@ -155,6 +156,7 @@ export function LoopDetail({ navigation, route }: any) {
         </LinearGradient>
         <ReleaseNotes loopId={l.id} />
         {extras && !l.demo ? <Btn kind="ghost" icon="users" title={$t("app.screens.Loops.loop_tools", "Report, questions and members")} style={{ marginTop: S.lg }} onPress={() => navigation.navigate('LoopTools', { id: l.id })} /> : null}
+        {!l.demo ? <LoopRulesLink loopId={l.id} mine navigation={navigation} /> : null}
 
         {l.drafts.length > 1 ? (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: S.lg }}>
