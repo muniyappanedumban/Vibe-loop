@@ -1,4 +1,5 @@
-"""Slow Magic (gap L1107): one part of your own video Drop in slow motion (0.5x or 0.25x), the rest as filmed.
+"""Slow Magic (gap L1107) and speed ramps (L1108): one part of your own video Drop slower (0.5x, 0.25x) or faster (1.5x, 2x),
+optionally eased in and out (ramp), the rest as filmed.
 features.slowMagic, OFF by default; it needs features.videoRender (the worker that renders).
   PUT    /posts/{pid}/slow-magic {start, end, factor}   seconds on the Drop as it plays now (after trim and speed); at most 10 s slowed
   DELETE /posts/{pid}/slow-magic                       back as it was (always allowed, also with the switch OFF)
@@ -21,7 +22,8 @@ MAX_SLOW = 10.0
 
 
 class SlowIn(BaseModel):
-    start: float = Field(ge=0, le=600); end: float = Field(gt=0, le=600); factor: Literal[0.5, 0.25] = 0.5
+    start: float = Field(ge=0, le=600); end: float = Field(gt=0, le=600); factor: Literal[0.25, 0.5, 1.5, 2.0] = 0.5
+    ramp: bool = False      # L1108: ease into and out of the new speed
 
     @model_validator(mode="after")
     def _span(self):
@@ -48,10 +50,12 @@ def set_slow(pid: str, b: SlowIn, u: M.User = Depends(current_user), db: Session
     lim = setting(db, "limits.shortVideoMaxSec" if (p.canvas or {}).get("videoFormat") == "short" else "limits.postVideoMaxSec", u)
     if mf and mf.duration_sec:
         if b.start >= mf.duration_sec: raise HTTPException(400, f"Your video is {mf.duration_sec:g} s long: start inside it")
-        longer = mf.duration_sec + (min(b.end, mf.duration_sec) - b.start) * (1 / b.factor - 1)
+        longer = mf.duration_sec + (min(b.end, mf.duration_sec) - b.start) * max(0.0, 1 / b.factor - 1)
         if lim and longer > lim: raise HTTPException(400, f"That makes the video {round(longer)} s, longer than the {lim} s allowed. Slow down a shorter part")
+    end = min(b.end, mf.duration_sec) if mf and mf.duration_sec else b.end      # stored as it will be rendered: a ramp's ease-out stays inside the clip
+    if end - b.start < 0.3: raise HTTPException(400, "Pick at least 0.3 seconds inside your video")
     from .video_fx import set_effect
-    if not set_effect(db, p, u, "slowMagic", {"start": b.start, "end": b.end, "factor": b.factor}): raise HTTPException(503, "Video rendering is turned off")
+    if not set_effect(db, p, u, "slowMagic", {"start": b.start, "end": end, "factor": b.factor, "ramp": b.ramp}): raise HTTPException(503, "Video rendering is turned off")
     db.commit(); return {"slowMagic": p.edit["slowMagic"], "render": "queued"}
 
 
@@ -73,8 +77,8 @@ def apply(db: Session, p: M.Post, video: str, go) -> bool:
     from . import render
     out = video[:-4] + f"-sm{secrets.token_hex(3)}.mp4"
     try:
-        f = 0.25 if s.get("factor") == 0.25 else 0.5
-        go(render.build_slowmo_cmd(video, out, float(s.get("start") or 0), float(s.get("end") or 0), f, render.has_audio(video)))
+        f = s.get("factor") if s.get("factor") in (0.25, 0.5, 1.5, 2.0) else 0.5
+        go(render.build_slowmo_cmd(video, out, float(s.get("start") or 0), float(s.get("end") or 0), float(f), render.has_audio(video), s.get("ramp") is True))
         os.replace(out, video); return True
     except Exception as e:
         import logging; logging.getLogger(__name__).warning("slow magic skipped for %s: %s", p.id, e); return False

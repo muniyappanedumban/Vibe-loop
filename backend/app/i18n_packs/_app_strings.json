@@ -6354,7 +6354,7 @@
  "app.screens.SlowMagic.off": "Slow Magic isn't available right now.",
  "app.screens.SlowMagic.from": "From (seconds)",
  "app.screens.SlowMagic.to": "To (seconds)",
- "app.screens.SlowMagic.how_slow": "How slow",
+ "app.screens.SlowMagic.how_slow": "Speed",
  "app.screens.SlowMagic.half": "Half speed",
  "app.screens.SlowMagic.quarter": "Quarter speed",
  "app.screens.SlowMagic.apply": "Apply",
@@ -6389,5 +6389,7 @@
  "app.components.PostR72.duck_title": "MUSIC GOES DOWN WHEN YOU SPEAK",
  "app.components.HubParts.sold_out": "sold out",
  "app.lib.helpCall.nobody_told": "No helper has been told. Call 112 now.",
- "app.screens.extras.B17.call_112": "Call 112"
+ "app.screens.extras.B17.call_112": "Call 112",
+ "app.screens.SlowMagic.faster": "faster",
+ "app.screens.SlowMagic.ramp": "Ease in and out"
 }

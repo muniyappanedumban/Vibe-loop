@@ -5,7 +5,7 @@ export const STRENGTHS = [2, 4, 6, 8, 10] as const;
 
 // Slow Magic (features.slowMagic, strict OFF): one part of the clip in slow motion.
 export const slowMagicOn = (features: unknown) => (features as Record<string, unknown>)?.slowMagic === true;
-export const FACTORS = [0.5, 0.25] as const;
+export const FACTORS = [0.5, 0.25, 1.5, 2] as const;   // L1108: faster too
 /** The span the server accepts (0.3 to 10 s), or a reason in plain words. */
 export function slowSpan(start: string, end: string): { start: number; end: number } | string {
   const s = Number(start.replace(',', '.')), e = Number(end.replace(',', '.'));
