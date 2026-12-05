@@ -16,8 +16,14 @@ export const OPENS: Record<string, [string, any?]> = {
   '/me/hush-settings': ['HushSettings'], '/me/profile': ['EditProfile'], '/social-prefs': ['Trust'], '/me/seo': ['Trust'], '/me/handle': ['ChangeHandle'],
   '/me/export': ['MyData'], '/me/ad-preferences': ['AdPreferences'], '/me/account-mode': ['Accounts'],
 };
-const WHY: Record<string, string> = { off: 'Turned off by VibeLoop', 'not available': 'Not available on your account', 'not yet': 'Not started yet', ended: 'No longer offered',
-  'update the app': 'Update the app to change this', 'set by VibeLoop': 'Set by VibeLoop' };
+const WHY = (w: string): string => ({
+  "off": $t('app.screens.VibeControl.why.off', "Turned off by VibeLoop"),
+  "not available": $t('app.screens.VibeControl.why.not_available', "Not available on your account"),
+  "not yet": $t('app.screens.VibeControl.why.not_yet', "Not started yet"),
+  "ended": $t('app.screens.VibeControl.why.ended', "No longer offered"),
+  "update the app": $t('app.screens.VibeControl.why.update', "Update the app to change this"),
+  "set by VibeLoop": $t('app.screens.VibeControl.why.set', "Set by VibeLoop")
+} as Record<string, string>)[w] ?? w;
 
 export function shown(v: any): string {
   if (v === true) return $t('app.screens.VibeControl.on', 'On'); if (v === false) return $t('app.screens.VibeControl.off', 'Off');
@@ -39,7 +45,7 @@ export function VibeControl({ navigation }: any) {
           <Text style={[T.small, { marginBottom: 4 }]}>{s.name}</Text>
           {s.settings.map(x => {
             const to = x.may ? OPENS[x.change] : undefined; const v = shown(x.value);
-            return <Row key={x.id} title={x.name} sub={x.may ? v : `${v ? v + ' · ' : ''}${WHY[x.why ?? ''] ?? x.why ?? ''}`} onPress={to ? () => navigation.navigate(to[0], to[1]) : undefined} />;
+            return <Row key={x.id} title={x.name} sub={x.may ? v : `${v ? v + ' · ' : ''}${WHY(x.why ?? '')}`} onPress={to ? () => navigation.navigate(to[0], to[1]) : undefined} />;
           })}
         </Card>
       ))}

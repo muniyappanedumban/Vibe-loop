@@ -6496,5 +6496,11 @@
  "app.screens.VibeControl.title": "VibeControl",
  "app.screens.VibeControl.sub": "Every setting of yours, in one place",
  "app.screens.VibeControl.again": "Try again",
- "app.screens.VibeControl.loading": "Loading…"
+ "app.screens.VibeControl.loading": "Loading…",
+ "app.screens.VibeControl.why.off": "Turned off by VibeLoop",
+ "app.screens.VibeControl.why.not_available": "Not available on your account",
+ "app.screens.VibeControl.why.not_yet": "Not started yet",
+ "app.screens.VibeControl.why.ended": "No longer offered",
+ "app.screens.VibeControl.why.update": "Update the app to change this",
+ "app.screens.VibeControl.why.set": "Set by VibeLoop"
 }
