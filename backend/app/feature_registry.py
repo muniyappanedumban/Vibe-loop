@@ -431,7 +431,7 @@ def inspect(uid: str | None = None, country: str | None = None, lang: str | None
     if uid and not u: raise HTTPException(404, "No such user")
     layered = R.resolve(db, u, country=country, lang=lang, narrow=False)
     from .feature_center import narrow; CLIENT.set(None)      # the platform asked about, not the admin's own
-    layered = narrow(db, layered, _kv(db, "featureRules"), u, {"platform": platform, "version": appVersion} if platform or appVersion else None)
+    layered = narrow(db, layered, _kv(db, "featureRules"), u, {"platform": platform, "version": appVersion} if platform or appVersion else None, legacy=_kv(db, "featureUserToggle"))
     eff, why = apply(layered["features"], rollouts(db), holds(db), u.id if u else None, modes(db), layered.get("modules") or {},
                      {"platform": platform, "version": appVersion} if platform or appVersion else None)
     return {"resolvedFor": layered["resolvedFor"], "features": {k: {"value": v, "layers": layered["features"].get(k), "decidedBy": why.get(k, "alias:" + ALIASES[k] if k in ALIASES else "layers" if k in layered["features"] else "default-off")}

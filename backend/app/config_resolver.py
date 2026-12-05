@@ -419,6 +419,10 @@ APPVER_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){0,2}$")
 USER_NS = "config_user"   # a person's layer: its own namespace, read by key; saving one never bumps the global version or flushes caches
 
 
+def own_off(ul) -> set:
+    """What a person's own layer turned off (an allow grant never turns those on)."""
+    return {k for k, v in (ul.get("features") or {}).items() if v is False} if isinstance(ul, dict) and isinstance(ul.get("features"), dict) else set()
+
 def user_layer(db: Session, uid: str) -> dict | None:
     r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None
 TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
@@ -615,7 +619,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
                            lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], {"available": ["en"], "default": "en"} if eng else m["langs"], camp, role, city, device, appver, plan, mode, acct))
     ul = user_layer(db, user.id) if user else None
     if ul: cfg = user_overlay(cfg, ul)
-    off = {k for k, v in (ul.get("features") or {}).items() if v is False} if ul and isinstance(ul.get("features"), dict) else set()
+    off = own_off(ul)
     from .feature_schedule import apply as _sched  # EM-02-031: time-boxed feature switches (overlay, never cached)
     cfg = _sched(cfg, m.get("schedules") or [], zone)
     # after the schedules, so a hold, rollout or protected key wins over a schedule that turns something on (deny wins)

@@ -102,3 +102,24 @@ def test_a_rule_that_says_no_beats_the_old_store(client, riya):
 def test_essential_can_not_be_switched_off_by_people(client, admin):
     assert client.put("/admin/features/user-toggle/passkeys", headers=admin, json={"allowed": True, **R}).status_code == 400
 
+
+# ---- AD7: the admin's "why" check reports the lift
+def why(c, admin, mode=None, key=F):
+    r = c.get(f"/admin/features/center/check?user=usr_riya&id={key}" + (f"&mode={mode}" if mode else ""), headers=admin)
+    assert r.status_code == 200, r.text; return r.json()
+
+def test_check_says_an_allow_grant_turned_it_on(client, admin, riya, v2):
+    assert why(client, admin)["why"] == "switch_off"
+    grant(client, admin)
+    w = why(client, admin); assert w["allowed"] is True and w["why"] == "granted" and w["lift"] == "allow_grant"
+
+def test_check_still_reports_a_hold(client, admin, riya, v2):
+    grant(client, admin); kv("featureHolds", {F: {"kind": "emergency", "reason": "stop"}})
+    w = why(client, admin); assert w["allowed"] is False and w["why"] == "switch_off"
+
+def test_check_still_reports_legal_and_deny(client, admin, riya, v2):
+    grant(client, admin); kv("featureRules", {"version": 1, "rules": {F: {"minAge": 99}}})
+    w = why(client, admin); assert w["allowed"] is False and w["why"] == "legal"
+    kv("featureRules", {"version": 2, "rules": {}}); grant(client, admin, model="denied")
+    w = why(client, admin); assert w["allowed"] is False and w["why"] in ("denied", "switch_off")
+

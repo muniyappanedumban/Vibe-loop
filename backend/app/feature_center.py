@@ -204,7 +204,7 @@ def lifts(k: str, v: Viewer, modules: dict, own_off) -> bool:
 
 def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None, own_off=None, legacy=None) -> dict:
     """Called by resolve() before the registry's holds and dependencies. A copy: cfg may come from the cache.
-    own_off: features this person's own layer (user:<id>) turned off; an allow never turns those on.
+    own_off: features (and addons.<side>.<name>) this person's own layer (user:<id>) turned off; an allow never turns those on.
     legacy: the old featureUserToggle store (with_legacy)."""
     f = cfg["features"]; v = Viewer(db, u, f, (cfg.get("resolvedFor") or {}).get("zone"), client)
     rules = with_legacy(readable(stored), legacy); keys = set(rules)
@@ -270,12 +270,16 @@ def _own_switches(db: Session, u: M.User | None, client: dict | None = None) -> 
 def check(db: Session, u: M.User, key: str, mode: str | None = None) -> dict:
     client = {"mode": mode} if mode else None; on, cfg = _own_switches(db, u, client); rule = rules_of(db).get(key, {})
     if u.suspended or (u.settings or {}).get("deletedAt"): code = "legal"
-    elif not on.get(key): code = "switch_off"
+    elif not on.get(key):      # AD7: off for everybody, but an allow grant may turn it on for this person (lifts)
+        from .config_resolver import own_off, user_layer
+        v = Viewer(db, u, on, cfg["resolvedFor"].get("zone"), client); up = lifts(key, v, cfg.get("modules") or {}, own_off(user_layer(db, u.id)))
+        code = "switch_off" if not up else why(key, rule, v, mode) or "granted"
+        if code == "granted" and not may(db, u, key, mode): code = "switch_off"      # a hold, an emergency stop, a closed section or a parent closed it again
     else: code = why(key, rule, Viewer(db, u, on, cfg["resolvedFor"].get("zone"), client)) or "ok"
     if code == "ok" and not key.startswith("addons."):      # a feature it depends on may be closed
         from .config_resolver import resolve
         if resolve(db, u, client=client)["features"].get(key) is not True: code = "switch_off"
-    return {"id": key, "mode": mode, "allowed": code == "ok", "why": code}
+    return {"id": key, "mode": mode, "allowed": code in ("ok", "granted"), "why": code, **({"lift": "allow_grant"} if code == "granted" else {})}
 
 
 def _need(db: Session, u: M.User) -> None:
