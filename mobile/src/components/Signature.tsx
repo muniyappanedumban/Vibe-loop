@@ -11,13 +11,15 @@ import { C, S, T, R } from '../theme/tokens';
 import { Icon } from './Icon';
 import { Avatar } from './UI';
 import { call, online } from '../lib/api';
-import { useFeature } from '../lib/config';
+import { useFeature, useConfig } from '../lib/config';
+import { vibeEchoOn } from '../lib/vibeModules';
 import { uploadMedia } from '../lib/uploads';
 import { useVoiceRecorder, VoicePlayer } from '../chat/VoiceNote';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { ago } from '../lib/util';
 import { absUrl } from '../chat/media';
 import { clipSource } from '../lib/showUrl';
+import { useNavigation } from '@react-navigation/native';
 
 // ---------- Streamdial ----------
 const STEPS = [0, 0.25, 0.5, 0.75, 1];
@@ -80,6 +82,7 @@ export function MoodAvatar({ userId, name, hue, size = 36, uri }: { userId?: str
 // ---------- Echo ----------
 export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor: boolean; show: (m: string, k?: 'ok' | 'err') => void }) {
   const on = useFeature('echoes'); const [items, setItems] = useState<any[]>([]); const [busy, setBusy] = useState(false);
+  const chains = useConfig(s => vibeEchoOn(s.cfg.features)); const nav = useNavigation<any>();   // R167-09 (OFF): open an Echo's chain
   const load = () => call<any[]>('GET', `/posts/${postId}/echoes`).then(setItems).catch(() => {});
   useEffect(() => { if (on && online()) load(); }, [postId, on]);
   const rec = useVoiceRecorder(async f => {
@@ -102,6 +105,7 @@ export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor
         <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <MoodAvatar userId={e.user?.id} name={e.user?.name ?? '?'} hue={e.user?.hue} size={30} uri={e.user?.avatar} />
           <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }} numberOfLines={1}>{e.user?.handle} <Text style={T.small}>{ago(e.at)}</Text></Text><VoicePlayer uri={absUrl(e.url)} me={false} durationSec={e.durationSec} /></View>
+          {chains ? <Pressable accessibilityRole="button" onPress={() => nav.navigate('EchoChain', { id: e.id })} hitSlop={14} accessibilityLabel={$t("app.components.Signature.echo_chain", "Replies to this Echo")}><Icon name="chevron" size={16} color={C.inkSoft} /></Pressable> : null}
           {e.mine || isAuthor ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `/echoes/${e.id}`).then(load).catch(err => show(err.message, 'err'))} hitSlop={14} accessibilityLabel={$t("app.components.Signature.delete_echo", "Delete Echo")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable> : null}
         </View>))}
     </View>
