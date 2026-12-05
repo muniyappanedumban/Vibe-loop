@@ -184,3 +184,53 @@ def get_inventory(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .ads_auction import PLACEMENTS
     return {p: {"pool": place_pool(db, p), **({"proposed": (db.get(M.KV, (INV, p)).value or {}).get("proposed")} if db.get(M.KV, (INV, p)) else {})}
             for p in PLACEMENTS if not p.startswith("hush_")}
+
+
+# ---------------- R170 (d) ControlTower: one admin overview over the existing data (no new store) ----------------
+CT = perm("adreview")      # campaign reviewers and the advertising staff read it; changes stay on each module's own route
+
+
+@router.get("/admin/controltower")
+def controltower(a: M.User = Depends(CT), db: Session = Depends(get_db)):
+    """The 14 ControlTower modules of R170 as one read: where each lives and its state today. Nothing here changes anything.
+    House and external are always counted apart (house is never revenue)."""
+    from sqlalchemy import func
+    from .ads_auction import PLACEMENTS
+    from .reach_stop import stopped
+    from .routes_advertisers import policy
+    from . import ad_zone_rules as ZR
+    marks = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.not_like("\\_%", escape="\\"))) if isinstance(r.value, dict)}
+    house = set(marks)
+    C = A.Campaign; by = {}
+    def tally(pool: str, where) -> None:      # grouped in the database: a few rows however many campaigns there are
+        x = by.setdefault(pool, {"campaigns": 0, "byStatus": {}, "impressions": 0, "clicks": 0, **({} if pool == "house" else {"spent": 0})})
+        for st, n, imp, clk, spent in db.execute(select(C.status, func.count(), func.coalesce(func.sum(C.impressions), 0), func.coalesce(func.sum(C.clicks), 0),
+                                                        func.coalesce(func.sum(C.spent), 0)).where(where).group_by(C.status)):
+            x["campaigns"] += n; x["byStatus"][st] = n; x["impressions"] += int(imp); x["clicks"] += int(clk)
+            if pool != "house": x["spent"] += int(spent)      # house delivery is never money
+    tally("house", C.id.in_(list(house)) if house else C.id.is_(None))
+    tally("external", C.id.not_in(list(house)) if house else C.id.is_not(None))
+    products = {}
+    for cid, v in marks.items():
+        p = products.setdefault(v.get("productId") or "?", {"houseCampaigns": 0}); p["houseCampaigns"] += 1
+    review = db.scalar(select(func.count()).select_from(A.Campaign).where(A.Campaign.status == "pending")) or 0
+    recent = [{"at": x.at, "actor": x.actor, "action": x.action, "detail": (x.detail or "")[:160]} for x in db.scalars(
+        select(M.Audit).where(M.Audit.action.like("adpools.%") | M.Audit.action.like("adzones.%") | M.Audit.action.like("campaign.%") | M.Audit.action.like("ads.%"))
+        .order_by(M.Audit.id.desc()).limit(30))]
+    pol = policy(db)
+    return {
+        "switches": {"adPools": on(db), "adZones": ZR.on(db), "globalStop": stopped(db)},
+        "ProductRegistry": {"where": "tab vibeloop4: /admin/app-family", "products": products},
+        "HouseCampaigns": by.get("house", {"campaigns": 0}), "ExternalCampaigns": by.get("external", {"campaigns": 0}),
+        "ZoneControl": {"zones": [{"id": i, "name": z.get("name"), "on": bool(z.get("on"))} for i, z in sorted(ZR.zones(db).items())]},
+        "InventoryControl": {p: place_pool(db, p) for p in PLACEMENTS if not p.startswith("hush_")},
+        "InstallTrack": {"where": "tab vibeloop4: installtrack.report"},
+        "FreeAccessControl": {"houseIsFree": True, "zonesFree": [i for i, z in ZR.zones(db).items() if z.get("mode") == "free"]},
+        "PaidAccessControl": {"cpmRate": pol.get("cpmRate"), "minBudget": pol.get("minBudget"), "priceSource": "price book" if pol.get("usePriceBook") else "ads policy"},
+        "BudgetControl": {"maxPerUserDay": pol.get("maxPerUserDay"), "zoneDailyCaps": {i: z.get("dailyImpressions") for i, z in ZR.zones(db).items() if z.get("dailyImpressions")}},
+        "CampaignReview": {"waiting": review, "where": "/admin/campaigns (review)"},
+        "RevenueControl": {"externalSpent": by.get("external", {}).get("spent", 0), "where": "price book (/admin/price-book), invoices"},
+        "PerformanceDesk": {"house": {k: by.get("house", {}).get(k, 0) for k in ("impressions", "clicks")}, "external": {k: by.get("external", {}).get(k, 0) for k in ("impressions", "clicks")}},
+        "AccessGovernance": {"where": "bg vibeloop5: roles and precedence (R170_ROLES)"},
+        "AuditCenter": {"recent": recent},
+    }
