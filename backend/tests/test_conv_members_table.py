@@ -56,3 +56,15 @@ def test_the_member_list_leaves_out_who_is_suspended(client, riya, admin):
     finally:
         set_features(client, admin, membersTable=False)
         with SessionLocal() as db: db.get(M.User, "u2").suspended = False; db.commit()
+
+
+def test_after_erasure_the_table_says_exactly_what_the_chat_list_says(client):
+    """R164 (vibeloop1): erasure keeps an anonymised users row and leaves the chat's member list as it is (the chat's own record, like any
+    messenger: messages stay and show "Deleted account"). The members table must say exactly the same, no more and no less, so the backfill
+    never puts back or takes away anything erasure decided."""
+    from app.routes_trust import purge_user
+    with SessionLocal() as db:
+        db.add(M.User(id="cm_gone", email="cm_gone@t.example", handle="@cmgone", name="Gone", role="user", password_hash="!x"))
+        db.add(M.Conv(id="cv_er", group=True, members=["usr_riya", "cm_gone"])); db.commit()
+        purge_user(db, db.get(M.User, "cm_gone"), "test"); db.commit()
+        assert rows(db, "cv_er") == set(db.get(M.Conv, "cv_er").members or [])
