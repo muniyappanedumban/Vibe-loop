@@ -10,9 +10,6 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .config_resolver import BASE as _BASE
-from .feature_registry import META as _META
-_BASE["features"].setdefault("priorityCircle", False); _META["priorityCircle"] = ("hush", "vibeloop2", "normal", [])   # R164 L1282: chosen friends reach me through mute (OFF)
 from .security import current_user, audit
 from .v2common import user_json
 
@@ -67,7 +64,7 @@ class MoodIn(BaseModel):
     glow: bool | None = None; city: bool | None = None; seen: bool | None = None; react: Who | None = None; reply: Who | None = None
 class HushPatch(BaseModel):
     mood: MoodIn | None = None
-    typingVisible: bool | None = None; privateReactions: bool | None = None; allowUrgent: Literal["nobody", "friends"] | None = None; photoVisibility: Who | None = None; priorityFrom: list[str] | None = Field(default=None, max_length=10); whoCanCall: Who | None = None; silenceUnknown: bool | None = None; callDataSaver: bool | None = None; hideCallAddress: bool | None = None
+    typingVisible: bool | None = None; privateReactions: bool | None = None; allowUrgent: Literal["nobody", "friends"] | None = None; photoVisibility: Who | None = None; whoCanCall: Who | None = None; silenceUnknown: bool | None = None; callDataSaver: bool | None = None; hideCallAddress: bool | None = None
     notif: NotifIn | None = None; defaultFadeSec: int | None = None; bubbleTheme: str | None = None
     fontSize: Literal["s", "m", "l", "xl"] | None = None; enterToSend: bool | None = None; autoDownload: AutoDlIn | None = None
     chatLock: bool | None = None; blinkUnseen: bool | None = None; quietHours: QuietIn | None = None
@@ -81,11 +78,6 @@ def patch_hush(b: HushPatch, u: M.User = Depends(current_user), db: Session = De
     d = b.model_dump(exclude_unset=True, by_alias=True)
     if "defaultFadeSec" in d and d["defaultFadeSec"] not in FADES: raise HTTPException(400, "defaultFadeSec must be null, 3600, 86400 or 604800")
     if d.get("bubbleTheme") is not None and d["bubbleTheme"] not in BUBBLES: raise HTTPException(400, "Unknown bubble theme")
-    if d.get("priorityFrom"):      # R164 Priority Circle (OFF); emptying it always works
-        from .realtime import feature
-        if not feature(db, u, "priorityCircle"): raise HTTPException(403, "Not enabled")
-        from .v2common import friends_of
-        mine = set(friends_of(db, u.id)); d["priorityFrom"] = [i for i in dict.fromkeys(d["priorityFrom"]) if i in mine]
     if d.get("blockScreenshots"):
         from .screen_protect import offered
         if not offered(db, u, "hush"): raise HTTPException(403, "Screenshot protection isn't offered right now")

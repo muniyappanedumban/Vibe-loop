@@ -90,7 +90,7 @@ SETTINGS = {
     "travel": D({"off": L(S)}),   # R154: places and travel switches the person turned off
     "hush": D({"mood": D({"post": B, "audience": E("friends", "close", "public", "selected"), "hours": I(0, 72), "glow": B, "city": B, "seen": B, "react": WHO, "reply": WHO},
                          closed={"audience": "close", "glow": False, "city": False, "seen": False, "react": "nobody", "reply": "nobody"}),
-               "photoVisibility": WHO, "priorityFrom": IDS, "whoCanCall": WHO, "silenceUnknown": B, "typingVisible": B, "privateReactions": B, "allowUrgent": E("nobody", "friends"), "callDataSaver": B, "hideCallAddress": B, "notif": F("messages", "groups", "calls", "moods", "previews", "senders", closed={"previews": False, "senders": False}), "defaultFadeSec": I(0, 10**9),
+               "photoVisibility": WHO, "whoCanCall": WHO, "silenceUnknown": B, "typingVisible": B, "privateReactions": B, "allowUrgent": E("nobody", "friends"), "callDataSaver": B, "hideCallAddress": B, "notif": F("messages", "groups", "calls", "moods", "previews", "senders", closed={"previews": False, "senders": False}), "defaultFadeSec": I(0, 10**9),
                "bubbleTheme": S, "fontSize": S, "enterToSend": B, "blinkUnseen": B, "autoDownload": F("wifi", "cellular"), "chatLock": B, "blockScreenshots": B},
               closed={"photoVisibility": "friends", "whoCanCall": "friends", "typingVisible": False, "blinkUnseen": True, "privateReactions": True, "allowUrgent": "nobody", "hideCallAddress": True}),
     "quietHours": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": TZ, "weekend": D({"on": B, "from": HOUR, "to": HOUR}), "days": D(every=D({"off": B, "from": HOUR, "to": HOUR}))}),

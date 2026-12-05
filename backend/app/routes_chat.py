@@ -14,6 +14,9 @@ from .chat_due import MAX_WAITING, hold, not_sent, shown_at, shown_send_at, wait
 from .v2common import user_json, are_friends, blocked_between, can_message, chat_notice, prof, DAY
 
 router = APIRouter()
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_BASE["features"].setdefault("priorityCircle", False); _META["priorityCircle"] = ("hush", "vibeloop2", "normal", [])   # R164 L1282 (OFF)
 FOLDERS = ("friends", "family", "work", "groups")
 FADES = (None, 3600, 86400, 604800)
 
@@ -466,10 +469,11 @@ def notice_words(text: str | None) -> str:
     return "Sent a sticker" if STICKER_RE.fullmatch(t) else "Sent a card" if CARD_RE.fullmatch(t) else (text or "New message")[:80]
 
 def priority(db: Session, to: str, frm: str) -> bool:
-    """R164 L1282 Priority Circle (features.priorityCircle, OFF): the few friends whose messages reach me through a muted chat. Still friends and not blocked, asked now."""
+    """R164 L1282 Priority Circle (features.priorityCircle, OFF): my priority contacts (notifRules.priority) also reach me through a muted chat. Still friends and not blocked, asked now."""
     from .realtime import feature
     t = db.get(M.User, to)
-    if not t or frm not in ((((t.settings or {}).get("hush") or {}).get("priorityFrom")) or []) or not feature(db, t, "priorityCircle"): return False
+    from .notif_rules import rules      # ONE list of priority people (CAT10K M024 notifRules.priority, which already breaks through quiet hours); no second one
+    if not t or frm not in (rules(t).get("priority") or []) or not feature(db, t, "priorityCircle"): return False
     return are_friends(db, to, frm)
 
 def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = False):
