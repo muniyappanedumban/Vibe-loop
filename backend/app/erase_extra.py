@@ -267,7 +267,8 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
     steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))
-    steps.append(("hood events", lambda: __import__("app.hood_plus", fromlist=["erase"]).erase(db, uid)))   # events they made go with EVERYONE's answers to them
+    steps.append(("hood events", lambda: __import__("app.hood_plus", fromlist=["erase"]).erase(db, uid)))
+    steps.append(("hood polls", lambda: __import__("app.town_polls", fromlist=["erase"]).erase(db, uid)))   # L1330: their polls go; their votes leave others' polls   # events they made go with EVERYONE's answers to them
     steps.append(("user themes", lambda: __import__("app.user_themes", fromlist=["erase"]).erase(db, uid)))      # APPEAR-3: personal colours + published themes
     steps.append(("business followers", lambda: __import__("app.business_page", fromlist=["forget"]).forget(db, uid)))
     for ns, f in BY_OWNER.items():

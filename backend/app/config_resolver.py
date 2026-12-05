@@ -105,6 +105,7 @@ BASE["features"].setdefault("mentionJump", False)  # R72 (tab vibeloop6): a butt
 BASE["features"].setdefault("chatMultiSend", False)  # L1203/L1204/L1208: several files of mixed types in one Hush send (POST /conv/{cid}/messages/batch), "Original quality" photos; up to limits.chatMultiSendMax
 BASE["features"].setdefault("multiIdentity", False)  # L1179: one account, personal and creator Glow profile presentations (/me/identity); creator needs a professional account mode; limits.creatorLinksMax
 BASE["features"].setdefault("townBoard", False)  # L1025/L1329 Tribe Board: pinned announcements, edit, optional members' comments (/towns/{tid}/board/posts); limits.townBoardPosts
+BASE["features"].setdefault("townPolls", False)  # L1330 Tribe Polls: polls inside a Hood, one vote per member, close time (/towns/{tid}/polls)
 BASE["features"].setdefault("snapScore", False)  # R164 (tab vibeloop6): Zaps sent and received; adults only; hidden unless the person picks who sees it
 BASE["features"].setdefault("friendMap", False)  # R164 (tab vibeloop6): Orbit's people around me by direction and distance; my position stays on the phone
 BASE["features"].setdefault("stitch", False)  # R164 (tab vibeloop6): the first seconds of someone's video, then yours; only where they allow duets
