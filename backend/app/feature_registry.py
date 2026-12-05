@@ -133,6 +133,7 @@ META.update({"adPools": ("reach", "vibeloop3", "normal", ["adsManager"])})   # R
 META.update({"adZones": ("reach", "vibeloop3", "normal", ["adsManager"])})   # R170 (c), OFF
 META.update({"adGroups": ("reach", "vibeloop3", "normal", ["adsManager"])})   # L1549, OFF
 META.update({"bizWebhooks": ("reach", "vibeloop3", "normal", ["adsManager"])})   # L277, OFF
+META.update({"adCoupons": ("reach", "vibeloop3", "normal", ["adsManager"])})   # L1485 promo codes for ad credit, OFF
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.appeals", "adworks.teamRoles")})
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager", "adNumbersFloor"]) for k in ("adworks.audienceReport", "adworks.abTests")})      # exact reach can give away a small group (vibeloop8)
 META["adworks.testEvents"] = ("glow", "vibeloop3", "normal", ["adsManager", "adworks.measure"])     # owner's screen 13

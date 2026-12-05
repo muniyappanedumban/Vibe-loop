@@ -2232,6 +2232,12 @@
   "category": "core",
   "place": "Admin"
  },
+ "adCoupons": {
+  "name": "Ad promo codes",
+  "purpose": "Codes that give a business ad credit, approved by two people",
+  "category": "core",
+  "place": "Ads"
+ },
  "bizWebhooks": {
   "name": "Business webhooks",
   "purpose": "Signed messages to a business's own server when a lead arrives",
