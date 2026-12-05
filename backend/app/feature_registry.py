@@ -264,7 +264,8 @@ META["meetingPages"] = ("glow", "vibeloop8", "normal", [])   # OFF
 META["filterCatalog"] = ("glow", "vibeloop6", "normal", [])   # filter_catalog.py, OFF
 META.update({"mojiFavs": ("hush", "vibeloop4", "normal", [])})   # E/079, OFF
 META.update({"emojiKeyboard": ("core", "vibeloop3", "normal", [])})   # owner 4 Dec, OFF
-META.update({"landingHelpAsk": ("core", "vibeloop3", "normal", [])})   # owner 4 Dec, OFF
+META.update({"landingHelpAsk": ("core", "vibeloop3", "normal", [])})
+META.update({k: ("core", "vibeloop5", "normal", []) for k in ("landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps")})   # landing parts, released: ON   # owner 4 Dec, OFF
 META.update({"mineSearch": ("glow", "vibeloop4", "normal", [])})   # E/085, OFF
 META.update({"myPlans": ("core", "vibeloop4", "normal", [])})   # notes & plans, OFF
 META.update({"viewOnceMark": ("hush", "vibeloop4", "normal", ["snaps"])})   # the viewer's name across view-once media, OFF

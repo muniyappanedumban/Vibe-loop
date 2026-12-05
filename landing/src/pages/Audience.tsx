@@ -1,4 +1,5 @@
 import { Icon } from '../components/Icon';
+import { On } from '../lib/siteLook';
 import { config } from '../config';
 import { Link } from 'react-router-dom';
 import { CtaBand, CtaLink, Crumbs, Faq, ShotGallery, Visual } from '../components/ui';
@@ -65,6 +66,7 @@ export function Creators() {
           <p className="muted">You own what you make. Your test audiences are yours to choose. And we will never sell you a promise of reach, Fans or income — how a post does depends on your audience, not on a guarantee from us.</p>
         </div>
       </section>
+      <On part="faq">
       <section className="section" aria-labelledby="cfaq">
         <div className="container container--narrow">
           <H2 id="cfaq">Creator questions</H2>
@@ -75,6 +77,7 @@ export function Creators() {
           ]} />
         </div>
       </section>
+      </On>
       <CtaBand title="Start making on VibeLoop." body="Create your account, then open Looplab." primary={{ to: '/signup?role=creator', label: 'Join as a creator', id: 'creators_cta' }} secondary={{ to: '/contact?topic=creators', label: 'Talk to us', id: 'creators_contact' }} />
     </>
   );

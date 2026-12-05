@@ -1,15 +1,20 @@
 // C/79: the banner, extra links, footer note and search details staff set for this website (admin "Websites", GET /web-properties → look).
 // Nothing set, no API or it fails: the site stays exactly as built. Staff can only add: the menu, the legal links and the credit stay.
+import type React from 'react';
 import { useEffect, useState } from 'react';
 import { config } from '../config';
 
 /** R160: pages staff may hide (admin Websites). Legal, safety, help, contact and sign-in pages always stay. */
 export const HIDEABLE = ['features', 'products', 'creators', 'business', 'advertisers', 'about'];
 /** Is this page hidden by staff? While the answer hasn't come, nothing is hidden. */
-export const pageHidden = (look: SiteLook | null, page: string) => !!look?.hidePages.includes(page);
+export const pageHidden = (look: SiteLook | null, page: string) => !!look?.hidePages.includes(page) || (SECTION_PAGES.includes(page) && sectionOff(look, page));
+/** Admin Switch Desk (features.landing*, released, ON): parts of this website the admin switched off. While the answer hasn't come, all show. */
+export const SECTIONS = ['contact', 'login', 'signup', 'tour', 'faq', 'otherApps'];
+const SECTION_PAGES = ['contact', 'login', 'signup'];
+export const sectionOff = (look: SiteLook | null, part: string) => !!look?.off.includes(part);
 export type LookLink = { text: string; link: string };
 export type FeatureText = { tagline: string; summary: string };
-export type SiteLook = { texts?: Record<string, string>; features?: Record<string, FeatureText>; hideFeatures?: string[]; banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages: string[] };
+export type SiteLook = { texts?: Record<string, string>; features?: Record<string, FeatureText>; hideFeatures?: string[]; banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages: string[]; off: string[] };
 
 const words = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 /** A page of this website or an https address; anything else is no link at all. The server checks this too. */
@@ -18,15 +23,17 @@ const links = (v: unknown, max: number): LookLink[] => (Array.isArray(v) ? v : [
 
 /** The look of one website in the server's answer, or null. `now`: a banner whose time is over is gone, also on a page that was left open. */
 export function readLook(answer: unknown, site: string, now: number): SiteLook | null {
-  const l = Array.isArray(answer) ? answer.find(p => p?.key === site)?.look : null;
-  if (!l || typeof l !== 'object') return null;
+  const p = Array.isArray(answer) ? answer.find(x => x?.key === site) : null;
+  const off = (Array.isArray(p?.off) ? p.off : []).filter((x: unknown): x is string => typeof x === 'string' && SECTIONS.includes(x));
+  const l = p?.look && typeof p.look === 'object' ? p.look : off.length ? {} : null;
+  if (!l) return null;
   const text = words(l.banner?.text, 160); const until = l.banner?.until;
   return { banner: text && !(typeof until === 'number' && until > 0 && until <= now) ? { text, link: safeLink(l.banner?.link) } : null, header: links(l.header, 4), footer: links(l.footer, 8),
     note: words(l.note, 200), title: words(l.title, 70), description: words(l.description, 300), hideFromSearch: l.hideFromSearch === true,
     hidePages: (Array.isArray(l.hidePages) ? l.hidePages : []).filter((x: unknown): x is string => typeof x === 'string' && HIDEABLE.includes(x)),
     ...(l.texts && typeof l.texts === 'object' ? { texts: Object.fromEntries(Object.entries(l.texts).map(([k, v]) => [k, words(v, 600)]).filter(([, v]) => v)) } : {}),      // B30: only when staff set some
     ...(l.features && typeof l.features === 'object' ? { features: Object.fromEntries(Object.entries(l.features).map(([k, v]) => [k, { tagline: words((v as FeatureText)?.tagline, 140), summary: words((v as FeatureText)?.summary, 600) }])) } : {}),
-    ...(Array.isArray(l.hideFeatures) ? { hideFeatures: l.hideFeatures.filter((x: unknown): x is string => typeof x === 'string') } : {}) };
+    ...(Array.isArray(l.hideFeatures) ? { hideFeatures: l.hideFeatures.filter((x: unknown): x is string => typeof x === 'string') } : {}), off };
 }
 
 let pending: Promise<SiteLook | null> | null = null;
@@ -48,3 +55,6 @@ export const withText = <T extends { slug: string; tagline: string; summary: str
 };
 export const shownFeatures = <T extends { slug: string; tagline: string; summary: string }>(look: SiteLook | null, fs: readonly T[]): T[] =>
   fs.filter(f => !look?.hideFeatures?.includes(f.slug)).map(f => withText(look, f));
+
+/** A part of a page the admin can switch off (SECTIONS): shown while the answer is on its way, and whenever it isn't switched off. */
+export function On({ part, children }: { part: string; children: React.ReactElement }) { return sectionOff(useSiteLook(), part) ? null : children; }

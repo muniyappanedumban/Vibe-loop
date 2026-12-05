@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
-import { pageHidden, useSiteLook, type SiteLook } from '../lib/siteLook';
+import { pageHidden, sectionOff, useSiteLook, type SiteLook } from '../lib/siteLook';
 /** R160: a link to a page staff have hidden is left out (the first part of its address names the page). */
 const shows = (look: SiteLook | null) => (to: string) => !pageHidden(look, to.split(/[/#]/)[1] ?? '');
 
@@ -101,8 +101,8 @@ function MobileMenu({ look, onClose, returnFocusTo }: { look: SiteLook | null; o
           <ul className="mobile-menu__sub">{MENU_EXTRA.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>
         <div className="mobile-menu__actions">
-          <CtaLink to="/signup" id="menu_get_started" variant="prism" className="btn--block">Join the loop</CtaLink>
-          <CtaLink to="/login" id="menu_login" variant="secondary" className="btn--block">Log in</CtaLink>
+          {shows(look)('/signup') && <CtaLink to="/signup" id="menu_get_started" variant="prism" className="btn--block">Join the loop</CtaLink>}
+          {shows(look)('/login') && <CtaLink to="/login" id="menu_login" variant="secondary" className="btn--block">Log in</CtaLink>}
         </div>
       </div>
     </div>
@@ -135,8 +135,8 @@ function Header({ look }: { look: SiteLook | null }) {
         </nav>
         <div className="header-actions">
           <ThemeToggle />
-          <CtaLink to="/login" id="header_login" variant="secondary" size="sm">Log in</CtaLink>
-          <CtaLink to="/signup" id="header_get_started" variant="prism" size="sm">Join the loop</CtaLink>
+          {shows(look)('/login') && <CtaLink to="/login" id="header_login" variant="secondary" size="sm">Log in</CtaLink>}
+          {shows(look)('/signup') && <CtaLink to="/signup" id="header_get_started" variant="prism" size="sm">Join the loop</CtaLink>}
         </div>
         <button ref={toggleRef} type="button" className="icon-btn menu-toggle" aria-expanded={open} aria-controls="mobile-menu" aria-label="Open menu" onClick={() => setOpen(true)}>
           <Icon name="menu" size={24} />
@@ -164,7 +164,7 @@ function Footer({ look }: { look: SiteLook | null }) {
             <Brand compact />
             <p>VibeLoop is crafted in Dharmapuri, Tamil Nadu. Share in Glow, talk privately in Hush, and find your people in Hoods.</p>
           </div>
-          {FOOT.map(col => ({ ...col, links: col.links.filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
+          {FOOT.filter(col => !(col.h === 'Our other apps' && sectionOff(look, 'otherApps'))).map(col => ({ ...col, links: col.links.filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
             <nav key={col.h} aria-label={col.h}>
               <h2>{col.h}</h2>
               <ul>{col.links.map(([to, label]) => <li key={to}><Link to={to}>{label}</Link></li>)}</ul>

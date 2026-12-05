@@ -78,6 +78,7 @@ function sameOrigin(req, cfg) {
 
 async function handleContact(req, res, cfg) {
   if (req.method !== 'POST') return json(res, 405, { detail: 'Method not allowed' }, { Allow: 'POST' });
+  if (await sectionOff(cfg, 'contact')) return json(res, 404, { detail: 'Not found' });
   if (!sameOrigin(req, cfg)) return json(res, 403, { detail: 'Forbidden' });
   if (!String(req.headers['content-type'] || '').includes('application/json')) return json(res, 415, { detail: 'Send JSON' });
   if (rateLimited(clientIp(req, cfg))) return json(res, 429, { detail: 'Too many messages. Please try again in a few minutes.' }, { 'Retry-After': '600' });
@@ -102,11 +103,13 @@ async function handleContact(req, res, cfg) {
   return json(res, 201, { ok: true, id: record.id });
 }
 
-function proxyApi(req, res, cfg) {
+async function proxyApi(req, res, cfg) {
   if (!cfg.apiOrigin) return json(res, 503, { detail: 'VibeLoop accounts are not connected on this site.' });
   const path = req.url.replace(/^\/api\/vibeloop/, '') || '/';
   const bare = path.split('?')[0];
   if (!/^\/auth\/(login|signup|logout|mfa\/verify)$/.test(bare) && !(req.method === 'GET' && /^\/(public\/(legal|help\/ask(\/status)?)|web-properties)$/.test(bare))) return json(res, 404, { detail: 'Not found' });   // R111a: the registered business name; the help box (landingHelpAsk); /web-properties: staff's banner, links and search settings for this site (GET only)
+  const part = { '/auth/login': 'login', '/auth/mfa/verify': 'login', '/auth/signup': 'signup' }[bare];
+  if (part && await sectionOff(cfg, part)) { req.resume(); return json(res, 404, { detail: 'Not found' }); }
   const target = new URL(path, cfg.apiOrigin);
   const headers = { 'content-type': req.headers['content-type'] || 'application/json', accept: 'application/json', 'x-forwarded-for': clientIp(req, cfg) };
   if (req.headers.authorization) headers.authorization = req.headers.authorization;
@@ -141,18 +144,28 @@ export async function csp(cfg) {
 // R160: pages staff hid in admin Websites (site_look hidePages, landing only). The built files still exist, so the server answers 404 for them and leaves
 // them out of sitemap.xml, as the app does: search engines drop them. Asked from the API at most once a minute; no API, or it fails: the last answer stays.
 export const HIDEABLE = ['features', 'products', 'creators', 'business', 'advertisers', 'about'];
-let hidden = { at: 0, pages: [] };
+// Admin Switch Desk (features.landingContact/Login/Signup/Tour/Faq/OtherApps, released, ON): parts the admin switched off. Contact, login and signup
+// are pages too: hidden like the pages above, and their form posts are refused here (the API's own sign-in and sign-up rules still apply to the app).
+export const SECTIONS = ['contact', 'login', 'signup', 'tour', 'faq', 'otherApps'];
+const SECTION_PAGES = ['contact', 'login', 'signup'];
+let hidden = { at: 0, pages: [], off: [] };
+/** Is this part switched off? Asks with hiddenPages (at most once a minute; no answer: the last one stays). */
+export async function sectionOff(cfg, part, now = Date.now()) { await hiddenPages(cfg, now); return hidden.off.includes(part); }
 export async function hiddenPages(cfg, now = Date.now()) {
   if (!cfg.apiOrigin || now - hidden.at < 60_000) return hidden.pages;
   hidden.at = now;
   try {
     const r = await fetch(`${cfg.apiOrigin}/web-properties`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(3000) });
     const j = r.ok ? await r.json() : null; const l = Array.isArray(j) ? j.find(x => x?.key === 'landing')?.look : null;
-    if (r.ok) hidden.pages = (Array.isArray(l?.hidePages) ? l.hidePages : []).filter(x => typeof x === 'string' && HIDEABLE.includes(x));
+    const p = Array.isArray(j) ? j.find(x => x?.key === 'landing') : null;
+    if (r.ok) {
+      hidden.off = (Array.isArray(p?.off) ? p.off : []).filter(x => typeof x === 'string' && SECTIONS.includes(x));
+      hidden.pages = [...(Array.isArray(l?.hidePages) ? l.hidePages : []).filter(x => typeof x === 'string' && HIDEABLE.includes(x)), ...hidden.off.filter(x => SECTION_PAGES.includes(x))];
+    }
   } catch { /* the last answer stays */ }
   return hidden.pages;
 }
-export const _resetHidden = () => { hidden = { at: 0, pages: [] }; };
+export const _resetHidden = () => { hidden = { at: 0, pages: [], off: [] }; };
 /** The page a path belongs to ("/features/hush" → "features"). */
 const pageOf = rel => rel.replace(/^[/\\]+/, '').split(/[/\\]/)[0];
 /** sitemap.xml without the hidden pages' entries. */
@@ -238,7 +251,7 @@ export function createApp(cfg = config()) {
       const path = (req.url || '/').split('?')[0];
       if (path === '/healthz') return json(res, 200, { ok: true });
       if (path === '/api/contact') return await handleContact(req, res, cfg);
-      if (path.startsWith('/api/vibeloop/')) return proxyApi(req, res, cfg);
+      if (path.startsWith('/api/vibeloop/')) return await proxyApi(req, res, cfg);
       if (path.startsWith('/api/')) return json(res, 404, { detail: 'Not found' });
       return await serveStatic(req, res, cfg);
     } catch (e) {
