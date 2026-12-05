@@ -47,16 +47,17 @@ def help_reply(db: Session, text: str, titles: list[str], lang: str = "en") -> s
     if not c: return None
     client = _client(c["apiKey"])
     if client is None: return None
-    import anthropic
+    try:
+        import anthropic
+        failed = (anthropic.APIStatusError, anthropic.APIConnectionError)
+    except ModuleNotFoundError: failed = ()      # only a stand-in client (tests) gets here without the SDK
     ctx = "Help articles: " + "; ".join(t[:120] for t in titles[:5]) if titles else "No matching help article was found."
     try:
         r = client.messages.create(model=c["model"], max_tokens=1024, output_config={"effort": "low"},
                                    system=[{"type": "text", "text": HELP_SYSTEM, "cache_control": {"type": "ephemeral"}}],
                                    messages=[{"role": "user", "content": f"{ctx}\nApp language: {lang}\nQuestion: {scrub(text)[:1000]}"}])
-    except anthropic.APIStatusError as e:
-        log.warning("claude help: status %s", e.status_code); return None
-    except anthropic.APIConnectionError:
-        log.warning("claude help: connection"); return None
+    except failed as e:      # status errors (bad key, rate limit after the SDK's retry, server) and connection errors: no answer
+        log.warning("claude help: %s %s", type(e).__name__, getattr(e, "status_code", "")); return None
     if r.stop_reason == "refusal": return None
     out = "".join(b.text for b in r.content if b.type == "text").strip()
     return out[:1200] or None
