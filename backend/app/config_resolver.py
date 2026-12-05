@@ -420,8 +420,11 @@ USER_NS = "config_user"   # a person's layer: its own namespace, read by key; sa
 
 
 def own_off(ul) -> set:
-    """What a person's own layer turned off (an allow grant never turns those on)."""
-    return {k for k, v in (ul.get("features") or {}).items() if v is False} if isinstance(ul, dict) and isinstance(ul.get("features"), dict) else set()
+    """What a person's own layer turned off: feature keys and addons.<side>.<name> (an allow grant never turns those on)."""
+    if not isinstance(ul, dict): return set()
+    f, a = ul.get("features"), ul.get("addons")
+    return ({k for k, v in f.items() if v is False} if isinstance(f, dict) else set()) | \
+        ({f"addons.{s}.{n}" for s, x in a.items() if isinstance(x, dict) for n, v in x.items() if v is False} if isinstance(a, dict) else set())
 
 def user_layer(db: Session, uid: str) -> dict | None:
     r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None

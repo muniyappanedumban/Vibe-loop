@@ -123,3 +123,50 @@ def test_check_still_reports_legal_and_deny(client, admin, riya, v2):
     kv("featureRules", {"version": 2, "rules": {}}); grant(client, admin, model="denied")
     w = why(client, admin); assert w["allowed"] is False and w["why"] in ("denied", "switch_off")
 
+
+# ---- AD8: add-ons and per-section keys
+P = "worthit"      # PAIRED: OFF, with glow.worthit and hush.worthit
+
+def grant_of(c, admin, feature, mode="both", model="free"):
+    r = c.post("/admin/access/grants", headers=admin, json={"subject": "user", "subjectId": "usr_riya", "feature": feature, "mode": mode, "model": model, "reason": "beta for a few"})
+    assert r.status_code == 200, r.text
+
+def feats(c, h): return c.get("/app-config", headers=h).json()["features"]
+
+@pytest.mark.parametrize("mode,glow,hush", [("glow", True, False), ("hush", False, True), ("both", True, True)])
+def test_a_paired_key_is_lifted_section_by_section(client, admin, riya, v2, mode, glow, hush):
+    assert BASE["features"][P] is False and feats(client, riya)[P] is False
+    grant_of(client, admin, P, mode); f = feats(client, riya)
+    assert f[P] is True and (f.get(f"glow.{P}") is True) is glow and (f.get(f"hush.{P}") is True) is hush
+    assert why(client, admin, "glow", P)["allowed"] is glow and why(client, admin, "hush", P)["allowed"] is hush
+
+def test_a_closed_section_stays_closed(client, admin, riya, v2, monkeypatch):
+    monkeypatch.setitem(BASE["features"], f"glow.{P}", False)
+    from app.cache import cache; cache.clear()
+    grant_of(client, admin, P, "both"); f = feats(client, riya)
+    assert f.get(f"glow.{P}") is False and f.get(f"hush.{P}") is True
+
+def test_a_paired_key_on_hold_is_not_lifted(client, admin, riya, v2):
+    grant_of(client, admin, P); kv("featureHolds", {P: {"kind": "safety", "reason": "checking"}})
+    assert feats(client, riya)[P] is False
+
+def test_an_add_on_is_lifted_by_its_setting_id(client, admin, riya, v2, monkeypatch):
+    monkeypatch.setitem(BASE["addons"]["glow"], "kudos", False)
+    from app.cache import cache; cache.clear()
+    other = login(client, "u1@demo.vibeloop.app")
+    assert client.get("/app-config", headers=riya).json()["addons"]["glow"]["kudos"] is False
+    grant_of(client, admin, "addons.glow.kudos")
+    assert client.get("/app-config", headers=riya).json()["addons"]["glow"]["kudos"] is True
+    assert client.get("/app-config", headers=other).json()["addons"]["glow"]["kudos"] is False
+    assert why(client, admin, None, "addons.glow.kudos")["why"] == "granted"
+
+def test_an_essential_add_on_or_never_lifted_key_is_not_lifted(client, admin, riya, v2, monkeypatch):
+    from app.feature_center import Viewer, lifts
+    from app.feature_registry import NEVER_LIFTED
+    monkeypatch.setattr(Viewer, "on_list", lambda self, k, m: "allow")
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); v = Viewer(db, u, {"access_v2": True}, None, None)
+        assert lifts("addons.hush.safeArrival", v, {}, set()) is False
+        assert all(lifts(k, v, {}, set(), "glow") is False for k in NEVER_LIFTED)
+        assert lifts(P, v, {}, {P}, "glow") is False                               # their own OFF
+        assert lifts(P, v, {}, set(), "glow") is True

@@ -192,15 +192,17 @@ def _audience(a: dict, v: Viewer) -> bool:
     if not {"general", "creators", "businesses"} & set(kinds): return False
     return all(a.get(k) is False for k in v.info["kinds"])      # somebody who is both gets in with either
 
-def lifts(k: str, v: Viewer, modules: dict, own_off) -> bool:
-    """AD6: an "allow" on a person's list (access_v2) turns ON, for them only, a plain registered feature whose own switch is OFF (a beta).
-    Never: an essential or never-lifted key, an add-on or a per-section key, their own OFF (person layer), a closed section. why() still
-    asks legal (minAge), the rule's enabled, status, deny, mode, platform and their own choice; holds, emergency stops, modes, rollouts
-    and parents come after, in feature_registry.apply, and close it again."""
+def lifts(k: str, v: Viewer, modules: dict, own_off, mode: str | None = None) -> bool:
+    """AD6: an "allow" on a person's list (access_v2) turns ON, for them only, a registered feature whose own switch is OFF (a beta).
+    AD8: add-ons too (by their setting id, addons.<side>.<name>), and a per-section (PAIRED) key one section at a time: mode is the
+    section asked for (an allow for glow lifts glow.<key>, for hush hush.<key>, for both both).
+    Never: an essential or never-lifted key, their own OFF (person layer), a closed module. why() still asks legal (minAge), the rule's
+    enabled, status, deny, mode, platform and their own choice; holds, emergency stops, modes, rollouts and parents come after, in
+    feature_registry.apply, and close it again."""
     from . import feature_registry as FR
-    if not v.listed or k not in ids() or k.startswith("addons.") or k in PAIRED or essential(k) or k in FR.NEVER_LIFTED or k in (own_off or ()): return False
-    mod = FR.module_of(k)
-    return v.on_list(k, side(k)) == "allow" and not (mod and mod in modules and modules[mod] is not True)
+    if not v.listed or k not in ids() or essential(k) or k in FR.NEVER_LIFTED or k in (own_off or ()): return False
+    mod = None if k.startswith("addons.") else FR.module_of(k)
+    return v.on_list(k, side(k) or mode) == "allow" and not (mod and mod in modules and modules[mod] is not True)
 
 def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None, own_off=None, legacy=None) -> dict:
     """Called by resolve() before the registry's holds and dependencies. A copy: cfg may come from the cache.
@@ -216,7 +218,14 @@ def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None
         bits = k.split(".")
         box, name = (a[bits[1]], bits[2]) if k.startswith("addons.") and len(bits) == 3 and bits[1] in SIDES else (f, k)
         if box.get(name) is not True:
-            if box is f and lifts(k, v, cfg.get("modules") or {}, own_off) and not why(k, rules.get(k, {}), v): f[k] = True
+            mods, r = cfg.get("modules") or {}, rules.get(k, {})
+            if k in PAIRED:      # AD8: section by section; a section the admin closed (glow.<key> false) stays closed
+                opened = [s for s in SIDES if f.get(f"{s}.{k}") is not False and lifts(k, v, mods, own_off, s) and not why(k, r, v, s)]
+                if opened:
+                    f[k] = True
+                    for s in SIDES:
+                        if s not in opened: f[f"{s}.{k}"] = False
+            elif lifts(k, v, mods, own_off) and not why(k, r, v): box[name] = True
             continue
         if why(k, rules.get(k, {}), v): box[name] = False
         elif k in PAIRED:
@@ -272,8 +281,9 @@ def check(db: Session, u: M.User, key: str, mode: str | None = None) -> dict:
     if u.suspended or (u.settings or {}).get("deletedAt"): code = "legal"
     elif not on.get(key):      # AD7: off for everybody, but an allow grant may turn it on for this person (lifts)
         from .config_resolver import own_off, user_layer
-        v = Viewer(db, u, on, cfg["resolvedFor"].get("zone"), client); up = lifts(key, v, cfg.get("modules") or {}, own_off(user_layer(db, u.id)))
-        code = "switch_off" if not up else why(key, rule, v, mode) or "granted"
+        v = Viewer(db, u, on, cfg["resolvedFor"].get("zone"), client); sides = [mode] if mode else ([None] if key not in PAIRED else list(SIDES))
+        up = [s for s in sides if lifts(key, v, cfg.get("modules") or {}, own_off(user_layer(db, u.id)), s)]
+        code = "switch_off" if not up else next((c for s in up if (c := why(key, rule, v, s))), None) or "granted"
         if code == "granted" and not may(db, u, key, mode): code = "switch_off"      # a hold, an emergency stop, a closed section or a parent closed it again
     else: code = why(key, rule, Viewer(db, u, on, cfg["resolvedFor"].get("zone"), client)) or "ok"
     if code == "ok" and not key.startswith("addons."):      # a feature it depends on may be closed
