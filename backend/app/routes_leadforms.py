@@ -333,6 +333,9 @@ def triage(fid: str, rid: str, b: TriageIn, u: M.User = Depends(current_user), d
     if b.assignee is not None:
         who = db.scalar(select(M.User.id).where((M.User.id == b.assignee) | (M.User.handle == b.assignee))) if b.assignee else None
         if b.assignee and (not who or who not in team(db, f.owner_id)): raise HTTPException(404, "Assign it to yourself or someone in your business team")
+        if who:
+            from .leaving import gone_for
+            if gone_for(None, db.get(M.User, who)): raise HTTPException(404, "Assign it to yourself or someone in your business team")      # leaving, suspended or erased: not given leads
         r.assignee = who
         if who and r.status == "new" and not b.status: r.status = "assigned"
     if b.status: r.status = b.status
