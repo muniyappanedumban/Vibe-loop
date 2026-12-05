@@ -151,7 +151,7 @@ export function Payout({ navigation }: any) {
           {live && loadErr ? <View style={{ alignItems: 'center', marginTop: 6 }}><Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{$t("app.screens.Payouts.couldn_t_load_your_balance", "Couldn't load your balance:")} {loadErr}</Text><Chip label={$t("app.screens.Payouts.retry", "Retry")} onPress={() => setTick(t => t + 1)} /></View>
             : live && !srv ? <Text style={T.small}>{$t("app.screens.Payouts.loading_your_balance", "Loading your balance…")}</Text>
             : <Text style={T.small}>{$t("app.screens.Payouts.available", "Available")} {money(bal)} · minimum {money(minPayout)}{srv?.onHold ? ' · payouts are on hold for your account' : ''}</Text>}
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 14 }}>{[500, 1000].map(v => <Chip key={v} label={money(v)} onPress={() => setAmt(String(v))} />)}<Chip label={$t("app.screens.Payouts.max", "Max")} onPress={() => setAmt(String(Math.floor(bal)))} /></View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>{[500, 1000].map(v => <Chip key={v} label={money(v)} onPress={() => setAmt(String(v))} />)}<Chip label={$t("app.screens.Payouts.max", "Max")} onPress={() => setAmt(String(Math.floor(bal)))} /></View>
         </Card>
         <View style={{ marginTop: S.lg }}><Field label={$t("app.screens.Payouts.custom_amount", "Custom amount")} keyboardType="numeric" value={amt} onChangeText={setAmt} /></View>
         <Card>

@@ -169,14 +169,14 @@ def _seen(db: Session, u: M.User, posts=()) -> tuple:
     return db.info[ck]
 
 
-def tag_rows(db: Session, u: M.User, t: str, n: int, after: tuple[int, str] | None = None, public: bool = False) -> list[tuple[int, M.Post]]:
+def tag_rows(db: Session, u: M.User, t: str, n: int, after: tuple[int, str] | None = None, for_everyone: bool = False) -> list[tuple[int, M.Post]]:
     """[(when, post)] with this tag, newest first; after: the place (when, post id) an earlier page ended. Ask tag_keep() who may see them.
-    public: only public posts and the viewer's own, for an answer that names a row it doesn't show (a cursor)."""
+    for_everyone: only public posts and the viewer's own, for an answer that names a row it doesn't show (a cursor)."""
     from .post_tags import PostTag
     from .leaving import away_sql
     # R104: the tag's rows in post_tags (index tag, at), newest first; every visibility rule stays on the joined post
     q = select(PostTag.at, M.Post).join(PostTag, PostTag.post_id == M.Post.id).where(PostTag.tag == t, M.Post.hidden == False, M.Post.publish_at.is_(None), away_sql(M.Post.author_id, u.id), M.Post.author_id.in_(open_to(u)))  # noqa: E712
-    if public: q = q.where(or_(M.Post.audience == "public", M.Post.author_id == u.id))
+    if for_everyone: q = q.where(or_(M.Post.audience == "public", M.Post.author_id == u.id))
     if after: q = q.where(PostTag.at <= after[0], or_(PostTag.at < after[0], M.Post.id < after[1]))
     return [(at, p) for at, p in db.execute(q.order_by(PostTag.at.desc(), M.Post.id.desc()).limit(n))]
 
@@ -209,16 +209,16 @@ def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
 
 def loops(db: Session, u: M.User, q: str, limit: int) -> list[M.Loop]:
     """A released Loop: its title, template and owner. Nothing of the drafts."""
-    title = func.lower(M.Loop.title); match = has(title, q)
-    if has_trgm(db) and len(q) > 2: match = or_(match, title.bool_op("%")(q))      # % reads the index; similarity() > 0.3 compared every row
-    return db.scalars(select(M.Loop).where(M.Loop.status == "released", M.Loop.owner_id.in_(open_to(u)), match).order_by(M.Loop.opened_at.desc()).limit(limit)).all()
+    title = func.lower(M.Loop.title); hit = has(title, q)      # not named "match": after ";" ruff 0.8 reads it as a match statement (CI E9)
+    if has_trgm(db) and len(q) > 2: hit = or_(hit, title.bool_op("%")(q))      # % reads the index; similarity() > 0.3 compared every row
+    return db.scalars(select(M.Loop).where(M.Loop.status == "released", M.Loop.owner_id.in_(open_to(u)), hit).order_by(M.Loop.opened_at.desc()).limit(limit)).all()
 
 
 def hoods(db: Session, q: str, limit: int, uid: str) -> list[M.Town]:
     """A closed Hood is found by its members only; with the invite code one joins it without searching."""
-    name = func.lower(M.Town.name); match = or_(has(name, q), has(func.lower(M.Town.about), q))
-    if has_trgm(db) and len(q) > 2: match = or_(match, name.bool_op("%")(q))
-    return db.scalars(select(M.Town).where(M.Town.suspended == False, or_(M.Town.open == True, M.Town.id.in_(select(M.TownMember.town_id).where(M.TownMember.user_id == uid))), match).order_by(M.Town.open.desc(), M.Town.name).limit(limit)).all()  # noqa: E712
+    name = func.lower(M.Town.name); hit = or_(has(name, q), has(func.lower(M.Town.about), q))
+    if has_trgm(db) and len(q) > 2: hit = or_(hit, name.bool_op("%")(q))
+    return db.scalars(select(M.Town).where(M.Town.suspended == False, or_(M.Town.open == True, M.Town.id.in_(select(M.TownMember.town_id).where(M.TownMember.user_id == uid))), hit).order_by(M.Town.open.desc(), M.Town.name).limit(limit)).all()  # noqa: E712
 
 
 def person_json(x: M.User) -> dict:

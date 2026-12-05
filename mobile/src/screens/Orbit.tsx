@@ -127,7 +127,7 @@ export function Orbit({ navigation }: any) {
                     onPress={() => setPick(p => on ? p.filter(x => x !== f.id) : p.length >= st.maxViewers ? p : [...p, f.id])} />; })}
               </View>)}
             <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.Orbit.for_how_long", "FOR HOW LONG")}</Text>
-            <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.xs }}>{st.ttlOptionsMin.map(m => <Chip key={m} label={span(m)} active={ttl === m} onPress={() => setTtl(m)} />)}</View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.xs }}>{st.ttlOptionsMin.map(m => <Chip key={m} label={span(m)} active={ttl === m} onPress={() => setTtl(m)} />)}</View>
             <View style={{ marginTop: S.md }}><ToggleRow label={$t("app.screens.Orbit.precise_location_about_10_m_off_means_ap", "Precise location (about 10 m) — off means approximate area")} value={precise} onChange={setPrecise} /></View>
             <Btn title={busy ? 'Starting…' : `Share with ${pick.length || 'friends'}`} icon="pin" disabled={busy || !pick.length || !ttl} onPress={start} style={{ marginTop: S.md }} />
           </Card>) : (

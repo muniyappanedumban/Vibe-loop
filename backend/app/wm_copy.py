@@ -111,6 +111,8 @@ def run_pending(limit: int = 2) -> int:
     n = 0; S = M.KV.value["status"].as_string()
     while n < limit:
         with SessionLocal() as db:
+            from .ai_stop import stopped
+            if stopped(db): return n      # the media emergency stop: what waits stays queued
             r = db.scalar(select(M.KV).where(M.KV.ns == NS, or_(S == "queued", and_(S == "running", kv_ms("at") < M.now_ms() - STUCK))).order_by(kv_ms("at")).limit(1).with_for_update(skip_locked=True))
             if not r: return n
             key = r.key; r.value = {**r.value, "status": "running", "at": M.now_ms()}; db.commit(); process(db, key); n += 1

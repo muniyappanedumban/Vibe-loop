@@ -75,7 +75,7 @@ export function ChatBackup({ navigation }: any) {
           <CInput label={$t("app.chat.screens.ChatBackup.passphrase", "Passphrase")} value={p1} onChangeText={setP1} secureTextEntry autoCapitalize="none" />
           <CInput label={$t("app.chat.screens.ChatBackup.passphrase_again", "Passphrase again")} value={p2} onChangeText={setP2} secureTextEntry autoCapitalize="none" />
           <Text style={{ color: CC.inkSoft, fontSize: 12, marginBottom: 8 }}>{$t("app.chat.screens.ChatBackup.if_you_forget_the_passphrase_nobody_can_", "If you forget the passphrase, nobody can open the file — not even VibeLoop.")}</Text>
-          <CBtn title={busy ?? 'Make backup and choose where to save'} disabled={!!busy || (vault.on && !vault.ready)} onPress={make} />
+          <Ev motionKey="hush.backup_progress" kind="pop" when={!!busy && busy !== 'Unlocking…'} trigger={busy?.replace(/\d+/g, '')}><CBtn title={busy ?? 'Make backup and choose where to save'} disabled={!!busy || (vault.on && !vault.ready)} onPress={make} /></Ev>
         </CCard>
         <CCard>
           <Text style={{ color: CC.ink, fontWeight: '700', marginBottom: 6 }}>{$t("app.chat.screens.ChatBackup.open_a_backup", "Open a backup")}</Text>

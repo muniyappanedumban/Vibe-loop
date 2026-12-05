@@ -158,7 +158,7 @@ export function Highlights({ navigation, route }: any) {
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
             {x.items.slice(0, 8).map((b: any) => <View key={b.id} style={[st2.mini, { backgroundColor: `hsl(${b.hue}, 70%, 60%)` }]}><Text style={st2.miniText} numberOfLines={3}>{b.text}</Text></View>)}
           </View>
-          {mine ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          {mine ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
             <Btn small kind="ghost" title={$t("app.screens.Insights.move_up", "Move up")} onPress={() => move(x.id, x.position - 1)} />
             <Btn small kind="ghost" title={$t("app.screens.Insights.move_down", "Move down")} onPress={() => move(x.id, x.position + 1)} />
             <Btn small kind="danger" title={$t("app.screens.Insights.delete", "Delete")} onPress={() => remove(x.id)} />

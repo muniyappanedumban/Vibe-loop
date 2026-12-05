@@ -41,6 +41,22 @@ def one_loop(c):
         try: yield c
         finally: c.portal = None
 
+from app import security as _security
+class _QuickHash:
+    """Every test signs somebody in. Here a password costs one round instead of 310,000; the app's own number is proven by test_one_list_server_rows (row 1520)."""
+    def __getattr__(self, n): return getattr(hashlib, n)
+    def pbkdf2_hmac(self, name, pw, salt, rounds): return hashlib.pbkdf2_hmac(name, pw, salt, 1 if rounds == 310_000 else rounds)
+_security.hashlib = _QuickHash()
+
+@contextlib.contextmanager
+def one_loop(c):
+    """For tests with thousands of requests: the client keeps one event loop and its threads, instead of new ones for every request."""
+    from anyio.from_thread import start_blocking_portal
+    with start_blocking_portal() as p:
+        c.portal = p
+        try: yield c
+        finally: c.portal = None
+
 @pytest.fixture()
 def client():
     from app.ratelimit import limiter

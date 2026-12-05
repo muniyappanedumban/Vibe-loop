@@ -60,8 +60,8 @@ export function PrivacyCheckup({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.PrivacyCheckup.privacy_checkup", "Privacy checkup")} sub={$t("app.chat.screens.PrivacyCheckup.six_quick_checks_for_hush", "Six quick checks for Hush")} />
-      {step(1, 'Who can call you', s.whoCanCall !== 'everyone', <View style={{ flexDirection: 'row', gap: 8 }}>{WHO.map(w => <CChip key={w} label={label(w)} active={s.whoCanCall === w} onPress={() => set('whoCanCall', w)} />)}</View>)}
-      {step(2, 'Who sees your profile photo', s.photoVisibility !== 'everyone', <View style={{ flexDirection: 'row', gap: 8 }}>{WHO.map(w => <CChip key={w} label={label(w)} active={s.photoVisibility === w} onPress={() => set('photoVisibility', w)} />)}</View>)}
+      {step(1, 'Who can call you', s.whoCanCall !== 'everyone', <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{WHO.map(w => <CChip key={w} label={label(w)} active={s.whoCanCall === w} onPress={() => set('whoCanCall', w)} />)}</View>)}
+      {step(2, 'Who sees your profile photo', s.photoVisibility !== 'everyone', <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{WHO.map(w => <CChip key={w} label={label(w)} active={s.photoVisibility === w} onPress={() => set('photoVisibility', w)} />)}</View>)}
       {step(3, 'Typing indicator', true, <CToggle label={$t("app.chat.screens.PrivacyCheckup.show_when_i_m_typing", "Show when I'm typing")} value={!!s.typingVisible} onChange={v => set('typingVisible', v)} />)}
       {step(4, 'Two-step verification', !!mfa?.enabled, <CRow icon="shield" title={mfa?.enabled ? 'On' : 'Off — anyone with your code could sign in'} sub={mfa?.enabled ? `${mfa.recoveryCodesLeft} recovery codes left` : 'Add an authenticator app'} onPress={() => navigation.navigate('TwoFactor')} />)}
       {step(5, 'Signed-in devices', (sess ?? 0) <= 2, <CRow icon="key" title={sess == null ? 'Checking…' : `${sess} device${sess === 1 ? '' : 's'} signed in`} sub={$t("app.chat.screens.PrivacyCheckup.sign_out_any_you_don_t_recognise", "Sign out any you don't recognise")} onPress={() => navigation.navigate('Devices')} />)}

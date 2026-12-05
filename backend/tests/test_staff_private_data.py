@@ -198,8 +198,9 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
             for combo in (itertools.product(ids, repeat=1) if len(names) == 1 else itertools.product(ids[:12] + [i for i in ids if i.startswith("cm")], repeat=len(names))):
                 u = p
                 for n, v in zip(names, combo): u = u.replace(n, v, 1)
+                r = None
                 for q in ("", "?reason=Access request 12"):
-                    if q and r.status_code == 404 and p not in takes: continue
+                    if q and r is not None and r.status_code == 404 and p not in takes: continue
                     sent += 1; r = client.get(u + q, headers=admin)
                     if r.status_code == 200: opened.add(p)
                     if SECRET in r.text and p not in DESIGNED: leaks.append(u)

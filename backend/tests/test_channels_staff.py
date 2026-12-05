@@ -154,3 +154,11 @@ def test_no_other_admin_address_shows_the_words(client, admin, riya, ch):
             tried += 1
             if "inside words" in client.get(url, headers=admin).text: shown.append(url)
     assert tried > 100 and shown == []
+
+
+def test_an_own_report_refused_without_an_action_is_logged_too(client, ch):
+    cid, pid = ch[False]; mod = as_role(client, "super_admin"); client.post(f"/channels/{cid}/subscribe", headers=mod)
+    code = report(client, mod, "chan_post", pid).json()["ticket"]
+    with SessionLocal() as db: tid = db.query(M.Ticket).filter_by(code=code).one().id
+    assert client.patch(f"/admin/speakup/{tid}", headers=mod, json={"note": "mine"}).status_code == 403
+    assert log("speakup.own_refused") == [f"{code} status or note"] and log("speakup.update") == []
