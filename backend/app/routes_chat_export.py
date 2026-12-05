@@ -4,7 +4,7 @@ What goes in: messages visible to this person (not their "delete for me" ones, n
 sent, not faded/expired). End-to-end encrypted messages are NOT readable by the server and are listed as
 "[encrypted message]" (the honest limit; a device-side export is the E2EE plan's job). Deleted ones show "message deleted".
 FONTS (R21-font, owner OK 1 Dec): Noto Sans + Tamil/Devanagari/Telugu (OFL) in app/assets/fonts via app/pdf_fonts.py.
-Glyphs render; full shaping of conjuncts needs the free `uharfbuzz` package (reportlab uses it when installed) — not added yet.
+Glyphs render, and conjuncts are shaped: the free `uharfbuzz` package is in requirements.txt (R48), and reportlab uses it.
 Limits: 5000 newest messages; 3 exports per person per hour; audited (who, which chat, how many)."""
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
