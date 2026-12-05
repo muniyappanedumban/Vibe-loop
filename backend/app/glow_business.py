@@ -67,3 +67,30 @@ def plan_tiers(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     from . import business_plans as BP
     if not BP.on(db, u): raise HTTPException(404, "Not available")
     return {"tiers": BP.tiers(db, u), "note": "Prices, trials, renewals and what each includes are set by VibeLoop staff. Nothing starts or is charged by itself."}
+
+
+# ---------- Business Communities (R169 §4): a business shows one Town it runs on its Glow page. No new kind of group: the Town keeps all its own rules ----------
+from pydantic import BaseModel, Field  # noqa: E402
+
+class CommunityIn(BaseModel): townId: str | None = Field(default=None, max_length=40)
+
+def community_of(db: Session, adv, viewer: M.User) -> dict | None:
+    """For the public page: the linked Town while the business allows it and the Town is open and running."""
+    if not on(db) or not settings_of(db, adv.id)["businessCommunities"]: return None
+    r = db.get(M.KV, (NS + "_comm", adv.id)); tid = (r.value or {}).get("town") if r else None
+    t = db.get(M.Town, tid) if tid else None
+    if not t or t.suspended or not t.open or t.owner_id != adv.owner_id: return None
+    from sqlalchemy import func, select
+    n = db.scalar(select(func.count()).select_from(M.TownMember).where(M.TownMember.town_id == t.id)) or 0
+    return {"id": t.id, "name": t.name, "about": t.about, "members": n}
+
+@router.put("/business/community")
+def set_community(b: CommunityIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .kvutil import kv_put
+    a = _mine(db, u)
+    if b.townId:
+        t = db.get(M.Town, b.townId)
+        if not t or t.owner_id != a.owner_id: raise HTTPException(404, "Only a Town the business owner runs can be its community")
+        if t.suspended or not t.open: raise HTTPException(409, "Only an open Town can be shown on the business page")
+    kv_put(db, NS + "_comm", a.id, {"town": b.townId}); audit(db, u.handle, "glow_business.community", f"{a.id} {b.townId or '-'}"); db.commit()
+    return {"community": community_of(db, a, u)}

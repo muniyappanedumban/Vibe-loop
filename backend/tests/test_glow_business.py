@@ -36,3 +36,14 @@ def test_plan_tiers_are_slots_staff_fill(client, admin, riya, monkeypatch):
     assert client.put(f"/admin/money/plans/{pid}/meta", headers=admin, json={"type": "individual", "tier": "pro"}).status_code == 422
     assert client.put(f"/admin/money/plans/{pid}/meta", headers=admin, json={"type": "business", "tier": "pro"}).status_code == 200
     assert next(x for x in client.get("/business/plan-tiers", headers=riya).json()["tiers"] if x["tier"] == "pro")["plan"]["id"] == pid
+
+def test_a_business_shows_its_own_open_town(client, admin, riya, monkeypatch):
+    ads_on(client, admin); a = business(client, admin, riya); feats(monkeypatch, "glowBusiness")
+    with SessionLocal() as db:
+        mine = M.Town(name="Chai lovers", owner_id="usr_riya", open=True); other = M.Town(name="Someone else's", owner_id="u1", open=True); db.add_all([mine, other]); db.commit(); m, o = mine.id, other.id
+    assert client.put("/business/community", headers=riya, json={"townId": o}).status_code == 404
+    assert client.put("/business/community", headers=riya, json={"townId": m}).json()["community"]["name"] == "Chai lovers"
+    from app import glow_business as GB, models_ads as A
+    with SessionLocal() as db: assert GB.community_of(db, db.get(A.Advertiser, a["id"]), db.get(M.User, "u1"))["id"] == m
+    client.put("/business/glow-settings", headers=riya, json={"businessCommunities": False})
+    with SessionLocal() as db: assert GB.community_of(db, db.get(A.Advertiser, a["id"]), db.get(M.User, "u1")) is None

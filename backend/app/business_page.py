@@ -73,6 +73,8 @@ def public_json(db: Session, adv: A.Advertiser, p: dict, u: M.User, verified: bo
     # Nobody types a phone number or an address here, it could be a stranger's: the number is the owner's own, proved by code, the address the one staff checked.
     owner = db.get(M.User, adv.owner_id)
     from .routes_org import _org
+    from .glow_business import community_of
+    out["community"] = community_of(db, adv, u)      # R169: the business's Town, while its Glow setting allows it
     return {**out, "phone": owner.phone if verified and p.get("showPhone") and owner and owner.phone_verified else None,
             "address": _org(db, adv.id)["legal"].get("address") if verified and p.get("showAddress") else None}
 
