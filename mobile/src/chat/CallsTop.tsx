@@ -8,18 +8,20 @@ import { useChat } from './useChat';
 import { CCard, CBtn, CAvatar, ct } from './ui';
 import { useVaultView } from './vault';
 import { shownChat } from '../lib/vaultRules';
+import { itemId, useCatalogOn } from '../lib/catalog10k';
 
 export const favourites = (convs: any[], vault: { on: boolean; ready: boolean; ids: readonly string[] }) => convs.filter(c => shownChat(vault, c.id) && c.pinned && !c.group && !c.request && !c.archived && c.members?.[0]).slice(0, 8);
 
 export function CallsTop({ navigation }: { navigation: any }) {
   const on = useConfig(s => (s.cfg.features as any)?.callsHub === true); const linksOn = useConfig(s => (s.cfg.features as any)?.callLinks === true);
+  const calOn = useCatalogOn(itemId(35, 1, 1), 'hush');      // the Calendar's own switch (planner M035 "event")
   const vault = useVaultView(); const favs = favourites(useChat(s => s.convs), vault);      // a vaulted chat never shows while the vault is shut
   if (!on) return null;
   return (
     <CCard style={{ marginBottom: 12, gap: 10 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {linksOn ? <CBtn small icon="link" title={$t('app.chat.CallsTop.link', 'Call link')} onPress={() => navigation.navigate('CallLinks')} /> : null}
-        <CBtn small kind="ghost" title={$t('app.chat.CallsTop.plan', 'Plan a call')} onPress={() => navigation.navigate('Calendar')} />
+        {calOn ? <CBtn small kind="ghost" title={$t('app.chat.CallsTop.plan', 'Plan a call')} onPress={() => navigation.navigate('Calendar')} /> : null}
       </View>
       {favs.length ? <>
         <Text style={ct.small}>{$t('app.chat.CallsTop.favourites', 'Favourites · your pinned chats')}</Text>
