@@ -13,20 +13,30 @@ from .security import current_user
 
 router = APIRouter(tags=["vibeConstellation"])
 KEY = "vibeConstellation"
-PER_STAR = 8
+PER_STAR, MAX_STARS, MAX_PEOPLE = 8, 12, 60
 
 
 def visible_people(db: Session, me: M.User, ids) -> dict[str, M.User]:
-    """The ones of `ids` this person may be shown, in one users query (each still asks may_meet and their own switch)."""
+    """The ones of `ids` this person may be shown. Cheap filters first, all at once: ONE users query, ONE blocks query (both ways), one
+    Leaving.load, one follows query for private accounts; then adult.may_meet; feature_center.may (the person's own off, a config resolve)
+    last, once per person, for at most MAX_PEOPLE of them."""
+    from sqlalchemy import or_
     from .adult import may_meet
     from .feature_center import may
     from .leaving import Leaving, gone_for
-    from .v2common import blocked_between
+    from .private_account import is_private
     ids = [i for i in dict.fromkeys(ids) if i != me.id]
-    lv = Leaving(db, me.id).load(ids); out = {}
-    for t in db.scalars(select(M.User).where(M.User.id.in_(ids or [""]))):
-        if t.id in lv or gone_for(me, t) or blocked_between(db, me.id, t.id) or not may_meet(db, me, t) or not may(db, t, KEY): continue
-        out[t.id] = t
+    if not ids: return {}
+    E = M.Edge
+    blocked = {a if b == me.id else b for a, b in db.execute(select(E.user_id, E.target).where(E.kind == "block", or_((E.user_id == me.id) & E.target.in_(ids), E.user_id.in_(ids) & (E.target == me.id))))}
+    follows = set(db.scalars(select(E.target).where(E.user_id == me.id, E.kind == "follow", E.target.in_(ids))))
+    lv = Leaving(db, me.id).load(ids); rows = {t.id: t for t in db.scalars(select(M.User).where(M.User.id.in_(ids)))}
+    out = {}
+    for i in ids:
+        if len(out) >= MAX_PEOPLE: break
+        t = rows.get(i)
+        if t is None or i in blocked or i in lv or gone_for(me, t) or (is_private(t) and i not in follows): continue     # a private account: only to who follows it (profile rule)
+        if may_meet(db, me, t) and may(db, t, KEY): out[i] = t
     return out
 
 
@@ -34,15 +44,21 @@ def visible_people(db: Session, me: M.User, ids) -> dict[str, M.User]:
 def constellation(per: int = Query(PER_STAR, ge=1, le=20), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .feature_center import may
     if not may(db, u, KEY): raise HTTPException(404, "Not available")
+    from .ratelimit import _deny, limiter
+    if retry := limiter.hit(f"constellation:{u.id}", 30, 600): _deny(retry)
     from .interests import UserInterest, mine, name
     from .serial import author_json
-    stars = mine(db, u, "glow"); now = M.now_ms(); nodes, edges, seen = [], [], {}
+    stars = mine(db, u, "glow")[:MAX_STARS]; now = M.now_ms(); cand: dict[str, list[str]] = {}
+    for ui, i in stars:
+        cand[i.id] = list(db.scalars(select(UserInterest.user_id).where(UserInterest.interest_id == i.id, UserInterest.module == "glow", UserInterest.user_id != u.id,
+                                                                   (UserInterest.until.is_(None)) | (UserInterest.until > now)).order_by(UserInterest.at.desc()).limit(per * 4)))
+    ok = visible_people(db, u, [p for ps in cand.values() for p in ps])      # one pass over everybody
+    nodes, edges, seen, more = [], [], {}, False
     for ui, i in stars:
         nodes.append({"id": f"i:{i.id}", "kind": "interest", "label": name(i)}); edges.append({"from": "me", "to": f"i:{i.id}"})
-        cand = list(db.scalars(select(UserInterest.user_id).where(UserInterest.interest_id == i.id, UserInterest.module == "glow", UserInterest.user_id != u.id,
-                                                              (UserInterest.until.is_(None)) | (UserInterest.until > now)).order_by(UserInterest.at.desc()).limit(per * 4)))
-        ok = visible_people(db, u, cand)
-        for pid in [c for c in cand if c in ok][:per]:
+        shown = [c for c in cand[i.id] if c in ok][:per]
+        if len(shown) < per and len(cand[i.id]) == per * 4: more = True      # thin after filtering: more may exist
+        for pid in shown:
             if pid not in seen: seen[pid] = author_json(ok[pid]); nodes.append({"id": f"p:{pid}", "kind": "person", "person": seen[pid]})
             edges.append({"from": f"i:{i.id}", "to": f"p:{pid}"})
-    return {"nodes": [{"id": "me", "kind": "me"}] + nodes, "edges": edges}
+    return {"nodes": [{"id": "me", "kind": "me"}] + nodes, "edges": edges, "moreMayExist": more}

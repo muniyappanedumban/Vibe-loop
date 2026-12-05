@@ -81,4 +81,4 @@ def test_erased_and_exported(client, admin, dated):
     with SessionLocal() as db:
         got, _ = X.export(db, "u2"); assert got["vibeid"][0]["show"]["interests"] == "nobody" and "vibeid_link" not in got
         E.run(db, "u2"); db.commit()
-        assert db.query(M.KV).filter(M.KV.ns.in_(["vibeid", "vibeid_link"])).count() == 0
+        assert db.query(M.KV).filter(M.KV.ns.in_(["vibeid", "vibeid_link", "vibeid_link_of"])).count() == 0

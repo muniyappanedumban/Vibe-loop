@@ -34,6 +34,7 @@ export function VibeId({ route }: any) {
       <Text style={T.tiny}>{p === 'shortId' ? $t("app.screens.VibeId.part_short_id", "Short ID") : p === 'interests' ? $t("app.screens.VibeId.part_interests", "Interests") : $t("app.screens.VibeId.seals", "Seals")}</Text>
       <View style={{ flexDirection: 'row', gap: 6 }}>{WHO.map(w => <Chip key={w} label={w === 'everyone' ? $t("app.screens.VibeId.everyone", "Everyone") : w === 'friends' ? $t("app.screens.VibeId.friends", "Friends") : $t("app.screens.VibeId.nobody", "Nobody")} active={d.show?.[p] === w} onPress={() => set(p, w)} />)}</View>
     </View>) : null}
+    {on && d?.show ? <Text style={[T.small, { marginTop: S.lg }]}>{$t("app.screens.VibeId.code_who", "A verify code shows your seals to whoever scans it")}</Text> : null}
     {on && d?.show ? <Btn title={$t("app.screens.VibeId.make_code", "Make a verify code")} onPress={link} style={{ marginTop: S.lg }} /> : null}
     {code ? <Text selectable style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.VibeId.code_note", "Ends in 24 hours")}: {code}</Text> : null}
     {d && err ? <Text style={T.small}>{err}</Text> : null}

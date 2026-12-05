@@ -14,7 +14,7 @@ from .db import get_db
 from .security import current_user
 
 router = APIRouter(tags=["vibeId"])
-KEY, NS, LINK = "vibeId", "vibeid", "vibeid_link"
+KEY, NS, LINK, LINK_OF = "vibeId", "vibeid", "vibeid_link", "vibeid_link_of"
 PARTS = ("shortId", "interests", "seals")
 DEFAULT = {"shortId": "everyone", "interests": "friends", "seals": "everyone"}
 LINK_MS = 24 * 3_600_000
@@ -91,10 +91,11 @@ def make_link(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u)
     from .adult import is_known_adult
     if not is_known_adult(u): raise HTTPException(403, "Verify links are for people with a confirmed age of 18 or more")
-    from sqlalchemy import delete
-    db.execute(delete(M.KV).where(M.KV.ns == LINK, M.KV.value["owner"].as_string() == u.id))
-    code = secrets.token_urlsafe(18); until = M.now_ms() + LINK_MS
-    db.add(M.KV(ns=LINK, key=_h(code), value={"owner": u.id, "until": until})); db.commit()
+    from .kvutil import kv_lock
+    ptr = kv_lock(db, LINK_OF, u.id)      # the pointer to the live code (as friend_codes): the old one goes by its key, no scan
+    if (old := (ptr.value or {}).get("h")) and (r := db.get(M.KV, (LINK, old))): db.delete(r)
+    code = secrets.token_urlsafe(18); until = M.now_ms() + LINK_MS; h = _h(code)
+    db.add(M.KV(ns=LINK, key=h, value={"owner": u.id, "until": until})); ptr.value = {"h": h}; db.commit()
     return {"code": code, "until": until}
 
 

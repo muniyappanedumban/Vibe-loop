@@ -58,3 +58,18 @@ def test_keeps_nothing(client, admin, dated):
     with SessionLocal() as db: n = db.query(M.KV).count()
     client.get("/constellation", headers=one)
     with SessionLocal() as db: assert db.query(M.KV).count() == n
+
+
+def test_private_account_only_to_followers(client, admin, dated):
+    one, two, three = _setup(client, admin)
+    with SessionLocal() as db:
+        x = db.get(M.User, "u2"); x.profile = {**(x.profile or {}), "social_private": True}
+        db.query(M.Edge).filter(M.Edge.user_id == "u1", M.Edge.target == "u2", M.Edge.kind == "follow").delete(); db.commit()
+    assert "u2" not in _people(client, one)
+    with SessionLocal() as db: db.add(M.Edge(user_id="u1", target="u2", kind="follow")); db.commit()
+    assert "u2" in _people(client, one)
+
+
+def test_answer_says_when_more_may_exist(client, admin, dated):
+    one, *_ = _setup(client, admin)
+    assert client.get("/constellation", headers=one).json()["moreMayExist"] is False

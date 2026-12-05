@@ -27,5 +27,6 @@ export function Constellation({ navigation }: any) {
       {s.people.length ? <View>{s.people.map(p => <Row key={p.id} icon="user" title={p.name} sub={`@${p.handle}`} onPress={() => navigation.navigate('VibeId', { id: p.id })} />)}</View>
         : <Text style={T.small}>{$t("app.screens.Constellation.nobody_yet", "Nobody else here yet.")}</Text>}
     </Card></Mo>) : null}
+    {on && g?.moreMayExist === true ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.Constellation.more", "More people may share these interests.")}</Text> : null}
   </Screen>;
 }
