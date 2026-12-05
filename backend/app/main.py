@@ -257,6 +257,7 @@ from . import hook_templates as _hook_templates; app.include_router(_hook_templa
 from . import adult as _adult_mod; app.include_router(_adult_mod.router)  # date of birth, known adults
 from . import private_chats; app.include_router(private_chats.router)  # CAT10K M028 private chats (LOST restack)
 from . import friend_codes; app.include_router(friend_codes.router)  # R164 L1181 Friend Code (features.friendCode OFF)
+from . import flick_template; app.include_router(flick_template.router)  # R171 Flicks template + Glow switches (all OFF)
 from . import vibe_circle; app.include_router(vibe_circle.router)  # R167.5 VibeCircle (features.vibeCircle OFF)
 from . import vibe_link; app.include_router(vibe_link.router)  # R167.13 VibeLink (features.vibeLink OFF)
 from . import settings_registry; app.include_router(settings_registry.router)  # R168 VibeControl home + settings registry (features.vibeControl OFF)
