@@ -23,7 +23,7 @@ KEEP_VERSIONS = 20
 SECTIONS = [("id", "VibeID"), ("shield", "VibeShield"), ("hush", "HushSpace"), ("glow", "GlowWorld"), ("connect", "VibeConnect"), ("talk", "VibeTalk"),
             ("circle", "VibeCircle"), ("pulse", "VibePulse"), ("flow", "VibeFlow"), ("flicks", "Flicks Studio"), ("blinks", "BlinkSpace"), ("lingo", "VibeLingo"),
             ("sound", "Soundlab"), ("map", "VibeMap"), ("taste", "VibeTaste"), ("creator", "VibeCreator"), ("plus", "VibePlus"), ("market", "VibeMarket"),
-            ("reach", "VibeReach"), ("notify", "VibeNotify"), ("vault", "VibeVault"), ("assist", "VibeAssist")]
+            ("reach", "VibeReach"), ("notify", "VibeNotify"), ("vault", "VibeVault"), ("assist", "VibeAssist"), ("control", "VibeControl"), ("govern", "VibeGovern")]
 WHO = ["everyone", "friends", "nobody"]
 
 def row(id, section, store, kind, default, change, gate=None, allowed=None, name=None, platform=None, high=False):
@@ -144,3 +144,36 @@ def home(u: M.User = Depends(current_user), db: Session = Depends(get_db), x_app
     for r, s in zip(ROWS, rows): by.setdefault(r["section"], []).append(s)
     doc = db.get(M.KV, ("appcfg", "settingsRules"))
     return {"sections": [{"id": k, "name": n, "settings": by.get(k, [])} for k, n in SECTIONS if by.get(k)], "version": ((doc.value or {}) if doc else {}).get("version", 0)}
+
+
+def server_version() -> str | None:
+    """The app version from the server's own client record (feature_registry.CLIENT), never a header the route reads itself.
+    Missing counts as too old: a rule with minAppVersion refuses until a trusted version is known."""
+    from .feature_registry import CLIENT
+    return (CLIENT.get() or {}).get("version")
+
+BY_STORE = {r["store"]: r for r in ROWS}
+
+def _rules_cached(db: Session) -> dict:
+    if "vc_rules" not in db.info: db.info["vc_rules"] = rules_of(db)
+    return db.info["vc_rules"]
+
+def check_write(db: Session, u: M.User, changes: dict) -> None:
+    """Called by the owning route before it writes: 403 with the why when the registry forbids the change."""
+    from fastapi import HTTPException
+    rules = _rules_cached(db)
+    for st, new in changes.items():
+        r = BY_STORE.get(st)
+        if not r: continue
+        s = state(db, u, r, rules, server_version())
+        if not s["may"]: raise HTTPException(403, f"{r['name']}: {s['why']}")
+        allowed = s.get("allowed")
+        if allowed and new is not None and r["kind"] == "enum" and new not in allowed: raise HTTPException(400, f"{r['name']}: not allowed")
+
+def effective(db: Session, u: M.User, id: str):
+    """The value in force: the person's choice unless a mandatory rule holds (then the rule/platform default)."""
+    r = next((x for x in ROWS if x["id"] == id), None)
+    if not r: return None
+    s = state(db, u, r, _rules_cached(db), server_version())
+    if s["may"] or s.get("why") == "update the app": return s["value"]
+    return s["default"]

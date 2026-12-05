@@ -38,3 +38,20 @@ def test_layers(client, riya, on):
     with SessionLocal() as db: SR.save_rules(db, {"talk.whoCanCall": {"minAppVersion": "9.0.0"}}, "staff", "test2"); db.commit()
     assert val("talk.whoCanCall")["why"] == "update the app"
     with SessionLocal() as db: assert len(db.get(M.KV, ("appcfg", "settingsRulesLog")).value["items"]) == 2 and v == 1      # versions kept for rollback
+
+
+def test_check_write_and_effective(db_session=None):
+    from app import settings_registry as R
+    from fastapi import HTTPException
+    class U: settings = {"hush": {"whoCanCall": "nobody"}}; social = {}; profile = {}; handle = "x"
+    class D: info = {"vc_rules": {"talk.whoCanCall": {"userOverride": False, "default": "friends"}, "talk.silenceUnknown": {"minAppVersion": "9.0.0"}}}
+    try: R.check_write(D(), U(), {"settings.hush.whoCanCall": "everyone"}); assert False
+    except HTTPException as e: assert e.status_code == 403
+    try: R.check_write(D(), U(), {"settings.hush.silenceUnknown": True}); assert False      # no trusted version = too old
+    except HTTPException as e: assert e.status_code == 403
+    assert R.effective(D(), U(), "talk.whoCanCall") == "friends"
+    D.info = {"vc_rules": {}}
+    R.check_write(D(), U(), {"settings.hush.whoCanCall": "everyone"})
+    try: R.check_write(D(), U(), {"settings.hush.whoCanCall": "martians"}); assert False
+    except HTTPException as e: assert e.status_code == 400
+    assert R.effective(D(), U(), "talk.whoCanCall") == "nobody"
