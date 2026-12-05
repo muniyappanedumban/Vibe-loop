@@ -20,15 +20,22 @@ WINDOW_DAYS, MIN_PEOPLE, IST_MS = 28, 20, 19_800_000
 
 @router.get("/me/insights/active-hours")
 def active_hours(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Per hour: how many DIFFERENT people reacted then. An hour with fewer than MIN_PEOPLE people is shown as 0 (never its own small number),
+    percentages come only from the hours that pass, and the total is rounded down to tens. Reactions by people who are suspended, erased,
+    leaving, deactivated or blocked either way don't count at all (away_sql + the users row)."""
     from .realtime import feature
     if not feature(db, u, "audienceHours"): raise HTTPException(404, "Not available")
-    since = M.now_ms() - WINDOW_DAYS * 86_400_000; R, P = M.PostReaction, M.Post
-    mine = (P.author_id == u.id, P.at > since - 30 * 86_400_000, R.at > since, R.user_id != u.id)
-    people = db.scalar(select(func.count(func.distinct(R.user_id))).select_from(R).join(P, P.id == R.post_id).where(*mine)) or 0
+    from .leaving import away_sql
+    since = M.now_ms() - WINDOW_DAYS * 86_400_000; R, P, U = M.PostReaction, M.Post, M.User
+    mine = (P.author_id == u.id, P.at > since - 30 * 86_400_000, R.at > since, R.user_id != u.id, U.suspended == False,  # noqa: E712
+            U.settings["deletedAt"].as_string().is_(None), away_sql(R.user_id, u.id))
+    src = lambda *cols: select(*cols).select_from(R).join(P, P.id == R.post_id).join(U, U.id == R.user_id).where(*mine)      # noqa: E731
+    people = db.scalar(src(func.count(func.distinct(R.user_id)))) or 0
     if people < MIN_PEOPLE: return {"enough": False, "people": None, "hours": None, "minPeople": MIN_PEOPLE}
     hour = (cast((R.at + IST_MS) / 3_600_000, BigInteger) % 24).label("h")
-    rows = db.execute(select(hour, func.count()).select_from(R).join(P, P.id == R.post_id).where(*mine).group_by(hour)).all()
-    hours = [0] * 24
-    for h, n in rows: hours[int(h)] = n
-    total = sum(hours) or 1
-    return {"enough": True, "people": people, "hours": [round(100 * n / total, 1) for n in hours], "best": max(range(24), key=lambda i: hours[i]), "days": WINDOW_DAYS, "tz": "Asia/Kolkata"}
+    per = [0] * 24
+    for h, n in db.execute(src(hour, func.count(func.distinct(R.user_id))).group_by(hour)).all(): per[int(h)] = n
+    kept = [n if n >= MIN_PEOPLE else 0 for n in per]; total = sum(kept)
+    if not total: return {"enough": False, "people": None, "hours": None, "minPeople": MIN_PEOPLE}
+    return {"enough": True, "people": people // 10 * 10, "hours": [round(100 * n / total, 1) for n in kept], "best": max(range(24), key=lambda i: kept[i]),
+            "days": WINDOW_DAYS, "tz": "Asia/Kolkata", "minPerHour": MIN_PEOPLE}
