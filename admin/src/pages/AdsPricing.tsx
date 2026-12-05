@@ -21,7 +21,8 @@ const USED: Record<string, string> = {
 
 /* the same keys as OBJECTIVES in backend/app/ads_goals.py */
 const GOALS: [string, string][] = [['reach', 'Reach'], ['engagement', 'Engagement'], ['profile_visits', 'Profile visits'], ['clicks', 'Website clicks'], ['video_views', 'Video views'], ['leads', 'Leads'],
-  ['followers', 'Followers'], ['app_installs', 'App installs'], ['events', 'Events']];
+  ['followers', 'Followers'], ['app_installs', 'App installs'], ['events', 'Events'],
+  ['discovery', 'Product discovery'], ['enquiries', 'Business enquiries'], ['creator_promo', 'Creator promotion'], ['subscriptions', 'Subscriptions']];
 
 export function AdsPricing() {
   const { Card, Pill, Toggle } = KIT;

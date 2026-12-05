@@ -503,7 +503,14 @@ def click_to_chat(crid: str, u: M.User = Depends(current_user), db: Session = De
     if not cr or cr.format != "click_to_chat" or cr.status != "approved" or not known_adult(u) or not _shown(db, cr, u): raise HTTPException(404, "Ad not found")
     adv = db.get(A.Advertiser, cr.advertiser_id); owner = db.get(M.User, adv.owner_id) if adv else None
     if not owner or owner.id == u.id: raise HTTPException(404, "Ad not found")
-    conv = open_dm(db, u, owner); db.commit()
+    conv = open_dm(db, u, owner)
+    from .routes_advertisers import day      # the Business enquiries goal: one chat per person per campaign, never charged
+    from sqlalchemy.exc import IntegrityError
+    if not db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == f"chat:{cr.campaign_id}:{u.id}")):
+        try:
+            with db.begin_nested(): db.add(A.AdEvent(campaign_id=cr.campaign_id, user_id=u.id, kind="chat", dedupe=f"chat:{cr.campaign_id}:{u.id}", cost=0, day=day(M.now_ms()))); db.flush()
+        except IntegrityError: pass      # two taps at once: one is counted
+    db.commit()
     return {"convId": conv.id, "business": adv.business_name, "route": "Chat"}
 
 
