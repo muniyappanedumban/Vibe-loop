@@ -42,6 +42,8 @@ SECURITY.md's "Not done yet" list was written before several features shipped. T
 
 ## 2. Personal data inventory
 
+Data download and people who left (5 Dec 2026): the download (GET /me/export) keeps every row of the person's own, but where a row names somebody who is leaving or has left (a friend, a follower, the other side of a chat), that id is replaced with "(a person who left)" (routes_trust.export_other_tables, LEFT). Proof: tests/test_leaving_sweep.py slice 23.
+
 | Data | Where (table / store) | Purpose | Retention | In export | Erased on delete |
 |---|---|---|---|---|---|
 | Account: email, handle, name, birth date (profile), country | `users` | Account, age gate | Until deletion | yes | yes (anonymised) |
