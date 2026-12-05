@@ -6163,5 +6163,7 @@
  "app.lang.ur": "Urdu",
  "app.chat.screens.HushSettings.typing_help": "Typing help",
  "app.chat.screens.HushSettings.typing_help_sub": "Type in English letters and tap the word in your script. Made on this phone; nothing is sent.",
- "app.chat.screens.HushSettings.typing_help_off": "Off"
+ "app.chat.screens.HushSettings.typing_help_off": "Off",
+ "app.components.TimelineSync.on_the_beat": "scene changes moved onto the beat.",
+ "app.components.TimelineSync.edit_for_me": "Edit for me"
 }

@@ -21,6 +21,7 @@ from .security import audit, current_user
 
 router = APIRouter()
 BASE["features"].setdefault("autoEdits", False)
+BASE["features"].setdefault("autoEditOneTap", False)   # R125: one tap → one edit plan (silences + scenes, splits on the beat); needs autoEdits, OFF
 NS = "vsuggest"
 SIL_START, SIL_END = re.compile(r"silence_start: (-?[\d.]+)"), re.compile(r"silence_end: (-?[\d.]+)")
 SCENE = re.compile(r"pts_time:([\d.]+)")
@@ -39,6 +40,32 @@ def parse_silences(stderr: str, min_sec: float) -> list[dict]:
 
 def parse_scenes(stderr: str) -> list[float]:
     return sorted({round(float(m.group(1)), 2) for m in SCENE.finditer(stderr)})[:500]
+
+
+PAD = 0.0         # no trim here: the app leaves the air around each pause itself (lib/timeline.ts addSuggested), so it isn't trimmed twice
+SNAP = 0.25       # a scene split moves to a beat this close
+
+
+def plan_of(cuts: list[dict], splits: list[float], beats: list[float], dur: float, min_cut: float = 0.8) -> dict:
+    """R125 one-tap edit, pure: the pauses worth cutting (not trimmed: PAD is 0 because the app keeps the air; at least min_cut long), and the scene
+    splits, each moved to the nearest beat within SNAP seconds. The beat finder reads only the first 180 s of sound, so later splits stay where they are. Nothing here touches the video: the app adds the plan to the timeline as one
+    step the person can undo. Splits inside a cut are dropped, and so are two splits closer than half a second."""
+    out_cuts = []
+    for c in cuts:
+        a, b = round(c["at"] + PAD, 2), round(c["until"] - PAD, 2)
+        if dur and b > dur: b = round(dur, 2)
+        if b - a >= min_cut - 2 * PAD and b > a: out_cuts.append({"at": a, "until": b})
+    def near(t: float) -> float:
+        best = min(beats, key=lambda x: abs(x - t), default=None)
+        return round(best, 2) if best is not None and abs(best - t) <= SNAP else t
+    out_splits, onbeat = [], 0
+    for t in sorted(splits):
+        s = near(t)
+        if any(c["at"] <= s <= c["until"] for c in out_cuts) or (dur and not 0 < s < dur): continue
+        if out_splits and s - out_splits[-1] < 0.5: continue
+        out_splits.append(s); onbeat += s != t        # counted only for a split that is kept
+    kept = (dur - sum(c["until"] - c["at"] for c in out_cuts)) if dur else None
+    return {"cuts": out_cuts[:300], "splits": out_splits[:300], "onBeat": onbeat, "keptSec": round(kept, 2) if kept is not None else None}
 
 
 def silence_cmd(ff: str, src: str, noise_db: int, min_sec: float) -> list[str]:
@@ -101,7 +128,7 @@ log = logging.getLogger("vibeloop.video_ops")
 
 
 class SuggestIn(BaseModel):
-    kind: Literal["silence", "scenes"]; minSilenceSec: float = Field(default=0.6, ge=0.2, le=5)
+    kind: Literal["silence", "scenes", "auto"]; minSilenceSec: float = Field(default=0.6, ge=0.2, le=5)
     noiseDb: int = Field(default=-35, ge=-60, le=-10); sceneThreshold: float = Field(default=0.35, ge=0.1, le=0.9)
 
 
@@ -114,6 +141,9 @@ def _mine(db: Session, pid: str, u: M.User) -> M.Post:
 @router.post("/posts/{pid}/suggest")
 def request(pid: str, b: SuggestIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); p = _mine(db, pid, u)
+    if b.kind == "auto":
+        from .realtime import feature
+        if not feature(db, u, "autoEditOneTap"): raise HTTPException(403, "One-tap editing isn't available right now")
     from .ai_stop import refuse; refuse(db)   # R114 ai_stop port: the emergency stop refuses a new video/AI job before anything is written
     j = db.get(M.KV, (NS, p.id))
     if j and (j.value or {}).get("status") in ("queued", "running"): return {"status": j.value["status"]}
@@ -133,7 +163,7 @@ def request(pid: str, b: SuggestIn, u: M.User = Depends(current_user), db: Sessi
 @router.get("/posts/{pid}/suggest")
 def result(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); p = _mine(db, pid, u); j = db.get(M.KV, (NS, p.id)); v = (j.value if j else None) or {"status": "none"}
-    return {k: v.get(k) for k in ("status", "kind", "cuts", "splits", "error")} | {"usage": {"usedSec": used_sec(db, u.id), "limitSec": limit_sec(db, u)}}
+    return {k: v.get(k) for k in ("status", "kind", "cuts", "splits", "plan", "error")} | {"usage": {"usedSec": used_sec(db, u.id), "limitSec": limit_sec(db, u)}}
 
 
 @router.get("/me/video/usage")
@@ -153,7 +183,20 @@ def process(db: Session, row: M.KV) -> str:
     src = R.path_of(v.get("src") or "")
     if not src: return finish("failed", error="The video file isn't here")
     try:
-        if req.get("kind") == "silence":
+        if req.get("kind") == "auto":
+            ms = float(req.get("minSilenceSec", 0.6))
+            r = subprocess.run(silence_cmd(R.FFMPEG, src, int(req.get("noiseDb", -35)), ms), capture_output=True, text=True, timeout=600)
+            if r.returncode == 0:
+                cuts = parse_silences(r.stderr, ms)
+                r = subprocess.run(scene_cmd(R.FFMPEG, src, float(req.get("sceneThreshold", 0.35))), capture_output=True, text=True, timeout=600)
+            if r.returncode == 0:
+                from .routes_uploads import probe_duration
+                try:
+                    from .studio_fx import beats_of
+                    beats = beats_of(src)["beats"]
+                except Exception: beats = []                    # a clip without sound, or sound FFmpeg can't read: plan without beats
+                out = {"cuts": cuts, "splits": parse_scenes(r.stderr), "plan": plan_of(cuts, parse_scenes(r.stderr), beats, float(probe_duration(src) or 0))}
+        elif req.get("kind") == "silence":
             r = subprocess.run(silence_cmd(R.FFMPEG, src, int(req.get("noiseDb", -35)), float(req.get("minSilenceSec", 0.6))), capture_output=True, text=True, timeout=600)
             out = {"cuts": parse_silences(r.stderr, float(req.get("minSilenceSec", 0.6)))}
         else:
