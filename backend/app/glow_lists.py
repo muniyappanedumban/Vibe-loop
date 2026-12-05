@@ -102,9 +102,9 @@ def _most_rows(db: Session, by: str, days: int) -> list[list]:
     from .regional_trends import MIN_VIEWERS
     from .private_account import private_rows
     since = M.now_ms() - days * 86_400_000
-    if by == "saved": who, pid, q = M.Edge.user_id, M.Edge.target, select(M.Edge.target, func.count(func.distinct(M.Edge.user_id))).where(M.Edge.kind == "save", M.Edge.at >= since)
-    else: who, pid, q = M.Comment.by, M.Comment.post_id, select(M.Comment.post_id, func.count(func.distinct(M.Comment.by))).where(M.Comment.held == False, M.Comment.at >= since)  # noqa: E712
-    n = func.count(func.distinct(who))
+    if by == "saved": person, pid, q = M.Edge.user_id, M.Edge.target, select(M.Edge.target, func.count(func.distinct(M.Edge.user_id))).where(M.Edge.kind == "save", M.Edge.at >= since)
+    else: person, pid, q = M.Comment.by, M.Comment.post_id, select(M.Comment.post_id, func.count(func.distinct(M.Comment.by))).where(M.Comment.held == False, M.Comment.at >= since)  # noqa: E712
+    n = func.count(func.distinct(person))
     pub = select(M.Post.id).join(M.User, M.User.id == M.Post.author_id).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", ~func.coalesce(private_rows(), False))  # noqa: E712
     return [[i, c] for i, c in db.execute(q.where(pid.in_(pub)).group_by(pid).having(n >= MIN_VIEWERS).order_by(n.desc(), pid).limit(60)).all()]
 
