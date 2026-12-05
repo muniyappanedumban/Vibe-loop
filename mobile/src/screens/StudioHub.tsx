@@ -18,7 +18,7 @@ export function StudioHub({ navigation }: any) {
     // composer). Admin switches hide a module's entry.
     ['Start something', [
       { title: 'Drop', sub: 'Photo, video, text, poll or carousel post', icon: 'image', route: 'NewPost' },
-      { title: 'Blink', sub: 'A 24-hour story', icon: 'spark', route: 'NewPost', params: { mode: 'story' } },
+      { title: 'Blink', sub: 'A photo or video for 24 hours', icon: 'spark', route: 'NewPost', params: { mode: 'story' } },
       { title: 'Hush group', sub: 'Pick friends, then share a QR invite from Group info', icon: 'users', route: 'NewChat', chat: true },
       { title: 'Hood', sub: 'A community with rooms and rules', icon: 'users', route: 'CreateTown', chat: true },
       { title: 'Live', sub: 'Go live on Glow', icon: 'live', route: live ? 'Live' : undefined },
