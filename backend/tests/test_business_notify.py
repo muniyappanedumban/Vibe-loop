@@ -110,7 +110,7 @@ def test_order_notices_with_a_fake_order(client, admin, riya):
         with SessionLocal() as db:
             db.merge(M.KV(ns="bizorder", key="bo_t", value={"id": "bo_t", "shop": shop, "buyer": buyer, "conv": None, "items": [], "total": 100, "status": "new", "at": 1, **kw})); db.commit()
     def ev(e):
-        with SessionLocal() as db: return order_event(db, e, shop, buyer, "bo_t")
+        with SessionLocal() as db: n = order_event(db, e, shop, buyer, "bo_t"); db.commit(); return n      # the caller commits
     row()
     assert ev("new") == 0 and _notices(shop, "biz_order") == 0                    # OFF: no notice
     set_features(client, admin, bizNotifyOrders=True)
