@@ -10,6 +10,7 @@ def _up(client, h): return client.post("/media", headers=h, files={"file": ("a.p
 
 def test_identity(client, riya, dated, monkeypatch):
     from app.cache import cache
+    monkeypatch.setitem(BASE["features"], "hoodFind", True); cache.clear()       # the Hood routes this lives in need their own switch
     from app.db import SessionLocal
     from tests.conftest import login
     tid = client.post("/towns", headers=riya, json={"name": "Dharmapuri Makers"}).json()["id"]
