@@ -52,3 +52,19 @@ def test_opens_on_word_and_date_then_erased_and_exported(client, admin, riya, da
 def test_own_off(client, admin, riya, dated, monkeypatch):
     _open_gate(monkeypatch); on(client, admin, "vibeCapsule", "vibeCapsulePlace")
     own_off(client, riya, "vibeCapsule"); assert _make(client, riya).status_code == 404
+
+
+def test_coordinates_as_a_place_are_refused(client, admin, riya, dated, monkeypatch):
+    _open_gate(monkeypatch); on(client, admin, "vibeCapsule", "vibeCapsulePlace")
+    assert _make(client, riya, place={"placeId": "pl_1", "name": "Near 13.05, 80.28"}).status_code == 400
+    assert _make(client, riya, place={"placeId": "13.05,80.28", "name": "Beach"}).status_code == 400
+    assert kv("capsule_place") == []
+
+
+def test_switch_off_falls_back_to_the_date(client, admin, riya, dated, monkeypatch):
+    _open_gate(monkeypatch); on(client, admin, "vibeCapsule", "vibeCapsulePlace")
+    cid = _make(client, riya).json()["id"]
+    with SessionLocal() as db: c = db.get(M.Capsule, cid); c.unlock_at = M.now_ms() - 1; db.commit()
+    on(client, admin, "vibeCapsule", vibeCapsulePlace=False)
+    mine = next(x for x in client.get("/addons/capsules", headers=riya).json()["mine"] if x["id"] == cid)
+    assert mine["sealed"] is False and mine["text"] == "the words"

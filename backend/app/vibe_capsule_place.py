@@ -19,15 +19,19 @@ KEY, NS = "vibeCapsulePlace", "capsule_place"
 
 
 def waiting(db: Session, c: M.Capsule) -> bool:
-    """A place capsule not opened yet (capsule_json asks this)."""
-    r = db.get(M.KV, (NS, f"{c.owner_id}:{c.id}")); return bool(r and isinstance(r.value, dict) and not r.value.get("opened"))
+    """A place capsule not opened yet (capsule_json asks this). Only while its owner may still use place capsules: with the switch off, or the
+    age or place gate closed for them, it falls back to the date rule and is an ordinary capsule (never sealed for good)."""
+    r = db.get(M.KV, (NS, f"{c.owner_id}:{c.id}"))
+    if not (r and isinstance(r.value, dict) and not r.value.get("opened")): return False
+    try: _gate(db, db.get(M.User, c.owner_id)); return True
+    except HTTPException: return False
 
 
-def _gate(db: Session, u: M.User) -> None:
+def _gate(db: Session, u: M.User | None) -> None:
     from .adult import is_known_adult
     from .feature_center import may
     from .location_gate import allowed
-    if not (may(db, u, "vibeCapsule") and may(db, u, KEY)): raise HTTPException(404, "Not available")
+    if u is None or not (may(db, u, "vibeCapsule") and may(db, u, KEY)): raise HTTPException(404, "Not available")
     if not is_known_adult(u): raise HTTPException(403, "Place capsules are for people with a confirmed age of 18 or more")
     if not allowed(db, u): raise HTTPException(404, "Not available")
 
@@ -45,6 +49,8 @@ class PlaceCapsuleIn(BaseModel):
 @router.post("/vibe-capsules/place")
 def make(b: PlaceCapsuleIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
+    from .serial import no_coords
+    no_coords(b.place.name); no_coords(b.place.placeId)      # a position written as a place is refused (400), never stored
     out = capsule_create(CapsuleIn(title=b.title, text=b.text, unlockAt=b.unlockAt, audience="me"), u, db)
     db.add(M.KV(ns=NS, key=f"{u.id}:{out['id']}", value={"placeId": b.place.placeId, "name": b.place.name.strip(), "opened": None})); db.commit()
     c = db.get(M.Capsule, out["id"]); return {**capsule_json(db, c, u), "place": {"placeId": b.place.placeId, "name": b.place.name.strip()}}
