@@ -90,7 +90,10 @@ def choices(rid: str, a: M.User = Depends(NUMBERS), db: Session = Depends(get_db
     if head not in ("settings", "social", "profile") or r["kind"] not in ("bool", "enum") or not path: return {"id": rid, "counts": None, "why": "Only yes/no and pick-one settings kept on the person are counted."}
     col = {"settings": M.User.settings, "social": M.User.social, "profile": M.User.profile}[head]
     v = col[tuple(path.split("."))].as_string().label("v")
-    sub = select(v).where(M.User.role.notin_(("owner",))).subquery()      # a labelled subquery: no bound value in both SELECT and GROUP BY (psycopg)
+    from .leaving import away_sql
+    from .perms import STAFF_ROLES
+    real = (M.User.role.notin_(STAFF_ROLES), M.User.suspended.is_(False), M.User.settings["deletedAt"].as_string().is_(None), away_sql(M.User.id, ""))   # people, not staff, suspended, erased or leaving (vibeloop4 LOW)
+    sub = select(v).where(*real).subquery()      # a labelled subquery: no bound value in both SELECT and GROUP BY (psycopg)
     counts = {("not set" if k is None else str(k)): n for k, n in db.execute(select(sub.c.v, func.count()).group_by(sub.c.v)).all()}
     from .small_groups import folded
     audit(db, a.handle, "settings.choices", rid); db.commit()
