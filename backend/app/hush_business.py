@@ -35,6 +35,11 @@ SETTINGS = {
     "accountManagement": (["owner", "admins"], "owner"),
 }
 assert len(SETTINGS) == 20
+# only these change behaviour today; the rest are shown as "later" and stay at their default until a route acts on them (no label-only switches)
+ACTIVE = {"identity", "privateProfile", "privateOffers", "privateGroups", "customerConsent"}
+FIXED = {"customerConsent": "required"}      # "ask" isn't built: consent is always required
+MAX_PER_OFFER = 100
+IST_MS = 19_800_000
 
 
 def _on(db: Session, u: M.User):
@@ -45,7 +50,8 @@ def _on(db: Session, u: M.User):
 def card(db: Session, uid: str) -> dict:
     r = db.get(M.KV, (NS, uid)); v = (r.value or {}) if r else {}
     return {"name": v.get("name"), "category": v.get("category"), "about": v.get("about"), "hours": v.get("hours"),
-            "settings": {k: (v.get("settings") or {}).get(k, d) for k, (_, d) in SETTINGS.items()}}
+            "settings": {k: FIXED.get(k) or ((v.get("settings") or {}).get(k, d) if k in ACTIVE else d) for k, (_, d) in SETTINGS.items()},
+            "status": {k: "active" if k in ACTIVE else "later" for k in SETTINGS}}
 
 
 class CardIn(BaseModel):
@@ -72,6 +78,7 @@ def put_mine(b: CardIn, u: M.User = Depends(current_user), db: Session = Depends
         st = dict(v.get("settings") or {})
         for k, x in b.settings.items():
             if k not in SETTINGS or x not in SETTINGS[k][0]: raise HTTPException(400, f"{k}: one of {SETTINGS.get(k, ([],))[0]}")
+            if (k not in ACTIVE or k in FIXED) and x != (FIXED.get(k) or SETTINGS[k][1]): raise HTTPException(409, f"{k}: coming later")
             st[k] = x
         v["settings"] = st
     r.value = v; audit(db, u.handle, "hushbiz.card", ",".join(sorted((b.settings or {}).keys()))[:200]); db.commit(); return card(db, u.id)
@@ -108,7 +115,9 @@ class ConsentIn(BaseModel): offers: bool
 @router.post("/hush-business/{uid}/consent")
 def consent(uid: str, b: ConsentIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """A customer's own yes or no to that business's private offers. Saying no always works, also with the switch off."""
-    if b.offers: _on(db, u)
+    if b.offers:
+        _on(db, u)
+        if card(db, uid)["settings"]["identity"] != "on" or not _has_chat(db, uid, u.id): raise HTTPException(404, "Not found")
     key = f"{uid[:40]}:{u.id}"; r = db.get(M.KV, (CONSENT, key))
     if b.offers and not r: db.add(M.KV(ns=CONSENT, key=key, value={"at": M.now_ms()}))
     if not b.offers and r: db.delete(r)
@@ -124,18 +133,19 @@ def offer(b: OfferIn, u: M.User = Depends(__import__("app.ratelimit", fromlist=[
     _on(db, u)
     if card(db, u.id)["settings"]["privateOffers"] != "consented": raise HTTPException(409, "Turn on private offers for customers who agree first")
     from .kvutil import kv_lock
-    day = kv_lock(db, NS + "_day", u.id); v = dict(day.value or {}); today = M.now_ms() // 86_400_000
-    if v.get("day") == today and v.get("n", 0) >= OFFERS_PER_DAY: raise HTTPException(429, f"At most {OFFERS_PER_DAY} offers a day")
+    day = kv_lock(db, NS + "_day", u.id); v = dict(day.value or {}); today = (M.now_ms() + IST_MS) // 86_400_000      # India's day
+    n = v.get("n", 0) if v.get("day") == today else 0
+    if n >= OFFERS_PER_DAY: raise HTTPException(429, f"At most {OFFERS_PER_DAY} offers a day")
+    day.value = {"day": today, "n": n + 1}; db.commit()      # counted first, in its own step: two at once can't both pass, a failure still counts
     ids = [r.key.split(":", 1)[1] for r in db.scalars(select(M.KV).where(M.KV.ns == CONSENT, M.KV.key.startswith(f"{u.id}:", autoescape=True)))]
     from .routes_chat import MsgIn, send_into
     sent = 0
-    for cid_ in ids[:500]:
+    for cid_ in ids[:MAX_PER_OFFER]:
         c = _chat(db, u.id, cid_)
         if not c: continue
         try: send_into(db, c, MsgIn(text=b.text.strip()), u, ref={"type": "bizoffer"}); sent += 1
         except HTTPException: db.rollback()      # a block, a request gate, a filter: that customer is skipped
-    day = kv_lock(db, NS + "_day", u.id); v = dict(day.value or {})
-    day.value = {"day": today, "n": (v.get("n", 0) if v.get("day") == today else 0) + 1}; audit(db, u.handle, "hushbiz.offer", f"{sent} customers"); db.commit()
+    audit(db, u.handle, "hushbiz.offer", f"{sent} customers"); db.commit()
     return {"sent": sent}
 
 
