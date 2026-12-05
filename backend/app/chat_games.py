@@ -50,6 +50,10 @@ for _g in REGISTRY: BASE["features"].setdefault(f"game_{_g['id']}", False)     #
 SAME_SWITCH = {"badminton4": "badminton", "volleyball4": "volleyball"}         # four phones, two against two: the same game and the same admin switch
 for _k, _of in SAME_SWITCH.items():
     if _of in REG: REG[_k] = {**REG[_of], "id": _k, "min": 4, "max": 4}
+# D3 (owner, 5 Dec): Snakes & Ladders and Moksha Patam are one game behind one switch, game_snakeladder. The old name game_mokshapatam is
+# kept as an alias: a setting saved under it still opens the game; the admin turning the one switch off turns both off (GamesDesk).
+ALIAS = {"mokshapatam": "snakeladder"}
+ALIAS_OF = {v: k for k, v in ALIAS.items()}
 ENGINE = {"tictactoe": "line3", "wordchain": "chain"}                          # registry games the server already judges; the rest are relayed
 def rules_version(gid: str) -> str: return _hl.sha256(_json.dumps(REG[gid]["rules"], ensure_ascii=False).encode()).hexdigest()[:12]
 SEATS = {"line3": 2, "guess": 1, "chain": 12, "finish": 12}        # the most who can play
@@ -104,14 +108,17 @@ def game_open(db: Session, u: M.User, game: str) -> bool:
         from .realtime import feature
         return bool(feature(db, u, "finishMyLine"))
     if game in SEATS: return True
-    game = SAME_SWITCH.get(game, game)
+    game = ALIAS.get(SAME_SWITCH.get(game, game), SAME_SWITCH.get(game, game))
     if game in RETIRED: return False
     from . import config_resolver as R
     from .feature_registry import asked
     ck = ("vl_features", u.id if u else None)                                  # the same per-request cache as realtime.feature
     if ck not in db.info: db.info[ck] = R.resolve(db, u)["features"]
     on = asked(db.info[ck], f"game_{game}") is True                            # holds and modes apply as for every switch; keys all known (test_r51_games)
-    return on and game not in set(((u.settings or {}).get("gamesOff") or []))
+    old = ALIAS_OF.get(game)
+    if not on and old: on = asked(db.info[ck], f"game_{old}") is True           # D3: a setting saved under the old name still counts
+    off = set(((u.settings or {}).get("gamesOff") or []))
+    return on and game not in off and not (old and old in off)
 
 
 def _game_on(db: Session, u: M.User, game: str):
@@ -452,7 +459,7 @@ def leave(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get
 def registry(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The 30 games as this person may see them: each with its rules version and whether it is open to them (admin switch AND theirs)."""
     off = set(((u.settings or {}).get("gamesOff") or []))
-    return [{**_shape(g), "rulesVersion": rules_version(g["id"]), "open": game_open(db, u, g["id"]), "mine": g["id"] not in off, "judged": engine(g["id"]) != "relay", "retired": g["id"] in RETIRED, "hidden": g["id"] in RETIRED} for g in REGISTRY]
+    return [{**_shape(g), "rulesVersion": rules_version(g["id"]), "open": game_open(db, u, g["id"]), "mine": g["id"] not in off, "judged": engine(g["id"]) != "relay", "retired": g["id"] in RETIRED, "hidden": g["id"] in RETIRED or g["id"] in ALIAS, "aliasOf": ALIAS.get(g["id"])} for g in REGISTRY]
 
 
 @router.get("/games/{gid}")
@@ -496,7 +503,7 @@ class MineIn(BaseModel): on: bool
 @router.put("/me/games/{game}")
 def my_game(game: str, b: MineIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The person's own ON/OFF for one game (R51). Turning it off always works; on counts only where the admin has it on."""
-    game = SAME_SWITCH.get(game, game)
+    game = SAME_SWITCH.get(game, game); game = ALIAS.get(game, game)
     if game not in REG: raise HTTPException(404, "No such game")
     from .private_account import fresh_settings; fresh_settings(db, u)
     s = dict(u.settings or {}); off = [x for x in (s.get("gamesOff") or []) if x in REG and x != game]
