@@ -409,6 +409,19 @@ proPassport|Professional Passport|Certificates and skills
 emojiSections|Emoji sections|Groups in the reaction list
 emojiSuggest|Emoji suggestions|While typing
 mojiFavs|Favourite BubbleMojis|Kept on the phone
+emojiKeyboard|Emoji keyboard|Type our own drawn emojis into chats, comments and posts; older apps see the normal emoji
+landingHelpAsk|Help box on the website|Answers questions on the website from our published help articles only
+motionLibrary|Motion library|Ready-made movements to add to a video in Studio
+partnerships|Business and creator partnerships|Businesses offer paid work to creators and agree terms inside VibeLoop
+publicSite.views|Website view counts|Count how often a public Drop is opened on the website, shown to its creator
+studioWrite|Writing help in Studio|A first caption, title, script or description written by our own text model
+adworks.adLibraryPublic|Public Ad Library|Anyone can see which ads ran in the last 90 days and who paid for them
+adworks.linkRecheck|Ad link re-check|Links in approved ads are checked again every hour; a bad one goes back to review
+uploadHealthGate|Upload health check|A video is refused while the server can't process it, so nothing is kept half done
+searchMoreTypes|Jobs and businesses in search|Glow search also finds open jobs and businesses with a live page
+partnerHubRoles|More business team roles|Marketing manager and customer support roles in a business team
+adPools|House and external ads|Our own products are advertised apart from businesses and are never charged
+adZones|Ad zones|Places with their own advertising rules, switched on one by one by staff
 smartChips|Reply suggestions|Short answers to tap
 smartReplyChoice|Turn off suggestions|The person's own switch
 slashCommands|Slash commands|Type / for a quick action
