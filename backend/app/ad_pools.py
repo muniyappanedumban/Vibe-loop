@@ -60,9 +60,10 @@ def product(db: Session, pid: str) -> dict | None:
     """Tab vibeloop4's ProductRegistry when it is there; until then a product named by staff here (id and name only)."""
     try:
         from .app_family import product as reg
-        return reg(db, pid)
-    except ImportError:
+    except ModuleNotFoundError as e:
+        if e.name not in ("app.app_family", "app_family"): raise      # vibeloop4: only a missing registry module falls back, never an error inside it
         r = db.get(M.KV, (NS, f"_product:{pid}")); return r.value if r and isinstance(r.value, dict) else None
+    return reg(db, pid)
 
 
 def house_account(db: Session, pid: str) -> A.Advertiser | None:

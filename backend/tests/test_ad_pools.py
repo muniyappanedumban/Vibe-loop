@@ -64,3 +64,34 @@ def test_each_placement_serves_one_pool_unless_two_people_mix(client, admin, riy
     assert client.get("/admin/adpools/inventory", headers=admin).json()["feed"]["pool"] == "house"
     assert put(admin, "external").json()["pool"] == "external"; assert slot() == c["id"]
     assert client.put("/admin/adpools/inventory/hush_inbox", headers=admin, json={"pool": "house", "reason": "trying the pools here"}).status_code == 400
+
+
+def test_the_real_registry_is_asked_and_a_broken_one_is_not_hidden(monkeypatch):
+    """vibeloop4 HIGH: product() asks app_family (the ProductRegistry) when it exists; only a missing module falls back; an error inside it shows."""
+    import sys, types
+    from app import ad_pools as AP
+    fake = types.ModuleType("app.app_family"); fake.product = lambda db, pid: {"id": pid, "status": "active", "adAuthorised": False}
+    monkeypatch.setitem(sys.modules, "app.app_family", fake)
+    assert AP.product(None, "dendo") == {"id": "dendo", "status": "active", "adAuthorised": False}
+    class C: id = "cmp_r"
+    class DB:
+        def __init__(s): s.info = {}
+        def get(s, model, key): return type("R", (), {"value": {"pool": "house", "productId": "dendo"}})()
+    monkeypatch.setattr(AP, "on", lambda db: True); assert AP.house_may_run(DB(), C) is False          # not authorised in the registry: no delivery
+    def boom(db, pid): raise ImportError("inside the registry")
+    fake.product = boom
+    with pytest.raises(ImportError): AP.product(None, "dendo")
+
+
+def test_no_business_route_and_no_outcome_charge_for_a_house_campaign(client, admin, riya, monkeypatch):
+    """vibeloop4 MED: an outcome is never billed to a house campaign; the house account's holder can't change it through /business routes."""
+    from app.cache import cache
+    from app import ad_outcomes as AO
+    on(client, admin, cpmRate=20000, maxPerUserDay=10)
+    monkeypatch.setitem(BASE["features"], "adPools", True); cache.clear(); now = M.now_ms()
+    client.post("/admin/adpools/house-account", headers=admin, json={"productId": "dendo", "productName": "Dendo", "ownerHandle": "@zoya.draws", "reason": "Dendo's own account for house ads"})
+    hc = client.post("/admin/adpools/campaigns", headers=admin, json={"productId": "dendo", "name": "Order on Dendo", "startAt": now, "endAt": now + 86_400_000}).json()
+    with SessionLocal() as db: assert AO.bill(db, db.get(A.Campaign, hc["id"]), "lead", "r1") is None
+    h = login(client, "u4@demo.vibeloop.app")      # @zoya.draws holds the house account
+    assert client.post(f"/business/campaigns/{hc['id']}/pause", headers=h).status_code == 403
+    assert client.get(f"/business/campaigns/{hc['id']}/report", headers=h).status_code == 403

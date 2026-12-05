@@ -398,6 +398,7 @@ def validate_targeting(t: dict, db: Session | None = None) -> dict:
 def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Campaign]:
     a = my_adv(db, u); c = db.get(A.Campaign, cid)
     if not c or c.advertiser_id != a.id: raise HTTPException(404, "Campaign not found")
+    if AP.is_house(db, c): raise HTTPException(403, "House campaigns are changed by VibeLoop staff only")      # R170 (vibeloop4): no business route touches a house campaign
     return a, c
 
 @router.post("/business/campaigns")
