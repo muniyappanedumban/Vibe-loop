@@ -5,7 +5,9 @@ from app.config_resolver import BASE
 from app.db import SessionLocal
 
 
-def on(monkeypatch): monkeypatch.setitem(BASE["features"], "filterCatalog", True)
+def on(monkeypatch):
+    from app.cache import cache
+    monkeypatch.setitem(BASE["features"], "filterCatalog", True); cache.clear()      # the settings are cached between requests
 
 
 def test_off_is_404(client, riya):
