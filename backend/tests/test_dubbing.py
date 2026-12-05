@@ -66,3 +66,20 @@ def test_the_persons_speech_text_is_in_their_export_and_named_for_erasure(client
         db.merge(M.KV(ns="vdub", key="db_x", value={"status": "done", "by": "usr_riya", "lang": "ta", "lines": [{"at": 0, "until": 1, "said": "hi", "dubbed": "வணக்கம்"}], "at": 1})); db.commit()
         out, missing = export_kv.export(db, "usr_riya")
     assert out["vdub"][0]["lines"][0]["dubbed"] == "வணக்கம்" and "vdub" not in missing
+
+
+def test_the_ai_stop_claims_no_new_job(client, monkeypatch):
+    """c3: dubbing's worker asks the AI emergency stop, as render.py does. Waiting jobs keep their place."""
+    from app import dubbing as D, ai_stop, models as M
+    from app.db import SessionLocal
+    claimed = []
+    monkeypatch.setattr(D, "_claim", lambda db: claimed.append(1) or None)
+    with SessionLocal() as db: db.merge(M.KV(ns="kill", key=ai_stop.KEY, value={"on": True})); db.commit()
+    try:
+        assert D.run_pending(3) == 0 and claimed == []                      # stopped: nothing is even claimed
+        with SessionLocal() as db: db.merge(M.KV(ns="kill", key=ai_stop.KEY, value={"on": False})); db.commit()
+        assert D.run_pending(3) == 0 and claimed == [1]                      # on again: it looks for work (none waiting here)
+    finally:
+        with SessionLocal() as db:
+            if r := db.get(M.KV, ("kill", ai_stop.KEY)): db.delete(r)
+            db.commit()
