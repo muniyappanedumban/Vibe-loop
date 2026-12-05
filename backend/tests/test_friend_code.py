@@ -34,3 +34,14 @@ def test_once_and_taken_back(client, riya, on):
         from app.friend_codes import NS, _h
         k = db.get(M.KV, (NS, _h(c3))); k.value = {**k.value, "until": 1}; db.commit()
     assert client.post("/friend-code/use", headers=a6, json={"code": c3}).status_code == 404         # expired
+
+
+def test_not_with_a_minor(client, riya, on):
+    from app.routes_trust import is_teen
+    import app.friend_codes as FC
+    code = client.post("/me/friend-code", headers=riya).json()["code"]
+    real = FC.__dict__.get("is_teen")
+    import app.routes_trust as RT
+    keep = RT.is_teen; RT.is_teen = lambda x: getattr(x, "id", "") == "usr_riya"
+    try: assert client.post("/friend-code/use", headers=u(client, "u5"), json={"code": code}).status_code == 404
+    finally: RT.is_teen = keep

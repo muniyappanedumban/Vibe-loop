@@ -23,7 +23,7 @@ def test_off(client, riya):
     assert client.post("/conv/cv_u1/batch", headers=riya, json={"urls": ["/media/a.png", "/media/b.png"]}).status_code == 404
 
 
-def test_all_or_nothing(client, riya, on):
+def test_files_not_mine_send_nothing_then_each_is_sent(client, riya, on):
     a, b = up(client, riya, b"a"), up(client, riya, b"b"); theirs = up(client, u(client, "u1"), b"c")
     with SessionLocal() as db: before = db.query(M.ChatMsg).filter_by(conv_id="cv_u1").count()
     assert client.post("/conv/cv_u1/batch", headers=riya, json={"urls": [a, theirs]}).status_code == 400

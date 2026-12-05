@@ -83,7 +83,7 @@ class FileAskIn(_BM): text: str = _F(min_length=1, max_length=200)
 
 
 @router.post("/conv/{cid}/file-request")
-def ask_for_file(cid: str, b: FileAskIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def ask_for_file(cid: str, b: FileAskIn, u: M.User = Depends(__import__("app.ratelimit", fromlist=["write_limit"]).write_limit("message")), db: Session = Depends(get_db)):
     from .realtime import section_on; section_on(db, u, "dropRequest")
     from .routes_chat import MsgIn, send_into
     c = get_conv(db, cid, u)
@@ -99,7 +99,9 @@ def answered(db: Session, m: M.ChatMsg) -> None:
 
 
 # R164 L1208 Batch Drop (features.batchDrop, OFF): several files in one action. Each goes through the one send path (owner, size, type,
-# blocks, filters, switches); the words go with the first. All or nothing: one file refused stops the whole batch before anything is sent.
+# blocks, filters, switches); the words go with the first. Ownership of every file is checked before the first is sent; after that it stops
+# at the first refusal (a scan hold, a type or size rule): those before it stay sent, as if they had been sent one by one. Each file counts
+# against the message limit.
 _B2["features"].setdefault("batchDrop", False); _M2["batchDrop"] = ("hush", "vibeloop2", "normal", [])
 BATCH_MAX = 10
 
@@ -120,7 +122,11 @@ def send_batch(cid: str, b: BatchIn, u: M.User = Depends(current_user), db: Sess
     for it in items:      # checked first, sent second: no half batch
         mf = db.get(M.MediaFile, it.attachment.url.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id: raise _HE(400, "Upload the files first")
-    return {"messages": [send_into(db, c, it, u) for it in items]}
+    from .ratelimit import enforce_write, client_ip
+    out = []
+    for it in items:
+        enforce_write("message", u.id, "", db, u); out.append(send_into(db, c, it, u))
+    return {"messages": out}
 
 
 # R164 L1275 Plan Bubble (features.planBubble, OFF): turn a message I can read into a task or an event in my own planner, with a pointer back

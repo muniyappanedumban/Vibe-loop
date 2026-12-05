@@ -4,7 +4,7 @@ making the code I said yes. Codes can't be tried one after another (20 in 10 min
   POST /me/friend-code          make one -> {code, until}      DELETE /me/friend-code   take it back (always possible)
   POST /friend-code/use {code} become friends"""
 import hashlib, secrets
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M
@@ -19,7 +19,10 @@ NS, MINE, TTL, ALPHABET, LEN = "friendcode", "friendcode_of", 86_400_000, "23456
 GONE = "This code isn't valid any more"
 
 
-def _h(code: str) -> str: return hashlib.sha256(code.encode()).hexdigest()[:40]
+def _h(code: str) -> str:
+    """Keyed (hmac_keys): a copy of the database alone can't turn the stored values back into live codes."""
+    from .hmac_keys import mac
+    return mac("friendcode", code.encode(), 40)
 def _clean(code: str) -> str: return "".join(c for c in (code or "").upper() if c in ALPHABET)[:LEN]
 
 
@@ -57,16 +60,21 @@ def take_back(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 class UseIn(BaseModel): code: str = Field(min_length=4, max_length=20)
 
 @router.post("/friend-code/use")
-def use(b: UseIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def use(b: UseIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """One answer for every reason it doesn't work: nobody learns which codes exist or who blocked whom."""
     _on(db, u)
     from .ratelimit import limiter, _deny
     if retry := limiter.hit(f"friendcode:{u.id}", 20, 600): _deny(retry)
+    from .ratelimit import client_ip
+    if retry := limiter.hit(f"friendcode-ip:{client_ip(req)}", 100, 600): _deny(retry)      # many accounts from one place guess together
     k = db.get(M.KV, (NS, _h(_clean(b.code))), with_for_update=True) if len(_clean(b.code)) == LEN else None
     v = (k.value or {}) if k else {}; owner = db.get(M.User, v.get("owner") or "")
     from .leaving import gone_for
     from .v2common import blocked_between, are_friends
-    if not k or v.get("until", 0) < M.now_ms() or not owner or owner.id == u.id or gone_for(u, owner) or blocked_between(db, u.id, owner.id): db.rollback(); raise HTTPException(404, GONE)
+    from .realtime import feature
+    from .routes_trust import is_teen
+    bad = not k or v.get("until", 0) < M.now_ms() or not owner or owner.id == u.id or gone_for(None, owner) or blocked_between(db, u.id, owner.id) or not feature(db, owner, "friendCode")
+    if bad or is_teen(owner) or is_teen(u): db.rollback(); raise HTTPException(404, GONE)      # under 18 on either side: the normal request, which the young person answers themselves
     if not are_friends(db, u.id, owner.id):
         from .routes_identity import make_friends
         make_friends(db, u.id, owner.id)
