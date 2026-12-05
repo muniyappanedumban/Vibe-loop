@@ -63,7 +63,11 @@ def anchor(db: Session, now: int | None = None) -> dict | None:
         if r.at >= now - SETTLE_MS: break
         rows.append(r)
     if not rows: db.rollback(); return None
-    a = {"fromId": rows[0].id, "toId": rows[-1].id, "n": len(rows), "ids": [r.id for r in rows], "hash": _digest(last["hash"], rows), "at": now}
+    gaps, prev_id = [], rows[0].id      # the ids in the range NOT anchored, as [from, to] runs (usually none): compact, unlike a list of every id (vibeloop4)
+    for r in rows[1:]:
+        if r.id > prev_id + 1: gaps.append([prev_id + 1, r.id - 1])
+        prev_id = r.id
+    a = {"fromId": rows[0].id, "toId": rows[-1].id, "n": len(rows), "gaps": gaps, "hash": _digest(last["hash"], rows), "at": now}
     row.value = {"items": [*items, a]}; db.commit()
     import logging; logging.getLogger("vibeloop.audit_chain").info("audit anchor %s-%s %s", a["fromId"], a["toId"], a["hash"])   # LOW b: the newest hash leaves the database too (log shipping), so a deleted tail shows
     return a
@@ -85,10 +89,10 @@ def verify(db: Session, full: bool = False) -> dict:
     prev, broken, late = (items[start - 1]["hash"] if start else ""), None, 0
     for a in items[start:]:
         have = {r.id: r for r in _rows(db, int(a["fromId"]) - 1, int(a["toId"]), None)}
-        ids = a.get("ids") or sorted(have)
-        rows = [have[i] for i in ids if i in have]
-        late += len(set(have) - set(ids))
-        if len(rows) != len(ids) or not hmac.compare_digest(_digest(prev, rows), a["hash"]):
+        gap = lambda i, g=a.get("gaps") or []: any(lo <= i <= hi for lo, hi in g)      # noqa: E731
+        rows = [r for i, r in sorted(have.items()) if not gap(i)]
+        late += sum(1 for i in have if gap(i))
+        if len(rows) != a["n"] or not rows or rows[0].id != a["fromId"] or not hmac.compare_digest(_digest(prev, rows), a["hash"]):
             broken = {"fromId": a["fromId"], "toId": a["toId"], "at": a["at"]}; break
         prev = a["hash"]
     upto = items[-1]["toId"] if items else 0
