@@ -31,12 +31,21 @@ def visible_people(db: Session, me: M.User, ids) -> dict[str, M.User]:
     blocked = {a if b == me.id else b for a, b in db.execute(select(E.user_id, E.target).where(E.kind == "block", or_((E.user_id == me.id) & E.target.in_(ids), E.user_id.in_(ids) & (E.target == me.id))))}
     follows = set(db.scalars(select(E.target).where(E.user_id == me.id, E.kind == "follow", E.target.in_(ids))))
     lv = Leaving(db, me.id).load(ids); rows = {t.id: t for t in db.scalars(select(M.User).where(M.User.id.in_(ids)))}
-    out = {}
+    out, asked = {}, 0
     for i in ids:
-        if len(out) >= MAX_PEOPLE: break
+        if len(out) >= MAX_PEOPLE or asked >= 2 * MAX_PEOPLE: break      # the person's own switch is a config resolve each: bounded either way
         t = rows.get(i)
         if t is None or i in blocked or i in lv or gone_for(me, t) or (is_private(t) and i not in follows): continue     # a private account: only to who follows it (profile rule)
-        if may_meet(db, me, t) and may(db, t, KEY): out[i] = t
+        if not may_meet(db, me, t): continue
+        asked += 1
+        if may(db, t, KEY): out[i] = t
+    return out
+
+
+def round_robin(lists: list[list[str]]) -> list[str]:
+    """The first of each list, then the second of each, and so on."""
+    out = []
+    for k in range(max((len(x) for x in lists), default=0)): out += [x[k] for x in lists if k < len(x)]
     return out
 
 
@@ -52,7 +61,7 @@ def constellation(per: int = Query(PER_STAR, ge=1, le=20), u: M.User = Depends(c
     for ui, i in stars:
         cand[i.id] = list(db.scalars(select(UserInterest.user_id).where(UserInterest.interest_id == i.id, UserInterest.module == "glow", UserInterest.user_id != u.id,
                                                                    (UserInterest.until.is_(None)) | (UserInterest.until > now)).order_by(UserInterest.at.desc()).limit(per * 4)))
-    ok = visible_people(db, u, [p for ps in cand.values() for p in ps])      # one pass over everybody
+    ok = visible_people(db, u, round_robin(list(cand.values())))      # one pass over everybody; round-robin so a later interest isn't left empty
     nodes, edges, seen, more = [], [], {}, False
     for ui, i in stars:
         nodes.append({"id": f"i:{i.id}", "kind": "interest", "label": name(i)}); edges.append({"from": "me", "to": f"i:{i.id}"})

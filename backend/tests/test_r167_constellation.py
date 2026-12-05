@@ -73,3 +73,14 @@ def test_private_account_only_to_followers(client, admin, dated):
 def test_answer_says_when_more_may_exist(client, admin, dated):
     one, *_ = _setup(client, admin)
     assert client.get("/constellation", headers=one).json()["moreMayExist"] is False
+
+
+def test_round_robin_and_may_is_bounded(client, admin, dated, monkeypatch):
+    from app import vibe_constellation as V, feature_center as F
+    assert V.round_robin([["a", "b", "c"], ["x"], []]) == ["a", "x", "b", "c"]
+    one, *_ = _setup(client, admin); real, calls = F.may, []
+    def counted(db, u, key, *a, **k):
+        if key == V.KEY and u is not None and u.id != "u1": calls.append(u.id); return False
+        return real(db, u, key, *a, **k)
+    monkeypatch.setattr(F, "may", counted); monkeypatch.setattr(V, "MAX_PEOPLE", 1)
+    assert client.get("/constellation", headers=one).status_code == 200 and len(calls) <= 2
