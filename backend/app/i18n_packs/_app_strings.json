@@ -6513,5 +6513,11 @@
  "app.chat.CallsTop.link": "Call link",
  "app.chat.CallsTop.plan": "Plan a call",
  "app.chat.CallsTop.favourites": "Favourites \u00b7 your pinned chats",
- "app.chat.CallsTop.call": "Call"
+ "app.chat.CallsTop.call": "Call",
+ "app.chat.MoodSong.offline": "You're offline.",
+ "app.chat.MoodSong.change": "Change song",
+ "app.chat.MoodSong.add": "Add a song",
+ "app.chat.MoodSong.remove": "Remove song",
+ "app.chat.MoodSong.search": "Search songs",
+ "app.chat.MoodSong.none": "No songs found."
 }
