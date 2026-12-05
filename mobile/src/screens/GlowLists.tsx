@@ -37,7 +37,7 @@ const Off = () => <Card><Text style={T.small}>{$t("app.screens.GlowLists.not_on_
 
 function useStateList(path: string, on: boolean) {
   const [st, setSt] = useState<string | null>(null); const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (!on) return; setErr(null); call<any>('GET', st ? `${path}?state=${st}` : path).then(r => { setD(r); if (!st && r.state) setSt(r.state); }).catch(e => setErr(e?.message ?? 'Error')); }, [st, on, path]);
+  useEffect(() => { if (!on) return; setErr(null); call<any>('GET', st ? `${path}${path.includes('?') ? '&' : '?'}state=${st}` : path).then(r => { setD(r); if (!st && r.state) setSt(r.state); }).catch(e => setErr(e?.message ?? 'Error')); }, [st, on, path]);
   return { st, setSt, d, err };
 }
 
@@ -73,19 +73,27 @@ export function MostLists() {
     </>}</Screen>;
 }
 
-const HUES: [string, number][] = [['Red', 0], ['Orange', 30], ['Yellow', 55], ['Green', 120], ['Teal', 175], ['Blue', 215], ['Purple', 275], ['Pink', 325]];
-const LOOK_MOODS = ['Happy', 'Calm', 'Excited', 'Chill', 'Inspired', 'Nostalgic'];
-
 export function LookSearch() {
-  const on = useSwitch('lookSearch'); const [hue, setHue] = useState<number | null>(null); const [mood, setMood] = useState<string | null>(null); const [emoji, setEmoji] = useState('');
+  const on = useSwitch('lookSearch'); const [emoji, setEmoji] = useState('');
   const [d, setD] = useState<Drop[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  const go = () => { const q = [hue !== null ? `hue=${hue}` : '', mood ? `mood=${encodeURIComponent(mood)}` : '', emoji.trim() ? `emoji=${encodeURIComponent(emoji.trim())}` : ''].filter(Boolean).join('&'); setErr(null); call<any>('GET', `/glow/look?${q}`).then(r => setD(r.items)).catch(e => setErr(e?.message ?? 'Error')); };
-  return <Screen><Header title={$t("app.screens.GlowLists.look_title", "Search by colour or mood")} sub={$t("app.screens.GlowLists.look_sub", "Find Drops by their colour, mood or an emoji")} />
+  const go = () => { setErr(null); call<any>('GET', `/glow/look?emoji=${encodeURIComponent(emoji.trim())}`).then(r => setD(r.items)).catch(e => setErr(e?.message ?? 'Error')); };
+  return <Screen><Header title={$t("app.screens.GlowLists.emoji_title", "Search by emoji")} sub={$t("app.screens.GlowLists.emoji_sub", "Find Drops that use an emoji")} />
     {!on ? <Off /> : <>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: S.sm }}>{HUES.map(([n, h]) => <Chip key={n} label={n} active={hue === h} onPress={() => setHue(hue === h ? null : h)} />)}</View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: S.sm }}>{LOOK_MOODS.map(m => <Chip key={m} label={m} active={mood === m} onPress={() => setMood(mood === m ? null : m)} />)}</View>
       <Field value={emoji} onChangeText={setEmoji} placeholder={$t("app.screens.GlowLists.an_emoji", "An emoji")} maxLength={8} />
-      <Btn title={$t("app.screens.GlowLists.search", "Search")} disabled={hue === null && !mood && !emoji.trim()} onPress={go} style={{ marginVertical: S.sm }} />
+      <Btn title={$t("app.screens.GlowLists.search", "Search")} disabled={!emoji.trim()} onPress={go} style={{ marginVertical: S.sm }} />
       {err ? <Text style={T.small}>{err}</Text> : <Drops items={d} empty={$t("app.screens.GlowLists.no_drops", "Nothing here yet.")} />}
+    </>}</Screen>;
+}
+
+const DESI_LANGS: [string, string][] = [['', 'Any'], ['hi', 'Hindi'], ['ta', 'Tamil'], ['te', 'Telugu'], ['ml', 'Malayalam'], ['kn', 'Kannada'], ['bn', 'Bengali'], ['mr', 'Marathi'], ['gu', 'Gujarati'], ['pa', 'Punjabi'], ['en', 'English']];
+/** L991: the state and the language the person picks. */
+export function DesiVibes() {
+  const on = useSwitch('desiVibes'); const [lang, setLang] = useState('');
+  const { st, setSt, d, err } = useStateList(lang ? `/glow/desi?lang=${lang}` : '/glow/desi', on);
+  return <Screen><Header title={$t("app.screens.GlowLists.desi_vibes", "Desi Vibes")} sub={$t("app.screens.GlowLists.desi_sub", "Drops from the state and language you pick")} />
+    {!on ? <Off /> : <>
+      <StatePicker value={st} onPick={setSt} />
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: S.md }}>{DESI_LANGS.map(([k, n]) => <Chip key={k || 'any'} label={n} active={lang === k} onPress={() => setLang(k)} />)}</ScrollView>
+      {err ? <Text style={T.small}>{err}</Text> : <Drops items={d ? d.items : null} empty={$t("app.screens.GlowLists.no_drops", "Nothing here yet.")} />}
     </>}</Screen>;
 }

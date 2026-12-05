@@ -18,6 +18,7 @@ import { call, online } from '../lib/api';
 import { lexText } from '../lib/lexicon';
 import { ago } from '../lib/util';
 import { countWord } from '../lib/glowGaps';
+import { ActiveHoursCard } from './GlowCreator';
 
 function useLoad<X>(path: string | null, deps: any[] = []) {
   const [data, setData] = useState<X | null>(null); const [err, setErr] = useState('');
@@ -204,6 +205,7 @@ export function CreatorInsights() {
           {reachOn && d.topPosts.length ? <ReachBars posts={d.topPosts} /> : null}
           {d.topPosts.length ? <Mo motionKey="glow.r72_profile_creator_top_post_rank_shift">{d.topPosts.map((p: any) => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${countWord(p.views, $t("app.glowGaps.view", "view"), $t("app.glowGaps.views", "views"))}${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />)}</Mo> : <Empty text="No posts in this window." />}
         </CollapsibleSection>
+        <ActiveHoursCard />
         <Text style={[T.small, { marginTop: S.md }]}>{d.note}</Text>
       </>)}
     </Screen>

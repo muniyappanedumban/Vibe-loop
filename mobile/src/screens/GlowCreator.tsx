@@ -110,3 +110,22 @@ export function LoopRulesLink({ loopId, mine, navigation }: { loopId: string; mi
   const on = useSwitch('loopRules');
   return on ? <Btn kind="ghost" icon="shield" title={$t("app.screens.GlowCreator.loop_rules", "Rules of this Loop")} style={{ marginTop: S.sm }} onPress={() => navigation.navigate('LoopRules', { loopId, mine })} /> : null;
 }
+
+/** L1055: when the creator's audience is active (server audience_hours.py on refs/keep/vl9tab-search-all, features.audienceHours OFF). India time. */
+export function ActiveHoursCard() {
+  const on = useSwitch('audienceHours'); const [d, setD] = useState<any>(null);
+  useEffect(() => { if (on) call<any>('GET', '/me/insights/active-hours').then(setD).catch(() => setD(null)); }, [on]);
+  if (!on || !d) return null;
+  const hours: number[] = Array.isArray(d.hours) ? d.hours : []; const top = Math.max(1, ...hours);
+  return <Card style={{ marginTop: S.md }}>
+    <Text style={T.h3}>{$t("app.screens.GlowCreator.active_hours", "Active hours")}</Text>
+    {!d.enough ? <Text style={T.small}>{$t("app.screens.GlowCreator.not_enough_activity", "Not enough activity yet")}</Text> : <Mo motionKey="glow.r72_profile_creator_reach_bars_grow">
+      {hours.map((v, h) => <View key={h} style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 1 }} accessibilityLabel={`${h}:00 ${v}%`}>
+        <Text style={[T.small, { width: 40 }]}>{`${h}:00`}</Text>
+        <View style={{ height: 8, borderRadius: 4, width: `${Math.max(2, (v / top) * 70)}%`, backgroundColor: h === d.best ? '#5B4CF5' : '#C9C4F5' }} />
+        <Text style={[T.small, { marginLeft: 6 }]}>{h === d.best ? `${v}% · ${$t("app.screens.GlowCreator.best_hour", "best")}` : `${v}%`}</Text>
+      </View>)}
+      <Text style={T.small}>{$t("app.screens.GlowCreator.active_hours_note", "Share of your audience active in each hour, India time, last 28 days")}</Text>
+    </Mo>}
+  </Card>;
+}

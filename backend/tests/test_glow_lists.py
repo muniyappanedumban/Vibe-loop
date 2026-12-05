@@ -54,9 +54,12 @@ def test_most_saved_counts_people_and_never_shows_what_the_viewer_cannot_see(on,
     assert [p["id"] for p in r if p["id"].startswith("p_gl")] == sorted(["p_glfood", "p_glpong"]) and all(p["people"] == 3 for p in r if p["id"].startswith("p_gl"))
     assert client.get("/glow/most?by=discussed", headers=riya).status_code == 200
 
-def test_look_search(on, client, riya):
+def test_emoji_search(on, client, riya):
     assert "p_glpong" in ids(client.get("/glow/look", params={"emoji": "\U0001F33E"}, headers=riya))
-    got = ids(client.get("/glow/look?hue=355", headers=riya))      # hue 30 is 35 away: not in
-    assert "p_glfood" not in got and "p_glplain" in ids(client.get("/glow/look?hue=190", headers=riya))
-    assert client.get("/glow/look", headers=riya).status_code == 400 and client.get("/glow/look?emoji=a", headers=riya).status_code == 400
-    assert G.hue_near(355, 5, 20) and not G.hue_near(30, 355, 20)
+    assert client.get("/glow/look", headers=riya).status_code == 422 and client.get("/glow/look?emoji=a", headers=riya).status_code == 400
+
+def test_desi_vibes_by_state_and_language(on, client, riya):
+    with SessionLocal() as db: db.get(M.Post, "p_glfood").text = "vanakkam machan romba nalla dosa"; db.commit()
+    assert ids(client.get("/glow/desi?state=TN&lang=ta", headers=riya)) == ["p_glfood"]
+    assert "p_glfood" not in ids(client.get("/glow/desi?state=TN&lang=hi", headers=riya))
+    assert client.get("/glow/desi?state=TN&lang=xx", headers=riya).status_code == 400

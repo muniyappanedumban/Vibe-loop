@@ -35,7 +35,7 @@ const RAW: [string, string, IconName, string, string[]][] = [
     'Image Motion|Turn still images into motion|film|StudioFx', 'Voice Craft|Multilingual voiceovers|mic|Audio', 'Language Flip|Translate into Indian languages|globe|Audio',
     'Flick Factory|Produce short-form videos|film|Editor', 'Creator Calendar|Schedule content|calendar|', 'Growth Pulse|Reach and engagement analytics|chart|Growth', 'Content Battle|Compare creative variations (A/B Loops)|layers|Loops']],
   ['local', 'Loop Local', 'pin', '#FF3D9A', [
-    'Desi Vibes|Discover Indian regional content|spark|Explore', 'Namma Voice|Natural regional-language content|chat|', 'City Pulse|City-specific content feed|pin|',
+    'Desi Vibes|Discover Indian regional content|spark|DesiVibes', 'Namma Voice|Natural regional-language content|chat|', 'City Pulse|City-specific content feed|pin|',
     'Area Circle|Neighborhood communities|users|ChatMain', 'Festival Flow|Regional festival content|gift|FestivalFlow', 'Foodie Streets|Discover local food creators|flame|FoodieStreets',
     'Campus Buzz|College and campus communities|book|ChatMain', 'Match Vibes|Sports fan conversations|trophy|ChatMain', 'City Blinks|Local travel and lifestyle posts|globe|', 'Local Talent|Spotlight regional creators|star|']],
   ['expression', 'Vibe Expression', 'smile', '#FFA62E', [

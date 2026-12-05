@@ -325,12 +325,13 @@ import { VibeMarket } from '../VibeMarket';
 Object.assign(ADDON_SCREENS, { VibeMarket });
 
 // Glow gaps batch 1 (tab vibeloop7; glow_lists.py): Festival Flow, Foodie Streets, Most saved/discussed, look search. Each OFF (sectionSwitches DEFAULT_OFF)
-import { FestivalFlow, FoodieStreets, MostLists, LookSearch } from '../GlowLists';
-Object.assign(ADDON_SCREENS, { FestivalFlow, FoodieStreets, MostLists, LookSearch });
+import { FestivalFlow, FoodieStreets, MostLists, LookSearch, DesiVibes } from '../GlowLists';
+Object.assign(ADDON_SCREENS, { FestivalFlow, FoodieStreets, MostLists, LookSearch, DesiVibes });
+ADDON_ENTRIES.push({ route: 'DesiVibes', title: 'Desi Vibes', sub: 'Drops by state and language', icon: 'globe', module: 'glow' });
 ADDON_ENTRIES.push({ route: 'FestivalFlow', title: 'Festival Flow', sub: 'Festival Drops in the state you pick', icon: 'gift', module: 'glow' },
   { route: 'FoodieStreets', title: 'Foodie Streets', sub: 'Food Drops of the state you pick', icon: 'flame', module: 'glow' },
   { route: 'MostLists', title: 'Most saved and discussed', sub: 'This week, counted in people', icon: 'star', module: 'glow' },
-  { route: 'LookSearch', title: 'Search by colour or mood', sub: 'Colour, mood or an emoji', icon: 'palette', module: 'glow' });
+  { route: 'LookSearch', title: 'Search by emoji', sub: 'Drops that use an emoji', icon: 'palette', module: 'glow' });
 // Glow gaps batch 2 (tab vibeloop7; glow_profile.py): Profile Preview + Preview Grid, Thought Chain, profile layout and hidden numbers (all OFF)
 import { ProfilePreview, ThoughtChain, ProfileOptions } from '../GlowProfile';
 Object.assign(ADDON_SCREENS, { ProfilePreview, ThoughtChain, ProfileOptions });

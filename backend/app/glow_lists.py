@@ -3,8 +3,9 @@
   GET /glow/festival?state=      L1326 Festival Flow: Drops of the festival live now in the state the person PICKS (the festival theme
                                  campaigns staff schedule, config_resolver.active_campaign). Tag = the campaign key. features.festivalFlow
   GET /glow/foodie?state=        L996 Foodie Streets: food Drops most viewed by people of the picked state (regional_trends.compute). features.foodieStreets
+  GET /glow/desi?state=&lang=    L991 Desi Vibes: Drops most viewed by people of the picked state, in the picked language (text_lang, from the words). features.desiVibes
   GET /glow/most?by=saved|discussed&days=   L1591 Most Saved / Most Discussed: counted in different people, at least MIN_VIEWERS. features.mostLists
-  GET /glow/look?hue=&mood=&emoji=          L1571 search by colour, mood or emoji. features.lookSearch
+  GET /glow/look?emoji=          L1571 search by emoji. features.lookSearch (colour and mood: colour_search.py G16, not repeated here)
 
 The state is the one the person picks (query) or the home state they set by hand (/me/region); never a position. Every Drop shown passes
 routes_feed.viewable_posts for the viewer (blocks, private accounts, circles, hidden, scheduled), then content preferences."""
@@ -20,11 +21,10 @@ from .config_resolver import BASE
 from .feature_registry import META
 
 router = APIRouter(tags=["glow-lists"])
-SWITCHES = ("festivalFlow", "foodieStreets", "mostLists", "lookSearch")
+SWITCHES = ("festivalFlow", "foodieStreets", "mostLists", "lookSearch", "desiVibes")
 for _k in SWITCHES:
     BASE["features"].setdefault(_k, False); META[_k] = ("glow", "vibeloop7", "normal", [])
 FOOD = {"food", "foodie", "streetfood", "recipe", "recipes", "cooking", "biryani", "dosa", "chai", "homekitchen"}
-MOODS = 40      # longest mood word
 PAGE, SCAN = 20, 400
 
 def _on(db: Session, u: M.User, k: str):
@@ -79,6 +79,18 @@ def foodie(state: str | None = Query(None, max_length=4), u: M.User = Depends(cu
     ids = [i for i in top if i in rows and (rows[i].interest == "Food" or _tags(rows[i]) & FOOD)]
     return {"state": st, "items": _show(db, u, ids)}
 
+@router.get("/glow/desi")
+def desi(state: str | None = Query(None, max_length=4), lang: str | None = Query(None, max_length=3), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u, "desiVibes"); st = _state(db, u, state)
+    from .text_lang import LANGS, language
+    if lang and lang not in LANGS: raise HTTPException(400, "Unknown language")
+    if not st: return {"state": None, "lang": lang, "items": [], "note": "Pick a state"}
+    from .regional_trends import compute
+    top = [x["postId"] for x in compute(db, 168, st, None, 100)["posts"]]
+    rows = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_(top)))} if top else {}
+    ids = [i for i in top if i in rows and (not lang or language(rows[i].text) == lang)]
+    return {"state": st, "lang": lang, "langs": LANGS, "items": _show(db, u, ids)}
+
 @router.get("/glow/most")
 def most(by: Literal["saved", "discussed"] = "saved", days: int = Query(7, ge=1, le=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "mostLists")
@@ -95,22 +107,16 @@ def most(by: Literal["saved", "discussed"] = "saved", days: int = Query(7, ge=1,
     count = {i: c for i, c in rows}; items = _show(db, u, [i for i, _ in rows])
     return {"by": by, "days": days, "items": [{**p, "people": count.get(p["id"])} for p in items]}
 
-def hue_near(a: int, b: int, w: int) -> bool: d = abs(a - b) % 360; return min(d, 360 - d) <= w
-
 @router.get("/glow/look")
-def look(hue: int | None = Query(None, ge=0, le=360), mood: str | None = Query(None, max_length=MOODS), emoji: str | None = Query(None, max_length=8),
-         cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def look(emoji: str = Query(..., min_length=1, max_length=8), cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "lookSearch")
-    mood = (mood or "").strip() or None; emoji = (emoji or "").strip() or None
-    if hue is None and not mood and not emoji: raise HTTPException(400, "Pick a colour, a mood or an emoji")
-    if emoji and any(c.isalnum() for c in emoji): raise HTTPException(400, "Only an emoji")
+    emoji = emoji.strip()
+    if not emoji or any(c.isalnum() or c.isspace() for c in emoji): raise HTTPException(400, "Only an emoji")
     from .routes_search2 import open_to
     from .leaving import away_sql
-    q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.author_id.in_(open_to(u)), away_sql(M.Post.author_id, u.id))  # noqa: E712
-    if mood: q = q.where(func.lower(M.Post.mood) == mood.lower())
-    if emoji: q = q.where(M.Post.text.contains(emoji, autoescape=True))
+    q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.author_id.in_(open_to(u)), away_sql(M.Post.author_id, u.id),  # noqa: E712
+                             M.Post.text.contains(emoji, autoescape=True))
     if cursor: q = q.where(M.Post.at < cursor)
     rows = list(db.scalars(q.order_by(M.Post.at.desc()).limit(SCAN)))
-    if hue is not None: rows = [p for p in rows if hue_near(p.hue or 0, hue, 20)]
     items = _show(db, u, [p.id for p in rows]); at = {p.id: p.at for p in rows}
     return {"items": items, "next": at[items[-1]["id"]] if len(items) == PAGE else None}
