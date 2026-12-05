@@ -4,10 +4,10 @@ features.vibeSphere (OFF) AND the person's own choice (feature_center.may). Each
   hoods    features.towns + screens.Towns (as the middleware asks for /towns): the Hoods the person is a member of, not banned from, not suspended:
            members and board posts in the last 24 h. Counts only, no names of others.
   places   features.placeBlinks: place NAMES with live Blinks for everyone in the last 24 h, from FLOOR or more different adult authors; a count
-           per place, no Blinks and no authors (Place Blinks shows them, with its own checks). worldWindow: only says it is on (Discover opens it).
+           per place (newest first, live ones, not from private accounts), no Blinks and no authors (Place Blinks shows them, with its own checks). worldWindow: only says it is on (Discover opens it).
   GET /sphere"""
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -43,18 +43,21 @@ def _places(db: Session, u: M.User):
     from .serial import safe_place
     from .adult import is_known_adult
     from .leaving import leaving
+    from .private_account import is_private
     out = {"worldWindow": feature(db, u, "worldWindow") is True}
     if feature(db, u, "placeBlinks") is not True: return out
     rows = db.execute(select(M.Spark.place, M.Spark.author_id).where(M.Spark.place.is_not(None), M.Spark.at > M.now_ms() - DAY, M.Spark.close == False,  # noqa: E712
-                                                                      M.Spark.include_ids.is_(None), M.Spark.hide_from.is_(None)).limit(5000)).all()
+                                                                      M.Spark.include_ids.is_(None), M.Spark.hide_from.is_(None),
+                                                                      or_(M.Spark.expires_at.is_(None), M.Spark.expires_at > M.now_ms())).order_by(M.Spark.at.desc()).limit(5000)).all()
     authors = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({a for _, a in rows} or {""})))}
-    ok = {i for i, a in authors.items() if is_known_adult(a) and not a.suspended and not leaving(a)}      # never under-18s by place
-    by: dict[str, tuple[str, set]] = {}
+    ok = {i for i, a in authors.items() if is_known_adult(a) and not a.suspended and not leaving(a) and not is_private(a)}      # never under-18s by place; private accounts don't count
+    from collections import Counter
+    by: dict[str, tuple[Counter, set]] = {}
     for place, a in rows:
         name = safe_place(place)
         if not name or a not in ok: continue
-        k = " ".join(name.split()).lower(); by.setdefault(k, (name, set()))[1].add(a)
-    top = sorted(((n, len(s)) for n, s in by.values() if len(s) >= FLOOR), key=lambda x: (-x[1], x[0]))[:10]
+        k = " ".join(name.split()).lower(); got = by.setdefault(k, (Counter(), set())); got[0][name] += 1; got[1].add(a)
+    top = sorted(((n.most_common(1)[0][0], len(s)) for n, s in by.values() if len(s) >= FLOOR), key=lambda x: (-x[1], x[0]))[:10]      # the spelling most used
     out["active"] = [{"place": n, "people": c} for n, c in top]
     return out
 

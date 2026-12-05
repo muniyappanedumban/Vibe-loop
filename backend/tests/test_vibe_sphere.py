@@ -45,3 +45,15 @@ def test_places_floor_and_never_minors(client, admin, riya):
     assert client.get("/sphere", headers=riya).json()["places"]["active"] == []      # an under-18 never counts by place
     blink("u4", "Near 12.97, 77.59"); blink("u5", "Near 12.97, 77.59"); blink("u6", "Near 12.97, 77.59")
     assert all("12.97" not in x["place"] for x in client.get("/sphere", headers=riya).json()["places"]["active"])
+
+def test_places_leave_out_expired_and_private(client, admin, riya):
+    cfg(client, admin, {"features": {"vibeSphere": True, "placeBlinks": True}})
+    for uid in ("u1", "u2", "u3", "u4"): age(uid, "1990-01-01", False)
+    for uid in ("u1", "u2", "u3"): blink(uid, "Mylapore, Chennai")
+    assert client.get("/sphere", headers=riya).json()["places"]["active"] == [{"place": "Mylapore, Chennai", "people": 3}]
+    with SessionLocal() as db:
+        from sqlalchemy import select
+        s = db.scalars(select(M.Spark).where(M.Spark.author_id == "u3")).first(); s.expires_at = M.now_ms() - 1000
+        x = db.get(M.User, "u2"); x.social = {**(x.social or {}), "privacy": {"privateAccount": True}}; db.commit()
+    blink("u4", "Mylapore, Chennai")
+    assert client.get("/sphere", headers=riya).json()["places"]["active"] == []      # u3's has expired, u2 is private: only u1 and u4 left

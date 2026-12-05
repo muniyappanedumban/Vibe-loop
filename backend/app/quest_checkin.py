@@ -5,12 +5,13 @@ A place is a NAME the person picks (serial.safe_place refuses coordinates); noth
   POST   /quest/checkin {place}          one per person, place and IST day; at most 30 a day
   GET    /quest/checkins                 the person's own, newest first (at most 100)
   DELETE /quest/checkins/{key}           takes one back (the key the list gives)
-Stored in kv ns "questci", key "{uid}:{place}:{day}", value {owner, place, name, at}: given in the data download, erased with the account.
+Stored in kv ns "questci", key "{uid}:{hash of the place}:{day}" (at most ~60 characters, whatever the name), value {owner, place, name, at}: given in the data download, erased with the account.
 Checking in at a place on one's own travel list marks it visited (that person's own row only)."""
+import hashlib
 from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -27,6 +28,9 @@ def _day(ms: int) -> str: return datetime.fromtimestamp(ms / 1000, IST).strftime
 def place_key(name: str) -> str: return " ".join(name.split()).lower()
 
 
+def _h(name: str) -> str: return hashlib.sha1(place_key(name).encode()).hexdigest()[:16]      # the key never gets cut: KV.key is 80 characters
+
+
 def _open(db: Session, u: M.User) -> None:
     """Every door asks all of it, each time."""
     from .realtime import feature
@@ -39,7 +43,7 @@ def _open(db: Session, u: M.User) -> None:
 
 def checked_in(db: Session, uid: str, key: str, since: int) -> bool:
     """For missions: did this person check in at this place (place_key) at or after `since` (ms)? Their own rows only."""
-    pre = f"{uid}:{place_key(key)}:"
+    pre = f"{uid}:{_h(key)}:"
     return any((r.value or {}).get("at", 0) >= since for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(pre))))
 
 
@@ -54,15 +58,15 @@ def check_in(b: CheckIn, u: M.User = Depends(current_user), db: Session = Depend
     name = safe_place(" ".join(b.place.split()))
     if not name: raise HTTPException(400, "Pick a place by its name")
     db.get(M.User, u.id, with_for_update=True)      # two taps at once count once
-    now = M.now_ms(); day = _day(now); k = f"{u.id}:{place_key(name)}:{day}"
+    now = M.now_ms(); day = _day(now); k = f"{u.id}:{_h(name)}:{day}"
     if db.get(M.KV, (NS, k)): return {"key": k, "place": name, "at": db.get(M.KV, (NS, k)).value.get("at"), "new": False}
-    today = [r for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{u.id}:"))) if r.key.endswith(f":{day}")]
-    if len(today) >= PER_DAY: raise HTTPException(429, "That's enough check-ins for today")
-    db.add(M.KV(ns=NS, key=k[:80], value={"owner": u.id, "place": place_key(name), "name": name, "at": now}))
+    today = db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{u.id}:%:{day}")))
+    if today >= PER_DAY: raise HTTPException(429, "That's enough check-ins for today")
+    db.add(M.KV(ns=NS, key=k, value={"owner": u.id, "place": place_key(name), "name": name, "at": now}))
     for t in db.scalars(select(TravelSave).where(TravelSave.user_id == u.id, TravelSave.visited == False)):  # noqa: E712
         if place_key(t.place) == place_key(name): t.visited = True
     db.commit()
-    return {"key": k[:80], "place": name, "at": now, "new": True}
+    return {"key": k, "place": name, "at": now, "new": True}
 
 
 @router.get("/quest/checkins")

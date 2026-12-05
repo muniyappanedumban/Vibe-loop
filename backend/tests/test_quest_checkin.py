@@ -72,3 +72,12 @@ def test_a_day_has_a_limit(client, admin, riya, gate, monkeypatch):
     from app import quest_checkin as Q
     monkeypatch.setattr(Q, "PER_DAY", 2)
     assert [client.post("/quest/checkin", headers=riya, json={"place": f"Place {i}"}).status_code for i in range(3)] == [200, 200, 429]
+
+def test_long_place_names_keep_their_own_key(client, admin, riya, gate):
+    cfg(client, admin, {"features": {"vibeQuest": True}}); uid = me(client, riya); before = M.now_ms() - 1
+    a, b = "A" * 60 + " Market Road, Bengaluru Urban Karnataka", "A" * 60 + " Temple Street, Bengaluru Urban Karnataka"
+    ka, kb = (client.post("/quest/checkin", headers=riya, json={"place": p}).json() for p in (a, b))
+    assert ka["new"] and kb["new"] and ka["key"] != kb["key"] and len(ka["key"]) <= 80 and ka["key"].endswith(":" + ka["key"].rsplit(":", 1)[1])
+    from app.quest_checkin import checked_in
+    with SessionLocal() as db: assert checked_in(db, uid, a, before) and checked_in(db, uid, b, before)
+    assert {x["place"] for x in client.get("/quest/checkins", headers=riya).json()["items"]} == {a, b}
