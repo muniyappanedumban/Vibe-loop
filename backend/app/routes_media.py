@@ -395,12 +395,14 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
         return {**spark_out(ex), **look_recipe.blinks(db, u, [ex]).get(ex.id, {}), **BL.tray(db, u, [ex]).get(ex.id, {})}
     if b.hours not in (1, 6, 12, 24): raise HTTPException(400, "Story timer must be 1, 6, 12 or 24 hours")
     if not b.text.strip() and not b.mediaUrl: raise HTTPException(400, "Write something or add a photo or video")      # words are optional with a photo or video
-    if b.lens and b.lens not in LENS_KEYS: raise HTTPException(400, "Unknown lens")
+    from . import filter_catalog as FC
+    if b.lens and b.lens not in LENS_KEYS and not FC.usable(db, u, b.lens): raise HTTPException(400, "Unknown lens")
+    if b.lens and not FC.allowed(db, u, b.lens): raise HTTPException(400, "This look is turned off")
     from .user_app import get as ua_get
     from .config_resolver import resolve as _resolve
     ucfg = _resolve(db, u)
     if b.hours > (bh := ua_get(ucfg, "limits.blinkHours")): raise HTTPException(400, f"Blinks last at most {bh} hours")
-    if b.lens and b.lens != "none" and b.lens not in ua_get(ucfg, "defaults.glow.lenses"): raise HTTPException(400, "This lens is turned off")
+    if b.lens and b.lens != "none" and b.lens in LENS_KEYS and b.lens not in ua_get(ucfg, "defaults.glow.lenses"): raise HTTPException(400, "This lens is turned off")
     check_video_length(media_for(db, b.mediaUrl), ua_get(ucfg, "limits.blinkVideoMaxSec"))
     look = look_recipe.check(db, u, b.recipe, b.lens, bool(b.mediaUrl)); layers = look_recipe.check_layers(db, u, b.layers, not b.close)
     chain_id = None

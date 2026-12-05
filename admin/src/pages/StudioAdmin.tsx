@@ -5,15 +5,17 @@ import { KIT } from '../App';
 import { api } from '../api';
 import { TOOL_TEXT, perDayProblem, toolRows, type Tool } from '../studioTools';
 
-type Layer = Record<string, unknown> & { studioTools?: Record<string, Partial<Tool>> };
+type Dl = { cleanFree: boolean; watermarkRequired: boolean };
+type Layer = Record<string, unknown> & { studioTools?: Record<string, Partial<Tool>>; downloads?: Partial<Dl> };
+const DL: Dl = { cleanFree: false, watermarkRequired: true };   // backend entitlements.DOWNLOADS
 type Health = { engine: string; last24h: Record<string, number>; maxSec: number; qualities: string[] };
 
 export function StudioAdmin() {
   const { Card, Pill, Toggle } = KIT;
   const [rows, setRows] = useState<Record<string, Tool> | null>(null); const [h, setH] = useState<Health | null>(null); const [dirty, setDirty] = useState<Set<string>>(new Set());
-  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [dl, setDl] = useState<Dl | null>(null);
   const load = useCallback(async () => {
-    try { setRows(toolRows((await api<{ layers: Record<string, Layer> }>('/admin/config/layers')).layers.base?.studioTools)); setDirty(new Set()); } catch (e) { setMsg((e as Error).message); }
+    try { const b = (await api<{ layers: Record<string, Layer> }>('/admin/config/layers')).layers.base; setRows(toolRows(b?.studioTools)); setDl({ ...DL, ...(b?.downloads ?? {}) }); setDirty(new Set()); } catch (e) { setMsg((e as Error).message); }
     try { setH(await api<Health>('/admin/studio/health')); } catch (e) { setMsg((e as Error).message); }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -22,6 +24,10 @@ export function StudioAdmin() {
     setBusy(true); setMsg(null);
     try { const base: Layer = { ...((await api<{ layers: Record<string, Layer> }>('/admin/config/layers')).layers.base ?? {}) };   // read again: only the tools changed here are replaced
       await api('/admin/config/base', { method: 'PUT', body: { ...base, studioTools: { ...(base.studioTools ?? {}), ...Object.fromEntries([...dirty].map(k => [k, rows[k]])) } } });
+      await load(); setMsg('Saved (versioned, audited)'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const saveDl = async (k: keyof Dl) => { if (!dl) return; setBusy(true); setMsg(null);
+    try { const base: Layer = { ...((await api<{ layers: Record<string, Layer> }>('/admin/config/layers')).layers.base ?? {}) };
+      await api('/admin/config/base', { method: 'PUT', body: { ...base, downloads: { ...DL, ...(base.downloads ?? {}), [k]: !dl[k] } } });
       await load(); setMsg('Saved (versioned, audited)'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
@@ -34,6 +40,13 @@ export function StudioAdmin() {
           <td><input aria-label={`${TOOL_TEXT[k]}: per day`} type="number" min={0} max={1000} value={t.perDay} onChange={e => set(k, { perDay: Number(e.target.value) })} /></td></tr>)}
       </tbody></table></div><button className="btn sm mt" disabled={busy || !dirty.size} onClick={save}>Save tools</button></> : <p className="muted">Loading…</p>}
     </Card>
+    {dl ? <Card title="Downloads of Glow media">
+      <p className="muted small">Only while media downloads (features.mediaDownloads) are on, and only for Drops whose author lets others save them. The author always gets their own file without a watermark. Hush media can never be downloaded.</p>
+      <table className="tbl"><tbody>
+        <tr><td>Save without watermark is free (no purchase)</td><td><Toggle label="Save without watermark is free" on={dl.cleanFree} disabled={busy} onClick={() => saveDl('cleanFree')} /></td></tr>
+        <tr><td>Others' standard saves carry the watermark</td><td><Toggle label="Standard saves carry the watermark" on={dl.watermarkRequired} disabled={busy} onClick={() => saveDl('watermarkRequired')} /></td></tr>
+      </tbody></table>
+    </Card> : null}
     {h ? <Card title="Rendering, last 24 hours" extra={<Pill tone={h.engine === 'stub' ? 'amber' : 'mint'}>{h.engine === 'stub' ? 'no engine installed' : h.engine}</Pill>}>
       {h.engine === 'stub' ? <p className="small">Jobs wait in the queue until a rendering engine is installed.</p> : null}
       <p>{['queued', 'running', 'done', 'failed'].map(s => `${s}: ${h.last24h[s] ?? 0}`).join(' · ')}</p>

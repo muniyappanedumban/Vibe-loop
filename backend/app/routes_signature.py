@@ -125,7 +125,9 @@ def _darkroom(db: Session, u: M.User, b: CanvasIn, old: dict, public: bool = Tru
             if e.rotate % 90: raise HTTPException(400, "Rotate in steps of 90°")
             if e.aspect not in ASPECTS: raise HTTPException(400, f"Size must be one of {', '.join(ASPECTS)}")
             from .v2common import LENS_KEYS
-            if e.filter and e.filter not in LENS_KEYS: raise HTTPException(400, "Unknown filter")
+            from . import filter_catalog as FC
+            if e.filter and e.filter not in LENS_KEYS and not FC.usable(db, u, e.filter): raise HTTPException(400, "Unknown filter")
+            if e.filter and not FC.allowed(db, u, e.filter): raise HTTPException(400, "This look is turned off")
             if e.crop and (e.crop.x + e.crop.w > 1.001 or e.crop.y + e.crop.h > 1.001): raise HTTPException(400, "Crop must stay inside the photo")
             eds.append({"rotate": e.rotate % 360, "flip": e.flip, "aspect": e.aspect, **({"crop": {k: round(v, 4) for k, v in e.crop.model_dump().items()}} if e.crop else {}),
                         **({"filter": e.filter} if e.filter and e.filter != "none" else {}), **({"light": round(e.light, 2)} if e.light else {}),

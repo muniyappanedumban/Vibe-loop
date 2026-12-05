@@ -46,10 +46,11 @@ def test_the_app_is_told_what_can_be_saved(client, admin, riya):
     _switch(client, admin, True)
     try:
         one = [{"item": 1, "kind": "video", "clean": False, "uhd": False, "review": False}]      # the address elsewhere can't be downloaded; the number stays the one download() wants
-        assert client.get(url, headers=riya).json() == {"mine": True, "downloads": False, "items": one}
-        assert client.get(url, headers=admin).json() == {"mine": False, "downloads": False, "items": []}
+        own = [{**one[0], "clean": True}]      # the author always gets their own file clean
+        assert client.get(url, headers=riya).json() == {"mine": True, "downloads": False, "items": own, "cleanFree": False}
+        assert client.get(url, headers=admin).json() == {"mine": False, "downloads": False, "items": [], "cleanFree": False}
         assert client.put(url, json={"downloads": True}, headers=riya).status_code == 200
-        assert client.get(url, headers=admin).json() == {"mine": False, "downloads": True, "items": one}
+        assert client.get(url, headers=admin).json() == {"mine": False, "downloads": True, "items": one, "cleanFree": False}
         assert client.get(f"/posts/{pid}/download?item=1", headers=admin).status_code == 200
         with SessionLocal() as db: db.get(M.Post, pid).hidden = True; db.commit()
         assert client.get(url, headers=admin).status_code == 404

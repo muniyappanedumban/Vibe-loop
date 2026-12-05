@@ -6736,5 +6736,8 @@
  "app.chat.CallsTop.link": "Call link",
  "app.chat.CallsTop.plan": "Plan a call",
  "app.chat.CallsTop.favourites": "Favourites \u00b7 your pinned chats",
- "app.chat.CallsTop.call": "Call"
+ "app.chat.CallsTop.call": "Call",
+ "app.screens.Studio.filter_all": "All",
+ "app.components.SaveMedia.save_marked": "Save with watermark",
+ "app.components.SaveMedia.others_default": "New Drops: others may save my media"
 }

@@ -10,28 +10,30 @@ import { call, online, useSession } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 
 type Item = { item: number; kind: string; clean: boolean; uhd: boolean; review?: boolean };
-type Options = { mine: boolean; downloads: boolean; items: Item[] };
+type Options = { mine: boolean; downloads: boolean; items: Item[]; cleanFree?: boolean };
 export function SaveMedia({ postId, done }: { postId: string; done: () => void }) {
-  const me = useSession(s => s.activeId); const [o, setO] = useState<Options | null>(null); const [at, setAt] = useState(0); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const me = useSession(s => s.activeId); const [def, setDef] = useState<boolean | null>(null); const [o, setO] = useState<Options | null>(null); const [at, setAt] = useState(0); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const path = `/posts/${encodeURIComponent(postId)}`;
   useEffect(() => {
     setO(null); setAt(0); setErr(null); if (!online()) return; let live = true; const who = scope();
-    call<Options>('GET', `${path}/download-settings`).then(r => { if (live && same(who)) setO(r); }).catch(() => {}); return () => { live = false; };   // no answer: nothing is offered
+    call<Options>('GET', `${path}/download-settings`).then(r => { if (live && same(who)) setO(r); if (live && same(who) && r.mine) call<{ allow: boolean }>('GET', '/me/downloads-default').then(d => { if (live && same(who)) setDef(d.allow); }).catch(() => {}); }).catch(() => {}); return () => { live = false; };   // no answer: nothing is offered
   }, [path, me]);
   if (!o) return null;
   const run = async (fn: () => Promise<void>) => { if (busy) return; setBusy(true); setErr(null); const who = scope(); try { await fn(); } catch (e: any) { if (same(who)) setErr(e?.message ?? $t("app.components.SaveMedia.failed", "That didn't work. Try again.")); } finally { setBusy(false); } };
   const allow = () => run(async () => { const who = scope(), r = await call<{ downloads: boolean }>('PUT', `${path}/download-settings`, { downloads: !o.downloads }); if (same(who)) setO({ ...o, downloads: r.downloads }); });
   const save = (how: string) => run(async () => { const who = scope(), r = await call<{ url: string }>('GET', `${path}/download?item=${it.item}${how}`); if (!same(who)) return; await Linking.openURL(useSession.getState().apiUrl + r.url); done(); });
+  const setDefault = () => run(async () => { const who = scope(), r = await call<{ allow: boolean }>('PUT', '/me/downloads-default', { allow: !def }); if (same(who)) setDef(r.allow); });
   const it = o.items[at] ?? o.items[0]; const video = it?.kind === 'video';
   const row = (label: string, go: () => void, sw?: boolean) => <Pressable key={label} disabled={busy} onPress={go} accessibilityRole={sw === undefined ? 'button' : 'switch'} accessibilityState={sw === undefined ? { disabled: busy } : { checked: sw, disabled: busy }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: S.md, paddingVertical: 11, minHeight: 44, opacity: busy ? 0.6 : 1 }}>
     <Icon name="download" size={16} color={C.ink} /><Text style={{ fontWeight: '700', color: C.ink, flex: 1 }}>{label}</Text>{sw === undefined ? null : <Text style={T.small}>{sw ? $t("app.components.SaveMedia.on", "On") : $t("app.components.SaveMedia.off", "Off")}</Text>}</Pressable>;
   return <>
     {o.items.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, paddingHorizontal: S.md, paddingTop: S.sm }}>{o.items.map((x, i) => <Chip key={x.item} label={`${x.kind === 'video' ? $t("app.components.SaveMedia.video", "Video") : $t("app.components.SaveMedia.photo", "Photo")} ${x.item + 1}`} active={i === at} onPress={() => setAt(i)} />)}</View> : null}
-    {it ? row(video ? $t("app.components.SaveMedia.save_video", "Save video") : $t("app.components.SaveMedia.save_photo", "Save photo"), () => save('')) : null}
+    {it ? row(o.mine ? (video ? $t("app.components.SaveMedia.save_video", "Save video") : $t("app.components.SaveMedia.save_photo", "Save photo")) : $t("app.components.SaveMedia.save_marked", "Save with watermark"), () => save('')) : null}
     {it?.uhd ? row($t("app.components.SaveMedia.save_full", "Save in full quality"), () => save('&quality=uhd')) : null}
-    {it?.clean ? row($t("app.components.SaveMedia.save_clean", "Save without watermark"), () => save('&clean=1')) : null}
+    {it?.clean && !o.mine ? row($t("app.components.SaveMedia.save_clean", "Save without watermark"), () => save('&clean=1')) : null}
     {it?.review ? <Text style={[T.small, { paddingHorizontal: S.md, paddingBottom: S.sm }]}>{$t("app.components.SaveMedia.review", "Your payment is under review. You don’t need to pay again.")}</Text> : null}
     {o.mine && o.items.length ? row($t("app.components.SaveMedia.others", "Others may save this"), allow, o.downloads) : null}
+    {o.mine && def !== null ? row($t("app.components.SaveMedia.others_default", "New Drops: others may save my media"), setDefault, def) : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, paddingHorizontal: S.md, paddingBottom: S.sm }]}>{err}</Text> : null}
   </>;
 }

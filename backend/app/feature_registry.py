@@ -157,6 +157,7 @@ META.update({"trust": ("core", "vibeloop8", "normal", []), **{k: ("core", "vibel
 META.update({"quietDays": ("hush", "vibeloop2", "normal", ["push"]), "pushBundles": ("glow", "vibeloop2", "normal", ["push"])})   # audit E/039, E/036, OFF
 META["officialMeetings"] = ("glow", "vibeloop8", "normal", [])
 META["meetingPages"] = ("glow", "vibeloop8", "normal", [])   # OFF
+META["filterCatalog"] = ("glow", "vibeloop6", "normal", [])   # filter_catalog.py, OFF
 META.update({"mojiFavs": ("hush", "vibeloop4", "normal", [])})   # E/079, OFF
 META.update({"emojiKeyboard": ("core", "vibeloop3", "normal", [])})   # owner 4 Dec, OFF
 META.update({"landingHelpAsk": ("core", "vibeloop3", "normal", [])})   # owner 4 Dec, OFF
