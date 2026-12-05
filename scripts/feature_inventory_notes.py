@@ -567,6 +567,8 @@ meetingPages|Meeting pages|Set up meetings and interviews in the app, with a pag
 adCallButton|Call button on ads|A "Call now" button on an ad that dials the business's own profile number
 ai_spam|Spam check on comments|Our own small model holds a likely spam or scam comment on a public post for the author to review; nothing is deleted, Hush is never read
 suspendDays|Suspensions that end|Staff can suspend an account for 7 or 30 days, and it ends by itself instead of lasting until somebody lifts it
+vibeSafe|VibeSafe|A help page about scams: common tricks, how to spot them and how to report one
+ai_fraud|Likely fraud first|Staff see the fraud flags most likely to be real at the top of the queue; off means newest first
 """
 
 # Category D: why people can't have it yet (first match wins: key, then place)
