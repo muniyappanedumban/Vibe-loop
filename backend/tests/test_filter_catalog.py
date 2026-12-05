@@ -65,9 +65,9 @@ def test_post_with_catalog_look(client, riya, admin, monkeypatch):
 def test_person_hidden_list(client, riya, monkeypatch):
     on(monkeypatch)
     assert client.put("/me/filters/hidden", headers=riya, json={"ids": ["zzz"]}).status_code == 400
-    assert client.put("/me/filters/hidden", headers=riya, json={"ids": ["fc_p5", "warm", "fc_p5"]}).json() == {"ids": ["fc_p5", "warm"]}
-    assert client.get("/me/filters/hidden", headers=riya).json() == {"ids": ["fc_p5", "warm"]}
-    assert client.get("/filters?kind=photo", headers=riya).json()["hidden"] == ["fc_p5", "warm"]
+    assert client.put("/me/filters/hidden", headers=riya, json={"ids": ["fc_p3", "warm", "fc_p3"]}).json() == {"ids": ["fc_p3", "warm"]}
+    assert client.get("/me/filters/hidden", headers=riya).json() == {"ids": ["fc_p3", "warm"]}
+    assert client.get("/filters?kind=photo", headers=riya).json()["hidden"] == ["fc_p3", "warm"]
     from app import erase_extra, export_kv
     assert "filterhide" in erase_extra.BY_PERSON and "filterhide" in export_kv.GIVEN
     assert client.put("/me/filters/hidden", headers=riya, json={"ids": []}).json() == {"ids": []}
