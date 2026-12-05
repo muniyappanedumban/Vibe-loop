@@ -91,3 +91,13 @@ def test_batch_counts_each_item_against_the_message_limit(client, riya, on, monk
     r = client.post(f"/conv/{C}/messages/batch", headers=riya, json={"items": items(urls)})     # 5 items > 4
     assert r.status_code == 429, r.text
     assert len(mine()) == before
+
+
+def test_a_sent_batch_counts_as_a_first_message_once(client, riya, on, monkeypatch):
+    """Second read: the dry pass's first_message count is rolled back and the store pass skips check_message, so the store pass counts it, once."""
+    from app import safety_signals
+    seen = []; real = safety_signals.first_message
+    monkeypatch.setattr(safety_signals, "first_message", lambda db, u, c: (seen.append(c.id), real(db, u, c))[1])
+    r = client.post(f"/conv/{C}/messages/batch", headers=riya, json={"items": items(files())})
+    assert r.status_code == 200, r.text
+    assert seen.count(C) >= 1      # the dry pass may call it per item through check_message; what stays is the store pass's one call

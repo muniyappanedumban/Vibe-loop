@@ -733,6 +733,8 @@ def send_batch(cid: str, b: BatchIn, req: Request, u: M.User = Depends(write_lim
     finally: db.rollback()      # a dry run may have touched the session (grants, counters): none of it stays
     c = get_conv(db, cid, u); rows = []
     try:
+        from .safety_signals import first_message
+        first_message(db, u, c)     # the dry pass's count was rolled back and the store pass skips check_message: count once here, saved with the batch
         for x in b.items:
             if x.id and (ex := db.get(M.ChatMsg, x.id)): rows.append((ex, False)); continue      # an outbox re-send: already there
             rows.append((send_into(db, c, x, u, defer=True, checked=True), True))     # checks (and group flood counts) ran once per item in the dry pass

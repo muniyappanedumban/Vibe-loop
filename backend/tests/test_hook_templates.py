@@ -52,3 +52,19 @@ def test_topic_filled_safely_and_capped(client, riya, on):
     assert len(fill("{topic} {topic}", "y" * 500)) <= TEXT_MAX
     r = client.post("/studio/hooks/fill", headers=riya, json={"id": "h2", "topic": "Mumbai\nstreet food"}).json()
     assert r["text"] == "Did you know this about Mumbai street food?" and r["seconds"] == 3
+
+
+def test_hook_text_goes_through_the_text_rules(client, riya, on, monkeypatch):
+    """Second read: the filled hook is shown over a public Flick, so it is checked like the caption, and a refusal stops the post."""
+    from app import safety_rules
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db:
+        db.add(M.MediaFile(id="hookvid", owner_id="usr_riya", mime="video/mp4", size=100, kind="video", name="hookvid.mp4")); db.commit()
+    seen = []
+    def refuse(db, u, app, text, *a, **k):
+        seen.append(text)
+        if "badword" in text: raise safety_rules.HTTPException(403, "a rule matches")
+    monkeypatch.setattr(safety_rules, "check", refuse)
+    r = client.post("/posts", headers=riya, json={"text": "", "mediaUrl": "/media/hookvid.mp4", "kind": "flick", "hook": {"id": "h2", "topic": "badword"}})
+    assert r.status_code == 403 and any("badword" in t for t in seen)

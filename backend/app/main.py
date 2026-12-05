@@ -774,7 +774,8 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
         from .hook_templates import active_by_id, fill, SECONDS, _on as _hook_on
         _hook_on(db, u); ht = active_by_id(db, b.hook.id)
         if not ht: raise HTTPException(400, 'That hook is no longer available')
-        p.canvas = {**(p.canvas or {}), 'hook': {'id': ht['id'], 'text': fill(ht['pattern'], b.hook.topic), 'style': ht['style'], 'sec': SECONDS}}
+        hook_text = fill(ht['pattern'], b.hook.topic); _safety(db, u, "flicks", hook_text, [], "post")   # shown over a public Flick: the same text rules as the caption
+        p.canvas = {**(p.canvas or {}), 'hook': {'id': ht['id'], 'text': hook_text, 'style': ht['style'], 'sec': SECONDS}}
     if b.collab:  # EM-13-111: the partner is asked first; the co-author label shows once they accept
         from .routes_collab import ask
         ask(db, p, u)
