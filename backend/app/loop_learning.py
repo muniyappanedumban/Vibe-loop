@@ -63,7 +63,7 @@ def _add(db: Session, u: M.User, l: M.Loop) -> bool:
     if feature(db, u, "learningArchive") is not True or feature(db, u, "creatorMemory") is not True: return False
     from .loop_why import reasons
     rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id)).all(); why = reasons(l, rs)
-    if why["score"] is not None and why["score"] >= l.min_score: return False         # it passed: not a failure
+    if l.min_score is None or (why["score"] is not None and why["score"] >= l.min_score): return False   # no mark, or it passed: not a failure
     from .routes_creator_tools import _items
     row, items = _items(db, f"memory:{u.id}")
     if any(x.get("loopId") == l.id for x in items) or len(items) >= 1000: return False   # once per Loop; a full memory is left as it is
