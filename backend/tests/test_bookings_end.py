@@ -98,11 +98,15 @@ def sales(client, admin):
 def test_a_coach_adds_a_slot_while_another_is_booked(client, sales, riya):
     from app import routes_creator_money as C
     at = M.now_ms() + 48 * HOUR
-    s = client.post("/me/coaching/slots", json={"startAt": at, "minutes": 30, "price": 50000}, headers=riya).json()
-    db = SessionLocal(); r = db.get(M.KV, (C.NS, "slots:usr_riya"), with_for_update=True)      # the booking has the list
-    with ThreadPoolExecutor(1) as ex:
-        f = ex.submit(client.post, "/me/coaching/slots", json={"startAt": at + HOUR, "minutes": 30, "price": 50000}, headers=riya)
-        import time; time.sleep(1); r.value = [{**s, "orderId": "ord_x", "by": "u1"}]; db.commit(); db.close(); assert f.result().status_code == 200
+    made = client.post("/me/coaching/slots", json={"startAt": at, "minutes": 30, "price": 50000}, headers=riya); assert made.status_code == 200, made.text; s = made.json()
+    db = SessionLocal()
+    try:      # always closed: a failure here must not leave a transaction on kv for the next test's reset (joined-c2 part 7)
+        r = db.get(M.KV, (C.NS, "slots:usr_riya"), with_for_update=True); assert r is not None, "the slot list wasn't saved where the booking reads it"      # the booking has the list
+        with ThreadPoolExecutor(1) as ex:
+            f = ex.submit(client.post, "/me/coaching/slots", json={"startAt": at + HOUR, "minutes": 30, "price": 50000}, headers=riya)
+            import time; time.sleep(1); r.value = [{**s, "orderId": "ord_x", "by": "u1"}]; db.commit()
+            assert f.result().status_code == 200
+    finally: db.rollback(); db.close()
     with SessionLocal() as db: assert [x.get("orderId") for x in db.get(M.KV, (C.NS, "slots:usr_riya")).value] == ["ord_x", None]
 
 
