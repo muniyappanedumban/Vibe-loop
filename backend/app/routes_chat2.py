@@ -96,3 +96,28 @@ def answered(db: Session, m: M.ChatMsg) -> None:
     r = db.get(M.ChatMsg, m.reply_to)
     if r and r.conv_id == m.conv_id and r.sender != m.sender and isinstance(r.ref, dict) and r.ref.get("type") == "filereq" and r.ref.get("status") == "open":
         r.ref = {**r.ref, "status": "sent", "by": m.sender, "msg": m.id}
+
+
+# R164 L1208 Batch Drop (features.batchDrop, OFF): several files in one action. Each goes through the one send path (owner, size, type,
+# blocks, filters, switches); the words go with the first. All or nothing: one file refused stops the whole batch before anything is sent.
+_B2["features"].setdefault("batchDrop", False); _M2["batchDrop"] = ("hush", "vibeloop2", "normal", [])
+BATCH_MAX = 10
+
+
+class BatchIn(_BM):
+    urls: list[str] = _F(min_length=2, max_length=BATCH_MAX); text: str = _F(default="", max_length=1000)
+
+
+@router.post("/conv/{cid}/batch")
+def send_batch(cid: str, b: BatchIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import section_on; section_on(db, u, "batchDrop")
+    from .routes_chat import MsgIn, AttachIn, send_into
+    from pydantic import ValidationError
+    from fastapi import HTTPException as _HE
+    c = get_conv(db, cid, u)
+    try: items = [MsgIn(attachment=AttachIn(url=x), text=b.text.strip() if i == 0 else "") for i, x in enumerate(dict.fromkeys(b.urls))]
+    except ValidationError: raise _HE(400, "Each file must be an upload of yours (/media/…)")
+    for it in items:      # checked first, sent second: no half batch
+        mf = db.get(M.MediaFile, it.attachment.url.split("/")[-1].split(".")[0])
+        if not mf or mf.owner_id != u.id: raise _HE(400, "Upload the files first")
+    return {"messages": [send_into(db, c, it, u) for it in items]}

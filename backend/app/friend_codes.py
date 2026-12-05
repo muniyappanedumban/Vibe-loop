@@ -42,6 +42,13 @@ def make(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     audit(db, u.handle, "friendcode.make"); db.commit(); return {"code": code, "until": until}
 
 
+@router.get("/me/friend-code")
+def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Whether I have a live code and until when. The code itself is shown once, when it is made: only its hash is kept."""
+    _on(db, u); p = db.get(M.KV, (MINE, u.id)); until = (p.value or {}).get("until", 0) if p else 0
+    return {"active": until > M.now_ms(), "until": until if until > M.now_ms() else None}
+
+
 @router.delete("/me/friend-code")
 def take_back(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _drop(db, u.id); db.commit(); return {"ok": True}

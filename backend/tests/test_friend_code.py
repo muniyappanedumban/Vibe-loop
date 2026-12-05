@@ -20,7 +20,9 @@ def test_off(client, riya):
 def test_once_and_taken_back(client, riya, on):
     a5, a6 = u(client, "u5"), u(client, "u6")
     with SessionLocal() as db: assert not db.get(M.Friend, ("usr_riya", "u5"))
+    assert client.get("/me/friend-code", headers=riya).json() == {"active": False, "until": None}
     code = client.post("/me/friend-code", headers=riya).json()["code"]
+    assert client.get("/me/friend-code", headers=riya).json()["active"] is True
     assert client.post("/friend-code/use", headers=riya, json={"code": code}).status_code == 404      # not oneself
     r = client.post("/friend-code/use", headers=a5, json={"code": code.lower()}); assert r.status_code == 200 and r.json()["friend"]["id"] == "usr_riya"
     with SessionLocal() as db: assert db.get(M.Friend, ("usr_riya", "u5")) and db.get(M.Friend, ("u5", "usr_riya"))
