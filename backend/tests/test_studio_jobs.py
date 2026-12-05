@@ -105,7 +105,7 @@ def test_a_job_left_running_by_a_crash_is_taken_up_again(client, riya, monkeypat
 def test_the_app_is_told_what_can_be_made(client, riya, admin, monkeypatch):
     assert client.get("/studio/tools", headers=riya).status_code == 404                              # OFF
     on(monkeypatch); r = client.get("/studio/tools", headers=riya).json()
-    assert r["ready"] is False and set(r["tools"]) == {"export", "convert_audio", "cut_video", "cut_audio"}      # no engine: the app says so and starts nothing
+    assert r["ready"] is False and set(r["tools"]) == {"export", "convert_audio", "cut_video", "cut_audio", "photos"}      # no engine: the app says so and starts nothing
     assert [q["id"] for q in r["tools"]["export"]["qualities"]] == list(SJ.QUALITIES) and not any(q["why"] for q in r["tools"]["export"]["qualities"])
     assert r["watermark"] == "brand" and r["withoutWatermark"] is False
     assert client.get("/studio/tools?side=hush", headers=riya).json()["tools"] == {}                  # Hush tools are off by default

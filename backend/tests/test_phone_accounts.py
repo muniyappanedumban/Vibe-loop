@@ -14,6 +14,12 @@ mail = lambda n: f"shop{n}@example.com"   # noqa: E731
 def _on(monkeypatch): monkeypatch.setitem(BASE["features"], "phoneAccounts", True)
 
 
+@pytest.fixture(autouse=True)
+def _no_resend_wait(monkeypatch):
+    """These tests ask for several codes in a row; the 30 s resend wait (auth_otp.RESEND_SEC) is tested on its own and isn't what is proven here."""
+    from app import auth_otp; monkeypatch.setattr(auth_otp, "RESEND_SEC", 0)
+
+
 def first(client):
     r = register(client, email=mail(1), phone=PH); x = verify(client, email=mail(1), emailCode=r["email"]["demoCode"], phoneCode=r["phone"]["demoCode"], ticket=r["signupTicket"]); assert x.status_code == 200, x.text
     return who(x.json())
@@ -135,7 +141,7 @@ def test_an_account_with_its_own_number_or_a_blocked_one(client):
 
 
 def test_off_is_as_before(client, monkeypatch):
-    a, u = group(client); monkeypatch.setitem(BASE["features"], "phoneAccounts", False); x = enter(client, code(client, PH), PH).json(); assert x["token"] and x["user"]["id"] == a["id"]
+    a, u = group(client); monkeypatch.setitem(BASE["features"], "phoneAccounts", False); x = enter(client, code(client, PH), PH).json(); assert x.get("token"), x; assert x["token"] and x["user"]["id"] == a["id"]
     assert post(client, "/me/phone/start", another(client, 3)["h"], phone=PH).status_code == 409 and answer(client, a, u).status_code == 403 and client.get("/me/phone/accounts", headers=u["h"]).json()["on"] is False
 
 

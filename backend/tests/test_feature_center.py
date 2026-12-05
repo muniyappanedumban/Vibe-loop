@@ -46,7 +46,7 @@ def test_essential_features_have_no_rule_and_the_98_add_ons_are_there():
 
 def test_a_paid_plan_gives_access(monkeypatch):      # it crashed: the answer had no parts
     from app import access as A, entitlements as E
-    monkeypatch.setattr(A, "_switch", lambda *a: True); monkeypatch.setattr(A, "_subjects", lambda *a: [("user", "x")]); monkeypatch.setattr(E, "has", lambda *a: True)
+    monkeypatch.setattr(A, "_switch", lambda *a: True); monkeypatch.setattr(A, "_subjects", lambda *a: [("user", "x")]); monkeypatch.setattr(E, "has", lambda *a, **k: True)
     db = NS(scalars=lambda q: NS(all=list), get=lambda *a: None)
     r = A.access(db, NS(id="x", suspended=False, settings={}), "hd_export"); assert r["allowed"] and r["why"] == "plan"
 

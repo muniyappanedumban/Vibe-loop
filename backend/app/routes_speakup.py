@@ -349,7 +349,13 @@ def admin_patch(tid: str, b: TicketPatch, a: M.User = Depends(perm()), db: Sessi
     t = db.get(M.Ticket, tid)
     if not t: raise HTTPException(404, "Ticket not found")
     if not (b.status or b.note.strip() or b.action): raise HTTPException(400, "Nothing to change")
-    refuse_sealed(db, t, a); RD.may_decide(db, a, t, (target_info(db, t) or {}).get("userId"))
+    if b.action and (rt := REPORT_TARGETS.get(t.target_type)) and rt.get("others_only") and t.reporter_id == a.id:
+        audit(db, a.handle, "speakup.own_refused", f"{t.code} {b.action}"); db.commit()
+        raise HTTPException(403, "Somebody else has to act on a report you filed yourself")
+    try: refuse_sealed(db, t, a); RD.may_decide(db, a, t, (target_info(db, t) or {}).get("userId"))
+    except HTTPException as e:      # a refused try on one's own report always leaves a trace, whichever check refused it
+        if e.status_code == 403 and b.action and t.reporter_id == a.id: db.rollback(); audit(db, a.handle, "speakup.own_refused", f"{t.code} {b.action}"); db.commit()
+        raise
     did = do_action(db, a, t, b.action) if b.action else None
     if did and not b.status: b.status = "actioned"
     now = M.now_ms()

@@ -19,14 +19,16 @@ def mkt(client, uid="u5"):
 
 def test_four_eyes_send_and_stats(client, admin):
     consent_all()
-    db = SessionLocal(); n0 = db.query(M.User).filter(M.User.suspended == False, M.User.role == "user").count(); db.close()  # noqa: E712
+    from app.perms import STAFF_ROLES
+    db = SessionLocal(); n0 = db.query(M.User).filter(M.User.suspended == False, M.User.role.not_in(STAFF_ROLES)).count(); db.close()  # noqa: E712   # the people campaigns.py reaches (no account has the role "user")
+    assert n0 >= 1
     c = client.post("/admin/campaigns", json={"title": "Diwali drop", "body": "New stickers are live", "route": "Feed"}, headers=admin).json()
     assert c["status"] == "draft"
     assert client.post(f"/admin/campaigns/{c['id']}/approve", headers=admin).status_code == 403  # own campaign
     db = SessionLocal(); u = db.get(M.User, "u5"); u.role = "owner"; db.commit(); email = u.email; db.close()
     other = login(client, email)
     prev = client.post("/admin/campaigns/preview", json={}, headers=admin).json()["audience"]
-    assert prev >= 1
+    assert 1 <= prev <= n0      # reaches real people, and never staff
     done = client.post(f"/admin/campaigns/{c['id']}/approve", headers=other).json()
     assert done["status"] == "sent" and done["targeted"] == prev and done["approvedBy"]
     db = SessionLocal()
