@@ -1,6 +1,7 @@
 // Pure part of certificate pinning (tested in test/pinning.test.ts): what the server signed, and whether to believe it.
 import nacl from 'tweetnacl';
-import { decodeBase64, decodeUTF8 } from 'tweetnacl-util';
+import naclUtil from 'tweetnacl-util';      // CommonJS: the default import works in node tests and in the app bundler (as cacheSealCore)
+const { decodeBase64, decodeUTF8 } = naclUtil;
 
 export type PinAnswer = { on: boolean; hosts: Record<string, string[]>; at: number; until: number; sig: string | null };
 /** The same bytes the server signs: JSON with sorted keys and no spaces (json.dumps(sort_keys=True, separators=(",", ":"))). */

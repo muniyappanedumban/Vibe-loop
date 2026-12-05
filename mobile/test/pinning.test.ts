@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import nacl from 'tweetnacl';
-import { decodeUTF8, encodeBase64 } from 'tweetnacl-util';
+import naclUtil from 'tweetnacl-util';      // CommonJS: the default import works in node and in the app
+const { decodeUTF8, encodeBase64 } = naclUtil;
 import { canonical, trusted } from '../src/lib/pinRule.ts';
 
 const kp = nacl.sign.keyPair(); const pub = encodeBase64(kp.publicKey); const now = 1_800_000_000_000;

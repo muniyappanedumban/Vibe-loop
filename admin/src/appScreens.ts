@@ -24,15 +24,15 @@ export const APP_SCREENS: string[] = [
   'MemoryJar', 'MemoryLane', 'MentorMatch', 'MicroChallenges', 'MoodDrop', 'MoodSettings', 'MoodWeather', 'MoodboardPins', 'Motion', 'MyAccess',
   'MyCode', 'MyData', 'MyPlans', 'MyReceipts', 'MyTrust', 'MyTrustAsk', 'MyTrustDoc', 'Nearby', 'NeighbourNod', 'NewChat', 'NewLoop', 'NewPost',
   'NightQuestion', 'Nominee', 'Notifications', 'OfficeHours', 'Onboarding', 'Orbit', 'OrgInvites', 'Outbox', 'PackingKits', 'Pacts', 'PageView',
-  'Passkeys', 'Payout', 'PayoutDetails', 'Personas', 'PetCorner', 'PhotoPrompt', 'PlaceNoteDrop', 'PlanBoard', 'PlaylistPins', 'PollOfPlans',
-  'PrivacyDashboard', 'ProductView', 'Profile', 'Props', 'PublicGroups', 'QuietReply', 'ReachWindows', 'ReadLaterShelf', 'RecipeBox', 'RecipeSwap',
-  'ReleaseGate', 'RemindThem', 'RemixRelays', 'RideRota', 'Saathi', 'SafeArrival', 'SaveStack', 'ScreenProtection', 'Search', 'SecretSanta',
-  'SecurityCenter', 'Settings', 'SettingsHub', 'ShareToChat', 'SharedBudget', 'SharedNotesPad', 'ShoutoutSwap', 'SignIn', 'SilentCheck',
-  'SkillSwapBoard', 'SnapView', 'Sparks', 'SpeakUp', 'Spotlight', 'SpotlightWall', 'Starred', 'Stash', 'StatusCompose', 'StatusView', 'StreakGarden',
-  'StudioTools', 'StudyNotesExchange', 'StudySprint', 'SunriseNotes', 'ThankYouStories', 'ThrowbackThursday', 'TimeLockPolls', 'TimeZoneBoard',
-  'TongueSwap', 'TownRoom', 'Towns', 'TravelGuide', 'TravelList', 'TravelSettings', 'TripPlanner', 'Trips', 'Trust', 'TwoFactor', 'TwoTruthsGame',
-  'Vault', 'VibeMeter', 'VibeSwap', 'Vibes', 'VideoTimeline', 'VoteToPin', 'WakeUpBuddy', 'Wallet', 'WanderLists', 'WatchQueue', 'Wellbeing',
-  'WishShelf', 'WorkoutPair'
+  'Passkeys', 'Payout', 'PayoutDetails', 'Personas', 'PetCorner', 'PhotoPrompt', 'PlaceBlinks', 'PlaceNoteDrop', 'PlanBoard', 'PlaylistPins',
+  'PollOfPlans', 'PrivacyDashboard', 'ProductView', 'Profile', 'Props', 'PublicGroups', 'QuietReply', 'ReachWindows', 'ReadLaterShelf', 'RecipeBox',
+  'RecipeSwap', 'ReleaseGate', 'RemindThem', 'RemixRelays', 'RideRota', 'Saathi', 'SafeArrival', 'SaveStack', 'ScreenProtection', 'Search',
+  'SecretSanta', 'SecurityCenter', 'Settings', 'SettingsHub', 'ShareToChat', 'SharedBudget', 'SharedNotesPad', 'ShoutoutSwap', 'SignIn',
+  'SilentCheck', 'SkillSwapBoard', 'SnapView', 'Sparks', 'SpeakUp', 'Spotlight', 'SpotlightWall', 'Starred', 'Stash', 'StatusCompose', 'StatusView',
+  'StreakGarden', 'StudioTools', 'StudyNotesExchange', 'StudySprint', 'SunriseNotes', 'ThankYouStories', 'ThrowbackThursday', 'TimeLockPolls',
+  'TimeZoneBoard', 'TongueSwap', 'TownRoom', 'Towns', 'TravelGuide', 'TravelList', 'TravelSettings', 'TripPlanner', 'Trips', 'Trust', 'TwoFactor',
+  'TwoTruthsGame', 'Vault', 'VibeMeter', 'VibePulse', 'VibeSwap', 'Vibes', 'VideoTimeline', 'VoteToPin', 'WakeUpBuddy', 'Wallet', 'WanderLists',
+  'WatchQueue', 'Wellbeing', 'WishShelf', 'WorkoutPair'
 ];
 export const ESSENTIAL_SCREENS: string[] = [
   'Account', 'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'AppPin', 'BackstagePass', 'BusinessBilling', 'CashFlow', 'ChangePassword',
