@@ -53,6 +53,10 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     pid = request_payout(client, riya).json()["id"]; approve(client, admin, pid); P(f"/admin/payouts/{pid}/paid", {"reference": "UTR1"}); P(f"/admin/payouts/{pid}/failed", {"reason": "bounced"})
     ps = request_payout(client, riya).json()["id"]; approve(client, admin, ps); monkeypatch.setattr(sandbox, "SANDBOX_MONEY", True); ok(client.post(f"/admin/payouts/{ps}/send", json={"provider": "sandbox"}, headers=admin))
     from tests.test_makerchecker import finance_staff
+    def super_staff():      # staff with every right who is not the owner
+        from tests.conftest import login; from app import models as UM
+        with SessionLocal() as db: x = db.get(UM.User, "u6"); x.role = "super_admin"; db.commit(); email = x.email
+        return login(client, email)
     def approvals_off():      # turning approvals OFF is itself loosening: it waits for a second person (makerchecker.settings), so approve it
         r = client.put("/admin/approvals/settings", json={"enabled": False}, headers=admin)
         if r.status_code == 202: assert client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", json={"note": "gate calls"}, headers=finance_staff(client)).status_code == 200
@@ -64,13 +68,14 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     client.put("/admin/kv/kill/payouts", json={"on": True}, headers=admin); client.put("/admin/kv/kill/payouts", json={"on": False}, headers=admin)
     approvals_off()
     assert client.put("/admin/ads/policy", json={"usePriceBook": True}, headers=admin).status_code == 202   # ON always waits
-    for above, code in ((100_000, 200), (50_000, 200), (200_000, 202), (None, 202)): assert client.put("/admin/ad-review/settings", json={"secondApprovalAbove": above}, headers=admin).status_code == code   # looser always waits
+    sup = super_staff()      # owner decision 50 (MC.stop_off): the OWNER may loosen alone; anybody else waits for a second person
+    for above, code in ((100_000, 200), (50_000, 200), (200_000, 202), (None, 202)): assert client.put("/admin/ad-review/settings", json={"secondApprovalAbove": above}, headers=sup).status_code == code   # looser waits (not for the owner)
     from app.db import SessionLocal as _S; from app import models as _M      # the two-approval limit back to off (6c61fbce9 called a helper it never added)
     with _S() as _db: _db.query(_M.KV).filter(_M.KV.ns == "adreview", _M.KV.key == "_settings").delete(); _db.commit()
     assert client.put("/admin/earn/settings", headers=admin, json={"tierMin": 2000}).status_code == 202   # membership price limits: always a second person (vibeloop8, 3 Dec)
-    doctor = lambda v: {"professions": {"doctor": {"label": "Doctor", "enabled": True, "items": {"selfie": v}}}}; U("/admin/trust/rules", doctor("optional")); assert client.put("/admin/trust/rules", headers=admin, json=doctor("needed")).status_code == 202  # noqa: E731, E702   # asking more papers of a profession now always waits for a second person (trust.needed)
+    doctor = lambda v: {"professions": {"doctor": {"label": "Doctor", "enabled": True, "items": {"selfie": v}}}}; U("/admin/trust/rules", doctor("optional")); assert client.put("/admin/trust/rules", headers=admin, json=doctor("needed")).status_code == 200  # noqa: E731, E702   # asking more papers waits for a second person only while approvals are on (trust.needed, 378ea65ff)
     assert client.put("/admin/trust/rules", headers=admin, json={"docFileKeepDays": 20}).status_code == 202   # R123 retention: always a second person (vibeloop8, CE 4 Dec)
-    U("/admin/ad-review/settings", {"secondApprovalAbove": 100}); assert client.put("/admin/ad-review/settings", json={"secondApprovalAbove": None}, headers=admin).status_code == 202   # fewer second looks at ads: always a second person
+    U("/admin/ad-review/settings", {"secondApprovalAbove": 100}); assert client.put("/admin/ad-review/settings", json={"secondApprovalAbove": None}, headers=super_staff()).status_code == 202   # fewer second looks at ads: a second person (the owner alone may)
     ps = client.get("/admin/money/plans", headers=admin).json(); p0 = ps[0]
     client.put("/admin/money/plans", headers=admin, json=[{**{k: p[k] for k in ("id", "name", "perks", "period", "prices", "sort")}, "active": True,
                                                             "prices": {c: v + 100 for c, v in p["prices"].items()} if p is p0 else p["prices"]} for p in ps])
@@ -79,7 +84,7 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     # staff sweep, 4 Dec: weaker checks, free plan days and what reaches many people (none waits while approvals are off)
     from app import models as M
     with SessionLocal() as db: db.add(M.Subscription(id="sub_gate", user_id="u1", plan_id=p0["id"], renews_at=now_ms() + 86_400_000, order_id="ord_gate")); db.commit()
-    assert client.post("/admin/subscriptions/sub_gate/action", headers=admin, json={"action": "extend", "days": 5, "reason": "gate calls"}).status_code == 202      # extending a paid plan now always waits for a second person (subs.extend)
+    assert client.post("/admin/subscriptions/sub_gate/action", headers=admin, json={"action": "extend", "days": 5, "reason": "gate calls"}).status_code == 200      # free plan days wait for a second person only while approvals are on (subs.extend, 30c45ed60)
     U("/admin/earn/settings", {"requireApproval": False}); U("/admin/kyc/settings", {"required": False}); U("/admin/risk/settings", {"autoHoldOnHigh": False})
     P("/admin/announcements", {"title": "Gate", "body": "gate calls", "audience": "staff"})
     U(f"/admin/announcements/{P('/admin/announcements/gated', {'title': 'Gate', 'body': 'gate calls'})['id']}/rules", {"active": True})
@@ -97,7 +102,7 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     assert client.post(f"/admin/prices/rule-requests/{r.json()['request']['id']}/approve", headers=two, json={}).json()["status"] == "executed"
     assert client.post("/admin/prices/rollback", headers=admin, json={"version": 1}).status_code == 202
     assert client.put("/admin/legal", json={"businessName": "Gate Calls Pvt Ltd"}, headers=admin).status_code == 202   # R111a: the registered name always waits for a second person
-    U("/admin/money/methods", {"card": False}); assert client.put("/admin/money/methods", json={"card": True}, headers=admin).status_code == 202      # wider; approvals are still on here: switching them off waits for a second person too
+    U("/admin/money/methods", {"card": False}); assert client.put("/admin/money/methods", json={"card": True}, headers=super_staff()).status_code == 202      # wider; approvals are still on here: switching them off waits for a second person too
     from app import config; from app.cache import cache; from app.config_resolver import BASE
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "wallet", True); cache.clear()
     r = client.post("/admin/wallet/usr_riya/adjust", headers=admin, json={"kind": "credit", "amount": 501, "reason": "gate calls", "idemKey": "gate-calls-wallet"}); cache.clear()
