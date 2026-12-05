@@ -6884,5 +6884,11 @@
  "app.screens.SlowMagic.loop_apply": "Make it loop",
  "app.screens.SlowMagic.loop_remove": "Remove loop",
  "app.screens.SlowMagic.loop_removed": "Loop removed.",
- "app.screens.SlowMagic.loop_queued": "Your video is being made to loop. It updates in a few minutes."
+ "app.screens.SlowMagic.loop_queued": "Your video is being made to loop. It updates in a few minutes.",
+ "app.chat.MoodSong.offline": "You're offline.",
+ "app.chat.MoodSong.change": "Change song",
+ "app.chat.MoodSong.add": "Add a song",
+ "app.chat.MoodSong.remove": "Remove song",
+ "app.chat.MoodSong.search": "Search songs",
+ "app.chat.MoodSong.none": "No songs found."
 }

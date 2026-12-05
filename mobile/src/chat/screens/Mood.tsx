@@ -23,6 +23,7 @@ import { dmWith, mayGoPlain, sealBy } from '../sealGate';
 import { chat, normStatus, Status, useChat } from '../useChat';
 import { CAvatar, CBtn, CCard, CHeader, CIconBtn, CInput, CScreen, CToggle, ct, useCToast, when } from '../ui';
 import { VoicePlayer } from '../VoiceNote';
+import { MoodSong } from '../MoodSong';
 import { SignInNeeded } from './Chats';
 import { Mo } from '../../lib/motionKit';
 
@@ -133,6 +134,7 @@ function StatusViewInner({ navigation, route }: any) {
             : (kind === 'image' || kind === 'video') && !ready ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#D5DDE0' }}>{$t("app.chat.screens.Mood.loading", "Loading…")}</Text></View> : null}
         </View>
         {v.text && v.kind !== 'text' ? <Text style={{ color: CC.ink, fontSize: 16, lineHeight: 22 }}>{v.text}</Text> : null}
+        <MoodSong key={v.id} id={v.id} song={(v as any).song} mine={mine} onChange={song => setGot({ ...v, song } as any)} />
         {kind === 'video' && same.length > 1 ? <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><CBtn small kind="ghost" disabled={at <= 0} title={$t("app.chat.screens.Mood.previous", "Previous")} onPress={() => go(-1)} /><CBtn small kind="ghost" disabled={at >= same.length - 1} title={$t("app.chat.screens.Mood.next", "Next")} onPress={() => go(1)} /></View> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm }}>
           {mine ? <Pressable onPress={() => { loadViews(); setSheet('views'); }} accessibilityRole="button" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: S.sm, flexShrink: 1 }}><ChatIcon name="eye" size={20} color={CC.ink} fill="transparent" /><Text style={{ color: CC.ink, fontWeight: '600', fontSize: 15, flexShrink: 1 }}>{seen}</Text></Pressable> : <View />}
