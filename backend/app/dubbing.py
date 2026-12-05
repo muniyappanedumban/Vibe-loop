@@ -204,6 +204,7 @@ def run_pending(limit: int = 1) -> int:
     try:
         reap(db)
         from .ai_stop import stopped
-        while n < limit and not stopped(db) and (row := _claim(db)): process(db, row); n += 1   # the AI stop: waiting jobs keep their place
+        from .ai_stop import stopped
+        while n < limit and not stopped(db) and not stopped(db) and (row := _claim(db)): process(db, row); n += 1   # the AI emergency stop: no new job is claimed; waiting jobs keep their place (as render.py)   # the AI stop: waiting jobs keep their place
         return n
     finally: db.close()

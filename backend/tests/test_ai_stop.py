@@ -152,8 +152,8 @@ KNOWN = {"captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "h
          "timeline_render.py": "inside render's job (render.py asks before every job); can_burn only lists ffmpeg's filters",
          "wm_copy.py": "asks",
          "media_positions.py": "never stopped: a tool the owner runs by hand (nothing in the server calls it); reads a file's own data, no AI",
-         "media_sizes.py": "never stopped: smaller copies of pictures, no AI", "wm_copy.py": "never stopped: burns the watermark into a copy, no AI",
-         "media_positions.py": "never stopped: an operator's command-line tool that nothing calls"}
+         "media_sizes.py": "never stopped: smaller copies of pictures, no AI",
+         }
 def test_every_file_that_runs_a_program_is_known():
     app = pathlib.Path(A.__file__).parent; found = set()
     for p in app.rglob("*.py"):
