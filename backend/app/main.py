@@ -232,7 +232,7 @@ for _r in (routes_profile, routes_uploads, routes_promos, routes_micro, routes_f
 from . import routes_pages, routes_reviews, routes_speakup
 for _r in (routes_pages, routes_reviews, routes_speakup): app.include_router(_r.router)
 from . import session_end  # noqa: F401,E402  its commit listeners must be there before any request: adding one while another thread commits breaks that commit
-from . import v2common, realtime, push, security_push, vault_privacy, calls, routes_v6  # v6 realtime parity
+from . import v2common, realtime, push, security_push, vault_privacy, calls, routes_v6  # noqa: F401  v6 realtime parity; vault_privacy is imported for its before_flush listener (it keeps vault names out of notices)
 for _r in (realtime, push, calls, routes_v6): app.include_router(_r.router)
 from . import routes_hush_settings; app.include_router(routes_hush_settings.router)  # Hush Control Room
 from . import captions; app.include_router(captions.router)  # #98 auto captions (whisper.cpp, self-hosted)

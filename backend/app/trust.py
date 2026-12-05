@@ -19,7 +19,7 @@ Staff (perm "trust_docs": NOT in any default role; the owner grants it per named
   GET/PUT /admin/trust/rules                (validated; retention changes need a second person via makerchecker "policy")
 Rules: require(db, u, purpose, item) is the ONLY reader of BASE["trust"]["rules"]. just_me can never need anything; a priced item
 can never be needed. Display: seals_for(db, ids, side) once per page; user_json never queries."""
-import hashlib, hmac, io, os, re, secrets, struct, time
+import hashlib, hmac, os, re, secrets, struct, time
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Response
 from pydantic import BaseModel, Field
@@ -78,7 +78,7 @@ def cfg(db: Session) -> dict:
 
 def _has(db: Session, u: M.User) -> set[str]:
     """Documents accepted and still valid, checks approved; the payout identity check (finance verified it) counts as PAN and bank."""
-    from .payouts import kyc_ok, CreatorKyc
+    from .payouts import CreatorKyc
     now = M.now_ms()
     out = set(db.scalars(select(TrustDoc.kind).where(TrustDoc.user_id == u.id, TrustDoc.status == "accepted", (TrustDoc.valid_until.is_(None)) | (TrustDoc.valid_until > now))))
     out |= set(db.scalars(select(TrustCheck.kind).where(TrustCheck.user_id == u.id, TrustCheck.status == "approved")))

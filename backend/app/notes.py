@@ -5,7 +5,6 @@ import json, time, uuid
 from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, HTTPException, Body, Request
 from fastapi.responses import Response
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M, catalog10k as CAT

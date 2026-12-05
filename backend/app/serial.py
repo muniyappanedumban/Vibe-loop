@@ -10,7 +10,6 @@ def reactor(r: M.Reaction) -> str:
     """Who reacted, as far as it may be said: the member, or for an anonymous one a label that is the same for that person within this Loop (so people can be counted),
     differs from Loop to Loop, isn't the label of anything they said with their name, and can't be worked out from the member list without the server's key."""
     if not r.anonymous: return r.member_id
-    import hashlib, hmac
     from .hmac_keys import mac
     return "anon_" + mac("serial.anon", f"loop-reaction:{r.loop_id}:{r.member_id}".encode(), 16)
 

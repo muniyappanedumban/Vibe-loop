@@ -6,9 +6,8 @@ repeat returns the first row and writes nothing. A mistake is fixed with a new '
 Expiry: credits may carry expires_at. Bought and promotional credits are kept apart (C/61, pots()): promotional ones are spent first, the oldest first; what expires is the unspent part of a credit (expire_due()).
 Spending in a purchase: spend() for categories the admin marks eligible (config wallet.eligible, empty by default). A refund goes back to
 the original method unless the person chooses credit (refund_requests decides; this module only books it)."""
-import secrets
 from collections import deque
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import DDL, BigInteger, Index, event, Integer, String, UniqueConstraint, func, select
 from sqlalchemy.exc import IntegrityError
