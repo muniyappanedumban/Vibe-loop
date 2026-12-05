@@ -136,6 +136,11 @@ def audio_items(doc: dict, path_of) -> list[dict]:
     return out
 
 
+def all_lines(caps) -> list:
+    """Every caption line (up to two per caption); none for no captions (None or [])."""
+    return [x for c in (caps or [])[:MAX_CAPS] for x in [c.get("text"), c.get("alt")][:2] if x and str(x).strip()]
+
+
 def caption_lines(caps: list, write_text, shape: bool = True, bidi: bool = True, skipped: list | None = None) -> list[dict]:
     """Each caption → up to two drawtext lines; write_text(str) -> path of a file holding that text. A line whose script has no font
     yet, or that needs shaping when this FFmpeg can't shape (shape=False), is left out: the subtitle side file still has it.
@@ -259,7 +264,7 @@ def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: st
     try:
         skipped: list = []
         if caps and can_burn(ff): lines = caption_lines(caps, write_text, shape=can_shape(ff), bidi=can_bidi(ff), skipped=skipped)
-        else: lines = []; skipped = [x for c in caps[:MAX_CAPS] for x in [c.get("text"), c.get("alt")][:2] if x and str(x).strip()]
+        else: lines = []; skipped = all_lines(caps)
         if report is not None: report["captionsNotBurned"] = len(skipped)
         if not audio and not lines and not cuts: return False
         run(build(ff, video, out, audio, lines, has_voice, cuts=cuts, duck=duck_level(doc, feature(db, author, "duckCurve"))))

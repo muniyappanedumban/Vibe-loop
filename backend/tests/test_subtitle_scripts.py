@@ -39,3 +39,9 @@ def test_urdu_needs_bidi_too():
     w = lambda s: "/tmp/x.txt"; sk = []
     assert T.caption_lines([{"text": "سلام دوستو"}], w, shape=True, bidi=False, skipped=sk) == [] and len(sk) == 1
     assert T.can_bidi("/nonexistent/ffmpeg") is False
+
+
+def test_no_captions_counts_nothing_and_does_not_crash():
+    """Second read: a timeline with no captions (None or []) must not crash where drawtext is missing."""
+    assert T.all_lines(None) == [] and T.all_lines([]) == []
+    assert T.all_lines([{"text": "a", "alt": "b"}, {"text": " "}]) == ["a", "b"]
