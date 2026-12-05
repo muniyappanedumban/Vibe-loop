@@ -6505,5 +6505,8 @@
  "app.screens.VibeControl.why.set": "Set by VibeLoop",
  "app.screens.VibeControl.save_media": "Others may save my media",
  "app.screens.VibeControl.filters": "Photo filters \u00b7 hide the ones you don't use",
- "app.screens.VibeControl.all": "All"
+ "app.screens.VibeControl.all": "All",
+ "app.chat.screens.QrJoin.reset": "Reset",
+ "app.chat.screens.QrJoin.kind_join": "Join",
+ "app.chat.screens.QrJoin.kind_request": "Request"
 }

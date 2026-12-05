@@ -68,7 +68,8 @@ export function GroupQrPanel({ cid }: { cid: string }) {
       {fresh ? <View style={{ alignItems: 'center', marginTop: 10, gap: 6 }}><Ev key={fresh.link} motionKey="hush.invite_qr" kind="pop"><View style={{ backgroundColor: '#fff', padding: 10, borderRadius: 12 }}><QRCode value={fresh.link} size={170} /></View></Ev>
         <Text style={ct.small} selectable>{fresh.link}</Text><Text style={ct.tiny}>{$t("app.chat.screens.QrJoin.shown_once_valid_7_days", "Shown once — valid 7 days.")} {fresh.kind === 'join' ? 'Scanning adds people.' : 'Scanning sends you a request.'}</Text></View> : null}
       {codes.filter(c => c.state === 'active').map(c => <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
-        <Text style={[ct.small, { flex: 1 }]}>{c.kind === 'join' ? 'Join' : 'Request'} {$t("app.chat.screens.QrJoin.code_used", "code · used")} {c.uses}{c.maxUses ? `/${c.maxUses}` : ''}</Text>
+        <Text style={[ct.small, { flex: 1 }]}>{c.kind === 'join' ? $t("app.chat.screens.QrJoin.kind_join", "Join") : $t("app.chat.screens.QrJoin.kind_request", "Request")} {$t("app.chat.screens.QrJoin.code_used", "code · used")} {c.uses}{c.maxUses ? `/${c.maxUses}` : ''}</Text>
+        <CBtn small kind="ghost" title={$t("app.chat.screens.QrJoin.reset", "Reset")} onPress={() => call<any>('POST', `/qr/${c.id}/rotate`).then(r => { setFresh({ link: r.link, kind: c.kind }); load(); }).catch(e => show(e.message, true))} />
         <CBtn small kind="ghost" title={$t("app.chat.screens.QrJoin.turn_off", "Turn off")} onPress={() => call('POST', `/qr/${c.id}/revoke`).then(load).catch(e => show(e.message, true))} /></View>)}
       {reqs.length ? <Text style={[ct.h3, { marginTop: 10 }]}>{$t("app.chat.screens.QrJoin.asking_to_join", "Asking to join")}</Text> : null}
       {reqs.map(r => <View key={r.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
