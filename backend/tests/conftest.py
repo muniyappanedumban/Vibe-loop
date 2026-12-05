@@ -123,7 +123,7 @@ def _end_other_backends() -> int:
     if engine.dialect.name != "postgresql": return 0
     engine.dispose()      # this process's pooled connections close cleanly first; a thread that still holds one is ended below
     with engine.connect() as c:
-        n = len(c.execute(text("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()")).all())
+        n = len(c.execute(text("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND usename = current_user AND pid <> pg_backend_pid()")).all())
         c.commit()
     engine.dispose(); return n
 
