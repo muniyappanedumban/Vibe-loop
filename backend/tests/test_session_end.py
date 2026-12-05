@@ -120,7 +120,7 @@ def deleting(at=None): change(lambda u: setattr(u, "settings", {**(u.settings or
 def over(p):
     from app.session_end import end as E
     with SessionLocal() as db: E(db, UID); u = db.get(M.User, UID); u.token_version = (u.token_version or 0) + 1; db.commit()
-PLAIN = {"detail": "Session ended — sign in again"}
+PLAIN = {"detail": "Session ended — sign in again", "code": "session_ended"}   # the app signs out on this code only
 def test_the_current_code_hears_it(client):
     a = enter(client); deleting(1_999_999_999_999); over(a); r = renew(client, a["refreshToken"]); assert r.status_code == 401 and r.json() == {**PLAIN, "account": "deleting", "deleteAt": 1_999_999_999_999}
 def test_nobody_else_hears_anything(client):

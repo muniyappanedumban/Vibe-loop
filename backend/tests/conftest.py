@@ -94,6 +94,11 @@ def _end_left_transactions(idle_sec: int = 2):
         ended = c.execute(text("SELECT left(query, 300), pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()"
                                " AND state LIKE 'idle in transaction%' AND now() - state_change > make_interval(secs => :s)"), {"s": idle_sec}).all()
         c.commit()
+    others = None
+    with engine.connect() as c:      # anything else still connected to this test database: named, so a lock that isn't "idle in transaction" can be traced too
+        others = c.execute(text("SELECT state, wait_event_type, now() - state_change, left(query, 200) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()"
+                                " AND state <> 'idle'")).all()
+    for st, w, age, q in others or []: print(f"conftest: still open before the reset: {st} {w or ''} for {age}: {q}", file=sys.stderr)
     if not ended: return
     import os
     where = os.environ.get("PYTEST_CURRENT_TEST", "?")      # the test about to start; the leak is from the one before it on this worker

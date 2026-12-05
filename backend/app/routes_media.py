@@ -382,6 +382,7 @@ def private_blink(close, include, hide) -> bool:
 @router.post("/sparks")
 def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .v2common import publishing_open; publishing_open(db)
+    from .routes_trust import assert_not_restricted; assert_not_restricted(u)      # as for a Drop: a limited account posts nothing new for everybody
     from . import blink_limits as BL
     from .v2common import LENS_KEYS
     from .routes_uploads import media_for, check_video_length
