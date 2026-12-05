@@ -42,6 +42,7 @@ import { TalkCardButton } from '../../components/VoiceBits';
 import { FriendCodeCard } from '../FriendCode';
 import { TownBoardCard } from '../TownBoard';
 import { TownPollsCard } from '../TownPolls';
+import { TownCover, TownMediaTab } from '../TownMedia';
 
 export function Friends({ navigation }: any) {
   const st = useChat(); const tr = useT(); const [h, setH] = useState(''); const { toast, show } = useCToast();
@@ -265,6 +266,7 @@ export function TownRoom({ route, navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <Mo motionKey="glow.r72_squad_moods_hoods_member_join_bubble" trigger={t.members}><CHeader title={t.name} sub={`${t.open ? 'Open' : 'Secret'} Town · ${t.members} members · you are ${t.role ?? 'visitor'}`} /></Mo>
+      <TownCover tid={id} role={t.role} show={show} />
       {t.role ? null : <TownJoin id={id} code={code} town={t} show={show} onIn={open} />}
       {boardOn && t.role ? <TownBoardCard tid={id} role={t.role} show={show} /> : null}
       {!(boardOn && t.role) && (t.board.length || admin) ? (
@@ -276,6 +278,7 @@ export function TownRoom({ route, navigation }: any) {
         </CCard>) : null}
       <HoodEventsRow id={id} navigation={navigation} />
       {t.role ? <TownPollsCard tid={id} role={t.role} show={show} /> : null}
+      {t.role ? <TownMediaTab tid={id} role={t.role} show={show} /> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginBottom: S.md }}>{t.channels.map(c => <CChip key={c.id} label={c.name} icon="hash" active={ch === c.id} onPress={() => setCh(c.id)} />)}</ScrollView>
       {msgs.map(m => { const by = typeof m.from === 'string' ? { name: 'You', hue: 180 } : m.from; return (
         <Pressable key={m.id} onLongPress={isMod ? () => call('DELETE', `/towns/${id}/messages/${m.id}`).then(() => { show('Message removed'); chat.townMsgs(id, ch!).catch(() => {}); }).catch(e => show(e.message, true)) : undefined} delayLongPress={450} accessibilityHint={isMod ? 'Long-press to remove' : undefined}>
