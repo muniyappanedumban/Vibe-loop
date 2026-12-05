@@ -50,6 +50,8 @@ def send(oid: str, b: EnquiryIn, req: Request, u: M.User = Depends(current_user)
     assert_not_restricted(u); need_adult(u, "Business enquiries are for adult accounts")
     enforce("appeal", "enquiry:" + u.id, ip=client_ip(req))
     adv = one(db, u, oid); org = _org(db, oid)
+    from .glow_business import allows
+    if not allows(db, adv.id, "customerEnquiries"): raise HTTPException(409, "This business isn't taking enquiries right now")
     if adv.owner_id == u.id or u.id in org["members"]: raise HTTPException(400, "You're part of this organisation")
     check_words(b.subject, b.message)
     db.get(M.User, u.id, with_for_update=True)      # several at once, one after the other: the limit below holds

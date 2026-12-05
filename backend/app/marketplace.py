@@ -115,6 +115,8 @@ def create(b: BriefIn, u: M.User = Depends(current_user), db: Session = Depends(
     # /briefs isn't under /business, so no role is asked here (biz_access). A brief commits the business to pay creators: owner only, like /boosts.
     if a.owner_id != u.id: raise HTTPException(403, "Only the owner of the business can post a brief")
     if a.status != "verified": raise HTTPException(403, "Verify your business first")
+    from .glow_business import allows
+    if not allows(db, a.id, "creatorPartnerships"): raise HTTPException(409, "Creator partnerships are turned off in your Glow Business settings")
     if b.deadline <= M.now_ms(): raise HTTPException(400, "The deadline must be in the future")
     x = Brief(owner_id=u.id, advertiser_id=a.id, title=b.title.strip(), body=b.body.strip(), deliverable=b.deliverable, fee=b.fee, slots=b.slots, deadline=b.deadline)
     db.add(x); db.flush(); audit(db, u.handle, "brief.create", f"{x.id} {b.fee}x{b.slots}"); db.commit(); return bj(x, db, u)

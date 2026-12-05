@@ -21,6 +21,11 @@ def directory(state: str | None = None, category: str | None = None, q: str = Qu
     from .routes_hiring import state_code
     need_pages(db, u); st = state_code(state) if state else None
     s = businesses(u.id)      # verified, not stopped, the owner is there and no block between us
+    from . import glow_business as GB
+    if GB.on(db):      # R169 5.2: a business that turned Business Discovery (or, for a search, Search Eligibility) off isn't listed
+        off = lambda k: select(M.KV.key).where(M.KV.ns == GB.NS, M.KV.value[k].as_string() == "false")      # noqa: E731
+        s = s.where(A.Advertiser.id.not_in(off("businessDiscovery")))
+        if q.strip(): s = s.where(A.Advertiser.id.not_in(off("searchEligibility")))
     if category: s = s.where(A.Advertiser.category == category)
     if q.strip(): s = s.where(func.lower(A.Advertiser.business_name).contains(q.strip().lower(), autoescape=True))
     if st: s = s.where(AREA == GST[st])

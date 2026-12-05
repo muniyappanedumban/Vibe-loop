@@ -7,7 +7,7 @@ export const ROUTE_NEEDS = new Map<string, string>([
 ]);
 const OPT_IN = new Set(['money', 'trendcheck', 'travelList', 'travelTrips', 'travelGuide']);
 type Flags = Record<string, unknown>;
-const one = (feats: Flags, n: string) => (OPT_IN.has(n) || n.startsWith('biz') || n === 'vibeMarket' ? feats[n] === true : feats[n] !== false);   // vibeMarket: OFF unless on   // biz*: OFF unless switched on (R163)
+const one = (feats: Flags, n: string) => (OPT_IN.has(n) || n.startsWith('biz') || n === 'vibeMarket' || n === 'glowBusiness' ? feats[n] === true : feats[n] !== false);   // glowBusiness: OFF unless on   // vibeMarket: OFF unless on   // biz*: OFF unless switched on (R163)
 const on = (feats: Flags, n?: string) => !n || n.split('|').some(x => one(feats, x));   // 'a|b': shown when any of them is on
 /** `names`: the routes this navigator has; empty = unknown, so nothing is hidden for that reason. */
 export const rowShown = (r: { route: string; needs?: string }, feats: Flags, screens: Flags, names: string[]) =>

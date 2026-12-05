@@ -342,3 +342,7 @@ import { MediaKit, LoopRules, ContactNote, SpokenSearch } from '../GlowCreator';
 Object.assign(ADDON_SCREENS, { MediaKit, LoopRules, ContactNote, SpokenSearch });
 ADDON_ENTRIES.push({ route: 'MediaKit', title: 'Media kit', sub: 'Your own numbers to share with brands', icon: 'chart', module: 'glow' },
   { route: 'SpokenSearch', title: 'Search what was said', sub: 'Words spoken in videos', icon: 'mic', module: 'glow' });
+import { GlowBusiness } from '../GlowBusiness';
+Object.assign(ADDON_SCREENS, { GlowBusiness });
+import { BusinessTeam } from '../BusinessTeam';
+Object.assign(ADDON_SCREENS, { BusinessTeam });

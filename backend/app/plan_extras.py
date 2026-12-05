@@ -26,7 +26,8 @@ from .perms import perm
 
 router = APIRouter()
 TYPES = ("individual", "creator", "business", "vendor", "recruiter", "community", "professional")
-DEFAULT = {"module": "both", "type": "individual", "seats": 0, "trialDays": 0}
+DEFAULT = {"module": "both", "type": "individual", "seats": 0, "trialDays": 0, "tier": ""}
+TIERS = ("starter", "growth", "pro", "enterprise", "advertiser")      # R169 §7 slots; which plan fills one, its price and features: staff
 DAY = 86_400_000
 
 
@@ -58,6 +59,7 @@ class OfferIn(BaseModel):
 class MetaIn(BaseModel):
     module: Literal["glow", "hush", "both"] = "both"; type: Literal[TYPES] = "individual"  # type: ignore[valid-type]
     seats: int = Field(default=0, ge=0, le=500); trialDays: int = Field(default=0, ge=0, le=30)
+    tier: Literal["", "starter", "growth", "pro", "enterprise", "advertiser"] = ""      # R169 §7: a business plan's slot (Business Starter … Advertiser Plan)
     # R54 area plans (features.areaPlans OFF): where the plan is offered — "IN" (all India), a state code, or a zone key. Empty = not offered
     # while area plans are on. An offer is a time-boxed percentage off; codes are in coupons.py.
     areas: list[str] = Field(default_factory=list, max_length=60); offer: OfferIn | None = None
@@ -125,6 +127,7 @@ def put_meta(pid: str, b: MetaIn, a: M.User = Depends(perm("finance")), db: Sess
         bad = [x for x in b.areas if x.upper() not in _codes() | zs | {"IN"}]
         if bad: raise HTTPException(422, f"Unknown area: {', '.join(bad[:5])} (IN, an Indian state, or a zone)")
     if b.offer and b.offer.endAt <= b.offer.startAt: raise HTTPException(422, "The offer must end after it starts")
+    if b.tier and b.type != "business": raise HTTPException(422, "Only a business plan has a tier")
     if b.trialDays != now["trialDays"] or (b.offer or None) != (now.get("offer") and OfferIn(**now["offer"])) or sorted(b.areas) != sorted(now.get("areas") or []):   # money changes (who may pay, at what price): a second person   # a free trial changes what people pay: a second person, always
         if (g := MC.gate(db, a, "policy", "plans.meta", {"pid": pid, "meta": b.model_dump(), "seen": now}, 0, f"{pid} trial {now['trialDays']} -> {b.trialDays} days, offer {b.offer.percent if b.offer else 0}%", always=True)): return g
     db.merge(M.KV(ns="plans", key=f"meta:{pid}", value=b.model_dump()))
