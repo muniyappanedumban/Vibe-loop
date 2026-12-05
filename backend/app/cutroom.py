@@ -182,7 +182,7 @@ def build_cmd(inputs: list[tuple[str, float, float | None, bool]], out: str, spe
     if transition != "none" and any(not n or n <= 0 for n in lens): raise ValueError("A clip's length isn't known")
     over = min([XFADE_SEC, *(n / 3 for n in lens)]) if transition != "none" else 0.0      # a very short clip isn't all transition
     from .render import FFMPEG, atempo
-    cmd = [FFMPEG, "-y", "-hide_banner", "-loglevel", "error"]
+    cmd = [FFMPEG or "ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]   # pure: never a None in the list; whoever runs it checks FFMPEG first
     for p, _, _, _ in inputs: cmd += ["-i", p]
     if audio: cmd += ["-i", audio[0]]
     if mix:
