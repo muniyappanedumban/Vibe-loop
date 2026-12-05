@@ -64,7 +64,7 @@ export function SettingsRegistry() {
       <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
         <input aria-label="Reason for this change" placeholder="Reason (kept in the log)" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} />
         <button className="btn sm" disabled={busy || !changed || reason.trim().length < 5} onClick={save}>Save</button>
-        <button className="btn sm ghost" disabled={busy || !changed} onClick={load}>Undo my edits</button>
+        <button className="btn sm ghost" disabled={busy} onClick={load}>Load again (drops my edits)</button>
       </div>
       {msg ? <p className="small" role="status">{msg}</p> : null}
     </Card>
