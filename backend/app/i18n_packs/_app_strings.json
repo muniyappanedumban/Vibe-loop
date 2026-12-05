@@ -6579,6 +6579,7 @@
  "app.screens.FaceTints.why_camera": "Face tints use your front camera. Your face is found on this phone only and is never sent anywhere.",
  "app.screens.FaceTints.allow": "Allow camera",
  "app.screens.FaceTints.no_camera": "No front camera found on this phone.",
+ "app.screens.FaceTints.phone_only": "Face tints work in the phone app only.",
  "app.screens.FaceTints.shades": "Shades",
  "app.screens.FaceTints.crown": "Crown",
  "app.screens.FaceTints.catEars": "Cat ears",
