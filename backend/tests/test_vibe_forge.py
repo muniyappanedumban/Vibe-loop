@@ -28,3 +28,6 @@ def test_roles_and_may_edit(client, riya, dated, monkeypatch):
     monkeypatch.setitem(BASE["features"], "vibeForge", True); cache.clear()
     assert client.post(f"/posts/{pid}/forge/invite", headers=riya, json={"userId": "u1"}).status_code == 400       # not asked again
     assert client.delete(f"/posts/{pid}/forge/u1", headers=riya).status_code == 404                                # the author can't wipe a "no"
+    db = SessionLocal(); h = db.get(M.User, "u2").handle; db.close()
+    assert client.post(f"/posts/{pid}/forge/invite", headers=riya, json={"handle": h}).json()["status"] == "invited"   # by @ID, verified or not
+    assert client.post(f"/posts/{pid}/forge/invite", headers=riya, json={"handle": "@nobody.here.x"}).status_code == 400

@@ -74,18 +74,23 @@ def team(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     return {"author": p.author_id, "editors": out, "max": MAX}
 
 
-class InviteIn(BaseModel): userId: str = Field(min_length=1, max_length=40)
+class InviteIn(BaseModel):
+    userId: str | None = Field(default=None, max_length=40); handle: str | None = Field(default=None, max_length=31)
 
 
 @router.post("/posts/{pid}/forge/invite")
 def invite(pid: str, b: InviteIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     if not _on(db, u): raise HTTPException(404, "Not available")
     p = _mine(db, pid, u)
-    t = db.get(M.User, b.userId)
+    if b.userId: t = db.get(M.User, b.userId)
+    elif b.handle:
+        from .v2common import find_by_handle
+        t = find_by_handle(db, b.handle.strip().lstrip("@"))
+    else: t = None
     from .leaving import blocked_between, gone_for
     from .adult import may_meet
     nope = HTTPException(400, "You can't invite this person")
-    if not t or t.id == u.id or gone_for(u, t): raise HTTPException(404, "Person not found")
+    if not t or t.id == u.id or t.suspended or gone_for(u, t): raise nope       # one plain refusal: who exists isn't told
     if blocked_between(db, u.id, t.id) or not may_meet(db, u, t) or turned_off(db, t.id) or not _on(db, t): raise nope
     r = db.get(M.KV, (NS, f"{p.id}:{t.id}"))
     if r and (r.value or {}).get("status") in ("invited", "accepted"): return {"status": r.value["status"]}

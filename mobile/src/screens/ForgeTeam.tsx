@@ -11,14 +11,14 @@ import { C, S, T } from '../theme/tokens';
 
 export function ForgeTeam({ route }: any) {
   const on = useConfig(s => forgeOn(s.cfg.features)); const pid: string = route?.params?.id; const me = useSession(s => s.activeId) ?? '';
-  const [d, setD] = useState<{ author: string; editors: Editor[]; max: number } | null>(null); const [off, setOff] = useState(false);
+  const [d, setD] = useState<{ author: string; editors: Editor[]; max: number } | null>(null); const [loadErr, setLoadErr] = useState<string | null>(null); const [off, setOff] = useState(false);
   const [handle, setHandle] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
-  const load = () => { if (!online()) return; call<any>('GET', `/posts/${pid}/forge`).then(setD).catch(() => setD(null)); call<any>('GET', '/me/forge').then(r => setOff(!!r?.off)).catch(() => {}); };
+  const load = () => { if (!online()) return; setLoadErr(null); call<any>('GET', `/posts/${pid}/forge`).then(setD).catch((e: any) => { setD(null); setLoadErr(e?.message ?? $t("app.screens.ForgeTeam.load_failed", "Couldn't load the team.")); }); call<any>('GET', '/me/forge').then(r => setOff(!!r?.off)).catch(() => {}); };
   useEffect(() => { if (on && pid) load(); }, [on, pid]);
   const go = (p: Promise<any>, ok: string) => { setBusy(true); setMsg(null); p.then(() => { setMsg({ ok: true, t: ok }); load(); }).catch((e: any) => setMsg({ ok: false, t: e?.message ?? $t("app.screens.ForgeTeam.not_done", "That didn't work. Try again.") })).finally(() => setBusy(false)); };
   const invite = async () => {
     const h = cleanHandle(handle); if (!h) return;
-    go(call<any>('GET', `/users/lookup?handle=${encodeURIComponent(h)}`).then(u => call('POST', `/posts/${pid}/forge/invite`, { userId: u.id ?? u.user?.id })), $t("app.screens.ForgeTeam.invited", "Invited. They get one notice."));
+    go(call('POST', `/posts/${pid}/forge/invite`, { handle: h }), $t("app.screens.ForgeTeam.invited", "Invited. They get one notice."));
   };
   const a = d ? forgeActions(me, d.author, d.editors) : null;
   return <Screen>
@@ -26,7 +26,8 @@ export function ForgeTeam({ route }: any) {
     {!on ? <Text style={T.small}>{$t("app.screens.ForgeTeam.off", "Creating together isn't available right now.")}</Text> : <>
       <Card>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><Mark id="VL_MODULE_VIBEFORGE" size={22} /><Text style={T.h3}>{$t("app.screens.ForgeTeam.team", "Team")}</Text></View>
-        {!d ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.ForgeTeam.none", "Nobody else edits this Drop yet.")}</Text>
+        {loadErr ? <View style={{ marginTop: S.sm }}><Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{loadErr}</Text><Btn small kind="ghost" title={$t("app.screens.ForgeTeam.retry", "Try again")} onPress={load} style={{ marginTop: S.sm }} /></View>
+          : !d ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.ForgeTeam.none", "Nobody else edits this Drop yet.")}</Text>
           : d.editors.filter(e => e.status !== 'declined').map(e => <View key={e.userId} style={{ flexDirection: 'row', alignItems: 'center', marginTop: S.sm }}>
             <Text style={[T.body, { flex: 1 }]}>{e.name} (@{e.handle}) · {e.status === 'accepted' ? $t("app.screens.ForgeTeam.editing", "editing") : $t("app.screens.ForgeTeam.waiting", "waiting for a yes")}</Text>
             {a?.canRemove(e) ? <Btn small kind="ghost" title={$t("app.screens.ForgeTeam.remove", "Remove")} disabled={busy} onPress={() => go(call('DELETE', `/posts/${pid}/forge/${e.userId}`), $t("app.screens.ForgeTeam.removed", "Removed"))} /> : null}
@@ -37,7 +38,7 @@ export function ForgeTeam({ route }: any) {
         </View> : null}
         {a?.canLeave && !a.canAccept ? <Btn kind="ghost" title={$t("app.screens.ForgeTeam.leave", "Leave")} disabled={busy} style={{ marginTop: S.md }} onPress={() => go(call('DELETE', `/posts/${pid}/forge/${me}`), $t("app.screens.ForgeTeam.left", "You left"))} /> : null}
       </Card>
-      {a?.canInvite || !d ? <Card style={{ marginTop: S.md }}>
+      {a?.canInvite ? <Card style={{ marginTop: S.md }}>
         <Field label={$t("app.screens.ForgeTeam.invite_label", "Invite by @ID")} value={handle} onChangeText={setHandle} autoCapitalize="none" />
         <Btn title={$t("app.screens.ForgeTeam.invite", "Invite")} disabled={busy || !cleanHandle(handle)} onPress={invite} style={{ marginTop: S.sm }} />
       </Card> : null}
