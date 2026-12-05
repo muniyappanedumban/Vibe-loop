@@ -85,6 +85,9 @@ META.update({"aiLabels": ("glow", "vibeloop3", "normal", []),            # ONE L
              "saathiVoice": ("core", "vibeloop2", "normal", []),         # EM-09-048 voice consent for Saathi, OFF
              "speechInput": ("core", "vibeloop2", "normal", []),         # EM-09-003 voice typing, whisper on our server, OFF
              "speechOutput": ("core", "vibeloop2", "normal", [])})       # EM-09-004 read aloud, Piper on our server, OFF
+META.update({"chatbot": ("core", "vibeloop2", "normal", []),             # R44 item 10: the Saathi section's master switch, OFF
+             "quickPolish": ("hush", "vibeloop2", "normal", []),         # languages: tidy a message before sending (app only), ON (released)
+             "phrasebook": ("hush", "vibeloop2", "normal", [])})         # languages: ready phrases in other languages (app only), ON (released)
 # R90 (vibeloop8): jobs marketplace + interviews, credits wallet (points only, never bought or cashed out: R78). OFF.
 META.update({k: ("hush", "vibeloop2", "normal", []) for k in ("editHistory", "forwardLabel")})      # editHistory ON only once the app says, where one edits, that others can see the earlier text (vibeloop5)
 META["liveReactionCounts"] = ("glow", "vibeloop9", "normal", [])      # L1606, read in live_counts.after_react
