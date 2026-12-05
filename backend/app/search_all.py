@@ -29,6 +29,10 @@ from .security import current_user
 BASE["features"].setdefault("unifiedSearch", False); META["unifiedSearch"] = ("core", "vibeloop9", "normal", [])
 router = APIRouter()
 CATS = ("people", "creators", "posts", "flicks", "blinks", "hashtags", "groups", "hoods", "places", "travel", "food", "stays", "events", "jobs", "ads")
+MARK = {c: f"VL_SEARCH_SEARCH_{n}" for c, n in (("people", "PEOPLE"), ("creators", "CREATORS"), ("posts", "POSTS"), ("flicks", "FLICKS"), ("blinks", "BLINKS"),
+          ("hashtags", "HASHTAGS"), ("groups", "GROUPS"), ("hoods", "COMMUNITIES"), ("places", "LOCATIONS"), ("travel", "TRAVEL"), ("food", "FOOD"),
+          ("stays", "ACCOMMODATION"), ("events", "EVENTS"), ("jobs", "JOBS"))}      # the one id library: data/vibemarks.json (tab vibeloop6); ads carry the "Sponsored" label, no mark
+EMPTY = "VL_STATE_EMPTY_SEARCH_RESULTS"
 REPORT = {"people": "user", "creators": "user", "posts": "post", "flicks": "post", "hoods": "hood"}      # speakup target types that exist
 
 
@@ -178,4 +182,4 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
         from .routes_search2 import save_history
         save_history(db, u, qq, "glow")
     db.commit()
-    return {"q": qq, "results": out, "failed": failed}
+    return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY}
