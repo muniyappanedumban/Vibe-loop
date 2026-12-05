@@ -20,7 +20,7 @@ from .security import current_user
 
 router = APIRouter(tags=["vibe-market"])
 BASE["features"].setdefault("vibeMarket", False); META["vibeMarket"] = ("reach", "vibeloop3", "normal", [])
-SCAN = 300      # rows read per source at most: a page of what is newest, not the whole table
+SCAN = 300      # rows read per source at most, in a fixed order (sessions and services by seller, items newest first): a sample while it is OFF; before ON, page it in SQL
 
 
 def mine_off(u: M.User) -> bool: return ((u.settings or {}).get("modules") or {}).get("vibeMarket") is False
@@ -59,7 +59,7 @@ def _sessions(db: Session, u: M.User) -> list[dict]:
     from . import routes_creator_money as C
     from .adult import is_known_adult
     from . import monetize_eligibility as ME
-    rows = db.scalars(select(M.KV).where(M.KV.ns == C.NS, M.KV.key.like("slots:%")).limit(SCAN)).all(); now = M.now_ms()
+    rows = db.scalars(select(M.KV).where(M.KV.ns == C.NS, M.KV.key.like("slots:%")).order_by(M.KV.key).limit(SCAN)).all(); now = M.now_ms()
     who = _people(db, u, {r.key.split(":", 1)[1] for r in rows}); out = []
     for r in rows:
         cid = r.key.split(":", 1)[1]; c = who.get(cid)
@@ -73,7 +73,7 @@ def _sessions(db: Session, u: M.User) -> list[dict]:
 def _services(db: Session, u: M.User) -> list[dict]:
     from . import routes_services as SV
     from .adult import is_known_adult
-    rows = db.scalars(select(M.KV).where(M.KV.ns == SV.NS).limit(SCAN)).all()
+    rows = db.scalars(select(M.KV).where(M.KV.ns == SV.NS).order_by(M.KV.key).limit(SCAN)).all()
     who = _people(db, u, {r.key for r in rows}); out = []
     for r in rows:
         p = who.get(r.key)
@@ -83,11 +83,14 @@ def _services(db: Session, u: M.User) -> list[dict]:
                                             "by": {"id": p.id, "handle": p.handle, "name": p.name}, "open": {"screen": "BookService", "params": {"handle": p.handle}}})
     return out
 
-def _items(db: Session, u: M.User) -> list[dict]:
+def _items(db: Session, u: M.User, q: str = "") -> list[dict]:
     from .realtime import feature
+    from .adult import is_minor
     if not feature(db, u, "store"): return []
-    rows = db.scalars(select(M.Product).where(M.Product.active.is_(True)).order_by(M.Product.at.desc()).limit(SCAN)).all()
-    who = _people(db, u, {p.creator_id for p in rows})
+    s = select(M.Product).where(M.Product.active.is_(True), M.Product.demo.is_(False))      # demo items never (as the store search)
+    if q: s = s.where(M.Product.title.ilike(f"%{q.replace('%', '').replace('_', '')}%"))      # the words asked in SQL: a match beyond the newest 300 is found
+    rows = db.scalars(s.order_by(M.Product.at.desc()).limit(SCAN)).all()
+    who = {k: x for k, x in _people(db, u, {p.creator_id for p in rows}).items() if not is_minor(x)}      # an under-18 seller's items aren't shown to strangers here
     return [{"kind": "item", "id": p.id, "title": p.title, "price": int(p.price), "picture": p.preview_url, "by": {"id": c.id, "handle": c.handle, "name": c.name},
              "open": {"screen": "ProductView", "params": {"id": p.id}}} for p in rows if (c := who.get(p.creator_id))]
 
@@ -95,8 +98,8 @@ def _items(db: Session, u: M.User) -> list[dict]:
 def market(kind: Literal["session", "service", "item"] | None = None, q: str = Query("", max_length=60), minPrice: int = Query(0, ge=0), maxPrice: int | None = Query(None, ge=0),
            limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    rows = [*(_sessions(db, u) if kind in (None, "session") else []), *(_services(db, u) if kind in (None, "service") else []), *(_items(db, u) if kind in (None, "item") else [])]
+    rows = [*(_sessions(db, u) if kind in (None, "session") else []), *(_services(db, u) if kind in (None, "service") else []), *(_items(db, u, q.strip()) if kind in (None, "item") else [])]
     words = q.strip().lower()
     rows = [x for x in rows if x["by"]["id"] != u.id and x["price"] >= minPrice and (maxPrice is None or x["price"] <= maxPrice) and (not words or words in x["title"].lower() or words in (x["by"]["name"] or "").lower())]
-    rows.sort(key=lambda x: (x.get("at") or 0, x["price"]))
+    rows.sort(key=lambda x: (x.get("at") or 9e15, x["price"]))      # what has a time comes first, soonest first
     return {"items": rows[:limit], "currency": "INR", "note": "Each one is booked or bought on its own page. Prices are in paise."}
