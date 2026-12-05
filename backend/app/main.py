@@ -1448,3 +1448,4 @@ from . import loop_why; app.include_router(loop_why.router)  # AI-area gap L1627
 from . import vibesync; app.include_router(vibesync.router)  # R167-03 VibeSync: open Glow sessions starting soon across the session modules (features.vibeSync OFF; tab vibeloop4)
 from . import vibe_market; app.include_router(vibe_market.router)  # R167-18 VibeMarket (features.vibeMarket OFF, own off; vibeloop3)
 from . import vibe_pulse; app.include_router(vibe_pulse.router)  # R167-12 VibePulse: one personal activity dashboard, own eyes only (features.vibePulse OFF)
+from . import one_tap_room; app.include_router(one_tap_room.router)  # gap L1287 One Tap Room: an invite-only group plus its QR link in one tap (features.oneTapRoom OFF; vibeloop2)
