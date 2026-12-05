@@ -56,6 +56,8 @@ def _connected(db: Session, u: M.User, ids: list[str]) -> set[str]:
 def _people(db, u, q, n, creators=False):
     from .routes_search2 import people, person_json
     rows = people(db, u, q, n * 3 if creators else n)
+    from .leaving import gone_for
+    rows = [x for x in rows if not gone_for(u, x)]      # the leaving rule asked here too (people() already leaves them out in SQL)
     if creators: rows = [x for x in rows if (x.role or "") == "creator"]
     if not _minor(u):      # an adult finds an under-18 only if already connected
         known = _connected(db, u, [x.id for x in rows]); rows = [x for x in rows if not _minor(x) or x.id in known]

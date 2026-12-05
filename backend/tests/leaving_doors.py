@@ -82,6 +82,8 @@ def red_routes(root=None, routes=None) -> dict:
 KEPT = {
     "the person's own: their avatar picture made for themselves, and their own Zap-count choice; neither names anybody else (tab vibeloop6)": [
         "POST /me/avatar-maker", "PUT /me/snap-score"],
+    "one search (R165, vibeloop9): people, authors and owners pass here()/away_sql and gone_for (_people, _authors_ok); the only name the checker sees is a travel place's name (_travel), which is a place, not a person": [
+        "GET /search/all"],
     "the person's own Saathi conversation: feedback names nobody, and the learning rows hold help-article words and a keyed hash only (R71, vibeloop2)": [
         "POST /assistant/conversations/{cid}/feedback"],
     "no person's name: price-item names (price book), a staff handle into the audit, the live's own fields without its host (FINAL B, vibeloop2)": [
