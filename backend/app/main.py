@@ -1266,6 +1266,8 @@ from . import message_info; app.include_router(message_info.router)  # R114 port
 from . import routes_password; app.include_router(routes_password.router)  # change and reset a password (features.passwordChange, OFF)
 from . import related_posts; app.include_router(related_posts.router)  # G17 more like this (features.relatedPosts, OFF)
 from . import contact_match; app.include_router(contact_match.router)  # O3 people by phone number (features.contactMatch, OFF)
+from . import connections; app.include_router(connections.router)  # R172 Friends & Connections (features.connectionsCenter, OFF)
+from . import group_stickers; app.include_router(group_stickers.router)  # L736 Inside Joke: a group's own sticker labels (features.groupStickers, OFF)
 from . import comment_rules; app.include_router(comment_rules.router)
 from . import colour_search; app.include_router(colour_search.router)
 from . import routes_installs; app.include_router(routes_installs.router)
