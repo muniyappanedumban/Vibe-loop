@@ -342,7 +342,7 @@ def kind_send(b: KindIn, u: M.User = Depends(current_user), db: Session = Depend
     if db.scalar(select(KindNote).where(KindNote.from_id == u.id, KindNote.to_id == b.to, KindNote.day == d)): raise HTTPException(409, "You already sent them a kind note today")
     k = KindNote(from_id=u.id, to_id=b.to, day=d, text=b.text.strip()); db.add(k); db.commit()
     s = pair_streak(db, u.id, b.to)
-    push(b.to, f"{u.name} sent you a kind note", b.text.strip()[:100] + (f" · {s}-day streak" if s > 1 else ""), "KindnessStreak")
+    push(b.to, f"{u.name} sent you a kind note", b.text.strip()[:100] + (f" · {s}-day flame" if s > 1 else ""), "KindnessStreak")
     return {**kn_json(db, k, u), "streak": s}
 
 @router.get("/addons/b8/kindness")

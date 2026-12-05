@@ -215,7 +215,7 @@ export function WakeUpBuddy() {
         <Text style={[T.h3, { flex: 1 }]}>{w.sentByMe ? `Waking ${w.to?.name ?? 'a friend'}` : `${w.from?.name ?? 'A friend'} wakes you`}</Text>
         <Tag label={w.status === 'awake' && !w.onTime ? 'AWAKE · LATE' : label} color={color} />
       </View>
-      <Text style={[T.small, { marginTop: 2 }]}>{when(w.dueAt)}{w.note ? ` · “${w.note}”` : ''}{w.sentByMe && w.buddyStreak ? ` · their streak ${w.buddyStreak}` : ''}</Text>
+      <Text style={[T.small, { marginTop: 2 }]}>{when(w.dueAt)}{w.note ? ` · “${w.note}”` : ''}{w.sentByMe && w.buddyStreak ? ` · their flame ${w.buddyStreak}` : ''}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
         {w.canConfirm ? <Btn small title={$t("app.screens.extras.B15.i_m_up", "I'm up!")} icon="check" disabled={busy} onPress={() => act('POST', `/addons/b15/wake/${w.id}/awake`, undefined, 'Good morning')} /> : null}
         {w.canCancel ? <Btn small kind="ghost" title={$t("app.screens.extras.B15.cancel", "Cancel")} disabled={busy} onPress={() => act('POST', `/addons/b15/wake/${w.id}/cancel`, undefined, 'Cancelled')} /> : null}
