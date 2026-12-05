@@ -1,5 +1,5 @@
 """Downloads with / without watermark under admin control (config "downloads": cleanFree, watermarkRequired), the author's
-"others may save my media" default inherited by new Drops, blocked viewers refused, Hush never."""
+"others may save my media" default inherited by new Drops, blocked viewers answered 404, Hush never."""
 import pytest
 from app.db import SessionLocal
 from app import models as M, entitlements as E
@@ -55,8 +55,11 @@ def test_blocked_viewer_refused(client, admin, riya):
         _allow(client, riya, pid)
         aid = client.get("/me", headers=admin).json()["id"]
         assert client.post(f"/edges/block/{aid}", headers=riya, json={"on": True}).status_code in (200, 204)
-        assert client.get(f"/posts/{pid}/download", headers=admin).status_code == 403
-        assert client.get(f"/posts/{pid}/download?clean=1", headers=admin).status_code == 403
+        # 404 like anyone who can't see it: a blocked viewer learns nothing about whether the post exists
+        assert client.get(f"/posts/{pid}/download", headers=admin).status_code == 404
+        assert client.get(f"/posts/{pid}/download?clean=1", headers=admin).status_code == 404
+        assert client.get(f"/posts/{pid}/download-settings", headers=admin).status_code == 404
+        assert client.get("/posts/nope-missing/download", headers=admin).status_code == 404
         client.post(f"/edges/block/{aid}", headers=riya, json={"on": False})
     finally: _base(client, admin, features={"mediaDownloads": False}, downloads={"cleanFree": False})
 

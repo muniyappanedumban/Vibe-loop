@@ -54,7 +54,9 @@ class OffIn(BaseModel): off: list[str] = Field(default_factory=list, max_length=
 def set_off(b: OffIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     bad = [x for x in b.off if x not in FILTERS]
     if bad: raise HTTPException(400, f"Unknown filter {bad[0]}")
-    db.merge(M.KV(ns="magic_filters", key="off", value={"off": sorted(set(b.off))})); audit(db, a.id, "magic.filters_off", ",".join(b.off)); db.commit()
+    from .kvutil import kv_lock
+    kv_lock(db, "magic_filters", "off").value = {"off": sorted(set(b.off))}      # locked: no lost update against PUT /admin/filters
+    audit(db, a.id, "magic.filters_off", ",".join(b.off)); db.commit()
     return {"off": sorted(set(b.off))}
 
 def vf(name: str, strength: float) -> str:

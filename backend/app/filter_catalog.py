@@ -239,13 +239,29 @@ def usable(db: Session, u: M.User, key: str) -> bool:
     return any(x["id"] == key and x["on"] and x["catOn"] for x in merged(db))
 
 
+def allowed(db: Session, u: M.User, key: str) -> bool:
+    """Every look key a post, Blink, edit or signature carries (old lens keys included). Switch OFF: True (today's behaviour; validity
+    is checked by the caller). Switch ON: the item and its category must be on. A premium item is refused (400) to everyone but staff
+    until a paid path exists. A key that is not in the catalog is left to the caller's validity check."""
+    from .realtime import feature
+    if not key or not feature(db, u, "filterCatalog"): return True
+    it = next((x for x in merged(db) if x["id"] == key), None)
+    if it is None: return True
+    if not (it["on"] and it["catOn"]): return False
+    from .perms import is_staff
+    if it["premium"] and not is_staff(u): raise HTTPException(400, "This look is premium")
+    return True
+
+
 @router.get("/filters")
 def app_list(kind: str = Query("photo", pattern="^(photo|video)$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     live = [x for x in merged(db) if x["on"] and x["catOn"] and x["kind"] in (kind, "both")]
     if kind == "video": live = [x for x in live if x["source"] != "magic"]
+    from .perms import is_staff
+    staff = is_staff(u)      # premium: shown with a lock (no purchase flow yet); only staff may use one
     return {"kind": kind, "categories": [c for c in CATS if any(x["cat"] == c for x in live)],
-            "items": [{k: v for k, v in x.items() if k not in ("on", "catOn")} for x in live], "hidden": _hidden(db, u)}
+            "items": [{**{k: v for k, v in x.items() if k not in ("on", "catOn")}, "locked": x["premium"] and not staff} for x in live], "hidden": _hidden(db, u)}
 
 
 @router.get("/admin/filters")
@@ -266,7 +282,10 @@ def admin_put(b: AdminIn, a: M.User = Depends(perm("config")), db: Session = Dep
     ids = {x["id"]: x for x in items()}
     bad = [k for k in b.items if k not in ids] + [k for k in b.cats if k not in CATS]
     if bad: raise HTTPException(400, f"Unknown filter or category {bad[0]}")
-    c = _cfg(db); moff = disabled(db); moff0 = set(moff)
+    from .kvutil import kv_lock
+    row, mrow = kv_lock(db, NS, KEY), kv_lock(db, "magic_filters", "off")      # both rows locked before merging: no lost update
+    v = row.value or {}; c = {"items": dict(v.get("items") or {}), "cats": dict(v.get("cats") or {})}
+    moff = set((mrow.value or {}).get("off", [])); moff0 = set(moff)
     for k, v in b.items.items():
         o = dict(c["items"].get(k) or {})
         for f in ("on", "premium", "order"):
@@ -275,9 +294,9 @@ def admin_put(b: AdminIn, a: M.User = Depends(perm("config")), db: Session = Dep
             (moff.discard if v.on else moff.add)(ids[k]["magic"]); o.pop("on", None)
         c["items"][k] = o
     c["cats"].update(b.cats)
-    db.merge(M.KV(ns=NS, key=KEY, value=c))
-    if moff != moff0: db.merge(M.KV(ns="magic_filters", key="off", value={"off": sorted(moff)}))
-    audit(db, a.id, "filters.catalog", (",".join(sorted(b.items)) + ";" + ",".join(f"{k}={v}" for k, v in sorted(b.cats.items())))[:500]); db.commit()
+    row.value = c
+    if moff != moff0: mrow.value = {"off": sorted(moff)}
+    audit(db, a.handle, "filters.catalog", (",".join(sorted(b.items)) + ";" + ",".join(f"{k}={v}" for k, v in sorted(b.cats.items())))[:500]); db.commit()
     return admin_list(a, db)
 
 

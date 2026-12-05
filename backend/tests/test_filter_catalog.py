@@ -69,3 +69,38 @@ def test_person_hidden_list(client, riya, monkeypatch):
     from app import erase_extra, export_kv
     assert "filterhide" in erase_extra.BY_PERSON and "filterhide" in export_kv.GIVEN
     assert client.put("/me/filters/hidden", headers=riya, json={"ids": []}).json() == {"ids": []}
+
+
+def test_off_switch_covers_lens_keys(client, riya, admin, monkeypatch):
+    body = {"kind": "photo", "text": "warm look", "lens": "warm"}
+    client.put("/admin/filters", headers=admin, json={"items": {"warm": {"on": False}}, "cats": {"Dark": False}})
+    try:
+        assert client.post("/posts", headers=riya, json=body).status_code in (200, 201)      # switch off: today's behaviour
+        on(monkeypatch)
+        assert client.post("/posts", headers=riya, json={**body, "text": "again"}).status_code == 400      # the item is off
+        assert client.post("/posts", headers=riya, json={**body, "text": "noir", "lens": "noir"}).status_code == 400      # its category is off
+        assert client.post("/posts", headers=riya, json={**body, "text": "cool", "lens": "cool"}).status_code in (200, 201)
+    finally: client.put("/admin/filters", headers=admin, json={"items": {"warm": {"on": True}}, "cats": {"Dark": True}})
+
+
+def test_premium_refused_except_staff(client, riya, admin, monkeypatch):
+    on(monkeypatch)
+    prem = next(x["id"] for x in FC.items() if x["premium"] and x["kind"] == "photo")
+    it = next(x for x in client.get("/filters?kind=photo", headers=riya).json()["items"] if x["id"] == prem)
+    assert it["premium"] is True and it["locked"] is True
+    assert not next(x for x in client.get("/filters?kind=photo", headers=riya).json()["items"] if x["id"] == "fc_p1")["locked"]
+    r = client.post("/posts", headers=riya, json={"kind": "photo", "text": "premium", "lens": prem})
+    assert r.status_code == 400 and "premium" in r.text
+    assert client.post("/posts", headers=admin, json={"kind": "photo", "text": "premium staff", "lens": prem}).status_code in (200, 201)
+    # an admin marking a lens premium makes it premium too
+    client.put("/admin/filters", headers=admin, json={"items": {"cool": {"premium": True}}})
+    try: assert client.post("/posts", headers=riya, json={"kind": "photo", "text": "cool prem", "lens": "cool"}).status_code == 400
+    finally: client.put("/admin/filters", headers=admin, json={"items": {"cool": {"premium": False}}})
+
+
+def test_audit_uses_handle(client, admin, monkeypatch):
+    on(monkeypatch)
+    client.put("/admin/filters", headers=admin, json={"cats": {"Food": True}})
+    h = client.get("/me", headers=admin).json()["handle"]
+    db = SessionLocal(); a = db.query(M.Audit).filter(M.Audit.action == "filters.catalog").order_by(M.Audit.id.desc()).first(); db.close()
+    assert a and h in (a.actor, a.actor.lstrip("@"))

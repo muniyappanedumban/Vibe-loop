@@ -163,8 +163,7 @@ def download(pid: str, item: int = Query(0, ge=0, le=20), quality: str = Query("
     _on(db, u)
     from .routes_feed import can_see
     p = db.get(M.Post, pid)
-    if p and _blocked(db, u, p): raise HTTPException(403, "You can't save this")
-    if not p or p.hidden or not can_see(db, p, u): raise HTTPException(404, "Post not found")
+    if not p or p.hidden or not can_see(db, p, u) or _blocked(db, u, p): raise HTTPException(404, "Post not found")      # blocked: 404 like anyone who can't see it
     if p.author_id != u.id and not _kv(db, "mediadl", pid, {}).get("downloads"): raise HTTPException(403, "The creator hasn't allowed downloads")
     mine, cfg = p.author_id == u.id, _cfg(db, u)
     its = _items(p)
@@ -192,8 +191,7 @@ def options(pid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     _on(db, u)
     from .routes_feed import can_see
     p = db.get(M.Post, pid)
-    if p and _blocked(db, u, p): raise HTTPException(403, "You can't save this")
-    if not p or p.hidden or not can_see(db, p, u): raise HTTPException(404, "Post not found")
+    if not p or p.hidden or not can_see(db, p, u) or _blocked(db, u, p): raise HTTPException(404, "Post not found")      # blocked: 404 like anyone who can't see it
     mine = p.author_id == u.id; allowed = bool(_kv(db, "mediadl", pid, {}).get("downloads")); free = _cfg(db, u)["cleanFree"]
     items = [{"item": i, "kind": m.get("kind") or "image", "clean": mine or free or has(db, u, p, i, "clean"), "uhd": bool(m.get("uhd")) and has(db, u, p, i, "uhd"),
               "review": not mine and any(under_review(db, u, p, i, k) for k in ("clean", "uhd"))}

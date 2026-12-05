@@ -396,6 +396,7 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     if not b.text.strip() and not b.mediaUrl: raise HTTPException(400, "Write something or add a photo or video")      # words are optional with a photo or video
     from . import filter_catalog as FC
     if b.lens and b.lens not in LENS_KEYS and not FC.usable(db, u, b.lens): raise HTTPException(400, "Unknown lens")
+    if b.lens and not FC.allowed(db, u, b.lens): raise HTTPException(400, "This look is turned off")
     from .user_app import get as ua_get
     from .config_resolver import resolve as _resolve
     ucfg = _resolve(db, u)

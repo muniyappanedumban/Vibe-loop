@@ -52,7 +52,8 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         if not feature(db, u, "autoLook"): raise HTTPException(403, "Changing the look isn't available right now")
         from .v2common import LENS_KEYS
         from . import filter_catalog as FC
-        if b.lens not in LENS_KEYS and not FC.usable(db, u, b.lens): raise HTTPException(400, "Unknown look")      # the same list a new post is checked against (main.py): no look an app can't draw
+        if b.lens not in LENS_KEYS and not FC.usable(db, u, b.lens): raise HTTPException(400, "Unknown look")
+        if not FC.allowed(db, u, b.lens): raise HTTPException(400, "This look is turned off")      # the same list a new post is checked against (main.py): no look an app can't draw
         p.lens = b.lens
         if (p.edit or {}).get("recipe"): p.edit = {**p.edit, "recipe": {**p.edit["recipe"], "look": b.lens}}   # a recipe always names the post's own lens (look_recipe.py)
     if b.coverUrl is not None:

@@ -692,7 +692,8 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if b.kind == "audio":  # Soundboard: audio posts (features.audioPosts) need an uploaded audio file
         from .routes_sounds import check_audio_post; check_audio_post(db, u, b.mediaUrl)
     from . import filter_catalog as FC
-    if b.lens and b.lens not in LENS_KEYS and not FC.usable(db, u, b.lens): raise HTTPException(400, 'Unknown lens')   # a catalog look (features.filterCatalog) is checked there
+    if b.lens and b.lens not in LENS_KEYS and not FC.usable(db, u, b.lens): raise HTTPException(400, 'Unknown lens')
+    if b.lens and not FC.allowed(db, u, b.lens): raise HTTPException(400, 'This look is turned off')   # a catalog look (features.filterCatalog) is checked there
     from .user_app import get as ua_get
     from .config_resolver import resolve as _resolve
     ucfg = _resolve(db, u)
