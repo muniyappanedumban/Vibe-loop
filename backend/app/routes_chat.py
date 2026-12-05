@@ -443,7 +443,7 @@ def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = "", attachment:
     if my_state(c, u.id).get("request"): raise HTTPException(409, "Accept the message request first")
     if not c.group and "_link" in (c.state or {}):      # R167.13 VibeLink: until its end, and only what the link allows
         from .vibe_link import link_refuses
-        if (why := link_refuses(c, u.id, attachment)): raise HTTPException(403, why)
+        if (why := link_refuses(db, c, u.id, attachment)): raise HTTPException(403, why)
     if c.group:
         from .routes_groups import can_post
         if not can_post(c, u.id): raise HTTPException(403, "Only admins can post in this group")

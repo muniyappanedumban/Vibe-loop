@@ -54,6 +54,16 @@ def make(b: LinkIn, u: M.User = Depends(current_user), db: Session = Depends(get
     return {"code": code, "until": until}
 
 
+@router.post("/vibe-link/{cid}/end")
+def end_now(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The link's maker ends it early, in that chat only. Always possible (also with the switch off)."""
+    c = db.get(M.Conv, cid, with_for_update=True)
+    link = (c.state or {}).get("_link") if c else None
+    if not c or u.id not in (c.members or []) or not isinstance(link, dict) or link.get("by") != u.id: raise HTTPException(404, "Not found")
+    st = {k: (dict(x) if isinstance(x, dict) else x) for k, x in c.state.items()}; st["_link"]["until"] = min(link.get("until", 0), M.now_ms()); c.state = st
+    audit(db, u.handle, "vibelink.end", cid); db.commit(); return {"ended": True}
+
+
 @router.delete("/vibe-link")
 def take_back(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _drop(db, u.id); db.commit(); return {"ok": True}
@@ -79,22 +89,28 @@ def use(b: UseIn, req: Request, u: M.User = Depends(current_user), db: Session =
     from .routes_chat import pair_key, set_state, conv_json
     pk = pair_key(u.id, owner.id); c = db.scalar(select(M.Conv).where(M.Conv.pair_key == pk))
     link = {"until": M.now_ms() + int(v["hours"]) * 3_600_000, "files": bool(v.get("files")), "by": owner.id}
-    if c is None:
+    fresh = c is None
+    if fresh:
         c = M.Conv(title="", group=False, members=[owner.id, u.id], created_by=owner.id, state={owner.id: {}, u.id: {}}, pair_key=pk, module="hush"); db.add(c); db.flush()
-    st = {k2: dict(x) for k2, x in (c.state or {}).items()}; st["_link"] = link; c.state = st      # an existing chat keeps its history; the link only allows, never narrows a friendship
+    if fresh or _needs_link(db, u, owner):      # an existing chat they could already write in stays as it was: a link only ever adds, never narrows
+        st = {k2: (dict(x) if isinstance(x, dict) else x) for k2, x in (c.state or {}).items()}; st["_link"] = link; c.state = st
     _drop(db, owner.id); audit(db, u.handle, "vibelink.use", owner.id); db.commit()
     return conv_json(db, c, u)
 
 
-def link_refuses(c: M.Conv, uid: str, attachment: bool) -> str | None:
+def _needs_link(db: Session, a: M.User, b: M.User) -> bool:
+    """Would one of them be refused writing to the other without the link (a "nobody" setting, not friends)?"""
+    from .v2common import are_friends, prof
+    return not are_friends(db, a.id, b.id) and "nobody" in (prof(a)["who_can_message"], prof(b)["who_can_message"])
+
+
+def link_refuses(db: Session, c: M.Conv, uid: str, attachment: bool) -> str | None:
     """For check_can_send: the reason a linked chat takes nothing new, or None. Friends are never limited by a link."""
     link = (c.state or {}).get("_link")
     if not isinstance(link, dict) or c.group: return None
-    from .db import SessionLocal
     from .v2common import are_friends
     other = next((i for i in c.members if i != uid), None)
-    with SessionLocal() as db:
-        if other and are_friends(db, uid, other): return None
+    if other and are_friends(db, uid, other): return None
     if link.get("until", 0) <= M.now_ms(): return "This link has ended"
     if attachment and not link.get("files"): return "Only words in this chat"
     return None
