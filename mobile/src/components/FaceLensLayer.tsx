@@ -10,7 +10,7 @@ import { T } from '../theme/tokens';
 
 /** The approved face-detection package, wired here in ONE place once the owner says yes in tab vibeloop4
     (prepared, not installed: react-native-vision-camera 5.2.5 + react-native-vision-camera-face-detector 2.1.0, ML Kit on the device; a static require of a missing package would break the app build). Until then: null, and lenses say "not on this phone". */
-const FACE_FINDER: unknown = null;
+const FACE_FINDER: unknown = require('react-native-vision-camera-face-detector');   // owner's yes 5 Dec (tab vibeloop4), installed on vl4-packages
 export const faceFinderReady = (): boolean => FACE_FINDER != null;
 
 function Shape({ lens }: { lens: LensId }) {

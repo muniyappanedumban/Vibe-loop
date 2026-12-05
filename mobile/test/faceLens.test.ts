@@ -15,3 +15,11 @@ test('lenses sit on the face: shades on the eyes, crown above the head, and they
   const c = place('crown', f); assert.ok(c.y + c.height / 2 < f.y);
   for (const l of LENSES) { const p = place(l, { x: 0, y: 0, width: 100, height: 120 }); assert.ok(p.width > 0 && p.height > 0, l); }
 });
+
+import { fromDetector } from '../src/lib/faceLens';
+test('the detector face maps to ours; a mirrored camera swaps the eyes so shades stay on the eyes on screen', () => {
+  const d = { bounds: { x: 10, y: 20, width: 100, height: 120 }, rollAngle: 5, landmarks: { LEFT_EYE: { x: 80, y: 60 }, RIGHT_EYE: { x: 40, y: 60 } } };
+  const f = fromDetector(d); assert.equal(f.roll, 5); assert.deepEqual(f.leftEye, { x: 80, y: 60 });
+  assert.deepEqual(fromDetector(d, true).leftEye, { x: 40, y: 60 });
+  assert.equal(fromDetector({ bounds: { x: 0, y: 0, width: 1, height: 1 } }).roll, 0);
+});

@@ -33,3 +33,13 @@ export function place(lens: LensId, f: Face): Spot {
     case 'stars': return box({ x: top.x, y: top.y - h * 0.15 }, w * 1.3, h * 0.45);
   }
 }
+
+/** The face detector's face (react-native-vision-camera-face-detector, preview coordinates) as our Face. Pure, tested. */
+export type Detected = { bounds: { x: number; y: number; width: number; height: number }; rollAngle?: number;
+  landmarks?: { LEFT_EYE?: Pt; RIGHT_EYE?: Pt; NOSE_BASE?: Pt; MOUTH_BOTTOM?: Pt } };
+export function fromDetector(d: Detected, mirrored = false): Face {
+  const L = d.landmarks ?? {};
+  // A mirrored front camera shows the person's left eye on the right: keep "left" meaning the left of the screen.
+  const [le, re] = mirrored ? [L.RIGHT_EYE, L.LEFT_EYE] : [L.LEFT_EYE, L.RIGHT_EYE];
+  return { ...d.bounds, roll: d.rollAngle ?? 0, leftEye: le, rightEye: re, nose: L.NOSE_BASE, mouth: L.MOUTH_BOTTOM };
+}

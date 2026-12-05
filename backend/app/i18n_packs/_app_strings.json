@@ -6391,5 +6391,18 @@
  "app.lib.helpCall.nobody_told": "No helper has been told. Call 112 now.",
  "app.screens.extras.B17.call_112": "Call 112",
  "app.screens.SlowMagic.faster": "faster",
- "app.screens.SlowMagic.ramp": "Ease in and out"
+ "app.screens.SlowMagic.ramp": "Ease in and out",
+ "app.screens.FaceTints.title": "Face tints",
+ "app.screens.FaceTints.off": "Face tints aren't available right now.",
+ "app.screens.FaceTints.why_camera": "Face tints use your front camera. Your face is found on this phone only and is never sent anywhere.",
+ "app.screens.FaceTints.allow": "Allow camera",
+ "app.screens.FaceTints.no_camera": "No front camera found on this phone.",
+ "app.screens.FaceTints.shades": "Shades",
+ "app.screens.FaceTints.crown": "Crown",
+ "app.screens.FaceTints.catEars": "Cat ears",
+ "app.screens.FaceTints.bindi": "Bindi",
+ "app.screens.FaceTints.moustache": "Moustache",
+ "app.screens.FaceTints.halo": "Halo",
+ "app.screens.FaceTints.flowerCrown": "Flower crown",
+ "app.screens.FaceTints.stars": "Stars"
 }
