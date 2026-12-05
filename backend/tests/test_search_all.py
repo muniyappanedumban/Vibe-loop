@@ -38,8 +38,8 @@ def test_a_minor_sees_no_jobs_stays_or_ads(client, riya, admin):
     set_features(client, admin, unifiedSearch=True, jobs=True, ads=True)
     with SessionLocal() as db: u = db.get(M.User, "usr_riya"); was = dict(u.profile or {}); u.profile = {**was, "birthDate": "2012-01-01"}; db.commit()
     try:
-        res = ask(client, riya, "shop", cats="jobs,stays,ads").json()["results"]
-        assert res == {"jobs": [], "stays": [], "ads": []}
+        res = ask(client, riya, "shop", cats="jobs,stays,ads,partnerships").json()["results"]
+        assert res == {"jobs": [], "stays": [], "ads": [], "partnerships": []}
     finally:
         with SessionLocal() as db: db.get(M.User, "usr_riya").profile = was; db.commit()
         set_features(client, admin, unifiedSearch=False, jobs=False, ads=False)
@@ -78,8 +78,8 @@ def test_business_search_only_shows_verified_live_pages_and_names_no_private_rec
         db.commit()
     set_features(client, admin, unifiedSearch=True, businessPage=True)
     try:
-        r = ask(client, riya, "marigoldmart", cats="businesses,products,services,offers").json()
-        assert set(r["results"]) == {"businesses", "products", "services", "offers"} and r["failed"] == []
+        r = ask(client, riya, "marigoldmart", cats="businesses,products,services,offers,partnerships").json()
+        assert set(r["results"]) == {"businesses", "products", "services", "offers", "partnerships"} and r["failed"] == []
         assert all(b["id"] != "adv_sa2" for b in r["results"]["businesses"])      # not verified: never
         assert ask(client, riya, "marigoldmart", cats="businesses", businessCategory="pharmacy").json()["results"]["businesses"] == []
     finally: set_features(client, admin, unifiedSearch=False, businessPage=False)

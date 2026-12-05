@@ -17,6 +17,7 @@ the rules below. Nothing found in one category ever shows in another.
   products           active store products (not demo) while features.store is on; sellers through the same author rule
   services           open Loop Services posts, Glow side, through the board's own rule (loop_posts.allowed)
   offers             still-valid offers and events posted by verified businesses whose page u may see (kv biz_update)
+  partnerships       creator partnerships: open briefs before their deadline (marketplace), while features.partnerships is on; not for under-18s
   ads                active admin ads marked "Sponsored", at most one, only while features.ads is on; never for somebody under 18
 Under 18: the viewer sees no jobs, stays or ads; and an adult sees no under-18 person they aren't already connected to.
 India-only: every place-like result is from the Indian data the app holds; there is no foreign source.
@@ -33,7 +34,7 @@ from .security import current_user
 BASE["features"].setdefault("unifiedSearch", False); META["unifiedSearch"] = ("core", "vibeloop9", "normal", [])
 router = APIRouter()
 CATS = ("people", "creators", "posts", "flicks", "blinks", "hashtags", "groups", "hoods", "places", "travel", "food", "stays", "events", "jobs", "ads",
-        "businesses", "products", "services", "offers")      # R169 s10: business search is part of this one search, not a second one
+        "businesses", "products", "services", "offers", "partnerships")      # R169 s10: business search is part of this one search, not a second one
 MARK = {c: f"VL_SEARCH_SEARCH_{n}" for c, n in (("people", "PEOPLE"), ("creators", "CREATORS"), ("posts", "POSTS"), ("flicks", "FLICKS"), ("blinks", "BLINKS"),
           ("hashtags", "HASHTAGS"), ("groups", "GROUPS"), ("hoods", "COMMUNITIES"), ("places", "LOCATIONS"), ("travel", "TRAVEL"), ("food", "FOOD"),
           ("stays", "ACCOMMODATION"), ("events", "EVENTS"), ("jobs", "JOBS"), ("businesses", "BUSINESS_OPPORTUNITIES"), ("services", "BUSINESS_OPPORTUNITIES"))}      # the one id library: data/vibemarks.json (tab vibeloop6); ads carry the "Sponsored" label, no mark
@@ -212,6 +213,19 @@ def _offers(db, u, q, n):
     return out[:n]
 
 
+def _partnerships(db, u, q, n):
+    """Creator partnerships (marketplace.Brief, tab vibeloop3): open briefs before their deadline only, while features.partnerships is on;
+    never for somebody under 18 (a paid brand deal); owners through the same author rule. The listing's own answer (marketplace.bj)."""
+    if _minor(u) or not _on(db, u, "partnerships"): return []
+    from .marketplace import Brief, bj
+    from .routes_search2 import esc
+    like = f"%{esc(q)}%"
+    rows = db.scalars(select(Brief).where(Brief.status == "open", Brief.deadline > M.now_ms(), or_(func.lower(Brief.title).like(like, escape="\\"), func.lower(Brief.body).like(like, escape="\\")))
+                      .order_by(Brief.at.desc()).limit(n * 3)).all()
+    ok = _authors_ok(db, u, {b.owner_id for b in rows})
+    return [bj(b, db, u) for b in rows if b.owner_id in ok][:n]
+
+
 def _places(db, u, q, n):
     from .routes_places import _found
     return _found(db, u, q)[:n] if len(q) >= 2 else []
@@ -224,7 +238,7 @@ def finders():
             "blinks": _blinks, "hashtags": lambda db, u, q, n: __import__("app.routes_search2", fromlist=["tags"]).tags(db, u, q, n),
             "groups": _groups, "hoods": _hoods, "places": _places, "travel": lambda db, u, q, n: _travel(db, u, q, n, (), "travel"),
             "food": lambda db, u, q, n: _travel(db, u, q, n, food, "travelFood"), "stays": lambda db, u, q, n: [] if _minor(u) else _travel(db, u, q, n, stays, "travelStays"),
-            "events": _events, "jobs": _jobs, "ads": _ads, "businesses": _businesses, "products": _products, "services": _services, "offers": _offers}
+            "events": _events, "jobs": _jobs, "ads": _ads, "businesses": _businesses, "products": _products, "services": _services, "offers": _offers, "partnerships": _partnerships}
 
 
 @router.get("/search/all")
