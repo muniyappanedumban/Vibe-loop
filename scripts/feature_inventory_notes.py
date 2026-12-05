@@ -197,6 +197,8 @@ personas|Personas|Public, close-friends and work side of one profile
 postArchive|Post archive|Hide own posts without deleting them
 phoneColors|Own colours|Choose colours kept on this phone
 amoledTheme|Black appearance|A fully black look that saves battery
+voiceIntro|Voice intro|A short voice introduction on your profile
+voiceCaption|Voice note on a photo|Add a voice note to your own photo post
 certPinning|Certificate pinning|The app checks it talks to the real VibeLoop server, with a remote off switch
 shareReceive|Share into VibeLoop|Share photos, videos, links and text from other apps
 view360Sphere|360 sphere|Turn 360 photos as a real sphere on phones
