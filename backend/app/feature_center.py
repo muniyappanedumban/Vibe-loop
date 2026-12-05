@@ -175,8 +175,19 @@ def _audience(a: dict, v: Viewer) -> bool:
     if not {"general", "creators", "businesses"} & set(kinds): return False
     return all(a.get(k) is False for k in v.info["kinds"])      # somebody who is both gets in with either
 
-def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None) -> dict:
-    """Called by resolve() before the registry's holds and dependencies. A copy: cfg may come from the cache."""
+def lifts(k: str, v: Viewer, modules: dict, own_off) -> bool:
+    """AD6: an "allow" on a person's list (access_v2) turns ON, for them only, a plain registered feature whose own switch is OFF (a beta).
+    Never: an essential or never-lifted key, an add-on or a per-section key, their own OFF (person layer), a closed section. why() still
+    asks legal (minAge), the rule's enabled, status, deny, mode, platform and their own choice; holds, emergency stops, modes, rollouts
+    and parents come after, in feature_registry.apply, and close it again."""
+    from . import feature_registry as FR
+    if not v.listed or k not in ids() or k.startswith("addons.") or k in PAIRED or essential(k) or k in FR.NEVER_LIFTED or k in (own_off or ()): return False
+    mod = FR.module_of(k)
+    return v.on_list(k, side(k)) == "allow" and not (mod and mod in modules and modules[mod] is not True)
+
+def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None, own_off=None) -> dict:
+    """Called by resolve() before the registry's holds and dependencies. A copy: cfg may come from the cache.
+    own_off: features this person's own layer (user:<id>) turned off; an allow never turns those on."""
     f = cfg["features"]; v = Viewer(db, u, f, (cfg.get("resolvedFor") or {}).get("zone"), client)
     rules = readable(stored); keys = set(rules)
     if v.listed: keys |= set(v.info["lists"])
@@ -186,7 +197,9 @@ def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None
     for k in keys:
         bits = k.split(".")
         box, name = (a[bits[1]], bits[2]) if k.startswith("addons.") and len(bits) == 3 and bits[1] in SIDES else (f, k)
-        if box.get(name) is not True: continue
+        if box.get(name) is not True:
+            if box is f and lifts(k, v, cfg.get("modules") or {}, own_off) and not why(k, rules.get(k, {}), v): f[k] = True
+            continue
         if why(k, rules.get(k, {}), v): box[name] = False
         elif k in PAIRED:
             for s in SIDES:

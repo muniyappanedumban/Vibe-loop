@@ -1,0 +1,71 @@
+"""AD6: an admin turns a feature ON for chosen accounts (a beta) through the allow-list (access_grants, access_v2 ON), never past
+a hold, a legal rule, a deny or the person's own OFF. And /app-config says which features people may switch off themselves."""
+import pytest
+from app import models as M
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")
+F = "library"      # OFF by default; /me/library/history answers 403 while it is off for you
+
+@pytest.fixture
+def v2(monkeypatch):
+    from app.cache import cache
+    assert BASE["features"][F] is False
+    monkeypatch.setitem(BASE["features"], "access_v2", True); cache.clear()
+
+def grant(c, admin, model="free", subject="user", sid="usr_riya"):
+    r = c.post("/admin/access/grants", headers=admin, json={"subject": subject, "subjectId": sid, "feature": F, "model": model, "reason": "beta for a few"})
+    assert r.status_code == 200, r.text; return r.json()["id"]
+
+def kv(key, value):
+    from app.cache import cache
+    from app.routes_config import bump
+    with SessionLocal() as db: db.merge(M.KV(ns="appcfg", key=key, value=value)); bump(db); db.commit()
+    cache.clear()
+
+def on(c, h): return c.get("/app-config", headers=h).json()["features"].get(F)
+def route(c, h): return c.get("/me/library/history", headers=h).status_code
+
+def test_an_allow_turns_it_on_for_that_person_only(client, admin, riya, v2):
+    other = login(client, "u1@demo.vibeloop.app")
+    assert on(client, riya) is False and route(client, riya) == 403
+    gid = grant(client, admin)
+    assert on(client, riya) is True and route(client, riya) == 200
+    assert on(client, other) is False and route(client, other) == 403
+    assert client.delete(f"/admin/access/grants/{gid}?reason=beta%20is%20over", headers=admin).status_code == 200
+    assert on(client, riya) is False and route(client, riya) == 403      # forgotten at once
+
+def test_a_hold_closes_it_again(client, admin, riya, v2):
+    grant(client, admin); kv("featureHolds", {F: {"kind": "safety", "reason": "checking"}})
+    assert on(client, riya) is False
+
+def test_an_emergency_hold_closes_it_again(client, admin, riya, v2):
+    grant(client, admin); kv("featureHolds", {F: {"kind": "emergency", "reason": "stop"}})
+    assert on(client, riya) is False
+
+def test_a_deny_at_the_same_level_wins(client, admin, riya, v2):
+    grant(client, admin); grant(client, admin, model="denied")
+    assert on(client, riya) is False
+
+def test_the_legal_rule_still_holds(client, admin, riya, v2):
+    grant(client, admin); kv("featureRules", {"version": 1, "rules": {F: {"minAge": 99}}})
+    assert on(client, riya) is False
+
+def test_their_own_off_wins(client, admin, riya, v2):
+    grant(client, admin)
+    with SessionLocal() as db: db.merge(M.KV(ns="config", key="user:usr_riya", value={"features": {F: False}})); db.commit()
+    from app.config_resolver import invalidate; invalidate()
+    from app.cache import cache; cache.clear()
+    assert on(client, riya) is False
+
+def test_without_access_v2_an_allow_does_nothing(client, admin, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "access_v2", True); grant(client, admin)
+    monkeypatch.setitem(BASE["features"], "access_v2", False)
+    from app.cache import cache; cache.clear()
+    assert on(client, riya) is False and route(client, riya) == 403
+
+def test_user_toggles_are_in_app_config(client, riya):
+    assert client.get("/app-config", headers=riya).json()["userToggles"] == []
+    kv("featureUserToggle", {F: {"allowed": True}, "dailyDigest": {"allowed": False}})
+    assert client.get("/app-config", headers=riya).json()["userToggles"] == [F]
