@@ -70,6 +70,10 @@ function GroupRoom({ navigation, route }: any) {
     } catch (e: any) { setErr(e?.message ?? "Couldn't join the bigger call"); }
   };
   const loadRoom = async () => { if (!rooms || !callId.current) return; try { const r = await call<Room & { mode?: string }>('GET', `/calls/group/${callId.current}/room`); setRoom(r); if (r.mode === 'sfu') goSfu(); } catch {} };
+  // R164 stage (features.groupStage, OFF): the host picks speakers; everyone else listens (the server gives listeners nothing to send)
+  const stageOn = feature('groupStage') && rooms; const [stage, setStage] = useState<{ on: boolean; speakers: string[] }>({ on: false, speakers: [] });
+  const setStageTo = async (b: { on: boolean; speakers: string[] }) => { try { setStage(await call('PUT', `/calls/group/${callId.current}/stage`, b)); loadRoom(); } catch (e: any) { setErr(e?.message ?? 'Could not do that'); } };
+  useEffect(() => { const off = onEvent('call.group.stage', ev => { if (ev.callId === callId.current) { setStage({ on: ev.on, speakers: ev.speakers }); loadRoom(); } }); return () => { off(); }; }, []);
   const hostDo = async (method: string, path: string, body?: any) => { try { setRoom(await call<Room>(method, `/calls/group/${callId.current}${path}`, body)); } catch (e: any) { setErr(e?.message ?? 'Could not do that'); } };
 
   const left = useRef(0);   // left while the camera was still opening: it must not stay on
@@ -237,6 +241,12 @@ function GroupRoom({ navigation, route }: any) {
         <ScrollView>
           <Pressable onPress={() => hostDo('PUT', '/lobby', { on: !room.lobby })} accessibilityRole="switch" accessibilityState={{ checked: room.lobby }} style={gs.row}>
             <Text style={gs.rowT}>{$t("app.chat.screens.GroupCall.waiting_room", "Waiting room")}</Text><Text style={gs.rowV}>{room.lobby ? 'On' : 'Off'}</Text></Pressable>
+          {stageOn ? <Pressable onPress={() => setStageTo({ on: !stage.on, speakers: stage.speakers })} accessibilityRole="switch" accessibilityState={{ checked: stage.on }} style={gs.row}>
+            <Text style={gs.rowT}>{$t("app.chat.screens.GroupCall.stage", "Stage: only speakers talk")}</Text><Text style={gs.rowV}>{stage.on ? 'On' : 'Off'}</Text></Pressable> : null}
+          {stageOn && stage.on ? others.map(x => { const sp = stage.speakers.includes(x.id);
+            return <View key={'st' + x.id} style={gs.row}><Text style={gs.rowT} numberOfLines={1}>{x.name}</Text>
+              <Pressable onPress={() => setStageTo({ on: true, speakers: sp ? stage.speakers.filter(i => i !== x.id) : [...stage.speakers, x.id] })} accessibilityRole="button" style={gs.chip}>
+                <Text style={gs.chipT}>{sp ? $t("app.chat.screens.GroupCall.to_listeners", "Move to listeners") : $t("app.chat.screens.GroupCall.to_speakers", "Invite to speak")}</Text></Pressable></View>; }) : null}
           {(room.waiting ?? []).map(id => <View key={id} style={gs.row}><Text style={gs.rowT}>{waitingNames[id] ?? 'Someone'} {$t("app.chat.screens.GroupCall.is_waiting", "is waiting")}</Text>
             <Pressable onPress={() => hostDo('POST', `/admit/${id}`)} accessibilityRole="button" style={gs.chip}><Text style={gs.chipT}>{$t("app.chat.screens.GroupCall.let_in", "Let in")}</Text></Pressable></View>)}
           {others.map(x => { const pr = room.perms?.[x.id] ?? { mic: true, cam: true, screen: false };

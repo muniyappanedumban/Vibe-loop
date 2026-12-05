@@ -10,7 +10,7 @@ Ledger: LEDGER_KINDS names the separate category of every kind of money (§9/§1
 from sqlalchemy.orm import Session
 from . import models as M
 
-R135_KEYS = ("studio_video", "studio_audio", "hd_export", "uhd_export", "watermark_free", "exclusive_access")
+R135_KEYS = ("studio_video", "studio_audio", "hd_export", "uhd_export", "watermark_free", "exclusive_access", "community_boost")      # community_boost: R164 group boosts (group_boost)
 LEDGER_KINDS = {      # category -> LedgerEntry.kind (<= 14 chars); one category per kind of money, never mixed
     "subscription": "subscription", "studio_sub": "studio_sub", "hd_export": "hd_export", "exclusive": "exclusive",
     "creator_membership": "membership", "creator_fee": "creator_fee", "user_badge": "badge_user", "creator_badge": "badge_creator",
