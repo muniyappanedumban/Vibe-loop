@@ -22,7 +22,7 @@ def upgrade() -> None:
                     sa.Column("campaign_id", sa.String(40), nullable=True), sa.Column("creative_id", sa.String(40), nullable=True),
                     sa.Column("placement_id", sa.String(40), nullable=True), sa.Column("zone_id", sa.String(40), nullable=True),
                     sa.Column("platform", sa.String(8), nullable=False), sa.Column("source", sa.String(10), nullable=False),
-                    sa.Column("class", sa.String(14), nullable=False), sa.Column("user_id", sa.String(40), nullable=True),
+                    sa.Column("class", sa.String(14), nullable=False), sa.Column("user_id", sa.String(40), sa.ForeignKey("users.id", ondelete="SET NULL"), nullable=True),
                     sa.Column("at", sa.BigInteger(), nullable=False),
                     sa.UniqueConstraint("product_id", "stage", "event_id", name="uq_install_events_once"))
     op.create_index("ix_install_events_product_at", "install_events", ["product_id", "at"])

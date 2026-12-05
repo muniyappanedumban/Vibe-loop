@@ -12,7 +12,8 @@ def _product(db, pid="dendo", tracking=True):
 
 
 def test_off_once_and_classes(client, monkeypatch):
-    from app import installtrack as T
+    from app import installtrack as T, config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
     with SessionLocal() as db:
         _product(db)
         assert T.mark(db, "install", product_id="dendo", event_id="i1")["status"] == "off"                 # switch OFF

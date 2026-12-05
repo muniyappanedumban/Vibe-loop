@@ -13,7 +13,7 @@ Class, worked out on our side when the event comes in:
   unattributed  a campaign named but no click or view of it can be found for this person/device in the window
 features.installTrack (OFF) and the product's own installTracking flag must both be on. Reports: analytics.read; cost columns: finance.read."""
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import BigInteger, Index, String, UniqueConstraint, func, select
+from sqlalchemy import BigInteger, ForeignKey, Index, String, UniqueConstraint, func, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
 from . import models as M
 from .config_resolver import BASE
@@ -35,7 +35,7 @@ class InstallEvent(Base):
     campaign_id: Mapped[str | None] = mapped_column(String(40), nullable=True); creative_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
     placement_id: Mapped[str | None] = mapped_column(String(40), nullable=True); zone_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
     platform: Mapped[str] = mapped_column(String(8), default="unknown"); source: Mapped[str] = mapped_column(String(10), default="app")
-    klass: Mapped[str] = mapped_column("class", String(14), default="organic"); user_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    klass: Mapped[str] = mapped_column("class", String(14), default="organic"); user_id: Mapped[str | None] = mapped_column(String(40), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
     __table_args__ = (UniqueConstraint("product_id", "stage", "event_id", name="uq_install_events_once"),
                       Index("ix_install_events_product_at", "product_id", "at"), Index("ix_install_events_campaign_stage", "campaign_id", "stage"))
