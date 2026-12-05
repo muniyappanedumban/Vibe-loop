@@ -447,7 +447,7 @@ def appeal_json(a: M.Appeal, u: M.User | None = None) -> dict:
     return d
 
 class AppealIn(BaseModel):
-    kind: str = Field(pattern=r"^(ban|post|media|restrict|campaign|creative|item)$"); target: str = Field(default="", max_length=80); reason: str = Field(min_length=10, max_length=1000)
+    kind: str = Field(pattern=r"^(ban|post|media|restrict|campaign|creative|item|business)$"); target: str = Field(default="", max_length=80); reason: str = Field(min_length=10, max_length=1000)
 @router.post("/appeals")
 def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     if not ua(db, "safety.appeals"): raise HTTPException(403, "Appeals are closed right now")
@@ -467,6 +467,9 @@ def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_an
     elif b.kind == "item":      # a comment, Mood, Blink, sticker, review, service or add-on text that staff took down
         from .removed_content import item
         if not item(db, u.id, target): raise HTTPException(404, "Nothing of yours with that id was taken down")
+    elif b.kind == "business":      # R169 (vibeloop5 bg): a business account staff refused (features.businessAppeals, OFF); its owner only
+        from .business_appeals import may_appeal
+        if not may_appeal(db, u, target): raise HTTPException(404, "No refused business of yours with that id")
     elif b.kind in ("campaign", "creative"):  # R114 port (#176): a rejected ad (owner of the business only)
         from .campaign_wizard import appeal_target_ok
         if not appeal_target_ok(db, u, b.kind, target): raise HTTPException(404, f"No rejected {b.kind} of yours with that id")
@@ -518,6 +521,8 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
         elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): _not_listed(db, m); m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"; __import__("app.near_copies", fromlist=["decided"]).decided(db, m.id)
         elif ap.kind in ("campaign", "creative"):
             from .campaign_wizard import appeal_reverse; appeal_reverse(db, ap.kind, ap.target, a.handle)  # back to review, never approved by an appeal
+        elif ap.kind == "business":
+            from .business_appeals import reverse; reverse(db, ap.target, a.handle)      # back to review (pending), never verified by an appeal
     ap.status = "reversed" if b.decision == "reverse" else "upheld"; ap.note = b.note.strip(); ap.decided_by = a.handle; ap.decided_at = M.now_ms()
     sec_event(db, u, "appeal_decided", ap.status); audit(db, a.handle, f"appeal.{ap.status}", f"{ap.id} {ap.kind} {ap.target}"); db.commit()
     from .privacy_act import told_later; told_later(moved, u.id)

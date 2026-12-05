@@ -711,6 +711,7 @@ supportProblems|Support patterns|Problems that keep coming to support become a h
 vibemojiPictures|VibeMoji pictures|Our own drawn emoji pictures in pickers
 videoControls|Video controls|Playback speed, skip and captions on videos
 watchHistory|Watch history|The Drops one watched, kept for the person and clearable by them
+businessAppeals|Business appeals|A business whose account staff refused can appeal once; staff decide in the one Appeals desk and a reversal only sends it back to review
 """
 
 # Category D: why people can't have it yet (first match wins: key, then place)
