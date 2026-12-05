@@ -158,6 +158,9 @@ def schedule_loop(stop: threading.Event, every_sec: int = 30):
         try:
             from . import routes_live_schedule; routes_live_schedule.tell_due(db)
         except Exception: log.exception("live reminders failed"); db.rollback()
+        try:
+            from . import biz_webhooks; biz_webhooks.send_due(db)      # L277 (bizWebhooks OFF: returns at once)
+        except Exception: log.exception("business webhooks failed"); db.rollback()
         finally: db.close()
 
 

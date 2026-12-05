@@ -488,6 +488,8 @@ def submit_lead(crid: str, b: LeadIn, u: M.User = Depends(current_user), db: Ses
     lead = AdLead(creative_id=crid, campaign_id=cr.campaign_id, advertiser_id=cr.advertiser_id, user_id=u.id, data=encrypt(json.dumps(data)), consent=True)
     try:
         with db.begin_nested(): db.add(lead); db.flush()
+        from .biz_webhooks import enqueue      # L277 (bizWebhooks OFF): ids only, never the answers
+        enqueue(db, cr.advertiser_id, "lead.created", {"leadId": lead.id, "campaignId": cr.campaign_id, "creativeId": crid, "at": int(__import__("time").time())})
     except IntegrityError:
         return {"submitted": True, "duplicate": True}
     from .ad_outcomes import bill; bill(db, db.get(A.Campaign, cr.campaign_id), "lead", lead.id)   # R135 §8: once per lead, ever

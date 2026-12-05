@@ -2232,6 +2232,12 @@
   "category": "core",
   "place": "Admin"
  },
+ "bizWebhooks": {
+  "name": "Business webhooks",
+  "purpose": "Signed messages to a business's own server when a lead arrives",
+  "category": "core",
+  "place": "Ads"
+ },
  "adGroups": {
   "name": "Ad groups",
   "purpose": "Groups of ads inside a campaign, each narrowing who sees it",
