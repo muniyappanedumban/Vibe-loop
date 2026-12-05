@@ -18,7 +18,7 @@ def _people(c, h): return {n["person"]["id"] for n in c.get("/constellation", he
 
 def _setup(c, admin):
     on(c, admin); one, two, three = u(c, "u1"), u(c, "u2"), u(c, "u3")
-    cat = c.get("/interests/catalog?module=glow", headers=one).json()
+    cat = c.get("/interests/catalog?module=glow", headers=one).json()["items"]
     first = cat[0]; name = ((first.get("children") or [first])[0]).get("name") or first["name"]
     for h in (one, two, three): _pick(c, h, name)
     return one, two, three
