@@ -228,6 +228,8 @@ from . import storage_tools; app.include_router(storage_tools.router)  # CAT10K 
 from . import notif_rules; app.include_router(notif_rules.router)  # CAT10K M024 notification rules
 from . import privacy_rules; app.include_router(privacy_rules.router)  # CAT10K M026 privacy exceptions
 from . import vibe_rooms; app.include_router(vibe_rooms.router)  # R167.14 themed rooms over the existing rooms (vibeRooms OFF)
+from . import experiments; app.include_router(experiments.router)
+from . import growth_metrics; app.include_router(growth_metrics.router)  # L282/L1499 churn, win-back size, ARPU (staff analytics)  # L274 experiments with holdouts on the existing rollouts
 from . import search_all; app.include_router(search_all.router)  # R165 one search over every category (unifiedSearch OFF)
 from . import audience_hours; app.include_router(audience_hours.router)  # L1055 audience active hours for creators (audienceHours OFF)
 from . import group_tools; app.include_router(group_tools.router)  # CAT10K M029 groups + M030 moderation

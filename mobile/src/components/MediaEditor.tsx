@@ -29,7 +29,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
   const brand = tone === 'hush' ? CC.teal : C.violet;
   const [cur, setCur] = useState<string | undefined>(startId); const id = cur ?? startId ?? items[0]?.id; const it = items.find(x => x.id === id);
   const [draft, setDraft] = useState<Record<string, MediaEdit>>({});
-  const [tab, setTab] = useState<Tab>('size'); const [all, setAll] = useState(false);
+  const [tab, setTab] = useState<Tab>('size'); const [all, setAll] = useState(false); const [soundOn, setSoundOn] = useState(true);      // a video plays with its sound while it is edited
   const e: MediaEdit = (id && draft[id]) || it?.edit || NO_EDIT;
   const set = (p: Partial<MediaEdit>) => id && setDraft(d => ({ ...d, [id]: { ...e, ...p } }));
   const frameW = Math.min(width - 32, 460);
@@ -70,7 +70,10 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
 
         <View style={st.stage}>
           <View {...pan.panHandlers} accessibilityLabel={$t("app.components.MediaEditor.drag_to_position_the_crop", "Drag to position the crop")} style={{ width: frameW }}>
-            <EditedMedia uri={it.file.uri} kind={it.file.kind} edit={api ?? { rotate: 0, flip: false, srcAr }} width={frameW} radius={18} play />
+            <EditedMedia uri={it.file.uri} kind={it.file.kind} edit={api ?? { rotate: 0, flip: false, srcAr }} width={frameW} radius={18} play sound={soundOn} />
+            {it.file.kind === 'video' ? <Pressable onPress={() => setSoundOn(v => !v)} accessibilityRole="switch" accessibilityState={{ checked: soundOn }} accessibilityLabel={$t('app.components.MediaEditor.sound', 'Sound')}
+              style={{ position: 'absolute', right: 12, bottom: 12, backgroundColor: 'rgba(0,0,0,.55)', borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 }}>
+              <Text style={{ color: '#fff', fontWeight: '700' }}>{soundOn ? $t('app.components.MediaEditor.sound_on', 'Sound on') : $t('app.components.MediaEditor.sound_off', 'Sound off')}</Text></Pressable> : null}
             <Mo motionKey="glow.r72_create_make_crop_grid_fade" trigger={dragN} style={StyleSheet.absoluteFill}><View pointerEvents="none" style={StyleSheet.absoluteFill}>{[1, 2].map(i => <View key={'v' + i} style={[st.grid, { left: `${(i * 100) / 3}%`, top: 0, bottom: 0, width: 1 }]} />)}{[1, 2].map(i => <View key={'h' + i} style={[st.grid, { top: `${(i * 100) / 3}%`, left: 0, right: 0, height: 1 }]} />)}</View></Mo>
           </View>
           <Text style={st.hint}>{e.zoom > 1 || e.aspect !== 'orig' ? 'Drag to move the crop' : 'Pick a size, then drag to position'}</Text>
