@@ -31,3 +31,16 @@ def test_roles_and_may_edit(client, riya, dated, monkeypatch):
     db = SessionLocal(); h = db.get(M.User, "u2").handle; db.close()
     assert client.post(f"/posts/{pid}/forge/invite", headers=riya, json={"handle": h}).json()["status"] == "invited"   # by @ID, verified or not
     assert client.post(f"/posts/{pid}/forge/invite", headers=riya, json={"handle": "@nobody.here.x"}).status_code == 400
+
+
+def test_editor_may_change_photo_edits_only(client, riya, dated, monkeypatch):
+    from app.db import SessionLocal
+    from app.cache import cache
+    from tests.conftest import login
+    monkeypatch.setitem(BASE["features"], "vibeForge", True); cache.clear()
+    db = SessionLocal(); p = db.query(M.Post).filter(M.Post.author_id == "usr_riya").first(); pid = p.id; email = db.get(M.User, "u3").email; db.close()
+    u3 = login(client, email)
+    assert client.patch(f"/posts/{pid}", headers=u3, json={"text": "mine now"}).status_code == 404          # not on the team
+    client.post(f"/posts/{pid}/forge/invite", headers=riya, json={"userId": "u3"}); client.post(f"/posts/{pid}/forge/accept", headers=u3)
+    assert client.patch(f"/posts/{pid}", headers=u3, json={"text": "mine now"}).status_code == 403          # the caption stays the author's
+    assert client.patch(f"/posts/{pid}", headers=u3, json={"audience": "quiet"}).status_code == 403

@@ -37,7 +37,11 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
     from .user_app import setting
     from .security import audit
     p = db.get(M.Post, pid[:40], with_for_update={"key_share": True}, populate_existing=True)      # two edits, or an edit while it goes live: one after the other
-    if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
+    if not p or p.hidden: raise HTTPException(404, "Post not found")
+    if p.author_id != u.id:      # R167-06 VibeForge: an editor the author invited may change the photo edits only, nothing that is the author's to decide
+        from .vibe_forge import may_edit
+        if not may_edit(db, p, u): raise HTTPException(404, "Post not found")
+        if b.model_fields_set - {"photos"}: raise HTTPException(403, "Editors can change the photo edits only")
     said = (b.text or "").strip()      # only what is new: an old caption sent back with another place is nobody's fault today
     if words := f"{said if said != (p.text or '').strip() else ''} {alt_words(db, u, b.media, p.media)}".strip():
         from .safety_rules import check as _safety; _safety(db, u, "flicks" if p.kind in ("motion", "flick") else "glow", words, [], "post")      # as a new post
