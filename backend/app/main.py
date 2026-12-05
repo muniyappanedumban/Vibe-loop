@@ -1476,3 +1476,4 @@ from . import glow_profile; app.include_router(glow_profile.router)  # Glow gaps
 from . import glow_creator; app.include_router(glow_creator.router)  # Glow gaps batch 3: media kit, per-Loop rules, viewer survey, contact notes, spoken-word search (tab vibeloop7, all OFF)
 from . import glow_admin; app.include_router(glow_admin.router)  # Glow gaps batch 4: ranking simulator, usage per creator, product experiments (tab vibeloop7, all OFF)
 from . import glow_business; app.include_router(glow_business.router)  # R169 5.2 Glow Business settings (features.glowBusiness OFF; vibeloop3)
+from . import admin_settings_registry; app.include_router(admin_settings_registry.router)  # R168 VibeGovern admin side (vibeloop5 bg)
