@@ -195,6 +195,8 @@ def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
     from .db import Base
     from . import export_tables as X
     out: dict = {}; missing: list = []
+    from .leaving import Leaving
+    lv = Leaving(db, but=uid)      # a row that names somebody who is leaving (a friend, a follower, ...) stays out of the download
     extra = [(n, c, cols.split()) for n, (c, cols) in EXPORT_EXTRA.items()]
     for name, col, given in [*((n, c, None) for n, c in _user_fk_columns()), *extra]:
         if name in EXPORT_SKIP_TABLES or name == "users": continue
@@ -207,7 +209,11 @@ def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
         try: rows = db.execute(_select(*[table.c[c] for c in cols]).where(table.c[col] == uid, *([table.c.status != "counting"] if name == "spam_flags" else [])).limit(EXPORT_ROW_LIMIT + 1)).mappings().all(); sp.commit()
         except Exception as e: sp.rollback(); missing.append(name); log.warning("export: %s missing (%s)", name, type(e).__name__); continue
         if len(rows) > EXPORT_ROW_LIMIT: missing.append(f"{name}: first {EXPORT_ROW_LIMIT} rows only")
-        if rows: out.setdefault(name, []).extend(dict(r) for r in rows[:EXPORT_ROW_LIMIT])
+        rows = [dict(r) for r in rows[:EXPORT_ROW_LIMIT]]
+        others = lambda r: {v for k, v in r.items() if k != col and isinstance(v, str) and 0 < len(v) <= 40}   # noqa: E731  ids are at most 40 characters
+        lv.load(set().union(*map(others, rows)) if rows else ())          # one indexed lookup per table, only for the ids in hand
+        rows = [r for r in rows if not any(v in lv for v in others(r))]
+        if rows: out.setdefault(name, []).extend(rows)
     return out, sorted(set(missing))
 
 def erase_steps(db: Session, uid: str) -> list[str]:
