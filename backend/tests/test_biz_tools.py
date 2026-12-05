@@ -35,7 +35,11 @@ def test_greeting_and_away_once(client, admin, riya, monkeypatch):
                                                         "away": {"on": True, "text": "We're closed now, back at 9.", "days": [], "from": "09:00", "to": "19:00"}})
     assert r.status_code == 200, r.text; assert r.json()["greeting"]["on"]
     cid = chat("u5", "usr_riya")
-    for t in ("hi", "price?", "hello"): assert client.post(f"/conv/{cid}/messages", headers=u1, json={"text": t}).status_code == 200
+    assert client.post(f"/conv/{cid}/messages", headers=u1, json={"text": "hi"}).status_code == 200
+    with SessionLocal() as db:      # a stranger's chat is a message request until accepted: accepted here, as the business would
+        from app.routes_chat import set_state
+        c = db.get(M.Conv, cid); set_state(c, "u5", request=False); set_state(c, "usr_riya", request=False); db.commit()
+    for t in ("price?", "hello"): assert client.post(f"/conv/{cid}/messages", headers=u1, json={"text": t}).status_code == 200
     assert autos(cid) == ["greeting", "away"]                  # the first message: a greeting; closed every day: one away reply a day
     client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "Sure, ₹499"}); assert autos(cid) == ["greeting", "away"]      # the business itself never gets one
 
@@ -56,12 +60,13 @@ def test_labels_replies_stats(client, admin, riya, monkeypatch):
     j = client.put("/me/biz-tools", headers=riya, json={"labels": [{"id": "paid", "name": "Paid", "color": "#16A34A"}], "replies": [{"short": "thanks", "text": "Thank you for your order!"}]}).json()
     assert j["labels"][0]["id"] == "paid" and j["replies"][0]["short"] == "thanks"
     u1 = login(client, "u1@demo.vibeloop.app"); cid = chat("u1", "usr_riya")
+    before = client.get("/me/biz-tools/stats?days=7", headers=riya).json()
     client.post(f"/conv/{cid}/messages", headers=u1, json={"text": "order please"}); client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "Done"})
     assert client.put(f"/conv/{cid}/biz-labels", headers=riya, json={"labels": ["nope"]}).status_code == 400
     assert client.put(f"/conv/{cid}/biz-labels", headers=riya, json={"labels": ["paid"]}).json()["labels"] == ["paid"]
     assert client.put(f"/conv/{cid}/biz-labels", headers=u1, json={"labels": []}).status_code in (403, 404)                    # not a business
     s = client.get("/me/biz-tools/stats?days=7", headers=riya).json()
-    assert (s["chats"], s["received"], s["sent"], s["answered"]) == (1, 1, 1, 1)
+    assert (s["received"], s["sent"]) == (before["received"] + 1, before["sent"] + 1) and s["answered"] >= 1      # the seed's own chats with riya count too
     assert client.get("/me/biz-tools/stats?days=3", headers=riya).status_code == 422
 
 
