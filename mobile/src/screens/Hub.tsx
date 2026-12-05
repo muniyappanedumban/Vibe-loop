@@ -303,11 +303,13 @@ function CreatorProfileShown({ navigation, route }: any) {
 export function ProductView({ navigation, route }: any) {
   const id = route?.params?.id; const f = useConfig(s => s.cfg.features); const [p, setP] = useState<any>(route?.params?.product ?? null); const [r, setR] = useState<any>({ avg: null, count: 0, items: [] });
   const [rating, setRating] = useState(5); const [txt, setTxt] = useState(''); const { toast, show } = useToast(); const [buyTap, setBuyTap] = useState(0); const [colour, setColour] = useState<{ id: string; name: string; price?: number | null; stock?: number | null } | null>(null);   // R72 productVariants  // glow.add_to_cart = the Buy tap
+  const storeOn = useSwitch('store');
   const [revErr, setRevErr] = useState<string | null>(null); const [pSt, setPSt] = useState<{ loading: boolean; err: string | null }>({ loading: !p, err: null });
   const load = () => call<any>('GET', `/store/products/${id}/reviews`).then(x => { setR(x); setRevErr(null); }).catch((e: any) => setRevErr(e?.message || 'Could not load reviews'));
   const loadProduct = () => { setPSt({ loading: true, err: null }); call<any[]>('GET', '/store').then(xs => { const hit = xs.find(x => x.id === id); setP(hit ?? null); setPSt({ loading: false, err: hit ? null : 'This product is no longer available.' }); }).catch((e: any) => setPSt({ loading: false, err: e?.message || 'Could not load this product' })); };
   const loadAll = () => { if (!p) loadProduct(); if (f.productReviews !== false) load(); };
   useEffect(() => { loadAll(); }, [id]);
+  if (!storeOn) return <Screen><Header title={$t("app.screens.Hub.product", "Product")} /><NotReady always feature={$t("app.screens.Hub.product", "Product")} why={$t("app.screens.Hub.store_off", "The shop is turned off right now.")} /></Screen>;   // features.store (a money switch, admin)
   if (!p) return <Screen><Header title={$t("app.screens.Hub.product", "Product")} /><LoadState loading={pSt.loading} err={pSt.err} onRetry={loadAll} /></Screen>;
   return (
     <View style={{ flex: 1 }}><Screen>

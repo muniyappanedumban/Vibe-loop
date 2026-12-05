@@ -1,5 +1,5 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
-import { t as $t } from '../lib/config';
+import { t as $t, useFeature } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import { FlipIn, Slide, Drop } from '../lib/motionKit';
 import React, { useEffect, useState } from 'react';
@@ -41,7 +41,8 @@ export function ReleaseGate({ navigation, route }: any) {
   const l = st.loops.find(x => x.id === (route?.params?.id ?? 'l1'));
   const [taking, setTaking] = useState(false);   // every hook stands before the return: a Loop may arrive while this is open
   const [checks, setChecks] = useState({ rights: false, music: false, consent: false, synthetic: false });
-  const { toast, show } = useToast();
+  const { toast, show } = useToast(); const loopsOn = useFeature('loops');
+  if (!loopsOn) return <Screen><Header title={$t("app.screens.Payouts.release_gate", "Release gate")} /><NotReady always feature={$t("app.screens.Payouts.release_gate", "Release gate")} why={$t("app.screens.Payouts.loops_off", "Loops are turned off right now.")} /></Screen>;   // features.loops (ON, admin)
   if (!l) return null;
   const sc = loopScore(l); const passes = sc !== null && sc >= l.minScore;
   const synth = l.drafts.some(d => d.synthetic);
