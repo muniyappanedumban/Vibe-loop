@@ -6736,5 +6736,11 @@
  "app.chat.CallsTop.link": "Call link",
  "app.chat.CallsTop.plan": "Plan a call",
  "app.chat.CallsTop.favourites": "Favourites \u00b7 your pinned chats",
- "app.chat.CallsTop.call": "Call"
+ "app.chat.CallsTop.call": "Call",
+ "app.chat.screens.Chats.multi_sending": "Sending {n} files…",
+ "app.chat.screens.Chats.multi_sent": "{n} files sent",
+ "app.chat.screens.Chats.multi_too_many": "Up to {n} files at once",
+ "app.chat.screens.Chats.multi_files": "Several files · up to {n}",
+ "app.chat.screens.Chats.original_on": "Original quality: on",
+ "app.chat.screens.Chats.original_off": "Original quality: off"
 }

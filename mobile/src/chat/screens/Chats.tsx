@@ -111,6 +111,7 @@ import { quietKeyboard } from '../../lib/quietKeyboard';
 import { shownChat } from '../../lib/vaultRules';
 import { hushUnreadChats } from '../../lib/counts';
 import { pickMany } from '../../lib/media';
+import { multiMax, MULTI_DEFAULT_MAX } from '../../lib/multiSend';
 import { ChatMediaBubble, isMediaAtt, mediaKind, useMediaViewer } from '../media';
 import { SealedBubble } from '../SealedBubble';
 import { useNetInfo } from '@react-native-community/netinfo';
@@ -278,6 +279,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const rt = useRealtime(s => s.status); const typers = useRealtime(s => s.typing[id]); const callsOn = useFlag('calls'); const sealedMediaOn = useFlag('e2eeMedia'); const groupCallsOn = useFlag('groupCalls'); const threadsOn = useConfig(x => (x.cfg.features as any).groupThreads === true); /* R164 (OFF) */ const voiceOn = useFlag('voiceNotes'); const snapsOn = useFlag('snaps'); const e2eeOn = useFlag('e2ee'); const mediaOn = useFlag('chatMedia'); const viewer = useMediaViewer();
   const callTypes = useDefaults()?.hush?.callTypes; const audioOk = !Array.isArray(callTypes) || callTypes.includes('audio'); const videoOk = !Array.isArray(callTypes) || callTypes.includes('video');
   const editMin = useLimit('editWindowMin', 15); const undoMin = useLimit('undoWindowMin', 60); const bigMax = useLimit('uploadMaxBytes', 0); const upMax = currentUploadMax(); const fileMax = useLimit('fileMaxMB', upMax / 1048576); const fileMB = bigMax > 0 ? upMax / 1048576 : Math.min(upMax / 1048576, fileMax);   // R96
+  const multiOn = useConfig(x => (x.cfg.features as any).chatMultiSend === true); const multiCap = multiMax(useLimit('chatMultiSendMax', MULTI_DEFAULT_MAX)); const [original, setOriginal] = useState(false);   // L1203/L1204/L1208 several files at once, Original quality (OFF)
   const hp = useHushPrefs(s => s.prefs); const net = useNetInfo(); const [loadedMedia, setLoadedMedia] = useState<Record<string, boolean>>({});
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   const autoDl = net.type === 'cellular' ? hp.autoDownload.cellular : net.type === 'wifi' || net.type === 'ethernet' ? hp.autoDownload.wifi : hp.autoDownload.wifi && hp.autoDownload.cellular;
@@ -378,7 +380,8 @@ function ChatRoomScreen({ navigation, route }: any) {
   const sendMedia = (source: 'gallery' | 'camera', allow: 'all' | 'images' | 'videos' = 'all', cropFirst = false) => { setAttach(false); run(async () => {
     if (onceNoMedia) throw new Error($t('app.chat.screens.Chats.once_words_only', 'In this Sealed chat, view-once is for words only, so photos and videos are hidden.'));
     // V7 media: pick up to 10 photos/videos at once; each is its own message (caption on the first), uploads queue in order
-    const list = await pickMany(source, cropFirst ? { allow: 'images', max: 1, aspect: [4, 3] } : { allow, max: source === 'gallery' ? 10 : 1 }); if (!list.length) return;  // curated #075: crop/rotate in the system editor first
+    const many = multiOn && !sealMedia && source === 'gallery' && !cropFirst;
+    const list = await pickMany(source, cropFirst ? { allow: 'images', max: 1, aspect: [4, 3], original: multiOn && original } : { allow, max: source === 'gallery' ? (many ? multiCap : 10) : 1, original: multiOn && original }); if (!list.length) return;  // curated #075: crop/rotate in the system editor first
     if (sealMedia) {   // encrypted on this phone: cleaned, sealed, uploaded, then one encrypted message carries the keys
       if (!(await okToUploadNow(list.reduce((n, f) => n + (f.size ?? 0), 0), 'hush'))) return;
       show(list.length === 1 ? (list[0].kind === 'video' ? 'Encrypting the video…' : 'Encrypting the photo…') : `Encrypting ${list.length} items…`);
@@ -388,9 +391,23 @@ function ChatRoomScreen({ navigation, route }: any) {
     }
     await mayGoPlain(c, 'photo');   // one question for the whole pick
     if (!(await okToUploadNow(list.reduce((n, f) => n + (f.size ?? 0), 0), 'hush'))) return;   // big, and on mobile data
+    if (many && list.length > 1) { await sendMany(list); return; }
     for (let i = 0; i < list.length; i++) { const f = list[i]; await chat.send(id, { text: i === 0 ? txt.trim() : '', kind: 'file', replyTo: i === 0 ? reply?.id : undefined, ...(expSec ? { expireAfterSec: expSec } : {}) }, { uri: f.uri, name: f.name, mime: f.mime, size: f.size }, true); }
     const one = list.length === 1 ? (list[0].kind === 'video' ? 'Video' : 'Photo') : `${list.length} items`;
     setTxt(''); setReply(null); show(netOn ? `${one} uploading — keep chatting` : 'Saved offline — sends when you reconnect');
+  }); };
+  const sendMany = async (list: { uri: string; name: string; mime: string; size?: number }[]) => {
+    show($t("app.chat.screens.Chats.multi_sending", "Sending {n} files…").replace('{n}', String(list.length)));
+    await chat.sendBatch(id, list.map(f => ({ uri: f.uri, name: f.name, mime: f.mime, size: f.size ?? 0 })), { text: txt.trim(), replyTo: reply?.id, expireAfterSec: expSec || undefined });
+    setTxt(''); setReply(null); show($t("app.chat.screens.Chats.multi_sent", "{n} files sent").replace('{n}', String(list.length)));
+  };
+  const pickFiles = () => { setAttach(false); run(async () => {
+    const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: true, type: '*/*' }); const list = !r.canceled ? r.assets : []; if (!list.length) return;
+    if (list.length > multiCap) throw new Error($t("app.chat.screens.Chats.multi_too_many", "Up to {n} files at once").replace('{n}', String(multiCap)));
+    for (const a of list) { const no = pickProblem(a.name); if (no) throw new Error(no); if ((a.size ?? 0) > fileMB * 1048576) throw new Error(`Files can be up to ${fileMB} MB`); }
+    await mayGoPlain(c, 'photo');
+    if (!(await okToUploadNow(list.reduce((n, a) => n + (a.size ?? 0), 0), 'hush'))) return;
+    await sendMany(list.map(a => ({ uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 })));
   }); };
   const nameOf = (from: string) => (from === 'me' ? 'You' : c.members.find(m => m.id === from)?.name ?? 'Member');
   return (
@@ -565,6 +582,8 @@ function ChatRoomScreen({ navigation, route }: any) {
             {mediaOn && !onceNoMedia && Platform.OS !== 'web' ? <CChip icon="edit" label={$t("app.chat.screens.Chats.photo_crop_first", "Photo · crop first")} onPress={() => sendMedia('gallery', 'images', true)} /> : null}
             {mediaOn && !onceNoMedia && Platform.OS !== 'web' ? <CChip icon="camera" label={$t("app.chat.screens.Chats.camera_photo", "Camera · photo")} onPress={() => sendMedia('camera', 'images')} /> : null}
             {mediaOn && !onceNoMedia && Platform.OS !== 'web' ? <CChip icon="video" label={$t("app.chat.screens.Chats.camera_video_60_s", "Camera · video (60 s)")} onPress={() => sendMedia('camera', 'videos')} /> : null}
+            {multiOn && !sealed ? <CChip icon="clip" label={$t("app.chat.screens.Chats.multi_files", "Several files · up to {n}").replace('{n}', String(multiCap))} onPress={pickFiles} /> : null}
+            {multiOn && mediaOn && !sealMedia && !onceNoMedia ? <CChip icon="camera" label={original ? $t("app.chat.screens.Chats.original_on", "Original quality: on") : $t("app.chat.screens.Chats.original_off", "Original quality: off")} active={original} onPress={() => setOriginal(x => !x)} /> : null}
             <CChip icon="clip" label={`File (up to ${sizeLabel(fileMB * 1048576)})`} onPress={async () => { setAttach(false); const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false }); const a = !r.canceled ? r.assets[0] : null; if (!a) return; const no = pickProblem(a.name); if (no) return show(no, true); if ((a.size ?? 0) > fileMB * 1048576) return show(`Files can be up to ${fileMB} MB`, true); run(async () => { await chat.send(id, { text: a.name, kind: 'file' }, { uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 }); show(netOn ? 'Uploading — you can keep chatting' : 'Saved offline — sends when you reconnect'); }); }} />
             </View></CollapsibleSection>
           </View>) : null}</Mo>

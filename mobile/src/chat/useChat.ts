@@ -184,6 +184,14 @@ export const chat = {
     const full = { ...body, id };
     enqueue({ id, kind: 'msg', path: `/conv/${convId}/messages`, body: { ...full, kind: body.kind ?? (file ? 'file' : 'text') }, file, fileField: file ? 'attachment' : undefined, label: file ? `${body.kind === 'voice' ? 'Voice note' : body.kind === 'snap' ? lexText('Snap') : file.mime.startsWith('image/') ? 'Photo' : file.mime.startsWith('video/') ? 'Video' : 'File'} · ${file.name}` : `Message · ${body.text.slice(0, 40)}` }, mine.account);
   },
+  /** L1203 (features.chatMultiSend): several files of any type, uploaded first, then one request; the server stores all of them or none. */
+  async sendBatch(convId: string, files: UploadFile[], meta: { text?: string; replyTo?: string; expireAfterSec?: number } = {}) {
+    if (!online()) throw new Error('You are offline — try again when you are connected');
+    const mine = scope(); const { uploadMedia } = await import('../lib/uploads'); const { batchItems } = await import('../lib/multiSend'); const urls: string[] = [];
+    for (const f of files) { urls.push((await uploadMedia(f.uri, f.mime, f.name)).url); if (!same(mine)) throw new Error('Not sent'); }
+    const items = batchItems(urls, files.map(() => newMsgId()), { caption: meta.text, replyTo: meta.replyTo, expireAfterSec: meta.expireAfterSec });
+    await wrap(call('POST', `/conv/${convId}/messages/batch`, { items })); await shown(afterSend(convId));
+  },
   /** Pending (outbox) messages for a conversation, rendered after the synced ones. */
   pendingFor(convId: string): Msg[] {
     return useOutbox.getState().items.filter(i => i.account === useSession.getState().activeId && i.kind === 'msg' && i.path === `/conv/${convId}/messages`).map(i => ({ id: i.id, convId, from: 'me', kind: i.body.kind ?? 'text', text: i.body.text, replyTo: null, reactions: [], starred: false, pinned: false, edited: false, deleted: false, at: i.at, expiresAt: null, sendAt: null, poll: null, ref: null, opened: false, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, attachment: i.file ? { url: i.file.uri, name: i.file.name, size: i.file.size, mime: i.file.mime, kind: i.file.mime.startsWith('image/') ? 'image' : i.file.mime.startsWith('video/') ? 'video' : 'file' } : null }));

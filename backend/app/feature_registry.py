@@ -85,6 +85,7 @@ META["safetyNumbers"] = ("hush", "vibeloop2", "normal", ["e2ee"])   # P11
 META["tonePreview"] = ("hush", "vibeloop6", "normal", [])
 META["chatMultiSelect"] = ("hush", "vibeloop6", "normal", [])
 META["mentionJump"] = ("hush", "vibeloop6", "normal", [])
+META["chatMultiSend"] = ("hush", "vibeloop6", "normal", [])   # L1203/L1204/L1208, OFF
 META["snapScore"] = ("hush", "vibeloop6", "normal", ["snaps"])
 META["friendMap"] = ("glow", "vibeloop6", "normal", ["orbit"])
 META["stitch"] = ("glow", "vibeloop6", "normal", ["duets"])
