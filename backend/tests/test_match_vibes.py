@@ -37,11 +37,16 @@ def test_room_side_react_chat(client, kit, admin, on):
     assert mid in [m["id"] for m in client.get("/matches", headers=h[MEM]).json()["items"]]
     assert client.post(f"/matches/{mid}/side", headers=h[MEM], json={"side": "home"}).json()["team"] == "Chennai"
     assert client.post(f"/matches/{mid}/react", headers=h[MEM], json={"emoji": "🔥"}).json()["count"] == 1
+    assert client.post(f"/matches/{mid}/react", headers=h[MEM], json={"emoji": "🔥"}).status_code == 429       # one per emoji per minute
+    assert client.post(f"/matches/{mid}/react", headers=h[MEM], json={"emoji": "👏"}).status_code == 200       # another emoji is fine
+    with SessionLocal() as db:
+        r = db.get(M.KV, ("matchreacted", f"{mid}:{ids[MEM]}:0")); r.value = {**r.value, "at": r.value["at"] - 61_000}; db.commit()
+    assert client.post(f"/matches/{mid}/react", headers=h[MEM], json={"emoji": "🔥"}).json()["count"] == 2      # a minute later
     assert client.post(f"/matches/{mid}/messages", headers=h[MEM], json={"text": "Whistle podu!"}).status_code == 200
     r = client.get(f"/matches/{mid}/room", headers=h[MEM2]).json()
-    assert r["sides"]["home"] == 1 and r["reactions"]["🔥"] == 1 and r["messages"][0]["side"] == "home" and "No betting" in r["match"]["noBetting"]
+    assert r["sides"]["home"] == 1 and r["reactions"]["🔥"] == 2 and r["messages"][0]["side"] == "home" and "No betting" in r["match"]["noBetting"]
     out, _ = X.export(SessionLocal(), ids[MEM]); assert out.get("matchmsg") and out.get("matchside")
-    assert E.BY_OWNER["matchmsg"] == "by" and "matchban" in E.BY_PERSON
+    assert E.BY_OWNER["matchmsg"] == "by" and E.BY_OWNER["matchreacted"] == "by" and "matchban" in E.BY_PERSON
 
 
 def test_refusals(client, kit, admin, on):

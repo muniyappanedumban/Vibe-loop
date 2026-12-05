@@ -16,9 +16,14 @@ def kit(client):
 
 COL = {"name": "Kit College", "city": "Pune", "state": "Maharashtra", "domains": ["kit.ac.in"]}
 
-def _college(client, admin) -> str:
+def _college(client, admin, opened=True) -> str:
     r = client.put("/admin/campus/colleges", headers=admin, json={"items": [COL]}); assert r.status_code == 200, r.text
-    return r.json()["items"][0]["id"]
+    cid = r.json()["items"][0]["id"]
+    if opened: assert client.post(f"/admin/campus/colleges/{cid}/town", headers=admin).status_code == 200
+    return cid
+
+def _town(client, admin, cid) -> str:
+    return client.post(f"/admin/campus/colleges/{cid}/town", headers=admin).json()["town"]      # asked again: the same Town
 
 def _verify(client, h, cid, email):
     r = client.post("/campus/verify/start", headers=h, json={"college": cid, "email": email}); assert r.status_code == 200, r.text
@@ -37,17 +42,23 @@ def test_admin_list_needs_staff_and_good_domains(client, kit, admin, on):
     ids, h = kit
     assert client.put("/admin/campus/colleges", headers=h[MEM], json={"items": [COL]}).status_code == 403
     assert client.put("/admin/campus/colleges", headers=admin, json={"items": [{**COL, "domains": ["not a domain"]}]}).status_code == 400
-    cid = _college(client, admin)
+    cid = _college(client, admin, opened=False)
     assert client.get("/admin/campus/colleges", headers=admin).json()["items"][0]["id"] == cid
+    assert client.post(f"/admin/campus/colleges/{cid}/town", headers=h[MEM]).status_code == 403                                     # staff only
+    r = client.post("/campus/verify/start", headers=h[MEM], json={"college": cid, "email": "a@kit.ac.in"})
+    assert r.status_code == 409 and "isn't open yet" in r.json()["detail"]                                                          # not opened by staff yet
+    t1 = _town(client, admin, cid); assert t1 and _town(client, admin, cid) == t1
+    with SessionLocal() as db: assert db.get(M.Town, t1).owner_id != ids[MEM]
 
 
-def test_verify_opens_then_joins_the_town_board_and_polls_work(client, kit, admin, on, monkeypatch):
-    ids, h = kit; cid = _college(client, admin)
-    r = _verify(client, h[OWNER], cid, "first@kit.ac.in"); assert r.status_code == 200, r.text
-    tid = r.json()["town"]
+def test_staff_open_verified_people_join_board_and_polls_work(client, kit, admin, on, monkeypatch):
+    ids, h = kit; cid = _college(client, admin); tid = _town(client, admin, cid)
+    r = _verify(client, h[OWNER], cid, "first@kit.ac.in"); assert r.status_code == 200 and r.json()["town"] == tid, r.text
     r2 = _verify(client, h[MEM], cid, "Second@KIT.ac.in"); assert r2.status_code == 200 and r2.json()["town"] == tid
     with SessionLocal() as db:
-        assert db.get(M.TownMember, (tid, ids[OWNER])).role == "owner" and db.get(M.TownMember, (tid, ids[MEM])).role == "member"
+        assert db.get(M.TownMember, (tid, ids[OWNER])).role == "member" and db.get(M.TownMember, (tid, ids[MEM])).role == "member"     # the first verified person owns nothing
+        assert db.get(M.Town, tid).owner_id not in (ids[OWNER], ids[MEM])
+        db.get(M.TownMember, (tid, ids[OWNER])).role = "admin"; db.commit()      # staff name moderators through the ordinary Town roles
         assert db.get(M.KV, ("campus_proof", f"{ids[MEM]}:{cid}")).value["domain"] == "kit.ac.in"
     assert [c for c in client.get("/campus/colleges", headers=h[MEM]).json()["items"] if c["id"] == cid][0]["member"] is True
     monkeypatch.setitem(BASE["features"], "townBoard", True)
@@ -67,15 +78,16 @@ def test_refusals_domain_code_age_ban(client, kit, admin, on):
     with SessionLocal() as db:
         u = db.get(M.User, ids[MEM2]); u.profile = {"birthDate": "2012-01-01"}; db.commit()
     assert client.post("/campus/verify/start", headers=h[MEM2], json={"college": cid, "email": "kid@kit.ac.in"}).status_code == 403   # under 18
-    tid = _verify(client, h[OWNER], cid, "o@kit.ac.in").json()["town"]
+    tid = _town(client, admin, cid)
     assert client.post(f"/towns/{tid}/join", headers=h[MEM2], json={"acceptRules": True}).status_code == 403                          # under 18: can't even ask
     ban(tid, ids[ADMIN], ids[OWNER])
     assert _verify(client, h[ADMIN], cid, "x@kit.ac.in").status_code == 403                                                          # banned from the Town
 
 
 def test_join_without_email_is_a_request_moderators_decide(client, kit, admin, on):
-    ids, h = kit; cid = _college(client, admin)
-    tid = _verify(client, h[OWNER], cid, "o@kit.ac.in").json()["town"]
+    ids, h = kit; cid = _college(client, admin); tid = _town(client, admin, cid)
+    assert _verify(client, h[OWNER], cid, "o@kit.ac.in").status_code == 200
+    with SessionLocal() as db: db.get(M.TownMember, (tid, ids[OWNER])).role = "moderator"; db.commit()
     r = client.post(f"/towns/{tid}/join", headers=h[OUT], json={"acceptRules": True}); assert r.status_code == 200 and r.json().get("requested") is True
     with SessionLocal() as db: assert db.get(M.TownMember, (tid, ids[OUT])) is None
     assert client.get(f"/towns/{tid}/board/posts", headers=h[OUT]).status_code in (403, 404)                     # not a member yet

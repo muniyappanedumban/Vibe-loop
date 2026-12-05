@@ -7,7 +7,8 @@ People:
   GET  /campus/colleges?q=                       the list, with the college's Town and whether I'm in it
   POST /campus/verify/start {college, email}     the address must be on one of the college's domains: a 6-digit code by e-mail
                                                  (auth_otp.deliver, as own_email; DEMO_OTP shows it on staging), 5 minutes, 5 tries, rate-limited (otp_request)
-  POST /campus/verify/confirm {code}             right code: I join the college's Town (the first verified person opens it and owns it)
+  POST /admin/campus/colleges/{id}/town          staff open the college's Town (owned by the acting staff member; no platform account exists)
+  POST /campus/verify/confirm {code}             right code: I join the college's Town (409 until staff opened it)
 Without an address on a domain: POST /towns/{tid}/join on a campus Town always becomes a join request, decided by the Town's owner, admins and
 moderators (routes_social2 /towns/{tid}/requests); a person under 18 can neither ask nor be let in.
 OFF: every endpoint 403; a campus Town's joining stays request-only (it is never opened to everyone by the switch).
@@ -28,6 +29,7 @@ LIST, TOWN, CODE, PROOF = "campus_colleges", "campus_town", "campus_code", "camp
 TTL_MS, TRIES, MOST = 5 * 60_000, 5, 500
 DOMAIN = re.compile(r"^(?=.{4,100}$)([a-z0-9-]+\.)+[a-z]{2,}$")
 AGE = "Campus Buzz is for people 18 and over"
+CLOSED = "Your college's community isn't open yet"
 
 
 def _on(db: Session, u: M.User) -> None:
@@ -84,6 +86,21 @@ def admin_save(b: CollegesIn, staff: M.User = Depends(perm("content.write")), db
     return {"items": out}
 
 
+@router.post("/admin/campus/colleges/{cid}/town")
+def admin_open_town(cid: str, staff: M.User = Depends(perm("content.write")), db: Session = Depends(get_db)):
+    """Staff open the college's official Town. There is no platform account that owns official Towns, so the acting staff member owns it;
+    moderators are named afterwards through the ordinary Town roles. A college has one Town: asking again gives the same one."""
+    db.get(M.KV, (LIST, "list"), with_for_update=True)
+    items = colleges(db); c = next((x for x in items if x.get("id") == cid), None)
+    if not c: raise HTTPException(404, "College not found")
+    if c.get("town") and db.get(M.Town, c["town"]): return {"town": c["town"], "college": cid}
+    t = M.Town(name=c["name"][:80], open=True, approval=True, about=f"Campus Buzz: {c['name']}, {c.get('city', '')}".strip(", ")[:500], hue=secrets.randbelow(360), owner_id=staff.id)
+    db.add(t); db.flush(); db.add_all([M.TownMember(town_id=t.id, user_id=staff.id, role="owner"), M.TownChannel(town_id=t.id, name="general")])
+    db.add(M.KV(ns=TOWN, key=t.id, value={"college": cid})); c["town"] = t.id
+    db.merge(M.KV(ns=LIST, key="list", value={"items": items})); audit(db, staff.handle, "campus.town_open", f"{cid} {t.id}"); db.commit()
+    return {"town": t.id, "college": cid}
+
+
 # ---- people
 @router.get("/campus/colleges")
 def list_colleges(q: str = Query("", max_length=60), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -109,6 +126,8 @@ def start(b: StartIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     from .adult import need_adult
     need_adult(u, AGE)
     c = _college(db, b.college); email = b.email.strip().lower()
+    t = db.get(M.Town, c["town"]) if c.get("town") else None
+    if not t or t.suspended: raise HTTPException(409, CLOSED)
     if not re.match(r"^[^@\s]+@[^@\s]+$", email): raise HTTPException(400, "Give a college e-mail address")
     domain = email.split("@")[1]
     if domain not in c.get("domains", []): raise HTTPException(400, f"Use an address ending in @{' or @'.join(c.get('domains', []))}")
@@ -139,19 +158,13 @@ def confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user), db: S
     if not hmac.compare_digest(st["h"], _h(u.id, st["college"], b.code)):
         row.value = {**st, "tries": st.get("tries", 0) + 1}; db.commit(); raise HTTPException(400, "Wrong code")
     db.delete(row)
-    db.get(M.KV, (LIST, "list"), with_for_update=True)          # one Town per college, also when two confirm at once
-    items = colleges(db); c = next((x for x in items if x.get("id") == st["college"]), None)
+    c = next((x for x in colleges(db) if x.get("id") == st["college"]), None)
     if not c: raise HTTPException(404, "College not found")
     db.merge(M.KV(ns=PROOF, key=f"{u.id}:{c['id']}", value={"by": u.id, "college": c["id"], "domain": st["domain"], "at": M.now_ms()}))
     t = db.get(M.Town, c["town"]) if c.get("town") else None
-    if t and t.suspended: raise HTTPException(403, "This college's Town is closed")
-    if t is None:
-        t = M.Town(name=c["name"][:80], open=True, approval=True, about=f"Campus Buzz: {c['name']}, {c.get('city', '')}".strip(", ")[:500], hue=secrets.randbelow(360), owner_id=u.id)
-        db.add(t); db.flush(); db.add_all([M.TownMember(town_id=t.id, user_id=u.id, role="owner"), M.TownChannel(town_id=t.id, name="general")])
-        db.add(M.KV(ns=TOWN, key=t.id, value={"college": c["id"]}))
-        c["town"] = t.id; db.merge(M.KV(ns=LIST, key="list", value={"items": items})); audit(db, u.handle, "campus.town_open", f"{c['id']} {t.id}")
-    elif db.get(M.TownBan, (t.id, u.id)): db.commit(); raise HTTPException(403, "You've been removed from this Hood by its moderators")
-    elif not db.get(M.TownMember, (t.id, u.id)):
+    if not t or t.suspended: db.commit(); raise HTTPException(409, CLOSED)
+    if db.get(M.TownBan, (t.id, u.id)): db.commit(); raise HTTPException(403, "You've been removed from this Hood by its moderators")
+    if not db.get(M.TownMember, (t.id, u.id)):
         db.add(M.TownMember(town_id=t.id, user_id=u.id, role="member"))
         if (r := db.get(M.TownJoinRequest, (t.id, u.id))): db.delete(r)
     audit(db, u.handle, "campus.verified", f"{c['id']} {st['domain']}"); db.commit()

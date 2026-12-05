@@ -10,7 +10,7 @@ People:
   GET  /matches/{mid}/room?after=                the room: 404 unknown, 409 before it opens or after it closes. Opens 60 min before startAt, closes 6 h after.
                                                  Messages from people in a block with me (either way) or leaving/suspended are left out (town_common's rule).
   POST /matches/{mid}/side {side: home|away}     my supporter badge in this room
-  POST /matches/{mid}/react {emoji}              one of REACTIONS, counted for the room
+  POST /matches/{mid}/react {emoji}              one of REACTIONS, counted for the room; one per person per emoji per minute (429; KV matchreacted <mid>:<uid>:<n> {by, at})
   POST /matches/{mid}/messages {text}            1-300 characters, rate-limited (write_limit message), safety_words.look as Town text; refused when banned
 Storage is KV (no migration): match <mid> {sport, home, away, startAt, venue}, matchreact <mid> {counts}, matchban <mid>:<uid> {by staff, at},
 matchside <mid>:<uid> {by, side, at} and matchmsg <mid>:<msgid> {by, text, side, at}: erased with the person and given in their download."""
@@ -26,7 +26,7 @@ from .perms import perm
 from .ratelimit import write_limit
 
 router = APIRouter(tags=["glow"])
-MATCH, REACT, BAN, SIDE, MSG = "match", "matchreact", "matchban", "matchside", "matchmsg"
+MATCH, REACT, BAN, SIDE, MSG, REACTED = "match", "matchreact", "matchban", "matchside", "matchmsg", "matchreacted"
 OPEN_BEFORE, OPEN_AFTER, SOON, SHOWN = 60 * 60_000, 6 * 3600_000, 7 * 86_400_000, 200
 REACTIONS = ("🔥", "👏", "😮", "😢", "🎉", "💪")
 SPORTS = ("cricket", "football", "kabaddi", "hockey", "badminton", "tennis", "chess", "other")
@@ -87,7 +87,7 @@ def admin_save(b: MatchesIn, staff: M.User = Depends(perm("content.write")), db:
         db.merge(M.KV(ns=MATCH, key=mid, value={"sport": x.sport, "home": x.home.strip(), "away": x.away.strip(), "startAt": x.startAt, "venue": x.venue.strip()}))
     for r in db.scalars(select(M.KV).where(M.KV.ns == MATCH)).all():
         if r.key not in keep:          # a match taken off the list goes with its room
-            for ns in (SIDE, MSG, BAN): db.query(M.KV).filter(M.KV.ns == ns, M.KV.key.startswith(f"{r.key}:", autoescape=True)).delete(synchronize_session=False)
+            for ns in (SIDE, MSG, BAN, REACTED): db.query(M.KV).filter(M.KV.ns == ns, M.KV.key.startswith(f"{r.key}:", autoescape=True)).delete(synchronize_session=False)
             if (x := db.get(M.KV, (REACT, r.key))): db.delete(x)
             db.delete(r)
     audit(db, staff.handle, "match_vibes.save", f"{len(keep)} matches"); db.commit()
@@ -154,6 +154,9 @@ class ReactIn(BaseModel): emoji: str = Field(max_length=8)
 def react(mid: str, b: ReactIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     m = _writer(db, u, mid)
     if b.emoji not in REACTIONS: raise HTTPException(400, "Pick one of the room's reactions")
+    k = f"{m['id']}:{u.id}:{REACTIONS.index(b.emoji)}"; now = M.now_ms(); last = db.get(M.KV, (REACTED, k), with_for_update=True)
+    if last and isinstance(last.value, dict) and now - int(last.value.get("at") or 0) < 60_000: raise HTTPException(429, "One of each reaction a minute")
+    db.merge(M.KV(ns=REACTED, key=k, value={"by": u.id, "at": now}))
     r = db.get(M.KV, (REACT, m["id"]), with_for_update=True); counts = dict(((r.value or {}).get("counts") or {}) if r else {})
     counts[b.emoji] = int(counts.get(b.emoji, 0)) + 1
     db.merge(M.KV(ns=REACT, key=m["id"], value={"counts": counts})); db.commit()

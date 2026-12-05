@@ -1,5 +1,6 @@
 /* Campus Buzz (L997, features.campusBuzz OFF): the colleges people can find on Hoods. Each has e-mail domains: a person with an address on one
    joins the college's Town with a code sent there; others ask the Town's moderators. Adults only.
+   Staff open each college's Town (POST /admin/campus/colleges/{id}/town): until then nobody can verify.
    GET/PUT /admin/campus/colleges. Needs content.read (view) / content.write (change); every save is audited. */
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
@@ -21,6 +22,10 @@ export function CampusCollegesPage() {
     setBusy(true); setMsg(null);
     try { await api('/admin/campus/colleges', { method: 'PUT', body: { items: body } }); setMsg('Saved'); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'Not saved'); } finally { setBusy(false); }
   };
+  const openTown = async (id: string) => {      // the official Town: owned by you (the acting staff member); name moderators through the Town's roles
+    setBusy(true); setMsg(null);
+    try { await api(`/admin/campus/colleges/${id}/town`, { method: 'POST' }); setMsg('The campus Town is open'); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'Not opened'); } finally { setBusy(false); }
+  };
   return <Card title="Campus colleges" extra={<span className="muted small">People see them on Hoods while the switch campusBuzz is on</span>}>
     <Gate rs={[r]}>{() => <>
       <table><thead><tr><th>College</th><th>City</th><th>State</th><th>E-mail domains</th><th>Town</th><th /></tr></thead><tbody>
@@ -29,7 +34,7 @@ export function CampusCollegesPage() {
           <td><input aria-label="City" value={c.city} maxLength={60} onChange={e => set(i, 'city', e.target.value)} /></td>
           <td><input aria-label="State" value={c.state} maxLength={60} onChange={e => set(i, 'state', e.target.value)} /></td>
           <td><input aria-label="E-mail domains" value={c.doms} placeholder="college.ac.in" onChange={e => set(i, 'doms', e.target.value)} /></td>
-          <td className="small muted">{c.town ?? 'not opened yet'}</td>
+          <td className="small muted">{c.town ?? (c.id ? <button className="btn sm" disabled={busy} onClick={() => openTown(c.id!)}>Open campus Town</button> : 'save first')}</td>
           <td><button className="btn sm ghost" onClick={() => setItems(x => x.filter((_, j) => j !== i))}>Remove</button></td>
         </tr>)}
       </tbody></table>
