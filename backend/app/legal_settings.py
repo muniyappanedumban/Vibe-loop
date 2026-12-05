@@ -54,7 +54,13 @@ def admin_put(b: LegalIn, a: M.User = Depends(perm("finance.write")), db: Sessio
     return _apply(db, a, name)
 
 
+def _lock(db: Session):
+    """Both writers of this row (the name approval and PUT /admin/company) lock it first, so one can't undo the other."""
+    db.get(M.KV, ("legal", "settings"), with_for_update=True, populate_existing=True)
+
+
 def _apply(db: Session, a: M.User, name: str) -> dict:
+    _lock(db)
     before = business_name(db)
     db.merge(M.KV(ns="legal", key="settings", value={**settings(db), "businessName": name}))
     audit(db, a.handle, "legal.businessName", f"{before} -> {name}"); db.commit(); cache.delete(CACHE_KEY, "legal:company")   # the site sees a change at once
@@ -137,7 +143,7 @@ def admin_company_put(b: CompanyIn, a: M.User = Depends(perm("finance.write")), 
         if e.strip() and not EMAIL.match(e.strip()): raise HTTPException(422, f"{label} is not a valid email")
     if g.phone.strip() and not _re.fullmatch(r"\+?[\d\s\-()]{6,20}", g.phone.strip()): raise HTTPException(422, "Phone: digits, spaces, + - ( ) only")
     if b.cin.strip() and not _re.fullmatch(r"[A-Z0-9]{21}", b.cin.strip().upper()): raise HTTPException(422, "CIN is 21 letters and digits")
-    before = company(db)
+    _lock(db); before = company(db)
     new = {"brandName": _plain(b.brandName, 60), "registeredAddress": _plain(b.registeredAddress, 400), "cin": b.cin.strip().upper(),
            "grievanceOfficer": {"name": _plain(g.name, 120), "email": g.email.strip(), "phone": g.phone.strip(), "postalAddress": _plain(g.postalAddress, 400), "phonePublic": g.phonePublic},
            "nodalContact": _plain(b.nodalContact, 300), "supportEmail": b.supportEmail.strip(), "complaintAckHours": b.complaintAckHours,
