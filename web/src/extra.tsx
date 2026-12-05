@@ -12,7 +12,7 @@ import { Icon } from './icons';
 import { clampKm, inIndia, placeTargets, radiusOn } from './placeTargets';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, download, getRefresh, getToken, mediaSrc, num, rupees, saveBlob, setToken, toCsv, WEB_APP_URL, type Campaign, type Report } from './api';
-import { Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, Status, useAction, useLoad } from './ui';
+import { Empty, ErrorBox, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
 
 export const missing = (e: unknown) => e instanceof ApiError && (e.status === 404 || e.status === 405);
 const optional = <T,>(p: Promise<T>) => p.catch(e => { if (missing(e)) return null; throw e; });
@@ -169,7 +169,7 @@ export function Installs() {
 function InstallRow({ c }: { c: Campaign }) {
   const r = useLoad(() => api<Report & { appInstalls?: Funnel }>(`/business/campaigns/${c.id}/report`), [c.id]);
   return (
-    <div className="card"><div className="row"><h2 className="grow"><a href={`#/campaigns/${c.id}`}>{c.name}</a></h2><Status s={c.status} /></div>
+    <div className="card"><div className="row"><h2 className="grow"><a href={`#/campaigns/${c.id}`}>{c.name}</a></h2><Status s={statusOf(c)} /></div>
       <Gate q={r}>{d => { const f = d.appInstalls;      // null in it: hidden, too few people (a dash, never 0)
         return <div className="stats"><Stat label="Impressions" value={num(f ? f.impressions : d.impressions)} /><Stat label="Store visits" value={num(f?.storeVisits)} />
           <Stat label="Installs" value={num(f?.installs)} /><Stat label="First opens" value={num(f?.firstOpens)} /><Stat label="Spent" value={rupees(d.spent)} /></div>; }}</Gate>
@@ -194,7 +194,7 @@ export function Analytics() {
           <div className="row"><button className="btn" disabled={!rows.length} onClick={() => saveBlob(new Blob([toCsv(rows)], { type: 'text/csv' }), 'campaigns.csv')}>Export all campaigns (CSV)</button></div>
           <FormError err={err} />
           {rows.length ? <div className="table-wrap"><table><thead><tr><th>Campaign</th><th>Status</th><th>Impressions</th><th>Clicks</th><th>CTR</th><th>Spent</th><th></th></tr></thead>
-            <tbody>{live.map((c, i) => <tr key={c.id}><td><a href={`#/campaigns/${c.id}`}>{c.name}</a></td><td><Status s={c.status} /></td><td>{num(c.impressions)}</td><td>{num(c.clicks)}</td><td>{rows[i].ctr || '—'}</td><td>{rupees(c.spent)}</td>
+            <tbody>{live.map((c, i) => <tr key={c.id}><td><a href={`#/campaigns/${c.id}`}>{c.name}</a></td><td><Status s={statusOf(c)} /></td><td>{num(c.impressions)}</td><td>{num(c.clicks)}</td><td>{rows[i].ctr || '—'}</td><td>{rupees(c.spent)}</td>
               <td><button className="btn btn--link" onClick={() => download(`/business/campaigns/${c.id}/report.csv`, `${c.name}.csv`).catch(e => setErr(e.message))}>Full report</button></td></tr>)}</tbody></table></div>
             : <Empty title="No running or finished campaigns yet">Numbers appear once a campaign has been submitted.</Empty>}
           <p className="muted small">Numbers count valid, deduplicated delivery only. Reach is an estimate.</p>

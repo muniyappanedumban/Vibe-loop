@@ -33,7 +33,7 @@ import { STAGES, STAGE_LABEL, canSetStage, hasStages, stageError, stageOf, stage
 import { dailyRows } from './csv';
 import { LookPicker } from './looks';
 import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativeTools';
-import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, useAction, useLoad } from './ui';
+import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
 import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type Sort, type SortKey } from './tableSort';
@@ -315,7 +315,7 @@ function CampaignTable({ cs, minBudget, onChanged }: { cs: Campaign[]; minBudget
       <tbody>{rows.map(c => (
         <tr key={c.id}><td><input type="checkbox" aria-label={`Select ${c.name}`} checked={sel.includes(c.id)} onChange={e => setSel(e.target.checked ? [...sel, c.id] : sel.filter(x => x !== c.id))} /></td>
           <td><a href={`#/campaigns/${c.id}`}>{c.name}</a><div className="muted small">{c.objective.replace('_', ' ')} · {c.pricing.toUpperCase()}</div></td>
-          <td><Status s={c.status} /></td><td>{canEditBudget(c.status) ? <BudgetCell c={c} minBudget={minBudget} onSaved={() => onChanged?.()} /> : rupees(c.budget)}</td><td>{rupees(c.spent)}</td><td>{num(c.impressions)}</td>
+          <td><Status s={statusOf(c)} /></td><td>{canEditBudget(c.status) ? <BudgetCell c={c} minBudget={minBudget} onSaved={() => onChanged?.()} /> : rupees(c.budget)}</td><td>{rupees(c.spent)}</td><td>{num(c.impressions)}</td>
           <td>{c.ctr == null ? '—' : `${(c.ctr * 100).toFixed(2)}%`}</td><td className="small">{day(c.startAt)} – {day(c.endAt)}</td></tr>))}</tbody>
       </table></div>
     </div>
@@ -579,7 +579,7 @@ export function CampaignDetail({ id }: { id: string }) {
     <Gate q={q}>{c => (
       <section data-mscreen="CampaignDetail" className="page">
         <p><a href="#/campaigns" className="back-link"><Icon name="back" size={14} /> Campaigns</a> · <a href={`#/campaigns/${c.id}/preview`}>Full-screen preview</a> · <span className="muted small">ID {c.id}</span> <CopyButton text={c.id} label="Copy ID" /></p>
-        <div className="page__head"><h1>{c.name} <Status s={c.status} /></h1>
+        <div className="page__head"><h1>{c.name} <Status s={statusOf(c)} /></h1>
           <div className="row">
             <button className="btn" onClick={() => go(`/campaigns/${id}/duplicate`)}>Duplicate</button>
             {['draft', 'changes', 'rejected'].includes(c.status) && <><button className="btn" onClick={() => go(`/campaigns/${id}/edit`)}>Edit</button><button className="btn btn--primary" disabled={a.busy} onClick={() => act('submit')}>Submit for review</button></>}

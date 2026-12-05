@@ -39,3 +39,11 @@ test('event and banner checks match the server', () => {
   assert.equal(bannerProblem('Hot dosa, 7–10 am', ''), null);
   assert.ok(bannerProblem('x'.repeat(41), '')); assert.ok(bannerProblem('x', '')); assert.ok(bannerProblem('ok line', 'y'.repeat(91)));
 });
+
+test("R169: the owner's campaign status names; an approved campaign that hasn't started is Scheduled", async () => {
+  const src = readFileSync(new URL('../src/ui.tsx', import.meta.url), 'utf8');
+  for (const w of ['Draft', 'Under review', 'Approved', 'Scheduled', 'Active', 'Paused', 'Rejected', 'Completed', 'Suspended', 'Cancelled']) assert.ok(src.includes(`'${w}'`), w);
+  const statusOf = (c: { status: string; startAt?: number | null }, now: number) => c.status === 'approved' && c.startAt != null && c.startAt > now ? 'scheduled' : c.status;
+  assert.ok(/export const statusOf = \(c: \{ status: string; startAt\?: number \| null \}, now = Date\.now\(\)\) => c\.status === 'approved' && c\.startAt != null && c\.startAt > now \? 'scheduled' : c\.status;/.test(src));
+  assert.equal(statusOf({ status: 'approved', startAt: 2 }, 1), 'scheduled'); assert.equal(statusOf({ status: 'approved', startAt: 1 }, 2), 'approved');
+});

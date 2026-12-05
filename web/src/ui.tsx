@@ -61,9 +61,14 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   return <label className="field"><span className="field__label">{label}</span>{children}{hint && <span className="field__hint">{hint}</span>}</label>;
 }
 
-const STATUS_TONE: Record<string, string> = { draft: 'muted', pending: 'warn', changes: 'warn', rejected: 'bad', approved: 'ok', active: 'ok', paused: 'warn',
+const STATUS_TONE: Record<string, string> = { draft: 'muted', pending: 'warn', changes: 'warn', rejected: 'bad', approved: 'ok', scheduled: 'ok', on_hold: 'bad', active: 'ok', paused: 'warn',
   completed: 'muted', cancelled: 'muted', archived: 'muted', verified: 'ok', unverified: 'warn', suspended: 'bad' };
-const STATUS_TEXT: Record<string, string> = { pending: 'In review', changes: 'Changes requested', approved: 'Approved · scheduled', active: 'Running' };
+/** R169 §2: the owner's campaign status names (Draft, Submitted, Under review, Approved, Scheduled, Active, Paused, Rejected, Completed, Suspended,
+ *  Cancelled), in sentence case. "Scheduled" is an approved campaign whose start is ahead (statusOf); held by staff reads Suspended. */
+export const STATUS_TEXT: Record<string, string> = { draft: 'Draft', pending: 'Under review', changes: 'Changes requested', approved: 'Approved', scheduled: 'Scheduled',
+  active: 'Active', paused: 'Paused', rejected: 'Rejected', completed: 'Completed', cancelled: 'Cancelled', on_hold: 'Suspended', archived: 'Completed' };
+/** The status to show for a campaign: an approved one that hasn't started yet is Scheduled. */
+export const statusOf = (c: { status: string; startAt?: number | null }, now = Date.now()) => c.status === 'approved' && c.startAt != null && c.startAt > now ? 'scheduled' : c.status;
 export const Status = ({ s }: { s: string }) => <span className={`pill pill--${STATUS_TONE[s] ?? 'muted'}`}>{STATUS_TEXT[s] ?? s.replace(/_/g, ' ')}</span>;
 
 export function Stat({ label, value, note }: { label: string; value: ReactNode; note?: string }) {
