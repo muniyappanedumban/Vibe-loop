@@ -17,7 +17,7 @@ test('several buttons on the right of a list row leave room for the name', () =>
 test('designs, appearance and fonts are chips: a Segmented row cut the seven design names to one letter', () => {
   const at = (f: string) => readFileSync(new URL(`../src/${f}.tsx`, import.meta.url), 'utf8');
   const dp = at('components/DesignPicker');      // chips (<Choices>), or the design cards that wrap two to a row with the whole name (joined-c1's picker): never a Segmented row
-  assert.ok(/<Choices options=/.test(dp) || (/accessibilityRole="radiogroup"/.test(dp) && /flexWrap: 'wrap'/.test(dp) && /flexBasis: '46%'/.test(dp)), 'DesignPicker'); assert.doesNotMatch(dp, /<Segmented/); assert.doesNotMatch(dp, /numberOfLines=\{1\}/);      // a long name wraps, never cut (vibeloop7) const x = at('screens/Extras');
+  assert.ok(/<Choices options=/.test(dp) || (/accessibilityRole="radiogroup"/.test(dp) && /flexWrap: 'wrap'/.test(dp) && /flexBasis: '46%'/.test(dp)), 'DesignPicker'); assert.doesNotMatch(dp, /<Segmented/); assert.doesNotMatch(dp, /numberOfLines=\{1\}/); const x = at('screens/Extras');      // a long design name wraps, never cut (vibeloop7)
   for (const o of ["opts()", "opts('social')", "opts('chat')", 'fontChoices(']) assert.ok(x.includes(`<Choices options={${o}`), o);
 });
 test('in Look & accessibility every switch shows its words, and the text sizes are chips (cut to "S…" at 320 px before)', () => {
