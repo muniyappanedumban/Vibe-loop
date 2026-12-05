@@ -96,6 +96,7 @@ def out(db: Session, c: M.Conv, u: M.User) -> dict:
             "slowWaitSec": slow_wait(db, c, u.id), "ownerOffer": o if (o := offer(c)) and u.id in (o["to"], o["by"]) else None, "onlyAdminsMedia": g["onlyAdminsMedia"], "allowDownload": g["allowDownload"],
             "openReports": len([r for r in ((c.state or {}).get(G) or {}).get("reports") or [] if not r.get("done")]) if role(c, u.id) in ("owner", "admin") else 0,
             "roles": {i: role(c, i) for i in c.members},
+            "theme": ((c.state or {}).get(G) or {}).get("theme"),      # R167.14 VibeRooms: the theme's id (vibe_rooms)
             "parent": parent_of(c), "rooms": len(((c.state or {}).get(G) or {}).get("rooms") or []),
             "community": {"id": town.id, "name": town.name} if town and not town.suspended else None,
             "requests": len(((c.state or {}).get(G) or {}).get("requests") or []) if role(c, u.id) in ("owner", "admin") else 0,
