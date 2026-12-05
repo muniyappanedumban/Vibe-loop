@@ -91,8 +91,7 @@ KEPT = {
         "POST /messages/{mid}/react", "POST /messages/{mid}/vote", "PUT /conv/{cid}/bans/{uid}"],
     "the person themselves: a sign-in or step-up code to their own address, the accounts on their own phone number, their own profile card, their own held comments (only they see them) (joined-c1, vibeloop8 tab)": [
         "POST /auth/otp/request", "POST /auth/otp/resend", "POST /me/phone/start", "POST /me/step-up/code", "POST /auth/phone/ask", "POST /auth/phone/known", "POST /auth/phone/open",
-        "POST /auth/phone/prove", "GET /me/phone/accounts", "POST /me/phone/accounts/{uid}", "DELETE /me/phone/accounts/{uid}", "GET /me/profile-card", "GET /me/profile-card.pdf",
-        "GET /me/comments/held"],
+        "POST /auth/phone/prove", "GET /me/phone/accounts", "POST /me/phone/accounts/{uid}", "DELETE /me/phone/accounts/{uid}", "GET /me/profile-card", "GET /me/profile-card.pdf"],
     "no person's name: counts only (boost reach), the groups and towns the person runs, search words that PEOPLE or more searched with names taken out (search_pause.no_names), erasure of the person's own AI rows (joined-c1, vibeloop8 tab)": [
         "GET /boosts", "GET /boosts/{bid}", "POST /boosts", "POST /boosts/{bid}/stop", "GET /lead-forms/join-targets", "GET /search/trending", "PUT /me/ai", "PUT /settings"],
     "staff or a company: a store item taken back after a second person approves (the buyer is not shown to others); a company's own page with its jobs; a report goes to staff only (joined-c1, vibeloop8 tab)": [
