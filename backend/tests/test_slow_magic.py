@@ -9,12 +9,20 @@ from app.slow_magic import SlowIn
 
 def test_cmd_slows_only_the_part():
     c = render.build_slowmo_cmd("in.mp4", "o.mp4", 1, 2.5, 0.25, True); fc = c[c.index("-filter_complex") + 1]
-    assert "trim=1.000:2.500,setpts=4*(PTS-STARTPTS)" in fc and "atempo=0.5,atempo=0.5" in fc and "concat=n=3:v=1:a=1" in fc
+    assert "trim=start=1.000:end=2.500,setpts=4*(PTS-STARTPTS)" in fc and "atempo=0.5,atempo=0.5" in fc and "concat=n=3:v=1:a=1" in fc
+
+
+def test_speed_ramp_eases_in_and_out():
+    parts = render.ramp_parts(2, 6, 2.0, True)
+    assert parts[0][0] == 2 and parts[-1][1] == 6 and all(a[1] == b[0] for a, b in zip(parts, parts[1:]))
+    speeds = [k for *_, k in parts]; mid = speeds.index(2.0)
+    assert speeds[:mid] == sorted(speeds[:mid]) and speeds[mid + 1:] == sorted(speeds[mid + 1:], reverse=True) and 1 < speeds[0] < 2
+    assert render.ramp_parts(2, 2.5, 2.0, True) == [(2, 2.5, 2.0)]      # too short to ease
     assert "-an" in render.build_slowmo_cmd("in.mp4", "o.mp4", 0, 1, 0.5, False)
 
 
 def test_limits():
-    for bad in ({"start": 2, "end": 2.1}, {"start": 0, "end": 11}, {"start": 0, "end": 2, "factor": 0.1}):
+    for bad in ({"start": 2, "end": 2.1}, {"start": 0, "end": 11}, {"start": 0, "end": 2, "factor": 3}):
         with pytest.raises(ValidationError): SlowIn(**bad)
     assert BASE["features"]["slowMagic"] is False
 

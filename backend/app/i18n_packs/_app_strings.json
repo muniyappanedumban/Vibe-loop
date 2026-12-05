@@ -6048,12 +6048,14 @@
  "app.screens.SlowMagic.off": "Slow Magic isn't available right now.",
  "app.screens.SlowMagic.from": "From (seconds)",
  "app.screens.SlowMagic.to": "To (seconds)",
- "app.screens.SlowMagic.how_slow": "How slow",
+ "app.screens.SlowMagic.how_slow": "Speed",
  "app.screens.SlowMagic.half": "Half speed",
  "app.screens.SlowMagic.quarter": "Quarter speed",
  "app.screens.SlowMagic.apply": "Apply",
  "app.screens.SlowMagic.remove": "Remove slow part",
  "app.screens.Social.slow_magic": "Slow Magic",
  "app.screens.SlowMagic.pending": "Removed. The video changes when videos can be made again.",
- "app.screens.GreenScreen.pending": "Removed. The video changes when videos can be made again."
+ "app.screens.GreenScreen.pending": "Removed. The video changes when videos can be made again.",
+ "app.screens.SlowMagic.faster": "faster",
+ "app.screens.SlowMagic.ramp": "Ease in and out"
 }

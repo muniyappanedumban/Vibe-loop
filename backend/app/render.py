@@ -130,18 +130,41 @@ def build_greenscreen_cmd(video: str, bg: str, out: str, key: str, strength: int
     cmd += ["-map", "0:a", "-c:a", "copy"] if audio else ["-an"]
     return cmd + ["-shortest", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
 
-def build_slowmo_cmd(src: str, out: str, start: float, end: float, factor: float, audio: bool) -> list[str]:
-    """Slow Magic: [start, end) of the clip plays `factor` times slower (0.25 / 0.5); the parts before and after are as they were.
-    Sound in the slow part is slowed too (atempo keeps the pitch); a clip shorter than `start` is left as it is by ffmpeg's trim."""
-    s, e, k = f"{max(0.0, start):.3f}", f"{max(start + 0.1, end):.3f}", f"{1 / factor:g}"
-    v = (f"[0:v]trim=0:{s},setpts=PTS-STARTPTS[v0];[0:v]trim={s}:{e},setpts={k}*(PTS-STARTPTS)[v1];[0:v]trim=start={e},setpts=PTS-STARTPTS[v2];")
-    if audio:
-        a = (f"[0:a]atrim=0:{s},asetpts=PTS-STARTPTS[a0];[0:a]atrim={s}:{e},asetpts=PTS-STARTPTS,{atempo(factor)}[a1];[0:a]atrim=start={e},asetpts=PTS-STARTPTS[a2];")
-        fc = v + a + "[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]"
-        maps = ["-map", "[v]", "-map", "[a]", "-c:a", "aac", "-b:a", "128k"]
-    else:
-        fc = v + "[v0][v1][v2]concat=n=3:v=1:a=0[v]"; maps = ["-map", "[v]", "-an"]
+def build_speed_cmd(src: str, out: str, parts: list[tuple[float, float, float]], audio: bool) -> list[str]:
+    """Speed per part: parts = [(start, end, speed), ...] in order, each end > start; the clip before the first and after the last
+    part plays as filmed. speed < 1 is slower, > 1 faster (0.25..2). Sound follows (atempo keeps the pitch)."""
+    edges, segs, t0 = [], [], 0.0
+    for s, e, k in parts:
+        if s > t0: segs.append((t0, s, 1.0))
+        segs.append((s, e, k)); t0 = e
+    segs.append((t0, None, 1.0))
+    fc, labels = "", ""
+    for i, (s, e, k) in enumerate(segs):
+        rng = f"start={s:.3f}" + (f":end={e:.3f}" if e is not None else "")
+        fc += f"[0:v]trim={rng},setpts={1 / k:g}*(PTS-STARTPTS)[v{i}];"
+        if audio: fc += f"[0:a]atrim={rng},asetpts=PTS-STARTPTS" + ("" if k == 1 else "," + atempo(k)) + f"[a{i}];"
+        labels += f"[v{i}]" + (f"[a{i}]" if audio else "")
+    n = len(segs)
+    fc += labels + (f"concat=n={n}:v=1:a=1[v][a]" if audio else f"concat=n={n}:v=1:a=0[v]")
+    maps = ["-map", "[v]", "-map", "[a]", "-c:a", "aac", "-b:a", "128k"] if audio else ["-map", "[v]", "-an"]
     return [FFMPEG, "-y", "-v", "error", "-i", src, "-filter_complex", fc, *maps, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
+
+RAMP_STEPS = 4
+
+def ramp_parts(start: float, end: float, speed: float, ramp: bool) -> list[tuple[float, float, float]]:
+    """L1108 speed ramp: instead of jumping to `speed`, ease in and out over the first and last quarter of the span in RAMP_STEPS steps each."""
+    if not ramp or end - start < 1.0: return [(start, end, speed)]
+    q = (end - start) / 4; out = []
+    for i in range(RAMP_STEPS):       # ease in
+        out.append((start + q * i / RAMP_STEPS, start + q * (i + 1) / RAMP_STEPS, 1 + (speed - 1) * (i + 1) / (RAMP_STEPS + 1)))
+    out.append((start + q, end - q, speed))
+    for i in range(RAMP_STEPS):       # ease out
+        out.append((end - q + q * i / RAMP_STEPS, end - q + q * (i + 1) / RAMP_STEPS, speed + (1 - speed) * (i + 1) / (RAMP_STEPS + 1)))
+    return out
+
+def build_slowmo_cmd(src: str, out: str, start: float, end: float, factor: float, audio: bool, ramp: bool = False) -> list[str]:
+    """Slow Magic (L1107) and speed ramps (L1108): [start, end) at `factor` (0.25/0.5 slower, 1.5/2 faster), optionally eased in and out."""
+    return build_speed_cmd(src, out, ramp_parts(max(0.0, start), max(start + 0.1, end), factor, ramp), audio)
 
 def poster_cmd(src: str, out: str, at: float = 0.3) -> list[str]:
     return [FFMPEG, "-y", "-v", "error", "-ss", f"{max(0.0, at):.3f}", "-i", src, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", out]
