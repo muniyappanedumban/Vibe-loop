@@ -131,7 +131,7 @@ export interface Billing { gstin?: string; stateCode?: string; spendLimitMonth?:
 export interface Lead { id: string; campaignId: string; creativeId: string; fields: Record<string, string>; at: number; stage?: string }   // stage: vibeloop5 23d605a16 (absent on older servers)
 
 export const CATEGORIES = ['retail', 'food', 'education', 'entertainment', 'tech', 'services', 'travel', 'beauty', 'fitness', 'local', 'other'] as const;
-export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form', 'audio', 'text', 'event', 'group_invite', 'banner_ad', 'job_ad'] as const;   // R90: the last three are OFF until VibeLoop turns them on
+export const FORMATS = ['image', 'video', 'carousel', 'blink', 'flick', 'click_to_chat', 'lead_form', 'audio', 'text', 'event', 'group_invite', 'banner_ad', 'job_ad', 'product_ad', 'service_ad', 'collection_ad'] as const;   // R90: the last three are OFF until VibeLoop turns them on
 /** Text-ad templates (server TEXT_STYLES). */
 export const TEXT_STYLES = ['classic', 'bold', 'spotlight', 'minimal', 'announcement', 'offer', 'hiring', 'event'] as const;
 export const CTAS = ['Learn more', 'Shop now', 'Sign up', 'Book now', 'Contact us', 'Message us', 'Download', 'Get offer', 'Apply now', 'Watch more', 'Join group', 'Order now', 'Install', 'See the job'] as const;

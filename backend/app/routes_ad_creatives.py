@@ -43,12 +43,12 @@ REVIEW = perm("adreview")   # India-only §14: campaign reviewers review, nothin
 CFG = perm("config")      # R169 §2.16 format limits
 DAY = 86_400_000
 LEAD_DAYS = 90
-FORMATS = ("image", "video", "carousel", "blink", "flick", "click_to_chat", "lead_form", "audio", "text", "event", "group_invite", "banner_ad", "job_ad")
+FORMATS = ("image", "video", "carousel", "blink", "flick", "click_to_chat", "lead_form", "audio", "text", "event", "group_invite", "banner_ad", "job_ad", "product_ad", "service_ad", "collection_ad")
 _HUSH = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")   # a quiet card only: image or click-to-chat, never video in Hush
 FORMAT_PLACEMENTS = {"image": ("feed", "explore") + _HUSH, "video": ("feed", "explore", "flicks"), "carousel": ("feed", "explore"), "blink": ("blinks",),
                      "flick": ("flicks",), "click_to_chat": ("feed", "explore") + _HUSH, "lead_form": ("feed", "explore"),
                      "audio": ("feed", "explore"), "text": ("feed", "explore"),
-                     "event": ("feed", "explore"), "group_invite": ("feed", "explore"), "banner_ad": ("feed", "explore"), "job_ad": ("feed", "explore")}
+                     "event": ("feed", "explore"), "group_invite": ("feed", "explore"), "banner_ad": ("feed", "explore"), "job_ad": ("feed", "explore"), "product_ad": ("feed", "explore"), "service_ad": ("feed", "explore"), "collection_ad": ("feed", "explore")}
 # Owner 28 Nov: audio ads (one sound ≤60 s + optional cover photo) and text ads in professional templates (no media).
 TEXT_STYLES = ("classic", "bold", "spotlight", "minimal", "announcement", "offer", "hiring", "event")
 CTAS = ("Learn more", "Shop now", "Sign up", "Book now", "Contact us", "Message us", "Download", "Get offer", "Apply now", "Watch more", "Join group", "Order now", "Install", "Call now", "See the job")
@@ -125,7 +125,7 @@ def media_url(mf: M.MediaFile) -> str:
     return f"/media/{mf.id}.{EXT.get(mf.mime) or ALL_EXT.get(mf.mime, 'bin')}"
 
 MEDIA_COUNT = {"image": (1, 1), "video": (1, 1), "carousel": (2, 10), "blink": (1, 1), "flick": (1, 1), "click_to_chat": (1, 1), "lead_form": (1, 1), "audio": (1, 2), "text": (0, 0),
-               "event": (1, 1), "group_invite": (1, 1), "banner_ad": (1, 1), "job_ad": (1, 1)}
+               "event": (1, 1), "group_invite": (1, 1), "banner_ad": (1, 1), "job_ad": (1, 1), "product_ad": (1, 1), "service_ad": (1, 1), "collection_ad": (1, 1)}
 SECONDS = {"video": 60, "flick": 60, "blink": 15, "audio": 60}      # the most the code allows; staff may only set less (R169 §2.16)
 TEXT_MAX = {"title": 80, "body": 500}
 LIMIT_KEYS = ("mediaMax", "maxSec", "titleMax", "bodyMax")
@@ -155,7 +155,7 @@ def validate(db: Session, owner_id: str, fmt: str, media: list[dict], b) -> None
         mf = db.get(M.MediaFile, m.get("mediaId") or "")
         if not mf or mf.owner_id != owner_id: raise HTTPException(400, "Use photos or videos you uploaded")
         if mf.scan_status == "blocked": raise HTTPException(400, "One of the files was blocked by the safety check")
-        if fmt in ("image", "lead_form", "event", "group_invite", "banner_ad", "job_ad") and mf.kind != "image": raise HTTPException(400, "This format needs a photo")
+        if fmt in ("image", "lead_form", "event", "group_invite", "banner_ad", "job_ad", "product_ad", "service_ad", "collection_ad") and mf.kind != "image": raise HTTPException(400, "This format needs a photo")
         d = mf.duration_sec
         if fmt in ("video", "flick") and mf.kind != "video": raise HTTPException(400, "This format needs a video")
         if fmt == "audio" and mf.kind not in ("audio", "image"): raise HTTPException(400, "Audio ads take one sound and an optional cover photo")
@@ -181,6 +181,9 @@ def validate(db: Session, owner_id: str, fmt: str, media: list[dict], b) -> None
     if fmt == "group_invite": invite_group(db, owner_id, b)
     if (b.cta == "See the job") != (fmt == "job_ad"): raise HTTPException(400, "Job ads use the 'See the job' button, and only they do")
     if fmt == "job_ad": ad_job(db, owner_id, b.jobId)
+    if fmt == "product_ad": shop_items(db, owner_id, [b.productId] if b.productId else [], 1, 1)
+    if fmt == "collection_ad": shop_items(db, owner_id, b.productIds or [], 2, 6)
+    if fmt == "service_ad": ad_service(db, owner_id, b.serviceId)
     if fmt == "banner_ad" and (len(b.title.strip()) < 2 or len(b.title) > 40 or len(b.body) > 90): raise HTTPException(400, "Banner ads: a line of 2–40 characters and at most 90 more")
     if fmt == "lead_form":
         lf = b.leadForm or {}
@@ -221,6 +224,45 @@ def ad_job(db: Session, owner_id: str, job_id: str | None):
     return j
 
 
+def _item_ok(p, owner_id: str) -> bool:
+    """A store item an ad may show: the business owner's own, on sale, not a demo, its rights declared (routes_store HGV2-23), digital only."""
+    return bool(p and p.creator_id == owner_id and p.active and not p.demo and p.kind == "digital" and p.rights_declared_at)
+
+
+def shop_items(db: Session, owner_id: str, ids: list, lo: int, hi: int) -> list:
+    """R169 formats: Sponsored product (one item) and Collection (2–6 items) show the business owner's own store items."""
+    ids = list(dict.fromkeys(str(x)[:40] for x in ids or []))
+    if not lo <= len(ids) <= hi: raise HTTPException(400, "Pick one of your store items" if hi == 1 else f"Pick {lo}–{hi} of your store items")
+    ps = [db.get(M.Product, i) for i in ids]
+    if not all(_item_ok(p, owner_id) for p in ps): raise HTTPException(400, "Pick items of your own store that are on sale")
+    return ps
+
+
+def ad_service(db: Session, owner_id: str, sid: str | None) -> dict:
+    """R169 format Sponsored service: one active service the business owner offers (routes_services, KV pro_services)."""
+    from .routes_services import _list, _verified_provider
+    o = db.get(M.User, owner_id)
+    s = next((x for x in _list(db, owner_id) if isinstance(x, dict) and x.get("id") == sid and x.get("active", True)), None)
+    if not s or not o or not _verified_provider(db, o): raise HTTPException(400, "Pick one of your active services (a verified provider's)")
+    return s
+
+
+def _shop_card(db: Session, cr) -> dict | None:
+    """The items while they still hold: every item still the owner's and on sale, else the ad stops."""
+    a = db.get(A.Advertiser, cr.advertiser_id); ids = (cr.lead_form or {}).get("productIds") or []
+    ps = [db.get(M.Product, i) for i in ids]
+    if not (a and ids and all(_item_ok(p, a.owner_id) for p in ps)): return None
+    return {"items": [{"id": p.id, "title": p.title, "price": p.price, "currency": p.currency, "preview": p.preview_url} for p in ps]}
+
+
+def _service_card(db: Session, cr) -> dict | None:
+    a = db.get(A.Advertiser, cr.advertiser_id)
+    if not a: return None
+    try: s = ad_service(db, a.owner_id, (cr.lead_form or {}).get("serviceId"))
+    except HTTPException: return None
+    return {"id": s.get("id"), "title": s.get("title"), "durationMin": s.get("durationMin"), "pricePaise": s.get("pricePaise"), "mode": s.get("mode")}
+
+
 def _job_card(db: Session, cr) -> dict | None:
     """The job while it still holds: open, deadline ahead, still this business's. A closed or expired job's ad stops."""
     from .models_hiring import Job
@@ -256,6 +298,8 @@ def _still_valid(db: Session, cr) -> bool:
     if cr.format == "event": return int((lf.get("event") or {}).get("startAt") or 0) > M.now_ms()
     if cr.format == "group_invite": return _group_card(db, cr) is not None
     if cr.format == "job_ad": return _job_card(db, cr) is not None
+    if cr.format in ("product_ad", "collection_ad"): return _shop_card(db, cr) is not None
+    if cr.format == "service_ad": return _service_card(db, cr) is not None
     return True
 
 
@@ -267,7 +311,7 @@ def cr_json(db: Session, cr: AdCreative, full: bool = True) -> dict:
     d = {"id": cr.id, "campaignId": cr.campaign_id, "format": cr.format, "title": cr.title, "body": cr.body, "cta": cr.cta, "url": cr.url, "media": items,
          "leadForm": {**{k: v for k, v in (cr.lead_form or {}).items() if k in ("fields", "privacyUrl", "thankYou")}, "keptDays": lead_days(db)} if cr.format == "lead_form" else None,
          "placements": list(FORMAT_PLACEMENTS[cr.format]), "style": (cr.lead_form or {}).get("style") if cr.format == "text" else None,
-         "event": (cr.lead_form or {}).get("event") if cr.format == "event" else None, "group": _group_card(db, cr) if cr.format == "group_invite" else None, "job": _job_card(db, cr) if cr.format == "job_ad" else None}
+         "event": (cr.lead_form or {}).get("event") if cr.format == "event" else None, "group": _group_card(db, cr) if cr.format == "group_invite" else None, "job": _job_card(db, cr) if cr.format == "job_ad" else None, "shop": _shop_card(db, cr) if cr.format in ("product_ad", "collection_ad") else None, "service": _service_card(db, cr) if cr.format == "service_ad" else None}
     if cr.cta == "Call now": d["phone"] = (cr.lead_form or {}).get("phone")
     if full: d.update({"status": cr.status, "safety": cr.safety, "reviewNote": cr.review_note, "reviewedBy": cr.reviewed_by, "at": cr.at})
     return d
@@ -283,7 +327,7 @@ def for_slot(db: Session, c: A.Campaign, place: str, u: M.User) -> AdCreative | 
     from .ads_auction import known_adult
     teen = not known_adult(u)   # or not known to be 18
     ok = [x for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id, AdCreative.status == "approved").order_by(AdCreative.at)).all()
-          if place in FORMAT_PLACEMENTS[x.format] and not (teen and (x.format in ("lead_form", "group_invite", "job_ad", "click_to_chat") or x.cta == "Call now")) and format_on(db, x.format) and _still_valid(db, x)]
+          if place in FORMAT_PLACEMENTS[x.format] and not (teen and (x.format in ("lead_form", "group_invite", "job_ad", "click_to_chat", "service_ad") or x.cta == "Call now")) and format_on(db, x.format) and _still_valid(db, x)]
     return ok[sum(map(ord, u.id)) % len(ok)] if ok else None
 
 def servable(db: Session, c: A.Campaign, place: str, u: M.User) -> bool:
@@ -302,6 +346,9 @@ class CreativeIn(BaseModel):
     event: dict | None = None      # event ads: {name, startAt (ms), place}
     groupId: str | None = Field(default=None, max_length=40)   # group-invite ads: a public group the business owner runs
     jobId: str | None = Field(default=None, max_length=40)     # job ads (gap L331): an open job of this business
+    productId: str | None = Field(default=None, max_length=40)   # Sponsored product (R169): one item of the owner's store
+    productIds: list[str] | None = Field(default=None, max_length=6)   # Collection (R169): 2–6 items of the owner's store
+    serviceId: str | None = Field(default=None, max_length=40)   # Sponsored service (R169): one of the owner's services
 
 def _own(db: Session, u: M.User, cid: str):
     from .routes_advertisers import owned_campaign
@@ -320,7 +367,7 @@ def _apply(db: Session, a: A.Advertiser, c: A.Campaign, cr: AdCreative, b: Creat
     if len(bad) == len(c.placements or []): raise HTTPException(400, f"A {b.format.replace('_', ' ')} ad runs in {', '.join(FORMAT_PLACEMENTS[b.format])} — add one of those placements to the campaign")
     cr.format, cr.title, cr.body, cr.cta, cr.url, cr.media = b.format, b.title.strip(), b.body.strip(), b.cta, b.url.strip(), media
     cr.lead_form = {k: v for k, v in (b.leadForm or {}).items() if k in ("fields", "privacyUrl", "thankYou")} if b.format == "lead_form" else ({"style": b.style or "classic"} if b.format == "text" else
-                    {"event": event_of(b)} if b.format == "event" else {"groupId": b.groupId} if b.format == "group_invite" else {"jobId": b.jobId} if b.format == "job_ad" else {})  # text ads keep their template here
+                    {"event": event_of(b)} if b.format == "event" else {"groupId": b.groupId} if b.format == "group_invite" else {"jobId": b.jobId} if b.format == "job_ad" else {"productIds": [b.productId]} if b.format == "product_ad" else {"productIds": list(dict.fromkeys(b.productIds or []))} if b.format == "collection_ad" else {"serviceId": b.serviceId} if b.format == "service_ad" else {})  # text ads keep their template here
     if b.cta == "Call now": cr.lead_form = {**cr.lead_form, "phone": call_phone(db, a)}
     cr.status, cr.review_note = "draft", ""
     cr.safety = {"flags": check(db, cr, c), "checkedAt": M.now_ms()}
