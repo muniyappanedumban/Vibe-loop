@@ -98,13 +98,18 @@ def _items(p: M.Post) -> list[dict]:
     if p.media: return [m for m in p.media if isinstance(m, dict)]
     return [{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []
 
-def ref_ok(db: Session, u: M.User, ref: str) -> bool:
-    """Quote-time check: the buyer can see the post, the author allows downloads and the media item exists."""
+def ref_ok(db: Session, u: M.User, ref: str, code: str | None = None) -> bool:
+    """Quote-time check: the buyer can see the post, the author allows downloads and the media item exists. A watermark-free unlock
+    also needs the author's mark to be on: with mark "none" the free download is already plain (wm_copy.py), so it would sell nothing."""
     from .routes_feed import can_see
     pid, _, item = ref.partition(":")
     p = db.get(M.Post, pid)
     if not p or p.hidden or p.author_id == u.id or not can_see(db, p, u): return False
     if not _kv(db, "mediadl", pid, {}).get("downloads"): return False
+    if code in (SKU["clean"], SKU["repost"]):
+        from .entitlements import watermark_for
+        a = db.get(M.User, p.author_id)
+        if not a or watermark_for(db, a, "brand")["mark"] == "none": return False
     return int(item or 0) < len(_items(p))
 
 def _item(db: Session, ref: str) -> dict | None:
@@ -127,7 +132,7 @@ def _file_ok(db: Session, url: str | None) -> bool:
 def deliverable(db: Session, u: M.User, ref: str, kind: str, media: str | None) -> bool:
     """Payment-time check: the very item that was quoted can still be handed over. Anything else is refunded."""
     m = _item(db, ref)
-    if not m or not media or media_id(m) != media or not ref_ok(db, u, ref): return False
+    if not m or not media or media_id(m) != media or not ref_ok(db, u, ref, SKU.get(kind)): return False
     need = [m.get("uhd")] if kind == "uhd" else [m.get("url"), m.get("wm")]   # clean / repost need the watermarked copy to exist
     return all(_file_ok(db, x) for x in need)
 

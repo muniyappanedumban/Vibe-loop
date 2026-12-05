@@ -582,7 +582,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
         if (i.section in REF_SECTIONS) != bool(ln.ref): raise HTTPException(400, f"{ln.code}: media reference {'required' if i.section in REF_SECTIONS else 'not allowed'}")
         if ln.ref:
             from . import media_rights as MR
-            if not MR.ref_ok(db, u, ln.ref): raise HTTPException(400, "That media can't be unlocked")
+            if not MR.ref_ok(db, u, ln.ref, i.code): raise HTTPException(400, "That media can't be unlocked")
         x = lines.setdefault(f"{i.code}|{ln.ref or ''}", {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 0, "refundable": i.refundable, **({"ref": ln.ref, "media": MR.ident(db, ln.ref)} if ln.ref else {})})
         x["qty"] = 1 if ln.ref else min(MAX_QTY, x["qty"] + ln.qty)  # one unlock per media item
     from .slabs import compute, SlabError
@@ -623,7 +623,7 @@ def confirm(qid: str, b: ConfirmIn, u: M.User = Depends(current_user), db: Sessi
     if q.book_version != ensure(db): raise HTTPException(409, "Prices changed since this quote — get a new one")
     from . import media_rights as MR
     for x in q.lines:
-        if x.get("ref") and (not MR.ref_ok(db, u, x["ref"]) or MR.ident(db, x["ref"]) != x.get("media")): raise HTTPException(409, "That media is no longer available — get a new quote")
+        if x.get("ref") and (not MR.ref_ok(db, u, x["ref"], x.get("code")) or MR.ident(db, x["ref"]) != x.get("media")): raise HTTPException(409, "That media is no longer available — get a new quote")
     if q.total < MIN_DIRECT: raise HTTPException(409, "Amounts under ₹10 are paid with service credits — buy a credit pack (from ₹10)")
     from .routes_money import create_order
     names = ", ".join(f"{x['name']}×{x['qty']}" for x in q.lines)[:180]

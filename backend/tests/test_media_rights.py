@@ -126,3 +126,20 @@ def test_watermark_free_stays_closed_when_anyone_is_left_out(client, monkeypatch
                 if keep is None: db.delete(db.get(M.KV, (ns, key)))
                 else: db.merge(M.KV(ns=ns, key=key, value=keep))
                 db.commit(); cache.clear()
+
+
+def test_watermark_free_refused_for_an_author_whose_mark_is_none(client, monkeypatch):
+    """vibeloop4 LOW: with the author's mark "none" the free download is already plain, so a watermark-free unlock would sell nothing."""
+    from sqlalchemy import select
+    from app import config_resolver as R
+    from app.cache import cache
+    pid = _post([{"url": "/media/q2.jpg"}])
+    db = SessionLocal()
+    try:
+        db.merge(M.KV(ns="mediadl", key=pid, value={"downloads": True})); db.commit()
+        u = db.scalar(select(M.User).where(M.User.email == "admin@vibeloop.app"))
+        assert MR.ref_ok(db, u, f"{pid}:0", MR.SKU["clean"]) and MR.ref_ok(db, u, f"{pid}:0", MR.SKU["uhd"])
+        monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(R.BASE["watermark"], "brand", False); cache.clear(); db.info.clear()
+        assert not MR.ref_ok(db, u, f"{pid}:0", MR.SKU["clean"]) and not MR.ref_ok(db, u, f"{pid}:0", MR.SKU["repost"])
+        assert MR.ref_ok(db, u, f"{pid}:0", MR.SKU["uhd"])          # a bigger file is still something new
+    finally: db.close(); cache.clear()
