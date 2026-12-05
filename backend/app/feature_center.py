@@ -33,7 +33,8 @@ QUIET = {"hiddenVault", "vaultTap", "duressPin", "chatLock", "emergency_info", "
 LAYOUT, PREF = "ext_layout", "access_pref"
 ESSENTIAL = {"passwordChange", "passkeys", "realtime", "push", "wellbeing", "access_v2", "extensions", "addons.hush.safeArrival", "addons.hush.emergencyCard",
              "staff_scopes", "adNumbersFloor", "duressPin", "vaultTap", "screenProtection", "chatPrivacyMode", "chatSafety", "sealedGroups", "sealedOnly", "followRequests", "emailOldAddress",
-             "emergency_info", "location_consent", "aiLabels", "ai_abuse", "ai_spam", "safetySignals", "safeCircle", "deviceBlock", "supportRules", "adworks.appeals", "reportDeepfake"}   # reportDeepfake: a report reason; once the admin opens it, no person rule may close it for someone (vibeloop9/vibeloop8, 6 Dec)
+             "emergency_info", "location_consent", "aiLabels", "ai_abuse", "ai_spam", "safetySignals", "safeCircle", "deviceBlock", "supportRules", "adworks.appeals", "reportDeepfake",   # reportDeepfake: a report reason; once the admin opens it, no person rule may take it away (tab vibeloop4)
+             "safetyNumbers", "sealedCache", "webKeyWrap"}      # E2EE protections of the person themselves: the admin switch turns them on or off for all, no person rule takes them from one
 ABOUT_PEOPLE = ("minAge", "audience", "regions", "notRegions", "cities", "notCities", "plans")
 
 
