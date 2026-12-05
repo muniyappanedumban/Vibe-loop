@@ -32,7 +32,8 @@ def test_plan_tiers_are_slots_staff_fill(client, admin, riya, monkeypatch):
     feats(monkeypatch, "businessPlans")
     t = client.get("/business/plan-tiers", headers=riya).json()["tiers"]
     assert [x["tier"] for x in t] == ["starter", "growth", "pro", "enterprise", "advertiser"] and all(x["plan"] is None for x in t)      # nothing until staff put a plan there
-    with SessionLocal() as db: pid = db.query(M.Plan).filter_by(active=True).first().id
+    with SessionLocal() as db:
+        p = M.Plan(id="plan_biz_pro_t", name="Business Pro", period="month", prices={"IN": 99900}, active=True); db.add(p); db.commit(); pid = p.id
     assert client.put(f"/admin/money/plans/{pid}/meta", headers=admin, json={"type": "individual", "tier": "pro"}).status_code == 422
     assert client.put(f"/admin/money/plans/{pid}/meta", headers=admin, json={"type": "business", "tier": "pro"}).status_code == 200
     assert next(x for x in client.get("/business/plan-tiers", headers=riya).json()["tiers"] if x["tier"] == "pro")["plan"]["id"] == pid
