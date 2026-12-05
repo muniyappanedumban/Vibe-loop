@@ -1362,6 +1362,7 @@ from . import ai_search; app.include_router(ai_search.router)  # R71 click-train
 from . import competitions; app.include_router(competitions.router)  # R78 competitions, badges, Gaming Passport (features.competitions/passport OFF)
 from . import ai_signup; app.include_router(ai_signup.router)  # R71 sign-up spam score → staff review (features.ai_signup OFF)
 from . import media_helpers; app.include_router(media_helpers.router)  # R71 area 12: cover candidates (features.mediaHelpers OFF)
+from . import green_screen; app.include_router(green_screen.router)  # green screen (features.greenScreen, OFF; owner 5 Dec)
 from . import video_ops; app.include_router(video_ops.router)  # R49 automatic edit suggestions (silence, scenes; OFF) + usage
 from . import post_insights; app.include_router(post_insights.router)  # R53 time-based reach per Drop, growth, audience quality (OFF)
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
