@@ -24,7 +24,11 @@ psql "$ADMIN_URL" -qc "CREATE DATABASE $DB" >/dev/null   # fails if it exists: t
 trap 'psql "$ADMIN_URL" -qc "DROP DATABASE IF EXISTS $DB" >/dev/null' EXIT
 [[ "$(psql "$BASE/$DB$OPT" -tAc "select current_database() || ':' || (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public')")" == "$DB:0" ]] \
   || { echo "the connection did not reach the new, empty database: nothing was restored"; exit 6; }
-pg_restore --no-owner --no-privileges --exit-on-error --dbname="$BASE/$DB$OPT" "$DUMP"
+# pg_restore writes the SQL and psql runs it, stopping at the first error (as --exit-on-error did). A dump from a newer pg_dump (17+) sets
+# transaction_timeout, which a 16 server doesn't know: for an older server that one line is left out and nothing else (PR #548, vibeloop1).
+SV=$(psql "$BASE/$DB$OPT" -tAc "show server_version_num"); [[ "$SV" =~ ^[0-9]+$ ]] || { echo "could not read the server version"; exit 6; }
+old_server() { if (( SV < 170000 )); then sed -e '/^SET transaction_timeout = /d'; else cat; fi; }
+pg_restore --no-owner --no-privileges --file=- "$DUMP" | old_server | psql "$BASE/$DB$OPT" -v ON_ERROR_STOP=1 -X -q >/dev/null
 q() { psql "$BASE/$DB$OPT" -tAc "$1"; }
 USERS=$(q "select count(*) from users"); VER=$(q "select version_num from alembic_version" || echo "?")
 [[ "$USERS" -gt 0 ]] || { echo "RESTORE EMPTY: users=0"; exit 4; }

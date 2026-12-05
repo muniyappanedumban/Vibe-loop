@@ -7,10 +7,12 @@ BASH = [b for b in ("/bin/bash", "/opt/homebrew/bin/bash", "/usr/bin/bash") if o
 PSQL = r'''#!/bin/bash
 echo "psql|$1|$3$2" >> "$LOG"
 case "$*" in
+ *ON_ERROR_STOP*) cat >/dev/null; [ -n "$SQL_FAILS" ] && exit 3; exit 0;;
  *"CREATE DATABASE"*) [ -n "$CREATE_FAILS" ] && exit 1; exit 0;;
  *current_database*) n="${1##*/}"; n="${n%%\?*}"; echo "${LANDS_IN:-$n}:${TABLES:-0}";;
  *"count(*) from users"*) echo "${USERS:-3}";;
  *alembic_version*) echo abc;;
+ *server_version_num*) echo "${SERVER_VERSION:-160004}";;
  *) echo 1;;
 esac'''
 
@@ -31,8 +33,9 @@ def dropped(log): return [x.split("IF EXISTS ")[1].split()[0].removesuffix("-qc"
 def test_a_real_server_still_works_and_only_the_new_database_is_dropped(bash, url):
     r, log = run(url, bash); assert r.returncode == 0 and "restore ok" in r.stdout, r.stdout + r.stderr
     c, d = created(log), dropped(log); assert len(c) == 1 and c == d and c[0].startswith("vibeloop_restore_test_") and len(c[0]) == 38
-    rest = [x for x in log if x.startswith("pg_restore")]; assert len(rest) == 1 and f"/{c[0]}" in rest[0] and rest[0].split("--dbname=")[1].startswith(url.rsplit("/", 1)[0])
-    assert ("?sslmode=require" in rest[0]) == ("sslmode" in url) and created(run(url, bash)[1]) != c
+    rest = [x for x in log if x.startswith("pg_restore")]; assert len(rest) == 1 and "--file=-" in rest[0]      # the SQL goes to psql, into the new database only
+    into = [x for x in log if "ON_ERROR_STOP=1" in x]; assert len(into) == 1 and into[0].split("|")[1] == url.rsplit("/", 1)[0] + "/" + c[0] + ("?sslmode=require" if "sslmode" in url else "")
+    assert created(run(url, bash)[1]) != c
 
 @pytest.mark.parametrize("url", ["", "x", "postgresql://u:p@h", "postgresql://u:p@h/", "postgresql://u:p@h/a/b", "postgresql://u:p@h/postgres?dbname=vibeloop", "postgresql://u:p@h/postgres?sslmode=require&dbname=x", "postgresql://u:p@h/postgres?host=x",
                                  "postgresql://u:p@h,h2/postgres", "postgresql://u:p@a@b/postgres", "postgresql://u:p@h/postgres?service=x", "postgresql://u:p@h/post gres", "postgresql://u:p@h/postgres\n", "host=h dbname=postgres", "postgresql://u:p@h/postgres?sslrootcert=/a/b"])
@@ -52,7 +55,7 @@ def test_if_the_name_exists_nothing_is_restored_or_dropped():
     r, log = run("postgresql://u:p@h:5432/postgres", CREATE_FAILS="1"); assert r.returncode != 0 and dropped(log) == [] and not [x for x in log if x.startswith("pg_restore")]
 
 def test_a_failed_restore_still_drops_only_its_own_and_fails():
-    for env in ({"RESTORE_FAILS": "1"}, {"USERS": "0"}):
+    for env in ({"RESTORE_FAILS": "1"}, {"SQL_FAILS": "1"}, {"USERS": "0"}):      # SQL_FAILS: a statement of the dump fails on the server
         r, log = run("postgresql://u:p@h:5432/postgres", **env); assert r.returncode != 0 and dropped(log) == created(log) and len(created(log)) == 1
 
 
