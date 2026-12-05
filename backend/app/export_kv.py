@@ -64,9 +64,11 @@ GIVEN = {
     "idea": (["=by"], some("title", "body", "app", "status", "note", "at")), "gifs": (["=owner"], some("url", "tags", "at")), "transfer": (["=owner"], lambda v: {**some("name", "at", "cancelled")(v), **each("files", "path", "size")(v)}),
 }
 # Not given, and why.
+BY_THEIR_POST = {"nammaVoice": some("lang", "durationSec")}     # L992: the Namma Voice language of their own audio Drops (key <post id>)
+
 LEFT = {
     "R72: a marker that a notice was sent; the seller's product colours (in the store listing already)": "phototold prodvar",
-    "codes, proofs and locks: giving them would weaken the account": "pwreset totpUsed email_change email_own late_proof recovered recovery_cooldown signup_from trust_subject short_id_reissue vibeid_link vibeid_link_of phone_key phone_ticket friendcode_of friendcode vibelink_of vibelink hushbiz_day e2eesign e2eevouch e2eeroot",
+    "codes, proofs and locks: giving them would weaken the account": "pwreset campus_code campus_email matchban matchreacted totpUsed email_change email_own late_proof recovered recovery_cooldown signup_from trust_subject short_id_reissue vibeid_link vibeid_link_of phone_key phone_ticket friendcode_of friendcode vibelink_of vibelink hushbiz_day e2eesign e2eevouch e2eeroot",
     "in the download already, from elsewhere": "guardian worth_post worth_review phone_also phone_also_of biz_handle",
     "what others wrote or shared, or work between two people": "hushbiz_ok groupHeld groupBoost notes_in planner_in col_shared cheer leadinv org_invite gmatchq gmatched sa_raise sa_told",
     "kept by the service to do its work (counters, timers, waiting pushes, job states)": "convMembers group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy wmcopy cutroom studiofx lifereel trust_views contact_find idea_vote",
@@ -90,6 +92,15 @@ def export(db: Session, uid: str) -> tuple[dict, list]:
         sp = db.begin_nested()
         try:
             rows = [r for p in places for r in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == ns, _where(p, uid)).order_by(M.KV.key).limit(MOST + 1)).all()]
+            got = [{"id": r.key, **give(r.value)} for r in rows[:MOST] if isinstance(r.value, dict)]; sp.commit()
+        except Exception as e: sp.rollback(); missing.append(ns); log.warning("export: %s missing (%s)", ns, type(e).__name__); continue
+        if len(rows) > MOST: missing.append(f"{ns}: first {MOST} only")
+        if got: out[ns] = got
+    for ns, give in BY_THEIR_POST.items():      # keyed by a post id: the person's own posts
+        sp = db.begin_nested()
+        try:
+            ids = select(M.Post.id).where(M.Post.author_id == uid)
+            rows = db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == ns, M.KV.key.in_(ids)).order_by(M.KV.key).limit(MOST + 1)).all()
             got = [{"id": r.key, **give(r.value)} for r in rows[:MOST] if isinstance(r.value, dict)]; sp.commit()
         except Exception as e: sp.rollback(); missing.append(ns); log.warning("export: %s missing (%s)", ns, type(e).__name__); continue
         if len(rows) > MOST: missing.append(f"{ns}: first {MOST} only")
