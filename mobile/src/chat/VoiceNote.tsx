@@ -13,8 +13,8 @@ import { useLimit } from '../lib/config';
 import { Ev } from '../lib/motionEvent';
 import { useCovered } from '../components/VaultGate';
 
-export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: number }) => void, onError: (m: string) => void) {
-  const rec = useAudioRecorder(RecordingPresets.HIGH_QUALITY); const [on, setOn] = useState(false); const maxSec = useLimit('voiceNoteMaxSec', 300);
+export function useVoiceRecorder(onDone: (file: { uri: string; durationSec: number }) => void, onError: (m: string) => void, maxOverride?: number) {
+  const rec = useAudioRecorder(RecordingPresets.HIGH_QUALITY); const [on, setOn] = useState(false); const noteMax = useLimit('voiceNoteMaxSec', 300); const maxSec = maxOverride ?? noteMax;   // L992 Namma Voice passes its own limit
   const covered = useCovered(); const now = useRef({ rec, covered, maxSec, onDone, onError }); now.current = { rec, covered, maxSec, onDone, onError };
   const held = useRef(false); const release = () => { if (held.current) { held.current = false; audio.endRecording(); } };
   useEffect(() => release, []);  // leaving the screen mid-recording gives the speaker back
