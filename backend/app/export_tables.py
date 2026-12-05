@@ -15,7 +15,7 @@ OWN = {t: cols.split() for t, cols in {
     "loop_post_comments": "id post_id user_id text at",
     "loop_session_people": "session_id user_id status swap note rating feedback attended at",
     "loop_session_items": "id session_id user_id done at",
-    "loop_alerts": "user_id module area at last_at",
+    "loop_alerts": "user_id module area at last_at last_at",      # last_at: when they were last told; theirs
     "search_names": "user_id word",
     "loop_quizzes": "id session_id host_id q options correct status at",
     "loop_quiz_answers": "quiz_id user_id choice at",
@@ -284,6 +284,8 @@ DROP = {t: cols.split() for t, cols in {
 TWO = {t: {side: cols.split() for side, cols in v.items()} for t, v in {
     "loop_posts": {"owner_id": "id module side type kind title about area price photo options status expires_at at", "chosen_id": "id module type kind title status at"},      # the one chosen sees the post they agreed to, not the owner's other choices
     "loop_battles": {"a_user": "a_post a_loop status ends_at at", "b_user": "b_post b_loop status ends_at at"},
+    "loop_posts": {"owner_id": "id module side type kind title about area price photo options status expires_at at",      # c2: also names who was chosen: two people now
+                   "chosen_id": "id module side type kind title area status at"},      # the one chosen sees what they were chosen for, not the owner's other fields
     "b10_compliment_cards": {"from_id": "template message"}, "b10_nods": {"from_id": "area_key"}, "b11_shoutouts": {"from_id": "note"}, "b11_swap_pairs": {},
     "b13_lang_requests": {"from_id": "message"}, "b14_group_roles": {"user_id": "conv_id label"}, "b15_appreciations": {"from_id": "conv_id week text"},
     "b15_wake_calls": {"from_id": "due_at note", "to_id": "due_at status on_time woke_at"}, "b16_workout_nudges": {"from_id": "conv_id"},
