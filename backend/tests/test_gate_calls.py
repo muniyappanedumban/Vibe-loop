@@ -64,13 +64,13 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     client.put("/admin/kv/kill/payouts", json={"on": True}, headers=admin); client.put("/admin/kv/kill/payouts", json={"on": False}, headers=admin)
     approvals_off()
     assert client.put("/admin/ads/policy", json={"usePriceBook": True}, headers=admin).status_code == 202   # ON always waits
-    for above, code in ((100_000, 200), (50_000, 200), (200_000, 202), (None, 202)): assert client.put("/admin/ad-review/settings", json={"secondApprovalAbove": above}, headers=admin).status_code == code   # looser always waits
+    for above, code in ((100_000, 200), (50_000, 200), (200_000, 200), (None, 200)): assert client.put("/admin/ad-review/settings", json={"secondApprovalAbove": above}, headers=admin).status_code == code   # looser: the owner alone, or two people (425179bfa took the next version's ad review: stop_off + gate); admin is the owner and approvals are off
     from app.db import SessionLocal as _S; from app import models as _M      # the two-approval limit back to off (6c61fbce9 called a helper it never added)
     with _S() as _db: _db.query(_M.KV).filter(_M.KV.ns == "adreview", _M.KV.key == "_settings").delete(); _db.commit()
     assert client.put("/admin/earn/settings", headers=admin, json={"tierMin": 2000}).status_code == 202   # membership price limits: always a second person (vibeloop8, 3 Dec)
     doctor = lambda v: {"professions": {"doctor": {"label": "Doctor", "enabled": True, "items": {"selfie": v}}}}; U("/admin/trust/rules", doctor("optional")); assert client.put("/admin/trust/rules", headers=admin, json=doctor("needed")).status_code == 202  # noqa: E731, E702   # asking more papers of a profession now always waits for a second person (trust.needed)
     assert client.put("/admin/trust/rules", headers=admin, json={"docFileKeepDays": 20}).status_code == 202   # R123 retention: always a second person (vibeloop8, CE 4 Dec)
-    U("/admin/ad-review/settings", {"secondApprovalAbove": 100}); assert client.put("/admin/ad-review/settings", json={"secondApprovalAbove": None}, headers=admin).status_code == 202   # fewer second looks at ads: always a second person
+    U("/admin/ad-review/settings", {"secondApprovalAbove": 100}); assert client.put("/admin/ad-review/settings", json={"secondApprovalAbove": None}, headers=admin).status_code == 200   # fewer second looks at ads: the owner alone, or two people (425179bfa, ad_review.py put_settings)
     ps = client.get("/admin/money/plans", headers=admin).json(); p0 = ps[0]
     client.put("/admin/money/plans", headers=admin, json=[{**{k: p[k] for k in ("id", "name", "perks", "period", "prices", "sort")}, "active": True,
                                                             "prices": {c: v + 100 for c, v in p["prices"].items()} if p is p0 else p["prices"]} for p in ps])
