@@ -129,3 +129,11 @@ def test_existing_post_is_not_rewritten_only_shown_differently(client, riya, sec
     _post({"rendered": True, "trimStart": 0, "trimEnd": 0, "captions": [A("cut words", 1, 4), T("typed", 2)]}, "/media/bbbb0000out.mp4")
     assert names(client.get("/posts/cr1", headers=riya).json()["edit"]["captions"]) == shown + ["typed"]
     assert len(_edit()["captions"]) == 2 and len(client.get("/posts/cr1/captions", headers=riya).json()["captions"]) == 2     # the author's editor still has both
+
+
+def test_render_shifts_a_hook_caption_until_and_drops_one_that_ended():
+    from app.render import shift_captions
+    hook = {"text": "Wait for it", "at": 0, "until": 3, "style": "pop"}
+    assert [(c["at"], c["until"]) for c in shift_captions({"captions": [hook], "trimStart": 2, "trimEnd": 10, "speed": 1})] == [(0, 1)]
+    assert [(c["at"], c["until"]) for c in shift_captions({"captions": [hook], "trimStart": 1, "trimEnd": 10, "speed": 2})] == [(0, 1)]
+    assert shift_captions({"captions": [hook], "trimStart": 4, "trimEnd": 10, "speed": 1}) == []
