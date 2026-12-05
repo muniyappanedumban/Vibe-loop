@@ -1,7 +1,7 @@
 """v2 chat module: conversations, messages, search, bridge, vibes (status), towns."""
 import hmac, json, re, secrets
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query, Header, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Header, Request, Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import Session
@@ -590,10 +590,11 @@ class MsgIn(BaseModel):
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     return send_into(db, get_conv(db, cid, u), b, u)
 
-def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = None, broadcast: bool = False, dry: bool = False, defer: bool = False):
+def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = None, broadcast: bool = False, dry: bool = False, defer: bool = False, checked: bool = False):
     """The one message-send path (all checks: privacy/blocks, trust, group tools, feature switches, attachment owner/size/type).
     `ref` lets callers such as Blink replies (routes_v6.reply_spark) attach context; it never overrides a contact/peek ref.
-    dry: every check, nothing stored (returns None). defer: stored but not committed nor published (returns the row): send_batch commits once."""
+    dry: every check, nothing stored (returns None). defer: stored but not committed nor published (returns the row): send_batch commits once.
+    checked: the trust and group checks already ran (send_batch's dry pass) and are skipped: they may commit, and must not mid-store."""
     from .user_app import setting as _setting
     _mx = int(_setting(db, "limits.messageTextMax", u) or 4000)   # R96: admins may lower it (4000 = the model's ceiling)
     if b.text and len(b.text) > _mx: raise HTTPException(422, f"A message is at most {_mx} characters")
@@ -607,9 +608,10 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     check_can_send(db, c, u, attachment=bool(b.attachment))
     from .routes_trust import check_message
     said = " ".join(x for x in (b.text, b.look.words() if b.look else "") if x)   # words drawn on a Zap follow the same rules
-    check_message(db, u, c, said, broadcast)      # broadcast: server-only, from biz_tools.cast
-    from . import group_tools  # CAT10K M029/M030: announcements-only, mute/restriction, slow mode, keyword filter
-    group_tools.check_send(db, c, u, said, bool(b.enc), attachment=bool(b.attachment))
+    if not checked:
+        check_message(db, u, c, said, broadcast)      # broadcast: server-only, from biz_tools.cast
+        from . import group_tools  # CAT10K M029/M030: announcements-only, mute/restriction, slow mode, keyword filter
+        group_tools.check_send(db, c, u, said, bool(b.enc), attachment=bool(b.attachment))
     now = M.now_ms(); kind = "viewonce" if b.viewOnce else ("poll" if b.poll else (b.kind if b.kind in ("voice", "snap") else ("file" if b.attachment else b.kind)))
     from .realtime import feature
     flag = {"voice": "voiceNotes", "snap": "snaps", "poll": "polls"}.get(kind)
@@ -669,7 +671,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
             extra_kw["expires_at"] = (b.sendAt or now) + DAY
             from .moments import moment_ref, snap_look
             extra_kw["ref"] = {**moment_ref(db, b.showSec, b.replay), **snap_look(db, u, b.look)}
-        else: grant_media(db, mf.id, c.id)
+        elif not dry: grant_media(db, mf.id, c.id)     # a dry pass grants nothing: a later check's commit would keep it
     elif kind == "contact":
         t = db.get(M.User, b.contactId or "")
         if not t or t.suspended or (t.profile or {}).get("hidden") or blocked_between(db, u.id, t.id): raise HTTPException(404, "Can't share that person")
@@ -711,7 +713,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
 
 class BatchIn(BaseModel): items: list[MsgIn] = Field(min_length=1, max_length=50)
 @router.post("/conv/{cid}/messages/batch")
-def send_batch(cid: str, b: BatchIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
+def send_batch(cid: str, b: BatchIn, req: Request, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     """L1203/L1204/L1208 (features.chatMultiSend, OFF): several files of any type in one go, each its own message, in order.
     All or nothing: every item goes through send_into's checks first (dry), and only then are they stored and committed together."""
     from .realtime import feature
@@ -723,6 +725,8 @@ def send_batch(cid: str, b: BatchIn, u: M.User = Depends(write_limit("message"))
     for x in b.items:
         if x.kind != "file" or not x.attachment or x.enc or x.sealed or x.encFiles or x.poll or x.viewOnce or x.sendAt is not None or x.urgent or x.contactId or x.thread or x.topic:
             raise HTTPException(400, "Each item is one file (with an optional caption)")
+    from .ratelimit import client_ip, enforce_write
+    for _ in b.items[1:]: enforce_write("message", u.id, client_ip(req), db, u)     # each item is a message: n against the single send's limit (write_limit charged one), 429 before anything is stored
     if len({x.attachment.url for x in b.items}) != len(b.items) or len({x.id for x in b.items if x.id}) != len([x for x in b.items if x.id]): raise HTTPException(400, "The same file twice")
     try:
         for x in b.items: send_into(db, c, x, u, dry=True)
@@ -731,7 +735,7 @@ def send_batch(cid: str, b: BatchIn, u: M.User = Depends(write_limit("message"))
     try:
         for x in b.items:
             if x.id and (ex := db.get(M.ChatMsg, x.id)): rows.append((ex, False)); continue      # an outbox re-send: already there
-            rows.append((send_into(db, c, x, u, defer=True), True))
+            rows.append((send_into(db, c, x, u, defer=True, checked=True), True))     # checks (and group flood counts) ran once per item in the dry pass
         db.commit()
     except Exception:
         db.rollback(); raise

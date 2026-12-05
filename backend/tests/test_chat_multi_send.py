@@ -71,3 +71,23 @@ def test_a_forbidden_file_in_the_middle_stores_nothing(client, riya, on):
 def test_only_files(client, riya, on):
     r = client.post(f"/conv/{C}/messages/batch", headers=riya, json={"items": [{"kind": "text", "text": "hi"}]})
     assert r.status_code == 400, r.text
+
+
+def test_second_item_failing_stores_and_grants_nothing(client, riya, on):
+    good = files(rows=[("msg1", "image/jpeg", "image", "jpg"), ("msg3", "application/pdf", "file", "pdf")])
+    bad = files(THEM, [("msbad2", "application/pdf", "file", "pdf")])
+    before = len(mine())
+    r = client.post(f"/conv/{C}/messages/batch", headers=riya, json={"items": items([good[0], bad[0], good[1]])})
+    assert r.status_code == 400, r.text
+    assert len(mine()) == before
+    with SessionLocal() as db: assert db.scalar(select(M.MediaGrant).where(M.MediaGrant.media_id.in_(["msg1", "msg3", "msbad2"]))) is None
+
+
+def test_batch_counts_each_item_against_the_message_limit(client, riya, on, monkeypatch):
+    from app import ratelimit
+    monkeypatch.setitem(ratelimit.WRITE_LIMITS, "message", (4, 600, 60))
+    monkeypatch.setattr(ratelimit, "admin_limits", lambda *a, **k: None)
+    urls = files(); before = len(mine())
+    r = client.post(f"/conv/{C}/messages/batch", headers=riya, json={"items": items(urls)})     # 5 items > 4
+    assert r.status_code == 429, r.text
+    assert len(mine()) == before
