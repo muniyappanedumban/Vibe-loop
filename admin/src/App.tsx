@@ -1940,7 +1940,7 @@ function DashConfig() {
 
 /* ===================== Money & growth (v3) ===================== */
 type MoneySettings = { money: boolean; subscriptions: boolean; store: boolean; tips: boolean; ads: boolean; platformFees: boolean; feePercent: number; minPayout: number; currency: string };
-type PlanRow = { features?: string[]; id?: string; name: string; perks: string[]; period: 'month' | 'year'; prices: Record<string, number>; active: boolean; demo?: boolean; sort: number };
+type PlanRow = { features?: string[]; id?: string; name: string; perks: string[]; period: 'month' | 'quarter' | 'year'; prices: Record<string, number>; active: boolean; demo?: boolean; sort: number };
 type CountryPricing = Record<string, { currency: string; symbol: string }>;
 type AdRow = { id?: string; title: string; body: string; cta: string; url: string; sponsor: string; places: string[]; active: boolean; demo?: boolean; impressions?: number };
 type AdSlabs = Record<string, { enabled: boolean; places: string[]; frequency: number }>;
@@ -2036,7 +2036,7 @@ function PlansPage() {
       <PendingPlans onChanged={() => { pl.reload(); }} />
       {d.map((p, i) => <div key={p.id ?? i} className="card fsec">
         <div className="row"><input aria-label="Plan name" value={p.name} onChange={e => set(i, { name: e.target.value })} />{p.demo && <Demo />}
-          <select aria-label="Period" value={p.period} onChange={e => set(i, { period: e.target.value as 'month' | 'year' })}><option value="month">per month</option><option value="year">per year</option></select>
+          <select aria-label="Period" value={p.period} onChange={e => set(i, { period: e.target.value as PlanRow['period'] })}><option value="month">per month</option><option value="quarter">per quarter</option><option value="year">per year</option></select>
           <Toggle label="Active" on={p.active} onClick={() => set(i, { active: !p.active })} /><span className="muted small">{p.active ? 'active' : 'inactive'}</span>
           <button className="iconbtn sm" aria-label="Remove plan" onClick={() => setD(d.filter((_, j) => j !== i))}><Icon name="x" size={13} /></button></div>
         {p.id ? <PlanForBusiness p={p} set={f => set(i, { features: f })} /> : null}
