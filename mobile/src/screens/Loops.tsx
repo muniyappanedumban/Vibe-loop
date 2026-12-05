@@ -65,10 +65,13 @@ export function LoopsScreen({ navigation }: any) {
   );
 }
 
-const TEMPLATES = ['Comedy short', 'Educational', 'Series episode', 'Lifestyle', 'Podcast clip', 'Festival special', 'Cinema', 'Flicks'];
+import { loopTemplates } from '../lib/loopSeasonal';
 export function NewLoop({ navigation, route }: any) {
   const create = useStore(s => s.createLoop);
   const [title, setTitle] = useState('');
+  const seasonOn = useConfig(s => (s.cfg.features as any)?.loopSeasonal === true); const fest = useConfig(s => (s.cfg as any).themeCampaign?.name as string | undefined);
+  const festEnd = useConfig(s => (s.cfg as any).themeCampaign?.endAt as number | undefined);
+  const TEMPLATES = React.useMemo(() => loopTemplates({ loopSeasonal: seasonOn }, fest ? { name: fest, endAt: festEnd } : null), [seasonOn, fest, festEnd]);   // L1610: a festival template while the admin's festival theme is live
   const [tpl, setTpl] = useState(() => (TEMPLATES.includes(route?.params?.template) ? route.params.template : TEMPLATES[0]));  // PRD-084: Create → Style presets
   const [size, setSize] = useState(20);
   const [min, setMin] = useState(70);
