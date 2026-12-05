@@ -195,6 +195,7 @@ KEPT = {
         "GET /jobs/{jid}/applications",
     ],
     "_emerging asks gone_for about everyone who could be picked": ["GET /fame"],
+    "the chat with oneself (selfChat): conv_json of a chat whose only member is the person asking": ["POST /conv/self"],
     "why_not_join asks gone_for about the Loop's owner": ["GET /me/loop-offers"],
     "status_visible asks gone_for about a stranger; friends keep the Mood, as the chat does": ["GET /status/{sid}/mood", "POST /status/{sid}/view"],
     '_check asks gone_for': [
