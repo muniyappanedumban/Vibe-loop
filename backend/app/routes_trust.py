@@ -489,7 +489,7 @@ def admin_appeals(status: str = "open", a: M.User = Depends(STAFF), db: Session 
 class DecideIn(BaseModel): decision: str = Field(pattern=r"^(uphold|reverse)$"); note: str = Field(default="", max_length=500)
 @router.post("/admin/appeals/{aid}/decide")
 def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    ap = db.get(M.Appeal, aid)
+    ap = db.get(M.Appeal, aid, with_for_update=True, populate_existing=True)      # two staff at once: the second sees it decided, nothing is done twice
     if not ap: raise HTTPException(404, "No such appeal")
     if ap.status != "open": raise HTTPException(409, "Already decided")
     from .report_desk import give_back, other_person; other_person(db, a, ap)
