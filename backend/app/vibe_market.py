@@ -99,6 +99,9 @@ def market(kind: Literal["session", "service", "item"] | None = None, q: str = Q
            limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     rows = [*(_sessions(db, u) if kind in (None, "session") else []), *(_services(db, u) if kind in (None, "service") else []), *(_items(db, u, q.strip()) if kind in (None, "item") else [])]
+    from .leaving import Leaving
+    away = Leaving(db, but=u.id).load({x["by"]["id"] for x in rows})      # the leaving rule, asked here where sellers are named (also in _people, per source)
+    rows = [x for x in rows if x["by"]["id"] not in away]
     words = q.strip().lower()
     rows = [x for x in rows if x["by"]["id"] != u.id and x["price"] >= minPrice and (maxPrice is None or x["price"] <= maxPrice) and (not words or words in x["title"].lower() or words in (x["by"]["name"] or "").lower())]
     rows.sort(key=lambda x: (x.get("at") or 9e15, x["price"]))      # what has a time comes first, soonest first
