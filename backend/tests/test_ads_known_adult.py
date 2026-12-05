@@ -138,7 +138,17 @@ def selling_and_leads_need_a_known_adult(S):
 def _code(f):
     try: f(); return None
     except HTTPException as e: return e.status_code
+from contextlib import contextmanager
+@contextmanager
+def _measuring():
+    """Conversion tracking has its own switch now (adworks.measure, OFF): these rules are about what it tells, so it is on here."""
+    from app import routes_ad_measure as ME
+    keep, ME.measures = ME.measures, lambda db, a: True
+    try: yield
+    finally: ME.measures = keep
 def the_persons_rows_are_found(S):
+    with _measuring(): return _the_persons_rows_are_found(S)
+def _the_persons_rows_are_found(S):
     """Rows from before this change name the person in the event id: exported, and taken out by an erasure. Ids are compared whole."""
     from sqlalchemy import select
     from app import models_ads as AD, routes_ad_measure as ME
@@ -189,6 +199,8 @@ def a_click_id_says_nothing(S):
         far = ME.landing("c_ak_adv", db.get(M.User, who), db)["url"]; assert who not in far and hidden(far.split("vlclid=")[1]); db.rollback()
         url = ME.landing("c_ak_adv", db.get(M.User, "u5"), db)["url"]; x = url.split("vlclid=")[1]; assert x.startswith("v2.") and ME.match_user(db, "ak_adv", {"vlclid": x})[0].id == "u5" and ME.match_user(db, "ak_two", {"vlclid": x}) == (None, None)
 def a_list_of_people_teaches_nothing(S):
+    with _measuring(): return _a_list_of_people_teaches_nothing(S)
+def _a_list_of_people_teaches_nothing(S):
     """An advertiser controls every event: answers and reports, called for real, say at most whether 50 people were passed in a month that is over."""
     import hashlib, json, inspect
     from app import routes_ad_measure as ME, models_ads as AD
