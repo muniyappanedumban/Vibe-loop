@@ -28,5 +28,6 @@ test('Saved and Liked: my own profile only, the account face only, the switch on
   assert.ok(ROWS['glow.r171_profile_face_switch']);
 });
 test('Use as template hands the whole preset to the composer', () => {
+  assert.match(at('components/FlickMore.tsx'), /useSoundPick\.getState\(\)\.set\(\{ id: x\.id/);   // the sound still applies until Studio reads preset
   assert.match(at('components/FlickMore.tsx'), /navigation\.navigate\('NewPost', \{ mode: 'post', camera: true, preset: r \}\)/);
 });

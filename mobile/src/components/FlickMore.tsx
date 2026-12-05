@@ -12,6 +12,7 @@ import { sendReport, type ReportState } from '../lib/report';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from './Icon';
 import { sheetRows } from '../lib/flickSheet';
+import { useSoundPick } from '../store/useSoundPick';
 
 /** The speed picked in the sheet, for every Flick until changed (FlickParts reads it while the switch is on). */
 export const useFlickRate = create<{ rate: number; set: (r: number) => void }>(set => ({ rate: 1, set: r => set({ rate: r }) }));
@@ -37,7 +38,10 @@ export function FlickMore({ post: p, navigation, onHidden }: P) {
       .then(() => setMsg($t("app.components.FlickMore.more_like_this", "You will see more like this."))).catch(fail),
     not: () => call('POST', `/posts/${p.id}/not-interested`, { reason: 'post' }).then(() => { close(); onHidden(p.id); }).catch(fail),
     remix: () => { close(); navigation.navigate('Duet', { id: p.id }); },
-    template: () => call<any>('GET', `/posts/${p.id}/template`).then(r => { close(); navigation.navigate('NewPost', { mode: 'post', camera: true, preset: r }); }).catch(fail),
+    template: () => call<any>('GET', `/posts/${p.id}/template`).then(async r => {
+      // Sound picker line: goes once bg vibeloop7's Studio reads `preset` (until then the composer only knows the picked sound).
+      if (r?.sound?.id) { const d = await call<any>('GET', `/sounds/${encodeURIComponent(r.sound.id)}`).catch(() => null); const x = d?.sound; if (x?.id) useSoundPick.getState().set({ id: x.id, title: x.title, artist: x.artist, url: x.url, durationSec: x.durationSec }); }
+      close(); navigation.navigate('NewPost', { mode: 'post', camera: true, preset: r }); }).catch(fail),
     speed: () => setView('speed'),
     report: () => setView('report'),
   };
