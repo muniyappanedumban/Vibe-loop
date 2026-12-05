@@ -90,11 +90,38 @@ def _loops(db, u, q, limit):
     from .routes_search2 import loops
     return [(l.id, l.title, l.template, [l.title], {}) for l in loops(db, u, q, limit)]
 
-FINDERS = {"people": _people, "posts": _posts, "tags": _tags, "hoods": _hoods, "loops": _loops}
+def _like(q: str) -> str: return "%" + re.sub(r"([\\%_])", r"\\\1", q) + "%"
+
+def _jobs(db, u, q, limit):
+    """Gap L362: open jobs in Glow (hiring_jobs: open, deadline ahead, for Glow or both)."""
+    from sqlalchemy import select, or_
+    from .models_hiring import Job
+    rows = db.scalars(select(Job).where(Job.status == "open", Job.deadline_at > M.now_ms(), Job.platform.in_(("glow", "both")),
+                                        or_(Job.title.ilike(_like(q), escape="\\"), Job.category.ilike(_like(q), escape="\\"), Job.location.ilike(_like(q), escape="\\")))
+                      .order_by(Job.at.desc()).limit(limit * 2)).all()
+    return [(j.id, j.title, " · ".join(x for x in (j.location, j.work_mode) if x), [j.title, j.category, j.location], {"at": j.at}) for j in rows]
+
+def _businesses(db, u, q, limit):
+    """Gap L362: businesses with a live public page (business_page.py, KV biz_prof live), by name or @ID; never one that blocked you or you blocked."""
+    from sqlalchemy import select
+    from . import models_ads as A
+    from .v2common import blocked_with
+    rows = db.execute(select(A.Advertiser.id, A.Advertiser.business_name, A.Advertiser.owner_id, M.KV.value).join(M.KV, (M.KV.ns == "biz_prof") & (M.KV.key == A.Advertiser.id))
+                      .where(A.Advertiser.status.in_(("pending", "verified")), A.Advertiser.business_name.ilike(_like(q), escape="\\")).limit(limit * 2)).all()
+    rows = [r for r in rows if isinstance(r[3], dict) and r[3].get("live")]
+    out = blocked_with(db, u.id, {r[2] for r in rows})
+    return [(i, name, "@" + str(v.get("handle")) if v.get("handle") else "", [name, str(v.get("handle") or "")], {}) for i, name, o, v in rows if o not in out]
+
+FINDERS = {"people": _people, "posts": _posts, "tags": _tags, "hoods": _hoods, "loops": _loops, "jobs": _jobs, "businesses": _businesses}
 MODULE_TYPES = {"glow": ("people", "posts", "tags", "loops"), "hush": ("people", "hoods")}
+MORE = ("jobs", "businesses")      # gap L362, Glow only, while features.searchMoreTypes is on (OFF)
+
+def module_types(db: Session, u: M.User, module: str) -> tuple:
+    from .realtime import feature
+    return MODULE_TYPES[module] + (MORE if module == "glow" and feature(db, u, "searchMoreTypes") is True else ())
 
 
-FILTERS = {"people": ("verified", "following", "state"), "posts": ("following", "since", "kind", "category", "sort"), "tags": (), "hoods": (), "loops": ()}
+FILTERS = {"people": ("verified", "following", "state"), "posts": ("following", "since", "kind", "category", "sort"), "tags": (), "hoods": (), "loops": (), "jobs": (), "businesses": ()}
 
 def applicable(type: str, module: str) -> list[str]:
     """Only filters that make sense for the chosen tab (spec §8)."""
@@ -124,7 +151,7 @@ def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int, flt:
     no = [w for w in restricted(db, module) + (sensitive_terms(db) if active(db, u) else []) if w]      # what can't be typed isn't reached through another word either
     syn = [x for x in expand(db, nq, module) if not any(w in n3(x) for w in no)]
     syn += [x for x in more(db, u, nq, no) if x not in syn]      # its Latin spelling (OFF)
-    types = [t for t in MODULE_TYPES[module] if type in ("all", t)]
+    types = [t for t in module_types(db, u, module) if type in ("all", t)]
     from .routes_search2 import norm
     raw = norm(q); best: dict = {}      # raw: with the joiners that Malayalam and Marathi names are stored with
     for t in types:
@@ -159,7 +186,7 @@ def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int, flt:
             "filters": {"applicable": applicable(type, module), "applied": flt}}
 
 @router.get("/search/v3")
-def search_v3(req: Request, q: str = Query(..., min_length=1, max_length=60), type: Literal["all", "people", "posts", "tags", "hoods", "loops"] = "all",
+def search_v3(req: Request, q: str = Query(..., min_length=1, max_length=60), type: Literal["all", "people", "posts", "tags", "hoods", "loops", "jobs", "businesses"] = "all",
               module: Literal["glow", "hush"] = "glow", limit: int = Query(10, ge=1, le=40), save: bool = False, private: bool = False,
               verified: bool = False, following: bool = False, state: str | None = Query(None, pattern=r"^[A-Za-z]{2,4}$"),
               since: int | None = Query(None, ge=1, le=3650), kind: str | None = Query(None, pattern=r"^(thought|photo|carousel|motion|audio)$"),

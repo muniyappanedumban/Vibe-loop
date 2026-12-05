@@ -45,6 +45,9 @@ from contextlib import asynccontextmanager
 def _leads_loop():
     from .lead_billing import leads_loop; return leads_loop  # #347: lead-form retention purge (hourly)
 
+def _adlinks_loop():
+    from .ad_link_recheck import recheck_loop; return recheck_loop  # gap L1525: approved ad links checked again (hourly, adworks.linkRecheck OFF)
+
 def start_loops(stop):
     """Background loops (ENT-05). Each runs once across all processes (jobs.start takes a per-loop leader lock)."""
     from . import jobs
@@ -67,7 +70,7 @@ def start_loops(stop):
     jobs.start("storage", storage_loop, stop, leader=False)  # per host: one sweeper per media volume (file lock); idle in local mode
     for name, fn in (("purge", purge_loop), ("safe_raise", sa_raise_loop), ("safe_tell", sa_tell_loop), ("schedule", schedule_loop), ("risk", risk_loop),
                      ("subs", subs_loop), ("recon", recon_loop), ("alerts", alert_loop),
-                     ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop()), ("deadletter", deadletter_loop),
+                     ("retention", retention_loop), ("softlaunch", softlaunch_loop), ("leadforms", _leads_loop()), ("adlinks", _adlinks_loop()), ("deadletter", deadletter_loop),
                      ("hiring", hiring_loop)):
         jobs.start(name, fn, stop)
     from .follow_alerts import loop as followalerts_loop; jobs.start("followalerts", followalerts_loop, stop)  # R72: drop alerts and followed pages, each told once (OFF until the admin)
@@ -1214,6 +1217,7 @@ from . import loop_release; app.include_router(loop_release.router)  # PRD relea
 from . import disputes; app.include_router(disputes.router)  # chargebacks: dispute → payout hold → won / lost (ledger reversal)
 from . import user_themes; app.include_router(user_themes.router)  # APPEAR-3: personal colour studio (WCAG AA) + shareable themes
 from . import ad_location; app.include_router(ad_location.router)  # R144 location for ads, opt-in (OFF)
+from . import media_ready; app.include_router(media_ready.router)  # gap L1544: uploads refused while they can't be processed (features.uploadHealthGate OFF)
 from . import short_id as _sid, emergency; app.include_router(_sid.router); app.include_router(emergency.router)  # R138 short ID + emergency info (OFF)
 from . import access, wallet; app.include_router(access.router); app.include_router(wallet.router)  # R136 access resolver + wallet credits (OFF)
 from . import marketing_plans; app.include_router(marketing_plans.router)  # R136 item 5 (OFF)

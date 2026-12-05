@@ -167,6 +167,8 @@ for _k in ("trust", "trustVault", "realmark", "trustcheck", "sealsGlow", "sealsH
 BASE["features"].update({"quietDays": False, "pushBundles": False})  # audit E/039 quiet hours per night, E/036 Glow pushes in bundles
 BASE["features"].setdefault("meetingPages", False)  # setting up meetings and interviews in the app, and a page per meeting
 BASE["features"].setdefault("mojiFavs", False)  # E/079 favourite BubbleMojis, kept on the phone
+BASE["features"].setdefault("uploadHealthGate", False)  # gap L1544: a video upload is refused while ffmpeg/ffprobe are missing (media_ready.py)
+BASE["features"].setdefault("searchMoreTypes", False)  # gap L362: open jobs and businesses with a live page in Glow search (search_v3.MORE)
 BASE["features"].setdefault("emojiKeyboard", False)  # owner 4 Dec: our drawn emojis typed into chat, comments and posts (older apps show the normal emoji)
 BASE.setdefault("emojiKeyboard", {"packs": ["vibe", "bubble"]})  # which packs the keyboard shows: vibe = VibeMoji, bubble = BubbleMoji; none = both
 BASE["features"].setdefault("landingHelpAsk", False)  # owner 4 Dec: help box on the landing site, answers only from our help articles (own model)
@@ -199,7 +201,7 @@ BASE["features"]["piiEncrypted"] = False  # R113 lookups by the email/phone blin
 BASE["features"]["staff_scopes"] = False  # R136 item 6: per-staff read-only/draft-only/approve/money/export/campaigns/end date (staff_security.enforce_scope)
 # R132 + R114 Ads Manager web (Glow side only; the web reads features[k] === true): all OFF until the owner turns them on
 BASE["features"].update({"adworks.appeals": False, "adworks.audienceReport": False, "adworks.abTests": False, "adworks.teamRoles": False, "adworks.testEvents": False})     # last of the owner's 18 advertiser portal screens (web/src/portal.tsx)
-for _k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks", "adworks.autosave", "adworks.measure", "adworks.adLibrary"):
+for _k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks", "adworks.autosave", "adworks.measure", "adworks.adLibrary", "adworks.adLibraryPublic", "adworks.linkRecheck"):
     BASE["features"].setdefault(_k, False)
 BASE["features"].update(dict.fromkeys(("groupInvites", "collabRequests", "discover", "recall", "postArchive"), True))  # owner 30 Nov: a switch for every section; ON = as today (SECTIONS_WITHOUT_SWITCH_vibeloop2)
 BASE["features"].update({k: True for k in ("createHub", "feedPrefs", "library", "loops", "studioFx", "addonsHub", "catalog", "earn", "insights", "keepers",

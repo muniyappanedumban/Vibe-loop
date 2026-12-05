@@ -2190,6 +2190,30 @@
   "category": "core",
   "place": "Website"
  },
+ "adworks.adLibraryPublic": {
+  "name": "Public Ad Library",
+  "purpose": "Ads shown in the last 90 days, for anyone",
+  "category": "social",
+  "place": "Website"
+ },
+ "adworks.linkRecheck": {
+  "name": "Ad link re-check",
+  "purpose": "Approved ad links checked again every hour",
+  "category": "core",
+  "place": "Ads Manager"
+ },
+ "uploadHealthGate": {
+  "name": "Upload health check",
+  "purpose": "Refuse videos the server cannot process now",
+  "category": "core",
+  "place": "Uploads"
+ },
+ "searchMoreTypes": {
+  "name": "Jobs and businesses in search",
+  "purpose": "Open jobs and business pages in Glow search",
+  "category": "social",
+  "place": "Search"
+ },
  "mojiFavs": {
   "name": "Favourite BubbleMojis",
   "purpose": "Kept on the phone",
