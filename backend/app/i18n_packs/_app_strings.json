@@ -6093,7 +6093,6 @@
  "app.components.OwnScores.vibe_comments": "comments",
  "app.components.OwnScores.vibe_only_you": "only you see this",
  "app.components.BlinkStickers.find_our_sound": "Find one of our own sounds",
- "app.screens.Marketplace.you_haven_t_applied_for_anything": "You haven’t applied for anything.",
  "app.chat.screens.Parity.tap_to_focus": "Tap to focus",
  "app.chat.screens.Parity.grid": "Grid lines",
  "app.screens.Connect.remove_recent": "Remove {q} from recent searches",
@@ -6398,5 +6397,12 @@
  "app.components.TimelineSync.why_balanced": "suits this clip",
  "app.components.TimelineSync.looks_pick": "Tap one to use it on this video. Pick another any time.",
  "app.components.TimelineSync.suggest_look": "Suggest a look",
- "app.components.TimelineSync.look_set": "Look changed. Suggest again to pick another."
+ "app.components.TimelineSync.look_set": "Look changed. Suggest again to pick another.",
+ "app.components.DubPanel.did_not_work": "That didn't work. Try again.",
+ "app.components.DubPanel.dub": "Dub into another language",
+ "app.components.DubPanel.none_here": "Dubbing isn't available on this server yet.",
+ "app.components.DubPanel.making": "Making the dubbed sound. You can leave this screen.",
+ "app.components.DubPanel.dubbed_in": "Dubbed in",
+ "app.components.DubPanel.by_machine": "Made by a machine. Check every line before you use it.",
+ "app.components.TimelineSync.captions_not_burned": "Some captions are only in the subtitle file"
 }

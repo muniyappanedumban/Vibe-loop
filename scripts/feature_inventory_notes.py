@@ -415,6 +415,14 @@ slashCommands|Slash commands|Type / for a quick action
 quickPolish|Quick Polish|Corrects grammar on the phone
 phrasebook|Phrasebook|Ready phrases
 hinglishTyping|Hinglish typing|Suggestions for Hindi in Latin letters
+autoEditOneTap|Edit for me|One tap gives a posted video a plan of cuts and scene splits, with the splits moved onto the beat; nothing changes until the person keeps it
+autoLook|Look suggestions|Suggests one or two of the app's own looks that suit a posted video's light and colour, and lets the author use one
+indicTyping|Typing help in seven scripts|Suggestions for Bengali, Gujarati, Gurmukhi, Odia, Telugu, Kannada or Malayalam typed in Latin letters, made on the phone
+dualFrame|Dual Frame|Two chosen photos posted as one picture, side by side or one above the other
+gameMatch|Find a player|Find someone to play a chat game with, and start a game from a chat
+tanglishTyping|Tanglish typing|Suggestions for Tamil typed in Latin letters, made on the phone
+typingThemes|Typing area themes|Colours and backgrounds for the box where people type a message
+autoDub|Dubbing|A posted video's speech in another Indian language, made by the app's own models, for the author to check before using it
 watchParty|Watch together|Watch a Flick at the same time
 chatGames|Games|Master switch for the games in chats
 gameRewards|Game rewards|Master switch for rewards

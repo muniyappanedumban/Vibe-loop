@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Btn, Chip } from './UI';
 import { LENSES } from './Lens';
+import { DubPanel } from './DubPanel';
 import { T, S } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
@@ -18,7 +19,8 @@ const busyState = (r?: string | null) => r === 'queued' || r === 'running';
 
 export function TimelineSync({ id, h, setH, ask, onOpen }: { id: string; h: Hist; setH: (h: Hist) => void; ask: Ask | null; onOpen: () => void }) {
   const path = `/posts/${encodeURIComponent(id)}`; const suggestOn = useConfig(x => (x.cfg.features as any).autoEdits === true); const oneTapOn = useConfig(x => (x.cfg.features as any).autoEditOneTap === true);   // R125 (OFF)
-  const lookOn = useConfig(x => (x.cfg.features as any).autoLook === true); const [looks, setLooks] = useState<Look[] | null>(null);   // R125 look suggestions (OFF)
+  const lookOn = useConfig(x => (x.cfg.features as any).autoLook === true); const dubOn = useConfig(x => (x.cfg.features as any).autoDub === true);   // R49/R125 dubbing (OFF)
+  const [looks, setLooks] = useState<Look[] | null>(null);   // R125 look suggestions (OFF)
   const [srv, setSrv] = useState<Srv | null>(null); const [saved, setSaved] = useState<Hist['now'] | null>(null); const [busy, setBusy] = useState(false); const [finding, setFinding] = useState(false); const [msg, setMsg] = useState('');
   const [newer, setNewer] = useState(false); const alive = useRef(true); const latest = useRef(h); latest.current = h;
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -79,6 +81,7 @@ export function TimelineSync({ id, h, setH, ask, onOpen }: { id: string; h: Hist
       <Btn small kind="ghost" title={$t("app.components.TimelineSync.find_pauses", "Find pauses")} disabled={finding} onPress={() => find('silence')} />
       <Btn small kind="ghost" title={$t("app.components.TimelineSync.find_scenes", "Find scene changes")} disabled={finding} onPress={() => find('scenes')} />
     </View> : null}
+    {suggestOn && dubOn ? <DubPanel path={path} /> : null}
     {lookOn && looks?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{looks.map(l => <Chip key={l.lens} label={`${LENSES.find(x => x.key === l.lens)!.name} · ${WHY()[l.why]}`} onPress={() => run(async () => { await call('PATCH', path, { lens: l.lens }); if (alive.current) { setLooks(null); setMsg($t("app.components.TimelineSync.look_set", "Look changed. Suggest again to pick another.")); } })} />)}</View> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
       <Btn small kind="ghost" title={$t("app.components.TimelineSync.save", "Save")} disabled={busy || !dirty} onPress={() => run(async () => { await save(); })} />
@@ -87,6 +90,7 @@ export function TimelineSync({ id, h, setH, ask, onOpen }: { id: string; h: Hist
     <Text style={T.small} accessibilityLiveRegion="polite">{msg || (making ? $t("app.components.TimelineSync.making_sub", "People see the old video until the new one is ready.")
       : srv.render === 'failed' ? $t("app.components.TimelineSync.failed", "The video couldn't be made. The old one is still shown.")
       : $t("app.components.TimelineSync.what_shows", "Cuts, captions and music with a file go on the video. The rest stays in this edit."))}</Text>
+    {(srv as any).captionsNotBurned > 0 ? <Text style={T.small}>{$t("app.components.TimelineSync.captions_not_burned", "Some captions are only in the subtitle file")}</Text> : null}
     {newer ? <Btn small kind="ghost" title={$t("app.components.TimelineSync.open_newer", "Open the newer one (drops your changes here)")} disabled={busy} onPress={load} /> : null}
   </View>;
 }
