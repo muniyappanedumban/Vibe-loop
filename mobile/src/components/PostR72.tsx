@@ -11,6 +11,7 @@ import { call, online, useSession } from '../lib/api';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Field } from './UI';
 import { mediaUri } from '../screens/Studio';
+import { tagSpot } from '../lib/tagSpot';
 import type { Post } from '../store/useSocial';
 
 type Tag = { userId: string; handle: string | null; name: string | null; x: number; y: number; status: 'pending' | 'approved' };
@@ -35,7 +36,7 @@ export function PhotoTags({ p, navigation, show }: { p: Post; navigation: any; s
   return (
     <Card style={{ marginTop: S.sm }}>
       <Text style={T.tiny}>{$t("app.components.PostR72.in_this_photo", "IN THIS PHOTO")}</Text>
-      {mine ? <Pressable onLayout={e => setW(e.nativeEvent.layout.width)} onPress={(e: any) => w && setAt({ x: Math.max(0, Math.min(1, e.nativeEvent.locationX / w)), y: Math.max(0, Math.min(1, e.nativeEvent.locationY / w)) })} accessibilityRole="button" accessibilityLabel={$t("app.components.PostR72.tap_where", "Tap where the person is")} style={{ marginTop: 6 }}>
+      {mine ? <Pressable onLayout={e => setW(e.nativeEvent.layout.width)} onPress={(e: any) => w && setAt(tagSpot(e?.nativeEvent, w))} accessibilityRole="button" accessibilityLabel={$t("app.components.PostR72.tap_where", "Tap where the person is")} style={{ marginTop: 6 }}>
         <Image source={{ uri: photo }} style={{ width: '100%', aspectRatio: 1, borderRadius: 12 }} />
         {tags.map(t => <View key={t.userId} pointerEvents="none" style={[s.dot, { left: t.x * w - 6, top: t.y * w - 6, opacity: t.status === 'approved' ? 1 : 0.5 }]} />)}
         {at ? <View pointerEvents="none" style={{ position: 'absolute', left: at.x * w - 9, top: at.y * w - 9 }}><Mo motionKey="glow.r72_glow_feed_tag_people_dot" now trigger={`${at.x},${at.y}`} key={`${at.x},${at.y}`}><View style={[s.dot, { position: 'relative', width: 18, height: 18, borderRadius: 9 }]} /></Mo></View> : null}
@@ -56,6 +57,8 @@ export function Reposts({ p, navigation, show }: { p: Post; navigation: any; sho
   const on = useSwitch('reposts'); const of = (p as any).canvas?.repostOf as string | undefined;
   const [orig, setOrig] = useState<{ post: any; author: { id: string; handle: string; name: string } } | null | 'gone'>(null);
   const [allow, setAllow] = useState<boolean>((p as any).canvas?.allowReposts === true); const [busy, setBusy] = useState(false);
+  const [canRepost, setCanRepost] = useState(false);   // the server says (own Drop, reposts off, a minor author, a block: no button)
+  useEffect(() => { setCanRepost(false); if (on && !of && !p.mine && online()) call<{ canRepost: boolean }>('GET', `/posts/${p.id}/repost-info`).then(r => setCanRepost(r.canRepost === true)).catch(() => setCanRepost(false)); }, [on, p.id, of]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setOrig(null); if (on && of && online()) call<any>('GET', `/posts/${p.id}/repost-of`).then(setOrig).catch(() => setOrig('gone')); }, [on, p.id, of]);
   if (!on) return null;
   const flip = () => { setBusy(true); call('PUT', `/posts/${p.id}/reposts`, { allow: !allow }).then(() => setAllow(!allow)).catch((e: any) => show(e?.message ?? 'Failed', 'err')).finally(() => setBusy(false)); };
@@ -71,7 +74,7 @@ export function Reposts({ p, navigation, show }: { p: Post; navigation: any; sho
             <Text style={[T.body, { marginTop: 6 }]} numberOfLines={3}>{orig.post.text}</Text>
           </Card></Mo> : null) : null}
       {!of && p.mine ? <Btn small kind="ghost" disabled={busy} title={allow ? $t("app.components.PostR72.reposts_on", "Reposts allowed. Tap to stop") : $t("app.components.PostR72.reposts_off", "Allow reposts of this Drop")} onPress={flip} style={{ marginTop: 6 }} /> : null}
-      {!of && !p.mine ? <Btn small kind="ghost" disabled={busy} title={$t("app.components.PostR72.repost", "Repost")} onPress={repost} style={{ marginTop: 6 }} /> : null}
+      {!of && !p.mine && canRepost ? <Btn small kind="ghost" disabled={busy} title={$t("app.components.PostR72.repost", "Repost")} onPress={repost} style={{ marginTop: 6 }} /> : null}
     </View>
   );
 }

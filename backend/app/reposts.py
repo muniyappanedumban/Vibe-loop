@@ -97,3 +97,14 @@ def repost_of(pid: str, u: M.User = Depends(current_user), db: Session = Depends
     if not showable(db, o, u): raise HTTPException(404, "The original Drop isn't available")
     a = db.get(M.User, o.author_id)
     return {"post": post_json(db, o, u), "author": {"id": a.id, "handle": a.handle, "name": a.name}}
+
+
+@router.get("/posts/{pid}/repost-info")
+def repost_info(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What the app may offer this viewer for a Drop: canRepost is false for their own Drop, reposts off, a minor author or a block."""
+    _on(db, u)
+    from .routes_feed import viewable_post
+    p = viewable_post(db, pid[:40], u)
+    root = (p.canvas or {}).get("repostOf") if isinstance(p.canvas, dict) else None
+    o = db.get(M.Post, str(root)) if root else p
+    return {"canRepost": bool(o) and o.author_id != u.id and showable(db, o, u), "allow": allowed(db, p) if p.author_id == u.id else None}
