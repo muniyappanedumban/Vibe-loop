@@ -1,3 +1,4 @@
+import { ConnectionsDesk } from './pages/ConnectionsDesk';
 import { AskWindow, ask, sure, tell } from './Ask';
 import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
 import { Fragment, createContext, useContext, useEffect, useMemo, useState } from 'react';
@@ -141,6 +142,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['dashboard', 'Mission Control'],
   ['users', 'Members'],
   ['moderation', 'Mod Queue'],
+  ['connections', 'Friends & Connections'],
   ['payouts', 'Cashouts'],
   ['health', 'Vitals'],
   ['costs', 'What VibeLoop costs'],
@@ -306,6 +308,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   websites: 'config.read',
   workdesk: 'moderation.read',
   moderation: 'moderation.read',
+  connections: 'moderation.read',
   payouts: 'payouts.read',
   kyc: 'finance.read',
   workpricing: 'finance.read',
@@ -3004,6 +3007,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   location: LocationPage,
   travel: TravelPage,
   moderation: Moderation,
+  connections: ConnectionsDesk,
   money: MoneyPage,
   navigation: NavigationPage,
   otp: OtpPage,
