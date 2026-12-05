@@ -68,7 +68,7 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     from app.db import SessionLocal as _S; from app import models as _M      # the two-approval limit back to off (6c61fbce9 called a helper it never added)
     with _S() as _db: _db.query(_M.KV).filter(_M.KV.ns == "adreview", _M.KV.key == "_settings").delete(); _db.commit()
     assert client.put("/admin/earn/settings", headers=admin, json={"tierMin": 2000}).status_code == 202   # membership price limits: always a second person (vibeloop8, 3 Dec)
-    doctor = lambda v: {"professions": {"doctor": {"label": "Doctor", "enabled": True, "items": {"selfie": v}}}}; U("/admin/trust/rules", doctor("optional")); assert client.put("/admin/trust/rules", headers=admin, json=doctor("needed")).status_code == 202  # noqa: E731, E702   # asking more papers of a profession now always waits for a second person (trust.needed)
+    doctor = lambda v: {"professions": {"doctor": {"label": "Doctor", "enabled": True, "items": {"selfie": v}}}}; U("/admin/trust/rules", doctor("optional")); assert client.put("/admin/trust/rules", headers=admin, json=doctor("needed")).status_code == 200   # "Needed" waits only while approvals are ON (378ea65ff, trust.put_rules: MC.gate without always); they are off here, for anybody  # noqa: E731, E702
     assert client.put("/admin/trust/rules", headers=admin, json={"docFileKeepDays": 20}).status_code == 202   # R123 retention: always a second person (vibeloop8, CE 4 Dec)
     U("/admin/ad-review/settings", {"secondApprovalAbove": 100}); assert client.put("/admin/ad-review/settings", json={"secondApprovalAbove": None}, headers=admin).status_code == 200   # fewer second looks at ads: the owner alone, or two people (425179bfa, ad_review.py put_settings)
     ps = client.get("/admin/money/plans", headers=admin).json(); p0 = ps[0]
@@ -123,10 +123,25 @@ def test_a_non_owner_loosening_ad_review_waits_for_a_second_person(client, admin
     with SessionLocal() as db:
         u = db.get(M.User, "u5"); u.role = "config_manager"; db.commit(); email = u.email
     cfg = login(client, email)
+    ids = []
     for looser in (200_000, None):
         r = client.put("/admin/ad-review/settings", json={"secondApprovalAbove": looser}, headers=cfg)
         assert r.status_code == 202, r.text
         with SessionLocal() as db: assert AR.limit(db) == 100          # unchanged until a second person approves
-    rid = r.json()["request"]["id"]
+        ids.append(r.json()["request"]["id"])
+    rid = ids[-1]
     assert client.post(f"/admin/approvals/requests/{rid}/approve", json={"note": "second look"}, headers=admin).status_code == 200
     with SessionLocal() as db: assert AR.limit(db) is None
+    assert client.post(f"/admin/approvals/requests/{ids[0]}/approve", json={"note": "stale"}, headers=admin).status_code == 409   # its "from" (100) is no longer the stored limit
+
+
+def test_a_newly_needed_certificate_waits_while_approvals_are_on(client, admin):
+    """trust.put_rules: making a certificate "Needed" goes through a second person only while maker-checker approvals are ON
+    (owner or not); with them off it is saved at once (the sweep above)."""
+    doctor = lambda v: {"professions": {"doctor": {"label": "Doctor", "enabled": True, "items": {"selfie": v}}}}
+    assert client.put("/admin/trust/rules", headers=admin, json=doctor("optional")).status_code == 200
+    assert client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin).status_code == 200      # ON is tighter: one person
+    r = client.put("/admin/trust/rules", headers=admin, json=doctor("needed"))
+    assert r.status_code == 202, r.text
+    got = client.get("/admin/trust/rules", headers=admin).json()
+    assert got["professions"]["doctor"]["items"]["selfie"] == "optional"      # not Needed until the second person approves
