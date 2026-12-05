@@ -74,7 +74,7 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     # staff sweep, 4 Dec: weaker checks, free plan days and what reaches many people (none waits while approvals are off)
     from app import models as M
     with SessionLocal() as db: db.add(M.Subscription(id="sub_gate", user_id="u1", plan_id=p0["id"], renews_at=now_ms() + 86_400_000, order_id="ord_gate")); db.commit()
-    P("/admin/subscriptions/sub_gate/action", {"action": "extend", "days": 5, "reason": "gate calls"})
+    assert client.post("/admin/subscriptions/sub_gate/action", headers=admin, json={"action": "extend", "days": 5, "reason": "gate calls"}).status_code == 202      # extending a paid plan now always waits for a second person (subs.extend)
     U("/admin/earn/settings", {"requireApproval": False}); U("/admin/kyc/settings", {"required": False}); U("/admin/risk/settings", {"autoHoldOnHigh": False})
     P("/admin/announcements", {"title": "Gate", "body": "gate calls", "audience": "staff"})
     U(f"/admin/announcements/{P('/admin/announcements/gated', {'title': 'Gate', 'body': 'gate calls'})['id']}/rules", {"active": True})

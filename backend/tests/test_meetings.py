@@ -168,7 +168,7 @@ def test_a_booking_declined_and_moved_can_be_confirmed(client, riya):
     (a,) = host_and(client, riya, "u1"); m = invite(client, riya, a).json()["id"]
     with SessionLocal() as db: db.get(H.MeetingParticipant, (m, me(client, riya)["id"])).response = "pending"; db.commit()      # as a booking starts (routes_services.py)
     r = client.post(f"/meetings/{m}/respond", headers=riya, json={"response": "decline"}); assert r.json().get("myResponse") == "declined", r.text
-    assert client.post(f"/meetings/{m}/reschedule", headers=riya, json={"startsAt": later(48)}).json()["myResponse"] == "accepted"
+    r = client.post(f"/meetings/{m}/reschedule", headers=riya, json={"startsAt": later(48)}); assert r.json().get("myResponse") == "accepted", r.text
     assert client.post(f"/meetings/{m}/respond", headers=a, json={"response": "accept"}).json()["status"] == "confirmed"
 
 def test_times_the_list_and_reminders(client, riya):

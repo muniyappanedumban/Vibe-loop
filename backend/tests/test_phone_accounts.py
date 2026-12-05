@@ -141,7 +141,7 @@ def test_an_account_with_its_own_number_or_a_blocked_one(client):
 
 
 def test_off_is_as_before(client, monkeypatch):
-    a, u = group(client); monkeypatch.setitem(BASE["features"], "phoneAccounts", False); x = enter(client, code(client, PH), PH).json(); assert x["token"] and x["user"]["id"] == a["id"]
+    a, u = group(client); monkeypatch.setitem(BASE["features"], "phoneAccounts", False); x = enter(client, code(client, PH), PH).json(); assert x.get("token"), x; assert x["token"] and x["user"]["id"] == a["id"]
     assert post(client, "/me/phone/start", another(client, 3)["h"], phone=PH).status_code == 409 and answer(client, a, u).status_code == 403 and client.get("/me/phone/accounts", headers=u["h"]).json()["on"] is False
 
 

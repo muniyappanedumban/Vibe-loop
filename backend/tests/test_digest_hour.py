@@ -19,6 +19,7 @@ def test_counted_only_by_choice_and_deleted_after(client, riya, monkeypatch):
     def kept():
         with SessionLocal() as db: r = db.get(M.KV, (NR.HOURS, uid)); return r and sum(r.value["h"])
     assert read() and not kept() and put(True).status_code == 403
+    from app import config; from app.cache import cache; monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()      # the switch is read through the cached config
     monkeypatch.setitem(BASE["features"], "digestHour", True); monkeypatch.setattr(adult, "is_known_adult", lambda u: False); assert put(True).status_code == 403      # never for children
     monkeypatch.setattr(adult, "is_known_adult", lambda u: True); assert read() and not kept()
     r = put(True); assert r.status_code == 200, r.text
