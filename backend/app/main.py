@@ -770,7 +770,9 @@ def react_post(pid: str, b: dict, u: M.User = Depends(current_user), db: Session
         from sqlalchemy.dialects.postgresql import insert as _ins
         new = db.execute(_ins(M.PostReaction).values(user_id=u.id, post_id=pid, key=key, at=M.now_ms()).on_conflict_do_nothing()).rowcount      # a double tap: one like
         if new: from .social_notify import post_reaction; post_reaction(db, u, p)   # Glow activity + push (first reaction only)
-    db.commit(); return post_json(db, p, u)
+    db.commit()
+    from .live_counts import after_react; after_react(db, p)      # L1606: the author's live counter (liveReactionCounts, OFF)
+    return post_json(db, p, u)
 @app.post("/posts/{pid}/comments")
 def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: Session = Depends(get_db)):
     from .review_account import names_nobody; names_nobody(db, u, b)
