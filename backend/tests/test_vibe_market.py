@@ -12,7 +12,8 @@ def on(client, admin, monkeypatch):
     from app.cache import cache
     from tests.test_creator_money import on as money_and_sales
     money_and_sales(client, admin)
-    for k in ("vibeMarket", "store"): monkeypatch.setitem(BASE["features"], k, True)
+    client.put("/admin/money/settings", json={"store": True}, headers=admin)      # the store is a money switch: set where money settings are (they write the base layer)
+    monkeypatch.setitem(BASE["features"], "vibeMarket", True)
     cache.clear()
 
 def test_off_and_own_off(client, riya, on, monkeypatch):
