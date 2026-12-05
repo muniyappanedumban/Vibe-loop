@@ -3,12 +3,12 @@
 // readers get it as an accessibility action. Under Reduce Motion the row moves without the spring.
 import React, { useRef } from 'react';
 import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
-import { useReduceMotion } from '../lib/motion';
+import { useStillFor } from '../lib/motion';
 export const REVEAL_W = 104;
 /** Pure: where a released drag settles (0 = closed, -REVEAL_W = open). */
 export const settleAt = (dx: number, wasOpen: boolean) => { const x = (wasOpen ? -REVEAL_W : 0) + dx; return x < -REVEAL_W / 2 ? -REVEAL_W : 0; };
 export function SwipeReveal({ animate, label, color, onAction, children }: { animate: boolean; label: string; color: string; onAction: () => void; children: React.ReactNode }) {
-  const still = useReduceMotion(); const x = useRef(new Animated.Value(0)).current; const open = useRef(false);
+  const still = useStillFor('both.swipe_reveal'); const x = useRef(new Animated.Value(0)).current; const open = useRef(false);
   const to = (v: number) => { open.current = v !== 0; animate && !still ? Animated.spring(x, { toValue: v, useNativeDriver: true, bounciness: 4 }).start() : x.setValue(v); };
   const pan = useRef(PanResponder.create({
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 12 && Math.abs(g.dx) > Math.abs(g.dy) * 2,

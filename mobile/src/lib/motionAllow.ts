@@ -15,3 +15,6 @@ export function placeAllowed(r: Row | undefined, cfg: any, key: string, reduced:
   const p = m.places?.[key];
   return typeof p === 'boolean' ? p : r.default;
 }
+
+/** R165: the admin turned this place off by its own key. No entry = false = today's behaviour. */
+export const adminStill = (cfg: any, key: string): boolean => cfg?.motion?.places?.[key] === false;

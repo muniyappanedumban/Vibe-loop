@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, View, Text, StyleSheet } from 'react-native';
 import { useLooksOn } from '../lib/config';
-import { useReduceMotion } from '../lib/motion';
+import { useStillFor } from '../lib/motion';
 import { shownLayers, themeOf, typed, type Layer } from '../lib/layers';
 import { CanvasArt } from './CanvasArt';
 import { Icon } from './Icon';
@@ -13,7 +13,7 @@ export type CanvasSticker = Layer;
 
 /** Plays once when it appears (wave: three times). Reduce Motion: drawn as it ends. */
 function Anim({ l, children }: { l: Layer; children: React.ReactNode }) {
-  const rm = useReduceMotion(); const still = rm || !l.anim || l.anim === 'type'; const v = useRef(new Animated.Value(still ? 1 : 0)).current;
+  const rm = useStillFor('both.canvas_text_anim'); const still = rm || !l.anim || l.anim === 'type'; const v = useRef(new Animated.Value(still ? 1 : 0)).current;
   useEffect(() => {
     if (still) { v.setValue(1); return; } v.setValue(0);
     const one = Animated.timing(v, { toValue: 1, duration: l.anim === 'wave' ? 900 : 600, easing: l.anim === 'pop' ? Easing.out(Easing.back(2)) : Easing.inOut(Easing.quad), useNativeDriver: true });
@@ -29,7 +29,7 @@ function Pin({ size, color }: { size: number; color: string }) {
   return <View style={{ width: size, height: size }}><View style={StyleSheet.absoluteFill}><Icon name="pin" size={size} color="#000000" stroke={5} duo={false} /></View><View style={StyleSheet.absoluteFill}><Icon name="pin" size={size} color={color} duo={false} /></View></View>;
 }
 function Typed({ l, style, lines }: { l: Layer; style: any; lines: number }) {
-  const rm = useReduceMotion(); const on = l.anim === 'type' && !rm; const [ms, setMs] = useState(0);
+  const rm = useStillFor('both.canvas_text_anim'); const on = l.anim === 'type' && !rm; const [ms, setMs] = useState(0);
   useEffect(() => { if (!on) return; setMs(0); const t0 = Date.now(); const h = setInterval(() => { const d = Date.now() - t0; setMs(d); if (typed(l.value, d) === l.value) clearInterval(h); }, 60); return () => clearInterval(h); }, [on, l.value]);
   return <Text style={style} numberOfLines={lines} accessibilityLabel={l.tag === 'place' ? `Place: ${l.value}` : l.value}>{l.tag === 'place' ? <><Pin size={Math.round((StyleSheet.flatten(style).fontSize ?? 18) * 0.9)} color={l.color ?? '#FFFFFF'} />{' '}</> : null}{on ? typed(l.value, ms) : l.value}</Text>;
 }
