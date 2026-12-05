@@ -6857,5 +6857,16 @@
  "app.components.NammaVoice.record": "Record your voice (up to {n}s)",
  "app.components.NammaVoice.empty": "No voices in this language yet. Be the first.",
  "app.components.NammaVoice.loading": "Loading…",
- "app.components.NammaVoice.more": "More"
+ "app.components.NammaVoice.more": "More",
+ "app.chat.CampusBuzz.wrong_domain": "Use your college e-mail address",
+ "app.chat.CampusBuzz.asked": "Request sent to the college Town's moderators",
+ "app.chat.CampusBuzz.title": "CAMPUS",
+ "app.chat.CampusBuzz.search": "Find your college",
+ "app.chat.CampusBuzz.find": "Find",
+ "app.chat.CampusBuzz.none": "No college by that name yet.",
+ "app.chat.CampusBuzz.member": "You're in",
+ "app.chat.CampusBuzz.send_code": "Send a code to this e-mail",
+ "app.chat.CampusBuzz.code": "6-digit code",
+ "app.chat.CampusBuzz.join": "Join",
+ "app.chat.CampusBuzz.ask": "No college e-mail? Ask the moderators"
 }

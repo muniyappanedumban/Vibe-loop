@@ -93,6 +93,7 @@ META["townMedia"] = ("hush", "vibeloop6", "normal", [])   # L120, OFF
 META["townFiles"] = ("hush", "vibeloop6", "normal", [])   # L1246, OFF
 META["languagePulse"] = ("glow", "vibeloop6", "normal", [])   # L1151, OFF
 META["nammaVoice"] = ("glow", "vibeloop6", "normal", ["audioPosts"])   # L992, OFF
+META["campusBuzz"] = ("hush", "vibeloop6", "normal", [])   # L997, OFF
 META["hookTemplates"] = ("glow", "vibeloop6", "normal", [])   # L1101, OFF
 META["snapScore"] = ("hush", "vibeloop6", "normal", ["snaps"])
 META["friendMap"] = ("glow", "vibeloop6", "normal", ["orbit"])

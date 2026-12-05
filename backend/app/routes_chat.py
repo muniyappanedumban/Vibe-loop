@@ -1336,6 +1336,10 @@ def join(tid: str, b: JoinIn | None = None, u: M.User = Depends(current_user), d
     from .realtime import feature
     watch = feature(db, u, "hoodWatch")
     if watch and t.rules and not (b and b.acceptRules): raise HTTPException(428, "Accept the Hood rules to join")
+    from . import campus_buzz
+    if campus_buzz.join_check(db, t, u):      # L997: a campus Town (adults only) is joined by a college e-mail (/campus/verify) or by a request its moderators decide
+        if not db.get(M.TownJoinRequest, (t.id, u.id)): db.add(M.TownJoinRequest(town_id=t.id, user_id=u.id, note=((b and b.note) or "")[:200]))
+        db.commit(); return {**town_json(db, t, u), "requested": True}
     if watch and t.approval and not invited:   # open Hood that wants a moderator's OK first
         if not db.get(M.TownJoinRequest, (t.id, u.id)): db.add(M.TownJoinRequest(town_id=t.id, user_id=u.id, note=((b and b.note) or "")[:200]))
         db.commit(); return {**town_json(db, t, u), "requested": True}
