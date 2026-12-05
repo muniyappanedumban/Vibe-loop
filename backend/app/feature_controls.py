@@ -32,7 +32,8 @@ NOBODY = {
     "addons.hush.birthdayBuddy", "addons.hush.countdownTogether", "addons.hush.groupAnniversary", "adsDelivery", "adsManager", "adsOutcomeBilling",
     "adworks.testEvents", "brandDrops", "colourSearch", "gifLibrary", "groupMediaLinks", "liveSupport", "realmark", "sealsGlow",
     "sealsHush", "short_id", "trust", "adCallButton", "businessBuzz", "feedStats", "jobApplicationsExpire", "mediaSizes", "meetingPages", "phoneAccounts",
-    "publicSite.business", "searchTop", "storeRevoke", "supportProblems", "suspendDays"}
+    "publicSite.business", "searchTop", "storeRevoke", "supportProblems", "suspendDays",
+    "joinAlerts", "nearCopies", "translation"}      # read by the server itself with no person: the sending job (join alerts), the upload check (near copies), the translation engine
 
 def controls(key: str) -> list[str]:
     return [*(["use.private", "use.group"] if key in CHATS else []), *(["use.public"] if key in PUBLIC else []), *(["notifications"] if key in SCREENS.values() or key in FUNCTIONS else [])]
