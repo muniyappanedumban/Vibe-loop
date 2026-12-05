@@ -137,7 +137,9 @@ def test_an_account_with_its_own_number_or_a_blocked_one(client):
     a, u = first(client), another(client, 2)
     with SessionLocal() as db: db.add(M.Edge(user_id=a["id"], kind="block", target=u["id"])); db.commit()
     assert ask(client, u).json()["waiting"] and client.get("/me/phone/accounts", headers=a["h"]).json()["asks"] == []      # the same answer, nobody is bothered
-    v = another(client, 3); r = post(client, "/me/phone/start", v["h"], phone="9876543288"); post(client, "/me/phone/confirm", v["h"], code=r.json()["demoCode"]); assert ask(client, v).status_code == 409
+    v = another(client, 3); r = post(client, "/me/phone/start", v["h"], phone="9876543288"); post(client, "/me/phone/confirm", v["h"], code=r.json()["demoCode"])
+    with SessionLocal() as db: db.query(M.OtpRequest).filter_by(user_id=v["id"], purpose="change_phone").update({"expires_at": M.OtpRequest.expires_at - 60_000}); db.commit()      # past the 30 s resend wait, as a person asking a minute later
+    assert ask(client, v).status_code == 409
 
 
 def test_off_is_as_before(client, monkeypatch):
