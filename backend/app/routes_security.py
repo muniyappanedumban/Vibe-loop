@@ -120,14 +120,14 @@ def pin_on(db: Session, u: M.User) -> bool:
 
 def pin_ok(db: Session, u: M.User, code: str) -> bool:
     """The PIN as the second step of a sign-in only (/auth/mfa/verify): never at step-up, a reset or anything else that asks check_second_factor."""
+    from .private_account import fresh_settings
+    fresh_settings(db, u)      # the row is ours and the settings read anew BEFORE the PIN is read (test_settings_lock): a re-store below can't overwrite a newer save
     code = (code or "").strip()
     if not (pin_on(db, u) and code.isdigit() and len(code) == 6): return False
     from .security import hash_password, verify_password
     from .hmac_keys import macs, verify_rotating
     ok, again = verify_rotating("two-step-pin", code.encode(), lambda m: verify_password(m, u.settings["totpPin"]))
-    if ok and again:      # matched under HMAC_ROOT_KEY_PREVIOUS: stored again with the current root
-        from .private_account import fresh_settings
-        fresh_settings(db, u); u.settings = {**u.settings, "totpPin": hash_password(macs("two-step-pin", code.encode())[0])}
+    if ok and again: u.settings = {**u.settings, "totpPin": hash_password(macs("two-step-pin", code.encode())[0])}      # matched under HMAC_ROOT_KEY_PREVIOUS: stored again with the current root
     return ok
 
 def _peppered(pin: str) -> str:
