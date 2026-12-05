@@ -168,7 +168,8 @@ def ad_add(b: AdCouponIn, a: M.User = Depends(perm("finance")), db: Session = De
     if b.endAt <= M.now_ms(): raise HTTPException(422, "The end is in the past")
     if (g := MC.gate(db, a, "policy", "coupons.ad_add", b.model_dump(), b.amount * b.max, f"ad credit {b.code}: ₹{b.amount / 100:g} × {b.max} uses = ₹{b.amount * b.max / 100:g}", always=True)): return g
     db.add(M.KV(ns=ADNS, key=b.code, value={**b.model_dump(exclude={"code"}), "budget": b.amount * b.max, "used": 0, "given": 0, "by": a.handle, "at": M.now_ms(), "endedAt": None}))
-    audit(db, a.handle, "coupon.ad_add", f"{b.code} {b.model_dump(exclude={'code'})}"[:900]); db.commit(); return {"code": b.code}
+    audit(db, a.handle, "coupon.ad_add", f"{b.code} {b.model_dump(exclude={'code'})}"[:900]); db.commit()
+    return {"code": b.code, **({"warning": "Not only verified businesses: anyone with several accounts can use it once per account. Keep the number of uses small."} if not b.verifiedOnly else {})}      # vibeloop2 LOW 1
 
 
 @router.delete("/admin/money/ad-coupons/{code}")
@@ -192,10 +193,10 @@ def redeem(b: PromoIn, req: Request, u: M.User = Depends(current_user), db: Sess
     if CODE.fullmatch(code): r = db.get(M.KV, (ADNS, code), with_for_update=True, populate_existing=True)      # the last use is given once
     now = M.now_ms(); v = r.value if r else None
     if not v or v["endedAt"] or not v["startAt"] <= now < v["endAt"]: raise HTTPException(409, NO)
-    if v.get("verifiedOnly", True) and adv.status != "verified": raise HTTPException(409, "Your business needs to be verified first")
-    if v["used"] >= v["max"] or v["given"] + v["amount"] > v["budget"]: raise HTTPException(409, "This code has been used up")
+    if v.get("verifiedOnly", True) and adv.status != "verified": raise HTTPException(409, NO)      # one answer for every refusal: a code's existence isn't confirmed (vibeloop2 LOW 2)
+    if v["used"] >= v["max"] or v["given"] + v["amount"] > v["budget"]: raise HTTPException(409, NO)
     e = wallet_add(db, adv.id, "promo", v["amount"], idem=f"promo:{code}:{adv.id}", note=f"promo code {code} (ad spend only)")
-    if e is None: raise HTTPException(409, "Your business has already used this code")
+    if e is None: raise HTTPException(409, NO)
     from . import journal
     journal.post(db, "ad_promo", [("adjustments_expense", None, v["amount"]), ("advertiser_wallet", adv.id, -v["amount"])], idem=f"adpromo:{code}:{adv.id}", ref=code, memo=f"promo ad credit {code}")
     r.value = {**v, "used": v["used"] + 1, "given": v["given"] + v["amount"]}
