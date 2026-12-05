@@ -1,4 +1,4 @@
-import { StatusBar } from 'expo-status-bar';
+import { LightStatusBar } from '../components/LightStatusBar';
 import { Ev } from '../lib/motionEvent';
 import { authLook, authLayout } from '../theme/authLook';
 import { design } from '../theme/designs';
@@ -141,4 +141,4 @@ const s = StyleSheet.create({
 });
 
 /** L1794: the starting pages are dark, so the clock and icons are light here whatever the app theme is. */
-export default function Onboarding(p: any) { return <><StatusBar style="light" /><OnboardingInner {...p} /></>; }
+export default function Onboarding(p: any) { return <><LightStatusBar /><OnboardingInner {...p} /></>; }

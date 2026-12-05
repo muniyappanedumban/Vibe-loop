@@ -1,4 +1,4 @@
-import { StatusBar } from 'expo-status-bar';
+import { LightStatusBar } from '../../components/LightStatusBar';
 // One Mood, full screen (owner, 3 Dec 2026), and the person's own Mood settings. What staff allow comes with GET /me/moods/rules.
 import { inkOn } from '../../lib/contrast';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -223,4 +223,4 @@ export function MoodSettings({ navigation }: any) {
 }
 
 /** L1794: a Mood/Blink plays on black: light clock and icons. */
-export function StatusView(p: any) { return <><StatusBar style="light" /><StatusViewInner {...p} /></>; }
+export function StatusView(p: any) { return <><LightStatusBar /><StatusViewInner {...p} /></>; }
