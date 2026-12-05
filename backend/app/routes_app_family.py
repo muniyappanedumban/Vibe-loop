@@ -49,13 +49,15 @@ TOP_ICONS = ("library", "spark", "home", "plus", "loops", "film", "bell", "user"
 SEED = {"section": {"enabled": False, "title": "Our apps", "subtitle": "More from the VibeLoop family", "placement": "home", "style": "cards",
                     "topIcon": "library", "topImageUrl": "", "topLabel": "Our apps", "showTagline": True, "openLabel": ""},
         "apps": {
-            "vibeloop": {"name": "VibeLoop", "selfApp": True, "enabled": True, "order": 0,
+            "vibeloop": {"name": "VibeLoop", "selfApp": True, "enabled": True, "order": 0, "product": {"ownership": "platform", "status": "inactive"},
                          "android": {"url": "", "enabled": True, "latestVersion": "", "minVersion": ""},
                          "ios": {"url": "", "enabled": True, "latestVersion": "", "minVersion": ""}, "web": {"url": "", "enabled": False},
                          "updateMessage": "A new version of VibeLoop is available."},
             "retired1": {"name": "Retired listing", "tagline": "", "iconUrl": "", "enabled": False, "order": 1, "android": {"url": "", "enabled": True},
                       "ios": {"url": "", "enabled": True}, "web": {"url": "", "enabled": False}, "where": {"scope": "global", "states": [], "cities": []}},
-            "nxaride": {"name": "NXA Ride", "tagline": "", "iconUrl": "", "enabled": False, "order": 2, "android": {"url": "", "enabled": True},
+            "dendo": {"name": "DENDO", "tagline": "", "iconUrl": "", "enabled": False, "order": 3, "product": {"ownership": "platform", "status": "inactive"}, "android": {"url": "", "enabled": True},
+                      "ios": {"url": "", "enabled": True}, "web": {"url": "", "enabled": False}, "where": {"scope": "global", "states": [], "cities": []}},
+            "nxaride": {"name": "NXA Ride", "tagline": "", "iconUrl": "", "enabled": False, "order": 2, "product": {"ownership": "platform", "status": "inactive"}, "android": {"url": "", "enabled": True},
                         "ios": {"url": "", "enabled": True}, "web": {"url": "", "enabled": False}, "where": {"scope": "global", "states": [], "cities": []}}}}
 
 
@@ -71,6 +73,20 @@ def live(db: Session) -> dict:
     r = db.get(M.KV, (NS, "live"))
     v = dict(r.value) if r else {}
     return {"section": {**SEED["section"], **(v.get("section") or {})}, "apps": v.get("apps") if v.get("apps") is not None else dict(SEED["apps"]), "shops": dict(v.get("shops") or {})}
+
+PRODUCT_DEFAULT = ProductIn().model_dump()
+
+def product(db: Session, pid: str) -> dict | None:
+    """R170 for the ad engine (bg vibeloop3): one product as the engine needs it, or None when the app has no product record.
+    Archived ones come back too (history), with status saying so; the engine runs only status active, not paused, adAuthorised."""
+    a = live(db)["apps"].get(pid)
+    if not a or not isinstance(a.get("product"), dict): return None
+    pr = {**PRODUCT_DEFAULT, **a["product"]}
+    return {"id": pid, "name": a.get("name", pid), "logo": a.get("iconUrl", ""), "links": {k: (a.get(k) or {}).get("url", "") for k in ("android", "ios", "web")}, **pr}
+
+def products(db: Session, *, ownership: str | None = None, authorised_only: bool = True) -> list[dict]:
+    out = [p for pid in live(db)["apps"] if (p := product(db, pid))]
+    return [p for p in out if (ownership is None or p["ownership"] == ownership) and (not authorised_only or (p["adAuthorised"] and p["status"] == "active" and not p["paused"]))]
 
 def store_kind(url: str) -> str:
     if re.match(r"^https://play\.google\.com/", url or ""): return "play_store"
@@ -149,7 +165,23 @@ class AppIn(BaseModel):
     iconUrl: str = Field(default="", max_length=400); enabled: bool = False; order: int = Field(default=10, ge=0, le=999)
     android: LinkIn = LinkIn(); ios: LinkIn = LinkIn(); web: LinkIn = LinkIn(enabled=False)
     where: WhereIn = WhereIn(); updateMessage: str = Field(default="", max_length=160)
+    product: ProductIn | None = None      # R170: None keeps an app out of advertising (as every app was before)
     reason: str = Field(min_length=3, max_length=300)
+
+OWNERSHIP = ("platform", "partner", "external")      # R170: platform-owned / authorised partner / external advertiser product
+CAMPAIGN_TYPES = ("awareness", "traffic", "app_installs", "registrations", "leads", "engagement")
+PKG = r"^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$"
+class ProductIn(BaseModel):
+    """R170 ProductRegistry: what VibeReach needs to promote this app. Ownership and ad authorisation are kept apart on purpose:
+    a product being registered says nothing about who owns it or whether it may be advertised."""
+    ownership: Literal["platform", "partner", "external"] = "platform"
+    adAuthorised: bool = False; advertiserId: str | None = Field(default=None, max_length=40)
+    description: str = Field(default="", max_length=600); owner: str = Field(default="", max_length=120); category: str = Field(default="", max_length=40)
+    androidPackage: str | None = Field(default=None, max_length=150, pattern=PKG); iosAppId: str | None = Field(default=None, max_length=20, pattern=r"^\d{6,12}$")
+    countries: list[str] = Field(default_factory=lambda: ["IN"], max_length=50); zones: list[str] = Field(default_factory=list, max_length=500)
+    placements: list[str] = Field(default_factory=list, max_length=50); campaignTypes: list[Literal["awareness", "traffic", "app_installs", "registrations", "leads", "engagement"]] = Field(default_factory=list)
+    installTracking: bool = False; registrationTracking: bool = False
+    status: Literal["active", "inactive", "archived"] = "inactive"; paused: bool = False
 
 class SectionIn(BaseModel):
     """placement: home = section in the feed · top = icon button in the top bar (opens a sheet) · both.
@@ -232,6 +264,20 @@ def propose_app(aid: str, b: AppIn, a: M.User = Depends(WRITE), db: Session = De
     payload = b.model_dump(exclude={"reason"})
     if aid == "vibeloop": payload["selfApp"] = True
     return _propose(db, a, "app", aid, payload, b.reason)
+
+class StopIn(BaseModel): reason: str = Field(min_length=3, max_length=300)
+
+@router.post("/admin/app-family/apps/{aid}/pause")
+def pause_product(aid: str, b: StopIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """R170 quick stop: no new ads for this product, at once and without a second person (stopping is always safe). Starting again is
+    an ordinary change (product.paused false), which a second person approves. History and money records are untouched."""
+    from .kvutil import kv_lock
+    row = kv_lock(db, NS, "live", {}); cur = live(db) if not row.value else {**live(db), **row.value}
+    app_ = dict(cur["apps"].get(aid) or {})
+    if not isinstance(app_.get("product"), dict): raise HTTPException(404, "This app has no product record")
+    app_["product"] = {**app_["product"], "paused": True}; cur["apps"] = {**cur["apps"], aid: app_}; row.value = cur
+    audit(db, a.handle, "product.pause", f"{aid} · {b.reason[:200]}"); db.commit()
+    return {"id": aid, "paused": True}
 
 @router.delete("/admin/app-family/apps/{aid}")
 def propose_remove(aid: str, reason: str = Query(min_length=3, max_length=300), a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
