@@ -7,7 +7,10 @@ from app.language_pulse import detect, LANGS
 
 
 @pytest.fixture()
-def on(monkeypatch): monkeypatch.setitem(BASE["features"], "languagePulse", True)
+def on(monkeypatch):
+    from app import config
+    from app.cache import cache
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "languagePulse", True); cache.clear(); yield; cache.clear()
 
 
 def test_detect():

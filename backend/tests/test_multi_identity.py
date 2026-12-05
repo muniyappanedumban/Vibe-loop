@@ -26,7 +26,10 @@ def people():
 
 
 @pytest.fixture()
-def on(monkeypatch): monkeypatch.setitem(BASE["features"], "multiIdentity", True)
+def on(monkeypatch):
+    from app import config
+    from app.cache import cache
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "multiIdentity", True); cache.clear(); yield; cache.clear()
 
 @pytest.fixture()
 def h(client):

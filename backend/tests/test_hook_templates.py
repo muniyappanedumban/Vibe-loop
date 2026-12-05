@@ -8,7 +8,10 @@ from app.hook_templates import fill, TEXT_MAX
 
 
 @pytest.fixture()
-def on(monkeypatch): monkeypatch.setitem(BASE["features"], "hookTemplates", True)
+def on(monkeypatch):
+    from app import config
+    from app.cache import cache
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "hookTemplates", True); cache.clear(); yield; cache.clear()
 
 
 def test_off_by_default_refused(client, riya):
@@ -66,5 +69,5 @@ def test_hook_text_goes_through_the_text_rules(client, riya, on, monkeypatch):
         seen.append(text)
         if "badword" in text: raise safety_rules.HTTPException(403, "a rule matches")
     monkeypatch.setattr(safety_rules, "check", refuse)
-    r = client.post("/posts", headers=riya, json={"text": "", "mediaUrl": "/media/hookvid.mp4", "kind": "flick", "hook": {"id": "h2", "topic": "badword"}})
+    r = client.post("/posts", headers=riya, json={"text": "", "mediaUrl": "/media/hookvid.mp4", "kind": "motion", "hook": {"id": "h2", "topic": "badword"}})
     assert r.status_code == 403 and any("badword" in t for t in seen)
