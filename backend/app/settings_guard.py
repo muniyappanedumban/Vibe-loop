@@ -20,7 +20,7 @@ PROTECT = {**{f"safety.{k}": ("roles.manage", "off") for k in ("ageGate", "paren
            "limits.walletAdminSingleMax": ("roles.manage", "both"),
            "safety.appealWindowDays": ("moderation.write", "lower"),
            **{f"features.{k}": ("security.write", "off") for k in ("e2ee", "sealed", "piiEncrypted")}, "features.sealedOnly": ("security.write", "both"),
-           "security.twoFactor": ("roles.manage", "off"), "features.staff_scopes": ("roles.manage", "off"),      # sign-in without the second step, for the owner too; what limits staff
+           "security.twoFactor": ("roles.manage", "off"), "features.staff_scopes": ("roles.manage", "off"), **{f"features.{k}": ("roles.manage", "off") for k in ("outbox", "push")},      # off breaks messaging / notifications for everyone (vibeloop1): owner only      # sign-in without the second step, for the owner too; what limits staff
            **{f"security.{k}": ("security.write", "off") for k in ("atoDetection", "newDeviceAlerts", "signupBotCheck")},
            **{f"privacy.{k}": ("privacy.write", "off") for k in ("selfDelete", "selfExport", "nominee")}, "privacy.deletionGraceDays": ("privacy.write", "both")}
 
