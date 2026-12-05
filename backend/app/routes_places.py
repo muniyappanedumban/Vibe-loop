@@ -114,7 +114,10 @@ def reverse(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-
             res = (d.get("results") or [])
             if res: return {"name": res[0].get("formatted_address", "")[:120], "lat": la, "lng": ln, "approximate": True}
         except (httpx.HTTPError, ValueError): pass
-    return {"name": "", "lat": la, "lng": ln, "approximate": True}
+    from .geo_india import nearest_office      # L665: no maps key (or no answer): the nearest imported post office within 15 km, as a name
+    try: office = nearest_office(db, la, ln)
+    except Exception: office = None
+    return {"name": office or "", "lat": la, "lng": ln, "approximate": True, **({"source": "post_office"} if office else {})}
 
 
 @router.get("/places/preview")
