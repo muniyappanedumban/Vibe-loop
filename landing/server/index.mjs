@@ -120,16 +120,21 @@ function proxyApi(req, res, cfg) {
 }
 
 let cspCache;
-async function csp(cfg) {
+export const _resetCsp = () => { cspCache = undefined; };
+export async function csp(cfg) {
   if (cspCache) return cspCache;
   let hashes = [];
   try {
     const html = await readFile(join(cfg.dist, 'index.html'), 'utf8');
     hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
   } catch { /* no build yet */ }
+  const api = (() => { try { return cfg.apiOrigin ? new URL(cfg.apiOrigin).origin : ''; } catch { return ''; } })();
   return (cspCache = [
-    "default-src 'self'", `script-src 'self' ${hashes.join(' ')}`.trim(), "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
-    "font-src 'self'", "connect-src 'self'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self' mailto:", "object-src 'none'",
+    "default-src 'self'", `script-src 'self' ${hashes.join(' ')}`.trim(), "style-src 'self' 'unsafe-inline'", `img-src 'self' data: ${api}`.trim(),
+    // The pages call the API through this server's own proxy (/api/vibeloop, same origin: VITE_API_BASE_URL=/api/vibeloop in both compose files),
+    // so 'self' covers them. The API origin is added only for a build whose VITE_API_BASE_URL is a full https address.
+    "font-src 'self'", `connect-src 'self' ${api}`.trim(),
+    "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self' mailto:", "object-src 'none'",
   ].join('; '));
 }
 

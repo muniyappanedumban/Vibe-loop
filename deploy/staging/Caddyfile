@@ -1,4 +1,18 @@
 # Privacy: no access log here on purpose. If one is ever added, filter request>uri (ads send coarse lat/lng in the query).
+# Content-Security-Policy for the admin host's three apps (bg vibeloop2, 5 Dec). The header NAME comes from CSP_HEADER: staging starts with
+# Content-Security-Policy-Report-Only (the browser only reports), and enforcing is CSP_HEADER=Content-Security-Policy in .env, no code change.
+# Only the API host may be called; images and media may come from any https address (media links are S3 or the API); styles allow inline
+# (React Native web writes style tags); no framing of these pages. The www host's policy is set by the landing server itself.
+(csp_admin) {
+	header {$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' https://{$API_HOST} wss://{$API_HOST}; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+}
+(csp_app) {
+	header {$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; font-src 'self' data:; connect-src 'self' https://{$API_HOST} wss://{$API_HOST}; worker-src 'self' blob:; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+}
+(csp_ads) {
+	header {$CSP_HEADER:Content-Security-Policy-Report-Only} "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: https:; media-src 'self' https:; font-src 'self' data:; connect-src 'self' https://{$API_HOST} https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+}
+
 {$API_HOST} {
 	# #310: the website gate is for Caddy's own forward_auth call (api:8000 inside the network) only; never answered from outside
 	@gate path /web-properties/gate
@@ -18,6 +32,7 @@
 	# Glow Adworks advertiser portal (web/, PAY-WEB-1): https://ADMIN_HOST/ads/ — files from deploy/<env>/ads-portal
 	redir /ads /ads/
 	handle_path /ads/* {
+		import csp_ads
 		# §12 website switch (#310): served only when an admin turned this site ON with this address, else 404
 		forward_auth api:8000 {
 			uri /web-properties/gate?prop=adsPortal
@@ -31,6 +46,7 @@
 	}
 	redir /app /app/
 	handle_path /app/* {
+		import csp_app
 		# §12 website switch (#310): served only when an admin turned this site ON with this address, else 404
 		forward_auth api:8000 {
 			uri /web-properties/gate?prop=webapp
@@ -46,6 +62,7 @@
 		file_server
 	}
 	handle {
+		import csp_admin
 		root * /srv/admin
 		try_files {path} /index.html
 		file_server
