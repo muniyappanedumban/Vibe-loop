@@ -6,8 +6,15 @@ Caption text goes to FFmpeg through a text FILE per line (textfile=), never insi
 import os, re
 
 FONT_DIR = os.path.join(os.path.dirname(__file__), "assets", "fonts")
-SCRIPTS = [(re.compile(r"[஀-௿]"), "NotoSansTamil-Regular.ttf"), (re.compile(r"[ऀ-ॿ]"), "NotoSansDevanagari-Regular.ttf"),
-           (re.compile(r"[ఀ-౿]"), "NotoSansTelugu-Regular.ttf")]
+# L1373: every Indian script the app writes in, each with its Noto font (OFL, assets/fonts/OFL.txt). A script whose font file isn't
+# there yet is not burned in (the subtitle side file stays); the owner approves the font downloads (BLOCKERS 5 Dec).
+SCRIPTS = [(re.compile(r"[\u0B80-\u0BFF]"), "NotoSansTamil-Regular.ttf"), (re.compile(r"[\u0900-\u097F]"), "NotoSansDevanagari-Regular.ttf"),
+           (re.compile(r"[\u0C00-\u0C7F]"), "NotoSansTelugu-Regular.ttf"), (re.compile(r"[\u0980-\u09FF]"), "NotoSansBengali-Regular.ttf"),
+           (re.compile(r"[\u0A80-\u0AFF]"), "NotoSansGujarati-Regular.ttf"), (re.compile(r"[\u0A00-\u0A7F]"), "NotoSansGurmukhi-Regular.ttf"),
+           (re.compile(r"[\u0C80-\u0CFF]"), "NotoSansKannada-Regular.ttf"), (re.compile(r"[\u0D00-\u0D7F]"), "NotoSansMalayalam-Regular.ttf"),
+           (re.compile(r"[\u0B00-\u0B7F]"), "NotoSansOriya-Regular.ttf"), (re.compile(r"[\u1C50-\u1C7F]"), "NotoSansOlChiki-Regular.ttf"),
+           (re.compile(r"[\uABC0-\uABFF\uAAE0-\uAAFF]"), "NotoSansMeeteiMayek-Regular.ttf"),
+           (re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]"), "NotoNastaliqUrdu-Regular.ttf")]
 DEFAULT_FONT = "NotoSans-Regular.ttf"
 MAX_AUDIO, MAX_CAPS = 8, 300
 _SAFE = re.compile(r"[A-Za-z0-9_./-]+")   # no quote, colon, comma or backslash can reach the filter string
@@ -21,10 +28,27 @@ def can_burn(ff: str) -> bool:
     except Exception: return False
 
 
-def font_for(text: str) -> str:
+def font_for(text: str) -> str | None:
+    """The font for the line's script; None when the line is in a script whose font isn't installed yet (it is then not burned in)."""
     for rx, f in SCRIPTS:
-        if rx.search(text or ""): return os.path.join(FONT_DIR, f)
+        if rx.search(text or ""):
+            path = os.path.join(FONT_DIR, f)
+            return path if os.path.exists(path) else None
     return os.path.join(FONT_DIR, DEFAULT_FONT)
+
+
+def shaped(text: str) -> bool:
+    """Indian scripts and Urdu need text shaping (joined letters, conjuncts; Urdu right to left); Latin text doesn't."""
+    return any(rx.search(text or "") for rx, _ in SCRIPTS)
+
+
+def can_shape(ff: str) -> bool:
+    """drawtext shapes text only when FFmpeg is built with libharfbuzz (its text_shaping option, FFmpeg 6.1+); right-to-left Urdu also
+    needs libfribidi. Without them conjuncts and Urdu come out broken, so those lines aren't burned in (the side file stays)."""
+    import subprocess
+    try: h = subprocess.run([ff, "-hide_banner", "-h", "filter=drawtext"], capture_output=True, text=True, timeout=10).stdout
+    except Exception: return False
+    return "text_shaping" in h
 
 
 def _num(v, lo, hi, d):
@@ -98,13 +122,16 @@ def audio_items(doc: dict, path_of) -> list[dict]:
     return out
 
 
-def caption_lines(caps: list, write_text) -> list[dict]:
-    """Each caption → up to two drawtext lines; write_text(str) -> path of a file holding that text."""
+def caption_lines(caps: list, write_text, shape: bool = True) -> list[dict]:
+    """Each caption → up to two drawtext lines; write_text(str) -> path of a file holding that text. A line whose script has no font
+    yet, or that needs shaping when this FFmpeg can't shape (shape=False), is left out: the subtitle side file still has it."""
     out = []
     for c in (caps or [])[:MAX_CAPS]:
         at = _num(c.get("at"), 0, 3600, 0); until = _num(c.get("until"), at + 0.5, 3600, at + 3)
         for i, line in enumerate([x for x in (c.get("text"), c.get("alt")) if x and str(x).strip()][:2]):
-            out.append({"file": write_text(" ".join(str(line).split())[:200]), "font": font_for(str(line)), "at": at, "until": until, "row": i, "size": _num(c.get("size"), 12, 96, 28)})
+            font = font_for(str(line))
+            if not font or (not shape and shaped(str(line))): continue
+            out.append({"file": write_text(" ".join(str(line).split())[:200]), "font": font, "at": at, "until": until, "row": i, "size": _num(c.get("size"), 12, 96, 28)})
     return out
 
 
@@ -210,7 +237,7 @@ def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: st
         return f
     out = os.path.join(scratch, f"tl-{secrets.token_hex(8)}.mp4"); temps.append(out)
     try:
-        lines = caption_lines(caps, write_text) if caps and can_burn(ff) else []
+        lines = caption_lines(caps, write_text, shape=can_shape(ff)) if caps and can_burn(ff) else []
         if not audio and not lines and not cuts: return False
         run(build(ff, video, out, audio, lines, has_voice, cuts=cuts, duck=duck_level(doc, feature(db, author, "duckCurve"))))
         os.replace(out, video); temps.remove(out); return True

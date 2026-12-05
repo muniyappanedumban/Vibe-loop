@@ -1,0 +1,24 @@
+"""L1373: burned-in subtitles pick the font of the line's script; a script whose font isn't installed, or a shaped script when FFmpeg
+can't shape, isn't burned in (the subtitle side file keeps it). Pure: no database, no FFmpeg."""
+import os
+from app import timeline_render as T
+
+SAMPLES = {"ta": "வணக்கம்", "hi": "नमस्ते", "te": "నమస్కారం", "bn": "নমস্কার", "gu": "નમસ્તે", "pa": "ਸਤਿ ਸ੍ਰੀ", "kn": "ನಮಸ್ಕಾರ",
+           "ml": "നമസ്കാരം", "or": "ନମସ୍କାର", "sat": "ᱥᱟᱱᱛᱟᱲᱤ", "mni": "ꯃꯤꯇꯩ", "ur": "اردو"}
+
+
+def test_every_script_has_its_own_font_or_none():
+    fonts = {k: T.font_for(v) for k, v in SAMPLES.items()}
+    for k, f in fonts.items():
+        assert f is None or os.path.exists(f), k
+    assert fonts["ta"].endswith("NotoSansTamil-Regular.ttf") and fonts["hi"].endswith("NotoSansDevanagari-Regular.ttf")
+    assert len({f for f in fonts.values() if f}) == sum(1 for f in fonts.values() if f)      # no two scripts share a font
+    assert T.font_for("hello").endswith(T.DEFAULT_FONT) and not T.shaped("hello")
+
+
+def test_a_line_without_its_font_or_shaping_is_not_burned():
+    w = lambda s: "f"
+    assert [x["row"] for x in T.caption_lines([{"text": "नमस्ते", "alt": "namaste"}], w, shape=False)] == [1]     # only the Latin line
+    assert len(T.caption_lines([{"text": "नमस्ते", "alt": "namaste"}], w, shape=True)) == 2
+    missing = [k for k, v in SAMPLES.items() if T.font_for(v) is None]
+    for k in missing: assert T.caption_lines([{"text": SAMPLES[k]}], w) == [], k
