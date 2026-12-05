@@ -216,5 +216,9 @@
 /admin/towns/{tid}/transfer
 /admin/users/by-short-id/{sid}
 /admin/vibemoji/pictures/{mid}
+/admin/vibemarks/{mid}
+/admin/vibemarks/{mid}/off
+/admin/vibemarks/{mid}/publish
+/admin/vibemarks/{mid}/rollback
 /admin/web-properties/{key}
 /admin/worthit/{pid}
