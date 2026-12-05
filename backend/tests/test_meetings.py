@@ -167,7 +167,7 @@ def test_a_recording_is_agreed_to_alone_and_taken_back(client, riya):
 def test_a_booking_declined_and_moved_can_be_confirmed(client, riya):
     (a,) = host_and(client, riya, "u1"); m = invite(client, riya, a).json()["id"]
     with SessionLocal() as db: db.get(H.MeetingParticipant, (m, me(client, riya)["id"])).response = "pending"; db.commit()      # as a booking starts (routes_services.py)
-    assert client.post(f"/meetings/{m}/respond", headers=riya, json={"response": "decline"}).json()["myResponse"] == "declined"
+    r = client.post(f"/meetings/{m}/respond", headers=riya, json={"response": "decline"}); assert r.json().get("myResponse") == "declined", r.text
     assert client.post(f"/meetings/{m}/reschedule", headers=riya, json={"startsAt": later(48)}).json()["myResponse"] == "accepted"
     assert client.post(f"/meetings/{m}/respond", headers=a, json={"response": "accept"}).json()["status"] == "confirmed"
 
@@ -196,6 +196,7 @@ def test_one_open_interview_per_application(client, admin, riya):
 @pytest.mark.parametrize("on", [False, True])
 def test_a_cancelled_meeting_opens_its_page_only_when_there_is_one(client, riya, monkeypatch, on):
     from app.config_resolver import BASE
+    from app import config; from app.cache import cache; monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()      # the switch is read through the cached config
     monkeypatch.setitem(BASE["features"], "meetingPages", on); (a,) = host_and(client, riya, "u1"); m = invite(client, riya, a).json(); uid = me(client, a)["id"]
     assert client.post(f"/meetings/{m['id']}/cancel", headers=riya).status_code == 200
     with SessionLocal() as db: n = db.query(M.Notice).filter(M.Notice.user_id == uid, M.Notice.title.like("Cancelled%")).one(); assert (n.route == "Meeting") is on

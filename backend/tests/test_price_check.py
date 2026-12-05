@@ -20,8 +20,8 @@ def test_seller_is_told_and_nothing_is_refused(client, admin, riya, monkeypatch)
         ids = [M.nid("p") for _ in range(LEAST)]
         db.add_all([M.Product(id=i, creator_id="u4", title="t", desc="", price=14900, media_url=None, kind="digital") for i in ids]); db.commit()
     try:
-        item = {"title": "Presets", "price": 1490000, "mediaUrl": f"/media/{mid}.zip"}
-        r = client.post("/store/products", json=item, headers=riya); assert r.status_code == 200 and r.json()["priceNote"] is None   # OFF
+        item = {"title": "Presets", "price": 1490000, "mediaUrl": f"/media/{mid}.zip", "rightsDeclared": True}      # a paid file needs the seller's word that they may sell it
+        r = client.post("/store/products", json=item, headers=riya); assert r.status_code == 200 and r.json()["priceNote"] is None, r.text   # OFF
         monkeypatch.setitem(BASE["features"], "priceCheck", True)
         r = client.post("/store/products", json=item, headers=riya).json()
         assert "much higher" in r["priceNote"] and r["price"]["amount"] == 1490000 and r["active"]                                 # listed as asked

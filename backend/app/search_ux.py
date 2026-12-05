@@ -20,7 +20,7 @@ from .db import Base, get_db
 from . import models as M
 from .security import current_user, audit
 from .perms import perm
-from .config import JWT_SECRET
+from .hmac_keys import mac
 
 router = APIRouter()
 ANA = perm("analytics")
@@ -45,7 +45,7 @@ class SearchFeedback(Base):
 
 def _who(uid: str) -> str:
     day = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
-    return hashlib.sha256(f"{JWT_SECRET}:search:{day}:{uid}".encode()).hexdigest()[:16]
+    return mac("search.day", f"{day}:{uid}".encode(), 16)   # own subkey, never the sign-in secret
 
 def log(db: Session, u: M.User, out: dict, module: str, ms: int, private: bool):
     if private or out.get("restricted"): return

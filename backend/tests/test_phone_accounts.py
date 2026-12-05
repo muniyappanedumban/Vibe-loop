@@ -14,6 +14,12 @@ mail = lambda n: f"shop{n}@example.com"   # noqa: E731
 def _on(monkeypatch): monkeypatch.setitem(BASE["features"], "phoneAccounts", True)
 
 
+@pytest.fixture(autouse=True)
+def _no_resend_wait(monkeypatch):
+    """These tests ask for several codes in a row; the 30 s resend wait (auth_otp.RESEND_SEC) is tested on its own and isn't what is proven here."""
+    from app import auth_otp; monkeypatch.setattr(auth_otp, "RESEND_SEC", 0)
+
+
 def first(client):
     r = register(client, email=mail(1), phone=PH); x = verify(client, email=mail(1), emailCode=r["email"]["demoCode"], phoneCode=r["phone"]["demoCode"], ticket=r["signupTicket"]); assert x.status_code == 200, x.text
     return who(x.json())

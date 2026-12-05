@@ -495,7 +495,8 @@ def test_whoever_ends_a_suspension_gives_time():
             if not w or (p.name, f.name) in OTHER_THINGS: continue
             seen.add((p.name, f.name))
             if not any(isinstance(n, ast.Call) and getattr(n.func, "id", "") == "after_suspension" for n in ast.walk(f)): bad.append((p.name, f.name))
-    assert bad == [] and seen == {("main.py", "admin_user"), ("routes_trust.py", "decide_appeal"), ("routes_deactivate.py", "reactivate")}, (bad, seen)
+    assert bad == [] and seen == {("main.py", "admin_user"), ("routes_trust.py", "decide_appeal"), ("routes_deactivate.py", "reactivate"),
+                                  ("suspend_days.py", "_lift")}, (bad, seen)      # suspensions with an end (5bc8aa57a): _lift calls after_suspension too
 OTHER_THINGS = {("routes_channels.py", "admin_suspend"), ("routes_identity.py", "admin_town")}      # channels and Hoods, not people
 def test_the_hourly_purge_in_the_same_second(client):
     """The suspension's end is in the middle of its transaction: the purge waits, reads the new date, and erases nobody."""

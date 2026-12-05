@@ -5,7 +5,7 @@ import threading
 from app import jobs, main
 
 APP = pathlib.Path(main.__file__).parent
-HELPERS = {"app.main.start_loops", "app.safe_arrival._loop"}      # they start or run the others
+HELPERS = {"app.main.start_loops", "app.safe_arrival._loop", "app.after_restore.when_ready", "app.module_stats.run"}      # they start or run the others (when_ready starts start_loops; module_stats.loop calls run)
 
 
 def started(monkeypatch):

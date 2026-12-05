@@ -21,7 +21,8 @@ def test_counted_only_by_choice_and_deleted_after(client, riya, monkeypatch):
     assert read() and not kept() and put(True).status_code == 403
     monkeypatch.setitem(BASE["features"], "digestHour", True); monkeypatch.setattr(adult, "is_known_adult", lambda u: False); assert put(True).status_code == 403      # never for children
     monkeypatch.setattr(adult, "is_known_adult", lambda u: True); assert read() and not kept()
-    assert put(True).json()["digest"]["usual"] is True and read() and read() and kept() == 2
+    r = put(True); assert r.status_code == 200, r.text
+    assert r.json()["digest"]["usual"] is True and read() and read() and kept() == 2
     with SessionLocal() as db:
         u = db.get(M.User, uid); d = NR.digest_of(db, u); assert NR._hour_of(db, u, d) is None
         now = time.gmtime().tm_hour; db.get(M.KV, (NR.HOURS, uid)).value = {"h": [9 if i == now else 0 for i in range(24)]}; assert NR._hour_of(db, u, d) == now; db.rollback()

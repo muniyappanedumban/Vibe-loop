@@ -69,7 +69,9 @@ def test_a_contest_entry_of_a_private_account_is_for_its_followers(client, riya)
         with SessionLocal() as db: db.delete(db.get(ChallengeEntry, eid)); db.flush(); db.delete(db.get(Challenge, cid)); db.commit()
 
 
-def test_merch_links_dont_answer_a_blocked_person(client, riya):
+def test_merch_links_dont_answer_a_blocked_person(client, riya, monkeypatch):
+    from app import config; from app.cache import cache; from app.config_resolver import BASE
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear(); monkeypatch.setitem(BASE["features"], "creatorSales", True)      # merch links sit behind creatorSales (OFF)
     u3 = u(client, "u3"); assert client.put("/me/merch-links", headers=riya, json=[{"title": "Mugs", "url": "https://shop.example.com/mugs"}]).status_code == 200
     ask = lambda: (client.get("/creators/usr_riya/merch", headers=u3).status_code, client.post("/creators/usr_riya/merch/0/click", headers=u3).status_code)   # noqa: E731
     assert ask() == (200, 200); edge("usr_riya", "block", "u3", True)

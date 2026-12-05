@@ -270,7 +270,7 @@ def remind_office(db: Session) -> int:
     from ..kvutil import kv_ms
     now, n = now_ms(), 0
     for s in db.scalars(select(OfficeSlot).where(OfficeSlot.status == "booked", OfficeSlot.booked_by.is_not(None), OfficeSlot.starts_at.between(now, now + 3_600_000))).all():
-        if not db.execute(insert(M.KV).values(ns="office_told", key=f"{s.id}:{s.booked_by}", value={"at": now}).on_conflict_do_nothing()).rowcount: continue
+        if db.execute(insert(M.KV).values(ns="office_told", key=f"{s.id}:{s.booked_by}", value={"at": now}).on_conflict_do_nothing().returning(M.KV.key)).scalar() is None: continue      # returning(): rowcount is -1 here
         db.commit(); n += 1
         for uid in (s.creator_id, s.booked_by): push_always(uid, "Office hours within an hour", s.topic or "Your slot is about to begin", "OfficeHours")
     db.execute(M.KV.__table__.delete().where(M.KV.ns == "office_told", kv_ms("at") < now - 2 * DAY)); db.commit(); return n

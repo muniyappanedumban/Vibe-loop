@@ -22,7 +22,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from . import models as M
 from .brands import Brand
-from .config import JWT_SECRET
+from .hmac_keys import mac
 from .db import Base, get_db
 from .perms import perm
 from .ratelimit import ip_limit
@@ -99,7 +99,7 @@ def follow(code: str, req: Request, db: Session = Depends(get_db)):
     if not lk or not lk.active or not b or b.status != "active" or not allowed(b, lk.url): raise HTTPException(404, "Link not found")
     day = M.now_ms() // 86_400_000; ua = req.headers.get("user-agent", "")[:300]
     ip = req.client.host if req.client else ""
-    visitor = hashlib.sha256(f"{JWT_SECRET}:{day}:{lk.id}:{ip}:{ua}".encode()).hexdigest()[:24]  # rotates daily; raw IP never stored
+    visitor = mac("promo.visitor", f"{day}:{lk.id}:{ip}:{ua}".encode(), 24)   # own subkey, never the sign-in secret (R114 HMAC root key)  # rotates daily; raw IP never stored
     ref = (urlsplit(req.headers.get("referer", "")).hostname or "")[:80]
     dev = _device(ua)
     if dev != "bot":

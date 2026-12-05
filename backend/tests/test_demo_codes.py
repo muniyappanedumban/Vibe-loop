@@ -63,5 +63,5 @@ def test_no_route_returns_a_demo_code_without_the_helper():
         if p.name in ("demo_codes.py", "logsafe.py"): continue
         for n, line in enumerate(p.read_text().splitlines(), 1):
             if re.search(r'\[?"demoCodes?"\]?\s*[\]:]?\s*[=:]', line) and "shown(" not in line:
-                assert (p.name, line.strip()) in {("routes_identity.py", 'if DEMO_OTP: d["demoCode"] = code'), ("routes_identity.py", '**({"demoCode": e["demoCode"]} if "demoCode" in e else {})}')}, f"{p.name}:{n}"; found += 1
-    assert found == 2 and "sent_shape(to, shown(" in (app / "routes_identity.py").read_text() and (app / "routes_identity.py").read_text().count("sent_shape(") == 2
+                assert (p.name, line.strip()) in {("routes_identity.py", 'if DEMO_OTP: d["demoCode"] = code'), ("routes_identity.py", '**({"demoCode": e["demoCode"]} if "demoCode" in e else {})}'), ("phone_accounts.py", 'return {"sent": True, "expiresIn": MAIL_MS // 1000, "message": "If that account uses this number, we sent a code to its email. You can also use its authenticator app.", **({"demoCode": out["demoCode"]} if "demoCode" in out else {})}')}   # phone_accounts passes on auth_otp.issue()'s code, which shown() already made, f"{p.name}:{n}"; found += 1
+    assert found == 3 and "sent_shape(to, shown(" in (app / "routes_identity.py").read_text() and (app / "routes_identity.py").read_text().count("sent_shape(") == 2
