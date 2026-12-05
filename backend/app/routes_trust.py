@@ -189,6 +189,8 @@ EXPORT_EXTRA = {"product_access": ("user_id", "product_id mode at"),            
                 "glow_asks": ("author_id", "kind text status answer_post_id at"), "glow_trails": ("owner_id", "kind title about category items visibility status at"),
                 "sticker_answers": ("user_id", "sticker_id value at")}  # #180 your pitches
 
+LEFT = "(a person who left)"
+
 def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
     """(rows by table, what is missing). export_tables says what each side of a row may have; a table it doesn't know is left out and named."""
     from sqlalchemy import select as _select
@@ -196,7 +198,7 @@ def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
     from . import export_tables as X
     out: dict = {}; missing: list = []
     from .leaving import Leaving
-    lv = Leaving(db, but=uid)      # a row that names somebody who is leaving (a friend, a follower, ...) stays out of the download
+    lv = Leaving(db, but=uid)      # a row that names somebody who is leaving (a friend, a follower, ...) keeps the person's own data, with "(a person who left)" in their place
     extra = [(n, c, cols.split()) for n, (c, cols) in EXPORT_EXTRA.items()]
     for name, col, given in [*((n, c, None) for n, c in _user_fk_columns()), *extra]:
         if name in EXPORT_SKIP_TABLES or name == "users": continue
@@ -212,7 +214,7 @@ def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
         rows = [dict(r) for r in rows[:EXPORT_ROW_LIMIT]]
         others = lambda r: {v for k, v in r.items() if k != col and isinstance(v, str) and 0 < len(v) <= 40}   # noqa: E731  ids are at most 40 characters
         lv.load(set().union(*map(others, rows)) if rows else ())          # one indexed lookup per table, only for the ids in hand
-        rows = [r for r in rows if not any(v in lv for v in others(r))]
+        rows = [{k: (LEFT if k != col and isinstance(v, str) and v in lv else v) for k, v in r.items()} for r in rows]      # their own row stays; who left is not named
         if rows: out.setdefault(name, []).extend(rows)
     return out, sorted(set(missing))
 
