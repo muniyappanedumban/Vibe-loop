@@ -50,14 +50,15 @@ def figures(db: Session, day: str) -> dict:
 
 def exceptions(db: Session, day: str) -> list[dict]:
     """What finance must look at for that day before closing it. Each names the order or refund."""
-    s, e = _span(day); O = M.Order; out = []
-    for o in db.scalars(select(O).where(O.status.in_(("creating", "unknown")), O.at >= s, O.at < e).limit(500)):
+    s, e = _span(day); O = M.Order; out = []; real = (O.test_mode.is_(False), ~O.note.startswith("demo"))      # as figures(): test-mode and demo orders apart
+    for o in db.scalars(select(O).where(O.status.in_(("creating", "unknown")), O.at >= s, O.at < e, *real).limit(500)):
         out.append({"kind": "payment_unknown", "id": o.id, "detail": "The gateway never gave a clear answer. Use Recheck"})
-    for o in db.scalars(select(O).where(O.status == "paid", O.paid_at.is_(None), O.at >= s, O.at < e).limit(500)):
+    for o in db.scalars(select(O).where(O.status == "paid", O.paid_at.is_(None), O.at >= s, O.at < e, *real).limit(500)):
         out.append({"kind": "paid_without_time", "id": o.id, "detail": "Paid, but no paid time"})
-    for r in db.scalars(select(R.Refund).where(R.Refund.status.in_(("requested", "processing")), R.Refund.at >= s, R.Refund.at < e).limit(500)):
+    for r in db.scalars(select(R.Refund).join(O, O.id == R.Refund.order_id).where(R.Refund.status.in_(("requested", "processing")), R.Refund.at >= s, R.Refund.at < e, *real).limit(500)):
         out.append({"kind": "refund_open", "id": r.id, "detail": f"Refund {r.status} for order {r.order_id}"})
-    over = select(R.Refund.order_id, func.sum(R.Refund.amount).label("n")).where(R.Refund.status == "processed").group_by(R.Refund.order_id).subquery()
+    day_orders = select(O.id).where(O.paid_at >= s, O.paid_at < e, *real)      # only that day's orders, not every refund ever (vibeloop5)
+    over = select(R.Refund.order_id, func.sum(R.Refund.amount).label("n")).where(R.Refund.status == "processed", R.Refund.order_id.in_(day_orders)).group_by(R.Refund.order_id).subquery()
     for oid, n, amt in db.execute(select(O.id, over.c.n, O.amount).join(over, over.c.order_id == O.id).where(over.c.n > O.amount, O.paid_at >= s, O.paid_at < e).limit(500)):
         out.append({"kind": "over_refunded", "id": oid, "detail": f"Refunded {int(n)} of {int(amt)}"})
     return out
@@ -104,7 +105,7 @@ class ReopenIn(BaseModel): reason: str = Field(min_length=10, max_length=300)
 @router.post("/admin/money/close/{day}/reopen")
 def reopen(day: str, b: ReopenIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     from .kvutil import kv_lock
-    _on(db); r = kv_lock(db, NS, day); v = dict(r.value or {})
+    _on(db); _span(day); r = kv_lock(db, NS, day); v = dict(r.value or {})
     if not v.get("closed"): raise HTTPException(409, "This day isn't closed")
     v.update(closed=False, history=[*(v.get("history") or []), {"at": M.now_ms(), "by": a.handle, "what": "reopened", "note": b.reason.strip()}])
     r.value = v; audit(db, a.handle, "finance.reopen", f"{day}: {b.reason.strip()}"); db.commit(); return _day_json(db, day)

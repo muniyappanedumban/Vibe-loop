@@ -42,3 +42,12 @@ def test_close_with_exceptions_and_reopen(client, admin, riya, on):
     today = dt.datetime.fromtimestamp((M.now_ms() + IST) / 1000, dt.timezone.utc).date().isoformat()
     assert client.post(f"/admin/money/close/{today}", headers=admin, json={"note": "too early for that"}).status_code == 409
     assert any(x["day"] == day for x in client.get("/admin/money/close?days=3", headers=admin).json())
+
+
+def test_refund_exceptions_and_test_orders_apart(client, admin, on):
+    day, at = yesterday(); paid = order(at)
+    with SessionLocal() as db:
+        db.add(M.Order(user_id="u1", kind="tip", ref_id="usr_riya", creator_id="usr_riya", amount=500, currency="INR", provider="razorpay", status="unknown", at=at, fee=0, test_mode=True)); db.commit()     # a test-mode payment: never an exception
+        db.add(R.Refund(order_id=paid, amount=4000, status="requested", at=at)); db.add(R.Refund(order_id=paid, amount=7000, status="processed", at=at, processed_at=at)); db.add(R.Refund(order_id=paid, amount=5000, status="processed", at=at, processed_at=at)); db.commit()
+    kinds = sorted(x["kind"] for x in client.get(f"/admin/money/close/{day}", headers=admin).json()["exceptions"])
+    assert kinds == ["over_refunded", "refund_open"]
