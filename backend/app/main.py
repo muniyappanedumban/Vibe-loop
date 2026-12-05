@@ -495,6 +495,8 @@ def patch_loop(loop_id: str, b: LoopPatch, u: M.User = Depends(require("creator"
     if b.status:
         if b.status not in ("testing", "locked", "archived"): raise HTTPException(400, "Use the release gate to publish")
         l.status = b.status; audit(db, u.handle, f"loop.{b.status}", l.id)
+        if b.status == "archived":
+            from .loop_learning import on_archive; on_archive(db, u, l)      # L1613 (features.learningArchive, OFF): a failed Loop goes into the owner's private memory
     if b.failReason is not None: l.fail_reason = b.failReason
     if b.silent is not None: l.silent = b.silent
     if b.paidOnly is not None:
@@ -1496,3 +1498,4 @@ from . import admin_settings_registry; app.include_router(admin_settings_registr
 from . import r171_hush  # noqa: F401  R171 Hush redesign switches (callsHub OFF; vibeloop2)
 from . import audit_chain; app.include_router(audit_chain.router)  # R169 6.5 tamper-evident audit (features.auditChain, OFF; vibeloop5 bg)
 from . import ad_why; app.include_router(ad_why.router)  # R170 why an ad did not show: the first failing condition, staff only (vibeloop5 bg)
+from . import loop_learning; app.include_router(loop_learning.router)  # Glow gaps L1617 Loop vs previous (features.loopCompare OFF) and L1613 Learning Archive (features.learningArchive OFF)
