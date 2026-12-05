@@ -42,7 +42,8 @@ def may_see(db: Session, viewer: M.User, owner: M.User) -> bool:
 def get_score(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     o = db.get(M.User, uid)
-    if not o or not may_see(db, u, o): raise HTTPException(404, "Not available")
+    from .leaving import gone_for
+    if not o or gone_for(u, o) or not may_see(db, u, o): raise HTTPException(404, "Not available")   # leaving, erased or suspended: as if not there
     return {"score": score(db, o.id), **({"who": (o.settings or {}).get("snapScoreWho", "nobody")} if o.id == u.id else {})}
 
 
