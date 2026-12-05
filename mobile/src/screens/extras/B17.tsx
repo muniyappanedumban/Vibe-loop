@@ -4,7 +4,7 @@ import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
-import { View, Text, ActivityIndicator, Pressable } from 'react-native';
+import { View, Text, ActivityIndicator, Pressable, Linking } from 'react-native';
 import { Icon } from '../../components/Icon';
 import { useFocusEffect } from '@react-navigation/native';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, Section, Row, useToast } from '../../components/UI';
@@ -39,7 +39,7 @@ function useAct(reload: () => void, show: (m: string, k?: 'ok' | 'err') => void)
 
 // ---------------- Silent Check ----------------
 words($t);
-type Check = { id: string; asker: U; target: U; answer: 'ok' | 'not_now' | 'need_help' | null; note: string; answeredAt: number | null; at: number; mine: boolean; forMe: boolean; alerted: number; sent?: number | null };
+type Check = { id: string; asker: U; target: U; answer: 'ok' | 'not_now' | 'need_help' | null; note: string; answeredAt: number | null; at: number; mine: boolean; forMe: boolean; alerted: number; sent?: number | null; nobodyTold?: boolean };
 type Silent = { friends: U[]; helpers: U[]; incoming: Check[]; sent: Check[]; alerts: Check[]; leftToday: number; maxHelpers: number };
 const ANS: Record<string, { label: string; color: string }> = { ok: { label: 'I’m ok', color: C.money }, not_now: { label: 'Not now', color: '#C9A400' }, need_help: { label: 'Need help', color: '#E5484D' } };
 export function SilentCheck() {
@@ -69,7 +69,7 @@ export function SilentCheck() {
               {(['ok', 'not_now', 'need_help'] as const).filter(a => a !== c.answer).map(a =>
                 <Btn key={a} small kind={a === 'need_help' ? 'danger' : a === 'ok' ? 'prism' : 'ghost'} title={ANS[a].label} disabled={busy} onPress={() => reply(c, a)} />)}
             </View>
-          </> : <View style={{ marginTop: 8 }} accessibilityLiveRegion="polite"><Tag label={$t("app.screens.extras.B17.you_asked", "YOU ASKED FOR HELP")} color="#E5484D" />{isOld(c) ? null : <Text style={[T.body, { marginTop: 6 }]}>{helpLine(c)}</Text>}{err ? <Text style={[T.small, { color: C.danger }]}>{$t("app.screens.extras.B17.not_fresh", "This couldn’t be refreshed.")} {callLine()}</Text> : null}</View>}
+          </> : <View style={{ marginTop: 8 }} accessibilityLiveRegion="polite"><Tag label={$t("app.screens.extras.B17.you_asked", "YOU ASKED FOR HELP")} color="#E5484D" />{isOld(c) ? null : <Text style={[T.body, { marginTop: 6 }]}>{helpLine(c)}</Text>}{!isOld(c) && c.nobodyTold === true ? <Btn small kind="danger" title={$t("app.screens.extras.B17.call_112", "Call 112")} onPress={() => { Linking.openURL('tel:112').catch(() => {}); }} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}{err ? <Text style={[T.small, { color: C.danger }]}>{$t("app.screens.extras.B17.not_fresh", "This couldn’t be refreshed.")} {callLine()}</Text> : null}</View>}
           {lost?.id === c.id && c.answer !== 'need_help' ? <Text accessibilityRole="alert" style={[T.body, { color: C.danger, marginTop: 6 }]}>{lost.say}</Text> : null}
         </Card>)}
       </Section>

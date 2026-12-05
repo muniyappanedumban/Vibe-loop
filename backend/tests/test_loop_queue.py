@@ -75,3 +75,33 @@ def test_a_running_call_is_found_after_the_module_closed_and_bulk_off_leaves_it(
     r = client.post("/admin/features/center/bulk", headers=admin, json={"ids": ["safeCircle"], "enabled": False, "reason": "quiet evening", "dryRun": True}).json(); assert r["skipped"] == ["safeCircle"]
     base(client, admin, {"features": {"safeCircle": False}})
     assert client.get("/safe-circle", headers=riya).json()["mine"]["id"] == b and len(client.get("/safe-circle", headers=u1).json()["calls"]) == 1 and client.get("/safe-circle", headers=u3).status_code == 404
+
+
+def test_who_asks_for_help_learns_at_once_when_nobody_can_be_told(client, riya, admin, u1, monkeypatch):
+    """No phone, or signed out everywhere: no alert reaches that helper, and the page says so with 112 instead of waiting for an answer."""
+    from app.addons.routes_addons_b17 import B17SilentCheck as Check
+    from app.deadletter import DeadLetter
+    monkeypatch.setattr("app.push._submit", lambda *a: None)      # nothing is sent behind this test's back
+    base(client, admin, {"features": {"safeCircle": True}}); assert client.put("/addons/b17/silent/helpers", headers=riya, json={"ids": ["u1"]}).status_code == 200
+    def phone(on, **kw):
+        with SessionLocal() as db:
+            db.query(M.PushToken).filter_by(user_id="u1").delete()
+            if on: db.add(M.PushToken(token="ExponentPushToken[help]", user_id="u1", platform="android", provider="expo", **kw))
+            db.commit()
+    page = lambda: client.get("/safe-circle", headers=riya).json()      # noqa: E731
+    phone(True); assert page()["helpers"][0]["canReach"] is True
+    phone(True, session_id="gone"); assert page()["helpers"][0]["canReach"] is False      # that sign-in has ended
+    phone(False); assert page()["helpers"][0]["canReach"] is False
+    m = client.post("/safe-circle", headers=riya, json={}).json()["mine"]
+    assert (m["sent"], m["nobodyTold"], m["people"][0]["told"]) == (0, True, False)
+    def letter(status):
+        with SessionLocal() as db:
+            for d in db.query(DeadLetter).filter(DeadLetter.ref == f"help:{m['id']}:u1"): d.status = status
+            db.commit()
+    def asked(ago):
+        with SessionLocal() as db: db.get(Check, m["id"]).answered_at = M.now_ms() - ago; db.commit()
+    phone(True); letter("open"); asked(0); assert page()["mine"]["nobodyTold"] is False      # on its way
+    asked(60_000); assert page()["mine"]["nobodyTold"] is True                               # a minute, and it went out to nobody
+    letter("done"); x = page()["mine"]; assert (x["sent"], x["nobodyTold"], x["people"][0]["told"]) == (1, False, True)
+    phone(False)
+
