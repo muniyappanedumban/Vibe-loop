@@ -7,7 +7,7 @@ def test_group_stickers(client, riya, monkeypatch):
     from app.db import SessionLocal
     from app.cache import cache
     from tests.conftest import login
-    db = SessionLocal(); c = M.Conv(group=True, members=["usr_riya", "u1"], name="Inside"); db.add(c); db.commit(); cid = c.id; email = db.get(M.User, "u2").email; db.close()
+    db = SessionLocal(); c = M.Conv(group=True, members=["usr_riya", "u1"], title="Inside", created_by="usr_riya"); db.add(c); db.commit(); cid = c.id; email = db.get(M.User, "u2").email; db.close()
     body = {"text": "the samosa incident", "art": "chai"}
     assert client.post(f"/conv/{cid}/stickers", headers=riya, json=body).status_code == 404       # OFF
     monkeypatch.setitem(BASE["features"], "groupStickers", True); cache.clear()

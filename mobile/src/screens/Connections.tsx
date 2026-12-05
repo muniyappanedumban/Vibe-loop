@@ -34,7 +34,7 @@ export function Connections({ navigation }: any) {
     <View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]}>{p.name}</Text><Text style={T.small}>{p.handle}</Text></View>
     {tab === 'requests' ? <><Btn small title={$t("app.screens.Connections.accept", "Accept")} disabled={busy} onPress={() => act(call('POST', `/friends/requests/${x.id}/accept`), $t("app.screens.Connections.now_friends", "You're friends now"))} />
       <Btn small kind="ghost" title={$t("app.screens.Connections.decline", "Decline")} disabled={busy} onPress={() => act(call('POST', `/friends/requests/${x.id}/decline`), $t("app.screens.Connections.declined", "Declined"))} /></> : null}
-    {tab === 'sent' ? <Btn small kind="ghost" title={$t("app.screens.Connections.cancel", "Cancel request")} disabled={busy} onPress={() => act(call('POST', `/friends/requests/${x.id}/cancel`), $t("app.screens.Connections.cancelled", "Request cancelled"))} /> : null}
+    {tab === 'sent' ? <Btn small kind="ghost" title={$t("app.screens.Connections.cancel", "Cancel request")} disabled={busy} onPress={() => act(call('POST', `/me/friend-requests/${x.id}/cancel`), $t("app.screens.Connections.cancelled", "Request cancelled"))} /> : null}
     {tab === 'followers' ? <Btn small kind="ghost" title={$t("app.screens.Connections.remove", "Remove")} disabled={busy} onPress={() => act(call('DELETE', `/me/followers/${p.id}`), $t("app.screens.Connections.removed", "Removed from your followers"))} /> : null}
     {tab === 'following' ? <Btn small kind="ghost" title={$t("app.screens.Connections.unfollow", "Unfollow")} disabled={busy} onPress={() => { so.follow(p.id); setTimeout(load, 600); }} /> : null}
   </Card>; };

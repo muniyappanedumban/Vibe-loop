@@ -2,7 +2,7 @@
 What already existed is reused (friends and requests: routes_identity; follows and follow requests: routes_v6 and follow_lists;
 contact matching: contact_match; nearby: Orbit, admin-only; blocks). Added here, no new tables:
   GET    /me/connections                 counts for the Connections screen's tabs (own data only)
-  POST   /friends/requests/{rid}/cancel  the sender takes back a pending friend request (always allowed: taking back is never blocked)
+  POST   /me/friend-requests/{rid}/cancel the sender takes back a pending friend request (always allowed: taking back is never blocked)
   DELETE /me/followers/{uid}             remove someone who follows you (they are not told; they can follow again unless blocked)
   GET    /users/{uid}/mutual             friends you both have, as far as you may see them (leaving rule, blocks)
 Friend requests, follows and nearby stay three separate things: nothing here turns one into another."""
@@ -39,7 +39,7 @@ def counts(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
             "blocked": n(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "block", M.Edge.user_id == u.id))}
 
 
-@router.post("/friends/requests/{rid}/cancel")
+@router.post("/me/friend-requests/{rid}/cancel")   # not under /friends/requests/{rid}/{action}: that route (routes_identity) is matched first
 def cancel(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     r = db.get(M.FriendRequest, rid[:40])
     if not r or r.from_id != u.id: raise HTTPException(404, "Request not found")
@@ -73,7 +73,8 @@ def mutual(uid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     follower = db.get(M.Edge, (u.id, "follow", t.id)) is not None
     if is_private(t) and not (are_friends(db, u.id, t.id) or follower):
         return {"count": len(ids), "items": []}                          # a private person's friends are not named to strangers: the count only, as the profile shows
-    people = list(db.scalars(select(M.User).where(M.User.id.in_(ids[:20])))) if ids else []
+    from .adult import may_meet
+    people = [x for x in (db.scalars(select(M.User).where(M.User.id.in_(ids[:40]))) if ids else []) if may_meet(db, u, x)][:20]   # never names an under-18 to an adult outside friends
     return {"count": len(ids), "items": [user_json(x) for x in people]}
 
 
