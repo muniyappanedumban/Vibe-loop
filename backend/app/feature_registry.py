@@ -268,7 +268,7 @@ V2 = {"F001": "glow.discovery.mood", "F002": "glow.discovery.timebox", "F003": "
       "F026": "glow.reactions", "F027": "glow.follow", "F028": "glow.embed", "F029": "glow.remix"}
 # The owner's dotted name → the ONE real switch (camelCase, like every other features.* key). Built by vibeloop5 (#349) or
 # already existing. A target that isn't on the server yet resolves OFF (fail closed) until its module ships.
-ALIASES = {"glow.video.live": "live", "glow.follow": "followRequests", "hush.vault": "hiddenVault",          # existing core switches
+ALIASES = {"game_mokshapatam": "game_snakeladder", "glow.video.live": "live", "glow.follow": "followRequests", "hush.vault": "hiddenVault",          # existing core switches
            "glow.discovery.mood": "moodDiscovery", "glow.discovery.timebox": "timeBox", "glow.trails": "loopTrails",
            "glow.local": "places", "glow.spaces": "towns", "glow.pulse": "loopPulse", "glow.questions": "communityQuestions",
            "glow.moments": "momentCards", "glow.digest": "dailyDigest", "glow.skills": "skillJourney", "glow.requests": "creatorRequests",

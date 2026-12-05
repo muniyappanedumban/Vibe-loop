@@ -9,7 +9,7 @@ import { api, useSettingsChanged } from '../api';
 import { KIT } from '../App';
 
 type Layer = Record<string, unknown>;
-type Game = { id: string; name: string; group: string; modes: string[]; min: number; max: number; minutes: number; rules: string[]; voice: boolean; judged: boolean; retired?: boolean };
+type Game = { id: string; name: string; group: string; modes: string[]; min: number; max: number; minutes: number; rules: string[]; voice: boolean; judged: boolean; retired?: boolean; aliasOf?: string | null };
 type Mode = { mode: string; reason?: string };
 type Tune = { strength: number | null; timeBudgetMs: number | null; by?: string; at?: number; reason?: string };
 const GROUPS: Record<string, string> = { nostalgic: 'Indian nostalgic', childhood: 'Childhood', social: 'Social' };
@@ -31,14 +31,16 @@ export function GamesDesk() {
   useEffect(() => { load(); }, [load]); useSettingsChanged(load);
   const feats = (base?.features ?? {}) as Record<string, unknown>;
   const run = async (f: () => Promise<unknown>, done: string) => { setBusy(true); setMsg(null); try { await f(); setMsg(done); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  const setFeat = (k: string, v: boolean) => run(() => api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...feats, [k]: v } } }), `${k}: ${v ? 'ON' : 'OFF'}`);
+  // D3: an old name of this game's switch (game_mokshapatam for game_snakeladder) is turned off with it, so OFF really is off.
+  const olds = (k: string) => (games ?? []).filter(g => g.aliasOf && `game_${g.aliasOf}` === k).map(g => `game_${g.id}`);
+  const setFeat = (k: string, v: boolean) => run(() => api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...feats, [k]: v, ...(v ? {} : Object.fromEntries(olds(k).map(o => [o, false]))) } } }), `${k}: ${v ? 'ON' : 'OFF'}`);
   const setMode = (k: string, mode: string) => run(() => api(`/admin/features/modes/${k}`, { method: 'PUT', body: { mode, reason: reason.trim() } }), `${k}: ${mode.replace('_', ' ')}`);
   const setTune = (id: string) => run(() => api(`/admin/games/tuning/${id}`, { method: 'PUT', body: { strength: draft.strength ? Number(draft.strength) : null, timeBudgetMs: draft.time ? Number(draft.time) : null, reason: reason.trim() } }), `${id}: difficulty saved`);
   const resetTune = (id: string) => run(() => api(`/admin/games/tuning/${id}/reset`, { method: 'POST', body: { reason: reason.trim() } }), `${id}: back to its defaults`);
-  const shown = useMemo(() => (games ?? []).filter(g => !q || g.name.toLowerCase().includes(q.toLowerCase()) || g.group.includes(q.toLowerCase())), [games, q]);
+  const shown = useMemo(() => (games ?? []).filter(g => !g.aliasOf).filter(g => !q || g.name.toLowerCase().includes(q.toLowerCase()) || g.group.includes(q.toLowerCase())), [games, q]);
   if (!games || !base) return <Card title="Games"><p className="muted">{err ?? 'Loading…'}</p></Card>;
   const master = feats.chatGames === true; const ok = reason.trim().length >= 5;
-  const allOn = games.every(g => feats[`game_${g.id}`] === true);
+  const allOn = games.filter(g => !g.aliasOf).every(g => feats[`game_${g.id}`] === true);
 
   return (
     <div className="grid">

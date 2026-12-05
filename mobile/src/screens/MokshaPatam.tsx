@@ -48,7 +48,7 @@ function Banner({ w }: { w: number }) {
 export function GameSnakes({ route, navigation }: any = {}) {
   const matchId: string | undefined = route?.params?.gameId; const other: string = route?.params?.other || 'Opponent'; const myId = useSession(x => x.activeId);
   const { g, msg, busy: sending, load, send } = useMatch<SLServer>(matchId, navigation); const v = g?.state?.players ? g.state : null;
-  const on = useConfig(x => gamesOn(x.cfg.features) && (x.cfg.features.game_snakeladder === true || (!!matchId && (x.cfg.features as any).game_mokshapatam === true)));   // the server's name for it
+  const on = useConfig(x => gamesOn(x.cfg.features) && (x.cfg.features.game_snakeladder === true || (x.cfg.features as any).game_mokshapatam === true));   // D3: one game, one switch (game_snakeladder); the old name still counts
   const me = useSession(s => s.accounts.find(a => a.id === s.activeId)); const myName = (me as any)?.name || (me as any)?.handle || 'You';
   const [vs, setVs] = useState(false); const names = v ? v.players.map((id, i) => (id === myId ? myName : v.players.length === 2 ? other : `Player ${i + 1}`)) : [myName, vs ? 'Computer' : 'Friend'];
   const { width } = useWindowDimensions(); const size = Math.min(width - 32, 380);
