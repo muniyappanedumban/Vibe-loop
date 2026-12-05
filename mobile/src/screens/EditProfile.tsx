@@ -1,3 +1,4 @@
+import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
 import { AvatarMaker } from '../components/AvatarMaker';
 import { useUnsavedGuard } from '../lib/unsaved';
@@ -46,6 +47,7 @@ export function EditProfile({ navigation, route }: any) {
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
   const ins = useSafeAreaInsets(); const [f, setF] = useState<any>({}); const passportOn = usePassportOn(); const [busy, setBusy] = useState(false);
+  const gBio = useMojiField(f.social_bio ?? '', v => setF((x: any) => (v.length > 160 ? x : { ...x, social_bio: v }))); const hBio = useMojiField(f.chat_bio ?? '', v => setF((x: any) => (v.length > 140 ? x : { ...x, chat_bio: v })));   /* an emoji that would pass the limit is not put in (never cut half-way) */   // L124: the same emoji keyboard as captions and comments (its own admin switch)
   useEffect(() => { if (!p) chat.loadAll().catch(() => {}); }, []);
   const base = React.useRef<string>('');
   useEffect(() => { if (p) setF({ name: p.name, tagline: (p as any).tagline ?? '', social_bio: p.social_bio, chat_bio: p.chat_bio, pronouns: p.pronouns ?? '', links: (p.links ?? []).join(' '), state: p.state ?? '', last_seen_visible: p.last_seen_visible !== false, avatar_social: p.avatar_social, avatar_chat: p.avatar_chat, cover: p.cover, profile_video: p.profile_video }); }, [p]);
@@ -113,8 +115,10 @@ export function EditProfile({ navigation, route }: any) {
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="bios" index={3} title={$t("app.screens.EditProfile.bios", "Bios")}>
       <Card>
-        <Field label={$t("app.screens.EditProfile.glow_bio_optional", "Glow bio (optional)")} value={f.social_bio ?? ''} onChangeText={v => setF({ ...f, social_bio: v })} multiline maxLength={160} />
-        <Field label={$t("app.screens.EditProfile.hush_bio_optional", "Hush bio (optional)")} value={f.chat_bio ?? ''} onChangeText={v => setF({ ...f, chat_bio: v })} maxLength={140} />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ flex: 1 }}><Field label={$t("app.screens.EditProfile.glow_bio_optional", "Glow bio (optional)")} value={f.social_bio ?? ''} onChangeText={v => setF({ ...f, social_bio: v })} onSelectionChange={gBio.onSelectionChange} multiline maxLength={160} /></View><MojiKeyButton f={gBio} /></View>
+        <MojiKeyboard f={gBio} />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ flex: 1 }}><Field label={$t("app.screens.EditProfile.hush_bio_optional", "Hush bio (optional)")} value={f.chat_bio ?? ''} onChangeText={v => setF({ ...f, chat_bio: v })} onSelectionChange={hBio.onSelectionChange} maxLength={140} /></View><MojiKeyButton f={hBio} /></View>
+        <MojiKeyboard f={hBio} hush />
       </Card>
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="links" index={4} title={$t("app.screens.EditProfile.links", "Links")}>
