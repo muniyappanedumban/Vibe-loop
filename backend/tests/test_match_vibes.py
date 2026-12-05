@@ -111,3 +111,11 @@ def test_room_bounded_trimmed_and_swept(client, kit, admin, on):
     client.get("/matches", headers=h[MEM])
     with SessionLocal() as db:
         assert db.query(M.KV).filter(M.KV.ns == "matchmsg", M.KV.key.startswith(f"{mid}:")).count() == 0 and db.get(M.KV, ("match", mid)).value["swept"]
+
+
+def test_betting_in_indian_scripts():
+    from app.match_vibes import betting
+    for t in ("आज सट्टा लगाओ", "சூதாட்டம் வேண்டாம்", "బెట్టింగ్ లింక్", "জুয়া খেলা", "سٹہ"):
+        assert betting(t), t
+    for t in ("आज मैच शानदार था", "வாழ்த்துக்கள் அணி", "అద్భుతమైన ఆట"):
+        assert not betting(t), t

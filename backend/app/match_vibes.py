@@ -48,8 +48,15 @@ def _words(text: str) -> list[str]:
 ROOTS = {_squash(w) for w in ("bet", "bets", "betting", "bettor", "odds", "satta", "sattebaaz", "bookie", "bookies", "stake", "stakes", "fantasy",
                               "dreamii", "dreameleven", "betes")}      # dream11 → dreamii, bet365 → bet3(6)5 → betes
 
+# Betting words in Indian scripts, matched on the raw lower-cased text before anything is stripped (Hindi/Marathi, Tamil, Telugu, Kannada,
+# Malayalam, Bengali, Gujarati, Punjabi, Urdu): satta / sattebaazi / jua (gambling) / daav (wager) / bet.
+NATIVE = ("सट्टा", "सट्टे", "सट्टेबाज", "जुआ", "दांव", "दाँव", "சூதாட்ட", "சூது", "பந்தய", "బెట్టింగ్", "జూదం", "ಬೆಟ್ಟಿಂಗ್", "ಜೂಜು", "ചൂതാട്ട", "ബെറ്റിംഗ്",
+          "জুয়া", "সাট্টা", "સટ્ટો", "જુગાર", "ਸੱਟਾ", "ਜੂਆ", "سٹہ", "جوا")
+
 def betting(text: str) -> bool:
     """Pure. Each word, each two neighbours joined, and every run of one- and two-letter words joined (alone and onto the word before): "b e t t i n g", "dream 1 1", "dream 11"."""
+    low = (text or "").lower()
+    if any(n in low for n in NATIVE): return True
     ws = _words(text); cands = set(ws) | {_squash(a + b) for a, b in zip(ws, ws[1:])}; i = 0      # and two words joined: "dream eleven"
     while i < len(ws):
         if len(ws[i]) > 2: i += 1; continue
