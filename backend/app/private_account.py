@@ -14,6 +14,8 @@ from . import models as M
 def is_private(u: M.User | None) -> bool:
     """Read through the column types, so a value that can't be read counts as private (user_json)."""
     if not u: return False
+    from .settings_registry import held      # VibeControl: an admin rule that holds on "Private account" wins over the stored choice
+    if (forced := held(u, "profile.social_private", None)) is not None: return bool(forced)
     prof, soc = u.profile or {}, u.social or {}
     if not isinstance(prof, dict) or not isinstance(soc, dict): return True          # unreadable: private
     pv = soc.get("privacy") or {}
