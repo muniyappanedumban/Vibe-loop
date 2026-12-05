@@ -45,7 +45,7 @@ def test_who_is_left_out(client, riya, ready, monkeypatch, why):
         with SessionLocal() as db: x = db.get(M.User, "u1"); set_private(x, True); db.commit()
     if why == "big": monkeypatch.setattr(R, "MOST", 2)
     if why == "quiet":
-        with SessionLocal() as db: db.get(M.Post, "rise-u1").audience = "circle"; db.commit()
+        with SessionLocal() as db: db.query(M.Post).filter(M.Post.author_id == "u1").update({"audience": "circle"}); db.commit()      # every post of u1, also the seed's own
     if why == "limited by staff":
         with SessionLocal() as db: x = db.get(M.User, "u1"); x.settings = {**(x.settings or {}), "restrictedUntil": M.now_ms() + R.DAY}; db.commit()
     if why == "labelled sensitive":

@@ -111,7 +111,7 @@ export function SkillSwapBoard({ navigation }: any) {
       </Card>)}</CollapsibleSection>
       <CollapsibleSection screen="SkillSwapBoard" id="requests" index={1} title={$t("app.screens.extras.B3.requests", "Requests")}>{!swaps?.length ? <Empty text="No swap requests yet." /> : swaps.map(s => <Row key={s.id} icon="users"
         title={s.incoming ? `${name(s.from)} wants a swap` : `You asked ${name(s.to)}`} sub={`${s.listing ? `${s.listing.teach} ⇄ ${s.listing.learn} · ` : ''}${s.status}`}
-        right={s.incoming && s.status === 'pending' ? <View style={{ flexDirection: 'row', gap: 6 }}>
+        right={s.incoming && s.status === 'pending' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '48%', gap: 6 }}>
           <Btn small title={$t("app.screens.extras.B3.accept", "Accept")} onPress={() => answer(s, 'accept')} /><Btn small kind="ghost" title={$t("app.screens.extras.B3.decline", "Decline")} onPress={() => answer(s, 'decline')} /><ReportFlag id={`swap:${s.id}`} /></View> : undefined} />)}</CollapsibleSection>
       <CollapsibleSection screen="SkillSwapBoard" id="board" index={2} title={$t("app.screens.extras.B3.board", "Board")}><Field value={q} onChangeText={setQ} placeholder={$t("app.screens.extras.B3.search_skills", "Search skills")} />
         {!shown.length ? <Empty text="Nothing on the board yet." /> : shown.map(s => <SkillCard key={s.id} s={s} req />)}</CollapsibleSection>
@@ -154,7 +154,7 @@ function AskInbox() {
     <Card><Field label={$t("app.screens.extras.B3.visit_someone_s_ask_box", "Visit someone’s Ask Box")} value={who} onChangeText={setWho} placeholder="@handle" autoCapitalize="none" />
       <Btn small title={$t("app.screens.extras.B3.open", "Open")} disabled={!who.trim()} onPress={() => setNav(who.trim().replace(/^@/, ''))} /></Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <View style={{ flexDirection: 'row', gap: 6, marginTop: S.md }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.md }}>
         {(['pending', 'answered', 'sent'] as const).map(k => <Chip key={k} label={`${k[0].toUpperCase()}${k.slice(1)} · ${d[k].length}`} active={tab === k} onPress={() => setTab(k)} />)}
       </View>
       <View style={{ marginTop: S.md }}>{!d[tab].length ? <Empty text={tab === 'sent' ? 'You haven’t asked anyone yet.' : 'Nothing here yet.'} /> : d[tab].map(q => <QCard key={q.id} q={q}>
@@ -202,7 +202,7 @@ export function GoalLadder() {
   const create = () => run(() => call('POST', '/addons/b3/goals', { title: title.trim(), steps: steps.map(s => s.trim()).filter(Boolean) }), 'Goal added', () => { setTitle(''); setSteps(['']); reload(); });
   const tick = (g: Goal, step: string) => run(async () => { const r = await call<{ celebrate: boolean }>('POST', `/addons/b3/goals/${g.id}/tick`, { step }); if (r.celebrate) show(`You finished “${g.title}”!`); }, undefined, reload);
   const GoalCard = ({ g }: { g: Goal }) => <Card style={{ marginBottom: S.sm, backgroundColor: g.complete ? C.violetSoft : undefined }}>
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={T.h3}>{g.title}</Text>{g.complete ? <Tag label={$t("app.screens.extras.B3.done", "DONE")} color={C.ink} bg={C.lime} /> : null}</View>
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={[T.h3, { flexShrink: 1 }]}>{g.title}</Text>{g.complete ? <Tag label={$t("app.screens.extras.B3.done", "DONE")} color={C.ink} bg={C.lime} /> : null}</View>
     {!g.mine ? <Text style={T.small}>{name(g.user)}</Text> : null}<ReportFlag id={`goal:${g.id}`} mine={g.mine} />
     <Bar pct={g.total ? (100 * g.done) / g.total : 0} /><Text style={[T.tiny, { marginTop: 4 }]}>{g.done}/{g.total} {$t("app.screens.extras.B3.milestones", "MILESTONES ·")} {g.cheers} {$t("app.screens.extras.B3.cheers", "CHEERS")}</Text>
     {g.steps.map(s => <Pressable key={s.id} accessibilityRole="checkbox" accessibilityState={{ checked: s.done }} aria-checked={s.done} disabled={!g.mine || busy} onPress={() => tick(g, s.id)} style={{ flexDirection: 'row', paddingVertical: 4 }}>

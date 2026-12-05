@@ -100,6 +100,12 @@ export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any;
 }
 
 /** The person's own switch (Glow and Hush share it: one setting). Hidden when the admin has switched search off. */
+/** Glow settings: the switch with its words shown (a Toggle alone only tells a screen reader what it is). Nothing when the admin turned search off. */
+export function SettingsSearchCard() {
+  const admin = useConfig(x => x.cfg.features.settingsSearch !== false); if (!admin) return null;
+  const { Card, Row } = require('../components/UI');
+  return <Card><Row title={$t("app.screens.SettingsFinder.show_settings_search", "Show settings search")} right={<SettingsSearchToggle />} /></Card>;
+}
 export function SettingsSearchToggle({ hush = false }: { hush?: boolean }) {
   const admin = useConfig(x => x.cfg.features.settingsSearch !== false); const on = useStore(x => (x.settings as any).showSettingsSearch !== false); const set = useStore(x => x.setSetting);
   if (!admin) return null;

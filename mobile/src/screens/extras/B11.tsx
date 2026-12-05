@@ -95,7 +95,7 @@ export function TwoTruthsGame({ navigation }: any) {
     <Card>
       {st.map((s, i) => <Field key={i} label={`Statement ${i + 1}`} value={s} onChangeText={v => setSt(st.map((x, j) => j === i ? v : x))} maxLength={140} />)}
       <Text style={T.tiny}>{$t("app.screens.extras.B11.which_one_is_the_lie_only_you_see_this", "WHICH ONE IS THE LIE? (ONLY YOU SEE THIS)")}</Text>
-      <View style={{ flexDirection: 'row', gap: 6, marginVertical: 8 }}>{[0, 1, 2].map(i => <Chip key={i} label={`#${i + 1}`} active={lie === i} onPress={() => setLie(i)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{[0, 1, 2].map(i => <Chip key={i} label={`#${i + 1}`} active={lie === i} onPress={() => setLie(i)} />)}</View>
       <Btn title={busy ? 'Posting…' : 'Post game'} disabled={busy || !ok} onPress={() => run(() => call('POST', '/addons/b11/truths', { statements: st.map(s => s.trim()), lie }).then(() => { setSt(['', '', '']); setLie(null); }), 'Game posted')} />
     </Card>
     <CollapsibleSection screen="TwoTruthsGame" id="from-you-and-people-you-follow" index={0} title={$t("app.screens.extras.B11.from_you_and_people_you_follow", "From you and people you follow")}>{!d ? <Wait err={err} retry={reload} /> : <Card>

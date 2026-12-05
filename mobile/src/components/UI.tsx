@@ -291,6 +291,10 @@ export function Segmented<K extends string>({ options, value, onChange, style }:
     </View>
   );
 }
+/** One choice out of several, as chips on as many lines as they need: for more or longer names than a Segmented row can show on a phone. */
+export function Choices<K extends string>({ options, value, onChange }: { options: { key: K; label: string }[]; value: K; onChange: (k: K) => void }) {
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => <Chip key={o.key} label={o.label} active={o.key === value} onPress={() => onChange(o.key)} />)}</View>;
+}
 /** v6 stat strip: one white card, values split by hairlines (Today's earnings · Trips · …). `money` values render green. */
 export function StatStrip({ items, style, motionKey }: { items: { label: string; value: string; money?: boolean }[]; style?: ViewStyle; motionKey?: string }) {
   // motionKey (266-place plan): when given, the count-up follows that place's admin switch + Reduce Motion

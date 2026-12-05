@@ -144,7 +144,7 @@ function LendLogScreen({ route }: any) {
         <Row icon={x.returned ? 'check' : 'archive'} tint={x.overdue ? C.danger : x.returned ? C.inkSoft : C.violet} title={x.item}
           sub={`${x.iLent ? `Lent to ${x.borrower?.name}` : `Borrowed from ${x.lender?.name}`}${x.returned ? ' · returned' : x.dueAt ? ` · due ${day(x.dueAt)}` : ''}`}
           right={x.overdue ? <Tag label={$t("app.screens.extras.B7.overdue", "OVERDUE")} color={C.danger} bg="#FDE8EA" /> : undefined} />
-        {x.iLent ? <View style={{ flexDirection: 'row', gap: 8 }}>
+        {x.iLent ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Btn small kind="ghost" title={x.returned ? 'Not returned' : 'Got it back'} icon="check" disabled={busy} onPress={() => run('POST', `/addons/b7/lends/${x.id}/returned`, undefined, 'Updated')} />
           {!x.returned ? <Btn small kind="ghost" title={$t("app.screens.extras.B7.remind", "Remind")} icon="bell" disabled={busy} onPress={() => run('POST', `/addons/b7/lends/${x.id}/remind`, undefined, 'Reminder sent')} /> : null}
           <Btn small kind="ghost" title="" icon="trash" disabled={busy} onPress={() => run('DELETE', `/addons/b7/lends/${x.id}`, undefined, 'Deleted')} />

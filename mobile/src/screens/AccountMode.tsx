@@ -42,7 +42,7 @@ export function AccountMode({ navigation }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !am ? <SkeletonCard media={false} /> : (<>
         {!am.chosen ? <Section title={$t("app.screens.AccountMode.which_app_do_you_want", "Which app do you want?")}><Card>
           <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.AccountMode.you_can_switch_between_hush_and_glow_any", "You can switch between Hush and Glow any time.")}</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}>{(['hush', 'glow', 'both'] as const).map(p => <Chip key={p} label={p === 'both' ? 'Both' : p === 'hush' ? 'Hush' : 'Glow'} active={am.platform === p} onPress={() => save({ platform: p })} />)}</View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(['hush', 'glow', 'both'] as const).map(p => <Chip key={p} label={p === 'both' ? 'Both' : p === 'hush' ? 'Hush' : 'Glow'} active={am.platform === p} onPress={() => save({ platform: p })} />)}</View>
         </Card></Section> : null}
         <Section title={$t("app.screens.AccountMode.mode", "Mode")}>{MODES.map(m => { const a = am.available[m.id] ?? { ok: m.id === 'general' }; const on = am.mode === m.id; return (
           <Card key={m.id} style={{ marginBottom: 8, borderWidth: 2, borderColor: on ? C.violet : 'transparent', opacity: a.ok || on ? 1 : 0.6 }} onPress={!on && a.ok && !busy ? () => save({ mode: m.id }) : undefined}>
@@ -57,7 +57,7 @@ export function AccountMode({ navigation }: any) {
         </Card> : null}
         {am.mode !== 'general' ? <Section title={$t("app.screens.AccountMode.context", "Context")}><Card>
           <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.AccountMode.work_context_keeps_work_notifications_se", "Work context keeps work notifications separate.")}</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}>{(['personal', 'work'] as const).map(c => <Chip key={c} label={c === 'work' ? 'Work' : 'Personal'} active={am.context === c} onPress={() => save({ context: c })} />)}</View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{(['personal', 'work'] as const).map(c => <Chip key={c} label={c === 'work' ? 'Work' : 'Personal'} active={am.context === c} onPress={() => save({ context: c })} />)}</View>
         </Card></Section> : null}
         <Section title={$t("app.screens.AccountMode.notifications", "Notifications")}>{(am.mode === 'general' ? ['personal'] as const : ['personal', 'work'] as const).map(ctx => (
           <Card key={ctx} style={{ marginBottom: 8 }}>

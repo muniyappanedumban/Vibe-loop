@@ -36,6 +36,19 @@ def test_the_persons_own_download_has_their_things_only(client):
     assert not set(d["incomplete"]) & set(X.GIVEN)
 
 
+def test_modes_unlocks_prizes_and_certificates_are_given_without_staff_or_orders(client):
+    with SessionLocal() as db:
+        for ns, key, v in [("acct_mode", ME, {"mode": "professional", "changedAt": 5}), ("ent", ME, {"hd": {"orders": {"ord_1": None}, "refunded": [], "source": "SOURCE", "until": None}}),
+                           ("hoodrules", f"t1:{ME}", {"hash": "HASH", "at": 2}), ("r78winner", f"{ME}:w1", {"uid": ME, "competition": "Cup", "game": "chess", "rank": 1, "evidence": "PROOF", "verifiedBy": "STAFF", "at": 3}),
+                           ("r78grant", f"{ME}:w1:r1", {"name": "Badge", "type": "badge", "status": "granted", "by": "STAFF", "at": 4}), ("r78grant", f"{OTHER}:w2:r1", {"name": "NOTMINE", "at": 4}),
+                           ("intcert", "VL-INT-00AA", {"uid": ME, "pid": "design", "at": 6}), ("feedlog", f"{ME}:po_1", {"f": {"recency": 0.5}, "at": 7}), ("suggestlog", f"{ME}:{OTHER}", {"f": {}, "at": 8})]: db.merge(M.KV(ns=ns, key=key, value=v))
+        db.flush(); r, missing = X.export(db, ME); db.rollback()
+    assert r["acct_mode"] == [{"id": ME, "mode": "professional", "changedAt": 5}] and r["ent"] == [{"id": ME, "hd": {"until": None}}] and r["hoodrules"] == [{"id": f"t1:{ME}", "at": 2}]
+    assert r["r78winner"][0] == {"id": f"{ME}:w1", "competition": "Cup", "game": "chess", "rank": 1, "at": 3} and [x["name"] for x in r["r78grant"]] == ["Badge"]
+    assert r["intcert"] == [{"id": "VL-INT-00AA", "pid": "design", "at": 6}] and r["feedlog"][0]["signals"] == {"recency": 0.5} and not missing
+    for x in (OTHER, "SOURCE", "HASH", "PROOF", "STAFF", "NOTMINE", "ord_1"): assert x not in str(r)
+
+
 def test_staff_who_make_a_download_dont_get_them(client):
     with SessionLocal() as db:
         _rows(db); assert build_export(db, db.get(M.User, ME), None, by="boss", own_only=True)["records"] == {}

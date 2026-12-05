@@ -150,6 +150,8 @@ KNOWN = {"captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "h
          "studio_ffmpeg.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks ai_stop before every batch)",          # R114 port: on the tip since the branch
          "near_copies.py": "never stopped: compares pictures, no AI", "colour_search.py": "never stopped: the main colours of a photo, no AI",
          "timeline_render.py": "inside render's job (render.py asks before every job); can_burn only lists ffmpeg's filters",
+         "wm_copy.py": "asks",
+         "media_positions.py": "never stopped: a tool the owner runs by hand (nothing in the server calls it); reads a file's own data, no AI",
          "media_sizes.py": "never stopped: smaller copies of pictures, no AI", "wm_copy.py": "never stopped: burns the watermark into a copy, no AI",
          "media_positions.py": "never stopped: an operator's command-line tool that nothing calls"}
 def test_every_file_that_runs_a_program_is_known():

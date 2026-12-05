@@ -11,7 +11,9 @@ pytestmark = pytest.mark.usefixtures("dated")
 
 
 @pytest.fixture()
-def topup(client, admin, riya):
+def topup(client, admin, riya, monkeypatch):
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "adsManager", True)      # conftest turns it on only in files that name /business/ themselves; these reach it through test_adworks.business()
     on(client, admin); aid = business(client, admin, riya)["id"]; fund(client, riya, 100000)
     with SessionLocal() as db: return aid, db.scalar(select(M.Order.id).where(M.Order.kind == "ad_topup", M.Order.ref_id == aid))
 def funds(aid):

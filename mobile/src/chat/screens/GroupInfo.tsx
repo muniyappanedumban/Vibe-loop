@@ -79,7 +79,7 @@ function GroupInfoScreen({ navigation, route }: any) {
         {(admin || !g.approval) ? <CBtn small kind="ghost" icon="plus" title={$t("app.chat.screens.GroupInfo.add_people", "Add people")} onPress={() => navigation.navigate('NewChat', { addTo: id })} /> : null}
         {g.members.map(m => { const r = g.roles[m.id]; return (
           <CRow key={m.id} title={m.name} sub={[`@${m.handle.replace(/^@/, '')}`, label(m.id)].filter(Boolean).join(' · ')} right={
-            <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '60%', gap: 6 }}>
               {owner ? <CBtn small kind="ghost" title={r === 'admin' ? 'Remove admin' : 'Make admin'} onPress={() => act(() => call('PUT', `/conv/${id}/admins/${m.id}`, { admin: r !== 'admin' }))} /> : null}
               {admin && r !== 'owner' && (owner || r !== 'admin') ? <><CBtn small kind="coral" title={$t("app.chat.screens.GroupInfo.remove", "Remove")} onPress={() => act(() => call('DELETE', `/conv/${id}/members/${m.id}`), 'Removed')} />{g.visibility === 'public' ? <CBtn small kind="coral" title={$t("app.chat.screens.GroupInfo.ban", "Ban")} onPress={() => act(() => call('PUT', `/conv/${id}/bans/${m.id}`, { reason: 'admin' }), 'Banned · they can’t come back')} /> : null}</> : null}
             </View>} />); })}

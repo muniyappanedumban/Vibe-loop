@@ -270,6 +270,7 @@ SHOWN = {**dict.fromkeys(("/addons/b15/wake", "/addons/b3/swaps", "/addons/b4/me
                           "/me/removal-requests", "/money/me", "/status/{sid}/viewers", "/orbit/status", "/addons/b9/confession-boxes/{bid}"), PAIR),
          **dict.fromkeys(("/addons/b17/silent", "/addons/b3/wishes", "/friends", "/lifereel/{sid}", "/me/lifereel", "/moods/rings", "/status", "/status/{sid}/mood", "/users/lookup"), FRIEND),
          **dict.fromkeys(("/me/mood-mutes",), OWN),
+         **dict.fromkeys(("/me/export",), "the viewer's own data download: whom they follow and wrote with, as their own record (leaving_doors KEPT)"),
          **dict.fromkeys(("/me/export",), "the viewer's own data download: whom they follow and wrote with, as their own record (leaving_doors KEPT)")}
 def where(path: str) -> str:
     """The file and function behind a GET path, for a failure message that says whose line to add (tests/leaving_doors.py, SHOWN here)."""

@@ -21,7 +21,7 @@ export function CollabRequests({ navigation }: any) {
         rows.map(r => <Card key={r.postId} style={{ marginBottom: 8 }}>
           <Text style={T.h3}>{r.from.name} (@{String(r.from.handle).replace(/^@/, '')})</Text>
           <Text style={[T.small, { marginVertical: 6 }]} numberOfLines={3}>{r.text}</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Btn small title={$t("app.screens.CollabRequests.accept", "Accept")} onPress={() => decide(r.postId, true)} />
             <Btn small kind="ghost" title={$t("app.screens.CollabRequests.decline", "Decline")} onPress={() => decide(r.postId, false)} />
             <Btn small kind="ghost" title={$t("app.screens.CollabRequests.view", "View")} onPress={() => navigation.navigate('PostDetail', { id: r.postId })} />

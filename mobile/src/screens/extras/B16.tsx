@@ -189,7 +189,7 @@ function PackingKitsScreen({ route }: any) {
     {!kits ? <Wait err={kErr} retry={reloadKits} /> : kits.map(k => <Card key={k.id} style={{ marginTop: S.sm }}>
       <Text style={T.h3}>{k.name}</Text>
       <Text style={[T.small, { marginTop: 2 }]} numberOfLines={2}>{k.items.length} {$t("app.screens.extras.B16.items_used", "items · used")} {k.uses}× · {k.items.join(', ')}</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
         <Btn small icon="send" title={$t("app.screens.extras.B16.unpack_here", "Unpack here")} disabled={busy || !cid} onPress={() => act('POST', `/addons/b16/packing/templates/${k.id}/use`, { convId: cid, title: title.trim() }, 'Shared in chat').then(r => { if (r) setTitle(''); })} />
         <Btn small kind="ghost" title={$t("app.screens.extras.B16.edit", "Edit")} onPress={() => startEdit(k)} />
         <Btn small kind="ghost" title={$t("app.screens.extras.B16.delete", "Delete")} disabled={busy} onPress={() => act('DELETE', `/addons/b16/packing/templates/${k.id}`, undefined, 'Kit deleted')} />
