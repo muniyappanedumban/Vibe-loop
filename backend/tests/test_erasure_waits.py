@@ -148,7 +148,7 @@ def no_word_of_theirs_under_posts(S):
     with S() as db:
         for x in (U, ME): db.add(M.Comment(post_id="p_" + OK, by=x, text="by " + x))
         db.commit(); me, u, p = get(db, ME), get(db, U), db.get(M.Post, "p_" + OK)
-        L = lambda who: {c["text"] for c in F.list_comments(p.id, 0, "old", who, db)["items"]}; J = lambda who: {c["text"] for c in posts_json(db, [p], who)[0]["comments"]}
+        L = lambda who: {c["text"] for c in F.list_comments(p.id, 0, "old", first=None, u=who, db=db)["items"]}; J = lambda who: {c["text"] for c in posts_json(db, [p], who)[0]["comments"]}
         assert L(me) == J(me) == {"by " + ME} and L(u) == J(u) == {"by " + ME, "by " + U}
         for c in db.scalars(select(M.Comment).where(M.Comment.post_id == p.id)): db.delete(c)
         db.commit()

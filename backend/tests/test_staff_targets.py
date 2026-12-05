@@ -68,7 +68,7 @@ def test_finance_staff_cannot_pay_themselves(client, admin):
     assert client.post("/admin/ledger/adjustments", headers=h, json=b("u5")).status_code == 403
     assert client.post("/admin/ledger/adjustments", headers=h, json=b("u1")).status_code in (200, 202)
     with SessionLocal() as db:
-        db.add(M.Order(id="or_self", user_id="u5", kind="plan", amount=100, status="paid", provider="razorpay")); db.commit()
+        db.add(M.Order(id="or_self", user_id="u5", kind="plan", ref_id="pl_self", amount=100, status="paid", provider="razorpay")); db.commit()
     assert client.post("/admin/money/refunds", headers=h, json={"orderId": "or_self", "reason": "changed my mind"}).status_code == 403
 
 
@@ -143,6 +143,7 @@ def test_a_reported_staff_member_neither_reads_nor_closes_the_report(client, adm
     assert b not in client.get("/admin/reports", headers=h).text and client.patch(f"/admin/reports/{b}", headers=h, json={"status": "approved", "reasonCode": "ok"}).status_code == 403
     seen = client.get("/admin/reports", headers=h).text; assert m not in seen and m in client.get("/admin/reports", headers=admin).text
     assert r not in seen and r in client.get("/admin/reports", headers=admin).text
+    h = login(client, _set("u5", role="support"))      # deciding Speak Up needs support.write, which moderators no longer have
     assert client.patch(f"/admin/speakup/{l}", headers=h, json={"note": "working on it"}).status_code == 200      # a court order they filed
     assert client.get(f"/admin/speakup/{t}", headers=admin).status_code == 200
 
@@ -175,7 +176,7 @@ def test_a_new_handle_does_not_make_a_second_reviewer(client):
     from app.rights import AssetRightsEvent, MediaAsset
     h = login(client, _set("u5", role="super_admin"))
     with SessionLocal() as db:
-        x = MediaAsset(type="sound", title="t", rights_holder="h", source="x", license_name="l", status="PENDING_REVIEW"); db.add(x); db.flush()
+        x = MediaAsset(type="sound", created_by="usr_admin", created_handle="@admin", title="t", rights_holder="h", source="x", license_name="l", status="PENDING_REVIEW"); db.add(x); db.flush()
         db.add(AssetRightsEvent(asset_id=x.id, action="create", by="@before", detail={})); db.add(M.HandleChange(user_id="u5", old="@before", new="@after")); db.commit(); i = x.id
     r = client.post(f"/admin/rights/assets/{i}/approve", headers=h, json={}); assert r.status_code == 403 and "Another" in r.text
 
