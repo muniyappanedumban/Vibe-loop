@@ -35,5 +35,5 @@ def test_song_on_a_mood(client, riya, on):
         from app.routes_chat import status_json
         assert status_json(db, db.get(M.Status, st), db.get(M.User, "usr_riya"))["song"]["id"] == snd
         from app.models_sounds import Sound
-        db.get(Sound, snd).status = "hidden"; db.commit()
+        db.get(Sound, snd).status = "hidden"; db.commit(); db.info.pop("moodsong", None)
         assert status_json(db, db.get(M.Status, st), db.get(M.User, "usr_riya"))["song"] is None      # taken down: it stops showing

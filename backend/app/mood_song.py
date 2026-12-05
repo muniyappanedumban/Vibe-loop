@@ -30,23 +30,30 @@ def _sound(db: Session, sid: str):
 
 def song_of(db: Session, s: M.Status) -> dict | None:
     """For status_json: the Mood's song, if one is set and still usable; None otherwise (also while the switch is off)."""
+    c = db.info.setdefault("moodsong", {})      # per session: lists build many Moods; each thing is asked once
+    if "any" not in c: c["any"] = db.scalar(select(M.KV.key).where(M.KV.ns == NS).limit(1)) is not None
+    if not c["any"]: return None      # nobody set a song: no query per Mood
     r = db.get(M.KV, (NS, s.id))
     if not r or not (r.value or {}).get("sound"): return None
     from .realtime import feature
-    if feature(db, db.get(M.User, s.user_id), "moodSong") is not True: return None
-    x = _sound(db, r.value["sound"])
+    fk = ("on", s.user_id)
+    if fk not in c: c[fk] = feature(db, db.get(M.User, s.user_id), "moodSong") is True
+    if not c[fk]: return None
+    sk = ("snd", r.value["sound"])
+    if sk not in c: c[sk] = _sound(db, r.value["sound"])
+    x = c[sk]
     return {"id": x.id, "title": x.title, "artist": x.artist, "url": x.url, "durationSec": x.duration_sec, "coverUrl": x.cover_url} if x else None
 
 
 @router.put("/status/{sid}/song")
-def set_song(sid: str, b: SongIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def set_song(sid: str, b: SongIn, u: M.User = Depends(__import__("app.ratelimit", fromlist=["write_limit"]).write_limit("status")), db: Session = Depends(get_db)):
     s = db.get(M.Status, sid[:40])
     if not s or s.user_id != u.id: raise HTTPException(404, "Mood not found")
     if b.soundId is None:      # taking the song off always works
         if (r := db.get(M.KV, (NS, s.id))): db.delete(r)
-        db.commit(); return {"song": None}
+        db.commit(); db.info.pop("moodsong", None); return {"song": None}
     from .feature_center import may
     if not may(db, u, "moodSong", "hush"): raise HTTPException(404, "Not available")
     if not _sound(db, b.soundId): raise HTTPException(404, "That song isn't available")
-    db.merge(M.KV(ns=NS, key=s.id, value={"owner": u.id, "sound": b.soundId, "at": M.now_ms()})); db.commit()
+    db.merge(M.KV(ns=NS, key=s.id, value={"owner": u.id, "sound": b.soundId, "at": M.now_ms()})); db.commit(); db.info.pop("moodsong", None)
     return {"song": song_of(db, s)}
