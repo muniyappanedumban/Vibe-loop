@@ -1,0 +1,38 @@
+"""R169 5.2 and §7: a business's own Glow settings (OFF until the admin turns glowBusiness on), each asked where it lives; plan tier slots with no prices of their own."""
+import pytest
+from app import models as M
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from tests.conftest import login
+from tests.test_adworks import business, on as ads_on
+pytestmark = pytest.mark.usefixtures("dated")
+
+def feats(monkeypatch, *ks):
+    from app.cache import cache
+    for k in ks: monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()
+
+def test_settings_are_the_business_own_and_asked(client, admin, riya, monkeypatch):
+    ads_on(client, admin); a = business(client, admin, riya)
+    assert client.get("/business/glow-settings", headers=riya).status_code == 404                     # OFF
+    feats(monkeypatch, "glowBusiness")
+    s = client.get("/business/glow-settings", headers=riya).json()["settings"]
+    assert len(s) == 20 and all(x["on"] for x in s) and s[0]["label"] == "Public Business Identity"
+    assert client.put("/business/glow-settings", headers=riya, json={"nope": False}).status_code == 400
+    assert client.put("/business/glow-settings", headers=login(client, "u1@demo.vibeloop.app"), json={"customerEnquiries": False}).status_code in (403, 404)
+    r = client.put("/business/glow-settings", headers=riya, json={"customerEnquiries": False, "creatorPartnerships": False}).json()
+    assert {x["key"]: x["on"] for x in r["settings"]}["customerEnquiries"] is False
+    from app import glow_business as GB
+    with SessionLocal() as db: assert GB.allows(db, a["id"], "customerEnquiries") is False and GB.allows(db, a["id"], "publicVisibility") is True
+    monkeypatch.setitem(BASE["features"], "glowBusiness", False); from app.cache import cache; cache.clear()
+    with SessionLocal() as db: assert GB.allows(db, a["id"], "customerEnquiries") is True                  # admin OFF: nothing narrows
+
+def test_plan_tiers_are_slots_staff_fill(client, admin, riya, monkeypatch):
+    assert client.get("/business/plan-tiers", headers=riya).status_code == 404
+    feats(monkeypatch, "businessPlans")
+    t = client.get("/business/plan-tiers", headers=riya).json()["tiers"]
+    assert [x["tier"] for x in t] == ["starter", "growth", "pro", "enterprise", "advertiser"] and all(x["plan"] is None for x in t)      # nothing until staff put a plan there
+    with SessionLocal() as db: pid = db.query(M.Plan).filter_by(active=True).first().id
+    assert client.put(f"/admin/money/plans/{pid}/meta", headers=admin, json={"type": "individual", "tier": "pro"}).status_code == 422
+    assert client.put(f"/admin/money/plans/{pid}/meta", headers=admin, json={"type": "business", "tier": "pro"}).status_code == 200
+    assert next(x for x in client.get("/business/plan-tiers", headers=riya).json()["tiers"] if x["tier"] == "pro")["plan"]["id"] == pid

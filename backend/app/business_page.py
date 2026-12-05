@@ -60,6 +60,8 @@ def visible(db: Session, adv: A.Advertiser | None, u: M.User) -> dict | None:
     if not adv or adv.status in CLOSED or not on(db, u): return None
     p = page(db, adv.id)
     if not p.get("live"): return None
+    from .glow_business import allows      # R169 5.2: the business's own "Public Visibility" (only while glowBusiness is on)
+    if adv.owner_id != u.id and not allows(db, adv.id, "publicVisibility"): return None
     from .leaving import blocked_between
     if adv.owner_id != u.id and blocked_between(db, u.id, adv.owner_id): return None      # also when the owner is suspended or leaving
     return p
