@@ -118,6 +118,8 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
         db.add(M.Order(id=M.nid("ord"), user_id="u4", kind="product", ref_id=pid, creator_id="usr_riya", amount=9900, provider="razorpay", test_mode=False, status="paid")); db.commit()
     r = client.put("/admin/store/access", headers=admin, json={"productId": pid, "userId": "u4", "revoked": True, "reason": "gate calls"}); cache.clear()
     assert r.status_code == 202, r.text      # paid for: always a second person
+    v = client.get("/admin/settings-registry", headers=admin).json()["version"]      # R168 VibeGovern: a privacy, safety or money setting rule always waits for a second person
+    assert client.put("/admin/settings-registry", headers=admin, json={"rules": {"shield.private": {"default": True}}, "was": v, "reason": "gate calls"}).status_code == 202
     assert TARGETS - set(asked) == set()
 
 
