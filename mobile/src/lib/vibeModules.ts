@@ -4,7 +4,7 @@ export const vibeIdOn = (features: unknown) => f(features, 'vibeId');
 export const constellationOn = (features: unknown) => f(features, 'vibeConstellation');
 
 export type StarNode = { id: string; kind: 'me' | 'interest' | 'person'; label?: string; person?: { id: string; name: string; handle: string } };
-export type StarGraph = { nodes: StarNode[]; edges: { from: string; to: string }[] };
+export type StarGraph = { nodes: StarNode[]; edges: { from: string; to: string }[]; moreMayExist?: boolean };
 /** Interests with the people linked to each. */
 export function stars(g: StarGraph): { id: string; label: string; people: NonNullable<StarNode['person']>[] }[] {
   const by = new Map(g.nodes.map(n => [n.id, n]));

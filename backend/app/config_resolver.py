@@ -105,6 +105,11 @@ BASE["features"].setdefault("stitch", False)  # R164 (tab vibeloop6): the first 
 BASE["features"].setdefault("spotlight", False)  # R164 (tab vibeloop6): the most-watched short videos, never paid for
 BASE["features"].setdefault("vibeId", False)  # R167-01 VibeID (tab vibeloop7): one Glow identity card; seals from trust.py (vibe_id.py)
 BASE["features"].setdefault("vibeConstellation", False)  # R167-04 (tab vibeloop7): interests <-> people graph (vibe_constellation.py)
+BASE["features"].setdefault("vibeTrace", False)  # R167-07 (tab vibeloop7): own private timeline (vibe_trace.py)
+BASE["features"].setdefault("vibeCapsule", False)  # R167-08 (tab vibeloop7): Glow part: capsules to oneself and on a Drop; the chat part is chat_due (tab vibeloop2)
+BASE["features"].setdefault("vibeEcho", False)  # R167-09 (tab vibeloop7): Echoes that answer Echoes (vibe_echo.py)
+BASE["features"].setdefault("vibeArchive", False)  # R167-10 (tab vibeloop7): collections, saved and archived Drops together (vibe_archive.py)
+BASE["features"].setdefault("vibeFlow", False)  # R167-15 (tab vibeloop7): a discovery journey by interest (vibe_flow.py)
 BASE["features"].setdefault("avatarMaker", False)  # R164 (tab vibeloop6): a drawn avatar made from parts, drawn on our server
 BASE["features"].setdefault("tonePreview", False)  # R72 (tab vibeloop6): hear the tones the app ships, in Hush notifications; which ones: defaults.hush.tones
 BASE["features"].setdefault("chatMultiSelect", False)  # R72 (tab vibeloop6): pick several Hush chats and archive, mute or mark them read at once
