@@ -218,6 +218,9 @@ def controltower(a: M.User = Depends(CT), db: Session = Depends(get_db)):
         select(M.Audit).where(M.Audit.action.like("adpools.%") | M.Audit.action.like("adzones.%") | M.Audit.action.like("campaign.%") | M.Audit.action.like("ads.%"))
         .order_by(M.Audit.id.desc()).limit(30))]
     pol = policy(db)
+    from .perms import user_perms
+    money = a.role == "owner" or "finance.read" in user_perms(db, a)      # vibeloop4 LOW: money only for those who may read finance (as creator_desk)
+    if not money: by.get("external", {}).pop("spent", None)
     return {
         "switches": {"adPools": on(db), "adZones": ZR.on(db), "globalStop": stopped(db)},
         "ProductRegistry": {"where": "tab vibeloop4: /admin/app-family", "products": products},
@@ -229,7 +232,7 @@ def controltower(a: M.User = Depends(CT), db: Session = Depends(get_db)):
         "PaidAccessControl": {"cpmRate": pol.get("cpmRate"), "minBudget": pol.get("minBudget"), "priceSource": "price book" if pol.get("usePriceBook") else "ads policy"},
         "BudgetControl": {"maxPerUserDay": pol.get("maxPerUserDay"), "zoneDailyCaps": {i: z.get("dailyImpressions") for i, z in ZR.zones(db).items() if z.get("dailyImpressions")}},
         "CampaignReview": {"waiting": review, "where": "/admin/campaigns (review)"},
-        "RevenueControl": {"externalSpent": by.get("external", {}).get("spent", 0), "where": "price book (/admin/price-book), invoices"},
+        "RevenueControl": {**({"externalSpent": by.get("external", {}).get("spent", 0)} if money else {"hidden": "needs finance.read"}), "where": "price book (/admin/price-book), invoices"},
         "PerformanceDesk": {"house": {k: by.get("house", {}).get(k, 0) for k in ("impressions", "clicks")}, "external": {k: by.get("external", {}).get(k, 0) for k in ("impressions", "clicks")}},
         "AccessGovernance": {"where": "bg vibeloop5: roles and precedence (R170_ROLES)"},
         "AuditCenter": {"recent": recent},

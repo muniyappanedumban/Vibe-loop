@@ -105,3 +105,7 @@ def test_controltower_overview(client, admin, riya, monkeypatch):
     assert r["ExternalCampaigns"]["campaigns"] >= 1 and r["HouseCampaigns"]["campaigns"] == 0 and "spent" not in r["HouseCampaigns"]
     assert r["InventoryControl"]["feed"] == "external" and "hush_inbox" not in r["InventoryControl"] and r["switches"]["adPools"] is False
     assert client.get("/admin/controltower", headers=riya).status_code == 403
+    assert "externalSpent" in r["RevenueControl"]                                               # the owner reads money
+    with SessionLocal() as db: db.get(M.User, "u6").role = "campaign_reviewer"; db.commit()      # reviews only: no finance.read
+    rv = client.get("/admin/controltower", headers=login(client, "u6@demo.vibeloop.app")).json()
+    assert "spent" not in rv["ExternalCampaigns"] and "externalSpent" not in rv["RevenueControl"]     # vibeloop4 LOW: no money for a reviewer
