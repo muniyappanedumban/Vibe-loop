@@ -104,6 +104,9 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
     d["collabStatus"] = st if p.collab else None
     if p.author_id != me.id and p.author_id in pre.get("hide", ()):   # F14: no numbers leave the server; the app shows nothing in their place
         d["reactions"] = {k: 0 for k in d["reactions"] if not k.startswith("m")}; d["reactionsHidden"] = True
+    if p.author_id != me.id and (hm := pre.get("hidem", {}).get(p.author_id)):     # L1676: the author hid these numbers from everybody else
+        for k in hm: d[k] = None
+        d["metricsHidden"] = sorted(hm)
     # Who wrote it and the comments shown with it. /bootstrap's "creators" is only the first accounts with role "creator", so a post by
     # anyone else (or by a later account) had no name in the app and showed "Unknown".
     ids = {p.author_id, *(c.by for c in pre["comments"].get(p.id, []))}
@@ -119,6 +122,17 @@ def counts_hidden(social) -> bool:
     if p is None or p is False: return False
     v = p.get("hideLikes") if isinstance(p, dict) else 0
     return not (v is None or v is False)
+
+METRICS = {"hideViews": "views", "hideShares": "shares", "hideCommentCount": "commentCount"}     # L1676 (tab vibeloop7): reaction counts stay with hideLikes (F14)
+def metrics_hidden(social) -> set[str]:
+    """The numbers of an author's Drops that only the author sees. Unreadable = hidden."""
+    p = social.get("privacy") if isinstance(social, dict) else None
+    if not isinstance(p, dict): return set()
+    return {f for k, f in METRICS.items() if not (p.get(k) is None or p.get(k) is False)}
+
+def hide_metrics_on(db: Session, me: M.User) -> bool:
+    from .realtime import feature
+    return feature(db, me, "hideMetrics") is True
 
 def author_json(u: M.User) -> dict:
     """The public label next to content: no bio, city, last seen, links or persona faces. Only the Glow photo: avatar_for() falls back
@@ -156,7 +170,9 @@ def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
     if not ids: return out
     for pid, k, n in db.execute(select(M.PostReaction.post_id, M.PostReaction.key, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.post_id, M.PostReaction.key)):
         out["reacts"].setdefault(pid, {})[k] = n
-    out["hide"] = {i for i, s in db.execute(select(M.User.id, M.User.social).where(M.User.id.in_({p.author_id for p in posts}))) if counts_hidden(s)}
+    socials = list(db.execute(select(M.User.id, M.User.social).where(M.User.id.in_({p.author_id for p in posts}))))
+    out["hide"] = {i for i, s in socials if counts_hidden(s)}
+    out["hidem"] = {i: m for i, s in socials if (m := metrics_hidden(s))} if me is not None and hide_metrics_on(db, me) else {}   # L1676 (features.hideMetrics OFF)
     vis = (M.Comment.post_id.in_(ids), M.Comment.held == False)  # noqa: E712
     if me is not None: vis = (*vis, comments_visible(ids, me))  # inline comments and the count agree with the comments screen
     rn = func.row_number().over(partition_by=M.Comment.post_id, order_by=(M.Comment.at, M.Comment.id)).label("rn")

@@ -58,6 +58,7 @@ import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AssessmentsRow } from './Assessments';
 import { TrustScoreCard } from '../components/OwnScores';
+import { countWord } from '../lib/glowGaps';
 
 export function Emoji({ route }: any) {
   const ins = useSafeAreaInsets();
@@ -124,7 +125,7 @@ export function Growth() {
       <CollapsibleSection screen="Growth" id="engagement-rate" index={1} title={$t("app.screens.Extras.engagement_rate", "Engagement rate")}>
         <Card><Text style={T.h1}>{rate === null ? '—' : `${(rate * 100).toFixed(1)}%`}</Text><Bar pct={Math.min(100, (rate ?? 0) * 400)} /><Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Extras.engagement_how", "(reactions + comments + shares + saves) ÷ views")}</Text></Card>
       </CollapsibleSection>
-      <CollapsibleSection screen="Growth" id="top-drops" index={2} title={$t("app.screens.Extras.top_drops", "Top drops")}>{d.topPosts.slice(0, 3).map((p, i) => <Row key={p.id} icon="trophy" tint={C.tangerine} title={`${i + 1}. ${p.text}`} sub={`${p.shares} shares · ${compact(p.views)} views`} />)}</CollapsibleSection>
+      <CollapsibleSection screen="Growth" id="top-drops" index={2} title={$t("app.screens.Extras.top_drops", "Top drops")}>{d.topPosts.slice(0, 3).map((p, i) => <Row key={p.id} icon="trophy" tint={C.tangerine} title={`${i + 1}. ${p.text}`} sub={`${countWord(p.shares, $t("app.glowGaps.share", "share"), $t("app.glowGaps.shares", "shares"))} · ${p.views === 1 ? `1 ${$t("app.glowGaps.view", "view")}` : `${compact(p.views)} ${$t("app.glowGaps.views", "views")}`}`} />)}</CollapsibleSection>
       {placesOn ? <CollapsibleSection screen="Growth" id="audience-map" index={3} title={$t("app.screens.Extras.audience_map", "Audience map")}>
         {places.d ? <Card><Text style={T.small}>{$t("app.screens.Extras.audience_map_how", "Where the people who saw your Drops in the last 28 days live. Shown once 50 people have seen them, for states with 5 or more.")}</Text>
           {places.d.states.map(x => <View key={x.state} style={{ marginTop: 10 }}><Text style={{ fontWeight: '700', color: C.ink }}>{stateName(x.state) ?? x.state} · {x.people}+</Text><Bar pct={x.people / places.d!.states[0].people * 100} /></View>)}

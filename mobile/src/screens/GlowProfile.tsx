@@ -1,0 +1,75 @@
+// Glow gaps batch 2 (tab vibeloop7; server backend/app/glow_profile.py): Profile Preview + Preview Grid, Thought Chain, profile layout and
+// hidden numbers. Each reads its own switch with === true.
+import { t as $t } from '../lib/config';
+import React, { useEffect, useState } from 'react';
+import { View, Text, Pressable } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { T, S } from '../theme/tokens';
+import { Screen, Header, Card, Chip, Row, Toggle } from '../components/UI';
+import { call } from '../lib/api';
+import { useSwitch } from '../lib/config';
+import { useSocial } from '../store/useSocial';
+import { Mo } from '../lib/motionKit';
+
+const Off = () => <Card><Text style={T.small}>{$t("app.screens.GlowLists.not_on_yet", "This isn't switched on yet.")}</Text></Card>;
+type Tile = { id: string; text?: string; kind?: string; scheduled?: boolean; pinned?: boolean; audience?: string };
+
+function Grid({ items }: { items: Tile[] }) {
+  const nav = useNavigation<any>();
+  return <Mo motionKey="glow.r72_discover_search_typeahead_row_stagger" trigger={items.length} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+    {items.map(p => <Pressable key={p.id} accessibilityRole="button" onPress={() => nav.navigate('PostDetail', { id: p.id })} style={{ width: '32%', aspectRatio: 1 }}>
+      <Card style={{ flex: 1, padding: 6 }}>
+        <Text style={T.small} numberOfLines={4}>{p.text || p.kind}</Text>
+        {p.scheduled ? <Text style={T.small}>{$t("app.screens.GlowProfile.scheduled", "Scheduled")}</Text> : p.pinned ? <Text style={T.small}>{$t("app.screens.GlowProfile.pinned", "Pinned")}</Text> : null}
+      </Card></Pressable>)}
+  </Mo>;
+}
+
+/** L1281 + L1081: my profile as a stranger sees it, and my grid with what is scheduled in its place. */
+export function ProfilePreview() {
+  const on = useSwitch('profilePreview'); const [as, setAs] = useState<'stranger' | 'grid'>('stranger'); const [items, setItems] = useState<Tile[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (!on) return; setItems(null); setErr(null); call<any>('GET', as === 'grid' ? '/me/grid-preview' : '/me/preview').then(r => setItems(r.items ?? r.posts ?? [])).catch(e => setErr(e?.message ?? 'Error')); }, [as, on]);
+  return <Screen><Header title={$t("app.screens.GlowProfile.preview_title", "Preview my profile")} sub={$t("app.screens.GlowProfile.preview_sub", "See what others see, and how your grid will look")} />
+    {!on ? <Off /> : <>
+      <View style={{ flexDirection: 'row', marginBottom: S.md }}>
+        <Chip label={$t("app.screens.GlowProfile.as_others", "As others see it")} active={as === 'stranger'} onPress={() => setAs('stranger')} />
+        <Chip label={$t("app.screens.GlowProfile.my_grid", "My grid with scheduled")} active={as === 'grid'} onPress={() => setAs('grid')} />
+      </View>
+      {err ? <Text style={T.small}>{err}</Text> : items ? items.length ? <Grid items={items} /> : <Text style={T.small}>{as === 'stranger' ? $t("app.screens.GlowProfile.nothing_public", "Someone who doesn't follow you sees no Drops.") : $t("app.screens.GlowProfile.no_drops", "No Drops yet.")}</Text> : null}
+    </>}</Screen>;
+}
+
+/** L1138: a chain of thoughts, oldest first. */
+export function ThoughtChain({ route }: any) {
+  const on = useSwitch('thoughtChains'); const id: string = route?.params?.id ?? ''; const [items, setItems] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (on && id) call<any>('GET', `/posts/${id}/chain`).then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Error')); }, [id, on]);
+  return <Screen><Header title={$t("app.screens.GlowProfile.chain_title", "Thought chain")} sub={$t("app.screens.GlowProfile.chain_sub", "Connected thoughts, in the order they were written")} />
+    {!on ? <Off /> : err ? <Text style={T.small}>{err}</Text> : (items ?? []).map((p, i) => <Card key={p.id} style={{ marginBottom: S.sm }}>
+      <Text style={T.small}>{`${i + 1} / ${items!.length}`}</Text><Text style={T.body}>{p.text}</Text></Card>)}
+  </Screen>;
+}
+
+type Layout = 'grid' | 'list' | 'featured';
+/** L67 layout + L1676 hidden numbers. */
+export function ProfileOptions() {
+  const layoutOn = useSwitch('profileLayout'); const metricsOn = useSwitch('hideMetrics'); const p = useSocial(s => s.privacy); const setPrivacy = useSocial(s => s.setPrivacy);
+  const [layout, setLayout] = useState<Layout>('grid');
+  useEffect(() => { if (layoutOn) call<any>('GET', '/users/me/layout').then(r => setLayout(r.layout)).catch(() => {}); }, [layoutOn]);
+  const pick = (l: Layout) => { setLayout(l); call('PUT', '/me/profile-layout', { layout: l }).catch(() => {}); };
+  return <Screen><Header title={$t("app.screens.GlowProfile.options_title", "Profile look and numbers")} sub={$t("app.screens.GlowProfile.options_sub", "How your profile is laid out and which numbers others see")} />
+    {!layoutOn && !metricsOn ? <Off /> : null}
+    {layoutOn ? <Card style={{ marginBottom: S.md }}>
+      <Text style={T.h3}>{$t("app.screens.GlowProfile.layout", "Layout")}</Text>
+      <View style={{ flexDirection: 'row', marginTop: S.sm }}>
+        <Chip label={$t("app.screens.GlowProfile.layout_grid", "Grid")} active={layout === 'grid'} onPress={() => pick('grid')} />
+        <Chip label={$t("app.screens.GlowProfile.layout_list", "List")} active={layout === 'list'} onPress={() => pick('list')} />
+        <Chip label={$t("app.screens.GlowProfile.layout_featured", "Pinned first")} active={layout === 'featured'} onPress={() => pick('featured')} />
+      </View></Card> : null}
+    {metricsOn ? <Card>
+      <Row icon="eye" title={$t("app.screens.GlowProfile.hide_views", "Hide view counts")} right={<Toggle value={!!p.hideViews} onChange={v => setPrivacy('hideViews', v)} label={$t("app.screens.GlowProfile.hide_views", "Hide view counts")} />} />
+      <Row icon="send" title={$t("app.screens.GlowProfile.hide_shares", "Hide share counts")} right={<Toggle value={!!p.hideShares} onChange={v => setPrivacy('hideShares', v)} label={$t("app.screens.GlowProfile.hide_shares", "Hide share counts")} />} />
+      <Row icon="chat" title={$t("app.screens.GlowProfile.hide_comment_count", "Hide comment counts")} right={<Toggle value={!!p.hideCommentCount} onChange={v => setPrivacy('hideCommentCount', v)} label={$t("app.screens.GlowProfile.hide_comment_count", "Hide comment counts")} />} />
+      <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.GlowProfile.you_still_see", "You still see your own numbers.")}</Text>
+    </Card> : null}
+  </Screen>;
+}

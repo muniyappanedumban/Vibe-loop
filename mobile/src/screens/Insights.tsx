@@ -17,6 +17,7 @@ import { Screen, Header, Card, Btn, Field, Row, Toggle, Chip, Bar, Section, Tag,
 import { call, online } from '../lib/api';
 import { lexText } from '../lib/lexicon';
 import { ago } from '../lib/util';
+import { countWord } from '../lib/glowGaps';
 
 function useLoad<X>(path: string | null, deps: any[] = []) {
   const [data, setData] = useState<X | null>(null); const [err, setErr] = useState('');
@@ -201,7 +202,7 @@ export function CreatorInsights() {
         </CollapsibleSection>
         <CollapsibleSection screen="CreatorInsights" id="top-posts" index={2} title={$t("app.screens.Insights.top_posts", "Top posts")}>
           {reachOn && d.topPosts.length ? <ReachBars posts={d.topPosts} /> : null}
-          {d.topPosts.length ? <Mo motionKey="glow.r72_profile_creator_top_post_rank_shift">{d.topPosts.map((p: any) => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${p.views} views${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />)}</Mo> : <Empty text="No posts in this window." />}
+          {d.topPosts.length ? <Mo motionKey="glow.r72_profile_creator_top_post_rank_shift">{d.topPosts.map((p: any) => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${countWord(p.views, $t("app.glowGaps.view", "view"), $t("app.glowGaps.views", "views"))}${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />)}</Mo> : <Empty text="No posts in this window." />}
         </CollapsibleSection>
         <Text style={[T.small, { marginTop: S.md }]}>{d.note}</Text>
       </>)}
