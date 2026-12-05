@@ -48,3 +48,15 @@ def test_a_business_shows_its_own_open_town(client, admin, riya, monkeypatch):
     with SessionLocal() as db: assert GB.community_of(db, db.get(A.Advertiser, a["id"]), db.get(M.User, "u1"))["id"] == m
     client.put("/business/glow-settings", headers=riya, json={"businessCommunities": False})
     with SessionLocal() as db: assert GB.community_of(db, db.get(A.Advertiser, a["id"]), db.get(M.User, "u1")) is None
+
+def test_discovery_and_enquiries_follow_the_business_settings(client, admin, riya, monkeypatch):
+    """Business Discovery off: not in /companies; Customer Enquiries off: 409. Only while glowBusiness is on (Postgres JSON path)."""
+    from tests.test_hiring import verified_employer
+    from tests.test_v5 import set_features
+    oid = verified_employer(client, admin, riya); set_features(client, admin, businessPages=True)
+    u1 = login(client, "u1@demo.vibeloop.app"); ids = lambda: [x["id"] for x in client.get("/companies", headers=u1).json()["items"]]      # noqa: E731
+    assert oid in ids()
+    feats(monkeypatch, "glowBusiness")
+    assert client.put("/business/glow-settings", headers=riya, json={"businessDiscovery": False, "customerEnquiries": False}).status_code == 200
+    assert oid not in ids()
+    assert client.post(f"/companies/{oid}/enquiries", headers=u1, json={"subject": "Bulk order", "message": "We'd like 200 units next month.", "topic": "sales"}).status_code == 409
