@@ -13,6 +13,7 @@ def _ads_manager(monkeypatch):
 
 def test_plan_raises_limits(client, admin, riya, monkeypatch):
     from app.config_resolver import BASE
+    from app import config; from app.cache import cache; monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()      # the limit is read through the cached config
     biz(client, admin, riya); client.put("/admin/money/settings", json={"money": True, "ads": True, "subscriptions": True}, headers=admin)
     uid = client.get("/me", headers=riya).json()["id"]
     with SessionLocal() as db:

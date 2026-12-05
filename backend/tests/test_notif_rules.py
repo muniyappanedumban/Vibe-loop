@@ -58,7 +58,7 @@ def test_one_broken_row_does_not_stop_the_digest(client, monkeypatch):
     from app.models import now_ms
     got = []; monkeypatch.setattr(push, "queue", lambda uid, *a, **k: got.append(uid)); ids = [f"usr_dg_{i}" for i in range(3)]
     with SessionLocal() as db:
-        for i, uid in enumerate(ids): db.merge(M.User(id=uid, email=f"{uid}@example.com", handle=f"@dg{i}", name=f"D{i}"))
+        for i, uid in enumerate(ids): db.merge(M.User(id=uid, email=f"{uid}@example.com", handle=f"@dg{i}", name=f"D{i}", password_hash="x"))
         db.flush(); old = now_ms() - 3 * 86_400_000
         db.add_all([M.KV(ns="notif_digest", key=ids[0], value={"items": "not a list", "since": old}),
                     M.KV(ns="notif_digest", key=ids[1], value={"items": ["a"], "since": "not a number"}),

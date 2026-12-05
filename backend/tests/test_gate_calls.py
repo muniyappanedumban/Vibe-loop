@@ -60,9 +60,10 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     client.put("/admin/approvals/settings", json={"enabled": False}, headers=admin)
     assert client.put("/admin/ads/policy", json={"usePriceBook": True}, headers=admin).status_code == 202   # ON always waits
     for above, code in ((100_000, 200), (50_000, 200), (200_000, 202), (None, 202)): assert client.put("/admin/ad-review/settings", json={"secondApprovalAbove": above}, headers=admin).status_code == code   # looser always waits
-    from tests.test_ad_review import no_limit; no_limit()
+    from app.db import SessionLocal as _S; from app import models as _M      # the two-approval limit back to off (6c61fbce9 called a helper it never added)
+    with _S() as _db: _db.query(_M.KV).filter(_M.KV.ns == "adreview", _M.KV.key == "_settings").delete(); _db.commit()
     assert client.put("/admin/earn/settings", headers=admin, json={"tierMin": 2000}).status_code == 202   # membership price limits: always a second person (vibeloop8, 3 Dec)
-    doctor = lambda v: {"professions": {"doctor": {"label": "Doctor", "enabled": True, "items": {"selfie": v}}}}; U("/admin/trust/rules", doctor("optional")); U("/admin/trust/rules", doctor("needed"))  # noqa: E731, E702
+    doctor = lambda v: {"professions": {"doctor": {"label": "Doctor", "enabled": True, "items": {"selfie": v}}}}; U("/admin/trust/rules", doctor("optional")); assert client.put("/admin/trust/rules", headers=admin, json=doctor("needed")).status_code == 202  # noqa: E731, E702   # asking more papers of a profession now always waits for a second person (trust.needed)
     assert client.put("/admin/trust/rules", headers=admin, json={"docFileKeepDays": 20}).status_code == 202   # R123 retention: always a second person (vibeloop8, CE 4 Dec)
     U("/admin/ad-review/settings", {"secondApprovalAbove": 100}); assert client.put("/admin/ad-review/settings", json={"secondApprovalAbove": None}, headers=admin).status_code == 202   # fewer second looks at ads: always a second person
     ps = client.get("/admin/money/plans", headers=admin).json(); p0 = ps[0]
@@ -73,7 +74,7 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     # staff sweep, 4 Dec: weaker checks, free plan days and what reaches many people (none waits while approvals are off)
     from app import models as M
     with SessionLocal() as db: db.add(M.Subscription(id="sub_gate", user_id="u1", plan_id=p0["id"], renews_at=now_ms() + 86_400_000, order_id="ord_gate")); db.commit()
-    P("/admin/subscriptions/sub_gate/action", {"action": "extend", "days": 5, "reason": "gate calls"})
+    assert client.post("/admin/subscriptions/sub_gate/action", headers=admin, json={"action": "extend", "days": 5, "reason": "gate calls"}).status_code == 202      # extending a paid plan now always waits for a second person (subs.extend)
     U("/admin/earn/settings", {"requireApproval": False}); U("/admin/kyc/settings", {"required": False}); U("/admin/risk/settings", {"autoHoldOnHigh": False})
     P("/admin/announcements", {"title": "Gate", "body": "gate calls", "audience": "staff"})
     U(f"/admin/announcements/{P('/admin/announcements/gated', {'title': 'Gate', 'body': 'gate calls'})['id']}/rules", {"active": True})

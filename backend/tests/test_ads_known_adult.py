@@ -160,8 +160,14 @@ def _the_persons_rows_are_found(S):
         was = left(); ME.forget(db, "u5"); db.commit(); now = left()
         assert [b for a, b in zip(was, now) if a == b] == [x for x in was if x[0] not in (0, 1)] and now[0][1] is None and now[0][2].startswith("app:-:") and "u5" not in now[0][2] and now[1][1:] == (None, "o2") and ME.export(db, "u5") == []
         ME.forget(db, "u5"); ME.forget(db, "nobody"); db.commit(); assert left() == now
-        r = ME.app_event(ME.AppEventIn(advertiserId="ak_adv", event="purchase", eventId="mine"), db.get(M.User, "u5"), db); assert r["eventId"] == "mine" and r["status"] == "accepted" and "campaignId" not in r
-        assert ME.app_event(ME.AppEventIn(advertiserId="ak_adv", event="purchase", eventId="mine"), db.get(M.User, "u5"), db)["status"] == "duplicate" and ME.app_event(ME.AppEventIn(advertiserId="ak_adv", event="purchase", eventId="mine"), db.get(M.User, "u4"), db)["status"] == "accepted"
+        keep_m, ME.measures = ME.measures, lambda db, a: True      # measuring ON (75e3e6b8a: OFF answers "rejected")
+        try: r = ME.app_event(ME.AppEventIn(advertiserId="ak_adv", event="purchase", eventId="mine"), db.get(M.User, "u5"), db)
+        finally: ME.measures = keep_m
+        assert r["eventId"] == "mine" and r["status"] == "accepted" and "campaignId" not in r
+        keep_m, ME.measures = ME.measures, lambda db, a: True
+        try:
+            assert ME.app_event(ME.AppEventIn(advertiserId="ak_adv", event="purchase", eventId="mine"), db.get(M.User, "u5"), db)["status"] == "duplicate" and ME.app_event(ME.AppEventIn(advertiserId="ak_adv", event="purchase", eventId="mine"), db.get(M.User, "u4"), db)["status"] == "accepted"
+        finally: ME.measures = keep_m
         for src in ("api", "pixel"): assert ME.record(db, "ak_adv", {"event": "purchase", "eventId": "app:u4:o1"}, src)["status"] == "rejected" and ME.record(db, "ak_adv", {"event": "purchase", "eventId": "o9" + src}, src)["status"] == "accepted"
 def the_seed_leaves_people_undated(S):
     with S() as db: n = [u.id for u in db.query(M.User) if not (u.profile or {}).get("birthDate")]; assert {"usr_riya", "u1", "u4", "u5"} <= set(n), n      # unknown age stays a case of its own
@@ -208,7 +214,8 @@ def _a_list_of_people_teaches_nothing(S):
     ms = lambda y, m, d: int(dt.datetime(y, m, d, 12, tzinfo=dt.timezone.utc).timestamp() * 1000); now = [ms(2026, 3, 10)]; M.now_ms = lambda: now[0]
     try:
         with S() as db:
-            keep, ME._adv_by_key = ME._adv_by_key, lambda db, k: "ak_adv"; ids = [f"al{i}" for i in range(70)]
+            keep, ME._adv_by_key = ME._adv_by_key, lambda db, k: "ak_adv"; keep_m, ME.measures = ME.measures, lambda db, a: True;      # measuring ON (75e3e6b8a: OFF refuses)
+            ids = [f"al{i}" for i in range(70)]
             for i in ids: db.add(M.User(id=i, email=f"{i}@example.com", handle=f"@{i}", name=i, role="creator", hue=1, password_hash="x", profile=dict(ADULT), social=dict(YES))); db.flush(); db.add(AD.AdEvent(campaign_id="c_ak_adv", user_id=i, kind="click", session="s", dedupe=i, cost=0, day=1, at=now[0] - 5000))
             c = db.get(AD.Campaign, "c_ak_adv"); c.start_at = c.at = ms(2026, 2, 5); db.commit(); n = [0]
             def send(who, event="purchase", value=100): n[0] += 1; return ME.conversions(ME.BatchIn(events=[ME.ConvIn(event=event, eventId=f"e{n[0]}", emailSha256=h(who), value=value)]), "k", db)["results"][0]
@@ -227,7 +234,7 @@ def _a_list_of_people_teaches_nothing(S):
             db.commit(); now[0] = ms(2026, 5, 3); assert month() == {"month": "2026-04", "people": 50}
             x = ME.AdExperiment(advertiser_id="ak_adv", name="t", campaign_ids=["c_ak_adv", "c_ak_two"], metric="purchase"); db.add(x); db.commit(); j = ME.exp_json(db, x); assert all(a["conversions"] is None and a["rate"] == 0.0 for a in j["arms"]) and j["confidence"] is None and j["leader"] is None
             assert ME.my_campaign_measurement.__name__ and not {"conversions", "value", "cpa", "roas", "byEvent", "byAttribution"} & set(json.loads(rep())) and all(set(d) == {"day", "impressions", "clicks", "spend"} for d in json.loads(rep())["days"])
-            ME._adv_by_key = keep
+            ME._adv_by_key = keep; ME.measures = keep_m
     finally: M.now_ms = clock
 CASES = [a_click_id_says_nothing, a_list_of_people_teaches_nothing, the_persons_rows_are_found, the_seed_leaves_people_undated, nothing_is_kept_of_who_is_not_known, forms_estimates_and_notices, whoever_switched_it_off_is_not_tracked, selling_and_leads_need_a_known_adult, house_promotions_for_adults, who_gets_them, unreadable_in_the_database, interests_count_only_then, the_preferences, adults_only]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)

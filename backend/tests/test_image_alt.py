@@ -20,14 +20,16 @@ def stored(pid):
 alts = lambda j: [m.get("alt") for m in j["media"]]
 def patch(c, h, pid, *items): r = c.patch(f"/posts/{pid}", headers=h, json={"media": list(items)}); assert r.status_code == 200, r.text; return r.json()
 
-def test_off_takes_and_shows_nothing(client, riya):
+def test_off_takes_and_shows_nothing(client, riya, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "imageAlt", False); cache.clear()      # ON by default now (the released app has it)
     p, _ = post(client, riya, "a red boat"); assert alts(p) == [None] and stored(p["id"]) == [None]
 
 def test_kept_shown_and_changed(client, riya, on):
     p, (a, b) = post(client, riya, "  a red\n boat ", None); assert alts(p) == ["a red boat", None]
     assert alts(patch(client, riya, p["id"], {"url": b}, {"url": a})) == [None, "a red boat"]      # an older app sends no description: it stays with its picture
     assert alts(patch(client, riya, p["id"], {"url": a, "alt": ""}, {"url": b, "alt": "a pier"})) == [None, "a pier"]
-    assert client.patch(f"/posts/{p['id']}", headers=riya, json={"media": [{"url": a, "alt": "x" * 201}]}).status_code == 422
+    assert client.patch(f"/posts/{p['id']}", headers=riya, json={"media": [{"url": a, "alt": "x" * 421}]}).status_code == 422      # main.PostMediaIn: 420
 
 def test_switched_off_later_it_is_hidden_but_not_lost(client, riya, on, monkeypatch):
     p, (a,) = post(client, riya, "a red boat"); monkeypatch.setitem(BASE["features"], "imageAlt", False); cache.clear()

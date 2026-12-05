@@ -198,6 +198,7 @@ def test_one_open_interview_per_application(client, admin, riya):
 @pytest.mark.parametrize("on", [False, True])
 def test_a_cancelled_meeting_opens_its_page_only_when_there_is_one(client, riya, monkeypatch, on):
     from app.config_resolver import BASE
+    from app import config; from app.cache import cache; monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()      # the switch is read through the cached config
     monkeypatch.setitem(BASE["features"], "meetingPages", on); (a,) = host_and(client, riya, "u1"); m = invite(client, riya, a).json(); uid = me(client, a)["id"]
     assert client.post(f"/meetings/{m['id']}/cancel", headers=riya).status_code == 200
     with SessionLocal() as db: n = db.query(M.Notice).filter(M.Notice.user_id == uid, M.Notice.title.like("Cancelled%")).one()

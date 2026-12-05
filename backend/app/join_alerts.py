@@ -30,4 +30,4 @@ def came(db: Session, c: M.Conv, u: M.User) -> None:
             hidden = my_state(c, uid).get("locked")      # a locked chat's name stays behind its PIN
             db.add(M.Notice(user_id=uid, kind="system", module="chat", title=f"Many new accounts are coming to {'one of your groups' if hidden else c.title}"[:200], **({} if hidden else {"route": "GroupInfo", "params": {"id": c.id}}),
                             body="Look at the requests before you let people in." if asks else "If you don't expect them, open Group info and let people ask before they join."))
-    r.value = {"t": t, "told": told}
+    r.value = {"t": t, "told": told}; db.flush()      # autoflush is off: unflushed, the next kv_lock (populate_existing) would reload the old row and lose this one
