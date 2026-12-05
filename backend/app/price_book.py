@@ -347,6 +347,12 @@ def check_range(db: Session, category: str, amount: int) -> None:
     lo, hi = int(r.value["min"]), int(r.value["max"])
     if not lo <= int(amount) <= hi: raise HTTPException(400, f"Price must be between ₹{lo / 100:,.0f} and ₹{hi / 100:,.0f}")
 
+def within_range(db: Session, category: str, amount: int) -> None:
+    """L865: a price a person sets is refused outside the admin's range for its category; no range set = no limit here yet (sessions, services,
+    store items were sold before ranges existed: fail-closed would stop them all). Categories: session, service, store_item."""
+    r = range_of(db, category)
+    if r and amount and not r["min"] <= int(amount) <= r["max"]: raise HTTPException(400, f"Price must be between ₹{r['min'] / 100:,.0f} and ₹{r['max'] / 100:,.0f}")
+
 class RangeIn(BaseModel):
     min: int = Field(ge=100, le=100_000_000); max: int = Field(ge=100, le=100_000_000); note: str = Field(default="", max_length=200)
 
