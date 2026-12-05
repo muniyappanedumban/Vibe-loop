@@ -12,7 +12,9 @@ def test_group_stickers(client, riya, monkeypatch):
     assert client.post(f"/conv/{cid}/stickers", headers=riya, json=body).status_code == 404       # OFF
     monkeypatch.setitem(BASE["features"], "groupStickers", True); cache.clear()
     it = client.post(f"/conv/{cid}/stickers", headers=riya, json=body); assert it.status_code == 200, it.text
-    assert client.get(f"/conv/{cid}/stickers", headers=riya).json()["items"][0]["text"] == "the samosa incident"
+    got = client.get(f"/conv/{cid}/stickers", headers=riya).json()["items"][0]
+    assert got["text"] == "the samosa incident" and got["mine"] is True and "by" not in got
+    db = SessionLocal(); assert "usr_riya" not in str(db.get(M.KV, ("groupstk", cid)).value); db.close()      # no person's id stored
     assert client.get(f"/conv/{cid}/stickers", headers=login(client, email)).status_code in (403, 404)   # not a member
     assert client.post(f"/conv/{cid}/stickers", headers=riya, json={"text": "x", "art": "chai", "moji": 3}).status_code == 422
     assert client.post(f"/conv/{cid}/stickers", headers=riya, json={"text": "x", "art": "nope"}).status_code == 422
