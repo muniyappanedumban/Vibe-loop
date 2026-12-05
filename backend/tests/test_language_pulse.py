@@ -50,3 +50,9 @@ def test_blocked_author_hidden(client, riya, admin, on):
         assert a["id"] not in [p["id"] for p in client.get("/discover/by-language?lang=kn", headers=admin).json()["items"]]
     finally:
         with SessionLocal() as db: db.query(M.Edge).filter_by(user_id=adm.id, kind="block", target="usr_riya").delete(); db.commit()
+
+
+def test_edit_updates_lang(client, riya):
+    a = client.post("/posts", headers=riya, json={"kind": "thought", "text": "இன்று மழை பெய்கிறது"}).json()
+    assert client.patch(f"/posts/{a['id']}", headers=riya, json={"text": "नमस्ते दोस्तों"}).status_code == 200
+    with SessionLocal() as db: assert db.get(M.Post, a["id"]).lang == "hi"
