@@ -32,8 +32,8 @@ export function GreenScreen({ route, navigation }: any) {
   };
   const remove = () => {
     if (!online()) return; setBusy(true); setMsg(null);
-    call<{ removed: boolean }>('DELETE', `/posts/${pid}/green-screen`)
-      .then(r => setMsg({ ok: true, t: r.removed ? $t("app.screens.GreenScreen.removed", "Back to the video as you filmed it.") : $t("app.screens.GreenScreen.none", "This video has no background swap.") }))
+    call<any>('DELETE', `/posts/${pid}/green-screen`)
+      .then((r: any) => setMsg({ ok: true, t: r.pending ? $t("app.screens.GreenScreen.pending", "Removed. The video changes when videos can be made again.") : r.removed ? $t("app.screens.GreenScreen.removed", "Back to the video as you filmed it.") : $t("app.screens.GreenScreen.none", "This video has no background swap.") }))
       .catch((e: any) => setMsg({ ok: false, t: e?.message ?? $t("app.screens.GreenScreen.not_saved", "Not saved. Try again.") })).finally(() => setBusy(false));
   };
   return <Screen>

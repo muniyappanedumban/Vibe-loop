@@ -6053,5 +6053,7 @@
  "app.screens.SlowMagic.quarter": "Quarter speed",
  "app.screens.SlowMagic.apply": "Apply",
  "app.screens.SlowMagic.remove": "Remove slow part",
- "app.screens.Social.slow_magic": "Slow Magic"
+ "app.screens.Social.slow_magic": "Slow Magic",
+ "app.screens.SlowMagic.pending": "Removed. The video changes when videos can be made again.",
+ "app.screens.GreenScreen.pending": "Removed. The video changes when videos can be made again."
 }

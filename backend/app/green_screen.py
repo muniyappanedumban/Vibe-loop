@@ -52,8 +52,8 @@ def clear_green(pid: str, u: M.User = Depends(current_user), db: Session = Depen
     p = _mine(db, pid, u)
     if "greenScreen" not in (p.edit or {}): return {"removed": False}
     from .video_fx import drop_effect
-    drop_effect(db, p, u, "greenScreen")
-    db.commit(); return {"removed": True}
+    shown = drop_effect(db, p, u, "greenScreen")
+    db.commit(); return {"removed": True, "pending": not shown}
 
 
 def apply(db: Session, p: M.Post, video: str, go, path_of, release) -> bool:

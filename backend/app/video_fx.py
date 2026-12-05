@@ -15,12 +15,15 @@ def set_effect(db, p: M.Post, u: M.User, key: str, value: dict) -> bool:
     p.edit = before; return False
 
 
-def drop_effect(db, p: M.Post, u: M.User, key: str):
-    """Take one effect off. If others stay, re-render them from the base; if none stay, go back to the base video."""
+def drop_effect(db, p: M.Post, u: M.User, key: str) -> bool:
+    """Take one effect off. If others stay, re-render them from the base; if none stay, go back to the base video.
+    False = the stored video still shows it until videos can be made again (worker OFF while another effect stays)."""
     from . import render
     base = (p.edit or {}).get("fxBase")
     rest = {k: v for k, v in (p.edit or {}).items() if k != key}
     if not any(k in rest for k in EFFECTS): rest.pop("fxBase", None)
     p.edit = rest
-    if base and base != p.media_url and not render.enqueue(db, p, u, src=base) and "fxBase" not in rest:   # worker OFF: show the base as it is
-        p.media_url = base; p.media = [{**m, "url": base} if i == 0 else m for i, m in enumerate(p.media or [{"url": base, "kind": "video"}])]
+    if not base or base == p.media_url or render.enqueue(db, p, u, src=base): return True
+    if "fxBase" in rest: return False
+    p.media_url = base; p.media = [{**m, "url": base} if i == 0 else m for i, m in enumerate(p.media or [{"url": base, "kind": "video"}])]   # worker OFF: show the base as it is
+    return True

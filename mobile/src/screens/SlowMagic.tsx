@@ -19,7 +19,7 @@ export function SlowMagic({ route }: any) {
     setBusy(true);
     call<any>(method, `/posts/${pid}/slow-magic`, method === 'PUT' ? { ...span, factor } : undefined)
       .then(r => setMsg({ ok: true, t: method === 'PUT' ? $t("app.screens.SlowMagic.queued", "Your video is being made with the slow part. It updates in a few minutes.")
-        : r?.removed ? $t("app.screens.SlowMagic.removed", "Back to normal speed.") : $t("app.screens.SlowMagic.none", "This video has no slow part.") }))
+        : r?.pending ? $t("app.screens.SlowMagic.pending", "Removed. The video changes when videos can be made again.") : r?.removed ? $t("app.screens.SlowMagic.removed", "Back to normal speed.") : $t("app.screens.SlowMagic.none", "This video has no slow part.") }))
       .catch((e: any) => setMsg({ ok: false, t: e?.message ?? $t("app.screens.SlowMagic.not_saved", "Not saved. Try again.") })).finally(() => setBusy(false));
   };
   return <Screen>

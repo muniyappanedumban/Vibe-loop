@@ -41,6 +41,15 @@ def set_slow(pid: str, b: SlowIn, u: M.User = Depends(current_user), db: Session
     from .realtime import feature
     if not feature(db, u, "slowMagic"): raise HTTPException(404, "Not available")
     p = _mine(db, pid, u)
+    # the clip gets longer: refuse when it would pass the admin's limit for this Drop's kind (the render would fail on it anyway)
+    base = (p.edit or {}).get("fxBase") or p.media_url
+    mf = db.get(M.MediaFile, str(base).split("/")[-1].split(".")[0])
+    from .user_app import setting
+    lim = setting(db, "limits.shortVideoMaxSec" if (p.canvas or {}).get("videoFormat") == "short" else "limits.postVideoMaxSec", u)
+    if mf and mf.duration_sec:
+        if b.start >= mf.duration_sec: raise HTTPException(400, f"Your video is {mf.duration_sec:g} s long: start inside it")
+        longer = mf.duration_sec + (min(b.end, mf.duration_sec) - b.start) * (1 / b.factor - 1)
+        if lim and longer > lim: raise HTTPException(400, f"That makes the video {round(longer)} s, longer than the {lim} s allowed. Slow down a shorter part")
     from .video_fx import set_effect
     if not set_effect(db, p, u, "slowMagic", {"start": b.start, "end": b.end, "factor": b.factor}): raise HTTPException(503, "Video rendering is turned off")
     db.commit(); return {"slowMagic": p.edit["slowMagic"], "render": "queued"}
@@ -51,7 +60,7 @@ def clear_slow(pid: str, u: M.User = Depends(current_user), db: Session = Depend
     p = _mine(db, pid, u)
     if "slowMagic" not in (p.edit or {}): return {"removed": False}
     from .video_fx import drop_effect
-    drop_effect(db, p, u, "slowMagic"); db.commit(); return {"removed": True}
+    shown = drop_effect(db, p, u, "slowMagic"); db.commit(); return {"removed": True, "pending": not shown}
 
 
 def apply(db: Session, p: M.Post, video: str, go) -> bool:
