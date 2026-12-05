@@ -530,6 +530,12 @@ realmark|RealMark|Mark for real pictures
 [D|Safety and account]
 sealed|Sealed messages|New encryption for chats
 sealedGroups|Sealed groups|The same for groups
+audioSlides|Sound in a photo post|One recording added among the photos and videos of a post; needs Audio posts
+callHold|Hold a call|Put a one-to-one call on hold and pick it up again; letting go of a hold always works
+feedLanguages|Feed languages|Each person picks the languages they read, and the feed prefers posts in those
+moodCity|City on Moods|Show your profile city on a Mood; each person also turns it on for themselves
+safetyNumbers|Safety numbers|Compare a number or scan a QR with a friend to check that a chat's encryption keys are really theirs
+zapTools|Zap camera tools|Gallery, zoom and flash in the Zap camera (the app only)
 """
 
 # Category D: why people can't have it yet (first match wins: key, then place)
