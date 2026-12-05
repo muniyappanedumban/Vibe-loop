@@ -30,7 +30,7 @@ export function FaceLensLayer({ lens, faces }: { lens: LensId | null; faces: Fac
   const have = useConfig(s => offered(s.cfg.features));
   if (!lens || !have.includes(lens)) return null;
   if (!faceFinderReady()) return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 24, alignItems: 'center' }}>
-    <Text style={[T.small, { color: '#fff', backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 }]}>{$t("app.components.FaceLensLayer.not_on_this_phone", "Face lenses aren't available on this phone yet.")}</Text></View>;
+    <Text style={[T.small, { color: '#fff', backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10 }]}>{$t("app.components.FaceLensLayer.not_on_this_phone", "Face tints aren't available on this phone yet.")}</Text></View>;
   return <View pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
     {faces.map((f, i) => { const p = place(lens, f);
       return <View key={i} style={{ position: 'absolute', left: p.x, top: p.y, width: p.width, height: p.height, transform: [{ rotate: `${p.rotate}deg` }] }}>

@@ -6038,5 +6038,5 @@
  "app.screens.GreenScreen.apply": "Apply",
  "app.screens.GreenScreen.remove": "Remove background swap",
  "app.screens.Social.green_screen": "Green screen",
- "app.components.FaceLensLayer.not_on_this_phone": "Face lenses aren't available on this phone yet."
+ "app.components.FaceLensLayer.not_on_this_phone": "Face tints aren't available on this phone yet."
 }
