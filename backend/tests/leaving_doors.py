@@ -229,6 +229,9 @@ KEPT = {
     "one's own workspace": [
         "GET /org", "POST /org/verify", "POST /org/verify/withdraw", "PUT /org/departments", "PUT /org/legal", "PUT /org/members/{uid}",
     ],
+    "loop_sessions.hidden_from (gone_for per host) before a session is shown (VibeSync)": [
+        "GET /vibesync/now",
+    ],
     'people() and the other parts ask away_ids': [
         "GET /search/suggest", "GET /search/v2",
     ],

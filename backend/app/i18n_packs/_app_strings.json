@@ -6440,5 +6440,8 @@
  "app.components.VoiceBits.add_voice_note": "Add a voice note",
  "app.components.VoiceBits.why_low": "Why this Loop scored low",
  "app.components.VoiceBits.talk_card": "Say it instead",
- "app.components.VoiceBits.not_heard": "Didn't catch that. Try again."
+ "app.components.VoiceBits.not_heard": "Didn't catch that. Try again.",
+ "app.components.VibeSyncCard.title": "Happening soon",
+ "app.components.VibeSyncCard.sub": "Join people doing something now",
+ "app.components.VibeSyncCard.like_before": "like ones you joined"
 }
