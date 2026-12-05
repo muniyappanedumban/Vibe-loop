@@ -24,6 +24,8 @@ def test_chapters_only_for_a_minute_or_more_and_never_too_short():
     assert [c["at"] for c in ch] == [0.0, 25, 50.0, 70]                                  # 110 is too near the end
     assert all(c["until"] - c["at"] >= 20 for c in ch) and ch[-1]["until"] == 120 and [c["n"] for c in ch] == list(range(1, len(ch) + 1))
     assert chapters_of([], [], 70) == []                                                  # one part is no chapter list
+    long = chapters_of([float(x) for x in range(25, 7200, 25)], [], 7200)                # a two-hour video with a scene change every 25 s
+    assert 2 <= len(long) <= 20 and max(c["until"] - c["at"] for c in long) <= 2 * 7200 / 20     # spread: no part longer than two shares, never one long tail
 
 
 def test_clip_picks_are_the_liveliest_parts_and_never_overlap():
@@ -32,6 +34,8 @@ def test_clip_picks_are_the_liveliest_parts_and_never_overlap():
     assert picks[0]["at"] >= 30 and picks[0]["until"] <= 50 and 15 <= picks[0]["until"] - picks[0]["at"] <= 30
     assert all(a["until"] <= b["at"] for a, b in zip(picks, picks[1:])) and len(picks) <= 3
     assert clips_of([0.5] * 20, [], 20) == [] and clips_of([], [], 100) == []             # too short, or nothing measured
+    e = [0.1] * 3600; e[100:120] = [0.9] * 20
+    assert clips_of(e, [3700.0], 4000)[0]["at"] <= 105                                   # over an hour: the curve stops at 3600 and nothing divides by zero
     e = [0.1] * 120; e[60:80] = [0.9] * 20
     assert clips_of(e, [10, 40, 58, 82, 100], 120)[0]["until"] == 82                       # ends where the scene changes
 

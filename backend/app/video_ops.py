@@ -202,10 +202,10 @@ def chapters_of(splits: list[float], cuts: list[dict], dur: float, min_len: floa
     """Pure: chapter marks for a video of a minute or more, each at a scene change or in the middle of a pause, at least min_len apart
     and from the end. Named "Part 1, 2…" by the app: naming what happens would need a model, which isn't here."""
     if dur < 60: return []
+    min_len = max(min_len, dur / 20)                              # a long video: at most 20 parts, spread over the whole length
     marks, last = [0.0], 0.0
     for b in sorted(set([round(x, 2) for x in splits] + [round((c["at"] + c["until"]) / 2, 2) for c in cuts])):
         if b - last >= min_len and dur - b >= min_len: marks.append(b); last = b
-    marks = marks[:20]
     if len(marks) < 2: return []                                  # one part is no chapter list
     return [{"n": i + 1, "at": a, "until": round(marks[i + 1] if i + 1 < len(marks) else dur, 2)} for i, a in enumerate(marks)]
 
@@ -220,6 +220,7 @@ def clips_of(energy: list[float], bounds: list[float], dur: float, short: float 
         ends = [b for b in bs if a + short <= b <= a + long] or [min(a + x, dur) for x in range(int(short), int(long) + 1, 5) if a + x <= dur]
         for z in ends:
             seg = energy[int(a):max(int(a) + 1, int(z))]
+            if not seg: continue                                  # past the measured curve (it stops at an hour)
             cands.append((round(sum(seg) / len(seg), 3), round(a, 2), round(z, 2)))
     out, mean = [], sum(energy) / len(energy)
     for sc, a, z in sorted(cands, key=lambda c: (-c[0], c[1])):
