@@ -27,11 +27,17 @@ def test_voice_intro(client, riya, monkeypatch):
     assert client.put("/me/voice-intro", headers=u1, json={"mediaUrl": url}).status_code == 400            # not one's own clip
     assert client.put("/me/voice-intro", headers=riya, json={"mediaUrl": url}).json() == {"url": url, "sec": 10}
     assert client.get(f"/users/{me}/voice-intro", headers=u1).json()["url"] == url
+    from app.media_scope import may_view
+    def file_ok():
+        with SessionLocal() as db: return may_view(db, db.get(M.MediaFile, "vbintro1"), _me(client, u1))
+    assert file_ok()                                                                                         # the file opens to a listener too (vibeloop2 MED 1)
     with SessionLocal() as db: db.merge(M.Edge(user_id=me, kind="block", target=_me(client, u1))); db.commit()
     assert client.get(f"/users/{me}/voice-intro", headers=u1).status_code == 404                           # a block: not heard
+    assert not file_ok()                                                                                     # nor the file
     with SessionLocal() as db: db.query(M.Edge).filter_by(user_id=me, kind="block").delete(); db.commit()
     monkeypatch.setitem(BASE["features"], "voiceIntro", False)
     assert client.delete("/me/voice-intro", headers=riya).json() == {"ok": True}                           # taking it off always works
+    assert not file_ok()                                                                                     # its file closes with it
     monkeypatch.setitem(BASE["features"], "voiceIntro", True)
     assert client.get(f"/users/{me}/voice-intro", headers=u1).status_code == 404
 

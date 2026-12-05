@@ -55,7 +55,9 @@ def put_own(b: OwnIn, u: M.User = Depends(current_user), db: Session = Depends(g
 
 def spend(db: Session, u: M.User, tool: str):
     """L1560 cost caps, set by the admin (limits.aiPerDay, limits.aiPerDayEach; 0 = none): one use of an AI tool counted for this person today (India day).
-    Counted when the work starts, so a refused one costs nothing. 429 with the reset in Retry-After."""
+    Counted when the work is asked for, after the hourly write limit and before the tool's own checks: a request refused later (a bad link, a
+    caption job that fails validation) has used one, and a refusal by the per-tool cap has used one of the total (accepted, vibeloop2 review:
+    the limiter has no look-without-counting). 429 with the reset in Retry-After."""
     from .user_app import setting
     from .ratelimit import limiter
     from .activity import today

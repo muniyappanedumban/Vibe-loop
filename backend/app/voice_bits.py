@@ -45,24 +45,36 @@ def _seen(db: Session, me: M.User, other: str) -> bool:
 
 @router.put("/me/voice-intro")
 def put_intro(b: ClipIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u, "voiceIntro"); v = _clip(db, u, b.mediaUrl, INTRO_SEC); kv_put(db, "voice_intro", u.id, {**v, "owner": u.id}); db.commit(); return {"url": v["url"], "sec": v["sec"]}
+    _on(db, u, "voiceIntro"); v = _clip(db, u, b.mediaUrl, INTRO_SEC); kv_put(db, "voice_intro", u.id, {**v, "owner": u.id}); _uses(db, "voice_intro", u.id, u.id, v["media"]); db.commit(); return {"url": v["url"], "sec": v["sec"]}
 
 
 @router.delete("/me/voice-intro")
 def drop_intro(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     r = db.get(M.KV, ("voice_intro", u.id))      # taking it off always works, also with the switch off
-    if r: db.delete(r); db.commit()
+    if r: db.delete(r)
+    _uses(db, "voice_intro", u.id, u.id, None); db.commit()
     return {"ok": True}
+
+
+def intro_ok(db: Session, me: M.User, other: str) -> bool:
+    """The ONE rule for the intro, for its JSON and its file (media_scope.may_view): seen, and a private profile only by followers."""
+    if not _seen(db, me, other): return False
+    from .private_account import is_private
+    o = db.get(M.User, other)
+    return o.id == me.id or not is_private(o) or db.get(M.Edge, (me.id, "follow", o.id)) is not None
+
+
+def _uses(db: Session, place: str, ref: str, owner: str, mid: str | None):
+    """The clip's file opens to listeners only through a MediaUse (media_scope.may_view asks the place's rule)."""
+    from . import media_scope as S
+    S.recompute(db, S._set_uses(db, place, ref, owner, {mid} if mid else set(), S.AUDIENCE))
 
 
 @router.get("/users/{uid}/voice-intro")
 def get_intro(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "voiceIntro")
     r = db.get(M.KV, ("voice_intro", uid[:40]))
-    if not r or not _seen(db, u, uid[:40]): raise HTTPException(404, "No voice intro")
-    from .private_account import is_private
-    o = db.get(M.User, uid[:40])
-    if o.id != u.id and is_private(o) and db.get(M.Edge, (u.id, "follow", o.id)) is None: raise HTTPException(404, "No voice intro")      # a private profile: followers only
+    if not r or not intro_ok(db, u, uid[:40]): raise HTTPException(404, "No voice intro")
     return {"url": r.value["url"], "sec": r.value.get("sec")}
 
 
@@ -76,13 +88,13 @@ def _my_photo_post(db: Session, u: M.User, pid: str) -> M.Post:
 @router.put("/posts/{pid}/voice-caption")
 def put_caption(pid: str, b: ClipIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "voiceCaption"); p = _my_photo_post(db, u, pid); v = _clip(db, u, b.mediaUrl, CAPTION_SEC)
-    kv_put(db, "voice_caption", p.id, {**v, "by": u.id}); db.commit(); return {"url": v["url"], "sec": v["sec"]}
+    kv_put(db, "voice_caption", p.id, {**v, "by": u.id}); _uses(db, "voice_caption", p.id, u.id, v["media"]); db.commit(); return {"url": v["url"], "sec": v["sec"]}
 
 
 @router.delete("/posts/{pid}/voice-caption")
 def drop_caption(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     r = db.get(M.KV, ("voice_caption", pid[:40]))
-    if r and (r.value or {}).get("by") == u.id: db.delete(r); db.commit()
+    if r and (r.value or {}).get("by") == u.id: db.delete(r); _uses(db, "voice_caption", pid[:40], u.id, None); db.commit()
     return {"ok": True}
 
 

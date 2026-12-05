@@ -213,6 +213,12 @@ def may_view(db: Session, f: M.MediaFile, viewer_id: str) -> bool:
         if place == "post":
             p = db.get(M.Post, ref)
             if p is not None and not p.hidden and p.publish_at is None and p.audience != "quiet" and can_see(db, p, me): return True
+        elif place == "voice_caption":      # vl4tab-ai: the post's own rule
+            p = db.get(M.Post, ref)
+            if p is not None and not p.hidden and p.publish_at is None and p.audience != "quiet" and can_see(db, p, me): return True
+        elif place == "voice_intro":        # the profile rule, the same function the JSON answer asks
+            from .voice_bits import intro_ok
+            if intro_ok(db, me, ref): return True
         elif place == "spark":
             s = db.get(M.Spark, ref)
             if s is None or _ended(s): continue      # ended: closed the moment it ends, not at the repair
