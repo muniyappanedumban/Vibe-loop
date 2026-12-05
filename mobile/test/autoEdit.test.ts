@@ -16,3 +16,9 @@ test('look suggestions: OFF unless autoLook; only our own looks are shown; takin
   assert.match(src, /filter\(\(l: Look\) => LENSES\.some\(x => x\.key === l\.lens\)\)/); assert.match(src, /call\('PATCH', path, \{ lens: l\.lens \}\)/);
   assert.doesNotMatch(src, /fix(es)? (the|your) (video|clip)/i);   // a look suits a clip; it repairs nothing
 });
+test('dubbing: OFF unless autoDub, made by a machine and said so, and the caption notice only when the server counts lines', () => {
+  const d = readFileSync(new URL('../src/components/DubPanel.tsx', import.meta.url), 'utf8');
+  assert.match(src, /features as any\)\.autoDub === true/); assert.match(src, /\{suggestOn && dubOn \? <DubPanel path=\{path\} \/> : null\}/);
+  assert.match(d, /Made by a machine\. Check every line before you use it\./); assert.match(d, /call<Job>\('POST', `\$\{path\}\/dub`, \{ lang \}\)/);
+  assert.match(src, /\(srv as any\)\.captionsNotBurned > 0/);
+});

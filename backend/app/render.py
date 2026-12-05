@@ -365,6 +365,7 @@ def render_loop(stop: threading.Event, every_sec: float = 3.0):
             from . import captions; captions.run_pending()  # #98 auto captions share the render worker
             from . import wm_copy; wm_copy.run_pending()  # watermarked copies for free downloads
             from . import video_ops; video_ops.run_pending()  # R49 automatic edit suggestions share it too
+            from . import dubbing; dubbing.run_pending()  # R49/R125 dubbing (one at a time; OFF unless autoDub)
             ticks += 1
             if ticks % 10 == 0: from .ai_stop import resume_all; resume_all()
             if ticks % 1000 == 0: wm_copy.sweep()

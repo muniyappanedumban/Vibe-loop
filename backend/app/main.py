@@ -1402,6 +1402,7 @@ from . import green_screen; app.include_router(green_screen.router)  # green scr
 from . import slow_magic; app.include_router(slow_magic.router)  # Slow Magic (features.slowMagic, OFF; gap L1107)
 from . import face_lenses  # noqa: F401  face lenses: switches only, the face is found on the phone (features.faceLenses, OFF)
 from . import video_ops; app.include_router(video_ops.router)  # R49 automatic edit suggestions (silence, scenes; OFF) + usage
+from . import dubbing; app.include_router(dubbing.router)  # R49/R125 dubbing with our own models (autoDub, OFF)
 from . import post_insights; app.include_router(post_insights.router)  # R53 time-based reach per Drop, growth, audience quality (OFF)
 from . import routes_connect; app.include_router(routes_connect.router)  # EM-10 Vibe Connect: provider policies, routes, emergency off, usage
 from . import promo_links; app.include_router(promo_links.router)  # EM-16-011 promotional short links /l/{code} (off by default)
