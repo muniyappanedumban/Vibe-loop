@@ -5,6 +5,7 @@ general shows the personal one again. No second account: the same user id and th
 import pytest
 from sqlalchemy import select
 from app import models as M
+from app.cache import cache
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from tests.conftest import login
@@ -91,5 +92,5 @@ def test_profile_header_shows_the_active_one(client, h, monkeypatch):
     client.put("/me/identity/active", headers=h[ME], json={"active": "creator"})
     u = user(); assert u["name"] == "Mi Studio" and u["bio"] == "Daily sketches" and u["links"] == CREATOR["links"] and u["category"] == "artist" and u["identity"] == "creator"
     assert client.get(f"/users/{ME}/identity", headers=h[OTHER]).json()["name"] == "Mi Studio"   # by user id too
-    monkeypatch.setitem(BASE["features"], "multiIdentity", False)
+    monkeypatch.setitem(BASE["features"], "multiIdentity", False); cache.clear()     # the resolved config is cached (CONFIG_CACHE_TTL_SEC)
     u = user(); assert u["name"] == ME and u["bio"] == f"{ME} personal" and "identity" not in u and "category" not in u   # OFF: exactly as before

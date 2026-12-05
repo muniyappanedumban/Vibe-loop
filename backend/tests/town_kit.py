@@ -27,6 +27,8 @@ def hood(client, ids: dict, h: dict, open_=True) -> str:
     tid = r.json()["id"]
     with SessionLocal() as db:
         db.add_all([M.TownMember(town_id=tid, user_id=ids[ADMIN], role="admin"), M.TownMember(town_id=tid, user_id=ids[MEM], role="member"), M.TownMember(town_id=tid, user_id=ids[MEM2], role="member")]); db.commit()
+    from app.cache import cache
+    cache.clear()      # POST /towns resolved the config while the test's switch was still OFF (cached CONFIG_CACHE_TTL_SEC): the test's `on` fixture runs after this
     return tid
 
 
