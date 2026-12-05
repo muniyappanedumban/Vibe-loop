@@ -7,7 +7,8 @@ import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { uploadMedia } from '../lib/uploads';
 import { showUrl } from '../lib/showUrl';
-import { ACCENTS, identityOn, okAccent } from '../lib/hoodIdentity';
+import { ACCENTS, ACCENT_NAMES, identityOn, okAccent } from '../lib/hoodIdentity';
+import { CC } from './theme';
 import { CBtn, ct } from './ui';
 import { S } from '../theme/tokens';
 
@@ -16,7 +17,17 @@ export function HoodIdentity({ id, admin, show }: { id: string; admin: boolean; 
   const [v, setV] = useState<{ logo?: string; accent?: string }>({}); const [edit, setEdit] = useState(false); const [busy, setBusy] = useState(false);
   useEffect(() => { if (on && online()) call<any>('GET', `/towns/${encodeURIComponent(id)}/identity`).then(r => setV(r ?? {})).catch(() => setV({})); }, [on, id]);
   if (!on) return null;
-  const save = (body: Record<string, string | null>) => { setBusy(true); call<any>('PUT', `/towns/${encodeURIComponent(id)}/identity`, body).then(r => { setV(r ?? {}); show($t("app.chat.HoodIdentity.saved", "Saved")); }).catch((e: any) => show(e?.message ?? 'Not saved', true)).finally(() => setBusy(false)); };
+  const put = (body: Record<string, string | null>) => call<any>('PUT', `/towns/${encodeURIComponent(id)}/identity`, body);
+  const save = (body: Record<string, string | null>, tries = 0): void => {
+    setBusy(true);
+    put(body).then(r => { setV(r ?? {}); show($t("app.chat.HoodIdentity.saved", "Saved")); setBusy(false); }).catch((e: any) => {
+      if (e?.status === 409 && body.logo && tries < 6) {      // a fresh upload is still being checked: say so and try again
+        if (!tries) show($t("app.chat.HoodIdentity.checking", "Your picture is being checked. It appears in a minute."));
+        setTimeout(() => save(body, tries + 1), 10_000); return;
+      }
+      show(e?.message ?? 'Not saved', true); setBusy(false);
+    });
+  };
   const pick = async () => {
     const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, allowsEditing: true, aspect: [1, 1] }); if (r.canceled) return;
     const a = r.assets[0]; setBusy(true);
@@ -37,8 +48,8 @@ export function HoodIdentity({ id, admin, show }: { id: string; admin: boolean; 
       </View>
       <Text style={ct.small}>{$t("app.chat.HoodIdentity.colour", "Colour")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {ACCENTS.map(c => <Pressable key={c} onPress={() => save({ accent: c })} disabled={busy} accessibilityRole="radio" accessibilityState={{ checked: accent === c }} accessibilityLabel={c}
-          style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c, borderWidth: accent === c ? 3 : 0, borderColor: '#fff' }} />)}
+        {ACCENTS.map(c => <Pressable key={c} onPress={() => save({ accent: c })} disabled={busy} accessibilityRole="radio" accessibilityState={{ checked: accent === c }} accessibilityLabel={$t(`app.chat.HoodIdentity.c_${c.slice(1)}`, ACCENT_NAMES[c] ?? c)}
+          style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: c, borderWidth: accent === c ? 3 : 0, borderColor: CC.ink }} />)}
         {accent ? <CBtn small kind="ghost" title={$t("app.chat.HoodIdentity.no_colour", "No colour")} disabled={busy} onPress={() => save({ accent: null })} /> : null}
       </View>
     </View> : null}

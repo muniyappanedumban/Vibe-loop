@@ -6397,5 +6397,14 @@
  "app.chat.HoodIdentity.add_logo": "Add a logo",
  "app.chat.HoodIdentity.remove_logo": "Remove logo",
  "app.chat.HoodIdentity.colour": "Colour",
- "app.chat.HoodIdentity.no_colour": "No colour"
+ "app.chat.HoodIdentity.no_colour": "No colour",
+ "app.chat.HoodIdentity.c_1F5A50": "Forest",
+ "app.chat.HoodIdentity.c_2F45F5": "Royal blue",
+ "app.chat.HoodIdentity.c_B3154F": "Rose",
+ "app.chat.HoodIdentity.c_7A4D12": "Bronze",
+ "app.chat.HoodIdentity.c_5B2EE0": "Violet",
+ "app.chat.HoodIdentity.c_0B5F64": "Teal",
+ "app.chat.HoodIdentity.c_B8301F": "Brick red",
+ "app.chat.HoodIdentity.c_1C7B3C": "Leaf green",
+ "app.chat.HoodIdentity.checking": "Your picture is being checked. It appears in a minute."
 }
