@@ -30,7 +30,7 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
 NOBODY = {
     "addons.hush.birthdayBuddy", "addons.hush.countdownTogether", "addons.hush.groupAnniversary", "adsDelivery", "adsManager", "adsOutcomeBilling",
-    "adworks.testEvents", "brandDrops", "colourSearch", "gifLibrary", "groupMediaLinks", "liveSupport", "realmark", "sealsGlow",
+    "installTrack", "adworks.testEvents", "brandDrops", "colourSearch", "gifLibrary", "groupMediaLinks", "liveSupport", "realmark", "sealsGlow",
     "sealsHush", "short_id", "trust", "adCallButton", "businessBuzz", "feedStats", "jobApplicationsExpire", "mediaSizes", "meetingPages", "phoneAccounts",
     "publicSite.business", "searchTop", "storeRevoke", "supportProblems", "suspendDays",
     "joinAlerts", "nearCopies", "translation", "certPinning", "e2eeDeviceCheck", "dropAlerts", "pageFollow", "landingHelpAsk"}      # certPinning, e2eeDeviceCheck: the server's own answer; drop and page alerts: the sending job; landingHelpAsk: the public website      # c2: a background job (join_alerts, near_copies) and the admin's translation status ask without a person
