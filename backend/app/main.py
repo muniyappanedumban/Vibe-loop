@@ -1228,6 +1228,7 @@ from . import comment_rules; app.include_router(comment_rules.router)
 from . import colour_search; app.include_router(colour_search.router)
 from . import routes_installs; app.include_router(routes_installs.router)
 from . import ad_numbers  # noqa: F401  registers its switch
+from . import face_lenses  # noqa: F401  face tints: switches only, the face is found on the phone (features.faceLenses, OFF)
 from . import wm_copy  # noqa: F401  registers its switch
 from . import group_notices  # noqa: F401  registers its switch
 from . import blink_limits; app.include_router(blink_limits.router)

@@ -711,7 +711,6 @@
  "app.chat.screens.Me.your_id_is_your_public_username_not_your": "Your @ID is your public username, not your password. To stop impersonation and squatting you can change it once every 30 days, and your old @ID stays reserved for 30 days.",
  "app.chat.screens.Me.your_sign_in_is_kept_in_this_phone_s_sec": "Your sign-in is kept in this phone's secure storage",
  "app.chat.screens.Me.your_vibeloop_story_hush_counts_only_if_": "Your VibeLoop story — Hush counts only if you choose",
- "app.chat.screens.Me.passkeys": "Passkeys",
  "app.chat.screens.Parity.calls_all": "All",
  "app.chat.screens.Parity.calls_missed": "Missed",
  "app.chat.screens.Parity.calls_in": "Incoming",
@@ -5976,5 +5975,19 @@
  "app.screens.Marketplace.why_you_20_letters_or_more": "Why you (20 letters or more)",
  "app.screens.Marketplace.write_the_last_day_like_24_12_2026": "Write the last day like 24-12-2026",
  "app.screens.Marketplace.you_applied": "You applied",
- "app.screens.Marketplace.you_haven_t_applied_for_anything": "You haven’t applied for anything."
+ "app.screens.Marketplace.you_haven_t_applied_for_anything": "You haven’t applied for anything.",
+ "app.components.FaceLensLayer.not_on_this_phone": "Face tints aren't available on this phone yet.",
+ "app.screens.FaceTints.title": "Face tints",
+ "app.screens.FaceTints.off": "Face tints aren't available right now.",
+ "app.screens.FaceTints.why_camera": "Face tints use your front camera. Your face is found on this phone only and is never sent anywhere.",
+ "app.screens.FaceTints.allow": "Allow camera",
+ "app.screens.FaceTints.no_camera": "No front camera found on this phone.",
+ "app.screens.FaceTints.shades": "Shades",
+ "app.screens.FaceTints.crown": "Crown",
+ "app.screens.FaceTints.catEars": "Cat ears",
+ "app.screens.FaceTints.bindi": "Bindi",
+ "app.screens.FaceTints.moustache": "Moustache",
+ "app.screens.FaceTints.halo": "Halo",
+ "app.screens.FaceTints.flowerCrown": "Flower crown",
+ "app.screens.FaceTints.stars": "Stars"
 }
