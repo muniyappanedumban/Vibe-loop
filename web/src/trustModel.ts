@@ -86,7 +86,7 @@ export type StudioCreative = { id: string; title: string; madeWith: string; size
 export const sizeText = (s: StudioCreative['size']) => (typeof s === 'number' ? `${(s / 1_048_576).toFixed(1)} MB` : s || '—');
 /** What a new ad of this format can take from Studio. AI-made ones stay out: an ad creative can't carry the "Made with AI" label yet. */
 export function studioFits(items: StudioCreative[], format: string): StudioCreative[] {
-  const kinds = format === 'audio' ? ['audio', 'image'] : ['video', 'flick'].includes(format) ? ['video'] : ['image', 'lead_form', 'event', 'group_invite', 'banner_ad', 'job_ad'].includes(format) ? ['image'] : format === 'text' ? [] : ['image', 'video'];
+  const kinds = format === 'audio' ? ['audio', 'image'] : ['video', 'flick'].includes(format) ? ['video'] : ['image', 'lead_form', 'event', 'group_invite', 'banner_ad', 'job_ad', 'product_ad', 'service_ad', 'collection_ad'].includes(format) ? ['image'] : format === 'text' ? [] : ['image', 'video'];
   return items.filter(c => c.mediaId && !madeWithAi(c) && kinds.includes(c.kind ?? ''));
 }
 /** The "Made with AI" label: shown whenever the server or the tool says AI was used, and nothing on the web can drop it. */
