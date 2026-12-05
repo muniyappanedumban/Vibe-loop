@@ -75,6 +75,16 @@ META.update({"autoEditOneTap": ("glow", "vibeloop7", "normal", ["autoEdits", "vi
 META.update({"autoHighlights": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTimeline"])})   # L1356/L1355/L1364 energy curve, chapters, clip picks (video_ops.py kind story), OFF
 META.update({"autoLook": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTimeline"])})   # R125 look suggestions (video_ops.py) and taking one (PATCH /posts/{pid} lens), OFF
 META.update({"autoDub": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTimeline"])})   # R49/R125 dubbing (dubbing.py): our own speech-to-text, translation and voices, OFF
+# Admin audit (tab vibeloop7, ADMIN_SWITCH_GAPS): the AI switches had no META line. Owner lane from each file's own header or first commit;
+# no dependsOn, so nothing that is on today can be closed by a parent, and no default changes.
+META.update({k: ("core" if k in ("ai_saathi", "ai_signup", "ai_abuse") else "glow", "vibeloop2", "normal", [])
+             for k in ("ai_abuse", "ai_feed", "ai_saathi", "ai_search", "ai_signup", "ai_suggest")})       # R71 models (ai.py: features.ai_<name>), OFF
+META.update({"aiLabels": ("glow", "vibeloop3", "normal", []),            # ONE LIST 1507 "made with AI" label; studioWrite (vibeloop3) depends on it
+             "linkPreviews": ("core", "vibeloop5", "normal", []),        # ONE LIST 191; the server fetches pages, so its owner is the security lane
+             "emojiSuggest": ("hush", "vibeloop2", "normal", []),        # emoji suggestions while typing (app SuggestBar), ON in the app by default
+             "saathiVoice": ("core", "vibeloop2", "normal", []),         # EM-09-048 voice consent for Saathi, OFF
+             "speechInput": ("core", "vibeloop2", "normal", []),         # EM-09-003 voice typing, whisper on our server, OFF
+             "speechOutput": ("core", "vibeloop2", "normal", [])})       # EM-09-004 read aloud, Piper on our server, OFF
 # R90 (vibeloop8): jobs marketplace + interviews, credits wallet (points only, never bought or cashed out: R78). OFF.
 META.update({k: ("hush", "vibeloop2", "normal", []) for k in ("editHistory", "forwardLabel")})      # editHistory ON only once the app says, where one edits, that others can see the earlier text (vibeloop5)
 META["liveReactionCounts"] = ("glow", "vibeloop9", "normal", [])      # L1606, read in live_counts.after_react
