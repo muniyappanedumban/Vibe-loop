@@ -23,7 +23,7 @@ def test_rotation_and_reuse_detection(client):
 def test_garbage_and_forged_tokens_do_nothing(client):
     s = signin(client); sid = s["refreshToken"].split(".")[0]
     for bad in ("x" * 30, f"{sid}.1.not-the-secret-at-all-xxxx", f"{sid}.0.whatever-whatever-whatever"):
-        assert client.post("/auth/refresh", json={"refreshToken": bad}).status_code == 401
+        r = client.post("/auth/refresh", json={"refreshToken": bad}); assert r.status_code == 401 and r.json()["code"] == "session_ended"   # the app signs out on this code only
     assert client.post("/auth/refresh", json={"refreshToken": s["refreshToken"]}).status_code == 200   # a forged guess didn't revoke the real session
 
 def test_signout_everywhere_kills_refresh(client):

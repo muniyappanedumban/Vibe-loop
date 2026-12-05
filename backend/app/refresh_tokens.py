@@ -103,12 +103,21 @@ def end_by_code(b: EndIn, req: Request, db: Session = Depends(get_db)):
 
 class RefreshIn(BaseModel): refreshToken: str = Field(min_length=20, max_length=200)
 
+ENDED = "Session ended — sign in again"
+
 @router.post("/auth/refresh")
 def refresh(b: RefreshIn, req: Request, db: Session = Depends(get_db)):
+    """The app signs an account out on this answer's code only, so a 401 page from something in front of the server can't (older apps read the status)."""
+    try: return _refresh(b, req, db)
+    except HTTPException as e:
+        if e.status_code != 401 or e.detail != ENDED: raise
+        return JSONResponse({"detail": ENDED, "code": "session_ended"}, status_code=401)
+
+def _refresh(b: RefreshIn, req: Request, db: Session):
     from .security import make_access
     from .ratelimit import enforce, client_ip
     ip = client_ip(req)
-    bad = HTTPException(401, "Session ended — sign in again")
+    bad = HTTPException(401, ENDED)
     try: sid, gen_s, secret = b.refreshToken.split(".", 2); gen = int(gen_s)
     except ValueError: raise bad
     r = db.get(M.KV, (NS, sid), with_for_update=True)
@@ -122,7 +131,7 @@ def refresh(b: RefreshIn, req: Request, db: Session = Depends(get_db)):
         try: holds = bool(v.get("fk")) and gen == int(v.get("gen", 0)) and hmac.compare_digest(_secret(_fk(v), gen).encode(), secret.encode())
         except Exception: holds = False   # its key can't be read: nothing is proved
         if not (holds and s and u and s.user_id == u.id and isinstance(st.get("deleteAt"), int) and not st.get("deletedAt")): raise bad
-        db.rollback(); return JSONResponse({"detail": bad.detail, "account": "deleting", "deleteAt": st["deleteAt"]}, status_code=401)
+        db.rollback(); return JSONResponse({"detail": bad.detail, "code": "session_ended", "account": "deleting", "deleteAt": st["deleteAt"]}, status_code=401)
     if not s or s.revoked_at or not u or s.user_id != u.id: return refused()
     usable = v.get("exp", 0) >= M.now_ms() and (u.token_version or 0) == v.get("tv") and not u.suspended
     if "fk" not in v:                                                   # legacy single-hash token → move to the family-key scheme

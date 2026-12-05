@@ -13,14 +13,14 @@ function phone(answer: () => { status: number; body?: any; headers?: Record<stri
   return { refresh, store, clock, get asked() { return asked; }, get forgotten() { return forgotten; } };
 }
 test('429, 5xx, a 400 or 403 from something in front of the server, and an OK answer without a token: nobody is signed out, and the next try works', async () => {
-  for (const status of [429, 500, 502, 503, 400, 403, 200]) {
+  for (const status of [429, 500, 502, 503, 400, 403, 401, 200]) {   // 401 without our code: a proxy or captive portal
     let ok = false; const p = phone(() => (ok ? { status: 200, body: { token: 'new', refreshToken: 'r2' } } : { status })); const o = await p.refresh();
     assert.deepEqual(o, { why: 'offline' }, String(status)); assert.equal(p.forgotten, 0); assert.equal(p.store['rt.A'], 'r1'); assert.equal(gateAfterRefresh(o, 'A', 'A'), false);
     assert.deepEqual(await p.refresh(), { why: 'offline' }); assert.equal(p.asked, 1, 'a pause: the server is not asked again at once');
     ok = true; p.clock.now += 61_000; assert.deepEqual(await p.refresh(), { token: 'new' }); assert.equal(p.store['rt.A'], 'r2');
   }
 });
-test('401 and 422 are a refusal: signed out', async () => { for (const status of [401, 422]) { const p = phone(() => ({ status })); assert.deepEqual(await p.refresh(), { why: 'refused' }); assert.equal(p.forgotten, 1); } });
+test('our server\'s 401 and a 422 are a refusal: signed out', async () => { for (const [status, body] of [[401, { detail: 'x', code: 'session_ended' }], [401, { detail: 'Session ended — sign in again' }], [422, {}]] as const) { const p = phone(() => ({ status, body })); assert.deepEqual(await p.refresh(), { why: 'refused' }); assert.equal(p.forgotten, 1); } });
 test('an older server without renewal (404) stays as it was', async () => { const p = phone(() => ({ status: 404 })); assert.deepEqual(await p.refresh(), { why: 'none' }); assert.equal(p.forgotten, 0); });
 test('the pause: what a 429 asks, within 5 minutes; after anything else short enough for the server to take the old code again', () => {
   assert.equal(refreshPause(429, '120'), 120_000); assert.equal(refreshPause(429, '900'), 300_000); assert.equal(refreshPause(429, null), 60_000); assert.ok(refreshPause(502, '900') + 20_000 < 30_000);
