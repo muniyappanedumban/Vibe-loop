@@ -1,0 +1,60 @@
+// R165 / R169 s10: one search over every category (GET /search/all). Switch features.unifiedSearch (OFF): the screen isn't offered without it.
+// Each category is a section; a result can be reported (POST /speakup with the target the server names). "Private" keeps no history.
+// Marks: the server names a VL_* id per category (vibemarks.json, tab vibeloop6); they are drawn once the shared mark component is in this copy.
+import React, { useEffect, useState } from 'react';
+import { Text, TextInput, View } from 'react-native';
+import { call, online } from '../lib/api';
+import { t as $t, useConfig } from '../lib/config';
+import { Screen, Header, Card, Chip, Row, useToast } from '../components/UI';
+import { C, S, T } from '../theme/tokens';
+
+const K = 'app.screens.SearchAll.';
+const TITLES: Record<string, string> = {
+  people: 'People', creators: 'Creators', posts: 'Drops', flicks: 'Flicks', blinks: 'Blinks', hashtags: 'Hashtags', groups: 'Groups', hoods: 'Hoods',
+  places: 'Places', travel: 'Travel', food: 'Food', stays: 'Stays', events: 'Events', jobs: 'Jobs', ads: 'Sponsored',
+  businesses: 'Businesses', products: 'Products', services: 'Services', offers: 'Offers', partnerships: 'Creator partnerships',
+};
+type Answer = { q: string; results: Record<string, any[]>; failed: string[]; marks?: Record<string, string>; emptyMark?: string };
+
+function label(c: string, x: any): { title: string; sub?: string } {
+  if (c === 'people' || c === 'creators') return { title: x.name ?? x.handle, sub: x.handle };
+  if (c === 'hashtags') return { title: `#${String(x.tag ?? '').replace(/^#/, '')}`, sub: x.posts != null ? `${x.posts}` : undefined };
+  if (c === 'businesses') return { title: x.name, sub: x.category };
+  if (c === 'offers') return { title: x.text, sub: x.business?.name };
+  if (c === 'ads') return { title: x.title, sub: `${$t(K + 'sponsored', 'Sponsored')} · ${x.sponsor ?? ''}` };
+  return { title: x.title ?? x.name ?? x.text ?? '', sub: x.area ?? x.place ?? x.category ?? x.kind ?? undefined };
+}
+
+export function SearchAll({ navigation }: any) {
+  const on = useConfig(s => (s.cfg.features as any).unifiedSearch === true);
+  const [q, setQ] = useState(''); const [priv, setPriv] = useState(false); const [d, setD] = useState<Answer | null>(null); const [err, setErr] = useState('');
+  const { toast, show } = useToast();
+  useEffect(() => {
+    const k = q.trim(); if (!on || k.length < 1 || !online()) { setD(null); return; }
+    let live = true; const t = setTimeout(() => call<Answer>('GET', `/search/all?q=${encodeURIComponent(k)}&limit=5${priv ? '&private=1' : ''}`)
+      .then(x => { if (live) { setD(x); setErr(''); } }).catch(e => { if (live) setErr(e.message); }), 300);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, priv, on]);
+  const report = (r: { targetType: string; targetId: string }) => call('POST', '/speakup', { category: 'other', targetType: r.targetType, targetId: r.targetId, details: 'Reported from search' })
+    .then(() => show($t(K + 'reported', 'Reported. Staff will look at it.'))).catch(e => show(e.message, 'err'));
+  if (!on) return <Screen><Header title={$t(K + 'title', 'Search')} /><Text style={T.small}>{$t(K + 'off', 'Not available yet.')}</Text></Screen>;
+  const cats = d ? Object.keys(d.results).filter(c => d.results[c]?.length) : [];
+  return (
+    <View style={{ flex: 1 }}><Screen>
+      <Header title={$t(K + 'title', 'Search')} />
+      <TextInput value={q} onChangeText={setQ} placeholder={$t(K + 'placeholder', 'Search people, places, food, jobs…')} placeholderTextColor={C.inkSoft}
+        accessibilityLabel={$t(K + 'title', 'Search')} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: S.md, color: C.ink, marginBottom: S.md }} />
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>
+        <Chip label={$t(K + 'private', 'Private search')} active={priv} onPress={() => setPriv(!priv)} />
+      </View>
+      {err ? <Text style={T.small}>{err}</Text> : null}
+      {d && !cats.length ? <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
+      {cats.map(c => <Card key={c} style={{ marginBottom: S.md }}>
+        <Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + c, TITLES[c] ?? c)}</Text>
+        {d!.results[c].map((x, i) => { const l = label(c, x); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}
+          right={x.report ? <Chip label={$t(K + 'report', 'Report')} onPress={() => report(x.report)} /> : undefined} />; })}
+      </Card>)}
+      {d?.failed?.length ? <Text style={T.small}>{$t(K + 'failed', 'Some kinds of results could not be searched just now.')}</Text> : null}
+    </Screen>{toast}</View>
+  );
+}
