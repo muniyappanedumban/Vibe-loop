@@ -23,11 +23,11 @@ def active_hours(u: M.User = Depends(current_user), db: Session = Depends(get_db
     from .realtime import feature
     if not feature(db, u, "audienceHours"): raise HTTPException(404, "Not available")
     since = M.now_ms() - WINDOW_DAYS * 86_400_000; R, P = M.PostReaction, M.Post
-    base = select(R).join(P, P.id == R.post_id).where(P.author_id == u.id, P.at > since - 30 * 86_400_000, R.at > since, R.user_id != u.id)
-    people = db.scalar(select(func.count(func.distinct(R.user_id))).select_from(base.subquery())) or 0
+    mine = (P.author_id == u.id, P.at > since - 30 * 86_400_000, R.at > since, R.user_id != u.id)
+    people = db.scalar(select(func.count(func.distinct(R.user_id))).select_from(R).join(P, P.id == R.post_id).where(*mine)) or 0
     if people < MIN_PEOPLE: return {"enough": False, "people": None, "hours": None, "minPeople": MIN_PEOPLE}
     hour = (cast((R.at + IST_MS) / 3_600_000, BigInteger) % 24).label("h")
-    rows = db.execute(select(hour, func.count()).join(P, P.id == R.post_id).where(P.author_id == u.id, P.at > since - 30 * 86_400_000, R.at > since, R.user_id != u.id).group_by(hour)).all()
+    rows = db.execute(select(hour, func.count()).select_from(R).join(P, P.id == R.post_id).where(*mine).group_by(hour)).all()
     hours = [0] * 24
     for h, n in rows: hours[int(h)] = n
     total = sum(hours) or 1
