@@ -12,7 +12,7 @@ log = logging.getLogger("vibeloop.erase")
 
 # Every column of posts: emptied with this value, or kept (a reason).
 POST_EMPTY = {"text": "", "media_url": None, "media": None, "media_kind": None, "edit": None, "canvas": None, "place": None, "lat": None, "lng": None, "tags": [], "collab": None,
-              "sound": None, "poll": None, "lens": None, "bg": None, "slides": None, "mood": "", "interest": "", "pinned_at": None, "publish_at": None, "seed_reactions": {}}
+              "sound": None, "poll": None, "lens": None, "bg": None, "slides": None, "mood": "", "interest": "", "pinned_at": None, "publish_at": None, "seed_reactions": {}, "lang": None}
 POST_KEPT = {"likes_off": "a yes/no", "comments_off": "a yes/no", "id": "comments and reports point at it", "author_id": "points at 'Deleted account'", "kind": "a word like photo", "hue": "a colour", "shares": "a count", "views": "a count",
              "hidden": "set: nobody sees it", "at": "order of the records", "audience": "circle or public",
              "synthetic": "the AI-made label (ONE LIST 1507): says nothing about the person"}
