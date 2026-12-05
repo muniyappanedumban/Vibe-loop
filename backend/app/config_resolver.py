@@ -444,6 +444,13 @@ APPVER_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){0,2}$")
 USER_NS = "config_user"   # a person's layer: its own namespace, read by key; saving one never bumps the global version or flushes caches
 
 
+def own_off(ul) -> set:
+    """What a person's own layer turned off: feature keys and addons.<side>.<name> (an allow grant never turns those on)."""
+    if not isinstance(ul, dict): return set()
+    f, a = ul.get("features"), ul.get("addons")
+    return ({k for k, v in f.items() if v is False} if isinstance(f, dict) else set()) | \
+        ({f"addons.{s}.{n}" for s, x in a.items() if isinstance(x, dict) for n, v in x.items() if v is False} if isinstance(a, dict) else set())
+
 def user_layer(db: Session, uid: str) -> dict | None:
     r = db.get(M.KV, (USER_NS, uid)); return r.value if r else None
 TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
@@ -580,7 +587,8 @@ def _meta(db: Session) -> dict:
     return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": version(db),
             "camps": (kv(db, "appcfg", "themeCampaigns") or {}).get("items", []),
             "schedules": (kv(db, "appcfg", "featureSchedules") or {}).get("items", []),
-            "rollouts": kv(db, "appcfg", "featureRollouts") or {}, "holds": kv(db, "appcfg", "featureHolds") or {}, "modes": kv(db, "appcfg", "featureModes") or {}, "rules": kv(db, "appcfg", "featureRules") or {}}
+            "rollouts": kv(db, "appcfg", "featureRollouts") or {}, "holds": kv(db, "appcfg", "featureHolds") or {}, "modes": kv(db, "appcfg", "featureModes") or {}, "rules": kv(db, "appcfg", "featureRules") or {},
+            "userToggles": kv(db, "appcfg", "featureUserToggle") or {}}
 
 def invalidate(db: Session | None = None):
     """Drop the cached config inputs. Called by every config write (routes_config.bump). With a session, the session is marked
@@ -637,7 +645,9 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
         acct = account_mode(db, user)
     cfg = cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}:{acct}", ttl,
                            lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], {"available": ["en"], "default": "en"} if eng else m["langs"], camp, role, city, device, appver, plan, mode, acct))
-    if user and (ul := user_layer(db, user.id)): cfg = user_overlay(cfg, ul)
+    ul = user_layer(db, user.id) if user else None
+    if ul: cfg = user_overlay(cfg, ul)
+    off = own_off(ul)
     from .feature_schedule import apply as _sched  # EM-02-031: time-boxed feature switches (overlay, never cached)
     cfg = _sched(cfg, m.get("schedules") or [], zone)
     # after the schedules, so a hold, rollout or protected key wins over a schedule that turns something on (deny wins)
@@ -647,12 +657,14 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     from .first_release import overlay
     if not narrow: return nav_tabs(overlay(cfg))
     from .feature_center import narrow as _rules      # R152: who may use what; before the registry, so that what depends on a closed feature closes too
-    cfg = _rules(db, cfg, m.get("rules"), user, client)
+    cfg = _rules(db, cfg, m.get("rules"), user, client, off, m.get("userToggles"))   # AD6: an allow grant may turn a feature ON for one person (lifts)
     from . import feature_registry as FR  # §04: protected keys, holds, dependencies, per-user rollout cohorts (deny wins)
     feats, _ = FR.apply(cfg["features"], m.get("rollouts") or {}, m.get("holds") or {}, user.id if user else None,
                         m.get("modes") or {}, cfg.get("modules") or {}, client)
     cfg = overlay({**cfg, "features": feats})
-    return nav_tabs(_REM.served({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"])}))
+    from .feature_center import switchable   # R44/AD7: what people may switch off for themselves: the rules' userOff (and the old store, read as it)
+    return nav_tabs(_REM.served({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"]),
+                                 "userToggles": switchable(m.get("rules"), m.get("userToggles"))}))
 
 PLAN_TTL = 60   # seconds a person's plan is cached (a new or ended subscription shows within a minute; forget_plan() clears it at once)
 

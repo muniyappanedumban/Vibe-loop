@@ -76,7 +76,24 @@ def about(key: str, rule: dict | None = None) -> dict:
 
 # ---------------------------------------------------------------- the check
 def rules_of(db: Session) -> dict:
-    r = db.get(M.KV, ("appcfg", "featureRules")); return readable(r.value if r else None)
+    r = db.get(M.KV, ("appcfg", "featureRules")); old = db.get(M.KV, ("appcfg", LEGACY_TOGGLE))
+    return with_legacy(readable(r.value if r else None), old.value if old else None)
+
+LEGACY_TOGGLE = "featureUserToggle"      # R44's own store of "people may switch it off"; now only read, as a rule's userOff (AD7)
+
+def with_legacy(rules: dict, legacy) -> dict:
+    """AD7: one source for "people may switch it off themselves": a rule's userOff. A key the old Switch Desk store allowed, whose rule
+    says nothing of userOff, reads as userOff true (migrated on read; the next Switch Desk write moves it into the rule and drops it there)."""
+    if not isinstance(legacy, dict) or not legacy: return rules
+    out = dict(rules)
+    for k, x in legacy.items():
+        r = out.get(k, {})
+        if isinstance(x, dict) and x.get("allowed") is True and k in ids() and isinstance(r, dict) and "userOff" not in r: out[k] = {**r, "userOff": True}
+    return out
+
+def switchable(stored, legacy) -> list[str]:
+    """/app-config userToggles: what the admin let people switch off for themselves (add-ons, which may be by default, only where a rule says so)."""
+    return sorted(k for k, r in with_legacy(readable(stored), legacy).items() if isinstance(r, dict) and "userOff" in r and may_switch_off(k, r))
 
 def readable(v) -> dict: return {k: r for k, r in ((v.get("rules") if isinstance(v, dict) else None) or {}).items()}
 
@@ -175,10 +192,26 @@ def _audience(a: dict, v: Viewer) -> bool:
     if not {"general", "creators", "businesses"} & set(kinds): return False
     return all(a.get(k) is False for k in v.info["kinds"])      # somebody who is both gets in with either
 
-def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None) -> dict:
-    """Called by resolve() before the registry's holds and dependencies. A copy: cfg may come from the cache."""
+def lifts(k: str, v: Viewer, modules: dict, own_off, mode: str | None = None) -> bool:
+    """AD6: an "allow" on a person's list (access_v2) turns ON, for them only, a registered feature whose own switch is OFF (a beta).
+    AD8: add-ons too (by their setting id, addons.<side>.<name>), and a per-section (PAIRED) key one section at a time: mode is the
+    section asked for (an allow for glow lifts glow.<key>, for hush hush.<key>, for both both).
+    Never: an essential or never-lifted key, their own OFF (person layer), a closed module. why() still asks legal (minAge), the rule's
+    enabled, status, deny, mode, platform and their own choice; holds, emergency stops, modes, rollouts and parents come after, in
+    feature_registry.apply, and close it again."""
+    from . import feature_registry as FR
+    if not v.listed or k not in ids() or essential(k) or k in FR.NEVER_LIFTED or k in (own_off or ()): return False
+    from .settings_guard import money_switches
+    if k.split(".")[-1] in money_switches(): return False      # money switches are never lifted by a grant (finance decides them)
+    mod = None if k.startswith("addons.") else FR.module_of(k)
+    return v.on_list(k, side(k) or mode) == "allow" and not (mod and mod in modules and modules[mod] is not True)
+
+def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None, own_off=None, legacy=None) -> dict:
+    """Called by resolve() before the registry's holds and dependencies. A copy: cfg may come from the cache.
+    own_off: features (and addons.<side>.<name>) this person's own layer (user:<id>) turned off; an allow never turns those on.
+    legacy: the old featureUserToggle store (with_legacy)."""
     f = cfg["features"]; v = Viewer(db, u, f, (cfg.get("resolvedFor") or {}).get("zone"), client)
-    rules = readable(stored); keys = set(rules)
+    rules = with_legacy(readable(stored), legacy); keys = set(rules)
     if v.listed: keys |= set(v.info["lists"])
     if v.own: keys |= set(v.prefs)      # what starts off has a rule, so it is in already
     if not keys: return cfg
@@ -186,7 +219,16 @@ def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None
     for k in keys:
         bits = k.split(".")
         box, name = (a[bits[1]], bits[2]) if k.startswith("addons.") and len(bits) == 3 and bits[1] in SIDES else (f, k)
-        if box.get(name) is not True: continue
+        if box.get(name) is not True:
+            mods, r = cfg.get("modules") or {}, rules.get(k, {})
+            if k in PAIRED:      # AD8: section by section; a section the admin closed (glow.<key> false) stays closed
+                opened = [s for s in SIDES if f.get(f"{s}.{k}") is not False and lifts(k, v, mods, own_off, s) and not why(k, r, v, s)]
+                if opened:
+                    f[k] = True
+                    for s in SIDES:
+                        if s not in opened: f[f"{s}.{k}"] = False
+            elif lifts(k, v, mods, own_off) and not why(k, r, v): box[name] = True
+            continue
         if why(k, rules.get(k, {}), v): box[name] = False
         elif k in PAIRED:
             for s in SIDES:
@@ -239,12 +281,17 @@ def _own_switches(db: Session, u: M.User | None, client: dict | None = None) -> 
 def check(db: Session, u: M.User, key: str, mode: str | None = None) -> dict:
     client = {"mode": mode} if mode else None; on, cfg = _own_switches(db, u, client); rule = rules_of(db).get(key, {})
     if u.suspended or (u.settings or {}).get("deletedAt"): code = "legal"
-    elif not on.get(key): code = "switch_off"
+    elif not on.get(key):      # AD7: off for everybody, but an allow grant may turn it on for this person (lifts)
+        from .config_resolver import own_off, user_layer
+        v = Viewer(db, u, on, cfg["resolvedFor"].get("zone"), client); sides = [mode] if mode else ([None] if key not in PAIRED else list(SIDES))
+        up = [s for s in sides if lifts(key, v, cfg.get("modules") or {}, own_off(user_layer(db, u.id)), s)]
+        code = "switch_off" if not up else next((c for s in up if (c := why(key, rule, v, s))), None) or "granted"
+        if code == "granted" and not may(db, u, key, mode): code = "switch_off"      # a hold, an emergency stop, a closed section or a parent closed it again
     else: code = why(key, rule, Viewer(db, u, on, cfg["resolvedFor"].get("zone"), client)) or "ok"
     if code == "ok" and not key.startswith("addons."):      # a feature it depends on may be closed
         from .config_resolver import resolve
         if resolve(db, u, client=client)["features"].get(key) is not True: code = "switch_off"
-    return {"id": key, "mode": mode, "allowed": code == "ok", "why": code}
+    return {"id": key, "mode": mode, "allowed": code in ("ok", "granted"), "why": code, **({"lift": "allow_grant"} if code == "granted" else {})}
 
 
 def _need(db: Session, u: M.User) -> None:
@@ -362,6 +409,23 @@ def _closed(db: Session) -> dict:
 def back_on(closed: dict, want) -> set:
     """Of these, what the latest bulk OFF that closed any of them closed. What somebody switched off alone, or an earlier bulk OFF closed, stays off."""
     mine = {k: closed[k] for k in want if k in closed}; last = max(mine.values(), default=None); return {k for k, v in mine.items() if v == last}
+
+def set_user_off(db: Session, a: M.User, key: str, allowed: bool, reason: str) -> None:
+    """AD7: Switch Desk's "people may switch it off" (PUT /admin/features/user-toggle) writes the rule's userOff, a new rules version.
+    Drops the key from the old store. Commits."""
+    from .feature_registry import _kv, _put
+    if key not in ids(): raise HTTPException(404, "Unknown feature")
+    if allowed and essential(key): raise HTTPException(400, f"{key} is essential: people can't switch it off")
+    from .settings_guard import hold_settings
+    hold_settings(db)      # a rules save at the same moment waits instead of being lost
+    _, rules = _doc(db); r = dict(shown(rules.get(key)))
+    if allowed or key.startswith("addons."): r["userOff"] = allowed
+    else: r.pop("userOff", None)
+    if r: rules[key] = r
+    else: rules.pop(key, None)
+    old = _kv(db, LEGACY_TOGGLE)
+    if key in old: old.pop(key); _put(db, LEGACY_TOGGLE, old)
+    _save(db, a, rules, reason, f"{key}: people may switch it off" if allowed else f"{key}: people may not switch it off")
 
 def shown(r) -> dict: return {} if r is None else r if isinstance(r, dict) else {"enabled": False}      # a rule nobody can read closes its feature (why)
 

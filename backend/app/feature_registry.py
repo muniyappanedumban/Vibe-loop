@@ -447,7 +447,7 @@ def inspect(uid: str | None = None, country: str | None = None, lang: str | None
     if uid and not u: raise HTTPException(404, "No such user")
     layered = R.resolve(db, u, country=country, lang=lang, narrow=False)
     from .feature_center import narrow; CLIENT.set(None)      # the platform asked about, not the admin's own
-    layered = narrow(db, layered, _kv(db, "featureRules"), u, {"platform": platform, "version": appVersion} if platform or appVersion else None)
+    layered = narrow(db, layered, _kv(db, "featureRules"), u, {"platform": platform, "version": appVersion} if platform or appVersion else None, legacy=_kv(db, "featureUserToggle"))
     eff, why = apply(layered["features"], rollouts(db), holds(db), u.id if u else None, modes(db), layered.get("modules") or {},
                      {"platform": platform, "version": appVersion} if platform or appVersion else None)
     return {"resolvedFor": layered["resolvedFor"], "features": {k: {"value": v, "layers": layered["features"].get(k), "decidedBy": why.get(k, "alias:" + ALIASES[k] if k in ALIASES else "layers" if k in layered["features"] else "default-off")}
@@ -641,19 +641,25 @@ def log_change(db: Session, key: str, kind: str, before, after, a: M.User, reaso
 def user_toggles(db: Session) -> dict: return _kv(db, "featureUserToggle")
 
 def user_may_toggle(db: Session, key: str) -> bool:
-    """R44: a person gets their own switch for a feature only where the admin allows it. Not set = not allowed."""
-    return bool((user_toggles(db).get(key) or {}).get("allowed"))
+    """R44/AD7: a person gets their own switch for a feature only where the admin allows it: the feature_center rule's userOff
+    (one source; the old featureUserToggle store is read as it until the key is next written). Add-ons: yes unless a rule says no."""
+    from . import feature_center as FC
+    return key in FC.ids() and FC.may_switch_off(key, FC.rules_of(db).get(key, {}))
 
 @router.put("/admin/features/user-toggle/{key}")
 def put_user_toggle(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     key = _key(key); reason = _reason(b); allowed = b.get("allowed")
     if not isinstance(allowed, bool): raise HTTPException(422, "allowed must be true or false")
-    ut = user_toggles(db); before = ut.get(key)
-    if allowed: ut[key] = {"allowed": True, "by": a.id, "at": _now()}
-    else: ut.pop(key, None)
-    _put(db, "featureUserToggle", ut); log_change(db, key, "userToggle", before, ut.get(key), a, reason)
+    _set_toggle(db, key, allowed, a, reason)
     audit(db, a.id, "feature.user_toggle", f"{key} → {'allowed' if allowed else 'not allowed'} ({reason})"[:300]); db.commit()
     return {"key": key, "allowed": allowed}
+
+def _set_toggle(db: Session, key: str, allowed: bool, a: M.User, reason: str, why: str | None = None):
+    """AD7: writes the feature_center rule's userOff (the one source; commits) and keeps the Switch Desk history."""
+    from . import feature_center as FC
+    before = {"allowed": True} if user_may_toggle(db, key) else None
+    log_change(db, key, "userToggle", before, {"allowed": True, "by": a.id, "at": _now()} if allowed else None, a, why or reason)
+    FC.set_user_off(db, a, key, allowed, reason)
 
 @router.get("/admin/features/switch/{key}")
 def switch_view(key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -693,6 +699,10 @@ def rollback_change(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), d
         if bf.get("kind") not in HOLD_KINDS: raise HTTPException(422, "kind must be safety, legal or parent")
     if e["kind"] == "mode" and e["before"]: _check_mode(key, bf.get("mode"), bf.get("platforms"), bf.get("minAppVersion"))
     if e["kind"] == "userToggle" and e["before"] and not isinstance(bf.get("allowed"), bool): raise HTTPException(422, "allowed must be true or false")
+    if e["kind"] == "userToggle":      # AD7: into the rule's userOff, not the old store
+        _set_toggle(db, key, bf.get("allowed") is True, a, reason, f"rollback of {e['at']}: {reason}")
+        audit(db, a.id, "feature.rollback_change", f"{key} {e['kind']} to before {e['at']} ({reason})"[:300]); db.commit()
+        return switch_view(key, a, db)
     if e["before"] is None: cur.pop(key, None)
     else: cur[key] = {**e["before"], "by": a.id, "at": _now(), **({"reason": reason} if e["kind"] != "userToggle" else {})}
     _put(db, store, cur); log_change(db, key, e["kind"], now, cur.get(key), a, f"rollback of {e['at']}: {reason}")
