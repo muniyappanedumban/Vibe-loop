@@ -32,7 +32,8 @@ def test_versions_library_copy_and_appeal(client, admin, riya):
     img = upload(client, riya)
     cr = client.post(f"/business/campaigns/{c1['id']}/creatives", headers=riya, json={"format": "image", "title": "Masala chai", "media": [{"mediaId": img}], "url": "https://chai.example"})
     assert cr.status_code == 200, cr.text
-    assert client.get("/business/creatives", headers=riya).json()["items"][0]["id"] == cr.json()["id"]
+    lib = client.get("/business/creatives", headers=riya).json()["items"]; assert lib[0]["id"] == cr.json()["id"]
+    assert lib[0]["status"] and lib[0]["at"] and "reviewedBy" not in lib[0]      # the Creatives page shows each one's state (it crashed without it)
     cp = client.post(f"/business/creatives/{cr.json()['id']}/copy", headers=riya, json={"campaignId": c2["id"]}).json()
     assert cp["id"] != cr.json()["id"] and cp["status"] == "draft" and len(client.get("/business/creatives", headers=riya).json()["items"]) == 2
     client.post(f"/business/campaigns/{c1['id']}/submit", headers=riya)
