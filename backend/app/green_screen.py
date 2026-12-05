@@ -42,10 +42,8 @@ def set_green(pid: str, b: GreenIn, u: M.User = Depends(current_user), db: Sessi
     mf = db.get(M.MediaFile, b.background.split("/")[-1].split(".")[0])
     if not mf or mf.owner_id != u.id or mf.kind != "image": raise HTTPException(400, "Pick one of your own pictures")
     if mf.scan_status != "clean": raise HTTPException(409, "That picture is still being checked. Try again in a minute")   # it goes public inside the video
-    from . import render
-    base = (p.edit or {}).get("gsBase") or p.media_url      # the video before its first swap (trim and speed already in it): never a swap of a swap
-    p.edit = {**(p.edit or {}), "gsBase": base, "greenScreen": {"bg": b.background, "key": b.key, "strength": b.strength}}
-    if not render.enqueue(db, p, u, src=base): raise HTTPException(503, "Video rendering is turned off")
+    from .video_fx import set_effect      # from the video before its first effect: never a swap of a swap
+    if not set_effect(db, p, u, "greenScreen", {"bg": b.background, "key": b.key, "strength": b.strength}): raise HTTPException(503, "Video rendering is turned off")
     db.commit(); return {"greenScreen": p.edit["greenScreen"], "render": "queued"}
 
 
@@ -53,12 +51,8 @@ def set_green(pid: str, b: GreenIn, u: M.User = Depends(current_user), db: Sessi
 def clear_green(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = _mine(db, pid, u)
     if "greenScreen" not in (p.edit or {}): return {"removed": False}
-    from . import render
-    base = (p.edit or {}).get("gsBase")
-    p.edit = {k: v for k, v in (p.edit or {}).items() if k not in ("greenScreen", "gsBase")}
-    if base and base != p.media_url:      # the video as it was before the swap; the render worker may be OFF now, then the stored file stays as it is
-        if not render.enqueue(db, p, u, src=base):
-            p.media_url = base; p.media = [{**m, "url": base} if i == 0 else m for i, m in enumerate(p.media or [{"url": base, "kind": "video"}])]
+    from .video_fx import drop_effect
+    drop_effect(db, p, u, "greenScreen")
     db.commit(); return {"removed": True}
 
 

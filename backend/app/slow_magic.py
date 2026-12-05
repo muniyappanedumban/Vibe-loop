@@ -1,0 +1,73 @@
+"""Slow Magic (gap L1107): one part of your own video Drop in slow motion (0.5x or 0.25x), the rest as filmed.
+features.slowMagic, OFF by default; it needs features.videoRender (the worker that renders).
+  PUT    /posts/{pid}/slow-magic {start, end, factor}   seconds on the Drop as it plays now (after trim and speed); at most 10 s slowed
+  DELETE /posts/{pid}/slow-magic                       back as it was (always allowed, also with the switch OFF)
+Stored in the Drop's own edit JSON (edit.slowMagic), so it goes with the Drop. Shares edit.fxBase with green screen (video_fx)."""
+import os, secrets
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy.orm import Session
+from .config_resolver import BASE
+from .feature_registry import META
+from .db import get_db
+from . import models as M
+from .security import current_user
+
+BASE["features"].setdefault("slowMagic", False)
+META["slowMagic"] = ("glow", "vibeloop6", "normal", ["videoRender"])
+router = APIRouter()
+MAX_SLOW = 10.0
+
+
+class SlowIn(BaseModel):
+    start: float = Field(ge=0, le=600); end: float = Field(gt=0, le=600); factor: Literal[0.5, 0.25] = 0.5
+
+    @model_validator(mode="after")
+    def _span(self):
+        if self.end - self.start < 0.3: raise ValueError("Pick at least 0.3 seconds")
+        if self.end - self.start > MAX_SLOW: raise ValueError(f"Slow down at most {MAX_SLOW:g} seconds")
+        return self
+
+
+def _mine(db: Session, pid: str, u: M.User) -> M.Post:
+    p = db.get(M.Post, pid[:40])
+    if not p or p.hidden or p.author_id != u.id or p.media_kind != "video": raise HTTPException(404, "Video not found")
+    return p
+
+
+@router.put("/posts/{pid}/slow-magic")
+def set_slow(pid: str, b: SlowIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if not feature(db, u, "slowMagic"): raise HTTPException(404, "Not available")
+    p = _mine(db, pid, u)
+    from .video_fx import set_effect
+    if not set_effect(db, p, u, "slowMagic", {"start": b.start, "end": b.end, "factor": b.factor}): raise HTTPException(503, "Video rendering is turned off")
+    db.commit(); return {"slowMagic": p.edit["slowMagic"], "render": "queued"}
+
+
+@router.delete("/posts/{pid}/slow-magic")
+def clear_slow(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    p = _mine(db, pid, u)
+    if "slowMagic" not in (p.edit or {}): return {"removed": False}
+    from .video_fx import drop_effect
+    drop_effect(db, p, u, "slowMagic"); db.commit(); return {"removed": True}
+
+
+def apply(db: Session, p: M.Post, video: str, go) -> bool:
+    """Render worker, after green screen and before the timeline. A failure keeps the video without the slow part."""
+    s = (p.edit or {}).get("slowMagic")
+    if not isinstance(s, dict): return False
+    from .realtime import feature
+    author = db.get(M.User, p.author_id)
+    if not author or not feature(db, author, "slowMagic"): return False
+    from . import render
+    out = video[:-4] + f"-sm{secrets.token_hex(3)}.mp4"
+    try:
+        f = 0.25 if s.get("factor") == 0.25 else 0.5
+        go(render.build_slowmo_cmd(video, out, float(s.get("start") or 0), float(s.get("end") or 0), f, render.has_audio(video)))
+        os.replace(out, video); return True
+    except Exception as e:
+        import logging; logging.getLogger(__name__).warning("slow magic skipped for %s: %s", p.id, e); return False
+    finally:
+        if os.path.exists(out): os.remove(out)
