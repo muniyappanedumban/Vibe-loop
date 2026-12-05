@@ -6426,5 +6426,11 @@
  "app.screens.MakeCamera.record": "Record video",
  "app.screens.MakeCamera.photo": "Photo",
  "app.screens.MakeCamera.video": "Video",
- "app.screens.MakeCamera.guide": "Guide"
+ "app.screens.MakeCamera.guide": "Guide",
+ "app.screens.Studio.remove_parts": "REMOVE PARTS",
+ "app.screens.Studio.keep_it": "Keep it",
+ "app.screens.Studio.from_s": "From (s)",
+ "app.screens.Studio.to_s": "To (s)",
+ "app.screens.Studio.cut_bad": "Pick a part at least 0.2 s long inside the clip",
+ "app.screens.Studio.cuts_later": "Posted. The removed parts couldn't be applied; open the timeline to try again."
 }
