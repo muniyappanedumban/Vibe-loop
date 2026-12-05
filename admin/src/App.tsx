@@ -143,6 +143,7 @@ import { limitRows } from './limitRows';
 import { PriceComparePage } from './pages/PriceCompare';
 import { MarketingPlansPage } from './pages/MarketingPlans';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
+import { heldFilter, useCalm } from './calmView';   // L1530 calm viewing for staff
 
 
 export const PAGES = [  // one page per line: new pages are new lines, so parallel PRs merge cleanly
@@ -895,20 +896,20 @@ function Appeals() {
 
 /** Image/video preview for held media — fetched with the staff token (held files aren't public). */
 function HeldMedia({ url, kind }: { url: string; kind: string }) {
-  const [src, setSrc] = useState<string | null>(null); const [show, setShow] = useState(false);
+  const [src, setSrc] = useState<string | null>(null); const [show, setShow] = useState(false); const [calm] = useCalm();
   useEffect(() => { if (!show) return; let u = ''; fetch(API_URL + url, { headers: { Authorization: 'Bearer ' + getToken() } }).then(r => r.ok ? r.blob() : null).then(b => { if (b) { u = URL.createObjectURL(b); setSrc(u); } }); return () => { if (u) URL.revokeObjectURL(u); }; }, [show, url]);
   if (!show) return <button className="btn sm ghost" onClick={() => setShow(true)}>Show (blurred)</button>;
   if (!src) return <small className="muted">Loading…</small>;
-  return kind === 'video' ? <video src={src} controls style={{ maxWidth: 220, filter: 'blur(14px)' }} onClick={e => ((e.target as HTMLElement).style.filter = 'none')} />
-    : <img src={src} alt="held upload" style={{ maxWidth: 220, filter: 'blur(14px)', cursor: 'pointer' }} onClick={e => ((e.target as HTMLElement).style.filter = 'none')} />;
+  return kind === 'video' ? <video src={src} controls style={{ maxWidth: 220, filter: heldFilter(calm) }} onClick={e => ((e.target as HTMLElement).style.filter = 'none')} />
+    : <img src={src} alt="held upload" style={{ maxWidth: 220, filter: heldFilter(calm), cursor: 'pointer' }} onClick={e => ((e.target as HTMLElement).style.filter = 'none')} />;
 }
 /** A file of a case (evidence, proof): fetched with the staff token through the case, never by a plain link (it would open for whoever finds it). Shown blurred first. */
 function CaseFile({ url, label }: { url: string; label: string }) {
-  const [src, setSrc] = useState<{ u: string; kind: string } | null>(null); const [state, setState] = useState<'idle' | 'loading' | 'gone'>('idle');
+  const [calm] = useCalm(); const [src, setSrc] = useState<{ u: string; kind: string } | null>(null); const [state, setState] = useState<'idle' | 'loading' | 'gone'>('idle');
   useEffect(() => () => { if (src) URL.revokeObjectURL(src.u); }, [src]);
   const open = () => { setState('loading'); fetch(API_URL + url, { headers: { Authorization: 'Bearer ' + getToken() } }).then(r => r.ok ? r.blob() : null)
     .then(b => { if (!b) return setState('gone'); setSrc({ u: URL.createObjectURL(b), kind: b.type }); setState('idle'); }).catch(() => setState('gone')); };
-  if (src) return src.kind.startsWith('image/') ? <img src={src.u} alt={label} style={{ maxWidth: 220, filter: 'blur(14px)', cursor: 'pointer' }} onClick={e => ((e.target as HTMLElement).style.filter = 'none')} />
+  if (src) return src.kind.startsWith('image/') ? <img src={src.u} alt={label} style={{ maxWidth: 220, filter: heldFilter(calm), cursor: 'pointer' }} onClick={e => ((e.target as HTMLElement).style.filter = 'none')} />
     : src.kind.startsWith('video/') ? <video src={src.u} controls style={{ maxWidth: 220 }} /> : <a className="tag" href={src.u} download={label}>Download {label}</a>;
   return <button className="btn sm ghost" disabled={state === 'loading'} onClick={open}>{state === 'loading' ? 'Loading…' : state === 'gone' ? 'Not available' : `Show ${label} (blurred)`}</button>;
 }
