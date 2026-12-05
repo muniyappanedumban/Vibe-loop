@@ -87,6 +87,7 @@ import { BadgeDesk } from './pages/BadgeDesk';
 import { GlowTools } from './pages/GlowTools';
 import { MotionGraphics } from './pages/MotionGraphics';
 import { VibeMarks } from './pages/VibeMarks';
+import { HookTemplatesPage } from './pages/HookTemplates';
 import { MoneyPauses, RefundRequests } from './pages/RefundRequests';
 import { DisputeReview, LinePicker, type MediaLine } from './pages/MoneyReview';
 import { Translations } from './pages/Translations';
@@ -124,6 +125,8 @@ import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
 import { PinningPage } from './pages/Pinning';
 import { WordCardsPage } from './pages/WordCards';
+import { CampusCollegesPage } from './pages/CampusColleges';
+import { MatchVibesPage } from './pages/MatchVibes';
 import { MomentsSettingsPage } from './pages/MomentsSettings';
 import { OnboardingArtPage } from './pages/OnboardingArt';
 import { GifReviewPage } from './pages/GifReview';
@@ -171,6 +174,8 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['feedsearch', 'Feed & Search'],
   ['sounds', 'Sound Library'],
   ['wordcards', 'Word cards'],
+  ['campus', 'Campus colleges'],
+  ['matchvibes', 'Match Vibes'],
   ['moments', 'Zaps / Sparks'],
   ['obart', 'Onboarding Art'],
   ['gifs', 'GIF Review'],
@@ -278,6 +283,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['glowtools', 'Glow staff tools'],
   ['motion', 'Motion & Graphics'],
   ['vibemarks', 'Vibe Marks'],
+  ['hooks', 'Hook Templates'],
   ['plans', 'Backstage Pass'],
   ['countries', 'Country pricing'],
   ['boosts', 'Boosts'],
@@ -424,6 +430,8 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   feedsearch: 'config.read',
   sounds: 'content.read',
   wordcards: 'content.read',
+  campus: 'content.read',
+  matchvibes: 'content.read',
   moments: 'config.read',
   obart: 'content.read',
   gifs: 'content.read',
@@ -442,6 +450,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   glowtools: 'config.read',
   motion: 'config.read',
   vibemarks: 'config.read',
+  hooks: 'config.read',
   plans: 'finance.read',
   countries: 'finance.read',
   boosts: 'marketing.read',
@@ -3030,6 +3039,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   glowtools: GlowTools,
   motion: MotionGraphics,
   vibemarks: VibeMarks,
+  hooks: HookTemplatesPage,
   payouts: Payouts,
   plans: PlansPage,
   plugs: PlugsPage,
@@ -3099,6 +3109,8 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   slabs: SlabsPage,
   sounds: SoundsPage,
   wordcards: WordCardsPage,
+  campus: CampusCollegesPage,
+  matchvibes: MatchVibesPage,
   moments: MomentsSettingsPage,
   obart: OnboardingArtPage,
   gifs: GifReviewPage,

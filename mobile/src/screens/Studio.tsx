@@ -43,6 +43,7 @@ import { LocationPicker, MapPreview, PickedPlace } from '../components/LocationP
 import { pickMany, useMediaTray, toApiEdit, rotatedAr, isNoEdit } from '../lib/media';
 import { applyCuts, cleanCuts, makeCutsOn, type Cut } from '../lib/makeCuts';
 import { VideoClip, VideoEdit, Caption } from '../components/VideoClip';
+import { HookRow, type HookPick } from '../components/HookRow'; import { withHook } from '../lib/hookTemplates';
 import { useSocial } from '../store/useSocial';
 import { blinkAudience, draftHasChoice, BLINK_NOT_YET } from '../lib/blinkAudience';
 import { call, online, useSession } from '../lib/api';
@@ -138,6 +139,8 @@ export function NewPost({ navigation, route }: any) {
   const [videoType, setVideoType] = useState<VideoType | null>(null); const limits = useConfig(s => s.cfg.limits); const vTypes = enabledVideoTypes(glow?.videoTypes);
   useEffect(() => { if (videoType && !vTypes.some(t => t.key === videoType)) setVideoType(null); }, [videoType, vTypes.length]);
   const timelineOn = useConfig(x => x.cfg.features.videoTimeline === true);   // R49 (OFF)
+  const hooksOn = useConfig(x => (x.cfg.features as any).hookTemplates === true); const [hook, setHook] = useState<HookPick | null>(null);   // L1101 Hook 3 (OFF)
+  const pickHook = (p: HookPick | null) => { setHook(p); setVEdit(v => ({ ...v, captions: withHook(v.captions, p?.text ?? '', v.trimStart, p?.tpl ?? { style: 'reveal' }) })); };
   const vidMax = mode === 'story' ? blinkVidMax : videoMaxSec(videoType, limits, postVidMax); const hashOn = glow?.hashtags !== false; const mentOn = glow?.mentions !== false;
   const lenses = useMemo(() => (Array.isArray(glow?.lenses) ? LENSES.filter(l => l.key === 'none' || glow!.lenses.includes(l.key)) : LENSES), [glow?.lenses]);
   const catOn = useConfig(x => x.cfg.features.filterCatalog === true); const catKind = local?.kind === 'video' ? 'video' : 'photo';
@@ -262,6 +265,7 @@ export function NewPost({ navigation, route }: any) {
       const body: any = { id: uid('p'), kind: mode === 'thought' ? 'thought' : 'photo', ...(mode === 'thought' && tAspect ? { aspect: tAspect } : {}), text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, bg: mode === 'thought' ? bg : undefined,
         mediaUrl: mediaUrl ?? undefined, lens: lens === 'none' ? undefined : lens, ...(local && mode !== 'thought' ? recipeOf(lens, power, looks) : {}), lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, ...membersBody(audience, minTier, myTiers), mediaKind: local?.kind, edit: local?.kind === 'video' ? withCover(vEdit) : undefined, poll: pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined };
       if (local?.kind === 'video' && videoType) body.videoType = videoType;
+      if (hooksOn && hook && local?.kind === 'video' && mode === 'post') body.hook = { id: hook.id, topic: hook.topic };   // L1101: kept as canvas.hook
       const described = altOn && mode === 'post' && anyAlt(tray.current(), alts);
       if ((multi && urls.length > 1) || (described && urls.length)) body.media = described ? newMedia(urls, tray.current(), alts) : urls.map(url => ({ url }));
       if (sched) body.publishAt = schedAt;
@@ -345,6 +349,7 @@ export function NewPost({ navigation, route }: any) {
           {local?.kind === 'video' ? (
             <Card style={{ marginTop: 12 }}>
               <Text style={T.h3}>{$t("app.screens.Studio.auto_edit", "Auto Edit")}</Text>
+              {mode === 'post' ? <HookRow on={hooksOn} picked={hook?.id ?? null} onPick={pickHook} /> : null}
               {timelineOn ? <Btn small kind="ghost" title={$t("app.screens.Studio.open_the_timeline", "Open the timeline")} onPress={() => navigation.navigate('VideoTimeline', { mode: fromHush ? 'hush' : 'glow', duration: local?.duration ?? 20 })} style={{ marginBottom: S.sm }} /> : null}
               <Text style={T.small}>{$t("app.screens.Studio.non_destructive_your_original_clip_is_ke", "Non-destructive: your original clip is kept; trims & captions are saved as an edit.")}</Text>
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>

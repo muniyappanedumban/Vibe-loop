@@ -26,7 +26,7 @@ def test_voice_intro(client, riya, monkeypatch):
     assert client.put("/me/voice-intro", headers=riya, json={"mediaUrl": _audio(me, "vbintro3", status="pending")}).status_code == 409
     assert client.put("/me/voice-intro", headers=u1, json={"mediaUrl": url}).status_code == 400            # not one's own clip
     assert client.put("/me/voice-intro", headers=riya, json={"mediaUrl": url}).json() == {"url": url, "sec": 10}
-    assert client.get(f"/users/{me}/voice-intro", headers=u1).json()["url"] == url
+    assert client.get(f"/users/{me}/voice-intro", headers=u1).json()["url"].split("?")[0] == url
     from app.media_scope import may_view
     def file_ok():
         with SessionLocal() as db: return may_view(db, db.get(M.MediaFile, "vbintro1"), _me(client, u1))
@@ -55,17 +55,18 @@ def test_voice_note_on_a_photo_post(client, riya, monkeypatch):
     assert client.put("/posts/vb_text/voice-caption", headers=riya, json={"mediaUrl": url}).status_code == 400      # photos only
     assert client.put("/posts/vb_photo/voice-caption", headers=u1, json={"mediaUrl": url}).status_code == 404       # not their post
     assert client.put("/posts/vb_photo/voice-caption", headers=riya, json={"mediaUrl": url}).status_code == 200
-    assert client.get("/posts/vb_photo/voice-caption", headers=u1).json()["url"] == url
+    assert client.get("/posts/vb_photo/voice-caption", headers=u1).json()["url"].split("?")[0] == url
+    assert "?" in client.get("/posts/vb_photo/voice-caption", headers=u1).json()["url"]                            # a signed, expiring link
     them = _me(client, u1); url1 = _audio(them, "vbcap2", sec=20)                                                   # L1258 Voice Collab
     with SessionLocal() as db: db.merge(M.KV(ns="collab", key="vb_photo", value={"partner": them, "status": "pending", "by": me})); db.commit()
     assert client.put("/posts/vb_photo/voice-caption", headers=u1, json={"mediaUrl": url1}).status_code == 404      # asked, not accepted yet
     with SessionLocal() as db: db.get(M.KV, ("collab", "vb_photo")).value = {"partner": them, "status": "accepted", "by": me}; db.commit()
     assert client.put("/posts/vb_photo/voice-caption", headers=u1, json={"mediaUrl": url}).status_code == 400       # still only one's own clip
     assert client.put("/posts/vb_photo/voice-caption", headers=u1, json={"mediaUrl": url1}).status_code == 409      # the author's own voice stays
-    assert client.get("/posts/vb_photo/voice-caption", headers=riya).json()["url"] == url
+    assert client.get("/posts/vb_photo/voice-caption", headers=riya).json()["url"].split("?")[0] == url
     client.delete("/posts/vb_photo/voice-caption", headers=riya)
     assert client.put("/posts/vb_photo/voice-caption", headers=u1, json={"mediaUrl": url1}).status_code == 200      # the collaborator narrates
-    assert client.get("/posts/vb_photo/voice-caption", headers=riya).json()["url"] == url1
+    assert client.get("/posts/vb_photo/voice-caption", headers=riya).json()["url"].split("?")[0] == url1
     assert client.delete("/posts/vb_photo/voice-caption", headers=riya).json() == {"ok": True}                      # the author can take it off
     assert client.get("/posts/vb_photo/voice-caption", headers=riya).status_code == 404
     assert client.put("/posts/vb_photo/voice-caption", headers=riya, json={"mediaUrl": url}).status_code == 200
@@ -76,3 +77,18 @@ def test_voice_note_on_a_photo_post(client, riya, monkeypatch):
 def test_both_go_with_the_person():
     from app.erase_extra import BY_OWNER
     assert BY_OWNER["voice_intro"] == "owner" and BY_OWNER["voice_caption"] == "by"
+
+
+def test_voice_caption_length_is_the_admin_limit(client, riya, monkeypatch):
+    from app import config
+    from app.cache import cache
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "voiceCaption", True); cache.clear()
+    me = _me(client, riya)
+    with SessionLocal() as db:
+        db.merge(M.Post(id="vb_photo2", author_id=me, kind="post", text="sea", media_url="/media/y.jpg", media_kind="image", audience="public")); db.commit()
+    url = _audio(me, "vbcap3", sec=50)
+    monkeypatch.setitem(BASE["limits"], "voiceCaptionMaxSec", 30); cache.clear()
+    assert client.put("/posts/vb_photo2/voice-caption", headers=riya, json={"mediaUrl": url}).status_code == 400
+    monkeypatch.setitem(BASE["limits"], "voiceCaptionMaxSec", 60); cache.clear()
+    assert client.put("/posts/vb_photo2/voice-caption", headers=riya, json={"mediaUrl": url}).status_code == 200
+    cache.clear()

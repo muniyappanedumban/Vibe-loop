@@ -80,7 +80,8 @@ def test_what_is_erased_is_written_down_twice():
                                 "phone_also", "phone_also_of", "phone_key", "phone_ticket",   # R153 accounts that share a phone number (vibeloop7tab)
                                 "vibeid", "vibeid_link_of", "echochain", "capsule_drop", "capsule_drop_of", "capsule_place", "vibeflow",   # R167 (tab vibeloop7)
                                 "read_hours", "phototag", "ordervar", "phototold",
-                                "profile_layout", "worth_ask", "contact_note",
+                                "profile_layout", "worth_ask", "contact_note", "identity",
+                                "matchban", "matchside", "matchreacted", "campus_code",
                                 "filterhide",
                                 "forge", "forge_off"}   # R167-06 VibeForge (vibeloop6tab)   # Glow gaps L67 / L1542 / L1699 (vibeloop7tab)
 
@@ -130,3 +131,11 @@ def test_the_whole_erasure(client, riya):
     with SessionLocal() as db: db.add(post("p_mine", ME)); db.add(M.KV(ns="notes", key=ME, value={"items": ["secret"]})); db.commit()
     with SessionLocal() as db: purge_user(db, db.get(M.User, ME), "test"); db.commit()
     with SessionLocal() as db: p = db.get(M.Post, "p_mine"); assert (p.text, p.canvas, p.edit, p.media, p.lat, p.place, p.poll) == ("", None, None, None, None, None, None) and db.get(M.KV, ("notes", ME)) is None
+
+
+def test_creator_profile_goes(client):
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="identity", key=ME, value={"creator": {"name": "R", "bio": "b"}})); db.commit()
+    with SessionLocal() as db: assert E.run(db, ME) == []; db.commit()
+    with SessionLocal() as db: assert db.get(M.KV, ("identity", ME)) is None

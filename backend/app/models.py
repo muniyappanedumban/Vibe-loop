@@ -149,7 +149,7 @@ class Post(Base):
     likes_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))   # R44: the author turned likes off
     comments_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     author_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); kind: Mapped[str] = mapped_column(String(20))
-    __table_args__ = (Index("ix_posts_author_at", "author_id", "at"),)
+    __table_args__ = (Index("ix_posts_author_at", "author_id", "at"), Index("ix_posts_lang_at", "lang", "at"))
     text: Mapped[str] = mapped_column(Text); hue: Mapped[int] = mapped_column(Integer, default=200); mood: Mapped[str] = mapped_column(String(30), default="Happy")
     interest: Mapped[str] = mapped_column(String(30), default="Life"); place: Mapped[str | None] = mapped_column(String(120), nullable=True)
     bg: Mapped[str | None] = mapped_column(String(20), nullable=True); slides: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -168,6 +168,7 @@ class Post(Base):
     poll: Mapped[dict | None] = mapped_column(JSON, nullable=True); pinned_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     # multi-photo posts: ordered [{url, kind}] of the author's uploads; scheduled posts: publish_at set until published (hidden from others)
     media: Mapped[list | None] = mapped_column(JSON, nullable=True); publish_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
+    lang: Mapped[str | None] = mapped_column(String(8), nullable=True)   # L1151 Language Pulse: the text's script at create time (language_pulse.detect); older posts None
 
 class PostReaction(Base):
     __tablename__ = "post_reactions"

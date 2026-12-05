@@ -243,6 +243,16 @@ from . import group_roles; app.include_router(group_roles.router)  # R164 group 
 from . import routes_money, routes_store, routes_ads, routes_integrations, billing_rules
 for _r in (routes_money, routes_store, routes_ads, routes_integrations, billing_rules): app.include_router(_r.router)
 from . import loop_invites as _loop_invites; app.include_router(_loop_invites.router)  # Loop invite codes
+from . import multi_identity as _multi_identity; app.include_router(_multi_identity.router)  # L1179 Multi Identity (multiIdentity OFF)
+from . import town_board as _town_board; app.include_router(_town_board.router)  # L1025 Tribe Board (townBoard OFF)
+from . import town_polls as _town_polls; app.include_router(_town_polls.router)  # L1330 Tribe Polls (townPolls OFF)
+from . import town_media as _town_media; app.include_router(_town_media.router)  # L120 Town cover + media tab (townMedia OFF)
+from . import town_files as _town_files; app.include_router(_town_files.router)  # L1246 Town file library (townFiles OFF)
+from . import language_pulse as _language_pulse; app.include_router(_language_pulse.router)  # L1151 Language Pulse (languagePulse OFF)
+from . import namma_voice as _namma_voice; app.include_router(_namma_voice.router)  # L992 Namma Voice (nammaVoice OFF)
+from . import campus_buzz as _campus_buzz; app.include_router(_campus_buzz.router)  # L997 Campus Buzz (campusBuzz OFF)
+from . import match_vibes as _match_vibes; app.include_router(_match_vibes.router)  # L998 Match Vibes (matchVibes OFF)
+from . import hook_templates as _hook_templates; app.include_router(_hook_templates.router)  # L1101 3-second hooks for Flicks (hookTemplates OFF)
 from . import adult as _adult_mod; app.include_router(_adult_mod.router)  # date of birth, known adults
 from . import private_chats; app.include_router(private_chats.router)  # CAT10K M028 private chats (LOST restack)
 from . import friend_codes; app.include_router(friend_codes.router)  # R164 L1181 Friend Code (features.friendCode OFF)
@@ -670,6 +680,7 @@ def privacy_request(kind: str, u: M.User = Depends(current_user), db: Session = 
 from .v2common import LENS_KEYS
 class Caption(BaseModel):
     text: str = Field(min_length=1, max_length=80); align: Literal["left", "center", "right"] = "center"; at: float = Field(ge=0, le=180); style: Literal["pop", "clean", "neon"] = "clean"
+    until: float | None = Field(default=None, gt=0, le=180)  # L1101: a caption that ends (a 3-second hook); none = until the next caption, as before
 from . import look_recipe  # lens strength (features.lookRecipes)
 class VideoEdit(BaseModel):
     trimStart: float = Field(default=0, ge=0, le=180); trimEnd: float = Field(gt=0, le=180); speed: Literal[0.5, 1, 1.5, 2] = 1
@@ -688,7 +699,8 @@ class VideoEdit(BaseModel):
 class PostPoll(BaseModel):
     q: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=4)
 class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media/[\w.-]+$'); alt: str | None = Field(default=None, max_length=420)
-class PostIn(BaseModel): minTier: str | None = Field(default=None, max_length=40); id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(default="", max_length=10000); videoType: Literal["shorts", "story", "vlog", "promotion", "job", "other"] | None = None; hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; recipe: look_recipe.Recipe | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; videoFormat: Literal['short', 'full'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0); aiMade: bool | None = None; _content: bool = PrivateAttr(default=False)  # set by the server for kinds whose content isn't text or media (a link): never by a client
+class PostHook(BaseModel): id: str = Field(min_length=1, max_length=20); topic: str = Field(default='', max_length=200)  # L1101 3-second hook (features.hookTemplates)
+class PostIn(BaseModel): minTier: str | None = Field(default=None, max_length=40); id: str | None = Field(default=None, pattern=r'^[\w-]{3,40}$'); kind: str = Field(max_length=20); text: str = Field(default="", max_length=10000); videoType: Literal["shorts", "story", "vlog", "promotion", "job", "other"] | None = None; hue: int = Field(default=200, ge=0, le=360); mood: str = Field(default="Happy", max_length=30); interest: str = Field(default="Life", max_length=30); place: str | None = Field(default=None, max_length=120); bg: str | None = Field(default=None, max_length=20); slides: int | None = Field(default=None, ge=0, le=20); mediaUrl: str | None = Field(default=None, max_length=120, pattern=r'^/media/[\w.-]+$'); lens: str | None = Field(default=None, max_length=20); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180); tags: list[str] = Field(default_factory=list, max_length=20); collab: str | None = Field(default=None, max_length=40); sound: str | None = Field(default=None, max_length=80); audience: str = Field(default="public", max_length=12); edit: VideoEdit | None = None; recipe: look_recipe.Recipe | None = None; aspect: Literal['16:9', '9:16', '1:1', '4:5'] | None = None; videoFormat: Literal['short', 'full'] | None = None; poll: PostPoll | None = None; media: list[PostMediaIn] | None = Field(default=None, max_length=20); publishAt: int | None = Field(default=None, ge=0); aiMade: bool | None = None; hook: PostHook | None = None; _content: bool = PrivateAttr(default=False)  # set by the server for kinds whose content isn't text or media (a link): never by a client
 @app.post("/posts")
 def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .review_account import names_nobody; names_nobody(db, u, b)
@@ -762,13 +774,20 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     from .serial import no_coords; no_coords(data.get('place'))   # a place is a name, never a position (vibeloop4 #64)
     if db.get(M.Post, data['id']): raise HTTPException(409, 'Post id exists')
     from .interactions import defaults_for_new
-    data.pop('minTier', None)
+    data.pop('minTier', None); data.pop('hook', None)
+    from .language_pulse import detect as _lang_of; data['lang'] = _lang_of(data.get('text'))   # L1151: stored for every new post (cheap, no AI); read only while languagePulse is ON
     p = M.Post(author_id=u.id, **data, **defaults_for_new(db, u)); db.add(p); db.flush()   # R44 item 6: the person's own defaults
     if _members is not None: from .members_posts import remember; remember(db, p, _members)   # R105 minTier
     from .ai_label import set_by_author; set_by_author(db, u, p, ai_made)   # ONE LIST 1507 (features.aiLabels)
     if vtype: p.canvas = {**(p.canvas or {}), 'videoType': vtype}      # shown in post_json's canvas; the app lists by it
     if aspect: p.canvas = {**(p.canvas or {}), 'aspect': aspect}  # #366 crop preset for text (thought) posts; photos/video use Darkroom
     if vfmt and mf and mf.kind == 'video': p.canvas = {**(p.canvas or {}), 'videoFormat': vfmt}  # vlq #378 Short (Flick) vs Full video
+    if b.hook and mf and mf.kind == 'video':   # L1101: a ready 3-second hook, shown over the first 3 s by the player (canvas.hook)
+        from .hook_templates import active_by_id, fill, SECONDS, _on as _hook_on
+        _hook_on(db, u); ht = active_by_id(db, b.hook.id)
+        if not ht: raise HTTPException(400, 'That hook is no longer available')
+        hook_text = fill(ht['pattern'], b.hook.topic); _safety(db, u, "flicks", hook_text, [], "post")   # shown over a public Flick: the same text rules as the caption
+        p.canvas = {**(p.canvas or {}), 'hook': {'id': ht['id'], 'text': hook_text, 'style': ht['style'], 'sec': SECONDS}}
     if b.collab:  # EM-13-111: the partner is asked first; the co-author label shows once they accept
         from .routes_collab import ask
         ask(db, p, u)

@@ -61,7 +61,7 @@ def send_note(cfg: dict, *, to: str, subject: str, body: str) -> dict:
         return {"ok": False, "message": type(e).__name__}
 
 
-KINDS = {"own_email": "Somebody signed in with a phone asks to add this address to their VibeLoop account. If that isn't you, do nothing and give this code to nobody.\n\n"}
+KINDS = {"campus": "Somebody asks to join their college community on VibeLoop (Campus Buzz) with this address. If that isn't you, do nothing and give this code to nobody.\n\n", "own_email": "Somebody signed in with a phone asks to add this address to their VibeLoop account. If that isn't you, do nothing and give this code to nobody.\n\n"}
 
 def send_email_otp(cfg: dict, *, to: str, name: str, code: str, kind: str = "") -> dict:
     m = EmailMessage()

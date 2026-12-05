@@ -26,6 +26,9 @@ import { GlowFinds } from '../components/GlowFinds';
 import { WorldWindow } from '../components/WorldWindow';
 import { TileExtras, ExplorePeek, ExploreSuggestions } from '../components/ExploreParts';
 import { useSwitch } from '../lib/config';
+import { LanguagePulse } from '../components/LanguagePulse';
+import { NammaVoice } from '../components/NammaVoice';
+import { MatchVibes } from '../components/MatchVibes';
 import { useMotion } from '../lib/motion';
 
 export function Explore({ navigation }: any) {
@@ -77,6 +80,9 @@ export function Explore({ navigation }: any) {
         <Mo motionKey="glow.r72_glow_feed_feed_filter_chip_slide" trigger={tag}><Chip label={$t("app.screens.Discover.all", "All")} active={!tag} onPress={() => setTag(null)} /></Mo>{chips.map(t => <Pop motionKey="glow.interest_chips" trigger={tag === t} key={t}>{(() => { const ch = <Chip label={hot.includes(t) ? `Hot: ${t.slice(1)}` : t} icon={hot.includes(t) ? undefined : 'hash'} active={tag === t} onPress={() => setTag(t)} />; return hot.includes(t) ? <Shine motionKey="glow.trending_tag" loops={2}>{ch}</Shine> : ch; })()}</Pop>)}
       </ScrollView></Mo>
       <WorldWindow navigation={navigation} home={reg?.state} />
+      <LanguagePulse navigation={navigation} />
+      <NammaVoice />
+      <MatchVibes />
       <ExploreSuggestions navigation={navigation} />
       <OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="explore" />

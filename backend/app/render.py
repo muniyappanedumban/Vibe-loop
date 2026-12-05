@@ -283,7 +283,7 @@ def _process(db: Session, job_row: M.KV) -> str:
     if held:
         if not voice_effects.on(db, db.get(M.User, p.author_id)): return finish("failed", "Voice effects are switched off")
         edit["voice"] = p.edit["voice"]
-    other_path = None; tl = job.get("timeline")   # only an edit its author asked to have rendered; a new Drop has none yet
+    other_path = None; tl = job.get("timeline"); tl_report: dict = {}   # only an edit its author asked to have rendered; a new Drop has none yet
     pid = p.id
     def again():      # the post as it is now: somebody may have changed or deleted it while ffmpeg worked
         nonlocal p
@@ -304,7 +304,7 @@ def _process(db: Session, job_row: M.KV) -> str:
             from . import loop_magic     # features.loopMagic, OFF: a seamless loop, last of the effects
             loop_magic.apply(db, p, tmp_vid, go)
             from . import timeline_render   # R49: music/SFX mix with ducking + caption burn-in (features.videoTimeline, OFF)
-            if tl is not None: timeline_render.apply(db, p, tmp_vid, has_audio(src_path), go, path_of, FFMPEG, media_dir(), tl)
+            if tl is not None: timeline_render.apply(db, p, tmp_vid, has_audio(src_path), go, path_of, FFMPEG, media_dir(), tl, report=tl_report)
         go(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
     except Exception as e:
         for f in (tmp_vid, tmp_jpg):
@@ -341,7 +341,7 @@ def _process(db: Session, job_row: M.KV) -> str:
     if tl is not None:
         new = timeline_render.cuts_of(tl); was = (q.edit or {}).get("tl") or {}; same = was.get("out") == job["was"]
         edit["captions"], gone = timeline_render.move_captions(edit["captions"] or [], was.get("cuts") or [] if same else [], new, timeline_render.cuts_of(tl, hard=True), was.get("dropped") if same else [])
-        kept["tl"] = {"version": tl.get("version"), "out": vid_url, "cuts": new, "dropped": gone}
+        kept["tl"] = {"version": tl.get("version"), "out": vid_url, "cuts": new, "dropped": gone, "captionsNotBurned": int(tl_report.get("captionsNotBurned") or 0)}
         cj = db.get(M.KV, ("captions", p.id))
         if cj and (cj.value or {}).get("src") == job["was"]: cj.value = {**cj.value, "kept": True}   # they moved with the video
     p.media_url, p.media_kind = vid_url, "video"

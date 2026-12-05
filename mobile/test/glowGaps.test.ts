@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { captionMax, countWord, LONG_THOUGHT } from '../src/lib/glowGaps.ts';
+import { captionMax, countWord, LONG_THOUGHT, foldsLong, FOLD_LINES } from '../src/lib/glowGaps.ts';
 import { sectionOn } from '../src/lib/sectionSwitches.ts';
 
 test('a thought is long only while longThoughts is on (L1146)', () => {
@@ -18,4 +18,9 @@ test('the new Glow screens stay closed unless their switch is exactly true', () 
     assert.equal(sectionOn(route, {}), false, route); assert.equal(sectionOn(route, undefined), false, route);
     assert.equal(sectionOn(route, { [key]: 1 as any }), false, route); assert.equal(sectionOn(route, { [key]: true }), true, route);
   }
+});
+
+test('L1146: a long thought folds behind Read more, a short one does not', () => {
+  assert.equal(foldsLong('a short thought'), false); assert.equal(foldsLong(''), false); assert.equal(foldsLong(null), false);
+  assert.equal(foldsLong('x'.repeat(FOLD_LINES * 45 + 1)), true); assert.equal(foldsLong(Array(FOLD_LINES + 2).fill('l').join('\n')), true);
 });

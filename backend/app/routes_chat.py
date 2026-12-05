@@ -1,7 +1,7 @@
 """v2 chat module: conversations, messages, search, bridge, vibes (status), towns."""
 import hmac, json, re, secrets
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query, Header, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Header, Request, Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import Session
@@ -590,9 +590,11 @@ class MsgIn(BaseModel):
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     return send_into(db, get_conv(db, cid, u), b, u)
 
-def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = None, broadcast: bool = False):
+def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = None, broadcast: bool = False, dry: bool = False, defer: bool = False, checked: bool = False):
     """The one message-send path (all checks: privacy/blocks, trust, group tools, feature switches, attachment owner/size/type).
-    `ref` lets callers such as Blink replies (routes_v6.reply_spark) attach context; it never overrides a contact/peek ref."""
+    `ref` lets callers such as Blink replies (routes_v6.reply_spark) attach context; it never overrides a contact/peek ref.
+    dry: every check, nothing stored (returns None). defer: stored but not committed nor published (returns the row): send_batch commits once.
+    checked: the trust and group checks already ran (send_batch's dry pass) and are skipped: they may commit, and must not mid-store."""
     from .user_app import setting as _setting
     _mx = int(_setting(db, "limits.messageTextMax", u) or 4000)   # R96: admins may lower it (4000 = the model's ceiling)
     if b.text and len(b.text) > _mx: raise HTTPException(422, f"A message is at most {_mx} characters")
@@ -606,9 +608,10 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     check_can_send(db, c, u, attachment=bool(b.attachment))
     from .routes_trust import check_message
     said = " ".join(x for x in (b.text, b.look.words() if b.look else "") if x)   # words drawn on a Zap follow the same rules
-    check_message(db, u, c, said, broadcast)      # broadcast: server-only, from biz_tools.cast
-    from . import group_tools  # CAT10K M029/M030: announcements-only, mute/restriction, slow mode, keyword filter
-    group_tools.check_send(db, c, u, said, bool(b.enc), attachment=bool(b.attachment))
+    if not checked:
+        check_message(db, u, c, said, broadcast)      # broadcast: server-only, from biz_tools.cast
+        from . import group_tools  # CAT10K M029/M030: announcements-only, mute/restriction, slow mode, keyword filter
+        group_tools.check_send(db, c, u, said, bool(b.enc), attachment=bool(b.attachment))
     now = M.now_ms(); kind = "viewonce" if b.viewOnce else ("poll" if b.poll else (b.kind if b.kind in ("voice", "snap") else ("file" if b.attachment else b.kind)))
     from .realtime import feature
     flag = {"voice": "voiceNotes", "snap": "snaps", "poll": "polls"}.get(kind)
@@ -668,7 +671,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
             extra_kw["expires_at"] = (b.sendAt or now) + DAY
             from .moments import moment_ref, snap_look
             extra_kw["ref"] = {**moment_ref(db, b.showSec, b.replay), **snap_look(db, u, b.look)}
-        else: grant_media(db, mf.id, c.id)
+        elif not dry: grant_media(db, mf.id, c.id)     # a dry pass grants nothing: a later check's commit would keep it
     elif kind == "contact":
         t = db.get(M.User, b.contactId or "")
         if not t or t.suspended or (t.profile or {}).get("hidden") or blocked_between(db, u.id, t.id): raise HTTPException(404, "Can't share that person")
@@ -697,14 +700,54 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     if ref and "ref" not in extra_kw: extra_kw["ref"] = ref
     if b.thread or b.topic:
         from .group_threads import on_send; extra_kw.update(on_send(db, c, u, b.replyTo, b.thread, b.topic))
+    if dry: return None
     m = add_message(db, c, u, kind, text, reply_to=b.replyTo, poll=poll, send_at=hold(b.sendAt) if b.sendAt else None, attachment=att, **extra, **extra_kw)
     from .routes_chat2 import answered; answered(db, m)      # R164 Drop Request: a file sent as the answer marks the request sent
+    if defer: return m
     db.commit(); publish_msg(db, c, m)
     if m.reply_to and (r := db.get(M.ChatMsg, m.reply_to)) and isinstance(r.ref, dict) and r.ref.get("type") == "filereq": publish_msg(db, c, r, "message.updated")
     out = msg_json(db, m, u)
     if not c.group:
         from . import biz_tools; biz_tools.after_message(db, c, m, u)      # R163: away or greeting message of a business (switches OFF)
     return out
+
+class BatchIn(BaseModel): items: list[MsgIn] = Field(min_length=1, max_length=50)
+@router.post("/conv/{cid}/messages/batch")
+def send_batch(cid: str, b: BatchIn, req: Request, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
+    """L1203/L1204/L1208 (features.chatMultiSend, OFF): several files of any type in one go, each its own message, in order.
+    All or nothing: every item goes through send_into's checks first (dry), and only then are they stored and committed together."""
+    from .realtime import feature
+    from .user_app import setting as ua_setting
+    if not feature(db, u, "chatMultiSend"): raise HTTPException(403, "Sending several files at once is turned off")
+    mx = max(1, min(50, int(ua_setting(db, "limits.chatMultiSendMax", u) or 10)))
+    if len(b.items) > mx: raise HTTPException(400, f"Up to {mx} files at once")
+    c = get_conv(db, cid, u)
+    for x in b.items:
+        if x.kind != "file" or not x.attachment or x.enc or x.sealed or x.encFiles or x.poll or x.viewOnce or x.sendAt is not None or x.urgent or x.contactId or x.thread or x.topic:
+            raise HTTPException(400, "Each item is one file (with an optional caption)")
+    from .ratelimit import client_ip, enforce_write
+    for _ in b.items[1:]: enforce_write("message", u.id, client_ip(req), db, u)     # each item is a message: n against the single send's limit (write_limit charged one), 429 before anything is stored
+    if len({x.attachment.url for x in b.items}) != len(b.items) or len({x.id for x in b.items if x.id}) != len([x for x in b.items if x.id]): raise HTTPException(400, "The same file twice")
+    try:
+        for x in b.items: send_into(db, c, x, u, dry=True)
+    finally: db.rollback()      # a dry run may have touched the session (grants, counters): none of it stays
+    c = get_conv(db, cid, u); rows = []
+    try:
+        from .safety_signals import first_message
+        first_message(db, u, c)     # the dry pass's count was rolled back and the store pass skips check_message: count once here, saved with the batch
+        for x in b.items:
+            if x.id and (ex := db.get(M.ChatMsg, x.id)): rows.append((ex, False)); continue      # an outbox re-send: already there
+            rows.append((send_into(db, c, x, u, defer=True, checked=True), True))     # checks (and group flood counts) ran once per item in the dry pass
+        db.commit()
+    except Exception:
+        db.rollback(); raise
+    for m, new in rows:
+        if new: publish_msg(db, c, m)
+    if not c.group:
+        from . import biz_tools
+        for m, new in rows:
+            if new: biz_tools.after_message(db, c, m, u)
+    return {"items": [msg_json(db, m, u) for m, _ in rows]}
 
 def make_snap(db: Session, mf: M.MediaFile, url: str) -> dict:
     """Snap media: image/video, fresh (never shared or public), then served only to the sender or via the 60 s open link."""
@@ -1293,6 +1336,10 @@ def join(tid: str, b: JoinIn | None = None, u: M.User = Depends(current_user), d
     from .realtime import feature
     watch = feature(db, u, "hoodWatch")
     if watch and t.rules and not (b and b.acceptRules): raise HTTPException(428, "Accept the Hood rules to join")
+    from . import campus_buzz
+    if campus_buzz.join_check(db, t, u):      # L997: a campus Town (adults only) is joined by a college e-mail (/campus/verify) or by a request its moderators decide
+        if not db.get(M.TownJoinRequest, (t.id, u.id)): db.add(M.TownJoinRequest(town_id=t.id, user_id=u.id, note=((b and b.note) or "")[:200]))
+        db.commit(); return {**town_json(db, t, u), "requested": True}
     if watch and t.approval and not invited:   # open Hood that wants a moderator's OK first
         if not db.get(M.TownJoinRequest, (t.id, u.id)): db.add(M.TownJoinRequest(town_id=t.id, user_id=u.id, note=((b and b.note) or "")[:200]))
         db.commit(); return {**town_json(db, t, u), "requested": True}
@@ -1353,6 +1400,7 @@ class BoardIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 @router.post("/towns/{tid}/board")
 def board(tid: str, b: BoardIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, mem = get_town(db, tid, u); need_role(mem, "owner", "admin")
+    from .town_board import check_room; check_room(db, u, t)     # L1025 (features.townBoard): the board's size limit, nothing while off
     db.add(M.TownBoard(town_id=t.id, text=b.text.strip())); db.commit(); return town_json(db, t, u)
 
 class InviteIn(BaseModel): revoke: bool = False; to: str | None = Field(default=None, max_length=40)

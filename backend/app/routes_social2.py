@@ -329,8 +329,9 @@ def hood_decide(tid: str, uid: str, decision: str, u: M.User = Depends(current_u
     if not r: raise HTTPException(404, "No pending request")
     db.delete(r)
     from .leaving import gone_for
+    from .campus_buzz import may_enter      # L997: nobody under 18 enters a campus Town
     who = db.get(M.User, r.user_id); was = db.get(M.TownMember, (t.id, r.user_id))
-    joined = decision == "approve" and not was and not db.get(M.TownBan, (t.id, r.user_id)) and not gone_for(u, who)      # banned or gone since asking: not let in
+    joined = decision == "approve" and not was and not db.get(M.TownBan, (t.id, r.user_id)) and not gone_for(u, who) and may_enter(db, t, who)      # banned or gone since asking: not let in
     if joined: db.add(M.TownMember(town_id=t.id, user_id=r.user_id, role="member"))
     from .v2common import chat_notice
     if who and not gone_for(None, who):      # told what really happened: never "Welcome" to somebody who wasn't let in
@@ -349,4 +350,5 @@ def hood_delete_board(tid: str, bid: str, u: M.User = Depends(current_user), db:
     t, _ = _mod(db, tid, u)
     x = db.get(M.TownBoard, bid[:40])
     if not x or x.town_id != t.id: raise HTTPException(404, "Board post not found")
+    from .town_board import forget_post; forget_post(db, x.id)     # L1025: its pin and comments go with it
     db.delete(x); audit(db, u.handle, "town.board_delete", f"{t.id} {bid}"); db.commit(); return {"ok": True}

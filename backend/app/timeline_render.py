@@ -6,8 +6,15 @@ Caption text goes to FFmpeg through a text FILE per line (textfile=), never insi
 import os, re
 
 FONT_DIR = os.path.join(os.path.dirname(__file__), "assets", "fonts")
-SCRIPTS = [(re.compile(r"[஀-௿]"), "NotoSansTamil-Regular.ttf"), (re.compile(r"[ऀ-ॿ]"), "NotoSansDevanagari-Regular.ttf"),
-           (re.compile(r"[ఀ-౿]"), "NotoSansTelugu-Regular.ttf")]
+# L1373: every Indian script the app writes in, each with its Noto font (OFL, assets/fonts/OFL.txt). A script whose font file isn't
+# there yet is not burned in (the subtitle side file stays); the owner approves the font downloads (BLOCKERS 5 Dec).
+SCRIPTS = [(re.compile(r"[\u0B80-\u0BFF]"), "NotoSansTamil-Regular.ttf"), (re.compile(r"[\u0900-\u097F]"), "NotoSansDevanagari-Regular.ttf"),
+           (re.compile(r"[\u0C00-\u0C7F]"), "NotoSansTelugu-Regular.ttf"), (re.compile(r"[\u0980-\u09FF]"), "NotoSansBengali-Regular.ttf"),
+           (re.compile(r"[\u0A80-\u0AFF]"), "NotoSansGujarati-Regular.ttf"), (re.compile(r"[\u0A00-\u0A7F]"), "NotoSansGurmukhi-Regular.ttf"),
+           (re.compile(r"[\u0C80-\u0CFF]"), "NotoSansKannada-Regular.ttf"), (re.compile(r"[\u0D00-\u0D7F]"), "NotoSansMalayalam-Regular.ttf"),
+           (re.compile(r"[\u0B00-\u0B7F]"), "NotoSansOriya-Regular.ttf"), (re.compile(r"[\u1C50-\u1C7F]"), "NotoSansOlChiki-Regular.ttf"),
+           (re.compile(r"[\uABC0-\uABFF\uAAE0-\uAAFF]"), "NotoSansMeeteiMayek-Regular.ttf"),
+           (re.compile(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]"), "NotoNastaliqUrdu-Regular.ttf")]
 DEFAULT_FONT = "NotoSans-Regular.ttf"
 MAX_AUDIO, MAX_CAPS = 8, 300
 _SAFE = re.compile(r"[A-Za-z0-9_./-]+")   # no quote, colon, comma or backslash can reach the filter string
@@ -21,10 +28,41 @@ def can_burn(ff: str) -> bool:
     except Exception: return False
 
 
-def font_for(text: str) -> str:
+def font_for(text: str) -> str | None:
+    """The font for the line's script; None when the line is in a script whose font isn't installed yet (it is then not burned in)."""
     for rx, f in SCRIPTS:
-        if rx.search(text or ""): return os.path.join(FONT_DIR, f)
+        if rx.search(text or ""):
+            path = os.path.join(FONT_DIR, f)
+            return path if os.path.exists(path) else None
     return os.path.join(FONT_DIR, DEFAULT_FONT)
+
+
+def shaped(text: str) -> bool:
+    """Indian scripts and Urdu need text shaping (joined letters, conjuncts; Urdu right to left); Latin text doesn't."""
+    return any(rx.search(text or "") for rx, _ in SCRIPTS)
+
+
+def can_shape(ff: str) -> bool:
+    """drawtext shapes text only when FFmpeg is built with libharfbuzz (its text_shaping option, FFmpeg 6.1+); right-to-left Urdu also
+    needs libfribidi. Without them conjuncts and Urdu come out broken, so those lines aren't burned in (the side file stays)."""
+    import subprocess
+    try: h = subprocess.run([ff, "-hide_banner", "-h", "filter=drawtext"], capture_output=True, text=True, timeout=10).stdout
+    except Exception: return False
+    return "text_shaping" in h
+
+
+def can_bidi(ff: str) -> bool:
+    """Right-to-left Urdu/Arabic-script lines also need FFmpeg built with libfribidi (shown in its configuration)."""
+    import subprocess
+    try: return "--enable-libfribidi" in subprocess.run([ff, "-version"], capture_output=True, text=True, timeout=10).stdout
+    except Exception: return False
+
+
+RTL = SCRIPTS[-1][0]   # Arabic script (Urdu)
+
+
+def scripts_in(text: str) -> int:
+    return sum(1 for rx, _ in SCRIPTS if rx.search(text or ""))
 
 
 def _num(v, lo, hi, d):
@@ -98,13 +136,26 @@ def audio_items(doc: dict, path_of) -> list[dict]:
     return out
 
 
-def caption_lines(caps: list, write_text) -> list[dict]:
-    """Each caption → up to two drawtext lines; write_text(str) -> path of a file holding that text."""
+def all_lines(caps) -> list:
+    """Every caption line (up to two per caption); none for no captions (None or [])."""
+    return [x for c in (caps or [])[:MAX_CAPS] for x in [c.get("text"), c.get("alt")][:2] if x and str(x).strip()]
+
+
+def caption_lines(caps: list, write_text, shape: bool = True, bidi: bool = True, skipped: list | None = None) -> list[dict]:
+    """Each caption → up to two drawtext lines; write_text(str) -> path of a file holding that text. A line whose script has no font
+    yet, or that needs shaping when this FFmpeg can't shape (shape=False), is left out: the subtitle side file still has it.
+    So is a line mixing two Indian scripts (one font can't draw both) and an Urdu line unless FFmpeg can shape AND do bidi (bidi=False).
+    Each left-out line is appended to `skipped` when a list is given, so the render can tell the creator."""
     out = []
     for c in (caps or [])[:MAX_CAPS]:
         at = _num(c.get("at"), 0, 3600, 0); until = _num(c.get("until"), at + 0.5, 3600, at + 3)
         for i, line in enumerate([x for x in (c.get("text"), c.get("alt")) if x and str(x).strip()][:2]):
-            out.append({"file": write_text(" ".join(str(line).split())[:200]), "font": font_for(str(line)), "at": at, "until": until, "row": i, "size": _num(c.get("size"), 12, 96, 28)})
+            font = font_for(str(line))
+            t = str(line)
+            if not font or (not shape and shaped(t)) or scripts_in(t) > 1 or (not bidi and RTL.search(t)):
+                if skipped is not None: skipped.append(t)
+                continue
+            out.append({"file": write_text(" ".join(str(line).split())[:200]), "font": font, "at": at, "until": until, "row": i, "size": _num(c.get("size"), 12, 96, 28)})
     return out
 
 
@@ -174,10 +225,11 @@ def _shift(doc: dict, trim: float, speed: float) -> dict:
     return {**doc, "tracks": out}
 
 
-def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: str, doc: dict | None = None) -> bool:
+def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: str, doc: dict | None = None, report: dict | None = None) -> bool:
     """Second pass on the render worker, after render.build_cmd: mixes the timeline's music/SFX and burns its captions into `video`
     (replaced in place). Nothing happens when features.videoTimeline is OFF for the author, or the timeline has nothing to add.
-    `run` carries the worker's timeout; every temp file is removed in finally. Returns True when the video changed."""
+    `run` carries the worker's timeout; every temp file is removed in finally. Returns True when the video changed.
+    report (a dict) gets captionsNotBurned: caption lines left only in the subtitle side file."""
     import secrets
     from . import models as M
     from .realtime import feature
@@ -210,7 +262,10 @@ def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: st
         return f
     out = os.path.join(scratch, f"tl-{secrets.token_hex(8)}.mp4"); temps.append(out)
     try:
-        lines = caption_lines(caps, write_text) if caps and can_burn(ff) else []
+        skipped: list = []
+        if caps and can_burn(ff): lines = caption_lines(caps, write_text, shape=can_shape(ff), bidi=can_bidi(ff), skipped=skipped)
+        else: lines = []; skipped = all_lines(caps)
+        if report is not None: report["captionsNotBurned"] = len(skipped)
         if not audio and not lines and not cuts: return False
         run(build(ff, video, out, audio, lines, has_voice, cuts=cuts, duck=duck_level(doc, feature(db, author, "duckCurve"))))
         os.replace(out, video); temps.remove(out); return True

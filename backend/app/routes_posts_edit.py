@@ -20,7 +20,7 @@ router = APIRouter()
 
 class MediaRef(BaseModel): url: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); alt: str | None = Field(default=None, max_length=420)      # as for a new post
 class PostPatch(BaseModel):
-    text: str | None = Field(default=None, max_length=2200)      # "" takes the caption away; only a post with media may be left without words
+    text: str | None = Field(default=None, max_length=10000)     # "" takes the caption away; only a post with media may be left without words. Over the caption length only a long thought (glow_profile.long_ok)
     place: str | None = Field(default=None, max_length=120)
     audience: Literal["public", "circle", "quiet", "members"] | None = None
     minTier: str | None = Field(default=None, max_length=40)      # R105: with audience "members"
@@ -64,8 +64,13 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         from . import media_helpers
         media_helpers.set_cover(db, u, p, b.coverUrl)
     if b.text is not None:
+        from .user_app import setting as _setting; from .glow_profile import long_ok
+        _tm = _setting(db, "limits.postTextMax", u)      # L1146 as on create: the admin's caption length holds; over it only a long thought while features.longThoughts is on
+        long_ok(db, u, p.kind, b.text.strip(), min(2200, int(_tm)) if _tm is not None else 2200)
         if not b.text.strip() and not (p.media_url or p.media or p.poll): raise HTTPException(400, "A post without a photo, video or sound needs words")
         p.text = b.text.strip()
+        from .language_pulse import detect as _lang      # L1151: an edited caption is read again, as at create
+        p.lang = _lang(p.text)
     if "place" in b.model_fields_set:
         from .serial import no_coords
         new = no_coords((b.place or "").strip()) or None
