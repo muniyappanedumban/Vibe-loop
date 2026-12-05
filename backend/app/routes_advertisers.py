@@ -523,7 +523,18 @@ def _no_sale(db: Session, c: A.Campaign) -> bool:
     from .leaving import no_sale
     adv = db.get(A.Advertiser, c.advertiser_id); return no_sale(db, adv.owner_id if adv else None)
 
-def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tuple[float, float] | None = None) -> bool:
+def blocked_advertisers(db: Session, u: M.User, cs) -> set[str]:
+    """Of these campaigns' advertisers, those whose owner and the viewer are in a block either way (or the owner is leaving): two queries
+    however many campaigns run (vibeloop4: an ad slot must not ask per campaign)."""
+    from .v2common import blocked_with
+    ids = {c.advertiser_id for c in cs}
+    if not ids: return set()
+    owners = dict(db.execute(select(A.Advertiser.id, A.Advertiser.owner_id).where(A.Advertiser.id.in_(ids))).all())
+    out = blocked_with(db, u.id, {o for o in owners.values() if o})
+    return {a for a, o in owners.items() if o in out}
+
+def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tuple[float, float] | None = None, blocked: set[str] | None = None) -> bool:
+    """blocked: the advertiser ids whose owner is in a block with this viewer, worked out once per slot (blocked_advertisers); None = asked here."""
     from .routes_money import country_of
     if place not in (c.placements or []): return False
     if _no_sale(db, c): return False  # nothing more is sold for somebody whose account is being deleted
@@ -538,6 +549,8 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if prof.get("teen") and norm_cat(t.get("category")) in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
+    if (t.get("cities") or t.get("radius") or t.get("polygon")) and not is_known_adult(u): return False   # owner 4 Dec: location targeting never reaches under-18s (or anyone not known to be an adult)
+    if c.advertiser_id in (blocked if blocked is not None else blocked_advertisers(db, u, [c])): return False   # blocked either way: none of that business's ads (vibeloop4)
     if not AT.allowed(u, t, now, db.info.get("app_version")): return False  # language / city / version / hours
     if (r := t.get("radius")):  # needs the viewer's coarse (~1 km) point, sent per request and never stored; no point → not shown
         if not at: return False
@@ -636,10 +649,10 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
         if not is_known_adult(u): return None  # Hush ads: known adults only
     seen_today = db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == u.id, A.AdEvent.day == day(now), A.AdEvent.kind == "impression")) or 0
     if seen_today >= pol["maxPerUserDay"]: return None
-    cands = []
-    for c in running(db):
+    cands = []; live = list(running(db)); blocked = blocked_advertisers(db, u, live)
+    for c in live:
         if start_if_due(db, c, now): db.commit()      # a fixed start locked rows: commit at once, so no advertiser lock is held across the loop (deadlock); otherwise nothing is locked and one commit after the loop does
-        if c.status == "active" and eligible(db, u, c, place, now, at): cands.append(c)
+        if c.status == "active" and eligible(db, u, c, place, now, at, blocked): cands.append(c)
     db.commit()
     from . import ads_delivery as AD
     what: dict = {}; changed = []

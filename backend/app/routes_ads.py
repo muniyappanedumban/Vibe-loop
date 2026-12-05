@@ -33,7 +33,15 @@ def slot(place: Literal["feed", "explore", "settings", "flicks", "blinks", "chat
     from .ads_auction import personalized
     # coarse ~1 km, used for this request only, never stored; and only for a person who agreed to personalised ads (an adult with consent on
     # record, while the admin has them on: R32). Anyone else: the point is ignored, so radius / map-area ads are never shown (vibeloop3 MED)
-    at = (round(lat, 2), round(lng, 2)) if lat is not None and lng is not None and personalized(u, db) else None
+    # owner 4 Dec ("i need locations"): also only while the one place gate is open for this person (location_gate.allowed, vibeloop4); with no point
+    # in the request, the coarse point the person agreed to keep for ads (ad_location.for_ads: its own consent, adults only, fresh only)
+    from .location_gate import allowed as place_ok
+    at = None
+    if personalized(u, db) and place_ok(db, u):
+        if lat is not None and lng is not None: at = (round(lat, 2), round(lng, 2))
+        else:
+            from .ad_location import for_ads as kept_point
+            at = kept_point(db, u)
     # Hush: paid campaigns only, and only while the admin has that placement open (campaign_for_slot checks hush_on + known adult)
     if place != "settings" and (c := campaign_for_slot(db, u, place, at)): return c  # paid business campaigns first (own frequency/pacing rules)
     if place.startswith("hush_"): return {"ad": None, "slab": None}  # Hush: no house ads

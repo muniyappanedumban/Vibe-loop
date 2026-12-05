@@ -6,6 +6,12 @@ import pytest
 pytestmark = pytest.mark.usefixtures("dated")   # a business account is for known adults (as test_ad_creatives)
 from tests.test_ad_creatives import setup, go_live, upload, fake_provider  # noqa: F401  (fixture re-export)
 
+@pytest.fixture(autouse=True)
+def place_gate_open(monkeypatch):
+    """Owner 4 Dec: serving by place also asks the one place gate (location_gate.allowed, tested in test_location_gate). Open here; closed on purpose below."""
+    from app import location_gate
+    monkeypatch.setattr(location_gate, "allowed", lambda db, u: True)
+
 CBE = {"lat": 11.0168, "lng": 76.9558, "km": 10, "label": "Coimbatore"}
 
 def audio(owner, dur):
@@ -103,3 +109,54 @@ def test_a_map_area_is_never_tiny_and_the_point_is_not_logged(client, admin, riy
     from app.logsafe import redact
     assert "11.02" not in redact("GET /ads/slot?place=feed&lat=11.02&lng=76.96 200") and "76.96" not in redact("lat=11.02&lng=76.96")
     assert client.get(f"/business/account", headers=riya).json()["policy"]["radius"]["enabled"] is True
+
+
+def test_location_ads_need_the_gate_an_adult_and_no_block(client, admin, riya, monkeypatch):
+    """Owner 4 Dec: ads use people's place, by city or an area (about 1 km), never for under-18s, only while the place gate is open; vibeloop4: blocks hold."""
+    from app import location_gate
+    a, cp = setup(client, admin, riya); radius_on(client, admin)
+    body = {**{k: cp[k] for k in ("name", "type", "budget")}, "startAt": cp["startAt"], "endAt": cp["endAt"], "placements": ["feed"], "targeting": {"radius": CBE}}
+    assert client.put(f"/business/campaigns/{cp['id']}", json=body, headers=riya).status_code == 200
+    go_live(client, admin, riya, cp); v = viewer(client, admin); inside = "/ads/slot?place=feed&lat=11.02&lng=76.96"
+    monkeypatch.setattr(location_gate, "allowed", lambda db, u: False)
+    assert client.get(inside, headers=v).json()["ad"] is None                                    # gate closed: the point is not used
+    monkeypatch.setattr(location_gate, "allowed", lambda db, u: True)
+    assert client.get(inside, headers=v).json()["ad"]["campaignId"] == cp["id"]
+    import app.adult as AD
+    real = AD.is_known_adult; monkeypatch.setattr(AD, "is_known_adult", lambda u, *a, **k: False)
+    from app.routes_advertisers import eligible as el
+    from app.models_ads import Campaign as Cmp
+    with SessionLocal() as db:      # not a known adult (an under-18 among them): no place-targeted ad, by area or by city
+        assert el(db, db.get(M.User, "u5"), db.get(Cmp, cp["id"]), "feed", M.now_ms(), (11.02, 76.96)) is False
+        c = db.get(Cmp, cp["id"]); c.targeting = {"cities": ["Coimbatore"]}; db.commit()
+        assert el(db, db.get(M.User, "u5"), db.get(Cmp, cp["id"]), "feed", M.now_ms(), None) is False
+        c = db.get(Cmp, cp["id"]); c.targeting = {"radius": CBE}; db.commit()
+    monkeypatch.setattr(AD, "is_known_adult", real)
+    from app.routes_advertisers import eligible
+    from app.models_ads import Campaign
+    import app.v2common as V2
+    monkeypatch.setattr(V2, "blocked_with", lambda db, me, ids: set(ids))      # every owner in a block with the viewer
+    with SessionLocal() as db:
+        c = db.get(Campaign, cp["id"]); assert eligible(db, db.get(M.User, "u5"), c, "feed", M.now_ms(), (11.02, 76.96)) is False   # blocked either way
+
+
+def test_blocks_are_asked_once_per_slot_however_many_campaigns(client, admin, riya, monkeypatch):
+    """vibeloop4 MUST (scale): the block rule costs the same few queries for 1 or 40 campaigns, and an ad slot asks it once."""
+    from sqlalchemy import event
+    from app.db import engine
+    from app import routes_advertisers as RA
+    from app.models_ads import Campaign
+    a, cp = setup(client, admin, riya)
+    def edges(n):
+        cs = [Campaign(advertiser_id=a["id"]) for _ in range(n)] + [Campaign(advertiser_id=f"adv_none{i}") for i in range(n)]
+        k = [0]; hook = lambda conn, cur, st, *x: k.__setitem__(0, k[0] + 1)
+        with SessionLocal() as db:
+            event.listen(engine, "before_cursor_execute", hook)
+            try: RA.blocked_advertisers(db, db.get(M.User, "u5"), cs)
+            finally: event.remove(engine, "before_cursor_execute", hook)
+        return k[0]
+    assert edges(1) == edges(40) <= 6      # the same few queries (pending load, owners, blocks), however many campaigns
+    calls = []; real = RA.blocked_advertisers
+    monkeypatch.setattr(RA, "blocked_advertisers", lambda db, u, cs: calls.append(len(cs)) or real(db, u, cs))
+    go_live(client, admin, riya, cp); client.get("/ads/slot?place=feed", headers=viewer(client, admin))
+    assert len(calls) == 1
