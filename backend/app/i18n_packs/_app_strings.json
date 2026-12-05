@@ -6388,5 +6388,14 @@
  "app.screens.ForgeTeam.turned_off": "Invitations off. Open ones ended.",
  "app.screens.Social.create_together": "Create together",
  "app.screens.ForgeTeam.load_failed": "Couldn't load the team.",
- "app.screens.ForgeTeam.retry": "Try again"
+ "app.screens.ForgeTeam.retry": "Try again",
+ "app.chat.HoodIdentity.saved": "Saved",
+ "app.chat.HoodIdentity.logo": "Hood logo",
+ "app.chat.HoodIdentity.done": "Done",
+ "app.chat.HoodIdentity.edit": "Logo and colour",
+ "app.chat.HoodIdentity.change_logo": "Change logo",
+ "app.chat.HoodIdentity.add_logo": "Add a logo",
+ "app.chat.HoodIdentity.remove_logo": "Remove logo",
+ "app.chat.HoodIdentity.colour": "Colour",
+ "app.chat.HoodIdentity.no_colour": "No colour"
 }
