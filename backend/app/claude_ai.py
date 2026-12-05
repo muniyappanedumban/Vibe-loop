@@ -32,7 +32,12 @@ def config(db: Session) -> dict | None:
     from .routes_integrations import get_config
     c = get_config(db, "ai") or {}
     if c.get("enabled") is not True or (c.get("provider") or "anthropic") != "anthropic" or not c.get("apiKey"): return None
-    return {"apiKey": c["apiKey"], "model": (c.get("model") or "").strip() or DEFAULT_MODEL}
+    m = (c.get("model") or "").strip()
+    try:
+        from .routes_integrations import ai_model_id      # tab vibeloop5's normaliser ("haiku 5.5" -> claude-haiku-5-5), when folded
+        m = ai_model_id(m) if m else m
+    except ImportError: pass
+    return {"apiKey": c["apiKey"], "model": m if m.startswith("claude-") else DEFAULT_MODEL}      # a name typed before that: the default
 
 
 def _client(key: str):
