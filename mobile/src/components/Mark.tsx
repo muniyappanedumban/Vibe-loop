@@ -2,7 +2,7 @@
    when there is none); with it ON, the art the admin published for that id (light/dark/active/disabled), falling back the same way.
    A mark never turns a feature on or off: it only draws. */
 import React, { useEffect, useState } from 'react';
-import { Image, Text } from 'react-native';
+import { AppState, Image, Text } from 'react-native';
 import { useConfig } from '../lib/config';
 import { showUrl } from '../lib/showUrl';
 import { indexMarks, resolveMark, type MarkArt, type MarkRow } from '../lib/vibemarks';
@@ -15,15 +15,19 @@ import { isDark } from '../theme/appearance';
 import { C } from '../theme/tokens';
 
 let art: Record<string, MarkArt> | null = null; let loading: Promise<void> | null = null; const subs = new Set<() => void>();
+let lastLoad = 0;      // art published or taken off by staff shows when the app comes back to the front (at most every 5 minutes)
+function ensureArt(again = false) {
+  if ((art && !again) || loading) return;
+  const { call, online } = require('../lib/api');
+  if (online()) loading = call('GET', '/vibemarks').then((a: any) => { art = a ?? {}; lastLoad = Date.now(); }).catch(() => { art = art ?? {}; }).finally(() => { loading = null; subs.forEach(g => g()); });
+}
+AppState.addEventListener?.('change', s => { if (s === 'active' && art && !loading && subs.size && Date.now() - lastLoad > 300_000) ensureArt(true); });   // the old art stays until the new answer replaces it
 function useMarkArt(on: boolean) {
   const [, tick] = useState(0);
   useEffect(() => {
     if (!on) return;
     const f = () => tick(x => x + 1); subs.add(f);
-    if (!art && !loading) {
-      const { call, online } = require('../lib/api');
-      if (online()) loading = call('GET', '/vibemarks').then((a: any) => { art = a ?? {}; }).catch(() => { art = {}; }).finally(() => subs.forEach(g => g()));
-    }
+    ensureArt();
     return () => { subs.delete(f); };
   }, [on]);
   return on ? art : null;
@@ -46,5 +50,5 @@ export function MarkOr({ id, size, state, children }: { id: string; size: number
   const on = useConfig(s => (s.cfg.features as any)?.vibeMarks === true); const a = useMarkArt(on);
   const m = on ? resolveMark(MARKS, id, a, { on, dark: isDark(), state }) : null;
   if (m?.kind !== 'art') return <>{children}</>;
-  return <Image source={{ uri: showUrl(m.uri) ?? undefined }} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel={m.alt} accessible />;
+  return <Image source={{ uri: showUrl(m.uri) ?? undefined }} style={{ width: size, height: size }} resizeMode="contain" accessible={false} importantForAccessibility="no" />;   // the tab or card around it speaks
 }
