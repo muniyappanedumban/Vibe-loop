@@ -6509,5 +6509,9 @@
  "app.chat.screens.QrJoin.reset": "Reset",
  "app.chat.screens.QrJoin.kind_join": "Join",
  "app.chat.screens.QrJoin.kind_request": "Request",
- "app.chat.screens.QrJoin.reset_sure": "Old code stops \u00b7 Reset?"
+ "app.chat.screens.QrJoin.reset_sure": "Old code stops \u00b7 Reset?",
+ "app.chat.CallsTop.link": "Call link",
+ "app.chat.CallsTop.plan": "Plan a call",
+ "app.chat.CallsTop.favourites": "Favourites \u00b7 your pinned chats",
+ "app.chat.CallsTop.call": "Call"
 }
