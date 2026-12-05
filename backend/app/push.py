@@ -31,7 +31,8 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "campaign": "social",  # ADMIN-7 marketing campaigns: off with the Social push switch
             "copyright": "account", "approval": "account", "test": "account",
             "screenshot": "messages", "collection": "social",
-            "reminder": "account", "digest": "social"}  # CAT10K planner task reminders + event alerts
+            "reminder": "account", "digest": "social",
+            "biz_update": "social", "biz_reply": "social", "biz_order": "social"}  # R169 s11 (business_notify): business updates you said yes to, replies to your enquiries  # CAT10K planner task reminders + event alerts
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
 PUSH_KINDS = set(CATEGORY)
 CAN_WAIT = {"addon", "channel", "hiring", "internship", "jobs", "loop", "meeting", "social"}  # no category of their own, but a pause holds them back; any other unlisted kind (security, account, safety) arrives
@@ -532,16 +533,24 @@ LABELS = {"comment": "Comments on your posts", "reaction": "Reactions", "mention
           "follow_accepted": "Accepted follow requests", "blink": "Blink replies", "post": "Posts from people you follow", "friend": "Friend requests",
           "message": "Messages", "ping": "Pings", "town": "Hood activity", "status": "Moods", "call": "Calls", "group_call": "Group calls",
           "gift": "Gifts", "tip": "Tips", "payment": "Payments", "subscription": "Subscriptions", "earning": "Earnings", "orbit": "Live location shares",
-          "reminder": "Reminders", "campaign": "News from VibeLoop"}
+          "reminder": "Reminders", "campaign": "News from VibeLoop",
+          "biz_update": "Updates from businesses you follow", "biz_reply": "Replies to your business enquiries", "biz_order": "Shop orders"}
 ESSENTIAL = {"copyright", "approval", "test", "call", "payment"}   # security, legal and money confirmations can't be turned off
 
+BIZ_SWITCH = {"biz_update": "bizNotifyUpdates", "biz_reply": "bizNotifyReply", "biz_order": "bizNotifyOrders"}
+
 @router.get("/me/notification-types")
-def notification_types(u: M.User = Depends(current_user)):
+def notification_types(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .business_notify import CONSENT
+    from .adult import is_minor
+    from .realtime import feature
     act = (u.settings or {}).get("activity") or {}; cats = ((u.settings or {}).get("push") or {})
     out = {}
     for kind, cat in CATEGORY.items():
         if kind in ("test", "copyright", "approval", "like", "call_invite", "business"): continue
-        out.setdefault(cat, []).append({"kind": kind, "label": LABELS.get(kind, kind.replace("_", " ").title()), "on": act.get(kind) is not False,
+        if kind in BIZ_SWITCH and not feature(db, u, BIZ_SWITCH[kind]) is True: continue      # R169 s11: listed only while the admin switch is on
+        if kind in CONSENT and is_minor(u): continue      # under-18s never get business marketing
+        out.setdefault(cat, []).append({"kind": kind, "label": LABELS.get(kind, kind.replace("_", " ").title()), "on": act.get(kind) is True if kind in CONSENT else act.get(kind) is not False,
                                         "locked": kind in ESSENTIAL, "categoryOn": cats.get(cat) is not False})
     return {"categories": out}
 
@@ -553,10 +562,13 @@ def set_notification_types(b: TypesIn, u: M.User = Depends(current_user), db: Se
     if bad: raise HTTPException(400, f"Unknown notification type: {bad[0]}")
     locked = [k for k, v in b.types.items() if v is False and k in ESSENTIAL]
     if locked: raise HTTPException(400, f"{LABELS.get(locked[0], locked[0])} can't be turned off")
+    from .business_notify import CONSENT
+    from .adult import is_minor
+    if is_minor(u) and any(v and k in CONSENT for k, v in b.types.items()): raise HTTPException(403, "Business updates are for adult accounts")
     from .private_account import fresh_settings; fresh_settings(db, u)   # the settings row, locked and read again, before it is changed
     act = dict((u.settings or {}).get("activity") or {}); act.update({k: bool(v) for k, v in b.types.items()})
     u.settings = {**(u.settings or {}), "activity": act}; db.commit()
-    return notification_types(u)
+    return notification_types(u, db)
 
 @router.get("/me/push-prefs")
 def get_push_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
