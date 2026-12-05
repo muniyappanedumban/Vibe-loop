@@ -114,7 +114,8 @@ def most(by: Literal["saved", "discussed"] = "saved", days: int = Query(7, ge=1,
     from .cache import cache
     rows = cache.get_or_set(f"glow:most:{by}:{days}", KEEP, lambda: _most_rows(db, by, days))
     count = {i: c for i, c in rows}; items = _show(db, u, [i for i, _ in rows])
-    return {"by": by, "days": days, "items": [{**p, "people": count.get(p["id"])} for p in items]}
+    hid = lambda p: by == "discussed" and "commentCount" in (p.get("metricsHidden") or [])     # noqa: E731  the author hid how many comment
+    return {"by": by, "days": days, "items": [{**p, "people": None if hid(p) else count.get(p["id"])} for p in items]}
 
 @router.get("/glow/look")
 def look(emoji: str = Query(..., min_length=1, max_length=8), cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):

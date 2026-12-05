@@ -266,6 +266,7 @@
  "app.components.WorldWindow.nothing": "Nothing popular there in the last two days.",
  "app.components.WorldWindow.pick": "Pick a state to see what people there are watching.",
  "app.components.WorldWindow.title": "WORLD WINDOW · WHAT OTHER STATES ARE WATCHING",
+ "app.screens.GlowCreator.cleared": "Cleared",
  "app.screens.GlowLists.pick_a_state": "Pick a state to see its Drops.",
  "app.screens.PlaceBlinks.again": "Try again",
  "app.screens.PlaceBlinks.blink": "Blink",

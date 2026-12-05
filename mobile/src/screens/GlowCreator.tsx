@@ -64,7 +64,9 @@ export function ContactNote({ route }: any) {
   const on = useSwitch('contactNotes'); const uid: string = route?.params?.userId ?? ''; const name: string = route?.params?.name ?? '';
   const [d, setD] = useState({ nick: '', note: '', color: null as string | null }); const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (on && uid) call<any>('GET', `/me/contacts/${uid}/note`).then(setD).catch(() => {}); }, [on, uid]);
-  const save = () => call<any>('PUT', `/me/contacts/${uid}/note`, d).then(r => { setD(r); setMsg($t("app.screens.GlowCreator.saved", "Saved")); }).catch(e => setMsg(e?.message ?? 'Error'));
+  const empty = !d.nick.trim() && !d.note.trim() && !d.color;
+  const save = () => (empty ? call('DELETE', `/me/contacts/${uid}/note`).then(() => setD({ nick: '', note: '', color: null })) : call<any>('PUT', `/me/contacts/${uid}/note`, d).then(setD))
+    .then(() => setMsg(empty ? $t("app.screens.GlowCreator.cleared", "Cleared") : $t("app.screens.GlowCreator.saved", "Saved"))).catch(e => setMsg(e?.message ?? 'Error'));
   const COLORS = ['#5B4CF5', '#FF6B4A', '#0EA5A0', '#FFC23D', '#E5484D'];
   return <Screen><Header title={name || $t("app.screens.GlowCreator.contact", "Contact")} sub={$t("app.screens.GlowCreator.contact_sub", "Only you see this")} />
     {!on ? <Off /> : <Card>

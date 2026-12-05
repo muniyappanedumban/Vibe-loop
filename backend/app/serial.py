@@ -106,6 +106,7 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
         d["reactions"] = {k: 0 for k in d["reactions"] if not k.startswith("m")}; d["reactionsHidden"] = True
     if p.author_id != me.id and (hm := pre.get("hidem", {}).get(p.author_id)):     # L1676: the author hid these numbers from everybody else
         for k in hm: d[k] = None
+        if "commentCount" in hm: d["comments"] = []      # the inline preview would count them too
         d["metricsHidden"] = sorted(hm)
     # Who wrote it and the comments shown with it. /bootstrap's "creators" is only the first accounts with role "creator", so a post by
     # anyone else (or by a later account) had no name in the app and showed "Unknown".
@@ -130,9 +131,9 @@ def metrics_hidden(social) -> set[str]:
     if not isinstance(p, dict): return set()
     return {f for k, f in METRICS.items() if not (p.get(k) is None or p.get(k) is False)}
 
-def hide_metrics_on(db: Session, me: M.User) -> bool:
+def hide_metrics_on(db: Session, author: M.User | None) -> bool:
     from .realtime import feature
-    return feature(db, me, "hideMetrics") is True
+    return author is not None and feature(db, author, "hideMetrics") is True
 
 def author_json(u: M.User) -> dict:
     """The public label next to content: no bio, city, last seen, links or persona faces. Only the Glow photo: avatar_for() falls back
@@ -172,7 +173,7 @@ def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
         out["reacts"].setdefault(pid, {})[k] = n
     socials = list(db.execute(select(M.User.id, M.User.social).where(M.User.id.in_({p.author_id for p in posts}))))
     out["hide"] = {i for i, s in socials if counts_hidden(s)}
-    out["hidem"] = {i: m for i, s in socials if (m := metrics_hidden(s))} if me is not None and hide_metrics_on(db, me) else {}   # L1676 (features.hideMetrics OFF)
+    out["hidem"] = {i: m for i, s in socials if (m := metrics_hidden(s)) and hide_metrics_on(db, db.get(M.User, i))}   # L1676: the AUTHOR's choice under the author's switch (features.hideMetrics OFF), whoever looks
     vis = (M.Comment.post_id.in_(ids), M.Comment.held == False)  # noqa: E712
     if me is not None: vis = (*vis, comments_visible(ids, me))  # inline comments and the count agree with the comments screen
     rn = func.row_number().over(partition_by=M.Comment.post_id, order_by=(M.Comment.at, M.Comment.id)).label("rn")

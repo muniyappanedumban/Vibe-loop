@@ -157,14 +157,15 @@ def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
             "coldStart": n_views < int(cfg["coldStartViews"]),
             "friendsDial": float(dial.get("friends", 0.5)), "hypeDial": float(dial.get("hype", 0.5))}
 
-def engagement_counts(db: Session, ids: list[str]) -> dict[str, dict]:
+def engagement_counts(db: Session, ids: list[str], cfg: dict | None = None) -> dict[str, dict]:
+    """cfg: the config being ranked with (a simulation passes its own); None = the stored one."""
     ids = ids or [""]
     r = dict(db.execute(select(M.PostReaction.post_id, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.post_id)).all())
     c = dict(db.execute(select(M.Comment.post_id, func.count()).where(M.Comment.post_id.in_(ids), M.Comment.held == False).group_by(M.Comment.post_id)).all())  # noqa: E712
     s = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "save", M.Edge.target.in_(ids)).group_by(M.Edge.target)).all())
     rep = dict(db.execute(select(M.Report.target, func.count()).where(M.Report.target.in_(ids), M.Report.status == "open").group_by(M.Report.target)).all())
     sat = {}
-    if float(get_config(db)["weights"].get("satisfaction", 0) or 0) > 0:      # L1542: read only when staff gave it a weight
+    if float((cfg or get_config(db))["weights"].get("satisfaction", 0) or 0) > 0:      # L1542: read only when staff gave it a weight
         from .glow_creator import satisfaction; sat = satisfaction(db, [i for i in ids if i])
     return {i: {"reactions": r.get(i, 0), "comments": c.get(i, 0), "saves": s.get(i, 0), "reports": rep.get(i, 0), **({"satisfaction": sat[i]} if i in sat else {})} for i in ids}
 

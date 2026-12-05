@@ -62,3 +62,8 @@ def test_spoken_search(on, client, riya):
     r = client.get("/glow/spoken?q=from the hills", headers=riya).json(); assert pid in [p["id"] for p in r["items"]] and r["searched"] == "newest 500 captioned Drops"
     with SessionLocal() as db: db.get(M.Post, pid).audience = "quiet"; db.commit()
     assert pid not in [p["id"] for p in client.get("/glow/spoken?q=from the hills", headers=riya).json()["items"]]
+
+def test_a_note_can_be_cleared(on, client, riya):
+    client.put("/me/contacts/u4/note", headers=riya, json={"nick": "Chef"})
+    assert client.delete("/me/contacts/u4/note", headers=riya).json() == {"ok": True}
+    assert client.get("/me/contacts/u4/note", headers=riya).json()["nick"] == ""

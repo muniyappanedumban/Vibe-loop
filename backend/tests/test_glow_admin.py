@@ -36,3 +36,14 @@ def test_experiments(on, client, admin, riya):
     assert client.get("/me/experiments", headers=riya).json() == {}
     assert client.delete("/admin/experiments/feed-card", headers=admin).status_code == 200
     assert G.variant("k", "u", ["a"], 0) is None and sum(G.variant("k", f"u{i}", ["a", "b"], 50) is not None for i in range(1000)) in range(400, 600)
+
+def test_satisfaction_is_read_with_the_weights_being_ranked(on, client):
+    from app.db import SessionLocal
+    from app import glow_creator as GC
+    calls = []
+    with SessionLocal() as db:
+        real = GC.satisfaction; GC.satisfaction = lambda db, ids: calls.append(1) or {}
+        try:
+            RK.engagement_counts(db, ["p1"]); assert calls == []                       # stored weight 0: not read
+            RK.engagement_counts(db, ["p1"], {"weights": {"satisfaction": 1.0}}); assert calls == [1]   # a simulated weight is used
+        finally: GC.satisfaction = real

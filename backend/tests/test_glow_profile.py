@@ -58,3 +58,17 @@ def test_hidden_numbers_only_for_others(on, client, riya):
     m = next(p for p in mine if p["id"] == pid); t = next(p for p in theirs if p["id"] == pid)
     assert m["views"] is not None and t["views"] is None and t["metricsHidden"] == ["views"] and t["shares"] is not None
     client.put("/social-prefs", headers=riya, json={"privacy": {"hideViews": False}})
+
+def test_hidden_numbers_follow_the_author_everywhere(on, client, riya, monkeypatch):
+    from tests.conftest import login
+    from app import realtime
+    pid = post(client, riya, text="counts").json()["id"]; u4 = login(client, "u4@demo.vibeloop.app")
+    client.post(f"/posts/{pid}/comments", headers=u4, json={"text": "nice one"})
+    client.put("/social-prefs", headers=riya, json={"privacy": {"hideViews": True, "hideCommentCount": True}})
+    real = realtime.feature      # the switch is on for the author only: what a viewer has on doesn't matter
+    monkeypatch.setattr(realtime, "feature", lambda db, u, flag, side=None: (u is not None and u.id == "usr_riya") if flag == "hideMetrics" else real(db, u, flag, side))
+    t = client.get(f"/posts/{pid}", headers=u4).json()
+    assert t["views"] is None and t["commentCount"] is None and t["comments"] == [] and t["metricsHidden"] == ["commentCount", "views"]
+    m = client.get(f"/posts/{pid}", headers=riya).json(); assert m["views"] is not None and m["commentCount"] == 1
+    s = next(p for p in client.get("/me/preview", headers=riya).json()["items"] if p["id"] == pid); assert s["views"] is None and s["comments"] == []
+    client.put("/social-prefs", headers=riya, json={"privacy": {"hideViews": False, "hideCommentCount": False}})
