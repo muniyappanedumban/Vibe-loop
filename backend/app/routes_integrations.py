@@ -30,13 +30,21 @@ SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId"
         "ai": (["provider", "model", "enabled"], ["apiKey"], ["apiKey"]),
         "livekit": (["url", "apiKey"], ["apiSecret"], ["url", "apiKey", "apiSecret"]),  # #97 Glow Live media server (self-hosted SFU)
         "googleSignIn": (["clientIds", "enabled"], [], ["clientIds"])}  # #357 Sign in with Google: OAuth client id(s), comma-separated (public, not secret)  # content-safety scanner webhook (see routes_trust.scan_media)  # Expo push works without a token; the access token is optional
+# Owner 5 Dec: the AI features and the assistant use Claude Haiku 5.5 (the lower-cost model). Typed names like "haiku 5.5" become the API id.
+AI_DEFAULT_MODEL = "claude-haiku-5-5"
+def ai_model_id(v: str) -> str:
+    t = " ".join((v or "").lower().replace("_", " ").replace("-", " ").split())
+    aliases = {"haiku 5.5": "claude-haiku-5-5", "haiku": "claude-haiku-5-5", "claude haiku 5.5": "claude-haiku-5-5",
+               "sonnet 5.5": "claude-sonnet-5-5", "sonnet": "claude-sonnet-5-5", "opus 5.5": "claude-opus-5-5", "opus": "claude-opus-5-5"}
+    return aliases.get(t, (v or "").strip()) or AI_DEFAULT_MODEL
+
 DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "test", "appId": ""},
             "msg91": {"mode": "test", "emailTemplateId": "", "emailSender": "", "emailFromName": "VibeLoop", "smsTemplateId": "", "dltTemplateId": "", "templateId": "", "sender": "", "enabled": False}, "maps": {"mode": "test", "provider": "google"},
             "turn": {"urls": "", "username": ""}, "expo": {}, "scanner": {"url": "", "enabled": False},
             "razorpayx": {"mode": "test", "keyId": "", "accountNumber": ""}, "cashfreePayouts": {"mode": "test", "clientId": ""},
             "payu": {"mode": "test", "merchantKey": ""}, "jioTrueConnect": {"mode": "test", "entityId": "", "senderId": "", "templateId": "", "apiUrl": "", "enabled": False},
             "smtp": {"host": "", "port": "587", "username": "", "fromEmail": "", "fromName": "VibeLoop", "tls": True, "enabled": False},
-            "ai": {"provider": "anthropic", "model": "", "enabled": False}, "livekit": {"url": "", "apiKey": ""}, "googleSignIn": {"clientIds": "", "enabled": False}}
+            "ai": {"provider": "anthropic", "model": AI_DEFAULT_MODEL, "enabled": False}, "livekit": {"url": "", "apiKey": ""}, "googleSignIn": {"clientIds": "", "enabled": False}}
 
 # R154: one key per kind of travel partner. Stored and switched here; nothing calls them until the owner signs with a partner and that part ships.
 PARTNERS = {"stays": "Hotels and stays", "trains": "Trains", "buses": "Buses", "flights": "Flights", "cabs": "Cabs", "foodOrders": "Food", "weather": "Weather"}
@@ -88,6 +96,7 @@ def put_integrations(body: dict = Body(...), a: M.User = Depends(STAFF), db: Ses
                 if k in ("enabled", "tls"): v = bool(v)
                 elif k == "port": v = str(v)
                 elif not isinstance(v, str) or len(v) > 200: raise HTTPException(400, f"{name}.{k} must be text (≤200 chars)")
+                if name == "ai" and k == "model": v = ai_model_id(v) if (raw.get("provider") or vals.get("provider") or "anthropic") == "anthropic" else v
                 raw[k] = v.strip() if isinstance(v, str) else v
             elif k in secret:
                 if v is None: raw.pop(k, None); changed.append(f"{name}.{k}:cleared"); continue
@@ -160,6 +169,10 @@ def test_ai(cfg: dict) -> dict:
         elif prov == "gemini": r = httpx.get("https://generativelanguage.googleapis.com/v1beta/models", params={"key": key}, timeout=TIMEOUT)
         else: return {"ok": False, "message": "Provider must be anthropic, openai or gemini"}
     except httpx.HTTPError as e: return {"ok": False, "message": f"{prov} unreachable ({type(e).__name__})"}
+    if r.status_code == 200 and prov == "anthropic" and cfg.get("model"):
+        try: ids = {m.get("id") for m in (r.json().get("data") or [])}
+        except ValueError: ids = set()
+        if ids and cfg["model"] not in ids: return {"ok": False, "message": f"anthropic accepted the key, but there is no model named {cfg['model']}. Use {AI_DEFAULT_MODEL}"}
     if r.status_code == 200: return {"ok": True, "message": f"{prov} accepted the key" + (f" (model {cfg['model']})" if cfg.get("model") else "")}
     return {"ok": False, "message": f"{prov} rejected the key — {err_text(r)}"}
 
