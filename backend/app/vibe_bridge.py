@@ -43,15 +43,18 @@ def _collab(db: Session, u: M.User):
     from .realtime import feature
     if not feature(db, u, "collabRequests"): return None
     from .routes_collab import my_requests
-    rows = my_requests(u=u, db=db)
-    return {"waiting": len(rows), "items": rows[:SHOW]}
+    rows = _part(lambda: my_requests(u=u, db=db))
+    return None if rows is None else {"waiting": len(rows), "items": rows[:SHOW]}
 
 
 def _leads(db: Session, u: M.User):
-    from .routes_advertisers import my_adv
+    """Only for someone the Leads page itself would let in: Ads Manager on, and a business role with leads.read (biz_access.GRANTS)."""
+    from .realtime import feature
+    from .biz_access import GRANTS, role_in
     from .routes_ad_creatives import AdLead
-    a = _part(lambda: my_adv(db, u))
-    if a is None: return None
+    if feature(db, u, "adsManager") is not True: return None
+    a, role = role_in(db, u)
+    if a is None or (role != "owner" and "leads.read" not in GRANTS.get(role, set())): return None
     return {"newThisWeek": db.scalar(select(func.count()).select_from(AdLead).where(AdLead.advertiser_id == a.id, AdLead.at > M.now_ms() - WEEK)) or 0}
 
 

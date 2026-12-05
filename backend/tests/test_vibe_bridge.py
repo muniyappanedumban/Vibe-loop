@@ -50,3 +50,8 @@ def test_leads_counts_only_this_week(client, admin, riya):
         db.add_all([AdLead(creative_id="c1", campaign_id="k1", advertiser_id=a.id, user_id="u1", data="x"),
                     AdLead(creative_id="c1", campaign_id="k1", advertiser_id=a.id, user_id="u2", data="x", at=M.now_ms() - 8 * 86_400_000)]); db.commit()
     assert client.get("/bridge", headers=riya).json()["leads"] == {"newThisWeek": 1}
+
+def test_leads_follow_the_leads_page(client, admin, riya):
+    verified_employer(client, admin, riya)
+    cfg(client, admin, {"features": {"vibeBridge": True, "adsManager": False}})
+    assert client.get("/bridge", headers=riya).json()["leads"] is None      # Ads Manager off: the Leads page refuses, so does this
