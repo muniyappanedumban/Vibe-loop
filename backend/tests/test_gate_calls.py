@@ -123,10 +123,13 @@ def test_a_non_owner_loosening_ad_review_waits_for_a_second_person(client, admin
     with SessionLocal() as db:
         u = db.get(M.User, "u5"); u.role = "config_manager"; db.commit(); email = u.email
     cfg = login(client, email)
+    ids = []
     for looser in (200_000, None):
         r = client.put("/admin/ad-review/settings", json={"secondApprovalAbove": looser}, headers=cfg)
         assert r.status_code == 202, r.text
         with SessionLocal() as db: assert AR.limit(db) == 100          # unchanged until a second person approves
-    rid = r.json()["request"]["id"]
+        ids.append(r.json()["request"]["id"])
+    rid = ids[-1]
     assert client.post(f"/admin/approvals/requests/{rid}/approve", json={"note": "second look"}, headers=admin).status_code == 200
     with SessionLocal() as db: assert AR.limit(db) is None
+    assert client.post(f"/admin/approvals/requests/{ids[0]}/approve", json={"note": "stale"}, headers=admin).status_code == 409   # its "from" (100) is no longer the stored limit
