@@ -34,7 +34,6 @@ const P: Record<string, string> = {
   check: 'M5 12l5 5 9-10',
   star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z',
   sparkboost: 'M13 2L4 14h7l-1 8 9-12h-7z',
-  mktplans: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h5',
   assessq: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9',
   adsdesk: 'M3 11v2a2 2 0 0 0 2 2h1l5 4V5L6 9H5a2 2 0 0 0-2 2zM16 8a5 5 0 0 1 0 8M19 5a9 9 0 0 1 0 14',
   approvals: 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9',
