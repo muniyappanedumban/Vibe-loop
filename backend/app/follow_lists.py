@@ -44,3 +44,10 @@ def followers(uid: str, cursor: int = Query(0, ge=0), q: str = Query("", max_len
 @router.get("/users/{uid}/following")
 def following(uid: str, cursor: int = Query(0, ge=0), q: str = Query("", max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return _list(uid, "following", cursor, q, u, db)
+
+
+@router.get("/me/followers-count")
+def my_followers_count(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R72 (LiveRoom liveNewFollowers): one number, so a live host's phone needn't load their Drops to read it."""
+    from sqlalchemy import func
+    return {"followers": db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == u.id)) or 0}

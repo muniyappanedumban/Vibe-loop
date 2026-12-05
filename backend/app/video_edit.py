@@ -15,7 +15,7 @@ Captions out (sec 7): GET /posts/{pid}/captions.srt and .vtt, author only, featu
 second line (e.g. Tanglish under Tamil): both lines go into the file, so a bilingual track is one export."""
 import json
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -125,6 +125,23 @@ def put_timeline(pid: str, b: DocIn, u: M.User = Depends(current_user), db: Sess
     tracks = [t.model_dump() for t in b.tracks]
     if len(json.dumps(tracks)) > MAX_DOC: raise HTTPException(413, "This edit is too big to keep — split it into shorter pieces")
     return _save(db, p, u, tracks, "edit")
+
+
+@router.put("/posts/{pid}/timeline/duck")
+def put_duck(pid: str, level: Literal["light", "normal", "strong"] = Body(..., embed=True), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R72 (features.duckCurve, OFF): how far the music goes down under the voice when this video is rendered. KV ns "duckcurve" (erased with the Drop's author)."""
+    _need(db, u, "videoTimeline"); _need(db, u, "duckCurve")
+    p = db.get(M.Post, pid[:40])
+    if not p or p.author_id != u.id or p.hidden or p.media_kind != "video": raise HTTPException(404, "Post not found")
+    db.merge(M.KV(ns="duckcurve", key=p.id, value={"level": level})); db.commit(); return {"level": level}
+
+
+@router.get("/posts/{pid}/timeline/duck")
+def get_duck(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "videoTimeline"); _need(db, u, "duckCurve")
+    p = db.get(M.Post, pid[:40])
+    if not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
+    r = db.get(M.KV, ("duckcurve", p.id)); return {"level": (r.value or {}).get("level") if r else "normal"}
 
 
 @router.get("/posts/{pid}/timeline/history")

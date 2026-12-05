@@ -756,7 +756,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
 def delete_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = db.get(M.Post, pid)
     if not p or p.author_id != u.id: raise HTTPException(404, "Not found")
-    from .routes_archive import taken_away; taken_away(db, p); from .loop_battles import forget_post; forget_post(db, p.id); db.commit(); return {"ok": True}
+    from .routes_archive import taken_away; taken_away(db, p); from .loop_battles import forget_post; forget_post(db, p.id); from .photo_tags import drop_post; drop_post(db, p.id); db.commit(); return {"ok": True}
 from .user_app import REACTIONS as STD_REACTIONS
 VMOJI_RE = re.compile(r"^m([1-9]\d{0,2}|1000)$")  # any VibeMoji m1..m1000
 @app.post("/posts/{pid}/react")
@@ -1241,6 +1241,9 @@ from . import colour_search; app.include_router(colour_search.router)
 from . import routes_installs; app.include_router(routes_installs.router)
 from . import ad_numbers  # noqa: F401  registers its switch
 from . import r72_parts  # noqa: F401  R72 slice 3 screen parts, each OFF
+from . import photo_tags; app.include_router(photo_tags.router)
+from . import product_variants; app.include_router(product_variants.router)  # R72 product colours (features.productVariants, OFF)
+from . import reposts; app.include_router(reposts.router)  # R72 reposts only when the author allows (features.reposts, OFF)  #  # R72 tag people on a photo, approve before showing (features.photoTags, OFF)
 from . import wm_copy  # noqa: F401  registers its switch
 from . import group_notices  # noqa: F401  registers its switch
 from . import blink_limits; app.include_router(blink_limits.router)

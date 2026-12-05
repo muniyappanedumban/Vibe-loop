@@ -4,7 +4,9 @@
 // blogReadProgress: a thin line at the top of a post or news page showing how far you have read.
 import { t as $t, useSwitch } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Pressable, Animated, StyleSheet, Text } from 'react-native';
+import { View, Pressable, Animated, StyleSheet, Text, Image, TextInput } from 'react-native';
+import { call } from '../lib/api';
+import { mediaUri } from '../screens/Studio';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MoModal } from '../lib/motion';
 import { Mo } from '../lib/motionKit';
@@ -49,8 +51,43 @@ export function useReadProgress(on: boolean) {
 }
 
 const s = StyleSheet.create({
+  input: { flex: 1, borderWidth: 1, borderColor: C.line, borderRadius: 10, paddingHorizontal: 10, height: 38, color: C.ink },
+  add: { backgroundColor: C.violet, borderRadius: 10, paddingHorizontal: 14, height: 38, alignItems: 'center', justifyContent: 'center' },
+  ring: { width: 34, height: 34, borderRadius: 17, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  swatch: { width: 26, height: 26, borderRadius: 13, borderWidth: 1, borderColor: 'rgba(0,0,0,0.15)' },
   heart: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', marginTop: 10 },
   close: { position: 'absolute', top: 50, right: 16, width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center' },
   track: { position: 'absolute', top: 0, left: 0, right: 0, height: 3, backgroundColor: 'transparent' },
   fill: { height: 3, backgroundColor: C.violet },
 });
+
+/** productVariants: the product's colour versions as swatches; picking one shows its picture when the seller added one. Looks only:
+ *  the price, the file and the order are the product's own (see backend product_variants.py). */
+export function ProductSwatches({ id, mine, onPick }: { id: string; mine?: boolean; /** the chosen colour, sent with the order (the server sets its price) */ onPick?: (v: { id: string; name: string; price?: number | null; stock?: number | null } | null) => void }) {
+  const [name, setName] = useState(''); const [hex, setHex] = useState('#'); const [err, setErr] = useState<string | null>(null);
+  const on = useSwitch('productVariants'); const [vs, setVs] = useState<{ id: string; name: string; hex: string; previewUrl?: string | null; price?: number | null; stock?: number | null }[]>([]); const [pick, setPick] = useState<string | null>(null);
+  useEffect(() => { setVs([]); setPick(null); onPick?.(null); if (on && id) call<any>('GET', `/store/products/${id}/variants`).then(r => setVs(r.variants ?? [])).catch(() => setVs([])); }, [on, id]);
+  if (!on || (!vs.length && !mine)) return null;
+  const cur = vs.find(v => v.id === pick);
+  const save = (next: typeof vs) => call<any>('PUT', `/store/products/${id}/variants`, { variants: next.map(v => ({ id: v.id, name: v.name, hex: v.hex, previewUrl: v.previewUrl ?? null })) }).then(r => { setVs(r.variants); setErr(null); }).catch((e: any) => setErr(e?.message ?? 'Not saved'));
+  const editor = mine ? <View style={{ marginTop: 8, gap: 6 }}>
+    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}>
+      <TextInput value={name} onChangeText={setName} placeholder={$t("app.components.HubParts.colour_name", "Colour name")} maxLength={30} style={s.input} />
+      <TextInput value={hex} onChangeText={setHex} placeholder="#RRGGBB" maxLength={7} autoCapitalize="characters" style={[s.input, { width: 90, flex: 0 }]} />
+      <Pressable onPress={() => { if (!name.trim() || !/^#[0-9a-fA-F]{6}$/.test(hex)) return setErr($t("app.components.HubParts.colour_bad", "Give a name and a colour like #FFC23D")); save([...vs, { id: '', name: name.trim(), hex }].map(v => (v.id ? v : { ...v, id: undefined as any }))); setName(''); setHex('#'); }} accessibilityRole="button" style={s.add}><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.components.HubParts.add_colour", "Add")}</Text></Pressable>
+    </View>
+    {cur ? <Pressable onPress={() => { save(vs.filter(v => v.id !== cur.id)); setPick(null); }} accessibilityRole="button"><Text style={{ color: C.danger, fontWeight: '700', fontSize: 12 }}>{$t("app.components.HubParts.remove_colour", "Remove {name}").replace('{name}', cur.name)}</Text></Pressable> : null}
+    {err ? <Text accessibilityRole="alert" style={{ color: C.danger, fontSize: 12 }}>{err}</Text> : null}
+  </View> : null;
+  return <View style={{ marginTop: 10 }}>
+    <Text style={{ fontSize: 12, fontWeight: '700', color: C.inkSoft }}>{cur ? `${cur.name}${cur.stock === 0 ? ' · ' + $t("app.components.HubParts.sold_out", "sold out") : ''}` : $t("app.components.HubParts.colours", "Colours")}</Text>
+    <View style={{ flexDirection: 'row', gap: 10, marginTop: 6, flexWrap: 'wrap' }}>
+      {vs.map(v => <Pressable key={v.id} onPress={() => { setPick(v.id); onPick?.(v); }} accessibilityRole="radio" accessibilityState={{ selected: pick === v.id }} accessibilityLabel={v.name} hitSlop={4}>
+        {pick === v.id ? <Mo motionKey="glow.r72_kiosk_shop_paid_files_variant_swatch_ring" now trigger={pick} key={pick}><View style={[s.ring, { borderColor: C.ink }]}><View style={[s.swatch, { backgroundColor: v.hex }]} /></View></Mo>
+          : <View style={[s.ring, { borderColor: 'transparent' }]}><View style={[s.swatch, { backgroundColor: v.hex }]} /></View>}
+      </Pressable>)}
+    </View>
+    {editor}
+    {cur?.previewUrl ? <Image source={{ uri: mediaUri(cur.previewUrl)! }} style={{ width: '100%', height: 180, borderRadius: 14, marginTop: 8 }} accessibilityLabel={cur.name} /> : null}
+  </View>;
+}

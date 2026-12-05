@@ -1,3 +1,4 @@
+import { DuckPicker } from '../components/PostR72';
 // R49 multi-layer timeline (owner pictures): 10 tracks on one time axis; tap an element to move, resize, hide, lock, duplicate,
 // delete or restore it; undo/redo; typed commands (rules, no AI); SRT/VTT export. OFF unless features.videoTimeline is exactly true.
 // Hush: private — only your own media, nothing is published from here. Rendering uses the existing server worker (not here).
@@ -52,6 +53,7 @@ export function VideoTimeline({ route }: any) {
       </View>
       {e.track === 'captions' ? <Field value={String(e.data?.text ?? '')} onChangeText={v => setH({ ...h, now: { ...h.now, els: h.now.els.map(x => (x.id === e.id && !x.locked ? { ...x, data: { ...x.data, text: v }, label: v || x.label } : x)) } })} placeholder={$t("app.screens.VideoTimeline.caption_text_any_language", "Caption text (any language)")} maxLength={120} /> : null}
     </View> : null}
+    {id ? <DuckPicker postId={id} /> : null}
     <Field value={cmd} onChangeText={setCmd} placeholder={$t("app.screens.VideoTimeline.type_an_edit_bigger_captions_make_a_30_s", "Type an edit: bigger captions · make a 30 second version · remove music · add title: …")} maxLength={120} />
     <Btn title={$t("app.screens.VideoTimeline.apply", "Apply")} disabled={!cmd.trim()} onPress={() => { const c = parse(cmd); if (id && c.kind === 'pauses') { setAsk({ kind: 'silence', n: Date.now() }); setSaid(''); setCmd(''); return; } const r = apply(h, c); setH(r.h); setSaid(r.said); setCmd(''); }} />
     {said ? <Text style={[T.small, { marginTop: 6 }]}>{said}</Text> : null}
