@@ -114,3 +114,13 @@ def test_a_rule_never_makes_anyone_public(client, riya):
         R.save_rules(db, {"shield.private": {"userOverride": False}}, "test", "row default"); db.commit(); db.info.pop("vc_rules", None); db.info.pop("vc_eff", None)
         assert is_private(db.get(M.User, "usr_riya")) is True
         R.save_rules(db, {}, "test", "back"); db.commit()
+
+
+def test_turning_private_on_is_never_refused():
+    from app import settings_registry as R
+    class U: settings = {}; social = {}; profile = {"social_private": False}; handle = "x"
+    class D: info = {"vc_rules": {"shield.private": {"userOverride": False}}}
+    R.check_write(D(), U(), {"profile.social_private": True})      # allowed
+    import pytest
+    from fastapi import HTTPException
+    with pytest.raises(HTTPException): R.check_write(D(), type("V", (), {"settings": {}, "social": {}, "profile": {"social_private": True}, "handle": "y"})(), {"profile.social_private": False})
