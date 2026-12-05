@@ -164,6 +164,8 @@ def inv_json(i: AdInvoice, db: Session, full: bool = False) -> dict:
         d["buyer"] = {"name": (adv.legal_name or adv.business_name) if adv else "", "address": adv.address if adv else "", "gstin": i.buyer_gstin}
         d["sac"] = "998365"  # SAC: sale of internet advertising space
         d["lines"] = [{"description": f"Online advertising services, {i.month}", "taxable": i.taxable, "rateBps": int(s["rateBps"]) if i.tax_invoice else 0}]
+    pu = db.get(M.KV, (PROMO_NS, f"adPromoUsed:{i.advertiser_id}:{i.month}"))
+    if pu and (pu.value or {}).get("used"): d["promoDiscount"] = int(pu.value["used"])      # spend paid by promo credit: not billed, no GST (L1485)
     return d
 
 @router.get("/business/invoices")
@@ -220,6 +222,26 @@ def _span(db: Session, month: str) -> tuple[int, int]:
     if last and month <= last: return start + IST_MS, end + IST_MS
     return (start + IST_MS if last and month_range(last)[1] == start else start), end
 
+PROMO_NS = "money"
+
+
+def promo_used(db: Session, adv_id: str, month: str, start: int, end: int, net: int) -> int:
+    """How much of this month's net spend promo ad credit paid for. Promo is used first: unused promo at the start of the month plus promo
+    granted in it, up to the spend. The remainder carries over (KV money/adPromoLeft:<adv>); the month's figure is kept once
+    (money/adPromoUsed:<adv>:<month>), so a rerun takes nothing twice. A credit-note month uses none.
+    Months must be run in order (the monthly run does): a month never run adds its granted promo to nothing (tab vibeloop3 nit)."""
+    from .kvutil import kv_lock
+    done = db.get(M.KV, (PROMO_NS, f"adPromoUsed:{adv_id}:{month}"))
+    if done: return int((done.value or {}).get("used", 0))
+    granted = int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(A.AdWalletEntry.advertiser_id == adv_id, A.AdWalletEntry.kind == "promo",
+                                                                                     A.AdWalletEntry.at >= start, A.AdWalletEntry.at < end)) or 0)
+    left = kv_lock(db, PROMO_NS, f"adPromoLeft:{adv_id}", {"n": 0}); have = int((left.value or {}).get("n", 0)) + granted
+    if not have: return 0
+    used = min(have, max(0, net))
+    left.value = {"n": have - used}; db.add(M.KV(ns=PROMO_NS, key=f"adPromoUsed:{adv_id}:{month}", value={"used": used, "granted": granted})); db.flush()
+    return used
+
+
 def issue(db: Session, adv: A.Advertiser, month: str, by: str) -> AdInvoice | None:
     """One invoice (or credit note) per advertiser per month from net spend (spend − refunds booked that month)."""
     from .routes_advertisers import month_range
@@ -230,6 +252,7 @@ def issue(db: Session, adv: A.Advertiser, month: str, by: str) -> AdInvoice | No
     ).group_by(A.AdWalletEntry.kind)).all()
     k = {r[0]: int(r[1]) for r in rows}
     net = -k.get("spend", 0) - k.get("refund", 0)
+    net -= promo_used(db, adv.id, month, start, end, net)      # L1485 (tab vibeloop3): promo credit is a discount; GST only on what was paid
     if net == 0: return None
     s = gst.settings(db); bp = profile(db, adv.id)
     buyer_gstin = bp.gstin or (adv.tax_id.strip().upper() if gst.valid_gstin(adv.tax_id.strip().upper()) else "")
