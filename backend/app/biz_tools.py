@@ -111,7 +111,9 @@ def stats(days: int = Query(7), u: M.User = Depends(current_user), db: Session =
     _need(db, u, "bizStats")
     if days not in (7, 30): raise HTTPException(422, "days is 7 or 30")
     since = M.now_ms() - days * DAY; C, X = M.Conv, M.ChatMsg
-    mine = select(C.id).where(C.group.is_(False), C.pair_key.is_not(None), C.pair_key.contains(u.id)).scalar_subquery()
+    from sqlalchemy import cast
+    from sqlalchemy.dialects.postgresql import JSONB
+    mine = select(C.id).where(C.group.is_(False), cast(C.members, JSONB).contains([u.id])).scalar_subquery()      # 1:1 chats of this business, also older ones that have no pair key
     live = (X.conv_id.in_(mine), X.at >= since, X.deleted.is_(False), X.send_at.is_(None))
     got = dict(db.execute(select(X.conv_id, func.count()).where(*live, X.sender != u.id).group_by(X.conv_id)).all())
     sent = dict(db.execute(select(X.conv_id, func.count()).where(*live, X.sender == u.id).group_by(X.conv_id)).all())

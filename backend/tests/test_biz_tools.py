@@ -30,11 +30,11 @@ def test_off_by_default_and_business_only(client, admin, riya):
 
 def test_greeting_and_away_once(client, admin, riya, monkeypatch):
     ads_on(client, admin); business(client, admin, riya); parts(monkeypatch)
-    u1 = login(client, "u1@demo.vibeloop.app")
+    u1 = login(client, "u5@demo.vibeloop.app")      # no earlier chat with riya in the seed: a first message
     r = client.put("/me/biz-tools", headers=riya, json={"greeting": {"on": True, "text": "Namaste! We reply within the hour."},
                                                         "away": {"on": True, "text": "We're closed now, back at 9.", "days": [], "from": "09:00", "to": "19:00"}})
     assert r.status_code == 200, r.text; assert r.json()["greeting"]["on"]
-    cid = chat("u1", "usr_riya")
+    cid = chat("u5", "usr_riya")
     for t in ("hi", "price?", "hello"): assert client.post(f"/conv/{cid}/messages", headers=u1, json={"text": t}).status_code == 200
     assert autos(cid) == ["greeting", "away"]                  # the first message: a greeting; closed every day: one away reply a day
     client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "Sure, ₹499"}); assert autos(cid) == ["greeting", "away"]      # the business itself never gets one
