@@ -1477,3 +1477,4 @@ from . import glow_creator; app.include_router(glow_creator.router)  # Glow gaps
 from . import glow_admin; app.include_router(glow_admin.router)  # Glow gaps batch 4: ranking simulator, usage per creator, product experiments (tab vibeloop7, all OFF)
 from . import glow_business; app.include_router(glow_business.router)  # R169 5.2 Glow Business settings (features.glowBusiness OFF; vibeloop3)
 from . import audit_chain; app.include_router(audit_chain.router)  # R169 6.5 tamper-evident audit (features.auditChain, OFF; vibeloop5 bg)
+from . import ad_why; app.include_router(ad_why.router)  # R170 why an ad did not show: the first failing condition, staff only (vibeloop5 bg)

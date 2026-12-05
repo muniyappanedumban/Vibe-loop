@@ -59,13 +59,27 @@ export function ConnectRoutes({ o, reload }: { o: Conn; reload: () => void }) {
 
 /* ---- Ads desk ---- */
 type Auction = { candidates: { campaignId: string; name: string; ecpm: number; rank: number; freqCapped: boolean; pacedOut: boolean; cantPay?: boolean; belowFloor: boolean; belowMinimum: boolean }[]; winner: { campaignId: string } | null };
-export const WhichAd = () => <With perm="moderation.read"><AdCard /></With>;
+export const WhichAd = () => <With perm="moderation.read"><AdCard /><WhyCard /></With>;
 function AdCard() {
   const { Card } = KIT; const { busy, run, said } = useRun(); const [id, setId] = useState(''); const [r, setR] = useState<Auction | null>(null);
   const not = (c: Auction['candidates'][number]) => [c.freqCapped && 'seen often enough', c.pacedOut && 'today’s budget is spread out', c.cantPay && 'can’t pay for a result', c.belowFloor && 'below the lowest price', c.belowMinimum && 'bid too low'].filter(Boolean).join(', ');
   return <Card title="Which ad would this person see?"><p className="note">Nothing is shown or charged.</p>{said}<div className="row"><input aria-label="Person’s number" placeholder="Person’s number" maxLength={40} value={id} onChange={e => { setId(e.target.value); setR(null); }} />
     <button className="btn sm" disabled={busy || !id.trim()} onClick={() => run(async () => { setR(await api<Auction>(`/admin/ads/auction/preview?userId=${encodeURIComponent(id.trim())}`)); })}>Look</button></div>
     {r ? r.candidates.length ? r.candidates.map(c => <div key={c.campaignId} className="frow"><span className="grow"><b>{c.name}</b><span className="small muted" style={{ display: 'block' }}>{rupees(c.ecpm)} for 1,000 views{not(c) ? ` · ${not(c)}` : ''}</span></span>{r.winner?.campaignId === c.campaignId ? <b>Shown</b> : null}</div>) : <p className="empty">No ad is running for this person.</p> : null}</Card>;
+}
+
+type Why = { shows: boolean; stoppedAt: { step: string; why: string } | null; steps: { step: string; ok: boolean; why: string | null }[]; note: string };
+/** R170: why one ad didn't show to one person: the first condition that stops it, in the order delivery asks them. Nothing is charged. */
+function WhyCard() {
+  const { Card } = KIT; const { busy, run, said } = useRun(); const [cid, setCid] = useState(''); const [uid, setUid] = useState(''); const [r, setR] = useState<Why | null>(null);
+  return <Card title="Why didn’t this ad show?"><p className="note">The first condition that stops it, in the order delivery checks them. Nothing is shown or charged.</p>{said}
+    <div className="row"><input aria-label="Campaign number" placeholder="Campaign number" maxLength={40} value={cid} onChange={e => { setCid(e.target.value); setR(null); }} />
+      <input aria-label="Person’s number" placeholder="Person’s number" maxLength={40} value={uid} onChange={e => { setUid(e.target.value); setR(null); }} />
+      <button className="btn sm" disabled={busy || !cid.trim() || !uid.trim()} onClick={() => run(async () => { setR(await api<Why>(`/admin/ads/why?campaignId=${encodeURIComponent(cid.trim())}&userId=${encodeURIComponent(uid.trim())}`)); })}>Explain</button></div>
+    {r ? <><p><b>{r.shows ? 'Nothing stops it.' : `Stopped at: ${r.stoppedAt?.why}`}</b></p>
+      <ol className="small">{r.steps.map(x => <li key={x.step} className={x.ok ? 'muted' : ''}>{x.ok ? 'passes' : 'stops'}: {x.step}{x.why ? ` · ${x.why}` : ''}</li>)}</ol>
+      <p className="small muted">{r.note}</p></> : null}
+  </Card>;
 }
 
 /* ---- Smart Filters page ---- */
