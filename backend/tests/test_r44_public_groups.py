@@ -70,6 +70,7 @@ ALLOW = {
     "routes_chat.py:open_dm": "a 1:1 chat, not a group",
     "routes_chat.py:vault_media": "the person's own vault chat, only themselves in it",
     "hush_business.py:put_mine": "a Conv(members=[me]) only to run check_message on the card's words; never stored",
+    "town_library.py:add": "a Conv(members=[me]) only to run check_message on the link's words; never stored",
     "one_tap_room.py:one_tap": "a new group with only its creator in it; people come in later through routes_qr, which asks banned()",
     "routes_chat2.py:self_chat": "the person's own notes-to-self chat, only themselves in it",
     "vibe_link.py:use": "a 1:1 chat between the link's owner and the person using it, not a group",
