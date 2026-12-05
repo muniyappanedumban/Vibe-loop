@@ -225,6 +225,7 @@ from . import private_chats; app.include_router(private_chats.router)  # CAT10K 
 from . import friend_codes; app.include_router(friend_codes.router)  # R164 L1181 Friend Code (features.friendCode OFF)
 from . import vibe_circle; app.include_router(vibe_circle.router)  # R167.5 VibeCircle (features.vibeCircle OFF)
 from . import vibe_link; app.include_router(vibe_link.router)  # R167.13 VibeLink (features.vibeLink OFF)
+from . import settings_registry; app.include_router(settings_registry.router)  # R168 VibeControl home + settings registry (features.vibeControl OFF)
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
 for _r in (routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed): app.include_router(_r.router)
 from . import routes_pages, routes_reviews, routes_speakup

@@ -1,0 +1,40 @@
+"""R168 VibeControl home + settings registry (features.vibeControl, OFF): every row points at where the setting lives and the one route that
+changes it; the three layers (platform default < my choice < mandatory) in that order; admin rules versioned with rollback."""
+import pytest
+from fastapi.routing import APIRoute
+from app import models as M, settings_registry as SR
+from app.db import SessionLocal
+from app.config_resolver import BASE
+from app.cache import cache
+from app.main import app
+
+
+@pytest.fixture()
+def on(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "vibeControl", True); cache.clear(); yield; cache.clear()
+
+
+def test_every_row_has_a_real_route_and_section(client, riya):
+    """Each row's change route answers (not 404): no row points at nothing."""
+    missing = [x["change"] for x in SR.ROWS if client.get(x["change"], headers=riya).status_code == 404 and client.options(x["change"]).status_code == 404]
+    assert not missing, missing
+    assert {x["section"] for x in SR.ROWS} <= {k for k, _ in SR.SECTIONS}
+
+
+def test_off(client, riya):
+    assert client.get("/me/vibecontrol", headers=riya).status_code == 404
+
+
+def test_layers(client, riya, on):
+    def val(i):
+        d = client.get("/me/vibecontrol", headers=riya).json()
+        return next(s for sec in d["sections"] for s in sec["settings"] if s["id"] == i)
+    assert val("talk.whoCanCall")["value"] == "friends" and val("talk.whoCanCall")["may"] is True       # the default
+    client.patch("/me/hush-settings", headers=riya, json={"whoCanCall": "nobody"})
+    assert val("talk.whoCanCall")["value"] == "nobody"                                                   # my choice
+    with SessionLocal() as db: v = SR.save_rules(db, {"talk.whoCanCall": {"default": "everyone", "userOverride": False}}, "staff", "test"); db.commit()
+    w = val("talk.whoCanCall"); assert w["value"] == "nobody" and w["may"] is False and w["why"] == "set by VibeLoop"   # my choice is kept; the lock wins for changes
+    with SessionLocal() as db: SR.save_rules(db, {"talk.whoCanCall": {"minAppVersion": "9.0.0"}}, "staff", "test2"); db.commit()
+    assert val("talk.whoCanCall")["why"] == "update the app"
+    with SessionLocal() as db: assert len(db.get(M.KV, ("appcfg", "settingsRulesLog")).value["items"]) == 2 and v == 1      # versions kept for rollback
