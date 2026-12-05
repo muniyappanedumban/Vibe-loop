@@ -5,7 +5,7 @@ import React from 'react';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { call, useSession } from './api';
+import { call, useSession, onForgetAccount } from './api';
 import { syncTheme } from '../theme/applyTheme';
 import { navShown } from './sectionSwitches';
 
@@ -103,3 +103,7 @@ export const useLooksOn = () => useConfig(s => (s.cfg.features as any).lookRecip
 export const lensOf = (p: any): string | null => lensWith(p?.lens, p?.edit?.recipe ?? p?.recipe, looksOn());
 /** A switch that must be exactly true (missing or anything else = off). R72 slice 3 screen parts use it: off = the screen as before. */
 export const useSwitch = (key: string) => useConfig(s => (s.cfg.features as any)?.[key] === true);
+
+// Signing out (or any way out of an account) loads the config again, so what only staff are given (showNotReady, demoMode) doesn't stay
+// on this phone for whoever uses it next (bg vibeloop4's read of vl2-safetymeta). Switching accounts already reloads it (Me.tsx).
+onForgetAccount(() => { loadConfig().catch(() => {}); });
