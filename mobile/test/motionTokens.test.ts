@@ -8,7 +8,7 @@ const walk = (d: string): string[] => readdirSync(d).flatMap(f => { const p = `$
 // Owner 1 Dec: one place for motion timing, and every animation honours Reduce Motion.
 test('no animation in the app hard-codes a duration: timings come from theme/motionTokens', () => {
   for (const f of walk('src')) {
-    if (f.endsWith('theme/motionTokens.ts')) continue;
+    if (f.endsWith('theme/motionTokens.ts') || f.endsWith('lib/pannellumAssets.ts')) continue;      // pannellumAssets: the bundled 360 viewer (vl4-packages), third-party code, not an app animation
     assert.doesNotMatch(__RFS(f, 'utf8'), /duration: ?\d/, f);
   }
 });
