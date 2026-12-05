@@ -93,6 +93,7 @@ BASE["features"].setdefault("moodSearch", False)  # G16: posts by mood on the se
 BASE["features"].setdefault("passkeys", False)  # A11 sign in with a passkey (passkeys.py); also needs PASSKEY_RP_ID and PASSKEY_ORIGINS
 BASE["features"].setdefault("imageAlt", True)  # ON: the released app has it. M23: people's own descriptions of their pictures, for screen readers
 BASE["features"].setdefault("editHistory", True)  # ON: the released app has it. P18: earlier texts of an edited Hush message are kept (5) and shown to its readers
+BASE["features"].setdefault("safetyNumbers", False)  # R162: compare a code with the other person (E2EE chats), a warning when it changes
 BASE["features"].setdefault("chatSafety", False)  # P11: block, report or leave from a Hush chat's own panel
 BASE["features"].setdefault("forwardLabel", True)  # ON: the released app has it. P02: "Forwarded" on a passed-on Hush message (a count, never from whom)
 BASE["features"].setdefault("tonePreview", False)  # R72 (tab vibeloop6): hear the tones the app ships, in Hush notifications; which ones: defaults.hush.tones

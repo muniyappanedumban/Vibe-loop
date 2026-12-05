@@ -88,7 +88,7 @@ def capabilities():
     return {"speak": bool(piper_bin() and voices), "voices": voices, "translate": bool(lt_url())}
 
 @router.post("/speech/say")
-def say(b: SayIn, u: M.User = Depends(write_limit("search")), db: Session = Depends(get_db)):
+def say(b: SayIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     _on(db, u, "speechOutput")
     v, exe = voice(b.lang), piper_bin()
     if not (v and exe): raise HTTPException(503, "Read aloud isn't available in this language yet.")
@@ -136,7 +136,7 @@ def translate_text(text: str, target: str, source: str = "auto") -> dict:
     return {"text": str(j.get("translatedText") or "")[:6000], "source": src, "target": target, "machine": True}
 
 @router.post("/translate")
-def translate(b: TrIn, u: M.User = Depends(write_limit("search")), db: Session = Depends(get_db)):
+def translate(b: TrIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     _on(db, u, "translation")
     return _engine(db, u, b.text, b.target, b.source)
 

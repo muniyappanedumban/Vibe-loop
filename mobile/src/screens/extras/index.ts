@@ -96,6 +96,8 @@ Object.assign(ADDON_SCREENS, { BusinessHome, BusinessPageEdit });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+import { SafetyNumber } from '../../chat/screens/SafetyNumber';
+Object.assign(ADDON_SCREENS, { SafetyNumber });      // R162 (features.safetyNumbers, OFF)
 
 // Take a break — temporary deactivation (EM-17-044)
 import { DeactivateAccount } from '../Privacy';

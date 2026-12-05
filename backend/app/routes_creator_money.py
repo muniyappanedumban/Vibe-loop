@@ -18,6 +18,7 @@ from . import models as M
 from .config_resolver import BASE
 from .kvutil import kv_lock
 from .security import current_user, audit
+from .ratelimit import write_limit
 
 router = APIRouter(tags=["creator-money"])
 NS = "creator"
@@ -272,7 +273,7 @@ class TopIn(BaseModel):
 
 
 @router.post("/me/loops/{lid}/invite-top-supporters", dependencies=SALES)
-def invite_top(lid: str, b: TopIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def invite_top(lid: str, b: TopIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     """Invite (never auto-add) the creator's top paying supporters. Each one joins only by accepting; invites last 7 days."""
     lp = db.get(M.Loop, lid)
     if not lp or lp.owner_id != u.id: raise HTTPException(404, "Loop not found")

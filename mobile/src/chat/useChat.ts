@@ -13,7 +13,7 @@ import { textsWaiting } from '../lib/outOrder';
 import { UploadFile } from '../lib/uploads';
 import { feature, useConfig } from '../lib/config';
 import { onEvent, rtSend, useRealtime } from '../lib/realtime';
-import { encryptFor, decrypt, Enc } from './e2ee';
+import { encryptFor, decrypt, senderState, Enc } from './e2ee';
 import { packMedia, parseMedia, type SealedFile } from './sealMediaCore';
 import type { PickedMedia } from '../lib/media';
 import { CHAT_UNKNOWN } from '../lib/sealRule';
@@ -30,7 +30,7 @@ const lastRead: Record<string, string> = {};
 /** What encrypted messages say, by id. */
 async function openWords(convId: string, todo: Msg[]) {
   const c = useChat.getState().convs.find(x => x.id === convId); const peer = c && !c.group ? c.members[0]?.id : null;
-  const out: Record<string, string> = {}; const unv: Record<string, boolean> = {};
+  const out: Record<string, string> = {}; const unv: Record<string, boolean> = {}; const keyNote: Record<string, 'first' | 'changed'> = {};
   let synced = false;   // new keys are fetched once for all of them
   for (const m of todo) {
     if ((m.enc as any)?.v === 3) {   // R23 Sealed (Megolm): 1:1 and groups; only where the engine runs (web today)
@@ -39,24 +39,25 @@ async function openWords(convId: string, todo: Msg[]) {
       const r = S.sealedReadyFor(me) ? await S.openMessageInfo(convId, { id: m.id, senderId: m.from === 'me' ? me : m.from, at: m.at, enc: m.enc as any }, true) : null;
       out[m.id] = r?.text ?? CANT_OPEN; if (r?.unverified) unv[m.id] = true; continue;
     }
-    if (!peer) continue; out[m.id] = (await decrypt(m.enc!, peer, m.from === 'me')) ?? CANT_OPEN;
+    if (!peer) continue; const txt = await decrypt(m.enc!, peer, m.from === 'me'); out[m.id] = txt ?? CANT_OPEN;
+    if (txt != null && m.from !== 'me' && m.enc?.senderKey) { const st = await senderState(peer, m.enc.senderKey); if (st !== 'known') keyNote[m.id] = st; }      // R162: a first key on this phone, or a key that changed
   }
-  return { c, out, unv };
+  return { c, out, unv, keyNote };
 }
 /** A sealed photo/video message: its caption is what the rest of the app reads (lists, catch-up, backup); the files go to the bubble. */
 const words = (p: string) => { const md = parseMedia(p); return md ? { plain: md.text, media: md.files } : { plain: p }; };
 async function decryptAll(convId: string, ms: Msg[]) {
   const mine = scope(); const todo = ms.filter(m => m.enc && m.plain === undefined); if (!todo.length) return;
-  const { c, out, unv } = await openWords(convId, todo);
+  const { c, out, unv, keyNote } = await openWords(convId, todo);
   if (!same(mine)) return;
   if (Object.values(out).some(x => x !== CANT_OPEN)) noteSealed(useSession.getState().activeId, convId, !!c && chatOf(c).sealed === true).catch(() => {});
-  useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: (s.msgs[convId] ?? []).map(m => (out[m.id] !== undefined ? { ...m, ...words(out[m.id]), ...(unv[m.id] ? { unverified: true } : {}) } : m)) } }));
+  useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: (s.msgs[convId] ?? []).map(m => (out[m.id] !== undefined ? { ...m, ...words(out[m.id]), ...(unv[m.id] ? { unverified: true } : {}), ...(keyNote[m.id] ? { keyState: keyNote[m.id] } : {}) } : m)) } }));
 }
 
 export type CUser = { id: string; handle: string; name: string; hue: number; bio?: string; verified?: boolean; mood?: number | null; close?: boolean; bestie?: boolean; since?: number; avatar?: string | null; lastSeen?: number | null; flame?: number; moodDrop?: { moji: number; text?: string } | null };
 export type ChatPrivacy = { offered: boolean; chosen: number | null; inForce: boolean; since?: number | null; options: number[]; words?: string };   // R44 #4 (vibeloop2 4e811732)
 export type Conv = { module?: 'hush' | 'glow'; privacy?: ChatPrivacy; e2ee?: boolean; id: string; title: string; group: boolean; members: CUser[]; folder: string | null; muted: boolean; mutedUntil?: number | null; pinned: boolean; locked: boolean; theme: string | null; wallpaper?: string | null; wallpaperUrl?: string | null; fadeSec: number | null; request: boolean; archived?: boolean; unread: number; last: { text: string; at: number; from: string } | null };
-export type Msg = { media?: SealedFile[]; forwarded?: boolean; forwardedMany?: boolean; editCount?: number; unverified?: boolean; silent?: boolean; starLabel?: string | null; id: string; convId: string; from: string; kind: 'text' | 'poll' | 'post' | 'draft' | 'viewonce' | 'ping' | 'system' | 'file' | 'voice' | 'snap' | 'call' | 'contact'; status?: 'sent' | 'delivered' | 'read' | null; durationSec?: number | null; enc?: Enc | null; plain?: string; attachment?: { url: string | null; name?: string; size?: number; mime: string; kind: string; locked?: boolean; durationSec?: number } | null; pending?: boolean; progress?: number; failed?: string; text: string; replyTo: { id: string; text: string; from: string } | null;
+export type Msg = { keyState?: 'first' | 'changed'; media?: SealedFile[]; forwarded?: boolean; forwardedMany?: boolean; editCount?: number; unverified?: boolean; silent?: boolean; starLabel?: string | null; id: string; convId: string; from: string; kind: 'text' | 'poll' | 'post' | 'draft' | 'viewonce' | 'ping' | 'system' | 'file' | 'voice' | 'snap' | 'call' | 'contact'; status?: 'sent' | 'delivered' | 'read' | null; durationSec?: number | null; enc?: Enc | null; plain?: string; attachment?: { url: string | null; name?: string; size?: number; mime: string; kind: string; locked?: boolean; durationSec?: number } | null; pending?: boolean; progress?: number; failed?: string; text: string; replyTo: { id: string; text: string; from: string } | null;
   reactions: { moji: number; by: string }[]; starred: boolean; pinned: boolean; edited: boolean; deleted: boolean; at: number; expiresAt: number | null; sendAt: number | null;
   poll: { q: string; options: { text: string; votes: number }[]; myVote: number | null } | null; ref: { type: 'post' | 'loop' | 'lifereel' | 'contact'; id: string; title: string; hue: number; name?: string; handle?: string; stats?: { drops?: number; reactions?: number; friends?: number } } | null; opened: boolean };
 export type StatusMedia = { url: string; kind: 'image' | 'video'; mime?: string; size?: number; durationSec?: number | null };

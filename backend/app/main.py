@@ -165,6 +165,7 @@ from .middleware import TimeoutMiddleware
 app.add_middleware(JsonGZipMiddleware)
 app.add_middleware(TimeoutMiddleware)  # REQUEST_TIMEOUT_SEC; inside the request logger so 504s are logged
 from .middleware import AdmissionMiddleware
+from .middleware import AddressLimitMiddleware; app.add_middleware(AddressLimitMiddleware)  # R162: per-address cap, OFF until limits.perAddressPerMinute is set
 app.add_middleware(AdmissionMiddleware)  # PERF-2: off unless MAX_INFLIGHT>0 (tune after the production load test)
 app.add_middleware(RequestContextMiddleware)
 from .api_version import ApiVersionMiddleware

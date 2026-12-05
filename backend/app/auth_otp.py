@@ -107,12 +107,22 @@ def deliver(db: Session, channel: str, target: str, name: str, code: str, kind: 
     res = connect.run(db, "sms" if channel == "sms" else "email", "auth", attempt)
     if not res.get("ok"): logging.getLogger("vibeloop.otp").warning("%s delivery failed for %s: %s %s", channel, mask_any("phone" if channel == "sms" else "email", target), res.get("message"), res.get("refused") or "")
 
+def sms_total(db: Session) -> None:
+    """R162: the whole service's SMS for a day (limits.smsPerDayTotal, 0 = none). Reaching it is an error in the log, so somebody looks."""
+    import logging
+    from .ratelimit import _deny, limiter
+    from .user_app import setting
+    most = int(setting(db, "limits.smsPerDayTotal") or 0)
+    if most and (retry := limiter.hit("sms:day:all", most, 86_400)):
+        logging.getLogger("vibeloop.otp").error("the day's SMS total (%s) is reached: SMS sign-in codes stop until it resets", most); _deny(retry)
+
 def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: str, identifier: str, ip: str) -> dict:
     """Create (and deliver) a code. A new code supersedes older unused ones of the same user + purpose + channel."""
     from .routes_identity import otp_hash, OTP_TTL_MS
     from .config import DEMO_OTP
     who = identifier.lower()[:200]; to = dict.fromkeys((who, target.lower()[:200]))      # the account, and the number or mail address it goes to
     enforce("otp_request", *to, ip=ip); enforce_daily("otp_send", *to); enforce_daily("otp_send_sms" if channel == "sms" else "otp_send_email", ip=ip)
+    if channel == "sms": sms_total(db)
     code = f"{secrets.randbelow(10**6):06d}"
     if u:
         for old in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at == None,  # noqa: E711

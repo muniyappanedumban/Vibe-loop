@@ -10,7 +10,6 @@ Admin (analytics perm): GET /admin/search/stats?module=&days=  volume, zero-resu
 Privacy: the log holds the normalised query, a per-day hash of the person (to count distinct searchers, not to identify
 them), result counts and latency — never in private mode, and nothing for restricted words. Kept 90 days."""
 import datetime as dt
-import hashlib
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -20,7 +19,6 @@ from .db import Base, get_db
 from . import models as M
 from .security import current_user, audit
 from .perms import perm
-from .config import JWT_SECRET
 
 router = APIRouter()
 ANA = perm("analytics")
@@ -45,7 +43,8 @@ class SearchFeedback(Base):
 
 def _who(uid: str) -> str:
     day = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
-    return hashlib.sha256(f"{JWT_SECRET}:search:{day}:{uid}".encode()).hexdigest()[:16]
+    from .hmac_keys import mac
+    return mac("search.day", f"{day}:{uid}".encode(), 16)      # R162: its own key, not the sign-in secret (the day's ids change once at the switch)
 
 def log(db: Session, u: M.User, out: dict, module: str, ms: int, private: bool):
     if private or out.get("restricted"): return
