@@ -35,8 +35,13 @@ TAKEN = "This number is already used by another account"
 
 
 def on(db: Session) -> bool:
+    """Read past the config cache: turned OFF, an SMS sign-in is at once what it always was (one token), never a choice from a cached ON."""
     from .config_resolver import resolve
-    return resolve(db, None)["features"].get("phoneAccounts") is True
+    was = db.info.get("cfg_dirty"); db.info["cfg_dirty"] = True                     # resolve() then neither serves nor stores a cached copy
+    try: return resolve(db, None)["features"].get("phoneAccounts") is True
+    finally:
+        if was: db.info["cfg_dirty"] = was
+        else: db.info.pop("cfg_dirty", None)
 
 def limit(db: Session) -> int:
     from .config_resolver import resolve
