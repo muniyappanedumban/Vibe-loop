@@ -113,10 +113,13 @@ def repeat(db: Session, author_id: str):
     if not most: return
     db.flush()
     n = db.scalar(select(func.count()).select_from(CopyrightNotice).where(CopyrightNotice.author_id == author_id, CopyrightNotice.status == "taken_down")) or 0      # a counter-notice is a dispute, not a strike
-    if n >= most and not db.get(M.KV, ("copyrightFlag", author_id)) and (u := db.get(M.User, author_id)):      # once per person, also when the limit is set below where they already are
-        from .routes_trust import flag
-        flag(db, u, "repeat_infringer", f"{n} copyright takedowns")
-        db.merge(M.KV(ns="copyrightFlag", key=author_id, value={"uid": author_id, "at": M.now_ms(), "n": n}))
+    if n < most or not (u := db.get(M.User, author_id)): return
+    from .kvutil import kv_lock
+    mark = kv_lock(db, "copyrightFlag", author_id, {"uid": author_id})      # the row taken: two takedowns decided at once flag once
+    if (mark.value or {}).get("at"): return      # once per person, also when the limit is set below where they already are
+    from .routes_trust import flag
+    flag(db, u, "repeat_infringer", f"{n} copyright takedowns")
+    mark.value = {"uid": author_id, "at": M.now_ms(), "n": n}
 
 
 @router.post("/admin/copyright/{nid}/decide")
