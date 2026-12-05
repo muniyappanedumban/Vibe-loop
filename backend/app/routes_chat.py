@@ -465,6 +465,13 @@ def notice_words(text: str | None) -> str:
     t = (text or "").strip()
     return "Sent a sticker" if STICKER_RE.fullmatch(t) else "Sent a card" if CARD_RE.fullmatch(t) else (text or "New message")[:80]
 
+def priority(db: Session, to: str, frm: str) -> bool:
+    """R164 L1282 Priority Circle (features.priorityCircle, OFF): the few friends whose messages reach me through a muted chat. Still friends and not blocked, asked now."""
+    from .realtime import feature
+    t = db.get(M.User, to)
+    if not t or frm not in ((((t.settings or {}).get("hush") or {}).get("priorityFrom")) or []) or not feature(db, t, "priorityCircle"): return False
+    return are_friends(db, to, frm)
+
 def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = False):
     """What a message that is delivered now sets off (at once, or at its planned time through chat_due.deliver)."""
     quiet = isinstance(m.ref, dict) and m.ref.get("silent") is True     # audit-A H8: no notice, no push; the chat and its unread count still show it
@@ -476,7 +483,7 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
             if t != u.id: bump_flame(db, u.id, t)
     if not c.group:
         for t in c.members:
-            if t != u.id and not quiet and not is_muted(my_state(c, t)):
+            if t != u.id and not quiet and (not is_muted(my_state(c, t)) or priority(db, t, u.id)):
                 body = {"viewonce": "View-once message", "snap": "Sent you a Zap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else notice_words(text))
                 if enc: body = "New message"  # E2EE: never put content in notices / pushes
                 chat_notice(db, t, "message", f"{'Urgent · ' if urgent else ''}New message from {u.name}", body, "ChatRoom", {"id": c.id, **({"urgent": True} if urgent else {})})
@@ -491,7 +498,7 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
             from .leaving import Away
             away = Away(db, u).among({t.id for t in hit}) if hit else set()
             for t in hit:
-                if t.id not in away and not quiet and not is_muted(my_state(c, t.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", notice_words(text), "ChatRoom", {"id": c.id})
+                if t.id not in away and not quiet and (not is_muted(my_state(c, t.id)) or priority(db, t.id, u.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", notice_words(text), "ChatRoom", {"id": c.id})
 
 class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
 class AttachIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
