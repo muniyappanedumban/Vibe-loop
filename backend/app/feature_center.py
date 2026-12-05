@@ -122,9 +122,12 @@ class Viewer:
         if mode: return x.get(mode)
         return x["glow"] if len(x) == 2 and x["glow"] == x["hush"] else None      # which section isn't known: only what holds in both
 
+USER_OFF = {"vibeId", "vibeConstellation"}      # R167 (owner 5 Dec): every innovation module can be switched off by the person, unless the admin's rule says userOff false
+
+
 def may_switch_off(key: str, rule: dict) -> bool:
     """Whether people may switch it off for themselves: add-ons yes, the rest only where the admin says so."""
-    return not essential(key) and rule.get("userOff", key.startswith("addons.")) is True
+    return not essential(key) and rule.get("userOff", key.startswith("addons.") or key in USER_OFF) is True
 
 def why(key: str, rule, v: Viewer, mode: str | None = None) -> str | None:
     """The first reason this viewer can't use it, or None. The feature's own switch was asked before. mode: the section, when it is known."""

@@ -103,6 +103,8 @@ BASE["features"].setdefault("snapScore", False)  # R164 (tab vibeloop6): Zaps se
 BASE["features"].setdefault("friendMap", False)  # R164 (tab vibeloop6): Orbit's people around me by direction and distance; my position stays on the phone
 BASE["features"].setdefault("stitch", False)  # R164 (tab vibeloop6): the first seconds of someone's video, then yours; only where they allow duets
 BASE["features"].setdefault("spotlight", False)  # R164 (tab vibeloop6): the most-watched short videos, never paid for
+BASE["features"].setdefault("vibeId", False)  # R167-01 VibeID (tab vibeloop7): one Glow identity card; seals from trust.py (vibe_id.py)
+BASE["features"].setdefault("vibeConstellation", False)  # R167-04 (tab vibeloop7): interests <-> people graph (vibe_constellation.py)
 BASE["features"].setdefault("avatarMaker", False)  # R164 (tab vibeloop6): a drawn avatar made from parts, drawn on our server
 BASE["features"].setdefault("tonePreview", False)  # R72 (tab vibeloop6): hear the tones the app ships, in Hush notifications; which ones: defaults.hush.tones
 BASE["features"].setdefault("chatMultiSelect", False)  # R72 (tab vibeloop6): pick several Hush chats and archive, mute or mark them read at once

@@ -85,6 +85,8 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'Trips', folder: '15h-trips' },
   { name: 'TravelGuide', folder: '15i-area-guide' },
   { name: 'Spotlight', folder: '15j-spotlight' },
+  { name: 'VibeId', folder: '15k-vibe-id' },
+  { name: 'Constellation', folder: '15l-constellation' },
   { name: 'SaveStack', folder: '15d-save-stack' },
   { name: 'MoodDrop', folder: '15e-mood-drop' },
   { name: 'CashFlow', folder: '45-cash-flow' },
