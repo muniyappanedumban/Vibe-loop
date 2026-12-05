@@ -230,10 +230,10 @@ def _check_where(w: WhereIn):
         codes.append(c)
     w.states = codes
 
-def _propose(db: Session, a: M.User, kind: str, target: str, payload: dict | None, reason: str) -> dict:
+def _propose(db: Session, a: M.User, kind: str, target: str, payload: dict | None, reason: str, always_second: bool = False) -> dict:
     cid = "afc_" + secrets.token_hex(5)
     ch = {"id": cid, "kind": kind, "target": target, "payload": payload, "reason": reason, "by": a.handle, "byId": a.id, "at": M.now_ms(), "status": "pending",
-          "needsSecond": True if kind in ("shop", "shop_remove") else second_person(db)}      # a shop's address always needs the second person
+          "needsSecond": True if kind in ("shop", "shop_remove") or always_second else second_person(db)}      # a shop's address always needs the second person
     db.add(M.KV(ns=NS, key=f"change:{cid}", value=ch))
     audit(db, a.handle, "app_family.propose", f"{kind} {target} {cid} · {reason[:120]}"); db.commit()
     return ch
@@ -264,7 +264,18 @@ def propose_app(aid: str, b: AppIn, a: M.User = Depends(WRITE), db: Session = De
     _logo(db, b.iconUrl, a.id)
     payload = b.model_dump(exclude={"reason"})
     if aid == "vibeloop": payload["selfApp"] = True
-    return _propose(db, a, "app", aid, payload, b.reason)
+    return _propose(db, a, "app", aid, payload, b.reason, always_second=_ad_rights_change(db, aid, payload))
+
+
+def _ad_rights_change(db: Session, aid: str, payload: dict) -> bool:
+    """R170 (vibeloop2 review): who owns a product and whether it may be advertised always needs a second person, also when the owner
+    switched the second person off for Our Apps (as a shop's address)."""
+    new = payload.get("product") or {}
+    old = (live(db)["apps"].get(aid) or {}).get("product") or {}
+    keys = ("adAuthorised", "ownership", "advertiserId")
+    if not old: return bool(new) and (new.get("adAuthorised") is True or new.get("advertiserId") is not None or new.get("ownership", "platform") != "platform")
+    if not new: return bool(old.get("adAuthorised"))
+    return any(new.get(k, PRODUCT_DEFAULT[k]) != old.get(k, PRODUCT_DEFAULT[k]) for k in keys)
 
 class StopIn(BaseModel): reason: str = Field(min_length=3, max_length=300)
 

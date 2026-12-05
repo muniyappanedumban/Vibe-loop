@@ -62,7 +62,11 @@ def classify(db: Session, *, campaign_id: str | None, seen: bool, invalid: bool)
 def mark(db: Session, stage: str, *, product_id: str, event_id: str, campaign_id: str | None = None, creative_id: str | None = None,
          placement_id: str | None = None, zone_id: str | None = None, platform: str = "unknown", source: str = "app",
          user_id: str | None = None, seen: bool = True, invalid: bool = False) -> dict:
-    """Kept once per (product, stage, event id). Returns {"status": "kept"|"duplicate"|"off"|"ignored", "class": …}. Caller commits."""
+    """Kept once per (product, stage, event id). Returns {"status": "kept"|"duplicate"|"off"|"ignored", "class": …}. Caller commits.
+    RULES FOR EVERY CALLER (vibeloop2 review; nothing calls this yet): user_id only from our own records (that campaign's click/view row for
+    the device, or a signed conversion), never from a request body; seen= computed from AdEvent rows of this campaign and person/device in
+    the window, never passed through; invalid= from app_installs' fraud checks; events only from the promoted app's server with its signing
+    secret (the HMAC route), never straight from a phone."""
     from .routes_app_family import product
     if stage not in LATER or source not in ("app", "api", "pixel", "adworks", "server"): return {"status": "ignored"}
     if not _on(db, product(db, product_id)): return {"status": "off"}

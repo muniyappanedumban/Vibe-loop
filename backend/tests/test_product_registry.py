@@ -34,3 +34,18 @@ def test_bad_values_are_refused(client, admin):
     assert client.put("/admin/app-family/apps/extone", headers=admin, json=rec(androidPackage="not a package")).status_code == 422
     assert client.put("/admin/app-family/apps/extone", headers=admin, json=rec(iosAppId="abc")).status_code == 422
     assert client.put("/admin/app-family/apps/extone", headers=admin, json=rec(campaignTypes=["spam"])).status_code == 422
+
+
+def test_ad_rights_always_need_a_second_person(client, admin):
+    """vibeloop2 review: with the second person switched off for Our Apps, a change to adAuthorised / ownership / advertiserId still waits."""
+    from app import models as M
+    from app.routes_app_family import NS
+    with SessionLocal() as db: db.merge(M.KV(ns=NS, key="policy", value={"secondPerson": False})); db.commit()
+    plain = client.put("/admin/app-family/apps/dendo", headers=admin, json=rec(status="active")).json()
+    assert plain["needsSecond"] is False                                                           # an ordinary change: the owner's switch decides
+    assert client.post(f"/admin/app-family/changes/{plain['id']}/approve", headers=admin, json={"note": "mine"}).status_code == 200
+    auth = client.put("/admin/app-family/apps/dendo", headers=admin, json=rec(status="active", adAuthorised=True)).json()
+    owner = client.put("/admin/app-family/apps/dendo", headers=admin, json=rec(status="active", ownership="partner")).json()
+    for ch in (auth, owner):
+        assert ch["needsSecond"] is True
+        assert client.post(f"/admin/app-family/changes/{ch['id']}/approve", headers=admin, json={"note": "mine"}).status_code == 403
