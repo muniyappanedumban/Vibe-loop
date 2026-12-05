@@ -137,16 +137,57 @@ def offer(b: OfferIn, u: M.User = Depends(__import__("app.ratelimit", fromlist=[
     n = v.get("n", 0) if v.get("day") == today else 0
     if n >= OFFERS_PER_DAY: raise HTTPException(429, f"At most {OFFERS_PER_DAY} offers a day")
     day.value = {"day": today, "n": n + 1}; db.commit()      # counted first, in its own step: two at once can't both pass, a failure still counts
-    ids = [r.key.split(":", 1)[1] for r in db.scalars(select(M.KV).where(M.KV.ns == CONSENT, M.KV.key.startswith(f"{u.id}:", autoescape=True)))]
+    ids = [r.key.split(":", 1)[1] for r in db.scalars(select(M.KV).where(M.KV.ns == CONSENT, M.KV.key.startswith(f"{u.id}:", autoescape=True)).order_by(M.KV.key))]
+    text = b.text.strip(); sent = _send(db, u, text, ids[:MAX_PER_OFFER])
+    rest = ids[MAX_PER_OFFER:]
+    if rest:      # everyone who said yes gets it: the rest go out MAX_PER_OFFER at a time from the background (run_pending)
+        import secrets
+        db.add(M.KV(ns=SEND, key=f"{u.id}:{secrets.token_hex(4)}", value={"owner": u.id, "text": text, "rest": rest, "at": M.now_ms()}))
+    audit(db, u.handle, "hushbiz.offer", f"{sent} customers now, {len(rest)} later"); db.commit()
+    return {"sent": sent, "queued": len(rest)}
+
+
+SEND = "hushbiz_send"
+
+
+def _send(db: Session, u: M.User, text: str, ids: list[str]) -> int:
+    """Into each customer's existing chat with me, only while they still say yes; a block, a request gate or a filter skips that customer."""
     from .routes_chat import MsgIn, send_into
     sent = 0
-    for cid_ in ids[:MAX_PER_OFFER]:
+    for cid_ in ids:
+        if not db.get(M.KV, (CONSENT, f"{u.id}:{cid_}")): continue      # they took their yes back meanwhile
         c = _chat(db, u.id, cid_)
         if not c: continue
-        try: send_into(db, c, MsgIn(text=b.text.strip()), u, ref={"type": "bizoffer"}); sent += 1
-        except HTTPException: db.rollback()      # a block, a request gate, a filter: that customer is skipped
-    audit(db, u.handle, "hushbiz.offer", f"{sent} customers"); db.commit()
-    return {"sent": sent}
+        try: send_into(db, c, MsgIn(text=text), u, ref={"type": "bizoffer"}); sent += 1
+        except HTTPException: db.rollback()
+    return sent
+
+
+def run_pending(limit: int = 5) -> int:
+    """The background part of an offer: up to `limit` queued offers, MAX_PER_OFFER customers each, a fresh session per step.
+    The business must still be allowed (switch, own off) and still have private offers on; otherwise the rest is dropped."""
+    from .db import SessionLocal
+    done = 0
+    for _ in range(limit):
+        with SessionLocal() as db:
+            r = db.scalars(select(M.KV).where(M.KV.ns == SEND).order_by(M.KV.key).limit(1).with_for_update(skip_locked=True)).first()
+            if not r: return done
+            v = dict(r.value or {}); u = db.get(M.User, v.get("owner") or "")
+            from .feature_center import may
+            if not u or u.suspended or not may(db, u, "hushBusiness", "hush") or card(db, u.id)["settings"]["privateOffers"] != "consented":
+                db.delete(r); db.commit(); continue
+            batch, rest = v.get("rest", [])[:MAX_PER_OFFER], v.get("rest", [])[MAX_PER_OFFER:]
+            if rest: r.value = {**v, "rest": rest}
+            else: db.delete(r)
+            db.commit()      # the batch is taken off first: a crash can skip it, never send it twice
+            _send(db, u, v.get("text") or "", batch); db.commit(); done += 1
+    return done
+
+
+def loop(stop, every_sec: float = 20.0):
+    while not stop.wait(every_sec):
+        try: run_pending()
+        except Exception: __import__("logging").getLogger("hushbiz").exception("offer batch failed")
 
 
 class CircleIn(BaseModel): title: str = Field(min_length=1, max_length=80); members: list[str] = Field(min_length=1, max_length=256)
