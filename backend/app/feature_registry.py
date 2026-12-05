@@ -761,3 +761,8 @@ def rollback_change(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), d
     _put(db, store, cur); log_change(db, key, e["kind"], now, cur.get(key), a, f"rollback of {e['at']}: {reason}")
     audit(db, a.id, "feature.rollback_change", f"{key} {e['kind']} to before {e['at']} ({reason})"[:300]); db.commit()
     return switch_view(key, a, db)
+# Places keys that had no META (vibeloop7's admin-switch audit, 5 Dec; tab vibeloop4's places lane). Defaults unchanged; dependsOn only where the
+# key means nothing without the other (orbitPrecise without Orbit), so no switch changes state.
+META.update({"places": ("glow", "vibeloop4", "privacy", []), "towns": ("glow", "vibeloop4", "normal", []), "hoodWatch": ("glow", "vibeloop4", "safety", []),
+             "locationDiscovery": ("glow", "vibeloop4", "privacy", []), "orbitPrecise": ("glow", "vibeloop4", "privacy", ["orbit"]),
+             "sfLocation": ("glow", "vibeloop4", "privacy", []), "sfAutoLocation": ("glow", "vibeloop4", "privacy", [])})

@@ -35,6 +35,8 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   BoostCreate: ['money', 'ads'], Boosts: ['money', 'ads'], BoostDetail: ['money', 'ads'],
   Stash: ['money'], CreatorPlan: ['creatorTools'], DropTools: ['creatorTools'], CreatorLearn: ['creatorTools'], CreatorPlanner: ['creatorTools'], DropLabels: ['creatorTools'], SeriesView: ['creatorTools'], AskRemoval: ['creatorTools'], CreatorBooks: ['money', 'creatorBooks'], CreatorSales: ['money', 'creatorSales'],
   TravelPlace: ['travel'], TravelGuide: ['travel', 'travelGuide'], TravelSettings: ['travel|view360'],   // R154; a|b: one is enough
+  TravelList: ['travel', 'travelList'], Trips: ['travel', 'travelTrips'], Trip: ['travel', 'travelTrips'],   // places screens (vibeloop7's sweep): the server's own switches, OFF until the admin opens them
+  OneTap: ['oneTap'], WorthItCompare: ['worthit'], WorthItEdit: ['worthit'],
   MeetingNew: ['meetingPages'], MeetingView: ['meetingPages'],
 };
 export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { const need = OPT_IN_ROUTES[route]; if (need && !need.every(k => k.split('|').some(x => features?.[x] === true))) return false; const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };
