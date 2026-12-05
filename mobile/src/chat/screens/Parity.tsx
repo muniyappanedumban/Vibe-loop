@@ -4,16 +4,17 @@ import { SwipeToAnswer } from '../../components/SwipeToAnswer';
 import { useMotion } from '../../lib/motion';
 import { SwipeReveal } from '../../components/SwipeReveal';
 import { CALL_KINDS, CALLS_PAGE, callsPath, type CallKind } from '../callList';
-import { Ev } from '../../lib/motionEvent';
+import { Ev, useLeave, Leaving } from '../../lib/motionEvent';
 import { usePulled } from '../../lib/usePulled';
 import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { holdCall } from '../../lib/guard';
 import { inOneCall, mustHangUp, onAnswer, refused, takeCall } from '../../lib/callRules';
+import { DUR } from '../../theme/motionTokens';
 import React, { useEffect, useRef, useState } from 'react';
 import { HOLDS } from '../../lib/holds';
 import { Mo } from '../../lib/motionKit';
-import { Keyboard, View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView, useWindowDimensions, AccessibilityInfo } from 'react-native';
+import { Keyboard, View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView, useWindowDimensions, Animated, AccessibilityInfo } from 'react-native';
 import { withVault } from '../../components/VaultGate';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CAvatar, CNotReady, useCToast, ct, when } from '../ui';
 import { useVaultView } from '../vault';
@@ -394,10 +395,12 @@ function SnapViewScreen({ navigation, route }: any) {
   // The countdown starts when the photo or the video's first frame is on screen. The server already spent this view when it gave us the link, so a failed load
   // must not close the page: the same link works for at least 60 s, so offer a retry (it spends nothing).
   const [ready, setReady] = useState(false); const [failed, setFailed] = useState(false); const [go, setGo] = useState(0);
-  useEffect(() => { if (!ready) return; const t = setInterval(() => setLeft(x => { if (x <= 1) { clearInterval(t); navigation.goBack(); } return x - 1; }), 1000); return () => clearInterval(t); }, [ready]);
+  const moClose = useMotion('hush.r72_hush_media_private_view_once_closed_fade'); const fade = useRef(new Animated.Value(1)).current; const closing = useRef(false);
+  const close = () => { if (closing.current) return; closing.current = true; if (moClose) Animated.timing(fade, { toValue: 0, duration: DUR.quick, useNativeDriver: true }).start(() => navigation.goBack()); else navigation.goBack(); };   // the view is over: it fades instead of cutting
+  useEffect(() => { if (!ready) return; const t = setInterval(() => setLeft(x => { if (x <= 1) { clearInterval(t); close(); } return x - 1; }), 1000); return () => clearInterval(t); }, [ready]);
   const full = url?.startsWith('/') ? base + url : url; const me = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle); const mark = useConfig(s => (s.cfg.features as any).viewOnceMark === true);
   return (
-    <Pressable {...HOLDS} onAccessibilityEscape={() => navigation.goBack()} style={{ flex: 1, backgroundColor: '#000' }} onPress={() => navigation.goBack()} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
+    <Animated.View style={{ flex: 1, opacity: fade }}><Pressable {...HOLDS} onAccessibilityEscape={close} style={{ flex: 1, backgroundColor: '#000' }} onPress={close} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
       {!full ? <Text style={{ color: '#fff', margin: 60 }}>{lexText('This Zap is no longer available')}</Text>
         : kind === 'video' ? <View style={StyleSheet.absoluteFill}>{failed ? null : <VideoClip key={go} uri={full} h={winH} once sound fit="contain" onReady={() => setReady(true)} onError={() => setFailed(true)} />}</View>
         : <Image key={go} source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={() => { setFailed(false); setReady(true); }} onError={() => { if (!ready) setFailed(true); }} />}
@@ -406,7 +409,7 @@ function SnapViewScreen({ navigation, route }: any) {
       <Text style={{ position: 'absolute', top: 56, ...(kind === 'video' ? { left: 20 } : { right: 20 }) /* the speaker button is top right */, color: '#fff', fontWeight: '700', fontSize: 18 }} accessibilityLabel={`${left} seconds left`}>{left}</Text>
       {mark && ready && me ? <ViewerMark name={me} /> : null}
       {typeof replaysLeft === 'number' ? <Text style={{ position: 'absolute', bottom: 40, alignSelf: 'center', color: 'rgba(255,255,255,.8)', fontSize: 13 }}>{replaysLeft ? `${replaysLeft} replay${replaysLeft === 1 ? '' : 's'} left` : 'No replays left'}</Text> : null}
-    </Pressable>
+    </Pressable></Animated.View>
   );
 }
 export const SnapView = withVault('SnapView', SnapViewScreen);
@@ -417,12 +420,13 @@ export function FollowRequests() {
   const load = () => call<any>('GET', '/follow/requests').then(setD).catch(e => setErr(e.message));
   usePulled(load);
   useEffect(() => { online() ? load() : setErr('Offline'); }, []);
-  const act = (id: string, a: 'accept' | 'decline') => (a === 'accept' ? call('POST', `/follow/requests/${id}/accept`) : call('POST', `/follow/requests/${id}/decline`)).then(() => { show(a === 'accept' ? 'Accepted' : 'Declined'); load(); }).catch(e => show(e.message, true));
+  const yes = useLeave('glow.r72_profile_creator_knock_accept_slide'); const no = useLeave('glow.r72_profile_creator_knock_decline_slide');   // the one fade-out piece (useLeave)
+  const act = (id: string, a: 'accept' | 'decline') => (a === 'accept' ? yes : no).leave(id, () => (a === 'accept' ? call('POST', `/follow/requests/${id}/accept`) : call('POST', `/follow/requests/${id}/decline`)).then(() => { show(a === 'accept' ? 'Accepted' : 'Declined'); return load(); }).catch(e => show(e.message, true)));      // the row stays faded until the list is read again; it comes back if that fails
   return (
     <CScreen><CHeader title={$t("app.chat.screens.Parity.follow_knocks", "Follow Knocks")} sub={$t("app.chat.screens.Parity.requests_to_follow_your_private_profile", "Requests to follow your private profile")} />
       {err ? <CNotReady what="Unavailable" why={err} /> : null}
       <Text style={ct.tiny}>{$t("app.chat.screens.Parity.incoming", "INCOMING")}</Text>
-      {d?.incoming.map(r => <CRow key={r.id} icon="user" title={r.user?.name} sub={`${r.user?.handle ?? ''} · ${when(r.at)}`} right={<View style={{ flexDirection: 'row', gap: 6 }}><CChip label={$t("app.chat.screens.Parity.accept", "Accept")} active onPress={() => act(r.id, 'accept')} /><CChip label={$t("app.chat.screens.Parity.decline", "Decline")} onPress={() => act(r.id, 'decline')} /></View>} />)}
+      {d?.incoming.map(r => <Leaving key={r.id} going={yes.going.has(r.id) || no.going.has(r.id)}><CRow icon="user" title={r.user?.name} sub={`${r.user?.handle ?? ''} · ${when(r.at)}`} right={<View style={{ flexDirection: 'row', gap: 6 }}><CChip label={$t("app.chat.screens.Parity.accept", "Accept")} active onPress={() => act(r.id, 'accept')} /><CChip label={$t("app.chat.screens.Parity.decline", "Decline")} onPress={() => act(r.id, 'decline')} /></View>} /></Leaving>)}
       {d && !d.incoming.length ? <Text style={[ct.small, { marginVertical: 8 }]}>{$t("app.chat.screens.Parity.no_pending_requests_turn_on_a_private_pr", "No pending requests. Turn on a private profile in Glow settings to approve followers.")}</Text> : null}
       <Text style={[ct.tiny, { marginTop: 14 }]}>{$t("app.chat.screens.Parity.sent", "SENT")}</Text>
       {d?.outgoing.map(r => <CRow key={r.id} icon="clock" title={r.user?.name} sub={$t("app.chat.screens.Parity.waiting_for_approval", "Waiting for approval")} />)}

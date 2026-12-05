@@ -46,11 +46,11 @@ const ND = true;  // native driver for transform / opacity
 /** Tappable with a springy press (scale 0.96) — use for cards, tiles and big buttons. One element, so layout styles
  *  (flex, margins, width) behave exactly like a plain Pressable. */
 const APressable = Animated.createAnimatedComponent(Pressable);
-export function PressScale({ children, style, scaleTo = 0.96, ...p }: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; scaleTo?: number; children?: React.ReactNode }) {
+export function PressScale({ children, style, scaleTo = 0.96, dim = false, ...p }: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; scaleTo?: number; /** also fade a little while pressed (a motion place decides) */ dim?: boolean; children?: React.ReactNode }) {
   const s = useRef(new Animated.Value(1)).current; const rm = useReduceMotion();
   const to = (v: number) => { if (rm) return; Animated.spring(s, { toValue: v, useNativeDriver: ND, speed: SPRING.press.speed, bounciness: v === 1 ? SPRING.press.bounciness : 0 }).start(); };
   return (
-    <APressable {...p} onPressIn={(e: any) => { to(scaleTo); p.onPressIn?.(e); }} onPressOut={(e: any) => { to(1); p.onPressOut?.(e); }} onPress={p.onPress ? (e: any) => { buzz(); p.onPress?.(e); } : undefined} style={[style as any, { transform: [{ scale: s }] }]}>
+    <APressable {...p} onPressIn={(e: any) => { to(scaleTo); p.onPressIn?.(e); }} onPressOut={(e: any) => { to(1); p.onPressOut?.(e); }} onPress={p.onPress ? (e: any) => { buzz(); p.onPress?.(e); } : undefined} style={[style as any, { transform: [{ scale: s }] }, dim ? { opacity: s.interpolate({ inputRange: [scaleTo, 1], outputRange: [0.7, 1], extrapolate: 'clamp' }) } : null]}>
       {children}
     </APressable>
   );

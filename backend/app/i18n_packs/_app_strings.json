@@ -6404,5 +6404,6 @@
  "app.screens.FaceTints.moustache": "Moustache",
  "app.screens.FaceTints.halo": "Halo",
  "app.screens.FaceTints.flowerCrown": "Flower crown",
- "app.screens.FaceTints.stars": "Stars"
+ "app.screens.FaceTints.stars": "Stars",
+ "app.chat.screens.Chats.draft": "Draft"
 }

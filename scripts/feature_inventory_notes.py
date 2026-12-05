@@ -216,6 +216,9 @@ speakUpVoice|Speak Up by voice|Say a Speak Up report instead of typing it
 fanTally|Reaction tally|After your own reaction, how a Loop version's reactions add up
 trustScore|Own trust score|Your own score from account age, verification and standing, seen only by you
 vibeMeter|Today's vibe|Your own activity today as a meter, seen only by you
+viewerSwipeDown|Pull down to close|Pull a photo down to close the chat viewer
+searchJump|Open at the message|Search opens the chat at the found message
+draftLabel|Draft label|The chat list shows which chats have an unsent draft
 extensions|Extensions|Where people switch extras on and off
 appIcons|App icons|Choose the app's icon
 tabEditor|Edit tabs|Move or hide the optional tabs
