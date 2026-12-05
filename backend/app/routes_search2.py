@@ -6,14 +6,12 @@ Visibility rules match /search: suspended and blocked accounts never appear; pos
 import unicodedata
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import String, Text, BigInteger, select, func, or_, union_all, text, literal, literal_column, cast
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import String, BigInteger, select, func, or_, union_all, text, literal
 from sqlalchemy.orm import Mapped, mapped_column, Session
-from .leaving import away_ids
 from .db import Base, get_db
 from . import models as M
 from .security import current_user
-from .routes_feed import blocked_ids, can_see
+from .routes_feed import can_see
 
 router = APIRouter()
 from . import search_v3 as _S3  # noqa: E402  FSI-5 search v3
