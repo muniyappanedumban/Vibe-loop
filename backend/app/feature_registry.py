@@ -86,6 +86,7 @@ META.update({k: ("core", "vibeloop9", "normal", []) for k in ("appLinks", "bluep
 META.update({k: ("glow", "vibeloop9", "normal", []) for k in ("blog", "hlsRenditions", "mediaDownloads", "news", "polls", "richReplies")})
 META.update({"leadForms": ("reach", "vibeloop9", "normal", []), "assessments": ("glow", "vibeloop9", "normal", []), "internships": ("glow", "vibeloop9", "normal", []),
              "gameRewards": ("glow", "vibeloop9", "normal", [])})      # r78_rewards masters
+META.update({k: ("core", "vibeloop9", "normal", []) for k in ("outbox", "push")})      # essential core switches (vibeloop1); sensitivity stays one of normal | money | protected
 META.update({k: ("hush", "vibeloop5", "normal", []) for k in ("mysteryDrop", "togetherTimer", "placeDrop")})   # L1792: chat cards the released app has, ON
 META["chatSafety"] = ("hush", "vibeloop4", "normal", [])
 META["safetyNumbers"] = ("hush", "vibeloop2", "normal", ["e2ee"])   # P11
