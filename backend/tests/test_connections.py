@@ -27,3 +27,17 @@ def test_admin_desk_counts_only(client, admin, riya):
     r = client.get("/admin/connections?days=7", headers=admin); assert r.status_code == 200, r.text
     assert set(r.json()) == {"days", "friendRequests", "followRequests", "newFollows", "fastSenders"}
     assert client.get("/admin/connections", headers=riya).status_code in (401, 403)
+
+
+def test_mutual_private_stranger_gets_count_only_and_suspended_not_counted(client, riya, monkeypatch):
+    from app.db import SessionLocal
+    from app.cache import cache
+    monkeypatch.setitem(BASE["features"], "connectionsCenter", True); cache.clear()
+    db = SessionLocal()
+    for a, b in (("usr_riya", "u2"), ("u3", "u2"), ("usr_riya", "u4"), ("u3", "u4")):
+        for x, y in ((a, b), (b, a)): db.merge(M.Friend(user_id=x, friend_id=y))
+    db.get(M.User, "u4").suspended = True
+    t = db.get(M.User, "u3"); t.profile = {**(t.profile or {}), "social_private": True}; db.commit(); db.close()
+    r = client.get("/users/u3/mutual", headers=riya).json()
+    assert r["count"] == 1 and r["items"] == []      # u2 only (the suspended u4 isn't counted), and no names from a private stranger
+    db = SessionLocal(); db.get(M.User, "u4").suspended = False; db.commit(); db.close()

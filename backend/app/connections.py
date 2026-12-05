@@ -64,8 +64,17 @@ def mutual(uid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     t = db.get(M.User, uid[:40])
     if not t or t.id == u.id or gone_for(u, t) or blocked_between(db, u.id, t.id): raise HTTPException(404, "Not found")
     both = set(friends_of(db, u.id)) & set(friends_of(db, t.id))
-    people = [x for x in (db.get(M.User, i) for i in sorted(both)) if x and not gone_for(u, x) and not blocked_between(db, u.id, x.id)]
-    return {"count": len(people), "items": [user_json(x) for x in people[:20]]}
+    from .leaving import Away
+    away = Away(db, u.id).load(both)                                    # leaving or blocked either way
+    sus = set(db.scalars(select(M.User.id).where(M.User.id.in_(both or {""}), M.User.suspended == True))) if both else set()   # noqa: E712
+    ids = sorted(i for i in both if i not in away and i not in sus)       # the same rules as the profile's shared-friends count
+    from .private_account import is_private
+    from .v2common import are_friends
+    follower = db.get(M.Edge, (u.id, "follow", t.id)) is not None
+    if is_private(t) and not (are_friends(db, u.id, t.id) or follower):
+        return {"count": len(ids), "items": []}                          # a private person's friends are not named to strangers: the count only, as the profile shows
+    people = list(db.scalars(select(M.User).where(M.User.id.in_(ids[:20])))) if ids else []
+    return {"count": len(ids), "items": [user_json(x) for x in people]}
 
 
 # ---- Admin: Connections desk (counts and fast senders only; never anyone's contacts, messages or location) ----
@@ -73,7 +82,7 @@ from .perms import perm
 
 
 @router.get("/admin/connections")
-def admin_desk(days: int = 1, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+def admin_desk(days: int = 1, a: M.User = Depends(perm("moderation.read")), db: Session = Depends(get_db)):
     days = max(1, min(int(days), 30)); since = M.now_ms() - days * 86_400_000
     fr = dict(db.execute(select(M.FriendRequest.status, func.count()).where(M.FriendRequest.at >= since).group_by(M.FriendRequest.status)).all())
     fl = dict(db.execute(select(M.FollowRequest.status, func.count()).where(M.FollowRequest.at >= since).group_by(M.FollowRequest.status)).all())
