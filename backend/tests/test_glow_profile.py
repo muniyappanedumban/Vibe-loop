@@ -72,3 +72,13 @@ def test_hidden_numbers_follow_the_author_everywhere(on, client, riya, monkeypat
     m = client.get(f"/posts/{pid}", headers=riya).json(); assert m["views"] is not None and m["commentCount"] == 1
     s = next(p for p in client.get("/me/preview", headers=riya).json()["items"] if p["id"] == pid); assert s["views"] is None and s["comments"] == []
     client.put("/social-prefs", headers=riya, json={"privacy": {"hideViews": False, "hideCommentCount": False}})
+
+def test_the_author_switch_is_resolved_once_per_request():
+    from types import SimpleNamespace
+    from app import serial, realtime
+    calls = []; real = realtime.feature
+    realtime.feature = lambda db, u, flag, side=None: calls.append(u.id) or True
+    try:
+        db = SimpleNamespace(info={}); a = SimpleNamespace(id="usr_a")
+        assert all(serial.hide_metrics_on(db, a) for _ in range(5)) and calls == ["usr_a"] and serial.hide_metrics_on(db, None) is False
+    finally: realtime.feature = real

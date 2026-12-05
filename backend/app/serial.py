@@ -132,8 +132,13 @@ def metrics_hidden(social) -> set[str]:
     return {f for k, f in METRICS.items() if not (p.get(k) is None or p.get(k) is False)}
 
 def hide_metrics_on(db: Session, author: M.User | None) -> bool:
-    from .realtime import feature
-    return author is not None and feature(db, author, "hideMetrics") is True
+    """Asked once per author per request (db.info), so a page of one hiding author's Drops resolves their config once."""
+    if author is None: return False
+    memo = db.info.setdefault("vl_hidem_on", {})
+    if author.id not in memo:
+        from .realtime import feature
+        memo[author.id] = feature(db, author, "hideMetrics") is True
+    return memo[author.id]
 
 def author_json(u: M.User) -> dict:
     """The public label next to content: no bio, city, last seen, links or persona faces. Only the Glow photo: avatar_for() falls back
