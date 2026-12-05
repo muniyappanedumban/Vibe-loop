@@ -36,6 +36,7 @@ GIVEN = {
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),
     "pro_profile": (["{u}"], some("headline", "about", "skills", "experience", "education", "portfolio", "location", "workModes", "openToWork", "jobApplicationsOptIn", "visibility")),
     "comment_rules": (["{u}"], some("mentionsFrom", "slowSec")), "enq_open": (["{u}"], some("on", "note")), "trust_profession": (["{u}"], some("id")), "access_pref": (["{u}"], _own),
+    "vdub": (["=by"], some("lang", "status", "lines", "at")),   # R49/R125 dubbing: their speech as text and its translation (the .m4a is in their media)
     "ghist": (["{u}"], some("g", "last")), "ext_layout": (["{u}"], _own),
     "r78prof": (["{u}"], _winner), "passkeys": (["{u}"], each("keys", "name", "at")), "usage_split": (["{u}:*"], _own),
     "intapp": (["{u}:*"], lambda v: {**some("status", "at", "consentAt", "profile")(v), **each("history", "status", "at")(v)}),

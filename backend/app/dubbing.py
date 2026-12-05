@@ -74,6 +74,17 @@ class DubIn(BaseModel):
     lang: str = Field(pattern=r"^[a-z]{2,3}$")
 
 
+def _drop_file(db: Session, v: dict):
+    """The result of an earlier job: its MediaFile row and the file itself."""
+    f = v.get("file") or ""; mid = f.rsplit("/", 1)[-1].split(".", 1)[0] if f.startswith("/media/") else ""
+    if not mid: return
+    m = db.get(M.MediaFile, mid)
+    if m: db.delete(m)
+    from .render import media_dir
+    try: os.remove(os.path.join(media_dir(), f.rsplit("/", 1)[-1]))
+    except OSError: pass
+
+
 def _mine(db: Session, pid: str, u: M.User) -> M.Post:
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id or p.hidden or p.media_kind != "video": raise HTTPException(404, "Post not found")
@@ -95,6 +106,7 @@ def request(pid: str, b: DubIn, u: M.User = Depends(current_user), db: Session =
     if not capable(): raise HTTPException(503, "Dubbing isn't installed on this server.")
     j = db.get(M.KV, (NS, p.id))
     if j and (j.value or {}).get("status") in ("queued", "running"): return {"status": j.value["status"]}
+    if j: _drop_file(db, j.value or {})                # asked again: the earlier result goes, nothing is left behind
     from . import render as R, video_ops as V
     from .routes_uploads import probe_duration
     path = R.path_of(p.media_url or "")
@@ -125,6 +137,9 @@ def process(db: Session, row: M.KV) -> str:
     def finish(status, charge: int | None = None, **kw):
         V.settle(db, v["by"], int(v.get("held", 0)), charge, v.get("month"))
         row.value = {**v, "status": status, "held": 0, **kw}; db.commit(); return status
+    p = db.get(M.Post, row.key); a = db.get(M.User, v.get("by") or "")
+    from .leaving import gone_for
+    if not p or p.hidden or gone_for(None, a): return finish("failed", error="This Drop isn't available any more")   # hidden, or the author is leaving or erased: nothing is made
     if not capable(): return finish("unavailable", error="Dubbing isn't installed on this server.")
     lang = v.get("lang") or ""; vo = voice(lang)
     if not vo: return finish("unavailable", error="There's no voice for this language here yet.")
@@ -143,11 +158,12 @@ def process(db: Session, row: M.KV) -> str:
             f = f"{tmp}-{i}.wav"; made.append(f)
             subprocess.run([piper_bin(), "--model", vo, "--output_file", f], input=ln["dubbed"], text=True, check=True, timeout=60, capture_output=True)
             clips.append((f, ln["at"]))
-        mid = secrets.token_hex(12); out = os.path.join(R.media_dir(), f"{mid}.m4a")
+        mid = secrets.token_hex(12); out = os.path.join(R.media_dir(), f"{mid}.m4a"); made.append(out)   # removed with the rest unless it is kept below
         subprocess.run(mix_cmd(R.FFMPEG, src, clips, out), check=True, timeout=600, capture_output=True)
         db.add(M.MediaFile(id=mid, owner_id=v["by"], mime="audio/mp4", size=os.path.getsize(out), kind="audio", scan_status="clean", name=f"dub-{lang}.m4a"))
         from .routes_uploads import probe_duration
         dur = probe_duration(src) or 0
+        made.remove(out)                                   # registered: it stays
     except HTTPException as e:                                    # the translation engine is missing or doesn't know the language
         db.rollback(); return finish("unavailable", error=str(e.detail))
     except subprocess.TimeoutExpired:

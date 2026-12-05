@@ -43,3 +43,26 @@ def test_off_and_honest_about_languages(client, riya, monkeypatch):
     assert client.post("/posts/db_1/dub", headers=riya, json={"lang": "hi"}).status_code == 422         # nothing queued
     assert client.post("/posts/db_1/dub", headers=riya, json={"lang": "Hindi!"}).status_code == 422
     assert client.get("/posts/db_1/dub", headers=riya).json()["status"] == "none"
+
+
+def test_a_hidden_drop_makes_nothing_and_the_hold_is_released(client, riya):
+    from app.db import SessionLocal
+    from app import models as M, dubbing as D, video_ops as V
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); mo = V._month()
+        db.merge(M.Post(id="db_h", author_id=u.id, kind="video", text="v", media_kind="video", media_url="/media/x.mp4", hidden=True))
+        db.merge(M.KV(ns="vusage", key=f"{u.id}:{mo}", value={"sec": 0, "held": 30}))
+        db.merge(M.KV(ns=D.NS, key="db_h", value={"status": "running", "by": u.id, "src": "/media/x.mp4", "lang": "hi", "held": 30, "month": mo, "started": M.now_ms()})); db.commit()
+        row = db.get(M.KV, (D.NS, "db_h"))
+        assert D.process(db, row) == "failed" and "file" not in row.value
+        assert db.get(M.KV, ("vusage", f"{u.id}:{mo}")).value == {"sec": 0, "held": 0}      # released, nothing charged
+
+
+def test_the_persons_speech_text_is_in_their_export_and_named_for_erasure(client, riya):
+    from app.db import SessionLocal
+    from app import models as M, export_kv, erase_extra
+    assert "vdub" in erase_extra.BY_POST
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="vdub", key="db_x", value={"status": "done", "by": "usr_riya", "lang": "ta", "lines": [{"at": 0, "until": 1, "said": "hi", "dubbed": "வணக்கம்"}], "at": 1})); db.commit()
+        out, missing = export_kv.export(db, "usr_riya")
+    assert out["vdub"][0]["lines"][0]["dubbed"] == "வணக்கம்" and "vdub" not in missing
