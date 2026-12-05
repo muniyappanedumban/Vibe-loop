@@ -23,6 +23,7 @@ from .perms import perm
 BASE["features"].setdefault("auditChain", False); META["auditChain"] = ("core", "vibeloop5", "normal", [])
 router = APIRouter(tags=["audit"])
 NS, KEY, BATCH = "auditChain", "anchors", 5000
+SETTLE_MS, RECENT = 120_000, 20      # rows are anchored once 2 minutes old; a normal look checks the last 20 anchors
 READ = perm("audit.read")
 
 
@@ -49,15 +50,23 @@ def on(db: Session) -> bool:
     return bool(feature(db, None, "auditChain"))
 
 
-def anchor(db: Session) -> dict | None:
-    """One anchor over up to BATCH rows written since the last one. Under the KV row's lock, so two servers never anchor the same range."""
+def anchor(db: Session, now: int | None = None) -> dict | None:
+    """One anchor over up to BATCH rows written since the last one. Under the KV row's lock, so two servers never anchor the same range.
+    Ids are handed out at INSERT but commit in any order (vibeloop4 FIX 1): only rows older than SETTLE_MS are taken, so a slower
+    transaction with a lower id has committed by then, and the exact ids are kept with the anchor so verify() compares the set, not a count."""
     from .kvutil import kv_lock
+    now = M.now_ms() if now is None else now
     row = kv_lock(db, NS, KEY, {"items": []}); items = list((row.value or {}).get("items") or [])
     last = items[-1] if items else {"toId": 0, "hash": ""}
-    rows = _rows(db, int(last["toId"]))
+    rows = []
+    for r in _rows(db, int(last["toId"])):      # in id order, up to the first row that isn't settled yet (it and later ones wait for the next round)
+        if r.at >= now - SETTLE_MS: break
+        rows.append(r)
     if not rows: db.rollback(); return None
-    a = {"fromId": rows[0].id, "toId": rows[-1].id, "n": len(rows), "hash": _digest(last["hash"], rows), "at": M.now_ms()}
-    row.value = {"items": [*items, a]}; db.commit(); return a
+    a = {"fromId": rows[0].id, "toId": rows[-1].id, "n": len(rows), "ids": [r.id for r in rows], "hash": _digest(last["hash"], rows), "at": now}
+    row.value = {"items": [*items, a]}; db.commit()
+    import logging; logging.getLogger("vibeloop.audit_chain").info("audit anchor %s-%s %s", a["fromId"], a["toId"], a["hash"])   # LOW b: the newest hash leaves the database too (log shipping), so a deleted tail shows
+    return a
 
 
 def anchor_if_on(db: Session) -> None:
@@ -67,22 +76,30 @@ def anchor_if_on(db: Session) -> None:
         if not anchor(db): break
 
 
-def verify(db: Session) -> dict:
+def verify(db: Session, full: bool = False) -> dict:
+    """The last RECENT anchors by default (LOW a: no full rehash on every look), all of them with full=True. A range is broken when an
+    anchored row changed or is gone. A row that committed late inside an anchored range (lower id, slower transaction) is not an anchored row:
+    it is counted as lateRows and shown, never called tampering."""
     items = list(((db.get(M.KV, (NS, KEY)) or M.KV(value={})).value or {}).get("items") or [])
-    prev, broken = "", None
-    for a in items:
-        rows = _rows(db, int(a["fromId"]) - 1, int(a["toId"]), None)
-        if len(rows) != a["n"] or not rows or rows[0].id != a["fromId"] or not hmac.compare_digest(_digest(prev, rows), a["hash"]):
+    start = 0 if full else max(0, len(items) - RECENT)
+    prev, broken, late = (items[start - 1]["hash"] if start else ""), None, 0
+    for a in items[start:]:
+        have = {r.id: r for r in _rows(db, int(a["fromId"]) - 1, int(a["toId"]), None)}
+        ids = a.get("ids") or sorted(have)
+        rows = [have[i] for i in ids if i in have]
+        late += len(set(have) - set(ids))
+        if len(rows) != len(ids) or not hmac.compare_digest(_digest(prev, rows), a["hash"]):
             broken = {"fromId": a["fromId"], "toId": a["toId"], "at": a["at"]}; break
         prev = a["hash"]
     upto = items[-1]["toId"] if items else 0
     later = db.scalar(select(func.count()).select_from(M.Audit).where(M.Audit.id > upto)) or 0
-    return {"on": on(db), "anchors": len(items), "rowsAnchored": sum(int(a["n"]) for a in items), "notYetAnchored": later, "broken": broken}
+    return {"on": on(db), "anchors": len(items), "checked": len(items) - start, "full": full or start == 0, "rowsAnchored": sum(int(a["n"]) for a in items),
+            "notYetAnchored": later, "lateRows": late, "latestHash": items[-1]["hash"] if items else None, "broken": broken}
 
 
 @router.get("/admin/audit/chain")
-def chain_status(a: M.User = Depends(READ), db: Session = Depends(get_db)):
-    return verify(db)
+def chain_status(full: bool = False, a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    return verify(db, full)
 
 
 @router.post("/admin/audit/chain/anchor")
