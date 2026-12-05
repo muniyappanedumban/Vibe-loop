@@ -161,6 +161,19 @@ def build_slowmo_cmd(src: str, out: str, start: float, end: float, factor: float
         fc = v + "[v0][v1][v2]concat=n=3:v=1:a=0[v]"; maps = ["-map", "[v]", "-an"]
     return [FFMPEG, "-y", "-v", "error", "-i", src, "-filter_complex", fc, *maps, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
 
+def build_loop_cmd(src: str, out: str, duration: float, fade: float, audio: bool) -> list[str]:
+    """Loop Magic (L948): the clip from `fade` s to its end, with its first `fade` s cross-faded onto the end, so the last frame
+    leads into the first and it loops without a jump. The result is `fade` s shorter."""
+    f = max(0.2, min(float(fade), 1.0, duration / 3)); d = f"{duration:.3f}"; fs = f"{f:.3f}"; off = f"{duration - 2 * f:.3f}"
+    fc = (f"[0:v]split[va][vb];[va]trim={fs}:{d},setpts=PTS-STARTPTS[body];[vb]trim=0:{fs},setpts=PTS-STARTPTS[head];"
+          f"[body][head]xfade=transition=fade:duration={fs}:offset={off}[v]")
+    maps = ["-map", "[v]"]
+    if audio:
+        fc += f";[0:a]asplit[xa][xb];[xa]atrim={fs}:{d},asetpts=PTS-STARTPTS[ab];[xb]atrim=0:{fs},asetpts=PTS-STARTPTS[ah];[ab][ah]acrossfade=d={fs}[a]"
+        maps += ["-map", "[a]", "-c:a", "aac", "-b:a", "128k"]
+    else: maps += ["-an"]
+    return [FFMPEG, "-y", "-v", "error", "-i", src, "-filter_complex", fc, *maps, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
+
 def poster_cmd(src: str, out: str, at: float = 0.3) -> list[str]:
     return [FFMPEG, "-y", "-v", "error", "-ss", f"{max(0.0, at):.3f}", "-i", src, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", out]
 
@@ -265,6 +278,8 @@ def _process(db: Session, job_row: M.KV) -> str:
             green_screen.apply(db, p, tmp_vid, go, path_of, release)
             from . import slow_magic     # features.slowMagic, OFF: one part of the clip in slow motion
             slow_magic.apply(db, p, tmp_vid, go)
+            from . import loop_magic     # features.loopMagic, OFF: a seamless loop, last of the effects
+            loop_magic.apply(db, p, tmp_vid, go)
             from . import timeline_render   # R49: music/SFX mix with ducking + caption burn-in (features.videoTimeline, OFF)
             if tl is not None: timeline_render.apply(db, p, tmp_vid, has_audio(src_path), go, path_of, FFMPEG, media_dir(), tl)
         go(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
@@ -312,7 +327,7 @@ def _process(db: Session, job_row: M.KV) -> str:
     p.media = media
     # The edit is now baked into the file: playback must not trim or speed it up again; captions keep their (shifted) timings.
     p.edit = {"trimStart": 0, "trimEnd": 0, "speed": 1, "captions": shift_captions(edit if not duet else {"captions": edit.get("captions")}), "rendered": True, "source": job["src"], "poster": poster_url,
-              **{k: v for k, v in (p.edit or {}).items() if k.startswith("duet") or k in ("recipe", "next", "greenScreen", "slowMagic", "fxBase")}, **kept}
+              **{k: v for k, v in (p.edit or {}).items() if k.startswith("duet") or k in ("recipe", "next", "greenScreen", "slowMagic", "loopMagic", "fxBase")}, **kept}
     for c in approved: ad_seen.keep(db, c)
     if held: voice_effects.release(p, wish)
     status = finish("done", None, out=vid_url, poster=poster_url, durationSec=vid_mf.duration_sec)

@@ -2,7 +2,7 @@
 They share one base: edit.fxBase = the video before the FIRST effect, so every re-render starts from it and no effect is applied twice."""
 from . import models as M
 
-EFFECTS = ("greenScreen", "slowMagic")
+EFFECTS = ("greenScreen", "slowMagic", "loopMagic")
 
 
 def set_effect(db, p: M.Post, u: M.User, key: str, value: dict) -> bool:

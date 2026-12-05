@@ -6442,5 +6442,11 @@
  "app.screens.Studio.q_hd": "Higher quality",
  "app.screens.Studio.q_sd": "Smaller file",
  "app.screens.Studio.then_label": "First photo, e.g. 2019",
- "app.screens.Studio.now_label": "Second photo, e.g. Today"
+ "app.screens.Studio.now_label": "Second photo, e.g. Today",
+ "app.screens.SlowMagic.loop_title": "Seamless loop",
+ "app.screens.SlowMagic.loop_how": "The start fades into the end, so the video plays round without a jump. It gets half a second shorter.",
+ "app.screens.SlowMagic.loop_apply": "Make it loop",
+ "app.screens.SlowMagic.loop_remove": "Remove loop",
+ "app.screens.SlowMagic.loop_removed": "Loop removed.",
+ "app.screens.SlowMagic.loop_queued": "Your video is being made to loop. It updates in a few minutes."
 }
