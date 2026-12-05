@@ -260,7 +260,7 @@ def plans(module: Literal["glow", "hush"] | None = None, type: Literal["business
     return [x for x in out if (not module or x["module"] in (module, "both")) and listed(db, u, type, x, mine)]
 
 @router.get("/money/fee-quote")
-def quote(kind: Literal["tip", "product", "membership", "gift"], amount: int = Query(ge=100, le=10_000_000), creatorId: str = Query(max_length=40),
+def quote(kind: Literal["tip", "product", "membership", "gift", "coaching"], amount: int = Query(ge=100, le=10_000_000), creatorId: str = Query(max_length=40),
           u: M.User = Depends(write_limit("fee_quote")), db: Session = Depends(get_db)):
     """Before checkout: the platform fee and what the creator gets, for this kind and amount (row 1661). A per-creator rate is
     seen by whoever is about to pay that creator (that is the point of showing the fee); the limit stops reading everyone's."""

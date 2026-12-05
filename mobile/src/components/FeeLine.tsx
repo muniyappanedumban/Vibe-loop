@@ -7,7 +7,7 @@ import { call, online } from '../lib/api';
 import { rupees } from '../lib/earnTools';
 
 type Quote = { amount: number; platformFee: number; creatorGets: number; creatorSale: boolean };
-export function FeeLine({ kind, amount, creatorId }: { kind: 'tip' | 'product' | 'membership' | 'gift'; amount: number; creatorId: string }) {
+export function FeeLine({ kind, amount, creatorId }: { kind: 'tip' | 'product' | 'membership' | 'gift' | 'coaching'; amount: number; creatorId: string }) {
   const [q, setQ] = useState<Quote | null>(null);
   useEffect(() => { let live = true; setQ(null); if (!online() || amount < 100) return;
     const t = setTimeout(() => call<Quote>('GET', `/money/fee-quote?kind=${kind}&amount=${amount}&creatorId=${encodeURIComponent(creatorId)}`).then(r => { if (live) setQ(r); }).catch(() => {}), 300);
