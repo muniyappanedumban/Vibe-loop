@@ -95,3 +95,91 @@ def self_chat(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         with db.begin_nested(): db.add(c); db.flush()
     except IntegrityError: c = db.scalar(select(M.Conv).where(M.Conv.pair_key == k))      # two taps at once: one chat
     db.commit(); return conv_json(db, c, u)
+
+
+# R164 L1277 Drop Request (features.dropRequest, OFF): ask somebody in the chat for a file. It is an ordinary message (so blocks, the PIN lock,
+# fading and every send rule apply) that carries ref {type: "filereq", status}; a file sent as a reply to it marks it "sent".
+from .config_resolver import BASE as _B2  # noqa: E402
+from .feature_registry import META as _M2  # noqa: E402
+_B2["features"].setdefault("dropRequest", False); _M2["dropRequest"] = ("hush", "vibeloop2", "normal", [])
+from pydantic import BaseModel as _BM, Field as _F  # noqa: E402
+
+
+class FileAskIn(_BM): text: str = _F(min_length=1, max_length=200)
+
+
+@router.post("/conv/{cid}/file-request")
+def ask_for_file(cid: str, b: FileAskIn, u: M.User = Depends(__import__("app.ratelimit", fromlist=["write_limit"]).write_limit("message")), db: Session = Depends(get_db)):
+    from .realtime import section_on; section_on(db, u, "dropRequest")
+    from .routes_chat import MsgIn, send_into
+    c = get_conv(db, cid, u)
+    return send_into(db, c, MsgIn(text=b.text.strip()), u, ref={"type": "filereq", "status": "open"})
+
+
+def answered(db: Session, m: M.ChatMsg) -> None:
+    """Called by send_into after a file went out as a reply: the request it answers (somebody else's, open, same chat) is marked sent."""
+    if not m.reply_to or m.kind not in ("file", "voice"): return
+    r = db.get(M.ChatMsg, m.reply_to)
+    if r and r.conv_id == m.conv_id and r.sender != m.sender and isinstance(r.ref, dict) and r.ref.get("type") == "filereq" and r.ref.get("status") == "open":
+        r.ref = {**r.ref, "status": "sent", "by": m.sender, "msg": m.id}
+
+
+# R164 L1208 Batch Drop (features.batchDrop, OFF): several files in one action. Each goes through the one send path (owner, size, type,
+# blocks, filters, switches); the words go with the first. Ownership of every file is checked before the first is sent; after that it stops
+# at the first refusal (a scan hold, a type or size rule): those before it stay sent, as if they had been sent one by one. Each file counts
+# against the message limit.
+_B2["features"].setdefault("batchDrop", False); _M2["batchDrop"] = ("hush", "vibeloop2", "normal", [])
+BATCH_MAX = 10
+
+
+class BatchIn(_BM):
+    urls: list[str] = _F(min_length=2, max_length=BATCH_MAX); text: str = _F(default="", max_length=1000)
+
+
+@router.post("/conv/{cid}/batch")
+def send_batch(cid: str, b: BatchIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import section_on; section_on(db, u, "batchDrop")
+    from .routes_chat import MsgIn, AttachIn, send_into
+    from pydantic import ValidationError
+    from fastapi import HTTPException as _HE
+    c = get_conv(db, cid, u)
+    try: items = [MsgIn(attachment=AttachIn(url=x), text=b.text.strip() if i == 0 else "") for i, x in enumerate(dict.fromkeys(b.urls))]
+    except ValidationError: raise _HE(400, "Each file must be an upload of yours (/media/…)")
+    for it in items:      # checked first, sent second: no half batch
+        mf = db.get(M.MediaFile, it.attachment.url.split("/")[-1].split(".")[0])
+        if not mf or mf.owner_id != u.id: raise _HE(400, "Upload the files first")
+    from .ratelimit import enforce_write, client_ip
+    out = []
+    for it in items:
+        enforce_write("message", u.id, "", db, u); out.append(send_into(db, c, it, u))
+    return {"messages": out}
+
+
+# R164 L1275 Plan Bubble (features.planBubble, OFF): turn a message I can read into a task or an event in my own planner, with a pointer back
+# to the message. Only my planner: nobody is added (sharing stays the planner's own invitation, which asks them first). The words are copied
+# once; a message that is end-to-end encrypted, view-once, a Zap or deleted can't be turned into one (the server can't, or mustn't, read it).
+_B2["features"].setdefault("planBubble", False); _M2["planBubble"] = ("hush", "vibeloop2", "normal", ["planner"])
+
+
+class PlanIn(_BM):
+    kind: str = _F(pattern="^(task|event)$"); at: int | None = None; title: str | None = _F(default=None, max_length=120)
+
+
+@router.post("/messages/{mid}/plan")
+def message_to_plan(mid: str, b: PlanIn, u: M.User = Depends(__import__("app.ratelimit", fromlist=["write_limit"]).write_limit("post")), db: Session = Depends(get_db)):
+    from fastapi import HTTPException as _HE
+    from .realtime import section_on; section_on(db, u, "planBubble")
+    m, c = get_msg(db, mid, u)
+    if m.deleted or m.enc or m.kind in ("viewonce", "snap", "system"): raise _HE(409, "This message can't become a plan")
+    from . import private_chats as PCx
+    if PCx.is_locked(db, u, c): raise _HE(409, "A message from a locked chat can't become a plan")      # its words would sit outside the lock (as translation, local_ai)
+    if m.expires_at: raise _HE(409, "This message fades: it can't become a plan")      # its words would outlive the timer the chat chose
+    title = " ".join((b.title or m.text or "").split())[:120]
+    if not title: raise _HE(400, "Give it a name")
+    from . import planner as P
+    body = {"title": title}
+    if b.kind == "event":
+        if b.at is None: raise _HE(400, "Choose a date and time")
+        body["at"] = b.at; out = P.add_event(body, None, u, db)
+    else: out = P.add_task(body, None, u, db)
+    return {**out, "fromMessage": {"id": m.id, "convId": c.id}}
