@@ -44,7 +44,8 @@ def pro_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         if ok_post and not my_jobs: steps.append({"id": "post_job", "text": "Post your first job (reviewed before it goes live)", "route": "HiringNewJob"})
     return {"mode": mode, "adult": adult,
             "profile": {"exists": bool(prof), "verification": vstatus, "optIn": bool(prof and prof.get("jobApplicationsOptIn"))},
-            "organisation": {"orgId": (seat.value or {}).get("orgId") if seat else oid, "verified": bool(oid), "canPostForOrg": bool(oid),
+            "organisation": {"orgId": ((seat.value or {}).get("orgId") if seat else oid) or (db.scalar(select(A.Advertiser.id).where(A.Advertiser.owner_id == u.id).limit(1))),      # the owner's own business also before it is verified (legal details, verification)
+                             "verified": bool(oid), "canPostForOrg": bool(oid),
                              "owner": bool(db.scalar(select(A.Advertiser.id).where(A.Advertiser.owner_id == u.id).limit(1)))},
             "hiring": {"candidate": {"applications": sum(my_apps.values()), "byStatus": my_apps},
                        "employer": {"canPost": ok_post, "jobs": sum(my_jobs.values()), "byStatus": my_jobs}},
