@@ -60,7 +60,7 @@ def test_an_under_18_or_suspended_authors_event_does_not_show_to_strangers(clien
             if not db.get(M.User, uid): db.add(M.User(id=uid, email=f"{uid}@t.example", handle="@" + uid.replace("_", ""), name="N " + uid, role="user", password_hash="!x", **k))
         db.flush()
         for i, a in (("lv_sa1", "sa_kid"), ("lv_sa2", "sa_gone"), ("lv_sa3", "u1")):
-            if not db.get(M.LiveEvent, i): db.add(M.LiveEvent(id=i, author_id=a, title="Quasarfest night", at=M.now_ms(), status="live", audience="public", started_at=M.now_ms()))
+            if not db.get(M.LiveEvent, i): db.add(M.LiveEvent(id=i, author_id=a, title="Quasarfest night", at=M.now_ms(), hue=200, room=i, status="live", audience="public", started_at=M.now_ms()))
         db.commit()
     set_features(client, admin, unifiedSearch=True)
     try:
