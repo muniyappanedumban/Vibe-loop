@@ -608,6 +608,10 @@ def expire_guests(db: Session, c: M.Conv) -> list[str]:
     """Before anything new goes into a group: guests whose time is over are out first, so nothing new reaches them (no commit here)."""
     gone = [i for i in list(c.members or []) if guest_over(c, i)]
     for i in gone: _drop(c, i)
+    if gone:
+        from .session_end import after_commit
+        from .realtime import publish
+        after_commit(db, publish, gone, {"type": "conv.removed", "convId": c.id})      # their app hears it at once, after the commit
     return gone
 
 

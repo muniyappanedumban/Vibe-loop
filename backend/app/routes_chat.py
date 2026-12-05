@@ -420,7 +420,13 @@ def publish_msg(db: Session, c: M.Conv, m: M.ChatMsg, kind: str = "message.new")
             now = M.now_ms()      # a phone that fetches the chat right now writes the same row (receipts.mark_delivered_ids): that must not stop the message
             db.execute(insert(M.MessageReceipt).values([{"message_id": m.id, "user_id": i, "delivered_at": now} for i in sorted(online)]).on_conflict_do_nothing()); db.commit()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(c.members or [""])))}; same: dict[str, tuple[dict, list]] = {}
+    ended = set()
+    if c.group:      # R164 Guest Window: an ended guest gets no frame of any kind (an edit or a reaction too), and is told the group is gone
+        from .routes_groups import guest_over
+        ended = {i for i in c.members if guest_over(c, i)}
+        if ended: publish(list(ended), {"type": "conv.removed", "convId": c.id})
     for i in c.members:
+        if i in ended: continue
         if viewer := users.get(i):
             evt = {"type": kind, "convId": c.id, "message": msg_json(db, m, viewer)}; same.setdefault(json.dumps(evt, sort_keys=True, default=str), (evt, []))[1].append(i)
     for evt, who in same.values(): publish(who, evt)      # most members see the same: one event for all of them, not one each
