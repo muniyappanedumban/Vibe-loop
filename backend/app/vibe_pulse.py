@@ -35,7 +35,10 @@ def making(db: Session, uid: str, a: int, b: int) -> dict:
 
 
 def talking(db: Session, uid: str, a: int, b: int) -> dict:
-    return {"messagesSent": _n(db, select(func.count()).select_from(M.Message).where(M.Message.sender == uid, M.Message.at >= a, M.Message.at < b))}
+    """Hush messages this person sent (chat_messages; ix_chat_messages_sender_at). Deleted ones and scheduled ones not yet gone are left out."""
+    t = M.now_ms(); c = M.ChatMsg
+    return {"messagesSent": _n(db, select(func.count()).select_from(c).where(c.sender == uid, c.at >= a, c.at < b, c.deleted == False,  # noqa: E712
+                                                                            (c.send_at.is_(None)) | (c.send_at <= t)))}
 
 
 def time_spent(db: Session, u: M.User) -> dict | None:

@@ -60,3 +60,12 @@ def test_time_shows_only_while_wellbeing_is_on(client, u1, monkeypatch):
     assert t and t["minutes"] >= 12 and len(t["days"]) == 7
     monkeypatch.setitem(BASE["features"], "wellbeing", False)
     assert client.get("/me/vibepulse", headers=u1).json()["time"] is None
+
+
+def test_messages_sent_counts_hush_messages(client, u1, riya, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    monkeypatch.setitem(BASE["features"], "vibePulse", True)
+    before = client.get("/me/vibepulse", headers=riya).json()["talking"]["messagesSent"]
+    assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": "pulse hi"}).status_code in (200, 201)
+    assert client.get("/me/vibepulse", headers=riya).json()["talking"]["messagesSent"] == before + 1
