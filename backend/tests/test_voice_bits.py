@@ -61,6 +61,9 @@ def test_voice_note_on_a_photo_post(client, riya, monkeypatch):
     assert client.put("/posts/vb_photo/voice-caption", headers=u1, json={"mediaUrl": url1}).status_code == 404      # asked, not accepted yet
     with SessionLocal() as db: db.get(M.KV, ("collab", "vb_photo")).value = {"partner": them, "status": "accepted", "by": me}; db.commit()
     assert client.put("/posts/vb_photo/voice-caption", headers=u1, json={"mediaUrl": url}).status_code == 400       # still only one's own clip
+    assert client.put("/posts/vb_photo/voice-caption", headers=u1, json={"mediaUrl": url1}).status_code == 409      # the author's own voice stays
+    assert client.get("/posts/vb_photo/voice-caption", headers=riya).json()["url"] == url
+    client.delete("/posts/vb_photo/voice-caption", headers=riya)
     assert client.put("/posts/vb_photo/voice-caption", headers=u1, json={"mediaUrl": url1}).status_code == 200      # the collaborator narrates
     assert client.get("/posts/vb_photo/voice-caption", headers=riya).json()["url"] == url1
     assert client.delete("/posts/vb_photo/voice-caption", headers=riya).json() == {"ok": True}                      # the author can take it off

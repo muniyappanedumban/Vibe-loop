@@ -94,6 +94,9 @@ def _my_photo_post(db: Session, u: M.User, pid: str) -> M.Post:
 @router.put("/posts/{pid}/voice-caption")
 def put_caption(pid: str, b: ClipIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "voiceCaption"); p = _my_photo_post(db, u, pid); v = _clip(db, u, b.mediaUrl, CAPTION_SEC)
+    had = db.get(M.KV, ("voice_caption", p.id))
+    if had and p.author_id != u.id and (had.value or {}).get("by") != u.id:      # a collaborator never replaces somebody else's voice (vibeloop2)
+        raise HTTPException(409, "The post already has a voice note; ask its author to take it off")
     kv_put(db, "voice_caption", p.id, {**v, "by": u.id}); _uses(db, "voice_caption", p.id, u.id, v["media"]); db.commit(); return {"url": v["url"], "sec": v["sec"]}
 
 
