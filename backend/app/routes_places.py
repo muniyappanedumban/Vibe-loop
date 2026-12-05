@@ -116,7 +116,7 @@ def reverse(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-
         except (httpx.HTTPError, ValueError): pass
     from .geo_india import nearest_office      # L665: no maps key (or no answer): the nearest imported post office within 15 km, as a name
     try: office = nearest_office(db, la, ln)
-    except Exception: office = None
+    except Exception: db.rollback(); office = None      # a database error here must not leave the session in a failed transaction (vibeloop2 read)
     return {"name": office or "", "lat": la, "lng": ln, "approximate": True, **({"source": "post_office"} if office else {})}
 
 
