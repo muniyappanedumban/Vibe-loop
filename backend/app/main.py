@@ -1289,6 +1289,7 @@ from . import routes_app_feedback; app.include_router(routes_app_feedback.router
 from . import passkeys; app.include_router(passkeys.router)  # A11 passkey sign-in (features.passkeys, OFF)
 from . import trusted_devices; app.include_router(trusted_devices.router)  # R114 port: CAT10K M027 trusted devices (checkup = Vibe Shield)
 from . import geo_india_ready; app.include_router(geo_india_ready.router)  # R114 port: two staff declare the place list ready (location_gate asks it)
+from . import vibe_bridge; app.include_router(vibe_bridge.router)  # R167.19 VibeBridge (features.vibeBridge, OFF)
 from . import routes_analytics; app.include_router(routes_analytics.router)  # DAU/WAU/MAU, retention, funnel
 from . import routes_highlights; app.include_router(routes_highlights.router)  # Blink archive + profile highlights
 from . import post_tags as _post_tags  # noqa: F401  R104: post_tags table + its flush hook (kept with posts.tags)
