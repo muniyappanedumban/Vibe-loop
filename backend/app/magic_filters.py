@@ -56,7 +56,7 @@ def set_off(b: OffIn, a: M.User = Depends(perm("config")), db: Session = Depends
     if bad: raise HTTPException(400, f"Unknown filter {bad[0]}")
     from .kvutil import kv_lock
     kv_lock(db, "magic_filters", "off").value = {"off": sorted(set(b.off))}      # locked: no lost update against PUT /admin/filters
-    audit(db, a.id, "magic.filters_off", ",".join(b.off)); db.commit()
+    audit(db, a.handle, "magic.filters_off", ",".join(b.off)); db.commit()
     return {"off": sorted(set(b.off))}
 
 def vf(name: str, strength: float) -> str:
