@@ -12,6 +12,14 @@ fixed label. JWT_SECRET then signs sign-ins only, so rotating it after a leak br
   subkey("onetap.<app>")     the name a OneTap partner knows a person by
   subkey("webviews")         one visitor of a public page counts once a day (web_views)
   subkey("ads.convdedupe")   the key that makes an app conversion count once
+  subkey("search.day")       the day's pseudonym of a searcher (search_ux; quality numbers count people, never name them)
+  subkey("promo.visitor")    the day's pseudonym of a promo link's visitor (promo_links; the address is never stored)
+  subkey("two-step-pin")     the two-step PIN is hashed over this MAC, checked with verify_rotating
+
+Rotating HMAC_ROOT_KEY (R162): set the new one as HMAC_ROOT_KEY and the old one as HMAC_ROOT_KEY_PREVIOUS. What is checked by recomputing a stored
+keyed value (the two-step PIN) asks macs(): the current root first, then the previous. A match on the previous one is stored again with the current
+(the caller does it at the next correct use). Remove HMAC_ROOT_KEY_PREVIOUS once nothing needs it; anything not used by then must be set again.
+The safety PIN (duress.py) doesn't depend on this root: each PIN has its own key, stored encrypted under MASTER_KEY, which rotates on its own.
 
 Rollover: what was signed with the OLD derivation (from JWT_SECRET) is still accepted while HMAC_LEGACY_UNTIL (unix seconds, env) is in the
 future, so live step-up tokens, ad tokens, click ids and game results don't break at the switch. Set it at deploy to deploy time + the longest
@@ -49,3 +57,19 @@ def mac(label: str, msg: bytes, n: int | None = None, hexed: bool = True):
     d = hmac.new(subkey(label), msg, hashlib.sha256)
     out = d.hexdigest() if hexed else d.digest()
     return out[:n] if n else out
+
+
+def macs(label: str, msg: bytes) -> list[str]:
+    """The hex MAC under the current root, then under HMAC_ROOT_KEY_PREVIOUS if one is set (R162). Index 0 is what new values are stored with."""
+    from . import config as c
+    out = [mac(label, msg)]
+    prev = (getattr(c, "HMAC_ROOT_KEY_PREVIOUS", "") or "").encode()
+    if prev and prev != c.HMAC_ROOT_KEY.encode(): out.append(hmac.new(_derive(prev, label), msg, hashlib.sha256).hexdigest())
+    return out
+
+
+def verify_rotating(label: str, msg: bytes, check) -> tuple[bool, bool]:
+    """check(mac_hex) -> bool against what is stored. Returns (matched, upgrade): upgrade = it matched only under the previous root,
+    so the caller should store it again with macs(label, msg)[0]. Every candidate is checked, so the time doesn't tell which one matched."""
+    hits = [bool(check(m)) for m in macs(label, msg)]
+    return any(hits), any(hits) and not hits[0]
