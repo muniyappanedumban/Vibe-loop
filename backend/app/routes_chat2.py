@@ -121,3 +121,30 @@ def send_batch(cid: str, b: BatchIn, u: M.User = Depends(current_user), db: Sess
         mf = db.get(M.MediaFile, it.attachment.url.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id: raise _HE(400, "Upload the files first")
     return {"messages": [send_into(db, c, it, u) for it in items]}
+
+
+# R164 L1275 Plan Bubble (features.planBubble, OFF): turn a message I can read into a task or an event in my own planner, with a pointer back
+# to the message. Only my planner: nobody is added (sharing stays the planner's own invitation, which asks them first). The words are copied
+# once; a message that is end-to-end encrypted, view-once, a Zap or deleted can't be turned into one (the server can't, or mustn't, read it).
+_B2["features"].setdefault("planBubble", False); _M2["planBubble"] = ("hush", "vibeloop2", "normal", ["planner"])
+
+
+class PlanIn(_BM):
+    kind: str = _F(pattern="^(task|event)$"); at: int | None = None; title: str | None = _F(default=None, max_length=120)
+
+
+@router.post("/messages/{mid}/plan")
+def message_to_plan(mid: str, b: PlanIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from fastapi import HTTPException as _HE
+    from .realtime import section_on; section_on(db, u, "planBubble")
+    m, c = get_msg(db, mid, u)
+    if m.deleted or m.enc or m.kind in ("viewonce", "snap", "system"): raise _HE(409, "This message can't become a plan")
+    title = " ".join((b.title or m.text or "").split())[:120]
+    if not title: raise _HE(400, "Give it a name")
+    from . import planner as P
+    body = {"title": title}
+    if b.kind == "event":
+        if b.at is None: raise _HE(400, "Choose a date and time")
+        body["at"] = b.at; out = P.add_event(body, None, u, db)
+    else: out = P.add_task(body, None, u, db)
+    return {**out, "fromMessage": {"id": m.id, "convId": c.id}}
