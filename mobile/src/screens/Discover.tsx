@@ -1,5 +1,8 @@
 import { t as $t } from '../lib/config';
 import { spotlightOn } from './Spotlight';
+import { vibeIdOn } from './VibeId';
+import { constellationOn } from './Constellation';
+import { vibeTraceOn, vibeCapsuleOn, vibeArchiveOn, vibeFlowOn } from '../lib/vibeModules';
 import { lensOf } from '../lib/config';
 import { useLiveSync } from '../lib/sync';
 // Drift — discovery grid (Explore): search, trending tags, a 3-column grid of Drops & Flicks, Hoods to join.
@@ -27,6 +30,8 @@ import { useMotion } from '../lib/motion';
 
 export function Explore({ navigation }: any) {
   useLiveSync(); const spot = useConfig(s => spotlightOn(s.cfg.features));   // R164 (OFF)
+  const vid = useConfig(s => vibeIdOn(s.cfg.features)); const stars = useConfig(s => constellationOn(s.cfg.features));   // R167-01, R167-04 (OFF)
+  const trace = useConfig(s => vibeTraceOn(s.cfg.features)); const caps = useConfig(s => vibeCapsuleOn(s.cfg.features)); const arch = useConfig(s => vibeArchiveOn(s.cfg.features)); const flowOn = useConfig(s => vibeFlowOn(s.cfg.features));   // R167-07/08/10/15 (OFF)
   const so = useSocial(); const tr = useT(); const [tag, setTag] = useState<string | null>(null); const [railSwipes, setRailSwipes] = useState(0);
   const peekOn = useSwitch('explorePeek'); const [peek, setPeek] = useState<any>(null); const [lift, setLift] = useState<{ id: string; n: number }>({ id: '', n: 0 });   // R72 slice 3 parts (OFF = as before)
   const tiltOn = useMotion('glow.r72_glow_feed_card_tilt_on_scroll'); const [tilt, setTilt] = useState(0); const tiltAt = React.useRef(0);
@@ -61,6 +66,12 @@ export function Explore({ navigation }: any) {
       <Pressable onPress={() => navigation.navigate('Search')} style={s.search} accessibilityRole="search"><Icon name="search" size={18} color={C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}>{$t("app.screens.Discover.seek_people_drops_tags_hoods", "Seek people, Drops, #tags, Hoods…")}</Text></Pressable>
       <GlowFinds navigation={navigation} />
       {spot ? <Row icon="star" title={$t("app.screens.Spotlight.title", "Stage")} sub={$t("app.screens.Spotlight.sub", "Most-watched short videos")} onPress={() => navigation.navigate('Spotlight')} /> : null}
+      {vid ? <Row icon="user" title={$t("app.screens.VibeId.title", "VibeID")} sub={$t("app.screens.VibeId.sub", "Your identity in one card")} onPress={() => navigation.navigate('VibeId')} /> : null}
+      {stars ? <Row icon="search" title={$t("app.screens.Constellation.title", "Constellation")} sub={$t("app.screens.Constellation.sub", "People who share your interests")} onPress={() => navigation.navigate('Constellation')} /> : null}
+      {trace ? <Row icon="library" title={$t("app.screens.VibeTrace.title", "Trace")} sub={$t("app.screens.VibeTrace.sub", "Your moments, only for you")} onPress={() => navigation.navigate('VibeTrace')} /> : null}
+      {caps ? <Row icon="library" title={$t("app.screens.VibeCapsules.title", "Capsules")} sub={$t("app.screens.VibeCapsules.sub", "Words for your future self")} onPress={() => navigation.navigate('VibeCapsules')} /> : null}
+      {arch ? <Row icon="library" title={$t("app.screens.VibeArchive.title", "Archive")} sub={$t("app.screens.VibeArchive.sub", "Everything you keep, together")} onPress={() => navigation.navigate('VibeArchive')} /> : null}
+      {flowOn ? <Row icon="search" title={$t("app.screens.VibeFlow.title", "Flow")} sub={$t("app.screens.VibeFlow.sub", "A journey through your interests")} onPress={() => navigation.navigate('VibeFlow')} /> : null}
       {hot.length ? <Text style={[T.tiny, { marginBottom: 6 }]}>{reg?.state ? `TRENDING IN ${(stateName(reg.state) ?? reg.state).toUpperCase()}` : 'TRENDING NEAR YOU'}</Text> : null}
       <Mo motionKey="glow.r72_discover_search_category_rail_bounce" trigger={railSwipes}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginBottom: S.md }} onScrollEndDrag={() => setRailSwipes(n => n + 1)}>
         <Mo motionKey="glow.r72_glow_feed_feed_filter_chip_slide" trigger={tag}><Chip label={$t("app.screens.Discover.all", "All")} active={!tag} onPress={() => setTag(null)} /></Mo>{chips.map(t => <Pop motionKey="glow.interest_chips" trigger={tag === t} key={t}>{(() => { const ch = <Chip label={hot.includes(t) ? `Hot: ${t.slice(1)}` : t} icon={hot.includes(t) ? undefined : 'hash'} active={tag === t} onPress={() => setTag(t)} />; return hot.includes(t) ? <Shine motionKey="glow.trending_tag" loops={2}>{ch}</Shine> : ch; })()}</Pop>)}

@@ -1316,6 +1316,14 @@ from . import speech; app.include_router(speech.router)  # voice typing via self
 from . import local_ai; app.include_router(local_ai.router)  # self-hosted read aloud (Piper) + translation (LibreTranslate), off by default
 from . import avatar_maker; app.include_router(avatar_maker.router)  # R164 avatar maker (features.avatarMaker, OFF)
 from . import spotlight; app.include_router(spotlight.router)  # R164 Spotlight (features.spotlight, OFF)
+from . import vibe_id; app.include_router(vibe_id.router)  # R167-01 VibeID (features.vibeId, OFF)
+from . import vibe_constellation; app.include_router(vibe_constellation.router)  # R167-04 (features.vibeConstellation, OFF)
+from . import vibe_trace; app.include_router(vibe_trace.router)  # R167-07 (features.vibeTrace, OFF)
+from . import vibe_capsule_place; app.include_router(vibe_capsule_place.router)  # R167-08 place capsules (features.vibeCapsulePlace, OFF); before vibe_capsule: /vibe-capsules/place
+from . import vibe_capsule; app.include_router(vibe_capsule.router)  # R167-08 (features.vibeCapsule, OFF)
+from . import vibe_echo; app.include_router(vibe_echo.router)  # R167-09 (features.vibeEcho, OFF)
+from . import vibe_archive; app.include_router(vibe_archive.router)  # R167-10 (features.vibeArchive, OFF)
+from . import vibe_flow; app.include_router(vibe_flow.router)  # R167-15 (features.vibeFlow, OFF)
 from . import snap_score; app.include_router(snap_score.router)  # R164 snap score (features.snapScore, OFF, adults only)
 from . import routes_vitals; app.include_router(routes_vitals.router)  # Vitals: real system health for Admin → Vitals (ops.read)
 from . import ads_delivery; app.include_router(ads_delivery.router)   # R114 port: why an ad did or did not show
