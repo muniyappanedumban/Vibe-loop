@@ -59,3 +59,28 @@ def test_hours_handover_feedback_delete_retention(client, admin, riya):
     assert client.get("/assistant/conversations", headers=riya).json() == []
     client.put("/admin/assistant/settings", headers=admin, json={"enabled": False})
     assert client.post("/assistant/conversations", headers=riya, json={}).status_code == 403
+
+
+def test_claude_answers_only_when_both_switches_are_on(client, admin, riya, monkeypatch):
+    """Owner 5 Dec: Claude Haiku 5.5 behind features.saathiClaude AND the admin's AI plug; caps and the stop in front; a refusal is no answer."""
+    from types import SimpleNamespace as NS
+    from app import claude_ai, routes_integrations
+    from app.config_resolver import BASE
+    sent = []
+    class Fake:
+        def __init__(self, stop="end_turn"): self.stop = stop; self.messages = self
+        def create(self, **kw):
+            sent.append(kw); return NS(stop_reason=self.stop, content=[NS(type="text", text="Open Settings, then Privacy.")])
+    c = conv(client, riya)
+    monkeypatch.setattr(claude_ai, "_client", lambda key: Fake())
+    assert not say(client, riya, c["id"], "zxqv blorp wibble").get("ai") and not sent                  # switch OFF: nothing is called
+    monkeypatch.setitem(BASE["features"], "saathiClaude", True)
+    assert not say(client, riya, c["id"], "zxqv blorp wibble").get("ai") and not sent                  # the plug is off
+    monkeypatch.setattr(routes_integrations, "get_config", lambda db, name: {"enabled": True, "provider": "anthropic", "apiKey": "k", "model": ""})
+    r = say(client, riya, c["id"], "how to hide my likes 9876543210")
+    assert r["ai"] and "Privacy" in r["text"] and r["offerHandover"]
+    kw = sent[-1]
+    assert kw["model"] == "claude-haiku-5-5" and kw["output_config"] == {"effort": "low"} and "temperature" not in kw
+    assert "9876543210" not in kw["messages"][0]["content"]                                             # masked before it leaves
+    monkeypatch.setattr(claude_ai, "_client", lambda key: Fake("refusal"))
+    assert not say(client, riya, c["id"], "zxqv blorp wibble").get("ai")                               # a refusal is no answer
