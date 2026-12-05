@@ -300,8 +300,9 @@ BASE["features"]["remarks"] = False  # R114 Remarks shown by the apps (vibeloop5
 # recommendation for features that were OFF. They named no features: this list is our recommendation, and the owner confirms it before any deploy.
 # Left OFF on purpose: chatExport (a chat's messages, the other person's too, leave the platform as a file; also waits on the Indian-script font pack, R21),
 # and gameRewards, rewardBadge and rewardSkin until a lawyer has checked Game Rewards (rewards already given stay with their owners).
+# blinkRichReplies (vlq #372) was taken out again: it is not in the released app (android-prod-2026120202) and the owner has not approved it, so it stays OFF.
 R112_ON = ("tabEditor", "amoledTheme", "emojiSections", "smartFolders", "catchUp", "commentThreads", "mentionSuggest", "shareProfileCard",
-           "silentMessages", "creatorHeart", "savedSearches", "topicFollow", "blinkRichReplies", "wellbeing", "adworks.ai", "adworks.learn")
+           "silentMessages", "creatorHeart", "savedSearches", "topicFollow", "wellbeing", "adworks.ai", "adworks.learn")
 R112_MOTION_ON = json.load(open(__import__("os").path.join(__import__("os").path.dirname(__file__), "data", "r112_motion_on.json")))   # vibeloop3's 199 proven web places
 BASE["motion"] = copy.deepcopy(BASE["motion"]); BASE["motion"]["places"].update(dict.fromkeys(R112_MOTION_ON, True))   # the other places keep their catalogue default
 BASE["designs"].update(dict.fromkeys(_DES.SIX, True))   # R112: every look can be picked; default stays "current" and userChoice True, so nobody's look changes
