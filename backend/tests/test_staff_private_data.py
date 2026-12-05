@@ -129,6 +129,15 @@ def plant_reported_mood():
         db.merge(M.Report(id="canary-moodreport", reporter_id="usr_riya", target="status:canary-mood", reason="spam", status="open")); db.commit()
     return "canary-moodreport"
 
+def plant_rollout():
+    """L274 experiments readout: it opens only for a feature with a rollout (its cohort salt). A rollout of "live" (already an id) with a holdout."""
+    from app.db import SessionLocal
+    from app import feature_registry as FR
+    with SessionLocal() as db:
+        rs = FR.rollouts_locked(db); rs["live"] = {**(rs.get("live") or {}), "pct": 50, "holdout": 10, "salt": "canary", "state": "published"}
+        FR._put(db, "featureRollouts", rs); db.commit()
+    return "live"
+
 def plant_lesson():
     """R90 Admin Academy: a published lesson (KV, so no table gives the route an id). Its body is free staff text: the sweep opens it like any other page."""
     from app.db import SessionLocal
@@ -188,7 +197,7 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
     from app import catalog10k as C
     assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
-    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute(), plant_r78_details(), plant_lesson(), plant_internship(), plant_reported_mood()] + plant_emergency(monkeypatch) + ["settings", "00001", "00023", "M001", "M001.A01", "A01", "live", __import__("datetime").date.today().isoformat()]; every = admin_param_gets(); assert len(every) >= 34, len(every)
+    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute(), plant_r78_details(), plant_lesson(), plant_internship(), plant_reported_mood(), plant_rollout()] + plant_emergency(monkeypatch) + ["settings", "00001", "00023", "M001", "M001.A01", "A01", "live", __import__("datetime").date.today().isoformat()]; every = admin_param_gets(); assert len(every) >= 34, len(every)
     ids = list(dict.fromkeys(ids))      # the rows of fill_empty_tables are among real_ids already
     paths = part_of(every, part); takes = takes_reason()
     client = type(client)(app, raise_server_exceptions=False); leaks, opened, sent = [], set(), 0
