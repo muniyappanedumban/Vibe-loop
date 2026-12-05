@@ -80,6 +80,7 @@ def build_cmd(src: str, out: str, edit: dict | None, audio: bool) -> list[str]:
     if end > start: cmd += ["-t", f"{end - start:.3f}"]
     cmd += ["-i", src]
     v = f"scale=-2:'min({MAX_HEIGHT},ih)':flags=bicubic,setpts=PTS/{speed:g}" if speed != 1 else f"scale=-2:'min({MAX_HEIGHT},ih)':flags=bicubic"
+    v = rotate_filter(e) + v + video_tools_filter(e)      # rotate first, so the height cap applies to the final frame
     cmd += ["-vf", v]
     if audio:
         from .media_helpers import audio_filters   # R71 #21: noise clean-up / loudness (keys present only while mediaHelpers is ON)
@@ -87,8 +88,25 @@ def build_cmd(src: str, out: str, edit: dict | None, audio: bool) -> list[str]:
         if af: cmd += ["-af", ",".join(af)]
         cmd += ["-c:a", "aac", "-b:a", "128k"]
     else: cmd += ["-an"]
-    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
+    crf = {"hd": "20", "sd": "28"}.get(str(e.get("quality") or "auto"), "23")      # R171 export quality (auto = as before)
+    cmd += ["-c:v", "libx264", "-preset", "veryfast", "-crf", crf, "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
     return cmd
+
+ROTATE = {90: "transpose=1", 180: "transpose=1,transpose=1", 270: "transpose=2"}
+
+def video_tools_filter(e: dict) -> str:
+    """R171 colour sliders (features.videoTools; the keys are passed only while it is ON). '' = as filmed."""
+    def n(k):
+        try: return max(-1.0, min(1.0, float(e.get(k) or 0)))
+        except (TypeError, ValueError): return 0.0
+    b, c, s = n("bright"), n("contrast"), n("saturation")
+    return f",eq=brightness={b * 0.25:.3f}:contrast={1 + c * 0.5:.3f}:saturation={1 + s:.3f}" if b or c or s else ""
+
+def rotate_filter(e: dict) -> str:
+    """R171 rotate, put BEFORE the size cap ('' = as filmed)."""
+    try: r = int(e.get("rotate") or 0)
+    except (TypeError, ValueError): r = 0
+    return ROTATE[r] + "," if r in ROTATE else ""
 
 def build_duet_cmd(left: str, right: str, out: str, layout: str, audio_l: bool, audio_r: bool) -> list[str]:
     """Duet (EM-13-052): original + new clip side by side (or stacked), each scaled to the same height/width, length of
@@ -165,6 +183,19 @@ def ramp_parts(start: float, end: float, speed: float, ramp: bool) -> list[tuple
 def build_slowmo_cmd(src: str, out: str, start: float, end: float, factor: float, audio: bool, ramp: bool = False) -> list[str]:
     """Slow Magic (L1107) and speed ramps (L1108): [start, end) at `factor` (0.25/0.5 slower, 1.5/2 faster), optionally eased in and out."""
     return build_speed_cmd(src, out, ramp_parts(max(0.0, start), max(start + 0.1, end), factor, ramp), audio)
+
+def build_loop_cmd(src: str, out: str, duration: float, fade: float, audio: bool) -> list[str]:
+    """Loop Magic (L948): the clip from `fade` s to its end, with its first `fade` s cross-faded onto the end, so the last frame
+    leads into the first and it loops without a jump. The result is `fade` s shorter."""
+    f = max(0.2, min(float(fade), 1.0, duration / 3)); d = f"{duration:.3f}"; fs = f"{f:.3f}"; off = f"{duration - 2 * f:.3f}"
+    fc = (f"[0:v]split[va][vb];[va]trim={fs}:{d},setpts=PTS-STARTPTS[body];[vb]trim=0:{fs},setpts=PTS-STARTPTS[head];"
+          f"[body][head]xfade=transition=fade:duration={fs}:offset={off}[v]")
+    maps = ["-map", "[v]"]
+    if audio:
+        fc += f";[0:a]asplit[xa][xb];[xa]atrim={fs}:{d},asetpts=PTS-STARTPTS[ab];[xb]atrim=0:{fs},asetpts=PTS-STARTPTS[ah];[ab][ah]acrossfade=d={fs}[a]"
+        maps += ["-map", "[a]", "-c:a", "aac", "-b:a", "128k"]
+    else: maps += ["-an"]
+    return [FFMPEG, "-y", "-v", "error", "-i", src, "-filter_complex", fc, *maps, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
 
 def poster_cmd(src: str, out: str, at: float = 0.3) -> list[str]:
     return [FFMPEG, "-y", "-v", "error", "-ss", f"{max(0.0, at):.3f}", "-i", src, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", out]
@@ -246,6 +277,8 @@ def _process(db: Session, job_row: M.KV) -> str:
     edit = {k: v for k, v in (p.edit or {}).items() if k in ("trimStart", "trimEnd", "speed", "captions")}
     from . import media_helpers
     if media_helpers.on(db, db.get(M.User, p.author_id)): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("denoise", "loudness")}
+    from .realtime import feature as _feature
+    if _feature(db, db.get(M.User, p.author_id), "videoTools"): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("bright", "contrast", "saturation", "rotate", "quality")}   # R171
     held, wish = voice_effects.waiting(p), (p.edit or {}).get("goLive")
     if held:
         if not voice_effects.on(db, db.get(M.User, p.author_id)): return finish("failed", "Voice effects are switched off")
@@ -268,6 +301,8 @@ def _process(db: Session, job_row: M.KV) -> str:
             green_screen.apply(db, p, tmp_vid, go, path_of, release)
             from . import slow_magic     # features.slowMagic, OFF: one part of the clip in slow motion
             slow_magic.apply(db, p, tmp_vid, go)
+            from . import loop_magic     # features.loopMagic, OFF: a seamless loop, last of the effects
+            loop_magic.apply(db, p, tmp_vid, go)
             from . import timeline_render   # R49: music/SFX mix with ducking + caption burn-in (features.videoTimeline, OFF)
             if tl is not None: timeline_render.apply(db, p, tmp_vid, has_audio(src_path), go, path_of, FFMPEG, media_dir(), tl)
         go(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
@@ -315,7 +350,7 @@ def _process(db: Session, job_row: M.KV) -> str:
     p.media = media
     # The edit is now baked into the file: playback must not trim or speed it up again; captions keep their (shifted) timings.
     p.edit = {"trimStart": 0, "trimEnd": 0, "speed": 1, "captions": shift_captions(edit if not duet else {"captions": edit.get("captions")}), "rendered": True, "source": job["src"], "poster": poster_url,
-              **{k: v for k, v in (p.edit or {}).items() if k.startswith("duet") or k in ("recipe", "next", "greenScreen", "slowMagic", "fxBase")}, **kept}
+              **{k: v for k, v in (p.edit or {}).items() if k.startswith("duet") or k in ("recipe", "next", "greenScreen", "slowMagic", "loopMagic", "fxBase")}, **kept}
     for c in approved: ad_seen.keep(db, c)
     if held: voice_effects.release(p, wish)
     status = finish("done", None, out=vid_url, poster=poster_url, durationSec=vid_mf.duration_sec)

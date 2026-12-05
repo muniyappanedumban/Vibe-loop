@@ -2,6 +2,7 @@ import { inkOn } from '../../lib/contrast';
 import { confirm } from '../../lib/dialog';
 import { colourName } from '../../lib/colourName';
 import { TownJoin } from '../TownJoin';
+import { HoodIdentity } from '../HoodIdentity';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -262,6 +263,7 @@ export function TownRoom({ route, navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <Mo motionKey="glow.r72_squad_moods_hoods_member_join_bubble" trigger={t.members}><CHeader title={t.name} sub={`${t.open ? 'Open' : 'Secret'} Town · ${t.members} members · you are ${t.role ?? 'visitor'}`} /></Mo>
+      {t.role ? <HoodIdentity id={id} admin={admin} show={show} /> : null}
       {t.role ? null : <TownJoin id={id} code={code} town={t} show={show} onIn={open} />}
       {t.board.length || admin ? (
         <CCard style={{ marginBottom: S.md, backgroundColor: CC.sunSoft, borderColor: CC.sun }}>

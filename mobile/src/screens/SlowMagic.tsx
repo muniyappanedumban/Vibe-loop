@@ -10,6 +10,7 @@ import { C, S, T } from '../theme/tokens';
 
 export function SlowMagic({ route }: any) {
   const on = useConfig(s => slowMagicOn(s.cfg.features)); const pid: string = route?.params?.id;
+  const loopOn = useConfig(s => (s.cfg.features as any)?.loopMagic === true);   // L948 Loop Magic on the same screen
   const [start, setStart] = useState('1'); const [end, setEnd] = useState('3'); const [factor, setFactor] = useState<number>(0.5); const [ramp, setRamp] = useState(false);
   const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const run = (method: 'PUT' | 'DELETE') => {
@@ -40,5 +41,13 @@ export function SlowMagic({ route }: any) {
       <Btn title={$t("app.screens.SlowMagic.remove", "Remove slow part")} kind="ghost" onPress={() => run('DELETE')} disabled={busy} style={{ marginTop: S.sm }} />
       {msg ? <Text accessibilityRole={msg.ok ? undefined : 'alert'} style={[T.small, { marginTop: S.sm, color: msg.ok ? C.ink : C.danger }]}>{msg.t}</Text> : null}
     </Card>}
+    {loopOn ? <Card style={{ marginTop: S.md }}>
+      <Text style={T.h3}>{$t("app.screens.SlowMagic.loop_title", "Seamless loop")}</Text>
+      <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.SlowMagic.loop_how", "The start fades into the end, so the video plays round without a jump. It gets half a second shorter.")}</Text>
+      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+        <Btn small title={$t("app.screens.SlowMagic.loop_apply", "Make it loop")} disabled={busy} onPress={() => { if (!online()) return; setBusy(true); setMsg(null); call('PUT', `/posts/${pid}/loop-magic`, { fade: 0.5 }).then(() => setMsg({ ok: true, t: $t("app.screens.SlowMagic.loop_queued", "Your video is being made to loop. It updates in a few minutes.") })).catch((e: any) => setMsg({ ok: false, t: e?.message ?? 'Not saved' })).finally(() => setBusy(false)); }} />
+        <Btn small kind="ghost" title={$t("app.screens.SlowMagic.loop_remove", "Remove loop")} disabled={busy} onPress={() => { if (!online()) return; setBusy(true); setMsg(null); call<any>('DELETE', `/posts/${pid}/loop-magic`).then((r: any) => setMsg({ ok: true, t: r?.pending ? $t("app.screens.SlowMagic.pending", "Removed. The video changes when videos can be made again.") : $t("app.screens.SlowMagic.loop_removed", "Loop removed.") })).catch((e: any) => setMsg({ ok: false, t: e?.message ?? 'Not saved' })).finally(() => setBusy(false)); }} />
+      </View>
+    </Card> : null}
   </Screen>;
 }

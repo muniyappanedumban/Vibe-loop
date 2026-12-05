@@ -109,6 +109,48 @@ hush.pollOfPlans|B|Groups|hush.planBoard, hush.deadlinePolls|S
 
 # Every other switch. [category | place] heads a group; then key | name | what it is for
 REST = """
+[B|Studio]
+greenScreen|Green screen|Your own picture behind you in a video filmed in front of a plain green or blue background, made on our server
+slowMagic|Slow Magic|Slow down or speed up one part of your own video, with an optional ease in and out
+stitch|Stitch|Start your video with up to 5 seconds of someone else's public one, when they allow it
+avatarMaker|Avatar maker|Draw your own avatar from parts; the picture is made on our server and stays yours
+faceLenses|Face tints|Drawn tints that follow your face on the front camera; the face is found on the phone only
+faceLens_shades|Face tint: shades|Sunglasses on your eyes (needs Face tints)
+faceLens_crown|Face tint: crown|A crown above your head (needs Face tints)
+faceLens_catEars|Face tint: cat ears|Cat ears on your head (needs Face tints)
+faceLens_bindi|Face tint: bindi|A bindi between your eyes (needs Face tints)
+faceLens_moustache|Face tint: moustache|A moustache above your mouth (needs Face tints)
+faceLens_halo|Face tint: halo|A halo over your head (needs Face tints)
+faceLens_flowerCrown|Face tint: flower crown|A ring of flowers on your head (needs Face tints)
+faceLens_stars|Face tint: stars|Little stars over your head (needs Face tints)
+snapLooks|Zap looks|A Zap keeps its tint, words and town when it reaches the other person
+[B|Explore]
+spotlight|Stage|The most-watched short videos of the last days, never paid for
+friendMap|Friend map|Friends who share their place with you, drawn around you by rough distance only
+loopSeasonal|Festival Loop templates|A festival template for Loops while the team's festival theme is live
+[B|Profile]
+snapScore|Zap count|How many Zaps you sent and got; you choose who may see it
+profileSong|Profile song|One of our own sounds on your profile
+profileThemes|Profile looks|Colours and layout for your own profile
+homeLayout|Home layout|Your own home page: feed, grid or Loops first
+creatorPassport|Creator Passport|One page with a creator's own work, badges and links
+whatNext|What next|The viewer picks what plays after a video
+[B|Groups]
+townIdentity|Hood identity|A Hood's logo and accent colour, set by its owner or admins
+vibeForge|Create together|Invite people to edit one Drop with you; they say yes or no and can leave any time
+[B|Messages]
+chatMultiSelect|Pick several messages|Select many chats or messages at once to act on them
+mentionJump|Jump to my mention|Go straight to where someone mentioned you in a chat
+tonePreview|Tone preview|Hear a notification sound before you choose it
+docPreview|File preview|A chat file says what it is before it opens
+ghostMood|Ghost Mood|Post a Mood that only chosen friends see, for a short time
+[A|Design]
+vibeMarks|VibeMarks|One library of VibeLoop's own icons and emoji; the team publishes art for each mark (two people)
+[C|Money]
+creatorBooks|Creator books|A creator's own costs, supporters and profit estimate; no money moves
+creatorSales|Creator sales|Shop links, thank-you names, sessions and shared sales for creators; no money moves
+[B|Places]
+travel|Places and travel|Places, trips and guides for travel in India, each part with its own switch
 [A|Feed]
 feedDial|Feed Dial|People tune their feed: friends or new people, calm or lively
 feedPrefs|Feed preferences|People choose what their feed shows

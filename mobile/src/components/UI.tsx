@@ -270,15 +270,18 @@ export function useToast() {
 }
 
 /** Shared list state: a spinner while loading, an error card with Try again, or the empty text — only after a successful empty load. */
-export function LoadState({ loading, err, onRetry, empty, offline }: { loading?: boolean; err?: string | null; onRetry?: () => void; empty?: string | null; offline?: boolean }) {
+/** R166: a state's VibeMark, only when staff published art for it while VibeMarks is on; otherwise nothing at all (today's look). */
+const StateMark = ({ id }: { id: string }) => { const { MarkOr } = require('./Mark'); return <MarkOr id={id} size={40}>{null}</MarkOr>; };
+export function LoadState({ loading, err, onRetry, empty, offline, mark }: { loading?: boolean; err?: string | null; onRetry?: () => void; empty?: string | null; offline?: boolean;
+  /** R166: the VL_STATE_* mark for this screen's empty state (e.g. VL_STATE_NO_MESSAGES) */ mark?: string }) {
   const moSkel = useMotion('both.loading_lists'); const moErr = useMotion('both.error_card'); const moEmpty = useMotion('both.empty_states');
   if (loading && moSkel) return <View accessibilityLabel={$t("app.components.UI.loading", "Loading")}><SkeletonCard media={false} /><SkeletonCard media={false} /></View>;
-  if (err && !offline && moErr) return <Fx on kind="wobble" trigger={err}><Card style={{ marginVertical: S.sm }}><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card></Fx>;
-  if (!loading && !err && !offline && empty && moEmpty) return <Fx on kind="rise"><Text style={T.small}>{empty}</Text></Fx>;
-  if (offline) return <Card style={{ marginVertical: S.sm }}><Text style={T.small}>{$t("app.components.UI.you_re_offline_connect_to_load_this", "You're offline — connect to load this.")}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
+  if (err && !offline && moErr) return <Fx on kind="wobble" trigger={err}><Card style={{ marginVertical: S.sm }}><StateMark id="VL_SYSTEM_ERROR" /><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card></Fx>;
+  if (!loading && !err && !offline && empty && moEmpty) return <Fx on kind="rise">{mark ? <StateMark id={mark} /> : null}<Text style={T.small}>{empty}</Text></Fx>;
+  if (offline) return <Card style={{ marginVertical: S.sm }}><StateMark id="VL_STATE_NO_INTERNET_CONNECTION" /><Text style={T.small}>{$t("app.components.UI.you_re_offline_connect_to_load_this", "You're offline — connect to load this.")}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
   if (loading) return <View style={{ paddingVertical: S.lg, alignItems: 'center' }} accessibilityLabel={$t("app.components.UI.loading", "Loading")}><ActivityIndicator color={C.violet} /></View>;
-  if (err) return <Card style={{ marginVertical: S.sm }}><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
-  return empty ? <Text style={T.small}>{empty}</Text> : null;
+  if (err) return <Card style={{ marginVertical: S.sm }}><StateMark id="VL_SYSTEM_ERROR" /><Text style={[T.small, { color: C.danger }]} accessibilityLiveRegion="polite">{err}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={onRetry} style={{ marginTop: 8 }} /> : null}</Card>;
+  return empty ? <>{mark ? <StateMark id={mark} /> : null}<Text style={T.small}>{empty}</Text></> : null;
 }
 
 /** v6 pill segmented control (grey track, white raised selection) — status filters like Live / Completed / Cancelled. */

@@ -1,3 +1,4 @@
+import { LightStatusBar } from '../../components/LightStatusBar';
 // One Mood, full screen (owner, 3 Dec 2026), and the person's own Mood settings. What staff allow comes with GET /me/moods/rules.
 import { inkOn } from '../../lib/contrast';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -50,7 +51,7 @@ function Note({ icon, title, text, btn, onPress }: { icon: ChatIconName; title: 
     <Text style={[ct.h3, { fontSize: 18, textAlign: 'center' }]} accessibilityRole="header">{title}</Text><Text style={[ct.small, { textAlign: 'center', marginBottom: S.sm }]}>{text}</Text><CBtn small kind="ghost" title={btn} onPress={onPress} /></View>;
 }
 
-export function StatusView({ navigation, route }: any) {
+function StatusViewInner({ navigation, route }: any) {
   const id: string | undefined = route?.params?.id; const ins = useSafeAreaInsets(); const focused = useIsFocused(); const st = useChat(); const { toast, show } = useCToast();
   const moRep = useMotion('hush.report_sent'); const [reported, setReported] = useState(0); const circleOn = useFeature('moodCircle');
   // The list has it, or it is asked for by itself (a link, Glow, an older one). The answer also has a fresh link to the file.
@@ -220,3 +221,6 @@ export function MoodSettings({ navigation }: any) {
       <RedBtn icon="trash" disabled={wait} title={wait ? $t("app.chat.screens.Mood.deleting", "Deleting…") : $t("app.chat.screens.Mood.delete_moods", "Delete Moods")} onPress={delAll} /><CBtn kind="ghost" disabled={wait} title={$t("app.chat.screens.Mood.keep_them", "Keep them")} onPress={() => setAsk(false)} /></Sheet>
     {toast}</View>;
 }
+
+/** L1794: a Mood/Blink plays on black: light clock and icons. */
+export function StatusView(p: any) { return <><LightStatusBar /><StatusViewInner {...p} /></>; }

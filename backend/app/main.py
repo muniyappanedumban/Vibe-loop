@@ -675,6 +675,9 @@ class VideoEdit(BaseModel):
     coverAt: float | None = Field(default=None, ge=0, le=180)  # #366 thumbnail picker: cover frame, seconds in the source video
     denoise: bool = False; loudness: Literal["off", "auto"] = "off"   # R71 #21: render-time only, while features.mediaHelpers is ON
     voice: Literal["off", "deep", "high", "robot", "echo"] = "off"   # A/M26 voice changer: render-time only, while features.voiceEffects is ON
+    # R171 hands-on video tools: render-time only, while features.videoTools is ON (render._process). -1..1 around "as filmed" (0).
+    bright: float = Field(default=0, ge=-1, le=1); contrast: float = Field(default=0, ge=-1, le=1); saturation: float = Field(default=0, ge=-1, le=1)
+    rotate: Literal[0, 90, 180, 270] = 0; quality: Literal["auto", "hd", "sd"] = "auto"
     @model_validator(mode="after")
     def _order(self):
         if self.trimEnd <= self.trimStart: raise ValueError("trimEnd must be greater than trimStart")
@@ -779,7 +782,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
 def delete_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = db.get(M.Post, pid)
     if not p or p.author_id != u.id: raise HTTPException(404, "Not found")
-    from .routes_archive import taken_away; taken_away(db, p); from .loop_battles import forget_post; forget_post(db, p.id); from .photo_tags import drop_post; drop_post(db, p.id); db.commit(); return {"ok": True}
+    from .routes_archive import taken_away; taken_away(db, p); from .loop_battles import forget_post; forget_post(db, p.id); from .vibe_forge import drop_post as _forge_drop; _forge_drop(db, p.id); from .photo_tags import drop_post; drop_post(db, p.id); db.commit(); return {"ok": True}
 from .user_app import REACTIONS as STD_REACTIONS
 VMOJI_RE = re.compile(r"^m([1-9]\d{0,2}|1000)$")  # any VibeMoji m1..m1000
 @app.post("/posts/{pid}/react")
@@ -1382,6 +1385,10 @@ from . import routes_qr; app.include_router(routes_qr.router)  # HGV2-09 scoped 
 from . import media_rights; app.include_router(media_rights.router)  # §5 media downloads + watermark-free/UHD entitlements (features.mediaDownloads)
 from . import badges; app.include_router(badges.router)  # #348 verification badge types (admin on/off, paid review SKU off)
 from . import motion_cfg; app.include_router(motion_cfg.router)  # 266-place motion & graphics (owner approved 28 Nov)
+from . import vibemarks; app.include_router(vibemarks.router)  # R166 VibeMarks: one VL_* mark library + admin drafts/publish/rollback (features.vibeMarks, OFF)
+from . import vibe_forge; app.include_router(vibe_forge.router)  # R167-06 VibeForge roles: may_edit() for co-editing (features.vibeForge, OFF)
+from . import loop_seasonal  # noqa: F401  festival Loop templates follow the admin festival theme (features.loopSeasonal, OFF)
+from . import r171_make  # noqa: F401  R171 Make/camera/editor switches (tab vibeloop6), all OFF
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
 from . import routes_deactivate; app.include_router(routes_deactivate.router)  # EM-17-044 temporary deactivation, reactivate on sign-in
 from . import link_safety; app.include_router(link_safety.router)  # curated #016 safe links: staff blocklist (checks run on device)
@@ -1428,6 +1435,7 @@ from . import ai_signup; app.include_router(ai_signup.router)  # R71 sign-up spa
 from . import media_helpers; app.include_router(media_helpers.router)  # R71 area 12: cover candidates (features.mediaHelpers OFF)
 from . import green_screen; app.include_router(green_screen.router)  # green screen (features.greenScreen, OFF; owner 5 Dec)
 from . import slow_magic; app.include_router(slow_magic.router)  # Slow Magic (features.slowMagic, OFF; gap L1107)
+from . import loop_magic; app.include_router(loop_magic.router)  # Loop Magic (features.loopMagic, OFF; gap L948)
 from . import face_lenses  # noqa: F401  face lenses: switches only, the face is found on the phone (features.faceLenses, OFF)
 from . import video_ops; app.include_router(video_ops.router)  # R49 automatic edit suggestions (silence, scenes; OFF) + usage
 from . import dubbing; app.include_router(dubbing.router)  # R49/R125 dubbing with our own models (autoDub, OFF)

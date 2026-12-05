@@ -1,3 +1,4 @@
+import { LightStatusBar } from '../components/LightStatusBar';
 import { Ev } from '../lib/motionEvent';
 import { authLook, authLayout } from '../theme/authLook';
 import { design } from '../theme/designs';
@@ -76,7 +77,7 @@ function Art({ k, on }: { k: string; on: boolean }) {
     </View>);
 }
 
-export default function Onboarding({ navigation }: any) {
+function OnboardingInner({ navigation }: any) {
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions();
   const [loading, setLoading] = useState(true); const [i, setI] = useState(0); const ref = useRef<any>(null);
   useEffect(() => { const t = setTimeout(() => setLoading(false), 1600); return () => clearTimeout(t); }, []);
@@ -138,3 +139,6 @@ const s = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)' },
   dotOn: { width: 26, backgroundColor: C.lime },
 });
+
+/** L1794: the starting pages are dark, so the clock and icons are light here whatever the app theme is. */
+export default function Onboarding(p: any) { return <><LightStatusBar /><OnboardingInner {...p} /></>; }
