@@ -58,7 +58,7 @@ export function GamesDesk() {
       <Card title={`Games · ${shown.length}`}>
         <input aria-label="Search games" placeholder="Search by name or group" value={q} onChange={e => setQ(e.target.value)} />
         <table className="tbl"><thead><tr><th>Game</th><th>Group</th><th>Players</th><th>Minutes</th><th>Play</th><th>On</th><th>Mode</th></tr></thead>
-          <tbody>{shown.map(g => { const k = `game_${g.id}`; const on = feats[k] === true; const m = modes[k]?.mode ?? 'on';
+          <tbody>{shown.map(g => { const k = `game_${g.id}`; const on = feats[k] === true || (feats[k] === undefined && olds(k).some(o => feats[o] === true));   /* D3: an old name saved alone still opens the game */ const m = modes[k]?.mode ?? 'on';
             return [<tr key={g.id}>
               <td><button className="btn sm ghost" onClick={() => { setOpen(open === g.id ? null : g.id); setDraft({ strength: '', time: '' }); }}>{g.name}</button>{g.voice ? <Pill tone="gray">voice</Pill> : null}{g.retired ? <Pill tone="amber">retired · kept, OFF</Pill> : null}</td>
               <td>{GROUPS[g.group] ?? g.group}</td><td>{g.min === g.max ? g.min : `${g.min}–${g.max}`}</td><td>{g.minutes}</td>
