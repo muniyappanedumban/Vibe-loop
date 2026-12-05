@@ -1,0 +1,76 @@
+"""Inside Joke (gap L736): a group's own sticker labels, seen only by its members. features.groupStickers, OFF by default.
+A label is short words on one of our drawn arts (CanvasArt) or a VibeMoji. Up to 30 per group.
+  GET    /conv/{cid}/stickers            members: the group's labels
+  POST   /conv/{cid}/stickers {text, art|moji}   members add (checked like a message, write-limited)
+  DELETE /conv/{cid}/stickers/{sid}      who added it, or the group's owner/admins
+KV ns "groupstk", key = the conv id, value {items: [{id, text, art|moji, by, at}]}: the group's own; it goes when the group's conv goes.
+Membership through routes_groups.group (leavers and the banned are out)."""
+import secrets
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy.orm import Session
+from .config_resolver import BASE
+from .feature_registry import META
+from .db import get_db
+from . import models as M
+from .security import current_user
+from .ratelimit import write_limit
+
+BASE["features"].setdefault("groupStickers", False)
+META["groupStickers"] = ("hush", "vibeloop6", "normal", [])
+router = APIRouter()
+NS, MAX = "groupstk", 30
+
+
+def _on(db: Session, u: M.User):
+    from .realtime import feature
+    if not feature(db, u, "groupStickers"): raise HTTPException(404, "Not available")
+
+
+class StickerIn(BaseModel):
+    text: str = Field(min_length=1, max_length=24); art: str | None = Field(default=None, max_length=20); moji: int | None = Field(default=None, ge=1, le=1000)
+
+    @model_validator(mode="after")
+    def _one(self):
+        from .layers import ART
+        if (self.art is None) == (self.moji is None): raise ValueError("Pick one drawing or one VibeMoji")
+        if self.art is not None and self.art not in ART: raise ValueError("Unknown drawing")
+        self.text = " ".join(self.text.split())
+        if not self.text: raise ValueError("Write a label")
+        return self
+
+
+def _items(db: Session, cid: str) -> list[dict]:
+    r = db.get(M.KV, (NS, cid)); return list((r.value or {}).get("items") or []) if r else []
+
+
+@router.get("/conv/{cid}/stickers")
+def list_(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
+    from .routes_groups import group
+    c = group(db, cid, u); return {"items": _items(db, c.id), "max": MAX}
+
+
+@router.post("/conv/{cid}/stickers")
+def add(cid: str, b: StickerIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
+    _on(db, u)
+    from .routes_groups import group
+    from .routes_trust import check_message
+    c = group(db, cid, u); check_message(db, u, c, b.text)
+    from .kvutil import kv_lock
+    r = kv_lock(db, NS, c.id); items = list((r.value or {}).get("items") or [])
+    if len(items) >= MAX: raise HTTPException(409, f"Up to {MAX} stickers in a group")
+    it = {"id": secrets.token_hex(5), "text": b.text, **({"art": b.art} if b.art else {"moji": b.moji}), "by": u.id, "at": M.now_ms()}
+    r.value = {"items": items + [it]}; db.commit(); return it
+
+
+@router.delete("/conv/{cid}/stickers/{sid}")
+def remove(cid: str, sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_groups import group, role
+    c = group(db, cid, u)
+    from .kvutil import kv_lock
+    r = kv_lock(db, NS, c.id); items = list((r.value or {}).get("items") or [])
+    it = next((x for x in items if x.get("id") == sid[:20]), None)
+    if not it: raise HTTPException(404, "Sticker not found")
+    if it.get("by") != u.id and role(c, u.id) not in ("owner", "admin"): raise HTTPException(403, "Only who added it or a group admin can remove it")
+    r.value = {"items": [x for x in items if x is not it]}; db.commit(); return {"removed": True}
