@@ -146,3 +146,9 @@ def test_the_query_is_signed_and_the_key_is_quoted(partner):
 def test_one_client_is_reused(partner):
     plug("foodOrders", apiKey="kid_1", apiSecret="s3cret")
     assert K.connector("food").http is K.connector("food").http and len(K._CLIENTS) == 1
+
+
+def test_a_resolver_hiccup_is_remembered_briefly(partner, monkeypatch):
+    def down(*a, **k): raise OSError("no resolver")
+    K._VERDICT.clear(); monkeypatch.setattr(K, "_resolve", down)
+    assert not K.public_host("partner.example.in") and K._VERDICT["partner.example.in"][1] - K._t.time() <= 30
