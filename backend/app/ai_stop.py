@@ -53,6 +53,19 @@ def put_own(b: OwnIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if not b.on: forget(db, u)
     u.settings = {**(u.settings or {}), "aiEnabled": b.on}; audit(db, u.handle, "settings.ai", "on" if b.on else "off"); db.commit(); return {"on": b.on}
 
+def spend(db: Session, u: M.User, tool: str):
+    """L1560 cost caps, set by the admin (limits.aiPerDay, limits.aiPerDayEach; 0 = none): one use of an AI tool counted for this person today (India day).
+    Counted when the work is asked for, after the hourly write limit and before the tool's own checks: a request refused later (a bad link, a
+    caption job that fails validation) has used one, and a refusal by the per-tool cap has used one of the total (accepted, vibeloop2 review:
+    the limiter has no look-without-counting). 429 with the reset in Retry-After."""
+    from .user_app import setting
+    from .ratelimit import limiter
+    from .activity import today
+    day = today(M.now_ms()); left = 86_400 - int((M.now_ms() // 1000 + 19_800) % 86_400)      # seconds to India midnight
+    for key, most in ((f"aiday:{day}:{u.id}", setting(db, "limits.aiPerDay", u)), (f"aiday:{day}:{tool}:{u.id}", setting(db, "limits.aiPerDayEach", u))):
+        if most and limiter.hit(key, int(most), left):
+            raise HTTPException(429, "You've used today's AI tools. They're back after midnight", headers={"Retry-After": str(left)})
+
 def refuse_own(u: M.User):
     if own_off(u): raise HTTPException(403, OWN)
 

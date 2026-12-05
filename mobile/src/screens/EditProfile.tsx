@@ -22,6 +22,7 @@ import { useSectionsOpen } from '../lib/sectionsOpenStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BirthDateCard } from '../components/BirthDateCard';
 import { Mo } from '../lib/motionKit';
+import { VoiceIntroEditor } from '../components/VoiceBits';
 
 // All 28 states + 8 UTs (lib/india); same codes as before (TN, KA, KL, MH, DL, WB, TS, GJ …).
 // Avatar & cover use the same resumable /uploads flow as Drops and Blinks.
@@ -76,6 +77,7 @@ export function EditProfile({ navigation, route }: any) {
     // The keyboard pushes the fixed Save bar up instead of covering the fields (Android draws edge-to-edge, as in Chats).
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.EditProfile.edit_profile", "Edit profile")} sub={which === 'chat' ? 'Your Hush face' : 'Your Glow face'} />
+      <VoiceIntroEditor me={useSession.getState().activeId ?? undefined} />
       <Btn small title={$t("app.screens.EditProfile.badges", "Badges")} kind="ghost" onPress={() => navigation.navigate('Badges')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} />
       <CollapsibleSection screen="EditProfile" id="photos" index={1} title={$t("app.screens.EditProfile.photos_video", "Photos & video")}>
       <Pressable accessibilityRole="button" onPress={() => pick('cover')} style={s.cover} accessibilityLabel={f.cover ? 'Change cover' : 'Add a cover photo (optional)'}>{f.cover ? <Image source={{ uri: abs(f.cover)! }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.EditProfile.add_a_cover_photo_optional", "Add a cover photo (optional)")}</Text>}</Pressable>

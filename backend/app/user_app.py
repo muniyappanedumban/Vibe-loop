@@ -132,6 +132,8 @@ SETTINGS = [
     _s("auth.requirePhone", "global", "Require a verified phone number (members with only an email are asked to add one at sign-in)", "bool", False, True),
     _s("limits.smsPerDayTotal", "global", "Sign-in SMS for the whole service per day (0 = no total)", "int", 0, True, "R162: an SMS costs money; a total stops a flood of new numbers. Reaching it is logged as an error.", min=0, max=1_000_000),
     _s("limits.perAddressPerMinute", "global", "Requests per network address per minute, every route (0 = off)", "int", 0, True, "R162: a coarse cap in front of the per-route limits. Mobile networks put many people behind one address: keep it high (e.g. 3000).", min=0, max=100_000),
+    _s("limits.aiPerDay", "global", "AI tools: uses per person per day, all tools together (0 = no cap; the hourly rate limit still applies)", "int", 0, True, "AI-area gap L1560: a cost cap on our own AI servers (captions, voice typing, Saathi, Studio Write).", min=0, max=10000),
+    _s("limits.aiPerDayEach", "global", "AI tools: uses per person per day for each tool (0 = no cap)", "int", 0, True, "L1560: one tool can't use up the whole day.", min=0, max=10000),
     _s("limits.otpResendSec", "global", "OTP resend cooldown (s, 0 = off; the rate limiter still applies)", "int", 0, True, min=0, max=600),
     _s("limits.walletMaxBalance", "global", "Wallet: most credits one person can hold", "int", 100000, True, "R136 wallet credits (separate from Points).", min=1, max=10_000_000),
     _s("limits.walletAdminSingleMax", "global", "Wallet: credits one finance person may add or take at once", "int", 500, True, "R136: above this a second person approves (makerchecker).", min=1, max=1_000_000),
