@@ -86,13 +86,14 @@ def test_only_approved_creative_serves_and_edit_resets(client, admin, riya):
     go_live(client, admin, riya, cp)
     v = login(client, "u5@demo.vibeloop.app")
     assert client.get("/ads/slot?place=feed", headers=v).json()["ad"]["format"] == "sponsored_post"  # legacy: no creatives
-    r = client.post(f"/business/campaigns/{cp["id"]}/creatives", json={"format": "flick", "media": [{"mediaId": video(a["ownerId"], 20)}]}, headers=riya)
+    r = client.post(f"/business/campaigns/{cp["id"]}/creatives", json={"format": "flick", "title": "Hot dosas", "cta": "Learn more", "url": "https://dosa.example/menu", "media": [{"mediaId": video(a["ownerId"], 20)}]}, headers=riya)
     assert r.status_code == 200, r.text; fl = r.json()
     assert client.get("/ads/slot?place=flicks", headers=v).json()["ad"] is None  # has creatives, none approved
     client.post(f"/business/creatives/{fl['id']}/submit", headers=riya)
     client.post(f"/admin/ads/creatives/{fl['id']}/review", json={"action": "approve"}, headers=admin)
     s = client.get("/ads/slot?place=flicks", headers=v).json()["ad"]
     assert s["format"] == "flick" and s["creative"]["media"][0]["kind"] == "video" and "status" not in s["creative"]
+    assert (s["title"], s["url"]) == ("Hot dosas", "https://dosa.example/menu")      # people see the words that were reviewed
     assert client.get("/ads/slot?place=feed", headers=v).json()["ad"] is None  # a flick doesn't fit the feed
     client.put("/admin/promotions/settings", json={"formats": {"flick": False}}, headers=admin)  # Promotion Centre format switch
     assert client.get("/ads/slot?place=flicks", headers=v).json()["ad"] is None  # a format that is off is never served
@@ -140,7 +141,11 @@ def test_click_to_chat_opens_dm_with_business(client, admin, riya):
     client.post(f"/admin/ads/creatives/{cr['id']}/review", json={"action": "approve"}, headers=admin)
     v = login(client, "u5@demo.vibeloop.app")
     s = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
+    assert (s["title"], s["cta"], s["creative"]["cta"]) == ("Order on chat", "Learn more", "Message us") and not s["url"]      # `cta` only names what a link can do
     client.post(f"/ads/campaigns/{cp['id']}/event", json={"type": "impression", "token": s["token"]}, headers=v)
+    db = SessionLocal(); t = db.get(M.User, "u6"); t.profile = {**(t.profile or {}), "birthDate": "2012-01-01", "teen": True}; db.commit(); db.close()
+    teen = login(client, "u6@demo.vibeloop.app"); assert client.get("/ads/slot?place=feed", headers=teen).json()["ad"] is None      # a business never gets a chat with a minor from an ad
+    assert client.post(f"/ads/creatives/{cr['id']}/chat", headers=teen).status_code == 404
     r = client.post(f"/ads/creatives/{cr['id']}/chat", headers=v)
     assert r.status_code in (200, 403), r.text  # 403 only if the business owner accepts friends-only messages
     if r.status_code == 200:

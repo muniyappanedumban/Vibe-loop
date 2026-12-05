@@ -237,7 +237,7 @@ def for_slot(db: Session, c: A.Campaign, place: str, u: M.User) -> AdCreative | 
     from .ads_auction import known_adult
     teen = not known_adult(u)   # or not known to be 18
     ok = [x for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id, AdCreative.status == "approved").order_by(AdCreative.at)).all()
-          if place in FORMAT_PLACEMENTS[x.format] and not (teen and (x.format in ("lead_form", "group_invite") or x.cta == "Call now")) and format_on(db, x.format) and _still_valid(db, x)]
+          if place in FORMAT_PLACEMENTS[x.format] and not (teen and (x.format in ("lead_form", "group_invite", "click_to_chat") or x.cta == "Call now")) and format_on(db, x.format) and _still_valid(db, x)]
     return ok[sum(map(ord, u.id)) % len(ok)] if ok else None
 
 def servable(db: Session, c: A.Campaign, place: str, u: M.User) -> bool:
@@ -405,7 +405,8 @@ def click_to_chat(crid: str, u: M.User = Depends(current_user), db: Session = De
     """'Message us': opens (or reuses) a DM with the business owner. Arrives as a message request unless already friends."""
     from .routes_chat import open_dm
     cr = db.get(AdCreative, crid)
-    if not cr or cr.format != "click_to_chat" or cr.status != "approved" or not _shown(db, cr, u): raise HTTPException(404, "Ad not found")
+    from .ads_auction import known_adult
+    if not cr or cr.format != "click_to_chat" or cr.status != "approved" or not known_adult(u) or not _shown(db, cr, u): raise HTTPException(404, "Ad not found")
     adv = db.get(A.Advertiser, cr.advertiser_id); owner = db.get(M.User, adv.owner_id) if adv else None
     if not owner or owner.id == u.id: raise HTTPException(404, "Ad not found")
     conv = open_dm(db, u, owner); db.commit()
