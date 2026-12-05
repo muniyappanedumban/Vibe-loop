@@ -22,8 +22,10 @@ from . import support_problems as _SP  # noqa: E402  R67: repeated support probl
 router.include_router(_SP.router)
 from .perms import perm, STAFF_ROLES
 STAFF = perm("support")
+R.BASE["features"].setdefault("reportDeepfake", False)
+__import__("app.feature_registry", fromlist=["META"]).META["reportDeepfake"] = ("both", "vibeloop4", "normal", [])   # L1484, OFF
 from . import report_desk as RD  # noqa: E402
-CATEGORIES = ("harassment", "violation", "complaint", "collab_dispute", "scam", "impersonation", "self_harm", "grievance", "intimate_imagery", "child_safety", "other")
+CATEGORIES = ("harassment", "violation", "complaint", "collab_dispute", "scam", "impersonation", "self_harm", "grievance", "intimate_imagery", "child_safety", "deepfake", "other")
 TARGETS = ("user", "post", "message", "product", "hood", "none")
 # HGV2-31 (#182): modules register their own report targets (job, meeting, lead_form, room, transfer, …) so Speak Up
 # never needs editing per module. A target type is ≤ 10 chars (speakup_tickets.target_type).
@@ -42,13 +44,13 @@ STATUSES = ("open", "reviewing", "actioned", "closed", "assigned", "waiting", "i
 HIGH = {"harassment", "scam", "impersonation"}
 PRIORITY_RANK = {"urgent": 0, "high": 1, "normal": 2}
 DAILY_CAP = 20
-URGENT = ("self_harm", "intimate_imagery", "child_safety", "impersonation")      # their time is short: first in the queue, and never refused for the day's limit
+URGENT = ("self_harm", "intimate_imagery", "child_safety", "impersonation", "deepfake")      # their time is short: first in the queue, and never refused for the day's limit
 # India IT Rules 2021, Rule 3(2) (+ 2022 amendment): acknowledge every grievance within 24 hours; dispose of it within 7 days (15 before 20 Feb 2026);
 # requests to remove unlawful content within 36 hours (was 72); content showing a person's private area / nudity / sexual act or
 # impersonation of them, morphed images included ("intimate_imagery", "impersonation"), must be removed within 2 hours of the complaint (2026 amendment).
 HOUR = 3_600_000
 ACK_MS = 24 * HOUR
-RESOLVE_MS = {"intimate_imagery": 2 * HOUR, "impersonation": 2 * HOUR, "child_safety": 24 * HOUR, "legal_order": 3 * HOUR}  # IT (Intermediary Guidelines) Amendment Rules 2026, notified by MeitY 10 Feb 2026, in force 20 Feb 2026 (as reported by law-firm notes, e.g. Khaitan & Co, Mondaq, LiveLaw): a court/government order within 3 hours (was 36); non-consensual intimate or morphed imagery within 2 hours (was 24). TO BE CONFIRMED BY THE LAWYER against the gazette text: the G.S.R. number and sub-rule numbers (sources differ: 3(1)(d), 3(2)(b)), and whether "impersonation" belongs in the 2-hour group (the reports name intimate/morphed imagery only). R125 row 9
+RESOLVE_MS = {"intimate_imagery": 2 * HOUR, "impersonation": 2 * HOUR, "deepfake": 2 * HOUR, "child_safety": 24 * HOUR, "legal_order": 3 * HOUR}  # IT (Intermediary Guidelines) Amendment Rules 2026, notified by MeitY 10 Feb 2026, in force 20 Feb 2026 (as reported by law-firm notes, e.g. Khaitan & Co, Mondaq, LiveLaw): a court/government order within 3 hours (was 36); non-consensual intimate or morphed imagery within 2 hours (was 24). TO BE CONFIRMED BY THE LAWYER against the gazette text: the G.S.R. number and sub-rule numbers (sources differ: 3(1)(d), 3(2)(b)), and whether "impersonation" belongs in the 2-hour group (the reports name intimate/morphed imagery only). R125 row 9
 REMOVAL_MS = 36 * HOUR; DEFAULT_RESOLVE_MS = 7 * 24 * HOUR
 REMOVAL_CATS = {"harassment", "violation", "scam"}
 DONE = ("actioned", "closed")
@@ -199,6 +201,9 @@ def speak_up(b: SpeakUpIn, req: Request, u: M.User = Depends(current_user), db: 
     if b.targetType == "message":  # IDOR: you can only report messages from conversations you're in (else staff would see others' private chats)
         m = db.get(M.ChatMsg, b.targetId); c = db.get(M.Conv, m.conv_id) if m else None
         if not c or u.id not in (c.members or []): raise HTTPException(404, "Message not found")
+    if b.category == "deepfake":      # L1484 (features.reportDeepfake, OFF): "a made-up picture, video or voice of a real person"
+        from .realtime import feature
+        if not feature(db, u, "reportDeepfake"): raise HTTPException(422, "Choose another reason")
     urgent = b.urgent or b.category in URGENT
     from .review_account import report_ok; report_ok(db, u, b.targetType, b.targetId, urgent)
     if not urgent and (db.scalar(select(func.count()).select_from(M.Ticket).where(M.Ticket.reporter_id == u.id, M.Ticket.at > M.now_ms() - 86_400_000)) or 0) >= int(__import__("app.user_app", fromlist=["setting"]).setting(db, "limits.speakupPerDay", u) or DAILY_CAP):   # R96

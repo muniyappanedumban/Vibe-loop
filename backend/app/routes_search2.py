@@ -225,6 +225,8 @@ def person_json(x: M.User) -> dict:
 def save_history(db: Session, u: M.User, q: str, module: str = "glow"):
     from .search_pause import paused
     if paused(u): return
+    from .adult import is_minor
+    if is_minor(u): return      # L1500: what an under-18 searches for is not kept (as their views, routes_signals.record), so nothing profiles them
     from sqlalchemy.dialects.postgresql import insert as pg_insert
     db.execute(pg_insert(SearchHistory).values(user_id=u.id, module=module, q=q, at=M.now_ms())
                .on_conflict_do_update(index_elements=["user_id", "module", "q"], set_={"at": M.now_ms()}))
