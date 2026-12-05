@@ -6160,5 +6160,8 @@
  "app.lang.sd": "Sindhi",
  "app.lang.ta": "Tamil",
  "app.lang.te": "Telugu",
- "app.lang.ur": "Urdu"
+ "app.lang.ur": "Urdu",
+ "app.chat.screens.HushSettings.typing_help": "Typing help",
+ "app.chat.screens.HushSettings.typing_help_sub": "Type in English letters and tap the word in your script. Made on this phone; nothing is sent.",
+ "app.chat.screens.HushSettings.typing_help_off": "Off"
 }
