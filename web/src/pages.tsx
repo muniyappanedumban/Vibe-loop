@@ -1,3 +1,4 @@
+import { firstPicture } from './firstPicture';
 import { mayOpen } from './roleMenu';
 import { HolidayNote } from './holidays';
 import { useEffect, useState, type FormEvent, type MouseEvent, useMemo } from 'react';
@@ -667,7 +668,7 @@ export function Library({ studio = false }: { studio?: boolean } = {}) {   // R1
       : !q.data.items.length ? <Empty title="No creatives yet">Creatives you add to campaigns appear here.</Empty> : (<>
         <div className="cards">{q.data.items.map(cr => (
           <article key={cr.id} className="card creative">
-            <div className="creative__preview"><span className="sponsored">Sponsored</span>{cr.media?.[0]?.url && <img src={mediaSrc(cr.media[0].url)} alt="" loading="lazy" />}<b>{cr.title || '(no headline)'}</b><p>{cr.body}</p></div>
+            <div className="creative__preview"><span className="sponsored">Sponsored</span>{cr.media?.[0]?.url && <img src={mediaSrc(firstPicture(cr.media))} alt="" loading="lazy" />}<b>{cr.title || '(no headline)'}</b><p>{cr.body}</p></div>
             <p><Status s={cr.status} /> <span className="muted small">{cr.format.replace('_', ' ')}</span></p>
             <Field label="Use in campaign"><select defaultValue="" onChange={e => { const cid = e.target.value; if (cid) a.run(async () => { await api(`/business/creatives/${cr.id}/copy`, { method: 'POST', body: { campaignId: cid } }); setMsg('Copied as a draft — submit it for review in that campaign.'); }); }}>
               <option value="">Choose a campaign…</option>{(cs.data ?? []).filter(c => ['draft', 'changes', 'rejected', 'approved', 'active', 'paused'].includes(c.status)).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></Field>
@@ -694,7 +695,7 @@ function Creatives({ campaign }: { campaign: Campaign }) {
         <article key={cr.id} className="card creative">
           <div className="creative__preview" aria-label="Preview">
             <span className="sponsored">Sponsored</span>
-            {cr.media?.[0]?.url && <img src={mediaSrc(cr.media[0].url)} alt="" loading="lazy" />}
+            {cr.media?.[0]?.url && <img src={mediaSrc(firstPicture(cr.media))} alt="" loading="lazy" />}
             <b>{cr.title || '(no headline)'}</b><p>{cr.body}</p><span className="cta">{cr.cta}</span>
           </div>
           <p><Status s={cr.status} /> <span className="muted small">{cr.format.replace('_', ' ')}</span></p>

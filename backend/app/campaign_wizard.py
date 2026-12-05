@@ -89,7 +89,8 @@ def library(before: str | None = Query(None, max_length=60, pattern=r"^\d{1,15}(
         at, _, cid = before.partition(":"); at = int(at)
         q = q.where(or_(AdCreative.at < at, and_(AdCreative.at == at, AdCreative.id < cid))) if cid else q.where(AdCreative.at < at)
     rows = db.scalars(q.order_by(AdCreative.at.desc(), AdCreative.id.desc()).limit(limit)).all()
-    return {"items": [cr_json(db, x, full=False) for x in rows], "next": f"{rows[-1].at}:{rows[-1].id}" if len(rows) == limit else None}
+    # status and date too: the page shows each one's review state (the real-user check found the page crashing without it); the review note and who reviewed stay on the campaign page
+    return {"items": [{**cr_json(db, x, full=False), "status": x.status, "at": x.at} for x in rows], "next": f"{rows[-1].at}:{rows[-1].id}" if len(rows) == limit else None}
 
 class CopyIn(BaseModel): campaignId: str = Field(max_length=40)
 
