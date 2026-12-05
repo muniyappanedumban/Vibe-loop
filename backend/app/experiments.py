@@ -18,12 +18,11 @@ from .perms import perm
 from .security import audit
 
 router = APIRouter()
-STAFF, ANA = perm("config"), perm("analytics")
 SAMPLE, MIN_GROUP = 20_000, 50
 
 
 @router.put("/admin/features/experiments/{key}/holdout")
-def set_holdout(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def set_holdout(key: str, b: dict = Body(...), a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     from . import feature_registry as FR
     key = FR._key(key)
     if key in FR.NEVER_LIFTED: raise HTTPException(400, "This feature is protected and has no holdout")
@@ -44,7 +43,7 @@ def set_holdout(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: S
 
 
 @router.get("/admin/features/experiments/{key}")
-def readout(key: str, days: int = Query(14, ge=1, le=90), a: M.User = Depends(ANA), db: Session = Depends(get_db)):
+def readout(key: str, days: int = Query(14, ge=1, le=90), a: M.User = Depends(perm("analytics")), db: Session = Depends(get_db)):
     from . import feature_registry as FR
     from .activity import ActiveDay
     key = FR._key(key); r = FR.rollouts(db).get(key) or {}
