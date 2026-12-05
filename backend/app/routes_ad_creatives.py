@@ -33,6 +33,7 @@ from sqlalchemy.exc import IntegrityError
 from .db import Base, get_db
 from . import models as M
 from . import models_ads as A
+from . import ad_groups as AG
 from .security import current_user, audit
 from .perms import perm
 from .ratelimit import write_limit
@@ -327,7 +328,8 @@ def for_slot(db: Session, c: A.Campaign, place: str, u: M.User) -> AdCreative | 
     from .ads_auction import known_adult
     teen = not known_adult(u)   # or not known to be 18
     ok = [x for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id, AdCreative.status == "approved").order_by(AdCreative.at)).all()
-          if place in FORMAT_PLACEMENTS[x.format] and not (teen and (x.format in ("lead_form", "group_invite", "job_ad", "click_to_chat", "service_ad") or x.cta == "Call now")) and format_on(db, x.format) and _still_valid(db, x)]
+          if place in FORMAT_PLACEMENTS[x.format] and not (teen and (x.format in ("lead_form", "group_invite", "job_ad", "click_to_chat", "service_ad") or x.cta == "Call now")) and format_on(db, x.format) and _still_valid(db, x)
+          and AG.creative_ok(db, c, x.id, place, u, M.now_ms())]      # L1549: its ad group (adGroups OFF = as before)
     return ok[sum(map(ord, u.id)) % len(ok)] if ok else None
 
 def servable(db: Session, c: A.Campaign, place: str, u: M.User) -> bool:
