@@ -32,6 +32,9 @@ def get_conv(db: Session, cid: str, u: M.User) -> M.Conv:
     c = db.get(M.Conv, cid)
     from .conv_members import is_member
     if not c or not is_member(db, c, u): raise HTTPException(404, "Conversation not found")
+    if c.group and my_state(c, u.id).get("guestUntil"):      # R164 Guest Window: from its end on, the group is gone for the guest
+        from .routes_groups import guest_over, end_guest
+        if guest_over(c, u.id): end_guest(db, c, u.id); raise HTTPException(404, "Conversation not found")
     if my_state(c, u.id).get("locked"):
         from .duress import decoy
         if decoy(db): raise HTTPException(404, "Conversation not found")   # a decoy session: a locked chat isn't there
@@ -274,7 +277,7 @@ def list_convs(resp: Response, limit: int | None = Query(None, ge=1, le=INBOX_MA
     if limit is not None or before is not None:
         rows, nxt = inbox_page(db, u, limit or INBOX_MAX, before)
         if nxt: resp.headers["X-Next-Cursor"] = nxt
-    convs = my_convs(db, u, rows)
+    convs = [c for c in my_convs(db, u, rows) if not (c.group and (my_state(c, u.id).get("guestUntil") or 0) and my_state(c, u.id)["guestUntil"] <= M.now_ms())]      # an ended guest window: not in my list
     from . import private_chats as PCx  # CAT10K M028: hidden entry for locked chats
     if PCx.hide_entry(db, u, x_private_unlock): convs = [c for c in convs if not PCx.is_locked(db, u, c)]
     pre = prefetch_convs(db, convs, u)   # PERF-2: fixed number of queries for the whole list
@@ -436,7 +439,13 @@ def publish_msg(db: Session, c: M.Conv, m: M.ChatMsg, kind: str = "message.new")
             db.execute(insert(M.MessageReceipt).values([{"message_id": m.id, "user_id": i, "delivered_at": now} for i in sorted(online)]).on_conflict_do_nothing()); db.commit()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(c.members or [""])))}; same: dict[str, tuple[dict, list]] = {}
     kinds: dict[tuple, tuple[bool, bool]] = {}      # scale: the two meta switches once per kind of reader (place, role, city, language), not per member
+    ended = set()
+    if c.group:      # R164 Guest Window: an ended guest gets no frame of any kind (an edit or a reaction too), and is told the group is gone
+        from .routes_groups import guest_over
+        ended = {i for i in c.members if guest_over(c, i)}
+        if ended: publish(list(ended), {"type": "conv.removed", "convId": c.id})
     for i in c.members:
+        if i in ended: continue
         if viewer := users.get(i):
             k = _reader_kind(viewer)
             if k not in kinds: kinds[k] = _meta_flags(db, viewer)
@@ -468,6 +477,8 @@ def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = ""):
         if sent >= 1: raise HTTPException(409, "Wait until they accept your message request")
 
 def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -> M.ChatMsg:
+    if c.group and any(isinstance(v, dict) and v.get("guestUntil") for v in (c.state or {}).values()):      # R164 Guest Window: ended guests are out before it is sent
+        from .routes_groups import expire_guests; expire_guests(db, c)
     if c.group and kw.get("attachment"): from .routes_groups import need_media; need_media(db, c, u, kw["attachment"])
     urgent = kw.pop("urgent", False)  # P05: notice only; not stored on the message
     held = kw.get("send_at")   # chat_due.hold(): waits, nobody else sees it; the rules are asked again at its time
