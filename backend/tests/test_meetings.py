@@ -164,12 +164,14 @@ def test_a_recording_is_agreed_to_alone_and_taken_back(client, riya):
     set_start(m["id"], M.now_ms() - HOUR); assert answer(b, recordingConsent=True).status_code == 409 and answer(b, response="accept").status_code == 409
     assert answer(a, recordingConsent=False).json()["myRecordingConsent"] is False      # over: an agreement can still be taken back
 
-def test_a_booking_declined_and_moved_can_be_confirmed(client, riya):
+def test_a_booking_the_provider_declines_ends(client, riya):
+    """Since 2bdc8000e every request comes to an end: the provider's no ends the booking. Another time is offered with "propose"
+    (test_bookings_end.py: another time leads to a confirmed meeting)."""
     (a,) = host_and(client, riya, "u1"); m = invite(client, riya, a).json()["id"]
     with SessionLocal() as db: db.get(H.MeetingParticipant, (m, me(client, riya)["id"])).response = "pending"; db.commit()      # as a booking starts (routes_services.py)
-    assert client.post(f"/meetings/{m}/respond", headers=riya, json={"response": "decline"}).json()["myResponse"] == "declined"
-    assert client.post(f"/meetings/{m}/reschedule", headers=riya, json={"startsAt": later(48)}).json()["myResponse"] == "accepted"
-    assert client.post(f"/meetings/{m}/respond", headers=a, json={"response": "accept"}).json()["status"] == "confirmed"
+    assert client.post(f"/meetings/{m}/respond", headers=riya, json={"response": "decline"}).json()["status"] == "cancelled"
+    assert client.post(f"/meetings/{m}/reschedule", headers=riya, json={"startsAt": later(48)}).status_code == 409
+    assert len(said(me(client, a)["id"], "Cancelled")) == 1      # who asked is told
 
 def test_times_the_list_and_reminders(client, riya):
     a, b = host_and(client, riya, "u1", "u2"); ids = [me(client, w)["id"] for w in (a, b)]
@@ -198,4 +200,6 @@ def test_a_cancelled_meeting_opens_its_page_only_when_there_is_one(client, riya,
     from app.config_resolver import BASE
     monkeypatch.setitem(BASE["features"], "meetingPages", on); (a,) = host_and(client, riya, "u1"); m = invite(client, riya, a).json(); uid = me(client, a)["id"]
     assert client.post(f"/meetings/{m['id']}/cancel", headers=riya).status_code == 200
-    with SessionLocal() as db: n = db.query(M.Notice).filter(M.Notice.user_id == uid, M.Notice.title.like("Cancelled%")).one(); assert (n.route == "Meeting") is on
+    with SessionLocal() as db: n = db.query(M.Notice).filter(M.Notice.user_id == uid, M.Notice.title.like("Cancelled%")).one()
+    # on: MyMeetings with the meeting's id (the app shows that meeting's page; released apps know MyMeetings, not Meeting). off: no link
+    assert (n.route, n.params) == (("MyMeetings", {"meetingId": m["id"]}) if on else (None, None))
