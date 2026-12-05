@@ -23,6 +23,7 @@ import { lost, reach, said, title, warn, words, type Action } from '../lib/safeA
 import { ADDON_ENTRIES } from './extras/index';
 import { extraShown } from '../lib/sectionSwitches';
 import { Mo } from '../lib/motionKit';
+import { VibeSyncCard } from '../components/VibeSyncCard';
 
 type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
@@ -50,6 +51,7 @@ export function GlowExtras({ navigation }: any) {
   ].filter(i => extra({ route: i.route, flag: i.k }));
   return <Screen><Header title={$t("app.screens.Addons.glow_extras", "Glow Extras")} sub={`${items.length} extras · little rituals that make Glow yours`} />
     <ModuleLinks side="glow" navigation={navigation} />
+    <VibeSyncCard navigation={navigation} />
     <Card>{items.map(i => <Row key={i.route} icon={i.icon as any} title={i.title} sub={i.sub} onPress={() => navigation.navigate(i.route)} />)}
       {!items.length ? <Text style={T.small}>{$t("app.screens.Addons.extras_are_switched_off_right_now", "Extras are switched off right now.")}</Text> : null}</Card></Screen>;
 }
