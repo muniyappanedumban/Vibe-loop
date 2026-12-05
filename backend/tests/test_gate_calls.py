@@ -52,12 +52,17 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     setup(client, admin); client.put("/me/kyc", json=KYC, headers=riya); client.post("/admin/kyc/usr_riya", json={"status": "verified"}, headers=admin)
     pid = request_payout(client, riya).json()["id"]; approve(client, admin, pid); P(f"/admin/payouts/{pid}/paid", {"reference": "UTR1"}); P(f"/admin/payouts/{pid}/failed", {"reason": "bounced"})
     ps = request_payout(client, riya).json()["id"]; approve(client, admin, ps); monkeypatch.setattr(sandbox, "SANDBOX_MONEY", True); ok(client.post(f"/admin/payouts/{ps}/send", json={"provider": "sandbox"}, headers=admin))
-    client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin); client.put("/admin/approvals/settings", json={"enabled": False}, headers=admin)
+    from tests.test_makerchecker import finance_staff
+    def approvals_off():      # turning approvals OFF is itself loosening: it waits for a second person (makerchecker.settings), so approve it
+        r = client.put("/admin/approvals/settings", json={"enabled": False}, headers=admin)
+        if r.status_code == 202: assert client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", json={"note": "gate calls"}, headers=finance_staff(client)).status_code == 200
+        assert client.get("/admin/approvals/settings", headers=admin).json()["enabled"] is False
+    client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin); approvals_off()
     # money settings, fee-switch resume, Ads Manager price-book switch, plans and the price book (ask once each; those that always wait answer 202)
     client.put("/admin/approvals/settings", json={"enabled": True}, headers=admin); from tests.test_makerchecker import finance_staff
     fin = finance_staff(client); client.put("/admin/money/settings", json={"feePercent": 9}, headers=fin)
     client.put("/admin/kv/kill/payouts", json={"on": True}, headers=admin); client.put("/admin/kv/kill/payouts", json={"on": False}, headers=admin)
-    client.put("/admin/approvals/settings", json={"enabled": False}, headers=admin)
+    approvals_off()
     assert client.put("/admin/ads/policy", json={"usePriceBook": True}, headers=admin).status_code == 202   # ON always waits
     for above, code in ((100_000, 200), (50_000, 200), (200_000, 202), (None, 202)): assert client.put("/admin/ad-review/settings", json={"secondApprovalAbove": above}, headers=admin).status_code == code   # looser always waits
     from app.db import SessionLocal as _S; from app import models as _M      # the two-approval limit back to off (6c61fbce9 called a helper it never added)
