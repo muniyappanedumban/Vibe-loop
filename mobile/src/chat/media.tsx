@@ -87,6 +87,7 @@ export function ZoomImage({ uri, edit }: { uri: string; edit?: any }) {
   const [t, setT] = useState({ k: 1, x: 0, y: 0 }); const g = React.useRef({ d0: 0, k0: 1, x0: 0, y0: 0, tap: 0 }); const cur = React.useRef(t); cur.current = t;
   const dist = (e: any) => { const [a, b] = e.nativeEvent.touches; return Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY); };
   const pr = React.useMemo(() => PanResponder.create({
+    onPanResponderTerminationRequest: () => cur.current.k <= 1.02 && g.current.d0 === 0,      // zoomed in or mid-pinch: the picture keeps the touch (viewerSwipeDown can't take it)
     onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true,
     onPanResponderGrant: e => { const n = Date.now(); if (n - g.current.tap < 280 && e.nativeEvent.touches.length < 2) setT(c => c.k > 1 ? { k: 1, x: 0, y: 0 } : { ...c, k: 2 }); g.current.tap = n; g.current.d0 = 0; g.current.k0 = cur.current.k; g.current.x0 = cur.current.x; g.current.y0 = cur.current.y; },
     onPanResponderMove: (e, s) => {
