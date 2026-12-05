@@ -1,0 +1,30 @@
+// R167-10 VibeArchive (tab vibeloop7): Save Stack collections, saved Drops and my archived Drops in one place (GET /me/vibe-archive). Changes stay in those screens.
+// features.vibeArchive (strict OFF) and my own off, asked by the server.
+import React, { useEffect, useState } from 'react';
+import { Text } from 'react-native';
+import { call, online } from '../lib/api';
+import { t as $t, useConfig } from '../lib/config';
+import { Mo } from '../lib/motionKit';
+import { Header, LoadState, Row, Screen } from '../components/UI';
+import { S, T } from '../theme/tokens';
+import { vibeArchiveOn } from '../lib/vibeModules';
+
+type Arch = { collections: { id: string; name: string; count: number }[]; saved: string[]; archived: string[] };
+
+export function VibeArchive({ navigation }: any) {
+  const on = useConfig(s => vibeArchiveOn(s.cfg.features));
+  const [d, setD] = useState<Arch | null>(null); const [err, setErr] = useState<string | null>(null);
+  const load = () => { if (!online()) return; setErr(null); call<Arch>('GET', '/me/vibe-archive').then(setD).catch(e => setErr(e?.message ?? 'Could not load')); };
+  useEffect(() => { if (on) load(); }, [on]);
+  return <Screen onRefresh={on && online() ? async () => load() : undefined}>
+    <Header title={$t("app.screens.VibeArchive.title", "Archive")} sub={$t("app.screens.VibeArchive.sub", "Everything you keep, together")} />
+    {!on ? <Text style={T.small}>{$t("app.screens.VibeArchive.off", "Archive isn't available right now.")}</Text> : <LoadState offline={!online()} loading={!d && !err} err={d ? null : err} onRetry={load} />}
+    {on && d ? <Mo motionKey="glow.interest_chips" trigger={d.collections.length}>
+      <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.VibeArchive.collections", "Collections")}</Text>
+      {d.collections.map(c => <Row key={c.id} icon="library" title={c.name} sub={String(c.count)} onPress={() => navigation.navigate('SaveStack')} />)}
+      <Row icon="library" title={$t("app.screens.VibeArchive.saved", "Saved Drops")} sub={String(d.saved.length)} onPress={() => navigation.navigate('SaveStack')} />
+      <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.VibeArchive.archived", "Archived Drops")}</Text>
+      {d.archived.map(id => <Row key={id} icon="library" title={id} onPress={() => navigation.navigate('PostDetail', { id })} />)}
+    </Mo> : null}
+  </Screen>;
+}
