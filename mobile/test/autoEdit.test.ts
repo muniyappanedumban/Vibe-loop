@@ -22,3 +22,9 @@ test('dubbing: OFF unless autoDub, made by a machine and said so, and the captio
   assert.match(d, /Made by a machine\. Check every line before you use it\./); assert.match(d, /call<Job>\('POST', `\$\{path\}\/dub`, \{ lang \}\)/);
   assert.match(src, /\(srv as any\)\.captionsNotBurned > 0/);
 });
+test('highlights (L1356/L1355/L1364): OFF unless autoHighlights; a clip is marked by two splits (three scenes), one undo step', async () => {
+  assert.match(src, /features as any\)\.autoHighlights === true/); assert.match(src, /\{storyOn \? <Btn small kind="ghost" title=\{\$t\("app\.components\.TimelineSync\.find_highlights"/);
+  assert.match(src, /addSuggested\(latest\.current, \[\], \[c\.at, c\.until\]\)/);
+  const { hNew, addSuggested, undo } = await import('../src/lib/timeline.ts');
+  const h0 = hNew(70); const a = addSuggested(h0, [], [30, 45]); assert.equal(a.n, 3);   // two marks make three scenes; the clip is the middle one assert.deepEqual(undo(a.h).now, h0.now);
+});

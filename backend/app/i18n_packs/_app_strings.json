@@ -6404,5 +6404,12 @@
  "app.components.DubPanel.making": "Making the dubbed sound. You can leave this screen.",
  "app.components.DubPanel.dubbed_in": "Dubbed in",
  "app.components.DubPanel.by_machine": "Made by a machine. Check every line before you use it.",
- "app.components.TimelineSync.captions_not_burned": "Some captions are only in the subtitle file"
+ "app.components.TimelineSync.captions_not_burned": "Some captions are only in the subtitle file",
+ "app.components.TimelineSync.story_found": "Tap a clip to mark it on the timeline.",
+ "app.components.TimelineSync.find_highlights": "Find highlights",
+ "app.components.TimelineSync.energy_label": "How lively each part of the video is",
+ "app.components.TimelineSync.clip": "Clip",
+ "app.components.TimelineSync.clip_marked": "Marked on the timeline. Undo takes it out.",
+ "app.components.TimelineSync.clip_there": "Already marked.",
+ "app.components.TimelineSync.part": "Part"
 }
