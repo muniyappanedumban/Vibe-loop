@@ -314,3 +314,5 @@ import { HoodEvents } from '../../chat/screens/HoodEvents';   // a Hood's events
 Object.assign(ADDON_SCREENS, { HoodEvents });
 import { GlowBusiness } from '../GlowBusiness';
 Object.assign(ADDON_SCREENS, { GlowBusiness });
+import { BusinessTeam } from '../BusinessTeam';
+Object.assign(ADDON_SCREENS, { BusinessTeam });
