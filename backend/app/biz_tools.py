@@ -131,7 +131,7 @@ def _open_now(away: dict, now: int) -> bool:
 def after_message(db: Session, c: M.Conv, m: M.ChatMsg, sender: M.User) -> M.ChatMsg | None:
     """From the send path, after the customer's message is saved: at most one automatic reply. Never raises: a chat is never stopped by this."""
     try:
-        if c.group or len(c.members or []) != 2 or m.sender != sender.id or (m.meta or {}).get("auto") or m.send_at or m.enc: return None
+        if c.group or len(c.members or []) != 2 or m.sender != sender.id or (m.meta or {}).get("auto") or m.send_at: return None      # an encrypted message counts too: the reply needs only "a message arrived", never its words (vibeloop7, journey C)
         biz = db.get(M.User, next(i for i in c.members if i != sender.id))
         if not biz or biz.suspended or not is_business(db, biz.id): return None
         from .v2common import blocked_between

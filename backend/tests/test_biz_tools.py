@@ -137,3 +137,15 @@ def test_a_broadcast_to_many_does_not_restrict_the_business(client, admin, riya,
     assert client.put("/me/broadcast-lists/all", headers=riya, json={"name": "All", "members": people}).status_code == 200
     assert client.post("/me/broadcast-lists/all/send", headers=riya, json={"text": "New stock of Darjeeling tea is in"}).json()["sent"] == len(people)
     with SessionLocal() as db: assert not (db.get(M.User, "usr_riya").settings or {}).get("restrictedUntil")
+
+
+def test_an_encrypted_message_gets_the_away_reply_too(client, admin, riya, monkeypatch):
+    """The server can't read a sealed message and needn't: the reply depends only on a message arriving (journey C on joined-c2)."""
+    ads_on(client, admin); business(client, admin, riya); parts(monkeypatch, "bizAway")
+    client.put("/me/biz-tools", headers=riya, json={"away": {"on": True, "text": "We're closed now.", "days": [], "from": "09:00", "to": "19:00"}})
+    cid = chat("u5", "usr_riya")
+    with SessionLocal() as db:
+        c = db.get(M.Conv, cid); u = db.get(M.User, "u5")
+        m = M.ChatMsg(conv_id=cid, sender="u5", kind="text", text="[encrypted]", enc={"v": 3, "megolm": {"x": 1}}); db.add(m); db.commit()
+        B.after_message(db, c, m, u)
+    assert autos(cid) == ["away"]
