@@ -1438,3 +1438,4 @@ from . import voice_bits; app.include_router(voice_bits.router)  # AI-area gaps 
 from . import loop_why; app.include_router(loop_why.router)  # AI-area gap L1627: plain reasons after a low Loop Score, owner only (features.loopWhy OFF; tab vibeloop4)
 from . import vibesync; app.include_router(vibesync.router)  # R167-03 VibeSync: open Glow sessions starting soon across the session modules (features.vibeSync OFF; tab vibeloop4)
 from . import one_tap_room; app.include_router(one_tap_room.router)  # gap L1287 One Tap Room: an invite-only group plus its QR link in one tap (features.oneTapRoom OFF; vibeloop2)
+from . import circle_bridge; app.include_router(circle_bridge.router)  # gap L1066 Circle Bridge: invite chosen chat friends into a Hood (features.circleBridge OFF; vibeloop2)
