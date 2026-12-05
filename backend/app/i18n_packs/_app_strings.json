@@ -6425,5 +6425,6 @@
  "app.screens.MakeCamera.take": "Take photo",
  "app.screens.MakeCamera.record": "Record video",
  "app.screens.MakeCamera.photo": "Photo",
- "app.screens.MakeCamera.video": "Video"
+ "app.screens.MakeCamera.video": "Video",
+ "app.screens.MakeCamera.guide": "Guide"
 }

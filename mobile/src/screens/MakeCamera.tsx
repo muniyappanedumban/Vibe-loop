@@ -25,8 +25,10 @@ export function MakeCamera({ navigation }: any) {
   const [zoom, setZoom] = useState<number>(0); const [timer, setTimer] = useState<number>(0); const [aspect, setAspect] = useState<Aspect>('9:16');
   const [mode, setMode] = useState<'photo' | 'video'>('photo'); const [secs, setSecs] = useState<number>(15);
   const [count, setCount] = useState(0); const [recording, setRecording] = useState(false); const [err, setErr] = useState<string | null>(null);
-  const tick = useRef<any>(null);
+  const tick = useRef<any>(null); const started = useRef(0);
+  const stopCount = () => { clearInterval(tick.current); tick.current = null; setCount(0); };
   useEffect(() => () => clearInterval(tick.current), []);
+  useEffect(() => { if (!focused) stopCount(); }, [focused]);   // leaving the screen cancels a countdown: nothing is taken from the background
   if (!on) return <Screen><Header title={$t("app.screens.MakeCamera.title", "Camera")} /><Text style={T.small}>{$t("app.screens.MakeCamera.off", "This camera isn't available right now.")}</Text></Screen>;
   if (!Cam) return <Screen><Header title={$t("app.screens.MakeCamera.title", "Camera")} /><Text style={T.small}>{$t("app.screens.MakeCamera.no_camera", "The camera isn't available in this version of the app.")}</Text></Screen>;
   if (!perm?.granted) return <Screen><Header title={$t("app.screens.MakeCamera.title", "Camera")} />
@@ -41,18 +43,23 @@ export function MakeCamera({ navigation }: any) {
         if (p?.uri) back({ uri: p.uri, mime: 'image/jpeg', kind: 'image', name: 'photo.jpg', width: p.width, height: p.height });
       } else {
         if (!mic?.granted) { const r = await askMic(); if (!r?.granted) return setErr($t("app.screens.MakeCamera.need_mic", "A video needs the microphone. Allow it, or take a photo.")); }
-        const limit = allowedSecs(secs, max); setRecording(true);
+        const limit = allowedSecs(secs, max); setRecording(true); started.current = Date.now();
         const v = await ref.current?.recordAsync({ maxDuration: limit });
         setRecording(false);
-        if (v?.uri) back({ uri: v.uri, mime: 'video/mp4', kind: 'video', name: 'video.mp4', durationSec: limit });
+        const real = Math.min(limit, Math.max(0.1, (Date.now() - started.current) / 1000));   // how long it really is, not the cap
+        if (v?.uri) back({ uri: v.uri, mime: 'video/mp4', kind: 'video', name: 'video.mp4', durationSec: Math.round(real * 10) / 10 });
       }
     } catch (e: any) { setRecording(false); setErr(e?.message ?? $t("app.screens.MakeCamera.failed", "That didn't work. Try again.")); }
   };
   const press = () => {
     if (recording) { ref.current?.stopRecording?.(); return; }
+    if (tick.current) return stopCount();          // a press during the countdown cancels it
     if (!timer) return void shoot();
-    setCount(timer); clearInterval(tick.current);
-    tick.current = setInterval(() => setCount(c => { if (c <= 1) { clearInterval(tick.current); void shoot(); return 0; } return c - 1; }), 1000);
+    let left = timer; setCount(left);
+    tick.current = setInterval(() => {               // counted in a plain variable: shoot() runs once, outside any state updater
+      left -= 1; setCount(left);
+      if (left <= 0) { clearInterval(tick.current); tick.current = null; void shoot(); }
+    }, 1000);
   };
   const g = guide(width, height, aspect);
   const bar = { position: 'absolute' as const, backgroundColor: 'rgba(0,0,0,0.55)' };
@@ -75,7 +82,7 @@ export function MakeCamera({ navigation }: any) {
     {count ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Text style={{ color: '#fff', fontSize: 96, fontWeight: '900' }}>{count}</Text></View> : null}
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 36, alignItems: 'center', gap: 12 }}>
       {err ? <Text accessibilityRole="alert" style={{ color: '#fff', backgroundColor: 'rgba(200,0,0,0.7)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>{err}</Text> : null}
-      <View style={{ flexDirection: 'row', gap: 8 }}>{(Object.keys(ASPECTS) as Aspect[]).map(a => <Chip key={a} label={a} active={aspect === a} onPress={() => setAspect(a)} />)}</View>
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 12 }}>{$t("app.screens.MakeCamera.guide", "Guide")}</Text>{(Object.keys(ASPECTS) as Aspect[]).map(a => <Chip key={a} label={a} active={aspect === a} onPress={() => setAspect(a)} />)}</View>
       {mode === 'video' ? <View style={{ flexDirection: 'row', gap: 8 }}>{VIDEO_SECS.filter(s => s <= max || s === VIDEO_SECS[0]).map(s => <Chip key={s} label={`${s}s`} active={secs === s} onPress={() => setSecs(s)} />)}</View> : null}
       <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={recording ? $t("app.screens.MakeCamera.stop", "Stop recording") : mode === 'photo' ? $t("app.screens.MakeCamera.take", "Take photo") : $t("app.screens.MakeCamera.record", "Record video")}
         style={{ width: 78, height: 78, borderRadius: 39, borderWidth: 5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
