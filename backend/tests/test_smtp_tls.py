@@ -20,6 +20,8 @@ class Implicit(Recorder): pass
 def wire(monkeypatch):
     Recorder.log = []
     monkeypatch.setattr(smtp.smtplib, "SMTP", Plain); monkeypatch.setattr(smtp.smtplib, "SMTP_SSL", Implicit)
+    from app import safe_links      # "smtp.test" is made up and resolves nowhere: these tests are about the TLS mode; the address check has its own (test_safe_links, test_smtp_outbound)
+    monkeypatch.setattr(safe_links, "outbound_problem", lambda *a, **k: None)
     return Recorder.log
 
 BASE = {"enabled": True, "host": "smtp.test", "port": "587", "username": "u", "password": "p", "fromEmail": "no-reply@vibeloop.test", "fromName": "VibeLoop"}

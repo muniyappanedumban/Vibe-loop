@@ -10,6 +10,7 @@ from . import session_end  # noqa: F401  at import, never first inside a commit 
 NOT_YOU = "If this wasn't you, open Login & security now."
 EVENTS = {  # SecurityEvent.kind -> (title, body)
     "2fa_off": ("Two-factor sign-in was turned off", NOT_YOU), "2fa_on": ("Two-factor sign-in was turned on", NOT_YOU),
+    "two_step_pin_off": ("Your two-step PIN was turned off", NOT_YOU), "two_step_pin_on": ("A two-step PIN was turned on", NOT_YOU),      # like 2FA: how the account is protected changed
     "2fa_reset_by_staff": ("Two-factor sign-in was reset by VibeLoop support", "If you didn't ask for this, contact support now."),
     "passkey_added": ("A passkey was added to your account", NOT_YOU), "passkey_removed": ("A passkey was removed from your account", NOT_YOU),
     "recovery_codes_new": ("New recovery codes were made", "Your old codes no longer work. " + NOT_YOU), "recovery_code_used": ("A recovery code was used to sign in", NOT_YOU),

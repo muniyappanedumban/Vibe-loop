@@ -81,6 +81,8 @@ def use_totp(db: Session, u: M.User, code: str) -> bool:
 
 def clear_second_factor(db: Session, u: M.User):
     """Staff reset: off, and the used-step row goes too, so a damaged one can't lock the person out."""
+    from .private_account import fresh_settings
+    fresh_settings(db, u, staff=True)      # the row is ours and the settings read anew before the PIN is taken out of them
     u.totp_secret = None; u.mfa_required = False
     if "totpPin" in (u.settings or {}): u.settings = {k: v for k, v in u.settings.items() if k != "totpPin"}      # the two-step PIN too
     if row := db.get(M.KV, (TOTP_NS, u.id)): db.delete(row)
@@ -118,6 +120,8 @@ def pin_on(db: Session, u: M.User) -> bool:
 
 def pin_ok(db: Session, u: M.User, code: str) -> bool:
     """The PIN as the second step of a sign-in only (/auth/mfa/verify): never at step-up, a reset or anything else that asks check_second_factor."""
+    from .private_account import fresh_settings
+    fresh_settings(db, u)      # the row is ours and the settings read anew BEFORE the PIN is read (test_settings_lock): a re-store below can't overwrite a newer save
     code = (code or "").strip()
     if not (pin_on(db, u) and code.isdigit() and len(code) == 6): return False
     from .security import hash_password, verify_password
