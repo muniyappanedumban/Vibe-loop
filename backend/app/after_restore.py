@@ -180,7 +180,7 @@ def _settle(db: Session, v: dict, check: bool) -> dict:
                     u.settings = {**s, "deleteRequestedAt": s.get("deleteRequestedAt") or now, "deleteAt": at}; u.token_version = (u.token_version or 0) + 1
                     if not check:      # the same steps as a deletion asked for in the app (routes_trust.request_delete): location shares end, every phone is signed out and its push token goes
                         from .routes_orbit import end_for; end_for(db, u.id)
-                        from .session_end import end as end_sessions; end_sessions(db, u.id, tell=False, words="deleting")
+                        from .session_end import end; end(db, u.id, tell=False, words="deleting")
                     n["erasedLater" if what == "erase" else "leaving"] += 1
                 else:      # they took their deletion back after the backup
                     if (s.get("deleteRequestedAt") or 0) > v["at"]: db.rollback(); continue      # they asked after the restore: it stands

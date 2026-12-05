@@ -136,7 +136,7 @@ def leavers(code):
 def test_whoever_sets_a_deletion_date_ends_the_shares():
     import pathlib
     got = {(p.name, f): ok for p in pathlib.Path(M.__file__).parent.rglob("*.py") for f, ok in leavers(p.read_text())}
-    assert got == {("routes_trust.py", "request_delete"): True, ("privacy_act.py", "_start"): True, ("privacy_act.py", "after_suspension"): False}, got      # after_suspension only moves a date that stands; the suspension ended the shares
+    assert got == {("routes_trust.py", "request_delete"): True, ("privacy_act.py", "_start"): True, ("privacy_act.py", "after_suspension"): False, ("after_restore.py", "_settle"): True}, got      # _settle: a restore that sets the date again ends the shares too      # after_suspension only moves a date that stands; the suspension ended the shares
     for code in ("def f(u):\n u.settings = {**s, 'deleteAt': 1}", "def f(u):\n s.update(deleteAt=1); u.settings = s", "def f(u):\n s['deleteAt'] = 1; u.settings = s"): assert leavers(code) == [("f", False)], code
 def test_staff_who_start_a_deletion_end_them_too(client, admin, riya, monkeypatch):
     from types import SimpleNamespace as N
