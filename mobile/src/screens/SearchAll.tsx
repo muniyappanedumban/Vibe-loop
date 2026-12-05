@@ -35,6 +35,12 @@ export function SearchAll({ navigation }: any) {
       .then(x => { if (live) { setD(x); setErr(''); } }).catch(e => { if (live) setErr(e.message); }), 300);
     return () => { live = false; clearTimeout(t); };
   }, [q, priv, on]);
+  const [recent, setRecent] = useState<{ q: string }[]>([]); const [trend, setTrend] = useState<{ q: string }[]>([]);
+  const loadHome = () => { if (!on || !online()) return;
+    call<{ q: string }[]>('GET', '/me/search-history').then(setRecent).catch(() => setRecent([]));
+    call<{ q: string }[]>('GET', '/search/trending?limit=8').then(setTrend).catch(() => setTrend([])); };
+  useEffect(loadHome, [on]);
+  const clearAll = () => call('DELETE', '/me/search-history?module=all').then(() => { setRecent([]); show($t(K + 'cleared', 'Search history cleared')); }).catch(e => show(e.message, 'err'));
   const report = (r: { targetType: string; targetId: string }) => call('POST', '/speakup', { category: 'other', targetType: r.targetType, targetId: r.targetId, details: 'Reported from search' })
     .then(() => show($t(K + 'reported', 'Reported. Staff will look at it.'))).catch(e => show(e.message, 'err'));
   if (!on) return <Screen><Header title={$t(K + 'title', 'Search')} /><Text style={T.small}>{$t(K + 'off', 'Not available yet.')}</Text></Screen>;
@@ -48,6 +54,11 @@ export function SearchAll({ navigation }: any) {
         <Chip label={$t(K + 'private', 'Private search')} active={priv} onPress={() => setPriv(!priv)} />
       </View>
       {err ? <Text style={T.small}>{err}</Text> : null}
+      {!q.trim() && recent.length ? <Card style={{ marginBottom: S.md }}><Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + 'recent', 'Recent searches')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{recent.slice(0, 10).map(r => <Chip key={'r' + r.q} label={r.q} onPress={() => setQ(r.q)} />)}</View>
+        <Chip label={$t(K + 'clear', 'Clear history')} onPress={clearAll} /></Card> : null}
+      {!q.trim() && trend.length ? <Card style={{ marginBottom: S.md }}><Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + 'trending', 'Trending')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{trend.map(r => <Chip key={'t' + r.q} label={r.q} onPress={() => setQ(r.q)} />)}</View></Card> : null}
       {d && !cats.length ? <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
       {cats.map(c => <Card key={c} style={{ marginBottom: S.md }}>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + c, TITLES[c] ?? c)}</Text>

@@ -48,6 +48,9 @@ export function MsgTranslate({ msgId, text, at }: { msgId: string; text: string;
 /** 077: before a chat file opens, show what it is and warn about risky types and big downloads. */
 const RISKY = /\.(apk|aab|exe|msi|bat|cmd|scr|com|jar|js|vbs|ps1|sh|html?|svg|xapk|dmg|pkg|iso|lnk)$/i;
 const ARCHIVE = /\.(zip|rar|7z|tar|gz)$/i;
+function freeMB(): number | null {
+  try { const { Paths } = require('expo-file-system'); const b = Paths?.availableDiskSpace; return typeof b === 'number' && b > 0 ? b / 1048576 : null; } catch { return null; }
+}
 export function openChatFile(att: { url: string; name?: string; size?: number; mime?: string }, fromMe: boolean) {
   const url = att.url.startsWith('/') ? useSession.getState().apiUrl + att.url : att.url;
   const name = att.name ?? 'file'; const mb = (att.size ?? 0) / 1048576;
@@ -55,5 +58,7 @@ export function openChatFile(att: { url: string; name?: string; size?: number; m
   if (!fromMe && RISKY.test(name)) lines.push('\nThis kind of file can install apps or run code. Only open it if you trust the sender and expected it. VibeLoop will never ask you to install an app from a chat.');
   else if (!fromMe && ARCHIVE.test(name)) lines.push('\nThis is a compressed folder. Files inside it were not checked by VibeLoop.');
   if (mb > 50) lines.push(`\nThis is a large download (${mb.toFixed(0)} MB). Use Wi-Fi if you can.`);
+  const free = freeMB();      // L567: say so before a download that may not fit (the phone keeps ~200 MB for itself)
+  if (free != null && mb > 0 && mb + 200 > free) lines.push(`\nYour phone has about ${Math.max(0, Math.round(free))} MB free. This file may not fit; free some space first.`);
   confirm({ title: RISKY.test(name) && !fromMe ? 'Check before opening' : 'Open file?', message: lines.join('\n'), ok: 'Open' }).then(yes => { if (yes) Linking.openURL(url).catch(() => {}); });
 }

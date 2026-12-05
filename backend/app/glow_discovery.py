@@ -97,6 +97,8 @@ def moods(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.get("/discovery/mood")
 def mood_list(key: str = Query(..., min_length=1, max_length=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A short curated page of one mood, ranked by views and shares. The paged search of the same mood is /search/mood (colour_search),
+    with the same mood list and the same rule (the mood or its #mood tag)."""
     _on(feature(db, u, "moodDiscovery")); cfg = settings(db)["mood"]
     m = next((x for x in cfg["moods"] if x["key"].lower() == key.lower() and x.get("on", True)), None)
     if not m: raise HTTPException(404, "Unknown mood")
