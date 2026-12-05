@@ -160,14 +160,6 @@ class WhereIn(BaseModel):
     scope: Literal["global", "regions"] = "global"
     states: list[str] = Field(default_factory=list, max_length=40); cities: list[str] = Field(default_factory=list, max_length=200)
 
-class AppIn(BaseModel):
-    name: str = Field(min_length=2, max_length=60); tagline: str = Field(default="", max_length=120)
-    iconUrl: str = Field(default="", max_length=400); enabled: bool = False; order: int = Field(default=10, ge=0, le=999)
-    android: LinkIn = LinkIn(); ios: LinkIn = LinkIn(); web: LinkIn = LinkIn(enabled=False)
-    where: WhereIn = WhereIn(); updateMessage: str = Field(default="", max_length=160)
-    product: ProductIn | None = None      # R170: None keeps an app out of advertising (as every app was before)
-    reason: str = Field(min_length=3, max_length=300)
-
 OWNERSHIP = ("platform", "partner", "external")      # R170: platform-owned / authorised partner / external advertiser product
 CAMPAIGN_TYPES = ("awareness", "traffic", "app_installs", "registrations", "leads", "engagement")
 PKG = r"^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$"
@@ -182,6 +174,14 @@ class ProductIn(BaseModel):
     placements: list[str] = Field(default_factory=list, max_length=50); campaignTypes: list[Literal["awareness", "traffic", "app_installs", "registrations", "leads", "engagement"]] = Field(default_factory=list)
     installTracking: bool = False; registrationTracking: bool = False
     status: Literal["active", "inactive", "archived"] = "inactive"; paused: bool = False
+
+class AppIn(BaseModel):
+    name: str = Field(min_length=2, max_length=60); tagline: str = Field(default="", max_length=120)
+    iconUrl: str = Field(default="", max_length=400); enabled: bool = False; order: int = Field(default=10, ge=0, le=999)
+    android: LinkIn = LinkIn(); ios: LinkIn = LinkIn(); web: LinkIn = LinkIn(enabled=False)
+    where: WhereIn = WhereIn(); updateMessage: str = Field(default="", max_length=160)
+    product: ProductIn | None = None      # R170: None keeps an app out of advertising (as every app was before)
+    reason: str = Field(min_length=3, max_length=300)
 
 class SectionIn(BaseModel):
     """placement: home = section in the feed · top = icon button in the top bar (opens a sheet) · both.
