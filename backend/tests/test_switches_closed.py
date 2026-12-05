@@ -23,11 +23,13 @@ def test_every_key_the_code_asks_is_registered():
                 if isinstance(c.args[2], ast.Constant): n += 1; assert c.args[2].value in known, (p, c.lineno, c.args[2].value)
                 elif p == "app/realtime.py" and isinstance(c.args[2], ast.Name) and c.args[2].id == "flag" and any(isinstance(f, ast.FunctionDef) and f.name == "section_on" and f.lineno <= c.lineno <= f.end_lineno for f in ast.walk(ast.parse(open(p).read()))): pass   # only section_on's own pass-through; its callers' literals are checked above
                 else: loose.append(p)
-    assert n > 60 and set(loose) == {"app/business_notify.py", "app/glow_admin.py", "app/glow_lists.py", "app/glow_creator.py", "app/glow_profile.py", "app/push.py", "app/search_all.py", "app/voice_bits.py", "app/biz_tools.py", "app/biz_tools.py", "app/group_boost.py", "app/group_roles.py", "app/group_stage.py", "app/group_threads.py", "app/follow_alerts.py", "app/public_help_ask.py", "app/routes_post_kinds.py", "app/routes_v6.py", "app/routes_signature.py", "app/routes_chat.py", "app/routes_sounds.py", "app/routes_social2.py", "app/colour_search.py", "app/local_ai.py", "app/loop_sessions.py", "app/game_history.py", "app/routes_creator_money.py", "app/travel.py"}, loose
+    assert n > 60 and set(loose) == {"app/vibequest.py", "app/business_notify.py", "app/glow_admin.py", "app/glow_lists.py", "app/glow_creator.py", "app/glow_profile.py", "app/push.py", "app/search_all.py", "app/voice_bits.py", "app/biz_tools.py", "app/biz_tools.py", "app/group_boost.py", "app/group_roles.py", "app/group_stage.py", "app/group_threads.py", "app/follow_alerts.py", "app/public_help_ask.py", "app/routes_post_kinds.py", "app/routes_v6.py", "app/routes_signature.py", "app/routes_chat.py", "app/routes_sounds.py", "app/routes_social2.py", "app/colour_search.py", "app/local_ai.py", "app/loop_sessions.py", "app/game_history.py", "app/routes_creator_money.py", "app/travel.py"}, loose
     from app.loop_sessions import SESSION_MODULES
     assert set(SESSION_MODULES) <= known      # the names loop_sessions passes on
     from app.public_help_ask import NAME as HELP_ASK
     from app.push import BIZ_SWITCH
+    from app.vibequest import KEY as QUEST
+    assert QUEST in known      # vibequest passes its one name on
     assert set(BIZ_SWITCH.values()) <= known      # push passes the R169 notice switches on
     assert HELP_ASK in known      # public_help_ask passes its one name on
     from app.travel import ALONE, KEYS
