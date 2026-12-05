@@ -84,6 +84,8 @@ KEPT = {
         "GET /me/identity", "PUT /me/identity/active", "PUT /me/identity/creator", "POST /towns/{tid}/polls", "POST /towns/{tid}/polls/{pid}/close", "PUT /towns/{tid}/polls/settings"],
     "a group's own sticker labels: words and one of our drawings; who added one is a keyed hash, never a person (L736 Inside Joke, tab vibeloop6)": [
         "GET /conv/{cid}/stickers", "POST /conv/{cid}/stickers", "DELETE /conv/{cid}/stickers/{sid}"],
+    "Ads Manager ad groups (tab vibeloop3): PUT /business/campaigns/{cid}/groups answers the campaign's owner with their own groups, placements, targeting words and their own creatives; nobody else is named": [
+        "PUT /business/campaigns/{cid}/groups"],
     "Glow Business (R169, tab vibeloop3): the plan tiers are VibeLoop's own plans set by staff (plan_json names no person); PUT /business/community answers the business owner with a Town they run themselves (community_of checks owner_id), so nobody else is named": [
         "GET /business/plan-tiers", "PUT /business/community"],
     "the person's own capsules: every capsule on these routes is the caller's own (owner_id == the caller), so capsule_json/who names only them; names nobody else (R167-08, tab vibeloop7)": [
