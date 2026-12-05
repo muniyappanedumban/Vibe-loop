@@ -236,6 +236,8 @@ from . import private_chats; app.include_router(private_chats.router)  # CAT10K 
 from . import friend_codes; app.include_router(friend_codes.router)  # R164 L1181 Friend Code (features.friendCode OFF)
 from . import vibe_circle; app.include_router(vibe_circle.router)  # R167.5 VibeCircle (features.vibeCircle OFF)
 from . import vibe_link; app.include_router(vibe_link.router)  # R167.13 VibeLink (features.vibeLink OFF)
+from . import settings_registry; app.include_router(settings_registry.router)  # R168 VibeControl home + settings registry (features.vibeControl OFF)
+from . import hush_business; app.include_router(hush_business.router)  # R169 Hush Business (features.hushBusiness OFF)
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
 for _r in (routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed): app.include_router(_r.router)
 from . import routes_pages, routes_reviews, routes_speakup
@@ -615,6 +617,8 @@ def put_social(s: dict, u: M.User = Depends(current_user), db: Session = Depends
     if "privacy" in s:   # the app sends its own switches only: keep what other screens set (search engines has its own checked route)
         s["privacy"] = {**((u.social or {}).get("privacy") or {}), **{k: v for k, v in (s["privacy"] or {}).items() if k != "searchEngines"}}
     if "bio" in s: u.bio = text_field(s.pop("bio"), "bio", 300)
+    from .settings_registry import check_write      # VibeControl
+    check_write(db, u, {f"social.privacy.{k}": v for k, v in (s.get("privacy") or {}).items()} | {f"social.{k}": v for k, v in s.items() if k != "privacy"})
     u.social = small_dict({**(u.social or {}), **s}, "social prefs", 200, 65_536)
     if is_private(u): u.profile = {**(u.profile or {}), "social_private": True}   # the one truth; off only in the profile route
     db.commit(); return u.social

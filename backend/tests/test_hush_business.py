@@ -1,0 +1,34 @@
+"""R169 Hush Business (features.hushBusiness, OFF): a private card seen only by customers; offers only to customers who said yes, in their own
+chat; Professional Circles are invite-only groups; never public."""
+import pytest
+from app import models as M
+from app.db import SessionLocal
+from app.config_resolver import BASE
+from app.cache import cache
+from tests.test_v2 import u
+
+
+@pytest.fixture()
+def on(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "hushBusiness", True); cache.clear(); yield; cache.clear()
+
+
+def test_off(client, riya):
+    assert client.get("/me/hush-business", headers=riya).status_code == 404
+
+
+def test_card_consent_offer_circle(client, riya, on):
+    a1, a5 = u(client, "u1"), u(client, "u5")
+    r = client.put("/me/hush-business", headers=riya, json={"name": "Riya Studio", "about": "Photo edits", "settings": {"identity": "on", "privateOffers": "consented", "privateGroups": "on"}})
+    assert r.status_code == 200 and r.json()["settings"]["identity"] == "on" and len(r.json()["settings"]) == 20
+    assert client.put("/me/hush-business", headers=riya, json={"settings": {"identity": "maybe"}}).status_code == 400
+    assert client.get("/hush-business/usr_riya", headers=a1).json()["name"] == "Riya Studio"           # u1 has a chat with riya (cv_u1)
+    assert client.get("/hush-business/usr_riya", headers=a5).status_code == 404                        # no chat: nothing
+    assert client.post("/me/hush-business/offers", headers=riya, json={"text": "10% off this week"}).json()["sent"] == 0     # nobody said yes
+    client.post("/hush-business/usr_riya/consent", headers=a1, json={"offers": True})
+    assert client.post("/me/hush-business/offers", headers=riya, json={"text": "10% off this week"}).json()["sent"] == 1
+    client.post("/hush-business/usr_riya/consent", headers=a1, json={"offers": False})
+    assert client.post("/me/hush-business/offers", headers=riya, json={"text": "again"}).json()["sent"] == 0
+    c = client.post("/me/hush-business/circles", headers=riya, json={"title": "Wedding pros", "members": ["u1", "u2"]}); assert c.status_code == 200, c.text
+    with SessionLocal() as db: x = db.get(M.Conv, c.json()["id"]); assert x.category == "pro" and x.visibility == "private"

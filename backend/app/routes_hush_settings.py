@@ -127,6 +127,8 @@ def patch_hush(b: HushPatch, u: M.User = Depends(current_user), db: Session = De
     for k, v in d.items():
         if isinstance(v, dict): cur[k] = {**(cur.get(k) or {}), **{a: x for a, x in v.items() if x is not None}}
         elif v is not None or k == "defaultFadeSec": cur[k] = v
+    from .settings_registry import check_write
+    check_write(db, u, {f"settings.hush.{k}": cur.get(k) for k in d})      # VibeControl: only what really changes
     s["hush"] = cur; u.settings = s
     audit(db, u.handle, "hush.settings", ",".join(sorted(b.model_dump(exclude_unset=True)))); db.commit()
     return payload(db, u)

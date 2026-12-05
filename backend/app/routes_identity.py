@@ -271,6 +271,9 @@ def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Sessio
         t = " ".join((d["tagline"] or "").split())
         if re.search(r"https?:|www\.|@|\.(com|in|net|org)\b", t, re.I): raise HTTPException(400, "Taglines can't contain links or @IDs — add links under Links")
         d["tagline"] = t
+    from .settings_registry import check_write
+    check_write(db, u, {**{f"profile.{k}": v for k, v in d.items() if k != "social_private"}, **({"profile.social_private": d["social_private"]} if d.get("social_private") is not None else {}),
+                        **({"user.last_seen_visible": d["last_seen_visible"]} if d.get("last_seen_visible") is not None else {})})      # VibeControl
     from .routes_profile import apply_v4_profile
     apply_v4_profile(db, u, d)
     private = d.pop("social_private", None)   # null is no answer: it must not make anybody public
