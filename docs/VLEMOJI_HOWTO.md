@@ -9,7 +9,7 @@
 ## Fallback rule
 VLEmoji tries the uploaded art first. If there is none, it uses the VibeMoji (`moji`), unless that emoji is hidden, or else the built-in `<Icon>` (`icon`). If neither is there, it shows the row's name as text.
 It never shows a system emoji and never a third-party icon. With `features.vibeMarks` OFF, no uploaded art is shown.
-Only vibeloop6's resolver (`resolveMark` in `mobile/src/lib/vibemarks.ts`) decides what is drawn when the switch is OFF. Today it still returns the VibeMoji when a row has `moji`, even with the switch OFF. vibeloop6 may change this so that OFF draws only the icon or text. Do not rely on either behaviour in your screen, and do not copy the rule into your own code.
+Only vibeloop6's resolver (`resolveMark` in `mobile/src/lib/vibemarks.ts`) decides what is drawn. With the switch OFF it draws only today's icon or text label; the VibeMoji appears only while VibeMarks is on. Do not copy this rule into your own code.
 Where today's look is a raw emoji, keep the old branch behind `cfg.features.vibeMarks === true`, as in the Channels proof. OFF must look exactly as it does today.
 
 ## Swap an `<Icon>`

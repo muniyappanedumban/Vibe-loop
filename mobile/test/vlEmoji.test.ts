@@ -10,9 +10,9 @@ const marks = indexMarks([
 ]);
 const art = { VL_REACT_HEART: { light: '/media/l.png', dark: '/media/d.png', active: '/media/a.png', alt: 'Love' } };
 
-test('OFF: no uploaded art; the moji, icon or text as today', () => {
-  assert.equal(vlEmojiPlan(marks, 'VL_REACT_HEART', art, { on: false, dark: false }).kind, 'moji');
-  assert.equal(vlEmojiPlan(marks, 'VL_REACT_HEART', art, { on: 'true', dark: false }).kind, 'moji');
+test('OFF: no uploaded art; only the icon or text, as today', () => {
+  assert.equal(vlEmojiPlan(marks, 'VL_REACT_HEART', art, { on: false, dark: false }).kind, 'icon');
+  assert.equal(vlEmojiPlan(marks, 'VL_REACT_HEART', art, { on: 'true', dark: false }).kind, 'icon');
   const t = vlEmojiPlan(marks, 'VL_REACT_CLAP', null, { on: false, dark: false, label: 'Clap' }); assert.equal(t.kind, 'text'); assert.equal(t.label, 'Clap'); assert.equal(t.motion, undefined);
   assert.equal(vlEmojiPlan(marks, 'VL_NOPE_X', null, { on: true, dark: false }).kind, 'text');
 });
