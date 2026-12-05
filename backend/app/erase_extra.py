@@ -32,6 +32,7 @@ BY_OWNER = {"wmcopy": "owner", "biz_page": "owner", "biz_prof": "owner", "biz_ha
 # Tables that name a person without a foreign key: rows that are only about this person.
 TABLES = [("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id"), ("media_uses", "owner_id"), ("group_bans", "user_id"), ("glow_asks", "author_id"), ("glow_asks", "creator_id"), ("glow_ask_votes", "user_id"), ("glow_trails", "owner_id"), ("glow_trail_progress", "user_id"), ("post_tags", "author_id"), ("search_names", "user_id"), ("wallet_entries", "user_id"), ("access_grants", "subject_id"), ("emergency_info", "user_id")]   # media_uses: where their files were used; the files themselves go
 KEPT = {
+    "conv_members": "R164: a copy of a chat's member list (Conv.members), which erasure keeps as the chat's own record; the rows match that list and go with the chat",
     "KV tab_remind": "when a shared expense was last reminded: a time, no person (R155)",
     "emergency_requests, retired_short_ids": "R138: a staff opening of someone's emergency info is a legal record of who looked and why (the info itself is deleted); a retired ID is never given again",
     "orders, gifts, memberships, ledger_entries, journal_entries, payout_holds, membership_tiers, spark_boosts, ad_invoices, subscription_events, service_quotes": "money records (tax and accounting law; a quote is the price an order was made at)",
