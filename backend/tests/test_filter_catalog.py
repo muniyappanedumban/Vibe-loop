@@ -104,3 +104,13 @@ def test_audit_uses_handle(client, admin, monkeypatch):
     h = client.get("/me", headers=admin).json()["handle"]
     db = SessionLocal(); a = db.query(M.Audit).filter(M.Audit.action == "filters.catalog").order_by(M.Audit.id.desc()).first(); db.close()
     assert a and h in (a.actor, a.actor.lstrip("@"))
+
+
+def test_no_look_is_never_refused(client, riya, admin, monkeypatch):
+    """A post with no look ("none", shown as Raw) is allowed even when Raw or Natural is switched off."""
+    from app import filter_catalog as FC
+    from app.db import SessionLocal
+    from app import models as M
+    monkeypatch.setattr("app.realtime.feature", lambda db, u, k: True)
+    with SessionLocal() as db:
+        assert FC.allowed(db, db.get(M.User, "usr_riya"), "none") is True

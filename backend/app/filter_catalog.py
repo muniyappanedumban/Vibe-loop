@@ -244,7 +244,7 @@ def allowed(db: Session, u: M.User, key: str) -> bool:
     is checked by the caller). Switch ON: the item and its category must be on. A premium item is refused (400) to everyone but staff
     until a paid path exists. A key that is not in the catalog is left to the caller's validity check."""
     from .realtime import feature
-    if not key or not feature(db, u, "filterCatalog"): return True
+    if not key or key == "none" or not feature(db, u, "filterCatalog"): return True      # "Raw" (no look) can never be refused
     it = next((x for x in merged(db) if x["id"] == key), None)
     if it is None: return True
     if not (it["on"] and it["catOn"]): return False
