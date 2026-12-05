@@ -114,15 +114,24 @@ def call_for_help(db: Session, u: M.User, c) -> tuple[list[int], list]:
     db.add_all(rows); db.flush()
     return [r.id for r in rows], notify(db, [(h, title, body) for h in c.alerted], route="SilentCheck", by=u.id)
 
-def sent(db: Session, c) -> int | None:
-    """How many the push service has taken it for: SENT, never "reached" (a taken push says nothing about the phone). None: not a call for help, or an old one."""
+def told(db: Session, c) -> set[str] | None:
+    """For whom the push service has taken it: SENT, never "reached" (a taken push says nothing about the phone). None: not a call for help, or an old one."""
     if c.answer != "need_help" or (c.answered_at or 0) < now_ms() - DAY: return None
     from ..deadletter import DeadLetter
-    return len(set(db.scalars(select(DeadLetter.ref).where(DeadLetter.ref.in_([f"help:{c.id}:{h}"[:80] for h in c.alerted or []]), DeadLetter.status == "done"))))
+    refs = {f"help:{c.id}:{h}"[:80]: h for h in c.alerted or []}
+    return {refs[r] for r in db.scalars(select(DeadLetter.ref).where(DeadLetter.ref.in_(list(refs)), DeadLetter.status == "done"))}
+
+def sent(db: Session, c) -> int | None: t = told(db, c); return None if t is None else len(t)
+
+SENDING_MS = 20_000
+def nobody_told(db: Session, c) -> bool:
+    """The app then says so and shows 112: no helper has a phone an alert could reach (known at once), or 20 s passed and it went out to nobody."""
+    from ..safe_arrival import with_phone
+    return sent(db, c) == 0 and ((c.answered_at or 0) < now_ms() - SENDING_MS or not with_phone(db, c.alerted or []))
 
 def check_json(db: Session, c: B17SilentCheck, u: M.User) -> dict:
     return {"id": c.id, "asker": who(db, c.asker_id), "target": who(db, c.target_id), "answer": c.answer, "note": c.note,
-            "answeredAt": c.answered_at, "at": c.at, "mine": c.asker_id == u.id, "forMe": c.target_id == u.id, "alerted": len(c.alerted or []), **dict.fromkeys(("sent", "reached"), sent(db, c) if c.target_id == u.id else None)}      # "reached": the old name, for older apps
+            "answeredAt": c.answered_at, "at": c.at, "mine": c.asker_id == u.id, "forMe": c.target_id == u.id, "alerted": len(c.alerted or []), **dict.fromkeys(("sent", "reached"), sent(db, c) if c.target_id == u.id else None), "nobodyTold": c.target_id == u.id and nobody_told(db, c)}      # "reached": the old name, for older apps
 
 @router.get("/addons/b17/silent")
 def silent_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

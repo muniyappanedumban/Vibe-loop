@@ -32,7 +32,8 @@ def running(db: Session, uid: str) -> Check | None:
     return db.scalar(select(Check).where(Check.asker_id == uid, Check.target_id == uid, Check.answer == "need_help", Check.answered_at >= M.now_ms() - DAY).order_by(Check.at.desc()).limit(1))
 
 def show(db: Session, u: M.User) -> dict:
-    from .addons.routes_addons_b17 import sent
+    from .addons.routes_addons_b17 import nobody_told, told
+    from .safe_arrival import with_phone
     from .loop_sessions import hidden_from
     from .v2common import user_json
     names = lambda ids: (lambda g: [user_json(x) for i in ids if i not in g and (x := db.get(M.User, i))])(hide(ids))      # noqa: E731
@@ -40,10 +41,13 @@ def show(db: Session, u: M.User) -> dict:
     c = running(db, u.id); mine = None
     if c:
         gone = hide(c.alerted or []); a = {x.user_id: x.status for x in db.scalars(select(HelpAnswer).where(HelpAnswer.check_id == c.id))}
-        mine = {"id": c.id, "note": c.note, "at": c.answered_at, "sent": sent(db, c), "people": [{"user": user_json(x), "status": a.get(i)} for i in c.alerted or [] if i not in gone and (x := db.get(M.User, i))]}
+        t = told(db, c) or set(); shown = [i for i in c.alerted or [] if i not in gone]
+        mine = {"id": c.id, "note": c.note, "at": c.answered_at, "sent": len(t & set(shown)), "nobodyTold": nobody_told(db, c),      # sent: only among the people shown here
+                "people": [{"user": user_json(x), "status": a.get(i), "told": i in t} for i in shown if (x := db.get(M.User, i))]}
     rows = db.execute(select(Check, HelpAnswer.status).join(HelpAnswer, HelpAnswer.check_id == Check.id).where(HelpAnswer.user_id == u.id, Check.answer == "need_help", Check.answered_at >= M.now_ms() - DAY).order_by(Check.answered_at.desc())).all()
     gone = hide({x.target_id for x, _ in rows}); calls = [x for x, _ in rows if x.target_id not in gone]; ans = {x.id: st for x, st in rows}
-    return {"note": NOTE, "helpers": names(helpers_of(db, u.id)), "mine": mine, "calls": [{"id": x.id, "user": user_json(db.get(M.User, x.target_id)), "note": x.note, "at": x.answered_at, "my": ans.get(x.id)} for x in calls]}
+    hs = helpers_of(db, u.id); ok = with_phone(db, hs)      # canReach: yes/no only, for the person's own chosen helpers (vibeloop2)
+    return {"note": NOTE, "helpers": [{**x, "canReach": x["id"] in ok} for x in names(hs)], "mine": mine, "calls": [{"id": x.id, "user": user_json(db.get(M.User, x.target_id)), "note": x.note, "at": x.answered_at, "my": ans.get(x.id)} for x in calls]}
 
 @router.get("/safe-circle")
 def home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
