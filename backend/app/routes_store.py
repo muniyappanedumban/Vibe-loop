@@ -55,6 +55,11 @@ class ProductIn(BaseModel):
     rightsDeclared: bool = False  # "I own or have the rights to sell this file" — required for paid items
 RIGHTS = "Confirm you own or have the rights to sell this file (rightsDeclared: true)"
 NO_PHYSICAL = "Physical products aren't supported yet — there is no delivery flow. Sell digital items (files) only."
+def _physical(db: Session, u: M.User, media: str | None):
+    """R163: a shop's things (not files) go in its catalogue and are ordered in a chat, never paid here. features.bizCatalog OFF; only a business."""
+    from . import biz_tools as BT
+    if not BT._on(db, u, "bizCatalog") or not BT.is_business(db, u.id): raise HTTPException(400, NO_PHYSICAL)
+    if media: raise HTTPException(400, "A shop item has no file to download: use a preview picture")
 class ProductPatch(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=120); desc: str | None = Field(default=None, max_length=2000); price: int | None = Field(default=None, ge=0, le=10_000_000)
     mediaUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$"); kind: Literal["digital", "physical"] | None = None; stock: int | None = Field(default=None, ge=0); active: bool | None = None
@@ -64,9 +69,9 @@ class ProductPatch(BaseModel):
 def create_product(b: ProductIn, u: M.User = Depends(require(*CREATORS)), db: Session = Depends(get_db)):
     gate(db, u, "store")
     from .trust import start_activity; start_activity(db, u, "seller")
-    if b.kind == "physical": raise HTTPException(400, NO_PHYSICAL)
-    if b.price > 0 and not b.mediaUrl: raise HTTPException(400, "A paid item needs the file buyers get")
-    if b.price > 0 and not b.rightsDeclared: raise HTTPException(400, RIGHTS)
+    if b.kind == "physical": _physical(db, u, b.mediaUrl)
+    if b.kind == "digital" and b.price > 0 and not b.mediaUrl: raise HTTPException(400, "A paid item needs the file buyers get")
+    if b.kind == "digital" and b.price > 0 and not b.rightsDeclared: raise HTTPException(400, RIGHTS)
     _own_file(db, b.mediaUrl, u); _own_file(db, b.previewUrl, u)
     if b.previewUrl:
         from .routes_media import mark_public
@@ -87,7 +92,7 @@ def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), 
     if not p: raise HTTPException(404, "Product not found")
     if p.creator_id != u.id: raise HTTPException(403, "Only the creator can edit this product")
     d = b.model_dump(exclude_unset=True)
-    if d.get("kind") == "physical": raise HTTPException(400, NO_PHYSICAL)
+    if (d.get("kind") or p.kind) == "physical": _physical(db, u, d.get("mediaUrl"))
     price = d.get("price", p.price); old = p.media_url
     if "mediaUrl" in d:
         _own_file(db, d["mediaUrl"], u)
@@ -166,6 +171,7 @@ def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session 
     if not p or not p.active: raise HTTPException(404, "Product not found")
     if p.kind == "physical": raise HTTPException(409, NO_PHYSICAL)
     if p.creator_id == u.id: raise HTTPException(400, "That's your own item")
+    if p.kind == "physical": raise HTTPException(409, "Order this in a chat with the shop")
     if PF.revoked(db, u.id, p.id): raise HTTPException(403, "Your access to this item was removed. Contact support")
     if owns(db, u, p): raise HTTPException(409, "You already own this — open it from your purchases")
     if p.stock is not None and p.stock <= 0: raise HTTPException(409, "Sold out")

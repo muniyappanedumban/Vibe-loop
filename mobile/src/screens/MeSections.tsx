@@ -49,6 +49,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
   { key: 'settings', label: 'Settings', icon: 'gear', module: 'social', rows: [{ route: 'SettingsHub', label: 'Control Room', icon: 'gear' }] },
   // Hush Me
   { key: 'hush-chats', label: 'Chats & storage', icon: 'chat', module: 'chat', rows: [
+    { route: 'BizChatTools', label: 'Business chat tools', sub: 'Greeting, away, replies, labels, broadcasts', icon: 'chat', needs: 'bizGreeting|bizAway|bizReplies|bizLabels|bizStats|bizBroadcast' },
     { route: 'Starred', label: 'Star Box', sub: 'Starred messages', icon: 'star' }, { route: 'Outbox', label: 'Outbox', sub: 'Messages waiting to send', icon: 'send' },
     { route: 'CallLog', label: 'Ring Log', sub: 'Your calls', icon: 'clock', needs: 'calls' }] },
   { key: 'hush-privacy', label: 'Privacy & security', icon: 'shield', module: 'chat', rows: [

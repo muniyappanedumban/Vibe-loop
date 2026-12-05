@@ -1,0 +1,97 @@
+// R163 business chat tools (server: backend/app/biz_tools.py). Each part shows only while its switch is on for this account.
+import { t as $t } from '../../lib/config';
+import React, { useEffect, useState } from 'react';
+import { View, Text, Switch } from 'react-native';
+import { CScreen, CHeader, CCard, CBtn, CInput, useCToast, ct } from '../ui';
+import { call } from '../../lib/api';
+
+type Away = { on: boolean; text: string; days: number[]; from: string; to: string };
+type Tools = { away: Away; greeting: { on: boolean; text: string }; labels: { id: string; name: string; color: string }[]; replies: { short: string; text: string }[];
+  parts: Record<'bizAway' | 'bizGreeting' | 'bizLabels' | 'bizReplies' | 'bizStats' | 'bizBroadcast' | 'bizCatalog', boolean> };
+type Stats = { chats: number; received: number; sent: number; answered: number; automatic: number };
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20);
+
+export function BizChatTools({ navigation }: any) {
+  const { toast, show } = useCToast(); const [t, setT] = useState<Tools | null>(null); const [no, setNo] = useState<string | null>(null);
+  const [st, setSt] = useState<Stats | null>(null); const [label, setLabel] = useState(''); const [short, setShort] = useState(''); const [reply, setReply] = useState(''); const [busy, setBusy] = useState(false);
+  const load = () => call<Tools>('GET', '/me/biz-tools').then(x => { setT(x); if (x.parts.bizStats) call<Stats>('GET', '/me/biz-tools/stats?days=7').then(setSt).catch(() => {}); }).catch(e => setNo(e?.message ?? 'Not available'));
+  useEffect(() => { load(); }, []);
+  const save = async (body: Partial<Tools>) => { if (busy) return; setBusy(true); try { setT(await call<Tools>('PUT', '/me/biz-tools', body)); show($t('app.chat.BizChatTools.saved', 'Saved')); } catch (e: any) { show(e?.message ?? 'Not saved', true); } finally { setBusy(false); } };
+  if (!t) return <CScreen><CHeader title={$t('app.chat.BizChatTools.title', 'Business chat tools')} /><Text style={ct.small}>{no ?? $t('app.chat.BizChatTools.loading', 'Loading…')}</Text></CScreen>;
+  const a = t.away;
+  return <View style={{ flex: 1 }}><CScreen>
+    <CHeader title={$t('app.chat.BizChatTools.title', 'Business chat tools')} sub={$t('app.chat.BizChatTools.sub', 'Replies and order for your customers')} />
+    {t.parts.bizStats && st ? <CCard style={{ marginBottom: 12 }}><Text style={ct.h3}>{$t('app.chat.BizChatTools.last_7', 'Last 7 days')}</Text>
+      <Text style={ct.small}>{st.chats} {st.chats === 1 ? $t('app.chat.BizChatTools.chat', 'chat') : $t('app.chat.BizChatTools.chats', 'chats')} · {st.received} {$t('app.chat.BizChatTools.received', 'received')} · {st.sent} {$t('app.chat.BizChatTools.sent', 'sent')} · {st.answered} {$t('app.chat.BizChatTools.answered', 'answered')}</Text></CCard> : null}
+    {t.parts.bizBroadcast ? <CBtn small kind="ghost" title={$t('app.chat.BizBroadcasts.title', 'Broadcast lists')} onPress={() => navigation.navigate('BizBroadcasts')} style={{ marginBottom: 12, alignSelf: 'flex-start' }} /> : null}
+    {t.parts.bizGreeting ? <CCard style={{ marginBottom: 12 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={ct.h3}>{$t('app.chat.BizChatTools.greeting', 'Greeting message')}</Text>
+      <Switch accessibilityLabel={$t('app.chat.BizChatTools.greeting', 'Greeting message')} value={t.greeting.on} onValueChange={on => save({ greeting: { ...t.greeting, on } })} /></View>
+      <CInput label={$t('app.chat.BizChatTools.greeting_hint', 'Sent once to somebody who writes for the first time')} value={t.greeting.text} maxLength={500} multiline onChangeText={text => setT({ ...t, greeting: { ...t.greeting, text } })} />
+      <CBtn small kind="ghost" title={$t('app.chat.BizChatTools.save', 'Save')} disabled={busy} onPress={() => save({ greeting: t.greeting })} /></CCard> : null}
+    {t.parts.bizAway ? <CCard style={{ marginBottom: 12 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={ct.h3}>{$t('app.chat.BizChatTools.away', 'Away message')}</Text>
+      <Switch accessibilityLabel={$t('app.chat.BizChatTools.away', 'Away message')} value={a.on} onValueChange={on => save({ away: { ...a, on } })} /></View>
+      <CInput label={$t('app.chat.BizChatTools.away_hint', 'Sent outside your hours, once a day per chat')} value={a.text} maxLength={500} multiline onChangeText={text => setT({ ...t, away: { ...a, text } })} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>{DAYS.map((d, i) => <CBtn key={d} small kind={a.days.includes(i) ? 'aqua' : 'ghost'} title={d} onPress={() => setT({ ...t, away: { ...a, days: a.days.includes(i) ? a.days.filter(x => x !== i) : [...a.days, i].sort() } })} />)}</View>
+      <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><CInput label={$t('app.chat.BizChatTools.opens', 'Opens (HH:MM)')} value={a.from} maxLength={5} onChangeText={from => setT({ ...t, away: { ...a, from } })} /></View>
+        <View style={{ flex: 1 }}><CInput label={$t('app.chat.BizChatTools.closes', 'Closes (HH:MM)')} value={a.to} maxLength={5} onChangeText={to => setT({ ...t, away: { ...a, to } })} /></View></View>
+      <Text style={ct.small}>{$t('app.chat.BizChatTools.india_time', 'Times are India time.')}</Text>
+      <CBtn small kind="ghost" title={$t('app.chat.BizChatTools.save', 'Save')} disabled={busy} onPress={() => save({ away: a })} /></CCard> : null}
+    {t.parts.bizReplies ? <CCard style={{ marginBottom: 12 }}><Text style={ct.h3}>{$t('app.chat.BizChatTools.replies', 'Saved replies')}</Text>
+      {t.replies.map(r => <View key={r.short} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><Text style={[ct.small, { flex: 1 }]}>/{r.short} · {r.text}</Text>
+        <CBtn small kind="ghost" title={$t('app.chat.BizChatTools.remove', 'Remove')} onPress={() => save({ replies: t.replies.filter(x => x.short !== r.short) })} /></View>)}
+      <CInput label={$t('app.chat.BizChatTools.shortcut', 'Shortcut, e.g. thanks')} value={short} maxLength={20} onChangeText={x => setShort(slug(x))} />
+      <CInput label={$t('app.chat.BizChatTools.reply', 'Reply')} value={reply} maxLength={1000} multiline onChangeText={setReply} />
+      <CBtn small title={$t('app.chat.BizChatTools.add', 'Add')} disabled={busy || !short || !reply.trim()} onPress={() => { save({ replies: [...t.replies.filter(x => x.short !== short), { short, text: reply.trim() }] }); setShort(''); setReply(''); }} /></CCard> : null}
+    {t.parts.bizLabels ? <CCard style={{ marginBottom: 12 }}><Text style={ct.h3}>{$t('app.chat.BizChatTools.labels', 'Chat labels')}</Text>
+      <Text style={ct.small}>{$t('app.chat.BizChatTools.labels_hint', 'Only you see them. Put them on a chat from its menu.')}</Text>
+      {t.labels.map(l => <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: l.color }} /><Text style={[ct.small, { flex: 1 }]}>{l.name}</Text>
+        <CBtn small kind="ghost" title={$t('app.chat.BizChatTools.remove', 'Remove')} onPress={() => save({ labels: t.labels.filter(x => x.id !== l.id) })} /></View>)}
+      <CInput label={$t('app.chat.BizChatTools.new_label', 'New label, e.g. Paid')} value={label} maxLength={30} onChangeText={setLabel} />
+      <CBtn small title={$t('app.chat.BizChatTools.add', 'Add')} disabled={busy || !slug(label)} onPress={() => { save({ labels: [...t.labels, { id: slug(label), name: label.trim(), color: '#16A34A' }] }); setLabel(''); }} /></CCard> : null}
+  </CScreen>{toast}</View>;
+}
+
+type BList = { id: string; name: string; members: string[] };
+/** R163 broadcast lists: only people who said yes to this business's broadcasts can be on a list. */
+export function BizBroadcasts() {
+  const { toast, show } = useCToast(); const [d, setD] = useState<{ lists: BList[]; optedIn: number } | null>(null); const [no, setNo] = useState<string | null>(null);
+  const [text, setText] = useState(''); const [name, setName] = useState(''); const [busy, setBusy] = useState(false);
+  const load = () => call<{ lists: BList[]; optedIn: number }>('GET', '/me/broadcast-lists').then(setD).catch(e => setNo(e?.message ?? 'Not available'));
+  useEffect(() => { load(); }, []);
+  const send = async (l: BList) => { if (busy || !text.trim()) return; setBusy(true);
+    try { const r = await call<{ sent: number; skipped: number }>('POST', `/me/broadcast-lists/${l.id}/send`, { text: text.trim() }); show(`${$t('app.chat.BizBroadcasts.sent_to', 'Sent to')} ${r.sent}`); setText(''); } catch (e: any) { show(e?.message ?? 'Not sent', true); } finally { setBusy(false); } };
+  const add = async () => { const id = slug(name); if (!id) return; try { setD(await call('PUT', `/me/broadcast-lists/${id}`, { name: name.trim(), members: [] })); setName(''); } catch (e: any) { show(e?.message ?? 'Not saved', true); } };
+  return <View style={{ flex: 1 }}><CScreen><CHeader title={$t('app.chat.BizBroadcasts.title', 'Broadcast lists')} sub={d ? `${d.optedIn} ${$t('app.chat.BizBroadcasts.said_yes', 'customers said yes')}` : undefined} />
+    {!d ? <Text style={ct.small}>{no ?? $t('app.chat.BizChatTools.loading', 'Loading…')}</Text> : <>
+      <Text style={[ct.small, { marginBottom: 10 }]}>{$t('app.chat.BizBroadcasts.rule', 'Each person gets it in their own chat with you. Only people who said yes; up to 2 broadcasts a day.')}</Text>
+      <CInput label={$t('app.chat.BizBroadcasts.message', 'Message')} value={text} maxLength={1000} multiline onChangeText={setText} />
+      {d.lists.map(l => <CCard key={l.id} style={{ marginBottom: 8 }}><Text style={ct.h3}>{l.name}</Text><Text style={ct.small}>{l.members.length} {$t('app.chat.BizBroadcasts.people', 'people')}</Text>
+        <CBtn small title={$t('app.chat.BizBroadcasts.send', 'Send')} disabled={busy || !text.trim() || !l.members.length} onPress={() => send(l)} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></CCard>)}
+      <CInput label={$t('app.chat.BizBroadcasts.new_list', 'New list name')} value={name} maxLength={40} onChangeText={setName} />
+      <CBtn small kind="ghost" title={$t('app.chat.BizChatTools.add', 'Add')} disabled={!slug(name)} onPress={add} /></>}
+  </CScreen>{toast}</View>;
+}
+
+type Item = { id: string; title: string; desc: string; price: number; picture: string | null; inStock: boolean };
+type Cart = { items: { productId: string; title: string; qty: number; price: number; inStock: boolean }[]; total: number; note: string };
+const rupees = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+/** R163 a shop's catalogue: add to the cart, then the order goes to the shop as a chat message. Nothing is paid here. */
+export function BizShop({ route, navigation }: any) {
+  const biz: string = route?.params?.id ?? ''; const { toast, show } = useCToast();
+  const [items, setItems] = useState<Item[] | null>(null); const [cart, setCart] = useState<Cart | null>(null); const [no, setNo] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const base = `/businesses/${encodeURIComponent(biz)}`;
+  useEffect(() => { call<Item[]>('GET', `${base}/catalogue`).then(setItems).catch(e => setNo(e?.message ?? 'Not available')); call<Cart>('GET', `${base}/cart`).then(setCart).catch(() => {}); }, [biz]);
+  const qty = (id: string) => cart?.items.find(x => x.productId === id)?.qty ?? 0;
+  const set = async (id: string, n: number) => { const now = (cart?.items ?? []).filter(x => x.productId !== id).map(x => ({ productId: x.productId, qty: x.qty }));
+    try { setCart(await call<Cart>('PUT', `${base}/cart`, { items: n > 0 ? [...now, { productId: id, qty: n }] : now })); } catch (e: any) { show(e?.message ?? 'Not changed', true); } };
+  const order = async () => { if (busy) return; setBusy(true); try { const r = await call<{ convId: string }>('POST', `${base}/cart/order`); show($t('app.chat.BizShop.sent', 'Order sent to the shop')); navigation.navigate('ChatRoom', { id: r.convId }); } catch (e: any) { show(e?.message ?? 'Not sent', true); } finally { setBusy(false); } };
+  return <View style={{ flex: 1 }}><CScreen><CHeader title={$t('app.chat.BizShop.title', 'Shop')} />
+    {!items ? <Text style={ct.small}>{no ?? $t('app.chat.BizChatTools.loading', 'Loading…')}</Text> : items.map(x => <CCard key={x.id} style={{ marginBottom: 8 }}>
+      <Text style={ct.h3}>{x.title}</Text>{x.desc ? <Text style={ct.small}>{x.desc}</Text> : null}<Text style={ct.small}>{rupees(x.price)}{x.inStock ? '' : ` · ${$t('app.chat.BizShop.sold_out', 'Sold out')}`}</Text>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'center' }}><CBtn small kind="ghost" title="−" disabled={!qty(x.id)} onPress={() => set(x.id, qty(x.id) - 1)} />
+        <Text style={ct.h3} accessibilityLabel={`${qty(x.id)} ${$t('app.chat.BizShop.in_cart', 'in cart')}`}>{qty(x.id)}</Text><CBtn small kind="ghost" title="+" disabled={!x.inStock} onPress={() => set(x.id, qty(x.id) + 1)} /></View></CCard>)}
+    {cart && cart.items.length ? <CCard style={{ marginTop: 6 }}><Text style={ct.h3}>{$t('app.chat.BizShop.total', 'Total')} {rupees(cart.total)}</Text><Text style={ct.small}>{cart.note}</Text>
+      <CBtn title={$t('app.chat.BizShop.send_order', 'Send order in chat')} disabled={busy} onPress={order} style={{ marginTop: 8 }} /></CCard> : null}
+  </CScreen>{toast}</View>;
+}

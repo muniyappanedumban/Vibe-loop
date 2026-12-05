@@ -108,7 +108,7 @@ def meta_json(db: Session, m: M.ChatMsg, me: M.User) -> dict:
     """"Forwarded" and "edited n times" (P02/P18): no such fields while their switches are OFF."""
     from .realtime import feature
     x = m.meta or {}; n = x.get("fwd") or 0
-    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if feature(db, me, "forwardLabel") else {}), **({"editCount": len(x.get("hist") or [])} if feature(db, me, "editHistory") else {})}
+    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if feature(db, me, "forwardLabel") else {}), **({"editCount": len(x.get("hist") or [])} if feature(db, me, "editHistory") else {}), **({"automatic": True} if x.get("auto") else {})}      # R163: a business's away or greeting reply
 
 def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, drops: set | None = None) -> dict:
     rep = None
@@ -543,7 +543,7 @@ class MsgIn(BaseModel):
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     return send_into(db, get_conv(db, cid, u), b, u)
 
-def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = None):
+def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = None, broadcast: bool = False):
     """The one message-send path (all checks: privacy/blocks, trust, group tools, feature switches, attachment owner/size/type).
     `ref` lets callers such as Blink replies (routes_v6.reply_spark) attach context; it never overrides a contact/peek ref."""
     from .user_app import setting as _setting
@@ -557,7 +557,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     check_can_send(db, c, u)
     from .routes_trust import check_message
     said = " ".join(x for x in (b.text, b.look.words() if b.look else "") if x)   # words drawn on a Zap follow the same rules
-    check_message(db, u, c, said)
+    check_message(db, u, c, said, broadcast)      # broadcast: server-only, from biz_tools.cast
     from . import group_tools  # CAT10K M029/M030: announcements-only, mute/restriction, slow mode, keyword filter
     group_tools.check_send(db, c, u, said, bool(b.enc))
     now = M.now_ms(); kind = "viewonce" if b.viewOnce else ("poll" if b.poll else (b.kind if b.kind in ("voice", "snap") else ("file" if b.attachment else b.kind)))
@@ -639,7 +639,10 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     if enc: text = "[encrypted]"
     if ref and "ref" not in extra_kw: extra_kw["ref"] = ref
     m = add_message(db, c, u, kind, text, reply_to=b.replyTo, poll=poll, send_at=hold(b.sendAt) if b.sendAt else None, attachment=att, **extra, **extra_kw)
-    db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
+    db.commit(); publish_msg(db, c, m); out = msg_json(db, m, u)
+    if not c.group:
+        from . import biz_tools; biz_tools.after_message(db, c, m, u)      # R163: away or greeting message of a business (switches OFF)
+    return out
 
 def make_snap(db: Session, mf: M.MediaFile, url: str) -> dict:
     """Snap media: image/video, fresh (never shared or public), then served only to the sender or via the 60 s open link."""
