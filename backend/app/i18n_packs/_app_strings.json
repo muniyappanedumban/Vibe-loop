@@ -6834,5 +6834,10 @@
  "app.chat.TownFiles.empty": "No files shared yet.",
  "app.chat.TownFiles.open": "Open {name}",
  "app.chat.TownFiles.remove": "Remove file",
- "app.chat.TownFiles.share": "Share a file"
+ "app.chat.TownFiles.share": "Share a file",
+ "app.components.HookRow.title": "3-second hooks",
+ "app.components.HookRow.help": "Pick an opening line for the first 3 seconds.",
+ "app.components.HookRow.topic": "Your topic",
+ "app.components.HookRow.topic_hint": "e.g. street food",
+ "app.components.HookRow.none": "No hook"
 }
