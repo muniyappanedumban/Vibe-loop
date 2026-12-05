@@ -22,7 +22,8 @@ def test_r112_on_set_is_pinned():
     assert {k for k, v in CR.BASE["motion"]["places"].items() if v} == want | {k for k, v in MC.DEFAULT["places"].items() if v}
     assert not (want & {k for k, v in MC.DEFAULT["places"].items() if v})   # the catalogue itself is unchanged
     d = CR.BASE["designs"]
-    assert all(d[n] is True for n in DES.NAMES) and d["default"] == "current" and d["userChoice"] is True
+    assert all(d[n] is True for n in DES.SIX) and d["default"] == "current" and d["userChoice"] is True   # R112: the six of 2 Dec can be picked
+    assert not any(d.get(n) for n in DES.NAMES if n not in DES.SIX)       # the 11 of 3 Dec start OFF: the admin turns each on (owner: admin on/off)
     r78 = {s["path"]: s["default"] for s in SETTINGS if ".r78." in s["path"]}
     for m in ("hush", "glow"):
         for k in ("gameRewards", "rewardBadge", "rewardSkin", "rewardCoupon", "rewardGift", "rewardCash", "winnerDetails", "internships", "assessments", "gamingPassport", "proPassport", "competitions"):
