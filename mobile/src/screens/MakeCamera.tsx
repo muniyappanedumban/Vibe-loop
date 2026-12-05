@@ -1,7 +1,7 @@
 /* R171 Make camera (owner approved the redesign, 5 Dec; tab vibeloop6). features.makeCamera, strict OFF.
    Front/rear, flash, timer 3/10 s, zoom, a 9:16 / 4:5 / 1:1 guide, photo or video 15/30/60 s (never past the admin's
    limits.shortVideoMaxSec). What you take goes back to Make (route param `captured`), into the same media tray as the Gallery.
-   The looks carousel is tab vibeloop5's ONE filter catalog (features.filterCatalog); it is not drawn here until that ships.
+   The looks carousel is tab vibeloop5's ONE filter catalog (features.filterCatalog): drawn live with LensOverlay, the pick goes back as `lens`.
    Reduce Motion: no animation here. Needs a development build (expo-camera). */
 import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -11,6 +11,8 @@ import { ASPECTS, TIMERS, VIDEO_SECS, ZOOMS, allowedSecs, guide, makeCameraOn, t
 import { Btn, Chip, Header, Screen } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { LightStatusBar } from '../components/LightStatusBar';
+import { LooksCarousel } from '../components/LooksCarousel';
+import { LensOverlay } from '../components/Lens';
 import { S, T } from '../theme/tokens';
 
 const Cam: any = Platform.OS === 'web' ? null : (() => { try { return require('expo-camera'); } catch { return null; } })();
@@ -24,7 +26,7 @@ export function MakeCamera({ navigation }: any) {
   const [facing, setFacing] = useState<'front' | 'back'>('back'); const [flash, setFlash] = useState<'off' | 'on'>('off');
   const [zoom, setZoom] = useState<number>(0); const [timer, setTimer] = useState<number>(0); const [aspect, setAspect] = useState<Aspect>('9:16');
   const [mode, setMode] = useState<'photo' | 'video'>('photo'); const [secs, setSecs] = useState<number>(15);
-  const [count, setCount] = useState(0); const [recording, setRecording] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const [look, setLook] = useState<string | null>(null); const [count, setCount] = useState(0); const [recording, setRecording] = useState(false); const [err, setErr] = useState<string | null>(null);
   const tick = useRef<any>(null); const started = useRef(0);
   const stopCount = () => { clearInterval(tick.current); tick.current = null; setCount(0); };
   useEffect(() => () => clearInterval(tick.current), []);
@@ -34,7 +36,7 @@ export function MakeCamera({ navigation }: any) {
   if (!perm?.granted) return <Screen><Header title={$t("app.screens.MakeCamera.title", "Camera")} />
     <Text style={T.body}>{$t("app.screens.MakeCamera.why", "Make uses your camera for photos and short videos. Nothing is shared until you post.")}</Text>
     <Btn title={$t("app.screens.MakeCamera.allow", "Allow camera")} onPress={() => { ask().catch(() => {}); }} style={{ marginTop: S.md }} /></Screen>;
-  const back = (f: { uri: string; mime: string; kind: 'image' | 'video'; name: string; width?: number; height?: number; durationSec?: number }) => navigation.navigate('Create', { captured: [{ ...f, size: 0, aspect }] });
+  const back = (f: { uri: string; mime: string; kind: 'image' | 'video'; name: string; width?: number; height?: number; durationSec?: number }) => navigation.navigate('Create', { captured: [{ ...f, size: 0, aspect }], ...(look ? { lens: look } : {}) });
   const shoot = async () => {
     setErr(null);
     try {
@@ -66,6 +68,7 @@ export function MakeCamera({ navigation }: any) {
   return <View style={{ flex: 1, backgroundColor: '#000' }}>
     <LightStatusBar />
     <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} flash={flash} enableTorch={mode === 'video' && flash === 'on'} zoom={zoom} mode={mode === 'video' ? 'video' : 'picture'} active={focused} />
+    {look ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><LensOverlay lens={look} /></View> : null}
     {/* what the crop keeps: shaded bars outside the chosen shape */}
     <View pointerEvents="none" style={[bar, { left: 0, right: 0, top: 0, height: g.y }]} /><View pointerEvents="none" style={[bar, { left: 0, right: 0, top: g.y + g.h, bottom: 0 }]} />
     <View pointerEvents="none" style={[bar, { left: 0, top: g.y, width: g.x, height: g.h }]} /><View pointerEvents="none" style={[bar, { right: 0, top: g.y, width: g.x, height: g.h }]} />
@@ -84,6 +87,7 @@ export function MakeCamera({ navigation }: any) {
       {err ? <Text accessibilityRole="alert" style={{ color: '#fff', backgroundColor: 'rgba(200,0,0,0.7)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 }}>{err}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><Text style={{ color: '#fff', fontSize: 12 }}>{$t("app.screens.MakeCamera.guide", "Guide")}</Text>{(Object.keys(ASPECTS) as Aspect[]).map(a => <Chip key={a} label={a} active={aspect === a} onPress={() => setAspect(a)} />)}</View>
       {mode === 'video' ? <View style={{ flexDirection: 'row', gap: 8 }}>{VIDEO_SECS.filter(s => s <= max || s === VIDEO_SECS[0]).map(s => <Chip key={s} label={`${s}s`} active={secs === s} onPress={() => setSecs(s)} />)}</View> : null}
+      {!recording ? <LooksCarousel kind={mode} value={look} onPick={setLook} /> : null}
       <Pressable onPress={press} accessibilityRole="button" accessibilityLabel={recording ? $t("app.screens.MakeCamera.stop", "Stop recording") : mode === 'photo' ? $t("app.screens.MakeCamera.take", "Take photo") : $t("app.screens.MakeCamera.record", "Record video")}
         style={{ width: 78, height: 78, borderRadius: 39, borderWidth: 5, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
         <View style={{ width: recording ? 28 : 60, height: recording ? 28 : 60, borderRadius: recording ? 6 : 30, backgroundColor: mode === 'video' ? '#E5484D' : '#fff' }} />
