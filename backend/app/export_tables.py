@@ -7,6 +7,7 @@ OWN = {t: cols.split() for t, cols in {
     "advertisers": "id owner_id business_name legal_name email phone category website address tax_id representative status at",
     "loop_sessions": "id module side host_id title about kind how area place starts_at minutes seats status at",
     "loop_help_answers": "check_id user_id status at",
+    "install_events": "product_id stage platform class user_id at",   # R170: which promoted app they installed and used, when
     "loop_queues": "id owner_id title area open most last at",
     "loop_tickets": "id queue_id user_id number status at",
     "loop_records": "id module conv_id user_id title about status due_at file_id at",
@@ -198,6 +199,7 @@ OWN = {t: cols.split() for t, cols in {
 # Columns of those rows that hold other people's words, ids or choices, a staff member's, or secrets.
 DROP = {t: cols.split() for t, cols in {
     "credit_entries": "by",   # the staff member who granted it
+    "install_events": "id event_id campaign_id creative_id placement_id zone_id source",   # the advertiser's and the engine's own keys
     "loop_sessions": "conv_id reminded alerted",
     "loop_queues": "stopped",
     "loop_records": "reminded",
