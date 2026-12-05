@@ -103,3 +103,26 @@ def test_watermark_free_follows_the_burned_in_switch(client, monkeypatch):
     assert WM.burned_in() is False                       # it depends on mediaDownloads, off here
     monkeypatch.setitem(R.BASE["features"], "mediaDownloads", True); cache.clear()
     assert WM.burned_in() is True
+
+
+def test_watermark_free_stays_closed_when_anyone_is_left_out(client, monkeypatch):
+    """vibeloop4 FIX 1: wm_copy burns per downloader, so ON for everyone except one region, person or hold still leaves label-only files."""
+    from app import watermark as WM, config_resolver as R, models as M
+    from app.cache import cache
+    monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0)
+    for k in WM.KEYS: monkeypatch.setitem(R.BASE["features"], k, True)
+    cache.clear(); assert WM.burned_in() is True
+    import pytest
+    from fastapi import HTTPException
+    for ns, key, value in (("config", "city:salem", {"features": {"burnedWatermark": False}}), ("config_user", "usr_riya", {"features": {"mediaDownloads": False}}),
+                           ("appcfg", "featureHolds", {"burnedWatermark": {"kind": "legal"}})):
+        with SessionLocal() as db:
+            old = db.get(M.KV, (ns, key)); keep = dict(old.value) if old else None
+            db.merge(M.KV(ns=ns, key=key, value=value)); db.commit(); cache.clear()
+            try:
+                assert WM.burned_in(db) is False, (ns, key)
+                with pytest.raises(HTTPException): PB.check_live("downloads", "downloads.watermark_free_download", 500, True)
+            finally:
+                if keep is None: db.delete(db.get(M.KV, (ns, key)))
+                else: db.merge(M.KV(ns=ns, key=key, value=keep))
+                db.commit(); cache.clear()
