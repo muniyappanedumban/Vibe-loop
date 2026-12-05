@@ -76,8 +76,13 @@ def test_gstr1_sections(client, admin, riya):
                     T(source="refund", ref="cn:b1", buyer_gstin="33ABCDE1234F1Z5", place_of_supply="33", gross=-11800, taxable=-10000, rate_bps=1800, cgst=-900, sgst=-900, at=now),
                     T(source="subscription", ref="sale:c1", place_of_supply="29", gross=11800, taxable=10000, rate_bps=1800, igst=1800, at=now),
                     T(source="subscription", ref="sale:c2", place_of_supply="29", gross=5900, taxable=5000, rate_bps=1800, igst=900, at=now),
-                    T(source="subscription", ref="sale:t1", place_of_supply="29", gross=5900, taxable=5000, rate_bps=1800, igst=900, at=now, test_mode=True)]); db.commit()
+                    T(source="subscription", ref="sale:t1", place_of_supply="29", gross=5900, taxable=5000, rate_bps=1800, igst=900, at=now, test_mode=True),
+                    T(source="subscription", ref="sale:big", place_of_supply="29", gross=11_800_000, taxable=10_000_000, rate_bps=1800, igst=1_800_000, at=now),          # inter-state above ₹1 lakh: b2cl
+                    T(source="subscription", ref="sale:bigin", place_of_supply="33", gross=11_800_000, taxable=10_000_000, rate_bps=1800, cgst=900_000, sgst=900_000, at=now)]); db.commit()   # same state: stays in b2cs
     assert client.get(f"/admin/gst/gstr1?month={month}", headers=riya).status_code == 403
     g = client.get(f"/admin/gst/gstr1?month={month}", headers=admin).json()
     assert [x["ref"] for x in g["b2b"]] == ["sale:b1"] and [x["ref"] for x in g["cdnr"]] == ["cn:b1"]
-    assert g["b2cs"] == [{"placeOfSupply": "29", "ratePct": 18.0, "taxable": 15000, "igst": 2700, "cgst": 0, "sgst": 0}]
+    assert g["b2cs"] == [{"placeOfSupply": "29", "ratePct": 18.0, "taxable": 15000, "igst": 2700, "cgst": 0, "sgst": 0},
+                         {"placeOfSupply": "33", "ratePct": 18.0, "taxable": 10_000_000, "igst": 0, "cgst": 900_000, "sgst": 900_000}]
+    assert [x["ref"] for x in g["b2cl"]] == ["sale:big"]
+    cn = g["cdnr"][0]; assert cn["noteType"] == "C" and cn["value"] == 11800 and cn["taxable"] == 10000 and cn["cgst"] == 900
