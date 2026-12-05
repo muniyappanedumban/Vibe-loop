@@ -48,7 +48,7 @@ URGENT = ("self_harm", "intimate_imagery", "child_safety", "impersonation")     
 # impersonation of them, morphed images included ("intimate_imagery", "impersonation"), must be removed within 2 hours of the complaint (2026 amendment).
 HOUR = 3_600_000
 ACK_MS = 24 * HOUR
-RESOLVE_MS = {"intimate_imagery": 2 * HOUR, "impersonation": 2 * HOUR, "child_safety": 24 * HOUR, "legal_order": 3 * HOUR}  # IT (Amendment) Rules 2026, in force 20 Feb 2026: a court/government order (Rule 3(1)(d)) within 3 hours (was 36); non-consensual intimate imagery within 2 hours (was 24). R125 row 9
+RESOLVE_MS = {"intimate_imagery": 2 * HOUR, "impersonation": 2 * HOUR, "child_safety": 24 * HOUR, "legal_order": 3 * HOUR}  # IT (Intermediary Guidelines) Amendment Rules 2026, notified by MeitY 10 Feb 2026, in force 20 Feb 2026 (as reported by law-firm notes, e.g. Khaitan & Co, Mondaq, LiveLaw): a court/government order within 3 hours (was 36); non-consensual intimate or morphed imagery within 2 hours (was 24). TO BE CONFIRMED BY THE LAWYER against the gazette text: the G.S.R. number and sub-rule numbers (sources differ: 3(1)(d), 3(2)(b)), and whether "impersonation" belongs in the 2-hour group (the reports name intimate/morphed imagery only). R125 row 9
 REMOVAL_MS = 36 * HOUR; DEFAULT_RESOLVE_MS = 7 * 24 * HOUR
 REMOVAL_CATS = {"harassment", "violation", "scam"}
 DONE = ("actioned", "closed")
