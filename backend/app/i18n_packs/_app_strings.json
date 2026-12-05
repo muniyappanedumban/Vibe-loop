@@ -6100,5 +6100,6 @@
  "app.components.HubParts.wishlisted": "In your wishlist",
  "app.components.HubParts.wishlist": "Wishlist",
  "app.components.HubParts.open_picture": "Open the picture, pinch to zoom",
- "app.components.HubParts.close": "Close"
+ "app.components.HubParts.close": "Close",
+ "app.screens.MyReceipts.share": "Share receipt"
 }
