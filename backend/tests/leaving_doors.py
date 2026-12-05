@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Glow Business (R169, tab vibeloop3): the plan tiers are VibeLoop's own plans set by staff (plan_json names no person); PUT /business/community answers the business owner with a Town they run themselves (community_of checks owner_id), so nobody else is named": [
+        "GET /business/plan-tiers", "PUT /business/community"],
     "the person's own: their avatar picture made for themselves, and their own Zap-count choice; neither names anybody else (tab vibeloop6)": [
         "POST /me/avatar-maker", "PUT /me/snap-score"],
     "one search (R165, vibeloop9): people, authors and owners pass here()/away_sql and gone_for (_people, _authors_ok); the only name the checker sees is a travel place's name (_travel), which is a place, not a person": [
