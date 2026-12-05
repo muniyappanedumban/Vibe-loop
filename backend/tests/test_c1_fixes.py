@@ -26,7 +26,7 @@ def test_footer_links_legal_pages_only_once_published(client, admin):
     cache.clear()
     h = client.get("/_site/about").text
     assert "/legal/privacy" not in h and "/legal/terms" not in h
-    r = client.post("/admin/legal/drafts", headers=admin); assert r.status_code == 200 and sorted(r.json()["made"]) == ["privacy", "terms"]
+    r = client.post("/admin/legal/drafts", headers=admin); assert r.status_code == 200 and sorted(r.json()["made"]) == ["privacy", "refund-policy", "terms"]
     assert client.post("/admin/legal/drafts", headers=admin).json()["made"] == []          # never replaces staff's words
     cache.clear()
     assert "/legal/privacy" not in client.get("/_site/about").text and client.get("/_site/legal/privacy").status_code == 404   # drafts stay hidden
