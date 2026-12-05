@@ -57,6 +57,8 @@ export function VideoClip(props: Parameters<typeof Clip>[0]) {
   return <Clip {...props} active={(props.active ?? true) && at === 'here'} />;
 }
 function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay = true, muted: fixedMuted = true, sound = false, localSound = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, frame, onReady, onError, onEnd }: { /** R72 slice 3: the Flicks page's player parts (FlickParts); onTap = the page's own tap */ flick?: { onTap: () => void }; /** the clip plays once and then says so (ads) */ onEnd?: () => void; side?: 'glow' | 'hush'; frame?: ViewStyle; seek?: boolean; seekBottom?: number; ctlTop?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean }) {
+  // L1801: a wide video in a tall feed box was cropped to its middle. In a feed card (not a Flick, not a fixed frame) a landscape video fits whole.
+  const [wide, setWide] = useState(false);
   const [prefMuted, setPrefMuted] = useFlickMuted(); const stopAtEnd = useConfig(c => (c.cfg.features as any).flicksWatchAgain === true) && !!flick; const karaoke = useMotion('glow.r72_flicks_video_caption_line_karaoke');   // only then is the caption wrapped (off: the tree as before)
   const [localMuted, setLocal] = useLocalVoice(localSound);
   const [onceMuted, setOnceMuted] = useState(false);   // a Zap starts with sound and never changes the Flicks preference
@@ -78,6 +80,8 @@ function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay = true, mu
   const tr = trimOf(e);
   const stream = useStream(once ? '' : uri); const src = once ? uri : stream.src; const [quality, setQuality] = useQuality();
   const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr && !onEnd && !stopAtEnd; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); });
+  useEffect(() => { let sub: any; try { sub = player.addListener('videoTrackChange', (ev: any) => { const z = ev?.videoTrack?.size; setWide(!!z && z.width > z.height * 1.05); }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
+  const shownFit = fit === 'cover' && wide && !flick && !frame ? 'contain' : fit;
   // Switch to the HLS stream (or another rung) once known, keeping the play position.
   useEffect(() => { if (once || (src === uri && !stream.renditions.length)) return; try { const now = player.currentTime ?? 0; const at = seek ? link.current.switching(now, Date.now()) : now; player.replace(clipSource(src)); player.currentTime = at; if (playing) player.play(); else player.pause(); } catch {} }, [src]);   // replace() starts by itself on the web
   // With the bar: the place is set again once the new source can play (set right after replace() it can be lost).
@@ -118,7 +122,7 @@ function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay = true, mu
   const cap = [...e.captions].filter(c => c.at <= t).sort((a, b) => b.at - a.at)[0];
   return (
     <View style={{ width: '100%', height: h, backgroundColor: '#000', overflow: 'hidden' }}>
-      <SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={frame ?? s.fill} surfaceType={frame ? 'textureView' : 'surfaceView'} contentFit={fit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom>
+      <SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={frame ?? s.fill} surfaceType={frame ? 'textureView' : 'surfaceView'} contentFit={shownFit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom>
       <LensOverlay lens={lens} city={city} />
       {seek && !once ? <SeekBar key={uri} player={player} t={t} trim={tr} paused={paused} onPaused={pauseBy} onSeek={seekBy} bottom={seekBottom} /> : null}
       {extra ? <ClipControls player={player} muted={muted} top={(ctlTop ?? 64) + (stream.renditions.length ? 88 : 44)} onReplay={() => { const at = tr?.a ?? 0; seekBy(at); try { player.currentTime = at; } catch {} pauseBy(false); }} /> : null}
