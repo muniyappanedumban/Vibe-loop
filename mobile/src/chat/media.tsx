@@ -5,6 +5,7 @@ import { clipSource, showUrl } from '../lib/showUrl';
 import { t as $t } from '../lib/config';
 import { MoModal, useMotion } from '../lib/motion';
 import { useConfig } from '../lib/config';
+import { DUR } from '../theme/motionTokens';
 import React, { useState } from 'react';
 import { View, Text, Pressable, Image, Modal, StyleSheet, ActivityIndicator, PanResponder, useWindowDimensions, Animated } from 'react-native';
 import { Icon } from '../components/Icon';
@@ -108,7 +109,7 @@ function SwipeDown({ onClose, children }: { onClose: () => void; children: React
     onMoveShouldSetPanResponder: (e, g) => on && e.nativeEvent.touches.length <= 1 && g.dy > 12 && Math.abs(g.dy) > 2 * Math.abs(g.dx),
     onPanResponderMove: (_, g) => dy.setValue(Math.max(0, g.dy)),
     onPanResponderRelease: (_, g) => {
-      if (g.dy > height / 4) { if (moves) Animated.timing(dy, { toValue: height, duration: 180, useNativeDriver: true }).start(() => { dy.setValue(0); onClose(); }); else { dy.setValue(0); onClose(); } }
+      if (g.dy > height / 4) { if (moves) Animated.timing(dy, { toValue: height, duration: DUR.micro, useNativeDriver: true }).start(() => { dy.setValue(0); onClose(); }); else { dy.setValue(0); onClose(); } }
       else Animated.spring(dy, { toValue: 0, useNativeDriver: true }).start();
     },
     onPanResponderTerminate: () => Animated.spring(dy, { toValue: 0, useNativeDriver: true }).start(),
