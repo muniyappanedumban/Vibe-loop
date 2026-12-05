@@ -106,6 +106,7 @@ SETTINGS = [
     _s("addons.hush.tab", "hush", "Add-on: Hush Tab (split expenses in chats)", "bool", True, True),
     _s("addons.hush.safeArrival", "hush", "Add-on: Safe Arrival (check-in timer that alerts friends)", "bool", True, True),
     _s("addons.hush.safeArrivalMaxHours", "hush", "Safe Arrival: longest timer (hours)", "int", 12, True, min=1, max=72),
+    _s("limits.copyrightRepeatStrikes", "glow", "Copyright takedowns before the author is flagged as a repeat infringer (0 = off)", "int", 0, True, min=0, max=100),
     _s("limits.maxGroupSize", "hush", "Max group size", "int", 50, True, min=2, max=1024),
     _s("limits.fileMaxMB", "hush", "Max chat file size (MB)", "int", 100, True, min=1, max=1024),
     _s("limits.voiceNoteMaxSec", "hush", "Voice note max length (s)", "int", 300, True, min=5, max=300),

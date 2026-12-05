@@ -104,6 +104,20 @@ class DecideIn(BaseModel):
     action: Literal["takedown", "reject", "restore"]
     note: str = Field(default="", max_length=500)
 
+def repeat(db: Session, author_id: str):
+    """L62 repeat infringer: at limits.copyrightRepeatStrikes takedowns (admin setting; 0 = off, the default) the author is flagged for staff
+    through the one spam path (routes_trust.flag: staff queue, and the usual temporary restriction when spam.autoRestrict is on). A takedown
+    that was reversed (restored) doesn't count."""
+    from .user_app import limit
+    most = limit(db, "limits.copyrightRepeatStrikes", 0, 0, 100)
+    if not most: return
+    db.flush()
+    n = db.scalar(select(func.count()).select_from(CopyrightNotice).where(CopyrightNotice.author_id == author_id, CopyrightNotice.status.in_(("taken_down", "countered")))) or 0
+    if n >= most and (u := db.get(M.User, author_id)):
+        from .routes_trust import flag
+        flag(db, u, "repeat_infringer", f"{n} copyright takedowns")
+
+
 @router.post("/admin/copyright/{nid}/decide")
 def decide(nid: str, b: DecideIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     n = db.get(CopyrightNotice, nid)
@@ -116,6 +130,7 @@ def decide(nid: str, b: DecideIn, a: M.User = Depends(MOD), db: Session = Depend
         if p: p.hidden = True; from .report_desk import stay_down; stay_down(db, p.id)
         db.add(M.Notice(user_id=n.author_id, kind="copyright", title="A post was removed after a copyright notice",
                         body="If you believe this was a mistake you can send a counter-notice from Settings → Copyright.", route="Copyright", params={"id": n.id}))
+        repeat(db, n.author_id)
     elif b.action == "reject":
         n.status = "rejected"
     else:
