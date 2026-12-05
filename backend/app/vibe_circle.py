@@ -36,7 +36,8 @@ def members(db: Session, u: M.User) -> list[M.User]:
 def show(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     from .v2common import user_json
-    return {"members": [user_json(x) for x in members(db, u)], "max": CIRCLE_MAX, "usedIn": USED_IN}
+    from .leaving import gone_for      # members() asks too; asked here where the names are built
+    return {"members": [user_json(x) for x in members(db, u) if not gone_for(u, x)], "max": CIRCLE_MAX, "usedIn": USED_IN}
 
 
 class InIn(BaseModel): model_config = {"populate_by_name": True}; in_: bool = __import__("pydantic").Field(alias="in")
