@@ -19,9 +19,32 @@ def test_one_switch_opens_both_names(client, riya, monkeypatch):
     assert r["snakeladder"]["open"] and r["mokshapatam"]["open"]                 # a game started under either name plays
 
 
-def test_the_old_name_still_counts(client, riya, monkeypatch):
-    on(monkeypatch, game_mokshapatam=True); r = opened(client, riya)
+def saved(client, admin, **f):
+    """Saves switches in the admin's base layer, as an old save would be."""
+    b = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
+    feats = {k: v for k, v in (b.get("features") or {}).items() if k not in ("game_snakeladder", "game_mokshapatam")}
+    assert client.put("/admin/config/base", headers=admin, json={**b, "features": {**feats, **f}}).status_code == 200
+
+
+def test_the_old_name_still_counts(client, riya, admin, monkeypatch):
+    on(monkeypatch); saved(client, admin, game_mokshapatam=True); r = opened(client, riya)
     assert r["snakeladder"]["open"] and r["mokshapatam"]["open"]
+    saved(client, admin)
+
+
+def test_the_new_name_off_wins_over_an_old_on(client, riya, admin, monkeypatch):
+    on(monkeypatch); saved(client, admin, game_mokshapatam=True, game_snakeladder=False); r = opened(client, riya)
+    assert not r["snakeladder"]["open"] and not r["mokshapatam"]["open"]
+    saved(client, admin)
+
+
+def test_a_hold_on_the_new_name_wins_over_an_old_on(client, riya, admin, monkeypatch):
+    on(monkeypatch); saved(client, admin, game_mokshapatam=True)
+    assert client.put("/admin/features/holds/game_snakeladder", headers=admin, json={"kind": "emergency", "reason": "a test of the hold"}).status_code == 200
+    try:
+        r = opened(client, riya); assert not r["snakeladder"]["open"] and not r["mokshapatam"]["open"]
+    finally:
+        client.request("DELETE", "/admin/features/holds/game_snakeladder", headers=admin, json={"reason": "end of the test"}); saved(client, admin)
 
 
 def test_off_is_off(client, riya, monkeypatch):

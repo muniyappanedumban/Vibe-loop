@@ -334,7 +334,19 @@ def expand_theme_layer(t):
         if isinstance(v, dict) and v.get("preset") in THEME_PRESETS.get(m, {}): out[m] = {**THEME_PRESETS[m][v["preset"]], **v}
         else: out[m] = v
     return out
+# D3 (owner, 5 Dec): a switch saved under its old name counts, in the same layer, as the new name, unless that layer says the new name
+# itself. Holds, modes and rollouts act on the new name afterwards; the old name then mirrors it (feature_registry.ALIASES).
+OLD_SWITCH_NAMES = {"game_mokshapatam": "game_snakeladder"}
+
+
+def _old_names(layer):
+    f = layer.get("features") if isinstance(layer, dict) else None
+    if not isinstance(f, dict) or not any(o in f and n not in f for o, n in OLD_SWITCH_NAMES.items()): return layer
+    return {**layer, "features": {**f, **{n: f[o] for o, n in OLD_SWITCH_NAMES.items() if o in f and n not in f}}}
+
+
 def _expand(layer):
+    layer = _old_names(layer)
     return {**layer, "theme": expand_theme_layer(layer["theme"])} if isinstance(layer, dict) and "theme" in layer else layer
 def theme_hash(theme): return hashlib.sha1(json.dumps({k: theme[k] for k in ("social", "chat", "designs") if k in theme}, sort_keys=True).encode(), usedforsecurity=False).hexdigest()[:10]  # cache key, not security
 

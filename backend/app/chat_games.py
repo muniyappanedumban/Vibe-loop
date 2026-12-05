@@ -51,7 +51,7 @@ SAME_SWITCH = {"badminton4": "badminton", "volleyball4": "volleyball"}         #
 for _k, _of in SAME_SWITCH.items():
     if _of in REG: REG[_k] = {**REG[_of], "id": _k, "min": 4, "max": 4}
 # D3 (owner, 5 Dec): Snakes & Ladders and Moksha Patam are one game behind one switch, game_snakeladder. The old name game_mokshapatam is
-# kept as an alias: a setting saved under it still opens the game; the admin turning the one switch off turns both off (GamesDesk).
+# kept as an alias (feature_registry.ALIASES; config_resolver.OLD_SWITCH_NAMES reads an old saved value as the new name, layer by layer).
 ALIAS = {"mokshapatam": "snakeladder"}
 ALIAS_OF = {v: k for k, v in ALIAS.items()}
 ENGINE = {"tictactoe": "line3", "wordchain": "chain"}                          # registry games the server already judges; the rest are relayed
@@ -115,8 +115,7 @@ def game_open(db: Session, u: M.User, game: str) -> bool:
     ck = ("vl_features", u.id if u else None)                                  # the same per-request cache as realtime.feature
     if ck not in db.info: db.info[ck] = R.resolve(db, u)["features"]
     on = asked(db.info[ck], f"game_{game}") is True                            # holds and modes apply as for every switch; keys all known (test_r51_games)
-    old = ALIAS_OF.get(game)
-    if not on and old: on = asked(db.info[ck], f"game_{old}") is True           # D3: a setting saved under the old name still counts
+    old = ALIAS_OF.get(game)                                                    # D3: an old saved name is read as the new one per layer (config_resolver.OLD_SWITCH_NAMES)
     off = set(((u.settings or {}).get("gamesOff") or []))
     return on and game not in off and not (old and old in off)
 
