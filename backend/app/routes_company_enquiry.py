@@ -92,6 +92,8 @@ def set_status(eid: str, b: StatusIn, u: M.User = Depends(current_user), db: Ses
     if not r: raise HTTPException(404, "No such enquiry")
     was = r.value.get("status"); r.value = {**r.value, "status": b.status, "updatedAt": M.now_ms(), "updatedBy": u.handle}
     if b.status == "replied" != was:      # told once
-        db.add(M.Notice(user_id=r.value["from"], kind="system", title=f"{adv.business_name} replied to your enquiry", body=r.value["subject"][:120]))
+        from .business_notify import enquiry_replied      # R169 s11 (features.bizNotifyReply): its own kind, the person can turn it off
+        if not enquiry_replied(db, adv, r.value["from"], r.value["subject"]):
+            db.add(M.Notice(user_id=r.value["from"], kind="system", title=f"{adv.business_name} replied to your enquiry", body=r.value["subject"][:120]))
     audit(db, u.handle, "org.enquiry_status", f"{eid} {b.status}"); db.commit()
     return _view(db, r.value)
