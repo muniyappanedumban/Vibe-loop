@@ -110,7 +110,7 @@ SETTINGS = {
     "nominee": D({"name": S, "relationship": S, "contact": S, "at": N}),
     "trustedDevices": L(S), "safeSearch": B, "allowDuets": B, "repostsDefault": B, "snapScoreWho": E("nobody", "friends", "everyone"), "showSettingsSearch": B, "recallClearedAt": N, "minPayout": N, "lang": S, "language": S,
     "restrictedUntil": N, "suspendedAt": N, "deleteAt": N, "deleteRequestedAt": N, "deleteMovedAt": N, "deletedAt": N, "deletedBy": S, "guardianConsent": ANY,
-    "totpLastStep": N, "totpPending": S,
+    "totpLastStep": N, "totpPending": S, "totpPin": S,
     "savedSearches": L(ANY), "stories": D({"suggestions": B}),   # FSI-6/7 search prefs + saved searches · story suggestions (own routes)
 }
 # Unreadable = still in force; the stored value is kept as it is. suspendedAt: the appeal window counts as not yet over.
