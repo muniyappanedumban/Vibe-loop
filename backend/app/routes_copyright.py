@@ -107,13 +107,13 @@ class DecideIn(BaseModel):
 def repeat(db: Session, author_id: str):
     """L62 repeat infringer: at limits.copyrightRepeatStrikes takedowns (admin setting; 0 = off, the default) the author is flagged for staff
     through the one spam path (routes_trust.flag: staff queue, and the usual temporary restriction when spam.autoRestrict is on). A takedown
-    that was reversed (restored) doesn't count."""
+    that was reversed (restored) or is being disputed (countered) doesn't count, and the person is flagged once."""
     from .user_app import limit
     most = limit(db, "limits.copyrightRepeatStrikes", 0, 0, 100)
     if not most: return
     db.flush()
-    n = db.scalar(select(func.count()).select_from(CopyrightNotice).where(CopyrightNotice.author_id == author_id, CopyrightNotice.status.in_(("taken_down", "countered")))) or 0
-    if n >= most and (u := db.get(M.User, author_id)):
+    n = db.scalar(select(func.count()).select_from(CopyrightNotice).where(CopyrightNotice.author_id == author_id, CopyrightNotice.status == "taken_down")) or 0      # a counter-notice is a dispute, not a strike
+    if n == most and (u := db.get(M.User, author_id)):      # once, when the number is reached; later takedowns don't flag again
         from .routes_trust import flag
         flag(db, u, "repeat_infringer", f"{n} copyright takedowns")
 

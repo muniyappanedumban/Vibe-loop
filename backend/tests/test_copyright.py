@@ -55,6 +55,7 @@ def test_a_repeat_infringer_is_flagged_only_when_the_admin_sets_a_number(client,
     r = client.put("/admin/config/base", headers=admin, json={**base, "limits": {**(base.get("limits") or {}), "copyrightRepeatStrikes": 3}}); assert r.status_code == 200, r.text
     try:
         takedown(); assert flags() == 1      # the third takedown
+        takedown(); assert flags() == 1      # not again on the fourth
     finally:
         base = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
         client.put("/admin/config/base", headers=admin, json={**base, "limits": {k: v for k, v in (base.get("limits") or {}).items() if k != "copyrightRepeatStrikes"}})
