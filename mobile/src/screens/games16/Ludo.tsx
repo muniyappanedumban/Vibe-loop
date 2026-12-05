@@ -8,6 +8,7 @@ import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
+import { GameRound } from '../../components/GameRound';
 import { useComputer } from '../../lib/useComputer';
 import { GameOpponent } from '../../components/GameOpponent';
 import { C, T, S } from '../../theme/tokens';
@@ -69,6 +70,7 @@ export function GameLudo({ route, navigation }: any = {}) {
     {!matchId && navigation ? <FindPlayer game="ludo" navigation={navigation} /> : null}
     {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={g} other={other} navigation={navigation} route={route} /> : null}
+    <GameRound game="ludo" />
     <View style={{ borderRadius: 20, overflow: 'hidden', marginBottom: S.sm }}>
       <Svg width={size} height={72} viewBox={`0 0 ${size} 72`}><Defs><LinearGradient id="lb" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#3E63DD" /><Stop offset="1" stopColor="#B05CE0" /></LinearGradient></Defs>
         <Rect width={size} height={72} fill="url(#lb)" />{COL.map((c, i) => <Circle key={i} cx={size - 110 + i * 26} cy={36} r={10} fill={c} stroke="#fff" strokeWidth={2} />)}

@@ -7031,5 +7031,11 @@
  "app.components.MatchVibes.send": "Send",
  "app.screens.Hub.store_off": "The shop is turned off right now.",
  "app.screens.Payouts.release_gate": "Release gate",
- "app.screens.Payouts.loops_off": "Loops are turned off right now."
+ "app.screens.Payouts.loops_off": "Loops are turned off right now.",
+ "app.components.GameRound.offline": "You're offline",
+ "app.components.GameRound.bonus": "Bonus question",
+ "app.components.GameRound.right": "Right! +1 bonus",
+ "app.components.GameRound.late": "Time ran out",
+ "app.components.GameRound.wrong": "Not this time",
+ "app.components.GameRound.another": "Another question"
 }
