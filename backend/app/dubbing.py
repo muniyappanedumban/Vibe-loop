@@ -203,6 +203,7 @@ def run_pending(limit: int = 1) -> int:
     db = SessionLocal(); n = 0
     try:
         reap(db)
-        while n < limit and (row := _claim(db)): process(db, row); n += 1
+        from .ai_stop import stopped
+        while n < limit and not stopped(db) and (row := _claim(db)): process(db, row); n += 1   # the AI stop: waiting jobs keep their place
         return n
     finally: db.close()
