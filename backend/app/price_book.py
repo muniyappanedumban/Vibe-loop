@@ -418,7 +418,7 @@ def _seen(db: Session, i: PriceItem) -> dict:
     return {"price": i.price, "active": i.active, "slab": slab_of(db, i.code), "rules": rules(db, i.code)}
 
 # Their own routes under pricing permissions: the general approvals page needs finance.write, which finance_approver lacks.
-RULE_TARGETS = ("prices.rule_add", "prices.rule_delete", "prices.publish", "prices.rollback", "plans.set", "plans.meta")   # plans: routes_money, plan_extras
+RULE_TARGETS = ("prices.range", "prices.rule_add", "prices.rule_delete", "prices.publish", "prices.rollback", "plans.set", "plans.meta")   # plans: routes_money, plan_extras
 
 # Everyone who touched a draft, by user id: draft_by keeps only the last handle, and a handle can change.
 def _authors(db: Session, code: str) -> list[str]:

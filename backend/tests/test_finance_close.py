@@ -48,7 +48,7 @@ def test_refund_exceptions_and_test_orders_apart(client, admin, on):
     day, at = yesterday(); paid = order(at)
     with SessionLocal() as db:
         db.add(M.Order(user_id="u1", kind="tip", ref_id="usr_riya", creator_id="usr_riya", amount=500, currency="INR", provider="razorpay", status="unknown", at=at, fee=0, test_mode=True)); db.commit()     # a test-mode payment: never an exception
-        db.add(R.Refund(order_id=paid, amount=4000, status="requested", at=at)); db.add(R.Refund(order_id=paid, amount=7000, status="processed", at=at, processed_at=at)); db.add(R.Refund(order_id=paid, amount=5000, status="processed", at=at, processed_at=at)); db.commit()
+        db.add(R.Refund(order_id=paid, amount=4000, status="requested", at=at, requested_by="t")); db.add(R.Refund(order_id=paid, amount=7000, status="processed", at=at, processed_at=at, requested_by="t")); db.add(R.Refund(order_id=paid, amount=5000, status="processed", at=at, processed_at=at, requested_by="t")); db.commit()
     kinds = sorted(x["kind"] for x in client.get(f"/admin/money/close/{day}", headers=admin).json()["exceptions"])
     assert kinds == ["over_refunded", "refund_open"]
 
@@ -57,7 +57,7 @@ def test_prices_people_set_stay_inside_the_admin_range(client, admin, riya):
     """L865: a range the admin set for a category is kept by sessions, services and store items; no range, no limit (as before)."""
     from tests.test_creator_money import on as money_and_sales
     money_and_sales(client, admin); client.put("/admin/money/settings", json={"store": True}, headers=admin)
-    slot = lambda p: client.post("/me/coaching/slots", headers=riya, json={"startAt": M.now_ms() + 48 * 3_600_000, "minutes": 30, "price": p})      # noqa: E731
+    n = iter(range(2, 60)); slot = lambda p: client.post("/me/coaching/slots", headers=riya, json={"startAt": M.now_ms() + next(n) * 24 * 3_600_000, "minutes": 30, "price": p})      # noqa: E731  a new day each time: never over another slot
     assert slot(500_000).status_code == 200
     with SessionLocal() as db:
         for k in ("session", "store_item"): db.add(M.KV(ns="priceRanges", key=k, value={"min": 10_000, "max": 100_000}))
