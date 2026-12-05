@@ -81,6 +81,7 @@ import { GeoIndia } from './pages/GeoIndia';
 import { PayMethods } from './pages/PayMethods';
 import { BadgeDesk } from './pages/BadgeDesk';
 import { MotionGraphics } from './pages/MotionGraphics';
+import { VibeMarks } from './pages/VibeMarks';
 import { MoneyPauses, RefundRequests } from './pages/RefundRequests';
 import { DisputeReview, LinePicker, type MediaLine } from './pages/MoneyReview';
 import { Translations } from './pages/Translations';
@@ -266,6 +267,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['paymethods', 'Payment Methods'],
   ['badges', 'Badge Desk'],
   ['motion', 'Motion & Graphics'],
+  ['vibemarks', 'Vibe Marks'],
   ['plans', 'Backstage Pass'],
   ['countries', 'Country pricing'],
   ['boosts', 'Boosts'],
@@ -424,6 +426,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   paymethods: 'finance.read',
   badges: 'users.read',
   motion: 'config.read',
+  vibemarks: 'config.read',
   plans: 'finance.read',
   countries: 'finance.read',
   boosts: 'marketing.read',
@@ -3008,6 +3011,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   paymethods: PayMethods,
   badges: BadgeDesk,
   motion: MotionGraphics,
+  vibemarks: VibeMarks,
   payouts: Payouts,
   plans: PlansPage,
   plugs: PlugsPage,
