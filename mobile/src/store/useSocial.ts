@@ -82,7 +82,10 @@ export const useSocial = create<S & A>()(persist(immer(set => ({
   setMood: id => { if (!may()) return; set(s => { s.profileMood = id; }); send('profileMood'); }, setBio: b => { if (!may()) return; set(s => { s.bio = b; }); send('bio'); },
 })), { name: 'vibeloop-social-v1', storage: createJSONStorage(() => AsyncStorage), ...owned<any>(() => useSocial.setState(useSocial.getInitialState(), true)) }));
 /** `sent` = the authors map that came with the post/Blink (server); used when the account isn't in the creators list. */
-export const creator = (id: string, sent?: Record<string, Author> | null): any => resolveAuthor(id, useSocial.getState().creators, sent) ?? { id, name: id === 'me' ? 'You' : 'Unknown', handle: id === 'me' ? '@you' : '@unknown', hue: 280, city: '', bio: '', followers: 0 };
+/** L1795: my own Drops show my real name and @ID (the signed-in account), never "You" / "@you". */
+const meAs = () => { try { const s = require('../lib/api').useSession.getState(); const a = s.accounts?.find((x: any) => x.id === s.activeId); return a ? { name: a.name, handle: a.handle?.startsWith('@') ? a.handle : '@' + a.handle, hue: a.hue ?? 280 } : null; } catch { return null; } };
+export const creator = (id: string, sent?: Record<string, Author> | null): any => resolveAuthor(id, useSocial.getState().creators, sent)
+  ?? (id === 'me' ? { id, ...(meAs() ?? { name: 'You', handle: '@you', hue: 280 }), city: '', bio: '', followers: 0 } : { id, name: 'Unknown', handle: '@unknown', hue: 280, city: '', bio: '', followers: 0 });
 export const compact = (n: number) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n));
 /** Follow button label honouring Follow Knocks (private accounts): Following / Requested / Follow. */
 export const followLabel = (s: { following: string[]; requested?: string[] }, id: string) => (s.following.includes(id) ? 'Following' : (s.requested ?? []).includes(id) ? 'Requested' : 'Follow');
