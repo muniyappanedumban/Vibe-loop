@@ -45,12 +45,13 @@ export function Friends({ navigation }: any) {
   const { going, leave } = useLeave('hush.r72_squad_moods_hoods_friend_removed_fold');   // R72 (OFF)
   const moReq = useMotion('hush.friend_request'); const moAccept = useMotion('hush.accept'); const moSquad = useMotion('hush.squad_list');
   const [sentN, setSentN] = useState(0); const [acceptN, setAcceptN] = useState(0);
+  const connOn = useConfig(s => (s.cfg.features as any)?.connectionsCenter === true);   // R172 (a hook: before the early return)
   if (!online()) return <SignInNeeded navigation={navigation} />;
   const run = (p: Promise<any>, ok: string) => p.then(() => show(ok)).catch(e => show(e.message, true));
   const besties = st.friends.filter(f => f.bestie);
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CTop title={tr('nav.Friends', 'Squad')} right={<CIconBtn name="qr" label={$t("app.chat.screens.People.my_code", "My code")} onPress={() => navigation.navigate('MyCode')} />} />
+      <CTop title={tr('nav.Friends', 'Squad')} right={<View style={{ flexDirection: 'row', gap: 6 }}>{connOn ? <CIconBtn name="friends" label={$t("app.chat.screens.People.connections", "Connections")} onPress={() => navigation.navigate('Connections')} /> : null}<CIconBtn name="qr" label={$t("app.chat.screens.People.my_code", "My code")} onPress={() => navigation.navigate('MyCode')} /></View>} />
       <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.People.add_by_exact_id", "Add by exact @ID")} value={h} onChangeText={t => setH(t.trim().toLowerCase())} autoCapitalize="none" /></View>
         <Fx on={moReq} kind="pop" changesOnly trigger={sentN}><CBtn title={$t("app.chat.screens.People.add", "Add")} icon="plus" onPress={() => { const v = h.trim().replace(/^@+/, ''); if (v.length < 2) { run(Promise.reject(new Error('Type their @ID first')), ''); return; } chat.friendRequest('@' + v).then(() => { show('Friend request sent'); setH(''); setSentN(n => n + 1); }).catch(e => show(e.message, true)); }} /></Fx></View>
       {besties.length ? (<><Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.People.besties", "BESTIES")}</Text>

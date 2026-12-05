@@ -6516,5 +6516,6 @@
  "app.screens.Connections.tab_contacts": "Contacts",
  "app.screens.Connections.tab_nearby": "Nearby",
  "app.screens.Connections.tab_invite": "Invite",
- "app.screens.Connections.tab_blocked": "Blocked"
+ "app.screens.Connections.tab_blocked": "Blocked",
+ "app.chat.screens.People.connections": "Connections"
 }

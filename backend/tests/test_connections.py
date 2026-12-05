@@ -21,3 +21,9 @@ def test_connections(client, riya, monkeypatch):
     assert client.delete("/me/followers/u5", headers=riya).status_code == 404
     m = client.get("/users/u5/mutual", headers=riya); assert m.status_code == 200 and "count" in m.json()
     assert client.get("/users/usr_riya/mutual", headers=riya).status_code == 404
+
+
+def test_admin_desk_counts_only(client, admin, riya):
+    r = client.get("/admin/connections?days=7", headers=admin); assert r.status_code == 200, r.text
+    assert set(r.json()) == {"days", "friendRequests", "followRequests", "newFollows", "fastSenders"}
+    assert client.get("/admin/connections", headers=riya).status_code in (401, 403)

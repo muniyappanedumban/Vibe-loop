@@ -66,3 +66,22 @@ def mutual(uid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     both = set(friends_of(db, u.id)) & set(friends_of(db, t.id))
     people = [x for x in (db.get(M.User, i) for i in sorted(both)) if x and not gone_for(u, x) and not blocked_between(db, u.id, x.id)]
     return {"count": len(people), "items": [user_json(x) for x in people[:20]]}
+
+
+# ---- Admin: Connections desk (counts and fast senders only; never anyone's contacts, messages or location) ----
+from .perms import perm
+
+
+@router.get("/admin/connections")
+def admin_desk(days: int = 1, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    days = max(1, min(int(days), 30)); since = M.now_ms() - days * 86_400_000
+    fr = dict(db.execute(select(M.FriendRequest.status, func.count()).where(M.FriendRequest.at >= since).group_by(M.FriendRequest.status)).all())
+    fl = dict(db.execute(select(M.FollowRequest.status, func.count()).where(M.FollowRequest.at >= since).group_by(M.FollowRequest.status)).all())
+    follows = int(db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.at >= since)) or 0)
+    fast = db.execute(select(M.FriendRequest.from_id, func.count().label("n")).where(M.FriendRequest.at >= since).group_by(M.FriendRequest.from_id)
+                      .having(func.count() >= 30).order_by(func.count().desc()).limit(20)).all()   # many requests fast: for a moderator to look at
+    people = {x.id: x.handle for x in db.scalars(select(M.User).where(M.User.id.in_([r[0] for r in fast])))} if fast else {}
+    from .security import audit
+    audit(db, a.handle, "connections.desk", f"{days}d"); db.commit()
+    return {"days": days, "friendRequests": fr, "followRequests": fl, "newFollows": follows,
+            "fastSenders": [{"userId": i, "handle": people.get(i), "requests": int(n)} for i, n in fast]}

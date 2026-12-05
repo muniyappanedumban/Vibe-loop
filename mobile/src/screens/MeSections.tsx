@@ -26,6 +26,7 @@ export type MeSectionDef = { key: string; label: string; icon: IconName; module:
 
 export const DEFAULT_SECTIONS: MeSectionDef[] = [
   { key: 'content', label: 'Content', icon: 'bookmark', module: 'social', rows: [
+    { route: 'Connections', label: 'Connections', sub: 'Friends, follows and invitations', icon: 'users', needs: 'connectionsCenter' },   // R172
     { route: 'Scheduled', label: 'Scheduled', sub: 'Drops set to go live later', icon: 'clock' },
     { route: 'Saved', label: 'Saved', sub: 'Stacks and quick-saved Drops', icon: 'bookmark' },
     { route: 'LoveTrail', label: 'Love Trail', sub: 'Everything you reacted to', icon: 'heart' },
