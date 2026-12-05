@@ -42,7 +42,10 @@ def recheck(db: Session) -> int:
         bad = next(((u, p) for u in links_of(cr) if (p := problem_of(u, blocked))), None)
         if not bad: continue
         host = (urlsplit(bad[0]).hostname or bad[0])[:80]
-        cr.status = "pending"; cr.review_note = f"Link check again: {host}: {bad[1]}"[:300]
+        cr.status = "pending"; cr.review_note = f"Link check again: {host}: {bad[1]}"[:300]      # the review queue shows this note: not a new ad
+        from .ads_notices import _send      # vibeloop4: the business is told why its ad stopped
+        c = db.get(A.Campaign, cr.campaign_id)
+        if c: _send(db, c.advertiser_id, "Your ad is paused while its link is checked again", f"{host}: {bad[1]}. Our team looks at it again; change the link to speed it up.")
         audit(db, "system", "creative.recheck", f"{cr.id} {host}: {bad[1]}"[:500]); n += 1
     db.commit(); return n
 

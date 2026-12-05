@@ -2214,6 +2214,24 @@
   "category": "social",
   "place": "Search"
  },
+ "partnerHubRoles": {
+  "name": "More business team roles",
+  "purpose": "Marketing manager and customer support in a business team",
+  "category": "core",
+  "place": "Ads Manager"
+ },
+ "adPools": {
+  "name": "House and external ads",
+  "purpose": "Our own products advertised apart, never charged",
+  "category": "core",
+  "place": "Admin"
+ },
+ "adZones": {
+  "name": "Ad zones",
+  "purpose": "Places with their own advertising rules",
+  "category": "core",
+  "place": "Admin"
+ },
  "mojiFavs": {
   "name": "Favourite BubbleMojis",
   "purpose": "Kept on the phone",

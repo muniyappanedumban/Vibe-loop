@@ -93,24 +93,34 @@ def _loops(db, u, q, limit):
 def _like(q: str) -> str: return "%" + re.sub(r"([\\%_])", r"\\\1", q) + "%"
 
 def _jobs(db, u, q, limit):
-    """Gap L362: open jobs in Glow (hiring_jobs: open, deadline ahead, for Glow or both)."""
+    """Gap L362: open jobs in Glow (hiring_jobs: open, deadline ahead, for Glow or both). Jobs are 18+ (routes_hiring._adult); never a job by
+    someone blocked either way, suspended, leaving or deactivated, nor of a business suspended, rejected or whose owner is away (vibeloop4)."""
     from sqlalchemy import select, or_
     from .models_hiring import Job
+    from . import models_ads as A
+    from .leaving import away_sql
+    from .routes_trust import is_teen
+    if is_teen(u): return []
+    ok_orgs = select(A.Advertiser.id).where(A.Advertiser.status.not_in(("suspended", "rejected")), away_sql(A.Advertiser.owner_id, u.id),
+                                            A.Advertiser.owner_id.not_in(select(M.User.id).where(M.User.suspended == True)))      # noqa: E712
     rows = db.scalars(select(Job).where(Job.status == "open", Job.deadline_at > M.now_ms(), Job.platform.in_(("glow", "both")),
+                                        away_sql(Job.poster_id, u.id), Job.poster_id.not_in(select(M.User.id).where(M.User.suspended == True)),      # noqa: E712
+                                        or_(Job.org_id.is_(None), Job.org_id.in_(ok_orgs)),
                                         or_(Job.title.ilike(_like(q), escape="\\"), Job.category.ilike(_like(q), escape="\\"), Job.location.ilike(_like(q), escape="\\")))
                       .order_by(Job.at.desc()).limit(limit * 2)).all()
     return [(j.id, j.title, " · ".join(x for x in (j.location, j.work_mode) if x), [j.title, j.category, j.location], {"at": j.at}) for j in rows]
 
 def _businesses(db, u, q, limit):
-    """Gap L362: businesses with a live public page (business_page.py, KV biz_prof live), by name or @ID; never one that blocked you or you blocked."""
+    """Gap L362: businesses with a live public page (business_page.py, KV biz_prof live; a page may be unverified, it says so), by name; never one
+    whose owner is blocked either way, suspended, leaving or deactivated (vibeloop4)."""
     from sqlalchemy import select
     from . import models_ads as A
-    from .v2common import blocked_with
-    rows = db.execute(select(A.Advertiser.id, A.Advertiser.business_name, A.Advertiser.owner_id, M.KV.value).join(M.KV, (M.KV.ns == "biz_prof") & (M.KV.key == A.Advertiser.id))
-                      .where(A.Advertiser.status.in_(("pending", "verified")), A.Advertiser.business_name.ilike(_like(q), escape="\\")).limit(limit * 2)).all()
-    rows = [r for r in rows if isinstance(r[3], dict) and r[3].get("live")]
-    out = blocked_with(db, u.id, {r[2] for r in rows})
-    return [(i, name, "@" + str(v.get("handle")) if v.get("handle") else "", [name, str(v.get("handle") or "")], {}) for i, name, o, v in rows if o not in out]
+    from .leaving import away_sql
+    rows = db.execute(select(A.Advertiser.id, A.Advertiser.business_name, M.KV.value).join(M.KV, (M.KV.ns == "biz_prof") & (M.KV.key == A.Advertiser.id))
+                      .where(A.Advertiser.status.in_(("pending", "verified")), A.Advertiser.business_name.ilike(_like(q), escape="\\"),
+                             away_sql(A.Advertiser.owner_id, u.id), A.Advertiser.owner_id.not_in(select(M.User.id).where(M.User.suspended == True)))      # noqa: E712
+                      .limit(limit * 2)).all()
+    return [(i, name, "@" + str(v.get("handle")) if v.get("handle") else "", [name, str(v.get("handle") or "")], {}) for i, name, v in rows if isinstance(v, dict) and v.get("live")]
 
 FINDERS = {"people": _people, "posts": _posts, "tags": _tags, "hoods": _hoods, "loops": _loops, "jobs": _jobs, "businesses": _businesses}
 MODULE_TYPES = {"glow": ("people", "posts", "tags", "loops"), "hush": ("people", "hoods")}

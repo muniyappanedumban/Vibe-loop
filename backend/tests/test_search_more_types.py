@@ -27,6 +27,11 @@ def test_jobs_and_businesses(client, riya, monkeypatch):
     got = ids(); assert ("jobs", "job_t1") in got and ("businesses", "adv_t1") in got
     assert ("jobs", "job_t2") not in got and ("businesses", "adv_t2") not in got
     assert {t for t, _ in ids(type="jobs")} == {"jobs"} and not {t for t, _ in ids(module="hush")} & {"jobs", "businesses"}
-    with SessionLocal() as db: db.add(M.Edge(user_id="usr_riya", target="u3", kind="block")); db.commit()
-    assert ("businesses", "adv_t1") not in ids()                                                # blocked: not found
+    with SessionLocal() as db: db.get(M.User, "u3").suspended = True; db.commit()
+    assert ("businesses", "adv_t1") not in ids()                                                # owner suspended: not found (vibeloop4)
+    with SessionLocal() as db: db.get(M.User, "u3").suspended = False; db.commit()
+    with SessionLocal() as db: db.add(M.Edge(user_id="u3", target="usr_riya", kind="block")); db.commit()
+    assert ("businesses", "adv_t1") not in ids()                                                # blocked either way: not found
+    import app.routes_trust as RT
+    monkeypatch.setattr(RT, "is_teen", lambda u: True); assert ("jobs", "job_t1") not in ids()    # jobs are 18+
     assert client.get("/search/v3", params={"q": "%"}, headers=riya).status_code in (200, 400)

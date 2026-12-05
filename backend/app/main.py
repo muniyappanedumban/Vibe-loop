@@ -1218,6 +1218,8 @@ from . import disputes; app.include_router(disputes.router)  # chargebacks: disp
 from . import user_themes; app.include_router(user_themes.router)  # APPEAR-3: personal colour studio (WCAG AA) + shareable themes
 from . import ad_location; app.include_router(ad_location.router)  # R144 location for ads, opt-in (OFF)
 from . import media_ready; app.include_router(media_ready.router)  # gap L1544: uploads refused while they can't be processed (features.uploadHealthGate OFF)
+from . import ad_pools; app.include_router(ad_pools.router)  # R170 (a): house and external campaigns on the one engine (features.adPools OFF)
+from . import ad_zone_rules; app.include_router(ad_zone_rules.router)  # R170 (c): named ad zones (features.adZones OFF)
 from . import short_id as _sid, emergency; app.include_router(_sid.router); app.include_router(emergency.router)  # R138 short ID + emergency info (OFF)
 from . import access, wallet; app.include_router(access.router); app.include_router(wallet.router)  # R136 access resolver + wallet credits (OFF)
 from . import marketing_plans; app.include_router(marketing_plans.router)  # R136 item 5 (OFF)

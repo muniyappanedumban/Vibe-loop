@@ -32,6 +32,10 @@ def test_off_by_default_then_a_link_that_turned_bad_goes_back_to_review(client, 
     real = RC.safety_settings; monkeypatch.setattr(RC, "safety_settings", lambda db: {**real(db), "blockedDomains": ["example.in"]})   # staff add the domain later
     with SessionLocal() as db: assert AL.recheck(db) == 1
     st, note = status(cr["id"]); assert st == "pending" and "dosa.example.in" in note
+    with SessionLocal() as db:      # vibeloop4: the business is told why its ad stopped
+        from sqlalchemy import select
+        from app import models as M
+        assert db.scalar(select(M.Notice).where(M.Notice.user_id == "usr_riya", M.Notice.title == "Your ad is paused while its link is checked again"))
 
 
 def test_the_lookup_hook_can_refuse_a_link(monkeypatch):

@@ -26,6 +26,7 @@ test('buttons: group invites always Join group, click-to-chat always Message us,
   assert.equal(ctaFor('click_to_chat', 'Shop now'), 'Message us');
   assert.equal(ctaFor('event', 'Join group'), 'Learn more'); assert.equal(ctaFor('image', 'Message us'), 'Learn more');
   assert.equal(ctaFor('event', 'Book now'), 'Book now');
+  assert.equal(ctaFor('job_ad', 'Shop now'), 'See the job'); assert.equal(ctaFor('image', 'See the job'), 'Learn more');   // gap L331
 });
 
 test('event and banner checks match the server', () => {
