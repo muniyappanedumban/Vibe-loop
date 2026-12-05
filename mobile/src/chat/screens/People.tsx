@@ -40,6 +40,7 @@ import { Mo } from '../../lib/motionKit';
 import { VibeMeterCard } from '../../components/OwnScores';
 import { TalkCardButton } from '../../components/VoiceBits';
 import { FriendCodeCard } from '../FriendCode';
+import { TownBoardCard } from '../TownBoard';
 
 export function Friends({ navigation }: any) {
   const st = useChat(); const tr = useT(); const [h, setH] = useState(''); const { toast, show } = useCToast();
@@ -249,7 +250,7 @@ export function CreateTown({ navigation }: any) {
 }
 export function TownRoom({ route, navigation }: any) {
   const id = route?.params?.id; const st = useChat(); const t = st.towns.find(x => x.id === id); const [ch, setCh] = useState<string | null>(null); const [txt, setTxt] = useState(''); const [board, setBoard] = useState(''); const [newCh, setNewCh] = useState('');
-  const { toast, show } = useCToast(); const watchOn = useFeature('hoodWatch');
+  const { toast, show } = useCToast(); const watchOn = useFeature('hoodWatch'); const boardOn = useConfig(x => (x.cfg.features as any).townBoard === true);
   const [no, setNo] = useState<string | null>(null); const [shut, setShut] = useState(false); const code: string | undefined = route?.params?.code || undefined;
   const open = () => { setNo(null); setShut(false); chat.ensure(); chat.town(id).then(tt => setCh(c => c ?? tt.channels[0]?.id ?? null)).catch(e => { setShut(e?.status === 404); setNo(e?.message || 'Could not load'); }); }; useEffect(open, [id]);
   useEffect(() => { if (!ch) return; chat.townMsgs(id, ch).catch(() => {}); const i = setInterval(() => { if (AppState.currentState !== 'background') chat.townMsgs(id, ch).catch(() => {}); }, 5000); return () => clearInterval(i); }, [ch]);
@@ -264,7 +265,8 @@ export function TownRoom({ route, navigation }: any) {
     <View style={{ flex: 1 }}><CScreen>
       <Mo motionKey="glow.r72_squad_moods_hoods_member_join_bubble" trigger={t.members}><CHeader title={t.name} sub={`${t.open ? 'Open' : 'Secret'} Town · ${t.members} members · you are ${t.role ?? 'visitor'}`} /></Mo>
       {t.role ? null : <TownJoin id={id} code={code} town={t} show={show} onIn={open} />}
-      {t.board.length || admin ? (
+      {boardOn && t.role ? <TownBoardCard tid={id} role={t.role} show={show} /> : null}
+      {!(boardOn && t.role) && (t.board.length || admin) ? (
         <CCard style={{ marginBottom: S.md, backgroundColor: CC.sunSoft, borderColor: CC.sun }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><ChatIcon name="board" size={18} color="#C98A00" /><Text style={ct.h3}>{$t("app.chat.screens.People.hood_board", "Hood Board")}</Text></View>
           {t.board.map(b => <View key={b.id} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: S.sm, marginBottom: S.xs }}><Text style={{ fontWeight: '600', flex: 1 }}>• {b.text}</Text>

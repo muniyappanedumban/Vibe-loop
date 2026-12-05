@@ -1390,6 +1390,7 @@ class BoardIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 @router.post("/towns/{tid}/board")
 def board(tid: str, b: BoardIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, mem = get_town(db, tid, u); need_role(mem, "owner", "admin")
+    from .town_board import check_room; check_room(db, u, t)     # L1025 (features.townBoard): the board's size limit, nothing while off
     db.add(M.TownBoard(town_id=t.id, text=b.text.strip())); db.commit(); return town_json(db, t, u)
 
 class InviteIn(BaseModel): revoke: bool = False; to: str | None = Field(default=None, max_length=40)

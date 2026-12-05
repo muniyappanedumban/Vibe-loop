@@ -6781,5 +6781,21 @@
  "app.screens.MultiIdentity.photo_ready": "Photo ready · tap Save",
  "app.screens.MultiIdentity.photo": "Creator photo",
  "app.screens.MultiIdentity.photo_remove": "Use my usual photo",
- "app.screens.Hub.creator_category": "Creator · {c}"
+ "app.screens.Hub.creator_category": "Creator · {c}",
+ "app.chat.TownBoard.title": "Tribe Board",
+ "app.chat.TownBoard.empty": "Nothing on the board yet.",
+ "app.chat.TownBoard.save": "Save",
+ "app.chat.TownBoard.cancel": "Cancel",
+ "app.chat.TownBoard.edited": "edited",
+ "app.chat.TownBoard.pinned": "Pinned",
+ "app.chat.TownBoard.pin": "Pin",
+ "app.chat.TownBoard.unpin": "Unpin",
+ "app.chat.TownBoard.edit": "Edit",
+ "app.chat.TownBoard.remove": "Remove",
+ "app.chat.TownBoard.comments": "Comments ({n})",
+ "app.chat.TownBoard.remove_comment": "Remove comment",
+ "app.chat.TownBoard.comment_ph": "Add a comment",
+ "app.chat.TownBoard.send": "Send",
+ "app.chat.TownBoard.full": "The board is full. Remove a post to add another.",
+ "app.chat.TownBoard.allow_comments": "Members can comment"
 }

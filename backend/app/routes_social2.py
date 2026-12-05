@@ -349,4 +349,5 @@ def hood_delete_board(tid: str, bid: str, u: M.User = Depends(current_user), db:
     t, _ = _mod(db, tid, u)
     x = db.get(M.TownBoard, bid[:40])
     if not x or x.town_id != t.id: raise HTTPException(404, "Board post not found")
+    from .town_board import forget_post; forget_post(db, x.id)     # L1025: its pin and comments go with it
     db.delete(x); audit(db, u.handle, "town.board_delete", f"{t.id} {bid}"); db.commit(); return {"ok": True}
