@@ -101,3 +101,16 @@ def test_held_rule_makes_accounts_private(client, riya):
         assert is_private(db.get(M.User, "usr_riya")) is True      # the rule holds: private, whatever was stored
         R.save_rules(db, {}, "test", "back"); db.commit(); db.info.pop("vc_rules", None); db.info.pop("vc_eff", None)
         assert is_private(db.get(M.User, "usr_riya")) is was
+
+
+def test_a_rule_never_makes_anyone_public(client, riya):
+    from app import settings_registry as R, models as M
+    from app.db import SessionLocal
+    from app.private_account import is_private, set_private
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); set_private(u, True); db.commit()
+        R.save_rules(db, {"shield.private": {"userOverride": False, "default": False}}, "test", "public?"); db.commit(); db.info.pop("vc_rules", None); db.info.pop("vc_eff", None)
+        assert is_private(db.get(M.User, "usr_riya")) is True      # chose private: stays private
+        R.save_rules(db, {"shield.private": {"userOverride": False}}, "test", "row default"); db.commit(); db.info.pop("vc_rules", None); db.info.pop("vc_eff", None)
+        assert is_private(db.get(M.User, "usr_riya")) is True
+        R.save_rules(db, {}, "test", "back"); db.commit()
