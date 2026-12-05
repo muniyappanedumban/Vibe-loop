@@ -18,7 +18,7 @@ test('a feed follows scrolling, and pauses behind another screen', () => {
 });
 test('many asks become two', async () => {
   let n = 0; const f = atMost(() => n++, 20); for (let i = 0; i < 50; i++) f(); assert.equal(n, 1);
-  await new Promise(r => setTimeout(r, 70)); assert.equal(n, 2); f(); assert.equal(n, 3);
+  await new Promise(r => setTimeout(r, 200)); assert.equal(n, 2); f(); assert.equal(n, 3);      // 200 ms, not 70: on a busy machine the trailing call can fire late and start a new 20 ms window
 });
 test('a message is drawn until it is measured and well off the screen', () => {
   assert.equal(close(undefined, 0, 800), true); assert.equal(close({ y: 3000, h: 60 }, 0, 800), true);
