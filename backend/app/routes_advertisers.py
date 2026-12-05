@@ -517,7 +517,10 @@ def _csv(r: dict):
 # ================= delivery =================
 def spent_on(db: Session, cid: str, d) -> int:
     """Charged to this campaign on that day, in paise."""
-    return int(db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == cid, A.AdEvent.day == d)) or 0)
+    from .activity import day_start_ms
+    from .ad_outcomes import AdBillingEvent as O
+    s = day_start_ms(d); n = db.scalar(select(func.coalesce(func.sum(O.amount), 0)).where(O.campaign_id == cid, O.at >= s, O.at < s + DAY))      # leads, installs and downloads; one paid back still counts for that day
+    return int(n or 0) + int(db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == cid, A.AdEvent.day == d)) or 0)
 
 def _no_sale(db: Session, c: A.Campaign) -> bool:
     from .leaving import no_sale
@@ -791,6 +794,7 @@ def set_bid(cid: str, b: BidIn, u: M.User = Depends(current_user), db: Session =
     if b.bidType in ("cpl", "cpi", "cpd"):
         from . import ad_outcomes as AO
         if not AO.on(db): raise HTTPException(400, "Pay per lead / install / download isn't available")
+        if b.maxBid > min(c.budget, c.daily_cap or c.budget): raise HTTPException(400, "One result costs more than the campaign's daily or total budget")
     floor = AU.settings(policy(db))["floorCpm"]
     if b.bidType == "cpm" and b.maxBid < floor: raise HTTPException(400, f"CPM bid must be at least the floor ₹{floor / 100:g} per 1,000")
     m = bid_minimums(db).get(b.bidType)
@@ -1003,7 +1007,7 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     for c in cands:
         bd = AU.bid_of(db, c); p_ctr, p_view = AU.rates(db, c.id, cfg); e = AU.ecpm(bd, p_ctr, p_view); q = AU.quality(db, c, u, p_ctr, cfg)
         rows.append({"campaignId": c.id, "name": c.name, "bidType": bd.bid_type, "maxBid": bd.max_bid, "ecpm": round(e), "quality": round(q, 2), "rank": round(e * q),
-                     "freqCapped": AU.freq_capped(db, c, bd, u, cfg, now), "pacedOut": AU.paced_out(db, c, bd, now), "belowFloor": e < cfg["floorCpm"], "belowMinimum": bd.max_bid < cfg["bidMin"].get(bd.bid_type, 0)})
+                     "freqCapped": AU.freq_capped(db, c, bd, u, cfg, now), "pacedOut": AU.paced_out(db, c, bd, now), "cantPay": AU.cant_pay(db, c, bd, now), "belowFloor": e < cfg["floorCpm"], "belowMinimum": bd.max_bid < cfg["bidMin"].get(bd.bid_type, 0)})
     rows.sort(key=lambda r: -r["rank"])
     return {"placement": place, "floorCpm": cfg["floorCpm"], "candidates": rows,
             "winner": {"campaignId": w["campaign"].id, "price": w["price"], "billing": w["bid"].bid_type, "clearEcpm": w["clearEcpm"], "runnerUpRank": w["runnerUp"]} if w else None}
