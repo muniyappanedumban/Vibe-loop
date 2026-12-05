@@ -1,7 +1,7 @@
 """Town Library (gap L1246, Dendo One 140 #94, vibeloop2): a Hood's shared resources, a short list of titled https links (guides, forms,
 folders) pinned by the Hood's owner, admins or moderators, read by its members. No uploads and no second file store: files stay in chats.
 No author is kept at all (the audit log has who added or removed it), so nothing here names a person or needs erasing.
-Links: https only, a real host, no query (onetap_connect.safe_url). Titles and notes go through the chat word filters.
+Links: https only, a real host (onetap_connect.safe_url's checks); a query is kept, as video and shop links need one (the server never opens a link). Titles and notes go through the chat word filters.
 features.townLibrary, OFF. KV townlib/<town id> = {"items": [{id, title, url, note, at}]}, at most MAX.
   GET    /towns/{tid}/library            members
   POST   /towns/{tid}/library {title, url, note?}   owner/admin/moderator
@@ -49,8 +49,9 @@ class ItemIn(BaseModel):
 def add(tid: str, b: ItemIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     t = _town(db, tid, u, *KEEPERS)
     from .onetap_connect import safe_url
-    url = safe_url(b.url)
-    if not url: raise HTTPException(400, "Use an https link to a website (no addresses with ? or #)")
+    raw = b.url.strip(); base, _, rest = raw.partition("?"); base = base.split("#")[0]
+    url = safe_url(base) and (raw.split("#")[0] if rest else safe_url(base))      # the host checks of safe_url; a query is kept (the server never opens it)
+    if not url: raise HTTPException(400, "Use an https link to a website")
     title, note = " ".join(b.title.split()), " ".join((b.note or "").split())
     from .routes_trust import check_message
     check_message(db, u, M.Conv(id="_", group=True, members=[u.id]), f"{title} {note} {url}")      # the same word and link filters as a message
