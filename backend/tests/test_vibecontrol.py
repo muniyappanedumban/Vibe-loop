@@ -76,3 +76,16 @@ def test_min_app_version_uses_client_record():
     t = CLIENT.set({"platform": "ios", "version": None})
     try: R.check_write(D(), U(), {"settings.hush.silenceUnknown": None})      # unchanged (not set) is never refused
     finally: CLIENT.reset(t)
+
+
+def test_held_rule_wins_for_readers(client, riya):
+    from app import settings_registry as R, models as M
+    from app.db import SessionLocal
+    from app.v2common import prof
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "who_can_message": "everyone"}; db.commit()
+        assert prof(u)["who_can_message"] == "everyone"
+        R.save_rules(db, {"talk.whoCanMessage": {"userOverride": False, "default": "friends"}}, "test", "held"); db.commit(); db.info.pop("vc_rules", None)
+        assert prof(u)["who_can_message"] == "friends"      # the stored "everyone" no longer acts
+        R.save_rules(db, {}, "test", "back"); db.commit(); db.info.pop("vc_rules", None)
+        assert prof(u)["who_can_message"] == "everyone"

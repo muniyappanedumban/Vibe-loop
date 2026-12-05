@@ -47,7 +47,10 @@ def mask_ip(ip: str) -> str:
 
 def prof(u: M.User) -> dict:
     from .private_account import is_private
-    return {**PROFILE_DEFAULTS, **(u.profile or {}), "social_private": is_private(u)}   # one truth: either of the two switches (private_account.py)
+    from .settings_registry import held      # VibeControl: an admin rule that holds wins over the stored choice
+    p = {**PROFILE_DEFAULTS, **(u.profile or {}), "social_private": is_private(u)}
+    p["who_can_message"] = held(u, "profile.who_can_message", p["who_can_message"])
+    return p   # one truth: either of the two switches (private_account.py)
 
 def ghost_now(u: M.User) -> bool:
     """Hidden now: always (ghost_hours), or in the hours the person chose (ghost_at). The switch ghostSchedule decides only who may choose hours: what was chosen goes on hiding."""

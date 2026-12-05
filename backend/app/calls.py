@@ -20,7 +20,8 @@ def silenced(db: Session, a: M.User, b: M.User) -> bool:
 
 def can_call(db: Session, a: M.User, b: M.User) -> bool:
     if a.id == b.id or b.suspended or blocked_between(db, a.id, b.id): return False
-    who = (((b.settings or {}).get("hush") or {}).get("whoCanCall")) or "friends"  # Hush Control Room
+    from .settings_registry import held
+    who = held(b, "settings.hush.whoCanCall", (((b.settings or {}).get("hush") or {}).get("whoCanCall")) or "friends")  # Hush Control Room; VibeControl rule wins
     if who == "nobody": return False
     if are_friends(db, a.id, b.id): return True
     from .call_links import link_allows  # EM-12-043: a redeemed call link lets this caller ring b for 10 minutes

@@ -181,3 +181,14 @@ def effective(db: Session, u: M.User, id: str):
     s = state(db, u, r, _rules_cached(db), server_version())
     if s["may"] or s.get("why") == "update the app": return s["value"]
     return s["default"]
+
+
+def held(u: M.User, store: str, value):
+    """For readers with no db in hand (prof(), calls): the value in force for this stored setting. Only when the admin has a rule for its
+    row (no rule: the person's own value, no extra query beyond one cached KV read per session)."""
+    from sqlalchemy.orm import object_session
+    r = BY_STORE.get(store); db = object_session(u)
+    if not r or db is None: return value
+    rules = _rules_cached(db)
+    if r["id"] not in rules: return value
+    return effective(db, u, r["id"])
