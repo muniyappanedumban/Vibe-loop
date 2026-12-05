@@ -41,6 +41,7 @@ def set_green(pid: str, b: GreenIn, u: M.User = Depends(current_user), db: Sessi
     p = _mine(db, pid, u)
     mf = db.get(M.MediaFile, b.background.split("/")[-1].split(".")[0])
     if not mf or mf.owner_id != u.id or mf.kind != "image": raise HTTPException(400, "Pick one of your own pictures")
+    if mf.scan_status != "clean": raise HTTPException(409, "That picture is still being checked. Try again in a minute")   # it goes public inside the video
     from . import render
     base = (p.edit or {}).get("gsBase") or p.media_url      # the video before its first swap (trim and speed already in it): never a swap of a swap
     p.edit = {**(p.edit or {}), "gsBase": base, "greenScreen": {"bg": b.background, "key": b.key, "strength": b.strength}}
@@ -62,7 +63,7 @@ def clear_green(pid: str, u: M.User = Depends(current_user), db: Session = Depen
 
 
 def apply(db: Session, p: M.Post, video: str, go, path_of, release) -> bool:
-    """Called by the render worker on its output file. False (and the file unchanged) unless the switch is on for the author,
+    """Called by the render worker on its output file, BEFORE timeline_render: the timeline's captions and music go on top of the new background. False (and the file unchanged) unless the switch is on for the author,
     the Drop asks for it and the picture is still the author's and allowed to be shown."""
     g = (p.edit or {}).get("greenScreen")
     if not isinstance(g, dict): return False
@@ -71,7 +72,7 @@ def apply(db: Session, p: M.Post, video: str, go, path_of, release) -> bool:
     if not author or not feature(db, author, "greenScreen"): return False
     from .media_publish import may_publish
     mf = db.get(M.MediaFile, str(g.get("bg", "")).split("/")[-1].split(".")[0])
-    if not mf or mf.owner_id != author.id or may_publish(db, mf, author.id): return False
+    if not mf or mf.owner_id != author.id or mf.scan_status != "clean" or may_publish(db, mf, author.id): return False
     bg = path_of(g["bg"])
     if not bg: return False
     from . import render
@@ -79,6 +80,10 @@ def apply(db: Session, p: M.Post, video: str, go, path_of, release) -> bool:
     try:
         go(render.build_greenscreen_cmd(video, bg, out, g.get("key", "green"), int(g.get("strength") or 4), render.has_audio(video)))
         os.replace(out, video); return True
+    except Exception as e:      # a broken picture must not lose the trim and speed: the video renders without the swap, and its author is told
+        import logging; logging.getLogger(__name__).warning("green screen skipped for %s: %s", p.id, e)
+        db.add(M.Notice(user_id=author.id, kind="system", title="Your green screen background couldn't be used", body="The video was made without it. Try another picture.", route="PostDetail", params={"id": p.id}))
+        return False
     finally:
         release(bg)
         if os.path.exists(out): os.remove(out)

@@ -31,12 +31,14 @@ def test_off_then_on_own_picture_only(client, riya, monkeypatch):
     from app.cache import cache
     db = SessionLocal()
     p = db.query(M.Post).filter(M.Post.author_id == "usr_riya").first(); p.media_kind, p.media_url = "video", "/media/gsvid.mp4"
-    img = M.MediaFile(id="gsimg", owner_id="usr_riya", kind="image", mime="image/jpeg", size=10); other = M.MediaFile(id="gsother", owner_id="u1", kind="image", mime="image/jpeg", size=10)
+    img = M.MediaFile(id="gsimg", owner_id="usr_riya", kind="image", mime="image/jpeg", size=10, scan_status="pending"); other = M.MediaFile(id="gsother", owner_id="u1", kind="image", mime="image/jpeg", size=10)
     db.add_all([img, other]); db.commit(); pid = p.id; db.close()
     body = {"background": "/media/gsimg.jpg", "key": "green", "strength": 4}
     assert client.put(f"/posts/{pid}/green-screen", headers=riya, json=body).status_code == 404       # OFF
     monkeypatch.setitem(BASE["features"], "greenScreen", True); monkeypatch.setitem(BASE["features"], "videoRender", True); cache.clear()
     assert client.put(f"/posts/{pid}/green-screen", headers=riya, json={**body, "background": "/media/gsother.jpg"}).status_code == 400
+    assert client.put(f"/posts/{pid}/green-screen", headers=riya, json=body).status_code == 409      # not scanned yet
+    db = SessionLocal(); db.get(M.MediaFile, "gsimg").scan_status = "clean"; db.commit(); db.close()
     r = client.put(f"/posts/{pid}/green-screen", headers=riya, json=body); assert r.status_code == 200, r.text
     assert r.json()["render"] == "queued"
     monkeypatch.setitem(BASE["features"], "greenScreen", False); cache.clear()
