@@ -23,7 +23,7 @@ def u3(client): return login(client, "u3@demo.vibeloop.app")
 def test_off_by_default_and_each_side_has_its_own_switch(client, riya, admin, u1):
     assert client.post("/loop-sessions", headers=riya, json=body()).status_code == 404
     assert client.get("/loop-sessions/options?module=skillSwap", headers=riya).status_code == 404
-    on(client, admin, "anyHost", "noReview"); base(client, admin, {"features": {"hush.skillSwap": False}})
+    on(client, admin, "anyHost", "noReview"); base(client, admin, {"features": {"skillSwap": True, "hush.skillSwap": False}})      # the base layer is replaced whole: say skillSwap again
     assert client.get("/loop-sessions/options?module=skillSwap", headers=riya).json()["sides"] == ["glow"]
     assert client.post("/loop-sessions", headers=riya, json=body(side="hush", invite=[handle(client, u1)])).status_code == 404
     s = client.post("/loop-sessions", headers=riya, json=body()).json(); assert s["status"] == "open"
