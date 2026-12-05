@@ -81,6 +81,8 @@ def use_totp(db: Session, u: M.User, code: str) -> bool:
 
 def clear_second_factor(db: Session, u: M.User):
     """Staff reset: off, and the used-step row goes too, so a damaged one can't lock the person out."""
+    from .private_account import fresh_settings
+    fresh_settings(db, u, staff=True)      # the row is ours and the settings read anew before the PIN is taken out of them
     u.totp_secret = None; u.mfa_required = False
     if "totpPin" in (u.settings or {}): u.settings = {k: v for k, v in u.settings.items() if k != "totpPin"}      # the two-step PIN too
     if row := db.get(M.KV, (TOTP_NS, u.id)): db.delete(row)
@@ -123,7 +125,9 @@ def pin_ok(db: Session, u: M.User, code: str) -> bool:
     from .security import hash_password, verify_password
     from .hmac_keys import macs, verify_rotating
     ok, again = verify_rotating("two-step-pin", code.encode(), lambda m: verify_password(m, u.settings["totpPin"]))
-    if ok and again: u.settings = {**u.settings, "totpPin": hash_password(macs("two-step-pin", code.encode())[0])}      # matched under HMAC_ROOT_KEY_PREVIOUS: stored again with the current root
+    if ok and again:      # matched under HMAC_ROOT_KEY_PREVIOUS: stored again with the current root
+        from .private_account import fresh_settings
+        fresh_settings(db, u); u.settings = {**u.settings, "totpPin": hash_password(macs("two-step-pin", code.encode())[0])}
     return ok
 
 def _peppered(pin: str) -> str:

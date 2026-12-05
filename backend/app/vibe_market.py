@@ -39,7 +39,8 @@ def own(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.put("/me/modules/vibeMarket")
 def set_own(b: OwnIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """A person turns it off (or back on) for themselves. Always allowed, also while the admin has it off."""
-    me = db.get(M.User, u.id, with_for_update=True, populate_existing=True); s = dict(me.settings or {})
+    from .private_account import fresh_settings
+    me = fresh_settings(db, u); s = dict(me.settings or {})      # the shared lock-and-read-anew, as every settings writer
     s["modules"] = {**(s.get("modules") or {}), "vibeMarket": bool(b.on)}; me.settings = s; db.commit(); return own(me, db)
 
 

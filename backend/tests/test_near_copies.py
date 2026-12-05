@@ -44,4 +44,4 @@ def test_held_for_staff_and_forgotten(client, admin, riya, tmp_path, monkeypatch
     with SessionLocal() as db: assert not db.query(M.SpamFlag).filter_by(kind="near_copy").count()      # a wrong match costs nobody anything
     assert client.post(f"/admin/media/{again}/scan", headers=admin, json={"verdict": "clean"}).json()["status"] == "clean"      # staff decide
     with SessionLocal() as db: sha = db.query(M.KV).filter_by(ns=N.NS).one().key
-    client.delete(f"/admin/hash-blocklist/{sha}", headers=admin); assert not held(up(small)["id"])
+    assert client.delete(f"/admin/hash-blocklist/{sha}", params={"reason": "taken off in the test"}, headers=admin).status_code == 200; assert not held(up(small)["id"])      # removing needs a reason now
