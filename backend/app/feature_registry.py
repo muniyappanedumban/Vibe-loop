@@ -345,7 +345,12 @@ def _in(r: dict, key: str, uid: str | None) -> bool:
     pct, salt = r.get("pct"), r.get("salt")
     if isinstance(pct, float) and pct.is_integer(): pct = int(pct)
     if not isinstance(pct, int) or isinstance(pct, bool) or not isinstance(salt, str): _tell("rollout can't be read", key); return False
+    if held_out(r, key, uid): return False      # L274: the experiment's holdout never gets it, even at 100% (experiments.py)
     return in_cohort(salt, key, uid, pct)
+
+def held_out(r: dict, key: str, uid: str | None) -> bool:
+    """A rollout's holdout (0-50 %, its own hash so it doesn't move with pct): these people are kept without the feature to compare."""
+    h = r.get("holdout"); return isinstance(h, int) and not isinstance(h, bool) and 0 < h <= 50 and isinstance(r.get("salt"), str) and in_cohort(r["salt"] + ":holdout", key, uid, h)
 
 def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | None = None, modules: dict | None = None,
           client: dict | None = None) -> tuple[dict, dict]:
