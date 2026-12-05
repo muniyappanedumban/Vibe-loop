@@ -3,6 +3,7 @@ from app import models as M
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from app.kvutil import kv_put
+from tests.test_trust_safety import cfg
 
 
 def _product(db, pid="dendo", tracking=True):
@@ -11,13 +12,13 @@ def _product(db, pid="dendo", tracking=True):
     kv_put(db, "app_family", "live", cur); db.commit()
 
 
-def test_off_once_and_classes(client, monkeypatch):
+def test_off_once_and_classes(client, admin, monkeypatch):
     from app import installtrack as T, config
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
     with SessionLocal() as db:
         _product(db)
         assert T.mark(db, "install", product_id="dendo", event_id="i1")["status"] == "off"                 # switch OFF
-        monkeypatch.setitem(BASE["features"], "installTrack", True)
+        cfg(client, admin, {"features": {"installTrack": True, "adsManager": True}}); db.info.pop(("vl_features", None), None)      # the switch is read once per session
         assert T.mark(db, "impression", product_id="dendo", event_id="x")["status"] == "ignored"         # the engine keeps those
         assert T.mark(db, "install", product_id="dendo", event_id="i1") == {"status": "kept", "class": "organic"}
         assert T.mark(db, "install", product_id="dendo", event_id="i1")["status"] == "duplicate"        # once
@@ -33,11 +34,12 @@ def test_off_once_and_classes(client, monkeypatch):
 
 
 def test_a_minor_is_never_named_and_reports_need_analytics(client, riya, admin, monkeypatch):
-    from app import installtrack as T
-    monkeypatch.setitem(BASE["features"], "installTrack", True)
+    from app import installtrack as T, config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    cfg(client, admin, {"features": {"installTrack": True, "adsManager": True}})
     with SessionLocal() as db:
         _product(db); kid = db.get(M.User, "u2"); kid.profile = {**(kid.profile or {}), "teen": True}; db.commit()
-        T.mark(db, "registration", product_id="dendo", event_id="r1", user_id="u2"); db.commit()
+        assert T.mark(db, "registration", product_id="dendo", event_id="r1", user_id="u2")["status"] == "kept"; db.commit()
         assert db.query(T.InstallEvent).filter_by(event_id="r1").one().user_id is None
     assert client.get("/admin/installtrack/report?since=0&until=9", headers=riya).status_code == 403
     assert client.get("/admin/installtrack/report?since=0&until=99999999999999", headers=admin).status_code == 400   # 400 days at most
