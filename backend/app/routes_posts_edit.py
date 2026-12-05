@@ -96,6 +96,7 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
         n = len(p.media or []) or 1
         if len(b.photos) > n: raise HTTPException(400, "More edits than photos")
         cv = dict(p.canvas or {}); cv.update(_darkroom(db, u, CanvasIn(photos=b.photos), cv)); p.canvas = cv or None
-    from . import safety_words; safety_words.post(db, u, p)
-    audit(db, u.handle, "post.edit", p.id); db.commit()
+    editor = p.author_id != u.id      # R167-06: an editor changes photo edits only; the words stay the author's, so they are checked as the author's
+    from . import safety_words; safety_words.post(db, db.get(M.User, p.author_id) if editor else u, p)
+    audit(db, u.handle, "post.edit.as_editor" if editor else "post.edit", p.id); db.commit()
     return post_json(db, p, u)
