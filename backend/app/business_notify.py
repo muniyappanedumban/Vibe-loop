@@ -53,8 +53,8 @@ def fan_out(db: Session, q: dict) -> int:
     if not adv: return 0
     day = M.now_ms() // DAY
     lock = kv_lock(db, DAYLOCK, f"{adv.id}:{day}", {})      # (business, day), row-locked: two posts at once can't both send
-    if lock.value.get("sent"): db.commit(); return 0           # one a day per business: the first update of the day is the one told
-    lock.value = {"sent": q["updateId"], "at": M.now_ms()}
+    if lock.value.get("sent") not in (None, q["updateId"]): db.commit(); return 0      # one a day per business: the first update of the day is the one told
+    lock.value = {"sent": q["updateId"], "at": M.now_ms()}      # the same update again (a retry after a crash) carries on: the told-today check skips who already has it
     staff = {adv.owner_id, *(_org(db, adv.id).get("members") or {})}
     since, n, after = M.now_ms() - DAY, 0, None
     while True:
@@ -79,12 +79,14 @@ def fan_out(db: Session, q: dict) -> int:
 
 
 def send_due(db: Session) -> int:
-    """Background job (routes_schedule.schedule_loop): every queued update, oldest first; each row is removed once done."""
+    """Background job (routes_schedule.schedule_loop): every queued update; its row is removed only after fan_out returns, so a crash
+    part-way is tried again. A rerun is safe: the day lock lets the same update carry on, and the told-today check skips who already has it."""
     n = 0
     for r in list(db.scalars(select(M.KV).where(M.KV.ns == QUEUE).limit(50))):
-        q = dict(r.value or {})
-        db.delete(r); db.commit()
+        q, key = dict(r.value or {}), r.key
         n += fan_out(db, q)
+        if done := db.get(M.KV, (QUEUE, key)): db.delete(done)
+        db.commit()
     old = M.now_ms() // DAY - 2
     for r in list(db.scalars(select(M.KV).where(M.KV.ns == DAYLOCK).limit(500))):
         try:
@@ -113,9 +115,10 @@ def order_event(db: Session, event: str, shop_id: str, buyer_id: str, order_id: 
     """Never raises: a notice that fails must not break an order. Returns how many were told.
     new -> the shop (owner and its admins); accepted/ready/done -> the buyer; cancelled -> the other side (both when it isn't known who)."""
     try:
-        return _order_event(db, event, shop_id, buyer_id, order_id)
+        with db.begin_nested():      # a SAVEPOINT: a failure here undoes only these notices; the caller's transaction is left for the caller to commit
+            return _order_event(db, event, shop_id, buyer_id, order_id)
     except Exception:
-        import logging; logging.getLogger("vibeloop").exception("order notice failed"); db.rollback(); return 0
+        import logging; logging.getLogger("vibeloop").exception("order notice failed"); return 0
 
 
 def _order_event(db: Session, event: str, shop_id: str, buyer_id: str, order_id: str) -> int:
@@ -145,4 +148,4 @@ def _order_event(db: Session, event: str, shop_id: str, buyer_id: str, order_id:
         db.add(M.Notice(user_id=uid, module="chat", kind="biz_order", title=title.format(shop=name)[:200], body=body.format(who=who)[:200],
                         route="ChatRoom" if v.get("conv") else None, params=params))
         n += 1
-    db.commit(); return n
+    return n      # no commit: the caller commits; the after-commit hook then pushes

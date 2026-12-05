@@ -145,3 +145,17 @@ def test_fan_out_pages_through_everyone(client, admin, riya, monkeypatch):
     assert [_notices(x, "biz_update") for x in ids] == [1, 1, 0, 0]               # known adults only
     _post(client, riya, "A second one the same day")
     with SessionLocal() as db: assert BN.send_due(db) == 0                        # one a day per business (day lock)
+
+
+def test_order_event_failure_leaves_the_callers_change(client, monkeypatch):
+    from app import business_notify as BN
+    def boom(db, *a):
+        db.add(M.Notice(user_id="usr_riya", kind="biz_order", title="half")); db.flush(); raise RuntimeError("x")
+    monkeypatch.setattr(BN, "_order_event", boom)
+    with SessionLocal() as db:
+        db.add(M.KV(ns="callers_own", key="k1", value={"v": 1}))
+        assert BN.order_event(db, "new", "usr_riya", "usr_riya", "bo_x") == 0      # never raises
+        assert db.get(M.KV, ("callers_own", "k1")) is not None                      # the caller's change is intact
+        with SessionLocal() as other: assert other.get(M.KV, ("callers_own", "k1")) is None   # and not committed
+        assert db.query(M.Notice).filter(M.Notice.title == "half").count() == 0     # only the notice was undone
+        db.rollback()
