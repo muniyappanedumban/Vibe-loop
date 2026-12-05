@@ -6714,5 +6714,12 @@
  "app.common.not_saved": "Not saved",
  "app.common.not_sent": "Not sent",
  "app.common.not_removed": "Not removed",
- "app.screens.MyReceipts.share": "Share receipt"
+ "app.screens.MyReceipts.share": "Share receipt",
+ "app.screens.VibeControl.save_media": "Others may save my media",
+ "app.screens.VibeControl.filters": "Photo filters \u00b7 hide the ones you don't use",
+ "app.screens.VibeControl.all": "All",
+ "app.chat.screens.QrJoin.reset": "Reset",
+ "app.chat.screens.QrJoin.kind_join": "Join",
+ "app.chat.screens.QrJoin.kind_request": "Request",
+ "app.chat.screens.QrJoin.reset_sure": "Old code stops \u00b7 Reset?"
 }
