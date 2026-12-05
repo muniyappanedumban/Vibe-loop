@@ -11,7 +11,7 @@ test('one person\'s Moods play oldest first and never run into another person\'s
 });
 test('what is left, the day, and the times to pick', () => {
   const h = 3600_000; assert.deepEqual(left(24 * h - 1, 0), { n: 23, unit: 'hours' }); assert.deepEqual(left(90_000, 0), { n: 1, unit: 'minutes' }); assert.equal(left(0, 0), null);
-  const now = new Date(2026, 0, 1, 10).getTime(); assert.equal(dayOf(now, now), 'today'); assert.equal(dayOf(now - 12 * h, now), 'yesterday'); assert.equal(dayOf(now - 60 * h, now), 'before');
+  const now = Date.UTC(2026, 0, 1, 4, 30);      // 10:00 in India: dayOf works in India time, and CI runs this file in Los Angeles time assert.equal(dayOf(now, now), 'today'); assert.equal(dayOf(now - 12 * h, now), 'yesterday'); assert.equal(dayOf(now - 60 * h, now), 'before');
   assert.deepEqual(endChoices(24, 0), [24, 12, 6, 1]); assert.deepEqual(endChoices(5, 24), [5, 1]);
 });
 test('the viewer asks before it deletes, and never twice', () => {
