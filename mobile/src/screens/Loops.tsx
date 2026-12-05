@@ -133,7 +133,7 @@ export function LoopDetail({ navigation, route }: any) {
       <Screen>
         <Header title={l.title} sub={`${l.template} · ${l.members.length}/${l.sizeLimit} members`} right={<IconBtn name="link" label={$t("app.screens.Loops.invite_link", "Invite link")} onPress={() => { if (online()) return setInviting(x => !x); const c = st.makeInvite(l.id); show(`One-time invite ${c} · expires in 24h`); }} />} />
         {inviting ? <InviteCard id={l.id} invite={l.invite} onClose={() => setInviting(false)} /> : null}
-        {l.ownerId === useSession.getState().activeId ? <LoopWhyCard lid={l.id} /> : null}
+        <LoopWhyCard lid={l.id} />      {/* the server answers only the Loop's creator */}
         {stagesOn ? <Mo motionKey="glow.r72_loops_lifereel_loop_stage_advance" trigger={l.status} style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>{LOOP_STAGES.map(([k, label]) => <Tag key={k} label={label} color={l.status === k ? C.ink : C.inkSoft} bg={l.status === k ? C.lime : C.track} />)}</Mo> : null}
         <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.dark}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
