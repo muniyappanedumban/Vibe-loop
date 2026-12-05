@@ -15,7 +15,8 @@ const MARKS = indexMarks(LIB as MarkRow[]);
 type Props = { id: string; label?: string; size?: number; state?: VLState; color?: string; onPress?: () => void;
   /** the selected look's colours; default the theme's violet tokens */ tint?: string; edge?: string };
 
-export function VLEmoji({ id, label, size = 22, state = 'active', color = C.ink, onPress, tint = C.violetSoft, edge = C.violet }: Props) {
+export function VLEmoji({ id, label, size = 22, state: stateIn, color = C.ink, onPress, tint = C.violetSoft, edge = C.violet }: Props) {
+  const state: VLState = stateIn ?? (onPress ? 'inactive' : 'active');
   const row = MARKS[id]; const a11y = label || row?.name || id;
   const drawn = <Mark id={id} size={size} color={color} state={markState(state)} />;
   const body = row?.motion ? <Mo motionKey={row.motion}>{drawn}</Mo> : drawn;
