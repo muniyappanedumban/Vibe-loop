@@ -46,7 +46,8 @@ def may_edit(db: Session, p: M.Post | None, u: M.User) -> bool:
     if not r or (r.value or {}).get("status") != "accepted": return False
     a = db.get(M.User, p.author_id)
     from .leaving import blocked_between
-    return bool(a) and _on(db, u) and _on(db, a) and not blocked_between(db, a.id, u.id) and not turned_off(db, u.id)
+    from .adult import may_meet       # checked at every edit, not only at the invite: an under-18 and an adult must still be friends
+    return bool(a) and _on(db, u) and _on(db, a) and not blocked_between(db, a.id, u.id) and not turned_off(db, u.id) and may_meet(db, a, u)
 
 
 def _mine(db: Session, pid: str, u: M.User) -> M.Post:
@@ -56,14 +57,16 @@ def _mine(db: Session, pid: str, u: M.User) -> M.Post:
 
 
 def _rows(db: Session, pid: str) -> list[M.KV]:
-    return list(db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(pid + ":"))))
+    return list(db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(pid + ":", autoescape=True))))
 
 
 @router.get("/posts/{pid}/forge")
 def team(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _on(db, u): raise HTTPException(404, "Not available")
     p = db.get(M.Post, pid[:40])
-    if not may_edit(db, p, u) and not db.get(M.KV, (NS, f"{pid[:40]}:{u.id}")): raise HTTPException(404, "Post not found")
+    if not p or p.hidden: raise HTTPException(404, "Post not found")
+    mine = db.get(M.KV, (NS, f"{p.id}:{u.id}"))
+    if not may_edit(db, p, u) and not (mine and (mine.value or {}).get("status") in ("invited", "accepted")): raise HTTPException(404, "Post not found")
     out = []
     for r in _rows(db, p.id):
         x = db.get(M.User, r.key.split(":", 1)[1])
@@ -105,7 +108,11 @@ def accept(pid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
 def remove(pid: str, uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     r = db.get(M.KV, (NS, f"{pid[:40]}:{uid[:40]}")); p = db.get(M.Post, pid[:40])
     if not r or (u.id != uid and (not p or p.author_id != u.id)): raise HTTPException(404, "Not found")
-    if u.id == uid and (r.value or {}).get("status") == "invited": r.value = {"status": "declined", "at": M.now_ms()}   # a no: the author can't ask again
+    st = (r.value or {}).get("status")
+    if u.id == uid:
+        if st == "invited": r.value = {"status": "declined", "at": M.now_ms()}   # a no: the author can't ask again
+        else: db.delete(r)          # leaving, or clearing their own "no"
+    elif st == "declined": raise HTTPException(404, "Not found")    # only the invitee clears their "no"
     else: db.delete(r)
     db.commit(); return {"removed": True}       # works with the switch off too: leaving is never blocked
 
@@ -124,7 +131,7 @@ def set_off(b: OffIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if b.off:
         if r: r.value = {"off": True}
         else: db.add(M.KV(ns=OFF, key=u.id, value={"off": True}))
-        for x in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.endswith(":" + u.id))):     # turning it off ends what's open
+        for x in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.endswith(":" + u.id, autoescape=True))):     # turning it off ends what's open
             if (x.value or {}).get("status") in ("invited", "accepted"): db.delete(x)
     elif r: db.delete(r)
     db.commit(); return {"off": b.off}

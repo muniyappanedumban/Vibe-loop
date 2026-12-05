@@ -27,3 +27,4 @@ def test_roles_and_may_edit(client, riya, dated, monkeypatch):
     assert client.delete(f"/posts/{pid}/forge/u1", headers=u1).json()["removed"] is True                           # a no, even with the switch OFF
     monkeypatch.setitem(BASE["features"], "vibeForge", True); cache.clear()
     assert client.post(f"/posts/{pid}/forge/invite", headers=riya, json={"userId": "u1"}).status_code == 400       # not asked again
+    assert client.delete(f"/posts/{pid}/forge/u1", headers=riya).status_code == 404                                # the author can't wipe a "no"
