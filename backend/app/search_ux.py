@@ -48,6 +48,8 @@ def _who(uid: str) -> str:
 
 def log(db: Session, u: M.User, out: dict, module: str, ms: int, private: bool):
     if private or out.get("restricted"): return
+    from .adult import is_minor
+    if is_minor(u): return      # L1500: an under-18's searches are not logged, not even under the day's pseudonym
     db.add(SearchLog(module=module, q=out["normalized"], who=_who(u.id), results=len(out["results"]) + len(out["related"]),
                      exact=int(any(x["match"] == "exact" for x in out["results"])), ms=ms))
 
