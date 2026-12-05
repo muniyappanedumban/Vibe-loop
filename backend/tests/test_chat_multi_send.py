@@ -8,8 +8,8 @@ from app.config_resolver import BASE
 from app.db import SessionLocal
 
 C, ME, THEM = "cv_u1", "usr_riya", "u1"
-FILES = [("ms_img", "image/jpeg", "image", "jpg"), ("ms_vid", "video/mp4", "video", "mp4"), ("ms_pdf", "application/pdf", "file", "pdf"),
-         ("ms_doc", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "file", "docx"), ("ms_aud", "audio/mpeg", "audio", "mp3")]
+FILES = [("msimg", "image/jpeg", "image", "jpg"), ("msvid", "video/mp4", "video", "mp4"), ("mspdf", "application/pdf", "file", "pdf"),
+         ("msdoc", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "file", "docx"), ("msaud", "audio/mpeg", "audio", "mp3")]
 
 
 def files(owner=ME, rows=FILES):
@@ -60,12 +60,12 @@ def test_over_the_max_is_refused_and_nothing_stored(client, riya, on, monkeypatc
 
 
 def test_a_forbidden_file_in_the_middle_stores_nothing(client, riya, on):
-    good = files(); theirs = files(THEM, [("ms_not_mine", "application/pdf", "file", "pdf")])
+    good = files(); theirs = files(THEM, [("msnotmine", "application/pdf", "file", "pdf")])
     before = len(mine())
     r = client.post(f"/conv/{C}/messages/batch", headers=riya, json={"items": items(good[:2] + theirs + good[2:])})
     assert r.status_code == 400, r.text
     assert len(mine()) == before
-    with SessionLocal() as db: assert db.scalar(select(M.MediaGrant).where(M.MediaGrant.conv_id == C, M.MediaGrant.media_id.in_(["ms_img", "ms_vid"]))) is None
+    with SessionLocal() as db: assert db.scalar(select(M.MediaGrant).where(M.MediaGrant.conv_id == C, M.MediaGrant.media_id.in_(["msimg", "msvid"]))) is None
 
 
 def test_only_files(client, riya, on):
