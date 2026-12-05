@@ -21,6 +21,7 @@ def test_product_and_collection(client, admin, riya):
     one = {"format": "product_ad", "cta": "Shop now", "media": [{"mediaId": img}]}
     assert client.post(base, json={**one, "productId": "prd_x"}, headers=riya).status_code == 400        # someone else's item
     assert client.post(base, json={**one, "productId": "prd_off"}, headers=riya).status_code == 400      # not on sale
+    item("prd_gone", stock=0); assert client.post(base, json={**one, "productId": "prd_gone"}, headers=riya).status_code == 400   # sold out
     assert client.post(base, json={"format": "collection_ad", "cta": "Shop now", "media": [{"mediaId": img}], "productIds": ["prd_a"]}, headers=riya).status_code == 400   # needs 2+
     _approve(client, admin, riya, cp, {**one, "productId": "prd_a"})
     v = login(client, "u5@demo.vibeloop.app")

@@ -226,7 +226,7 @@ def ad_job(db: Session, owner_id: str, job_id: str | None):
 
 def _item_ok(p, owner_id: str) -> bool:
     """A store item an ad may show: the business owner's own, on sale, not a demo, its rights declared (routes_store HGV2-23), digital only."""
-    return bool(p and p.creator_id == owner_id and p.active and not p.demo and p.kind == "digital" and p.rights_declared_at)
+    return bool(p and p.creator_id == owner_id and p.active and not p.demo and p.kind == "digital" and p.rights_declared_at and (p.stock is None or p.stock > 0))      # sold out: not advertised (vibeloop4)
 
 
 def shop_items(db: Session, owner_id: str, ids: list, lo: int, hi: int) -> list:
