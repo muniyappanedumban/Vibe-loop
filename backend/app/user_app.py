@@ -108,6 +108,7 @@ SETTINGS = [
     _s("addons.hush.tab", "hush", "Add-on: Hush Tab (split expenses in chats)", "bool", True, True),
     _s("addons.hush.safeArrival", "hush", "Add-on: Safe Arrival (check-in timer that alerts friends)", "bool", True, True),
     _s("addons.hush.safeArrivalMaxHours", "hush", "Safe Arrival: longest timer (hours)", "int", 12, True, min=1, max=72),
+    _s("limits.copyrightRepeatStrikes", "glow", "Copyright takedowns before the author is flagged as a repeat infringer (0 = off)", "int", 0, True, min=0, max=100),
     _s("limits.maxGroupSize", "hush", "Max group size", "int", 50, True, min=2, max=1024),
     _s("limits.boostLevel1", "hush", "Group boosts needed for level 1 (with features.groupBoost)", "int", 2, True, min=1, max=10000),
     _s("limits.boostLevel2", "hush", "Group boosts needed for level 2", "int", 7, True, min=1, max=10000),

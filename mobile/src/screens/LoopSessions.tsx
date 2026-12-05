@@ -49,7 +49,7 @@ export function AlertCard({ module, o, reload }: { module: string; o: { alerts?:
 
 export function LoopSessions({ navigation, route }: any) {
   const module: string = route?.params?.module ?? 'skillSwap';
-  const [o, setO] = useState<Options | null>(null); const [err, setErr] = useState(''); const [side, setSide] = useState<Side | null>(null); const [view, setView] = useState<'open' | 'mine'>('open');
+  const [o, setO] = useState<Options | null>(null); const [err, setErr] = useState(''); const [side, setSide] = useState<Side | null>(route?.params?.side === 'hush' || route?.params?.side === 'glow' ? route.params.side : null);      // a link or a notice can open one side (an invitation opens Hush) const [view, setView] = useState<'open' | 'mine'>('open');
   const [items, setItems] = useState<Session[] | null>(null); const [next, setNext] = useState<string | null>(null); const [form, setForm] = useState(false);
   const at: Side | null = side ?? o?.sides[o.sides.length - 1] ?? null; const shown = at === 'hush' ? 'mine' : view;
   const turn = useRef(0);      // only the newest answer counts: a late one belongs to another tab

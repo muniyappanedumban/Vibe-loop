@@ -194,11 +194,22 @@ def admin_limits(db, bucket: str, u=None) -> tuple[int, int] | None:
     return get(ku, pu, ru, ul, uh), get(ki, pi, ri, il, ih)
 
 
-def enforce_write(bucket: str, user_id: str, ip: str, db=None, u=None):
+DEVICE_TIMES = 3      # L64: one phone may write as much as 3 accounts (a family's shared phone), not as much as a farm of accounts on one phone
+
+
+def enforce_write(bucket: str, user_id: str, ip: str, db=None, u=None, device: str = ""):
     per_user, per_ip, window = WRITE_LIMITS[bucket]
     if db is not None and (a := admin_limits(db, bucket, u)): per_user, per_ip = a
     if user_id and (retry := limiter.hit(f"w:{bucket}:u:{user_id}", per_user, window)): _deny(retry)
     if ip and (retry := limiter.hit(f"w:{bucket}:ip:{ip}", per_ip, window)): _deny(retry)
+    if device and db is not None and _device_on(db, u) and (retry := limiter.hit(f"w:{bucket}:d:{device[:64]}", per_user * DEVICE_TIMES, window)): _deny(retry)
+
+
+def _device_on(db, u) -> bool:
+    """features.deviceRateLimit (OFF): also count writes per phone (the app's x-device-id). A header can be changed, so this only slows
+    many accounts on one unchanged phone; the per-account and per-IP limits stay the real fence."""
+    from .realtime import feature
+    return feature(db, u, "deviceRateLimit")
 
 # ---------- public reads: per client IP only (security O3, denial of service; generous because many people share one IP) ----------
 IP_LIMITS = {                     # (requests per IP, window seconds)
@@ -229,7 +240,7 @@ def write_limit(bucket: str):
     from .db import get_db
     WRITE_LIMITS[bucket]   # an unknown bucket fails at import
     def dep(req: Request, u=Depends(current_user), db=Depends(get_db)):
-        enforce_write(bucket, u.id, client_ip(req), db, u)   # R96: the admin's value for this bucket (clamped), else the code's
+        enforce_write(bucket, u.id, client_ip(req), db, u, req.headers.get("x-device-id") or "")   # R96: the admin's value for this bucket (clamped), else the code's
         if bucket != "report" and (u.profile or {}).get("teen"):  # DPDP s9: under-18 writes wait for guardian consent (switch on); reporting harm never waits
             from .db import SessionLocal
             from .routes_trust import consent_block

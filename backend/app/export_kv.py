@@ -54,7 +54,7 @@ LEFT = {
     "in the download already, from elsewhere": "guardian worth_post worth_review phone_also phone_also_of biz_handle",
     "what others wrote or shared, or work between two people": "groupHeld groupBoost notes_in planner_in col_shared cheer leadinv org_invite gmatchq gmatched sa_raise sa_told",
     "kept by the service to do its work (counters, timers, waiting pushes, job states)": "convMembers group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy wmcopy cutroom studiofx lifereel trust_views contact_find idea_vote",
-    "staff decisions and records": "taken_down taken_rows biz_taken signupReview audienceReview access_groups acadone themereport mood_held suspend_until device_block",
+    "staff decisions and records": "copyrightFlag taken_down taken_rows biz_taken signupReview audienceReview access_groups acadone themereport mood_held suspend_until device_block",
     "OPEN: about the person and not given yet": "acct_mode ent feedlog suggestlog hoodrules r78winner r78grant intcert",
 }
 
