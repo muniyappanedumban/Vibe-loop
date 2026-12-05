@@ -50,7 +50,7 @@ export function VibeCapsules({ route }: any) {
       {spot ? <Btn title={`${$t("app.screens.VibeCapsules.seal_at", "Seal for a week, open at")} ${spot.name}`} disabled={!title.trim() || !text.trim()} onPress={makeAt} style={{ marginTop: S.sm }} /> : null}
     </> : null}
     {on && d ? d.filter(c => c.sealed && spots[c.id] && c.unlockAt <= Date.now()).map(c => <Btn key={`here-${c.id}`} kind="ghost" title={`${$t("app.screens.VibeCapsules.im_here", "I'm here")}: ${c.title}`} onPress={() => here(c.id)} style={{ marginTop: S.sm }} />) : null}
-    {on && d ? d.map(c => <Mo key={c.id} motionKey="glow.interest_chips" trigger={c.sealed}><Row icon="library" title={c.title} sub={c.sealed ? new Date(c.unlockAt).toLocaleDateString() : (c.text ?? '')} /></Mo>) : null}
+    {on && d ? d.map(c => <Mo key={c.id} motionKey="glow.interest_chips" trigger={c.sealed}><Row icon="library" title={c.title} sub={c.sealed ? new Date(c.unlockAt).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : (c.text ?? '')} /></Mo>) : null}
     {d && err ? <Text style={T.small}>{err}</Text> : null}
   </Screen>;
 }
