@@ -182,6 +182,17 @@ META.update({"adZones": ("reach", "vibeloop3", "normal", ["adsManager"])})   # R
 META.update({"adGroups": ("reach", "vibeloop3", "normal", ["adsManager"])})   # L1549, OFF
 META.update({"bizWebhooks": ("reach", "vibeloop3", "normal", ["adsManager"])})   # L277, OFF
 META.update({"adCoupons": ("reach", "vibeloop3", "normal", ["adsManager"])})   # L1485 promo codes for ad credit, OFF
+# Admin-switch audit (vibeloop7, 5 Dec): who owns these, where they sit and what they need. Defaults unchanged (all OFF); "money" puts a
+# switch among the money switches (settings_guard), so turning it on goes through the money-switch rules. Cash prizes are legally blocked.
+META.update({
+    "rewardCash": ("money", "vibeloop5", "money", []), "winnerDetails": ("glow", "vibeloop5", "privacy", []),
+    "rewardCoupon": ("money", "vibeloop5", "money", []), "rewardGift": ("money", "vibeloop5", "money", []),
+    "rewardBadge": ("glow", "vibeloop5", "normal", []),
+    "gamingPassport": ("glow", "vibeloop5", "normal", []), "proPassport": ("glow", "vibeloop5", "normal", []),
+    "reviews": ("glow", "vibeloop3", "normal", []), "productReviews": ("money", "vibeloop3", "money", []),      # routes_reviews already needs reviews, money and store
+    "brandDrops": ("reach", "vibeloop3", "normal", []), "businessBuzz": ("reach", "vibeloop3", "normal", []),
+    "areaPlans": ("money", "vibeloop3", "money", []),
+})
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.appeals", "adworks.teamRoles")})
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager", "adNumbersFloor"]) for k in ("adworks.audienceReport", "adworks.abTests")})      # exact reach can give away a small group (vibeloop8)
 META["adworks.testEvents"] = ("glow", "vibeloop3", "normal", ["adsManager", "adworks.measure"])     # owner's screen 13
