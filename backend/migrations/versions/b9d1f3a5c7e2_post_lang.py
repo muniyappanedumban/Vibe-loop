@@ -2,14 +2,14 @@
 No backfill: older posts simply have no language and do not show in Language Pulse.
 
 Revision ID: b9d1f3a5c7e2
-Revises: a8c0e2f4b6d9
+Revises: b9d1f3a5c7e0
 """
 from typing import Sequence, Union
 import sqlalchemy as sa
 from alembic import op
 
 revision: str = "b9d1f3a5c7e2"
-down_revision: Union[str, Sequence[str], None] = "a8c0e2f4b6d9"
+down_revision: Union[str, Sequence[str], None] = "b9d1f3a5c7e0"
 branch_labels = None
 depends_on = None
 
