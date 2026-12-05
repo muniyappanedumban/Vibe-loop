@@ -6721,5 +6721,12 @@
  "app.chat.screens.QrJoin.reset": "Reset",
  "app.chat.screens.QrJoin.kind_join": "Join",
  "app.chat.screens.QrJoin.kind_request": "Request",
- "app.chat.screens.QrJoin.reset_sure": "Old code stops \u00b7 Reset?"
+ "app.chat.screens.QrJoin.reset_sure": "Old code stops \u00b7 Reset?",
+ "app.components.TimelineSync.story_found": "Tap a clip to mark it on the timeline.",
+ "app.components.TimelineSync.find_highlights": "Find highlights",
+ "app.components.TimelineSync.energy_label": "How lively each part of the video is",
+ "app.components.TimelineSync.clip": "Clip",
+ "app.components.TimelineSync.clip_marked": "Marked on the timeline. Undo takes it out.",
+ "app.components.TimelineSync.clip_there": "Already marked.",
+ "app.components.TimelineSync.part": "Part"
 }
