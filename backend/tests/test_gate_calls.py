@@ -79,7 +79,7 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     # staff sweep, 4 Dec: weaker checks, free plan days and what reaches many people (none waits while approvals are off)
     from app import models as M
     with SessionLocal() as db: db.add(M.Subscription(id="sub_gate", user_id="u1", plan_id=p0["id"], renews_at=now_ms() + 86_400_000, order_id="ord_gate")); db.commit()
-    assert client.post("/admin/subscriptions/sub_gate/action", headers=admin, json={"action": "extend", "days": 5, "reason": "gate calls"}).status_code == 202      # extending a paid plan now always waits for a second person (subs.extend)
+    assert client.post("/admin/subscriptions/sub_gate/action", headers=admin, json={"action": "extend", "days": 5, "reason": "gate calls"}).status_code == 200      # decided rule (vibeloop4): extending a plan waits for a second person only while approvals are on; they are off here      # extending a paid plan now always waits for a second person (subs.extend)
     U("/admin/earn/settings", {"requireApproval": False}); U("/admin/kyc/settings", {"required": False}); U("/admin/risk/settings", {"autoHoldOnHigh": False})
     P("/admin/announcements", {"title": "Gate", "body": "gate calls", "audience": "staff"})
     U(f"/admin/announcements/{P('/admin/announcements/gated', {'title': 'Gate', 'body': 'gate calls'})['id']}/rules", {"active": True})
@@ -132,7 +132,9 @@ def test_a_non_owner_loosening_ad_review_waits_for_a_second_person(client, admin
     rid = ids[-1]
     assert client.post(f"/admin/approvals/requests/{rid}/approve", json={"note": "second look"}, headers=admin).status_code == 200
     with SessionLocal() as db: assert AR.limit(db) is None
-    assert client.post(f"/admin/approvals/requests/{ids[0]}/approve", json={"note": "stale"}, headers=admin).status_code == 409   # its "from" (100) is no longer the stored limit
+    st = client.post(f"/admin/approvals/requests/{ids[0]}/approve", json={"note": "stale"}, headers=admin)
+    assert st.status_code == 200 and st.json()["status"] == "failed" and st.json()["result"]["status"] == 409   # makerchecker.decide records the executor's 409 (its "from" 100 is no longer the stored limit); nothing changes
+    with SessionLocal() as db: assert AR.limit(db) is None
 
 
 def test_a_newly_needed_certificate_waits_while_approvals_are_on(client, admin):
