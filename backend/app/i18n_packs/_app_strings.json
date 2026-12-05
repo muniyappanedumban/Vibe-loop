@@ -6845,5 +6845,7 @@
  "app.components.LanguagePulse.title": "LANGUAGES",
  "app.components.LanguagePulse.empty": "No posts in this language yet.",
  "app.components.LanguagePulse.loading": "Loading…",
- "app.components.LanguagePulse.more": "More"
+ "app.components.LanguagePulse.more": "More",
+ "app.components.LongThought.more": "Read more",
+ "app.components.LongThought.less": "Show less"
 }

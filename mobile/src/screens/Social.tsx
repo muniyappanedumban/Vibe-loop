@@ -35,6 +35,8 @@ import { MissingParam, withParams } from '../components/RouteGuard';
 import { BlinkStickers } from '../components/BlinkStickers';
 import React, { useEffect, useRef, useState } from 'react';
 import { MojiInline } from '../components/MojiText';
+import { foldsLong, FOLD_LINES } from '../lib/glowGaps';
+import { useSwitch } from '../lib/config';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
 import { HOLDS } from '../lib/holds';
 import { Mo } from '../lib/motionKit';
@@ -268,7 +270,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: tabAlias('Home') }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: S.sm, color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Social.tune_your_streamdial_on_home", "Tune your Streamdial on Home →")}</Text></Pressable></View> : null}
       </View> : null}
       {(p.kind as string) === 'question' ? <QuestionCard p={p} onAnswer={() => navigation.navigate('PostDetail', { id: p.id })} /> : (p.kind as string) === 'link' ? <LinkCard p={p} /> : p.kind === 'thought' ? (
-        <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }, thoughtAr((p as any).canvas?.aspect)]}><Text style={s.thoughtT}><MojiInline s={p.text ?? ''} size={30} /></Text></View>
+        <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }, thoughtAr((p as any).canvas?.aspect)]}><ThoughtText text={p.text ?? ''} style={s.thoughtT} /></View>
       ) : p.kind === 'audio' && p.mediaUrl ? <AudioPost url={p.mediaUrl} text={p.text} durationSec={(p as any).durationSec} /> : (
         <Pressable onPress={tapPicture} accessible={!twoButtons} onLongPress={() => p.kind === 'motion' && navigation.navigate('Main', { screen: tabAlias('Motion') })} accessibilityLabel={pictureLabel(p as any, c.name)} accessibilityHint={inDetail ? "Double tap to like" : "Tap to open, double tap to like"}>
           {p.media && p.media.length > 1 ? <View>{isDual((p as any).canvas, p.media) ? <DualPhoto onTap={tapPicture} layout={dualLayout((p as any).canvas, p.media)!} items={p.media} lens={lensOf(p)} place={p.place} hue={p.hue} photos={(p as any).canvas?.photos} h={440} onIndex={i => { slide.current = i; }} /> : <Carousel items={p.media} lens={lensOf(p)} place={p.place} hue={p.hue} edit={(p as any).edit} photos={(p as any).canvas?.photos} h={360} sound={inDetail} active={playHere} onIndex={i => { slide.current = i; }} />}{burst ? <View style={s.burstSmall} pointerEvents="none"><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}</View> :
@@ -736,4 +738,14 @@ export function FlashHost() {
       <Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{f.text}</Text>
       {f.undo ? <Pressable onPress={() => { const u = f.undo!; useFlash.setState({ cur: null }); u(); }} accessibilityRole="button"><Text style={{ color: C.lime, fontWeight: '800' }}>{$t("app.screens.Social.undo", "Undo")}</Text></Pressable> : null}
     </View></View>;
+}
+
+/** L1146 Long Thought (features.longThoughts, OFF): a long thought shows its first lines with "Read more" that opens it in place. Off: the whole text, as before. */
+function ThoughtText({ text, style }: { text: string; style: any }) {
+  const on = useSwitch('longThoughts'); const [open, setOpen] = useState(false);
+  if (!on || !foldsLong(text)) return <Text style={style}><MojiInline s={text} size={30} /></Text>;
+  return (<>
+    <Text style={style} numberOfLines={open ? undefined : FOLD_LINES}><MojiInline s={text} size={30} /></Text>
+    <Text style={[style, { fontSize: 15, lineHeight: 22, marginTop: 8, textDecorationLine: 'underline' }]} onPress={() => setOpen(o => !o)} accessibilityRole="button">{open ? $t('app.components.LongThought.less', 'Show less') : $t('app.components.LongThought.more', 'Read more')}</Text>
+  </>);
 }
