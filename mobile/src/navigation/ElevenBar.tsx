@@ -1,5 +1,7 @@
 // The tab bars of the eleven designs (theme/eleven.ts). Same tabs, same order, same presses as today's bar; each design has its own way of holding them.
 // Used by Glow and Hush: Hush passes its own colours, icons and unread badges.
+import { MarkOr } from '../components/Mark';
+import { NAV_MARK } from '../lib/vibemarks';
 import React from 'react';
 import { Platform, Pressable, ScrollView, Text, View, useWindowDimensions, type TextStyle, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +15,7 @@ import type { TabItem } from './DesignTabBar';
 
 export type BarPal = { bg: string; surface: string; ink: string; soft: string; line: string; main: string };
 const glow = (): BarPal => ({ bg: C.bg, surface: C.surface, ink: C.ink, soft: C.inkSoft, line: C.line, main: C.violet });
-const Ico = ({ it, color, size = 22, stroke = 2 }: { it: TabItem; color: string; size?: number; stroke?: number }) => <View>{it.iconEl ? it.iconEl(color, size) : <Icon name={it.icon} size={size} color={color} duo={false} stroke={stroke} />}<Badge n={it.badge} /></View>;
+const Ico = ({ it, color, size = 22, stroke = 2 }: { it: TabItem; color: string; size?: number; stroke?: number }) => <View>{it.iconEl ? it.iconEl(color, size) : <MarkOr id={NAV_MARK[it.name] ?? 'VL_NAV_MORE'} size={size} state={it.focused ? 'active' : undefined}><Icon name={it.icon} size={size} color={color} duo={false} stroke={stroke} /></MarkOr>}<Badge n={it.badge} /></View>;
 const Badge = ({ n, flat }: { n?: number; flat?: boolean }) => (n ? <View style={{ ...(flat ? {} : { position: 'absolute', top: -6, right: -10 }), minWidth: 17, height: 17, borderRadius: 9, backgroundColor: '#C62A2F', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Text maxFontSizeMultiplier={1.2} style={{ color: '#fff', fontSize: 10, fontWeight: '800' }}>{n > 99 ? '99+' : n}</Text></View> : null);
 function Tab({ it, style, children, done }: { it: TabItem; style?: ViewStyle | (ViewStyle | false)[]; children: React.ReactNode; done?: () => void }) {
   const l = it.badge ? `${it.label}, ${it.badge}` : it.label;

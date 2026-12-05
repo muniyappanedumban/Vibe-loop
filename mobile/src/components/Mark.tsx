@@ -39,3 +39,12 @@ export function Mark({ id, size = 22, color = C.ink, state }: { id: string; size
   if (m.kind === 'icon') return <Icon name={m.icon as IconName} size={size} color={color} />;
   return <Text style={{ color, fontSize: Math.max(11, size * 0.5), fontWeight: '700' }} accessibilityLabel={m.alt}>{m.alt}</Text>;
 }
+
+/** For places that must stay EXACTLY as today unless staff published art: the published art for `id` while VibeMarks is on,
+    otherwise `children` untouched (the existing Icon call with its own stroke and colour). */
+export function MarkOr({ id, size, state, children }: { id: string; size: number; state?: 'active' | 'disabled'; children: React.ReactNode }) {
+  const on = useConfig(s => (s.cfg.features as any)?.vibeMarks === true); const a = useMarkArt(on);
+  const m = on ? resolveMark(MARKS, id, a, { on, dark: isDark(), state }) : null;
+  if (m?.kind !== 'art') return <>{children}</>;
+  return <Image source={{ uri: showUrl(m.uri) ?? undefined }} style={{ width: size, height: size }} resizeMode="contain" accessibilityLabel={m.alt} accessible />;
+}

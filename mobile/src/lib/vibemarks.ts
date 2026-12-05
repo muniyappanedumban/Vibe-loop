@@ -21,3 +21,8 @@ export function resolveMark(marks: Record<string, MarkRow>, id: string, art: Rec
   if (row?.icon) return { kind: 'icon', icon: row.icon, alt, motion: row.motion };
   return { kind: 'text', alt };
 }
+
+/** The bottom tabs' marks (TabBar, DesignTabBar, ElevenBar, FloatDock). */
+export const NAV_MARK: Record<string, string> = { Home: 'VL_NAV_HOME', Today: 'VL_NAV_HOME', Explore: 'VL_NAV_EXPLORE', Create: 'VL_NAV_CREATE',
+  Motion: 'VL_NAV_FLICKS', Profile: 'VL_NAV_PROFILE', Me: 'VL_NAV_PROFILE', Spaces: 'VL_GROUP_GROUP_CHAT', Chats: 'VL_NAV_MESSAGES', Friends: 'VL_SEARCH_SEARCH_PEOPLE',
+  Vibes: 'VL_BLINK_VIEW_STORY', Towns: 'VL_SEARCH_SEARCH_COMMUNITIES', ChatMe: 'VL_NAV_PROFILE', Inbox: 'VL_NAV_MESSAGES', Rooms: 'VL_GROUP_GROUP_CHAT' };

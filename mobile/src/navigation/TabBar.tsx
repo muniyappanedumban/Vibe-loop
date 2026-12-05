@@ -1,4 +1,6 @@
 import { DesignTabBar, barFor } from './DesignTabBar';
+import { MarkOr } from '../components/Mark';
+import { NAV_MARK } from '../lib/vibemarks';
 import { partOf } from '../theme/designs';
 import { t as $t } from '../lib/config';
 import React from 'react';
@@ -35,7 +37,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
       const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
       return { key: r.key, label, focused, onPress: go, icon: (color: string, size: number) => r.name === 'Create' && !focused
         ? <LinearGradient colors={VIVID as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ width: size + 12, height: size + 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Icon name="plus" size={size - 4} color="#fff" stroke={2.4} duo={false} /></LinearGradient>
-        : <Icon name={base.icon} size={size} color={color} duo={false} stroke={focused ? 2.2 : 1.9} /> };
+        : <MarkOr id={NAV_MARK[r.name] ?? 'VL_NAV_MORE'} size={size} state={focused ? 'active' : undefined}><Icon name={base.icon} size={size} color={color} duo={false} stroke={focused ? 2.2 : 1.9} /></MarkOr> };
     })} />
   );
   return (
@@ -51,7 +53,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
           );
           return (
             <Pressable key={r.key} onPress={go} accessibilityRole="tab" accessibilityState={{ selected: focused }} aria-selected={focused} accessibilityLabel={m.label} style={[s.item, compact && s.itemC, focused && s.itemOn, focused && compact && s.itemOnC]}>
-              <Icon name={m.icon} size={21} color={focused ? C.ink : 'rgba(255,255,255,0.62)'} />
+              <MarkOr id={NAV_MARK[r.name] ?? 'VL_NAV_MORE'} size={21} state={focused ? 'active' : undefined}><Icon name={m.icon} size={21} color={focused ? C.ink : 'rgba(255,255,255,0.62)'} /></MarkOr>
               {focused ? <Text maxFontSizeMultiplier={1.3} style={[s.lbl, compact && s.lblC]} numberOfLines={1}>{m.label}</Text> : null}
             </Pressable>
           );

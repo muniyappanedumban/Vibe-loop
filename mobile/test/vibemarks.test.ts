@@ -25,3 +25,11 @@ test('moji rows draw the VibeMoji unless staff hid it, then the icon or text', (
   assert.deepEqual(resolveMark(marks, 'VL_X_A', null, { on: true }), { kind: 'moji', moji: 7, alt: 'A', motion: 'glow.like' });
   assert.equal(resolveMark(marks, 'VL_X_A', null, { on: true, hiddenMoji: [7] }).kind, 'icon');
 });
+
+import { NAV_MARK } from '../src/lib/vibemarks';
+test('every bottom-tab mark id is in the library, and the bars keep their own Icon inside MarkOr', () => {
+  for (const id of Object.values(NAV_MARK)) assert.ok(MARKS[id], id);
+  for (const f of ['src/navigation/TabBar.tsx', 'src/navigation/DesignTabBar.tsx', 'src/navigation/ElevenBar.tsx']) {
+    const src = fs.readFileSync(f, 'utf8'); assert.ok(/<MarkOr [^>]*><Icon /.test(src), f);
+  }
+});
