@@ -472,7 +472,7 @@ class PlanIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); name: str = Field(min_length=1, max_length=80)
     perks: list[str] = Field(default_factory=list, max_length=10)
     # month | year | week | once | "<N>d" (1–1095 days: 1d 7d 15d 30d 90d 180d 365d or custom) — India pricing spec §3
-    period: str = Field(default="month", pattern=r"^(month|year|week|once|[1-9]\d{0,3}d)$")
+    period: str = Field(default="month", pattern=r"^(month|quarter|year|week|once|[1-9]\d{0,3}d)$")
     prices: dict[str, int] = Field(default_factory=dict); active: bool = True; sort: int = 0
     trialDays: int = Field(default=0, ge=0, le=30)   # 0 = no free trial
     features: list[str] = Field(default_factory=list, max_length=20)   # what this plan unlocks (vlq #336); nothing by default

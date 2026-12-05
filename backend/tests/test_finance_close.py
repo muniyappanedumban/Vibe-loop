@@ -64,3 +64,20 @@ def test_prices_people_set_stay_inside_the_admin_range(client, admin, riya):
         db.commit()
     assert slot(500_000).status_code == 400 and slot(50_000).status_code == 200
     assert client.post("/store/products", headers=riya, json={"title": "Pack", "price": 200_000, "mediaUrl": "/media/x.png", "rightsDeclared": True}).status_code == 400
+
+
+def test_gstr1_sections(client, admin, riya):
+    """L1440: registered buyers one by one (b2b), their credit notes (cdnr), everyone else added up by place and rate (b2cs); test mode left out."""
+    from app.gst import TaxSnapshot as T
+    import datetime as dt
+    now = M.now_ms(); month = dt.datetime.fromtimestamp((now + IST) / 1000, dt.timezone.utc).strftime("%Y-%m")
+    with SessionLocal() as db:
+        db.add_all([T(source="subscription", ref="sale:b1", buyer_gstin="33ABCDE1234F1Z5", place_of_supply="33", gross=11800, taxable=10000, rate_bps=1800, cgst=900, sgst=900, at=now),
+                    T(source="refund", ref="cn:b1", buyer_gstin="33ABCDE1234F1Z5", place_of_supply="33", gross=-11800, taxable=-10000, rate_bps=1800, cgst=-900, sgst=-900, at=now),
+                    T(source="subscription", ref="sale:c1", place_of_supply="29", gross=11800, taxable=10000, rate_bps=1800, igst=1800, at=now),
+                    T(source="subscription", ref="sale:c2", place_of_supply="29", gross=5900, taxable=5000, rate_bps=1800, igst=900, at=now),
+                    T(source="subscription", ref="sale:t1", place_of_supply="29", gross=5900, taxable=5000, rate_bps=1800, igst=900, at=now, test_mode=True)]); db.commit()
+    assert client.get(f"/admin/gst/gstr1?month={month}", headers=riya).status_code == 403
+    g = client.get(f"/admin/gst/gstr1?month={month}", headers=admin).json()
+    assert [x["ref"] for x in g["b2b"]] == ["sale:b1"] and [x["ref"] for x in g["cdnr"]] == ["cn:b1"]
+    assert g["b2cs"] == [{"placeOfSupply": "29", "ratePct": 18.0, "taxable": 15000, "igst": 2700, "cgst": 0, "sgst": 0}]

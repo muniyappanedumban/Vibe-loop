@@ -339,6 +339,29 @@ def gst_report_csv(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$")
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="gst-{frm}-{to}.csv"'})
 
 
+@router.get("/admin/gst/gstr1")
+def gstr1(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """L1440: one month's sales in the shape of GSTR-1 (a draft for the CA to file, never filed from here). Live sales only (test mode left out).
+      b2b   one row per document to a registered buyer (GSTIN): its reference, date, place of supply, rate, taxable value and tax
+      cdnr  credit notes (refunds) to registered buyers, as b2b
+      b2cs  everyone else, added up by place of supply and rate, credit notes netted in (as GSTR-1 asks for small B2C)
+    The HSN/SAC summary needs the SAC code the CA confirms: not guessed here."""
+    import datetime as dt
+    s, e = _period(month, month); rows = [x for x in gst.report(db, s, e, False)["rows"] if not x.test_mode]
+    day = lambda x: dt.datetime.fromtimestamp((x.at + IST_MS) / 1000, dt.timezone.utc).strftime("%d-%m-%Y")      # noqa: E731
+    doc = lambda x: {"ref": x.ref, "date": day(x), "gstin": x.buyer_gstin, "placeOfSupply": x.place_of_supply, "ratePct": x.rate_bps / 100, "value": x.gross,
+                     "taxable": x.taxable, "igst": x.igst, "cgst": x.cgst, "sgst": x.sgst}
+    b2b = [doc(x) for x in rows if x.buyer_gstin and x.gross >= 0]; cdnr = [doc(x) for x in rows if x.buyer_gstin and x.gross < 0]
+    sums: dict = {}
+    for x in rows:
+        if x.buyer_gstin: continue
+        k = (x.place_of_supply, x.rate_bps); v = sums.setdefault(k, {"placeOfSupply": k[0], "ratePct": k[1] / 100, "taxable": 0, "igst": 0, "cgst": 0, "sgst": 0})
+        for f in ("taxable", "igst", "cgst", "sgst"): v[f] += getattr(x, f)
+    audit(db, a.handle, "gst.gstr1", month); db.commit()
+    return {"month": month, "gstin": gst.settings(db).get("gstin"), "b2b": b2b, "cdnr": cdnr, "b2cs": sorted(sums.values(), key=lambda v: (v["placeOfSupply"], v["ratePct"])),
+            "note": "A draft in GSTR-1's sections for your CA to check and file. Amounts in paise. Test-mode sales are left out; the HSN/SAC summary is not made here."}
+
+
 def _register():
     from . import makerchecker as MC
     MC.register("ads.credit")(_exec_credit)
