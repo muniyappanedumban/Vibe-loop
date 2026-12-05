@@ -92,7 +92,8 @@ def unsave(tid: str, u: M.User = Depends(on), db: Session = Depends(get_db)):
 
 
 # ---- Town identity (gap L1250 "Town Identity - community logo and theme"; tab vibeloop6). features.townIdentity, OFF. ----
-# A Hood's owner or admins give it a logo, a cover picture and an accent colour, kept in the same Hood meta (NS). The pictures must be
+# A Hood's owner or admins give it a logo and an accent colour, kept in the same Hood meta (NS). The cover picture is NOT here: it is
+# town_media.py's /towns/{tid}/cover (tab vibeloop5, L120), one cover only. The logo must be
 # the editor's own uploads that passed the safety scan; they are made public through the one door (media_publish.publish), as the
 # Hood shows them to everyone who can see the Hood. With the switch OFF, nothing new can be set and GET answers {} (today's look).
 from .config_resolver import BASE as _BASE
@@ -102,7 +103,6 @@ _META["townIdentity"] = ("glow", "vibeloop6", "normal", [])
 
 class IdentityIn(BaseModel):
     logo: str | None = Field(default=None, max_length=120, pattern=r"^/media/[\w.-]+$")
-    cover: str | None = Field(default=None, max_length=120, pattern=r"^/media/[\w.-]+$")
     accent: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
 
 def _identity_on(db: Session, u: M.User) -> bool:
@@ -116,7 +116,7 @@ def get_identity(tid: str, u: M.User = Depends(on), db: Session = Depends(get_db
     if not t.open and not db.get(M.TownMember, (tid, u.id)): raise HTTPException(404, "Hood not found")
     if not _identity_on(db, u): return {}
     r = db.get(M.KV, (NS, tid)); v = (r.value if r else None) or {}
-    return {k: v.get(k) for k in ("logo", "cover", "accent") if v.get(k)}
+    return {k: v.get(k) for k in ("logo", "accent") if v.get(k)}
 
 @router.put("/towns/{tid}/identity")
 def put_identity(tid: str, b: IdentityIn, u: M.User = Depends(on), db: Session = Depends(get_db)):
@@ -126,13 +126,13 @@ def put_identity(tid: str, b: IdentityIn, u: M.User = Depends(on), db: Session =
     if m.role not in ("owner", "admin"): raise HTTPException(403, "Only the Hood's owner or admins can change this")
     from .motion_cfg import clean_image
     from .media_publish import publish
-    for url in (b.logo, b.cover):
+    for url in (b.logo,):
         if url:
             mf = clean_image(db, url)
             if mf.owner_id != u.id: raise HTTPException(400, "Use a picture you uploaded yourself")
             publish(db, mf, u.id)
     r = kv_lock(db, NS, tid); v = dict(r.value or {})
-    for k in ("logo", "cover", "accent"):
+    for k in ("logo", "accent"):
         if k in b.model_fields_set: v[k] = getattr(b, k) or None     # null takes it away: today's look again
     r.value = v; audit(db, u.handle, "town.identity", tid); db.commit()
-    return {k: v.get(k) for k in ("logo", "cover", "accent") if v.get(k)}
+    return {k: v.get(k) for k in ("logo", "accent") if v.get(k)}
