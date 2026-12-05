@@ -5,6 +5,7 @@ the public site, help, geo lookups, public config and the media/HLS readers (the
 from app.main import app
 
 PUBLIC = {
+    "POST /bot/send",      # R164 group bots (groupBots OFF): a bot token instead of a sign-in (HMAC compared in constant time), only to groups that added the bot, owner must still be here, limits.botPerMinute per bot
     "GET /app/pinning",      # owner decision 5 (vl4-packages): the signed list of certificate pins, read at launch before sign-in; limited per network address (NET_LIMITS "pinning") and cached for a minute
     "POST /auth/phone/ask",      # R153 shared number: needs the sealed ticket an SMS code gave this device (expires, tries counted, otp_verify limit by ticket and IP); the same answer for any account typed
     "POST /auth/phone/known",      # R153 shared number: needs the sealed ticket an SMS code gave this device (expires, tries counted, otp_verify limit by ticket and IP); names only accounts this phone holds a key of
