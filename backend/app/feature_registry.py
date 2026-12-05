@@ -75,6 +75,8 @@ META.update({"autoEditOneTap": ("glow", "vibeloop7", "normal", ["autoEdits", "vi
 META.update({"autoLook": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTimeline"])})   # R125 look suggestions (video_ops.py) and taking one (PATCH /posts/{pid} lens), OFF
 # R90 (vibeloop8): jobs marketplace + interviews, credits wallet (points only, never bought or cashed out: R78). OFF.
 META.update({k: ("hush", "vibeloop2", "normal", []) for k in ("editHistory", "forwardLabel")})      # editHistory ON only once the app says, where one edits, that others can see the earlier text (vibeloop5)
+META["liveReactionCounts"] = ("glow", "vibeloop9", "normal", [])      # L1606, read in live_counts.after_react
+META["deviceRateLimit"] = ("core", "vibeloop9", "normal", [])      # L64, read in ratelimit.enforce_write
 META["chatSafety"] = ("hush", "vibeloop4", "normal", [])
 META["safetyNumbers"] = ("hush", "vibeloop2", "normal", ["e2ee"])   # P11
 META["tonePreview"] = ("hush", "vibeloop6", "normal", [])
