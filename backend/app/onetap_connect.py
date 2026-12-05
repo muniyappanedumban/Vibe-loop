@@ -68,12 +68,16 @@ _CLIENTS: dict = {}         # (app, base) -> one httpx.Client, reused (vibeloop5
 def public_host(host: str) -> bool:
     hit = _VERDICT.get(host)
     if hit and hit[1] > _t.time(): return hit[0]
-    ok = _public_host(host); _VERDICT[host] = (ok, _t.time() + 600); return ok
+    try: ok = _public_host(host); keep = 600
+    except _Unresolved: ok, keep = False, 30      # a resolver hiccup is remembered for 30 s only (vibeloop5 LOW)
+    _VERDICT[host] = (ok, _t.time() + keep); return ok
+
+class _Unresolved(Exception): pass
 
 def _public_host(host: str) -> bool:
     """Every address the name resolves to must be a public one (vibeloop2 LOW: a real name can point at 10.x, 127.x or 169.254.169.254)."""
     try: infos = _resolve(host, 443, type=_so.SOCK_STREAM)
-    except OSError: return False
+    except OSError: raise _Unresolved(host)
     addrs = {i[4][0] for i in infos}
     if not addrs: return False
     for a in addrs:
