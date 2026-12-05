@@ -1,4 +1,4 @@
-# Reviewed 6 Dec 2026 (tab vibeloop9, release b094adaad; reader bg vibeloop2): each line is ONE finding (commit:file:rule:line), so the same
+# Reviewed 5 Dec 2026 (tab vibeloop9, release b094adaad; reader bg vibeloop2): each line is ONE finding (commit:file:rule:line), so the same
 # text anywhere else, or a new commit, is still caught. 29 are motionKey="both.moment_*" / "glow.r132_seals_*" animation-place props (like LiveLane.tsx
 # in .gitleaks.toml); 2 are named test fixtures: the made-up provider key "test-key-1234567890" (test_connect_custom.py) and the planted phrase
 # "zq7-private-phrase-913" that test_staff_private_data.py proves staff never read. None is a real credential (checked unredacted).
