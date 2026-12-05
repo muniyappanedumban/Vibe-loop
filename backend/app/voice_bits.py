@@ -78,9 +78,15 @@ def get_intro(uid: str, u: M.User = Depends(current_user), db: Session = Depends
     return {"url": r.value["url"], "sec": r.value.get("sec")}
 
 
+def _collab_ok(db: Session, p: M.Post, uid: str) -> bool:
+    """L1258 Voice Collab: the post's accepted collaborator (routes_collab: KV collab/<post> partner, status accepted) may narrate it too."""
+    r = db.get(M.KV, ("collab", p.id)); v = (r.value or {}) if r else {}
+    return v.get("partner") == uid and v.get("status") == "accepted"
+
+
 def _my_photo_post(db: Session, u: M.User, pid: str) -> M.Post:
     p = db.get(M.Post, pid[:40])
-    if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
+    if not p or p.hidden or (p.author_id != u.id and not _collab_ok(db, p, u.id)): raise HTTPException(404, "Post not found")
     if not (p.media_url or p.media) or (p.media_kind or "image") != "image": raise HTTPException(400, "A voice note goes on a photo post")
     return p
 
@@ -94,7 +100,9 @@ def put_caption(pid: str, b: ClipIn, u: M.User = Depends(current_user), db: Sess
 @router.delete("/posts/{pid}/voice-caption")
 def drop_caption(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     r = db.get(M.KV, ("voice_caption", pid[:40]))
-    if r and (r.value or {}).get("by") == u.id: db.delete(r); _uses(db, "voice_caption", pid[:40], u.id, None); db.commit()
+    p = db.get(M.Post, pid[:40])
+    if r and ((r.value or {}).get("by") == u.id or (p is not None and p.author_id == u.id)):      # the narrator, or the post's author (their post)
+        db.delete(r); _uses(db, "voice_caption", pid[:40], (r.value or {}).get("by") or u.id, None); db.commit()
     return {"ok": True}
 
 
