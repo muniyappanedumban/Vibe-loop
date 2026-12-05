@@ -93,3 +93,19 @@ def test_join_without_email_is_a_request_moderators_decide(client, kit, admin, o
     assert client.get(f"/towns/{tid}/board/posts", headers=h[OUT]).status_code in (403, 404)                     # not a member yet
     assert client.post(f"/towns/{tid}/requests/{ids[OUT]}/approve", headers=h[OWNER]).status_code == 200
     with SessionLocal() as db: assert db.get(M.TownMember, (tid, ids[OUT])) is not None
+
+
+def test_one_address_one_account_hashed_and_erased(client, kit, admin, on):
+    from app import campus_buzz as C
+    ids, h = kit; cid = _college(client, admin)
+    assert _verify(client, h[MEM], cid, "Same@kit.ac.in").status_code == 200
+    with SessionLocal() as db:
+        r = db.get(M.KV, ("campus_email", C.email_key("same@KIT.ac.in"))); assert r.value["by"] == ids[MEM]
+        assert "same@" not in str(r.value).lower() and "same@" not in r.key                                   # never the address itself
+    r = client.post("/campus/verify/start", headers=h[MEM2], json={"college": cid, "email": " same@kit.ac.in"}); assert r.status_code == 409
+    assert r.json()["detail"] == C.USED
+    assert _verify(client, h[MEM], cid, "same@kit.ac.in").status_code == 200                                  # the same account again is fine
+    assert E.BY_OWNER["campus_email"] == "by" and "campus_email" in X.LEFT["codes, proofs and locks: giving them would weaken the account"].split()
+    with SessionLocal() as db:
+        assert E.run(db, ids[MEM]) == []; db.commit()
+        assert db.get(M.KV, ("campus_email", C.email_key("same@kit.ac.in"))) is None and db.get(M.KV, ("campus_proof", f"{ids[MEM]}:{cid}")) is None

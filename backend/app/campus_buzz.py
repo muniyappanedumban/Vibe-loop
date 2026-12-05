@@ -13,7 +13,8 @@ Without an address on a domain: POST /towns/{tid}/join on a campus Town always b
 moderators (routes_social2 /towns/{tid}/requests); a person under 18 can neither ask nor be let in.
 OFF: every endpoint 403; a campus Town's joining stays request-only (it is never opened to everyone by the switch).
 Storage is KV (no migration): campus_colleges "list" {items}, campus_town <tid> {college}, campus_code <uid> {college, domain, h, exp, tries}
-(a code: erased with the person, never exported), campus_proof <uid>:<college> {by, college, domain, at} (erased, exported). The full address is never kept."""
+(a code: erased with the person, never exported), campus_proof <uid>:<college> {by, college, domain, at} (erased: BY_OWNER by; exported), campus_email <HMAC of the normalised address> {by, college, at}:
+one address proves one account (409 for a second), erased with the person (BY_OWNER by), not exported. The full address is never kept."""
 import hashlib, hmac, re, secrets
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
@@ -25,7 +26,8 @@ from .perms import perm
 from .ratelimit import client_ip, enforce
 
 router = APIRouter(tags=["towns"])
-LIST, TOWN, CODE, PROOF = "campus_colleges", "campus_town", "campus_code", "campus_proof"
+LIST, TOWN, CODE, PROOF, EMAIL = "campus_colleges", "campus_town", "campus_code", "campus_proof", "campus_email"
+USED = "This college email is already used by another account"
 TTL_MS, TRIES, MOST = 5 * 60_000, 5, 500
 DOMAIN = re.compile(r"^(?=.{4,100}$)([a-z0-9-]+\.)+[a-z]{2,}$")
 AGE = "Campus Buzz is for people 18 and over"
@@ -118,6 +120,15 @@ def _h(uid: str, cid: str, code: str) -> str:
     return hmac.new(OTP_SECRET, f"campus:{uid}:{cid}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
+def email_key(email: str) -> str:
+    """HMAC of the normalised full address: one college address proves one account, and the address itself is never kept."""
+    from .config import OTP_SECRET
+    return hmac.new(OTP_SECRET, f"campus-email:{email.strip().lower()}".encode(), hashlib.sha256).hexdigest()
+
+def _taken(db: Session, eh: str, uid: str) -> bool:
+    r = db.get(M.KV, (EMAIL, eh)); return bool(r and isinstance(r.value, dict) and r.value.get("by") not in (None, uid))
+
+
 class StartIn(BaseModel): college: str = Field(min_length=3, max_length=24); email: str = Field(min_length=5, max_length=120)
 
 @router.post("/campus/verify/start")
@@ -131,9 +142,11 @@ def start(b: StartIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     if not re.match(r"^[^@\s]+@[^@\s]+$", email): raise HTTPException(400, "Give a college e-mail address")
     domain = email.split("@")[1]
     if domain not in c.get("domains", []): raise HTTPException(400, f"Use an address ending in @{' or @'.join(c.get('domains', []))}")
+    eh = email_key(email)
+    if _taken(db, eh, u.id): raise HTTPException(409, USED)
     enforce("otp_request", u.id, ip=client_ip(req))
     code = f"{secrets.randbelow(10**6):06d}"
-    db.merge(M.KV(ns=CODE, key=u.id, value={"college": c["id"], "domain": domain, "h": _h(u.id, c["id"], code), "exp": M.now_ms() + TTL_MS, "tries": 0}))
+    db.merge(M.KV(ns=CODE, key=u.id, value={"college": c["id"], "domain": domain, "h": _h(u.id, c["id"], code), "eh": eh, "exp": M.now_ms() + TTL_MS, "tries": 0}))
     audit(db, u.handle, "campus.verify_start", f"{c['id']} {domain}"); name = u.name; db.commit()
     from .auth_otp import deliver
     deliver(db, "email", email, name, code, kind="campus")
@@ -157,6 +170,11 @@ def confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user), db: S
         raise HTTPException(400, "This code expired. Ask for a new one")
     if not hmac.compare_digest(st["h"], _h(u.id, st["college"], b.code)):
         row.value = {**st, "tries": st.get("tries", 0) + 1}; db.commit(); raise HTTPException(400, "Wrong code")
+    if st.get("eh"):
+        from .kvutil import kv_lock
+        e = kv_lock(db, EMAIL, st["eh"], {"by": u.id, "at": M.now_ms()})        # inserted then locked: two accounts at once can't both take it
+        if isinstance(e.value, dict) and e.value.get("by") != u.id: db.rollback(); raise HTTPException(409, USED)
+        e.value = {"by": u.id, "college": st["college"], "at": M.now_ms()}
     db.delete(row)
     c = next((x for x in colleges(db) if x.get("id") == st["college"]), None)
     if not c: raise HTTPException(404, "College not found")

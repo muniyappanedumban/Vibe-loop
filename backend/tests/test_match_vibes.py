@@ -46,7 +46,11 @@ def test_room_side_react_chat(client, kit, admin, on):
     r = client.get(f"/matches/{mid}/room", headers=h[MEM2]).json()
     assert r["sides"]["home"] == 1 and r["reactions"]["🔥"] == 2 and r["messages"][0]["side"] == "home" and "No betting" in r["match"]["noBetting"]
     out, _ = X.export(SessionLocal(), ids[MEM]); assert out.get("matchmsg") and out.get("matchside")
-    assert E.BY_OWNER["matchmsg"] == "by" and E.BY_OWNER["matchreacted"] == "by" and "matchban" in E.BY_PERSON
+    assert E.BY_OWNER["matchmsg"] == "by" and {"matchban", "matchside", "matchreacted"} <= set(E.BY_PERSON)
+    with SessionLocal() as db:
+        assert E.run(db, ids[MEM]) == []; db.commit()
+        left = [(r.ns, r.key) for r in db.query(M.KV).filter(M.KV.ns.in_(("matchmsg", "matchside", "matchreacted"))) if ids[MEM] in r.key or (isinstance(r.value, dict) and r.value.get("by") == ids[MEM])]
+        assert left == []
 
 
 def test_refusals(client, kit, admin, on):
@@ -80,3 +84,30 @@ def test_blocked_people_hidden(client, kit, admin, on):
     block(ids[MEM], ids[OUT])
     assert "from out" not in [m["text"] for m in client.get(f"/matches/{mid}/room", headers=h[MEM]).json()["messages"]]
     assert "from out" in [m["text"] for m in client.get(f"/matches/{mid}/room", headers=h[MEM2]).json()["messages"]]
+
+
+POSITIVE = ["b e t t i n g", "b3tting", "s@tta", "dream 1 1", "odds?", "Dream11 team", "BET365 link", "I bet 100", "bookie no.", "SATTAAA", "dream eleven",
+            "fantasy points", "b.e.t.t.i.n.g", "$atta", "at stake"]       # "at stake" is refused on purpose (documented in match_vibes.ROOTS)
+NEGATIVE = ["better luck", "alphabet", "between overs", "stakeholder", "abet", "oddly good", "what a shot", "Whistle podu!", "it is a test", "dream team", "bettering"]
+
+def test_betting_normaliser():
+    from app.match_vibes import betting
+    assert [t for t in POSITIVE if not betting(t)] == []
+    assert [t for t in NEGATIVE if betting(t)] == []
+
+
+def test_room_bounded_trimmed_and_swept(client, kit, admin, on):
+    from app import match_vibes as V
+    ids, h = kit; mid = _add(client, admin, 0, home="Hyderabad"); now = M.now_ms()
+    with SessionLocal() as db:
+        for i in range(V.SHOWN + 5): db.add(M.KV(ns="matchmsg", key=f"{mid}:m{i:04d}", value={"by": ids[MEM], "text": str(i), "at": now - 100_000 + i}))
+        db.commit()
+    msgs = client.get(f"/matches/{mid}/room", headers=h[MEM2]).json()["messages"]
+    assert len(msgs) == V.SHOWN and msgs[0]["text"] == "5" and msgs[-1]["text"] == str(V.SHOWN + 4)      # the newest 200, oldest first
+    with SessionLocal() as db:
+        V._trim(db, mid, keep=10); db.commit()
+        assert sorted(r.value["text"] for r in db.query(M.KV).filter(M.KV.ns == "matchmsg", M.KV.key.startswith(f"{mid}:"))) == sorted(str(i) for i in range(V.SHOWN - 5, V.SHOWN + 5))
+        r = db.get(M.KV, ("match", mid)); r.value = {**r.value, "startAt": now - V.OPEN_AFTER - V.CLOSED_KEEP - HOUR}; db.commit()
+    client.get("/matches", headers=h[MEM])
+    with SessionLocal() as db:
+        assert db.query(M.KV).filter(M.KV.ns == "matchmsg", M.KV.key.startswith(f"{mid}:")).count() == 0 and db.get(M.KV, ("match", mid)).value["swept"]

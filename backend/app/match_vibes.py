@@ -13,7 +13,9 @@ People:
   POST /matches/{mid}/react {emoji}              one of REACTIONS, counted for the room; one per person per emoji per minute (429; KV matchreacted <mid>:<uid>:<n> {by, at})
   POST /matches/{mid}/messages {text}            1-300 characters, rate-limited (write_limit message), safety_words.look as Town text; refused when banned
 Storage is KV (no migration): match <mid> {sport, home, away, startAt, venue}, matchreact <mid> {counts}, matchban <mid>:<uid> {by staff, at},
-matchside <mid>:<uid> {by, side, at} and matchmsg <mid>:<msgid> {by, text, side, at}: erased with the person and given in their download."""
+matchside <mid>:<uid> {by, side, at} and matchmsg <mid>:<msgid> {by, text, side, at}: erased with the person (erase_extra: matchmsg BY_OWNER by,
+matchside and matchreacted BY_PERSON) and given in their download (matchreacted is not). A room keeps its newest 500 messages, shows 200, and its
+messages go a day after it closes (swept when the match list is read). Betting words are found by betting(): look-alikes mapped, whole words only."""
 import re, secrets
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -31,7 +33,32 @@ OPEN_BEFORE, OPEN_AFTER, SOON, SHOWN = 60 * 60_000, 6 * 3600_000, 7 * 86_400_000
 REACTIONS = ("🔥", "👏", "😮", "😢", "🎉", "💪")
 SPORTS = ("cricket", "football", "kabaddi", "hockey", "badminton", "tennis", "chess", "other")
 NO_BETTING = "No betting. No odds, no money predictions, no fantasy points: just fans talking."
-BETTING = re.compile(r"\b(betting|satta|sattebaaz|bookie|fantasy\s*points|bet365|dream\s*11)\b", re.I)
+LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"})
+CLOSED_KEEP, MOST = 86_400_000, 500     # a closed room's messages go a day after it closes; a room keeps its newest 500
+
+
+def _squash(w: str) -> str: return re.sub(r"(.)\1+", r"\1", w)
+
+def _words(text: str) -> list[str]:
+    """Lower case, look-alikes mapped (0→o 1→i 3→e 4→a 5→s 7→t @→a $→s), everything but letters and spaces dropped; then repeats collapsed per word."""
+    return [_squash(w) for w in re.sub(r"[^a-z\s]", "", text.lower().translate(LEET)).split()]
+
+# Whole words only: "bet" refuses "I bet", never "alphabet", "better", "between", "abet"; "stakeholder", "oddly" pass.
+# Accepted on purpose (refused though harmless): "at stake", "against all odds", "fantasy" in any sense: the room is for fans, not stakes.
+ROOTS = {_squash(w) for w in ("bet", "bets", "betting", "bettor", "odds", "satta", "sattebaaz", "bookie", "bookies", "stake", "stakes", "fantasy",
+                              "dreamii", "dreameleven", "betes")}      # dream11 → dreamii, bet365 → bet3(6)5 → betes
+
+def betting(text: str) -> bool:
+    """Pure. Each word, each two neighbours joined, and every run of one- and two-letter words joined (alone and onto the word before): "b e t t i n g", "dream 1 1", "dream 11"."""
+    ws = _words(text); cands = set(ws) | {_squash(a + b) for a, b in zip(ws, ws[1:])}; i = 0      # and two words joined: "dream eleven"
+    while i < len(ws):
+        if len(ws[i]) > 2: i += 1; continue
+        j = i
+        while j < len(ws) and len(ws[j]) <= 2: j += 1
+        run = "".join(ws[i:j]); cands.add(_squash(run))
+        if i: cands.add(_squash(ws[i - 1] + run))
+        i = j
+    return bool(cands & ROOTS)
 AGE = "Match Vibes rooms are for people 18 and over"
 
 
@@ -61,6 +88,22 @@ def _writer(db: Session, u: M.User, mid: str) -> dict:
     if db.get(M.KV, (BAN, f"{m['id']}:{u.id}")): raise HTTPException(403, "You can't write in this room")
     return m
 
+def _trim(db: Session, mid: str, keep: int = MOST) -> None:
+    """A room keeps its newest `keep` messages: older ones go on write."""
+    from .kvutil import kv_ms
+    old = list(db.scalars(select(M.KV.key).where(M.KV.ns == MSG, M.KV.key.startswith(f"{mid}:", autoescape=True)).order_by(kv_ms("at").desc()).offset(keep)))
+    if old: db.query(M.KV).filter(M.KV.ns == MSG, M.KV.key.in_(old)).delete(synchronize_session=False)
+
+def stale(m: dict, now: int) -> bool: return now > window(m)[1] + CLOSED_KEEP and not m.get("swept")
+
+def _sweep(db: Session, rows: list[dict], now: int) -> None:
+    """Messages of a room closed more than a day ago go (lazily, when the list is read); the match is marked so this runs once."""
+    for m in rows:
+        if not stale(m, now): continue
+        db.query(M.KV).filter(M.KV.ns == MSG, M.KV.key.startswith(f"{m['id']}:", autoescape=True)).delete(synchronize_session=False)
+        if (r := db.get(M.KV, (MATCH, m["id"]))) and isinstance(r.value, dict): r.value = {**r.value, "swept": True}
+    db.commit()
+
 def _json(m: dict) -> dict:
     a, b = window(m)
     return {**{k: m.get(k) for k in ("id", "sport", "home", "away", "startAt", "venue")}, "opensAt": a, "closesAt": b, "state": state(m), "noBetting": NO_BETTING}
@@ -74,6 +117,7 @@ class MatchesIn(BaseModel): items: list[MatchIn] = Field(max_length=300)
 
 @router.get("/admin/match-vibes")
 def admin_list(_: M.User = Depends(perm("content.read")), db: Session = Depends(get_db)):
+    _sweep(db, [{"id": r.key, **r.value} for r in db.scalars(select(M.KV).where(M.KV.ns == MATCH)).all() if isinstance(r.value, dict)], M.now_ms())
     rows = db.scalars(select(M.KV).where(M.KV.ns == MATCH)).all()
     return {"items": sorted([_json({"id": r.key, **r.value}) for r in rows if isinstance(r.value, dict)], key=lambda m: m["startAt"])}
 
@@ -114,6 +158,7 @@ def admin_remove(mid: str, msg: str, staff: M.User = Depends(perm("content.write
 def matches(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); now = M.now_ms()
     rows = [{"id": r.key, **r.value} for r in db.scalars(select(M.KV).where(M.KV.ns == MATCH)).all() if isinstance(r.value, dict)]
+    _sweep(db, rows, now)
     out = [_json(m) for m in rows if state(m, now) == "open" or (state(m, now) == "soon" and window(m)[0] - now <= SOON)]
     return {"items": sorted(out, key=lambda m: m["startAt"])[:50], "noBetting": NO_BETTING}
 
@@ -121,8 +166,11 @@ def matches(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.get("/matches/{mid}/room")
 def room(mid: str, after: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); m = _open(db, mid)
-    rows = [r for r in db.scalars(select(M.KV).where(M.KV.ns == MSG, M.KV.key.startswith(f"{m['id']}:", autoescape=True))).all() if isinstance(r.value, dict) and (r.value.get("at") or 0) > after]
-    rows = sorted(rows, key=lambda r: r.value.get("at") or 0)[-SHOWN:]
+    from .kvutil import kv_ms
+    q = select(M.KV).where(M.KV.ns == MSG, M.KV.key.startswith(f"{m['id']}:", autoescape=True))
+    if after: q = q.where(kv_ms("at") > after)
+    rows = [r for r in db.scalars(q.order_by(kv_ms("at").desc()).limit(SHOWN)).all() if isinstance(r.value, dict)]
+    rows.reverse()
     from .v2common import blocked_with
     from .leaving import gone_for
     ids = {r.value.get("by") for r in rows} - {None}
@@ -154,12 +202,13 @@ class ReactIn(BaseModel): emoji: str = Field(max_length=8)
 def react(mid: str, b: ReactIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     m = _writer(db, u, mid)
     if b.emoji not in REACTIONS: raise HTTPException(400, "Pick one of the room's reactions")
-    k = f"{m['id']}:{u.id}:{REACTIONS.index(b.emoji)}"; now = M.now_ms(); last = db.get(M.KV, (REACTED, k), with_for_update=True)
-    if last and isinstance(last.value, dict) and now - int(last.value.get("at") or 0) < 60_000: raise HTTPException(429, "One of each reaction a minute")
-    db.merge(M.KV(ns=REACTED, key=k, value={"by": u.id, "at": now}))
-    r = db.get(M.KV, (REACT, m["id"]), with_for_update=True); counts = dict(((r.value or {}).get("counts") or {}) if r else {})
+    k = f"{m['id']}:{u.id}:{REACTIONS.index(b.emoji)}"; now = M.now_ms(); from .kvutil import kv_lock
+    last = kv_lock(db, REACTED, k, {"by": u.id, "at": 0})      # inserted then locked: two first reactions at once can't both pass
+    if isinstance(last.value, dict) and now - int(last.value.get("at") or 0) < 60_000: db.rollback(); raise HTTPException(429, "One of each reaction a minute")
+    last.value = {"by": u.id, "at": now}
+    r = kv_lock(db, REACT, m["id"], {"counts": {}}); counts = dict((r.value or {}).get("counts") or {})
     counts[b.emoji] = int(counts.get(b.emoji, 0)) + 1
-    db.merge(M.KV(ns=REACT, key=m["id"], value={"counts": counts})); db.commit()
+    r.value = {"counts": counts}; db.commit()
     return {"emoji": b.emoji, "count": counts[b.emoji]}
 
 
@@ -169,10 +218,10 @@ class MsgIn(BaseModel): text: str = Field(min_length=1, max_length=300)
 def say(mid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     m = _writer(db, u, mid); text = b.text.strip()
     if not text: raise HTTPException(400, "Write something first")
-    if BETTING.search(text): raise HTTPException(400, "No betting talk in Match Vibes")
+    if betting(text): raise HTTPException(400, "No betting talk in Match Vibes")
     side = db.get(M.KV, (SIDE, f"{m['id']}:{u.id}")); now = M.now_ms(); msg = "m" + secrets.token_hex(6)
     db.add(M.KV(ns=MSG, key=f"{m['id']}:{msg}", value={"by": u.id, "text": text, "side": (side.value or {}).get("side") if side else None, "at": now}))
     from . import safety_words
     safety_words.look(db, u, "hush", text, f"match:{m['id']}:{msg}")      # as a public Hood's text (town_board)
-    db.commit()
+    db.flush(); _trim(db, m["id"]); db.commit()
     return {"id": msg, "text": text, "at": now, "mine": True}
