@@ -3275,5 +3275,11 @@
   "category": "future",
   "place": "OneTap",
   "status": "development"
+ },
+ "officialMeetings": {
+  "name": "Official meetings",
+  "purpose": "Checked meetings with staff",
+  "category": "core",
+  "place": "Safety and account"
  }
 }

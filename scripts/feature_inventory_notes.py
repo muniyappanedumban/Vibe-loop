@@ -201,6 +201,7 @@ certPinning|Certificate pinning|The app checks it talks to the real VibeLoop ser
 shareReceive|Share into VibeLoop|Share photos, videos, links and text from other apps
 view360Sphere|360 sphere|Turn 360 photos as a real sphere on phones
 dropAlerts|Drop alerts|Be told when a brand you chose launches a new drop
+officialMeetings|Official meetings|Checked meetings with staff
 pageFollow|Follow a page|Be told when a help or rules page you follow changes
 quizTimer|Quiz timer|A countdown bar for each Team Quiz question
 wanderVisited|Visited stops|Tick the Wander List stops you've been to, kept on the phone
