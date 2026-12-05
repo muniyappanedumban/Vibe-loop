@@ -156,6 +156,8 @@ for _k in GLOW7:
 # the released app, now an admin switch each (app: sectionSwitches.SECTION_SWITCH; entry rows: lib/useSection).
 GLOW7_SCREENS = {"scheduledPosts": "Scheduled", "profileBadges": "Badges", "vibeMoji": "Emoji", "brainMap": "Memory", "loveTrail": "LoveTrail", "saveStack": "SaveStack", "moodDrop": "MoodDrop"}
 for _k in GLOW7_SCREENS: BASE["features"].setdefault(_k, True); META.setdefault(_k, ("glow", "vibeloop7", "normal", []))
+# Moved to Glow from vibeloop2's audit answer (vibeloop1, 5 Dec): registry row only, BASE untouched (some load ON later, as released).
+for _k in ("blinkRichReplies", "storyViewers", "gifLibrary", "glowFadeChat"): META.setdefault(_k, ("glow", "vibeloop7", "normal", []))
 GLOW7_LOOKS = {"darkroom", "magicFilters", "moodRing", "smartFilters", "sfAnimatedText", "sfCustomTemplates", "sfFestival", "sfMood", "sfWeather", "stickerStudio"}
 USER_OFF |= GLOW7_LOOKS      # looks: each person may switch them off for themselves (feature_center user toggle), unless the admin's rule says userOff false
 
