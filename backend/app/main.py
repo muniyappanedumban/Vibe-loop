@@ -1449,3 +1449,4 @@ from . import vibesync; app.include_router(vibesync.router)  # R167-03 VibeSync:
 from . import vibe_market; app.include_router(vibe_market.router)  # R167-18 VibeMarket (features.vibeMarket OFF, own off; vibeloop3)
 from . import vibe_pulse; app.include_router(vibe_pulse.router)  # R167-12 VibePulse: one personal activity dashboard, own eyes only (features.vibePulse OFF)
 from . import one_tap_room; app.include_router(one_tap_room.router)  # gap L1287 One Tap Room: an invite-only group plus its QR link in one tap (features.oneTapRoom OFF; vibeloop2)
+from . import circle_bridge; app.include_router(circle_bridge.router)  # gap L1066 Circle Bridge: invite chosen chat friends into a Hood (features.circleBridge OFF; vibeloop2)
