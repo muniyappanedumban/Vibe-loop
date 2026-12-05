@@ -52,7 +52,8 @@ def test_updates_need_switch_consent_adult_no_block(client, admin, riya):
     _post(client, riya, "Minors never hear this")
     assert _notices(a, "biz_update") == 0
     _set(a, teen=False)
-    with SessionLocal() as db: db.add(M.Edge(user_id=a, kind="block", target=_uid(client, riya))); db.commit()
+    with SessionLocal() as db:
+        db.add(M.Edge(user_id=a, kind="block", target=_uid(client, riya))); db.query(M.KV).filter(M.KV.ns == "biz_update").delete(); db.commit()   # the 5-a-day limit
     _post(client, riya, "Blocked people never hear")
     assert _notices(a, "biz_update") == 0
 
@@ -61,7 +62,7 @@ def test_types_list_and_minor_refused(client, admin, monkeypatch):
     u1 = login(client, "u1@demo.vibeloop.app")
     kinds = lambda: {k["kind"]: k["on"] for c in client.get("/me/notification-types", headers=u1).json()["categories"].values() for k in c}
     assert "biz_update" not in kinds()                                            # switch off: not listed
-    monkeypatch.setitem(BASE["features"], "bizNotifyUpdates", True)
+    set_features(client, admin, bizNotifyUpdates=True)
     assert kinds()["biz_update"] is False                                         # listed, starts off (consent)
     assert client.put("/me/notification-types", headers=u1, json={"types": {"biz_update": True}}).status_code == 200
     assert kinds()["biz_update"] is True
