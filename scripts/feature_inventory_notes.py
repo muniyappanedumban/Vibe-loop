@@ -596,6 +596,56 @@ callSwipeAnswer|Slide to answer|Slide to answer a call instead of the Answer but
 expenseSettled|Settled mark|Anyone in the chat can mark a shared payee card settled, or take it back; everyone sees who and when; no money moves
 worldWindow|World Window|Discover shows what people in another state the person picks are watching (public Drops, counted without names)
 placeBlinks|Blinks from a place|Tap a Blink's place to see the live Blinks for everyone tagged with it; never under-18s, never coordinates
+adEnquiries|Ads that ask for messages|A business can run an ad whose goal is messages or a form from interested people
+adArea|Where an ad runs|A business picks the area its ad runs in; a person's rough place (about 1 km) is used only if they already allowed location elsewhere, and never in Hush
+businessPage|Business page|A business gets its own page with an editor and a card customers see; without GST, Udyam, CIN or FSSAI it says "not verified"
+businessPlans|Business plans|Staff can mark ordinary plans as business plans, giving more people in the workspace and more updates a day
+phoneAccounts|Several accounts on one number|Up to 5 accounts can share one mobile number, and sign-in asks which account to open
+gameHistory|My match history|Each player sees their own past chat game matches; nobody else sees it and it doesn't name the other players
+gameSkill|Fair matches|Find a player pairs people who play about as well as each other
+exploreCaptions|Captions on Explore|A caption under each Explore tile; long ones fade out with "more"
+exploreCollabAvatars|Both faces on collabs|Explore tiles for a collab Drop show both people's pictures
+explorePeek|Peek in Explore|Long-press an Explore tile for a bigger look without leaving the grid
+exploreAltText|Picture description in Peek|The Peek shows the picture's description
+exploreReactions|Reactions in Peek|React to a Drop from the Peek
+exploreSaveToCollection|Save from Peek|Save a Drop to a Save Stack from the Peek
+exploreTranslate|Translate in Peek|Translate a Drop's words from the Peek (also needs translation)
+exploreOwnStats|Own reach in Peek|On your own Drop, the Peek shows its reach since it was published
+exploreSuggestions|People to follow in Explore|Suggested people to follow; "Not now" hides one on this phone and Shuffle reorders them
+flicksSeekTap|Double-tap to skip|Double-tap the left or right side of a Flick to go back or forward 5 seconds
+flicksSpeedChip|Flick speed|Play a Flick at 0.5x, 1x, 1.5x or 2x, for this viewer only
+flicksBuffering|Loading ring|A soft ring while a Flick waits for data
+flicksWatchAgain|Watch again|A Flick stops at its end with "Watch again" instead of looping
+flicksSwipeHint|Swipe hint|The first time someone opens Flicks, "Swipe up for more" shows until they swipe once
+flicksSoundPage|Sound page from Flicks|Tap a Flick's sound to see the sound and the other Drops that use it
+productWishlist|Product heart|A heart on a product, kept only on this phone; nobody else sees it
+productZoom|Product zoom|Tap a product picture to see it full screen with pinch zoom
+audioWaveform|Recording waveform|The mic level while recording is drawn as a waveform that stays with the take
+searchRecentRemove|Remove one recent search|Remove a single recent search instead of only Clear all
+noticeDayHeaders|Notice day headers|Today, This week and Earlier above the notices
+profileCoverParallax|Moving cover|The profile cover moves at half speed as the page scrolls
+highlightsViewer|Watch highlights|Tap a highlight cover to watch its Blinks full screen, one after another
+blinkArchiveMonths|Months in Blink archive|Month headers in the Blink archive instead of one flat grid
+blogReadProgress|Reading line|A thin line at the top of a blog or news page shows how far you have read
+earnDonut|Earnings ring|The "By stream" earnings shown as a ring, each stream's share of the total
+earnPayoutCountdown|Next payout countdown|Shows when the next pending earnings become available and how much
+insightsReachBars|Reach bars|Each top post's reach (or views) shown as a bar in Insights
+growthStreak|Posting streak|Shows how many days in a row you have posted a Drop
+lensTapFocus|Tap to focus|Tap the camera picture to focus there; a square shows where
+lensGrid|Camera grid|Thirds lines on the camera to line up a shot
+liveSignalBars|Live signal bars|The host sees their connection strength when it is weak
+liveNewFollowers|New followers in live|The host sees how many people followed them since the live began; a count only, no names
+flopLessonFlip|Flip to the lesson|A Flop card shows the experiment; a tap turns it to the lesson and back
+editorTimelinePinch|Pinch the timeline|Two fingers on the editor timeline zoom it in and out
+editorClipDrag|Drag clips|Drag a clip along its track; it snaps to the start, the playhead and other clips' edges
+photoTags|Photo tags|Tag people on a photo; the tagged person must approve before anyone else sees it and can remove it any time
+reposts|Reposts|Repost a Drop only when its author allows it, always pointing to the original
+duckCurve|Music under voice|Choose how far the music goes down under your voice when a video is rendered (needs videoTimeline)
+productVariants|Product colours|A seller adds colour versions of a product, shown as swatches with their own picture
+moodGlow|Moods in Glow|A person's Mood can show in Glow too, if they also turn it on; never for private, restricted or under-18 accounts
+blinkLimits|Blink open limits|A Blink's photo or video can be opened only 1, 3 or 5 times and shown for 1 to 10 seconds; it does not stop screenshots
+finishMyLine|Finish My Line|A chat game where up to 12 people each add a part to finish a sentence (also needs chatGames)
+cutroomLooks|Join clips looks|Transitions between clips (fade, black, slide, wipe) and a square or wide video shape in Join clips
 """
 
 # Category D: why people can't have it yet (first match wins: key, then place)
