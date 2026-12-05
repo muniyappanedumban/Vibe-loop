@@ -10,16 +10,14 @@ import { call, online } from '../lib/api';
 import { S } from '../theme/tokens';
 import { Segmented } from './UI';
 
-export type Face = 'account' | 'public';
-export const OWNER_TABS = ['saved', 'liked'] as const;
-/** Which extra tabs show: only on my own profile, only on the account face, only with the switch on. */
-export const extraTabs = (on: boolean, face: Face, own: boolean) => (on && own && face === 'account' ? [...OWNER_TABS] : []);
+import { extraTabs, type Face } from '../lib/glowTabs';
+export type { Face };
 
-export function useGlowTabs(tab: string, setTab: (t: any) => void) {
+export function useGlowTabs(tab: string, setTab: (t: any) => void, own: boolean) {
   const on = useSwitch('glowProfileTabs'); const [face, setFace] = useState<Face>('account');
   const [lists, setLists] = useState<Record<string, { items: any[] | null; err?: string }>>({});
-  const extra = extraTabs(on, face, true);
-  useEffect(() => { if (!on && (tab === 'saved' || tab === 'liked')) setTab('all'); }, [on, tab]);
+  const extra = extraTabs(on, face, own);
+  useEffect(() => { if ((!on || !own) && (tab === 'saved' || tab === 'liked')) setTab('all'); }, [on, tab]);
   useEffect(() => { if (face === 'public' && (tab === 'saved' || tab === 'liked')) setTab('all'); }, [face, tab]);
   useEffect(() => {
     if (!on || !(extra as string[]).includes(tab) || !online()) return;

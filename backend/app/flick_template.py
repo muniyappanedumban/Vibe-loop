@@ -1,6 +1,6 @@
 """R171 (tab vibeloop7) Flicks "Use as template" (features.flicksTemplate, OFF).
-  GET /posts/{pid}/template   the recipe of a video Drop someone may see: its sound (from the Sound Library), the author's
-                              speed and lens. Nothing else of the video is handed over. Same rules as Pairclips (routes_duet):
+  GET /posts/{pid}/template   a Studio preset {sound?: {id}, speed?, look?: {lensId?}} of a video Drop someone may see; fields
+                              that are unknown or empty are left out. Nothing else of the video is handed over. Same rules as Pairclips (routes_duet):
                               the author must allow remixes of it, and nothing comes from an author under 18."""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -14,6 +14,7 @@ BASE["features"].setdefault("flicksTemplate", False); META["flicksTemplate"] = (
 BASE["features"].setdefault("flicksMoreSheet", False); META["flicksMoreSheet"] = ("glow", "vibeloop7", "normal", [])     # app only
 BASE["features"].setdefault("glowProfileTabs", False); META["glowProfileTabs"] = ("glow", "vibeloop7", "normal", [])     # app only
 router = APIRouter(tags=["flicks"])
+SPEEDS = (0.5, 0.75, 1, 1.25, 1.5, 2)   # preset shape agreed with bg vibeloop7: {sound?: {id}, speed?, look?: {lensId?, filterId?, params?}}, never null
 
 
 @router.get("/posts/{pid}/template")
@@ -23,12 +24,13 @@ def template(pid: str, u: M.User = Depends(current_user), db: Session = Depends(
     from .routes_duet import _original, author_allows
     p, author = _original(db, pid[:40], u)
     if author.id != u.id and not author_allows(db, author, p): raise HTTPException(403, f"{author.name} doesn't allow remixes of this video")
-    sound = None
+    out: dict = {}
     if p.sound:
         from .models_sounds import Sound
         s = db.get(Sound, p.sound)
-        if s and s.status == "active":
-            sound = {"id": s.id, "title": s.title, "artist": s.artist, "url": s.url, "durationSec": s.duration_sec}
+        if s and s.status == "active": out["sound"] = {"id": s.id}
     e = p.edit if isinstance(p.edit, dict) else {}
-    sp = e.get("speed"); speed = sp if isinstance(sp, (int, float)) and 0.25 <= sp <= 4 else 1
-    return {"of": p.id, "sound": sound, "speed": speed, "lens": p.lens or "none"}
+    if (sp := e.get("speed")) in SPEEDS and not isinstance(sp, bool): out["speed"] = sp
+    from .v2common import LENS_KEYS
+    if p.lens and p.lens in LENS_KEYS: out["look"] = {"lensId": p.lens}   # no GET /filters on this base: filterId is left out; no numeric params are kept
+    return out

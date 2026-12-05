@@ -9,7 +9,6 @@ import { Mo } from '../lib/motionKit';
 import { MoModal } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { sendReport, type ReportState } from '../lib/report';
-import { useSoundPick } from '../store/useSoundPick';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from './Icon';
 import { sheetRows } from '../lib/flickSheet';
@@ -38,7 +37,7 @@ export function FlickMore({ post: p, navigation, onHidden }: P) {
       .then(() => setMsg($t("app.components.FlickMore.more_like_this", "You will see more like this."))).catch(fail),
     not: () => call('POST', `/posts/${p.id}/not-interested`, { reason: 'post' }).then(() => { close(); onHidden(p.id); }).catch(fail),
     remix: () => { close(); navigation.navigate('Duet', { id: p.id }); },
-    template: () => call<any>('GET', `/posts/${p.id}/template`).then(r => { if (r.sound) useSoundPick.getState().set(r.sound); close(); navigation.navigate('NewPost', { mode: 'post', camera: true }); }).catch(fail),
+    template: () => call<any>('GET', `/posts/${p.id}/template`).then(r => { close(); navigation.navigate('NewPost', { mode: 'post', camera: true, preset: r }); }).catch(fail),
     speed: () => setView('speed'),
     report: () => setView('report'),
   };

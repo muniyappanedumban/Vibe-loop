@@ -22,7 +22,13 @@ def test_template_rules(client, admin, riya, tmp_path):
     assert client.get(url, headers=u1).status_code == 404
     set_features(client, admin, flicksTemplate=True, duets=True)
     r = client.get(url, headers=u1).json()
-    assert r["of"] == orig["id"] and r["speed"] == 1 and set(r) == {"of", "sound", "speed", "lens"}
+    assert set(r) <= {"sound", "speed", "look"} and None not in r.values() and r.get("speed", 1) in (0.5, 0.75, 1, 1.25, 1.5, 2)
+    with SessionLocal() as db:
+        p = db.get(M.Post, orig["id"]); p.lens = "noir"; p.edit = {**(p.edit or {}), "speed": 1.5}; db.commit()
+    assert client.get(url, headers=u1).json() == {"speed": 1.5, "look": {"lensId": "noir"}}
+    with SessionLocal() as db:
+        p = db.get(M.Post, orig["id"]); p.lens = "made-up"; p.edit = {**(p.edit or {}), "speed": 3}; db.commit()
+    assert client.get(url, headers=u1).json() == {}                          # unknown lens and speed are left out, never null
     client.put(f"/posts/{orig['id']}/duet-settings", headers=riya, json={"allow": False})
     assert client.get(url, headers=u1).status_code == 403
     assert client.get(url, headers=riya).status_code == 200                 # the author may always reuse their own
