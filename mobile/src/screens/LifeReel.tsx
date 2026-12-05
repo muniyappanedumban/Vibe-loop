@@ -9,7 +9,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { C, S, T, VIVID } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, Toggle, Segmented, Avatar, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
-import { CountUp, FadeInUp, useReduceMotion, SkeletonCard } from '../lib/motion';
+import { CountUp, FadeInUp, useStillFor, SkeletonCard } from '../lib/motion';
 import { Ev } from '../lib/motionEvent';
 import { call, online, useSession } from '../lib/api';
 import { mayGoPlain } from '../chat/sealGate';
@@ -27,7 +27,7 @@ const monthName = (m: string) => { const [y, mo] = m.split('-').map(Number); ret
 const fmt = (n: number) => Math.round(n).toLocaleString('en-IN');
 
 function Bars({ data }: { data: { month: string; drops: number }[] }) {
-  const rm = useReduceMotion(); const v = useRef(new Animated.Value(rm ? 1 : 0)).current; const max = Math.max(1, ...data.map(d => d.drops));
+  const rm = useStillFor('glow.life_reel_bars'); const v = useRef(new Animated.Value(rm ? 1 : 0)).current; const max = Math.max(1, ...data.map(d => d.drops));
   useEffect(() => { if (rm) return; v.setValue(0); Animated.timing(v, { toValue: 1, duration: DUR.long, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [data.length]);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 6, height: 150, marginTop: 16 }} accessibilityLabel={`Drops by month: ${data.map(d => `${monthName(d.month)} ${d.drops}`).join(', ')}`}>

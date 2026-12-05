@@ -27,6 +27,12 @@ export function useReduceMotion(): boolean {
   const phone = usePhoneStill(); const picks = useMyPicks(); const side = useSession(s => here(s.module));
   return useConfig(s => allStill(s.cfg, side, picks, phone));
 }
+/** R165: an animation that played before the per-place switches existed. Still when useReduceMotion says so, and ALSO when the admin
+    turned its own place off (cfg.motion.places[key] === false). With no admin entry this is exactly useReduceMotion(): today's behaviour. */
+export function useStillFor(key: string): boolean {
+  const rm = useReduceMotion(); const off = useConfig(s => adminStill(s.cfg, key));
+  return rm || off;
+}
 /** The phone's Reduce Motion, plain mode or the theme's switch alone: useMotion adds the rest per place, by the place's own side. */
 function usePhoneStill() {
   const [v, setV] = useState(reduce);
@@ -141,6 +147,7 @@ const ROWS: Record<string, Row> = Object.fromEntries((CATALOGUE as Row[]).map(r 
 export function motionAllowed(cfg: any, key: string, reduced: boolean, picks?: MotionPicks): boolean { return placeAllowed(ROWS[key], cfg, key, reduced, picks); }
 import { useConfig } from './config';
 import { myPicks, useMyPicks } from './motionPick';
+import { adminStill } from './motionAllow';
 export function useMotion(key: string): boolean {
   const rm = usePhoneStill(); const picks = useMyPicks();
   return useConfig(s => motionAllowed(s.cfg, key, rm, picks));   // a boolean selector: a bubble re-renders only when ITS answer changes

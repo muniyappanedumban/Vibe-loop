@@ -10,7 +10,7 @@ import { useSession } from '../lib/api';
 import { openState, sectionShownByAdmin, chevronTurn, isForced, type SectionCfg } from '../lib/sectionsOpen';
 import { useSectionsOpen } from '../lib/sectionsOpenStore';
 import { useConfig } from '../lib/config';
-import { useReduceMotion } from '../lib/motion';
+import { useStillFor } from '../lib/motion';
 import { ScrollHostCtx } from './ScrollHost';
 import { Icon } from './Icon';
 import { useLexLabel } from '../lib/lexicon';
@@ -22,7 +22,7 @@ export function CollapsibleSection({ screen, id, index, title: given, own, summa
   const named = useLexLabel(given); const title = own ? given : named;   // the same name as the page it leads to
   const account = useSession(s => s.activeId); const m = useSectionsOpen(s => s.m); const set = useSectionsOpen(s => s.set); const see = useSectionsOpen(s => s.see);
   const cfg = useConfig(s => (s.cfg as any).sections as SectionCfg | undefined);
-  const rm = useReduceMotion(); const host = React.useContext(ScrollHostCtx); const box = React.useRef<any>(null);
+  const rm = useStillFor('both.section_collapse'); const host = React.useContext(ScrollHostCtx); const box = React.useRef<any>(null);
   const kids = React.Children.toArray(children).filter(Boolean);
   const shown = kids.length > 0 && sectionShownByAdmin(cfg, screen, id);
   const forced = isForced(cfg, screen, id);
@@ -50,7 +50,7 @@ export function CollapsibleSection({ screen, id, index, title: given, own, summa
 /** "Expand all / Collapse all" for the top of a long screen: acts on the sections of this screen that are showing. */
 export function SectionsToolbar({ screen, hush }: { screen: string; hush?: boolean }) {
   const account = useSession(s => s.activeId); const m = useSectionsOpen(s => s.m); const seen = useSectionsOpen(s => s.seen[screen]); const ids = Object.keys(seen ?? {}); const setAll = useSectionsOpen(s => s.setAll);
-  const cfg = useConfig(s => (s.cfg as any).sections as SectionCfg | undefined); const rm = useReduceMotion();
+  const cfg = useConfig(s => (s.cfg as any).sections as SectionCfg | undefined); const rm = useStillFor('both.section_collapse');
   if (ids.length < 3) return null;
   const allOpen = ids.every(id => openState(m, account, screen, id, seen![id].index, cfg));
   return <Pressable onPress={() => { if (!rm) LayoutAnimation.configureNext(LayoutAnimation.create(LAYOUT_MS, 'easeInEaseOut', 'opacity')); setAll(screen, !allOpen); }} accessibilityRole="button"

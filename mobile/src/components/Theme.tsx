@@ -2,7 +2,7 @@
 // pieces. It never takes a touch. Reduce Motion, or a card that isn't playing: one still frame. It stops by itself after PLAY_MS.
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, AppState, Easing, StyleSheet, View } from 'react-native';
-import { useReduceMotion } from '../lib/motion';
+import { useStillFor } from '../lib/motion';
 import { pieces, type ThemeKey } from '../lib/layers';
 import { CanvasArt } from './CanvasArt';
 
@@ -17,7 +17,7 @@ function Piece({ t, n, size }: { t: ThemeKey; n: number; size: number }) {
   return <View style={{ width: 2, height: 2, backgroundColor: n % 2 ? 'rgba(255,255,255,.35)' : 'rgba(0,0,0,.35)' }} />;
 }
 export function Theme({ theme, play = true }: { theme: ThemeKey; play?: boolean }) {
-  const rm = useReduceMotion(); const [box, setBox] = useState({ w: 0, h: 0 }); const v = useRef(new Animated.Value(0)).current;
+  const rm = useStillFor('both.festival_theme_fall'); const [box, setBox] = useState({ w: 0, h: 0 }); const v = useRef(new Animated.Value(0)).current;
   const [fg, setFg] = useState(AppState.currentState !== 'background'); useEffect(() => { const s = AppState.addEventListener('change', x => setFg(x === 'active')); return () => s.remove(); }, []);
   const moves = play && fg && !rm;
   useEffect(() => {

@@ -4,7 +4,7 @@ import { design } from '../theme/designs';
 import { t as $t, useConfig } from '../lib/config';
 import { DUR } from '../theme/motionTokens';
 // First-run: a branded loading screen, then 3 swipeable intro slides (Glow · Hush · Made in India) → Sign in.
-import { useReduceMotion } from '../lib/motion';
+import { useStillFor } from '../lib/motion';
 import { MotionArt } from '../components/MotionArt';
 import React, { useEffect, useRef, useState } from 'react';
 import { LENSES } from '../components/Lens';
@@ -24,7 +24,7 @@ function Logo({ size = 32 }: { size?: number }) {
 
 /** Branded loading screen: logo + name + spinner. */
 export function Splash() {
-  const rm = useReduceMotion(); const fade = useRef(new Animated.Value(rm ? 1 : 0)).current;
+  const rm = useStillFor('both.onboarding_splash'); const fade = useRef(new Animated.Value(rm ? 1 : 0)).current;
   useEffect(() => { if (rm) { fade.setValue(1); return; } Animated.timing(fade, { toValue: 1, duration: DUR.slow, useNativeDriver: true }).start(); }, [rm]);
   return (
     <View style={{ flex: 1, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}>
@@ -81,7 +81,7 @@ export default function Onboarding({ navigation }: any) {
   const [loading, setLoading] = useState(true); const [i, setI] = useState(0); const ref = useRef<any>(null);
   useEffect(() => { const t = setTimeout(() => setLoading(false), 1600); return () => clearTimeout(t); }, []);
   const explainOn = useConfig(c => (c.cfg.features as any).permissionExplain === true);   // features.permissionExplain (OFF)
-  const rm = useReduceMotion();      // every hook before the first return: the splash ends after 1.6 s and the next render must call the same hooks
+  const rm = useStillFor('both.onboarding_splash');      // every hook before the first return: the splash ends after 1.6 s and the next render must call the same hooks
   if (loading) return <Splash />;
   const go = (n: number) => { ref.current?.scrollTo({ x: n * width, animated: !rm }); setI(n); };
   const last = i === SLIDES.length - 1; const lay = authLayout(design()); const bright = authLook(design()).accent ?? C.lime; const mid = lay.center ? { textAlign: 'center' as const } : null;   // R106b: the design's own slide layout
