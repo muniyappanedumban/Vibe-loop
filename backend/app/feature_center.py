@@ -2,7 +2,7 @@
 
 A feature's id is its own switch: a features.<key>, or the setting of an add-on ("addons.glow.vibeMeter"). resolve() (config_resolver) asks narrow()
 for every viewer, so every server check of a switch follows the rules, not only the app. A rule only takes away; no rule = as before.
-Order (spec section 6), the first "no" wins: legal, the feature's own switch, disabled, status, denied, audience, region, platform, mode, plan, own choice.
+Order (spec section 6), the first "no" wins: legal, the feature's own switch, disabled, status, denied, audience, region, business (category or id, R169), platform, mode, plan, own choice.
 Allow and block lists are the access_grants rows (access.py, features.access_v2): a block always counts; an allow passes audience, region and plan.
 Rules are one versioned document: KV appcfg/featureRules, the last versions in featureRulesLog."""
 import copy, functools, json, os, re
@@ -35,7 +35,7 @@ ESSENTIAL = {"passwordChange", "passkeys", "realtime", "push", "wellbeing", "acc
              "staff_scopes", "adNumbersFloor", "duressPin", "vaultTap", "screenProtection", "chatPrivacyMode", "chatSafety", "sealedGroups", "sealedOnly", "followRequests", "emailOldAddress",
              "emergency_info", "location_consent", "aiLabels", "ai_abuse", "ai_spam", "safetySignals", "safeCircle", "deviceBlock", "supportRules", "adworks.appeals", "reportDeepfake",   # reportDeepfake: a report reason; once the admin opens it, no person rule may take it away (tab vibeloop4)
              "safetyNumbers", "sealedCache", "webKeyWrap"}      # E2EE protections of the person themselves: the admin switch turns them on or off for all, no person rule takes them from one
-ABOUT_PEOPLE = ("minAge", "audience", "regions", "notRegions", "cities", "notCities", "plans")
+ABOUT_PEOPLE = ("minAge", "audience", "regions", "notRegions", "cities", "notCities", "plans", "bizCategories", "notBizCategories", "bizIds", "notBizIds")
 
 
 # ---------------------------------------------------------------- what there is
@@ -132,6 +132,12 @@ class Viewer:
     def prefs(self) -> dict:
         r = self.db.get(M.KV, (PREF, self.u.id)) if self.own else None; return r.value if r and isinstance(r.value, dict) else {}
     @functools.cached_property
+    def business(self):
+        """R169 (vibeloop5 bg): the business this person owns, asked only when a rule names business categories or ids. One per owner: the database
+    holds that (unique advertisers.owner_id), so there's no "which one". Team members (biz_access) are not the business: rules decide what a PERSON gets."""
+        from . import models_ads as A
+        return self.db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == self.u.id)) if self.u else None
+    @functools.cached_property
     def plan(self) -> str:
         from .config_resolver import plan_of
         return plan_of(self.db, self.u)
@@ -187,6 +193,7 @@ def why(key: str, rule, v: Viewer, mode: str | None = None) -> str | None:
         if _audience(rule.get("audience") or {}, v): return "audience"
         city = ((u.city if u else "") or "").strip().lower()
         if _place(v.zone, rule.get("regions"), rule.get("notRegions")) or _place(city, rule.get("cities"), rule.get("notCities")): return "region"
+    if any(rule.get(k) for k in BIZ_LEVELS) and _biz_off(v, rule): return "business"
     if rule.get("platforms") and v.client.get("platform") and v.client["platform"] not in rule["platforms"]: return "platform"
     m = rule.get("modes") or {}
     if (m.get(mode) is False) if mode else (m.get("glow") is False and m.get("hush") is False): return "mode"
@@ -196,6 +203,20 @@ def why(key: str, rule, v: Viewer, mode: str | None = None) -> str | None:
         if not u or (v.plan and a.get("paidPlan") is False) or plans.get(v.plan or "free") is False: return "plan"
     if v.own and may_switch_off(key, rule) and _off(v.prefs.get(key), mode, rule.get("startsOff") is True): return "pref_off"
     return None
+
+BIZ_LEVELS = ("bizCategories", "notBizCategories", "bizIds", "notBizIds")
+BASE["features"].setdefault("featureRulesBusiness", False); META["featureRulesBusiness"] = ("core", "vibeloop5", "normal", ["extensions"])
+
+
+def _biz_off(v: "Viewer", rule: dict) -> bool:
+    """Levels by business category and by business id (R169), while features.featureRulesBusiness is on. Off, an only-list closes the feature
+    (switching it off never opens a feature wider than the admin set) and never-lists are not asked.
+    Only lists (bizCategories, bizIds) keep out everybody without a business; never lists (notBiz…) only the businesses they name."""
+    from .realtime import feature
+    if not feature(v.db, None, "featureRulesBusiness"): return bool(rule.get("bizCategories") or rule.get("bizIds"))      # vibeloop4 FIX 1: OFF never widens: an only-list closes, never-lists are ignored
+    b = v.business; cat = ((b.category if b else "") or "").strip().lower()
+    if _place(cat if b else None, [x.lower() for x in rule["bizCategories"]] if rule.get("bizCategories") else None, [x.lower() for x in rule.get("notBizCategories") or []]): return True
+    return _place(b.id if b else None, rule.get("bizIds"), rule.get("notBizIds"))
 
 def _place(mine, only, never) -> bool: return (only is not None and mine not in only) or mine in (never or [])
 
@@ -412,6 +433,8 @@ class Rule(Strict):
     regions: list[str] | None = Field(default=None, min_length=1, max_length=200); userOff: bool | None = None; startsOff: bool | None = None
     notRegions: list[str] | None = Field(default=None, min_length=1, max_length=200); cities: list[str] | None = Field(default=None, min_length=1, max_length=200); notCities: list[str] | None = Field(default=None, min_length=1, max_length=200)
     minAge: int | None = Field(default=None, ge=13, le=99); plans: dict[str, bool] | None = Field(default=None, max_length=20)
+    bizCategories: list[str] | None = Field(default=None, min_length=1, max_length=100); notBizCategories: list[str] | None = Field(default=None, min_length=1, max_length=100)
+    bizIds: list[str] | None = Field(default=None, min_length=1, max_length=500); notBizIds: list[str] | None = Field(default=None, min_length=1, max_length=500)
     limits: dict[str, int] | None = Field(default=None, max_length=20); functions: dict[str, bool] | None = Field(default=None, max_length=40)
 REASON = Field(min_length=5, max_length=300)
 class RuleIn(Strict): rule: Rule; was: dict; reason: str = REASON      # was: this feature's rule as the page had it
