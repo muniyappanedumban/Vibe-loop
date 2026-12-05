@@ -16,7 +16,7 @@ def on(client, monkeypatch):
     day = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
     with SessionLocal() as db:
         for i in PEOPLE:
-            if not db.get(M.User, i): db.add(M.User(id=i, email=f"{i}@x.test", name=i, handle=f"@{i}", state="TN"))
+            if not db.get(M.User, i): db.add(M.User(id=i, email=f"{i}@x.test", name=i, handle=f"@{i}", state="TN", password_hash="x"))
         db.flush()
         rows = [("p_glfood", "u4", "Food", ["dosa"], 30), ("p_glpong", "u4", "Life", ["Pongal"], 120), ("p_glplain", "u4", "Life", [], 200), ("p_glquiet", "u4", "Food", ["dosa"], 30)]
         for pid, a, interest, tags, hue in rows:
