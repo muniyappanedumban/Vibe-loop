@@ -117,6 +117,32 @@ def build_stitch_cmd(orig: str, mine: str, out: str, secs: int, audio_o: bool, a
     cmd += ["-map", "[a]", "-c:a", "aac", "-b:a", "128k"] if snd else ["-an"]
     return cmd + ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
 
+GREEN_KEYS = {"green": "0x00FF00", "blue": "0x0000FF"}
+
+def build_greenscreen_cmd(video: str, bg: str, out: str, key: str, strength: int, audio: bool) -> list[str]:
+    """Green screen (features.greenScreen, OFF): the green or blue behind the person becomes the author's own picture.
+    strength 1..10 = how wide a band of that colour is taken out (chromakey similarity 0.08..0.35). The picture fills 720x1280."""
+    sim = 0.08 + (max(1, min(10, int(strength))) - 1) * 0.03
+    fc = (f"[1:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1[bg];"
+          f"[0:v]scale=720:1280:force_original_aspect_ratio=decrease,setsar=1,chromakey={GREEN_KEYS.get(key, GREEN_KEYS['green'])}:{sim:.2f}:0.08[fg];"
+          "[bg][fg]overlay=(W-w)/2:(H-h)/2:shortest=1,format=yuv420p[v]")
+    cmd = [FFMPEG, "-y", "-v", "error", "-i", video, "-loop", "1", "-i", bg, "-filter_complex", fc, "-map", "[v]"]
+    cmd += ["-map", "0:a", "-c:a", "copy"] if audio else ["-an"]
+    return cmd + ["-shortest", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
+
+def build_slowmo_cmd(src: str, out: str, start: float, end: float, factor: float, audio: bool) -> list[str]:
+    """Slow Magic: [start, end) of the clip plays `factor` times slower (0.25 / 0.5); the parts before and after are as they were.
+    Sound in the slow part is slowed too (atempo keeps the pitch); a clip shorter than `start` is left as it is by ffmpeg's trim."""
+    s, e, k = f"{max(0.0, start):.3f}", f"{max(start + 0.1, end):.3f}", f"{1 / factor:g}"
+    v = (f"[0:v]trim=0:{s},setpts=PTS-STARTPTS[v0];[0:v]trim={s}:{e},setpts={k}*(PTS-STARTPTS)[v1];[0:v]trim=start={e},setpts=PTS-STARTPTS[v2];")
+    if audio:
+        a = (f"[0:a]atrim=0:{s},asetpts=PTS-STARTPTS[a0];[0:a]atrim={s}:{e},asetpts=PTS-STARTPTS,{atempo(factor)}[a1];[0:a]atrim=start={e},asetpts=PTS-STARTPTS[a2];")
+        fc = v + a + "[v0][a0][v1][a1][v2][a2]concat=n=3:v=1:a=1[v][a]"
+        maps = ["-map", "[v]", "-map", "[a]", "-c:a", "aac", "-b:a", "128k"]
+    else:
+        fc = v + "[v0][v1][v2]concat=n=3:v=1:a=0[v]"; maps = ["-map", "[v]", "-an"]
+    return [FFMPEG, "-y", "-v", "error", "-i", src, "-filter_complex", fc, *maps, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
+
 def poster_cmd(src: str, out: str, at: float = 0.3) -> list[str]:
     return [FFMPEG, "-y", "-v", "error", "-ss", f"{max(0.0, at):.3f}", "-i", src, "-frames:v", "1", "-vf", "scale=720:-2", "-q:v", "4", out]
 
@@ -215,6 +241,10 @@ def _process(db: Session, job_row: M.KV) -> str:
             else: go(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
         else:
             go(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
+            from . import green_screen   # features.greenScreen, OFF: the background swap runs on the edited clip
+            green_screen.apply(db, p, tmp_vid, go, path_of, release)
+            from . import slow_magic     # features.slowMagic, OFF: one part of the clip in slow motion
+            slow_magic.apply(db, p, tmp_vid, go)
             from . import timeline_render   # R49: music/SFX mix with ducking + caption burn-in (features.videoTimeline, OFF)
             if tl is not None: timeline_render.apply(db, p, tmp_vid, has_audio(src_path), go, path_of, FFMPEG, media_dir(), tl)
         go(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
@@ -262,7 +292,7 @@ def _process(db: Session, job_row: M.KV) -> str:
     p.media = media
     # The edit is now baked into the file: playback must not trim or speed it up again; captions keep their (shifted) timings.
     p.edit = {"trimStart": 0, "trimEnd": 0, "speed": 1, "captions": shift_captions(edit if not duet else {"captions": edit.get("captions")}), "rendered": True, "source": job["src"], "poster": poster_url,
-              **{k: v for k, v in (p.edit or {}).items() if k.startswith("duet") or k == "recipe" or k == "next"}, **kept}
+              **{k: v for k, v in (p.edit or {}).items() if k.startswith("duet") or k in ("recipe", "next", "greenScreen", "slowMagic", "fxBase")}, **kept}
     for c in approved: ad_seen.keep(db, c)
     if held: voice_effects.release(p, wish)
     status = finish("done", None, out=vid_url, poster=poster_url, durationSec=vid_mf.duration_sec)
