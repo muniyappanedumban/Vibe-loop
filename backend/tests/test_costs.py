@@ -20,3 +20,13 @@ def test_recorded_spend_stands_beside_the_bills(client, admin, monkeypatch):
     real = C.usage; name = "sms-test"
     monkeypatch.setattr(C, "all_plugs", lambda db: [name]); monkeypatch.setattr(C, "usage", lambda p: {**real(p), "monthSpendPaise": 1234, "calls": 5})
     m = client.get("/admin/costs", headers=admin).json()["measured"]; assert [(x["service"], x["spend"], x["callsToday"]) for x in m] == [(name, 1234, 5)]
+
+
+def test_burn_projects_measured_spend_to_the_month_end():
+    """L1680: spend so far carried on at the same daily pace; over budget is said before it happens."""
+    from app.costs import burn
+    out = {"now": "2026-12", "months": [{"month": "2026-12", "budget": 1000}], "measured": [{"service": "ai", "spend": 900}]}
+    b = burn(out)
+    assert b["spentSoFar"] == 900 and b["projectedMonth"] >= 900 and b["perService"][0]["service"] == "ai"
+    assert b["overBudgetSoon"] == (b["projectedMonth"] > 1000)
+    assert burn({**out, "months": []})["budget"] is None and burn({**out, "months": []})["overBudgetSoon"] is False
