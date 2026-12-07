@@ -252,6 +252,12 @@ KEPT = {
         "GET /org", "POST /org/verify", "POST /org/verify/withdraw", "PUT /org/departments", "PUT /org/legal", "PUT /org/members/{uid}",
     ],
     "loop_sessions.hidden_from (gone_for per host) before a session is shown (VibeSync)": [
+        "DELETE /loop-sessions/{sid}/items/{iid}", "GET /loop-sessions/{sid}", "POST /loop-sessions", "POST /loop-sessions/{sid}/answer", "POST /loop-sessions/{sid}/ask",
+        "POST /loop-sessions/{sid}/cancel", "POST /loop-sessions/{sid}/feedback", "POST /loop-sessions/{sid}/finish", "POST /loop-sessions/{sid}/items/{iid}",
+        "POST /loop-sessions/{sid}/people/{uid}/attended", "POST /loop-sessions/{sid}/swap",
+    ],
+    "the creators come from _creators (away_sql and blocked_sql chose them); the other names are oneself and groups (bootstrap split, bg vibeloop4)": [
+        "GET /bootstrap",
     ],
     'people() and the other parts ask away_ids': [
         "GET /search/suggest", "GET /search/v2",
