@@ -20,7 +20,8 @@ from .security import audit
 
 BASE["features"].setdefault("adminPostDesk", False); META["adminPostDesk"] = ("core", "vibeloop5", "normal", [])
 router = APIRouter(tags=["moderation"])
-READ, WRITE = perm("moderation.read"), perm("moderation")
+READ = perm("moderation.read")      # browse: read-only
+WRITE = perm("moderation.write")    # take-down: changes a post, audited
 
 
 def _on(db: Session, a: M.User) -> None:
