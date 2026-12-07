@@ -8,7 +8,7 @@ import { ApiError } from '../lib/api';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
 import { rupees, statusLabel } from './model';
 import { shownPages } from './gates';
-import { Billing, BizNotice, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
+import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
 import { ACTION_WORDS, CampaignAction, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
 import { countOrDash, ctrText, dayText, dayTotals, leadLine, paragraphs, rateText, taxRows } from './readModel';
 
@@ -277,8 +277,9 @@ function LearnView({ onBack }: { onBack: () => void }) {
 
 /** Row 35: the business's notices, newest first; opening one marks it read (for everybody in the business, as the server keeps it). */
 function NoticesView({ onBack }: { onBack: () => void }) {
-  const [rows, setRows] = useState<BizNotice[]>([]); const [next, setNext] = useState<number | null>(null); const [err, setErr] = useState<string | null>(null); const [done, setDone] = useState(false);
-  const more = useCallback((before: number | null) => { setErr(null); loadNotices(before).then(r => { setRows(x => before != null ? [...x, ...r.items] : r.items); setNext(r.nextBefore); setDone(true); })
+  const [rows, setRows] = useState<BizNotice[]>([]); const [next, setNext] = useState<NoticeCursor | null>(null); const [err, setErr] = useState<string | null>(null); const [done, setDone] = useState(false);
+  const more = useCallback((cur: NoticeCursor | null) => { setErr(null); loadNotices(cur).then(r => { setRows(x => cur ? [...x, ...r.items.filter(n => !x.some(y => y.id === n.id))] : r.items);
+    setNext(r.nextBefore != null ? { before: r.nextBefore, beforeId: r.nextBeforeId ?? null } : null); setDone(true); })
     .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : 'Could not load. Check your connection.')); }, []);
   useEffect(() => { more(null); }, [more]);
   const open = (n: BizNotice) => { if (n.read) return; setRows(x => x.map(y => (y.id === n.id ? { ...y, read: true } : y)));

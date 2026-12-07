@@ -67,5 +67,8 @@ export const loadOrg = () => call<{ myRole?: string }>('GET', '/org').catch((e: 
 //   GET  /business/notifications?before=&limit=   {items: [{id, kind, title, body, at, read, route}], nextBefore}
 //   POST /business/notifications/{id}/read         {ok, id}  (marks the business's notice read for everybody in it)
 export type BizNotice = { id: string; kind: string; title: string; body: string; at: number; read: boolean; route: string | null };
-export const loadNotices = (before?: number | null) => call<{ items: BizNotice[]; nextBefore: number | null }>('GET', `/business/notifications?limit=30${before != null ? `&before=${before}` : ''}`);
+//   paging by (at, id) since vl3-adsapp-notices 21b4b48d5: send both before and beforeId, so notices sharing a millisecond aren't skipped
+export type NoticeCursor = { before: number; beforeId: string | null };
+export const loadNotices = (cur?: NoticeCursor | null) => call<{ items: BizNotice[]; nextBefore: number | null; nextBeforeId?: string | null }>('GET',
+  `/business/notifications?limit=30${cur ? `&before=${cur.before}${cur.beforeId ? `&beforeId=${id(cur.beforeId)}` : ''}` : ''}`);
 export const markNoticeRead = (nid: string) => call<{ ok: boolean; id: string }>('POST', `/business/notifications/${id(nid)}/read`, {});
