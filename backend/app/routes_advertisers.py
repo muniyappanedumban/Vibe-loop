@@ -837,6 +837,78 @@ def get_bid(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 @router.get("/admin/ads/policy")
 def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return {**policy(db), "goalsOff": _goals_off(db)}
 
+POLICY_RANGES = {"maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
+                 "floorCpm": (100, 10_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400), "reportMinPeople": (2, 100_000)}
+
+
+def _pv_range(db, p, k, v, changes):
+    lo, hi = POLICY_RANGES[k]
+    if not isinstance(v, int) or not lo <= v <= hi: raise HTTPException(400, f"{k} must be {lo}–{hi}")
+    return v
+
+
+def _pv_placements(db, p, k, v, changes):
+    if not isinstance(v, list) or not v or any(x not in _AU.PLACEMENTS for x in v): raise HTTPException(400, "placements: feed, explore, flicks, blinks, hush_inbox, hush_moods, hush_channels, hush_directory only (never chats, calls or Vault)")
+    return v
+
+
+def _pv_radius(db, p, k, v, changes):      # {enabled, minKm, maxKm}: point + radius targeting (owner 28 Nov)
+    if not isinstance(v, dict) or set(v) - {"enabled", "minKm", "maxKm"}: raise HTTPException(400, "radius: {enabled, minKm, maxKm}")
+    v = {**radius_policy(db), **v}
+    if not isinstance(v["enabled"], bool) or not (0.5 <= v["minKm"] <= v["maxKm"] <= 500): raise HTTPException(400, "radius km must be 0.5 ≤ min ≤ max ≤ 500")
+    return v
+
+
+def _pv_goals_off(db, p, k, v, changes):
+    from . import ads_goals as _AG
+    if not isinstance(v, list) or any(x not in _AG.OBJECTIVES for x in v): raise HTTPException(400, "goalsOff: a list of " + ", ".join(_AG.OBJECTIVES))
+    return [o for o in _AG.OBJECTIVES if o in v and o not in _AG.NEW_GOALS]      # old goals only: a new goal is offered only through goalsOn (vibeloop4)
+
+
+def _pv_goals_on(db, p, k, v, changes):      # R169: the new goals the admin offers, each by name
+    from . import ads_goals as _AG
+    if not isinstance(v, list) or any(x not in _AG.NEW_GOALS for x in v): raise HTTPException(400, "goalsOn: a list of " + ", ".join(_AG.NEW_GOALS))
+    was = set(p.get("goalsOn") or []); v = [g for g in _AG.NEW_GOALS if g in v]
+    changes["goals"] = ("withdrawn: " + (", ".join(sorted(was - set(v))) or "none"), "offered: " + (", ".join(g for g in v if g not in was) or "none"))
+    return v
+
+
+def _pv_packages(db, p, k, v, changes):      # R90: admin-set packages (ads_goals)
+    from . import ads_goals as _AG
+    return _AG.check_packages(v)
+
+
+def _pv_pricing(db, p, k, v, changes):      # R82: place prices and platform fees (ad_pricing)
+    from . import ad_pricing as _AP
+    return _AP.check(k, v)
+
+
+def _pv_bool(db, p, k, v, changes):
+    if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
+    return v
+
+
+def _pv_hush_placements(db, p, k, v, changes):
+    from .ads_auction import HUSH_PLACEMENTS as _HP
+    if not isinstance(v, dict) or set(v) - set(_HP) or any(not isinstance(x, bool) for x in v.values()): raise HTTPException(400, f"hushPlacements: {', '.join(_HP)} → true/false")
+    return {**p.get("hushPlacements", {}), **v}
+
+
+POLICY_CHECKS = {**dict.fromkeys(POLICY_RANGES, _pv_range), "placements": _pv_placements,
+                 **dict.fromkeys(("ctrPrior", "viewPrior", "outcomeRate"), lambda db, p, k, v, changes: v),      # checked before the loop (0 < x < 1)
+                 "radius": _pv_radius, "goalsOff": _pv_goals_off, "goalsOn": _pv_goals_on,
+                 "windows": lambda db, p, k, v, changes: MEAS.check_windows(v),      # how long an ad gets the credit, per goal
+                 "packages": _pv_packages, "placeRates": _pv_pricing, "fees": _pv_pricing,
+                 **dict.fromkeys(("requireVerified", "personalization", "usePriceBook", "allIndiaUsesHighest", "hushAds"), _pv_bool),
+                 "hushPlacements": _pv_hush_placements}
+
+
+def _policy_value(db: Session, p: dict, k: str, v, changes: dict):
+    """One Ads Manager policy setting, checked (400 when wrong) and returned as it will be kept. goalsOn also notes what changed."""
+    if (check := POLICY_CHECKS.get(k)) is None: raise HTTPException(400, f"Unknown setting: {k}")
+    return check(db, p, k, v, changes)
+
+
 @router.put("/admin/ads/policy")
 def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     p = _stored_policy(db); live = policy(db)["fromPriceBook"]
@@ -847,45 +919,10 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
         if (g := MC.gate(db, a, "policy", "ads.policy", {**b, "reason": reason}, 0, "Ads Manager starts using price book rates", always=True)): return g
     for k in b:
         if k in live: raise HTTPException(409, f"{k} comes from the price book ({live[k]}) while that line is live; change it there")
-    ranges = {"maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
-              "floorCpm": (100, 10_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400), "reportMinPeople": (2, 100_000)}
     for k in ("ctrPrior", "viewPrior", "outcomeRate"):
         if k in b and (not isinstance(b[k], (int, float)) or not 0 < b[k] < 1): raise HTTPException(400, f"{k} must be between 0 and 1")
     for k, v in b.items():
-        if k in ranges:
-            lo, hi = ranges[k]
-            if not isinstance(v, int) or not lo <= v <= hi: raise HTTPException(400, f"{k} must be {lo}–{hi}")
-        elif k == "placements":
-            if not isinstance(v, list) or not v or any(x not in _AU.PLACEMENTS for x in v): raise HTTPException(400, "placements: feed, explore, flicks, blinks, hush_inbox, hush_moods, hush_channels, hush_directory only (never chats, calls or Vault)")
-        elif k in ("ctrPrior", "viewPrior", "outcomeRate"):
-            pass
-        elif k == "radius":  # {enabled, minKm, maxKm}: point + radius targeting (owner 28 Nov)
-            if not isinstance(v, dict) or set(v) - {"enabled", "minKm", "maxKm"}: raise HTTPException(400, "radius: {enabled, minKm, maxKm}")
-            v = {**radius_policy(db), **v}
-            if not isinstance(v["enabled"], bool) or not (0.5 <= v["minKm"] <= v["maxKm"] <= 500): raise HTTPException(400, "radius km must be 0.5 ≤ min ≤ max ≤ 500")
-        elif k == "goalsOff":
-            from . import ads_goals as _AG
-            if not isinstance(v, list) or any(x not in _AG.OBJECTIVES for x in v): raise HTTPException(400, "goalsOff: a list of " + ", ".join(_AG.OBJECTIVES))
-            v = [o for o in _AG.OBJECTIVES if o in v and o not in _AG.NEW_GOALS]      # old goals only: a new goal is offered only through goalsOn (vibeloop4)
-        elif k == "goalsOn":      # R169: the new goals the admin offers, each by name
-            from . import ads_goals as _AG
-            if not isinstance(v, list) or any(x not in _AG.NEW_GOALS for x in v): raise HTTPException(400, "goalsOn: a list of " + ", ".join(_AG.NEW_GOALS))
-            was = set(p.get("goalsOn") or []); v = [g for g in _AG.NEW_GOALS if g in v]
-            changes["goals"] = ("withdrawn: " + (", ".join(sorted(was - set(v))) or "none"), "offered: " + (", ".join(g for g in v if g not in was) or "none"))
-        elif k == "windows": v = MEAS.check_windows(v)      # how long an ad gets the credit, per goal
-        elif k == "packages":               # R90: admin-set packages (ads_goals)
-            from . import ads_goals as _AG; v = _AG.check_packages(v)
-        elif k in ("placeRates", "fees"):   # R82: place prices and platform fees (ad_pricing)
-            from . import ad_pricing as _AP; v = _AP.check(k, v)
-        elif k in ("requireVerified", "personalization", "usePriceBook", "allIndiaUsesHighest"):
-            if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
-        elif k == "hushAds":
-            if not isinstance(v, bool): raise HTTPException(400, "hushAds must be true/false")
-        elif k == "hushPlacements":
-            from .ads_auction import HUSH_PLACEMENTS as _HP
-            if not isinstance(v, dict) or set(v) - set(_HP) or any(not isinstance(x, bool) for x in v.values()): raise HTTPException(400, f"hushPlacements: {', '.join(_HP)} → true/false")
-            v = {**p.get("hushPlacements", {}), **v}
-        else: raise HTTPException(400, f"Unknown setting: {k}")
+        v = _policy_value(db, p, k, v, changes)
         changes[k] = (p.get(k), v); p[k] = v
     db.merge(M.KV(ns="ads", key="policy", value=p))
     audit(db, a.handle, "ads.policy", (f"{reason} · " if reason else "") + "; ".join(f"{k}: {o} → {n}" for k, (o, n) in changes.items())[:900]); db.commit()
