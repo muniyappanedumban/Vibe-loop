@@ -6,14 +6,14 @@ import { readFileSync } from 'node:fs';
 
 const src = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url), 'utf8');
 
-test('the chat retry timer does nothing while the app is in the background', () => {
+test('the chat retry timer does nothing while the app is in the background (cold start unknown counts as active)', () => {
   const t = src('chat/useChat.ts');
-  assert.match(t, /setInterval\(\(\) => \{ if \(useOutbox\.getState\(\)\.online && AppState\.currentState === 'active'\) retryIfStale\(\); \}, 15_000\)/);
+  assert.match(t, /setInterval\(\(\) => \{ if \(useOutbox\.getState\(\)\.online && AppState\.currentState !== 'background'\) retryIfStale\(\); \}, 15_000\)/);
   assert.match(t, /AppState\.addEventListener\('change', s => \{ if \(s === 'active'\) retryIfStale\(\); \}\);/, 'resume still retries');
 });
 
-test('the outbox flush timer does nothing while the app is in the background', () => {
+test('the outbox flush timer does nothing while the app is in the background (cold start unknown counts as active)', () => {
   const t = src('lib/outbox.ts');
-  assert.match(t, /setInterval\(\(\) => \{ if \(AppState\.currentState === 'active' && useOutbox\.getState\(\)\.items\.length\) flush\(\); \}, 10_000\)/);
+  assert.match(t, /setInterval\(\(\) => \{ if \(AppState\.currentState !== 'background' && useOutbox\.getState\(\)\.items\.length\) flush\(\); \}, 10_000\)/);
   assert.match(t, /AppState\.addEventListener\('change', s => \{ if \(s === 'active'\) flush\(\); \}\);/, 'resume still flushes');
 });
