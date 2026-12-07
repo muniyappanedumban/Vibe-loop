@@ -624,23 +624,23 @@ def followers(db: Session, uid: str) -> int:
     return db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == uid)) or 0
 
 META_KEY = "cfg:meta"
-CHANGED_KEY = "cfg:changed"      # when config last changed (after commit); a cached meta computed before it is never served
-CHANGED_TTL = 86_400
+GEN_KEY = "cfg:gen"      # one shared counter (Redis INCR), raised after every committed config change: one clock for every host
 
 
 def meta_cached(db: Session, ttl: float) -> dict:
     """The config inputs, cached for ttl. Closes the last race of invalidate(): a request in another process that read the OLD rows
     just before a commit could put them back after the after-commit delete, and they would be served for up to ttl. Each cached meta
-    carries the time its read began; one that began before the last change is a miss (bg vibeloop4, vibeloop1 8 Dec). Hosts' clocks
-    are NTP-synced; the stamp is taken after commit, so a skew under that gap is harmless."""
-    import time
+    carries the generation read BEFORE its database read; only a meta of the current generation is served (bg vibeloop4; vibeloop1
+    8 Dec: one counter in Redis, not host clocks, so clock skew can't serve stale or refuse fresh)."""
     from .cache import cache
     if ttl <= 0: return _meta(db)
+    gen = cache.peek(GEN_KEY) or 0
     m = cache.peek(META_KEY)
-    if isinstance(m, dict) and m.get("_at", 0) >= (cache.peek(CHANGED_KEY) or 0): return m
-    t0 = time.time(); m = _meta(db); m["_at"] = t0
+    if isinstance(m, dict) and m.get("_gen") == gen: return m
+    m = _meta(db); m["_gen"] = gen
     cache.put(META_KEY, m, ttl)
     return json.loads(json.dumps(m))
+
 
 def _meta(db: Session) -> dict:
     return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": version(db),
@@ -654,15 +654,12 @@ def invalidate(db: Session | None = None):
     so it bypasses the cache for the rest of its transaction, and the key is dropped again after commit (closes the race where
     another request re-caches pre-commit data). Without Redis, other processes may serve the old config for ≤ CONFIG_CACHE_TTL_SEC."""
     from .cache import cache
-    import time
     cache.delete(META_KEY)
-    if db is None: cache.put(CHANGED_KEY, time.time(), CHANGED_TTL)      # no transaction to wait for
+    if db is None: cache.incr(GEN_KEY)      # no transaction to wait for
     if db is not None and not db.info.get("cfg_dirty"):
         from sqlalchemy import event
         db.info["cfg_dirty"] = True
-        def _after(sess):
-            import time
-            sess.info.pop("cfg_dirty", None); cache.put(CHANGED_KEY, time.time(), CHANGED_TTL); cache.delete(META_KEY)
+        def _after(sess): sess.info.pop("cfg_dirty", None); cache.incr(GEN_KEY); cache.delete(META_KEY)
         event.listen(db, "after_commit", _after, once=True)
         event.listen(db, "after_rollback", lambda sess: sess.info.pop("cfg_dirty", None), once=True)
 
