@@ -3,7 +3,8 @@ as the same post card a person shares by hand (routes_chat /bridge/share, post2c
 mute and leaving are the group's own. Rules:
   - the creator chooses the group, and must still own it (routes_groups.role) when a Drop is shared;
   - only Drops whose audience is public, live now (a scheduled Drop is shared when it goes live), never hidden;
-  - only a known adult creator, and never into a group with anybody under 18 in it (no Drop goes from or to a minor's private space);
+  - only a known adult creator, and only into a group where EVERY member is a known adult (no Drop goes from or to a minor's
+    private space; somebody of unknown age counts as not known);
   - at most DAILY shares a day per creator; past that, Drops simply aren't shared (posting never fails because of this).
   GET/PUT/DELETE /me/hype-circle {convId}"""
 from fastapi import APIRouter, Depends, HTTPException
@@ -30,12 +31,14 @@ def _on(db: Session, u: M.User) -> bool:
 
 
 def _group_ok(db: Session, c: M.Conv | None, u: M.User) -> bool:
-    """The creator's own group, with nobody under 18 in it."""
+    """The creator's own group where everybody has a confirmed age of 18+ (bg vibeloop2's read: somebody with no birth date may be
+    under 18, and whether they count as adult is still the owner's question, so a feature that posts by itself takes the safe side)."""
     if not c or not c.group or u.id not in (c.members or []): return False
     from .routes_groups import role
     if role(c, u.id) != "owner": return False
-    from .adult import is_minor
-    return not any(is_minor(x) for x in (db.get(M.User, i) for i in c.members) if x)
+    from .adult import is_known_adult
+    people = [db.get(M.User, i) for i in c.members]
+    return all(x is not None and is_known_adult(x) for x in people)
 
 
 @router.get("/me/hype-circle")
@@ -52,7 +55,7 @@ def set_circle(b: CircleIn, u: M.User = Depends(current_user), db: Session = Dep
     from .adult import is_known_adult
     if not is_known_adult(u): raise HTTPException(403, "A Hype Circle is for adults")
     c = db.get(M.Conv, b.convId[:40])
-    if not _group_ok(db, c, u): raise HTTPException(404, "Pick a group you own, with nobody under 18 in it")
+    if not _group_ok(db, c, u): raise HTTPException(404, "Pick a group you own where everybody has a confirmed age of 18+")
     db.merge(M.KV(ns=NS, key=u.id, value={"convId": c.id, "sent": []})); db.commit()
     return {"convId": c.id, "title": c.title, "perDay": DAILY}
 
