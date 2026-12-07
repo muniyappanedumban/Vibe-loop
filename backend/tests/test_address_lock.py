@@ -82,11 +82,12 @@ def test_the_order_stands_in_the_code():
     """Only hold takes the address, first; who calls hold has locked nothing before. (Text: it sees a lock taken in the same function, not one in a function it calls.)"""
     app = pathlib.Path(SP.__file__).parent; callers = set()
     for p in sorted(app.rglob("*.py")):
-        for f in ast.walk(ast.parse(p.read_text())):
+        src = p.read_text()      # PV is skipped only where it is product_variants (bg vibeloop8)
+        for f in ast.walk(ast.parse(src)):
             if not isinstance(f, ast.FunctionDef): continue
             calls = [(n.lineno, n.col_offset, getattr(n.func, "attr", getattr(n.func, "id", "")), n) for n in ast.walk(f) if isinstance(n, ast.Call)]
             if any(c[2] == "one_at_a_time" for c in calls): assert (p.name, f.name) == ("signup_proof.py", "hold")
-            mine = [c for c in calls if c[2] == "hold" and c[3].args and getattr(c[3].args[0], "id", "") == "db" and getattr(getattr(c[3].func, "value", None), "id", "") not in ("ai_spam", "PV")]      # PV.hold (product_variants): the last pieces of a colour held for an open payment page, not an address   # ai_spam.hold (R71 comment spam hold, Mac line) is another hold
+            mine = [c for c in calls if c[2] == "hold" and c[3].args and getattr(c[3].args[0], "id", "") == "db" and getattr(getattr(c[3].func, "value", None), "id", "") not in ("ai_spam", *(("PV",) if "import product_variants as PV" in src else ()))]      # PV.hold (product_variants): the last pieces of a colour held for an open payment page, not an address   # ai_spam.hold (R71 comment spam hold, Mac line) is another hold
             if not mine: continue
             callers.add((p.name, f.name)); first = min(c[:2] for c in mine)
             locks = [c[:2] for c in calls if c[2] == "with_for_update" or any(k.arg == "with_for_update" for k in c[3].keywords)]
