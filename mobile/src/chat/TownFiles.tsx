@@ -30,7 +30,7 @@ export function TownFilesCard({ tid, role, show }: { tid: string; role: string |
   };
   const { open: openMedia, viewer } = useMediaViewer();
   // a picture or video opens in the app's own viewer (owner order 7 Dec); other files still open outside
-  const open = (f: TownFile) => call<{ url: string }>('GET', `/towns/${tid}/files/${f.id}`).then(r => { const u = r.url.startsWith('/') ? useSession.getState().apiUrl + r.url : r.url; const mk = mediaKindOf(f.name); return mk ? openMedia({ uri: u, kind: mk }) : Linking.openURL(u); }).catch(e => show(e.message, true));
+  const open = (f: TownFile) => call<{ url: string }>('GET', `/towns/${tid}/files/${f.id}`).then(r => { const u = r.url.startsWith('/') ? useSession.getState().apiUrl + r.url : r.url; const mk = mediaKindOf(f.name); return mk ? openMedia({ uri: r.url, kind: mk }) : Linking.openURL(u);   // media: the raw address, as the bubbles use it }).catch(e => show(e.message, true));
   return (<>
     <CCard style={{ marginBottom: S.md, gap: S.sm }}>
       <Text style={ct.h3}>{$t('app.chat.TownFiles.title', 'Files')}</Text>
