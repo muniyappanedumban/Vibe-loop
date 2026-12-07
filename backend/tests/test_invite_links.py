@@ -26,20 +26,38 @@ def test_off(client, riya):
     assert client.delete("/me/invited-by", headers=riya).status_code == 200      # taking it back always works
 
 
-def test_count_only_and_taken_back(client, riya, on):
-    a5, a6 = u(client, "u5"), u(client, "u6")
-    _age("usr_riya", 300); _age("u5", 1); _age("u6", 2)
+def _next_day(uid: str):
+    with SessionLocal() as db:
+        p = db.get(M.KV, ("invite_of", uid)); p.value = {k: v for k, v in (p.value or {}).items() if k not in ("day", "n")}; db.commit()
+
+
+def _people(client, n: int) -> list:
+    out = []
+    for i in range(n):
+        from tests.conftest import login
+        h = login(client, f"fan{i}@demo.vibeloop.app"); _age(f"m{i}", 1); out.append(h)
+    return out
+
+
+def test_count_says_little(client, riya, on):
+    """bg vibeloop4's read: one join must not show as 1, and a take-back must not show the same day."""
+    _age("usr_riya", 300)
     mine = client.get("/me/invite", headers=riya).json(); code = mine["code"]
-    assert mine["joined"] == 0 and mine["link"].endswith("/join?i=" + code) and client.get("/me/invite", headers=riya).json()["code"] == code
-    assert client.post("/me/invited-by", headers=a5, json={"code": code.lower()}).json() == {"ok": True}
-    assert client.post("/me/invited-by", headers=a5, json={"code": code}).status_code == 409        # once
-    assert client.post("/me/invited-by", headers=a6, json={"code": code}).status_code == 200
-    got = client.get("/me/invite", headers=riya).json(); assert got["joined"] == 2 and set(got) == {"code", "link", "joined"}      # a count, no names
-    assert client.get("/me/invited-by", headers=a5).json()["said"] is True and "by" not in client.get("/me/invited-by", headers=a5).json()
-    client.delete("/me/invited-by", headers=a5)
-    assert client.get("/me/invite", headers=riya).json()["joined"] == 1 and client.get("/me/invited-by", headers=a5).json()["said"] is False
-    new = client.post("/me/invite/new", headers=riya).json(); assert new["code"] != code and new["joined"] == 1      # old code stops, count stays
-    assert client.post("/me/invited-by", headers=a5, json={"code": code}).status_code == 404
+    assert mine == {"code": code, "link": mine["link"], "joined": 0, "fewerThan5": True} and mine["link"].endswith("/join?i=" + code)
+    people = _people(client, 6)
+    assert client.post("/me/invited-by", headers=people[0], json={"code": code.lower()}).json() == {"ok": True}
+    assert client.post("/me/invited-by", headers=people[0], json={"code": code}).status_code == 409        # once
+    assert client.get("/me/invite", headers=riya).json()["fewerThan5"] is True      # today: yesterday's count
+    _next_day("usr_riya"); got = client.get("/me/invite", headers=riya).json()
+    assert got["joined"] == 0 and got["fewerThan5"] is True and set(got) == {"code", "link", "joined", "fewerThan5"}      # one join is "fewer than 5", no names
+    for h in people[1:]: assert client.post("/me/invited-by", headers=h, json={"code": code}).status_code == 200
+    _next_day("usr_riya"); assert client.get("/me/invite", headers=riya).json() == {**got, "joined": 5, "fewerThan5": False}
+    assert client.get("/me/invited-by", headers=people[0]).json()["said"] is True and "by" not in client.get("/me/invited-by", headers=people[0]).json()
+    client.delete("/me/invited-by", headers=people[0])
+    assert client.get("/me/invite", headers=riya).json()["joined"] == 5 and client.get("/me/invited-by", headers=people[0]).json()["said"] is False      # not the same day
+    _next_day("usr_riya"); assert client.get("/me/invite", headers=riya).json()["joined"] == 5      # 5 left: still "5"
+    new = client.post("/me/invite/new", headers=riya).json(); assert new["code"] != code and new["joined"] == 5      # old code stops, the day's count stays
+    assert client.post("/me/invited-by", headers=people[0], json={"code": code}).status_code == 404
 
 
 def test_refusals_look_the_same(client, riya, on):
