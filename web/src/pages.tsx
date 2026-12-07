@@ -3,6 +3,7 @@ import { mayOpen } from './roleMenu';
 import { HolidayNote } from './holidays';
 import { useEffect, useState, type FormEvent, type MouseEvent, useMemo } from 'react';
 import { pageOn } from './roleMenu';
+import { brandSwitchOn, savedBrand, saveBrand, current, byBrand, ALL } from './brandModel';
 import { Logo } from './brand';
 import { GoogleSignIn } from './googleSignIn';
 import { Icon } from './icons';
@@ -349,6 +350,9 @@ export function Campaigns({ adv }: { adv?: Advertiser } = {}) {
   const [text, setText] = useState('');
   const q = useLoad(() => api<Campaign[]>(filter === 'archived' ? '/business/campaigns/archived' : '/business/campaigns'), [filter === 'archived']);
   const chips = filterChips(filter, text, tabLabel);
+  const bs = useLoad(async () => { const c = await api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null);      // L347 (adworks.brandSwitch, OFF)
+    return brandSwitchOn(c?.features) ? api<Brand[]>('/business/brands').then(r => r.filter(b => b.status === 'active')).catch(() => [] as Brand[]) : [] as Brand[]; }, []);
+  const [brand, setBrand] = useState(savedBrand); const myBrand = current(brand, bs.data ?? []);
   return (
     <section data-mscreen="Campaigns" className="page">
       <div className="page__head"><h1>Campaigns</h1>{mayOpen(adv?.can, '/campaigns/new') && <button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button>}</div>
@@ -358,8 +362,10 @@ export function Campaigns({ adv }: { adv?: Advertiser } = {}) {
       <label className="field search"><span className="field__label">Search by name</span><input type="search" value={text} onChange={e => setText(e.target.value)} maxLength={120} /></label>
       {chips.length ? <div className="chips" aria-label="Filters in use">{chips.map(c => <span key={c.kind} className="chip">{c.label}
         <button type="button" aria-label={`Remove filter: ${c.label}`} onClick={() => c.kind === 'status' ? setFilter('all') : setText('')}>×</button></span>)}</div> : null}
+      {bs.data?.length ? <label className="field"><span className="field__label">Working on brand</span><select value={myBrand} onChange={e => { setBrand(e.target.value); saveBrand(e.target.value); }}>
+        <option value={ALL}>All brands and {adv?.businessName ?? 'your business'}</option>{bs.data.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : null}
       <Gate q={q}>{cs => {
-        const rows = filterRows(cs, filter, text);
+        const rows = filterRows(byBrand(cs, myBrand), filter, text);
         return rows.length ? <CampaignTable cs={rows} minBudget={adv?.policy?.minBudget} onChanged={q.reload} /> : filter === 'all' && !text.trim()
           ? <Empty title="No campaigns yet"><p>Start with a draft. Nothing is charged until it's approved and starts delivering.</p><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></Empty>
           : filter === 'archived' && !text.trim() ? <Empty title="No archived campaigns"><p>Archive a finished, cancelled or rejected campaign from its page to tidy this list. Its reports and invoices stay.</p></Empty>
@@ -460,6 +466,11 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   const aud = useLoad(() => api<{ id: string; name: string; targeting: Record<string, unknown> }[]>('/business/audiences').catch(() => []), []);
   const audOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => pageOn(c?.features, 'adworks.audiences')).catch(() => true), []).data !== false;      // bg vibeloop8: no Save audience while that page is off
   const brands = useLoad(() => api<Brand[]>('/business/brands').then(r => r.filter(b => b.status !== 'archived')).catch(() => [] as Brand[]), []);  // Vibe Reach A01 (#490)
+  const bsOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => brandSwitchOn(c?.features)).catch(() => false), []);
+  useEffect(() => {      // L347 (tab vibeloop4): a new campaign starts with the brand being worked on, only while adworks.brandSwitch is on and that brand is still active
+    if (existing || copyOf || !bsOn.data || !brands.data || d.brandId) return;
+    const b = savedBrand(); if (b && brands.data.some(x => x.id === b && x.status === 'active')) setD(x => ({ ...x, brandId: b }));
+  }, [bsOn.data, brands.data]);
   const [est, setEst] = useState<{ estimate: number | null; atLeast: string | null; note: string; audience?: Audience } | null>(null);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v });
   const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
