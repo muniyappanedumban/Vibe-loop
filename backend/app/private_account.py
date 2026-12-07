@@ -85,7 +85,13 @@ def for_app(u: M.User) -> dict | None:
     pv = (u.social or {}).get("privacy")
     return {**DEMO, **pv, "privateAccount": is_private(u)} if pv else {**DEMO, "privateAccount": True} if is_private(u) else None
 
-NEW_DAYS = 7
+NEW_DAYS = 7      # B8 (HARDCODED_AUDIT_7DEC): the admin's privacy.guardNewDays (1-90, default 7)
+
+
+def new_days(db: Session) -> int:
+    from .user_app import setting
+    try: return max(1, min(90, int(setting(db, "privacy.guardNewDays") or NEW_DAYS)))
+    except (TypeError, ValueError): return NEW_DAYS
 
 def holds(db: Session, author: M.User, by: M.User, text: str) -> bool:
     """Does this comment wait for the Drop's author? The one question for a new comment and for an edited one. Their own never waits: nobody could let it through."""
@@ -113,5 +119,5 @@ def guarded(db: Session, author: M.User, by: M.User) -> bool:
     if not (pv.get("guardStrangers") is True or pv.get("guardNew") is True) or not feature(db, author, "commentFilters"): return False
     from .v2common import are_friends
     if are_friends(db, author.id, by.id): return False
-    if pv.get("guardNew") is True and M.now_ms() - (by.created_at or 0) < NEW_DAYS * 86_400_000: return True
+    if pv.get("guardNew") is True and M.now_ms() - (by.created_at or 0) < new_days(db) * 86_400_000: return True
     return pv.get("guardStrangers") is True and db.get(M.Edge, (by.id, "follow", author.id)) is None
