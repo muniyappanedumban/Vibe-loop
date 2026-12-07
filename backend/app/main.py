@@ -1312,7 +1312,8 @@ from . import loop_release; app.include_router(loop_release.router)  # PRD relea
 from . import disputes; app.include_router(disputes.router)  # chargebacks: dispute → payout hold → won / lost (ledger reversal)
 from . import user_themes; app.include_router(user_themes.router)  # APPEAR-3: personal colour studio (WCAG AA) + shareable themes
 from . import ad_location; app.include_router(ad_location.router)  # R144 location for ads, opt-in (OFF)
-from . import legal_drafts; app.include_router(legal_drafts.router)  # vibeloop1 4 Dec: Privacy and Terms as unpublished CMS drafts for the lawyer
+from . import legal_drafts; app.include_router(legal_drafts.router)
+from . import legal_versions; app.include_router(legal_versions.router)  # legal policies: second-person publish, acceptance by version  # vibeloop1 4 Dec: Privacy and Terms as unpublished CMS drafts for the lawyer
 from . import media_ready; app.include_router(media_ready.router)  # gap L1544: uploads refused while they can't be processed (features.uploadHealthGate OFF)
 from . import ad_pools; app.include_router(ad_pools.router)  # R170 (a): house and external campaigns on the one engine (features.adPools OFF)
 from . import ad_zone_rules; app.include_router(ad_zone_rules.router)  # R170 (c): named ad zones (features.adZones OFF)
