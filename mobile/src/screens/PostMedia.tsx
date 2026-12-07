@@ -279,7 +279,7 @@ function DropMonth({ items, anchor, setAnchor, pick, setPick }: { items: Post[];
       <Text style={{ fontWeight: '700', color: C.ink }}>{g.title}</Text>
       <Btn small kind="ghost" title={$t("app.screens.PostMedia.cal_next", "Next")} onPress={() => { setAnchor(shiftMonth(anchor, 1)); setPick(null); }} />
     </View>
-    <View style={{ flexDirection: 'row', marginTop: S.xs }} accessible={false} importantForAccessibility="no-hide-descendants">{wd.map((d, i) => <Text key={i} style={[T.small, { flex: 1, textAlign: 'center' }]}>{d}</Text>)}</View>
+    <View style={{ flexDirection: 'row', marginTop: S.xs }} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>{wd.map((d, i) => <Text key={i} style={[T.small, { flex: 1, textAlign: 'center' }]}>{d}</Text>)}</View>
     {g.weeks.map((w, i) => <View key={i} style={{ flexDirection: 'row' }}>{w.map(d => {
       const on = pick === d.key; const said = new Date(d.key + 'T12:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' });
       const label = d.count ? $t("app.screens.PostMedia.cal_day_n", "{day}: {n} scheduled").replace('{day}', said).replace('{n}', String(d.count)) : said;
