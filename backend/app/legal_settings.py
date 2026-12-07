@@ -85,7 +85,7 @@ import json as _json, re as _re, time as _time
 
 COURT_CITY = "Dharmapuri, Tamil Nadu"   # the court city legal_drafts has always named
 COMPANY_DEFAULT = {"brandName": "VibeLoop", "registeredAddress": "", "cin": "",
-                   "grievanceOfficer": {"name": "Sanjeev M", "email": "sanjeev@dendo.store", "phone": "", "postalAddress": "", "phonePublic": False},
+                   "grievanceOfficer": {"name": "", "email": "", "phone": "", "postalAddress": "", "phonePublic": False},
                    "nodalContact": "", "supportEmail": "", "complaintAckHours": 24, "complaintResolveDays": 15,
                    "courtCity": COURT_CITY, "refundPolicyText": "", "refundPolicyUpdatedAt": None}
 EMAIL = _re.compile(r"^[^@\s<>]+@[^@\s<>]+\.[A-Za-z]{2,}$")
