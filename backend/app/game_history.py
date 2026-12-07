@@ -54,26 +54,39 @@ def note(db: Session, g: M.GameSession) -> None:
     except Exception as e: sp.rollback(); log.error("game history failed (%s)", type(e).__name__)
 
 
+def _who_counts(db: Session, g: M.GameSession, G, people: list, users: dict, won, draw) -> tuple[set, set]:
+    """Who keeps a history of this game, and who is rated (games with strangers only, everybody rated or nobody)."""
+    keep = {p for p in people if _on(db, users[p], "gameHistory")}; rated = {p for p in people if _on(db, users[p], "gameSkill")} if g.conv_id.startswith((G.MATCH, "comp:")) and len(people) == len(g.players) else set()
+    rated = rated if rated == set(people) and (won or draw) else set()                                  # games with strangers only: friends could hand each other wins
+    return keep, rated
+
+
+def _add_result(v: dict, g: M.GameSession, p: str, people: list, won, draw) -> None:
+    how = "draw" if draw else "won" if p in won else "lost" if won else "played"; c = dict((v.get("g") or {}).get(g.game) or {}); c[how] = c.get(how, 0) + 1
+    v["g"] = {**(v.get("g") or {}), g.game: c}; against = "computer" if len(people) < len(g.players) else "competition" if g.conv_id.startswith("comp:") else "people"
+    v["last"] = [{"game": g.game, "at": M.now_ms(), "result": how, "against": against}, *(v.get("last") or [])][:LAST]
+
+
+def _new_skill(v: dict, g: M.GameSession, p: str, rated: set, was: dict, won, draw, win: list, lose: list) -> None:
+    others = [was[q] for q in rated if q != p] if draw else lose if p in won else win; gap = sum(others) / len(others) - was[p]
+    v["s"] = {**(v.get("s") or {}), g.game: max(100, min(3000, round(was[p] + STEP * ((0.5 if draw else 1 if p in won else 0) - 1 / (1 + 10 ** (gap / 400))))))}
+
+
 def _note(db: Session, g: M.GameSession) -> None:
+    """(complexity backlog split, no change in behaviour: the same people, the same rows locked in the same order, the same updates)"""
     from . import chat_games as G
     from .game_play import _insert_ignore
     o = outcome(g); people = sorted(set(G.humans(g)))
     if o is None or len(g.players or []) < 2: return
     won, draw = o; users = {p: db.get(M.User, p) for p in people}
-    keep = {p for p in people if _on(db, users[p], "gameHistory")}; rated = {p for p in people if _on(db, users[p], "gameSkill")} if g.conv_id.startswith((G.MATCH, "comp:")) and len(people) == len(g.players) else set()
-    rated = rated if rated == set(people) and (won or draw) else set()                                  # games with strangers only: friends could hand each other wins
+    keep, rated = _who_counts(db, g, G, people, users, won, draw)
     rows = {}
     for p in sorted(keep | rated): _insert_ignore(db, NS, p, {}); rows[p] = db.get(M.KV, (NS, p), with_for_update=True, populate_existing=True)
     was = {p: int(((r.value or {}).get("s") or {}).get(g.game, FIRST)) for p, r in rows.items()}; win = [was[p] for p in rated if p in won]; lose = [was[p] for p in rated if p not in won]
     for p, r in rows.items():
         v = dict(r.value or {})
-        if p in keep:
-            how = "draw" if draw else "won" if p in won else "lost" if won else "played"; c = dict((v.get("g") or {}).get(g.game) or {}); c[how] = c.get(how, 0) + 1
-            v["g"] = {**(v.get("g") or {}), g.game: c}; against = "computer" if len(people) < len(g.players) else "competition" if g.conv_id.startswith("comp:") else "people"
-            v["last"] = [{"game": g.game, "at": M.now_ms(), "result": how, "against": against}, *(v.get("last") or [])][:LAST]
-        if p in rated and (draw or (win and lose)):
-            others = [was[q] for q in rated if q != p] if draw else lose if p in won else win; gap = sum(others) / len(others) - was[p]
-            v["s"] = {**(v.get("s") or {}), g.game: max(100, min(3000, round(was[p] + STEP * ((0.5 if draw else 1 if p in won else 0) - 1 / (1 + 10 ** (gap / 400))))))}
+        if p in keep: _add_result(v, g, p, people, won, draw)
+        if p in rated and (draw or (win and lose)): _new_skill(v, g, p, rated, was, won, draw, win, lose)
         r.value = v
 
 
