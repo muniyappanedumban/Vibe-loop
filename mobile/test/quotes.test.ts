@@ -25,6 +25,11 @@ test('no captions, or only short ones: no quotes; no curve: longer lines first',
   assert.equal(q[0].at, 9);
 });
 
+test('a line past the end of the curve never beats a lively one', () => {
+  const q = quotesOf([{ text: 'a lively line right in the middle', at: 2, until: 4 }, { text: 'a very long line spoken after the curve has already ended for this video', at: 50, until: 55 }], [0.2, 0.2, 0.6, 0.6, 0.2], 1);
+  assert.equal(q[0].at, 2);
+});
+
 test('OFF unless autoQuotes; read from the video\'s own captions', () => {
   const ts = readFileSync(new URL('../src/components/TimelineSync.tsx', import.meta.url), 'utf8');
   assert.match(ts, /features as any\)\.autoQuotes === true/);

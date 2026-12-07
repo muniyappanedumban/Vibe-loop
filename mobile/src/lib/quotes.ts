@@ -15,7 +15,7 @@ export function quotesOf(caps: CapLine[], energy: number[], most = 3): Quote[] {
     const key = text.toLowerCase(); if (seen.has(key)) continue; seen.add(key);
     const until = Number.isFinite(c.until as number) && (c.until as number) > c.at ? (c.until as number) : c.at + 3;
     const seg = energy.slice(Math.floor(c.at), Math.max(Math.floor(c.at) + 1, Math.ceil(until)));
-    const s = seg.length ? seg.reduce((a, b) => a + b, 0) / seg.length : n / 30;
+    const s = seg.length ? seg.reduce((a, b) => a + b, 0) / seg.length : energy.length ? 0 : n / 30;   // past the curve's end: 0; length only when there is no curve at all
     scored.push({ q: { text, at: c.at, until }, s });
   }
   return scored.sort((a, b) => b.s - a.s || a.q.at - b.q.at).slice(0, most).map(x => x.q).sort((a, b) => a.at - b.at);
