@@ -56,6 +56,7 @@ def _posts(db: Session, ids: list) -> dict: return {p.id: p for p in db.scalars(
 
 @router.delete("/me/library/history")
 def clear_history(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)      # UX step 2: the library switch refuses this too (was open with the switch OFF)
     n = db.execute(delete(PostView).where(PostView.viewer_id == u.id)).rowcount or 0
     db.commit(); return {"ok": True, "removed": n}
 
