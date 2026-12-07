@@ -33,11 +33,44 @@ class Link(BaseModel):
 class Banner(BaseModel):
     text: str = Field(default="", max_length=160); link: str = Field(default="", max_length=300); until: int | None = Field(default=None, ge=0)      # ms; None = until it is taken away
     _l = field_validator("link")(classmethod(lambda cls, v: _link(v) if v.strip() else ""))
+# B30 (hardcoded audit, 7 Dec): the landing website's own words. Empty = the text as built (landing/src). Plain text only.
+COPY_KEYS = ("home.heroTitle", "home.heroLead", "home.ecoTitle", "home.tourTitle", "home.glowTitle", "home.glowLead", "home.hushTitle", "home.hushLead",
+             "home.loopsTitle", "home.loopsLead", "home.hoodsTitle", "home.hoodsLead", "home.whoTitle", "home.safetyTitle", "home.howTitle", "home.valuesTitle",
+             "home.langTitle", "home.langLead", "features.title", "features.lead", "company.privacyTitle", "company.aboutTitle", "company.helpTitle")
+SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,40}$")
+def _plain(v: str, n: int) -> str:
+    v = " ".join(str(v).split())
+    if len(v) > n or "<" in v or ">" in v: raise ValueError(f"Plain text up to {n} characters")
+    return v
+class FeatureText(BaseModel):
+    tagline: str = Field(default="", max_length=140); summary: str = Field(default="", max_length=600)
+    _t = field_validator("tagline")(classmethod(lambda cls, v: _plain(v, 140)))
+    _s = field_validator("summary")(classmethod(lambda cls, v: _plain(v, 600)))
+
 class Look(BaseModel):
     banner: Banner = Banner(); header: list[Link] = Field(default_factory=list, max_length=4); footer: list[Link] = Field(default_factory=list, max_length=8)
     note: str = Field(default="", max_length=200); title: str = Field(default="", max_length=70); description: str = Field(default="", max_length=300)
     hideFromSearch: bool = False
     hidePages: list[Literal["features", "products", "creators", "business", "advertisers", "about"]] = Field(default_factory=list, max_length=6)   # R160: landing only; legal, safety, help, contact and sign-in pages always stay
+    texts: dict[str, str] = Field(default_factory=dict, max_length=len(COPY_KEYS))      # B30: landing only; key → plain text (empty key = as built)
+    features: dict[str, FeatureText] = Field(default_factory=dict, max_length=80)      # B30: landing only; feature slug → tagline/summary
+    hideFeatures: list[str] = Field(default_factory=list, max_length=80)      # B30: landing only; slugs left out of the features lists
+    @field_validator("texts")
+    @classmethod
+    def _copy(cls, v):
+        bad = [k for k in v if k not in COPY_KEYS]
+        if bad: raise ValueError(f"Unknown text: {bad[0]}")
+        return {k: _plain(t, 600) for k, t in v.items() if str(t).strip()}
+    @field_validator("features")
+    @classmethod
+    def _feat(cls, v):
+        if any(not SLUG.match(k) for k in v): raise ValueError("A feature is named by its slug (a-z, 0-9, -)")
+        return {k: t for k, t in v.items() if t.tagline or t.summary}
+    @field_validator("hideFeatures")
+    @classmethod
+    def _hide(cls, v):
+        if any(not SLUG.match(k) for k in v): raise ValueError("A feature is named by its slug (a-z, 0-9, -)")
+        return sorted(set(v))
 EMPTY = Look().model_dump()
 
 def looks(db: Session) -> dict[str, dict]:
@@ -60,6 +93,7 @@ def put_look(site: str, b: LookIn, a: M.User = Depends(perm("config.write")), db
     from .kvutil import kv_lock
     if site not in SITES: raise HTTPException(404, "Unknown website")
     if b.hidePages and site != "landing": raise HTTPException(422, "Only the landing website has pages that can be hidden")
+    if (b.texts or b.features or b.hideFeatures) and site != "landing": raise HTTPException(422, "Only the landing website's text can be changed here")
     r = kv_lock(db, NS, site, {}); new = b.model_dump(exclude={"was", "reason"})
     if {**EMPTY, **(r.value or {})} != b.was.model_dump(): db.rollback(); raise HTTPException(409, "Somebody changed this website since. Load it again")
     r.value = new; changed = [k for k in new if new[k] != b.was.model_dump()[k]]

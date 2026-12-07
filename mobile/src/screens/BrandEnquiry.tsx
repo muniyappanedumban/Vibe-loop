@@ -32,7 +32,7 @@ export function WorkWithMe({ route, navigation }: any) {
         <Field label={$t("app.screens.BrandEnquiry.brand_or_company", "Brand or company")} value={brand} onChangeText={setBrand} maxLength={80} />
         <Field label={$t("app.screens.BrandEnquiry.contact_email_only_the_creator_sees_it", "Contact email (only the creator sees it)")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={254} />
         <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.BrandEnquiry.budget", "Budget")}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{f.budgets.map((b: string) => <Chip key={b} label={BUDGET[b] ?? b} active={budget === b} onPress={() => setBudget(b)} />)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{f.budgets.map((b: string) => <Chip key={b} label={f.budgetLabels?.[b] ?? BUDGET[b] ?? b} active={budget === b} onPress={() => setBudget(b)} />)}</View>
         <Field label={$t("app.screens.BrandEnquiry.what_do_you_have_in_mind", "What do you have in mind?")} value={msg} onChangeText={setMsg} multiline maxLength={1500} />
         <Btn style={{ marginTop: 12 }} title={$t("app.screens.BrandEnquiry.send_enquiry", "Send enquiry")} disabled={busy || brand.trim().length < 2 || msg.trim().length < 10 || !email.includes('@')} onPress={send} />
       </>}
@@ -64,7 +64,7 @@ export function BrandEnquiries() {
       </Card>
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>{$t("app.screens.BrandEnquiry.no_enquiries_yet", "No enquiries yet.")}</Text> :
         rows.map(r => <Card key={r.id} style={{ marginBottom: 8 }}>
-          <Text style={T.h3}>{r.brand} · {BUDGET[r.budget] ?? r.budget}</Text>
+          <Text style={T.h3}>{r.brand} · {r.budgetLabel ?? BUDGET[r.budget] ?? r.budget}</Text>
           <Text style={T.small}>{$t("app.screens.BrandEnquiry.from", "from")} {r.from.name} (@{String(r.from.handle).replace(/^@/, '')}) · {date(r.at)} · {r.status}</Text>
           <Text style={[T.body, { marginVertical: 6 }]}>{r.message}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>

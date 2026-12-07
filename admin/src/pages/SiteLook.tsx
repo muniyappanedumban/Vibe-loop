@@ -7,8 +7,15 @@ import { api } from '../api';
 type L = { text: string; link: string };
 /** R160: landing pages staff may hide (backend/app/site_look.py Look.hidePages). */
 const LANDING_PAGES: [string, string][] = [['features', 'Features'], ['products', 'Our other apps'], ['creators', 'Creators'], ['business', 'Business'], ['advertisers', 'Advertisers'], ['about', 'About']];
-type Look = { banner: { text: string; link: string; until: number | null }; header: L[]; footer: L[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages?: string[] };
+type Look = { banner: { text: string; link: string; until: number | null }; header: L[]; footer: L[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages?: string[]; texts?: Record<string, string>; features?: Record<string, { tagline: string; summary: string }>; hideFeatures?: string[] };
 const PATH = '/admin/site-look';
+/** B30: the landing website's own words (backend site_look.COPY_KEYS). Empty = the text the website was built with. */
+const TEXTS: [string, string][] = [['home.heroTitle', 'Home: main title'], ['home.heroLead', 'Home: first paragraph'], ['home.ecoTitle', 'Home: "inside" title'], ['home.tourTitle', 'Home: screens title'],
+  ['home.glowTitle', 'Home: Glow title'], ['home.glowLead', 'Home: Glow text'], ['home.hushTitle', 'Home: Hush title'], ['home.hushLead', 'Home: Hush text'], ['home.loopsTitle', 'Home: Loops title'],
+  ['home.loopsLead', 'Home: Loops text'], ['home.hoodsTitle', 'Home: Hoods title'], ['home.hoodsLead', 'Home: Hoods text'], ['home.whoTitle', 'Home: makers and business title'],
+  ['home.safetyTitle', 'Home: safety title'], ['home.howTitle', 'Home: how it works title'], ['home.valuesTitle', 'Home: promises title'], ['home.langTitle', 'Home: language title'],
+  ['home.langLead', 'Home: language text'], ['features.title', 'Features page: title'], ['features.lead', 'Features page: text'], ['company.privacyTitle', 'Safety page: title'],
+  ['company.aboutTitle', 'About page: title'], ['company.helpTitle', 'Help page: title']];
 const NAMES: Record<string, string> = { pages: 'Public profile, post and help pages', landing: 'Public website', webapp: 'User web app', adsPortal: 'Ads Manager website' };
 const day = (t: number | null) => (t ? new Date(t + 19_800_000 - 1).toISOString().slice(0, 10) : '');      // the last day it is shown, India time
 
@@ -31,7 +38,7 @@ export function SiteLook() {
   const save = async () => { setBusy(true); setMsg(null);
     try { const now = await api<Look>(`${PATH}/${site}`, { method: 'PUT', body: { ...v, was, reason: reason.trim() } }); setAll({ ...all, [site]: now }); setReason(''); setMsg('Saved. Visitors see it within a minute or so.'); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  return <Card title="Header, footer and search details">
+  return <><Card title="Header, footer and search details">
     <p className="muted small">Adds to a website; its own menu, the legal links and the credit always stay. Leave a field empty to keep what the website has.</p>
     <label className="small">Website <select value={site} disabled={busy} onChange={e => { setSite(e.target.value); setMsg(null); }}>{Object.keys(all).map(k => <option key={k} value={k}>{NAMES[k] ?? k}</option>)}</select></label>
     <div className="grid" style={{ gap: 12, marginTop: 12 }}>
@@ -47,12 +54,57 @@ export function SiteLook() {
       <label className="small"><input type="checkbox" checked={v.hideFromSearch} onChange={e => up({ hideFromSearch: e.target.checked })} /> Ask search engines not to list this website</label>
       {site === 'landing' ? <div><b>Pages shown</b> <span className="muted small">Legal, safety, help, contact and sign-in pages always stay.</span><span className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
         {LANDING_PAGES.map(([k, name]) => <label key={k} className="small"><input type="checkbox" checked={!(v.hidePages ?? []).includes(k)} onChange={e => up({ hidePages: e.target.checked ? (v.hidePages ?? []).filter(x => x !== k) : [...(v.hidePages ?? []), k] })} /> {name}</label>)}</span></div> : null}
+      {site === 'landing' ? <LandingText v={v} up={up} /> : null}
     </div>
     <div className="row" style={{ flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
       <label className="small">Reason <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
       <button className="btn sm" disabled={busy || !changed || reason.trim().length < 5} onClick={save}>Save</button>
       <button className="btn sm ghost" disabled={busy} onClick={() => { setMsg(null); load(); }}>Load again</button>
     </div>
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+  </Card><EnquiryBands /></>;
+}
+
+/** B30: the landing website's text and feature words. Empty keeps the text the website was built with; plain text only. */
+function LandingText({ v, up }: { v: Look; up: (x: Partial<Look>) => void }) {
+  const t = v.texts ?? {}; const f = v.features ?? {}; const [slug, setSlug] = useState('');
+  const setT = (k: string, val: string) => up({ texts: { ...t, [k]: val } });
+  const setF = (k: string, x: Partial<{ tagline: string; summary: string }>) => up({ features: { ...f, [k]: { ...({ tagline: '', summary: '' }), ...(f[k] ?? {}), ...x } } });
+  return <details><summary><b>Website text</b> <span className="muted small">Empty keeps the words the website was built with.</span></summary>
+    <div className="grid" style={{ gap: 8, marginTop: 8 }}>
+      {TEXTS.map(([k, name]) => <label key={k} className="small">{name} <textarea value={t[k] ?? ''} maxLength={600} rows={k.endsWith('Lead') || k.endsWith('lead') ? 3 : 1} style={{ width: '100%' }} onChange={e => setT(k, e.target.value)} /></label>)}
+      <b>Features</b> <span className="muted small">By the feature's web address name (for example glow, hush, hoods).</span>
+      {Object.keys(f).map(k => <div key={k} className="row" style={{ flexWrap: 'wrap', gap: 8 }}><code>{k}</code>
+        <input aria-label={`${k} tagline`} placeholder="Tagline" value={f[k].tagline} maxLength={140} onChange={e => setF(k, { tagline: e.target.value })} />
+        <input aria-label={`${k} summary`} placeholder="Summary" value={f[k].summary} maxLength={600} style={{ width: 320 }} onChange={e => setF(k, { summary: e.target.value })} />
+        <button className="btn sm ghost" onClick={() => { const n = { ...f }; delete n[k]; up({ features: n }); }}>Remove</button></div>)}
+      <span className="row" style={{ gap: 8 }}><input aria-label="Feature name" placeholder="glow" value={slug} maxLength={41} onChange={e => setSlug(e.target.value.toLowerCase())} />
+        <button className="btn sm ghost" disabled={!/^[a-z0-9][a-z0-9-]{1,40}$/.test(slug) || slug in f} onClick={() => { setF(slug, {}); setSlug(''); }}>Change a feature's words</button></span>
+      <label className="small">Features left out of the lists (names, separated by commas) <input value={(v.hideFeatures ?? []).join(', ')} style={{ width: 320 }}
+        onChange={e => up({ hideFeatures: e.target.value.split(/[\s,]+/).filter(Boolean) })} /></label>
+    </div></details>;
+}
+
+/** B23 (hardcoded audit): the words of the budget bands in creators' brand-enquiry forms (same config permission as this page).
+    The bands stay fixed so older enquiries keep their meaning; staff can reword them or leave some out of the form. */
+function EnquiryBands() {
+  const { Card } = KIT;
+  type S = { bands: string[]; labels: Record<string, string>; shown: string[]; builtIn: Record<string, string> };
+  const [s, setS] = useState<S | null>(null); const [words, setWords] = useState<Record<string, string>>({}); const [hidden, setHidden] = useState<string[]>([]);
+  const [reason, setReason] = useState(''); const [msg, setMsg] = useState<string | null>(null);
+  const take = (x: S) => { setS(x); setWords(Object.fromEntries(x.bands.map(b => [b, x.labels[b] === x.builtIn[b] ? '' : x.labels[b]]))); setHidden(x.bands.filter(b => !x.shown.includes(b))); };
+  useEffect(() => { api<S>('/admin/brand-enquiries/settings').then(take).catch(e => setMsg((e as Error).message)); }, []);
+  if (!s) return <Card title="Brand enquiry budgets"><p className="muted small" role="status">{msg ?? 'Loading…'}</p></Card>;
+  const save = async () => { setMsg(null);
+    try { take(await api<S>('/admin/brand-enquiries/settings', { method: 'PUT', body: { labels: words, hidden, reason: reason.trim() } })); setReason(''); setMsg('Saved.'); }
+    catch (e) { setMsg((e as Error).message); } };
+  return <Card title="Brand enquiry budgets">
+    <p className="muted small">The budget choices in creators' brand-enquiry forms. Empty keeps the built-in words.</p>
+    {s.bands.map(b => <span key={b} className="row" style={{ gap: 8 }}>
+      <input aria-label={`${s.builtIn[b]}: words`} placeholder={s.builtIn[b]} value={words[b] ?? ''} maxLength={30} onChange={e => setWords({ ...words, [b]: e.target.value })} />
+      <label className="small"><input type="checkbox" checked={!hidden.includes(b)} onChange={e => setHidden(e.target.checked ? hidden.filter(x => x !== b) : [...hidden, b])} /> Offered</label></span>)}
+    <span className="row" style={{ gap: 8, marginTop: 8 }}><label className="small">Reason <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
+      <button className="btn sm" disabled={reason.trim().length < 5} onClick={save}>Save</button></span>
     {msg ? <p className="small" role="status">{msg}</p> : null}
   </Card>;
 }

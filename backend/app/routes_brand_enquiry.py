@@ -14,6 +14,7 @@ from .db import get_db
 from . import models as M
 from .kvutil import kv_by, kv_ms_col
 from .security import current_user
+from .perms import perm
 
 router = APIRouter()
 from .config_resolver import BASE
@@ -24,6 +25,36 @@ def _gate(db: Session, u: M.User):
     from .realtime import feature
     if not feature(db, u, "brandEnquiries"): raise HTTPException(403, "Brand enquiries are turned off")
 BUDGETS = ("under_10k", "10k_50k", "50k_2l", "2l_plus", "not_sure")
+# B23 (hardcoded audit): the words of each budget band come from admin (GET/PUT /admin/brand-enquiries/settings); the bands
+# themselves stay fixed so old enquiries keep their meaning. Staff may also leave bands out of the form. Empty = as built.
+BUDGET_WORDS = {"under_10k": "Under ₹10k", "10k_50k": "₹10k–50k", "50k_2l": "₹50k–2L", "2l_plus": "₹2L+", "not_sure": "Not sure yet"}
+
+
+def _words(db: Session) -> tuple[dict, list]:
+    r = db.get(M.KV, ("enq_settings", "budgets")); v = (r.value if r else None) or {}
+    words = {k: (v.get("labels") or {}).get(k) or BUDGET_WORDS[k] for k in BUDGETS}
+    return words, [k for k in BUDGETS if k not in (v.get("hidden") or [])]
+
+
+class EnqSettingsIn(BaseModel):
+    labels: dict[str, str] = Field(default_factory=dict); hidden: list[str] = Field(default_factory=list, max_length=4)
+    reason: str = Field(min_length=5, max_length=300)
+
+
+@router.get("/admin/brand-enquiries/settings")
+def get_enq_settings(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)):
+    words, shown = _words(db); return {"bands": list(BUDGETS), "labels": words, "shown": shown, "builtIn": BUDGET_WORDS}
+
+
+@router.put("/admin/brand-enquiries/settings")
+def put_enq_settings(b: EnqSettingsIn, a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
+    if set(b.labels) - set(BUDGETS) or set(b.hidden) - set(BUDGETS): raise HTTPException(400, f"Bands: {', '.join(BUDGETS)}")
+    labels = {k: " ".join(v.split()) for k, v in b.labels.items() if v.strip()}
+    if any(len(v) > 30 or "<" in v for v in labels.values()): raise HTTPException(400, "Each band's words: plain text, up to 30 characters")
+    from .kvutil import kv_put
+    from .security import audit
+    kv_put(db, "enq_settings", "budgets", {"labels": labels, "hidden": sorted(set(b.hidden))}); audit(db, a.handle, "brand_enquiry.settings", f"{labels} hidden {b.hidden}: {b.reason}"[:500]); db.commit()
+    return get_enq_settings(a, db)
 STATUSES = ("new", "replied", "declined", "spam")
 DAY = 86_400_000; KEEP = 180 * DAY; PER_DAY = 5
 EMAIL = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[a-z]{2,}$", re.I)
@@ -43,7 +74,7 @@ def form(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     t = db.get(M.User, uid)
     if gone_for(u, t) or blocked_between(db, u.id, t.id): raise HTTPException(404, "Not found")
     o = _open(db, uid)
-    return {"open": bool(o.get("on")) and not _teen(t), "note": o.get("note") or "", "budgets": list(BUDGETS), "name": t.name}
+    return {"open": bool(o.get("on")) and not _teen(t), "note": o.get("note") or "", "budgets": _words(db)[1], "budgetLabels": _words(db)[0], "name": t.name}
 
 
 class OpenIn(BaseModel):
@@ -75,7 +106,7 @@ def send(uid: str, b: EnqIn, u: M.User = Depends(current_user), db: Session = De
     if blocked_between(db, u.id, t.id) or not _open(db, uid).get("on") or not is_known_adult(t): raise HTTPException(404, "This creator isn't taking enquiries")
     from .adult import need_adult; need_adult(u, "Brand enquiries are for adult accounts")
     if not EMAIL.match(b.email.strip()): raise HTTPException(400, "Enter a valid contact email")
-    if b.budget not in BUDGETS: raise HTTPException(400, f"Budget: one of {', '.join(BUDGETS)}")
+    if b.budget not in _words(db)[1]: raise HTTPException(400, f"Budget: one of {', '.join(BUDGETS)}")
     now = M.now_ms()
     ns, at = kv_ms_col("enq", "at")
     for r in db.scalars(select(M.KV).where(ns, at < now - KEEP).limit(1000)): db.delete(r)
@@ -100,7 +131,7 @@ def inbox(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         if v.get("status") == "spam" or now - v.get("at", 0) > KEEP: continue
         a = db.get(M.User, v["from"])
         if gone_for(u, a): continue
-        out.append({**v, "from": {"id": a.id, "name": a.name, "handle": a.handle}})
+        out.append({**v, "budgetLabel": _words(db)[0].get(v.get("budget"), v.get("budget")), "from": {"id": a.id, "name": a.name, "handle": a.handle}})
     return sorted(out, key=lambda x: -x["at"])[:200]
 
 
