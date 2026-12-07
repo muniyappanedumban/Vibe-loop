@@ -23,6 +23,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, NotReady, useToast, Tag } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { offeredFor } from '../lib/lensFx';
+import { readPreset, startSpeed, type Taken } from '../lib/editorPreset';
 import { LENSES, Media } from '../components/Lens';
 import { STRENGTHS, lensWith, recipeOf } from '../lib/recipe';
 import { CATS as FCATS, rowOf, keyOf, type CatalogItem } from '../lib/filterCatalog';
@@ -92,6 +93,7 @@ export function NewPost({ navigation, route }: any) {
   const [lens, setLens] = useState<string>('none'); const [power, setPower] = useState(1); const [layers, setLayers] = useState<Layer[]>([]); const magic = React.useRef<Layer[]>([]); const looks = useLooksOn(); const drawn = lensWith(lens, { look: lens, strength: power }, looks); const [look, setLook] = useState<string | null>(null); const [hue, setHue] = useState(280); const [bg, setBg] = useState(BGS[0]);
   const longOn = useSwitch('longThoughts'); const capMax = captionMax(mode, longOn);   // L1146 long thoughts (OFF)
   const mf = useMojiField(text, v => { if (v.length <= capMax) setText(v); });   // emoji keyboard (features.emojiKeyboard, OFF)
+  const presetRef = React.useRef<Taken>({});   // R171: read by the clip reset below, set where the preset is read
   const [vEdit, setVEdit] = useState<VideoEdit>({ trimStart: 0, trimEnd: 0, speed: 1, captions: [] }); const [capText, setCapText] = useState(''); const [capAlign, setCapAlign] = useState<Caption['align']>('center'); const [capStyle, setCapStyle] = useState<Caption['style']>('pop'); const [capAt, setCapAt] = useState(0); const [moodPicked, setMood] = useState('Happy'); const moods = useMoods(), mood = moodFor(moods, moodPicked);
   const [place, setPlace] = useState(''); const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null); const [locOpen, setLocOpen] = useState(false);
   const [collab, setCollab] = useState(''); const [sound, setSound] = useState<string | null>(null); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet' | 'members'>('public'); const [minTier, setMinTier] = useState<string | null>(null); /* R105: 'members' only with both levels on */ const [heldChoice, setHeldChoice] = useState(false);   // a draft said "only these people": not sent until it is chosen again
@@ -112,7 +114,7 @@ export function NewPost({ navigation, route }: any) {
   const mediaHelpersOn = useConfig(x => x.cfg.features.mediaHelpers === true);   // R71 area 12 (vibeloop2 e2fc1708), OFF
   const local = first ? { uri: first.file.uri, mime: first.file.mime, kind: first.file.kind, duration: first.file.durationSec ?? 0 } : null;
   const extra = tray.items.slice(1).map(x => ({ uri: x.file.uri, mime: x.file.mime, kind: x.file.kind }));
-  useEffect(() => { const d = first?.file.durationSec ?? 0; setVEdit(v => ({ trimStart: 0, trimEnd: d, speed: 1, captions: [], coverAt: undefined, ...(v.voice ? { voice: v.voice } : {}) })); }, [first?.id]);
+  useEffect(() => { const d = first?.file.durationSec ?? 0; setVEdit(v => ({ trimStart: 0, trimEnd: d, speed: startSpeed(presetRef.current, first?.file.kind), captions: [], coverAt: undefined, ...(v.voice ? { voice: v.voice } : {}) })); }, [first?.id]);
   const { toast, show } = useToast();
   // #103: a one-off celebration for someone's very first Drop
   const [party, setParty] = useState(false); const firstRef = React.useRef(!so.posts.some((p: any) => p.mine || p.by === 'me'));
@@ -143,6 +145,11 @@ export function NewPost({ navigation, route }: any) {
   const pickHook = (p: HookPick | null) => { setHook(p); setVEdit(v => ({ ...v, captions: withHook(v.captions, p?.text ?? '', v.trimStart, p?.tpl ?? { style: 'reveal' }) })); };
   const vidMax = mode === 'story' ? blinkVidMax : videoMaxSec(videoType, limits, postVidMax); const hashOn = glow?.hashtags !== false; const mentOn = glow?.mentions !== false;
   const lenses = useMemo(() => (Array.isArray(glow?.lenses) ? LENSES.filter(l => l.key === 'none' || glow!.lenses.includes(l.key)) : LENSES), [glow?.lenses]);
+  // R171 "Use as template" (features.flicksTemplate, OFF): the preset's look and speed are where editing starts; the person changes them as usual.
+  const templateOn = useConfig(c => (c.cfg.features as any).flicksTemplate === true);
+  const preset = useMemo(() => (templateOn ? readPreset(route?.params?.preset, lenses.map(l => l.key)) : {}), [templateOn, route?.params?.preset, lenses]);
+  presetRef.current = preset;
+  useEffect(() => { if (preset.lens && offeredFor(preset.lens, local?.kind)) { setLens(preset.lens); setPower(1); } }, [preset.lens, local?.kind]);   // a photo-only look never lands on a video
   const catOn = useConfig(x => x.cfg.features.filterCatalog === true); const catKind = local?.kind === 'video' ? 'video' : 'photo';
   const [catalog, setCatalog] = useState<{ items: CatalogItem[]; hidden: string[]; categories: string[] } | null>(null); const [fcat, setFcat] = useState<string | null>(null);
   useEffect(() => { if (!catOn || !online()) { setCatalog(null); return; } let live = true; call<any>('GET', `/filters?kind=${catKind}`).then(r => { if (live) setCatalog(r); }).catch(() => { if (live) setCatalog(null); }); return () => { live = false; }; }, [catOn, catKind]);
