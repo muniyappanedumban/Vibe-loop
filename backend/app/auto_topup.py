@@ -61,8 +61,11 @@ def run(db: Session) -> dict:
         adv_id, c = row.key, cfg(db, row.key)
         if not c["enabled"] or c["thresholdPaise"] <= 0: continue
         if not c["mandate"]: out["skipped"].append({"advertiser": adv_id, "reason": "no payment mandate"}); continue
-        from .money_settled import may_begin; may_begin(db, None, adv_id)      # a background run: nothing may start while a money change is held (bg vibeloop8)
         a = db.get(A.Advertiser, adv_id, with_for_update=True)
+        if a is None: out["skipped"].append({"advertiser": adv_id, "reason": "not found"}); continue
+        from .money_settled import may_begin; from .pay_orders import PayError
+        try: may_begin(db, None, a.owner_id)      # a background run: nothing may start while a money change is held; the owner is the user checked (vibeloop1)
+        except PayError: out["skipped"].append({"advertiser": adv_id, "reason": "account closing"}); continue
         if wallet(db, adv_id) >= c["thresholdPaise"]: continue
         if not a or a.status != "verified": out["skipped"].append({"advertiser": adv_id, "reason": "not verified"}); continue
         if used_this_month(db, adv_id) + c["amountPaise"] > c["monthlyCapPaise"]:
