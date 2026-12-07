@@ -116,6 +116,7 @@ import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoj
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
+import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
@@ -2895,7 +2896,7 @@ GUIDES.push(
     <>In Push Center enter a member’s user id and press <b>Send test</b>; the result and any Expo error appear in Recent sends.</>] },
 );
 /** §05 sidebar: group headers in spec order, a filter box and starred favourites (kept on this browser). */
-function SideNav({ pages, slug, badge }: { pages: (readonly [string, string])[]; slug: string; badge: Partial<Record<string, number>> }) {
+function SideNav({ pages, slug, badge, v2 = false }: { pages: (readonly [string, string])[]; slug: string; badge: Partial<Record<string, number>>; v2?: boolean }) {
   const [f, setF] = useState(''); const [favs, setFavs] = useState<string[]>(loadFavs);
   const toggle = (k: string) => { const n = favs.includes(k) ? favs.filter(x => x !== k) : [...favs, k]; setFavs(n); saveFavs(n); };
   const ql = f.trim().toLowerCase();
@@ -2906,7 +2907,7 @@ function SideNav({ pages, slug, badge }: { pages: (readonly [string, string])[];
   return <nav>
     <input className="navfilter" aria-label="Filter admin pages" placeholder="Find a page…" value={f} onChange={e => setF(e.target.value)} />
     {fav.length ? <><h6 className="navh">Favourites</h6>{fav.map(link)}</> : null}
-    {[...NAV_GROUPS, 'Other' as const].map(g => { const items = shown.filter(([k]) => groupOf(k) === g); return items.length ? <Fragment key={g}><h6 className="navh">{g}</h6>{items.map(link)}</Fragment> : null; })}
+    {(v2 ? [...V2_GROUPS, 'Other' as const] : [...NAV_GROUPS, 'Other' as const]).map(g => { const items = shown.filter(([k]) => (v2 ? v2GroupOf(k) : groupOf(k)) === g); return items.length ? <Fragment key={g}><h6 className="navh">{g}</h6>{items.map(link)}</Fragment> : null; })}
   </nav>;
 }
 
@@ -3167,6 +3168,8 @@ function Console() {
   const mp = useApi<MyPerms>('/admin/me/permissions');
   const can = (k: string) => !PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => !!mp.data?.perms.includes(x));   // a|b: either
   const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k));
+  // Admin Manager V2: the server switch adminLayoutV2 (config base features, OFF unless the owner turns it on). Strict: only true counts.
+  const layers = useApi<LayersRes>('/admin/config/layers'); const v2 = layers.data?.layers.base?.features?.adminLayoutV2 === true;
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
   const View = VIEWS[slug];
   const title = PAGES.find(p => p[0] === slug)![1];
@@ -3177,7 +3180,7 @@ function Console() {
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <aside className="side" aria-label="Admin navigation">
         <div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
-        <SideNav pages={pages} slug={slug} badge={badge} />
+        <SideNav pages={pages} slug={slug} badge={badge} v2={v2} />
         <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
         <p className="madeby side-madeby">{MADE_BY.crafted}</p>
       </aside>
@@ -3272,7 +3275,14 @@ function useFeatureSwitches() {
   const reg = useApi<RegRow[]>('/admin/features/registry');
   const base = layers.data?.layers.base ?? {};
   const on = (k: string) => featureOn(base.features?.[k], k, reg.data);     // unset = the registry default, never assumed ON (R94 J3v2)
-  const flip = (k: string, label: string) => run(() => api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...(base.features ?? {}), [k]: !on(k) } } }), `${label} ${on(k) ? 'switched off' : 'switched on'} for everyone`, layers.reload);
+  // Admin Manager V2: a sensitive switch asks for a reason first; the reason goes with the save (?why=) and into the audit line.
+  const v2 = layers.data?.layers.base?.features?.adminLayoutV2 === true;
+  const flip = async (k: string, label: string) => {
+    let why = '';
+    const sens = reg.data?.find(x => x.key === k)?.sensitivity;
+    if (v2 && sens && sens !== 'normal') { const r = await ask(`Why change “${label}” for everyone? (kept in the audit log)`); if (!r || r.trim().length < 3) return; why = r.trim(); }
+    run(() => api(`/admin/config/base${why ? '?why=' + encodeURIComponent(why) : ''}`, { method: 'PUT', body: { ...base, features: { ...(base.features ?? {}), [k]: !on(k) } } }), `${label} ${on(k) ? 'switched off' : 'switched on'} for everyone`, layers.reload);
+  };
   const sw = (k: string, label: string) => <span className="row fsw"><span className="small muted">{label}</span><Toggle label={label} on={on(k)} onClick={() => flip(k, label)} disabled={busy || !layers.data || !reg.data} /></span>;
   return { layers, on, sw, base };
 }
