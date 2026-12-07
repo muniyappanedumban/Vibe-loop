@@ -46,3 +46,30 @@ export const ACTION_WORDS: Record<CampaignAction, { button: string; confirm: str
   archive: { button: 'Archive', confirm: 'Move this campaign to the archive? You can bring it back later.' },
   unarchive: { button: 'Bring back', confirm: 'Bring this campaign back from the archive?' },
 };
+
+// ---- R177 budget change (bg vibeloop3's refs/keep/vl3-budget 800c5c8a3, campaign_budget.py), behind adsBudgetChange (strict OFF) ----
+//   PUT /business/campaigns/{cid}/budget {budget (paise, 100..100,000,000), reason (5..300)}
+//   200 the campaign · 202 {approvalRequired, request} a large raise waits for a second person · 402 money · 403 a raise by a
+//   non-owner · 409 below spent / unchanged / a status that can't change · 404 switch off or not yours
+export const BUDGET_STATES = ['approved', 'active', 'paused'] as const;
+export const budgetOn = (features: Record<string, unknown> | null | undefined) => features?.adsBudgetChange === true;
+/** Who may open the budget editor at all: a campaign writer, on a campaign whose budget can change. */
+export const mayEditBudget = (status: string, can: readonly string[] | undefined) =>
+  (BUDGET_STATES as readonly string[]).includes(status) && (!can || can.includes('campaigns.write'));
+
+export type BudgetCheck = { ok: true; paise: number; raise: boolean } | { ok: false; error: string };
+/** The person's rupee text, checked before anything is sent: whole paise in the server's range, not below what is spent, not the
+ *  same budget, a raise only for the owner (the server refuses it otherwise), and a reason of 5 to 300 letters. */
+export function checkBudget(text: string, reason: string, c: { budget: number; spent: number }, owner: boolean): BudgetCheck {
+  const t = text.replace(/[,₹\s]/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(t)) return { ok: false, error: 'Enter the new budget in rupees, e.g. 2500 or 2500.50.' };
+  const paise = Math.round(Number(t) * 100);
+  if (paise < 100 || paise > 100_000_000) return { ok: false, error: 'A budget is between ₹1 and ₹10,00,000.' };
+  if (paise === c.budget) return { ok: false, error: 'That is already the budget.' };
+  if (paise < (c.spent || 0)) return { ok: false, error: 'The budget can’t be lower than what is already spent.' };
+  const raise = paise > c.budget;
+  if (raise && !owner) return { ok: false, error: 'Only the business owner can raise a budget. You can lower it.' };
+  const r = reason.trim().length;
+  if (r < 5 || r > 300) return { ok: false, error: 'Say why in a few words (5 to 300 letters).' };
+  return { ok: true, paise, raise };
+}
