@@ -84,6 +84,22 @@ def _ads_manager_on(request, monkeypatch):
         monkeypatch.setitem(BASE["features"], "adsManager", True); monkeypatch.setitem(BASE["features"], "partnerships", True); monkeypatch.setitem(BASE["features"], "adworks.measure", True); monkeypatch.setitem(BASE["features"], "adworks.teamRoles", True)      # test_ads_parts_closed proves it OFF
 
 @pytest.fixture(autouse=True)
+def _base_change_clears_config_cache(monkeypatch):
+    """CI 47907896460 (block_newer test_loop[False], travel test_one_account_closed_and_open_again): a test turns a switch on in BASE after
+    the client fixture cleared the config cache, but a thread left from an earlier test (or anything else) may have resolved the config for
+    another viewer slab in between. That entry was built from the old BASE and is served for CONFIG_CACHE_TTL_SEC, so one person sees the
+    switch off and another on. In production BASE never changes at run time and every config write invalidates the cache; here a test's change
+    to BASE does the same (bg vibeloop4)."""
+    from app.config_resolver import BASE
+    from app.cache import cache
+    real = monkeypatch.setitem
+    def setitem(dic, name, value):
+        real(dic, name, value)
+        if dic is BASE or any(dic is v for v in BASE.values()): cache.clear()
+    monkeypatch.setitem = setitem
+
+
+@pytest.fixture(autouse=True)
 def _no_expo(monkeypatch):
     """Nothing goes to Expo from any test: its URL answers here (empty tickets), and sends run inline so none outlives this stub on push.POOL.
     Any other URL goes to the real httpx.post (the outbound guard still refuses it). A test that looks at what was sent sets its own post over this one."""
