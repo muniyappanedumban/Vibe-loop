@@ -189,8 +189,8 @@ META["learnRoute"] = ("glow", "vibeloop4", "normal", [])      # R186 Learn Route
 META["learnRouteMobile"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
 META["learnRouteWeb"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
 META["learnRouteLanding"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
-META["learnRouteAdsWeb"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
-META["learnRouteAdsMobile"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteAdsWeb"] = ("glow", "vibeloop4", "normal", ["learnRoute", "adsManager"])      # R186 Learn Route, OFF
+META["learnRouteAdsMobile"] = ("glow", "vibeloop4", "normal", ["learnRoute", "adsManager"])      # R186 Learn Route, OFF
 META["learnRouteSearch"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
 META["learnRoutePhysical"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
 META["learnRouteOnline"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
@@ -199,12 +199,12 @@ META["learnRouteMap"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R
 META["learnRoutePlanner"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
 META["learnRouteSaved"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
 META["learnRouteFree"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
-META["learnRoutePaid"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRoutePaid"] = ("glow", "vibeloop4", "money", ["learnRoute"])      # R186 Learn Route, OFF
 META["learnRouteFeatured"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
 META["learnRouteHush"] = ("hush", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
 META["learnRouteGlow"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
 META["learnRouteNotify"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
-META["learnRouteAds"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteAds"] = ("glow", "vibeloop4", "normal", ["learnRoute", "adsManager"])      # R186 Learn Route, OFF
 META.update({"partnerHubRoles": ("reach", "vibeloop3", "normal", ["adsManager"])})   # R169 §9, OFF
 META["adsManagerApp"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # R180 Ads Manager section in the app, OFF
 # vibeloop7's switch audit: Ads keys that had no META. Owner and module only; no dependencies are added, so nothing changes what is on or off
