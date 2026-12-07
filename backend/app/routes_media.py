@@ -53,15 +53,18 @@ def upload(file: UploadFile = File(...), videoType: str | None = Query(default=N
     from .user_app import setting
     pmax = max(1, min(int(setting(db, "limits.photoUploadMaxMB", u) or 5), 50)) * 1024 * 1024        # R96: admin keys, clamped both ends (read into memory)
     vmax = max(1, min(int(setting(db, "limits.videoUploadMaxMB", u) or 50), 200)) * 1024 * 1024
-    data = file.file.read(max(pmax, vmax) + 1)      # not async: ffprobe, the scan and the bucket would stop the whole process meanwhile
-    if (t := sniff(data[:16])): kind = "image"
-    elif (t := sniff_video(data[:16])): kind = "video"
+    # UX (bg vibeloop2 LOW): decide from the first bytes, so a refused upload is never read in full. The rest is read only when it is allowed.
+    head = file.file.read(16)
+    if (t := sniff(head)): kind = "image"
+    elif (t := sniff_video(head)): kind = "video"
     else: raise HTTPException(415, "Only JPEG, PNG, WebP or GIF images, or MP4, MOV or WebM videos are allowed")
     allowed = setting(db, "limits.allowedPhotoFormats" if kind == "image" else "limits.allowedVideoFormats", u) or []      # UX 7 Dec: the admin's formats, refused on the server
     fmt = {"image": {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}, "video": {"video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm"}}[kind][t[0]]
     if fmt not in allowed: raise HTTPException(415, f"This {kind} format ({fmt}) is switched off for uploads")
     from .realtime import feature as _feature
-    if not _feature(db, u, "photoUploads" if kind == "image" else "videoUploads"): raise HTTPException(403, f"{kind.capitalize()} uploads are switched off")      # UX step 3: refused before anything is kept
+    if not _feature(db, u, "photoUploads" if kind == "image" else "videoUploads"): raise HTTPException(403, f"{kind.capitalize()} uploads are switched off")      # UX step 3: refused before anything is kept, and before the body is read
+    file.file.seek(0)
+    data = file.file.read(max(pmax, vmax) + 1)      # not async: ffprobe, the scan and the bucket would stop the whole process meanwhile
     from .media_ready import need as can_process; can_process(db, kind)      # gap L1544: never keep an upload that can't be processed (switch, OFF)
     if kind == "image" and len(data) > pmax: raise HTTPException(413, f"Photos must be {pmax // 1048576} MB or smaller")
     if kind == "video" and len(data) > vmax: raise HTTPException(413, f"Videos must be {vmax // 1048576} MB or smaller")

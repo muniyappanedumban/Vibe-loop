@@ -58,9 +58,11 @@ def conv_media(cid: str, kind: Literal["media", "files", "links"] = "media", bef
             rows += db.scalars(q.where(M.ChatMsg.at == last.at, M.ChatMsg.id < last.id).limit(TIES)).all()
             more = db.scalar(q.where(M.ChatMsg.at < last.at).limit(1)) is not None or len(rows) == limit + TIES
     from .routes_media import signed_attachment  # chat files are private: short-lived signed links, like in the chat itself
+    from .realtime import feature as _feature
+    can_save = bool(_feature(db, u, "chatDownloads"))      # R184: the app shows Save only where this is true; viewing is unaffected
     out = []
     for m in rows:
-        item = {"id": m.id, "at": m.at, "from": "me" if m.sender == u.id else m.sender}
+        item = {"id": m.id, "at": m.at, "from": "me" if m.sender == u.id else m.sender, "canDownload": can_save}
         if kind == "links":
             item["links"] = URL_RE.findall(m.text or "")[:5]; item["text"] = (m.text or "")[:200]
             if not item["links"]: continue
@@ -71,12 +73,29 @@ def conv_media(cid: str, kind: Literal["media", "files", "links"] = "media", bef
     return {"items": out, "next": rows[-1].at if more else None, "nextId": rows[-1].id if more else None}
 
 
+@router.get("/conv/{cid}/messages/{mid}/download")
+def save_one(cid: str, mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R184 item 1: the app's Save for a chat photo or video. Refused (403) while chatDownloads is OFF; viewing is not affected.
+    It limits the app's own save only: it cannot stop a screenshot or screen capture."""
+    from .realtime import feature
+    if not feature(db, u, "chatDownloads"): raise HTTPException(403, "Saving chat media is switched off")
+    c = get_conv(db, cid, u)
+    m = db.get(M.ChatMsg, mid)
+    if not m or m.conv_id != c.id or m.deleted or not (m.attachment or {}).get("url"): raise HTTPException(404, "No such file")
+    hidden = list(((c.state or {}).get(u.id) or {}).get("hidden") or [])
+    if m.kind in ("viewonce", "snap") or m.id in hidden: raise HTTPException(404, "No such file")      # bg vibeloop2 FIX 1: a view-once is seen once and never kept; nor one deleted for me
+    from .routes_media import signed_attachment
+    a = signed_attachment({k: (m.attachment or {}).get(k) for k in ("url", "name", "size", "mime", "kind", "durationSec")}, db=db, viewer=u.id, conv=c)
+    return {"url": a["url"], "name": a.get("name")}
+
+
 # R164 (owner, 4 Dec): "Message yourself" / saved messages. A Hush chat with one member, the person; features.selfChat, OFF (admin, and per person,
 # place, account type and plan through the usual config targeting). One per person (pair_key "<id>|<id>"). Nobody else is in it, so nothing is
 # announced, pushed or counted unread. Switched off: what is in it stays readable and can be deleted or exported; nothing new is written into it.
 from .config_resolver import BASE  # noqa: E402
 from .feature_registry import META  # noqa: E402
 BASE["features"].setdefault("selfChat", False); META["selfChat"] = ("hush", "vibeloop2", "normal", [])
+BASE["features"].setdefault("chatDownloads", True); META["chatDownloads"] = ("hush", "vibeloop5", "normal", [])      # R184 item 1 (7 Dec): saving a chat photo or video; released = ON
 SELF_TITLE = "Message yourself"
 
 
