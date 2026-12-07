@@ -9,6 +9,8 @@ import { t as $t, useConfig, useLimit } from '../lib/config';
 import { uploadMedia } from '../lib/uploads';
 import { S } from '../theme/tokens';
 import { TownFile, fileProblem, fileSizeLabel, canRemoveFile } from '../lib/townFiles';
+import { mediaKindOf } from '../lib/mediaFile';
+import { useMediaViewer } from './media';
 
 /** L1246 Town file library (features.townFiles, OFF): members share documents into the Hood; open, remove your own (owner and admins: any). */
 export function TownFilesCard({ tid, role, show }: { tid: string; role: string | null; show: (m: string, err?: boolean) => void }) {
@@ -26,8 +28,10 @@ export function TownFilesCard({ tid, role, show }: { tid: string; role: string |
     setBusy(true);
     try { const up = await uploadMedia(a.uri, a.mimeType ?? 'application/octet-stream', a.name); await call('POST', `/towns/${tid}/files`, { url: up.url, name: a.name }); await load(); } catch (e: any) { show(e.message, true); } finally { setBusy(false); }
   };
-  const open = (f: TownFile) => call<{ url: string }>('GET', `/towns/${tid}/files/${f.id}`).then(r => Linking.openURL(r.url.startsWith('/') ? useSession.getState().apiUrl + r.url : r.url)).catch(e => show(e.message, true));
-  return (
+  const { open: openMedia, viewer } = useMediaViewer();
+  // a picture or video opens in the app's own viewer (owner order 7 Dec); other files still open outside
+  const open = (f: TownFile) => call<{ url: string }>('GET', `/towns/${tid}/files/${f.id}`).then(r => { const u = r.url.startsWith('/') ? useSession.getState().apiUrl + r.url : r.url; const mk = mediaKindOf(f.name); return mk ? openMedia({ uri: r.url, kind: mk }) : Linking.openURL(u);   // media: the raw address, as the bubbles use it }).catch(e => show(e.message, true));
+  return (<>
     <CCard style={{ marginBottom: S.md, gap: S.sm }}>
       <Text style={ct.h3}>{$t('app.chat.TownFiles.title', 'Files')}</Text>
       {!items.length ? <Text style={ct.small}>{$t('app.chat.TownFiles.empty', 'No files shared yet.')}</Text> : null}
@@ -42,5 +46,6 @@ export function TownFilesCard({ tid, role, show }: { tid: string; role: string |
       {next ? <CBtn small kind="ghost" title={$t('app.chat.TownMedia.more', 'Show more')} onPress={() => load(next)} /> : null}
       <CBtn small disabled={busy} title={$t('app.chat.TownFiles.share', 'Share a file')} onPress={share} />
     </CCard>
+    {viewer}</>
   );
 }
