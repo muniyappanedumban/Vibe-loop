@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
 from .db import get_db
+from .ratelimit import write_limit
 from .feature_registry import META
 from .security import audit, current_user
 
@@ -304,7 +305,7 @@ SAYS = {"accepted": "Order accepted", "ready": "Order ready", "done": "Order com
 class StatusIn(BaseModel): status: Literal["accepted", "ready", "done", "cancelled"]
 
 @router.post("/biz-orders/{oid}/status")
-def order_status(oid: str, b: StatusIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def order_status(oid: str, b: StatusIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):      # each step is a chat message: the same write limit
     """The shop accepts, readies, completes or cancels; the buyer may cancel while it is new or accepted. Each step is said in the chat."""
     from .kvutil import kv_lock
     from .leaving import gone_for

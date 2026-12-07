@@ -168,3 +168,19 @@ def test_an_order_has_steps_the_shop_runs(client, admin, riya, monkeypatch):
     assert st(riya, "accepted") == 200 and st(riya, "ready") == 200
     assert st(u1, "cancelled") == 409                                              # too late for the buyer
     assert st(riya, "done") == 200 and st(login(client, "u2@demo.vibeloop.app"), "cancelled") == 404
+
+
+def test_a_buyer_who_leaves_leaves_the_order_but_the_shop_keeps_its_record():
+    """vibeloop8's LOW: the order row isn't the buyer's to take away; it loses the buyer (id, chat) and keeps the sale for the shop."""
+    from app import erase_extra as E
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="bizorder", key="bo_leave", value={"id": "bo_leave", "shop": "adv_x", "buyer": "u7", "owner": "u7", "conv": "cv_x", "items": [{"id": "i1", "qty": 1}], "total": 500, "status": "done", "at": 1}))
+        db.merge(M.KV(ns="bizorder", key="bo_other", value={"id": "bo_other", "shop": "adv_x", "buyer": "u8", "owner": "u8", "conv": "cv_y", "items": [], "total": 100, "status": "new", "at": 2}))
+        db.commit()
+        E._biz_orders(db, "u7"); db.commit()
+        v = db.get(M.KV, ("bizorder", "bo_leave")).value
+        assert v["buyer"] is None and v["owner"] is None and v["conv"] is None and v["buyerLeft"] is True
+        assert v["items"] == [{"id": "i1", "qty": 1}] and v["total"] == 500 and v["shop"] == "adv_x"
+        assert db.get(M.KV, ("bizorder", "bo_other")).value["buyer"] == "u8"      # somebody else's order is untouched

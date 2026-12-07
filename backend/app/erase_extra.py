@@ -28,7 +28,7 @@ BY_PERSON = {"identity": "their creator profile: name, bio, photo, links (multi_
 # KV rows of these namespaces go when one part of the key is the id of a post by this person.
 BY_POST = {"forge": "VibeForge editors of their Drop (R167-06)", "phototold": "", "duckcurve": "how far music ducks in a video Drop (R72)", "phototag": "people tagged on their photo (R72)", "post_reports": "what staff decided after reports of a post", "ctool": "captions, sources and marks of a post", "captions": "caption job", "render": "render job: names the input files", "collab": "collaboration of a post", "duet": "duet job", "duet_off": "", "webviews": "how often a Drop was opened on the website", "timeline": "a video Drop's edit document (R49)", "timelineHist": "its kept versions (R49)", "vsuggest": "automatic edit suggestions of a Drop (R49)", "vdub": "a Drop's dubbing: the person's speech as text, and its result file (R49/R125)", "membersPost": "a members-only Drop's lowest tier (R105)", "worth_post": "the product named on a post", "worth_ask": "viewers' answers about the Drop (L1542)", "nammaVoice": "an audio Drop's Namma Voice language (L992)"}
 # KV rows of these namespaces go when value[field] is the person's id.
-BY_OWNER = {"hushbiz_send": "owner", "moodsong": "owner", "vibeid_link": "owner", "echoparent": "by", "questci": "owner", "questrun": "owner", "voice_intro": "owner", "voice_caption": "by", "vibelink": "owner", "prodvar": "owner", "friendcode": "owner", "wmcopy": "owner", "bizorder": "owner", "glowbiz": "owner", "glowbiz_comm": "owner", "biz_page": "owner", "biz_prof": "owner", "biz_handle": "owner", "biz_taken": "owner", "biz_update": "by", "org_enquiry": "from", "idea": "by", "mood_held": "user", "worth_post": "owner", "worth_review": "by", "sa_raise": "user", "sa_told": "user", "lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user", "intcert": "uid", "copyrightFlag": "uid", "groupBot": "owner", "groupNick": "uid", "groupBoostOf": "uid", "loop_rules": "owner", "townboardc": "by", "towncover": "by", "townmedia": "by", "townfile": "by", "matchmsg": "by", "campus_proof": "by", "campus_email": "by"}
+BY_OWNER = {"hushbiz_send": "owner", "moodsong": "owner", "vibeid_link": "owner", "echoparent": "by", "questci": "owner", "questrun": "owner", "voice_intro": "owner", "voice_caption": "by", "vibelink": "owner", "prodvar": "owner", "friendcode": "owner", "wmcopy": "owner", "glowbiz": "owner", "glowbiz_comm": "owner", "biz_page": "owner", "biz_prof": "owner", "biz_handle": "owner", "biz_taken": "owner", "biz_update": "by", "org_enquiry": "from", "idea": "by", "mood_held": "user", "worth_post": "owner", "worth_review": "by", "sa_raise": "user", "sa_told": "user", "lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user", "intcert": "uid", "copyrightFlag": "uid", "groupBot": "owner", "groupNick": "uid", "groupBoostOf": "uid", "loop_rules": "owner", "townboardc": "by", "towncover": "by", "townmedia": "by", "townfile": "by", "matchmsg": "by", "campus_proof": "by", "campus_email": "by"}
 # Tables that name a person without a foreign key: rows that are only about this person.
 TABLES = [("install_events", "user_id"), ("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id"), ("media_uses", "owner_id"), ("group_bans", "user_id"), ("glow_asks", "author_id"), ("glow_asks", "creator_id"), ("glow_ask_votes", "user_id"), ("glow_trails", "owner_id"), ("glow_trail_progress", "user_id"), ("post_tags", "author_id"), ("search_names", "user_id"), ("wallet_entries", "user_id"), ("access_grants", "subject_id"), ("emergency_info", "user_id")]   # media_uses: where their files were used; the files themselves go
 KEPT = {
@@ -133,6 +133,13 @@ def _typed_handle(db: Session, uid: str):
         if not p: continue
         if (p.collab or "").lstrip("@").lower() == h: p.collab = None
         if isinstance(p.tags, list) and any(same(x) for x in p.tags): p.tags = [x for x in p.tags if not same(x)]
+
+def _biz_orders(db: Session, uid: str):
+    """Buyer leaves a chat order: the shop keeps the sale record, without the buyer's id or chat."""
+    from sqlalchemy import cast
+    from sqlalchemy.dialects.postgresql import JSONB
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "bizorder", cast(M.KV.value, JSONB).contains({"buyer": uid})).with_for_update()):
+        r.value = {**r.value, "buyer": None, "owner": None, "conv": None, "buyerLeft": True}
 
 def _conversions(db: Session, uid: str):
     from .routes_ad_measure import forget
@@ -266,6 +273,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("typed @ID", lambda: _typed_handle(db, uid)))
     steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
+    steps.append(("chat orders", lambda: _biz_orders(db, uid)))
     steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))
     steps.append(("hood events", lambda: __import__("app.hood_plus", fromlist=["erase"]).erase(db, uid)))
     steps.append(("hood polls", lambda: __import__("app.town_polls", fromlist=["erase"]).erase(db, uid)))   # L1330: their polls go; their votes leave others' polls   # events they made go with EVERYONE's answers to them
