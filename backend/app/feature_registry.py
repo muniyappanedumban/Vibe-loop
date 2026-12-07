@@ -444,12 +444,22 @@ def _in(r: dict, key: str, uid: str | None) -> bool:
     if held_out(r, key, uid): return False      # L274: the experiment's holdout never gets it, even at 100% (experiments.py)
     return in_cohort(salt, key, uid, pct)
 
+def where_ok(r: dict, where: dict | None) -> bool:
+    """R184: a rollout can name Indian states and cities. Exclusions win. A place nobody knows is outside every named place."""
+    states = {s.upper() for s in r.get("states") or []}; cities = set(r.get("cities") or [])
+    ex = r.get("exclude") or {}; off_states = {s.upper() for s in ex.get("states") or []}; off_cities = set(ex.get("cities") or [])
+    if not (states or cities or off_states or off_cities): return True
+    w = where or {}; st, city = str(w.get("state") or "").upper(), str(w.get("city") or "")
+    if (st and st in off_states) or (city and city in off_cities): return False
+    if not (states or cities): return True
+    return bool((st and st in states) or (city and city in cities))
+
 def held_out(r: dict, key: str, uid: str | None) -> bool:
     """A rollout's holdout (0-50 %, its own hash so it doesn't move with pct): these people are kept without the feature to compare."""
     h = r.get("holdout"); return isinstance(h, int) and not isinstance(h, bool) and 0 < h <= 50 and isinstance(r.get("salt"), str) and in_cohort(r["salt"] + ":holdout", key, uid, h)
 
 def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | None = None, modules: dict | None = None,
-          client: dict | None = None) -> tuple[dict, dict]:
+          client: dict | None = None, where: dict | None = None) -> tuple[dict, dict]:
     """Narrow resolved layer values. Returns (features, why) where why[key] says what changed it (for the inspector).
     V2 §0.5 precedence, deny wins: emergency > legal/entitlement > master OFF (mode off / module off / parent off) >
     platform & version > layers (zone > country > base). A child ON never bypasses a parent OFF; unknown V2 keys fail closed."""
@@ -485,8 +495,18 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | 
         if mod and modules is not None and mod in modules and modules[mod] is not True: f[k] = False; why[k] = f"module:{mod}:off"; continue
         if any(p in f and not f[p] for p in parents(k)): f[k] = False; why[k] = "parent:" + next(p for p in parents(k) if p in f and not f[p])
     for k, r in rolls.items():
-        if k in f and k not in PROTECTED and f[k] and _live(r) and not _in(r, k, uid):
-            f[k] = False; why[k] = f"rollout:{r.get('pct')}%"
+        if k in f and k not in PROTECTED and f[k] and _live(r):
+            if not _in(r, k, uid): f[k] = False; why[k] = f"rollout:{r.get('pct')}%"
+            elif not where_ok(r, (where or {}).get("place")): f[k] = False; why[k] = "rollout:where"
+    ctx = where or {}
+    if ctx.get("emergencyOff"):
+        for k in list(f):
+            if f[k] and k not in PROTECTED: f[k] = False; why[k] = "emergency"
+    from . import location_rules as LR
+    for k in list(f):
+        if f[k] and k not in PROTECTED and k in (ctx.get("rules") or {}):
+            d = LR.decide(ctx["rules"][k], ctx.get("place"))
+            if d and not d[0]: f[k] = False; why[k] = f"where:{d[1]}"
     changed = True
     while changed:  # parents again (a rollout or dependency may have switched one off) and dependencies, to a fixed point (chains like cutroomMix → videoRender)
         changed = False
@@ -519,7 +539,14 @@ def _reason(b: dict) -> str:
     if not 5 <= len(r) <= 300: raise HTTPException(422, "A reason (5–300 characters) is required")
     return r
 
-def _snap(r: dict) -> dict: return {k: r[k] for k in ("pct", "holdout", "version", "publishedBy", "publishedAt") if k in r}
+WHERE_KEYS = ("states", "cities", "exclude")
+
+def restore_places(r: dict, snap: dict) -> None:
+    for k in WHERE_KEYS:
+        if k in snap: r[k] = snap[k]
+        else: r.pop(k, None)
+
+def _snap(r: dict) -> dict: return {k: r[k] for k in ("pct", "holdout", *WHERE_KEYS, "version", "publishedBy", "publishedAt") if k in r}
 
 @router.get("/admin/features/registry")
 def get_registry(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -537,8 +564,9 @@ def inspect(uid: str | None = None, country: str | None = None, lang: str | None
     layered = R.resolve(db, u, country=country, lang=lang, narrow=False)
     from .feature_center import narrow; CLIENT.set(None)      # the platform asked about, not the admin's own
     layered = narrow(db, layered, _kv(db, "featureRules"), u, {"platform": platform, "version": appVersion} if platform or appVersion else None, legacy=_kv(db, "featureUserToggle"))
-    eff, why = apply(layered["features"], rollouts(db), holds(db), u.id if u else None, modes(db), layered.get("modules") or {},
-                     {"platform": platform, "version": appVersion} if platform or appVersion else None)
+    rolls = rollouts(db)
+    eff, why = apply(layered["features"], rolls, holds(db), u.id if u else None, modes(db), layered.get("modules") or {},
+                     {"platform": platform, "version": appVersion} if platform or appVersion else None, where_for(db, u, rolls))
     return {"resolvedFor": layered["resolvedFor"], "features": {k: {"value": v, "layers": layered["features"].get(k), "decidedBy": why.get(k, "alias:" + ALIASES[k] if k in ALIASES else "layers" if k in layered["features"] else "default-off")}
                          for k, v in eff.items()}, "modes": modes_out(modes(db), eff)}
 
@@ -548,13 +576,63 @@ def draft(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session
     if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be rolled out partially")
     pct = b.get("pct")
     if not isinstance(pct, int) or isinstance(pct, bool) or not 0 <= pct <= 100: raise HTTPException(422, "pct must be a whole number 0–100")
+    w = _where_in(db, b)      # before the lock: seeding the location tables commits
     reason = _reason(b); rs = rollouts_locked(db); cur = rs.get(key) or {}
     if cur.get("state") == "review": raise HTTPException(409, "A change is waiting for review; approve or withdraw it first")
-    nxt = {**cur, "salt": cur.get("salt") or secrets.token_hex(8), "state": "draft" if cur.get("state") not in ("published", "paused") else cur["state"],
-           "pending": {"pct": pct, "by": a.id, "reason": reason, "at": _now()}}
+    pend = {"pct": pct, "by": a.id, "reason": reason, "at": _now()}
+    if w is not None: pend["where"] = w
+    nxt = {**cur, "salt": cur.get("salt") or secrets.token_hex(8), "state": "draft" if cur.get("state") not in ("published", "paused") else cur["state"], "pending": pend}
     nxt.setdefault("pct", 0); nxt.setdefault("version", 0); nxt.setdefault("history", [])
-    rs[key] = nxt; _put(db, "featureRollouts", rs); audit(db, a.id, "feature.rollout.draft", f"{key} → {pct}% ({reason})"); db.commit()
+    rs[key] = nxt; _put(db, "featureRollouts", rs); audit(db, a.id, "feature.rollout.draft", f"{key} → {pct}% ({reason}){_where_text(pend)}"); db.commit()
     return nxt
+
+def _where_in(db: Session, b: dict) -> dict | None:
+    """R184 places from the admin: states are Indian state codes, cities are district names. Sending any of the keys replaces all three."""
+    if not any(k in b for k in (*WHERE_KEYS, "exclude")): return None
+    from .geo_india import GeoState, ensure_seed
+    ensure_seed(db)
+    def names(v, n: int) -> list[str]:
+        if v is None: return []
+        if not isinstance(v, list) or len(v) > n or not all(isinstance(x, str) for x in v): raise HTTPException(422, "Places must be a list of names or codes")
+        return [x.strip()[:90] for x in v if x.strip()]
+    ex = b.get("exclude") or {}
+    if not isinstance(ex, dict): raise HTTPException(422, "exclude must be an object with states and cities")
+    def city(x: str) -> str:
+        from .geo_india import GeoDistrict, slug
+        st, sep, name = x.partition(":"); st = st.strip().upper(); did = f"{st}:{slug(name)}" if sep else ""
+        d = db.get(GeoDistrict, did) if did else None
+        if not d or d.state_code != st: raise HTTPException(422, f"Unknown city {x!r}: write it as STATE:District, e.g. KA:Mysuru")
+        return d.id
+    out = {"states": [s.upper() for s in names(b.get("states"), 40)], "cities": [city(x) for x in names(b.get("cities"), 200)],
+           "exclude": {"states": [s.upper() for s in names(ex.get("states"), 40)], "cities": [city(x) for x in names(ex.get("cities"), 200)]}}
+    for s in out["states"] + out["exclude"]["states"]:
+        if not db.get(GeoState, s): raise HTTPException(422, f"Unknown state code {s}")
+    return out
+
+def _where_text(p: dict) -> str:
+    w = p.get("where")
+    if not w: return ""
+    ex = w.get("exclude") or {}
+    inc = ",".join(w.get("states") or []) or "-"
+    cities = ",".join(w.get("cities") or []) or "-"
+    off = ",".join((ex.get("states") or []) + (ex.get("cities") or [])) or "-"
+    return f" · where: states {inc}, cities {cities}, exclude {off}"
+
+def where_for(db: Session, u, rolls: dict) -> dict:
+    """What apply() needs about the person's place: the place itself (looked up only when a live rollout or a location rule can use it;
+    no GPS), the location rules and the emergency switch. Cached once per request on the user object."""
+    from . import location_rules as LR
+    cached = getattr(u, "_where_ctx", None) if u is not None else None
+    if cached is not None: return cached
+    ld = LR.load(db)
+    names = any(r.get("states") or r.get("cities") or (r.get("exclude") or {}).get("states") or (r.get("exclude") or {}).get("cities") for r in rolls.values())
+    place = None
+    if u is not None and (names or LR.any_rules(ld)):
+        from .geo_india import where_of
+        place = where_of(db, u)
+    ctx = {"place": place, "rules": ld["rules"], "emergencyOff": ld["emergencyOff"]}
+    if u is not None: u._where_ctx = ctx
+    return ctx
 
 def _transition(db, a, key, b, allowed_from, fn, action):
     key = _key(key); reason = _reason(b); rs = rollouts_locked(db); r = rs.get(key)
@@ -563,7 +641,7 @@ def _transition(db, a, key, b, allowed_from, fn, action):
     if not r: raise HTTPException(404, "No rollout for this feature")
     if r.get("state") not in allowed_from: raise HTTPException(409, f"Not allowed from state {r.get('state')}")
     fn(r, a, reason); rs[key] = r; _put(db, "featureRollouts", rs)
-    audit(db, a.id, f"feature.rollout.{action}", f"{key} v{r.get('version')} {r.get('pct')}% {r.get('state')} ({reason})"); db.commit()
+    audit(db, a.id, f"feature.rollout.{action}", f"{key} v{r.get('version')} {r.get('pct')}% {r.get('state')} ({reason}){_where_text({'where': {k: r[k] for k in WHERE_KEYS if k in r}} if any(k in r for k in WHERE_KEYS) else {})}"); db.commit()
     return r
 
 @router.post("/admin/features/rollouts/{key}/submit")
@@ -586,6 +664,7 @@ def publish(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sessi
         if r.get("version"): r["history"] = ([_snap(r)] + r.get("history", []))[:MAX_HISTORY]
         r.update(pct=p["pct"], version=r.get("version", 0) + 1, publishedBy=a.id, publishedAt=_now(), state="published")
         if "holdout" in p: r["holdout"] = p["holdout"]      # L274: a holdout goes the same way as pct (second person, money and protection guards)
+        if "where" in p: r.update(p["where"])               # R184: the places go the same way
         r.pop("pending", None); r.pop("review", None)
     return _transition(db, a, key, b, ("review",), fn, "publish")
 
@@ -624,6 +703,7 @@ def rollback(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sess
         if not tgt: raise HTTPException(409, "No last-known-good version" if to == "good" else "No earlier version to roll back to")
         r["history"] = ([_snap(r)] + [h for h in r.get("history", []) if h is not tgt])[:MAX_HISTORY]
         r.update(pct=tgt["pct"], version=r["version"] + 1, publishedBy=a.id, publishedAt=_now(), state="published", rolledBackTo=tgt.get("version"))
+        restore_places(r, tgt)
     return _transition(db, a, key, b, ("published", "paused"), fn, "rollback")
 
 @router.put("/admin/features/holds/{key}")

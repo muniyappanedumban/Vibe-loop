@@ -1,0 +1,147 @@
+"""R185 location rules: one engine (feature_registry.apply) and one place model (geo_india). A rule narrows a feature for a
+country, state, district, PIN (area) or radius. Precedence, top first: emergency global, country, state, district, area,
+radius. The first level with a rule for the person's place decides: "on" lets it through, "off" takes it away. Rules only
+narrow what is already on: holds, modes, rollouts and the registry still decide the rest, and protected keys are never touched.
+An unknown place matches no rule. The person's place is self-declared or from the PIN, never GPS."""
+import math
+
+from fastapi import APIRouter, Body, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from . import makerchecker as MC
+from .kvutil import kv_lock
+from . import models as M
+from .db import get_db
+from .perms import perm
+from .security import audit
+
+router = APIRouter()
+STAFF = perm("config")
+ROW = ("featureWhere", "all")
+LEVELS = ("country", "state", "district", "area")
+MAX_RADIUS = 50
+
+
+def load(db: Session) -> dict:
+    r = db.get(M.KV, ROW); v = (r.value if r else None) or {}
+    return {"emergencyOff": v.get("emergencyOff") is True, "rules": v.get("rules") if isinstance(v.get("rules"), dict) else {}}
+
+
+def _text(rule: dict) -> str:
+    parts = [f"{lvl} {c} {v}" for lvl in LEVELS for c, v in sorted((rule.get(lvl) or {}).items())]
+    parts += [f"radius {c['lat']:.3f},{c['lng']:.3f} {c['km']:g}km {c['value']}" for c in rule.get("radius") or []]
+    return "; ".join(parts) or "no rules"
+
+
+def any_rules(ld: dict) -> bool: return bool(ld["rules"])
+
+
+def _km(a: dict, b: dict) -> float:
+    la1, lo1, la2, lo2 = map(math.radians, (a["lat"], a["lng"], b["lat"], b["lng"]))
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 6371.0 * 2 * math.asin(min(1.0, math.sqrt(h)))
+
+
+def decide(rule: dict | None, place: dict | None) -> tuple[bool, str] | None:
+    """(allowed, level) for the first level that decides, or None when no rule applies to this place."""
+    if not rule: return None
+    p = place or {}
+    codes = {"country": p.get("country") or "", "state": p.get("state") or "", "district": p.get("city") or "", "area": p.get("pin") or ""}
+    for lvl in LEVELS:
+        code = codes[lvl]
+        v = (rule.get(lvl) or {}).get(code) if code else None
+        if v in ("on", "off"): return v == "on", lvl
+    if p.get("lat") is not None and p.get("lng") is not None:
+        for c in rule.get("radius") or []:
+            if _km(c, p) <= c["km"]: return c["value"] == "on", "radius"
+    return None
+
+
+def validate(db: Session, rule: dict) -> dict:
+    from .geo_india import GeoDistrict, GeoPin, GeoState, ensure_seed
+    ensure_seed(db)
+    out: dict = {}
+    for lvl in LEVELS:
+        m = rule.get(lvl) or {}
+        if not isinstance(m, dict): raise HTTPException(422, f"{lvl} must be an object of code to on or off")
+        clean = {}
+        for code, v in m.items():
+            if v in (None, "clear"): continue
+            if v not in ("on", "off"): raise HTTPException(422, f"{lvl} {code}: value must be on, off or clear")
+            if lvl == "country" and code != "IN": raise HTTPException(422, "Only India (IN) is a country here")
+            if lvl == "state" and not db.get(GeoState, str(code).upper()): raise HTTPException(422, f"Unknown state code {code}")
+            if lvl == "district" and not db.get(GeoDistrict, str(code)): raise HTTPException(422, f"Unknown district id {code} (write STATE:district-slug)")
+            if lvl == "area" and not db.get(GeoPin, str(code)): raise HTTPException(422, f"Unknown PIN {code}")
+            clean[str(code).upper() if lvl in ("country", "state") else str(code)] = v
+        out[lvl] = clean
+    radius = rule.get("radius") or []
+    if not isinstance(radius, list) or len(radius) > MAX_RADIUS: raise HTTPException(422, f"radius must be a list of up to {MAX_RADIUS} circles")
+    cs = []
+    for c in radius:
+        try: lat, lng, km = float(c["lat"]), float(c["lng"]), float(c["km"])
+        except (KeyError, TypeError, ValueError): raise HTTPException(422, "each radius needs lat, lng and km")
+        if not (6 <= lat <= 38 and 68 <= lng <= 98): raise HTTPException(422, "radius centre must be inside India")
+        if not (0 < km <= 500): raise HTTPException(422, "radius km must be above 0 and at most 500")
+        if c.get("value") not in ("on", "off"): raise HTTPException(422, "radius value must be on or off")
+        cs.append({"lat": lat, "lng": lng, "km": km, "value": c["value"]})
+    out["radius"] = cs
+    return out
+
+
+def effective(db: Session, key: str, place: dict | None, uid: str | None = None) -> dict:
+    from . import feature_registry as FR
+    ld = load(db); rolls = FR.rollouts(db)
+    ctx = {"place": place, "rules": ld["rules"], "emergencyOff": ld["emergencyOff"]}
+    f, why = FR.apply({key: True}, {k: v for k, v in rolls.items() if k == key}, FR.holds(db), uid, FR.modes(db), {}, None, ctx)
+    return {"key": key, "place": place or {}, "value": f.get(key, False), "decidedBy": why.get(key, "on")}
+
+
+@router.put("/admin/features/where/{key}")
+def put_rules(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from .feature_registry import NEVER_LIFTED, _key
+    key = _key(key)
+    if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be limited by place")
+    reason = str(b.get("reason") or "").strip()
+    if len(reason) < 5: raise HTTPException(400, "Give a reason of at least 5 characters")
+    rule = validate(db, b)
+    if (g := MC.gate(db, a, "policy", "location.rules", {"key": key, "rule": rule, "reason": reason}, 0, f"location rules for {key}: {_text(rule)}", always=True)): return g
+    apply_rules(db, key, rule, a, reason)
+    return {"key": key, "rule": rule}
+
+
+def apply_rules(db: Session, key: str, rule: dict, a, reason: str = "") -> None:
+    row = kv_lock(db, ROW[0], ROW[1], {"emergencyOff": False, "rules": {}})
+    v = dict(row.value or {}); rules = dict(v.get("rules") or {})
+    if any(rule.get(l) for l in LEVELS) or rule.get("radius"): rules[key] = rule
+    else: rules.pop(key, None)
+    row.value = {"emergencyOff": v.get("emergencyOff") is True, "rules": rules}
+    audit(db, a.handle, "feature.where", f"{key}: {_text(rule)} ({reason})"[:300]); db.commit()
+
+
+@router.put("/admin/features/where-emergency")
+def put_emergency(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    off = b.get("off") is True
+    reason = str(b.get("reason") or "").strip()
+    if len(reason) < 5: raise HTTPException(400, "Give a reason of at least 5 characters")
+    if (g := MC.gate(db, a, "policy", "location.emergency", {"off": off, "reason": reason}, 0, f"emergency switch-off: {'on' if off else 'lifted'}", always=True)): return g
+    set_emergency(db, {"off": off, "reason": reason}, a)
+    return {"emergencyOff": off}
+
+
+def set_emergency(db: Session, p: dict, a) -> None:
+    row = kv_lock(db, ROW[0], ROW[1], {"emergencyOff": False, "rules": {}})
+    v = dict(row.value or {})
+    row.value = {"emergencyOff": p.get("off") is True, "rules": v.get("rules") or {}}
+    audit(db, a.handle, "feature.emergency", f"off={p.get('off') is True} ({p.get('reason', '')})"[:300]); db.commit()
+
+
+@router.get("/admin/features/where/{key}/effective")
+def effective_view(key: str, state: str = "", district: str = "", pin: str = "", lat: float | None = None, lng: float | None = None,
+                   uid: str = "", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from .feature_registry import _key
+    place = {"country": "IN", "state": state.upper(), "city": district, "pin": pin, "lat": lat, "lng": lng}
+    return effective(db, _key(key), place, uid or None)
+
+
+MC.register("location.rules")(lambda db, p, ap: apply_rules(db, p["key"], p["rule"], ap, p.get("reason", "")))
+MC.register("location.emergency")(lambda db, p, ap: set_emergency(db, p, ap))

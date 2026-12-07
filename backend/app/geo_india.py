@@ -195,6 +195,21 @@ def chain(db: Session, country: str, state: str, district: str, pin: str) -> lis
         seen.add(k); z = zs[k]; out.append({"key": k, "name": z.get("name", k), "level": z.get("level", "region")}); k = z.get("parent")
     return out
 
+def where_of(db: Session, u: M.User) -> dict:
+    """R184: where a person is for a rollout: the profile state (else the PIN's state) and district. No GPS; what is unknown stays empty.
+    lat/lng may only come from a PIN or district centroid, never the device; nothing writes them yet, so the radius rules match nobody."""
+    p = u.profile or {}; st = (u.state or "").upper(); city = ""
+    if hasattr(u, "_where_place"): return u._where_place
+    pr = db.get(GeoPin, p["pin"]) if p.get("pin") else None
+    if pr and not st: st = pr.state_code
+    did = p.get("district") or (pr.district_id if pr else None)
+    d = db.get(GeoDistrict, did) if did else None
+    if d: city = d.id
+    out = {"country": "IN", "state": st, "city": city, "pin": p.get("pin") or ""}
+    if p.get("lat") is not None and p.get("lng") is not None: out["lat"], out["lng"] = float(p["lat"]), float(p["lng"])
+    u._where_place = out
+    return out
+
 @router.get("/me/region")
 def my_region(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = u.profile or {}

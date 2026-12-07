@@ -341,7 +341,8 @@ def _own_switches(db: Session, u: M.User | None, client: dict | None = None) -> 
     """(every feature by its own switch, holds, modes and rollouts, but without the rules; the resolved config)"""
     from . import config_resolver as R, feature_registry as FR
     cfg = R.resolve(db, u, narrow=False, client=client)
-    f, _ = FR.apply(cfg["features"], FR.rollouts(db), FR.holds(db), u.id if u else None, FR.modes(db), cfg.get("modules") or {}, client)
+    rolls = FR.rollouts(db)
+    f, _ = FR.apply(cfg["features"], rolls, FR.holds(db), u.id if u else None, FR.modes(db), cfg.get("modules") or {}, client, FR.where_for(db, u, rolls))
     from .first_release import overlay
     f = overlay({**cfg, "features": f})["features"]
     return {**{k: f.get(k) is True for k in f}, **{k: ((cfg.get("addons") or {}).get(k.split(".")[1]) or {}).get(k.split(".")[2]) is True for k in addons()}}, cfg
