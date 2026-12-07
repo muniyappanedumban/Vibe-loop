@@ -82,6 +82,8 @@ def red_routes(root=None, routes=None) -> dict:
 KEPT = {
     "the caller's own creator profile and their own polls (tab vibeloop5): /me/identity reads and writes only the caller's identity row; a new Tribe Poll answers with its maker, who is the caller; close answers with no maker (by None); poll settings answer only {who}. Nobody else is named; the poll list hides people who are leaving": [
         "GET /me/identity", "PUT /me/identity/active", "PUT /me/identity/creator", "POST /towns/{tid}/polls", "POST /towns/{tid}/polls/{pid}/close", "PUT /towns/{tid}/polls/settings"],
+    "download of one chat photo or video (R184 item 1, Save): the requester must already be a member (get_conv); the answer is only the signed file address and the file's own name, never a person (routes_chat2.save_one; the scan reaches publish_msg by a name clash)": [
+        "GET /conv/{cid}/messages/{mid}/download"],
     "a group's own sticker labels: words and one of our drawings; who added one is a keyed hash, never a person (L736 Inside Joke, tab vibeloop6)": [
         "GET /conv/{cid}/stickers", "POST /conv/{cid}/stickers", "DELETE /conv/{cid}/stickers/{sid}"],
     "Ads Manager ad groups (tab vibeloop3): PUT /business/campaigns/{cid}/groups answers the campaign's owner with their own groups, placements, targeting words and their own creatives; nobody else is named": [
