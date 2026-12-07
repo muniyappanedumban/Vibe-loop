@@ -3,11 +3,11 @@
 // loading, error and retry. Only one instance is open at a time because the caller mounts it on demand.
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, ActivityIndicator } from 'react-native';
+import { MoModal } from '../lib/motion';   // the motion system's modal: Reduce Motion is respected (owner, 8 Dec)
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { C, R, S, T } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { clipSource } from '../lib/showUrl';
-import { MoModal } from '../lib/motion';
 
 const SPEEDS = [0.5, 1, 1.5, 2];
 
@@ -47,7 +47,7 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
           </View>
         ) : (
           <View style={{ flex: 1 }}>
-            <VideoView key={attempt} player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls allowsFullscreen allowsPictureInPicture={false} />
+            <VideoView key={attempt} player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls allowsPictureInPicture={false} />   {/* fullscreen comes with the native controls on this expo-video version */}
             {loading ? <View style={st.loading} pointerEvents="none"><ActivityIndicator color="#FFFFFF" /><Text style={st.msg}>{$t('app.components.InAppVideo.loading', 'Loading')}</Text></View> : null}
           </View>
         )}
@@ -66,11 +66,11 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
 const st = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: '#000' },
   top: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.lg, paddingTop: S.xl, paddingBottom: S.sm },
-  title: { color: '#FFFFFF', flex: 1, ...T.small } as any,
+  title: { flex: 1, ...T.small, color: '#FFFFFF' } as any,
   btn: { paddingVertical: S.sm, paddingHorizontal: S.md, borderRadius: R.pill, backgroundColor: 'rgba(255,255,255,0.14)' },
   btnT: { color: '#FFFFFF', fontWeight: '700' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: S.lg, padding: S.xl },
-  loading: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center', gap: S.sm },
+  loading: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: S.sm },
   msg: { color: '#FFFFFF', textAlign: 'center' },
   speeds: { flexDirection: 'row', justifyContent: 'center', gap: S.sm, padding: S.lg },
   chip: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: R.pill, borderWidth: 1, borderColor: 'rgba(255,255,255,0.4)' },
