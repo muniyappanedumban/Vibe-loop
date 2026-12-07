@@ -130,3 +130,13 @@ def test_a_simple_lens_is_in_the_saved_photo_at_its_strength():
     assert abs(half.convert("RGB").getpixel((5, 5))[0] - round(255 + (60 - 255) * 0.175)) <= 2
     wash, _ = apply_edit(Image.new("RGB", (10, 100), (255, 255, 255)), {"filter": "midnight"})        # clear at the top, dark at the bottom
     assert at(wash, 0.5, 0.0) == (255, 255, 255) and at(wash, 0.5, 0.99)[0] < 120
+
+
+
+def test_the_light_veil_sits_above_the_lens_as_in_the_preview():
+    """tab vibeloop6's read of 5cd31baaf: EditedMedia draws the lens, then the light veil over it."""
+    from app.layer_export import apply_edit
+    out, _ = apply_edit(Image.new("RGB", (10, 10), (255, 255, 255)), {"filter": "slate", "light": -0.5})
+    lensed = 255 + (60 - 255) * 0.35                       # slate over white
+    want = lensed * (1 - 0.45)                               # then black at 0.45 over that
+    assert abs(at(out, 0.5, 0.5)[0] - round(want)) <= 2, (at(out, 0.5, 0.5), want)
