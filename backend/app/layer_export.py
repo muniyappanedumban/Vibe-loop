@@ -111,7 +111,7 @@ def lens_overlay(size: tuple[int, int], lens: str | None) -> Image.Image | None:
 def apply_edit(img: Image.Image, edit: dict | None) -> tuple[Image.Image, list[str]]:
     """R187 G6: a photo's Darkroom edit (routes_signature.PhotoEdit) applied to the pixels, in the order the app's preview shows it
     (components/EditedMedia.tsx): turn clockwise by `rotate`, mirror when `flip`, cut out `crop` (parts of that turned and mirrored
-    picture), then `light` as the same overlay (white at light*0.8, black at -light*0.9). → (image, what was not applied: a lens
+    picture), then a simple lens, then `light` as the same overlay (white at light*0.8, black at -light*0.9). → (image, what was not applied: a lens
     `filter` is the app's colour overlay and is named, not guessed)."""
     from PIL import ImageOps
     e = edit or {}; out = img.convert("RGBA"); left: list[str] = []
@@ -124,14 +124,14 @@ def apply_edit(img: Image.Image, edit: dict | None) -> tuple[Image.Image, list[s
         x0, y0 = round(float(c.get("x", 0)) * W), round(float(c.get("y", 0)) * H)
         x1, y1 = round((float(c.get("x", 0)) + float(c.get("w", 1))) * W), round((float(c.get("y", 0)) + float(c.get("h", 1))) * H)
         out = out.crop((max(0, x0), max(0, y0), min(W, x1), min(H, y1)))
+    if e.get("filter"):          # the lens first, then the light veil above it: the preview's stacking (EditedMedia.tsx)
+        veil = lens_overlay(out.size, e["filter"])
+        if veil is None: left.append("filter")          # a special lens: the app draws it; named, not guessed
+        else: out = Image.alpha_composite(out, veil)
     light = float(e.get("light", 0) or 0)
     if light:
         veil = Image.new("RGBA", out.size, (255, 255, 255, round(255 * light * 0.8)) if light > 0 else (0, 0, 0, round(255 * -light * 0.9)))
         out = Image.alpha_composite(out, veil)
-    if e.get("filter"):
-        veil = lens_overlay(out.size, e["filter"])
-        if veil is None: left.append("filter")          # a special lens: the app draws it; named, not guessed
-        else: out = Image.alpha_composite(out, veil)
     return out, left
 
 
