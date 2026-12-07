@@ -104,13 +104,13 @@ def _invite(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
 
 
 def _ice(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
-    from .realtime import feature, publish, err, hub
+    from .realtime import publish
     if c.status not in ("ringing", "answered"): return None   # late candidates after a hang-up are normal; just don't relay them
     publish([peer], {"type": "call.ice", "callId": c.id, "candidate": msg.get("candidate")}); db.commit(); return None
 
 
 def _wake_again(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
-    from .realtime import feature, publish, err, hub
+    from .realtime import publish, err
     # Opened from the notification, so this phone never got the ring: it asks, and the caller's phone sends the same offer once more. Nothing of it is kept here.
     if c.status != "ringing" or u.id != (c.callee_id if t == "call.wake" else c.caller_id): return err("bad_state", f"Call is {c.status}", t)
     if t == "call.wake": publish([peer], {"type": t, "callId": c.id}); db.commit(); return None
@@ -120,7 +120,7 @@ def _wake_again(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str)
 
 
 def _answer(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
-    from .realtime import feature, publish, err, hub
+    from .realtime import publish, err
     if u.id != c.callee_id or c.status != "ringing": return err("bad_state", f"Call is {c.status}", t)
     n = db.execute(update(M.Call).where(M.Call.id == c.id, M.Call.status == "ringing").values(status="answered", answered_at=M.now_ms())
                    .execution_options(synchronize_session=False)).rowcount
@@ -130,7 +130,7 @@ def _answer(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> 
 
 
 def _reject(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
-    from .realtime import feature, publish, err, hub
+    from .realtime import publish, err
     if u.id != c.callee_id or c.status != "ringing": return err("bad_state", f"Call is {c.status}", t)
     ok = move(db, c, "ringing", "rejected"); db.commit()
     if not ok: return err("bad_state", f"Call is {c.status}", t)
@@ -138,7 +138,7 @@ def _reject(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> 
 
 
 def _renegotiate(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
-    from .realtime import feature, publish, err, hub
+    from .realtime import feature, publish, err
     # Calls v2 (features.callsV2): ICE-restart renegotiation after a network drop, plus in-call status
     # (muted / camera off / reconnecting) — relayed to the peer only while the call is live.
     if c.status != "answered": return err("bad_state", f"Call is {c.status}", t)
@@ -154,7 +154,7 @@ def _renegotiate(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str
 
 
 def _end(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
-    from .realtime import feature, publish, err, hub
+    from .realtime import publish
     if c.status == "ringing": missed(db, c)
     if c.status == "answered": move(db, c, "answered", "ended")      # also when it was answered at this very moment
     db.commit()
@@ -164,7 +164,7 @@ def _end(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dic
 def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     """One frame of a 1:1 call. Split per frame type (complexity backlog, no change in behaviour): the checks every frame passes stay here;
     each frame type is its own helper below, with its code unchanged."""
-    from .realtime import feature, publish, err, hub
+    from .realtime import feature, publish, err
     if t not in ENDS and not (may_start(db, u, msg, "calls") if t == "call.invite" else feature(db, u, "calls")): return err("disabled", "Not enabled", t)
     if t.startswith("call.group."):
         from . import group_calls

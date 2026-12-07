@@ -167,7 +167,7 @@ def send_batch(cid: str, b: BatchIn, u: M.User = Depends(current_user), db: Sess
     for it in items:      # checked first, sent second: no half batch
         mf = db.get(M.MediaFile, it.attachment.url.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id: raise _HE(400, "Upload the files first")
-    from .ratelimit import enforce_write, client_ip
+    from .ratelimit import enforce_write
     out = []
     for it in items:
         enforce_write("message", u.id, "", db, u); out.append(send_into(db, c, it, u))

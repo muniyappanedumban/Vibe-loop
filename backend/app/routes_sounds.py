@@ -12,7 +12,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, update
 from sqlalchemy.orm import Session
-from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .models_sounds import Sound, PostSound

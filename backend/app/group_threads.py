@@ -112,7 +112,7 @@ def topics(cid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
 def put_topics(cid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """{"topics": [{"id": "news", "name": "News"}, …]}: owner and admins. A removed topic's messages stay in the group's timeline."""
     if not _on(db, u, "groupTopics"): raise HTTPException(403, "Topics are turned off")
-    from .routes_groups import group, need_admin, settings, save, changed
+    from .routes_groups import group, need_admin, save, changed
     c = group(db, cid, u); need_admin(c, u); v = b.get("topics")
     from .group_boost import extra
     most = MAX_TOPICS + extra(db, c, "Topics")      # boost levels give more (admin settings)

@@ -3,7 +3,7 @@ I make one (the earlier one stops), it works once, for 24 hours, and I can take 
 making the code I said yes. Codes can't be tried one after another (20 in 10 minutes per person). Only a hash of the code is kept.
   POST /me/friend-code          make one -> {code, until}      DELETE /me/friend-code   take it back (always possible)
   POST /friend-code/use {code} become friends"""
-import hashlib, secrets
+import secrets
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session

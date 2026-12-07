@@ -199,7 +199,7 @@ class CastIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 def cast(lid: str, b: CastIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Each person gets it in their own 1:1 chat with the business. Who said no since, blocked, or left: skipped."""
     from .kvutil import kv_lock
-    from .routes_chat import add_message, open_dm, publish_msg
+    from .routes_chat import open_dm
     from .routes_meetings import check_words
     from .user_app import setting
     from .v2common import blocked_between

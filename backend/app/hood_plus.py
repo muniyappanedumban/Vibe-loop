@@ -171,7 +171,7 @@ def rsvp(tid: str, eid: str, b: RsvpIn, u: M.User = Depends(current_user), db: S
 @router.get("/towns/{tid}/reputation/{uid}")
 def reputation(tid: str, uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, _ = _town(db, tid, u)
-    from .leaving import away_ids, gone_for
+    from .leaving import gone_for
     who = db.get(M.User, uid); mem = db.get(M.TownMember, (t.id, uid))
     if not who or not mem or (uid != u.id and (uid in __import__("app.leaving", fromlist=["Away"]).Away(db, u.id) or gone_for(u, who))): raise HTTPException(404, "Not a member")
     msgs = db.scalar(select(func.count()).select_from(M.TownMessage).join(M.TownChannel, M.TownChannel.id == M.TownMessage.channel_id)

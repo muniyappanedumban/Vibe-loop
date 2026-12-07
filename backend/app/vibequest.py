@@ -9,7 +9,6 @@ A mission is a short list of places, set by staff; a person starts one, and each
 Stored: kv quests/list (staff's), kv questrun "{uid}:{qid}" {owner, qid, started, done?}: in Download my data, erased with the account."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db

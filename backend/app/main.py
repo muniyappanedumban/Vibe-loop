@@ -18,7 +18,7 @@ from .ratelimit import client_ip, enforce, write_limit
 from fastapi import Request
 from .v2common import bare_handle
 from .serial import loop_json, post_json, posts_json, creator_json, chat_json, user_admin_json, authors_for
-from .routes_feed import viewable_post, blocked_ids
+from .routes_feed import viewable_post
 import json as _json
 
 def js_num(x: float) -> str:
@@ -419,7 +419,6 @@ def _feed_and_blinks(db: Session, u: M.User, N: int, hide) -> tuple:
     from .stories_recs import tray_filter
     sparks = tray_filter(db, u, sparks, hid)  # FSI-7: order: own, unseen from people you follow, seen, others (its close/private filter is the same rule again)
     from . import blink_order; sparks = blink_order.tray(db, u, sparks, _v)      # people you know first (OFF: as it was)
-    from .routes_media import blink_url as _blink_url
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     from .blink_rule import chosen as _chosen  # EM-13-072: the people the author chose (custom / hidden from); boosted Blinks are for everyone anyway
@@ -1409,7 +1408,7 @@ from . import routes_sounds; app.include_router(routes_sounds.router)  # Soundbo
 from . import routes_recovery; app.include_router(routes_recovery.router)  # email change + staff-assisted account recovery
 from . import own_email; app.include_router(own_email.router)  # a phone-only account proves its own address
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
-from . import models_onetap, routes_onetap_orders; app.include_router(routes_onetap_orders.router)  # OneTap orders (all switches off; nothing is connected)
+from . import models_onetap, routes_onetap_orders; app.include_router(routes_onetap_orders.router)  # noqa: F401  # models_onetap registers its tables with the models on import. OneTap orders (all switches off; nothing is connected)
 from . import price_compare; app.include_router(price_compare.router)  # R143 price compare + partner product reviews (both off)
 from . import routes_worthit; app.include_router(routes_worthit.router)  # WorthIt (features.worthit, worthitReviews: both off)
 from . import routes_shoptags; app.include_router(routes_shoptags.router)  # shopping tags on Drops (features.shoppingTags)
@@ -1490,7 +1489,6 @@ from . import media_helpers; app.include_router(media_helpers.router)  # R71 are
 from . import green_screen; app.include_router(green_screen.router)  # green screen (features.greenScreen, OFF; owner 5 Dec)
 from . import slow_magic; app.include_router(slow_magic.router)  # Slow Magic (features.slowMagic, OFF; gap L1107)
 from . import loop_magic; app.include_router(loop_magic.router)  # Loop Magic (features.loopMagic, OFF; gap L948)
-from . import face_lenses  # noqa: F401  face lenses: switches only, the face is found on the phone (features.faceLenses, OFF)
 from . import video_ops; app.include_router(video_ops.router)  # R49 automatic edit suggestions (silence, scenes; OFF) + usage
 from . import dubbing; app.include_router(dubbing.router)  # R49/R125 dubbing with our own models (autoDub, OFF)
 from . import post_insights; app.include_router(post_insights.router)  # R53 time-based reach per Drop, growth, audience quality (OFF)

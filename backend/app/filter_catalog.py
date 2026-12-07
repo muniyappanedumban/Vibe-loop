@@ -278,7 +278,6 @@ class AdminIn(BaseModel):
 
 @router.put("/admin/filters")
 def admin_put(b: AdminIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
-    from .magic_filters import disabled
     ids = {x["id"]: x for x in items()}
     bad = [k for k in b.items if k not in ids] + [k for k in b.cats if k not in CATS]
     if bad: raise HTTPException(400, f"Unknown filter or category {bad[0]}")

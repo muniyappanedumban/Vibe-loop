@@ -9,7 +9,7 @@ creatives serve), the business sees why, and staff see it in the review queue. A
 from urllib.parse import urlsplit
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from . import models as M, models_ads as A
+from . import models_ads as A
 
 BATCH = 500
 

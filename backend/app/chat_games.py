@@ -9,7 +9,6 @@ Games: "line3" (2 players: three in a row on a 3×3 grid), "guess" (1 player: gu
 - POST /games/{gid}/leave                   a player leaves; a 2-player game ends
 - GET  /games/{gid}, GET /conv/{cid}/games  members only
 Every change is published to the chat as "game.updated" with the version. Open games expire after 24 h (hourly sweep)."""
-import random
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
