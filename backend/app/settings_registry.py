@@ -174,6 +174,7 @@ def check_write(db: Session, u: M.User, changes: dict) -> None:
         r = BY_STORE.get(st)
         if not r or _read(u, st) == new: continue      # only what really changes
         if st == "profile.social_private" and new is True: continue      # more privacy is always allowed, whatever the rule
+        if st == "settings.hush.photoHideFrom" and new == []: continue      # emptying the list always works, whatever the rule
         s = state(db, u, r, rules, server_version())
         if not s["may"]: raise HTTPException(403, f"{r['name']}: {s['why']}")
         allowed = s.get("allowed")

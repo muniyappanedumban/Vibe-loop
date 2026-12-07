@@ -307,7 +307,9 @@ def test_e2ee_v2_multi_device_reply_and_schedule(client, riya, admin, expo):
     assert later.status_code == 200 and later.json()["enc"] == enc
     bad = [{**enc, "box": bx}, {**enc, "boxes": {}}, {**enc, "boxes": {"short": bx}}, {**enc, "boxes": {key(n % 200 + 5): bx for n in range(11)}}, {"v": 1, "nonce": n, "boxes": {key(1): bx}, "senderKey": key(1)}]
     for b in bad: assert client.post("/conv/cv_u1/messages", headers=riya, json={"enc": b}).status_code == 422
-    assert client.post("/conv/cv_u1/messages", headers=riya, json={"enc": enc, "viewOnce": True}).status_code == 400
+    set_features(client, admin, viewOnce=True, sealedViewOnce=True)
+    assert client.post("/conv/cv_u1/messages", headers=riya, json={"enc": enc, "viewOnce": True, "viewLimit": 3}).status_code == 400
+    assert client.post("/conv/cv_u1/messages", headers=riya, json={"enc": enc, "viewOnce": True}).status_code == 200
 
 # ---------- story viewers ----------
 def test_spark_viewers_and_reply(client, riya, admin):
