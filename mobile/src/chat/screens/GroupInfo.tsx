@@ -28,7 +28,10 @@ type G = { id: string; title: string; members: Member[]; myRole: 'owner' | 'admi
 function GroupInfoScreen({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useCToast();
   const pubOn = useConfig(x => publicGroupsOn(x.cfg.features));   // R44 #2 (OFF)
-  const teamOn = useConfig(x => (x.cfg.features as any).teamSpaces === true);   // R132 screen 55 (OFF); the server refuses the photo
+  const teamOn = useConfig(x => (x.cfg.features as any).teamSpaces === true);
+  const hypeOn = useConfig(x => (x.cfg.features as any).hypeCircle === true && (x.cfg.features as any).post2chat === true);   // L731 Hype Circle (OFF)
+  const [hype, setHype] = useState<string | null>(null);
+  useEffect(() => { if (hypeOn && online()) call<{ convId: string | null }>('GET', '/me/hype-circle').then(r => setHype(r.convId)).catch(() => {}); }, [hypeOn]);   // R132 screen 55 (OFF); the server refuses the photo
   const [g, setG] = useState<G | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const given = React.useRef<G | null>(null);   // what the boxes were last filled with
   const [title, setTitle] = useState(''); const [purpose, setPurpose] = useState(''); const [rules, setRules] = useState(''); const [towns, setTowns] = useState<{ id: string; name: string; role?: string }[]>([]);
@@ -111,6 +114,12 @@ function GroupInfoScreen({ navigation, route }: any) {
       </CCard> : g.community ? <CCard style={{ marginBottom: 10 }}><CRow icon="towns" title={g.community.name} sub={$t("app.chat.screens.GroupInfo.linked_community", "Linked community")} /></CCard> : null}
       </CollapsibleSection>
       <CollapsibleSection hush screen="GroupInfo" id="manage" index={5} title={$t("app.chat.screens.GroupInfo.manage_the_group", "Manage the group")}>
+      {owner && hypeOn ? <CCard style={{ marginBottom: 10 }}>
+        <Text style={ct.h3}>{$t("app.chat.screens.GroupInfo.hype_title", "Hype Circle")}</Text>
+        <Text style={ct.small}>{hype === id ? $t("app.chat.screens.GroupInfo.hype_on", "Your new public Drops come to this group as cards, up to 5 a day.") : $t("app.chat.screens.GroupInfo.hype_off", "Send your new public Drops to this group as cards, up to 5 a day. Only for a group with nobody under 18.")}</Text>
+        <CBtn small kind={hype === id ? 'ghost' : undefined} title={hype === id ? $t("app.chat.screens.GroupInfo.hype_stop", "Stop") : $t("app.chat.screens.GroupInfo.hype_start", "Make this my Hype Circle")} disabled={busy}
+          onPress={() => act(async () => { if (hype === id) { await call('DELETE', '/me/hype-circle'); setHype(null); } else { const r = await call<{ convId: string }>('PUT', '/me/hype-circle', { convId: id }); setHype(r.convId); } })} />
+      </CCard> : null}
       {owner && g.members.length ? <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.hand_over_the_group", "Hand over the group")}</Text>
         <HandOver members={g.members} act={actOwner} busy={busy} />

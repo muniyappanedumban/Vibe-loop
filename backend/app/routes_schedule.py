@@ -119,6 +119,7 @@ def _opened(db: Session, p: M.Post):
     publish_files(db, p); _words(db, p)
     if by := db.get(M.User, p.author_id):
         from .social_notify import mentions; mentions(db, p.text, by, p, "in a Drop")      # the people it names hear of it now, not when it was planned
+        from .hype_circle import after_post as _hype; _hype(db, by, p)      # L731: a scheduled Drop goes to the creator's Hype Circle when it goes live
     _notify(db, p)
 
 
