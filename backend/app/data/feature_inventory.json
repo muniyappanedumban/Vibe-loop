@@ -812,6 +812,13 @@
   "place": "Ads",
   "status": "development"
  },
+ "adsBudgetChange": {
+  "name": "Campaign budget change",
+  "purpose": "Owners change a running campaign budget: raise by the owner, large raises approved by a second person",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
  "adsManagerApp": {
   "name": "Ads Manager app",
   "purpose": "The separate Ads Manager web and mobile app for advertisers",
