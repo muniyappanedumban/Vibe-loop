@@ -288,5 +288,6 @@ const s = StyleSheet.create({
 // two accounts, MFA, passkeys, device sign-in) stays in the existing screen until the owner says yes to more.
 export default function SignIn(props: any) {
   const on = useConfig(c => (c.cfg.features as any)?.newAuthUI === true);
-  return on ? <NewSignIn navigation={props.navigation} /> : <SignInLegacy {...props} />;
+  // adding a second account (route.params.add) stays on the legacy screen: the new screen signs in as a plain sign-in and would replace the session
+  return on && !props.route?.params?.add ? <NewSignIn navigation={props.navigation} /> : <SignInLegacy {...props} />;
 }

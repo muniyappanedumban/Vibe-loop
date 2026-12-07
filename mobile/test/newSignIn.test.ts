@@ -9,7 +9,7 @@ const src = (p: string) => readFileSync(new URL(`../src/${p}`, import.meta.url),
 test('SignIn shows the new screen only while newAuthUI is ON, and keeps the old screen otherwise', () => {
   const s = src('screens/SignIn.tsx');
   assert.match(s, /features as any\)\?\.newAuthUI === true/);
-  assert.match(s, /on \? <NewSignIn navigation=\{props\.navigation\} \/> : <SignInLegacy \{\.\.\.props\} \/>/);
+  assert.match(s, /on && !props\.route\?\.params\?\.add \? <NewSignIn navigation=\{props\.navigation\} \/> : <SignInLegacy \{\.\.\.props\} \/>/);
 });
 
 test('the new sign-in reuses today\'s OTP calls and nothing new on the server', () => {
@@ -27,4 +27,8 @@ test('the NEW parts stay out: no password field, no Google or Apple button', () 
 test('no emoji or © in the new screen', () => {
   const s = src('screens/NewSignIn.tsx');
   assert.doesNotMatch(s, /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}©]/u);
+});
+
+test('adding an account (route.params.add) stays on the legacy screen', () => {
+  assert.match(src('screens/SignIn.tsx'), /on && !props\.route\?\.params\?\.add \? <NewSignIn/);
 });
