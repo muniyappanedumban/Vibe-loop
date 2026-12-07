@@ -51,6 +51,16 @@ class Cache:
         except Exception as e: self.errors += 1; log.warning("cache set failed (%s)", type(e).__name__)
         return json.loads(json.dumps(val))  # same copy semantics as a hit
 
+    def peek(self, key: str):
+        """The cached value or None (a cache error counts as a miss)."""
+        try: raw = self._get(key)
+        except Exception as e: self.errors += 1; log.warning("cache get failed (%s)", type(e).__name__); return None
+        return None if raw is None else json.loads(raw)
+
+    def put(self, key: str, value, ttl: float):
+        try: self._set(key, json.dumps(value, separators=(",", ":")), ttl)
+        except Exception as e: self.errors += 1; log.warning("cache set failed (%s)", type(e).__name__)
+
     def delete(self, *keys: str):
         with self.lock:
             for k in keys: self.local.pop(k, None)
