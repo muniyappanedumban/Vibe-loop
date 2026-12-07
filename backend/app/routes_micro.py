@@ -169,6 +169,9 @@ def my_likes(cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db
     q = (select(M.PostReaction, M.Post).join(M.Post, M.Post.id == M.PostReaction.post_id)
          .where(M.PostReaction.user_id == u.id, M.Post.hidden == False).order_by(M.PostReaction.at.desc(), M.Post.at.desc(), M.Post.id))  # noqa: E712
     q = q.where(__import__("app.leaving", fromlist=["away_sql"]).away_sql(M.Post.author_id, u.id))
+    # away_sql covers blocked, leaving and deactivated; leaving.gone_for also keeps out a suspended or erased author (staff suspension
+    # leaves the posts in place), so their liked posts don't come back here either
+    q = q.join(M.User, M.User.id == M.Post.author_id).where(M.User.suspended == False, M.User.settings["deletedAt"].as_string().is_(None))  # noqa: E712
     page, off, more = [], cursor, False
     while True:  # skip posts I may not see, keep pages full; the cursor counts rows looked at
         rows = db.execute(q.offset(off).limit(41)).all(); hid.load(p.author_id for _, p in rows)
