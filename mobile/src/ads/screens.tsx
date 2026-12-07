@@ -1,11 +1,12 @@
 // Ads Manager app screens (read only in this version: nothing here saves, charges or sends).
 import React, { useCallback, useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Card, Header, Screen, Tag } from '../components/UI';
 import { ApiError } from '../lib/api';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
 import { Tone, rupees, statusLabel, summarize, toneOf } from './model';
+import { CampaignDetail } from './readScreens';
 
 const TONE_COLOR: Record<Tone, string> = { ok: C.violet, warn: C.pink, bad: C.pink, muted: C.inkSoft };
 const TONE_BG: Record<Tone, string> = { ok: C.violetSoft, warn: C.pinkSoft, bad: C.pinkSoft, muted: '#ECE9F5' };
@@ -47,20 +48,23 @@ export function DashboardScreen() {
 
 export function CampaignsScreen() {
   const campaigns = useLoad<Campaign[]>(loadCampaigns);
+  const [open, setOpen] = useState<string | null>(null);   // R176 row 3 (bg vibeloop4): a campaign opens its detail, read only
+  const pick = open ? campaigns.data?.find(c => c.id === open) : null;
+  if (pick) return <CampaignDetail campaign={pick} onBack={() => setOpen(null)} />;
   return (
     <Screen>
       <Header title="Campaigns" back={false} />
       {campaigns.err ? <Notice text={campaigns.err} /> : null}
       {campaigns.data && campaigns.data.length === 0 ? <Notice text="No campaigns yet. Start one in the web Ads Manager." /> : null}
       {campaigns.data?.map(c => (
-        <Card key={c.id}>
+        <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, open`}><Card>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
             <Text style={[T.h3, { flex: 1 }]} numberOfLines={1}>{c.name}</Text>
             <StatusTag status={c.status} />
           </View>
           <Text style={T.small}>Budget {rupees(c.budget)} · Spent {rupees(c.spent)}</Text>
           {c.reviewNote ? <Text style={T.small}>{c.reviewNote}</Text> : null}
-        </Card>
+        </Card></Pressable>
       ))}
     </Screen>
   );
