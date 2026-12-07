@@ -31,13 +31,13 @@ export function Planner() {
       <label className="small"><input type="checkbox" checked={all} onChange={e => setAll(e.target.checked)} /> Show ended and rejected</label>
       <a className="btn" href="#/campaigns/new">New campaign</a>
     </div>
-    <div className="plan-grid">
+    <div className="plan-grid" aria-hidden="true">
       {DAYS.map(d => <div key={d} className="plan-head">{d}</div>)}
       {weeks(mo).flat().map((d, i) => d === null ? <div key={`x${i}`} className="plan-day plan-day--out" /> :
         <div key={d} className={`plan-day${d === today ? ' plan-day--today' : ''}`}>
           <div className="plan-date">{+d.slice(8)}</div>
           {hs.filter(h => h.date === d).map(h => <div key={h.name} className="plan-hol small">{h.name}</div>)}
-          {runningOn(shown, d).slice(0, 3).map(c => <a key={c.id} className="plan-item small" href={`#/campaigns/${c.id}`} title={c.name}>{c.name}</a>)}
+          {runningOn(shown, d).slice(0, 3).map(c => <a key={c.id} className="plan-item small" href={`#/campaigns/${c.id}`} title={c.name} tabIndex={-1}>{c.name}</a>)}
           {runningOn(shown, d).length > 3 && <div className="muted small">+{runningOn(shown, d).length - 3} more</div>}
         </div>)}
     </div>
