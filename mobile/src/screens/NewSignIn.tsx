@@ -2,7 +2,8 @@
 // Shown only while features.newAuthUI is ON. Sign-up, two-account codes, MFA and passkeys stay in SignIn (the existing screen).
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
-import { C, R, S, T } from '../theme/tokens';
+import { LinearGradient } from 'expo-linear-gradient';
+import { C, R, S, T, NIGHT_CARD } from '../theme/tokens';
 import { Screen, Btn, useToast } from '../components/UI';
 import { requestOtp, verifyOtp } from '../lib/sync';
 import { call } from '../lib/api';
@@ -33,6 +34,11 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
   };
   return (
     <Screen>
+      {/* Brand block (approved preview): wordmark on a soft navy card; the card stays dark in both themes. */}
+      <LinearGradient colors={[...NIGHT_CARD]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.brand}>
+        <Text style={st.wordmark} accessibilityRole="header">VibeLoop</Text>
+        <Text style={st.wordmarkSub}>HUSH & GLOW</Text>
+      </LinearGradient>
       <View style={st.hero}><Text style={st.eyebrow}>{$t('app.screens.NewSignIn.welcome', 'Welcome back')}</Text>
         <Text style={st.h1}>{step === 'id' ? $t('app.screens.NewSignIn.title', 'Sign in to VibeLoop') : $t('app.screens.NewSignIn.enter_code', 'Enter the code')}</Text>
         <Text style={st.sub}>{step === 'id' ? $t('app.screens.NewSignIn.sub', 'We send a 6-digit code. No password needed.') : `${$t('app.screens.NewSignIn.sent_to', 'Sent to')} ${ident}`}</Text></View>
@@ -52,7 +58,10 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
 }
 
 const st = StyleSheet.create({
-  hero: { paddingTop: S.md, paddingBottom: S.sm },
+  brand: { borderRadius: R.lg, paddingVertical: S.xl, paddingHorizontal: S.xl, marginTop: S.sm, alignItems: 'center' },
+  wordmark: { color: '#FFFFFF', fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
+  wordmarkSub: { color: '#FFFFFF', opacity: 0.78, fontSize: 12, fontWeight: '700', letterSpacing: 3, marginTop: 4 },
+  hero: { paddingTop: S.lg, paddingBottom: S.sm },
   eyebrow: { ...T.small, color: C.pink, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' } as any,
   h1: { ...T.h1, color: C.ink, marginTop: 6 } as any,
   sub: { ...T.body, color: C.inkSoft, marginTop: 4 } as any,
