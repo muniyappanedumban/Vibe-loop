@@ -146,6 +146,92 @@ def build_cmd(op: str, v: dict, inp: dict, out: str) -> list[str]:
     raise ValueError(op)
 
 
+def _audiogram(db, u, b, v):
+    _mf(db, b.get("audioUrl"), u, ("audio",)); v["audioUrl"] = b["audioUrl"]
+    if b.get("imageUrl"): _mf(db, b["imageUrl"], u, ("image",)); v["imageUrl"] = b["imageUrl"]
+    v["color"] = b.get("color") if HEX.match(str(b.get("color", ""))) else None
+
+
+def _motion(db, u, b, v):
+    _mf(db, b.get("imageUrl"), u, ("image",)); v["imageUrl"] = b["imageUrl"]
+    if b.get("effect") not in ("zoom", "pan", "parallax"): raise HTTPException(400, "effect: zoom, pan or parallax")
+    s = b.get("seconds", 6)
+    if not isinstance(s, int) or not 3 <= s <= 15: raise HTTPException(400, "Choose 3 to 15 seconds")
+    v.update(effect=b["effect"], seconds=s)
+
+
+def _preset(db, u, b, v):
+    from .motion_presets import PRESETS
+    from .realtime import feature
+    if not feature(db, u, "motionLibrary"): raise HTTPException(404, "Not available")
+    if b.get("preset") not in PRESETS: raise HTTPException(400, "Choose a movement from the list")
+    s = b.get("seconds", 6); v["preset"] = b["preset"]
+    if b.get("videoUrl"):
+        mf = _mf(db, b["videoUrl"], u, ("video",)); v["videoUrl"] = b["videoUrl"]; s = mf.duration_sec
+        if not s: raise HTTPException(400, "The length of this video isn't known, so it can't be used here")
+        if s > 60: raise HTTPException(400, "Videos up to 60 seconds")
+        if s > 30 and v["height"] > 720: raise HTTPException(400, "Above 720p: videos up to 30 seconds")      # a render stops after 5 minutes
+    else:
+        _mf(db, b.get("imageUrl"), u, ("image",)); v["imageUrl"] = b["imageUrl"]
+        if not isinstance(s, int) or not 3 <= s <= 15: raise HTTPException(400, "seconds 3–15")
+    v["seconds"] = float(s)
+
+
+def _frame(db, u, b, v):
+    _mf(db, b.get("imageUrl"), u, ("image",)); v["imageUrl"] = b["imageUrl"]
+    if b.get("style") not in ("polaroid", "film", "border", "split2"): raise HTTPException(400, "style: polaroid, film, border or split2")
+    if b["style"] == "split2": _mf(db, b.get("imageUrl2"), u, ("image",)); v["imageUrl2"] = b["imageUrl2"]
+    v.update(style=b["style"], color=b.get("color") if HEX.match(str(b.get("color", ""))) else None)
+
+
+def _clip(db, u, b, v) -> float:
+    """The video the op works on (own, a video); its length, or 600 s when unknown."""
+    mf = _mf(db, b.get("videoUrl"), u, ("video",)); v["videoUrl"] = b["videoUrl"]; return mf.duration_sec or 600
+
+
+def _boomerang(db, u, b, v):
+    dur = _clip(db, u, b, v)
+    st, se, n = b.get("start", 0), b.get("seconds", 2), b.get("times", 3)
+    if not isinstance(st, (int, float)) or not 0 <= st < dur or not isinstance(se, (int, float)) or not 1 <= se <= 6 or not isinstance(n, int) or not 1 <= n <= 4:
+        raise HTTPException(400, "start inside the clip, seconds 1–6, times 1–4")
+    v.update(start=float(st), seconds=float(se), times=n)
+
+
+def _freeze(db, u, b, v):
+    dur = _clip(db, u, b, v)
+    at, hold = b.get("at"), b.get("hold", 2)
+    if not isinstance(at, (int, float)) or not 0 <= at < dur or not isinstance(hold, (int, float)) or not 1 <= hold <= 5: raise HTTPException(400, "at inside the clip, hold 1–5 s")
+    v.update(at=float(at), hold=float(hold), zoom=bool(b.get("zoom")))
+
+
+def _text_span(db, u, b, v):
+    """lowerthird and counter: text on the video from `from` for `seconds`."""
+    dur = _clip(db, u, b, v)
+    if not font(): raise HTTPException(503, "Text on videos isn't available right now")
+    st = float(b.get("from") or 0); se = float(b.get("seconds") or 4)
+    if not 0 <= st < dur or not 1 <= se <= 30: raise HTTPException(400, "from inside the clip, seconds 1–30")
+    v.update(**{"from": st, "seconds": se})
+
+
+def _lowerthird(db, u, b, v):
+    _text_span(db, u, b, v)
+    t = str(b.get("title", "")).strip()
+    if not 1 <= len(t) <= 40: raise HTTPException(400, "A title has 1 to 40 characters")
+    v.update(title=t, subtitle=str(b.get("subtitle", "")).strip()[:50])
+
+
+def _counter(db, u, b, v):
+    _text_span(db, u, b, v)
+    a, z = b.get("from_n"), b.get("to_n")
+    if not all(isinstance(x, int) and 0 <= x <= 10_000_000 for x in (a, z)): raise HTTPException(400, "from_n and to_n: whole numbers 0–10,000,000")
+    v.update(from_n=a, to_n=z, label=str(b.get("label", "")).strip()[:20])
+
+
+# op → its checks; each fills the job value v in place (backlog: create was F 52, one branch per op now)
+OPS = {"audiogram": _audiogram, "motion": _motion, "preset": _preset, "frame": _frame, "boomerang": _boomerang,
+       "freeze": _freeze, "lowerthird": _lowerthird, "counter": _counter}
+
+
 @router.post("/studio/fx")
 def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
@@ -153,61 +239,9 @@ def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session =
     from .ai_stop import refuse
     refuse(db)
     op = b.get("op"); v = {"op": op, "height": int(b.get("height") or 720)}
-    if op == "audiogram":
-        _mf(db, b.get("audioUrl"), u, ("audio",)); v["audioUrl"] = b["audioUrl"]
-        if b.get("imageUrl"): _mf(db, b["imageUrl"], u, ("image",)); v["imageUrl"] = b["imageUrl"]
-        v["color"] = b.get("color") if HEX.match(str(b.get("color", ""))) else None
-    elif op == "motion":
-        _mf(db, b.get("imageUrl"), u, ("image",)); v["imageUrl"] = b["imageUrl"]
-        if b.get("effect") not in ("zoom", "pan", "parallax"): raise HTTPException(400, "effect: zoom, pan or parallax")
-        s = b.get("seconds", 6)
-        if not isinstance(s, int) or not 3 <= s <= 15: raise HTTPException(400, "Choose 3 to 15 seconds")
-        v.update(effect=b["effect"], seconds=s)
-    elif op == "preset":
-        from .motion_presets import PRESETS
-        if not feature(db, u, "motionLibrary"): raise HTTPException(404, "Not available")
-        if b.get("preset") not in PRESETS: raise HTTPException(400, "Choose a movement from the list")
-        s = b.get("seconds", 6); v["preset"] = b["preset"]
-        if b.get("videoUrl"):
-            mf = _mf(db, b["videoUrl"], u, ("video",)); v["videoUrl"] = b["videoUrl"]; s = mf.duration_sec
-            if not s: raise HTTPException(400, "The length of this video isn't known, so it can't be used here")
-            if s > 60: raise HTTPException(400, "Videos up to 60 seconds")
-            if s > 30 and v["height"] > 720: raise HTTPException(400, "Above 720p: videos up to 30 seconds")      # a render stops after 5 minutes
-        else:
-            _mf(db, b.get("imageUrl"), u, ("image",)); v["imageUrl"] = b["imageUrl"]
-            if not isinstance(s, int) or not 3 <= s <= 15: raise HTTPException(400, "seconds 3–15")
-        v["seconds"] = float(s)
-    elif op == "frame":
-        _mf(db, b.get("imageUrl"), u, ("image",)); v["imageUrl"] = b["imageUrl"]
-        if b.get("style") not in ("polaroid", "film", "border", "split2"): raise HTTPException(400, "style: polaroid, film, border or split2")
-        if b["style"] == "split2": _mf(db, b.get("imageUrl2"), u, ("image",)); v["imageUrl2"] = b["imageUrl2"]
-        v.update(style=b["style"], color=b.get("color") if HEX.match(str(b.get("color", ""))) else None)
-    elif op == "boomerang":
-        mf = _mf(db, b.get("videoUrl"), u, ("video",)); v["videoUrl"] = b["videoUrl"]; dur = mf.duration_sec or 600
-        st, se, n = b.get("start", 0), b.get("seconds", 2), b.get("times", 3)
-        if not isinstance(st, (int, float)) or not 0 <= st < dur or not isinstance(se, (int, float)) or not 1 <= se <= 6 or not isinstance(n, int) or not 1 <= n <= 4:
-            raise HTTPException(400, "start inside the clip, seconds 1–6, times 1–4")
-        v.update(start=float(st), seconds=float(se), times=n)
-    elif op in ("freeze", "lowerthird", "counter"):
-        mf = _mf(db, b.get("videoUrl"), u, ("video",)); v["videoUrl"] = b["videoUrl"]; dur = mf.duration_sec or 600
-        if op == "freeze":
-            at, hold = b.get("at"), b.get("hold", 2)
-            if not isinstance(at, (int, float)) or not 0 <= at < dur or not isinstance(hold, (int, float)) or not 1 <= hold <= 5: raise HTTPException(400, "at inside the clip, hold 1–5 s")
-            v.update(at=float(at), hold=float(hold), zoom=bool(b.get("zoom")))
-        else:
-            if not font(): raise HTTPException(503, "Text on videos isn't available right now")
-            st = float(b.get("from") or 0); se = float(b.get("seconds") or 4)
-            if not 0 <= st < dur or not 1 <= se <= 30: raise HTTPException(400, "from inside the clip, seconds 1–30")
-            v.update(**{"from": st, "seconds": se})
-            if op == "lowerthird":
-                t = str(b.get("title", "")).strip()
-                if not 1 <= len(t) <= 40: raise HTTPException(400, "A title has 1 to 40 characters")
-                v.update(title=t, subtitle=str(b.get("subtitle", "")).strip()[:50])
-            else:
-                a, z = b.get("from_n"), b.get("to_n")
-                if not all(isinstance(x, int) and 0 <= x <= 10_000_000 for x in (a, z)): raise HTTPException(400, "from_n and to_n: whole numbers 0–10,000,000")
-                v.update(from_n=a, to_n=z, label=str(b.get("label", "")).strip()[:20])
-    else: raise HTTPException(400, "op: audiogram, motion, freeze, lowerthird, counter, boomerang, frame or preset")
+    check = OPS.get(op) if isinstance(op, str) else None
+    if not check: raise HTTPException(400, "op: audiogram, motion, freeze, lowerthird, counter, boomerang, frame or preset")
+    check(db, u, b, v)
     from .render import path_of, release
     src = v.get("videoUrl") or v.get("imageUrl")
     p = path_of(src) if src and v["height"] > 720 else None
