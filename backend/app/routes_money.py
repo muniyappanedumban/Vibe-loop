@@ -31,7 +31,7 @@ from .perms import perm
 from . import money_limits
 from .money_limits import link_ttl_ms
 STAFF = perm("finance")
-FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
+FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees", "adAutoTopup"]
 DEFAULT_SETTINGS = {**{k: False for k in FLAGS}, "feePercent": 0.0, "minPayout": 50000, "currency": "INR", "holdDays": 7, **money_limits.DEFAULTS}  # §13: percentage fees off until approved
 DEFAULT_COUNTRIES = {"IN": {"currency": "INR", "symbol": "₹"}}   # R44/R90: India only — every price is INR (no USD/GBP/AED tables)
 NOT_CONFIGURED = "Payments not configured by admin"
@@ -458,11 +458,11 @@ def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = 
             if not isinstance(v, int) or not lo <= v <= hi: raise HTTPException(400, f"{k} must be {lo}–{hi}")
         else: raise HTTPException(400, f"Unknown setting: {k}")
         s[k] = v
-    limits = [k for k in changes if k in money_limits.DEFAULTS]
+    limits = [k for k in changes if k in money_limits.DEFAULTS or k == "adAutoTopup"]
     fee_changed = s["feePercent"] != before["feePercent"] or s["platformFees"] != before["platformFees"]
     if fee_changed or limits:   # R29: the fee and the money limits need a second person when maker-checker is on
         from . import makerchecker as MC
-        what = f"platform fee {before['feePercent']}% → {s['feePercent']}%, fees {'on' if s['platformFees'] else 'off'}" if fee_changed else "money limits: " + ", ".join(limits)
+        what = f"platform fee {before['feePercent']}% → {s['feePercent']}%, fees {'on' if s['platformFees'] else 'off'}" if fee_changed else "money settings: " + ", ".join(limits)
         if (g := MC.gate(db, a, "fee", "money.settings", {**b, **({"reason": reason} if reason else {})}, 0, what)): return g
     db.merge(M.KV(ns="money", key="settings", value=s))
     # mirror into the config base layer so the app (and server gates) see the same switches
