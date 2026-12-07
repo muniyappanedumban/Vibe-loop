@@ -43,3 +43,12 @@ def test_a_day_later_it_is_gone_and_only_members_may_set_it(client, riya, admin,
         st = {k: dict(v) for k, v in (c.state or {}).items()}; st[me]["moodBubble"] = {"mood": "calm", "until": M.now_ms() - 1}; c.state = st; db.commit()
     assert "moodBubbles" not in _conv(client, riya)
     assert client.put("/conv/cv_u1/mood-bubble", headers=admin, json={"mood": "calm"}).status_code == 404       # not a member
+
+
+def test_not_offered_in_a_sealed_chat(client, riya, on, monkeypatch):
+    """A mood isn't sealed: a sealed chat refuses one (clearing still works)."""
+    on()
+    import app.routes_chat as RC
+    monkeypatch.setattr(RC, "conv_e2ee", lambda db, c: True)
+    assert client.put("/conv/cv_u1/mood-bubble", headers=riya, json={"mood": "low"}).status_code == 409
+    assert client.put("/conv/cv_u1/mood-bubble", headers=riya, json={"mood": None}).status_code == 200

@@ -41,6 +41,8 @@ def set_mood(cid: str, b: MoodIn, u: M.User = Depends(write_limit("message")), d
     if feature(db, u, "moodBubble") is not True: raise HTTPException(404, "Not available")
     c = db.get(M.Conv, cid[:40])
     if not c or u.id not in (c.members or []): raise HTTPException(404, "Chat not found")
+    from .routes_chat import conv_e2ee
+    if b.mood and conv_e2ee(db, c): raise HTTPException(409, "A mood isn't sealed, so it isn't offered in sealed chats")      # bg vibeloop2's read: a mood like "low" is personal
     until = M.now_ms() + LASTS_MS if b.mood else None
     set_state(c, u.id, moodBubble=({"mood": b.mood, "until": until} if b.mood else None))
     db.commit(); publish(c.members, {"type": "conv.updated", "convId": c.id})
