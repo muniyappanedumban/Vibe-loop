@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { loadToken, useSession } from '../lib/api';
 import SignIn from '../screens/SignIn';
 import { BillingScreen, CampaignsScreen, DashboardScreen } from './screens';
+import { MoreScreen } from './readScreens';
 
 const Tab = createBottomTabNavigator();
 const NO_NAV = { navigate() {}, reset() {}, goBack() {}, setParams() {} } as any;
@@ -23,6 +24,7 @@ export default function AdsRoot() {
           <Tab.Screen name="Dashboard" component={DashboardScreen} />
           <Tab.Screen name="Campaigns" component={CampaignsScreen} />
           <Tab.Screen name="Billing" component={BillingScreen} />
+          <Tab.Screen name="More" component={MoreScreen} />
         </Tab.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>

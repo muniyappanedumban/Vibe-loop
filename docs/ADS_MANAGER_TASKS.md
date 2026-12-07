@@ -13,7 +13,7 @@ against the server routes before that screen is built.
 |---|---|---|---|---|---|---|
 | 1 | Overview | `/` | `/business/account`, `/business/campaigns` | Dashboard | Read | done (scaffold) |
 | 2 | Campaigns list | `/campaigns` | `/business/campaigns`, `/business/campaigns/archived` | Campaigns | Read | done (scaffold) |
-| 3 | Campaign detail | `/campaigns/{id}` | `/business/campaigns/{id}`, `/{id}/results`, `/{id}/delivery`, `/{id}/billing-events` | Campaign detail | Read | todo |
+| 3 | Campaign detail | `/campaigns/{id}` | `/business/campaigns/{id}`, `/{id}/results`, `/{id}/delivery`, `/{id}/billing-events` | Campaign detail | Read | done (read; bg vibeloop4: from the list row and its /report + /results; there is NO GET /business/campaigns/{cid}) |
 | 4 | New campaign (wizard) | `/campaigns/new` | `/business/campaigns/quote`, `/estimate`, `/from-package`, `/business/campaigns` (POST) | Campaign wizard | Act | todo |
 | 5 | Edit campaign | `/campaigns/{id}/edit` | `PUT /business/campaigns/{id}` | Campaign edit | Act | todo |
 | 6 | Duplicate campaign | `/campaigns/{id}/duplicate` | as 4 | Campaign duplicate | Act | todo |
@@ -23,12 +23,12 @@ against the server routes before that screen is built.
 | 10 | Creatives (library) | `/library` | `/business/creatives?limit=60` (paged) | Creative library | Read | todo |
 | 11 | Creative editor | (inside library) | creatives routes in `routes_ad_creatives.py` | Creative editor | Act | todo |
 | 12 | Audiences | `/audiences` | `/business/audiences` (GET, POST, DELETE) | Audiences | Act | todo |
-| 13 | Leads | `/leads` | `/business/leads` | Leads | Read | todo |
+| 13 | Leads | `/leads` | `/business/leads` | Leads | Read | done (read; bg vibeloop4: GET /business/leads; stage shown, changing it is an Act row) |
 | 14 | Lead forms | `/forms` | lead-form routes (`lead_forms`) | Lead forms | Act | todo |
-| 15 | Reports (analytics) | `/analytics` | `/business/analytics*` | Reports | Read | todo |
+| 15 | Reports (analytics) | `/analytics` | `/business/analytics*` | Reports | Read | done (read; bg vibeloop4: per campaign GET /business/campaigns/{cid}/report; there is no /business/analytics) |
 | 16 | Billbook (billing) | `/billing` | `/business/billing`, `/business/wallet/topup` | Billbook | Act | done (wallet read) / todo (topup) |
 | 17 | Billbook result | `/billing/result` | `/business/billing` | Payment result | Read | todo |
-| 18 | Invoices | `/invoices` | `/business/invoices`, `/business/invoices/{id}` | Invoices | Read | done (list) / todo (detail) |
+| 18 | Invoices | `/invoices` | `/business/invoices`, `/business/invoices/{id}` | Invoices | Read | done (list) / done (detail, read; bg vibeloop4: GET /business/invoices/{iid}) |
 | 19 | Promo code (Billbook) | `/billing` | `POST /business/promo` (only while adCoupons on) | Promo box | Act | todo |
 | 20 | Team | `/team` | team routes (`routes_advertisers`, roles) | Team | Act | todo |
 | 21 | Roles and permissions | `/team` | `/business/roles` family | Roles | Act | todo |
@@ -59,3 +59,11 @@ against the server routes before that screen is built.
 ## Not in this list
 - The Hush business landing (`/hush`) is a public page, not part of the app.
 - Owner/admin screens are not in the advertiser app.
+
+## Route check for the read rows (bg vibeloop4 with bg vibeloop3, 7 Dec; by route decorators, not yet against a live server's /openapi.json)
+- No advertiser route exists for: row 7 campaign-ad preview, row 25 App installs (staff only: /admin/installs), row 33 AI insights is
+  `/business/campaigns/{cid}/suggestions` (exists), row 34 Planner (only the user-side /me/planner/*, not for reuse), row 35 Notifications.
+  Rows without a route are not built until the server has one: "don't build a server call yet".
+- Learn (row 32): GET /learn/guides and /learn/guides/{slug} (the website also reads /support/help/home). Ad library (row 27): GET /ads/library.
+- The More tab shows a read page only while its website switch (`adworks.learn`, `adworks.adLibrary`, `adworks.ai`, `adworks.measure`) is
+  exactly true and the role allows it (mobile/src/ads/gates.ts, the website's mayOpen).

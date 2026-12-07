@@ -1,0 +1,43 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mayOpen, pageOn, shownPages } from '../src/ads/gates';
+import { countOrDash, ctrText, dayTotals, leadLine, rateText, taxRows } from '../src/ads/readModel';
+
+test('the website role rule: no `can` shows everything; leads needs leads.read; reports need reports.read', () => {
+  assert.equal(mayOpen(undefined, '/leads'), true);
+  assert.equal(mayOpen(['campaigns.read'], '/leads'), false);
+  assert.equal(mayOpen(['leads.read'], '/leads'), true);
+  assert.equal(mayOpen(['billing.read'], '/analytics'), false);
+  assert.equal(mayOpen(['reports.read'], '/analytics'), true);
+  assert.equal(mayOpen(['campaigns.read'], '/campaigns/abc/edit'), false);
+});
+
+test('a page with its own switch shows only while it is exactly true', () => {
+  assert.equal(pageOn({}, 'learn'), false);
+  assert.equal(pageOn({ 'adworks.learn': 'yes' }, 'learn'), false);
+  assert.equal(pageOn({ 'adworks.learn': true }, 'learn'), true);
+  assert.equal(pageOn(null, 'leads'), true);                        // no switch of its own
+  assert.deepEqual(shownPages({}, ['billing.read']).map(p => p.page), ['invoices']);
+});
+
+test('numbers held back stay held back; ctr and day totals', () => {
+  assert.equal(countOrDash(null), '—');
+  assert.equal(countOrDash(123456), '1,23,456');
+  assert.equal(ctrText(null, 4), '—');
+  assert.equal(ctrText(0, 0), '—');
+  assert.equal(ctrText(2000, 37), '1.9%');
+  assert.deepEqual(dayTotals([{ impressions: 10, clicks: 1, spend: 500 }, { impressions: 5, clicks: 0, spend: 250 }]), { impressions: 15, clicks: 1, spend: 750 });
+});
+
+test('a lead line keeps the person\'s own answers, three at most, and is cut at 80', () => {
+  assert.equal(leadLine({ name: 'Asha', phone: '98xxxxxx01', city: 'Salem', note: 'x' }), 'name: Asha · phone: 98xxxxxx01 · city: Salem');
+  assert.equal(leadLine({ a: '  ', b: 'ok' }), 'b: ok');
+  assert.equal(leadLine({ q: 'y'.repeat(120) }).length, 80);
+  assert.equal(leadLine(null), '');
+});
+
+test('GST: one state shows CGST and SGST, another state IGST; the rate from basis points', () => {
+  assert.deepEqual(taxRows({ cgst: 90, sgst: 90, igst: 0 }).map(r => r.label), ['CGST', 'SGST']);
+  assert.deepEqual(taxRows({ cgst: 0, sgst: 0, igst: 180 }), [{ label: 'IGST', amount: 180 }]);
+  assert.equal(rateText(1800), '18%');
+});
