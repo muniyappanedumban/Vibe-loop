@@ -91,33 +91,74 @@ def test_charging_waits_for_nobody(client, shop, row):
 def test_an_awarded_one_ends_at_its_number(client, shop):
     with SessionLocal() as db: x = SB.SparkBoost(target_kind="post", target_id=shop[2], author_id="u4", kind="awarded", max_impressions=1, by="t", starts_at=1, ends_at=2**45); db.add(x); db.commit(); bid = x.id
     assert [charge(bid, "u3"), charge(bid, "u2")] == [True, False] and st(bid) == "completed"
-def test_every_other_door_to_a_business_is_under_business():
-    """The middleware asks the role only under /business/. Whoever reaches a business elsewhere is listed here with who asks.
-    A door is a route whose handler calls a business helper, directly or through the functions it calls in its own module or in
-    the module it imports from. Name matches across unrelated modules don't count."""
+def _doors(root):
+    """Routes outside /business/ whose handler reaches a business helper, as {function name: path}. Calls are followed through the
+    module's own functions, `from .x import y` (also through re-exports), `from . import x` module aliases (x.fn()), and until nothing changes."""
     import ast, pathlib
-    root, BASE = pathlib.Path(B.__file__).parent, {"my_adv", "role_in", "resolve_business"}
-    defs, imp = {}, {}
+    root = pathlib.Path(root).resolve(); BASE = {"my_adv", "role_in", "resolve_business"}
+    defs, imp, mods = {}, {}, {}
     for p in root.rglob("*.py"):
-        t = ast.parse(p.read_text())
+        t = ast.parse(p.read_text()); im, mm = {}, {}
         for f in ast.walk(t):
             if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)): defs.setdefault((p, f.name), f)
-        imp[p] = {a.asname or a.name: (root / f"{n.module}.py", a.name) for n in ast.walk(t) if isinstance(n, ast.ImportFrom) and n.level and n.module for a in n.names}
+        for n in ast.walk(t):
+            if not isinstance(n, ast.ImportFrom): continue
+            for a in n.names:
+                if n.level and n.module: im[a.asname or a.name] = (root / f"{n.module}.py", a.name)
+                elif n.level and n.module is None and (root / f"{a.name}.py").exists(): mm[a.asname or a.name] = root / f"{a.name}.py"
+                elif n.level and n.module is None: im[a.asname or a.name] = (root / "__init__.py", a.name)
+                elif n.module and n.module.startswith("app."): im[a.asname or a.name] = (root / (n.module[4:].replace(".", "/") + ".py"), a.name)
+        imp[p], mods[p] = im, mm
+    def resolve(p, name, seen=()):
+        if (p, name) in defs: return (p, name)
+        tgt = imp.get(p, {}).get(name)
+        return resolve(tgt[0], tgt[1], (*seen, (p, name))) if tgt and (tgt[0], tgt[1]) not in seen else None
     def callees(p, f):
         out = set()
         for n in ast.walk(f):
-            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name): out.add(imp[p].get(n.func.id, (p, n.func.id)))
-            elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute): out.add((None, n.func.attr))
+            if not isinstance(n, ast.Call): continue
+            if isinstance(n.func, ast.Name): out.add(resolve(p, n.func.id) or (None, n.func.id))
+            elif isinstance(n.func, ast.Attribute) and isinstance(n.func.value, ast.Name) and n.func.value.id in mods.get(p, {}):
+                out.add(resolve(mods[p][n.func.value.id], n.func.attr) or (None, n.func.attr))
+            elif isinstance(n.func, ast.Attribute): out.add((None, n.func.attr))
         return out
-    reaches = lambda p, f, biz: any(nm in BASE or (tgt is not None and (tgt, nm) in biz) for tgt, nm in callees(p, f))
-    biz = set()
-    for _ in range(6): biz |= {k for k, f in defs.items() if k not in biz and reaches(k[0], f, biz)}
+    hits = lambda c, biz: c[1] in BASE or c in biz
+    biz, changed = set(), True
+    while changed:
+        changed = False
+        for k, f in defs.items():
+            if k not in biz and any(hits(c, biz) for c in callees(k[0], f)): biz.add(k); changed = True
     seen = {}
     for (p, n), f in defs.items():
         for d in f.decorator_list:
             if isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr in ("get", "post", "put", "patch", "delete") and d.args and isinstance(d.args[0], ast.Constant):
-                if reaches(p, f, biz) and not str(d.args[0].value).startswith("/business/"): seen[n] = str(d.args[0].value)
+                if any(hits(c, biz) for c in callees(p, f)) and not str(d.args[0].value).startswith("/business/"): seen[n] = str(d.args[0].value)
+    return seen
+
+
+def test_every_other_door_to_a_business_is_under_business():
+    """The middleware asks the role only under /business/. Whoever reaches a business elsewhere is listed here with who asks."""
+    seen = _doors(pathlib.Path(B.__file__).parent)
     assert seen == {"mine": "/boosts", "one": "/boosts/{bid}", "stop_mine": "/boosts/{bid}/stop", "buy": "/boosts",      # mine, one, stop: the role (_business, _theirs); buy: the owner only
                     "export_csv": "/lead-forms/{fid}/export.csv", "export_file": "/lead-forms/{fid}/export.{fmt}",
                     "create": "/briefs",      # marketplace brief (develop #180): the owner only, like buy
                     "bridge": "/bridge"}, seen      # Vibe Bridge: the leads part only for a business role with leads.read (biz_access.GRANTS); the rest is the person's own
+
+
+def test_doors_are_found_through_reexports_aliases_and_long_chains(tmp_path):
+    pkg = tmp_path
+    (pkg / "helper.py").write_text("def my_adv(u):\n    return u\n\ndef do_thing(u):\n    return my_adv(u)\n")
+    (pkg / "mid.py").write_text("from .helper import my_adv\n")                       # (a) re-export through a third module
+    (pkg / "chain.py").write_text("from .mid import my_adv\n\ndef deep(u):\n    return my_adv(u)\n")
+    (pkg / "alias.py").write_text("from . import helper as H\n\ndef via_alias(u):\n    return H.do_thing(u)\n")   # (b) H.fn(), fn not in the base set
+    for i in range(11):                                                                 # (c) twelve hops, more than the old six rounds
+        (pkg / f"c{i}.py").write_text(f"from .c{i + 1} import hop as nxt\n\ndef hop(u):\n    return nxt(u)\n")
+    (pkg / "c11.py").write_text("from .chain import deep\n\ndef hop(u):\n    return deep(u)\n")
+    (pkg / "routes_a.py").write_text(
+        "from fastapi import APIRouter\nfrom .chain import deep\nfrom .alias import via_alias\nfrom .c0 import hop\nrouter = APIRouter()\n\n"
+        "@router.get('/a/deep')\ndef a_deep(u):\n    return deep(u)\n\n"
+        "@router.get('/a/alias')\ndef a_alias(u):\n    return via_alias(u)\n\n"
+        "@router.get('/a/long')\ndef a_long(u):\n    return hop(u)\n\n"
+        "@router.get('/a/none')\ndef a_none(u):\n    return u\n")
+    got = _doors(pkg)
+    assert got == {"a_deep": "/a/deep", "a_alias": "/a/alias", "a_long": "/a/long"}, got
