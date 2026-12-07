@@ -76,3 +76,6 @@ against the server routes before that screen is built.
 - NOT built: a running campaign's budget or daily cap. PUT /business/campaigns/{cid} replaces the whole campaign, is for drafts and
   sent-back ones only and resets to draft; a budget change needs its own server route with the money checks first (asked of bg vibeloop3).
 - Rows 7 and 34 wait for bg vibeloop3's final shapes; row 35 is built once its shape is committed; row 25 stays staff only.
+- R177 budget change (bg vibeloop4, on bg vibeloop3's refs/keep/vl3-budget 800c5c8a3): PUT /business/campaigns/{cid}/budget {budget, reason}, behind
+  adsBudgetChange (strict OFF). Campaign detail shows it for writers on approved/active/paused campaigns; only the owner may raise (others
+  lower); checked in the app, confirmed, then sent; 202 shows "waiting for approval"; the server's refusal is shown in its own words.

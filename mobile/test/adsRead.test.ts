@@ -80,3 +80,28 @@ test('notifications need campaigns.read in the app, as the server asks', () => {
   assert.equal(mayOpen(['campaigns.read'], '/notifications'), true);
   assert.equal(mayOpen(undefined, '/notifications'), true);
 });
+
+import { budgetOn, checkBudget, mayEditBudget } from '../src/ads/actModel';
+
+test('budget change: strict switch, the server\'s states, writers only', () => {
+  assert.equal(budgetOn({}), false);
+  assert.equal(budgetOn({ adsBudgetChange: 'true' }), false);
+  assert.equal(budgetOn({ adsBudgetChange: true }), true);
+  assert.equal(mayEditBudget('active', ['campaigns.write']), true);
+  assert.equal(mayEditBudget('paused', undefined), true);
+  assert.equal(mayEditBudget('pending', undefined), false);
+  assert.equal(mayEditBudget('active', ['campaigns.read']), false);
+});
+
+test('budget check before sending: range, spent, unchanged, raise owner only, reason', () => {
+  const c = { budget: 500000, spent: 120000 };
+  assert.deepEqual(checkBudget('6,000', 'more reach', c, true), { ok: true, paise: 600000, raise: true });
+  assert.deepEqual(checkBudget('4000.50', 'trim it', c, false), { ok: true, paise: 400050, raise: false });
+  assert.equal(checkBudget('6000', 'more reach', c, false).ok, false);           // a non-owner can't raise
+  assert.equal(checkBudget('1000', 'too low', c, true).ok, false);               // below spent
+  assert.equal(checkBudget('5000', 'same', c, true).ok, false);                  // unchanged
+  assert.equal(checkBudget('0.5', 'tiny', { budget: 500, spent: 0 }, true).ok, false);
+  assert.equal(checkBudget('20000000', 'huge', c, true).ok, false);
+  assert.equal(checkBudget('abc', 'words', c, true).ok, false);
+  assert.equal(checkBudget('4000', 'why', c, true).ok, false);                    // reason too short
+});

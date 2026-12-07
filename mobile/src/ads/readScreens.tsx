@@ -8,8 +8,8 @@ import { ApiError } from '../lib/api';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
 import { rupees, statusLabel } from './model';
 import { shownPages } from './gates';
-import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
-import { ACTION_WORDS, CampaignAction, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
+import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, changeBudget, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
+import { ACTION_WORDS, CampaignAction, budgetOn, checkBudget, mayEditBudget, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
 import { countOrDash, ctrText, dayText, dayTotals, leadLine, paragraphs, rateText, taxRows } from './readModel';
 
 function useLoad<X>(fn: () => Promise<X>, deps: unknown[] = []) {
@@ -54,12 +54,53 @@ function CampaignActions({ campaign, can, onChanged }: { campaign: Campaign; can
   </Card>;
 }
 
+
+/** R177: change a running campaign's budget (behind adsBudgetChange). Writers may lower it; only the owner sees the raise. Checked
+ *  here first, confirmed, then sent; the server checks again and its words are shown. A large raise waits for a second person. */
+function BudgetChange({ campaign, can, owner, onChanged }: { campaign: Campaign; can?: string[]; owner: boolean; onChanged: (c: Campaign) => void }) {
+  const [open, setOpen] = useState(false); const [text, setText] = useState(''); const [why, setWhy] = useState('');
+  const [ask, setAsk] = useState<{ paise: number; raise: boolean } | null>(null); const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  if (!mayEditBudget(campaign.status, can)) return null;
+  const check = () => { const r = checkBudget(text, why, campaign, owner); if (r.ok) { setMsg(null); setAsk({ paise: r.paise, raise: r.raise }); } else setMsg(r.error); };
+  const send = async () => {
+    if (!ask) return; setBusy(true); setMsg(null);
+    try {
+      const r = await changeBudget(campaign.id, ask.paise, why.trim());
+      if ('approvalRequired' in r && r.approvalRequired) setMsg('Waiting for approval: a raise this large needs a second person. The budget changes once they approve.');
+      else { onChanged({ ...campaign, ...(r as Campaign) }); setMsg('Budget changed.'); setOpen(false); setText(''); setWhy(''); }
+      setAsk(null);
+    } catch (e: unknown) { setMsg(e instanceof ApiError ? e.message : 'That didn’t go through. Check your connection and try again.'); setAsk(null); }
+    finally { setBusy(false); }
+  };
+  return <Card>
+    <Text style={T.h3}>Budget</Text>
+    <Text style={T.small}>{rupees(campaign.budget)} · spent {rupees(campaign.spent)}{owner ? '' : ' · you can lower it; only the owner can raise it'}</Text>
+    {!open ? <Btn small kind="ghost" title="Change budget" onPress={() => { setOpen(true); setMsg(null); }} /> : ask ? <>
+      <Text style={[T.body, { marginTop: S.sm }]}>{ask.raise ? 'Raise' : 'Lower'} the budget from {rupees(campaign.budget)} to {rupees(ask.paise)}?{ask.raise ? ' More can be spent from your wallet.' : ''}</Text>
+      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+        <Btn small title={ask.raise ? 'Raise budget' : 'Lower budget'} disabled={busy} onPress={send} />
+        <Btn small kind="ghost" title="Keep it as it is" disabled={busy} onPress={() => setAsk(null)} />
+      </View>
+    </> : <>
+      <TextInput value={text} onChangeText={setText} keyboardType="decimal-pad" placeholder="New budget in ₹" accessibilityLabel="New budget in rupees" maxLength={12} style={[T.body, { paddingVertical: S.sm }]} />
+      <TextInput value={why} onChangeText={setWhy} placeholder="Why (shown in your notices)" accessibilityLabel="Reason for the change" maxLength={300} style={[T.body, { paddingVertical: S.sm }]} />
+      <View style={{ flexDirection: 'row', gap: S.sm }}>
+        <Btn small title="Next" onPress={check} />
+        <Btn small kind="ghost" title="Close" onPress={() => { setOpen(false); setMsg(null); }} />
+      </View>
+    </>}
+    {msg ? <Text style={[T.small, { marginTop: S.xs }]} accessibilityLiveRegion="polite">{msg}</Text> : null}
+  </Card>;
+}
+
 /** Campaign detail (row 3): what was set, what the goal achieved, and the numbers by day. */
 export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBack: () => void }) {
   // There is no GET for one campaign (only PUT and DELETE on /business/campaigns/{cid}): what was set comes from the list row,
   // and from the report when the role may read reports (it carries the whole campaign).
   const cid = campaign.id;
   const [now, setNow] = useState<Campaign>(campaign); const acct = useLoad<Advertiser>(loadAccount);
+  const feats = useLoad<Record<string, unknown>>(loadFeatures); const org = useLoad<{ myRole?: string } | 'none'>(loadOrg);
   const r = useLoad<GoalResults>(() => loadResults(cid), [cid]);
   const rep = useLoad<Report>(() => loadReport(cid), [cid]);
   const tot = rep.data ? dayTotals(rep.data.byDay ?? []) : null;
@@ -69,6 +110,7 @@ export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBac
     <Btn small kind="ghost" title="Back" onPress={onBack} />
     {c.err ? <Note text={c.err} /> : null}
     <CampaignActions campaign={now} can={acct.data?.can} onChanged={setNow} />
+    {budgetOn(feats.data) && acct.data ? <BudgetChange campaign={now} can={acct.data.can} owner={org.data ? canSetStage(org.data) : false} onChanged={setNow} /> : null}
     {c.data ? <Card>
       <Row label="Goal" value={statusLabel(c.data.objective)} />
       <Row label="Budget" value={rupees(c.data.budget)} />

@@ -72,3 +72,7 @@ export type NoticeCursor = { before: number; beforeId: string | null };
 export const loadNotices = (cur?: NoticeCursor | null) => call<{ items: BizNotice[]; nextBefore: number | null; nextBeforeId?: string | null }>('GET',
   `/business/notifications?limit=30${cur ? `&before=${cur.before}${cur.beforeId ? `&beforeId=${id(cur.beforeId)}` : ''}` : ''}`);
 export const markNoticeRead = (nid: string) => call<{ ok: boolean; id: string }>('POST', `/business/notifications/${id(nid)}/read`, {});
+
+// ---- R177 budget change (bg vibeloop3 800c5c8a3), behind adsBudgetChange; 202 = a second person must approve a large raise ----
+export type BudgetResult = Campaign | { approvalRequired: true; request?: unknown };
+export const changeBudget = (cid: string, budget: number, reason: string) => call<BudgetResult>('PUT', `/business/campaigns/${id(cid)}/budget`, { budget, reason });
