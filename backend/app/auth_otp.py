@@ -24,7 +24,15 @@ from .ratelimit import enforce, enforce_daily, client_ip
 from .stepup import require_step_up
 
 router = APIRouter()
-RESEND_SEC = 30
+RESEND_SEC, MIN_RESEND_SEC = 30, 15      # A1 (HARDCODED_AUDIT_7DEC): the admin's limits.otpResendSec when set (> 0), never below 15 s; unset: 30 s as before
+
+
+def resend_sec(db: Session) -> int:
+    """Seconds before a sign-in code can be sent again."""
+    from .user_app import setting
+    try: v = int(setting(db, "limits.otpResendSec") or 0)
+    except (TypeError, ValueError): v = 0
+    return max(MIN_RESEND_SEC, v) if v > 0 else RESEND_SEC
 PHONE_E164 = re.compile(r"^\+[1-9]\d{7,14}$")
 IN_MOBILE = re.compile(r"^[6-9]\d{9}$")
 
@@ -156,7 +164,7 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
         db.add(M.OtpRequest(user_id=None, identifier=identifier[:200], ip=ip, expires_at=M.now_ms() + OTP_TTL_MS, channel=channel, purpose=purpose))  # no code_hash: nothing to verify. With an end, like a real one: the wait between two codes is the same for everybody
     db.commit()
     if u: deliver(db, channel, target, u.name, code)
-    out = {"sent": True, "channel": channel, "to": mask_any("phone" if channel == "sms" else "email", target), "expiresIn": OTP_TTL_MS // 1000, "resendIn": RESEND_SEC}
+    out = {"sent": True, "channel": channel, "to": mask_any("phone" if channel == "sms" else "email", target), "expiresIn": OTP_TTL_MS // 1000, "resendIn": resend_sec(db)}
     if DEMO_OTP:
         from .demo_codes import shown; out["demoCode"] = shown(db, u, code)
     return out
@@ -183,7 +191,7 @@ def resend_wait(db: Session, u: M.User, purpose: str, channel: str) -> int:
     from .routes_identity import OTP_TTL_MS
     last = db.scalar(select(M.OtpRequest.expires_at).where(M.OtpRequest.user_id == u.id, M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel,
                                                            M.OtpRequest.expires_at > 0).order_by(M.OtpRequest.at.desc()).limit(1))
-    return max(0, (last - OTP_TTL_MS + RESEND_SEC * 1000 - M.now_ms()) // 1000 + 1) if last else 0
+    return max(0, (last - OTP_TTL_MS + resend_sec(db) * 1000 - M.now_ms()) // 1000 + 1) if last else 0
 
 def pending_signups(db: Session, email: str, req: Request, ticket: str | None = None) -> list[M.User]:
     """Unfinished sign-ups of this email that were begun on the asking phone, newest first."""
