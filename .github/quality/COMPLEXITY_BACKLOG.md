@@ -21,7 +21,7 @@ Functions that reached grade F or got more complex between 02ab888d5 and 8b2f708
 - [ ] backend/app/routes_identity.py::otp_verify: F (47), was F (45)
 - [ ] backend/app/routes_media.py::serve: F (53), was F (45)
 - [ ] backend/app/routes_posts_edit.py::edit_post: F (69), was F (60)
-- [ ] backend/app/search_v3.py::run: F (48), was E (31)
+- [x] backend/app/search_v3.py::run: F (48), was E (31) → split into _expansions B (9), _collect B (10), _hide_in_hush B (7), _ordered A (3), _strong_weak B (9), run C (15); same steps in the same order (bg vibeloop3, 7 Dec)
 - [ ] backend/app/serial.py::preload_posts: F (49), was F (42)
 - [ ] backend/app/staff_security.py::people_named: F (63), was F (57)
 - [ ] backend/app/studio_fx.py::create: F (52), was F (42)
