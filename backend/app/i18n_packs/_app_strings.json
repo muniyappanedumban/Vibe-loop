@@ -7031,5 +7031,8 @@
  "app.components.MatchVibes.send": "Send",
  "app.screens.Hub.store_off": "The shop is turned off right now.",
  "app.screens.Payouts.release_gate": "Release gate",
- "app.screens.Payouts.loops_off": "Loops are turned off right now."
+ "app.screens.Payouts.loops_off": "Loops are turned off right now.",
+  "app.screens.FindByNumber.deleted": "Your matching data is deleted",
+  "app.screens.FindByNumber.explain": "Only the numbers you type here are used, and only for this search. Your phone's contacts are never read. Turning this off, or deleting your data, removes what we keep.",
+  "app.screens.FindByNumber.delete": "Delete my matching data"
 }
