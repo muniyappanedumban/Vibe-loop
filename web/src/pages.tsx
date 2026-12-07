@@ -197,7 +197,7 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
         const spent = cs.reduce((s, c) => s + c.spent, 0), t = delivered(cs);
         return (<>
           <div className="stats">
-            <Stat label="Ad wallet" value={rupees(adv.wallet)} note="Prepaid, credited only after the payment provider confirms" />
+            <Stat label="Ad wallet" value={rupees(adv.wallet)} note="Prepaid top-ups (added once the payment provider confirms) and any promo credit; it pays for ads only" />
             <Stat label="Running / scheduled" value={live.length} />
             <Stat label="Total spend" value={rupees(spent)} />
             <Stat label="Impressions" value={num(t.impressions)} note={[`Clicks ${num(t.clicks)}`, t.ctr && `CTR ${t.ctr}`, hiddenNote(t.hidden)].filter(Boolean).join(' · ')} />
@@ -849,6 +849,13 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
   const [amt, setAmt] = useState(String((adv.policy?.minTopup ?? 50000) / 100));
   const top = useAction(); const save = useAction();
   const [gstin, setGstin] = useState<string | null>(null);
+  // L1485 (vibeloop9): a promo code gives ad credit; the box shows only while VibeLoop has adCoupons on. Owner only on the server (biz_access).
+  const promoOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => c?.features?.adCoupons === true).catch(() => false), []);
+  const [code, setCode] = useState(''); const promo = useAction(); const [gotPromo, setGotPromo] = useState<number | null>(null);
+  const redeem = () => promo.run(async () => {
+    const r = await api<{ credited: number }>('/business/promo', { method: 'POST', body: { code: code.trim() } });
+    setGotPromo(r.credited); setCode(''); refresh();
+  });
   const topup = () => top.run(async () => {
     const r = await api<{ orderId: string; payUrl: string | null; testMode?: boolean }>('/business/wallet/topup', { method: 'POST', body: { amount: Math.round(Number(amt) * 100) } });
     try { sessionStorage.setItem('vibeloop.adworks.pendingOrder', r.orderId); } catch { /* ignore */ }
@@ -872,6 +879,12 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
           <button className="btn btn--primary" disabled={top.busy || adv.status !== 'verified'} onClick={topup}>{top.busy ? 'Opening checkout…' : `Pay ${rupees(Math.round(Number(amt) * 100) || 0)}`}</button>
         </div>
         {adv.status !== 'verified' && <p className="small">Available once your business is verified.</p>}
+        {promoOn.data && <form className="row" onSubmit={e => { e.preventDefault(); redeem(); }}>
+          <Field label="Promo code" hint="Ad credit from VibeLoop. It pays for ads only and can’t be refunded or cashed out."><input value={code} onChange={e => setCode(e.target.value)} maxLength={40} autoComplete="off" /></Field>
+          <button className="btn" disabled={promo.busy || code.trim().length < 4}>{promo.busy ? 'Checking…' : 'Use code'}</button>
+        </form>}
+        {promo.err && <FormError err={promo.err} />}
+        {gotPromo != null && <p className="small" role="status">{rupees(gotPromo)} of promo credit was added to your ad wallet.</p>}
         <FormError err={top.err} />
       </div>
       <Gate q={b}>{bd => (
