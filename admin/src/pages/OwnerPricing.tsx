@@ -18,9 +18,11 @@ export function AdPlacePrices() {
   const [rates, setRates] = useState<PlaceRate[] | null>(null); const [highest, setHighest] = useState(false); const [fees, setFees] = useState<Fee[]>([]); const [base, setBase] = useState(0);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [nr, setNr] = useState({ name: '', states: '', rupees: '' }); const [nf, setNf] = useState({ name: '', pct: '', places: '' });
+  const [stale, setStale] = useState<{ id: string; name: string; why: string }[]>([]);      // read-only: saved fee places that are not geo ids (vibeloop1)
   const load = useCallback(async () => {
     try { const p = await api<{ cpmRate: number; placeRates?: PlaceRate[]; fees?: Fee[]; allIndiaUsesHighest?: boolean }>('/admin/ads/policy'); setRates(p.placeRates ?? []); setHighest(!!p.allIndiaUsesHighest); setFees(p.fees ?? []); setBase(p.cpmRate); }
     catch (e) { setMsg((e as Error).message); }
+    try { setStale((await api<{ rows: { id: string; name: string; why: string }[] }>('/admin/ads/fee-places-check')).rows); } catch { setStale([]); }
   }, []);
   useEffect(() => { load(); }, [load]);
   const save = async (body: { placeRates?: PlaceRate[]; fees?: Fee[]; allIndiaUsesHighest?: boolean }, ok: string) => {
@@ -65,6 +67,7 @@ export function AdPlacePrices() {
         <button className="btn sm" disabled={busy || nr.name.trim().length < 2 || !nr.states.trim() || !(Number(nr.rupees) >= 1)} onClick={addRate}>Add place price</button>
       </div>
       <h4>Platform fees · {feePct}% in total</h4>
+      {stale.length ? <div className="note" role="status"><strong>Fee places needing a fix</strong> (not geo ids; nothing is changed automatically, fix or remove them): {stale.map(r => `${r.name ?? r.id}: ${r.why}`).join(' · ')}</div> : null}
       <table className="tbl"><tbody>{fees.map(f => <tr key={f.id}><td>{f.name}</td><td className="small">{f.places ? [...(f.places.states ?? []), ...(f.places.districts ?? []), ...(f.places.pins ?? [])].join(', ') : 'All India'}</td><td className="num">{f.bps / 100}%</td>
         <td><button className="btn sm ghost" disabled={busy} onClick={() => save({ fees: fees.filter(x => x.id !== f.id) }, `${f.name} removed`)}>Remove</button></td></tr>)}
         {!fees.length ? <tr><td colSpan={4} className="muted small">No platform fee.</td></tr> : null}</tbody></table>
