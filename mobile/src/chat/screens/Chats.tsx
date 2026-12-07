@@ -324,6 +324,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const onceOn = useConfig(x => (x.cfg.features as any).sealedViewOnce === true); const [onceView, setOnceView] = useState<{ m: Msg; text: string; media: SealedFile[] } | null>(null);
   const laterOn = useFeature('sendLater');   // OFF: no Send later chip (the server refuses it then)
   const viewOnceOn = useFeature('viewOnce');   // OFF: no View once chip, and the server refuses it
+  useEffect(() => { if (!viewOnceOn && mode === 'viewonce') setMode('text'); }, [viewOnceOn, mode]);   // turned off while it was picked: back to a plain send
   useEffect(() => { if (!laterOn && mode === 'later') setMode('text'); }, [laterOn, mode]);   // turned off while it was picked: back to a plain send (bg vibeloop8)
   const sealedOn = useConfig(x => x.cfg.features.sealed === true); const sealedGroupsOn = useConfig(x => (x.cfg.features as any).sealedGroups === true);
   const v3 = !!(sealedOn && c?.e2ee && (!c?.group || sealedGroupsOn) && sealedSupported());
