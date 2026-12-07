@@ -13,6 +13,6 @@ test('the app error boundary falls back to the default design', () => {
 test('the fallback stores the default look and does nothing when the default is on', () => {
   const d = src('src/theme/designs.ts');
   assert.match(d, /export async function fallbackToDefaultDesign\(\)/);
-  assert.match(d, /if \(!current \|\| current === 'current'\) return false;/);
+  assert.match(d, /if \(!cur \|\| cur === 'current'\) return false;/);
   assert.match(d, /AsyncStorage\.setItem\(KEY, 'current'\)/);
 });
