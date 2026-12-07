@@ -308,6 +308,6 @@ def senders(root, files=None):
 def test_unit_there_is_one_place_that_sends(tmp_path):
     """_send (says whose it is); the goodbye and the reachability check, which open nothing. Another would have to say it too."""
     import pathlib
-    at = senders(pathlib.Path(M.__file__).parent); assert at == {("push.py", "_send"), ("push.py", "_farewell"), ("routes_integrations.py", "test_expo")}, at
+    at = senders(pathlib.Path(M.__file__).parent); assert at == {("push.py", "_ask_expo"), ("push.py", "_farewell"), ("routes_integrations.py", "test_expo")}, at
     for code in ("def f():\n httpx.post(EXPO_URL)", "def f():\n httpx.post(push.EXPO_URL)", "async def f():\n await c.post(url=push.EXPO_URL)", "def f():\n httpx.post('https://exp.host/--/api/v2/push/send')"):
         p = tmp_path / "x.py"; p.write_text(code); assert senders(None, [p]) == {("x.py", "f")}, code
