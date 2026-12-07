@@ -4,7 +4,7 @@ from sqlalchemy import event
 from app import models as M, money_settled as S
 from app.db import SessionLocal, engine
 from app.models_recon import Refund
-from app.pay_orders import LINK_TTL_MS
+LINK_TTL_MS = 86_400_000  # the admin's default payLinkHours
 
 BUYER, SELLER, OTHER = "u1", "usr_riya", "u2"
 @pytest.fixture()

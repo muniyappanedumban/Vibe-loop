@@ -136,7 +136,7 @@ def test_the_page_of_an_earlier_order_isnt_given_out_again(client, riya, monkeyp
     with SessionLocal() as db: db.add(M.Order(id="ord_old", user_id="usr_riya", kind="tip", ref_id="u1", creator_id="u1", amount=5000, currency="INR", provider="razorpay", status="created", pay_url="https://pay.test/x")); db.commit()
     from app import routes_money as RM
     def seen():
-        with SessionLocal() as db: return RM.order_json(db.get(M.Order, "ord_old"))["payUrl"]
+        with SessionLocal() as db: return RM.order_json(db.get(M.Order, "ord_old"), db)["payUrl"]
     monkeypatch.delenv("NO_PAYMENTS", raising=False)
     assert client.post("/me/orders/ord_old/retry", headers=riya).json()["payUrl"] == "https://pay.test/x" and seen() and client.get("/me/orders/ord_old", headers=riya).json()["canRetry"] is True
     monkeypatch.setenv("NO_PAYMENTS", "1")

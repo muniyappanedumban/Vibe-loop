@@ -23,6 +23,7 @@ from sqlalchemy import String, Integer, BigInteger, Boolean, select, func, Uniqu
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from sqlalchemy.exc import IntegrityError
 from .db import Base, get_db
+from . import money_limits
 from . import models as M
 from . import models_ads as A
 from . import gst
@@ -362,14 +363,13 @@ def gst_report_csv(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$")
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="gst-{frm}-{to}.csv"'})
 
 
-B2CL_LIMIT = 10_000_000      # paise: ₹1 lakh invoice value (GSTR-1 B2CL, from Aug 2024). A credit note against such an invoice is netted in b2cs (CDNUR is the CA's call)
 
 @router.get("/admin/gst/gstr1")
 def gstr1(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """L1440: one month's sales in the shape of GSTR-1 (a draft for the CA to file, never filed from here). Live sales only (test mode left out).
       b2b   one row per document to a registered buyer (GSTIN): its reference, date, place of supply, rate, taxable value and tax
       cdnr  credit notes (refunds) to registered buyers, as b2b, amounts positive with noteType "C" (as GSTR-1 wants them)
-      b2cl  inter-state sales to unregistered buyers above B2CL_LIMIT (₹1 lakh), one row per invoice
+      b2cl  inter-state sales to unregistered buyers above the admin b2clLimit (₹1 lakh by default), one row per invoice
       b2cs  everyone else, added up by place of supply and rate, credit notes netted in (as GSTR-1 asks for small B2C)
     The HSN/SAC summary needs the SAC code the CA confirms: not guessed here."""
     import datetime as dt
@@ -379,7 +379,8 @@ def gstr1(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), a: M.User = Depends
                      "taxable": x.taxable, "igst": x.igst, "cgst": x.cgst, "sgst": x.sgst}
     b2b = [doc(x) for x in rows if x.buyer_gstin and x.gross >= 0]
     cdnr = [{**{k: (abs(v) if k in ("value", "taxable", "igst", "cgst", "sgst") else v) for k, v in doc(x).items()}, "noteType": "C"} for x in rows if x.buyer_gstin and x.gross < 0]
-    large = lambda x: not x.buyer_gstin and x.igst and x.gross > B2CL_LIMIT      # noqa: E731  inter-state (IGST) and above the limit
+    b2cl_limit = money_limits.get(db, "b2clLimit")   # paise, ₹1 lakh by default (GSTR-1 B2CL from Aug 2024)
+    large = lambda x: not x.buyer_gstin and x.igst and x.gross > b2cl_limit      # noqa: E731  inter-state (IGST) and above the limit
     b2cl = [doc(x) for x in rows if large(x)]
     sums: dict = {}
     for x in rows:

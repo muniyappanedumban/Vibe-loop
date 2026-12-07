@@ -30,12 +30,12 @@ from .db import Base, get_db
 from . import models as M
 from .security import audit, current_user
 from .perms import perm
+from .money_limits import quote_ttl_ms
 
 router = APIRouter()
 from . import service_credits as _SC  # noqa: E402  #173 credits (pay small services, packs top up)
 router.include_router(_SC.router)
 FIN = perm("pricing")  # §9 finance roles: finance_viewer/pricing_editor/finance_approver (drafts pricing.write, approving pricing.approve)
-QUOTE_TTL = 30 * 60_000
 MAX_QTY = 100
 MIN_DIRECT = 1000  # paise: the smallest amount paid directly (₹10 = the smallest credit pack)
 
@@ -609,7 +609,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if packs:
         from . import service_credits as SC
         if SC.balance(db, u.id)["available"] + packs > SC.MAX_BALANCE: raise HTTPException(400, f"Service credits are capped at ₹{SC.MAX_BALANCE // 100:,} — use some first")
-    q = ServiceQuote(user_id=u.id, book_version=v, lines=list(lines.values()), subtotal=sub, discount=0, total=sub, expires_at=M.now_ms() + QUOTE_TTL)
+    q = ServiceQuote(user_id=u.id, book_version=v, lines=list(lines.values()), subtotal=sub, discount=0, total=sub, expires_at=M.now_ms() + quote_ttl_ms(db))
     db.add(q); db.commit(); return qj(db, q)
 
 def has_order(db: Session, q: ServiceQuote) -> bool:

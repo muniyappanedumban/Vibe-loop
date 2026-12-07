@@ -28,9 +28,11 @@ router.include_router(_MKT.router)
 from . import price_book as _PB  # noqa: E402  HGV2-07 price book, quotes, service orders
 router.include_router(_PB.router)
 from .perms import perm
+from . import money_limits
+from .money_limits import link_ttl_ms
 STAFF = perm("finance")
 FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
-DEFAULT_SETTINGS = {**{k: False for k in FLAGS}, "feePercent": 0.0, "minPayout": 50000, "currency": "INR", "holdDays": 7}  # §13: percentage fees off until approved
+DEFAULT_SETTINGS = {**{k: False for k in FLAGS}, "feePercent": 0.0, "minPayout": 50000, "currency": "INR", "holdDays": 7, **money_limits.DEFAULTS}  # §13: percentage fees off until approved
 DEFAULT_COUNTRIES = {"IN": {"currency": "INR", "symbol": "₹"}}   # R44/R90: India only — every price is INR (no USD/GBP/AED tables)
 NOT_CONFIGURED = "Payments not configured by admin"
 MONTH_MS = 30 * 86_400_000
@@ -159,7 +161,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
         return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "sandbox": True, "testMode": True, "feeQuote": q,
                 "message": "Opens the sandbox checkout (staging — no real money)."}
     audit(db, u.handle, "order.create", f"{o.id} {kind} {amount} {currency} via {provider}")
-    oid, handle, args = o.id, u.handle, dict(order_id=o.id, amount=amount, currency=currency, description=description, email=u.email, name=u.name, methods=methods, expires_at=(o.at + PO.LINK_TTL_MS) // 1000)
+    oid, handle, args = o.id, u.handle, dict(order_id=o.id, amount=amount, currency=currency, description=description, email=u.email, name=u.name, methods=methods, expires_at=(o.at + link_ttl_ms(db)) // 1000)
     if provider == "cashfree": args["phone"] = (u.profile or {}).get("phone")
     db.commit()  # from here the order exists whatever happens to the call; no lock or transaction is held during it
     try:
@@ -195,10 +197,9 @@ def began_again(db: Session, o: M.Order) -> str | None:
     """An earlier order for the same thing that was still open when this one was started, and was paid since: the person may have started
     again. A repeat bought after the first was paid is not one. For REPEATED kinds only if the first page was already closed (a day) and the
     amount is the same. Only a report: nothing is refunded by itself."""
-    from .pay_orders import LINK_TTL_MS
     q = select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == o.kind, M.Order.ref_id == o.ref_id, same_thing(o), M.Order.id != o.id,
                                  M.Order.status == "paid", M.Order.at < o.at, M.Order.paid_at >= o.at)
-    if o.kind in REPEATED: q = q.where(M.Order.amount == o.amount, M.Order.at <= o.at - LINK_TTL_MS)
+    if o.kind in REPEATED: q = q.where(M.Order.amount == o.amount, M.Order.at <= o.at - link_ttl_ms(db))
     return db.scalar(q.order_by(M.Order.at).limit(1))
 
 def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | None:
@@ -212,8 +213,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
         return o
     s = settings(db)
     # The person was told it was over, or could start again because its page had expired, or owns the item already: maybe paid twice.
-    from .pay_orders import LINK_TTL_MS, alert
-    over = o.status in ("failed", "expired", "cancelled"); old = M.now_ms() - o.at > LINK_TTL_MS
+    from .pay_orders import alert
+    over = o.status in ("failed", "expired", "cancelled"); old = M.now_ms() - o.at > link_ttl_ms(db)
     if over or old or o.kind in ("product", "subscription"):      # a plan: the page opened first may be paid after a newer one (with a coupon)
         q = select(M.Order.id).where(M.Order.user_id == o.user_id, M.Order.kind == o.kind, M.Order.ref_id == o.ref_id, M.Order.id != o.id, M.Order.status == "paid", same_thing(o))
         twin = db.scalar((q if o.kind == "product" else q.where(M.Order.at >= o.at)).limit(1))
@@ -452,11 +453,17 @@ def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = 
             if v != "INR": raise HTTPException(400, "Only INR is supported as the base currency")
         elif k == "holdDays":
             if not isinstance(v, int) or not 0 <= v <= 90: raise HTTPException(400, "holdDays must be 0–90 (days before creator earnings become available)")
+        elif k in money_limits.RANGES:
+            lo, hi = money_limits.RANGES[k]
+            if not isinstance(v, int) or not lo <= v <= hi: raise HTTPException(400, f"{k} must be {lo}–{hi}")
         else: raise HTTPException(400, f"Unknown setting: {k}")
         s[k] = v
-    if s["feePercent"] != before["feePercent"] or s["platformFees"] != before["platformFees"]:   # R29: the fee needs a second person when maker-checker is on
+    limits = [k for k in changes if k in money_limits.DEFAULTS]
+    fee_changed = s["feePercent"] != before["feePercent"] or s["platformFees"] != before["platformFees"]
+    if fee_changed or limits:   # R29: the fee and the money limits need a second person when maker-checker is on
         from . import makerchecker as MC
-        if (g := MC.gate(db, a, "fee", "money.settings", {**b, **({"reason": reason} if reason else {})}, 0, f"platform fee {before['feePercent']}% → {s['feePercent']}%, fees {'on' if s['platformFees'] else 'off'}")): return g
+        what = f"platform fee {before['feePercent']}% → {s['feePercent']}%, fees {'on' if s['platformFees'] else 'off'}" if fee_changed else "money limits: " + ", ".join(limits)
+        if (g := MC.gate(db, a, "fee", "money.settings", {**b, **({"reason": reason} if reason else {})}, 0, what)): return g
     db.merge(M.KV(ns="money", key="settings", value=s))
     # mirror into the config base layer so the app (and server gates) see the same switches
     layers = R.layers(db); base = dict(layers.get("base") or {})
@@ -628,7 +635,7 @@ def close_unknown(oid: str, b: CloseIn, a: M.User = Depends(perm("finance")), db
     o = PO.locked(db, oid)
     if not o: raise HTTPException(404, "Order not found")
     if o.status not in PO.UNRESOLVED: raise HTTPException(409, f"This order is {o.status}")
-    if M.now_ms() - o.at < 2 * PO.LINK_TTL_MS: raise HTTPException(409, "Automatic checks are still running. This opens after two days; use Recheck now")
+    if M.now_ms() - o.at < 2 * link_ttl_ms(db): raise HTTPException(409, "Automatic checks are still running. This opens after two days; use Recheck now")
     o.status = "failed"; audit(db, a.handle, "order.close_unknown", f"{oid}: {b.note.strip()}"[:300]); db.commit(); return order_json(o, staff=True)
 
 
