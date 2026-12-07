@@ -117,3 +117,17 @@ def check(db: Session, a: M.User, key: str, before, after, was: str | None = Non
     if money := {k for k in _changed(before, after, "features", base) if k.split(".")[-1] in money_switches()}: _finance(db, a, sorted(money))
     if "free" in _changed(before, after, "entitlements", base): _finance(db, a, ["entitlements.free"])      # what is paid and what is free; "off" stays open to everybody with this page: it is the emergency stop
     if weak := _weakened(db, before, after, base): _weaker(db, a, weak)
+    if key.startswith("plan:"): no_paywall(before, after)
+
+
+def no_paywall(before, after) -> None:
+    """L1469: privacy, safety and account recovery are never behind a plan. A plan layer (plan:<id>) may not switch OFF a feature that is
+    essential (feature_center.essential: no rule may take it) or any protected setting (PROTECT); for everybody, the owner too.
+    Turning such a thing ON for one plan is allowed (it only adds)."""
+    from .feature_center import essential
+    feats = _part(after, "features", False); was = _part(before, "features", False)
+    bad = sorted(k for k, v in feats.items() if v is not True and was.get(k) is not v and (essential(k) or f"features.{k}" in PROTECT))
+    say = lambda layer, top, k: ((layer.get(top) if isinstance(layer, dict) else None) or {}).get(k)  # noqa: E731
+    bad += sorted(p for p in PROTECT if not p.startswith("features.") and say(after, *p.split(".")) is not None
+                  and say(after, *p.split(".")) != say(before, *p.split(".")))      # a protected setting isn't set per plan at all
+    if bad: refuse(bad, "no_paywall", "Privacy, safety and account recovery are never behind a plan: {} can't be changed in a plan layer.")
