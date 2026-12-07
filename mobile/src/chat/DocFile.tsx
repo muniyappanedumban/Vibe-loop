@@ -18,7 +18,7 @@ export function DocFile({ att, me, pending, children }: { att?: Att | null; me: 
   const url = att?.url && !pending ? (att.url.startsWith('/') ? useSession.getState().apiUrl + att.url : att.url) : null;
   const { open: openMedia, viewer } = useMediaViewer();
   // a picture or video opens in the app's own viewer (owner order 7 Dec); other files keep the Open file flow
-  const go = () => { if (!url || !att?.url) return; const mk = mediaKindOf(att.name, att.mime); if (mk) return openMedia({ uri: att.url!, kind: mk });   // the raw address: the viewer shows it the way the bubble does (signed link, sign-in for protected media) openChatFile(att as any, me); };
+  const go = () => { if (!url || !att?.url) return; const mk = mediaKindOf(att.name, att.mime); if (mk) return openMedia({ uri: att.url!, kind: mk });  /* the raw address: the viewer shows it the way the bubble does (signed link, sign-in for protected media) */ openChatFile(att as any, me); };
   const tap = () => { if (!on) return go(); if (!url) return; setOpen(!open);
     if (!open && text === null && canRead(att?.name, att?.size) && att?.url?.startsWith('/')) fetch(url).then(r => (r.ok ? r.text() : '')).then(x => setText(firstPart(x))).catch(() => {}); };
   const what: Record<DocKind, string> = { pdf: 'PDF', word: 'Word', sheet: 'Excel', slides: 'PowerPoint', zip: 'ZIP', text: $t("app.chat.DocFile.text", "Text"), other: $t("app.chat.DocFile.file", "File") };
