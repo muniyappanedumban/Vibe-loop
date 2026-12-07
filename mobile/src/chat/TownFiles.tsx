@@ -34,7 +34,7 @@ export function TownFilesCard({ tid, role, show }: { tid: string; role: string |
       {items.map(f => (
         <View key={f.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
           <Pressable style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={$t('app.chat.TownFiles.open', 'Open {name}').replace('{name}', f.name)} onPress={() => open(f)}>
-            <Text style={{ fontWeight: '700' }} numberOfLines={1}>{f.name}</Text>
+            <Text style={{ fontWeight: '700', color: CC.ink }} numberOfLines={1}>{f.name}</Text>
             <Text style={ct.small}>{`${fileSizeLabel(f.size || 0)} · ${f.by?.name ?? ''} · ${when(f.at)}`}</Text>
           </Pressable>
           {canRemoveFile(f, any) ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.chat.TownFiles.remove', 'Remove file')} hitSlop={8} onPress={() => call('DELETE', `/towns/${tid}/files/${f.id}`).then(() => setItems(h => h.filter(x => x.id !== f.id))).catch(e => show(e.message, true))}><ChatIcon name="close" size={14} color={CC.inkSoft} /></Pressable> : null}

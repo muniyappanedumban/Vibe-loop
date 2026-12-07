@@ -42,7 +42,7 @@ export function TownBoardCard({ tid, role, show }: { tid: string; role: string |
           {openC === b.id ? (
             <View style={{ marginTop: S.xs, paddingLeft: S.md, gap: S.xs }}>
               {cs.map(c => (
-                <View key={c.id} style={{ flexDirection: 'row', gap: S.sm }}><Text style={{ flex: 1 }}><Text style={{ fontWeight: '700' }}>{c.user?.name ?? ''} </Text>{c.text}</Text>
+                <View key={c.id} style={{ flexDirection: 'row', gap: S.sm }}><Text style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: CC.ink }}>{c.user?.name ?? ''} </Text>{c.text}</Text>
                   {canRemoveComment(role, c.mine) ? <Pressable accessibilityRole="button" accessibilityLabel={$t('app.chat.TownBoard.remove_comment', 'Remove comment')} onPress={() => call('DELETE', `/towns/${tid}/board/posts/${b.id}/comments/${c.id}`).then(() => { loadC(b.id); load(); }).catch(e => show(e.message, true))}><ChatIcon name="close" size={14} color={CC.inkSoft} /></Pressable> : null}</View>))}
               <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t('app.chat.TownBoard.comment_ph', 'Add a comment')} value={cText} onChangeText={setCText} /></View>
                 <CBtn small title={$t('app.chat.TownBoard.send', 'Send')} style={{ height: 50 }} onPress={() => cText.trim() && call('POST', `/towns/${tid}/board/posts/${b.id}/comments`, { text: cText.trim() }).then(() => { setCText(''); loadC(b.id); load(); }).catch(e => show(e.message, true))} /></View>

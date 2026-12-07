@@ -29,7 +29,7 @@ export function CampusBuzz({ navigation, show }: { navigation: any; show: (m: st
       <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.CampusBuzz.search", "Find your college")} value={q} onChangeText={setQ} onSubmitEditing={find} /></View><CBtn small title={$t("app.chat.CampusBuzz.find", "Find")} onPress={find} style={{ height: 50 }} /></View>
       {items && !items.length ? <Text style={ct.small}>{$t("app.chat.CampusBuzz.none", "No college by that name yet.")}</Text> : null}
       {(items ?? []).map(c => (
-        <CCard key={c.id} onPress={() => (c.member && c.town ? navigation.navigate('TownRoom', { id: c.town }) : pick(c.id))} style={{ marginTop: S.sm }}>
+        <CCard key={c.id} onPress={() => (c.member && c.town ? navigation.navigate('TownRoom', { id: c.town }) : pick(c.id))} style={{ marginTop: S.sm }} holds>
           <Text style={ct.h3}>{c.name}</Text><Text style={ct.small}>{campusPlace(c)}{c.member ? ` · ${$t("app.chat.CampusBuzz.member", "You're in")}` : ''}</Text>
           {open === c.id && !c.member ? <View style={{ marginTop: S.sm }}>
             {!sent ? <><CInput placeholder={`you@${c.domains[0] ?? ''}`} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
