@@ -96,3 +96,24 @@ def test_the_money_check_gets_the_owner_and_a_closing_account_is_skipped(client,
         owner = db.get(A.Advertiser, a["id"]).owner_id
     assert seen == [owner] and out["topups"] == 0
     assert {"advertiser": a["id"], "reason": "account closing"} in out["skipped"]
+
+
+def test_a_failing_advertiser_does_not_undo_the_others(client, admin, riya, monkeypatch):
+    """bg vibeloop8 / vibeloop1 (8 Dec): each advertiser is its own savepoint. A failure in one must not roll back another's top-up,
+    and the count is only for credited top-ups."""
+    money(client, admin, adAutoTopup=True); a = business(client, admin, riya)
+    client.put("/business/wallet/auto-topup", json={"enabled": True, "thresholdPaise": 50000, "amountPaise": 200000, "monthlyCapPaise": 300000, "mandateAccepted": True}, headers=riya)
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="autotopup", key="adv_second_fails", value={"enabled": True, "mandate": True, "thresholdPaise": 50000, "amountPaise": 200000, "monthlyCapPaise": 300000}))
+        db.commit()
+    orig = AT._one
+    def flaky(db, adv_id, c, out):
+        if adv_id == "adv_second_fails": raise RuntimeError("boom")
+        return orig(db, adv_id, c, out)
+    monkeypatch.setattr(AT, "_one", flaky)
+    out = client.post("/admin/money/auto-topup/run", headers=admin).json()
+    assert out["topups"] == 1                                                                              # counted once
+    assert {"advertiser": "adv_second_fails", "reason": "check failed: RuntimeError"} in out["skipped"]
+    with SessionLocal() as db:
+        assert wallet(db, a["id"]) == 200000                                                               # credited once
+        assert db.query(M.Order).filter(M.Order.ref_id == a["id"], M.Order.note == "auto top-up (test mode)").count() == 1
