@@ -125,8 +125,8 @@ def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db:
     audit(db, a.handle, "config.layer_rollback", f"{layer_key} to before v{version} -> v{v}"); db.commit(); return {"ok": True, "version": v}
 
 @router.put("/admin/config/{layer_key}")
-def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20)):
-    return save_layer(db, a, layer_key, override, was)
+def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20), why: str | None = Query(None, max_length=300)):
+    return save_layer(db, a, layer_key, override, was, why=(why or "").strip())
 
 def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str | None = None, commit: bool = True, why: str = "", asked_by: str | None = None):
     """asked_by: an approved change of that person, who was checked when asking (config_approval). Returns the 202 answer instead while changes wait for a second person."""
@@ -150,7 +150,7 @@ def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str 
     for f in files_in(override):      # a layer is live when it is saved; files that were in it already were published then (or are old rows: saved again by staff)
         if f not in old: goes_live(db, f, asked_by or a.id, "A picture in the settings")
     db.merge(M.KV(ns="config", key=layer_key, value=override)); v = bump(db); _snapshot(db, layer_key, before, override, a, v, "put")
-    audit(db, a.handle, "config.layer_put", f"{layer_key} v{v}")
+    audit(db, a.handle, "config.layer_put", (f"{layer_key} v{v} · reason: {why}" if why else f"{layer_key} v{v}")[:200])   # the reason a sensitive switch asks for (Admin Manager V2)
     if commit: db.commit()
     return {"ok": True, "version": v}
 
