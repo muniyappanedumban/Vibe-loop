@@ -11,6 +11,8 @@ import { originalQuality, pickerQuality } from './uploadQuality';
 
 export type PickedMedia = UploadFile & { kind: 'image' | 'video'; durationSec?: number; width?: number; height?: number };
 export type PickOpts = {
+  /** camera only: open the front camera (a selfie, L1284) */
+  front?: boolean;
   allow?: 'all' | 'images' | 'videos';
   /** gallery only: how many items may be picked at once (1 = single) */
   max?: number;
@@ -46,7 +48,7 @@ export async function pickMany(source: 'gallery' | 'camera', o: PickOpts = {}): 
   const maxVid = o.maxVideoSec ?? limit('chatVideoMaxSec', MAX_VIDEO_SEC); const maxBytes = (() => { const m = currentUploadMax(); return limit('uploadMaxBytes', 0) > 0 ? m : Math.min(m, limit('fileMaxMB', m / 1048576) * 1048576); })();
   const crop = !!o.aspect && max === 1 && allow === 'images';
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes, quality: 0.85, ...(o.original ? originalQuality() : pickerQuality()), preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible, videoMaxDuration: maxVid, allowsMultipleSelection: max > 1, selectionLimit: max > 1 ? max : undefined, orderedSelection: max > 1, allowsEditing: crop, aspect: crop ? o.aspect : undefined };   // an iPhone keeps photos as HEIC, which nobody else can open: it hands over a JPEG
-  const r = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
+  const r = source === 'camera' ? await ImagePicker.launchCameraAsync(o.front ? { ...opts, cameraType: ImagePicker.CameraType.front } : opts) : await ImagePicker.launchImageLibraryAsync(opts);
   if (r.canceled || !r.assets?.length) return [];
   return r.assets.slice(0, max).map(a => toPicked(a, maxVid, maxBytes));
 }
