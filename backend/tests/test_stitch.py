@@ -11,7 +11,8 @@ from app.db import SessionLocal
 need_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
 
 
-def test_the_command_puts_the_original_first_and_cuts_it():
+def test_the_command_puts_the_original_first_and_cuts_it(monkeypatch):
+    monkeypatch.setattr(render, "FFMPEG", "ffmpeg")   # deterministic: the command is built without ffmpeg installed on the runner (flake fix, 8 Dec)
     c = render.build_stitch_cmd("o.mp4", "m.mp4", "x.mp4", 9, True, False)
     assert c[c.index("-t") + 1] == "5" and c.index("o.mp4") < c.index("m.mp4") and "-an" in c       # at most 5 s; no sound unless both have it
     assert "[a]" in " ".join(render.build_stitch_cmd("o.mp4", "m.mp4", "x.mp4", 2, True, True))
