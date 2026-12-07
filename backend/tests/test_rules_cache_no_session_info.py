@@ -16,3 +16,12 @@ def test_a_session_with_info_still_caches():
         def get(self, *a, **k): self.reads += 1; return None
     s = Sess(); SR._rules_cached(s); SR._rules_cached(s)
     assert s.reads == 1      # cached for the session, as before
+
+
+def test_a_broken_session_fails_closed_and_does_not_lose_the_rules():
+    """vibeloop2 FIX 1 (security): an error reading the rules must fail the request, never make every VibeControl rule disappear."""
+    import pytest
+    def boom(*a, **k): raise AttributeError("session is broken")
+    broken = SimpleNamespace(get=boom, commit=lambda: None)      # no .info: the fallback path
+    with pytest.raises(AttributeError):
+        SR._rules_cached(broken)
