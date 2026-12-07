@@ -294,7 +294,7 @@ const OFFLINE_MSG = 'Offline — showing saved chats';
 const retryIfStale = () => { const s = useChat.getState() as any; if (s.error === OFFLINE_MSG && online()) chat.loadAll().catch(() => {}); };
 useOutbox.subscribe((st, prev) => { if (st.online && !prev.online) retryIfStale(); });
 AppState.addEventListener('change', s => { if (s === 'active') retryIfStale(); });
-setInterval(() => { if (useOutbox.getState().online) retryIfStale(); }, 15_000);  // NetInfo can stay 'online' while one load failed
+setInterval(() => { if (useOutbox.getState().online && AppState.currentState === 'active') retryIfStale(); }, 15_000);  // NetInfo can stay 'online' while one load failed; paused in the background (vibeloop8)
 
 // Back online after a dropped connection: whatever arrived, changed or was deleted in the gap was never pushed to us.
 let wasLive = false;
