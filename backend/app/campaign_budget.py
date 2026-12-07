@@ -50,10 +50,11 @@ def check_raise(db: Session, c: A.Campaign, adv: A.Advertiser, actor: M.User, bu
     now = int(time.time() * 1000)
     extra = pricing_need(c, budget) - pricing_need(c, c.budget)
     if extra > 0:
+        # Pending (submitted, not yet approved) counts too: approval does not re-check the wallet, so a pending campaign is a commitment now.
         # What the business's OTHER live campaigns still commit, plus this campaign after the raise, must fit the wallet and credit
         # (a raise spends nothing by itself, so counting only the wallet would let two raises share the same spare money).
         others = db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == adv.id, A.Campaign.id != c.id,
-                                                     A.Campaign.status.in_(("approved", "active", "paused")))).all()
+                                                     A.Campaign.status.in_(("pending", "approved", "active", "paused")))).all()
         committed = sum(max(0, pricing_need(o, o.budget) - (o.spent or 0)) for o in others)
         remaining_after = max(0, pricing_need(c, budget) - (c.spent or 0))
         if committed + remaining_after > BILL.spendable(db, adv.id):
@@ -109,9 +110,12 @@ def _do_change(db: Session, p: dict, ap: M.User):
     """Executor for an approved raise (makerchecker): the same checks run again, as the owner who asked for it."""
     from .routes_advertisers import cmp_json
     from . import ad_hold as HOLD
+    # same lock order as change_budget: the advertiser (the wallet), then the campaign; the reverse order can deadlock
+    cid_row = db.get(A.Campaign, p["cid"])
+    if cid_row is None: raise HTTPException(404, "Campaign not found")
+    adv = db.get(A.Advertiser, cid_row.advertiser_id, with_for_update=True, populate_existing=True)
     c = HOLD.locked(db, p["cid"])
     if c is None: raise HTTPException(404, "Campaign not found")
-    adv = db.get(A.Advertiser, c.advertiser_id, with_for_update=True, populate_existing=True)
     asker = db.get(M.User, p["by"])
     if adv is None or asker is None: raise HTTPException(404, "Campaign not found")
     apply_change(db, c, adv, p["budget"], asker, p["reason"])
