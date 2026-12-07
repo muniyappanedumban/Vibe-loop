@@ -22,6 +22,8 @@ from .security import audit, current_user
 router = APIRouter()
 BASE["features"].setdefault("autoEdits", False)
 BASE["features"].setdefault("autoEditOneTap", False)
+BASE["features"].setdefault("autoQuotes", False)   # L1383: caption lines spoken in the liveliest parts, shown as quotes (app side), OFF
+BASE["features"].setdefault("autoTeaser", False)   # L1384: the highlights' clip picks joined into one short video by the existing cutroom job (app side), OFF
 BASE["features"].setdefault("autoHighlights", False)   # L1356/L1355/L1364: energy curve, chapter marks and short-clip picks from FFmpeg signals; needs autoEdits, OFF
 BASE["features"].setdefault("autoLook", False)   # R125: one or two of our existing looks suggested from the clip's light and colour; needs autoEdits, OFF   # R125: one tap → one edit plan (silences + scenes, splits on the beat); needs autoEdits, OFF
 NS = "vsuggest"

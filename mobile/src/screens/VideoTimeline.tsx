@@ -16,7 +16,7 @@ import { TimelineSync, type Ask } from '../components/TimelineSync';
 
 const SEC = 24;   // pixels per second on the axis
 const COL: Record<Track, string> = { video: '#5B6B82', voice: '#2A9D8F', captions: '#E07A2F', translation: '#9D7CD8', motion: '#4A78D0', broll: '#7E5BC2', music: '#3E9A6E', sfx: '#C2577A', animation: '#9A7D62', overlay: '#6F7F95' };
-export function VideoTimeline({ route }: any) {
+export function VideoTimeline({ route, navigation }: any) {
   const moEnter = useMotion('both.r132_screen_video_editor_enter');   // R132 (OFF until the admin)
   const on = useConfig(x => x.cfg.features.videoTimeline === true); const mode: 'hush' | 'glow' = route?.params?.mode === 'hush' ? 'hush' : 'glow';
   const [h, setH] = useState<Hist>(() => hNew(Number(route?.params?.duration) || 20, route?.params?.els ?? []));
@@ -58,7 +58,7 @@ export function VideoTimeline({ route }: any) {
     <Btn title={$t("app.screens.VideoTimeline.apply", "Apply")} disabled={!cmd.trim()} onPress={() => { const c = parse(cmd); if (id && c.kind === 'pauses') { setAsk({ kind: 'silence', n: Date.now() }); setSaid(''); setCmd(''); return; } const r = apply(h, c); setH(r.h); setSaid(r.said); setCmd(''); }} />
     {said ? <Text style={[T.small, { marginTop: 6 }]}>{said}</Text> : null}
     </> : null}
-    {id ? <TimelineSync id={id} h={h} setH={setH} ask={ask} onOpen={onOpen} /> : null}
+    {id ? <TimelineSync id={id} h={h} setH={setH} ask={ask} onOpen={onOpen} onTeaser={url => navigation?.navigate('NewPost', { fromTeaser: { url } })} /> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_srt", "Subtitles (SRT)")} onPress={() => setOut(toSrt(cues()))} /><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_vtt", "Subtitles (VTT)")} onPress={() => setOut(toVtt(cues()))} /></View>
     {out != null ? <View style={{ marginTop: S.sm }}><Text selectable style={[T.small, { fontFamily: 'monospace' }]}>{out || 'No captions yet.'}</Text>{out ? <Btn small kind="ghost" title={$t("app.screens.VideoTimeline.share_subtitle_file_text", "Share subtitle file text")} onPress={() => Share.share({ message: out }).catch(() => {})} /> : null}</View> : null}
   </View></Screen>;

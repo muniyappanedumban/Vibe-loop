@@ -149,7 +149,8 @@ export function NewPost({ navigation, route }: any) {
   const templateOn = useConfig(c => (c.cfg.features as any).flicksTemplate === true);
   const preset = useMemo(() => (templateOn ? readPreset(route?.params?.preset, lenses.map(l => l.key)) : {}), [templateOn, route?.params?.preset, lenses]);
   presetRef.current = preset;
-  useEffect(() => { if (preset.lens && offeredFor(preset.lens, local?.kind)) { setLens(preset.lens); setPower(1); } }, [preset.lens, local?.kind]);   // a photo-only look never lands on a video
+  const lookTaken = React.useRef<unknown>(null);   // once per template: a look the person picks afterwards is never overwritten
+  useEffect(() => { const from = route?.params?.preset; if (!preset.lens || lookTaken.current === from || !offeredFor(preset.lens, local?.kind)) return; lookTaken.current = from; setLens(preset.lens); setPower(1); }, [preset.lens, local?.kind]);   // a photo-only look never lands on a video
   const catOn = useConfig(x => x.cfg.features.filterCatalog === true); const catKind = local?.kind === 'video' ? 'video' : 'photo';
   const [catalog, setCatalog] = useState<{ items: CatalogItem[]; hidden: string[]; categories: string[] } | null>(null); const [fcat, setFcat] = useState<string | null>(null);
   useEffect(() => { if (!catOn || !online()) { setCatalog(null); return; } let live = true; call<any>('GET', `/filters?kind=${catKind}`).then(r => { if (live) setCatalog(r); }).catch(() => { if (live) setCatalog(null); }); return () => { live = false; }; }, [catOn, catKind]);
@@ -215,6 +216,8 @@ export function NewPost({ navigation, route }: any) {
   // #368 one tap to Glow + website: public Drops are also shown on the VibeLoop website, so publishing public asks once
   // (and every time for a copy of your own Hush media). Circle / Quiet stay in the app.
   const fromHush = route?.params?.fromHush as { url: string; kind: 'image' | 'video' } | undefined;
+  const fromTeaser = route?.params?.fromTeaser as { url: string } | undefined;   // L1384: a teaser made from your own video's highlights (already your upload)
+  useEffect(() => { if (typeof fromTeaser?.url === 'string' && /^\/media\/[\w.-]+$/.test(fromTeaser.url)) { tray.addRemote([{ url: fromTeaser.url, uri: useSession.getState().apiUrl + fromTeaser.url, kind: 'video' }]); setMode('post'); } }, [fromTeaser?.url]);
   useEffect(() => { if (fromHush?.url) { tray.addRemote([{ url: fromHush.url, uri: useSession.getState().apiUrl + fromHush.url, kind: fromHush.kind }]); setMode('post'); setAudience('public'); } }, [fromHush?.url]);
   // Live Lens "Use for a Drop": the photo on that screen, with its magic look or lens
   const fromLens = route?.params?.fromLens;

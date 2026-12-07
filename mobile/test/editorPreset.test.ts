@@ -23,5 +23,5 @@ test('NewPost reads the preset only while flicksTemplate is exactly true, and ne
   assert.match(src, /features as any\)\.flicksTemplate === true/);
   assert.match(src, /templateOn \? readPreset\(route\?\.params\?\.preset, lenses\.map\(l => l\.key\)\) : \{\}/);
   assert.match(src, /speed: startSpeed\(presetRef\.current, first\?\.file\.kind\)/);
-  assert.match(src, /preset\.lens && offeredFor\(preset\.lens, local\?\.kind\)/);
+  assert.match(src, /lookTaken\.current === from \|\| !offeredFor\(preset\.lens, local\?\.kind\)/);   // once per template, never a photo-only look on a video
 });
