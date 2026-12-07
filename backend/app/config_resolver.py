@@ -624,6 +624,7 @@ def followers(db: Session, uid: str) -> int:
     return db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == uid)) or 0
 
 META_KEY = "cfg:meta"
+META_KEYS = ("layers", "zones", "slabs", "langs", "ver", "camps", "schedules", "rollouts", "holds", "modes", "rules", "userToggles")      # every key _meta builds: a cached meta missing one is a miss (a partial write)
 GEN_KEY = "cfg:gen"      # one shared counter (Redis INCR), raised after every committed config change: one clock for every host
 
 
@@ -636,7 +637,7 @@ def meta_cached(db: Session, ttl: float) -> dict:
     if ttl <= 0: return _meta(db)
     gen = cache.peek(GEN_KEY) or 0
     m = cache.peek(META_KEY)
-    if isinstance(m, dict) and m.get("_gen") == gen: return m
+    if isinstance(m, dict) and m.get("_gen") == gen and all(k in m for k in META_KEYS): return m
     m = _meta(db); m["_gen"] = gen
     cache.put(META_KEY, m, ttl)
     return json.loads(json.dumps(m))
