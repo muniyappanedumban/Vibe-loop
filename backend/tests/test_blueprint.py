@@ -114,7 +114,7 @@ def test_full_component_set_and_screen_settings(client, admin):
         assert V({"sections": [{"id": "a", "component": comp, "props": props}]}, "hush").status_code == 400
 
 
-def test_min_app_version_and_age_gate_fall_back_to_built_in(client, admin, riya):
+def test_min_app_version_and_age_gate_fall_back_to_built_in(client, admin, riya, dated):      # dated: riya is known to be an adult (the age rule refuses an unknown birth date, L1478)
     other = staff("usr_bp_staff2")
     spec = {"sections": [{"id": "t", "component": "text", "props": {"body": "18+ only"}}], "access": {"minAge": 18}, "minAppVersion": "2.0.0"}
     x = client.post("/admin/blueprint", json={"screen": "Gate", "platform": "glow", "spec": spec}, headers=admin).json()
