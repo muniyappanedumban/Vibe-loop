@@ -7181,5 +7181,8 @@
  "app.screens.MediaLibrary.empty": "Nothing here yet.",
  "app.screens.MediaLibrary.no_preview": "No preview for this file here.",
  "app.screens.MediaLibrary.from": "From",
- "app.screens.MediaLibrary.close": "Close"
+ "app.screens.MediaLibrary.close": "Close",
+ "app.screens.FindByNumber.deleted": "Your matching data is deleted",
+ "app.screens.FindByNumber.explain": "Only the numbers you type here are used, and only for this search. Your phone's contacts are never read. Turning this off, or deleting your data, removes what we keep.",
+ "app.screens.FindByNumber.delete": "Delete my matching data"
 }
