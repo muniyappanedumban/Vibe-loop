@@ -127,3 +127,12 @@ def test_the_old_key_still_matches_after_rotation(client, riya, on, monkeypatch)
     want(client, riya)
     monkeypatch.setenv("CONTACT_HMAC_KEYS", "key-2027-c,key-2026-b,key-2026-a")
     assert ids(ask(client, riya, A)) == ["u1"]
+
+
+def test_a_registration_survives_dropping_an_old_key(client, riya, on, monkeypatch):
+    from tests.conftest import login
+    u1 = login(client, "u1@demo.vibeloop.app")
+    monkeypatch.setenv("CONTACT_HMAC_KEYS", "key-new,key-old")
+    assert want(client, u1, False).status_code == 200 and want(client, u1).status_code == 200 and want(client, riya).status_code == 200
+    monkeypatch.setenv("CONTACT_HMAC_KEYS", "key-new")
+    assert ids(ask(client, riya, A)) == ["u1"]

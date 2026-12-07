@@ -57,7 +57,7 @@ def put_findable(b: OnIn, u: M.User = Depends(current_user), db: Session = Depen
         _on(db, u); need_adult(u, "Finding people by phone number is for people aged 18 or more")
         if not u.phone or not u.phone_verified: raise HTTPException(409, "Confirm your phone number first")
         from .auth_otp import normalize_phone
-        mac = next(iter(_macs([normalize_phone(u.phone) or ""], _keys())))
+        mac = next(iter(_macs([normalize_phone(u.phone) or ""], _keys()[:1])))      # newest key only: a registration survives rotation
         _forget(db, u.id)
         db.merge(M.KV(ns=NS, key=u.id, value=True)); db.merge(M.KV(ns=HNS, key=mac, value=u.id)); db.merge(M.KV(ns=UNS, key=u.id, value=mac))
     else:
@@ -79,7 +79,7 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     keys = _keys()
     if not findable(db, u.id) or not u.phone_verified or not is_known_adult(u): raise HTTPException(403, "Let people find you by your number first. It works both ways")
     enforce_daily("contact_match", u.id); enforce_daily("contact_match_ip", client_ip(req))
-    nums = {n for p in b.phones if len(p) <= 30 and (n := normalize_phone(p))} - {u.phone}
+    nums = {n for p in b.phones if len(p) <= 30 and (n := normalize_phone(p))} - {normalize_phone(u.phone or "")}
     if not nums: return {"items": []}
     hit = set(db.scalars(select(M.KV.value).where(M.KV.ns == HNS, M.KV.key.in_(_macs(nums, keys)))).all())
     if not hit: return {"items": []}
