@@ -6,6 +6,7 @@ import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Screen, Section, Toggle, useToast } from '../components/UI';
 import { TrimBar } from '../components/TrimBar';
 import { mediaUri } from '../components/AudioPlayer';
+import InAppVideo from '../components/InAppVideo';
 import { call, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { pickMedia } from '../lib/media';
@@ -34,6 +35,7 @@ function Time({ label, value, onSet }: { label: string; value: number; onSet: (n
 function Open() {
   const ads = useConfig(c => (c.cfg.features as any).adsManager === true && (c.cfg.features as any)['adworks.studioCreatives'] === true);      // R132 screen 74
   const { toast, show } = useToast(); const [info, setInfo] = useState<Tools | null>(null); const [bad, setBad] = useState(''); const [again, setAgain] = useState(0);
+  const [playing, setPlaying] = useState<{ uri: string; title: string } | null>(null);
   const [tool, setTool] = useState<ToolId>('export'); const [src, setSrc] = useState<Src | null>(null); const [p, setP] = useState<Picks | null>(null);
   const [busy, setBusy] = useState(''); const lock = useRef(false); const [shown, setShown] = useState(20); const [jobs, setJobs] = useState<StudioJob[] | null>(null);
   const here = useRef(true); useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
@@ -70,14 +72,16 @@ function Open() {
   });
   const save = (j: StudioJob) => run($t("app.screens.StudioTools.opening", "Opening"), async () => {
     const r = await call<StudioJob>('GET', `/studio/jobs/${encodeURIComponent(j.id)}`); if (!here.current) return;
-    if (r.view) await Linking.openURL(mediaUri(r.view)); else show($t("app.screens.StudioTools.still_checked", "This file is still being checked. Try again in a moment."), 'err');
+    // Studio output is video: play it inside the app (owner order, 7 Dec); anything else still opens outside.
+    if (r.view && /\.(jpe?g|png|webp|gif|pdf)(\?|$)/i.test(r.view)) await Linking.openURL(mediaUri(r.view));
+    else if (r.view) setPlaying({ uri: mediaUri(r.view), title: name(tool) }); else show($t("app.screens.StudioTools.still_checked", "This file is still being checked. Try again in a moment."), 'err');
   });
   const set = (x: Partial<Picks>) => setP(v => (v ? { ...v, ...x } : v));
   const why = p && info ? problem(tool, src, p, info.maxSec) : 'file';
   const whyText = !src ? '' : why === 'long' ? $t("app.screens.StudioTools.too_long", "This file is longer than 2 hours.") : why === 'time' ? $t("app.screens.StudioTools.bad_time", "The start must come before the end, and the end inside the file.")
     : why === 'all' ? $t("app.screens.StudioTools.leave_second", "Leave at least a second.") : why === 'quality' ? $t("app.screens.StudioTools.no_quality", "No quality is open to you right now.") : why === 'length' ? $t("app.screens.StudioTools.no_length", "The length of this file isn't known, so it can't be split.") : why === 'short' ? $t("app.screens.StudioTools.too_short", "This file is too short for that many parts.") : '';
 
-  return <View style={{ flex: 1 }}><Screen onRefresh={async () => setAgain(n => n + 1)}>
+  return <View style={{ flex: 1 }}>{playing ? <InAppVideo uri={playing.uri} title={playing.title} onClose={() => setPlaying(null)} /> : null}<Screen onRefresh={async () => setAgain(n => n + 1)}>
     <Header title={$t("app.screens.StudioTools.title", "Studio tools")} sub={$t("app.screens.StudioTools.sub", "Your original is never changed")} />
     {bad ? <Card><Text accessibilityRole="alert" style={T.body}>{bad.trim() || $t("app.screens.StudioTools.no_load", "Studio tools couldn't be loaded.")}</Text><Btn small kind="ghost" title={$t("app.screens.StudioTools.again", "Try again")} onPress={() => setAgain(n => n + 1)} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card>
       : !info ? <Text style={T.small}>{$t("app.screens.StudioTools.loading", "Loading")}</Text>
