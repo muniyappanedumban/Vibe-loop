@@ -202,7 +202,7 @@ def where_of(db: Session, u: M.User) -> dict:
     if pr and not st: st = pr.state_code
     did = p.get("district") or (pr.district_id if pr else None)
     d = db.get(GeoDistrict, did) if did else None
-    if d: city = d.name
+    if d: city = d.id
     return {"state": st, "city": city}
 
 @router.get("/me/region")

@@ -438,10 +438,10 @@ def _in(r: dict, key: str, uid: str | None) -> bool:
 
 def where_ok(r: dict, where: dict | None) -> bool:
     """R184: a rollout can name Indian states and cities. Exclusions win. A place nobody knows is outside every named place."""
-    states = {s.upper() for s in r.get("states") or []}; cities = {c.strip().lower() for c in r.get("cities") or []}
-    ex = r.get("exclude") or {}; off_states = {s.upper() for s in ex.get("states") or []}; off_cities = {c.strip().lower() for c in ex.get("cities") or []}
+    states = {s.upper() for s in r.get("states") or []}; cities = set(r.get("cities") or [])
+    ex = r.get("exclude") or {}; off_states = {s.upper() for s in ex.get("states") or []}; off_cities = set(ex.get("cities") or [])
     if not (states or cities or off_states or off_cities): return True
-    w = where or {}; st, city = str(w.get("state") or "").upper(), str(w.get("city") or "").strip().lower()
+    w = where or {}; st, city = str(w.get("state") or "").upper(), str(w.get("city") or "")
     if (st and st in off_states) or (city and city in off_cities): return False
     if not (states or cities): return True
     return bool((st and st in states) or (city and city in cities))
@@ -524,6 +524,11 @@ def _reason(b: dict) -> str:
 
 WHERE_KEYS = ("states", "cities", "exclude")
 
+def restore_places(r: dict, snap: dict) -> None:
+    for k in WHERE_KEYS:
+        if k in snap: r[k] = snap[k]
+        else: r.pop(k, None)
+
 def _snap(r: dict) -> dict: return {k: r[k] for k in ("pct", "holdout", *WHERE_KEYS, "version", "publishedBy", "publishedAt") if k in r}
 
 @router.get("/admin/features/registry")
@@ -575,8 +580,14 @@ def _where_in(db: Session, b: dict) -> dict | None:
         return [x.strip()[:90] for x in v if x.strip()]
     ex = b.get("exclude") or {}
     if not isinstance(ex, dict): raise HTTPException(422, "exclude must be an object with states and cities")
-    out = {"states": [s.upper() for s in names(b.get("states"), 40)], "cities": names(b.get("cities"), 200),
-           "exclude": {"states": [s.upper() for s in names(ex.get("states"), 40)], "cities": names(ex.get("cities"), 200)}}
+    def city(x: str) -> str:
+        from .geo_india import GeoDistrict, slug
+        st, sep, name = x.partition(":"); st = st.strip().upper(); did = f"{st}:{slug(name)}" if sep else ""
+        d = db.get(GeoDistrict, did) if did else None
+        if not d or d.state_code != st: raise HTTPException(422, f"Unknown city {x!r}: write it as STATE:District, e.g. KA:Mysuru")
+        return d.id
+    out = {"states": [s.upper() for s in names(b.get("states"), 40)], "cities": [city(x) for x in names(b.get("cities"), 200)],
+           "exclude": {"states": [s.upper() for s in names(ex.get("states"), 40)], "cities": [city(x) for x in names(ex.get("cities"), 200)]}}
     for s in out["states"] + out["exclude"]["states"]:
         if not db.get(GeoState, s): raise HTTPException(422, f"Unknown state code {s}")
     return out
@@ -603,7 +614,7 @@ def _transition(db, a, key, b, allowed_from, fn, action):
     if not r: raise HTTPException(404, "No rollout for this feature")
     if r.get("state") not in allowed_from: raise HTTPException(409, f"Not allowed from state {r.get('state')}")
     fn(r, a, reason); rs[key] = r; _put(db, "featureRollouts", rs)
-    audit(db, a.id, f"feature.rollout.{action}", f"{key} v{r.get('version')} {r.get('pct')}% {r.get('state')} ({reason})"); db.commit()
+    audit(db, a.id, f"feature.rollout.{action}", f"{key} v{r.get('version')} {r.get('pct')}% {r.get('state')} ({reason}){_where_text({'where': {k: r[k] for k in WHERE_KEYS if k in r}} if any(k in r for k in WHERE_KEYS) else {})}"); db.commit()
     return r
 
 @router.post("/admin/features/rollouts/{key}/submit")
@@ -665,6 +676,7 @@ def rollback(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sess
         if not tgt: raise HTTPException(409, "No last-known-good version" if to == "good" else "No earlier version to roll back to")
         r["history"] = ([_snap(r)] + [h for h in r.get("history", []) if h is not tgt])[:MAX_HISTORY]
         r.update(pct=tgt["pct"], version=r["version"] + 1, publishedBy=a.id, publishedAt=_now(), state="published", rolledBackTo=tgt.get("version"))
+        restore_places(r, tgt)
     return _transition(db, a, key, b, ("published", "paused"), fn, "rollback")
 
 @router.put("/admin/features/holds/{key}")

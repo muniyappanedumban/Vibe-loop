@@ -18,11 +18,12 @@ export function RolloutCard({ k, r, off, reason, run }: { k: string; r: Rollout 
     <p className="muted">{st && st !== 'archived' ? `${st}: ${r?.version ? `${r.pct ?? 0}% of the people have it` : 'nothing published yet'}.` : 'No rollout: everybody follows the switch itself.'}{r?.pending ? ` Waiting: ${r.pending.pct}% (${r.pending.reason}).` : ''}</p>
     {st !== 'review' ? <div className="row"><label className="small">Share of the people (%) <input type="number" min={0} max={100} value={pct} onChange={e => setPct(e.target.value)} /></label>
       <button className="btn sm" disabled={off || !good} onClick={() => run(async () => { await api(base, { method: 'PUT', body: { pct: n, reason, ...places } }); await api(`${base}/submit`, { method: 'POST', body: { reason } }); }, 'Waits for a second member of staff')}>Ask for this share</button></div> : null}
-    {st !== 'review' ? <div className="mt"><p className="small">Where (Indian state codes such as KA, MH; cities as district names; empty = everywhere). Unknown place = not included.</p>
+    {st !== 'review' ? <div className="mt"><p className="small">Where: state codes such as KA, MH; cities as STATE:District such as KA:Mysuru, MH:Aurangabad. Empty = everywhere.</p>
+      <p className="small">Leaving states or cities out of "everywhere except" still includes people whose place is unknown. The place is what the person declared or their PIN, not GPS, so use this for rollouts only, never for legal limits.</p>
       <div className="row"><label className="small">States <input value={where.states} onChange={e => setWhere({ ...where, states: e.target.value })} /></label>
-      <label className="small">Cities <input value={where.cities} onChange={e => setWhere({ ...where, cities: e.target.value })} /></label></div>
+      <label className="small">Cities <input placeholder="KA:Mysuru, MH:Aurangabad" value={where.cities} onChange={e => setWhere({ ...where, cities: e.target.value })} /></label></div>
       <div className="row"><label className="small">Leave out states <input value={where.exState} onChange={e => setWhere({ ...where, exState: e.target.value })} /></label>
-      <label className="small">Leave out cities <input value={where.exCity} onChange={e => setWhere({ ...where, exCity: e.target.value })} /></label></div></div> : null}
+      <label className="small">Leave out cities <input placeholder="KA:Mysuru" value={where.exCity} onChange={e => setWhere({ ...where, exCity: e.target.value })} /></label></div></div> : null}
     <div className="row mt">{st === 'review' ? <>{b('Approve as the second person', 'publish', 'Published')}{b('Withdraw', 'withdraw', 'Withdrawn')}</> : null}
       {st === 'published' ? b('Pause', 'pause', 'Paused: no new people get it') : null}{st === 'paused' ? b('Continue', 'resume', 'Continues') : null}
       {st === 'published' || st === 'paused' ? <>{b('This version works well', 'mark-good', 'Remembered')}{r?.history?.length ? b(`Back to ${r.history[0].pct}%`, 'rollback', 'Went back') : null}{r?.lastKnownGood ? b(`Back to the good version (${r.lastKnownGood.pct}%)`, 'rollback', 'Went back', { to: 'good' }) : null}</> : null}
