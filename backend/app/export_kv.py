@@ -37,7 +37,9 @@ GIVEN = {
     "questci": (["{u}:*"], some("name", "at")),   # R167.11 the places one checked in at
     "questrun": (["{u}:*"], some("qid", "started", "done")),   # R167.11 the missions one started
     "hushbiz": (["{u}"], some("name", "category", "about", "hours", "settings")),
-    "hushbiz_send": (["=owner"], some("text", "at")),   # their offers still going out (the customers left out)
+    "hushbiz_send": (["=owner"], some("text", "at")),
+    "invite_of": (["{u}"], some("code", "joined", "at")),      # L281: their own code and the count
+    "invited_by": (["{u}"], some("at")),      # that they said an invite brought them (not whose)   # their offers still going out (the customers left out)
     "voice_intro": (["{u}"], some("url", "sec", "at")), "voice_caption": (["=by"], some("url", "sec", "at")),   # vl4tab-ai: one's own voice clips (the post id is the key)
     "moodsong": (["=owner"], some("sound", "at")),   # R171 the song on their Mood
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
@@ -71,7 +73,7 @@ BY_THEIR_POST = {"nammaVoice": some("lang", "durationSec")}     # L992: the Namm
 
 LEFT = {
     "R72: a marker that a notice was sent; the seller's product colours (in the store listing already)": "phototold prodvar",
-    "codes, proofs and locks: giving them would weaken the account": "pwreset campus_code campus_email matchban matchreacted totpUsed email_change email_own late_proof recovered recovery_cooldown signup_from trust_subject short_id_reissue vibeid_link vibeid_link_of phone_key phone_ticket friendcode_of friendcode vibelink_of vibelink hushbiz_day e2eesign e2eevouch e2eeroot",
+    "codes, proofs and locks: giving them would weaken the account": "invite_code pwreset campus_code campus_email matchban matchreacted totpUsed email_change email_own late_proof recovered recovery_cooldown signup_from trust_subject short_id_reissue vibeid_link vibeid_link_of phone_key phone_ticket friendcode_of friendcode vibelink_of vibelink hushbiz_day e2eesign e2eevouch e2eeroot",
     "in the download already, from elsewhere": "guardian worth_post worth_review phone_also phone_also_of biz_handle",
     "what others wrote or shared, or work between two people": "hushbiz_ok groupHeld groupBoost notes_in planner_in col_shared cheer leadinv org_invite gmatchq gmatched sa_raise sa_told",
     "kept by the service to do its work (counters, timers, waiting pushes, job states)": "convMembers group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy wmcopy cutroom studiofx lifereel trust_views contact_find idea_vote",
