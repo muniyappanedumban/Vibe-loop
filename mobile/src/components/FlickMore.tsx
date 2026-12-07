@@ -47,7 +47,7 @@ export function FlickMore({ post: p, navigation, onHidden }: P) {
   };
   const LABEL: Record<string, [string, string]> = {
     why: ['bulb', $t("app.components.FlickMore.why", "Why am I seeing this")], interested: ['heart', $t("app.components.FlickMore.interested", "Interested")],
-    not: ['close', $t("app.components.FlickMore.not_interested", "Not interested")], remix: ['play', $t("app.components.FlickMore.remix", "Remix")],
+    not: ['close', $t("app.components.FlickMore.not_interested", "Not interested")], remix: ['play', $t("app.components.FlickMore.remix", "Twist")],
     template: ['film', $t("app.components.FlickMore.template", "Use as template")], speed: ['clock', $t("app.components.FlickMore.speed", "Playback speed")],
     report: ['flag', $t("app.components.FlickMore.report", "Report")],
   };
