@@ -16,8 +16,11 @@ def test_a1_signin_resend_wait_follows_the_admin_with_a_floor(client, admin, mon
     with SessionLocal() as db: assert auth_otp.resend_sec(db) == 60
     cfg(client, admin, {"limits": {"otpResendSec": 3}}); cache.clear()
     with SessionLocal() as db: assert auth_otp.resend_sec(db) == 15       # never below the floor
-    cfg(client, admin, {"limits": {"otpResendSec": 86400}}); cache.clear()
-    with SessionLocal() as db: assert auth_otp.resend_sec(db) == 600      # a typo can't lock everyone out of codes for a day
+    r = client.put("/admin/config/base", json={"limits": {"otpResendSec": 86400}}, headers=admin); cache.clear()
+    assert r.status_code == 400      # the admin's own maximum (600 s) refuses a typo
+    import app.user_app as UA
+    monkeypatch.setattr(UA, "setting", lambda db, path, *a, **k: 86400 if path == "limits.otpResendSec" else None)
+    with SessionLocal() as db: assert auth_otp.resend_sec(db) == 600      # and a stored value out of range is clamped too
 
 
 def test_b8_new_account_window_follows_the_admin(client, admin, monkeypatch):
