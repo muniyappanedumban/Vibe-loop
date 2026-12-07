@@ -250,3 +250,15 @@ def test_an_idea_is_about_the_person_who_wrote_it(client):
         for i, by in (("idea_a", "u1"), ("idea_b", "u2")): db.merge(M.KV(ns="idea", key=i, value={"by": by}))
         db.flush(); ask = lambda body: people_named(db, N(query_params={}, path_params={"iid": "idea_a"}, _json=body), "/admin/ideas/idea_a/merge") - {None}  # noqa: E731
         assert ask({}) == {"u1"} and ask({"into": "idea_b"}) == {"u1", "u2"} and ask({"into": ["x"]}) == {"u1"}
+
+
+def test_a_match_room_message_and_ban_are_about_a_person(client):
+    """vl5-decided: removing a match-room message is about its writer; a ban names its person in the body."""
+    from types import SimpleNamespace as N
+    from app.staff_security import people_named
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="matchmsg", key="mt_a:msg1", value={"by": "u3", "text": "hi"})); db.flush()
+        rm = N(query_params={}, path_params={"mid": "mt_a", "msg": "msg1"}, _json=None)
+        assert people_named(db, rm, "/admin/match-vibes/mt_a/messages/msg1") == {"u3"}
+        ban = N(query_params={}, path_params={"mid": "mt_a"}, _json={"userId": "u4", "on": True})
+        assert people_named(db, ban, "/admin/match-vibes/mt_a/ban") == {"u4"}
