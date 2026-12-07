@@ -20,7 +20,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .leaving import gone_for
-from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .kvutil import kv_by
@@ -89,7 +88,7 @@ def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Sessio
 
 @router.get("/posts/{pid}/duets")
 def list_duets(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .routes_feed import can_see, blocked_ids
+    from .routes_feed import can_see
     from .serial import post_json
     orig, _ = _original(db, pid, u); blocked = __import__("app.leaving", fromlist=["Away"]).Away(db, u)
     keys = list(db.scalars(select(M.KV.key).where(*kv_by(NS, "of", orig.id))))

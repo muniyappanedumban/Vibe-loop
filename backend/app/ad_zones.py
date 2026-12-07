@@ -16,7 +16,6 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from .ratelimit import write_limit
 from . import models as M
-from .security import current_user
 
 router = APIRouter()
 EVIDENCE = "Location = the viewer's account state / PIN (self-declared), not GPS"

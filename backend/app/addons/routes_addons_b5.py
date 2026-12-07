@@ -115,7 +115,6 @@ F_CANVAS = "addons.glow.collabCanvas"
 def authors(c: Canvas) -> list[str]: return [c.owner_id] + list(c.coauthors or [])
 def canvas_json(db: Session, c: Canvas, me: M.User) -> dict:
     au = authors(c); tiles = c.tiles or []; nxt = None if c.locked else au[len(tiles) % len(au)]
-    from ..leaving import leaving_ids
     away = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db, but=me.id); w = lambda x: None if x in away or gone_for(me, db.get(M.User, x)) else who(db, x)
     return {"id": c.id, "title": c.title, "locked": c.locked, "at": c.at, "owner": w(c.owner_id), "mine": c.owner_id == me.id,
             "authors": [w(x) for x in au if w(x)], "isAuthor": me.id in au, "nextUp": w(nxt) if nxt else None, "myTurn": nxt == me.id,
@@ -216,7 +215,6 @@ def office_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     booked = db.scalars(select(OfficeSlot).where(OfficeSlot.booked_by == u.id, OfficeSlot.starts_at > since).order_by(OfficeSlot.starts_at)).all()
     from ..v2common import followed_by
     following = followed_by(db, u.id)
-    from ..leaving import leaving_ids
     away = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db, but=u.id)
     hosts = db.execute(select(OfficeSlot.creator_id, func.count()).where(OfficeSlot.creator_id.in_(following or ["-"]), OfficeSlot.status == "open",
                                                                          OfficeSlot.starts_at > now_ms()).group_by(OfficeSlot.creator_id)).all()
@@ -287,7 +285,6 @@ def board(db: Session, cid: str) -> list:
     rows = db.execute(select(MissionClaim.fan_id, func.sum(Mission.points)).join(Mission, Mission.id == MissionClaim.mission_id)
                       .where(Mission.creator_id == cid, MissionClaim.status == "approved").group_by(MissionClaim.fan_id)
                       .order_by(func.sum(Mission.points).desc()).limit(20)).all()
-    from ..leaving import leaving_ids
     away = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db)
     return [{"user": who(db, f), "points": int(p)} for f, p in rows if f not in away]
 
@@ -309,7 +306,6 @@ def mission_home(u: M.User = Depends(current_user), db: Session = Depends(get_db
                          .where(Mission.creator_id == u.id, MissionClaim.status == "pending").order_by(MissionClaim.at)).all()
     from ..v2common import followed_by
     following = followed_by(db, u.id)
-    from ..leaving import leaving_ids
     feed = db.scalars(select(Mission).where(Mission.creator_id.in_((lambda f: f - __import__("app.leaving", fromlist=["Leaving"]).Leaving(db).among(f))(set(following)) or ["-"]), Mission.active).order_by(Mission.at.desc()).limit(50)).all()
     return {"mine": [mission_json(db, m, u) for m in mine], "feed": [mission_json(db, m, u) for m in feed],
             "review": [{"id": c.id, "proof": c.proof, "at": c.at, "fan": who(db, c.fan_id), "mission": m.title, "points": m.points} for c, m in pending],
@@ -464,7 +460,6 @@ def poll_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from ..v2common import followed_by
     following = followed_by(db, u.id)
     rows = db.scalars(select(LockPoll).where(LockPoll.creator_id.in_(following + [u.id])).order_by(LockPoll.at.desc()).limit(60)).all()
-    from ..leaving import leaving_ids
     away = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db, but=u.id)
     return [poll_json(db, p, u) for p in rows if p.creator_id not in away]
 

@@ -3,7 +3,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import Session
-from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .security import current_user, audit

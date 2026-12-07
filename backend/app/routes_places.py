@@ -150,7 +150,7 @@ def nearby(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-1
            cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Opt-in: public posts tagged with a place within radiusKm (Resonance Radius). Distances rounded to whole km."""
     _on(db, u)
-    from .routes_feed import can_see, blocked_ids
+    from .routes_feed import can_see
     from .serial import area, posts_json
     from .config_resolver import resolve
     try: cap = float((resolve(db, u).get("limits") or {}).get("nearbyMaxKm", 25) or 25)

@@ -151,7 +151,7 @@ def build_greenscreen_cmd(video: str, bg: str, out: str, key: str, strength: int
 def build_speed_cmd(src: str, out: str, parts: list[tuple[float, float, float]], audio: bool) -> list[str]:
     """Speed per part: parts = [(start, end, speed), ...] in order, each end > start; the clip before the first and after the last
     part plays as filmed. speed < 1 is slower, > 1 faster (0.25..2). Sound follows (atempo keeps the pitch)."""
-    edges, segs, t0 = [], [], 0.0
+    segs, t0 = [], 0.0
     for s, e, k in parts:
         if s > t0: segs.append((t0, s, 1.0))
         segs.append((s, e, k)); t0 = e

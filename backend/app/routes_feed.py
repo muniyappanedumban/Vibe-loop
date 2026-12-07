@@ -227,7 +227,7 @@ def _relation(db: Session, u: M.User, t: M.User) -> dict:
     from .v2common import followed_by, friends_of
     mine = followed_by(db, u.id)
     ids = db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == t.id, M.Edge.user_id.in_(mine), __import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(M.Edge.user_id, u.id))).all()
-    from .leaving import away_ids, leaving
+    from .leaving import leaving
     sample = [x for x in db.scalars(select(M.User).where(M.User.id.in_(ids[:20]), M.User.suspended == False)) if not leaving(x)][:3] if ids else []  # noqa: E712
     from .v2common import photo_friends
     pf = photo_friends(db, sample)

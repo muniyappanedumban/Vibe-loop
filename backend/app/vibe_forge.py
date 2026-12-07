@@ -11,7 +11,7 @@ place of the author test: there is ONE versioning model there, PUT with the vers
 Rules: both people need the switch on; never between people who blocked each other; an under-18 and an adult only as
 friends (adult.may_meet); nobody who turned it off. KV ns "forge", key "<postId>:<editorId>" {status, by, at}: erased with
 the editor (BY_PERSON) and with the Drop's author (BY_POST), given in the editor's download. "forge_off" key = user id."""
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session

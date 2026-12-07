@@ -6,7 +6,6 @@ picked ids are cached per person for 60 s (app.cache), and are checked for visib
 Storage: KV vibeflow <uid> {done: [step ids], at} (erased with the person, in their download).
 features.vibeFlow (admin, strict OFF, targeting) and the person's own off (feature_center.may) on every call."""
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db

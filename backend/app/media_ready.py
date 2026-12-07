@@ -26,7 +26,7 @@ def need(db: Session, kind: str) -> None:
     """Raises 503 with the reason when the switch is on and this kind of file can't be processed now."""
     from .realtime import feature
     if feature(db, None, "uploadHealthGate") is not True: return
-    if (m := missing(kind)): raise HTTPException(503, f"{'Videos' if kind == 'video' else 'Sound files'} can't be taken right now. Please try again later.")
+    if missing(kind): raise HTTPException(503, f"{'Videos' if kind == 'video' else 'Sound files'} can't be taken right now. Please try again later.")
 
 
 @router.get("/admin/media/ready")

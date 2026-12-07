@@ -45,7 +45,7 @@ def compute(db: Session, hours: int, state: str | None, country: str | None, lim
     """The same answer as compute_reference, counted by the database (scale: never every view of the window in Python). Five grouped queries,
     whatever the number of views: distinct viewers overall; per post, tag and sound, distinct viewers >= MIN_VIEWERS, top `limit`.
     Only public, live, unhidden posts by authors who are neither private (private_rows, unreadable = private) nor leaving count."""
-    from sqlalchemy import func, cast, String, and_
+    from sqlalchemy import func, cast, and_
     from sqlalchemy.dialects.postgresql import JSONB
     from .private_account import private_rows
     from .leaving import LIST

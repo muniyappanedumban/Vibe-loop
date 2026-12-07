@@ -4,7 +4,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .leaving import gone_for
-from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .security import current_user
@@ -163,9 +162,9 @@ def remove_item(cid: str, pid: str, u: M.User = Depends(current_user), db: Sessi
 # ---------- Love Trail ----------
 @router.get("/me/likes")
 def my_likes(cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .routes_feed import blocked_ids, can_see, my_circles
+    from .routes_feed import can_see, my_circles
     from .routes_v6 import hidden_private
-    blocked, circles, hid = __import__("app.leaving", fromlist=["Away"]).Away(db, u), my_circles(db, u), hidden_private(db, u)
+    circles, hid = my_circles(db, u), hidden_private(db, u)   # away people: away_sql in the query and can_see below
     q = (select(M.PostReaction, M.Post).join(M.Post, M.Post.id == M.PostReaction.post_id)
          .where(M.PostReaction.user_id == u.id, M.Post.hidden == False).order_by(M.PostReaction.at.desc(), M.Post.at.desc(), M.Post.id))  # noqa: E712
     q = q.where(__import__("app.leaving", fromlist=["away_sql"]).away_sql(M.Post.author_id, u.id))
