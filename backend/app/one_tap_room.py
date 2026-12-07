@@ -1,4 +1,4 @@
-"""One Tap Room (gap L1287, Dendo One 140 #140, vibeloop2): one tap makes an invite-only Hush group with only me in it and gives its
+"""One Tap Room (gap L1287, vibeloop2): one tap makes an invite-only Hush group with only me in it and gives its
 join link and QR at once. Not a second group or invite system: the group is an ordinary private Conv (every group rule after this), and the
 link is routes_qr's scoped, expiring, revocable token ("request" by default: people who open it ask, the owner lets them in).
 features.oneTapRoom, OFF; needs features.qrTokens too.
