@@ -21,6 +21,10 @@ test('the hub links only to existing screens and makes no server call', () => {
 });
 
 test('the hub is registered on the stack and has no emoji or ©', () => {
-  assert.match(src('App.tsx'), /AccountHub, SecurityCenter/);
+  assert.match(src('App.tsx'), /AccountHub: needs\('newAuthUI', AccountHub\), SecurityCenter/);
   assert.doesNotMatch(src('src/screens/AccountHub.tsx'), /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}©]/u);
+});
+
+test('the hub route is wrapped in the newAuthUI switch, like other gated screens', () => {
+  assert.match(src('App.tsx'), /AccountHub: needs\('newAuthUI', AccountHub\)/);
 });
