@@ -172,35 +172,57 @@ def may_switch_off(key: str, rule: dict) -> bool:
     """Whether people may switch it off for themselves: add-ons yes, the rest only where the admin says so."""
     return not essential(key) and rule.get("userOff", key.startswith("addons.") or key in USER_OFF) is True
 
-def why(key: str, rule, v: Viewer, mode: str | None = None) -> str | None:
-    """The first reason this viewer can't use it, or None. The feature's own switch was asked before. mode: the section, when it is known."""
-    if essential(key): return None
-    if not isinstance(rule, dict): return "disabled"      # nobody can read it
-    u, mode = v.u, side(key) or mode or (v.client.get("mode") if v.client.get("mode") in SIDES else None)
-    if rule.get("minAge"):
-        from .adult import birth_of, is_minor
-        from .routes_trust import age_of
-        b = birth_of(u) if u else None
-        if not b or age_of(b) < rule["minAge"] or (rule["minAge"] >= 18 and is_minor(u)): return "legal"      # no date of birth: not old enough
-    if rule.get("enabled") is False: return "disabled"
+def _too_young(rule: dict, u) -> bool:
+    from .adult import birth_of, is_minor
+    from .routes_trust import age_of
+    b = birth_of(u) if u else None
+    return not b or age_of(b) < rule["minAge"] or (rule["minAge"] >= 18 and is_minor(u))      # no date of birth: not old enough
+
+
+def _status_closed(rule: dict, u) -> bool:
     st = rule.get("status", "active")
-    if st != "active":
-        from .perms import STAFF_ROLES
-        if st not in STAFF_ONLY or not u or u.role not in STAFF_ROLES: return "status"
-    listed = v.on_list(key, mode)
-    if listed == "deny": return "denied"
-    if listed != "allow":
-        if _audience(rule.get("audience") or {}, v): return "audience"
-        city = ((u.city if u else "") or "").strip().lower()
-        if _place(v.zone, rule.get("regions"), rule.get("notRegions")) or _place(city, rule.get("cities"), rule.get("notCities")): return "region"
-    if any(rule.get(k) for k in BIZ_LEVELS) and _biz_off(v, rule): return "business"
-    if rule.get("platforms") and v.client.get("platform") and v.client["platform"] not in rule["platforms"]: return "platform"
+    if st == "active": return False
+    from .perms import STAFF_ROLES
+    return st not in STAFF_ONLY or not u or u.role not in STAFF_ROLES
+
+
+def _who_and_where(rule: dict, v: Viewer, u) -> str | None:
+    """Audience, then region or city: asked only when this person isn't on the feature's allow list."""
+    if _audience(rule.get("audience") or {}, v): return "audience"
+    city = ((u.city if u else "") or "").strip().lower()
+    if _place(v.zone, rule.get("regions"), rule.get("notRegions")) or _place(city, rule.get("cities"), rule.get("notCities")): return "region"
+    return None
+
+
+def _mode_closed(rule: dict, mode: str | None) -> bool:
     m = rule.get("modes") or {}
-    if (m.get(mode) is False) if mode else (m.get("glow") is False and m.get("hush") is False): return "mode"
+    return (m.get(mode) is False) if mode else (m.get("glow") is False and m.get("hush") is False)
+
+
+def _plan_closed(rule: dict, v: Viewer, u, listed) -> bool:
     a = rule.get("audience") or {}
     plans = {**({"free": False} if a.get("freePlan") is False else {}), **(rule.get("plans") or {})}
     if listed != "allow" and (a.get("paidPlan") is False or False in plans.values()):
-        if not u or (v.plan and a.get("paidPlan") is False) or plans.get(v.plan or "free") is False: return "plan"
+        if not u or (v.plan and a.get("paidPlan") is False) or plans.get(v.plan or "free") is False: return True
+    return False
+
+
+def why(key: str, rule, v: Viewer, mode: str | None = None) -> str | None:
+    """The first reason this viewer can't use it, or None. The feature's own switch was asked before. mode: the section, when it is known.
+    The reasons are asked in this order, and the first one counts (complexity backlog split, no change in behaviour)."""
+    if essential(key): return None
+    if not isinstance(rule, dict): return "disabled"      # nobody can read it
+    u, mode = v.u, side(key) or mode or (v.client.get("mode") if v.client.get("mode") in SIDES else None)
+    if rule.get("minAge") and _too_young(rule, u): return "legal"
+    if rule.get("enabled") is False: return "disabled"
+    if _status_closed(rule, u): return "status"
+    listed = v.on_list(key, mode)
+    if listed == "deny": return "denied"
+    if listed != "allow" and (no := _who_and_where(rule, v, u)): return no
+    if any(rule.get(k) for k in BIZ_LEVELS) and _biz_off(v, rule): return "business"
+    if rule.get("platforms") and v.client.get("platform") and v.client["platform"] not in rule["platforms"]: return "platform"
+    if _mode_closed(rule, mode): return "mode"
+    if _plan_closed(rule, v, u, listed): return "plan"
     if v.own and may_switch_off(key, rule) and _off(v.prefs.get(key), mode, rule.get("startsOff") is True): return "pref_off"
     return None
 
