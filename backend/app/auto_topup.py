@@ -61,6 +61,7 @@ def run(db: Session) -> dict:
         adv_id, c = row.key, cfg(db, row.key)
         if not c["enabled"] or c["thresholdPaise"] <= 0: continue
         if not c["mandate"]: out["skipped"].append({"advertiser": adv_id, "reason": "no payment mandate"}); continue
+        from .money_settled import may_begin; may_begin(db, None, adv_id)      # a background run: nothing may start while a money change is held (bg vibeloop8)
         a = db.get(A.Advertiser, adv_id, with_for_update=True)
         if wallet(db, adv_id) >= c["thresholdPaise"]: continue
         if not a or a.status != "verified": out["skipped"].append({"advertiser": adv_id, "reason": "not verified"}); continue
