@@ -2,7 +2,8 @@
 owner (Notice kind "business", as they have been since R169); the whole business reads the same list, through the same role check
 as the rest of /business (biz_access RULES: campaigns.read). Behind adsManager (the /business/* switch), so nothing changes while OFF.
 
-  GET  /business/notifications?before=&limit=     {items: [{id, kind, title, body, at, read, route}], nextBefore}
+  GET  /business/notifications?before=&beforeId=&limit=   {items: [{id, kind, title, body, at, read, route}], nextBefore, nextBeforeId}
+       paging is on (at, id): pass both nextBefore and nextBeforeId back as before and beforeId
   POST /business/notifications/{id}/read          {ok, id}
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
