@@ -135,7 +135,8 @@ def _darkroom(db: Session, u: M.User, b: CanvasIn, old: dict, public: bool = Tru
         if any(eds): out["photos"] = eds
     if b.stickers:
         from .layers import check; from .look_recipe import on; from .routes_trust import is_teen
-        out["stickers"] = check(b.stickers, on(db, u), is_teen(u) and public)
+        from .realtime import feature
+        out["stickers"] = check(b.stickers, on(db, u), is_teen(u) and public, feature(db, u, "exportLayers") is True)
     if b.drawing:
         if sum(len(s.points) for s in b.drawing) > POINTS_MAX: raise HTTPException(400, "Drawing is too detailed")
         for s in b.drawing:

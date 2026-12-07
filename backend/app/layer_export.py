@@ -1,0 +1,149 @@
+"""R187 layers burned into an exported photo (features.exportLayers, OFF): text and image overlays (logos, stickers saved as pictures)
+drawn onto the picture at the pixels placement.place() gives, the same rule the app's preview uses. Before this nothing was baked
+(layers.py): a saved or shared photo came without its text. Pillow only (already installed); fonts are app/assets/fonts (Noto, OFL).
+
+Sizing is one rule for every kind: the layer's box is `size` × width × `scale` wide; an image keeps its own height/width, a text line
+is drawn large and fitted to that width, so a word never overflows its box. Then the box turns about its centre by `rot`."""
+import os, tempfile
+from fastapi import APIRouter, Depends, HTTPException, Query
+from PIL import Image, ImageDraw, ImageFont
+from sqlalchemy.orm import Session
+from .config_resolver import BASE
+from .db import get_db
+from .feature_registry import META
+from . import models as M
+from .placement import place
+from .security import current_user
+
+router = APIRouter(tags=["layer-export"])
+BASE["features"].setdefault("exportLayers", False)
+META.setdefault("exportLayers", ("glow", "vibeloop7", "normal", []))   # R187: anchors/sizes/image layers, and layers burned into exports, OFF
+MAX_SIDE = 4096       # a bigger photo is drawn at this size: memory stays bounded on a small server
+
+FONT_DIR = os.path.join(os.path.dirname(__file__), "assets", "fonts")
+DRAW_PX = 160          # text is drawn this tall, then scaled into its box: sharp at every export size
+
+
+def _font(text: str) -> ImageFont.FreeTypeFont:
+    from .timeline_render import SCRIPTS
+    name = next((f for rx, f in SCRIPTS if rx.search(text)), "NotoSans-Regular.ttf")
+    path = os.path.join(FONT_DIR, name)
+    return ImageFont.truetype(path if os.path.exists(path) else os.path.join(FONT_DIR, "NotoSans-Regular.ttf"), DRAW_PX)
+
+
+def _hex(c: str, alpha: int = 255) -> tuple[int, int, int, int]:
+    c = (c or "#FFFFFF").lstrip("#"); return (int(c[0:2], 16), int(c[2:4], 16), int(c[4:6], 16), alpha) if len(c) == 6 else (255, 255, 255, alpha)
+
+
+def _text_tile(layer: dict) -> Image.Image:
+    text = str(layer.get("value", ""))[:40]; f = _font(text)
+    l, t, r, b = f.getbbox(text); pad = DRAW_PX // 10
+    tile = Image.new("RGBA", (max(1, r - l + 2 * pad), max(1, b - t + 2 * pad)), (0, 0, 0, 0))
+    d = ImageDraw.Draw(tile)
+    if layer.get("outline"): d.text((pad - l, pad - t), text, font=f, fill=_hex(layer.get("color")), stroke_width=DRAW_PX // 16, stroke_fill=(0, 0, 0, 220))
+    else: d.text((pad - l, pad - t), text, font=f, fill=_hex(layer.get("color")))
+    return tile
+
+
+def tile_for(layer: dict, open_image) -> Image.Image | None:
+    """The layer drawn at its own size, before placing. open_image(src) -> a PIL image for an image layer (the caller checks ownership)."""
+    k = layer.get("kind")
+    if k == "text": return _text_tile(layer)
+    if k == "image":
+        im = open_image(layer.get("src"))
+        if im is None: return None
+        try: return im.convert("RGBA")          # a copy
+        finally:
+            if getattr(im, "filename", ""): im.close()     # a picture opened from a file: its handle is closed at once
+    return None          # emoji, VibeMoji, art and moving themes stay drawn by the app; they are named in the export's `skipped`
+
+
+def own_picture(db, owner_id: str, src) -> "M.MediaFile | None":
+    """The ONE rule for a picture drawn as a layer, in photo and video exports alike: the author's own upload, a picture, scanned
+    clean. Never another person's file, public or not (bg vibeloop8's read of ff96732a7)."""
+    f = db.get(M.MediaFile, str(src or "").split("/")[-1].split(".")[0])
+    return f if f and f.owner_id == owner_id and f.kind == "image" and f.scan_status == "clean" else None
+
+
+def apply_edit(img: Image.Image, edit: dict | None) -> tuple[Image.Image, list[str]]:
+    """R187 G6: a photo's Darkroom edit (routes_signature.PhotoEdit) applied to the pixels, in the order the app's preview shows it
+    (components/EditedMedia.tsx): turn clockwise by `rotate`, mirror when `flip`, cut out `crop` (parts of that turned and mirrored
+    picture), then `light` as the same overlay (white at light*0.8, black at -light*0.9). → (image, what was not applied: a lens
+    `filter` is the app's colour overlay and is named, not guessed)."""
+    from PIL import ImageOps
+    e = edit or {}; out = img.convert("RGBA"); left: list[str] = []
+    rot = int(e.get("rotate", 0) or 0) % 360
+    if rot: out = out.rotate(-rot, expand=True)
+    if e.get("flip"): out = ImageOps.mirror(out)
+    c = e.get("crop")
+    if isinstance(c, dict):
+        W, H = out.size
+        x0, y0 = round(float(c.get("x", 0)) * W), round(float(c.get("y", 0)) * H)
+        x1, y1 = round((float(c.get("x", 0)) + float(c.get("w", 1))) * W), round((float(c.get("y", 0)) + float(c.get("h", 1))) * H)
+        out = out.crop((max(0, x0), max(0, y0), min(W, x1), min(H, y1)))
+    light = float(e.get("light", 0) or 0)
+    if light:
+        veil = Image.new("RGBA", out.size, (255, 255, 255, round(255 * light * 0.8)) if light > 0 else (0, 0, 0, round(255 * -light * 0.9)))
+        out = Image.alpha_composite(out, veil)
+    if e.get("filter"): left.append("filter")
+    return out, left
+
+
+def tile_placed(layer: dict, W: int, H: int, open_image=lambda v: None) -> tuple[Image.Image, int, int] | None:
+    """The layer drawn at its final pixel size and turn, and the top-left corner where it goes on a W×H picture or video frame.
+    Photo export (burn) and video export (timeline_render overlays) both use this, so the two can never disagree."""
+    tile = tile_for(layer, open_image)
+    if tile is None or not tile.width or not tile.height: return None
+    p = place(layer, W, H, tile.height / tile.width)
+    tile = tile.resize((max(1, round(p["w"])), max(1, round(p["h"]))), Image.Resampling.LANCZOS)
+    if p["rot"]: tile = tile.rotate(-p["rot"], resample=Image.Resampling.BICUBIC, expand=True)     # clockwise, as on screen
+    return tile, round(p["cx"] - tile.width / 2), round(p["cy"] - tile.height / 2)
+
+
+def burn(base: Image.Image, layers: list[dict], open_image=lambda v: None) -> tuple[Image.Image, list[int]]:
+    """The picture with its layers on it, in list order (later on top). → (image, indexes of layers that could not be drawn)."""
+    out = base.convert("RGBA"); W, H = out.size; skipped = []
+    for i, layer in enumerate(layers or []):
+        t = tile_placed(layer, W, H, open_image)
+        if t is None: skipped.append(i); continue
+        out.alpha_composite(t[0], (t[1], t[2]))
+    return out, skipped
+
+
+@router.post("/posts/{pid}/export-photo")
+def export_photo(pid: str, item: int = Query(0, ge=0, lt=20), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The author's own photo with its layers on it, as a new private file (download it, or post it as a new Drop). → {url, skipped}"""
+    from .realtime import feature
+    if feature(db, u, "exportLayers") is not True: raise HTTPException(404, "Not available")
+    p = db.get(M.Post, pid[:40])
+    if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
+    from .media_rights import _items
+    its = _items(p)
+    if item >= len(its): raise HTTPException(404, "No such photo")
+    url = its[item].get("url") if isinstance(its[item], dict) else None
+    mf = db.get(M.MediaFile, (url or "").split("/")[-1].split(".")[0])
+    if not mf or mf.kind != "image" or mf.owner_id != u.id: raise HTTPException(400, "Only your own photos can be exported here")
+    layers = [s for s in ((p.canvas or {}).get("stickers") or []) if isinstance(s, dict) and int(s.get("photo", 0) or 0) == item]
+    eds = (p.canvas or {}).get("photos") or []; edit = eds[item] if item < len(eds) and isinstance(eds[item], dict) else None
+    from .render import path_of, release, _new_media
+    held: list = []
+    def own_image(v):
+        if not own_picture(db, u.id, v): return None          # only the author's own clean pictures
+        q = path_of(v); held.append(q)
+        return Image.open(q) if q else None
+    src = path_of(url)
+    if not src: raise HTTPException(404, "The photo file isn't here")
+    fd, tmp = tempfile.mkstemp(suffix=".jpg"); os.close(fd)
+    try:
+        with Image.open(src) as im:
+            im.thumbnail((MAX_SIDE, MAX_SIDE))
+            edited, not_applied = apply_edit(im, edit)      # crop/turn/mirror/light first: the layers sit on the picture as shown
+            out, skipped = burn(edited, layers, own_image)
+        out.convert("RGB").save(tmp, "JPEG", quality=92)
+        new, new_url = _new_media(db, u.id, tmp, "image", "image/jpeg", "jpg", mf)     # moves tmp into the media folder
+        new.public = False      # private until the author posts or shares it, like every upload
+        db.commit()
+    finally:
+        release(src); [release(q) for q in held]
+        if os.path.exists(tmp): os.remove(tmp)                  # only left when something failed before the move
+    return {"url": new_url, "skipped": skipped, "notApplied": not_applied}
