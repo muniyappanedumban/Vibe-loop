@@ -279,9 +279,10 @@ function DropMonth({ items, anchor, setAnchor, pick, setPick }: { items: Post[];
       <Text style={{ fontWeight: '700', color: C.ink }}>{g.title}</Text>
       <Btn small kind="ghost" title={$t("app.screens.PostMedia.cal_next", "Next")} onPress={() => { setAnchor(shiftMonth(anchor, 1)); setPick(null); }} />
     </View>
-    <View style={{ flexDirection: 'row', marginTop: S.xs }}>{wd.map((d, i) => <Text key={i} style={[T.small, { flex: 1, textAlign: 'center' }]}>{d}</Text>)}</View>
+    <View style={{ flexDirection: 'row', marginTop: S.xs }} accessible={false} importantForAccessibility="no-hide-descendants">{wd.map((d, i) => <Text key={i} style={[T.small, { flex: 1, textAlign: 'center' }]}>{d}</Text>)}</View>
     {g.weeks.map((w, i) => <View key={i} style={{ flexDirection: 'row' }}>{w.map(d => {
-      const on = pick === d.key; const label = d.count ? $t("app.screens.PostMedia.cal_day_n", "{day}: {n} scheduled").replace('{day}', d.key).replace('{n}', String(d.count)) : d.key;
+      const on = pick === d.key; const said = new Date(d.key + 'T12:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+      const label = d.count ? $t("app.screens.PostMedia.cal_day_n", "{day}: {n} scheduled").replace('{day}', said).replace('{n}', String(d.count)) : said;
       return <Pressable key={d.key} disabled={!d.count} onPress={() => setPick(on ? null : d.key)} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on, disabled: !d.count }}
         style={{ flex: 1, alignItems: 'center', paddingVertical: S.xs, borderRadius: R.sm, backgroundColor: on ? C.violet + '26' : undefined, opacity: d.inMonth ? 1 : 0.35 }}>
         <Text style={[T.small, { color: C.ink, fontWeight: d.count ? '700' : '400' }]}>{d.day}</Text>
@@ -297,6 +298,7 @@ export function Scheduled({ navigation }: any) {
   const focused = useIsFocused();
   const calOn = useConfig(c => (c.cfg.features as any).creatorCalendar === true);   // L988 Creator Calendar (OFF): a month of my scheduled Drops
   const [anchor, setAnchor] = useState(() => Date.now()); const [pickDay, setPickDay] = useState<string | null>(null);
+  useEffect(() => { if (pickDay && items && !items.some(p => p.publishAt && istDay(p.publishAt) === pickDay)) setPickDay(null); }, [items, pickDay]);   // that day's last Drop went live or was removed
   const load = useCallback(() => { setErr(null); call<{ items: Post[]; maxDays: number }>('GET', '/posts/scheduled').then(r => { setItems(r.items); setMaxDays(r.maxDays); }).catch(e => setErr(e.message ?? 'Could not load')); }, []);
   useEffect(() => { load(); const unsub = navigation.addListener?.('focus', load); return unsub; }, [load, navigation]);
   useEffect(() => { if (!focused || !items?.some(p => waitsForVoice(p) && !voiceFailed(p))) return; const t = setTimeout(load, 15_000); return () => clearTimeout(t); }, [items, focused, load]);   // a voice effect is being made
