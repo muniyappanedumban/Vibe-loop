@@ -6,7 +6,6 @@ import uuid, time
 from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Body, Query, Request
 from fastapi.responses import Response
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M, catalog10k as CAT

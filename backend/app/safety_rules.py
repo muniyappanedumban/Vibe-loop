@@ -19,7 +19,7 @@ from . import models as M
 from .kvutil import kv_ms
 from .db import get_db
 from .perms import perm
-from .security import audit, current_user
+from .security import audit
 
 router = APIRouter(tags=["safety"])
 MOD = perm("moderation")

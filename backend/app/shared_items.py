@@ -120,5 +120,5 @@ def answer(db: Session, ns: str, uid: str, owner: str, iid: str, yes: bool) -> b
     h.d["items"] = [{**x, "ok": True} if mine(x) else x for x in items] if yes else [x for x in items if not mine(x)]; h.save(); return True
 
 def limit(u: M.User, req) -> None:
-    from .ratelimit import WRITE_LIMITS, client_ip, enforce_write
-    WRITE_LIMITS.setdefault("invite_item", (30, 200, 3600)); enforce_write("invite_item", u.id, client_ip(req) if req is not None else "")
+    from .ratelimit import client_ip, enforce_write
+    enforce_write("invite_item", u.id, client_ip(req) if req is not None else "")      # the bucket is in ratelimit.WRITE_LIMITS, so its admin settings exist from the start
