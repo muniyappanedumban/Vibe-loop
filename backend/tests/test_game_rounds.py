@@ -40,3 +40,5 @@ def test_admin_keeps_answer_for_known_question(client, admin, riya):
                       {"id": bank[2]["id"], "kind": "logic", "level": 1, "question": "Not used", "options": ["a", "b"], "active": False}], "reason": "edit one option text"}
     assert client.put("/admin/games/rounds", headers=admin, json=edit).json() == {"items": 3, "active": 2}
     assert client.put("/admin/games/rounds", headers=admin, json={"items": [{"kind": "maths", "level": 1, "question": "New one?", "options": ["a", "b"], "active": True}], "reason": "no answer for a new one"}).status_code == 400
+    reordered = {"items": [{"id": bank[0]["id"], "kind": "maths", "level": 1, "question": "7 + 5 = ?", "options": ["13", "11", "12"], "active": True}], "reason": "reordered options"}
+    assert client.put("/admin/games/rounds", headers=admin, json=reordered).status_code == 400

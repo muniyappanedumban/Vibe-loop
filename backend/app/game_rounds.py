@@ -94,6 +94,7 @@ def admin_put(b: BankIn, a: M.User = Depends(perm("content")), db: Session = Dep
         if any(not o for o in opts) or len(set(opts)) != len(opts): raise HTTPException(400, f"{i.question[:40]}: options must be different and not empty")
         iid = i.id if i.id in old else "q_" + secrets.token_hex(4)
         if i.answer is None and iid not in old: raise HTTPException(400, f"{i.question[:40]}: the answer must be one of the options")
+        if i.answer is None and opts != old[iid]["options"]: raise HTTPException(400, f"{i.question[:40]}: options changed: give the answer again")
         stored = encrypt(str(i.answer)) if i.answer is not None else old[iid]["answer"]      # a known question keeps its answer unless one is given
         if int(decrypt(stored)) >= len(opts): raise HTTPException(400, f"{i.question[:40]}: the answer must be one of the options")
         out.append({"id": iid, "kind": i.kind, "level": i.level, "question": i.question.strip(), "options": opts, "answer": stored, "active": i.active})
