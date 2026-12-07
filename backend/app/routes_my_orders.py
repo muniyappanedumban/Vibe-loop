@@ -13,6 +13,8 @@ from sqlalchemy.orm import Session
 
 from . import models as M
 from .db import get_db
+from .legal_settings import company
+from .money_limits import pending_ttl_ms
 from .security import current_user
 
 router = APIRouter()
@@ -22,33 +24,33 @@ LABEL = {"shop": "Shop order", "subscription": "Backstage Pass", "membership": "
 # Where the person starts again after a failed / expired payment (app route names; the web portal maps ad_topup itself).
 RESTART = {"subscription": "Money", "membership": "Money", "product": "Money", "tip": "Money", "gift": "Money", "ad_topup": "BusinessBilling", "coaching": "CreatorProfile", "service": "Money"}
 STATE = {"created": "pending", "creating": "pending", "unknown": "pending", "paid": "paid", "failed": "failed", "refunded": "refunded", "voided": "cancelled"}
-PENDING_TTL_MS = 24 * 3_600_000  # hosted links are not re-offered after a day; start again instead
 
 
-def status_note(o: M.Order) -> str | None:
+def status_note(db: Session, o: M.Order) -> str | None:
     age = M.now_ms() - o.at; real = not (o.provider_ref or "").startswith("sbx_")
-    if o.status not in ("creating", "unknown") and not (o.status == "created" and real and age > PENDING_TTL_MS): return None
-    if o.status != "created" and age < 2 * PENDING_TTL_MS: return "We're still confirming this payment. If money left your account, don't pay again: check here first."
-    return (f"We couldn't confirm this payment automatically. Contact support@dendo.store with {o.id}. If money left your account, "
+    if o.status not in ("creating", "unknown") and not (o.status == "created" and real and age > pending_ttl_ms(db)): return None
+    if o.status != "created" and age < 2 * pending_ttl_ms(db): return "We're still confirming this payment. If money left your account, don't pay again: check here first."
+    email = company(db)["supportEmail"]; how = f"Contact {email} with {o.id}" if email else f"Open Help in the app with {o.id}"
+    return (f"We couldn't confirm this payment automatically. {how}. If money left your account, "
             "our team will check it and either complete the order or have it returned.")
 
 
-def order_json(o: M.Order, full: bool = False) -> dict:
+def order_json(o: M.Order, db: Session, full: bool = False) -> dict:
     from .first_release import open_link
     state = STATE.get(o.status, o.status)
     sandbox = (o.provider_ref or "").startswith("sbx_")
     # A real link is "expired" only once the gateway says so (pay_orders.sweep): until then it might still have been paid.
-    if o.status == "created" and sandbox and M.now_ms() - o.at > PENDING_TTL_MS: state = "expired"
+    if o.status == "created" and sandbox and M.now_ms() - o.at > pending_ttl_ms(db): state = "expired"
     d = {"id": o.id, "kind": o.kind, "label": LABEL.get(o.kind, o.kind.replace("_", " ").title()), "amount": o.amount, "currency": o.currency,
          "status": state, "testMode": bool(o.test_mode), "at": o.at, "paidAt": o.paid_at,
-         "canRetry": state == "pending" and o.status == "created" and bool(open_link(o.pay_url)) and M.now_ms() - o.at <= PENDING_TTL_MS, "restartRoute": RESTART.get(o.kind), "restartParams": {"id": o.creator_id} if o.kind == "coaching" else None}
+         "canRetry": state == "pending" and o.status == "created" and bool(open_link(o.pay_url)) and M.now_ms() - o.at <= pending_ttl_ms(db), "restartRoute": RESTART.get(o.kind), "restartParams": {"id": o.creator_id} if o.kind == "coaching" else None}
     if full:
-        d.update({"statusNote": status_note(o), "providerRef": o.provider_ref,   # ONE LIST 684: no gateway name in the person's own view
+        d.update({"statusNote": status_note(db, o), "providerRef": o.provider_ref,   # ONE LIST 684: no gateway name in the person's own view
                   "note": o.note or "",
                   # What the payer paid; the creator/platform split is internal and not a tax invoice (GST invoices: ads → /business/invoices).
                   "receipt": {"number": f"RCPT-{o.id.removeprefix('ord_').upper()}", "paidTotal": o.amount if state in ("paid", "refunded") else 0,
                               "isTaxInvoice": False} if state in ("paid", "refunded") else None,
-                  "support": "support@dendo.store"})
+                  "support": company(db)["supportEmail"] or None})
     return d
 
 
@@ -58,7 +60,7 @@ def my_orders(status: str | None = Query(default=None, pattern="^(pending|paid|f
               u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     q = select(M.Order).where(M.Order.user_id == u.id)
     if before: q = q.where(M.Order.at < before)
-    rows = [order_json(o) for o in db.scalars(q.order_by(M.Order.at.desc()).limit(limit * 3 if status else limit))]
+    rows = [order_json(o, db) for o in db.scalars(q.order_by(M.Order.at.desc()).limit(limit * 3 if status else limit))]
     if status: rows = [r for r in rows if r["status"] == status][:limit]
     return {"orders": rows, "next": rows[-1]["at"] if len(rows) == limit else None}
 
@@ -71,7 +73,7 @@ def own(db: Session, u: M.User, oid: str) -> M.Order:
 
 @router.get("/me/orders/{oid}")
 def my_order(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return order_json(own(db, u, oid), full=True)
+    return order_json(own(db, u, oid), db, full=True)
 
 
 CHECK_GAP_MS = 10_000
@@ -87,14 +89,14 @@ def check_again(oid: str, u: M.User = Depends(current_user), db: Session = Depen
         if now - (k.value or {}).get("at", 0) >= CHECK_GAP_MS:
             k.value = {"at": now}; db.commit(); o, _ = PO.check(db, oid, u.handle)
     k = db.get(M.KV, ("paycheck", oid), populate_existing=True); at = k.value.get("at") if k else None
-    db.commit(); return {**order_json(own(db, u, oid), full=True), "checkedAt": at}
+    db.commit(); return {**order_json(own(db, u, oid), db, full=True), "checkedAt": at}
 
 
 @router.post("/me/orders/{oid}/retry")
 def retry(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Re-open the same order's checkout. Never creates a second order or charge."""
     from .first_release import payments_closed; payments_closed()
-    o = own(db, u, oid); d = order_json(o)
+    o = own(db, u, oid); d = order_json(o, db)
     if d["status"] == "paid": raise HTTPException(409, "Already paid — nothing to retry")
     from . import money_pauses; money_pauses.check_order(db, o.kind, o.note)
     if not d["canRetry"]: raise HTTPException(409, "This payment can't be reopened. Start again from where you were buying.")

@@ -14,7 +14,7 @@ EN_STRINGS = {"module.social": "Glow", "module.chat": "Hush", "module.Social": "
               "name.payout": "Cashout", "name.ads": "Boosts"}
 # Screens that are still demos (no real backend yet): hidden for users until switched on in admin (Screen Switches).
 DEMO_ONLY_SCREENS = ["Editor", "Copilot", "Live"]
-MONEY_FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees"]
+MONEY_FLAGS = ["money", "subscriptions", "store", "tips", "ads", "platformFees", "adAutoTopup"]
 NAV = lambda items: [{"key": k, "label": l, "icon": i, "enabled": True, "order": n + 1} for n, (k, l, i) in enumerate(items)]
 # V2 §0.2 nav (vlq #350): GLOW Today/Explore/Create/Spaces/Me, HUSH Inbox/Rooms/Work/Vault/Me. Off until features.navV2.
 # Keys are new tab names; the app maps each to a screen and maps old tab deep links (Home→Today, Chats→Inbox, …).

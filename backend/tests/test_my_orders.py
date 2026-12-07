@@ -16,6 +16,7 @@ def me(c, h): return c.get("/me", headers=h).json()["id"]
 
 def test_history_status_receipt_and_isolation(client, riya):
     uid = me(client, riya)
+    with SessionLocal() as db: db.merge(M.KV(ns="legal", key="settings", value={"supportEmail": "help@example.test"})); db.commit()
     pend, paid, failed = mk(uid), mk(uid, "paid", amount=9900), mk(uid, "failed")
     old = mk(uid, age_ms=2 * 86_400_000)
     r = client.get("/me/orders", headers=riya).json()["orders"]
@@ -26,7 +27,7 @@ def test_history_status_receipt_and_isolation(client, riya):
     assert by[old]["status"] == "pending" and not by[old]["canRetry"]
     assert [o["id"] for o in client.get("/me/orders?status=paid", headers=riya).json()["orders"]] == [paid]
     d = client.get(f"/me/orders/{paid}", headers=riya).json()
-    assert d["receipt"]["paidTotal"] == 9900 and d["receipt"]["isTaxInvoice"] is False and d["support"] == "support@dendo.store"
+    assert d["receipt"]["paidTotal"] == 9900 and d["receipt"]["isTaxInvoice"] is False and d["support"] == "help@example.test"
     assert client.get(f"/me/orders/{pend}", headers=riya).json()["receipt"] is None
     # someone else's order looks exactly like a missing one
     other = login(client, "admin@vibeloop.app")

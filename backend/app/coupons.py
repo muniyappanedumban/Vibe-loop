@@ -52,9 +52,9 @@ def price(db: Session, u: M.User, code: str, plan_id: str, amount: int, hold: bo
 
 def begun(db: Session, u: M.User, code: str, plan_id: str) -> M.Order | None:
     """The payment they opened with this code and haven't finished: a second tap gets the same link."""
-    from .pay_orders import LINK_TTL_MS
+    from .money_limits import link_ttl_ms
     o = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == "subscription", M.Order.note == note(code.strip().upper()), M.Order.ref_id == plan_id, M.Order.status == "created", M.Order.pay_url.is_not(None)).limit(1))
-    if o and M.now_ms() - o.at > LINK_TTL_MS: raise HTTPException(409, "The payment page you opened with this code has closed. Please try the code again later.")      # the sweep asks the gateway first: it may have been paid
+    if o and M.now_ms() - o.at > link_ttl_ms(db): raise HTTPException(409, "The payment page you opened with this code has closed. Please try the code again later.")      # the sweep asks the gateway first: it may have been paid
     return o
 
 

@@ -148,10 +148,11 @@ STOCK_HOLD_MS = 30 * 60_000   # an opened payment page keeps its item this long;
 
 def reserved(db: Session, p: M.Product, but_user: str) -> int:
     """Items others are paying for now, or may have paid (their answer isn't known yet)."""
-    from .pay_orders import LINK_TTL_MS, UNRESOLVED
+    from .money_limits import link_ttl_ms
+    from .pay_orders import UNRESOLVED
     now = M.now_ms(); O = M.Order
     return db.scalar(select(func.count(func.distinct(O.user_id))).where(O.kind == "product", O.ref_id == p.id, O.user_id != but_user, or_(
-        and_(O.status == "created", O.at > now - STOCK_HOLD_MS), and_(O.status.in_(UNRESOLVED), O.at > now - LINK_TTL_MS)))) or 0
+        and_(O.status == "created", O.at > now - STOCK_HOLD_MS), and_(O.status.in_(UNRESOLVED), O.at > now - link_ttl_ms(db))))) or 0
 
 def _meet(db: Session, u: M.User, p: M.Product):
     """For anything new between the two; an order that was begun stays as it is."""

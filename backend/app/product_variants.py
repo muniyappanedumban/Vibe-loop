@@ -91,7 +91,8 @@ def hold(db: Session, u: M.User, p: M.Product, v: dict):
     """keep_one for a colour with its own stock: under the colours row's lock, the open payment pages of others for this colour
     count as taken (as plain products: a created order for STOCK_HOLD_MS, an unresolved one for the link's life). Refuses as keep_one does."""
     from sqlalchemy import select
-    from .pay_orders import LINK_TTL_MS, UNRESOLVED
+    from .money_limits import link_ttl_ms
+    from .pay_orders import UNRESOLVED
     from .routes_store import STOCK_HOLD_MS
     pv = db.get(M.KV, (NS, p.id), with_for_update=True, populate_existing=True)
     cur = next((x for x in ((pv.value or {}).get("variants") or []) if x.get("id") == v["id"]), None) if pv else None
@@ -103,7 +104,7 @@ def hold(db: Session, u: M.User, p: M.Product, v: dict):
         uid, ref = r.key.split(":", 1)
         if uid == u.id: continue
         o = db.get(M.Order, ref)
-        if o and ((o.status == "created" and o.at > now - STOCK_HOLD_MS) or (o.status in UNRESOLVED and o.at > now - LINK_TTL_MS)): held += 1
+        if o and ((o.status == "created" and o.at > now - STOCK_HOLD_MS) or (o.status in UNRESOLVED and o.at > now - link_ttl_ms(db))): held += 1
     if cur["stock"] <= held: raise HTTPException(409, "Someone is paying for the last one right now. Try again in half an hour")
 
 
