@@ -1,0 +1,61 @@
+# Ads Manager app: parity checklist (website page → app screen)
+
+Goal (owner, via vibeloop1): the Ads Manager APP has everything the Ads Manager WEBSITE has, on Android and iOS, built as the
+`APP_VARIANT=ads` variant of `mobile/` (app id `app.vibeloop.ads`, name "VibeLoop Ads"). Ads made in it show to users inside the
+VibeLoop app as today. Nothing here saves, charges or sends until each screen is built, tested and approved.
+
+Status: `done` = built and unit-tested (read only), `todo` = not built yet. "Read" means view only; "Act" means it changes data.
+Every screen calls the existing advertiser endpoints; no new server routes unless a row says so.
+The API column is verified only where a path was read from web/src or backend/app; every other path is (TBC) and must be checked
+against the server routes before that screen is built.
+
+| # | Website page (web/src/App.tsx) | Route | Existing API (backend) | App screen | Read / Act | Status |
+|---|---|---|---|---|---|---|
+| 1 | Overview | `/` | `/business/account`, `/business/campaigns` | Dashboard | Read | done (scaffold) |
+| 2 | Campaigns list | `/campaigns` | `/business/campaigns`, `/business/campaigns/archived` | Campaigns | Read | done (scaffold) |
+| 3 | Campaign detail | `/campaigns/{id}` | `/business/campaigns/{id}`, `/{id}/results`, `/{id}/delivery`, `/{id}/billing-events` | Campaign detail | Read | todo |
+| 4 | New campaign (wizard) | `/campaigns/new` | `/business/campaigns/quote`, `/estimate`, `/from-package`, `/business/campaigns` (POST) | Campaign wizard | Act | todo |
+| 5 | Edit campaign | `/campaigns/{id}/edit` | `PUT /business/campaigns/{id}` | Campaign edit | Act | todo |
+| 6 | Duplicate campaign | `/campaigns/{id}/duplicate` | as 4 | Campaign duplicate | Act | todo |
+| 7 | Ad preview | `/campaigns/{id}/preview` | `/business/campaigns/{id}` | Ad preview | Read | todo |
+| 8 | Ad groups | (inside campaign) | `/business/campaigns/{id}/groups` | Ad groups | Act | todo |
+| 9 | Create hub | `/create` | `/business/packages` | Create hub | Read | todo |
+| 10 | Creatives (library) | `/library` | `/business/creatives?limit=60` (paged) | Creative library | Read | todo |
+| 11 | Creative editor | (inside library) | creatives routes in `routes_ad_creatives.py` | Creative editor | Act | todo |
+| 12 | Audiences | `/audiences` | `/business/audiences` (GET, POST, DELETE) | Audiences | Act | todo |
+| 13 | Leads | `/leads` | `/business/leads` | Leads | Read | todo |
+| 14 | Lead forms | `/forms` | lead-form routes (`lead_forms`) | Lead forms | Act | todo |
+| 15 | Reports (analytics) | `/analytics` | `/business/analytics*` | Reports | Read | todo |
+| 16 | Billbook (billing) | `/billing` | `/business/billing`, `/business/wallet/topup` | Billbook | Act | done (wallet read) / todo (topup) |
+| 17 | Billbook result | `/billing/result` | `/business/billing` | Payment result | Read | todo |
+| 18 | Invoices | `/invoices` | `/business/invoices`, `/business/invoices/{id}` | Invoices | Read | done (list) / todo (detail) |
+| 19 | Promo code (Billbook) | `/billing` | `POST /business/promo` (only while adCoupons on) | Promo box | Act | todo |
+| 20 | Team | `/team` | team routes (`routes_advertisers`, roles) | Team | Act | todo |
+| 21 | Roles and permissions | `/team` | `/business/roles` family | Roles | Act | todo |
+| 22 | Business profile | `/profile` | `/business/account` (PUT) | Business profile | Act | todo |
+| 23 | Settings | `/settings` | `/business/settings`, notification settings | Settings | Act | todo |
+| 24 | Helpdesk | `/support` | support routes | Helpdesk | Act | todo |
+| 25 | App installs | `/installs` | `/business/installs` | App installs | Read | todo |
+| 26 | Post to Glow | `/compose` | `/business/compose` (or post routes) | Post to Glow | Act | todo |
+| 27 | Ad library (public list) | `/ad-library` | public ad library routes | Ad library | Read | todo |
+| 28 | A/B tests | `/ab-tests` | `/business/experiments` | A/B tests | Act | todo |
+| 29 | Website tracking | `/measure` | `/business/measure`, `/business/measure/keys` | Website tracking | Read/Act | todo |
+| 30 | Trustcheck | `/trustcheck` | trust routes | Trustcheck | Act | todo |
+| 31 | Ad policy | `/policy` | `/business/campaigns` (needs-work list), appeals | Ad policy | Read/Act | todo |
+| 32 | Learn | `/learn` | learn routes | Learn | Read | todo |
+| 33 | AI insights | `/ai` | ai routes | AI insights | Read | todo |
+| 34 | Planner | `/planner` | `/business/campaigns` (calendar) | Planner | Read | todo |
+| 35 | Notifications | (header) | notification routes | Notifications | Read | todo |
+| 36 | Security (2FA, devices) | (account) | security routes | Security | Act | todo |
+
+## Rules every row follows
+- Each page keeps its own server switch (`adworks.*`, see `feature_inventory.json`); the app shows a page only while the server says on,
+  the same as the web (`pageOn`). Off = the screen is hidden and its calls get 404.
+- Role limits: the app checks `can` from `/business/account` the same way the web does (`mayOpen`).
+- Money and sends go through the same server checks as the web. The app adds no payment path of its own.
+- Strings come from the Lexicon; no emoji in new files.
+- Each act-screen ships with its own unit test before it is marked done.
+
+## Not in this list
+- The Hush business landing (`/hush`) is a public page, not part of the app.
+- Owner/admin screens are not in the advertiser app.
