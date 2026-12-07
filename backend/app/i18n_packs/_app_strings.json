@@ -7067,5 +7067,11 @@
  "app.components.MatchVibes.react_star": "Star play",
  "app.components.MatchVibes.react_bolt": "Power",
  "app.components.MatchVibes.react_trophy": "Winner",
- "app.components.MatchVibes.react_smile": "Happy"
+ "app.components.MatchVibes.react_smile": "Happy",
+ "app.components.GameRound.offline": "You're offline",
+ "app.components.GameRound.bonus": "Bonus question",
+ "app.components.GameRound.right": "Right! +1 bonus",
+ "app.components.GameRound.late": "Time ran out",
+ "app.components.GameRound.wrong": "Not this time",
+ "app.components.GameRound.another": "Another question"
 }
