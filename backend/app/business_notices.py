@@ -20,14 +20,18 @@ def _json(n: M.Notice) -> dict:
 
 
 @router.get("/business/notifications")
-def list_business_notices(before: int | None = Query(None, ge=0), limit: int = Query(30, ge=1, le=100),
-                          u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def list_business_notices(before: int | None = Query(None, ge=0), beforeId: str | None = Query(None, max_length=40),
+                          limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Keyset paging on (at, id): notices that share a millisecond are never skipped (bg vibeloop8)."""
     from .routes_advertisers import my_adv
+    from sqlalchemy import and_, or_
     adv = my_adv(db, u)
     q = select(M.Notice).where(M.Notice.user_id == adv.owner_id, M.Notice.kind == "business")
-    if before is not None: q = q.where(M.Notice.at < before)
+    if before is not None:
+        q = q.where(or_(M.Notice.at < before, and_(M.Notice.at == before, M.Notice.id < beforeId))) if beforeId else q.where(M.Notice.at < before)
     rows = db.scalars(q.order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(limit + 1)).all()
-    return {"items": [_json(n) for n in rows[:limit]], "nextBefore": rows[limit - 1].at if len(rows) > limit else None}
+    more = len(rows) > limit; last = rows[limit - 1] if more else None
+    return {"items": [_json(n) for n in rows[:limit]], "nextBefore": last.at if last else None, "nextBeforeId": last.id if last else None}
 
 
 @router.post("/business/notifications/{nid}/read")

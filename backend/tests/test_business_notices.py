@@ -23,3 +23,19 @@ def test_business_notices(client, admin, riya):
     assert next(x for x in client.get("/business/notifications", headers=riya).json()["items"] if x["id"] == nid)["read"] is True
     assert client.post("/business/notifications/nope/read", headers=riya).status_code == 404
     assert client.get("/business/notifications").status_code in (401, 403)      # signed out
+
+
+def test_pages_do_not_skip_notices_that_share_a_millisecond(client, admin, riya):
+    setup(client, admin, riya)
+    with SessionLocal() as db:
+        for i in range(3):
+            db.add(M.Notice(id=f"n_same_{i}", user_id="usr_riya", kind="business", title=f"Same ms {i}", body="", at=5000))
+        db.commit()
+    seen, before, bid = [], None, None
+    for _ in range(10):
+        q = "/business/notifications?limit=1" + (f"&before={before}&beforeId={bid}" if before is not None else "")
+        page = client.get(q, headers=riya).json()
+        seen += [x["title"] for x in page["items"]]
+        if page["nextBefore"] is None: break
+        before, bid = page["nextBefore"], page["nextBeforeId"]
+    assert {"Same ms 0", "Same ms 1", "Same ms 2"} <= set(seen) and len(seen) == len(set(seen))
