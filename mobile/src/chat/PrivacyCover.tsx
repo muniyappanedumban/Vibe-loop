@@ -12,7 +12,7 @@ import { useSession } from '../lib/api';
 export function PrivacyCover() {
   const [hidden, setHidden] = useState(false); const module = useSession(x => x.module);
   const mo = useMotion('hush.screen_hidden');
-  useEffect(() => { const sub = AppState.addEventListener('change', st => setHidden(st !== 'active')); return () => sub.remove(); }, []);
+  useEffect(() => { const sub = AppState.addEventListener('change', st => setHidden(st === 'background')); return () => sub.remove(); }, []);
   if (!hidden || module !== 'chat') return null;   // mounted at the app root: an open chat is a stack screen above the Hush tabs
   return (
     <View pointerEvents="none" accessibilityLabel={$t("app.chat.PrivacyCover.hush_hidden", "Hush hidden")} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: CC.bg, alignItems: 'center', justifyContent: 'center', zIndex: 999 }}>
