@@ -97,6 +97,12 @@ def effective(db: Session, key: str, place: dict | None, uid: str | None = None)
     return {"key": key, "place": place or {}, "value": f.get(key, False), "decidedBy": why.get(key, "on")}
 
 
+@router.get("/admin/features/where/{key}")
+def get_rules(key: str, a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    from .feature_registry import _key
+    k = _key(key); return {"key": k, "rule": load(db)["rules"].get(k) or {}}
+
+
 @router.put("/admin/features/where/{key}")
 def put_rules(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .feature_registry import NEVER_LIFTED, _key

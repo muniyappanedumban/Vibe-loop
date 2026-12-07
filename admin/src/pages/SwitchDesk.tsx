@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { RolloutCard, type Rollout } from './RolloutCard';
+import { LocationRulesCard } from './LocationRulesCard';
 import { KIT } from '../App';
 
 type Reg = { key: string; module?: string; default?: boolean; sensitivity?: string; dependsOn?: string[]; sides?: string[] };
@@ -109,6 +110,7 @@ export function SwitchDesk() {
             : <div className="row">{HOLDS.map(h => <button key={h} className="btn sm ghost" disabled={busy || !ok || v.protected} onClick={() => run(() => api(`/admin/features/holds/${encodeURIComponent(v.key)}`, { method: 'PUT', body: body({ kind: h }) }), `Held: ${h}`)}>Hold: {h}</button>)}</div>}
         </Card>
         <RolloutCard key={v.key} k={v.key} r={v.rollout} off={busy || !ok || v.protected} reason={reason.trim()} run={run} />
+        <LocationRulesCard key={`where-${v.key}`} k={v.key} off={busy || !ok || v.protected} reason={reason.trim()} run={run} />
         <Card title="Only for some people (beta)">
           <p className="muted small">To turn this on for chosen accounts while it stays off for everyone else, give them an <b>allow</b> grant in <a className="link" href="#/accessdesk">Access &amp; Credits</a> (needs access_v2 on). A hold, a legal rule, a deny or their own off still wins.</p>
         </Card>
