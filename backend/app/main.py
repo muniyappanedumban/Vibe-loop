@@ -434,7 +434,7 @@ def _creators(db: Session, u: M.User, N: int) -> tuple:
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
     from .v2common import photo_friends
     _pf = photo_friends(db, others)  # friends-only Hush photos: one query for the whole list, none when not needed
-    return others, fol, _pf
+    return others, fol, _pf, [creator_json(o, fol.get(o.id, 0), _pf) for o in others]      # built here, beside the away and blocked filters that chose them
 
 
 def _spark_json(db: Session, s, u: M.User, _sa: dict, vc: dict, boosted: dict, _looks: dict, _limits: dict, SB) -> dict:
@@ -455,7 +455,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     blocked = set(E("block")); hide = Blocked(db, u.id)     # blocked_ids() asked about the people in hand (scale: no platform-wide set)
     posts, sparks, boosted, vc, _looks, _limits = _feed_and_blinks(db, u, N, hide)
     from . import spark_boost as SB
-    others, fol, _pf = _creators(db, u, N)
+    others, fol, _pf, creators = _creators(db, u, N)
     chats = db.scalars(select(M.Chat).where(M.has_member(M.Chat.members, u.id)).limit(N)).all()
     my_reacts = {r.post_id: r.key for r in db.scalars(select(M.PostReaction).where(M.PostReaction.user_id == u.id, M.PostReaction.post_id.in_([p.id for p in posts])))} if posts else {}
     pub = db.scalars(select(M.Publish).join(M.Loop).where(M.Loop.owner_id == u.id).order_by(M.Publish.at.desc()).limit(N)).all()
@@ -485,7 +485,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         "published": [{"loopId": p.loop_id, "at": p.at, "visibility": p.visibility, "approver": p.approver, "tokenId": p.token_id} for p in pub],
         "settings": public_settings(u.settings), "duetsAllowed": duets_allowed(u),   # as the server acts on it; settings.allowDuets is only what was chosen
         "social": {
-            "creators": __import__("app.trust", fromlist=["add_seals"]).add_seals(db, [creator_json(o, fol.get(o.id, 0), _pf) for o in others], "glow"),
+            "creators": __import__("app.trust", fromlist=["add_seals"]).add_seals(db, creators, "glow"),
             "posts": posts_json(db, posts, u),
             "sparks": [_spark_json(db, s, u, _sa, vc, boosted, _looks, _limits, SB) for s in sparks],
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],

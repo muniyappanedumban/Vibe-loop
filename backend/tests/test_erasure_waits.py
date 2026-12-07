@@ -312,7 +312,8 @@ CHATS = ("addons/routes_addons_b6.py", "addons/routes_addons_b7.py", "addons/rou
 OWN = {"auth_otp.py:register_verify", "phone_accounts.py:_enter", "routes_identity.py:otp_verify", "routes_identity.py:accounts_for_email", "routes_security.py:mfa_verify"}      # the person themselves
 KEPT = {"routes_identity.py:patch_friend": "one's own friend", "routes_social2.py:status_viewers": "Hush Moods, friends", "routes_social2.py:list_bans": "moderators", "routes_social2.py:mood_mutes": "one's own list",
         "routes_social2.py:hood_requests": "moderators", "addons/routes_addons_b11.py:bucket_mine": "oneself", "addons/routes_addons_b10.py:board": "behind profile_owner", "addons/routes_addons_b4.py:mentor_notes": "the pair of a mentorship",
-        "addons/routes_addons_b4.py:mentor_note_add": "the pair of a mentorship", "addons/routes_addons_b3.py:wish_mine": "oneself", "routes_addons.py:tab_list": "a split among friends"}
+        "addons/routes_addons_b4.py:mentor_note_add": "the pair of a mentorship", "addons/routes_addons_b3.py:wish_mine": "oneself", "routes_addons.py:tab_list": "a split among friends",
+        "loop_sessions.py:_shown_to_all": "the host only: get() and the session list ask hidden_from for the host before a session is shown (split from show, bg vibeloop4)"}
 def every_door_asks(S):
     """Shows that a rule's NAME stands in the function, not that it decides: the proof are the cases above. Who answers with another person asks one of the rules, or stands here with a reason. A renderer (…_json, who) is asked by whoever calls it."""
     import ast, pathlib, app
