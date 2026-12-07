@@ -323,6 +323,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   // R23 Sealed v3 (Megolm, audited engine): admin `sealed` (+ `sealedGroups` for groups), a sealed conversation, and an engine that runs here.
   const onceOn = useConfig(x => (x.cfg.features as any).sealedViewOnce === true); const [onceView, setOnceView] = useState<{ m: Msg; text: string; media: SealedFile[] } | null>(null);
   const laterOn = useFeature('sendLater');   // OFF: no Send later chip (the server refuses it then)
+  useEffect(() => { if (!laterOn && mode === 'later') setMode('text'); }, [laterOn, mode]);   // turned off while it was picked: back to a plain send (bg vibeloop8)
   const sealedOn = useConfig(x => x.cfg.features.sealed === true); const sealedGroupsOn = useConfig(x => (x.cfg.features as any).sealedGroups === true);
   const v3 = !!(sealedOn && c?.e2ee && (!c?.group || sealedGroupsOn) && sealedSupported());
   const [v3Ready, setV3Ready] = useState(false); const [newDevs, setNewDevs] = useState<PendingDevice[]>([]);
