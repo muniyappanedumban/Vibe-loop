@@ -150,18 +150,18 @@ def _keep(db: Session, u: M.User, x: dict, flt: dict, following: set) -> bool:
         if flt.get("category") and (x.get("category") or "").lower() != flt["category"].lower(): return False
     return True
 
-def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int, flt: dict | None = None) -> dict:
-    flt = {k: v for k, v in (flt or {}).items() if v not in (None, "", False)}
-    nq = n3(q)
-    if not nq: raise HTTPException(400, "Empty query")
-    if any(r and r in nq for r in restricted(db, module)):
-        return {"q": q, "normalized": nq, "expandedWith": [], "results": [], "related": [], "restricted": True}
+def _expansions(db: Session, u: M.User, nq: str, module: str) -> list[str]:
+    """Synonyms and the Latin spelling of the query, never through a word that can't be typed (restricted, or sensitive under safe search)."""
     from .indic_search import more
     from .safe_search import active, sensitive_terms
     no = [w for w in restricted(db, module) + (sensitive_terms(db) if active(db, u) else []) if w]      # what can't be typed isn't reached through another word either
     syn = [x for x in expand(db, nq, module) if not any(w in n3(x) for w in no)]
     syn += [x for x in more(db, u, nq, no) if x not in syn]      # its Latin spelling (OFF)
-    types = [t for t in module_types(db, u, module) if type in ("all", t)]
+    return syn
+
+
+def _collect(db: Session, u: M.User, q: str, nq: str, types: list[str], syn: list[str], limit: int) -> dict:
+    """Every finder for every term; each result keeps its best match level."""
     from .routes_search2 import norm
     raw = norm(q); best: dict = {}      # raw: with the joiners that Malayalam and Marathi names are stored with
     for t in types:
@@ -172,26 +172,51 @@ def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int, flt:
                 k = (t, rid)
                 if k not in best or RANK[lv] < RANK[best[k]["match"]]:
                     best[k] = {"type": t, "id": rid, "title": title, "sub": sub, "match": lv, **extra}
-    if module == "hush" and (ids := [i for t, i in best if t == "people"]):      # hidden in Hush: friends only, as GET /users/lookup
-        from sqlalchemy import select
-        from .routes_chat import prof
-        mine = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(ids))))
-        for x in db.scalars(select(M.User).where(M.User.id.in_(ids))):
-            if prof(x)["hidden"] and x.id not in mine: del best["people", x.id]
-    if flt:
-        from sqlalchemy import select as _sel
-        following = set(db.scalars(_sel(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))) if flt.get("following") else set()
-        best = {k: v for k, v in best.items() if _keep(db, u, v, flt, following)}
-    sort = flt.get("sort", "relevant")
+    return best
+
+
+def _hide_in_hush(db: Session, u: M.User, best: dict) -> None:
+    """Hidden in Hush: friends only, as GET /users/lookup."""
+    if not (ids := [i for t, i in best if t == "people"]): return
+    from sqlalchemy import select
+    from .routes_chat import prof
+    mine = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(ids))))
+    for x in db.scalars(select(M.User).where(M.User.id.in_(ids))):
+        if prof(x)["hidden"] and x.id not in mine: del best["people", x.id]
+
+
+def _ordered(db: Session, u: M.User, nq: str, best: dict, types: list[str], module: str, sort: str) -> list[dict]:
     key = {"relevant": lambda x: (RANK[x["match"]], types.index(x["type"])),
            "recent": lambda x: (types.index(x["type"]), -x.get("at", 0)),
            "popular": lambda x: (types.index(x["type"]), -x.get("popularity", 0))}[sort]
     items = sorted(best.values(), key=key)
     if module == "glow" and sort == "relevant":
         from . import ai_search; items = ai_search.reorder(db, u, nq, items, RANK, types)   # R71: learned order inside a match level (OFF)
+    return items
+
+
+def _strong_weak(items: list[dict]) -> tuple[list[dict], list[dict]]:
     strong = [x for x in items if x["match"] not in ("typo",) and not (x["match"] == "synonym" and any(y["match"] == "exact" for y in items))]
     weak = [x for x in items if x not in strong]
     if not strong: strong, weak = [], items  # nothing really matched: everything found is shown as related, apart
+    return strong, weak
+
+
+def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int, flt: dict | None = None) -> dict:
+    flt = {k: v for k, v in (flt or {}).items() if v not in (None, "", False)}
+    nq = n3(q)
+    if not nq: raise HTTPException(400, "Empty query")
+    if any(r and r in nq for r in restricted(db, module)):
+        return {"q": q, "normalized": nq, "expandedWith": [], "results": [], "related": [], "restricted": True}
+    syn = _expansions(db, u, nq, module)
+    types = [t for t in module_types(db, u, module) if type in ("all", t)]
+    best = _collect(db, u, q, nq, types, syn, limit)
+    if module == "hush": _hide_in_hush(db, u, best)
+    if flt:
+        from sqlalchemy import select as _sel
+        following = set(db.scalars(_sel(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))) if flt.get("following") else set()
+        best = {k: v for k, v in best.items() if _keep(db, u, v, flt, following)}
+    strong, weak = _strong_weak(_ordered(db, u, nq, best, types, module, flt.get("sort", "relevant")))
     return {"q": q, "normalized": nq, "expandedWith": syn, "results": strong[:limit * len(types)], "related": weak[:limit],
             "filters": {"applicable": applicable(type, module), "applied": flt}}
 
