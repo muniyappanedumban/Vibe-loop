@@ -5,7 +5,8 @@ makes a new VERSION of its media. Behind features.postVersions (OFF): while off,
   its photo edits), at most 20 per post, and the post's canvas carries mediaVersion {n, at} so every viewer's app can say "Media
   updated". A change of words, place, alt text or cover is not a new media version.
   GET /posts/{pid}/versions   the author only (404 for anyone else and while off): the versions, newest first.
-KV ns "postver", key the post id: no migration. Erased with the post (erase by post id) and with the person (BY_PERSON)."""
+KV ns "postver", key the post id: no migration. Erased with the Drop (erase_extra BY_POST). Retention: the earlier files stay as long as
+the Drop does, and go when it is erased; a Drop staff took down shows no versions (404)."""
 import copy
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -50,7 +51,7 @@ def after(db: Session, u: M.User, p: M.Post, snap: dict | None) -> None:
 @router.get("/posts/{pid}/versions")
 def versions(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = db.get(M.Post, pid[:40])
-    if not on(db, u) or not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
+    if not on(db, u) or not p or p.hidden or p.author_id != u.id: raise HTTPException(404, "Post not found")      # a post staff took down shows no earlier media either (bg vibeloop2)
     r = db.get(M.KV, (NS, p.id))
     items = (r.value or {}).get("items") or [] if r else []
     return {"current": (p.canvas or {}).get("mediaVersion") or {"n": 1, "at": p.at},

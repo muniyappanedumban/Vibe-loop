@@ -32,6 +32,8 @@ def test_a_media_change_keeps_the_post_and_makes_a_version(client, riya, monkeyp
     assert v["current"]["n"] == 2 and [i["n"] for i in v["items"]] == [1] and v["items"][0]["media"][0]["url"] == a
     with SessionLocal() as db: assert db.get(M.Post, pid).media_url == b
     assert client.get(f"/posts/{pid}/versions", headers=other).status_code == 404        # the author only
+    with SessionLocal() as db: db.get(M.Post, pid).hidden = True; db.commit()
+    assert client.get(f"/posts/{pid}/versions", headers=riya).status_code == 404        # taken down: no earlier media either
 
 
 def test_words_or_the_same_media_make_no_version(client, riya, monkeypatch):
