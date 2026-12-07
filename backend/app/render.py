@@ -239,19 +239,27 @@ def run(cmd: list[str]):
         if r.returncode != 0: raise FFmpegError((r.stderr or "ffmpeg failed").strip()[-400:])
         return
     # R187 G7: the same call, reporting how far it is (seconds of output) while it works; errors go to a file, so no pipe can fill up
-    import tempfile
+    import tempfile, threading
     with tempfile.TemporaryFile("w+") as err:
-        pr = subprocess.Popen([cmd[0], "-progress", "pipe:1", "-nostats", *cmd[1:]], stdout=subprocess.PIPE, stderr=err, text=True)
-        end = time.monotonic() + left
+        pr = subprocess.Popen([cmd[0], "-progress", "pipe:1", "-nostats", *cmd[1:]], stdout=subprocess.PIPE, stderr=err, text=True,
+                              start_new_session=True)      # its own process group: a kill reaches every child that holds the pipe
+        late = threading.Event()
+        def kill_all():
+            import os, signal
+            try: os.killpg(pr.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError): pass
+        def stop(): late.set(); kill_all()
+        clock = threading.Timer(left, stop); clock.daemon = True; clock.start()     # the wall-clock limit, even when FFmpeg goes quiet (bg vibeloop8)
         try:
-            for line in pr.stdout:
+            for line in pr.stdout:                     # ends when FFmpeg exits or is killed: the read never outlives the limit
                 if (t := progress_seconds(line)) is not None:
                     try: tell(t)
                     except Exception: pass                     # a report that can't be saved never stops the render
-                if time.monotonic() > end: raise subprocess.TimeoutExpired(cmd, left)
-            pr.wait(timeout=max(1.0, end - time.monotonic()))
+            pr.wait()
         except BaseException:
-            pr.kill(); pr.wait(); raise
+            kill_all(); pr.wait(); raise
+        finally: clock.cancel()
+        if late.is_set(): raise subprocess.TimeoutExpired(cmd, left)
         if pr.returncode != 0:
             err.seek(0); raise FFmpegError((err.read() or "ffmpeg failed").strip()[-400:])
 
