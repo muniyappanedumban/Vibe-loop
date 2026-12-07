@@ -874,6 +874,13 @@
   "category": "core",
   "place": "Ads"
  },
+ "adworks.planner": {
+  "name": "Campaign planner",
+  "purpose": "A month calendar of a business's campaigns",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
  "adworks.abTests": {
   "name": "Compare two ads",
   "purpose": "Shows which of two works better",

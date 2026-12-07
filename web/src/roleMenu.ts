@@ -1,7 +1,7 @@
 // Vibe Reach §03: which pages a workspace role can use, by the permission the server asks for (backend/app/biz_access.py).
 // `can` comes with the business account; an older server doesn't send it, and then every page shows as before.
 const NEED: Record<string, string[]> = {   // any one of them is enough
-  campaigns: ['campaigns.read'], create: ['campaigns.write'], library: ['creatives.read'], audiences: ['campaigns.read'], leads: ['leads.read'],
+  campaigns: ['campaigns.read'], create: ['campaigns.write'], library: ['creatives.read'], audiences: ['campaigns.read'], planner: ['campaigns.read'], leads: ['leads.read'],
   analytics: ['reports.read'], installs: ['reports.read'], measure: ['reports.read'], 'ab-tests': ['reports.read'],
   billing: ['billing.read'], invoices: ['billing.read'], policy: ['creatives.read'],
 };
