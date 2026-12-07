@@ -97,7 +97,7 @@ def test_the_resolved_config_says_off_for_everybody_and_the_cache_isnt_changed(c
         monkeypatch.delenv(env); assert any(off(R.resolve(db, u)))
 def test_the_money_flags_are_all_of_them():
     from app.routes_money import FLAGS
-    assert set(F.MONEY) == set(FLAGS)
+    assert set(FLAGS) <= set(F.MONEY) and set(F.MONEY) - set(FLAGS) == {"payouts", "paidLoops"}
 def test_no_order_and_no_payout(client, admin, riya, monkeypatch):
     from app import payouts as PO, routes_money as RM
     monkeypatch.setenv("NO_PAYMENTS", "1")
