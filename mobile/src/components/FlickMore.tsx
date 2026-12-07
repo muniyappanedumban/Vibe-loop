@@ -15,7 +15,7 @@ import { sheetRows } from '../lib/flickSheet';
 import { useSoundPick } from '../store/useSoundPick';
 
 /** The speed picked in the sheet, for every Flick until changed (FlickParts reads it while the switch is on). */
-export const useFlickRate = create<{ rate: number; set: (r: number) => void }>(set => ({ rate: 1, set: r => set({ rate: r }) }));
+export const useFlickRate = create<{ rate: number | null; set: (r: number | null) => void }>(set => ({ rate: null, set: r => set({ rate: r }) }));   // null = follow the post's own speed
 export const SHEET_RATES = [0.5, 1, 1.5, 2];
 export const REPORT_KEYS = ['spam', 'nudity', 'hate', 'violence', 'child_safety', 'misinformation', 'other'];
 const reasonWords = (): [string, string][] => [['spam', $t("app.components.FlickMore.r_spam", "Spam")], ['nudity', $t("app.components.FlickMore.r_nudity", "Nudity or sexual content")],
@@ -60,12 +60,12 @@ export function FlickMore({ post: p, navigation, onHidden }: P) {
         <View style={s.sheet}><ScrollView>
           {view === 'menu' ? sheetRows({ video, duetOk, templateOn, mine }).map(k => (
             <Pressable key={k} onPress={() => { setMsg(null); if (!online()) return setMsg($t("app.components.FlickMore.offline", "You are offline.")); act[k](); }} style={s.row} accessibilityRole="button">
-              <Icon name={LABEL[k][0] as any} size={18} color={C.ink} /><Text style={s.rowT}>{LABEL[k][1]}{k === 'speed' ? ` · ${rate}x` : ''}</Text></Pressable>)) : null}
+              <Icon name={LABEL[k][0] as any} size={18} color={C.ink} /><Text style={s.rowT}>{LABEL[k][1]}{k === 'speed' && rate != null ? ` · ${rate}×` : ''}</Text></Pressable>)) : null}
           {view === 'why' ? <View><Text style={T.h3}>{LABEL.why[1]}</Text>{why === null ? <Text style={T.small}>{$t("app.components.FlickMore.loading", "Loading...")}</Text>
             : why.length ? why.map((w, i) => <Text key={i} style={[T.small, { marginTop: 6 }]}>{w}</Text>) : <Text style={T.small}>{$t("app.components.FlickMore.fresh", "It is a fresh Flick from your network.")}</Text>}</View> : null}
           {view === 'speed' ? <View><Text style={T.h3}>{LABEL.speed[1]}</Text><View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
             {SHEET_RATES.map(r => <Pressable key={r} onPress={() => { useFlickRate.getState().set(r); close(); }} accessibilityRole="button" accessibilityState={{ selected: r === rate }} style={[s.chip, r === rate && { backgroundColor: C.violet }]}>
-              <Text style={{ color: r === rate ? '#fff' : C.ink, fontWeight: '700' }}>{r}x</Text></Pressable>)}</View></View> : null}
+              <Text style={{ color: r === rate ? '#fff' : C.ink, fontWeight: '700' }}>{r}×</Text></Pressable>)}</View></View> : null}
           {view === 'report' ? <View><Text style={T.h3}>{LABEL.report[1]}</Text>
             {rep === 'sent' ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.components.FlickMore.reported", "Reported. Our team will review it.")}</Text>
               : reasonWords().map(([k, l]) => <Pressable key={k} disabled={rep !== 'idle'} onPress={() => sendReport(call as any, p.id, `flick:${k}`, setRep, setMsg)} style={s.row} accessibilityRole="button"><Text style={s.rowT}>{l}</Text></Pressable>)}</View> : null}

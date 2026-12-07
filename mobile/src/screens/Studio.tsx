@@ -366,6 +366,7 @@ export function NewPost({ navigation, route }: any) {
                 <Btn small title={$t("app.screens.Studio.auto_cut_15s_hook", "Auto Cut · 15s hook")} icon="scissors" onPress={() => { const d = local.duration || 15; setVEdit(v => ({ ...v, trimStart: 0, trimEnd: Math.min(d, 15), captions: v.captions.length ? v.captions : (text.trim() ? [{ text: text.trim().slice(0, 60), align: 'center', at: 0, style: 'pop' }] : []) })); show('Trimmed to a 15s hook' + (text.trim() ? ' with your caption' : '')); }} />
                 {[0.5, 1, 1.5, 2].map(sp => <Chip key={sp} label={`${sp}×`} active={vEdit.speed === sp} onPress={() => setVEdit(v => ({ ...v, speed: sp }))} />)}
               </View>
+              {vEdit.speed !== 1 ? <Text accessibilityRole="text" style={[T.small, { marginTop: 6, fontWeight: '700' }]}>{`This post plays at ${vEdit.speed}×${vEdit.speed < 1 ? ' (slowed down)' : ' (sped up)'}. Tap 1× for normal speed.`}</Text> : null}
               {/* Cinema looks (VibeCinema, STUDIO-022): genre templates = original lens + speed + trim in one tap. Single-clip only, so no transitions yet. */}
               <Text style={[T.tiny, { marginTop: 12, marginBottom: 6 }]}>{$t("app.screens.Studio.cinema_looks", "CINEMA LOOKS")}</Text>
               <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
