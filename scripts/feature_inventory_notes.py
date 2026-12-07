@@ -685,6 +685,7 @@ suspendDays|Suspensions that end|Staff can suspend an account for 7 or 30 days, 
 vibeSafe|VibeSafe|A help page about scams: common tricks, how to spot them and how to report one
 ai_fraud|Likely fraud first|Staff see the fraud flags most likely to be real at the top of the queue; off means newest first
 storeRevoke|Take back a store file|Finance staff can withdraw a store file someone bought, and give it back, with the reason recorded
+adminPostDesk|Admin post desk|Staff can browse recent Glow posts and take one down, the same way a report does; the author is told
 callRelay|Private call route|Calls go only through the relay, so the other person never sees your network address
 callScreenShare|Share screen in calls|Show your screen to the other person during a video call
 resumeScreen|Pick up where you left|The app opens on the screen you were on before it closed

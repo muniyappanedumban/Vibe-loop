@@ -7,7 +7,7 @@ import { api } from '../api';
 import { KIT } from '../App';
 
 type PlaceRate = { id: string; name: string; states: string[]; districts?: string[]; pins?: string[]; cpmRate: number };
-type Fee = { id: string; name: string; bps: number };
+type Fee = { id: string; name: string; bps: number; places?: { states?: string[]; districts?: string[]; pins?: string[] } };
 type Series = { enabled: boolean; invoicePrefix: string; creditPrefix: string; digits: number; caReference: string; fy: string; maxLength: number;
   series: Record<'inv' | 'cn', { issued: number; next: string }>; by?: string };
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
@@ -17,7 +17,7 @@ export function AdPlacePrices() {
   const { Card } = KIT;
   const [rates, setRates] = useState<PlaceRate[] | null>(null); const [highest, setHighest] = useState(false); const [fees, setFees] = useState<Fee[]>([]); const [base, setBase] = useState(0);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const [nr, setNr] = useState({ name: '', states: '', rupees: '' }); const [nf, setNf] = useState({ name: '', pct: '' });
+  const [nr, setNr] = useState({ name: '', states: '', rupees: '' }); const [nf, setNf] = useState({ name: '', pct: '', places: '' });
   const load = useCallback(async () => {
     try { const p = await api<{ cpmRate: number; placeRates?: PlaceRate[]; fees?: Fee[]; allIndiaUsesHighest?: boolean }>('/admin/ads/policy'); setRates(p.placeRates ?? []); setHighest(!!p.allIndiaUsesHighest); setFees(p.fees ?? []); setBase(p.cpmRate); }
     catch (e) { setMsg((e as Error).message); }
@@ -25,7 +25,10 @@ export function AdPlacePrices() {
   useEffect(() => { load(); }, [load]);
   const save = async (body: { placeRates?: PlaceRate[]; fees?: Fee[]; allIndiaUsesHighest?: boolean }, ok: string) => {
     setBusy(true); setMsg(null);
-    try { await api('/admin/ads/policy', { method: 'PUT', body }); setMsg(ok); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+    try {
+      const r = await api<{ approvalRequired?: boolean }>('/admin/ads/policy', { method: 'PUT', body });
+      setMsg(r && r.approvalRequired ? 'Sent for approval: a change to platform fees needs a second person before it takes effect.' : ok); await load();
+    } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   if (!rates) return <Card title="Ad prices by place"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
   const feePct = fees.reduce((s, f) => s + f.bps, 0) / 100;
@@ -33,7 +36,16 @@ export function AdPlacePrices() {
     const all = nr.states.split(/[\s,]+/).filter(Boolean); const pins = all.filter(x => /^\d/.test(x)); const cpm = Math.round(Number(nr.rupees) * 100);
     save({ placeRates: [...rates, { id: slug(nr.name), name: nr.name.trim(), states: all.filter(x => !/^\d|:/.test(x)).map(x => x.toUpperCase()), districts: all.filter(x => x.includes(':')).map(x => x.slice(0, 2).toUpperCase() + x.slice(2).toLowerCase()), pins, cpmRate: cpm }] }, `${nr.name}: ${rs(cpm)} per 1,000`).then(() => setNr({ name: '', states: '', rupees: '' }));
   };
-  const addFee = () => save({ fees: [...fees, { id: slug(nf.name), name: nf.name.trim(), bps: Math.round(Number(nf.pct) * 100) }] }, `${nf.name}: ${nf.pct}%`).then(() => setNf({ name: '', pct: '' }));
+  const addFee = () => {
+    const all = nf.places.split(/[\s,]+/).filter(Boolean);      // C41: optional: only campaigns aimed at these places pay the fee; blank = all India
+    const places = { states: all.filter(x => /^[A-Za-z]{2}$/.test(x)).map(x => x.toUpperCase()), districts: all.filter(x => /^[A-Za-z]{2}:[A-Za-z0-9-]+$/.test(x)).map(x => x.slice(0, 2).toUpperCase() + ':' + x.slice(3).toLowerCase()), pins: all.filter(x => /^\d{6}$/.test(x)) };
+    const understood = places.states.length + places.districts.length + places.pins.length;
+    const readable = (x: string) => /^[A-Za-z]{2}$/.test(x) || /^[A-Za-z]{2}:[A-Za-z0-9-]+$/.test(x) || /^\d{6}$/.test(x);
+    const unread = all.filter(x => !readable(x));
+    if (unread.length) { setMsg(`Not understood: ${unread.join(', ')}. Use state codes (TN), districts (TN:coimbatore) or 6-digit PINs. Nothing was saved.`); return; }      // never saved as all India by mistake (vibeloop8)      // never saved as all India by mistake (vibeloop8)
+    const named = understood > 0;
+    return save({ fees: [...fees, { id: slug(nf.name), name: nf.name.trim(), bps: Math.round(Number(nf.pct) * 100), ...(named ? { places } : {}) }] }, `${nf.name}: ${nf.pct}%`).then(() => setNf({ name: '', pct: '', places: '' }));
+  };
   return (
     <Card title="Ad prices by place and platform fees">
       <p className="muted small">All-India rate: {rs(base)} per 1,000 people shown (set above). A campaign aimed at places listed here pays the highest matching
@@ -53,15 +65,16 @@ export function AdPlacePrices() {
         <button className="btn sm" disabled={busy || nr.name.trim().length < 2 || !nr.states.trim() || !(Number(nr.rupees) >= 1)} onClick={addRate}>Add place price</button>
       </div>
       <h4>Platform fees · {feePct}% in total</h4>
-      <table className="tbl"><tbody>{fees.map(f => <tr key={f.id}><td>{f.name}</td><td className="num">{f.bps / 100}%</td>
+      <table className="tbl"><tbody>{fees.map(f => <tr key={f.id}><td>{f.name}</td><td className="small">{f.places ? [...(f.places.states ?? []), ...(f.places.districts ?? []), ...(f.places.pins ?? [])].join(', ') : 'All India'}</td><td className="num">{f.bps / 100}%</td>
         <td><button className="btn sm ghost" disabled={busy} onClick={() => save({ fees: fees.filter(x => x.id !== f.id) }, `${f.name} removed`)}>Remove</button></td></tr>)}
-        {!fees.length ? <tr><td colSpan={3} className="muted small">No platform fee.</td></tr> : null}</tbody></table>
+        {!fees.length ? <tr><td colSpan={4} className="muted small">No platform fee.</td></tr> : null}</tbody></table>
       <div className="row">
         <input aria-label="Fee name" placeholder="Fee name" value={nf.name} maxLength={60} onChange={e => setNf({ ...nf, name: e.target.value })} />
         <input aria-label="Fee percent" type="number" min={0} max={50} step={0.01} placeholder="%" value={nf.pct} onChange={e => setNf({ ...nf, pct: e.target.value })} />
+        <input aria-label="Fee places (optional)" placeholder="Places: TN, TN:coimbatore or 641001 (blank = all India)" value={nf.places} onChange={e => setNf({ ...nf, places: e.target.value })} />
         <button className="btn sm" disabled={busy || nf.name.trim().length < 2 || !(Number(nf.pct) >= 0 && Number(nf.pct) <= 50)} onClick={addFee}>Add fee</button>
       </div>
-      <p className="muted small">Every change is recorded in the audit log.</p>
+      <p className="muted small">Every change is recorded in the audit log. A fee with places is charged only on campaigns aimed at those places; a change to platform fees waits for a second person.</p>
     </Card>
   );
 }

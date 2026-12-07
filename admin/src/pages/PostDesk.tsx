@@ -1,0 +1,46 @@
+/* R94 AD3 (vibeloop5 bg): one desk to browse recent Glow posts and take one down, the same way a report does.
+   GET /admin/posts/browse?q= (moderation.read) · POST /admin/posts/{id}/take-down {reason} (moderation).
+   The server does the takedown (report_desk.take_post), tells the author and writes the report's audit line. Off until the owner turns on adminPostDesk. */
+import { useCallback, useEffect, useState } from 'react';
+import { KIT } from '../App';
+import { api } from '../api';
+
+type Item = { id: string; text: string; at: number; author: { id: string; handle: string | null } };
+const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+
+export function PostDesk() {
+  const { Card } = KIT;
+  const [q, setQ] = useState(''); const [items, setItems] = useState<Item[] | null>(null); const [msg, setMsg] = useState('');
+  const [open, setOpen] = useState<string | null>(null); const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false);
+  const load = useCallback(async (words: string) => {
+    try { setItems((await api<{ items: Item[] }>(`/admin/posts/browse?q=${encodeURIComponent(words.trim())}&limit=50`)).items); }
+    catch (e) { setMsg((e as Error).message); }
+  }, []);
+  useEffect(() => { load(''); }, [load]);
+  const takeDown = async (id: string) => {
+    setBusy(true); setMsg('');
+    try {
+      await api(`/admin/posts/${encodeURIComponent(id)}/take-down`, { method: 'POST', body: { reason: reason.trim() } });
+      setItems(xs => (xs ?? []).filter(x => x.id !== id)); setOpen(null); setReason(''); setMsg('Taken down. The author has been told.');
+    } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+  };
+  return <Card title="Post desk">
+    <p className="note">Recent public Glow posts that are still up. Taking one down is the same takedown a report uses, and the author is told. Nothing is deleted.</p>
+    <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+      <input aria-label="Search words" placeholder="Words in the post" value={q} maxLength={60} onChange={e => setQ(e.target.value)} />
+      <button className="btn sm" disabled={busy} onClick={() => load(q)}>Search</button>
+    </div>
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    {items === null ? <p className="muted">Loading…</p> : null}
+    {items && !items.length ? <p className="muted">No posts match.</p> : null}
+    {items ? <table className="stack"><thead><tr><th>Post</th><th>By</th><th>When</th><th /></tr></thead><tbody>
+      {items.map(p => <tr key={p.id}><td data-l="Post">{p.text || <span className="muted">(no words)</span>}</td>
+        <td data-l="By">{p.author.handle ?? p.author.id}</td><td data-l="When">{when(p.at)}</td>
+        <td>{open === p.id ? <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <input aria-label="Reason for taking it down" placeholder="Reason (at least 5 characters)" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} />
+          <button className="btn sm" disabled={busy || reason.trim().length < 5} onClick={() => takeDown(p.id)}>Take down</button>
+          <button className="btn sm ghost" disabled={busy} onClick={() => { setOpen(null); setReason(''); }}>Cancel</button></span>
+          : <button className="btn sm ghost" disabled={busy} onClick={() => { setOpen(p.id); setReason(''); }}>Take down…</button>}</td></tr>)}
+    </tbody></table> : null}
+  </Card>;
+}
