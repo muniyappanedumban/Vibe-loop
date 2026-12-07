@@ -221,9 +221,64 @@ def build_cmd(inputs: list[tuple[str, float, float | None, bool]], out: str, spe
     return cmd
 
 
-def _run(jid: str):
+def _clip_inputs(v: dict, paths: list) -> list:
+    """Each clip's file, start, end (never past the file's end) and whether it has sound. A file found is added to paths at once,
+    so it is released whatever fails next."""
     from . import render
     from .routes_uploads import probe_duration
+    ins = []
+    for c in v["clips"]:
+        p = render.path_of(c["mediaUrl"])
+        if not p: raise RuntimeError("A clip's file is missing")
+        paths.append(p); s, e, real = float(c.get("start") or 0), c.get("end"), probe_duration(p)
+        if real: e = min(float(e), real) if e else real      # past the file's end there is only a gap
+        if e and e <= s: raise RuntimeError("A clip starts after its video has ended")
+        ins.append((p, s, e, render.has_audio(p)))
+    return ins
+
+
+def _music_input(v: dict, paths: list):
+    from . import render
+    au = None
+    if v.get("audio"):
+        ap = render.path_of(v["audio"]["mediaUrl"])
+        if not ap: raise RuntimeError("The music file is missing")
+        paths.append(ap); au = (ap, float(v["audio"].get("volume") or 0.8), bool(v["audio"].get("keepOriginal", True)))
+    return au
+
+
+def _mix_input(v: dict, paths: list, ins: list):
+    from . import render
+    mx = None
+    if v.get("mix"):
+        mx = dict(v["mix"])
+        for key in ("music", "voice"):
+            if mx.get(key):
+                mp = render.path_of(mx[key]["url"])
+                if not mp: raise RuntimeError(f"The {key} file is missing")
+                paths.append(mp); mx[key] = {**mx[key], "path": mp}
+    if mx and mx.get("music") and mx["music"].get("fadeSec"):
+        speed = float(v.get("speed") or 1.0); lens = [min((x for x in (e, seconds(p)) if x), default=0) - s for p, s, e, _ in ins]; song = seconds(mx["music"]["path"])
+        whole = sum(lens) / speed if all(x > 0 for x in lens) else None
+        heard = min(whole, song - mx["music"]["startSec"]) if whole and song else None
+        mx["fade"] = fades(mx["music"]["fadeSec"], heard if heard and heard > 0 else None)
+    return mx
+
+
+def _count_sound_use(mx) -> None:
+    if mx and mx.get("music") and mx["music"].get("soundId"):
+        db = SessionLocal()
+        try:
+            from .models_sounds import Sound
+            snd = db.get(Sound, mx["music"]["soundId"])
+            if snd: snd.uses = (snd.uses or 0) + 1; db.commit()
+        finally: db.close()
+
+
+def _run(jid: str):
+    """One cut job (complexity backlog split, no change in behaviour): the inputs are found in the same order as before, each
+    file added to paths the moment it is found, so whatever fails releases them all."""
+    from . import render
     with _slots:
         db = SessionLocal()
         try:
@@ -236,41 +291,12 @@ def _run(jid: str):
         _set(jid, status="running")
         paths, tmp = [], None
         try:
-            ins = []
-            for c in v["clips"]:
-                p = render.path_of(c["mediaUrl"])
-                if not p: raise RuntimeError("A clip's file is missing")
-                paths.append(p); s, e, real = float(c.get("start") or 0), c.get("end"), probe_duration(p)
-                if real: e = min(float(e), real) if e else real      # past the file's end there is only a gap
-                if e and e <= s: raise RuntimeError("A clip starts after its video has ended")
-                ins.append((p, s, e, render.has_audio(p)))
+            ins = _clip_inputs(v, paths)
             fd, tmp = tempfile.mkstemp(suffix=".mp4"); os.close(fd)
-            au = None
-            if v.get("audio"):
-                ap = render.path_of(v["audio"]["mediaUrl"])
-                if not ap: raise RuntimeError("The music file is missing")
-                paths.append(ap); au = (ap, float(v["audio"].get("volume") or 0.8), bool(v["audio"].get("keepOriginal", True)))
-            mx = None
-            if v.get("mix"):
-                mx = dict(v["mix"])
-                for key in ("music", "voice"):
-                    if mx.get(key):
-                        mp = render.path_of(mx[key]["url"])
-                        if not mp: raise RuntimeError(f"The {key} file is missing")
-                        paths.append(mp); mx[key] = {**mx[key], "path": mp}
-            if mx and mx.get("music") and mx["music"].get("fadeSec"):
-                speed = float(v.get("speed") or 1.0); lens = [min((x for x in (e, seconds(p)) if x), default=0) - s for p, s, e, _ in ins]; song = seconds(mx["music"]["path"])
-                whole = sum(lens) / speed if all(x > 0 for x in lens) else None
-                heard = min(whole, song - mx["music"]["startSec"]) if whole and song else None
-                mx["fade"] = fades(mx["music"]["fadeSec"], heard if heard and heard > 0 else None)
+            au = _music_input(v, paths)
+            mx = _mix_input(v, paths, ins)
             render.run(build_cmd(ins, tmp, float(v.get("speed") or 1.0), au, mx, v.get("transition") or "none", v.get("shape") or "9:16"))
-            if mx and mx.get("music") and mx["music"].get("soundId"):
-                db = SessionLocal()
-                try:
-                    from .models_sounds import Sound
-                    snd = db.get(Sound, mx["music"]["soundId"])
-                    if snd: snd.uses = (snd.uses or 0) + 1; db.commit()
-                finally: db.close()
+            _count_sound_use(mx)
             db = SessionLocal()
             try:
                 mf, url = render._new_media(db, v["owner"], tmp, "video", "video/mp4", "mp4", None); tmp = None

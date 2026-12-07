@@ -2,16 +2,16 @@
 
 Functions that reached grade F or got more complex between 02ab888d5 and 8b2f708a2. Split each into smaller functions (with tests), then set STRICT: "1" in .github/workflows/duplicates-complexity.yml.
 
-- [ ] backend/app/addons/routes_addons_b7.py::trip_update: F (44), was D (27)
-- [ ] backend/app/calls.py::handle: F (57), was F (45)
-- [ ] backend/app/cutroom.py::_run: F (44), was E (38)
-- [ ] backend/app/feature_center.py::why: F (46), new
-- [ ] backend/app/game_history.py::_note: F (45), new
-- [ ] backend/app/game_rules/badminton_ref.py::check: F (49), new
-- [ ] backend/app/game_rules/volleyball_ref.py::check: F (81), new
-- [ ] backend/app/loop_posts.py::create: F (42), new
-- [ ] backend/app/loop_sessions.py::show: F (42), new
-- [ ] backend/app/main.py::bootstrap: F (58), was F (54)
+- [x] backend/app/addons/routes_addons_b7.py::trip_update: F (44), was D (27) — split into ordered helpers, no behaviour change (bg vibeloop4, 7 Dec)
+- [x] backend/app/calls.py::handle: F (57), was F (45) — split into ordered helpers, no behaviour change (bg vibeloop4, 7 Dec)
+- [x] backend/app/cutroom.py::_run: F (44), was E (38) — split into ordered helpers, no behaviour change (bg vibeloop4, 7 Dec)
+- [x] backend/app/feature_center.py::why: F (46), new — split into ordered helpers, no behaviour change (bg vibeloop4, 7 Dec)
+- [x] backend/app/game_history.py::_note: F (45), new — split into ordered helpers, no behaviour change (bg vibeloop4, 7 Dec)
+- [x] backend/app/game_rules/badminton_ref.py::check: F (49), new — split into ordered helpers, no behaviour change (bg vibeloop4, 7 Dec)
+- [x] backend/app/game_rules/volleyball_ref.py::check: F (81), new — split into ordered helpers, no behaviour change (bg vibeloop4, 7 Dec)
+- [x] backend/app/loop_posts.py::create: F (42), new — split into ordered helpers, no behaviour change (bg vibeloop4, 7 Dec)
+- [x] backend/app/loop_sessions.py::show: F (42), new — split into ordered helpers, no behaviour change (bg vibeloop4, 7 Dec)
+- [x] backend/app/main.py::bootstrap: F (58), was F (54) — split into ordered helpers, no behaviour change (bg vibeloop4, 7 Dec)
 - [ ] backend/app/notif_rules.py::put_rules: F (43), was E (36)
 - [ ] backend/app/promotions.py::_validate: F (58), was F (57)
 - [ ] backend/app/push.py::_send: F (133), was F (126)

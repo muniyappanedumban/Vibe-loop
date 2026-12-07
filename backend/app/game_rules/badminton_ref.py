@@ -36,33 +36,25 @@ def absent(state: dict) -> str | None:
     a, b = state["ref"]["begun"]; return None if a == b else state["players"][0 if b else 1]
 
 
-def check(state: dict, by: str, n: int, v: list, now: int) -> dict:
-    """The state after this event; Illegal when it can't have happened. state["result"] appears with the last point."""
-    r = dict(state["ref"]); seat = state["players"].index(by); other = 1 - seat; sh = r["sh"]
-    if n != r["n"] + 1: raise Illegal("Out of order")
-    if len(v) not in (4, 5, 12): raise Illegal("Not a badminton event")
-    r["n"], r["by"], r["v"] = n, by, v
-    if len(v) < 12:
-        to = other
-        if len(v) == 5:
-            to = seat; quiet = (now - (sh["at"] if sh else r["at"][other])) / 1000
-            if not r["begun"][other] or ((sh["by"] == seat) == _netted(sh) if sh else r["srv"] == seat): raise Illegal("They don't have to answer")
-            if quiet <= (sh["t"] + LATE + 1 if sh else SERVE): raise Illegal("They still have time")
-        elif not sh and r["srv"] != seat: raise Illegal("No rally is being played")
-        if len(v) == 4: r["begun"] = [b or i == seat for i, b in enumerate(r["begun"])]      # who says they lost the point is there, also when they never hit anything
-        s = list(r["score"]); s[to] += 1; a, b = s
-        if [s[seat], s[other]] != v[:2]: raise Illegal("That isn't the score")
-        r.update(score=s, srv=to, sh=None, pos=[list(p) for p in HOME], run=[0.0, 0.0], at=[now, now]); out = {**state, "ref": r}
-        if (max(a, b) >= POINTS and abs(a - b) >= 2) or max(a, b) == CAP:
-            out["result"] = {"winner": state["players"][to], "draw": False, "scores": dict(zip(state["players"], s))}
-        return out
-    if v[:2] != [r["score"][seat], r["score"][other]] or not 0 <= v[4] < 4: raise Illegal("That isn't the score")
-    kind = KINDS[v[4]]; x0, y0, tx, ty, t, h, z0 = (q / 1000 for q in v[5:])
-    if seat: x0, y0, tx, ty = 1 - x0, 1 - y0, 1 - tx, 1 - ty                      # seen from seat 0
-    want_t, want_h, deep = SHOT[kind]; want_h = min(want_h, z0) if kind == "smash" else want_h; want_y = NET_Y + (-deep if seat == 0 else deep) * 0.5
-    if abs(t - want_t) > NEAR or abs(h - want_h) > NEAR or abs(ty - want_y) > NEAR or not 0.018 <= tx <= 0.982: raise Illegal("No such shot")
-    if not (0.02 <= x0 <= 0.98 and (NET_Y + 0.05 <= y0 <= 0.99 if seat == 0 else 0.01 <= y0 <= NET_Y - 0.05)): raise Illegal("You can't stand there")
-    wall = (now - r["at"][seat]) / 1000; run = list(r["run"])
+def _point(state: dict, r: dict, seat: int, other: int, sh, v: list, now: int) -> dict:
+    """A point is called (4 values), or the other side is told to answer at last (5): the score moves by one."""
+    to = other
+    if len(v) == 5:
+        to = seat; quiet = (now - (sh["at"] if sh else r["at"][other])) / 1000
+        if not r["begun"][other] or ((sh["by"] == seat) == _netted(sh) if sh else r["srv"] == seat): raise Illegal("They don't have to answer")
+        if quiet <= (sh["t"] + LATE + 1 if sh else SERVE): raise Illegal("They still have time")
+    elif not sh and r["srv"] != seat: raise Illegal("No rally is being played")
+    if len(v) == 4: r["begun"] = [b or i == seat for i, b in enumerate(r["begun"])]      # who says they lost the point is there, also when they never hit anything
+    s = list(r["score"]); s[to] += 1; a, b = s
+    if [s[seat], s[other]] != v[:2]: raise Illegal("That isn't the score")
+    r.update(score=s, srv=to, sh=None, pos=[list(p) for p in HOME], run=[0.0, 0.0], at=[now, now]); out = {**state, "ref": r}
+    if (max(a, b) >= POINTS and abs(a - b) >= 2) or max(a, b) == CAP:
+        out["result"] = {"winner": state["players"][to], "draw": False, "scores": dict(zip(state["players"], s))}
+    return out
+
+
+def _reach(r: dict, sh, kind: str, seat: int, x0: float, y0: float, z0: float, wall: float, run: list, now: int) -> tuple:
+    """A serve, or a hit of the shuttle in play: may it happen, and how long the player had. Returns (can, run)."""
     if not sh:
         if r["srv"] != seat or kind not in ("drop", "clear") or abs(z0 - 1) > NEAR: raise Illegal("Not your serve")
         can = wall
@@ -74,8 +66,31 @@ def check(state: dict, by: str, n: int, v: list, now: int) -> dict:
         if gone < k * sh["t"] - 0.05: raise Illegal("The shuttle wasn't there yet")
         if gone > k * sh["t"] + LATE: raise Illegal("Too late")
         run = [q + k * sh["t"] for q in run]; can = min(wall, run[seat] + LAG)
+    return can, run
+
+
+def _shot(state: dict, r: dict, seat: int, other: int, sh, v: list, now: int) -> dict:
+    """A shot (12 values): its kind, where it was hit from and when, checked against the shuttle's flight."""
+    if v[:2] != [r["score"][seat], r["score"][other]] or not 0 <= v[4] < 4: raise Illegal("That isn't the score")
+    kind = KINDS[v[4]]; x0, y0, tx, ty, t, h, z0 = (q / 1000 for q in v[5:])
+    if seat: x0, y0, tx, ty = 1 - x0, 1 - y0, 1 - tx, 1 - ty                      # seen from seat 0
+    want_t, want_h, deep = SHOT[kind]; want_h = min(want_h, z0) if kind == "smash" else want_h; want_y = NET_Y + (-deep if seat == 0 else deep) * 0.5
+    if abs(t - want_t) > NEAR or abs(h - want_h) > NEAR or abs(ty - want_y) > NEAR or not 0.018 <= tx <= 0.982: raise Illegal("No such shot")
+    if not (0.02 <= x0 <= 0.98 and (NET_Y + 0.05 <= y0 <= 0.99 if seat == 0 else 0.01 <= y0 <= NET_Y - 0.05)): raise Illegal("You can't stand there")
+    wall = (now - r["at"][seat]) / 1000; run = list(r["run"])
+    can, run = _reach(r, sh, kind, seat, x0, y0, z0, wall, run, now)
     px, py = r["pos"][seat]
     if hypot(x0 - px, y0 - py) > SPEED * 2 ** 0.5 * (can + 0.1) + 0.01: raise Illegal("Nobody runs that fast")
     pos = [list(p) for p in r["pos"]]; pos[seat] = [x0, y0]; at = list(r["at"]); at[seat] = now; run[seat] = 0.0; begun = list(r["begun"]); begun[seat] = True
     r.update(pos=pos, at=at, run=run, begun=begun, sh={"by": seat, "x0": x0, "y0": y0, "tx": tx, "ty": ty, "t": t, "h": h, "z0": z0, "at": now})
     return {**state, "ref": r}
+
+def check(state: dict, by: str, n: int, v: list, now: int) -> dict:
+    """The state after this event; Illegal when it can't have happened. state["result"] appears with the last point.
+    (Complexity backlog split, no change in behaviour: the same checks in the same order.)"""
+    r = dict(state["ref"]); seat = state["players"].index(by); other = 1 - seat; sh = r["sh"]
+    if n != r["n"] + 1: raise Illegal("Out of order")
+    if len(v) not in (4, 5, 12): raise Illegal("Not a badminton event")
+    r["n"], r["by"], r["v"] = n, by, v
+    if len(v) < 12: return _point(state, r, seat, other, sh, v, now)
+    return _shot(state, r, seat, other, sh, v, now)

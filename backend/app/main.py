@@ -388,21 +388,20 @@ def _lives_for(db: Session, u: M.User, hide: set, n: int) -> list[dict]:
     q = q.where(M.LiveEvent.author_id.not_in(select(M.User.id).where(M.User.suspended == True)))   # noqa: E712  a suspended person's live isn't listed (39)
     return [{"id": v.id, "by": v.author_id, "title": v.title, "at": v.at, "hue": v.hue} for v in db.scalars(q.order_by(M.LiveEvent.at).limit(n))]
 
-@app.get("/bootstrap")
-def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    # Every sub-list is bounded (PAGE_MAX); full histories are paged by their own endpoints (/feed, /me/likes, /conv …).
-    N = PAGE_MAX
-    loops = db.scalars(select(M.Loop).where(M.Loop.owner_id == u.id).order_by(M.Loop.opened_at.desc()).limit(N)).all()
-    # PERF-2: all of this user's edges in one query (was one query per kind), newest first, max 1000 per kind
+def _my_edges(db: Session, u: M.User) -> dict:
+    """PERF-2: all of this user's edges in one query, newest first, max 1000 per kind."""
     _ek = {}
     for kind, target in db.execute(select(M.Edge.kind, M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind.in_(("block", "follow", "save", "join", "restrict", "remind")))
                                    .order_by(M.Edge.at.desc())):
         lst = _ek.setdefault(kind, [])
         if len(lst) < 1000: lst.append(target)
-    E = lambda kind: list(_ek.get(kind, []))
-    from .leaving import away_sql
-    from .leaving import Blocked, blocked_sql
-    blocked = set(E("block")); hide = Blocked(db, u.id)     # blocked_ids() asked about the people in hand (scale: no platform-wide set)
+    return _ek
+
+
+def _feed_and_blinks(db: Session, u: M.User, N: int, hide) -> tuple:
+    """The newest Drops this person may see, and their Blink tray in its order, with what the tray shows beside each Blink.
+    The filters run in the same order as before (complexity backlog split, no change in behaviour)."""
+    from .leaving import blocked_sql
     from .routes_feed import can_see, my_circles
     circles = my_circles(db, u)
     from .routes_v6 import hidden_private, view_counts
@@ -426,10 +425,37 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     sparks = [s for s in sparks if s.author_id == u.id or _chosen(s, u.id)]
     vc = view_counts(db, [s.id for s in sparks if s.author_id == u.id])
     _looks = look_recipe.blinks(db, u, sparks); _limits = blink_limits.tray(db, u, sparks)
+    return posts, sparks, boosted, vc, _looks, _limits
+
+
+def _creators(db: Session, u: M.User, N: int) -> tuple:
+    from .leaving import away_sql, blocked_sql
     others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, blocked_sql(M.User.id, u.id), away_sql(M.User.id, u.id)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
     fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
     from .v2common import photo_friends
     _pf = photo_friends(db, others)  # friends-only Hush photos: one query for the whole list, none when not needed
+    return others, fol, _pf
+
+
+def _spark_json(db: Session, s, u: M.User, _sa: dict, vc: dict, boosted: dict, _looks: dict, _limits: dict, SB) -> dict:
+    from .routes_media import blink_url as _blink_url
+    return {"id": s.id, "by": "me" if s.author_id == u.id else s.author_id, "hue": s.hue, "text": s.text, "poll": s.poll, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": _blink_url(s), "place": _safe_place(s.place), "expiresAt": s.expires_at or s.at + 86_400_000, "chainId": s.chain_id, "chainOpen": bool(s.chain_open),
+                        "authors": {s.author_id: _sa[s.author_id]} if s.author_id != u.id and s.author_id in _sa else {},
+                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id], u, "blink", SB.by_seen(db, u)) if s.id in boosted else {}), **_looks.get(s.id, {}), **_limits.get(s.id, {})}
+
+@app.get("/bootstrap")
+def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    # Every sub-list is bounded (PAGE_MAX); full histories are paged by their own endpoints (/feed, /me/likes, /conv …).
+    N = PAGE_MAX
+    loops = db.scalars(select(M.Loop).where(M.Loop.owner_id == u.id).order_by(M.Loop.opened_at.desc()).limit(N)).all()
+    # PERF-2: all of this user's edges in one query (was one query per kind), newest first, max 1000 per kind
+    _ek = _my_edges(db, u)
+    E = lambda kind: list(_ek.get(kind, []))
+    from .leaving import Blocked
+    blocked = set(E("block")); hide = Blocked(db, u.id)     # blocked_ids() asked about the people in hand (scale: no platform-wide set)
+    posts, sparks, boosted, vc, _looks, _limits = _feed_and_blinks(db, u, N, hide)
+    from . import spark_boost as SB
+    others, fol, _pf = _creators(db, u, N)
     chats = db.scalars(select(M.Chat).where(M.has_member(M.Chat.members, u.id)).limit(N)).all()
     my_reacts = {r.post_id: r.key for r in db.scalars(select(M.PostReaction).where(M.PostReaction.user_id == u.id, M.PostReaction.post_id.in_([p.id for p in posts])))} if posts else {}
     pub = db.scalars(select(M.Publish).join(M.Loop).where(M.Loop.owner_id == u.id).order_by(M.Publish.at.desc()).limit(N)).all()
@@ -461,9 +487,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         "social": {
             "creators": __import__("app.trust", fromlist=["add_seals"]).add_seals(db, [creator_json(o, fol.get(o.id, 0), _pf) for o in others], "glow"),
             "posts": posts_json(db, posts, u),
-            "sparks": [{"id": s.id, "by": "me" if s.author_id == u.id else s.author_id, "hue": s.hue, "text": s.text, "poll": s.poll, "close": s.close, "at": s.at, "lens": s.lens, "mediaUrl": _blink_url(s), "place": _safe_place(s.place), "expiresAt": s.expires_at or s.at + 86_400_000, "chainId": s.chain_id, "chainOpen": bool(s.chain_open),
-                        "authors": {s.author_id: _sa[s.author_id]} if s.author_id != u.id and s.author_id in _sa else {},
-                        **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id], u, "blink", SB.by_seen(db, u)) if s.id in boosted else {}), **_looks.get(s.id, {}), **_limits.get(s.id, {})} for s in sparks],
+            "sparks": [_spark_json(db, s, u, _sa, vc, boosted, _looks, _limits, SB) for s in sparks],
             "chats": [chat_json(db, c, u, _cm.get(c.id, [])) for c in chats],
             "tribes": [{"id": t.id, "name": t.name, "kind": t.kind, "members": t.members, "hue": t.hue, "desc": t.desc} for t in db.scalars(select(M.Tribe).limit(N))],
             "lives": _lives_for(db, u, hide, N),

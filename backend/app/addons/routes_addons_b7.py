@@ -399,10 +399,11 @@ class TripPatch(BaseModel):
     dayId: str | None = Field(default=None, max_length=40); itemId: str | None = Field(default=None, max_length=40); dir: int = Field(default=0, ge=-1, le=1)
     time: str = Field(default="", pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$"); title: str = Field(default="", max_length=100); note: str = Field(default="", max_length=300)
     starts: str | None = Field(None, max_length=10); place: str | None = Field(None, max_length=24); cost: int | None = Field(None, ge=0, le=10_000_000); done: bool | None = None      # R154, off: dates, a place from the list, rupees, been there
-@router.patch("/addons/b7/trips/{tid}")
-def trip_update(tid: str, b: TripPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    t = _trip(db, u, tid); extra = {}
-    sent = b.model_fields_set
+
+
+def _trip_extra(db: Session, u: M.User, t, b: "TripPatch", sent: set) -> dict:
+    """Place, cost and done of a stop, read once for any operation that carries them (the switch is asked here, as before)."""
+    extra: dict = {}
     if b.op == "dates" or sent & {"place", "cost", "done"}:
         from .. import travel, trips
         travel._need(db, u, trips.KEY, "hush" if t.conv_id else "glow")
@@ -414,9 +415,11 @@ def trip_update(tid: str, b: TripPatch, u: M.User = Depends(current_user), db: S
         elif "place" in sent: extra["place"] = None      # taken off again
         if "cost" in sent: extra["cost"] = b.cost
         if b.done is not None: extra["done"] = b.done
-    days = [{**d, "items": [dict(i) for i in d.get("items") or []]} for d in (t.days or [])]
-    day = next((d for d in days if d["id"] == b.dayId), None)
-    loc = next(((d, k) for d in days for k, i in enumerate(d["items"]) if i["id"] == b.itemId), None)
+    return extra
+
+
+def _trip_or_day_op(db: Session, u: M.User, t, b: "TripPatch", days: list, day, extra: dict) -> list:
+    from .. import trips
     if b.op == "rename":
         if not b.title.strip(): raise HTTPException(400, "Give the trip a name")
         t.title = b.title.strip()[:80]
@@ -434,14 +437,30 @@ def trip_update(tid: str, b: TripPatch, u: M.User = Depends(current_user), db: S
         if not b.title.strip(): raise HTTPException(400, "Give the stop a title")
         if len(day["items"]) >= 40: raise HTTPException(400, "A day holds up to 40 stops")
         day["items"].append({"id": nid("ti"), "time": b.time, "title": b.title.strip(), "note": b.note.strip(), "by": u.id, **extra})
-    else:
-        if not loc: raise HTTPException(404, "Stop not found")
-        d, k = loc
-        if b.op == "deleteItem": d["items"].pop(k)
-        elif b.op == "editItem":      # only what was sent
-            if "title" in sent and not b.title.strip(): raise HTTPException(400, "Give the stop a title")
-            d["items"][k] = {**d["items"][k], **{f: getattr(b, f).strip() for f in ("time", "title", "note") if f in sent}, **extra}
-        elif 0 <= k + b.dir < len(d["items"]): d["items"][k], d["items"][k + b.dir] = d["items"][k + b.dir], d["items"][k]
+    return days
+
+
+def _stop_op(b: "TripPatch", loc, extra: dict, sent: set) -> None:
+    if not loc: raise HTTPException(404, "Stop not found")
+    d, k = loc
+    if b.op == "deleteItem": d["items"].pop(k)
+    elif b.op == "editItem":      # only what was sent
+        if "title" in sent and not b.title.strip(): raise HTTPException(400, "Give the stop a title")
+        d["items"][k] = {**d["items"][k], **{f: getattr(b, f).strip() for f in ("time", "title", "note") if f in sent}, **extra}
+    elif 0 <= k + b.dir < len(d["items"]): d["items"][k], d["items"][k + b.dir] = d["items"][k + b.dir], d["items"][k]
+
+
+@router.patch("/addons/b7/trips/{tid}")
+def trip_update(tid: str, b: TripPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """(complexity backlog split, no change in behaviour: the same steps in the same order)"""
+    t = _trip(db, u, tid)
+    sent = b.model_fields_set
+    extra = _trip_extra(db, u, t, b, sent)
+    days = [{**d, "items": [dict(i) for i in d.get("items") or []]} for d in (t.days or [])]
+    day = next((d for d in days if d["id"] == b.dayId), None)
+    loc = next(((d, k) for d in days for k, i in enumerate(d["items"]) if i["id"] == b.itemId), None)
+    if b.op in ("rename", "dates", "addDay", "removeDay", "addItem"): days = _trip_or_day_op(db, u, t, b, days, day, extra)
+    else: _stop_op(b, loc, extra, sent)
     t.days = days; db.commit()
     if t.conv_id: return trip_json(db, t, u.id)
     from ..trips import view
