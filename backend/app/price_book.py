@@ -798,7 +798,6 @@ def receipt(oid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     from . import money_pauses; money_pauses.check(db, "receipts")
     from . import gst
     t = db.scalar(select(gst.TaxSnapshot).where(gst.TaxSnapshot.ref == o.id))
-    s = gst.settings(db)
     return {"receiptNo": f"VL-{o.id}", "orderId": o.id, "paidAt": o.paid_at, "provider": o.provider, "testMode": o.test_mode, "currency": o.currency,
             "lines": _lines(db, o.id), "total": o.amount, "seller": (lambda x: {"name": x["legalName"], "gstin": x["gstin"] or None, "address": x["address"] or None})(gst.seller_for(db, t.ref) if t else gst.seller_now(db)),
             "tax": {"placeOfSupply": t.place_of_supply, "taxable": t.taxable, "cgst": t.cgst, "sgst": t.sgst, "igst": t.igst, "rateBps": t.rate_bps} if t else None,

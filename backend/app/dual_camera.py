@@ -27,7 +27,7 @@ def set_dual(pid: str, b: dict = Body(default={}), u: M.User = Depends(current_u
     cv = {k: v for k, v in (p.canvas or {}).items() if k != "dualLabels"}
     if labels is not None and lay in ("side", "stack"):
         if not feature(db, u, "nowThen"): raise HTTPException(403, "This feature is switched off")
-        import re as _re, unicodedata as _ud
+        import unicodedata as _ud
         clean = lambda x: " ".join("".join(" " if ch.isspace() else ch for ch in x if ch.isspace() or _ud.category(ch)[0] != "C").split()) if isinstance(x, str) else ""   # no control or zero-width characters, one line
         labels = [clean(x) for x in labels] if isinstance(labels, list) else []
         if len(labels) != 2 or not all(0 < len(x) <= 24 for x in labels): raise HTTPException(400, "Two labels of 1 to 24 letters")

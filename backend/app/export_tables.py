@@ -284,7 +284,6 @@ DROP = {t: cols.split() for t, cols in {
 
 # Two people in one row: for each side's column, what that side may have. A side that is missing gets nothing, not even that the row exists.
 TWO = {t: {side: cols.split() for side, cols in v.items()} for t, v in {
-    "loop_posts": {"owner_id": "id module side type kind title about area price photo options status expires_at at", "chosen_id": "id module type kind title status at"},      # the one chosen sees the post they agreed to, not the owner's other choices
     "loop_battles": {"a_user": "a_post a_loop status ends_at at", "b_user": "b_post b_loop status ends_at at"},
     "loop_posts": {"owner_id": "id module side type kind title about area price photo options status expires_at at",      # c2: also names who was chosen: two people now
                    "chosen_id": "id module side type kind title area status at"},      # the one chosen sees what they were chosen for, not the owner's other fields

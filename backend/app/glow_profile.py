@@ -13,7 +13,7 @@
   features.hideMetrics    L1676 hide views, shares or the comment count of one's Drops from everybody else (privacy.hideViews / hideShares /
                           hideCommentCount in /social-prefs; serial.metrics_hidden). Likes stay with F14 hideLikes."""
 from typing import Literal
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session

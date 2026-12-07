@@ -112,7 +112,6 @@ def delete_profile(u: M.User = Depends(current_user), db: Session = Depends(get_
 @router.get("/users/{handle}/pro-profile")
 def view_profile(handle: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .v2common import find_by_handle
-    from .routes_feed import blocked_ids
     t = find_by_handle(db, handle)
     nf = HTTPException(404, "No professional profile")
     from .leaving import hidden_from

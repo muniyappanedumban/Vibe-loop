@@ -150,7 +150,6 @@ def allow_cheers(uid: str, reason: str = Query(min_length=3, max_length=300), a:
 @router.get("/users/{uid}/first100")
 def first100(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
-    from .routes_feed import blocked_ids
     from .routes_v6 import hidden_private
     hide, hid = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id), hidden_private(db, u)
     t = db.get(M.User, uid)
@@ -175,7 +174,7 @@ def color_of(db, day: str):
 def colorday(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); day = _today(); since = M.now_ms() - 86_400_000
     posts = db.scalars(select(M.Post).where(M.Post.at >= since, M.Post.hidden == False, M.Post.audience == "public").order_by(M.Post.at.desc()).limit(300)).all()
-    from .routes_feed import blocked_ids, can_see
+    from .routes_feed import can_see
     from .routes_v6 import hidden_private
     hide, hid = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id).load(p.author_id for p in posts), hidden_private(db, u).load(p.author_id for p in posts)
     ids = [p.id for p in posts if p.author_id not in hide and can_see(db, p, u, hidden=hid) and "colorday" in [str(t).lower().lstrip("#") for t in (p.tags or [])]][:30]

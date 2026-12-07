@@ -108,7 +108,7 @@ def retry(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get
 # (journal._gst, ref "sale:<order>"), and the credit notes taken when a refund was COMPLETED (ref "refund:<refund>"). Nothing is
 # recomputed with today's rates, nothing is editable, and a test-mode order is never shown as a tax invoice.
 def _doc(db: Session, o: M.Order, full: bool, taxed: set | None = None) -> dict:
-    from .gst import TaxSnapshot, settings
+    from .gst import TaxSnapshot
     from . import models_recon as RR
     snap = db.scalar(select(TaxSnapshot).where(TaxSnapshot.ref == f"sale:{o.id}")) if taxed is None else None
     tax_inv = (bool(snap) if taxed is None else f"sale:{o.id}" in taxed) and not o.test_mode
@@ -121,7 +121,6 @@ def _doc(db: Session, o: M.Order, full: bool, taxed: set | None = None) -> dict:
     no = number_for(db, f"sale:{o.id}") if tax_inv else None
     if no: d["taxInvoice"], d["document"] = True, "Tax invoice"       # R82: only with a number from the owner's series
     if not full: return d
-    s = settings(db)
     if tax_inv:
         from .gst import seller_for
         d["tax"] = {"supplier": seller_for(db, snap.ref),      # R111: as when the sale was taxed

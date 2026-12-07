@@ -96,7 +96,6 @@ def new_days(db: Session) -> int:
 def holds(db: Session, author: M.User, by: M.User, text: str) -> bool:
     """Does this comment wait for the Drop's author? The one question for a new comment and for an edited one. Their own never waits: nobody could let it through."""
     if author.id == by.id: return False
-    g = (author.social or {}).get("privacy") or {}
     if guard_words_hit(author, text): return True      # the words the screen shows
     if db.get(M.Edge, (author.id, "restrict", by.id)) is not None or guarded(db, author, by): return True
     from . import ai_spam; return ai_spam.should_hold(db, author, text)      # R71: spam/scam (features.ai_spam OFF)

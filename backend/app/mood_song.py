@@ -12,7 +12,6 @@ from . import models as M
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
-from .security import current_user
 
 BASE["features"].setdefault("moodSong", False); META["moodSong"] = ("hush", "vibeloop2", "normal", ["sounds"])
 router = APIRouter(tags=["mood-song"])

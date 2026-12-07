@@ -16,7 +16,7 @@ from . import ranking as RK
 from .security import current_user, audit
 from .perms import perm
 from .serial import posts_json
-from .routes_feed import can_see, my_circles, blocked_ids, viewable_post
+from .routes_feed import can_see, my_circles, viewable_post
 
 router = APIRouter()
 from . import content_prefs as _CP  # noqa: E402  FSI-3 content preferences

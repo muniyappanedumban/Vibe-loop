@@ -592,7 +592,6 @@ def swap_rec(b: RecIn, u: M.User = Depends(current_user), db: Session = Depends(
 def run_pairing(db: Session, month: str) -> dict:
     uids = [uid for uid in db.scalars(select(B11SwapOptIn.user_id).where(B11SwapOptIn.month == month))
             if not gone_for(None, db.get(M.User, uid))]
-    from ..v2common import pending_deletion_ids
     gone = __import__("app.v2common", fromlist=["pending"]).pending(db)
     for i in range(0, len(uids), 5000): gone.load(uids[i:i + 5000])      # Postgres takes at most 65,535 ids in a list
     uids = [x for x in uids if x not in gone]   # a pending deletion or deactivation is not paired (one query)

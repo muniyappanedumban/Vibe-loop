@@ -127,7 +127,7 @@ def _scheduled(uid: str):
     """pending_deletion_ids()'s scheduled deletions, in SQL: a scheduled deletion request, a truthy deleteAt, no deletedAt; never uid.
     KEEP THE JOIN to users: it drops any request with a NULL user_id, and one NULL inside NOT IN would make the condition NULL and hide everybody.
     Uses ix_privacy_requests_kind_status. ("[]"/"{}" as deleteAt count as truthy here, not in Python: corrupt data only, accepted.)"""
-    from sqlalchemy import and_, or_
+    from sqlalchemy import or_
     d = M.User.settings["deleteAt"].as_string(); gone = M.User.settings["deletedAt"].as_string()
     return (select(M.PrivacyRequest.user_id).join(M.User, M.User.id == M.PrivacyRequest.user_id)
             .where(M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status == "scheduled", M.PrivacyRequest.user_id != uid,

@@ -86,7 +86,7 @@ def use(b: UseIn, req: Request, u: M.User = Depends(current_user), db: Session =
     from .routes_trust import is_teen
     if not k or v.get("until", 0) < M.now_ms() or not owner or owner.id == u.id or gone_for(None, owner) or blocked_between(db, u.id, owner.id) or not may(db, owner, "vibeLink") or is_teen(u):
         db.rollback(); raise HTTPException(404, GONE)
-    from .routes_chat import pair_key, set_state, conv_json
+    from .routes_chat import pair_key, conv_json
     pk = pair_key(u.id, owner.id); c = db.scalar(select(M.Conv).where(M.Conv.pair_key == pk))
     link = {"until": M.now_ms() + int(v["hours"]) * 3_600_000, "files": bool(v.get("files")), "by": owner.id}
     fresh = c is None
