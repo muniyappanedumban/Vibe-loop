@@ -647,6 +647,23 @@ def followers(db: Session, uid: str) -> int:
     return db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == uid)) or 0
 
 META_KEY = "cfg:meta"
+GEN_KEY = "cfg:gen"      # one shared counter (Redis INCR), raised after every committed config change: one clock for every host
+
+
+def meta_cached(db: Session, ttl: float) -> dict:
+    """The config inputs, cached for ttl. Closes the last race of invalidate(): a request in another process that read the OLD rows
+    just before a commit could put them back after the after-commit delete, and they would be served for up to ttl. Each cached meta
+    carries the generation read BEFORE its database read; only a meta of the current generation is served (bg vibeloop4; vibeloop1
+    8 Dec: one counter in Redis, not host clocks, so clock skew can't serve stale or refuse fresh)."""
+    from .cache import cache
+    if ttl <= 0: return _meta(db)
+    gen = cache.peek(GEN_KEY) or 0
+    m = cache.peek(META_KEY)
+    if isinstance(m, dict) and m.get("_gen") == gen: return m
+    m = _meta(db); m["_gen"] = gen
+    cache.put(META_KEY, m, ttl)
+    return json.loads(json.dumps(m))
+
 
 def _meta(db: Session) -> dict:
     return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": version(db),
@@ -661,10 +678,11 @@ def invalidate(db: Session | None = None):
     another request re-caches pre-commit data). Without Redis, other processes may serve the old config for ≤ CONFIG_CACHE_TTL_SEC."""
     from .cache import cache
     cache.delete(META_KEY)
+    if db is None: cache.incr(GEN_KEY)      # no transaction to wait for
     if db is not None and not db.info.get("cfg_dirty"):
         from sqlalchemy import event
         db.info["cfg_dirty"] = True
-        def _after(sess): sess.info.pop("cfg_dirty", None); cache.delete(META_KEY)
+        def _after(sess): sess.info.pop("cfg_dirty", None); cache.incr(GEN_KEY); cache.delete(META_KEY)
         event.listen(db, "after_commit", _after, once=True)
         event.listen(db, "after_rollback", lambda sess: sess.info.pop("cfg_dirty", None), once=True)
 
@@ -676,7 +694,7 @@ def english_only(ls: dict) -> bool:
 def english_only_now(db: Session) -> bool:
     from .cache import cache
     from .config import CONFIG_CACHE_TTL_SEC as ttl
-    return english_only(cache.get_or_set(META_KEY, 0 if db.info.get("cfg_dirty") else ttl, lambda: _meta(db))["layers"])
+    return english_only(meta_cached(db, 0 if db.info.get("cfg_dirty") else ttl)["layers"])
 
 
 def resolve(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,
@@ -686,7 +704,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     from .cache import cache
     from .config import CONFIG_CACHE_TTL_SEC as ttl
     if db.info.get("cfg_dirty"): ttl = 0  # this transaction changed config: never cache/serve uncommitted state
-    m = cache.get_or_set(META_KEY, ttl, lambda: _meta(db))
+    m = meta_cached(db, ttl)
     p = (user.profile or {}) if user else {}
     country = COUNTRY  # India-only: every viewer resolves as IN (no foreign country layers)
     lang = (lang or p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
