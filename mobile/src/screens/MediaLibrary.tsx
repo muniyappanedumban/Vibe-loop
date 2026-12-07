@@ -1,0 +1,60 @@
+// R179 Media Library (features.mediaLibrary, OFF; the route is opt-in in lib/sectionSwitches.ts): what you made, received in chats,
+// saved and downloaded, in one place, filtered by photos / videos / documents, with an in-app preview (pictures here, videos in the
+// one player). Server: GET /me/media-library (created, received), /me/library/saved (saved Drops); downloads are this phone's list.
+// Plain styling: restyled to the approved prototype.
+import React, { useEffect, useState } from 'react';
+import { FlatList, Image, Pressable, Text, View } from 'react-native';
+import { MoModal } from '../lib/motion';
+import { Header, Screen, Chip, Btn } from '../components/UI';
+import { Icon } from '../components/Icon';
+import { MediaPlayer } from '../components/MediaPlayer';
+import { call, useSession } from '../lib/api';
+import { t as $t, useConfig } from '../lib/config';
+import { clipSource } from '../lib/showUrl';
+import { useDownloads, queueOf } from '../lib/downloads';
+import { C, S, T } from '../theme/tokens';
+
+type Section = 'created' | 'received' | 'saved' | 'downloads';
+type Kind = 'all' | 'image' | 'video' | 'file';
+type Media = { id: string; url: string; kind: string; name?: string | null; from?: string };
+
+export function MediaLibrary() {
+  const [section, setSection] = useState<Section>('created'); const [kind, setKind] = useState<Kind>('all');
+  const [items, setItems] = useState<Media[]>([]); const [msg, setMsg] = useState(''); const [open, setOpen] = useState<Media | null>(null);
+  const playerOn = useConfig(c => (c.cfg.features as any).inAppPlayer === true);
+  const dl = useDownloads(s => queueOf(s).items.filter(i => i.state === 'done'));
+  useEffect(() => {
+    setMsg(''); setItems([]);
+    if (section === 'downloads') return;
+    const k = kind === 'all' ? '' : `&kind=${kind}`;
+    const req = section === 'saved' ? call<any>('GET', '/me/library/saved').then(r => (r.items ?? []).filter((p: any) => p.mediaUrl).map((p: any) => ({ id: p.id, url: p.mediaUrl, kind: p.mediaKind === 'video' ? 'video' : 'image' })))
+      : call<{ items: Media[] }>('GET', `/me/media-library?section=${section}${k}`).then(r => r.items);
+    let live = true; req.then(x => { if (live) setItems(x); }, (e: any) => { if (live) setMsg(e.message ?? ''); });
+    return () => { live = false; };
+  }, [section, kind]);
+  const shown = section === 'downloads' ? dl.map(d => ({ id: d.id, url: d.localUri ?? '', kind: d.kind === 'document' ? 'file' : d.kind, name: d.name })) : items;
+  const list = kind === 'all' ? shown : shown.filter(m => m.kind === kind);
+  const abs = (u: string) => (u.startsWith('/') ? useSession.getState().apiUrl + u : u);
+  const label: Record<Section, string> = { created: $t("app.screens.MediaLibrary.created", "Made by you"), received: $t("app.screens.MediaLibrary.received", "Received"), saved: $t("app.screens.MediaLibrary.saved", "Saved"), downloads: $t("app.screens.MediaLibrary.downloads", "Downloads") };
+  const kinds: Record<Kind, string> = { all: $t("app.screens.MediaLibrary.all", "All"), image: $t("app.screens.MediaLibrary.photos", "Photos"), video: $t("app.screens.MediaLibrary.videos", "Videos"), file: $t("app.screens.MediaLibrary.documents", "Documents") };
+  return <Screen><Header title={$t("app.screens.MediaLibrary.title", "Media library")} />
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{(Object.keys(label) as Section[]).map(s => <Chip key={s} label={label[s]} active={section === s} onPress={() => setSection(s)} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>{(Object.keys(kinds) as Kind[]).map(k => <Chip key={k} label={kinds[k]} active={kind === k} onPress={() => setKind(k)} />)}</View>
+    {msg ? <Text style={T.small}>{msg}</Text> : null}
+    <FlatList data={list} keyExtractor={m => m.id} numColumns={3} style={{ marginTop: S.md }} columnWrapperStyle={{ gap: S.xs }} contentContainerStyle={{ gap: S.xs, paddingBottom: S.xl }}
+      ListEmptyComponent={<Text style={T.small}>{$t("app.screens.MediaLibrary.empty", "Nothing here yet.")}</Text>}
+      renderItem={({ item: m }) => <Pressable onPress={() => setOpen(m)} style={{ flex: 1 / 3, aspectRatio: 1, backgroundColor: C.line, borderRadius: 8, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
+        accessibilityRole="button" accessibilityLabel={m.name ?? kinds[m.kind as Kind] ?? m.kind}>
+        {m.kind === 'image' ? <Image source={clipSource(abs(m.url)) as any} style={{ width: '100%', height: '100%' }} /> : m.kind === 'video' ? <Icon name="play" size={28} color={C.ink} /> : <View style={{ alignItems: 'center', gap: 4, padding: 4 }}><Icon name="book" size={22} color={C.ink} /><Text style={T.small} numberOfLines={2}>{m.name ?? ''}</Text></View>}
+      </Pressable>} />
+    <MoModal visible={!!open} animationType="slide" onRequestClose={() => setOpen(null)}>
+      <Screen><Header title={open?.name ?? label[section]} />
+        {open?.kind === 'video' && playerOn ? <MediaPlayer source={{ uri: abs(open.url) }} onClose={() => setOpen(null)} />
+          : open?.kind === 'image' ? <Image source={clipSource(abs(open.url)) as any} style={{ width: '100%', aspectRatio: 1 }} resizeMode="contain" />
+          : <Text style={T.small}>{$t("app.screens.MediaLibrary.no_preview", "No preview for this file here.")}</Text>}
+        {open?.from ? <Text style={T.small}>{$t("app.screens.MediaLibrary.from", "From")} @{open.from}</Text> : null}
+        <Btn kind="ghost" title={$t("app.screens.MediaLibrary.close", "Close")} onPress={() => setOpen(null)} />
+      </Screen>
+    </MoModal>
+  </Screen>;
+}
