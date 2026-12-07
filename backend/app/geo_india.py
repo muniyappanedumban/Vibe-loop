@@ -196,7 +196,8 @@ def chain(db: Session, country: str, state: str, district: str, pin: str) -> lis
     return out
 
 def where_of(db: Session, u: M.User) -> dict:
-    """R184: where a person is for a rollout: the profile state (else the PIN's state) and district. No GPS; what is unknown stays empty."""
+    """R184: where a person is for a rollout: the profile state (else the PIN's state) and district. No GPS; what is unknown stays empty.
+    lat/lng may only come from a PIN or district centroid, never the device; nothing writes them yet, so the radius rules match nobody."""
     p = u.profile or {}; st = (u.state or "").upper(); city = ""
     if hasattr(u, "_where_place"): return u._where_place
     pr = db.get(GeoPin, p["pin"]) if p.get("pin") else None

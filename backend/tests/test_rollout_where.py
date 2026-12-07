@@ -91,3 +91,15 @@ def test_the_person_s_city_is_the_district_id():
         assert (here["state"], here["city"], here["country"]) == ("KA", KA_BLR, "IN")
         there = G.where_of(db, SimpleNamespace(state="", profile={"pin": "560001"}))
         assert (there["state"], there["city"], there["pin"]) == ("KA", KA_BLR, "560001")
+
+
+def test_on_only_in_tamil_nadu_when_the_switch_is_on():
+    rolls = roll(states=["TN"])
+    assert on(rolls, {"state": "TN"})[0]["polls"] is True
+    assert on(rolls, {"state": "KA"})[0]["polls"] is False
+    assert on(rolls, None)[0]["polls"] is False
+
+
+def test_a_rollout_never_turns_on_a_switch_that_is_off():
+    f, _ = FR.apply({"polls": False}, {"polls": roll(states=["TN"])}, {}, "usr_1", {}, {}, None, {"place": {"state": "TN"}})
+    assert f["polls"] is False

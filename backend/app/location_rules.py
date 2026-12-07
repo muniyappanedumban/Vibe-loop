@@ -9,6 +9,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from . import makerchecker as MC
+from .kvutil import kv_lock
 from . import models as M
 from .db import get_db
 from .perms import perm
@@ -24,6 +25,12 @@ MAX_RADIUS = 50
 def load(db: Session) -> dict:
     r = db.get(M.KV, ROW); v = (r.value if r else None) or {}
     return {"emergencyOff": v.get("emergencyOff") is True, "rules": v.get("rules") if isinstance(v.get("rules"), dict) else {}}
+
+
+def _text(rule: dict) -> str:
+    parts = [f"{lvl} {c} {v}" for lvl in LEVELS for c, v in sorted((rule.get(lvl) or {}).items())]
+    parts += [f"radius {c['lat']:.3f},{c['lng']:.3f} {c['km']:g}km {c['value']}" for c in rule.get("radius") or []]
+    return "; ".join(parts) or "no rules"
 
 
 def any_rules(ld: dict) -> bool: return bool(ld["rules"])
@@ -97,17 +104,18 @@ def put_rules(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Ses
     reason = str(b.get("reason") or "").strip()
     if len(reason) < 5: raise HTTPException(400, "Give a reason of at least 5 characters")
     rule = validate(db, b)
-    if (g := MC.gate(db, a, "policy", "location.rules", {"key": key, "rule": rule, "reason": reason}, 0, f"location rules for {key}", always=True)): return g
-    apply_rules(db, key, rule, a)
+    if (g := MC.gate(db, a, "policy", "location.rules", {"key": key, "rule": rule, "reason": reason}, 0, f"location rules for {key}: {_text(rule)}", always=True)): return g
+    apply_rules(db, key, rule, a, reason)
     return {"key": key, "rule": rule}
 
 
-def apply_rules(db: Session, key: str, rule: dict, a: M.User) -> None:
-    ld = load(db); rules = dict(ld["rules"])
+def apply_rules(db: Session, key: str, rule: dict, a, reason: str = "") -> None:
+    row = kv_lock(db, ROW[0], ROW[1], {"emergencyOff": False, "rules": {}})
+    v = dict(row.value or {}); rules = dict(v.get("rules") or {})
     if any(rule.get(l) for l in LEVELS) or rule.get("radius"): rules[key] = rule
     else: rules.pop(key, None)
-    db.merge(M.KV(ns=ROW[0], key=ROW[1], value={"emergencyOff": ld["emergencyOff"], "rules": rules}))
-    audit(db, a.handle, "feature.where", f"{key} {sorted(k for k in rule if rule.get(k))}"[:300]); db.commit()
+    row.value = {"emergencyOff": v.get("emergencyOff") is True, "rules": rules}
+    audit(db, a.handle, "feature.where", f"{key}: {_text(rule)} ({reason})"[:300]); db.commit()
 
 
 @router.put("/admin/features/where-emergency")
@@ -116,14 +124,15 @@ def put_emergency(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session =
     reason = str(b.get("reason") or "").strip()
     if len(reason) < 5: raise HTTPException(400, "Give a reason of at least 5 characters")
     if (g := MC.gate(db, a, "policy", "location.emergency", {"off": off, "reason": reason}, 0, f"emergency switch-off: {'on' if off else 'lifted'}", always=True)): return g
-    set_emergency(db, {"off": off}, a)
+    set_emergency(db, {"off": off, "reason": reason}, a)
     return {"emergencyOff": off}
 
 
-def set_emergency(db: Session, p: dict, a: M.User) -> None:
-    ld = load(db)
-    db.merge(M.KV(ns=ROW[0], key=ROW[1], value={"emergencyOff": p.get("off") is True, "rules": ld["rules"]}))
-    audit(db, a.handle, "feature.emergency", f"off={p.get('off') is True}"); db.commit()
+def set_emergency(db: Session, p: dict, a) -> None:
+    row = kv_lock(db, ROW[0], ROW[1], {"emergencyOff": False, "rules": {}})
+    v = dict(row.value or {})
+    row.value = {"emergencyOff": p.get("off") is True, "rules": v.get("rules") or {}}
+    audit(db, a.handle, "feature.emergency", f"off={p.get('off') is True} ({p.get('reason', '')})"[:300]); db.commit()
 
 
 @router.get("/admin/features/where/{key}/effective")
@@ -134,5 +143,5 @@ def effective_view(key: str, state: str = "", district: str = "", pin: str = "",
     return effective(db, _key(key), place, uid or None)
 
 
-MC.register("location.rules")(lambda db, p, ap: apply_rules(db, p["key"], p["rule"], ap))
+MC.register("location.rules")(lambda db, p, ap: apply_rules(db, p["key"], p["rule"], ap, p.get("reason", "")))
 MC.register("location.emergency")(lambda db, p, ap: set_emergency(db, p, ap))
