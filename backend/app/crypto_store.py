@@ -18,15 +18,35 @@ def _as_key(raw: str) -> bytes:
         return base64.urlsafe_b64encode(hashlib.sha256(raw.encode()).digest())  # any passphrase → a valid 32-byte key
 
 
+def _dev_key(path: str | None = None, tries: int = 100) -> str:
+    """The dev key file's key, made once. Several workers (or test processes) may start at the same moment: a new key is written to a
+    file of its own and then LINKED to the name, which only one of them can do (FileExistsError for the others). So the file is never
+    half-written when it is read, and an existing key is never overwritten: whoever loses reads the winner's key."""
+    import secrets, time
+    path = path or KEY_FILE
+    for _ in range(tries):
+        try:
+            with open(path, "rb") as f: raw = f.read().decode().strip()
+            if raw: return raw
+            time.sleep(0.02); continue      # an older way of writing it is still in progress: wait for its words
+        except FileNotFoundError: pass
+        tmp = f"{path}.{os.getpid()}.{secrets.token_hex(4)}"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        try:
+            new = Fernet.generate_key().decode()
+            with os.fdopen(fd, "w") as f: f.write(new); f.flush(); os.fsync(f.fileno())
+            try: os.link(tmp, path); return new
+            except FileExistsError: continue      # another one was first: read its key
+        finally:
+            try: os.unlink(tmp)
+            except FileNotFoundError: pass
+    raise RuntimeError("The dev key file backend/.master_key could not be read or made")
+
+
 def _load_key() -> bytes:
     raw = os.environ.get("MASTER_KEY")
     if not raw:
-        if os.path.isfile(KEY_FILE):
-            with open(KEY_FILE, "rb") as f: raw = f.read().decode().strip()
-        else:
-            raw = Fernet.generate_key().decode()
-            fd = os.open(KEY_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            with os.fdopen(fd, "w") as f: f.write(raw)
+        raw = _dev_key()
         log.warning("MASTER_KEY is not set — using the dev key file backend/.master_key. Set MASTER_KEY in any shared or production environment.")
     return _as_key(raw)
 
