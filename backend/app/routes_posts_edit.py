@@ -148,7 +148,10 @@ def edit_post(pid: str, b: PostPatch, u: M.User = Depends(current_user), db: Ses
     if p.audience == "public":
         from .layers import without_places; from .routes_trust import is_teen
         if is_teen(u): p.canvas = without_places(p.canvas)
+    from . import post_versions as PV
+    was = PV.before(db, u, p, [m.url for m in b.media] if b.media is not None else None)      # R187: the media as it was, when this replaces it
     _media(db, u, b, p)
+    PV.after(db, u, p, was)
     _photos(db, u, b, p)
     editor = p.author_id != u.id      # R167-06: an editor changes photo edits only; the words stay the author's, so they are checked as the author's
     from . import safety_words; safety_words.post(db, db.get(M.User, p.author_id) if editor else u, p)

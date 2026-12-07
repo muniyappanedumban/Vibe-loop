@@ -3410,5 +3410,12 @@
   "purpose": "Checked meetings with staff",
   "category": "core",
   "place": "Safety and account"
+ },
+ "postVersions": {
+  "name": "Media versions after posting",
+  "purpose": "Replacing a posted Drop's photos or videos keeps the post, its likes and comments, and keeps the old media as a version",
+  "category": "future",
+  "place": "Create and edit",
+  "status": "development"
  }
 }
