@@ -7,6 +7,7 @@ import { api, useApi, API_URL } from '../api';
 import { AdRefund } from './AdRefund';
 import { AdsControls } from './AdsControls';   // owner decision 28 Nov: every ad place on/off, Glow and Hush
 import { ReachStop } from './ReachStop';
+import { Calm } from '../calmView';
 
 type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; at: number };
 type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget?: number; spent?: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; reviewNote: string;
@@ -96,7 +97,7 @@ export function AdsDesk() {
               <tbody>{crs.data.creatives.map(x => (
                 <tr key={x.id}>
                   <td style={{ maxWidth: 280 }}><b>{x.title}</b> <Pill tone="amber">{x.format}</Pill><div className="small">{x.body}</div><div className="small muted">{x.cta} → {x.url}</div></td>
-                  <td>{x.media.slice(0, 3).map(m => m.kind === 'image' ? <img key={m.url} src={m.url.startsWith('/') ? API_URL + m.url : m.url} alt="" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8, marginRight: 4 }} /> : <span key={m.url} className="pill">video</span>)}</td>
+                  <td>{x.media.slice(0, 3).map(m => m.kind === 'image' ? <Calm key={m.url} label="ad picture"><img src={m.url.startsWith('/') ? API_URL + m.url : m.url} alt="" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8, marginRight: 4 }} /></Calm> : <span key={m.url} className="pill">video</span>)}</td>
                   <td className="small">{x.advertiser}<br />{x.campaign}<br /><TargetChips t={x.targeting} /></td>
                   <td><div className="row" style={{ gap: 6, alignItems: 'center' }}>{noteBox(x.id)}
                     <button className="btn sm prism" disabled={busy === x.id} onClick={() => run(x.id, () => api(`/admin/ads/creatives/${x.id}/review`, { method: 'POST', body: { action: 'approve', note: note[x.id] ?? '' } }), 'Creative approved', crs.reload)}>Approve</button>
