@@ -1,6 +1,6 @@
 """R170 part (a): house and external campaigns on the ONE ad engine (features.adPools, OFF). Design: .coord/R170_ENGINE_DESIGN_vibeloop3bg.md.
 
-A campaign is "external" (every business campaign, as before) or "house": an owned product (VibeLoop, Dendo, NXA Ride, …: tab vibeloop4's
+A campaign is "external" (every business campaign, as before) or "house": an owned product (VibeLoop, NXA Ride, …: tab vibeloop4's
 ProductRegistry, app_family.product) advertised by the platform itself. vibeloop1, 5 Dec: one platform Advertiser account per owned product, so
 reports split by product and the engine stays unchanged.
   POST /admin/adpools/house-account {productId, ownerHandle, reason}   Super Admin's config perm: the product's own advertiser account, owned by an
