@@ -24,7 +24,7 @@ from .ratelimit import enforce, enforce_daily, client_ip
 from .stepup import require_step_up
 
 router = APIRouter()
-RESEND_SEC, MIN_RESEND_SEC = 30, 15      # A1 (HARDCODED_AUDIT_7DEC): the admin's limits.otpResendSec when set (> 0), never below 15 s; unset: 30 s as before
+RESEND_SEC, MIN_RESEND_SEC, MAX_RESEND_SEC = 30, 15, 600      # A1 (HARDCODED_AUDIT_7DEC): the admin's limits.otpResendSec when set (> 0), never below 15 s; unset: 30 s as before
 
 
 def resend_sec(db: Session) -> int:
@@ -32,7 +32,7 @@ def resend_sec(db: Session) -> int:
     from .user_app import setting
     try: v = int(setting(db, "limits.otpResendSec") or 0)
     except (TypeError, ValueError): v = 0
-    return max(MIN_RESEND_SEC, v) if v > 0 else RESEND_SEC
+    return min(MAX_RESEND_SEC, max(MIN_RESEND_SEC, v)) if v > 0 else RESEND_SEC      # a typo (86400) can't lock everyone out of codes for a day
 PHONE_E164 = re.compile(r"^\+[1-9]\d{7,14}$")
 IN_MOBILE = re.compile(r"^[6-9]\d{9}$")
 
