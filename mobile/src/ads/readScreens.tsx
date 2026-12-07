@@ -8,7 +8,8 @@ import { ApiError } from '../lib/api';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
 import { rupees, statusLabel } from './model';
 import { shownPages } from './gates';
-import { Billing, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
+import { Billing, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, loadOrg, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
+import { ACTION_WORDS, CampaignAction, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
 import { countOrDash, ctrText, dayText, dayTotals, leadLine, paragraphs, rateText, taxRows } from './readModel';
 
 function useLoad<X>(fn: () => Promise<X>, deps: unknown[] = []) {
@@ -24,19 +25,50 @@ const Row = ({ label, value }: { label: string; value: string }) => (
   <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: S.xs }}><Text style={T.small}>{label}</Text><Text style={T.body}>{value}</Text></View>
 );
 
+
+/** The act rows bg vibeloop4 took: what this campaign may do now, each confirmed first; nothing is sent until the person confirms,
+ *  and the server's own refusal is shown as it said it. */
+function CampaignActions({ campaign, can, onChanged }: { campaign: Campaign; can?: string[]; onChanged: (c: Campaign) => void }) {
+  const [ask, setAsk] = useState<CampaignAction | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const acts = campaignActions(campaign.status, can);
+  if (!acts.length) return null;
+  const go = async (a: CampaignAction) => {
+    setBusy(true); setErr(null);
+    try {
+      const c = a === 'archive' ? await archiveCampaign(campaign.id) : a === 'unarchive' ? await unarchiveCampaign(campaign.id) : await campaignAction(campaign.id, a);
+      setAsk(null); onChanged({ ...campaign, ...c });
+    } catch (e: unknown) { setErr(e instanceof ApiError ? e.message : 'That didn’t go through. Check your connection and try again.'); }
+    finally { setBusy(false); }
+  };
+  return <Card>
+    {ask ? <>
+      <Text style={T.body}>{ACTION_WORDS[ask].confirm}</Text>
+      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+        <Btn small title={ACTION_WORDS[ask].button} disabled={busy} onPress={() => go(ask)} />
+        <Btn small kind="ghost" title="Keep it as it is" disabled={busy} onPress={() => { setAsk(null); setErr(null); }} />
+      </View>
+    </> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+      {acts.map(a => <Btn key={a} small kind={a === 'cancel' ? 'danger' : 'ghost'} title={ACTION_WORDS[a].button} onPress={() => { setErr(null); setAsk(a); }} />)}
+    </View>}
+    {err ? <Text style={[T.small, { marginTop: S.xs }]} accessibilityLiveRegion="polite">{err}</Text> : null}
+  </Card>;
+}
+
 /** Campaign detail (row 3): what was set, what the goal achieved, and the numbers by day. */
 export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBack: () => void }) {
   // There is no GET for one campaign (only PUT and DELETE on /business/campaigns/{cid}): what was set comes from the list row,
   // and from the report when the role may read reports (it carries the whole campaign).
   const cid = campaign.id;
+  const [now, setNow] = useState<Campaign>(campaign); const acct = useLoad<Advertiser>(loadAccount);
   const r = useLoad<GoalResults>(() => loadResults(cid), [cid]);
   const rep = useLoad<Report>(() => loadReport(cid), [cid]);
   const tot = rep.data ? dayTotals(rep.data.byDay ?? []) : null;
-  const c = { data: (rep.data ?? campaign) as CampaignFull, err: null as string | null };
+  const c = { data: ({ ...(rep.data ?? campaign), status: now.status }) as CampaignFull, err: null as string | null };
   return <Screen>
     <Header title={c.data?.name ?? 'Campaign'} sub={c.data ? statusLabel(c.data.status) : undefined} back={false} />
     <Btn small kind="ghost" title="Back" onPress={onBack} />
     {c.err ? <Note text={c.err} /> : null}
+    <CampaignActions campaign={now} can={acct.data?.can} onChanged={setNow} />
     {c.data ? <Card>
       <Row label="Goal" value={statusLabel(c.data.objective)} />
       <Row label="Budget" value={rupees(c.data.budget)} />
@@ -65,6 +97,15 @@ export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBac
 
 function LeadsView({ onBack }: { onBack: () => void }) {
   const q = useLoad<{ leads: Lead[]; retentionDays: number }>(loadLeads);
+  const org = useLoad<{ myRole?: string } | 'none'>(loadOrg); const owner = org.data ? canSetStage(org.data) : false;
+  const [ask, setAsk] = useState<{ id: string; stage: string } | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<{ id: string; text: string } | null>(null);
+  const [stages, setStages] = useState<Record<string, string>>({});
+  const save = async (lid: string, stage: string) => {
+    setBusy(true); setErr(null);
+    try { const r = await setLeadStage(lid, stage); setStages(x => ({ ...x, [lid]: r.stage })); setAsk(null); }
+    catch (e: unknown) { setErr({ id: lid, text: e instanceof ApiError ? (e.message?.trim() || stageError(e.status)) : 'The stage could not be saved. Try again.' }); }      // the server's own words first (bg vibeloop8)
+    finally { setBusy(false); }
+  };
   return <Screen>
     <Header title="Leads" sub={q.data ? `Kept for ${q.data.retentionDays} days` : undefined} back={false} />
     <Btn small kind="ghost" title="Back" onPress={onBack} />
@@ -72,7 +113,17 @@ function LeadsView({ onBack }: { onBack: () => void }) {
     {q.data && !q.data.leads.length ? <Note text="No leads yet." /> : null}
     {q.data?.leads.map(l => <Card key={l.id}>
       <Text style={T.body}>{leadLine(l.fields)}</Text>
-      <Text style={T.small}>{dayText(l.at)} · {statusLabel(l.stage ?? 'new')}</Text>
+      <Text style={T.small}>{dayText(l.at)} · {STAGE_LABEL[stageOf({ stage: stages[l.id] ?? l.stage })]}</Text>
+      {owner && l.stage !== undefined ? (ask?.id === l.id ? <View style={{ marginTop: S.xs }}>
+        <Text style={T.small}>Mark this lead as {STAGE_LABEL[stageOf({ stage: ask.stage })]}?</Text>
+        <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.xs }}>
+          <Btn small title="Yes, change it" disabled={busy} onPress={() => save(l.id, ask.stage)} />
+          <Btn small kind="ghost" title="No" disabled={busy} onPress={() => setAsk(null)} />
+        </View>
+      </View> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.xs }}>
+        {STAGES.filter(st => st !== stageOf({ stage: stages[l.id] ?? l.stage })).map(st => <Btn key={st} small kind="ghost" title={STAGE_LABEL[st]} onPress={() => setAsk({ id: l.id, stage: st })} />)}
+      </View>) : null}
+      {err?.id === l.id ? <Text style={T.small} accessibilityLiveRegion="polite">{err.text}</Text> : null}
     </Card>)}
   </Screen>;
 }
