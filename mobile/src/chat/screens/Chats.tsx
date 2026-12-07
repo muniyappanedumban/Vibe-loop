@@ -23,6 +23,7 @@ import { HushSponsoredRow } from '../../components/Sponsored';
 import { scamTip } from '../scamTips';
 import { GroupWelcome } from './GroupInfo';
 import { useChatLists } from '../chatLists';
+import ChatListV2 from './ChatListV2';
 import { useRecentReactions, quickReactions } from '../recentReactions';
 import { DUR } from '../../theme/motionTokens';
 import { useComposerDraft, hasComposerDraft } from '../composerDraft';
@@ -136,7 +137,14 @@ export function SignInNeeded({ navigation }: any) {
 
 const FOLDERS = [['all', 'All'], ['unread', 'Unread'], ['pinnedf', 'Pinned'], ['mutedf', 'Muted'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ['groups', 'Groups'], ['requests', 'Requests']] as const;
 const noteRing = () => faceR(48) + (faceR(48) > 4 ? 4.5 : 0);   // the note picture's own corner plus the ring around it, so it fits in every design
-export function ChatList({ navigation }: any) {
+export function ChatList(props: any) {
+  // Owner order (7 Dec): the modern list behind features.appLayoutV2 (OFF keeps the classic list exactly as before).
+  const v2 = useConfig(c => (c.cfg.features as any)?.appLayoutV2 === true); const [classic, setClassic] = useState(false);
+  if (v2 && !classic && online()) return <ChatListV2 navigation={props.navigation} onClassic={() => setClassic(true)} />;
+  return <ChatListClassic {...props} />;
+}
+
+export function ChatListClassic({ navigation }: any) {
   const [drawn, setDrawn] = useState(30);   // a long list is drawn as you scroll
   const sideRoom = useSideRoom();
   const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const [sortBy, setSortBy] = useState<'recent' | 'unread' | 'name'>('recent'); const myLists = useChatLists(x => x.lists); const [addingList, setAddingList] = useState<string | null>(null); useEffect(() => { useChatLists.getState().load(); }, []); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false);

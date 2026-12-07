@@ -7181,5 +7181,11 @@
  "app.screens.MediaLibrary.empty": "Nothing here yet.",
  "app.screens.MediaLibrary.no_preview": "No preview for this file here.",
  "app.screens.MediaLibrary.from": "From",
- "app.screens.MediaLibrary.close": "Close"
+ "app.screens.MediaLibrary.close": "Close",
+ "app.chat.screens.ChatListV2.title": "Chats",
+ "app.chat.screens.ChatListV2.sub": "Private, end-to-end where your chat allows",
+ "app.chat.screens.ChatListV2.search": "Search chats",
+ "app.chat.screens.ChatListV2.empty": "No chats yet. Start one from New chat.",
+ "app.chat.screens.ChatListV2.no_messages": "No messages yet",
+ "app.chat.screens.ChatListV2.classic": "Classic view (folders, requests, archive)"
 }
