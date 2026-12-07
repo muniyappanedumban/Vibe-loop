@@ -419,7 +419,6 @@ def _feed_and_blinks(db: Session, u: M.User, N: int, hide) -> tuple:
     from .stories_recs import tray_filter
     sparks = tray_filter(db, u, sparks, hid)  # FSI-7: order: own, unseen from people you follow, seen, others (its close/private filter is the same rule again)
     from . import blink_order; sparks = blink_order.tray(db, u, sparks, _v)      # people you know first (OFF: as it was)
-    from .routes_media import blink_url as _blink_url
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
     from .blink_rule import chosen as _chosen  # EM-13-072: the people the author chose (custom / hidden from); boosted Blinks are for everyone anyway

@@ -90,6 +90,6 @@ def _share(db: Session, u: M.User, p: M.Post) -> bool:
     if len(sent) >= DAILY: return False
     from .routes_chat import add_message
     from .serial import post_label
-    m = add_message(db, c, u, "post", "", ref={"type": "post", "id": p.id, "title": post_label(p), "hue": p.hue, "hype": True})
+    add_message(db, c, u, "post", "", ref={"type": "post", "id": p.id, "title": post_label(p), "hue": p.hue, "hype": True})
     r.value = {**v, "sent": [*sent, now]}
     db.flush(); return True      # no live push from here: the Drop isn't committed yet; members see the card on their next load of the chat
