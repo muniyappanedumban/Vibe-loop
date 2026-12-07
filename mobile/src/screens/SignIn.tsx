@@ -9,6 +9,7 @@ import { signupRefusal } from '../lib/ageRefusal';
 import { Fx, useMotion } from '../lib/motion';
 import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useRef, useState } from 'react';
+import NewSignIn from './NewSignIn';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, StyleSheet, Pressable, TextInput, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -35,7 +36,7 @@ export const handleProblem = (h: string) => {
   return null;
 };
 
-export default function SignIn({ navigation, route }: any) {
+export function SignInLegacy({ navigation, route }: any) {
   const moBoxes = useMotion('both.sign_in_otp_boxes'); const moOk = useMotion('both.otp_success'); const [unlocked, setUnlocked] = useState(false);
   const sess = useSession(); const adding = !!route?.params?.add;
   const [mfaPin, setMfaPin] = useState(false);   // R163: the second step is the two-step PIN, not an authenticator
@@ -282,3 +283,11 @@ const s = StyleSheet.create({
   boxT: { fontSize: 24, fontWeight: '700', color: C.ink },
   hidden: { position: 'absolute', opacity: 0.01, height: 1, width: 1 },
 });
+
+// Owner order (7 Dec): the redesigned sign-in is behind features.newAuthUI (OFF by default). Everything else (sign-up, codes for
+// two accounts, MFA, passkeys, device sign-in) stays in the existing screen until the owner says yes to more.
+export default function SignIn(props: any) {
+  const on = useConfig(c => (c.cfg.features as any)?.newAuthUI === true);
+  // adding a second account (route.params.add) stays on the legacy screen: the new screen signs in as a plain sign-in and would replace the session
+  return on && !props.route?.params?.add ? <NewSignIn navigation={props.navigation} /> : <SignInLegacy {...props} />;
+}
