@@ -444,7 +444,7 @@ function clearInvalid(e: FormEvent<HTMLFormElement>) {
 }
 
 export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign; adv: Advertiser; copyOf?: Campaign }) {
-  const [d, setD] = useState<Draft>(() => { const x = toDraft(existing ?? copyOf); return copyOf ? { ...x, name: `${copyOf.name} (copy)`.slice(0, 120) } : existing ? x : { ...x, brandId: savedBrand() }; });      // L347: a new campaign starts with the brand being worked on (checked below against the active brands)
+  const [d, setD] = useState<Draft>(() => { const x = toDraft(existing ?? copyOf); return copyOf ? { ...x, name: `${copyOf.name} (copy)`.slice(0, 120) } : x; });
   // R113: editing — a dot while the draft differs from the campaign as loaded, and the browser asks before leaving the page
   const [loaded] = useState(() => JSON.stringify(d));
   const dirty = !!existing && JSON.stringify(d) !== loaded;
@@ -466,7 +466,11 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   const aud = useLoad(() => api<{ id: string; name: string; targeting: Record<string, unknown> }[]>('/business/audiences').catch(() => []), []);
   const audOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => pageOn(c?.features, 'adworks.audiences')).catch(() => true), []).data !== false;      // bg vibeloop8: no Save audience while that page is off
   const brands = useLoad(() => api<Brand[]>('/business/brands').then(r => r.filter(b => b.status !== 'archived')).catch(() => [] as Brand[]), []);  // Vibe Reach A01 (#490)
-  useEffect(() => { if (!existing && brands.data && d.brandId && !brands.data.some(b => b.id === d.brandId && b.status === 'active')) setD(x => ({ ...x, brandId: '' })); }, [brands.data]);      // L347: a saved brand that is no longer active is not kept
+  const bsOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => brandSwitchOn(c?.features)).catch(() => false), []);
+  useEffect(() => {      // L347 (tab vibeloop4): a new campaign starts with the brand being worked on, only while adworks.brandSwitch is on and that brand is still active
+    if (existing || copyOf || !bsOn.data || !brands.data || d.brandId) return;
+    const b = savedBrand(); if (b && brands.data.some(x => x.id === b && x.status === 'active')) setD(x => ({ ...x, brandId: b }));
+  }, [bsOn.data, brands.data]);
   const [est, setEst] = useState<{ estimate: number | null; atLeast: string | null; note: string; audience?: Audience } | null>(null);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v });
   const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
