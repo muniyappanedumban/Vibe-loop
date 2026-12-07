@@ -874,6 +874,13 @@
   "category": "core",
   "place": "Ads"
  },
+ "adworks.brandSwitch": {
+  "name": "Brand switch",
+  "purpose": "Work on one of a business's brands at a time",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
  "adworks.abTests": {
   "name": "Compare two ads",
   "purpose": "Shows which of two works better",

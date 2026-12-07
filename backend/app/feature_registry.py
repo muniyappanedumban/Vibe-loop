@@ -207,6 +207,7 @@ META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adwor
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.compose", "adworks.audiences", "adworks.installs", "adworks.creativeLibrary", "adworks.team", "adworks.leadsInbox", "adworks.placeRadius")})   # released pages, ON
 META["adworks.hushLanding"] = ("hush", "vibeloop3", "normal", [])      # the Hush business landing sits outside the Ads Manager
 META["leadForms"] = ("glow", "vibeloop3", "normal", [])      # HGV2-13; no dependsOn, so nothing that is on today changes
+META["adworks.brandSwitch"] = ("glow", "vibeloop3", "normal", ["adsManager"])      # L347, OFF
 META.update({k: ("glow", "vibeloop3", "normal", ["adsManager", "adNumbersFloor"]) for k in ("adworks.audienceReport", "adworks.abTests")})      # exact reach can give away a small group (vibeloop8)
 META["adworks.testEvents"] = ("glow", "vibeloop3", "normal", ["adsManager", "adworks.measure"])     # owner's screen 13
 META.update({"jobs": ("core", "vibeloop8", "normal", []), "credits": ("core", "vibeloop8", "normal", [])})
