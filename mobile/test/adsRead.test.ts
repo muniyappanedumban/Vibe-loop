@@ -105,3 +105,10 @@ test('budget check before sending: range, spent, unchanged, raise owner only, re
   assert.equal(checkBudget('abc', 'words', c, true).ok, false);
   assert.equal(checkBudget('4000', 'why', c, true).ok, false);                    // reason too short
 });
+
+import { readFileSync } from 'node:fs';
+test('R180: the mounted map holds back the screens that overlap Business*, and every page is gated', () => {
+  const src = readFileSync(new URL('../src/ads/adsScreens.tsx', import.meta.url), 'utf8');
+  for (const held of ['CampaignDetail', 'LeadsView', 'BillingView', 'InvoicesView', 'InvoiceView']) assert.ok(!new RegExp(`\\b${held}\\b`).test(src), held);
+  assert.equal((src.match(/wrap\('/g) || []).length, 6);
+});

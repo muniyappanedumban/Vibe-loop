@@ -203,7 +203,7 @@ function InvoicesView({ onBack }: { onBack: () => void }) {
   </Screen>;
 }
 
-function ReportsView({ onBack }: { onBack: () => void }) {
+export function ReportsView({ onBack }: { onBack: () => void }) {
   const q = useLoad<Campaign[]>(loadCampaigns); const [open, setOpen] = useState<string | null>(null);
   const pick = open ? q.data?.find(c => c.id === open) : null;
   if (pick) return <CampaignDetail campaign={pick} onBack={() => setOpen(null)} />;
@@ -220,7 +220,7 @@ function ReportsView({ onBack }: { onBack: () => void }) {
 
 
 /** Row 10: the advertiser's own creatives, newest first, 50 at a time. */
-function CreativesView({ onBack }: { onBack: () => void }) {
+export function CreativesView({ onBack }: { onBack: () => void }) {
   const [rows, setRows] = useState<CreativeRow[]>([]); const [next, setNext] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null); const [done, setDone] = useState(false);
   const more = useCallback((before: string | null) => { setErr(null); loadCreatives(before).then(r => { setRows(x => before ? [...x, ...r.items] : r.items); setNext(r.next); setDone(true); })
     .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : 'Could not load. Check your connection.')); }, []);
@@ -255,7 +255,7 @@ function BillingView({ onBack }: { onBack: () => void }) {
 }
 
 /** Row 27: the ads shown on VibeLoop in the last 90 days, with ranges, not exact figures (the server's own note). */
-function AdLibraryView({ onBack }: { onBack: () => void }) {
+export function AdLibraryView({ onBack }: { onBack: () => void }) {
   const [find, setFind] = useState(''); const [got, setGot] = useState<{ ads: LibraryAd[]; next: string | null; note?: string } | null>(null); const [err, setErr] = useState<string | null>(null);
   const go = useCallback((before: string | null) => { setErr(null); loadAdLibrary(find.trim(), before).then(r => setGot(x => before && x ? { ...r, ads: [...x.ads, ...r.ads] } : r))
     .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : 'Could not load. Check your connection.')); }, [find]);
@@ -277,7 +277,7 @@ function AdLibraryView({ onBack }: { onBack: () => void }) {
 }
 
 /** Row 33: what the campaign's numbers suggest, per campaign (empty while the admin's AI switch is off). */
-function AiView({ onBack }: { onBack: () => void }) {
+export function AiView({ onBack }: { onBack: () => void }) {
   const list = useLoad<Campaign[]>(loadCampaigns); const [open, setOpen] = useState<string | null>(null);
   const tips = useLoad<{ enabled: boolean; items: Suggestion[] } | null>(() => (open ? loadSuggestions(open) : Promise.resolve(null)), [open]);
   if (open) return <Screen>
@@ -296,7 +296,7 @@ function AiView({ onBack }: { onBack: () => void }) {
 }
 
 /** Row 32: the Ads Manager guides, text only (never HTML). */
-function LearnView({ onBack }: { onBack: () => void }) {
+export function LearnView({ onBack }: { onBack: () => void }) {
   const a = useLoad<{ items: Guide[] }>(() => loadGuides('ads-learn')); const b = useLoad<{ items: Guide[] }>(() => loadGuides('ads-guide'));
   const [open, setOpen] = useState<string | null>(null);
   const one = useLoad<Guide | null>(() => (open ? loadGuide(open) : Promise.resolve(null)), [open]);
@@ -318,7 +318,7 @@ function LearnView({ onBack }: { onBack: () => void }) {
 
 
 /** Row 35: the business's notices, newest first; opening one marks it read (for everybody in the business, as the server keeps it). */
-function NoticesView({ onBack }: { onBack: () => void }) {
+export function NoticesView({ onBack }: { onBack: () => void }) {
   const [rows, setRows] = useState<BizNotice[]>([]); const [next, setNext] = useState<NoticeCursor | null>(null); const [err, setErr] = useState<string | null>(null); const [done, setDone] = useState(false);
   const more = useCallback((cur: NoticeCursor | null) => { setErr(null); loadNotices(cur).then(r => { setRows(x => cur ? [...x, ...r.items.filter(n => !x.some(y => y.id === n.id))] : r.items);
     setNext(r.nextBefore != null ? { before: r.nextBefore, beforeId: r.nextBeforeId ?? null } : null); setDone(true); })
@@ -339,11 +339,13 @@ function NoticesView({ onBack }: { onBack: () => void }) {
 }
 
 /** The More tab: the read pages this person may open, as the website's menu shows them. */
-export function MoreScreen() {
+/** The More list. Inside its own tab (the old variant) it opens pages in place; inside the main app (R180) `open` is given and each
+ *  page is its own stack screen, and `only` limits the list to the pages that are mounted there. */
+export function MoreScreen({ open, only }: { open?: (page: string) => void; only?: readonly string[] } = {}) {
   const f = useLoad<Record<string, unknown>>(loadFeatures); const a = useLoad<Advertiser>(loadAccount);
   const [page, setPage] = useState<string | null>(null);
   const back = () => setPage(null);
-  const pages = f.data && a.data ? shownPages(f.data, a.data.can) : [];
+  const pages = f.data && a.data ? shownPages(f.data, a.data.can).filter(p => !only || only.includes(p.page)) : [];
   const may = (p: string) => page === p && pages.some(x => x.page === p);      // the gate holds for the open page too, not only for the list (tab vibeloop6)
   if (may('leads')) return <LeadsView onBack={back} />;
   if (may('analytics')) return <ReportsView onBack={back} />;
@@ -358,7 +360,7 @@ export function MoreScreen() {
     <Header title="More" back={false} />
     {f.err || a.err ? <Note text={(f.err || a.err)!} /> : null}
     {f.data && a.data && !pages.length ? <Note text="Nothing more here for your role." /> : null}
-    {pages.map(p => <Pressable key={p.page} onPress={() => setPage(p.page)} accessibilityRole="button" accessibilityLabel={p.title}>
+    {pages.map(p => <Pressable key={p.page} onPress={() => (open ? open(p.page) : setPage(p.page))} accessibilityRole="button" accessibilityLabel={p.title}>
       <Card><Text style={T.h3}>{p.title}</Text></Card>
     </Pressable>)}
   </Screen>;
