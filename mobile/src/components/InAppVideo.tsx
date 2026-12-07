@@ -8,7 +8,6 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 import { C, R, S, T } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { clipSource } from '../lib/showUrl';
-import { MoModal } from '../lib/motion';
 
 const SPEEDS = [0.5, 1, 1.5, 2];
 
