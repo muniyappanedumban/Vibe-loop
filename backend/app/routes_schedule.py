@@ -225,3 +225,7 @@ def get_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(
     from .routes_feed import viewable_post
     publish_due(db)
     return post_json(db, viewable_post(db, pid[:40], u), u)
+
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_BASE["features"].setdefault("creatorCalendar", False); _META["creatorCalendar"] = ("glow", "vibeloop4", "normal", [])   # L988: a month view of my scheduled Drops (app only), OFF
