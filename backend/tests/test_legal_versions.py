@@ -29,3 +29,23 @@ def test_accept_refused_before_anything_is_published(client, riya):
 
 def test_unknown_policy_is_404(client, admin):
     assert client.get("/legal/policies/not-a-policy/status", headers=admin).status_code == 404
+
+
+def test_second_staff_approves_then_user_accepts_the_published_version(client, admin, riya, monkeypatch):
+    from tests.conftest import login
+    from app import models as UM
+    from app.db import SessionLocal
+    assert client.post("/admin/legal/drafts", headers=admin).status_code in (200, 201)
+    with SessionLocal() as db:
+        x = db.get(UM.User, "u6"); x.role = "super_admin"; db.commit(); email = x.email
+    second = login(client, email)
+    v = client.get("/admin/pages/privacy", headers=admin).json()["version"]
+    assert client.post("/admin/legal/policies/privacy/publish-request", headers=admin, json={"version": v}).status_code == 200
+    r = client.post("/admin/legal/policies/privacy/approve", headers=second, json={"version": v})
+    assert r.status_code == 200, r.text
+    st = client.get("/legal/policies/privacy/status", headers=riya).json()
+    assert st == {"slug": "privacy", "version": v, "accepted": False}
+    assert client.post("/legal/policies/privacy/accept", headers=riya, json={"version": v}).status_code == 200
+    assert client.get("/legal/policies/privacy/status", headers=riya).json()["accepted"] is True
+    assert client.patch("/admin/pages/privacy", headers=admin, json={"summary": "edited draft"}).status_code == 200
+    assert client.get("/legal/policies/privacy/status", headers=riya).json()["accepted"] is True
