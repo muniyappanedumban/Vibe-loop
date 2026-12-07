@@ -3417,5 +3417,6 @@
   "purpose": "Checked meetings with staff",
   "category": "core",
   "place": "Safety and account"
- }
+ },
+  "appLayoutV2": {"name": "New app layout (Hush tabs)", "purpose": "Hush: Chats, Updates, Calls, Communities and You as bottom tabs; nothing removed", "category": "app", "place": "Hush", "screen": "Chats"}
 }
