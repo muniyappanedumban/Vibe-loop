@@ -53,6 +53,9 @@ def upload(file: UploadFile = File(...), videoType: str | None = Query(default=N
     if (t := sniff(data[:16])): kind = "image"
     elif (t := sniff_video(data[:16])): kind = "video"
     else: raise HTTPException(415, "Only JPEG, PNG, WebP or GIF images, or MP4, MOV or WebM videos are allowed")
+    allowed = setting(db, "limits.allowedPhotoFormats" if kind == "image" else "limits.allowedVideoFormats", u) or []      # UX 7 Dec: the admin's formats, refused on the server
+    fmt = {"image": {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}, "video": {"video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm"}}[kind][t[0]]
+    if fmt not in allowed: raise HTTPException(415, f"This {kind} format ({fmt}) is switched off for uploads")
     from .media_ready import need as can_process; can_process(db, kind)      # gap L1544: never keep an upload that can't be processed (switch, OFF)
     if kind == "image" and len(data) > pmax: raise HTTPException(413, f"Photos must be {pmax // 1048576} MB or smaller")
     if kind == "video" and len(data) > vmax: raise HTTPException(413, f"Videos must be {vmax // 1048576} MB or smaller")
