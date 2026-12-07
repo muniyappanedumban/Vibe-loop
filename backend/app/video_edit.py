@@ -75,7 +75,10 @@ def _doc(db: Session, pid: str) -> dict:
 
 @router.get("/posts/{pid}/timeline")
 def get_timeline(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u, "videoTimeline"); p = _mine(db, pid, u); s = _state(p); out = _doc(db, p.id) | s | {"seconds": _seconds(db, s["base"])}; db.commit(); return out
+    _need(db, u, "videoTimeline"); p = _mine(db, pid, u); s = _state(p); out = _doc(db, p.id) | s | {"seconds": _seconds(db, s["base"])}
+    j = db.get(M.KV, ("render", p.id))      # R187 G7: how far a render is (0..0.99) while it runs; the job retries by itself (render.MAX_ATTEMPTS)
+    out["renderProgress"] = (j.value or {}).get("progress") if j and (j.value or {}).get("status") == "running" else None
+    db.commit(); return out
 
 
 def _seconds(db: Session, url: str | None) -> float | None:
