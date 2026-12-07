@@ -45,7 +45,7 @@ against the server routes before that screen is built.
 | 32 | Learn | `/learn` | learn routes | Learn | Read | done (read; bg vibeloop4: GET /learn/guides ads-learn + ads-guide, text only) |
 | 33 | AI insights | `/ai` | ai routes | AI insights | Read | done (read; bg vibeloop4: GET /business/campaigns/{cid}/suggestions, adworks.ai) |
 | 34 | Planner | `/planner` | `/business/campaigns` (calendar) | Planner | Read | todo (no advertiser route yet: not built, see the route check) |
-| 35 | Notifications | (header) | notification routes | Notifications | Read | todo (no advertiser route yet: not built, see the route check) |
+| 35 | Notifications | (header) | notification routes | Notifications | Read | done (read + mark read; bg vibeloop4: GET /business/notifications, POST /business/notifications/{id}/read, bg vibeloop3 a09cece27) |
 | 36 | Security (2FA, devices) | (account) | security routes | Security | Act | todo |
 
 ## Rules every row follows

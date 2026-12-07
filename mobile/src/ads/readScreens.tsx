@@ -8,7 +8,7 @@ import { ApiError } from '../lib/api';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
 import { rupees, statusLabel } from './model';
 import { shownPages } from './gates';
-import { Billing, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, loadOrg, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
+import { Billing, BizNotice, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
 import { ACTION_WORDS, CampaignAction, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
 import { countOrDash, ctrText, dayText, dayTotals, leadLine, paragraphs, rateText, taxRows } from './readModel';
 
@@ -274,6 +274,27 @@ function LearnView({ onBack }: { onBack: () => void }) {
   </Screen>;
 }
 
+
+/** Row 35: the business's notices, newest first; opening one marks it read (for everybody in the business, as the server keeps it). */
+function NoticesView({ onBack }: { onBack: () => void }) {
+  const [rows, setRows] = useState<BizNotice[]>([]); const [next, setNext] = useState<number | null>(null); const [err, setErr] = useState<string | null>(null); const [done, setDone] = useState(false);
+  const more = useCallback((before: number | null) => { setErr(null); loadNotices(before).then(r => { setRows(x => before != null ? [...x, ...r.items] : r.items); setNext(r.nextBefore); setDone(true); })
+    .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : 'Could not load. Check your connection.')); }, []);
+  useEffect(() => { more(null); }, [more]);
+  const open = (n: BizNotice) => { if (n.read) return; setRows(x => x.map(y => (y.id === n.id ? { ...y, read: true } : y)));
+    markNoticeRead(n.id).catch(() => setRows(x => x.map(y => (y.id === n.id ? { ...y, read: false } : y)))); };   // a failed mark shows it unread again
+  return <Screen>
+    <Header title="Notifications" back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    {err ? <Note text={err} /> : null}
+    {done && !rows.length ? <Note text="No notifications yet." /> : null}
+    {rows.map(n => <Pressable key={n.id} onPress={() => open(n)} accessibilityRole="button" accessibilityLabel={`${n.read ? '' : 'Unread. '}${n.title}`}>
+      <Card><Text style={[T.h3, { opacity: n.read ? 0.7 : 1 }]}>{n.title}</Text>{n.body ? <Text style={T.small}>{n.body}</Text> : null}<Text style={T.small}>{dayText(n.at)}</Text></Card>
+    </Pressable>)}
+    {next != null ? <Btn small kind="ghost" title="Show more" onPress={() => more(next)} /> : null}
+  </Screen>;
+}
+
 /** The More tab: the read pages this person may open, as the website's menu shows them. */
 export function MoreScreen() {
   const f = useLoad<Record<string, unknown>>(loadFeatures); const a = useLoad<Advertiser>(loadAccount);
@@ -289,6 +310,7 @@ export function MoreScreen() {
   if (may('ad-library')) return <AdLibraryView onBack={back} />;
   if (may('ai')) return <AiView onBack={back} />;
   if (may('learn')) return <LearnView onBack={back} />;
+  if (may('notifications')) return <NoticesView onBack={back} />;
   return <Screen>
     <Header title="More" back={false} />
     {f.err || a.err ? <Note text={(f.err || a.err)!} /> : null}
