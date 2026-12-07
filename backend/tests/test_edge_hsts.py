@@ -23,9 +23,21 @@ def site_blocks(text: str):
 
 @pytest.mark.parametrize("caddy", CADDYFILES, ids=lambda p: p.parent.name)
 def test_every_site_block_sets_hsts(caddy):
-    blocks = site_blocks(caddy.read_text())
+    # "(name) { ... }" blocks are reusable snippets (CSP headers, imported into a site); the header belongs to the site that imports them.
+    blocks = [(n, b) for n, b in site_blocks(caddy.read_text()) if not n.startswith("(")]
     assert len(blocks) >= 3, blocks
     for name, body in blocks:
         m = re.search(r'header\s+Strict-Transport-Security\s+"max-age=(\d+)', body)
         assert m, f"{name} has no HSTS"
         assert int(m.group(1)) >= 15552000, f"{name} HSTS max-age under 180 days"
+
+
+@pytest.mark.parametrize("caddy", CADDYFILES, ids=lambda p: p.parent.name)
+def test_every_site_that_imports_a_csp_snippet_sets_hsts(caddy):
+    """The CSP snippets are only ever used inside a site block that already sends HSTS (Caddy's header applies to every response of the site)."""
+    text = caddy.read_text()
+    snippets = {n for n, _ in site_blocks(text) if n.startswith("(")}
+    assert snippets, "expected the csp_* snippets"
+    for name, body in site_blocks(text):
+        if name.startswith("(") or not any(f"import {sn[1:-1]}" in body for sn in snippets): continue
+        assert re.search(r'header\s+Strict-Transport-Security\s+"max-age=(\d+)', body), f"{name} imports a CSP snippet but sends no HSTS"
