@@ -25,9 +25,14 @@ export const pageOn = (features: Record<string, unknown> | null | undefined, pag
 
 /** The read screens of the app's More tab, in the website's order; each shows only while both the switch and the role allow it. */
 export const READ_PAGES = [
+  { page: 'library', path: '/library', title: 'Creatives' },
   { page: 'leads', path: '/leads', title: 'Leads' },
   { page: 'analytics', path: '/analytics', title: 'Reports' },
+  { page: 'billing', path: '/billing', title: 'Billing summary' },
   { page: 'invoices', path: '/invoices', title: 'Invoices' },
+  { page: 'ad-library', path: '/ad-library', title: 'Ad library' },
+  { page: 'ai', path: '/ai', title: 'AI insights' },
+  { page: 'learn', path: '/learn', title: 'Learn' },
 ] as const;
 
 export const shownPages = (features: Record<string, unknown> | null | undefined, can: readonly string[] | undefined) =>

@@ -1,15 +1,15 @@
 // Ads Manager app (R176), the read screens (bg vibeloop4; the act screens are tab vibeloop4's). View only: nothing here saves,
 // charges or sends. A page shows only while its switch and the person's role allow it (gates.ts, the website's rules).
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Header, Screen } from '../components/UI';
 import { ApiError } from '../lib/api';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
 import { rupees, statusLabel } from './model';
 import { shownPages } from './gates';
-import { CampaignFull, GoalResults, InvoiceFull, Lead, Report, loadFeatures, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
-import { countOrDash, ctrText, dayText, dayTotals, leadLine, rateText, taxRows } from './readModel';
+import { Billing, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
+import { countOrDash, ctrText, dayText, dayTotals, leadLine, paragraphs, rateText, taxRows } from './readModel';
 
 function useLoad<X>(fn: () => Promise<X>, deps: unknown[] = []) {
   const [data, setData] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -125,6 +125,104 @@ function ReportsView({ onBack }: { onBack: () => void }) {
   </Screen>;
 }
 
+
+/** Row 10: the advertiser's own creatives, newest first, 50 at a time. */
+function CreativesView({ onBack }: { onBack: () => void }) {
+  const [rows, setRows] = useState<CreativeRow[]>([]); const [next, setNext] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null); const [done, setDone] = useState(false);
+  const more = useCallback((before: string | null) => { setErr(null); loadCreatives(before).then(r => { setRows(x => before ? [...x, ...r.items] : r.items); setNext(r.next); setDone(true); })
+    .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : 'Could not load. Check your connection.')); }, []);
+  useEffect(() => { more(null); }, [more]);
+  return <Screen>
+    <Header title="Creatives" back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    {err ? <Note text={err} /> : null}
+    {done && !rows.length ? <Note text="No creatives yet." /> : null}
+    {rows.map(c => <Card key={c.id}><Text style={T.h3}>{c.headline || c.title || c.format || c.kind || c.id}</Text><Text style={T.small}>{statusLabel(c.status)} · {dayText(c.at)}</Text></Card>)}
+    {next ? <Btn small kind="ghost" title="Show more" onPress={() => more(next)} /> : null}
+  </Screen>;
+}
+
+/** Row 17: where the money stands after a payment (the same /business/billing the website's result page reads). */
+function BillingView({ onBack }: { onBack: () => void }) {
+  const q = useLoad<Billing>(loadBilling); const b = q.data;
+  return <Screen>
+    <Header title="Billing summary" back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    {q.err ? <Note text={q.err} /> : null}
+    {b ? <Card>
+      <Row label="Wallet" value={rupees(b.wallet)} />
+      <Row label="Can spend now" value={rupees(b.spendable)} />
+      {b.spentThisMonth != null ? <Row label="Spent this month" value={rupees(b.spentThisMonth)} /> : null}
+      {b.spendLimitMonth ? <Row label="Month limit" value={rupees(b.spendLimitMonth)} /> : null}
+      {b.limitLeft != null && b.spendLimitMonth ? <Row label="Left this month" value={rupees(b.limitLeft)} /> : null}
+      {b.creditLimit ? <Row label="Credit" value={rupees(b.creditLimit)} /> : null}
+      <Text style={T.small}>{b.gstOn ? (b.gstin ? `GST invoices to GSTIN ${b.gstin}` : 'GST is added to invoices') : 'GST is not added'}</Text>
+    </Card> : null}
+  </Screen>;
+}
+
+/** Row 27: the ads shown on VibeLoop in the last 90 days, with ranges, not exact figures (the server's own note). */
+function AdLibraryView({ onBack }: { onBack: () => void }) {
+  const [find, setFind] = useState(''); const [got, setGot] = useState<{ ads: LibraryAd[]; next: string | null; note?: string } | null>(null); const [err, setErr] = useState<string | null>(null);
+  const go = useCallback((before: string | null) => { setErr(null); loadAdLibrary(find.trim(), before).then(r => setGot(x => before && x ? { ...r, ads: [...x.ads, ...r.ads] } : r))
+    .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : 'Could not load. Check your connection.')); }, [find]);
+  useEffect(() => { go(null); }, []);      // eslint-disable-line react-hooks/exhaustive-deps
+  return <Screen>
+    <Header title="Ad library" sub={got?.note} back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <TextInput value={find} onChangeText={setFind} onSubmitEditing={() => go(null)} placeholder="Find a business" accessibilityLabel="Find a business" maxLength={80} returnKeyType="search" style={[T.body, { paddingVertical: S.sm }]} />
+    {err ? <Note text={err} /> : null}
+    {got && !got.ads.length ? <Note text="No ads found." /> : null}
+    {got?.ads.map(a => <Card key={a.campaignId}>
+      <Text style={T.h3}>{a.sponsor}{a.verified ? ' · verified' : ''}</Text>
+      <Text style={T.small}>{a.running ? 'Running' : 'Ended'} · {dayText(a.startAt)} to {dayText(a.endAt)}</Text>
+      {a.creatives.slice(0, 1).map((c, k) => <Text key={k} style={T.body}>{c.headline || c.title || c.body || ''}</Text>)}
+      <Text style={T.small}>{[a.impressionsRange && `${a.impressionsRange} seen`, a.spendRange && `${a.spendRange} spent`].filter(Boolean).join(' · ')}</Text>
+    </Card>)}
+    {got?.next ? <Btn small kind="ghost" title="Show more" onPress={() => go(got.next)} /> : null}
+  </Screen>;
+}
+
+/** Row 33: what the campaign's numbers suggest, per campaign (empty while the admin's AI switch is off). */
+function AiView({ onBack }: { onBack: () => void }) {
+  const list = useLoad<Campaign[]>(loadCampaigns); const [open, setOpen] = useState<string | null>(null);
+  const tips = useLoad<{ enabled: boolean; items: Suggestion[] } | null>(() => (open ? loadSuggestions(open) : Promise.resolve(null)), [open]);
+  if (open) return <Screen>
+    <Header title="AI insights" sub={list.data?.find(c => c.id === open)?.name} back={false} />
+    <Btn small kind="ghost" title="Back" onPress={() => setOpen(null)} />
+    {tips.err ? <Note text={tips.err} /> : null}
+    {tips.data && (!tips.data.enabled || !tips.data.items.length) ? <Note text="No suggestions for this campaign right now." /> : null}
+    {tips.data?.items.map((t, k) => <Card key={k}><Text style={T.h3}>{t.title}</Text><Text style={T.small}>{t.explain}</Text></Card>)}
+  </Screen>;
+  return <Screen>
+    <Header title="AI insights" sub="Pick a campaign" back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    {list.err ? <Note text={list.err} /> : null}
+    {list.data?.map(c => <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, insights`}><Card><Text style={T.h3}>{c.name}</Text></Card></Pressable>)}
+  </Screen>;
+}
+
+/** Row 32: the Ads Manager guides, text only (never HTML). */
+function LearnView({ onBack }: { onBack: () => void }) {
+  const a = useLoad<{ items: Guide[] }>(() => loadGuides('ads-learn')); const b = useLoad<{ items: Guide[] }>(() => loadGuides('ads-guide'));
+  const [open, setOpen] = useState<string | null>(null);
+  const one = useLoad<Guide | null>(() => (open ? loadGuide(open) : Promise.resolve(null)), [open]);
+  if (open) return <Screen>
+    <Header title={one.data?.title ?? 'Guide'} sub={one.data?.minutes ? `${one.data.minutes} min read` : undefined} back={false} />
+    <Btn small kind="ghost" title="Back" onPress={() => setOpen(null)} />
+    {one.err ? <Note text={one.err} /> : null}
+    {one.data ? <Card>{paragraphs(one.data.body).map((p, k) => <Text key={k} style={[T.body, { marginBottom: S.xs }]}>{p.kind === 'li' ? '•  ' : ''}{p.text}</Text>)}</Card> : null}
+  </Screen>;
+  const items = [...(a.data?.items ?? []), ...(b.data?.items ?? [])];
+  return <Screen>
+    <Header title="Learn" back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    {a.err && b.err ? <Note text={a.err} /> : null}
+    {a.data && b.data && !items.length ? <Note text="No guides yet." /> : null}
+    {items.map(g => <Pressable key={g.slug} onPress={() => setOpen(g.slug)} accessibilityRole="button" accessibilityLabel={g.title}><Card><Text style={T.h3}>{g.title}</Text>{g.summary ? <Text style={T.small}>{g.summary}</Text> : null}</Card></Pressable>)}
+  </Screen>;
+}
+
 /** The More tab: the read pages this person may open, as the website's menu shows them. */
 export function MoreScreen() {
   const f = useLoad<Record<string, unknown>>(loadFeatures); const a = useLoad<Advertiser>(loadAccount);
@@ -135,6 +233,11 @@ export function MoreScreen() {
   if (may('leads')) return <LeadsView onBack={back} />;
   if (may('analytics')) return <ReportsView onBack={back} />;
   if (may('invoices')) return <InvoicesView onBack={back} />;
+  if (may('library')) return <CreativesView onBack={back} />;
+  if (may('billing')) return <BillingView onBack={back} />;
+  if (may('ad-library')) return <AdLibraryView onBack={back} />;
+  if (may('ai')) return <AiView onBack={back} />;
+  if (may('learn')) return <LearnView onBack={back} />;
   return <Screen>
     <Header title="More" back={false} />
     {f.err || a.err ? <Note text={(f.err || a.err)!} /> : null}

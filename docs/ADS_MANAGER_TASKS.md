@@ -17,17 +17,17 @@ against the server routes before that screen is built.
 | 4 | New campaign (wizard) | `/campaigns/new` | `/business/campaigns/quote`, `/estimate`, `/from-package`, `/business/campaigns` (POST) | Campaign wizard | Act | todo |
 | 5 | Edit campaign | `/campaigns/{id}/edit` | `PUT /business/campaigns/{id}` | Campaign edit | Act | todo |
 | 6 | Duplicate campaign | `/campaigns/{id}/duplicate` | as 4 | Campaign duplicate | Act | todo |
-| 7 | Ad preview | `/campaigns/{id}/preview` | `/business/campaigns/{id}` | Ad preview | Read | todo |
+| 7 | Ad preview | `/campaigns/{id}/preview` | `/business/campaigns/{id}` | Ad preview | Read | todo (no advertiser route yet: not built, see the route check) |
 | 8 | Ad groups | (inside campaign) | `/business/campaigns/{id}/groups` | Ad groups | Act | todo |
 | 9 | Create hub | `/create` | `/business/packages` | Create hub | Read | todo |
-| 10 | Creatives (library) | `/library` | `/business/creatives?limit=60` (paged) | Creative library | Read | todo |
+| 10 | Creatives (library) | `/library` | `/business/creatives?limit=60` (paged) | Creative library | Read | done (read; bg vibeloop4: GET /business/creatives, 50 a page) |
 | 11 | Creative editor | (inside library) | creatives routes in `routes_ad_creatives.py` | Creative editor | Act | todo |
 | 12 | Audiences | `/audiences` | `/business/audiences` (GET, POST, DELETE) | Audiences | Act | todo |
 | 13 | Leads | `/leads` | `/business/leads` | Leads | Read | done (read; bg vibeloop4: GET /business/leads; stage shown, changing it is an Act row) |
 | 14 | Lead forms | `/forms` | lead-form routes (`lead_forms`) | Lead forms | Act | todo |
 | 15 | Reports (analytics) | `/analytics` | `/business/analytics*` | Reports | Read | done (read; bg vibeloop4: per campaign GET /business/campaigns/{cid}/report; there is no /business/analytics) |
 | 16 | Billbook (billing) | `/billing` | `/business/billing`, `/business/wallet/topup` | Billbook | Act | done (wallet read) / todo (topup) |
-| 17 | Billbook result | `/billing/result` | `/business/billing` | Payment result | Read | todo |
+| 17 | Billbook result | `/billing/result` | `/business/billing` | Payment result | Read | done (read; bg vibeloop4: GET /business/billing summary) |
 | 18 | Invoices | `/invoices` | `/business/invoices`, `/business/invoices/{id}` | Invoices | Read | done (list) / done (detail, read; bg vibeloop4: GET /business/invoices/{iid}) |
 | 19 | Promo code (Billbook) | `/billing` | `POST /business/promo` (only while adCoupons on) | Promo box | Act | todo |
 | 20 | Team | `/team` | team routes (`routes_advertisers`, roles) | Team | Act | todo |
@@ -35,17 +35,17 @@ against the server routes before that screen is built.
 | 22 | Business profile | `/profile` | `/business/account` (PUT) | Business profile | Act | todo |
 | 23 | Settings | `/settings` | `/business/settings`, notification settings | Settings | Act | todo |
 | 24 | Helpdesk | `/support` | support routes | Helpdesk | Act | todo |
-| 25 | App installs | `/installs` | `/business/installs` | App installs | Read | todo |
+| 25 | App installs | `/installs` | `/business/installs` | App installs | Read | todo (no advertiser route yet: not built, see the route check) |
 | 26 | Post to Glow | `/compose` | `/business/compose` (or post routes) | Post to Glow | Act | todo |
-| 27 | Ad library (public list) | `/ad-library` | public ad library routes | Ad library | Read | todo |
+| 27 | Ad library (public list) | `/ad-library` | public ad library routes | Ad library | Read | done (read; bg vibeloop4: GET /ads/library, adworks.adLibrary) |
 | 28 | A/B tests | `/ab-tests` | `/business/experiments` | A/B tests | Act | todo |
 | 29 | Website tracking | `/measure` | `/business/measure`, `/business/measure/keys` | Website tracking | Read/Act | todo |
 | 30 | Trustcheck | `/trustcheck` | trust routes | Trustcheck | Act | todo |
 | 31 | Ad policy | `/policy` | `/business/campaigns` (needs-work list), appeals | Ad policy | Read/Act | todo |
-| 32 | Learn | `/learn` | learn routes | Learn | Read | todo |
-| 33 | AI insights | `/ai` | ai routes | AI insights | Read | todo |
-| 34 | Planner | `/planner` | `/business/campaigns` (calendar) | Planner | Read | todo |
-| 35 | Notifications | (header) | notification routes | Notifications | Read | todo |
+| 32 | Learn | `/learn` | learn routes | Learn | Read | done (read; bg vibeloop4: GET /learn/guides ads-learn + ads-guide, text only) |
+| 33 | AI insights | `/ai` | ai routes | AI insights | Read | done (read; bg vibeloop4: GET /business/campaigns/{cid}/suggestions, adworks.ai) |
+| 34 | Planner | `/planner` | `/business/campaigns` (calendar) | Planner | Read | todo (no advertiser route yet: not built, see the route check) |
+| 35 | Notifications | (header) | notification routes | Notifications | Read | todo (no advertiser route yet: not built, see the route check) |
 | 36 | Security (2FA, devices) | (account) | security routes | Security | Act | todo |
 
 ## Rules every row follows

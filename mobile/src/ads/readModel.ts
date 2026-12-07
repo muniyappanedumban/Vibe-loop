@@ -31,3 +31,14 @@ export function taxRows(inv: { cgst: number; sgst: number; igst: number }): { la
 
 /** A day of the India calendar as the website shows it, e.g. "7 Dec 2026". */
 export const dayText = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
+
+/** A Learn article as plain paragraphs, never HTML (the website's learnModel.paragraphs): blank lines split paragraphs; a block whose
+ *  lines all start with "- " is a list. */
+export type Para = { kind: 'p' | 'li'; text: string };
+export function paragraphs(body: string | null | undefined): Para[] {
+  return (body ?? '').replace(/\r/g, '').split(/\n{2,}/).flatMap((block): Para[] => {
+    const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+    if (lines.length && lines.every(l => /^[-•*] /.test(l))) return lines.map(l => ({ kind: 'li' as const, text: l.replace(/^[-•*] /, '') }));
+    return lines.length ? [{ kind: 'p' as const, text: lines.join(' ') }] : [];
+  });
+}
