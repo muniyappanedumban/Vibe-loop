@@ -10,9 +10,9 @@ rollback by version. Three layers (spec 15C): platform default (row/rule default
 from fastapi import APIRouter, Depends, Header
 from sqlalchemy.orm import Session
 from . import models as M
-from .config_resolver import BASE
+from .config_resolver import BASE, plan_of
 from .db import get_db
-from .feature_registry import META
+from .feature_registry import META, in_cohort
 from .security import current_user
 
 BASE["features"].setdefault("vibeControl", False); META["vibeControl"] = ("core", "vibeloop2", "normal", [])
@@ -81,7 +81,8 @@ ROWS = [
 BY_ID = {r["id"]: r for r in ROWS}
 assert len(BY_ID) == len(ROWS) and all(r["section"] in dict(SECTIONS) for r in ROWS)
 
-RULE_KEYS = {"enabled", "default", "allowed", "userOverride", "minAppVersion", "effectiveFrom", "expiresAt"}
+RULE_KEYS = {"enabled", "default", "allowed", "userOverride", "minAppVersion", "effectiveFrom", "expiresAt", "access", "rolloutPct"}
+ACCESS = ("any", "free", "paid")
 
 
 def rules_of(db: Session) -> dict:
@@ -126,6 +127,8 @@ def state(db: Session, u: M.User, r: dict, rules: dict, app_version: str | None)
     elif rule.get("expiresAt") and now >= rule["expiresAt"]: why = "ended"
     elif rule.get("minAppVersion") and _version(app_version) < _version(rule["minAppVersion"]): why = "update the app"
     elif rule.get("userOverride") is False: why = "set by VibeLoop"
+    elif rule.get("access") in ("free", "paid") and (rule["access"] == "paid") != bool(plan_of(db, u)): why = "paid plan only" if rule["access"] == "paid" else "free only"
+    elif "rolloutPct" in rule and not in_cohort("settings", r["id"], u.id, rule["rolloutPct"]): why = "not in this rollout"
     stored = _read(u, r["store"]); default = rule.get("default", r["default"])
     if "default" not in rule and r["platform"]:      # layer 1: the platform default the admin already sets (user_app), never a second copy
         from .user_app import setting

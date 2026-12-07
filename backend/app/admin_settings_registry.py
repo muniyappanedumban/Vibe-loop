@@ -39,7 +39,12 @@ def _high_changed(old: dict, new: dict) -> list[str]:
 
 def _clean(rules: dict) -> dict:
     """The same filter save_rules applies, so what a second person approves is exactly what gets saved."""
-    return {k: {a: b for a, b in x.items() if a in SR.RULE_KEYS} for k, x in (rules or {}).items() if k in SR.BY_ID and isinstance(x, dict)}
+    out = {k: {a: b for a, b in x.items() if a in SR.RULE_KEYS} for k, x in (rules or {}).items() if k in SR.BY_ID and isinstance(x, dict)}
+    for k, x in out.items():
+        if "access" in x and x["access"] not in SR.ACCESS: raise HTTPException(422, f"{k}: access must be any, free or paid")
+        if "rolloutPct" in x and not (isinstance(x["rolloutPct"], int) and not isinstance(x["rolloutPct"], bool) and 0 <= x["rolloutPct"] <= 100):
+            raise HTTPException(422, f"{k}: rolloutPct must be a whole number from 0 to 100")
+    return out
 
 
 @router.get("/admin/settings-registry")
