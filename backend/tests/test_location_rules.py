@@ -85,3 +85,10 @@ def test_a_per_person_effective_read_is_logged(client, admin):
     with SessionLocal() as db:
         row = db.query(M.Audit).filter(M.Audit.action == "feature.where.effective_read").order_by(M.Audit.id.desc()).first()
         assert row is not None and "polls uid=usr_someone" in row.detail
+
+
+def test_the_admin_can_read_the_current_rule(client, admin):
+    with SessionLocal() as db:
+        LR.apply_rules(db, "polls", {"country": {}, "state": {"KA": "off"}, "district": {}, "area": {}, "radius": []}, SimpleNamespace(handle="owner"))
+    got = client.get("/admin/features/where/polls", headers=admin).json()
+    assert got["rule"]["state"] == {"KA": "off"} and got["key"] == "polls"
