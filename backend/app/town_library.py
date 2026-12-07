@@ -1,4 +1,4 @@
-"""Town Library (gap L1246, Dendo One 140 #94, vibeloop2): a Hood's shared resources, a short list of titled https links (guides, forms,
+"""Town Library (gap L1246, the 140-item plan #94, vibeloop2): a Hood's shared resources, a short list of titled https links (guides, forms,
 folders) pinned by the Hood's owner, admins or moderators, read by its members. No uploads and no second file store: files stay in chats.
 No author is kept at all (the audit log has who added or removed it), so nothing here names a person or needs erasing.
 Links: https only, a real host (onetap_connect.safe_url's checks); a query is kept, as video and shop links need one (the server never opens a link). Titles and notes go through the chat word filters.
