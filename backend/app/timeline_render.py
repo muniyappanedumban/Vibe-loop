@@ -75,6 +75,30 @@ FPS = 30
 MAX_CUTS = 200
 
 
+def kept(cuts) -> list[tuple[float, float | None]]:
+    """The parts that stay, between the cuts (the last one runs to the end: None). Pure."""
+    out, at = [], 0.0
+    for a, b in sorted(cuts):
+        if a > at: out.append((at, a))
+        at = max(at, b)
+    out.append((at, None))
+    return out
+
+
+def sound_cut_chain(cuts, label_in: str = "[0:a]", label_out: str = "[said]") -> str:
+    """The sound with the cuts taken out: each part that stays is trimmed by its own times and the parts are joined (concat).
+    The same on every FFmpeg: the per-frame aselect='not(…)' kept the whole sound on Ubuntu's FFmpeg in CI (6 s of sound under 3.5 s
+    of picture, 771506094 shard 9), where its timestamps didn't survive asetnsamples. Cuts are on the 1/30 s grid, as the picture's."""
+    parts = kept(cuts)
+    seg = lambda a, b: f"atrim=start={a:.4f}" + (f":end={b:.4f}" if b is not None else "") + ",asetpts=PTS-STARTPTS"   # noqa: E731
+    if len(parts) == 1: return f"{label_in}aresample=48000,{seg(*parts[0])}{label_out}"
+    names = [f"[sp{i}]" for i in range(len(parts))]
+    out = [f"{label_in}aresample=48000,asplit={len(parts)}{''.join(names)}"]
+    out += [f"{n}{seg(a, b)}[sk{i}]" for i, (n, (a, b)) in enumerate(zip(names, parts))]
+    out.append("".join(f"[sk{i}]" for i in range(len(parts))) + f"concat=n={len(parts)}:v=0:a=1{label_out}")
+    return ";".join(out)
+
+
 def cuts_of(doc: dict, hard: bool = False) -> list[tuple[float, float]]:
     """The parts taken out of the video: items {cut: true} on a visible video track, joined where they touch, on the 1/30 s grid so picture
     and sound lose exactly the same time. hard: only the ones that aren't a pause (words may have gone with them)."""
@@ -192,7 +216,7 @@ def build(ff: str, src: str, out: str, audio: list[dict], lines: list[dict], has
         gone = "+".join(f"gte(t,{a - 0.001:.4f})*lt(t,{b - 0.001:.4f})" for a, b in cuts)
         v = v.replace("[0:v]", f"[0:v]fps={FPS},", 1) + f",select='not({gone})',setpts=N/{FPS}/TB"
     fc = [v + "[v]"]
-    if cuts and has_voice: fc.append(f"[0:a]aresample=48000,asetnsamples=n=160:p=0,aselect='not({gone})',asetpts=N/SR/TB[said]"); voice = "[said]"
+    if cuts and has_voice: fc.append(sound_cut_chain(cuts)); voice = "[said]"
     mix = []
     for i, a in enumerate(audio, start=1):
         dur = max(0.1, a["until"] - a["at"]) if a["until"] > a["at"] else None
