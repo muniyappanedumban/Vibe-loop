@@ -10,7 +10,10 @@ Indian mobile numbers are few enough to try every one, so anyone holding such a 
 that stays secret, so it sends normalised numbers over TLS in batches, the server keys them with HMAC-SHA256 (a server secret, rotatable, in
 CONTACT_HMAC_KEYS, newest first) and matches only against the keys stored for people who turned it on. Uploaded numbers are not stored, not
 logged and not put in an audit row; only the key of each registered person's own number is kept, and it is removed when they turn it off.
-Without CONTACT_HMAC_KEYS the feature answers 503: nothing is matched with an unkeyed hash."""
+Without CONTACT_HMAC_KEYS the feature answers 503: nothing is matched with an unkeyed hash.
+Rotation: prepend the new key. Registrations are made under the first key, and matching uses every key listed. The previous first key must stay
+listed until the people registered under it have turned finding on again; only then may it be removed. Removing it earlier silently stops
+their matches."""
 import hashlib, hmac, os
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
