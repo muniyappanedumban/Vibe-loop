@@ -221,6 +221,7 @@ BASE["features"].setdefault("searchMoreTypes", False)  # gap L362: open jobs and
 BASE["features"].setdefault("partnerHubRoles", False)  # R169 §9: Marketing Manager and Customer Support roles in a business team (biz_access.NEW_ROLES)
 BASE["features"].setdefault("adPools", False)  # R170 (a): house campaigns of owned products, never charged (ad_pools.py)
 BASE["features"].setdefault("adZones", False)  # R170 (c): named ad zones with their own rules (ad_zone_rules.py)
+BASE["features"]["adsManagerApp"] = False      # step 2 of the Ads Manager plan: the separate Ads Manager app (ads-manager/, mobile) is shown only while ON; needs adsManager
 BASE["features"].setdefault("adGroups", False)  # L1549: ad groups inside a campaign (ad_groups.py)
 BASE["features"].setdefault("adCoupons", False)  # L1485: promo codes that give ad credit (coupons.py)
 BASE["features"].setdefault("bizWebhooks", False)  # L277: outbound signed webhooks for businesses (biz_webhooks.py)

@@ -812,6 +812,13 @@
   "place": "Ads",
   "status": "development"
  },
+ "adsManagerApp": {
+  "name": "Ads Manager app",
+  "purpose": "The separate Ads Manager web and mobile app for advertisers",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
  "adsManager": {
   "name": "Ads Manager",
   "purpose": "Master switch for advertisers",
