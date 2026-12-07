@@ -156,6 +156,14 @@
               "foregroundImage": "./assets/icon-sunrise-foreground.png",
               "backgroundColor": "#C62828"
             }
+          },
+          {
+            "name": "Monsoon",
+            "ios": "./assets/icon-monsoon.png",
+            "android": {
+              "foregroundImage": "./assets/icon-sunrise-foreground.png",
+              "backgroundColor": "#0B5F64"
+            }
           }
         ]
       ]
