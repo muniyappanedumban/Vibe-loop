@@ -174,7 +174,7 @@ def test_every_other_door_to_a_business_is_under_business():
     ACCEPTED GAP: unresolved attribute calls on unknown objects aren't followed. The real guard for business data is the runtime role
     check (biz_access); this static test is a second net."""
     seen = _doors(pathlib.Path(B.__file__).parent)
-    assert seen == [
+    assert seen == sorted([
         "marketplace.py:create /briefs",
         "routes_leadforms.py:export_csv /lead-forms/{fid}/export.csv",
         "routes_leadforms.py:export_file /lead-forms/{fid}/export.{fmt}",
@@ -206,7 +206,7 @@ def test_every_other_door_to_a_business_is_under_business():
         "routes_subs.py:run_all /admin/subscriptions/run",
         "routes_worthit.py:get_shops /posts/{pid}/worthit/shops",
         "search_all.py:search_all /search/all",
-    ], seen
+    ]), seen
 
 
 def test_doors_are_found_through_reexports_aliases_and_long_chains(tmp_path):
