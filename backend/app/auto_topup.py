@@ -66,6 +66,8 @@ def run(db: Session) -> dict:
         from .money_settled import may_begin; from .pay_orders import PayError
         try: may_begin(db, None, a.owner_id)      # a background run: nothing may start while a money change is held; the owner is the user checked (vibeloop1)
         except PayError: out["skipped"].append({"advertiser": adv_id, "reason": "account closing"}); continue
+        except Exception as e:      # one bad account must not stop the run for the rest (bg vibeloop8)
+            db.rollback(); out["skipped"].append({"advertiser": adv_id, "reason": f"check failed: {type(e).__name__}"}); continue
         if wallet(db, adv_id) >= c["thresholdPaise"]: continue
         if not a or a.status != "verified": out["skipped"].append({"advertiser": adv_id, "reason": "not verified"}); continue
         if used_this_month(db, adv_id) + c["amountPaise"] > c["monthlyCapPaise"]:
