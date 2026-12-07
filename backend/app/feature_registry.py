@@ -97,6 +97,14 @@ META.update({"chatbot": ("core", "vibeloop2", "normal", []),             # R44 i
 META.update({k: ("hush", "vibeloop2", "normal", []) for k in ("editHistory", "forwardLabel")})      # editHistory ON only once the app says, where one edits, that others can see the earlier text (vibeloop5)
 META["liveReactionCounts"] = ("glow", "vibeloop9", "normal", [])      # L1606, read in live_counts.after_react
 META["deviceRateLimit"] = ("core", "vibeloop9", "normal", [])      # L64, read in ratelimit.enforce_write
+# Admin-switch audit (tab vibeloop7, 5 Dec): keys the admin could switch without an owner, module or dependsOn. Defaults unchanged.
+# No dependsOn on purpose: a parent that is OFF would switch these OFF (sweep in resolve), which would change what people get today.
+META.update({k: ("core", "vibeloop9", "normal", []) for k in ("appLinks", "blueprint", "draftBridge", "emailOldAddress", "focusSwitch", "hopBack", "navV2",
+                                                              "noticeGrouping", "onboardingV2", "realtime", "rtlLayout", "settingsSearch")})
+META.update({k: ("glow", "vibeloop9", "normal", []) for k in ("blog", "hlsRenditions", "mediaDownloads", "news", "polls", "richReplies")})
+META.update({"leadForms": ("reach", "vibeloop9", "normal", []), "assessments": ("glow", "vibeloop9", "normal", []), "internships": ("glow", "vibeloop9", "normal", []),
+             "gameRewards": ("glow", "vibeloop9", "normal", [])})      # r78_rewards masters
+META.update({k: ("core", "vibeloop9", "protected", []) for k in ("outbox", "push")})      # essential: turning either off is weaker (settings_guard.PROTECT, owner only)
 META.update({k: ("hush", "vibeloop5", "normal", []) for k in ("mysteryDrop", "togetherTimer", "placeDrop")})   # L1792: chat cards the released app has, ON
 META["chatSafety"] = ("hush", "vibeloop4", "normal", [])
 META["safetyNumbers"] = ("hush", "vibeloop2", "normal", ["e2ee"])   # P11

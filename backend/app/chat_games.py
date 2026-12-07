@@ -47,6 +47,8 @@ def _shape(g: dict) -> dict:
     return out
 REG = {g["id"]: g for g in REGISTRY}
 for _g in REGISTRY: BASE["features"].setdefault(f"game_{_g['id']}", False)     # each game OFF until the admin says exactly true
+from .feature_registry import META as _META      # each game listed for the admin: Glow games lane; no dependsOn (the game screens open outside chats too, so chatGames OFF must not switch them off)
+for _g in REGISTRY: _META.setdefault(f"game_{_g['id']}", ("glow", "vibeloop9", "normal", []))
 SAME_SWITCH = {"badminton4": "badminton", "volleyball4": "volleyball"}         # four phones, two against two: the same game and the same admin switch
 for _k, _of in SAME_SWITCH.items():
     if _of in REG: REG[_k] = {**REG[_of], "id": _k, "min": 4, "max": 4}
