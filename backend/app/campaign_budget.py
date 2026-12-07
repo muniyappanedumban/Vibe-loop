@@ -9,6 +9,7 @@
   The row is locked for the whole check and write, so two requests cannot both pass the wallet check."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 from . import models_ads as A
@@ -49,7 +50,14 @@ def check_raise(db: Session, c: A.Campaign, adv: A.Advertiser, actor: M.User, bu
     now = int(time.time() * 1000)
     extra = pricing_need(c, budget) - pricing_need(c, c.budget)
     if extra > 0:
-        if BILL.spendable(db, adv.id) < extra: raise HTTPException(402, f"Add at least ₹{extra / 100:g} to your ad wallet first")
+        # What the business's OTHER live campaigns still commit, plus this campaign after the raise, must fit the wallet and credit
+        # (a raise spends nothing by itself, so counting only the wallet would let two raises share the same spare money).
+        others = db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == adv.id, A.Campaign.id != c.id,
+                                                     A.Campaign.status.in_(("approved", "active", "paused")))).all()
+        committed = sum(max(0, pricing_need(o, o.budget) - (o.spent or 0)) for o in others)
+        remaining_after = max(0, pricing_need(c, budget) - (c.spent or 0))
+        if committed + remaining_after > BILL.spendable(db, adv.id):
+            raise HTTPException(402, f"Your wallet and credit line don't cover this raise with your other campaigns. Add at least ₹{(committed + remaining_after) / 100:g} first")
         if BILL.can_spend(db, adv.id, extra, now) < extra: raise HTTPException(402, "This raise is over your monthly spend limit")
 
 
@@ -82,7 +90,8 @@ def change_budget(cid: str, b: BudgetIn, u: M.User = Depends(current_user), db: 
     from . import ad_hold as HOLD
     from . import makerchecker as MC
     adv, c = owned_campaign(db, u, cid)
-    c = HOLD.locked(db, cid)      # the row is locked for the whole check and write
+    adv = db.get(A.Advertiser, adv.id, with_for_update=True, populate_existing=True)      # the business's wallet: one raise at a time (bg vibeloop8)
+    c = HOLD.locked(db, cid)      # the campaign row is locked for the whole check and write
     if c is None: raise HTTPException(404, "Campaign not found")
     if b.budget > c.budget:
         check_raise(db, c, adv, u, b.budget)      # refused here if it can't be paid for, before any second person is asked
@@ -102,7 +111,7 @@ def _do_change(db: Session, p: dict, ap: M.User):
     from . import ad_hold as HOLD
     c = HOLD.locked(db, p["cid"])
     if c is None: raise HTTPException(404, "Campaign not found")
-    adv = db.get(A.Advertiser, c.advertiser_id)
+    adv = db.get(A.Advertiser, c.advertiser_id, with_for_update=True, populate_existing=True)
     asker = db.get(M.User, p["by"])
     if adv is None or asker is None: raise HTTPException(404, "Campaign not found")
     apply_change(db, c, adv, p["budget"], asker, p["reason"])
