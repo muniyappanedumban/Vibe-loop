@@ -76,7 +76,7 @@ def test_the_real_registry_is_asked_and_a_broken_one_is_not_hidden(monkeypatch):
     from app import ad_pools as AP
     fake = types.ModuleType("app.app_family"); fake.product = lambda db, pid: {"id": pid, "status": "active", "adAuthorised": False}
     monkeypatch.setitem(sys.modules, "app.app_family", fake)
-    assert AP.product(None, "dendo") == {"id": "dendo", "status": "active", "adAuthorised": False}
+    assert AP.product(None, "nxaride") == {"id": "nxaride", "status": "active", "adAuthorised": False}
     class C: id = "cmp_r"
     class DB:
         def __init__(s): s.info = {}
@@ -84,7 +84,7 @@ def test_the_real_registry_is_asked_and_a_broken_one_is_not_hidden(monkeypatch):
     monkeypatch.setattr(AP, "on", lambda db: True); assert AP.house_may_run(DB(), C) is False          # not authorised in the registry: no delivery
     def boom(db, pid): raise ImportError("inside the registry")
     fake.product = boom
-    with pytest.raises(ImportError): AP.product(None, "dendo")
+    with pytest.raises(ImportError): AP.product(None, "nxaride")
 
 
 def test_no_business_route_and_no_outcome_charge_for_a_house_campaign(client, admin, riya, monkeypatch):
