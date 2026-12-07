@@ -62,6 +62,7 @@ import { PublicWebsite } from './pages/PublicWebsite';
 import { ProfessionCertificates } from './pages/ProfessionCertificates';
 import { StudioAdmin } from './pages/StudioAdmin';
 import { ControlTower } from './pages/ControlTower';
+import { PostDesk } from './pages/PostDesk';
 import { SettingsRegistry } from './pages/SettingsRegistry';
 import { OneTapDesk } from './pages/OneTapDesk';
 import { ThemeModeration } from './pages/ThemeModeration';
@@ -228,6 +229,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['settingshealth', 'Settings health'],
   ['studioadmin', 'Studio Tools'],
   ['controltower', 'VibeReach ControlTower'],
+  ['postdesk', 'Post desk'],
   ['settingsregistry', 'Settings registry'],
   ['onetap', 'OneTap Orders'],
   ['themesmod', 'Shared Themes'],
@@ -401,6 +403,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   settingshealth: 'config.read',
   studioadmin: 'config.read',
   settingsregistry: 'config.read',      // R168: saving asks config.write on the server; counts ask analytics.read
+  postdesk: 'moderation.read',      // R94 AD3: browsing; taking down asks moderation on the server
   controltower: 'adreview.read',      // the server asks perm("adreview"): read on GET
   emergency: 'users.read',   // as the server (emergency.py STAFF = perm("users")); approving needs a Super admin who isn't the asker
   onetap: 'support.read',
@@ -3099,6 +3102,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   settingshealth: SettingsHealth,
   studioadmin: StudioAdmin,
   controltower: ControlTower,
+  postdesk: PostDesk,
   settingsregistry: SettingsRegistry,
   onetap: OneTapDesk,
   themesmod: ThemeModeration,
