@@ -235,11 +235,8 @@ def can_read_private(db: Session, m: M.MediaFile, name: str, authorization: str,
     convs = db.scalars(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id)).all()
     return bool(convs) and db.scalar(select(M.Conv.id).where(M.Conv.id.in_(convs), M.has_member(M.Conv.members, uid)).limit(1)) is not None
 
-@router.get("/media/{name}")
-def serve(name: str, w: int | None = Query(default=None, ge=1, le=10000), exp: int | None = Query(default=None), sig: str | None = Query(default=None, max_length=64),
-          v: str | None = Query(default=None, max_length=40), vsig: str | None = Query(default=None, max_length=64),
-          gc: str | None = Query(default=None, max_length=40), gv: str | None = Query(default=None, max_length=40), gsig: str | None = Query(default=None, max_length=64),
-          authorization: str = Header(default=""), part: str = Header(default="", alias="Range"), db: Session = Depends(get_db)):
+def _file(db: Session, name: str):
+    """The media row and its local path, or 404. (m, mid, ext, path, on_disk)"""
     mt = NAME_RE.match(name)
     if not mt: raise HTTPException(404, "Not found")
     mid, ext = mt.groups()
@@ -247,63 +244,101 @@ def serve(name: str, w: int | None = Query(default=None, ge=1, le=10000), exp: i
     path = os.path.join(MEDIA_DIR, f"{mid}.{ext}")
     on_disk = os.path.isfile(path)   # s3 mode: only files not yet copied to the bucket (or MEDIA_KEEP_LOCAL=1) are still here
     if not m or os.path.dirname(os.path.abspath(path)) != os.path.abspath(MEDIA_DIR) or not (on_disk or storage.is_s3()): raise HTTPException(404, "Not found")
+    return m, mid, ext, path, on_disk
+
+
+def _narrowed(db: Session, m, name: str, v, exp, vsig, authorization: str) -> bool:
+    """Piece two: published, but for whom? Only `everyone` opens for anybody; else the content's own rule for this viewer, now.
+    True when the file is open to some people only (then treated as private); 404 when this viewer isn't one of them."""
+    from . import media_scope as MS
+    if MS.is_open(db, m): return False
+    who = MS.signed_viewer(name, v, exp, vsig) or _viewer_id(db, authorization)
+    if not who or not MS.may_view(db, m, who): raise HTTPException(404, "Not found")
+    return True
+
+
+def _staff_review(db: Session, m, authorization: str) -> bool:
+    """A private file this viewer can't read otherwise. Still held for its check or blocked, and never sent to anybody: staff look
+    at it (can_view_held, below). A clean one isn't opened by a staff role: the case's own answer has a signed link. A case file
+    (evidence, proof) never: staff open it through its case (media_cases). Others: only who decides about held files
+    (moderation.write), audited, never cached."""
+    review = m.scan_status != "clean" and not m.view_once and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is None
+    if review:
+        from .media_publish import is_proof
+        from .perms import user_perms
+        from .security import signed_in
+        staff = signed_in(db, authorization)
+        review = staff is not None and not is_proof(db, m) and "moderation.write" in user_perms(db, staff)
+        if review: audit(db, staff.handle, "media.held_view", m.id); db.commit()
+    return review
+
+
+def _access(db: Session, m, name: str, authorization: str, exp, sig, v, vsig, gc, gv, gsig) -> tuple[bool, bool]:
+    """Every rule about who may open this file, in the order it always ran. → (private, scanner); 404 when not allowed
+    (404, not 403: don't confirm existence)."""
     if m.kind == "sealed":      # an encrypted chat file opens only for its sender and the chat it was sent into through sealed_files, whatever else it was attached to
         from .routes_chat import sealed_reader
         if not sealed_reader(db, m, _viewer_id(db, authorization)): raise HTTPException(404, "Not found")
     private = m.view_once or not m.public or is_paid(db, m.id)   # R114 port: a sold file too. whatever wasn't published: sent in a chat or not (a draft, a proof, evidence, a paid file)
-    narrow = False
-    if not private:      # piece two: published, but for whom? Only `everyone` opens for anybody; else the content's own rule for this viewer, now
-        from . import media_scope as MS
-        if not MS.is_open(db, m):
-            who = MS.signed_viewer(name, v, exp, vsig) or _viewer_id(db, authorization)
-            if not who or not MS.may_view(db, m, who): raise HTTPException(404, "Not found")
-            narrow = True
+    narrow = _narrowed(db, m, name, v, exp, vsig, authorization) if not private else False
     scanner = bool(exp and sig and exp >= time.time() and _eq(sig, _scan_sig(name, exp)))   # the Scanner plug's own link
     if private and not scanner and not can_read_private(db, m, name, authorization, exp, sig, gc, gv, gsig):
-        # Still held for its check or blocked, and never sent to anybody: staff look at it (can_view_held, below). A clean one isn't opened by a staff role: the case's own answer has a signed link.
-        # A case file (evidence, proof) never: staff open it through its case (media_cases). Others: only who decides about held files (moderation.write), audited, never cached.
-        review = m.scan_status != "clean" and not m.view_once and db.scalar(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == m.id).limit(1)) is None
-        if review:
-            from .media_publish import is_proof
-            from .perms import user_perms
-            from .security import signed_in
-            staff = signed_in(db, authorization)
-            review = staff is not None and not is_proof(db, m) and "moderation.write" in user_perms(db, staff)
-            if review: audit(db, staff.handle, "media.held_view", m.id); db.commit()
-        if not review: raise HTTPException(404, "Not found")  # 404, not 403: don't confirm existence
+        if not _staff_review(db, m, authorization): raise HTTPException(404, "Not found")
     if m.scan_status != "clean" and not scanner:
         from .routes_trust import can_view_held
         if not can_view_held(db, m, authorization): raise HTTPException(404, "Not found")  # held for a safety check, or removed
-    private = private or narrow      # from here on treated as private: no shared cache, never a public S3 link
+    return private or narrow, scanner      # from here on a narrowed file is treated as private: no shared cache, never a public S3 link
+
+
+def _headers(m, mid: str, ext: str, private: bool, scanner: bool) -> dict:
     hdr = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" if m.view_once or scanner or m.scan_status != "clean" else "private, max-age=3600" if private else "public, max-age=86400",
            "Content-Security-Policy": "default-src 'none'; media-src 'self'; img-src 'self'; sandbox", "Cross-Origin-Resource-Policy": "same-site"}
     if m.kind not in ("image", "video"):  # documents/audio/anything else download, never render inline
         safe = "".join(ch for ch in (m.name or f"{mid}.{ext}") if ch.isalnum() or ch in "._- ")[:120] or "file"
         hdr["Content-Disposition"] = f'attachment; filename="{safe}"'
+    return hdr
+
+
+def _bucket_reply(name: str, small, part: str, mime: str, hdr: dict, private: bool, via_api: bool, view_once: bool, signed: bool, exp):
+    """s3 mode: every check has passed and the file is in the bucket (or a smaller copy is)."""
+    if via_api:
+        # Held media, the scanner, and private reads authorised by a bearer token stream through the API: a fetch() that
+        # sends Authorization can't follow a cross-origin redirect to S3, and media under review never gets a shareable URL.
+        if re.fullmatch(r"bytes=(\d+-\d*|-\d+)", part):
+            p = storage.open_range(small or name, part)
+            if p == "beyond": return JSONResponse({"detail": "Not available"}, status_code=416)
+            if not p: return JSONResponse({"detail": "Not found"}, status_code=404)
+            return StreamingResponse(p[0], status_code=206 if p[2] else 200, media_type=mime, headers={**hdr, "Accept-Ranges": "bytes", "Content-Length": str(p[1]), **({"Content-Range": p[2]} if p[2] else {})})
+        got = storage.open_stream(small or name)
+        if not got: return JSONResponse({"detail": "Not found"}, status_code=404)
+        return StreamingResponse(got[0], media_type=mime, headers={**hdr, "Accept-Ranges": "bytes", "Content-Length": str(got[1])})
+    ttl = max(1, min(3605, int(exp - time.time()))) if view_once else max(1, min(storage.presign_ttl(False), int(exp - time.time()))) if signed and exp else None   # a Zap/Moment link never outlives its own expiry (≤ 1 h); never longer than the usual presign, never outlives the link it came from
+    target = storage.url(small or name, public=not private, content_type=mime, disposition=hdr.get("Content-Disposition"), cache_control=hdr["Cache-Control"], ttl=ttl)
+    age = storage.redirect_max_age(not private)
+    return RedirectResponse(target, status_code=307, headers={"Cache-Control": f"public, max-age={age}" if age else "no-store", "X-Content-Type-Options": "nosniff"})
+
+
+@router.get("/media/{name}")
+def serve(name: str, w: int | None = Query(default=None, ge=1, le=10000), exp: int | None = Query(default=None), sig: str | None = Query(default=None, max_length=64),
+          v: str | None = Query(default=None, max_length=40), vsig: str | None = Query(default=None, max_length=64),
+          gc: str | None = Query(default=None, max_length=40), gv: str | None = Query(default=None, max_length=40), gsig: str | None = Query(default=None, max_length=64),
+          authorization: str = Header(default=""), part: str = Header(default="", alias="Range"), db: Session = Depends(get_db)):
+    m, mid, ext, path, on_disk = _file(db, name)
+    private, scanner = _access(db, m, name, authorization, exp, sig, v, vsig, gc, gv, gsig)
+    hdr = _headers(m, mid, ext, private, scanner)
     small = None      # a smaller copy of the picture (media_sizes), by the same rules: every check above has passed
     if w and m.kind == "image" and not m.view_once and not scanner and m.scan_status == "clean":
         from . import media_sizes
         small = media_sizes.get(db, m, name, w)
-    if not storage.is_s3(): return FileResponse(media_sizes.path(small) if small else path, media_type=m.mime, headers=hdr)   # local mode: exactly as before
+    if not storage.is_s3():   # local mode: exactly as before
+        if small:
+            from . import media_sizes
+            return FileResponse(media_sizes.path(small), media_type=m.mime, headers=hdr)
+        return FileResponse(path, media_type=m.mime, headers=hdr)
     # ---- s3 mode: every check above has passed; the file is on disk (not copied yet / kept) or already in the bucket ----
     mime, view_once, signed = m.mime, m.view_once, signed_ok(m, name, exp, sig, db)
     via_api = scanner or bool(authorization) or m.scan_status != "clean" or (private and not signed)      # with a sign-in never a redirect: a player would carry it to the other host, and S3 refuses a signed link that comes with one
-    def from_bucket():
-        if via_api:
-            # Held media, the scanner, and private reads authorised by a bearer token stream through the API: a fetch() that
-            # sends Authorization can't follow a cross-origin redirect to S3, and media under review never gets a shareable URL.
-            if re.fullmatch(r"bytes=(\d+-\d*|-\d+)", part):
-                p = storage.open_range(small or name, part)
-                if p == "beyond": return JSONResponse({"detail": "Not available"}, status_code=416)
-                if not p: return JSONResponse({"detail": "Not found"}, status_code=404)
-                return StreamingResponse(p[0], status_code=206 if p[2] else 200, media_type=mime, headers={**hdr, "Accept-Ranges": "bytes", "Content-Length": str(p[1]), **({"Content-Range": p[2]} if p[2] else {})})
-            got = storage.open_stream(small or name)
-            if not got: return JSONResponse({"detail": "Not found"}, status_code=404)
-            return StreamingResponse(got[0], media_type=mime, headers={**hdr, "Accept-Ranges": "bytes", "Content-Length": str(got[1])})
-        ttl = max(1, min(3605, int(exp - time.time()))) if view_once else max(1, min(storage.presign_ttl(False), int(exp - time.time()))) if signed and exp else None   # a Zap/Moment link never outlives its own expiry (≤ 1 h); never longer than the usual presign, never outlives the link it came from
-        target = storage.url(small or name, public=not private, content_type=mime, disposition=hdr.get("Content-Disposition"), cache_control=hdr["Cache-Control"], ttl=ttl)
-        age = storage.redirect_max_age(not private)
-        return RedirectResponse(target, status_code=307, headers={"Cache-Control": f"public, max-age={age}" if age else "no-store", "X-Content-Type-Options": "nosniff"})
+    def from_bucket(): return _bucket_reply(name, small, part, mime, hdr, private, via_api, view_once, signed, exp)
     return DiskOrBucket(path, from_bucket, media_type=mime, headers=hdr) if on_disk and not small else from_bucket()
 
 class DiskOrBucket(FileResponse):
