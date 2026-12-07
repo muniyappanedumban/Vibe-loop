@@ -245,6 +245,7 @@ voiceCaption|Voice note on a photo|Add a voice note to your own photo post
 loopWhy|Why this Loop scored low|Plain reasons for a low Loop Score, for its creator
 talkCard|Say it instead|Speak a Mood and get the words back, with our own speech-to-text
 vibeSync|VibeSync|People doing the same activity now, across sessions
+creatorCalendar|Creator Calendar|A month view above my scheduled Drops: how many go live each day; tap a day to see only those
 loopCompare|Loop vs previous Loop|A Loop's score and reaction counts next to the owner's previous Loop, for the owner only
 learningArchive|Learning Archive|A Loop archived under its release mark goes by itself into the owner's private creator memory with its plain reasons
 reportDeepfake|Deepfake report reason|Speak Up and the chat report list offer "a made-up picture, video or voice of a real person"; urgent, resolved within 2 hours like morphed images

@@ -1,3 +1,4 @@
+import { istDay, monthGrid, shiftMonth } from '../lib/dropCalendar';
 import { PhotoTags, Reposts } from '../components/PostR72';
 import { VoiceWait } from '../components/VoiceFx';
 import { voiceFailed, waitsForVoice } from '../lib/voiceFx';
@@ -24,7 +25,7 @@ import { withParams } from '../components/RouteGuard';
 import { SkeletonCard } from '../lib/motion';
 import { Image } from 'react-native';
 import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions } from 'react-native';
-import { C, S, T } from '../theme/tokens';
+import { C, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast } from '../components/UI';
 import { MediaTray } from '../components/MediaTray';
 import { RelatedPosts } from '../components/RelatedPosts';
@@ -268,10 +269,34 @@ export function schedulePresets(maxDays: number): { label: string; at: number }[
   return list.filter(x => x.at > now + 120_000 && x.at <= now + maxDays * 86_400_000);
 }
 
+/** L988: the month of my scheduled Drops; a day with Drops shows how many, and tapping it shows only that day's below. */
+function DropMonth({ items, anchor, setAnchor, pick, setPick }: { items: Post[]; anchor: number; setAnchor: (n: number) => void; pick: string | null; setPick: (d: string | null) => void }) {
+  const g = monthGrid(anchor, items.map(p => p.publishAt!).filter(Boolean));
+  const wd = [$t("app.screens.PostMedia.cal_mon", "M"), $t("app.screens.PostMedia.cal_tue", "T"), $t("app.screens.PostMedia.cal_wed", "W"), $t("app.screens.PostMedia.cal_thu", "T"), $t("app.screens.PostMedia.cal_fri", "F"), $t("app.screens.PostMedia.cal_sat", "S"), $t("app.screens.PostMedia.cal_sun", "S")];
+  return <Card style={{ marginBottom: S.md }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <Btn small kind="ghost" title={$t("app.screens.PostMedia.cal_prev", "Previous")} onPress={() => { setAnchor(shiftMonth(anchor, -1)); setPick(null); }} />
+      <Text style={{ fontWeight: '700', color: C.ink }}>{g.title}</Text>
+      <Btn small kind="ghost" title={$t("app.screens.PostMedia.cal_next", "Next")} onPress={() => { setAnchor(shiftMonth(anchor, 1)); setPick(null); }} />
+    </View>
+    <View style={{ flexDirection: 'row', marginTop: S.xs }}>{wd.map((d, i) => <Text key={i} style={[T.small, { flex: 1, textAlign: 'center' }]}>{d}</Text>)}</View>
+    {g.weeks.map((w, i) => <View key={i} style={{ flexDirection: 'row' }}>{w.map(d => {
+      const on = pick === d.key; const label = d.count ? $t("app.screens.PostMedia.cal_day_n", "{day}: {n} scheduled").replace('{day}', d.key).replace('{n}', String(d.count)) : d.key;
+      return <Pressable key={d.key} disabled={!d.count} onPress={() => setPick(on ? null : d.key)} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on, disabled: !d.count }}
+        style={{ flex: 1, alignItems: 'center', paddingVertical: S.xs, borderRadius: R.sm, backgroundColor: on ? C.violet + '26' : undefined, opacity: d.inMonth ? 1 : 0.35 }}>
+        <Text style={[T.small, { color: C.ink, fontWeight: d.count ? '700' : '400' }]}>{d.day}</Text>
+        {d.count ? <Text style={[T.small, { color: C.violet }]}>{d.count}</Text> : <Text style={T.small}> </Text>}
+      </Pressable>; })}</View>)}
+    {pick ? <Btn small kind="ghost" title={$t("app.screens.PostMedia.cal_all", "Show all")} onPress={() => setPick(null)} style={{ marginTop: S.xs }} /> : null}
+  </Card>;
+}
+
 export function Scheduled({ navigation }: any) {
   const [items, setItems] = useState<Post[] | null>(null); const [err, setErr] = useState<string | null>(null); const [maxDays, setMaxDays] = useState(30);
   const [editing, setEditing] = useState<string | null>(null); const [busy, setBusy] = useState<string | null>(null); const { toast, show } = useToast();
   const focused = useIsFocused();
+  const calOn = useConfig(c => (c.cfg.features as any).creatorCalendar === true);   // L988 Creator Calendar (OFF): a month of my scheduled Drops
+  const [anchor, setAnchor] = useState(() => Date.now()); const [pickDay, setPickDay] = useState<string | null>(null);
   const load = useCallback(() => { setErr(null); call<{ items: Post[]; maxDays: number }>('GET', '/posts/scheduled').then(r => { setItems(r.items); setMaxDays(r.maxDays); }).catch(e => setErr(e.message ?? 'Could not load')); }, []);
   useEffect(() => { load(); const unsub = navigation.addListener?.('focus', load); return unsub; }, [load, navigation]);
   useEffect(() => { if (!focused || !items?.some(p => waitsForVoice(p) && !voiceFailed(p))) return; const t = setTimeout(load, 15_000); return () => clearTimeout(t); }, [items, focused, load]);   // a voice effect is being made
@@ -282,11 +307,12 @@ export function Scheduled({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.PostMedia.scheduled", "Scheduled")} sub={$t("app.screens.PostMedia.drops_waiting_for_their_publish_time_onl", "Drops waiting for their publish time — only you can see them")} />
+      {calOn && items && items.length ? <DropMonth items={items} anchor={anchor} setAnchor={setAnchor} pick={pickDay} setPick={setPickDay} /> : null}
       {err ? <Card><Text style={T.body}>{err}</Text><Btn small title={$t("app.screens.PostMedia.try_again", "Try again")} onPress={load} style={{ marginTop: 12 }} /></Card> :
        items == null ? <ListSkeleton rows={3} label={$t("app.screens.PostMedia.loading_scheduled_drops", "Loading scheduled Drops")} /> :
        items.length === 0 ? <Card><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.PostMedia.nothing_scheduled", "Nothing scheduled")}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.PostMedia.when_you_publish_a_drop_pick_schedule_to", "When you publish a Drop, pick \"Schedule\" to choose a later time.")}</Text>
          <Btn small title={$t("app.screens.PostMedia.new_drop", "New Drop")} icon="plus" onPress={() => navigation.navigate('NewPost')} style={{ marginTop: 12 }} /></Card> :
-       items.map(p => (
+       items.filter(p => !calOn || !pickDay || istDay(p.publishAt!) === pickDay).map(p => (
         <Card key={p.id} style={{ marginBottom: S.md }}>
           {p.media && p.media.length ? <View style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 10 }}><Carousel items={p.media} h={180} lens={lensOf(p)} hue={p.hue} photos={(p as any).canvas?.photos} /></View> : null}
           <Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={2}>{p.text}</Text>
