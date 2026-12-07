@@ -13,7 +13,7 @@ RELEASED_ON = set("""
     readReceipts realtime recall reviews richReplies searchV2 sendLater settingsSearch shoppingTags slashCommands smartChips snaps sounds speakUp statuses
     storyViewers studioFx swipeWorlds towns typing videoRender viewOnce voiceNotes vouches watchEvents watchParty wellbeing
 """.split())
-NO_SWITCH_THEN = {"editHistory", "forwardLabel", "imageAlt", "businessPages", "officialMeetings", "mysteryDrop", "togetherTimer", "placeDrop",
+NO_SWITCH_THEN = {"editHistory", "forwardLabel", "imageAlt", "businessPages", "officialMeetings", "mysteryDrop", "togetherTimer", "placeDrop", "photoUploads", "videoUploads",
                   "scheduledPosts", "profileBadges", "vibeMoji", "brainMap", "loveTrail", "saveStack", "moodDrop", "bubbleMojiGallery", "hushCatchUp",
                   "adworks.compose", "adworks.audiences", "adworks.installs", "adworks.creativeLibrary", "adworks.team", "adworks.hushLanding", "adworks.leadsInbox", "adworks.placeRadius"}   # vibeloop7 admin-switch audit: Ads Manager pages that had no switch of their own   # vibeloop7 screen sweep: released screens, now switchable   # the released version always has these; ours asks a switch (officialMeetings: the released app's meetings, routes_meetings.py, vl8-meetswitch)
 RELEASED_MOTIONS = set("""

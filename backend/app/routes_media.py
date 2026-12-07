@@ -21,6 +21,10 @@ from . import storage  # noqa: E402
 storage.validate()     # refuse to start with an unknown MEDIA_BACKEND, or s3 without a bucket
 MAX_BYTES = 5 * 1024 * 1024        # images
 MAX_VIDEO_BYTES = 50 * 1024 * 1024  # videos
+from .config_resolver import BASE as _BASE      # UX step 3 (7 Dec): photo and video upload switches; released = ON (uploads work today)
+from .feature_registry import META as _META
+_BASE["features"].setdefault("photoUploads", True); _BASE["features"].setdefault("videoUploads", True)
+_META["photoUploads"] = ("core", "vibeloop5", "normal", []); _META["videoUploads"] = ("core", "vibeloop5", "normal", [])
 MAGIC = [(b"\xff\xd8\xff", "image/jpeg", "jpg"), (b"\x89PNG\r\n\x1a\n", "image/png", "png"), (b"GIF87a", "image/gif", "gif"), (b"GIF89a", "image/gif", "gif")]
 router = APIRouter()
 
@@ -56,6 +60,8 @@ def upload(file: UploadFile = File(...), videoType: str | None = Query(default=N
     allowed = setting(db, "limits.allowedPhotoFormats" if kind == "image" else "limits.allowedVideoFormats", u) or []      # UX 7 Dec: the admin's formats, refused on the server
     fmt = {"image": {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}, "video": {"video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm"}}[kind][t[0]]
     if fmt not in allowed: raise HTTPException(415, f"This {kind} format ({fmt}) is switched off for uploads")
+    from .realtime import feature as _feature
+    if not _feature(db, u, "photoUploads" if kind == "image" else "videoUploads"): raise HTTPException(403, f"{kind.capitalize()} uploads are switched off")      # UX step 3: refused before anything is kept
     from .media_ready import need as can_process; can_process(db, kind)      # gap L1544: never keep an upload that can't be processed (switch, OFF)
     if kind == "image" and len(data) > pmax: raise HTTPException(413, f"Photos must be {pmax // 1048576} MB or smaller")
     if kind == "video" and len(data) > vmax: raise HTTPException(413, f"Videos must be {vmax // 1048576} MB or smaller")
