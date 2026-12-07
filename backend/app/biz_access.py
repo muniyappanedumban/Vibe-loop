@@ -45,6 +45,8 @@ GRANTS["viewer"] = GRANTS["read_only"]; GRANTS["manager"] = GRANTS["campaign_man
 R = re.compile
 RULES = [
     ({"GET"}, R(r"^/business/account$"), "campaigns.read"),
+    ({"GET"}, R(r"^/business/notifications$"), "campaigns.read"),          # R176 35: the business notices (business_notices.py)
+    ({"POST"}, R(r"^/business/notifications/[^/]+/read$"), "campaigns.read"),
     ({"GET"}, R(r"^/business/brands(/[^/]+)?$"), "brands.read"),                       # A01 brands under one advertiser (#490)
     ({"POST", "PUT"}, R(r"^/business/brands(/[^/]+(/archive)?)?$"), "brands.write"),
     ({"POST"}, R(r"^/business/(wallet/topup|billing/recharge)$"), "billing.write"),
