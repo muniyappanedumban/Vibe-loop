@@ -251,6 +251,85 @@ def process(db: Session, job_row: M.KV) -> str:
     finally: _job.deadline = None
 
 
+def _remove(*files: str) -> None:
+    for f in files:
+        try: os.remove(f)
+        except FileNotFoundError: pass
+
+
+def _inputs_allowed(db: Session, job: dict, duet: dict | None, author_id: str) -> bool:
+    """What comes out is public, so what goes in (the clip, and a duet's other video) must be allowed to be."""
+    from .media_publish import may_publish
+    for url in [job["src"]] + ([duet["other"]] if duet and duet.get("other") else []):
+        mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
+        if not mf or may_publish(db, mf, author_id): return False
+    return True
+
+
+def _edit_of(db: Session, p: M.Post) -> dict:
+    """The parts of the post's edit that are rendered into the file, each only while its own switch allows it."""
+    edit = {k: v for k, v in (p.edit or {}).items() if k in ("trimStart", "trimEnd", "speed", "captions")}
+    from . import media_helpers
+    if media_helpers.on(db, db.get(M.User, p.author_id)): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("denoise", "loudness")}
+    from .realtime import feature as _feature
+    if _feature(db, db.get(M.User, p.author_id), "videoTools"): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("bright", "contrast", "saturation", "rotate", "quality")}   # R171
+    return edit
+
+
+def _render_edits(db: Session, p: M.Post, src_path: str, tmp_vid: str, edit: dict, tl, tl_report: dict, go) -> None:
+    """A clip that isn't a duet: the edit, then the effects, in this order."""
+    go(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
+    from . import green_screen   # features.greenScreen, OFF: the background swap runs on the edited clip
+    green_screen.apply(db, p, tmp_vid, go, path_of, release)
+    from . import slow_magic     # features.slowMagic, OFF: one part of the clip in slow motion
+    slow_magic.apply(db, p, tmp_vid, go)
+    from . import loop_magic     # features.loopMagic, OFF: a seamless loop, last of the effects
+    loop_magic.apply(db, p, tmp_vid, go)
+    from . import timeline_render   # R49: music/SFX mix with ducking + caption burn-in (features.videoTimeline, OFF)
+    if tl is not None: timeline_render.apply(db, p, tmp_vid, has_audio(src_path), go, path_of, FFMPEG, media_dir(), tl, report=tl_report)
+
+
+def _gone_meanwhile(q: M.Post | None, srcs: list, job: dict, tl) -> bool:
+    """While ffmpeg worked: the post or a source went away or was blocked (size 0: its account was erased), or the post now shows another video."""
+    return (not q or q.hidden or any(x is None or x.scan_status == "blocked" or not x.size for x in srcs) or job["src"] not in (q.media_url, (q.edit or {}).get("source"))
+            or (tl is not None and q.media_url != job["was"]))
+
+
+def _too_long(db: Session, p: M.Post, vid_mf: M.MediaFile, vid_url: str):
+    """vlq #378: the measured output must respect the admin limit for its format (Short vs Full), not just the client's trim.
+    Too long: the new file is removed and the limit returned; otherwise None."""
+    from .user_app import setting as _ua
+    _fmt = (p.canvas or {}).get("videoFormat"); _au = db.get(M.User, p.author_id)
+    _lim = _ua(db, "limits.shortVideoMaxSec" if _fmt == "short" else "limits.postVideoMaxSec", _au)
+    if vid_mf.duration_sec and vid_mf.duration_sec > _lim + 1:
+        db.delete(vid_mf); db.flush()
+        try: os.remove(path_of(vid_url) or "")
+        except Exception: pass
+        return _lim
+    return None
+
+
+def _timeline_kept(db: Session, p: M.Post, q: M.Post, job: dict, edit: dict, tl: dict, tl_report: dict, vid_url: str) -> dict:
+    """A timeline render: captions move with the cuts (edit["captions"] is updated), and what the post keeps about this render."""
+    from . import timeline_render
+    new = timeline_render.cuts_of(tl); was = (q.edit or {}).get("tl") or {}; same = was.get("out") == job["was"]
+    edit["captions"], gone = timeline_render.move_captions(edit["captions"] or [], was.get("cuts") or [] if same else [], new, timeline_render.cuts_of(tl, hard=True), was.get("dropped") if same else [])
+    cj = db.get(M.KV, ("captions", p.id))
+    if cj and (cj.value or {}).get("src") == job["was"]: cj.value = {**cj.value, "kept": True}   # they moved with the video
+    return {"tl": {"version": tl.get("version"), "out": vid_url, "cuts": new, "dropped": gone, "captionsNotBurned": int(tl_report.get("captionsNotBurned") or 0)}}
+
+
+def _after_done(db: Session, p: M.Post, vid_url: str, poster_url: str) -> None:
+    """After the commit: the files go to the bucket (s3 mode), and the adaptive ladder is queued (features.hlsRenditions)."""
+    from . import storage
+    for url_, mime in ((vid_url, "video/mp4"), (poster_url, "image/jpeg")):
+        name = url_.split("/")[-1]; storage.commit(os.path.join(media_dir(), name), name, mime)
+    try:
+        from . import hls
+        hls.queue_after_render(db, db.get(M.User, p.author_id), vid_url)
+    except Exception as e: log.warning("hls queue failed for %s: %s", p.id, e)
+
+
 def _process(db: Session, job_row: M.KV) -> str:
     """Render one job. Returns the final status."""
     from . import voice_effects
@@ -265,20 +344,13 @@ def _process(db: Session, job_row: M.KV) -> str:
         db.commit(); return status
     if not p or p.hidden: return finish("dropped", "Post removed")
     if not FFMPEG: return finish("skipped", "ffmpeg isn't installed on this server — edits apply at playback")
-    from .media_publish import may_publish
     duet = job.get("duet")
-    for url in [job["src"]] + ([duet["other"]] if duet and duet.get("other") else []):   # what comes out is public, so what goes in must be allowed to be
-        mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
-        if not mf or may_publish(db, mf, p.author_id): return finish("failed", "This video can't be used. Upload it again")
+    if not _inputs_allowed(db, job, duet, p.author_id): return finish("failed", "This video can't be used. Upload it again")
     db.commit(); src_path = path_of(job["src"])      # with S3 the file is fetched first
     if not src_path: return finish("failed", "Source video file is missing")
     src_mf = db.get(M.MediaFile, job["src"].split("/")[-1].split(".")[0])
     tmp_vid = os.path.join(media_dir(), f"render-{secrets.token_hex(6)}.mp4"); tmp_jpg = tmp_vid[:-4] + ".jpg"
-    edit = {k: v for k, v in (p.edit or {}).items() if k in ("trimStart", "trimEnd", "speed", "captions")}
-    from . import media_helpers
-    if media_helpers.on(db, db.get(M.User, p.author_id)): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("denoise", "loudness")}
-    from .realtime import feature as _feature
-    if _feature(db, db.get(M.User, p.author_id), "videoTools"): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("bright", "contrast", "saturation", "rotate", "quality")}   # R171
+    edit = _edit_of(db, p)
     held, wish = voice_effects.waiting(p), (p.edit or {}).get("goLive")
     if held:
         if not voice_effects.on(db, db.get(M.User, p.author_id)): return finish("failed", "Voice effects are switched off")
@@ -295,21 +367,10 @@ def _process(db: Session, job_row: M.KV) -> str:
             if not other_path: raise RuntimeError("The original video of this duet is missing")
             if duet.get("layout") == "stitch": go(build_stitch_cmd(other_path, src_path, tmp_vid, int(duet.get("secs") or 5), has_audio(other_path), has_audio(src_path)))
             else: go(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
-        else:
-            go(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
-            from . import green_screen   # features.greenScreen, OFF: the background swap runs on the edited clip
-            green_screen.apply(db, p, tmp_vid, go, path_of, release)
-            from . import slow_magic     # features.slowMagic, OFF: one part of the clip in slow motion
-            slow_magic.apply(db, p, tmp_vid, go)
-            from . import loop_magic     # features.loopMagic, OFF: a seamless loop, last of the effects
-            loop_magic.apply(db, p, tmp_vid, go)
-            from . import timeline_render   # R49: music/SFX mix with ducking + caption burn-in (features.videoTimeline, OFF)
-            if tl is not None: timeline_render.apply(db, p, tmp_vid, has_audio(src_path), go, path_of, FFMPEG, media_dir(), tl, report=tl_report)
+        else: _render_edits(db, p, src_path, tmp_vid, edit, tl, tl_report, go)
         go(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
     except Exception as e:
-        for f in (tmp_vid, tmp_jpg):
-            try: os.remove(f)
-            except FileNotFoundError: pass
+        _remove(tmp_vid, tmp_jpg)
         job["attempts"] = int(job.get("attempts", 0)) + 1
         log.warning("render failed for %s (attempt %s): %s", pid, job["attempts"], e); db.rollback(); again()
         return finish("failed" if job["attempts"] >= MAX_ATTEMPTS else "queued", say(e))
@@ -318,32 +379,17 @@ def _process(db: Session, job_row: M.KV) -> str:
         if other_path: release(other_path)
     p = q = now()
     srcs = [db.get(M.MediaFile, x.split("/")[-1].split(".")[0], populate_existing=True) for x in [job["src"]] + ([duet["other"]] if duet and duet.get("other") else [])]
-    if not q or q.hidden or any(x is None or x.scan_status == "blocked" or not x.size for x in srcs) or job["src"] not in (q.media_url, (q.edit or {}).get("source")) or (tl is not None and q.media_url != job["was"]):      # size 0: its account was erased
-        for f in (tmp_vid, tmp_jpg):
-            try: os.remove(f)
-            except FileNotFoundError: pass
+    if _gone_meanwhile(q, srcs, job, tl):
+        _remove(tmp_vid, tmp_jpg)
         return finish("dropped", "The video was removed or replaced meanwhile")
     src_mf, wish = srcs[0], (p.edit or {}).get("goLive")
     edit["captions"] = (q.edit or {}).get("captions")      # saved meanwhile too; the trim and speed are the ones the file was made with
     vid_mf, vid_url = _new_media(db, p.author_id, tmp_vid, "video", "video/mp4", "mp4", src_mf)
-    # vlq #378: the measured output must respect the admin limit for its format (Short vs Full), not just the client's trim
-    from .user_app import setting as _ua
-    _fmt = (p.canvas or {}).get("videoFormat"); _au = db.get(M.User, p.author_id)
-    _lim = _ua(db, "limits.shortVideoMaxSec" if _fmt == "short" else "limits.postVideoMaxSec", _au)
-    if vid_mf.duration_sec and vid_mf.duration_sec > _lim + 1:
-        db.delete(vid_mf); db.flush()
-        try: os.remove(path_of(vid_url) or "")
-        except Exception: pass
+    if (_lim := _too_long(db, p, vid_mf, vid_url)) is not None:
         return finish("failed", f"Rendered video is {round(vid_mf.duration_sec)} s — longer than the {_lim} s allowed")
     _, poster_url = _new_media(db, p.author_id, tmp_jpg, "image", "image/jpeg", "jpg", src_mf)
     from . import ad_seen; approved = ad_seen.of_post(db, p.id)      # an approved ad with this post: a prepared video isn't a change by its author
-    kept = {}
-    if tl is not None:
-        new = timeline_render.cuts_of(tl); was = (q.edit or {}).get("tl") or {}; same = was.get("out") == job["was"]
-        edit["captions"], gone = timeline_render.move_captions(edit["captions"] or [], was.get("cuts") or [] if same else [], new, timeline_render.cuts_of(tl, hard=True), was.get("dropped") if same else [])
-        kept["tl"] = {"version": tl.get("version"), "out": vid_url, "cuts": new, "dropped": gone, "captionsNotBurned": int(tl_report.get("captionsNotBurned") or 0)}
-        cj = db.get(M.KV, ("captions", p.id))
-        if cj and (cj.value or {}).get("src") == job["was"]: cj.value = {**cj.value, "kept": True}   # they moved with the video
+    kept = _timeline_kept(db, p, q, job, edit, tl, tl_report, vid_url) if tl is not None else {}
     p.media_url, p.media_kind = vid_url, "video"
     media = list(p.media or [{"url": job["src"], "kind": "video"}])
     if media: media[0] = {**media[0], "url": vid_url, "kind": "video", "poster": poster_url}
@@ -354,13 +400,7 @@ def _process(db: Session, job_row: M.KV) -> str:
     for c in approved: ad_seen.keep(db, c)
     if held: voice_effects.release(p, wish)
     status = finish("done", None, out=vid_url, poster=poster_url, durationSec=vid_mf.duration_sec)
-    from . import storage
-    for url_, mime in ((vid_url, "video/mp4"), (poster_url, "image/jpeg")):   # s3 mode: rows are committed, now the bucket
-        name = url_.split("/")[-1]; storage.commit(os.path.join(media_dir(), name), name, mime)
-    try:
-        from . import hls
-        hls.queue_after_render(db, db.get(M.User, p.author_id), vid_url)   # features.hlsRenditions: adaptive ladder for the rendered file
-    except Exception as e: log.warning("hls queue failed for %s: %s", p.id, e)
+    _after_done(db, p, vid_url, poster_url)
     return status
 
 def take_job(db: Session) -> M.KV | None:
