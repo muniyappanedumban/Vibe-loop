@@ -2,13 +2,19 @@
 // Shown only while features.newAuthUI is ON. Sign-up, two-account codes, MFA and passkeys stay in SignIn (the existing screen).
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S, T } from '../theme/tokens';
+import { authLook, authPanel } from '../theme/authLook';
+import { isDark } from '../theme/appearance';
+import { design } from '../theme/designs';
+import { Ev } from '../lib/motionEvent';
 import { Screen, Btn, useToast } from '../components/UI';
 import { requestOtp, verifyOtp } from '../lib/sync';
 import { call } from '../lib/api';
 import { t as $t } from '../lib/config';
 
 export default function NewSignIn({ navigation }: { navigation: any }) {
+  const look = authLook(design());
   const [ident, setIdent] = useState(''); const [step, setStep] = useState<'id' | 'code'>('id');
   const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
   const { toast, show } = useToast();
@@ -33,10 +39,16 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
   };
   return (
     <Screen>
-      <View style={st.hero}><Text style={st.eyebrow}>{$t('app.screens.NewSignIn.welcome', 'Welcome back')}</Text>
+      {/* Brand block (approved preview): wordmark on a soft navy card; the card stays dark in both themes. */}
+      {/* Colours, radius and alignment come from the chosen design (authLook, all 11 designs, light + dark). */}
+      <Ev motionKey="both.signin_bg" kind="rise"><LinearGradient colors={look.hero as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.brand, { borderRadius: look.heroRadius, alignItems: look.align === 'center' ? 'center' : 'flex-start' }]}>
+        <Text style={st.wordmark} accessibilityRole="header">VibeLoop</Text>
+        <Text style={[st.wordmarkSub, { color: C.white }]}>HUSH & GLOW</Text>
+      </LinearGradient></Ev>
+      <View style={[st.hero, { alignItems: look.align === 'center' ? 'center' : 'flex-start' }]}><Text style={st.eyebrow}>{$t('app.screens.NewSignIn.welcome', 'Welcome back')}</Text>
         <Text style={st.h1}>{step === 'id' ? $t('app.screens.NewSignIn.title', 'Sign in to VibeLoop') : $t('app.screens.NewSignIn.enter_code', 'Enter the code')}</Text>
         <Text style={st.sub}>{step === 'id' ? $t('app.screens.NewSignIn.sub', 'We send a 6-digit code. No password needed.') : `${$t('app.screens.NewSignIn.sent_to', 'Sent to')} ${ident}`}</Text></View>
-      {step === 'id' ? (<>
+      <View style={authPanel(design(), isDark(), C.surface)}>{step === 'id' ? (<>
         <Text style={st.label}>{$t('app.screens.NewSignIn.id_label', 'Phone number or email')}</Text>
         <TextInput value={ident} onChangeText={setIdent} placeholder="98765 43210 or you@example.com" placeholderTextColor={C.inkSoft} autoCapitalize="none" keyboardType="default" style={st.input} accessibilityLabel={$t('app.screens.NewSignIn.id_label', 'Phone number or email')} />
         <Btn title={busy ? '…' : $t('app.screens.NewSignIn.send', 'Send code')} onPress={send} disabled={busy} />
@@ -45,6 +57,7 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
         <Btn title={$t('app.screens.NewSignIn.verify', 'Verify')} onPress={() => verify()} disabled={busy || code.length !== 6} />
         <Pressable onPress={() => { setStep('id'); setCode(''); }} accessibilityRole="button" style={st.link}><Text style={st.linkT}>{$t('app.screens.NewSignIn.other', 'Use a different number or email')}</Text></Pressable>
       </>)}
+      </View>
       {note ? <Text style={st.note} accessibilityRole="alert">{note}</Text> : null}
       {toast}
     </Screen>
@@ -52,7 +65,10 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
 }
 
 const st = StyleSheet.create({
-  hero: { paddingTop: S.md, paddingBottom: S.sm },
+  brand: { paddingVertical: S.xl, paddingHorizontal: S.xl, marginTop: S.sm },
+  wordmark: { color: C.white, fontSize: 30, fontWeight: '800', letterSpacing: -0.5 },
+  wordmarkSub: { opacity: 0.78, fontSize: 12, fontWeight: '700', letterSpacing: 3, marginTop: 4 },
+  hero: { paddingTop: S.lg, paddingBottom: S.sm },
   eyebrow: { ...T.small, color: C.pink, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' } as any,
   h1: { ...T.h1, color: C.ink, marginTop: 6 } as any,
   sub: { ...T.body, color: C.inkSoft, marginTop: 4 } as any,
