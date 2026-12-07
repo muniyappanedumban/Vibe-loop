@@ -996,12 +996,12 @@ def drop_sealed_files(db: Session, conv_id: str, urls: list[str]) -> list[str]:
 @router.post("/conv/{cid}/screenshot")
 def conv_screenshot(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """R44 item 3, iPhone: a screenshot can't be blocked there, only noticed. While the caller's Hush protection is in force, the others in
-    the chat are told. Nothing is stored in the chat; never says "blocked". At most one per person per chat every 10 s."""
+    the chat are told once per person per chat per day, so a burst of screenshots never repeats the notice. Never says "blocked"."""
     c = get_conv(db, cid, u)
     from .screen_protect import on_for
     if not on_for(db, u, "hush"): raise HTTPException(403, "Screenshot protection isn't on for you")
-    from .ratelimit import limiter, _deny
-    if (retry := limiter.hit(f"shot:{u.id}:{c.id}", 1, 10)): _deny(retry)
+    from .ratelimit import limiter
+    if limiter.hit(f"shot:{u.id}:{c.id}", 1, 86400): return {"ok": True}
     for t in [i for i in c.members if i != u.id]:
         chat_notice(db, t, "screenshot", f"{u.name} took a screenshot", "Detected on iPhone; it can't be blocked there", "ChatRoom", {"id": c.id})
     db.commit()

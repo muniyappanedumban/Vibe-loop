@@ -12,10 +12,14 @@ RIYA, A, B = "+919800000001", "+919800000002", "+919800000003"
 @pytest.fixture()
 def on(client, dated, monkeypatch):
     from app import config
+    monkeypatch.setenv("CONTACT_HMAC_KEYS", "key-2026-b,key-2026-a")
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "contactMatch", True); cache.clear()
     with SessionLocal() as db:
         for i, p in (("usr_riya", RIYA), ("u1", A), ("u2", B)): x = db.get(M.User, i); x.phone, x.phone_verified = p, True
-        db.merge(M.KV(ns="contact_find", key="u1", value=True)); db.commit()
+        db.merge(M.KV(ns="contact_find", key="u1", value=True))
+        import hashlib, hmac
+        mac = hmac.new(b"key-2026-b", A.encode(), hashlib.sha256).hexdigest()
+        db.merge(M.KV(ns="contact_hmac", key=mac, value="u1")); db.merge(M.KV(ns="contact_hmac_uid", key="u1", value=mac)); db.commit()
     yield; cache.clear()
 
 
@@ -74,7 +78,7 @@ def test_a_failing_lookup_tells_no_log_the_number(client, riya, on):
     from app import observability as O
     want(client, riya)
     with SessionLocal() as db: engine = db.get_bind()
-    def spoil(conn, cur, st, params, ctx, many): return (st + " ))" if "phone" in st and NUMBER in str(params) else st), params
+    def spoil(conn, cur, st, params, ctx, many): return (st + " ))" if " kv" in st.lower() and "ns" in st.lower() else st), params
     NUMBER = "9800000002"; event.listen(engine, "before_cursor_execute", spoil, retval=True)
     try:
         with pytest.raises(DBAPIError) as e: ask(client, riya, NUMBER)
@@ -96,3 +100,39 @@ def test_sentry_gets_no_bodies_and_no_variables(monkeypatch):
     got = {}; monkeypatch.setitem(sys.modules, "sentry_sdk", types.SimpleNamespace(init=lambda **k: got.update(k))); monkeypatch.setenv("SENTRY_DSN", "https://x@example.test/1")
     monkeypatch.setattr(O, "SENTRY", False); O.init_sentry()
     assert got["include_local_variables"] is False and got["max_request_body_size"] == "never" and got["send_default_pii"] is False
+
+
+def test_nothing_is_matched_without_the_server_key(client, riya, on, monkeypatch):
+    monkeypatch.delenv("CONTACT_HMAC_KEYS")
+    assert want(client, riya).status_code == 503 and ask(client, riya, A).status_code == 503
+
+
+def test_only_keyed_hashes_are_stored_and_removed_when_turned_off(client, riya, on):
+    want(client, riya)
+    with SessionLocal() as db:
+        rows = [(r.ns, r.key) for r in db.query(M.KV).filter(M.KV.ns.in_(["contact_hmac", "contact_hmac_uid"]))]
+        assert rows and all(RIYA not in k and RIYA[3:] not in k for _, k in rows) and not any(v == RIYA for r in db.query(M.KV) for v in [r.value])
+    assert want(client, riya, False).status_code == 200
+    with SessionLocal() as db: assert db.get(M.KV, ("contact_hmac_uid", "usr_riya")) is None
+
+
+def test_delete_my_data_turns_it_off_and_removes_the_keys(client, riya, on):
+    want(client, riya)
+    assert client.delete("/me/contacts/data", headers=riya).status_code == 200
+    assert client.get("/me/contacts/findable", headers=riya).json() == {"on": False}
+    with SessionLocal() as db: assert db.get(M.KV, ("contact_hmac_uid", "usr_riya")) is None
+
+
+def test_the_old_key_still_matches_after_rotation(client, riya, on, monkeypatch):
+    want(client, riya)
+    monkeypatch.setenv("CONTACT_HMAC_KEYS", "key-2027-c,key-2026-b,key-2026-a")
+    assert ids(ask(client, riya, A)) == ["u1"]
+
+
+def test_a_registration_survives_dropping_an_old_key(client, riya, on, monkeypatch):
+    from tests.conftest import login
+    u1 = login(client, "u1@demo.vibeloop.app")
+    monkeypatch.setenv("CONTACT_HMAC_KEYS", "key-new,key-old")
+    assert want(client, u1, False).status_code == 200 and want(client, u1).status_code == 200 and want(client, riya).status_code == 200
+    monkeypatch.setenv("CONTACT_HMAC_KEYS", "key-new")
+    assert ids(ask(client, riya, A)) == ["u1"]
