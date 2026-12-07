@@ -3280,7 +3280,7 @@ function useFeatureSwitches() {
   const flip = async (k: string, label: string) => {
     let why = '';
     const sens = reg.data?.find(x => x.key === k)?.sensitivity;
-    if (v2 && sens && sens !== 'normal') { const r = await ask(`Why change “${label}” for everyone? (kept in the audit log)`); if (!r || r.trim().length < 3) return; why = r.trim(); }
+    if (v2 && sens && sens !== 'normal') { const r = await ask(`Why change “${label}” for everyone? (kept in the audit log)`); if (!r || r.trim().length < 3) return; why = r.trim().slice(0, 300); }   // the server caps the reason at 300
     run(() => api(`/admin/config/base${why ? '?why=' + encodeURIComponent(why) : ''}`, { method: 'PUT', body: { ...base, features: { ...(base.features ?? {}), [k]: !on(k) } } }), `${label} ${on(k) ? 'switched off' : 'switched on'} for everyone`, layers.reload);
   };
   const sw = (k: string, label: string) => <span className="row fsw"><span className="small muted">{label}</span><Toggle label={label} on={on(k)} onClick={() => flip(k, label)} disabled={busy || !layers.data || !reg.data} /></span>;
