@@ -30,3 +30,16 @@ def test_db_layer_wins_over_pack(client, admin):
 def test_brand_names_not_in_coverage(client):
     m = client.get("/app-config?lang=mr").json()["languages"]["meta"]["mr"]
     assert m["coverage"] == 1.0          # all nav + actions present; name.* (brand words) don't count against it
+
+
+def test_drafts_only_while_the_admin_has_them_on(client, admin, monkeypatch):
+    """R84: machine-drafted app strings (reviewed=false) stay out of /app-config until features.langDrafts is on."""
+    from app.config_resolver import BASE
+    from app.cache import cache
+    from app import config
+    k = next(iter(__import__("app.i18n_packs", fromlist=["pack"]).pack("hi")["draft"]))
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); _packs_on(client, admin); cache.clear()
+    assert k not in client.get("/app-config?lang=hi").json()["languages"]["strings"]
+    monkeypatch.setitem(BASE["features"], "langDrafts", True); cache.clear()
+    assert client.get("/app-config?lang=hi").json()["languages"]["strings"][k]
+    cache.clear()

@@ -168,6 +168,7 @@ BASE["features"]["prefsBackup"] = False  # curated 020: a passphrase-locked file
 BASE["features"]["smartFolders"] = False  # audit-A H11: automatic Unread/Muted chat folders (vibeloop7), OFF until the admin turns it on
 BASE["features"]["smartReplyChoice"] = False  # curated 089: the person's own "Suggested replies" off switch in Hush settings, OFF until the admin turns it on
 BASE["features"]["hushCatchUp"] = True  # the Hush catch-up screen (released): its own admin switch (vibeloop7 admin sweep, vibeloop2)
+BASE["features"]["langDrafts"] = False  # R84: serve the packs' machine-drafted app strings (reviewed=false) — OFF until a native speaker reviews them (vibeloop2)
 BASE["features"]["catchUp"] = False  # audit-A G9: "You are all caught up" line in the Circle feed (vibeloop7), OFF until the admin turns it on
 BASE["features"]["commentThreads"] = False  # R95: collapsible comment threads (vibeloop7), OFF until the admin turns it on
 BASE["features"]["mentionSuggest"] = False  # R95: @mention suggestions in the comment box (vibeloop7), OFF until the admin turns it on
@@ -590,6 +591,9 @@ def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: i
     from . import i18n_packs as _packs  # code-shipped packs are the floor; the DB lang layer (admin) wins
     for k, v in _packs.pack(lang)["strings"].items():
         if k not in lang_strings: strings[k] = v
+    if (cfg.get("features") or {}).get("langDrafts") is True:      # R84: machine drafts of the most-seen app strings, only while the admin has them on (native review first)
+        for k, v in (_packs.pack(lang).get("draft") or {}).items():
+            if k not in lang_strings and k not in strings: strings[k] = v
     if "meta" not in cfg["languages"]:  # vibeloop3's ADMIN-1 may set it; otherwise computed from packs + this lang's DB strings
         cfg["languages"]["meta"] = {c: _packs.meta_for(c, lang_strings if c == lang else ((ls.get(f"lang:{c}") or {}).get("languages") or {}).get("strings"))
                                     for c in cfg["languages"].get("available", [])}
