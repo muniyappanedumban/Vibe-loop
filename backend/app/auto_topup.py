@@ -47,6 +47,27 @@ def new_mandate() -> dict:
             "note": "Test mode: no real payment mandate was taken and nothing is charged."}
 
 
+def _one(db: Session, adv_id: str, c: dict, out: dict) -> bool:
+    """One advertiser's top-up, inside its own savepoint. Returns True when a top-up was credited."""
+    from .journal import on_ad_topup
+    from .routes_advertisers import wallet, wallet_add
+    from .money_settled import may_begin; from .pay_orders import PayError
+    a = db.get(A.Advertiser, adv_id, with_for_update=True)
+    if a is None: out["skipped"].append({"advertiser": adv_id, "reason": "not found"}); return False
+    try: may_begin(db, None, a.owner_id)      # a background run: nothing may start while a money change is held (vibeloop1)
+    except PayError: out["skipped"].append({"advertiser": adv_id, "reason": "account closing"}); return False
+    if wallet(db, adv_id) >= c["thresholdPaise"]: return False
+    if a.status != "verified": out["skipped"].append({"advertiser": adv_id, "reason": "not verified"}); return False
+    if used_this_month(db, adv_id) + c["amountPaise"] > c["monthlyCapPaise"]:
+        out["skipped"].append({"advertiser": adv_id, "reason": "monthly cap reached"}); return False
+    o = M.Order(user_id=a.owner_id, kind="ad_topup", ref_id=adv_id, creator_id=None, amount=c["amountPaise"], currency="INR", provider="sandbox",
+                status="paid", paid_at=M.now_ms(), test_mode=True, note="auto top-up (test mode)")
+    db.add(o); db.flush()
+    if wallet_add(db, adv_id, "auto_topup", c["amountPaise"], idem=f"autotopup:{o.id}", order_id=o.id, note="test mode"):
+        on_ad_topup(db, o); return True
+    return False
+
+
 def run(db: Session) -> dict:
     from .journal import on_ad_topup
     from .routes_advertisers import wallet, wallet_add
@@ -57,26 +78,16 @@ def run(db: Session) -> dict:
     if not sandbox.enabled(): return {"ran": False, "reason": "test mode only"}
     if live_gateway(db): return {"ran": False, "reason": "a live gateway is configured; automatic top-up stays in test mode"}
     out = {"ran": True, "topups": 0, "skipped": []}
-    for row in db.scalars(select(M.KV).where(M.KV.ns == "autotopup")):
+    for row in db.scalars(select(M.KV).where(M.KV.ns == "autotopup")).all():      # materialised: no savepoint runs against a live cursor
         adv_id, c = row.key, cfg(db, row.key)
         if not c["enabled"] or c["thresholdPaise"] <= 0: continue
         if not c["mandate"]: out["skipped"].append({"advertiser": adv_id, "reason": "no payment mandate"}); continue
-        a = db.get(A.Advertiser, adv_id, with_for_update=True)
-        if a is None: out["skipped"].append({"advertiser": adv_id, "reason": "not found"}); continue
-        from .money_settled import may_begin; from .pay_orders import PayError
-        try: may_begin(db, None, a.owner_id)      # a background run: nothing may start while a money change is held; the owner is the user checked (vibeloop1)
-        except PayError: out["skipped"].append({"advertiser": adv_id, "reason": "account closing"}); continue
-        except Exception as e:      # one bad account must not stop the run for the rest (bg vibeloop8)
-            db.rollback(); out["skipped"].append({"advertiser": adv_id, "reason": f"check failed: {type(e).__name__}"}); continue
-        if wallet(db, adv_id) >= c["thresholdPaise"]: continue
-        if not a or a.status != "verified": out["skipped"].append({"advertiser": adv_id, "reason": "not verified"}); continue
-        if used_this_month(db, adv_id) + c["amountPaise"] > c["monthlyCapPaise"]:
-            out["skipped"].append({"advertiser": adv_id, "reason": "monthly cap reached"}); continue
-        o = M.Order(user_id=a.owner_id, kind="ad_topup", ref_id=adv_id, creator_id=None, amount=c["amountPaise"], currency="INR", provider="sandbox",
-                    status="paid", paid_at=M.now_ms(), test_mode=True, note="auto top-up (test mode)")
-        db.add(o); db.flush()
-        if wallet_add(db, adv_id, "auto_topup", c["amountPaise"], idem=f"autotopup:{o.id}", order_id=o.id, note="test mode"):
-            on_ad_topup(db, o); out["topups"] += 1
+        try:
+            with db.begin_nested():      # a SAVEPOINT per advertiser: one failure rolls back only that advertiser (bg vibeloop8)
+                topped = _one(db, adv_id, c, out)
+        except Exception as e:
+            out["skipped"].append({"advertiser": adv_id, "reason": f"check failed: {type(e).__name__}"}); continue
+        if topped: out["topups"] += 1      # counted only after its savepoint has been committed
     db.commit()
     return out
 
