@@ -1,5 +1,5 @@
 // Redesigned sign-in (owner order, 7 Dec): phone or email, a 6-digit code, then in. Reuses today's sign-in API (requestOtp, verifyOtp).
-// Shown only while features.newAuthUI is ON. Sign-up, two-account codes, MFA and passkeys stay in SignIn (the existing screen).
+// Shown only while features.newAuthUI is ON. Sign-up has one engine: the full SignIn sign-up (age, name, @ID, phone and email codes), opened from "Create an account". MFA and passkeys stay in SignIn too.
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -58,6 +58,11 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
         <Pressable onPress={() => { setStep('id'); setCode(''); }} accessibilityRole="button" style={st.link}><Text style={st.linkT}>{$t('app.screens.NewSignIn.other', 'Use a different number or email')}</Text></Pressable>
       </>)}
       </View>
+      {step === 'id' ? (
+        <Pressable onPress={() => navigation.navigate('SignIn', { tab: 'up' })} accessibilityRole="button" style={st.link}>
+          <Text style={st.linkT}>{$t('app.screens.NewSignIn.create', 'Create an account')}</Text>
+        </Pressable>
+      ) : null}
       {note ? <Text style={st.note} accessibilityRole="alert">{note}</Text> : null}
       {toast}
     </Screen>
