@@ -19,6 +19,7 @@ from . import models as M
 from .security import current_user
 from .config_resolver import BASE
 from .feature_registry import META
+from .glow_limits import lim
 
 router = APIRouter(tags=["glow-lists"])
 SWITCHES = ("festivalFlow", "foodieStreets", "mostLists", "lookSearch", "desiVibes")
@@ -125,7 +126,7 @@ def look(emoji: str = Query(..., min_length=1, max_length=8), cursor: int = Quer
     from .routes_search2 import open_to
     from .leaving import away_sql
     q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.author_id.in_(open_to(u)), away_sql(M.Post.author_id, u.id),  # noqa: E712
-                             M.Post.text.contains(emoji, autoescape=True), M.Post.at >= M.now_ms() - LOOK_DAYS * 86_400_000)
+                             M.Post.text.contains(emoji, autoescape=True), M.Post.at >= M.now_ms() - lim(db, u, "glowLookDays") * 86_400_000)
     if cursor: q = q.where(M.Post.at < cursor)
     rows = list(db.scalars(q.order_by(M.Post.at.desc()).limit(SCAN)))
     items = _show(db, u, [p.id for p in rows]); at = {p.id: p.at for p in rows}

@@ -109,5 +109,9 @@ def list_feedback(module: Literal["glow", "hush"] = "glow", a: M.User = Depends(
     rows = db.scalars(select(SearchFeedback).where(SearchFeedback.module == module).order_by(SearchFeedback.at.desc()).limit(200))
     return [{"q": r.q, "kind": r.kind, "note": r.note, "at": r.at} for r in rows]
 
+def _keep_days(db) -> int:
+    from .glow_limits import lim
+    return lim(db, None, "searchHistoryKeepDays")
+
 def purge_old(db: Session) -> int:
-    n = db.query(SearchLog).filter(SearchLog.at < M.now_ms() - KEEP_DAYS * 86_400_000).delete(synchronize_session=False); return n
+    n = db.query(SearchLog).filter(SearchLog.at < M.now_ms() - _keep_days(db) * 86_400_000).delete(synchronize_session=False); return n
