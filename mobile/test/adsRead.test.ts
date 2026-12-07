@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mayOpen, pageOn, shownPages } from '../src/ads/gates';
-import { countOrDash, ctrText, dayTotals, leadLine, rateText, taxRows } from '../src/ads/readModel';
+import { countOrDash, ctrText, dayTotals, leadLine, paragraphs, rateText, taxRows } from '../src/ads/readModel';
 
 test('the website role rule: no `can` shows everything; leads needs leads.read; reports need reports.read', () => {
   assert.equal(mayOpen(undefined, '/leads'), true);
@@ -17,7 +17,8 @@ test('a page with its own switch shows only while it is exactly true', () => {
   assert.equal(pageOn({ 'adworks.learn': 'yes' }, 'learn'), false);
   assert.equal(pageOn({ 'adworks.learn': true }, 'learn'), true);
   assert.equal(pageOn(null, 'leads'), true);                        // no switch of its own
-  assert.deepEqual(shownPages({}, ['billing.read']).map(p => p.page), ['invoices']);
+  assert.deepEqual(shownPages({}, ['billing.read']).map(p => p.page), ['billing', 'invoices']);
+  assert.deepEqual(shownPages({ 'adworks.adLibrary': true, 'adworks.ai': true, 'adworks.learn': true }, []).map(p => p.page), ['ad-library', 'ai', 'learn']);   // no role needed, the switch decides
 });
 
 test('numbers held back stay held back; ctr and day totals', () => {
@@ -40,4 +41,10 @@ test('GST: one state shows CGST and SGST, another state IGST; the rate from basi
   assert.deepEqual(taxRows({ cgst: 90, sgst: 90, igst: 0 }).map(r => r.label), ['CGST', 'SGST']);
   assert.deepEqual(taxRows({ cgst: 0, sgst: 0, igst: 180 }), [{ label: 'IGST', amount: 180 }]);
   assert.equal(rateText(1800), '18%');
+});
+
+
+test('a Learn article is plain paragraphs and list items, never HTML', () => {
+  assert.deepEqual(paragraphs('Hello\nthere\n\n- one\n- two\n\n<b>x</b>'), [{ kind: 'p', text: 'Hello there' }, { kind: 'li', text: 'one' }, { kind: 'li', text: 'two' }, { kind: 'p', text: '<b>x</b>' }]);
+  assert.deepEqual(paragraphs(null), []);
 });

@@ -25,3 +25,25 @@ export const loadResults = (cid: string) => call<GoalResults>('GET', `/business/
 export const loadReport = (cid: string) => call<Report>('GET', `/business/campaigns/${id(cid)}/report`);
 export const loadLeads = () => call<{ leads: Lead[]; retentionDays: number }>('GET', '/business/leads');
 export const loadInvoice = (iid: string) => call<InvoiceFull>('GET', `/business/invoices/${id(iid)}`);
+
+// ---- batch B (rows 10, 17, 27, 32, 33), checked on the backend decorators, 7 Dec ----
+//   GET /business/creatives?limit=50&before=            {items, next}  (campaign_wizard.library)
+//   GET /business/billing                               the wallet, spendable, month limit (routes_ad_billing.billing_json)
+//   GET /ads/library?q=&before=                         running ads (404 unless adworks.adLibrary is on for this person)
+//   GET /learn/guides?module=glow&section=ads-learn     guides of a section; /learn/guides/{slug}?module=glow one guide
+//   GET /business/campaigns/{cid}/suggestions           {enabled, items} (enabled false while adworks.ai is off)
+export type CreativeRow = { id: string; title?: string; headline?: string; kind?: string; format?: string; status: string; at: number };
+export type Billing = { wallet: number; spendable: number; spentThisMonth?: number; spendLimitMonth?: number | null; limitLeft?: number | null;
+  creditLimit?: number; gstOn: boolean; gstin?: string };
+export type LibraryAd = { campaignId: string; sponsor: string; verified: boolean; running: boolean; startAt: number; endAt: number;
+  impressionsRange?: string | null; spendRange?: string | null; creatives: { headline?: string; title?: string; body?: string }[] };
+export type Guide = { slug: string; title: string; summary?: string | null; minutes?: number; body?: string; updatedAt?: number };
+export type Suggestion = { kind: string; title: string; explain: string };
+
+const q = (v: string) => encodeURIComponent(v);
+export const loadCreatives = (before?: string | null) => call<{ items: CreativeRow[]; next: string | null }>('GET', `/business/creatives?limit=50${before ? `&before=${q(before)}` : ''}`);
+export const loadBilling = () => call<Billing>('GET', '/business/billing');
+export const loadAdLibrary = (find: string, before?: string | null) => call<{ ads: LibraryAd[]; next: string | null; note?: string }>('GET', `/ads/library?q=${q(find)}${before ? `&before=${q(before)}` : ''}`);
+export const loadGuides = (section: 'ads-learn' | 'ads-guide') => call<{ items: Guide[] }>('GET', `/learn/guides?module=glow&section=${section}`);
+export const loadGuide = (slug: string) => call<Guide>('GET', `/learn/guides/${id(slug)}?module=glow`);
+export const loadSuggestions = (cid: string) => call<{ enabled: boolean; items: Suggestion[] }>('GET', `/business/campaigns/${id(cid)}/suggestions`);
