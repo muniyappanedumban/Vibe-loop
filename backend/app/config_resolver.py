@@ -689,8 +689,9 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     from .feature_center import narrow as _rules      # R152: who may use what; before the registry, so that what depends on a closed feature closes too
     cfg = _rules(db, cfg, m.get("rules"), user, client, off, m.get("userToggles"))   # AD6: an allow grant may turn a feature ON for one person (lifts)
     from . import feature_registry as FR  # §04: protected keys, holds, dependencies, per-user rollout cohorts (deny wins)
-    feats, _ = FR.apply(cfg["features"], m.get("rollouts") or {}, m.get("holds") or {}, user.id if user else None,
-                        m.get("modes") or {}, cfg.get("modules") or {}, client)
+    rolls = m.get("rollouts") or {}
+    feats, _ = FR.apply(cfg["features"], rolls, m.get("holds") or {}, user.id if user else None,
+                        m.get("modes") or {}, cfg.get("modules") or {}, client, FR.where_for(db, user, rolls) if user else None)
     cfg = overlay({**cfg, "features": feats})
     from .feature_center import switchable   # R44/AD7: what people may switch off for themselves: the rules' userOff (and the old store, read as it)
     return nav_tabs(_REM.served({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"]),

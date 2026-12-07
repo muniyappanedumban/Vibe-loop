@@ -195,6 +195,16 @@ def chain(db: Session, country: str, state: str, district: str, pin: str) -> lis
         seen.add(k); z = zs[k]; out.append({"key": k, "name": z.get("name", k), "level": z.get("level", "region")}); k = z.get("parent")
     return out
 
+def where_of(db: Session, u: M.User) -> dict:
+    """R184: where a person is for a rollout: the profile state (else the PIN's state) and district. No GPS; what is unknown stays empty."""
+    p = u.profile or {}; st = (u.state or "").upper(); city = ""
+    pr = db.get(GeoPin, p["pin"]) if p.get("pin") else None
+    if pr and not st: st = pr.state_code
+    did = p.get("district") or (pr.district_id if pr else None)
+    d = db.get(GeoDistrict, did) if did else None
+    if d: city = d.name
+    return {"state": st, "city": city}
+
 @router.get("/me/region")
 def my_region(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = u.profile or {}
