@@ -181,6 +181,7 @@ META.update({"adworks.linkRecheck": ("glow", "vibeloop3", "normal", ["adsManager
 META.update({"uploadHealthGate": ("core", "vibeloop3", "normal", [])})   # gap L1544, OFF
 META.update({"searchMoreTypes": ("glow", "vibeloop3", "normal", [])})   # gap L362, OFF
 META.update({"partnerHubRoles": ("reach", "vibeloop3", "normal", ["adsManager"])})   # R169 §9, OFF
+META["adsManagerApp"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # R180 Ads Manager section in the app, OFF
 # vibeloop7's switch audit: Ads keys that had no META. Owner and module only; no dependencies are added, so nothing changes what is on or off
 # (adworks.ai and adworks.learn are R112_ON and must not start following adsManager).
 META.update({"adsManager": ("glow", "vibeloop3", "normal", []), "adworks.ai": ("glow", "vibeloop3", "normal", []), "adworks.learn": ("glow", "vibeloop3", "normal", []),

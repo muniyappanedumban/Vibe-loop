@@ -581,6 +581,7 @@ winnerDetails|Winner details|What a winner must give to receive a prize
 [D|Ads]
 ads|Boosts|Posts shown more for money
 adsManager|Ads Manager|Master switch for advertisers
+adsManagerApp|Ads Manager in the app|The Ads Manager section inside the main app, for advertisers (R180)
 adsDelivery|Ad delivery|Why an ad did or did not show
 adsOutcomeBilling|Pay per result|Pay for a lead, install or download
 adsGuide|Ads guide|Lessons for advertisers
