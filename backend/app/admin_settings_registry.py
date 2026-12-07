@@ -113,3 +113,22 @@ def _register():
     MC.register(TARGET)(apply)
     MC.LOOK[TARGET] = "Settings rules: compare the privacy, safety or money settings asked for with what people have now."
 _register()
+
+
+@router.get("/admin/settings-registry/{rid}/preview")
+def preview(rid: str, state: str = "", district: str = "", pin: str = "", uid: str = "", a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    """The effective value of one setting for a place the admin types (state code, STATE:district id, PIN), via its feature's location rule.
+    A setting with no feature gate has no location rule, and says so. With uid, the person's own value is read (logged)."""
+    from . import location_rules as LR
+    r = SR.BY_ID.get(rid)
+    if r is None: raise HTTPException(404, "Setting not found")
+    rule = SR.rules_of(db).get(rid) or {}
+    out = {"id": rid, "gate": r.get("gate"), "rule": rule, "location": None}
+    if r.get("gate"):
+        out["location"] = LR.effective_view(r["gate"], state, district, pin, None, None, "", a, db)
+    if uid:
+        u = db.get(M.User, uid)
+        if u is None: raise HTTPException(404, "Person not found")
+        audit(db, a.handle, "settings.preview_read", f"{rid} uid={uid}"[:300]); db.commit()
+        out["person"] = SR.state(db, u, r, SR.rules_of(db), None)
+    return out
