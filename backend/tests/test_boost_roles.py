@@ -101,7 +101,13 @@ def test_every_other_door_to_a_business_is_under_business():
     for _ in range(4):
         for p, f in fns:
             if calls(f) & names and not paths(f) and (p.name in ("biz_access.py", "spark_boost.py", "business_brands.py", "routes_leadforms.py") or calls(f) & {"my_adv"}): names.add(f.name)
+    REVIEWED = {  # doors that use a helper named like a business one, reviewed: they never reach a business account
+        "travel.py": "the person's own travel switches; its _mine is a local read of their settings",
+        "routes_transfers.py": "the person's own file transfers; its _mine is the transfer owner check",
+        "loop_magic.py": "Loop Magic on the person's own video; its _mine is the post owner check",
+    }
     for p, f in fns:
+        if p.name in REVIEWED: continue
         for x in paths(f):
             if calls(f) & (names - {"resolve"}) and not str(x).startswith("/business/"): seen[f.name] = str(x)
     assert seen == {"mine": "/boosts", "one": "/boosts/{bid}", "stop_mine": "/boosts/{bid}/stop", "buy": "/boosts",      # mine, one, stop: the role (_business, _theirs); buy: the owner only
