@@ -247,6 +247,7 @@ function ConvRow({ c, onPress: open, marked, onLong: hold, picked, onPick }: { c
 }
 
 function ChatRoomScreen({ navigation, route }: any) {
+  const selfieOn = useConfig(x => (x.cfg.features as any).reactionSelfie === true);   // L1284 Reaction Selfie (OFF)
   const cards = { mysteryDrop: useConfig(x => (x.cfg.features as any).mysteryDrop !== false), togetherTimer: useConfig(x => (x.cfg.features as any).togetherTimer !== false), placeDrop: useConfig(x => (x.cfg.features as any).placeDrop !== false) };   // L1792: the admin's switches (ON by default, as released)
   const deepfakeOn = useConfig(x => (x.cfg.features as any).reportDeepfake === true);   // L1484 (OFF): a report reason for made-up media of a real person
   const shown = useShown();
@@ -377,6 +378,14 @@ function ChatRoomScreen({ navigation, route }: any) {
     else await sendText(txt.trim(), { replyTo: reply?.id, sendAt: mode === 'later' ? Date.now() + 3600_000 : undefined });
     setTxt(''); setReply(null); if (mode !== 'text') { show(mode === 'later' ? 'Scheduled for 1 hour from now' : 'Sent as view-once'); setMode('text'); }
   });
+  /** L1284: answer one message with a selfie from the front camera: a photo reply the app shows round. */
+  const sendSelfie = (to: string) => run(async () => {
+    const list = await pickMany('camera', { allow: 'images', max: 1, front: true }); if (!list.length) return;
+    await mayGoPlain(c, 'photo');
+    if (!(await okToUploadNow(list[0].size ?? 0, 'hush'))) return;
+    await chat.send(id, { text: '', kind: 'file', replyTo: to, selfie: true }, { uri: list[0].uri, name: list[0].name, mime: list[0].mime, size: list[0].size }, true);
+    show(netOn ? $t("app.chat.screens.Chats.selfie_sending", "Selfie sending") : $t("app.chat.screens.Chats.selfie_offline", "Saved offline. It sends when you reconnect"));
+  });
   const sendMedia = (source: 'gallery' | 'camera', allow: 'all' | 'images' | 'videos' = 'all', cropFirst = false) => { setAttach(false); run(async () => {
     if (onceNoMedia) throw new Error($t('app.chat.screens.Chats.once_words_only', 'In this Sealed chat, view-once is for words only, so photos and videos are hidden.'));
     // V7 media: pick up to 10 photos/videos at once; each is its own message (caption on the first), uploads queue in order
@@ -469,6 +478,7 @@ function ChatRoomScreen({ navigation, route }: any) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
             {sel.reactions?.length ? <CChip icon="heart" label={`Reactions (${sel.reactions.length})`} onPress={() => { const who = sel.reactions.map(r => r.by === 'me' ? 'You' : r.by === 'someone' ? 'Someone' : c.members.find(mm => mm.id === r.by)?.name ?? 'Someone'); show(who.join(', ')); setSel(null); }} /> : null}{/* CAT10K M020 reaction summary (respects private reactions) */}
             <CChip icon="reply" label={$t("app.chat.screens.Chats.reply", "Reply")} onPress={() => { setReply(sel); setSel(null); }} />
+            {selfieOn && !sealMedia && !sel.pending ? <CChip icon="camera" label={$t("app.chat.screens.Chats.react_selfie", "Selfie")} onPress={() => { const to = sel.id; setSel(null); sendSelfie(to); }} /> : null}
             {threadsOn && c.group ? <CChip icon="reply" label={$t("app.chat.screens.Chats.reply_in_thread", "Reply in thread")} onPress={() => { navigation.navigate('GroupThread', { convId: id, rootId: (sel as any).threadRoot || sel.id, title: c.title }); setSel(null); }} /> : null}
             <CChip icon="star" label={sel.starred ? 'Unstar' : 'Star'} onPress={() => { run(() => chat.msgAction(id, sel.id, 'star')); setSel(null); }} />
             <CChip icon="pin" label={sel.pinned ? 'Unpin' : 'Pin'} onPress={() => { run(() => chat.msgAction(id, sel.id, 'pin')); setSel(null); }} />
@@ -625,6 +635,7 @@ const dateOf = (text: string) => { const k = parseToken(text); return k?.t === '
 const rowSig = (m: Msg, look: string) => [look, m.text, m.plain, m.edited, m.deleted, m.reactions.length, m.starred, m.pinned, m.opened, m.status, m.failed, m.attachment?.url ? 1 : 0, m.poll?.options.map(o => o.votes).join()].join('|');
 function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSnap, onMedia, onSealedOpen, onBroken, fs = 1, hold, onLoadMedia }: any) {
   const msg: Msg = m;
+  const selfieRound = useConfig(x => (x.cfg.features as any).reactionSelfie === true) && msg.selfie === true;   // L1284: OFF, it is a photo reply as before
   const bizNav = useNavigation<any>(); const payRef = (msg.ref as any)?.payRequest as { id: string; amount: number; status?: string } | undefined; const shopRef = (msg.ref as any)?.catalogue as { shop: string; title: string; price: number } | undefined;   // R163: a shop's item card in a chat
   // catalogued motion places (owner-approved 28 Nov): each one switchable by admin and off under Reduce Motion
   const moSend = useMotion('hush.send_message'); const moReact = useMotion('hush.reactions'); const moStar = useMotion('hush.star_message'); const moRead = useMotion('hush.delivered_read'); const moPoll = useMotion('hush.poll_in_chat');
@@ -675,7 +686,7 @@ function Bubble({ m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSna
         {msg.text ? <Text style={{ color: me ? 'rgba(255,255,255,.85)' : CC.inkSoft, marginTop: 2 }}>{msg.text}</Text> : null}
         <Text style={{ color: me ? '#fff' : CC.teal, fontWeight: '700', marginTop: S.xs, fontSize: 12 }}>{$t("app.chat.screens.Chats.open_in_glow", "Open in Glow →")}</Text>
       </Pressable>)
-    : msg.kind === 'file' && msg.attachment && isMediaAtt(msg.attachment) ? <ChatMediaBubble att={msg.attachment} caption={msg.text && msg.text !== msg.attachment.name ? msg.text : undefined} me={me} pending={msg.pending} progress={msg.progress} failed={msg.failed} onOpen={onMedia} hold={hold} onLoad={onLoadMedia} onBroken={onBroken} />
+    : msg.kind === 'file' && msg.attachment && isMediaAtt(msg.attachment) ? <ChatMediaBubble round={selfieRound} att={msg.attachment} caption={msg.text && msg.text !== msg.attachment.name ? msg.text : undefined} me={me} pending={msg.pending} progress={msg.progress} failed={msg.failed} onOpen={onMedia} hold={hold} onLoad={onLoadMedia} onBroken={onBroken} />
     : msg.kind === 'file' ? (
       <DocFile att={msg.attachment} me={me} pending={msg.pending}>
         <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="clip" size={20} color={me ? '#fff' : CC.teal} /></View>

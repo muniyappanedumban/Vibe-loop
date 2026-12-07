@@ -37,7 +37,7 @@ function InlineVideo({ uri, h, onError }: { uri: string; h: number; onError?: ()
 }
 
 /** Inline photo/video in a chat bubble. Pending (outbox) items show the local file with an upload overlay. */
-export function ChatMediaBubble({ att, caption, me, pending, progress, failed, onOpen, hold, onLoad, onBroken }: { onBroken?: () => Promise<unknown> | void; att: { url: string | null; kind?: string; mime?: string; durationSec?: number; size?: number }; caption?: string; me: boolean; pending?: boolean; progress?: number; failed?: string; onOpen: () => void; hold?: boolean; onLoad?: () => void }) {
+export function ChatMediaBubble({ att, caption, me, pending, progress, failed, onOpen, hold, onLoad, onBroken, round }: { round?: boolean; onBroken?: () => Promise<unknown> | void; att: { url: string | null; kind?: string; mime?: string; durationSec?: number; size?: number }; caption?: string; me: boolean; pending?: boolean; progress?: number; failed?: string; onOpen: () => void; hold?: boolean; onLoad?: () => void }) {
   const uri = absUrl(att.url); const kind = mediaKind(att); const h = 220; const [bad, setBad] = useState(false); const tried = React.useRef(false);
   React.useEffect(() => { setBad(false); }, [uri]);   // a fresh link: try again
   const broke = () => { if (pending) return; if (tried.current || !onBroken) return setBad(true); tried.current = true; Promise.resolve(onBroken()).catch(() => {}).finally(() => setBad(true)); };
@@ -52,8 +52,8 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
     </View>
   );
   return (
-    <View style={{ width: 230 }}>
-      <Pressable onPress={pending ? undefined : bad ? again : onOpen} accessibilityRole="button" accessibilityLabel={bad ? 'Couldn’t load. Tap to try again' : kind === 'video' ? 'Play video' : 'Open photo'} style={st.frame}>
+    <View style={{ width: round ? 112 : 230 }}>
+      <Pressable onPress={pending ? undefined : bad ? again : onOpen} accessibilityRole="button" accessibilityLabel={bad ? 'Couldn’t load. Tap to try again' : round ? $t("app.chat.media.open_selfie", "Open selfie reaction") : kind === 'video' ? 'Play video' : 'Open photo'} style={round ? [st.frame, { width: 112, height: 112, borderRadius: 56 }] : st.frame}>
         {!uri ? null : bad ? <View style={[st.center, { padding: 14 }]}><Text style={st.pendT}>{$t("app.chat.media.this", "This")} {kind === 'video' ? 'video' : 'photo'} {$t("app.chat.media.couldn_t_be_loaded_it_may_still_be_in_a_", "couldn’t be loaded. It may still be in a safety check, or removed. Tap to try again.")}</Text></View> : kind === 'image' ? <Image source={{ uri: picture(uri, 220) }} resizeMethod="resize" onError={broke} style={{ width: '100%', height: h }} resizeMode="cover" /> : <InlineVideo uri={uri} h={h} onError={broke} />}
         {kind === 'video' && !pending && !bad ? <View style={st.center}><View style={st.play}><Icon name="play" size={22} color="#fff" /></View></View> : null}
         {kind === 'video' && att.durationSec ? <View style={st.badge}><Text style={st.badgeT}>{fmtDur(att.durationSec)}</Text></View> : null}
