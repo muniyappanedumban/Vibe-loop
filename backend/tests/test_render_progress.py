@@ -52,3 +52,16 @@ def test_the_timeline_says_how_far_a_running_render_is(client, riya, monkeypatch
     with SessionLocal() as db:
         k = db.get(M.KV, ("render", "rp_p")); k.value = {**k.value, "status": "done"}; db.commit()
     assert client.get("/posts/rp_p/timeline", headers=riya).json()["renderProgress"] is None
+
+
+def test_a_silent_hung_ffmpeg_is_killed_at_the_limit(monkeypatch, tmp_path):
+    """bg vibeloop8: the limit must hold even when FFmpeg prints nothing (a stalled input or a blocked filter)."""
+    import time
+    fake = tmp_path / "ffmpeg"; fake.write_text("#!/bin/sh\nsleep 30\n"); fake.chmod(0o755)
+    monkeypatch.setattr(render, "FFMPEG", str(fake)); monkeypatch.setattr(render, "TIMEOUT_SEC", 2)
+    render._job.progress = lambda s: None
+    t0 = time.monotonic()
+    try:
+        with pytest.raises(subprocess.TimeoutExpired): render.run([str(fake), "-i", "x", "o.mp4"])
+    finally: render._job.progress = None
+    assert time.monotonic() - t0 < 8                                 # killed at the limit, not after the 30 s sleep
