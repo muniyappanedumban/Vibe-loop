@@ -1,16 +1,21 @@
 // Login safety screens: Security center, Two-factor (authenticator + recovery codes), Devices, Account activity.
 // All data comes from the server (/me/2fa, /me/sessions, /me/security-events); admin switches live in app-config.security.
+import { Ev } from '../lib/motionEvent';
+import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, Linking, ActivityIndicator } from 'react-native';
+import { View, Text, Linking, ActivityIndicator, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as Clipboard from 'expo-clipboard';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, useToast, Tag } from '../components/UI';
 import { call } from '../lib/api';
+import { Fx, useMotion } from '../lib/motion';
 import { signOut } from '../lib/sync';
 import { useConfig } from '../lib/config';
 import { ago } from '../lib/util';
+import { useAppPin } from '../lib/appPin';
+import { usePhoneAccounts } from '../lib/phoneKeys';
 
 type Sec = { twoFactor?: boolean; newDeviceAlerts?: boolean; sessionList?: boolean };
 const useSec = (): Sec => useConfig(s => (s.cfg as any).security) ?? { twoFactor: true, newDeviceAlerts: true, sessionList: true };
@@ -19,6 +24,7 @@ const useSec = (): Sec => useConfig(s => (s.cfg as any).security) ?? { twoFactor
 function useLoad<X>(path: string): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }
@@ -27,17 +33,23 @@ const Loading = ({ err, retry }: { err: string | null; retry: () => void }) => e
   : <ActivityIndicator style={{ marginTop: 30 }} color={C.violet} />;
 
 export function SecurityCenter({ navigation }: any) {
-  const sec = useSec(); const [mfa] = useLoad<{ enabled: boolean; recoveryCodesLeft: number; available: boolean }>('/me/2fa');
+  const moTick = useMotion('both.r132_settings_security_tick'); const moEnter = useMotion('both.r132_screen_login_security_enter');   // R132 (OFF until the admin)
+  const sec = useSec(); const [mfa] = useLoad<{ enabled: boolean; recoveryCodesLeft: number; available: boolean }>('/me/2fa'); const pwOn = useConfig(s => (s.cfg.features as any).passwordChange === true); const keysOn = useConfig(s => (s.cfg.features as any).passkeys === true);
+  const pinOn = useConfig(s => (s.cfg.features as any).duressPin === true), hasPin = useAppPin(s => !!s.pins); const shared = usePhoneAccounts();
   return (
     <Screen>
-      <Header title={$t("app.screens.Security.login_security", "Login & security")} sub={$t("app.screens.Security.keep_your_id_yours", "Keep your @ID yours")} />
+      <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.Security.login_security", "Login & security")} sub={$t("app.screens.Security.keep_your_id_yours", "Keep your @ID yours")} /></Fx>
       <Card>
         {sec.twoFactor !== false || mfa?.enabled ? <Row icon="lock" title={$t("app.screens.Security.two_factor_sign_in", "Two-factor sign-in")} sub={mfa ? (mfa.enabled ? `On · ${mfa.recoveryCodesLeft} recovery codes left` : 'Off · add an authenticator app') : '…'}
-          right={mfa ? <Tag label={mfa.enabled ? 'ON' : 'OFF'} color={mfa.enabled ? '#0D795C' : C.inkSoft} bg={mfa.enabled ? C.mintSoft : C.line} /> : undefined} onPress={() => navigation.navigate('TwoFactor')} /> : null}
+          right={mfa ? <Fx on={moTick} kind="pop" changesOnly trigger={mfa.enabled}><Tag label={mfa.enabled ? 'ON' : 'OFF'} color={mfa.enabled ? '#0D795C' : C.inkSoft} bg={mfa.enabled ? C.mintSoft : C.line} /></Fx> : undefined} onPress={() => navigation.navigate('TwoFactor')} /> : null}
         {sec.sessionList !== false ? <Row icon="layers" title={$t("app.screens.Security.your_devices", "Your devices")} sub={$t("app.screens.Security.see_where_you_re_signed_in_and_sign_devi", "See where you're signed in and sign devices out")} onPress={() => navigation.navigate('Devices')} /> : null}
         <Row icon="clock" title={$t("app.screens.Security.account_activity", "Account activity")} sub={$t("app.screens.Security.sign_ins_new_devices_and_security_change", "Sign-ins, new devices and security changes")} onPress={() => navigation.navigate('AccountActivity')} />
         <Row icon="link" title={$t("app.screens.Security.sign_in_email", "Sign-in email")} sub={$t("app.screens.Security.change_the_email_you_sign_in_with_codes_", "Change the email you sign in with (codes to old + new inbox)")} onPress={() => navigation.navigate('ChangeEmail')} />
+        {pwOn ? <Row icon="lock" title={$t("app.screens.Security.password", "Password")} sub={$t("app.screens.Security.change_password", "Change the password you sign in with")} onPress={() => navigation.navigate('ChangePassword')} /> : null}
+        {keysOn ? <Row icon="lock" title={$t("app.screens.Passkeys.title", "Passkeys")} sub={$t("app.screens.Passkeys.sub", "Sign in with your device's own lock instead of a code")} onPress={() => navigation.navigate('Passkeys')} /> : null}
+        {Platform.OS !== 'web' && (pinOn || hasPin) ? <Row icon="lock" title={$t("app.screens.AppPin.title", "App PIN")} sub={$t("app.screens.AppPin.sub", "Open VibeLoop with a PIN of its own instead of your phone's unlock")} onPress={() => navigation.navigate('AppPin')} /> : null}
         <Row icon="chat" title={$t("app.screens.Security.phone_number", "Phone number")} sub={$t("app.screens.Security.add_or_change_the_mobile_number_you_sign", "Add or change the mobile number you sign in with (code by SMS to the new number)")} onPress={() => navigation.navigate('AddPhone')} />
+        {shared ? <Row icon="user" title={$t("app.screens.PhoneAccounts.title", "Accounts on your number")} sub={$t("app.screens.PhoneAccounts.row", "Who can sign in with your mobile number")} onPress={() => navigation.navigate('PhoneAccounts')} /> : null}
         <Row icon="shield" title={$t("app.screens.Security.sign_in_another_device", "Sign in another device")} sub={$t("app.screens.Security.show_a_6_digit_code_or_approve_a_sign_in", "Show a 6-digit code, or approve a sign-in request — no SMS or email needed")} onPress={() => navigation.navigate('DeviceCode')} />
       </Card>
       <Section title={$t("app.screens.Security.privacy_standing", "Privacy & standing")}>
@@ -56,10 +68,10 @@ export function TwoFactor({ navigation }: any) {
   const { toast, show } = useToast();
   const [st, err, reload] = useLoad<{ enabled: boolean; recoveryCodesLeft: number; available: boolean }>('/me/2fa');
   const [setup, setSetup] = useState<{ secret: string; otpauth: string } | null>(null);
-  const [code, setCode] = useState(''); const [codes, setCodes] = useState<string[] | null>(null); const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState(''); const [codes, setCodes] = useState<string[] | null>(null); const [busy, setBusy] = useState(false); const [justOn, setJustOn] = useState(false);
   const run = async (fn: () => Promise<void>) => { setBusy(true); try { await fn(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const start = () => run(async () => { setSetup(await call('POST', '/me/2fa/setup')); setCode(''); });
-  const enable = () => run(async () => { const r = await call<any>('POST', '/me/2fa/enable', { code: code.trim() }); setCodes(r.recoveryCodes); setSetup(null); setCode(''); reload(); show('Two-factor is on'); });
+  const enable = () => run(async () => { const r = await call<any>('POST', '/me/2fa/enable', { code: code.trim() }); setCodes(r.recoveryCodes); setJustOn(true); setSetup(null); setCode(''); reload(); show('Two-factor is on'); });
   const disable = () => run(async () => { await call('POST', '/me/2fa/disable', { code: code.trim() }); setCode(''); setCodes(null); reload(); show('Two-factor is off'); });
   const newCodes = () => run(async () => { const r = await call<any>('POST', '/me/2fa/recovery-codes', { code: code.trim() }); setCodes(r.recoveryCodes); setCode(''); reload(); });
   const copy = async (t: string, what: string) => { await Clipboard.setStringAsync(t); show(`${what} copied`); };
@@ -79,7 +91,7 @@ export function TwoFactor({ navigation }: any) {
             </View>
           </Card>
         ) : st.enabled ? (<>
-          <Card><Row icon="check" tint="#0D795C" title={$t("app.screens.Security.two_factor_is_on", "Two-factor is on")} sub={`${st.recoveryCodesLeft} of 10 recovery codes left`} /></Card>
+          <Ev motionKey="hush.r72_hush_safety_privacy_two_step_enabled_shield" kind="rise" when={justOn}><Card><Row icon="check" tint="#0D795C" title={$t("app.screens.Security.two_factor_is_on", "Two-factor is on")} sub={`${st.recoveryCodesLeft} of 10 recovery codes left`} /></Card></Ev>
           <Section title={$t("app.screens.Security.change_it", "Change it")}>
             <Card>
               <Field label={$t("app.screens.Security.current_authenticator_or_recovery_code", "Current authenticator or recovery code")} value={code} onChangeText={setCode} autoCapitalize="none" placeholder="123456" />
@@ -123,7 +135,7 @@ export function Devices({ navigation }: any) {
     try { await call('DELETE', `/me/sessions/${s.id}`); if (s.current) { await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); return; } show(`Signed out ${s.device}`); reload(); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
-  const others = async () => { setBusy(true); try { const r = await call<any>('POST', '/me/sessions/revoke-others'); show(`Signed out ${r.revoked} other device(s)`); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const others = async () => { setBusy(true); try { const r = await call<any>('POST', '/me/sessions/revoke-others'); show(r.revoked === 1 ? 'Signed out 1 other device' : `Signed out ${r.revoked} other devices`); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
     <View style={{ flex: 1 }}>
       <Screen>

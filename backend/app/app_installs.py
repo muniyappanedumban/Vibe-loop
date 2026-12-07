@@ -35,7 +35,7 @@ def validate(objective: str, creative: dict):
     links = {k: creative.get(k) for k in STORES if creative.get(k)}
     for k, v in links.items():
         if not re.match(STORES[k], str(v)): raise HTTPException(400, f"{k} must be a Play Store / App Store link")
-    if objective == "app_installs" and not links: raise HTTPException(400, "App-install campaigns need androidUrl and/or iosUrl")
+    if objective == "app_installs" and not links: raise HTTPException(400, "Add the link to your app on Google Play, the App Store or both")
 
 def fraud(db: Session, adv_id: str, ev: dict, user: M.User | None, cid: str | None, how: str, click_at: int | None, at: int) -> str | None:
     """Reason to reject an install / first-open event, or None."""
@@ -61,7 +61,8 @@ def store(cid: str, platform: Literal["android", "ios"], u: M.User = Depends(cur
     now = M.now_ms(); key = f"s:{cid}:{u.id}:{day(now)}"
     if not db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)):
         db.add(A.AdEvent(campaign_id=cid, user_id=u.id, kind="store", session=platform, dedupe=key, cost=0, day=day(now))); db.commit()
-    if platform == "android" and not (u.profile or {}).get("teen"):
+    from .ads_auction import trackable
+    if platform == "android" and trackable(u, db):   # known adult + stored personalised-ads consent; everyone else gets the plain store link
         url += "&referrer=" + quote("vlclid=" + click_id(u.id, cid, now, c.advertiser_id), safe="")
     return {"url": url, "platform": platform, "label": LABEL}
 

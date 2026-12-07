@@ -12,6 +12,7 @@ import { C, R, S, T } from '../theme/tokens';
 import { Btn, Field, Tag } from './UI';
 import { Icon } from './Icon';
 import { call, online, useSession, ApiError } from '../lib/api';
+import { areaName } from '../lib/smallRules';
 
 export type PickedPlace = { place: string; lat: number | null; lng: number | null; approximate: boolean };
 type Hit = { name: string; address: string; lat: number | null; lng: number | null; placeId: string | null; source: 'google' | 'vibeloop' };
@@ -71,9 +72,10 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
       if (!p.granted) { setNote('Location permission is off. Search for a place instead — nothing else needs it.'); return; }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const c = { lat: coarse(pos.coords.latitude), lng: coarse(pos.coords.longitude) }; setArea(c);
-      let name = `Near ${c.lat}, ${c.lng}`;
-      if (online()) { try { name = (await call<{ name: string }>('GET', `/places/reverse?lat=${c.lat}&lng=${c.lng}`)).name; } catch (e: any) { if (e?.status === 403) setOff(true); } }
-      else { try { const g = (await Location.reverseGeocodeAsync({ latitude: c.lat, longitude: c.lng }))[0]; name = [g?.district || g?.name, g?.city || g?.subregion].filter(Boolean).join(', ') || name; } catch { /* keep coords name */ } }
+      let name = '';
+      if (online()) { try { name = areaName((await call<{ name: string }>('GET', `/places/reverse?lat=${c.lat}&lng=${c.lng}`)).name); } catch (e: any) { if (e?.status === 403) { setOff(true); return; } } }
+      if (!name) { try { const g = (await Location.reverseGeocodeAsync({ latitude: c.lat, longitude: c.lng }))[0]; name = areaName([g?.district || g?.name, g?.city || g?.subregion].filter(Boolean).join(', ')); } catch { /* no name: ask for it */ } }
+      if (!name) { setNote("We couldn't find your area's name. Type it above."); return; }   // never numbers: the server refuses them as a place
       setSel({ place: name, lat: c.lat, lng: c.lng, approximate: true });
     } catch { setNote("Couldn't get your location. Search for a place instead."); }
     finally { setBusy(false); }
@@ -93,7 +95,7 @@ export function LocationPicker({ visible, onClose, onPick, current }: { visible:
             <Field placeholder={$t("app.components.LocationPicker.search_a_place_caf_park_area", "Search a place — café, park, area…")} value={q} onChangeText={setQ} autoCorrect={false} accessibilityLabel={$t("app.components.LocationPicker.search_places", "Search places")} />
             {!off ? <Pressable onPress={useMyArea} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, backgroundColor: C.surface, borderRadius: R.lg, padding: S.md }}>
               <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="compass" size={18} color={C.violet} /></View>
-              <View style={{ flex: 1 }}><Text style={T.h3}>{$t("app.components.LocationPicker.use_my_area", "Use my area")}</Text><Text style={T.small}>{$t("app.components.LocationPicker.approximate_about_1_km_your_exact_spot_i", "Approximate (about 1 km) — your exact spot is never shared")}</Text></View>
+              <View style={{ flex: 1 }}><Text style={T.h3}>{$t("app.components.LocationPicker.use_my_area", "Use my area")}</Text><Text style={T.small}>{$t("app.components.LocationPicker.approximate_about_1_km_your_exact_spot_i", "Approximate (about 1 km) — your exact spot is never shared")} {$t("app.components.LocationPicker.map_service", "Your position goes to your phone maker’s map service to find the place’s name.")}</Text></View>
               {busy ? <ActivityIndicator color={C.violet} /> : null}
             </Pressable> : null}
             {note ? <Text style={[T.small, { color: C.inkSoft }]}>{note}</Text> : null}

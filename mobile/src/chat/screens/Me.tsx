@@ -1,4 +1,8 @@
+import { useMyBusiness } from '../../screens/BusinessPage';
+import { maySignOut } from '../../lib/maySignOut';
+import { dropPhoneKey } from '../../lib/phoneKeys';
 import { t as $t } from '../../lib/config';
+import { linkKey } from '../../lib/linkKey';
 import { date } from '../../lib/locale';
 import { R, S } from '../../theme/tokens';
 import { Fx, useMotion } from '../../lib/motion';
@@ -7,6 +11,7 @@ import { IN_STATES, stateForPin, stateName } from '../../lib/india';
 import { lexName } from '../../lib/lexicon';
 import { useMeSections } from '../../screens/MeSections';
 import React, { useEffect, useMemo, useState } from 'react';
+import { Ev } from '../../lib/motionEvent';
 import { switchModule } from '../../components/ModuleSwitch';
 import { CollapsibleSection } from '../../components/Collapsible';
 import { View, Text, Pressable, StyleSheet, FlatList, ScrollView } from 'react-native';
@@ -17,13 +22,14 @@ import { CC, AQUA } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { BubbleMoji } from '../BubbleMojiView';
 import { BUBBLEMOJI, BUBBLE_CATEGORIES } from '../bubblemoji';
+import { FavStar } from '../FavMojis';
 import { CScreen, CTop, CHeader, CAvatar, CCard, CBtn, CChip, CRow, CInput, CToggle, useCToast, ct, CIconBtn } from '../ui';
 import { useChat, chat } from '../useChat';
+import { forgetSealed } from '../sealGate';
 import { useSession, online, MAX_ACCOUNTS, forgetAccount } from '../../lib/api';
 import { useLimit } from '../../lib/config';
 import { switchAccount, signOut, signOutEverywhere } from '../../lib/sync';
-const alert = (m: string) => (globalThis as any).alert ? (globalThis as any).alert(m) : require('react-native').Alert.alert('Push', m);
-import { useConfig, loadConfig, LANG_NAMES, langCoverage, langNeedsReview, useT } from '../../lib/config';
+import { useConfig, loadConfig, LANG_NAMES, langCoverage, langNeedsReview, useT, offeredLangs, shownLang, langPacksOn } from '../../lib/config';
 import { call } from '../../lib/api';
 import { savePrivate } from '../../lib/privateAccount';
 import { privateDeps } from '../../lib/privateDeps';
@@ -46,7 +52,7 @@ export function ChatMe({ navigation }: any) {
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.idCard}>
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditProfile', { module: 'chat' })} accessibilityLabel={$t("app.chat.screens.Me.edit_profile", "Edit profile")}><CAvatar name={me?.name ?? ''} h={me?.hue ?? 180} size={60} uri={p?.avatar_chat ?? p?.avatar_social} /></Pressable>
         <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 20 }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 2 }}>{$t("app.chat.screens.Me.no_phone_number_linked_ever", "No phone number linked · ever")}</Text></View>
-        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('MyCode')} style={s.qrBtn} accessibilityLabel={$t("app.chat.screens.Me.my_code", "My code")}><ChatIcon name="qr" size={22} color={CC.ink} /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('MyCode')} style={s.qrBtn} accessibilityLabel={$t("app.chat.screens.Me.my_code", "My code")}><ChatIcon name="qr" size={22} color="#0B1F24" /></Pressable>
       </LinearGradient>
       </CollapsibleSection>
       <CollapsibleSection hush screen="ChatMe" id="accounts" index={1} title={$t("app.chat.screens.Me.accounts", "Accounts")} summary={`${sess.accounts.length}/${maxAcc}`}>
@@ -55,7 +61,7 @@ export function ChatMe({ navigation }: any) {
           <Fx key={a.id} on={moFan} kind="fan" trigger={i}><CRow title={a.name} sub={a.handle + (a.id === sess.activeId ? ' · active' : '')} right={a.id === sess.activeId ? <ChatIcon name="check" size={20} color={CC.teal} /> : (
             <View style={{ flexDirection: 'row', gap: 6 }}>
               <CBtn small title={$t("app.chat.screens.Me.switch", "Switch")} onPress={() => switchAccount(a.id).then(() => { chat.reset(); chat.loadAll(); loadConfig(); show(`Now using ${a.handle}`); }).catch(e => show(e.message, true))} />
-              <Pressable accessibilityRole="button" onPress={() => forgetAccount(a.id).then(() => show('Account removed from this device'))} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => maySignOut(a.id).then(ok => { if (ok) return forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show('Account removed from this device')); })} style={s.x} accessibilityLabel={`Remove ${a.handle}`}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable>
             </View>)} /></Fx>))}
         <CBtn small kind="ghost" icon="plus" title={sess.accounts.length >= maxAcc ? `Account limit reached (${maxAcc})` : 'Add another account'} disabled={sess.accounts.length >= maxAcc} onPress={() => navigation.navigate('SignIn', { add: true })} />
       </CCard>
@@ -76,7 +82,7 @@ export function ChatMe({ navigation }: any) {
         <CRow icon="clock" title={$t("app.chat.screens.Me.last_seen", "Last seen")} sub={$t("app.chat.screens.Me.off_you_also_won_t_see_others_last_seen", "Off = you also won't see others' last seen")} right={<CToggle value={p?.last_seen_visible !== false} onChange={v => save({ last_seen_visible: v })} label={$t("app.chat.screens.Me.last_seen", "Last seen")} />} />
         {feats.lifeReel !== false ? <CRow icon="spark" title={$t("app.chat.screens.Me.lifereel", "LifeReel")} sub={$t("app.chat.screens.Me.your_vibeloop_story_hush_counts_only_if_", "Your VibeLoop story — Hush counts only if you choose")} onPress={() => switchModule(navigation, 'social', { screen: 'LifeReel' })} /> : null}
         <E2eeRow />
-        {feats.push !== false ? <CRow icon="bell" title={$t("app.chat.screens.Me.push_notifications", "Push notifications")} sub={$t("app.chat.screens.Me.tap_to_re_register_this_device", "Tap to (re)register this device")} onPress={() => import('../../lib/push').then(m => m.registerPush()).then(r => alert(r.message))} /> : null}
+        {feats.push !== false ? <CRow icon="bell" title={$t("app.chat.screens.Me.push_notifications", "Push notifications")} sub={$t("app.chat.screens.Me.tap_to_re_register_this_device", "Tap to (re)register this device")} onPress={() => import('../../lib/push').then(m => m.registerPush()).then(r => show(r.message, !r.ok))} /> : null}
         <CRow icon="check" title={$t("app.chat.screens.Me.read_receipts", "Read receipts")} right={<CToggle value={!!p?.chat_read_receipts} onChange={v => save({ chat_read_receipts: v })} label={$t("app.chat.screens.Me.read_receipts", "Read receipts")} />} />
         <CRow icon="eye" title={$t("app.chat.screens.Me.glow_private_profile", "Glow · private profile")} sub={$t("app.chat.screens.Me.only_approved_followers_see_your_posts", "Only approved followers see your posts")} right={<CToggle value={!!p?.social_private} onChange={v => savePrivate(privateDeps, v).then(() => show('Saved')).catch(e => show(e.message, true))} label={$t("app.chat.screens.Me.private_social_profile", "Private social profile")} />} />
       </CCard>
@@ -87,7 +93,7 @@ export function ChatMe({ navigation }: any) {
       {/* vlq #374: Hush Me groups (config menus.meSections, module chat) instead of one long MORE list */}
       </CollapsibleSection>
       <HushSections navigation={navigation} />
-      <CBtn kind="ghost" icon="close" title={$t("app.chat.screens.Me.sign_out_of_this_account", "Sign out of this account")} style={{ marginTop: S.lg }} onPress={() => signOut().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] }))} />
+      <CBtn kind="ghost" icon="close" title={$t("app.chat.screens.Me.sign_out_of_this_account", "Sign out of this account")} style={{ marginTop: S.lg }} onPress={() => maySignOut().then(ok => ok && signOut().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] })))} />
     </CScreen>{toast}</View>
   );
 }
@@ -109,6 +115,7 @@ export function ChangeHandle({ navigation }: any) {
 }
 
 export function ChatSecurity({ navigation }: any) {
+  const keysOn = useConfig(s => (s.cfg.features as any).passkeys === true);
   const { toast, show } = useCToast(); const e2eeFlag = useFeature('e2ee'); const said = deviceWords(e2eeFlag, useMyKey(e2eeFlag));
   return (
     <View style={{ flex: 1 }}><CScreen>
@@ -117,16 +124,16 @@ export function ChatSecurity({ navigation }: any) {
         <View style={{ flexDirection: 'row', gap: 10 }}><ChatIcon name="shield" size={24} color="#C98A00" /><View style={{ flex: 1 }}>
           <Text style={ct.h3}>{said.title}</Text>
           <Text style={[ct.small, { marginTop: S.xs }]}>{said.body}{' '}
-            <Text style={{ color: CC.teal, fontWeight: '700' }} onPress={() => navigation.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">{$t("app.chat.screens.Me.learn_more", "Learn more")}</Text></Text>
+            <Text style={{ color: CC.teal, fontWeight: '700' }} {...linkKey(() => navigation.navigate('HushAbout', { section: 'e2ee' }))} onPress={() => navigation.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">{$t("app.chat.screens.Me.learn_more", "Learn more")}</Text></Text>
         </View></View>
       </CCard>
       <CCard style={{ marginTop: S.md }}>
-        <CRow icon="key" title={$t("app.chat.screens.Me.login_method", "Login method")} sub={$t("app.chat.screens.Me.one_time_code_to_your_email_no_phone_num", "One-time code to your email · no phone number, no password")} />
-        <CRow icon="lock" title={$t("app.chat.screens.Me.codes", "Codes")} sub="6 digits · 5 min expiry · locked after 5 wrong tries · rate limited" />
-        <CRow icon="user" title={$t("app.chat.screens.Me.passkeys", "Passkeys")} sub={$t("app.chat.screens.Me.not_ready_yet_planned_for_passwordless_d", "Not ready yet — planned for passwordless device sign-in")} />
-        <CRow icon="phone" title={$t("app.chat.screens.Me.this_device", "This device")} sub={$t("app.chat.screens.Me.session_token_kept_in_the_device_s_secur", "Session token kept in the device's secure storage")} />
+        <CRow icon="key" title={$t("app.chat.screens.Me.login_method", "Login method")} sub={$t("app.chat.screens.Me.one_time_code", "One-time code")} />
+        <CRow icon="lock" title={$t("app.chat.screens.Me.codes", "Codes")} sub="6 digits · work for 5 minutes · locked after 5 wrong tries" />
+        {keysOn ? <CRow icon="user" title={$t("app.chat.screens.Me.passkeys", "Passkeys")} sub={$t("app.screens.Passkeys.sub", "Sign in with your device's own lock instead of a code")} onPress={() => navigation.navigate('Passkeys')} /> : null}
+        <CRow icon="phone" title={$t("app.chat.screens.Me.this_device", "This device")} sub={$t("app.chat.screens.Me.your_sign_in_is_kept_in_this_phone_s_sec", "Your sign-in is kept in this phone's secure storage")} />
       </CCard>
-      <CBtn kind="coral" icon="close" title={$t("app.chat.screens.Me.sign_out_on_all_devices", "Sign out on all devices")} style={{ marginTop: S.lg }} onPress={() => signOutEverywhere().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] })).catch(e => show(e.message, true))} />
+      <CBtn kind="coral" icon="close" title={$t("app.chat.screens.Me.sign_out_on_all_devices", "Sign out on all devices")} style={{ marginTop: S.lg }} onPress={() => maySignOut().then(ok => ok && signOutEverywhere().then(() => navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'ChatMain' : 'SignIn' }] }))).catch(e => show(e.message, true))} />
     </CScreen>{toast}</View>
   );
 }
@@ -141,12 +148,12 @@ export function LanguageRegion() {
   };
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={$t("app.chat.screens.Me.region_lingo", "Region & Lingo")} sub={$t("app.chat.screens.Me.controls_labels_features_and_availabilit", "Controls labels, features and availability")} />
+      <Ev motionKey="both.r132_screen_language_enter" kind="rise"><CHeader title={$t("app.chat.screens.Me.region_lingo", "Region & Lingo")} sub={$t("app.chat.screens.Me.controls_labels_features_and_availabilit", "Controls labels, features and availability")} /></Ev>
       <CCard>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.app_language", "APP LANGUAGE")}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{cfg.languages.available.map(l => <CChip key={l} label={`${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}${langNeedsReview(l) ? ' · needs review' : ''}`} active={cfg.resolvedFor.lang === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View>
-        <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.all_22_scheduled_languages_of_india_part", "All 22 scheduled languages of India. “partial” = some screens translated; “English text” = you can pick it now, the words stay in English until its pack is ready. “needs review” = drafted by machine, not yet checked by a native speaker.")}</Text>
-        <Text style={[ct.small, { marginTop: S.xs }]}>{$t("app.chat.screens.Me.country_india_vibeloop_is_for_india_only", "Country: India. VibeLoop is for India only (owner R90), so there is nothing to choose here.")}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{offeredLangs(cfg).map(l => <CChip key={l} label={`${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}${langNeedsReview(l) ? ' · needs review' : ''}`} active={shownLang(cfg) === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View>
+        {langPacksOn(cfg.features as any) ? <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.all_22_scheduled_languages_of_india_part", "All 22 scheduled languages of India. “partial” = some screens translated; “English text” = you can pick it now, the words stay in English until its pack is ready. “needs review” = drafted by machine, not yet checked by a native speaker.")}</Text> : <Text style={[ct.tiny, { marginBottom: 6 }]}>{$t("app.chat.screens.Me.english_only_for_now", "English only for now. More languages arrive once a native speaker has checked each one.")}</Text>}
+        <Text style={[ct.small, { marginTop: S.xs }]}>{$t("app.chat.screens.Me.country_india_vibeloop_is_for_india_only", "Country: India. VibeLoop is for India only, so there is nothing to choose here.")}</Text>
       </CCard>
       {true ? <CCard style={{ marginTop: S.md }}>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.state_union_territory_optional", "STATE / UNION TERRITORY (OPTIONAL)")}</Text>
@@ -158,9 +165,9 @@ export function LanguageRegion() {
       <CCard style={{ marginTop: S.md }}>
         <CRow icon="globe" title={`Zone: ${cfg.resolvedFor.zone}`} sub={$t("app.chat.screens.Me.set_by_vibeloop_from_your_country", "Set by VibeLoop from your country")} />
         <CRow icon="crown" title={`Plan slab: ${cfg.resolvedFor.slab}`} sub={$t("app.chat.screens.Me.based_on_your_audience_size_affects_limi", "Based on your audience size; affects limits and fees")} />
-        <CRow icon="spark" title={`Config v${cfg.version}`} sub={`Platform fee ${(cfg.fees.platformFee * 100).toFixed(0)}% · max group ${cfg.limits.maxGroupSize ?? '—'}`} />
+        <CRow icon="spark" title={'Fees and group size'} sub={`Platform fee ${(cfg.fees.platformFee * 100).toFixed(0)}% · max group ${cfg.limits.maxGroupSize ?? '—'}`} />
       </CCard>
-      {cfg.banner ? <CCard style={{ marginTop: S.md, backgroundColor: CC.tealSoft }}><Text style={{ fontWeight: '700' }}>{typeof cfg.banner === 'string' ? cfg.banner : cfg.banner.text}</Text></CCard> : null}
+      {cfg.banner ? <CCard style={{ marginTop: S.md, backgroundColor: CC.tealSoft }}><Text style={{ fontWeight: '700', color: CC.ink }}>{typeof cfg.banner === 'string' ? cfg.banner : cfg.banner.text}</Text></CCard> : null}
     </CScreen>{toast}</View>
   );
 }
@@ -176,7 +183,7 @@ export function BubbleMojiGallery() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingBottom: S.md }}>{['All', ...BUBBLE_CATEGORIES].map(c => <CChip key={c} label={c} active={cat === c} onPress={() => setCat(c)} />)}</ScrollView>
         </View>}
         renderItem={({ item }) => <Pressable accessibilityRole="button" onPress={() => setSel(item.id)} style={s.cell} accessibilityLabel={item.name}><BubbleMoji id={item.id} size={46} /></Pressable>} />
-      {sel ? <View style={s.sheet}><BubbleMoji id={sel} size={80} /><View style={{ flex: 1 }}><Text style={ct.h3}>{BUBBLEMOJI[sel - 1].name}</Text><Text style={ct.small}>#{sel} · {BUBBLEMOJI[sel - 1].category}</Text></View><Pressable accessibilityRole="button" onPress={() => setSel(null)} accessibilityLabel={$t("app.chat.screens.Me.close", "Close")}><ChatIcon name="close" /></Pressable></View> : null}
+      {sel ? <View style={s.sheet}><BubbleMoji id={sel} size={80} /><View style={{ flex: 1 }}><Text style={ct.h3}>{BUBBLEMOJI[sel - 1].name}</Text><Text style={ct.small}>#{sel} · {BUBBLEMOJI[sel - 1].category}</Text></View><FavStar id={sel} /><Pressable accessibilityRole="button" onPress={() => setSel(null)} accessibilityLabel={$t("app.chat.screens.Me.close", "Close")}><ChatIcon name="close" /></Pressable></View> : null}
     </View>
   );
 }
@@ -186,6 +193,12 @@ const s = StyleSheet.create({
   cell: { flex: 1, maxWidth: '20%', aspectRatio: 1, borderRadius: R.md, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center' },
   sheet: { position: 'absolute', left: 12, right: 12, bottom: 24, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: CC.surface, borderRadius: 24, padding: S.lg, borderWidth: 1, borderColor: CC.line },
 });
+
+/** R153: the business this account works for, next to the accounts it can switch to. */
+function BusinessRow({ navigation }: any) {
+  const b = useMyBusiness(); if (!b) return null;
+  return <CCard style={{ marginBottom: S.sm }}><CRow icon="user" title={b.name} sub={$t("app.screens.BusinessPage.your_business", "Your business")} onPress={() => navigation.navigate('BusinessHome')} /></CCard>;
+}
 
 /** Shared account switcher (reachable from both modules). Max 5 accounts per device. */
 export function Accounts({ navigation }: any) {
@@ -197,9 +210,10 @@ export function Accounts({ navigation }: any) {
       {sess.accounts.map(a => (
         <CCard key={a.id} style={{ marginBottom: S.sm }}>
           <CRow title={a.name} sub={a.handle} right={a.id === sess.activeId ? <ChatIcon name="check" size={22} color={CC.teal} /> : <CBtn small title={$t("app.chat.screens.Me.switch", "Switch")} onPress={() => switchAccount(a.id).then(() => { chat.reset(); loadConfig(); navigation.reset({ index: 0, routes: [{ name: sess.module === 'chat' ? 'ChatMain' : 'Main' }] }); }).catch(e => show(e.message, true))} />} />
-          {a.id !== sess.activeId ? <CBtn small kind="ghost" title={$t("app.chat.screens.Me.remove_from_this_device", "Remove from this device")} onPress={() => forgetAccount(a.id).then(() => show('Removed'))} /> : null}
+          {a.id !== sess.activeId ? <CBtn small kind="ghost" title={$t("app.chat.screens.Me.remove_from_this_device", "Remove from this device")} onPress={() => maySignOut(a.id).then(ok => { if (ok) return forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show('Removed')); })} /> : null}
         </CCard>))}
-      {!sess.accounts.length ? <Text style={ct.small}>{$t("app.chat.screens.Me.no_signed_in_accounts_offline_demo_mode_", "No signed-in accounts. Offline demo mode is active.")}</Text> : null}
+      {!sess.accounts.length ? <Text style={ct.small}>{$t("app.chat.screens.Me.no_signed_in_accounts", "No signed-in accounts.")}</Text> : null}
+      <BusinessRow navigation={navigation} />
       <CBtn icon="plus" title={sess.accounts.length >= maxAcc ? 'Limit reached — remove one to add' : 'Add account'} disabled={sess.accounts.length >= maxAcc} onPress={() => navigation.navigate('SignIn', { add: true })} style={{ marginTop: S.sm }} />
       <Text style={[ct.small, { marginTop: 10 }]}>{$t("app.chat.screens.Me.each_account_signs_in_with_its_own_id_an", "Each account signs in with its own @ID and one-time code. Up to 5 accounts can share one email.")}</Text>
     </CScreen>{toast}</View>

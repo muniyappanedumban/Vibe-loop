@@ -9,8 +9,6 @@
                      entries stay sealed until everyone has taken part or the week ends.
 """
 import logging
-import os
-import sys
 import threading
 from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -22,7 +20,7 @@ from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
-from ..routes_addons import on, need, push, who, conv_for, DAY
+from ..routes_addons import on, need, push, push_always, who, conv_for, DAY
 
 log = logging.getLogger("vibeloop.addons.b15")
 router = APIRouter()
@@ -145,11 +143,19 @@ def card_create(b: CardIn, u: M.User = Depends(current_user), db: Session = Depe
 
 @router.patch("/addons/b15/cards/{card_id}")
 def card_edit(card_id: str, b: CardPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_CARD, "Expense Cards"); c = my_card(db, card_id, u)
+    need(db, u, F_CARD, "Expense Cards"); restricted(u); c = my_card(db, card_id, u)
     if b.name is not None: c.name = b.name.strip()
-    if b.upi is not None: c.upi = b.upi.strip().lower()
+    was = c.upi
+    if b.upi is not None and b.upi.strip().lower() != was:      # every change tells the whole chat
+        from ..ratelimit import limiter
+        if limiter.hit(f"cardupi:{u.id}", 5, 86_400): db.rollback(); raise HTTPException(429, "You can change a UPI ID 5 times a day")
+        c.upi = b.upi.strip().lower()
     if b.note is not None: c.note = b.note.strip()
-    db.commit(); return card_json(db, c, u)
+    chats = db.scalars(select(B15CardShare.conv_id).where(B15CardShare.card_id == c.id)).all() if c.upi != was else []
+    db.commit()
+    for conv in filter(None, (db.get(M.Conv, x) for x in chats)):      # a card people trust must not quietly lead to another account
+        for m in others(conv, u.id): push_always(m, "A shared payee card changed", f"{c.name} has a new UPI ID. Ask the person before you pay.", "ExpenseCards", {"convId": conv.id})
+    return card_json(db, c, u)
 
 @router.delete("/addons/b15/cards/{card_id}")
 def card_delete(card_id: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -334,12 +340,12 @@ def fire_due(db: Session, conv_ids: list[str] | None = None) -> int:
     q = select(B15Countdown).where(B15Countdown.fired == False, B15Countdown.target_at <= now_ms())  # noqa: E712
     if conv_ids is not None: q = q.where(B15Countdown.conv_id.in_(conv_ids or ["-"]))
     from ..v2common import blocked_pair
-    rows = db.scalars(q.limit(500)).all()
+    rows = db.scalars(q.limit(500).with_for_update(skip_locked=True).execution_options(populate_existing=True)).all()      # two at once (a reader and the job): one push
     for d in rows:
         d.fired = True
         c = db.get(M.Conv, d.conv_id)
-        if c and on(db, None, F_CD) and not blocked_pair(db, c):
-            for m in c.members: push(m, f"⏳ {d.title} — it's time!", "The countdown just hit zero", "CountdownTogether", {"convId": c.id})
+        if c and not blocked_pair(db, c):
+            for m in [x for x in c.members if on(db, db.get(M.User, x), F_CD)]: push(m, f"⏳ {d.title} — it's time!", "The countdown just hit zero", "CountdownTogether", {"convId": c.id})
     if rows: db.commit()
     return len(rows)
 
@@ -418,9 +424,10 @@ def ring_due(db: Session) -> int:
     """Pending wake-ups that are due ring their sleeper; rung ones nobody confirmed within 12 hours become missed."""
     from ..v2common import blocked_between
     t = now_ms(); n = 0
-    for w in db.scalars(select(B15WakeCall).where(B15WakeCall.status == "pending", B15WakeCall.due_at <= t).limit(500)).all():
+    for w in db.scalars(select(B15WakeCall).where(B15WakeCall.status == "pending", B15WakeCall.due_at <= t).limit(500).with_for_update(skip_locked=True).execution_options(populate_existing=True)).all():
         n += 1
         if blocked_between(db, w.from_id, w.to_id): w.status = "cancelled"; continue   # blocked since it was set
+        if not on(db, db.get(M.User, w.to_id), F_WAKE): w.status = "cancelled"; continue      # off for the sleeper: its time passes without a push
         w.status, w.rung_at = "rung", t
         f = db.get(M.User, w.from_id)
         push(w.to_id, f"⏰ Wake up! — {f.name if f else 'your buddy'}", w.note or "Tap “I'm up” to keep your streak", "WakeUpBuddy")
@@ -496,9 +503,7 @@ def b15_loop(stop: threading.Event, every_sec: int = 30):
         except Exception: log.exception("b15 tick failed"); db.rollback()
         finally: db.close()
 
-_STOP = threading.Event()
-if "pytest" not in sys.modules and not os.environ.get("VIBELOOP_NO_LOOPS"):
-    threading.Thread(target=b15_loop, args=(_STOP,), daemon=True, name="addons-b15").start()
+# started by main.start_loops, under the leader lock
 
 # =====================================================================
 # Staff

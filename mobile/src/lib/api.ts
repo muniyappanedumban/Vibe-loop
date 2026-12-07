@@ -1,10 +1,13 @@
 import { Platform } from 'react-native';
 import { create } from 'zustand';
+import { reading } from './pulled';
+import { noteViews } from './mediaView';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { searchKeys } from './settingsSearch';
 import { moveTo, onLeave, same, scope } from './accountScope';
+import { readBlocked, SUSPENDED_SIGN_IN, useBlocked } from './blockedPost';
 
 // Default API: EXPO_PUBLIC_API_URL at build time, else emulator/localhost. Changeable at runtime on the sign-in screen.
 const DEFAULT_URL = process.env.EXPO_PUBLIC_API_URL || (Platform.OS === 'android' ? 'http://10.0.2.2:8787' : 'http://localhost:8787');
@@ -18,7 +21,7 @@ const secure = {
   },
 };
 export type Account = { id: string; handle: string; name: string; hue: number };
-type Session = { apiUrl: string; mode: 'none' | 'online' | 'demo'; module: 'social' | 'chat'; accounts: Account[]; activeId: string | null; email: string | null;
+type Session = { apiUrl: string; mode: 'none' | 'online'; module: 'social' | 'chat'; accounts: Account[]; activeId: string | null; email: string | null;
   token: string | null; lastSync: number | null; error: string | null;
   setApiUrl: (u: string) => void; setMode: (m: Session['mode']) => void; setModule: (m: Session['module']) => void };
 export const useSession = create<Session>()(persist(set => ({
@@ -27,6 +30,7 @@ export const useSession = create<Session>()(persist(set => ({
   setApiUrl: apiUrl => { if (__DEV__) set({ apiUrl: apiUrl.replace(/\/$/, '') }); }, setMode: mode => set({ mode }), setModule: module => set({ module }),
 }), { name: 'vibeloop-session', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ apiUrl: s.apiUrl, mode: s.mode, module: s.module, accounts: s.accounts, activeId: s.activeId, email: s.email, lastSync: s.lastSync }) as any,
   merge: (p: any, cur) => {
+    if (p?.mode === 'demo') p = { ...p, mode: 'none' };   // R151: the offline demo is gone; a phone that was in it starts at the welcome screen
     // Someone signed in while the stored session was still being read: they stay active; the stored accounts are added to the list.
     if (cur.token && cur.activeId) return { ...cur, ...(p ?? {}), ...(__DEV__ ? {} : { apiUrl: DEFAULT_URL }), activeId: cur.activeId, token: cur.token, mode: cur.mode, email: cur.email, accounts: [...(p?.accounts ?? []).filter((a: Account) => !cur.accounts.some(c => c.id === a.id)), ...cur.accounts] };   // the limit is for adding: nobody is dropped here, with a token left behind
     let out = cur; moveTo(p?.activeId ?? cur.activeId, () => { out = { ...cur, ...(p ?? {}), ...(__DEV__ ? {} : { apiUrl: DEFAULT_URL }) }; }); return out; } }));
@@ -48,8 +52,9 @@ export const registerOutboxPurge = (fn: (account: string) => void) => { purgeOut
 /** Other per-account local state registers its clean-up here (no import cycle: the store imports api, not the other way). */
 const forgetHooks: ((account: string) => void)[] = [];
 export const onForgetAccount = (fn: (account: string) => void) => { if (!forgetHooks.includes(fn)) forgetHooks.push(fn); };
-export async function forgetAccount(id: string) {
-  await secure.set(id, null); await secure.set('rt.' + id, null); purgeOutbox?.(id);
+/** keep: the server ended the sign-in, not the person. What wasn't sent yet waits for this account to sign in again (lib/outbox KEEP_MS). */
+export async function forgetAccount(id: string, keep = false) {
+  await secure.set(id, null); await secure.set('rt.' + id, null); if (!keep) purgeOutbox?.(id);
   { const k = searchKeys(id); await AsyncStorage.multiRemove([k.favs, k.recent]).catch(() => {}); }
   for (const f of forgetHooks) { try { f(id); } catch { /* one failing clean-up never stops the others */ } }      // settings-search lists of this account (every way out: sign-out, everywhere, remove, expired)
   const s = useSession.getState(); const rest = s.accounts.filter(a => a.id !== id);
@@ -60,7 +65,8 @@ export async function forgetAccount(id: string) {
 export async function saveToken(t: string | null) { useSession.setState({ token: t }); }
 
 export class ApiError extends Error { constructor(public status: number, msg: string, public retryAfter?: number, public body?: any) { super(msg); } }
-export const APP_VERSION = '1.0.0';
+/** Goes up with every release, also in app.json and package.json (test/appVersion.test.ts): the server asks people to update, and limits a feature to newer apps, by it. */
+export const APP_VERSION = '1.1.0';
 /** Stable random id for this install (sent as x-device-id so the server can list devices and spot new ones). */
 let DEVICE_ID = '';
 // HTTP header values must be plain ASCII (Android's OkHttp rejects anything else), so strip the rest.
@@ -73,60 +79,93 @@ export async function loadDeviceId() {
 }
 loadDeviceId();
 /** Platform gates from the server: force-update (426) or maintenance (503). App root shows a blocking screen. */
-import { shouldRefresh, singleFlight, switchedSince, gateAfterRefresh, type RefreshOutcome } from './tokenRefresh';
+import { shouldRefresh, singleFlight, switchedSince, gateAfterRefresh, refreshPause, refreshRefused, keepRenewed, renewsSession, type RefreshOutcome } from './tokenRefresh';
 export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspended' | 'session' | 'region'; message: string }>(() => ({ kind: null, message: '' }));
 /** CAT10K M028: short-lived private-chat unlock token (memory only, never stored). Sent as X-Private-Unlock. */
 export const usePrivateUnlock = create<{ token: string | null; until: number }>(() => ({ token: null, until: 0 }));
 onLeave(() => usePrivateUnlock.setState({ token: null, until: 0 }));   // one account's unlock is never sent as another's
-/** EM-20-006 token rotation (dendo-01): on a 401, exchange the stored refresh token once (POST /auth/refresh) for a new
+/** EM-20-006 token rotation (server lane): on a 401, exchange the stored refresh token once (POST /auth/refresh) for a new
  *  access + refresh pair and retry. Concurrent 401s share one refresh (each refresh token works only once; replaying an
- *  old one ends the session on the server). A failed refresh signs the account out. Servers without /auth/refresh → no-op. */
-export const refreshOutcome = singleFlight(async (): Promise<RefreshOutcome> => {
-    const { apiUrl, activeId } = useSession.getState(); if (!activeId) return { why: 'none' };
+ *  old one ends the session on the server). A refused refresh signs the account out; a busy or broken server doesn't. Servers without /auth/refresh → no-op. */
+const notBefore = new Map<string, number>();   // account → no renewal before this time
+const renewals = new Map<string, Promise<RefreshOutcome>>();   // one at a time per account, whoever asks
+const renew = (id: string) => { let p = renewals.get(id); if (!p) { p = renewNow(id).finally(() => { renewals.delete(id); }); renewals.set(id, p); } return p; };
+export const refreshOutcome = singleFlight(async (): Promise<RefreshOutcome> => { const id = useSession.getState().activeId; return id ? renew(id) : { why: 'none' }; }, () => useSession.getState().activeId);   // per account: B never shares A's renewal
+async function renewNow(activeId: string): Promise<RefreshOutcome> {
+    const { apiUrl } = useSession.getState();
+    const wait = (notBefore.get(activeId) ?? 0) - Date.now(); if (wait > 0 && wait <= 300_000) return { why: 'offline' };   // a clock set back doesn't hold it up for longer
     const rt = await secure.get('rt.' + activeId); if (!rt) return { why: 'none' };
     const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 20_000);   // a hung refresh would hang every caller
     try {
       const r = await fetch(apiUrl + '/auth/refresh', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION }, body: JSON.stringify({ refreshToken: rt }), signal: ctl.signal });
       if (r.status === 404) return { why: 'none' };
       const d = await r.json().catch(() => ({}));
-      if (!r.ok || !d.token) { await forgetAccount(activeId); return { why: 'refused' }; }
+      if (refreshRefused(r.status, d)) { await forgetAccount(activeId); return { why: 'refused' }; }
+      if (!r.ok || !d.token) { notBefore.set(activeId, Date.now() + refreshPause(r.status, r.headers.get('retry-after'))); return { why: 'offline' }; }
+      notBefore.delete(activeId);
       await secure.set(activeId, d.token); if (d.refreshToken) await secure.set('rt.' + activeId, d.refreshToken);
       if (switchedSince(activeId, useSession.getState().activeId)) return { why: 'switched' };   // vibeloop3 M1: kept for the old account only; the new one is untouched
       useSession.setState({ token: d.token }); return { token: d.token as string };
     } catch { return { why: 'offline' }; } finally { clearTimeout(timer); }   // unreachable: keep the account, no sign-out
-}, () => useSession.getState().activeId);   // per account: B never shares A's renewal
+}
 /** The new access token, or null (uploads use this). */
 export const refreshAccess = (): Promise<string | null> => refreshOutcome().then(o => ('token' in o ? o.token : null));
+/** A POST for any account on this phone, active or not. The answer's status; 0 = no answer; 401 = that account's sign-in is over. */
+export async function postAs(id: string, path: string, body: unknown): Promise<number> {
+  for (let again = false; ; again = true) {
+    const token = await secure.get(id); if (!token) return 401;
+    const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), 12_000);
+    try {
+      const r = await fetch(useSession.getState().apiUrl + path, { method: 'POST', signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION, 'x-device-id': await loadDeviceId(), authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+      if (r.status !== 401 || again) return r.status;
+    } catch { return 0; } finally { clearTimeout(timer); }
+    const o = await renew(id); if ('why' in o && o.why === 'offline') return 0; if ('why' in o && o.why !== 'switched') return 401;   // switched: renewed, for an account that isn't the active one
+  }
+}
 /** The account changed while the request was on its way: its answer belongs to nobody on screen. status 0, so nothing treats it as the server's no. */
 export const ACCOUNT_CHANGED = 'account_changed';
 const changed = () => new ApiError(0, 'You switched accounts', undefined, { code: ACCOUNT_CHANGED });
 
-export async function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
-  const { apiUrl, token, activeId: callerId } = useSession.getState(); const mine = scope(); const gone = () => !!token && !same(mine);   // a sign-in (no token yet) is what changes the account
+/** Set by lib/appPin. While it holds an account, the server must first hide that person's locked chats from this session; nothing else is asked until it has. no: goes up then, and answers asked for before count no more. */
+export const cover = { no: 0, holds: (_: string | null): boolean => false, clear: async (_: string | null): Promise<void> => {} };
+export function call<T = any>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
+  const p = send<T>(method, path, body, timeoutMs, stepUp, retried); return method === 'GET' ? reading(p) : p;
+}
+async function send<T>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false): Promise<T> {
+  { const st = useSession.getState(); if (st.token && !/^\/(auth\/|app-config|me\/duress$)/.test(path) && cover.holds(st.activeId)) await cover.clear(st.activeId); }
+  const { apiUrl, token, activeId: callerId } = useSession.getState(); const mine = scope(), part = cover.no; const gone = () => !!token && (!same(mine) || part !== cover.no);   // a sign-in (no token yet) is what changes the account
   const pu = usePrivateUnlock.getState(); const unlock = pu.token && pu.until > Date.now() ? pu.token : null;
   const ctl = new AbortController(); const timer = setTimeout(() => ctl.abort(), timeoutMs); const t0 = Date.now();
   try {
     const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { 'content-type': 'application/json', 'x-app-version': APP_VERSION, ...(Platform.OS !== 'web' ? { 'x-platform': Platform.OS } : {}), 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(unlock ? { 'x-private-unlock': unlock } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
     try { require('../components/SystemStates').reportLatency(Date.now() - t0); } catch {}
-    const data = await r.json().catch(() => ({})); if (gone()) throw changed();
+    const data = await r.json().catch(() => ({}));
+    if (r.ok && renewsSession(method, path)) await keepRenewed({ has: id => useSession.getState().accounts.some(a => a.id === id), active: () => useSession.getState().activeId, set: secure.set, use: t => useSession.setState({ token: t }) }, callerId, data);
+    if (gone()) throw changed();
+    if (r.ok) try { noteViews(data, callerId); } catch { /* never in the way of the answer */ }
     if (r.status === 423) { try { require('../../App').navRef?.navigate?.('PrivateUnlock'); } catch { /* not mounted yet */ } }  // locked private chat
     if (r.status === 426) useGate.setState({ kind: 'update', message: String(data.detail ?? 'Please update VibeLoop') });
     else if (r.status === 503 && (r.headers.get('retry-after') || /maint/i.test(String(data.detail ?? '')))) useGate.setState({ kind: 'maintenance', message: String(data.detail ?? 'Down for maintenance') });
+    // a sign-in refused for a suspended account says so on the sign-in screen: the account active on this phone may be another one
+    else if (r.status === 403 && data.detail === 'Account suspended' && path.startsWith('/auth/')) data.detail = SUSPENDED_SIGN_IN;
     else if (r.status === 403 && data.detail === 'Account suspended') useGate.setState({ kind: 'suspended', message: '' });
     // EM-17-140 session expired: a signed-in call answered 401 (not a step-up, not the sign-in endpoints themselves)
     else if (r.status === 401 && token && data?.detail?.code !== 'step_up_required' && !/^\/(auth|login|otp)/.test(path) && retried) useGate.setState({ kind: 'session', message: 'You were signed out — please sign in again.' });
     // EM-17-145 region unavailable: the server refuses this area (451 Unavailable For Legal Reasons)
     else if (r.status === 451) useGate.setState({ kind: 'region', message: String(data.detail ?? "VibeLoop isn't available in your region yet.") });
     else if (r.ok && useGate.getState().kind && useGate.getState().kind !== 'suspended') useGate.setState({ kind: null, message: '' });
+    const no = readBlocked(r.status, data?.detail); if (no) useBlocked.setState({ b: no });   // R132 screen 60
     if (!r.ok && r.status === 403 && typeof data?.detail === 'string' && /guardian/i.test(data.detail)) { try { require('../../App').navRef?.navigate?.('GuardianConsent'); } catch { /* not mounted yet */ } }
     if (shouldRefresh(r.status, !!token, retried, data?.detail?.code, path)) {
       const o = await refreshOutcome(); if ('token' in o) return call<T>(method, path, body, timeoutMs, stepUp, true);
       if (gateAfterRefresh(o, callerId, useSession.getState().activeId)) useGate.setState({ kind: 'session', message: 'You were signed out — please sign in again.' });   // refresh failed; never over an account switched to meanwhile
       if (gone()) throw changed();   // the account changed meanwhile: this answer belongs to nobody on screen
+      if ('why' in o && o.why === 'offline') throw new ApiError(0, "Can't reach the server right now. Try again in a moment.");   // like no connection: what waits to be sent keeps waiting
     }
     if (r.status === 401 && data?.detail?.code === 'step_up_required' && !stepUp) {  // #281: confirm it's you, then retry once
       const { requestStepUp } = require('../components/StepUpHost');
-      const tok = await requestStepUp(String(data.detail.scope), Array.isArray(data.detail.methods) ? data.detail.methods : ['password']);
+      const ways = Array.isArray(data.detail.methods) ? data.detail.methods : ['password'];      // none: nothing to ask, the server's message says what helps
+      const tok = ways.length ? await requestStepUp(String(data.detail.scope), ways) : null;
       if (gone()) throw changed(); if (tok) return call<T>(method, path, body, timeoutMs, tok);
       throw new ApiError(401, String(data.detail.message ?? "Confirm it's you to continue"), undefined, data);
     }
@@ -134,6 +173,6 @@ export async function call<T = any>(method: string, path: string, body?: any, ti
     return data as T;
   } catch (e: any) {
     if (e instanceof ApiError) throw e; if (gone()) throw changed();
-    throw new ApiError(0, e?.name === 'AbortError' ? 'Server did not respond' : `Can't reach server at ${apiUrl}`);
+    throw new ApiError(0, e?.name === 'AbortError' ? 'Server did not respond' : "Can't reach VibeLoop. Check your internet and try again.");
   } finally { clearTimeout(timer); }
 }

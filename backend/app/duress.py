@@ -11,7 +11,7 @@ Storage: KV duress/<uid> = {salt, hash, signOutOthers} (scrypt, per-user salt, c
 hash runs when no PIN is set, so timing doesn't tell). KV duressS/<sid> marks a decoy session. If that row can't be read,
 the session is treated as a decoy (fails closed: private chats hidden).
 """
-import hashlib, hmac, os
+import functools, hashlib, hmac, os
 from fastapi import APIRouter, Depends, HTTPException, Header, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from .config_resolver import BASE
 from .db import get_db
 from . import models as M
+from .kvutil import kv_lock
 from .security import current_user, proved_within
 
 router = APIRouter()
@@ -29,6 +30,19 @@ _DUMMY_SALT = os.urandom(16)
 
 
 def _hash(pin: str, salt: bytes) -> bytes: return hashlib.scrypt(pin.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+
+def _new_key() -> str:
+    """A random key for one PIN, encrypted like every stored secret: while MASTER_KEY changes the previous one is still accepted, and
+    the re-encrypt job (key_rotation) rewrites it, so a PIN never stops working without a word."""
+    from .crypto_store import encrypt
+    return encrypt(os.urandom(32).hex())
+
+_dummy_key = functools.lru_cache(_new_key)
+
+def _keyed(h: bytes, key: str) -> bytes:
+    """4 to 8 digits can be tried one by one by whoever has the stored row alone, however slow the hash is: so a key of the server is needed too."""
+    from .crypto_store import decrypt
+    return hmac.new(bytes.fromhex(decrypt(key) or os.urandom(32).hex()), h, hashlib.sha256).digest()      # unreadable: nothing matches
 
 
 def is_decoy_session(db: Session, sid: str | None) -> bool:
@@ -94,9 +108,7 @@ def visible_notices(db: Session, uid: str, rows: list) -> list:
 
 def log(db: Session, uid: str, what: str):
     """Duress events never go to the admin audit list (vibeloop5 #3): a per-person KV log only the owner role may read."""
-    row = db.get(M.KV, ("duressL", uid)); v = list(((row.value or {}).get("events") if row else None) or [])[-49:] + [{"at": M.now_ms(), "what": what}]
-    if row: row.value = {"events": v}
-    else: db.add(M.KV(ns="duressL", key=uid, value={"events": v}))
+    row = kv_lock(db, "duressL", uid); row.value = {"events": [*(row.value.get("events") or [])[-49:], {"at": M.now_ms(), "what": what}]}
 
 
 def hidden_convs(db: Session, uid: str, sid: str | None = None) -> set[str]:
@@ -108,10 +120,13 @@ def hidden_convs(db: Session, uid: str, sid: str | None = None) -> set[str]:
 
 
 class PinIn(BaseModel):
-    pin: str = Field(pattern=r"^\d{4,8}$"); signOutOthers: bool = False
+    """Without a pin: only the choice is kept (the app's PINs stay on the phone)."""
+    pin: str | None = Field(default=None, pattern=r"^\d{4,8}$"); signOutOthers: bool = False
 
 
-class TryIn(BaseModel): pin: str = Field(pattern=r"^\d{4,8}$")
+class TryIn(BaseModel):
+    """here: the phone checked the PIN itself (the app keeps its PINs on the phone and never sends them)."""
+    pin: str | None = Field(default=None, pattern=r"^\d{4,8}$"); here: bool = False
 
 
 def _on(db, u):
@@ -121,10 +136,14 @@ def _on(db, u):
 
 @router.put("/me/duress-pin")
 def set_pin(b: PinIn, authorization: str = Header(default=""), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u)
+    off = b.pin is None and not b.signOutOthers       # taking the choice back needs no fresh sign-in and works while the feature is OFF
+    if not off: _on(db, u)
     if decoy(db): return {"ok": True}                 # from a decoy session: answered as if done, nothing changes
-    if not proved_within(authorization, FRESH_S): raise HTTPException(403, "Sign in again to set this PIN")
-    salt = os.urandom(16); v = {"salt": salt.hex(), "hash": _hash(b.pin, salt).hex(), "signOutOthers": b.signOutOthers, "at": M.now_ms()}
+    if not off and not proved_within(authorization, FRESH_S): raise HTTPException(403, "Sign in again to set this PIN")
+    if b.pin is None:
+        row = kv_lock(db, NS, u.id); row.value = {**row.value, "signOutOthers": b.signOutOthers}
+        log(db, u.id, "sign-out-others " + ("on" if b.signOutOthers else "off")); db.commit(); return {"ok": True}
+    salt = os.urandom(16); key = _new_key(); v = {"salt": salt.hex(), "hash": _keyed(_hash(b.pin, salt), key).hex(), "key": key, "signOutOthers": b.signOutOthers, "at": M.now_ms()}
     row = db.get(M.KV, (NS, u.id))
     if row: row.value = v
     else: db.add(M.KV(ns=NS, key=u.id, value=v))
@@ -140,24 +159,46 @@ def clear_pin(authorization: str = Header(default=""), u: M.User = Depends(curre
     log(db, u.id, "clear"); db.commit(); return {"ok": True}
 
 
+def _here(db: Session, u: M.User) -> dict:
+    """This session asks to be a decoy one. It can only lose sight of chats by it, so no PIN is needed. The others are signed out only if the person
+    chose that beforehand, with a fresh sign-in (PUT /me/duress-pin): a copied sign-in must not be able to do it."""
+    sid = sid_of(db)
+    if not sid: raise HTTPException(409, "Sign in again")      # never "ok" when nothing is hidden
+    if (r := db.get(M.KV, (NS, u.id))) and (r.value or {}).get("signOutOthers"): _sign_out(db, u.id, sid)
+    kv_lock(db, NS_S, sid, {"at": M.now_ms()})                 # two requests at once: both fine
+    log(db, u.id, "enter"); db.commit()
+    from .realtime import hub
+    hub.rehide(u.id, sid); return {"ok": True}
+
+
+def _sign_out(db: Session, uid: str, sid: str):
+    """The other sessions end, at most once an hour. The one revoke path; never this session, never the password."""
+    row = kv_lock(db, NS, uid); now = M.now_ms()
+    if now - int(row.value.get("outAt") or 0) < SIGN_OUT_EVERY_MS: return
+    from .session_end import end
+    from .routes_sealed import forget_device
+    for x in end(db, uid, keep=sid, tell=False): forget_device(db, uid, x)
+    row.value = {**row.value, "outAt": now}
+
+
 @router.post("/me/duress")
 def enter(b: TryIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Called by the app's lock screen with the PIN that was typed. The answer is the same whatever happens."""
+    if b.here: return _here(db, u)      # also while the feature is OFF: it only takes away, and the phone waits for it
     _on(db, u)
+    if not b.pin: raise HTTPException(422, "Type a PIN")
     from .ratelimit import enforce, client_ip
-    enforce("mfa_verify", "duress:" + u.id, client_ip(req))
+    enforce("mfa_verify", "duress:" + u.id, ip=client_ip(req))
     row = db.get(M.KV, (NS, u.id)); v = (row.value or {}) if row else {}
     salt = bytes.fromhex(v["salt"]) if v.get("salt") else _DUMMY_SALT
     want = bytes.fromhex(v["hash"]) if v.get("hash") else b"\0" * 32
-    match = hmac.compare_digest(_hash(b.pin, salt), want) and bool(v.get("hash"))
+    plain = _hash(b.pin, salt); keyed = _keyed(plain, v.get("key") or _dummy_key())
+    match = hmac.compare_digest(keyed if v.get("key") or not row else plain, want) and bool(v.get("hash"))
+    if match and not v.get("key"): key = _new_key(); v = {**v, "hash": _keyed(plain, key).hex(), "key": key}; row.value = v      # set before 4 Dec 2026: the same PIN, stored with a key from now on
     sid = sid_of(db)
     if match and sid:
         if not db.get(M.KV, (NS_S, sid)): db.add(M.KV(ns=NS_S, key=sid, value={"at": M.now_ms()}))
-        if v.get("signOutOthers") and M.now_ms() - int(v.get("outAt") or 0) >= SIGN_OUT_EVERY_MS:
-            now = M.now_ms()
-            from .session_end import end
-            end(db, u.id, keep=sid, tell=False)            # the one revoke path; never this session, never the password
-            row.value = {**v, "outAt": now}
+        if v.get("signOutOthers"): _sign_out(db, u.id, sid)
         log(db, u.id, "enter")   # no PIN, no session list; owner-only log (not the admin audit list)
         db.commit()
         from .realtime import hub

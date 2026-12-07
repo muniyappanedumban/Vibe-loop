@@ -10,7 +10,7 @@ def app(features=None, **k): return FR.apply({**F, **(features or {})}, k.get("r
 
 def test_every_key_the_code_asks_is_registered():
     """Wrappers pass a name on: their own literal arguments count too."""
-    wrap = {"app/routes_post_kinds.py": "_on", "app/routes_v6.py": "need", "app/routes_signature.py": "need", "app/routes_sounds.py": "_on", "app/routes_social2.py": "_on", "app/local_ai.py": "_on"}
+    wrap = {"app/routes_post_kinds.py": "_on", "app/routes_v6.py": "need", "app/routes_signature.py": "need", "app/routes_sounds.py": "_on", "app/routes_social2.py": "_on", "app/colour_search.py": "_on", "app/local_ai.py": "_on", "app/game_history.py": "_on"}
     known, n, loose = FR._known(), 0, []
     for p in sorted(glob.glob("app/**/*.py", recursive=True)):
         for c in ast.walk(ast.parse(open(p).read())):
@@ -23,7 +23,12 @@ def test_every_key_the_code_asks_is_registered():
                 if isinstance(c.args[2], ast.Constant): n += 1; assert c.args[2].value in known, (p, c.lineno, c.args[2].value)
                 elif p == "app/realtime.py" and isinstance(c.args[2], ast.Name) and c.args[2].id == "flag" and any(isinstance(f, ast.FunctionDef) and f.name == "section_on" and f.lineno <= c.lineno <= f.end_lineno for f in ast.walk(ast.parse(open(p).read()))): pass   # only section_on's own pass-through; its callers' literals are checked above
                 else: loose.append(p)
-    assert n > 60 and set(loose) == {"app/routes_post_kinds.py", "app/routes_v6.py", "app/routes_signature.py", "app/routes_chat.py", "app/routes_sounds.py", "app/routes_social2.py", "app/local_ai.py"}, loose
+    assert n > 60 and set(loose) == {"app/routes_post_kinds.py", "app/routes_v6.py", "app/routes_signature.py", "app/routes_chat.py", "app/routes_sounds.py", "app/routes_social2.py", "app/colour_search.py", "app/local_ai.py", "app/loop_sessions.py", "app/game_history.py", "app/routes_creator_money.py", "app/travel.py"}, loose
+    from app.loop_sessions import SESSION_MODULES
+    assert set(SESSION_MODULES) <= known      # the names loop_sessions passes on
+    from app.travel import ALONE, KEYS
+    assert set(KEYS) | ALONE <= known      # travel.closed_by passes these on
+    for m in re.findall(r'_needs\("([\w.]+)"\)', open("app/routes_creator_money.py").read()): n += 1; assert m in known, m      # routes_creator_money._needs
     from app.flags_enforce import RULES
     assert {f for _, _, f in RULES} <= known
     from app.middleware import SCREEN_AREAS
@@ -72,7 +77,10 @@ def test_a_missing_key_takes_the_registrys_default():
 
 def test_the_new_sections_are_off_and_need_their_parent():
     f = app()
-    for k in FR.NEW_OFF: assert F[k] is False and f[k] is False, k
+    from app.config_resolver import R112_ON
+    for k in FR.NEW_OFF:
+        if k in R112_ON: assert F[k] is True and f[k] is True, k; continue   # R112 (owner, 4 Dec): switched ON in the code defaults
+        assert F[k] is False and f[k] is False, k
     assert app({"worthitBest": True})["worthitBest"] is False and app({"worthitBest": True, "worthit": True})["worthitBest"] is True
     assert app({"worthit": True, "worthitReviews": True, "reviews": False})["worthitReviews"] is False
     assert set(FR.APP_ONLY_ON) <= {k for k in F if F[k] is True}

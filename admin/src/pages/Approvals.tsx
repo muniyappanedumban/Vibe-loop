@@ -5,12 +5,13 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { SendConfirm } from './PayoutSend';
+import { ApprovalRules } from './ApprovalRules';
 
 type Req = { id: string; action: string; target: string; payload: unknown; amount: number | null; summary: string; status: string;
   requestedBy: string; decidedBy: string | null; note: string; result: unknown; at: number; decidedAt: number | null; mine: boolean; look?: string; stuck?: boolean };
 const when = (t?: number | null) => (t ? new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—');
 const inr = (n: number | null) => (n == null ? '—' : `₹${(n / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`);
-const ACTION: Record<string, string> = { refund: 'Refund', payout: 'Payout', payout_paid: 'Send payout', adjustment: 'Ledger adjustment', commission: 'Commission rule', credit_line: 'Credit line', tax: 'Tax settings', policy: 'Safety policy change', settings: 'Approval settings' };
+const ACTION: Record<string, string> = { refund: 'Refund', payout: 'Payout', payout_paid: 'Send payout', adjustment: 'Ledger adjustment', commission: 'Commission rule', credit_line: 'Credit line', tax: 'Tax settings', policy: 'Safety policy change', publish: 'Goes out to many people', hold_end: 'End of a payout hold', fee: 'Fees and money switches', settings: 'Approval settings' };
 
 export function Approvals() {
   const { Card, Pill } = KIT;
@@ -22,7 +23,8 @@ export function Approvals() {
   const [notes, setNotes] = useState<Record<string, string>>({}); const [busy, setBusy] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const act = async (r: Req, what: 'approve' | 'reject' | 'cancel' | 'close') => {
     setBusy(r.id); setMsg(null);
-    try { const x = await api<Req>(`/admin/approvals/requests/${r.id}/${what}`, { method: 'POST', body: what === 'cancel' ? undefined : { note: notes[r.id] ?? '' } }); setMsg(`${ACTION[r.action] ?? r.action}: ${what === 'approve' ? (x.status === 'executed' ? 'approved and carried out' : x.status === 'failed' ? 'approved, but it was refused and nothing was done. See Failed' : x.status === 'unclear' ? 'approved, but there is no clear result: it may or may not have been done. See Unclear before asking again' : `approved; it is now ${x.status}`) + (x.result && (x.result as { error?: string }).error ? `. ${(x.result as { error?: string }).error}` : '') : what === 'reject' ? 'rejected' : what === 'close' ? 'Closed. Closing carried nothing out; what happened before stays as you noted it.' : 'cancelled'}`); list.reload(); need.reload(); }
+    try { const body = what === 'cancel' ? undefined : { note: notes[r.id] ?? '' };
+      const x = await (what === 'approve' ? api<Req>(`/admin/approvals/requests/${r.id}/approve`, { method: 'POST', body }) : what === 'reject' ? api<Req>(`/admin/approvals/requests/${r.id}/reject`, { method: 'POST', body }) : what === 'cancel' ? api<Req>(`/admin/approvals/requests/${r.id}/cancel`, { method: 'POST', body }) : api<Req>(`/admin/approvals/requests/${r.id}/close`, { method: 'POST', body })); setMsg(`${ACTION[r.action] ?? r.action}: ${what === 'approve' ? (x.status === 'executed' ? 'approved and carried out' : x.status === 'failed' ? 'approved, but it was refused and nothing was done. See Failed' : x.status === 'unclear' ? 'approved, but there is no clear result: it may or may not have been done. See Unclear before asking again' : `approved; it is now ${x.status}`) + (x.result && (x.result as { error?: string }).error ? `. ${(x.result as { error?: string }).error}` : '') : what === 'reject' ? 'rejected' : what === 'close' ? 'Closed. Closing carried nothing out; what happened before stays as you noted it.' : 'cancelled'}`); list.reload(); need.reload(); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(null); setOk({}); setRound(n => n + 1); }
   };
   return (
@@ -32,13 +34,13 @@ export function Approvals() {
         {msg ? <p className="small">{msg}</p> : null}
         {need.data && need.data.stuck + need.data.unclear > 0 ? <div className="banner" role="alert">{need.data.stuck + need.data.unclear} approved {need.data.stuck + need.data.unclear === 1 ? 'action needs' : 'actions need'} checking: <button className="btn sm ghost" onClick={() => setStatus('executing')}>never finished {need.data.stuck}</button> <button className="btn sm ghost" onClick={() => setStatus('unclear')}>no clear result {need.data.unclear}</button></div> : null}
         {list.error ? <p className="muted">{list.error}</p> : list.loading && !list.data ? <p className="muted">Loading…</p> : !list.data?.length ? <p className="muted">Nothing {status}.</p> : (
-          <table className="mt"><thead><tr><th>Action</th><th>What</th><th>Amount</th><th>Requested</th><th>Status</th><th /></tr></thead>
+          <table className="mt stack"><thead><tr><th>Action</th><th>What</th><th>Amount</th><th>Requested</th><th>Status</th><th /></tr></thead>
             <tbody>{list.data.map(r => (
               <tr key={r.id}>
                 <td><b>{ACTION[r.action] ?? r.action}</b><div className="small muted"><code>{r.target}</code></div></td>
                 <td style={{ maxWidth: 320 }}>{r.summary}{r.result && Object.keys(r.result as object).length ? <div className="small muted">{Object.entries(r.result as Record<string, unknown>).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join(' · ').slice(0, 400)}</div> : null}</td>
-                <td>{inr(r.amount)}</td>
-                <td className="small">{r.requestedBy}{r.mine ? ' (you)' : ''}<br />{when(r.at)}</td>
+                <td data-l="Amount">{inr(r.amount)}</td>
+                <td className="small" data-l="Requested">{r.requestedBy}{r.mine ? ' (you)' : ''}<br />{when(r.at)}</td>
                 <td><Pill tone={r.status === 'executed' ? 'green' : r.status === 'pending' || (r.status === 'executing' && !r.stuck) ? 'amber' : 'red'}>{r.status}</Pill>{r.decidedBy ? <div className="small muted">{r.decidedBy} · {when(r.decidedAt)}{r.note ? ` · ${r.note}` : ''}</div> : null}</td>
                 <td>{r.status === 'executing' && !r.stuck ? 'Being carried out now.' : r.status === 'executing' || r.status === 'unclear' ? <div className="small">{r.status === 'executing' ? `Approved ${Math.floor((Date.now() - (r.decidedAt ?? r.at)) / 60_000)} min ago and never finished: the server stopped in between.` : 'It gave no clear result.'} It may or may not have been done. Check: {r.look} Ask again only if it wasn’t done.
                   {r.mine && r.action !== 'policy' ? <div>You asked for it, so another finance staff member closes it.</div> : <div className="row"><input aria-label={`What you found for ${r.id}`} placeholder="What you found (10 letters or more)" value={notes[r.id] ?? ''} onChange={e => setNotes(n => ({ ...n, [r.id]: e.target.value }))} /><button className="btn sm ghost" disabled={busy === r.id || (notes[r.id] ?? '').trim().length < 10} onClick={() => act(r, 'close')}>Checked: close it</button></div>}</div> : r.status !== 'pending' ? null : r.mine ? (
@@ -52,6 +54,7 @@ export function Approvals() {
                   </div>)}</td>
               </tr>))}</tbody></table>)}
       </Card>
+      <ApprovalRules />
     </div>
   );
 }

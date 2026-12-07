@@ -18,19 +18,22 @@ POST_KEPT = {"likes_off": "a yes/no", "comments_off": "a yes/no", "id": "comment
              "synthetic": "the AI-made label (ONE LIST 1507): says nothing about the person"}
 
 # KV rows of these namespaces go when one part of the key (parts are split by ':') is the person's id.
-BY_PERSON = {"notes": "private notes", "notes_in": "notes inbox", "planner": "private planner", "planner_in": "planner inbox", "col_shared": "collections shared with them", "notif_digest": "held notices",
+BY_PERSON = {"read_hours": "at which hours they read notifications", "taken_down": "what staff took down, for an appeal", "taken_rows": "the removed things themselves, 180 days", "phone_also": "the accounts on their mobile number (R153)", "phone_also_of": "whose number they share", "phone_key": "phones that know this account (hashes)", "phone_ticket": "a sign-in under way", "pwreset": "a password reset code (its hash)", "idea_vote": "which ideas they voted for", "flashcards": "their private flashcards", "study_reminder": "when they asked to be reminded to revise", "hood_saved": "the Hoods they kept for later", "backup_reminder": "when they asked to be reminded to download their data", "group_notice": "when a group last sent them a push", "app_feedback_last": "the week they were last asked for feedback", "comment_rules": "who can mention them, slow mode on their Drops", "contact_find": "that they can be found by phone number", "passkeys": "their passkeys (public keys, names)", "trust_profession": "R129 the profession a person chose", "trust_subject": "R123 person→consent subject_ref link (deleted so kept consents lead to nobody)", "trust_views": "R123 staff file-view counter (key staffid:day)", "notes": "private notes", "notes_in": "notes inbox", "planner": "private planner", "planner_in": "planner inbox", "col_shared": "collections shared with them", "notif_digest": "held notices",
              "enq_open": "enquiry note", "pro_profile": "professional profile", "shield_dismiss": "hidden tips", "email_change": "holds an email address", "email_own": "holds an email address and a phone", "late_proof": "the order of an address's accounts", "recovery_cooldown": "", "acct_mode": "account mode",
-             "usage_split": "daily use", "helpVotes": "help votes", "leadinv": "invitations", "ctool": "private notes, research, outlines, requests", "loopx": "private loop notes", "cheer": "cheers inbox",
+             "usage_split": "daily use", "helpVotes": "help votes", "leadinv": "invitations", "ctool": "private notes, research, outlines, requests", "loopx": "private loop notes", "cheer": "cheers inbox", "localtalent": "that they are shown in their state's creator list",
              "guardian": "guardian's name and email", "org_invite": "invitations", "totpUsed": "last 2-step code step", "recovered": "an address given by staff that isn't proved yet", "signup_from": "the phone an unfinished sign-up was begun on", "audienceReview": "their own request for a follower review (R54)",
-             "thumbs": "cover suggestions of their videos (R71)", "thumbs_busy": "", "signupReview": "a staff review of their new account (R71)", "gmatchq": "waiting for a game partner (R77)", "feedlog": "a sample of feed items shown to them (R71, 7 days)", "suggestlog": "people suggested to them (R71, 14 days)",
-             "r78prof": "winner details (name, location, skills, address, contact)", "r78winner": "verified winner records", "r78grant": "rewards given", "hoodrules": "which Hood rules they accepted", "hoodrsvp": "their answers to Hood events"}
+             "thumbs": "cover suggestions of their videos (R71)", "thumbs_busy": "", "signupReview": "a staff review of their new account (R71)", "gmatchq": "waiting for a game partner (R77)", "gmatched": "the game they were just paired into (R77)", "ghist": "their match history (R78)", "feedlog": "a sample of feed items shown to them (R71, 7 days)", "suggestlog": "people suggested to them (R71, 14 days)",
+             "ent": "one-time unlocks (the orders stay as money records)", "access_pref": "their own on/off choices", "ext_layout": "their pinned, hidden and recent extensions", "access_groups": "groups staff put them in", "short_id_reissue": "a waiting request for a new ID",
+             "acadone": "Admin Academy lessons a staff member passed (R90)", "r78prof": "winner details (name, location, skills, address, contact)", "r78winner": "verified winner records", "r78grant": "rewards given", "quiet_held": "titles of pushes held during their quiet hours", "themereport": "which shared themes they reported", "hoodrules": "which Hood rules they accepted", "hoodrsvp": "their answers to Hood events", "intapp": "their internship applications (R78)"}
 # KV rows of these namespaces go when one part of the key is the id of a post by this person.
-BY_POST = {"ctool": "captions, sources and marks of a post", "captions": "caption job", "render": "render job: names the input files", "collab": "collaboration of a post", "duet": "duet job", "duet_off": "", "timeline": "a video Drop's edit document (R49)", "timelineHist": "its kept versions (R49)", "vsuggest": "automatic edit suggestions of a Drop (R49)"}
+BY_POST = {"post_reports": "what staff decided after reports of a post", "ctool": "captions, sources and marks of a post", "captions": "caption job", "render": "render job: names the input files", "collab": "collaboration of a post", "duet": "duet job", "duet_off": "", "webviews": "how often a Drop was opened on the website", "timeline": "a video Drop's edit document (R49)", "timelineHist": "its kept versions (R49)", "vsuggest": "automatic edit suggestions of a Drop (R49)", "membersPost": "a members-only Drop's lowest tier (R105)", "worth_post": "the product named on a post"}
 # KV rows of these namespaces go when value[field] is the person's id.
-BY_OWNER = {"sa_raise": "user", "sa_told": "user", "lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user"}
+BY_OWNER = {"wmcopy": "owner", "biz_page": "owner", "biz_prof": "owner", "biz_handle": "owner", "biz_taken": "owner", "biz_update": "by", "org_enquiry": "from", "idea": "by", "mood_held": "user", "worth_post": "owner", "worth_review": "by", "sa_raise": "user", "sa_told": "user", "lifereel": "owner", "transfer": "owner", "gifs": "owner", "cutroom": "owner", "studiofx": "owner", "enq": "from", "assistantConv": "user", "intcert": "uid"}
 # Tables that name a person without a foreign key: rows that are only about this person.
-TABLES = [("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id"), ("media_uses", "owner_id"), ("group_bans", "user_id"), ("glow_asks", "author_id"), ("glow_asks", "creator_id"), ("glow_ask_votes", "user_id"), ("glow_trails", "owner_id"), ("glow_trail_progress", "user_id"), ("assessment_attempts", "user_id")]   # media_uses: where their files were used; the files themselves go
+TABLES = [("announcement_acks", "user_id"), ("promotion_events", "user_id"), ("push_sends", "user_id"), ("sealed_otks", "user_id"), ("sealed_to_device", "user_id"), ("sealed_to_device", "sender"), ("sticker_answers", "user_id"), ("media_uses", "owner_id"), ("group_bans", "user_id"), ("glow_asks", "author_id"), ("glow_asks", "creator_id"), ("glow_ask_votes", "user_id"), ("glow_trails", "owner_id"), ("glow_trail_progress", "user_id"), ("post_tags", "author_id"), ("search_names", "user_id"), ("wallet_entries", "user_id"), ("access_grants", "subject_id"), ("emergency_info", "user_id")]   # media_uses: where their files were used; the files themselves go
 KEPT = {
+    "KV tab_remind": "when a shared expense was last reminded: a time, no person (R155)",
+    "emergency_requests, retired_short_ids": "R138: a staff opening of someone's emergency info is a legal record of who looked and why (the info itself is deleted); a retired ID is never given again",
     "orders, gifts, memberships, ledger_entries, journal_entries, payout_holds, membership_tiers, spark_boosts, ad_invoices, subscription_events, service_quotes": "money records (tax and accounting law; a quote is the price an order was made at)",
     "payout_transfers, refunds, tax_snapshots, approval_requests, recon_runs, webhook_events, audit, KV disputes": "money and decision records, kept on purpose; how long is a question for the owner, a CA and a lawyer",
     "orders.note, gifts.note": "the person's own words on a money record: OPEN, emptying them is proposed (vibeloop3), not decided",
@@ -82,6 +85,14 @@ def _loop_offers(db: Session, uid: str):
             new = {f: [x for x in xs if not (isinstance(x, dict) and x.get("uid") == uid)] if isinstance(xs, list) else xs for f, xs in v.items() if f != uid}
             if new != v: k.value = new
 
+def _sessions(db: Session, uid: str):
+    """Coaches' slots this person booked: a time still to come is free again, a past one keeps no name."""
+    from sqlalchemy import String, cast
+    for key in sorted(db.scalars(select(M.KV.key).where(M.KV.ns == "creator", M.KV.key.startswith("slots:", autoescape=True), cast(M.KV.value, String).contains(uid, autoescape=True)))):
+        k = db.get(M.KV, ("creator", key), with_for_update=True, populate_existing=True)
+        if not k or not isinstance(k.value, list): continue
+        k.value = [x if x.get("by") != uid else {f: v for f, v in x.items() if f != "by" and (x["startAt"] < M.now_ms() or f not in ("orderId", "heldAt", "movedAt", "reminded"))} for x in k.value]
+
 def _copied_names(db: Session, uid: str):
     """Other people's rows that hold a COPY of the name: a Loop's members (the seat goes) and a mention sticker (the words go). Loops in one order, each taken and read again."""
     from sqlalchemy import String, cast
@@ -89,6 +100,38 @@ def _copied_names(db: Session, uid: str):
     from .routes_loop_extras import forget_member; forget_member(db, uid)
     for s in db.scalars(select(BlinkSticker).where(BlinkSticker.kind == "mention", cast(BlinkSticker.config, String).contains(uid, autoescape=True))):
         if isinstance(s.config, dict) and s.config.get("userId") == uid: s.config = {**s.config, "handle": "", "name": "Deleted account"}
+
+def _named_by_others(db: Session, uid: str):
+    """R114 port of e995d7c24, what was missing: a Drop's collaborator (asked or accepted) and the names a creator shows as supporters. Each row is taken and read again."""
+    from sqlalchemy import String, cast
+    for key in sorted(db.scalars(select(M.KV.key).where(M.KV.ns == "collab", M.KV.value["partner"].as_string() == uid))):
+        k = db.get(M.KV, ("collab", key), with_for_update=True, populate_existing=True)
+        if not k or not isinstance(k.value, dict) or k.value.get("partner") != uid: continue
+        if p := db.get(M.Post, key, with_for_update=True, populate_existing=True): p.collab = None
+        db.delete(k)
+    for key in sorted(db.scalars(select(M.KV.key).where(M.KV.ns == "creator", M.KV.key.startswith("credits:", autoescape=True), cast(M.KV.value, String).contains(uid, autoescape=True)))):
+        k = db.get(M.KV, ("creator", key), with_for_update=True, populate_existing=True)
+        if k and isinstance(k.value, dict) and uid in k.value: k.value = {i: n for i, n in k.value.items() if i != uid}
+
+def _typed_handle(db: Session, uid: str):
+    """Where only the @ID stands, which the erasure still knows (a retry after it changed finds nothing more): the newest friends in others' LifeReels, a tag, a collaborator from before there were requests.
+    Whole, whatever the case. Free text (captions, comments) keeps what its writer typed."""
+    from sqlalchemy import String, cast, func
+    u = db.get(M.User, uid); h = (u.handle if u else "").lstrip("@").lower()
+    if not h or h.startswith("deleted_"): return
+    # The JSON text is searched with its quotes: "@raj" doesn't find, and lock, every post tagged @rajesh. Reads all posts once for an erasure (no index on tags as text): for the list of indexes.
+    same = lambda x: isinstance(x, str) and x.startswith("@") and x[1:].lower() == h  # noqa: E731
+    for key in sorted(db.scalars(select(M.KV.key).where(M.KV.ns == "lifereel", func.lower(cast(M.KV.value, String)).contains(f'"@{h}"', autoescape=True)))):
+        k = db.get(M.KV, ("lifereel", key), with_for_update=True, populate_existing=True); v = k.value if k and isinstance(k.value, dict) else {}
+        d = v.get("data") if isinstance(v.get("data"), dict) else {}; f = d.get("friends") if isinstance(d.get("friends"), dict) else {}
+        if not isinstance(f.get("newest"), list): continue
+        now = [x for x in f["newest"] if not (isinstance(x, dict) and same(x.get("handle")))]
+        if now != f["newest"]: k.value = {**v, "data": {**d, "friends": {**f, "newest": now}}}
+    for i in sorted(db.scalars(select(M.Post.id).where(func.lower(cast(M.Post.tags, String)).contains(f'"@{h}"', autoescape=True) | (func.lower(func.ltrim(M.Post.collab, "@")) == h)))):
+        p = db.get(M.Post, i, with_for_update=True, populate_existing=True)
+        if not p: continue
+        if (p.collab or "").lstrip("@").lower() == h: p.collab = None
+        if isinstance(p.tags, list) and any(same(x) for x in p.tags): p.tags = [x for x in p.tags if not same(x)]
 
 def _conversions(db: Session, uid: str):
     from .routes_ad_measure import forget
@@ -159,11 +202,6 @@ def left_list(db: Session) -> list[dict]:
         out.append({"userId": r.key, "steps": v.get("left") or [], "since": since, "ageHours": max(0, now - since) // HOUR if since else None, "tries": t, "lastTry": at, "nextTry": at + pause(t)})
     return sorted(out, key=lambda x: x["since"])
 
-def _user_themes(db: Session, uid: str):
-    from . import user_themes   # APPEAR-3: personal colours + published themes
-    user_themes.erase(db, uid)
-
-
 def _ask_votes(db: Session, uid: str):
     """Their votes leave, and each ask they voted on is counted again from the votes that are left (so 'top' isn't inflated)."""
     from .glow_asks import GlowAsk, GlowAskVote
@@ -178,35 +216,57 @@ def _ask_votes(db: Session, uid: str):
 def _games(db: Session, uid: str):
     """Every game row that names them goes or is scrubbed, also one they left before (vibeloop5): games live 24 h, ≤ 3 per chat, so this scan
     of the recent ones is small; older finished rows are removed by expiry too."""
-    from sqlalchemy import delete
+    import json
+    from sqlalchemy import Text, cast, delete, or_
+    from .chat_games import left
+    named = lambda col: cast(col, Text).contains(f'"{uid}"', autoescape=True)   # noqa: E731
     db.execute(delete(M.GameSession).where(M.GameSession.created_by == uid))
-    for g in db.scalars(select(M.GameSession).where(M.GameSession.expires_at > M.now_ms() - 7 * 86_400_000).with_for_update()):
-        if uid not in (g.players or []) and not any(x.get("by") == uid for x in ((g.state or {}).get("log") or [])): continue
+    for g in db.scalars(select(M.GameSession).where(M.GameSession.expires_at > M.now_ms() - 7 * 86_400_000, or_(named(M.GameSession.players), named(M.GameSession.state))).order_by(M.GameSession.id).with_for_update()):
         st = dict(g.state or {})
         st["log"] = [{"by": "gone", "m": {}, "at": x.get("at")} if x.get("by") == uid else x for x in (st.get("log") or [])]
         st["words"] = [{**w, "by": "gone"} if w.get("by") == uid else w for w in (st.get("words") or [])]
         for k in ("winner",): st.pop(k, None) if st.get(k) == uid else None
         if (st.get("claim") or {}).get("by") == uid or (st.get("claim") or {}).get("winner") == uid: st.pop("claim", None)
-        g.players = [p for p in (g.players or []) if p != uid]; g.state = st
-        if g.turn == uid: g.turn = g.players[0] if g.players else None
+        was = uid in (g.players or []); g.players = [p for p in (g.players or []) if p != uid]; g.state = st
+        if was and g.status == "open": g.version += 1; left(g, uid)
+        elif g.turn == uid: g.turn = g.players[0] if g.players else None
+        if f'"{uid}"' in (raw := json.dumps(g.state)):      # a judged game names its players all over its state (seats, scores, result): the seat stays, the person doesn't
+            seat = ((g.state or {}).get("players") or [uid]).index(uid) if uid in ((g.state or {}).get("players") or [uid]) else 0
+            g.state = json.loads(raw.replace(f'"{uid}"', f'"gone{seat}"'))
 
+
+def _earlier_texts(db: Session, uid: str):
+    """P18: what they wrote before an edit."""
+    from sqlalchemy import update
+    db.execute(update(M.ChatMsg).where(M.ChatMsg.sender == uid, M.ChatMsg.meta.is_not(None)).values(meta=None).execution_options(synchronize_session=False))
 
 def run(db: Session, uid: str) -> list[str]:
     """Erases it all; returns what could not be erased (empty = everything). Safe to run again."""
     from .db import Base
-    bad, mine = [], set(); steps = [("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
+    bad, mine = [], set(); steps = [("shared number", lambda: __import__("app.phone_accounts", fromlist=["erased"]).erased(db, uid)), ("earlier texts", lambda: _earlier_texts(db, uid)), ("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
     steps.append(("loop offers", lambda: _loop_offers(db, uid)))
+    steps.append(("booked sessions", lambda: _sessions(db, uid)))
+    steps.append(("ads location", lambda: __import__("app.ad_location", fromlist=["erase"]).erase(db, uid)))   # R144
+    steps.append(("emergency info", lambda: __import__("app.emergency", fromlist=["erase"]).erase(db, uid)))   # R138 B: hard delete
+    steps.append(("studio jobs", lambda: __import__("app.studio_jobs", fromlist=["erase"]).erase(db, uid)))   # R132
+    steps.append(("safety warnings", lambda: __import__("app.safety_rules", fromlist=["erase"]).erase(db, uid)))   # R132: the count; alerts go by the retention policy (safetyAlertsDays)
+    steps.append(("chat games", lambda: _games(db, uid)))        # R51: games they began go; in others their moves' words and their name go. Before the competitions: a move locks its game first, then the competition
     steps.append(("competition teams", lambda: __import__("app.competitions", fromlist=["erase"]).erase(db, uid)))   # R78: off every team; empty teams → walkovers
     steps.append(("saathi learning rows", lambda: __import__("app.ai_saathi", fromlist=["erase"]).erase(db, uid)))   # R71 (rows keyed by a person hash)
+    steps.append(("ad phone buttons", lambda: __import__("app.routes_ad_creatives", fromlist=["erase"]).erase(db, uid)))
     steps.append(("copied names", lambda: _copied_names(db, uid)))
+    steps.append(("named by others", lambda: _named_by_others(db, uid)))
+    steps.append(("typed @ID", lambda: _typed_handle(db, uid)))
     steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
     steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))
     steps.append(("hood events", lambda: __import__("app.hood_plus", fromlist=["erase"]).erase(db, uid)))   # events they made go with EVERYONE's answers to them
-    steps.append(("chat games", lambda: _games(db, uid)))        # R51: games they began go; in others their moves' words and their name go      # before TABLES deletes the rows: the counts go down with them
-    steps.append(("chat edit history", lambda: db.execute(M.ChatMsg.__table__.update().where(M.ChatMsg.sender == uid, M.ChatMsg.meta.is_not(None)).values(meta=None))))  # P18: earlier versions of their edits go too
-    steps.append(("user themes", lambda: _user_themes(db, uid)))   # APPEAR-3: personal colours + published themes
+    steps.append(("user themes", lambda: __import__("app.user_themes", fromlist=["erase"]).erase(db, uid)))      # APPEAR-3: personal colours + published themes
+    steps.append(("business followers", lambda: __import__("app.business_page", fromlist=["forget"]).forget(db, uid)))
     for ns, f in BY_OWNER.items():
+        if ns == "lifereel":      # its cards are emptied in the same step as the shares go: a failure keeps both, and the list, for the retry
+            from .routes_lifereel import erase_cards
+            steps.append(("kv lifereel", lambda: erase_cards(db, uid))); continue
         steps.append((f"kv {ns}", lambda ns=ns, f=f: [db.delete(r) for r in db.scalars(select(M.KV).where(M.KV.ns == ns, M.KV.value[f].as_string() == uid))]))
     for t, c in TABLES:
         tab = Base.metadata.tables[t]; steps.append((f"{t}.{c}", lambda tab=tab, c=c: db.execute(tab.delete().where(tab.c[c] == uid))))

@@ -1,13 +1,18 @@
 // Privacy & standing: Delete account (grace period + cancel), Download my data, Account standing + appeals.
 // Server: /me/delete, /me/deletion, /me/deletion/cancel, /me/export, /me/standing, /appeals. Admin switches: privacy.*, safety.*.
+import { DetailsForm } from './Winners';
+import { Ev } from '../lib/motionEvent';
+import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator, Share, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, useToast, Tag } from '../components/UI';
+import { confirmsHandle } from '../lib/confirmHandle';
 import { call, useSession, useGate } from '../lib/api';
 import { signOut } from '../lib/sync';
+import { forgetSealed } from '../chat/sealGate';
 import { ago } from '../lib/util';
 import { canServer } from '../lib/capabilities';
 import { useConfig } from '../lib/config';
@@ -15,6 +20,7 @@ import { useConfig } from '../lib/config';
 function useLoad<X>(path: string): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }
@@ -23,15 +29,20 @@ const when = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'nume
 export function DeleteAccount({ navigation }: any) {
   const canDeactivate = useConfig(c => canServer(c.cfg, 'deactivate'));
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ scheduled: boolean; deleteAt: number | null; waits?: string; graceDays?: number; erasureHeld?: boolean }>('/me/deletion');
-  const [confirm, setConfirm] = useState(''); const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState(''); const [busy, setBusy] = useState(false); const [askTeam, setAskTeam] = useState(false);
   const handle = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle) ?? '';
   const del = async () => {
     setBusy(true);
     try {
       const r = await call<any>('POST', '/me/delete', { confirm });
-      await signOut(); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] });
+      const me = useSession.getState().activeId; await signOut(); await forgetSealed(me); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] });
       if (r.deleted) return;
-    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+    } catch (e: any) { if (e?.status === 403 || e?.status === 409) setAskTeam(true); show(e.message, 'err'); } finally { setBusy(false); }
+  };
+  // The server may not let people delete it themselves (admin switch, staff accounts): then the VibeLoop team does it.
+  const requestDeletion = () => {
+    if (busy || !confirmsHandle(confirm, handle)) return;
+    setBusy(true); call('POST', '/privacy/deletion').then(() => { show('Deletion request sent to the VibeLoop team'); setAskTeam(false); setConfirm(''); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false));
   };
   const cancel = async () => { setBusy(true); try { await call('POST', '/me/deletion/cancel'); show('Deletion cancelled — welcome back'); reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   return (
@@ -53,6 +64,10 @@ export function DeleteAccount({ navigation }: any) {
             <Btn small kind="ghost" title={$t("app.screens.Privacy.download_my_data_first", "Download my data first")} icon="download" onPress={() => navigation.navigate('MyData')} style={{ marginTop: 12 }} />
             <Field label={`Type your @ID (${handle}) to confirm`} value={confirm} onChangeText={setConfirm} autoCapitalize="none" placeholder={handle} />
             <Btn kind="danger" title={busy ? 'Deleting…' : 'Delete my account'} disabled={busy || confirm.trim().length < 2} onPress={del} />
+            {askTeam ? <>
+              <Text style={[T.small, { marginVertical: 8 }]}>{$t("app.screens.System.the_vibeloop_team_deletes_your_account_a", "The VibeLoop team deletes your account after checking the request. This can’t be undone by you.")}</Text>
+              <Btn small kind="danger" title={busy ? 'Sending…' : 'Send deletion request'} disabled={busy || !confirmsHandle(confirm, handle)} onPress={requestDeletion} />
+            </> : null}
           </Card>
         )}
       </Screen>
@@ -61,7 +76,7 @@ export function DeleteAccount({ navigation }: any) {
   );
 }
 
-/** EM-17-044 Take a break: temporary deactivation (dendo-01's POST /me/deactivate). Signing in again brings it back. */
+/** EM-17-044 Take a break: temporary deactivation (the server's POST /me/deactivate). Signing in again brings it back. */
 export function DeactivateAccount({ navigation }: any) {
   const canDeactivate = useConfig(c => canServer(c.cfg, 'deactivate'));
   const { toast, show } = useToast(); const [confirm, setConfirm] = useState(''); const [secret, setSecret] = useState(''); const [need, setNeed] = useState(false); const [busy, setBusy] = useState(false);
@@ -116,12 +131,13 @@ export function MyData() {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title={$t("app.screens.Privacy.download_my_data", "Download my data")} sub={$t("app.screens.Privacy.everything_vibeloop_keeps_about_you", "Everything VibeLoop keeps about you")} />
+        <Header title={$t("app.screens.Privacy.download_my_data", "Download my data")} sub={$t("app.screens.Privacy.a_copy_of_your_data", "A copy of your data")} />
         <Card>
           <Text style={T.small}>{$t("app.screens.Privacy.one_json_file_with_your_account_profile_", "One JSON file with your account, profile, settings, posts, comments, Hush chats (encrypted messages stay encrypted), uploads list, devices, security events and appeals. You can download it 3 times per hour.")}</Text>
           <Btn title={busy ? 'Preparing…' : 'Download my data'} icon="download" disabled={busy} onPress={run} style={{ marginTop: 12 }} />
           {sum ? <Text style={[T.small, { marginTop: 10 }]}>{sum}</Text> : null}
         </Card>
+        <DetailsForm savedOnly />
       </Screen>
       {toast}
     </View>
@@ -129,9 +145,10 @@ export function MyData() {
 }
 
 type Appeal = { id: string; kind: string; target: string; reason: string; status: string; note: string; at: number };
-type Standing = { suspended: boolean; restrictedUntil: number | null; appealsOn: boolean; removedPosts: { id: string; text: string; at: number }[]; heldMedia: { id: string; kind: string; status: string; note: string | null; at: number }[]; appeals: Appeal[] };
-const KIND: Record<string, string> = { ban: 'Account suspension', post: 'Removed post', media: 'Removed file', restrict: 'Account limit' };
+type Standing = { suspended: boolean; restrictedUntil: number | null; appealsOn: boolean; removedPosts: { id: string; text: string; at: number }[]; removedItems?: { id: string; text: string; at: number }[]; heldMedia: { id: string; kind: string; status: string; note: string | null; at: number }[]; appeals: Appeal[] };
+const KIND: Record<string, string> = { ban: 'Account suspension', post: 'Removed post', media: 'Removed file', restrict: 'Account limit', item: 'Removed content' };
 export function AccountStanding({ navigation }: any) {
+  const signedIn = useSession(s => !!s.token);   // a password sign-in is refused before it gives a token
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Standing>('/me/standing');
   const [open, setOpen] = useState<{ kind: string; target: string } | null>(null); const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false);
   const pending = (kind: string, target: string) => d?.appeals.find(a => a.kind === kind && (a.target === target || kind === 'ban' || kind === 'restrict') && a.status === 'open');
@@ -147,14 +164,17 @@ export function AccountStanding({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.Privacy.account_standing", "Account standing")} sub={$t("app.screens.Privacy.actions_on_your_account_and_your_appeals", "Actions on your account and your appeals")} back={!d?.suspended && navigation.canGoBack()} />
-        {!d ? (err ? <Card><Text style={T.body}>{err}</Text></Card> : <ActivityIndicator color={C.violet} />) : (<>
+        {!d ? (err ? <Card><Text style={T.body}>{signedIn ? err : $t("app.screens.Privacy.suspended_sign_in", "This account is suspended. To see why and to appeal, sign in with a code by SMS or email. A password, passkey or Google won’t work.")}</Text>
+          {signedIn ? <Btn small kind="ghost" title={$t("app.screens.Privacy.try_again", "Try again")} style={{ marginTop: S.sm }} onPress={reload} />
+            : <Btn title={$t("app.screens.Privacy.sign_in_with_a_code", "Sign in with a code to appeal")} style={{ marginTop: S.sm }} onPress={() => { useGate.setState({ kind: null, message: '' }); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} />}</Card> : <ActivityIndicator color={C.violet} />) : (<>
           <Card style={d.suspended ? { borderColor: C.danger } : undefined}>
-            <Row icon={d.suspended || d.restrictedUntil ? 'flag' : 'check'} tint={d.suspended ? C.danger : d.restrictedUntil ? C.tangerine : '#0D795C'}
+            <Ev motionKey="both.r72_shared_standing_status_settle" kind="rise" when={!d.suspended && !d.restrictedUntil}><Row icon={d.suspended || d.restrictedUntil ? 'flag' : 'check'} tint={d.suspended ? C.danger : d.restrictedUntil ? C.tangerine : '#0D795C'}
               title={d.suspended ? 'Your account is suspended' : d.restrictedUntil ? 'Your account is limited' : 'All good'}
               sub={d.suspended ? 'You broke the House Rules. You can appeal if you think we got it wrong.' : d.restrictedUntil ? `Sending and posting are paused until ${new Date(d.restrictedUntil).toLocaleString('en-IN')} because of unusual activity.` : 'No actions against your account.'}
-              right={d.suspended ? <AppealBtn kind="ban" /> : d.restrictedUntil ? <AppealBtn kind="restrict" /> : undefined} />
+              right={d.suspended ? <AppealBtn kind="ban" /> : d.restrictedUntil ? <AppealBtn kind="restrict" /> : undefined} /></Ev>
           </Card>
           {d.removedPosts.length ? <Section title={$t("app.screens.Privacy.removed_posts", "Removed posts")}><Card>{d.removedPosts.map(p => <Row key={p.id} icon="flag" tint={C.danger} title={p.text || 'Post'} sub={ago(p.at)} right={<AppealBtn kind="post" target={p.id} />} />)}</Card></Section> : null}
+          {d.removedItems?.length ? <Section title={$t("app.screens.Privacy.removed_items", "Also taken down")}><Card>{d.removedItems.map(p => <Row key={p.id} icon="flag" tint={C.danger} title={p.text} sub={ago(p.at)} right={<AppealBtn kind="item" target={p.id} />} />)}</Card></Section> : null}
           {d.heldMedia.length ? <Section title={$t("app.screens.Privacy.held_or_removed_files", "Held or removed files")}><Card>{d.heldMedia.map(m => <Row key={m.id} icon={m.status === 'pending' ? 'clock' : 'flag'} tint={m.status === 'pending' ? C.tangerine : C.danger} title={m.status === 'pending' ? `${m.kind} waiting for a safety check` : `${m.kind} removed`} sub={`${m.note ?? ''} · ${ago(m.at)}`} right={m.status === 'blocked' ? <AppealBtn kind="media" target={m.id} /> : undefined} />)}</Card></Section> : null}
           {open ? (
             <Card style={{ marginTop: S.md, borderColor: C.violet }}>

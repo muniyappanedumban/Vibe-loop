@@ -1,4 +1,4 @@
-// vlq #346 radius ads (restacked from task/reach-web-dendo-80 for vibeloop5; server 39a84bc1, OFF by default, owner YES 1 Dec).
+// vlq #346 radius ads (restacked from the reach-web branch for vibeloop5; server 39a84bc1, OFF by default, owner YES 1 Dec).
 // A coarse point (2 decimals, about 1 km) is added to /ads/slot ONLY when:
 //  - location permission was ALREADY granted for another feature (this never asks for it),
 //  - the place is a Glow place (never in Hush),

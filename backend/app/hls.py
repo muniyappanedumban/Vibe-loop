@@ -62,6 +62,8 @@ def build(mid: str, url: str):
     with _sem:
         db = SessionLocal(); src = None
         try:
+            from .ai_stop import hold, stopped
+            if stopped(db): _set(db, mid, url=url); hold(NS, mid); return
             _set(db, mid, status="running", at=M.now_ms())
             src = render.path_of(url)
             if not src: return _set(db, mid, status="failed", error="Source file not found")
@@ -105,7 +107,9 @@ def request_hls(b: HlsIn, u: M.User = Depends(current_user), db: Session = Depen
     m = _media(db, b.url)
     if not m or m.owner_id != u.id: raise HTTPException(404, "Video not found")
     if not servable(m, db): raise HTTPException(400, "Only a public, checked video can be streamed")
-    if not render.FFMPEG: raise HTTPException(503, "Video processing is not available on this server")
+    if not render.FFMPEG: raise HTTPException(503, "Video processing isn't available right now")
+    from .ai_stop import refuse
+    refuse(db)
     cur = db.get(M.KV, (NS, m.id))
     if cur and (cur.value or {}).get("status") in ("queued", "running", "done"): return {"id": m.id, **cur.value}
     _set(db, m.id, status="queued", owner=u.id, at=M.now_ms())

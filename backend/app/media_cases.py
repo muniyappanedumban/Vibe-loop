@@ -89,6 +89,7 @@ def _staff(kind: str, ok):
 def _org_ok(db: Session, oid: str, f: M.MediaFile, name: str) -> bool:
     from . import models_ads as A
     adv, k = db.get(A.Advertiser, oid), db.get(M.KV, ("org", oid)); v = k.value if k and isinstance(k.value, dict) else {}
+    if __import__("app.business_page", fromlist=["taken_file"]).taken_file(db, oid, name): return True      # a page staff took down: kept for the appeal
     return adv is not None and f.owner_id == adv.owner_id and _proof(v.get("verification"), name)
 
 
@@ -102,6 +103,12 @@ _of_org, _of_person = _staff("org", _org_ok), _staff("person", _person_ok)
 
 @router.get("/admin/case-files/ticket/{cid}/{name}")
 def admin_ticket(cid: str, name: str, a: M.User = Depends(perm("support")), db: Session = Depends(get_db)): return _of_ticket(cid, name, a, db)
+def _report_ok(db: Session, rid: str, f: M.MediaFile, name: str) -> bool:
+    from .report_desk import content
+    r = db.get(M.Report, rid); return r is not None and _in(content(db, r.target)["media"], name)
+
+@router.get("/admin/case-files/report/{cid}/{name}")
+def admin_report(cid: str, name: str, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)): return _staff("report", _report_ok)(cid, name, a, db)
 @router.get("/admin/case-files/org/{cid}/{name}")
 def admin_org(cid: str, name: str, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)): return _of_org(cid, name, a, db)
 @router.get("/admin/case-files/person/{cid}/{name}")

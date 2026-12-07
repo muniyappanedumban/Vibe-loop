@@ -19,6 +19,8 @@ def test_calendar_tasks_timers(client, riya, admin):
     items = client.get("/me/planner/tasks", headers=riya).json()["items"]
     assert any(not x["done"] and x["due"] == t0 + 86400000 for x in items)  # recurring rolled
     assert client.get("/me/planner/tasks?q=charger", headers=riya).json()["items"]
+    for x in items: assert client.delete(f"/me/planner/tasks/{x['id']}", headers=riya).status_code == 200
+    assert client.get("/me/planner/tasks", headers=riya).json()["items"] == [] and client.delete(f"/me/planner/tasks/{tk['id']}", headers=riya).status_code == 404
     client.post("/me/planner/timers", json={"kind": "focus", "minutes": 25, "sound": "rain"}, headers=riya)
     client.put("/me/planner/goal", json={"dailyMin": 20}, headers=riya)
     w = client.get("/me/planner/weekly", headers=riya).json(); assert w["totalMin"] == 25 and w["daysMetGoal"] == 1
@@ -26,3 +28,12 @@ def test_calendar_tasks_timers(client, riya, admin):
     client.put("/admin/catalog10k/switch", json={"changes": [{"key": "M036.A01", "app": "global", "on": False}]}, headers=admin)
     assert client.get("/me/planner/tasks", headers=riya).status_code == 403
     assert client.post("/me/planner/events", json={"title": "x", "at": 1, "kind": "nope"}, headers=riya).status_code == 400
+
+def test_a_task_is_removed_for_everybody_and_only_by_its_owner(client, riya):
+    from tests.conftest import login
+    u1 = login(client, "u1@demo.vibeloop.app"); new = lambda: client.post("/me/planner/tasks", json={"title": "Buy milk", "shared": ["u1"]}, headers=riya).json()["id"]  # noqa: E731
+    t = new(); assert client.post(f"/me/planner/invites/usr_riya/{t}", json={"accept": True}, headers=u1).status_code == 200
+    assert client.delete(f"/me/planner/tasks/{t}", headers=u1).status_code == 404
+    assert client.delete(f"/me/planner/tasks/{t}", headers=riya).status_code == 200 and client.delete(f"/me/planner/tasks/{t}", headers=riya).status_code == 404
+    assert not [x for h in (riya, u1) for x in client.get("/me/planner/tasks", headers=h).json()["items"] if x["title"] == "Buy milk"]
+    with SessionLocal() as db: assert not [x for x in P.SI.refs(db, P.IN, "u1") if x.get("id") == t]

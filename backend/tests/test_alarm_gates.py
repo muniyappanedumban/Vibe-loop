@@ -305,18 +305,22 @@ def a_long_round_ends_for_the_alarms(S):
             assert [d.status for d in every(S)] == want
     finally: D.ROUND_SEC = keep; del D.HANDLERS["ag"]
 def a_phone_that_registers_meanwhile_keeps_its_channel(S):
+    """sweep_caps lists the channel rows with no phone, commits, then deletes them, asking again in the delete. A phone that registers in
+    between (here: at that first commit) keeps its channel; the row of a phone that is really gone still goes."""
     world(S); tok = "ExponentPushToken[late]"; keep = push._cap; done = []
-    with S() as db: db.add(M.KV(ns=push.CAPS, key="old", value={"channels": ["x"]})); db.commit()
-    def slow(t):      # between the two looks a phone registers
-        if not done:
-            done.append(1)
-            with S() as o: o.add(M.PushToken(token=tok, user_id=U, platform="android", provider="expo")); o.add(M.KV(ns=push.CAPS, key=keep(tok), value={"channels": [push.SAFETY_CHANNEL]})); o.commit()
-        return keep(t)
-    push._cap = slow
-    try:
-        with S() as db: push.sweep_caps(db)
-    finally: push._cap = keep
-    assert ask_db(S, lambda db: [k.key for k in db.query(M.KV).filter(M.KV.ns == push.CAPS)]) == [keep(tok)]
+    with S() as db:
+        db.add(M.KV(ns=push.CAPS, key="old", value={"channels": ["x"]}))
+        db.add(M.KV(ns=push.CAPS, key=keep(tok), value={"channels": [push.SAFETY_CHANNEL]})); db.commit()      # listed as "no phone" at first
+    with S() as db:
+        first = db.commit
+        def commit():
+            first()
+            if not done:      # between the two looks a phone registers
+                done.append(1)
+                with S() as o: o.add(M.PushToken(token=tok, user_id=U, platform="android", provider="expo")); o.commit()
+        db.commit = commit
+        push.sweep_caps(db)
+    assert done and ask_db(S, lambda db: [k.key for k in db.query(M.KV).filter(M.KV.ns == push.CAPS)]) == [keep(tok)]
     with S() as db: push._drop(db, tok); db.commit()
 def a_held_notice_is_not_written_after_the_erasure(S):
     """later() comes up to two minutes after the commit: the one who is named is asked as well as the one who gets it."""
@@ -532,3 +536,12 @@ def test_an_erasure_holds_the_one_who_is_named(client):
     with S() as o:
         o.get(M.User, A, with_for_update=True); assert stored(S) == []
         assert stored(S, kind="addon", title=f"{A} hasn't checked in", data=SA.data_of("ag_h", "watcher", "g"), force=True) == [("A friend needs you", None)]; o.rollback()
+
+def test_an_alarm_is_loud_and_says_no_more_than_its_words(client):
+    """R125: whose arrival it is, and which call for help, stay on our server; the push is still an alarm."""
+    from app.db import SessionLocal as S
+    for t, b, d in ALARMS.values():
+        world(S)
+        with net(S) as n: push.queue(U, "addon", t, b, dict(d), force=True)
+        assert [m["priority"] for m in n.got] == ["high"]
+        assert not {"arrivalId", "as", "gen", "help"} & set((n.got[0]["data"].get("params") or {}))

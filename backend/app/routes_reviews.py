@@ -42,6 +42,7 @@ def review_on(db: Session, u: M.User | None, kind: str) -> bool:
     f = R.resolve(db, u)["features"]
     if f.get("reviews") is not True: return False
     if kind == "vouch": return f.get("vouches") is True
+    if kind == "posted": return f.get("worthit") is True and f.get("worthitReviews") is True      # routes_worthit; no shop is needed, missing is off
     return f.get("productReviews") is True and bool(f.get("money")) and bool(f.get("store"))  # Real Talk needs Stash on
 def gate(db, u, kind):
     if not review_on(db, u, kind): raise HTTPException(403, "Not enabled")
@@ -62,7 +63,13 @@ def collab_together(db: Session, a: M.User, b: M.User) -> bool:
                                     and_(M.Post.author_id == b.id, func.lower(func.ltrim(M.Post.collab, "@")) == ha))).limit(1)
     return db.scalar(q) is not None
 def interacted(db: Session, a: M.User, b: M.User) -> bool:
-    return are_friends(db, a.id, b.id) or collab_together(db, a, b) or bought_from(db, a.id, b.id)
+    return are_friends(db, a.id, b.id) or collab_together(db, a, b) or bought_from(db, a.id, b.id) or helped(db, a.id, b.id)
+
+def helped(db: Session, a: str, b: str) -> bool:
+    """R155: a post one of them published and the other was chosen for, done, and both said so."""
+    from .loop_posts import LoopPost as P, LoopReply as R
+    return bool(db.scalar(select(P.id).join(R, and_(R.post_id == P.id, R.user_id == P.chosen_id)).where(P.status == "done", R.confirmed.is_(True),
+                          or_(and_(P.owner_id == a, P.chosen_id == b), and_(P.owner_id == b, P.chosen_id == a))).limit(1)))
 
 def upsert(db: Session, u: M.User, type_: str, target: str, rating: int, text: str, **kw) -> tuple[M.Review, bool]:
     q = select(M.Review).where(M.Review.type == type_, M.Review.author_id == u.id, M.Review.target_id == target)
@@ -75,17 +82,21 @@ def upsert(db: Session, u: M.User, type_: str, target: str, rating: int, text: s
         if r is None: raise HTTPException(409, "Please try again")
     r.rating, r.text, r.updated_at = rating, text.strip(), M.now_ms()
     for k, v in kw.items(): setattr(r, k, v)
-    db.flush(); return r, new
+    db.flush()
+    owner = target if type_ == "vouch" else db.get(M.Post, target).author_id if type_ == "posted" else None
+    if r.status == "visible" and not (owner and is_private(db.get(M.User, owner))):      # public text: staff are told about a match, nothing is blocked (features.safetyWords OFF)
+        from . import safety_words; safety_words.look(db, u, "glow", r.text, f"review:{r.id}")
+    return r, new
 
 def summary(db: Session, u: M.User, type_: str, target: str) -> dict:
     """List, count and average come from the same rows: without whoever is blocked from u, either way, suspended or deleted (else the missing stars could be worked out)."""
     if not readable(db, u, type_, target): return dict(EMPTY)
     w = (M.Review.type == type_, M.Review.target_id == target, M.Review.status == "visible", M.User.suspended == False, M.User.settings["deletedAt"].as_string().is_(None),  # noqa: E712
-         M.Review.author_id.not_in(away_ids(db, u) or {""}))
+         __import__("app.leaving", fromlist=["away_sql"]).away_sql(M.Review.author_id, u.id))
     j = (M.User, M.User.id == M.Review.author_id)
     avg, n = db.execute(select(func.avg(M.Review.rating), func.count()).select_from(M.Review).join(*j).where(*w)).one()  # aggregate in SQL; items capped at 100
     rows = db.scalars(select(M.Review).join(*j).where(*w).order_by(M.Review.at.desc()).limit(100)).all()
-    if rows: db.scalars(select(M.User).where(M.User.id.in_({r.author_id for r in rows}))).all()
+    _people = db.scalars(select(M.User).where(M.User.id.in_({r.author_id for r in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     return {"avg": round(float(avg), 2) if n else None, "count": n, "items": [review_json(db, r) for r in rows]}
 
 # ---------- Vouches ----------
@@ -140,7 +151,7 @@ def delete_mine(rid: str, u: M.User = Depends(current_user), db: Session = Depen
 
 # ---------- admin ----------
 @router.get("/admin/reviews")
-def admin_reviews(type: Literal["vouch", "product"] | None = None, status: Literal["visible", "hidden"] | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def admin_reviews(type: Literal["vouch", "product", "partner"] | None = None, status: Literal["visible", "hidden"] | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(M.Review).order_by(M.Review.at.desc()).limit(100)
     if type: q = q.where(M.Review.type == type)
     if status: q = q.where(M.Review.status == status)
@@ -154,15 +165,20 @@ def admin_reviews(type: Literal["vouch", "product"] | None = None, status: Liter
         out.append(d)
     return out
 
+def _told(db: Session, r: M.Review) -> None:
+    db.add(M.Notice(user_id=r.author_id, kind="system", title="Your review was taken down", body="Our team took it down, so others can't see it any more. If you think this is wrong, tell us.", route="SpeakUp"))
+
 class ReviewPatch(BaseModel): status: Literal["visible", "hidden"]
 @router.patch("/admin/reviews/{rid}")
 def admin_patch_review(rid: str, b: ReviewPatch, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     r = db.get(M.Review, rid)
     if not r: raise HTTPException(404, "Review not found")
+    if (r.status, b.status) == ("visible", "hidden"): _told(db, r)
     r.status = b.status; audit(db, a.handle, "review.moderate", f"{rid} {b.status}"); db.commit(); return review_json(db, r, True)
 
 @router.delete("/admin/reviews/{rid}")
 def admin_delete_review(rid: str, a: M.User = Depends(perm("moderation.delete")), db: Session = Depends(get_db)):
     r = db.get(M.Review, rid)
     if not r: raise HTTPException(404, "Review not found")
+    if r.status == "visible": _told(db, r)      # a hidden one: they know already
     db.delete(r); audit(db, a.handle, "review.delete", f"{rid} {r.type} {r.target_id}"); db.commit(); return {"ok": True}

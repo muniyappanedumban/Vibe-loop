@@ -1,19 +1,19 @@
 // Wellbeing: reports foreground minutes to POST /me/wellbeing/usage so daily limits, take-a-break and the 7-day
 // chart work. Counts only while the app is active and signed in; sends every 5 minutes and when backgrounded.
-// Off when the admin switches `features.wellbeing` off. Nothing is reported offline (minutes are just dropped).
+// Only when the admin's `features.wellbeing` is exactly true (missing = off; lib/usageRule). Nothing is reported offline (minutes are just dropped).
 import { AppState } from 'react-native';
 import { call, useSession } from './api';
 import { onLeave } from './accountScope';
-import { feature } from './config';
+import { useConfig } from './config';
+import { usageStep } from './usageRule';
 
 let since: number | null = null, pending = 0, started = false;
 let lastModule = useSession.getState().module;   // minutes go to the app (Glow / Hush) they were spent in
 
 async function flush() {
   if (since !== null) { pending += (Date.now() - since) / 60000; since = AppState.currentState === 'active' ? Date.now() : null; }
-  const minutes = Math.min(60, Math.floor(pending));
-  if (minutes < 1 || !useSession.getState().token || !feature('wellbeing')) return;
-  pending -= minutes;
+  const step = usageStep(pending, !!useSession.getState().token, useConfig.getState().cfg.features as any); pending = step.keep;
+  const minutes = step.send; if (!minutes) return;
   try { await call('POST', '/me/wellbeing/usage', { minutes, module: lastModule === 'chat' ? 'hush' : 'glow' }); } catch { /* offline: drop, never block the UI */ }
 }
 

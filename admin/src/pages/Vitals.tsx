@@ -1,9 +1,14 @@
 /* Vitals: live system health from GET /admin/vitals (ops.read). Every number is measured by the API when the page
    loads (or on Refresh). A probe that fails shows its error instead of a number; nothing is sampled or invented. */
+import { ServerCalls } from './StaffTools';
 import { KIT } from '../App';
-import { useApi } from '../api';
+import { useState } from 'react';
+import { sure } from '../Ask';
+import { api, useApi } from '../api';
+import { AppQuality } from './AppQuality';
 
 type Probe = { ok: boolean | null; ms?: number; error?: string; status?: string };
+type Sender = Probe & { plug: string | null; sent: number; failed: number };
 type V = {
   at: number; env: string; probeMs: number;
   api: { ok: boolean; version: string; uptimeSec: number; pid: number };
@@ -15,13 +20,34 @@ type V = {
   work: { key: string; label: string; byStatus: Record<string, number> | null }[];
   push: { ok: boolean | null; last24h?: Record<string, number>; total?: number; failureRate?: number };
   rtc: { turnConfigured: boolean; note: string };
+  sms?: Sender; email?: Sender; certs?: Record<string, number | null>;
 };
 type Obs = { sentry: boolean; release: string | null; lastHour: { requests: number; e5: number; e4: number; p95ms: number | null };
   series: { minute: number; n: number; e5: number }[]; alerts: { key: string; firing: boolean; severity: string; title: string; detail: string; runbook: string }[];
+  groups?: { count: number; source: string; message: string; where?: string | null; first: number; last: number }[];
   errors: { at: number; source: string; message: string; stack: string; route?: string; path?: string; platform?: string; version?: string; fatal?: string }[] };
 const OPEN = new Set(['open', 'pending', 'investigating', 'requested', 'review', 'queued', 'held']);
 const bytes = (b?: number) => b == null ? '—' : b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
 const dur = (s: number) => s >= 86400 ? `${Math.floor(s / 86400)} d ${Math.floor(s % 86400 / 3600)} h` : s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 60)} min`;
+
+type Sink = { enabled: boolean; webhookUrl: string; minSeverity: 'low' | 'medium' | 'high'; tellStaff: boolean; emailOwner: boolean };
+function WhoIsTold() {
+  const { Card, Gate, Toggle } = KIT;
+  const r = useApi<Sink>('/admin/ops/alert-sink'); const [url, setUrl] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const run = async (f: () => Promise<string>) => { if (busy) return; setBusy(true); setMsg(''); try { setMsg(await f()); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'That did not work'); } finally { setBusy(false); } };
+  const put = (body: Partial<Sink>) => run(async () => { await api('/admin/ops/alert-sink', { method: 'PUT', body }); return 'Saved'; });
+  return <Card title="Who is told about alerts"><Gate rs={[r]}>{() => { const s = r.data!; return <>
+    <p><Toggle label="Notice for staff" disabled={busy} on={s.tellStaff} onClick={() => put({ tellStaff: !s.tellStaff })} /> A notice in the app for the owner and staff who may see Vitals, once a day for each alert</p>
+    <p><Toggle label="Email to the owner" disabled={busy} on={s.emailOwner} onClick={() => put({ emailOwner: !s.emailOwner })} /> An email to the owner, through your own mail server (Plugs)</p>
+    <p><Toggle label="Webhook" disabled={busy || !s.webhookUrl} on={s.enabled} onClick={() => put({ enabled: !s.enabled })} /> A message to your own web address: {s.webhookUrl || 'none set'}. Only this one works while the database is down.</p>
+    <div className="row"><input type="password" autoComplete="off" maxLength={500} aria-label="Webhook address" placeholder="https://…" value={url} onChange={e => setUrl(e.target.value)} />
+      <button className="btn sm" disabled={busy || !url.startsWith('https://')} onClick={() => run(async () => { await api('/admin/ops/alert-sink', { method: 'PUT', body: { webhookUrl: url.trim() } }); setUrl(''); return 'Saved'; })}>Save address</button>
+      <button className="btn sm ghost" disabled={busy || !s.webhookUrl} onClick={() => run(async () => (await api<{ ok: boolean }>('/admin/ops/alert-sink/test', { method: 'POST' })).ok ? 'The test message arrived' : 'The test message did not arrive')}>Send a test</button>
+      {s.webhookUrl ? <button className="btn sm ghost" disabled={busy} onClick={async () => { if (await sure('Remove the address? No more messages are sent there.')) put({ webhookUrl: '', enabled: false }); }}>Remove</button> : null}
+      <select aria-label="From which severity" value={s.minSeverity} disabled={busy} onChange={e => put({ minSeverity: e.target.value as Sink['minSeverity'] })}><option value="low">All alerts</option><option value="medium">Medium and high</option><option value="high">High only</option></select></div>
+    {msg && <p className="note" role="status">{msg}</p>}
+  </>; }}</Gate></Card>;
+}
 
 export function VitalsPage() {
   const { Card, Pill } = KIT;
@@ -48,6 +74,9 @@ export function VitalsPage() {
       {svc('Media disk', v.media, [['Used', `${bytes(v.media.usedBytes)}${pct != null ? ` (${pct}%)` : ''}`], ['Free', bytes(v.media.freeBytes)]])}
       {svc('Backups', v.backups, [['Newest', v.backups.newest ?? '—'], ['Age', v.backups.ageHours != null ? v.backups.ageHours + ' h' : '—'], ['Kept', String(v.backups.count ?? '—')]])}
       {svc('Push (24 h)', { ok: v.push.ok === null ? null : (v.push.failureRate ?? 0) < 0.05 }, [['Sent', String(v.push.last24h?.sent ?? 0)], ['Failed', String(v.push.last24h?.failed ?? 0)], ['Failure rate', ((v.push.failureRate ?? 0) * 100).toFixed(1) + '%']])}
+      {v.sms && svc('SMS codes (today)', v.sms, [['Sent', String(v.sms.sent)], ['Failed', String(v.sms.failed)]])}
+      {v.email && svc('Email (today)', v.email, [['Sent', String(v.email.sent)], ['Failed', String(v.email.failed)]])}
+      {v.certs && svc('Certificates', { ok: Object.values(v.certs).some(n => n !== null && n < 14) ? false : Object.values(v.certs).some(n => n !== null) ? true : null, status: 'not checked yet', error: 'ends soon' }, Object.entries(v.certs).map(([h, n]) => [h, n === null ? 'not reachable from here' : `${n} days left`]))}
       {svc('Calls relay (TURN)', { ok: v.rtc.turnConfigured ? true : null, status: 'not configured' }, [['Note', v.rtc.note]])}
     </div>
     {o.data && <Card title="Alerts (evaluated now)" extra={<Pill tone={o.data.alerts.some(a => a.firing) ? 'red' : 'mint'}>{o.data.alerts.filter(a => a.firing).length} firing</Pill>}>
@@ -58,6 +87,10 @@ export function VitalsPage() {
       <p className="note">Last hour: {o.data.lastHour.requests.toLocaleString('en-IN')} requests · {o.data.lastHour.e5} server errors · {o.data.lastHour.e4} client errors · p95 ≈ {o.data.lastHour.p95ms ?? '—'} ms.
         Error tracking: {o.data.sentry ? <Pill tone="mint">Sentry on</Pill> : <Pill tone="gray">built-in only (set SENTRY_DSN to forward)</Pill>}{o.data.release ? ` · release ${o.data.release.slice(0, 7)}` : ''}</p>
     </Card>}
+    <AppQuality />
+    <WhoIsTold />
+    {o.data?.groups?.length ? <Card title="Most frequent errors"><table><thead><tr><th>Times</th><th>Where</th><th>Message</th><th>Last</th></tr></thead><tbody>
+      {o.data.groups.map((g, i) => <tr key={i}><td>{g.count}</td><td className="small">{[g.source, g.where].filter(Boolean).join(' ')}</td><td className="small">{g.message}</td><td className="small">{new Date(g.last).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td></tr>)}</tbody></table></Card> : null}
     {o.data && <Card title={`Recent errors (${o.data.errors.length})`}>
       {!o.data.errors.length ? <p className="muted">No errors recorded.</p> : <table><thead><tr><th>When</th><th>Where</th><th>Message</th></tr></thead><tbody>
         {o.data.errors.slice(0, 30).map((e, i) => <tr key={i}><td className="small">{new Date(e.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</td>
@@ -72,5 +105,6 @@ export function VitalsPage() {
             <td className="muted small">{w.byStatus ? Object.entries(w.byStatus).map(([s, n]) => `${s} ${n}`).join(' · ') || 'empty' : '—'}</td></tr>; })}
       </tbody></table>
     </Card>
+    <ServerCalls />
   </>;
 }

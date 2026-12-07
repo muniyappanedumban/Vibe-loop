@@ -4,7 +4,8 @@ Master switch and strength are NOT duplicated here: they stay the existing Theme
 theme.<social|chat>.motion.enabled / .durationMs. This adds only the per-area and per-place switches:
 Config top-key `motion` (all config layers: base / zone / slab …; preview, versions and rollback come from routes_config):
   {"areas": {areaId: bool}, "places": {key: bool}}
-Effective rule for a place (the app's useMotion): theme motion enabled AND areas[area] != false AND places[key] (default
+R124 master kill switch: motion.master=false stops every motion everywhere, games included (one switch, any layer; Theme Studio's per-module
+switch stays for social/chat). Effective rule for a place (the app's useMotion): motion.master != false AND theme motion enabled AND areas[area] != false AND places[key] (default
 from the catalogue) AND the phone's Reduce Motion is off. Keys come only from the catalogue.
 Admin artwork slots (catalogue rows with upload=true):
   GET  /motion/assets                     live artwork per slot (public; only inside its schedule)
@@ -25,16 +26,20 @@ router = APIRouter()
 STAFF = perm("config")
 CATALOGUE: list[dict] = json.load(open(os.path.join(os.path.dirname(__file__), "data", "motion_catalogue.json")))
 KEYS = {r["key"]: r for r in CATALOGUE}
-AREAS = sorted({r["area"] for r in CATALOGUE})
+GAMES = "games"   # R124 item 6: games have their own area switch even before their keys are listed (never on a game loop's critical path)
+AREAS = sorted({r["area"] for r in CATALOGUE} | {GAMES})
 SLOTS = [r["key"] for r in CATALOGUE if r["upload"]]
 IMAGE_MIMES = {"image/png", "image/webp", "image/gif", "image/jpeg"}   # no SVG: it can carry script when opened from the media origin
 
-DEFAULT = {"areas": {}, "places": {r["key"]: r["default"] for r in CATALOGUE}}
+DEFAULT = {"master": True, "areas": {}, "places": {r["key"]: r["default"] for r in CATALOGUE},
+           "reduced": {"social": False, "chat": False}, "userControl": {"social": False, "chat": False}}
 
 def validate(v: dict) -> str | None:
-    bad = set(v) - {"areas", "places"}
+    bad = set(v) - {"master", "areas", "places", "reduced", "userControl"}
+    if "master" in v and not isinstance(v["master"], bool): return "motion.master must be true/false"
     if bad: return f"motion: unknown keys {sorted(bad)} (master switch and speed are Theme Studio motion tokens)"
-    for name, allowed in (("areas", set(AREAS)), ("places", set(KEYS))):
+    for name, allowed in (("areas", set(AREAS)), ("places", set(KEYS)),
+                          ("reduced", {"social", "chat"}), ("userControl", {"social", "chat"})):
         m = v.get(name, {})
         if not isinstance(m, dict): return f"motion.{name} must be an object"
         unk = set(m) - allowed
@@ -63,6 +68,14 @@ def catalogue(a: M.User = Depends(STAFF)):
 def admin_assets(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     return [{"key": k, "area": KEYS[k]["area"], "asset": _kv(db, k)} for k in SLOTS]
 
+def clean_image(db: Session, url: str) -> M.MediaFile:
+    """The uploaded image behind a /media/ link staff want to show to everybody."""
+    mf = db.get(M.MediaFile, url.split("/")[-1].split("?")[0].split(".")[0]) if url.startswith("/media/") else None
+    if not mf: raise HTTPException(400, "Upload the image first, then use its /media/ link")
+    if mf.mime not in IMAGE_MIMES: raise HTTPException(400, "Images only (PNG, WebP, GIF, JPEG)")
+    if mf.scan_status != "clean": raise HTTPException(409, "This image hasn't passed the safety check yet")
+    return mf
+
 class AssetIn(BaseModel):
     mediaUrl: str | None = Field(default=None, max_length=200); alt: str = Field(default="", max_length=120)
     startAt: int | None = None; endAt: int | None = None
@@ -72,11 +85,7 @@ def put_asset(key: str, b: AssetIn, a: M.User = Depends(STAFF), db: Session = De
     if key not in SLOTS: raise HTTPException(404, "This place doesn't take artwork")
     if b.startAt and b.endAt and b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
     if b.mediaUrl:
-        name = b.mediaUrl.split("/")[-1].split("?")[0]; mid = name.split(".")[0]
-        mf = db.get(M.MediaFile, mid) if b.mediaUrl.startswith("/media/") else None
-        if not mf: raise HTTPException(400, "Upload the image first, then use its /media/ link")
-        if mf.mime not in IMAGE_MIMES: raise HTTPException(400, "Images only (PNG, WebP, GIF, JPEG)")
-        if mf.scan_status != "clean": raise HTTPException(409, "This image hasn't passed the safety check yet")
+        mf = clean_image(db, b.mediaUrl)
         from .media_publish import publish
         publish(db, mf, a.id)   # the one door that makes a file public (as routes_schedule.publish_files)
     old = _kv(db, key)

@@ -1,8 +1,7 @@
 // Feature content. Only capabilities that exist in the VibeLoop app are described here
 // (checked against the vibeloop repo — see docs/CONTENT_SOURCES.md). Nothing here is sample data.
-import type { MockKind } from '../components/Mock';
 
-export type Visual = { src: string; alt: string } | { mock: MockKind; alt: string };
+export type Visual = { src: string; alt: string };
 export type Feature = {
   slug: string;
   name: string;
@@ -20,7 +19,6 @@ export type Feature = {
 };
 
 const S = (file: string, alt: string): Visual => ({ src: `/screens/${file}.jpg`, alt });
-const M = (mock: MockKind, alt: string): Visual => ({ mock, alt });
 
 export const FEATURES: Feature[] = [
   {
@@ -29,7 +27,7 @@ export const FEATURES: Feature[] = [
     summary: 'Glow is the public side of VibeLoop. Post Drops — photos, short videos, thoughts and polls — give Glows to what you love, become a Fan of the people you like, and browse Roam to discover new creators, #tags and Hoods.',
     whoFor: 'Anyone who wants to share with friends, Fans or the wider community.',
     steps: ['Make a Drop: a photo, short video, thought or poll.', 'Choose who can see it and who can comment.', 'Add #tags, @mentions or a place if you want to.', 'Explore Roam to find people, tags and Hoods.'],
-    controls: ['Private profile with Knocks (follow requests)', 'Choose who can comment on your Drops', 'Save Drops to your Stash', 'Give Glows and VibeMoji reactions', 'Pin Drops to your profile', 'Share a Drop into a Hush chat', 'Report or block from any Drop or profile'],
+    controls: ['Private profile with Knocks (follow requests)', 'Choose who can comment on your Drops', 'Save Drops for later', 'Give Glows and VibeMoji reactions', 'Pin Drops to your profile', 'Share a Drop into a Hush chat', 'Report or block from any Drop or profile'],
     safety: 'Blocked accounts are filtered out of your Stream and search. Private profiles only show Drops to approved Fans, and reported Drops go to VibeLoop\'s moderation team.',
     visuals: [S('drift', 'The Roam discovery grid in VibeLoop, with search and #tag filters'), S('onboarding', 'The Glow welcome screen in VibeLoop: Share your world. Let it glow.')],
     related: ['blinks', 'loops', 'feed-dial', 'echo'],
@@ -43,7 +41,7 @@ export const FEATURES: Feature[] = [
     steps: ['Find someone by their @ID.', 'If they don\'t know you yet, your message arrives as a request they can accept.', 'Chat with text, voice notes, photos, video, files and polls.', 'Start a voice or video call right from the chat.'],
     controls: ['Who can slide into your Whispers: everyone, Squad only or nobody', 'Ghost hours: hide your online status and typing', 'Hidden identity: only friends with your exact @ID can find you', 'Read receipts and typing indicators — on or off', 'Edit or unsend within a time window', 'View-once media and disappearing chats', 'Lock a chat on your device', 'Folders, pins, mute and archive'],
     safety: 'Message requests keep strangers out of your inbox until you accept. You can block or report from any chat.',
-    visuals: [S('hush-privacy', 'Hush privacy settings in VibeLoop: who can message you, last seen, ghost hours, read receipts and hidden identity'), M('hush', 'Illustration of the Hush chat list with folders, a conversation and a voice note')],
+    visuals: [S('hush-privacy', 'Hush privacy settings in VibeLoop: who can message you, last seen, ghost hours, read receipts and hidden identity')],
     related: ['moods', 'vault', 'hoods'],
     faq: [{ q: 'Can someone I don\'t know message me?', a: 'Their message arrives as a request. Nothing lands in your inbox until you accept, and you can limit who can message you in settings.' }],
   },
@@ -55,7 +53,7 @@ export const FEATURES: Feature[] = [
     steps: ['Capture a Blink or pick one from your gallery.', 'Add a lens, a poll or a place.', 'Share it with everyone or your close circle.', 'See who viewed it and read the replies.'],
     controls: ['Close-circle audience', 'Viewers list', 'Private replies', 'Archive and Glints'],
     safety: 'Blinks expire automatically, replies reach only you, and blocked accounts can\'t see your Blinks.',
-    visuals: [M('blinks', 'Illustration of Blinks: a row of story rings above a full-screen moment')],
+    visuals: [S('create-studio', 'Making a Blink in VibeLoop: choose Blink, add a photo or record, then pick a Vibe Lens')],
     related: ['glow', 'moods', 'vibe-studio'],
   },
   {
@@ -66,7 +64,7 @@ export const FEATURES: Feature[] = [
     steps: ['Start a Loop from a draft video or idea.', 'Invite a small group to react.', 'Read their reactions and your Loop Score.', 'Release it, rework it or archive it.'],
     controls: ['Choose exactly who sees a test Loop', 'Withdraw or archive a Loop at any time', 'Reactions are private to you'],
     safety: 'Test Loops are only visible to the people you invite.',
-    visuals: [S('new-loop', 'Starting a new Loop in VibeLoop: title, opening hook, template, loop size and minimum score'), M('loops', 'Illustration of Looplab with Testing, Released and Archived tabs and Loop Score rings')],
+    visuals: [S('new-loop', 'Starting a new Loop in VibeLoop: title, opening hook, template, loop size and minimum score')],
     related: ['vibe-studio', 'glow', 'echo'],
   },
   {
@@ -77,7 +75,7 @@ export const FEATURES: Feature[] = [
     steps: ['Create an open or secret Hood, or join one with an invite code.', 'Talk in topic rooms.', 'Pin announcements to the notice board.', 'Owners and moderators set house rules and member approval.'],
     controls: ['Open or secret Hoods', 'Invite codes you can revoke', 'Owner and moderator roles', 'House rules members accept before joining', 'Approve new members before they join'],
     safety: 'Owners and moderators run their Hood, anyone can report content to VibeLoop\'s moderation team, and the team can act on a Hood that breaks the rules.',
-    visuals: [S('new-hood', 'Starting a Hood in VibeLoop: name, about and open or secret'), M('hoods', 'Illustration of a Hood with a notice board, topic rooms and member-approval setting')],
+    visuals: [S('new-hood', 'Starting a Hood in VibeLoop: name, about and open or secret')],
     related: ['hush', 'glow', 'moods'],
   },
   {
@@ -88,7 +86,7 @@ export const FEATURES: Feature[] = [
     steps: ['Open Moods in Hush.', 'Share a photo, video, text or mood.', 'Your Squad sees it for 24 hours.', 'Friends can reply straight into a chat.'],
     controls: ['Shared with your Squad', 'Disappears after 24 hours', 'Delete a Mood at any time'],
     safety: 'Moods are shown to your Squad, not the public.',
-    visuals: [S('new-mood', 'Creating a Mood in VibeLoop: text, emoji or photo and video, with who-can-see-it choices'), S('moods-home', 'The Moods screen in VibeLoop with the Share a Mood button')],
+    visuals: [S('new-mood', 'Creating a Mood in VibeLoop: text, emoji or photo and video, with who-can-see-it choices')],
     related: ['hush', 'blinks'],
   },
   {
@@ -99,7 +97,7 @@ export const FEATURES: Feature[] = [
     steps: ['Choose Drop, Thought or Blink.', 'Shoot with the camera or pick from your gallery.', 'Add a Vibe Lens and a caption.', 'Post now or save it as a draft.'],
     controls: ['Vibe Lenses with original colour grades', 'Cinema Looks: Slow reveal, Quick cut, Golden hour, Night drive, Old reel, Festival reel', 'Festcraft posters and invitations', 'Captions with #tags and @mentions', 'Drafts', 'Tag a place only when you choose to'],
     safety: 'A location is only added when you tag a place yourself.',
-    visuals: [S('create-studio', 'Vibeworks in VibeLoop with Drop, Thought and Blink modes and Vibe Lenses'), S('outbox', 'The VibeLoop Outbox: anything created offline waits here and sends itself')],
+    visuals: [S('create-studio', 'Vibeworks in VibeLoop with Drop, Thought and Blink modes and Vibe Lenses')],
     related: ['loops', 'glow', 'blinks'],
   },
   {
@@ -110,7 +108,7 @@ export const FEATURES: Feature[] = [
     steps: ['Open Vibeworks and choose Fest & design.', 'Pick a festival, wedding or birthday template.', 'Add your photo and up to three short lines of text.', 'Post it as a Drop or share it into Hush.'],
     controls: ['Eight original templates with their own colour presets', 'Your photo, your words — three editable lines', 'Switching template keeps the text you edited'],
     safety: 'Templates use original colour presets and your own photo, so what you share is yours.',
-    visuals: [M('blinks', 'Illustration of a Festcraft poster: a full-screen photo with a festival colour preset')],
+    visuals: [S('festcraft', 'A Diwali poster in Festcraft, with festival templates, a headline and your own details')],
     related: ['vibe-studio', 'glow', 'hush'],
   },
   {
@@ -121,7 +119,7 @@ export const FEATURES: Feature[] = [
     steps: ['Choose a 6-digit Vault PIN.', 'Move the chats you want to hide into the Vault.', 'Long-press the Hush title and enter your PIN to open it.'],
     controls: ['Own 6-digit PIN, separate from your phone lock', 'Decoy PIN', 'Hidden from your chat list'],
     safety: 'Your Vault PIN can\'t be recovered by anyone — if you forget it, resetting the Vault moves its chats back to your normal list.',
-    visuals: [S('hidden-vault', 'Setting up Hideaway in VibeLoop: choose a 6-digit Vault PIN'), M('vault', 'Illustration of Vault: a private grid of saved items with a lock')],
+    visuals: [S('hidden-vault', 'Setting up Hideaway in VibeLoop: choose a 6-digit Vault PIN')],
     related: ['hush', 'personas'],
   },
   {
@@ -132,7 +130,7 @@ export const FEATURES: Feature[] = [
     steps: ['Open a Drop.', 'Hold to record a voice reaction of up to 10 seconds.', 'The author is notified.'],
     controls: ['Delete your own Echo', 'Echoes from blocked accounts are hidden'],
     safety: 'You only see Echoes on Drops you\'re allowed to see.',
-    visuals: [M('echo', 'Illustration of Echo voice reactions under a Drop')],
+    visuals: [],
     related: ['glow', 'loops'],
   },
   {
@@ -143,7 +141,7 @@ export const FEATURES: Feature[] = [
     steps: ['Open Streamdial from Glow.', 'Turn up what you want more of and down what you want less of.', 'Your Stream follows your settings.'],
     controls: ['Your settings stay on your account'],
     safety: 'Your Streamdial settings are private to you.',
-    visuals: [M('dial', 'Illustration of Streamdial sliders for friends, creators, nearby and fresh posts')],
+    visuals: [],
     related: ['glow', 'wellbeing'],
   },
   {
@@ -154,7 +152,7 @@ export const FEATURES: Feature[] = [
     steps: ['Set up your public face.', 'Turn on an inner-circle face and choose who sees it.', 'Turn on a work face for your work list.', 'Each person sees the face meant for them.'],
     controls: ['Public, inner-circle and work faces', 'Switch any face off'],
     safety: 'People only see the face meant for them.',
-    visuals: [M('personas', 'Illustration of Facets with public, inner-circle and work faces')],
+    visuals: [],
     related: ['glow', 'hush', 'vault'],
   },
   {

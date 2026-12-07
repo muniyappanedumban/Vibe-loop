@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { ListSkeleton } from '../lib/motion';
 // EM-17-110/111/113 · My payments: history, the result after checkout (pending / paid / failed + retry) and receipt.
 // Status always comes from the server (/me/orders): an order is paid only after the verified provider webhook,
@@ -11,7 +12,7 @@ import { Screen, Header, Card, Btn, Row, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
 
 type Order = { id: string; kind: string; label: string; amount: number; currency: string; status: 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled' | 'expired';
-  testMode: boolean; at: number; paidAt: number | null; canRetry: boolean; restartRoute: string | null; providerRef?: string | null; note?: string;
+  testMode: boolean; at: number; paidAt: number | null; canRetry: boolean; restartRoute: string | null; restartParams?: { id: string } | null; providerRef?: string | null; note?: string;
   statusNote?: string | null; receipt?: { number: string; paidTotal: number; isTaxInvoice: boolean } | null; support?: string };
 
 const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
@@ -28,6 +29,7 @@ export function Payments({ navigation }: any) {
   const [rows, setRows] = useState<Order[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { setErr(null); if (!online()) { setErr('You’re offline. Connect and try again.'); return; }
     call<{ orders: Order[] }>('GET', '/me/orders?limit=50').then(r => setRows(r.orders)).catch(e => setErr(e.message)); }, []);
+  usePulled(() => load());
   useEffect(() => { load(); }, [load]);
   return (
     <Screen>
@@ -47,7 +49,12 @@ export function PaymentResult({ route, navigation }: any) {
   const [o, setO] = useState<Order | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const tries = useRef(0);
   const load = useCallback(() => { setErr(null); call<Order>('GET', `/me/orders/${encodeURIComponent(id)}`).then(setO).catch(e => setErr(e.message)); }, [id]);
+  usePulled(() => load());
   useEffect(() => { load(); }, [load]);
+  // "Check again": the server asks the payment provider where it may, at most every 10 seconds per order; until then the button rests.
+  const [rest, setRest] = useState(false); const here = useRef(id); here.current = id;
+  useEffect(() => { if (!rest) return; const t = setTimeout(() => setRest(false), 10_000); return () => clearTimeout(t); }, [rest]);
+  const check = () => { setRest(true); call<Order>('POST', `/me/orders/${encodeURIComponent(id)}/check`).then(r => { if (here.current === id) setO(r); }).catch(e => show(e?.message ?? 'Something went wrong', 'err')); };
   // While waiting: check again when the person returns from the checkout, and gently every few seconds (max ~2 min).
   useEffect(() => {
     if (o?.status !== 'pending') return;
@@ -77,13 +84,13 @@ export function PaymentResult({ route, navigation }: any) {
           <Text style={T.h1}>{inr(o.amount)}</Text>
           <Text style={T.small}>{o.label}{o.testMode ? ' · test mode, no real money' : ''}</Text>
         </View>
-        {o.status === 'pending' && o.statusNote ? <Text style={[T.small, { textAlign: 'center' }]}>{o.statusNote}</Text> : o.status === 'pending' ? <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.we_confirm_a_payment_only_when_the_payme", "We confirm a payment only when the payment provider tells our server. This usually takes a few seconds. If you closed the payment page, you can reopen it — you won’t be charged twice.")}</Text> : null}
+        {o.status === 'pending' && o.statusNote ? <Text style={[T.small, { textAlign: 'center' }]}>{o.statusNote}</Text> : o.status === 'pending' ? <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.waiting_for_the_payment_provider_this_us", "Waiting for the payment provider. This usually takes a few seconds. If you closed the payment page, you can reopen it — you won’t be charged twice.")}</Text> : null}
         {o.status === 'failed' || o.status === 'expired' ? <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.nothing_was_charged_for_this_attempt_if_", "Nothing was charged for this attempt. If money left your account, it is returned by your bank automatically — or contact support with the reference below.")}</Text> : null}
       </Card>
       <View style={{ gap: 8, marginTop: 4 }}>
         {o.canRetry ? <Btn title={busy ? 'Opening…' : 'Open payment again'} disabled={busy} onPress={retry} /> : null}
-        {o.status === 'pending' ? <Btn kind="ghost" title={$t("app.screens.Payments.check_again", "Check again")} onPress={load} /> : null}
-        {(o.status === 'failed' || o.status === 'expired') && o.restartRoute ? <Btn title={$t("app.screens.Payments.try_again", "Try again")} onPress={() => navigation.navigate(o.restartRoute)} /> : null}
+        {o.status === 'pending' ? <Btn kind="ghost" title={rest ? $t("app.screens.Payments.please_wait", "Please wait…") : $t("app.screens.Payments.check_again", "Check again")} disabled={rest} onPress={check} /> : null}
+        {(o.status === 'failed' || o.status === 'expired') && o.restartRoute ? <Btn title={$t("app.screens.Payments.try_again", "Try again")} onPress={() => navigation.navigate(o.restartRoute, o.restartParams ?? undefined)} /> : null}
       </View>
       {o.receipt ? <Slide motionKey="both.receipt" from="top"><Card style={{ marginTop: 12 }}>
         <Text style={T.h3} accessibilityRole="header">{$t("app.screens.Payments.receipt", "Receipt")}</Text>

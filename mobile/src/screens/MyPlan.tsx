@@ -1,14 +1,17 @@
 // My plan: what it is, what it costs, until when, cancel and take it back, change. Never behind the money switch: whoever has a plan can always see it and end it.
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Header, LoadError, Screen, Section, Tag, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
 import { checkout, useMoney } from './Money2';
+import { PlanSeats } from '../components/PlanSeats';
 import { canCancel, canResume, cancelWords, changeWords, day, every, historyWords, isSub, isTrial, offer, others, says, type Plan, type Sub } from '../lib/myPlan';
 
 export function MyPlan({ navigation }: any) {
+  const accessOn = useConfig(x => (x.cfg.features as any).access_v2 === true); const walletOn = useConfig(x => (x.cfg.features as any).wallet === true);   // R136
   const money = useMoney('subscriptions'); const { toast, show } = useToast(); const alive = useRef(true);
   const [sub, setSub] = useState<Sub | null | undefined>(undefined); const [history, setHistory] = useState<{ kind: string; at: number }[]>([]); const [plans, setPlans] = useState<Plan[]>([]);
   const [err, setErr] = useState<string | null>(null); const [ask, setAsk] = useState<'cancel' | Plan | null>(null); const [busy, setBusy] = useState(false);
@@ -19,6 +22,7 @@ export function MyPlan({ navigation }: any) {
     catch (e: any) { if (alive.current) setErr(e.message); return; }
     if (money) call<Plan[]>('GET', '/money/plans').then(p => alive.current && setPlans(Array.isArray(p) ? p : [])).catch(() => {});
   };
+  usePulled(load);
   useEffect(() => { alive.current = true; load(); return () => { alive.current = false; }; }, []);
   const act = async (path: 'cancel' | 'resume' | 'change', body: any, done: (s: Sub) => string) => {
     if (busy) return; setBusy(true);
@@ -49,6 +53,7 @@ export function MyPlan({ navigation }: any) {
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn kind="danger" title={busy ? 'Cancelling…' : 'Yes, cancel'} disabled={busy} onPress={() => act('cancel', undefined, x => (x.cancelAtPeriodEnd ? `Cancelled. It goes on until ${day(x.renewsAt)}.` : 'Your plan has ended.'))} /><Btn kind="ghost" title={$t("app.screens.MyPlan.keep_it", "Keep it")} disabled={busy} onPress={() => setAsk(null)} /></View></Card> : null}
           <Btn kind="ghost" title={$t("app.screens.MyPlan.my_purchases_and_refunds", "My purchases and refunds")} onPress={() => navigation.navigate('RefundRequests')} />
         </View>
+        <PlanSeats />
         {rest.length ? <Section title={$t("app.screens.MyPlan.change_my_plan", "Change my plan")}>{rest.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.name}</Text><Text style={T.small}>{p.price!.display} {every(p.period)}</Text>
           {ask !== null && ask !== 'cancel' && ask.id === p.id ? <><Text style={[T.body, { marginVertical: 8 }]}>{changeWords(p, s)}</Text><View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn small title={busy ? 'Saving…' : 'Choose it'} disabled={busy} onPress={() => act('change', { planId: p.id }, () => `${p.name} from your next payment.`)} /><Btn small kind="ghost" title={$t("app.screens.MyPlan.back", "Back")} disabled={busy} onPress={() => setAsk(null)} /></View></>
             : <Btn small kind="ghost" title={$t("app.screens.MyPlan.choose", "Choose")} disabled={busy} style={{ marginTop: 8 }} onPress={() => setAsk(p)} />}</Card>)}</Section> : null}
@@ -57,6 +62,8 @@ export function MyPlan({ navigation }: any) {
       {/* R67: payment history is the Payments screen (the orders list); receipts: MyReceipts (/me/invoices) */}
       {!err ? <Btn kind="ghost" title={$t("app.screens.MyPlan.my_payments", "My payments")} style={{ marginTop: S.md }} onPress={() => navigation.navigate('Payments')} /> : null}
       {!err ? <Btn kind="ghost" title={$t("app.screens.MyPlan.my_receipts", "My receipts")} style={{ marginTop: S.sm }} onPress={() => navigation.navigate('MyReceipts')} /> : null}
+      {accessOn ? <Btn kind="ghost" title="My access" style={{ marginTop: S.sm }} onPress={() => navigation.navigate('MyAccess')} /> : null}
+      {walletOn ? <Btn kind="ghost" title="Wallet" style={{ marginTop: S.sm }} onPress={() => navigation.navigate('Wallet')} /> : null}
     </Screen>{toast}</View>
   );
 }

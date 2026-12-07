@@ -7,11 +7,12 @@ a short-lived signed link from GET /store/products/{id}/access; GET /me/purchase
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user, require, audit
+from .price_check import note
 from .routes_money import gate, inr, create_order, order_json
 
 router = APIRouter()
@@ -42,8 +43,8 @@ def product_json(p: M.Product, db: Session | None = None, u: M.User | None = Non
 def list_store(creator: str | None = Query(default=None, max_length=40), limit: int = Query(100, ge=1), offset: int = Query(0, ge=0),
                u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     gate(db, u, "store")
-    from .leaving import leaving_ids
-    q = select(M.Product).where(M.Product.creator_id.not_in(leaving_ids(db) - {u.id}), M.Product.active == True).order_by(M.Product.at.desc(), M.Product.id).offset(offset).limit(min(limit, 100))  # noqa: E712
+    from .leaving import LIST   # leaving creators are left out inside the query, not from a list of everybody leaving
+    q = select(M.Product).where(M.Product.creator_id.not_in(select(M.KV.key).where(M.KV.ns == LIST, M.KV.key != u.id)), M.Product.active == True).order_by(M.Product.at.desc(), M.Product.id).offset(offset).limit(min(limit, 100))  # noqa: E712
     if creator: q = q.where(M.Product.creator_id == creator)
     return [product_json(p, db, u) for p in db.scalars(q)]
 
@@ -62,6 +63,7 @@ class ProductPatch(BaseModel):
 @router.post("/store/products")
 def create_product(b: ProductIn, u: M.User = Depends(require(*CREATORS)), db: Session = Depends(get_db)):
     gate(db, u, "store")
+    from .trust import start_activity; start_activity(db, u, "seller")
     if b.kind == "physical": raise HTTPException(400, NO_PHYSICAL)
     if b.price > 0 and not b.mediaUrl: raise HTTPException(400, "A paid item needs the file buyers get")
     if b.price > 0 and not b.rightsDeclared: raise HTTPException(400, RIGHTS)
@@ -75,8 +77,8 @@ def create_product(b: ProductIn, u: M.User = Depends(require(*CREATORS)), db: Se
     p = M.Product(creator_id=u.id, title=b.title.strip(), desc=b.desc, price=b.price, media_url=b.mediaUrl, kind=b.kind, stock=b.stock,
                   preview_url=b.previewUrl, rights_declared_at=M.now_ms() if b.rightsDeclared else None)
     db.add(p); db.flush()
-    from .routes_media import set_paid; set_paid(db, [p.media_url], p.price > 0, f"product {p.id}")  # paid file: signed links only
-    audit(db, u.handle, "store.product_create", f"{p.id} rights={'declared' if b.rightsDeclared else 'n/a'}"); db.commit(); return product_json(p, owner_view=True)
+    from .routes_media import sync_paid; sync_paid(db, [p.media_url])  # R114 port: a paid file opens only for its owner or through a signed link
+    audit(db, u.handle, "store.product_create", f"{p.id} rights={'declared' if b.rightsDeclared else 'n/a'}"); db.commit(); return {**product_json(p, owner_view=True), "priceNote": note(db, u, p)}
 
 @router.patch("/store/products/{pid}")
 def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -86,7 +88,7 @@ def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), 
     if p.creator_id != u.id: raise HTTPException(403, "Only the creator can edit this product")
     d = b.model_dump(exclude_unset=True)
     if d.get("kind") == "physical": raise HTTPException(400, NO_PHYSICAL)
-    price = d.get("price", p.price)
+    price = d.get("price", p.price); old = p.media_url
     if "mediaUrl" in d:
         _own_file(db, d["mediaUrl"], u)
         if price == 0:
@@ -103,8 +105,8 @@ def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), 
             mark_public(db, d["previewUrl"], u)
         p.preview_url = d.pop("previewUrl")
     for k, v in d.items(): setattr(p, k, v)
-    from .routes_media import set_paid; set_paid(db, [p.media_url], p.price > 0, f"product {p.id}")
-    audit(db, u.handle, "store.product_patch", f"{pid} {','.join(b.model_fields_set)}"); db.commit(); return product_json(p, owner_view=True)
+    db.flush(); from .routes_media import sync_paid; sync_paid(db, [p.media_url, old])   # R114 port: the file sold now, and the one it replaced
+    audit(db, u.handle, "store.product_patch", f"{pid} {','.join(b.model_fields_set)}"); db.commit(); return {**product_json(p, owner_view=True), "priceNote": note(db, u, p) if "price" in d else None}
 
 def _own_file(db: Session, url: str | None, u: M.User):
     if not url: return
@@ -129,9 +131,32 @@ def access(pid: str, mode: Literal["open", "download"] = "open", u: M.User = Dep
 def purchases(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     paid = {o.ref_id: o for o in db.scalars(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == "product", M.Order.status == "paid"))}
     claimed = set(db.scalars(select(M.StoreClaim.product_id).where(M.StoreClaim.user_id == u.id)))
-    ids = set(paid) | claimed
+    ids = set(paid) | claimed; ids -= set(db.scalars(select(PF.ProductRevocation.product_id).where(PF.ProductRevocation.user_id == u.id)))
     prods = db.scalars(select(M.Product).where(M.Product.id.in_(ids or {""}))).all()
     return [{**product_json(p, owner_view=True), "orderId": paid[p.id].id if p.id in paid else None, "paidAt": paid[p.id].paid_at if p.id in paid else None} for p in prods]
+
+STOCK_HOLD_MS = 30 * 60_000   # an opened payment page keeps its item this long; the link itself lives a day
+
+def reserved(db: Session, p: M.Product, but_user: str) -> int:
+    """Items others are paying for now, or may have paid (their answer isn't known yet)."""
+    from .pay_orders import LINK_TTL_MS, UNRESOLVED
+    now = M.now_ms(); O = M.Order
+    return db.scalar(select(func.count(func.distinct(O.user_id))).where(O.kind == "product", O.ref_id == p.id, O.user_id != but_user, or_(
+        and_(O.status == "created", O.at > now - STOCK_HOLD_MS), and_(O.status.in_(UNRESOLVED), O.at > now - LINK_TTL_MS)))) or 0
+
+def _meet(db: Session, u: M.User, p: M.Product):
+    """For anything new between the two; an order that was begun stays as it is."""
+    from .leaving import gone_for
+    from .v2common import blocked_between
+    if gone_for(u, db.get(M.User, p.creator_id)) or blocked_between(db, u.id, p.creator_id): raise HTTPException(404, "Product not found")
+
+def keep_one(db: Session, u: M.User, pid: str):
+    """Called in the order's own transaction: under the product's lock, so two buyers of the last item take turns. The second gets no order."""
+    p = db.get(M.Product, pid, with_for_update=True, populate_existing=True)
+    if not p or not p.active: raise HTTPException(404, "Product not found")
+    _meet(db, u, p)
+    if p.stock is not None and p.stock <= 0: raise HTTPException(409, "Sold out")
+    if p.stock is not None and p.stock <= reserved(db, p, u.id): raise HTTPException(409, "Someone is paying for the last one right now. Try again in half an hour")
 
 class StoreOrderIn(BaseModel): productId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None
 @router.post("/store/orders")
@@ -141,13 +166,21 @@ def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session 
     if not p or not p.active: raise HTTPException(404, "Product not found")
     if p.kind == "physical": raise HTTPException(409, NO_PHYSICAL)
     if p.creator_id == u.id: raise HTTPException(400, "That's your own item")
+    if PF.revoked(db, u.id, p.id): raise HTTPException(403, "Your access to this item was removed. Contact support")
     if owns(db, u, p): raise HTTPException(409, "You already own this — open it from your purchases")
     if p.stock is not None and p.stock <= 0: raise HTTPException(409, "Sold out")
     if p.price == 0:  # v5: record the claim so free claimers can write Real Talk (no payment order is created)
+        _meet(db, u, p)
+        p = db.get(M.Product, p.id, with_for_update=True, populate_existing=True)      # one after another: the last one goes to one person, a double tap takes one
+        if not p or not p.active or p.price: raise HTTPException(409, "This item has just changed. Please open it again")
         if not db.get(M.StoreClaim, (u.id, p.id)):
+            if p.stock is not None:
+                if p.stock <= 0: raise HTTPException(409, "Sold out")
+                p.stock -= 1
             db.add(M.StoreClaim(user_id=u.id, product_id=p.id, creator_id=p.creator_id)); audit(db, u.handle, "store.claim_free", p.id); db.commit()
         return {"orderId": None, "status": "free", "payUrl": None, "provider": None, "testMode": False, "message": "This one is free — no payment needed.", "mediaUrl": file_link(p)}
-    return create_order(db, u, kind="product", ref_id=p.id, creator_id=p.creator_id, amount=p.price, currency=p.currency, provider=b.provider, description=p.title)
+    return create_order(db, u, kind="product", ref_id=p.id, creator_id=p.creator_id, amount=p.price, currency=p.currency, provider=b.provider, description=p.title,
+                        on_created=lambda o: keep_one(db, u, p.id))
 
 # ---------- admin moderation ----------
 from .perms import perm
@@ -156,7 +189,9 @@ STAFF = perm("finance")
 def admin_store(limit: int = Query(100, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     prods = db.scalars(select(M.Product).order_by(M.Product.at.desc(), M.Product.id).offset(offset).limit(min(limit, 100))).all()
     users = {u.id: u.handle for u in db.scalars(select(M.User).where(M.User.id.in_({p.creator_id for p in prods})))} if prods else {}
-    return {"products": [{**product_json(p, owner_view=True), "creatorHandle": users.get(p.creator_id)} for p in prods],
+    from .staff_security import may_see
+    cut = {} if may_see(db, a, "finance.write", "content.write") else {"mediaUrl": None}      # a link that opens the paid file
+    return {"products": [{**product_json(p, owner_view=True), **cut, "creatorHandle": users.get(p.creator_id)} for p in prods],
             "orders": [order_json(o, staff=True) for o in db.scalars(select(M.Order).where(M.Order.kind == "product").order_by(M.Order.at.desc()).limit(100))]}
 
 class AdminProductPatch(BaseModel): active: bool

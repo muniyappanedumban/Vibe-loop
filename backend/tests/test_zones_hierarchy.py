@@ -30,8 +30,26 @@ def test_config_layer_per_zone_and_my_region(client, admin, riya):
     assert client.put("/me/region", headers=riya, json={"state": "XX"}).status_code == 400
     r = client.put("/me/region", headers=riya, json={"state": "TN"}).json()
     assert r["state"] == "TN" and r["manual"] and r["zones"][0]["key"] == "TN"
+    # another state chosen in the profile: the old state's district doesn't stay
+    d = client.get("/geo/states/TN/districts").json()[0]["id"]
+    assert client.put("/me/region", headers=riya, json={"state": "TN", "district": d}).json()["district"] == d
+    assert client.patch("/me/profile", headers=riya, json={"state": "TN"}).status_code == 200 and client.get("/me/region", headers=riya).json()["district"] == d
+    assert client.patch("/me/profile", headers=riya, json={"state": "KA"}).status_code == 200 and client.get("/me/region", headers=riya).json()["district"] is None
+    client.put("/me/region", headers=riya, json={"state": "TN"})
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya")
         db.info["cfg_dirty"] = True  # bypass the cache in this check
         assert R.resolve(db, u)["resolvedFor"]["zone"] == "TN"
         assert (R.resolve(db, u).get("banner") or {}).get("text") == "Vanakkam Tamil Nadu"
+
+
+def test_the_order_is_saved_and_an_earlier_list_comes_back(client, admin, riya):
+    two = {"A": {"countries": [], "states": ["TN"]}, "B": {"countries": [], "states": ["TN"]}}; turned = {"B": two["B"], "A": two["A"]}
+    put = lambda z, **k: client.put("/admin/zones", headers=admin, json=z, params=k).status_code == 200  # noqa: E731
+    hist = lambda: client.get("/admin/zones/history", headers=admin).json(); tag = hist()["tag"]  # noqa: E731
+    assert put(two) and put(turned) and list(client.get("/admin/zones", headers=admin).json()) == ["B", "A"]
+    with SessionLocal() as db: assert R.zone_for("IN", R.zones(db), "TN") == "B"
+    h = hist()["items"]; assert list(h[0]["zones"]) == ["A", "B"] and h[0]["by"] and len(h) == 2
+    assert put(turned) and len(hist()["items"]) == 2      # nothing changed: nothing kept
+    assert client.get("/admin/zones/history", headers=riya).status_code == 403
+    assert not put(two, was=tag) and put(two, was=hist()["tag"])      # changed since the page was loaded

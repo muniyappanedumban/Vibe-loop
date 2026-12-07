@@ -13,7 +13,7 @@ def people(S):
     from app.security import hash_password
     with S() as db:
         pw = hash_password(seed.DEMO_PASSWORD)
-        for i in (A, B, X): db.add(M.User(id=i, email=f"{i}@example.com", handle=f"@{i}", name=i, role="creator", hue=1, password_hash=pw, verified=True))
+        for i in (A, B, X): db.add(M.User(id=i, email=f"{i}@example.com", handle=f"@{i}", name=i, role="creator", hue=1, password_hash=pw, verified=True, profile={"birthDate": "1990-01-01"}))
         db.flush()
         for i in (A, B, X):
             for j in (A, B, X):
@@ -84,7 +84,7 @@ def the_medical_card(S):
 def a_reminder_written_before(S):
     b8 = mods()[6]; told = []; keep, b8.push = b8.push, lambda to, *a, **k: told.append(to)
     try:
-        people(S); add(S, b8.Reminder(id="rx", from_id=A, to_id=X, note="n", due_at=1), b8.Reminder(id="rb", from_id=A, to_id=B, note="n", due_at=1))
+        people(S); add(S, b8.Reminder(id="rx", from_id=A, to_id=X, note="n", due_at=M.now_ms() - 1), b8.Reminder(id="rb", from_id=A, to_id=B, note="n", due_at=M.now_ms() - 1))
         add(S, M.Edge(user_id=B, kind="block", target=A))
         with S() as db: assert b8.deliver_due(db) == 2
         assert told == [X]
@@ -268,7 +268,7 @@ def no_text_told_across_a_block_names_the_one_who_acts(S):
     root = pathlib.Path(main.__file__).parent
     said = [l.strip() for p in [root / "routes_addons.py", *sorted((root / "addons").glob("*.py"))] for l in p.read_text().split("\n") if "push_always(" in l]
     named = [l for l in said if re.search(r"\{(u|a)\.(name|handle)", l)]
-    assert len(said) == 16 and named == [], (len(said), named)      # "needs help" is a letter now (test_alarm_gates), only to those who aren't blocked
+    assert len(said) == 18 and named == [], (len(said), named)      # "needs help" is a letter now (test_alarm_gates), only to those who aren't blocked
 def settling_across_a_block(S):
     from app import routes_addons as R
     people(S); add(S, M.Conv(id="two", title="", group=False, members=[A, B], created_by=A, state={}), M.Edge(user_id=B, kind="block", target=A))

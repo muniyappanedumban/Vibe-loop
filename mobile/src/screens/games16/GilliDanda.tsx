@@ -5,7 +5,7 @@ import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, useWindowDimensions } from 'react-native';
 import Svg, { Rect, Circle, G, Line, Path, Ellipse, Defs, LinearGradient, Stop, Text as SText } from 'react-native-svg';
-import { Screen, Btn } from '../../components/UI';
+import { Screen, Header, Btn } from '../../components/UI';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
@@ -37,7 +37,7 @@ export function GameGilliDanda() {
     const loop = () => { setT(Date.now() - t0.current); raf.current = requestAnimationFrame(loop); }; raf.current = requestAnimationFrame(loop);
     return () => { if (raf.current != null) cancelAnimationFrame(raf.current); }; }, [phase]);
   useEffect(() => { if (phase === 'fly' && fly && t / 1000 >= fly.h.flight) { const n = record(m, fly.h); setM(n); setPhase('ready'); if (n.over) setParty(true); } }, [t, phase]);
-  if (!on) return <Screen><Text style={T.small}>{$t("app.screens.games16.GilliDanda.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
+  if (!on) return <Screen><Header title={$t("app.screens.games16.GilliDanda.title", "Gilli Danda")} /><Text style={T.small}>{$t("app.screens.games16.GilliDanda.this_game_is_turned_off_by_vibeloop", "This game is turned off by VibeLoop.")}</Text></Screen>;
   const v = meter(t);
   const tap = () => {
     if (m.over) return;
@@ -50,7 +50,7 @@ export function GameGilliDanda() {
   const p = fly ? flightAt(fly.h, phase === 'fly' ? Math.min(fly.h.flight, t / 1000) : fly.h.flight) : null;
   const gx = (x: number) => 30 + x * mx, gy = (y: number) => ground - y * mx;
   const last = m.last; const word = !last ? 'Tap to start: first tap pops the gilli, second tap strikes it.' : last.why === 'no-pop' ? 'The gilli barely rose: out.' : last.why === 'missed' ? 'Swing and a miss: out.' : last.why === 'caught' ? `Caught by fielder ${last.catcher! + 1}: out.` : `${Math.round(last.range)} m!`;
-  return <Screen><View testID="game-gillidanda">
+  return <Screen><Header title={$t("app.screens.games16.GilliDanda.title", "Gilli Danda")} /><View testID="game-gillidanda">
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{names.map((n, i) => <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: m.turn === i ? 2 : 1, borderColor: m.turn === i ? '#30A46C' : C.line, backgroundColor: m.turn === i ? '#E6F6EC' : C.surface }}>
       <Text numberOfLines={1} style={{ fontWeight: '700', color: C.ink }}>{n}</Text><Text style={T.small}>{m.scores[i]} m{m.turn === i && !m.over ? ` · strike ${m.strike + 1} of ${TURNS}` : ''}</Text></View>)}</View>
     <Pressable testID="game-gillidanda-board" accessibilityRole="button" accessibilityLabel={phase === 'pop' ? 'Pop the gilli' : phase === 'swing' ? 'Strike' : 'Start'} onPress={tap} style={{ alignSelf: 'center', borderRadius: 16, overflow: 'hidden' }}>
@@ -75,6 +75,6 @@ export function GameGilliDanda() {
     <Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{m.over ? `${m.scores[0] === m.scores[1] ? 'A tie' : `${names[m.scores[0] > m.scores[1] ? 0 : 1]} wins`} · ${m.scores[0]} – ${m.scores[1]} m` : word}</Text>
     {!m.over ? <Btn title={phase === 'ready' ? `${names[m.turn]}: ready` : phase === 'pop' ? 'Pop!' : phase === 'swing' ? 'Strike!' : '…'} disabled={phase === 'fly'} onPress={tap} style={{ marginTop: S.sm }} />
       : <Btn kind="ghost" title={$t("app.screens.games16.GilliDanda.play_again", "Play again")} onPress={() => { setM(matchNew()); setFly(null); setParty(false); }} style={{ marginTop: S.sm }} />}
-    <Celebrate show={party} emoji={['🏏', '🎉', '✨']} onDone={() => setParty(false)} />
+    <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

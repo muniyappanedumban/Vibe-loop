@@ -1,17 +1,16 @@
-"""FSI-6 · Search experience (spec §8 §9 §13): history controls, private mode, saved searches, trending searches,
+"""FSI-6 · Search experience (spec §8 §9 §13): history controls, private mode, trending searches,
 search feedback, and the search log behind admin quality numbers.
 
 User (per module):
   GET/PUT /me/search-prefs            {historyPaused, personalized}  — pause history; turn search-based personalization off
-  GET/POST/DELETE /me/saved-searches  up to 20 {q, type, filters} per module
-  GET /search/trending?module=        most-searched queries (last 24 h, by ≥3 different people, restricted words never)
+  GET /search/trending?module=        most-searched queries (last 24 h, by 50 or more different people; restricted words and private names never)
   POST /search/feedback               {q, module, kind: wrong|missing|offensive|other, note}
 Admin (analytics perm): GET /admin/search/stats?module=&days=  volume, zero-result rate, exact-match rate, p50/p95
   latency, top and zero-result queries; GET /admin/search/feedback.
 Privacy: the log holds the normalised query, a per-day hash of the person (to count distinct searchers, not to identify
 them), result counts and latency — never in private mode, and nothing for restricted words. Kept 90 days."""
 import datetime as dt
-import hashlib
+import hashlib, hmac
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -19,9 +18,9 @@ from sqlalchemy import String, Integer, BigInteger, Text, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
-from .security import current_user, audit
+from .security import current_user
 from .perms import perm
-from .config import JWT_SECRET
+from .hmac_keys import subkey
 
 router = APIRouter()
 ANA = perm("analytics")
@@ -46,7 +45,7 @@ class SearchFeedback(Base):
 
 def _who(uid: str) -> str:
     day = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d")
-    return hashlib.sha256(f"{JWT_SECRET}:search:{day}:{uid}".encode()).hexdigest()[:16]
+    return hmac.new(subkey("search.who"), f"{day}:{uid}".encode(), hashlib.sha256).hexdigest()[:16]   # its own sub-key (hmac_keys)
 
 def log(db: Session, u: M.User, out: dict, module: str, ms: int, private: bool):
     if private or out.get("restricted"): return
@@ -68,40 +67,14 @@ def put_prefs(b: PrefsIn, u: M.User = Depends(current_user), db: Session = Depen
     p = {**prefs(u), **b.model_dump(exclude_none=True)}
     u.settings = {**(u.settings or {}), "search": p}; db.commit(); return p
 
-class SavedIn(BaseModel):
-    module: Literal["glow", "hush"] = "glow"; q: str = Field(min_length=1, max_length=60)
-    type: Literal["all", "people", "posts", "tags", "hoods", "loops"] = "all"; filters: dict = Field(default_factory=dict)
-
-def _saved(u: M.User) -> list: return list(((u.settings or {}).get("savedSearches") or []))
-
-@router.get("/me/saved-searches")
-def list_saved(module: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user)):
-    return [s for s in _saved(u) if s["module"] == module]
-
-@router.post("/me/saved-searches")
-def add_saved(b: SavedIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    allowed = {"verified", "following", "state", "since", "kind", "category", "sort"}
-    if set(b.filters) - allowed: raise HTTPException(400, f"filters: {', '.join(sorted(allowed))}")
-    from .private_account import fresh_settings; fresh_settings(db, u)   # settings are one JSON written whole: read them anew first
-    cur = _saved(u)
-    if sum(1 for s in cur if s["module"] == b.module) >= 20: raise HTTPException(400, "Up to 20 saved searches")
-    item = {"id": M.nid("ss"), **b.model_dump(), "at": M.now_ms()}
-    u.settings = {**(u.settings or {}), "savedSearches": cur + [item]}; db.commit(); return item
-
-@router.delete("/me/saved-searches/{sid}")
-def del_saved(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .private_account import fresh_settings; fresh_settings(db, u)   # settings are one JSON written whole: read them anew first
-    cur = _saved(u); new = [s for s in cur if s["id"] != sid]
-    if len(new) == len(cur): raise HTTPException(404, "Not found")
-    u.settings = {**(u.settings or {}), "savedSearches": new}; db.commit(); return {"ok": True}
-
 @router.get("/search/trending")
 def trending(module: Literal["glow", "hush"] = "glow", limit: int = Query(10, ge=1, le=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What many people look for today. Everybody sees it, so it has the rule of the staff list (search_pause): PEOPLE or more different people, and no private person's name."""
+    from . import search_pause as P
     from .search_v3 import restricted
-    bad = restricted(db, module); since = M.now_ms() - 86_400_000
-    rows = db.execute(select(SearchLog.q, func.count(func.distinct(SearchLog.who)).label("n")).where(SearchLog.module == module, SearchLog.at >= since, SearchLog.results > 0)
-                      .group_by(SearchLog.q).having(func.count(func.distinct(SearchLog.who)) >= 3).order_by(func.count(func.distinct(SearchLog.who)).desc()).limit(limit * 2)).all()
-    return [{"q": q, "people": n} for q, n in rows if not any(w in q for w in bad)][:limit]
+    bad = restricted(db, module); since = M.now_ms() - 86_400_000; n = func.count(func.distinct(SearchLog.who))
+    rows = db.execute(select(SearchLog.q, n).where(SearchLog.module == module, SearchLog.at >= since, SearchLog.results > 0).group_by(SearchLog.q).having(n >= P.PEOPLE).order_by(n.desc(), SearchLog.q).limit(limit * 4)).all()
+    return [{"q": q, "people": c} for q, c in P.no_names(db, rows) if not any(w in q for w in bad)][:limit]
 
 class FeedbackIn(BaseModel):
     module: Literal["glow", "hush"] = "glow"; q: str = Field(min_length=1, max_length=60)

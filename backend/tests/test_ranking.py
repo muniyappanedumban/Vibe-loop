@@ -102,3 +102,22 @@ def test_kind_filter(client, riya):
         assert {"pv0", "pv1", "pv2", "pvid"} <= {p["id"] for p in items}
     assert all(p["kind"] == "thought" for p in client.get("/feed/v2?mode=fresh&kind=text", headers=riya).json()["items"])
     assert client.get("/feed/v2?mode=fresh&kind=gif", headers=riya).status_code == 422
+
+
+def test_why_and_the_feed_with_every_switch_on(client, riya, monkeypatch):
+    """The "language" weight (R71 feed languages) had a factor but no words or floor in "Why this post?": a 500 for every post. With feed languages chosen or not."""
+    from app.config_resolver import BASE
+    from app.cache import cache
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    for k, v in list(BASE["features"].items()):
+        if not isinstance(v, dict): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()
+    pid = _post("u1", "a plain english post about the morning walk")
+    for langs in ([], ["en"]):
+        with SessionLocal() as db:
+            x = db.get(M.User, "usr_riya"); x.settings = {**(x.settings or {}), "discovery": {**((x.settings or {}).get("discovery") or {}), "langs": langs}}; db.commit()
+        r = client.get(f"/posts/{pid}/why", headers=riya); assert r.status_code == 200, (langs, r.text)
+        assert all(d["code"] in ("language", "location", "relationship", "interaction", "category", "engagement", "recency", "completion", "search") for d in r.json()["details"])
+        assert client.get("/feed/v2?mode=foryou", headers=riya).status_code == 200
+    cache.clear()

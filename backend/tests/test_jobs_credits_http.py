@@ -4,6 +4,7 @@ import pytest
 from tests.conftest import login
 from app.db import SessionLocal
 from app import models as M
+pytestmark = pytest.mark.usefixtures("dated")   # jobs and credits are for known adults
 
 def u(c, id): return login(c, f"{id}@demo.vibeloop.app")
 def cfg(c, admin, **f): r = c.put("/admin/config/base", headers=admin, json={"features": f}); assert r.status_code == 200, r.text
@@ -35,6 +36,7 @@ def test_post_apply_review_interview_withdraw(client, riya, admin):
     at = int(time.time() * 1000) + 86_400_000
     r = client.post(f"/jobs/applications/{aid}/interview", headers=a, json={"at": at}); assert r.status_code == 200, r.text
     assert r.json()["status"] == "interview"
+    assert any(n["title"] == "Interview scheduled" and "IST" in n["body"] for n in client.get("/notices?kind=jobs", headers=b).json()["items"])      # it stays after the push is gone
     db = SessionLocal()
     try:
         from app.call_links import link_allows
@@ -54,7 +56,6 @@ def test_closed_and_draft_jobs_are_hidden(client, riya, admin):
     client.patch(f"/jobs/{jid}", headers=a, json={"status": "closed"}); assert client.get(f"/jobs/{jid}", headers=b).status_code == 404
 
 
-@pytest.mark.usefixtures("dated")   # credits go only to confirmed adults (grant policy)
 def test_credits_points_only_and_never_below_zero(client, riya, admin):
     cfg(client, admin, credits=True)
     me = client.get("/me/credits", headers=riya).json(); assert me["isMoney"] is False and me["balance"] == 0
@@ -92,7 +93,6 @@ def test_moderator_hold_and_text_checks(client, riya, admin):
     assert client.patch(f"/jobs/{jid}", headers=a, json={"status": "open"}).status_code == 409
 
 
-@pytest.mark.usefixtures("dated")   # credits go only to confirmed adults (grant policy)
 def test_credit_grants_no_self_and_once_per_click(client, admin, riya):
     cfg(client, admin, credits=True)
     me_admin = client.get("/me", headers=admin).json()["id"]; uid = client.get("/me", headers=riya).json()["id"]
@@ -104,7 +104,6 @@ def test_credit_grants_no_self_and_once_per_click(client, admin, riya):
     assert client.post("/admin/credits/grant", headers=admin, json={**body, "requestId": "req-cap-0001", "amount": 5}).status_code == 409
 
 
-@pytest.mark.usefixtures("dated")
 def test_credit_grant_policy_adults_active_not_restricted(client, admin, riya):
     """vibeloop1 4 Dec: only confirmed adults, active, not restricted; never restricted, suspended, leaving or erased."""
     cfg(client, admin, credits=True)
@@ -119,3 +118,37 @@ def test_credit_grant_policy_adults_active_not_restricted(client, admin, riya):
     finally: db.close()
     for uid in ("u2", "u3", "u4", "u6"): assert grant(uid, f"req-pol-{uid}-x").status_code == 409, uid
     assert client.post("/admin/credits/grant", headers=admin, json={"userId": "u1", "amount": -5, "reason": "fix", "requestId": "req-pol-down1"}).status_code == 200   # a correction down still works
+
+
+def test_admin_hold_refuses_members_before_the_switch(client, riya, admin):
+    """FULL r213: a staff route answers a member 401/403 first, whether jobs is on or off; the OFF 404 is for member routes only."""
+    r = client.post("/admin/jobs/job_x/hold", headers=riya, json={"hold": True, "reason": "test hold"})
+    assert r.status_code in (401, 403), r.status_code
+    assert client.post("/admin/jobs/job_x/hold", headers=admin, json={"hold": True, "reason": "test hold"}).status_code == 404   # staff: no such job
+
+
+def test_lists_name_the_job_and_the_applicant_also_after_it_closes(client, riya, admin):
+    """vibeloop4/vibeloop3: an applicant with an interview lost the job's name and whom to call once the employer closed the post."""
+    cfg(client, admin, jobs=True); a, b = u(client, "u1"), u(client, "u2")
+    jid = client.post("/jobs", headers=a, json={"title": "Night guard", "district": " Dharmapuri ", "open": True}).json()["id"]
+    assert jid in [x["id"] for x in client.get("/jobs?district=dharmapuri", headers=b).json()["items"]]
+    assert client.post(f"/jobs/{jid}/apply", headers=b, json={"note": "I can start on Monday"}).status_code == 200
+    me = client.get("/me", headers=b).json()
+    it = client.get(f"/jobs/{jid}/applications", headers=a).json()["items"][0]
+    assert (it["applicantName"], it["applicantHandle"]) == (me["name"], me["handle"])
+    assert client.patch(f"/jobs/{jid}", headers=a, json={"status": "closed"}).status_code == 200 and client.get(f"/jobs/{jid}", headers=b).status_code == 404
+    mine = next(x for x in client.get("/jobs/applied", headers=b).json()["items"] if x["jobId"] == jid)
+    assert mine["jobTitle"] == "Night guard" and mine["ownerId"] == client.get("/me", headers=a).json()["id"]
+    client.post(f"/users/{mine['ownerId']}/block", headers=b)
+    with __import__("app.db", fromlist=["SessionLocal"]).SessionLocal() as db:
+        from app import models as M
+        if not db.get(M.Edge, ("u2", "block", "u1")): db.add(M.Edge(user_id="u2", kind="block", target="u1")); db.commit()
+    assert next(x for x in client.get("/jobs/applied", headers=b).json()["items"] if x["jobId"] == jid)["ownerId"] is None
+
+
+def test_without_a_date_of_birth_one_can_still_close_ones_own_job(client, admin):
+    cfg(client, admin, jobs=True); a = u(client, "u1"); j = client.post("/jobs", headers=a, json={"title": "Weekend cook", "open": True}).json()["id"]
+    with SessionLocal() as db: x = db.get(M.User, "u1"); x.profile = {**x.profile, "birthDate": None}; db.commit()
+    assert client.patch(f"/jobs/{j}", headers=a, json={"status": "closed", "title": "Other"}).status_code == 403
+    assert client.patch(f"/jobs/{j}", headers=a, json={"status": "closed"}).json()["status"] == "closed"
+    assert client.patch(f"/jobs/{j}", headers=a, json={"status": "open"}).status_code == 403

@@ -1,0 +1,42 @@
+/* R132 screens 72-73 (vibeloop2's studio_jobs.py; features.studioJobs OFF): each Studio tool's switches and limits, and rendering health.
+   The health card says which engine really runs; "stub" means none is installed, so jobs wait. */
+import { useCallback, useEffect, useState } from 'react';
+import { KIT } from '../App';
+import { api } from '../api';
+import { TOOL_TEXT, perDayProblem, toolRows, type Tool } from '../studioTools';
+
+type Layer = Record<string, unknown> & { studioTools?: Record<string, Partial<Tool>> };
+type Health = { engine: string; last24h: Record<string, number>; maxSec: number; qualities: string[] };
+
+export function StudioAdmin() {
+  const { Card, Pill, Toggle } = KIT;
+  const [rows, setRows] = useState<Record<string, Tool> | null>(null); const [h, setH] = useState<Health | null>(null); const [dirty, setDirty] = useState<Set<string>>(new Set());
+  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try { setRows(toolRows((await api<{ layers: Record<string, Layer> }>('/admin/config/layers')).layers.base?.studioTools)); setDirty(new Set()); } catch (e) { setMsg((e as Error).message); }
+    try { setH(await api<Health>('/admin/studio/health')); } catch (e) { setMsg((e as Error).message); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const set = (k: string, v: Partial<Tool>) => { setRows(r => r && { ...r, [k]: { ...r[k], ...v } }); setDirty(d => new Set(d).add(k)); };
+  const save = async () => { if (!rows) return; const bad = Object.values(rows).map(t => perDayProblem(t.perDay)).find(Boolean); if (bad) { setMsg(bad); return; }
+    setBusy(true); setMsg(null);
+    try { const base: Layer = { ...((await api<{ layers: Record<string, Layer> }>('/admin/config/layers')).layers.base ?? {}) };   // read again: only the tools changed here are replaced
+      await api('/admin/config/base', { method: 'PUT', body: { ...base, studioTools: { ...(base.studioTools ?? {}), ...Object.fromEntries([...dirty].map(k => [k, rows[k]])) } } });
+      await load(); setMsg('Saved (versioned, audited)'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return <div className="grid">
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    <Card title="Studio tools and limits">
+      <p className="muted small">Nothing here shows to people until Studio jobs (features.studioJobs) is on. Higher export quality can also depend on a person's plan.</p>
+      {rows ? <><div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Tool</th><th>On</th><th>Glow</th><th>Hush</th><th>Best quality</th><th>Per person, per day</th></tr></thead><tbody>
+        {Object.entries(rows).map(([k, t]) => <tr key={k}><td>{TOOL_TEXT[k]}</td>
+          {(['on', 'glow', 'hush'] as const).map(f => <td key={f}><Toggle label={`${TOOL_TEXT[k]}: ${f}`} on={t[f]} onClick={() => set(k, { [f]: !t[f] })} /></td>)}
+          <td>{k === 'export' ? <select aria-label={`${TOOL_TEXT[k]}: best quality`} value={t.maxQuality} onChange={e => set(k, { maxQuality: e.target.value })}>{(h?.qualities ?? [t.maxQuality]).map(x => <option key={x}>{x}</option>)}</select> : '-'}</td>
+          <td><input aria-label={`${TOOL_TEXT[k]}: per day`} type="number" min={0} max={1000} value={t.perDay} onChange={e => set(k, { perDay: Number(e.target.value) })} /></td></tr>)}
+      </tbody></table></div><button className="btn sm mt" disabled={busy || !dirty.size} onClick={save}>Save tools</button></> : <p className="muted">Loading…</p>}
+    </Card>
+    {h ? <Card title="Rendering, last 24 hours" extra={<Pill tone={h.engine === 'stub' ? 'amber' : 'mint'}>{h.engine === 'stub' ? 'no engine installed' : h.engine}</Pill>}>
+      {h.engine === 'stub' ? <p className="small">Jobs wait in the queue until a rendering engine is installed.</p> : null}
+      <p>{['queued', 'running', 'done', 'failed'].map(s => `${s}: ${h.last24h[s] ?? 0}`).join(' · ')}</p>
+    </Card> : null}
+  </div>;
+}

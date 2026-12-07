@@ -29,6 +29,7 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'audit', t: 'Audit trail', d: 'Everything you did on this device', route: 'Settings', params: { section: 'audit' } },
   { id: 'region', t: 'Region & Lingo', d: 'App language, country, zone', route: 'LanguageRegion', words: 'hindi tamil telugu language' },
   { id: 'trust', t: 'Privacy & Safety', d: 'Private account, block, restrict, Comment Guard', route: 'Trust', words: 'block restrict comments' },
+  { id: 'travel', t: 'Places and travel', d: 'Place details, street view, 360°', route: 'TravelSettings', words: 'travel places map trip 360 street' },
   { id: 'datause', t: 'What uses your data', d: 'Optional features, device vs server', route: 'DataUse', words: 'data map privacy features' },
   { id: 'pdash', t: 'Privacy dashboard', d: 'What we hold about you, devices', route: 'PrivacyDashboard' },
   { id: 'well', t: 'Wellbeing', d: 'Daily limit, break reminders, bedtime', route: 'Wellbeing', words: 'screen time sleep' },
@@ -99,6 +100,12 @@ export function SettingsFinder({ navigation, side = 'glow' }: { navigation: any;
 }
 
 /** The person's own switch (Glow and Hush share it: one setting). Hidden when the admin has switched search off. */
+/** Glow settings: the switch with its words shown (a Toggle alone only tells a screen reader what it is). Nothing when the admin turned search off. */
+export function SettingsSearchCard() {
+  const admin = useConfig(x => x.cfg.features.settingsSearch !== false); if (!admin) return null;
+  const { Card, Row } = require('../components/UI');
+  return <Card><Row title={$t("app.screens.SettingsFinder.show_settings_search", "Show settings search")} right={<SettingsSearchToggle />} /></Card>;
+}
 export function SettingsSearchToggle({ hush = false }: { hush?: boolean }) {
   const admin = useConfig(x => x.cfg.features.settingsSearch !== false); const on = useStore(x => (x.settings as any).showSettingsSearch !== false); const set = useStore(x => x.setSetting);
   if (!admin) return null;

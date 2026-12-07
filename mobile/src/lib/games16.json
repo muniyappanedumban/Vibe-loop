@@ -33,7 +33,7 @@
 "id": "carrom",
 "name": "Carrom",
 "min": 2,
-"max": 4,
+"max": 2,
 "minutes": 15,
 "play": "realtime",
 "rules": [
@@ -112,6 +112,20 @@
 "Penalty shoot-out: aim and set power, the keeper guesses.",
 "Five shots each, then sudden death.",
 "More goals wins."
+],
+"group": "r77"
+},
+{
+"id": "footballmatch",
+"name": "Football match",
+"min": 1,
+"max": 2,
+"minutes": 5,
+"play": "realtime",
+"rules": [
+"Five against five: dribble, pass, shoot and tackle.",
+"Choose your formation and plan, and change them at any time.",
+"Two halves. More goals wins."
 ],
 "group": "r77"
 },

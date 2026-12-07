@@ -36,6 +36,7 @@ def mentions(db: Session, text: str | None, actor: M.User, post: M.Post, where: 
     """Notify @handles in text who can see the post. Returns how many were notified."""
     if not text: return 0
     from .v2common import find_by_handle
+    from .comment_rules import may_mention
     from .routes_feed import can_see
     seen, n = set(skip or ()), 0
     from .user_app import setting
@@ -44,7 +45,7 @@ def mentions(db: Session, text: str | None, actor: M.User, post: M.Post, where: 
         t = find_by_handle(db, h)
         if not t or t.id in seen: continue
         seen.add(t.id)
-        if not can_see(db, post, t): continue
+        if not can_see(db, post, t) or not may_mention(db, t, actor): continue
         if activity(db, t.id, actor, "mention", f"mentioned you {where}", "PostDetail", {"id": post.id}, text): n += 1
         if n >= mx: break
     return n
@@ -54,10 +55,10 @@ def post_reaction(db: Session, actor: M.User, post: M.Post):
     activity(db, post.author_id, actor, "reaction", "reacted to your Drop", "PostDetail", {"id": post.id}, post.text or "")
 
 
-def comment(db: Session, actor: M.User, post: M.Post, cm: M.Comment):
+def comment(db: Session, actor: M.User, post: M.Post, cm: M.Comment, allowed: bool = False):
     if cm.held: return                                    # held by Comment Guard / Restrict: the author reviews it first
-    told = {actor.id}
-    if activity(db, post.author_id, actor, "comment", "commented on your Drop", "PostDetail", {"id": post.id, "comment": cm.id}, cm.text): told.add(post.author_id)
+    told = {actor.id} | ({post.author_id} if allowed else set())      # allowed: its author has just let it through and needs no notice
+    if not allowed and activity(db, post.author_id, actor, "comment", "commented on your Drop", "PostDetail", {"id": post.id, "comment": cm.id}, cm.text): told.add(post.author_id)
     if cm.reply_to and (parent := db.get(M.Comment, cm.reply_to)) and parent.by not in told:
         if activity(db, parent.by, actor, "comment", "replied to your comment", "PostDetail", {"id": post.id, "comment": cm.id}, cm.text): told.add(parent.by)
     mentions(db, cm.text, actor, post, "in a comment", skip=told)

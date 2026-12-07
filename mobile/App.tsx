@@ -1,3 +1,4 @@
+import { DialogHost } from './src/components/Dialog';
 import { LeaveDialog } from './src/components/LeaveDialog';
 import { tabAlias, canonicalTab, isTab } from './src/lib/tabs';
 import { LaunchSplash, splashFor } from './src/components/LaunchSplash';
@@ -6,6 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useBackNav } from './src/lib/backNav';
 import { reduceMotion, Fx, useMotion } from './src/lib/motion';
 import { PrivacyCover } from './src/chat/PrivacyCover';
+import { useRealtime } from './src/lib/realtime';
 import { Platform, View, AppState, Text, Pressable, Image, Linking } from 'react-native';
 import { openIncoming } from './src/lib/links';
 import { allowedWebTarget, allowedWebTab, webParams, startScreen } from './src/lib/webTarget';
@@ -24,10 +26,19 @@ import { useSession, loadToken, online, useGate, APP_VERSION } from './src/lib/a
 import { useConfig as useCfgGate, versionLt } from './src/lib/config';
 import { refresh } from './src/lib/sync';
 import { startUsageReporter } from './src/lib/usage';
-import { useConfig, loadConfig, navItems } from './src/lib/config';
+import { startWellbeingNudges } from './src/lib/wellbeingNudge';
+import { startComfortSync } from './src/lib/comfortSync';
+import { WellbeingNudge } from './src/components/WellbeingNudge';
+import { KindNudge } from './src/components/KindNudge';
+import { BlockedPost } from './src/components/BlockedPost';
+import { useConfig, loadConfig, navItems, limit, t as $t } from './src/lib/config';
+import { REFRESH_MIN, startConfigRefresh } from './src/lib/configRefresh';
 import { chat } from './src/chat/useChat';
 import { gate } from './src/components/Gate';
+import { HushLock } from './src/components/HushLock';
+import { startFocusRing } from './src/lib/focusRing';
 import { ConsentGate } from './src/components/ConsentGate';
+import { LocationConsentHost } from './src/components/LocationConsentHost';   // R144, strict OFF
 import { AnnouncementHost } from './src/components/AnnouncementHost';
 import { InAppHost } from './src/components/InAppHost';
 import { PromoInterstitial } from './src/components/PromoInterstitial';
@@ -40,6 +51,9 @@ import { Profile } from './src/screens/Money';
 import CreatorHub from './src/screens/CreatorHub';
 import { LoopsScreen, NewLoop, LoopDetail, FanReact, Archive } from './src/screens/Loops';
 import { CreateHub, Copilot, Editor, Audio } from './src/screens/Create';
+import { OneTap } from './src/screens/OneTap';
+import { Passport } from './src/screens/Passport';
+import { WorthIt, WorthItCompare, WorthItEdit } from './src/screens/WorthIt';
 import { Library, Memory } from './src/screens/Library';
 import { ReleaseGate, Payout } from './src/screens/Payouts';
 import { EarnDashboard as Earnings } from './src/screens/Earn';
@@ -58,9 +72,9 @@ import { PrivateUnlock, PrivateChatSettings } from './src/screens/PrivateChats';
 import { GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival } from './src/screens/Addons';
 import { ADDON_SCREENS } from './src/screens/extras/index';
 import { MenuHost } from './src/components/MenuHost';
-import { AppErrorBoundary, SlowNetworkPill, UpdateNote } from './src/components/SystemStates';
+import { AppErrorBoundary, openStore, SlowNetworkPill, UpdateNote } from './src/components/SystemStates';
 import { StepUpHost } from './src/components/StepUpHost';
-import { Home, Motion, Sparks, NewPost } from './src/screens/Social';
+import { FlashHost, Home, Motion, Sparks, NewPost } from './src/screens/Social';
 import { Search } from './src/screens/Connect';
 import { PostDetail, Scheduled, EditPost } from './src/screens/PostMedia';
 import { LifeReel } from './src/screens/LifeReel';
@@ -71,12 +85,15 @@ import { Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, Busin
 import { BoostCreate, Boosts, BoostDetail } from './src/screens/Boost';
 import { GuardianConsent, Nominee } from './src/screens/Dpdp';
 import { Emoji, Growth, Trust, SettingsHub } from './src/screens/Extras';
-import { ChatList, ChatRoom, NewChat, ShareToChat, ChatSearch, Starred, LockGate, ChatDecisions } from './src/chat/screens/Chats';
+import { HushCatchUp } from './src/chat/screens/HushCatchUp';
+import { startImportantDigest } from './src/chat/importantDigest';
+import { ChatList, ChatRoom, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions } from './src/chat/screens/Chats';
 import { ChatMedia } from './src/chat/screens/ChatMedia';
 import { useHushPrefs } from './src/chat/hushPrefs';
 import { CallScreen, CallLog, LiveCamera, SnapView, FollowRequests, needs, startParity } from './src/chat/screens/Parity';
 import { GroupCall, startGroupCalls } from './src/chat/screens/GroupCall';
-import { Friends, MyCode, Vibes, StatusCompose, StatusView, Towns, CreateTown, TownRoom } from './src/chat/screens/People';
+import { Friends, MyCode, Vibes, StatusCompose, Towns, CreateTown, TownRoom } from './src/chat/screens/People';
+import { StatusView, MoodSettings } from './src/chat/screens/Mood';
 import { Channels, Channel } from './src/chat/screens/Channels';
 import { Stash, BackstagePass, Props, CashFlow } from './src/screens/Money2';
 import { Payments, PaymentResult } from './src/screens/Payments';
@@ -86,8 +103,12 @@ import { AppLockOverlay } from './src/lib/appLock';
 import { DataUse } from './src/screens/DataUse';
 import { EditProfile } from './src/screens/EditProfile';
 import { Comments, LoveTrail, SaveStack, MoodDrop } from './src/screens/Micro';
+import { TravelPlace, TravelList, TravelSettings } from './src/screens/Travel';
+import { Trips, Trip } from './src/screens/Trips';
+import { TravelGuide } from './src/screens/TravelGuide';
 import { ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ProductView } from './src/screens/Hub';
 import './src/lib/outbox';
+import { leftAt, reopenLast } from './src/lib/resumeScreen';
 import { ChatMe, ChangeHandle, ChatSecurity, LanguageRegion, BubbleMojiGallery, Accounts } from './src/chat/screens/Me';
 import * as Hush from './src/chat/screens/HushSettings';
 import { HushVault } from './src/chat/vault';
@@ -104,7 +125,7 @@ const SocialTab = createBottomTabNavigator();
 const ChatTab = createBottomTabNavigator();
 export const navRef = createNavigationContainerRef<any>();
 // Promotion Centre hosts need the current screen (never interrupt calls/sign-in/payments) and the Glow/Hush module.
-const trackRoute = () => { const r = navRef.getCurrentRoute(); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
+const trackRoute = () => { const r = navRef.getCurrentRoute(); leftAt(r?.name ?? null); useRoute.setState({ name: canonicalTab(r?.name ?? null), module: useSession.getState().module === 'chat' ? 'chat' : 'social' }); };
 setNavigator((route, params) => { try { const r = tabAlias(route); if (isTab(SOCIAL_TABS, r)) (navRef as any).navigate('Main', { screen: r, params }); else if (isTab(CHAT_TABS, r)) (navRef as any).navigate('ChatMain', { screen: r, params }); else (navRef as any).navigate(route, params); } catch {} });
 useSession.subscribe(s => useRoute.setState({ module: s.module === 'chat' ? 'chat' : 'social' }));
 
@@ -118,13 +139,13 @@ const STACK: Record<string, React.ComponentType<any>> = {
   HushSettings: needs('hushSettings', Hush.HushSettings), HushProfile: needs('hushSettings', Hush.HushProfile), HushPrivacy: needs('hushSettings', Hush.HushPrivacy), HushBlocked: needs('hushSettings', Hush.HushBlocked), HushNotifications: needs('hushSettings', Hush.HushNotifications), HushChats: needs('hushSettings', Hush.HushChats), HushArchive: needs('hushSettings', Hush.HushArchive), HushCalls: needs('hushSettings', Hush.HushCalls), HushSecurity: needs('hushSettings', Hush.HushSecurity), HushStorage: needs('hushSettings', Hush.HushStorage), HushAbout: needs('hushSettings', Hush.HushAbout), HushVault, BlinkChain, WatchParty, Personas, Drafts,
   SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
   Notifications, Settings, Sparks, NewPost, Search, PostDetail, Scheduled, EditPost, LifeReel, Badges, PayoutDetails, AdPreferences, Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, BusinessLeads, BoostCreate, Boosts, BoostDetail, GuardianConsent, Nominee, Emoji, Growth, Trust, SettingsHub,
-  LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites,
+  LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, Trips, Trip, TravelGuide,
   FocusModes, Tasks, Notes, Calendar, Timers, PrivateUnlock, PrivateChatSettings,  // CAT10K M025/M036/M037/M028
   Wellbeing, BlinkArchive, Highlights, CreatorInsights, PrivacyDashboard, Copyright, CopyrightReport, Nearby, Orbit, BlinkStickersEdit,
   // Creator Studio & classic screens — restored; each can be switched off in Admin → Screen Switches.
-  CreatorHub, Loops: LoopsScreen, NewLoop, LoopDetail, FanReact, Archive, CreateHub, Copilot, Editor, Audio, Library, Memory, ReleaseGate, Earnings, Payout, Features, Learn, IconKit: IconKitScreen, Live, Vault,
+  CreatorHub, OneTap, Passport, WorthIt, WorthItCompare, WorthItEdit, Loops: LoopsScreen, NewLoop, LoopDetail, FanReact, Archive, CreateHub, Copilot, Editor, Audio, Library, Memory, ReleaseGate, Earnings, Payout, Features, Learn, IconKit: IconKitScreen, Live, Vault,
   Call: needs('calls', CallScreen), GroupCall: needs('groupCalls', GroupCall), CallLog: needs('calls', CallLog), LiveCamera: needs('liveCamera', LiveCamera), SnapView: needs('snaps', SnapView), FollowRequests: needs('followRequests', FollowRequests),
-  ChatRoom, ChatMedia, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions, DataUse, MyCode, StatusCompose, StatusView, CreateTown, TownRoom, Channels, Channel, ChangeHandle, ChatSecurity, LanguageRegion, BubbleMojiGallery, Accounts, Stash, BackstagePass, Props, CashFlow, Payments, PaymentResult, Outbox: OutboxScreen, EditProfile, Comments, LoveTrail, SaveStack, MoodDrop, ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ChangeEmail, ProductView, VibeSafe,
+  HushCatchUp, ChatRoom, ChatMedia, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions, DataUse, MyCode, StatusCompose, StatusView, MoodSettings, CreateTown, TownRoom, Channels, Channel, ChangeHandle, ChatSecurity, LanguageRegion, BubbleMojiGallery, Accounts, Stash, BackstagePass, Props, CashFlow, Payments, PaymentResult, Outbox: OutboxScreen, EditProfile, Comments, LoveTrail, SaveStack, MoodDrop, ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ChangeEmail, ProductView, VibeSafe,
 };
 /** both.launch_logo: the app logo pops in over the first frame, then fades away (skipped when motion is off). */
 function LaunchLogo() {
@@ -149,6 +170,7 @@ function GateOverlay() {
       {g.kind === 'maintenance' || g.kind === 'update' ? <Fx on={g.kind === 'update' ? moUpd : moMaint} kind={g.kind === 'update' ? 'nudge' : 'sway'} style={{ marginBottom: 16 }}><Text style={{ fontSize: 44 }} accessibilityElementsHidden importantForAccessibility="no">{g.kind === 'update' ? '⬆️' : '🛠️'}</Text></Fx> : null}
       <Text style={{ color: '#fff', fontSize: 28, fontWeight: '900', textAlign: 'center' }}>{g.kind === 'update' ? 'Update required' : g.kind === 'session' ? 'Signed out' : g.kind === 'region' ? 'Not available here' : 'Back soon'}</Text>
       <Text style={{ color: 'rgba(255,255,255,.75)', fontSize: 15, textAlign: 'center', marginTop: 12, lineHeight: 22 }}>{g.message}</Text>
+      {g.kind === 'update' && Platform.OS !== 'web' ? <Pressable onPress={() => { openStore(); }} style={{ marginTop: 24, backgroundColor: '#C8F45A', paddingHorizontal: 28, paddingVertical: 14, borderRadius: 999 }} accessibilityRole="button"><Text style={{ fontWeight: '900', color: '#0B0B12' }}>{$t("app.components.SystemStates.update", "Update")}</Text></Pressable> : null}
       <Pressable onPress={() => { const k = g.kind; useGate.setState({ kind: null, message: '' }); if (k === 'session') { try { navRef.navigate('SignIn' as never); } catch {} } else loadConfig().catch(() => {}); }} style={{ marginTop: 24, backgroundColor: '#C8F45A', paddingHorizontal: 28, paddingVertical: 14, borderRadius: 999 }} accessibilityRole="button"><Text style={{ fontWeight: '900', color: '#0B0B12' }}>{g.kind === 'session' ? 'Sign in' : 'Try again'}</Text></Pressable>
     </View>
   );
@@ -174,13 +196,12 @@ function SocialTabs() {
     </View>
   );
 }
-function ChatTabs() {
+const ChatTabs = () => <HushLock><ChatTabsOpen /></HushLock>;   // the person's Lock Hush setting
+function ChatTabsOpen() {
   const moTab = useMotion('both.tab_change');
   const cfg = useConfig(s => s.cfg); const items = navItems(cfg, 'chat').filter(i => CHAT_TABS[i.key]);
-  useEffect(() => { chat.loadAll().catch(() => {}); const t = setInterval(() => { chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => clearInterval(t); }, []);
-  const lockOn = useHushPrefs(s => s.prefs.chatLock); const [unlocked, setUnlocked] = useState(false);
+  useEffect(() => { chat.loadAll().catch(() => {}); let n = 0; const t = setInterval(() => { if (AppState.currentState === 'background' || (n++ % 12 && useRealtime.getState().status === 'live')) return; chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => clearInterval(t); }, []);
   useEffect(() => { useHushPrefs.getState().load(); }, []);
-  if (lockOn && !unlocked) return <LockGate title="Hush" onOpen={() => setUnlocked(true)} />;  // Hush app-level chat lock
   return (
     <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items)} tabBar={p => <ChatTabBar {...p} />} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
       {items.map(i => <ChatTab.Screen key={i.key} name={i.key} component={CHAT_TABS[i.key]} />)}
@@ -195,6 +216,9 @@ export default function App() {
   useBackNav(navRef);  // EM-05-016 admin-configured back on the home screens
   const linkSub = useRef<{ remove(): void } | null>(null);  // §18 incoming-link listener (set in onReady)
   useEffect(() => () => linkSub.current?.remove(), []);
+  useEffect(() => startImportantDigest(), []);   // 034 (features.importantDigest, OFF)
+  useEffect(() => startFocusRing(), []);   // 045 (features.focusRing, OFF)
+  useEffect(() => startComfortSync(), []);   // P19 (features.comfortSync, OFF)
   useEffect(() => {
     const wait = (p: any) => (p.hasHydrated() ? Promise.resolve() : new Promise<void>(r => p.onFinishHydration(() => r())));
     Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken()]).then(() => {
@@ -202,10 +226,12 @@ export default function App() {
       if (space === 'hush' || space === 'glow') useSession.getState().setModule(space === 'hush' ? 'chat' : 'social');
       setReady(true); refresh(); loadConfig();
     });
+    startWellbeingNudges();   // R4 reminders the person set themselves
     startUsageReporter();  // wellbeing minutes (admin switch: features.wellbeing)
     const sub = AppState.addEventListener('change', s => { if (s === 'active') { loadConfig(); refresh(); } });
-    const pulse = setInterval(() => { if (online()) chat.pulse().catch(() => {}); }, 15000);
-    return () => { sub.remove(); clearInterval(pulse); };
+    const stopConfig = startConfigRefresh({ minutes: () => limit('configRefreshMin', REFRESH_MIN), open: () => AppState.currentState === 'active', ageMs: () => Date.now() - (useConfig.getState().loadedAt ?? 0), load: loadConfig });
+    const pulse = setInterval(() => { if (online() && AppState.currentState !== 'background') chat.pulse().catch(() => {}); }, 15000);
+    return () => { sub.remove(); stopConfig(); clearInterval(pulse); };
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
   useEffect(() => { if (ready && !splashDone) { const t = setTimeout(() => setSplashDone(true), splashFor(module) ? 1200 : 0); return () => clearTimeout(t); } }, [ready]);
@@ -219,7 +245,7 @@ export default function App() {
   const onReady = () => {
     // §18 deep links: a link that opened the app, and links tapped while it runs, go through the server's resolver.
     const go = (route: string, params?: any) => { try { (navRef as any).navigate(route, params); } catch {} };
-    Linking.getInitialURL().then(u => openIncoming(u, go)).catch(() => {});
+    Linking.getInitialURL().catch(() => null).then(u => { void reopenLast(() => !u && !target && initial === root && navRef.getRootState()?.routes.length === 1, go); openIncoming(u, go); }).catch(() => {});
     linkSub.current?.remove(); linkSub.current = Linking.addEventListener('url', e => { openIncoming(e.url, go); });
     if (!target || initial === 'Onboarding' || initial === 'SignIn') return;
     if (Object.keys(SOCIAL_TABS).includes(target)) navRef.navigate('Main', { screen: target });
@@ -228,7 +254,7 @@ export default function App() {
   };
   return (
     <SafeAreaProvider>
-      <StatusBar style={isDark() ? "light" : "dark"} />
+      <StatusBar style={isDark(chatRoot ? "chat" : "social") ? "light" : "dark"} />
       <AppErrorBoundary>
       <NavigationContainer key={uiLang} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <Stack.Navigator initialRouteName={initial} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
@@ -242,9 +268,15 @@ export default function App() {
       </NavigationContainer>
       </AppErrorBoundary>
       <ConsentGate />
+      <LocationConsentHost />
+      <WellbeingNudge />
+      <KindNudge />
+      <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />
       <AnnouncementHost />
       <InAppHost />
+      <FlashHost />
       <LeaveDialog />
+      <DialogHost hush={chatRoot} />
       <PromoInterstitial />
       <StepUpHost />
       <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(isTab(SOCIAL_TABS, r) ? ['Main', { screen: r }] : isTab(CHAT_TABS, r) ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />

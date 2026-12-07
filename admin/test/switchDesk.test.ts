@@ -16,7 +16,8 @@ test('it is a page staff can reach, with the config permission', () => {
 });
 test('every change sends a reason and nothing can be sent without one', () => {
   const calls = src.match(/method: '(PUT|POST|DELETE)'/g) ?? [];
-  assert.equal(calls.length, 5);
+  assert.equal(calls.length, 6);      // five for one switch, one for several at once
+  assert.match(src, /keys: many, mode: m, reason: why\.trim\(\)/); assert.equal((src.match(/!many\.length \|\| why\.trim\(\)\.length < 5/g) ?? []).length, 2);
   assert.equal((src.match(/body: body\(/g) ?? []).length, 5);
   assert.equal((src.match(/disabled=\{busy \|\| !ok/g) ?? []).length, 5);
 });

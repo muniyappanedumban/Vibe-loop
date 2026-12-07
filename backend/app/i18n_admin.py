@@ -14,7 +14,7 @@ languages.meta = {code: {coverage, source, reviewed, updatedAt}} for every offer
   POST /admin/i18n/{lang}/import         {csv} key,text[,…] — all-or-nothing (audited)
   PUT  /admin/i18n/keys                  {key: english}  register app keys (null removes a registered key)
 All config perm; every write audited and bumps the config version (apps refetch on ETag)."""
-import csv, io, json, pathlib, re
+import csv, io, json, pathlib, re, time
 from fastapi import APIRouter, Depends, HTTPException, Body
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
@@ -103,6 +103,7 @@ def all_meta(db: Session) -> dict:
 
 def _save(db: Session, a: M.User, lang: str, strings: dict, action: str, detail: str):
     from .routes_config import bump
+    from .settings_guard import hold_settings; hold_settings(db)
     key = _layer_key(lang); ls = R.layers(db); layer = dict(ls.get(key) or {})
     layer["languages"] = {**(layer.get("languages") or {}), "strings": strings}
     if err := R.validate_layer(key, layer, ls): raise HTTPException(400, err)
@@ -169,7 +170,7 @@ def put(lang: str, b: PutIn, a: M.User = Depends(CFG), db: Session = Depends(get
 def export(lang: str, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
     _lang(db, lang); cat = catalogue(db); s = strings_of(db, lang)
     b = io.StringIO(); w = csv.writer(b); w.writerow(["key", "english", "text"])
-    g = lambda x: ("'" + x) if isinstance(x, str) and x[:1] in "=+-@" else x  # noqa: E731
+    g = lambda x: ("'" + x) if isinstance(x, str) and x[:1] in ("=", "+", "-", "@") else x  # noqa: E731
     for k in sorted(set(cat) | set(s)): w.writerow([k, g(cat.get(k, "")), g(s.get(k, ""))])
     audit(db, a.handle, "i18n.export", lang); db.commit()
     return Response(b.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="strings-{lang}.csv"'})
@@ -191,7 +192,7 @@ def import_csv(lang: str, b: ImportIn, a: M.User = Depends(CFG), db: Session = D
         k = r[0].strip(); t = (r[ti] if len(r) > ti else "").strip()
         if t.startswith("'") and t[1:2] in ("=", "+", "-", "@"): t = t[1:]
         if not KEY.match(k): errors.append({"row": i, "error": f"bad key {k!r}"}); continue
-        if not t: continue
+        if not t or t == "'": continue      # files exported before this fix have "'" in their empty cells
         if len(t) > 200: errors.append({"row": i, "error": f"{k}: over 200 characters"}); continue
         if s.get(k) != t: s[k] = t; changed += 1; touched[k] = b.status
         if len(errors) >= 50: break
@@ -202,6 +203,7 @@ def import_csv(lang: str, b: ImportIn, a: M.User = Depends(CFG), db: Session = D
 
 class MetaIn(BaseModel):
     source: str | None = Field(default=None, pattern="^(machine|native)$"); reviewed: bool | None = None
+    reviewer: str | None = Field(default=None, min_length=2, max_length=80); native: bool | None = None  # §13: no "reviewed" without a named native reviewer
 
 @router.put("/admin/i18n/{lang}/meta")
 def put_meta(lang: str, b: MetaIn, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
@@ -209,6 +211,11 @@ def put_meta(lang: str, b: MetaIn, a: M.User = Depends(CFG), db: Session = Depen
     if lang == "en": raise HTTPException(400, "English is the source language")
     m = _kv(db, f"meta:{lang}")
     if b.source is not None: m["source"] = b.source
+    if b.reviewed is True:
+        if not (b.reviewer or "").strip() or b.native is not True: raise HTTPException(400, "Marking a language reviewed needs the native reviewer's name and native: true")
+        m.update(reviewer=b.reviewer.strip(), reviewedAt=int(time.time() * 1000), reviewedBy=a.handle)
+    if b.reviewed is False:
+        for k in ("reviewer", "reviewedAt", "reviewedBy"): m.pop(k, None)
     if b.reviewed is not None: m["reviewed"] = b.reviewed
     db.merge(M.KV(ns="i18n", key=f"meta:{lang}", value=m))
     from .routes_config import bump

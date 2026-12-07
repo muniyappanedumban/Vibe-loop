@@ -69,3 +69,16 @@ Check in this order:
 1. Admin → Vitals → media.storage.
 2. `python -m app.media_to_s3 --check` (credentials or role, bucket policy, hop limit).
 3. Disk space on `MEDIA_DIR`: files pile up there while S3 is down.
+
+## Virus check of shared documents (OFF)
+
+Set `CLAMD_ADDR=host:port` on the API to have PDFs, Office files, archives and text files checked by ClamAV when an upload finishes. clamd has no password: keep it on the private network. `CLAMD_MAX_MB` (25) must not exceed clamd's `StreamMaxLength`; larger files are let through and noted in the audit log as `upload.not_scanned`. Before switching it on, raise both together to cover normal documents (100 MB, say), check that such a file takes under 15 seconds, and have the app say that a larger file wasn't checked. While the scanner is down, documents can't be sent (photos and videos can). To turn it off, remove `CLAMD_ADDR` and restart.
+
+## Positions in older files (OFF; the owner decides whether this ever runs)
+
+Uploads lose the position of where they were made. Files uploaded before that can still have one. `app/media_positions.py` finds and cleans them; nothing calls it.
+
+1. Count, changes nothing: `docker compose exec api python -m app.media_positions`. With S3 this downloads every file once (traffic costs money): try `--limit 500` first.
+2. With the owner's word: `docker compose exec -e MEDIA_POSITIONS_APPLY=1 api python -m app.media_positions --apply`. It cleans 50 files and stops; run it again to go on. `--status` shows how far it is, `--again` retries what failed.
+   After the final batch, run `--apply` once more: a file whose owner deleted their account at the very moment it was cleaned is only removed by the next run.
+3. Each copy is checked before it takes the place of the original. After that the original is gone, except in a bucket with versioning: there the old version stays, position included, until a lifecycle rule deletes it.

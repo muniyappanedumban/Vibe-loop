@@ -71,7 +71,7 @@ def gate_join(db: Session, c: GroupCall, u: M.User) -> dict | None:
     """group_calls join hook. None = go ahead; otherwise the frame to send back instead of joining."""
     if not enabled(db, u): return None
     d = state(db, c.id)
-    if u.id in d["removed"]: return {"type": "error", "code": "removed", "message": "The host removed you from this call", "for": "call.group.join"}
+    if u.id in d["removed"]: return {"type": "error", "code": "removed", "message": "The host removed you from this call", "for": "call.group.join", "ref": "call.group.join"}
     if d["lobby"] and not is_host(db, c, u.id) and u.id not in d["admitted"]:
         if u.id not in d["waiting"]:
             d["waiting"] = (d["waiting"] + [u.id])[-100:]; save(db, c.id, d); db.commit()
@@ -154,8 +154,8 @@ def remove(cid: str, uid: str, u: M.User = Depends(current_user), db: Session = 
     ids = [p["id"] for p in _live(c)]
     _set(c, uid, leftAt=now_ms()); db.commit()
     if sfu_ready(db):
-        from .routes_live import remove_participant, _server
-        remove_participant(_server(db), _room(c), uid)  # drop them from the media server at once
+        from .routes_live import drop_person
+        drop_person(db, _room(c), uid)  # drop them from the media server at once
     _tell([uid], {"type": "call.group.removed", "callId": c.id})
     _tell([i for i in ids if i != uid], {"type": "call.group.left", "callId": c.id, "userId": uid})
     return room(cid, u, db)
@@ -171,8 +171,8 @@ def set_perms(cid: str, uid: str, b: dict = Body(...), u: M.User = Depends(curre
     d["perms"][uid] = cur; save(db, cid, d); db.commit()
     _tell([uid], {"type": "call.group.perms", "callId": c.id, "perms": cur})  # the app turns the track off at once
     if sfu_ready(db) and (not cur["mic"] or not cur["cam"] or not cur["screen"]):
-        from .routes_live import remove_participant, _server
-        remove_participant(_server(db), _room(c), uid)  # SFU: re-join with a token that only allows what's still permitted
+        from .routes_live import drop_person
+        drop_person(db, _room(c), uid)  # SFU: re-join with a token that only allows what's still permitted
     return room(cid, u, db)
 
 
@@ -186,7 +186,7 @@ def token(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     if u.id not in [p["id"] for p in _live(c)]: raise HTTPException(403, "Join the call first")
     if u.id in d["removed"]: raise HTTPException(403, "The host removed you from this call")
     if d["lobby"] and not is_host(db, c, u.id) and u.id not in d["admitted"]: raise HTTPException(403, "Wait for the host to let you in")
-    if not sfu_ready(db): raise HTTPException(503, "Big calls need the media server, which isn't set up yet")
+    if not sfu_ready(db): raise HTTPException(503, "Calls with this many people aren't available yet")
     from .routes_live import room_token, _server
     cfg = _server(db); p = perms(d, u.id)
     src = [s for k, v in SOURCES.items() if p[k] for s in v]

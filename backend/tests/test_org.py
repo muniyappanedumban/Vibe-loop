@@ -15,11 +15,11 @@ def gstin(body14: str) -> str:
     return body14 + _GST_CHARS[(36 - total % 36) % 36]
 
 GST = gstin("33ABCDE1234F1Z")
-LEGAL = {"legalName": "Dendo Private Limited", "address": "12 Main Road, Dharmapuri, Tamil Nadu 636701", "gstin": GST, "cin": "U72900TN2020PTC123456"}
+LEGAL = {"legalName": "Shopkart Private Limited", "address": "12 Main Road, Dharmapuri, Tamil Nadu 636701", "gstin": GST, "cin": "U72900TN2020PTC123456"}
 
 def biz(client, admin, h):
     client.put("/admin/money/settings", json={"money": True, "ads": True, "reason": "test setup"}, headers=admin)
-    assert client.post("/business/account", json={"businessName": "Dendo", "email": "a@b.co", "category": "tech"}, headers=h).status_code == 200
+    assert client.post("/business/account", json={"businessName": "Shopkart", "email": "a@b.co", "category": "tech"}, headers=h).status_code == 200
 
 def me(client, h): return client.get("/me", headers=h).json()
 
@@ -72,3 +72,25 @@ def test_parallel_invites_respect_seat_limit(client, admin, riya):
     with cf.ThreadPoolExecutor(6) as ex:
         codes = list(ex.map(lambda h: client.post("/org/members", headers=riya, json={"handle": h, "role": "member"}).status_code, hs))
     assert codes.count(200) == 2 and set(codes) <= {200, 409}, codes     # owner + 2 invites = 3 seats
+
+def test_no_business_needs_gst_cin_or_udyam(client, admin, riya):
+    """Owner's rule: never mandatory. A shop with only an address gets verified, and is found in its state."""
+    biz(client, admin, riya); plain = {"legalName": "Riya Tailors", "address": "4 Car Street, Salem, Tamil Nadu 636001"}
+    o = client.put("/org/legal", headers=riya, json=plain); assert o.status_code == 200, o.text
+    assert client.post("/org/verify", headers=riya, json={"note": "hi"}).status_code == 400
+    assert client.post("/org/verify", headers=riya, json={"note": "The shop is next to the bus stand, ring the bell"}).status_code == 200
+    assert client.post(f"/admin/orgs/{o.json()['orgId']}/verify", headers=admin, json={"decision": "verified", "note": "Shop seen"}).status_code == 200
+    found = lambda st: [(x["name"], x["state"]) for x in client.get(f"/companies?state={st}", headers=riya).json()["items"]]
+    assert ("Shopkart", "TN") in found("TN") and not found("KL")
+    assert client.put("/org/legal", headers=riya, json=plain).json()["verification"]["status"] == "verified"      # the same details again
+
+
+def test_default_seats_from_setting(client, admin):
+    from app.db import SessionLocal
+    from app.routes_org import default_seats
+    from tests.test_trust_safety import cfg
+    with SessionLocal() as db: assert default_seats(db) == 5
+    try:
+        cfg(client, admin, {"limits": {"orgDefaultSeats": 12}})
+        with SessionLocal() as db: assert default_seats(db) == 12
+    finally: cfg(client, admin, {"limits": {"orgDefaultSeats": 5}})

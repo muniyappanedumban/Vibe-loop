@@ -4,7 +4,7 @@
 import { Easing } from 'react-native';
 export const DUR = {
   tick: 55, flick: 110, micro: 140, quick: 260, base: 320, settle: 380, emphasis: 520, slow: 500, gentle: 700, calm: 800,
-  long: 900, wobble: 420, longer: 1100, story: 1400, ambient: 3000, spin: 6000,
+  long: 900, wobble: 420, longer: 1100, story: 1400, breath: 2000, ambient: 3000, spin: 6000,
 } as const;
 /** ONE motion scale shared with web and landing (16-MOTION-AND-ANIMATIONS/WEB_AND_LANDING_vibeloop3.md "ONE motion scale"):
  *  fast = a tap, base = a change, enter = something arriving. The named DUR values above are the same steps (aliases). */

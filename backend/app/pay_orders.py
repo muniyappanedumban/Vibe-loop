@@ -82,8 +82,8 @@ def alert(db: Session, o: M.Order, why: str):
         db.add(M.Notice(user_id=u.id, kind="system", title="A payment needs checking", body=f"Order {o.id}: {why}"[:200], route="Admin"))
     db.flush()
 
-def ask(db: Session, o: M.Order, claimed_paid: bool = False, by_order: bool = False) -> dict:
-    """What the gateway itself says. state: paid | open | dead | absent | mismatch | down. Writes nothing."""
+def ask(db: Session, o: M.Order, claimed_paid: bool = False, by_order: bool = False, free: bool = False) -> dict:
+    """free: the caller holds nothing, so no transaction is open during the call. What the gateway itself says. state: paid | open | dead | absent | mismatch | down. Writes nothing."""
     from . import sandbox
     from .providers.adapters import adapter
     from .providers.common import ProviderError
@@ -94,13 +94,14 @@ def ask(db: Session, o: M.Order, claimed_paid: bool = False, by_order: bool = Fa
     try:
         mod, cfg = adapter(o.provider), get_config(db, o.provider) or {}
         if not cfg: return {"state": "down", "why": "gateway not configured"}   # never call without a key
+        if free: db.commit()
         if o.provider_ref and not by_order:
             paid = mod.link_paid(cfg, o.provider_ref)
             return {"state": "paid" if paid >= o.amount else "open", "ref": o.provider_ref}
         if (cfg.get("mode") != "live") != o.test_mode: return {"state": "down", "why": "test/live keys changed since this order"}
         links = mod.find_links(cfg, o.id)
     except (ProviderError, KeyError) as e:
-        log.warning("provider re-check failed for %s: %s", o.id, e); return {"state": "down", "why": "gateway gave no clear answer"}
+        log.warning("provider re-check failed for %s: %s", o.id, e); return {"state": "down", "why": "gateway gave no clear answer", "again": True}      # again: worth asking later
     if not links: return {"state": "absent"}
     bad = next((l for l in links if l["amount"] != o.amount or l["currency"] != o.currency), None)
     if bad: return {"state": "mismatch", "why": f"gateway link is {bad['amount']} {bad['currency']}, order is {o.amount} {o.currency}"}
@@ -126,6 +127,7 @@ def apply(db: Session, oid: str, ans: dict, by: str, claimed_paid: bool = False)
         if o.status in (*OPEN, "failed") and (st != "down" or claimed_paid or o.status == "creating"): o.status = "unknown"
         if st == "mismatch": alert(db, o, ans["why"])
         elif claimed_paid and st != "down": alert(db, o, "a signed payment event arrived, but the gateway has no open or paid link")
+        elif claimed_paid and not ans.get("refused"): alert(db, o, "a signed payment event arrived, but the gateway couldn't be asked whether it was paid")
     elif st == "open":
         if o.status in UNRESOLVED and ans.get("ref"):
             if not o.provider_ref: o.provider_ref, o.pay_url = ans["ref"], ans.get("url")
@@ -141,7 +143,7 @@ def check(db: Session, oid: str, by: str, by_order: bool = False) -> tuple[M.Ord
     by_order = by_order or (o.status == "created" and M.now_ms() - o.at > LINK_TTL_MS)   # past its end the question is also whether the link is dead
     db.commit()             # no transaction is open while the gateway is asked
     before = o.status
-    ans = ask(db, o, by_order=by_order); db.rollback()
+    ans = ask(db, o, by_order=by_order, free=True); db.rollback()
     o = apply(db, oid, ans, by)
     if o.status != before: audit(db, by, "order.rechecked", f"{oid} {before} -> {o.status}")
     db.commit(); return o, ans

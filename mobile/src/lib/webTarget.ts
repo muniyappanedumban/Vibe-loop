@@ -7,7 +7,7 @@ const ID = /^[A-Za-z0-9_-]{1,64}$/, SIDE = /^(glow|hush)$/;
 export const WEB_TABS: readonly string[] = ['Home', 'Explore', 'Create', 'Motion', 'Profile', 'Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe',
   'Today', 'Spaces', 'Me', 'Inbox', 'Rooms', 'Work', 'VaultTab', 'HushMe'];   // these: features.navV2 (#350)
 const FIRST: readonly string[] = ['Onboarding', 'SignIn'];
-const PLAIN: readonly string[] = ['GameLudo', 'GameCarrom', 'GameChess', 'GameCricket', 'GameFootball', 'GameBadminton', 'GameVolleyball', 'PublicGroups', 'CreateTown', 'ChatGamesList', 'GameWordChain', 'Channels', 'MyLibrary', 'Notifications', 'Settings', 'Search', 'Payments',
+const PLAIN: readonly string[] = ['GameLudo', 'GameCarrom', 'GameChess', 'GameCricket', 'GameFootball', 'GameFootballMatch', 'GameBadminton', 'GameVolleyball', 'PublicGroups', 'CreateTown', 'ChatGamesList', 'GameWordChain', 'Channels', 'MyLibrary', 'Notifications', 'Settings', 'Search', 'Payments',
   'GamesHub', 'GameDots', 'GameSnakes', 'GameReaction', 'GameColours', 'GameMaze', 'GamePallanguzhi', 'GameThisOrThat', 'GameEmoji', 'GameRiddles', 'GameDuel', 'GameLattu', 'GamePlane', 'GameFiveStones', 'GameNondi', 'GameKancha', 'GameCarromTarget', 'GamePocketCarrom', 'GameBoat', 'GameAshta', 'GameChowka', 'GameKhoKho', 'GameLagori', 'GameAntakshari', 'GameDraw', 'GameConsole', 'GameGrid', 'GameGuess', 'GameMemory', 'GameQuiz', 'Saathi'];   // R44: no params, each behind its own OFF switch
 const NEEDS: Record<string, Rules> = { ...OUTSIDE, PostDetail: { id: ID }, CreatorProfile: { id: ID }, ProductView: { id: ID }, PageView: { slug: ID }, HushGroupRoles: { convId: ID }, GroupAnniversary: { convId: ID } };   // every param is required
 const MAY: Record<string, Rules> = { Blog: { module: SIDE }, ContentHub: { module: SIDE } };   // a wrong value is dropped
@@ -27,5 +27,5 @@ export function webParams(target: string, get: (k: string) => string | null): Re
   if (may) for (const k of Object.keys(may)) { const v = get(k); if (v && may[k].test(v)) out[k] = v; }
   return out;
 }
-/** First screen. Signed out, everything except SignIn goes to onboarding: demo data is only for people who chose "peek" (mode demo). */
+/** First screen. Signed out, everything except SignIn goes to onboarding. */
 export const startScreen = (target: string | null, mode: string, root: string): string => (target === 'SignIn' || target === 'Onboarding' ? target : mode === 'none' ? 'Onboarding' : root);

@@ -1,5 +1,6 @@
 """R79 (owner, 2 Dec): admin-only difficulty tuning per game. Strength (1–5) and the computer's time budget per move (200–2000 ms).
-Never sent to the app: no user route returns it, it is not part of the config layers, and resolve() never sees it. Every change
+Not part of the config layers, and resolve() never sees it. Where the computer plays on the phone, the app gets one number, how much
+easier than the hardest (GET /games/{game}/computer), and shows nobody a level. Every change
 needs a reason and is audited. The game server (vibeloop2's chat_games / chess_ai) reads tuning(db, game_id); unset = the game's
 own defaults (None). The time budget is also a hard cap the server must honour, so tuning can never make a request run long.
   GET /admin/games/tuning              (config)        → {items:{gameId:{strength, timeBudgetMs, by, at, reason}}, limits}
@@ -11,9 +12,11 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
 from .perms import perm
-from .security import audit
+from .security import audit, current_user
 
 router = APIRouter(tags=["games-tuning"])
+ON_PHONE = ("badminton", "volleyball", "carrom", "ludo")   # their computer players run in the app and read the strength
+USED = {"chess": ["strength", "timeBudgetMs"], **{g: ["strength"] for g in ON_PHONE}}   # what the admin page offers: a control that does nothing is not shown
 LIMITS = {"strength": (1, 5), "timeBudgetMs": (200, 2000)}
 NS, KEY = "games", "tuning"
 
@@ -41,7 +44,16 @@ class TuneIn(BaseModel):
 
 @router.get("/admin/games/tuning")
 def get_tuning(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
-    return {"items": _all(db), "limits": LIMITS}
+    return {"items": _all(db), "limits": LIMITS, "used": USED}
+
+
+@router.get("/games/{game}/computer")
+def computer(game: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """0 = the hardest, as the owner wants it unless staff made this game easier."""
+    from . import chat_games as G
+    if game not in ON_PHONE: raise HTTPException(404, "No such game")
+    G._on(db, u); G._game_on(db, u, game)
+    return {"ease": 5 - ((tuning(db, game) or {}).get("strength") or 5)}
 
 
 @router.put("/admin/games/tuning/{gid}")

@@ -1,6 +1,7 @@
 /* FSI-2 Interests (config perm; every change audited server-side): the catalogue the apps show in onboarding and Feed
    Preferences. Categories + one level of subcategories, names per language, icon, order, onboarding default,
    location (states), Glow / Hush / both, merge, and the per-person limits. Backed by /admin/interests. */
+import { sure } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -51,8 +52,8 @@ export function Interests({ module }: { module: 'glow' | 'hush' }) {
             <td>{x.module === 'both' ? 'Glow + Hush' : x.module}{x.states.length ? ` · ${x.states.join(', ')}` : ''}</td>
             <td>{x.users}</td>
             <td><Toggle on={x.active} label={`${x.names.en} on`} onClick={() => go(() => api(`/admin/interests/${x.id}`, { method: 'PUT', body: body(x, { active: !x.active }) }), 'Saved')} /></td>
-            <td><select value="" onChange={e => e.target.value && confirm(`Merge “${x.names.en}” into “${e.target.value}”? People who picked it move over.`) &&
-              go(() => api(`/admin/interests/${x.id}/merge`, { method: 'POST', body: { into: e.target.value } }), 'Merged')}>
+            <td><select value="" onChange={async e => { const into = e.target.value; if (into && await sure(`Merge “${x.names.en}” into “${into}”? People who picked it move over.`))
+              go(() => api(`/admin/interests/${x.id}/merge`, { method: 'POST', body: { into } }), 'Merged'); }}>
               <option value="">Merge into…</option>{live.filter(o => o.id !== x.id && o.active).map(o => <option key={o.id} value={o.id}>{o.names.en}</option>)}</select></td>
           </tr>)}
         </tbody></table>

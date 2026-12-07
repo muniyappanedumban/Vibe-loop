@@ -2,7 +2,6 @@ import { useEffect, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Icon } from './Icon';
 import type { Feature, Visual as VisualT } from '../content/features';
-import { Mock } from './Mock';
 import { track } from '../lib/analytics';
 import routesMeta from '../content/routes.json';
 
@@ -40,9 +39,9 @@ export function Phone({ shot, eager, className = '' }: { shot: { src: string; al
   );
 }
 
-/** A real app screenshot, or a purpose-built illustration when no clean screenshot exists. */
+/** A real app screenshot. */
 export function Visual({ v, eager, className = '' }: { v: VisualT; eager?: boolean; className?: string }) {
-  return 'mock' in v ? <Mock kind={v.mock} label={v.alt} className={className} /> : <Phone shot={v} eager={eager} className={className} />;
+  return <Phone shot={v} eager={eager} className={className} />;
 }
 
 /** Feature tile colours are stored as "<bg>" or "<bg>;--tile-ink:<icon colour>". */
@@ -135,7 +134,7 @@ export function ShotGallery({ items }: { items: Shot[] }) {
         <figure key={it.title} className="shot">
           <Link to={it.to ?? '/features'} className="shot-link">
             <ShotStage it={it} />
-            <figcaption><strong>{it.title}</strong><span>{it.caption}</span><span className="shot-more" aria-hidden="true">Learn more →</span></figcaption>
+            <figcaption><strong>{it.title}</strong><span>{it.caption}</span><span className="shot-more" aria-hidden="true">Learn more <Icon name="arrow" size={14} /></span></figcaption>
           </Link>
         </figure>
       ))}

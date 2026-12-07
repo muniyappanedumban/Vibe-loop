@@ -6,7 +6,7 @@ so people can find communities near them. No migration: KV "town_region"/<town i
 Switch features.regionalCommunities, off by default."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, or_
+from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -31,10 +31,6 @@ def _admin_town(db: Session, tid: str, u: M.User) -> M.Town:
     m = db.get(M.TownMember, (tid, u.id))
     if not m or m.role not in ("owner", "admin"): raise HTTPException(403, "Only the Hood's owner or admins can set its region")
     return t
-
-
-def region_of(db: Session, tid: str) -> dict | None:
-    r = db.get(M.KV, (NS, tid)); return r.value if r and r.value else None
 
 
 class RegionIn(BaseModel):
@@ -67,13 +63,9 @@ def regional(state: str | None = Query(None, max_length=3), district: str | None
     code = (state or u.state or "").upper()
     if not code: return {"state": None, "towns": []}
     same = codes(code)   # TG/TS and OR/OD are one state
-    ids = [r.key for r in db.scalars(select(M.KV).where(M.KV.ns == NS))
-           if (r.value or {}).get("state") in same and (not district or ((r.value or {}).get("district") or "").lower() == district.strip().lower())]
-    if not ids: return {"state": code, "towns": []}
-    mine = set(db.scalars(select(M.TownMember.town_id).where(M.TownMember.user_id == u.id, M.TownMember.town_id.in_(ids))))
-    from .routes_chat import town_json
-    out = []
-    for t in db.scalars(select(M.Town).where(M.Town.id.in_(ids), M.Town.suspended == False,  # noqa: E712
-                                              or_(M.Town.open == True, M.Town.id.in_(mine))).order_by(M.Town.at).limit(100)):  # noqa: E712
-        out.append({**town_json(db, t, u), "region": region_of(db, t.id)})
-    return {"state": code, "towns": out}
+    where = [M.KV.ns == NS, M.KV.value["state"].as_string().in_(same), M.Town.suspended == False,  # noqa: E712
+             or_(M.Town.open == True, M.Town.id.in_(select(M.TownMember.town_id).where(M.TownMember.user_id == u.id)))]  # noqa: E712
+    if district: where.append(func.lower(M.KV.value["district"].as_string()) == district.strip().lower())
+    rows = db.execute(select(M.Town, M.KV.value).join(M.KV, M.KV.key == M.Town.id).where(*where).order_by(M.Town.at).limit(100)).all()
+    from .routes_chat import towns_json
+    return {"state": code, "towns": [{**d, "region": v} for d, (_, v) in zip(towns_json(db, [t for t, _ in rows], u), rows)]}

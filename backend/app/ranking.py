@@ -13,11 +13,12 @@ from sqlalchemy.orm import Session
 from . import models as M
 
 from .config_resolver import BASE as _BASE
+_BASE["features"].setdefault("feedLanguages", False)   # R71: the languages a person reads, chosen by them (OFF)
 _BASE["features"].setdefault("locationDiscovery", False)   # R53: admin switch for location as a ranking signal (OFF)
 DEFAULTS = {
     "version": 1,
     "weights": {"recency": 1.0, "relationship": 0.8, "interaction": 0.6, "engagement": 0.7, "completion": 0.5, "category": 0.4,
-                "search": 0.3, "skip": 0.6, "location": 0.0},   # R53: location is one signal, weight 0 until the admin sets one (never "nearby first")
+                "search": 0.3, "skip": 0.6, "language": 0.6, "location": 0.0},   # R53: location is one signal, weight 0 until the admin sets one (never "nearby first")
     "halfLifeHours": 18, "windowDays": 14, "candidateLimit": 600,
     "maxPerAuthorPerPage": 2, "maxSameCategoryRun": 3,
     "safetyReportThreshold": 3, "trendingWindowHours": 48, "pageSize": 20,
@@ -98,6 +99,9 @@ def completion_rates(db: Session, post_ids: list[str]) -> dict[str, float]:
     rows = db.execute(select(PV.post_id, func.count(), func.sum(func.cast(PV.completed, Integer))).where(PV.post_id.in_(post_ids)).group_by(PV.post_id)).all()
     return {pid: (done or 0) / n for pid, n, done in rows if n}
 
+SEEN_MAX, NI_MAX = 5000, 5000   # per feed request: a heavy scroller's whole month is never loaded
+
+
 def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
     cfg = cfg or get_config(db)
     from .v2common import followed_by, friends_of
@@ -118,7 +122,8 @@ def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
         inter_authors[a] = inter_authors.get(a, 0) + 0.5 * n
     from .models_signals import PostView
     seen_since = max(now - int(cfg["seenDays"]) * 86_400_000, since)
-    seen = set(db.scalars(select(PostView.post_id).where(PostView.viewer_id == u.id, PostView.last_at >= seen_since))) if cfg["seenDays"] else set()
+    seen = set(db.scalars(select(PostView.post_id).where(PostView.viewer_id == u.id, PostView.last_at >= seen_since)
+                          .order_by(PostView.last_at.desc()).limit(SEEN_MAX))) if cfg["seenDays"] else set()   # scale: the newest SEEN_MAX only
     # skips: opened but left within 2 s, more than once for that author → that author sinks (one accidental skip doesn't)
     skips = dict(db.execute(select(M.Post.author_id, func.count()).join(PostView, PostView.post_id == M.Post.id)
                             .where(PostView.viewer_id == u.id, PostView.last_at >= since, PostView.watch_ms < 2000, PostView.completed == False)  # noqa: E712
@@ -131,7 +136,7 @@ def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
                                                                   SearchHistory.at >= max(since, now - 7 * 86_400_000)))}
     chosen = {str(x).lower() for x in ((u.social or {}).get("interests") or [])}
     ni = {k: set() for k in NI_KINDS.values()}
-    for kind, target in db.execute(select(M.Edge.kind, M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind.in_(list(NI_KINDS.values())))).all():
+    for kind, target in db.execute(select(M.Edge.kind, M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind.in_(list(NI_KINDS.values()))).order_by(M.Edge.at.desc()).limit(NI_MAX)).all():   # scale: bounded
         ni[kind].add(target.lower() if kind == "ni_topic" else target)
     from .realtime import feature
     dial = ((u.social or {}).get("feedDial") or {}) if feature(db, u, "feedDial") else {}      # switched off: what was saved shapes nothing, as in /feed
@@ -146,7 +151,8 @@ def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
     # R53 location discovery: coarse (a state, never a point), only with the admin switch AND the person's own yes; a place they
     # chose by hand wins over their profile's state. Nothing about anybody's exact place is read.
     state = (disc.get("state") or u.state or "").upper()[:4] if _f(db, u, "locationDiscovery") and disc.get("useLocation") is True else ""
-    return {"state": state, "authorStates": {}, "follows": follows, "friends": friends, "interactions": inter_authors, "likedInterests": liked_interests, "chosen": chosen, "ni": ni, "prefs": prefs,
+    langs = {x for x in disc.get("langs") or [] if isinstance(x, str)} if _f(db, u, "feedLanguages") else set()
+    return {"langs": langs, "state": state, "authorStates": {}, "follows": follows, "friends": friends, "interactions": inter_authors, "likedInterests": liked_interests, "chosen": chosen, "ni": ni, "prefs": prefs,
             "seen": seen, "skips": {a: n for a, n in skips.items() if n >= 2}, "searchTerms": terms, "views": n_views,
             "coldStart": n_views < int(cfg["coldStartViews"]),
             "friendsDial": float(dial.get("friends", 0.5)), "hypeDial": float(dial.get("hype", 0.5))}
@@ -176,7 +182,11 @@ def features(p: M.Post, ctx: dict, eng: dict, comp: dict, now: int, cfg: dict) -
     if ctx.get("state"):
         from .india_states import codes
         loc = 1.0 if (ctx.get("authorStates") or {}).get(p.author_id, "").upper() in codes(ctx["state"]) else 0.0
-    return {"location": loc, "recency": 0.5 ** (age_h / cfg["halfLifeHours"]), "relationship": rel, "interaction": min(1.0, ctx["interactions"].get(p.author_id, 0) / 6),
+    lang = 0.0
+    if ctx.get("langs"):
+        from .text_lang import language
+        lang = 1.0 if (language(p.text) or next(iter(ctx["langs"]))) in ctx["langs"] else 0.0      # a post without words is for everybody
+    return {"language": lang, "location": loc, "recency": 0.5 ** (age_h / cfg["halfLifeHours"]), "relationship": rel, "interaction": min(1.0, ctx["interactions"].get(p.author_id, 0) / 6),
             "engagement": eng_score, "completion": comp.get(p.id, 0.0), "category": cat, "search": search, "skip": skip,
             "seen": p.id in ctx.get("seen", set())}
 
@@ -186,7 +196,7 @@ def score(f: dict, cfg: dict, ctx: dict) -> float:
     w["engagement"] *= 0.5 + ctx["hypeDial"]             # Feed Dial: calm ↔ hype
     if ctx.get("coldStart"):                             # new person (day 1): chosen interests + quality + freshness lead
         w["category"] *= 2; w["interaction"] = 0; w["search"] *= 0.5
-    total = sum(w[k] * f[k] for k in w if k != "skip") - w.get("skip", 0) * f.get("skip", 0)
+    total = sum(w[k] * f.get(k, 0.0) for k in w if k != "skip")      # a weight without its signal counts nothing - w.get("skip", 0) * f.get("skip", 0)
     if f.get("seen"): total *= 1 - float(cfg.get("seenPenalty", 0.5))  # already seen recently: sinks, so the feed moves on
     return total
 

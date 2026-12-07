@@ -30,6 +30,12 @@ services:
       APPROVAL_SECRET: ${APPROVAL_SECRET:?set APPROVAL_SECRET}
       OTP_SECRET: ${OTP_SECRET:?set OTP_SECRET}
       MASTER_KEY: ${MASTER_KEY:?set MASTER_KEY}
+      AI_HASH_KEY: ${AI_HASH_KEY:-}   # staging runs ENV=dev (dev fallback); set it to test prod-like behaviour
+      TRUST_BLOB_DIR: /var/lib/vibeloop/trust   # R123 ID files: own volume outside the code tree, not in the nightly backup (kept <= trust.docFileKeepDays)
+      PII_INDEX_KEY: ${PII_INDEX_KEY:-}   # R113: same as above
+      MEDIA_LINK_KEY: ${MEDIA_LINK_KEY:-}   # staging ENV=dev uses the dev fallback
+      HMAC_ROOT_KEY: ${HMAC_ROOT_KEY:-}   # staging ENV=dev uses the dev fallback
+      HMAC_LEGACY_UNTIL: ${HMAC_LEGACY_UNTIL:-}
       CORS_ORIGINS: https://${ADMIN_HOST}
       PUBLIC_API_URL: https://${API_HOST}   # absolute links (sandbox checkout, media) never derived from request headers
       MARKETING_URL: ${MARKETING_URL:-}   # landing/ site (e.g. https://${WEB_HOST}); /_site marketing pages 301 there when set
@@ -37,6 +43,7 @@ services:
       ACCESS_TTL_MIN: ${ACCESS_TTL_MIN:-720}   # Security O1: set 60 once testers run the APK with silent refresh (a707fd3a); old APKs would sign out hourly
       GIT_SHA: ${GIT_SHA:-}          # release tag for errors (deploy sets it from the checked-out commit)
       SENTRY_DSN: ${SENTRY_DSN:-}    # optional: forward errors to Sentry (unset = built-in error ring only)
+      SKIP_MIGRATE: ${SKIP_MIGRATE:-0}  # 1 only for going back to older code (README, Rollback)
       WEB_CONCURRENCY: "2"
       MEDIA_DIR: /var/lib/vibeloop/media
       # #389 first-release switches: the same values as deploy/production, so staging behaves like the release. 18+ (MIN_AGE) is in code, not env.
@@ -46,8 +53,9 @@ services:
       NO_PAYMENTS: ${NO_PAYMENTS:-1}        # 1: no order, payment page or payout
       NO_HEALTH: ${NO_HEALTH:-1}            # 1: Lifecard, Fitpair, Mood Weather, Check-in Circle, Habit Buddies off
       NO_LIFEREEL: ${NO_LIFEREEL:-1}        # 1: LifeReel off, shared ones too
-    command: ["sh", "-c", "alembic upgrade head && exec gunicorn app.main:app -c gunicorn.conf.py"]
-    volumes: ["media:/var/lib/vibeloop/media", "db-backups:/backups:ro"]   # backups read-only: Admin → Vitals shows the newest dump
+    command: ["sh", "-c", "if [ \"$$SKIP_MIGRATE\" != 1 ] && [ ! -e /tmp/no-upgrade ]; then alembic upgrade head || exit 1; fi; exec gunicorn app.main:app -c gunicorn.conf.py"]
+    healthcheck: { test: ["CMD", "python", "-c", "import urllib.request,sys;sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health/live',timeout=2).status==200 else 1)"], interval: 15s, timeout: 3s, retries: 3, start_period: 1200s }   # a long database upgrade is no failure (the image's own check gives up after about a minute)
+    volumes: ["trust-data:/var/lib/vibeloop/trust", "media:/var/lib/vibeloop/media", "db-backups:/backups:ro"]   # backups read-only: Admin → Vitals shows the newest dump
     depends_on:
       db: { condition: service_healthy }
       redis: { condition: service_healthy }
@@ -81,4 +89,4 @@ services:
     healthcheck: { test: ["CMD", "valkey-cli", "ping"], interval: 5s, retries: 30 }
     restart: unless-stopped
 
-volumes: { caddy-data: {}, media: {}, pg: {}, db-backups: {}, web-data: {} }
+volumes: { caddy-data: {}, media: {}, pg: {}, db-backups: {}, web-data: {}, trust-data: {} }

@@ -33,6 +33,8 @@ def end(db: Session, uid: str, sids: list[str] | None = None, keep: str | None =
     if ids:
         from .duress import forget_session
         for i in ids: forget_session(db, i)       # a decoy mark ends with its session
+    from .phone_accounts import forget_keys
+    forget_keys(db, uid, sids, keep)      # a phone that was signed out isn't a known phone
     drop_tokens(db, uid, None if sids is None and not keep else ids, tell, by, words)
     return ids
 
@@ -59,22 +61,27 @@ def _bye(session):
 def _no_bye(session, transaction):
     if transaction.parent is None: session.info.pop("vl_bye", None); session.info.pop("vl_later", None)
 
+def runs(tv: int | None, made: int, fam, now: int) -> bool:
+    """A sign-in that wasn't ended: hasn't it run out by itself? fam: its refresh family (KV refresh)."""
+    num = lambda x: x if isinstance(x, (int, float)) and not isinstance(x, bool) else None  # noqa: E731
+    ttl = ACCESS_TTL_MIN * 60_000
+    if not isinstance(fam, dict) or not fam: return made + ttl >= now       # a sign-in that can't be renewed (any more)
+    if num(fam.get("tv")) is None or fam["tv"] != (tv or 0): return False
+    until, rot = num(fam.get("exp")), num(fam.get("rotAt"))
+    return max(until or 0, (rot + ttl) if rot is not None else made + ttl) >= now
+
 def live(db: Session, u: M.User) -> list[M.PushToken]:
     """The push tokens of this person whose sign-in still counts. One query, however many phones."""
     if u.suspended or (u.settings or {}).get("deletedAt"): return []
-    S, now, ttl = M.AuthSession, M.now_ms(), ACCESS_TTL_MIN * 60_000
+    S, now = M.AuthSession, M.now_ms()
     rows = db.execute(select(M.PushToken, S.user_id, S.revoked_at, S.created_at, M.KV.value)
                       .outerjoin(S, S.id == M.PushToken.session_id)
                       .outerjoin(M.KV, and_(M.KV.ns == "refresh", M.KV.key == M.PushToken.session_id))
                       .where(M.PushToken.user_id == u.id)).all()
-    num = lambda x: x if isinstance(x, (int, float)) and not isinstance(x, bool) else None  # noqa: E731
     def ok(t, owner, revoked, made, fam):   # each phone for itself: one unreadable row must not silence the others
         if t.session_id is None: return True                                    # from before the column, until that phone registers again
         if owner != u.id or revoked: return False                               # no such session any more, or ended
-        if not isinstance(fam, dict) or not fam: return made + ttl >= now       # a sign-in that can't be renewed (any more)
-        if num(fam.get("tv")) is None or fam["tv"] != (u.token_version or 0): return False
-        until, rot = num(fam.get("exp")), num(fam.get("rotAt"))
-        return max(until or 0, (rot + ttl) if rot is not None else made + ttl) >= now
+        return runs(u.token_version, made, fam, now)
     return [r[0] for r in rows if ok(*r)]
 
 def phones_of(db: Session, uid: str, sid: str | None) -> list[dict]:

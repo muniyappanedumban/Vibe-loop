@@ -6,7 +6,7 @@ website, each OFF until an admin turns it on AND gives the address it is publish
   adsPortal  Ads Manager website     (staging: https://<admin host>/ads/)
 
 Server-rendered public pages (/_site: /@handle, /p/<id>) have their own master + section switches in site_settings (#341,
-dendo-01); this registry does not duplicate them.
+task 01); this registry does not duplicate them.
 
 Enforcement is at the edge: Caddy asks GET /web-properties/gate?prop=<key> (forward_auth) before serving a property's files,
 with the request's Host in X-Forwarded-Host. 204 = serve; 404 = not shown (the same answer whether the site is off, has no
@@ -83,7 +83,8 @@ def put_one(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sessi
 @router.get("/web-properties")
 def public_list(db: Session = Depends(get_db)):
     """What the public may see: only websites that are switched on and have an address."""
-    return [{"key": p["key"], "label": p["label"], "url": p["url"]} for p in state(db).values() if live(p)]
+    from .site_look import shown      # look: banner, links, search details; absent while staff set nothing
+    return [{"key": p["key"], "label": p["label"], "url": p["url"], **({"look": v} if (v := shown(db, p["key"])) else {})} for p in state(db).values() if live(p)]
 
 @router.get("/web-properties/gate", include_in_schema=False)
 def gate(prop: str = Query(..., max_length=20), x_forwarded_host: str = Header(default=""), host: str = Header(default=""), db: Session = Depends(get_db)):

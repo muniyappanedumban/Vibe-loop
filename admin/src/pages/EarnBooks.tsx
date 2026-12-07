@@ -4,14 +4,16 @@
    - Creator statement:   GET /admin/books/statements/{creatorId}?month=YYYY-MM (+ CSV)
    - Settlement report:   GET /admin/books/settlement?fromMs&toMs&provider (+ CSV)
    Amounts from these APIs are paise (minor units). */
+import { ask } from '../Ask';
 import { useState } from 'react';
+import { CreatorMoney, StoreAccess } from './StaffTools';
 import { KIT } from '../App';
 import { api, useApi, downloadCsv } from '../api';
 
 const paise = (n: number) => '₹' + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
 type Creator = { creatorId: string; handle: string; status: string; features: Record<string, boolean>; note: string; reviewedBy: string | null; at: number;
-  followers: number; adult: boolean; twoFactor: boolean; accountAgeDays: number | null };
+  followers: number; adult: boolean; twoFactor: boolean; accountAgeDays: number | null; members?: number; pausedNew?: boolean };
 type Liab = { currency: string; total: number; creators: { creatorId: string; handle: string; available: number; pending: number; held: number; payoutRequested: number; owed: number; paidToDate: number; onHold: boolean }[] };
 type Stmt = { creatorId: string; month: string; opening: number; closing: number; gross: number; commission: number; totalsByKind: Record<string, number>;
   lines: { date: string; kind: string; orderId: string; payoutId: string; gross: number; commission: number; tax: number; net: number; status: string; reference: string; note: string }[]; note: string };
@@ -25,6 +27,7 @@ export function EarnBooksPage() {
       {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'btn sm ' + (tab === k ? 'prism' : 'ghost')} onClick={() => setTab(k)}>{l}</button>)}
     </div>
     {tab === 'queue' && <Queue />}
+    {tab === 'statement' && <><CreatorMoney /><StoreAccess /></>}
     {tab === 'liability' && <Liability />}
     {tab === 'statement' && <Statement />}
     {tab === 'settlement' && <Settlement />}
@@ -37,26 +40,35 @@ function Queue() {
   const r = useApi<Creator[]>(`/admin/earn/creators${status ? '?status=' + status : ''}`);
   const [busy, setBusy] = useState(''); const [msg, setMsg] = useState<string | null>(null);
   const decide = async (c: Creator, s: 'approved' | 'rejected' | 'suspended') => {
-    const note = prompt(s === 'approved' ? 'Note to the creator (optional)' : 'Reason (shown to the creator)') ?? null;
+    const note = await ask(s === 'approved' ? 'Note to the creator (optional)' : 'Reason (shown to the creator)') ?? null;
     if (note === null) return;
     setBusy(c.creatorId); setMsg(null);
     try { await api(`/admin/earn/creators/${c.creatorId}`, { method: 'POST', body: { status: s, note } }); setMsg(`${c.handle}: ${s}`); r.reload(); }
     catch (e: any) { setMsg(e?.message ?? 'Failed'); } finally { setBusy(''); }
   };
+  const sum = useApi<{ members: number; creators: number; paused: number }>('/admin/earn/members');
+  const pause = async (c: Creator) => {
+    const reason = (await ask(c.pausedNew ? `Why may ${c.handle} have new members again? They read it.` : `Why can’t ${c.handle} have new members? They read it.`))?.trim(); if (reason === undefined) return;
+    if (reason.length < 3) { setMsg('Give a reason (3 characters or more).'); return; }
+    setBusy(c.creatorId); setMsg(null);
+    try { await api(`/admin/earn/creators/${c.creatorId}/members`, { method: 'POST', body: { paused: !c.pausedNew, reason } }); setMsg('Saved'); r.reload(); sum.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(''); }
+  };
   return <Card title="Monetization applications" extra={<select aria-label="status filter" value={status} onChange={e => setStatus(e.target.value)}>
     {['pending', 'approved', 'rejected', 'suspended', ''].map(x => <option key={x || 'all'} value={x}>{x || 'all'}</option>)}</select>}>
     <p className="note">Creators apply from the app (Earn → Monetization). Nothing is switched on from follower counts alone. Teens can't be approved, and the server refuses it.</p>
-    {msg && <p className="note">{msg}</p>}
-    <Gate rs={[r]}>{() => <table><thead><tr><th>Creator</th><th>Asked for</th><th>Checks</th><th>Followers</th><th>Status</th><th>Applied</th><th /></tr></thead><tbody>
+    {sum.data ? <p className="note">{sum.data.members.toLocaleString('en-IN')} running memberships at {sum.data.creators.toLocaleString('en-IN')} creators. {sum.data.paused.toLocaleString('en-IN')} can’t take new members now (paused).</p> : null}
+    {msg && <p className="note" role="status">{msg}</p>}
+    <Gate rs={[r]}>{() => <table className="stack"><thead><tr><th>Creator</th><th>Asked for</th><th>Checks</th><th>Followers</th><th>Status</th><th>Applied</th><th /></tr></thead><tbody>
       {r.data!.map(c => <tr key={c.creatorId}><td className="mono">{c.handle}</td>
-        <td>{Object.entries(c.features || {}).filter(([, v]) => v).map(([k]) => k).join(', ') || '—'}</td>
+        <td data-l="Asked for">{Object.entries(c.features || {}).filter(([, v]) => v).map(([k]) => k).join(', ') || '—'}</td>
         <td>{c.adult ? <Pill tone="mint">18+</Pill> : <Pill tone="red">age?</Pill>} {c.twoFactor ? <Pill tone="mint">2FA</Pill> : <Pill tone="amber">no 2FA</Pill>} {c.accountAgeDays != null && <small className="muted">{c.accountAgeDays} d old</small>}</td>
-        <td className="num">{c.followers}</td><td><Pill tone={c.status === 'approved' ? 'mint' : c.status === 'pending' ? 'amber' : 'red'}>{c.status}</Pill>{c.reviewedBy && <small className="muted"> by {c.reviewedBy}</small>}</td>
-        <td className="muted">{when(c.at)}</td>
+        <td className="num" data-l="Followers">{c.followers}{c.members ? <small className="muted"> · {c.members} members</small> : null}</td><td><Pill tone={c.status === 'approved' ? 'mint' : c.status === 'pending' ? 'amber' : 'red'}>{c.status}</Pill>{c.reviewedBy && <small className="muted"> by {c.reviewedBy}</small>}</td>
+        <td className="muted" data-l="Applied">{when(c.at)}</td>
         <td className="r"><div className="row end">
           {c.status !== 'approved' && <button className="btn sm prism" disabled={!!busy || !c.adult} onClick={() => decide(c, 'approved')}>Approve</button>}
           {c.status === 'pending' && <button className="btn sm ghost" disabled={!!busy} onClick={() => decide(c, 'rejected')}>Reject</button>}
           {c.status === 'approved' && <button className="btn sm danger" disabled={!!busy} onClick={() => decide(c, 'suspended')}>Suspend</button>}
+          {c.status === 'approved' || c.pausedNew ? <button className="btn sm ghost" disabled={!!busy} onClick={() => pause(c)}>{c.pausedNew ? 'Allow new members' : 'Pause new members'}</button> : null}
         </div></td></tr>)}
       {!r.data!.length && <tr><td colSpan={7} className="empty">No applications{status ? ` with status ${status}` : ''}.</td></tr>}
     </tbody></table>}</Gate>

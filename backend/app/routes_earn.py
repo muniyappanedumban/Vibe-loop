@@ -21,7 +21,9 @@ router.include_router(_CD.router)
 FIN = perm("finance")
 DAY = 86_400_000
 PERIOD = 30 * DAY
-EARN_DEFAULTS = {"gifts": True, "memberships": True, "requireApproval": True, "maxGiftSpendPerDay": 500000, "maxTiersPerCreator": 3}
+EARN_DEFAULTS = {"gifts": True, "memberships": False, "requireApproval": True, "maxGiftSpendPerDay": 500000, "maxTiersPerCreator": 3,
+                 "tierMin": 1000, "tierMax": 10_000_000}      # what a creator may charge a month, in paise (R132): a change waits for a second finance person
+TIER_LIMITS = ("tierMin", "tierMax")
 
 
 def earn_settings(db: Session) -> dict:
@@ -35,6 +37,11 @@ def can_earn(db: Session, creator: M.User, feature: str) -> bool:
     if not earn_settings(db)["requireApproval"]: return True
     m = db.get(E.CreatorMonetization, creator.id)
     return bool(m and m.status == "approved" and (m.features or {}).get(feature))
+
+PAUSED = "pausedNew"      # in CreatorMonetization.features: staff stopped new members (R132 screen 58); applying again or a decision keeps it
+def paused_new(m) -> bool: return bool(m and (m.features or {}).get(PAUSED))
+def _kept(m) -> dict: return {PAUSED: True} if paused_new(m) else {}
+def LIVE(): return (E.Membership.status.in_(("active", "cancelled")), E.Membership.renews_at > M.now_ms())
 
 def _earn_on(db: Session, u: M.User):
     # Resolved for the person acting (the fan for a gift or a join): right for the global switch. If earn is ever set per
@@ -62,7 +69,7 @@ def apply(b: ApplyIn, u: M.User = Depends(current_user), db: Session = Depends(g
     m = db.get(E.CreatorMonetization, u.id)
     if m and m.status == "suspended": raise HTTPException(403, "Monetization is suspended for your account")
     if not m: m = E.CreatorMonetization(creator_id=u.id); db.add(m)
-    m.status, m.features, m.note, m.at = "pending", {f: True for f in b.features}, b.note.strip(), M.now_ms()
+    m.status, m.features, m.note, m.at = "pending", {**_kept(m), **{f: True for f in b.features}}, b.note.strip(), M.now_ms()
     audit(db, u.handle, "earn.apply", ",".join(b.features)); db.commit()
     return {"status": m.status, "features": m.features}
 
@@ -72,7 +79,7 @@ def earn_status(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     from .adult import is_known_adult
     checks = {"adult": is_known_adult(u), "notSuspended": not u.suspended,
               "twoFactor": bool(u.totp_secret)}
-    return {"status": m.status if m else "none", "features": (m.features if m else {}), "note": m.note if m else "", "requireApproval": s["requireApproval"],
+    return {"status": m.status if m else "none", "features": {k: v for k, v in ((m.features if m else None) or {}).items() if k != PAUSED}, "pausedNew": paused_new(m), "note": m.note if m else "", "requireApproval": s["requireApproval"],
             "checks": checks, "explain": "Monetization needs staff approval — it is never switched on automatically from follower counts."}
 
 @router.get("/admin/earn/creators")
@@ -80,14 +87,41 @@ def admin_creators(status: str | None = None, a: M.User = Depends(FIN), db: Sess
     q = select(E.CreatorMonetization).order_by(E.CreatorMonetization.at.desc()).limit(500)
     if status: q = q.where(E.CreatorMonetization.status == status)
     rows = db.scalars(q).all(); users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([r.creator_id for r in rows] or [""])))}
-    out = []
+    out = []; ids = [r.creator_id for r in rows] or [""]
+    from .cache import cache; import hashlib
+    fans = cache.get_or_set("earn:fans:" + hashlib.sha256(",".join(sorted(ids)).encode()).hexdigest()[:32], 600, lambda: dict(      # every follower of up to 500 creators: not again at each refresh
+        db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_(ids)).group_by(M.Edge.target)).tuples().all()))
+    members = dict(db.execute(select(E.Membership.creator_id, func.count()).where(E.Membership.creator_id.in_(ids), *LIVE()).group_by(E.Membership.creator_id)).all())
     for r in rows:
-        u = users.get(r.creator_id)
-        followers = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == r.creator_id)) or 0
-        out.append({"creatorId": r.creator_id, "handle": u.handle if u else "", "status": r.status, "features": r.features, "note": r.note,
+        u = users.get(r.creator_id); followers = fans.get(r.creator_id, 0)
+        out.append({"creatorId": r.creator_id, "handle": u.handle if u else "", "status": r.status, "features": {k: v for k, v in (r.features or {}).items() if k != PAUSED}, "pausedNew": paused_new(r), "members": members.get(r.creator_id, 0), "note": r.note,
                     "reviewedBy": r.reviewed_by, "at": r.at, "followers": followers, "adult": bool(u and not (u.profile or {}).get("teen") and (u.profile or {}).get("birthDate")),
                     "twoFactor": bool(u and u.totp_secret), "accountAgeDays": int((M.now_ms() - (u.created_at or M.now_ms())) / DAY) if u and getattr(u, "created_at", None) else None})
     return out
+
+@router.get("/admin/earn/members")
+def members_total(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """R132 screen 58: how many creators have members, how many memberships run, for how many creators new ones are paused."""
+    def count():
+        n, c = db.execute(select(func.count(), func.count(func.distinct(E.Membership.creator_id))).where(*LIVE())).one()
+        return {"members": n, "creators": c, "paused": db.scalar(select(func.count()).select_from(E.CreatorMonetization).where(E.CreatorMonetization.features[PAUSED].as_boolean() == True)) or 0}  # noqa: E712
+    from .cache import cache
+    return cache.get_or_set("earn:totals", 60, count)      # a pause shows at once (pause_members)
+
+class PauseIn(BaseModel): paused: bool; reason: str = Field(min_length=3, max_length=300)
+
+@router.post("/admin/earn/creators/{cid}/members")
+def pause_members(cid: str, b: PauseIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """No new members for this creator. Who is a member keeps it and can renew."""
+    if cid == a.id: raise HTTPException(403, "Somebody else has to decide about your own memberships")
+    if not db.get(M.User, cid): raise HTTPException(404, "Creator not found")
+    m = db.get(E.CreatorMonetization, cid, with_for_update=True, populate_existing=True)
+    if not m: m = E.CreatorMonetization(creator_id=cid, status="none", features={}); db.add(m)
+    if paused_new(m) != b.paused:
+        m.features = {**{k: v for k, v in (m.features or {}).items() if k != PAUSED}, **({PAUSED: True} if b.paused else {})}
+        db.add(M.Notice(user_id=cid, kind="earning", title="New memberships are paused" if b.paused else "You can have new members again", body=b.reason, route="Earnings"))
+        audit(db, a.handle, "earn.members_pause" if b.paused else "earn.members_open", f"{cid} {b.reason}")
+    db.commit(); from .cache import cache; cache.delete("earn:totals"); return {"creatorId": cid, "pausedNew": b.paused}
 
 class DecideIn(BaseModel):
     status: Literal["approved", "rejected", "suspended"]
@@ -100,7 +134,7 @@ def decide(cid: str, b: DecideIn, a: M.User = Depends(FIN), db: Session = Depend
     if not m: raise HTTPException(404, "No application")
     if b.status == "approved" and (u := db.get(M.User, cid)) and (u.profile or {}).get("teen"): raise HTTPException(400, "Teens can't be monetized")
     m.status, m.note, m.reviewed_by = b.status, b.note, a.handle
-    if b.features is not None: m.features = {k: bool(v) for k, v in b.features.items() if k in ("tips", "gifts", "memberships")}
+    if b.features is not None: m.features = {**_kept(m), **{k: bool(v) for k, v in b.features.items() if k in ("tips", "gifts", "memberships")}}
     db.add(M.Notice(user_id=cid, kind="earning", title=f"Monetization {b.status}", body=b.note, route="Earnings"))
     audit(db, a.handle, f"earn.{b.status}", f"{cid} {m.features} {b.note}"); db.commit()
     return {"creatorId": cid, "status": m.status, "features": m.features}
@@ -161,14 +195,32 @@ def my_tiers(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     cnt = dict(db.execute(select(E.Membership.tier_id, func.count()).where(E.Membership.creator_id == u.id, E.Membership.status == "active").group_by(E.Membership.tier_id)).all())
     return [tier_json(t, cnt.get(t.id, 0)) for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == u.id).order_by(E.MembershipTier.price))]
 
+def limits_for(db: Session, u: M.User, s: dict) -> dict:
+    """What this creator may charge a month. R132 screen 58: the admin can set a narrower range for a profession (price book, member.<profession>); never wider than everybody's."""
+    from .price_book import range_of
+    from .trust import my_profession
+    lo, hi = s["tierMin"], s["tierMax"]; p = my_profession(db, u.id); r = range_of(db, f"member.{p}") if p else None
+    if r and max(lo, r["min"]) <= min(hi, r["max"]): lo, hi = max(lo, r["min"]), min(hi, r["max"])
+    return {"tierMin": lo, "tierMax": hi}
+
+def tier_price(db: Session, u: M.User, s: dict, price: int) -> None:
+    x = limits_for(db, u, s)
+    if not x["tierMin"] <= price <= x["tierMax"]: raise HTTPException(400, f"A membership costs ₹{x['tierMin'] / 100:g} to ₹{x['tierMax'] / 100:g} a month")
+
+@router.get("/earn/tier-limits")
+def tier_limits(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    return limits_for(db, u, earn_settings(db))
+
 @router.post("/me/earn/tiers")
 def create_tier(b: TierIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _earn_on(db, u)  # admin switch features.earn (owner 30 Nov): no new earning while off; own history, cancel and payouts stay open
     s = earn_settings(db)
     if not s["memberships"]: raise HTTPException(403, "Memberships are turned off")
     if not can_earn(db, u, "memberships"): raise HTTPException(403, "Apply for memberships in VibeLoop Earn first")
+    from .trust import start_activity; start_activity(db, u, "paid_communities")
     if (db.scalar(select(func.count()).select_from(E.MembershipTier).where(E.MembershipTier.creator_id == u.id, E.MembershipTier.active == True)) or 0) >= s["maxTiersPerCreator"]:  # noqa: E712
         raise HTTPException(409, f"At most {s['maxTiersPerCreator']} active tiers")
+    tier_price(db, u, s, b.price)
     t = E.MembershipTier(creator_id=u.id, name=b.name.strip(), price=b.price, perks=[p.strip()[:80] for p in b.perks if p.strip()], active=b.active)
     db.add(t); audit(db, u.handle, "tier.create", f"{t.name} {t.price}"); db.commit(); return tier_json(t)
 
@@ -181,6 +233,7 @@ def edit_tier(tid: str, b: TierIn, u: M.User = Depends(current_user), db: Sessio
     if not can_earn(db, u, "memberships"): raise HTTPException(403, "Apply for memberships in VibeLoop Earn first")
     if b.active and not t.active and (db.scalar(select(func.count()).select_from(E.MembershipTier).where(E.MembershipTier.creator_id == u.id, E.MembershipTier.active == True)) or 0) >= s["maxTiersPerCreator"]:  # noqa: E712
         raise HTTPException(409, f"At most {s['maxTiersPerCreator']} active tiers")   # re-activating can't get round the cap
+    if b.price != t.price or (b.active and not t.active): tier_price(db, u, s, b.price)      # an older price outside the limits stays until it is changed or put on sale again
     before = f"{t.name} {t.price} {'on' if t.active else 'off'}"
     t.name, t.perks, t.active = b.name.strip(), [p.strip()[:80] for p in b.perks if p.strip()], b.active
     t.price = b.price  # existing members keep paying what they joined at until they renew
@@ -192,8 +245,10 @@ def creator_tiers(cid: str, u: M.User = Depends(current_user), db: Session = Dep
     if gone_for(u, c) or not earn_settings(db)["memberships"] or not can_earn(db, c, "memberships"): return []
     mine = {m.tier_id for m in db.scalars(select(E.Membership).where(E.Membership.member_id == u.id, E.Membership.creator_id == cid, E.Membership.status.in_(("active", "cancelled")),
                                                                      E.Membership.renews_at > M.now_ms()))}
-    member_posts = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == cid, M.Post.audience == "members", M.Post.hidden == False, M.Post.publish_at.is_(None))) or 0  # noqa: E712
-    return [{**tier_json(t), "joined": t.id in mine, "memberPosts": member_posts} for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == cid, E.MembershipTier.active == True).order_by(E.MembershipTier.price))]  # noqa: E712
+    if not mine and paused_new(db.get(E.CreatorMonetization, cid)): return []
+    from .members_posts import admin_on, member_posts
+    n = member_posts(db, cid) if admin_on(db, u) else 0          # R105: how many members-only Drops a membership opens ("Join to see")
+    return [{**tier_json(t), "joined": t.id in mine, "memberPosts": n} for t in db.scalars(select(E.MembershipTier).where(E.MembershipTier.creator_id == cid, E.MembershipTier.active == True).order_by(E.MembershipTier.price))]  # noqa: E712
 
 class JoinIn(BaseModel): tierId: str = Field(max_length=40); provider: Literal["razorpay", "cashfree"] | None = None
 
@@ -210,6 +265,7 @@ def join(b: JoinIn, u: M.User = Depends(current_user), db: Session = Depends(get
     c = db.get(M.User, t.creator_id)
     if gone_for(u, c) or not can_earn(db, c, "memberships"): raise HTTPException(403, "This creator isn't taking members right now")
     not_blocked(db, u.id, c.id)
+    if paused_new(db.get(E.CreatorMonetization, c.id)) and not is_member(db, u.id, c.id): raise HTTPException(403, "This creator isn't taking members right now")
     return create_order(db, u, kind="membership", ref_id=t.id, creator_id=t.creator_id, amount=t.price, currency="INR", provider=b.provider, description=f"{t.name} membership · {c.handle}")
 
 def advance_memberships(db: Session, where):
@@ -239,14 +295,29 @@ def my_members(u: M.User = Depends(current_user), db: Session = Depends(get_db))
                       .order_by(E.Membership.at.desc()).limit(500)).all()
     return [{"memberId": m.member_id, "handle": h, "tierId": m.tier_id, "status": m.status, "renewsAt": m.renews_at, "since": m.at} for m, h in rows]
 
-def can_post_for_members(db: Session, u: M.User) -> bool:
-    """#175 subscriber-only posts: only a creator approved for memberships, with at least one active tier, may post them."""
-    return bool(earn_settings(db)["memberships"] and can_earn(db, u, "memberships") and db.scalar(
-        select(E.MembershipTier.id).where(E.MembershipTier.creator_id == u.id, E.MembershipTier.active == True).limit(1)))  # noqa: E712
-
 def is_member(db: Session, member_id: str, creator_id: str) -> bool:
     return db.scalar(select(E.Membership.id).where(E.Membership.member_id == member_id, E.Membership.creator_id == creator_id,
                                                    E.Membership.status.in_(("active", "cancelled")), E.Membership.renews_at > M.now_ms())) is not None
+
+
+def _one_at_a_time(db: Session, o: M.Order) -> None:
+    """Two payments, or a payment and a refund, for the same membership take turns (the order is locked before this, everywhere)."""
+    from sqlalchemy import text
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"membership:{o.user_id}:{o.ref_id}"})
+
+def on_membership_back(db: Session, o: M.Order) -> None:
+    """Money of this order went back (refund or lost dispute). A payment counts until all of it has gone back, whichever way; the membership lasts 30 days for each that still counts."""
+    if o.kind != "membership": return
+    from .ledger import LedgerEntry as L
+    _one_at_a_time(db, o); db.flush(); now = M.now_ms(); end = 0
+    orders = db.execute(select(M.Order.id, M.Order.amount, M.Order.status, M.Order.paid_at).where(M.Order.user_id == o.user_id, M.Order.kind == "membership", M.Order.ref_id == o.ref_id,
+                                                                                      M.Order.status.in_(("paid", "refunded", "chargeback")), M.Order.paid_at != None).order_by(M.Order.paid_at)).all()  # noqa: E711
+    back = dict(db.execute(select(L.order_id, -func.sum(L.gross)).where(L.order_id.in_([x.id for x in orders]), L.account == "platform", L.kind == "refund").group_by(L.order_id)).all())
+    for x in orders:
+        if x.status != "refunded" and (back.get(x.id) or 0) < x.amount: end = max(end, x.paid_at) + PERIOD
+    for m in db.scalars(select(E.Membership).where(E.Membership.member_id == o.user_id, E.Membership.tier_id == o.ref_id, E.Membership.status.in_(("active", "cancelled"))).execution_options(populate_existing=True)):
+        m.renews_at = min(m.renews_at, max(end, now))
+        if m.renews_at <= now: m.status = "expired"
 
 
 # ---------- webhook hook ----------
@@ -262,15 +333,17 @@ def on_earn_paid(db: Session, o: M.Order):
         db.add(M.Notice(user_id=o.creator_id, kind="gift", title=f"{sender.handle if sender else 'Someone'} sent you {item.name if item else 'a gift'}",
                         body=g.message, route="Earnings", params={"giftId": o.ref_id, "animation": item.animation if item else "pop"}))
     elif o.kind == "membership":
+        _one_at_a_time(db, o)
         if db.scalar(select(E.Membership.id).where(E.Membership.order_id == o.id)): return
-        cur = db.scalar(select(E.Membership).where(E.Membership.member_id == o.user_id, E.Membership.tier_id == o.ref_id).order_by(E.Membership.at.desc()))
+        cur = db.scalar(select(E.Membership).where(E.Membership.member_id == o.user_id, E.Membership.tier_id == o.ref_id).order_by(E.Membership.at.desc()).limit(1).execution_options(populate_existing=True))
         now = o.paid_at or M.now_ms()
-        if cur and cur.status in ("active", "cancelled") and cur.renews_at > now:
+        more = bool(cur and cur.status in ("active", "cancelled") and cur.renews_at > now)
+        if more:
             cur.renews_at += PERIOD; cur.status = "active"; cur.order_id = o.id
         else:
             db.add(E.Membership(tier_id=o.ref_id, creator_id=o.creator_id, member_id=o.user_id, renews_at=now + PERIOD, order_id=o.id))
         member = db.get(M.User, o.user_id)
-        db.add(M.Notice(user_id=o.creator_id, kind="earning", title=f"{member.handle if member else 'Someone'} joined your membership", route="Earnings"))
+        db.add(M.Notice(user_id=o.creator_id, kind="earning", title=f"{member.handle if member else 'Someone'} {'renewed' if more else 'joined'} your membership", route="Earnings"))
 
 
 # ---------- history ----------
@@ -293,9 +366,28 @@ def my_tips(direction: Literal["sent", "received"] = "received", u: M.User = Dep
 @router.get("/admin/earn/settings")
 def get_settings(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return earn_settings(db)
 
+def check_limits(s: dict) -> dict:
+    lo, hi = s["tierMin"], s["tierMax"]
+    if any(type(x) is not int for x in (lo, hi)) or not 1000 <= lo <= hi <= 10_000_000: raise HTTPException(400, "Price limits are in paise: ₹10 to ₹1,00,000, the lowest first")
+    return {"tierMin": lo, "tierMax": hi}
+
+def set_limits(db: Session, p: dict, by: M.User) -> dict:
+    """Onto the settings as they are now: whatever else changed while this waited stays."""
+    from .kvutil import kv_lock
+    r = kv_lock(db, "earn", "settings"); r.value = {**(r.value or {}), **check_limits(p)}
+    audit(db, by.handle, "earn.tier_limits", f"{p['tierMin']}-{p['tierMax']}"); db.commit(); return earn_settings(db)
+
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("earn.tierLimits")(set_limits)
+
 @router.put("/admin/earn/settings")
 def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     s = earn_settings(db)
+    if set(b) & set(TIER_LIMITS):
+        if set(b) - set(TIER_LIMITS): raise HTTPException(400, "Change the price limits on their own: they wait for a second person")
+        new = check_limits({**s, **b}); from . import makerchecker as MC
+        if (r := MC.gate(db, a, "fee", "earn.tierLimits", new, summary=f"Membership price limits: ₹{new['tierMin'] / 100:g} to ₹{new['tierMax'] / 100:g}", always=True)): return r
+        return set_limits(db, new, a)
     for k, v in b.items():
         if k in ("gifts", "memberships", "requireApproval"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
@@ -305,7 +397,13 @@ def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db
             if not isinstance(v, int) or not 1 <= v <= 10: raise HTTPException(400, "maxTiersPerCreator must be 1–10")
         else: raise HTTPException(400, f"Unknown setting: {k}")
         s[k] = v
+    now = earn_settings(db)
+    if now["requireApproval"] and not s["requireApproval"]:
+        from . import makerchecker as MC
+        if (r := MC.gate(db, a, "policy", "earn.settings", b, 0, "Creators may earn without approval")): return r
     db.merge(M.KV(ns="earn", key="settings", value=s)); audit(db, a.handle, "earn.settings", str(s)); db.commit(); return s
+
+_MC.register("earn.settings")(lambda db, p, ap: put_settings(p, ap, db))
 
 class GiftItemIn(BaseModel):
     name: str = Field(min_length=1, max_length=40); icon: str = Field(min_length=1, max_length=16); price: int = Field(ge=100, le=10_000_000)

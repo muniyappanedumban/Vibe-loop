@@ -5,9 +5,10 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, T } from '../theme/tokens';
-import { Screen, Header, Card, Row, Btn, Field, Chip, Toggle, useToast, LoadError } from '../components/UI';
+import { Screen, Header, Card, Row, Btn, Field, Chip, ToggleRow, useToast, LoadError } from '../components/UI';
 import { call, useSession } from '../lib/api';
 import { itemId, useCatalogOn } from '../lib/catalog10k';
+import { toIsoDate } from '../lib/whenField';
 
 function useLoad<X>(path: string): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
@@ -39,8 +40,8 @@ export function FocusModes() {
               <Card key={k} style={{ marginTop: 12 }}>
                 <Text style={T.h3}>{k === 'custom' && m.name ? m.name : label}</Text>
                 <Text style={T.small}>{d.stats[k] ? `${d.stats[k]} notifications held back` : 'Allowed people and chats still get through'}</Text>
-                <Toggle label="Mute Hush" value={m.mute.hush} onChange={v => run(() => call('PUT', `/me/focus/${k}`, { mute: { hush: v } }))} />
-                <Toggle label="Mute Glow" value={m.mute.glow} onChange={v => run(() => call('PUT', `/me/focus/${k}`, { mute: { glow: v } }))} />
+                <ToggleRow label="Mute Hush" value={m.mute.hush} onChange={v => run(() => call('PUT', `/me/focus/${k}`, { mute: { hush: v } }))} />
+                <ToggleRow label="Mute Glow" value={m.mute.glow} onChange={v => run(() => call('PUT', `/me/focus/${k}`, { mute: { glow: v } }))} />
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                   <Chip label="1 hour" onPress={() => run(() => call('POST', '/me/focus/activate', { mode: k, minutes: 60 }), `${label} on for 1 hour`)} />
                   <Chip label="Until I turn it off" onPress={() => run(() => call('POST', '/me/focus/activate', { mode: k }), `${label} on`)} />
@@ -100,7 +101,7 @@ export function Notes() {
         <Header title="Notes" sub="Quick notes, saved links and private notes" />
         <Card>
           <Field label="New note or link" value={body} onChangeText={setBody} placeholder="Idea, list or https://…" multiline />
-          {privOn ? <Toggle label="Private (encrypted on our server)" value={priv} onChange={setPriv} /> : null}
+          {privOn ? <ToggleRow label="Private (encrypted on our server)" value={priv} onChange={setPriv} /> : null}
           <Btn title="Save" disabled={!body.trim()} onPress={add} />
         </Card>
         {searchOn ? <Field label="Search" value={q} onChangeText={setQ} placeholder="Search notes" /> : null}
@@ -121,8 +122,8 @@ export function Calendar() {
   const [title, setTitle] = useState(''); const [date, setDate] = useState(''); const [time, setTime] = useState('10:00'); const [kind, setKind] = useState<'event' | 'birthday' | 'anniversary'>('event');
   const bdayOn = useCatalogOn(itemId(35, 3, 1), 'hush'), annOn = useCatalogOn(itemId(35, 4, 1), 'hush'), alertOn = useCatalogOn(itemId(35, 9, 1), 'hush');
   const add = async () => {
-    const at = new Date(`${date}T${time || '00:00'}:00`).getTime();
-    if (!isFinite(at)) { show('Date must look like 2026-12-25', 'err'); return; }
+    const at = new Date(`${toIsoDate(date) ?? ''}T${time || '00:00'}:00`).getTime();
+    if (!isFinite(at)) { show('Write the date as DD-MM-YYYY, for example 25-12-2026', 'err'); return; }
     try { await call('POST', '/me/planner/events', { title, at, kind, ...(alertOn && kind === 'event' ? { alertMin: 30 } : {}) }); setTitle(''); setDate(''); reload(); show('Added'); } catch (e: any) { show(e.message, 'err'); }
   };
   const rsvp = async (e: Ev, answer: string) => { try { await call('POST', `/me/planner/events/${e.owner}/${e.id}/rsvp`, { answer }); reload(); } catch (x: any) { show(x.message, 'err'); } };
@@ -138,7 +139,7 @@ export function Calendar() {
             {annOn ? <Chip label="Anniversary" active={kind === 'anniversary'} onPress={() => setKind('anniversary')} /> : null}
           </View>
           <Field label="Title" value={title} onChangeText={setTitle} placeholder="Chai with Asha" />
-          <Field label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} placeholder="2026-12-25" />
+          <Field label="Date (DD-MM-YYYY)" value={date} onChangeText={setDate} placeholder="25-12-2026" />
           {kind === 'event' ? <Field label="Time (HH:MM)" value={time} onChangeText={setTime} placeholder="10:00" /> : null}
           <Btn title="Add" disabled={!title.trim() || !date} onPress={add} />
           {alertOn && kind === 'event' ? <Text style={[T.small, { marginTop: 6 }]}>You'll get a reminder 30 minutes before.</Text> : null}

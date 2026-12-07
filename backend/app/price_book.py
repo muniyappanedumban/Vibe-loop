@@ -11,6 +11,7 @@ Admin (pricing perm — drafts need pricing.write, publish/rollback pricing.appr
   PUT  /admin/prices/{code}                   save a DRAFT {price?, active?, name?} — nothing changes for users yet
   DELETE /admin/prices/{code}/draft           drop the draft
   POST /admin/prices/publish {note}           ask to publish all drafts; always a second person, then a new book version
+  GET  /admin/prices/{code}/history           each change of one line: before, after, why, who asked, who approved
   GET  /admin/prices/versions                 history; POST /admin/prices/rollback {version} asks to restore it (second person; as a new one)
 Users:
   GET  /pricing?section=                      live, active items (what the app shows)
@@ -37,6 +38,12 @@ FIN = perm("pricing")  # §9 finance roles: finance_viewer/pricing_editor/financ
 QUOTE_TTL = 30 * 60_000
 MAX_QTY = 100
 MIN_DIRECT = 1000  # paise: the smallest amount paid directly (₹10 = the smallest credit pack)
+
+# R123 Trust & Seals (trust.py reads these codes): no amounts yet, all OFF. The codes have levels, so they are named here instead of by code_of.
+TRUST_NAMES: dict[str, str] = {
+    **{f"Realmark {p.title()}, {m} month{'s' if m > 1 else ''}, {w}": f"trust.realmark.{p}.{m}m.{w.lower()}" for p in ("spark", "flame", "blaze", "nova") for m in (1, 3, 6, 12) for w in ("Glow", "Hush", "Both")},
+    **{f"Seal check, {k}": f"trust.seal_check.{c}" for c, k in (("maker", "Maker"), ("inner_circle", "Inner Circle"), ("seva", "Seva"), ("pro", "Pro"))},
+    **{f"Trustcheck, {k}": f"trust.trustcheck.{k}" for k in ("local", "regional", "national", "seva")}}
 
 # (section, audience, name, rupees, refundable). audience: individual | company | any. Codes are derived from section + name.
 _I, _C, _A = "individual", "company", "any"
@@ -83,6 +90,7 @@ SEED: list[tuple[str, str, str, int, bool]] = [
     *[("ads", _A, f"Hush {n} placement rate", 0, False) for n in ("inbox", "moods", "channels", "directory")],
     *[("credit_packs", _A, f"{n} package", r, False) for n, r in [("Mini", 10), ("Basic", 25), ("Standard", 50), ("Professional", 100), ("Business", 250),
         ("Corporate", 500), ("Enterprise", 1000)]],
+    *[("trust", _A, n, 0, not c.startswith("trust.realmark")) for n, c in TRUST_NAMES.items()],
 ]
 SECTIONS = tuple(dict.fromkeys(s for s, *_ in SEED))
 
@@ -91,7 +99,7 @@ SECTIONS = tuple(dict.fromkeys(s for s, *_ in SEED))
 # packages, lead bundles) are REFERENCE ONLY: seeded disabled and can never be activated. Proposed amounts (ad rate
 # card, plans) are disabled sandbox SKUs until the owner approves them.
 HISTORICAL = {"installs", "company_installs", "lead_packs"}
-PROPOSED = {"ads", "downloads", "badges"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
+PROPOSED = {"ads", "downloads", "badges", "trust"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
 ADS_CPL = "leads.valid_lead_response"
 RANGE = {"service": (100, 900), "pack": (1000, 100_000), "review": (4900, 4900)}
 
@@ -113,6 +121,7 @@ META: dict[str, dict] = {
                      "refundPolicy": "refund_if_review_not_performed"},
     "company_jobs": {**_SVC, "module": "work", "unit": "posting", "payer": "employer", "entitlement": "one_posting"},
     "company_meetings": {**_SVC, "module": "work", "unit": "meeting", "payer": "employer", "entitlement": "one_meeting"},
+    "trust": {**_SVC, "module": "trust", "unit": "seal_or_check", "feeType": "trust", "entitlement": "one_seal_or_check", "refundPolicy": "check_refunded_if_not_approved"},
     "credit_packs": {**_SVC, "module": "wallet", "unit": "pack", "feeType": "pack", "entitlement": "service_credits",
                      "refundPolicy": "unused_credits_refundable_no_cash_out"},
     "downloads": {**_SVC, "module": "glow", "unit": "media_item", "payer": "viewer", "beneficiary": "creator_and_platform",
@@ -174,7 +183,7 @@ def _seed_live(section: str, code: str, price: int) -> bool:
     try: check_live(section, code, price, True); return True
     except HTTPException: return False
 
-def code_of(section: str, name: str) -> str: return f"{section}.{re.sub(r'[^a-z0-9]+', '_', name.lower().replace(',', '')).strip('_')}"[:60]
+def code_of(section: str, name: str) -> str: return TRUST_NAMES[name] if section == "trust" and name in TRUST_NAMES else f"{section}.{re.sub(r'[^a-z0-9]+', '_', name.lower().replace(',', '')).strip('_')}"[:60]
 
 
 class PriceItem(Base):
@@ -574,7 +583,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
         if ln.ref:
             from . import media_rights as MR
             if not MR.ref_ok(db, u, ln.ref): raise HTTPException(400, "That media can't be unlocked")
-        x = lines.setdefault(f"{i.code}|{ln.ref or ''}", {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 0, "refundable": i.refundable, **({"ref": ln.ref} if ln.ref else {})})
+        x = lines.setdefault(f"{i.code}|{ln.ref or ''}", {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 0, "refundable": i.refundable, **({"ref": ln.ref, "media": MR.ident(db, ln.ref)} if ln.ref else {})})
         x["qty"] = 1 if ln.ref else min(MAX_QTY, x["qty"] + ln.qty)  # one unlock per media item
     from .slabs import compute, SlabError
     where = _where(db, u)
@@ -597,6 +606,11 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     q = ServiceQuote(user_id=u.id, book_version=v, lines=list(lines.values()), subtotal=sub, discount=0, total=sub, expires_at=M.now_ms() + QUOTE_TTL)
     db.add(q); db.commit(); return qj(db, q)
 
+def has_order(db: Session, q: ServiceQuote) -> bool:
+    """An order the gateway refused never had a payment page: the quote is free again."""
+    o = db.get(M.Order, q.order_id) if q.order_id else None
+    return bool(q.order_id) and not (o and o.status == "failed" and not o.provider_ref)
+
 class ConfirmIn(BaseModel): provider: str = Field(default="razorpay", pattern="^(razorpay|cashfree)$")
 
 @router.post("/pricing/quotes/{qid}/confirm")
@@ -604,17 +618,19 @@ def confirm(qid: str, b: ConfirmIn, u: M.User = Depends(current_user), db: Sessi
     adults_only(u)
     q = db.get(ServiceQuote, qid, with_for_update=True)
     if not q or q.user_id != u.id: raise HTTPException(404, "Quote not found")
-    if q.order_id: raise HTTPException(409, "This quote already has an order")
+    if has_order(db, q): raise HTTPException(409, "This quote already has an order")
     if q.expires_at < M.now_ms(): raise HTTPException(409, "This quote has expired — get a new one")
     if q.book_version != ensure(db): raise HTTPException(409, "Prices changed since this quote — get a new one")
+    from . import media_rights as MR
+    for x in q.lines:
+        if x.get("ref") and (not MR.ref_ok(db, u, x["ref"]) or MR.ident(db, x["ref"]) != x.get("media")): raise HTTPException(409, "That media is no longer available — get a new quote")
     if q.total < MIN_DIRECT: raise HTTPException(409, "Amounts under ₹10 are paid with service credits — buy a credit pack (from ₹10)")
     from .routes_money import create_order
     names = ", ".join(f"{x['name']}×{x['qty']}" for x in q.lines)[:180]
-    # create_order commits the order; the lines and the quote link follow in the same request
-    res = create_order(db, u, kind="service", ref_id=q.id, creator_id=None, amount=q.total, currency="INR", provider=b.provider, description=f"VibeLoop services: {names}", note=names)
-    oid = res["orderId"]; q.order_id = oid
-    db.add_all(OrderLine(order_id=oid, code=x["code"], name=x["name"], unit_price=x["unitPrice"], qty=x["qty"], amount=x["amount"], refundable=x["refundable"]) for x in q.lines)
-    db.commit(); return {**res, "quote": qj(db, q)}
+    def link(o):   # in the order's own transaction: a lost answer, a fast payment message or a second way to pay finds the lines and the quote taken
+        q.order_id = o.id; db.add_all(OrderLine(order_id=o.id, code=x["code"], name=x["name"], unit_price=x["unitPrice"], qty=x["qty"], amount=x["amount"], refundable=x["refundable"]) for x in q.lines)
+    res = create_order(db, u, kind="service", ref_id=q.id, creator_id=None, amount=q.total, currency="INR", provider=b.provider, description=f"VibeLoop services: {names}", note=names, on_created=link)
+    return {**res, "quote": qj(db, q)}
 
 def adults_only(u: M.User):
     """Owner rule (India-only spec §08/§10): paid services are 18+. Same signal Reach uses for business accounts."""
@@ -629,28 +645,135 @@ def refund_unreviewed(db: Session, order_id: str, reason: str) -> dict | None:
     finance returns the money in the provider dashboard and marks it processed → ledger reversal). Idempotent per order.
     Does not commit; the caller commits with its own state change."""
     from . import models_recon as RR
-    o = db.get(M.Order, order_id)
+    from .pay_orders import locked
+    o = locked(db, order_id)   # two at once: the second finds the first one's refund
     if not o or o.status != "paid": return None
     if db.scalar(select(RR.Refund).where(RR.Refund.order_id == o.id, RR.Refund.reason.like(UNREVIEWED + "%"))): return None
-    lines = list(db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.refundable.is_(True), OrderLine.status == "paid")))
-    amount = sum(x.amount for x in lines)
+    lines = list(db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.refundable.is_(True), OrderLine.status == "paid", OrderLine.code.not_like("credit_packs.%"))))
+    from .routes_recon import LIVE, refunded_sum
+    amount = min(sum(x.amount for x in lines), o.amount - refunded_sum(db, o.id, LIVE))   # what other refunds of the order left
     if amount <= 0: return None
-    r = RR.Refund(order_id=o.id, amount=min(amount, o.amount), reason=f"{UNREVIEWED}: {reason.strip()}"[:200], requested_by="system:price_book")
-    db.add(r); db.flush()
+    r = RR.Refund(order_id=o.id, amount=amount, reason=f"{UNREVIEWED}: {reason.strip()}"[:200], requested_by="system:price_book")
+    db.add(r); db.flush(); _SC.paid_back(db, o, r)
     audit(db, "system:price_book", "refund.request", f"{r.id} order {o.id} amount {r.amount} unreviewed")
     return {"refundId": r.id, "amount": r.amount}
+
+def line_id(x: dict) -> str: return f"{x['code']} {x['ref']}"
+
+def media_lines(db: Session, o: M.Order) -> list[dict]:
+    from . import media_rights as MR
+    q = db.scalar(select(ServiceQuote).where(ServiceQuote.order_id == o.id)) if o.kind == "service" else None
+    kinds = {v: k for k, v in MR.SKU.items()}
+    return [{**x, "kind": kinds[x["code"]]} for x in (q.lines if q else []) if x.get("ref") and x["code"] in kinds]
 
 def on_paid(db: Session, o: M.Order):
     """Called from routes_money.mark_paid (verified provider webhook only)."""
     from . import service_credits as SC
-    for ln in db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.status == "pending")):
+    for ln in db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.status == "pending")).all():
         ln.status = "paid"
-        if ln.code.startswith("credit_packs."): SC.topup(db, o.user_id, ln.amount, o.id, ln.id)  # #173: pack → credits
-    q = db.scalar(select(ServiceQuote).where(ServiceQuote.order_id == o.id))
+        if ln.code.startswith("credit_packs."): SC.topup(db, o.user_id, ln.amount, o.id, ln.id)      # #173: a paid pack becomes credits, once per line
+    lines = media_lines(db, o)
+    if not lines: return
     from . import media_rights as MR
-    kinds = {v: k for k, v in MR.SKU.items()}
-    for x in (q.lines if q else []):
-        if x.get("ref") and x["code"] in kinds: MR.grant(db, o.user_id, x["ref"], kinds[x["code"]], o.id)
+    db.execute(select(M.Order.id).where(M.Order.id == o.id).with_for_update())   # two webhooks at once: one at a time
+    u = db.get(M.User, o.user_id)
+    for x in lines:
+        mid = x.get("media")
+        if _undelivered(db, o, x) or (mid and MR.granted(db, o.user_id, mid, x["kind"], o.id)): continue   # already settled either way
+        if u and MR.deliverable(db, u, x["ref"], x["kind"], mid): MR.grant(db, o.user_id, mid, x["ref"], x["kind"], o.id)
+        else: _refund_line(db, o, x)
+
+UNDELIVERED = "media not deliverable"
+def _reason(x: dict) -> str: return f"{UNDELIVERED}: {line_id(x)}"[:200]
+
+def _undelivered(db: Session, o: M.Order, x: dict):
+    from . import models_recon as RR
+    return db.scalar(select(RR.Refund.id).where(RR.Refund.order_id == o.id, RR.Refund.reason == _reason(x)))
+
+def _refund_line(db: Session, o: M.Order, x: dict):
+    """The item was deleted, removed or lost between quote and payment: request a refund of this line only."""
+    from . import models_recon as RR
+    from .routes_recon import refunded_sum, LIVE
+    amount = min(x["amount"], o.amount - refunded_sum(db, o.id, LIVE))
+    if amount <= 0: return
+    r = RR.Refund(order_id=o.id, amount=amount, reason=_reason(x), requested_by="system:price_book"); db.add(r); db.flush()
+    if not _SC.paid_back(db, o, r): db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund requested", body=f"{x['name']}: this media is no longer available. A refund of ₹{amount / 100:g} has been requested.", route="Payments"))
+    audit(db, "system:price_book", "refund.request", f"{r.id} order {o.id} amount {amount} {_reason(x)}"[:300])
+
+# A refund or chargeback takes back exactly the unlocks it paid back. Lines are named by staff, never guessed from an amount.
+def refund_line(db: Session, r) -> str | None:
+    k = db.get(M.KV, ("refundline", r.id)); return k.value.get("line") if k else None
+
+def pack_lines(db: Session, o: M.Order) -> list[dict]:
+    """The order's credit packs, with the id staff name them by, as for media lines."""
+    return [{"line": f"{x.code} {x.id}", "name": x.name, "amount": x.amount} for x in db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.code.like("credit_packs.%")).order_by(OrderLine.id))] if o.kind == "service" else []
+
+def only_packs(db: Session, o: M.Order) -> bool:
+    return bool(pack_lines(db, o)) and not db.scalar(select(OrderLine.id).where(OrderLine.order_id == o.id, OrderLine.code.not_like("credit_packs.%")).limit(1))
+
+def named_lines(db: Session, o: M.Order) -> list[dict]:
+    """What a part refund or a part chargeback of this order can name (an order of credit packs only: nothing to choose)."""
+    return [{"line": line_id(x), "name": x["name"], "amount": x["amount"]} for x in media_lines(db, o)] + ([] if only_packs(db, o) else pack_lines(db, o))
+
+def credits_in(db: Session, o: M.Order, amount: int, line: str | None, remaining: int) -> int:
+    """How many of the order's credits a refund of this amount pays back."""
+    from . import service_credits as SC
+    packs = pack_lines(db, o)
+    if not packs: return 0
+    left = SC.pack_left(db, o.user_id, o.id)
+    if line: return min(left, amount) if line in [x["line"] for x in packs] else 0
+    if amount >= remaining: return left                                # all that is left of the order
+    return min(left, -(-amount * sum(x["amount"] for x in packs) // o.amount)) if only_packs(db, o) else 0      # a discount: the same share
+
+def _packs_disputed(db: Session, o: M.Order, d: dict, lines: list[str] | None):
+    """open: the unused credits are held · won: they come back · lost: they go, as far as the bank took their money."""
+    from . import service_credits as SC
+    packs = pack_lines(db, o)
+    if not packs: return
+    took = min(d.get("amount") or o.amount, o.amount)
+    def lost(n: int):
+        held = SC.settle_disputed(db, o.user_id, d["id"], n); gone = min(n, sum(x["amount"] for x in packs)) - held - SC.refunded(db, o.user_id, o.id)
+        if gone > 0:
+            from .pay_orders import alert
+            alert(db, o, f"dispute {d['id']} was lost, but {gone} of the service credits it paid for are already used")
+    if d["status"] == "won": SC.settle_disputed(db, o.user_id, d["id"], 0)
+    elif d["status"] != "lost": SC.hold_disputed(db, o.user_id, o.id, d["id"], took)
+    elif lines is not None: lost(sum(x["amount"] for x in packs if x["line"] in lines))
+    elif only_packs(db, o) or took >= o.amount: lost(took)      # a lost part of a mixed order stays held until staff name its lines
+
+def on_refunded(db: Session, o: M.Order, r, full: bool):
+    """routes_recon.finalize, refund processed: the named line, or every media line once the whole order is refunded."""
+    from . import media_rights as MR
+    named = refund_line(db, r)
+    for x in media_lines(db, o):
+        if x.get("media") and (full or named == line_id(x)): MR.block(db, o.user_id, x["media"], x["kind"], o.id, "refund")
+
+def on_dispute(db: Session, d: dict, lines: list[str] | None = None):
+    """open → that order's unlocks pause · won → only this dispute's pause is lifted · lost → stays (lines = the ones charged
+    back when staff know; the others are released). A lost PARTIAL dispute stays paused until staff name its lines."""
+    from . import media_rights as MR
+    o = db.get(M.Order, d["orderId"]) if d.get("orderId") else None
+    if not o: return
+    _packs_disputed(db, o, d, lines)
+    final = d["status"] == "lost" and (lines is not None or d.get("amount", 0) >= o.amount)
+    for x in media_lines(db, o):
+        if not x.get("media"): continue
+        a = (db, o.user_id, x["media"], x["kind"], o.id); hold, gone = f"dispute:{d['id']}", f"chargeback:{d['id']}"
+        if d["status"] == "won" or (final and lines is not None and line_id(x) not in lines): MR.unblock(*a, hold); MR.unblock(*a, gone)
+        elif final: MR.block(*a, gone); MR.unblock(*a, hold)     # block first: never a moment with no blocker
+        else: MR.block(*a, hold)                                 # under review
+
+def paused_lines(db: Session, d: dict) -> list[str]:
+    """Media lines this dispute still holds "under review" (a lost part dispute whose lines finance has not named, or open)."""
+    from . import media_rights as MR
+    o = db.get(M.Order, d["orderId"]) if d.get("orderId") else None
+    return [line_id(x) for x in (media_lines(db, o) if o else []) if x.get("media")
+            and f"dispute:{d['id']}" in ((MR._grants(db, o.user_id, x["media"]).get(x["kind"]) or {}).get(o.id) or [])] + _packs_held(db, o, d)
+
+def _packs_held(db: Session, o: M.Order | None, d: dict) -> list[str]:
+    from . import service_credits as SC
+    held = o is not None and SC._by_idem(db, f"hold:{d['id']}") and not SC._by_idem(db, f"settle:{d['id']}")
+    return [x["line"] for x in pack_lines(db, o)] if held and not only_packs(db, o) else []
 
 def _lines(db: Session, oid: str) -> list[dict]:
     return [{"code": x.code, "name": x.name, "unitPrice": x.unit_price, "qty": x.qty, "amount": x.amount, "refundable": x.refundable, "status": x.status}
@@ -666,11 +789,12 @@ def receipt(oid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     o = db.get(M.Order, oid)
     if not o or o.user_id != u.id or o.kind != "service": raise HTTPException(404, "Order not found")
     if o.status != "paid": raise HTTPException(409, "A receipt is issued once the payment is confirmed")
+    from . import money_pauses; money_pauses.check(db, "receipts")
     from . import gst
     t = db.scalar(select(gst.TaxSnapshot).where(gst.TaxSnapshot.ref == o.id))
     s = gst.settings(db)
     return {"receiptNo": f"VL-{o.id}", "orderId": o.id, "paidAt": o.paid_at, "provider": o.provider, "testMode": o.test_mode, "currency": o.currency,
-            "lines": _lines(db, o.id), "total": o.amount, "seller": {"name": s["legalName"], "gstin": s["gstin"] or None, "address": s["address"] or None},
+            "lines": _lines(db, o.id), "total": o.amount, "seller": (lambda x: {"name": x["legalName"], "gstin": x["gstin"] or None, "address": x["address"] or None})(gst.seller_for(db, t.ref) if t else gst.seller_now(db)),
             "tax": {"placeOfSupply": t.place_of_supply, "taxable": t.taxable, "cgst": t.cgst, "sgst": t.sgst, "igst": t.igst, "rateBps": t.rate_bps} if t else None,
             "invoice": bool(t), "note": "Tax invoice" if t else "Payment receipt (GST not applied)"}
 
@@ -753,6 +877,19 @@ def versions(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     ensure(db); db.commit()
     return [{"version": x.version, "note": x.note, "by": x.by, "at": x.at, "items": len(x.snapshot)}
             for x in db.scalars(select(PriceBookVersion).order_by(PriceBookVersion.version.desc()).limit(200))]
+
+@router.get("/admin/prices/{code}/history")
+def history(code: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Each time this line's live values changed, newest first: what it was, what it became, why, who asked and who approved. From the book's versions."""
+    from .makerchecker import ApprovalRequest as AR
+    _item(db, code); db.commit(); out = []; prev = None
+    for v, at, by, note, now in db.execute(select(PriceBookVersion.version, PriceBookVersion.at, PriceBookVersion.by, PriceBookVersion.note, PriceBookVersion.snapshot[code]).order_by(PriceBookVersion.version)):
+        if now != prev: out.append({"version": v, "at": at, "from": prev, "to": now, "why": note, "approvedBy": by, "askedBy": None})
+        prev = now
+    out = out[::-1][:100]
+    asked = {(r or {}).get("version"): h for r, h in db.execute(select(AR.result, AR.requested_handle).where(AR.target.in_(("prices.publish", "prices.rollback")), AR.status == "executed"))} if out else {}
+    for x in out: x["askedBy"] = asked.get(x["version"])
+    return out
 
 class RollbackIn(BaseModel): version: int = Field(ge=1)
 

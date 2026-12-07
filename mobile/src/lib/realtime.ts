@@ -1,31 +1,44 @@
 // Real-time gateway client (WebSocket). Replaces polling when the server's `realtime` feature is on.
 // Reconnects with backoff, re-subscribes after network changes, and falls back to polling if the socket can't connect.
 import { create } from 'zustand';
-import { AppState } from 'react-native';
-import { useSession, online } from './api';
+import { AppState, Platform } from 'react-native';
+import { useSession, online, cover } from './api';
 import { feature } from './config';
 import { onLeave } from './accountScope';
+import { needFullResync, ownResync, seqFrame, sinceParam, type SeqState } from './rtSeq';
+import { inCall, onCallsOver } from './guard';
 
 type Handler = (ev: any) => void;
+// In the background a phone holds no connection, except during a call: it costs battery, and the server rings a phone that is connected only through it, not with a notification.
+const away = () => Platform.OS !== 'web' && AppState.currentState === 'background' && !inCall();
 const handlers = new Map<string, Set<Handler>>();
 export const onEvent = (type: string, fn: Handler) => { if (!handlers.has(type)) handlers.set(type, new Set()); handlers.get(type)!.add(fn); return () => handlers.get(type)!.delete(fn); };
 type RT = { status: 'off' | 'connecting' | 'live' | 'retrying'; typing: Record<string, Record<string, number>>; presence: Record<string, { online: boolean; lastSeen: number | null }> };
 export const useRealtime = create<RT>(() => ({ status: 'off', typing: {}, presence: {} }));
 
+// What was missed while the connection was gone comes again (?since=); only when the server can't, everything is read anew ('reconnected' says which). Never shared across accounts.
+let seq: SeqState = { account: null, last: null }; let askedSince = false; let reloaded = false; let helloTimer: any = null;
+const emit = (type: string, ev: any) => handlers.get(type)?.forEach(fn => { try { fn(ev); } catch {} });
 let ws: WebSocket | null = null; let tries = 0; let opened = 0; let timer: any = null; let pinger: any = null;
 export function rtSend(msg: any) { if (ws && ws.readyState === 1) { ws.send(JSON.stringify(msg)); return true; } return false; }
 export function connectRealtime() {
-  if (!online() || !feature('realtime')) return;
+  if (!online() || !feature('realtime') || away()) return;
   const { apiUrl, token } = useSession.getState(); if (!token) return;
   if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
+  { const id = useSession.getState().activeId; if (cover.holds(id)) { cover.clear(id).then(connectRealtime, schedule); return; } }   // lib/appPin
   useRealtime.setState({ status: tries ? 'retrying' : 'connecting' });
-  const url = apiUrl.replace(/^http/, 'ws') + `/ws?token=${encodeURIComponent(token)}`;
+  const since = sinceParam(seq, useSession.getState().activeId); askedSince = !!since;
+  const url = apiUrl.replace(/^http/, 'ws') + `/ws?token=${encodeURIComponent(token)}${since}`;
   try { ws = new WebSocket(url); } catch { return schedule(); }
   const mine = ws;   // a closed socket can still deliver what was on its way: it was another account's
-  ws.onopen = () => { if (ws !== mine) return; opened = Date.now(); useRealtime.setState({ status: 'live' }); clearInterval(pinger); pinger = setInterval(() => rtSend({ type: 'ping' }), 25_000); };
+  ws.onopen = () => { if (ws !== mine) return; opened = Date.now(); useRealtime.setState({ status: 'live' }); clearInterval(pinger); pinger = setInterval(() => rtSend({ type: 'ping' }), 25_000);
+    clearTimeout(helloTimer); reloaded = false; helloTimer = setTimeout(() => { if (ws === mine) emit('reconnected', { full: true }); }, 5000); };   // no word from the server: as if nothing was replayed
   ws.onmessage = e => {
     if (ws !== mine) return;
     let ev: any; try { ev = JSON.parse(String(e.data)); } catch { return; }
+    const r = seqFrame(seq, useSession.getState().activeId, ev); seq = r.st; if (r.drop) return;
+    if (ev.type === 'hello') { clearTimeout(helloTimer); const full = needFullResync(askedSince, ev); reloaded = ownResync(askedSince, ev); emit('reconnected', { full }); }
+    if (ev.type === 'resync' && reloaded) { reloaded = false; return; }   // the one that comes with hello: read anew already
     if (ev.type === 'typing') useRealtime.setState(s => ({ typing: { ...s.typing, [ev.convId]: { ...(s.typing[ev.convId] ?? {}), [ev.userId]: ev.on ? Date.now() : 0 } } }));
     if (ev.type === 'presence') useRealtime.setState(s => ({ presence: { ...s.presence, [ev.userId]: { online: !!ev.online, lastSeen: ev.lastSeen ?? null } } }));
     handlers.get(ev.type)?.forEach(fn => { try { fn(ev); } catch {} }); handlers.get('*')?.forEach(fn => { try { fn(ev); } catch {} });
@@ -40,8 +53,11 @@ export function connectRealtime() {
   ws.onerror = () => { try { mine.close(); } catch {} };
 }
 function schedule() { clearTimeout(timer); if (opened && Date.now() - opened > 10_000) tries = 0; opened = 0; tries++; useRealtime.setState({ status: 'retrying' }); timer = setTimeout(connectRealtime, Math.min(30_000, 1000 * 2 ** Math.min(tries, 5))); }
-export function disconnectRealtime() { clearTimeout(timer); clearInterval(pinger); tries = 0; const old = ws; ws = null; try { old?.close(); } catch {} useRealtime.setState({ status: 'off', typing: {}, presence: {} }); }
+export function disconnectRealtime() { clearTimeout(timer); clearTimeout(helloTimer); clearInterval(pinger); tries = 0; const old = ws; ws = null; try { old?.close(); } catch {} useRealtime.setState({ status: 'off', typing: {}, presence: {} }); }
 export const typingIn = (convId: string) => Object.entries(useRealtime.getState().typing[convId] ?? {}).filter(([, t]) => t && Date.now() - t < 6000).map(([u]) => u);
-AppState.addEventListener('change', s => { if (s === 'active') connectRealtime(); });
-useSession.subscribe((s, p) => { if (s.token !== p.token) { disconnectRealtime(); if (s.token) setTimeout(connectRealtime, 300); } });
+// At once, not after a while: Android stops an app's timers when it is left. Also when the last call ends there.
+const leave = () => { if (away()) disconnectRealtime(); };
+AppState.addEventListener('change', s => { if (s === 'active') connectRealtime(); else leave(); });
+onCallsOver(leave);
+useSession.subscribe((s, p) => { if (s.activeId !== p.activeId) seq = { account: s.activeId, last: null }; if (s.token !== p.token) { disconnectRealtime(); if (s.token) setTimeout(connectRealtime, 300); } });
 onLeave(disconnectRealtime);

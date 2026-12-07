@@ -1,5 +1,5 @@
 // Universal Admin Broadcast (Promotion Centre §05), app side. Asks GET /announcements/pending at the right moments
-// (launch, login, Glow↔Hush switch, home) and shows them by priority: security → essential → official.
+// (launch, login, Glow/Hush switch, home) and shows them by priority: security → essential → official.
 // requireAck items stay until "I understand"; others can be dismissed. Never shown over calls, sign-in or payments
 // (they wait), except "security" items which may show anywhere except during an active call.
 // Older servers (404) → nothing. The server applies audience, ZoneLock, once-per-account/device and the kill switch.

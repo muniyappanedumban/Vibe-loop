@@ -64,6 +64,7 @@ def test_approval_groups_take_a_request(client, riya, monkeypatch):
 ALLOW = {
     "routes_chat.py:create_conv": "a new group: everyone in it is picked by its creator, there is no ban list yet",
     "routes_groups.py:create_room": "a room's members are chosen by a group admin among the group's members (need_parent per member is asked in may_join)",
+    "routes_groups.py:rooms_from_template": "new rooms with only the group admin who makes them in it",
     "routes_groups.py:join_room": "admin-only room join; the room's parent membership is the gate",
     "routes_groups.py:_drop": "takes people OUT",
     "routes_chat.py:open_dm": "a 1:1 chat, not a group",
@@ -73,10 +74,11 @@ ALLOW = {
     "routes_loop_extras.py:add_member": "Loop members (a Loop is content, not a group chat)",
     "routes_loop_extras.py:forget_member": "Loop members, taken OUT",
     "routes_loop_extras.py:leave": "Loop members, taken OUT",
+    "loop_sessions.py:start": "a NEW group made at the start: nobody can be banned from it yet; who the host turned away or who is blocked, suspended or leaving is left out (hidden_from)",
     "seed.py:seed_v2": "demo data",
-    "competitions.py:join": "a competition team (Mac line), not a group chat; blocks are asked (blocked_between)",
-    "competitions.py:leave": "a competition team, taken OUT",
-    "competitions.py:erase": "account erasure takes the person OUT of every team",
+    "competitions.py:join": "a competition team roster (R78), not a chat group: no chat, no ban list. Blocked pairs are kept apart by join's blocked_between over the team and by _seed's _blocked_pair",
+    "competitions.py:leave": "R78 team roster, taken OUT",
+    "competitions.py:erase": "R78 team roster, the erased person taken OUT",
 }
 
 

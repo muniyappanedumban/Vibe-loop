@@ -23,19 +23,24 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .kvutil import kv_by
 from .security import current_user, current_user_any, audit, decode_access, proved_within, verify_password
 from .ratelimit import enforce, client_ip
 from .route_path import route_path
 
 router = APIRouter()
-STEP_SCOPES = ("payment", "export", "owner_transfer", "admin_change", "payout_details")
+STEP_SCOPES = ("payment", "export", "owner_transfer", "admin_change", "payout_details", "trust_docs", "passkey", "two_factor", "phone_change")
 STEP_TTL, FRESH_SIGNIN = 300, 300
 CODE_NS = "scoped_code"
 
 
 def _key() -> bytes:
-    from .config import JWT_SECRET
-    return hashlib.sha256(b"step-up:" + JWT_SECRET.encode()).digest()
+    from .hmac_keys import subkey
+    return subkey("stepup")
+
+def _legacy_key() -> bytes:
+    from .hmac_keys import legacy_secret
+    return hashlib.sha256(b"step-up:" + legacy_secret()).digest()
 
 def _token(uid: str, tv: int, scope: str, exp: int) -> str:
     body = f"{uid}.{tv}.{scope}.{exp}"
@@ -45,7 +50,10 @@ def _token_ok(tok: str, u: M.User, scope: str) -> bool:
     try: uid, tv, sc, exp, sig = tok.split(".")
     except ValueError: return False
     body = f"{uid}.{tv}.{sc}.{exp}"
-    return (hmac.compare_digest(sig, hmac.new(_key(), body.encode(), hashlib.sha256).hexdigest()[:40]) and uid == u.id
+    from .hmac_keys import legacy_ok
+    good = hmac.compare_digest(sig, hmac.new(_key(), body.encode(), hashlib.sha256).hexdigest()[:40]) or (
+        legacy_ok() and hmac.compare_digest(sig, hmac.new(_legacy_key(), body.encode(), hashlib.sha256).hexdigest()[:40]))
+    return (good and uid == u.id
             and int(tv) == (u.token_version or 0) and sc == scope and int(exp) >= time.time())
 
 def _on(db: Session) -> bool:
@@ -70,14 +78,15 @@ def methods(db: Session, u: M.User) -> list[str]:
     return m
 
 
-def require_step_up(scope: str) -> Callable:
-    """Dependency for a sensitive route. Passes when step-up is off, the sign-in is < 5 min old, or X-Step-Up is valid."""
+def require_step_up(scope: str, always: bool = False) -> Callable:
+    """Dependency for a sensitive route. Passes when step-up is off (not with always), the sign-in is < 5 min old, or X-Step-Up is valid."""
     assert scope in STEP_SCOPES
     def dep(authorization: str = Header(default=""), x_step_up: str = Header(default=""), u: M.User = Depends(current_user_any), db: Session = Depends(get_db)) -> M.User:
-        if not _on(db): return u
+        if not always and not _on(db): return u
         if fresh(authorization): return u
         if x_step_up and _token_ok(x_step_up, u, scope): return u
-        raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": methods(db, u), "message": "Confirm it's you to continue"})
+        ways = methods(db, u)
+        raise HTTPException(401, {"code": "step_up_required", "scope": scope, "methods": ways, "message": "Confirm it's you to continue" if ways else "Sign out and sign in again, then try once more"})
     return dep
 
 
@@ -105,14 +114,17 @@ class StepIn(BaseModel):
 @router.post("/me/step-up")
 def step_up(b: StepIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     _suspended_only_export(u, b.scope)
-    enforce("mfa_verify", "stepup:" + u.id, client_ip(req))
+    enforce("mfa_verify", "stepup:" + u.id, ip=client_ip(req))
     ok, how = False, ""
+    from .security import retired
+    if b.password and retired(b.password): raise HTTPException(403, "This password was published, so it confirms nothing. Use a code instead, and choose a new password.")
     if b.password and u.password_hash: ok, how = verify_password(b.password, u.password_hash), "password"
     elif b.totp and u.totp_secret:
         from .routes_security import use_totp
         ok, how = use_totp(db, u, b.totp), "totp"
     elif b.code and (b.channel == "sms" or mail_proved(db, u)):
         from .auth_otp import check
+        db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))      # the person first, then the code
         try: check(db, u, purpose="step_up", channel=b.channel, code=b.code, ip=client_ip(req)); ok, how = True, b.channel + "_code"
         except HTTPException as e:
             if e.status_code == 429: raise
@@ -147,7 +159,7 @@ def create_code(b: CodeIn, u: M.User = Depends(current_user), db: Session = Depe
     reg = _SCOPES.get(b.scope)
     if not reg: raise HTTPException(409, f"{b.scope} codes aren't available yet")
     if not reg[0](db, u, b.targetId): raise HTTPException(403, "You can't issue codes for this")
-    live = [r for r in db.scalars(select(M.KV).where(M.KV.ns == CODE_NS)) if (r.value or {}).get("issuer") == u.id and (r.value or {}).get("exp", 0) > M.now_ms()]
+    live = [r for r in db.scalars(select(M.KV).where(*kv_by(CODE_NS, "issuer", u.id))) if (r.value or {}).get("exp", 0) > M.now_ms()]
     if len(live) >= 200: raise HTTPException(429, "Too many live codes — revoke some first")
     for _ in range(20):   # the row key IS the code's HMAC, so a redemption is one indexed lookup (no scan, no table lock)
         code = f"{secrets.randbelow(10**6):06d}"; cid = _h(b.scope, b.targetId, code)[:64]
@@ -161,7 +173,7 @@ def create_code(b: CodeIn, u: M.User = Depends(current_user), db: Session = Depe
 
 @router.get("/codes")
 def list_codes(scope: str, targetId: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = [r for r in db.scalars(select(M.KV).where(M.KV.ns == CODE_NS)) if (r.value or {}).get("issuer") == u.id and r.value.get("scope") == scope and r.value.get("target") == targetId]
+    rows = [r for r in db.scalars(select(M.KV).where(*kv_by(CODE_NS, "issuer", u.id))) if r.value.get("scope") == scope and r.value.get("target") == targetId]
     return {"items": [{"id": r.key, "expiresAt": r.value["exp"], "uses": r.value["uses"], "used": r.value["used"], "revoked": r.value.get("revoked", False)} for r in rows]}
 
 @router.delete("/codes/{cid}")

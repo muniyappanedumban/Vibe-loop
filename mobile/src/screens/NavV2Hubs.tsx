@@ -10,20 +10,23 @@ import type { ChatIconName } from '../chat/ChatIcon';
 import { C, T } from '../theme/tokens';
 import { CC } from '../chat/theme';
 import { useConfig } from '../lib/config';
+import { sectionOn } from '../lib/sectionSwitches';
 
-type E = { route: string; title: string; sub: string };
+type E = { route: string; title: string; sub: string; /** its switch in Extras */ flag?: string };
+/** Hidden exactly when the screen behind it is switched off (components/Gate.tsx) or left out of Extras. */
+const switchedOn = (x: E, cfg: any) => { const [m, k] = (x.flag ?? '').split('.'); return cfg.screens?.[x.route] !== false && sectionOn(x.route, cfg.features) && (!k || cfg.addons?.[m]?.[k] !== false); };
 const useAvailable = (navigation: any, xs: E[]) => {
-  const screens = useConfig(s => s.cfg.screens) as Record<string, boolean>;
+  const cfg = useConfig(s => s.cfg);
   let names: string[] = [];
   try { names = navigation.getParent?.()?.getState?.()?.routeNames ?? []; } catch {}
-  return xs.filter(x => (!names.length || names.includes(x.route)) && screens[x.route] !== false);
+  return xs.filter(x => (!names.length || names.includes(x.route)) && switchedOn(x, cfg));
 };
 
 const SPACES: (E & { icon: IconName })[] = [
   { route: 'Channels', title: 'Channels', sub: 'Follow updates from creators and groups', icon: 'wave' },
   { route: 'Loops', title: 'Loops', sub: 'Releases you joined or tested', icon: 'loops' },
   { route: 'Library', title: 'Library', sub: 'Your saved sounds and media', icon: 'library' },
-  { route: 'Vault', title: 'Saved', sub: 'Drops you kept', icon: 'bookmark' },
+  { route: 'Saved', title: 'Saved', sub: 'Drops you kept', icon: 'bookmark' },
 ];
 export function SpacesHub({ navigation }: any) {
   const xs = useAvailable(navigation, SPACES) as typeof SPACES;
@@ -34,10 +37,10 @@ export function SpacesHub({ navigation }: any) {
 }
 
 const WORK: (E & { icon: ChatIconName })[] = [
-  { route: 'ProHub', title: 'Professional', sub: 'Your work profile and services', icon: 'board' },
-  { route: 'Jobs', title: 'Jobs', sub: 'Openings and your applications', icon: 'folder' },
+  { route: 'ProHome', title: 'Professional', sub: 'Your work profile and services', flag: 'glow.jobs', icon: 'board' },
+  { route: 'Jobs', title: 'Jobs', sub: 'Openings and your applications', flag: 'glow.jobs', icon: 'folder' },
   { route: 'Business', title: 'Business', sub: 'Your business account and promotions', icon: 'crown' },
-  { route: 'ServiceOrders', title: 'Service orders', sub: 'Payments, receipts and refunds', icon: 'key' },
+  { route: 'MyReceipts', title: 'My receipts', sub: 'Every payment that went through', icon: 'key' },
 ];
 export function WorkHub({ navigation }: any) {
   const xs = useAvailable(navigation, WORK) as typeof WORK;

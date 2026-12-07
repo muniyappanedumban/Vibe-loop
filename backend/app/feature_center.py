@@ -1,0 +1,474 @@
+"""R152 part B: who may use a feature or an add-on, as one rule per feature on top of feature_registry (docs: .coord/R152_PLAN_vibeloop1.md).
+
+A feature's id is its own switch: a features.<key>, or the setting of an add-on ("addons.glow.vibeMeter"). resolve() (config_resolver) asks narrow()
+for every viewer, so every server check of a switch follows the rules, not only the app. A rule only takes away; no rule = as before.
+Order (spec section 6), the first "no" wins: legal, the feature's own switch, disabled, status, denied, audience, region, platform, mode, plan, own choice.
+Allow and block lists are the access_grants rows (access.py, features.access_v2): a block always counts; an allow passes audience, region and plan.
+Rules are one versioned document: KV appcfg/featureRules, the last versions in featureRulesLog."""
+import copy, functools, json, os, re
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+from . import models as M
+from .config_resolver import BASE
+from .db import get_db
+from .feature_controls import NOBODY, SCREENS, controls
+from .feature_registry import ALIASES, CLIENT, META, NEVER_LIFTED, NEW_OFF, NO_CLIENT_LIMIT, PAIR_KEYS, PAIRED, PLATFORMS, PROTECTS, SIDES, V2_KEYS
+from .loop_modules import FUNCTIONS, MODULES
+from .perms import perm
+from .security import audit, current_user
+
+router = APIRouter(tags=["feature-center"])
+STAFF = perm("config")
+BASE["features"].setdefault("extensions", False); META["extensions"] = ("core", "vibeloop2", "normal", [])
+CATEGORIES = ("core", "social", "utility", "future")
+STATUS = ("planned", "development", "testing", "ready", "approved", "active", "maintenance", "disabled", "deprecated")
+STAFF_ONLY = ("testing", "ready", "approved")
+NEW_DAYS, KEEP_VERSIONS, INFO_TTL, RECENT = 30, 20, 30, 12
+PLATFORM_OK: set[str] = set()      # new modules (feature_registry.NEW_OFF) that guard neither money, privacy nor safety: a platform limit is allowed
+# never remembered as used or pinned: whoever makes a person unlock the phone must not see it
+QUIET = {"hiddenVault", "vaultTap", "duressPin", "chatLock", "emergency_info", "speakUp", "addons.hush.emergencyCard", "addons.hush.safeArrival", "addons.hush.silentCheck", "safeCircle"}
+LAYOUT, PREF = "ext_layout", "access_pref"
+ESSENTIAL = {"passwordChange", "passkeys", "realtime", "push", "wellbeing", "access_v2", "extensions", "addons.hush.safeArrival", "addons.hush.emergencyCard",
+             "staff_scopes", "adNumbersFloor", "duressPin", "vaultTap", "screenProtection", "chatPrivacyMode", "chatSafety", "sealedGroups", "sealedOnly", "followRequests", "emailOldAddress",
+             "emergency_info", "location_consent", "aiLabels", "ai_abuse", "ai_spam", "safetySignals", "safeCircle", "deviceBlock", "supportRules", "adworks.appeals"}
+ABOUT_PEOPLE = ("minAge", "audience", "regions", "notRegions", "cities", "notCities", "plans")
+
+
+# ---------------------------------------------------------------- what there is
+@functools.lru_cache(maxsize=1)
+def inventory() -> dict:
+    """Part A's list, if it is there: {id: {name, purpose, category, place, screen, status}}."""
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "data", "feature_inventory.json"), encoding="utf-8") as f: d = json.load(f)
+    except FileNotFoundError: return {}
+    return {k: v for k, v in d.items() if isinstance(v, dict)} if isinstance(d, dict) else {}
+
+@functools.lru_cache(maxsize=1)
+def addons() -> dict:
+    from .user_app import SETTINGS
+    return {s["path"]: s for s in SETTINGS if s["path"].startswith("addons.") and s["type"] == "bool"}
+
+def ids() -> set: return (set(BASE["features"]) | set(V2_KEYS) | set(addons())) - set(PAIR_KEYS) - set(ALIASES)
+
+def essential(key: str) -> bool:
+    from .settings_guard import PROTECT
+    return key in ESSENTIAL or key in NEVER_LIFTED or key in PROTECTS or f"features.{key}" in PROTECT
+
+def side(key: str) -> str | None:
+    """The one section a feature lives in, or None: both, or not known."""
+    if key.startswith("addons."): return key.split(".")[1]
+    m = key.split(".")[0] if key in V2_KEYS else META.get(key, ("core",))[0]
+    return m if m in SIDES else None
+
+def about(key: str, rule: dict | None = None) -> dict:
+    inv = inventory().get(key) or {}; name, purpose = key, ""
+    if s := addons().get(key):
+        m = re.match(r"(?:Add-on: )?([^(]+?) *(?:\((.*)\))?$", s["label"]); name, purpose = (m[1], m[2] or "") if m else (s["label"], "")
+    cat = (rule or {}).get("category") or inv.get("category")
+    if mod := MODULES.get(key): name = mod[0]      # R155
+    return {"id": key, "name": inv.get("name") or name, "purpose": inv.get("purpose") or purpose, "place": inv.get("place"),
+            "category": cat if cat in CATEGORIES else "utility" if key in addons() else "core",
+            **({"module21": True, "builtOn": mod[1], "built": key in FUNCTIONS, "functions": FUNCTIONS.get(key, {})} if mod else {})}
+
+
+# ---------------------------------------------------------------- the check
+def rules_of(db: Session) -> dict:
+    r = db.get(M.KV, ("appcfg", "featureRules")); return readable(r.value if r else None)
+
+def readable(v) -> dict: return {k: r for k, r in ((v.get("rules") if isinstance(v, dict) else None) or {}).items()}
+
+def person(db: Session, u: M.User) -> dict:
+    """What has to be looked up about somebody, for half a minute: their kinds, and the lists they are on ({feature: {glow|hush: allow|deny}})."""
+    from .cache import cache
+    from .config import CONFIG_CACHE_TTL_SEC as ttl
+    def look():
+        from .access import LEVEL, AccessGrant as G, _subjects
+        subs, now = _subjects(db, u), M.now_ms(); best: dict = {}
+        for g in db.scalars(select(G).where(G.revoked_at.is_(None), G.start_at <= now, or_(G.end_at.is_(None), G.end_at > now), G.model.in_(("free", "partial", "denied")),
+                                            or_(*[(G.subject == s) & (G.subject_id == i) for s, i in subs]))):
+            for m in SIDES if g.mode == "both" else (g.mode,):
+                new = (-LEVEL[g.subject], g.model == "denied")      # the most specific wins; at the same level a block does
+                if (old := best.get((g.feature, m))) is None or new > old: best[(g.feature, m)] = new
+        lists: dict = {}
+        for (f, m), (_, deny) in best.items(): lists.setdefault(f, {})[m] = "deny" if deny else "allow"
+        from .routes_account_mode import account_mode
+        kinds, acct = {s for s, _ in subs}, account_mode(db, u)
+        return {"kinds": [n for n, yes in (("creators", "creator" in kinds or acct == "professional"), ("businesses", "advertiser" in kinds or acct == "organisation")) if yes] or ["general"], "lists": lists}
+    return cache.get_or_set(f"fperson:{u.id}", INFO_TTL if ttl > 0 and not db.info.get("cfg_dirty") else 0, look)
+
+def forget(uid: str) -> None:
+    from .cache import cache
+    cache.delete(f"fperson:{uid}")
+
+class Viewer:
+    """One viewer; what costs a query is looked up only when a rule asks."""
+    def __init__(self, db: Session, u: M.User | None, features: dict, zone: str | None, client: dict | None):
+        self.db, self.u, self.zone = db, u, zone; self.client = {**(CLIENT.get() or {}), **(client or {})}      # most routes don't pass on which phone is asking
+        self.listed = u is not None and features.get("access_v2") is True; self.own = u is not None and features.get("extensions") is True
+    @functools.cached_property
+    def info(self) -> dict: return person(self.db, self.u)
+    @functools.cached_property
+    def prefs(self) -> dict:
+        r = self.db.get(M.KV, (PREF, self.u.id)) if self.own else None; return r.value if r and isinstance(r.value, dict) else {}
+    @functools.cached_property
+    def plan(self) -> str:
+        from .config_resolver import plan_of
+        return plan_of(self.db, self.u)
+    def on_list(self, key: str, mode: str | None) -> str | None:
+        x = (self.info["lists"].get(key) or {}) if self.listed else {}
+        if mode: return x.get(mode)
+        return x["glow"] if len(x) == 2 and x["glow"] == x["hush"] else None      # which section isn't known: only what holds in both
+
+def may_switch_off(key: str, rule: dict) -> bool:
+    """Whether people may switch it off for themselves: add-ons yes, the rest only where the admin says so."""
+    return not essential(key) and rule.get("userOff", key.startswith("addons.")) is True
+
+def why(key: str, rule, v: Viewer, mode: str | None = None) -> str | None:
+    """The first reason this viewer can't use it, or None. The feature's own switch was asked before. mode: the section, when it is known."""
+    if essential(key): return None
+    if not isinstance(rule, dict): return "disabled"      # nobody can read it
+    u, mode = v.u, side(key) or mode or (v.client.get("mode") if v.client.get("mode") in SIDES else None)
+    if rule.get("minAge"):
+        from .adult import birth_of, is_minor
+        from .routes_trust import age_of
+        b = birth_of(u) if u else None
+        if not b or age_of(b) < rule["minAge"] or (rule["minAge"] >= 18 and is_minor(u)): return "legal"      # no date of birth: not old enough
+    if rule.get("enabled") is False: return "disabled"
+    st = rule.get("status", "active")
+    if st != "active":
+        from .perms import STAFF_ROLES
+        if st not in STAFF_ONLY or not u or u.role not in STAFF_ROLES: return "status"
+    listed = v.on_list(key, mode)
+    if listed == "deny": return "denied"
+    if listed != "allow":
+        if _audience(rule.get("audience") or {}, v): return "audience"
+        city = ((u.city if u else "") or "").strip().lower()
+        if _place(v.zone, rule.get("regions"), rule.get("notRegions")) or _place(city, rule.get("cities"), rule.get("notCities")): return "region"
+    if rule.get("platforms") and v.client.get("platform") and v.client["platform"] not in rule["platforms"]: return "platform"
+    m = rule.get("modes") or {}
+    if (m.get(mode) is False) if mode else (m.get("glow") is False and m.get("hush") is False): return "mode"
+    a = rule.get("audience") or {}
+    plans = {**({"free": False} if a.get("freePlan") is False else {}), **(rule.get("plans") or {})}
+    if listed != "allow" and (a.get("paidPlan") is False or False in plans.values()):
+        if not u or (v.plan and a.get("paidPlan") is False) or plans.get(v.plan or "free") is False: return "plan"
+    if v.own and may_switch_off(key, rule) and _off(v.prefs.get(key), mode, rule.get("startsOff") is True): return "pref_off"
+    return None
+
+def _place(mine, only, never) -> bool: return (only is not None and mine not in only) or mine in (never or [])
+
+def _off(p, mode: str | None, starts_off: bool) -> bool:
+    p = p if isinstance(p, dict) else {}
+    return all(p.get(s, not starts_off) is not True for s in ([mode] if mode else SIDES))
+
+def _audience(a: dict, v: Viewer) -> bool:
+    """True: shut out. Somebody who isn't signed in is only let in where no group is shut out."""
+    kinds = {k: a[k] for k in ("newUsers", "existingUsers", "general", "creators", "businesses") if a.get(k) is False}
+    if not kinds and not a.get("verifiedOnly"): return False
+    u = v.u
+    if not u: return True
+    if a.get("verifiedOnly") and not u.verified: return True
+    new = M.now_ms() - (u.created_at or 0) < NEW_DAYS * 86_400_000
+    if a.get("newUsers" if new else "existingUsers") is False: return True
+    if not {"general", "creators", "businesses"} & set(kinds): return False
+    return all(a.get(k) is False for k in v.info["kinds"])      # somebody who is both gets in with either
+
+def narrow(db: Session, cfg: dict, stored, u: M.User | None, client: dict | None) -> dict:
+    """Called by resolve() before the registry's holds and dependencies. A copy: cfg may come from the cache."""
+    f = cfg["features"]; v = Viewer(db, u, f, (cfg.get("resolvedFor") or {}).get("zone"), client)
+    rules = readable(stored); keys = set(rules)
+    if v.listed: keys |= set(v.info["lists"])
+    if v.own: keys |= set(v.prefs)      # what starts off has a rule, so it is in already
+    if not keys: return cfg
+    f = dict(f); a = {s: dict((cfg.get("addons") or {}).get(s) or {}) for s in SIDES}
+    for k in keys:
+        bits = k.split(".")
+        box, name = (a[bits[1]], bits[2]) if k.startswith("addons.") and len(bits) == 3 and bits[1] in SIDES else (f, k)
+        if box.get(name) is not True: continue
+        if why(k, rules.get(k, {}), v): box[name] = False
+        elif k in PAIRED:
+            for s in SIDES:
+                if why(k, rules.get(k, {}), v, s): f[f"{s}.{k}"] = False
+    return {**cfg, "features": f, "addons": {**(cfg.get("addons") or {}), **a}}
+
+
+# ---------------------------------------------------------------- for other modules
+def may(db: Session, u: M.User | None, key: str, mode: str | None = None, function: str | None = None) -> bool:
+    """May this person use it, in this section, and is that function of it on? A function nobody switched on is off."""
+    from .config_resolver import resolve
+    cfg = resolve(db, u, client={"mode": mode} if mode else None)
+    if key.startswith("addons."): b = key.split("."); on = key in addons() and cfg["addons"][b[1]].get(b[2]) is True and mode in (None, b[1])
+    else: on = cfg["features"].get(key) is True and (key not in PAIRED or mode is None or cfg["features"].get(f"{mode}.{key}") is True)
+    if not on or function is None: return on
+    r = rules_of(db).get(key); return isinstance(r, dict) and (r.get("functions") or {}).get(function) is True
+
+def limit(db: Session, u: M.User, key: str) -> int | None:
+    """How many this person's plan allows ("free" without one), or None: the admin set no limit for it."""
+    from .config_resolver import plan_of
+    r = rules_of(db).get(key); return ((r.get("limits") if isinstance(r, dict) else None) or {}).get(plan_of(db, u) or "free")
+
+def usable(db: Session, key: str, kind: str) -> bool:
+    """kind private | group | public: whether the admin left this way of using it open."""
+    r = rules_of(db).get(key); return not isinstance(r, dict) or (r.get("use") or {}).get(kind) is not False
+
+def silent(db: Session, u: M.User, data: dict | None) -> bool:
+    """An add-on's push that isn't sent, by its rule or by the person's own choice. What would cost safety, time or money (push_always) arrives."""
+    key = (data.get("feature") or SCREENS.get(data.get("route"))) if isinstance(data, dict) and not data.get("must") else None
+    if not key: return False
+    r = rules_of(db).get(key)
+    if isinstance(r, dict) and r.get("notifications") is False: return True
+    from .realtime import feature
+    return feature(db, u, "extensions") and key in _layout(db, u.id)["muted"]
+
+def need(db: Session, u: M.User, key: str, mode: str | None = None, function: str | None = None) -> None:
+    if not may(db, u, key, mode, function): raise HTTPException(403, "This isn't available to you right now")
+
+
+# ---------------------------------------------------------------- one person's view
+def _own_switches(db: Session, u: M.User | None, client: dict | None = None) -> tuple[dict, dict]:
+    """(every feature by its own switch, holds, modes and rollouts, but without the rules; the resolved config)"""
+    from . import config_resolver as R, feature_registry as FR
+    cfg = R.resolve(db, u, narrow=False, client=client)
+    f, _ = FR.apply(cfg["features"], FR.rollouts(db), FR.holds(db), u.id if u else None, FR.modes(db), cfg.get("modules") or {}, client)
+    from .first_release import overlay
+    f = overlay({**cfg, "features": f})["features"]
+    return {**{k: f.get(k) is True for k in f}, **{k: ((cfg.get("addons") or {}).get(k.split(".")[1]) or {}).get(k.split(".")[2]) is True for k in addons()}}, cfg
+
+def check(db: Session, u: M.User, key: str, mode: str | None = None) -> dict:
+    client = {"mode": mode} if mode else None; on, cfg = _own_switches(db, u, client); rule = rules_of(db).get(key, {})
+    if u.suspended or (u.settings or {}).get("deletedAt"): code = "legal"
+    elif not on.get(key): code = "switch_off"
+    else: code = why(key, rule, Viewer(db, u, on, cfg["resolvedFor"].get("zone"), client)) or "ok"
+    if code == "ok" and not key.startswith("addons."):      # a feature it depends on may be closed
+        from .config_resolver import resolve
+        if resolve(db, u, client=client)["features"].get(key) is not True: code = "switch_off"
+    return {"id": key, "mode": mode, "allowed": code == "ok", "why": code}
+
+
+def _need(db: Session, u: M.User) -> None:
+    from .realtime import feature
+    if not feature(db, u, "extensions"): raise HTTPException(404, "Not found")
+
+def _layout(db: Session, uid: str, lock: bool = False) -> dict:
+    r = db.get(M.KV, (LAYOUT, uid), with_for_update=True) if lock else db.get(M.KV, (LAYOUT, uid))
+    v = r.value if r and isinstance(r.value, dict) else {}
+    return {k: [x for x in v.get(k) or [] if isinstance(x, str) and (x not in QUIET or k in ("hidden", "muted"))] for k in ("hidden", "pinned", "recent", "muted")}
+
+def _save_layout(db: Session, uid: str, v: dict) -> None:
+    from .kvutil import kv_put
+    kv_put(db, LAYOUT, uid, v)
+
+SHOWN = ("ok", "pref_off", "legal", "audience", "region", "platform", "plan")      # the rest says nothing to people: it isn't there for them
+
+@router.get("/me/extensions")
+def extensions(mode: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What can be switched on and off, for one section. Nothing hidden, not released or switched off by the admin is in it."""
+    _need(db, u); client = {"mode": mode}
+    on, cfg = _own_switches(db, u, client); v = Viewer(db, u, on, cfg["resolvedFor"].get("zone"), client); rules, lay, out = rules_of(db), _layout(db, u.id), []
+    for k in sorted(ids()):
+        r = rules.get(k, {}); a = about(k, r if isinstance(r, dict) else None)
+        if not on.get(k) or side(k) not in (None, mode) or (essential(k) and not k.startswith("addons.") and k != "safeSearch"): continue      # its own switch decides, whatever the list calls it; core ones too: the app shows their entries, but nobody switches them off. Of the essential ones only what has an entry in the app
+        if not isinstance(r, dict) or r.get("visible") is False: continue
+        code = why(k, r, v) or "ok"
+        if code not in SHOWN: continue
+        out.append({**a, "mode": side(k) or "both", "available": code in ("ok", "pref_off"), "why": code, "on": code == "ok", "canSwitchOff": may_switch_off(k, r),
+                    "hidden": k in lay["hidden"], "pinned": k in lay["pinned"],
+                    "notifications": None if "notifications" not in controls(k) or r.get("notifications") is False else k not in lay["muted"]})
+    there = {x["id"] for x in out}
+    return {"items": out, "pinned": [k for k in lay["pinned"] if k in there], "recent": [k for k in lay["recent"] if k in there]}
+
+class ExtIn(BaseModel): on: bool | None = None; hidden: bool | None = None; pinned: bool | None = None; notifications: bool | None = None
+
+def _ext(key: str) -> str:
+    if key not in ids(): raise HTTPException(404, "Unknown extension")
+    return key
+
+@router.put("/me/extensions/{key}")
+def set_extension(key: str, b: ExtIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u); _ext(key); db.get(M.User, u.id, with_for_update=True)      # one change of a person's choices at a time, also the first
+    if b.on is not None:
+        rule = rules_of(db).get(key, {})
+        if not b.on and not (isinstance(rule, dict) and may_switch_off(key, rule)): raise HTTPException(403, "This can't be switched off")
+        r = db.get(M.KV, (PREF, u.id), with_for_update=True); v = dict(r.value if r and isinstance(r.value, dict) else {})
+        if b.on: v.pop(key, None)
+        else: v[key] = {s: False for s in ([side(key)] if side(key) else SIDES)}
+        if b.on and isinstance(rule, dict) and rule.get("startsOff"): v[key] = {s: True for s in ([side(key)] if side(key) else SIDES)}
+        if r: r.value = v
+        else: db.add(M.KV(ns=PREF, key=u.id, value=v))
+    if b.notifications is not None and "notifications" not in controls(key): raise HTTPException(422, "This has no notifications to switch")
+    if b.hidden is not None or b.pinned is not None or b.notifications is not None:
+        lay = _layout(db, u.id, lock=True)
+        for name, yes in (("hidden", b.hidden), ("pinned", b.pinned), ("muted", None if b.notifications is None else not b.notifications)):
+            if yes is not None and (name != "pinned" or key not in QUIET): lay[name] = [x for x in lay[name] if x != key] + ([key] if yes else [])
+        _save_layout(db, u.id, lay)
+    db.commit(); return {"ok": True}
+
+class OrderIn(BaseModel): pinned: list[str] = Field(max_length=100)
+
+@router.put("/me/extensions")
+def order(b: OrderIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u); db.get(M.User, u.id, with_for_update=True); lay = _layout(db, u.id, lock=True)
+    lay["pinned"] = [k for k in dict.fromkeys(b.pinned) if k in ids() and k not in QUIET]; _save_layout(db, u.id, lay); db.commit(); return {"pinned": lay["pinned"]}
+
+@router.post("/me/extensions/{key}/opened")
+def opened(key: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u); _ext(key)
+    if key in QUIET: return {"ok": True}
+    db.get(M.User, u.id, with_for_update=True); lay = _layout(db, u.id, lock=True)
+    lay["recent"] = [key, *[x for x in lay["recent"] if x != key]][:RECENT]; _save_layout(db, u.id, lay); db.commit(); return {"ok": True}
+
+@router.delete("/me/extensions")
+def restore(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Everything as it came: nothing hidden or pinned, and every extension on again."""
+    _need(db, u); db.get(M.User, u.id, with_for_update=True)
+    if r := db.get(M.KV, (LAYOUT, u.id)): db.delete(r)
+    if (r := db.get(M.KV, (PREF, u.id), with_for_update=True)) and isinstance(r.value, dict): r.value = {k: v for k, v in r.value.items() if k not in ids()}      # choices about paid features (access.py) stay
+    db.commit(); return {"ok": True}
+
+
+# ---------------------------------------------------------------- the admin's side
+class Strict(BaseModel): model_config = ConfigDict(extra="forbid")
+class Audience(Strict):
+    newUsers: bool | None = None; existingUsers: bool | None = None; general: bool | None = None; creators: bool | None = None; businesses: bool | None = None
+    freePlan: bool | None = None; paidPlan: bool | None = None; verifiedOnly: bool | None = None
+class Modes(Strict): hush: bool | None = None; glow: bool | None = None
+class Use(Strict): private: bool | None = None; group: bool | None = None; public: bool | None = None
+class Rule(Strict):
+    use: Use | None = None; notifications: bool | None = None
+    enabled: bool | None = None; status: Literal[STATUS] | None = None; visible: bool | None = None; category: Literal[CATEGORIES] | None = None  # type: ignore[valid-type]
+    audience: Audience | None = None; modes: Modes | None = None; platforms: list[Literal[PLATFORMS]] | None = Field(default=None, min_length=1, max_length=3)  # type: ignore[valid-type]
+    regions: list[str] | None = Field(default=None, min_length=1, max_length=200); userOff: bool | None = None; startsOff: bool | None = None
+    notRegions: list[str] | None = Field(default=None, min_length=1, max_length=200); cities: list[str] | None = Field(default=None, min_length=1, max_length=200); notCities: list[str] | None = Field(default=None, min_length=1, max_length=200)
+    minAge: int | None = Field(default=None, ge=13, le=99); plans: dict[str, bool] | None = Field(default=None, max_length=20)
+    limits: dict[str, int] | None = Field(default=None, max_length=20); functions: dict[str, bool] | None = Field(default=None, max_length=40)
+REASON = Field(min_length=5, max_length=300)
+class RuleIn(Strict): rule: Rule; was: dict; reason: str = REASON      # was: this feature's rule as the page had it
+class BulkIn(Strict):
+    ids: list[str] | None = Field(default=None, min_length=1, max_length=500); category: Literal["social", "utility", "future", "nonessential"] | None = None
+    enabled: bool; reason: str = REASON; dryRun: bool = False
+class BackIn(Strict): version: int = Field(ge=0); seen: int = Field(ge=0); reason: str = REASON      # seen: the version the page had
+
+def _doc(db: Session) -> tuple[int, dict]:
+    r = db.get(M.KV, ("appcfg", "featureRules"), populate_existing=True); v = r.value if r and isinstance(r.value, dict) else {}
+    return int(v.get("version") or 0), readable(v)
+
+def _closed(db: Session) -> dict:
+    """{id: version}: what a bulk OFF closed and nobody has opened since."""
+    r = db.get(M.KV, ("appcfg", "featureRules"), populate_existing=True); v = r.value.get("bulkOff") if r and isinstance(r.value, dict) else None
+    return v if isinstance(v, dict) else {}
+
+def back_on(closed: dict, want) -> set:
+    """Of these, what the latest bulk OFF that closed any of them closed. What somebody switched off alone, or an earlier bulk OFF closed, stays off."""
+    mine = {k: closed[k] for k in want if k in closed}; last = max(mine.values(), default=None); return {k for k, v in mine.items() if v == last}
+
+def shown(r) -> dict: return {} if r is None else r if isinstance(r, dict) else {"enabled": False}      # a rule nobody can read closes its feature (why)
+
+def _changed_since() -> None: raise HTTPException(409, "Somebody changed this after you opened the page. Nothing was saved: load it again")
+
+def no_platforms(key: str) -> bool: return (key in NO_CLIENT_LIMIT and not (key in NEW_OFF and key in PLATFORM_OK)) or key in NEVER_LIFTED
+
+def _guard(db: Session, a: M.User, key: str, old, new) -> None:
+    """The registry's own guards: what protects people can't be limited, and a limit on money is lifted by finance only."""
+    from .settings_guard import money_key, protect_key
+    if old == new: return
+    if new and essential(key): raise HTTPException(400, f"{key} is essential and can't be limited")
+    if new and new.get("platforms") and no_platforms(key): raise HTTPException(422, "This feature guards money, privacy or safety, so it can't have a platform limit")
+    if old or (new or {}).get("functions") or (new or {}).get("limits"): money_key(db, a, key)
+    if new and key in NOBODY and (new.get("status") in STAFF_ONLY or any(new.get(k) for k in ABOUT_PEOPLE)):
+        raise HTTPException(422, "The server also uses this without a person, so it can only be on or off for everybody")
+    if new: protect_key(db, a, key)
+
+def _save(db: Session, a: M.User, rules: dict, reason: str, what: str, closed: dict | None = None) -> int:
+    from .feature_registry import _put
+    ver, old = _doc(db); now = _closed(db); closed = {k: v for k, v in (now if closed is None else closed).items() if isinstance(rules.get(k), dict) and rules[k].get("enabled") is False}
+    for k in {*old, *rules}: _guard(db, a, k, old.get(k), rules.get(k))
+    log = db.get(M.KV, ("appcfg", "featureRulesLog"), populate_existing=True); items = list((log.value or {}).get("items") or []) if log else [{"version": ver, "rules": old, "at": 0, "by": None, "reason": "before the first change", "bulkOff": now}]
+    items = [{"version": ver + 1, "rules": rules, "at": M.now_ms(), "by": a.handle, "reason": reason, "what": what, "bulkOff": closed}, *items][:KEEP_VERSIONS]
+    db.merge(M.KV(ns="appcfg", key="featureRulesLog", value={"items": items})); _put(db, "featureRules", {"version": ver + 1, "rules": rules, "bulkOff": closed})
+    audit(db, a.handle, "feature.rules", f"v{ver + 1} {what}: {reason}"[:300]); db.commit(); return ver + 1
+
+@router.get("/admin/features/center")
+def center(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from . import feature_registry as FR
+    from .config_resolver import resolve
+    ver, rules = _doc(db); cfg = resolve(db, None, narrow=False); hs, md, items = FR.holds(db), FR.modes(db), []
+    for k in sorted(ids()):
+        r = shown(rules.get(k)); b = k.split(".")
+        on = ((cfg.get("addons") or {}).get(b[1]) or {}).get(b[2]) if k.startswith("addons.") else cfg["features"].get(k)
+        items.append({**about(k, r), "module": side(k) or "core", "essential": essential(k), "controls": [*controls(k), *([] if no_platforms(k) else ["platforms"]), *([] if k in NOBODY else ["people"])], "switchOn": on is True, "rule": r, "hold": hs.get(k), "mode": (md.get(k) or {}).get("mode", "on")})
+    return {"version": ver, "supports": sorted(Rule.model_fields), "items": items, "counts": {c: sum(i["category"] == c for i in items) for c in CATEGORIES}}
+
+@router.put("/admin/features/center/{key}")
+def put_rule(key: str, b: RuleIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from .config_resolver import zones
+    from .settings_guard import hold_settings
+    if key not in ids(): raise HTTPException(404, "Unknown feature")
+    hold_settings(db); new = b.rule.model_dump(exclude_none=True)
+    if bad := [z for z in (new.get("regions") or []) + (new.get("notRegions") or []) if z not in zones(db)]: raise HTTPException(422, f"Unknown region: {', '.join(bad)[:100]}")
+    if bad := [c for c in [*(f"use.{k}" for k in new.get("use") or {}), *(["notifications"] if "notifications" in new else [])] if c not in controls(key)]: raise HTTPException(422, f"This feature has no {', '.join(bad)}")
+    for c in ("cities", "notCities"):
+        if c in new: new[c] = sorted({x.strip().lower()[:80] for x in new[c]})
+    if bad := [p for p in {**new.get("plans", {}), **new.get("limits", {})} if p != "free" and not db.get(M.Plan, p)]: raise HTTPException(422, f"Unknown plan: {', '.join(bad)[:100]}")
+    _, rules = _doc(db)
+    if b.was != shown(rules.get(key)): _changed_since()
+    rules = {**rules, key: new}
+    if not new: rules.pop(key)
+    return {"version": _save(db, a, rules, b.reason, key), "rule": new}
+
+class SwitchIn(Strict): on: bool; reason: str = REASON
+
+@router.put("/admin/features/center/{key}/switch")
+def own_switch(key: str, b: SwitchIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """The feature's own switch in the base layer, and nothing else of it. The guards are those of every settings change (save_layer)."""
+    from .routes_config import save_layer
+    from .settings_guard import hold_settings
+    if key not in ids(): raise HTTPException(404, "Unknown feature")
+    hold_settings(db); r = db.get(M.KV, ("config", "base"), populate_existing=True); base = copy.deepcopy(r.value) if r and isinstance(r.value, dict) else {}
+    box = base
+    for part in key.split(".")[:2] if key.startswith("addons.") else ["features"]: box = box.setdefault(part, {})
+    box[key.split(".")[2] if key.startswith("addons.") else key] = b.on
+    audit(db, a.handle, "feature.switch", f"asked: {key} {'on' if b.on else 'off'}: {b.reason}"[:300]); return save_layer(db, a, "base", base)
+
+@router.post("/admin/features/center/bulk")
+def bulk(b: BulkIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """dryRun: only what would change. Off never touches an essential or a core feature, nor money (payouts, cancelling), nor what protects people (QUIET): those are switched one by one.
+    On brings back only what the latest bulk OFF closed (back_on)."""
+    from .settings_guard import hold_settings, money_switches
+    if (b.ids is None) == (b.category is None): raise HTTPException(422, "Give ids or a category")
+    hold_settings(db); ver, rules = _doc(db); rules, closed = dict(rules), _closed(db); money = {*money_switches(), "payouts", "earn", "subscriptions", "wallet", "credits", "money"}; cat = {k: about(k, shown(rules.get(k)))["category"] for k in ids()}
+    if bad := [k for k in b.ids or [] if k not in cat]: raise HTTPException(404, f"Unknown feature: {', '.join(bad)[:100]}")
+    want = b.ids or [k for k, c in cat.items() if (c != "core" if b.category == "nonessential" else c == b.category)]; changed, skipped = [], []; again = back_on(closed, want)
+    for k in sorted(set(want)):
+        cur = shown(rules.get(k))
+        if essential(k) or (not b.enabled and (cat[k] == "core" or k in money or k in QUIET)): skipped.append(k); continue
+        if (cur.get("enabled") is not False) == b.enabled: continue
+        if b.enabled and k not in again: skipped.append(k); continue
+        new = {x: y for x, y in cur.items() if x != "enabled"} | ({} if b.enabled else {"enabled": False}); changed.append(k)
+        if new: rules[k] = new
+        else: rules.pop(k)
+    if b.dryRun or not changed: return {"changed": changed, "skipped": skipped, "dryRun": b.dryRun}
+    return {"changed": changed, "skipped": skipped, "dryRun": False, "version": _save(db, a, rules, b.reason, f"{'on' if b.enabled else 'off'} {len(changed)} features", closed if b.enabled else {**closed, **{k: ver + 1 for k in changed}})}
+
+@router.get("/admin/features/center/versions")
+def versions(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    r = db.get(M.KV, ("appcfg", "featureRulesLog"))
+    return {"version": _doc(db)[0], "items": [{k: i.get(k) for k in ("version", "at", "by", "reason", "what")} | {"features": len(i["rules"])} for i in ((r.value or {}).get("items") or [] if r else [])]}
+
+@router.post("/admin/features/center/rollback")
+def rollback(b: BackIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from .settings_guard import hold_settings
+    hold_settings(db)
+    if b.seen != _doc(db)[0]: _changed_since()
+    r = db.get(M.KV, ("appcfg", "featureRulesLog"))
+    old = next((i for i in ((r.value or {}).get("items") or [] if r else []) if i["version"] == b.version), None)
+    if not old: raise HTTPException(404, "That version isn't kept any more")
+    return {"version": _save(db, a, {k: v for k, v in old["rules"].items() if k in ids()}, b.reason, f"back to v{b.version}", old.get("bulkOff") or {})}
+
+@router.get("/admin/features/center/check")
+def check_one(user: str = Query(max_length=40), id: str = Query(max_length=80), mode: Literal["glow", "hush"] | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    CLIENT.set(None); u = db.get(M.User, user)      # not the phone or browser of the admin who asks
+    if not u: raise HTTPException(404, "Account not found")
+    if id not in ids(): raise HTTPException(404, "Unknown feature")
+    audit(db, a.handle, "feature.check", f"{user} {id} {mode or ''}"); db.commit(); return check(db, u, id, mode)

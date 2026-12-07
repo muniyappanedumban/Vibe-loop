@@ -64,6 +64,13 @@ def test_the_sweep_removes_what_is_past_except_under_a_hold(client, riya, admin,
 
 
 
+def test_the_hourly_job_goes_on_until_nothing_is_past_its_time(client, riya):
+    from app.chat_privacy import sweep_all
+    cid = chat(client, riya)
+    with SessionLocal() as db: db.add_all([M.ChatMsg(id=f"cp_all{i}", conv_id=cid, sender="usr_riya", kind="text", text="x", at=1, expires_at=2) for i in range(5)]); db.commit()
+    with SessionLocal() as db: assert sweep_all(db, batch=2) >= 5 and not [i for i in range(5) if db.get(M.ChatMsg, f"cp_all{i}")]
+
+
 def test_global_master_and_the_glow_mode(client, riya, monkeypatch):
     from app.db import SessionLocal
     monkeypatch.setitem(BASE["features"], "fadeChat", True)

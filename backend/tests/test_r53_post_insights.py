@@ -42,7 +42,14 @@ def test_coarse_windows_and_no_differencing(client, riya, post, monkeypatch):
     assert w["15m"]["total"]["reach"] == 5                                   # 5 people (the author not counted)
     assert w["30m"].get("sameAsEarlier") and w["30m"]["total"]["reach"] == 5  # +2 people: shown as the earlier window, never as 7
     assert w["1h"]["total"]["reach"] == 10 and w["3h"]["reached"] is False     # 13 people → 10 (coarse)
-    assert w["1h"]["states"] == {"TN": 10} and "other" not in w["1h"]["states"]
+    assert w["1h"]["states"] == {}                                            # 13 people: too few to say where anybody lives
+
+
+def test_states_need_fifty_people():
+    """vibeloop5: one real person and four accounts of one's own must not show a state."""
+    from app.post_insights import _states
+    rows = [("KL", 5), ("TN", 44), (None, 3), ("KA", 4)]
+    assert _states(rows, 49) == {} and _states(rows, 50) == {"KL": 5, "TN": 40}
 
 
 def test_a_blocked_viewer_isnt_counted(client, riya, post, monkeypatch):
@@ -93,3 +100,19 @@ def test_audience_review_queue_is_staff_only(client, riya, admin):
     assert client.post("/admin/audience/reviews/usr_riya", headers=mk, json={"outcome": "ok", "note": "x"}).status_code == 403
     mod = staff(client, "u4", "moderator")                                       # the role that has it
     assert client.get("/admin/audience/reviews", headers=mod).status_code == 200
+
+
+def test_audience_places_are_coarse_and_off_by_default(client, riya, post, monkeypatch):
+    """ONE LIST 1056: 13 people from TN, 4 from KA; nothing under the floor, then only TN; the author is never counted."""
+    from app.cache import cache; from app.models_signals import PostView
+    assert client.get("/me/audience/places", headers=riya).status_code == 403
+    monkeypatch.setitem(BASE["features"], "creatorAnalytics", True)
+    with SessionLocal() as db:
+        for i in range(4):
+            db.merge(M.User(id=f"pi_k{i}", handle=f"@pi_k{i}", name="k", email=f"pi_k{i}@t.test", password_hash="x", state="KA"))
+            db.add(PostView(post_id=post, viewer_id=f"pi_k{i}", day="2026-12-01", first_at=M.now_ms() - 60_000, source="feed"))
+        db.commit()
+    cache.clear(); assert client.get("/me/audience/places", headers=riya).json()["states"] == []
+    from app import small_groups as SG; monkeypatch.setattr(SG, "FLOOR", 15); cache.clear()
+    r = client.get("/me/audience/places", headers=riya).json()
+    assert {x["state"]: x["people"] for x in r["states"]}.get("TN") == 10 and "KA" not in {x["state"] for x in r["states"]}

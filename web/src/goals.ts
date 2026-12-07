@@ -11,12 +11,15 @@ export const GOALS = [
   ['events', 'Event sign-ups', "VibeLoop can't count event sign-ups for ads yet. The campaign still runs; results show as not measured."],
 ] as const;
 export type Goal = typeof GOALS[number][0];
-export const goalLabel = (g: string) => GOALS.find(x => x[0] === g)?.[1] ?? g.replace(/_/g, ' ');
+export const goalLabel = (g: string) => GOALS.find(x => x[0] === g)?.[1] ?? String(g ?? '').replace(/_/g, ' ');
+/** A /results answer we can show; anything else (an older or stubbed server) shows nothing rather than breaking the page. */
+export const isGoalResults = (r: unknown): r is GoalResults => !!r && typeof r === 'object' && !Array.isArray(r) && typeof (r as GoalResults).objective === 'string' && typeof (r as GoalResults).label === 'string' && typeof (r as GoalResults).measured === 'boolean';
 export const goalHint = (g: string) => GOALS.find(x => x[0] === g)?.[2] ?? '';
 
 export type GoalResults = { objective: string; label: string; measured: boolean; count: number | null; costPer: number | null; note: string | null };
 /** What the Results card says. A goal the server can't measure never shows a number (not even 0). */
 export function resultView(r: GoalResults, rupees: (paise: number) => string): { title: string; value: string; note: string } {
+  if (r.measured && r.count == null) return { title: r.label, value: 'Hidden', note: r.note ?? 'Too few people to show a number.' };
   if (!r.measured || r.count == null) return { title: r.label, value: 'Not measured', note: r.note ?? "VibeLoop can't count this result for ads yet." };
   return { title: r.label, value: r.count.toLocaleString('en-IN'), note: r.costPer == null ? 'No cost per result yet.' : `${rupees(r.costPer)} per result` };
 }
@@ -29,3 +32,6 @@ export type Pkg = { id: string; name: string; price: number; days: number; objec
 export function pkgSummary(p: Pkg, rupees: (paise: number) => string) {
   return `${rupees(p.price)} · ${p.days} ${p.days === 1 ? 'day' : 'days'} · ${goalLabel(p.objective)}${p.impressions ? ` · about ${p.impressions.toLocaleString('en-IN')} impressions` : ''}`;
 }
+/** The goals to pick from: those the admin left on, and the one already chosen, marked, so that nothing changes unseen. */
+export const goalsOffered = (off: string[] | undefined, now: string): [string, string][] =>
+  GOALS.filter(([g]) => g === now || !off?.includes(g)).map(([g, label]) => [g, off?.includes(g) ? `${label} (not offered now)` : label]);

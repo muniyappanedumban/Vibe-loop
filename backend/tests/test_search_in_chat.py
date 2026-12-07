@@ -29,3 +29,18 @@ def test_search_filters_sender_date_type(client, riya):
     mine = [m["id"] for m in client.get("/search/messages?q=menu&sender=me", headers=riya).json()]
     assert "sf-link-1" in mine and "sf-u1-1" not in mine
     assert client.get("/search/messages?q=menu&since=99999999999999", headers=riya).json() == []
+
+
+def test_a_locked_chat_is_searched_only_from_inside(client, riya):
+    from app import models as M
+    from app.db import SessionLocal
+    def lock(cid, on):
+        with SessionLocal() as db:
+            c = db.get(M.Conv, cid); st = {k: dict(v) for k, v in (c.state or {}).items()}; st["usr_riya"] = {**st.get("usr_riya", {}), "locked": on}; c.state = st; db.commit()
+    client.post("/conv/cv_u1/messages", headers=riya, json={"id": "lk-1", "text": "zebracrossing"})
+    ids = lambda q: [m["id"] for m in client.get("/search/messages?q=zebracrossing" + q, headers=riya).json()]
+    assert ids("") == ["lk-1"]
+    lock("cv_u1", True)
+    try: assert ids("") == [] and ids("&convId=cv_u1") == ["lk-1"]
+    finally: lock("cv_u1", False)
+    assert ids("") == ["lk-1"]

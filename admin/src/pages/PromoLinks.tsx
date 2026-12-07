@@ -1,5 +1,6 @@
 /* Promotional short links (EM-16-011): /l/{code} to a brand's own https page with click counts. Off until switched on.
    Destinations: the brand's website (and subdomains) or exactly a listed link; shorteners never (no open redirect). Data: /admin/promo-links. */
+import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, API_URL } from '../api';
@@ -19,7 +20,7 @@ export function PromoLinks() {
     <div className="grid">
       <Card title="Short links" extra={q.data ? <Pill tone={q.data.enabled ? 'green' : 'gray'}>{q.data.enabled ? 'On' : 'Off'}</Pill> : null}>
         <p className="muted small">Links open only the brand's own https pages. No IP addresses are stored; clicks are counted with a daily one-way hash.</p>
-        {q.data && <button className="btn sm" disabled={busy} onClick={() => { const reason = window.prompt('Reason (audited)') ?? ''; if (reason.trim().length >= 3) run(() => api('/admin/promo-links/settings', { method: 'PUT', body: { enabled: !q.data!.enabled, reason } }), 'Switch updated'); }}>{q.data.enabled ? 'Switch off' : 'Switch on'}</button>}
+        {q.data && <button className="btn sm" disabled={busy} onClick={async () => { const reason = await ask('Reason (audited)') ?? ''; if (reason.trim().length >= 3) run(() => api('/admin/promo-links/settings', { method: 'PUT', body: { enabled: !q.data!.enabled, reason } }), 'Switch updated'); }}>{q.data.enabled ? 'Switch off' : 'Switch on'}</button>}
         <div className="row" style={{ marginTop: 12 }}>
           <select aria-label="Brand" value={f.brandId} onChange={e => setF({ ...f, brandId: e.target.value })}><option value="">Brand…</option>{list.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
           <input aria-label="Destination https URL" placeholder="https://brand.example/page" value={f.url} onChange={e => setF({ ...f, url: e.target.value })} />

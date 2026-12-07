@@ -52,16 +52,20 @@ def discover(q: str = Query("", max_length=60), category: Literal[CATEGORIES] | 
              limit: int = Query(30, ge=1, le=50), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     from .routes_feed import blocked_ids
-    from .leaving import leaving_ids
     from .routes_groups import settings
     s = select(M.Conv).where(M.Conv.group == True, M.Conv.visibility == "public", M.Conv.id.not_in(select(M.GroupBan.conv_id).where(M.GroupBan.user_id == u.id)))  # noqa: E712
     if category: s = s.where(M.Conv.category == category)
     if q.strip(): s = s.where(func.lower(M.Conv.title).like(f"%{q.strip().lower()}%"))
     if before is not None: s = s.where(M.Conv.at < before)
-    away = set(blocked_ids(db, u)) | leaving_ids(db); out = []
-    for c in db.scalars(s.order_by(M.Conv.at.desc()).limit(limit * 2)):
+    out = []
+    convs = list(db.scalars(s.order_by(M.Conv.at.desc()).limit(limit * 2)))
+    from .leaving import Leaving, Blocked
+    people = {settings(c)["owner"] for c in convs} | {m for c in convs for m in c.members}
+    lv, blocked = Leaving(db).load(people), Blocked(db, u.id).load(people)
+    away = lambda i: i in blocked or i in lv   # noqa: E731
+    for c in convs:
         g = settings(c)
-        if g.get("closedAt") or g["owner"] in away or any(m in away for m in c.members): continue
+        if g.get("closedAt") or away(g["owner"]) or any(away(m) for m in c.members): continue
         out.append({"id": c.id, "title": c.title, "purpose": g.get("purpose", ""), "category": c.category, "size": len(c.members),
                     "member": u.id in c.members, "approval": bool(g.get("approval")), "at": c.at})
         if len(out) >= limit: break
@@ -77,18 +81,20 @@ def join(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     c = db.get(M.Conv, cid)
     if not c or not c.group or c.visibility != "public" or banned(db, cid, u.id): raise HTTPException(404, "Group not found")
     g = settings(c)
-    if g.get("closedAt"): raise HTTPException(409, "This group has been wrapped up")
+    from .routes_groups import closed
+    if closed(c): raise HTTPException(409, "This group has been wrapped up")          # sweep 4: past its end time too
     if u.id in c.members: raise HTTPException(409, "Already a member")
     if any(blocked_between(db, u.id, m) for m in c.members): raise HTTPException(404, "Group not found")
     from .routes_groups import may_join
     if not may_join(db, c, u.id): raise HTTPException(404, "Group not found")
     if len(c.members) + 1 > ua_setting(db, "limits.maxGroupSize", u): raise HTTPException(409, "This group is full")
+    from .join_alerts import came
     if g.get("approval"):
         full = {**((c.state or {}).get("_g") or {}), **g}; reqs = [r for r in full.get("requests") or [] if r.get("uid") != u.id]
-        full["requests"] = [*reqs, {"uid": u.id, "at": M.now_ms()}][-500:]; save(c, full); db.commit()
+        full["requests"] = [*reqs, {"uid": u.id, "at": M.now_ms()}][-500:]; save(c, full); came(db, c, u); db.commit()
         return {"requested": True}
     st = {k: dict(v) for k, v in (c.state or {}).items()}; st[u.id] = {}; c.state = st; c.members = [*c.members, u.id]
-    changed(db, c, u, f"{u.name} joined"); return out(db, c, u)
+    came(db, c, u); changed(db, c, u, f"{u.name} joined"); return out(db, c, u)
 
 
 class BanIn(BaseModel): reason: str = Field(default="", max_length=200)
@@ -117,6 +123,9 @@ def unban(cid: str, uid: str, u: M.User = Depends(current_user), db: Session = D
     c = group(db, cid, u); need_admin(c, u)
     r = db.get(M.GroupBan, (cid, uid))
     if not r: raise HTTPException(404, "Not banned")
+    from .routes_groups import role
+    rank = {"member": 0, "admin": 1, "owner": 2}
+    if rank.get(role(c, r.by), 0) > rank.get(role(c, u.id), 0): raise HTTPException(403, "Only someone ranked at least as high as who banned them can lift it")   # sweep 4
     db.delete(r); db.commit(); return {"banned": False}
 
 

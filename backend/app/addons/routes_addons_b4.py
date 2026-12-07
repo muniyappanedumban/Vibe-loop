@@ -15,9 +15,11 @@ from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db, Base
 from ..routes_addons import push_always
 from .. import models as M
+from ..adult import is_known_adult, may_meet, need_adult
 from ..security import current_user, require, audit
 from ..v2common import user_json
-from ..leaving import blocked_between
+from ..leaving import Away, blocked_between
+from ..follow_only import Personal, personal_hidden
 
 router = APIRouter()
 from ..perms import perm
@@ -169,8 +171,7 @@ def photo_get(week: str | None = Query(None, pattern=r"^\d{4}-W\d{2}$"), u: M.Us
     entries = db.scalars(select(B4PhotoEntry).where(B4PhotoEntry.week == wk)).all()
     votes = dict(db.execute(select(B4PhotoVote.entry_id, func.count()).where(B4PhotoVote.week == wk).group_by(B4PhotoVote.entry_id)).all())
     mine = set(db.scalars(select(B4PhotoVote.entry_id).where(B4PhotoVote.week == wk, B4PhotoVote.user_id == u.id)))
-    from ..leaving import away_ids as blocked_ids
-    blocked = blocked_ids(db, u)
+    blocked = Personal(db, u)
     rows = sorted([e for e in entries if e.user_id not in blocked], key=lambda e: (-votes.get(e.id, 0), e.at))
     cap = on(db, u, "addons.glow.photoVotesPerWeek")
     return {"week": wk, "current": wk == cur, "theme": {"title": th.title, "hint": th.hint} if th else None,
@@ -210,8 +211,8 @@ def photo_vote(eid: str, u: M.User = Depends(current_user), db: Session = Depend
     if not e: raise HTTPException(404, "Entry not found")
     if e.week != week_of(): raise HTTPException(409, "Voting for that week has closed")
     if e.user_id == u.id: raise HTTPException(400, "You can't vote for your own photo")
-    if blocked_between(db, u.id, e.user_id): raise HTTPException(403, "You can't vote on this entry")
     v = db.scalar(select(B4PhotoVote).where(B4PhotoVote.entry_id == eid, B4PhotoVote.user_id == u.id))
+    if not v and personal_hidden(db, u.id, e.user_id): raise HTTPException(403, "You can't vote on this entry")      # one's own vote can be taken back
     if v: db.delete(v); voted = False
     else:
         used = db.scalar(select(func.count()).select_from(B4PhotoVote).where(B4PhotoVote.week == e.week, B4PhotoVote.user_id == u.id)) or 0
@@ -261,15 +262,18 @@ def mentor_list(topic: str | None = Query(None, max_length=40), u: M.User = Depe
     cap = on(db, u, "addons.glow.mentorCapacity")
     q = select(B4MentorProfile).where(B4MentorProfile.role == "mentor", B4MentorProfile.user_id != u.id)
     if topic and topic.strip(): q = q.where(B4MentorProfile.topic == topic_norm(topic))
-    from ..leaving import away_ids as blocked_ids
+    from ..leaving import Away as blocked_ids   # asked about the people in hand
     blocked = blocked_ids(db, u)
-    mentors = [p for p in db.scalars(q.order_by(B4MentorProfile.at.desc()).limit(100)) if p.user_id not in blocked]
+    mentors = [p for p in db.scalars(q.order_by(B4MentorProfile.at.desc()).limit(100)) if p.user_id not in blocked and may_meet(db, u, db.get(M.User, p.user_id))]
     mine = db.scalars(select(B4MentorProfile).where(B4MentorProfile.user_id == u.id).order_by(B4MentorProfile.at)).all()
     ships = db.scalars(select(B4Mentorship).where((B4Mentorship.mentor_id == u.id) | (B4Mentorship.mentee_id == u.id), B4Mentorship.status.in_(["pending", "active"]))
                        .order_by(B4Mentorship.at.desc())).all()
     topics = [t for t, in db.execute(select(B4MentorProfile.topic).where(B4MentorProfile.role == "mentor").group_by(B4MentorProfile.topic).order_by(func.count().desc()).limit(20))]
+    from ..v2common import people
+    ids = {p.user_id for p in mentors}; _people = people(db, ids)
+    busy = dict(db.execute(select(B4Mentorship.mentor_id, func.count()).where(B4Mentorship.mentor_id.in_(ids), B4Mentorship.status == "active").group_by(B4Mentorship.mentor_id)).all()) if ids else {}
     return {"capacity": cap, "topics": topics,
-            "mentors": [{"id": p.id, "topic": p.topic, "bio": p.bio, "user": who(db, p.user_id), "openSlots": max(0, cap - active_count(db, p.user_id))} for p in mentors],
+            "mentors": [{"id": p.id, "topic": p.topic, "bio": p.bio, "user": who(db, p.user_id), "openSlots": max(0, cap - busy.get(p.user_id, 0))} for p in mentors],
             "profiles": [{"id": p.id, "role": p.role, "topic": p.topic, "bio": p.bio} for p in mine],
             "mentorships": [ms_json(db, m, u) for m in ships]}
 
@@ -299,7 +303,7 @@ def mentor_request(b: MReqIn, u: M.User = Depends(current_user), db: Session = D
     p = db.get(B4MentorProfile, b.profileId)
     if not p or p.role != "mentor": raise HTTPException(404, "Mentor not found")
     if p.user_id == u.id: raise HTTPException(400, "You can't mentor yourself")
-    if blocked_between(db, u.id, p.user_id): raise HTTPException(403, "You can't ask this person")
+    if blocked_between(db, u.id, p.user_id) or not may_meet(db, u, db.get(M.User, p.user_id)): raise HTTPException(403, "You can't ask this person")
     if db.scalar(select(B4Mentorship).where(B4Mentorship.mentor_id == p.user_id, B4Mentorship.mentee_id == u.id, B4Mentorship.topic == p.topic,
                                             B4Mentorship.status.in_(["pending", "active"]))): raise HTTPException(409, "You already asked this mentor")
     if active_count(db, p.user_id) >= on(db, u, "addons.glow.mentorCapacity"): raise HTTPException(409, "This mentor is full right now")
@@ -314,6 +318,7 @@ def mentor_decide(mid: str, b: DecideIn, u: M.User = Depends(current_user), db: 
     m = db.get(B4Mentorship, mid)
     if not m or u.id not in (m.mentor_id, m.mentee_id): raise HTTPException(404, "Not found")
     blocked = blocked_between(db, m.mentor_id, m.mentee_id)
+    if b.action == "accept" and not may_meet(db, db.get(M.User, m.mentor_id), db.get(M.User, m.mentee_id)): raise HTTPException(404, "Not found")
     if blocked and b.action != "end": raise HTTPException(404, "Not found")  # ending it always works
     if b.action == "end":
         if m.status not in ("pending", "active"): raise HTTPException(409, "Already closed")
@@ -345,6 +350,7 @@ class NoteIn(BaseModel): text: str = Field(min_length=1, max_length=2000)
 @router.post("/addons/b4/mentorships/{mid}/notes")
 def mentor_note_add(mid: str, b: NoteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.mentorMatch", "Mentor Match"); m = ms_member(db, mid, u)
+    if not may_meet(db, db.get(M.User, m.mentor_id), db.get(M.User, m.mentee_id)): raise HTTPException(403, "You can't write to this person")
     if m.status != "active": raise HTTPException(409, "Notes can only be added to an active mentorship")
     n = B4MentorNote(mentorship_id=m.id, user_id=u.id, text=b.text.strip()); db.add(n); db.commit()
     push(m.mentee_id if u.id == m.mentor_id else m.mentor_id, "New session note", f"{u.name}: {n.text[:80]}", "MentorNotes", {"id": m.id})
@@ -368,7 +374,7 @@ def gem_list(area: str | None = Query(None, max_length=60), category: str | None
     q = select(B4Gem)
     if area and area.strip(): q = q.where(B4Gem.area == area_norm(area))
     if category: q = q.where(B4Gem.category == category)
-    from ..leaving import away_ids as blocked_ids
+    from ..leaving import Away as blocked_ids   # asked about the people in hand
     blocked = blocked_ids(db, u)
     rows = [g for g in db.scalars(q.order_by(B4Gem.at.desc()).limit(500)) if g.user_id not in blocked]
     month = M.now_ms() - 30 * DAY
@@ -432,15 +438,14 @@ def recipe_list(tab: str = Query("all", pattern=r"^(all|mine|saved)$"), q: str |
     if tab == "mine": s = s.where(B4Recipe.user_id == u.id)
     if tab == "saved": s = s.where(B4Recipe.id.in_(select(B4RecipeSave.recipe_id).where(B4RecipeSave.user_id == u.id)))
     if q and q.strip(): s = s.where(B4Recipe.title.ilike(f"%{q.strip()}%"))
-    from ..leaving import away_ids as blocked_ids
-    blocked = blocked_ids(db, u)
+    blocked = Personal(db, u)
     return [recipe_json(db, r, u) for r in db.scalars(s.order_by(B4Recipe.at.desc()).limit(60)) if r.user_id not in blocked]
 
 @router.get("/addons/b4/recipes/{rid}")
 def recipe_get(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.recipeBox", "Recipe Box")
     r = db.get(B4Recipe, rid)
-    if not r or blocked_between(db, u.id, r.user_id): raise HTTPException(404, "Recipe not found")
+    if not r or personal_hidden(db, u.id, r.user_id): raise HTTPException(404, "Recipe not found")
     return recipe_json(db, r, u, True)
 
 class RecipeIn(BaseModel):
@@ -466,7 +471,7 @@ def recipe_delete(rid: str, u: M.User = Depends(current_user), db: Session = Dep
 def recipe_save(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.recipeBox", "Recipe Box")
     r = db.get(B4Recipe, rid)
-    if not r or blocked_between(db, u.id, r.user_id): raise HTTPException(404, "Recipe not found")
+    if not r or personal_hidden(db, u.id, r.user_id): raise HTTPException(404, "Recipe not found")
     if r.user_id == u.id: raise HTTPException(400, "It's already in your box")
     if s := db.get(B4RecipeSave, (rid, u.id)): db.delete(s)
     else: db.add(B4RecipeSave(recipe_id=rid, user_id=u.id))
@@ -476,7 +481,7 @@ def recipe_save(rid: str, u: M.User = Depends(current_user), db: Session = Depen
 def recipe_cooked(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.recipeBox", "Recipe Box")
     r = db.get(B4Recipe, rid)
-    if not r or blocked_between(db, u.id, r.user_id): raise HTTPException(404, "Recipe not found")
+    if not r or personal_hidden(db, u.id, r.user_id): raise HTTPException(404, "Recipe not found")
     if db.scalar(select(B4RecipeCook).where(B4RecipeCook.recipe_id == rid, B4RecipeCook.user_id == u.id, B4RecipeCook.at > M.now_ms() - DAY)):
         raise HTTPException(429, "You already logged this one today")
     db.add(B4RecipeCook(recipe_id=rid, user_id=u.id)); db.commit()
@@ -500,8 +505,8 @@ def book_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.get("/addons/b4/books/feed")
 def book_feed(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.bookNook", "Book Nook")
-    from ..leaving import away_ids
-    out = away_ids(db, u)   # leaving + blocked either way, in one call (addons ask leaving's own; vibeloop2 MED: once, not per friend)
+    from ..leaving import Away
+    out = Away(db, u)   # leaving + blocked either way, in one call (addons ask leaving's own; vibeloop2 MED: once, not per friend)
     fr = [f for f in friend_ids(db, u.id) if f not in out]   # leaving or blocked either way: left out
     if not fr: return []
     rows = db.scalars(select(B4Book).where(B4Book.user_id.in_(fr), B4Book.updated_at > M.now_ms() - 60 * DAY).order_by(B4Book.updated_at.desc()).limit(50)).all()
@@ -551,7 +556,9 @@ def meetup_json(db: Session, m: B4Meetup, me: M.User, full: bool = False) -> dic
     out = {"id": m.id, "title": m.title, "place": m.place, "startsAt": m.starts_at, "capacity": m.capacity, "note": m.note, "status": m.status,
            "host": who(db, m.host_id), "isHost": m.host_id == me.id, "going": len(going), "waitlist": len(wait),
            "my": mine.status if mine else None, "myWaitPos": next((i + 1 for i, r in enumerate(wait) if r.user_id == me.id), None)}
-    if full: out |= {"attendees": [who(db, r.user_id) for r in going], "waiting": [who(db, r.user_id) for r in wait] if m.host_id == me.id else []}
+    if full:
+        away = Away(db, me).among([r.user_id for r in going])      # where somebody will be, and when: never for whom they blocked
+        out |= {"attendees": [who(db, r.user_id) for r in going if r.user_id not in away], "waiting": [who(db, r.user_id) for r in wait] if m.host_id == me.id else []}
     return out
 
 def open_meetup(db: Session, mid: str, u: M.User) -> B4Meetup:
@@ -563,9 +570,9 @@ def open_meetup(db: Session, mid: str, u: M.User) -> B4Meetup:
 def meetup_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.meetupBoard", "Meetup Board")
     now = M.now_ms()
-    from ..leaving import away_ids as blocked_ids
+    from ..leaving import Away as blocked_ids   # asked about the people in hand
     blocked = blocked_ids(db, u)
-    up = [m for m in db.scalars(select(B4Meetup).where(B4Meetup.status == "open", B4Meetup.starts_at > now).order_by(B4Meetup.starts_at).limit(100)) if m.host_id not in blocked]
+    up = [m for m in db.scalars(select(B4Meetup).where(B4Meetup.status == "open", B4Meetup.starts_at > now).order_by(B4Meetup.starts_at).limit(100)) if m.host_id not in blocked and is_known_adult(u) and is_known_adult(db.get(M.User, m.host_id))]
     mine_ids = set(db.scalars(select(B4Rsvp.meetup_id).where(B4Rsvp.user_id == u.id)))
     mine = db.scalars(select(B4Meetup).where((B4Meetup.host_id == u.id) | (B4Meetup.id.in_(mine_ids or {"-"})), B4Meetup.starts_at > now - DAY).order_by(B4Meetup.starts_at)).all()
     return {"upcoming": [meetup_json(db, m, u) for m in up], "mine": [meetup_json(db, m, u) for m in mine], "maxCapacity": on(db, u, "addons.glow.meetupMaxCapacity")}
@@ -573,14 +580,16 @@ def meetup_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 @router.get("/addons/b4/meetups/{mid}")
 def meetup_get(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.meetupBoard", "Meetup Board")
-    return meetup_json(db, open_meetup(db, mid, u), u, True)
+    m = open_meetup(db, mid, u); known = is_known_adult(u) and is_known_adult(db.get(M.User, m.host_id))
+    if not known and m.host_id != u.id and not db.scalar(select(B4Rsvp.id).where(B4Rsvp.meetup_id == mid, B4Rsvp.user_id == u.id)): raise HTTPException(404, "Meetup not found")      # the place is for who may come
+    return meetup_json(db, m, u, True)
 
 class MeetupIn(BaseModel):
     title: str = Field(min_length=3, max_length=80); place: str = Field(min_length=2, max_length=120); startsAt: int
     capacity: int = Field(ge=2, le=1000); note: str = Field(default="", max_length=400)
 @router.post("/addons/b4/meetups")
 def meetup_create(b: MeetupIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, "addons.glow.meetupBoard", "Meetup Board"); not_restricted(u)
+    need(db, u, "addons.glow.meetupBoard", "Meetup Board"); not_restricted(u); need_adult(u, "Meetups are for adults (18+)")
     now = M.now_ms()
     if not now + 30 * 60_000 <= b.startsAt <= now + 90 * DAY: raise HTTPException(400, "Pick a time between 30 minutes and 90 days from now")
     if b.capacity > (mx := on(db, u, "addons.glow.meetupMaxCapacity")): raise HTTPException(400, f"Meetups can hold up to {mx} people")
@@ -591,9 +600,10 @@ def meetup_create(b: MeetupIn, u: M.User = Depends(current_user), db: Session = 
 
 @router.post("/addons/b4/meetups/{mid}/rsvp")
 def meetup_rsvp(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, "addons.glow.meetupBoard", "Meetup Board")
+    need(db, u, "addons.glow.meetupBoard", "Meetup Board"); need_adult(u, "Meetups are for adults (18+)")
     m = open_meetup(db, mid, u)
-    if m.status != "open" or m.starts_at <= M.now_ms(): raise HTTPException(409, "This meetup isn't taking RSVPs")
+    db.refresh(m, with_for_update=True)      # the last place goes to one person
+    if m.status != "open" or m.starts_at <= M.now_ms() or not is_known_adult(db.get(M.User, m.host_id)): raise HTTPException(409, "This meetup isn't taking RSVPs")
     if m.host_id == u.id: raise HTTPException(400, "You're the host")
     if db.scalar(select(B4Rsvp).where(B4Rsvp.meetup_id == mid, B4Rsvp.user_id == u.id)): raise HTTPException(409, "You've already RSVP'd")
     going = db.scalar(select(func.count()).select_from(B4Rsvp).where(B4Rsvp.meetup_id == mid, B4Rsvp.status == "going")) or 0
@@ -605,13 +615,13 @@ def meetup_rsvp(mid: str, u: M.User = Depends(current_user), db: Session = Depen
 @router.delete("/addons/b4/meetups/{mid}/rsvp")
 def meetup_leave(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.meetupBoard", "Meetup Board")
-    m = db.get(B4Meetup, mid)   # also across a block: one who was coming may always say no
+    m = db.get(B4Meetup, mid, with_for_update=True, populate_existing=True)   # also across a block: one who was coming may always say no
     if not m: raise HTTPException(404, "Meetup not found")
     r = db.scalar(select(B4Rsvp).where(B4Rsvp.meetup_id == mid, B4Rsvp.user_id == u.id))
     if not r: raise HTTPException(404, "You haven't RSVP'd")
     was_going = r.status == "going"; db.delete(r); db.flush()
     if was_going and m.status == "open":  # first person on the waitlist moves up
-        nxt = db.scalar(select(B4Rsvp).where(B4Rsvp.meetup_id == mid, B4Rsvp.status == "waitlist").order_by(B4Rsvp.at).limit(1))
+        nxt = next((x for x in db.scalars(select(B4Rsvp).where(B4Rsvp.meetup_id == mid, B4Rsvp.status == "waitlist").order_by(B4Rsvp.at).limit(1000)) if is_known_adult(db.get(M.User, x.user_id))), None)
         if nxt:
             nxt.status = "going"
             push_always(nxt.user_id, "You're in!", f"A spot opened up at {m.title}", "MeetupBoard")
@@ -622,7 +632,7 @@ def meetup_leave(mid: str, u: M.User = Depends(current_user), db: Session = Depe
 @router.post("/addons/b4/meetups/{mid}/cancel")
 def meetup_cancel(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.meetupBoard", "Meetup Board")
-    m = db.get(B4Meetup, mid)
+    m = db.get(B4Meetup, mid, with_for_update=True, populate_existing=True)
     if not m or m.host_id != u.id: raise HTTPException(403, "Only the host can cancel this meetup")
     if m.status == "cancelled": raise HTTPException(409, "Already cancelled")
     m.status = "cancelled"; db.commit()

@@ -20,7 +20,7 @@ router = APIRouter()
 LABEL = {"subscription": "Backstage Pass", "membership": "Membership", "product": "Kiosk purchase", "tip": "Props (tip)", "gift": "Gift",
          "ad_topup": "Ad wallet top-up", "coaching": "Coaching session", "service": "VibeLoop services"}
 # Where the person starts again after a failed / expired payment (app route names; the web portal maps ad_topup itself).
-RESTART = {"subscription": "Money", "membership": "Money", "product": "Money", "tip": "Money", "gift": "Money", "ad_topup": "BusinessBilling", "coaching": "Earnings", "service": "Money"}
+RESTART = {"subscription": "Money", "membership": "Money", "product": "Money", "tip": "Money", "gift": "Money", "ad_topup": "BusinessBilling", "coaching": "CreatorProfile", "service": "Money"}
 STATE = {"created": "pending", "creating": "pending", "unknown": "pending", "paid": "paid", "failed": "failed", "refunded": "refunded", "voided": "cancelled"}
 PENDING_TTL_MS = 24 * 3_600_000  # hosted links are not re-offered after a day; start again instead
 
@@ -41,7 +41,7 @@ def order_json(o: M.Order, full: bool = False) -> dict:
     if o.status == "created" and sandbox and M.now_ms() - o.at > PENDING_TTL_MS: state = "expired"
     d = {"id": o.id, "kind": o.kind, "label": LABEL.get(o.kind, o.kind.replace("_", " ").title()), "amount": o.amount, "currency": o.currency,
          "status": state, "testMode": bool(o.test_mode), "at": o.at, "paidAt": o.paid_at,
-         "canRetry": state == "pending" and o.status == "created" and bool(open_link(o.pay_url)) and M.now_ms() - o.at <= PENDING_TTL_MS, "restartRoute": RESTART.get(o.kind)}
+         "canRetry": state == "pending" and o.status == "created" and bool(open_link(o.pay_url)) and M.now_ms() - o.at <= PENDING_TTL_MS, "restartRoute": RESTART.get(o.kind), "restartParams": {"id": o.creator_id} if o.kind == "coaching" else None}
     if full:
         d.update({"statusNote": status_note(o), "providerRef": o.provider_ref,   # ONE LIST 684: no gateway name in the person's own view
                   "note": o.note or "",
@@ -96,6 +96,7 @@ def retry(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     from .first_release import payments_closed; payments_closed()
     o = own(db, u, oid); d = order_json(o)
     if d["status"] == "paid": raise HTTPException(409, "Already paid — nothing to retry")
+    from . import money_pauses; money_pauses.check_order(db, o.kind, o.note)
     if not d["canRetry"]: raise HTTPException(409, "This payment can't be reopened. Start again from where you were buying.")
     return {"orderId": o.id, "payUrl": o.pay_url, "testMode": bool(o.test_mode)}
 
@@ -120,7 +121,8 @@ def _doc(db: Session, o: M.Order, full: bool, taxed: set | None = None) -> dict:
     if not full: return d
     s = settings(db)
     if tax_inv:
-        d["tax"] = {"supplier": {"legalName": s["legalName"], "gstin": s["gstin"], "stateCode": s["stateCode"], "address": s["address"]},
+        from .gst import seller_for
+        d["tax"] = {"supplier": seller_for(db, snap.ref),      # R111: as when the sale was taxed
                     "placeOfSupply": snap.place_of_supply, "taxable": snap.taxable, "rateBps": snap.rate_bps, "cgst": snap.cgst, "sgst": snap.sgst,
                     "igst": snap.igst, "total": snap.gross, "number": no}   # R82 series number, or None while numbering is off
     refunds = db.scalars(select(RR.Refund).where(RR.Refund.order_id == o.id, RR.Refund.status == "processed").order_by(RR.Refund.id)).all()
@@ -149,4 +151,5 @@ def my_invoices(limit: int = Query(50, ge=1, le=100), before: str | None = Query
 def my_invoice(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     o = db.get(M.Order, oid)
     if not o or o.user_id != u.id or o.status not in ("paid", "refunded") or not o.paid_at: raise HTTPException(404, "Receipt not found")
+    from . import money_pauses; money_pauses.check(db, "receipts")
     return _doc(db, o, True)

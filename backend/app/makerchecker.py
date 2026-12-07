@@ -12,7 +12,9 @@ approval request that a *different* finance staff member must approve (then it e
   fee             the platform fee (feePercent), switching platform fees on/off, and the publishing / payouts / AI-generation
                   switches (owner R29 + vibeloop1, 1 Dec) when feeSwitches is on
   policy          loosening a safety policy outside money: resuming promotions after the kill switch, switching on
-                  non-skippable promotions, switching off media-rights enforcement or upload review (always, when enabled)
+                  non-skippable promotions, switching off media-rights enforcement or upload review (always, when enabled);
+                  also extending a plan for free, loosening earning, KYC or fraud settings, closing a dispute the bank hasn't decided
+  publish         what reaches many people at once: announcements, house ads, promos, brand drops, when publicPosts is on (OFF)
 Requests expire after expiryHours. Nobody — owner included — approves their own request. Everything is audited.
 Default is OFF so a fresh install with one owner keeps working; turn it on once a second finance staff account exists."""
 import contextvars
@@ -25,8 +27,8 @@ from . import models as M
 from .security import audit
 
 DEFAULTS = {"enabled": False, "adjustmentAbove": 0, "refundAbove": 1_000_000, "payoutAbove": 0, "commissionRules": True, "taxSettings": True,
-            "feeSwitches": True, "expiryHours": 72}
-ACTIONS = ("adjustment", "refund", "payout_paid", "commission", "credit_line", "tax", "fee", "policy", "hold_end")
+            "feeSwitches": True, "publicPosts": False, "appSettings": False, "expiryHours": 72}      # appSettings: settings changes wait for a second person (config_approval), also while "enabled" is off
+ACTIONS = ("adjustment", "refund", "payout_paid", "commission", "credit_line", "tax", "fee", "policy", "hold_end", "publish", "settings")
 FEE_SWITCHES = ("publishing", "payouts", "ai_generation")   # the three staging switches of the owner's 29 Nov answer (row 681)
 _executing: contextvars.ContextVar[bool] = contextvars.ContextVar("mc_executing", default=False)
 
@@ -59,6 +61,7 @@ def settings(db: Session) -> dict:
 
 def needed(db: Session, action: str, amount: int = 0) -> bool:
     s = settings(db)
+    if action == "settings": return s["appSettings"] and not _executing.get()
     if not s["enabled"] or _executing.get(): return False
     if action == "adjustment": return abs(amount) > s["adjustmentAbove"]
     if action == "refund": return amount >= s["refundAbove"]
@@ -67,6 +70,7 @@ def needed(db: Session, action: str, amount: int = 0) -> bool:
     if action == "credit_line": return amount > 0
     if action == "tax": return bool(s["taxSettings"])
     if action == "fee": return bool(s["feeSwitches"])
+    if action == "publish": return bool(s["publicPosts"])
     if action == "policy": return True  # no per-policy opt-out: with maker-checker on, loosening a safety policy always needs a second person
     return False
 
@@ -80,6 +84,13 @@ def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amou
     return JSONResponse(status_code=202, content={"approvalRequired": True, "request": req_json(r),
                                                   "message": "Sent for approval — a different finance staff member must approve it."})
 
+def asker(db: Session, p: dict, need: str) -> M.User:
+    """Content goes out in the name of who asked for it, with their own pictures: they must still be allowed to."""
+    from .perms import user_perms
+    u = db.get(M.User, p.get("by") or "")
+    if not u or u.suspended or need not in user_perms(db, u): raise HTTPException(409, "Whoever asked for this may no longer do it. Nothing was published")
+    return u
+
 def stop_off(db: Session, who: M.User, target: str, payload: dict, summary: str) -> JSONResponse | None:
     """Owner decision 50: putting an emergency stop ON is one person, at once. Taking it OFF is the owner, or two people, also while maker-checker is off."""
     return None if who.role == "owner" else gate(db, who, "policy", target, payload, 0, summary, always=True)
@@ -91,18 +102,27 @@ def req_json(r: ApprovalRequest) -> dict:
 
 
 # What staff look at when a request stayed "executing" (the server stopped in between): nothing here is ever carried out again by itself.
-LOOK = {"payout.send": "Payouts: is it processing or paid? Then the provider's dashboard. Never send it again from here before that.",
+LOOK = {"connect.emergency": "Connect: is the emergency stop off?", "feature.hold_release": "Feature switches: is the hold gone?",
+        "store_access": "Store: can the buyer still open the item? Then nothing was taken back.", "earn.tierLimits": "Creator earning: are the membership price limits the ones asked for?",
+        "subs.extend": "Subscriptions: does the plan end later, as asked?", "earn.settings": "Creator earning: are the settings the ones asked for?", "kyc.settings": "Payout details: is the check off?",
+        "risk.settings": "Fraud flags: are the limits the ones asked for?", "disputes.resolve": "Disputes: is it closed as asked?", "announce.send": "Announcements: was it sent? Never send it twice.",
+        "announce.gated": "Promotion Centre: is the announcement there?", "announce.rules": "Promotion Centre: are the announcement's rules the ones asked for?", "house.ads": "Boosts: are the ads the ones asked for?",
+        "promos.add": "Promos: is it there?", "promos.edit": "Promos: is it changed?", "drops.add": "Brand drops: is it there?", "drops.edit": "Brand drops: is it changed?",
+        "payout.send": "Payouts: is it processing or paid? Then the provider's dashboard. Never send it again from here before that.",
         "payout.paid": "Payouts: is it paid with this reference?", "payout.failed": "Payouts: is it failed and the amount back in the balance?",
         "refund.fail_unclear": "Refund Desk: is this refund failed? If not, what does the gateway list for it?", "ledger.unhold": "Disputes: is the creator still held?", "refund.create": "Refund Desk: is there a refund for this order and amount?",
-        "ledger.adjustment": "Ledger: is the adjustment there? Its key makes a second one impossible.", "ads.credit": "The advertiser's credit line.", "gst.settings": "GST settings.",
+        "ledger.adjustment": "Ledger: is the adjustment there? Its key makes a second one impossible.", "wallet.adjust": "Wallet: is the credit, debit or correction there? Its key makes a second one impossible.", "ads.credit": "The advertiser's credit line.", "gst.settings": "GST settings.", "pay.methods": "Payment methods: are they as this request asked?",
         "commission.create": "Commission rules: is the rule there?", "commission.end": "Commission rules: has it ended?", "commission.defaults": "Commission rules.",
         "promotions.settings": "Promotion settings.", "promotions.unkill": "Promotion settings.", "kill.off": "Kill switches: is it off?", "reach.resume": "Vibe Reach: is it running again?", "rights.settings": "Rights settings.", "makerchecker.settings": "Approval settings.",
-        "ads.policy": "Ads Pricing: is 'Ads Manager uses the price book' ON?", "kill.switch": "Kill switches: is the fee switch running again?",
-        "money.settings": "Money settings: is the platform fee the one asked for?", "plans.meta": "Plans: are the plan's details changed?",
+        "ads.policy": "Ads Pricing: is 'Ads Manager uses the price book' ON?", "kill.switch": "Kill switches: is the fee switch running again?", "adreview.settings": "Ads Desk: is the limit for two approvals the one asked for?",
+        "money.settings": "Money settings: is the platform fee the one asked for?", "plans.meta": "Plans: are the plan's details changed?", "ads.refund": "Ads page: is the refund in the campaign's wallet history? Its key makes a second one impossible.", "coupons.add": "Coupon codes: is the code there?",
         "plans.set": "Plans: is the plan's price the one asked for?", "prices.publish": "Price book: is the new version live?",
         "prices.range": "Price book: is the line's range the one asked for?", "prices.rollback": "Price book: is the earlier version live again?",
         "prices.rule_add": "Price book: is the rule there?", "prices.rule_delete": "Price book: is the rule gone?",
-        "credits.adjust": "Service credits: is the adjustment in the person's credit history? Its key makes a second one impossible."}
+        "trust.retention": "Trust rules: are the keep times the ones asked for?",
+        "credits.adjust": "Service credits: is the adjustment in the person's credit history? Its key makes a second one impossible.",
+        "trust.needed": "Certificates by profession: is it Needed?",
+        "config.layer": "App settings: are the values the ones asked for?"}
 STUCK_MS = 5 * 60_000
 
 # target → executor(db, payload, approver) ; registered by the modules that own the endpoints
@@ -191,11 +211,22 @@ def list_requests(status: str | None = "pending", action: str | None = None, lim
     if action: q = q.where(ApprovalRequest.action == action)
     return [{**req_json(r), "mine": r.requested_by == a.id} for r in db.scalars(q)]
 
+@router.get("/admin/approvals/content")
+def content_requests(a: M.User = Depends(STAFF_ANY), db: Session = Depends(get_db)):
+    """What waits before it reaches many people, for those who may decide it and for who asked: they needn't have the finance permission."""
+    from .perms import user_perms
+    expire_old(db); db.commit(); mine = user_perms(db, a)
+    rows = db.scalars(select(ApprovalRequest).where(ApprovalRequest.action == "publish", ApprovalRequest.status == "pending").order_by(ApprovalRequest.at.desc()).limit(100))
+    return [{**req_json(r), "mine": r.requested_by == a.id} for r in rows if r.requested_by == a.id or approver_perm(r) in mine]
+
 class DecideIn(BaseModel): note: str = Field(default="", max_length=300)
 
 def approver_perm(r: "ApprovalRequest") -> str:
     """Who may decide a request: finance for money; resuming publishing or AI generation is an ops/safety call (vibeloop2)."""
     if r.target == "kill.switch" and (r.payload or {}).get("key") in ("publishing", "ai_generation"): return "ops.write"
+    if r.target == "feature.hold_release": return "ops.write"
+    if r.action == "publish": return "marketing.write" if r.target in ("house.ads", "promos.add", "promos.edit", "drops.add", "drops.edit") else "content.write"
+    if r.target == "config.layer" and not (r.payload or {}).get("money"): return "config.write"
     return "finance.write"
 
 def _may_decide(db: Session, rid: str, a: M.User, request: Request):
@@ -209,6 +240,8 @@ def _may_decide(db: Session, rid: str, a: M.User, request: Request):
 @router.post("/admin/approvals/requests/{rid}/approve")
 def approve(rid: str, request: Request, b: DecideIn | None = None, a: M.User = Depends(STAFF_ANY), db: Session = Depends(get_db)):
     _may_decide(db, rid, a, request)
+    from .settings_guard import need
+    if approver_perm(db.get(ApprovalRequest, rid)) == "finance.write": need(db, a, "finance.approve", "Approving")      # a role can have it taken away
     return req_json(decide(db, rid, a, True, (b.note if b else "")))
 
 @router.post("/admin/approvals/requests/{rid}/reject")
@@ -218,7 +251,7 @@ def reject(rid: str, b: DecideIn, request: Request, a: M.User = Depends(STAFF_AN
     return req_json(decide(db, rid, a, False, b.note))
 
 @router.post("/admin/approvals/requests/{rid}/cancel")
-def cancel(rid: str, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def cancel(rid: str, a: M.User = Depends(STAFF_ANY), db: Session = Depends(get_db)):
     r = db.get(ApprovalRequest, rid, with_for_update=True, populate_existing=True)   # or a decision made meanwhile would be written over
     if not r or r.requested_by != a.id: raise HTTPException(404, "Request not found")
     if r.status != "pending": raise HTTPException(409, f"Request is {r.status}")
@@ -247,13 +280,20 @@ def attention(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
 @router.get("/admin/approvals/settings")
 def get_settings(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return settings(db)
 
+def _somebody_else(db: Session, a: M.User):
+    """With nobody else to approve, no setting could ever be changed again, this one neither."""
+    from .perms import STAFF_ROLES, user_perms
+    have = set()
+    for u in db.scalars(select(M.User).where(M.User.role.in_(["owner", *STAFF_ROLES]), M.User.id != a.id, M.User.suspended.is_(False))): have |= {"config.write", "finance.write"} if u.role == "owner" else user_perms(db, u)
+    if not {"config.write", "finance.write"} <= have: raise HTTPException(409, "First somebody else on the team needs the permission to approve settings, and somebody the one to approve money")
+
 @router.put("/admin/approvals/settings")
 def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Changing these settings is itself protected: when maker-checker is on, turning it OFF or loosening it needs
     approval from a different finance staff member."""
     s = settings(db); new = dict(s)
     for k, v in b.items():
-        if k in ("enabled", "commissionRules", "taxSettings", "feeSwitches"):
+        if k in ("enabled", "commissionRules", "taxSettings", "feeSwitches", "publicPosts", "appSettings"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         elif k in ("adjustmentAbove", "refundAbove", "payoutAbove"):
             if not isinstance(v, int) or not 0 <= v <= 1_000_000_000: raise HTTPException(400, f"{k} is in paise (0–₹1,00,00,000)")
@@ -263,8 +303,10 @@ def put_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db
         new[k] = v
     loosening = s["enabled"] and (not new["enabled"] or (s["commissionRules"] and not new["commissionRules"])
                                    or (s["taxSettings"] and not new["taxSettings"])
-                                   or (s["feeSwitches"] and not new["feeSwitches"])
+                                   or (s["feeSwitches"] and not new["feeSwitches"]) or (s["publicPosts"] and not new["publicPosts"])
                                    or any(new[k] > s[k] for k in ("adjustmentAbove", "refundAbove", "payoutAbove")))
+    loosening = loosening or (s["appSettings"] and not new["appSettings"])
+    if new["appSettings"] and not s["appSettings"]: _somebody_else(db, a)
     if loosening and not _executing.get():
         g = gate(db, a, "commission", "makerchecker.settings", b, 0, f"loosen maker-checker: {b}")
         if g: return g

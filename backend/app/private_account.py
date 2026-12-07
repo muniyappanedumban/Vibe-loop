@@ -82,3 +82,24 @@ def for_app(u: M.User) -> dict | None:
     """What /bootstrap answers. Complete: today's app replaces its whole block with this and reads guardWords without asking whether it is there."""
     pv = (u.social or {}).get("privacy")
     return {**DEMO, **pv, "privateAccount": is_private(u)} if pv else {**DEMO, "privateAccount": True} if is_private(u) else None
+
+NEW_DAYS = 7
+
+def holds(db: Session, author: M.User, by: M.User, text: str) -> bool:
+    """Does this comment wait for the Drop's author? The one question for a new comment and for an edited one. Their own never waits: nobody could let it through."""
+    if author.id == by.id: return False
+    g = (author.social or {}).get("privacy") or {}
+    if g.get("commentGuard", True) and any(w.lower() in text.lower() for w in g.get("guardWords", DEMO["guardWords"])): return True      # the words the screen shows
+    if db.get(M.Edge, (author.id, "restrict", by.id)) is not None or guarded(db, author, by): return True
+    from . import ai_spam; return ai_spam.should_hold(db, author, text)      # R71: spam/scam (features.ai_spam OFF)
+
+def guarded(db: Session, author: M.User, by: M.User) -> bool:
+    """Audit C4 (features.commentFilters OFF): the author asked to review comments of people who don't follow them, or of accounts younger than a week.
+    Friends are never held. The same hold as for guard words: the author lets a comment through or not. Emojis are guard words."""
+    from .realtime import feature
+    pv = (author.social or {}).get("privacy") or {}
+    if not (pv.get("guardStrangers") is True or pv.get("guardNew") is True) or not feature(db, author, "commentFilters"): return False
+    from .v2common import are_friends
+    if are_friends(db, author.id, by.id): return False
+    if pv.get("guardNew") is True and M.now_ms() - (by.created_at or 0) < NEW_DAYS * 86_400_000: return True
+    return pv.get("guardStrangers") is True and db.get(M.Edge, (by.id, "follow", author.id)) is None

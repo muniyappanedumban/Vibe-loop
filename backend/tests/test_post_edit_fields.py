@@ -136,3 +136,13 @@ def test_chat_share_and_notice_frames(client, riya):
     with client.websocket_connect(f"/ws?token={tok(a1)}") as ws:
         recv_until(ws, "hello"); r = client.post("/bridge/share", headers=riya, json={"convId": "cv_u1", "type": "post", "id": "pe_shown"}); assert r.status_code == 200 and not _bad(r.text)
         assert not _bad(json.dumps(recv_until(ws, "message.new")))
+
+def test_the_admins_reaction_list(client, riya, monkeypatch):
+    """defaults.glow.reactions: a quick reaction that is off can't be added, only taken back. The heart is the Like and stays."""
+    from app import user_app as UA
+    react = lambda k: client.post("/posts/p1/react", headers=riya, json={"key": k}).status_code  # noqa: E731
+    real = UA.setting; assert react("fire") == 200
+    monkeypatch.setattr(UA, "setting", lambda db, path, *a, **k: ["clap"] if path == "defaults.glow.reactions" else real(db, path, *a, **k))
+    assert [react(k) for k in ("boom", "fire", "fire", "clap", "heart", "m42", "wow")] == [403, 200, 403, 200, 200, 200, 400]
+    old = {"defaults": {"glow": {"reactions": ["heart", "wow"]}}}      # saved when the setting did nothing
+    assert UA.get(old, "defaults.glow.reactions") == UA.REACTIONS and UA.validate(old) is None and UA.validate({"defaults": {"glow": {"reactions": ["gone"]}}})

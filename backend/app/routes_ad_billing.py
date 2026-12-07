@@ -81,10 +81,11 @@ def spendable(db: Session, adv_id: str) -> int:
     from .routes_advertisers import wallet
     return wallet(db, adv_id) + (profile(db, adv_id).credit_limit or 0)
 
+IST_MS = 19_800_000
 def month_spend(db: Session, adv_id: str, now: int) -> int:
     from .routes_advertisers import month_range
     import datetime as dt
-    start, end, _ = month_range(dt.datetime.fromtimestamp(now / 1000, dt.timezone.utc).strftime("%Y-%m"))
+    start, end, _ = month_range(dt.datetime.fromtimestamp((now + IST_MS) / 1000, dt.timezone.utc).strftime("%Y-%m"))
     return -int(db.scalar(select(func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(
         A.AdWalletEntry.advertiser_id == adv_id, A.AdWalletEntry.kind == "spend", A.AdWalletEntry.at >= start, A.AdWalletEntry.at < end)) or 0)
 
@@ -107,8 +108,8 @@ def after_spend(db: Session, adv_id: str):
     adv = db.get(A.Advertiser, adv_id)
     if not adv: return
     b.alerted_at = now
-    db.add(M.Notice(user_id=adv.owner_id, kind="business", title="Ad balance is low",
-                    body=f"Below ₹{b.recharge_below / 100:g}. Tap to add ₹{b.recharge_amount / 100:g} and keep your ads running.", route="BusinessBilling"))
+    from .notice_words import say
+    db.add(M.Notice(user_id=adv.owner_id, kind="business", title=(w := say(db, "ads.low", limit=f"₹{b.recharge_below / 100:g}", add=f"₹{b.recharge_amount / 100:g}"))[0], body=w[1], route="BusinessBilling"))
 
 
 # ---------------- advertiser ----------------
@@ -159,7 +160,7 @@ def inv_json(i: AdInvoice, db: Session, full: bool = False) -> dict:
          "dueAt": i.due_at, "at": i.at, "advertiserId": i.advertiser_id}
     if full:
         s = gst.settings(db); adv = db.get(A.Advertiser, i.advertiser_id)
-        d["seller"] = {"legalName": s["legalName"], "gstin": s["gstin"], "stateCode": s["stateCode"], "address": s["address"]}
+        d["seller"] = gst.seller_for(db, f"adinv:{i.advertiser_id}:{i.month}")      # R111: as when the invoice was made
         d["buyer"] = {"name": (adv.legal_name or adv.business_name) if adv else "", "address": adv.address if adv else "", "gstin": i.buyer_gstin}
         d["sac"] = "998365"  # SAC: sale of internet advertising space
         d["lines"] = [{"description": f"Online advertising services, {i.month}", "taxable": i.taxable, "rateBps": int(s["rateBps"]) if i.tax_invoice else 0}]
@@ -179,6 +180,7 @@ def my_invoice(iid: str, u: M.User = Depends(current_user), db: Session = Depend
     from .routes_advertisers import my_adv
     a = my_adv(db, u); i = db.get(AdInvoice, iid)
     if not i or i.advertiser_id != a.id: raise HTTPException(404, "Invoice not found")
+    from . import money_pauses; money_pauses.check(db, "receipts")
     return inv_json(i, db, full=True)
 
 
@@ -208,11 +210,21 @@ def _next_number(db: Session, fy: str, kind: str) -> tuple[int, str]:
     seq = int(db.scalar(select(func.coalesce(func.max(AdInvoice.seq), 0)).where(AdInvoice.fy == fy, AdInvoice.kind == kind)) or 0) + 1
     return seq, f"VL/{fy}/{'A' if kind == 'invoice' else 'C'}/{seq:06d}"
 
+def _span(db: Session, month: str) -> tuple[int, int]:
+    """The spend an invoice covers: a month in India. Invoices made before 3 Dec 2026 cover UTC months, which end 5:30 hours later: up to the newest of those months
+    the old limits stay, and the month after it starts where they stop, so no hour is billed twice or never."""
+    from .kvutil import kv_lock
+    from .routes_advertisers import month_range
+    r = db.get(M.KV, ("money", "adUtcMonths")) or kv_lock(db, "money", "adUtcMonths", {"last": db.scalar(select(func.max(AdInvoice.month))) or ""})
+    start, end, _ = month_range(month); last = r.value["last"]
+    if last and month <= last: return start + IST_MS, end + IST_MS
+    return (start + IST_MS if last and month_range(last)[1] == start else start), end
+
 def issue(db: Session, adv: A.Advertiser, month: str, by: str) -> AdInvoice | None:
     """One invoice (or credit note) per advertiser per month from net spend (spend − refunds booked that month)."""
     from .routes_advertisers import month_range
     if db.scalar(select(AdInvoice.id).where(AdInvoice.advertiser_id == adv.id, AdInvoice.month == month)): return None
-    start, end, _ = month_range(month)
+    start, end = _span(db, month)
     rows = db.execute(select(A.AdWalletEntry.kind, func.coalesce(func.sum(A.AdWalletEntry.amount), 0)).where(
         A.AdWalletEntry.advertiser_id == adv.id, A.AdWalletEntry.kind.in_(("spend", "refund")), A.AdWalletEntry.at >= start, A.AdWalletEntry.at < end
     ).group_by(A.AdWalletEntry.kind)).all()
@@ -222,7 +234,7 @@ def issue(db: Session, adv: A.Advertiser, month: str, by: str) -> AdInvoice | No
     s = gst.settings(db); bp = profile(db, adv.id)
     buyer_gstin = bp.gstin or (adv.tax_id.strip().upper() if gst.valid_gstin(adv.tax_id.strip().upper()) else "")
     kind = "invoice" if net > 0 else "credit_note"
-    fy = gst.fy_of(end - 1)
+    fy = gst.fy_of(month_range(month)[0])
     taxable, cgst, sgst, igst, pos, taxed = abs(net), 0, 0, 0, bp.state_code or s["stateCode"], False
     if gst.on(db):
         snap = gst.snapshot(db, "ad_spend", f"adinv:{adv.id}:{month}", net, adv.id, buyer_gstin=buyer_gstin or None, buyer_state=bp.state_code or None)
@@ -235,6 +247,7 @@ def issue(db: Session, adv: A.Advertiser, month: str, by: str) -> AdInvoice | No
                         due_at=(M.now_ms() + bp.credit_terms_days * DAY) if bp.credit_limit else None)
         try:
             with db.begin_nested(): db.add(inv); db.flush()
+            gst.keep_seller(db, f"adinv:{adv.id}:{month}")      # R111: the seller as of issue, also for invoices without GST
         except IntegrityError:
             if db.scalar(select(AdInvoice.id).where(AdInvoice.advertiser_id == adv.id, AdInvoice.month == month)): return None
             continue
@@ -275,6 +288,7 @@ class GstIn(BaseModel):
     stateCode: str = Field(default="33", pattern=r"^[0-9]{2}$")
     rateBps: int = Field(default=1800, ge=0, le=2800)
     legalName: str = Field(default="VibeLoop", max_length=160)
+    gstLegalName: str | None = Field(default=None, min_length=2, max_length=160)   # owner R111b: the GST-registered seller name printed on invoices; left out = kept
     address: __import__("app.india_types", fromlist=["INAddress"]).INAddress = ""
 
 @router.get("/admin/gst/settings")
@@ -287,11 +301,14 @@ def put_gst(b: GstIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if b.enabled and not gst.valid_gstin(g): raise HTTPException(400, "Turning GST on needs a valid platform GSTIN")
     if g and g[:2] != b.stateCode: raise HTTPException(400, "GSTIN's first two digits must match the state code")
     if (r := MC.gate(db, a, "tax", "gst.settings", b.model_dump(), 0, f"GST {'on' if b.enabled else 'off'} {g or '-'} {b.rateBps / 100:g}%")): return r
-    kv = db.get(M.KV, ("money", "gst"))
-    val = {**b.model_dump(), "gstin": g}
+    kv = db.get(M.KV, ("money", "gst")); cur = gst.settings(db)
+    name = b.gstLegalName.strip() if b.gstLegalName else cur.get("gstLegalName") or gst.DEFAULTS["gstLegalName"]   # gstLegalName left out: the stored one stays
+    val = {**b.model_dump(), "gstin": g, "gstLegalName": name}
+    if (name, g, b.stateCode, b.address) != (cur.get("gstLegalName"), cur.get("gstin"), cur.get("stateCode"), cur.get("address")):
+        gst.freeze_sellers(db)      # older documents keep the seller they were made with
     if kv: kv.value = val
     else: db.add(M.KV(ns="money", key="gst", value=val))
-    audit(db, a.handle, "gst.settings", f"enabled={b.enabled} gstin={g or '-'} rate={b.rateBps}"); db.commit()
+    audit(db, a.handle, "gst.settings", f"enabled={b.enabled} gstin={g or '-'} rate={b.rateBps} gstLegalName={name}"); db.commit()
     return {**gst.settings(db), "on": gst.on(db)}
 
 def _period(frm: str, to: str) -> tuple[int, int]:
@@ -315,7 +332,7 @@ def gst_report_csv(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$")
     w.writerow(["date", "source", "ref", "party", "buyer_gstin", "place_of_supply", "gross", "taxable", "rate_pct", "cgst", "sgst", "igst", "test_mode"])
     import datetime as dt
     for x in gst.report(db, s, e, includeTest)["rows"]:
-        w.writerow([dt.datetime.fromtimestamp(x.at / 1000, dt.timezone.utc).strftime("%Y-%m-%d"), x.source, x.ref, x.party_id or "", x.buyer_gstin or "",
+        w.writerow([dt.datetime.fromtimestamp((x.at + IST_MS) / 1000, dt.timezone.utc).strftime("%Y-%m-%d"), x.source, x.ref, x.party_id or "", x.buyer_gstin or "",
                     x.place_of_supply, *(f"{v / 100:.2f}" for v in (x.gross, x.taxable)), f"{x.rate_bps / 100:g}",
                     *(f"{v / 100:.2f}" for v in (x.cgst, x.sgst, x.igst)), "yes" if x.test_mode else "no"])
     audit(db, a.handle, "gst.export", f"{frm}..{to}"); db.commit()

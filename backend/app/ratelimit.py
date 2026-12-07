@@ -8,7 +8,7 @@ Backends (same interface: hit(key, limit, window_sec) -> None | retry_after_seco
                     error is logged — never fail-open for OTP/login brute force.
 
 Buckets: auth buckets (15 min windows, keyed by identifier + IP) and write buckets (per user AND per client IP)."""
-import logging, math, threading, time, uuid
+import ipaddress, logging, math, threading, time, uuid
 from collections import deque
 from fastapi import Depends, HTTPException, Request
 from .config import REDIS_URL, TRUST_PROXY
@@ -81,28 +81,39 @@ SlidingWindowLimiter = MemoryBackend  # backwards-compatible name
 
 # ---------- auth buckets: identifier + IP, 15-minute window ----------
 WINDOW = 15 * 60
-LIMITS = {"otp_request": 5, "otp_verify": 10, "login": 10, "register": 5, "mfa_verify": 8, "export": 3, "appeal": 5, "hiring": 30, "device_code": 30, "handle_check": 30,
+LIMITS = {"otp_request": 5, "otp_verify": 10, "login": 10, "register": 5, "mfa_verify": 8, "export": 3, "appeal": 5, "hiring": 30, "device_code": 30, "handle_check": 30, "sound_clip": 30,
+          "refresh": 30,   # renewing a sign-in: per session; the code can't be guessed
           "session_end": 60, "session_end_one": 6}   # many phones share one address; a refused one is tried again later
+# The same 15 minutes for one network address. Indian mobile networks put thousands of people behind one, so these only stop a flood;
+# guessing is stopped by the limit per account above, by the tries per code and by ato.py.
+NET_LIMITS = {"otp_request": 100, "otp_verify": 300, "login": 300, "refresh": 6000, "register": 100, "mfa_verify": 300, "export": 100, "appeal": 100,
+              "handle_check": 1000, "session_end": 1000,
+              "recovery": 20, "pow": 100, "password": 300}      # only per address: an own count each
 
 def _deny(retry: int):
     raise HTTPException(429, "Too many attempts — try again later", headers={"Retry-After": str(retry)})
 
 # Daily caps on top of the 15-minute buckets (#137: OTP sends per phone/email/IP per day).
-DAILY = {"otp_send": 20}
-def enforce_daily(bucket: str, *keys: str):
-    limit = DAILY[bucket]
-    for k in keys:
-        if not k: continue
-        retry = limiter.hit(f"{bucket}:day:{k}", limit, 86_400)
-        if retry: _deny(retry)
+DAILY = {"otp_send": 20, "contact_match": 5, "contact_match_ip": 2000}      # per IP high: mobile networks put many people behind one
+NET_DAILY = {"otp_send_sms": 500, "otp_send_email": 2000}      # a day; an SMS costs money
+def net(ip: str) -> str:
+    """The address that is counted. IPv6: the /64, because one phone can take any address inside its own."""
+    try: a = ipaddress.ip_address(ip)
+    except ValueError: return ip
+    if a.version == 4: return ip
+    return str(a.ipv4_mapped) if a.ipv4_mapped else str(ipaddress.ip_network((a, 64), strict=False))
 
-def enforce(bucket: str, *keys: str):
-    """Apply the bucket limit to each key (identifier, client IP). Raises 429 with Retry-After."""
-    limit = LIMITS[bucket]
+def enforce_daily(bucket: str, *keys: str, ip: str = ""):
+    """keys: people, numbers, addresses of mail. ip: the network address, with its own higher limit."""
     for k in keys:
-        if not k: continue
-        retry = limiter.hit(f"{bucket}:{k}", limit, WINDOW)
-        if retry: _deny(retry)
+        if k and (retry := limiter.hit(f"{bucket}:day:{k}", DAILY[bucket], 86_400)): _deny(retry)
+    if ip and (retry := limiter.hit(f"net:{bucket}:day:{net(ip)}", NET_DAILY[bucket], 86_400)): _deny(retry)
+
+def enforce(bucket: str, *keys: str, ip: str = ""):
+    """The bucket's limit for each key (an account, a number, a code), and its higher one for the network address. Raises 429 with Retry-After."""
+    for k in keys:
+        if k and (retry := limiter.hit(f"{bucket}:{k}", LIMITS[bucket], WINDOW)): _deny(retry)
+    if ip and (retry := limiter.hit(f"net:{bucket}:{net(ip)}", NET_LIMITS[bucket], WINDOW)): _deny(retry)
 
 # ---------- write buckets: (per-user limit, per-IP limit, window seconds) ----------
 # Per-IP limits are higher because many users can share one IP (carrier NAT, offices).
@@ -110,6 +121,7 @@ WRITE_LIMITS = {
     "message":        (60, 600, 60),     # chat messages / town messages
     "conv_create":    (20, 200, 600),
     "post":           (30, 300, 600),
+    "trust_write":    (10, 100, 3600),   # R123 vault documents, files and checks (vibeloop2)
     "comment":        (30, 300, 600),
     "edge":           (300, 30000, 600),   # follow / like / save / block toggles (scale suite: were unlimited)
     "react":          (300, 30000, 600),   # post reactions, comment likes. Per IP high: a college/office NAT or mobile CGNAT is many people
@@ -117,8 +129,11 @@ WRITE_LIMITS = {
     "game_move":      (80, 800, 60),      # R77 turn moves (vs computer: each one costs a search)
     "game_match":     (30, 300, 600),     # R77 matchmaking requests
     "search_click":   (30, 300, 86400),   # R71 search clicks: 30 a day per person count at most
+    "report_repeat":  (120, 1200, 3600),  # the same report sent again (POST /speakup with an id): not a new one, still not an open door
     "report":         (20, 200, 3600),
+    "ad_estimate":    (10, 100, 600),     # R113: a reach estimate can count many accounts (vibeloop2 MED); cached 10 min per targeting
     "assistant":      (60, 600, 3600),
+    "studio_write":   (20, 200, 3600),   # R132 writing help: each one keeps the text model busy for seconds
     "insights":       (120, 600, 3600),   # creator insights / growth / audience reads (R53)   # Saathi questions (R44 item 10): its own bucket, no longer the reports one   # /reports + /speakup (speakup also has a daily cap)
     "friend_request": (30, 300, 3600),
     "upload_init":    (60, 600, 3600),   # /uploads (resumable start) + /media
@@ -128,9 +143,15 @@ WRITE_LIMITS = {
     "search":         (120, 3000, 60),     # search v3 queries per minute (typing-as-you-search included)
     "pref":           (120, 1200, 3600),   # content preferences (Not interested, mute, hide)
     "promo_event":    (300, 30000, 3600),
+    "coupon":         (20, 400, 3600),    # trying coupon codes
     "fee_quote":      (60, 600, 3600),     # GET /money/fee-quote: rates may be per creator; no bulk reading of every creator's rate  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
     "link_preview":   (30, 300, 60),       # GET /link-preview: each miss fetches a page (cached a day after)
+    "sealed_keys":    (20, 200, 3600),     # R23 (b): POST /keys/upload (device keys, one-time keys): a phone tops up a few times an hour
+    "sealed_query":   (120, 1200, 600),    # R23 (b): POST /keys/query (device lists of people one shares a chat with)
+    "sealed_claim":   (120, 1200, 3600),   # R23 (b): POST /keys/claim (plus the per-device 5 an hour inside)
+    "sealed_send":    (120, 1200, 60),     # R23 (b): PUT /sendToDevice (key shares to group members' devices)
     "chat_export":    (3, 30, 3600),     # R21 chat PDF export: 3 per person per hour  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
+    "invite_item":    (30, 200, 3600),   # shared items: inviting people to a shared list or item (was added at request time, so the admin settings missed it)
 }
 
 def client_ip(req: Request) -> str:
@@ -143,15 +164,35 @@ def client_ip(req: Request) -> str:
 ADMIN_KEYS = {"react": ("limits.reactRatePerUser10m", "limits.reactRatePerIp10m"), "edge": ("limits.edgeRatePerUser10m", "limits.edgeRatePerIp10m")}   # R96: admin keys win
 
 
+_REGISTERED = dict(WRITE_LIMITS)   # the values the admin keys were registered with (user_app.SETTINGS defaults), taken once at import
+
+
+def rate_keys(bucket: str) -> tuple[str, str]:
+    """R96 write-rate table: every bucket's admin keys (edge/react keep their earlier names)."""
+    return ADMIN_KEYS.get(bucket) or (f"limits.rate.{bucket}.perUser", f"limits.rate.{bucket}.perIp")
+
+
+def rate_range(bucket: str) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Security floor and ceiling around the code default, so an admin can tune but never switch a limit off or lock people out:
+    per person d/10 .. d*10, per IP d/10 .. d*100 (shared IPs). Reports and game ticks never go below the default: reporting harm is never made harder, and live games need their tick rate."""
+    if bucket == "react" or bucket == "edge": return (10, 100_000), (100, 10_000_000)      # as set when these keys were made (vibeloop8)
+    pu, pi, _ = WRITE_LIMITS[bucket]
+    keep = bucket in ("report", "report_repeat", "game_tick")      # never below the default: reporting harm; live games need ~20 ticks a second (vibeloop5)
+    return ((pu if keep else max(1, pu // 10), pu * 10), (pi if keep else max(1, pi // 10), pi * 100))
+
+
 def admin_limits(db, bucket: str, u=None) -> tuple[int, int] | None:
-    """(per person, per IP) from the admin keys of this bucket, clamped to their ranges; None for a bucket without keys."""
-    if bucket not in ADMIN_KEYS: return None
+    """(per person, per IP) from the admin keys of this bucket, clamped to rate_range; the code value when unset or unreadable."""
+    if bucket not in WRITE_LIMITS: return None
     from .user_app import setting
-    pu, pi, _ = WRITE_LIMITS[bucket]; ku, ki = ADMIN_KEYS[bucket]
-    def get(k, d, lo, hi):
-        try: return max(lo, min(int(setting(db, k, None) or d), hi))   # base layer only: no per-person config resolve (a follower count) on every like, and no zone a person could move into
+    pu, pi, _ = WRITE_LIMITS[bucket]; ku, ki = rate_keys(bucket); (ul, uh), (il, ih) = rate_range(bucket); ru, ri, _ = _REGISTERED.get(bucket, (None, None, None))
+    def get(k, d, reg, lo, hi):
+        try:
+            v = setting(db, k, None)   # base layer only: no per-person config resolve (a follower count) on every like, and no zone a person could move into
+            if v is None or v == reg: return d   # nothing set by an admin (the registered default): the code's WRITE_LIMITS, read live (one source)
+            return max(lo, min(int(v) or d, hi))
         except (TypeError, ValueError): return d
-    return get(ku, pu, 10, 100_000), get(ki, pi, 100, 10_000_000)
+    return get(ku, pu, ru, ul, uh), get(ki, pi, ri, il, ih)
 
 
 def enforce_write(bucket: str, user_id: str, ip: str, db=None, u=None):
@@ -162,10 +203,17 @@ def enforce_write(bucket: str, user_id: str, ip: str, db=None, u=None):
 
 # ---------- public reads: per client IP only (security O3, denial of service; generous because many people share one IP) ----------
 IP_LIMITS = {                     # (requests per IP, window seconds)
+    "theme_preview": (120, 60),
+    "promo_link":    (300, 60),     # GET /l/{code}: many people behind one address open the same poster
+    "passkey":       (120, 60),     # POST /auth/passkey/*: nothing to guess, and many people share one IP
+    "trust_catalogue": (120, 60),   # GET /trust/seals/catalogue (R123, public)     # GET /themes/{code}: a shared theme's preview; codes can't be guessed in bulk (vibeloop5)
+    "partner_feed": (120, 60),      # POST /partner-api/compare/feed (signed by the partner; 500 products a call)
     "help_search":  (300, 60),      # GET /support/help/search (300: a college or office NAT searching at once, vibeloop2)
     "geo":          (300, 60),      # GET /geo/pin/{pin}, /geo/zones-of (forms look up as people type)
     "measure":      (3000, 60),     # POST /measure/conversions, GET /measure/px.gif (an advertiser's server or many visitors behind one IP)
-    "sandbox_pay":  (30, 60),       # GET/POST /sandbox/pay/{oid} (staging test checkout)
+    "sandbox_pay":  (30, 60),
+    "public_legal": (60, 60),       # GET /public/legal: the registered business name, cached; a page load asks once (R111a)
+    "cert_verify":  (60, 60),       # GET /certificates/{no}: no guessing numbers in bulk       # GET/POST /sandbox/pay/{oid} (staging test checkout)
 }
 
 def ip_limit(bucket: str):
@@ -179,8 +227,10 @@ def ip_limit(bucket: str):
 def write_limit(bucket: str):
     """FastAPI dependency: authenticated write endpoint limited per user and per IP. Returns the current user."""
     from .security import current_user
-    def dep(req: Request, u=Depends(current_user)):
-        enforce_write(bucket, u.id, client_ip(req))
+    from .db import get_db
+    WRITE_LIMITS[bucket]   # an unknown bucket fails at import
+    def dep(req: Request, u=Depends(current_user), db=Depends(get_db)):
+        enforce_write(bucket, u.id, client_ip(req), db, u)   # R96: the admin's value for this bucket (clamped), else the code's
         if bucket != "report" and (u.profile or {}).get("teen"):  # DPDP s9: under-18 writes wait for guardian consent (switch on); reporting harm never waits
             from .db import SessionLocal
             from .routes_trust import consent_block

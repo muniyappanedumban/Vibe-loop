@@ -6,7 +6,7 @@ listed; a name put into a variable and then into an f-string; calls through obje
 import ast
 import pathlib
 
-RULES = {"gone_for", "hidden_from", "leaving", "leaving_ids", "away_ids", "removed", "can_see", "viewable_post", "Viewer", "can_view", "profile_owner", "hidden_private", "no_sale"}
+RULES = {"gone_for", "hidden_from", "leaving", "leaving_ids", "away_ids", "removed", "can_see", "viewable_post", "Viewer", "can_view", "profile_owner", "hidden_private", "no_sale", "Leaving", "Away", "away_sql", "personal_sql", "personal_hidden", "Personal"}   # Leaving: leaving.Leaving, the list asked about the people in hand (vibeloop8, scale)
 IN_ADDONS = {"blocked_between", "blocked_ids", "blocked_set"}      # leaving's own there (the imports are looked at); in core files they know nothing of leaving and don't count
 
 SHOW = {"user_json", "creator_json", "who", "person_json"}
@@ -85,14 +85,26 @@ KEPT = {
     "no person's name: price-item names (price book), a staff handle into the audit, the live's own fields without its host (FINAL B, vibeloop2)": [
         "GET /badges/types", "GET /me/service-orders", "GET /me/service-orders/{oid}/receipt", "GET /media/{name}", "GET /pricing", "POST /auth/session/end",
         "POST /live/scheduled", "POST /live/scheduled/{lid}/remind", "POST /live/scheduled/{lid}/start", "POST /me/badges/{t}/apply", "POST /pricing/quote", "POST /pricing/quotes/{qid}/confirm"],
-    "inside a chat: the members' own record (leaving.py: chats stay)": ["GET /conv/{cid}/export.pdf"],
+    "inside a chat: the members' own record (leaving.py: chats stay); publish_msg sends a chat message to the chat's members only": ["GET /conv/{cid}/export.pdf",
+        "DELETE /me/lifereel/shares/{sid}", "DELETE /messages/{mid}", "PATCH /messages/{mid}", "POST /conv/{cid}/group/reports/{rid}/resolve", "POST /conv/{cid}/leave",
+        "POST /conv/{cid}/rooms/template", "POST /me/lifereel/shares/{sid}/send", "POST /messages/{mid}/forward", "POST /messages/{mid}/open", "POST /messages/{mid}/pin",
+        "POST /messages/{mid}/react", "POST /messages/{mid}/vote", "PUT /conv/{cid}/bans/{uid}"],
+    "the person themselves: a sign-in or step-up code to their own address, the accounts on their own phone number, their own profile card, their own held comments (only they see them) (joined-c1, vibeloop8 tab)": [
+        "POST /auth/otp/request", "POST /auth/otp/resend", "POST /me/phone/start", "POST /me/step-up/code", "POST /auth/phone/ask", "POST /auth/phone/known", "POST /auth/phone/open",
+        "POST /auth/phone/prove", "GET /me/phone/accounts", "POST /me/phone/accounts/{uid}", "DELETE /me/phone/accounts/{uid}", "GET /me/profile-card", "GET /me/profile-card.pdf"],
+    "no person's name: counts only (boost reach), the groups and towns the person runs, search words that PEOPLE or more searched with names taken out (search_pause.no_names), erasure of the person's own AI rows (joined-c1, vibeloop8 tab)": [
+        "GET /boosts", "GET /boosts/{bid}", "POST /boosts", "POST /boosts/{bid}/stop", "GET /lead-forms/join-targets", "GET /search/trending", "PUT /me/ai", "PUT /settings"],
+    "staff or a company: a store item taken back after a second person approves (the buyer is not shown to others); a company's own page with its jobs; a report goes to staff only (joined-c1, vibeloop8 tab)": [
+        "POST /store/products/{pid}/revoke", "GET /companies/{oid}", "POST /addons/b12/deals/{did}/report"],
+    "SafeCircle: a call for help still reaches the helpers the person chose while one of them is leaving; erased people get nothing (safe_arrival.later). Owner decided 4 Dec, relayed by vibeloop1: keep it (joined-c1, vibeloop8 tab)": [
+        "POST /safe-circle"],
     "asked by the helper that loads the thing (get_..., leaving's blocked_between), or the author's own change": [
         "DELETE /addons/b10/polls/{qid}/vote", "DELETE /addons/b5/moodboards/{bid}/pins/{pid}", "GET /addons/b12/fits/{fid}", "GET /addons/b12/pets/{pid}",
-        "GET /addons/b13/guides/{gid}", "GET /addons/b13/needs/{vid}", "GET /addons/b4/meetups/{mid}", "GET /addons/b5/moodboards/{bid}", "PATCH /addons/b5/moodboards/{bid}",
+        "GET /addons/b13/guides/{gid}", "GET /addons/b13/needs/{vid}", "GET /addons/b5/moodboards/{bid}", "PATCH /addons/b5/moodboards/{bid}",
         "POST /addons/b10/countdowns/{cid}/subscribe", "POST /addons/b10/polls/{qid}/vote", "POST /addons/b11/pins/{pid}/save", "POST /addons/b12/deals/{did}/upvote",
         "POST /addons/b12/pets/{pid}/follow", "POST /addons/b12/pets/{pid}/like", "POST /addons/b13/answers/{aid}/upvote", "POST /addons/b13/guides/{gid}/follow",
         "POST /addons/b13/needs/{vid}/signup", "POST /addons/b13/needs/{vid}/status", "POST /addons/b13/signups/{sid}/decide", "POST /addons/b2/duels/takes/{tid}/back",
-        "POST /addons/b4/meetups/{mid}/cancel", "POST /addons/b4/meetups/{mid}/rsvp", "POST /addons/b5/moodboards/{bid}/pins", "POST /addons/spark/{aid}/cheer",
+        "POST /addons/b5/moodboards/{bid}/pins", "POST /addons/spark/{aid}/cheer",
         "PUT /addons/b12/fits/{fid}/rating", "PUT /addons/b12/pets/{pid}", "PUT /addons/b13/guides/{gid}",
     ],
     'Hush: members of one chat, or friends; the name stays there': [
@@ -111,7 +123,7 @@ KEPT = {
         "GET /addons/b9/confession-boxes/{bid}", "GET /addons/b9/convs/{cid}/budgets", "GET /addons/b9/convs/{cid}/confession-boxes", "GET /addons/b9/convs/{cid}/pins",
         "GET /addons/b9/convs/{cid}/shelf", "GET /addons/b9/convs/{cid}/sprints", "GET /addons/b9/convs/{cid}/timezones", "GET /addons/capsules", "GET /addons/capsules/{cid}",
         "GET /addons/convs/{cid}/pacts", "GET /addons/convs/{cid}/tabs", "GET /addons/safe-arrival", "PATCH /addons/b14/shop/{sid}", "PATCH /addons/b15/cards/{card_id}",
-        "PATCH /addons/b16/packing/{pid}", "PATCH /addons/b7/trips/{tid}", "PATCH /addons/b8/notes/{nid_}", "PATCH /addons/pacts/{pid}", "POST /addons/b14/convs/{cid}/polls",
+        "PATCH /addons/b16/packing/{pid}", "PATCH /addons/b7/trips/{tid}", "POST /travel/trips/{tid}/plan", "PATCH /addons/b8/notes/{nid_}", "PATCH /addons/pacts/{pid}", "POST /addons/b14/convs/{cid}/polls",
         "POST /addons/b14/convs/{cid}/shop", "POST /addons/b14/convs/{cid}/shop/clear", "POST /addons/b14/polls/{pid}/close", "POST /addons/b14/polls/{pid}/vote",
         "POST /addons/b15/cards", "POST /addons/b15/convs/{cid}/cards", "POST /addons/b15/convs/{cid}/countdowns", "POST /addons/b15/convs/{cid}/gratitude",
         "POST /addons/b15/convs/{cid}/place-notes", "POST /addons/b15/convs/{cid}/rules/ack", "POST /addons/b15/convs/{cid}/rules/keepers", "POST /addons/b15/countdowns/{cd_id}/react",
@@ -135,8 +147,11 @@ KEPT = {
     ],
     'Hush: chats, groups, rooms, calls and Orbit among people who are in them together; the name stays there': [
         "DELETE /conv/{cid}/members/{uid}", "GET /calls", "GET /calls/group/active", "GET /conv", "GET /conv/{cid}/group", "GET /conv/{cid}/requests", "GET /conv/{cid}/rooms",
-        "PATCH /conv/{cid}", "PATCH /conv/{cid}/group", "POST /conv/{cid}/group/reports", "POST /groups/{cid}/join", "PUT /conv/{cid}/visibility", "GET /conv/{cid}/bans", "POST /conv", "POST /conv/{cid}/close", "POST /conv/{cid}/members", "POST /conv/{cid}/messages", "POST /conv/{cid}/owner",
+        "PATCH /conv/{cid}", "PATCH /conv/{cid}/group", "POST /conv/{cid}/group/reports", "POST /groups/{cid}/join", "PUT /conv/{cid}/visibility", "GET /conv/{cid}/bans", "POST /conv", "POST /conv/{cid}/close", "POST /conv/{cid}/members", "POST /conv/{cid}/messages", "POST /conv/{cid}/owner", "POST /conv/{cid}/owner/answer",
         "POST /conv/{cid}/reopen", "POST /conv/{cid}/rooms", "POST /conv/{cid}/rooms/{rid}/join", "POST /status", "PUT /conv/{cid}/community", "PUT /conv/{cid}/wrapup",
+    ],
+    "shown() asks gone_for about each post's author, also for kept lists (test_public_discover: leaving, erased, suspended)": [
+        "GET /_site/c/{name}", "GET /_site/trending", "GET /_site/watch",
     ],
     '_visible_user asks leaving before the page': [
         "GET /_site/@{handle}", "GET /_site/p/{pid}",
@@ -159,15 +174,29 @@ KEPT = {
         "POST /measure/conversions", "POST /transfers",
     ],
     "not a person: a place, plan, gift, tier, campaign, form, file, brand or Hood has that name; or one's own business": [
-        "GET /business/brands", "GET /business/campaigns", "GET /business/campaigns/{cid}/report", "GET /business/campaigns/{cid}/report.csv", "GET /business/experiments",
+        "GET /business/brands", "GET /business/campaigns", "GET /business/campaigns/archived", "GET /business/campaigns/{cid}/report", "GET /business/campaigns/{cid}/report.csv", "GET /business/experiments",
         "GET /earn/gifts", "GET /geo/pin/{pin}", "GET /geo/states", "GET /geo/states/{code}/districts", "GET /health/ready", "GET /lead-forms", "GET /me/earn/tiers", "GET /me/gifts",
         "GET /me/memberships", "GET /me/storage/duplicates", "GET /me/storage/large", "GET /me/subscription", "GET /metrics", "GET /money/plans", "GET /promos/slot",
         "GET /qr/scan/{tok}", "POST /business/billing/recharge", "POST /business/brands", "POST /business/brands/{bid}/archive", "POST /business/campaigns",
+        "POST /business/campaigns/from-package", "POST /business/campaigns/{cid}/archive", "POST /business/campaigns/{cid}/unarchive",   # R90: one's own campaigns (from-package = create_campaign, the same door as POST /business/campaigns)
+        "POST /compare/products/{pid}/out",   # R143: a partner shop's link
+        "GET /trust/seals/catalogue", "POST /me/trust/checks",   # R123: seal types and prices; one's own check on one's own documents (nobody else named)
+        "POST /business/audiences",   # R114 campaign_wizard: one's own saved audience (targeting only, nobody named)
         "POST /business/campaigns/{cid}/{action}", "POST /business/experiments", "POST /business/experiments/{xid}/end", "POST /business/wallet/topup", "POST /lead-forms",
         "POST /lead-forms/{fid}/close", "POST /me/earn/tiers", "POST /me/subscription/cancel", "POST /me/subscription/change", "POST /me/subscription/renew",
         "POST /me/subscription/resume", "POST /me/subscription/trial", "POST /qr/scan/{tok}", "POST /uploads/{sid}/complete", "PUT /business/brands/{bid}",
         "PUT /business/campaigns/{cid}", "PUT /lead-forms/{fid}", "PUT /me/earn/tiers/{tid}",
     ],
+    "find_by_handle only compares the post's collaborator with the writer (no own review of one's own product); the answer is the writer's own review": [
+        "POST /posts/{pid}/worthit/reviews",   # R114 WorthIt port; the post itself passes visible() first
+    ],
+    'applications() leaves out whoever is away (Away)': [
+        "GET /jobs/{jid}/applications",
+    ],
+    "_emerging asks gone_for about everyone who could be picked": ["GET /fame"],
+    "held comments under one's own Drops: _waiting leaves out writers who are blocked, leaving or deactivated (away_sql)": ["GET /me/comments/held"],
+    "why_not_join asks gone_for about the Loop's owner": ["GET /me/loop-offers"],
+    "status_visible asks gone_for about a stranger; friends keep the Mood, as the chat does": ["GET /status/{sid}/mood", "POST /status/{sid}/view"],
     '_check asks gone_for': [
         "GET /calls/links/{token}/preview",
     ],
@@ -178,15 +207,16 @@ KEPT = {
         "GET /live/{lid}/shield", "POST /live/{lid}/end", "POST /live/{lid}/mods", "POST /live/{lid}/remove", "POST /live/{lid}/unremove", "PUT /live/{lid}/filter",
     ],
     "the person themselves: signing in, one's own profile, standing and settings": [
-        "GET /me", "GET /me/pro-profile", "GET /me/profile", "GET /me/shield", "GET /me/standing", "PATCH /me/profile", "POST /appeals", "POST /auth/google", "POST /auth/login",
-        "POST /auth/mfa/verify", "POST /auth/otp/request", "POST /auth/otp/verify", "POST /auth/register", "POST /auth/register/verify", "POST /auth/signup", "POST /collections",
+        "GET /me", "GET /me/pro-profile", "GET /me/profile", "GET /me/shield", "GET /me/standing", "PATCH /me/profile", "POST /appeals", "POST /auth/google", "POST /auth/passkey/finish", "POST /me/passkeys", "POST /auth/login",
+        "POST /auth/mfa/verify", "POST /auth/otp/verify", "POST /auth/register", "POST /auth/register/verify", "POST /auth/signup", "POST /collections",
         "POST /me/delete", "POST /me/guardian-consent", "POST /me/handle", "POST /me/pro-profile/verify", "POST /me/shield/dismiss", "PUT /me/personas", "PUT /me/pro-profile",
+        "PUT /me/r78/details",   # R78: one's own winner details (encrypted; erased with the account: r78prof)
     ],
     'the person themselves, signing in': [
         "GET /me/accounts-for-email",
     ],
     "one's own lists and one's own copy of one's data": [
-        "GET /me/blocked", "GET /me/export", "GET /me/hush-archive", "GET /me/hush-export",
+        "GET /me/blocked", "GET /me/export", "GET /me/wallet", "GET /me/hush-archive", "GET /me/hush-export",
     ],
     "one's own record: who asked, whom one muted, who paid": [
         "GET /me/content-prefs", "GET /me/earn/members", "GET /me/removal-requests",
@@ -196,7 +226,7 @@ KEPT = {
         "POST /status/{sid}/reply",
     ],
     "one's own workspace": [
-        "GET /org", "POST /org/verify", "PUT /org/departments", "PUT /org/legal", "PUT /org/members/{uid}",
+        "GET /org", "POST /org/verify", "POST /org/verify/withdraw", "PUT /org/departments", "PUT /org/legal", "PUT /org/members/{uid}",
     ],
     'people() and the other parts ask away_ids': [
         "GET /search/suggest", "GET /search/v2",
@@ -209,19 +239,22 @@ KEPT = {
         "GET /store/products/{pid}/split",
     ],
     "not a person: a Hood's name, or its members in a chat": [
-        "GET /towns", "GET /towns/regional", "GET /towns/{tid}", "GET /towns/{tid}/channels/{cid}/messages", "PATCH /towns/{tid}/settings", "POST /towns", "POST /towns/{tid}/board",
-        "POST /towns/{tid}/channels", "POST /towns/{tid}/channels/{cid}/messages", "POST /towns/{tid}/join",
+        "GET /towns", "GET /towns/find", "GET /towns/regional", "GET /towns/{tid}/welcome", "GET /me/saved-hoods", "GET /towns/{tid}", "GET /towns/{tid}/channels/{cid}/messages", "PATCH /towns/{tid}/settings", "POST /towns", "POST /towns/{tid}/board",
+        "POST /towns/{tid}/channels", "POST /towns/{tid}/channels/{cid}/messages", "POST /towns/{tid}/invited", "POST /towns/{tid}/join",
     ],
     'moderators of a Hood': [
         "GET /towns/{tid}/bans", "GET /towns/{tid}/requests",
     ],
     "one's own thing, just made or changed": [
-        "PATCH /addons/b4/books/{bid}", "PATCH /comments/{cid}", "POST /addons/b10/polls", "POST /addons/b11/pins", "POST /addons/b11/throwback/{prid}/entry",
+        "PATCH /addons/b4/books/{bid}", "POST /addons/b10/polls", "POST /addons/b11/pins", "POST /addons/b11/throwback/{prid}/entry",
         "POST /addons/b11/truths", "POST /addons/b11/truths/{gid}/reveal", "POST /addons/b12/deals", "POST /addons/b12/doodles", "POST /addons/b12/fits", "POST /addons/b12/notes",
         "POST /addons/b12/pets", "POST /addons/b13/guides", "POST /addons/b13/needs", "POST /addons/b2/challenges/{cid}/entry", "POST /addons/b3/goals",
-        "POST /addons/b3/goals/{gid}/tick", "POST /addons/b3/pulse", "POST /addons/b3/skills", "POST /addons/b4/books", "POST /addons/b4/gems", "POST /addons/b4/meetups",
+        "POST /addons/b3/goals/{gid}/tick", "POST /addons/b3/pulse", "POST /addons/b3/skills", "POST /addons/b4/books", "POST /addons/b4/gems",
         "POST /addons/b4/photo-prompt/entries", "POST /addons/b4/recipes", "POST /addons/b5/missions", "POST /addons/b5/missions/{mid}/close", "POST /addons/b5/moodboards",
         "POST /addons/b5/office", "POST /addons/b5/office/{sid}/cancel", "POST /addons/b5/polls", "POST /addons/spark", "POST /comments/{cid}/pin", "PUT /addons/b13/lang/profile",
+    ],
+    'a public place has a name too': [
+        "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/trips/places",
     ],
     "one's own order: may_begin refuses whoever is leaving": [
         "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /store/orders",
@@ -230,19 +263,19 @@ KEPT = {
         "POST /loop-invites/join", "POST /loop-invites/look",
     ],
     'why_not_join asks gone_for; what is written is the joiner': [
-        "POST /loops/{lid}/accept-supporter-invite", "POST /loops/{lid}/gift/{answer}", "POST /loops/{lid}/join-requests/{uid}",
+        "GET /loops/{lid}/supporter-invite", "POST /loops/{lid}/accept-supporter-invite", "POST /loops/{lid}/gift/{answer}", "POST /loops/{lid}/join-requests/{uid}",
     ],
     '_original asks gone_for': [
         "POST /posts/{pid}/duet",
     ],
     "the reporter's own record": [
-        "POST /reports",
+        "POST /reports", "POST /compare/reviews/{rid}/report",   # R143
     ],
     'live_spark asks the Blink rule': [
         "POST /sparks/{sid}/reply",
     ],
     "reviews: summary() leaves out whoever is away; POST answers one's own": [
-        "POST /store/products/{pid}/reviews", "POST /vouches",
+        "POST /store/products/{pid}/reviews", "POST /vouches", "POST /compare/products/{pid}/reviews",   # R143: one's own review
     ],
     "the person's own name, just written": [
         "PUT /creators/{cid}/credits/me",
@@ -250,8 +283,6 @@ KEPT = {
     "OPEN (owner review): routes of develop's features merged with the Mac line on 2 Dec 2026 (hiring, marketplace briefs, company enquiries, campaign archive/packages, services, competitions, R78). Not yet checked against the leaving rule; listed so it is visible, not approved": [
         "GET /briefs/mine",
         "GET /briefs/{bid}",
-        "GET /business/campaigns/archived",
-        "GET /companies/{oid}",
         "GET /hiring/employer/dashboard",
         "GET /hiring/employer/jobs",
         "GET /hiring/jobs",
@@ -259,19 +290,12 @@ KEPT = {
         "GET /hiring/jobs/{jid}",
         "GET /hiring/me/applications",
         "GET /me/applications",
-        "GET /org/enquiries",
-        "GET /search/trending",
         "GET /users/{handle}/services",
         "POST /applications/{aid}/deliver",
         "POST /applications/{aid}/pay",
         "POST /applications/{aid}/withdraw",
         "POST /applications/{aid}/{action}",
         "POST /briefs/{bid}/apply",
-        "POST /business/audiences",
-        "POST /business/campaigns/from-package",
-        "POST /business/campaigns/{cid}/archive",
-        "POST /business/campaigns/{cid}/unarchive",
-        "POST /competitions/{cid}/entries",
         "POST /hiring/applications/{aid}/status",
         "POST /hiring/applications/{aid}/withdraw",
         "POST /hiring/jobs",
@@ -281,6 +305,5 @@ KEPT = {
         "POST /org/enquiries/{eid}",
         "POST /pricing/quotes/{qid}/pay-credits",
         "PUT /hiring/jobs/{jid}",
-        "PUT /me/r78/details",
     ],
 }

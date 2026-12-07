@@ -4,7 +4,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, Toggle, Chip, useToast, LoadError } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, ToggleRow, Chip, useToast, LoadError } from '../components/UI';
 import { call, usePrivateUnlock } from '../lib/api';
 
 export function PrivateUnlock({ navigation }: any) {
@@ -55,8 +55,8 @@ export function PrivateChatSettings() {
             <Btn title="Save PIN" disabled={pin.length < 4} onPress={() => put(d.enabled ? { pin, currentPin: cur } : { pin })} />
           </Card>
           {d.enabled ? (<Card style={{ marginTop: 12 }}>
-            <Toggle label="Hide locked chats from the chat list" value={d.hideEntry} onChange={v => put({ hideEntry: v })} />
-            <Toggle label="No message preview in notifications" value={d.privateNotif} onChange={v => put({ privateNotif: v })} />
+            <ToggleRow label="Hide locked chats from the chat list" value={d.hideEntry} onChange={v => put({ hideEntry: v })} />
+            <ToggleRow label="No message preview in notifications" value={d.privateNotif} onChange={v => put({ privateNotif: v })} />
             <Text style={[T.small, { marginTop: 8 }]}>Stay unlocked for</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
               {[[0, 'Lock right away'], [1, '1 min'], [5, '5 min'], [15, '15 min'], [60, '1 hour']].map(([m, l]) => <Chip key={m} label={l as string} active={d.timeoutMin === m} onPress={() => put({ timeoutMin: m })} />)}

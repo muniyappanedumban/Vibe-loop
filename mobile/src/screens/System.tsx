@@ -1,26 +1,35 @@
+import { NotifTypes } from '../components/PersonRules';
 import { t as $t } from '../lib/config';
 import { Fx, useMotion } from '../lib/motion';
+import { followBackId } from '../lib/smallRules';
+import { Mo } from '../lib/motionKit';
 import { AppIconPicker } from '../components/AppIconPicker';
 import { FeedbackPrompt } from '../components/FeedbackPrompt';
 import { catalogOn, itemId } from '../lib/catalog10k';
 import { useLiveSync } from '../lib/sync';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { inTurn, saver } from '../lib/saver';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, Pressable, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, Field, useToast, Tag } from '../components/UI';
+import { Screen, Header, Card, Chip, Row, Toggle, Section, Btn, useToast, Tag } from '../components/UI';
 import { CollapsibleSection, SectionsToolbar } from '../components/Collapsible';
 import { Icon } from '../components/Icon';
 import { useStore } from '../store/useStore';
 import { KycStatusCard } from './PayoutDetails';
-import { confirmsHandle } from '../lib/confirmHandle';
 import { useUploadQuality, UPLOAD_QUALITY, qualitySub, qualityNote } from '../lib/uploadQuality';
 import { useConfig } from '../lib/config';
+import { mayChange } from '../lib/askPerson';
+import { useAi } from '../lib/aiSwitch';
+import { MyShortId } from '../components/ShortIdChip';
+import { LocationChoiceCard } from '../components/LocationConsentHost';
+import { thisPhone } from '../lib/thisPhone';
 import { ago } from '../lib/util';
 import { online, useSession, call } from '../lib/api';
 import { signOut, refresh } from '../lib/sync';
 import { useSocial } from '../store/useSocial';
 import { switchModule, ROUTE_ALIAS } from '../components/ModuleSwitch';
+import { canOpen } from '../lib/pushOpen';
 import { unreadNotices, visibleNotices } from '../lib/counts';
 import { useVaultForCounts } from '../chat/vault';
 
@@ -28,6 +37,17 @@ const REMOVED = new Set(['Tribes']);  // only routes that no longer exist; resto
 // A function, not a constant: C's colours change when the Dark appearance is applied after this module loads.
 const KIND_OF = (): Record<string, { icon: any; tint: string }> => ({ comment: { icon: 'comment', tint: C.violet }, like: { icon: 'heart', tint: C.lime }, follow: { icon: 'users', tint: C.violet }, follow_request: { icon: 'users', tint: C.tangerine }, follow_accepted: { icon: 'check', tint: '#14B88D' }, mention: { icon: 'hash', tint: C.violet }, friend: { icon: 'users', tint: '#14B88D' }, ping: { icon: 'heart', tint: C.pink }, dm: { icon: 'chat', tint: '#14B88D' }, town: { icon: 'users', tint: C.tangerine }, reaction: { icon: 'smile', tint: C.lime }, approval: { icon: 'fingerprint', tint: C.pink }, earning: { icon: 'cash', tint: '#0D795C' }, system: { icon: 'flag', tint: C.tangerine }, loop: { icon: 'loops', tint: C.violet } });
 const KIND = new Proxy({} as Record<string, { icon: any; tint: string }>, { get: (_, k: string) => KIND_OF()[k] });
+/** R72 (vibeloop8 1df194dd3): the person's quiet hours, right on the Pings screen. The same setting as Hush → Notifications
+ *  (GET/PATCH /me/hush-settings quietHours); only on/off here, times stay in Hush settings. Hidden offline or if it can't load. */
+export const quietWords = (q: { on: boolean; from: number; to: number } | null | undefined) => (!q ? '' : q.on ? `${String(q.from).padStart(2, '0')}:00–${String(q.to).padStart(2, '0')}:00` : 'Off');
+function QuietHoursRow({ show }: { show: (m: string, k?: any) => void }) {
+  const [q, setQ] = useState<{ on: boolean; from: number; to: number } | null>(null); const [n, setN] = useState(0); const [busy, setBusy] = useState(false);
+  useEffect(() => { if (online()) call<any>('GET', '/me/hush-settings').then(r => r?.quietHours && setQ(r.quietHours)).catch(() => {}); }, []);
+  if (!q) return null;
+  const flip = (v: boolean) => { setBusy(true); call<any>('PATCH', '/me/hush-settings', { quietHours: { on: v } }).then(r => { setQ(r?.quietHours ?? { ...q, on: v }); setN(x => x + 1); }).catch(e => show(e?.message ?? 'Not changed', 'err')).finally(() => setBusy(false)); };
+  return <Card style={{ marginBottom: S.sm }}><Row icon="clock" title={$t("app.screens.System.quiet_hours", "Quiet hours")} sub={quietWords(q)}
+    right={<Mo motionKey="both.r72_shared_quiet_hours_moon" trigger={n}><Toggle value={q.on} onChange={v => !busy && flip(v)} label={$t("app.screens.System.quiet_hours", "Quiet hours")} /></Mo>} /></Card>;
+}
 export function Notifications({ navigation }: any) {
   useLiveSync();
   const st = useStore(); const soc = useSocial();
@@ -39,7 +59,8 @@ export function Notifications({ navigation }: any) {
   const list = all.filter(n => f === 'all' || (f === 'unread' ? !n.read : n.kind === f));
   // both.grouped_stack: 3+ pings of the same kind in a row collapse into one stack; tap to expand.
   const moStack = useMotion('both.grouped_stack'); const [openG, setOpenG] = useState<Record<string, boolean>>({});
-  const groups: typeof list[] = []; for (const n of list) { const g = groups[groups.length - 1]; if (g && g[0].kind === n.kind && g[0].title === n.title) g.push(n); else groups.push([n]); }
+  const groups: typeof list[] = []; for (const n of list) { const g = groups[groups.length - 1]; if (g && n.kind !== 'security' && g[0].kind === n.kind && g[0].title === n.title) g.push(n); else groups.push([n]); }
+  const names: string[] = navigation.getState?.()?.routeNames ?? []; const opens = (n: any) => (n.route ? canOpen(n.route, names) && !REMOVED.has(n.route) : n.module === 'chat');
   const gone = (id: string) => { useStore.setState(s => ({ notices: s.notices.filter(n => n.id !== id) }) as any); setOlder(o => o.filter(n => n.id !== id)); };
   const remove = (id: string) => { if (!online()) return gone(id); call('DELETE', `/notices/${id}`).then(() => gone(id)).catch(e => (e?.status === 404 ? gone(id) : show(`Not removed. ${e.message}`, 'err'))); };
   const clearRead = () => { const clear = () => { useStore.setState(s => ({ notices: s.notices.filter(n => !n.read) }) as any); setOlder(o => o.filter(n => !n.read)); }; if (!online()) return clear(); call('DELETE', '/notices').then(() => { clear(); show('Cleared read pings'); tick(); }).catch(e => show(`Not cleared. ${e.message}`, 'err')); };
@@ -47,6 +68,7 @@ export function Notifications({ navigation }: any) {
   return (
     <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
       <Header title={$t("app.screens.System.pings", "Pings")} sub={`${unreadNotices(st.notices as any, vault)} unread`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}><Pressable onPress={() => { st.readAll(); setSweep(x => x + 1); }} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.mark_all_read", "Mark all read")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.System.mark_all_read", "Mark all read")}</Text></Pressable><Pressable onPress={clearRead} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.clear_read_pings", "Clear read pings")} hitSlop={10} style={{ minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.System.clear_read", "Clear read")}</Text></Pressable></View>} />
+      <QuietHoursRow show={show} />
       {soc.privacy?.privateAccount ? <Row icon="user" title={$t("app.screens.System.follow_requests", "Follow requests")} sub={$t("app.screens.System.accept_or_decline_who_wants_to_follow_yo", "Accept or decline who wants to follow you")} onPress={() => navigation.navigate('FollowRequests')} /> : null}
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}</View>
       {done ? <Fx on={moDone} kind="stamp" trigger={done} style={{ alignSelf: 'center', marginBottom: 8 }}><Icon name="check" size={22} color={C.mint} /></Fx> : null}
@@ -57,8 +79,8 @@ export function Notifications({ navigation }: any) {
           <Card style={{ padding: 6, paddingHorizontal: 12, borderColor: g.some(n => !n.read) ? C.violet : C.line }}><Row icon={(KIND[g[0].kind] ?? KIND.system).icon} tint={(KIND[g[0].kind] ?? KIND.system).tint} title={`${g.length} ${g[0].kind === 'reaction' ? 'reactions' : 'pings'}`} sub={`${g[0].title} and ${g.length - 1} more · ${ago(g[0].at)}`} /></Card>
         </Pressable></Fx>
       ) : g.map(n => (
-        <Fx key={n.id} on={moNew && !n.read} kind="drop"><Card style={{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }} onPress={() => { st.readNotice(n.id); const m = (n as any).module; if (m === 'chat') switchModule(navigation, 'chat', n.route ? { screen: n.route, params: n.params } : undefined); else if (n.route && !REMOVED.has(n.route)) { const r = n.route === 'Profile' && (n.params as any)?.id ? 'CreatorProfile' : ROUTE_ALIAS[n.route] ?? n.route; if (['Home', 'Explore', 'Create', 'Motion', 'Profile'].includes(r)) navigation.navigate('Main', { screen: r, params: n.params }); else navigation.navigate(r, n.params); } }}>
-          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={(KIND[n.kind] ?? KIND.system).tint} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{n.kind === 'follow' && (n.params as any)?.id && !soc.following.includes((n.params as any).id) && !soc.requested.includes((n.params as any).id) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_ping", "Delete ping")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View>} />
+        <Fx key={n.id} on={moNew && !n.read} kind="drop"><Card holds style={{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }} onPress={n.read && !opens(n) ? undefined : () => { st.readNotice(n.id); if (!opens(n)) return; const m = (n as any).module; if (m === 'chat') switchModule(navigation, 'chat', n.route ? { screen: n.route, params: n.params } : undefined); else if (n.route && !REMOVED.has(n.route)) { const r = n.route === 'Profile' && (n.params as any)?.id ? 'CreatorProfile' : ROUTE_ALIAS[n.route] ?? n.route; if (['Home', 'Explore', 'Create', 'Motion', 'Profile'].includes(r)) navigation.navigate('Main', { screen: r, params: n.params }); else navigation.navigate(r, n.params); } }}>
+          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={(KIND[n.kind] ?? KIND.system).tint} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{followBackId(n as any, soc.following, soc.requested) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_ping", "Delete ping")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View>} />
         </Card></Fx>
       )))}
       </Fx>
@@ -68,6 +90,7 @@ export function Notifications({ navigation }: any) {
   );
 }
 
+import { PushBundles } from '../components/PushBundles';
 /** Push categories for this account (server: /me/push-prefs) — the old device-only toggles were removed (they did nothing). */
 const PUSH_CATS: [string, any, string, string][] = [
   ['messages', 'chat', 'Messages', 'Hush chats, groups, Hoods'], ['calls', 'live', 'Calls', 'Incoming voice, face and group calls'],
@@ -76,19 +99,18 @@ const PUSH_CATS: [string, any, string, string][] = [
 export function PushPrefsCard() {
   const moBell = useMotion('both.notifications_toggle'); const [ring, setRing] = useState<string | null>(null);
   const [p, setP] = useState<{ categories: Record<string, boolean>; devices: number } | null>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings arrive with the next server update.' : e.message)); }, []);
-  // CAT10K M055.A08 change confirmation: say "Saved" or why it didn't save (it used to roll back silently)
-  const [note, setNote] = useState<{ t: string; bad?: boolean } | null>(null);
-  useEffect(() => { if (!note) return; const h = setTimeout(() => setNote(null), 2500); return () => clearTimeout(h); }, [note]);
-  const set = (k: string, v: boolean) => { if (!p) return; setRing(k + v); setP({ ...p, categories: { ...p.categories, [k]: v } });
-    call<any>('PUT', '/me/push-prefs', { [k]: v }).then(r => { setP(r); setNote({ t: 'Saved' }); }).catch((e: any) => { setP(p); setNote({ t: `Not saved — ${e?.message ?? 'try again'}`, bad: true }); }); };
+  const load = () => { setErr(null); if (online()) call<any>('GET', '/me/push-prefs').then(setP).catch(e => setErr(e.status === 404 ? 'Push settings aren’t available right now.' : e.message)); }; useEffect(load, []);
+  const [no, setNo] = useState(''); const keep = useRef(inTurn(saver<any>({ set: r => { setP(r); setNo(''); }, load: () => call('GET', '/me/push-prefs'), fail: e => setNo(e.message) }))).current;
+  const [ok, setOk] = useState(false); useEffect(() => { if (!ok) return; const h = setTimeout(() => setOk(false), 2500); return () => clearTimeout(h); }, [ok]);
+  const set = (k: string, v: boolean) => { if (!p) return; setRing(k + v); setOk(false); keep(() => call<any>('PUT', '/me/push-prefs', { [k]: v })).then(setOk); };
   if (!online()) return <Card><Text style={T.small}>{$t("app.screens.System.sign_in_to_choose_which_push_notificatio", "Sign in to choose which push notifications you get.")}</Text></Card>;
-  if (err) return <Card><Text style={T.small}>{err}</Text></Card>;
+  if (err) return <Card><Text style={T.small}>{err}</Text><Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={load} /></Card>;
   if (!p) return <Card><Text style={T.small}>{$t("app.screens.System.loading", "Loading…")}</Text></Card>;
   return (
     <Card>
       {PUSH_CATS.map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Fx on={moBell && !!ring?.startsWith(k)} kind="wobble" trigger={ring}><Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} /></Fx>} />)}
-      {note ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6, color: note.bad ? C.danger : C.ink, fontWeight: '700' }]}>{note.t}</Text> : null}
+      {no ? <Text style={[T.small, { color: C.danger, marginTop: 8 }]}>{no}</Text> : ok ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8 }]}>{$t("app.screens.System.saved", "Saved")}</Text> : null}
+      <NotifTypes />
       <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${p.devices} device${p.devices === 1 ? '' : 's'} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
     </Card>
   );
@@ -98,12 +120,14 @@ function SeoCard() {
   const [d, setD] = useState<{ indexProfile: boolean; canIndex: boolean; why: string | null } | null>(null); const handle = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle ?? '');
   const base = useSession(x => x.apiUrl);
   useEffect(() => { if (online()) call<any>('GET', '/me/seo').then(setD).catch(() => setD(null)); }, []);
+  const [no, setNo] = useState(''); const keep = useRef(saver<any>({ set: r => { setD(r); setNo(''); }, load: () => call('GET', '/me/seo'), fail: e => setNo(e.message) })).current;
   if (!d) return null;
-  const toggle = (v: boolean) => { setD({ ...d, indexProfile: v }); call<any>('PUT', '/me/seo', { indexProfile: v }).then(setD).catch(() => setD(d)); };
+  const toggle = (v: boolean) => keep(() => call<any>('PUT', '/me/seo', { indexProfile: v }));
   return (
     <Card style={{ marginBottom: 12 }}>
       <Row icon="globe" title={$t("app.screens.System.show_my_profile_in_search_engines", "Show my profile in search engines")} sub={d.canIndex ? (d.indexProfile ? 'Google and AI search can show your public profile' : 'Off — your profile stays out of search engines') : (d.why ?? 'Not available for this account')}
         right={<Toggle value={d.indexProfile && d.canIndex} onChange={v => d.canIndex && toggle(v)} label={$t("app.screens.System.show_my_profile_in_search_engines", "Show my profile in search engines")} />} />
+      {no ? <Text style={[T.small, { color: C.danger, marginTop: 4 }]}>{no}</Text> : null}
       {handle ? <Row icon="link" title={$t("app.screens.System.view_my_public_page", "View my public page")} sub={$t("app.screens.System.what_people_see_on_the_web", "What people see on the web")} onPress={() => Linking.openURL(`${base}/_site/@${handle.replace(/^@/, '')}`).catch(() => {})} /> : null}
     </Card>
   );
@@ -114,14 +138,21 @@ function Grp({ deep, i, id, title, children }: { deep: boolean; i: number; id: s
 }
 export function Settings({ route, navigation }: any) {
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
+  const duetsOn = useConfig(c => (c.cfg.features as any).duets === true);
+  const trustOn = useConfig(c => { const f = c.cfg.features as any; return f.trust === true && (f.trustVault === true || f.realmark === true); });   // R123
+  const emergencyOn = useConfig(c => (c.cfg.features as any).emergency_info === true); const [emergencyKept, setEmergencyKept] = useState(false); const meNow = useSession(x => x.activeId);   // R138: off, but saved info must stay deletable
+  useEffect(() => { setEmergencyKept(false); if (emergencyOn || !meNow || !online() || !show_('privacy')) return; let live = true; call<any>('GET', '/me/emergency-info').then(r => { if (live && Array.isArray(r?.contacts)) setEmergencyKept(true); }).catch(() => {}); return () => { live = false; }; }, [emergencyOn, meNow]);
+  const numberFindOn = useConfig(c => (c.cfg.features as any).contactMatch === true); const [numberKept, setNumberKept] = useState(false);   // O3: off, but "let people find me" must stay possible to turn off
+  useEffect(() => { setNumberKept(false); if (numberFindOn || !meNow || !online() || !show_('privacy')) return; let live = true; call<any>('GET', '/me/contacts/findable').then(r => { if (live && r?.on === true) setNumberKept(true); }).catch(() => {}); return () => { live = false; }; }, [numberFindOn, meNow]);
   const st = useStore(); const s = st.settings; const set = st.setSetting; const uq = useUploadQuality(); const cfgLimits = useConfig(c => c.cfg.limits);
   const { toast, show } = useToast();
-  const demo = useSession(x => x.mode === 'demo'); const handle = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle) ?? st.user.handle;
-  const [ask, setAsk] = useState(false); const [typed, setTyped] = useState(''); const [sending, setSending] = useState(false);
-  const requestDeletion = () => {
-    if (sending || !confirmsHandle(typed, handle)) return; st.log('privacy.deletion_request', st.user.handle);
-    if (!online()) return show('Offline demo: request logged on this device only');
-    setSending(true); call('POST', '/privacy/deletion').then(() => { show('Deletion request sent to the VibeLoop team'); setAsk(false); setTyped(''); }).catch(e => show(e.message, 'err')).finally(() => setSending(false));
+  const ai = useAi(); const aiSays = ai.ai.state === 'on' ? 'Captions made for you. Off: you type them yourself. Trimming, joining and effects aren’t AI.' : ai.ai.state === 'off' ? 'Off: you type captions yourself. Trimming, joining and effects aren’t AI.' : ai.ai.state === 'loading' ? 'Reading…' : ai.ai.say;
+  const setAi = async (v: boolean) => { const no = await ai.set(v); if (no) show(no, 'err'); };
+  const asks = s.biometric !== false; const [busyAsk, setBusyAsk] = useState(false);   // R114 port (owner's question 56)
+  const setAsks = async (v: boolean) => {
+    if (busyAsk) return; setBusyAsk(true); const who = useSession.getState().activeId;
+    try { const r = await mayChange(thisPhone, v); if (!r.ok) return show(r.say!, 'err'); if (useSession.getState().activeId !== who) return; if (online()) await call('PUT', '/settings', { biometric: v }); if (useSession.getState().activeId === who) useStore.setState(x => ({ settings: { ...x.settings, biometric: v } })); }
+    catch (e: any) { show(e.message, 'err'); } finally { setBusyAsk(false); }
   };
   return (
     <View style={{ flex: 1 }}>
@@ -132,9 +163,11 @@ export function Settings({ route, navigation }: any) {
         {show_('account') ? <Grp deep={!!sec} i={0} id="account-security" title={$t("app.screens.System.account_security", "Account & security")}>
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
+            <MyShortId onCopied={() => show('ID copied')} />
             <Row icon="shield" title={$t("app.screens.System.security_centre", "Security centre")} sub={$t("app.screens.System.sign_ins_devices_alerts_and_a_security_c", "Sign-ins, devices, alerts and a security checkup")} onPress={() => navigation.navigate('SecurityCenter')} />
-            {catalogOn(itemId(43, 10, 1), 'glow') ? <Row icon="shield" title="Safety centre" sub="Blocking, reporting, tips and account recovery" onPress={() => navigation.navigate('SafetyCentre')} /> : null}
+            <Row icon="fingerprint" title="Ask before cash-out" sub="This phone’s fingerprint, face or screen lock, each time. Not asked in a browser." right={<Toggle value={asks} onChange={setAsks} label="Ask before cash-out" />} />
             <Row icon="lock" title={$t("app.screens.System.two_factor_sign_in", "Two-factor sign-in")} sub={$t("app.screens.System.authenticator_app_recovery_codes", "Authenticator app + recovery codes")} onPress={() => navigation.navigate('TwoFactor')} />
+            {catalogOn(itemId(43, 10, 1), 'glow') ? <Row icon="shield" title="Safety centre" sub="Blocking, reporting, tips and account recovery" onPress={() => navigation.navigate('SafetyCentre')} /> : null}
             {catalogOn(itemId(54, 2, 1), 'glow') ? <Row icon="compass" title="Quick tour" sub="Five cards on what VibeLoop can do" onPress={() => navigation.navigate('FeatureTour')} /> : null}
             {catalogOn(itemId(54, 4, 1), 'glow') ? <Row icon="spark" title="Replay getting started" sub="Walk through the first steps again" onPress={() => navigation.navigate('GetStarted')} /> : null}
             <Row icon="layers" title={$t("app.screens.System.your_devices", "Your devices")} sub={$t("app.screens.System.where_you_re_signed_in", "Where you're signed in")} onPress={() => navigation.navigate('Devices')} />
@@ -146,25 +179,26 @@ export function Settings({ route, navigation }: any) {
         </Grp> : null}
         {show_('privacy') ? <Grp deep={!!sec} i={1} id="privacy-data" title={$t("app.screens.System.privacy_data", "Privacy & data")}>
           <SeoCard />
+          <LocationChoiceCard />
+          {ai.ai.state !== 'none' ? <Card style={{ marginBottom: 12 }}><Row icon="spark" title="AI features" sub={aiSays} right={ai.ai.state === 'on' || ai.ai.state === 'off' ? <Toggle value={ai.ai.state === 'on'} onChange={setAi} label="AI features" /> : ai.ai.state === 'unknown' ? <View style={{ gap: 6 }}><Btn small kind="ghost" title="Read again" onPress={ai.load} /><Btn small kind="ghost" title="Switch off" disabled={ai.busy} onPress={() => setAi(false)} /></View> : undefined} /></Card> : null}
           <Card style={{ marginBottom: 12 }}>
             <Row icon="shield" title={$t("app.screens.System.guardian_consent", "Guardian consent")} sub={$t("app.screens.System.for_accounts_under_18", "For accounts under 18")} onPress={() => navigation.navigate('GuardianConsent')} />
             <Row icon="user" title={$t("app.screens.System.nominee", "Nominee")} sub={$t("app.screens.System.someone_who_can_act_on_your_data_if_you_", "Someone who can act on your data if you can't")} onPress={() => navigation.navigate('Nominee')} />
+            {numberFindOn || numberKept ? <Row icon="user" title={$t("app.screens.System.find_by_number", "Find people by number")} sub={$t("app.screens.System.find_by_number_sub", "Find people you know, and let them find you")} onPress={() => navigation.navigate('FindByNumber')} /> : null}
+            {emergencyOn || emergencyKept ? <Row icon="heart" title="Emergency info" sub="Optional contacts and medical notes for a real emergency" onPress={() => navigation.navigate('EmergencyInfo')} /> : null}
           </Card>
           <Card>
+            {trustOn ? <Row icon="shield" title="Trust & seals" sub="Optional. Your seals, checks and documents" onPress={() => navigation.navigate('MyTrust')} /> : null}
             <Row icon="eye" title={$t("app.screens.System.muted_blocked", "Muted & blocked")} sub={$t("app.screens.System.accounts_words_and_posts_you_ve_muted_hi", "Accounts, words and posts you've muted, hidden, restricted or blocked")} onPress={() => navigation.navigate('MutedAndBlocked')} />
             {catalogOn(itemId(44, 8, 1), 'glow') ? <Row icon="clock" title="How long we keep things" sub="Read notifications, search history and more" onPress={() => navigation.navigate('RetentionView')} /> : null}
             <Row icon="download" title={$t("app.screens.System.download_my_data", "Download my data")} onPress={() => navigation.navigate('MyData')} />
             <Row icon="check" title={$t("app.screens.System.consent_records", "Consent records")} sub={$t("app.screens.System.what_you_agreed_to_and_when", "What you agreed to, and when")} onPress={() => navigation.navigate('Consents')} />
-            <Row icon="trash" title={$t("app.screens.System.request_account_deletion", "Request account deletion")} tint={C.danger} onPress={() => { setAsk(x => !x); setTyped(''); }} />
-            {ask ? <>
-              <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.System.the_vibeloop_team_deletes_your_account_a", "The VibeLoop team deletes your account after checking the request. This can’t be undone by you.")}</Text>
-              <Field label={`Type your @ID (${handle}) to confirm`} value={typed} onChangeText={setTyped} autoCapitalize="none" placeholder={handle} />
-              <Btn small kind="danger" title={sending ? 'Sending…' : 'Send deletion request'} disabled={sending || !confirmsHandle(typed, handle)} onPress={requestDeletion} />
-            </> : null}
+            <Row icon="trash" title={$t("app.screens.System.request_account_deletion", "Request account deletion")} tint={C.danger} onPress={() => navigation.navigate('DeleteAccount')} />
           </Card>
         </Grp> : null}
         {show_('notifications') ? <Grp deep={!!sec} i={2} id="push-notifications" title={$t("app.screens.System.push_notifications", "Push notifications")}>
           <PushPrefsCard />
+          <PushBundles />
         </Grp> : null}
         {show_('account') ? <AppIconPicker /> : null}
         {show_('creation') ? <Grp deep={!!sec} i={3} id="creation-costs" title={$t("app.screens.System.creation_costs", "Creation & costs")}>
@@ -172,6 +206,7 @@ export function Settings({ route, navigation }: any) {
             <Text style={T.tiny}>{$t("app.screens.System.upload_quality", "UPLOAD QUALITY")}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10, flexWrap: 'wrap' }}>{UPLOAD_QUALITY.map(o => <Chip key={o.key} label={o.label} active={uq.q === o.key} onPress={() => uq.set(o.key)} />)}</View>
             <Text style={[T.small, { marginBottom: 10 }]}>{qualitySub(uq.q, cfgLimits)}. {qualityNote(cfgLimits)}</Text>
+            {duetsOn ? <Row icon="play" title={$t("app.screens.Duet.duets", "Pairclips")} sub={$t("app.screens.Duet.let_others_put_their_video_next_to_yours", "Let others put their video next to yours")} onPress={() => navigation.navigate('DuetSettings')} /> : null}
           </Card>
         </Grp> : null}
         {show_('monetisation') ? <Grp deep={!!sec} i={4} id="monetisation" title={$t("app.screens.System.monetisation", "Monetisation")}>
@@ -183,7 +218,6 @@ export function Settings({ route, navigation }: any) {
         {show_('audit') ? <Grp deep={!!sec} i={5} id="audit-trail-this-device" title={$t("app.screens.System.audit_trail_this_device", "Audit trail (this device)")}>
           <Card>{st.audit.slice(0, 5).map(a => <Row key={a.id} icon="shield" title={a.action} sub={`${a.detail} · ${ago(a.at)}`} />)}{!st.audit.length ? <Text style={T.small}>{$t("app.screens.System.no_actions_yet", "No actions yet.")}</Text> : null}</Card>
         </Grp> : null}
-        {!sec && demo ? <Btn kind="ghost" title={$t("app.screens.System.reset_demo_data", "Reset demo data")} icon="undo" style={{ marginTop: S.xl }} onPress={() => { st.reset(); show('Demo data reset'); }} /> : null}
         {!sec ? <MadeBy style={{ marginTop: 8 }} /> : null}
       </Screen>
       {toast}

@@ -13,3 +13,9 @@ test('identifier and code checks', () => {
   assert.equal(isCode('123456'), true); assert.equal(isCode(' 123456 '), true);
   for (const c of ['12345', '1234567', 'abcdef', '']) assert.equal(isCode(c), false);
 });
+
+test('ONE LIST 874: Google sign-in shows only when switched on with a real client id', async () => {
+  const { googleOn } = await import('../src/signinFlow.ts'); const id = '1-a.apps.googleusercontent.com';
+  assert.equal(googleOn({ enabled: true, clientId: id }), id);
+  for (const c of [null, undefined, {}, { enabled: false, clientId: id }, { enabled: 'true', clientId: id }, { enabled: true, clientId: null }, { enabled: true, clientId: 'x' }]) assert.equal(googleOn(c), null);
+});

@@ -1,47 +1,69 @@
-"""CAT10K M054.A09 feedback prompt: "How is VibeLoop for you?" — a 1–5 score and an optional note, at most once every
-90 days per person per app. Answers are kept 180 days (kv ns="app_feedback"); staff see the average and notes without
-names. Guarded by catalog10k item M054.A09 (pattern 1) per app."""
-import secrets
+"""CAT10K M054.A09 "How is VibeLoop for you?": 1 to 5 and a note, per app, asked at most every 13 weeks and never in somebody's first two. Switch: catalogue item M054.A09, per app.
+An answer has no person, and both it and "this person was asked" keep only the WEEK: the same millisecond in both named whoever answered. Answers go after 26 weeks.
+Rows of the released version (a time in milliseconds, a key without a week) are still read until then."""
+import logging, secrets
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import and_, delete, or_, select
 from sqlalchemy.orm import Session
-from . import models as M, catalog10k
-from .db import get_db
+from . import catalog10k, models as M
+from .db import SessionLocal, get_db
+from .kvutil import kv_ms
 from .perms import perm
 from .security import current_user
 
 router = APIRouter(tags=["feedback"])
-NS, EVERY_MS, KEEP_MS = "app_feedback", 90 * 86_400_000, 180 * 86_400_000
+App = Literal["glow", "hush"]
+NS, LAST, WEEK, EVERY, KEEP = "app_feedback", "app_feedback_last", 7 * 86_400_000, 13, 26
 ITEM = catalog10k.item_id(54, 9, 1)
 
-def _last(db: Session, uid: str, app: str) -> M.KV | None: return db.get(M.KV, ("app_feedback_last", f"{uid}:{app}"))
+def week() -> int: return M.now_ms() // WEEK
+
+def asked(db: Session, u: M.User, app: str) -> dict:
+    r = db.get(M.KV, (LAST, f"{u.id}:{app}")); v = r.value if r and isinstance(r.value, dict) else {}
+    if "at" in v: v = {"week": int(v["at"]) // WEEK, "gave": True}
+    return v if week() - int(v.get("week", -EVERY)) < EVERY else {}
+
+def when(r: M.KV) -> int: return int(r.key.split(":")[0]) if ":" in r.key else int(r.value.get("at", 0)) // WEEK
+
+NEW = M.KV.key.contains(":", autoescape=True)      # keys begin with the week, so older ones sort first
+def stale(): w = week() - KEEP; return or_(and_(NEW, M.KV.key < f"{w:05d}"), and_(~NEW, kv_ms("at") < w * WEEK))
+
+def blur_old(db: Session) -> int:
+    """At the start of the server: the released version kept the same millisecond in an answer and in "this person was asked", which named whoever answered. Both keep their week."""
+    n = 0
+    for r in db.scalars(select(M.KV).where(M.KV.ns.in_((NS, LAST)), kv_ms("at") % WEEK != 0).with_for_update(skip_locked=True)):
+        r.value = {**r.value, "at": int(r.value["at"]) // WEEK * WEEK}; n += 1
+    db.commit(); return n
+
+def blur_at_start() -> None:
+    try:
+        with SessionLocal() as db: blur_old(db)
+    except Exception as e: logging.getLogger("vibeloop").warning("old feedback times not rounded (%s)", type(e).__name__)      # the next start tries again
 
 @router.get("/feedback/due")
-def due(app: Literal["glow", "hush"] = Query("glow"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    if not catalog10k.enabled(catalog10k.state(db), ITEM, app): return {"due": False}
-    age_days = (M.now_ms() - (u.created_at or 0)) / 86_400_000   # never ask in someone's first two weeks
-    last = _last(db, u.id, app)
-    return {"due": age_days >= 14 and (not last or M.now_ms() - int(last.value.get("at", 0)) > EVERY_MS)}
+def due(app: App = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    return {"due": catalog10k.enabled(catalog10k.state(db), ITEM, app) and M.now_ms() - (u.created_at or 0) >= 2 * WEEK and not asked(db, u, app)}
 
 class FeedbackIn(BaseModel):
-    app: Literal["glow", "hush"] = "glow"
-    score: int | None = Field(default=None, ge=1, le=5)   # None = "not now" (still resets the 90-day timer)
-    note: str = Field(default="", max_length=600)
+    app: App = "glow"; score: int | None = Field(default=None, ge=1, le=5); note: str = Field(default="", max_length=600)      # no score: "not now"
 
 @router.post("/feedback")
 def give(b: FeedbackIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     catalog10k.require_on(db, ITEM, b.app)
-    now = M.now_ms(); last = _last(db, u.id, b.app)
-    if last and now - int(last.value.get("at", 0)) < 60_000: raise HTTPException(429, "Already received — thank you")
-    db.merge(M.KV(ns="app_feedback_last", key=f"{u.id}:{b.app}", value={"at": now}))
-    if b.score is not None: db.add(M.KV(ns=NS, key=secrets.token_hex(8), value={"app": b.app, "score": b.score, "note": b.note.strip(), "at": now}))
+    db.get(M.User, u.id, with_for_update=True)      # two taps at once are one answer
+    if asked(db, u, b.app).get("gave"): raise HTTPException(409, "You already told us. Thank you")
+    w = week(); db.merge(M.KV(ns=LAST, key=f"{u.id}:{b.app}", value={"week": w, "gave": b.score is not None}))
+    if b.score is not None:
+        db.execute(delete(M.KV).where(M.KV.ns == NS, stale()).execution_options(synchronize_session=False))
+        db.add(M.KV(ns=NS, key=f"{w:05d}:{secrets.token_hex(8)}", value={"app": b.app, "score": b.score, "note": b.note.strip()}))
     db.commit(); return {"ok": True}
 
 @router.get("/admin/feedback")
-def admin_summary(app: Literal["glow", "hush"] | None = None, a: M.User = Depends(perm("analytics")), db: Session = Depends(get_db)):
-    now = M.now_ms(); rows = [r for r in db.scalars(select(M.KV).where(M.KV.ns == NS)) if now - r.value.get("at", 0) < KEEP_MS and (not app or r.value.get("app") == app)]
-    scores = [r.value["score"] for r in rows]
-    return {"count": len(rows), "average": round(sum(scores) / len(scores), 2) if scores else None, "byScore": {s: scores.count(s) for s in range(1, 6)},
-            "notes": [{"app": r.value["app"], "score": r.value["score"], "note": r.value["note"], "at": r.value["at"]} for r in sorted(rows, key=lambda r: -r.value["at"]) if r.value.get("note")][:100]}
+def summary(app: App | None = None, a: M.User = Depends(perm("analytics.read")), db: Session = Depends(get_db)):
+    """The newest 5,000 answers, and at most as many of the released version. Notes come without a name."""
+    q = select(M.KV).where(M.KV.ns == NS, ~stale()).order_by(M.KV.key.desc()).limit(5000)
+    rows = sorted((r for x in (NEW, ~NEW) for r in db.scalars(q.where(x)) if not app or r.value["app"] == app), key=when, reverse=True); s = [r.value["score"] for r in rows]
+    return {"count": len(s), "average": round(sum(s) / len(s), 2) if s else None, "byScore": {n: s.count(n) for n in range(1, 6)},
+            "notes": [{"app": r.value["app"], "score": r.value["score"], "note": r.value["note"], "at": when(r) * WEEK, "week": when(r) * WEEK} for r in rows if r.value.get("note")][:100]}

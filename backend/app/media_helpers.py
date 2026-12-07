@@ -43,6 +43,7 @@ def score(text: str) -> float:
 @router.post("/media/{mid}/thumbnails")
 def thumbnails(mid: str, u: M.User = Depends(write_limit("insights")), db: Session = Depends(get_db)):
     if not on(db, u): raise HTTPException(404, "Not found")
+    from .ai_stop import refuse; refuse(db)   # R114 ai_stop port: the emergency stop refuses a new video/AI job before anything is written
     mf = db.get(M.MediaFile, mid.split(".")[0][:40])
     if not mf or mf.owner_id != u.id or mf.kind != "video": raise HTTPException(404, "Video not found")
     key = f"{u.id}:{mf.id}"
@@ -66,7 +67,7 @@ def thumbnails(mid: str, u: M.User = Depends(write_limit("insights")), db: Sessi
 
 def _run(db: Session, u: M.User, mf: M.MediaFile, key: str, R, deadline: float) -> dict:
     import time
-    if not R.FFMPEG: raise HTTPException(503, "Thumbnails aren't available on this server")
+    if not R.FFMPEG: raise HTTPException(503, "Thumbnails aren't available right now")
     src = R.path_of(f"/media/{mf.id}.{(mf.mime or 'video/mp4').split('/')[-1]}") or next(
         (R.path_of(f"/media/{mf.id}.{x}") for x in ("mp4", "mov", "webm") if R.path_of(f"/media/{mf.id}.{x}")), None)
     if not src: raise HTTPException(404, "Video not found")
@@ -85,6 +86,13 @@ def _run(db: Session, u: M.User, mf: M.MediaFile, key: str, R, deadline: float) 
             finally:
                 if os.path.exists(tmp): os.remove(tmp)
     finally: R.release(src)
+    now = db.get(M.MediaFile, mf.id, populate_existing=True)
+    if now is None or now.scan_status == "blocked" or not now.size:      # blocked or erased while FFmpeg worked: no public picture of it stays
+        db.expunge_all()
+        for c in out:
+            try: os.remove(os.path.join(R.media_dir(), c["url"].split("/")[-1]))
+            except FileNotFoundError: pass
+        raise HTTPException(404, "Video not found")
     res = {"candidates": sorted(out, key=lambda c: -c["score"])}
     db.merge(M.KV(ns=NS, key=key, value=res)); audit(db, u.handle, "media.thumbnails", f"{mf.id} {len(out)}"); db.commit()
     return res
@@ -95,6 +103,8 @@ def audio_filters(edit: dict) -> list[str]:
     from .cutroom import LOUDNORM
     f = []
     if edit.get("denoise") is True: f.append("afftdn=nf=-25")
+    from .voice_effects import filters
+    f += filters(edit)      # after the clean-up, before the loudness is measured
     if edit.get("loudness") == "auto": f.append(LOUDNORM)
     return f
 

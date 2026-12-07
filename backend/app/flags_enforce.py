@@ -7,7 +7,7 @@ admin is off for every client version, not just hidden in the app. Admin/staff r
 
 Kept as one table so route owners don't each re-implement the check; adding a module = one line here.
 """
-import re
+import os, re
 from starlette.responses import JSONResponse
 from .route_path import route_path
 
@@ -42,6 +42,11 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     # history), so switching it off never hides what someone was charged.
     (None, r"^/business/(?!invoices(/[^/]+)?$)(?!account$).+$", "adsManager"),
     ({"POST", "PUT", "PATCH", "DELETE"}, r"^/business/account$", "adsManager"),
+    # Parts of the Ads Manager that only the website hid. A running test can always be ended, and its results and the monthly report stay open.
+    (None, r"^/business/measure(/keys)?$", "adworks.measure"),
+    ({"POST"}, r"^/business/experiments$", "adworks.abTests"),
+    ({"PUT"}, r"^/org/members/[^/]+$", "adworks.teamRoles"),      # taking somebody out of the team stays open
+    (None, r"^/business/campaigns/[^/]+/audience$", "adworks.audienceReport"),
     (None, r"^/me/drafts(/[^/]+)?$", "drafts"),                    # Draftbox
     ({"POST"}, r"^/posts/[^/]+/not-interested$", "notInterested"),  # HGV2-01: server-enforced, not only hidden in the app
     (None, r"^/me/not-interested(/.*)?$", "notInterested"),
@@ -105,19 +110,20 @@ class FeatureGateMiddleware:
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
-            flags = flags_for(scope["method"], route_path(scope))
+            flags = flags_for(scope["method"], route_path(scope)); h = dict(scope.get("headers") or [])
+            from .feature_registry import CLIENT, PLATFORMS
+            plat = h.get(b"x-platform", b"").decode("latin-1")[:10].lower(); CLIENT.set({"platform": plat} if plat in PLATFORMS else None)
             if flags:
                 from starlette.concurrency import run_in_threadpool
-                h = dict(scope.get("headers") or [])
                 auth = h.get(b"authorization", b"").decode("latin-1")
                 client = {"platform": h.get(b"x-platform", b"").decode("latin-1")[:10].lower() or None, "version": h.get(b"x-app-version", b"").decode("latin-1")[:12] or None}
             for flag in flags:
                 on, mode = await run_in_threadpool(_state, flag, auth, client)
                 if not on:
-                    await JSONResponse({"detail": "This feature is switched off", "feature": flag}, status_code=403)(scope, receive, send)
+                    await JSONResponse({"detail": "This feature is switched off", "feature": flag}, status_code=403, headers={"X-Error-Code": "feature_off"} if os.environ.get("ERROR_CODES") == "1" else None)(scope, receive, send)
                     return
                 if mode == "maintenance":
-                    await JSONResponse({"detail": "This feature is down for maintenance", "feature": flag}, status_code=503, headers={"Retry-After": "300"})(scope, receive, send)
+                    await JSONResponse({"detail": "This feature is paused for a short while", "feature": flag}, status_code=503)(scope, receive, send)
                     return
                 if mode == "read_only" and scope["method"] not in ("GET", "HEAD", "OPTIONS"):
                     await JSONResponse({"detail": "This feature is read-only right now", "feature": flag}, status_code=423)(scope, receive, send)

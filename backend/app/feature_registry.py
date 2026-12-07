@@ -12,7 +12,7 @@ Rollout lifecycle: draft → review → published ⇄ paused → archived → (r
 member (maker ≠ checker). Every publish is versioned; rollback restores the previous published version and
 "last known good" is the version staff marked good. Stored in KV (appcfg / featureRollouts, featureHolds): no migration.
 """
-import hashlib, logging, re, secrets, time
+import contextvars, hashlib, logging, re, secrets, time
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 from . import models as M
@@ -21,6 +21,7 @@ from .perms import perm
 from .security import audit
 
 router = APIRouter(tags=["feature-registry"])
+CLIENT: contextvars.ContextVar = contextvars.ContextVar("vl_client", default=None)      # {platform, version} of the request being answered (flags_enforce)
 STAFF = perm("config")
 
 # key → (module, owner lane, sensitivity, depends on). Anything in BASE["features"] not listed is module "core",
@@ -53,7 +54,7 @@ META = {
     "watchParty": ("glow", "vibeloop1", "normal", ["live"]), "searchV2": ("glow", "vibeloop2", "normal", []),
     "highlights": ("glow", "vibeloop2", "normal", []), "blinkStickers": ("glow", "vibeloop2", "normal", []),
     "commentsV2": ("glow", "vibeloop2", "normal", []), "echoes": ("glow", "vibeloop2", "normal", []),
-    "autoCaptions": ("glow", "vibeloop6", "normal", ["videoRender"]), "cutroomMix": ("glow", "vibeloop6", "normal", ["videoRender"]),
+    "autoCaptions": ("glow", "vibeloop6", "normal", ["videoRender"]), "cutroomMix": ("glow", "vibeloop6", "normal", ["videoRender"]), "cutroomLooks": ("glow", "vibeloop2", "normal", ["videoRender"]),
     "orbit": ("glow", "vibeloop4", "normal", ["places"]), "qrTokens": ("core", "vibeloop4", "normal", []),
     # V2 Glow discovery (#349, vibeloop5) — owner names in ALIASES point here; listed once their module adds them to BASE
     **{k: ("glow", "vibeloop5", "normal", []) for k in ("timeBox", "discoveryReset", "moodDiscovery", "loopTrails", "loopPulse", "communityQuestions",
@@ -61,13 +62,144 @@ META = {
 }
 # New sections (owner, 30 Nov): everything OFF. They act in both sections, so each has a switch per section as well (PAIRED).
 NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthit", "reviews"], "worthitShops": ["worthit"],
-           "oneTap": [], "location": [], "hinglishTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [],   # R71 (vibeloop4 app items)
+           "priceCompare": ["oneTap"], "partnerReviews": ["oneTap", "reviews"],      # R143 (price_compare.py)
+           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street")}, "view360": [],   # R154 places and travel (travel.py)
+           "oneTap": [], "location": [], "silentMessages": [], "membersPosts": [],   # audit-A H8 silent send; R105 members-only posts (vibeloop2 server)
+           "hinglishTyping": [], "tanglishTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [], "mediaSizes": [],   # R71 (vibeloop4 app items)
            **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Deals", "Orders")}}
+from .loop_modules import MODULES as _LOOP_MODULES  # noqa: E402  R155: 21 modules, each with a Hush and a Glow side, all OFF
+NEW_OFF.update({k: [] for k in _LOOP_MODULES})
 META.update({k: ("core", "vibeloop4" if k != "location" else "vibeloop2", "normal", d) for k, d in NEW_OFF.items()})
 # R90 (vibeloop8): jobs marketplace + interviews, credits wallet (points only, never bought or cashed out: R78). OFF.
+META.update({k: ("hush", "vibeloop2", "normal", []) for k in ("editHistory", "forwardLabel")})      # editHistory ON only once the app says, where one edits, that others can see the earlier text (vibeloop5)
+META["chatSafety"] = ("hush", "vibeloop4", "normal", [])   # P11
+META["quietKeyboard"] = ("hush", "vibeloop4", "normal", ["hiddenVault"])
+META["moodSearch"] = ("glow", "vibeloop4", "normal", ["safeSearch"])
+META["vaultTap"] = ("hush", "vibeloop4", "normal", ["hiddenVault"])
+META["moodGlow"] = META["moodCity"] = ("hush", "vibeloop2", "normal", ["statuses"])
+META["resumeScreen"] = ("core", "vibeloop4", "normal", [])
+META["callScreenShare"] = ("hush", "vibeloop4", "normal", ["callsV2"])
+META["nearCopies"] = ("core", "vibeloop7", "normal", [])     # R71 near_copies.py
+META["digestHour"] = ("glow", "vibeloop7", "normal", [])     # R71 notif_rules.py: the daily bundle at their usual reading time
+META["joinAlerts"] = ("hush", "vibeloop7", "normal", [])     # R71 join_alerts.py
+META["businessPlans"] = ("core", "vibeloop7", "normal", [])     # R153
+META["phoneAccounts"] = ("core", "vibeloop7", "normal", [])     # R153 up to 5 accounts with one mobile number (phone_accounts.py). ON needs the app that knows chooseAccount
+META["businessPage"] = ("core", "vibeloop7", "normal", [])     # R153
+META["moodPick"] = ("glow", "vibeloop4", "normal", [])
+META["passwordChange"] = ("core", "vibeloop2", "normal", [])
+META["blinkShots"] = ("glow", "vibeloop2", "normal", [])
+META["audioSlides"] = ("glow", "vibeloop2", "normal", ["audioPosts"])
+META["relatedPosts"] = ("glow", "vibeloop2", "normal", ["safeSearch"])
+META["safetySignals"] = ("core", "vibeloop4", "normal", [])
+META["contactMatch"] = ("core", "vibeloop2", "normal", [])
+META["callHold"] = ("hush", "vibeloop2", "normal", ["callsV2"])
+META["commentRules"] = ("glow", "vibeloop2", "normal", [])
+META["colourSearch"] = ("glow", "vibeloop2", "normal", ["safeSearch"])
+META["moodSearch"] = ("glow", "vibeloop4", "normal", ["safeSearch"])
+META["passkeys"] = ("core", "vibeloop2", "normal", [])
+META["imageAlt"] = ("glow", "vibeloop2", "normal", [])
+META["silentMessages"] = ("core", "vibeloop2", "normal", [])
+META["membersPosts"] = ("core", "vibeloop2", "normal", [])
+META["piiEncrypted"] = ("core", "vibeloop5", "normal", [])   # R113 email/phone blind-index lookups (pii.py); OFF until the backfill is verified
+META["coupons"] = ("core", "vibeloop5", "normal", ["subscriptions"])   # coupon codes for plans; OFF
+META["moneyReminders"] = ("core", "vibeloop5", "normal", [])   # C/77: a price quote about to end, a campaign that used 80% of its budget; OFF
+META["staff_scopes"] = ("core", "vibeloop5", "protected", [])   # R136 item 6, OFF
+META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.trustcheck", "adworks.advertiserType", "adworks.studioCreatives", "adworks.trustedSeal", "adworks.looks", "adworks.autosave", "adworks.measure", "adworks.adLibrary")})   # R132/R114 web, OFF
+META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adworks.appeals", "adworks.teamRoles")})
+META.update({k: ("glow", "vibeloop3", "normal", ["adsManager", "adNumbersFloor"]) for k in ("adworks.audienceReport", "adworks.abTests")})      # exact reach can give away a small group (vibeloop8)
+META["adworks.testEvents"] = ("glow", "vibeloop3", "normal", ["adsManager", "adworks.measure"])     # owner's screen 13
 META.update({"jobs": ("core", "vibeloop8", "normal", []), "credits": ("core", "vibeloop8", "normal", [])})
-META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})   # audit A: Hood rules re-accept, events, reputation
+META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})
+META["leadFormWords"] = ("core", "vibeloop3", "normal", ["leadForms"])   # R114 port
+META.update({k: ("glow", "vibeloop3", "normal", []) for k in ("publicSite.discover", "publicSite.embed", "publicSite.player", "publicSite.webApp", "publicSite.views")})     # owner docs B 58 + 61
+META["adsDelivery"] = ("glow", "vibeloop3", "normal", ["adsManager"])     # R114 port
+META["vibemojiPictures"] = ("core", "vibeloop5", "normal", [])   # V4
+META["leadFormReview"] = ("core", "vibeloop8", "normal", ["leadForms"])
+META["adsOutcomeBilling"] = ("core", "vibeloop8", "normal", ["adsManager"])   # R135 §8
+META.update({"trust": ("core", "vibeloop8", "normal", []), **{k: ("core", "vibeloop8", "normal", ["trust"]) for k in ("trustVault", "realmark", "trustcheck", "sealsGlow", "sealsHush", "professionPlans")}})   # R123   # R114: new/edited lead forms wait for staff review
+META.update({"quietDays": ("hush", "vibeloop2", "normal", ["push"]), "pushBundles": ("glow", "vibeloop2", "normal", ["push"])})   # audit E/039, E/036, OFF
+META["meetingPages"] = ("glow", "vibeloop8", "normal", [])   # OFF
+META.update({"mojiFavs": ("hush", "vibeloop4", "normal", [])})   # E/079, OFF
+META.update({"mineSearch": ("glow", "vibeloop4", "normal", [])})   # E/085, OFF
+META.update({"myPlans": ("core", "vibeloop4", "normal", [])})   # notes & plans, OFF
+META.update({"viewOnceMark": ("hush", "vibeloop4", "normal", ["snaps"])})   # the viewer's name across view-once media, OFF
+META.update({"callRelay": ("hush", "vibeloop4", "normal", ["calls"])})   # hide the network address in calls, OFF
+META.update({"dualCamera": ("glow", "vibeloop4", "normal", [])})   # M15, OFF
+META.update({"zapTools": ("hush", "vibeloop2", "normal", ["liveCamera"])})   # ONE LIST 574, OFF
+META.update({"dualFrame": ("glow", "vibeloop7", "normal", [])})   # ONE LIST 1072, OFF
+META.update({"gameMatch": ("glow", "vibeloop7", "normal", ["chatGames"]), "gameSounds": ("glow", "vibeloop7", "normal", ["chatGames"]), "gameComputer": ("glow", "vibeloop7", "normal", ["chatGames"]), "gameHistory": ("glow", "vibeloop2", "normal", ["chatGames"]), "gameSkill": ("glow", "vibeloop2", "normal", ["gameMatch"])})   # a game with somebody you don't know, OFF
+META.update({"feedLanguages": ("glow", "vibeloop2", "normal", []), "priceCheck": ("core", "vibeloop2", "normal", ["store"])})   # R71 (text_lang.py, price_check.py), OFF
+META.update({"creatorHeart": ("core", "vibeloop8", "normal", [])})   # R72: the post author's like on a comment shows as a heart to all
+META.update({"quietHoldDeliver": ("core", "vibeloop8", "normal", ["push"])})   # R72: quiet-hours pushes delivered after the window as one summary   # audit A: Hood rules re-accept, events, reputation
 META.update({"vibeLite": ("core", "vibeloop4", "normal", [])})   # Vibe Lite data saver: the app half is vibeloop4's, /me/media-prefs vibeloop8's
+META.update({"groupMediaLinks": ("hush", "vibeloop2", "normal", [])})   # R23 (c) member-bound group media links
+META.update({"location_consent": ("glow", "vibeloop2", "normal", []), "location_precise": ("glow", "vibeloop2", "normal", ["location_consent"])})   # R144
+META.update({"short_id": ("core", "vibeloop2", "normal", []), "short_id_search": ("core", "vibeloop2", "normal", ["short_id"]), "emergency_info": ("hush", "vibeloop2", "normal", [])})   # R138
+META.update({"adCallButton": ("core", "vibeloop8", "normal", ["adsManager"])})
+META.update({"billPreview": ("core", "vibeloop8", "normal", ["adsManager"])})   # R136 item 4
+META.update({"marketingPlans": ("core", "vibeloop8", "normal", [])})   # R136 item 5
+META.update({"accessRequests": ("core", "vibeloop8", "normal", ["access_v2"])})   # R136 item 3
+META.update({"access_v2": ("core", "vibeloop2", "normal", []), "wallet": ("money", "vibeloop2", "normal", [])})   # R136
+META.update({"teamSpaces": ("hush", "vibeloop2", "normal", [])})   # R132 screen 55
+META.update({"groupOwnerAccept": ("hush", "vibeloop2", "normal", [])})
+META.update({"commentFilters": ("glow", "vibeloop2", "normal", [])})
+META.update({"roomTemplates": ("hush", "vibeloop2", "normal", [])})
+META.update({"boostSeen": ("glow", "vibeloop2", "normal", [])})
+META.update({"soundClips": ("glow", "vibeloop2", "normal", [])})   # Soundlab (ONE LIST 639)
+META.update({"motionLibrary": ("glow", "vibeloop3", "normal", ["studioFx"])})   # R132 screen 23
+META.update({"studioJobs": ("glow", "vibeloop2", "normal", []), "adworks.studioCreatives": ("reach", "vibeloop2", "normal", ["studioJobs"])})   # R132 Studio
+META.update({"studioWrite": ("glow", "vibeloop3", "normal", ["aiLabels"])})   # R132 writing help
+META.update({"safetyWords": ("core", "vibeloop3", "normal", [])})   # R127
+META.update({"safetyRules": ("core", "vibeloop2", "normal", [])})   # R132 safety rules
+META.update({"sealedGroups": ("hush", "vibeloop2", "normal", ["sealed"])})   # R23: needs sealed ON too
+META.update({"messageInfo": ("hush", "vibeloop2", "normal", [])})   # R114 port: message info
+META.update({"pushCounts": ("hush", "vibeloop2", "normal", ["push"])})   # message pushes say how many are waiting
+META.update({"phoneColors": ("core", "vibeloop9", "normal", [])})   # curated 060: own colours kept on the phone only
+META.update({"remarks": ("core", "vibeloop2", "normal", [])})   # R114 Remarks in /app-config
+META.update({"tabEditor": ("core", "vibeloop4", "normal", [])})   # audit 5C tab editor
+META.update({"languagePacks": ("core", "vibeloop4", "normal", [])})   # R100 English only until native review
+META.update({"whatNext": ("glow", "vibeloop6", "normal", [])})   # audit A/L2 viewer picks what happens next
+META.update({"ghostMood": ("hush", "vibeloop6", "normal", [])})   # audit A/MO7 Ghost Mood
+META.update({"creatorPassport": ("glow", "vibeloop6", "normal", [])})   # B/60 Creator Passport
+META.update({"docPreview": ("hush", "vibeloop6", "normal", [])})   # audit E/077 chat files: what it is before it opens
+META.update({"profileSong": ("glow", "vibeloop6", "normal", [])})   # audit A/P4 profile song
+META.update({"profileThemes": ("glow", "vibeloop6", "normal", [])})   # audit A/P2 profile looks
+META.update({"homeLayout": ("glow", "vibeloop6", "normal", [])})   # audit A/W9 own home page layout
+META.update({"amoledTheme": ("core", "vibeloop4", "normal", [])})   # R90 Black (AMOLED) appearance choice
+META.update({"transparencyReport": ("core", "vibeloop6", "normal", [])})   # audit A/L3 public transparency report
+META.update({"liveSupport": ("core", "vibeloop6", "normal", [])})   # EM-06-025 live chat with support, in its opening hours
+META.update({"supportProblems": ("core", "vibeloop5", "normal", [])})   # R67: repeated support problems become a help article or a staff task
+META.update({"emojiSections": ("core", "vibeloop4", "normal", [])})   # R90 reaction picker section chips
+META.update({k: ("hush", "vibeloop6", "normal", []) for k in ("unreadBrief", "actionInbox")})   # curated 082 / 090
+META.update({k: ("core", "vibeloop6", "normal", []) for k in ("plainMode", "hapticControls")})   # curated 048 / 049
+META.update({"fontChoice": ("core", "vibeloop5", "normal", [])})   # owner: user font choice
+META.update({"videoControls": ("core", "vibeloop5", "normal", [])})   # owner media spec 3
+META.update({"ghostSchedule": ("hush", "vibeloop5", "normal", [])})   # owner row 643
+META.update({"callFilters": ("hush", "vibeloop5", "normal", ["calls"])})   # owner row 670
+META.update({"homeDistrict": ("core", "vibeloop5", "normal", [])})   # one's own district
+META.update({"watchHistory": ("core", "vibeloop5", "normal", ["library"])})   # the Drops one watched
+META.update({"notifTypes": ("core", "vibeloop5", "normal", [])})   # single notifications, one by one
+META.update({"adCards": ("glow", "vibeloop5", "normal", ["ads"])})   # carousel and event ads in the app
+META.update({k: ("glow", "vibeloop7", "normal", ["adsManager"]) for k in ("adEnquiries", "adArea")})     # R153
+META.update({"adLeadForm": ("glow", "vibeloop5", "normal", ["ads"])})   # lead-form ads: the form in the app
+META.update({"importantDigest": ("hush", "vibeloop6", "normal", [])})   # curated 034
+META.update({"savedHub": ("core", "vibeloop6", "normal", [])})   # curated 009
+META.update({"focusRing": ("core", "vibeloop6", "normal", [])})   # curated 045
+META.update({"comfortSync": ("core", "vibeloop6", "normal", [])})   # curated P19
+META.update({"prefsBackup": ("core", "vibeloop4", "normal", [])})   # curated 020
+META.update({"supportRules": ("core", "vibeloop6", "normal", [])})   # R67 support ticket rules (staff)
+META.update({"personBilling": ("money", "vibeloop6", "normal", [])})   # R67 one person's billing (staff)
+META.update({"creatorFees": ("money", "vibeloop6", "money", ["money"])})   # R137 creator fees card in Earn
+META.update({"supportReportFile": ("core", "vibeloop4", "normal", [])})   # R67 support report as a file (staff)
+META.update({k: ("money", "vibeloop6", "money", ["money"]) for k in ("creatorBooks", "creatorSales")})   # creator's costs and profit / shop links, sessions, shared sales
+META.update({"partnerships": ("reach", "vibeloop3", "money", ["adsManager"])})   # paid work between businesses and creators
+META.update({"settingsHealth": ("core", "vibeloop6", "normal", [])})   # R67 settings health page (staff)
+META.update({"smartFolders": ("hush", "vibeloop7", "normal", [])})   # audit-A H11 smart chat folders
+META.update({"smartReplyChoice": ("hush", "vibeloop6", "normal", [])})   # curated 089
+META.update({"catchUp": ("glow", "vibeloop7", "normal", [])})   # audit-A G9 catch-up line in Circle
+META.update({"commentThreads": ("glow", "vibeloop7", "normal", [])})   # R95 collapsible comment threads
+META.update({"mentionSuggest": ("glow", "vibeloop7", "normal", [])})   # R95 @mention suggestions in comments
+META.update({"shareProfileCard": ("glow", "vibeloop7", "normal", [])})   # R95 share-profile card
 # Keys the app asks for and no server code does: ON today because nothing said OFF. Listed so that staff can switch them.
 APP_ONLY_ON = ("chatCopy", "emojiSuggest",   # chatExport left: OFF by default since R21 (config_resolver), until the font pack
                "hopBack", "outbox", "phrasebook", "quickPolish", "slashCommands", "smartChips")
@@ -162,6 +294,10 @@ def _put(db: Session, key: str, value: dict):
     bump(db)
 
 def rollouts(db: Session) -> dict: return _kv(db, "featureRollouts")
+def rollouts_locked(db: Session) -> dict:
+    """For a change: two staff saving different switches at once must not undo each other (one row holds them all)."""
+    from .kvutil import kv_lock
+    kv_lock(db, "appcfg", "featureRollouts"); return rollouts(db)
 def holds(db: Session) -> dict: return _kv(db, "featureHolds")
 
 def in_cohort(salt: str, key: str, uid: str | None, pct: int) -> bool:
@@ -271,6 +407,8 @@ def inspect(uid: str | None = None, country: str | None = None, lang: str | None
     u = db.get(M.User, uid) if uid else None
     if uid and not u: raise HTTPException(404, "No such user")
     layered = R.resolve(db, u, country=country, lang=lang, narrow=False)
+    from .feature_center import narrow; CLIENT.set(None)      # the platform asked about, not the admin's own
+    layered = narrow(db, layered, _kv(db, "featureRules"), u, {"platform": platform, "version": appVersion} if platform or appVersion else None)
     eff, why = apply(layered["features"], rollouts(db), holds(db), u.id if u else None, modes(db), layered.get("modules") or {},
                      {"platform": platform, "version": appVersion} if platform or appVersion else None)
     return {"resolvedFor": layered["resolvedFor"], "features": {k: {"value": v, "layers": layered["features"].get(k), "decidedBy": why.get(k, "alias:" + ALIASES[k] if k in ALIASES else "layers" if k in layered["features"] else "default-off")}
@@ -282,7 +420,7 @@ def draft(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session
     if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be rolled out partially")
     pct = b.get("pct")
     if not isinstance(pct, int) or isinstance(pct, bool) or not 0 <= pct <= 100: raise HTTPException(422, "pct must be a whole number 0–100")
-    reason = _reason(b); rs = rollouts(db); cur = rs.get(key) or {}
+    reason = _reason(b); rs = rollouts_locked(db); cur = rs.get(key) or {}
     if cur.get("state") == "review": raise HTTPException(409, "A change is waiting for review; approve or withdraw it first")
     nxt = {**cur, "salt": cur.get("salt") or secrets.token_hex(8), "state": "draft" if cur.get("state") not in ("published", "paused") else cur["state"],
            "pending": {"pct": pct, "by": a.id, "reason": reason, "at": _now()}}
@@ -291,7 +429,9 @@ def draft(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session
     return nxt
 
 def _transition(db, a, key, b, allowed_from, fn, action):
-    key = _key(key); reason = _reason(b); rs = rollouts(db); r = rs.get(key)
+    key = _key(key); reason = _reason(b); rs = rollouts_locked(db); r = rs.get(key)
+    from .settings_guard import money_key, protect_key
+    if action != "pause": money_key(db, a, key); protect_key(db, a, key)      # a wider rollout can let money reach more people, a narrower one takes a protection away
     if not r: raise HTTPException(404, "No rollout for this feature")
     if r.get("state") not in allowed_from: raise HTTPException(409, f"Not allowed from state {r.get('state')}")
     fn(r, a, reason); rs[key] = r; _put(db, "featureRollouts", rs)
@@ -331,8 +471,11 @@ def resume(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sessio
 
 @router.post("/admin/features/rollouts/{key}/archive")
 def archive(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    """Archive: the rollout stops narrowing; the key is whatever the layers say."""
-    return _transition(db, a, key, b, ("draft", "published", "paused"), lambda r, a, why: (r.update(state="archived"), r.pop("pending", None)), "archive")
+    """Archive: the rollout stops narrowing; the key is whatever the layers say. So it can reach everybody: the one who published a part doesn't do it alone."""
+    def fn(r, a, reason):
+        if r["state"] != "draft" and r.get("pct", 100) < 100 and r.get("publishedBy") == a.id and a.role != "owner": raise HTTPException(403, "A second staff member must archive this rollout: it would reach everybody")
+        r.update(state="archived"); r.pop("pending", None)
+    return _transition(db, a, key, b, ("draft", "published", "paused"), fn, "archive")
 
 @router.post("/admin/features/rollouts/{key}/restore")
 def restore(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
@@ -359,6 +502,7 @@ def put_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sess
     key = _key(key)
     if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be held off")
     if b.get("kind") not in HOLD_KINDS: raise HTTPException(422, "kind must be safety, legal or parent")
+    from .settings_guard import protect_key; protect_key(db, a, key)
     reason = _reason(b); hs = holds(db); before = hs.get(key); hs[key] = {"kind": b["kind"], "reason": reason, "by": a.id, "at": _now()}
     _put(db, "featureHolds", hs); log_change(db, key, "hold", before, hs[key], a, reason); audit(db, a.id, "feature.hold", f"{key} {b['kind']} ({reason})"); db.commit()
     return hs[key]
@@ -366,9 +510,15 @@ def put_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sess
 @router.delete("/admin/features/holds/{key}")
 def drop_hold(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     key = _key(key); reason = _reason(b); hs = holds(db)
+    from .settings_guard import money_key; money_key(db, a, key)
     if key not in hs: raise HTTPException(404, "No hold on this feature")
+    from . import makerchecker as MC
+    if hs[key].get("kind") in ("safety", "legal") and (g := MC.stop_off(db, a, "feature.hold_release", {"key": key, "reason": reason}, f"end the {hs[key]['kind']} hold on {key}: {reason}")): return g
     before = hs.pop(key); _put(db, "featureHolds", hs); log_change(db, key, "hold", before, None, a, reason); audit(db, a.id, "feature.hold.release", f"{key} ({reason})"); db.commit()
     return {"ok": True}
+
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("feature.hold_release")(lambda db, p, ap: drop_hold(p["key"], {"reason": p["reason"]}, ap, db))
 
 
 # ---------------------------------------------------------------- V2 §0.5 modes (ON / OFF / READ_ONLY / MAINTENANCE)
@@ -396,7 +546,13 @@ def get_modes(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return
 def put_mode(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """mode on = the layers decide; off = master OFF everywhere; read_only = reads keep working, writes 423;
     maintenance = the feature answers 503 with a notice. Optional platforms [android|ios|web] and minAppVersion."""
-    key = _key(key); reason = _reason(b); md, pl, mv = b.get("mode"), b.get("platforms"), b.get("minAppVersion")
+    out = _set_mode(db, _key(key), b.get("mode"), b.get("platforms"), b.get("minAppVersion"), a, _reason(b)); db.commit()
+    return out
+
+def _set_mode(db: Session, key: str, md, pl, mv, a: M.User, reason: str) -> dict:
+    from .settings_guard import money_key, protect_key
+    if md != "off": money_key(db, a, key)      # anybody may stop it; letting it run again is for finance
+    if md != "on" or pl or mv: protect_key(db, a, key)      # what protects people is the other way round
     _check_mode(key, md, pl, mv)
     ms = modes(db); prev = ms.get(key)
     if md == "on" and not pl and not mv: ms.pop(key, None)
@@ -404,8 +560,29 @@ def put_mode(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Sess
                      "previous": {k: v for k, v in (prev or {}).items() if k != "previous"} or None}
     _put(db, "featureModes", ms); log_change(db, key, "mode", {k: v for k, v in (prev or {}).items() if k != "previous"} or None,
                                              {k: v for k, v in (ms.get(key) or {}).items() if k != "previous"} or None, a, reason)
-    audit(db, a.id, "feature.mode", f"{key} → {md} {pl or ''} {mv or ''} ({reason})"[:300]); db.commit()
+    audit(db, a.id, "feature.mode", f"{key} → {md} {pl or ''} {mv or ''} ({reason})"[:300])
     return ms.get(key) or {"mode": "on"}
+
+BULK_MAX = 100
+
+@router.post("/admin/features/bulk")
+def bulk_mode(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """R67: many switches at once, all or none. off = master OFF for everyone; on = lifts that OFF, so the layers decide again (it never turns on
+    what is OFF by default). Each switch keeps its platform and version limits, its own history entry and its own audit row."""
+    reason = _reason(b); md, keys = b.get("mode"), b.get("keys")
+    if md not in ("on", "off"): raise HTTPException(422, "mode must be on or off")
+    if not isinstance(keys, list) or not keys or any(not isinstance(k, str) for k in keys): raise HTTPException(422, "keys must be a list of switches")
+    keys = list(dict.fromkeys(_key(k) for k in keys))
+    if len(keys) > BULK_MAX: raise HTTPException(422, f"At most {BULK_MAX} switches at once")
+    if md == "off" and (stuck := [k for k in keys if k in NEVER_LIFTED]): raise HTTPException(400, f"Protected, can't be switched off: {', '.join(stuck)}")
+    changed = []
+    for k in keys:
+        if md == "off" and k == "safeCircle": continue      # safety is switched off alone, never among others (R152)
+        cur = modes(db).get(k) or {"mode": "on"}
+        if cur["mode"] == md or (md == "on" and cur["mode"] != "off"): continue      # read only and maintenance are lifted one by one
+        _set_mode(db, k, md, cur.get("platforms"), cur.get("minAppVersion"), a, reason); db.flush(); changed.append(k)      # flush: the next switch reads what this one wrote
+    db.commit()
+    return {"changed": changed, "unchanged": [k for k in keys if k not in changed]}
 
 
 # ---------------------------------------------------------------- R44 switch desk: one page per switch (vibeloop5)
@@ -451,15 +628,26 @@ def switch_view(key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_
             "clientLimitAllowed": not (key in NO_CLIENT_LIMIT or ALIASES.get(key) in NO_CLIENT_LIMIT or key in PROTECTED),
             "sides": sides, "mode": modes(db).get(key) or {"mode": "on"}, "sideModes": {s: modes(db).get(k) or {"mode": "on"} for s, k in sides.items()},
             "hold": holds(db).get(key), "rollout": rollouts(db).get(key), "userToggle": user_may_toggle(db, key),
-            "history": history(db).get(key, [])}
+            "history": history(db).get(key, []), **_around(db, key)}
+
+def _around(db: Session, key: str) -> dict:
+    """What this feature needs that is OFF, and what is ON now and stops with it. As for everybody: the base layer, holds and modes (no zone, role or rollout)."""
+    from .config_resolver import BASE, layers
+    f = {**BASE["features"], **((layers(db).get("base") or {}).get("features") or {})}; hs, ms = holds(db), modes(db)
+    on = lambda k, seen=(): k in seen or bool(f.get(k)) and k not in hs and (ms.get(k) or {}).get("mode") != "off" and all(on(d, (*seen, k)) for d in META.get(k, ("", "", "", []))[3])  # noqa: E731
+    stops, more = set(), {key}
+    while more: more = {k for k, m in META.items() if more & set(m[3])} - stops - {key}; stops |= more
+    return {"needsOff": [d for d in META.get(key, ("", "", "", []))[3] if not on(d)], "stopsWithIt": sorted(k for k in stops if on(k))}
 
 @router.post("/admin/features/history/{key}/rollback")
 def rollback_change(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Put back what one history entry changed (its "before"). The putting back is itself a new history entry."""
     key = _key(key); reason = _reason(b); rows = history(db).get(key) or []
+    from .settings_guard import money_key, protect_key; money_key(db, a, key); protect_key(db, a, key)
     i = b.get("index")
     if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(rows): raise HTTPException(422, "index must name a history entry")
     e = rows[i]; store = KINDS[e["kind"]]; cur = _kv(db, store); now = cur.get(key)
+    if e["kind"] == "hold" and now and a.role != "owner": raise HTTPException(403, "End or change the hold itself: that needs the owner or two people")
     bf = e["before"] or {}
     if e["kind"] == "hold" and e["before"]:   # the same rules as setting it now, not as they were then
         if key in NEVER_LIFTED: raise HTTPException(400, "This feature is protected and cannot be held off")

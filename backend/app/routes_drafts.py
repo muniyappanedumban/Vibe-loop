@@ -6,6 +6,9 @@
                                (pass force=true to overwrite). Each save bumps `version`.
   DELETE /me/drafts/{id}
 
+A Studio project (R135 3) is a draft of kind "studio": body {title, clips: [{url, start, end, ...}], ...}. GET /me/drafts?kind=studio lists them; the plain
+list leaves them out, so an older app's Draftbox never shows one. They need features.studioJobs (OFF), have their own count, and every clip must be the person's own file.
+
 Only already-uploaded media (/media/...) is synced; local files stay on the device that picked them.
 Gate: features.drafts (FeatureGateMiddleware). Limits: limits.maxDrafts (default 50), 64 KB per draft body."""
 import json, re
@@ -14,6 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, JSON, ForeignKey, select, func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -48,7 +52,7 @@ def max_drafts(db: Session, u: M.User) -> int:
 
 
 class DraftIn(BaseModel):
-    kind: Literal["post", "thought", "story"] = "post"
+    kind: Literal["post", "thought", "story", "studio"] = "post"
     body: dict = Field(default_factory=dict)
     baseVersion: int | None = Field(default=None, ge=0)
     force: bool = False
@@ -64,15 +68,27 @@ def _clean(body: dict) -> tuple[dict, str]:
     for k in ("mediaUrl",):
         if isinstance(b.get(k), str) and not b[k].startswith("/media/"): b.pop(k)
     if isinstance(b.get("media"), list): b["media"] = [m for m in b["media"] if isinstance(m, dict) and str(m.get("url", "")).startswith("/media/")][:20]
+    if isinstance(b.get("clips"), list): b["clips"] = [{**c, "url": plain(c.get("url"))} for c in b["clips"] if isinstance(c, dict)][:200]
     raw = json.dumps(b, ensure_ascii=False)
     if len(raw.encode()) > MAX_BODY: raise HTTPException(413, "Draft is too large (64 KB max)")
-    title = str(b.get("text") or b.get("caption") or "").strip().replace("\n", " ")[:120]
+    title = str(b.get("text") or b.get("caption") or b.get("title") or "").strip().replace("\n", " ")[:120]
     return b, title
 
 
+def _studio(db: Session, u: M.User, body: dict):
+    """Refused, never quietly dropped: a project that lost a clip would open broken."""
+    from .realtime import feature
+    if not feature(db, u, "studioJobs"): raise HTTPException(404, "Not available")
+    urls = [c.get("url") for c in body.get("clips") or []]
+    ids = {x[7:].split(".")[0] for x in urls if isinstance(x, str) and x.startswith("/media/")}
+    if any(not isinstance(x, str) or not x.startswith("/media/") for x in urls): raise HTTPException(400, "Upload every clip before saving the project")
+    mine = set(db.scalars(select(M.MediaFile.id).where(M.MediaFile.id.in_(ids), M.MediaFile.owner_id == u.id))) if ids else set()
+    if ids - mine: raise HTTPException(404, "Only your own videos and audio can be used")
+
+
 @router.get("/me/drafts")
-def list_drafts(limit: int = Query(50, ge=1, le=200), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = db.scalars(select(Draft).where(Draft.user_id == u.id).order_by(Draft.updated_at.desc()).limit(limit)).all()
+def list_drafts(limit: int = Query(50, ge=1, le=200), kind: Literal["studio"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(select(Draft).where(Draft.user_id == u.id, Draft.kind == "studio" if kind else Draft.kind != "studio").order_by(Draft.updated_at.desc()).limit(limit)).all()
     return {"items": [dj(d, db) for d in rows], "max": max_drafts(db, u)}
 
 
@@ -80,16 +96,20 @@ def list_drafts(limit: int = Query(50, ge=1, le=200), u: M.User = Depends(curren
 def save_draft(did: str, b: DraftIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not ID_RE.match(did): raise HTTPException(400, "Invalid draft id")
     body, title = _clean(b.body)
-    d = db.get(Draft, did)
+    if b.kind == "studio": _studio(db, u, body)
+    d = db.get(Draft, did, with_for_update=True)      # two devices at once: the second sees the first one's version
     if d and d.user_id != u.id: raise HTTPException(404, "Draft not found")
+    if d and (d.kind == "studio") != (b.kind == "studio"): raise HTTPException(409, "This ID is already used")
     if d:
         if b.baseVersion is not None and b.baseVersion < d.version and not b.force:
             return JSONResponse({"detail": "This draft was changed on another device", "current": dj(d, db)}, status_code=409)
         d.kind, d.body, d.title, d.version, d.updated_at, d.device = b.kind, body, title, d.version + 1, M.now_ms(), b.device
     else:
-        n = db.scalar(select(func.count()).select_from(Draft).where(Draft.user_id == u.id)) or 0
+        n = db.scalar(select(func.count()).select_from(Draft).where(Draft.user_id == u.id, (Draft.kind == "studio") == (b.kind == "studio"))) or 0
         if n >= (mx := max_drafts(db, u)): raise HTTPException(409, f"You can keep up to {mx} drafts — publish or delete some first")
         d = Draft(id=did, user_id=u.id, kind=b.kind, body=body, title=title, device=b.device); db.add(d)
+        try: db.flush()
+        except IntegrityError: db.rollback(); return save_draft(did, b, u, db)      # saved on another device at this moment: now it is there
     db.commit(); return dj(d, db)
 
 

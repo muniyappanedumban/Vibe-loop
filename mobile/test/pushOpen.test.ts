@@ -24,3 +24,22 @@ test('the session store keeps its persist middleware, so a tap is never stuck wa
   const fs = await import('node:fs'); const a = __RFS(new URL('../src/lib/api.ts', import.meta.url), 'utf8');
   assert.match(a, /export const useSession = create<Session>\(\)\(persist\(/);
 });
+
+test('server route "Notices" (the Glow digest) opens the Notifications screen; other routes pass through', async () => {
+  const m = await import('../src/lib/pushOpen'); assert.equal(m.routeFor('Notices'), 'Notifications'); assert.equal(m.routeFor('ChatRoom'), 'ChatRoom');
+});
+test('a notice without a screen isn’t a button', async () => {
+  const m = await import('../src/lib/pushOpen'); const names = ['Main', 'Notifications', 'MyMeetings'];
+  assert.ok(m.canOpen('MyMeetings', names) && m.canOpen('Towns', names) && m.canOpen('Anything', [])); for (const r of ['Admin', 'Notices', 'NoSuchScreen']) assert.equal(m.canOpen(r, names), false, r);
+  assert.match(__RFS(new URL('../src/screens/System.tsx', import.meta.url), 'utf8'), /n\.read && !opens\(n\) \? undefined/);
+});
+test('the Work tab hides what is switched off, as the screen itself does', () => {
+  const s = __RFS(new URL('../src/screens/NavV2Hubs.tsx', import.meta.url), 'utf8');
+  assert.match(s, /sectionOn\(x\.route, cfg\.features\)/); for (const r of ['ProHome', 'Jobs']) assert.match(s, new RegExp(`route: '${r}'[^}]*flag: 'glow\\.jobs'`));
+});
+test('a tapped notification always lands somewhere: a tab in its section, its screen, or the notices', async () => {
+  const { landing } = await import('../src/lib/pushOpen'); const names = ['Main', 'ChatMain', 'CallLog', 'ChatRoom', 'TownRoom', 'Notifications'];
+  assert.deepEqual(landing('Calls', names), { screen: 'CallLog' }); assert.deepEqual(landing('Town', names), { screen: 'TownRoom' }); assert.deepEqual(landing('Home', names), { tab: 'social', screen: 'Home' });
+  assert.deepEqual(landing('Marketplace', names), { screen: 'Notifications' }); assert.deepEqual(landing('ChatRoom', []), { screen: 'ChatRoom' });
+  const s = __RFS(new URL('../src/chat/screens/Parity.tsx', import.meta.url), 'utf8'); assert.match(s, /r\.incoming \|\| r\.peer \? <CallRoom/);   // never a call to nobody
+});

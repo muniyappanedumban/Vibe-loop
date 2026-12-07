@@ -9,11 +9,11 @@ per person per form, explicit consent naming the recipient and purpose, answers 
   Duplicates (same person, or same email/phone on the web) are refused quietly. Teens can't create or answer (decision 16).
 - The respondent gets a consent receipt: what was shared, with whom, why, and for how long.
 Admin switch: features.leadForms (off by default). Inbox, statuses and export are HGV2-14."""
-import hashlib, json, secrets
+import hashlib, json, re, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Header, Query, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Text, Integer, BigInteger, Boolean, ForeignKey, JSON, Index, UniqueConstraint, select, func, update
+from sqlalchemy import String, Text, Integer, BigInteger, Boolean, ForeignKey, JSON, Index, UniqueConstraint, select, func, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
@@ -26,6 +26,7 @@ router = APIRouter()
 DAY = 86_400_000
 STD_FIELDS = ("name", "phone", "email", "city", "state", "pin")
 PLACES = ("group", "post", "chat", "qr", "web", "company")
+SIDES = {"hush": ("group", "chat"), "glow": ("post", "company")}   # audit F3: which inbox a lead belongs to; a QR code or web link is neither
 
 
 class LeadForm(Base):
@@ -65,10 +66,12 @@ class LeadResponse(Base):
     marketing_opt_in: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(12), default="new")   # new | contacted | qualified | converted | invalid | disputed
     assignee: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    note: Mapped[str] = mapped_column(Text, default="")
+    note: Mapped[str] = mapped_column(Text, default="")              # the business's own; staff never see it
+    dispute: Mapped[str | None] = mapped_column(Text, nullable=True)  # why the business disputed the lead: staff see this
     purge_at: Mapped[int] = mapped_column(BigInteger)
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
-    __table_args__ = (UniqueConstraint("form_id", "dedupe_key", name="uq_lead_responses_form_dedupe"), Index("ix_lead_responses_form_at", "form_id", "at"))
+    __table_args__ = (UniqueConstraint("form_id", "dedupe_key", name="uq_lead_responses_form_dedupe"), Index("ix_lead_responses_form_at", "form_id", "at"),
+                      Index("ix_lead_responses_disputed", "at", "id", postgresql_where=text("status = 'disputed'")))
 
 
 def _on(db: Session, u: M.User | None):
@@ -95,7 +98,21 @@ class FormIn(BaseModel):
 def form_json(f: LeadForm, owner: M.User | None = None, counts: dict | None = None) -> dict:
     return {"id": f.id, "name": f.name, "purpose": f.purpose, "template": f.template, "version": f.version, "fields": f.spec.get("fields", []),
             "questions": f.spec.get("questions", []), "consent": f.spec.get("consent"), "thankYou": f.spec.get("thankYou"), "retentionDays": f.retention_days,
-            "expiresAt": f.expires_at, "targetCount": f.target_count, "status": f.status, "join": f.spec.get("join"), **({"recipient": owner.name} if owner else {}), **(counts or {})}
+            "expiresAt": f.expires_at, "targetCount": f.target_count, "status": f.status,
+            "refused": (f.spec.get("review") or {}).get("reason") if f.status == "refused" else None, "join": f.spec.get("join"), **({"recipient": owner.name} if owner else {}), **(counts or {})}
+
+def _review_on(db: Session, u: M.User | None = None) -> bool:
+    """The platform-wide (base layer) switch only: no zone, plan or rollout layer can skip review for some businesses."""
+    from .config_resolver import BASE, layers
+    return bool(((layers(db).get("base") or {}).get("features") or {}).get("leadFormReview", BASE["features"].get("leadFormReview", False)))
+
+def _words(db: Session, b: FormIn) -> None:
+    """features.leadFormWords (OFF): a form's own questions may not ask for Aadhaar, PAN, bank or card details, passwords, caste, religion or health (lead_words.py)."""
+    from .config_resolver import BASE, layers
+    if not ((layers(db).get("base") or {}).get("features") or {}).get("leadFormWords", BASE["features"].get("leadFormWords", False)): return
+    from . import lead_words as LW
+    v, why = LW.check([q.model_dump() for q in b.questions], [])
+    if v == "block": raise HTTPException(400, f"A form can't ask for {why}. Change or remove that question.")
 
 def _spec(b: FormIn) -> dict:
     ids = [q.id for q in b.questions]
@@ -105,11 +122,12 @@ def _spec(b: FormIn) -> dict:
 
 @router.post("/lead-forms")
 def create_form(b: FormIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
-    _on(db, u); _adult(u)
+    _on(db, u); _adult(u); _words(db, b)
     from . import lead_billing as LB
     LB.check_new_form(db, u.id); spec = {**_spec(b), "join": LB.validate_join(db, u, b.join)}
     f = LeadForm(owner_id=u.id, name=b.name.strip(), purpose=b.purpose.strip(), template=b.template, spec=spec, retention_days=b.retentionDays,
-                 expires_at=now_ms() + b.expiresInDays * DAY if b.expiresInDays else None, target_count=b.targetCount)
+                 expires_at=now_ms() + b.expiresInDays * DAY if b.expiresInDays else None, target_count=b.targetCount,
+                 status="held" if _review_on(db, u) else "active")   # held: not shown or answerable until staff approve (R114)
     db.add(f); db.flush(); audit(db, u.handle, "leadform.create", f.id); db.commit(); return form_json(f)
 
 def _export_form(db: Session, fid: str, u: M.User, req: Request) -> LeadForm:
@@ -139,16 +157,17 @@ def my_forms(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.put("/lead-forms/{fid}")
 def edit_form(fid: str, b: FormIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """A material edit makes a new version; earlier responses keep the version they answered."""
-    _on(db, u); f = _own(db, fid, u)
+    _on(db, u); f = _own(db, fid, u); _words(db, b)
     from . import lead_billing as LB
     f.name, f.purpose, f.template, f.spec, f.retention_days = b.name.strip(), b.purpose.strip(), b.template, {**_spec(b), "join": LB.validate_join(db, u, b.join)}, b.retentionDays
     f.expires_at = now_ms() + b.expiresInDays * DAY if b.expiresInDays else None; f.target_count = b.targetCount; f.version += 1
+    if f.status in ("active", "refused", "held") and _review_on(db, u): f.status = "held"   # an edited form is reviewed again
     audit(db, u.handle, "leadform.edit", f"{f.id} v{f.version}"); db.commit(); return form_json(f)
 
 @router.post("/lead-forms/{fid}/close")
 def close_form(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); f = _own(db, fid, u); f.status = "closed"
-    from . import lead_billing as LB; LB.on_close(db, f)  # responses are kept leadFormsDays from the close (retention policy)
+    _on(db, u); f = _own(db, fid, u); f.status = "closed"   # held or refused forms can be closed too
+    from . import lead_billing as LB; LB.on_close(db, f)  # responses are kept at most leadFormsDays from the close, never longer than people were told
     audit(db, u.handle, "leadform.close", f.id); db.commit(); return form_json(f)
 
 class PlaceIn(BaseModel): kind: Literal[PLACES]; refId: str | None = Field(default=None, max_length=40)  # type: ignore[valid-type]
@@ -247,12 +266,13 @@ def submit(code: str, b: AnswerIn, req: Request, authorization: str = Header(def
 
 @router.get("/lead-forms/{fid}/responses")
 def responses(fid: str, resp: Response, status: str | None = None, limit: int = Query(500, ge=1, le=500), before: str | None = Query(None, max_length=80),
-              u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+              side: Literal["hush", "glow"] | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Owner view (decrypted, audited). Statuses, assignment and export arrive with the inbox (HGV2-14)."""
     from .crypto_store import decrypt
     _on(db, u); f = _own(db, fid, u)
     q = select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms())
     if status: q = q.where(LeadResponse.status == status)
+    if side: q = q.where(LeadResponse.placement_id.in_(select(LeadPlacement.id).where(LeadPlacement.form_id == f.id, LeadPlacement.kind.in_(SIDES[side]))))
     from .paging import page
     rows = page(db, q, LeadResponse.at, LeadResponse.id, limit, before, resp)
     places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
@@ -291,14 +311,22 @@ def _resp(db: Session, fid: str, rid: str, u: M.User) -> tuple[LeadForm, LeadRes
     if not r or r.form_id != f.id: raise HTTPException(404, "Response not found")
     return f, r
 
+def note_parts(note: str | None) -> tuple[str, str]:
+    """(the owner's words, the lines of a check: "[dispute] ...", "[staff valid] ...")."""
+    m = re.search(r"^\[(dispute|staff (valid|invalid))\] ", note or "", re.M); i = m.start() if m else len(note or "")
+    return (note or "")[:i].strip(), (note or "")[i:].strip()
+
 @router.patch("/lead-forms/{fid}/responses/{rid}")
 def triage(fid: str, rid: str, b: TriageIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); f, r = _resp(db, fid, rid, u)
+    r = db.get(LeadResponse, rid, with_for_update=True, populate_existing=True)
+    if not r: raise HTTPException(404, "Response not found")
     if b.assignee is not None:
         if b.assignee and not db.scalar(select(M.User.id).where((M.User.id == b.assignee) | (M.User.handle == b.assignee))): raise HTTPException(404, "No such person")
         r.assignee = b.assignee or None
     if b.status: r.status = b.status
-    if b.note is not None: r.note = b.note.strip()
+    if b.note is not None:      # only the owner's words: the lines of a check stay, also when staff decided after the page was opened
+        r.note = "\n".join(x for x in (note_parts(b.note)[0], note_parts(r.note)[1]) if x)
     audit(db, u.handle, "leadform.triage", f"{r.id} {r.status}"); db.commit()
     return {"id": r.id, "status": r.status, "assignee": r.assignee, "note": r.note}
 
@@ -320,12 +348,13 @@ def export_csv(fid: str, req: Request, u: M.User = Depends(current_user), db: Se
     places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
     buf = io.StringIO(); w = csv.writer(buf); w.writerow(["received_ist", "source", "status", "marketing_opt_in", *cols])
     import datetime as dt
+    from .csv_safe import row
     ist = dt.timezone(dt.timedelta(hours=5, minutes=30)); n = 0
     for r in db.scalars(select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms()).order_by(LeadResponse.at)):
         a = json.loads(decrypt(r.answers) or "{}")
         # spreadsheet formula injection guard
         w.writerow([dt.datetime.fromtimestamp(r.at / 1000, ist).strftime("%Y-%m-%d %H:%M"), places.get(r.placement_id, ""), r.status, "yes" if r.marketing_opt_in else "no",
-                    *[("'" + v if (v := str(a.get(c, ""))) [:1] in ("=", "+", "-", "@") else v) for c in cols]]); n += 1
+                    *row(str(a.get(c, "")) for c in cols)]); n += 1
     audit(db, u.handle, "leadform.export", f"{f.id} {n}"); db.commit()
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{f.id}.csv"'})
 
@@ -334,12 +363,43 @@ class DisputeIn(BaseModel): reason: str = Field(min_length=5, max_length=500)
 @router.post("/lead-forms/{fid}/responses/{rid}/dispute")
 def dispute(fid: str, rid: str, b: DisputeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Owner flags an invalid or duplicate response for staff review (matters once paid lead allowances exist)."""
-    _on(db, u); f, r = _resp(db, fid, rid, u); r.status = "disputed"; r.note = (r.note + f"\n[dispute] {b.reason.strip()}").strip()
+    _on(db, u); f, r = _resp(db, fid, rid, u); r.status = "disputed"; r.dispute = b.reason.strip(); r.note = (r.note + f"\n[dispute] {b.reason.strip()}").strip()
     audit(db, u.handle, "leadform.dispute", f"{r.id} {b.reason[:80]}"); db.commit(); return {"id": r.id, "status": r.status}
 
 
 # HGV2-31 (#182): lead forms are reportable in the one Speak Up queue (registry from vibeloop3's #386).
 # Guarded so this module works whichever of the two PRs merges first.
+# ---- staff review of lead forms (R114, features.leadFormReview) ----
+from .perms import perm  # noqa: E402
+REVIEWER = perm("moderation")
+
+@router.get("/admin/lead-forms/review")
+def review_queue(after: str | None = Query(None, max_length=80), limit: int = Query(50, ge=1, le=200), a: M.User = Depends(REVIEWER), db: Session = Depends(get_db)):
+    """Held forms, oldest first; pass `next` back as `after`."""
+    q = select(LeadForm).where(LeadForm.status == "held")
+    from .paging import oldest
+    rows, nxt = oldest(db, q, LeadForm.at, LeadForm.id, limit, after)
+    owners = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({f.owner_id for f in rows})))} if rows else {}
+    return {"items": [{**form_json(f), "seen": f.version, "owner": {"id": f.owner_id, "handle": getattr(owners.get(f.owner_id), "handle", None)}, "at": f.at} for f in rows],
+            "next": nxt}
+
+class ReviewIn(BaseModel):
+    action: Literal["approve", "refuse"]; reason: str = Field(default="", max_length=300)
+    seen: int = Field(ge=1)   # the version staff read in the queue; an edit since then → 409
+
+@router.post("/admin/lead-forms/{fid}/review")
+def review_form(fid: str, b: ReviewIn, a: M.User = Depends(REVIEWER), db: Session = Depends(get_db)):
+    f = db.scalar(select(LeadForm).where(LeadForm.id == fid).with_for_update())
+    if not f: raise HTTPException(404, "Form not found")
+    if f.status != "held": raise HTTPException(409, f"Only a form waiting for review can be decided (this one is {f.status})")
+    if b.action == "refuse" and not b.reason.strip(): raise HTTPException(400, "Tell the owner why")
+    if b.seen != f.version: raise HTTPException(409, "The form changed, reload")
+    f.status = "active" if b.action == "approve" else "refused"
+    f.spec = {**(f.spec or {}), "review": {"reason": b.reason.strip()[:300] if b.action == "refuse" else None, "at": now_ms()}}   # no staff name to the owner
+    db.add(M.Notice(user_id=f.owner_id, kind="business", title=f"Lead form {'approved' if b.action == 'approve' else 'not approved'}: {f.name}",
+                    body=b.reason.strip()[:300], route="Business"))
+    audit(db, a.handle, f"leadform.{b.action}", f"{f.id} {b.reason.strip()[:120]}"); db.commit(); return form_json(f)
+
 def _report_info(db: Session, fid: str):
     f = db.get(LeadForm, fid)
     return {"label": f"Lead form: {f.name}", "userId": f.owner_id, "purpose": f.purpose} if f else None

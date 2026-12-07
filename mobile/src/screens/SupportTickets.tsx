@@ -2,8 +2,9 @@
 // screenshots/documents you uploaded), see the conversation, reply, reopen within 7 days, escalate after 48 h, rate.
 // Reports about people or content stay in Speak Up; this is for help with your account, payments, bugs and feedback.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
-import { View, Text } from 'react-native';
+import { AppState, View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, LoadState, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
@@ -32,7 +33,7 @@ export function ContactSupport({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.SupportTickets.contact_support", "Contact support")} sub={$t("app.screens.SupportTickets.a_person_on_our_team_replies_here", "A person on our team replies here")} />
       <AvailabilityBadge />
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{(['glow', 'hush'] as const).map(m => <Chip key={m} label={m === 'glow' ? 'Glow' : 'Hush'} active={module === m} onPress={() => setModule(m)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{(['glow', 'hush'] as const).map(m => <Chip key={m} label={m === 'glow' ? 'Glow' : 'Hush'} active={module === m} onPress={() => setModule(m)} />)}</View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{TOPICS.map(([k, l]) => <Chip key={k} label={l} active={cat === k} onPress={() => { setCat(k); setPicked(true); }} />)}</View>
       {guess && cat === guess ? <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SupportTickets.topic_suggested_from_what_you_wrote_tap_", "Topic suggested from what you wrote. Tap another to change it.")}</Text> : null}
       <Field label={$t("app.screens.SupportTickets.subject", "Subject")} value={subject} onChangeText={setSubject} maxLength={120} placeholder={$t("app.screens.SupportTickets.e_g_can_t_upload_a_video", "e.g. Can't upload a video")} />
@@ -43,10 +44,15 @@ export function ContactSupport({ navigation, route }: any) {
   );
 }
 
-export function SupportTicket({ route }: any) {
+export function SupportTicket({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useToast(); const [t, setT] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const load = () => call<any>('GET', `/support/tickets/${id}`).then(x => { setT(x); setErr(null); }).catch(e => setErr(e.message));
+  usePulled(() => load());
   useEffect(() => { load(); }, [id]);
+  // EM-06-025 live chat (features.liveSupport, OFF): while support is there, answers appear by themselves. Only with this screen in front.
+  const live = t?.live === true;
+  useEffect(() => { if (!live || busy) return; let on = true; const timer = setInterval(() => { if (AppState.currentState === 'active' && navigation.isFocused()) call<any>('GET', `/support/tickets/${id}`).then(x => on && setT(x)).catch(() => {}); }, 8000);
+    return () => { on = false; clearInterval(timer); }; }, [live, busy, id]);
   const act = async (path: string, body?: any, ok?: string) => { setBusy(true); try { setT(await call<any>('POST', `/support/tickets/${id}/${path}`, body)); if (ok) show(ok); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const rate = (n: number) => call<any>('POST', `/speakup/${id}/rate`, { stars: n }).then(() => { show('Thanks for rating'); load(); }).catch(e => show(e.message, 'err'));
   if (!t) return <Screen><Header title={$t("app.screens.SupportTickets.support", "Support")} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
@@ -54,6 +60,7 @@ export function SupportTicket({ route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={t.subject ?? t.ticket} sub={`${t.ticket} · ${STATUS[t.status] ?? t.status}${t.module ? ` · ${t.module === 'hush' ? 'Hush' : 'Glow'}` : ''}`} />
+      {live ? <Card style={{ marginBottom: 8, borderColor: C.mint }}><Text style={T.body} accessibilityLiveRegion="polite">{$t("app.screens.SupportTickets.live_now", "Support is here now. Stay on this page and the answers appear by themselves.")}</Text></Card> : null}
       {t.possibleDuplicateOf ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>{$t("app.screens.SupportTickets.this_looks_like_ticket", "This looks like ticket")} {t.possibleDuplicateOf}. Our team may merge them.</Text></Card> : null}
       {t.mergedInto ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>{$t("app.screens.SupportTickets.merged_into_another_ticket_replies_conti", "Merged into another ticket — replies continue there.")}</Text></Card> : null}
       <Card style={{ marginBottom: 8 }}><Text style={T.body}>{t.details}</Text></Card>
@@ -65,7 +72,7 @@ export function SupportTicket({ route }: any) {
         {t.status !== 'escalated' ? <Btn small kind="ghost" title={$t("app.screens.SupportTickets.escalate_no_reply_after_48_h", "Escalate (no reply after 48 h)")} style={{ marginTop: 8 }} disabled={busy} onPress={() => act('escalate', undefined, 'Escalated')} /> : null}</> : null}
       {done ? <Card style={{ marginTop: 8 }}>
         {t.rating ? <Text style={T.small}>{$t("app.screens.SupportTickets.you_rated_this", "You rated this")} {'★'.repeat(t.rating.stars)}{'☆'.repeat(5 - t.rating.stars)}</Text>
-          : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Text style={T.small}>{$t("app.screens.SupportTickets.how_did_we_do", "How did we do?")}</Text>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={'★'.repeat(n)} onPress={() => rate(n)} />)}</View>}
+          : <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}><Text style={T.small}>{$t("app.screens.SupportTickets.how_did_we_do", "How did we do?")}</Text>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={'★'.repeat(n)} onPress={() => rate(n)} />)}</View>}
         <Btn small kind="ghost" title={$t("app.screens.SupportTickets.not_fixed_reopen", "Not fixed? Reopen")} style={{ marginTop: 8 }} disabled={busy} onPress={() => act('reopen', undefined, 'Reopened')} />
       </Card> : null}
     </Screen>{toast}</View>

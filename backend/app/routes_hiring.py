@@ -17,7 +17,7 @@ professional profile (#153). Adults only. Who can apply: adults who opted in on 
 Retention (owner decision): resumes and answers are removed 180 days after the job closes (prune_closed).
 Switch: Admin → User app → hiring.enabled.
 """
-import re, threading
+import logging, re, threading
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_
@@ -28,7 +28,7 @@ from . import models as M
 from . import models_hiring as H
 from .security import current_user, audit
 from .perms import perm
-from .ratelimit import enforce, client_ip
+from .ratelimit import enforce
 
 router = APIRouter()
 CATEGORIES = ("it", "office", "sales", "marketing", "design", "finance", "hr", "operations", "education", "healthcare", "hospitality",
@@ -71,7 +71,17 @@ def _manages(db: Session, u: M.User, j: H.Job) -> bool:
     return j.poster_id == u.id or (j.org_id is not None and poster_org(db, u) == j.org_id)
 
 
-def job_json(j: H.Job, db: Session, full: bool = False) -> dict:
+def jobs_json(rows, db: Session, full: bool = False) -> list[dict]:
+    """job_json for a list: employers and numbers of applications in three queries."""
+    from . import models_ads as A
+    rows = list(rows)
+    if not rows: return []
+    _held = [*db.scalars(select(A.Advertiser).where(A.Advertiser.id.in_({j.org_id for j in rows if j.org_id}))), *db.scalars(select(M.User).where(M.User.id.in_({j.poster_id for j in rows})))]      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
+    n = dict(db.execute(select(H.Application.job_id, func.count()).where(H.Application.job_id.in_([j.id for j in rows])).group_by(H.Application.job_id)).all()) if full else {}
+    return [job_json(j, db, full, n) for j in rows]
+
+
+def job_json(j: H.Job, db: Session, full: bool = False, counts: dict | None = None) -> dict:
     out = {"id": j.id, "title": j.title, "category": j.category, "skills": j.skills, "salaryMin": j.salary_min, "salaryMax": j.salary_max,
            "expMin": j.exp_min, "expMax": j.exp_max, "vacancies": j.vacancies, "workMode": j.work_mode, "location": j.location, "state": j.state,
            "deadlineAt": j.deadline_at, "platform": j.platform, "status": j.status, "at": j.at, "orgId": j.org_id, "jobType": j.job_type, "durationMonths": j.duration_months,
@@ -82,7 +92,7 @@ def job_json(j: H.Job, db: Session, full: bool = False) -> dict:
     else:
         p = db.get(M.User, j.poster_id); out["employer"] = {"name": p.name if p else None, "handle": p.handle if p else None, "verified": True}
     if full: out.update(reviewNote=j.review_note, reports=len(j.reports or []), closedAt=j.closed_at,
-                        applications=db.scalar(select(func.count()).select_from(H.Application).where(H.Application.job_id == j.id)) or 0)
+                        applications=counts.get(j.id, 0) if counts is not None else db.scalar(select(func.count()).select_from(H.Application).where(H.Application.job_id == j.id)) or 0)
     return out
 
 
@@ -130,8 +140,9 @@ def _my_job(db: Session, u: M.User, jid: str, lock: bool = False) -> H.Job:
 
 @router.put("/hiring/jobs/{jid}")
 def edit_job(jid: str, b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db); j = _my_job(db, u, jid)
+    _on(db); j = _my_job(db, u, jid, lock=True)
     if j.status in ("closed", "removed"): raise HTTPException(409, "This job is closed")
+    if j.status == "held": raise HTTPException(409, "This job is on hold while we check it")
     _check(b)
     j.title, j.category, j.description, j.skills = b.title.strip(), b.category, b.description.strip(), [s.strip()[:40] for s in b.skills if s.strip()]
     j.salary_min, j.salary_max, j.exp_min, j.exp_max, j.vacancies = b.salaryMin, b.salaryMax, b.expMin, b.expMax, b.vacancies
@@ -141,11 +152,15 @@ def edit_job(jid: str, b: JobIn, u: M.User = Depends(current_user), db: Session 
     audit(db, u.handle, "hiring.job_edit", j.id); db.commit()
     return job_json(j, db, True)
 
+def waits(j: H.Job) -> bool:
+    """Paused by people's reports, not by its employer: staff decide."""
+    return j.status == "paused" and not j.reviewed_by and len({r["by"] for r in j.reports or []}) >= REPORTS_TO_PAUSE
+
 def job_action(jid: str, action: str, u: M.User, db: Session):
     j = _my_job(db, u, jid, lock=True)
     allowed = {"pause": ("open",), "resume": ("paused",), "close": ("open", "paused", "pending_review")}[action]
     if j.status not in allowed: raise HTTPException(409, f"Can't {action} a job that is {j.status}")
-    if action == "resume" and (j.reports or []) and len({r["by"] for r in j.reports}) >= REPORTS_TO_PAUSE and not j.reviewed_by: raise HTTPException(409, "Paused after reports — waiting for review")
+    if action == "resume" and waits(j): raise HTTPException(409, "Paused after reports — waiting for review")
     j.status = {"pause": "paused", "resume": "open", "close": "closed"}[action]; j.updated_at = M.now_ms()
     if action == "close": j.closed_at = M.now_ms()
     audit(db, u.handle, f"hiring.job_{action}", j.id); db.commit()
@@ -171,7 +186,7 @@ def list_jobs(q: str = Query("", max_length=80), category: str | None = None, st
     if mode: s = s.where(H.Job.work_mode == mode)
     if type: s = s.where(H.Job.job_type == type)
     rows = db.scalars(s.order_by(H.Job.at.desc()).offset(offset).limit(limit)).all()
-    return {"items": [job_json(j, db) for j in rows], "offset": offset, "limit": limit}
+    return {"items": jobs_json(rows, db), "offset": offset, "limit": limit}
 
 def state_code(v: str) -> str:
     """Job/company region as the 2-letter state/UT code (accepts the code or the full name). Empty stays empty."""
@@ -192,7 +207,7 @@ def local_jobs(limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current
     base = select(H.Job).where(H.Job.status == "open", H.Job.platform.in_(("glow", "both")), H.Job.deadline_at > M.now_ms())
     near = db.scalars(base.where(H.Job.state == st, H.Job.work_mode != "remote").order_by(H.Job.at.desc()).limit(limit)).all()
     remote = db.scalars(base.where(H.Job.work_mode == "remote").order_by(H.Job.at.desc()).limit(max(0, limit - len(near)))).all()
-    return {"needsRegion": False, "state": st, "items": [{**job_json(j, db), "local": j in near} for j in [*near, *remote]]}
+    return {"needsRegion": False, "state": st, "items": [{**d, "local": i < len(near)} for i, d in enumerate(jobs_json([*near, *remote], db))]}
 
 @router.get("/hiring/jobs/{jid}")
 def get_job(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -218,6 +233,8 @@ def apply(jid: str, b: ApplyIn, req: Request, u: M.User = Depends(current_user),
     j = db.get(H.Job, jid)
     if not j or j.status != "open" or j.deadline_at < M.now_ms(): raise HTTPException(404, "This job isn't taking applications")
     if _manages(db, u, j): raise HTTPException(400, "You can't apply to your own job")
+    from .v2common import blocked_between
+    if blocked_between(db, u.id, j.poster_id): raise HTTPException(404, "This job isn't taking applications")
     if not can_apply(db, u): raise HTTPException(403, "Turn on 'Open to job applications' in your professional profile first (adults only)")
     if not b.consent: raise HTTPException(400, "Agree to share your professional profile with this employer to apply")
     for i, q in enumerate(j.screening or []):
@@ -233,7 +250,7 @@ def apply(jid: str, b: ApplyIn, req: Request, u: M.User = Depends(current_user),
     except IntegrityError:
         db.rollback(); mine = db.scalar(select(H.Application).where(H.Application.job_id == j.id, H.Application.applicant_id == u.id))
         raise HTTPException(409, {"message": "You already applied to this job", "applicationId": mine.id if mine else None})
-    db.add(M.Notice(user_id=j.poster_id, kind="hiring", title=f"New applicant for {j.title}", body=f"{u.name} applied via {b.source}.", route="HiringJob", params={"jobId": j.id}))
+    db.add(M.Notice(user_id=j.poster_id, kind="hiring", title=f"New applicant for {j.title}", body=f"{u.name} applied via {b.source}.", route="Applicants", params={"id": j.id}))
     audit(db, u.handle, "hiring.apply", f"{j.id} {a.id} {b.source}"); db.commit()
     return {"id": a.id, "jobId": j.id, "status": a.status}
 
@@ -253,6 +270,7 @@ def app_json(a: H.Application, db: Session, employer: bool) -> dict:
 @router.get("/hiring/me/applications")
 def my_applications(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.scalars(select(H.Application).where(H.Application.applicant_id == u.id).order_by(H.Application.at.desc()).limit(200)).all()
+    _jobs = db.scalars(select(H.Job).where(H.Job.id.in_({a.job_id for a in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     return {"items": [app_json(a, db, False) for a in rows]}
 
 @router.post("/hiring/applications/{aid}/withdraw")
@@ -261,6 +279,7 @@ def withdraw(aid: str, u: M.User = Depends(current_user), db: Session = Depends(
     if not a or a.applicant_id != u.id: raise HTTPException(404, "Application not found")
     if a.status in ("hired", "rejected", "withdrawn"): raise HTTPException(409, f"Already {a.status}")
     a.status, a.updated_at = "withdrawn", M.now_ms(); a.history = [*a.history, {"at": M.now_ms(), "status": "withdrawn", "by": u.handle}]
+    from .routes_meetings import end_interviews; end_interviews(db, a.id, by=u.id)
     audit(db, u.handle, "hiring.withdraw", a.id); db.commit()
     return app_json(a, db, False)
 
@@ -269,16 +288,22 @@ def withdraw(aid: str, u: M.User = Depends(current_user), db: Session = Depends(
 def employer_jobs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     oid = poster_org(db, u)
     s = select(H.Job).where(or_(H.Job.poster_id == u.id, H.Job.org_id == oid) if oid else H.Job.poster_id == u.id).order_by(H.Job.at.desc()).limit(200)
-    return {"items": [job_json(j, db, True) for j in db.scalars(s)]}
+    return {"items": jobs_json(db.scalars(s), db, True)}
 
 @router.get("/hiring/jobs/{jid}/applications")
 def job_applications(jid: str, status: str | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     j = _my_job(db, u, jid)
     s = select(H.Application).where(H.Application.job_id == j.id)
     if status: s = s.where(H.Application.status == status)
-    from .leaving import leaving_ids
-    gone = leaving_ids(db) - {u.id}   # an applicant who is leaving is not shown to the employer (cancelling brings the application back)
-    return {"job": job_json(j, db, True), "items": [app_json(a, db, True) for a in db.scalars(s.order_by(H.Application.at)) if a.applicant_id not in gone]}
+    from .leaving import Leaving, pre
+    gone = Leaving(db, but=u.id)   # an applicant who is leaving is not shown to the employer (cancelling brings the application back)
+    rows = [a for a in pre(gone, db.scalars(s.order_by(H.Application.at)), "applicant_id") if a.applicant_id not in gone]
+    from .routes_pro_profile import NS as PRO
+    ids = [a.applicant_id for a in rows]; _held = [*db.scalars(select(M.User).where(M.User.id.in_(ids))), *db.scalars(select(M.KV).where(M.KV.ns == PRO, M.KV.key.in_(ids)))] if ids else []
+    from .assessments import shown_results
+    from .r78_rewards import on
+    tests = shown_results(db, *{a.applicant_id for a in rows if a.status not in ("withdrawn", "rejected") and not a.pruned}) if on(db, u, "assessments") else {}      # only what each person chose to show, while they apply
+    return {"job": job_json(j, db, True), "items": [{**app_json(a, db, True), "tests": tests.get(a.applicant_id, [])[:10] if a.status not in ("withdrawn", "rejected") and not a.pruned else []} for a in rows]}
 
 class StatusIn(BaseModel):
     status: str = Field(pattern="^(shortlisted|interview|offer|hired|rejected)$"); note: str = Field(default="", max_length=500)
@@ -295,7 +320,9 @@ def set_status(aid: str, b: StatusIn, u: M.User = Depends(current_user), db: Ses
                               **({"message": b.messageToCandidate} if b.messageToCandidate else {})}]
     titles = {"shortlisted": "You're shortlisted", "interview": "Interview stage", "offer": "You have an offer", "hired": "You're hired", "rejected": "Application update"}
     db.add(M.Notice(user_id=a.applicant_id, kind="hiring", title=f"{titles[b.status]} — {j.title}", body=b.messageToCandidate or "Open Hiring to see the update.",
-                    route="HiringApplication", params={"applicationId": a.id}))
+                    route="MyApplications", params={"applicationId": a.id}))
+    if b.status == "rejected":
+        from .routes_meetings import end_interviews; end_interviews(db, a.id, by=u.id)
     audit(db, u.handle, "hiring.status", f"{a.id} → {b.status}"); db.commit()
     return app_json(a, db, True)
 
@@ -339,19 +366,25 @@ def admin_jobs(status: str = "pending_review", a: M.User = Depends(ADMIN), db: S
     s = select(H.Job).order_by(H.Job.at).limit(500)
     if status == "reported": s = s.where(func.json_array_length(H.Job.reports) > 0)
     elif status != "all": s = s.where(H.Job.status == status)
-    return {"items": [{**job_json(j, db, True), "reportList": j.reports} for j in db.scalars(s)]}
+    js = db.scalars(s).all()
+    from .staff_security import may_see
+    who = may_see(db, a, "moderation.write")      # who reported it: for those who decide
+    return {"items": [{**d, "reportList": [x if who or not isinstance(x, dict) else {**x, "by": None} for x in j.reports or []], "waits": waits(j)} for j, d in zip(js, jobs_json(js, db, True))]}
 
-class ReviewIn(BaseModel): decision: str = Field(pattern="^(approve|reject|remove)$"); note: str = Field(min_length=3, max_length=300)
+class ReviewIn(BaseModel): decision: str = Field(pattern="^(approve|reject|remove|hold)$"); note: str = Field(min_length=3, max_length=300)
 
 @router.post("/admin/hiring/jobs/{jid}/review")
 def admin_review(jid: str, b: ReviewIn, a: M.User = Depends(ADMIN), db: Session = Depends(get_db)):
     j = db.get(H.Job, jid, with_for_update=True)
     if not j: raise HTTPException(404, "Job not found")
     if j.poster_id == a.id: raise HTTPException(403, "You can't review your own job")
-    j.status = {"approve": "open", "reject": "rejected", "remove": "removed"}[b.decision]
+    if b.decision == "approve" and not waits(j) and j.status not in ("pending_review", "rejected", "removed", "open", "held"): raise HTTPException(409, f"This job is {j.status}. Only its employer can open it again")
+    if b.decision == "hold" and j.status != "open" and not waits(j): raise HTTPException(409, f"This job is {j.status}: there is nothing to hold")      # hidden while staff look into it; its employer can't reopen it
+    j.status = {"approve": "open", "reject": "rejected", "remove": "removed", "hold": "held"}[b.decision]
     j.review_note, j.reviewed_by, j.updated_at = b.note, a.handle, M.now_ms()
-    if b.decision == "approve": j.reports = []
-    db.add(M.Notice(user_id=j.poster_id, kind="hiring", title=f"'{j.title}' {'is live' if b.decision == 'approve' else b.decision + 'ed'}", body=b.note))
+    if b.decision == "approve": j.reports, j.closed_at = [], None      # open again: the 180 days for its CVs start at the next closing
+    said = {"approve": "is live", "reject": "was rejected", "remove": "was removed", "hold": "is on hold while we check it"}[b.decision]
+    db.add(M.Notice(user_id=j.poster_id, kind="hiring", title=f"'{j.title}' {said}", body=b.note))
     if b.decision == "remove":
         for ap in db.scalars(select(H.Application).where(H.Application.job_id == j.id, H.Application.status.in_(("applied", "shortlisted", "interview", "offer")))):
             db.add(M.Notice(user_id=ap.applicant_id, kind="hiring", title=f"'{j.title}' was removed", body="This job broke our rules and was taken down. Never pay anyone to get a job."))
@@ -367,15 +400,24 @@ def prune_closed(db: Session) -> int:
             a.resume_url, a.answers, a.cover_note, a.pruned = None, [], "", True; n += 1
     db.commit(); return n
 
+def each(db: Session, *jobs):
+    """One that fails doesn't stop the rest, and nobody is told about work that was rolled back (ls_out: loop_sessions.done)."""
+    for f in jobs:
+        try: f(db)
+        except Exception: db.rollback(); db.info.pop("ls_out", None); logging.getLogger("vibeloop").exception("%s.%s", f.__module__, f.__name__)
+
 def hiring_loop(stop: threading.Event, every_sec: int = 600):   # 10 min: meeting reminders go out ~1 h ahead
     while not stop.wait(every_sec):
         db = SessionLocal()
         try:
             # deadline passed → closed (so retention can start counting)
-            for j in db.scalars(select(H.Job).where(H.Job.status.in_(("open", "paused")), H.Job.deadline_at < M.now_ms())): j.status, j.closed_at = "closed", M.now_ms()
+            for j in db.scalars(select(H.Job).where(H.Job.status.in_(("open", "paused", "held")), H.Job.deadline_at < M.now_ms())): j.status, j.closed_at = "closed", M.now_ms()
             db.commit(); prune_closed(db)
+            from . import loop_alerts, loop_chat, loop_posts, loop_queue, loop_sessions
             from .routes_meetings import remind_meetings, prune_meetings
-            remind_meetings(db); prune_meetings(db)
+            from .routes_creator_money import remind_sessions
+            from .addons.routes_addons_b5 import remind_office
+            each(db, remind_meetings, prune_meetings, remind_sessions, remind_office, loop_sessions.tidy, loop_posts.tidy, loop_chat.tidy, loop_alerts.tidy, loop_queue.tidy)
         except Exception: db.rollback()
         finally: db.close()
 
@@ -384,14 +426,21 @@ def hiring_loop(stop: threading.Event, every_sec: int = 600):   # 10 min: meetin
 @router.get("/companies/{oid}")
 def company_page(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """A verified organisation's public page: name, verified legal identity, departments, open jobs. Unverified → 404."""
-    from . import models_ads as A
+    from .business_site import one
     from .routes_org import _org
-    adv = db.get(A.Advertiser, oid); org = _org(db, oid) if adv else None
-    if not adv or org["verification"].get("status") != "verified" or adv.status == "suspended": raise HTTPException(404, "Company not found")
+    from . import business_page as BP, models_ads as A
+    oid = BP.resolve(db, oid, u); adv = db.get(A.Advertiser, oid); page = BP.visible(db, adv, u)
+    try: adv = one(db, u, oid)
+    except HTTPException:
+        if not page: raise
+        # R153: no papers needed for a page; nothing nobody checked is shown as if it were
+        return {"id": oid, "name": adv.business_name, "legalName": None, "verified": False, "category": adv.category, "website": None, "departments": [],
+                "registrations": {}, "openJobs": [], "page": BP.public_json(db, adv, page, u, False)}
+    org = _org(db, oid)
     legal = org.get("legal") or {}
     jobs = db.scalars(select(H.Job).where(H.Job.org_id == oid, H.Job.status == "open", H.Job.platform.in_(("glow", "both")),
                                           H.Job.deadline_at > M.now_ms()).order_by(H.Job.at.desc()).limit(50)).all()
     return {"id": oid, "name": adv.business_name, "legalName": legal.get("legalName"), "verified": True, "category": adv.category,
             "website": adv.website or None, "departments": org.get("departments", []),
             "registrations": {k: bool(legal.get(k)) for k in ("cin", "udyam", "gstin")},   # which registrations were verified — not the numbers
-            "openJobs": [job_json(j, db) for j in jobs]}
+            "openJobs": jobs_json(jobs, db), "page": BP.public_json(db, adv, page, u, True) if page else None}

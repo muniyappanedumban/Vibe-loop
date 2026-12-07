@@ -11,6 +11,7 @@ from .providers.common import TIMEOUT, err_text
 
 router = APIRouter()
 from .perms import perm
+from .settings_guard import plug_key
 STAFF = perm("config")
 # name → (plain fields, secret fields, required for "configured")
 SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId", "keySecret"]),
@@ -37,6 +38,10 @@ DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "tes
             "smtp": {"host": "", "port": "587", "username": "", "fromEmail": "", "fromName": "VibeLoop", "tls": True, "enabled": False},
             "ai": {"provider": "anthropic", "model": "", "enabled": False}, "livekit": {"url": "", "apiKey": ""}, "googleSignIn": {"clientIds": "", "enabled": False}}
 
+# R154: one key per kind of travel partner. Stored and switched here; nothing calls them until the owner signs with a partner and that part ships.
+PARTNERS = {"stays": "Hotels and stays", "trains": "Trains", "buses": "Buses", "flights": "Flights", "cabs": "Cabs", "foodOrders": "Food", "weather": "Weather"}
+for _k in PARTNERS: SPEC[_k] = (["mode", "partner", "apiUrl", "enabled"], ["apiKey", "apiSecret"], ["apiKey"]); DEFAULTS[_k] = {"mode": "test", "partner": "", "apiUrl": "", "enabled": False}
+
 def _raw(db: Session, name: str) -> dict:
     r = db.get(M.KV, ("integrations", name)); return dict(r.value) if r else dict(DEFAULTS[name])
 
@@ -52,6 +57,7 @@ def public_view(db: Session, name: str) -> dict:
     plain, secret, req = SPEC[name]; raw = _raw(db, name)
     out = {k: raw.get(k, DEFAULTS[name].get(k)) for k in plain}
     for k in secret: out[k] = C.mask(C.decrypt(raw.get(k)))  # never the secret itself
+    if out.get("accountNumber"): out["accountNumber"] = C.mask(out["accountNumber"])      # the company's bank account: the last four digits
     out["configured"] = get_config(db, name) is not None
     if name == "msg91":  # #137: configured = auth key + email template/sender + SMS template; old templateId/sender count as the email ones
         from .providers import msg91 as _m
@@ -71,9 +77,10 @@ def put_integrations(body: dict = Body(...), a: M.User = Depends(STAFF), db: Ses
     changed = []
     for name, vals in body.items():
         if name not in SPEC or not isinstance(vals, dict): raise HTTPException(400, f"Unknown integration: {name}")
-        plain, secret, _ = SPEC[name]; raw = _raw(db, name)
+        plain, secret, _ = SPEC[name]; raw = _raw(db, name); old = {**DEFAULTS[name], **raw}
         for k, v in vals.items():
             if k in plain:
+                if k == "accountNumber" and isinstance(v, str) and v.startswith("••••"): continue      # the page sent back what it was shown
                 if k == "mode" and v not in ("test", "live"): raise HTTPException(400, "mode must be test or live")
                 if k == "provider" and name == "maps" and v not in ("google", "mapbox"): raise HTTPException(400, "maps provider must be google or mapbox")
                 if k == "provider" and name == "ai" and v not in ("anthropic", "openai", "gemini"): raise HTTPException(400, "AI provider must be anthropic, openai or gemini")
@@ -88,6 +95,7 @@ def put_integrations(body: dict = Body(...), a: M.User = Depends(STAFF), db: Ses
                 if not v.strip() or v.startswith("••••"): continue
                 raw[k] = C.encrypt(v.strip()); changed.append(f"{name}.{k}:set")
             elif k not in ("configured", "updatedAt"): raise HTTPException(400, f"Unknown field: {name}.{k}")
+        if {**DEFAULTS[name], **raw} != old: plug_key(db, a, name)      # a page that sends everything back changes nothing
         raw["updatedAt"] = M.now_ms()
         db.merge(M.KV(ns="integrations", key=name, value=raw)); changed.append(name)
     audit(db, a.handle, "integrations.put", ",".join(changed))  # names only, never values
@@ -165,9 +173,12 @@ def test_scanner(cfg: dict) -> dict:
 @router.post("/admin/integrations/{name}/test")
 def test_integration(name: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if name not in SPEC: raise HTTPException(404, "Unknown integration")
+    if name == "ai":
+        from .ai_stop import refuse
+        refuse(db)      # R114 ai_stop port: the emergency stop also stops the admin's key test (an outside AI call), configured or not
     cfg = get_config(db, name)
     if not cfg: return {"ok": False, "configured": False, "message": "Not configured — add the keys and save first"}
     from .providers import razorpayx, cashfree_payouts
-    res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "smtp": test_smtp, "ai": test_ai, "payu": test_stored_only("PayU"), "jioTrueConnect": test_stored_only("Jio TrueConnect"), "scanner": test_scanner}[name](cfg)
+    res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "smtp": test_smtp, "ai": test_ai, "payu": test_stored_only("PayU"), "jioTrueConnect": test_stored_only("Jio TrueConnect"), "scanner": test_scanner, **{k: test_stored_only(t) for k, t in PARTNERS.items()}}.get(name, lambda c: {"ok": True, "message": "Saved. This one has no test call; it is tried when the feature is used."})(cfg)
     audit(db, a.handle, "integrations.test", f"{name} ok={res['ok']}"); db.commit()
     return {**res, "configured": True, "mode": cfg.get("mode")}

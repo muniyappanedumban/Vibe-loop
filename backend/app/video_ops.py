@@ -61,8 +61,8 @@ def _month() -> str:
 
 def limit_sec(db: Session, u: M.User) -> int:
     from .user_app import setting
-    from .routes_subs import has_feature
-    key = "limits.autoEditMinutesPlus" if has_feature(db, u, "auto_edits") else "limits.autoEditMinutes"
+    from .entitlements import has
+    key = "limits.autoEditMinutesPlus" if has(db, u, "auto_edits") else "limits.autoEditMinutes"
     v = setting(db, key, u); return int(v) * 60 if isinstance(v, int) and not isinstance(v, bool) and v >= 0 else 0
 
 
@@ -114,15 +114,19 @@ def _mine(db: Session, pid: str, u: M.User) -> M.Post:
 @router.post("/posts/{pid}/suggest")
 def request(pid: str, b: SuggestIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); p = _mine(db, pid, u)
+    from .ai_stop import refuse; refuse(db)   # R114 ai_stop port: the emergency stop refuses a new video/AI job before anything is written
     j = db.get(M.KV, (NS, p.id))
     if j and (j.value or {}).get("status") in ("queued", "running"): return {"status": j.value["status"]}
     from . import render as R
     from .routes_uploads import probe_duration
-    path = R.path_of(p.media_url or "")
+    from .video_edit import _state
+    src = _state(p)["base"]                                      # the video the timeline's times belong to, not the one already cut
+    db.commit()      # nothing is held while the file is fetched and read
+    path = R.path_of(src or "")
     est = int(probe_duration(path) or 0) if path else 0          # the server's own measure of the file, not the app's word
     est = max(est, 1)
     reserve(db, u, est)
-    db.merge(M.KV(ns=NS, key=p.id, value={"status": "queued", "by": u.id, "src": p.media_url, "req": b.model_dump(), "at": M.now_ms(), "held": est, "month": _month()}))
+    db.merge(M.KV(ns=NS, key=p.id, value={"status": "queued", "by": u.id, "src": src, "req": b.model_dump(), "at": M.now_ms(), "held": est, "month": _month()}))
     audit(db, u.handle, "video.suggest", f"{p.id} {b.kind}"); db.commit(); return {"status": "queued"}
 
 
@@ -155,7 +159,8 @@ def process(db: Session, row: M.KV) -> str:
         else:
             r = subprocess.run(scene_cmd(R.FFMPEG, src, float(req.get("sceneThreshold", 0.35))), capture_output=True, text=True, timeout=600)
             out = {"splits": parse_scenes(r.stderr)}
-        if r.returncode != 0: return finish("failed", error=(r.stderr or "ffmpeg failed").strip()[-300:])
+        if r.returncode != 0:      # FFmpeg's own words name the server's files: for the log, never for the person
+            log.warning("video_ops job %s: %s", row.key, (r.stderr or "")[-400:]); return finish("failed", error="The analysis didn't work. Try again.")
         from .routes_uploads import probe_duration
         dur = probe_duration(src) or 0
     except subprocess.TimeoutExpired: return finish("failed", error="The video took too long to analyse")

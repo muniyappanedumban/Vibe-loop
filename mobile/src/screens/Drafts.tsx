@@ -1,5 +1,6 @@
 // Draftbox list: drafts saved from the composer on any of your devices. Tap to keep writing; delete what you don't need.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -15,6 +16,7 @@ const KIND: Record<string, string> = { post: 'Drop', thought: 'Thought', story: 
 export function Drafts({ navigation }: any) {
   const on = useFeature('drafts'); const [d, setD] = useState<{ items: Draft[]; max: number } | null>(null); const [err, setErr] = useState(''); const { toast, show } = useToast();
   const load = () => listDrafts().then(setD).catch(e => setErr(e.message));
+  usePulled(() => { if (on) load(); });
   useEffect(() => { if (on && online()) { const unsub = navigation.addListener?.('focus', load); load(); return unsub; } }, [on]);
   if (!on) return <Screen><Header title={$t("app.screens.Drafts.drafts", "Drafts")} /><Text style={T.small}>{$t("app.screens.Drafts.draft_sync_is_switched_off", "Draft sync is switched off.")}</Text></Screen>;
   if (!online()) return <Screen><Header title={$t("app.screens.Drafts.drafts", "Drafts")} /><Text style={T.small}>{$t("app.screens.Drafts.go_online_to_see_drafts_from_all_your_de", "Go online to see drafts from all your devices.")}</Text></Screen>;
@@ -23,7 +25,7 @@ export function Drafts({ navigation }: any) {
       <Header title={$t("app.screens.Drafts.drafts", "Drafts")} sub={d ? `${d.items.length} of ${d.max} · synced across your devices` : 'Loading…'} />
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
       {d?.items.map(x => (
-        <Card key={x.id} onPress={() => navigation.navigate('NewPost', { draftId: x.id, mode: x.kind })} style={{ marginBottom: S.md, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <Card holds key={x.id} onPress={() => navigation.navigate('NewPost', { draftId: x.id, mode: x.kind })} style={{ marginBottom: S.md, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           <View style={{ flex: 1 }}>
             <View style={{ flexDirection: 'row', gap: 6, marginBottom: 6 }}><Tag label={KIND[x.kind] ?? x.kind} />{x.body?.pollQ ? <Tag label={$t("app.screens.Drafts.poll", "POLL")} color={C.ink} bg={C.line} /> : null}</View>
             <Text style={T.h3} numberOfLines={2}>{x.title || x.body?.pollQ || 'Untitled draft'}</Text>

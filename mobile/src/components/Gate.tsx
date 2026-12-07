@@ -5,15 +5,17 @@ import React from 'react';
 import { View, Text } from 'react-native';
 import { useConfig } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
+import { remarkFor } from '../lib/remarks';
 import { Screen, Header, Btn } from './UI';
 import { Icon } from './Icon';
 import { C, T } from '../theme/tokens';
+import { VaultGate } from './VaultGate';
+import { HushLock } from './HushLock';
 export function gate(key: string, Comp: React.ComponentType<any>) {
   const Gated = (props: any) => {
-    const on = useConfig(s => s.cfg.screens[key] !== false && sectionOn(key, s.cfg.features)); const where = useConfig(s => s.cfg.resolvedFor);
+    const on = useConfig(s => s.cfg.screens[key] !== false && sectionOn(key, s.cfg.features)); const where = useConfig(s => s.cfg.resolvedFor); const remark = useConfig(s => remarkFor(s.cfg.features as any, (s.cfg as any).remarks, { screen: key }));   // R114 admin note, plain text
     const bp = useBlueprint(key);  // EM-03 Blueprint: a published server layout replaces the built-in UI
-    if (on && bp) return <BlueprintScreen layout={bp} navigation={props.navigation} />;
-    if (on) return <Comp {...props} />;
+    if (on) return <HushLock screen={key} params={props.route?.params}><VaultGate screen={key} params={props.route?.params} navigation={props.navigation}>{bp ? <BlueprintScreen layout={bp} navigation={props.navigation} /> : <Comp {...props} />}</VaultGate></HushLock>;
     return (
       <Screen>
         <Header title={$t("app.components.Gate.not_available_here", "Not available here")} />
@@ -21,6 +23,7 @@ export function gate(key: string, Comp: React.ComponentType<any>) {
           <Icon name="globe" size={48} color={C.violet} />
           <Text style={[T.h2, { textAlign: 'center' }]}>{$t("app.components.Gate.this_section_is_turned_off_right_now", "This section is turned off right now")}</Text>
           <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.components.Gate.country", "Country")} {where.country} · zone {where.zone} · plan {where.slab}. VibeLoop controls availability per region; nothing is broken.</Text>
+          {remark ? <Text testID="gate-remark" style={[T.body, { textAlign: 'center', marginTop: 4 }]}>{remark}</Text> : null}
           <Btn kind="ghost" title={$t("app.components.Gate.go_back", "Go back")} onPress={() => props.navigation.goBack()} />
         </View>
       </Screen>

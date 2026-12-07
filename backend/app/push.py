@@ -1,13 +1,13 @@
 """v6 push: device tokens + Expo Push API sends in a background worker (never on the request path).
 FCM tokens are stored but not sent to yet (logged as "skipped"). Every attempt is recorded in push_sends."""
-import logging, time
+import logging, queue as _q, threading, time
 from typing import Annotated
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone, timedelta
 from .resilience import http as httpx  # EM-21-032 circuit breaker per provider host
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func, delete, text
+from sqlalchemy import select, func, delete, or_, text
 from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
@@ -30,12 +30,46 @@ CATEGORY = {"message": "messages", "mention": "social", "friend": "social", "pin
             "orbit": "location",
             "campaign": "social",  # ADMIN-7 marketing campaigns: off with the Social push switch
             "copyright": "account", "approval": "account", "test": "account",
+            "screenshot": "messages", "collection": "social",
             "reminder": "account", "digest": "social"}  # CAT10K planner task reminders + event alerts
 CATEGORIES = ("messages", "calls", "social", "money", "location", "account")
 PUSH_KINDS = set(CATEGORY)
+CAN_WAIT = {"addon", "channel", "hiring", "internship", "jobs", "loop", "meeting", "social"}  # no category of their own, but a pause holds them back; any other unlisted kind (security, account, safety) arrives
 ALWAYS = {"security"}  # sent whatever the person or a retry says: quiet hours, focus, category switch, digest
 RECEIPT_URL = "https://exp.host/--/api/v2/push/getReceipts"
 RECEIPT_DELAY_SEC = 20
+RECEIPT_IDS = 300      # asked about in one request (Expo takes 1,000)
+RECEIPT_QUEUE: _q.Queue = _q.Queue(maxsize=20_000)
+_rthread: threading.Thread | None = None
+_rlock = threading.Lock()
+
+def _later(items: list, hdr: dict, uid: str | None = None, data: dict | None = None):
+    """Receipts are asked for after RECEIPT_DELAY_SEC on one thread of their own: waiting on POOL, four sends held up every other push for 20 seconds, calls and safety alarms too.
+    Full: that send stays "sent" (no receipt)."""
+    global _rthread
+    with _rlock:
+        if _rthread is None or not _rthread.is_alive():      # started on first use, so each worker process has its own
+            _rthread = threading.Thread(target=_receipt_loop, daemon=True, name="vl-push-receipts"); _rthread.start()
+    try: RECEIPT_QUEUE.put_nowait((time.monotonic() + RECEIPT_DELAY_SEC, items, hdr, uid, data))
+    except _q.Full: log.warning("push receipts: queue full, receipt skipped")
+
+def _receipt_loop():
+    while True:
+        jobs = [RECEIPT_QUEUE.get()]      # the same delay for all, so first in is first due
+        try:
+            time.sleep(max(0, jobs[0][0] - time.monotonic())); n = len(jobs[0][1])
+            while n < RECEIPT_IDS and RECEIPT_QUEUE.queue and RECEIPT_QUEUE.queue[0][0] <= time.monotonic(): jobs.append(RECEIPT_QUEUE.get_nowait()); n += len(jobs[-1][1])      # this thread is the only one that takes
+            got = _ask_receipts([tid for j in jobs for _, tid, _ in j[1]], jobs[-1][2])
+        except Exception as e: log.warning("push receipts failed (%s)", type(e).__name__); continue
+        for _, items, hdr, uid, data in jobs:
+            try: _receipts(items, hdr, uid, data, got)
+            except Exception as e: log.warning("push receipts failed (%s)", type(e).__name__)
+
+def _ask_receipts(ids: list[str], hdr: dict) -> dict:
+    try:
+        r = httpx.request("POST", RECEIPT_URL, json={"ids": ids}, headers=hdr, timeout=10)
+        return (r.json() or {}).get("data") or {} if r.status_code == 200 else {}
+    except (httpx.HTTPError, ValueError): return {}
 
 def _submit(fn, *a):
     if SYNC: fn(*a)
@@ -51,6 +85,11 @@ def in_quiet_hours(settings: dict, now: datetime | None = None) -> bool:
     except (TypeError, ValueError): return False
     local = (now or datetime.now(timezone.utc)) + timedelta(minutes=off)
     def window(day_index: int) -> tuple[int, int] | None:
+        d = q.get("days"); d = d.get(str(day_index)) if isinstance(d, dict) else None   # audit E/039: this night has its own times (0 = Monday)
+        if isinstance(d, dict):
+            if d.get("off") is True: return None
+            try: return int(d.get("from", 22)) % 24, int(d.get("to", 7)) % 24
+            except (TypeError, ValueError): return None
         w = q.get("weekend") or {}
         src = w if day_index in (4, 5) and w.get("on") else q  # Fri, Sat evenings
         try: return int(src.get("from", 22)) % 24, int(src.get("to", 7)) % 24
@@ -77,12 +116,14 @@ def hush_gate(db, u: M.User, kind: str, data: dict):
         from . import private_chats as PCx  # CAT10K M028: locked chats push without a preview
         if c is not None and PCx.no_preview(db, u, c): return "nopreview"
         return True if n["previews"] else "nopreview"
-    if kind in ("call", "call_invite") and not n["calls"]: return False
+    if kind == "screenshot" and not n["messages"]: return False
+    if kind in ("call", "call_invite", "group_call") and not n["calls"]: return False
     if kind == "mood" and not n["moods"]: return False
-    return True
+    return "private" if not n["senders"] and kind in HUSH_NAMED else True      # no name on the lock screen, also not who calls or pings
 
 def queue_notice(uid: str, n: dict):
     """Called after commit for every new Notice — decides in the worker whether it becomes a push."""
+    if n.get("kind") == "campaign" and not (n.get("params") or {}).get("push"): return      # in-app only
     if n.get("kind") in PUSH_KINDS: _submit(_send_notice, uid, {**n, "by": a} if (a := _actor(uid)) else n)
 
 def _actor(uid: str) -> str | None:
@@ -107,17 +148,19 @@ def with_safety(db: Session, tokens) -> set[str]:
     return {by[k.key] for k in db.scalars(select(M.KV).where(M.KV.ns == CAPS, M.KV.key.in_(by))) if isinstance(k.value, dict) and isinstance(k.value.get("channels"), list) and SAFETY_CHANNEL in k.value["channels"]}
 def sweep_caps(db: Session) -> int:
     """Hourly: what is left of phones that were signed out, replaced or erased (those ways delete tokens in bulk)."""
-    caps = list(db.scalars(select(M.KV.key).where(M.KV.ns == CAPS))); db.commit()      # these first, in a look of their own: a phone that registers in between is among the tokens
-    live = {_cap(t) for t in db.scalars(select(M.PushToken.token))}; old = [k for k in caps if k not in live]
-    for i in range(0, len(old), 500): db.execute(delete(M.KV).where(M.KV.ns == CAPS, M.KV.key.in_(old[i:i + 500])), execution_options={"synchronize_session": False})
-    db.commit(); return len(old)
+    from sqlalchemy import exists, literal_column
+    gone = ~exists().where(literal_column("encode(sha256(convert_to(push_tokens.token, 'UTF8')), 'hex')") == M.KV.key).select_from(M.PushToken)      # compared in the database: never every phone in memory
+    old = list(db.scalars(select(M.KV.key).where(M.KV.ns == CAPS, gone).limit(50_000))); db.commit(); n = 0
+    for i in range(0, len(old), 500):      # asked again: a phone may have registered in between
+        n += db.execute(delete(M.KV).where(M.KV.ns == CAPS, M.KV.key.in_(old[i:i + 500]), gone), execution_options={"synchronize_session": False}).rowcount; db.commit()
+    return n
 
 def _about(db: Session, data: dict | None) -> str | None:
     """Whose Safe Arrival a push tells of: their name stands in its words, so a stored letter goes when they are erased."""
     p = data.get("params") if isinstance(data, dict) and data.get("route") == "SafeArrival" else None; i = p.get("arrivalId") if isinstance(p, dict) else None
     return db.scalar(select(M.SafeArrival.user_id).where(M.SafeArrival.id == str(i))) if i else None
 
-def _keep_letter(db: Session, uid: str, kind: str, title: str, body: str, data: dict, module: str | None, force: bool, why: str, by: str | None) -> bool:
+def _keep_letter(db: Session, uid: str, kind: str, title: str, body: str, data: dict, module: str | None, force: bool, why: str, by: str | None, more: dict | None = None) -> bool:
     """A push that wasn't taken, kept for a later try, with whose name stands in it. That person is held while it is written, so an erasure finds it; one who is erased gets no letter written; and
     while somebody holds them (an erasure may be running, or any other lock) nobody waits: an alarm is kept without the name, anything else isn't kept."""
     from .deadletter import dead_letter
@@ -130,7 +173,7 @@ def _keep_letter(db: Session, uid: str, kind: str, title: str, body: str, data: 
         if p is None:
             if not is_alarm(data, force) or db.scalar(select(M.User.id).where(M.User.id == by)) is None: return False
             title, body, by = "A friend needs you", "Open VibeLoop to see who.", None      # no name, so nobody's
-    dead_letter(db, "push", f"{uid}:{kind}", {"uid": uid, "kind": kind, "title": title, "body": body, "data": data, "module": module, "force": force}, why, by=by); return True
+    dead_letter(db, "push", f"{uid}:{kind}", {"uid": uid, "kind": kind, "title": title, "body": body, "data": data, "module": module, "force": force, **(more or {})}, why, by=by); return True
 
 def is_alarm(data: dict | None, force: bool) -> bool:
     """Somebody didn't arrive, or asked for help. These two go past every switch (force; the one who writes them sees to blocks and to how often) and at once, also on a phone that sleeps. And that
@@ -147,9 +190,15 @@ def queue(uid: str, kind: str, title: str, body: str, data: dict | None = None, 
 def _addon(actor: str, uid: str, *a):
     from .v2common import blocked_between
     db = SessionLocal()
-    try: blocked = blocked_between(db, actor, uid)
+    try: blocked = blocked_between(db, actor, uid) or not (len(a) > 4 and a[4]) and _muted(db, uid, a[3])
     finally: db.close()
     if not blocked: _send(uid, *a, by=actor)
+
+def _muted(db: Session, uid: str, data: dict) -> bool:
+    """What somebody starts in a chat (a poll, a plan, a list) is as quiet as their messages there. What is by itself (push_always) and calls still come."""
+    p = (data or {}).get("params"); c = db.get(M.Conv, str(p["convId"])) if isinstance(p, dict) and p.get("convId") else None
+    from .routes_chat import is_muted, my_state
+    return c is not None and is_muted(my_state(c, uid))
 
 SECURITY_PER_HOUR = 5
 def _security(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False):
@@ -221,6 +270,7 @@ def _farewell(uid: str, tokens: list[str], words: str = "out"):
         if cfg.get("accessToken"): hdr["Authorization"] = f"Bearer {cfg['accessToken']}"
         msgs = [{"to": t, "title": title, "body": body, "data": {}, "sound": "default", "channelId": "account", "priority": "high"} for t in tokens]
         try:
+            db.commit()      # nothing is held while Expo is asked
             r = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10); tk = (r.json() or {}).get("data") if r.status_code == 200 else None
             if not isinstance(tk, list): tk = [{"message": f"HTTP {r.status_code}"}] * len(msgs)
         except (httpx.HTTPError, ValueError) as e: tk = [{"message": f"Expo unreachable ({type(e).__name__})"}] * len(msgs)
@@ -249,58 +299,167 @@ def _drop(db: Session, token: str):
     if t := db.scalar(select(M.PushToken).where(M.PushToken.token == token).with_for_update(skip_locked=True)): db.execute(delete(M.PushToken).where(M.PushToken.token == t.token)); _drop_caps(db, [token])
 
 def _send_notice(uid: str, n: dict):
-    _send(uid, n["kind"], n["title"], n.get("body") or "", {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id")}, False, n.get("module"), **({"by": n["by"]} if n.get("by") else {}))
+    camp = n["kind"] == "campaign"      # no section, and the id its delivery report counts by
+    data = {"route": n.get("route"), "params": n.get("params"), "kind": n["kind"], "noticeId": n.get("id"), **({"campaign": (n.get("params") or {}).get("campaign")} if camp else {})}
+    _send(uid, n["kind"], n["title"], n.get("body") or "", data, False, None if camp else n.get("module"), **({"by": n["by"]} if n.get("by") else {}))
 
-def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False, strict: bool = False, line: dict | None = None, by: str | None = None) -> str:
+# ---------------- R125 data minimisation (Expo's servers are abroad) ----------------
+import re as _re
+_EMAIL = _re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+_PHONE = _re.compile(r"(\+?\d[\d\s-]{8,}\d)")
+_ID = _re.compile(r"^[A-Za-z0-9_.:-]{1,60}$")
+DATA_KEEP = {"kind", "route", "params", "sound", "vibration", "noticeId", "category"}
+PARAMS_KEEP = {"id", "convId", "postId", "userId", "loopId", "sparkId", "townId", "ticketId", "callId", "commentId", "orderId", "formId", "tab", "urgent", "media", "ring"}   # media, ring: a group call rings first, and as the voice or video call it is
+
+
+def _scrub(t: str) -> str:
+    return _PHONE.sub("•••", _EMAIL.sub("•••", t or ""))
+
+
+SYSTEM_WORDS = {"security", "reminder"}   # written by the server, not by another person (a digest's body is other people's notices: never)
+# Hush: kinds whose title is who it is from (or the chat's name); of any other kind the title may be the person's own words (a planner event, an add-on), so it stays here
+HUSH_NAMED = {"message", "mention", "friend", "ping", "town", "status", "call", "call_invite", "group_call", "orbit"}
+GLOW_WORDS = {"like": "New like", "reaction": "New reaction", "comment": "New comment", "mention": "You were mentioned", "follow": "New follower",
+              "follow_request": "New follow request", "follow_accepted": "Follow request accepted", "friend": "New friend request", "blink": "New Blink",
+              "post": "New post", "live": "A live has started"}
+
+
+def minimise(module: str | None, kind: str, title: str, body: str, data: dict | None, preview: bool = False) -> tuple[str, str, dict]:
+    """R125: the one place a push is shaped before it goes to Expo. Hush (every module but social): body 'New message' (or 'Incoming call'), never the
+    words; the title only as the person's own settings show it (sender, or 'VibeLoop' when they hide senders); the app fetches the rest by id after it opens. Glow: the line shown, with any email or phone number taken out. data: only ids and app hints."""
+    d = data if isinstance(data, dict) else {}
+    out = {k: v for k, v in d.items() if k in DATA_KEEP and k != "params" and (isinstance(v, (bool, int)) or (isinstance(v, str) and _ID.match(v)))}
+    p = d.get("params") if isinstance(d.get("params"), dict) else {}
+    keep = {k: v for k, v in p.items() if k in PARAMS_KEEP and (isinstance(v, (bool, int)) or (isinstance(v, str) and _ID.match(v)))}
+    if keep: out["params"] = keep
+    if (module not in (None, "social") or CATEGORY.get(kind) == "calls") and kind not in ALWAYS:      # the title is what the person chose to show (hush_gate: sender or 'VibeLoop'), never the words
+        return (_scrub(title)[:100] if kind in HUSH_NAMED else "VibeLoop") or "Hush", ("You have a reminder" if kind == "reminder" else "Missed call" if kind == "call" else "Incoming call" if CATEGORY.get(kind) == "calls" else "New message"), out
+    if kind == "digest" and not preview: return _scrub(title)[:100], "Open VibeLoop to see them", out      # the title is a count
+    if kind in ALWAYS or preview: return _scrub(title)[:100], _scrub(body)[:180], out
+    return "VibeLoop", GLOW_WORDS.get(kind) or "Something new for you", out      # R125 (vibeloop5 MED): no name, no user-written text leaves India unless the owner turns previews on
+
+
+def waiting_words(db, u: M.User, data: dict) -> str | None:
+    """"3 new messages": how many wait for this person in that chat (features.pushCounts, OFF). A number only, never words. None = say "New message":
+    one message, previews or sender names switched off, a locked chat that shows no preview, or a chat that isn't named here any more (Hidden Vault).
+    A muted chat sends no push at all (routes_chat)."""
+    from .realtime import feature
+    cid = ((data or {}).get("params") or {}).get("id")
+    if not cid or not feature(db, u, "pushCounts"): return None
+    n = ((u.settings or {}).get("hush") or {}).get("notif") or {}
+    if n.get("previews") is False or n.get("senders") is False: return None
+    c = db.get(M.Conv, cid)
+    if c is None or u.id not in (c.members or []): return None
+    from . import private_chats as PCx
+    if PCx.no_preview(db, u, c): return None
+    from .routes_chat import live_filter, my_state
+    # the rows of routes_chat.unread_count, but never more than 100 of them: this runs for each push, and above 99 the words are the same
+    rows = (select(M.ChatMsg.id).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != u.id, M.ChatMsg.at > my_state(c, u.id).get("lastRead", 0),
+                                       M.ChatMsg.deleted == False, live_filter(M.now_ms())).limit(100).subquery())  # noqa: E712
+    n = db.scalar(select(func.count()).select_from(rows)) or 0
+    return None if n < 2 else "99+ new messages" if n > 99 else f"{n} new messages"
+
+
+WENT_OUT = ("sent", "delivered")      # a push that went out is "sent" for about 20 seconds, then "delivered" (_receipts): every count of sent ones takes both
+UNLIMITED = ("calls", "account")      # never held back by budgetPerHour
+UNCAPPED = {"messages", "calls", "money", "account", "location"}
+
+def notify_hold(db, u: M.User, kind: str, force: bool = False) -> str | None:
+    """'sandboxed' when the notification sandbox is on (nothing is sent), 'capped' when this person already got today's
+    allowance of social/marketing pushes, else None. Essential categories are never capped."""
+    import os
+    from .user_app import setting
+    if os.environ.get("NOTIFY_SANDBOX") == "1" or setting(db, "safety.pushSandbox"): return "sandboxed"
+    cap = int(setting(db, "limits.pushDailyCapSocial") or 0)
+    if cap and not force and CATEGORY.get(kind, "account") not in UNCAPPED:
+        day0 = (M.now_ms() + 19_800_000) // 86_400_000 * 86_400_000 - 19_800_000      # midnight in India
+        social = [k for k, c in CATEGORY.items() if c not in UNCAPPED]
+        n = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == u.id, M.PushSend.status.in_(WENT_OUT),
+                                                                         or_(M.PushSend.kind.in_(social), M.PushSend.kind.startswith("c:")), M.PushSend.at >= day0)) or 0
+        if n >= cap: return "capped"
+    return None
+
+def campaign_kind(cid: str) -> str: return f"c:{cid}"[:20]      # push_sends.kind of one campaign's pushes
+
+
+def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = False, module: str | None = None, _retrying: bool = False, strict: bool = False, line: dict | None = None, by: str | None = None, only: str | None = None, only_row: int | None = None) -> str:
     """"sent": Expo took it for at least one phone. "stored": a dead letter will try again. "none": nothing went out (no phone, switched off ...).
     strict: a database error is raised, not only logged (Safe Arrival must know). line: shared by several sends; once Expo didn't answer, the next ones are stored at once."""
     db = SessionLocal(); said = "none"
-    # EM-16-047/060/063: campaign pushes record why a person got nothing (no device, push off, quiet hours, …) so reports
-    # never claim delivery to every device. Other kinds (chat etc.) stay unlogged on skip to keep push_sends small.
-    rec = f"c:{data.get('campaign')}"[:20] if kind == "campaign" and data.get("campaign") else None
-    def skip(why: str) -> str:
-        if rec:
-            db.add(M.PushSend(user_id=uid, kind=rec, provider="-", status="skipped", error=why)); db.commit()
+    camp = (data or {}).get("campaign") if kind == "campaign" else None; as_kind = campaign_kind(camp) if camp else kind
+    def no(why: str) -> str:
+        """Nothing goes out. A campaign writes down why (GET /admin/campaigns/{id}/delivery); other kinds stay out of push_sends. A retry doesn't count the person again."""
+        if camp and not _retrying: db.add(M.PushSend(user_id=uid, kind=as_kind, provider="-", status="skipped", error=why)); db.commit()
         return said
     try:
         u = db.get(M.User, uid)
-        if not u: return skip("account_unavailable")
+        if not u: return no("account_unavailable")
         from .session_end import live
         toks = live(db, u)   # only phones that are still signed in; suspended and deleted people have none
         from .duress import push_tokens; toks = push_tokens(db, uid, toks, data)   # never a hidden chat's push to a decoy session's phone
-        if not toks: return skip("account_unavailable" if u.suspended or (u.settings or {}).get("deletedAt") else "no_device")
+        if camp and _retrying:      # a campaign is one push per device: only the device that failed, and only while the person still agrees
+            from .consents import marketing_ok
+            toks = [t for t in toks if only and _cap(t.token) == only] if uid in marketing_ok(db, {uid}) else []
+        if not toks: return no("account_unavailable" if u.suspended or (u.settings or {}).get("deletedAt") else "no_device")
         force = force or kind in ALWAYS   # a retry from the dead-letter queue arrives without force
         if not force:
             from .realtime import feature
             from .v2common import prof
-            if not feature(db, u, "push"): return skip("push_off")
-            if module == "social" and prof(u)["focus_social_muted"]: return skip("focus_mode")  # Focus Switch
-            urgent = bool(((data or {}).get("params") or {}).get("urgent")) and (((u.settings or {}).get("hush") or {}).get("allowUrgent") == "friends")  # P05
+            if by and kind in GLOW_WORDS and module in (None, "social"):      # somebody this person muted in Glow (the notice in the app stays; Hush has its own mutes)
+                from .content_prefs import active, muted_author
+                if muted_author(active(db, u), by, "notifications"): return no("off")
+            if not feature(db, u, "push"): return no("push_off")
+            if module == "social" and prof(u)["focus_social_muted"]: return no("focus")  # Focus Switch
             from . import notif_rules as NR  # CAT10K M024: priority contacts, mention-only groups, sounds, Glow digest
             vip = NR.is_priority(db, u, module, data)  # priority contacts break through quiet hours and focus modes
-            if not vip and in_quiet_hours(u.settings or {}) and not urgent: return skip("quiet_hours")
-            if paused_until(u.settings, M.now_ms()) and not urgent and CATEGORY.get(kind, "account") != "account": return skip("paused")  # curated #038: one-tap pause; account/security alerts still arrive
+            urgent = bool(((data or {}).get("params") or {}).get("urgent")) and (((u.settings or {}).get("hush") or {}).get("allowUrgent") == "friends")  # P05
+            if not vip and not urgent and in_quiet_hours(u.settings or {}):
+                NR.hold_for_quiet(db, u, kind, title); return no("quiet_hours")        # R72: delivered after the window (features.quietHoldDeliver), else as before
+            if paused_until(u.settings, M.now_ms()) and not urgent and (kind in CAN_WAIT or CATEGORY.get(kind, "account") != "account"): return no("paused")  # curated #038: one-tap pause; account and security notices still arrive
             budget = push_budget(u.settings)  # proposal P10: you set the ceiling; calls + account alerts are exempt
-            if budget and not urgent and CATEGORY.get(kind, "account") not in ("calls", "account"):
+            if budget and not urgent and CATEGORY.get(kind, "account") not in UNLIMITED:
+                limited = [k for k, c in CATEGORY.items() if c not in UNLIMITED]      # a call or an account alert doesn't use up the hour either
                 ntok = max(1, sum(1 for t in toks if t.provider == "expo"))
-                sent = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status == "sent", M.PushSend.at > M.now_ms() - 3_600_000)) or 0
-                if sent >= budget * ntok: return skip("budget")  # still in the in-app notifications list
+                sent = db.scalar(select(func.count()).select_from(M.PushSend).where(M.PushSend.user_id == uid, M.PushSend.status.in_(WENT_OUT), or_(M.PushSend.kind.in_(limited), M.PushSend.kind.startswith("c:")), M.PushSend.at > M.now_ms() - 3_600_000)) or 0
+                if sent >= budget * ntok: return no("hourly_limit")  # still in the in-app notifications list
             from . import focus_modes as FM  # CAT10K M025: active focus mode holds back pushes except allowed people/chats
-            if not vip and not FM.gate(db, u, module, data): db.commit(); return skip("focus_mode")
-            if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return skip("category_off")   # per-category switch
-            if not NR.allow(db, u, kind, module, data): return skip("notif_rule")
-            if not vip and NR.hold_for_digest(db, u, kind, module, title): return skip("digest_held")
+            if not vip and not FM.gate(db, u, module, data): db.commit(); return no("focus")
+            if (((u.settings or {}).get("push") or {}).get(CATEGORY.get(kind, "account"))) is False: return no("category_off")   # per-category switch
+            if (((u.settings or {}).get("activity") or {}).get(kind)) is False and kind not in ESSENTIAL: return no("type_off")   # per-type switch (§22)
+            if not NR.allow(db, u, kind, module, data): return no("rules")
+            if kind == "addon":
+                from .feature_center import silent
+                if silent(db, u, data): return no("feature_off")      # R152: this add-on's notifications, by the admin or by the person
+            if not vip and NR.hold_for_digest(db, u, kind, module, title): return no("digest")
             from .routes_wellbeing import quiet_now   # after the digest: what comes in the quiet time stands in it
-            if not vip and quiet_now(db, u, data): return skip("quiet_time")
+            if not vip and quiet_now(db, u, data): return no("quiet_hours")
             if module != "social":
                 gate = hush_gate(db, u, kind, data)
-                if gate is False: return said
+                if gate is False: return no("hush_off")
                 if gate in ("nopreview", "private"):
                     body = "New message"
                     if kind == "addon" or gate == "private": title = "VibeLoop"  # add-on titles carry chat content; "private" hides the sender/chat too
+        # India pricing/payments §9: money pushes never show amounts or names on the lock screen — the in-app notice keeps the detail.
+        if CATEGORY.get(kind, "account") == "money": title, body = "VibeLoop", "You have a payment update — open the app to see it."
+        # India-only admin spec §11: sandbox never sends; social/marketing pushes respect a daily cap.
+        try: held = notify_hold(db, u, kind, force)
+        except Exception as e: log.warning("push sandbox/cap not checked (%s)", type(e).__name__); held = None   # as before this rule: it goes out
+        if held:
+            for t in toks: db.add(M.PushSend(user_id=uid, kind=as_kind, provider=t.provider, status=held, error=f"{CATEGORY.get(kind, 'account')}: {title[:60]}"))
+            db.commit(); return said
+        from .vault_privacy import push_text   # R114 port: a chat in someone's Hidden Vault is never named in a push
+        title, body, data = push_text(db, uid, title, body, data)
+        from .user_app import setting as _setting
+        system = (force and kind != "digest") or kind in SYSTEM_WORDS      # the server's own words (alarms, digests, reminders, security): kept, scrubbed of contact details
+        full = data      # what it is about (an alarm, whose arrival) is read from this one, here and at a retry; Expo gets only the minimised copy
+        title, body, data = minimise(module, kind, title, body, data, system or bool(_setting(db, "privacy.pushPreview")))   # R125: what leaves for Expo's servers abroad: no message text, nothing beyond the shown line
+        if kind == "message" and body == "New message":
+            try:
+                with db.begin_nested(): body = waiting_words(db, u, data) or body
+            except Exception as e: log.warning("waiting messages not counted (%s)", type(e).__name__)      # the push still goes out
         expo = [t for t in toks if t.provider == "expo"]
         for t in toks:
-            if t.provider != "expo": db.add(M.PushSend(user_id=uid, kind=rec or kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
+            if t.provider != "expo" and not _retrying: db.add(M.PushSend(user_id=uid, kind=as_kind, provider=t.provider, status="skipped", error="FCM sending not configured — use Expo tokens"))
         if expo:
             from .routes_integrations import get_config
             cfg = get_config(db, "expo") or {}
@@ -310,11 +469,12 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             from . import notif_rules as NR
             snd, vib = NR.style(db, u, data) if not force else ("default", "default")
             data = {**data, **({"vibration": vib} if vib != "default" else {}), **({"sound": snd} if snd not in ("default", "none") else {})}  # app plays its bundled tone
-            alarm = is_alarm(data, force); loud = with_safety(db, [t.token for t in expo]) if alarm else set()
+            alarm = is_alarm(full, force); loud = with_safety(db, [t.token for t in expo]) if alarm else set()
             msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": {**data, "for": mark(t.token, uid)}, "sound": None if snd == "none" else "default", "channelId": SAFETY_CHANNEL if t.token in loud else cat,
                      "priority": "high" if cat in ("messages", "calls") or alarm else "default"} for t in expo]
             try:
                 if line is not None and line.get("down"): raise ValueError("no answer a moment ago")
+                db.commit()      # nothing is held while Expo is asked
                 r = httpx.post(EXPO_URL, json=msgs, headers=hdr, timeout=10)
                 tickets = (r.json() or {}).get("data") if r.status_code == 200 else None
                 if not isinstance(tickets, list): tickets = [{"status": "error", "message": f"HTTP {r.status_code}"}] * len(expo)
@@ -325,30 +485,29 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             for t, tk in zip(expo, tickets):
                 ok = isinstance(tk, dict) and tk.get("status") == "ok"
                 errc = "" if ok else str((tk.get("details") or {}).get("error") or tk.get("message") or "error")[:300]
-                row = M.PushSend(user_id=uid, kind=rec or kind, provider="expo", status="sent" if ok else "failed", error=errc); db.add(row)
+                row = db.get(M.PushSend, only_row, with_for_update=True) if camp and _retrying and only_row else None      # the row this device's failure wrote: counted once
+                if row and (row.user_id, row.kind) == (uid, as_kind): row.status, row.error = "sent" if ok else "failed", errc
+                else: row = M.PushSend(user_id=uid, kind=as_kind, provider="expo", status="sent" if ok else "failed", error=errc); db.add(row)
                 if ok: said = "sent"
                 if errc == "DeviceNotRegistered": _drop(db, t.token)
                 elif not ok and not _retrying:   # EM-21-031: temporary failure -> dead-letter queue, retried with backoff
-                    if _keep_letter(db, uid, kind, title, body, data, module, force, errc, by) and said == "none": said = "stored"
+                    if camp: db.flush()
+                    if _keep_letter(db, uid, kind, title, body, {**full, "campaign": camp} if camp else full, module, force, errc, by, {"tokenKey": _cap(t.token), "row": row.id} if camp else None) and said == "none": said = "stored"
                 if ok and tk.get("id"): pending.append((row, tk["id"], t.token))
             db.flush()
-            if pending and not SYNC: POOL.submit(_receipts, [(r.id, tid, tok) for r, tid, tok in pending], hdr, uid, data)   # tests call _receipts directly
+            if pending and not SYNC: _later([(r.id, tid, tok) for r, tid, tok in pending], hdr, uid, full)   # tests call _receipts directly
         db.commit(); return said
     except Exception as e:
         if strict: db.rollback(); raise
         log.warning("push send failed (%s)", type(e).__name__); db.rollback(); return "none"
     finally: db.close()
 
-def _receipts(items: list, hdr: dict, uid: str | None = None, data: dict | None = None):
+def _receipts(items: list, hdr: dict, uid: str | None = None, data: dict | None = None, got: dict | None = None):
     """Expo receipts ~20 s later: "sent" (accepted by Expo) becomes "delivered" (handed to FCM/APNs) or "failed" with the
     reason (e.g. InvalidCredentials = Firebase key missing in Expo, DeviceNotRegistered = token removed)."""
-    if not SYNC: time.sleep(RECEIPT_DELAY_SEC)   # Expo asks to wait before fetching receipts
+    if got is None: got = _ask_receipts([tid for _, tid, _ in items], hdr)
     db = SessionLocal()
     try:
-        try:
-            r = httpx.request("POST", RECEIPT_URL, json={"ids": [tid for _, tid, _ in items]}, headers=hdr, timeout=10)
-            got = (r.json() or {}).get("data") or {} if r.status_code == 200 else {}
-        except (httpx.HTTPError, ValueError): got = {}
         for rid, tid, tok in items:
             rc = got.get(tid); row = db.get(M.PushSend, rid)
             if not rc or not row: continue
@@ -368,6 +527,37 @@ class PushPrefs(BaseModel):
     messages: bool | None = None; calls: bool | None = None; social: bool | None = None
     money: bool | None = None; location: bool | None = None; account: bool | None = None
     budgetPerHour: int | None = Field(default=None, ge=0, le=60)  # P10: 0 = no limit
+# ---------- HUSH & GLOW social spec §22 (vibeloop4): notification types + preferences ----------
+LABELS = {"comment": "Comments on your posts", "reaction": "Reactions", "mention": "Mentions", "follow": "New followers", "follow_request": "Follow requests",
+          "follow_accepted": "Accepted follow requests", "blink": "Blink replies", "post": "Posts from people you follow", "friend": "Friend requests",
+          "message": "Messages", "ping": "Pings", "town": "Hood activity", "status": "Moods", "call": "Calls", "group_call": "Group calls",
+          "gift": "Gifts", "tip": "Tips", "payment": "Payments", "subscription": "Subscriptions", "earning": "Earnings", "orbit": "Live location shares",
+          "reminder": "Reminders", "campaign": "News from VibeLoop"}
+ESSENTIAL = {"copyright", "approval", "test", "call", "payment"}   # security, legal and money confirmations can't be turned off
+
+@router.get("/me/notification-types")
+def notification_types(u: M.User = Depends(current_user)):
+    act = (u.settings or {}).get("activity") or {}; cats = ((u.settings or {}).get("push") or {})
+    out = {}
+    for kind, cat in CATEGORY.items():
+        if kind in ("test", "copyright", "approval", "like", "call_invite", "business"): continue
+        out.setdefault(cat, []).append({"kind": kind, "label": LABELS.get(kind, kind.replace("_", " ").title()), "on": act.get(kind) is not False,
+                                        "locked": kind in ESSENTIAL, "categoryOn": cats.get(cat) is not False})
+    return {"categories": out}
+
+class TypesIn(BaseModel): types: dict[str, bool]
+
+@router.put("/me/notification-types")
+def set_notification_types(b: TypesIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    bad = [k for k in b.types if k not in CATEGORY]
+    if bad: raise HTTPException(400, f"Unknown notification type: {bad[0]}")
+    locked = [k for k, v in b.types.items() if v is False and k in ESSENTIAL]
+    if locked: raise HTTPException(400, f"{LABELS.get(locked[0], locked[0])} can't be turned off")
+    from .private_account import fresh_settings; fresh_settings(db, u)   # the settings row, locked and read again, before it is changed
+    act = dict((u.settings or {}).get("activity") or {}); act.update({k: bool(v) for k, v in b.types.items()})
+    u.settings = {**(u.settings or {}), "activity": act}; db.commit()
+    return notification_types(u)
+
 @router.get("/me/push-prefs")
 def get_push_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     p = ((u.settings or {}).get("push") or {})
@@ -430,8 +620,9 @@ def push_stats(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     recent = db.scalars(select(M.PushSend).order_by(M.PushSend.id.desc()).limit(30)).all()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({r.user_id for r in recent})))} if recent else {}
     return {"tokens": {"total": db.scalar(select(func.count()).select_from(M.PushToken)) or 0, "byPlatform": g(M.PushToken.platform), "byProvider": g(M.PushToken.provider)},
-            "last24h": {"sent": last.get("sent", 0), "failed": last.get("failed", 0), "skipped": last.get("skipped", 0)},
-            "recent": [{"id": r.id, "userId": r.user_id, "handle": users[r.user_id].handle if r.user_id in users else None, "kind": r.kind, "ok": r.status == "sent",
+            "last24h": {"sent": sum(last.get(s, 0) for s in WENT_OUT), "delivered": last.get("delivered", 0), "failed": last.get("failed", 0), "skipped": last.get("skipped", 0),
+                        "heldBack": last.get("capped", 0) + last.get("sandboxed", 0)},
+            "recent": [{"id": r.id, "userId": r.user_id, "handle": users[r.user_id].handle if r.user_id in users else None, "kind": r.kind, "ok": r.status in WENT_OUT,
                         "status": r.status, "error": r.error, "at": r.at} for r in recent]}
 
 class TestIn(BaseModel): userId: str = Field(min_length=1, max_length=60)
@@ -448,7 +639,7 @@ def push_test(b: TestIn, a: M.User = Depends(STAFF), db: Session = Depends(get_d
     return {"queued": bool(n), "tokens": n, "message": f"Queued to {n} device(s) — check Push Center for the result" if n else "That user has no push tokens yet"}
 
 
-def send_now(uid: str, kind: str, title: str, body: str, data: dict, module: str | None = None, force: bool = False) -> bool:
+def send_now(uid: str, kind: str, title: str, body: str, data: dict, module: str | None = None, force: bool = False, only: str | None = None, row: int | None = None) -> bool:
     """EM-21-031 retry path: send synchronously; True if Expo accepted at least one device (no new dead letter on failure). Only its own outcome counts: another push to the same
     person in between must not make a failed retry look delivered."""
-    return _send(uid, kind, title, body, data, force, module=module, _retrying=True) == "sent"
+    return _send(uid, kind, title, body, data, force, module=module, _retrying=True, only=only, only_row=row) == "sent"

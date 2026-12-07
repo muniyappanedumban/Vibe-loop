@@ -7,12 +7,12 @@
   Kindness Streak  one kind note a day to a friend; streak per pair counts consecutive days with a note either way.
   Quiet Reply      away note with active hours; a 1:1 partner can fetch it while you're quiet.
 """
-import os, sys, threading, logging
+import threading, logging
 from datetime import datetime, timezone, timedelta
 from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func, or_, and_, String, Integer, Boolean, JSON, BigInteger, ForeignKey, Text, UniqueConstraint
+from sqlalchemy import delete, select, func, or_, and_, tuple_, String, Integer, Boolean, JSON, BigInteger, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db, SessionLocal, Base
 from ..v2common import by_itself
@@ -106,7 +106,7 @@ def card_json(db: Session, c: EmergencyCard, me: M.User) -> dict:
 def card_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.hush.emergencyCard", "Emergency Card")
     c = db.get(EmergencyCard, u.id)
-    shared = db.scalars(select(EmergencyCard).where(EmergencyCard.user_id != u.id)).all()
+    shared = db.scalars(select(EmergencyCard).where(EmergencyCard.user_id != u.id, M.has_member(EmergencyCard.shared_with, u.id))).all()
     shared = [x for x in shared if u.id in (x.shared_with or []) and are_friends(db, u.id, x.user_id)]
     return {"card": card_json(db, c, u) if c else None, "sharedWithMe": [{"user": who(db, x.user_id), "updatedAt": x.updated_at} for x in shared]}
 
@@ -183,13 +183,23 @@ def rem_act(rid: str, b: RemAct, u: M.User = Depends(current_user), db: Session 
 
 @by_itself
 def deliver_due(db: Session) -> int:
-    rows = db.scalars(select(Reminder).where(Reminder.status == "pending", Reminder.due_at <= now_ms()).limit(500)).all()
+    """Asked for each receiver: while it's off for them it stays pending. What is more than a day late is listed without a push, so never more than a day of closed ones waits here."""
     from ..v2common import blocked_between
+    rows = []; opens: dict[str, bool] = {}; last = None; t = now_ms()
+    while len(rows) < 500:
+        q = select(Reminder).where(Reminder.status == "pending", Reminder.due_at <= t)
+        if last: q = q.where(tuple_(Reminder.due_at, Reminder.id) > last)
+        page = db.scalars(q.order_by(Reminder.due_at, Reminder.id).limit(500).with_for_update(skip_locked=True).execution_options(populate_existing=True)).all()      # two processes at once: each reminder goes out once
+        for r in page:
+            if r.to_id not in opens: opens[r.to_id] = bool(on(db, db.get(M.User, r.to_id), "addons.hush.remindThem"))
+            if opens[r.to_id] or r.due_at <= t - DAY: rows.append(r)
+        if len(page) < 500: break
+        last = (page[-1].due_at, page[-1].id)
     for r in rows:
         if blocked_between(db, r.from_id, r.to_id): r.status = "cancelled"; continue   # blocked since it was written
         f = db.get(M.User, r.from_id)
         r.status, r.sent_at = "sent", now_ms()
-        push(r.to_id, f"Reminder from {f.name if f else 'a friend'}" + (" (snoozed)" if r.snoozes else ""), r.note, "RemindThem", {"id": r.id})
+        if r.due_at > now_ms() - DAY: push(r.to_id, f"Reminder from {f.name if f else 'a friend'}" + (" (snoozed)" if r.snoozes else ""), r.note, "RemindThem", {"id": r.id})
     if rows: db.commit()
     return len(rows)
 
@@ -200,9 +210,7 @@ def b8_loop(stop: threading.Event, every_sec: int = 30):
         except Exception: log.exception("remind-them delivery failed"); db.rollback()
         finally: db.close()
 
-_STOP = threading.Event()
-if "pytest" not in sys.modules and not os.environ.get("VIBELOOP_NO_LOOPS"):
-    threading.Thread(target=b8_loop, args=(_STOP,), daemon=True, name="addons-b8").start()
+# started by main.start_loops, under the leader lock
 
 # =====================================================================
 # Meeting Notes
@@ -271,6 +279,9 @@ def jar_json(db: Session, j: JarItem, me: M.User) -> dict:
 @router.get("/addons/b8/convs/{cid}/jar")
 def jar_list(cid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.hush.memoryJar", "Memory Jar"); conv_of(db, cid, u)
+    from ..routes_chat import live_filter
+    # Unsent, removed or faded in the chat: out of the jar as well (its words are a copy).
+    if db.execute(delete(JarItem).where(JarItem.conv_id == cid, JarItem.msg_id.not_in(select(M.ChatMsg.id).where(M.ChatMsg.conv_id == cid, M.ChatMsg.deleted.is_(False), live_filter(now_ms()))))).rowcount: db.commit()
     rows = db.scalars(select(JarItem).where(JarItem.conv_id == cid).order_by(JarItem.at.desc()).offset(cursor).limit(30)).all()
     total = db.scalar(select(func.count()).select_from(JarItem).where(JarItem.conv_id == cid)) or 0
     return {"items": [jar_json(db, j, u) for j in rows], "total": total, "nextCursor": cursor + 30 if len(rows) == 30 else None}
@@ -310,7 +321,9 @@ def jar_remove(jid: str, u: M.User = Depends(current_user), db: Session = Depend
 # Kindness Streak
 # =====================================================================
 def pair_streak(db: Session, a: str, b: str) -> int:
-    days = set(db.scalars(select(KindNote.day).where(or_(and_(KindNote.from_id == a, KindNote.to_id == b), and_(KindNote.from_id == b, KindNote.to_id == a)))))
+    return streak_of(set(db.scalars(select(KindNote.day).where(or_(and_(KindNote.from_id == a, KindNote.to_id == b), and_(KindNote.from_id == b, KindNote.to_id == a))))))
+
+def streak_of(days: set) -> int:
     d = _today_date()
     if d.isoformat() not in days: d -= timedelta(days=1)  # streak still alive until today ends
     n = 0
@@ -335,12 +348,13 @@ def kind_send(b: KindIn, u: M.User = Depends(current_user), db: Session = Depend
 @router.get("/addons/b8/kindness")
 def kind_overview(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.hush.kindnessStreak", "Kindness Flame")
-    rows = db.execute(select(KindNote.from_id, KindNote.to_id).where(or_(KindNote.from_id == u.id, KindNote.to_id == u.id)).distinct()).all()
-    others = {b if a == u.id else a for a, b in rows}; d = today()
-    pairs = []
-    for o in others:
-        sent = db.scalar(select(KindNote.id).where(KindNote.from_id == u.id, KindNote.to_id == o, KindNote.day == d)) is not None
-        pairs.append({"user": who(db, o), "streak": pair_streak(db, u.id, o), "sentToday": sent})
+    days: dict = {}; sent = set(); d = today(); pairs = []
+    for a, b, day in db.execute(select(KindNote.from_id, KindNote.to_id, KindNote.day).where(or_(KindNote.from_id == u.id, KindNote.to_id == u.id))):
+        days.setdefault(b if a == u.id else a, set()).add(day)
+        if a == u.id and day == d: sent.add(b)
+    from ..v2common import people
+    _people = people(db, days)
+    for o in days: pairs.append({"user": who(db, o), "streak": streak_of(days[o]), "sentToday": o in sent})
     pairs.sort(key=lambda p: -p["streak"])
     return {"pairs": pairs, "today": d}
 
@@ -394,7 +408,7 @@ def away_for(uid: str, u: M.User = Depends(current_user), db: Session = Depends(
     """What the sender sees when messaging `uid` in a 1:1 — only people who share a 1:1 chat with them."""
     need(db, u, "addons.hush.quietReply", "Quiet Reply")
     if uid == u.id: raise HTTPException(400, "That's you")
-    one = [c for c in db.scalars(select(M.Conv).where(M.Conv.group == False)).all() if set(c.members or []) == {u.id, uid}]  # noqa: E712
+    one = [c for c in db.scalars(select(M.Conv).where(M.Conv.group == False, M.has_member(M.Conv.members, u.id), M.has_member(M.Conv.members, uid))).all() if set(c.members or []) == {u.id, uid}]  # noqa: E712
     if not one: raise HTTPException(404, "No 1:1 chat with this person")
     a = db.get(AwayNote, uid); target = db.get(M.User, uid)
     if not a or not on(db, target, "addons.hush.quietReply") or not is_quiet(a): return {"away": False, "text": None, "user": who(db, uid)}

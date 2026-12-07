@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Icon } from '../icons';
-import { featureKeys, featureOn, type RegRow } from '../switchState';
+import { featureKeys, featureOn, isGameSwitch, DEAD, DEAD_NOTE, type RegRow } from '../switchState';
+import { differing, matrix, scopes } from '../controlMatrix';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = any;
@@ -49,7 +50,7 @@ function SettingRow({ s, eff, draft, upd, disabled }: { s: Setting; eff: J; draf
   else if (s.type === 'enum') input = <select aria-label={s.label} disabled={disabled} value={String(v)} onChange={ev => put(typeof s.options![0] === 'number' ? Number(ev.target.value) : ev.target.value)}>{s.options!.map(o => <option key={o} value={String(o)}>{String(o)}</option>)}</select>;
   else if (s.type === 'multi') input = <div className="row" style={{ flexWrap: 'wrap', gap: 6, maxWidth: 520 }}>
     {s.options!.map(o => { const on = (v ?? []).includes(o); return <button key={o} type="button" disabled={disabled} className={'chip lchip' + (on ? ' on' : '')} style={{ opacity: on ? 1 : 0.45, paddingRight: 12 }}
-      aria-pressed={on} onClick={() => put(on ? (v as J[]).filter(x => x !== o) : [...(v ?? []), o])}>{String(o)}</button>; })}
+      aria-pressed={on} onClick={() => put([...((v ?? []) as J[]).filter(x => x !== o && s.options!.includes(x)), ...(on ? [] : [o])])}>{String(o)}</button>; })}
     <button type="button" className="linkbtn" disabled={disabled} onClick={() => put([...s.options!])}>all</button><button type="button" className="linkbtn" disabled={disabled} onClick={() => put([])}>none</button></div>;
   else input = <input aria-label={s.label} disabled={disabled} value={v ?? ''} maxLength={s.maxLen ?? 20} placeholder={s.type === 'version' ? '1.2.3' : ''} onChange={ev => put(ev.target.value)} />;
   return <div className="frow" data-setting={s.path}>
@@ -96,7 +97,7 @@ export function UserAppSettingsPage() {
         {!t && mod === 'global' && <DefaultLanguage />}
       </Card>
       {!t && related.length > 0 && <Card title={`Related ${MOD_LABEL[mod]} switches`} extra={<a href="#/switches" className="linkbtn">All switches →</a>}>
-        {related.map(k => { const on = eff.features?.[k] !== false; const set = e.draft.features && k in e.draft.features;
+        {related.map(k => { const on = eff.features?.[k] === true; const set = e.draft.features && k in e.draft.features;
           return <div key={k} className="frow" data-feature={k}><div className="grow"><b>{FEATURE_DESC[k] ?? k}</b> <code>features.{k}</code></div>
             {set ? <Pill tone="violet">this layer</Pill> : <Pill tone="gray">inherited</Pill>}
             <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), [k]: !on }; })} /></div>; })}
@@ -117,7 +118,7 @@ export function AllSwitchesPage() {
   const e = useLayerEditor();
   const reg = useApi<RegRow[]>('/admin/features/registry');      // the server's defaults and every key it knows (J3 F1/F2)
   const [q, setQ] = useState('');
-  const [mod, setMod] = useState<'all' | Mod>('all');
+  const [mod, setMod] = useState<'all' | 'games' | Mod>('all'); const [view, setView] = useState<'list' | 'matrix'>('list'); const [onlyDiff, setOnlyDiff] = useState(false);
   return <Gate rs={[...e.rs, reg]}>{() => {
     const t = q.trim().toLowerCase();
     type Row = { sec: 'features' | 'screens'; k: string; desc: string; mod: Mod };
@@ -125,15 +126,33 @@ export function AllSwitchesPage() {
       ...featureKeys(FEATURE_KEYS as readonly string[], reg.data).map(k => ({ sec: 'features' as const, k, desc: FEATURE_DESC[k] ?? '', mod: featMod(k, FEATURE_DESC[k]) })),
       ...(SCREEN_KEYS as readonly string[]).map(k => ({ sec: 'screens' as const, k, desc: SCREEN_DESC[k] ?? '', mod: (HUSH_SCREENS.has(k) ? 'hush' : 'glow') as Mod })),
     ];
-    const rows = all.filter(r => (mod === 'all' || r.mod === mod) && `${r.sec}.${r.k} ${r.desc} ${r.mod}`.toLowerCase().includes(t));
+    const rows = all.filter(r => (mod === 'all' || (mod === 'games' ? isGameSwitch(r.k) : r.mod === mod)) && `${r.sec}.${r.k} ${r.desc} ${r.mod}`.toLowerCase().includes(t));
     const isOn = (r: Row) => r.sec === 'features' ? featureOn(e.eff.features?.[r.k], r.k, reg.data) : e.eff[r.sec]?.[r.k] !== false;   // unset feature = registry default (OFF), never shown ON
     const bulk = (on: boolean) => e.upd(d => { for (const r of rows) d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: on }; });
     const clear = () => e.upd(d => { for (const r of rows) if (d[r.sec]) { delete d[r.sec][r.k]; if (!Object.keys(d[r.sec]).length) delete d[r.sec]; } });
     const off = rows.filter(r => !isOn(r)).length;
+    if (view === 'matrix') {   // R135 §10: every switch against every scope, read-only; edit in the list view with the layer picked
+      const layers = (e.lr.data?.layers ?? {}) as Record<string, Record<string, unknown>>; const cols = scopes(layers);
+      const fk = rows.filter(r => r.sec === 'features').map(r => r.k), sk = rows.filter(r => r.sec === 'screens').map(r => r.k);
+      const all2 = [...matrix(layers, 'features', fk, k => featureOn(undefined, k, reg.data)), ...matrix(layers, 'screens', sk, () => true)];
+      const shown = onlyDiff ? differing(all2) : all2;
+      return <Card title={`Control matrix · ${shown.length} switches × ${cols.length} scopes`} extra={<div className="row">
+        <div className="tabs"><button onClick={() => setView('list')}>List</button><button className="on">Matrix</button></div>
+        <label className="small"><input type="checkbox" checked={onlyDiff} onChange={ev => setOnlyDiff(ev.target.checked)} /> Only where a scope differs from base</label>
+        <Search v={q} set={setQ} ph="Search switches…" /></div>}>
+        <p className="small muted">What each scope itself sets: on, off, or blank (inherits). "Base" is everyone's default. Per-person choices live with each person and are not shown. To change a cell, open the list view with that layer picked.</p>
+        <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Switch</th><th>Everyone gets</th>{cols.map(c => <th key={c}><a href={`#/switches?layer=${encodeURIComponent(c)}`} onClick={() => setView('list')}>{c}</a></th>)}</tr></thead><tbody>
+          {shown.map(r => <tr key={r.sec + r.key}><td><code>{r.sec}.{r.key}</code></td><td>{r.effective ? 'on' : 'off'}</td>
+            {r.cells.map((c, i) => <td key={i} className={c === 'off' ? 'red' : ''}>{c}</td>)}</tr>)}
+        </tbody></table></div>
+        {!shown.length && <p className="empty">Nothing to show.</p>}
+      </Card>;
+    }
     return <>
+      <div className="tabs" style={{ marginBottom: 8 }}><button className="on">List</button><button onClick={() => setView('matrix')}>Matrix (every scope)</button></div>
       <LayerBar e={e} note="Every feature flag and screen switch in one list. Bulk actions apply to the rows currently shown and only change the draft — review, then Save. Each save is audited." />
       <Card title={`All switches · ${rows.length} shown`} extra={<div className="row"><Pill tone="red">{off} off</Pill>
-        <div className="tabs">{([['all', 'All'], ['glow', 'Glow'], ['hush', 'Hush'], ['platform', 'Platform']] as const).map(([k, l]) => <button key={k} className={mod === k ? 'on' : ''} onClick={() => setMod(k)}>{l}</button>)}</div>
+        <div className="tabs">{([['all', 'All'], ['glow', 'Glow'], ['hush', 'Hush'], ['platform', 'Platform'], ['games', 'Games']] as const).map(([k, l]) => <button key={k} className={mod === k ? 'on' : ''} onClick={() => setMod(k)}>{l}</button>)}</div>
         <Search v={q} set={setQ} ph="Search switches…" /></div>}>
         {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>Language layers can’t change switches. Pick base, a country, zone or slab.</span></div>}
         <div className="row" style={{ marginBottom: 10 }}>
@@ -145,7 +164,8 @@ export function AllSwitchesPage() {
             <div className="grow"><b>{r.desc || r.k}</b> <code>{r.sec}.{r.k}</code></div>
             <Pill tone={r.mod === 'hush' ? 'mint' : r.mod === 'glow' ? 'violet' : 'gray'}>{r.mod}</Pill>
             {set ? <Pill tone="violet">this layer</Pill> : <Pill tone="gray">inherited</Pill>}
-            <Toggle label={`${r.sec}.${r.k}`} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: !on }; })} /></div>; })}
+            {r.sec === 'features' && DEAD.has(r.k) ? <span title={DEAD_NOTE}><Pill tone="coral">not connected</Pill></span> : null}
+            <Toggle label={`${r.sec}.${r.k}`} on={on} disabled={e.isLang || (r.sec === 'features' && DEAD.has(r.k))} onClick={() => e.upd(d => { d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: !on }; })} /></div>; })}
         {!rows.length && <p className="empty">No switch matches “{q}”.</p>}
       </Card>
     </>;

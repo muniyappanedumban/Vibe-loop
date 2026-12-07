@@ -52,7 +52,7 @@ test('it fetches nothing itself; pages come from the feed, and only from its own
 });
 test('a paid placement keeps its label, and views are counted for what is on screen only', () => {
   assert.match(home, /\(p as any\)\.boosted \? \(p as any\)\.boostLabel \?\? '/); assert.match(view, /s\.who\.tag \? <Text style=\{x\.tag\}>\{s\.who\.tag\}/);
-  assert.match(feed, /viewStart\(id, 'feed'\); return \(\) => viewEnd\(id\)/); assert.match(home, /const openWatch = [^\n]*for \(const id of seen\.current\) viewEnd\(id\)/); assert.match(home, /const closeWatch = [^\n]*viewStart\(id, 'feed'\)/);
+  assert.match(feed, /viewStart\(id, 'feed', list\); return \(\) => viewEnd\(id\)/); assert.match(home, /const openWatch = [^\n]*for \(const id of seen\.current\) viewEnd\(id\)/); assert.match(home, /const closeWatch = [^\n]*viewStart\(id, 'feed'\)/);
 });
 test('it never stays above another screen', () => assert.match(home, /addListener\?\.\('blur', \(\) => setWatch\(null\)\)/));
 test('pulling down on the first one closes; its buttons say where the ends are', () => {

@@ -19,7 +19,7 @@ def test_creator_tools(client, riya, monkeypatch):
     from app.db import SessionLocal
     from app.routes_creator_tools import is_experimental
     db = SessionLocal(); assert is_experimental(db, a) is True; db.close()
-    assert client.get(f"/posts/{a}/creator-tags", headers=fan).json() == {"experimental": True, "realVoice": True}
+    assert client.get(f"/posts/{a}/creator-tags", headers=fan).json() == {"experimental": True, "realVoice": True, "series": None, "mine": False}
     assert a in client.get("/me/experimental", headers=riya).json()["items"]
     # settings
     assert client.put("/me/watermark", headers=riya, json={"corner": "xx"}).status_code == 400
@@ -27,6 +27,8 @@ def test_creator_tools(client, riya, monkeypatch):
     assert client.get("/me/watermark", headers=riya).json()["text"] == "@riya"
     assert client.put("/me/style-locks", headers=riya, json={"locks": {"Diwali": {"color": "red"}}}).status_code == 400
     assert client.put("/me/style-locks", headers=riya, json={"locks": {"Diwali": {"lens": "warm", "color": "#FF8800"}}}).json()["locks"]["Diwali"]["lens"] == "warm"
+    assert set(client.put("/me/style-locks", headers=riya, json={"locks": {"दिवाली": {"lens": "warm"}, "தீபாவளி": {}}}).json()["locks"]) == {"दिवाली", "தீபாவளி"}   # vowel signs are part of a name
+    assert client.put("/me/style-locks", headers=riya, json={"locks": {"<b>x": {}}}).status_code == 400
     assert client.put("/me/intro-outro", headers=riya, json={"intros": [{"title": "x", "mediaUrl": "https://evil.example/a.mp4"}]}).status_code == 400
     assert client.put("/me/prompt-templates", headers=riya, json={"items": [{"title": "Hook", "text": "Start with a question about {topic}"}]}).json()["items"][0]["title"] == "Hook"
     assert len(client.get("/creator/templates/education", headers=riya).json()["items"]) == 5
@@ -56,6 +58,8 @@ def test_creator_tools_batch2(client, riya, monkeypatch):
     b = client.post("/posts", headers=riya, json={"kind": "thought", "text": "Episode 2"}).json()["id"]
     s = client.post("/me/series", headers=riya, json={"title": "Chai chronicles", "plan": [{"title": "Pilot"}, {"title": "Two"}]}).json()
     assert client.put(f"/me/series/{s['id']}", headers=riya, json={"posts": [a, b]}).json()["posts"] == [a, b]
+    t = client.get(f"/posts/{a}/creator-tags", headers=fan).json(); assert t["series"] == {"id": s["id"], "title": "Chai chronicles"} and t["mine"] is False
+    assert client.get(f"/posts/{a}/creator-tags", headers=riya).json()["mine"] is True
     pub = client.get(f"/series/{s['id']}", headers=fan).json(); assert [e["id"] for e in pub["episodes"]] == [a, b] and pub["planned"] is None
     assert client.put(f"/posts/{b}/source", headers=riya, json={"fromPostId": a}).json() == {"fromPostId": a}
     assert client.put(f"/posts/{a}/source", headers=riya, json={"fromPostId": b}).status_code == 400          # no cycles
@@ -72,6 +76,7 @@ def test_creator_tools_batch2(client, riya, monkeypatch):
     assert a in [x["postId"] for x in client.get("/me/festival-memory", headers=riya).json()["festivals"]["diwali"]]
     client.post(f"/posts/{a}/comments", headers=fan, json={"text": "love it"})
     assert "items" in client.get("/me/top-fans", headers=riya).json()
+    assert all(f["id"] and f["handle"] for f in client.get("/me/top-fans", headers=riya).json()["items"])   # the Brain Map opens a fan and keeps a note by id
     assert "items" in client.get("/me/collab-memory", headers=riya).json()
     assert 1 <= len(client.get("/me/next-experiments", headers=riya).json()["items"]) <= 3
 
@@ -129,3 +134,26 @@ def test_soft_launch(client, riya, monkeypatch):
 def test_best_openings(client, riya, monkeypatch):
     monkeypatch.setitem(BASE["features"], "creatorTools", True)
     r = client.get("/me/best-openings", headers=riya).json(); assert "items" in r and r["method"]
+
+
+def test_own_things_can_be_taken_away_and_reviews_go_with_their_people(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "creatorTools", True)
+    from app.db import SessionLocal
+    from app import models as M
+    from app.erase_extra import has_part
+    fan = login(client, "fan7@demo.vibeloop.app"); me = client.get("/me", headers=fan).json()
+    s = client.post("/me/series", headers=riya, json={"title": "Short one"}).json()["id"]
+    r = client.post("/me/research", headers=riya, json={"claim": "Tea grows in hills", "sourceUrl": "https://example.org/t", "sourceDate": "2025-01-01"}).json()["id"]
+    client.put("/me/outlines/gone1", headers=riya, json={"title": "To delete", "sections": []}); client.put("/me/outlines/stays", headers=riya, json={"title": "To keep", "sections": []})
+    assert {"gone1", "stays"} <= {x["id"] for x in client.get("/me/outlines", headers=riya).json()["items"]}      # the second one was really saved
+    for path in (f"/me/series/{s}", f"/me/research/{r}", "/me/outlines/gone1"):
+        assert client.delete(path, headers=fan).status_code == 404 and client.delete(path, headers=riya).status_code == 200 and client.delete(path, headers=riya).status_code == 404, path
+    assert client.get(f"/series/{s}", headers=fan).status_code == 404
+    a = client.post("/posts", headers=riya, json={"kind": "thought", "text": "Look at this"}).json()["id"]; b = client.post("/posts", headers=riya, json={"kind": "thought", "text": "It came from that"}).json()["id"]
+    client.put(f"/posts/{b}/source", headers=riya, json={"fromPostId": a}); assert client.get(f"/posts/{a}/lineage", headers=riya).json()["reusedIn"] == [b]
+    q = client.post("/posts", headers=riya, json={"kind": "thought", "text": "Only for me", "audience": "quiet"}).json()["id"]
+    assert client.post(f"/posts/{q}/review-request", headers=riya, json={"reviewer": me["handle"]}).status_code == 409      # they couldn't open it
+    rid = client.post(f"/posts/{a}/review-request", headers=riya, json={"reviewer": me["handle"]}).json()["id"]
+    assert [x["with"] for x in client.get("/me/reviews", headers=fan).json()["toMe"] if x["id"] == rid]
+    with SessionLocal() as db: k = [x.key for x in db.query(M.KV).filter_by(ns="ctool") if x.key.startswith("rev:") and rid in str(x.value)]
+    assert len(k) == 1 and has_part(k[0], {"usr_riya"}) and has_part(k[0], {me["id"]})

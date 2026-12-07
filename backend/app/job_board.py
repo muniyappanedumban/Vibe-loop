@@ -33,7 +33,7 @@ def _gate(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 
 router = APIRouter(tags=["jobs"], dependencies=[Depends(_gate)])
-admin_router = APIRouter(tags=["jobs"])   # staff addresses: their own door (staff + two-factor) answers first, the jobs switch does not hide them
+staff = APIRouter(tags=["jobs-admin"])   # staff routes: perm() refuses non-staff (401/403) first; the OFF 404 is only for members (FULL r213)
 KINDS = ("full", "part", "gig", "intern")
 PAGE = 30
 BEFORE, AFTER = 15 * 60_000, 2 * 3_600_000
@@ -64,17 +64,28 @@ def _clean(*texts: str | None):
         if abuse({"text": t}).get("score", 0) >= 0.8: raise HTTPException(422, "Please rephrase: this text looks abusive.")
 
 
+FEE = _re.compile(r"(?i)\b(?:registration|processing|training|security|joining|application|interview|uniform|document(?:ation)?|placement|onboarding)\s+(?:fees?|charges?|deposits?)\b")
+NO_FEE = _re.compile(r"(?i)\b(?:no|without|zero|free of|(?:never|not|don't|do not|won't)(?:\s+(?:ask|charge|take|collect|pay|want|need)(?:\s+for)?)?)\s+(?:(?:an?|any|the)\s+)?(?:\w+\s+(?:fees?|charges?|deposits?)\s*(?:,|or|and|/)\s*)*$")
+
+
+def _no_fee(*texts: str | None):
+    """Who applies never pays (the owner's hiring rule; R114 port of routes_hiring): a job that asks for a fee or a deposit isn't posted. "No registration fee" may stand there."""
+    for t in texts:
+        for m in FEE.finditer(t or ""):
+            if not NO_FEE.search(t[:m.start()]): raise HTTPException(422, "People who apply must never pay. Please take out the fee or deposit.")
+
+
 def _adult_writer(u: M.User):
     """Posting and applying: adults only for now (child/adolescent labour limits; no teen-suitable flag yet), not while restricted."""
-    from .adult import is_minor
+    from .adult import need_adult
     from .routes_trust import assert_not_restricted
-    if is_minor(u): raise HTTPException(403, "Jobs are for adults (18+) for now")
+    need_adult(u, "Jobs are for adults (18+) for now")
     assert_not_restricted(u)
 
 
-def _away(db: Session, u: M.User) -> set[str]:
-    from .leaving import away_ids
-    return away_ids(db, u)
+def _away(db: Session, u: M.User):
+    from .leaving import Away
+    return Away(db, u.id)
 
 
 def _visible_owner(db: Session, u: M.User, owner_id: str) -> bool:
@@ -113,9 +124,12 @@ class JobPatch(BaseModel):
 
 @router.post("/jobs")
 def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); _adult_writer(u); _clean(b.title, b.body, b.place, b.pay)
-    if db.scalar(select(func.count()).select_from(M.JobPost).where(M.JobPost.owner_id == u.id, M.JobPost.status == "open")) >= 20:
-        raise HTTPException(429, "You can have 20 open jobs")
+    _on(db, u); _adult_writer(u); _clean(b.title, b.body, b.place, b.pay); _no_fee(b.title, b.body, b.pay)
+    from .trust import start_activity; start_activity(db, u, "job_poster")
+    from .user_app import limit
+    most = limit(db, "limits.jobsOpenPerPerson", 20, 1, 500)          # R96: admin key
+    if db.scalar(select(func.count()).select_from(M.JobPost).where(M.JobPost.owner_id == u.id, M.JobPost.status == "open")) >= most:
+        raise HTTPException(429, f"You can have {most} open jobs")
     j = M.JobPost(owner_id=u.id, title=" ".join(b.title.split()), body=b.body.strip(), place=b.place, district=b.district, pay_text=b.pay,
                   kind=b.kind, status="open" if b.open else "draft")
     db.add(j); db.flush(); audit(db, u.handle, "jobs.create", j.id); db.commit()
@@ -127,11 +141,11 @@ def browse(district: str | None = Query(None, max_length=90), kind: str | None =
            u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     q = select(M.JobPost).where(M.JobPost.status == "open")
-    if district: q = q.where(M.JobPost.district == district)
+    if district: q = q.where(func.lower(func.trim(M.JobPost.district)) == district.strip().lower())
     if kind: q = q.where(M.JobPost.kind == kind)
     if cursor: q = q.where(M.JobPost.created_at < cursor)
-    away = _away(db, u)
-    if away: q = q.where(M.JobPost.owner_id.not_in(away))
+    from .leaving import away_sql
+    q = q.where(away_sql(M.JobPost.owner_id, u.id))
     got = db.scalars(q.order_by(M.JobPost.created_at.desc()).limit(PAGE)).all()
     from .leaving import gone_for
     owners = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({j.owner_id for j in got} or {""})))}   # one query for the page
@@ -152,7 +166,11 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def applied(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     rows = db.scalars(select(M.JobApplication).where(M.JobApplication.applicant_id == u.id).order_by(M.JobApplication.at.desc()).limit(200)).all()
-    return {"items": [_app_json(a, contact=True) for a in rows]}
+    jobs = {j.id: j for j in db.scalars(select(M.JobPost).where(M.JobPost.id.in_({a.job_id for a in rows})))} if rows else {}
+    away = _away(db, u); away.load(j.owner_id for j in jobs.values())
+    def more(j):      # also after the post is closed: what one applied for, and whom to call (nobody who left or is blocked)
+        return {"jobTitle": j.title if j else None, "ownerId": j.owner_id if j and j.owner_id not in away else None}
+    return {"items": [{**_app_json(a, contact=True), **more(jobs.get(a.job_id))} for a in rows]}
 
 
 def _job(db: Session, u: M.User, jid: str, own: bool = False) -> M.JobPost:
@@ -171,7 +189,9 @@ def one(jid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
 
 @router.patch("/jobs/{jid}")
 def edit(jid: str, b: JobPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); _adult_writer(u); _clean(b.title, b.body, b.place, b.pay)   # every edit, so a restricted account can't reopen a post
+    _on(db, u)
+    if b.model_dump(exclude_none=True) != {"status": "closed"}: _adult_writer(u)      # taking one's own post down is always possible
+    _clean(b.title, b.body, b.place, b.pay); _no_fee(b.title, b.body, b.pay)   # every edit, so a restricted account can't reopen a post
     j = db.get(M.JobPost, jid, with_for_update=True)
     if not j or j.owner_id != u.id: raise HTTPException(404, "Job not found")
     if j.status == "held": raise HTTPException(409, "This job is on hold by moderators")
@@ -232,7 +252,13 @@ def applications(jid: str, u: M.User = Depends(current_user), db: Session = Depe
     if not j or j.owner_id != u.id: raise HTTPException(404, "Job not found")
     away = _away(db, u)
     rows = db.scalars(select(M.JobApplication).where(M.JobApplication.job_id == jid, M.JobApplication.status != "withdrawn").order_by(M.JobApplication.at.desc()).limit(500)).all()
-    return {"items": [_app_json(a, contact=True) for a in rows if a.applicant_id not in away]}
+    away.load(a.applicant_id for a in rows)
+    rows = [a for a in rows if a.applicant_id not in away]
+    who = {i: {"applicantName": n, "applicantHandle": h} for i, n, h in db.execute(select(M.User.id, M.User.name, M.User.handle).where(M.User.id.in_({a.applicant_id for a in rows})))} if rows else {}
+    from .assessments import shown_results
+    from .r78_rewards import on
+    tests = shown_results(db, *who) if on(db, u, "assessments") else {}
+    return {"items": [{**_app_json(a, contact=True), **who.get(a.applicant_id, {}), "tests": tests.get(a.applicant_id, [])[:10]} for a in rows]}
 
 
 class StatusIn(BaseModel): status: Literal["seen", "shortlisted", "rejected", "hired"]
@@ -267,7 +293,9 @@ def interview(aid: str, b: InterviewIn, u: M.User = Depends(current_user), db: S
     _on(db, u); a, j = _application(db, aid)
     if j.owner_id != u.id or a.status in ("withdrawn", "rejected"): raise HTTPException(404, "Application not found")
     now = M.now_ms()
-    if not now < b.at < now + 90 * 86_400_000: raise HTTPException(400, "Pick a time in the next 90 days")
+    from .user_app import limit
+    days = limit(db, "limits.jobsInterviewDaysAhead", 90, 1, 365)
+    if not now < b.at < now + days * 86_400_000: raise HTTPException(400, f"Pick a time in the next {days} days")
     from .v2common import blocked_between
     if blocked_between(db, u.id, a.applicant_id): raise HTTPException(404, "Application not found")
     key = _grant_key(j, a)
@@ -276,22 +304,29 @@ def interview(aid: str, b: InterviewIn, u: M.User = Depends(current_user), db: S
     if other and other != a.id and (r.value or {}).get("until", 0) > now:
         raise HTTPException(409, "There's already an interview with this person; finish or cancel that one first")
     _end_interview(db, a, j)
-    r = db.get(M.KV, ("calllink", key)); v = {"until": b.at + AFTER, "from": b.at - BEFORE, "job": a.id}
+    r = db.get(M.KV, ("calllink", key)); v = {"until": b.at + limit(db, "limits.jobsInterviewCallAfterMin", 120, 15, 1440) * 60_000, "from": b.at - limit(db, "limits.jobsInterviewCallBeforeMin", 15, 0, 240) * 60_000, "job": a.id}
     if r: r.value = v
     else: db.add(M.KV(ns="calllink", key=key, value=v))
     a.interview_at, a.call_link_id, a.status = b.at, key, "interview"
+    text = f"{j.title[:80]} · {_ist(b.at)}"
+    db.add(M.Notice(user_id=a.applicant_id, kind="jobs", title="Interview scheduled", body=text))      # stays in the list when the push is gone; "jobs" sends no push by itself
     audit(db, u.handle, "jobs.interview", f"{aid} {b.at}"); db.commit()
     try:
         from .push import queue
-        queue(a.applicant_id, "jobs", "Interview scheduled", j.title[:80], {"route": "JobApplication", "params": {"id": a.id}})
+        queue(a.applicant_id, "jobs", "Interview scheduled", text, {"route": "Notifications"})      # the app has no screen for these applications (MyApplications lists /hiring ones)
     except Exception: pass
     return _app_json(a, contact=True)
+
+
+def _ist(ms: int) -> str:
+    import datetime as dt
+    return dt.datetime.fromtimestamp(ms / 1000, dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%d %b, %I:%M %p IST")
 
 
 class HoldIn(BaseModel): hold: bool; reason: str = Field(min_length=3, max_length=200)
 
 
-@admin_router.post("/admin/jobs/{jid}/hold")
+@staff.post("/admin/jobs/{jid}/hold")
 def hold(jid: str, b: HoldIn, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
     """Moderators hold a job (reports name it "job:<id>"): hidden from everyone but its owner, who can't reopen it; released back to closed."""
     j = db.get(M.JobPost, jid, with_for_update=True)

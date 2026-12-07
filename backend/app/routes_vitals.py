@@ -82,8 +82,12 @@ def _disk() -> dict:
     return out
 
 
-def _backups() -> dict:
-    if not os.path.isdir(BACKUP_DIR): return {"ok": None, "status": "backup volume not mounted on this API"}
+def _backups(db: Session | None = None) -> dict:
+    if not os.path.isdir(BACKUP_DIR):      # production: the backup container writes to S3 and then notes it in kv ops/backup (deploy/production/backup-s3.sh)
+        from .config import ENV
+        row = db.get(M.KV, ("ops", "backup")) if db else None; v = (row.value if row else None) or {}
+        if not v.get("at"): return {"ok": False if db and ENV == "prod" else None, "status": "no backup has reported yet"}
+        age = round((time.time() - v["at"]) / 3600, 1); return {"ok": age < 26, "newest": v.get("name"), "ageHours": age, "sizeBytes": v.get("bytes")}
     try:
         files = sorted((f for f in os.scandir(BACKUP_DIR) if f.name.endswith(".dump") and f.is_file()), key=lambda f: f.stat().st_mtime)
         if not files: return {"ok": False, "status": "no backups yet", "count": 0}
@@ -111,6 +115,7 @@ def _push(db: Session) -> dict:
     except Exception:
         db.rollback(); return {"ok": None}
     total = sum(rows.values()); failed = int(rows.get("failed", 0))
+    rows["sent"] = rows.get("sent", 0) + rows.get("delivered", 0)      # after the total: each push counts once there (push.WENT_OUT)
     return {"ok": True, "last24h": {k: int(v) for k, v in rows.items()}, "total": total, "failureRate": round(failed / total, 4) if total else 0.0}
 
 
@@ -125,10 +130,11 @@ def _rtc(db: Session) -> dict:
 @router.get("/admin/vitals")
 def vitals(staff: M.User = Depends(perm("ops.read")), db: Session = Depends(get_db)):
     from .config import ENV
+    from . import watch as _w
     t0 = time.perf_counter()
     out = {"at": M.now_ms(), "env": ENV, "api": {"ok": True, "version": os.environ.get("APP_VERSION", "1.0.0"), "uptimeSec": int(time.time() - STARTED),
                                                     "pid": os.getpid()},
-           "db": _db(db), "redis": _redis(), "realtime": _realtime(), "media": _disk(), "backups": _backups(),
-           "work": _backlogs(db), "push": _push(db), "rtc": _rtc(db)}
+           "db": _db(db), "redis": _redis(), "realtime": _realtime(), "media": _disk(), "backups": _backups(db),
+           "work": _backlogs(db), "push": _push(db), "rtc": _rtc(db), **_w.senders(db), "certs": _w.certs(db)}
     out["probeMs"] = _ms(t0)
     return out

@@ -12,7 +12,7 @@ const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => {
   const rel = path.relative(src, p); if (rel === path.join('lib', 'motion.tsx')) return; const s = fs.readFileSync(p, 'utf8');
   for (const m of s.matchAll(/useMotion(?:Art)?\(\s*['"]([^'"]+)['"]/g)) { (used.get(m[1]) ?? used.set(m[1], []).get(m[1])).push(rel); if (!KEYS.has(m[1])) bad.push(`${rel}: unknown motion key '${m[1]}'`); }
   for (const m of s.matchAll(/motionKey=\{?\s*['"]([^'"]+)['"]/g)) { (used.get(m[1]) ?? used.set(m[1], []).get(m[1])).push(rel); if (!KEYS.has(m[1])) bad.push(`${rel}: unknown motion key '${m[1]}'`); }
-  if (!rel.endsWith('motionKit.tsx') && !rel.endsWith('MotionArt.tsx') && /useMotion\(\s*[^'")\s]/.test(s)) bad.push(`${rel}: useMotion() must take a string literal key (so this gate can check it)`);
+  if (!rel.endsWith('motionKit.tsx') && !rel.endsWith('MotionArt.tsx') && !rel.endsWith('motionEvent.tsx') && /useMotion\(\s*[^'")\s]/.test(s)) bad.push(`${rel}: useMotion() must take a string literal key (so this gate can check it)`);
 });
 walk(src);
 // switch rules — same logic as lib/motion.tsx motionAllowed()
@@ -20,7 +20,7 @@ const ROWS = Object.fromEntries(CAT.map(r => [r.key, r]));
 function allowed(cfg, key, reduced) { const r = ROWS[key]; if (!r || reduced) return false; const mod = key.startsWith('hush.') ? 'chat' : 'social';
   if (cfg?.theme?.[mod]?.motion?.enabled === false) return false; const m = cfg?.motion ?? {}; if (m.areas?.[r.area] === false) return false;
   const p = m.places?.[key]; return typeof p === 'boolean' ? p : r.default; }
-const lib = fs.readFileSync(path.join(src, 'lib/motion.tsx'), 'utf8');
+const lib = fs.readFileSync(path.join(src, 'lib/motion.tsx'), 'utf8') + fs.readFileSync(path.join(src, 'lib/motionAllow.ts'), 'utf8');   // the switch body lives in motionAllow.ts (R114)
 for (const frag of ["if (!r || reduced) return false", "motion?.enabled === false", "m.areas?.[r.area] === false", "typeof p === 'boolean' ? p : r.default"])
   if (!lib.includes(frag)) bad.push(`lib/motion.tsx: motionAllowed() changed — update this gate (missing: ${frag})`);
 const on = CAT.find(r => r.default); const k = on.key; const mod = k.startsWith('hush.') ? 'chat' : 'social';

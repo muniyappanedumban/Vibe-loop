@@ -36,6 +36,15 @@ def test_finance_overview_numbers(client, admin):
     assert riya["earned"] == 32200 and riya["paidOut"] == base["paid"] + 10000 and riya["pendingPayout"] == base["pending"] + 5000   # seed payouts are pre-existing
     assert riya["owed"] == 32200 - riya["paidOut"] - riya["pendingPayout"]
 
+def test_started_payments_and_gst_are_shown_apart(client, admin):
+    from app import journal as J
+    see = lambda: client.get("/admin/finance/overview", headers=admin).json()["revenue"]  # noqa: E731
+    was = see()
+    with SessionLocal() as db:
+        db.add(M.Order(user_id="u1", kind="tip", ref_id="usr_riya", creator_id="usr_riya", amount=700, provider="razorpay", status="created", test_mode=False))
+        J.post(db, "platform_sale", [("gateway_clearing", None, 18), ("tax_payable", None, -18)], idem="fc:gst"); db.commit()
+    now = see(); assert now["pending"]["amount"] - was["pending"]["amount"] == 700 and now["tax"] - was["tax"] == 18 and now["gross"] == was["gross"] and now["platform"] == was["platform"]
+
 def test_finance_overview_needs_finance(client):
     assert client.get("/admin/finance/overview", headers=as_role(client, "moderator")).status_code == 403
     assert client.get("/admin/finance/overview", headers=as_role(client, "finance_admin")).status_code == 200

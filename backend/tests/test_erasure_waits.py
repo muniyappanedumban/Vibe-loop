@@ -148,7 +148,7 @@ def no_word_of_theirs_under_posts(S):
     with S() as db:
         for x in (U, ME): db.add(M.Comment(post_id="p_" + OK, by=x, text="by " + x))
         db.commit(); me, u, p = get(db, ME), get(db, U), db.get(M.Post, "p_" + OK)
-        L = lambda who: {c["text"] for c in F.list_comments(p.id, 0, "old", who, db)["items"]}; J = lambda who: {c["text"] for c in posts_json(db, [p], who)[0]["comments"]}
+        L = lambda who: {c["text"] for c in F.list_comments(p.id, 0, "old", first=None, u=who, db=db)["items"]}; J = lambda who: {c["text"] for c in posts_json(db, [p], who)[0]["comments"]}
         assert L(me) == J(me) == {"by " + ME} and L(u) == J(u) == {"by " + ME, "by " + U}
         for c in db.scalars(select(M.Comment).where(M.Comment.post_id == p.id)): db.delete(c)
         db.commit()
@@ -309,7 +309,7 @@ def after_a_real_erasure(S):
 from tests.leaving_doors import IN_ADDONS, KEPT as KEPT_ROUTES, RULES, red_routes
 CHATS = ("addons/routes_addons_b6.py", "addons/routes_addons_b7.py", "addons/routes_addons_b8.py", "addons/routes_addons_b9.py", "addons/routes_addons_b14.py", "addons/routes_addons_b15.py", "addons/routes_addons_b16.py", "addons/routes_addons_b17.py",
          "calls.py", "group_calls.py", "group_call_rooms.py", "routes_chat.py", "routes_groups.py", "routes_hush_settings.py", "routes_orbit.py")      # Hush: among people who are in a chat or friends, the name stays
-OWN = {"auth_otp.py:register_verify", "routes_identity.py:otp_verify", "routes_identity.py:accounts_for_email", "routes_security.py:mfa_verify"}      # the person themselves
+OWN = {"auth_otp.py:register_verify", "phone_accounts.py:_enter", "routes_identity.py:otp_verify", "routes_identity.py:accounts_for_email", "routes_security.py:mfa_verify"}      # the person themselves
 KEPT = {"routes_identity.py:patch_friend": "one's own friend", "routes_social2.py:status_viewers": "Hush Moods, friends", "routes_social2.py:list_bans": "moderators", "routes_social2.py:mood_mutes": "one's own list",
         "routes_social2.py:hood_requests": "moderators", "addons/routes_addons_b11.py:bucket_mine": "oneself", "addons/routes_addons_b10.py:board": "behind profile_owner", "addons/routes_addons_b4.py:mentor_notes": "the pair of a mentorship",
         "addons/routes_addons_b4.py:mentor_note_add": "the pair of a mentorship", "addons/routes_addons_b3.py:wish_mine": "oneself", "routes_addons.py:tab_list": "a split among friends"}
@@ -329,8 +329,14 @@ def every_door_asks(S):
     assert set(bad) == OWN | set(KEPT), (set(bad) ^ (OWN | set(KEPT)))
 def every_route_is_on_a_list(S):
     """From the app itself, all routes: whoever names somebody unasked stands in leaving_doors with a reason; nothing stands there that isn't so (any more)."""
-    red, kept = set(red_routes()), [k for ks in KEPT_ROUTES.values() for k in ks]
-    assert len(kept) == len(set(kept)) and not red - set(kept) and not set(kept) - red, (sorted(red - set(kept)), sorted(set(kept) - red))
+    found = red_routes(); red, kept = set(found), [k for ks in KEPT_ROUTES.values() for k in ks]
+    twice = sorted({k for k in kept if kept.count(k) > 1})
+    missing = [f"{r}  <- {', '.join(map(str, found[r]))}" for r in sorted(red - set(kept))]
+    stale = sorted(set(kept) - red)
+    assert not twice and not missing and not stale, "\n".join(      # each owner adds their own line in tests/leaving_doors.py (KEPT: a reason, then the routes)
+        (["names somebody unasked, not in tests/leaving_doors.py KEPT (route  <- where):"] + ["  " + m for m in missing] if missing else [])
+        + (["in tests/leaving_doors.py KEPT but no longer names anybody (remove it):"] + ["  " + x for x in stale] if stale else [])
+        + (["in tests/leaving_doors.py KEPT twice (keep one):"] + ["  " + x for x in twice] if twice else []))
 def doors_that_build_the_name_themselves(S):
     from app import call_links as CL, routes_loop_extras as LX, routes_micro as MI, routes_soc_originals as SO, routes_sounds as SND
     setup(S, at=None)
@@ -407,6 +413,7 @@ def the_live_position_ends(S):
                 db.add(OrbitShare(id="os_" + o, owner_id=o, viewer_id=ME, precision="approx", started_at=1, expires_at=2**45)); db.add(OrbitPosition(owner_id=o, lat=1.0, lng=2.0))
                 for a, b in ((o, ME), (ME, o)):
                     if not db.get(M.Friend, (a, b)): db.add(M.Friend(user_id=a, friend_id=b))
+            for x in (U, OK, ME): get(db, x).profile = {"birthDate": "1990-01-01"}      # live positions are for known adults
             db.commit()
     state = lambda o: q(S, lambda db: (db.get(OrbitShare, "os_" + o).ended_at is not None, db.get(OrbitPosition, o) is None))
     with_me = lambda: q(S, lambda db: {x["owner"]["id"] for x in RO.status(get(db, ME), db)["withMe"]})
@@ -414,7 +421,7 @@ def the_live_position_ends(S):
     try:
         shares(); assert with_me() == {U, OK}
         with S() as db: get(db, U).settings = {"deleteAt": 2**45, "deleteRequestedAt": 1}; db.commit()
-        assert with_me() == {OK} and state(U) == (False, False)      # the reader asks, the hook holds no share row
+        assert with_me() == {OK} and state(U) == (True, True)      # ended at the next read already (939ff7204), not only at the hourly run
         with S() as db: assert refused(lambda: RO.update_location(RO.LocIn(lat=1, lng=1), get(db, U), db)) == 403
         with S() as db: LV.repair(db)
         assert state(U) == (True, True) and state(OK) == (False, False)      # hourly: for good

@@ -96,11 +96,8 @@ def _next_open(h: dict, slot: dict, now: dt.datetime) -> str | None:
     return None
 
 def _maintenance(db: Session) -> bool:
-    try:
-        from .routes_config import public_config  # optional: app-config maintenance flag when present
-        return bool((public_config(db) or {}).get("maintenance"))
-    except Exception:
-        return False
+    from .config_resolver import resolve
+    return bool((resolve(db, None).get("access") or {}).get("maintenance"))      # the switch the access gate and the status page use
 
 @router.get("/support/availability")
 def get_availability(department: str | None = Query(None, max_length=30), lang: str | None = Query(None, max_length=5),

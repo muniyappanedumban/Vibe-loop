@@ -11,6 +11,7 @@ def as_role(client, role):
     u = db.get(M.User, "u5"); u.role = role; db.commit(); email = u.email; db.close()
     return login(client, email)
 
+from app.staff_security import PEOPLES_MONEY
 # endpoint, method, permission it needs
 CHECKS = [("/admin/users", "get", "users.read"), ("/admin/reports", "get", "moderation.read"), ("/admin/payouts", "get", "payouts.read"),
           ("/admin/audit", "get", "audit.read"), ("/admin/privacy", "get", "privacy.read"), ("/admin/announcements", "get", "content.read"),
@@ -24,7 +25,8 @@ def test_role_matrix_enforced(client, role):
     assert mine["role"] == role and set(mine["perms"]) == expand_actions(set(DEFAULT_MATRIX[role]))
     for path, _, need in CHECKS:
         r = client.get(path, headers=h)
-        assert (r.status_code == 200) == (need in expand_actions(set(DEFAULT_MATRIX[role]))), (role, path, r.status_code, r.text)
+        own = role == "analyst" and PEOPLES_MONEY.fullmatch(path)      # analysts see totals, not one person's money, whatever the matrix says
+        assert (r.status_code == 200) == (need in expand_actions(set(DEFAULT_MATRIX[role])) and not own), (role, path, r.status_code, r.text)
     # nobody but the owner edits the matrix
     assert client.put("/admin/roles/support", headers=h, json={"perms": []}).status_code == 403
 

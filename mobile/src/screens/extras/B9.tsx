@@ -1,13 +1,16 @@
+import { SessionsLink } from '../LoopSessions';
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 9 (Hush · chat tools): Confession Box, Time Zone Board, Read-Later Shelf, Study Sprint, Shared Budget, Vote to Pin.
 // Every screen needs route.params.convId and talks to /addons/b9/*; the server enforces the addons.hush.* switches.
 import React, { useCallback, useEffect, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag, Bar } from '../../components/UI';
-import { call } from '../../lib/api';
+import { call, useSession } from '../../lib/api';
 import { ago } from '../../lib/util';
 import { useConfig } from '../../lib/config';
 
@@ -17,6 +20,7 @@ type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null): [X | null, string | null, () => void, (x: X) => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) { setErr('Open this from a chat'); return; } setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load, setD];
 }
@@ -40,7 +44,7 @@ function useAct(show: (m: string, k?: 'ok' | 'err') => void) {
 type Note = { id: string; text: string; at: number; mine: boolean; reactions: Record<string, number>; myReactions: string[] };
 type Box = { id: string; title: string; open: boolean; count: number; at: number; canClose: boolean; createdBy: U; notes?: Note[] };
 const REACTS: [string, string][] = [['hug', 'Hug'], ['same', 'Same'], ['wow', 'Wow'], ['laugh', 'Ha']];
-export function ConfessionBox({ route }: any) {
+function ConfessionBoxScreen({ route, navigation }: any) {
   const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
   const [boxes, err, reload] = useLoad<Box[]>(c ? `/addons/b9/convs/${c}/confession-boxes` : null);
   const [openId, setOpenId] = useState<string | null>(null); const [box, setBox] = useState<Box | null>(null);
@@ -49,22 +53,22 @@ export function ConfessionBox({ route }: any) {
   useEffect(() => { if (openId) loadBox(openId); else setBox(null); }, [openId, loadBox]);
   if (!isOn('confessionBox')) return <Off name="Confession Box" />;
   const create = () => run(() => call('POST', `/addons/b9/convs/${c}/confession-boxes`, { title: title.trim() }), 'Box opened').then(r => { if (r) { setTitle(''); reload(); } });
-  const drop = () => run(() => call('POST', `/addons/b9/confession-boxes/${openId}/notes`, { text: txt.trim() }), 'Dropped anonymously').then(r => { if (r) { setTxt(''); loadBox(openId!); } });
+  const drop = () => run(() => call('POST', `/addons/b9/confession-boxes/${openId}/notes`, { text: txt.trim() }), 'Dropped').then(r => { if (r) { setTxt(''); loadBox(openId!); } });
   const react = (n: Note, k: string) => run(() => call('POST', `/addons/b9/confessions/${n.id}/react`, { kind: k })).then(r => r && loadBox(openId!));
   const close = () => run(() => call<Box>('POST', `/addons/b9/confession-boxes/${openId}/close`), 'Box closed').then(r => { if (r) { setBox(r); reload(); } });
   const del = (n: Note) => run(() => call('DELETE', `/addons/b9/confessions/${n.id}`), 'Removed').then(r => r && loadBox(openId!));
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B9.confession_box", "Confession Box")} sub={$t("app.screens.extras.B9.members_never_see_who_wrote_a_note", "Members never see who wrote a note")} />
+    <Header title={$t("app.screens.extras.B9.confession_box", "Confession Box")} sub={$t("app.screens.extras.B9.members_don_t_see_staff_can", "Members don’t see who wrote a note. VibeLoop can, if it is reported.")} />
     {box ? <>
       <Card><Text style={T.h2}>{box.title}</Text><View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}><Tag label={box.open ? 'OPEN' : 'CLOSED'} /><Tag label={`${box.count} notes`} /></View>
         <Btn small kind="ghost" title={$t("app.screens.extras.B9.back_to_boxes", "Back to boxes")} onPress={() => setOpenId(null)} style={{ marginTop: 10 }} /></Card>
-      {box.open ? <Card style={{ marginTop: S.md }}><Field label={$t("app.screens.extras.B9.your_anonymous_note", "Your anonymous note")} value={txt} onChangeText={setTxt} multiline maxLength={500} placeholder={$t("app.screens.extras.B9.say_what_you_couldn_t", "Say what you couldn't…")} />
+      {box.open ? <Card style={{ marginTop: S.md }}><Field label={$t("app.screens.extras.B9.your_note_without_name", "Your note, without your name")} value={txt} onChangeText={setTxt} multiline maxLength={500} placeholder={$t("app.screens.extras.B9.say_what_you_couldn_t", "Say what you couldn't…")} />
         <Btn title={busy ? 'Dropping…' : 'Drop note'} disabled={busy || !txt.trim()} onPress={drop} /></Card> : null}
       <CollapsibleSection screen="ConfessionBox" id="notes" index={0} title={$t("app.screens.extras.B9.notes", "Notes")}>{!box.notes?.length ? <Empty text="No notes yet." /> : box.notes.map(n => <Card key={n.id} style={{ marginBottom: S.sm }}>
         <Text style={T.body}>{n.text}</Text><Text style={[T.tiny, { marginTop: 4 }]}>{ago(n.at)}{n.mine ? ' · yours' : ''}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
           {REACTS.map(([k, l]) => <Chip key={k} label={`${l} ${n.reactions[k] || ''}`} active={n.myReactions.includes(k)} onPress={() => react(n, k)} />)}
-          {n.mine ? <Chip label={$t("app.screens.extras.B9.remove", "Remove")} icon="trash" onPress={() => del(n)} /> : null}</View></Card>)}</CollapsibleSection>
+          {n.mine ? <Chip label={$t("app.screens.extras.B9.remove", "Remove")} icon="trash" onPress={() => del(n)} /> : <Chip label={$t("app.screens.extras.B9.report", "Report")} icon="flag" onPress={() => navigation.navigate('SpeakUp', { target: { type: 'confession', id: n.id } })} />}</View></Card>)}</CollapsibleSection>
       {box.canClose && box.open ? <Btn kind="danger" title={$t("app.screens.extras.B9.close_this_box", "Close this box")} onPress={close} disabled={busy} /> : null}
     </> : !boxes ? <Wait err={err} retry={reload} /> : <>
       <Card><Field label={$t("app.screens.extras.B9.open_a_new_box_group_chats", "Open a new box (group chats)")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B9.e_g_things_we_never_said", "e.g. Things we never said")} />
@@ -74,13 +78,14 @@ export function ConfessionBox({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const ConfessionBox = withVault('ConfessionBox', ConfessionBoxScreen);
 
 // ---------------- Time Zone Board ----------------
 type TzP = { user: U; city: string; offsetMin: number; wake: number; sleep: number; localMinute: number };
 type Tz = { people: TzP[]; overlapUtcHours: number[]; missing: number };
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const fmtOff = (m: number) => `UTC${m < 0 ? '−' : '+'}${hhmm(Math.abs(m))}`;
-export function TimeZoneBoard({ route }: any) {
+function TimeZoneBoardScreen({ route }: any) {
   const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
   const [d, err, reload, setD] = useLoad<Tz>(c ? `/addons/b9/convs/${c}/timezones` : null);
   const [city, setCity] = useState(''); const [off, setOff] = useState(String(-new Date().getTimezoneOffset()));
@@ -109,10 +114,11 @@ export function TimeZoneBoard({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const TimeZoneBoard = withVault('TimeZoneBoard', TimeZoneBoardScreen);
 
 // ---------------- Read-Later Shelf ----------------
 type Item = { id: string; url: string; title: string; note: string; at: number; by: U; mine: boolean; read: boolean; readCount: number };
-export function ReadLaterShelf({ route }: any) {
+function ReadLaterShelfScreen({ route }: any) {
   const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
   const [d, err, reload] = useLoad<{ items: Item[]; unread: number; members: number }>(c ? `/addons/b9/convs/${c}/shelf` : null);
   const [url, setUrl] = useState(''); const [title, setTitle] = useState(''); const [note, setNote] = useState(''); const [only, setOnly] = useState(false);
@@ -136,10 +142,11 @@ export function ReadLaterShelf({ route }: any) {
           {i.mine ? <Chip label={$t("app.screens.extras.B9.remove", "Remove")} icon="trash" onPress={() => del(i)} /> : null}</View></Card>)}</CollapsibleSection>}
   </Screen>{toast}</View>;
 }
+export const ReadLaterShelf = withVault('ReadLaterShelf', ReadLaterShelfScreen);
 
 // ---------------- Study Sprint ----------------
 type Sp = { id: string; goal: string; minutes: number; endsAt: number; status: string; at: number; startedBy: U; members: U[]; quit: U[]; completed: U[]; joined: boolean };
-export function StudySprint({ route }: any) {
+function StudySprintScreen({ route, navigation }: any) {
   const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
   const [d, err, reload] = useLoad<{ current: Sp | null; past: Sp[]; board: { user: U; minutes: number }[] }>(c ? `/addons/b9/convs/${c}/sprints` : null);
   const [mins, setMins] = useState(25); const [goal, setGoal] = useState(''); const [now, setNow] = useState(Date.now());
@@ -151,6 +158,7 @@ export function StudySprint({ route }: any) {
   const act = (action: 'join' | 'leave') => run(() => call('POST', `/addons/b9/sprints/${cur!.id}`, { action }), action === 'join' ? 'Joined — focus!' : 'You left this sprint').then(r => r && reload());
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B9.study_sprint", "Study Sprint")} sub={$t("app.screens.extras.B9.focus_together_finish_to_earn_minutes", "Focus together; finish to earn minutes")} />
+    <SessionsLink module="focusRooms" navigation={navigation} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       {cur ? <Card style={{ backgroundColor: C.violetSoft }}>
         <Text style={T.tiny}>{cur.minutes}-MIN SPRINT · {cur.startedBy?.name}</Text>{cur.goal ? <Text style={[T.h2, { marginTop: 4 }]}>{cur.goal}</Text> : null}
@@ -159,7 +167,7 @@ export function StudySprint({ route }: any) {
         <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.extras.B9.in", "In:")} {cur.members.filter(m => !cur.quit.some(q => q?.id === m?.id)).map(m => m?.name).join(', ')}</Text>
         <Btn title={cur.joined ? 'Leave sprint' : 'Join sprint'} kind={cur.joined ? 'ghost' : 'prism'} disabled={busy} onPress={() => act(cur.joined ? 'leave' : 'join')} style={{ marginTop: 10 }} />
       </Card> : <Card>
-        <Text style={T.small}>{$t("app.screens.extras.B9.length", "Length")}</Text><View style={{ flexDirection: 'row', gap: 6, marginVertical: 8 }}>{[25, 50].map(m => <Chip key={m} label={`${m} min`} active={mins === m} onPress={() => setMins(m)} />)}</View>
+        <Text style={T.small}>{$t("app.screens.extras.B9.length", "Length")}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{[25, 50].map(m => <Chip key={m} label={`${m} min`} active={mins === m} onPress={() => setMins(m)} />)}</View>
         <Field label={$t("app.screens.extras.B9.goal_optional", "Goal (optional)")} value={goal} onChangeText={setGoal} maxLength={120} placeholder={$t("app.screens.extras.B9.e_g_finish_chapter_4", "e.g. Finish chapter 4")} />
         <Btn title={$t("app.screens.extras.B9.start_sprint", "Start sprint")} icon="clock" disabled={busy} onPress={start} /></Card>}
       <CollapsibleSection screen="StudySprint" id="this-week-s-minutes" index={0} title={$t("app.screens.extras.B9.this_week_s_minutes", "This week's minutes")}>{!d.board.length ? <Empty text="Complete a sprint to get on the board." /> : <Card>{d.board.map((b, i) =>
@@ -169,12 +177,13 @@ export function StudySprint({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const StudySprint = withVault('StudySprint', StudySprintScreen);
 
 // ---------------- Shared Budget ----------------
 type Cat = { id: string; name: string; limit: number; spent: number; remaining: number };
 type Bud = { id: string; title: string; currency: string; at: number; createdBy: U; categories: Cat[]; totalLimit: number; totalSpent: number; spends: { id: string; category: string; amount: number; note: string; at: number; by: U }[] };
-export function SharedBudget({ route }: any) {
-  const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
+function SharedBudgetScreen({ route, navigation }: any) {
+  const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show); const me = useSession(s => s.activeId);
   const [list, err, reload] = useLoad<Bud[]>(c ? `/addons/b9/convs/${c}/budgets` : null);
   const [title, setTitle] = useState(''); const [cats, setCats] = useState('Food:5000, Travel:3000');
   const [sel, setSel] = useState<Record<string, string>>({}); const [amt, setAmt] = useState<Record<string, string>>({}); const [note, setNote] = useState<Record<string, string>>({});
@@ -191,7 +200,7 @@ export function SharedBudget({ route }: any) {
       {!list.length ? <Empty text="No budgets in this chat yet." /> : list.map(b => <Card key={b.id} style={{ marginBottom: S.md }}>
         <Text style={T.h2}>{b.title}</Text><Text style={T.tiny}>{money(b.totalSpent, b.currency)} {$t("app.screens.extras.B9.of", "of")} {money(b.totalLimit, b.currency)} · by {b.createdBy?.name}</Text>
         {b.categories.map(k => <View key={k.id} style={{ marginTop: 10 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={T.body}>{k.name}</Text>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={[T.body, { flexShrink: 1 }]}>{k.name}</Text>
             <Text style={[T.small, k.remaining < 0 ? { color: C.pink } : null]}>{k.remaining < 0 ? 'over by ' + money(-k.remaining, b.currency) : money(k.remaining, b.currency) + ' left'}</Text></View>
           <Bar pct={Math.min(100, (k.spent / k.limit) * 100)} color={k.remaining < 0 ? C.pink : C.violet} /></View>)}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>{b.categories.map(k => <Chip key={k.id} label={k.name} active={sel[b.id] === k.id} onPress={() => setSel({ ...sel, [b.id]: k.id })} />)}</View>
@@ -201,6 +210,7 @@ export function SharedBudget({ route }: any) {
         {b.spends.slice(0, 8).map(s => <Row key={s.id} icon="cash" title={`${money(s.amount, b.currency)} · ${b.categories.find(k => k.id === s.category)?.name ?? ''}`}
           sub={`${s.by?.name} · ${ago(s.at)}${s.note ? ' · ' + s.note : ''}`} onPress={() => delSpend(s.id)} right={<Text style={T.tiny}>{$t("app.screens.extras.B9.remove_2", "remove")}</Text>} />)}
         <Btn small kind="ghost" title={$t("app.screens.extras.B9.delete_budget", "Delete budget")} onPress={() => delBudget(b)} style={{ marginTop: 8 }} />
+        {b.createdBy?.id !== me ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B9.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'budget', id: b.id } })} /> : null}
       </Card>)}
       <Card style={{ marginTop: S.md }}><Field label={$t("app.screens.extras.B9.new_budget_title", "New budget title")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B9.e_g_goa_trip", "e.g. Goa trip")} />
         <Field label={$t("app.screens.extras.B9.categories_name_limit_comma_separated", "Categories (name:limit, comma separated)")} value={cats} onChangeText={setCats} />
@@ -208,11 +218,12 @@ export function SharedBudget({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const SharedBudget = withVault('SharedBudget', SharedBudgetScreen);
 
 // ---------------- Vote to Pin ----------------
 type Prop = { id: string; text: string; status: string; at: number; pinnedAt: number | null; by: U; mine: boolean; yes: number; need: number; voted: boolean };
 type Pins = { pinned: Prop | null; proposals: Prop[]; members: number };
-export function VoteToPin({ route }: any) {
+function VoteToPinScreen({ route }: any) {
   const c = cid(route); const { toast, show } = useToast(); const { busy, run } = useAct(show);
   const [d, err, reload, setD] = useLoad<Pins>(c ? `/addons/b9/convs/${c}/pins` : null); const [txt, setTxt] = useState('');
   if (!isOn('voteToPin')) return <Off name="Vote to Pin" />;
@@ -235,10 +246,11 @@ export function VoteToPin({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const VoteToPin = withVault('VoteToPin', VoteToPinScreen);
 
 export const SCREENS: Record<string, React.ComponentType<any>> = { ConfessionBox, TimeZoneBoard, ReadLaterShelf, StudySprint, SharedBudget, VoteToPin };
 export const ENTRIES: AddonEntry[] = [
-  { route: 'ConfessionBox', title: 'Confession Box', sub: 'Anonymous notes in a group chat', icon: 'lock', module: 'hush', flag: 'hush.confessionBox', needsConv: true },
+  { route: 'ConfessionBox', title: 'Confession Box', sub: 'Notes without names in a group chat', icon: 'lock', module: 'hush', flag: 'hush.confessionBox', needsConv: true },
   { route: 'TimeZoneBoard', title: 'Time Zone Board', sub: "Everyone's local time + overlap hours", icon: 'globe', module: 'hush', flag: 'hush.timeZoneBoard', needsConv: true },
   { route: 'ReadLaterShelf', title: 'Read-Later Shelf', sub: 'Save links for the chat, mark read', icon: 'bookmark', module: 'hush', flag: 'hush.readLaterShelf', needsConv: true },
   { route: 'StudySprint', title: 'Study Sprint', sub: '25/50-min focus sprints + weekly board', icon: 'clock', module: 'hush', flag: 'hush.studySprint', needsConv: true },

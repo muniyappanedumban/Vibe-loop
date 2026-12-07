@@ -4,13 +4,14 @@ import { Icon } from './Icon';
 import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
+import { useSiteLook, type SiteLook } from '../lib/siteLook';
 
 const NAV = [
   { to: '/features', label: 'Features' },
   { to: '/creators', label: 'Creators' },
   { to: '/business', label: 'Business' },
   { to: '/safety', label: 'Safety' },
-  { to: '/products', label: 'Dendo apps' },
+  { to: '/products', label: 'Our other apps' },
   { to: '/about', label: 'About' },
 ];
 const MENU_EXTRA = [
@@ -20,13 +21,12 @@ const MENU_EXTRA = [
   { to: '/privacy', label: 'Privacy' },
 ];
 
-export function Brand({ compact }: { compact?: boolean }) {
+export function Brand(_props: { compact?: boolean }) {   // compact used to hide the old parent-company line (R111: removed)
   return (
     <Link to="/" className="brand">
       <img src="/vibeloop-mark.svg" alt="" width={34} height={34} />
       <span>
         <span className="brand__name">Vibe<b>Loop</b></span>
-        {!compact && <>{' '}<span className="brand__by">by Dendo</span></>}
         <span className="visually-hidden"> home</span>
       </span>
     </Link>
@@ -45,8 +45,8 @@ function ThemeToggle() {
   );
 }
 
-function Announcement() {
-  const text = config.announcement;
+function Announcement({ look }: { look: SiteLook | null }) {
+  const text = look?.banner?.text || config.announcement; const href = look?.banner ? look.banner.link : config.announcementHref;
   const key = 'vl-announce-dismissed:' + text;
   const [hidden, setHidden] = useState(true);
   useEffect(() => { try { setHidden(!text || localStorage.getItem(key) === '1'); } catch { setHidden(!text); } }, [text, key]);
@@ -54,7 +54,7 @@ function Announcement() {
   return (
     <div className="announce" role="region" aria-label="Announcement">
       <div className="container">
-        <p>{text} {config.announcementHref && <a href={config.announcementHref}>Learn more</a>}</p>
+        <p>{text} {href && <a href={href}>Learn more</a>}</p>
         <button type="button" className="icon-btn" aria-label="Dismiss announcement" onClick={() => { try { localStorage.setItem(key, '1'); } catch { /* ignore */ } setHidden(true); }}>
           <Icon name="close" size={18} />
         </button>
@@ -63,7 +63,7 @@ function Announcement() {
   );
 }
 
-function MobileMenu({ onClose, returnFocusTo }: { onClose: () => void; returnFocusTo: React.RefObject<HTMLButtonElement | null> }) {
+function MobileMenu({ look, onClose, returnFocusTo }: { look: SiteLook | null; onClose: () => void; returnFocusTo: React.RefObject<HTMLButtonElement | null> }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current; if (!el) return;
@@ -95,7 +95,7 @@ function MobileMenu({ onClose, returnFocusTo }: { onClose: () => void; returnFoc
         </div>
         <nav aria-label="Mobile">
           <ul>{NAV.map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}<Icon name="arrow" size={20} /></NavLink></li>)}</ul>
-          <ul className="mobile-menu__sub">{MENU_EXTRA.map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}</ul>
+          <ul className="mobile-menu__sub">{MENU_EXTRA.map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>
         <div className="mobile-menu__actions">
           <CtaLink to="/signup" id="menu_get_started" variant="prism" className="btn--block">Join the loop</CtaLink>
@@ -106,7 +106,7 @@ function MobileMenu({ onClose, returnFocusTo }: { onClose: () => void; returnFoc
   );
 }
 
-function Header() {
+function Header({ look }: { look: SiteLook | null }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const toggleRef = useRef<HTMLButtonElement>(null);
@@ -128,7 +128,7 @@ function Header() {
       <div className="container site-header__bar">
         <Brand />
         <nav className="nav" aria-label="Main">
-          <ul>{NAV.map(n => <li key={n.to}><NavLink to={n.to}>{n.label}</NavLink></li>)}</ul>
+          <ul>{NAV.map(n => <li key={n.to}><NavLink to={n.to}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>
         <div className="header-actions">
           <ThemeToggle />
@@ -139,7 +139,7 @@ function Header() {
           <Icon name="menu" size={24} />
         </button>
       </div>
-      {open && <MobileMenu onClose={close} returnFocusTo={toggleRef} />}
+      {open && <MobileMenu look={look} onClose={close} returnFocusTo={toggleRef} />}
     </header>
   );
 }
@@ -147,19 +147,19 @@ function Header() {
 const FOOT = [
   { h: 'Product', links: [['/features', 'All features'], ['/features/glow', 'Glow'], ['/features/hush', 'Hush'], ['/features/loops', 'Loops'], ['/features/hoods', 'Hoods'], ['/features/blinks', 'Blinks']] },
   { h: 'For you', links: [['/creators', 'Creators'], ['/business', 'Business'], ['/advertisers', 'Advertisers'], ['/safety', 'Safety & privacy'], ['/features/wellbeing', 'Wellbeing']] },
-  { h: 'Dendo apps', links: [['/products/dendo', 'Dendo'], ['/products/nxa-ride', 'Nxa Ride'], ['/products/nxa-ride-partner', 'Nxa Ride Partner'], ['/products/dendo-restaurant-partner', 'Restaurant Partner'], ['/products/dendo-delivery-partner', 'Delivery Partner'], ['/products', 'All Dendo apps']] },
-  { h: 'Company', links: [['/about', 'About Dendo'], ['/about#founder', 'Founder'], ['/help', 'Help'], ['/contact', 'Contact']] },
+  { h: 'Our other apps', links: [['/products/nxa-ride', 'Nxa Ride'], ['/products/nxa-ride-partner', 'Nxa Ride Partner'], ['/products', 'All our apps']] },
+  { h: 'Company', links: [['/about', 'About VibeLoop'], ['/about#founder', 'Founder'], ['/help', 'Help'], ['/contact', 'Contact']] },
   { h: 'Legal', links: [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/refund', 'Refunds & cancellation'], ['/shipping', 'Shipping & delivery'], ['/cookies', 'Cookies'], ['/delete-account', 'Delete your account'], ['/child-safety', 'Child safety standards'], ['/contact', 'Contact']] },
 ];
 
-function Footer() {
+function Footer({ look }: { look: SiteLook | null }) {
   return (
     <footer className="site-footer">
       <div className="container">
         <div className="footer-grid">
           <div className="footer-brand">
             <Brand compact />
-            <p>VibeLoop is a product of Dendo, crafted in Dharmapuri, Tamil Nadu. Share in Glow, talk privately in Hush, and find your people in Hoods.</p>
+            <p>VibeLoop is crafted in Dharmapuri, Tamil Nadu. Share in Glow, talk privately in Hush, and find your people in Hoods.</p>
           </div>
           {FOOT.map(col => (
             <nav key={col.h} aria-label={col.h}>
@@ -168,9 +168,11 @@ function Footer() {
             </nav>
           ))}
         </div>
+        {look?.footer.length ? <nav className="footer-more" aria-label="More links">{look.footer.map(l => <a key={l.link + l.text} href={l.link}>{l.text}</a>)}</nav> : null}
+        {look?.note ? <p className="footer-more">{look.note}</p> : null}
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} Dendo. VibeLoop is a product of Dendo.</span>
-          <span>A product of Dendo · Crafted in Dharmapuri, Tamil Nadu</span>
+          <span>© {new Date().getFullYear()} VibeLoop.</span>
+          <span>Crafted in Dharmapuri, Tamil Nadu</span>
         </div>
       </div>
     </footer>
@@ -199,7 +201,14 @@ function useReveal(pathname: string) {
 
 export function Layout() {
   const { pathname, hash } = useLocation();
+  const look = useSiteLook();
   useSeo();
+  useEffect(() => {   // after useSeo: staff's words for the home page, and "hide from search" for every page
+    if (!look) return; const set = (sel: string, v: string) => document.head.querySelector(sel)?.setAttribute('content', v);
+    if (pathname === '/' && look.title) { document.title = look.title; set('meta[property="og:title"]', look.title); }
+    if (pathname === '/' && look.description) { set('meta[name="description"]', look.description); set('meta[property="og:description"]', look.description); }
+    if (look.hideFromSearch) set('meta[name="robots"]', 'noindex,follow');
+  }, [look, pathname]);
   useEffect(() => { track({ name: 'page_view', path: pathname }); }, [pathname]);
   useEffect(() => {
     // Jump to #section links (e.g. /about#nxa); otherwise start each page at the top.
@@ -210,12 +219,12 @@ export function Layout() {
   return (
     <>
       <a className="skip-link" href="#main">Skip to content</a>
-      <Announcement />
-      <Header />
+      <Announcement look={look} />
+      <Header look={look} />
       <main id="main" tabIndex={-1}>
         <Outlet />
       </main>
-      <Footer />
+      <Footer look={look} />
     </>
   );
 }

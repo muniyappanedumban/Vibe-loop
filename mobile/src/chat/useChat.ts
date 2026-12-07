@@ -1,59 +1,66 @@
 // Chat module state. Server-backed only (Chat needs the API — offline demo shows an honest sign-in prompt).
 // Real-time: WebSocket gateway (src/lib/realtime.ts) when the admin `realtime` flag is on; 5 s polling is the fallback.
+import { atMost } from '../lib/nearScreen';
 import { CANT_OPEN } from '../lib/encryptionWords';
 import { sendHelp } from '../lib/sendError';
-import { sendOnce, shown } from '../lib/sendOnce';
+import { sendOnce, shown, TAP_MS } from '../lib/sendOnce';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { call, online, useSession, ApiError } from '../lib/api';
-import { enqueue, isNetworkError, onSent, useOutbox } from '../lib/outbox';
+import { enqueue, flush, isNetworkError, onSent, outGate, useOutbox } from '../lib/outbox';
+import { textsWaiting } from '../lib/outOrder';
 import { UploadFile } from '../lib/uploads';
 import { feature, useConfig } from '../lib/config';
 import { onEvent, rtSend, useRealtime } from '../lib/realtime';
 import { encryptFor, decrypt, Enc } from './e2ee';
+import { CHAT_UNKNOWN } from '../lib/sealRule';
+import { chatOf, dmWith, loaded, mayGoPlain, noteSealed, OLD_PLAIN, outKind, sealBy } from './sealGate';
 import { lexText } from '../lib/lexicon';
+import { chatMayLoad } from '../lib/vaultState';
 import { PAGE } from '../lib/msgPages';
+import { forDisk } from '../lib/diskMsgs';
 import { chatSync } from '../lib/chatSync';
 import { onLeave, same, scope, type Scope } from '../lib/accountScope';
 import { openOnce } from './openOnce';
+import { gateSync } from '../lib/gateSync';
 const lastRead: Record<string, string> = {};
-async function decryptAll(convId: string, ms: Msg[]) {
-  // #293 Sealed v3 messages (groups too): decrypt with the Olm/Megolm machine; null → key not here yet.
-  const v3 = ms.filter(m => (m.enc as any)?.v === 3 && m.plain === undefined);
-  if (v3.length) {
-    try {
-      const S = require('./sealed/machine'); const me = useSession.getState().activeId;
-      if (S.sealedSupported() && await chat.ensureSealed()) {
-        const got: Record<string, string> = {}; const unv = new Set<string>();
-        for (const m of v3) {
-          const info = await S.openMessageInfo(convId, { id: m.id, senderId: m.from === 'me' ? me : m.from, at: m.at, enc: m.enc as any });
-          got[m.id] = info?.text ?? '🔒 Waiting for this message’s key'; if (info?.unverified && m.from !== 'me') unv.add(m.id);
-        }
-        useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: (s.msgs[convId] ?? []).map(m => (got[m.id] !== undefined ? { ...m, plain: got[m.id], unverified: unv.has(m.id) } as any : m)) } }));
-      }
-    } catch { /* machine unavailable on this device: leave the lock shown */ }
-    ms = ms.filter(m => (m.enc as any)?.v !== 3);
+/** What encrypted messages say, by id. */
+async function openWords(convId: string, todo: Msg[]) {
+  const c = useChat.getState().convs.find(x => x.id === convId); const peer = c && !c.group ? c.members[0]?.id : null;
+  const out: Record<string, string> = {}; const unv: Record<string, boolean> = {};
+  let synced = false;   // new keys are fetched once for all of them
+  for (const m of todo) {
+    if ((m.enc as any)?.v === 3) {   // R23 Sealed (Megolm): 1:1 and groups; only where the engine runs (web today)
+      const S = await import('./sealed/machine'); const me = useSession.getState().activeId ?? '';
+      if (!synced && S.sealedReadyFor(me)) { await S.syncSealed().catch(() => {}); synced = true; }
+      const r = S.sealedReadyFor(me) ? await S.openMessageInfo(convId, { id: m.id, senderId: m.from === 'me' ? me : m.from, at: m.at, enc: m.enc as any }, true) : null;
+      out[m.id] = r?.text ?? CANT_OPEN; if (r?.unverified) unv[m.id] = true; continue;
+    }
+    if (!peer) continue; out[m.id] = (await decrypt(m.enc!, peer, m.from === 'me')) ?? CANT_OPEN;
   }
-  const c = useChat.getState().convs.find(x => x.id === convId); const peer = c && !c.group ? c.members[0]?.id : null; if (!peer) return;
+  return { c, out, unv };
+}
+async function decryptAll(convId: string, ms: Msg[]) {
   const mine = scope(); const todo = ms.filter(m => m.enc && m.plain === undefined); if (!todo.length) return;
-  const out: Record<string, string> = {}; for (const m of todo) out[m.id] = (await decrypt(m.enc!, peer, m.from === 'me')) ?? CANT_OPEN;
+  const { c, out, unv } = await openWords(convId, todo);
   if (!same(mine)) return;
-  useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: (s.msgs[convId] ?? []).map(m => (out[m.id] !== undefined ? { ...m, plain: out[m.id] } : m)) } }));
+  if (Object.values(out).some(x => x !== CANT_OPEN)) noteSealed(useSession.getState().activeId, convId, !!c && chatOf(c).sealed === true).catch(() => {});
+  useChat.setState(s => ({ msgs: { ...s.msgs, [convId]: (s.msgs[convId] ?? []).map(m => (out[m.id] !== undefined ? { ...m, plain: out[m.id], ...(unv[m.id] ? { unverified: true } : {}) } : m)) } }));
 }
 
 export type CUser = { id: string; handle: string; name: string; hue: number; bio?: string; verified?: boolean; mood?: number | null; close?: boolean; bestie?: boolean; since?: number; avatar?: string | null; lastSeen?: number | null; flame?: number; moodDrop?: { moji: number; text?: string } | null };
 export type ChatPrivacy = { offered: boolean; chosen: number | null; inForce: boolean; since?: number | null; options: number[]; words?: string };   // R44 #4 (vibeloop2 4e811732)
 export type Conv = { module?: 'hush' | 'glow'; privacy?: ChatPrivacy; e2ee?: boolean; id: string; title: string; group: boolean; members: CUser[]; folder: string | null; muted: boolean; mutedUntil?: number | null; pinned: boolean; locked: boolean; theme: string | null; wallpaper?: string | null; wallpaperUrl?: string | null; fadeSec: number | null; request: boolean; archived?: boolean; unread: number; last: { text: string; at: number; from: string } | null };
-export type Msg = { starLabel?: string | null; forwarded?: boolean; forwardedMany?: boolean; editCount?: number; id: string; convId: string; from: string; kind: 'text' | 'poll' | 'post' | 'draft' | 'viewonce' | 'ping' | 'system' | 'file' | 'voice' | 'snap' | 'call' | 'contact'; status?: 'sent' | 'delivered' | 'read' | null; durationSec?: number | null; enc?: Enc | null; plain?: string; attachment?: { url: string | null; name?: string; size?: number; mime: string; kind: string; locked?: boolean; durationSec?: number } | null; pending?: boolean; progress?: number; failed?: string; text: string; replyTo: { id: string; text: string; from: string } | null;
+export type Msg = { forwarded?: boolean; forwardedMany?: boolean; editCount?: number; unverified?: boolean; silent?: boolean; starLabel?: string | null; id: string; convId: string; from: string; kind: 'text' | 'poll' | 'post' | 'draft' | 'viewonce' | 'ping' | 'system' | 'file' | 'voice' | 'snap' | 'call' | 'contact'; status?: 'sent' | 'delivered' | 'read' | null; durationSec?: number | null; enc?: Enc | null; plain?: string; attachment?: { url: string | null; name?: string; size?: number; mime: string; kind: string; locked?: boolean; durationSec?: number } | null; pending?: boolean; progress?: number; failed?: string; text: string; replyTo: { id: string; text: string; from: string } | null;
   reactions: { moji: number; by: string }[]; starred: boolean; pinned: boolean; edited: boolean; deleted: boolean; at: number; expiresAt: number | null; sendAt: number | null;
   poll: { q: string; options: { text: string; votes: number }[]; myVote: number | null } | null; ref: { type: 'post' | 'loop' | 'lifereel' | 'contact'; id: string; title: string; hue: number; name?: string; handle?: string; stats?: { drops?: number; reactions?: number; friends?: number } } | null; opened: boolean };
 export type StatusMedia = { url: string; kind: 'image' | 'video'; mime?: string; size?: number; durationSec?: number | null };
-export type Status = { pending?: boolean; progress?: number; failed?: string; media?: StatusMedia | null; id: string; by: CUser | string; kind: 'text' | 'mood' | 'photo' | 'video'; text: string; moji: number | null; bg: string | null; audience: string; at: number; expiresAt: number };
+export type Status = { city?: string; canReact?: boolean; canReply?: boolean; pending?: boolean; progress?: number; failed?: string; media?: StatusMedia | null; id: string; by: CUser | string; kind: 'text' | 'mood' | 'photo' | 'video'; text: string; moji: number | null; bg: string | null; audience: string; at: number; expiresAt: number };
 export type Town = { id: string; name: string; open: boolean; hue: number; about: string; members: number; role: string | null; channels: { id: string; name: string }[]; board: { id: string; text: string; at: number }[]; invite: string | null;
   rules?: string | null; approval?: boolean; requested?: boolean; pending?: number | null };
 export type TMsg = { id: string; from: CUser | string; text: string; at: number };
-export type Profile = { profile_video?: string | null; name: string; handle: string; social_bio: string; chat_bio: string; hidden: boolean; who_can_message: 'everyone' | 'friends' | 'nobody'; ghost_hours: boolean; focus_social_muted: boolean; social_private: boolean; chat_read_receipts: boolean; handle_changed_at?: number | null; mood?: number | null; avatar_social?: string | null; avatar_chat?: string | null; cover?: string | null; state?: string; pronouns?: string; links?: string[]; last_seen_visible?: boolean; country?: string; lang?: string };
+export type Profile = { profile_video?: string | null; name: string; handle: string; social_bio: string; chat_bio: string; hidden: boolean; who_can_message: 'everyone' | 'friends' | 'nobody'; ghost_hours: boolean; ghost_at?: { start: number; end: number; tz?: number } | null; focus_social_muted: boolean; social_private: boolean; chat_read_receipts: boolean; handle_changed_at?: number | null; mood?: number | null; avatar_social?: string | null; avatar_chat?: string | null; cover?: string | null; state?: string; pronouns?: string; links?: string[]; last_seen_visible?: boolean; country?: string; lang?: string };
 
 type S = {
   /** Whose chat list `convs` is, when it came complete from the server. Null: none yet, from the saved copy, or a load that failed. */
@@ -67,20 +74,23 @@ const newMsgId = () => 'm_' + Math.random().toString(36).slice(2, 12) + Date.now
 const once = sendOnce({ newId: newMsgId, now: Date.now, wait: ms => new Promise(r => setTimeout(r, ms)) });
 const sendKey = (convId: string, body: object) => JSON.stringify([useSession.getState().activeId, convId, body]);
 const afterSend = (convId: string) => Promise.all([chat.openConv(convId), chat.refreshConvs()]);
-export const useChat = create<S>()(() => init);
+export const useChat = create<S>()(() => init); loaded.msgs = () => useChat.getState().msgs;
 const set = useChat.setState; const get = useChat.getState;
 // Server sends `by`/`from` as "me" | userId plus a `user` object; the UI wants "me" | User.
-const normS = (xs: any[]): Status[] => xs.map(x => ({ ...x, by: x.by === 'me' ? 'me' : x.user ?? x.by }));
+export const normStatus = (x: any): Status => ({ ...x, by: x.by === 'me' ? 'me' : x.user ?? x.by });
+const normS = (xs: any[]): Status[] => xs.map(normStatus);
 const normT = (xs: any[]): TMsg[] => xs.map(x => ({ ...x, from: x.from === 'me' ? 'me' : x.user ?? x.from }));
-const sync = chatSync<Msg>({
-  page: (id, c) => call<Msg[]>('GET', `/conv/${id}/messages?planned=apart&limit=${PAGE}${c ? `&before=${c.at}&beforeId=${encodeURIComponent(c.id)}` : ''}`),
+/** peek: the same rows, and nothing is marked read. */
+const page = (id: string, c?: Msg, peek = false) => call<Msg[]>('GET', `/conv/${id}/messages?planned=apart&limit=${PAGE}${c ? `&before=${c.at}&beforeId=${encodeURIComponent(c.id)}` : ''}${peek ? '&peek=1' : ''}`);
+const sync = gateSync(chatSync<Msg>({
+  page: (id, c) => page(id, c),
   get: id => get().msgs[id] ?? [], older: id => get().older[id], account: () => useSession.getState().activeId,
   set: (id, rows, older) => { set(s => ({ msgs: { ...s.msgs, [id]: rows }, older: { ...s.older, [id]: older } })); decryptAll(id, rows); },
-});
+}), chatMayLoad);
 /** A read whose answer counts only for the account that asked. */
 const take = async <T,>(p: Promise<T>, use: (r: T) => void): Promise<void> => { const mine = scope(); const r = await p; if (same(mine)) use(r); };
 const wrap = async <T,>(p: Promise<T>) => { const mine = scope(); try { const r = await p; if (same(mine)) set({ error: null }); return r; } catch (e: any) { if (same(mine)) set({ error: e.message }); throw e; } };
-const cacheKey = (id: string) => `vibeloop-chat-cache-${id}`; let loads = 0, lists = 0; let saveT: any = null;
+export const cacheKey = (id: string) => `vibeloop-chat-cache-${id}`; let loads = 0, lists = 0; let saveT: any = null;
 
 export const chat = {
   reset: () => { sync.reset(); for (const k of Object.keys(lastRead)) delete lastRead[k]; clearTimeout(saveT); saveT = null; set(init, true); },
@@ -91,12 +101,6 @@ export const chat = {
     set({ ...saved, convsOf: null, ready: true, error: 'Offline — showing saved chats' }); } catch {} },
   /** Load chat data if a chat screen is opened directly (deep link, notification, Smart Jump). */
   ensure() { if (!get().ready && online()) return chat.loadAll().catch((e: any) => set({ error: e?.message ?? 'Couldn’t load chats' })); return Promise.resolve(); },
-  /** Start the Sealed machine once per signed-in account (web + features.sealed). */
-  async ensureSealed(): Promise<boolean> {
-    const { activeId, token } = useSession.getState() as any; if (!activeId || !token) return false;
-    if ((chat as any)._sealedFor === activeId) return true;
-    try { const S = require('./sealed/machine'); if (!S.sealedSupported() || !feature('sealed')) return false; const ok = await S.startSealed(`@${activeId}:vibeloop`, token); if (ok) (chat as any)._sealedFor = activeId; return !!ok; } catch { return false; }
-  },
   async loadAll() {
     if (!online()) return; const mine = scope(), turn = ++loads;
     await chat.hydrate(); if (!same(mine)) return; const list = ++lists;
@@ -123,6 +127,17 @@ export const chat = {
   async pulse() { if (!online()) return; const mine = scope(); const pulse = await call<any>('GET', '/pulse'); if (same(mine)) set({ pulse }); },
   async refreshConvs() { if (!online()) return; const mine = scope(), t = ++lists; const convs = await call<Conv[]>('GET', '/conv'); if (same(mine) && t === lists) set({ convs, convsOf: mine }); },
   openConv: (id: string) => wrap(sync.open(id)),
+  /** Starred messages of these chats (the newest page of each). peek: looking here marks nothing read. A chat that can't be loaded: what is on the phone, counted in `missed`. */
+  async starred(ids: string[]): Promise<{ rows: Msg[]; missed: number }> {
+    const mine = scope(), left = [...ids], out: Msg[] = []; let missed = 0;
+    const work = async () => { for (let id = left.shift(); id && same(mine); id = left.shift()) try {
+      const rows = (chatMayLoad(id) ? await page(id, undefined, true) : []).filter(m => m.starred), enc = rows.filter(m => m.enc);
+      const w = enc.length ? (await openWords(id, enc)).out : {}; out.push(...rows.map(m => (w[m.id] === undefined ? m : { ...m, plain: w[m.id] })));
+    } catch { missed++; if (same(mine)) out.push(...(get().msgs[id] ?? []).filter(m => m.starred)); } };
+    await Promise.all(Array.from({ length: 6 }, work)); return same(mine) ? { rows: out, missed } : { rows: [], missed: 0 };
+  },
+  /** The Sealed engine is ready: what was loaded before it can be opened now. */
+  openSealed: (id: string) => decryptAll(id, (get().msgs[id] ?? []).filter(m => (m.enc as any)?.v === 3 && (m.plain === undefined || m.plain === CANT_OPEN)).map(m => ({ ...m, plain: undefined }))),
   /** The page before the oldest message on screen. Safe to call twice: the second call waits for the first. */
   loadOlder: (id: string): Promise<void> => (online() ? wrap(sync.loadOlder(id)) : Promise.resolve()),
   /** Reload everything on screen, so deletes and edits made while we weren't listening show. */
@@ -130,18 +145,22 @@ export const chat = {
   /** After acting on a message: the newest page, plus the page around it when it is further up. */
   refreshMsg: (id: string, mid: string) => sync.refreshMsg(id, mid),
   /** Read receipts: tell the server everything up to the newest message from others is read (blue ticks for them). */
-  async markRead(id: string) { const last = [...(get().msgs[id] ?? [])].reverse().find(m => m.from !== 'me' && !m.pending); if (!last || !feature('readReceipts') || lastRead[id] === last.id) return; lastRead[id] = last.id; if (!rtSend({ type: 'read', convId: id, upTo: last.id })) call('POST', `/conv/${id}/read`, { upTo: last.id }).catch(() => {}); },
+  async markRead(id: string) { if (!chatMayLoad(id)) return; const last = [...(get().msgs[id] ?? [])].reverse().find(m => m.from !== 'me' && !m.pending); if (!last || !feature('readReceipts') || lastRead[id] === last.id) return; lastRead[id] = last.id; if (!rtSend({ type: 'read', convId: id, upTo: last.id })) call('POST', `/conv/${id}/read`, { upTo: last.id }).catch(() => { if (lastRead[id] === last.id) delete lastRead[id]; }); },
   typing(id: string, on: boolean) { if (feature('typing')) rtSend({ type: 'typing', convId: id, on }); },
   /** End-to-end encrypted 1:1 text (NaCl box). Falls back to a clear error — never silently sends plaintext. */
   /** replyTo / sendAt stay outside the ciphertext (routing metadata). Returns keyChanged so the UI can warn. */
-  async sendEncrypted(convId: string, peerId: string, text: string, meta: { replyTo?: string; sendAt?: number } = {}) { const { enc, keyChanged } = await encryptFor(peerId, text); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 1 }), id => call('POST', `/conv/${convId}/messages`, { id, kind: 'text', enc, ...meta }), () => afterSend(convId))); return { keyChanged }; },
-  async openSnap(convId: string, id: string) { return openOnce(() => wrap(call<{ message: Msg; mediaUrl: string; showSec?: number; replaysLeft?: number }>('POST', `/messages/${id}/open`)), () => chat.refreshMsg(convId, id)); },
+  async sendEncrypted(convId: string, peerId: string, text: string, meta: { replyTo?: string; sendAt?: number } = {}) { const me = useSession.getState().activeId; const { enc, keyChanged } = await encryptFor(peerId, text); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 1 }), id => call('POST', `/conv/${convId}/messages`, { id, kind: 'text', enc, ...meta }), () => afterSend(convId))); await noteSealed(me, convId, true); return { keyChanged }; },
+  /** R23 Sealed (v3, Megolm) send: members read from the server (sealToConv). Throws NewDeviceError when someone has a new device. */
+  async sendSealed(convId: string, text: string, meta: { replyTo?: string; sendAt?: number } = {}) { const S = await import('./sealed/machine'); const me = useSession.getState().activeId ?? '';
+    const enc = await S.sealToConv(convId, me, text); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 3 }), id => call('POST', `/conv/${convId}/messages`, { id, kind: 'text', sealed: enc, ...meta }), () => afterSend(convId))); await noteSealed(me, convId, true); },
+  async openSnap(convId: string, id: string) { return openOnce(() => wrap(call<{ message: Msg; mediaUrl: string; showSec?: number; replaysLeft?: number; look?: { lens?: string | null; layers?: any[] } | null }>('POST', `/messages/${id}/open`)), () => chat.refreshMsg(convId, id)); },
   /** Send now if possible; otherwise queue in the outbox (shows as pending, sends automatically later). */
-  async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any; expireAfterSec?: number; urgent?: boolean }, file?: UploadFile) {
-    // Sealed on: this path can't seal (only sendText → sealMessage can), so refuse rather than send unencrypted.
-    { const { unsealedSendBlock } = require('./sealed/policy'); const b = unsealedSendBlock((useConfig.getState().cfg.features as any)?.sealed === true); if (b) { set({ error: b }); throw new Error(b); } }
+  async send(convId: string, body: { text: string; kind?: string; replyTo?: string; poll?: { q: string; options: string[] }; viewOnce?: boolean; sendAt?: number; durationSec?: number; enc?: any; expireAfterSec?: number; urgent?: boolean; silent?: boolean }, file?: UploadFile, told = false) {
+    const by = scope(); await mayGoPlain(get().convs.find(c => c.id === convId), outKind(body, file), told); if (!same(by)) throw new Error('Not sent');   // encrypted chats: words never leave from here
     let id = newMsgId(); const mine = scope();   // the author is whoever was active when it was sent
-    if (!file) {
+    const ahead = file || body.sendAt ? [] : textsWaiting(useOutbox.getState().items, mine.account, `/conv/${convId}/messages`);   // earlier words still wait: this goes behind them
+    if (ahead.some(i => i.body.text === body.text && Date.now() - i.at < TAP_MS)) return;   // a double tap
+    if (!file && !ahead.length) {
       const { sendAt: _at, ...words } = body;
       try { await once(sendKey(convId, words), mid => call('POST', `/conv/${convId}/messages`, { ...body, id: mid }), () => afterSend(convId)); return; }
       catch (e: any) { if (!isNetworkError(e)) { if (same(mine)) set({ error: e.message }); throw e; } id = e.sendId ?? id; }   // queued under the id that may already have arrived
@@ -153,14 +172,20 @@ export const chat = {
   pendingFor(convId: string): Msg[] {
     return useOutbox.getState().items.filter(i => i.account === useSession.getState().activeId && i.kind === 'msg' && i.path === `/conv/${convId}/messages`).map(i => ({ id: i.id, convId, from: 'me', kind: i.body.kind ?? 'text', text: i.body.text, replyTo: null, reactions: [], starred: false, pinned: false, edited: false, deleted: false, at: i.at, expiresAt: null, sendAt: null, poll: null, ref: null, opened: false, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, attachment: i.file ? { url: i.file.uri, name: i.file.name, size: i.file.size, mime: i.file.mime, kind: i.file.mime.startsWith('image/') ? 'image' : i.file.mime.startsWith('video/') ? 'video' : 'file' } : null }));
   },
-  async msgAction(convId: string, id: string, action: 'react' | 'star' | 'pin' | 'vote' | 'open', body?: any) { const r = await wrap(call<any>('POST', `/messages/${id}/${action}`, body)); await shown(chat.refreshMsg(convId, id)); return r; },
-  async edit(convId: string, id: string, text: string) { await wrap(call('PATCH', `/messages/${id}`, { text })); await shown(chat.refreshMsg(convId, id)); },
+  async msgAction(convId: string, id: string, action: 'react' | 'star' | 'pin' | 'vote' | 'open', body?: any) { const r = await wrap(action === 'react' ? call<any>('POST', `/messages/${id}/react`, body) : action === 'star' ? call<any>('POST', `/messages/${id}/star`, body) : action === 'pin' ? call<any>('POST', `/messages/${id}/pin`, body) : action === 'vote' ? call<any>('POST', `/messages/${id}/vote`, body) : call<any>('POST', `/messages/${id}/open`, body)); await shown(chat.refreshMsg(convId, id)); return r; },
+  async edit(convId: string, id: string, text: string) { if (get().msgs[convId]?.find(m => m.id === id)?.enc) throw new Error('An encrypted message can’t be edited'); await mayGoPlain(get().convs.find(c => c.id === convId), 'share');
+    await wrap(call('PATCH', `/messages/${id}`, { text })); await shown(chat.refreshMsg(convId, id)); },
   async undo(convId: string, id: string) { await wrap(call('DELETE', `/messages/${id}`)); await shown(chat.refreshMsg(convId, id)); },
   /** V7: Delete for me — hidden on this account only; everyone else keeps it. */
   async hideForMe(convId: string, id: string) { await wrap(call('POST', `/messages/${id}/hide`)); set({ msgs: { ...get().msgs, [convId]: (get().msgs[convId] ?? []).filter(m => m.id !== id) } }); },
   /** V7: shared photos & videos / files / links of one chat (newest first). */
   async convMedia(convId: string, kind: 'media' | 'files' | 'links', before?: number | null) { return call<{ items: any[]; next: number | null }>('GET', `/conv/${convId}/media?kind=${kind}${before ? `&before=${before}` : ''}`); },
-  async forward(convId: string, id: string, to: string) { await wrap(call('POST', `/messages/${id}/forward`, { convId: to })); await shown(chat.refreshConvs()); },
+  /** Into an encrypted chat: text is sent encrypted, anything else asks first. An encrypted message can't be forwarded (the server says so; only its id is sent). */
+  async forward(convId: string, id: string, to: string): Promise<{ keyChanged?: boolean } | void> {
+    const c = get().convs.find(x => x.id === to), m = get().msgs[convId]?.find(x => x.id === id), by = c && sealBy(c);
+    if (by && m?.kind === 'text' && !m.enc && m.text) { if (by === 'v3') return chat.sendSealed(to, m.text); return chat.sendEncrypted(to, c!.members[0].id, m.text); }
+    if (!m?.enc) await mayGoPlain(c, 'share');
+    await wrap(call('POST', `/messages/${id}/forward`, { convId: to })); await shown(chat.refreshConvs()); },
   async patchConv(id: string, body: Partial<{ folder: string | null; muted: boolean; muteForMin: number; pinned: boolean; locked: boolean; theme: string; wallpaper: string; fadeSec: number | null; accept: boolean }>) {
     const c = await wrap(call<Conv>('PATCH', `/conv/${id}`, body)); set(s => ({ convs: s.convs.map(x => (x.id === id ? { ...x, ...c } : x)) })); return c;
   },
@@ -185,7 +210,7 @@ export const chat = {
   pendingStatuses(): Status[] {
     return useOutbox.getState().items.filter(i => i.account === useSession.getState().activeId && i.path === '/status' && i.file).map(i => ({ id: i.id, by: 'me', kind: i.body.kind, text: i.body.text ?? '', moji: null, bg: i.body.bg ?? null, audience: i.body.audience, at: i.at, expiresAt: i.at + 86400_000, pending: true, progress: i.progress, failed: i.status === 'failed' ? sendHelp(i.errorStatus, i.error) : undefined, media: { url: i.file!.uri, kind: i.file!.mime.startsWith('video/') ? 'video' : 'image' } }));
   },
-  async replyStatus(id: string, text: string) { { const b = require('./sealed/policy').unsealedSendBlock((useConfig.getState().cfg.features as any)?.sealed === true); if (b) throw new Error(b); } await wrap(call('POST', `/status/${id}/reply`, { text })); await shown(chat.refreshConvs()); },
+  async replyStatus(id: string, text: string, to: string) { await mayGoPlain(dmWith(get().convs, to), 'share'); await wrap(call('POST', `/status/${id}/reply`, { text })); await shown(chat.refreshConvs()); },
   async deleteStatus(id: string) { await wrap(call('DELETE', `/status/${id}`)); await shown(chat.loadStatuses()); },
   async loadTowns() { await take(call<Town[]>('GET', '/towns'), towns => set({ towns })); },
   async createTown(name: string, open: boolean, about: string) { const t = await wrap(call<Town>('POST', '/towns', { name, open, about })); await shown(chat.loadTowns()); return t; },
@@ -197,7 +222,7 @@ export const chat = {
   async townBoard(id: string, text: string) { await wrap(call('POST', `/towns/${id}/board`, { text })); await shown(chat.town(id)); },
   async townInvite(id: string) { await wrap(call('POST', `/towns/${id}/invite`)); return chat.town(id); },
   async townChannel(id: string, name: string) { await wrap(call('POST', `/towns/${id}/channels`, { name })); return chat.town(id); },
-  async share(convId: string, type: 'post' | 'loop', id: string, note?: string) { await wrap(call('POST', '/bridge/share', { convId, type, id, note })); await shown(chat.refreshConvs()); },
+  async share(convId: string, type: 'post' | 'loop', id: string, note?: string) { await mayGoPlain(get().convs.find(c => c.id === convId), 'share'); await wrap(call('POST', '/bridge/share', { convId, type, id, note })); await shown(chat.refreshConvs()); },
   async search(q: string, convId?: string, f: { sender?: string; since?: number; type?: string } = {}) {
     const extra = Object.entries(f).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => `&${k}=${encodeURIComponent(String(v))}`).join('');
     return wrap(call<Msg[]>('GET', `/search/messages?q=${encodeURIComponent(q)}${convId ? `&convId=${encodeURIComponent(convId)}` : ''}${extra}`)); },
@@ -213,19 +238,31 @@ useChat.subscribe(st => {
   const id = useSession.getState().activeId, mine = scope(); if (!id || !st.ready || mine.account !== id) return;
   clearTimeout(saveT); saveT = setTimeout(() => {
     if (!same(mine)) return;
-    const msgs = Object.fromEntries(Object.entries(st.msgs).map(([k, v]) => [k, v.slice(-200)]));
-    AsyncStorage.setItem(cacheKey(id), JSON.stringify({ owner: id, profile: st.profile, friends: st.friends, incoming: st.incoming, outgoing: st.outgoing, convs: st.convs, msgs, statuses: st.statuses, towns: st.towns, townMsgs: st.townMsgs })).catch(() => {});
+    const msgs = Object.fromEntries(Object.entries(st.msgs).map(([k, v]) => [k, v.slice(-200).map(forDisk)]));
+    AsyncStorage.setItem(cacheKey(id), JSON.stringify({ owner: id, profile: st.profile, friends: st.friends, incoming: st.incoming, outgoing: st.outgoing, convs: st.convs, msgs, statuses: st.statuses.filter(x => x.audience !== 'ghost'), towns: st.towns, townMsgs: st.townMsgs })).catch(() => {});
   }, 800);
 });
+// Words waiting in the queue for a chat that is encrypted by now are kept and explained, not sent. (A chat that isn't in the loaded list: the server refuses it.)
+let asking = false;
+outGate.no = it => {
+  if (it.kind === 'msg' && !it.body?.enc && !it.body?.sealed && (useConfig.getState().cfg.features as any).sealed === true) return OLD_PLAIN;   // waited offline while Sealed was switched on
+  if (it.kind !== 'msg' || it.file || it.body?.enc || !['text', 'viewonce'].includes(outKind(it.body ?? {}))) return null;
+  if (!get().convsOf) {   // after a restart: the chat list first, then the queue
+    if (!asking) { asking = true; chat.refreshConvs().then(() => { if (get().convsOf) flush(); }).catch(() => {}).finally(() => { asking = false; }); }
+    return '';
+  }
+  const c = get().convs.find(x => it.path === `/conv/${x.id}/messages`), s = c && chatOf(c).sealed; return !c || s === false ? null : s === true ? OLD_PLAIN : CHAT_UNKNOWN;
+};
 // When the outbox delivers a message, refresh that chat.
 onSent(it => { if (it.path === '/status') chat.loadStatuses().catch(() => {}); if (it.kind === 'msg') { const conv = it.path.split('/')[2]; chat.openConv(conv).catch(() => {}); chat.refreshConvs().catch(() => {}); } });
 
 // Live updates from the WebSocket gateway: refetch only what changed.
+const listSoon = atMost(() => { chat.refreshConvs().catch(() => {}); }, 1000);   // a busy group: the list once a second, not once a message
 const live = new Set<string>(); export const watchConv = (id: string | null, on: boolean) => { if (id) on ? live.add(id) : live.delete(id); };
-onEvent('message.new', ev => { if (live.has(ev.convId)) chat.openConv(ev.convId).then(() => chat.markRead(ev.convId)).catch(() => {}); else rtSend({ type: 'delivered', convId: ev.convId, upTo: ev.message?.id }); chat.refreshConvs().catch(() => {}); });
+onEvent('message.new', ev => { if (live.has(ev.convId) && chatMayLoad(ev.convId)) chat.openConv(ev.convId).then(() => chat.markRead(ev.convId)).catch(() => {}); else rtSend({ type: 'delivered', convId: ev.convId, upTo: ev.message?.id }); listSoon(); });
 onEvent('message.updated', ev => { if (ev.message?.id) sync.put(ev.convId, ev.message); if (live.has(ev.convId)) chat.openConv(ev.convId).catch(() => {}); });
 onEvent('receipt', ev => { if (live.has(ev.convId)) chat.openConv(ev.convId).catch(() => {}); });
-onEvent('conv.updated', () => { chat.refreshConvs().catch(() => {}); });
+onEvent('conv.updated', listSoon);
 // STUDIO-031: the inbox could keep "Offline — showing saved chats" after the connection came back (or after the app was
 // recreated mid-load) until something else reloaded it. Reload once when we're online again or the app returns to the
 // foreground while that offline banner is showing.
@@ -237,9 +274,15 @@ setInterval(() => { if (useOutbox.getState().online) retryIfStale(); }, 15_000);
 
 // Back online after a dropped connection: whatever arrived, changed or was deleted in the gap was never pushed to us.
 let wasLive = false;
+const ghostsGone = (id?: string) => { if (useChat.getState().statuses.some(x => x.audience === 'ghost')) useChat.setState(s => ({ statuses: s.statuses.filter(x => x.audience !== 'ghost' || typeof x.by === 'string' || x.by.id === useSession.getState().activeId || (!!id && x.by.id !== id)) })); };
+onEvent('presence', ev => { if (!ev.online) ghostsGone(ev.userId); });   // MO7: a Ghost Mood goes when its author does, or when we can't hear that any more
 useRealtime.subscribe((s, p) => {
   if (s.status === p.status) return;
-  if (s.status === 'live') { if (wasLive) { sync.markStale(); live.forEach(id => chat.resync(id).then(() => chat.markRead(id)).catch(() => {})); chat.refreshConvs().catch(() => {}); } wasLive = true; }
+  if (p.status === 'live') ghostsGone();
 });
+const readAnew = () => { sync.markStale(); live.forEach(id => chat.resync(id).then(() => chat.markRead(id)).catch(() => {})); chat.refreshConvs().catch(() => {}); };
+onEvent('reconnected', (ev: any) => { if (wasLive) { for (const k of Object.keys(lastRead)) delete lastRead[k];   /* a read mark may have been lost with the connection */
+  if (ev?.full) readAnew(); else live.forEach(id => { chat.markRead(id); }); } wasLive = true; });
+onEvent('resync', () => { setTimeout(() => { if (online()) readAnew(); }, Math.random() * 5000); });   // the server may have lost some for many people at once: not all of them ask in the same second
 // Without the socket, polling covers only the newest page. Older loaded pages are re-read one at a time (chatSync.sweep), never in the background.
 setInterval(() => { if (AppState.currentState === 'active' && online() && useRealtime.getState().status !== 'live') live.forEach(id => { sync.sweep(id, Date.now()).catch(() => {}); }); }, 15_000);

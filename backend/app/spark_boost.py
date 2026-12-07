@@ -15,9 +15,10 @@ Paid boosts spend from the creator's VibeLoop Business ad wallet per boosted imp
 `cpm` — the same ledger path as ads (advertiser_wallet → revenue_ads), so the staging sandbox works for top-ups.
 Only known adults can buy boosts. Staff can award free boosts (impression-capped) with a reason; everything is audited.
 Reports separate paid reach (viewers reached through the boost) from organic reach (all other viewers)."""
+import base64, hashlib, hmac, json
 import datetime as dt
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Integer, BigInteger, and_, or_, select, func, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, Session
@@ -25,6 +26,7 @@ from sqlalchemy.exc import IntegrityError
 from .db import Base, get_db
 from . import models as M
 from .security import current_user, audit
+from .hmac_keys import subkey
 from .perms import perm
 
 router = APIRouter()
@@ -92,7 +94,7 @@ def live(db: Session, kind: str, ids: list[str], now: int | None = None) -> dict
     if not ids: return {}
     from .leaving import no_sale, wallet_owner
     now = now or M.now_ms(); s = settings(db); out = {}
-    for b in db.scalars(select(SparkBoost).where(SparkBoost.target_kind == kind, SparkBoost.target_id.in_(ids), SparkBoost.status == "active")):
+    for b in db.scalars(select(SparkBoost).where(SparkBoost.target_kind == kind, SparkBoost.target_id.in_(ids), SparkBoost.status == "active").order_by(SparkBoost.id)):      # two on one target: always the same one
         if not b.starts_at <= now < b.ends_at: continue
         if no_sale(db, b.author_id): continue
         if b.kind == "paid" and no_sale(db, wallet_owner(db, b.advertiser_id)): continue      # a member boosts from the business's wallet: its owner is asked too
@@ -168,7 +170,60 @@ def charge(db: Session, b: SparkBoost, viewer: M.User) -> bool:
     elif b.max_impressions is not None and b.impressions >= b.max_impressions: b.status = "completed"
     return True
 
-def label(b: SparkBoost) -> dict: return {"boosted": True, "boostLabel": "Boosted", "boostKind": b.kind}
+def by_seen(db: Session, viewer: M.User) -> bool:
+    """Owner decision 51: an impression costs when the app says it was SEEN (POST /boosts/seen). features.boostSeen is OFF until the app tells:
+    an app that doesn't would make every boost free. OFF: charged when handed out, as before."""
+    from .realtime import feature
+    return feature(db, viewer, "boostSeen")
+
+def label(b: SparkBoost, viewer: M.User, kind: str, seen: bool) -> dict:
+    return {"boosted": True, "boostLabel": "Boosted", "boostKind": b.kind, **({"boostToken": seal(b.id, viewer.id, kind, M.now_ms()), "boostSeen": kind} if seen else {})}
+
+TOKEN_MS = 6 * 3_600_000   # a page handed out earlier than this is told too late
+KINDS = ("drop", "video", "blink")
+def kind_of(p: M.Post) -> str: return "video" if p.kind == "motion" or p.media_kind == "video" else "drop"   # as the feed's kind=video
+def _mac(body: bytes) -> bytes: return hmac.new(subkey("boost.seen"), body, hashlib.sha256).digest()[:16]
+def seal(bid: str, uid: str, kind: str, now: int) -> str:
+    """Proof that this boost was handed to this person: without it nothing is counted."""
+    body = json.dumps([bid, uid, kind, now], separators=(",", ":")).encode()
+    return base64.urlsafe_b64encode(body + _mac(body)).decode().rstrip("=")
+def unseal(tok: str, uid: str, kind: str, now: int) -> str | None:
+    try:
+        raw = base64.urlsafe_b64decode(tok + "=" * (-len(tok) % 4)); body, mac = raw[:-16], raw[-16:]
+        if not hmac.compare_digest(mac, _mac(body)): return None
+        b, u, k, at = json.loads(body)
+    except Exception: return None  # noqa: BLE001
+    return b if u == uid and k == kind and 0 <= now - at <= TOKEN_MS else None
+
+class SeenEvent(BaseModel):
+    eventId: str = Field(max_length=60); boostId: str = Field(max_length=400)   # boostId: the boostToken of the item, as it came
+    kind: Literal["drop", "video", "blink"]; at: int
+class SeenIn(BaseModel): events: list[SeenEvent] = Field(min_length=1, max_length=20)
+
+@router.post("/boosts/seen")
+def seen(b: SeenIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What the app really showed. The server decides what counts: handed to this person, still running, still allowed, once a day. One transaction each.
+    503: another request held the boost or the wallet, please tell it again (what was counted isn't counted twice)."""
+    if not delivering(db) or not by_seen(db, u): raise HTTPException(404, "Boosts are off")
+    from .ratelimit import client_ip, enforce_write; enforce_write("promo_event", "boost:" + u.id, client_ip(req))
+    from .v2common import blocked_between
+    n, busy, now = 0, False, M.now_ms()
+    for bid in dict.fromkeys(i for e in b.events if (i := unseal(e.boostId, u.id, e.kind, now))):
+        x = db.get(SparkBoost, bid, populate_existing=True)
+        if not x or x.author_id == u.id or blocked_between(db, u.id, x.author_id): continue
+        t = db.get(M.Post if x.target_kind == "post" else M.Spark, x.target_id)
+        if not t or t.author_id != x.author_id: continue
+        if x.target_kind == "post" and (t.hidden or t.audience != "public" or t.publish_at is not None): continue
+        if x.target_kind == "blink" and (t.close or (t.expires_at or t.at + DAY) <= now): continue
+        r = live(db, x.target_kind, [x.target_id], now).get(x.target_id)
+        if r is None or r.id != x.id or not viewer_ok(db, u, x.author_id): continue
+        if charge(db, x, u): db.commit(); n += 1; continue
+        db.rollback()
+        r = live(db, x.target_kind, [x.target_id], now).get(x.target_id)
+        if r is not None and r.id == bid and not db.scalar(select(BoostImpression.id).where(BoostImpression.boost_id == bid, BoostImpression.viewer_id == u.id, BoostImpression.day == _day(M.now_ms()))): busy = True
+        db.rollback()
+    if busy: raise HTTPException(503, "Busy. Please tell it again")
+    return {"counted": n}
 
 def blink_tray(db: Session, u: M.User, sparks: list, hide: set) -> tuple[list, dict]:
     """Bootstrap hook: move live boosted Blinks to the front of the tray, labelled. Only ones that are ALREADY in `sparks`: that list has been through
@@ -177,7 +232,7 @@ def blink_tray(db: Session, u: M.User, sparks: list, hide: set) -> tuple[list, d
     if not delivering(db, s): return sparks, {}
     now = M.now_ms()
     cand = db.scalars(select(SparkBoost).where(SparkBoost.target_kind == "blink", SparkBoost.status == "active", SparkBoost.author_id != u.id,
-                                               SparkBoost.author_id.not_in(hide or {""}))).all()
+                                               (__import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(SparkBoost.author_id, u.id) if hasattr(hide, "load") else SparkBoost.author_id.not_in(hide or {""})))).all()
     from .blink_rule import for_some
     may = {x.id: x for x in sparks if not for_some(x)}   # a Blink for some is never boosted, also one boosted before that was refused
     bs = live(db, "blink", [b.target_id for b in cand if b.target_id in may], now)
@@ -190,8 +245,9 @@ def blink_tray(db: Session, u: M.User, sparks: list, hide: set) -> tuple[list, d
         if len(picked) >= int(s["maxPerPage"]): break
     if not picked: return sparks, {}
     ids = {sp.id for sp, _ in picked}
-    for _, b in picked: charge(db, b, u)
-    db.commit()
+    if not by_seen(db, u):
+        for _, b in picked: charge(db, b, u)
+        db.commit()
     return [sp for sp, _ in picked] + [x for x in sparks if x.id not in ids], {sp.id: b for sp, b in picked}
 
 
@@ -216,16 +272,24 @@ def _target(db: Session, kind: str, tid: str, owner: str | None = None):
     if kind == "blink" and not public_to_boost(t): raise HTTPException(400, "Only Blinks shared with everyone can be boosted")
     return t
 
-def boost_json(db: Session, b: SparkBoost) -> dict:
-    paid = set(db.scalars(select(BoostImpression.viewer_id).where(BoostImpression.boost_id == b.id).distinct()))
+def _reach(db: Session, b: SparkBoost) -> list[int]:
+    """Different people: those who saw it boosted, and those who only saw it without. Counted in the database: a viral post has millions of viewers."""
     if b.target_kind == "post":
         from .models_signals import PostView
-        viewers = set(db.scalars(select(PostView.viewer_id).where(PostView.post_id == b.target_id).distinct()))
+        who, seen = PostView.viewer_id, PostView.post_id == b.target_id
     else:
-        viewers = set(db.scalars(select(M.SparkView.viewer_id).where(M.SparkView.spark_id == b.target_id)))
+        who, seen = M.SparkView.viewer_id, M.SparkView.spark_id == b.target_id
+    reach = db.scalar(select(func.count(func.distinct(BoostImpression.viewer_id))).where(BoostImpression.boost_id == b.id)) or 0
+    organic = db.scalar(select(func.count(func.distinct(who))).where(seen, ~select(BoostImpression.id).where(BoostImpression.boost_id == b.id, BoostImpression.viewer_id == who).exists())) or 0
+    return [reach, organic]
+
+def boost_json(db: Session, b: SparkBoost) -> dict:
+    from .cache import cache
+    t = db.get(M.Post, b.target_id) if b.target_kind == "post" else None      # small ones exactly; big ones every 10 minutes: a list has up to 500 of them
+    reach, organic = cache.get_or_set(f"boost:reach:{b.id}", 600 if b.impressions + (t.views or 0 if t else 0) >= 1000 else 0, lambda: _reach(db, b))
     return {"id": b.id, "targetKind": b.target_kind, "targetId": b.target_id, "kind": b.kind, "label": "Boosted", "status": b.status,
             "multiplier": b.multiplier_bps / 10000, "budget": b.budget, "spent": b.spent, "maxImpressions": b.max_impressions,
-            "paid": {"impressions": b.impressions, "reach": len(paid)}, "organic": {"reach": len(viewers - paid)},
+            "paid": {"impressions": b.impressions, "reach": reach}, "organic": {"reach": organic},
             "startsAt": b.starts_at, "endsAt": b.ends_at, "reason": b.reason if b.kind == "awarded" else "", "at": b.at}
 
 @router.get("/boosts/quote")

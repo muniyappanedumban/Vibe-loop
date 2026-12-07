@@ -61,6 +61,9 @@ def test_remix_relay(client, riya, admin):
     off(client, admin, "remixRelay"); assert client.get("/addons/b10/relays", headers=riya).status_code == 403
 
 def test_neighbour_nod(client, riya, admin):
+    db = SessionLocal()      # R152: adults only
+    for i in ("usr_riya", "u1", "u2"): x = db.get(M.User, i); x.profile = {**(x.profile or {}), "birthDate": "1995-01-01"}
+    db.commit(); db.close()
     assert client.post("/addons/b10/nod/u1", headers=riya).status_code == 409  # no area yet
     assert client.put("/addons/b10/nod/area", headers=riya, json={"area": "I"}).status_code == 422
     client.put("/addons/b10/nod/area", headers=riya, json={"area": " Indiranagar "})

@@ -5,6 +5,8 @@ The edit document is a multi-track timeline (owner pictures 1–2) kept as data 
   PUT  /posts/{pid}/timeline {version, tracks}   the version you read (409 if someone saved since: never a silent overwrite)
   GET  /posts/{pid}/timeline/history         the last 20 saved versions (undo / restore across sessions)
   POST /posts/{pid}/timeline/restore {version}   a saved version comes back as a NEW version (nothing is lost)
+  POST /posts/{pid}/timeline/render {version}    puts the saved edit on the video (cuts, music, captions), always from the video as it was before
+       any timeline edit, so nothing is applied twice; GET says how far it is
 Tracks: video, voice, captions, translation, gfx, broll, music, sfx, overlay; each {id, kind, hidden, locked, items:[{id, at, until, …}]}.
 A locked track can't be changed by a save (the app unlocks it first). Limits: 12 tracks, 500 items, 0–3600 s, at < until.
 Switch: features.videoTimeline (OFF).
@@ -73,7 +75,27 @@ def _doc(db: Session, pid: str) -> dict:
 
 @router.get("/posts/{pid}/timeline")
 def get_timeline(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u, "videoTimeline"); p = _mine(db, pid, u); return _doc(db, p.id)
+    _need(db, u, "videoTimeline"); p = _mine(db, pid, u); s = _state(p); out = _doc(db, p.id) | s | {"seconds": _seconds(db, s["base"])}; db.commit(); return out
+
+
+def _seconds(db: Session, url: str | None) -> float | None:
+    """The video's real length; measured once when the upload didn't say (a guess would move every item that lies after it)."""
+    mf = db.get(M.MediaFile, (url or "").split("/")[-1].split(".")[0])
+    if mf and not mf.duration_sec:
+        from . import render as R
+        from .routes_uploads import probe_duration
+        path = R.path_of(url or "")
+        if path:
+            try: sec = probe_duration(path)
+            finally: R.release(path)
+            if sec: mf.duration_sec = sec      # the caller commits: render_edit holds the post's row here
+    return float(mf.duration_sec) if mf and mf.duration_sec else None
+
+
+def _state(p: M.Post) -> dict:
+    """render: queued|running|done|failed…; shown: the version the video now has (0 = none); base: the video the timeline's times belong to."""
+    e = p.edit or {}; tl = e.get("tl") or {}; on = tl.get("out") == p.media_url
+    return {"render": e.get("render"), "shown": int(tl.get("version") or 0) if on else 0, "base": (e.get("source") if on else None) or p.media_url}
 
 
 def _save(db: Session, p: M.Post, u: M.User, tracks: list, why: str) -> dict:
@@ -122,6 +144,33 @@ def restore(pid: str, b: RestoreIn, u: M.User = Depends(current_user), db: Sessi
     h = db.get(M.KV, (HIST, p.id)); old = next((r for r in ((h.value if h else None) or []) if r["version"] == b.version), None)
     if not old: raise HTTPException(404, "That version isn't kept any more")
     return _save(db, p, u, old["tracks"], f"restore v{b.version}")
+
+
+class RenderIn(BaseModel): version: int = Field(ge=1)
+
+
+@router.post("/posts/{pid}/timeline/render")
+def render_edit(pid: str, b: RenderIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "videoTimeline")
+    from . import render as R, timeline_render as TR
+    p = db.get(M.Post, pid[:40], with_for_update=True)
+    if not p or p.author_id != u.id or p.hidden or p.media_kind != "video" or not p.media_url: raise HTTPException(404, "Post not found")
+    e = p.edit or {}; doc = _doc(db, p.id)
+    if b.version != doc["version"]: raise HTTPException(409, "This edit was saved somewhere else meanwhile — here is the newer one")
+    if e.get("duetOf"): raise HTTPException(400, "A duet can't be edited on the timeline")
+    if e.get("render") in ("queued", "running"): raise HTTPException(409, "The video is still being prepared. Try again in a minute")
+    if not R.enabled(db, u): raise HTTPException(403, "Video editing isn't available right now")
+    if not e.get("rendered") and (e.get("trimStart") or e.get("trimEnd") or e.get("denoise") or e.get("loudness") or float(e.get("speed") or 1) != 1):   # its trim and sound must be in the file first, or it would come back
+        R.enqueue(db, p, u); db.commit(); raise HTTPException(409, "The video is still being prepared. Try again in a minute")
+    cuts = TR.cuts_of(doc); base = _state(p)["base"]
+    if len(cuts) > TR.MAX_CUTS: raise HTTPException(400, f"At most {TR.MAX_CUTS} cuts in one video")
+    sec = _seconds(db, base)
+    if cuts and sec and TR.after(sec, cuts) < 1: raise HTTPException(400, "These cuts leave nothing of the video")
+    # on the post itself, so an approval given to the old version (ads) no longer fits from this moment
+    p.edit = {**e, "tl": {**(e.get("tl") or {}), "asked": [doc["version"], M.now_ms()]}}
+    R.enqueue(db, p, u, src=base, timeline={"version": doc["version"], "tracks": doc["tracks"]})
+    audit(db, u.handle, "timeline.render", f"{p.id} v{doc['version']}"); db.commit()
+    return _state(p)
 
 
 # ---------------- captions out ----------------

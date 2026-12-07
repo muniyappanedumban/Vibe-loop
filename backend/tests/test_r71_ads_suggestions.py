@@ -5,7 +5,8 @@ from app.config_resolver import BASE
 from tests.test_ad_creatives import setup, fake_provider  # noqa: F401
 pytestmark = pytest.mark.usefixtures("dated")
 
-def test_off_by_default_and_own_campaign_only(client, admin, riya, monkeypatch):
+def test_off_when_switched_off_and_own_campaign_only(client, admin, riya, monkeypatch):
+    import app.config_resolver as _CR; [monkeypatch.setitem(_CR.BASE["features"], _k, False) for _k in ("adworks.ai",)]   # R112 put these ON in BASE; this test checks the switch when OFF
     a, cp = setup(client, admin, riya)
     assert client.get(f"/business/campaigns/{cp['id']}/suggestions", headers=riya).json() == {"enabled": False, "items": []}
     b = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}   # the admin turns it on, as on All Switches
@@ -17,7 +18,7 @@ def test_off_by_default_and_own_campaign_only(client, admin, riya, monkeypatch):
     assert client.get(f"/business/campaigns/{cp['id']}/suggestions", headers=other).status_code == 404
 
 def test_rules_read_the_campaign():
-    from types import SimpleNamespace as N
+    from app.models_ads import Campaign as N      # the real class: its numbers are read through its session
     from app.ads_suggestions import suggestions
     from app.db import SessionLocal
     now = 10 * 86_400_000
@@ -28,7 +29,7 @@ def test_rules_read_the_campaign():
 
 def test_status_lines_follow_the_real_campaign_states():
     """vibeloop3: campaigns use pending / changes / approved (routes_advertisers), not other names."""
-    from types import SimpleNamespace as N
+    from app.models_ads import Campaign as N      # the real class: its numbers are read through its session
     from unittest.mock import patch
     from app.ads_suggestions import suggestions
     now = 10 * 86_400_000

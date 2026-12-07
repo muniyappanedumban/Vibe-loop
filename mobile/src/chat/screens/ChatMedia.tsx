@@ -1,11 +1,13 @@
 // V7-CHAT: everything shared in one Hush chat — Photos & videos (grid + viewer), Files, Links. Newest first, pages back.
+import { confirm } from '../../lib/dialog';
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import { openLinkSafely } from '../../lib/linkSafety';
 import React, { useEffect, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { Skeleton } from '../../lib/motion';
 import { View, Text, Pressable, Image, Linking, ActivityIndicator } from 'react-native';
 import { useFeature } from '../../lib/config';
-import { Alert, Platform } from 'react-native';
 import { CScreen, CHeader, CCard, CRow, CSegmented, CInput, ct, when } from '../ui';
 import { useCatalogOn, itemId } from '../../lib/catalog10k';
 import { CC } from '../theme';
@@ -16,13 +18,14 @@ import { absUrl, useMediaViewer } from '../media';
 type Kind = 'media' | 'files' | 'links';
 const size = (b?: number) => (!b ? '' : b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
-export function ChatMedia({ route, navigation }: any) {
+function ChatMediaScreen({ route, navigation }: any) {
   const repostOn = useFeature('hushToGlow');  // #368 owner's own Hush media → Glow (explicit, never automatic)
   const id: string = route?.params?.id; const title: string = route?.params?.title ?? 'Chat';
   const [kind, setKind] = useState<Kind>('media'); const [items, setItems] = useState<any[]>([]); const [next, setNext] = useState<number | null>(null);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const { open, viewer } = useMediaViewer();
   const load = (before?: number | null) => { setBusy(true); setErr(null);
     chat.convMedia(id, kind, before).then(r => { setItems(x => (before ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => setErr(e.message ?? 'Could not load')).finally(() => setBusy(false)); };
+  usePulled(() => load(null));
   useEffect(() => { setItems([]); setQ(''); load(null); }, [kind, id]);
   // CAT10K M052.A05: filter the loaded files by name (links by address). Loads more pages as you scroll, as before.
   const findOn = useCatalogOn(itemId(52, 5, 1), 'hush'); const [q, setQ] = useState('');
@@ -55,12 +58,12 @@ export function ChatMedia({ route, navigation }: any) {
     </CScreen>{viewer}</View>
   );
 }
+export const ChatMedia = withVault('ChatMedia', ChatMediaScreen);
 
 /** #368: your OWN photo/video from Hush becomes a public Glow Drop only when you confirm. Others' media can't be picked here
  *  (and the server refuses to make anyone else's chat file public). Snaps are never offered. */
 function repostToGlow(navigation: any, url: string, kind: 'image' | 'video') {
   const go = () => navigation.navigate('NewPost', { fromHush: { url, kind } });
   const msg = 'This makes a public copy in Glow (and on the VibeLoop website if public). The chat itself stays private.';
-  if (Platform.OS === 'web') { if ((globalThis as any).confirm?.(msg)) go(); return; }
-  Alert.alert('Post to Glow?', msg, [{ text: 'Cancel', style: 'cancel' }, { text: 'Continue', onPress: go }]);
+  confirm({ title: 'Post to Glow?', message: msg, ok: 'Continue' }).then(yes => { if (yes) go(); });
 }

@@ -1,4 +1,7 @@
+import { FeeLine } from '../components/FeeLine';
+import { PlanTrial } from '../components/PlanTrial';
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { date } from '../lib/locale';
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
 // Payments use the payment provider's hosted checkout (one checkout: the server picks the gateway) — no card data touches the app.
@@ -7,8 +10,10 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Row, Tag, NotReady, useToast, Section } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Row, Tag, NotReady, useToast, Section, Remark, Toggle } from '../components/UI';
 import { Icon } from '../components/Icon';
+import * as DocumentPicker from 'expo-document-picker';
+import { uploadMedia } from '../lib/uploads';
 import { Media } from '../components/Lens';
 import { mediaUri } from './Studio';
 import { call, online, useSession } from '../lib/api';
@@ -16,14 +21,15 @@ import { useConfig, useT } from '../lib/config';
 import { creator } from '../store/useSocial';
 import { openPaymentResult } from './Payments';
 import { RefundRule } from '../components/RefundRule';
+import { PlanBuy } from '../components/PlanBuy';
 
 export const useMoney = (flag?: string) => useConfig(s => s.cfg.features.money === true && (!flag || s.cfg.features[flag] === true));
 type Price = { amount: number; currency: string; display: string };
 type Product = { id: string; creatorId: string; title: string; desc: string; price: Price; mediaUrl?: string | null; locked?: boolean; owned?: boolean; kind: string; stock?: number | null; active: boolean };
-type Plan = { id: string; name: string; perks: string[]; period: string; price: Price };
+type Plan = { trialDays?: number; id: string; name: string; perks: string[]; period: string; price: Price };
 
-function Off({ what }: { what: string }) {
-  return <Screen><Header title={what} /><Card style={{ alignItems: 'center', gap: 8, paddingVertical: 30 }}><Icon name="lock" size={40} color={C.inkSoft} /><Text style={T.h3}>{$t("app.screens.Money2.not_switched_on", "Not switched on")}</Text><Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Money2.vibeloop_hasn_t_enabled", "VibeLoop hasn't enabled")} {what} {$t("app.screens.Money2.in_your_region_yet", "in your region yet.")}</Text></Card></Screen>;
+function Off({ what }: { what: string }) {   // R114 remark: the money switch's note
+  return <Screen><Header title={what} /><Card style={{ alignItems: 'center', gap: 8, paddingVertical: 30 }}><Icon name="lock" size={40} color={C.inkSoft} /><Text style={T.h3}>{$t("app.screens.Money2.not_switched_on", "Not switched on")}</Text><Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Money2.vibeloop_hasn_t_enabled", "VibeLoop hasn't enabled")} {what} {$t("app.screens.Money2.in_your_region_yet", "in your region yet.")}</Text><Remark feature="money" /></Card></Screen>;
 }
 export async function checkout(path: string, body: any, show: (m: string, k?: 'ok' | 'err') => void) {
   try {
@@ -52,6 +58,7 @@ export async function openPurchase(id: string, show: (m: string, k?: 'ok' | 'err
 export function Purchases({ navigation }: any) {
   const [xs, setXs] = useState<(Product & { paidAt?: number | null })[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => { setErr(null); call<any[]>('GET', '/me/purchases').then(setXs).catch(e => setErr(e.message)); };
+  usePulled(() => load());
   useEffect(load, []);
   return (
     <View style={{ flex: 1 }}><Screen>
@@ -67,23 +74,53 @@ export function Purchases({ navigation }: any) {
   );
 }
 
+const pickFile = async () => {
+  const r = await require('expo-document-picker').getDocumentAsync({ copyToCacheDirectory: true, multiple: false }); const a = r.canceled ? null : r.assets[0];
+  return a ? { uri: a.uri as string, mime: (a.mimeType ?? 'application/octet-stream') as string, name: a.name as string } : null;
+};
+/** A new Kiosk item. A paid one needs the file its buyers get; the server may ask to look at the price again (R71 priceCheck): then the item stays listed and the form stays open. */
+function SellForm({ show, reload, onDone }: { show: (m: string, k?: any) => void; reload: () => void; onDone: () => void }) {
+  const [title, setTitle] = useState(''); const [price, setPrice] = useState(''); const [desc, setDesc] = useState('');
+  const [file, setFile] = useState<{ url: string; name: string } | null>(null); const [rights, setRights] = useState(false); const [busy, setBusy] = useState(''); const [made, setMade] = useState<{ id: string; note: string } | null>(null);
+  const pick = async () => {
+    try {
+      const a = await pickFile(); if (!a) return;
+      setBusy($t("app.screens.Money2.uploading", "Uploading…")); const up = await uploadMedia(a.uri, a.mime, a.name, p => setBusy(`${$t("app.screens.Money2.uploading", "Uploading…")} ${Math.round(p * 100)}%`)); setFile({ url: up.url, name: a.name }); setRights(false);
+    }
+    catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); }
+  };
+  const save = async () => {
+    const paise = Number(price) * 100; setBusy($t("app.screens.Money2.saving", "Saving…"));
+    try {
+      const r = made ? await call<any>('PATCH', `/store/products/${made.id}`, { price: paise })
+        : await call<any>('POST', '/store/products', { title: title.trim(), desc, price: paise, currency: 'INR', kind: 'digital', mediaUrl: file?.url ?? null, rightsDeclared: !!file && rights });
+      reload(); if (r.priceNote) setMade({ id: r.id, note: r.priceNote }); else { show('Listed in your Kiosk'); onDone(); }
+    } catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); }
+  };
+  return <Card style={{ marginBottom: 12 }}>
+    {made ? null : <Field label={$t("app.screens.Money2.product_name", "Product name")} value={title} onChangeText={setTitle} placeholder={$t("app.screens.Money2.chai_core_preset_pack", "Chai-core preset pack")} />}
+    <Field label={$t("app.screens.Money2.price_in", "Price in ₹")} value={price} onChangeText={t => setPrice(t.replace(/[^\d]/g, ''))} keyboardType="numeric" placeholder="149" />
+    {made ? <><Text accessibilityLiveRegion="polite" style={[T.body, { marginBottom: 8 }]}>{made.note}</Text>
+      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn small title={$t("app.screens.Money2.save_this_price", "Save this price")} disabled={!!busy} onPress={save} /><Btn small kind="ghost" title={$t("app.screens.Money2.price_is_right", "The price is right")} disabled={!!busy} onPress={onDone} /></View></>
+    : <><Field label={$t("app.screens.Money2.what_s_inside", "What's inside")} value={desc} onChangeText={setDesc} multiline />
+      <Btn kind="ghost" icon="plus" title={file ? file.name : $t("app.screens.Money2.add_the_file", "Add the file buyers get")} disabled={!!busy} onPress={pick} style={{ marginBottom: 8 }} />
+      {file ? <Row title={$t("app.screens.Money2.rights", "I own this file or may sell it")} right={<Toggle label={$t("app.screens.Money2.rights", "I own this file or may sell it")} value={rights} onChange={setRights} />} /> : null}
+      <Btn title={busy || $t("app.screens.Money2.list_it", "List it")} icon="shop" disabled={!!busy || !title.trim() || (file ? !rights : Number(price) > 0)} onPress={save} />
+      <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Money2.platform_fee_is_shown_to_buyers_before_t", "Platform fee is shown to buyers before they pay.")}</Text></>}
+  </Card>;
+}
+
 export function Stash({ navigation }: any) {
   const on = useMoney('store'); const tr = useT(); const [items, setItems] = useState<Product[]>([]); const [err, setErr] = useState<string | null>(null); const [loading, setLoading] = useState(true); const { toast, show } = useToast();
-  const [title, setTitle] = useState(''); const [price, setPrice] = useState(''); const [desc, setDesc] = useState(''); const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(false);
   const load = () => { if (!online()) { setErr('Sign in to see the Kiosk.'); setLoading(false); return; } setErr(null); setLoading(true); call<Product[]>('GET', '/store').then(setItems).catch(e => setErr(e.message)).finally(() => setLoading(false)); };
+  usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Off what={tr('name.store', 'Kiosk')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={tr('name.store', 'Kiosk')} sub={$t("app.screens.Money2.creator_drops_presets_zines_guides", "Creator drops: presets, zines, guides")} right={<Pressable onPress={() => setAdding(!adding)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{adding ? 'Close' : '+ Sell'}</Text></Pressable>} />
-      {adding ? (
-        <Card style={{ marginBottom: 12 }}>
-          <Field label={$t("app.screens.Money2.product_name", "Product name")} value={title} onChangeText={setTitle} placeholder={$t("app.screens.Money2.chai_core_preset_pack", "Chai-core preset pack")} />
-          <Field label={$t("app.screens.Money2.price_in", "Price in ₹")} value={price} onChangeText={t => setPrice(t.replace(/[^\d]/g, ''))} keyboardType="numeric" placeholder="149" />
-          <Field label={$t("app.screens.Money2.what_s_inside", "What's inside")} value={desc} onChangeText={setDesc} multiline />
-          <Btn title={$t("app.screens.Money2.list_it", "List it")} icon="shop" onPress={() => call('POST', '/store/products', { title, desc, price: Number(price) * 100, currency: 'INR', kind: 'digital' }).then(() => { show('Listed in your Kiosk'); setAdding(false); setTitle(''); setPrice(''); setDesc(''); load(); }).catch(e => show(e.message, 'err'))} />
-          <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Money2.platform_fee_is_shown_to_buyers_before_t", "Platform fee is shown to buyers before they pay.")}</Text>
-        </Card>) : null}
+      {adding ? <SellForm show={show} reload={load} onDone={() => setAdding(false)} /> : null}
       <Btn small kind="ghost" title={$t("app.screens.Money2.my_purchases", "My purchases")} icon="download" style={{ alignSelf: 'flex-start', marginBottom: 8 }} onPress={() => navigation.navigate('Purchases')} />
       <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}
@@ -122,18 +159,20 @@ function SubHistory() {
 
 // R67 no duplicates: the plan itself (see, cancel, resume, change) lives on one screen, My plan (MyPlan.tsx, vibeloop5 7d679c7f).
 
-export function BackstagePass({ navigation }: any) {
+export function BackstagePass({ navigation, route }: any) {
+  const forBiz = route?.params?.type === 'business';
   const on = useMoney('subscriptions'); const tr = useT(); const [plans, setPlans] = useState<Plan[]>([]); const [loading, setLoading] = useState(true); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => {
     if (!online()) { setErr('Sign in to see Backstage Pass plans.'); setLoading(false); return; }
     setErr(null); setLoading(true);
-    call<Plan[]>('GET', '/money/plans').then(setPlans).catch(e => setErr(e.message)).finally(() => setLoading(false)); call('GET', '/money/me').then(setMe).catch(() => {});
+    call<Plan[]>('GET', forBiz ? '/money/plans?type=business' : '/money/plans').then(setPlans).catch(e => setErr(e.message)).finally(() => setLoading(false)); call('GET', '/money/me').then(setMe).catch(() => {});
   };
+  usePulled(() => { if (on) load(); });
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Off what={tr('name.subscription', 'Backstage Pass')} />;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={tr('name.subscription', 'Backstage Pass')} sub={$t("app.screens.Money2.support_creators_unlock_extras", "Support creators, unlock extras")} />
+      <Header title={forBiz ? $t("app.screens.BusinessPage.plans", "Business plans") : tr('name.subscription', 'Backstage Pass')} sub={forBiz ? $t("app.screens.BusinessPage.plans_sub", "Optional. You can have one plan at a time, for you or your business.") : $t("app.screens.Money2.support_creators_unlock_extras", "Support creators, unlock extras")} />
       <Shine motionKey="both.subscription_badge" loops={2}><Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title={$t("app.screens.Money2.my_plan", "My plan")} sub={$t("app.screens.Money2.see_change_or_cancel_it", "See, change or cancel it")} onPress={() => navigation.navigate('Subscription')} /></Card></Shine><SubHistory />
       <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}
@@ -143,7 +182,8 @@ export function BackstagePass({ navigation }: any) {
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{p.name}</Text>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 32, marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: 14 }}> / {p.period}</Text></Text>
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
-          <Btn kind="lime" title={$t("app.screens.Money2.get_the_pass", "Get the pass")} style={{ marginTop: 12 }} onPress={() => checkout('/money/subscribe', { planId: p.id }, show)} />
+          <PlanBuy planId={p.id} onBuy={b => checkout('/money/subscribe', b, show)} />
+          {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('Subscription')} onError={m => show(m, 'err')} /> : null}
         </LinearGradient>))}
       {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_available_in_your_country_yet", "No plans available in your country yet.")}</Text> : null}
       <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Money2.prices_are_set_by_vibeloop_per_country_a", "Prices are set by VibeLoop per country and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>
@@ -160,7 +200,7 @@ export function Props({ route }: any) {
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{[2000, 5000, 10000, 25000].map(a => <Chip key={a} label={`₹${a / 100}`} active={amt === a} onPress={() => setAmt(a)} />)}</View>
       <View style={{ marginTop: S.lg }}><Field label={$t("app.screens.Money2.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={120} /></View>
       <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
-      <RefundRule creatorId={to} />
+      <RefundRule creatorId={to} /><FeeLine kind="tip" amount={amt} creatorId={to} />
       <Btn title={`Send ₹${amt / 100} Props`} icon="star" onPress={() => checkout('/money/tips', { to, amount: amt, note }, show)} />
     </Screen>{toast}</View>
   );
@@ -201,6 +241,7 @@ export function RefundRequests({ route }: any) {
   const orderId: string | undefined = route?.params?.orderId; const { toast, show } = useToast();
   const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const [reason, setReason] = useState('not_received'); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
   const load = () => { setErr(null); call<any[]>('GET', '/me/refund-requests').then(setRows).catch(e => setErr(e.status === 404 ? 'Refund requests are not available yet.' : e.message)); };
+  usePulled(() => load());
   useEffect(load, []);
   const open = rows?.find(r => r.orderId === orderId && ['requested', 'approved'].includes(r.status));
   const ask = async () => { setBusy(true); try { await call('POST', '/me/refund-requests', { orderId, reason, note: note.trim() }); show('Refund requested'); setNote(''); load(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };

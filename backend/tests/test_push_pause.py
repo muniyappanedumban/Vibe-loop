@@ -39,6 +39,7 @@ def test_through_the_gate(client, riya, monkeypatch, until, message):
         db.add(M.PushToken(user_id="usr_riya", token="fcm-test-token", provider="fcm", platform="android")); db.commit()
     assert _sent(monkeypatch, "usr_riya", "security") is True                                 # whatever is stored
     assert _sent(monkeypatch, "usr_riya", "comment") is message
+    for kind in ("addon", "jobs"): assert _sent(monkeypatch, "usr_riya", kind) is message      # no category, but nothing about the account
 
 def test_api_limits(client, riya):
     assert client.put("/me/push-pause", headers=riya, json={"minutes": PAUSE_MAX_MIN + 1}).status_code == 422

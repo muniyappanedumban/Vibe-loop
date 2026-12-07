@@ -1,9 +1,10 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
 from .config import (DATABASE_URL, DATABASE_READ_URL, PGBOUNCER, POOL_SIZE, MAX_OVERFLOW, POOL_RECYCLE, POOL_TIMEOUT, STATEMENT_TIMEOUT_MS)
+from .readable import dumps, guard
 
 def make_engine(url: str):
-    if url.startswith("sqlite"): return create_engine(url, connect_args={"check_same_thread": False})
+    if url.startswith("sqlite"): return create_engine(url, hide_parameters=True, connect_args={"check_same_thread": False})
     # Pool sized from env; pre-ping drops dead connections; recycle avoids LB/PgBouncer idle cuts.
     # statement_timeout bounds any single query so one slow request can't pin a connection forever.
     args: dict = {}
@@ -12,8 +13,9 @@ def make_engine(url: str):
         # Set the timeout on the role instead:  ALTER ROLE vibeloop SET statement_timeout = '15s';
         args["prepare_threshold"] = None
     elif STATEMENT_TIMEOUT_MS > 0: args["options"] = f"-c statement_timeout={STATEMENT_TIMEOUT_MS}"
-    return create_engine(url, pool_pre_ping=True, pool_size=POOL_SIZE, max_overflow=MAX_OVERFLOW, pool_recycle=POOL_RECYCLE,
-                         pool_timeout=POOL_TIMEOUT, connect_args=args)
+    # hide_parameters: an error of the database never repeats the values of its query (phone numbers, texts) in a log
+    return guard(create_engine(url, hide_parameters=True, json_serializer=dumps, pool_pre_ping=True, pool_size=POOL_SIZE, max_overflow=MAX_OVERFLOW, pool_recycle=POOL_RECYCLE,
+                         pool_timeout=POOL_TIMEOUT, connect_args=args))
 
 engine = make_engine(DATABASE_URL)
 # Read replica: opt-in via DATABASE_READ_URL; otherwise the same engine as writes.

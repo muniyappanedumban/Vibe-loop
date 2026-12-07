@@ -15,7 +15,7 @@ from typing import Literal
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Text, BigInteger, ForeignKey, Index, select
+from sqlalchemy import String, Text, BigInteger, ForeignKey, Index, case, func, or_, select
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -23,10 +23,11 @@ from .models import now_ms, nid
 from .security import current_user, audit
 from .ratelimit import write_limit
 from .perms import perm
+from . import hood_rooms as HR
 
 router = APIRouter()
 MOD = perm("moderation")
-TOKEN_TTL = 2 * 3600
+TOKEN_TTL = 10 * 60      # checked only when connecting; the media server renews it for connected people. Short: somebody who was removed could come back with theirs until it ends
 
 
 class LiveComment(Base):
@@ -44,7 +45,7 @@ def _on(db: Session, u: M.User):
 def _server(db: Session) -> dict:
     from .routes_integrations import get_config
     cfg = get_config(db, "livekit")
-    if not cfg: raise HTTPException(503, "Live needs the media server, which isn't set up yet")
+    if not cfg: raise HTTPException(503, "Live isn't available yet")
     return cfg
 
 AUDIO_PREFIX = "liveaudio_"   # SOC-098: an audio room is a live whose room name has this prefix (no new column)
@@ -81,8 +82,8 @@ def _live_json(v: M.LiveEvent, host: M.User | None = None) -> dict:
             "status": v.status, "audience": v.audience, "startedAt": v.started_at, "endedAt": v.ended_at, "peakViewers": v.peak_viewers, "at": v.at,
             "mode": "audio" if (v.room or "").startswith(AUDIO_PREFIX) else "video"}
 
-def _get(db: Session, lid: str) -> M.LiveEvent:
-    v = db.get(M.LiveEvent, lid)
+def _get(db: Session, lid: str, lock: bool = False) -> M.LiveEvent:
+    v = db.get(M.LiveEvent, lid, with_for_update=lock, populate_existing=lock)
     if not v or not v.room: raise HTTPException(404, "Live not found")
     return v
 
@@ -90,6 +91,7 @@ def _may_watch(db: Session, v: M.LiveEvent, u: M.User):
     from .v2common import blocked_between
     from .leaving import gone_for
     if v.author_id != u.id and (blocked_between(db, u.id, v.author_id) or gone_for(u, db.get(M.User, v.author_id))): raise HTTPException(404, "Live not found")
+    if v.audience == HR.HOOD and not HR.inside(db, v, u): raise HTTPException(404, "Live not found")
     if v.audience == "followers" and v.author_id != u.id and not db.get(M.Edge, (u.id, "follow", v.author_id)):
         raise HTTPException(403, "This live is for followers")
     if v.author_id != u.id and u.id in _mod(db, v.id).get("removed", []): raise HTTPException(403, "The host removed you from this live")
@@ -98,9 +100,33 @@ def _mod(db: Session, lid: str) -> dict:
     row = db.get(M.KV, ("live_mod", lid)); return dict(row.value or {}) if row else {}
 
 
+HOST_GONE_MS = 3 * 60_000      # the host's app says every 15 s that it is there
+HOST_SILENT_MS = 6 * 3600_000      # an older phone app never says it
+
+def one_live(db: Session, u: M.User) -> None:
+    from sqlalchemy import text
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"live:{u.id}"})      # a double tap starts one
+    if db.scalar(select(M.LiveEvent.id).where(M.LiveEvent.author_id == u.id, M.LiveEvent.status == "live")): raise HTTPException(409, "You're already live. Open it from the list of lives to go on or to end it.")
+
+def sweep(db: Session) -> int:
+    """The host's phone died or lost the network: without this the live stayed "live" for ever, and the host could not start another."""
+    n, now = 0, now_ms()
+    for lid in db.scalars(select(M.LiveEvent.id).where(M.LiveEvent.status == "live", M.LiveEvent.room.is_not(None), M.LiveEvent.started_at < now - HOST_GONE_MS).order_by(M.LiveEvent.started_at).limit(2000)).all():
+        b = db.get(M.KV, ("live_beat", lid))
+        if b and int((b.value or {}).get("at") or 0) >= now - HOST_GONE_MS: continue
+        if not b and db.get(M.LiveEvent, lid).started_at > now - HOST_SILENT_MS: continue
+        v = _get(db, lid, lock=True); ours = v.status == "live"
+        if ours:
+            _finish(db, v, "ended"); n += 1; audit(db, "system", "live.host_gone", lid)
+            db.add(M.Notice(user_id=v.author_id, kind="live", title="Your live has ended", body="The connection to your phone was lost for a few minutes.", route="LiveRoom", params={"id": lid}))
+        db.commit()
+        if ours: _close(db, v.room)
+    return n
+
 class StartIn(BaseModel):
     title: str = Field(min_length=3, max_length=120); audience: Literal["everyone", "followers"] = "everyone"
     mode: Literal["video", "audio"] = "video"   # SOC-098 Audio Room: voice only, the host's token can't publish camera
+    townId: str | None = Field(default=None, max_length=40)      # an audio room for this Hood's members (hood_rooms.py)
 
 @router.post("/live")
 def start(b: StartIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
@@ -108,16 +134,21 @@ def start(b: StartIn, u: M.User = Depends(write_limit("post")), db: Session = De
     _on(db, u)
     from .adult import need_adult; need_adult(u, "Going live is for adults")
     from .routes_trust import assert_not_restricted
-    assert_not_restricted(u); cfg = _server(db)
-    if db.scalar(select(M.LiveEvent.id).where(M.LiveEvent.author_id == u.id, M.LiveEvent.status == "live")): raise HTTPException(409, "You're already live")
-    v = M.LiveEvent(id=nid("lv"), author_id=u.id, title=b.title.strip(), at=now_ms(), hue=(u.hue or 200), status="live", audience=b.audience, started_at=now_ms())
-    v.room = f"{AUDIO_PREFIX if b.mode == 'audio' else 'live_'}{v.id}"; db.add(v); db.flush(); audit(db, u.handle, "live.start", v.id); db.commit()
+    assert_not_restricted(u)
+    if b.townId: HR.may_start(db, u, b.townId); b.mode = "audio"
+    cfg = _server(db)
+    one_live(db, u)
+    v = M.LiveEvent(id=nid("lv"), author_id=u.id, title=b.title.strip(), at=now_ms(), hue=(u.hue or 200), status="live", audience=HR.HOOD if b.townId else b.audience, started_at=now_ms())
+    v.room = f"{AUDIO_PREFIX if b.mode == 'audio' else 'live_'}{v.id}"; db.add(v)
+    if b.townId: db.add(M.KV(ns=HR.NS, key=v.id, value={"town": b.townId}))
+    db.flush(); audit(db, u.handle, "live.start", v.id); db.commit()
     return {**_live_json(v), "url": cfg["url"], "token": room_token(cfg, v.room, u.id, u.name, publish=True)}
 
 @router.get("/live")
-def live_now(limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def live_now(limit: int = Query(30, ge=1, le=100), town: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    rows = db.scalars(select(M.LiveEvent).where(M.LiveEvent.status == "live").order_by(M.LiveEvent.started_at.desc()).limit(limit)).all()
+    which = M.LiveEvent.id.in_(HR.running(town)) if town else M.LiveEvent.audience != HR.HOOD      # a Hood's rooms are listed in the Hood only
+    rows = db.scalars(select(M.LiveEvent).where(M.LiveEvent.status == "live", which).order_by(M.LiveEvent.started_at.desc()).limit(limit)).all()
     hosts = {h.id: h for h in db.scalars(select(M.User).where(M.User.id.in_([v.author_id for v in rows] or [""])))}
     out = []
     for v in rows:
@@ -141,8 +172,11 @@ def report_viewers(lid: str, b: JoinIn, u: M.User = Depends(current_user), db: S
     """The host's app reports the participant count it sees; only the peak is kept (an operational number, not a payout basis)."""
     _on(db, u); v = _get(db, lid)
     if v.author_id != u.id: raise HTTPException(403, "Only the host can report viewers")
-    if b.viewers is not None and b.viewers > (v.peak_viewers or 0): v.peak_viewers = b.viewers; db.commit()
-    return {"peakViewers": v.peak_viewers}
+    if b.viewers is not None and b.viewers > (v.peak_viewers or 0): v.peak_viewers = b.viewers
+    if v.status == "live":
+        from .kvutil import kv_put
+        kv_put(db, "live_beat", v.id, {"at": now_ms()})
+    db.commit(); return {"peakViewers": v.peak_viewers, "status": v.status}      # the host hears here that staff stopped it
 
 class CommentIn(BaseModel): text: str = Field(min_length=1, max_length=300)
 
@@ -164,23 +198,33 @@ def comments(lid: str, after: int = Query(0, ge=0), u: M.User = Depends(current_
     _on(db, u); v = _get(db, lid); _may_watch(db, v, u)
     rows = db.execute(select(LiveComment, M.User.handle).join(M.User, M.User.id == LiveComment.user_id)
                       .where(LiveComment.live_id == v.id, LiveComment.at > after).order_by(LiveComment.at).limit(200)).all()
-    from .leaving import leaving_ids
+    from .leaving import Leaving
     from .v2common import blocked_between
-    away = leaving_ids(db) - {u.id}
+    away = Leaving(db, but=u.id).load(c.user_id for c, _ in rows)
     return [{"id": c.id, "text": c.text, "by": h, "at": c.at, "mine": c.user_id == u.id} for c, h in rows if c.user_id not in away and not blocked_between(db, u.id, c.user_id)]
 
-def _finish(db: Session, v: M.LiveEvent, status: str) -> bool:
+def _finish(db: Session, v: M.LiveEvent, status: str) -> None:
+    """The caller saves, then closes the room (_close)."""
     v.status = status; v.ended_at = now_ms()
+    if beat := db.get(M.KV, ("live_beat", v.id)): db.delete(beat)
+    if v.audience == HR.HOOD and (r := db.get(M.KV, (HR.NS, v.id))): db.delete(r)
+
+def _close(db: Session, room: str) -> bool:
+    """After it is saved: nothing is held while the media server answers."""
     from .routes_integrations import get_config
-    cfg = get_config(db, "livekit")
-    return close_room(cfg, v.room) if cfg else False
+    cfg = get_config(db, "livekit"); db.commit()
+    return close_room(cfg, room) if cfg else False
+
+def drop_person(db: Session, room: str, uid: str) -> None:
+    """After it is saved, like _close."""
+    cfg = _server(db); db.commit(); remove_participant(cfg, room, uid)
 
 @router.post("/live/{lid}/end")
 def end(lid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); v = _get(db, lid)
-    if v.author_id != u.id: raise HTTPException(403, "Only the host can end this live")
+    _on(db, u); v = _get(db, lid, lock=True)      # a stop by staff at the same moment stays a stop
+    if v.author_id != u.id and not HR.staff(db, v, u.id): raise HTTPException(403, "Only the host can end this live")
     if v.status != "live": return _live_json(v)
-    closed = _finish(db, v, "ended"); audit(db, u.handle, "live.end", v.id); db.commit()
+    _finish(db, v, "ended"); audit(db, u.handle, "live.end", v.id); db.commit(); closed = _close(db, v.room)
     return {**_live_json(v), "roomClosed": closed}
 
 class StopIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
@@ -188,17 +232,33 @@ class StopIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
 @router.post("/admin/live/{lid}/stop")
 def emergency_stop(lid: str, b: StopIn, a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     """Moderator emergency stop: ends the broadcast and closes the media room; the host is told why."""
-    v = _get(db, lid)
+    v = _get(db, lid, lock=True)
     if v.status != "live": raise HTTPException(409, "This live isn't running")
-    closed = _finish(db, v, "stopped")
-    db.add(M.Notice(user_id=v.author_id, kind="safety", title="Your live was stopped", body=b.reason.strip(), route="Account"))
-    audit(db, a.handle, "live.stop", f"{v.id} {b.reason[:120]}"); db.commit()
+    _finish(db, v, "stopped")
+    db.add(M.Notice(user_id=v.author_id, kind="safety", title="Your live was stopped", body=b.reason.strip(), route="AccountStanding"))
+    audit(db, a.handle, "live.stop", f"{v.id} {b.reason[:120]}"); db.commit(); closed = _close(db, v.room)
     return {**_live_json(v), "roomClosed": closed}
 
 @router.get("/admin/live")
 def admin_live(status: Literal["live", "ended", "stopped"] = "live", a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    rows = db.scalars(select(M.LiveEvent).where(M.LiveEvent.status == status, M.LiveEvent.room.is_not(None)).order_by(M.LiveEvent.at.desc()).limit(200))
-    return [_live_json(v) for v in rows]
+    reported = select(M.Ticket.id).where(M.Ticket.target_type == "user", M.Ticket.target_id == M.LiveEvent.author_id, M.Ticket.status.not_in(("closed", "actioned"))).exists()
+    flagged = select(M.SpamFlag.id).where(M.SpamFlag.user_id == M.LiveEvent.author_id, M.SpamFlag.status == "open").exists()
+    first = [case((or_(reported, flagged), 0), else_=1)] if status == "live" else []  # with more than 200 running, a reported host is never cut off
+    rows = db.scalars(select(M.LiveEvent).where(M.LiveEvent.status == status, M.LiveEvent.room.is_not(None)).order_by(*first, M.LiveEvent.at.desc()).limit(200)).all()
+    ids = [v.author_id for v in rows]; hosts = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))}
+    if status != "live": return [_live_json(v, hosts.get(v.author_id)) for v in rows]
+    why = _look_first(db, hosts)
+    return sorted(({**_live_json(v, hosts.get(v.author_id)), "reasons": why.get(v.author_id, [])} for v in rows), key=lambda x: (-len(x["reasons"]), -x["peakViewers"]))
+
+def _look_first(db: Session, hosts: dict[str, M.User]) -> dict[str, list[str]]:
+    """R71: why staff should look at somebody's stream before the others. Plain facts, no hidden score, and nothing is stopped by them."""
+    from .routes_trust import st
+    t, ids = now_ms(), list(hosts); week = 7 * 86_400_000
+    def count(col, *where): return dict(db.execute(select(col, func.count()).where(col.in_(ids), *where).group_by(col)).all())
+    reports = count(M.Ticket.target_id, M.Ticket.target_type == "user", M.Ticket.status.not_in(("closed", "actioned")))
+    spam = count(M.SpamFlag.user_id, M.SpamFlag.status == "open"); before = count(M.LiveEvent.author_id, M.LiveEvent.status == "stopped")
+    return {i: [w for w, yes in ((f"{reports.get(i)} open reports about the host", reports.get(i)), (f"stopped by staff before ({before.get(i)})", before.get(i)), ("open spam or fraud flag", spam.get(i)),
+                                 ("account is under 7 days old", t - (u.created_at or 0) < week), ("account is restricted", (st(u).get("restrictedUntil") or 0) > t)) if yes] for i, u in hosts.items()}
 
 
 # ---------- EM-13-078 live reactions ----------
@@ -241,13 +301,15 @@ def publish_replay(lid: str, b: ReplayIn, u: M.User = Depends(current_user), db:
     from .main import PostIn, create_post
     v = _get(db, lid)
     if v.author_id != u.id: raise HTTPException(403, "Only the host can post a replay")
+    if v.audience == HR.HOOD: raise HTTPException(409, "A Hood's room can't be replayed")      # a replay is seen outside the Hood
     if v.status == "stopped": raise HTTPException(409, "This live was stopped by moderators, so it can't be replayed")
     if v.status != "ended": raise HTTPException(409, "End the live first")
     if (row := db.get(M.KV, ("live_replay", lid))): return {"postId": row.value["postId"]}
     mf = db.get(M.MediaFile, b.mediaUrl.split("/")[-1].split(".")[0])
     if not mf or mf.owner_id != u.id or mf.kind != "video": raise HTTPException(400, "Upload your recording of the live as a video first")
-    p = create_post(PostIn(kind="motion", text=f"Live replay · {v.title}", mediaUrl=b.mediaUrl, audience="public" if v.audience == "everyone" else "circle"), u, db)
-    db.add(M.KV(ns="live_replay", key=lid, value={"postId": p["id"]})); db.commit()
+    p = create_post(PostIn(id=f"rp_{lid}"[:40], kind="motion", text=f"Live replay · {v.title}", mediaUrl=b.mediaUrl, audience="public" if v.audience == "everyone" else "circle"), u, db)
+    from .kvutil import kv_put
+    kv_put(db, "live_replay", lid, {"postId": p["id"]}); db.commit()      # tapped twice: the same post
     return {"postId": p["id"]}
 
 @router.get("/live/{lid}/replay")
@@ -277,8 +339,8 @@ def _q_blocked(items: list, uid: str, db: Session) -> set:
 
 def _q_out(items: list, uid: str, db: Session | None = None, mod: bool = False) -> list:
     """No raw user ids go out: each question carries the asker's public handle/name (or nothing if they're gone)."""
-    from .leaving import leaving_ids
-    away = leaving_ids(db) - {uid} if db is not None else set()
+    from .leaving import Leaving
+    away = Leaving(db, but=uid).load(q.get("by") for q in items) if db is not None else set()
     shown = [q for q in items if not q.get("hidden") and q.get("by") not in away]
     off = _q_blocked(shown, uid, db) if db is not None else set()
     if not mod: shown = [q for q in shown if q["by"] not in off]   # the host and live moderators keep the text, to moderate it, but no name
@@ -395,7 +457,8 @@ def remove_participant(cfg: dict, room: str, identity: str) -> bool:
 
 def _can_moderate(db: Session, v: M.LiveEvent, u: M.User) -> bool:
     """EM-13-080: the host, or someone the host made a moderator of this live."""
-    return v.author_id == u.id or u.id in _mod(db, v.id).get("mods", [])
+    if v.audience == HR.HOOD and not HR.inside(db, v, u): return False      # out of the Hood: no powers in its room
+    return v.author_id == u.id or u.id in _mod(db, v.id).get("mods", []) or HR.staff(db, v, u.id)
 
 def _host_live(db: Session, lid: str, u: M.User, mods_ok: bool = False) -> M.LiveEvent:
     v = _get(db, lid)
@@ -425,7 +488,7 @@ def remove_viewer(lid: str, b: HandleIn, u: M.User = Depends(current_user), db: 
     m["removed"] = sorted(set(m.get("removed", [])) | {p.id}); m["guests"] = [g for g in m.get("guests", []) if g != p.id]
     m["mods"] = [x for x in m.get("mods", []) if x != p.id]   # a removed person stops being a moderator too
     row.value = m; audit(db, u.handle, "live.remove", f"{lid}:{p.id}"); db.commit()
-    remove_participant(_server(db), v.room, p.id)
+    drop_person(db, v.room, p.id)
     return _mod_out(db, m)
 
 @router.post("/live/{lid}/unremove")
@@ -455,7 +518,7 @@ def set_guest(lid: str, b: GuestIn, u: M.User = Depends(current_user), db: Sessi
     else:
         guests = [g for g in guests if g != p.id]
     m["guests"] = guests; row.value = m; audit(db, u.handle, "live.guest.on" if b.on else "live.guest.off", f"{lid}:{p.id}"); db.commit()
-    if not b.on: remove_participant(_server(db), v.room, p.id)   # drops their publishing token; they can re-join as a viewer
+    if not b.on: drop_person(db, v.room, p.id)   # drops their publishing token; they can re-join as a viewer
     return _mod_out(db, m)
 
 class WordsIn(BaseModel): words: list[str] = Field(max_length=MAX_WORDS)

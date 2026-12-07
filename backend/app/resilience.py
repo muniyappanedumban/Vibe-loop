@@ -61,7 +61,7 @@ def _call(method: str, url, **kw):
         _sleep(0.2 * (3 ** n) * (0.75 + random.random() / 2))   # 0.2 s, 0.6 s ... with jitter
 
 def _once(method: str, url, **kw):
-    host = _host(url); _before(host)
+    host = _host(url); _before(host); from .db_held import slow; slow(host)
     fn = {"GET": httpx.get, "POST": httpx.post, "PUT": httpx.put}.get(method)   # same functions callers (and tests) expect
     try: r = fn(url, **kw) if fn else httpx.request(method, url, **kw)
     except httpx.HTTPError as e:

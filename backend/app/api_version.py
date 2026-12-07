@@ -7,10 +7,9 @@ class ApiVersionMiddleware:
     def __init__(self, app): self.app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] in ("http", "websocket") and (scope.get("path") == "/v1" or scope.get("path", "").startswith("/v1/")):
-            path = scope["path"][3:] or "/"
-            raw = scope.get("raw_path") or b""
-            scope = {**scope, "path": path, "raw_path": raw[3:] if raw.startswith(b"/v1") else path.encode()}
+        from .route_path import without_prefix
+        if scope["type"] in ("http", "websocket") and (v1 := without_prefix(scope, "/v1")) is not None:   # decided by the route path, also behind a root_path (test_route_path)
+            scope = v1
 
             async def send_v(msg):
                 if msg.get("type") == "http.response.start":

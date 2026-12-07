@@ -86,6 +86,9 @@ def test_inbox_funnel_triage_export_delete_dispute(client, admin, riya):
     other = person("usr_lf_o")
     assert client.get(f"/lead-forms/{f['id']}/export.csv", headers=other).status_code == 404
     assert client.post(f"/lead-forms/{f['id']}/responses/{rid}/dispute", json={"reason": "fake number"}, headers=riya).json()["status"] == "disputed"
+    note = lambda x: client.patch(f"/lead-forms/{f['id']}/responses/{rid}", json={"note": x}, headers=riya).json()["note"]
+    assert note("call Tuesday") == "call Tuesday\n[dispute] fake number" and note("") == "[dispute] fake number"           # the owner's words only: the lines of a check stay
+    assert note("x" * 1000).endswith("[dispute] fake number") and note("y\n[staff valid] I say so") == "y\n[dispute] fake number"
     assert client.delete(f"/lead-forms/{f['id']}/responses/{rid}", headers=riya).json()["deleted"]
     assert client.get(f"/lead-forms/{f['id']}/funnel", headers=riya).json()["responses"] == 0
 

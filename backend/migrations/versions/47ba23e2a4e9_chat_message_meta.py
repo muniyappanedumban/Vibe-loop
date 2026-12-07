@@ -14,8 +14,11 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column('chat_messages', sa.Column('meta', sa.JSON(), nullable=True))
+    if op.get_bind().dialect.name != 'postgresql': op.add_column('chat_messages', sa.Column('meta', sa.JSON(), nullable=True)); return
+    op.execute("SET LOCAL lock_timeout = '5s'")
+    op.execute('ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS meta JSON')      # e7a9c1d3f5b6, on the other line, may have made it already
 
 
 def downgrade() -> None:
-    op.drop_column('chat_messages', 'meta')
+    if op.get_bind().dialect.name != 'postgresql': op.drop_column('chat_messages', 'meta'); return
+    op.execute('ALTER TABLE chat_messages DROP COLUMN IF EXISTS meta')

@@ -28,6 +28,8 @@ def admin_queue(status: str | None = Query(None, max_length=12), a: M.User = Dep
 
 @router.post("/admin/render/{pid}/retry")
 def admin_retry(pid: str, a: M.User = Depends(perm("ops")), db: Session = Depends(get_db)):
+    from .ai_stop import refuse
+    refuse(db)
     row = db.get(M.KV, (render.NS, pid[:40]))
     if not row: raise HTTPException(404, "No render job for this post")
     row.value = {**row.value, "status": "queued", "attempts": 0, "error": None, "at": M.now_ms()}
@@ -46,7 +48,9 @@ def set_cover(pid: str, b: CoverIn, u: M.User = Depends(current_user), db: Sessi
     catalog10k.require_on(db, catalog10k.item_id(51, 2, 1), "glow")
     p = db.get(M.Post, pid[:40])
     if not p or p.author_id != u.id or p.media_kind != "video" or not p.media_url: raise HTTPException(404, "Video Drop not found")
-    if not render.FFMPEG: raise HTTPException(503, "Video tools aren't available on this server")
+    from .ai_stop import refuse; refuse(db)
+    if not render.FFMPEG: raise HTTPException(503, "Video tools aren't available right now")
+    db.commit()      # nothing is held while the file is fetched and FFmpeg works
     src = render.path_of(p.media_url)
     if not src: raise HTTPException(404, "Video file is missing")
     import os, secrets

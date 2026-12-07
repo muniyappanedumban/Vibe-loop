@@ -2,19 +2,19 @@
 designed PDF.
 
 Private by default: only the owner can see their LifeReel. Sharing makes a SNAPSHOT that holds only the sections the
-owner picked (Hush is off unless chosen). It contains counts, never message text, and never another person's private
-content. Snapshots are stored in KV ns "lifereel", expire after 90 days, and can be deleted at any time.
+owner picked (Hush is off unless chosen). It contains counts, never message text, no @ID
+of anybody else, and its only Drop text is the top Drop's, shown as it is today. Snapshots are stored in KV ns "lifereel", expire after 90 days, and can be deleted at any time.
 
   GET    /me/lifereel?period=all|year|month          live numbers (owner only)
   GET    /me/lifereel.pdf?period=…                   designed PDF of the live numbers
   POST   /me/lifereel/share {period, sections[], audience: friends|link}   → {id, url}
-  GET    /me/lifereel/shares · DELETE /me/lifereel/shares/{id}
+  GET    /me/lifereel/shares · DELETE /me/lifereel/shares/{id}   un-sharing also empties the cards it can (see unshare)
   GET    /lifereel/{id} · /lifereel/{id}.pdf         snapshot (owner; friends if audience=friends; any signed-in user
                                                      with the link if audience=link)
   POST   /me/lifereel/shares/{id}/send {convId, note?}  drop the snapshot card into a Hush chat
 Switch: features.lifeReel (default on).
 """
-import io, secrets, time
+import io, logging, re, secrets, time
 from collections import Counter
 from datetime import datetime, timezone, timedelta
 from typing import Literal
@@ -27,10 +27,12 @@ from . import models as M
 from .security import current_user
 
 router = APIRouter()
+log = logging.getLogger("vibeloop.lifereel")
 IST = timezone(timedelta(hours=5, minutes=30))
 SECTIONS = ("glow", "moods", "places", "friends", "hush", "creator", "bucket")
 SHARE_TTL_MS = 90 * 86_400_000
-CREDIT = "A product of Dendo · Crafted in Dharmapuri, Tamil Nadu"
+CREDIT = "Crafted in Dharmapuri, Tamil Nadu"   # R111: no company name
+CARDS_MAX = 200      # sends of one share that are written down
 
 
 def _on(db: Session, u: M.User):
@@ -48,7 +50,8 @@ def _since(period: str) -> int:
 def _month(ms: int) -> str: return datetime.fromtimestamp(ms / 1000, IST).strftime("%Y-%m")
 
 
-def build(db: Session, u: M.User, period: str) -> dict:
+def build(db: Session, u: M.User, period: str, shared: bool = False) -> dict:
+    """shared: for a share. The top Drop is chosen only from Drops that are for everybody; the numbers count all of them."""
     s = _since(period); now = M.now_ms()
     posts = db.scalars(select(M.Post).where(M.Post.author_id == u.id, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.at >= s)).all()  # noqa: E712
     pids = [p.id for p in posts] or [""]
@@ -56,7 +59,8 @@ def build(db: Session, u: M.User, period: str) -> dict:
     by_post = dict(db.execute(select(M.PostReaction.post_id, func.count()).where(M.PostReaction.post_id.in_(pids)).group_by(M.PostReaction.post_id)).all())
     comments_in = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id.in_(pids), M.Comment.by != u.id, M.Comment.held == False)) or 0  # noqa: E712
     comments_out = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.by == u.id, M.Comment.at >= s)) or 0
-    top = max(posts, key=lambda p: (by_post.get(p.id, 0), p.views), default=None)
+    said = [p for p in posts if p.audience == "public"] if shared else posts
+    top = max(said, key=lambda p: (by_post.get(p.id, 0), p.views), default=None)
     months = Counter(_month(p.at) for p in posts)
     tags = Counter(t.lower() for p in posts for t in (p.tags or []))
     places = Counter(p.place for p in posts if p.place)
@@ -116,6 +120,7 @@ def pdf(d: dict, sections: tuple = SECTIONS) -> bytes:
     from reportlab.lib.pagesizes import A4
     from reportlab.pdfgen import canvas
     from reportlab.lib.colors import HexColor, white
+    sections = tuple(x for x in sections if isinstance(d.get(x), dict))      # a share has only what was picked; a damaged part is left out
     W, H = A4; buf = io.BytesIO(); c = canvas.Canvas(buf, pagesize=A4)
     navy, ink, soft, line, glow, teal, green = (HexColor(x) for x in ("#1B2A7A", "#0E1838", "#69718C", "#E2E6F0", "#C13CA8", "#0E8C8C", "#0E7A4F"))
     you = d["you"]; per = {"all": "All time", "year": "This year", "month": "This month"}[d["period"]]
@@ -146,7 +151,7 @@ def pdf(d: dict, sections: tuple = SECTIONS) -> bytes:
         c.setFillColor(soft); c.setFont("Helvetica", 8.5)
         c.drawString(40, 34, CREDIT); c.drawRightString(W - 40, 34, datetime.fromtimestamp(d["generatedAt"] / 1000, IST).strftime("Made %d %b %Y, %H:%M IST"))
 
-    g = d["glow"]; cw = (W - 80 - 3 * 12) / 4
+    g = d.get("glow"); cw = (W - 80 - 3 * 12) / 4
     if "glow" in sections:
         y = heading("Glow", y, glow)
         for i, (lab, v) in enumerate([("Drops", g["drops"]), ("Reactions", g["reactions"]), ("Comments received", g["commentsReceived"]), ("Views", g["views"])]):
@@ -177,11 +182,11 @@ def pdf(d: dict, sections: tuple = SECTIONS) -> bytes:
     if "places" in sections:
         y = need(y, 60); y = heading("Places", y, green)
         card(40, y, cw, "Places tagged", d["places"]["count"], green)
-        c.setFillColor(ink); c.setFont("Helvetica", 10.5); c.drawString(40 + cw + 20, y - 30, ", ".join(d["places"]["top"])[:80] or "No places yet"); y -= 84
+        c.setFillColor(ink); c.setFont("Helvetica", 10.5); c.drawString(40 + cw + 20, y - 30, ", ".join(d["places"]["top"])[:80] or ("" if d["places"]["count"] else "No places yet")); y -= 84
     if "friends" in sections:
         y = need(y, 60); y = heading("Friends", y, navy)
         card(40, y, cw, "New friends", d["friends"]["new"], navy); card(40 + cw + 12, y, cw, "Best flame (days)", d["friends"]["bestFlame"], navy)
-        c.setFillColor(ink); c.setFont("Helvetica", 10.5); c.drawString(40 + 2 * (cw + 12) + 8, y - 30, ", ".join(f["name"] for f in d["friends"]["newest"])[:60]); y -= 84
+        c.setFillColor(ink); c.setFont("Helvetica", 10.5); c.drawString(40 + 2 * (cw + 12) + 8, y - 30, ", ".join(f["name"] for f in d["friends"].get("newest") or [])[:60]); y -= 84
     if "hush" in sections:
         y = need(y, 60); y = heading("Hush", y, teal); h = d["hush"]
         for i, (lab, v) in enumerate([("Messages sent", h["messagesSent"]), ("Calls", h["calls"]), ("Call minutes", h["callMinutes"])]):
@@ -200,7 +205,7 @@ def pdf(d: dict, sections: tuple = SECTIONS) -> bytes:
 
 def _pdf_response(data: dict, sections, name: str) -> Response:
     try: body = pdf(data, tuple(sections))
-    except ImportError: raise HTTPException(503, "PDF export needs the reportlab package on the server")
+    except ImportError: raise HTTPException(503, "PDF export isn't available right now")
     return Response(body, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{name}.pdf"', "Cache-Control": "private, no-store"})
 
 
@@ -225,33 +230,121 @@ def _snap(db: Session, sid: str) -> M.KV | None:
 
 def _filter(d: dict, sections: list) -> dict:
     keep = {"period", "from", "to", "generatedAt", "you", "credit"} | set(sections)
-    return {k: v for k, v in d.items() if k in keep}
+    return _nobody_else({k: v for k, v in d.items() if k in keep})
+
+
+AT = re.compile(r"[@\uff20\ufe6b][\w.\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]+")      # also the wide and the small @, and invisible characters in the ID
+
+def _no_at(x):
+    """Every text in it without @IDs."""
+    if isinstance(x, str): return " ".join(AT.sub("", x).split()) if AT.search(x) else x
+    if isinstance(x, list): return [_no_at(i) for i in x]
+    return {k: _no_at(v) for k, v in x.items()} if isinstance(x, dict) else x
+
+
+LEFT_OUT = (("glow", "topTags", []), ("places", "top", []), ("moods", "topPostMood", None), ("bucket", "recentDone", []))
+
+def _nobody_else(d: dict) -> dict:
+    """No list of friends and no @ID of anybody but the owner: they weren't asked. No tags, places, mood or goals: nothing says which Drop or goal a stored word came from, so nobody can
+    tell whether it may still be shown. The numbers stay. A name typed as plain words in the top Drop can't be recognised and stays. Asked when a share is made AND when it is read, so
+    older ones don't show them either (they aren't rewritten)."""
+    out = {k: v if k in ("you", "credit") else _no_at(v) for k, v in d.items()}; f = out.get("friends")
+    if isinstance(f, dict): out["friends"] = {k: f[k] for k in ("new", "bestFlame") if k in f}
+    else: out.pop("friends", None)
+    for part, word, nothing in LEFT_OUT:
+        if isinstance(out.get(part), dict): out[part] = {**out[part], word: nothing}
+    return out
+
+
+def _for(db: Session, v: dict, me: M.User) -> dict:
+    """What `me` may read of a share now. The top Drop is looked up again: its words as they are today, and only while it is for everybody and `me` may open it."""
+    from .routes_feed import viewable_post
+    d = _nobody_else(v["data"])
+    if isinstance(g := d.get("glow"), dict):
+        t = g.get("topDrop"); p = None
+        if isinstance(t, dict) and isinstance(t.get("id"), str):
+            try: p = viewable_post(db, t["id"], me)
+            except HTTPException: pass
+        mine = p is not None and p.author_id == v["owner"] and p.audience == "public" and p.publish_at is None
+        d["glow"] = {**g, "topDrop": {**t, "text": _no_at(p.text or "")[:140]} if mine else None}
+    return d
+
+
+def _people(db: Session, u: M.User, *others) -> None:
+    """Held by id so that no erasure runs meanwhile (it holds its person first), and read again: it may have run while this waited."""
+    db.flush()      # the app's sessions don't flush by themselves, and reading again throws away what was set
+    db.scalars(select(M.User).where(M.User.id.in_({u.id, *others})).order_by(M.User.id).with_for_update(read=True, key_share=True).execution_options(populate_existing=True)).all()
+    if (u.settings or {}).get("deletedAt"): db.rollback(); raise HTTPException(401, "This account has been deleted")
+
+
+def _hold(db: Session, u: M.User, sid: str, *others) -> M.KV | None:
+    """The people, then the share, read again under its lock."""
+    _people(db, u, *others)
+    k = db.get(M.KV, ("lifereel", sid), with_for_update=True, populate_existing=True)
+    return k if k and (k.value or {}).get("owner") == u.id else None
+
+
+def _cards(v: dict) -> list[dict]:
+    """Where this share's card was sent: [{conv, message}]."""
+    c = v.get("cards")
+    return [x for x in c if isinstance(x, dict) and isinstance(x.get("conv"), str) and isinstance(x.get("message"), str)] if isinstance(c, list) else []
+
+
+def _there(db: Session, u: M.User, ids: list[str]) -> dict[str, tuple[str, bool, bool]]:
+    """Which of these cards still stand: {message: (conversation, may it be emptied, does it stay for good)}. Only the columns around a message are read, never its content: one that is sealed or
+    has an end of its own isn't touched. (Fading switched on later gives only new messages an end: a card from before would stay for good.)"""
+    C = M.ChatMsg
+    q = select(C.id, C.conv_id, C.enc.is_not(None), C.expires_at).where(
+        C.id.in_(ids), C.sender == u.id, C.deleted == False, or_(C.expires_at.is_(None), C.expires_at > M.now_ms()))  # noqa: E712
+    return {i: (conv, not (sealed or exp), not exp) for i, conv, sealed, exp in db.execute(q)} if ids else {}
 
 
 @router.post("/me/lifereel/share")
 def share(b: ShareIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    mine_n = [k for k in db.scalars(select(M.KV).where(M.KV.ns == "lifereel")) if (k.value or {}).get("owner") == u.id]
+    mine_n = [k for k in db.scalars(select(M.KV).where(M.KV.ns == "lifereel", M.KV.value["owner"].as_string() == u.id)) if (k.value or {}).get("owner") == u.id and (k.value or {}).get("expiresAt", 0) >= M.now_ms()]      # expired ones take no place
     if len(mine_n) >= 20: raise HTTPException(409, "You have 20 shared LifeReels. Delete one first.")
     sid = "lr_" + secrets.token_urlsafe(12)
-    data = _filter(build(db, u, b.period), list(b.sections))
-    db.add(M.KV(ns="lifereel", key=sid, value={"owner": u.id, "audience": b.audience, "sections": list(b.sections), "data": data,
+    data = _filter(build(db, u, b.period, shared=True), list(b.sections))
+    _people(db, u)      # nothing of somebody erased meanwhile is put back
+    db.add(M.KV(ns="lifereel", key=sid, value={"owner": u.id, "audience": b.audience, "sections": list(b.sections), "data": data, "cards": [], "allCards": True,
                                                 "createdAt": M.now_ms(), "expiresAt": M.now_ms() + SHARE_TTL_MS}))
     db.commit(); return {"id": sid, "url": f"/lifereel/{sid}", "audience": b.audience, "expiresAt": M.now_ms() + SHARE_TTL_MS}
 
 
 @router.get("/me/lifereel/shares")
 def my_shares(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = [k for k in db.scalars(select(M.KV).where(M.KV.ns == "lifereel")) if (k.value or {}).get("owner") == u.id]
+    rows = [k for k in db.scalars(select(M.KV).where(M.KV.ns == "lifereel", M.KV.value["owner"].as_string() == u.id)) if (k.value or {}).get("owner") == u.id]
+    there = _there(db, u, [c["message"] for k in rows for c in _cards(k.value)])
     return [{"id": k.key, "audience": k.value["audience"], "sections": k.value["sections"], "period": k.value["data"]["period"],
-             "createdAt": k.value["createdAt"], "expiresAt": k.value["expiresAt"]} for k in sorted(rows, key=lambda k: -k.value["createdAt"])]
+             "createdAt": k.value["createdAt"], "expiresAt": k.value["expiresAt"], "expired": k.value["expiresAt"] < M.now_ms(),
+             "conversations": sorted({there[c["message"]][0] for c in _cards(k.value) if c["message"] in there}),
+             "olderCards": k.value.get("allCards") is not True} for k in sorted(rows, key=lambda k: -k.value["createdAt"])]
 
 
 @router.delete("/me/lifereel/shares/{sid}")
 def unshare(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    k = db.get(M.KV, ("lifereel", sid))
-    if not k or (k.value or {}).get("owner") != u.id: raise HTTPException(404, "Not found")
-    db.delete(k); db.commit(); return {"ok": True}
+    """Ends opening it, and empties its cards: no name, period or numbers. The answer says what it can't take back. emptied/stay: cards; stayForGood: those of
+    `stay` without an end of their own (sealed ones). olderCards: it was shared before cards were
+    written down, so cards sent then stay and aren't counted. forwardedStay: copies people forwarded are never followed, and a PDF or a screenshot that was saved stays saved.
+    "emptied" means on the server: a phone keeps the card it has loaded until it gets the change or loads that part of the chat again. The note beside a card stays."""
+    from .routes_chat import publish_msg
+    k = _hold(db, u, sid)
+    if not k: db.rollback(); raise HTTPException(404, "Not found")
+    v = k.value; there = _there(db, u, [c["message"] for c in _cards(v)]); done = []
+    C = M.ChatMsg; ids = [i for i, (_, may, _) in there.items() if may]
+    q = select(C).where(C.id.in_(ids), C.sender == u.id, C.enc.is_(None), C.expires_at.is_(None), C.deleted == False).order_by(C.id)  # noqa: E712  (asked again in the statement that reads them)
+    # NO KEY UPDATE: a receipt holds KEY SHARE on its message, and several are written in another order than by id (receipts.mark): FOR UPDATE could make a circle with them
+    for m in db.scalars(q.with_for_update(key_share=True).execution_options(populate_existing=True)) if ids else ():
+        if isinstance(m.ref, dict) and m.ref.get("type") == "lifereel" and m.ref.get("id") == sid:
+            m.ref = GONE_CARD(sid); done.append(m)
+    left = _there(db, u, [i for i in there if i not in {m.id for m in done}])      # again: one may have been deleted or have ended while this waited
+    db.delete(k); db.commit()
+    for m in done:
+        try:
+            if c := db.get(M.Conv, m.conv_id): publish_msg(db, c, m, "message.updated")
+        except Exception as e: db.rollback(); log.warning("an emptied LifeReel card wasn't announced (%s)", type(e).__name__)      # it is emptied; phones see it when they load the chat
+    return {"ok": True, "emptied": len(done), "stay": len(left), "stayForGood": sum(1 for _, _, good in left.values() if good), "olderCards": v.get("allCards") is not True, "forwardedStay": True}
 
 
 def _viewable(db: Session, sid: str, u: M.User) -> dict:
@@ -265,9 +358,9 @@ def _viewable(db: Session, sid: str, u: M.User) -> dict:
         if blocked_between(db, owner, u.id): raise HTTPException(404, "This LifeReel isn't available")
         from .leaving import gone_for
         o = db.get(M.User, owner)
-        if gone_for(None, o) and not (o and not o.suspended and are_friends(db, owner, u.id)): raise HTTPException(404, "This LifeReel isn't available")      # friends keep somebody who is leaving
+        if gone_for(None, o) and not (o and not o.suspended and not (o.settings or {}).get("deletedAt") and are_friends(db, owner, u.id)): raise HTTPException(404, "This LifeReel isn't available")      # friends keep somebody who is leaving
         if v["audience"] == "friends" and not are_friends(db, owner, u.id): raise HTTPException(404, "This LifeReel isn't available")
-    return v
+    return {**v, "data": _for(db, v, u)}
 
 
 @router.get("/lifereel/{sid}")
@@ -289,10 +382,54 @@ class SendIn(BaseModel):
 def send_to_chat(sid: str, b: SendIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_chat import get_conv, check_can_send, add_message, publish_msg, msg_json
     _on(db, u)      # before anything is read: an older share isn't sent while LifeReel is off
-    k = _snap(db, sid)
-    if not k or k.value["owner"] != u.id: raise HTTPException(404, "Not found")
-    c = get_conv(db, b.convId, u); check_can_send(db, c, u)
+    for _ in range(3):
+        had = set(get_conv(db, b.convId, u).members)
+        k = _hold(db, u, sid, *had)      # every member: the message may write each a notice
+        c = db.get(M.Conv, b.convId, populate_existing=True)      # again: while this waited somebody may have been taken out or put in, or fading turned on
+        if not c or u.id not in c.members: db.rollback(); raise HTTPException(404, "Conversation not found")
+        if set(c.members) <= had: break
+        db.rollback()      # somebody new isn't held: from the beginning
+    else: raise HTTPException(409, "That was just changed. Please try again")
+    if not k or (k.value or {}).get("expiresAt", 0) < M.now_ms(): db.rollback(); raise HTTPException(404, "Not found")
+    check_can_send(db, c, u)
+    if len(_cards(k.value)) >= CARDS_MAX: raise HTTPException(409, f"This LifeReel was sent {CARDS_MAX} times. Share a new one.")
     d = k.value["data"]; per = {"all": "all time", "year": "this year", "month": "this month"}[d["period"]]
     ref = {"type": "lifereel", "id": sid, "title": f"{d['you']['name']}'s LifeReel · {per}", "hue": d["you"].get("hue", 200),
            "stats": {"drops": (d.get("glow") or {}).get("drops"), "reactions": (d.get("glow") or {}).get("reactions"), "friends": (d.get("friends") or {}).get("new")}}
-    m = add_message(db, c, u, "post", (b.note or "My LifeReel").strip(), ref=ref); db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
+    m = add_message(db, c, u, "post", (b.note or "My LifeReel").strip(), ref=ref)
+    k.value = {**k.value, "cards": [*_cards(k.value), {"conv": c.id, "message": m.id}]}      # so un-sharing finds it
+    db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
+
+
+GONE_CARD = lambda sid: {"type": "lifereel", "id": sid, "title": "Not available any more", "hue": 200, "stats": {}, "gone": True}
+
+def erase_cards(db: Session, uid: str) -> int:
+    """At an erasure (erase_extra, ONE step with deleting the shares, so a failure keeps the list for the retry): the cards this person sent of their shares are emptied, then the
+    shares go. The caller holds the person (purge_user: FOR UPDATE; the retry holds its purge-left row and the person is erased already, so no send can come). Locks: the shares by key,
+    then the messages by id, NO KEY UPDATE (as unshare). Sealed or expiring messages are never loaded. Cards sent before the list existed, and forwarded copies, stay: the owner's
+    decision (MORNING_LIST). Open chats are told after the caller's commit (session_end.after_commit). Returns how many were emptied."""
+    rows = list(db.scalars(select(M.KV).where(M.KV.ns == "lifereel", M.KV.value["owner"].as_string() == uid).order_by(M.KV.key).with_for_update().execution_options(populate_existing=True)))      # only this person's: never everybody's shares
+    mine = [k for k in rows if isinstance(k.value, dict) and k.value.get("owner") == uid]
+    sids = {k.key for k in mine}; ids = sorted({c["message"] for k in mine for c in _cards(k.value)})
+    n, done = 0, []
+    if ids:
+        C = M.ChatMsg
+        q = select(C).where(C.id.in_(ids), C.sender == uid, C.enc.is_(None), C.expires_at.is_(None), C.deleted == False).order_by(C.id)  # noqa: E712
+        for m in db.scalars(q.with_for_update(key_share=True).execution_options(populate_existing=True)):
+            if isinstance(m.ref, dict) and m.ref.get("type") == "lifereel" and m.ref.get("id") in sids: m.ref = GONE_CARD(m.ref["id"]); n += 1; done.append(m.id)
+    for k in mine: db.delete(k)
+    if done:
+        from .session_end import after_commit
+        after_commit(db, _announce_gone, done)      # once the erasure is committed; a savepoint that rolled back is looked at again there
+    return n
+
+
+def _announce_gone(ids: list[str]) -> None:
+    """Open chats get the emptied card, as after an un-share. Only what is really emptied now (the step may have been rolled back)."""
+    from .db import SessionLocal
+    from .routes_chat import publish_msg
+    with SessionLocal() as db:
+        for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.id.in_(ids))):
+            if isinstance(m.ref, dict) and m.ref.get("gone") and (c := db.get(M.Conv, m.conv_id)):
+                try: publish_msg(db, c, m, "message.updated")
+                except Exception as e: log.warning("an emptied LifeReel card wasn't announced (%s)", type(e).__name__)

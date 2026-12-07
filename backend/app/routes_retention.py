@@ -6,7 +6,7 @@
 Only low-risk derived data is purged here (read notifications, search history). Posts, chats and money records are
 never touched by this job; their lifecycle stays with deletion requests and the ledger."""
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import delete, select, func, text
+from sqlalchemy import delete, select, func, text, update
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -22,14 +22,16 @@ DAY = 86_400_000
 DEFAULTS = {"readNoticesDays": 0, "searchHistoryDays": 0, "scheduled": False, "dsarDueDays": 30,  # ENT-12: daily run + request due dates
             # India-only admin spec §08 (owner defaults): one place for professional-data retention. Each module reads its
             # window with days(db, key) instead of a constant; until that module ships, the admin page says so.
-            "leadFormsDays": 90, "tempGroupsDays": 30, "cvAfterJobCloseDays": 180, "meetingRecordsDays": 365}
+            "leadFormsDays": 90, "tempGroupsDays": 0, "cvAfterJobCloseDays": 180, "meetingRecordsDays": 365,
+            "securityLogsDays": 0,      # sign-in records with a shortened IP address; the law asks for at least a year (a lawyer confirms)
+            "safetyAlertsDays": 0}      # no confirmed period: a lawyer gives it, before features.safetyRules or safetyWords goes ON
 MODULE_KEYS = {  # key → (label, module, a route that exists once the module is live)
     "leadFormsDays": ("Lead form responses (after the form closes)", "Lead forms (#269)", "GET /lead-forms"),
-    "tempGroupsDays": ("Temporary groups (after they close)", "Temporary groups (#302)", "POST /conv/{cid}/close"),
-    "cvAfterJobCloseDays": ("CVs / applications (after the job closes)", "Hiring (#396)", "GET /admin/hiring/jobs"),
+    "tempGroupsDays": ("Messages of wrapped-up groups (older apps tell people they stay readable)", "Temporary groups (#302)", "POST /conv/{cid}/close"),
+    "cvAfterJobCloseDays": ("CVs / applications (after the job closes)", "Jobs", "POST /jobs"),
     "meetingRecordsDays": ("Meeting records", "Meetings (#396)", "GET /admin/hiring/jobs"),
 }
-LIMITS = (0, 3650)
+LIMITS, BATCH = (0, 3650), 5000
 
 
 def days(db: Session, key: str) -> int:
@@ -47,7 +49,9 @@ def _live(route: str) -> bool:
     return any(walk(app.routes))
 
 def policy(db: Session) -> dict:
-    r = db.get(M.KV, ("privacy", "retention")); return {**DEFAULTS, **((r.value if r else None) or {})}
+    r = db.get(M.KV, ("privacy", "retention")); v = (r.value if r else None) or {}; p = {**DEFAULTS, **v}
+    if not v.get("tempGroupsSet"): p["tempGroupsDays"] = 0      # the released version stored its 30 with every save, and deleted nothing: only what staff set since then counts
+    return p
 
 @router.get("/admin/privacy/users/{uid}/export")
 def staff_export(uid: str, reason: str = Query("", max_length=300), a: M.User = Depends(PRIV), _s=Depends(require_step_up("export")), db: Session = Depends(get_db)):
@@ -76,6 +80,8 @@ def put_policy(b: dict, a: M.User = Depends(PRIV), db: Session = Depends(get_db)
             p[k] = v; continue
         if not isinstance(v, int) or isinstance(v, bool) or not LIMITS[0] <= v <= LIMITS[1]: raise HTTPException(400, f"{k} is days, 0 (keep) to 3650")
         if 0 < v < 30: raise HTTPException(400, f"{k}: at least 30 days, or 0 to keep")
+        if k == "securityLogsDays" and 0 < v < 365: raise HTTPException(400, "securityLogsDays: at least 365 days, or 0 to keep")
+        if k == "tempGroupsDays" and v != p[k]: p["tempGroupsSet"] = M.now_ms()      # people get the whole period from now on, also for groups that ended long ago
         p[k] = v
     db.merge(M.KV(ns="privacy", key="retention", value=p)); audit(db, a.handle, "retention.policy", str(b)); db.commit(); return p
 
@@ -88,15 +94,38 @@ def _targets(db: Session, p: dict, now: int):
     if p["searchHistoryDays"]:
         cut = now - p["searchHistoryDays"] * DAY
         out.append(("searchHistory", text("SELECT count(*) FROM search_history WHERE at < :c").bindparams(c=cut), text("DELETE FROM search_history WHERE at < :c").bindparams(c=cut)))
+    if p["safetyAlertsDays"]:      # whoever they are about, an erased account too; an open one waits for staff
+        from .safety_rules import closed_before
+        w = closed_before(now - p["safetyAlertsDays"] * DAY)
+        out.append(("safetyAlerts", select(func.count()).select_from(M.KV).where(*w), delete(M.KV).where(*w).execution_options(synchronize_session=False)))
     return out
+
+def _security_records(db: Session, cut: int, dry: bool) -> dict:
+    """Sign-in records before `cut`, a few thousand at a time with a commit after each: nobody who signs in meanwhile waits (a row in use is left for the next run).
+    Sessions stay, without their address: without them a new phone wouldn't be noticed."""
+    E, O, A = M.SecurityEvent, M.OtpRequest, M.AuthSession; res = {}
+    for name, T, w in (("securityEvents", E, (E.at < cut,)), ("signInCodes", O, (O.at < cut,)), ("sessionAddresses", A, (A.last_seen < cut, A.ip != ""))):
+        if dry: res[name] = int(db.scalar(select(func.count()).select_from(T).where(*w)) or 0); continue
+        n = 0
+        while ids := list(db.scalars(select(T.id).where(*w).limit(BATCH).with_for_update(skip_locked=True))):
+            q = update(T).values(ip="") if T is A else delete(T)
+            n += db.execute(q.where(T.id.in_(ids)).execution_options(synchronize_session=False)).rowcount or 0; db.commit()
+        res[name] = n
+    return res
 
 def execute(db: Session, dry: bool, by: str) -> dict:
     p = policy(db); now = M.now_ms(); res = {}
+    if p["securityLogsDays"] and not dry: audit(db, by, "retention.sign_in_records", f"older than {p['securityLogsDays']} days")      # written with the first step
+    if p["securityLogsDays"]: res.update(_security_records(db, now - p["securityLogsDays"] * DAY, dry))      # first: it commits as it goes
     if not dry:
         from .search_ux import purge_old
         res["searchLog"] = purge_old(db)  # aggregate search log: always 90 days
     for name, count_q, del_q in _targets(db, p, now):
         res[name] = int(db.scalar(count_q) or 0) if dry else int(db.execute(del_q).rowcount or 0)
+    from . import temp_group_purge  # #302: wrapped-up groups past tempGroupsDays
+    res["tempGroups"] = temp_group_purge.run(db, dry, now)
+    from . import job_expire
+    res["jobApplications"] = job_expire.run(db, dry, now, p["cvAfterJobCloseDays"])
     audit(db, by, "retention.dry_run" if dry else "retention.run", f"{p} → {res}"); db.commit()
     return {"dryRun": dry, "policy": p, ("wouldDelete" if dry else "deleted"): res}
 
@@ -111,6 +140,10 @@ def retention_loop(stop, every_sec: int = 3600):
     while not stop.wait(every_sec):
         db = SessionLocal()
         try:
+            try:
+                from .addons.addon_safety import sweep; sweep(db)      # R152: add-on notes older than admin's number of days (0 = keep)
+            except Exception:
+                import logging; logging.getLogger("vibeloop.retention").exception("add-on sweep failed"); db.rollback()
             p = policy(db); today = dt.datetime.now(dt.timezone.utc)
             last = (db.get(M.KV, ("privacy", "retention_last")) or M.KV(value={})).value or {}
             if p["scheduled"] and today.hour >= 2 and last.get("day") != today.strftime("%Y-%m-%d"):
@@ -136,7 +169,8 @@ def public_policy(db: Session = Depends(get_db)):
     p = policy(db); auto = bool(p.get("scheduled"))
     def line(days: int, what: str) -> dict:
         return {"what": what, "days": days or None, "text": (f"Deleted after {days} days" + ("" if auto else " (when staff run the clean-up)")) if days else "Kept until you delete it"}
-    return {"items": [line(int(p["readNoticesDays"]), "Notifications you've already read"), line(int(p["searchHistoryDays"]), "Your search history")],
+    return {"items": [line(int(p["readNoticesDays"]), "Notifications you've already read"), line(int(p["searchHistoryDays"]), "Your search history"),
+                      *([{"what": "Sign-in and security records", "days": s, "text": f"Deleted after {s} days" + ("" if auto else " (when staff run the clean-up)") + ". The list of your devices stays, without the address."}] if (s := int(p["securityLogsDays"])) else [])],
             "always": ["Posts, chats and your files stay until you delete them or delete your account.",
                        "Payment and order records are not removed by this clean-up; they follow VibeLoop's money-records rules."],
             "dataRequestDays": int(p["dsarDueDays"])}

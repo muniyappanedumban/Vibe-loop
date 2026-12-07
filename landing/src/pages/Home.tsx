@@ -2,20 +2,12 @@ import { Linked } from '../components/Linked';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { ArrowLink, CtaBand, CtaLink, Faq, FeatureCard, Visual } from '../components/ui';
-import { DendoFamily } from '../components/DendoFamily';
 import { ScreenTour } from '../components/ScreenTour';
 import { ECOSYSTEM, featureBySlug, type Feature } from '../content/features';
 import { HOME_FAQ } from '../content/faq';
+import { LIVE_LANGUAGES } from '../content/languages';
 
 const shot = (file: string, alt: string) => ({ src: `/screens/${file}.jpg`, alt });
-
-const VALUES = [
-  { icon: 'glow', label: 'Show up as you are' },
-  { icon: 'hush', label: 'Keep your people close' },
-  { icon: 'hoods', label: 'Find your crowd' },
-  { icon: 'studio', label: 'Make something' },
-  { icon: 'shield', label: 'Set your own limits' },
-];
 
 function Spotlight({ f, flip, tint, eyebrow, title, lead, points, cta }: {
   f: Feature; flip?: boolean; tint: string; eyebrow: string; title: string; lead: string; points: string[]; cta: { to: string; label: string };
@@ -52,7 +44,7 @@ export default function Home() {
         </svg>
         <div className="container hero__inner">
           <div>
-            <span className="pill"><span className="pill__dot" aria-hidden="true" /> A product of Dendo · crafted in Dharmapuri, Tamil Nadu</span>
+            <span className="pill"><span className="pill__dot" aria-hidden="true" /> Crafted in Dharmapuri, Tamil Nadu</span>
             <h1 id="hero-title"><span className="h1-line">Post loud.</span> <span className="h1-line">Talk quiet.</span> <span className="h1-line prism-text">Stay in the loop.</span></h1>
             <p className="lead">VibeLoop puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Loops, Blinks and Hoods fill in the rest — built India-first.</p>
             <div className="btn-row">
@@ -62,18 +54,11 @@ export default function Home() {
           </div>
           <div>
             <div className="phones">
-              <Visual v={{ mock: 'hush', alt: 'Illustration of Hush, VibeLoop\'s private chats' }} />
+              <Visual v={shot('hush-privacy', 'Hush privacy settings in VibeLoop: who can message you, last seen and read receipts')} />
               <Visual v={shot('onboarding', 'The Glow welcome screen in VibeLoop: Share your world. Let it glow.')} eager />
-              <Visual v={{ mock: 'loops', alt: 'Illustration of Looplab with Loop Score rings' }} />
+              <Visual v={shot('new-loop', 'Starting a new Loop in VibeLoop')} />
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* D. Value strip */}
-      <section className="values" aria-label="What VibeLoop is for">
-        <div className="container">
-          <ul>{VALUES.map(v => <li key={v.label}><Icon name={v.icon} size={22} />{v.label}</li>)}</ul>
         </div>
       </section>
 
@@ -83,7 +68,7 @@ export default function Home() {
           <div className="section-head">
             <span className="eyebrow">Inside VibeLoop</span>
             <h2 id="eco-title">One loop. Every side of you.</h2>
-            <p>Each part of VibeLoop does one job well, and they work together — share a Glow post into a Hush chat, or take a Hood conversation private. Every card shows where that part stands today.</p>
+            <p>Each part of VibeLoop does one job well, and they work together — share a Glow post into a Hush chat, or take a Hood conversation private.</p>
           </div>
           <div className="grid grid--3">
             {ECOSYSTEM.map(s => <FeatureCard key={s} f={featureBySlug(s)!} />)}
@@ -155,7 +140,7 @@ export default function Home() {
       <section className="section section--night" aria-labelledby="safety-title">
         <div className="container spot">
           <div className="spot__media" style={{ ['--spot-tint' as string]: 'rgb(34 185 140 / 0.25)' }}>
-            <Visual v={{ mock: 'privacy', alt: 'Illustration of VibeLoop privacy settings' }} />
+            <Visual v={shot('security', 'Login and security in VibeLoop: two-step sign-in, your devices and account activity')} />
             <Visual v={shot('wellbeing', 'The Wellbeing screen in VibeLoop with daily limit, break reminders and bedtime')} />
           </div>
           <div>
@@ -196,31 +181,28 @@ export default function Home() {
           <div className="grid grid--3">
             {[
               ['Public and private, kept apart', 'Glow and Hush are separate spaces with separate controls, so what you post publicly and what you say privately each stay in their own place.'],
-              ['Made in India, for India', 'Crafted in Dharmapuri, Tamil Nadu, for Indian users, Indian networks and, over time, more Indian languages.'],
+              ['Made in India, for India', 'Crafted in Dharmapuri, Tamil Nadu, for Indian users and Indian networks.'],
               ['Your time matters', 'Wellbeing tools are built in, not bolted on: limits, breaks, bedtime and quiet mode.'],
             ].map(([h, p]) => <article className="card" key={h}><h3>{h}</h3><p>{p}</p></article>)}
           </div>
         </div>
       </section>
 
-      {/* Languages */}
+      {/* Languages (R100: English only until a language is native-reviewed) */}
       <section className="section" aria-labelledby="lang-title">
-        <div className="container spot">
-          <div className="spot__media" style={{ ['--spot-tint' as string]: 'rgb(15 95 110 / 0.25)' }}>
-            <Visual v={shot('languages', 'Region and language settings in VibeLoop: English, Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi and Bengali')} />
-          </div>
+        <div className="container container--narrow">
           <div>
             <span className="eyebrow"><Icon name="globe" size={16} /> Your language</span>
-            <h2 id="lang-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>Made for India, in your language.</h2>
-            <p className="lead" style={{ marginTop: 'var(--s-4)' }}>Pick your app language in Lingo. VibeLoop is designed for Indian users and for everyday mobile networks — anything you create offline waits in your Outbox and sends itself when you're back online.</p>
+            <h2 id="lang-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>Made for India, in English.</h2>
+            <p className="lead" style={{ marginTop: 'var(--s-4)' }}>VibeLoop is in English. Posts you make offline send themselves when you're back online.</p>
+            {/* R100 (owner, 2 Dec): English only for launch; a language is listed here only once it is reviewed by a native speaker and switched on. */}
             <ul className="lang-chips" aria-label="App languages">
-              {[['English', 'en'], ['हिन्दी', 'hi'], ['தமிழ்', 'ta'], ['తెలుగు', 'te'], ['ಕನ್ನಡ', 'kn'], ['മലയാളം', 'ml'], ['मराठी', 'mr'], ['বাংলা', 'bn']].map(([l, code]) => <li key={code} lang={code}>{l}</li>)}
+              {LIVE_LANGUAGES.map(([l, code]) => <li key={code} lang={code}>{l}</li>)}
             </ul>
           </div>
         </div>
       </section>
 
-      <DendoFamily />
 
       {/* P. FAQ */}
       <section className="section" aria-labelledby="faq-title">

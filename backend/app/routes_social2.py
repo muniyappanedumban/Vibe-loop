@@ -22,7 +22,13 @@ def edit_comment(cid: str, b: CommentEdit, u: M.User = Depends(current_user), db
     if c.by != u.id: raise HTTPException(403, "Only the author can edit a comment")
     text = b.text.strip()
     if not text: raise HTTPException(400, "Comment can't be empty")
-    c.text, c.edited_at = text, M.now_ms(); db.commit(); return comment_json(db, c, u)
+    from .routes_feed import viewable_post
+    p = viewable_post(db, c.post_id, u)
+    if text != c.text and not c.held:      # a new text passes what a new comment passes
+        from .private_account import holds; c.held = holds(db, db.get(M.User, p.author_id), u, text)
+    c.text, c.edited_at = text, M.now_ms()
+    from . import safety_words; safety_words.comment(db, u, p, c)
+    db.commit(); return comment_json(db, c, u)
 
 @router.post("/comments/{cid}/pin")
 def pin_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -44,8 +50,9 @@ def pin_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depen
 # ---------- Mood viewers + reactions ----------
 def _visible_status(db: Session, sid: str, u: M.User) -> M.Status:
     from .routes_chat import status_visible, mood_ttl
+    from .moments import mood_life_ms
     s = db.get(M.Status, sid)
-    if not s or s.at <= M.now_ms() - mood_ttl(db, u) or not status_visible(db, s, u): raise HTTPException(404, "Vibe not found")
+    if not s or s.at <= M.now_ms() - mood_life_ms(db, s.id, mood_ttl(db, u)) or not status_visible(db, s, u): raise HTTPException(404, "Vibe not found")
     return s
 
 class ViewIn(BaseModel): moji: int | None = Field(default=None, ge=1, le=1000)
@@ -55,6 +62,9 @@ def view_status(sid: str, b: ViewIn | None = None, u: M.User = Depends(current_u
     """Record that I saw this Mood; with `moji`, also react (sending it again with another moji replaces the reaction)."""
     s = _visible_status(db, sid, u)
     if s.user_id == u.id: return {"ok": True}
+    from . import moods
+    if b and b.moji is not None: moods.need(db, s, u, "react")
+    elif not moods.seen_ok(u): return {"ok": True}      # they don't tell others what they viewed
     v = db.get(M.StatusView, (s.id, u.id))
     if not v: v = M.StatusView(status_id=s.id, viewer_id=u.id, at=M.now_ms()); db.add(v)
     if b and b.moji is not None:
@@ -67,9 +77,12 @@ def view_status(sid: str, b: ViewIn | None = None, u: M.User = Depends(current_u
 def status_viewers(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = db.get(M.Status, sid)
     if not s or s.user_id != u.id: raise HTTPException(404, "Vibe not found")
+    from . import moods
     rows = db.scalars(select(M.StatusView).where(M.StatusView.status_id == s.id).order_by(M.StatusView.at.desc()).limit(500)).all()
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({r.viewer_id for r in rows})))} if rows else {}
-    return {"count": len(rows), "reactions": sum(1 for r in rows if r.moji),
+    both = moods.rules(db, u)["viewers"] and moods.seen_ok(u)      # it works both ways: who doesn't tell isn't told. A reaction is said openly and always shows
+    rows = [r for r in rows if r.moji or (both and moods.seen_ok(users.get(r.viewer_id)))]
+    return {"count": len(rows), "hidden": not both, "reactions": sum(1 for r in rows if r.moji),
             "items": [{"user": user_json(users[r.viewer_id]), "at": r.at, "moji": r.moji} for r in rows if r.viewer_id in users]}
 
 # ---------- Notifications v2 ----------
@@ -104,6 +117,7 @@ RANK = {"member": 0, "moderator": 1, "admin": 2, "owner": 3}
 class BanIn(BaseModel): reason: str = Field(default="", max_length=200)
 
 def _moderate(db: Session, tid: str, uid: str, u: M.User):
+    db.get(M.Town, tid, with_for_update=True)          # before any member is read: not while the Hood is being handed over
     from .routes_chat import get_town
     t, mem = get_town(db, tid, u)
     if not mem or RANK.get(mem.role, 0) < 1: raise HTTPException(403, "Only Hood moderators, admins and the owner can do this")
@@ -116,7 +130,10 @@ def _moderate(db: Session, tid: str, uid: str, u: M.User):
 def kick(tid: str, uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, target = _moderate(db, tid, uid, u)
     if not target: raise HTTPException(404, "Not a member")
-    db.delete(target); audit(db, u.handle, "town.kick", f"{t.id} {uid}"); db.commit(); return {"ok": True}
+    db.delete(target)
+    if t.invite_code:                                                     # sweep 4: a kicked member can't walk back in with the old code
+        from .routes_chat import new_code; t.invite_code = new_code()
+    audit(db, u.handle, "town.kick", f"{t.id} {uid}"); db.commit(); return {"ok": True}
 
 @router.post("/towns/{tid}/members/{uid}/ban")
 def ban(tid: str, uid: str, b: BanIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -131,6 +148,8 @@ def unban(tid: str, uid: str, u: M.User = Depends(current_user), db: Session = D
     t, _ = _moderate(db, tid, uid, u)
     row = db.get(M.TownBan, (t.id, uid))
     if not row: raise HTTPException(404, "Not banned")
+    me, by = db.get(M.TownMember, (t.id, u.id)), db.get(M.TownMember, (t.id, row.by))
+    if by and RANK.get(by.role, 0) > RANK.get(me.role if me else "member", 0): raise HTTPException(403, "Only someone ranked at least as high as who banned them can lift it")   # sweep 4
     db.delete(row); audit(db, u.handle, "town.unban", f"{t.id} {uid}"); db.commit(); return {"ok": True}
 
 @router.get("/towns/{tid}/bans")
@@ -190,8 +209,9 @@ def add_echo(pid: str, b: EchoIn, u: M.User = Depends(current_user), db: Session
 @router.get("/posts/{pid}/echoes")
 def list_echoes(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_feed import viewable_post, blocked_ids
-    _on(db, u, "echoes"); p = viewable_post(db, pid, u); blocked = away_ids(db, u)
-    rows = [e for e in db.scalars(select(M.Echo).where(M.Echo.post_id == p.id).order_by(M.Echo.at.desc()).limit(100)) if e.by not in blocked]
+    _on(db, u, "echoes"); p = viewable_post(db, pid, u)
+    from .leaving import away_sql
+    rows = list(db.scalars(select(M.Echo).where(M.Echo.post_id == p.id, away_sql(M.Echo.by, u.id)).order_by(M.Echo.at.desc()).limit(100)))   # in the query: hidden echoes no longer use up the 100
     return [_echo_json(db, e, u) for e in rows]
 
 @router.delete("/echoes/{eid}")
@@ -262,13 +282,35 @@ def _mod(db: Session, tid: str, u: M.User, min_rank: int = 1):
 
 class HoodSettingsIn(BaseModel):
     rules: str | None = Field(default=None, max_length=2000); approval: bool | None = None
+    name: str | None = Field(default=None, min_length=3, max_length=60); about: str | None = Field(default=None, max_length=500)
 
 @router.patch("/towns/{tid}/settings")
 def hood_settings(tid: str, b: HoodSettingsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t, _ = _mod(db, tid, u, 2)  # admins + owner
     if b.rules is not None: t.rules = b.rules.strip() or None
     if b.approval is not None: t.approval = b.approval
+    if b.name is not None or b.about is not None:
+        name = " ".join(b.name.split()) if b.name is not None else t.name
+        if len(name) < 3: raise HTTPException(400, "A name has at least 3 letters")
+        from .job_board import _clean
+        _clean(name if name != t.name else None, b.about if b.about != t.about else None); t.name = name       # only what changed
+        if b.about is not None: t.about = b.about.strip()
     audit(db, u.handle, "town.settings", f"{t.id} rules={'yes' if t.rules else 'no'} approval={t.approval}"); db.commit()
+    from .routes_chat import town_json
+    return town_json(db, t, u)
+
+class HoodOwnerIn(BaseModel): uid: str = Field(min_length=1, max_length=40)
+
+@router.post("/towns/{tid}/owner")
+def hood_owner(tid: str, b: HoodOwnerIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The owner hands the Hood to one of its admins and stays as an admin. Before this an owner could never leave."""
+    db.get(M.Town, tid, with_for_update=True)          # one hand-over at a time
+    t, mem = _mod(db, tid, u, 3); new = db.get(M.TownMember, (t.id, b.uid)); who = db.get(M.User, b.uid)
+    from .leaving import gone_for
+    from .v2common import blocked_between
+    if not new or not who or new.role != "admin" or who.suspended or blocked_between(db, u.id, who.id) or gone_for(u, who): raise HTTPException(409, "Pick one of the Hood's admins")
+    mem.role, new.role, t.owner_id = "admin", "owner", who.id
+    db.add(M.Notice(user_id=who.id, kind="system", title=f"You now own the Hood {t.name}", body=f"{u.name} handed it to you.")); audit(db, u.handle, "town.owner", f"{t.id} -> {who.id}"); db.commit()
     from .routes_chat import town_json
     return town_json(db, t, u)
 
@@ -286,10 +328,13 @@ def hood_decide(tid: str, uid: str, decision: str, u: M.User = Depends(current_u
     r = db.get(M.TownJoinRequest, (t.id, uid[:40]))
     if not r: raise HTTPException(404, "No pending request")
     db.delete(r)
-    if decision == "approve" and not db.get(M.TownMember, (t.id, r.user_id)) and not db.get(M.TownBan, (t.id, r.user_id)):
-        db.add(M.TownMember(town_id=t.id, user_id=r.user_id, role="member"))
+    from .leaving import gone_for
+    who = db.get(M.User, r.user_id); was = db.get(M.TownMember, (t.id, r.user_id))
+    joined = decision == "approve" and not was and not db.get(M.TownBan, (t.id, r.user_id)) and not gone_for(u, who)      # banned or gone since asking: not let in
+    if joined: db.add(M.TownMember(town_id=t.id, user_id=r.user_id, role="member"))
     from .v2common import chat_notice
-    chat_notice(db, r.user_id, "town", f"{'Welcome to' if decision == 'approve' else 'Not approved for'} {t.name}", "", "TownRoom" if decision == "approve" else "Towns", {"id": t.id})
+    if who and not gone_for(None, who):      # told what really happened: never "Welcome" to somebody who wasn't let in
+        chat_notice(db, r.user_id, "town", f"{'Welcome to' if joined or was else 'Not approved for'} {t.name}", "", "TownRoom" if joined or was else "Towns", {"id": t.id})
     audit(db, u.handle, f"town.request_{decision}", f"{t.id} {uid}"); db.commit(); return {"ok": True}
 
 @router.delete("/towns/{tid}/messages/{mid}")

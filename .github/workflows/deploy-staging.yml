@@ -44,7 +44,17 @@ jobs:
             cd ~/vibeloop
             git fetch origin develop
             git reset --hard origin/develop
-            docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env up -d --build
+            test -z "$(docker ps -q --filter name=vibeloop-staging-api-run)" || { echo An earlier upgrade is still running: wait for it; exit 1; }
+            sh deploy/staging/preflight.sh   # every key set, long enough and different, never printed; stops here, before the build and the upgrade
+            sh deploy/keep-previous.sh vibeloop-staging api
+            export GIT_SHA=$(git rev-parse HEAD)
+            docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env build
+            docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env up -d --wait db redis
+            docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env run -T --rm --no-deps -e ONCE=1 backup
+            docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env exec -T api touch /tmp/no-upgrade || true   # the old container restarts without trying the upgrade
+            docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env run -T --rm --no-deps api alembic upgrade head   # the old version keeps running; if this fails, nothing is replaced
+            docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env run -T --rm --no-deps api python -m app.post_upgrade   # idempotent: convs.last_at left over, Game Rewards and adsOutcomeBilling OFF
+            docker compose -f deploy/staging/docker-compose.yml --env-file deploy/staging/.env up -d
             docker image prune -f'
       - name: Health check
         run: |

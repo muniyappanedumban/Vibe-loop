@@ -1,21 +1,26 @@
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
+import { ReportFlag } from '../../components/ReportFlag';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 2 (Glow): Vibe Meter · Streak Garden · Micro Challenges · Spotlight Wall · Hot Take Duels · Gratitude Jar.
 // Every screen talks to /addons/b2/* — the server enforces each switch (addons.glow.*) and every rule.
+import { setEdge } from '../../lib/edge';
 import React, { useCallback, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
+import { Icon } from '../../components/Icon';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
 
-export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
+export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag?: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }
@@ -54,20 +59,20 @@ export function VibeMeter() {
 
 // ---------------- Streak Garden ----------------
 type Garden = { streak: number; wateredToday: boolean; stage: number; stageName: string; nextStageAt: number | null; stages: string[]; freezesLeft: number; canFreezeYesterday: boolean; days: { day: string; state: string }[] };
-const PLANT = ['🟫', '🌰', '🌱', '🪴', '🌷', '🌸', '🌳'];
+const PLANT = ['Soil', 'Seed', 'Sprout', 'Plant', 'Bud', 'Bloom', 'Tree'];   // R135 §1: words, no emoji
 export function StreakGarden() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Garden>('/addons/b2/garden'); const { busy, run } = useAct(show, reload);
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B2.streak_garden", "Flame Garden")} sub={$t("app.screens.extras.B2.post_or_answer_something_each_day_to_wat", "Post or answer something each day to water your plant")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
-        <Text style={{ fontSize: 64 }}>{PLANT[d.stage] ?? '🌱'}</Text>
+        <Icon name="spark" size={64} color={C.violet} /><Text style={T.h2}>{PLANT[d.stage] ?? 'Sprout'}</Text>
         <Text style={T.h2}>{d.stageName}</Text>
         <Text style={T.small}>{d.streak}-day streak{d.nextStageAt ? ` · next stage at ${d.nextStageAt} days` : ' · fully grown'}</Text>
         <View style={{ marginTop: 8 }}><Tag label={d.wateredToday ? 'WATERED TODAY' : 'THIRSTY — POST TODAY'} color={d.wateredToday ? C.money : C.pink} /></View>
       </Card>
       <CollapsibleSection screen="StreakGarden" id="last-days" index={0} title={$t("app.screens.extras.B2.last_14_days", "Last 14 days")}><Card><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-        {d.days.map(x => <View key={x.day} style={{ alignItems: 'center', width: 36 }}><Text style={{ fontSize: 18 }}>{x.state === 'watered' ? '💧' : x.state === 'frozen' ? '❄️' : '·'}</Text><Text style={T.tiny}>{x.day.slice(8)}</Text></View>)}
+        {d.days.map(x => <View key={x.day} style={{ alignItems: 'center', width: 36 }}>{x.state === 'watered' ? <Icon name="check" size={18} color={C.violet} /> : x.state === 'frozen' ? <Icon name="pause" size={18} color={C.inkSoft} /> : <Text style={{ fontSize: 18, color: C.ink }}>·</Text>}<Text style={T.tiny}>{x.day.slice(8)}</Text></View>)}
       </View></Card></CollapsibleSection>
       <CollapsibleSection screen="StreakGarden" id="freeze-tokens" index={1} title={$t("app.screens.extras.B2.freeze_tokens", "Freeze tokens")}><Card>
         <Row icon="shield" title={`${d.freezesLeft} left this month`} sub={$t("app.screens.extras.B2.missed_yesterday_a_freeze_keeps_your_str", "Missed yesterday? A freeze keeps your flame alive.")} />
@@ -108,8 +113,8 @@ export function MicroChallenge({ route }: any) {
         </Card>}
       <CollapsibleSection screen="MicroChallenge" id="entries" index={1} title={`Entries (${d.list?.length ?? 0})`}><Card>
         {(d.list ?? []).map(e => <Row key={e.id} icon={e.mediaUrl ? 'image' : 'text'} title={`${e.user?.name ?? 'Someone'}${e.mine ? ' (you)' : ''}`} sub={`${e.text} · ${ago(e.at)}`}
-          right={e.mine || d.ended ? <Tag label={`▲ ${e.votes}`} /> : <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B2.upvote", "Upvote")} onPress={() => !busy && run(() => call('POST', `/addons/b2/challenges/entries/${e.id}/vote`))}>
-            <Tag label={`${e.voted ? '▲' : '△'} ${e.votes}`} color={e.voted ? C.violet : C.inkSoft} bg={e.voted ? C.violetSoft : C.track} /></Pressable>} />)}
+          right={<ReportFlag id={`entry:${e.id}`} mine={e.mine}>{e.mine || d.ended ? <Tag label={`▲ ${e.votes}`} /> : <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B2.upvote", "Upvote")} onPress={() => !busy && run(() => call('POST', `/addons/b2/challenges/entries/${e.id}/vote`))}>
+            <Tag label={`${e.voted ? '▲' : '△'} ${e.votes}`} color={e.voted ? C.violet : C.inkSoft} bg={e.voted ? C.violetSoft : C.track} /></Pressable>}</ReportFlag>} />)}
         {!(d.list ?? []).length ? <Empty text="No entries yet — be the first." /> : null}
       </Card></CollapsibleSection>
     </>}
@@ -123,9 +128,9 @@ export function SpotlightWall() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B2.spotlight_wall", "Spotlight Wall")} sub={$t("app.screens.extras.B2.creators_the_vibeloop_team_wants_you_to_", "Creators the VibeLoop team wants you to meet")} />
     {!d ? <Wait err={err} retry={reload} /> : <Card>
-      {d.map(s => <Row key={s.id} icon="star" title={`${s.user?.name ?? 'Creator'} @${s.user?.handle ?? ''}`} sub={s.reason}
+      {d.map(s => <Row key={s.id} icon="star" title={`${s.user?.name ?? 'Creator'} ${s.user?.handle ?? ''}`} sub={s.reason}
         right={s.me ? <Tag label={$t("app.screens.extras.B2.you", "YOU")} /> : <Btn small kind={s.following ? 'ghost' : 'prism'} title={s.following ? 'Following' : 'Follow'} disabled={busy}
-          onPress={() => s.user && run(() => call('POST', `/edges/follow/${s.user!.id}`), s.following ? 'Unfollowed' : 'Following')} />} />)}
+          onPress={() => s.user && run(() => setEdge((p, b) => call('POST', p, b), 'follow', s.user!.id, !s.following), s.following ? 'Unfollowed' : 'Following')} />} />)}
       {!d.length ? <Empty text="The wall is empty right now — new creators are added often." /> : null}
     </Card>}
   </Screen>{toast}</View>;
@@ -158,17 +163,17 @@ export function HotTakeDuel({ route, navigation }: any) {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<Duel>(id ? `/addons/b2/duels/${id}` : null); const { busy, run } = useAct(show, reload);
   const [side, setSide] = useState<'a' | 'b'>('a'); const [arg, setArg] = useState('');
   if (!id) return <Screen><Header title={$t("app.screens.extras.B2.duel", "Duel")} /><Card><Empty text="Open a duel from the list." /></Card></Screen>;
-  const col = (title: string, takes: Take[] = []) => <CollapsibleSection screen="HotTakeDuel" id="duel" index={0} title={title}><Card>
+  const col = (title: string, takes: Take[] = []) => <CollapsibleSection screen="HotTakeDuel" id="duel" index={0} own title={title}><Card>
     {takes.map(t => <Row key={t.id} icon="comment" title={t.argument} sub={`${t.user?.name ?? 'Someone'}${t.mine ? ' (you)' : ''} · ${ago(t.at)}`}
-      right={t.mine ? <Tag label={`+${t.backers}`} /> : <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B2.back_this_argument", "Back this argument")} onPress={() => !busy && run(() => call('POST', `/addons/b2/duels/takes/${t.id}/back`))}>
-        <Tag label={`${t.backed ? '★' : '☆'} ${t.backers}`} color={t.backed ? C.violet : C.inkSoft} bg={t.backed ? C.violetSoft : C.track} /></Pressable>} />)}
+      right={<ReportFlag id={`take:${t.id}`} mine={t.mine}>{t.mine ? <Tag label={`+${t.backers}`} /> : <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B2.back_this_argument", "Back this argument")} onPress={() => !busy && run(() => call('POST', `/addons/b2/duels/takes/${t.id}/back`))}>
+        <Tag label={`${t.backed ? '★' : '☆'} ${t.backers}`} color={t.backed ? C.violet : C.inkSoft} bg={t.backed ? C.violetSoft : C.track} /></Pressable>}</ReportFlag>} />)}
     {!takes.length ? <Empty text="No arguments on this side yet." /> : null}</Card></CollapsibleSection>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B2.hot_take", "Hot Take")} sub={d ? `${d.countA + d.countB} people picked a side` : ''} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.h2}>{d.statement}</Text><Text style={T.small}>{$t("app.screens.extras.B2.by", "by")} {d.author?.name ?? 'someone'}</Text>
         <View style={{ marginTop: 8 }}><Bar pct={d.countA + d.countB ? Math.round(100 * d.countA / (d.countA + d.countB)) : 50} /></View>
-        <Text style={T.tiny}>{d.sideA} {d.countA} · {d.sideB} {d.countB}</Text></Card>
+        <Text style={T.tiny}>{d.sideA} {d.countA} · {d.sideB} {d.countB}</Text><ReportFlag id={`duel:${d.id}`} mine={d.mineDuel} /></Card>
       <Card style={{ marginTop: S.md }}>
         <View style={{ flexDirection: 'row', gap: 8 }}><Chip label={d.sideA} active={side === 'a'} onPress={() => setSide('a')} /><Chip label={d.sideB} active={side === 'b'} onPress={() => setSide('b')} /></View>
         <Field label={d.myTake ? `Your take: “${d.myTake.argument}” — change it` : 'Your one-line argument'} value={arg} onChangeText={setArg} maxLength={140} placeholder={$t("app.screens.extras.B2.make_it_count", "Make it count")} />

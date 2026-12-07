@@ -4,12 +4,13 @@ name: Quality
 on:
   push:
     branches: [main, develop, Krishna35250]
+    paths-ignore: ["**/*.md", "VIBELOOP-DOCUMENTATION/**", ".coord/**", "docs/**"]   # docs-only pushes cost no Actions minutes
   pull_request:
   workflow_call:
   workflow_dispatch:
 
 concurrency:
-  group: quality-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: quality-${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/Krishna35250' && github.event_name == 'push' && github.ref) || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -29,6 +30,13 @@ jobs:
         run: pipx run ruff==0.8.4 check --no-cache --select E9,F63,F7,F82 --output-format github backend
       - name: Every module compiles
         run: python -m compileall -q backend/app
+      # Advisory (owner, 2 Dec): reported on every run, not failing yet; make them blocking once the backlog is cleared.
+      - name: ruff, all default rules (advisory)
+        continue-on-error: true
+        run: pipx run ruff==0.8.4 check --no-cache --exit-zero --output-format github backend/app
+      - name: bandit, high severity and confidence (advisory)
+        continue-on-error: true
+        run: pipx run bandit==1.8.0 -q -r backend/app -lll -iii
 
   typescript:
     name: TypeScript + lint (admin, web)
@@ -48,6 +56,10 @@ jobs:
       - run: npx tsc -p tsconfig.app.json --noEmit
       - name: Lint (where the app has a lint script)
         run: if npm run | grep -q '^  lint$'; then npm run lint; else echo "no lint script"; fi
+      # Unit tests, blocking (R114 vibeloop1/vibeloop5): admin includes the switch-coverage guard (every server feature listed, OFF reads OFF:
+      # allSwitches.test.ts) and the retired-name guard; web its own units. Node's own runner, no browser.
+      - name: Unit tests (blocking)
+        run: if [ -f test/resolve-ts.mjs ]; then node --no-warnings --import ./test/resolve-ts.mjs --test test/*.test.ts; else npm run test:unit; fi
 
   workflows:
     name: Workflow and shell scripts

@@ -76,7 +76,8 @@ def test_row512_a_group_event_reaches_its_guests_only(client, riya):
     from tests.conftest import login
     t0 = P.now_ms(); u1, u2 = login(client, "u1@demo.vibeloop.app"), login(client, "u2@demo.vibeloop.app")
     e = client.post("/me/planner/events", json={"title": "Family lunch", "at": t0 + 3_600_000, "guests": ["u1"]}, headers=riya).json()
-    assert any(x["id"] == e["id"] and x["owner"] == "usr_riya" for x in client.get("/me/planner/events", headers=u1).json()["items"])     # a guest sees it
+    mine = lambda h: any(x["id"] == e["id"] and x["owner"] == "usr_riya" for x in client.get("/me/planner/events", headers=h).json()["items"])      # noqa: E731
+    assert not mine(u1) and client.post(f"/me/planner/invites/usr_riya/{e['id']}", json={"accept": True}, headers=u1).status_code == 200 and mine(u1)     # a guest sees it once they said yes (d81d5f54a)
     assert all(x["id"] != e["id"] for x in client.get("/me/planner/events", headers=u2).json()["items"])                                   # someone else doesn't
     assert client.post(f"/me/planner/events/usr_riya/{e['id']}/rsvp", json={"answer": "yes"}, headers=u2).status_code == 404               # nor may answer
     assert client.post(f"/me/planner/events/usr_riya/{e['id']}/rsvp", json={"answer": "yes"}, headers=u1).json()["rsvp"] == {"u1": "yes"}
@@ -101,9 +102,11 @@ def test_row551_the_legacy_chat_slot_never_serves_and_the_switch_closes_glow_ads
     assert r.status_code == 403 or r.json()["ad"] is None
 
 
-def test_row1520_passwords_are_pbkdf2_sha256_with_310000_rounds_and_a_salt():
+def test_row1520_passwords_are_pbkdf2_sha256_with_310000_rounds_and_a_salt(monkeypatch):
     import base64, hashlib
+    from app import security
     from app.security import hash_password, verify_password
+    monkeypatch.setattr(security, "hashlib", hashlib)      # conftest makes it cheap for the other tests
     a, b = hash_password("Correct-horse-9"), hash_password("Correct-horse-9")
     assert a.startswith("pbkdf2$") and a != b                                    # salted: never the same twice
     _, s, d = a.split("$"); salt = base64.b64decode(s)

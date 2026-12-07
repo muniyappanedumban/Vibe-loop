@@ -7,7 +7,9 @@ import NetInfo from '@react-native-community/netinfo';
 import { AppState } from 'react-native';
 import { call, useSession, ApiError, registerOutboxPurge } from './api';
 import { nextDelay } from './retryPolicy';
+import { waitsForEarlier } from './outOrder';
 import { blinkChoice } from './blinkAudience';
+import { staleUnsent } from './unsentRules';
 import { uploadResumable, UploadFile, UploadState, UploadPaused, fileSize } from './uploads';
 
 export type OutKind = 'msg' | 'post' | 'spark';
@@ -17,20 +19,25 @@ type S = { items: OutItem[]; online: boolean };
 export const useOutbox = create<S>()(persist((): S => ({ items: [], online: true }), { name: 'vibeloop-outbox', storage: createJSONStorage(() => AsyncStorage), partialize: s => ({ items: s.items }) as any }));
 const set = (fn: (s: S) => Partial<S>) => useOutbox.setState(fn as any);
 registerOutboxPurge(account => set(s => ({ items: s.items.filter(i => i.account !== account) })));
+// Unsent things of an account no longer on this phone (counted from when each was written), seen and sent by that account only, and are deleted when it doesn't come back.
+const tidy = () => { if (!useOutbox.persist.hasHydrated() || !useSession.persist.hasHydrated()) return; const { items } = useOutbox.getState(); const here = useSession.getState().accounts.map(a => a.id); const old = staleUnsent(items, here, Date.now()); if (old.length) set(s => ({ items: s.items.filter(i => !old.includes(i.id)) })); };
+useOutbox.persist.onFinishHydration(tidy); useSession.persist.onFinishHydration(tidy); tidy();
 const patch = (id: string, p: Partial<OutItem>) => set(s => ({ items: s.items.map(i => (i.id === id ? { ...i, ...p } : i)) }));
 
 /** `owner`: whose item it is, when that was known earlier than now (a send that failed after an account switch is still its author's). */
 export function enqueue(it: Omit<OutItem, 'status' | 'at' | 'account'>, owner?: string | null) {
-  const account = owner ?? useSession.getState().activeId ?? 'demo';
+  const account = owner ?? useSession.getState().activeId ?? 'none';
   set(s => ({ items: [...s.items.filter(x => x.id !== it.id), { ...it, account, status: 'queued', at: Date.now() }] }));
   flush();
 }
 export const isNetworkError = (e: any) => e instanceof ApiError && e.status === 0;
-let running = false; const listeners = new Set<(it: OutItem, result: any) => void>();
+let running = false, again = false; const listeners = new Set<(it: OutItem, result: any) => void>();
 export const onSent = (fn: (it: OutItem, result: any) => void) => { listeners.add(fn); return () => listeners.delete(fn); };
 
+/** Why a waiting message may not go any more; '' = not yet known, it stays in the queue; null = it may go. Set by the chat store: a chat may have become encrypted since it was written. */
+export const outGate: { no: (it: OutItem) => string | null } = { no: () => null };
 export async function flush() {
-  if (running) return; const sess = useSession.getState(); if (sess.mode !== 'online' || !sess.token) return;
+  if (running) { again = true; return; } const sess = useSession.getState(); if (sess.mode !== 'online' || !sess.token) return;
   running = true;
   try {
     // call()/uploads read the token at request time, so stop the moment the active account changes: otherwise account
@@ -38,7 +45,9 @@ export async function flush() {
     const stillMine = (it: OutItem) => { const now = useSession.getState(); return now.mode === 'online' && now.activeId === it.account && !!now.token; };   // a renewed token is still the same account
     for (const it of useOutbox.getState().items.filter(i => i.account === sess.activeId && i.status !== 'failed' && i.status !== 'paused' && !((i.nextAt ?? 0) > Date.now()))) {
       if (!stillMine(it)) break;
+      if (waitsForEarlier(it, useOutbox.getState().items)) continue;   // a chat's words arrive in the order they were written
       const no = blinkChoice(it.path, it.body); if (no) { patch(it.id, { status: 'failed', error: no, errorStatus: 422 }); continue; }   // kept, shown, never sent; its file isn't uploaded either
+      const shut = outGate.no(it); if (shut === '') continue; if (shut) { patch(it.id, { status: 'failed', error: shut, errorStatus: 409 }); continue; }   // Retry asks again; it never goes as plain text
       patch(it.id, { status: 'sending', error: undefined });
       let moved = false;
       try {
@@ -63,7 +72,7 @@ export async function flush() {
         patch(it.id, { status: 'failed', error: e.message, errorStatus: e?.status });
       }
     }
-  } finally { running = false; }
+  } finally { running = false; if (again) { again = false; setTimeout(flush, 0); } }   // something was added meanwhile
 }
 /** Curated #007: pause a big upload between 5 MB chunks; resume continues from where the server stopped (no duplicate). */
 const pausing = new Set<string>();

@@ -1,13 +1,15 @@
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import { PhoneField, storedPhone } from '../../components/PhoneField';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 8 (Hush): Emergency Card · Remind Them · Meeting Notes · Memory Jar · Kindness Streak · Quiet Reply.
 // Every screen talks to /addons/b8/* — the server enforces switches (addons.hush.*), friendship and chat membership.
 import React, { useCallback, useState } from 'react';
+import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
-import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Toggle, useToast } from '../../components/UI';
+import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, ToggleRow, useToast } from '../../components/UI';
 import { call, useSession } from '../../lib/api';
 import { ago, DAY, HOUR } from '../../lib/util';
 
@@ -18,6 +20,7 @@ type Friend = { id: string; name: string; handle: string };
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }
@@ -110,7 +113,7 @@ export function RemindThem() {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="RemindThem" id="reminders-for-you" index={0} title={$t("app.screens.extras.B8.reminders_for_you", "Reminders for you")}><Card>
         {d.inbox.map(r => <View key={r.id}><Row icon="bell" title={r.note} sub={`From ${r.from?.name} · ${r.sentAt ? ago(r.sentAt) : ''}`} />
-          <View style={{ flexDirection: 'row', gap: 6, marginBottom: 8 }}><Btn small kind="ghost" title={$t("app.screens.extras.B8.snooze_15m", "Snooze 15m")} onPress={() => act(r, 'snooze', 15)} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}><Btn small kind="ghost" title={$t("app.screens.extras.B8.snooze_15m", "Snooze 15m")} onPress={() => act(r, 'snooze', 15)} />
             <Btn small kind="ghost" title={$t("app.screens.extras.B8.snooze_1h", "Snooze 1h")} onPress={() => act(r, 'snooze', 60)} /><Btn small title={$t("app.screens.extras.B8.done", "Done")} onPress={() => act(r, 'done')} /></View></View>)}
         {!d.inbox.length ? <Empty text="No reminders waiting for you." /> : null}
       </Card></CollapsibleSection>
@@ -126,7 +129,7 @@ export function RemindThem() {
 // ---------------- Meeting Notes ----------------
 type Item = { id: string; text: string; assignee: U; done: boolean; canTick: boolean };
 type Note = { id: string; title: string; body: string; at: number; by: U; mine: boolean; items: Item[]; done: number; total: number };
-export function MeetingNotes({ route }: any) {
+function MeetingNotesScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<Note[]>(cid ? `/addons/b8/convs/${cid}/notes` : null);
   const [convs] = useLoad<{ id: string; members: Friend[] }[]>(cid ? '/conv' : null);
@@ -169,11 +172,12 @@ export function MeetingNotes({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const MeetingNotes = withVault('MeetingNotes', MeetingNotesScreen);
 
 // ---------------- Memory Jar ----------------
 type Jar = { id: string; msgId: string; text: string; msgAt: number; at: number; sender: U; savedBy: U; mine: boolean };
 type Cand = { id: string; text: string; at: number; sender: U; saved: boolean };
-export function MemoryJar({ route }: any) {
+function MemoryJarScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<{ items: Jar[]; total: number }>(cid ? `/addons/b8/convs/${cid}/jar` : null);
   const [cands, setCands] = useState<Cand[] | null>(null); const [pickErr, setPickErr] = useState<string | null>(null);
@@ -197,6 +201,7 @@ export function MemoryJar({ route }: any) {
     </Card></CollapsibleSection>}
   </Screen>{toast}</View>;
 }
+export const MemoryJar = withVault('MemoryJar', MemoryJarScreen);
 
 // ---------------- Kindness Streak ----------------
 type Pair = { user: U; streak: number; sentToday: boolean };
@@ -221,7 +226,7 @@ export function KindnessStreak() {
         right={<Tag label={`${p.streak} day${p.streak === 1 ? '' : 's'}`} />} onPress={() => open(p.user!.id)} />)}
       {!d.pairs.length ? <Empty text="No kind notes yet — start a streak above." /> : null}
     </Card></CollapsibleSection>}
-    {hist ? <CollapsibleSection screen="KindnessStreak" id="streak-with" index={1} title={`With ${hist.user?.name} · ${hist.streak}-day streak`}><Card>
+    {hist ? <CollapsibleSection screen="KindnessStreak" id="streak-with" index={1} own title={`With ${hist.user?.name} · ${hist.streak}-day streak`}><Card>
       {hist.notes.map(n => <Row key={n.id} icon={n.mine ? 'send' : 'heart'} title={n.text} sub={`${n.mine ? 'You' : n.from?.name} · ${n.day}`} />)}
       {!hist.notes.length ? <Empty text="No notes yet." /> : null}
     </Card></CollapsibleSection> : null}
@@ -234,6 +239,7 @@ export function QuietReply() {
   const { toast, show } = useToast();
   const [w, setW] = useState<{ v: Away | null } | null>(null); const [err, setErr] = useState<string | null>(null);
   const reload = useCallback(() => { setErr(null); call<Away | null>('GET', '/addons/b8/away').then(v => setW({ v })).catch(e => setErr(e.message)); }, []);
+  usePulled(reload);
   useFocusEffect(reload);
   const [f, setF] = useState<{ text: string; start: string; end: string } | null>(null); const [busy, setBusy] = useState(false);
   const d = w?.v ?? null;
@@ -246,7 +252,7 @@ export function QuietReply() {
     <Header title={$t("app.screens.extras.B8.quiet_reply", "Quiet Reply")} sub={$t("app.screens.extras.B8.friends_who_message_you_1_1_see_your_awa", "Friends who message you 1:1 see your away note during these hours")} />
     {!w ? <Wait err={err} retry={reload} /> : <>
       {d ? <Card style={{ backgroundColor: d.quietNow ? C.violetSoft : undefined }}>
-        <Toggle label={$t("app.screens.extras.B8.quiet_reply_on", "Quiet Reply on")} value={d.enabled} onChange={toggle} />
+        <ToggleRow label={$t("app.screens.extras.B8.quiet_reply_on", "Quiet Reply on")} value={d.enabled} onChange={toggle} />
         <Text style={[T.small, { marginTop: 6 }]}>{d.quietNow ? 'You are quiet right now — senders see your note.' : `Quiet from ${hhmm(d.startMin)} to ${hhmm(d.endMin)}.`}</Text>
       </Card> : <Card><Text style={T.body}>{$t("app.screens.extras.B8.no_away_note_yet_write_one_below", "No away note yet — write one below.")}</Text></Card>}
       <Card style={{ marginTop: S.md }}>

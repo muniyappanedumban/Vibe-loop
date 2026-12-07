@@ -3,6 +3,7 @@ import pytest
 from fastapi import HTTPException
 from sqlalchemy import select
 from app import main, models as M, loop_invites as L, routes_recovery as RC
+pytestmark = pytest.mark.usefixtures("dated")   # new members of a Loop are known adults
 OWNER, FAN, X = "usr_riya", "m1", "u4"
 def fetch(S, m, k):
     with S() as db: return db.get(m, k)
@@ -36,7 +37,7 @@ def a_new_one_ends_the_old_one(S):
     assert join(S, a) == 404
     with S() as db: db.add(M.KV(ns=L.NS, key=L._key(a), value={"loop": "li1"})); db.commit()      # and a key that is left over opens nothing
     assert join(S, a) == 404 and join(S, b) == OK
-def taken_back(S):
+def removed_content(S):
     loop(S); c = code(S); assert do(S, X, lambda u, db: L.cancel("li1", u, db)) == 404 and look(S, c) != 404
     assert do(S, OWNER, lambda u, db: L.cancel("li1", u, db)) == {"ok": True} and join(S, c) == 404 and do(S, OWNER, lambda u, db: L.cancel("li1", u, db)) == {"ok": True}
     with S() as db: assert db.scalar(select(M.KV).where(M.KV.ns == L.NS)) is None
@@ -104,7 +105,14 @@ def nobody_can_be_gone(S):
         assert join(S, c) == 404 and members(S) == [], how
         with S() as db: u = db.get(M.User, who); [setattr(u, k, v) for k, v in keep.items()]; db.commit()
     assert join(S, c) == OK
-CASES = [the_code_stands_in_no_address, nobody_can_be_gone, made_shown_redeemed_once, typed_by_hand, a_new_one_ends_the_old_one, taken_back, over_time, a_closed_or_full_loop, blocked_either_way, not_the_owner_not_a_teen_not_a_removed_owner, what_is_no_code, the_code_is_the_creators, the_old_address]
+def without_a_date_of_birth_one_is_asked_for_it_and_members_stay(S):
+    def born(v):
+        with S() as db: u = db.get(M.User, FAN); u.profile = {**(u.profile or {}), "birthDate": v}; db.commit()
+    loop(S); c = code(S); born(None)
+    assert join(S, c) == 403 and look(S, c) == 403 and members(S) == [] and join(S, "AAAA") == 404      # a wrong code says nothing about ages
+    born("1990-01-01"); assert join(S, c) == OK
+    born(None); assert join(S, c) == OK and members(S) == [FAN]
+CASES = [without_a_date_of_birth_one_is_asked_for_it_and_members_stay, the_code_stands_in_no_address, nobody_can_be_gone, made_shown_redeemed_once, typed_by_hand, a_new_one_ends_the_old_one, removed_content, over_time, a_closed_or_full_loop, blocked_either_way, not_the_owner_not_a_teen_not_a_removed_owner, what_is_no_code, the_code_is_the_creators, the_old_address]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)
 def test_rule(client, case):
     from app.db import SessionLocal

@@ -9,7 +9,7 @@ from datetime import datetime, timezone, date
 from ..activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Header, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, ForeignKey, UniqueConstraint, select, func
+from sqlalchemy import String, Integer, BigInteger, Boolean, Text, JSON, ForeignKey, UniqueConstraint, cast, func, literal_column, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
@@ -17,6 +17,7 @@ from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
+from ..kvutil import insert_once
 from ..routes_addons import on, need, push, who, conv_for, DAY, push_always
 from ..safe_arrival import later_aside, notify
 
@@ -107,30 +108,39 @@ def call_for_help(db: Session, u: M.User, c) -> tuple[list[int], list]:
     """The duty to tell, written down with the answer: one letter and one notice each. Nothing is dropped: the first five in an hour from this person to this one go past every switch, later ones are
     ordinary pushes. The note stays off the push: it may name a place, and this stands on a locked screen."""
     from ..deadletter import DeadLetter
-    before = [x for a in db.scalars(select(B17SilentCheck.alerted).where(B17SilentCheck.target_id == u.id, B17SilentCheck.answer == "need_help", B17SilentCheck.answered_at >= now_ms() - HELP_HOUR_MS, B17SilentCheck.id != c.id)) for x in a or []]
+    before = [x for a in db.scalars(select(B17SilentCheck.alerted).where(B17SilentCheck.target_id == u.id, or_(B17SilentCheck.answer == "need_help", B17SilentCheck.asker_id == u.id), B17SilentCheck.answered_at >= now_ms() - HELP_HOUR_MS, B17SilentCheck.id != c.id)) for x in a or []]
     title, body = f"{u.name[:60]} needs help", "They asked for help in Silent Check. Open it for their words, and reach out now."
     rows = [DeadLetter(source="push", ref=f"help:{c.id}:{h}"[:80], next_at=now_ms(), payload={"uid": h, "by": u.id, "kind": "addon", "title": title, "body": body, "data": {"route": "SilentCheck", "params": {"help": c.id}}, "module": None, "force": before.count(h) < LOUD_PER_HOUR}) for h in c.alerted]
     db.add_all(rows); db.flush()
     return [r.id for r in rows], notify(db, [(h, title, body) for h in c.alerted], route="SilentCheck", by=u.id)
 
-def sent(db: Session, c) -> int | None:
-    """How many the push service has taken it for: SENT, never "reached" (a taken push says nothing about the phone). None: not a call for help, or an old one."""
+def told(db: Session, c) -> set[str] | None:
+    """For whom the push service has taken it: SENT, never "reached" (a taken push says nothing about the phone). None: not a call for help, or an old one."""
     if c.answer != "need_help" or (c.answered_at or 0) < now_ms() - DAY: return None
     from ..deadletter import DeadLetter
-    return len(set(db.scalars(select(DeadLetter.ref).where(DeadLetter.ref.in_([f"help:{c.id}:{h}"[:80] for h in c.alerted or []]), DeadLetter.status == "done"))))
+    refs = {f"help:{c.id}:{h}"[:80]: h for h in c.alerted or []}
+    return {refs[r] for r in db.scalars(select(DeadLetter.ref).where(DeadLetter.ref.in_(list(refs)), DeadLetter.status == "done"))}
+
+def sent(db: Session, c) -> int | None: t = told(db, c); return None if t is None else len(t)
+
+SENDING_MS = 20_000
+def nobody_told(db: Session, c) -> bool:
+    """The app then says so and shows 112: no helper has a phone an alert could reach (known at once), or 20 s passed and it went out to nobody."""
+    from ..safe_arrival import with_phone
+    return sent(db, c) == 0 and ((c.answered_at or 0) < now_ms() - SENDING_MS or not with_phone(db, c.alerted or []))
 
 def check_json(db: Session, c: B17SilentCheck, u: M.User) -> dict:
     return {"id": c.id, "asker": who(db, c.asker_id), "target": who(db, c.target_id), "answer": c.answer, "note": c.note,
-            "answeredAt": c.answered_at, "at": c.at, "mine": c.asker_id == u.id, "forMe": c.target_id == u.id, "alerted": len(c.alerted or []), **dict.fromkeys(("sent", "reached"), sent(db, c) if c.target_id == u.id else None)}      # "reached": the old name, for older apps
+            "answeredAt": c.answered_at, "at": c.at, "mine": c.asker_id == u.id, "forMe": c.target_id == u.id, "alerted": len(c.alerted or []), **dict.fromkeys(("sent", "reached"), sent(db, c) if c.target_id == u.id else None), "nobodyTold": c.target_id == u.id and nobody_told(db, c)}      # "reached": the old name, for older apps
 
 @router.get("/addons/b17/silent")
 def silent_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_SC, "Silent Check")
     since = now_ms() - 30 * DAY
-    incoming = db.scalars(select(B17SilentCheck).where(B17SilentCheck.target_id == u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()
-    sent = db.scalars(select(B17SilentCheck).where(B17SilentCheck.asker_id == u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()
+    incoming = db.scalars(select(B17SilentCheck).where(B17SilentCheck.target_id == u.id, B17SilentCheck.asker_id != u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()
+    sent = db.scalars(select(B17SilentCheck).where(B17SilentCheck.asker_id == u.id, B17SilentCheck.target_id != u.id, B17SilentCheck.at >= since).order_by(B17SilentCheck.at.desc()).limit(20)).all()
     # help alerts: checks where *I* was one of the helpers alerted (JSON list membership checked in Python — small, recent set)
-    recent_help = db.scalars(select(B17SilentCheck).where(B17SilentCheck.answer == "need_help", B17SilentCheck.answered_at >= now_ms() - 7 * DAY)
+    recent_help = db.scalars(select(B17SilentCheck).where(B17SilentCheck.answer == "need_help", B17SilentCheck.answered_at >= now_ms() - 7 * DAY, cast(B17SilentCheck.alerted, String).contains(u.id))
                              .order_by(B17SilentCheck.answered_at.desc()).limit(500)).all()
     from ..v2common import blocked_between
     cut = {c.id for c in incoming if blocked_between(db, u.id, c.asker_id)}
@@ -275,7 +285,7 @@ def remind_one(db: Session, c: M.Conv) -> int:
     if db.scalar(select(B17AnnivReminder).where(B17AnnivReminder.conv_id == c.id, B17AnnivReminder.year == yr)): return 0
     muted = set(db.scalars(select(B17AnnivMute.user_id).where(B17AnnivMute.conv_id == c.id)))
     to = [m for m in (c.members or []) if m not in muted]
-    db.add(B17AnnivReminder(conv_id=c.id, year=yr, sent=len(to))); db.flush()
+    if not insert_once(db, B17AnnivReminder, conv_id=c.id, year=yr, sent=len(to)): return 0      # somebody else opened it at the same moment
     y = info["years"]; name = c.title or "Your group"
     for m in to: push(m, f"{name} turns {y}!", f"{y} year{'s' if y != 1 else ''} together · {info['stats']['messages']} messages", "GroupAnniversary", {"convId": c.id})
     return len(to)
@@ -283,7 +293,8 @@ def remind_one(db: Session, c: M.Conv) -> int:
 def remind_due(db: Session) -> int:
     if not on(db, None, F_GA): return 0
     sent = 0
-    for c in db.scalars(select(M.Conv).where(M.Conv.group == True)):  # noqa: E712
+    day = literal_column("to_char(to_timestamp(convs.at / 1000) AT TIME ZONE 'Asia/Kolkata', 'MM-DD')")      # only groups made on this day of a year, never every group
+    for c in db.scalars(select(M.Conv).where(M.Conv.group == True, day.in_((_today_date().strftime("%m-%d"), "02-29")))).all():  # noqa: E712
         sent += remind_one(db, c)
     return sent
 
@@ -311,7 +322,7 @@ def anniv_mute(cid: str, b: MuteIn, u: M.User = Depends(current_user), db: Sessi
 @router.get("/addons/b17/anniversaries")
 def anniv_upcoming(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_GA, "Group Anniversary")
-    rows = [c for c in db.scalars(select(M.Conv).where(M.Conv.group == True)) if u.id in (c.members or [])]  # noqa: E712
+    rows = [c for c in db.scalars(select(M.Conv).where(M.Conv.group == True, M.has_member(M.Conv.members, u.id))) if u.id in (c.members or [])]  # noqa: E712
     out = []
     for c in rows:
         created = _today_date(c.at); today_ = _today_date()

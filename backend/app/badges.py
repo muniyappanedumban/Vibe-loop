@@ -33,6 +33,10 @@ def sku(t: str) -> str:
 def _kv(db, ns, key, default):
     r = db.get(M.KV, (ns, key)); return dict(r.value) if r else default
 
+def _request(db: Session, k: str) -> dict:
+    """Read under its lock: withdrawing and deciding take turns, so a review is never both approved and refunded."""
+    r = db.get(M.KV, ("badgeReq", k), with_for_update=True, populate_existing=True); return dict(r.value) if r else {}
+
 def types(db: Session) -> dict:
     cfg = _kv(db, "badgeTypes", "all", {})
     return {t: {"label": (cfg.get(t) or {}).get("label") or lbl, "enabled": bool((cfg.get(t) or {}).get("enabled")), "sku": sku(t)} for t, lbl in TYPES.items()}
@@ -55,6 +59,8 @@ class ApplyIn(BaseModel): note: str = Field(default="", max_length=500); orderId
 
 @router.post("/me/badges/{t}/apply")
 def apply(t: str, b: ApplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if feature(db, u, "trust"): raise HTTPException(409, "Use Trust & Seals: badges are seals now (R135 §9)")   # one badge system; revoke and admin reads keep working
     _type(db, t)
     from .adult import need_adult; need_adult(u, "Badges are for adults (18+)")
     k = f"{u.id}:{t}"; cur = _kv(db, "badgeReq", k, {})
@@ -84,14 +90,14 @@ def _close_unreviewed(db: Session, k: str, cur: dict, status: str, reason: str):
 
 @router.post("/me/badges/{t}/withdraw")
 def withdraw(t: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _type(db, t, need_on=False); k = f"{u.id}:{t}"; cur = _kv(db, "badgeReq", k, {})
+    _type(db, t, need_on=False); k = f"{u.id}:{t}"; cur = _request(db, k)
     if cur.get("status") != "pending": raise HTTPException(409, "Nothing to withdraw")
     _close_unreviewed(db, k, cur, "withdrawn", "withdrawn before review"); audit(db, u.handle, "badge.withdraw", t); db.commit()
     return {"type": t, "status": "withdrawn"}
 
 @router.get("/me/badges")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = db.scalars(select(M.KV).where(M.KV.ns == "badgeReq", M.KV.key.like(f"{u.id}:%"))).all()
+    rows = db.scalars(select(M.KV).where(M.KV.ns == "badgeReq", M.KV.key.startswith(f"{u.id}:", autoescape=True))).all()
     return {"badges": (u.profile or {}).get("badges") or [], "verified": bool(u.badge),
             "requests": [{"type": r.key.split(":", 1)[1], "status": r.value.get("status"), "reason": r.value.get("reason")} for r in rows]}
 
@@ -123,7 +129,7 @@ class DecideIn(BaseModel):
 
 @router.post("/admin/badges/requests/{t}/{uid}")
 def decide(t: str, uid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    _type(db, t, need_on=False); k = f"{uid}:{t}"; cur = _kv(db, "badgeReq", k, {})
+    _type(db, t, need_on=False); k = f"{uid}:{t}"; cur = _request(db, k)
     if cur.get("status") != "pending": raise HTTPException(409, "Not pending")
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "User not found")

@@ -1,4 +1,6 @@
+import { inkOn } from '../../lib/contrast';
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import { ListSkeleton, Fx, useMotion } from '../../lib/motion';
 // Hush broadcast channels (vlq #75): one-to-many updates. Owner posts; subscribers read, react and can mute.
 // API: /channels (discover/create), /channels/mine, /channels/{id}(/subscribe|/mute|/posts|/posts/{pid}/react). Switch: features.broadcastChannels.
@@ -7,7 +9,7 @@ import { HushSponsoredRow } from '../../components/Sponsored';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
-import { CScreen, CTop, CHeader, CIconBtn, CCard, CBtn, CChip, CInput, CToggle, useCToast, ct, when } from '../ui';
+import { CScreen, CTop, CHeader, CIconBtn, CCard, CBtn, CChip, CInput, CToggleRow, useCToast, ct, when } from '../ui';
 import { call } from '../../lib/api';
 import { useFeature } from '../../lib/config';
 
@@ -21,9 +23,9 @@ function Off() { return <CScreen><CTop title={$t("app.chat.screens.Channels.chan
 function Row({ c, onPress, right }: { c: Channel; onPress: () => void; right?: React.ReactNode }) {
   return (
     <CCard onPress={onPress} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="speaker" color="#fff" /></View>
+      <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="speaker" color={inkOn(CC.teal)} /></View>
       <View style={{ flex: 1 }}>
-        <Text style={ct.h3} numberOfLines={1}>{c.name}{c.public ? '' : ' 🔒'}</Text>
+        <Text style={ct.h3} numberOfLines={1}>{c.name}{c.public ? '' : ' · private'}</Text>
         <Text style={ct.small} numberOfLines={1}>{c.owner?.handle} · {c.subscribers} {$t("app.chat.screens.Channels.subscriber", "subscriber")}{c.subscribers === 1 ? '' : 's'}{c.lastPostAt ? ` · ${when(c.lastPostAt)}` : ''}{c.muted ? ' · muted' : ''}</Text>
       </View>
       {right}
@@ -56,7 +58,7 @@ export function Channels({ navigation }: any) {
         <CCard style={{ marginBottom: 12 }}>
           <CInput label={$t("app.chat.screens.Channels.channel_name", "Channel name")} placeholder={$t("app.chat.screens.Channels.e_g_chai_comedy_updates", "e.g. Chai comedy updates")} value={name} onChangeText={setName} maxLength={60} />
           <CInput label={$t("app.chat.screens.Channels.about_optional", "About (optional)")} placeholder={$t("app.chat.screens.Channels.what_subscribers_get", "What subscribers get")} value={about} onChangeText={setAbout} maxLength={300} />
-          <CToggle value={pub} onChange={setPub} label={$t("app.chat.screens.Channels.public_anyone_can_find_it", "Public — anyone can find it")} />
+          <CToggleRow value={pub} onChange={setPub} label={$t("app.chat.screens.Channels.public_anyone_can_find_it", "Public — anyone can find it")} />
           <CBtn title={$t("app.chat.screens.Channels.create_channel", "Create channel")} disabled={name.trim().length < 3} onPress={create} style={{ marginTop: 8 }} />
         </CCard>
       ) : null}
@@ -86,6 +88,7 @@ export function Channel({ navigation, route }: any) {
       setErr(null);
     } catch (e: any) { setErr(e?.message ?? 'Could not open the channel'); }
   }, [id]);
+  usePulled(() => { if (on && id) load(); });
   useEffect(() => { if (on && id) load(); }, [load, on, id]);
   if (!on) return <Off />;
   const act = async (fn: () => Promise<any>, ok?: string) => { try { await fn(); if (ok) show(ok); await load(); } catch (e: any) { show(e?.message ?? 'Failed', true); } };

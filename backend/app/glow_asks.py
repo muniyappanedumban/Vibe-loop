@@ -101,7 +101,8 @@ def list_asks(kind: Literal["question", "request"], creatorId: str | None = Quer
     V.warm([x for a in rows for x in (a.author_id, a.creator_id)])         # batched: people, my votes and answer posts in 3 queries for the page
     ids = [a.id for a in rows]
     voted = set(db.scalars(select(GlowAskVote.ask_id).where(GlowAskVote.ask_id.in_(ids or [""]), GlowAskVote.user_id == u.id)))
-    if (ps := [a.answer_post_id for a in rows if a.answer_post_id]): db.scalars(select(M.Post).where(M.Post.id.in_(ps))).all()
+    ps = [a.answer_post_id for a in rows if a.answer_post_id]
+    _posts = db.scalars(select(M.Post).where(M.Post.id.in_(ps))).all() if ps else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     return [aj(db, a, u, V, voted) for a in rows if _visible(V, a)]
 
 def _ask(db: Session, aid: str, u: M.User) -> GlowAsk:
@@ -152,6 +153,7 @@ def admin_list(kind: str | None = None, a: M.User = Depends(MOD), db: Session = 
 def admin_action(aid: str, action: Literal["hide", "restore"], a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     x = db.get(GlowAsk, aid)
     if not x: raise HTTPException(404, "Not found")
+    if x.status == "withdrawn": raise HTTPException(409, "Its author took it back")      # "restore" must not make it public again
     x.status = "hidden" if action == "hide" else ("answered" if x.answer_post_id else "open")
     audit(db, a.handle, f"asks.{action}", aid); db.commit(); return {"id": x.id, "status": x.status}
 

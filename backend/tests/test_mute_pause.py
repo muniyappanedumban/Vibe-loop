@@ -33,3 +33,12 @@ def test_pause_lets_account_alerts_through(client, riya, expo):
     n = len(expo); _send("u1", "security", "New sign-in", "Was this you?", {}); assert len(expo) == n + 1
     n = len(expo); client.post("/conv/cv_u1/messages", headers=riya, json={"text": "still paused"}); assert len(expo) == n
     client.put("/me/push-pause", headers=a1, json={})
+
+
+def test_a_muted_chat_is_quiet_for_what_people_start_in_it_too(client):
+    from app import push as P
+    with SessionLocal() as db:
+        c = db.get(M.Conv, "cv_u1"); old = c.state; c.state = {**(old or {}), "u1": {**((old or {}).get("u1") or {}), "muted": True, "mutedUntil": None}}; db.commit()
+        assert P._muted(db, "u1", {"params": {"convId": "cv_u1"}}) and not P._muted(db, "usr_riya", {"params": {"convId": "cv_u1"}})
+        assert not P._muted(db, "u1", {"params": {"id": "cv_u1"}}) and not P._muted(db, "u1", {})
+        db.get(M.Conv, "cv_u1").state = old; db.commit()

@@ -1,13 +1,15 @@
 import { t as $t } from '../lib/config';
+import { clipSource } from '../lib/showUrl';
 import { FixedFooter, FooterHost } from '../components/UI';
 // Signature screens: Blink Chain player, Watch-party, Personas editor.
 import { lensOf } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
+import { withVault } from '../components/VaultGate';
 import { withParams } from '../components/RouteGuard';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, S, T, R } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Field, Row, Toggle, IconBtn, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, Row, Toggle, IconBtn, useToast, LoadState } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { Media } from '../components/Lens';
 import { VideoClip } from '../components/VideoClip';
@@ -18,6 +20,7 @@ import { isVideoUrl } from '../lib/uploads';
 import { mediaUri } from './Studio';
 import { call, online } from '../lib/api';
 import { useFeature } from '../lib/config';
+import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { rtSend, onEvent } from '../lib/realtime';
 import { ago } from '../lib/util';
 
@@ -35,7 +38,7 @@ function BlinkChainScreen({ navigation, route }: any) {
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={StyleSheet.absoluteFill}>{isVideoUrl(f.mediaUrl) ? <VideoClip key={f.id} uri={mediaUri(f.mediaUrl)!} lens={lensOf(f)} city={f.place} h={2000} /> : <Media uri={mediaUri(f.mediaUrl)} hue={f.hue} lens={lensOf(f)} city={f.place} h={2000} />}<CanvasText stickers={f.layers} base={30} play={!held} /></View>
-      <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250}
+      <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.next_blink", "Next Blink")} accessibilityActions={[{ name: 'previous', label: $t("app.screens.Social.previous_blink", "Previous Blink") }]} onAccessibilityAction={() => setI(Math.max(0, i - 1))} style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250}
         onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : i < chain.frames.length - 1 ? setI(i + 1) : navigation.goBack(); }} />
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
         <View style={{ flexDirection: 'row', gap: 3 }}>{chain.frames.map((_, j) => <View key={j} style={st.progBg}><View style={[st.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></View>)}</View>
@@ -56,10 +59,10 @@ function BlinkChainScreen({ navigation, route }: any) {
 
 // ---------- Watch-party: a Flick played in sync for everyone in a Hush chat ----------
 const PARTY_MOJI = [7, 42, 118, 203, 311];
-export const WatchParty = withParams(WatchPartyScreen, ['convId'], 'Watch party');
+export const WatchParty = withVault('WatchParty', withParams(WatchPartyScreen, ['convId'], 'Watch party'));
 function WatchPartyScreen({ navigation, route }: any) {
   const convId: string = route?.params?.convId; const startPost: string | undefined = route?.params?.postId;
-  const on = useFeature('watchParty'); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
+  const party = offered(PARTY_MOJI.map(id => ({ id })), useHiddenMoji()).map(m => m.id); const on = useFeature('watchParty'); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
   const playerRef = useRef<any>(null); const ins = useSafeAreaInsets();
   useEffect(() => {
     if (!on) return;
@@ -87,7 +90,7 @@ function WatchPartyScreen({ navigation, route }: any) {
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>{bursts.map((b, n) => <View key={b.k} style={{ position: 'absolute', right: 24 + (n % 3) * 26, bottom: 60 + n * 40 }}><VibeMoji id={b.moji} size={44} /></View>)}</View>
       </View>
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingBottom: ins.bottom + 16, paddingTop: 12 }}>
-        {PARTY_MOJI.map(m => <Pressable accessibilityRole="button" key={m} onPress={() => { burst(m); rtSend({ type: 'party.react', convId, moji: m }); }} accessibilityLabel={`React ${m}`}><VibeMoji id={m} size={40} /></Pressable>)}
+        {party.map(m => <Pressable accessibilityRole="button" key={m} onPress={() => { burst(m); rtSend({ type: 'party.react', convId, moji: m }); }} accessibilityLabel={`React ${m}`}><VibeMoji id={m} size={40} /></Pressable>)}
       </View>
       {toast}
     </View>
@@ -97,7 +100,7 @@ function WatchPartyScreen({ navigation, route }: any) {
 /** Video whose play/pause/seek are mirrored to the party. Remote updates call ref.apply(state). */
 const SyncedVideo = React.forwardRef(function SyncedVideo({ uri, initial, onUser }: { uri: string; initial: any; onUser: (playing: boolean, pos: number) => void }, ref) {
   const { useVideoPlayer, VideoView } = require('expo-video');
-  const player = useVideoPlayer(uri, (p: any) => { p.loop = false; p.currentTime = initial?.pos ?? 0; if (initial?.playing) p.play(); });
+  const player = useVideoPlayer(clipSource(uri), (p: any) => { p.loop = false; p.currentTime = initial?.pos ?? 0; if (initial?.playing) p.play(); });
   const applying = useRef(false);
   React.useImperativeHandle(ref, () => ({ apply: (s: any) => {
     applying.current = true;
@@ -123,10 +126,10 @@ const SyncedVideo = React.forwardRef(function SyncedVideo({ uri, initial, onUser
 // ---------- Personas: one account, three faces ----------
 export function Personas({ navigation }: any) {
   const on = useFeature('personas'); const [d, setD] = useState<any>(null); const { toast, show } = useToast();
-  const [closeOn, setCloseOn] = useState(false); const [workOn, setWorkOn] = useState(false);
-  useEffect(() => { if (on && online()) call<any>('GET', '/me/personas').then(r => { setD(r); setCloseOn(!!r.close); setWorkOn(!!r.work); }).catch(e => show(e.message, 'err')); }, [on]);
+  const [no, setNo] = useState<string | null>(null); const [closeOn, setCloseOn] = useState(false); const [workOn, setWorkOn] = useState(false);
+  const load = () => { setNo(null); if (on && online()) call<any>('GET', '/me/personas').then(r => { setD(r); setCloseOn(!!r.close); setWorkOn(!!r.work); }).catch(e => setNo(e?.message || 'Could not load')); }; useEffect(load, [on]);
   if (!on) return <Screen><Header title={$t("app.screens.Chains.personas", "Personas")} /><Text style={T.small}>{$t("app.screens.Chains.personas_are_switched_off", "Personas are switched off.")}</Text></Screen>;
-  if (!d) return <Screen><Header title={$t("app.screens.Chains.personas", "Personas")} /><Text style={T.small}>{online() ? 'Loading…' : 'Go online to edit your Personas.'}</Text></Screen>;
+  if (!d) return <Screen><Header title={$t("app.screens.Chains.personas", "Personas")} />{no ? <LoadState err={no} onRetry={load} /> : <Text style={T.small}>{online() ? 'Loading…' : 'Go online to edit your Personas.'}</Text>}</Screen>;
   const face = (k: 'close' | 'work') => d[k] ?? { name: '', bio: '' };
   const set = (k: 'close' | 'work', patch: any) => setD({ ...d, [k]: { ...face(k), ...patch } });
   const save = () => call<any>('PUT', '/me/personas', { close: closeOn && face('close').name.trim() ? face('close') : null, work: workOn && face('work').name.trim() ? face('work') : null, workIds: d.workIds })

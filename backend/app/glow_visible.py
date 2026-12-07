@@ -7,10 +7,10 @@ from . import models as M
 
 class Viewer:
     def __init__(self, db: Session, me: M.User):
-        from .routes_feed import blocked_ids
+        from .leaving import Blocked
         from .content_prefs import active
-        self.db, self.me, self.blocked, self.prefs = db, me, blocked_ids(db, me), active(db, me)
-        self._ok: dict[str | None, bool] = {}
+        self.db, self.me, self.blocked, self.prefs = db, me, Blocked(db, me.id), active(db, me)
+        self._ok: dict[str | None, bool] = {}; self._held: list = []
 
     def person(self, uid: str | None) -> bool:
         """May they meet at all? Yourself always; never across a block (either way), a suspended or a missing account."""
@@ -36,9 +36,10 @@ class Viewer:
         """SQL condition for a list's LIMIT, so blocked or suspended authors don't use it up."""
         from .leaving import LIST
         gone = select(M.User.id).where(M.User.suspended.is_(True) | M.User.settings["deletedAt"].as_string().is_not(None))
-        return col.notin_(self.blocked | {""}) & col.notin_(gone) & (col.notin_(select(M.KV.key).where(M.KV.ns == LIST)) | (col == self.me.id))
+        from .leaving import blocked_sql
+        return blocked_sql(col, self.me.id) & col.notin_(gone) & (col.notin_(select(M.KV.key).where(M.KV.ns == LIST)) | (col == self.me.id))
 
     def warm(self, uids):
         """One query for many people, so person() asks no more (the identity map answers db.get)."""
         ids = [i for i in set(uids) if i and i not in self._ok]
-        if ids: self.db.scalars(select(M.User).where(M.User.id.in_(ids))).all()
+        if ids: self._held += self.db.scalars(select(M.User).where(M.User.id.in_(ids))); self.blocked.load(ids)      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again

@@ -4,14 +4,14 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .post_edit import edit_json, media_json
 from .score import loop_score
+from .leaving import Leaving
 
 def reactor(r: M.Reaction) -> str:
     """Who reacted, as far as it may be said: the member, or for an anonymous one a label that is the same for that person within this Loop (so people can be counted),
     differs from Loop to Loop, isn't the label of anything they said with their name, and can't be worked out from the member list without the server's key."""
     if not r.anonymous: return r.member_id
-    import hashlib, hmac
-    from .config import JWT_SECRET
-    return "anon_" + hmac.new(JWT_SECRET.encode(), f"loop-reaction:{r.loop_id}:{r.member_id}".encode(), hashlib.sha256).hexdigest()[:16]
+    from .hmac_keys import mac
+    return "anon_" + mac("serial.anon", f"loop-reaction:{r.loop_id}:{r.member_id}".encode(), 16)
 
 def said_at(l: M.Loop, r: M.Reaction) -> int:
     """An anonymous one has no time of its own: only whether it fell into the counted window (the app's score asks that)."""
@@ -25,12 +25,12 @@ def reactions_json(l: M.Loop, rs: list, viewer: str | None, away: set = frozense
     return [x for x in d if not x["anonymous"]] + sorted((x for x in d if x["anonymous"]), key=lambda x: (x["version"], x["kind"], x["text"], x["id"]))
 
 def loop_json(db: Session, l: M.Loop, rs: list | None = None, away: set | None = None, viewer: str | None = None) -> dict:
-    """away: leaving_ids(db), asked once by a caller that shows many loops (PERF-2: /bootstrap stays flat)."""
-    from .leaving import leaving_ids
+    """away: a leaving.Leaving the caller shares across many loops (PERF-2: /bootstrap stays flat), or a set."""
     from .routes_loop_extras import live_members
-    away = leaving_ids(db) if away is None else away      # the copied name in Loop.members is filtered where it is shown; the row stays, so cancelling brings it back
+    if away is None: away = Leaving(db)
     if rs is None: rs = db.scalars(select(M.Reaction).where(M.Reaction.loop_id == l.id).order_by(M.Reaction.at)).all()
-    return {"id": l.id, "title": l.title, "template": l.template, "sizeLimit": l.size_limit, "minScore": l.min_score, "windowHours": l.window_hours,
+    if hasattr(away, "load"): away.load([m["id"] for m in live_members(l)] + [r.member_id for r in rs])   # the copied name in Loop.members is filtered where it is shown; the row stays, so cancelling brings it back
+    return {"id": l.id, "ownerId": l.owner_id, "title": l.title, "template": l.template, "sizeLimit": l.size_limit, "minScore": l.min_score, "windowHours": l.window_hours,
             "members": [m for m in live_members(l) if m["id"] not in away], "drafts": l.drafts, "status": l.status, "openedAt": l.opened_at, "invite": l.invite, "notes": l.notes,
             "silent": l.silent, "paidOnly": l.paid_only, "dna": l.dna, "failReason": l.fail_reason, "demo": l.demo, "score": loop_score(l, rs),
             "reactions": reactions_json(l, rs, viewer, away)}
@@ -39,15 +39,6 @@ def me_id(uid: str, me: M.User) -> str: return "me" if uid == me.id else uid
 
 POST_COMMENTS_INLINE = 50  # comments embedded per post; the full list is paged via GET /posts/{id}/comments
 
-def _paid_url(p, url):
-    """Members-only posts are paid content: their media goes out as expiring signed links (raw URLs are refused)."""
-    if p.audience != "members" or not url: return url
-    from .routes_media import signed_url
-    return signed_url(url)
-
-def _media_list(p) -> list:
-    m = media_json(p.media) or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else [])
-    return m if p.audience != "members" else [{**x, "url": _paid_url(p, x.get("url"))} if isinstance(x, dict) else x for x in m]
 import re as _re
 COORDS = _re.compile(r"-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+")   # vibeloop4 #64: an exact position written as a place name
 
@@ -75,6 +66,14 @@ def _looks_on(db: Session, me: M.User) -> bool:
     from .look_recipe import on
     return on(db, me)   # resolved once per request (realtime.feature)
 
+def _media(db, p, me) -> list:
+    """A post's files; the descriptions (M23) only while features.imageAlt is ON for the reader."""
+    out = media_json(p.media)
+    if any(isinstance(m, dict) and "alt" in m for m in out):
+        from .routes_schedule import alts_on
+        if not alts_on(db, me): out = [{k: v for k, v in m.items() if k != "alt"} if isinstance(m, dict) else m for m in out]
+    return out
+
 def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> dict:
     """pre = output of preload_posts() for batch serialization (feed/bootstrap); None → per-post queries."""
     if pre is None: pre = preload_posts(db, [p], me)
@@ -86,8 +85,8 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
             "bg": p.bg, "slides": p.slides, "at": p.at, "shares": p.shares, "views": p.views, "mine": p.author_id == me.id,
             "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith("m") and n >= 1}},
             "comments": [{"by": me_id(c.by, me), "text": c.text, **({"mediaUrl": c.media_url} if c.media_url else {}), **({"moji": c.moji} if c.moji is not None else {})} for c in cms],  # Rich Replies show in previews
-            "mediaUrl": _paid_url(p, p.media_url), "lens": p.lens, **position(p, me), "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
-            "mediaKind": p.media_kind, "edit": edit_json(p.edit, (pre.get("duet") or {}).get((p.edit or {}).get("duetOf")), p.id not in (pre.get("autocap") or ()), p.lens, isinstance(p.edit, dict) and "recipe" in p.edit and _looks_on(db, me)), "canvas": p.canvas, "media": _media_list(p),
+            "mediaUrl": p.media_url, "lens": p.lens, **position(p, me), "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
+            "mediaKind": p.media_kind, "edit": edit_json(p.edit, (pre.get("duet") or {}).get((p.edit or {}).get("duetOf")), p.id not in (pre.get("autocap") or ()), p.lens, isinstance(p.edit, dict) and "recipe" in p.edit and _looks_on(db, me)), "canvas": p.canvas, "media": _media(db, p, me) or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
             "publishAt": p.publish_at, "scheduled": p.publish_at is not None, "pinned": bool(p.pinned_at), "commentCount": pre["ccount"].get(p.id, 0),
             "poll": ({"q": p.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in p.poll["options"]], "myVote": (p.poll.get("voters") or {}).get(me.id)} if p.poll else None)}
 
@@ -141,16 +140,18 @@ def comments_visible(post_ids: list, me: M.User):
 def authors_for(db: Session, ids: set, me: M.User, away: set | None = None) -> dict:
     """Labels for these people as `me` may see them, in ONE query: nobody suspended (that includes self-deactivated), nobody blocked by
     me or blocking me. Their ids already travel with posts and comments; their name and photo don't."""
-    from .leaving import leaving_ids
-    ids = set(ids) - (leaving_ids(db) if away is None else away)   # away: leaving_ids() already read by the caller; somebody leaving is gone for everyone else (integ: leaving/gone_for)
+    if away is None: away = Leaving(db)
+    if hasattr(away, "load"): away.load(ids)
+    ids = {i for i in ids if i not in away}   # away: a Leaving (or set) from the caller; somebody leaving is gone for everyone else (integ: leaving/gone_for)
     if not ids: return {}
-    return {u.id: author_json(u) for u in db.scalars(select(M.User).where(M.User.id.in_(ids), M.User.id != me.id, M.User.suspended == False, ~block_exists(M.User.id, me)))}  # noqa: E712
+    out = {u.id: author_json(u) for u in db.scalars(select(M.User).where(M.User.id.in_(ids), M.User.id != me.id, M.User.suspended == False, ~block_exists(M.User.id, me)))}  # noqa: E712
+    from .trust import add_seals; add_seals(db, list(out.values()), "glow")      # R123
+    return out
 
 def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
     """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1."""
     ids = [p.id for p in posts]
-    from .leaving import leaving_ids
-    out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set(), "authors": {}, "away": leaving_ids(db) if ids else set()}
+    out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set(), "authors": {}, "away": __import__("app.leaving", fromlist=["Away"]).Away(db, me) if me is not None else Leaving(db)}   # owner's rule: inline comments of anyone away (blocked, leaving, deactivated, pending deletion) are not shown
     if not ids: return out
     for pid, k, n in db.execute(select(M.PostReaction.post_id, M.PostReaction.key, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.post_id, M.PostReaction.key)):
         out["reacts"].setdefault(pid, {})[k] = n
@@ -179,7 +180,11 @@ def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
         src = {i: jobs.get(i, {}).get("src") or p.edit.get("source") for i, p in auto.items()}
         secs = dict(db.execute(select(M.MediaFile.id, M.MediaFile.duration_sec).where(M.MediaFile.id.in_({mid(x) for x in [*src.values(), *(p.media_url for p in auto.values())] if x}))).all())
         out["autocap"] = {i for i, p in auto.items() if not auto_from_shown(jobs.get(i), p.media_url, secs.get(mid(src[i])), secs.get(mid(p.media_url)))}
+    if me is not None:
+        from .media_scope import held
+        out["held"] = held(db, [x for p in posts for x in (p.media_url, *((m or {}).get("url") for m in (p.media or []) if isinstance(m, dict)))])
     uids = {p.author_id for p in posts} | {c.by for cs in out["comments"].values() for c in cs}
+    out["away"].load(uids)
     if me is not None: out["authors"] = authors_for(db, uids, me, out["away"])
     return out
 
@@ -203,7 +208,7 @@ def _refused(u: M.User) -> bool:
     return refused(u)
 
 def user_admin_json(u: M.User) -> dict:
-    return {"id": u.id, "email": u.email, "handle": u.handle, "name": u.name, "role": u.role, "suspended": _refused(u), "deactivated": u.suspended and not _refused(u), "mfaRequired": u.mfa_required, "twoFactor": bool(u.totp_secret), "createdAt": u.created_at,
+    return {"shortId": __import__("app.v2common", fromlist=["x"]).short_shown(u), "id": u.id, "email": u.email, "handle": u.handle, "name": u.name, "role": u.role, "suspended": _refused(u), "deactivated": u.suspended and not _refused(u), "mfaRequired": u.mfa_required, "twoFactor": bool(u.totp_secret), "createdAt": u.created_at,
             "avatar": u.avatar_social or u.avatar_chat, "lastSeenAt": u.last_seen_at}
 
 

@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app import adult as A, main, models as M
 
 Y = dt.date.today().year
-def birthday(age, days=0): t = dt.date.today(); return (dt.date(t.year - age, t.month, min(t.day, 28)) + dt.timedelta(days=days)).isoformat()
+def birthday(age, days=0): t = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date(); return (dt.date(t.year - age, t.month, min(t.day, 28)) + dt.timedelta(days=days)).isoformat()
 ADULT = [{"birthDate": "1995-01-01"}, {"birthDate": "1995-01-01", "teen": False}, {"birthDate": birthday(18, -3)}]
 NOT = [{}, None, {"teen": False}, {"birthDate": None}, {"birthDate": ""}, {"birthDate": "x"}, {"birthDate": 1995}, {"birthDate": "1995-13-01"}, {"birthDate": f"{Y + 1}-01-01"}, {"birthDate": "1800-01-01"}, {"teen": True}, {"birthDate": "1995-01-01", "teen": True}, {"birthDate": birthday(18, 5)}, {"birthDate": birthday(15), "teen": True}, {"birthDate": birthday(15)}]
 def put(S, uid, profile):
@@ -49,7 +49,8 @@ def a_profile_save_can_not_write_it(S):
     assert not {"birthDate", "teen"} & set(I.ProfilePatch.model_fields)
 def a_real_gate(S):
     from app import routes_advertisers as R, routes_money, routes_pro_profile as PP
-    keep = routes_money.gate; routes_money.gate = lambda *a: None
+    keep, keep_open = routes_money.gate, R.drafts_open; routes_money.gate = lambda *a: None
+    R.drafts_open = lambda *a: None      # the ads / payments switches (OFF by default) answer 403 first; this case is about the age gate behind them
     def go():
         with S() as db:
             try: return bool(PP._adult(db.get(M.User, "u4"))), R.create_account(R.AdvIn(**{k: v for k, v in (("businessName", "Shop"), ("legalName", "Shop Ltd"), ("email", "s@example.com"), ("category", "retail"), ("country", "IN"), ("gstin", None), ("phone", "9876543210"), ("address", "12 Main Road, Coimbatore 641001")) if k in R.AdvIn.model_fields}), db.get(M.User, "u4"), db) and 200
@@ -57,7 +58,7 @@ def a_real_gate(S):
     try:
         for p in ({}, {"teen": True}, {"birthDate": birthday(15)}): put(S, "u4", p); assert go() == (False, 403), p
         put(S, "u4", {"birthDate": "1990-01-01"}); assert go() == (True, 200)
-    finally: routes_money.gate = keep
+    finally: routes_money.gate, R.drafts_open = keep, keep_open
 def teens_are_not_profiled(S):
     from app import ranking as RK, routes_signals as SG, routes_ranking as RR
     from app.models_signals import PostView

@@ -15,6 +15,12 @@ VIEW_TTL_SEC = 300      # a viewer link: one window of 5 minutes
 EVERYONE, AUDIENCE, NONE = "everyone", "audience", "none"
 
 
+
+def _mk() -> bytes:
+    """The media-link key, read at call time (R23 LOW-1: never JWT_SECRET)."""
+    from . import config as _c
+    return _c.MEDIA_LINK_KEY.encode()
+
 def _mid(url) -> str | None:
     if not isinstance(url, str) or not url.startswith("/media/"): return None
     return url[7:].split("?")[0].split(".")[0] or None
@@ -34,7 +40,7 @@ def _owner_open(u: M.User | None) -> bool:
 def _post_audience(db: Session, p: M.Post) -> str | None:
     """None: not live (hidden, scheduled). "quiet" is "Only me" in the app (vibeloop1): its author only, so audience, and may_view lets nobody else in."""
     if p.hidden or p.publish_at is not None: return None
-    if p.audience in ("circle", "quiet"): return AUDIENCE
+    if p.audience in ("circle", "quiet", "members"): return AUDIENCE      # R105: members-only files open by viewer link, asked per viewer
     return EVERYONE if _owner_open(db.get(M.User, p.author_id)) else AUDIENCE
 
 
@@ -129,8 +135,15 @@ def _narrow_now(db: Session, ctx, instances) -> None:
 
 # ---------- viewer-bound links ----------
 def _sig(name: str, viewer: str, exp: int) -> str:
-    from .config import JWT_SECRET
-    return hmac.new(JWT_SECRET.encode(), f"view:{name}:{viewer}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(_mk(), f"view:{name}:{viewer}:{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def held(db: Session, urls) -> list:
+    """Before a list asks viewer_links() for each of its files: the files and their owners in two queries. Keep the answer in a name until the list
+    is made, because SQLAlchemy forgets rows nobody holds."""
+    ids = {m for m in map(_mid, urls) if m}
+    fs = list(db.scalars(select(M.MediaFile).where(M.MediaFile.id.in_(ids)))) if ids else []
+    return [*fs, *db.scalars(select(M.User).where(M.User.id.in_({f.owner_id for f in fs})))] if fs else []
 
 
 def viewer_links(db: Session, url, viewer_id: str | None):
@@ -168,12 +181,21 @@ def _openness_changed(o: M.User) -> bool:
     return False
 
 
+def _on_business_page(db: Session, f: M.MediaFile) -> bool:
+    """A business's logo and cover are for everybody, also when whoever uploaded them has a private account."""
+    u = db.get(M.User, f.owner_id); s = (u.settings or {}) if u else {}
+    if u is None or u.suspended or s.get("deletedAt") or s.get("deleteAt"): return False
+    refs = db.scalars(select(M.MediaUse.ref_id).where(M.MediaUse.media_id == f.id, M.MediaUse.place == "biz_prof").limit(5)).all()
+    return any(((r := db.get(M.KV, ("biz_prof", oid))) is not None and (r.value or {}).get("live")) for oid in refs)
+
+
 def is_open(db: Session, f: M.MediaFile) -> bool:
     """May anybody open this public file? Piece one's rule for files never used in a post or Blink (scope NULL, no uses). Else only when its scope is everyone AND
     its owner is still open (a stale scope never widens). Old posts and Blinks get their uses from backfill (python -m app.media_scope), run before release."""
     if f.scope is None:
         if db.scalar(select(M.MediaUse.media_id).where(M.MediaUse.media_id == f.id).limit(1)) is None: return True
         recompute(db, [f.id]); db.flush()
+    if f.scope == EVERYONE and _on_business_page(db, f): return True
     if f.scope != EVERYONE or not _owner_open(db.get(M.User, f.owner_id)): return False
     uses = db.execute(select(M.MediaUse.place, M.MediaUse.ref_id).where(M.MediaUse.media_id == f.id, M.MediaUse.audience == EVERYONE).limit(50)).all()
     if uses and all(p == "spark" for p, _ in uses) and all(_ended(db.get(M.Spark, r)) for _, r in uses) and not _used_elsewhere(db, f.id): return False      # its Blinks ended
@@ -186,7 +208,7 @@ def may_view(db: Session, f: M.MediaFile, viewer_id: str) -> bool:
     me = db.get(M.User, viewer_id)
     if me is None or me.suspended or (me.settings or {}).get("deletedAt"): return False
     from .routes_feed import blocked_ids, can_see
-    if f.owner_id in blocked_ids(db, me): return False
+    if f.owner_id in __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, me.id): return False
     for place, ref in db.execute(select(M.MediaUse.place, M.MediaUse.ref_id).where(M.MediaUse.media_id == f.id).limit(50)):      # a file reused in many places: the first 50 decide
         if place == "post":
             p = db.get(M.Post, ref)

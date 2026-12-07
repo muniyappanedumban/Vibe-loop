@@ -32,7 +32,8 @@ def conv_media(cid: str, kind: Literal["media", "files", "links"] = "media", bef
                u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Photos & videos, files, or links shared in one chat — newest first. Skips unsent, view-once, expired,
     scheduled-not-yet-sent, hidden-for-me and end-to-end encrypted messages (the server can't read those)."""
-    c = get_conv(db, cid, u); now = M.now_ms()
+    from .private_chats import reading
+    c = get_conv(db, cid, u); reading(db, u, c); now = M.now_ms()
     hidden = list(((c.state or {}).get(u.id) or {}).get("hidden") or [])
     # Everything is filtered in SQL, so a page is only short when nothing older is left. (It used to look at limit*3 rows, and a text
     # message counts as one: send() stores its empty attachment as JSON null, which IS NOT NULL matches.)
@@ -64,7 +65,7 @@ def conv_media(cid: str, kind: Literal["media", "files", "links"] = "media", bef
             item["links"] = URL_RE.findall(m.text or "")[:5]; item["text"] = (m.text or "")[:200]
             if not item["links"]: continue
         else:
-            item["attachment"] = signed_attachment({k: (m.attachment or {}).get(k) for k in ("url", "name", "size", "mime", "kind", "durationSec")}); item["caption"] = (m.text or "")[:200]
+            item["attachment"] = signed_attachment({k: (m.attachment or {}).get(k) for k in ("url", "name", "size", "mime", "kind", "durationSec")}, db=db, viewer=u.id, conv=c); item["caption"] = (m.text or "")[:200]
         out.append(item)
     # the cursor is the last row looked at, shown or not; nextId is for apps that page by (at, id)
     return {"items": out, "next": rows[-1].at if more else None, "nextId": rows[-1].id if more else None}

@@ -16,16 +16,13 @@ from sqlalchemy import String, Integer, BigInteger, select, func
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base
 from . import models as M
-from .config import JWT_SECRET
 
-GLOW_PLACEMENTS = ("feed", "explore", "flicks", "blinks")
-# Owner decision 28 Nov (OWNER_DECISION_HUSH_ADS) / owner R26 (1 Dec; rows 418/793 cancelled): Hush may carry sponsored items on
-# these four surfaces only, each OFF by default and opened only by the admin in the ads policy. Never chat threads, calls, Vault,
-# payments, security, support or sign-in — those surfaces have no placement key at all. NO_ADS (first release) still closes every slot.
-HUSH_PLACEMENTS = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")
-PLACEMENTS = GLOW_PLACEMENTS + HUSH_PLACEMENTS
-BID_TYPES = ("cpm", "cpc", "cpv")
-AUCTION_DEFAULTS = {"floorCpm": 5000, "ctrPrior": 0.01, "viewPrior": 0.3, "priorWeight": 200, "defaultFreqCapPerDay": 3, "tokenTtlSec": 3600, "reportMinPeople": 5}
+HUSH_PLACEMENTS = ("hush_inbox", "hush_moods", "hush_channels", "hush_directory")   # owner R26 (1 Dec; rows 418/793 cancelled): Hush ads,
+# each open only when the admin puts it in the ads policy's placements (OFF by default). Never inside a chat, a call, Vault, payments,
+# security or support screens. NO_ADS (first release) still closes every slot (promo_settings.live).
+PLACEMENTS = ("feed", "explore", "flicks", "blinks") + HUSH_PLACEMENTS
+BID_TYPES = ("cpm", "cpc", "cpv", "cpl", "cpi", "cpd")   # cpl/cpi/cpd: R135 §8 pay per outcome (ad_outcomes)
+AUCTION_DEFAULTS = {"floorCpm": 5000, "outcomeRate": 0.1, "ctrPrior": 0.01, "viewPrior": 0.3, "priorWeight": 200, "defaultFreqCapPerDay": 3, "tokenTtlSec": 3600, "reportMinPeople": 5}
 
 
 class AdBid(Base):
@@ -89,14 +86,16 @@ def report_min(cfg: dict) -> int:
     n = cfg.get("reportMinPeople"); return n if isinstance(n, int) and not isinstance(n, bool) and 2 <= n <= 100_000 else AUCTION_DEFAULTS["reportMinPeople"]
 
 def quality(db: Session, c, u: M.User, p_ctr: float, cfg: dict) -> float:
-    mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])} if personalized(u, db) else set()
+    from .interests import for_ads
+    mine = for_ads(u) if personalized(u, db) else set()
     wanted = {str(x).lower() for x in ((c.targeting or {}).get("interests") or [])}
     relevance = (0.3 if mine & wanted else (0.15 if not wanted else 0.0)) if personalized(u, db) else 0.15  # contextual: same for everyone
     engagement = min(p_ctr / cfg["ctrPrior"], 3.0) / 3.0          # 0..1, prior-relative
     reports = reporters(db, c); reports = reports if reports >= report_min(cfg) else 0
     return max(0.2, min(2.0, 0.6 + relevance + 0.8 * engagement - 0.1 * reports))
 
-def ecpm(b: AdBid, p_ctr: float, p_view: float) -> float:
+def ecpm(b: AdBid, p_ctr: float, p_view: float, rate: float = AUCTION_DEFAULTS["outcomeRate"]) -> float:
+    if b.bid_type in ("cpl", "cpi", "cpd"): return b.max_bid * p_ctr * rate * 1000   # rate: assumed outcomes per click (admin "outcomeRate"); paid only when it happens
     return {"cpm": float(b.max_bid), "cpc": b.max_bid * p_ctr * 1000, "cpv": b.max_bid * p_view * 1000}[b.bid_type]
 
 def paced_out(db: Session, c, b: AdBid, now: int) -> bool:
@@ -120,21 +119,26 @@ def freq_capped(db: Session, c, b: AdBid, u: M.User, cfg: dict, now: int) -> boo
                                                                         A.AdEvent.kind == "impression", A.AdEvent.day == day(now))) or 0
     return seen >= cap
 
-def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int) -> dict | None:
-    """candidates: eligible active campaigns. Returns {campaign, bid, price (billing unit), ecpm, qs, runnerUp} or None."""
-    entries = []
+def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int, outcome: dict | None = None) -> dict | None:
+    """candidates: eligible active campaigns. Returns {campaign, bid, price (billing unit), ecpm, qs, runnerUp} or None.
+    outcome: filled with what happened to each campaign (ads_delivery.py); only a real slot passes it, never a preview."""
+    entries = []; out = {} if outcome is None else outcome
     for c in candidates:
         b = bid_of(db, c)
-        if freq_capped(db, c, b, u, cfg, now) or paced_out(db, c, b, now): continue
-        if b.max_bid < cfg.get("bidMin", {}).get(b.bid_type, 0): continue   # R26: a bid saved under a newer price-book minimum sits out until raised
+        if freq_capped(db, c, b, u, cfg, now): out[c.id] = "freqCapped"; continue
+        if paced_out(db, c, b, now): out[c.id] = "pacedOut"; continue
+        if b.max_bid < cfg.get("bidMin", {}).get(b.bid_type, 0): out[c.id] = "belowFloor"; continue   # R26: a bid saved under a newer price-book minimum sits out until raised
         p_ctr, p_view = rates(db, c.id, cfg)
-        e = ecpm(b, p_ctr, p_view); qs = quality(db, c, u, p_ctr, cfg)
-        if e < cfg["floorCpm"]: continue
+        e = ecpm(b, p_ctr, p_view, cfg.get("outcomeRate", AUCTION_DEFAULTS["outcomeRate"])); qs = quality(db, c, u, p_ctr, cfg)
+        if e < cfg["floorCpm"]: out[c.id] = "belowFloor"; continue
         entries.append({"campaign": c, "bid": b, "ecpm": e, "qs": qs, "rank": e * qs, "pCtr": p_ctr, "pView": p_view})
     if not entries: return None
     entries.sort(key=lambda x: (-x["rank"], x["campaign"].at))
+    out.update({x["campaign"].id: "outranked" if i else "won" for i, x in enumerate(entries)})
     w = entries[0]; runner = entries[1]["rank"] if len(entries) > 1 else 0.0
     clear_ecpm = min(w["ecpm"], max(cfg["floorCpm"], runner / w["qs"]) + 1)   # second price, floor, never above own bid
+    if w["bid"].bid_type in ("cpl", "cpi", "cpd"):   # nothing is charged at the slot: the outcome is billed at its bid (ad_outcomes.bill)
+        return {**w, "price": int(w["bid"].max_bid), "clearEcpm": round(clear_ecpm, 2), "runnerUp": round(runner, 2), "competitors": len(entries)}
     unit = {"cpm": 1000, "cpc": w["pCtr"] * 1000, "cpv": w["pView"] * 1000}[w["bid"].bid_type]
     price = max(1, min(w["bid"].max_bid if w["bid"].bid_type != "cpm" else math.ceil(w["bid"].max_bid / 1000), round(clear_ecpm / unit)))
     return {**w, "price": int(price), "clearEcpm": round(clear_ecpm, 2), "runnerUp": round(runner, 2), "competitors": len(entries)}
@@ -142,16 +146,18 @@ def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int) -> dict |
 
 # ---------------- sealed delivery token ----------------
 def seal(cid: str, uid: str, bid_type: str, price: int, now: int, place: str | None = None) -> str:
-    d = {"c": cid, "u": uid, "t": bid_type, "p": price, "at": now}
-    if place: d["pl"] = place  # per-placement billing + reporting
-    body = json.dumps(d, separators=(",", ":")).encode()
-    mac = hmac.new(JWT_SECRET.encode(), b"adtok:" + body, hashlib.sha256).digest()[:16]
+    body = json.dumps({"c": cid, "u": uid, "t": bid_type, "p": price, "at": now, **({"pl": place} if place else {})}, separators=(",", ":")).encode()      # pl: the place, for reports per place
+    from .hmac_keys import mac as _mac
+    mac = _mac("ads.token", b"adtok:" + body, 16, hexed=False)
     return base64.urlsafe_b64encode(body + mac).decode().rstrip("=")
 
 def unseal(tok: str, cid: str, uid: str, ttl_sec: int, now: int) -> dict | None:
     try:
         raw = base64.urlsafe_b64decode(tok + "=" * (-len(tok) % 4)); body, mac = raw[:-16], raw[-16:]
-        if not hmac.compare_digest(mac, hmac.new(JWT_SECRET.encode(), b"adtok:" + body, hashlib.sha256).digest()[:16]): return None
+        from .hmac_keys import mac as _mac, legacy_ok, legacy_secret
+        good = hmac.compare_digest(mac, _mac("ads.token", b"adtok:" + body, 16, hexed=False)) or (
+            legacy_ok() and hmac.compare_digest(mac, hmac.new(legacy_secret(), b"adtok:" + body, hashlib.sha256).digest()[:16]))
+        if not good: return None
         d = json.loads(body)
     except Exception:  # noqa: BLE001
         return None

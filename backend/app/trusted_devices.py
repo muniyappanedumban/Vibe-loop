@@ -1,4 +1,4 @@
-"""CAT10K M027 Security (02601-02700) — sign-in, 2FA, sessions, events and new-device alerts already exist in routes_security.
+"""R114 port (from origin/develop 7a0fdc288). CAT10K M027 Security (02601-02700) — sign-in, 2FA, sessions, events and new-device alerts already exist in routes_security.
 Adds: trusted devices (mark a session's device as trusted; "sign out untrusted devices" keeps them). The account checkup is
 Vibe Shield (/me/shield, PR #358) — not duplicated here; trusted_devices() is exposed for it to add a check."""
 import copy
@@ -35,6 +35,9 @@ def revoke_untrusted(u: M.User = Depends(current_user), sid: str | None = Depend
     ids = [s.id for s in db.scalars(select(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.revoked_at == None, M.AuthSession.id != (sid or "")))  # noqa: E711
            if s.device_id not in keep]
     from . import session_end   # the one way sessions end: their phones' push tokens go too
-    n = len(session_end.end(db, u.id, ids, by=sid)) if ids else 0
+    ended = session_end.end(db, u.id, ids, by=sid) if ids else []; n = len(ended)
+    from .routes_sealed import forget_device   # as revoke-others: an ended session's sealed keys go too (peers see the device list change)
+    for x in ended: forget_device(db, u.id, x)
+    from .e2ee_ready import signed_out; signed_out(db, u.id, ended)
     from .routes_security import event
     event(db, u, "sessions_revoked", f"{n} untrusted device(s)", ""); db.commit(); return {"ok": True, "revoked": n}

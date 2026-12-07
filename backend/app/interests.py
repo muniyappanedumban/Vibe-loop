@@ -22,7 +22,7 @@ import re
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, select, delete, update
+from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, select, delete
 from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
@@ -35,6 +35,11 @@ SEED = ["Food", "Travel", "Comedy", "Music", "Art", "Finance", "Tech", "Sports",
 SETTINGS = {"minOnboarding": 0, "maxPerUser": 10}
 LANGS = ("en", "ta", "hi", "te", "ml", "kn", "bn", "mr", "gu", "pa", "or", "as", "ur")
 DAY = 86_400_000
+
+
+def for_ads(u: M.User) -> set[str]:
+    """What ads may match, in small letters: only interests of the list in the code. One that staff added (it could be an illness, a religion, a caste, a party) never aims an ad at anybody."""
+    return {str(x).lower() for x in ((u.social or {}).get("interests") or [])} & {x.lower() for x in SEED}
 
 
 class Interest(Base):

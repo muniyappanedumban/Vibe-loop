@@ -116,7 +116,7 @@ def view_profile(handle: str, u: M.User = Depends(current_user), db: Session = D
     t = find_by_handle(db, handle)
     nf = HTTPException(404, "No professional profile")
     from .leaving import hidden_from
-    if not t or t.suspended or (t.settings or {}).get("deletedAt") or hidden_from(u, t) or t.id in blocked_ids(db, u): raise nf
+    if not t or t.suspended or (t.settings or {}).get("deletedAt") or hidden_from(u, t) or t.id in __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id): raise nf
     p = get(db, t.id)
     if not p: raise nf
     if t.id != u.id:
@@ -134,7 +134,7 @@ class VerifyIn(BaseModel):
 
 @router.post("/me/pro-profile/verify")
 def request_verification(b: VerifyIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    enforce("appeal", "proverify:" + u.id, client_ip(req))
+    enforce("appeal", "proverify:" + u.id, ip=client_ip(req))
     if not get(db, u.id): raise HTTPException(400, "Create your professional profile first")
     v = _verification(db, u.id)
     if v and v.get("status") == "pending": raise HTTPException(409, "A verification request is already being reviewed")

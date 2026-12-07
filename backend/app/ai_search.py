@@ -28,8 +28,8 @@ MAX_ITEMS, MAX_ROWS = 50, 20000
 def qkey(nq: str) -> str:
     """A keyed hash of the normalised query: the query text itself is never stored."""
     import hmac
-    from .config import JWT_SECRET
-    return hmac.new(f"vl-search-q:{JWT_SECRET}".encode(), nq.encode(), hashlib.sha256).hexdigest()[:32]
+    from .config import AI_HASH_KEY
+    return hmac.new(f"vl-search-q:{AI_HASH_KEY}".encode(), nq.encode(), hashlib.sha256).hexdigest()[:32]
 
 
 TOKEN_MS, MAX_QUERIES, MIN_AGE_MS = 600_000, 20_000, 7 * 86_400_000
@@ -38,17 +38,17 @@ TOKEN_MS, MAX_QUERIES, MIN_AGE_MS = 600_000, 20_000, 7 * 86_400_000
 def token(u: M.User, nq: str, items: list[dict]) -> str:
     """Signed by /search/v3: who searched, the query's key, and the results in the order shown."""
     import base64, hmac
-    from .config import JWT_SECRET
+    from .config import AI_HASH_KEY
     body = json.dumps({"u": u.id, "k": qkey(nq), "i": [f'{x["type"]}:{x["id"]}' for x in items][:60], "e": M.now_ms() + TOKEN_MS}, separators=(",", ":"))
     b = base64.urlsafe_b64encode(body.encode()).decode().rstrip("=")
-    return b + "." + hmac.new(f"vl-search-click:{JWT_SECRET}".encode(), b.encode(), hashlib.sha256).hexdigest()[:32]
+    return b + "." + hmac.new(f"vl-search-click:{AI_HASH_KEY}".encode(), b.encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def _read(tok: str, u: M.User) -> dict:
     import base64, hmac
-    from .config import JWT_SECRET
+    from .config import AI_HASH_KEY
     b, _, sig = (tok or "").partition(".")
-    if not hmac.compare_digest(sig.encode("utf-8", "replace"), hmac.new(f"vl-search-click:{JWT_SECRET}".encode(), b.encode(), hashlib.sha256).hexdigest()[:32].encode()):
+    if not hmac.compare_digest(sig.encode("utf-8", "replace"), hmac.new(f"vl-search-click:{AI_HASH_KEY}".encode(), b.encode(), hashlib.sha256).hexdigest()[:32].encode()):
         raise HTTPException(400, "Not a search result")
     v = json.loads(base64.urlsafe_b64decode(b + "=" * (-len(b) % 4)))
     if v.get("u") != u.id or int(v.get("e", 0)) < M.now_ms(): raise HTTPException(400, "Not a search result")
@@ -73,15 +73,15 @@ class ClickIn(BaseModel): token: str = Field(min_length=10, max_length=8000); po
 @router.post("/search/click")
 def click(b: ClickIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ratelimit import enforce_write, client_ip
-    from .config import JWT_SECRET
+    from .config import AI_HASH_KEY
     from .search_v3 import _insert_ignore
     enforce_write("search_click", u.id, client_ip(req))
-    if not ai.on(db, u, NAME, "glow"): return {"ok": False}             # OFF: nothing is recorded
+    if not ai.on(db, u, NAME, "glow") or not ai.agrees(u): return {"ok": False}             # OFF, or not theirs to learn from: nothing is recorded
     t = _read(b.token, u)
     if b.pos >= len(t["i"]): raise HTTPException(400, "Not a search result")
     item = t["i"][b.pos]; k = t["k"]; now = M.now_ms()
     if now - int(u.created_at or now) < MIN_AGE_MS: return {"ok": True}  # new accounts don't steer the order
-    seen = hashlib.sha256(f"{JWT_SECRET}|{u.id}|{k}|{item}|{now // DAY}".encode()).hexdigest()[:32]   # no user id is kept
+    seen = hashlib.sha256(f"{AI_HASH_KEY}|{u.id}|{k}|{item}|{now // DAY}".encode()).hexdigest()[:32]   # no user id is kept
     if not _insert_ignore(db, SEEN, seen, {"at": now}): db.commit(); return {"ok": True}           # counted already today
     r = db.get(M.KV, (NS, k), with_for_update=True)
     if not r and (db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == NS)) or 0) >= MAX_QUERIES:

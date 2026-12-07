@@ -13,7 +13,12 @@ def verify_password(pw: str, h: str) -> bool:
         _, s, d = h.split("$"); dk = hashlib.pbkdf2_hmac("sha256", pw.encode(), base64.b64decode(s), 310_000)
         return hmac.compare_digest(dk, base64.b64decode(d))
     except Exception: return False
+NO_PASSWORD = "pbkdf2$" + base64.b64encode(bytes(16)).decode() + "$" + base64.b64encode(bytes(32)).decode()      # nothing matches it: checked where there is no password, so the answer takes as long
+from .seed_password import RETIRED      # passwords that stood in the repository (hashes): nobody may choose one
+def retired(pw: str) -> bool: return hashlib.sha256(pw.encode()).hexdigest() in RETIRED
+RETIRED_SIGN_IN = "This password was published, so it no longer works for any account. Sign in with a code instead. No code arrives? Ask the VibeLoop team for a new password; the team sets its own on the server (app.set_password)."
 def password_ok(pw: str) -> str | None:
+    if retired(pw): return "This password was published. Choose another one"
     if len(pw) < 8: return "Password must be at least 8 characters"
     if pw.lower() == pw or not any(c.isdigit() for c in pw): return "Use upper & lower case letters and a number"
     return None

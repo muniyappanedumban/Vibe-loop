@@ -124,18 +124,6 @@ export function Business() {
         </div>
       </section>
 
-      <section className="section section--alt" aria-labelledby="bdendo">
-        <div className="container grid grid--2" style={{ alignItems: 'center' }}>
-          <div className="stack">
-            <span className="eyebrow">Already a food business?</span>
-            <H2 id="bdendo">Sell on Dendo, too.</H2>
-            <p className="muted">Restaurants, cafés, bakeries and cloud kitchens can take delivery orders through Dendo Restaurant Partner — and reach customers on VibeLoop at the same time.</p>
-            <div className="btn-row"><Link to="/products/dendo-restaurant-partner" className="btn btn--primary">Dendo Restaurant Partner</Link><Link to="/products" className="btn">All Dendo apps</Link></div>
-          </div>
-          <Visual v={{ mock: 'hoods', alt: 'Illustration of a Hood with a notice board, topic rooms and member-approval setting' }} className="phone--sm" />
-        </div>
-      </section>
-
       <CtaBand title="Let's grow together." body="Tell us about your business and what you want to achieve." primary={{ to: '/contact?topic=business', label: 'Contact our team', id: 'business_cta' }} secondary={{ to: '/advertisers', label: 'Advertising', id: 'business_ads' }} />
     </>
   );
@@ -148,7 +136,7 @@ export function Advertisers() {
       <section className="container page-hero">
         <span className="eyebrow"><Icon name="megaphone" size={16} /> Vibe Ads</span>
         <h1>Advertising that respects the people you reach.</h1>
-        <p className="lead">Run ads yourself with <strong>Adforge</strong>, the VibeLoop Ads Manager inside the app: set up a business account, get verified, top up an ad wallet and launch campaigns — with clear rules about where ads appear and who they reach.</p>
+        <p className="lead">Run ads yourself with <strong>Adforge</strong>, the VibeLoop Ads Manager inside the app: set up a business account, get verified and plan campaigns — with clear rules about where ads appear and who they reach.</p>
         <div className="btn-row">
           {config.adsManagerUrl ? <a className="btn btn--prism" href={config.adsManagerUrl} data-track="ads_open_web">Open Adforge on the web</a> : null}
           <CtaLink to="/contact?topic=advertising" id="ads_contact" variant={config.adsManagerUrl ? 'secondary' : 'prism'}>Talk to our ads team</CtaLink>
@@ -178,7 +166,7 @@ export function Advertisers() {
                 <figcaption className="muted" style={{ padding: 'var(--s-3) var(--s-4)' }}>{cap}</figcaption>
               </figure>))}
           </div>
-          <p className="muted" style={{ marginTop: 'var(--s-4)' }}>Screens from the staging build of Adforge on the web. Payments there run in test mode until VibeLoop switches on live payments.</p>
+          <p className="muted" style={{ marginTop: 'var(--s-4)' }}>Screens from Adforge on the web. Payments there run in test mode until VibeLoop switches on live payments.</p>
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="arules">
@@ -189,7 +177,7 @@ export function Advertisers() {
               ['No ads in private spaces', 'No ads inside Hush conversations or calls, and none in Hideaway.'],
               ['No targeting of minors', 'Ads are never targeted at people under 18.'],
               ['No sensitive-category targeting', 'No targeting by health, religion, caste, sexuality, political views or other sensitive traits.'],
-              ['Every campaign reviewed', 'Ads and creatives are reviewed before they run, and removed if they break the rules.'],
+              ['Every campaign reviewed', 'Campaigns are reviewed before they run, and any ad that breaks the rules is removed.'],
               ['Clearly labelled', 'Ads are always marked as ads.'],
               ['Honest reporting', 'You pay only for what you approve, and reports are based on real delivery data.'],
             ].map(([h, p]) => <article key={h} className="card"><h3><Icon name="shield" size={18} /> {h}</h3><p>{p}</p></article>)}
@@ -202,7 +190,7 @@ export function Advertisers() {
           <H2 id="ajourney">How it works</H2>
           <ol className="steps steps--4">
             <li><h3>Set up your business</h3><p>Create a business account in Adforge and start verification — you can draft campaigns while it's reviewed.</p></li>
-            <li><h3>Fund your ad wallet</h3><p>Add money once you're verified. Billing & invoices keeps your GST details, spend limit and tax invoices.</p></li>
+            <li><h3>Set your budget</h3><p>Ads are paid from an ad wallet. You can add money once you're verified and VibeLoop has opened payments. Billbook keeps your spend limit and invoices.</p></li>
             <li><h3>Build a campaign</h3><p>Pick a Drop to promote, choose an objective and an audience within our rules — adults-only where required.</p></li>
             <li><h3>Review, run, measure</h3><p>Campaigns are reviewed before they run. Track delivery and collect Leads from your lead forms.</p></li>
           </ol>

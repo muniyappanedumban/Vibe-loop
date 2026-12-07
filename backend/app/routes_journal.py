@@ -1,7 +1,7 @@
 """Journal (double-entry book of record) — finance staff APIs: entries, trial balance, integrity, reversal, backfill."""
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -26,11 +26,11 @@ def accounts(a: M.User = Depends(FIN)):
 
 @router.get("/admin/journal")
 def list_entries(kind: str | None = None, account: str | None = None, party: str | None = None, ref: str | None = None,
-                 before: int | None = None, limit: int = Query(50, ge=1, le=200), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+                 before: int | None = None, beforeId: str | None = None, limit: int = Query(50, ge=1, le=200), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     q = select(J.JournalEntry).order_by(J.JournalEntry.at.desc(), J.JournalEntry.id.desc()).limit(limit + 1)
     if kind: q = q.where(J.JournalEntry.kind == kind)
     if ref: q = q.where(J.JournalEntry.ref == ref)
-    if before: q = q.where(J.JournalEntry.at < before)
+    if before: q = q.where(or_(J.JournalEntry.at < before, and_(J.JournalEntry.at == before, J.JournalEntry.id < beforeId)) if beforeId else J.JournalEntry.at < before)   # entries of one payment share a moment
     if account or party:
         sub = select(J.JournalLine.entry_id)
         if account: sub = sub.where(J.JournalLine.account == account)
@@ -89,8 +89,8 @@ def backfill(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
         from . import models_ads as A
         for w in db.scalars(select(A.AdWalletEntry)):
             if w.kind == "topup": n["adTopups"] += bool(J.post(db, "ad_topup", [("gateway_clearing", None, w.amount), ("advertiser_wallet", w.advertiser_id, -w.amount)], idem=f"adtopup:{w.order_id}", ref=w.order_id or "", memo="backfill"))
-            elif w.kind == "spend": n["adSpend"] += bool(J.post(db, "ad_spend", [("advertiser_wallet", w.advertiser_id, -w.amount), ("revenue_ads", None, w.amount)], idem="adspend:" + ("ev:" + w.idem.split(":", 1)[1] if w.idem.startswith("spend:") else w.idem), ref=w.campaign_id or "", memo="backfill"))
-            elif w.kind == "refund": n["adRefunds"] += bool(J.post(db, "ad_refund", [("revenue_ads", None, w.amount), ("advertiser_wallet", w.advertiser_id, -w.amount)], idem=w.idem, ref=w.campaign_id or "", memo="backfill"))
+            elif w.kind == "spend": n["adSpend"] += bool(J.post(db, "ad_spend", [("advertiser_wallet", w.advertiser_id, -w.amount), ("revenue_ads", None, w.amount)], idem=w.idem if w.idem.startswith("lead:") else "adspend:" + ("ev:" + w.idem.split(":", 1)[1] if w.idem.startswith("spend:") else w.idem), ref=w.campaign_id or "", memo="backfill"))
+            elif w.kind == "refund": n["adRefunds"] += bool(J.post(db, "ad_refund", [("revenue_ads", None, w.amount), ("advertiser_wallet", w.advertiser_id, -w.amount)], idem=f"adrefund:{w.idem}" if w.idem.startswith("refund:") else w.idem, ref=w.campaign_id or "", memo="backfill"))
     except ImportError:
         pass
     audit(db, a.handle, "journal.backfill", str(n)); db.commit()

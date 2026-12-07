@@ -34,3 +34,35 @@ test('the timeline screen is OFF unless videoTimeline is exactly true, and Hush 
   const fs = await import('node:fs'); const s = __RFS(new URL('../src/screens/VideoTimeline.tsx', import.meta.url), 'utf8');
   assert.match(s, /features\.videoTimeline === true/); assert.match(s, /Hush: private, your own media only/); assert.doesNotMatch(s, /'POST'|\bcall\(/);   // the screen sends nothing to the server
 });
+test('R49: the document goes to the server and comes back the same; a shorter version is a cut; a track locked elsewhere is untouched', async () => {
+  const { fromServer, toServer, addSuggested, setCut } = await import('../src/lib/timeline.ts');
+  let h = hNew(60); h = add(h, { id: 'c', track: 'captions', start: 1, end: 3, label: 'வணக்கம்' }); h = add(h, { id: 'a', track: 'animation', start: 0, end: 2, label: 'Zoom' }); h = add(h, { id: 'm', track: 'motion', start: 0, end: 2, label: 'T' });
+  h = { ...h, now: { ...h.now, posted: true } }; const steps = h.past.length; h = apply(h, parse('make a 30 second version')).h; assert.equal(h.past.length, steps + 1);
+  const s = toServer(h.now); assert.deepEqual(s.map(t => t.kind).sort(), ['captions', 'gfx', 'video']);
+  assert.equal(s.find(t => t.kind === 'captions')!.items[0].text, 'வணக்கம்'); assert.deepEqual(s.find(t => t.kind === 'video')!.items.map(i => [i.at, i.until, i.cut]), [[30, 60, true]]);
+  const back = fromServer(s, 60); assert.equal(back.duration, 60); assert.deepEqual(back.els.map(e => [e.id, e.track]).sort(), [['a', 'animation'], ['c', 'captions'], ['end-cut', 'video'], ['m', 'motion']]); assert.deepEqual(toServer(back), s);
+  const again = apply({ past: [], now: back, future: [] }, parse('make a 60 second version')); assert.equal(again.h.now.els.some(e => e.id === 'end-cut'), false);   // longer again after reopening
+  const shut = { ...h, now: { ...h.now, els: h.now.els.map(e => (e.id === 'end-cut' ? { ...e, locked: true } : e)) } };
+  for (const s of ['make a 20 second version', 'make a 60 second version']) { const r = apply(shut, parse(s)); assert.equal(r.h, shut); assert.match(r.said, /locked/); }   // a locked end stays
+  const local = apply(hNew(60), parse('make a 30 second version')).h; assert.equal(undo(local).now.duration, 60);
+  const fixed = { id: 'music', kind: 'music', locked: true, items: [{ id: 'x', at: 0, until: 5, src: '/media/a.mp3' }] };
+  const d = fromServer([fixed], 60); assert.equal(d.els[0].locked, true); assert.deepEqual(toServer(d, [fixed]), [fixed]);
+  const p = addSuggested(hNew(20), [{ at: 2, until: 4 }, { at: 0, until: 0.2 }], []); assert.equal(p.n, 1); assert.deepEqual([p.h.now.els[0].start, p.h.now.els[0].end], [2.12, 3.88]); assert.equal(undo(p.h).now.els.length, 0);
+  assert.equal(addSuggested(p.h, [{ at: 2, until: 4 }]).n, 0);   // asked twice: not added twice
+  const k = setCut(setCut(p.h, p.h.now.els[0].id, false), p.h.now.els[0].id, true); assert.deepEqual(k.now.els[0].data, { cut: true });
+  assert.equal(addSuggested(hNew(20), [], [5, 9]).n, 3);
+});
+test('R49: typed edits in Indian languages and mixed', () => {
+  for (const t of ['music remove pannu', 'gaana hatao', 'இசையை நீக்கு', 'இசை நீக்கு', 'संगीत हटाओ', 'సంగీతం తీసేయి', 'ಸಂಗೀತ ತೆಗೆ', 'സംഗീതം ഒഴിവാക്കുക', 'গান সরাও', 'paattu remove pannunga', 'સંગીત હટાવો', 'ਸੰਗੀਤ ਹਟਾਓ']) assert.deepEqual(parse(t), { kind: 'removeTrack', track: 'music' }, t);
+  for (const t of ['caption bada karo', 'caption perusu pannu', 'कैप्शन बड़ा करो', 'கேப்ஷன் பெரிதாக்கு', 'క్యాప్షన్ పెద్దగా చేయి']) assert.deepEqual(parse(t), { kind: 'captionSize', size: 'bigger' }, t);
+  assert.deepEqual(parse('caption chota karo'), { kind: 'captionSize', size: 'smaller' });
+  for (const t of ['30 second ka video banao', '30 வினாடி வீடியோ', '३० सेकंड वीडियो बनाओ', '30 seconds aakku']) assert.deepEqual(parse(t), { kind: 'trimTo', seconds: 30 }, t);
+  for (const t of ['remove pauses', 'cut the silence', 'khamoshi hatao', 'மௌனம் நீக்கு']) assert.deepEqual(parse(t), { kind: 'pauses' }, t);
+  assert.deepEqual(parse('cut 3 to 5 seconds'), { kind: 'cutPart', from: 3, to: 5 }); assert.deepEqual(parse('3 se 5 second hatao'), { kind: 'cutPart', from: 3, to: 5 });
+  for (const t of ['nice music', 'video accha hai', 'பாட்டு நல்லா இருக்கு', '30', 'hatao']) assert.equal(parse(t).kind, 'unknown', t);
+  const r = apply(hNew(20), parse('cut 3 to 5 seconds')); assert.deepEqual(r.h.now.els.map(e => [e.start, e.end, e.data?.cut]), [[3, 5, true]]);
+});
+test('R49: only a posted Glow Drop is kept on the server', () => {
+  const s = __RFS(new URL('../src/screens/VideoTimeline.tsx', import.meta.url), 'utf8');
+  assert.match(s, /const id = mode === 'glow' && route\?\.params\?\.id/); assert.match(s, /\{id \? <TimelineSync id=\{id\}/);
+});

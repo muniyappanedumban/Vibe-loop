@@ -1,4 +1,4 @@
-// "Our apps" (Dendo, NXA Ride, …) — server-driven: GET /apps/family?platform=… decides whether anything shows, where
+// "Our apps" (sister apps) — server-driven: GET /apps/family?platform=… decides whether anything shows, where
 // (home section, a top-bar icon that opens a sheet, or both), the style (cards or an icon grid), labels, logos and links.
 // Tapping an app tries its app link first (myapp:// or intent://) so an installed app opens directly; if that fails the
 // store opens (Google Play on Android, App Store on iPhone) or the web link. Nothing renders when the server says off.
@@ -10,6 +10,9 @@ import { View, Text, Pressable, Image, Linking, Platform, ScrollView, Modal } fr
 import { T, C, R } from '../theme/tokens';
 import { call, useSession } from '../lib/api';
 import { Icon, IconName } from './Icon';
+import { useNavigation } from '@react-navigation/native';
+import { useConfig } from '../lib/config';
+import { onLeave, same, scope } from '../lib/accountScope';
 
 const PLATFORM = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
 const CTA: Record<string, string> = { play_store: 'Get it on Google Play', app_store: 'Download on the App Store', link: 'Open link' };
@@ -19,11 +22,12 @@ type Family = { enabled: boolean; title?: string; subtitle?: string; placement?:
 
 const abs = (u: string | null | undefined) => (u ? (u.startsWith('/media/') ? useSession.getState().apiUrl + u : u) : null);
 let cache: { at: number; data: Family | null } | null = null;
+onLeave(() => { cache = null; });   // the list depends on who is signed in (R114 state sweep)
 function useFamily() {
   const [data, setData] = useState<Family | null>(cache?.data ?? null);
   useEffect(() => {
     if (cache && Date.now() - cache.at < 60_000) return;
-    call<Family>('GET', `/apps/family?platform=${PLATFORM}`).then(d => { cache = { at: Date.now(), data: d }; setData(d); }).catch(() => setData(null));
+    const who = scope(); call<Family>('GET', `/apps/family?platform=${PLATFORM}`).then(d => { if (!same(who)) return; cache = { at: Date.now(), data: d }; setData(d); }).catch(() => setData(null));
   }, []);
   return data?.enabled && data.items.length ? data : null;
 }
@@ -66,6 +70,22 @@ function Apps({ d, inSheet }: { d: Family; inSheet?: boolean }) {
     </Wrap>);
 }
 
+/** Missing is off here. The page itself stays reachable for one's own earlier orders. */
+function OneTapLink() {
+  const nav = useNavigation<any>(); const on = useConfig(s => s.cfg.features.oneTapOrders === true && s.cfg.features['glow.oneTapOrders'] === true);   // master + Glow side, as the server
+  if (!on) return null;
+  return <Pressable onPress={() => nav.navigate('OneTap')} accessibilityRole="button" accessibilityLabel="My orders and rides" style={{ minHeight: 44, justifyContent: 'center' }}>
+    <Text style={{ color: C.violet, fontWeight: '700' }}>My orders and rides</Text></Pressable>;
+}
+
+/** R143: price compare, only when its own switch and the OneTap master are on. */
+function CompareLink() {
+  const nav = useNavigation<any>(); const on = useConfig(s => (s.cfg.features as any).oneTap === true && (s.cfg.features as any).priceCompare === true);
+  if (!on) return null;
+  return <Pressable onPress={() => nav.navigate('Compare')} accessibilityRole="button" accessibilityLabel="Compare prices" style={{ minHeight: 44, justifyContent: 'center' }}>
+    <Text style={{ color: C.violet, fontWeight: '700' }}>Compare prices</Text></Pressable>;
+}
+
 /** Section in the Home feed (placement home | both). */
 export function OurApps() {
   const d = useFamily();
@@ -75,6 +95,8 @@ export function OurApps() {
       <Text style={T.h3}>{d.title}</Text>
       {d.subtitle ? <Text style={T.small}>{d.subtitle}</Text> : null}
       <Apps d={d} />
+      <OneTapLink />
+      <CompareLink />
     </View>);
 }
 

@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { dateTime } from '../lib/locale';
 // EM-17-128: is VibeLoop working right now? Reads GET /status/public (no sign-in needed; works during maintenance).
 import React, { useEffect, useState } from 'react';
@@ -14,6 +15,7 @@ const WORD: Record<string, string> = { operational: 'Working', degraded: 'Slow o
 export function ServiceStatus() {
   const [d, setD] = useState<any>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { setErr(null); call<any>('GET', '/status/public').then(setD).catch(e => setErr(e.message)); };
+  usePulled(load);
   useEffect(() => { load(); const t = setInterval(load, 60_000); return () => clearInterval(t); }, []);
   return (
     <Screen>

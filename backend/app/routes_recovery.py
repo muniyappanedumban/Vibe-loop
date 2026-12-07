@@ -20,13 +20,14 @@ State: challenges in the server-only KV table (ns "email_change"); cool-down in 
 import hmac, hashlib, secrets
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user, current_sid, audit, make_access
 from .ratelimit import enforce, client_ip
 from .perms import STAFF_ROLES, perm
+from .stepup import require_step_up
 from .v2common import mask_email
 
 router = APIRouter()
@@ -45,10 +46,8 @@ def _h(uid: str, which: str, code: str) -> str:
 def _kv(db: Session, ns: str, key: str) -> M.KV | None: return db.get(M.KV, (ns, key))
 
 def _send(db: Session, to: str, name: str, code: str):
-    from .routes_integrations import get_config
-    from .providers import msg91
-    cfg = get_config(db, "msg91")
-    if cfg and cfg.get("enabled"): msg91.send_email_otp(cfg, to=to, name=name, code=code)
+    from .auth_otp import deliver      # the same senders as every other code. Was MSG91 only: with just a mail server connected, these codes never came
+    deliver(db, "email", to, name, code)
 
 def _event(db: Session, u: M.User, kind: str, detail: str, req: Request | None):
     from .routes_security import event
@@ -78,9 +77,8 @@ def _mail_old(cfg: dict, to: str) -> None:
     if not r.get("ok"): logging.getLogger("vibeloop").warning("old address not warned (%s)", r.get("message"))
 
 def start_cooldown(db: Session, uid: str, why: str):
-    r = _kv(db, "recovery_cooldown", uid); v = {"until": M.now_ms() + COOLDOWN_MS, "why": why}
-    if r: r.value = v
-    else: db.add(M.KV(ns="recovery_cooldown", key=uid, value=v))
+    from .kvutil import kv_put
+    kv_put(db, "recovery_cooldown", uid, {"until": M.now_ms() + COOLDOWN_MS, "why": why})   # race-safe
 
 def payout_cooldown(db: Session, uid: str) -> int | None:
     """Epoch ms until which payouts are paused after an email change / recovery, else None. Used by payout routes."""
@@ -97,22 +95,24 @@ class StartIn(BaseModel): newEmail: str = Field(min_length=5, max_length=200, pa
 @router.post("/me/email/change/start")
 def change_start(b: StartIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .config import DEMO_OTP
-    enforce("otp_request", u.id, client_ip(req))
+    enforce("otp_request", u.id, ip=client_ip(req))
     new = b.newEmail.strip().lower(); now = M.now_ms()
     if new == (u.email or "").lower(): raise HTTPException(400, "That's already your email")
-    if (db.scalar(select(func.count()).select_from(M.User).where(M.User.email == new)) or 0) >= 5: raise HTTPException(409, "That email already has the maximum of 5 accounts")
-    row = _kv(db, "email_change", u.id); st = dict(row.value) if row else {}
+    from .signup_proof import room
+    room(db, new)      # counted as at sign-up, and again when the codes come back: others may have moved there meanwhile
+    from .kvutil import kv_lock
+    row = kv_lock(db, "email_change", u.id); st = dict(row.value or {})   # locked: parallel starts can't dodge the daily cap or collide
     starts = [t for t in st.get("starts", []) if t > now - DAY]
     if len(starts) >= STARTS_PER_DAY: raise HTTPException(429, "Too many email changes today — try again tomorrow")
     c1, c2 = f"{secrets.randbelow(10**6):06d}", f"{secrets.randbelow(10**6):06d}"
     st = {"newEmail": new, "cur": _h(u.id, "cur", c1), "new": _h(u.id, "new", c2), "exp": now + CODE_TTL, "tries": 0, "starts": [*starts, now]}
-    if row: row.value = st
-    else: db.add(M.KV(ns="email_change", key=u.id, value=st))
+    row.value = st
     _event(db, u, "email_change_started", f"to {new.split('@')[-1]}", req); audit(db, u.handle, "account.email_change_start", new.split("@")[-1]); db.commit()
     _send(db, u.email, u.name, c1); _send(db, new, u.name, c2)
     from .v2common import mask_email
     out = {"sent": True, "current": mask_email(u.email), "new": mask_email(new), "expiresIn": CODE_TTL // 1000, "needsTotp": bool(u.totp_secret)}
-    if DEMO_OTP: out["demoCodes"] = {"current": c1, "new": c2}
+    if DEMO_OTP:
+        from .demo_codes import shown; out["demoCodes"] = {"current": shown(db, u, c1), "new": shown(db, u, c2)}
     return out
 
 class ConfirmIn(BaseModel):
@@ -120,7 +120,7 @@ class ConfirmIn(BaseModel):
 
 @router.post("/me/email/change/confirm")
 def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
-    enforce("otp_verify", u.id, client_ip(req))
+    enforce("otp_verify", u.id, ip=client_ip(req))
     # the new address and this person first (as strip, the sign-up and own_email do), then the row: of two confirms with the same codes the second finds the change already made
     from .signup_proof import hold
     first = _kv(db, "email_change", u.id); to = first.value.get("newEmail") if first and isinstance(first.value, dict) else None
@@ -141,7 +141,8 @@ def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user)
         _event(db, u, "email_change_failed", f"try {st['tries']}", req); db.commit()
         from .routes_security import ONCE
         raise HTTPException(400, "Wrong code" + (f" or authenticator code. {ONCE}" if u.totp_secret else ""))
-    from .signup_proof import of_age
+    from .signup_proof import of_age, room
+    if to != (u.email or "").lower(): room(db, to)   # one at a time (hold, above); refused, nothing is used up
     of_age(db, u)   # this finishes an unfinished one; refused, the codes and the authenticator code stay unused
     old = u.email; u.email = st["newEmail"]; u.verified = True; u.email_verified = True
     from .signup_proof import joins
@@ -156,7 +157,7 @@ def change_confirm(b: ConfirmIn, req: Request, u: M.User = Depends(current_user)
     audit(db, u.handle, "account.email_changed", f"{old.split('@')[-1]} → {u.email.split('@')[-1]}"); db.flush()   # one commit, below: the change, the sign-outs and this phone's new sign-in belong together
     from .routes_security import start_session
     from .refresh_tokens import end_code, issue, sid_of
-    tok = start_session(db, u, req, "email change")              # a real session (listed in Devices) + refresh token, like every sign-in
+    tok = start_session(db, u, req, "email change", stay=True)              # a real session (listed in Devices) + refresh token, like every sign-in
     move_phones(db, mine, sid_of(tok)); rt = issue(db, u, sid_of(tok)); db.commit()
     out = {"email": u.email, "token": tok, "refreshToken": rt, "endCode": end_code(db, sid_of(tok)), "payoutsPausedUntil": payout_cooldown(db, u.id)}
     warn_old_address(db, u, old)   # after the one commit; it never raises
@@ -169,7 +170,7 @@ class RecoveryIn(BaseModel):
 
 @router.post("/account-recovery")
 def recovery_request(b: RecoveryIn, req: Request, db: Session = Depends(get_db)):
-    enforce("appeal", "recovery:" + client_ip(req))
+    enforce("recovery", ip=client_ip(req))
     from .v2common import find_by_handle
     from .routes_speakup import new_code
     u = find_by_handle(db, b.handle)
@@ -188,7 +189,7 @@ class RecoverIn(BaseModel):
     note: str = Field(min_length=10, max_length=500)  # how identity was verified
 
 @router.post("/admin/users/{uid}/recover")
-def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
+def staff_recover(uid: str, b: RecoverIn, req: Request, a: M.User = Depends(perm("security")), db: Session = Depends(get_db), _s=Depends(require_step_up("admin_change"))):
     from . import signup_proof as SP
     SP.hold(db, b.newEmail, uid)   # this account and those of the new address, together and by id: two recoveries to one address wait for each other
     u = db.get(M.User, uid, with_for_update={"key_share": True}, populate_existing=True); t = db.get(M.Ticket, b.ticketId, with_for_update=True, populate_existing=True)   # the person first

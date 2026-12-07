@@ -8,14 +8,15 @@
    Every change needs a reason; the server audits it. Nothing here is hidden-only: the server enforces each setting. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
+import { RolloutCard, type Rollout } from './RolloutCard';
 import { KIT } from '../App';
 
 type Reg = { key: string; module?: string; default?: boolean; sensitivity?: string; dependsOn?: string[]; sides?: string[] };
 type Mode = { mode: string; platforms?: string[]; minAppVersion?: string; reason?: string; by?: string; at?: number };
 type Hist = { kind: 'mode' | 'hold' | 'userToggle'; before: unknown; after: unknown; by: string; byHandle?: string; at: number; reason: string };
 type View = {
-  key: string; registry: Reg; default: boolean; protected: boolean; clientLimitAllowed: boolean; sides: Record<string, string>;
-  mode: Mode; sideModes: Record<string, Mode>; hold: { kind: string; reason: string } | null; rollout: { state?: string; pct?: number } | null;
+  key: string; needsOff?: string[]; stopsWithIt?: string[]; registry: Reg; default: boolean; protected: boolean; clientLimitAllowed: boolean; sides: Record<string, string>;
+  mode: Mode; sideModes: Record<string, Mode>; hold: { kind: string; reason: string } | null; rollout: Rollout | null;
   userToggle: boolean; history: Hist[];
 };
 const MODES = ['on', 'off', 'read_only', 'maintenance'] as const;
@@ -25,6 +26,8 @@ const OFF_NOTE: Record<string, string> = {
   loops: 'Off stops new Loops and new activity in them; people can still leave, withdraw and read what they already have.',
   catalog: 'Off hides the Features catalogue for everyone.',
 };
+/** What somebody must know BEFORE turning a switch on. */
+const ON_NOTE: Record<string, string> = { sealed: "Sealed encryption. Phones can't run it yet: turned on, nobody can send anything in Hush from the phone app. In a browser only text in encrypted chats is sent." };
 const HOLDS = ['safety', 'legal', 'parent'] as const;
 const PLATFORMS = ['android', 'ios', 'web'] as const;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -33,9 +36,10 @@ const short = (x: unknown) => (x == null ? 'none' : typeof x === 'object' ? Obje
 
 export function SwitchDesk() {
   const { Card, Pill } = KIT;
-  const [reg, setReg] = useState<Reg[] | null>(null); const [q, setQ] = useState(''); const [key, setKey] = useState<string | null>(null);
+  const [reg, setReg] = useState<Reg[] | null>(null); const [q, setQ] = useState(''); const [key, setKey] = useState<string | null>(() => new URLSearchParams(location.hash.split('?')[1] ?? '').get('q'));      // the admin's search opens one switch
   const [v, setV] = useState<View | null>(null); const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false);
+  const [many, setMany] = useState<string[] | null>(null); const [why, setWhy] = useState(''); const [bulkMsg, setBulkMsg] = useState<string | null>(null);
   const [mode, setMode] = useState<string>('on'); const [pl, setPl] = useState<string[]>([]); const [minV, setMinV] = useState('');
   useEffect(() => { api<Reg[]>('/admin/features/registry').then(r => setReg(Array.isArray(r) ? r : (r as { items?: Reg[] }).items ?? [])).catch(e => setErr((e as Error).message)); }, []);
   const load = useCallback(async (k: string) => {
@@ -49,6 +53,13 @@ export function SwitchDesk() {
     if (!key) return; setBusy(true); setMsg(null);
     try { await f(); setMsg(done); setReason(''); await load(key); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
+  const bulk = async (m: 'on' | 'off') => {
+    setBusy(true); setBulkMsg(null);
+    try {
+      const r = await api<{ changed: string[]; unchanged: string[] }>('/admin/features/bulk', { method: 'POST', body: { keys: many, mode: m, reason: why.trim() } });
+      setBulkMsg(`${r.changed.length} changed${r.unchanged.length ? `, ${r.unchanged.length} already that way or limited another way` : ''}.`); setMany([]); setWhy(''); if (key) await load(key);
+    } catch (e) { setBulkMsg((e as Error).message); } finally { setBusy(false); }
+  };
   const body = (b: Record<string, unknown>) => ({ ...b, reason: reason.trim() });
 
   return (
@@ -57,8 +68,16 @@ export function SwitchDesk() {
         <input aria-label="Search switches" placeholder="Search by key or module (glow, hush, core…)" value={q} onChange={e => setQ(e.target.value)} />
         {err && !v ? <p className="muted">{err}</p> : null}
         <div className="chips" style={{ maxHeight: 220, overflow: 'auto', marginTop: 8 }}>
-          {shown.map(r => <button key={r.key} className={'btn sm ' + (r.key === key ? 'prism' : 'ghost')} onClick={() => setKey(r.key)}>{r.key}</button>)}
+          {shown.map(r => <button key={r.key} className={'btn sm ' + ((many ? many.includes(r.key) : r.key === key) ? 'prism' : 'ghost')} aria-pressed={many ? many.includes(r.key) : undefined}
+            onClick={() => many ? setMany(many.includes(r.key) ? many.filter(k => k !== r.key) : [...many, r.key]) : setKey(r.key)}>{r.key}</button>)}
         </div>
+        <div className="row mt"><button className="btn sm ghost" onClick={() => { setMany(many ? null : []); setBulkMsg(null); }}>{many ? 'Stop choosing' : 'Choose several'}</button>
+          {many ? <><span className="small">{many.length} chosen</span>
+            <input aria-label="Reason for changing several switches" placeholder="Reason (5–300 characters)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
+            <button className="btn sm" disabled={busy || !many.length || why.trim().length < 5} onClick={() => bulk('off')}>Turn off for everyone</button>
+            <button className="btn sm ghost" disabled={busy || !many.length || why.trim().length < 5} onClick={() => bulk('on')}>Remove the off</button></> : null}</div>
+        {many ? <p className="muted small">Removing the off returns a switch to its normal settings. It doesn't turn on what is off by default.</p> : null}
+        {bulkMsg ? <p className="small" role="status">{bulkMsg}</p> : null}
       </Card>
       {v ? <>
         <Card title={v.key} extra={<span className="row">
@@ -67,6 +86,9 @@ export function SwitchDesk() {
           {v.protected ? <Pill tone="gray">protected</Pill> : null}</span>}>
           <p className="muted">Default (base layer): <b>{v.default ? 'ON' : 'OFF'}</b>. Change the default per layer on All Switches; this page narrows it.
             {v.registry.dependsOn?.length ? ` Needs: ${v.registry.dependsOn.join(', ')}.` : ''}{v.rollout?.state ? ` Rollout: ${v.rollout.state} ${v.rollout.pct ?? ''}%.` : ''}</p>
+          {ON_NOTE[v.key] ? <p className="small" role="alert"><b>Before you turn it on:</b> {ON_NOTE[v.key]}</p> : null}
+          {v.needsOff?.length ? <p className="small" role="status"><b>Doesn’t work now:</b> it needs {v.needsOff.join(', ')}, and that is off.</p> : null}
+          {v.stopsWithIt?.length ? <p className="small"><b>Turning it off also stops:</b> {v.stopsWithIt.join(', ')}.</p> : null}
           {OFF_NOTE[v.key] ? <p className="small"><b>When off:</b> {OFF_NOTE[v.key]}</p> : null}
           {Object.keys(v.sides).length ? <p className="muted">Sides: {Object.entries(v.sides).map(([s, k]) => <button key={k} className="btn sm ghost" onClick={() => setKey(k)}>{s === 'hush' ? 'Hush' : 'Glow'}: {(v.sideModes[s]?.mode ?? 'on').replace('_', ' ')}</button>)}</p> : null}
           <label className="small">Reason for any change (5–300 characters, kept in the audit and the history)
@@ -86,6 +108,7 @@ export function SwitchDesk() {
             <button className="btn sm ghost" disabled={busy || !ok} onClick={() => run(() => api(`/admin/features/holds/${encodeURIComponent(v.key)}`, { method: 'DELETE', body: body({}) }), 'Hold released')}>Release hold</button></>
             : <div className="row">{HOLDS.map(h => <button key={h} className="btn sm ghost" disabled={busy || !ok || v.protected} onClick={() => run(() => api(`/admin/features/holds/${encodeURIComponent(v.key)}`, { method: 'PUT', body: body({ kind: h }) }), `Held: ${h}`)}>Hold: {h}</button>)}</div>}
         </Card>
+        <RolloutCard key={v.key} k={v.key} r={v.rollout} off={busy || !ok || v.protected} reason={reason.trim()} run={run} />
         <Card title="People's own switch">
           <p className="muted">{v.userToggle ? 'People may switch this for themselves where the app offers it.' : 'People cannot switch this for themselves (the default).'}</p>
           <button className="btn sm ghost" disabled={busy || !ok} onClick={() => run(() => api(`/admin/features/user-toggle/${encodeURIComponent(v.key)}`, { method: 'PUT', body: body({ allowed: !v.userToggle }) }), v.userToggle ? 'People may no longer switch it' : 'People may now switch it')}>

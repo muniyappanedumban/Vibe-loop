@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
-import { CtaBand, CtaLink, Crumbs, Faq, Notice, ShotGallery, Visual } from '../components/ui';
-import { DendoFamily, ProductCard } from '../components/DendoFamily';
-import { COMPANY, DENDO_APPS, FOUNDER, MISSION } from '../content/company';
+import { CtaBand, CtaLink, Crumbs, Faq, Notice, ShotGallery } from '../components/ui';
+import { ProductCard } from '../components/ProductCard';
+import { COMPANY, OTHER_APPS, FOUNDER, MISSION } from '../content/company';
 import { Linked } from '../components/Linked';
 import { HELP_FAQ, HOME_FAQ } from '../content/faq';
 
@@ -10,7 +10,7 @@ const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => <h2 
 
 const SAFETY_GROUPS = [
   { icon: 'lock', title: 'Privacy controls', items: ['Private profile with Knocks (follow requests)', 'Choose who can message you', 'Show or hide your last-seen', 'Read receipts and typing on or off', 'Facets: different profile details for different audiences', 'Close-circle audiences for Blinks', 'For adults only: you must be 18 or older to create an account'] },
-  { icon: 'flag', title: 'Blocking & reporting', items: ['Block any account — they\'re removed from your Stream and search results', 'Report posts, people and messages, with a Child safety option in Speak Up', 'Message requests keep strangers out of your inbox', 'Comment Guard: hide comments containing words you choose', 'Copyright reports for content that uses your work', 'Reports go to a moderation team with review tools'] },
+  { icon: 'flag', title: 'Blocking & reporting', items: ['Block any account — they\'re removed from your Stream and search results', 'Report posts, people and messages, with a Child safety option in Voiceup', 'Message requests keep strangers out of your inbox', 'Comment Guard: hide comments containing words you choose', 'Copyright reports for content that uses your work', 'Reports go to a moderation team with review tools'] },
   { icon: 'wellbeing', title: 'Wellbeing', items: ['See your daily time in the app', 'Daily time limit', 'Take-a-break reminders', 'Bedtime window', 'Quiet mode and a once-a-day digest'] },
   { icon: 'shield', title: 'Account security', items: ['Sign in with a one-time code to your phone or email — no password needed', 'Sign in on a new device with a rotating device code, or approve it from a device you trust', 'Two-step sign-in', 'Devices: see and sign out where you\'re signed in', 'Footprint: your account activity log', 'Standing: see if anything is affecting your account', 'New-device alerts'] },
   { icon: 'download', title: 'Your data', items: ['Glassview privacy dashboard showing what we hold about you', 'Download a copy of your data as a file (media files aren\'t included yet)', 'Delete your account, with a grace period to change your mind', 'Your consent records, kept and viewable'] },
@@ -21,14 +21,11 @@ export function Safety() {
   return (
     <>
       <Crumbs trail={[{ label: 'Safety' }]} />
-      <section className="container page-hero page-hero--split">
+      <section className="container page-hero">
         <div>
           <span className="eyebrow"><Icon name="shield" size={16} /> Safety, privacy & trust</span>
           <h1>You decide who sees you, and how VibeLoop fits into your day.</h1>
           <p className="lead">Privacy, safety and wellbeing controls are built into every part of VibeLoop — and they're always yours to change.</p>
-        </div>
-        <div style={{ display: 'grid', justifyItems: 'center' }}>
-          <Visual v={{ mock: 'privacy', alt: 'Illustration of VibeLoop privacy settings' }} eager className="phone--sm" />
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="controls">
@@ -49,9 +46,7 @@ export function Safety() {
         <div className="container">
           <H2 id="screens">See the controls in the app</H2>
           <ShotGallery items={[
-            { file: 'privacy-safety', title: 'Privacy & Safety', tag: 'Your rules', icon: 'shield', caption: 'Private account and Comment Guard.', to: '/features/glow' },
-            { file: 'security', title: 'Login & security', tag: 'Protected', icon: 'lock', caption: 'Devices, activity and standing.', to: '/privacy' },
-            { file: 'two-factor', title: 'Two-step sign-in', tag: '2FA', icon: 'lock', caption: 'A code on every new sign-in.', to: '/safety#controls' },
+            { file: 'security', title: 'Guardrail', tag: 'Protected', icon: 'lock', caption: 'Devices, activity and standing.', to: '/privacy' },
             { file: 'sos-lane', title: 'SOS Lane', tag: 'One tap', icon: 'alert', caption: 'Helplines 112, 1930 and 181.', to: '/help' },
             { file: 'hush-privacy', title: 'Hush privacy', tag: 'Ghost hours', icon: 'hush', caption: 'Control Whispers and last seen.', to: '/features/hush' },
             { file: 'hidden-vault', title: 'Hideaway', tag: 'PIN-locked', icon: 'vault', caption: 'Private chats, out of sight.', to: '/features/vault' },
@@ -76,7 +71,7 @@ export function Safety() {
             <div><dt>Cyber crime helpline</dt><dd>Call <a href="tel:1930">1930</a></dd></div>
             <div><dt>Women helpline</dt><dd>Call <a href="tel:181">181</a></dd></div>
           </dl>
-          <p className="muted">Inside the app, SOS Lane and Voiceup are in Help & Support.</p>
+          <p className="muted">Inside the app, SOS Lane and Report something are in Helpdesk.</p>
         </div>
       </section>
       <CtaBand title="Questions about safety?" body="Tell us what you're worried about, or report a problem." primary={{ to: '/contact?topic=safety', label: 'Contact us', id: 'safety_contact' }} secondary={{ to: '/privacy', label: 'Privacy', id: 'safety_privacy' }} />
@@ -91,8 +86,8 @@ export function About() {
       <section className="container page-hero page-hero--split">
         <div>
           <span className="eyebrow">About</span>
-          <h1>VibeLoop is a product of Dendo.</h1>
-          <p className="lead">Dendo is a technology company from {COMPANY.home}, founded in {COMPANY.founded}. We build everyday apps for South India — food delivery, rides, parcels — and now VibeLoop, a social app for both sides of your life.</p>
+          <h1>VibeLoop is crafted in Dharmapuri.</h1>
+          <p className="lead">We are a team from {COMPANY.home}, building since {COMPANY.founded}: everyday apps for South India — rides, parcels — and now VibeLoop, a social app for both sides of your life.</p>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
           <img src="/brands/proudly-from-dharmapuri.png" alt="Proudly from Dharmapuri" width={360} height={170} style={{ maxWidth: '100%', background: '#fff', borderRadius: 'var(--r-lg)', padding: 'var(--s-4)', border: '1px solid var(--line)' }} />
@@ -109,19 +104,13 @@ export function About() {
       </section>
 
       <section className="section section--alt" aria-labelledby="story">
-        <div className="container grid grid--2" style={{ alignItems: 'start' }}>
+        <div className="container container--narrow">
           <div className="stack">
-            <H2 id="story">The Dendo story</H2>
-            <p className="muted">Dendo started at home: Dharmapuri was the first town Dendo served. It began with food delivery from local restaurants — <a className="inline-link" href="#apps">a customer app, an app for restaurant partners and an app for delivery partners</a>, all working together.</p>
+            <H2 id="story">Our story</H2>
+            <p className="muted">It started at home, in Dharmapuri, with apps that bring a whole town's everyday services together — first food delivery, then rides.</p>
             <p className="muted">Next came <a className="inline-link" href="#nxa">Nxa Ride</a>, bringing cabs, autos, bikes and EV rides — plus parcel delivery — into one app, with its own partner app for drivers.</p>
-            <p className="muted">VibeLoop is the newest member of the family: a social app that helps people stay close to each other, keeping <Link className="inline-link" to="/features/glow">the public</Link> and <Link className="inline-link" to="/features/hush">the private</Link> apart.</p>
+            <p className="muted">VibeLoop is the newest: a social app that helps people stay close to each other, keeping <Link className="inline-link" to="/features/glow">the public</Link> and <Link className="inline-link" to="/features/hush">the private</Link> apart.</p>
           </div>
-          <ol className="timeline" aria-label="The Dendo family of apps">
-            <li><h3>Dendo — food delivery</h3><p>Local restaurants, delivered. Built first for Dharmapuri.</p></li>
-            <li><h3>Partner apps</h3><p>Dendo Restaurant Partner and Dendo Delivery Partner give restaurants and riders their own tools.</p></li>
-            <li><h3>Nxa Ride</h3><p>Cabs, autos, bikes, EVs and parcels, with Nxa Ride Partner for drivers.</p></li>
-            <li><h3>VibeLoop</h3><p>Glow, Hush, Loops and Hoods — Dendo's social app.</p></li>
-          </ol>
         </div>
       </section>
 
@@ -130,33 +119,13 @@ export function About() {
           <div className="stack">
             <span className="eyebrow">Nxa Ride</span>
             <H2 id="nxa">Getting around, made simple.</H2>
-            <p className="muted">Nxa Ride is Dendo's ride and parcel app. Riders book cabs, autos, bikes or electric vehicles and see an upfront fare estimate before they book. The same app sends parcels, packages and documents with real-time tracking.</p>
+            <p className="muted">Nxa Ride is our ride and parcel app. Riders book cabs, autos, bikes or electric vehicles and see an upfront fare estimate before they book. The same app sends parcels, packages and documents with real-time tracking.</p>
             <p className="muted">Drivers use Nxa Ride Partner: they choose their own hours, get ride requests in their city with one tap, and follow built-in navigation to every pickup and drop.</p>
           </div>
-          <div className="grid">{DENDO_APPS.filter(a => a.id.startsWith('nxa')).map(a => <ProductCard key={a.id} app={a} />)}</div>
+          <div className="grid">{OTHER_APPS.filter(a => a.id.startsWith('nxa')).map(a => <ProductCard key={a.id} app={a} />)}</div>
         </div>
       </section>
 
-      <DendoFamily headingId="apps" title="Dendo food delivery" intro="Three apps that work together: one for customers, one for restaurants and one for delivery partners. All published by Dendo on the official stores." only={a => a.id.startsWith('dendo')} />
-
-      <section className="section" aria-labelledby="next">
-        <div className="container">
-          <div className="section-head">
-            <span className="eyebrow">Future & innovation</span>
-            <H2 id="next">Where we're heading</H2>
-          </div>
-          <div className="grid grid--3">
-            {[
-              ['One family of everyday apps', 'Food, rides, parcels and now social — built to work for the same people, in the same towns.'],
-              ['Built for more of India', 'Growing across metro, tier-2 and tier-3 cities in South India, starting from home.'],
-              ['Cleaner journeys', 'Electric vehicles are already part of Nxa Ride, alongside cabs, autos and bikes.'],
-              ['Your language, your network', 'Designing for Indian languages and for mobile networks that aren\'t always fast.'],
-              ['Privacy by design', 'VibeLoop keeps public and private spaces apart, with controls for who sees what.'],
-              ['Wellbeing built in', 'Daily limits, break reminders, bedtime and quiet mode in VibeLoop from day one.'],
-            ].map(([h, p]) => <article key={h} className="card"><h3>{h}</h3><p>{p}</p></article>)}
-          </div>
-        </div>
-      </section>
 
       {FOUNDER && (
         <>
@@ -169,7 +138,7 @@ export function About() {
                 <p className="founder__name">{FOUNDER.name}</p>
                 <p className="founder__role">{FOUNDER.role}</p>
                 {FOUNDER.education.map(e => <p key={e} className="founder__edu"><Icon name="creator" size={15} /> {e}</p>)}
-                <p className="founder__edu"><Icon name="spark" size={15} /> Founded Dendo in {COMPANY.founded}</p>
+                <p className="founder__edu"><Icon name="spark" size={15} /> Building since {COMPANY.founded}</p>
                 <div className="founder__built">
                   <p className="founder__label">Products built</p>
                   <ul>{FOUNDER.built.map(([name, to]) => <li key={name}><Link to={to}>{name}</Link></li>)}</ul>
@@ -192,30 +161,12 @@ export function About() {
             <div className="container">
               <div className="section-head">
                 <span className="eyebrow">Philosophy</span>
-                <H2 id="philosophy">How we build at Dendo</H2>
-                <p>Six principles that run through every Dendo product, from the first food order in Dharmapuri to VibeLoop.</p>
+                <H2 id="philosophy">How we build</H2>
+                <p>Six principles that run through every product we make, from the first food order in Dharmapuri to VibeLoop.</p>
               </div>
               <ol className="principles">
                 {FOUNDER.philosophy.map(p => <li key={p.title}><h3>{p.title}</h3><p>{p.body}</p></li>)}
               </ol>
-            </div>
-          </section>
-
-          <section className="section section--alt" aria-labelledby="innovations">
-            <div className="container">
-              <div className="section-head">
-                <span className="eyebrow">Innovations & features</span>
-                <H2 id="innovations">What Dendo has built</H2>
-                <p>Ideas that started as engineering choices and became features people use.</p>
-              </div>
-              <div className="grid grid--4">
-                {FOUNDER.innovations.map(i => (
-                  <Link key={i.title} to={i.to} className="card">
-                    <h3>{i.title}</h3><p>{i.body}</p>
-                    <span className="card__more" aria-hidden="true">Explore <Icon name="arrow" size={15} /></span>
-                  </Link>
-                ))}
-              </div>
             </div>
           </section>
         </>
@@ -238,7 +189,7 @@ export function About() {
               <p className="org__label">Products</p>
               <ul>
                 <li><Link to="/" className="org__prod"><img src="/vibeloop-mark.svg" alt="" width={40} height={40} /><span><b>VibeLoop</b><small>Social</small></span></Link></li>
-                {DENDO_APPS.map(a => (
+                {OTHER_APPS.map(a => (
                   <li key={a.id}><Link to={`/products/${a.id}`} className="org__prod"><img src={a.logo} alt="" width={40} height={40} style={{ background: a.logoBg }} /><span><b>{a.name}</b><small>{a.kind}</small></span></Link></li>
                 ))}
               </ul>
@@ -274,12 +225,12 @@ export function Help() {
               ['/features/blinks', 'blinks', 'Blinks & Moods', 'Disappearing moments, close-circle audiences, Glints and Squad updates.'],
               ['/features/vibe-studio', 'studio', 'Creating posts', 'Vibeworks, Vibe Lenses, captions, #tags, @mentions and drafts.'],
               ['/features/personas', 'persona', 'Facets & profile', 'Public, inner-circle and work faces, private profile and Knocks (follow requests).'],
-              ['/features/vault', 'vault', 'Vault', 'Your private keep inside Hush — only you can see it.'],
+              ['/features/vault', 'vault', 'Vault', 'Your private keep inside Hush. Other members can’t see it.'],
               ['/features/echo', 'echo', 'Echo voice reactions', 'React to a Drop with a 10-second voice clip.'],
               ['/features/feed-dial', 'dial', 'Streamdial', 'Turn parts of your Glow Stream up or down.'],
               ['/safety#controls', 'lock', 'Account & security', 'Two-step sign-in, your devices, account activity and account standing.'],
               ['/privacy', 'download', 'Your data', 'Download your data, delete your account and how we handle information.'],
-              ['/products', 'store', 'Other Dendo apps', 'Help with Dendo food delivery, Nxa Ride and the partner apps.'],
+              ['/products', 'store', 'Our other apps', 'Help with Nxa Ride and Nxa Ride Partner.'],
             ].map(([to, icon, h, p]) => (
               <Link key={to} to={to} className="card"><span className="card__icon"><Icon name={icon} size={22} /></span><h3>{h}</h3><p>{p}</p><span className="card__more" aria-hidden="true">Open <Icon name="arrow" size={15} /></span></Link>
             ))}

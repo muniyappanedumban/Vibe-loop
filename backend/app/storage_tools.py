@@ -20,16 +20,18 @@ def prefs(u):
 
 @router.get("/me/storage/status")
 def summary(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .wm_copy import own_files
     need(db, "summary")
-    rows = db.execute(select(M.MediaFile.kind, func.count(), func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id).group_by(M.MediaFile.kind)).all()
+    rows = db.execute(select(M.MediaFile.kind, func.count(), func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id, own_files()).group_by(M.MediaFile.kind)).all()
     tot = storage_of(db, u); p = prefs(u)
     warn = bool(p["warnBytes"]) and on(db, "warning") and tot["bytes"] >= p["warnBytes"]
     return {**tot, "byKind": {k: {"count": int(n), "bytes": int(b)} for k, n, b in rows}, "warnBytes": p["warnBytes"], "warning": warn}
 
 @router.get("/me/storage/large")
 def large(minMb: int = Query(10, ge=1, le=1024), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .wm_copy import own_files
     need(db, "large")
-    q = select(M.MediaFile).where(M.MediaFile.owner_id == u.id, M.MediaFile.size >= minMb * 1048576).order_by(M.MediaFile.size.desc()).limit(100)
+    q = select(M.MediaFile).where(M.MediaFile.owner_id == u.id, M.MediaFile.size >= minMb * 1048576, own_files()).order_by(M.MediaFile.size.desc()).limit(100)
     return {"items": [{"id": m.id, "kind": m.kind, "name": m.name, "size": m.size, "at": m.at, "public": m.public} for m in db.scalars(q)]}
 
 @router.get("/me/storage/duplicates")
@@ -49,7 +51,7 @@ def put_prefs(b: dict = Body(...), u: M.User = Depends(current_user), db: Sessio
     p = prefs(u)
     if "warnBytes" in b:
         need(db, "warning", 2); w = b["warnBytes"]
-        if w is not None and (not isinstance(w, int) or not 50 * 1048576 <= w <= 100 * 1073741824): raise HTTPException(400, "warnBytes 50 MB–100 GB")
+        if w is not None and (not isinstance(w, int) or not 50 * 1048576 <= w <= 100 * 1073741824): raise HTTPException(400, "Choose a size from 50 MB to 100 GB")
         p["warnBytes"] = w
     if "override" in b:  # {"scope": "chat"|"contact"|"group", "id": "...", "photos": bool, "videos": bool} or {"scope","id","clear":true}
         o = b["override"] or {}; scope = o.get("scope"); pat = {"chat": 3, "contact": 4, "group": 5}.get(scope)

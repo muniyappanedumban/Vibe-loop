@@ -18,7 +18,7 @@ No AWS call is made unless MEDIA_BACKEND=s3. Settings are env (the bucket is inf
 MEDIA_PUBLIC_BASE (CloudFront) is NOT used yet: the provisioned bucket policy lets CloudFront read only public/*, and
 publishing public copies there (plus invalidation on takedown) is a follow-up. Runbook: docs/operations/MEDIA_STORAGE.md.
 """
-import json, logging, os, secrets, threading, time
+import json, logging, os, secrets, shutil, threading, time
 
 log = logging.getLogger("vibeloop.storage")
 
@@ -224,7 +224,8 @@ def _delete_remote(names: list[str]) -> list[str]:
     """Delete objects (every version when S3_VERSIONED=1). Returns the names that could NOT be deleted."""
     if not names: return []
     c, b, failed = client(), _bucket(), []
-    by_key = {_key(n): n for n in names}
+    from .media_sizes import names as smaller
+    by_key = {_key(x): n for n in names for x in (n, *smaller(n))}      # a picture's smaller copies go with it
     objs: list[dict] = []
     if _versioned():
         for k, n in by_key.items():
@@ -263,8 +264,9 @@ def erase(names: list[str], db=None) -> None:
     """Erasure of stored media: local files and (s3 mode) their objects. `db` is the caller's session: anything S3 could not
     delete — or whose upload was in flight — is queued there and retried by the sweep, so erasure can't silently half-fail."""
     d, busy = _media_dir(), set()
+    from .media_sizes import forget
     for n in names:
-        p = os.path.join(d, n)
+        forget(n); p = os.path.join(d, n)
         try: fd = os.open(p, os.O_RDONLY)
         except OSError: continue
         try:
@@ -340,6 +342,35 @@ def open_stream(name: str):
         try: yield from body.iter_chunks(1 << 16)
         finally: body.close()
     return chunks(), int(o.get("ContentLength") or 0)
+
+def open_range(name: str, rng: str):
+    """A part of an object (a player asks for video and sound in parts, and an iPhone plays nothing without): (byte chunks, length, Content-Range). "beyond": it starts after the end. None: not in the bucket."""
+    try: o = client().get_object(Bucket=_bucket(), Key=_key(name), Range=rng)
+    except Exception as e:
+        if str(((getattr(e, "response", None) or {}).get("Error") or {}).get("Code")) == "InvalidRange": return "beyond"
+        log.warning("s3 read %s failed (%s)", name, type(e).__name__); return None
+    body = o["Body"]
+    def chunks():
+        try: yield from body.iter_chunks(1 << 16)
+        finally: body.close()
+    return chunks(), int(o.get("ContentLength") or 0), str(o.get("ContentRange") or "")
+
+
+# ---------- chunks of unfinished uploads (routes_uploads) ----------
+def put_part(name: str, data: bytes) -> None:
+    client().put_object(Bucket=_bucket(), Key=_key(name), Body=data, **_upload_args(name, None))
+
+def join_parts(names: list[str], path: str) -> None:
+    """All chunks in order into one local file; it is only there once it is whole."""
+    tmp = f"{path}.{secrets.token_hex(4)}"
+    try:
+        with open(tmp, "wb") as f:
+            for n in names:      # one after the other, appended: download_fileobj seeks to each part's own offset from the start and would write over the one before
+                body = client().get_object(Bucket=_bucket(), Key=_key(n))["Body"]
+                try: shutil.copyfileobj(body, f, 1 << 20)
+                finally: body.close()
+        os.replace(tmp, path)
+    finally: _quiet_remove(tmp)
 
 
 # ---------- temp copies for jobs (ffmpeg, whisper) ----------

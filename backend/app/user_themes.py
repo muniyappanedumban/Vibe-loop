@@ -7,6 +7,7 @@ Colour studio (appearance.colorStudio.enabled, off by default)
        ink on bg and on surface ≥ 4.5:1 (text), white on primary ≥ 4.5:1 (button text), accent on bg ≥ 3:1 (icons, UI).
        A failing pair is refused with the reason — or, with adjust=true, fixed (ink → black/white, primary/accent darkened
        or lightened in steps) and the response says what changed.
+       keep=false (features.phoneColors, OFF): check the colours and give them back, keep nothing here; an earlier copy is deleted.
   DELETE /me/theme-colors?module=             back to the admin theme
 Shared themes (appearance.sharedThemes.enabled, off by default; maxPublished per person)
   POST /me/themes {name ≤40, module, colors, wallpaper?: preset id, font?: system|rounded|serif|mono}
@@ -25,6 +26,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .ratelimit import write_limit, ip_limit
 from .security import current_user, audit
 from .perms import perm
 
@@ -105,7 +107,7 @@ class Colors(BaseModel):
 
 
 class MyColorsIn(BaseModel):
-    module: Module; colors: Colors; adjust: bool = False
+    module: Module; colors: Colors; adjust: bool = False; keep: bool = True
 
 
 @router.get("/me/theme-colors")
@@ -118,7 +120,13 @@ def my_colors(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.put("/me/theme-colors")
 def set_colors(b: MyColorsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u, "colorStudio", "hush" if b.module == "hush" else "glow")
+    if not b.keep:
+        from .realtime import feature
+        if not feature(db, u, "phoneColors"): raise HTTPException(403, "This feature is turned off")
     c, notes = check(b.colors.model_dump(), b.adjust)
+    if not b.keep:
+        clear_colors(b.module, u, db)
+        return {"module": b.module, "colors": c, "adjusted": notes, "kept": False}
     r = _kv(db, "usertheme", u.id); v = dict(r.value) if r else {}
     v[b.module] = c; _put(db, "usertheme", u.id, v); db.commit()
     return {"module": b.module, "colors": c, "adjusted": notes}
@@ -159,14 +167,18 @@ def _theme_json(t: dict, mine: bool = False) -> dict:
 
 
 @router.post("/me/themes")
-def publish(b: ThemeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def publish(b: ThemeIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     _gate(db, u, "sharedThemes", cat="publish")
     cfg = _cfg(db, u); limit = int((cfg.get("sharedThemes") or {}).get("maxPublished", 10))
+    db.get(M.User, u.id, with_for_update=True)     # vibeloop2 LOW-2: one publish at a time per person, so two can't both pass the limit
     mine = list((_kv(db, "themesby", u.id).value if _kv(db, "themesby", u.id) else []) or [])
     if len(mine) >= limit: raise HTTPException(409, f"You can publish up to {limit} themes — delete one first")
     name = _name_ok(b.name); c, _ = check(b.colors.model_dump(), False)
     if b.wallpaper and b.wallpaper not in {p["id"] for p in (cfg.get("wallpapers") or {}).get("presets", [])}: raise HTTPException(400, "Unknown wallpaper")
-    code = secrets.token_hex(4).upper()
+    for _ in range(8):                               # vibeloop2 LOW-1: never overwrite somebody else's theme on a collision
+        code = secrets.token_hex(5).upper()
+        if not _kv(db, "themes", code): break
+    else: raise HTTPException(503, "Please try again")
     t = {"code": code, "owner": u.id, "name": name, "module": b.module, "colors": c, "wallpaper": b.wallpaper, "font": b.font, "at": M.now_ms(), "reports": 0, "hidden": False}
     _put(db, "themes", code, t); _put(db, "themesby", u.id, [*mine, code]); audit(db, u.handle, "theme.publish", f"{code} {name}"); db.commit()
     return {**_theme_json(t, True), "path": f"/t/{code}"}
@@ -188,7 +200,7 @@ def unpublish(code: str, u: M.User = Depends(current_user), db: Session = Depend
 
 
 @router.get("/themes/{code}")
-def preview(code: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def preview(code: str, _ip=Depends(ip_limit("theme_preview")), u: M.User = Depends(current_user), db: Session = Depends(get_db)):   # vibeloop5 LOW-b: no bulk code guessing; the IP limit runs before sign-in
     _gate(db, u, "sharedThemes")
     r = _kv(db, "themes", code.upper()[:16])
     if not r or r.value.get("hidden"): raise HTTPException(404, "Theme not found")
@@ -200,10 +212,16 @@ class ReportIn(BaseModel):
 
 
 @router.post("/themes/{code}/report")
-def report(code: str, b: ReportIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def report(code: str, b: ReportIn, u: M.User = Depends(write_limit("report")), db: Session = Depends(get_db)):
     from .catalog10k import require_on; require_on(db, CAT["report"], "glow")
     r = _kv(db, "themes", code.upper()[:16])
     if not r: raise HTTPException(404, "Theme not found")
+    mark = f"{r.key}:{u.id}"                         # vibeloop2 MED-1 / vibeloop5 LOW-a: one report per person per theme; the count is distinct reporters
+    if _kv(db, "themereport", mark): raise HTTPException(409, "You already reported this theme")
+    from sqlalchemy.exc import IntegrityError
+    try:
+        with db.begin_nested(): db.add(M.KV(ns="themereport", key=mark, value={"at": M.now_ms()}))
+    except IntegrityError: raise HTTPException(409, "You already reported this theme")   # vibeloop2 LOW-b: two at once, the second is a 409, not a 500
     from .routes_speakup import new_code
     now = M.now_ms()
     t = M.Ticket(code=new_code(db), reporter_id=u.id, category="violation", target_type="theme", target_id=r.key, details=b.details.strip(),
@@ -216,9 +234,12 @@ def report(code: str, b: ReportIn, u: M.User = Depends(current_user), db: Sessio
 
 @router.get("/admin/themes")
 def admin_list(reported: bool = Query(False), a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    rows = [x.value for x in db.scalars(select(M.KV).where(M.KV.ns == "themes"))]
-    if reported: rows = [x for x in rows if x.get("reports")]
-    return sorted(({**_theme_json(x, True), "owner": x["owner"]} for x in rows), key=lambda x: -x["reports"])[:500]
+    from sqlalchemy import Integer, cast, func as F
+    n = cast(F.coalesce(M.KV.value["reports"].as_string(), "0"), Integer)
+    q = select(M.KV).where(M.KV.ns == "themes")
+    if reported: q = q.where(n > 0)                  # vibeloop2 LOW-3: filtered, ordered and capped in SQL, never every theme in memory
+    rows = [x.value for x in db.scalars(q.order_by(n.desc(), M.KV.key).limit(500))]
+    return [{**_theme_json(x, True), "owner": x["owner"]} for x in rows]
 
 
 @router.post("/admin/themes/{code}/{action}")

@@ -19,8 +19,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .security import current_user, audit
+from .security import current_user, current_sid, audit
 from .ratelimit import enforce, enforce_daily, client_ip
+from .stepup import require_step_up
 
 router = APIRouter()
 RESEND_SEC = 30
@@ -47,6 +48,13 @@ def detect(identifier: str) -> tuple[str, str]:
     if not p: raise HTTPException(400, "Enter a valid mobile number (10 digits) or email")
     return "phone", p
 
+def one_name(identifier: str) -> str:
+    """What is counted for a typed identifier: the same for every spelling of one number, address or @ID."""
+    from .v2common import bare_handle
+    try: kind, v = detect(identifier)
+    except HTTPException: return identifier.strip().lower()[:200]
+    return "@" + bare_handle(v) if kind == "handle" else v
+
 def mask_phone(p: str | None) -> str:
     if not p: return ""
     return f"{p[:3]} {p[3:5]}•••••{p[-3:]}" if p.startswith("+91") and len(p) == 13 else f"{p[:3]}•••••{p[-3:]}"
@@ -56,7 +64,8 @@ def mask_any(kind: str, value: str) -> str:
     return mask_phone(value) if kind == "phone" else mask_email(value) if kind == "email" else value[:2] + "•••"
 
 def phone_taken(db: Session, phone: str, except_uid: str | None = None) -> M.User | None:
-    u = db.scalar(select(M.User).where(M.User.phone == phone))
+    from .pii import phone_is
+    u = db.scalar(select(M.User).where(phone_is(db, phone)))
     return u if u and u.id != except_uid else None
 
 STALE_MS = 7 * 86_400_000      # vibeloop1: an unfinished sign-up keeps a number it proved for 7 days at most
@@ -82,6 +91,25 @@ def free_phone_from_pending(db: Session, phone: str, except_uid: str | None = No
     if stale: audit(db, u.handle, "auth.phone_freed", f"unfinished for 7 days; {why}"[:200])
     db.flush(); return True
 
+def paid_send_ok() -> bool:
+    """MSG91 costs money per SMS (and per email): outside production it sends nothing unless SMS_ON_STAGING=1, even with the plug enabled
+    (owner rule: no live SMS spending). Staging then signs in with the DEMO_OTP code, or an email through SMTP."""
+    import os
+    from .config import IS_PROD
+    return IS_PROD or os.environ.get("SMS_ON_STAGING", "").strip() == "1"
+
+
+def warn_no_sms_cap(db: Session) -> None:
+    """At start in production: say so when limits.smsPerDayTotal is 0 (no daily total). Never changes it."""
+    import logging
+    from .config import IS_PROD
+    if not IS_PROD: return
+    from .user_app import setting
+    try: most = int(setting(db, "limits.smsPerDayTotal") or 0)
+    except Exception: return
+    if not most: logging.getLogger("vibeloop.otp").warning("limits.smsPerDayTotal is 0: no daily cap on sign-in SMS for the whole service (set one in the admin panel)")
+
+
 def deliver(db: Session, channel: str, target: str, name: str, code: str, kind: str = ""):
     """kind: what the code is for, where the sender can say it (SMTP; a provider's fixed template can't). Send through MSG91 when enabled; with it off (staging), the DEMO_OTP code in the response is the only path."""
     import logging
@@ -92,6 +120,8 @@ def deliver(db: Session, channel: str, target: str, name: str, code: str, kind: 
     attempt = {}   # Vibe Connect: primary → fallback per capability, gated by each plug's policy (enabled, quotas, caps, emergency off)
     if channel == "email" and (scfg := smtp.config(db)): attempt["smtp"] = lambda: smtp.send_email_otp(scfg, to=target, name=name, code=code, **({"kind": kind} if kind else {}))
     cfg = get_config(db, "msg91")
+    if cfg and cfg.get("enabled") and not paid_send_ok():
+        logging.getLogger("vibeloop.otp").warning("sms skipped (non-prod): %s code not sent through MSG91 (set SMS_ON_STAGING=1 to allow)", channel); cfg = None
     if cfg and cfg.get("enabled"):
         attempt["msg91"] = (lambda: msg91.send_sms_otp(cfg, phone=target, code=code)) if channel == "sms" else (lambda: msg91.send_email_otp(cfg, to=target, name=name, code=code))
     if not attempt: return
@@ -102,8 +132,8 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
     """Create (and deliver) a code. A new code supersedes older unused ones of the same user + purpose + channel."""
     from .routes_identity import otp_hash, OTP_TTL_MS
     from .config import DEMO_OTP
-    rate_keys = (identifier.lower()[:200], ip)
-    enforce("otp_request", *rate_keys); enforce_daily("otp_send", *rate_keys)
+    who = identifier.lower()[:200]; to = dict.fromkeys((who, target.lower()[:200]))      # the account, and the number or mail address it goes to
+    enforce("otp_request", *to, ip=ip); enforce_daily("otp_send", *to); enforce_daily("otp_send_sms" if channel == "sms" else "otp_send_email", ip=ip)
     code = f"{secrets.randbelow(10**6):06d}"
     if u:
         for old in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at == None,  # noqa: E711
@@ -113,21 +143,21 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
         db.add(r); db.flush(); r.code_hash = otp_hash(r.id, code)
         audit(db, u.handle, f"auth.otp_send.{channel}", f"{purpose} → {mask_any('phone' if channel == 'sms' else 'email', target)}")
     else:
-        db.add(M.OtpRequest(user_id=None, identifier=identifier[:200], ip=ip, channel=channel, purpose=purpose))  # no code_hash: nothing to verify
+        db.add(M.OtpRequest(user_id=None, identifier=identifier[:200], ip=ip, expires_at=M.now_ms() + OTP_TTL_MS, channel=channel, purpose=purpose))  # no code_hash: nothing to verify. With an end, like a real one: the wait between two codes is the same for everybody
     db.commit()
     if u: deliver(db, channel, target, u.name, code)
     out = {"sent": True, "channel": channel, "to": mask_any("phone" if channel == "sms" else "email", target), "expiresIn": OTP_TTL_MS // 1000, "resendIn": RESEND_SEC}
-    if DEMO_OTP and u: out["demoCode"] = code
-    elif DEMO_OTP: out["demoCode"] = f"{secrets.randbelow(10**6):06d}"  # same shape either way; this one verifies nothing
+    if DEMO_OTP:
+        from .demo_codes import shown; out["demoCode"] = shown(db, u, code)
     return out
 
 def check(db: Session, u: M.User, *, purpose: str, channel: str, code: str, ip: str) -> M.OtpRequest:
     """Verify the newest code for (user, purpose, channel). Wrong → 400; too many → 429; expired/used → 400."""
     from .routes_identity import otp_hash, OTP_MAX_ATTEMPTS
-    enforce("otp_verify", f"{u.id}:{purpose}:{channel}", ip)
+    enforce("otp_verify", f"{u.id}:{purpose}:{channel}", ip=ip)
     bad = HTTPException(400, "Invalid or expired code")
     r = db.scalar(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel,
-                                             M.OtpRequest.code_hash != None).order_by(M.OtpRequest.at.desc()).limit(1))  # noqa: E711
+                                             M.OtpRequest.code_hash != None).order_by(M.OtpRequest.at.desc()).limit(1).with_for_update().execution_options(populate_existing=True))  # noqa: E711   two guesses at once count as two
     if not r or r.used_at or r.expires_at < M.now_ms(): raise bad
     if r.attempts >= OTP_MAX_ATTEMPTS: raise HTTPException(429, "Too many wrong attempts — request a new code")
     code = (code or "").strip()
@@ -154,7 +184,9 @@ def login_extras(db: Session, u: M.User) -> dict:
     from .user_app import setting
     try: req = bool(setting(db, "auth.requirePhone"))
     except Exception: req = False
-    return {"needsPhone": not u.phone_verified, "requirePhone": req and not u.phone_verified, "phone": mask_phone(u.phone) if u.phone_verified else None}
+    from .phone_accounts import has_mobile
+    has = has_mobile(db, u)
+    return {"needsPhone": not has, "requirePhone": req and not has, "phone": mask_phone(u.phone) if u.phone_verified else None}
 
 
 # ---------- sign-up: verify both ----------
@@ -167,7 +199,7 @@ class RegVerifyIn(BaseModel):
 @router.post("/auth/register/verify")
 def register_verify(b: RegVerifyIn, req: Request, db: Session = Depends(get_db)):
     ip = client_ip(req); from . import signup_proof as SP
-    enforce("otp_verify", f"reg:{b.email.strip().lower()}:{SP.device(req)}", ip)   # per phone: a stranger can't use up the tries of whoever has the address
+    enforce("otp_verify", f"reg:{b.email.strip().lower()}:{SP.device(req)}", ip=ip)   # per phone: a stranger can't use up the tries of whoever has the address
     SP.hold(db, b.email); mine = pending_signups(db, b.email, req, b.ticket)
     if not mine: raise HTTPException(400, "Invalid or expired code")
     # Each code is looked up by itself and both must belong to the same sign-up; nothing is written before both are right.
@@ -203,7 +235,7 @@ class ResendIn(BaseModel): ticket: str | None = Field(default=None, max_length=6
 def resend(b: ResendIn, req: Request, db: Session = Depends(get_db)):
     """Resend one channel's code for a pending sign-up. Unknown email: same answer, nothing sent."""
     ip = client_ip(req)
-    enforce("otp_request", f"resend:{b.email.strip().lower()}", ip)      # per address and per IP, before anything is looked up: the same answer for every address
+    enforce("otp_request", f"resend:{b.email.strip().lower()}", ip=ip)      # per address and per IP, before anything is looked up: the same answer for every address
     u = next(iter(pending_signups(db, b.email, req, b.ticket)), None)
     purpose = "reg_phone" if b.channel == "sms" else "reg_email"
     if u and (wait := resend_wait(db, u, purpose, b.channel)) > 0:
@@ -217,21 +249,42 @@ def resend(b: ResendIn, req: Request, db: Session = Depends(get_db)):
 class PhoneStartIn(BaseModel): phone: str = Field(min_length=6, max_length=24)
 
 @router.post("/me/phone/start")
-def phone_start(b: PhoneStartIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def phone_start(b: PhoneStartIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db), _su=Depends(require_step_up("phone_change", always=True))):
+    """A number signs in by SMS. So a session alone can't put one on the account: it takes a recent sign-in or a confirmation, whatever security.stepUp says.
+    Whoever holds the unlocked phone may still get a code on it: that's why the person is told of every new number (confirm)."""
     p = normalize_phone(b.phone)
     if not p: raise HTTPException(400, "Enter a valid mobile number")
+    from . import phone_accounts as PA
     if p == u.phone and u.phone_verified: raise HTTPException(400, "That's already your verified number")
-    if not free_phone_from_pending(db, p, u.id, take=False): raise HTTPException(409, "This number is already used by another account")      # taken only when its code comes back (confirm)
+    enforce("otp_request", "phone:" + u.id)      # before anybody's number is looked up: the answer below says whether it has an account
+    if not free_phone_from_pending(db, p, u.id, take=False) and not PA.on(db): raise HTTPException(409, PA.TAKEN)      # shared numbers on: the same answer whoever holds it. Taken only when its code comes back (confirm)
     if (wait := resend_wait(db, u, "change_phone", "sms")) > 0: raise HTTPException(429, f"Wait {wait} s before asking for a new code", headers={"Retry-After": str(wait)})
     return issue(db, u, channel="sms", purpose="change_phone", target=p, identifier=p, ip=client_ip(req))
 
 class PhoneConfirmIn(BaseModel): code: str = Field(min_length=6, max_length=6)
 
 @router.post("/me/phone/confirm")
-def phone_confirm(b: PhoneConfirmIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def phone_confirm(b: PhoneConfirmIn, req: Request, u: M.User = Depends(current_user), sid: str | None = Depends(current_sid), db: Session = Depends(get_db)):
+    db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))      # the person first, then the code: as an email change and an erasure take them
     r = check(db, u, purpose="change_phone", channel="sms", code=b.code, ip=client_ip(req))
-    if not r.target or not free_phone_from_pending(db, r.target, u.id): raise HTTPException(409, "This number is already used by another account")
-    old = u.phone; u.phone, u.phone_verified = r.target, True
+    from . import phone_accounts as PA
+    if not r.target or not free_phone_from_pending(db, r.target, u.id):
+        if r.target and PA.on(db): return PA.ask(db, u, r.target, client_ip(req))
+        raise HTTPException(409, PA.TAKEN)
+    old = u.phone if u.phone_verified else None; u.phone, u.phone_verified = r.target, True; PA.moved(db, u)
+    from .routes_security import event
+    event(db, u, "phone_changed" if old else "phone_added", mask_phone(r.target), client_ip(req))
+    if old and old != r.target:
+        from .routes_recovery import start_cooldown
+        for x in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.channel == "sms", M.OtpRequest.used_at.is_(None)).order_by(M.OtpRequest.id).with_for_update()): x.used_at = M.now_ms()   # a code on the old phone opens nothing
+        start_cooldown(db, u.id, "phone changed")
+        from .session_end import end      # every other device, as after an email change. This one stays: the released app takes no new sign-in from this answer
+        from .routes_sealed import forget_device
+        for x in end(db, u.id, keep=sid, by=sid): forget_device(db, u.id, x)
+        if not sid: u.token_version = (u.token_version or 0) + 1      # a token from before sessions can't be told from the others
+    if old != r.target:
+        pause = "Every other device was signed out. Payouts pause for 72 hours as a safety check. " if old else ""
+        db.add(M.Notice(user_id=u.id, kind="system", title="Your phone number changed" if old else "A phone number was added", body=f"You can now sign in with {mask_phone(r.target)}. {pause}If this wasn't you, open Speak Up → Account recovery now."))
     audit(db, u.handle, "account.phone_changed" if old else "account.phone_added", mask_phone(r.target)); db.commit()
     return {"phone": mask_phone(u.phone), "phoneVerified": True}
 

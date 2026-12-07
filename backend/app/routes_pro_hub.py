@@ -9,7 +9,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from . import models_hiring as H
+from . import models_ads as A, models_hiring as H
 from .security import current_user
 
 router = APIRouter()
@@ -17,10 +17,10 @@ router = APIRouter()
 
 @router.get("/pro/home")
 def pro_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .routes_trust import is_teen
+    from .adult import is_known_adult
     from .routes_pro_profile import get as pro_get
     from .routes_hiring import poster_org, can_post
-    now = M.now_ms(); adult = not is_teen(u)
+    now = M.now_ms(); adult = is_known_adult(u)
     mode = (db.get(M.KV, ("acct_mode", u.id)).value or {}).get("mode", "general") if db.get(M.KV, ("acct_mode", u.id)) else "general"
     prof = pro_get(db, u.id); ver = db.get(M.KV, ("pro_verify", u.id)); vstatus = (ver.value or {}).get("status") if ver else None
     seat = db.get(M.KV, ("org_seat", u.id)); oid = poster_org(db, u)
@@ -34,7 +34,7 @@ def pro_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
                         .where(H.MeetingParticipant.user_id == u.id, H.MeetingParticipant.response == "pending", H.Meeting.status == "scheduled", H.Meeting.starts_at > now)) or 0
     svc = db.get(M.KV, ("pro_services", u.id)); services = len([i for i in ((svc.value or {}).get("items", []) if svc else []) if i.get("active")])
     steps = []
-    if not adult: steps.append({"id": "adults_only", "text": "Professional tools open when you turn 18."})
+    if not adult: steps.append({"id": "adults_only", "text": "Professional tools are for adults with a date of birth on their account."})
     else:
         if not prof: steps.append({"id": "create_profile", "text": "Create your professional profile", "route": "ProProfile"})
         elif not prof.get("jobApplicationsOptIn"): steps.append({"id": "opt_in", "text": "Turn on 'Open to job applications' to apply", "route": "ProProfile"})
@@ -44,7 +44,8 @@ def pro_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         if ok_post and not my_jobs: steps.append({"id": "post_job", "text": "Post your first job (reviewed before it goes live)", "route": "HiringNewJob"})
     return {"mode": mode, "adult": adult,
             "profile": {"exists": bool(prof), "verification": vstatus, "optIn": bool(prof and prof.get("jobApplicationsOptIn"))},
-            "organisation": {"orgId": (seat.value or {}).get("orgId") if seat else oid, "verified": bool(oid), "canPostForOrg": bool(oid)},
+            "organisation": {"orgId": (seat.value or {}).get("orgId") if seat else oid, "verified": bool(oid), "canPostForOrg": bool(oid),
+                             "owner": bool(db.scalar(select(A.Advertiser.id).where(A.Advertiser.owner_id == u.id).limit(1)))},
             "hiring": {"candidate": {"applications": sum(my_apps.values()), "byStatus": my_apps},
                        "employer": {"canPost": ok_post, "jobs": sum(my_jobs.values()), "byStatus": my_jobs}},
             "meetings": {"upcoming": upcoming, "awaitingMyAnswer": pending}, "services": {"active": services},

@@ -119,14 +119,15 @@ def _req():
 
 
 @pytest.mark.parametrize("what", ["enable", "setup"])
-def test_a_request_that_read_the_person_before_it_was_on_cannot_replace_the_secret(client, riya, clock, what):
+def test_a_request_that_read_the_person_before_it_was_on_cannot_replace_the_secret(client, riya, clock, what, monkeypatch):
     from fastapi import HTTPException
+    from app import stepup; monkeypatch.setattr(stepup, "fresh", lambda *a: True)   # setup asks for a fresh sign-in now; this test is about the race
     s = client.post("/me/2fa/setup", headers=riya).json()["secret"]; code = RS.totp_at(s, clock["step"])
     with SessionLocal() as late:
         u = late.get(M.User, "usr_riya"); assert u.totp_secret is None and (u.settings or {})["totpPending"]
         assert client.post("/me/2fa/enable", headers=riya, json={"code": code}).status_code == 200
         with SessionLocal() as db: before = db.get(M.User, "usr_riya").totp_secret, db.get(M.KV, (RS.TOTP_NS, "usr_riya")).value
-        with pytest.raises(HTTPException) as e: (RS.mfa_enable(RS.CodeIn(code=code), _req(), u, late) if what == "enable" else RS.mfa_setup(u, late))
+        with pytest.raises(HTTPException) as e: (RS.mfa_enable(RS.CodeIn(code=code), _req(), u, late) if what == "enable" else RS.mfa_setup(u=u, db=late))
         assert e.value.status_code == 409
     with SessionLocal() as db: u = db.get(M.User, "usr_riya"); assert (u.totp_secret, db.get(M.KV, (RS.TOTP_NS, "usr_riya")).value) == before and "totpPending" not in u.settings
 

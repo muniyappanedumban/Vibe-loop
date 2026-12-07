@@ -16,6 +16,7 @@ from sqlalchemy.orm import Mapped, mapped_column, Session
 from .db import Base, get_db
 from . import models as M
 from . import crypto_store as C
+from .notice_words import say
 from .security import current_user, audit
 from .perms import perm
 
@@ -81,9 +82,9 @@ def submit_kyc(b: KycIn, u: M.User = Depends(current_user), db: Session = Depend
     from .adult import need_adult; need_adult(u, "Payouts are for adults")
     pan = b.pan.upper().strip()
     if not PAN_RE.match(pan): raise HTTPException(400, "Enter a valid PAN (e.g. ABCDE1234F)")
-    if not (b.bankAccount or b.vpa): raise HTTPException(400, "Add a bank account or a UPI id")
+    if not (b.bankAccount or b.vpa): raise HTTPException(400, "Add a bank account or a UPI ID")
     if b.bankAccount and not (b.ifsc and IFSC_RE.match(b.ifsc.upper())): raise HTTPException(400, "Enter a valid IFSC (e.g. HDFC0001234)")
-    if b.vpa and not VPA_RE.match(b.vpa.strip()): raise HTTPException(400, "Enter a valid UPI id (e.g. name@bank)")
+    if b.vpa and not VPA_RE.match(b.vpa.strip()): raise HTTPException(400, "Enter a valid UPI ID (e.g. name@bank)")
     k = db.get(CreatorKyc, u.id) or CreatorKyc(creator_id=u.id, legal_name="", pan_enc="")
     k.legal_name, k.pan_enc = b.legalName.strip(), C.encrypt(pan)
     k.bank_enc = C.encrypt(json.dumps({"account": b.bankAccount, "ifsc": b.ifsc.upper()})) if b.bankAccount else None
@@ -124,7 +125,13 @@ def put_kyc_settings(b: dict, a: M.User = Depends(FIN), db: Session = Depends(ge
     for k, v in b.items():
         if k != "required" or not isinstance(v, bool): raise HTTPException(400, "Only 'required' (true/false) can be set")
         s[k] = v
+    if kyc_settings(db)["required"] and not s["required"]:
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "policy", "kyc.settings", b, 0, "Payouts without checked identity and bank details")): return g
     db.merge(M.KV(ns="money", key="kyc", value=s)); audit(db, a.handle, "kyc.settings", str(s)); db.commit(); return s
+
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("kyc.settings")(lambda db, p, ap: put_kyc_settings(p, ap, db))
 
 
 # ---------------- send + settle ----------------
@@ -152,7 +159,10 @@ def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, r
     The books follow the provider: a transfer that bounces after "paid" comes back, one paid out after "failed" is booked, and finance is told."""
     from . import ledger as L, journal as J
     p = locked(db, payout_id)
-    if not p or p.status not in ("processing", "approved", "paid", "failed"): return p
+    if not p or p.status not in ("processing", "approved", "paid", "failed"):
+        if p and by.startswith("webhook:") and status == "paid":      # R114 port (69deda1d1): a provider says paid for what was never sent: not booked, but somebody must look
+            _alert(db, p, f"{by} reported it as paid, but it is {p.status} here and was never sent; nothing was booked")
+        return p
     t = db.get(PayoutTransfer, payout_id, populate_existing=True); hook = by.startswith("webhook:")
     if hook and (not t or t.provider != by.split(":", 1)[1]):
         _alert(db, p, f"{by} reported {status}, but this payout was not sent there")
@@ -176,10 +186,10 @@ def settle(db: Session, payout_id: str, status: str, ref: str | None, by: str, r
             if x["available"] + x["held"] < 0:
                 _alert(db, p, f"paid after all; the creator now has {-(x['available'] + x['held'])} paise too much paid or asked for, and is on hold")
                 _hold(db, p, "paid after it was called failed, more went out than there was")
-        db.add(M.Notice(user_id=p.creator_id, kind="earning", title="Payout sent", body=f"₹{p.amount:g}" + (f" · ref {ref}" if ref else ""), route="Earnings"))
+        db.add(M.Notice(user_id=p.creator_id, kind="earning", title=(w := say(db, "payout.sent", amount=f"₹{p.amount:g}", reference=f" · ref {ref}" if ref else ""))[0], body=w[1], route="Earnings"))
     else:
         L.settle_payout(db, p.id, "reversed"); p.status = "failed"
-        db.add(M.Notice(user_id=p.creator_id, kind="earning", title="Payout failed", body=f"₹{p.amount:g} is back in your balance. {reason}"[:500], route="Earnings"))
+        db.add(M.Notice(user_id=p.creator_id, kind="earning", title=(w := say(db, "payout.failed", amount=f"₹{p.amount:g}", reason=reason))[0], body=w[1], route="Earnings"))
     if t: t.status, t.settled_at, t.error = status, M.now_ms(), (reason if status != "paid" else "")[:300]
     if t and ref: t.ref = ref[:80]
     audit(db, by, f"payout.{p.status}", f"{p.id} ref {ref or '-'} {reason}"[:300])

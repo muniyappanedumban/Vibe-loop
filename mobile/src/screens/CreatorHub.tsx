@@ -1,37 +1,41 @@
 import { t as $t } from '../lib/config';
-import React, { useMemo } from 'react';
+import { routeFor } from '../lib/pushOpen';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, IconBtn, Card, ScoreRing, Avatar, Thumb, Section, Tag, DemoTag, Bar } from '../components/UI';
 import { Icon, IconName } from '../components/Icon';
 import { Vibe } from '../components/Vibe';
-import { useStore, balanceOf } from '../store/useStore';
+import { Fx, useMotion } from '../lib/motion';
+import { useStore } from '../store/useStore';
 import { loopScore, breakdown } from '../lib/score';
 import { ago, money } from '../lib/util';
 import { DSwitch, switchModule } from '../components/ModuleSwitch';
-import { useFeature, useT, useConfig, loadConfig } from '../lib/config';
+import { useFeature, useT, useConfig, loadConfig, langPacksOn, useShownLang } from '../lib/config';
 import { Header } from '../components/UI';
 import { call, online } from '../lib/api';
+import { scope, same } from '../lib/accountScope';
 import { glowUnread } from '../lib/counts';
 
 /** Creator Studio dashboard (the original VibeLoop command centre). Every tile respects admin Screen Switches. */
 export default function CreatorHub({ navigation }: any) {
+  const moEnter = useMotion('both.r132_screen_creator_dashboard_enter');   // R132 (OFF until the admin)
   const screensCfg = useConfig(s => s.cfg.screens); const on = (k: string) => screensCfg[k] !== false;
-  const st = useStore(); const showSwitch = useFeature('dswitch'); const tr = useT(); const banner = useConfig(s => s.cfg.banner); const lang = useConfig(s => s.cfg.resolvedFor.lang);
+  const st = useStore(); const showSwitch = useFeature('dswitch'); const tr = useT(); const banner = useConfig(s => s.cfg.banner); const lang = useShownLang();
   const unread = glowUnread(st.notices as any);
   const live = st.loops.filter(l => l.status === 'testing');
   const hero = live[0];
   const sc = hero ? loopScore(hero) : null;
   const b = hero ? breakdown(hero) : null;
   const ready = st.loops.filter(l => l.status === 'testing' && (loopScore(l) ?? 0) >= l.minScore);
-  const bal = balanceOf(st);
+  const [bal, setBal] = useState<number | null>(null);   // the server's ledger, in rupees; hidden until it answers
+  useEffect(() => { if (!online()) return; let alive = true; const who = scope(); call<any>('GET', '/me/earnings').then(r => { if (alive && same(who) && typeof r?.available === 'number') setBal(r.available / 100); }).catch(() => {}); return () => { alive = false; }; }, []);
   const hr = new Date().getHours();
   const greet = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
   const quick0: { icon: IconName; label: string; route: string; colors: [string, string] }[] = [
     { icon: 'loops', label: 'New Loop', route: 'NewLoop', colors: ['#5B4CF5', '#4A3CE0'] },
     { icon: 'wand', label: 'Idea Engine', route: 'Copilot', colors: ['#1B2F86', '#0E1838'] },
-    { icon: 'film', label: 'Cut Room', route: 'Editor', colors: ['#1B2F86', '#0E1838'] },
     { icon: 'mic', label: 'Sound Booth', route: 'Audio', colors: ['#1B2F86', '#0E1838'] },
   ];
   const quick = quick0.filter(q => on(q.route));
@@ -43,11 +47,11 @@ export default function CreatorHub({ navigation }: any) {
   ] as { icon: IconName; label: string; route: string }[]).filter(m => on(m.route));
   return (
     <Screen>
-      <Header title={$t("app.screens.CreatorHub.creator_studio", "Creator Studio")} sub={$t("app.screens.CreatorHub.test_edit_learn_and_earn", "Test, edit, learn and earn")} />
+      <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.CreatorHub.creator_studio", "Creator Studio")} sub={$t("app.screens.CreatorHub.test_edit_learn_and_earn", "Test, edit, learn and earn")} /></Fx>
       {banner && typeof banner !== 'string' && banner.suggestLang !== lang ? (
         <Card style={{ marginBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: C.violetSoft, borderColor: C.violetSoft }}>
           <Icon name="globe" color={C.violet} /><Text style={[T.body, { flex: 1 }]}>{banner.text}</Text>
-          {banner.suggestLang && online() ? <Pressable onPress={() => call('PATCH', '/me/profile', { lang: banner.suggestLang }).then(loadConfig)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.CreatorHub.switch", "Switch")}</Text></Pressable> : null}
+          {banner.suggestLang && online() && langPacksOn(useConfig.getState().cfg.features as any) ? <Pressable onPress={() => call('PATCH', '/me/profile', { lang: banner.suggestLang }).then(loadConfig)} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.CreatorHub.switch", "Switch")}</Text></Pressable> : null}
         </Card>) : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Avatar name={st.user.name} hue={280} size={46} ring />
@@ -60,7 +64,7 @@ export default function CreatorHub({ navigation }: any) {
       </View>
 
       {hero ? (
-        <Pressable onPress={() => navigation.navigate('LoopDetail', { id: hero.id })} style={{ marginTop: S.xl }}>
+        <Pressable accessibilityRole="button" onPress={() => navigation.navigate('LoopDetail', { id: hero.id })} style={{ marginTop: S.xl }}>
           <LinearGradient colors={['#1B2F86', '#0E1838']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
             <View style={s.heroGlow} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -80,7 +84,7 @@ export default function CreatorHub({ navigation }: any) {
               <ScoreRing score={sc} size={112} dark target={hero.minScore} />
             </View>
             <View style={{ marginTop: 16 }}>
-              <Bar pct={((b?.total ?? 0) / hero.members.length) * 100} color={C.lime} bg="rgba(255,255,255,0.12)" />
+              <Bar pct={((b?.total ?? 0) / Math.max(1, hero.members.length)) * 100} color={C.lime} bg="rgba(255,255,255,0.12)" />
               <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12, fontWeight: '700', marginTop: 6 }}>{b?.total ?? 0} {$t("app.screens.CreatorHub.of", "of")} {hero.members.length} {$t("app.screens.CreatorHub.members_reacted_target", "members reacted · target")} {hero.minScore}</Text>
             </View>
           </LinearGradient>
@@ -105,7 +109,7 @@ export default function CreatorHub({ navigation }: any) {
           </Pressable>))}
       </View>
 
-      <Section title={$t("app.screens.CreatorHub.on_your_plate", "On your plate")} action={`${ready.length + st.notices.filter(n => n.kind === 'approval' && !n.read).length} items`}>
+      {ready.length || st.notices.some(n => n.kind === 'approval' && !n.read) ? <Section title={$t("app.screens.CreatorHub.on_your_plate", "On your plate")} action={`${ready.length + st.notices.filter(n => n.kind === 'approval' && !n.read).length} items`}>
         {ready.map(l => (
           <Card key={l.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => navigation.navigate('ReleaseGate', { id: l.id })}>
             <View style={[s.pendIcon, { backgroundColor: C.mintSoft }]}><Icon name="shield" color="#0D795C" /></View>
@@ -114,21 +118,21 @@ export default function CreatorHub({ navigation }: any) {
           </Card>
         ))}
         {st.notices.filter(n => n.kind === 'approval' && !n.read).slice(0, 2).map(n => (
-          <Card key={n.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => { st.readNotice(n.id); n.route && navigation.navigate(n.route, n.params); }}>
+          <Card key={n.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => { st.readNotice(n.id); n.route && navigation.navigate(routeFor(n.route), n.params); }}>
             <View style={[s.pendIcon, { backgroundColor: C.violetSoft }]}><Icon name="fingerprint" color={C.violet} /></View>
             <View style={{ flex: 1 }}><Text style={T.h3}>{n.title}</Text><Text style={T.small} numberOfLines={1}>{n.body}</Text></View>
             <Icon name="chevron" color={C.inkSoft} />
           </Card>
         ))}
-      </Section>
+      </Section> : null}
 
-      <Section title={$t("app.screens.CreatorHub.drafts_in_the_lab", "Drafts in the Lab")} action="Loop Lab" onAction={() => navigation.navigate('Loops')}>
+      {st.loops.length ? <Section title={$t("app.screens.CreatorHub.drafts_in_the_lab", "Drafts in the Lab")} action="Loop Lab" onAction={() => navigation.navigate('Loops')}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12 }} style={{ marginHorizontal: -20 }}>
           <View style={{ width: 8 }} />
           {st.loops.flatMap(l => l.drafts.map(d => ({ l, d }))).slice(0, 6).map(({ l, d }) => {
             const v = loopScore(l, d.version);
             return (
-              <Pressable key={l.id + d.version} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
+              <Pressable accessibilityRole="button" key={l.id + d.version} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
                 <Thumb hue={d.hue} w={132} h={196} label={d.title}>
                   <View style={s.thumbTop}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{d.version}</Text></View>
                   <View style={s.thumbScore}><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }}>{v ?? '—'}</Text></View>
@@ -138,9 +142,9 @@ export default function CreatorHub({ navigation }: any) {
           })}
           <View style={{ width: 8 }} />
         </ScrollView>
-      </Section>
+      </Section> : null}
 
-      <Section title={$t("app.screens.CreatorHub.brain_map_nudge", "Brain Map nudge")}>
+      {st.insights.length ? <Section title={$t("app.screens.CreatorHub.brain_map_nudge", "Brain Map nudge")}>
         <Card style={{ flexDirection: 'row', gap: 12 }} onPress={() => navigation.navigate('Memory')}>
           <LinearGradient colors={PRISM as any} style={s.ai}><Icon name="spark" size={20} color="#fff" /></LinearGradient>
           <View style={{ flex: 1 }}>
@@ -148,14 +152,13 @@ export default function CreatorHub({ navigation }: any) {
             <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.CreatorHub.from_your_own_loop_history", "From your own Loop history ·")} {st.insights[0]?.source}</Text>
           </View>
         </Card>
-      </Section>
+      </Section> : null}
 
-      <Section title={$t("app.screens.CreatorHub.bag_check", "Bag Check")} action="Open" onAction={() => navigation.navigate('Earnings')}>
+      {bal !== null ? <Section title={$t("app.screens.CreatorHub.bag_check", "Bag Check")} action="Open" onAction={() => navigation.navigate('Earnings')}>
         <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{ flex: 1 }}><Text style={T.small}>{$t("app.screens.CreatorHub.available_balance", "Available balance")}</Text><Text style={[T.h1, { marginTop: 2 }]}>{money(bal)}</Text></View>
-          <DemoTag />
+          <View style={{ flex: 1 }}><Text style={T.small}>{$t("app.screens.CreatorHub.available_balance", "Available balance")}</Text><Text style={[T.h1, { marginTop: 2 }]}>{money(bal!)}</Text></View>
         </Card>
-      </Section>
+      </Section> : null}
     </Screen>
   );
 }

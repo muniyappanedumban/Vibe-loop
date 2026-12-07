@@ -4,7 +4,7 @@ platform admin and check the phrase never comes back (stats and counts are fine;
 import pytest
 from fastapi.routing import APIRoute
 from app.main import app
-from tests.conftest import login
+from tests.conftest import login, one_loop
 
 SECRET = "zq7-private-phrase-913"
 
@@ -39,13 +39,20 @@ def test_no_admin_route_returns_private_messages(client, riya):
 DESIGNED = set()   # a route that may show message text must be named here with its reason; none today
 
 
-def admin_param_gets():
-    out = []
+def admin_param_routes():
+    out = {}
     def walk(items):
         for r in items:
             if hasattr(r, "effective_candidates"): c = r.effective_candidates; walk(c() if callable(c) else c)
-            elif getattr(r, "methods", None) and "GET" in r.methods and r.path.startswith("/admin/") and "{" in r.path: out.append(r.path)
-    walk(app.routes); return sorted(set(out))
+            elif getattr(r, "methods", None) and "GET" in r.methods and r.path.startswith("/admin/") and "{" in r.path: out.setdefault(r.path, r)
+    walk(app.routes); return out
+
+def admin_param_gets(): return sorted(admin_param_routes())
+
+def takes_reason():
+    """The routes that know ?reason=. Any other one answers the same with it."""
+    q = lambda d: [*d.query_params, *(x for y in d.dependencies for x in q(y))]   # noqa: E731
+    return {p for p, r in admin_param_routes().items() if any(x.alias == "reason" for x in q(r.dependant))}
 
 
 def real_ids(client, admin):
@@ -103,6 +110,35 @@ def plant_r78_details():
     return "usr_riya"
 
 
+def plant_internship():
+    """R78 internships (vibeloop2): a programme plus an application, so the sweep opens /admin/internships/{pid}/applications with a real id."""
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="intprog", key="canary-intern", value={"title": "Sweep programme", "partner": "Sweep partner", "closesAt": 2**45, "open": True}))
+        db.merge(M.KV(ns="intapp", key="usr_riya:canary-intern", value={"status": "applied", "at": 1, "profile": {"name": "Riya"}, "history": []})); db.commit()
+    return "canary-intern"
+
+
+def plant_reported_mood():
+    """The staff page of one reported Mood: it opens only while its report is undecided."""
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db:
+        db.merge(M.Status(id="canary-mood", user_id="usr_riya", kind="text", text="A Mood the staff sweep opens", audience="public")); db.flush()
+        db.merge(M.Report(id="canary-moodreport", reporter_id="usr_riya", target="status:canary-mood", reason="spam", status="open")); db.commit()
+    return "canary-moodreport"
+
+def plant_lesson():
+    """R90 Admin Academy: a published lesson (KV, so no table gives the route an id). Its body is free staff text: the sweep opens it like any other page."""
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="academy", key="canary-lesson", value={"title": "Sweep lesson", "body": "A lesson the staff sweep opens.", "page": None, "roles": [],
+                                                                 "questions": [], "published": True, "version": 1, "by": "admin", "at": 1})); db.commit()
+    return "canary-lesson"
+
+
 def plant_dispute():
     """A payment dispute kept under its own key (KV, so no table gives its id): in it what staff may see, and the private phrase wherever the page has no business to look."""
     from app.db import SessionLocal
@@ -119,7 +155,9 @@ def plant_dispute():
 NOT_OPENED = {          # routes no id opens in this test: the canary says nothing about them. A new one fails the test.
     # 6a274fcc: each streams ONE uploaded file (MediaFile bytes) that stands in that case's own evidence list; never message text. Opening them
     # needs a planted upload inside a ticket/org/person case, which this sweep doesn't make. Access rules: test_media_unpublished.
-    "/admin/case-files/ticket/{cid}/{name}", "/admin/case-files/org/{cid}/{name}", "/admin/case-files/person/{cid}/{name}"}
+    "/admin/case-files/ticket/{cid}/{name}", "/admin/case-files/org/{cid}/{name}", "/admin/case-files/person/{cid}/{name}",
+    "/admin/case-files/report/{cid}/{name}", "/admin/blink-limits/{sid}/file", "/admin/access/people/{uid}/groups"}      # the same: one picture of a reported post or Blink (view-once), behind an open report
+# /admin/access/people/{uid}/groups (R132, access.groups_of): the names of the access groups staff put a person in, from KV access_groups; no message text
 PARTS = 23      # 45 addresses after the develop merge (2 Dec), about 30-55 s each with the larger id list: two per part, under the 300 s mark below
 def part_of(every, part): return [p for n, p in enumerate(every) if n % PARTS == part]
 
@@ -128,25 +166,45 @@ def test_the_parts_are_every_address_once():
     assert all(parts) and sorted(p for ps in parts for p in ps) == sorted(every) and len(set(every)) == len(every)
 
 
+def plant_emergency(monkeypatch):
+    """Off as shipped, like one person's billing page: an account's short ID, and an approved emergency opening asked for by the admin who looks."""
+    from app import models as M, short_id
+    from app.cache import cache
+    from app.config_resolver import BASE
+    from app.db import SessionLocal
+    from app.emergency import EmergencyRequest
+    for k in ("short_id", "emergency_info", "personBilling"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya")
+        if not u.short_id: short_id.assign(db, u)
+        db.merge(EmergencyRequest(id="er_canary", user_id="usr_riya", requester_id="usr_admin", reason="missing_person", proof_ref="FIR copy 12", note="", status="approved", approved_until=M.now_ms() + 3_600_000)); db.commit()
+        return [u.short_id, "er_canary"]
+
 @pytest.mark.timeout(300)   # a crawl of every admin address with every id: slow by nature, not stuck
 @pytest.mark.parametrize("part", range(PARTS))
-def test_no_admin_route_with_parameters_returns_private_messages(client, riya, admin, part):
+def test_no_admin_route_with_parameters_returns_private_messages(client, riya, admin, part, monkeypatch):
     import itertools, re
     from app import catalog10k as C
     assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
-    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute(), plant_r78_details()] + ["00001", "00023", "M001", "M001.A01", "A01", "live"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
-    paths = part_of(every, part)
-    client = type(client)(app, raise_server_exceptions=False); leaks, opened = [], set()
-    for p in paths:
-        names = re.findall(r"\{[^}]+\}", p)
-        for combo in (itertools.product(ids, repeat=1) if len(names) == 1 else itertools.product(ids[:12] + [i for i in ids if i.startswith("cm")], repeat=len(names))):
-            u = p
-            for n, v in zip(names, combo): u = u.replace(n, v, 1)
-            for q in ("", "?reason=Access request 12"):
-                r = client.get(u + q, headers=admin)
-                if r.status_code == 200: opened.add(p)
-                if SECRET in r.text and p not in DESIGNED: leaks.append(u)
+    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute(), plant_r78_details(), plant_lesson(), plant_internship(), plant_reported_mood()] + plant_emergency(monkeypatch) + ["settings", "00001", "00023", "M001", "M001.A01", "A01", "live"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
+    ids = list(dict.fromkeys(ids))      # the rows of fill_empty_tables are among real_ids already
+    paths = part_of(every, part); takes = takes_reason()
+    client = type(client)(app, raise_server_exceptions=False); leaks, opened, sent = [], set(), 0
+    with one_loop(client):
+        for p in paths:
+            names = re.findall(r"\{[^}]+\}", p)
+            for combo in (itertools.product(ids, repeat=1) if len(names) == 1 else itertools.product(ids[:12] + [i for i in ids if i.startswith("cm")], repeat=len(names))):
+                u = p
+                for n, v in zip(names, combo): u = u.replace(n, v, 1)
+                r = None
+                for q in ("", "?reason=Access request 12"):
+                    if q and r is not None and r.status_code == 404 and p not in takes: continue
+                    sent += 1; r = client.get(u + q, headers=admin)
+                    if r.status_code == 200: opened.add(p)
+                    if SECRET in r.text and p not in DESIGNED: leaks.append(u)
+    from tests.sweep_numbers import write; write("staff", part, opened=sorted(opened), requests=sent, ids=len(set(ids)))
     never = set(paths) - opened; print("never opened with any id:", sorted(never))
     assert not leaks, leaks[:20]
     assert never <= NOT_OPENED, f"no id opens these, so nothing is proven about them: {sorted(never - NOT_OPENED)}"

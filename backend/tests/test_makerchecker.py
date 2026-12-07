@@ -109,3 +109,43 @@ def test_requester_can_cancel_only_own_pending_request(client, admin):
     assert client.post(f"/admin/approvals/requests/{rid}/cancel", headers=admin).status_code == 409        # already done
     assert client.post(f"/admin/approvals/requests/{rid}/approve", headers=fin).status_code == 409
     db = SessionLocal(); assert db.query(L.LedgerEntry).filter_by(kind="adjustment").count() == 0; db.close()
+
+
+def test_what_reaches_many_people_waits_only_when_asked_for(client, admin):
+    """One person could send a notice to everybody. publicPosts (OFF) asks for a second one; a safety notice never waits."""
+    on(client, admin); a = {"title": "Hello", "body": "All of you", "audience": "staff"}
+    assert client.post("/admin/announcements", json=a, headers=admin).status_code == 200
+    assert client.put("/admin/approvals/settings", json={"publicPosts": True}, headers=admin).status_code == 200
+    n = len(client.get("/admin/announcements", headers=admin).json())
+    r = client.post("/admin/announcements", json=a, headers=admin); assert r.status_code == 202
+    assert client.post("/admin/announcements/gated", json={"title": "Danger", "body": "x", "priority": "security"}, headers=admin).status_code == 200
+    db = SessionLocal(); db.get(M.User, "u6").role = "super_admin"; db.commit(); email = db.get(M.User, "u6").email; db.close()
+    url = f"/admin/approvals/requests/{r.json()['request']['id']}/approve"; C = "/admin/approvals/content"
+    assert client.get(C, headers=finance_staff(client)).json() == [] and [x["mine"] for x in client.get(C, headers=admin).json()] == [True] and [x["mine"] for x in client.get(C, headers=login(client, email)).json()] == [False]
+    assert client.post(url, json={}, headers=finance_staff(client)).status_code == 403          # money staff don't decide about content
+    assert client.post(url, json={}, headers=admin).status_code == 403                             # nobody approves their own
+    assert client.post(url, json={}, headers=login(client, email)).json()["status"] == "executed"
+    got = client.get("/admin/announcements", headers=admin).json(); assert len(got) == n + 2 and len({x["by"] for x in got if x["title"] == "Hello"}) == 1      # in the name of who asked
+
+
+def test_weaker_checks_and_free_plan_days_wait(client, admin):
+    on(client, admin); now = M.now_ms()
+    with SessionLocal() as db: db.add(M.Subscription(id="sub_mc", user_id="u1", plan_id="pro", renews_at=now + 1000_000, order_id="ord_mc")); db.commit()
+    put = lambda u, b: client.put(u, json=b, headers=admin).status_code       # noqa: E731
+    assert put("/admin/kyc/settings", {"required": False}) == put("/admin/earn/settings", {"requireApproval": False}) == put("/admin/risk/settings", {"repeatRefunds30d": 9}) == 202
+    assert put("/admin/kyc/settings", {"required": True}) == put("/admin/risk/settings", {"repeatRefunds30d": 2}) == put("/admin/earn/settings", {"gifts": False}) == 200      # stricter: at once
+    r = client.post("/admin/subscriptions/sub_mc/action", json={"action": "extend", "days": 365, "reason": "a favour"}, headers=admin); assert r.status_code == 202
+    with SessionLocal() as db: assert db.get(M.Subscription, "sub_mc").renews_at == now + 1000_000
+    q = client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", json={}, headers=finance_staff(client)).json(); assert q["status"] == "executed", q
+    with SessionLocal() as db: assert db.get(M.Subscription, "sub_mc").renews_at > now + 364 * 86_400_000
+
+
+def test_a_dispute_the_bank_decided_meanwhile_is_not_closed_by_an_old_request(client, admin):
+    from app import disputes as D
+    from sqlalchemy.orm.attributes import flag_modified
+    on(client, admin); o = paid()
+    with SessionLocal() as db: i = D.open_dispute(db, "razorpay", "mc_d1", o, 100, "", "t")["id"]; db.commit()
+    r = client.post(f"/admin/money/disputes/{i}/resolve", json={"outcome": "lost", "note": "bank letter"}, headers=admin); assert r.status_code == 202
+    with SessionLocal() as db: k = D._get(db, i); k.value = {**k.value, "outcome": "won"}; flag_modified(k, "value"); db.commit()
+    q = client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", json={}, headers=finance_staff(client)).json(); assert q["status"] == "failed"
+    with SessionLocal() as db: assert D._get(db, i).value["status"] == "open"

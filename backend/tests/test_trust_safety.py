@@ -127,7 +127,7 @@ def test_hash_blocklist_refuses_upload(client, admin, riya):
     assert client.post("/admin/hash-blocklist", headers=admin, json={"sha256": h, "label": "test list"}).status_code == 200
     assert client.post("/media", files={"file": ("i.png", PNG)}, headers=riya).status_code == 451
     inc = client.get("/admin/incidents", headers=admin).json(); assert any(i["kind"] == "blocked_hash" and i["severity"] == "critical" for i in inc)
-    client.delete(f"/admin/hash-blocklist/{h}", headers=admin)
+    assert client.delete(f"/admin/hash-blocklist/{h}?reason=test+cleanup", headers=admin).status_code == 200
     assert client.post("/media", files={"file": ("i.png", PNG)}, headers=riya).status_code == 200
 
 def test_scan_hold_and_review(client, admin, riya):
@@ -144,7 +144,12 @@ def test_scan_hold_and_review(client, admin, riya):
     assert client.get(up2["url"], headers=riya).status_code == 404   # blocked: gone even for the owner
     st = client.get("/me/standing", headers=riya).json(); assert any(m["id"] == up2["id"] for m in st["heldMedia"])
     a = client.post("/appeals", headers=riya, json={"kind": "media", "target": up2["id"], "reason": "It's my own drawing, nothing wrong."}).json()
-    client.post(f"/admin/appeals/{a['id']}/decide", headers=admin, json={"decision": "reverse"})
+    assert client.post(f"/admin/appeals/{a['id']}/decide", headers=admin, json={"decision": "reverse"}).status_code == 409      # still on the hash blocklist: security staff take it off first
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db: h = db.get(M.MediaFile, up2["id"]).sha256
+    assert client.delete(f"/admin/hash-blocklist/{h}?reason=appeal+upheld", headers=admin).status_code == 200
+    assert client.post(f"/admin/appeals/{a['id']}/decide", headers=admin, json={"decision": "reverse"}).status_code == 200
     assert client.get(up2["url"], headers=riya).status_code == 200 and client.get(up2["url"]).status_code == 404   # back for its owner; unpublished stays private
 
 # ---------- 7 · incidents ----------
@@ -168,3 +173,23 @@ def test_feed_modes_and_switch(client, admin, riya):
     cfg(client, admin, {"defaults": {"glow": {"feedTabs": ["forYou", "fresh"]}}})
     assert client.get("/feed?mode=trending", headers=riya).status_code == 403
     assert client.get("/feed?mode=fresh", headers=riya).status_code == 200
+
+def test_many_accounts_at_once(client, admin, riya):
+    ids = ["usr_fan_bulk_none", "u2", "u2", client.get("/me", headers=admin).json()["id"]]
+    put = lambda on, h=admin, **k: client.post("/admin/users/suspend", headers=h, json={"ids": ids, "suspended": on, "reason": "bot accounts", **k})  # noqa: E731
+    assert put(True, riya).status_code == 403 and put(True, reason="x").status_code == 422 and put(True, ids=["u2"] * 51).status_code == 422
+    r = put(True).json(); assert r["done"] == ["u2"] and set(r["failed"]) == {ids[0], ids[3]}
+    assert put(True).json()["done"] == []
+    from app import models as M
+    from app.child_safety import KINDS
+    from app.db import SessionLocal
+    with SessionLocal() as db: db.add_all([M.Incident(id="inc_bulk", kind=list(KINDS)[0], title="t", user_id="u2"), M.KV(ns="childsafety", key="case:inc_bulk", value={"reports": [{"agency": "x"}]})]); db.commit()
+    r = put(False).json(); assert r["done"] == [] and r["failed"]["u2"] == "Restore one by one"      # reported to the authority: never by a list
+    with SessionLocal() as db: db.delete(db.get(M.KV, ("childsafety", "case:inc_bulk"))); db.commit()
+    assert put(False).json()["done"] == ["u2"]
+
+def test_an_appeal_has_a_due_date(client, admin):
+    from app import models as M
+    from app.db import SessionLocal
+    with SessionLocal() as db: db.add_all([M.Appeal(id=i, user_id="u2", kind="ban", target="u2", reason="please look again", at=M.now_ms() - d * 86_400_000) for i, d in (("apl_old", 16), ("apl_new", 14))]); db.commit()
+    assert {x["id"]: x["overdue"] for x in client.get("/admin/appeals", headers=admin).json() if x["id"] in ("apl_old", "apl_new")} == {"apl_old": True, "apl_new": False}

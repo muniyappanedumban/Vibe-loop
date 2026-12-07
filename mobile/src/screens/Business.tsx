@@ -1,4 +1,4 @@
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
 import { PhoneField, storedPhone } from '../components/PhoneField';
 import { CollapsibleSection } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
@@ -13,10 +13,14 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Toggle, Segmented, StatStrip, Tag, useToast, LoadError } from '../components/UI';
 import { FixedFooter, FooterHost } from '../components/UI';
 import { Icon } from '../components/Icon';
+import { BillCard, useBill } from '../components/BillPreview';
 import { SkeletonCard, FadeInUp } from '../lib/motion';
 import { MediaTray } from '../components/MediaTray';
 import { useMediaTray } from '../lib/media';
+import { campaignCounts } from '../lib/boostRules';
 import { call, online, useSession } from '../lib/api';
+import { area, enquiryCreative, enquiryProblem, LEAD_WORDS, partBody, townsProblem, type Enquiry, type Part } from '../lib/adEnquiry';
+import { LocationPicker } from '../components/LocationPicker';
 import { PaySheet, PayOrder } from '../components/PaySheet';
 
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -75,7 +79,7 @@ export function Business({ navigation }: any) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[T.h3, { flex: 1 }]} numberOfLines={1}>{c.name}</Text><Pill s={c.status} /></View>
             <Text style={[T.small, { marginTop: 4 }]}>{c.objective} · {(c.placements ?? []).join(', ')} · {day(c.startAt)} – {day(c.endAt)}</Text>
             <View style={st.bar}><View style={[st.fill, { width: `${Math.min(100, (100 * (c.spent ?? 0)) / Math.max(1, c.budget))}%` }]} /></View>
-            <Text style={T.small}>{inr(c.spent)} {$t("app.screens.Business.of", "of")} {inr(c.budget)} · {(c.impressions ?? 0).toLocaleString('en-IN')} {$t("app.screens.Business.impressions", "impressions ·")} {c.clicks ?? 0} {$t("app.screens.Business.clicks", "clicks")}{c.ctr != null ? ` · CTR ${(c.ctr * 100).toFixed(2)}%` : ''}</Text>
+            <Text style={T.small}>{inr(c.spent)} {$t("app.screens.Business.of", "of")} {inr(c.budget)} · {campaignCounts(c).impressions} {$t("app.screens.Business.impressions", "impressions ·")} {campaignCounts(c).clicks} {$t("app.screens.Business.clicks", "clicks")}{c.ctr != null ? ` · CTR ${(c.ctr * 100).toFixed(2)}%` : ''}</Text>
           </Card></FadeInUp>)) : <Card><Text style={T.small}>{$t("app.screens.Business.no_campaigns_yet_create_one_it_starts_as", "No campaigns yet. Create one — it starts as a draft until you submit it for review.")}</Text></Card>}
         </CollapsibleSection>
         <CollapsibleSection screen="Business" id="wallet" index={1} title={$t("app.screens.Business.ad_wallet", "Ad wallet")} summary={inr(a.wallet)}>
@@ -122,8 +126,14 @@ export function BusinessCampaignNew({ navigation, route }: any) {
   const priceOf = (k: string): string | undefined => { const h = k.startsWith('hush_') ? hushSku(k) : null; if (h) return `${h.slab ? 'from ' : ''}₹${(h.price / 100).toLocaleString('en-IN')} placement rate`; const p = acct.d?.policy?.placementPrices?.[k]; if (!p) return undefined; const v = p.cpm ?? p.perDay; return v ? `₹${(v / 100).toLocaleString('en-IN')} ${p.cpm ? 'per 1,000 views' : 'per day'}` : undefined; };
   const [places, setPlaces] = useState<string[]>(['feed']); const [budget, setBudget] = useState('500'); const [daily, setDaily] = useState(''); const [days, setDays] = useState(7);
   const [title, setTitle] = useState(''); const [body, setBody] = useState(''); const [cta, setCta] = useState('Learn more'); const [url, setUrl] = useState(''); const tray = useMediaTray(1);
+  // R153: 'Customer enquiries' (a message or a form) and where the ad runs. Both OFF until an admin switches them on.
+  const forms = useConfig(x => (x.cfg.features as any).adLeadForm === true), asks = useConfig(x => (x.cfg.features as any).adEnquiries === true) && !(acct.d?.policy?.goalsOff ?? []).includes('leads'), placed = useConfig(x => (x.cfg.features as any).adArea === true);
+  const [enq, setEnq] = useState<Enquiry>({ how: 'chat', fields: ['name', 'phone'], privacyUrl: '' }); const leads = asks && objective === 'leads';
+  const rp = acct.d?.policy?.radius; const [cities, setCities] = useState(''), [at, setAt] = useState<{ lat: number; lng: number; label: string } | null>(null), [wish, setKm] = useState(10), [pickAt, setPickAt] = useState(false);
+  const km = Math.min(Math.max(wish, rp?.minKm ?? 1), rp?.maxKm ?? 100), where = placed ? area(cities, at, km) : {}; const townsNo = placed && !at ? townsProblem(cities) : null;
+  const goals = asks ? [...OBJECTIVES, ['leads', $t("app.screens.Business.customer_enquiries", "Customer enquiries"), $t("app.screens.Business.people_message_you_or_fill_in_a_form", "People message you or fill in a form")] as [string, string, string]] : OBJECTIVES;
   const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
-  const ok = [name.trim().length >= 2 && (kind === 'profile_promotion' || !!postId), true, places.length > 0, Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)), true][step];
+  const ok = [name.trim().length >= 2 && (kind === 'profile_promotion' || !!postId), !townsNo, places.length > 0 && (!leads || places.some(p => p === 'feed' || p === 'explore')), Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)) && (!leads || !enquiryProblem(enq, tray.items.map(i => i.file.kind))), true][step];
   const create = async (submit: boolean) => {
     if (tray.isLocked()) return;
     setBusy(true); const release = tray.hold();
@@ -131,7 +141,13 @@ export function BusinessCampaignNew({ navigation, route }: any) {
       let mediaUrl: string | undefined; if (tray.items.length) mediaUrl = (await tray.uploadAll())[0];
       const now = Date.now(); const start = now + 5 * 60_000;
       const c = await call<any>('POST', '/business/campaigns', { name: name.trim(), objective, type: kind, ...(kind === 'sponsored_post' ? { postId } : {}), pricing: 'cpm', budget: Math.round(Number(budget) * 100), dailyCap: daily ? Math.round(Number(daily) * 100) : null,
-        startAt: start, endAt: start + days * 86_400_000, placements: places, targeting: { interests, adultsOnly }, creative: { title: title.trim(), body: body.trim(), cta: cta.trim() || 'Learn more', ...(url ? { url } : {}), ...(mediaUrl ? { mediaUrl } : {}), ...(brandId ? { brandId } : {}) } });
+        startAt: start, endAt: start + days * 86_400_000, placements: places, targeting: { interests, adultsOnly, ...where }, creative: { title: title.trim(), body: body.trim(), cta: cta.trim() || 'Learn more', ...(url ? { url } : {}), ...(mediaUrl ? { mediaUrl } : {}), ...(brandId ? { brandId } : {}) } });
+      // the message button or the form is its own part of the ad, reviewed too. If it can't be added, the draft is taken away again: it would run without its button.
+      if (leads) { try { const cr = await call<any>('POST', `/business/campaigns/${c.id}/creatives`, enquiryCreative(enq, { title: title.trim(), body: body.trim() }, mediaUrl ?? '')); if (submit) await call('POST', `/business/creatives/${cr.id}/submit`); }
+        catch (e: any) {
+          const gone = await call('DELETE', `/business/campaigns/${c.id}`).then(() => true).catch(() => false); if (gone) throw e;
+          show(e.message, 'err'); setTimeout(() => navigation.replace('BusinessCampaign', { id: c.id }), 700); return;      // the answer was lost and it is there after all: go on from that one, never a second
+        } }
       if (submit) { try { await call('POST', `/business/campaigns/${c.id}/submit`); show('Submitted for review'); } catch (e: any) { show(`Saved as draft — ${e.message}`, 'err'); } }
       else show('Saved as a draft');
       setTimeout(() => navigation.replace('BusinessCampaign', { id: c.id }), 700);
@@ -159,11 +175,19 @@ export function BusinessCampaignNew({ navigation, route }: any) {
           {mine.d && !(mine.d.items ?? []).length ? <Text style={T.small}>{$t("app.screens.Business.post_a_drop_first_you_can_only_boost_you", "Post a Drop first — you can only boost your own Drops.")}</Text> : null}
           <Text style={[T.tiny, { marginTop: 12, marginBottom: 8 }]}>{$t("app.screens.Business.goal", "GOAL")}</Text>
         </>) : null}
-        {OBJECTIVES.map(([k, t, d]) => <Card key={k} style={{ marginBottom: 8, borderColor: objective === k ? C.violet : C.line }} onPress={() => setObjective(k)}><Row icon={objective === k ? 'check' : 'bolt'} title={t} sub={d} /></Card>)}
+        {goals.map(([k, t, d]) => <Card key={k} style={{ marginBottom: 8, borderColor: objective === k ? C.violet : C.line }} onPress={() => setObjective(k)}><Row icon={objective === k ? 'check' : 'bolt'} title={t} sub={d} /></Card>)}
       </>) : step === 1 ? (<>
         <Text style={T.small}>{$t("app.screens.Business.targeting_is_privacy_safe_only_the_inter", "Targeting is privacy-safe: only the interests people chose and an adults-only switch. Never messages, Moods, health or location history.")}</Text>
         <Text style={[T.tiny, { marginTop: 12, marginBottom: 8 }]}>{$t("app.screens.Business.interests_optional_up_to_10", "INTERESTS (OPTIONAL, UP TO 10)")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{INTERESTS.map(i => <Chip key={i} label={i} active={interests.includes(i)} onPress={() => interests.length < 10 || interests.includes(i) ? toggle(interests, setInterests, i) : null} />)}</View>
+        {placed ? <View style={{ marginTop: S.md }}>
+          <Text style={T.h3}>{$t("app.screens.Business.where_it_runs", "Where it runs")}</Text><Text style={T.small}>{$t("app.screens.Business.nothing_chosen_all_of_india", "Nothing chosen: all of India.")}</Text>
+          {at ? null : <Field label={$t("app.screens.Business.towns", "Towns, with commas")} value={cities} onChangeText={setCities} maxLength={600} placeholder="Coimbatore, Erode" />}
+          {townsNo ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{townsNo}</Text> : null}
+          {rp?.enabled ? <><Row icon="pin" title={at ? at.label : $t("app.screens.Business.around_one_place", "Around one place")} sub={at ? `${km} km` : undefined} onPress={() => setPickAt(true)} right={at ? <Btn small kind="ghost" title={$t("app.screens.Business.remove_place", "Remove")} onPress={() => setAt(null)} /> : undefined} />
+            {at ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{[...new Set([2, 5, 10, 25, 50, 100].filter(n => n >= rp.minKm && n <= rp.maxKm).concat(km))].sort((a, b) => a - b).map(n => <Chip key={n} label={`${n} km`} active={km === n} onPress={() => setKm(n)} />)}</View> : null}
+            <LocationPicker visible={pickAt} onClose={() => setPickAt(false)} onPick={p => { if (p && p.lat != null && p.lng != null) setAt({ lat: p.lat, lng: p.lng, label: p.place }); else if (p) show('Choose a place from the list, so we know where it is', 'err'); else setAt(null); }} /></> : null}
+        </View> : null}
         <Card style={{ marginTop: S.md }}><Row icon="shield" title={$t("app.screens.Business.adults_only_18", "Adults only (18+)")} sub={$t("app.screens.Business.required_for_restricted_categories", "Required for restricted categories")} right={<Toggle value={adultsOnly} onChange={setAdultsOnly} label={$t("app.screens.Business.adults_only", "Adults only")} />} /></Card>
       </>) : step === 2 ? (<>
         {PLACES.map(([k, t]) => allowed.includes(k)
@@ -183,10 +207,16 @@ export function BusinessCampaignNew({ navigation, route }: any) {
         <Field label={$t("app.screens.Business.link_https_optional", "Link (https://, optional)")} value={url} onChangeText={v => setUrl(v.trim())} autoCapitalize="none" />
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.image_or_video_optional", "IMAGE OR VIDEO (OPTIONAL)")}</Text>
         <MediaTray tray={tray} onError={m => show(m, 'err')} editable={false} />
+        {leads ? <View style={{ marginTop: S.md }}><Text style={T.h3}>{$t("app.screens.Business.how_people_reach_you", "How people reach you")}</Text>
+          {!forms ? null : <Segmented options={[{ key: 'chat', label: $t("app.screens.Business.message_us", "Message us") }, { key: 'form', label: $t("app.screens.Business.a_form", "A form") }]} value={enq.how} onChange={(how: any) => setEnq({ ...enq, how })} style={{ marginVertical: 8 }} />}
+          {enq.how === 'chat' ? <Text style={T.small}>{$t("app.screens.Business.they_write_to_your_account", "They write to the account that owns this business, so they see that account’s name.")}</Text> : <>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{Object.entries(LEAD_WORDS).map(([k, l]) => <Chip key={k} label={l} active={enq.fields.includes(k)} onPress={() => setEnq({ ...enq, fields: enq.fields.includes(k) ? enq.fields.filter(x => x !== k) : [...enq.fields, k] })} />)}</View>
+            <Field label={$t("app.screens.Business.your_privacy_policy_link", "Your privacy policy (https://)")} value={enq.privacyUrl} onChangeText={x => setEnq({ ...enq, privacyUrl: x.trim() })} autoCapitalize="none" maxLength={300} /></>}
+          {enquiryProblem(enq, tray.items.map(i => i.file.kind)) ? <Text style={T.small}>{enquiryProblem(enq, tray.items.map(i => i.file.kind))}</Text> : null}</View> : null}
       </>) : (
         <Card>
-          <Row icon="bolt" title={name} sub={`${kind === 'sponsored_post' ? 'Boost a Drop' : 'Promote my profile'} · ${OBJECTIVES.find(o => o[0] === objective)?.[1]}`} />
-          <Row icon="users" title={$t("app.screens.Business.audience", "Audience")} sub={`${interests.length ? interests.join(', ') : 'Everyone in Glow'}${adultsOnly ? ' · 18+' : ''}`} />
+          <Row icon="bolt" title={name} sub={`${kind === 'sponsored_post' ? 'Boost a Drop' : 'Promote my profile'} · ${goals.find(o => o[0] === objective)?.[1]}`} />
+          <Row icon="users" title={$t("app.screens.Business.audience", "Audience")} sub={`${interests.length ? interests.join(', ') : 'Everyone in Glow'}${at && placed ? ` · ${km} km around ${at.label}` : 'cities' in where ? ` · ${(where.cities as string[]).join(', ')}` : ''}${adultsOnly ? ' · 18+' : ''}`} />
           <Row icon="image" title={$t("app.screens.Business.placements", "Placements")} sub={places.map(p => PLACES.find(x => x[0] === p)?.[1]).join(', ')} />
           <Row icon="cash" title={`₹${Number(budget).toLocaleString('en-IN')} over ${days} days`} sub={daily ? `Up to ₹${daily} a day` : 'No daily cap'} />
           <Row icon="text" title={title} sub={body || '—'} />
@@ -201,6 +231,18 @@ export function BusinessCampaignNew({ navigation, route }: any) {
 }
 
 // ---------------- campaign detail / report ----------------
+/** A part of the ad that was refused: why, and the same part again with other words or another picture. */
+function FixPart({ p, onSent, onFail }: { p: Part; onSent: () => void; onFail: () => void }) {
+  const [title, setTitle] = useState(p.title), [body, setBody] = useState(p.body), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null); const tray = useMediaTray(1);
+  const send = async () => { if (busy || tray.isLocked()) return; setBusy(true); setErr(null); const release = tray.hold();
+    try { const url = tray.items.length ? (await tray.uploadAll())[0] : undefined; await call('PUT', `/business/creatives/${p.id}`, partBody(p, title, body, url)); await call('POST', `/business/creatives/${p.id}/submit`); onSent(); }
+    catch (e: any) { setErr(e.message); onFail(); } finally { release(); setBusy(false); } };
+  return <Card style={{ marginTop: S.md }}><Text style={T.h3}>{p.status === 'draft' ? $t("app.screens.Business.part_not_sent", "The ad’s button hasn’t been sent yet") : $t("app.screens.Business.part_not_approved", "The ad’s button wasn’t approved")}</Text>{p.reviewNote ? <Text style={T.small}>{p.reviewNote}</Text> : null}
+    <Field label={$t("app.screens.Business.headline", "Headline")} value={title} onChangeText={setTitle} maxLength={80} /><Field label={$t("app.screens.Business.text", "Text")} value={body} onChangeText={setBody} maxLength={200} multiline />
+    {p.media.length === 1 ? <><Text style={T.small}>{$t("app.screens.Business.another_picture", "Another picture (optional)")}</Text><MediaTray tray={tray} onError={setErr} editable={false} /></> : null}
+    {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    <Btn small title={busy ? '…' : $t("app.screens.Business.send_again", "Send again")} disabled={busy || !title.trim()} onPress={send} style={{ marginTop: S.sm }} /></Card>;
+}
 /** How the ad looks to people: Sponsored label + business/brand name + the creative (Vibe Reach §04 preview). */
 function AdPreview({ c }: { c: any }) {
   const cr = c?.creative ?? {}; const m = String(cr.mediaUrl ?? ''); const img = !m ? null : m.startsWith('/') ? useSession.getState().apiUrl + m : m;
@@ -212,7 +254,7 @@ function AdPreview({ c }: { c: any }) {
       <View style={{ padding: 12, gap: 4 }}>
         {cr.title ? <Text style={T.h3}>{cr.title}</Text> : <Text style={T.small}>{c?.type === 'sponsored_post' ? 'Your Drop is shown as it is, with the Sponsored label.' : 'Your profile card, with the Sponsored label.'}</Text>}
         {cr.body ? <Text style={T.small}>{cr.body}</Text> : null}
-        {cr.url ? <Btn small kind="ink" title={cr.cta || 'Learn more'} icon="link" style={{ alignSelf: 'flex-start', marginTop: 6 }} onPress={() => {}} /> : null}
+        {cr.url ? <View style={{ alignSelf: 'flex-start', marginTop: 6 }}><Tag label={cr.cta || 'Learn more'} /></View> : null}
         <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.shown_in", "Shown in:")} {(c?.placements ?? []).join(', ') || '—'}</Text>
       </View>
     </Card>
@@ -221,25 +263,32 @@ function AdPreview({ c }: { c: any }) {
 
 export function BusinessCampaign({ route }: any) {
   const id = route?.params?.id; const r = useLoad<any>(`/business/campaigns/${id}/report`); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
-  const act = async (a: 'submit' | 'pause' | 'resume' | 'cancel') => { setBusy(true); try { await call('POST', `/business/campaigns/${id}/${a}`); show(a === 'submit' ? 'Submitted for review' : a === 'pause' ? 'Paused' : a === 'resume' ? 'Resumed' : 'Cancelled'); r.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
-  const c = r.d; const max = Math.max(1, ...((c?.byDay ?? []).map((d: any) => d.impressions)));
+  // R153: a message button or a form is reviewed as its own part. One still a draft would never run, so it is sent with the campaign.
+  const parts = useLoad<{ creatives: Part[] }>(id ? `/business/campaigns/${id}/creatives` : null); const [refused, setRefused] = useState(false);
+  const sendAll = async () => { const now = await call<{ creatives: Part[] }>('GET', `/business/campaigns/${id}/creatives`);
+    try { for (const p of now.creatives) if (p.status === 'draft') await call('POST', `/business/creatives/${p.id}/submit`); } catch (e) { setRefused(true); parts.reload(); throw e; }
+    await call('POST', `/business/campaigns/${id}/submit`); };
+  const act = async (a: 'submit' | 'pause' | 'resume' | 'cancel') => { setBusy(true); try { await (a === 'submit' ? sendAll() : a === 'pause' ? call('POST', `/business/campaigns/${id}/pause`) : a === 'resume' ? call('POST', `/business/campaigns/${id}/resume`) : call('POST', `/business/campaigns/${id}/cancel`)); show(a === 'submit' ? 'Submitted for review' : a === 'pause' ? 'Paused' : a === 'resume' ? 'Resumed' : 'Cancelled'); r.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
+  const c = r.d; const toSend = ['draft', 'changes', 'rejected'].includes(c?.status); const bill = useBill(id, toSend); const max = Math.max(1, ...((c?.byDay ?? []).map((d: any) => d.impressions)));
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={c?.name ?? 'Campaign'} sub={c ? `${c.objective} · ${day(c.startAt)} – ${day(c.endAt)}` : ''} right={c ? <Pill s={c.status} /> : undefined} />
       {r.err ? <LoadError msg={r.err.msg} onRetry={r.reload} /> : !c ? <SkeletonCard media={false} /> : (<>
         {c.reviewNote ? <Card style={{ marginBottom: S.md }}><Row icon="flag" title={$t("app.screens.Business.review_note", "Review note")} sub={c.reviewNote} /></Card> : null}
-        <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: String(c.impressions ?? 0) }, { label: 'Clicks', value: String(c.clicks ?? 0) }]} />
-        <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Reach', value: String(c.reach ?? 0) }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
+        <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: campaignCounts(c).impressions }, { label: 'Clicks', value: campaignCounts(c).clicks }]} />
+        <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Reach', value: campaignCounts(c).reach }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
         <AdPreview c={c} />
+        {['cancelled', 'completed'].includes(c.status) ? null : (parts.d?.creatives ?? []).filter(p => p.status === 'rejected' || (p.status === 'draft' && (!toSend || refused))).map(p => <FixPart key={p.id} p={p} onFail={parts.reload} onSent={() => { show($t("app.screens.Business.sent_again", "Sent again for review")); parts.reload(); }} />)}
         <Card style={{ marginTop: S.md }}>
           <Text style={T.h3}>{$t("app.screens.Business.by_day", "By day")}</Text>
-          {c.byDay?.length ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 110, marginTop: 10 }}>{c.byDay.slice(-14).map((d: any) => (
+          {!c.byDay?.length && c.impressions === null ? <Text style={T.small}>{$t("app.screens.Business.days_hidden", "Days with fewer than 50 people aren’t shown.")}</Text> : c.byDay?.length ? <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 110, marginTop: 10 }}>{c.byDay.slice(-14).map((d: any) => (
             <View key={d.day} style={{ flex: 1, alignItems: 'center' }}><View style={{ width: '100%', maxWidth: 22, height: 6 + (90 * d.impressions) / max, borderRadius: 6, backgroundColor: C.violet }} /><Text style={{ fontSize: 9, color: C.inkSoft }}>{String(d.day).slice(-2)}</Text></View>))}</View>
             : <Text style={T.small}>{$t("app.screens.Business.no_delivery_yet", "No delivery yet.")}</Text>}
           <Text style={[T.small, { marginTop: 8 }]}>{c.metricsNote}</Text>
         </Card>
+        {toSend ? <BillCard b={bill} /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
-          {['draft', 'changes', 'rejected'].includes(c.status) ? <Btn small title={$t("app.screens.Business.submit_for_review", "Submit for review")} icon="send" disabled={busy} onPress={() => act('submit')} /> : null}
+          {toSend ? <Btn small title={$t("app.screens.Business.submit_for_review", "Submit for review")} icon="send" disabled={busy || !bill.ready} onPress={() => act('submit')} /> : null}
           {['approved', 'active'].includes(c.status) ? <Btn small kind="ghost" title={$t("app.screens.Business.pause", "Pause")} icon="pause" disabled={busy} onPress={() => act('pause')} /> : null}
           {c.status === 'paused' ? <Btn small title={$t("app.screens.Business.resume", "Resume")} icon="play" disabled={busy} onPress={() => act('resume')} /> : null}
           {!['cancelled', 'completed'].includes(c.status) ? <Btn small kind="danger" title={$t("app.screens.Business.cancel", "Cancel")} icon="close" disabled={busy} onPress={() => act('cancel')} /> : null}
@@ -269,7 +318,7 @@ export function BusinessBilling({ navigation }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Business.billing_invoices", "Billing & invoices")} />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
-      {noAccount(b.err) ? <SetUpBusiness what="billing" navigation={navigation} /> : b.err ? <LoadError msg={b.err.status === 404 ? 'Billing settings arrive with the next server update.' : b.err.msg} onRetry={b.reload} /> : !b.d || !f ? <SkeletonCard media={false} /> : (<>
+      {noAccount(b.err) ? <SetUpBusiness what="billing" navigation={navigation} /> : b.err ? <LoadError msg={b.err.status === 404 ? 'Billing settings aren’t available right now.' : b.err.msg} onRetry={b.reload} /> : !b.d || !f ? <SkeletonCard media={false} /> : (<>
         <StatStrip items={[{ label: 'Wallet', value: inr(b.d.wallet), money: true }, { label: 'Spendable', value: inr(b.d.spendable), money: true }, { label: 'This month', value: inr(b.d.spentThisMonth) }]} />
         {b.d.creditLimit ? <Card style={{ marginTop: S.md }}><Row icon="cash" title={`Credit line ${inr(b.d.creditLimit)}`} sub={`Invoices due in ${b.d.creditTermsDays} days`} /></Card> : null}
         <Card style={{ marginTop: S.md }}>
@@ -287,7 +336,7 @@ export function BusinessBilling({ navigation }: any) {
       <Card>
         {(inv.d?.invoices ?? []).map((i: any) => <Row key={i.id} icon="book" title={`${i.number} · ${i.month ?? i.fy}`} sub={`${inr(i.gross)}${i.tax ? ` incl. GST ${inr(i.tax)}` : ''}${i.taxInvoice ? ' · tax invoice' : ''}`} onPress={() => view(i.id)} />)}
         {inv.d && !(inv.d.invoices ?? []).length ? <Text style={T.small}>{$t("app.screens.Business.no_invoices_yet_they_re_issued_monthly_f", "No invoices yet — they’re issued monthly for what you spent.")}</Text> : null}
-        {inv.err && !noAccount(inv.err) ? <Text style={T.small}>{inv.err.status === 404 ? 'Invoices arrive with the next server update.' : inv.err.msg}</Text> : null}
+        {inv.err && !noAccount(inv.err) ? <Text style={T.small}>{inv.err.status === 404 ? 'Invoices aren’t available right now.' : inv.err.msg}</Text> : null}
       </Card>
       {open ? <Card style={{ marginTop: S.md }}>
         <Text style={T.h3}>{open.number}</Text>

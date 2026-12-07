@@ -7,6 +7,7 @@ import { View, Text } from 'react-native';
 import { Screen, Header, Card, Btn, Chip, Field, Row, useToast } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
 import { call, online } from '../lib/api';
+import { Ev } from '../lib/motionEvent';
 import { useConfig, feature } from '../lib/config';
 import { useVoiceRecorder } from '../chat/VoiceNote';
 import { uploadMedia } from '../lib/uploads';
@@ -37,18 +38,18 @@ export function Saathi({ navigation, route }: any) {
     <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{LANGS.map(([k, l]) => <Chip key={k} label={l} active={lang === k} onPress={() => pickLang(k)} />)}</View>
     {err ? <Text style={[T.small, { color: C.danger, marginBottom: 8 }]}>{err}</Text> : null}
     {lines.map((l, i) => <Card key={i} style={{ marginBottom: 8, alignSelf: l.from === 'user' ? 'flex-end' : 'flex-start', maxWidth: '88%', backgroundColor: l.from === 'user' ? C.surface : undefined }}>
-      <Text style={{ color: C.ink }}>{l.text}</Text>
+      <Ev motionKey="both.answer_reveal" kind="rise" when={l.from === 'saathi' && i > 0}><Text style={{ color: C.ink }}>{l.text}</Text></Ev>
       {l.from === 'saathi' ? <ReadAloud text={l.text} lang={lang} /> : null}
       {l.notSent ? <Text style={[T.tiny, { color: C.danger }]}>{$t("app.screens.Saathi.not_sent", "Not sent")}</Text> : null}
       {(l.articles ?? []).map(a => <Row key={a.slug} icon="book" title={a.title} onPress={() => navigation.navigate('HelpArticle', { slug: a.slug })} />)}
       {(l.actions ?? []).filter(followable).map(a => <Btn key={a.route} small kind="ghost" title={a.label} onPress={() => navigation.navigate(a.route, { module })} style={{ marginTop: 6 }} />)}
       {l.offerHandover && !ticket ? <Btn small kind="ghost" title={sure ? 'Yes, share this chat with our team' : 'Talk to a person'} onPress={() => (sure ? handover() : setSure(true))} style={{ marginTop: 6 }} /> : null}
     </Card>)}
-    {ticket ? <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Saathi.passed_to_our_team_as", "Passed to our team as")} {ticket}. A person will reply in Speak Up.</Text> : null}
+    {ticket ? <Ev motionKey="both.hand_off_to_a_person" kind="rise"><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Saathi.passed_to_our_team_as", "Passed to our team as")} {ticket}. A person will reply in Speak Up.</Text></Ev> : null}
     <Field value={txt} onChangeText={setTxt} placeholder={$t("app.screens.Saathi.ask_about_your_account_privacy_payments", "Ask about your account, privacy, payments…")} maxLength={1000} />
     <VoiceAsk onText={v => setTxt(x => (x ? x + ' ' : '') + v)} />
-    <Btn title={busy ? 'Sending…' : 'Send'} disabled={busy || !txt.trim()} onPress={send} />
-    {cid ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md, flexWrap: 'wrap' }}><Chip label="👍 Helpful" onPress={() => feedback(true)} /><Chip label="👎 Not helpful" onPress={() => feedback(false)} /></View> : null}
+    <Ev motionKey="both.thinking" kind="pop" when={busy} trigger={busy}><Btn title={busy ? 'Sending…' : 'Send'} disabled={busy || !txt.trim()} onPress={send} /></Ev>
+    {cid ? <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md, flexWrap: 'wrap' }}><Chip label="Helpful" onPress={() => feedback(true)} /><Chip label="Not helpful" onPress={() => feedback(false)} /></View> : null}
     {sure && !ticket ? <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.Saathi.share_this_chat_with_our_team_a_person_w", "Share this chat with our team? A person will read it and reply in Speak Up.")}</Text> : null}
     {cid ? <Btn small kind="ghost" title={$t("app.screens.Saathi.delete_this_conversation", "Delete this conversation")} onPress={forget} style={{ marginTop: 10 }} /> : null}
   </View></Screen>{toast}</View>;

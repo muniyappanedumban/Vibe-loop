@@ -10,7 +10,7 @@ Units: every amount is in minor units (paise) to match orders/refunds. Payouts a
 Only live-mode, non-demo orders count (the same rule as reconciliation). Requires finance.read."""
 import datetime as dt
 from fastapi import APIRouter, Depends, Query
-from sqlalchemy import select, func
+from sqlalchemy import BigInteger, case, cast, func, literal_column, select, union_all
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -21,43 +21,42 @@ router = APIRouter()
 READ = perm("finance.read")
 KINDS = {"subscription": "subscriptions", "product": "store", "tip": "tips"}
 
-def _month(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).strftime("%Y-%m")
+def _orders(db: Session, months: list[str]):
+    """Live paid orders with what was paid back on each. month = its place in `months` (India's months, as on invoices); None = earlier."""
+    from .routes_advertisers import month_range
+    back = select(R.Refund.order_id, func.sum(R.Refund.amount).label("back")).where(R.Refund.status == "processed").group_by(R.Refund.order_id).subquery()
+    at = func.coalesce(M.Order.paid_at, M.Order.at); rf = func.coalesce(back.c.back, 0)
+    big = cast(M.Order.amount - M.Order.fee, BigInteger)                            # the creator's share; refunds come out of it pro rata
+    share = case((M.Order.amount > 0, big - (rf * big + M.Order.amount // 2) // M.Order.amount), else_=big)
+    place = case(*[(at >= month_range(m)[0], i) for i, m in reversed(list(enumerate(months)))])
+    return select(M.Order.kind, M.Order.provider, M.Order.creator_id, M.Order.amount, M.Order.fee, rf.label("back"), share.label("share"), place.label("month")).outerjoin(
+        back, back.c.order_id == M.Order.id).where(M.Order.status.in_(("paid", "refunded")), M.Order.test_mode.is_(False), ~M.Order.note.startswith("demo")).subquery()
 
 @router.get("/admin/finance/overview")
 def overview(months: int = Query(6, ge=1, le=24), top: int = Query(10, ge=1, le=50), a: M.User = Depends(READ), db: Session = Depends(get_db)):
-    orders = db.scalars(select(M.Order).where(M.Order.status.in_(("paid", "refunded")), M.Order.test_mode.is_(False), ~M.Order.note.startswith("demo"))).all()
-    refunds = db.scalars(select(R.Refund)).all()
-    live_ids = {o.id for o in orders}
-    processed: dict[str, int] = {}
-    for r in refunds:
-        if r.status == "processed" and r.order_id in live_ids: processed[r.order_id] = processed.get(r.order_id, 0) + r.amount
-
-    # ---- revenue + commissions ----
-    gross = sum(o.amount for o in orders); fees = sum(o.fee for o in orders); refunded = sum(processed.values())
-    # Platform plans (subscriptions without a creator) are platform revenue in full; creator-linked orders earn the platform its fee.
-    platform_plans = sum(o.amount - processed.get(o.id, 0) for o in orders if o.kind == "subscription" and not o.creator_id)
-    by_kind: dict[str, dict] = {}
-    for o in orders:
-        k = by_kind.setdefault(KINDS.get(o.kind, o.kind), {"gross": 0, "fees": 0, "orders": 0, "refunded": 0})
-        k["gross"] += o.amount; k["fees"] += o.fee; k["orders"] += 1; k["refunded"] += processed.get(o.id, 0)
-    by_provider: dict[str, dict] = {}
-    for o in orders:
-        p = by_provider.setdefault(o.provider, {"gross": 0, "orders": 0}); p["gross"] += o.amount; p["orders"] += 1
-    now = M.now_ms(); month_keys = []
-    d = dt.datetime.fromtimestamp(now / 1000, dt.timezone.utc).replace(day=1)
-    for _ in range(months):
-        month_keys.insert(0, d.strftime("%Y-%m")); d = (d - dt.timedelta(days=1)).replace(day=1)
+    """The database adds up: there can be millions of orders."""
+    from .routes_advertisers import IST
+    from . import journal as J, pay_orders as PO
+    now = M.now_ms(); month_keys = []; d = dt.datetime.fromtimestamp(now / 1000, IST).replace(day=1)
+    for _ in range(months): month_keys.insert(0, d.strftime("%Y-%m")); d = (d - dt.timedelta(days=1)).replace(day=1)
+    o = _orders(db, month_keys); own = o.c.creator_id.is_(None)
+    gross = fees = refunded = platform_plans = count = 0; by_kind: dict[str, dict] = {}; by_provider: dict[str, dict] = {}
     by_month = {m: {"month": m, "gross": 0, "fees": 0, "refunded": 0, "orders": 0} for m in month_keys}
-    for o in orders:
-        m = by_month.get(_month(o.paid_at or o.at))
-        if m: m["gross"] += o.amount; m["fees"] += o.fee; m["orders"] += 1; m["refunded"] += processed.get(o.id, 0)
+    for kind, provider, ours, month, n, amount, fee, back in db.execute(select(o.c.kind, o.c.provider, own, o.c.month, func.count(), func.sum(o.c.amount), func.sum(o.c.fee), func.sum(o.c.back))
+                                                                        .group_by(o.c.kind, o.c.provider, own, o.c.month)):
+        amount, fee, back = int(amount), int(fee), int(back); gross += amount; fees += fee; refunded += back; count += n
+        if kind == "subscription" and ours: platform_plans += amount - back             # VibeLoop's own plans are its revenue in full; creator-linked orders earn it the fee
+        rows = [by_kind.setdefault(KINDS.get(kind, kind), {"gross": 0, "fees": 0, "orders": 0, "refunded": 0})] + ([by_month[month_keys[month]]] if month is not None else [])
+        for x in rows: x["gross"] += amount; x["fees"] += fee; x["orders"] += n; x["refunded"] += back
+        p = by_provider.setdefault(provider, {"gross": 0, "orders": 0}); p["gross"] += amount; p["orders"] += n
+    # Not money yet: started in the last 7 days and neither paid nor given up
+    open_n, open_sum = db.execute(select(func.count(), func.coalesce(func.sum(M.Order.amount), 0)).where(M.Order.at >= now - 7 * 86_400_000, M.Order.status.in_(("created", *PO.UNRESOLVED)), M.Order.test_mode.is_(False))).one()
+    tax = -int(db.scalar(select(func.sum(J.JournalLine.amount)).join(J.JournalEntry, J.JournalEntry.id == J.JournalLine.entry_id)
+                         .where(J.JournalLine.account == "tax_payable", J.JournalEntry.test_mode.is_(False))) or 0)
 
     # ---- refunds ----
-    def rsum(st): return sum(r.amount for r in refunds if r.status == st)
-    refund_block = {"requested": {"count": sum(1 for r in refunds if r.status == "requested"), "amount": rsum("requested")},
-                    "processed": {"count": sum(1 for r in refunds if r.status == "processed"), "amount": rsum("processed")},
-                    "failed": {"count": sum(1 for r in refunds if r.status == "failed"), "amount": rsum("failed")},
-                    "rate": round(refunded / gross, 4) if gross else 0.0}
+    by_state = {st: {"count": n, "amount": int(x)} for st, n, x in db.execute(select(R.Refund.status, func.count(), func.sum(R.Refund.amount)).group_by(R.Refund.status))}
+    refund_block = {**{st: by_state.get(st, {"count": 0, "amount": 0}) for st in ("requested", "processing", "processed", "failed")}, "rate": round(refunded / gross, 4) if gross else 0.0}
 
     # ---- settlements (from reconciliation runs) ----
     runs = db.scalars(select(R.ReconRun).order_by(R.ReconRun.at.desc()).limit(200)).all()
@@ -73,31 +72,19 @@ def overview(months: int = Query(6, ge=1, le=24), top: int = Query(10, ge=1, le=
                    "staleDays": round((now - latest_ledger.at) / 86_400_000, 1) if latest_ledger else None}
 
     # ---- creator liabilities ----
-    earned: dict[str, int] = {}
-    for o in orders:
-        if not o.creator_id: continue
-        share = o.amount - o.fee
-        if (rf := processed.get(o.id)): share -= round(rf * share / o.amount) if o.amount else 0  # refunds come out of the creator's share pro rata
-        earned[o.creator_id] = earned.get(o.creator_id, 0) + max(0, share)
-    paid: dict[str, int] = {}; pending: dict[str, int] = {}
-    for p in db.scalars(select(M.Payout).where(M.Payout.status != "rejected")):
-        tgt = pending if p.status == "pending_review" else paid
-        tgt[p.creator_id] = tgt.get(p.creator_id, 0) + round(p.amount * 100)
-    ids = set(earned) | set(paid) | set(pending)
-    users = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_(ids)))} if ids else {}
-    rows = []
-    for cid in ids:
-        e, pd, pn = earned.get(cid, 0), paid.get(cid, 0), pending.get(cid, 0)
-        u = users.get(cid)
-        rows.append({"creatorId": cid, "handle": u.handle if u else cid, "name": u.name if u else "", "earned": e, "paidOut": pd, "pendingPayout": pn,
-                     "owed": e - pd - pn, "overpaid": e - pd - pn < 0})
-    rows.sort(key=lambda x: -x["owed"])
-    liabilities = {"creators": len(rows), "earned": sum(r["earned"] for r in rows), "paidOut": sum(r["paidOut"] for r in rows),
-                   "pendingPayouts": sum(r["pendingPayout"] for r in rows), "owed": sum(max(0, r["owed"]) for r in rows),
-                   "overpaidCreators": sum(1 for r in rows if r["overpaid"]), "top": rows[:top]}
+    zero = literal_column("0"); rupees = cast(func.round(M.Payout.amount * 100), BigInteger); waits = M.Payout.status == "pending_review"
+    moves = union_all(select(o.c.creator_id.label("who"), case((o.c.share > 0, o.c.share), else_=0).label("earned"), zero.label("paid"), zero.label("pending")).where(~own),
+                      select(M.Payout.creator_id, zero, case((waits, 0), else_=rupees), case((waits, rupees), else_=0)).where(M.Payout.status.not_in({"rejected", "failed", "cancelled", "reversed"}))).subquery()
+    per = select(moves.c.who, func.sum(moves.c.earned).label("earned"), func.sum(moves.c.paid).label("paid"), func.sum(moves.c.pending).label("pending")).group_by(moves.c.who).subquery()
+    owed = per.c.earned - per.c.paid - per.c.pending
+    n, earned, paid, pending, owing, over = (int(x or 0) for x in db.execute(select(func.count(), func.sum(per.c.earned), func.sum(per.c.paid), func.sum(per.c.pending),
+                                                                                    func.sum(case((owed > 0, owed), else_=0)), func.sum(case((owed < 0, 1), else_=0))).select_from(per)).one())
+    rows = [{"creatorId": who, "handle": h or who, "name": nm or "", "earned": int(e), "paidOut": int(pd), "pendingPayout": int(pn), "owed": int(e - pd - pn), "overpaid": e - pd - pn < 0}
+            for who, e, pd, pn, h, nm in db.execute(select(per, M.User.handle, M.User.name).outerjoin(M.User, M.User.id == per.c.who).order_by(owed.desc(), per.c.who).limit(top))]
+    liabilities = {"creators": n, "earned": earned, "paidOut": paid, "pendingPayouts": pending, "owed": owing, "overpaidCreators": over, "top": rows}
 
     return {"currency": "INR", "unit": "paise", "generatedAt": now,
-            "revenue": {"gross": gross, "net": gross - refunded, "platform": fees + platform_plans, "paidOrders": len(orders),
+            "revenue": {"gross": gross, "net": gross - refunded, "platform": fees + platform_plans, "paidOrders": count, "tax": tax, "pending": {"count": open_n, "amount": int(open_sum)},
                         "byKind": by_kind, "byProvider": by_provider, "byMonth": list(by_month.values())},
             "commissions": {"fees": fees, "effectiveRate": round(fees / gross, 4) if gross else 0.0,
                             "byKind": {k: {"fees": v["fees"], "rate": round(v["fees"] / v["gross"], 4) if v["gross"] else 0.0} for k, v in by_kind.items()}},

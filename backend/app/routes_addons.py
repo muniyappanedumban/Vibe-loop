@@ -10,6 +10,7 @@ Hush
   Safe Arrival  "I'll be home by 10:30" — check in before then, or the watchers you picked get an alert.
 """
 import threading, logging
+import functools
 from datetime import datetime, timezone, timedelta
 from .activity import today_date as _today_date  # one India-day helper (DUP-backend-1)
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -35,13 +36,13 @@ def on(db: Session, u: M.User | None, path: str):
 def need(db: Session, u: M.User | None, path: str, name: str):
     if not on(db, u, path): raise HTTPException(403, f"{name} is turned off")
 
-def push(uid: str, title: str, body: str, route: str, params: dict | None = None):
+def push(uid: str, title: str, body: str, route: str, params: dict | None = None, must: bool = False):
     try:
         from .push import queue
-        queue(uid, "addon", title, body, {"route": route, "params": params or {}})
+        queue(uid, "addon", title, body, {"route": route, "params": params or {}, **({"must": True} if must else {})})
     except Exception: pass
 
-push_always = by_itself(push)   # its loss would cost safety, time or money (a cancelled appointment): told across a block too, so without the actor's name
+push_always = by_itself(functools.partial(push, must=True))   # its loss would cost safety, time or money (a cancelled appointment): told across a block too, so without the actor's name
 
 def who(db: Session, uid: str) -> dict | None:
     u = db.get(M.User, uid); return user_json(u) if u else None
@@ -75,8 +76,8 @@ def spark_today(day: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"), c
     mine = db.scalar(select(M.SparkAnswer).where(M.SparkAnswer.day == d, M.SparkAnswer.user_id == u.id))
     total = db.scalar(select(func.count()).select_from(M.SparkAnswer).where(M.SparkAnswer.day == d)) or 0
     from .routes_trust import restricted
-    from .leaving import away_ids
-    blocked = away_ids(db, u)
+    from .leaving import Away
+    blocked = Away(db, u)
     # answers are revealed once you've answered (no copying) — past days are always open
     rows = [] if (d == today() and not mine) else db.scalars(select(M.SparkAnswer).where(M.SparkAnswer.day == d).order_by(M.SparkAnswer.at.desc()).offset(cursor).limit(30)).all()
     rows = [a for a in rows if a.user_id not in blocked]
@@ -192,7 +193,8 @@ def kudos_give(b: KudosIn, u: M.User = Depends(current_user), db: Session = Depe
     t = db.get(M.User, b.to) or find_by_handle(db, b.to)
     if gone_for(u, t): raise HTTPException(404, "No one with that @ID")
     if t.id == u.id: raise HTTPException(400, "You can't give kudos to yourself")
-    if blocked_between(db, u.id, t.id): raise HTTPException(403, "You can't give kudos to this person")
+    from .adult import may_meet
+    if blocked_between(db, u.id, t.id) or not may_meet(db, u, t): raise HTTPException(403, "You can't give kudos to this person")
     used = db.scalar(select(func.count()).select_from(M.Kudos).where(M.Kudos.from_id == u.id, M.Kudos.at > M.now_ms() - DAY)) or 0
     if used >= (cap := on(db, u, "addons.glow.kudosPerDay")): raise HTTPException(429, f"You've given your {cap} kudos for today — more tomorrow")
     k = M.Kudos(from_id=u.id, to_id=t.id, kind=b.kind, note=b.note.strip()); db.add(k); db.commit()
@@ -205,13 +207,13 @@ def kudos_board(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     week = M.now_ms() - 7 * DAY
     from .routes_feed import blocked_ids
     from .leaving import away_ids
-    blocked = blocked_ids(db, u) | away_ids(db, u)   # blocked either way, or leaving: kept out in the query, so they don't use up the 20 places (vibeloop2 NIT)
-    board = db.execute(select(M.Kudos.to_id, func.count()).where(M.Kudos.at > week, M.Kudos.to_id.not_in(blocked)).group_by(M.Kudos.to_id).order_by(func.count().desc()).limit(20)).all()
-    got = db.scalars(select(M.Kudos).where(M.Kudos.to_id == u.id, M.Kudos.from_id.not_in(blocked)).order_by(M.Kudos.at.desc()).limit(50)).all()
+    from .leaving import away_sql   # blocked either way, or leaving (blocked_ids ⊆ away_ids): kept out in the query, so they don't use up the 20 places (vibeloop2 NIT)
+    board = db.execute(select(M.Kudos.to_id, func.count()).where(M.Kudos.at > week, away_sql(M.Kudos.to_id, u.id)).group_by(M.Kudos.to_id).order_by(func.count().desc()).limit(20)).all()
+    got = db.scalars(select(M.Kudos).where(M.Kudos.to_id == u.id, away_sql(M.Kudos.from_id, u.id)).order_by(M.Kudos.at.desc()).limit(50)).all()
     mine = dict(db.execute(select(M.Kudos.kind, func.count()).where(M.Kudos.to_id == u.id).group_by(M.Kudos.kind)).all())
     used = db.scalar(select(func.count()).select_from(M.Kudos).where(M.Kudos.from_id == u.id, M.Kudos.at > M.now_ms() - DAY)) or 0
     from .leaving import away_ids
-    hide = away_ids(db, u); board = [(i, n) for i, n in board if i not in hide]; got = [k for k in got if k.from_id not in hide]
+    hide = __import__("app.leaving", fromlist=["Away"]).Away(db, u).load([i for i, _ in board] + [k.from_id for k in got]); board = [(i, n) for i, n in board if i not in hide]; got = [k for k in got if k.from_id not in hide]
     return {"kinds": KUDOS, "left": max(0, on(db, u, "addons.glow.kudosPerDay") - used),
             "board": [{"user": who(db, uid), "count": n} for uid, n in board],
             "received": [{"id": k.id, "kind": k.kind, "label": KUDOS.get(k.kind, k.kind), "note": k.note, "at": k.at, "from": who(db, k.from_id)} for k in got],
@@ -223,11 +225,15 @@ def kudos_board(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 def conv_for(db: Session, cid: str, u: M.User, takes_away: bool = False) -> M.Conv:
     """takes_away: this call ends or settles something and puts nothing new before the other one. Asked for at the route, where it can be seen."""
     from .routes_chat import get_conv
-    from .v2common import METHOD, blocked_between
+    from .v2common import ASKED, METHOD, blocked_between
     c = get_conv(db, cid, u)
+    from .private_chats import reading; reading(db, u, c)
     # In a chat of two who blocked each other nothing new is put before the other one, as for a message. Reading, deleting and settling: still possible.
     if not takes_away and not c.group and METHOD.get() not in ("GET", "HEAD", "DELETE") and any(blocked_between(db, u.id, m) for m in c.members if m != u.id):
         raise HTTPException(403, "You can't do this in a chat with someone you blocked or who blocked you")
+    if not takes_away and METHOD.get() != "DELETE" and (k := ASKED.get()):      # R152: the admin can close an add-on for one kind of chat
+        from .feature_center import usable
+        if not usable(db, k, "group" if c.group else "private"): raise HTTPException(403, "This isn't available in group chats" if c.group else "This isn't available in one-to-one chats")
     return c
 
 def pact_json(db: Session, p: M.Pact) -> dict:
@@ -317,7 +323,7 @@ def tab_list(cid: str, u: M.User = Depends(current_user), db: Session = Depends(
         for uid, share in (t.split or {}).items():
             if uid == t.paid_by or uid in (t.settled or []): continue
             bal[uid] = bal.get(uid, 0) - share; bal[t.paid_by] = bal.get(t.paid_by, 0) + share
-    return {"tabs": [tab_json(db, t) for t in tabs], "balances": [{"user": who(db, uid), "net": n} for uid, n in sorted(bal.items(), key=lambda x: x[1]) if n],
+    return {"tabs": [tab_json(db, t) | {"mine": t.paid_by == u.id} for t in tabs], "balances": [{"user": who(db, uid), "net": n} for uid, n in sorted(bal.items(), key=lambda x: x[1]) if n],
             "myNet": bal.get(u.id, 0)}
 
 @router.post("/addons/tabs/{tid}/settle")

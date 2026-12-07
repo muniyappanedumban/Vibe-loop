@@ -96,7 +96,7 @@ def circle(db: Session, c: M.Conv, u: M.User) -> dict:
     days = [(_today_date() - timedelta(days=i)).isoformat() for i in range(6, -1, -1)]
     rows = db.scalars(select(B6CheckIn).where(B6CheckIn.conv_id == c.id, B6CheckIn.day.in_(days))).all()
     by = {(r.user_id, r.day): r for r in rows}
-    members = [{"user": who(db, m), "strip": [{"day": d, "mood": by[(m, d)].mood if (m, d) in by else None, "note": by[(m, d)].note if (m, d) in by else ""} for d in days]} for m in c.members]
+    members = [{"user": who(db, m), "strip": [{"day": d, "id": by[(m, d)].id if (m, d) in by and m != u.id else None, "mood": by[(m, d)].mood if (m, d) in by else None, "note": by[(m, d)].note if (m, d) in by else ""} for d in days]} for m in c.members]
     mine = by.get((u.id, today()))
     return {"prompt": "How are you today?", "day": today(), "days": days, "answered": bool(mine), "members": members,
             "todayCount": sum(1 for r in rows if r.day == today())}
@@ -150,7 +150,7 @@ def plan_create(cid: str, b: PlanIn, u: M.User = Depends(current_user), db: Sess
 
 @router.post("/addons/b6/plans/{pid}/rsvp")
 def plan_rsvp(pid: str, b: Rsvp, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_PL, "Plan Board"); p = gone(db.get(B6Plan, pid), "Plan"); conv_for(db, p.conv_id, u)
+    need(db, u, F_PL, "Plan Board"); p = gone(db.get(B6Plan, pid, with_for_update=True), "Plan"); conv_for(db, p.conv_id, u)
     if p.starts_at < now_ms(): raise HTTPException(400, "This plan has already started")
     p.rsvps = {**(p.rsvps or {}), u.id: b.answer}; db.commit(); return plan_json(db, p, u)
 

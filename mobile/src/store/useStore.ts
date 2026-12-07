@@ -4,18 +4,15 @@ import { immer } from 'zustand/middleware/immer';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Loop, Reaction, Txn, Payout, ApprovalToken, Notice, Audit, Asset, Clip, Insight, Draft, Role } from './types';
-import { SEED_LOOPS, SEED_TXNS, SEED_ASSETS, SEED_NOTICES, SEED_CLIPS, MEMBERS } from './seed';
-import { uid, now, hash, HOUR, DAY } from '../lib/util';
+import { uid, now, hash, DAY } from '../lib/util';
 import { loopScore } from '../lib/score';
 import { bg, replaceLoop } from '../lib/sync';
-import { online } from '../lib/api';
 
-export const PLATFORM_FEE = 0.08; // shown before every transaction (PRD #163)
 
 type Settings = {
   pushLoops: boolean; pushReactions: boolean; pushEarnings: boolean; pushSystem: boolean; quietHours: boolean;
   biometric: boolean; mfa: boolean; whoCanJoin: 'invite' | 'request' | 'anyone'; defaultVisibility: 'public' | 'unlisted' | 'supporters';
-  aiEnabled: boolean; aiMonthlyCap: number; renderQuality: '720p' | '1080p' | '4K'; autosaveSec: number; language: string; minPayout: number; currency: 'INR' | 'USD' | 'EUR'; dark: boolean; showSettingsSearch?: boolean;
+  aiEnabled: boolean; aiMonthlyCap: number; renderQuality: '720p' | '1080p' | '4K'; autosaveSec: number; language: string; minPayout: number; currency: 'INR'; dark: boolean; showSettingsSearch?: boolean;
 };
 type State = {
   onboarded: boolean; user: { name: string; handle: string; role: Role }; loops: Loop[]; txns: Txn[]; payouts: Payout[];
@@ -49,12 +46,8 @@ type Actions = {
 };
 
 const initial = (): State => ({
-  onboarded: false, user: { name: 'Riya Kapoor', handle: '@riya.makes', role: 'creator' }, loops: SEED_LOOPS, txns: SEED_TXNS, payouts: [],
-  tokens: [], notices: SEED_NOTICES, audit: [], assets: SEED_ASSETS, clips: SEED_CLIPS, history: [], future: [], insights: [
-    { id: 'i1', text: 'Cold opens under 3s beat slow builds for your comedy shorts.', source: 'Loops l1, l3' },
-    { id: 'i2', text: 'Your audience saves practical, numbers-first travel guides.', source: 'Loop l2' },
-    { id: 'i3', text: 'Videos over 60s get "slow"/"long" feedback from your Loop.', source: 'Loop l3' },
-  ], neverIdeas: ['Full-room desk pans over 60s'], published: [{ loopId: 'l2', at: Date.now() - 3 * DAY, visibility: 'public', approver: '@riya.makes', tokenId: 'tok_seed' }], briefs: [],
+  onboarded: false, user: { name: '', handle: '', role: 'creator' }, loops: [], txns: [], payouts: [], tokens: [], notices: [], audit: [], assets: [], clips: [],
+  history: [], future: [], insights: [], neverIdeas: [], published: [], briefs: [],
   settings: { pushLoops: true, pushReactions: true, pushEarnings: true, pushSystem: true, quietHours: false, biometric: true, mfa: false, whoCanJoin: 'invite', defaultVisibility: 'unlisted', aiEnabled: true, aiMonthlyCap: 500, renderQuality: '1080p', autosaveSec: 15, language: 'Hinglish', minPayout: 500, currency: 'INR', dark: false },
 });
 
@@ -66,7 +59,7 @@ export const useStore = create<State & Actions>()(persist(immer((set, get) => ({
   createLoop: p => {
     const id = uid('loop');
     set(s => {
-      s.loops.unshift({ id, title: p.title, template: p.template, sizeLimit: Math.min(50, Math.max(8, p.sizeLimit)), minScore: p.minScore, windowHours: 24, members: online() ? [] : MEMBERS.slice(0, 6), drafts: [p.draft], reactions: [], status: 'testing', openedAt: now(), notes: [], silent: false, paidOnly: !!p.paidOnly, dna: { mood: 'New', energy: 50, depth: 50, pace: 50 } });
+      s.loops.unshift({ id, title: p.title, template: p.template, sizeLimit: Math.min(50, Math.max(8, p.sizeLimit)), minScore: p.minScore, windowHours: 24, members: [], drafts: [p.draft], reactions: [], status: 'testing', openedAt: now(), notes: [], silent: false, paidOnly: !!p.paidOnly, dna: { mood: 'New', energy: 50, depth: 50, pace: 50 } });
       s.audit.unshift({ id: uid('au'), at: now(), actor: s.user.handle, action: 'loop.create', detail: p.title });
     });
     bg('POST', '/loops', { id, title: p.title, template: p.template, sizeLimit: p.sizeLimit, minScore: p.minScore, paidOnly: !!p.paidOnly, draft: p.draft }, replaceLoop);
@@ -98,10 +91,10 @@ export const useStore = create<State & Actions>()(persist(immer((set, get) => ({
   },
   consumeToken: (tokenId, payload) => {
     const t = get().tokens.find(x => x.id === tokenId);
-    if (!t) return { ok: false, reason: 'Unknown approval token' };
-    if (t.used) return { ok: false, reason: 'Token already used' };
-    if (t.expiresAt < now()) return { ok: false, reason: 'Token expired' };
-    if (t.payloadHash !== hash(payload)) return { ok: false, reason: 'Token does not match this action' };
+    if (!t) return { ok: false, reason: 'This approval isn’t valid. Please try again.' };
+    if (t.used) return { ok: false, reason: 'This approval was already used. Please try again.' };
+    if (t.expiresAt < now()) return { ok: false, reason: 'This approval has expired. Please try again.' };
+    if (t.payloadHash !== hash(payload)) return { ok: false, reason: 'This changed after it was approved. Please approve it again.' };
     set(s => { s.tokens.find(x => x.id === tokenId)!.used = true; });
     return { ok: true };
   },

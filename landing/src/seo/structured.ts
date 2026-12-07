@@ -1,6 +1,6 @@
 // Schema.org JSON-LD for search engines and AI answer engines. Built at prerender time from the same verified
 // content the pages use — no ratings, review counts or download numbers are ever emitted.
-import { COMPANY, DENDO_APPS, FOUNDER, MISSION } from '../content/company';
+import { COMPANY, OTHER_APPS, FOUNDER, MISSION } from '../content/company';
 import { FEATURES, featureBySlug } from '../content/features';
 import { PRODUCT_PAGES } from '../content/products';
 import routes from '../content/routes.json';
@@ -23,24 +23,24 @@ export function structuredData(path: string, site: string): Json[] {
 
   const organization: Json = {
     '@context': 'https://schema.org', '@type': 'Organization', ...(orgId ? { '@id': orgId } : {}),
-    name: COMPANY.name, ...(site ? { url: site + '/about', logo: site + '/brands/dendo.png' } : {}),
+    name: COMPANY.name, ...(site ? { url: site + '/about', logo: site + '/vibeloop-icon.png' } : {}),
     email: COMPANY.email, foundingDate: '2024-04', slogan: MISSION, description: MISSION,
     foundingLocation: { '@type': 'Place', name: COMPANY.home + ', India' },
     areaServed: 'India', ...(founder ? { founder } : {}),
-    brand: ['VibeLoop', ...DENDO_APPS.map(a => a.name)].map(name => ({ '@type': 'Brand', name })),
+    brand: ['VibeLoop', ...OTHER_APPS.map(a => a.name)].map(name => ({ '@type': 'Brand', name })),
     contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: COMPANY.email, availableLanguage: ['en'] },
   };
 
   if (path === '/') {
     out.push(organization);
     out.push({
-      '@context': 'https://schema.org', '@type': 'WebSite', name: 'VibeLoop by Dendo', inLanguage: 'en-IN',
+      '@context': 'https://schema.org', '@type': 'WebSite', name: 'VibeLoop', inLanguage: 'en-IN',
       ...(site ? { url: site + '/', publisher: { '@id': orgId } } : {}),
     });
     out.push({
       '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'VibeLoop',
       applicationCategory: 'SocialNetworkingApplication', operatingSystem: 'Android, iOS',
-      description: 'VibeLoop is a social app from Dendo: Glow for posts and discovery, Hush for private chats and calls, Loops for short video and testing drafts, Blinks, Moods and Hoods communities.',
+      description: 'VibeLoop is a social app: Glow for posts and discovery, Hush for private chats and calls, Loops for short video and testing drafts, Blinks, Moods and Hoods communities.',
       featureList: FEATURES.map(f => `${f.name}: ${f.tagline}`),
       publisher: { '@type': 'Organization', name: COMPANY.name },
     });
@@ -52,10 +52,10 @@ export function structuredData(path: string, site: string): Json[] {
 
   const prod = PRODUCT_PAGES.find(p => path === `/products/${p.id}`);
   if (prod) {
-    const app = DENDO_APPS.find(a => a.id === prod.id)!;
+    const app = OTHER_APPS.find(a => a.id === prod.id)!;
     out.push({
       '@context': 'https://schema.org', '@type': 'MobileApplication', name: app.name, description: prod.description,
-      applicationCategory: prod.id.startsWith('nxa-ride') && prod.id !== 'nxa-ride-partner' ? 'TravelApplication' : prod.id === 'dendo' ? 'FoodAndDrinkApplication' : 'BusinessApplication',
+      applicationCategory: prod.id.startsWith('nxa-ride') && prod.id !== 'nxa-ride-partner' ? 'TravelApplication' : 'BusinessApplication',
       operatingSystem: app.links.map(l => (l.store === 'App Store' ? 'iOS' : 'Android')).join(', '),
       installUrl: app.links.map(l => l.href), sameAs: app.links.map(l => l.href),
       featureList: prod.Glints.map(h => `${h.title}: ${h.body}`),
@@ -65,8 +65,8 @@ export function structuredData(path: string, site: string): Json[] {
   }
   if (path === '/products') {
     out.push({
-      '@context': 'https://schema.org', '@type': 'ItemList', name: 'Dendo apps',
-      itemListElement: DENDO_APPS.map((a, i) => ({ '@type': 'ListItem', position: i + 1, name: a.name, ...(site ? { url: `${site}/products/${a.id}` } : {}) })),
+      '@context': 'https://schema.org', '@type': 'ItemList', name: 'Our other apps',
+      itemListElement: OTHER_APPS.map((a, i) => ({ '@type': 'ListItem', position: i + 1, name: a.name, ...(site ? { url: `${site}/products/${a.id}` } : {}) })),
     });
   }
   const feat = path.startsWith('/features/') ? featureBySlug(path.slice(10)) : undefined;

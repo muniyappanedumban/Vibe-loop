@@ -107,7 +107,8 @@ def test_every_sign_in_says_which_it_is():
             call = src[m.start():i + 1]; got.setdefault(f.name, []).append("_just_now" if "proved=_just_now(" in call else "proved=True" in call)
     assert got == {"main.py": [True, True], "google_signin.py": ["_just_now"], "auth_otp.py": [True], "routes_identity.py": [True, True],
                    "routes_device_login.py": [False], "routes_recovery.py": [False], "routes_security.py": [False, True],
-                   "own_email.py": [False]}, got   # own_email (6e0c56f1): confirming an address mid-session starts a session that is NOT fresh; money and admin changes still ask   # routes_security: the pass-through, then the second step
+                   "own_email.py": [False], "passkeys.py": [True],
+                   "phone_accounts.py": [True, True]}, got   # phone_accounts (R153, OFF): both come right after a one-time code to the phone or its email, as auth_otp's   # own_email (6e0c56f1): confirming an address mid-session starts a session that is NOT fresh; money and admin changes still ask   # routes_security: the pass-through, then the second step
 def test_nobody_asks_iat_for_freshness():
     import pathlib
     root = pathlib.Path(RS.__file__).parent

@@ -11,6 +11,7 @@ import { CanvasText, CanvasSticker } from '../components/CanvasText';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { call, online } from '../lib/api';
+import { postOnce } from '../lib/postOnce';
 
 type Tpl = { key: string; name: string; lens: string; color: string; title: string; detail: string; interest: string };
 const TPLS: Tpl[] = [
@@ -47,8 +48,7 @@ export function PosterMaker({ navigation }: any) {
     if (!photo) return; setBusy(true);
     try {
       const up = await uploadMedia(photo.uri, photo.mime, photo.name);
-      const p = await call<any>('POST', '/posts', { kind: 'photo', text: [title, detail, from].filter(x => x.trim()).join(' · ').slice(0, 200), mediaUrl: up.url, lens: tpl.lens, mood: 'Happy', interest: tpl.interest });
-      await call('PUT', `/posts/${p.id}/canvas`, { stickers });
+      await postOnce({ kind: 'photo', text: [title, detail, from].filter(x => x.trim()).join(' · ').slice(0, 200), mediaUrl: up.url, lens: tpl.lens, mood: 'Happy', interest: tpl.interest }, `poster ${tpl.key} ${photo.uri} ${title} ${detail} ${from}`, p => call('PUT', `/posts/${p.id}/canvas`, { stickers }));
       show('Poster posted'); setTimeout(() => navigation.goBack(), 600);
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };

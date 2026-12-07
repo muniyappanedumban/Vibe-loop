@@ -3,9 +3,11 @@
 //  Library → trending this week (GET /sounds/trending) + most used / search (GET /sounds) → preview → "Use this sound" (picked sound is attached to your next post).
 // Admin switches: features.sounds (library + saving), features.audioPosts (audio Drops), limits.soundMaxSec.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { audio } from '../lib/sound';
 import { micHold } from '../lib/micHold';
 import React, { useEffect, useRef, useState } from 'react';
+import { Ev } from '../lib/motionEvent';
 import { View, Text, Pressable, ActivityIndicator } from 'react-native';
 import { useAudioRecorder, RecordingPresets, AudioModule, useAudioRecorderState } from 'expo-audio';
 import { C } from '../theme/tokens';
@@ -13,8 +15,10 @@ import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/
 import { Icon } from '../components/Icon';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { call } from '../lib/api';
-import { feature, useLimit, LimitKey } from '../lib/config';
+import { postOnce } from '../lib/postOnce';
+import { feature, useConfig, useLimit, LimitKey } from '../lib/config';
 import { uploadMedia } from '../lib/uploads';
+import { SoundFromFile } from '../components/SoundFromFile';
 import { useSoundPick, PickedSound } from '../store/useSoundPick';
 
 type Sound = PickedSound & { genre: string; source: 'library' | 'original'; uses: number; by?: { handle: string } | null; usesInWindow?: number; trend?: 'new' | 'up' | 'steady' | 'down' };
@@ -29,7 +33,7 @@ export function AudioStudio() {
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Header title={$t("app.screens.AudioStudio.audio_studio", "Audio Studio")} sub={$t("app.screens.AudioStudio.record_browse_sounds_post_audio", "Record, browse sounds, post audio")} />
+        <Ev motionKey="both.r132_screen_audio_library_enter" kind="rise"><Header title={$t("app.screens.AudioStudio.audio_studio", "Audio Studio")} sub={$t("app.screens.AudioStudio.record_browse_sounds_post_audio", "Record, browse sounds, post audio")} /></Ev>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
           {feature('sounds') ? <Chip label={$t("app.screens.AudioStudio.sound_library", "Sound library")} icon="search" active={tab === 'library'} onPress={() => setTab('library')} /> : null}
           <Chip label={$t("app.screens.AudioStudio.record", "Record")} icon="mic" active={tab === 'record'} onPress={() => setTab('record')} />
@@ -98,7 +102,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   const rec = useAudioRecorder(RecordingPresets.HIGH_QUALITY); const state = useAudioRecorderState(rec, 250);
   const [mic] = useState(() => micHold({ begin: audio.beginRecording, end: audio.endRecording })); const release = mic.release; useEffect(() => { mic.enter(); return mic.leave; }, [mic]);
   const maxSec = useLimit('soundMaxSec' as LimitKey, 300);
-  const [clip, setClip] = useState<{ uri: string; sec: number } | null>(null);
+  const [clip, setClip] = useState<{ uri: string; sec: number; url?: string } | null>(null); const fromFile = useConfig(x => (x.cfg.features as any).soundClips === true);   // url: already on the server
   const [title, setTitle] = useState(''); const [decl, setDecl] = useState<Decl>(NO_DECL); const [caption, setCaption] = useState(''); const [busy, setBusy] = useState<string | null>(null);
   const start = async () => {
     try {
@@ -115,7 +119,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
     } catch (e: any) { release(); show(e?.message ?? 'Recording failed', 'err'); }
   };
   useEffect(() => { if (state.isRecording && (state.durationMillis || 0) / 1000 >= maxSec) stop(); }, [state.durationMillis]);  // admin limit
-  const upload = async () => (await uploadMedia(clip!.uri, 'audio/mp4', `sound-${Date.now()}.m4a`)).url;
+  const upload = async () => clip!.url ?? (await uploadMedia(clip!.uri, 'audio/mp4', `sound-${Date.now()}.m4a`)).url;
   const saveSound = async () => {
     if (!title.trim()) return show('Give your sound a name', 'err');
     setBusy('sound');
@@ -134,7 +138,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
   const postAudio = async () => {
     if (!clip) return show('Record your audio first', 'err');
     setBusy('post');
-    try { const url = await upload(); await call('POST', '/posts', { kind: 'audio', text: caption.trim(), mediaUrl: url }); setClip(null); setCaption(''); show('Audio Drop posted'); }
+    try { const url = await upload(); await postOnce({ kind: 'audio', text: caption.trim(), mediaUrl: url }, `audio ${clip.uri} ${caption}`); setClip(null); setCaption(''); show('Audio Drop posted'); }
     catch (e: any) { show(e?.message ?? 'Could not post', 'err'); } finally { setBusy(null); }
   };
   const secs = Math.floor((state.durationMillis || 0) / 1000);
@@ -148,6 +152,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
           <Icon name={state.isRecording ? 'pause' : 'mic'} size={30} color="#fff" />
         </Pressable>
       </Card>
+      {fromFile ? <SoundFromFile maxSec={maxSec} disabled={state.isRecording || !!busy} onClip={setClip} /> : null}
       {clip ? (
         <View style={{ marginTop: 14, gap: 12 }}>
           <Card><AudioPlayer url={clip.uri} title={$t("app.screens.AudioStudio.your_recording", "Your recording")} durationSec={clip.sec} /></Card>
@@ -201,6 +206,7 @@ export function SoundRights() {
   // A 404 means the server doesn't have rights declarations yet (stay hidden); any other failure keeps the last data and offers a retry.
   const [err, setErr] = useState<string | null>(null);
   const load = () => call<any>('GET', '/me/rights/declarations').then(r => { setD(r); setErr(null); }).catch((e: any) => { if (e?.status === 404) { setD(null); setErr(null); } else setErr(e?.message || 'Could not load your sound rights'); });
+  usePulled(() => load());
   useEffect(() => { load(); }, []);
   if (err && !d) return <Card style={{ marginTop: 14 }}><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.AudioStudio.your_sound_rights", "Your sound rights")}</Text><Text style={{ color: C.danger, fontSize: 12, marginTop: 4 }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.AudioStudio.try_again", "Try again")} onPress={load} /></Card>;
   if (!d || !d.items?.length) return null;
@@ -212,7 +218,7 @@ export function SoundRights() {
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}><Text style={{ color: C.danger, fontSize: 12, flex: 1 }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.AudioStudio.try_again", "Try again")} onPress={load} /></View> : null}
       {d.items.map(it => (
         <View key={it.id} style={{ marginTop: 10 }}>
-          <Text style={{ color: C.ink }}>{it.soundTitle} · <Text style={{ fontWeight: '700' }}>{it.status === 'pending' ? 'Waiting for rights check' : it.status}</Text></Text>
+          <Text style={{ color: C.ink }}>{it.soundTitle} · <Text style={{ fontWeight: '700', color: C.ink }}>{it.status === 'pending' ? 'Waiting for rights check' : it.status}</Text></Text>
           {it.reason ? <Text style={{ color: C.inkSoft, fontSize: 12 }}>{it.reason}</Text> : null}
           {it.canAppeal ? <View style={{ marginTop: 6 }}><Field placeholder={$t("app.screens.AudioStudio.why_this_decision_is_wrong_one_appeal", "Why this decision is wrong (one appeal)")} value={appeal[it.id] ?? ''} onChangeText={v => setAppeal(a => ({ ...a, [it.id]: v }))} maxLength={2000} multiline />
             <Btn small kind="ghost" title={$t("app.screens.AudioStudio.send_appeal", "Send appeal")} disabled={(appeal[it.id] ?? '').trim().length < 10} onPress={() => send(it.id)} /></View> : null}

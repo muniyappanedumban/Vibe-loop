@@ -40,9 +40,8 @@ def dec(s: str) -> dict:
 def _base(db: Session, u: M.User):
     from .routes_schedule import publish_due
     publish_due(db)
-    hide = blocked_ids(db, u)
-    q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None))  # noqa: E712
-    if hide: q = q.where(M.Post.author_id.not_in(hide))
+    from .leaving import blocked_sql
+    q = select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), blocked_sql(M.Post.author_id, u.id))  # noqa: E712
     return q
 
 def _visible(db: Session, u: M.User, posts: list[M.Post], ctx: dict | None = None) -> list[M.Post]:
@@ -53,6 +52,20 @@ def _visible(db: Session, u: M.User, posts: list[M.Post], ctx: dict | None = Non
     prefs = ctx["prefs"] if ctx and "prefs" in ctx else active(db, u, "glow")
     return [p for p in posts if can_see(db, p, u, circles, hid) and p.id not in ni["ni_post"] and p.author_id not in ni["ni_author"]
             and (p.interest or "").lower() not in ni["ni_topic"] and (p.mood or "").lower() not in ni["ni_topic"] and not post_blocked(prefs, p)]
+
+def keyset_page(db: Session, u: M.User, q, c: dict, size: int, ctx: dict) -> tuple[list[M.Post], str | None]:
+    """Newest first, only what this person may see; stable while posts are added."""
+    if c: q = q.where(or_(M.Post.at < c["at"], and_(M.Post.at == c["at"], M.Post.id > c["id"])))
+    out: list[M.Post] = []
+    while len(out) < size:
+        rows = db.scalars(q.order_by(M.Post.at.desc(), M.Post.id).limit(size * 2)).all()
+        if not rows: break
+        out += _visible(db, u, rows, ctx)
+        last = rows[-1]; q = q.where(or_(M.Post.at < last.at, and_(M.Post.at == last.at, M.Post.id > last.id)))
+        if len(rows) < size * 2: break
+    page = out[:size]
+    nxt = enc({"at": page[-1].at, "id": page[-1].id}) if len(out) > size or (page and len(page) == size) else None
+    return page, nxt
 
 def tab_allowed(db: Session, u: M.User, mode: str):
     from .user_app import setting, LEGACY_TABS
@@ -78,18 +91,10 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
             if not tag: raise HTTPException(400, "Pick a mood or interest")
             from sqlalchemy import func
             q = q.where(func.lower(M.Post.mood if mode == "mood" else M.Post.interest) == tag.lower())
-        if c: q = q.where(or_(M.Post.at < c["at"], and_(M.Post.at == c["at"], M.Post.id > c["id"])))
-        out: list[M.Post] = []
-        while len(out) < size:
-            rows = db.scalars(q.order_by(M.Post.at.desc(), M.Post.id).limit(size * 2)).all()
-            if not rows: break
-            out += _visible(db, u, rows, ctx)
-            last = rows[-1]; q = q.where(or_(M.Post.at < last.at, and_(M.Post.at == last.at, M.Post.id > last.id)))
-            if len(rows) < size * 2: break
-        page = out[:size]
-        nxt = enc({"at": page[-1].at, "id": page[-1].id}) if len(out) > size or (page and len(page) == size) else None
-        from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(page), mode); db.commit()
-        return {"mode": mode, "items": posts_json(db, page, u), "next": nxt, "rankVersion": None}
+        page, nxt = keyset_page(db, u, q, c, size, ctx)
+        items = posts_json(db, page, u)
+        from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(items), mode); db.commit()
+        return {"mode": mode, "items": items, "next": nxt, "rankVersion": None}
 
     t0 = int(c.get("t0") or M.now_ms()); off = int(c.get("off") or 0)
     window = cfg["trendingWindowHours"] * 3_600_000 if mode == "trending" else cfg["windowDays"] * 86_400_000
@@ -125,7 +130,9 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     if boosts:
         used = SB.limit_page(page, boosts, SB.settings(db))
         for it, p in zip(items, page):
-            if p.id in used: SB.charge(db, boosts[p.id], u); it.update(SB.label(boosts[p.id]))
+            if p.id not in used: continue
+            if not (seen := SB.by_seen(db, u)): SB.charge(db, boosts[p.id], u)
+            it.update(SB.label(boosts[p.id], u, SB.kind_of(p), seen))
         db.commit()
     from .fsi_analytics import count_impressions; count_impressions(db, "glow", len(items), mode); db.commit()
     return {"mode": mode, "items": items, "next": nxt, "rankVersion": cfg["version"]}
@@ -173,7 +180,7 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
     p = viewable_post(db, pid, u); cfg = RK.get_config(db); ctx = RK.user_context(db, u); RK.attach_states(db, [p], ctx)
     f = RK.features(p, ctx, RK.engagement_counts(db, [p.id]), RK.completion_rates(db, [p.id]), M.now_ms(), cfg)
     w = dict(cfg["weights"]); w["relationship"] *= 2 * ctx["friendsDial"]; w["engagement"] *= 0.5 + ctx["hypeDial"]  # same as RK.score
-    contrib = {k: w[k] * f[k] for k in w if k != "skip"}
+    contrib = {k: w[k] * f.get(k, 0.0) for k in w if k != "skip"}
     age_h = max(0.0, (M.now_ms() - p.at) / 3_600_000)
     text = {
         "relationship": "You're close friends" if f["relationship"] >= 1.5 else ("You're friends" if p.author_id in ctx["friends"] else "You follow this person"),
@@ -184,9 +191,10 @@ def why(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
         "completion": "Most people watch it to the end",
         "search": "It matches something you searched for recently",
         "location": "It's from your state (you turned on location discovery)",
+        "language": "It's in a language you chose for your feed",
     }
-    floor = {"location": 0.1, "relationship": 0.01, "interaction": 0.3, "category": 0.3, "engagement": 0.3, "recency": 0.25, "completion": 0.5, "search": 0.5}
-    shown = [k for k in sorted(contrib, key=lambda k: -contrib[k]) if f[k] >= floor[k] and contrib[k] > 0][:4]
+    floor = {"language": 0.5, "location": 0.1, "relationship": 0.01, "interaction": 0.3, "category": 0.3, "engagement": 0.3, "recency": 0.25, "completion": 0.5, "search": 0.5}
+    shown = [k for k in sorted(contrib, key=lambda k: -contrib[k]) if k in text and f.get(k, 0) >= floor.get(k, 1) and contrib[k] > 0][:4]
     details = [{"code": k, "text": text[k]} for k in shown]
     fd, hd = ctx["friendsDial"], ctx["hypeDial"]
     dial = {"friends": fd, "hype": hd, "text": ("Your Feed Dial favours people you know" if fd >= 0.7 else "Your Feed Dial favours discovery" if fd <= 0.3 else "Your Feed Dial is balanced")
@@ -272,15 +280,18 @@ def reset_recommendations(u: M.User = Depends(current_user), db: Session = Depen
 
 # ---------------- R53: the person's own location-discovery choice ----------------
 class DiscoveryIn(BaseModel):
-    useLocation: bool
+    useLocation: bool | None = None                           # none: as it was
     state: str | None = Field(default=None, max_length=4)     # a state chosen by hand (India); none = the profile's state
+    langs: list[str] | None = Field(default=None, max_length=20)      # the languages they read; none: as it was, empty: all
 
 
 @router.get("/me/discovery")
 def get_discovery(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
+    from .text_lang import LANGS
     d = (u.settings or {}).get("discovery") or {}
     return {"available": feature(db, u, "locationDiscovery"), "useLocation": d.get("useLocation") is True, "state": d.get("state"),
+            "languagesAvailable": feature(db, u, "feedLanguages"), "langs": d.get("langs") or [], "languages": [{"code": k, "name": v} for k, v in LANGS.items()],
             "note": "Only your state is used, never an exact place, and only while this is on. Nobody sees where you are."}
 
 
@@ -288,12 +299,18 @@ def get_discovery(u: M.User = Depends(current_user), db: Session = Depends(get_d
 def put_discovery(b: DiscoveryIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     if b.useLocation and not feature(db, u, "locationDiscovery"): raise HTTPException(403, "Location discovery isn't available right now")
+    if b.langs and not feature(db, u, "feedLanguages"): raise HTTPException(403, "Choosing languages isn't available right now")
+    from .text_lang import LANGS
+    if b.langs and set(b.langs) - set(LANGS): raise HTTPException(422, "Pick from the languages shown")
     st = None
     if b.state:
         from .india_types import _state
         try: st = _state(b.state)
         except ValueError: raise HTTPException(422, "Pick an Indian state or union territory")  # noqa: B904
     from .private_account import fresh_settings; fresh_settings(db, u)
-    s = dict(u.settings or {}); s["discovery"] = {"useLocation": b.useLocation, **({"state": st} if st else {})}; u.settings = s
-    audit(db, u.handle, "discovery.location", "on" if b.useLocation else "off"); db.commit()
+    s = dict(u.settings or {}); was = dict(s.get("discovery") or {})
+    new = {"useLocation": b.useLocation, **({"state": st} if st else {})} if b.useLocation is not None else {k: was[k] for k in ("useLocation", "state") if k in was}
+    langs = was.get("langs") if b.langs is None else sorted(set(b.langs)); s["discovery"] = {**new, **({"langs": langs} if langs else {})}; u.settings = s
+    if b.useLocation is not None: audit(db, u.handle, "discovery.location", "on" if b.useLocation else "off")
+    db.commit()
     return get_discovery(u, db)

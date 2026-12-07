@@ -157,7 +157,9 @@ def fill(db, uid, other):
         if isinstance(ty, (sa.Date, sa.DateTime)): import datetime; return datetime.datetime(2026, 1, 1)
         return f"f{n[0]}"[:getattr(ty, "length", None) or 40]
     def row(t, why):
-        v = {c.name: value(c, why) for c in t.columns if c.name in why or c.primary_key or not c.nullable}; db.execute(t.insert().values(**v)); return v
+        v = {c.name: value(c, why) for c in t.columns if c.name in why or c.primary_key or not c.nullable}
+        if t.name == "loop_battles" and v["a_user"] == v["b_user"]: v["b_user"] = "u_third"      # ck_loop_battle_two_people
+        db.execute(t.insert().values(**v)); return v
     made = set()
     for t, c in dict.fromkeys(steps()):   # a table listed twice (assessment_attempts: a user FK and erase_extra.TABLES) gets one row
         if t == "users": continue
@@ -172,7 +174,8 @@ def every_step_works_on_a_filled_database(S, mp):
     from sqlalchemy import text
     quiet(mp); clock(mp); seed(S, A)
     with S() as db:
-        db.add(M.User(id="u_other", email="o@x.in", handle="@o_other", name="o", password_hash="x", hue=1, settings={})); db.commit()
+        db.add(M.User(id="u_other", email="o@x.in", handle="@o_other", name="o", password_hash="x", hue=1, settings={}))
+        db.add(M.User(id="u_third", email="t@x.in", handle="@t_third", name="t", password_hash="x", hue=1, settings={})); db.commit()
         made = fill(db, A, "u_other"); assert len(made) == len(set(steps()))
         for t, c in made: assert db.execute(text(f'select count(*) from "{t}" where "{c}" = :u'), {"u": A}).scalar(), (t, c)
     due(S, A); assert go(S) == 1 and left(S) == {}

@@ -33,7 +33,9 @@ def _open(db: Session, code: str, u: M.User, lock: bool = False) -> M.Loop:
     l = db.get(M.Loop, (k.value or {}).get("loop")) if k else None
     if l and lock: lock_loop(db, l, u.id, l.owner_id)
     i = (l.invite or {}) if l else {}; why = why_not_join(db, l, u) if l else "gone"; mine = why == "member"
-    ok = i.get("code") == c and (i.get("expiresAt") or 0) > M.now_ms() and (not i.get("used") or mine) and why in (None, "member")
+    ok = i.get("code") == c and (i.get("expiresAt") or 0) > M.now_ms() and (not i.get("used") or mine)
+    if ok and why == "age": db.rollback(); from .adult import need_adult; from .routes_loop_extras import AGE; need_adult(u, AGE)
+    ok = ok and why in (None, "member")
     if not ok: db.rollback(); raise HTTPException(404, NOT_VALID)
     return l
 

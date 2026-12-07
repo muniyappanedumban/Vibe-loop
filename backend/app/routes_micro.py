@@ -37,6 +37,7 @@ class VoteIn(BaseModel): option: int = Field(ge=0, le=3)
 def vote(pid: str, b: VoteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_feed import viewable_post
     p = viewable_post(db, pid, u)
+    db.refresh(p, with_for_update={"key_share": True})      # one vote at a time: none is lost
     if not p.poll: raise HTTPException(400, "This post has no poll")
     if b.option >= len(p.poll["options"]): raise HTTPException(400, "Unknown option")
     if u.id in (p.poll.get("voters") or {}): raise HTTPException(409, "You already voted")
@@ -61,7 +62,7 @@ def pin(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
 def pinned(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     uid = u.id if uid == "me" else uid
     from .routes_feed import can_see, blocked_ids
-    if uid != u.id and uid in away_ids(db, u): return []
+    if uid != u.id and uid in __import__("app.leaving", fromlist=["Away"]).Away(db, u): return []
     rows = db.scalars(select(M.Post).where(M.Post.author_id == uid, M.Post.pinned_at != None, M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.pinned_at.desc()).limit(10)).all()  # noqa: E711,E712
     return posts_json(db, [p for p in rows if can_see(db, p, u)], u)
 
@@ -82,7 +83,10 @@ def _set_members(db: Session, cid: str, members: list[str]):
         if x: x.value = {"cols": sorted(cols)}
         else: db.add(M.KV(ns="col_shared", key=uid, value={"cols": sorted(cols)}))
 
-def can_edit(db: Session, c: M.Collection, u: M.User) -> bool: return c.owner_id == u.id or u.id in members_of(db, c.id)
+def can_edit(db: Session, c: M.Collection, u: M.User) -> bool:
+    """Its owner, and who they share it with: not while either has blocked the other."""
+    from .v2common import blocked_between
+    return c.owner_id == u.id or (u.id in members_of(db, c.id) and not blocked_between(db, u.id, c.owner_id))
 
 def col_json(c: M.Collection, db: Session | None = None, u: M.User | None = None) -> dict:
     out = {"id": c.id, "name": c.name, "items": c.items or [], "count": len(c.items or []), "at": c.at}
@@ -93,8 +97,10 @@ def col_json(c: M.Collection, db: Session | None = None, u: M.User | None = None
                    members=[{"id": x.id, "name": x.name, "handle": x.handle} for x in (db.get(M.User, i) for i in mem) if not gone_for(u, x)], shared=bool(mem))
         if c.owner_id != u.id:  # members only see posts they're allowed to see
             from .routes_feed import blocked_ids, can_see
-            blocked = blocked_ids(db, u)
-            vis = [pid for pid in (c.items or []) if (p := db.get(M.Post, pid)) and not p.hidden and p.author_id not in blocked and can_see(db, p, u)]
+            blocked = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id)
+            _ps = {p.id: p for p in __import__("app.leaving", fromlist=["pre"]).pre(blocked, db.scalars(select(M.Post).where(M.Post.id.in_(list(c.items or []) or [""]))), "author_id")}
+            _hid = __import__("app.routes_v6", fromlist=["hidden_private"]).hidden_private(db, u).load(p.author_id for p in _ps.values())   # scale: one load for the collection, not one author per Drop
+            vis = [pid for pid in (c.items or []) if (p := _ps.get(pid)) and not p.hidden and p.author_id not in blocked and can_see(db, p, u, None, _hid)]
             out.update(items=vis, count=len(vis))
     return out
 
@@ -102,7 +108,7 @@ def col_json(c: M.Collection, db: Session | None = None, u: M.User | None = None
 def collections(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     own = list(db.scalars(select(M.Collection).where(M.Collection.owner_id == u.id).order_by(M.Collection.at)))
     x = db.get(M.KV, ("col_shared", u.id)); shared_ids = ((x.value or {}) if x else {}).get("cols") or []
-    shared = [c for c in (db.get(M.Collection, i) for i in shared_ids) if c and u.id in members_of(db, c.id)]
+    shared = [c for c in (db.get(M.Collection, i) for i in shared_ids) if c and can_edit(db, c, u)]
     return [col_json(c, db, u) for c in own + shared]
 
 class MemberIn(BaseModel): userId: str = Field(min_length=1, max_length=40)
@@ -116,9 +122,10 @@ def add_member(cid: str, b: MemberIn, u: M.User = Depends(current_user), db: Ses
     if gone_for(u, t) or t.id == u.id or blocked_between(db, u.id, t.id) or not are_friends(db, u.id, t.id): raise HTTPException(400, "You can share collections with friends")
     mem = members_of(db, cid)
     if len(mem) >= 20: raise HTTPException(409, "A collection can be shared with up to 20 friends")
-    if t.id not in mem: _set_members(db, cid, [*mem, t.id])
     from .v2common import chat_notice
-    chat_notice(db, t.id, "collection", f"{u.name} shared a collection with you", c.name, "SaveStack", {})
+    if t.id not in mem:   # told once, when added: repeating the call must not push them again
+        _set_members(db, cid, [*mem, t.id])
+        chat_notice(db, t.id, "collection", f"{u.name} shared a collection with you", c.name, "SaveStack", {})
     db.commit(); return col_json(c, db, u)
 
 @router.delete("/collections/{cid}/members/{uid}")
@@ -158,10 +165,10 @@ def remove_item(cid: str, pid: str, u: M.User = Depends(current_user), db: Sessi
 def my_likes(cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_feed import blocked_ids, can_see, my_circles
     from .routes_v6 import hidden_private
-    blocked, circles, hid = away_ids(db, u), my_circles(db, u), hidden_private(db, u)
+    blocked, circles, hid = __import__("app.leaving", fromlist=["Away"]).Away(db, u), my_circles(db, u), hidden_private(db, u)
     q = (select(M.PostReaction, M.Post).join(M.Post, M.Post.id == M.PostReaction.post_id)
          .where(M.PostReaction.user_id == u.id, M.Post.hidden == False).order_by(M.PostReaction.at.desc(), M.Post.at.desc(), M.Post.id))  # noqa: E712
-    if blocked: q = q.where(M.Post.author_id.not_in(blocked))
+    q = q.where(__import__("app.leaving", fromlist=["away_sql"]).away_sql(M.Post.author_id, u.id))
     page, off, more = [], cursor, False
     while True:  # skip posts I may not see, keep pages full; the cursor counts rows looked at
         rows = db.execute(q.offset(off).limit(41)).all(); hid.load(p.author_id for _, p in rows)

@@ -8,7 +8,7 @@ NS, LIST, TELL_AGAIN = "purge_wait", "leaving", 30 * 86_400_000
 DEACT_KEY = "_deactivatedAt"   # routes_deactivate.KEY (a server-owned settings key), named here so the registry scan can read it
 DEACT = "deactivated"      # self-deactivated accounts, beside users like LIST: hidden lists read this, never a scan of users
 WORDS = {"payment": "a payment that isn't finished", "payout": "a payout that isn't finished", "refund": "a refund that isn't finished",
-         "refund_request": "a refund request that isn't answered", "dispute": "a dispute about a payment"}
+         "refund_request": "a refund request that isn't answered", "dispute": "a dispute about a payment", "session": "a paid session that hasn't taken place (hold it, or cancel it so the money goes back)"}
 
 def leaving(u: M.User | None) -> bool:
     s = (u.settings if u else None) or {}; at = s.get("deleteAt")
@@ -32,6 +32,107 @@ def wallet_owner(db: Session, advertiser_id: str | None) -> str | None:
 def leaving_ids(db: Session) -> set[str]:
     """Everybody leaving, from the list beside users (the key of kv is (ns, key): an index range as long as the list, never a scan of users)."""
     return set(db.scalars(select(M.KV.key).where(M.KV.ns == LIST)))
+
+class Leaving:
+    """Who is leaving, asked only about the people in hand (scale: never the whole leaving list per request). load(ids) is one query on the
+    list's key (an index range); `x in lv` on someone not loaded loads them alone (slower, never wrong). `but` = the viewer, never hidden from
+    themselves. Membership only: bool/len/iter/set operators raise, so a wrong use fails in tests."""
+    def __init__(self, db: Session, but: str | None = None): self.db, self.but, self.known = db, but, {}
+
+    def load(self, ids) -> "Leaving":
+        ids = {i for i in ids if isinstance(i, str) and i and i not in self.known}
+        if ids:
+            got = set(self.db.scalars(select(M.KV.key).where(M.KV.ns == LIST, M.KV.key.in_(ids))))
+            for i in ids: self.known[i] = i in got and i != self.but
+        return self
+
+    def among(self, ids) -> set[str]:
+        ids = set(ids); self.load(ids); return {i for i in ids if self.known.get(i)}
+
+    def __contains__(self, i) -> bool:
+        if i not in self.known: self.load({i})
+        return bool(self.known.get(i, False))
+
+    def _no(self, *a): raise TypeError("Leaving answers `id in lv` only (it is not the whole list)")
+    __bool__ = __len__ = __iter__ = __or__ = __ror__ = __and__ = __rand__ = __sub__ = __rsub__ = _no
+
+
+def away_sql(col, uid: str):
+    """away_ids() as a condition inside the query (scale: no list of everybody leaving or deactivated per request). The same people:
+    blocked either way, on the leaving list, on the deactivated list (pending_deletion's deactivated part; its scheduled deletions are all on the
+    leaving list, which _keep_list writes with deleteAt), never `uid` itself. Each NOT IN is over a non-null key: no NULL trap.
+    Known edge (vibeloop2): an int deleteAt <= 0 counted as pending in pending_deletion_ids but is not leaving(); only corrupt data has it."""
+    from sqlalchemy import and_
+    E = M.Edge
+    return and_(col.not_in(select(E.target).where(E.user_id == uid, E.kind == "block")), col.not_in(select(E.user_id).where(E.target == uid, E.kind == "block")),
+                col.not_in(select(M.KV.key).where(M.KV.ns.in_((LIST, DEACT)), M.KV.key != uid)),
+                col.not_in(_scheduled(uid)))     # vibeloop5: pending_deletion's scheduled part asked itself, so a row the list hook missed (raw SQL, old rows) is still hidden
+
+
+def blocked_sql(col, uid: str):
+    """routes_feed.blocked_ids() as a condition inside the query: blocked either way, a scheduled deletion (pending_deletion_ids' first part),
+    a deactivated account (its second part); never uid. No platform-wide list in Python per request."""
+    from sqlalchemy import and_
+    E = M.Edge
+    return and_(col.not_in(select(E.target).where(E.user_id == uid, E.kind == "block")), col.not_in(select(E.user_id).where(E.target == uid, E.kind == "block")),
+                col.not_in(_scheduled(uid)), col.not_in(select(M.KV.key).where(M.KV.ns == DEACT, M.KV.key != uid)))
+
+
+class Away:
+    """away_ids() asked about the people in hand: load(ids) is one query (those of ids that away_sql keeps), `x in away` on one not loaded
+    loads it alone. Membership only, like Leaving (bool/len/iter/set operators raise). Blocked(db, uid) is the same for blocked_ids()."""
+    COND = staticmethod(lambda col, uid: away_sql(col, uid))
+
+    def __init__(self, db: Session, uid): self.db, self.uid, self.known = db, (uid if isinstance(uid, str) else uid.id), {}   # a person or their id, as away_ids()
+
+    def load(self, ids) -> "Away":
+        ids = {i for i in ids if isinstance(i, str) and i and i not in self.known}
+        if ids:
+            from sqlalchemy import case
+            got = dict(self.db.execute(select(M.User.id, case((self.COND(M.User.id, self.uid), False), else_=True)).where(M.User.id.in_(ids))).all())
+            for i in ids: self.known[i] = i != self.uid and bool(got.get(i, False))   # an id with no account: not away, as away_ids() never listed it
+        return self
+
+    def __contains__(self, i) -> bool:
+        if i not in self.known: self.load({i})
+        return bool(self.known.get(i, False))
+
+    def among(self, ids) -> set[str]:
+        """Those of ids that are away (or blocked): a real, bounded set, for code that does set arithmetic."""
+        ids = set(ids); self.load(ids); return {i for i in ids if self.known.get(i)}
+
+    def _no(self, *a): raise TypeError("Away answers `id in away` only (it is not the whole set)")
+    __bool__ = __len__ = __iter__ = __or__ = __ror__ = __and__ = __rand__ = __sub__ = __rsub__ = _no
+
+
+def pre(lazy, rows, attr: str = "user_id") -> list:
+    """rows as a list, with lazy (Away/Blocked/Leaving/HiddenAuthors/Pending) loaded for their `attr` ids in one query first: a loop that then asks
+    `row.attr in lazy` costs no query per row. A plain set is left alone."""
+    rows = list(rows)
+    if hasattr(lazy, "load"): lazy.load(getattr(r, attr) for r in rows)
+    from .v2common import pending
+    pending(_db_of(lazy)).load(getattr(r, attr) for r in rows) if _db_of(lazy) is not None else None   # can_see asks pending() about the same people
+    return rows
+
+
+def _db_of(lazy): return getattr(lazy, "db", None)
+
+
+class Blocked(Away):
+    """blocked_ids() asked about the people in hand (blocks either way, scheduled deletions, deactivated; never oneself)."""
+    COND = staticmethod(lambda col, uid: blocked_sql(col, uid))
+
+
+def _scheduled(uid: str):
+    """pending_deletion_ids()'s scheduled deletions, in SQL: a scheduled deletion request, a truthy deleteAt, no deletedAt; never uid.
+    KEEP THE JOIN to users: it drops any request with a NULL user_id, and one NULL inside NOT IN would make the condition NULL and hide everybody.
+    Uses ix_privacy_requests_kind_status. ("[]"/"{}" as deleteAt count as truthy here, not in Python: corrupt data only, accepted.)"""
+    from sqlalchemy import and_, or_
+    d = M.User.settings["deleteAt"].as_string(); gone = M.User.settings["deletedAt"].as_string()
+    return (select(M.PrivacyRequest.user_id).join(M.User, M.User.id == M.PrivacyRequest.user_id)
+            .where(M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status == "scheduled", M.PrivacyRequest.user_id != uid,
+                   d.is_not(None), d.not_in(("0", "false", "", "0.0")), or_(gone.is_(None), gone.in_(("0", "false", ""))) ))
+
 
 def away_ids(db: Session, me) -> set[str]:
     """For lists: blocked either way, or leaving. me: the person or their id. Never oneself."""

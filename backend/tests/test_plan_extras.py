@@ -19,6 +19,17 @@ def test_meta_and_module_filter(client, admin, riya):
     assert "plan_backstage" in ids("?module=glow") and "plan_backstage" not in ids("?module=hush")
 
 
+def test_no_trial_of_a_plan_that_is_not_offered(client, admin, riya, monkeypatch):
+    setup(client, admin)
+    from tests.conftest import plan_approved
+    from app import plan_extras as PX
+    plan_approved(client, client.put("/admin/money/plans/plan_backstage/meta", headers=admin, json={"trialDays": 7}))
+    monkeypatch.setattr(PX, "offered", lambda *a, **k: False)
+    r = client.post("/me/subscription/trial", headers=riya, json={"planId": "plan_backstage"})
+    assert r.status_code == 409 and "offered" in r.json()["detail"]
+    plan_approved(client, client.put("/admin/money/plans/plan_backstage/meta", headers=admin, json={"trialDays": 0}))
+
+
 def test_trial_only_when_enabled_and_once(client, admin, riya):
     setup(client, admin)
     assert client.post("/me/subscription/trial", headers=riya, json={"planId": "plan_backstage"}).status_code == 409  # off by default

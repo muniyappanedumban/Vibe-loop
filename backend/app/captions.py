@@ -71,6 +71,8 @@ def _job(db: Session, pid: str) -> M.KV | None: return db.get(M.KV, (NS, pid))
 def request_auto(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "autoCaptions"): raise HTTPException(403, "Auto captions are switched off")
+    from .ai_stop import refuse, refuse_own
+    refuse_own(u); refuse(db)
     p = _video_post(db, pid, u)
     j = _job(db, p.id)
     if j and (j.value or {}).get("status") in ("queued", "running"): return {"status": j.value["status"], "captions": (p.edit or {}).get("captions") or []}
@@ -107,6 +109,7 @@ def process(db: Session, row: M.KV) -> str:
     if not p or p.hidden: return finish("dropped", "Post removed")
     if not capable(): return finish("unavailable", UNAVAILABLE)
     job["src"] = used = p.media_url or ""   # what people see now: after a render that is the rendered clip
+    db.commit()      # nothing is held while S3 and whisper work
     src = path_of(used)
     if not src: return finish("failed", "Video file is missing")
     base = os.path.join(media_dir(), f"cap-{secrets.token_hex(6)}"); wav = base + ".wav"
@@ -134,7 +137,9 @@ def process(db: Session, row: M.KV) -> str:
         caps = keep(caps, (p.edit or {}).get("trimStart"), (p.edit or {}).get("trimEnd"))
     if not caps: return finish("done", "No speech found")
     manual = [c for c in ((p.edit or {}).get("captions") or []) if not c.get("auto")]  # keep anything the creator typed
+    from . import ad_seen; approved = ad_seen.of_post(db, p.id)      # an approved ad with this post: our own captions aren't a change by its author
     p.edit = {**(p.edit or {}), "captions": sorted(manual + caps, key=lambda c: c.get("at", 0))[:MAX_SEGMENTS]}
+    for c in approved: ad_seen.keep(db, c)
     return finish("done")
 
 def run_pending(limit: int = 2) -> int:
@@ -142,10 +147,12 @@ def run_pending(limit: int = 2) -> int:
     for _ in range(limit):
         db = SessionLocal()
         try:
+            from .ai_stop import stopped
+            if stopped(db): db.rollback(); break     # waiting jobs keep their place
             q = select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "queued").order_by(M.KV.key).limit(1).with_for_update(skip_locked=True)
             row = db.scalars(q).first()
             if not row: db.rollback(); break
-            row.value = {**row.value, "status": "running", "at": M.now_ms()}; db.flush()
+            row.value = {**row.value, "status": "running", "at": M.now_ms()}; db.commit()
             process(db, row); n += 1
         except Exception:
             log.exception("captions worker error"); db.rollback()

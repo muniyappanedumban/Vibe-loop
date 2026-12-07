@@ -1,0 +1,96 @@
+/* Places and travel (R154). One click per switch: everyone, Glow, Hush. The same switches as the feature registry and the config layers
+   (state, city, plan, language, share of people), so nothing is kept twice. GET /admin/travel · PUT /admin/travel/switch, /account ·
+   POST /admin/travel/places, /starter · DELETE /admin/travel/places */
+import { useState } from 'react';
+import { sure as areYouSure } from '../Ask';
+import { KIT } from '../App';
+import { api, useApi } from '../api';
+
+type Row = { key: string; title: string; on: boolean; glow: boolean; hush: boolean };
+type View = { switches: Row[]; areas: { area: string; places: number; at: number }[]; starter: string };
+
+export function TravelPage() {
+  const { Card, Pill, Toggle, Gate } = KIT;
+  const r = useApi<View>('/admin/travel');
+  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const [who, setWho] = useState(''); const [sure, setSure] = useState('');
+  const run = async (f: () => Promise<unknown>, ok: string) => {
+    if (busy) return;
+    setBusy(true); setMsg('');
+    try { await f(); setMsg(ok); } catch (e) { setMsg(e instanceof Error ? e.message : 'That did not work'); }
+    r.reload(); setBusy(false);
+  };
+  const flip = (s: Row, side: 'glow' | 'hush' | undefined, on: boolean) =>
+    run(() => api('/admin/travel/switch', { method: 'PUT', body: { key: s.key, ...(side ? { side } : {}), on } }), `${s.title}${side ? ` in ${side === 'glow' ? 'Glow' : 'Hush'}` : ''} is ${on ? 'on' : 'off'}`);
+  const file = async (f?: File) => { if (f) await run(async () => api('/admin/travel/places', { method: 'POST', body: JSON.parse(await f.text()) }), 'Places loaded'); };
+
+  return <Gate rs={[r]}>{() => {
+    const all = r.data!.switches[0]?.on;
+    return <>
+      {msg && <p className="note" role="status">{msg}</p>}
+      <Card title="Switches" extra={<Pill tone={all ? 'mint' : 'gray'}>{all ? 'on' : 'off'}</Pill>}>
+        <p className="note">Off here means off for everybody. When something is on, each person can still switch it off for themselves, in Glow and in Hush apart. “Everything” must be on for the others to work, except 360°, which works alone.</p>
+        <table><thead><tr><th>What</th><th>Everyone</th><th>In Glow</th><th>In Hush</th></tr></thead><tbody>
+          {r.data!.switches.map(s => <tr key={s.key}><td><b>{s.title}</b></td>
+            <td><Toggle label={`${s.title} for everyone`} on={s.on} onClick={() => flip(s, undefined, !s.on)} /></td>
+            <td><Toggle label={`${s.title} in Glow`} on={s.glow} onClick={() => flip(s, 'glow', !s.glow)} /></td>
+            <td><Toggle label={`${s.title} in Hush`} on={s.hush} onClick={() => flip(s, 'hush', !s.hush)} /></td></tr>)}
+        </tbody></table>
+        <p className="note">For one state, city, plan or language, or a share of people: <a className="link" href="#/registry">Feature registry</a>. Partner keys: <a className="link" href="#/plugs">Plugs</a>.</p>
+      </Card>
+      <div className="grid g2">
+        <Card title="One account">
+          <p className="note">Close Places and travel for one account, or open it again. It cannot open what is off for everybody.</p>
+          <input className="mono" aria-label="Account ID" placeholder="Account ID" value={who} onChange={e => setWho(e.target.value.trim())} />
+          <div className="row mt">
+            {[true, false].map(closed => <button key={String(closed)} className={'btn sm ' + (closed ? 'danger' : 'ghost')} disabled={busy || who.length < 2}
+              onClick={() => run(() => api('/admin/travel/account', { method: 'PUT', body: { userId: who, closed } }), closed ? 'Closed for this account' : 'Open again for this account')}>{closed ? 'Close' : 'Open again'}</button>)}
+          </div>
+        </Card>
+        <Card title="Places">
+          <p className="note">Public places from OpenStreetMap files. A new file for an area replaces the old one. One file holds up to 5,000 places (1 MB).</p>
+          <table><tbody>
+            {r.data!.areas.map(a => <tr key={a.area}><td><b>{a.area}</b></td><td>{a.places.toLocaleString('en-IN')} places</td>
+              <td className="muted">{new Date(a.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' })}</td>
+              <td className="r"><button className="btn sm danger" disabled={busy} onClick={() => { if (sure !== a.area) { setSure(a.area); return; } setSure(''); void run(() => api(`/admin/travel/places?area=${encodeURIComponent(a.area)}`, { method: 'DELETE' }), `${a.area} removed`); }}>{sure === a.area ? `Yes, remove all places of ${a.area}` : 'Remove'}</button></td></tr>)}
+            {!r.data!.areas.length && <tr><td className="empty">No places yet. Posts show no place details until you load some.</td></tr>}
+          </tbody></table>
+          <div className="row mt">
+            <button className="btn sm prism" disabled={busy} onClick={() => run(() => api('/admin/travel/starter', { method: 'POST' }), `${r.data!.starter} loaded`)}>Load {r.data!.starter}</button>
+            <label className="btn sm ghost">Load a file<input type="file" accept=".json" hidden onChange={e => { void file(e.target.files?.[0]); e.target.value = ''; }} /></label>
+          </div>
+          <p className="note">© OpenStreetMap contributors</p>
+        </Card>
+      </div>
+      <Notes areas={r.data!.areas.map(a => a.area)} />
+    </>;
+  }}</Gate>;
+}
+
+/* Alerts (with their official source and an end) and links to official sites, shown in the area guide. GET/POST /admin/travel/notes · DELETE /admin/travel/notes?id= */
+type Note = { id: string; sort: 'alert' | 'link'; part: string; area: string; title: string; text: string; url: string; until: number | null };
+const PART: [string, string][] = [['', 'Everywhere in the guide'], ['travelStays', 'Hotels and stays'], ['travelFood', 'Food'], ['travelSights', 'Sights'], ['travelWays', 'Getting there'], ['travelHelp', 'Hospital, fuel and more']];
+const EMPTY = { sort: 'alert' as 'alert' | 'link', title: '', text: '', area: '', part: '', url: '', hours: 24 };
+function Notes({ areas }: { areas: string[] }) {
+  const { Card, Gate } = KIT;
+  const r = useApi<{ items: Note[] }>('/admin/travel/notes');
+  const [f, setF] = useState(EMPTY); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const run = async (go: () => Promise<unknown>, ok: string) => { if (busy) return; setBusy(true); setMsg(''); try { await go(); setMsg(ok); r.reload(); } catch (e) { setMsg(e instanceof Error ? e.message : 'That did not work'); } setBusy(false); };
+  const { hours, part, ...rest } = f; const alert = f.sort === 'alert';
+  return <Card title="Alerts and official links">
+    {msg && <p className="note" role="status">{msg}</p>}
+    <p className="note">An alert needs its official source and goes away by itself. A link leads to the official site, where people book and pay.</p>
+    <div className="row">
+      <select aria-label="Alert or link" value={f.sort} onChange={e => setF({ ...f, sort: e.target.value as 'alert' | 'link' })}><option value="alert">Alert</option><option value="link">Official link</option></select>
+      <select aria-label="Where" value={f.area} onChange={e => setF({ ...f, area: e.target.value })}><option value="">All of India</option>{areas.map(a => <option key={a}>{a}</option>)}</select>
+      {alert ? <label>Hours <input type="number" min={1} max={336} value={hours} onChange={e => setF({ ...f, hours: Number(e.target.value) })} /></label>
+        : <select aria-label="Section" value={part} onChange={e => setF({ ...f, part: e.target.value })}>{PART.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>}
+    </div>
+    <input className="mt" aria-label="Title" placeholder="Title" maxLength={100} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} />
+    <input className="mt" aria-label="Official page" placeholder="https://official page" maxLength={300} value={f.url} onChange={e => setF({ ...f, url: e.target.value.trim() })} />
+    <textarea className="mt" aria-label="Text" placeholder="Text (optional)" maxLength={500} value={f.text} onChange={e => setF({ ...f, text: e.target.value })} />
+    <div className="row mt"><button className="btn sm prism" disabled={busy || f.title.trim().length < 3 || !f.url.startsWith('https://')}
+      onClick={() => run(async () => { await api('/admin/travel/notes', { method: 'POST', body: { ...rest, ...(alert ? { hours } : { part }) } }); setF(EMPTY); }, 'Added')}>Add</button></div>
+    <Gate rs={[r]}>{() => <table><tbody>{r.data!.items.map(n => <tr key={n.id}><td><b>{n.title}</b><div className="muted">{n.sort === 'alert' ? `Alert until ${new Date(n.until!).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}` : 'Link'}, {n.area || 'all of India'}</div></td>
+      <td className="r"><button className="btn sm danger" disabled={busy} onClick={async () => { if (await areYouSure('Remove this from the area guide?')) run(() => api(`/admin/travel/notes?id=${encodeURIComponent(n.id)}`, { method: 'DELETE' }), 'Removed'); }}>Remove</button></td></tr>)}</tbody></table>}</Gate>
+  </Card>;
+}

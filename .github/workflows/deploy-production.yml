@@ -36,7 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     concurrency: { group: deploy-production, cancel-in-progress: false }   # never two production deploys at once
-    timeout-minutes: 30
+    timeout-minutes: 75   # the server may go on up to two hours; this only watches it (the AWS sign-in lasts one hour)
     env:
       AWS_REGION: ap-south-1
       ROLE: ${{ vars.AWS_PROD_DEPLOY_ROLE_ARN }}
@@ -62,16 +62,23 @@ jobs:
             "cd \($d)",
             "sudo -u ubuntu git fetch origin main",
             "sudo -u ubuntu git reset --hard \($s)",
-            "docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/.env up -d --build",
+            "test -z \"$(docker ps -q --filter name=vibeloop-prod-api-run)\" || { echo An earlier upgrade is still running: wait for it; exit 1; }",
+            "sh deploy/keep-previous.sh vibeloop-prod api worker",
+            "export GIT_SHA=\($s)",
+            "docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/.env build",
+            "docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/.env run -T --rm --no-deps -e ONCE=1 backup",
+            "docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/.env exec -T api touch /tmp/no-upgrade || true",
+            "docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/.env run -T --rm --no-deps api alembic upgrade head",
+            "docker compose -f deploy/production/docker-compose.yml --env-file deploy/production/.env up -d",
             "docker image prune -f",
             "echo deployed \($s)"
           ]')
           CID=$(aws ssm send-command --instance-ids "$INSTANCE" --document-name AWS-RunShellScript \
                 --comment "VibeLoop prod deploy $SHA (run ${{ github.run_id }})" \
-                --parameters "{\"commands\":$CMDS,\"executionTimeout\":[\"1500\"]}" \
+                --parameters "{\"commands\":$CMDS,\"executionTimeout\":[\"7200\"]}" \
                 --query Command.CommandId --output text)
           echo "SSM command $CID"
-          for _ in $(seq 1 150); do
+          for _ in $(seq 1 330); do
             sleep 10
             ST=$(aws ssm get-command-invocation --command-id "$CID" --instance-id "$INSTANCE" --query Status --output text 2>/dev/null || echo Pending)
             case "$ST" in Success) break;; Pending|InProgress|Delayed) ;; *) break;; esac

@@ -1,5 +1,7 @@
 # 24 · Analytics event dictionary
 
+Dictionary version 2 (3 Dec 2026): paid results and India dates added to section 7. Raise the number when a definition changes.
+
 Status as of 26 Nov 2026, develop @ cd99712. Every event below was traced from the code that writes it. VibeLoop has
 **no third-party analytics SDK**: there is no Firebase Analytics, Amplitude, Mixpanel or Segment in the mobile or admin app. All analytics are
 first-party tables in Postgres, read by the admin dashboards. An event that isn't listed here isn't collected.
@@ -66,6 +68,16 @@ Paid campaigns (Adworks, `POST /ads/campaigns/{id}/event`, needs the short-lived
 | `complete` | video watched to the end | 1 per viewer per day; needs a counted view | never | completion rate = complete ÷ view |
 | `skip` | full-screen ad swiped away < 2 s (EM-16-014, PR #478) | 1 per viewer per day; needs an impression | never | skip rate = skip ÷ view |
 | `invalid` (server-side) | token missing/expired, no impression, duplicate, session cap, inactive | 1 row per reason per viewer per hour | never | shown as "invalid traffic" by reason |
+
+Paid results (`ad_billing_events`, features.adsOutcomeBilling, OFF by default), billed at the campaign's own bid and never part-billed:
+
+| Result | Counted when | Dedupe | Bid |
+|---|---|---|---|
+| lead | a lead form sent from the ad | once per lead, ever | `cpl` |
+| install | an `app_install` conversion attributed to the campaign | once per conversion, ever | `cpi` |
+| download | a `download` conversion attributed to the campaign | once per conversion, ever | `cpd` |
+
+Days: an ad event's `day`, the daily cap and the price estimate use the date in India (not UTC). An event-sign-up goal isn't measured yet and says so.
 
 Unique reach = distinct signed-in viewers with ≥ 1 counted impression. Installs: store visit ≠ install ≠ first open (#311);
 only provider-verified installs are reported as installs. Promotions (owned brands) use `/promos/events`:

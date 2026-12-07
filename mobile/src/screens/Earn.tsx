@@ -1,13 +1,15 @@
 // VibeLoop Earn — creator dashboard on the real ledger (vlq #37). Replaces the demo-store "Bag Check" on route 'Earnings'.
 // Reads: GET /me/earnings (balances), /me/earnings/ledger (paged entries), /me/earn/status (monetization approval),
 //        /me/earnings/statement?month=YYYY-MM (monthly statement). Money from the API is in paise (minor units).
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, ScrollView } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Row, Section, Segmented, StatStrip, useToast } from '../components/UI';
-import { call } from '../lib/api';
+import { call, useSession } from '../lib/api';
 import { ago } from '../lib/util';
+import { useMoney } from './Money2';
 import type { IconName } from '../components/Icon';
 
 type Balances = { currency: string; available: number; pending: number; held: number; payoutRequested: number; paid: number; gross: number; commission: number;
@@ -23,7 +25,9 @@ const STATUS_TONE: Record<string, string> = { pending: C.inkSoft, available: C.m
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const shiftMonth = (m: string, d: number) => { const [y, mo] = m.split('-').map(Number); const t = new Date(Date.UTC(y, mo - 1 + d, 1)); return t.toISOString().slice(0, 7); };
 
-export function EarnDashboard({ navigation }: any) {
+/** Starts again for another account: one person's earnings never stay on the screen for the next, and a late answer has nowhere to land. */
+export function EarnDashboard(p: any) { const account = useSession(s => s.activeId); return <Dashboard key={account} {...p} />; }
+function Dashboard({ navigation }: any) {
   const [tab, setTab] = useState<'overview' | 'activity' | 'statement'>('overview');
   const [bal, setBal] = useState<Balances | null>(null); const [st, setSt] = useState<Status | null>(null);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -34,6 +38,7 @@ export function EarnDashboard({ navigation }: any) {
     catch (e: any) { setErr(/switched off/i.test(e?.message ?? '') ? 'Earn is switched off right now. Money features open when VibeLoop turns them on in your region.' : (e?.message ?? 'Could not load your earnings')); }
     finally { setBusy(false); }
   }, []);
+  usePulled(() => load());
   useEffect(() => { load(); }, [load]);
   return (
     <View style={{ flex: 1 }}>
@@ -53,7 +58,7 @@ export function EarnDashboard({ navigation }: any) {
 
 function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: Status | null; navigation: any; reload: () => void; show: (m: string, k?: 'ok' | 'err') => void }) {
   const kinds = Object.entries(bal.byKind || {}).filter(([k]) => k !== 'payout').sort((a, b) => b[1] - a[1]);
-  const [applying, setApplying] = useState(false);
+  const [applying, setApplying] = useState(false); const books = useMoney('creatorBooks'), sales = useMoney('creatorSales'); const ads = useConfig(x => x.cfg.features.adsManager === true && x.cfg.features.partnerships === true);
   const apply = async () => {
     setApplying(true);
     try { await call('POST', '/me/earn/apply', { features: ['tips', 'gifts', 'memberships'] }); show('Application sent — the team will review it'); reload(); }
@@ -75,7 +80,12 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
         style={{ marginTop: S.md }} onPress={() => navigation.navigate('Payout')} />
       <Row icon="user" title={$t("app.screens.Earn.memberships", "Memberships")} sub={$t("app.screens.Earn.your_tiers_and_members", "Your tiers and members")} onPress={() => navigation.navigate('Memberships', { tab: 'tiers' })} />
       <Row icon="gift" title={$t("app.screens.Earn.support", "Support")} sub={$t("app.screens.Earn.tip_jar_pausing_tips_refund_policy_gifts", "Tip jar, pausing tips, refund policy, gifts")} onPress={() => navigation.navigate('EarnTools')} />
+      {books ? <Row icon="chart" title={$t("app.screens.Earn.costs_and_profit", "Costs and profit")} sub={$t("app.screens.Earn.costs_and_profit_sub", "Your costs, supporters and an estimate")} onPress={() => navigation.navigate('CreatorBooks')} /> : null}
+      {sales ? <Row icon="shop" title={$t("app.screens.Earn.shop_links_sessions", "Shop links and sessions")} sub={$t("app.screens.Earn.shop_links_sessions_sub", "Links, booked sessions, shared sales")} onPress={() => navigation.navigate('CreatorSales')} /> : null}
+      {ads ? <Row icon="shop" title={$t("app.screens.Earn.partnerships", "Partnerships")} sub={$t("app.screens.Earn.paid_work_with_businesses", "Paid work with businesses")} onPress={() => navigation.navigate('Marketplace')} /> : null}
+      {sales ? <Row icon="calendar" title={$t("app.screens.Earn.my_sessions", "My sessions")} sub={$t("app.screens.Earn.one_to_one", "1:1 time you booked")} onPress={() => navigation.navigate('Coaching')} /> : null}
       <LoopMetrics />
+      <FeesCard navigation={navigation} />
       <Section title={$t("app.screens.Earn.by_stream", "By stream")}>
         <Card>{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{paise(v)}</Text>} />)
           : <Text style={T.small}>{$t("app.screens.Earn.no_earnings_yet_props_gifts_memberships_", "No earnings yet. Props, gifts, memberships and Kiosk sales show up here once someone pays.")}</Text>}</Card>
@@ -108,6 +118,7 @@ function Activity() {
       setItems(before ? x => [...x, ...r.items] : r.items); setNext(r.next);
     } catch (e: any) { setErr(e?.message ?? 'Could not load activity'); } finally { setBusy(false); }
   };
+  usePulled(() => load());
   useEffect(() => { load(); }, [kind]);
   return (
     <View style={{ marginTop: S.md }}>
@@ -162,6 +173,28 @@ function StatementView() {
   );
 }
 
+type Fees = { fees: { kind: string; feePct: number; youKeepPct: number }[]; month: { label: string; earned: number; fee: number; sales: number; refunds: number } };
+/** R137: what VibeLoop keeps of each kind of sale, before anyone pays. Every number is the server's. OFF: features.creatorFees. */
+function FeesCard({ navigation }: any) {
+  const on = useConfig(x => (x.cfg.features as any).creatorFees === true); const [f, setF] = useState<Fees | null>(null); const [err, setErr] = useState(false);
+  const load = () => { setErr(false); call<Fees>('GET', '/me/earnings/fees').then(setF).catch(() => setErr(true)); };
+  usePulled(() => { if (on) load(); });
+  useEffect(() => { if (on) load(); }, [on]);
+  if (!on) return null;
+  return (
+    <Section title={$t("app.screens.Earn.fees_and_this_month", "Fees and this month")}>
+      <Card>
+        {err ? <Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ alignSelf: 'flex-start' }} /> : !f ? <ActivityIndicator color={C.violet} /> : <>
+          <Row icon="cash" title={$t("app.screens.Earn.earned_this_month", "Earned this month")} sub={`${$t("app.screens.Earn.sales", "Sales")}: ${f.month.sales} · ${$t("app.screens.Earn.refunds", "Refunds")}: ${f.month.refunds} · ${$t("app.screens.Earn.platform_fee", "Platform fee")}: ${paise(f.month.fee)}`} right={<Text style={{ fontWeight: '700', color: f.month.earned < 0 ? C.danger : C.money }}>{paise(f.month.earned)}</Text>} />
+          {f.fees.map(x => <Row key={x.kind} icon={KIND_ICON[x.kind] ?? 'cash'} title={KIND_LABEL[x.kind] ?? x.kind} sub={`${$t("app.screens.Earn.you_keep", "You keep")} ${x.youKeepPct}%`} right={<Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.Earn.fee", "Fee")} {x.feePct}%</Text>} />)}
+          <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Earn.fees_note", "The fee comes out of each sale. The buyer pays nothing extra for it.")}</Text>
+        </>}
+        <Row icon="star" title={$t("app.screens.Earn.my_plan", "My plan")} sub={$t("app.screens.Earn.my_plan_sub", "What you pay VibeLoop and when it renews")} onPress={() => navigation.navigate('Subscription')} />
+      </Card>
+    </Section>
+  );
+}
+
 /** PRD-187/189: real Loop numbers from GET /me/earn/loop-metrics. "—" means not enough data yet; nothing is estimated. */
 function LoopMetrics() {
   const [m, setM] = useState<any>(null);
@@ -172,8 +205,8 @@ function LoopMetrics() {
     <Section title={$t("app.screens.Earn.loops_supporters", "Loops & supporters")}>
       <StatStrip items={[{ label: 'Testing', value: String(m.loops.testing) }, { label: 'Finished', value: String(m.loops.finished) }, { label: 'Released', value: String(m.loops.released) }, { label: 'Release rate', value: pct(m.conversionRate) }]} />
       <Card style={{ marginTop: 8 }}>
-        <Row icon="users" title={$t("app.screens.Earn.paying_supporters", "Paying supporters")} sub={$t("app.screens.Earn.people_who_have_paid_you_at_least_once", "People who have paid you at least once")} right={<Text style={{ fontWeight: '700' }}>{m.verifiedRelationships}</Text>} />
-        <Row icon="cash" title={$t("app.screens.Earn.cost_per_paying_supporter", "Cost per paying supporter")} sub={m.costLogged ? 'From the costs you logged' : 'Log your costs to see this'} right={<Text style={{ fontWeight: '700' }}>{m.costPerVerifiedRelationship == null ? '—' : `₹${(m.costPerVerifiedRelationship / 100).toLocaleString('en-IN')}`}</Text>} />
+        <Row icon="users" title={$t("app.screens.Earn.paying_supporters", "Paying supporters")} sub={$t("app.screens.Earn.people_who_have_paid_you_at_least_once", "People who have paid you at least once")} right={<Text style={{ fontWeight: '700', color: C.ink }}>{m.verifiedRelationships}</Text>} />
+        <Row icon="cash" title={$t("app.screens.Earn.cost_per_paying_supporter", "Cost per paying supporter")} sub={m.costLogged ? 'From the costs you logged' : 'Log your costs to see this'} right={<Text style={{ fontWeight: '700', color: C.ink }}>{m.costPerVerifiedRelationship == null ? '—' : `₹${(m.costPerVerifiedRelationship / 100).toLocaleString('en-IN')}`}</Text>} />
         <Text style={[T.small, { marginTop: 6 }]}>“—” means not enough data yet. Nothing here is estimated.</Text>
       </Card>
     </Section>

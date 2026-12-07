@@ -12,9 +12,9 @@ def test_hub_for_candidate_and_employer(client, admin, riya):
     u1 = candidate(client)
     client.post(f"/hiring/jobs/{j['id']}/apply", headers=u1, json={"answers": ["3"], "consent": True})
     e = client.get("/pro/home", headers=riya).json()
-    assert e["hiring"]["employer"]["canPost"] and e["hiring"]["employer"]["byStatus"] == {"open": 1} and e["organisation"]["verified"]
+    assert e["hiring"]["employer"]["canPost"] and e["hiring"]["employer"]["byStatus"] == {"open": 1} and e["organisation"]["verified"] and e["organisation"]["owner"]
     c = client.get("/pro/home", headers=u1).json()
-    assert c["hiring"]["candidate"]["byStatus"] == {"applied": 1} and c["profile"]["optIn"]
+    assert c["hiring"]["candidate"]["byStatus"] == {"applied": 1} and c["profile"]["optIn"] and not c["organisation"]["owner"]
     assert not any(s["id"] == "post_job" for s in c["nextSteps"])
 
 def test_hub_for_teen(client, riya):

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { GOALS, goalLabel, resultView, canArchive, pkgSummary } from '../src/goals.ts';
+import { GOALS, goalsOffered, isGoalResults, goalLabel, resultView, canArchive, pkgSummary } from '../src/goals.ts';
 
 const rs = (p: number) => `₹${(p / 100).toFixed(2)}`;
 
@@ -17,6 +17,7 @@ test('a goal the server cannot measure shows no number, not even 0', () => {
   assert.equal(v.value, 'Not measured'); assert.equal(v.note, 'Not measured yet.');
   const m = resultView({ objective: 'leads', label: 'Leads', measured: true, count: 1234, costPer: 5000, note: null }, rs);
   assert.equal(m.value, '1,234'); assert.equal(m.note, '₹50.00 per result');
+  assert.equal(resultView({ objective: 'leads', label: 'Leads', measured: true, count: null, costPer: null, note: null }, rs).value, 'Hidden');
   assert.equal(resultView({ objective: 'leads', label: 'Leads', measured: true, count: 0, costPer: null, note: null }, rs).value, '0');
 });
 
@@ -28,4 +29,15 @@ test('only finished, cancelled or rejected campaigns can be archived', () => {
 test('a package says its price, length and goal', () => {
   assert.equal(pkgSummary({ id: 'p1', name: 'Starter', price: 99900, days: 7, objective: 'reach', impressions: 20000 }, rs), '₹999.00 · 7 days · Reach · about 20,000 impressions');
   assert.equal(pkgSummary({ id: 'p2', name: 'Day', price: 10000, days: 1, objective: 'followers' }, rs), '₹100.00 · 1 day · Followers');
+});
+
+test('an unexpected /results answer is not shown and never breaks the page (e2e stubs answer [])', () => {
+  for (const r of [[], {}, null, 'x', { objective: 'reach' }]) assert.equal(isGoalResults(r), false);
+  assert.equal(isGoalResults({ objective: 'leads', label: 'Leads', measured: true, count: 1, costPer: null, note: null }), true);
+  assert.equal(goalLabel(undefined as unknown as string), '');
+});
+
+test('a goal the admin switched off is not offered; one already chosen stays, marked', () => {
+  assert.equal(goalsOffered(undefined, 'reach').length, GOALS.length); assert.ok(!goalsOffered(['leads'], 'reach').some(g => g[0] === 'leads'));
+  assert.deepEqual(goalsOffered(['reach'], 'reach')[0], ['reach', 'Reach (not offered now)']);
 });

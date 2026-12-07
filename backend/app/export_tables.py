@@ -5,9 +5,27 @@ is not plainly known to both."""
 # The row is the person's own: the columns they get. Every column is here or in DROP (a new one is left out, and the test fails until it is placed).
 OWN = {t: cols.split() for t, cols in {
     "advertisers": "id owner_id business_name legal_name email phone category website address tax_id representative status at",
+    "loop_sessions": "id module side host_id title about kind how area place starts_at minutes seats status at",
+    "loop_help_answers": "check_id user_id status at",
+    "loop_queues": "id owner_id title area open most last at",
+    "loop_tickets": "id queue_id user_id number status at",
+    "loop_records": "id module conv_id user_id title about status due_at file_id at",
+    "loop_record_people": "record_id user_id step status text at",
+    "loop_post_replies": "post_id user_id status text amount confirmed at",
+    "loop_post_comments": "id post_id user_id text at",
+    "loop_session_people": "session_id user_id status swap note rating feedback attended at",
+    "loop_session_items": "id session_id user_id done at",
+    "loop_alerts": "user_id module area at last_at",
+    "search_names": "user_id word",
+    "loop_quizzes": "id session_id host_id q options correct status at",
+    "loop_quiz_answers": "quiz_id user_id choice at",
+    "loop_battle_votes": "battle_id user_id choice at",
     "assets": "id owner_id title kind hue synthetic core_identity versions",
+    "travel_trip_people": "trip_id user_id state at",   # R154: trips one is asked to
+    "travel_saves": "id user_id place area note budget month visited at",   # R154: the travel list
     "b10_countdowns": "id owner_id title event_at reminded at",
     "credit_entries": "id user_id delta reason ref at",
+    "access_requests": "id user_id feature mode note status reason sent_at decided_at",   # R136
     "badges": "id user_id code source ref at",                                   # R78
     "assessment_attempts": "id user_id area level score shown started_at finished_at",   # R78: no item ids or picks (they point at the bank)
     "competition_entries": "id competition_id name captain_id status at",        # R78: the person's own entry (as captain)
@@ -102,7 +120,7 @@ OWN = {t: cols.split() for t, cols in {
     "b7_chores": "id conv_id created_by title every_days due_at last_at at",
     "b7_habit_checks": "id habit_id user_id day at",
     "b7_santas": "id conv_id organiser_id title budget status at",
-    "b7_trips": "id conv_id created_by title at",
+    "b7_trips": "id conv_id created_by title starts at",
     "b7_watch_items": "id conv_id added_by title kind at",
     "b8_away_notes": "user_id text enabled start_min end_min tz_min at",
     "b8_emergency_cards": "user_id blood allergies meds notes contacts at updated_at",
@@ -136,10 +154,16 @@ OWN = {t: cols.split() for t, cols in {
     "live_events": "id author_id title at hue status started_at ended_at peak_viewers",
     "loops": "id owner_id title template size_limit min_score window_hours status opened_at silent paid_only fail_reason demo",
     "meeting_participants": "meeting_id user_id role response proposed_at recording_consent attended joined_at",   # HGV2-21
-    "meetings": "id code host_id org_id kind title agenda starts_at duration_min mode place application_id status recording minutes reminded pruned at updated_at",
+    "meetings": "id code host_id org_id kind title agenda starts_at duration_min mode place status recording minutes at updated_at",
     "message_receipts": "message_id user_id delivered_at read_at",
     "notices": "id user_id kind route read at module",
     "orbit_positions": "owner_id lat lng at",
+    "onetap_orders": "id user_id app remote_ref state total_minor currency at updated_at",
+    "trust_docs": "id user_id kind last4 status reason reupload_due valid_until decided_at at",   # R123: masked only, never numbers or files
+    "trust_checks": "id user_id kind slab scope status reason at decided_at",
+    "trust_seals": "user_id type plan months scope from_at until show_glow show_hush status revoked_reason",
+    "trust_seal_orders": "order_id user_id type months refunded at",
+    "trust_consents": "id user_id check_id purpose notice_version granted_at withdrawn_at",
     "orders": "id user_id kind ref_id creator_id amount currency provider provider_ref test_mode status fee note at paid_at",
     "pacts": "id conv_id created_by title due_at at",
     "payouts": "id creator_id amount status at",
@@ -174,11 +198,21 @@ OWN = {t: cols.split() for t, cols in {
 # Columns of those rows that hold other people's words, ids or choices, a staff member's, or secrets.
 DROP = {t: cols.split() for t, cols in {
     "credit_entries": "by",   # the staff member who granted it
+    "loop_sessions": "conv_id reminded alerted",
+    "loop_queues": "stopped",
+    "loop_records": "reminded",
+    "loop_session_items": "text",   # the host's words
+    "access_requests": "decided_by",   # R136: the staff member who decided
     "badges": "verified_by",  # R78: a staff handle or "server"
     "assessment_attempts": "items expires_at",   # R78: ids of bank questions (staff content) and the picks on them; the deadline says nothing
     "competition_entries": "members",   # R78: the other team members' ids
     "job_applications": "contact_enc call_link_id",   # encrypted at rest; a call link is a join secret
     "orders": "pay_url",      # a payment page: never given out again in an export (#389)
+    "onetap_orders": "client_key asked_hash text_enc purge_at",
+    "trust_docs": "number_enc number_bidx fields_enc files_enc files_purge_at version",   # R123: encrypted values, the duplicate index and blob names never leave
+    "trust_checks": "docs order_id provider provider_ref decided_by version",   # decided_by: staff names never go to the person
+    "trust_seals": "check_id",
+    "trust_consents": "subject_ref doc_id keep_until",   # the person→subject_ref link is never exported (vibeloop5)   # keys of the connection; the text is shown and can be read in the app (GET /onetap/orders)
     "b16_recipe_cards": "title ingredients steps minutes servings source_id",   # a shared card can be a copy of someone else's recipe
     "advertisers": "review_note reviewed_by",
     "b10_countdowns": "subscribers",
@@ -228,7 +262,7 @@ DROP = {t: cols.split() for t, cols in {
     "live_events": "room audience",
     "loops": "drafts members notes dna invite",
     "meeting_participants": "feedback",   # the host's notes about a candidate, never shown to them
-    "meetings": "action_items",   # can name other people as owners
+    "meetings": "action_items application_id reminded pruned",   # action items can name other people as owners
     "notices": "title body params",
     "pacts": "items",
     "payouts": "token_id reviewed_by",
@@ -248,6 +282,8 @@ DROP = {t: cols.split() for t, cols in {
 
 # Two people in one row: for each side's column, what that side may have. A side that is missing gets nothing, not even that the row exists.
 TWO = {t: {side: cols.split() for side, cols in v.items()} for t, v in {
+    "loop_posts": {"owner_id": "id module side type kind title about area price photo options status expires_at at", "chosen_id": "id module type kind title status at"},      # the one chosen sees the post they agreed to, not the owner's other choices
+    "loop_battles": {"a_user": "a_post a_loop status ends_at at", "b_user": "b_post b_loop status ends_at at"},
     "b10_compliment_cards": {"from_id": "template message"}, "b10_nods": {"from_id": "area_key"}, "b11_shoutouts": {"from_id": "note"}, "b11_swap_pairs": {},
     "b13_lang_requests": {"from_id": "message"}, "b14_group_roles": {"user_id": "conv_id label"}, "b15_appreciations": {"from_id": "conv_id week text"},
     "b15_wake_calls": {"from_id": "due_at note", "to_id": "due_at status on_time woke_at"}, "b16_workout_nudges": {"from_id": "conv_id"},

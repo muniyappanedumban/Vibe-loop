@@ -23,7 +23,7 @@ def test_rotation_and_reuse_detection(client):
 def test_garbage_and_forged_tokens_do_nothing(client):
     s = signin(client); sid = s["refreshToken"].split(".")[0]
     for bad in ("x" * 30, f"{sid}.1.not-the-secret-at-all-xxxx", f"{sid}.0.whatever-whatever-whatever"):
-        assert client.post("/auth/refresh", json={"refreshToken": bad}).status_code == 401
+        r = client.post("/auth/refresh", json={"refreshToken": bad}); assert r.status_code == 401 and r.json()["code"] == "session_ended"   # the app signs out on this code only
     assert client.post("/auth/refresh", json={"refreshToken": s["refreshToken"]}).status_code == 200   # a forged guess didn't revoke the real session
 
 def test_signout_everywhere_kills_refresh(client):
@@ -38,6 +38,22 @@ def test_racing_refreshes_get_the_same_pair(client):
     b = client.post("/auth/refresh", json={"refreshToken": rt1})                  # the second tab, a moment later
     assert b.status_code == 200 and b.json()["refreshToken"] == a["refreshToken"]   # same new pair, no logout
     assert client.post("/auth/refresh", json={"refreshToken": a["refreshToken"]}).status_code == 200
+
+def _later(rt, ms=3_600_000):
+    """As if the last renewal (and what was seen of the session since) were an hour ago."""
+    with SessionLocal() as db:
+        sid = rt.split(".")[0]; k = db.get(M.KV, ("refresh", sid)); k.value = {**k.value, "rotAt": k.value["rotAt"] - ms}; db.get(M.AuthSession, sid).last_seen -= ms; db.commit()
+
+def test_an_answer_that_never_arrived_is_not_a_theft(client):
+    rt1 = signin(client)["refreshToken"]; lost = client.post("/auth/refresh", json={"refreshToken": rt1}).json(); _later(rt1)
+    again = client.post("/auth/refresh", json={"refreshToken": rt1}); assert again.status_code == 200 and again.json()["refreshToken"] == lost["refreshToken"]
+    assert client.get("/me", headers={"Authorization": f"Bearer {again.json()['token']}"}).status_code == 200
+
+def test_the_old_code_after_the_new_pair_was_used_is_a_theft(client):
+    rt1 = signin(client)["refreshToken"]; new = client.post("/auth/refresh", json={"refreshToken": rt1}).json()
+    assert client.get("/me", headers={"Authorization": f"Bearer {new['token']}"}).status_code == 200      # at once: the once-a-minute write must not hide it
+    _later(rt1); assert client.post("/auth/refresh", json={"refreshToken": rt1}).status_code == 401
+    assert client.post("/auth/refresh", json={"refreshToken": new["refreshToken"]}).status_code == 401
 
 def test_reuse_detected_after_many_rotations(client):
     s = signin(client); first = s["refreshToken"]; cur = first

@@ -1,3 +1,5 @@
+import { motionStyle } from '../theme/designMotion';
+import { design } from '../theme/designs';
 import { t as $t } from './config';
 import { DUR, SPRING } from '../theme/motionTokens';
 // #103 Motion kit — one place for the app's movement. Built on React Native Animated with the native driver (60 fps,
@@ -5,17 +7,28 @@ import { DUR, SPRING } from '../theme/motionTokens';
 // instantly and nothing bounces, pulses or shimmers.
 import React, { useEffect, useRef, useState } from 'react';
 import { Modal, ModalProps, AccessibilityInfo, Animated, Easing, Image, Pressable, PressableProps, Text, TextStyle, View, ViewStyle, StyleProp } from 'react-native';
+import { Icon, type IconName } from '../components/Icon';
 import { C } from '../theme/tokens';
+import { buzz, isPlain, onPlainChange } from './comfort';
 
-let reduce = false; const subs = new Set<(v: boolean) => void>();
+let reduce = false; let osReduce = false; const subs = new Set<(v: boolean) => void>();
 // EM-04 #360 motion token: an admin can switch app animations off (motion.enabled=false); the device's Reduce Motion
 // setting still always wins. Theme tokens are applied before the app loads, so reading them once here is enough.
 const adminOff = () => { try { return require('../theme/applyTheme').TOKENS.social?.motion?.enabled === false; } catch { return false; } };
-reduce = adminOff();
-AccessibilityInfo.isReduceMotionEnabled?.().then(v => { reduce = !!v || adminOff(); subs.forEach(f => f(reduce)); }).catch(() => {});
-AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { reduce = !!v || adminOff(); subs.forEach(f => f(reduce)); });
-export const reduceMotion = () => reduce;
-export function useReduceMotion() {
+// Curated #048: the person's plain mode stops animations too.
+const recount = () => { const v = osReduce || adminOff() || isPlain(); if (v === reduce) return; reduce = v; subs.forEach(f => f(v)); };
+recount(); onPlainChange(recount);
+AccessibilityInfo.isReduceMotionEnabled?.().then(v => { osReduce = !!v; recount(); }).catch(() => {});
+AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => { osReduce = !!v; recount(); });
+const here = (m: unknown) => (m === 'chat' ? 'chat' as const : 'social' as const);
+export const reduceMotion = () => allStill(useConfig.getState().cfg, here(useSession.getState().module), myPicks(), reduce);
+/** The one setting every motion helper reads (motionRules.allStill). */
+export function useReduceMotion(): boolean {
+  const phone = usePhoneStill(); const picks = useMyPicks(); const side = useSession(s => here(s.module));
+  return useConfig(s => allStill(s.cfg, side, picks, phone));
+}
+/** The phone's Reduce Motion, plain mode or the theme's switch alone: useMotion adds the rest per place, by the place's own side. */
+function usePhoneStill() {
   const [v, setV] = useState(reduce);
   useEffect(() => { subs.add(setV); return () => { subs.delete(setV); }; }, []);
   return v;
@@ -31,7 +44,7 @@ export function PressScale({ children, style, scaleTo = 0.96, ...p }: Omit<Press
   const s = useRef(new Animated.Value(1)).current; const rm = useReduceMotion();
   const to = (v: number) => { if (rm) return; Animated.spring(s, { toValue: v, useNativeDriver: ND, speed: SPRING.press.speed, bounciness: v === 1 ? SPRING.press.bounciness : 0 }).start(); };
   return (
-    <APressable {...p} onPressIn={(e: any) => { to(scaleTo); p.onPressIn?.(e); }} onPressOut={(e: any) => { to(1); p.onPressOut?.(e); }} style={[style as any, { transform: [{ scale: s }] }]}>
+    <APressable {...p} onPressIn={(e: any) => { to(scaleTo); p.onPressIn?.(e); }} onPressOut={(e: any) => { to(1); p.onPressOut?.(e); }} onPress={p.onPress ? (e: any) => { buzz(); p.onPress?.(e); } : undefined} style={[style as any, { transform: [{ scale: s }] }]}>
       {children}
     </APressable>
   );
@@ -87,8 +100,9 @@ export function PopIn({ on = true, children, style }: { on?: boolean; children: 
   return <Animated.View style={[style, { transform: [{ scale: v }] }]}>{children}</Animated.View>;
 }
 
-/** One-off celebration: emoji burst that rises and fades (first Drop, streaks, milestones). */
-export function Celebrate({ show, emoji = ['✨', '🎉', '🔥', '💫', '🥳'], onDone }: { show: boolean; emoji?: string[]; onDone?: () => void }) {
+/** One-off celebration: a burst of our own icons that rises and fades (first Drop, wins, milestones). R135: no emojis. */
+const PARTY: [IconName, string][] = [['trophy', '#E0A100'], ['star', '#E5006E'], ['spark', '#5B6CFF'], ['heart', '#E5484D'], ['gift', '#30A46C']];
+export function Celebrate({ show, onDone }: { show: boolean; onDone?: () => void }) {
   const rm = useReduceMotion(); const shapeArt = useMotionArt('admin.confetti_shapes'); const shapeOn = useMotion('admin.confetti_shapes'); const shape = shapeOn ? shapeArt : null; const parts = useRef(Array.from({ length: 10 }, () => new Animated.Value(0))).current;
   useEffect(() => {
     if (!show) return;
@@ -99,10 +113,10 @@ export function Celebrate({ show, emoji = ['✨', '🎉', '🔥', '💫', '🥳'
   if (!show) return null;
   return (
     <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}>
-      {rm ? <Text style={{ fontSize: 48 }}>{emoji[0]}</Text> : parts.map((p, i) => {
+      {rm ? <Icon name={PARTY[0][0]} color={PARTY[0][1]} size={48} /> : parts.map((p, i) => {
         const x = (i - 4.5) * 22; return (
-          <Animated.Text key={i} style={{ position: 'absolute', fontSize: 30, opacity: p.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }),
-            transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, x * 1.6] }) }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [20, -160 - (i % 3) * 40] }) }, { scale: p.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0.4, 1.2, 0.9] }) }] }}>{shape ? <Image source={{ uri: artUri(shape.url) }} style={{ width: 28, height: 28 }} /> : emoji[i % emoji.length]}</Animated.Text>); })}
+          <Animated.View key={i} style={{ position: 'absolute', opacity: p.interpolate({ inputRange: [0, 0.7, 1], outputRange: [1, 1, 0] }),
+            transform: [{ translateX: p.interpolate({ inputRange: [0, 1], outputRange: [0, x * 1.6] }) }, { translateY: p.interpolate({ inputRange: [0, 1], outputRange: [20, -160 - (i % 3) * 40] }) }, { scale: p.interpolate({ inputRange: [0, 0.2, 1], outputRange: [0.4, 1.2, 0.9] }) }] }}>{shape ? <Image source={{ uri: artUri(shape.url) }} style={{ width: 28, height: 28 }} /> : <Icon name={PARTY[i % PARTY.length][0]} color={PARTY[i % PARTY.length][1]} size={30} />}</Animated.View>); })}
     </View>
   );
 }
@@ -120,21 +134,16 @@ export function ListSkeleton({ rows = 4, label = 'Loading' }: { rows?: number; l
 // (Theme Studio → theme.<social|chat>.motion.enabled), the place's area or the place itself is switched off
 // (config `motion`), or the phone's Reduce Motion is on. Unknown keys are off (typos never animate).
 import CATALOGUE from './motionCatalogue.json';
-import { useConfig } from './config';
-type Row = { key: string; area: string; default: boolean; upload: boolean; heavy: boolean };
+import { placeAllowed, type Row } from './motionAllow';
+import { allStill, type MotionPicks } from './motionRules';
+import { useSession } from './api';
 const ROWS: Record<string, Row> = Object.fromEntries((CATALOGUE as Row[]).map(r => [r.key, r]));
-export function motionAllowed(cfg: any, key: string, reduced: boolean): boolean {
-  const r = ROWS[key]; if (!r || reduced) return false;
-  const mod = key.startsWith('hush.') ? 'chat' : 'social';
-  if (cfg?.theme?.[mod]?.motion?.enabled === false) return false;
-  const m = cfg?.motion ?? {};
-  if (m.areas?.[r.area] === false) return false;
-  const p = m.places?.[key];
-  return typeof p === 'boolean' ? p : r.default;
-}
+export function motionAllowed(cfg: any, key: string, reduced: boolean, picks?: MotionPicks): boolean { return placeAllowed(ROWS[key], cfg, key, reduced, picks); }
+import { useConfig } from './config';
+import { myPicks, useMyPicks } from './motionPick';
 export function useMotion(key: string): boolean {
-  const rm = useReduceMotion();
-  return useConfig(s => motionAllowed(s.cfg, key, rm));   // a boolean selector: a bubble re-renders only when ITS answer changes
+  const rm = usePhoneStill(); const picks = useMyPicks();
+  return useConfig(s => motionAllowed(s.cfg, key, rm, picks));   // a boolean selector: a bubble re-renders only when ITS answer changes
 }
 /** Admin artwork for a slot (GET /motion/assets, cached for the session). null → use the built-in art. */
 let assets: Record<string, { url: string; alt: string }> | null = null; let loading: Promise<void> | null = null; const aSubs = new Set<() => void>();
@@ -162,12 +171,13 @@ import { fxShouldRun } from './fxRule';
 export function Fx({ on, kind, trigger, loop, changesOnly = false, children, style }: { on: boolean; kind: FxKind; trigger?: unknown; loop?: boolean; changesOnly?: boolean; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const v = useRef(new Animated.Value(on && !changesOnly ? 0 : 1)).current; const seen = useRef<{ mounted: boolean; prev: unknown }>({ mounted: false, prev: trigger });
   const looping = loop ?? (kind === 'sway' || kind === 'float' || kind === 'nudge');
+  const ms = motionStyle(design());   // R110: how this design draws the motion (no design = today's)
   useEffect(() => {
     const run_ = fxShouldRun(changesOnly, seen.current.mounted, seen.current.prev, trigger); seen.current = { mounted: true, prev: trigger };
     if (!on || !run_) { v.setValue(1); return; }
     v.setValue(0);
-    const run = kind === 'pop' || kind === 'stamp' ? Animated.spring(v, { toValue: 1, useNativeDriver: ND, speed: 16, bounciness: kind === 'stamp' ? 6 : 12 })
-      : Animated.timing(v, { toValue: 1, duration: looping ? DUR.story : kind === 'wobble' ? DUR.wobble : DUR.base, easing: looping ? Easing.inOut(Easing.sin) : Easing.out(Easing.cubic), useNativeDriver: ND });
+    const run = kind === 'pop' || kind === 'stamp' ? Animated.spring(v, { toValue: 1, useNativeDriver: ND, speed: ms.speed, bounciness: kind === 'stamp' ? Math.min(6, ms.bounce) : ms.bounce })
+      : Animated.timing(v, { toValue: 1, duration: looping ? DUR.story : kind === 'wobble' ? DUR.wobble : ms.ms ?? DUR.base, easing: looping ? Easing.inOut(Easing.sin) : Easing.out(Easing.cubic), useNativeDriver: ND });
     if (looping) { const l = Animated.loop(Animated.sequence([run, Animated.timing(v, { toValue: 0, duration: DUR.story, easing: Easing.inOut(Easing.sin), useNativeDriver: ND })])); l.start(); return () => l.stop(); }
     run.start();
   }, [on, trigger]);
@@ -175,11 +185,11 @@ export function Fx({ on, kind, trigger, loop, changesOnly = false, children, sty
   if (!on) return <Animated.View style={style}>{children}</Animated.View>;
   const t: any[] = []; let opacity: any = 1;
   switch (kind) {
-    case 'pop': t.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }); break;
+    case 'pop': t.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [ms.popFrom, 1] }) }); break;
     case 'stamp': t.push({ scale: v.interpolate({ inputRange: [0, 1], outputRange: [1.6, 1] }) }); opacity = v; break;
-    case 'rise': t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) }); opacity = v; break;
+    case 'rise': t.push(ms.depth ? { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) } : { translateY: v.interpolate({ inputRange: [0, 1], outputRange: [ms.rise, 0] }) }); opacity = v; break;
     case 'drop': t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) }); opacity = v; break;
-    case 'slide': t.push({ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }); opacity = v; break;
+    case 'slide': t.push(ms.depth ? { scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) } : { translateX: v.interpolate({ inputRange: [0, 1], outputRange: [ms.slide, 0] }) }); opacity = v; break;
     case 'wobble': t.push({ translateX: v.interpolate({ inputRange: [0, 0.25, 0.5, 0.75, 1], outputRange: [0, -6, 5, -3, 0] }) }); break;
     case 'sway': t.push({ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['-8deg', '8deg'] }) }); break;
     case 'nudge': t.push({ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }); break;

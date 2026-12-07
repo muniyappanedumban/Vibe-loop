@@ -23,10 +23,12 @@ import uuid
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .kvutil import kv_by, kv_ms_col
+from .ratelimit import client_ip, enforce_write
 from .security import audit, current_user
 from .perms import perm
 
@@ -49,6 +51,8 @@ def faq_answer(db: Session, text: str) -> dict | None:
     return None
 STAFF = perm("content")
 DAY = 86_400_000
+NS, KEEP = "assistantConv", 200      # one conversation keeps its newest 200 messages
+def _of(u: M.User): return kv_by(NS, "user", u.id)
 DEFAULTS = {"enabled": True, "retentionDays": 30}
 LABEL = {"en": "Saathi · automated help", "hi": "साथी · स्वचालित सहायता", "ta": "சாத்தி · தானியங்கி உதவி"}
 TEXT = {
@@ -83,7 +87,7 @@ def mask(text: str) -> tuple[str, bool]:
 def intent(text: str) -> str:
     t = text.lower()
     for k, words in INTENTS.items():
-        if any(w in t for w in words): return k
+        if any(re.search(rf"(?<![a-z]){re.escape(w)}{'' if w.endswith('-') else 's?(?![a-z])'}", t) if w.isascii() else w in t for w in words): return k      # whole words: "personal" isn't "person"
     return "help"
 
 def _conv(db: Session, u: M.User, cid: str) -> tuple[M.KV, dict]:
@@ -95,21 +99,23 @@ def _conv(db: Session, u: M.User, cid: str) -> tuple[M.KV, dict]:
 def _save(db: Session, r: M.KV, v: dict): r.value = v; db.flush()
 
 def purge(db: Session) -> int:
-    """Retention: conversations older than retentionDays are deleted (called on new conversations)."""
-    cut = M.now_ms() - settings(db)["retentionDays"] * DAY; n = 0
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "assistantConv")):
-        if (r.value or {}).get("at", 0) < cut: db.delete(r); n += 1
-    return n
+    """Retention: conversations older than retentionDays are deleted (hourly, routes_trust.purge_loop)."""
+    ns, at = kv_ms_col(NS, "at")
+    n = db.execute(delete(M.KV).where(ns, at < M.now_ms() - settings(db)["retentionDays"] * DAY).execution_options(synchronize_session=False)).rowcount or 0
+    db.commit(); return n
 
 
 class NewIn(BaseModel): module: Literal["glow", "hush"] = "glow"; lang: str = Field(default="en", max_length=5)
 
 @router.post("/assistant/conversations")
-def start(b: NewIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def start(b: NewIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     if not settings(db)["enabled"]: raise HTTPException(403, "Saathi is switched off right now — use Help or Speak Up")
-    purge(db)
+    from .ai_stop import refuse, refuse_own
+    refuse_own(u); refuse(db); enforce_write("assistant", u.id, client_ip(req))
     cid = "asc_" + uuid.uuid4().hex[:16]; lang = b.lang.lower() if b.lang.lower() in LABEL else "en"
+    from .config_resolver import english_only_now
+    if english_only_now(db): lang = "en"      # R100: English only while languagePacks is OFF
     v = {"user": u.id, "module": b.module, "lang": lang, "at": M.now_ms(), "messages": [{"from": "saathi", "text": _t("hello", lang), "at": M.now_ms()}]}
     db.add(M.KV(ns="assistantConv", key=cid, value=v)); db.commit()
     return {"id": cid, "label": LABEL[lang], "automated": True, **v}
@@ -118,8 +124,9 @@ class MsgIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 
 @router.post("/assistant/conversations/{cid}/messages")
 def message(cid: str, b: MsgIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .ratelimit import enforce_write, client_ip
     _on(db, u); enforce_write("assistant", u.id, client_ip(req))
+    from .ai_stop import refuse, refuse_own   # R114 port: the AI emergency stop and the person's own AI switch
+    refuse_own(u); refuse(db)
     r, v = _conv(db, u, cid); lang = v["lang"]; v.pop("last", None)   # a "this helped" only ever credits the latest suggestion
     text, had_secret = mask(b.text.strip())
     v["messages"].append({"from": "user", "text": text, "at": M.now_ms()})
@@ -154,7 +161,7 @@ def message(cid: str, b: MsgIn, req: Request, u: M.User = Depends(current_user),
         else:
             parts.append(_t("noanswer", lang)); reply["offerHandover"] = True
     reply["text"] = "\n".join(parts); reply["intent"] = kind
-    v["messages"].append({k: reply[k] for k in ("from", "text", "at", "intent")}); v["at"] = M.now_ms()
+    v["messages"].append({k: reply[k] for k in ("from", "text", "at", "intent")}); v["messages"] = v["messages"][-KEEP:]; v["at"] = M.now_ms()
     _save(db, r, v); db.commit(); return reply
 
 class HandoverIn(BaseModel): consent: bool
@@ -170,7 +177,7 @@ def handover(cid: str, b: HandoverIn, u: M.User = Depends(current_user), db: Ses
     now = M.now_ms()
     lines = [f"{'You' if m['from'] == 'user' else 'Saathi'}: {m['text']}" for m in v["messages"] if m["from"] in ("user", "saathi")][-30:]
     t = M.Ticket(code=new_code(db), reporter_id=u.id, category="other", target_type="none", target_id=None,
-                 details=("[From Saathi, " + v["module"] + "]\n" + "\n".join(lines))[:2000], evidence=[], priority="normal", status="open", at=now, updated_at=now,
+                 details=("[From Saathi, " + v["module"] + "]\n" + "\n".join(lines)[-1900:]), evidence=[], priority="normal", status="open", at=now, updated_at=now,
                  history=[{"at": now, "status": "open", "public": "Passed to our team from Saathi. A person will reply here."}])
     db.add(t); db.flush(); v["ticket"] = t.code; _save(db, r, v)
     audit(db, u.handle, "assistant.handover", t.code); db.commit(); return {"ticket": t.code, "id": t.id}
@@ -179,7 +186,6 @@ class FeedbackIn(BaseModel): helpful: bool; note: str = Field(default="", max_le
 
 @router.post("/assistant/conversations/{cid}/feedback")
 def feedback(cid: str, b: FeedbackIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .ratelimit import enforce_write, client_ip
     _on(db, u); enforce_write("assistant", u.id, client_ip(req))
     r, v = _conv(db, u, cid); v["feedback"] = {"helpful": b.helpful, "note": mask(b.note)[0], "at": M.now_ms()}
     if (last := v.pop("last", None)) and v.get("module") == "glow":    # learning only from Glow-side Saathi (owner rule: nothing from Hush)
@@ -190,7 +196,7 @@ def feedback(cid: str, b: FeedbackIn, req: Request, u: M.User = Depends(current_
 @router.get("/assistant/conversations")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     cut = M.now_ms() - settings(db)["retentionDays"] * DAY
-    rows = [(r.key, r.value) for r in db.scalars(select(M.KV).where(M.KV.ns == "assistantConv")) if (r.value or {}).get("user") == u.id and r.value["at"] >= cut]
+    rows = [(r.key, r.value) for r in db.scalars(select(M.KV).where(*_of(u))) if r.value["at"] >= cut]
     return [{"id": k, "at": v["at"], "module": v["module"], "lang": v["lang"], "messages": v["messages"], "ticket": v.get("ticket")} for k, v in sorted(rows, key=lambda x: -x[1]["at"])]
 
 @router.delete("/assistant/conversations/{cid}")
@@ -199,9 +205,7 @@ def delete_one(cid: str, u: M.User = Depends(current_user), db: Session = Depend
 
 @router.delete("/assistant/conversations")
 def delete_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    n = 0
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "assistantConv")):
-        if (r.value or {}).get("user") == u.id: db.delete(r); n += 1
+    n = db.execute(delete(M.KV).where(*_of(u)).execution_options(synchronize_session=False)).rowcount or 0
     db.commit(); return {"deleted": n}
 
 
@@ -223,14 +227,14 @@ def put_settings(b: dict, a: M.User = Depends(STAFF), db: Session = Depends(get_
 @router.get("/admin/assistant/report")
 def report(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Aggregates only — staff can't read people's conversations here."""
-    convs = [r.value or {} for r in db.scalars(select(M.KV).where(M.KV.ns == "assistantConv"))]
-    intents: dict = {}; up = down = handed = unanswered = 0
-    for v in convs:
+    intents: dict = {}; total = up = down = handed = unanswered = 0
+    for v in db.scalars(select(M.KV.value).where(M.KV.ns == NS).execution_options(yield_per=500)):      # never all of them in memory
+        v = v or {}; total += 1
         for m in v.get("messages", []):
             if m.get("intent"): intents[m["intent"]] = intents.get(m["intent"], 0) + 1
             if m["from"] == "saathi" and m.get("text", "").startswith(tuple(TEXT["noanswer"].values())): unanswered += 1
         f = v.get("feedback"); up += bool(f and f["helpful"]); down += bool(f and not f["helpful"]); handed += bool(v.get("ticket"))
-    return {"conversations": len(convs), "byIntent": intents, "helpful": up, "notHelpful": down, "handedToHuman": handed, "unanswered": unanswered,
+    return {"conversations": total, "byIntent": intents, "helpful": up, "notHelpful": down, "handedToHuman": handed, "unanswered": unanswered,
             "provider": None, "note": "No generative AI provider is connected; answers come only from approved help content."}
 
 

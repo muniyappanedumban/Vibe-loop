@@ -22,6 +22,7 @@ class R:
 def rzp(client, admin):
     from app import resilience; resilience.reset()
     assert client.put("/admin/integrations", json={"razorpay": CFG}, headers=admin).status_code == 200
+    assert client.put("/admin/money/settings", json={"money": True}, headers=admin).status_code == 200      # a real gateway is asked only while money is on
     yield
     client.put("/admin/integrations", json={"razorpay": {k: "" for k in CFG}}, headers=admin); resilience.reset()
 
@@ -226,7 +227,7 @@ def test_a_payment_after_failed_is_kept_and_reported_with_the_second_purchase(cl
         assert not db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(twin or "-")).count()
 
 
-@pytest.mark.parametrize("kind,age,again,alerted", [("product", 0, True, True), ("product", 2, True, True), ("product", 2, False, False), ("subscription", 2, True, True), ("subscription", 0, True, False), ("tip", 0, True, False), ("tip", 2, False, False)])
+@pytest.mark.parametrize("kind,age,again,alerted", [("product", 0, True, True), ("product", 2, True, True), ("product", 2, False, False), ("subscription", 2, True, True), ("subscription", 0, True, True), ("tip", 0, True, False), ("tip", 2, False, False)])
 def test_a_pending_order_paid_after_a_second_one_is_reported(client, kind, age, again, alerted):
     """Its page can't be reopened after a day, so the person may have started again: the first payment must not pass silently."""
     at = M.now_ms() - age * 86_400_000 - 1; oid = order("created", ref="pl_1", kind=kind, at=at)

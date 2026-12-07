@@ -1,11 +1,14 @@
-import os
+import contextlib, hashlib, os, secrets
 import pytest
+# Tests import this file as tests.conftest while pytest has loaded it as conftest: it runs twice, and only the first time may set things up.
+_first = os.environ.get("VL_CONFTEST_PID") != str(os.getpid()); os.environ["VL_CONFTEST_PID"] = str(os.getpid())
+if _first: os.environ["SEED_PASSWORD"] = "Aa1" + secrets.token_urlsafe(24)      # new every run; never a fixed value
 from tests.db_guard import apply as _guard
 if _refused := _guard(os.environ): pytest.exit(_refused, returncode=4)   # before the app is imported or anything connects
 os.environ.setdefault("SANDBOX_MONEY", "0")  # tests exercise the real "not configured" paths; sandbox tests switch it on explicitly
 # Parallel runs (pytest -n N): every xdist worker gets its own database (<name>_gw0, _gw1, …) so the per-test
 # drop/create/seed in the `client` fixture never races another worker. Created on first use; tables come from create_all.
-if os.environ.get("PYTEST_XDIST_WORKER"):
+if _first and os.environ.get("PYTEST_XDIST_WORKER"):
     from sqlalchemy.engine import make_url
     _u = make_url(os.environ["DATABASE_URL"]); _name = f"{_u.database}_{os.environ['PYTEST_XDIST_WORKER']}"
     import psycopg
@@ -22,12 +25,44 @@ from app.main import app
 from app import push as _push
 _push.EXPO_URL = _push.RECEIPT_URL = "http://127.0.0.1:9/no-expo-in-tests"
 
+from app import security as _security
+class _QuickHash:
+    """Every test signs somebody in. Here a password costs one round instead of 310,000; the app's own number is proven by test_one_list_server_rows (row 1520)."""
+    def __getattr__(self, n): return getattr(hashlib, n)
+    def pbkdf2_hmac(self, name, pw, salt, rounds): return hashlib.pbkdf2_hmac(name, pw, salt, 1 if rounds == 310_000 else rounds)
+_security.hashlib = _QuickHash()
+
+@contextlib.contextmanager
+def one_loop(c):
+    """For tests with thousands of requests: the client keeps one event loop and its threads, instead of new ones for every request."""
+    from anyio.from_thread import start_blocking_portal
+    with start_blocking_portal() as p:
+        c.portal = p
+        try: yield c
+        finally: c.portal = None
+
+from app import security as _security
+class _QuickHash:
+    """Every test signs somebody in. Here a password costs one round instead of 310,000; the app's own number is proven by test_one_list_server_rows (row 1520)."""
+    def __getattr__(self, n): return getattr(hashlib, n)
+    def pbkdf2_hmac(self, name, pw, salt, rounds): return hashlib.pbkdf2_hmac(name, pw, salt, 1 if rounds == 310_000 else rounds)
+_security.hashlib = _QuickHash()
+
+@contextlib.contextmanager
+def one_loop(c):
+    """For tests with thousands of requests: the client keeps one event loop and its threads, instead of new ones for every request."""
+    from anyio.from_thread import start_blocking_portal
+    with start_blocking_portal() as p:
+        c.portal = p
+        try: yield c
+        finally: c.portal = None
+
 @pytest.fixture()
 def client():
     from app.ratelimit import limiter
     from app.cache import cache
     _join_background_scans()
-    seed.run(reset=True); limiter.reset(); cache.clear()
+    _reset_db(); limiter.reset(); cache.clear()
     from app import ato; ato.reset()   # ATO counters are process memory: one test's wrong passwords must not lock later sign-ins
     return TestClient(app)
 
@@ -46,7 +81,7 @@ def _ads_manager_on(request, monkeypatch):
         _ADS_MODULES[f] = (not f.endswith("test_r67_ads_master.py")) and ("/business/" in src or any(h in src for h in helpers))
     if _ADS_MODULES[f]:
         from app.config_resolver import BASE
-        monkeypatch.setitem(BASE["features"], "adsManager", True)
+        monkeypatch.setitem(BASE["features"], "adsManager", True); monkeypatch.setitem(BASE["features"], "partnerships", True); monkeypatch.setitem(BASE["features"], "adworks.measure", True); monkeypatch.setitem(BASE["features"], "adworks.teamRoles", True)      # test_ads_parts_closed proves it OFF
 
 @pytest.fixture(autouse=True)
 def _no_expo(monkeypatch):
@@ -77,6 +112,54 @@ def _join_background_scans(timeout: float = 30.0):
     for t in threading.enumerate():
         if t is not threading.current_thread() and ("_scan_async" in t.name or t.name == "sa_aside"): t.join(timeout)
     _drain_push_pool()
+    _end_left_transactions()
+
+def _end_other_backends() -> int:
+    """Shard 7 on 8b2f708a2 (vibeloop1): a background thread that is busy or only briefly idle (vl-rt-state) still held a lock that DROP TABLE waited on
+    until statement_timeout; _end_left_transactions ends only those idle in a transaction for 2 s. Here, right before the reset, EVERY other connection
+    to THIS test database is ended: each xdist worker has its own database (_gwN), so these are only this process's own threads and pool. Test-only."""
+    from sqlalchemy import text
+    from app.db import engine
+    if engine.dialect.name != "postgresql": return 0
+    engine.dispose()      # this process's pooled connections close cleanly first; a thread that still holds one is ended below
+    with engine.connect() as c:
+        n = len(c.execute(text("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND usename = current_user AND pid <> pg_backend_pid()")).all())
+        c.commit()
+    engine.dispose(); return n
+
+def _reset_db(tries: int = 3):
+    """seed.run(reset=True) with nothing else holding a lock on this test database. A background thread may connect again between the ending and the
+    DROP: a reset cancelled by statement_timeout ends the others again and tries once more (at most `tries`), so the failure is never silent."""
+    from sqlalchemy.exc import OperationalError
+    for i in range(tries):
+        _end_other_backends()
+        try: seed.run(reset=True); return
+        except OperationalError as e:
+            if i == tries - 1 or "statement timeout" not in str(e) and "canceling statement" not in str(e): raise
+            import sys; print(f"conftest: the reset waited on a lock ({str(e).splitlines()[0][:160]}); ending the other connections and trying again", file=sys.stderr)
+
+def _end_left_transactions(idle_sec: int = 2):
+    """C1 full run (device_codes_live x4): a thread an earlier test started and gave up on (join with a timeout) can still hold an open transaction
+    on kv, and seed.run's DROP TABLE then waits until statement_timeout. In THIS test database only, a connection left idle inside a transaction
+    for more than `idle_sec` is ended. Each one is named on stderr with its last statement, so the leak stays visible; VL_FAIL_ON_LEAK=1 makes it fail instead (to hunt one down)."""
+    import sys
+    from sqlalchemy import text
+    from app.db import engine
+    if engine.dialect.name != "postgresql": return
+    with engine.connect() as c:
+        ended = c.execute(text("SELECT left(query, 300), pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()"
+                               " AND state LIKE 'idle in transaction%' AND now() - state_change > make_interval(secs => :s)"), {"s": idle_sec}).all()
+        c.commit()
+    others = None
+    with engine.connect() as c:      # anything else still connected to this test database: named, so a lock that isn't "idle in transaction" can be traced too
+        others = c.execute(text("SELECT state, wait_event_type, now() - state_change, left(query, 200) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()"
+                                " AND state <> 'idle'")).all()
+    for st, w, age, q in others or []: print(f"conftest: still open before the reset: {st} {w or ''} for {age}: {q}", file=sys.stderr)
+    if not ended: return
+    import os
+    where = os.environ.get("PYTEST_CURRENT_TEST", "?")      # the test about to start; the leak is from the one before it on this worker
+    for q, _ in ended: print(f"conftest: ended a transaction left open before {where}; its last statement: {q}", file=sys.stderr)
+    if os.environ.get("VL_FAIL_ON_LEAK") == "1": pytest.fail(f"{len(ended)} transaction(s) left open before {where}: see stderr")
 
 def _drain_push_pool(timeout: float | None = None):
     """A push the previous test queued (push.POOL, not SYNC) may still be writing push_sends or reading tokens: its transaction would race this test's
@@ -129,3 +212,22 @@ def plan_approved(c, r):
     try: return second(c, r)
     finally:
         with SessionLocal() as db: db.get(M.User, "u5").role = was; db.commit()
+
+
+# With TEST_HISTORY=<file>, every result is kept with the code it ran on; scripts/find_unreliable_tests.py reads it.
+_hist: dict = {}
+
+def _code() -> str | None:
+    """The commit, or None when tracked files are changed: those results can't be compared."""
+    import subprocess
+    git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True, cwd=os.path.dirname(__file__), timeout=60)
+    try: head, dirty = git("rev-parse", "HEAD"), git("status", "--porcelain", "-uno")
+    except (OSError, subprocess.TimeoutExpired): return None
+    return head.stdout.strip() if head.returncode == 0 == dirty.returncode and not dirty.stdout.strip() else None
+
+def pytest_runtest_logreport(report):
+    if not os.environ.get("TEST_HISTORY") or os.environ.get("PYTEST_XDIST_WORKER"): return  # with xdist the main process reports for all
+    if "code" not in _hist: _hist["code"] = _code()
+    if not _hist["code"] or report.skipped or not (report.when == "call" or report.failed): return
+    import json
+    with open(os.environ["TEST_HISTORY"], "a", encoding="utf-8") as f: f.write(json.dumps({"test": report.nodeid, "code": _hist["code"], "ok": report.passed}) + "\n")

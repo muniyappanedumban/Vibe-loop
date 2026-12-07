@@ -8,7 +8,8 @@ from .v2common import LENS_KEYS
 
 FEED_TABS = ["forYou", "circle", "trending", "fresh", "mood", "interests"]
 LEGACY_TABS = {"following": "circle", "nearby": "trending"}  # names saved by older admin builds
-REACTIONS = ["heart", "fire", "laugh", "wow", "sad", "clap", "hundred", "sparkle"]
+REACTIONS = ["heart", "fire", "laugh", "touch", "clap", "boom"]   # the app's own six (mobile lib/vibemoji.ts)
+OLD_REACTIONS = {"wow", "sad", "hundred", "sparkle"}      # a list saved with one of these is from when the setting did nothing: it counts as all on
 LENSES = sorted(LENS_KEYS)
 # Owner 2 Dec (R52): new looks start OFF; the admin allows each one in "Allowed lenses". Saved admin lists keep what they had.
 NEW_LENSES = {"movie", "zoomin", "softblur", "portraitblur"}
@@ -23,6 +24,7 @@ SETTINGS = [
     _s("defaults.glow.privateProfile", "glow", "New profiles are private", "bool", False, help="Default for new accounts; users can change it."),
     _s("defaults.glow.whoCanComment", "glow", "Default: who can comment", "enum", "everyone", options=["everyone", "followers", "nobody"]),
     _s("limits.blinkHours", "glow", "Blink (story) max duration (hours)", "enum", 24, True, "Longest timer a Blink may use.", options=[1, 6, 12, 24]),
+    _s("limits.orgDefaultSeats", "global", "Seats a new organisation workspace starts with", "int", 5, True, "Also counts for an organisation that has never saved anything in its workspace.", min=1, max=10000),
     _s("limits.postVideoMaxSec", "glow", "Full video max length (s)", "int", 60, True, "vlq #378: longest 'Full video' Drop after trimming (also the cap for videos in carousels).", min=5, max=3600),
     _s("limits.shortVideoMaxSec", "glow", "Short (Flick) max length (s)", "int", 60, True, "vlq #378: longest Short after trimming; the app's trim slider stops here.", min=5, max=180),
     _s("limits.videoMinSec", "glow", "Video min length (s)", "int", 1, True, "vlq #378: shortest video Drop after trimming.", min=1, max=30),
@@ -50,6 +52,20 @@ SETTINGS = [
     _s("limits.assessmentsMinAge", "global", "Assessment Centre: youngest age", "int", 18, True, "R78: follows the platform's minimum age; at 18 or more it needs a confirmed adult.", min=13, max=99),
     _s("limits.assessmentQuestions", "global", "Assessment: questions per test", "int", 10, True, "R78.", min=3, max=50),
     _s("limits.assessmentRetakeHours", "global", "Assessment: hours before the same test again", "int", 24, True, "R78.", min=0, max=720),
+    _s("limits.jobsOpenPerPerson", "global", "Jobs: open posts one person may have", "int", 20, True, "R96 (vibeloop8).", min=1, max=500),
+    _s("limits.jobsInterviewDaysAhead", "global", "Jobs: how far ahead an interview may be set (days)", "int", 90, True, "R96.", min=1, max=365),
+    _s("limits.jobsInterviewCallBeforeMin", "global", "Jobs: the applicant may call this many minutes before the interview", "int", 15, True, "R96.", min=0, max=240),
+    _s("limits.jobsInterviewCallAfterMin", "global", "Jobs: ... and this many minutes after it", "int", 120, True, "R96.", min=15, max=1440),
+    _s("limits.hoodEventsUpcoming", "global", "Hoods: upcoming events per Hood", "int", 50, True, "R96.", min=1, max=1000),
+    _s("limits.hoodEventsKeepDays", "global", "Hoods: days an ended event is kept", "int", 30, True, "R96: reputation counts kept events.", min=1, max=365),
+    _s("limits.hoodRegularMessages", "global", "Hoods: messages for the Regular badge", "int", 50, True, "R96.", min=1, max=100000),
+    _s("limits.hoodOldTimerDays", "global", "Hoods: days a member for the Old-timer badge", "int", 365, True, "R96.", min=1, max=3650),
+    _s("limits.hoodEventGoerEvents", "global", "Hoods: events said yes to for the Event-goer badge", "int", 3, True, "R96.", min=1, max=1000),
+    _s("limits.compareStaleHours", "global", "Price compare: hours a partner's price is shown", "int", 24, True, "R143: an older price isn't shown any more.", min=1, max=168),
+    _s("limits.businessPlanSeats", "global", "Business plans: people in the business's workspace with the plan", "int", 0, True, "R153 (features.businessPlans, OFF): 0 = the plan adds nothing above the free limit.", min=0, max=1000),
+    _s("limits.businessPlanUpdates", "global", "Business plans: updates the business may post a day with the plan", "int", 0, True, "R153 (features.businessPlans, OFF): 0 = the plan adds nothing above the free limit.", min=0, max=1000),
+    _s("limits.onetapKeepDays", "global", "OneTap: days a finished order's text is kept", "int", 90, True, "R114 (vibeloop8): then the text and the person go from the row; the owner to confirm the number.", min=1, max=3650),
+    _s("limits.assessmentMinutes", "global", "Assessment: minutes per test", "int", 30, True, "R96.", min=5, max=180),
     _s("limits.reactRatePerUser10m", "global", "Reactions + comment likes per person per 10 min", "int", 300, True, "Scale suite (vibeloop8): over this a person gets 429.", min=10, max=100_000),
     _s("limits.reactRatePerIp10m", "global", "Reactions + comment likes per IP per 10 min", "int", 30000, True, "Many people share one IP (college, office, mobile CGNAT): keep high.", min=100, max=10_000_000),
     _s("limits.edgeRatePerUser10m", "global", "Follows / likes / saves per person per 10 min", "int", 300, True, "Block and restrict are never counted.", min=10, max=100_000),
@@ -65,7 +81,7 @@ SETTINGS = [
     _s("limits.storageQuotaProGB", "glow", "Storage per account, verified professionals (GB)", "int", 100, True, min=1, max=10000),
     _s("defaults.glow.lenses", "glow", "Allowed lenses", "multi", LENSES_ON, True, options=LENSES),
     _s("defaults.glow.feedTabs", "glow", "Feed tabs shown", "multi", FEED_TABS, options=FEED_TABS),
-    _s("defaults.glow.reactions", "glow", "Reaction set", "multi", REACTIONS, options=REACTIONS),
+    _s("defaults.glow.reactions", "glow", "Reaction set", "multi", REACTIONS, True, "Quick reactions on Drops and Flicks. The heart is the Like and always stays; likes have their own switch. VibeMoji reactions are not limited.", options=REACTIONS),
     _s("defaults.glow.hashtags", "glow", "Hashtags", "bool", True, True, "Off: tags are dropped from new posts."),
     _s("defaults.glow.mentions", "glow", "@mentions", "bool", True),
     _s("addons.glow.dailySpark", "glow", "Add-on: Daily Spark (one question a day, everyone answers)", "bool", True, True),
@@ -97,16 +113,27 @@ SETTINGS = [
     _s("limits.chatVideoMaxSec", "hush", "Chat video / video note max length (s)", "int", 60, True, min=5, max=600),
     _s("defaults.hush.callTypes", "hush", "Call types allowed", "multi", ["audio", "video"], True, options=["audio", "video"]),
     _s("limits.statusHours", "hush", "Mood (status) duration (hours)", "int", 24, help="Mood media on/off is the moodMedia feature flag.", min=1, max=72),
+    _s("limits.moodVideoSec", "hush", "Mood video: max length (s)", "int", 60, True, min=5, max=600),
+    _s("limits.moodFileMB", "hush", "Mood photo, video or voice: largest file (MB)", "int", 1000, True, "Never above what the upload itself allows.", min=1, max=4000),
+    *[_s(f"defaults.hush.moods.{k}", "hush", l, "bool", True, True) for k, l in (("post", "Moods: people can post new ones"), ("photo", "Moods: photos"), ("video", "Moods: videos"),
+      ("voice", "Moods: voice"), ("viewers", "Moods: owners see who viewed"), ("reactions", "Moods: reactions"), ("replies", "Moods: private replies"))],
     _s("limits.editWindowMin", "hush", "Message edit window (min)", "int", 15, True, min=0, max=1440),
     _s("limits.undoWindowMin", "hush", "Unsend window (min)", "int", 60, True, min=0, max=10080),
     # ---------------- Global ----------------
     _s("access.signupOpen", "global", "Sign-up open", "bool", True, True),
     _s("auth.requirePhone", "global", "Require a verified phone number (members with only an email are asked to add one at sign-in)", "bool", False, True),
     _s("limits.otpResendSec", "global", "OTP resend cooldown (s, 0 = off; the rate limiter still applies)", "int", 0, True, min=0, max=600),
+    _s("limits.walletMaxBalance", "global", "Wallet: most credits one person can hold", "int", 100000, True, "R136 wallet credits (separate from Points).", min=1, max=10_000_000),
+    _s("limits.walletAdminSingleMax", "global", "Wallet: credits one finance person may add or take at once", "int", 500, True, "R136: above this a second person approves (makerchecker).", min=1, max=1_000_000),
+    _s("limits.adLocationDays", "global", "Days the place kept for ads targeting is used before it is deleted", "int", 30, True, "R144: one coarse point per person, overwritten, never a history.", min=1, max=90),
+    _s("privacy.pushPreview", "global", "Push previews on Glow (names and words in the notification)", "bool", False, True, "R125: OFF = Glow pushes say only what happened ('New comment'); Hush never shows words. Expo's servers are outside India: turning this on is the owner's decision."),
+    _s("fees.companyReviewFee", "global", "Charge for the company verification review", "bool", False, True, "On: a paid review order is needed before an organisation asks to be verified. The fee is asked back when no review happens. Payment never buys approval."),
     _s("security.twoFactor", "global", "Two-factor sign-in (authenticator app)", "bool", True, True, "Off: users can't turn it on and sign-in skips the 2FA step (existing setups are kept)."),
     _s("security.signupBotCheck", "global", "Bot check at sign-up (proof-of-work + honeypot + throwaway email block)", "bool", False, True, "Turn on once the app version that solves /auth/challenge is live; older apps then can't sign up."),
     _s("security.signupPowBits", "global", "Bot check difficulty (bits)", "int", 18, True, "Higher = slower for bots and phones. 18 ≈ under a second on a mid-range phone.", min=12, max=24),
+    _s("safety.pushSandbox", "global", "Notification sandbox: record pushes but never send them", "bool", False, True, "On (staging/testing): every push is logged as 'sandboxed' with its category and reason, and nothing reaches a phone. Env NOTIFY_SANDBOX=1 forces it on."),
     _s("hiring.enabled", "global", "Hiring (job posts, applications, employer pipeline)", "bool", True, True, "Off: no new jobs or applications; existing data is kept."),
+    _s("limits.pushDailyCapSocial", "global", "Daily cap on social/marketing pushes per person (0 = no cap)", "int", 0, True, "Messages, calls, money and account/security pushes are never capped.", min=0, max=50),
     _s("security.stepUp", "global", "Confirm it's you before sensitive actions (export, payment, owner transfer, staff changes)", "bool", False, True, "Sign-ins in the last 5 minutes pass. Turn on once the app and admin show the step-up prompt."),
     _s("security.atoDetection", "global", "Account-takeover detection on password sign-in", "bool", True, True, "Pauses password sign-in for an account under distributed guessing, and for a network trying many accounts; alerts the account owner."),
     _s("security.staffSessionHours", "global", "Admin session lifetime (hours)", "int", 12, True, "Staff must sign in again after this long (owner included).", min=1, max=72),
@@ -125,21 +152,27 @@ SETTINGS = [
     _s("safety.minAge", "global", "Minimum age to sign up", "int", 18, True, min=18, max=21),
     _s("safety.teenDefaults", "global", "Under-18s start private (profile private, only friends can message)", "bool", True, True),
     _s("safety.parentalConsent", "global", "Under-18s need parent/guardian consent before posting or messaging (DPDP Act s9)", "bool", False, True, "On: teens can read but every write waits until a guardian confirms the emailed code or staff record offline verification (Admin → Guardian consent API)."),
+    _s("safety.moderatorsSpeakUp", "global", "Moderators may decide Speak Up reports", "bool", False, True, "Off: only support staff and the owner decide them. On: moderators can also warn, remove and suspend there, but not answer payment or account tickets."),
     _s("safety.appeals", "global", "Users can appeal bans, removed posts and blocked media", "bool", True, True),
+    _s("safety.appealAnswerDays", "global", "Days to answer an appeal", "int", 15, True, "Later than this, the Appeals page marks it overdue.", min=1, max=90),
     _s("safety.appealWindowDays", "global", "Days to appeal after an action", "int", 30, True, min=1, max=365),
     _s("safety.scanUploads", "global", "Hold new uploads until scanned or reviewed", "bool", False, True, "Uses the Scanner plug when connected; otherwise uploads wait in the admin Scan Queue."),
     _s("safety.hashBlocklist", "global", "Refuse files on the hash blocklist", "bool", True, True),
     _s("spam.newAccountHours", "global", "Accounts younger than this are 'new' (hours, 0 = off)", "int", 24, True, min=0, max=720),
     _s("spam.newAccountDmPerHour", "global", "New accounts: max new chats started per hour", "int", 10, True, min=1, max=500),
     _s("spam.bulkSameText", "global", "Flag same message sent to this many chats in 10 min (0 = off)", "int", 8, True, min=0, max=500),
+    _s("safety.minorContacts", "global", "Tell staff when an adult writes first to this many under-18s in 7 days (0 = off)", "int", 5, True, "Only counts people who are not friends. Needs the Safety signals switch.", min=0, max=20),
     _s("spam.autoRestrict", "global", "Auto-restrict flagged spammers for 24 h", "bool", True, True),
     _s("limits.maxAccounts", "global", "Max accounts per email", "int", 5, True, min=1, max=10),
+    _s("limits.configRefreshMin", "global", "Open apps re-read settings every (min)", "int", 60, True, "How soon an open app takes up a switch you change. Lower = more server load. 0 = only when the app is opened or comes back.", min=0, max=240),
     _s("limits.maxDevices", "hush", "Linked devices per account", "int", 5, True, "R96: was MAX_DEVICES in code", min=1, max=20),
     _s("limits.echoMaxSec", "glow", "Echo voice reply length (s)", "int", 10, True, "R96: was ECHO_MAX_SEC in code", min=3, max=60),
     _s("limits.highlightsMax", "glow", "Glints per profile", "int", 30, True, "R96: was MAX_HIGHLIGHTS", min=1, max=200),
     _s("limits.pinnedPostsMax", "glow", "Pinned posts per profile", "int", 3, True, "R96: was MAX_PINS", min=0, max=12),
     _s("limits.blinkStickersMax", "glow", "Stickers per Blink", "int", 3, True, "R96: was MAX_PER_BLINK", min=0, max=10),
     _s("limits.mentionsNotifyMax", "glow", "@mentions in one post/comment that notify", "int", 10, True, "R96: was MAX_MENTIONS (extra mentions stay as text, unnotified)", min=0, max=50),
+    _s("limits.postColoursPerMin", "glow", "Photos given a search colour per minute", "int", 20, True, "G16 colour search; raise it if new photos take long to appear", min=1, max=600),
+    _s("limits.groupNotifyWindowMin", "hush", "Minutes between two pushes of one unopened group", "int", 10, True, "Group message push (features.groupMessagePush)", min=1, max=1440),
     _s("limits.messageTextMax", "hush", "Chat message length (characters; at most 4000)", "int", 4000, True, "R96: admins may lower it; 4000 stays the hard ceiling", min=100, max=4000),
     _s("limits.nameMax", "global", "Display name length (at most 60)", "int", 60, True, "R96: admins may lower it under the 60 ceiling", min=10, max=60),
     _s("limits.bioMax", "glow", "Glow bio length (at most 300)", "int", 300, True, "R96", min=20, max=300),
@@ -147,6 +180,7 @@ SETTINGS = [
     _s("limits.chatExportMaxMsgs", "hush", "Chat export: newest messages included (at most 20000)", "int", 5000, True, "R96: was MAX_MSGS (the export keeps the newest ones)", min=100, max=20000),
     _s("limits.liveGuestsMax", "glow", "Guests on a live (at most 6)", "int", 3, True, "R96: was MAX_GUESTS", min=0, max=6),
     _s("limits.liveScheduledMax", "glow", "Upcoming scheduled lives per person", "int", 5, True, "R96: was MAX_PENDING", min=0, max=20),
+    _s("limits.translatePerDay", "global", "Chat and text translations per person per day", "int", 200, True, "Our own model; counts every translation", min=1, max=5000),
     _s("limits.speakupPerDay", "global", "Speak Up reports per person per day (urgent ones always go through)", "int", 20, True, "R96: was DAILY_CAP in code", min=1, max=200),
     _s("access.maintenance", "global", "Maintenance mode", "bool", False, True, "On: non-staff API calls get 503; the app shows the message."),
     _s("access.maintenanceMessage", "global", "Maintenance message", "str", "We're tuning things up — back soon.", maxLen=200),
@@ -174,12 +208,25 @@ for _m in ("hush", "glow"):
                    ("rewardCoupon", "Coupon rewards"), ("rewardGift", "Gift rewards"), ("rewardCash", "Wallet cash rewards (legal check first)"),
                    ("gamingPassport", "Gaming passport"), ("proPassport", "Professional passport"), ("internships", "Internship programme"),
                    ("assessments", "Assessment centre"), ("winnerDetails", "Winner details collection")):
-        SETTINGS.append(_s(f"defaults.{_m}.r78.{_k}", _m, f"{_l} ({_m.capitalize()})", "bool", False))
+        SETTINGS.append(_s(f"defaults.{_m}.r78.{_k}", _m, f"{_l} ({_m.capitalize()})", "bool", False))   # all OFF, cosmetic rewards too until a lawyer has checked Game Rewards
 import importlib as _il
-for _n in range(2, 18):  # add-on batches contribute their own switches
+for _n in range(2, 19):  # add-on batches contribute their own switches
     try: SETTINGS += _il.import_module(f".addons.addon_settings_b{_n}", __package__).SETTINGS
     except ModuleNotFoundError: pass
+from .addons.addon_settings_sessions import SETTINGS as _SES  # noqa: E402  R155
+SETTINGS += _SES
 # R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).
+def _rate_settings():
+    """R96 write-rate table (vibeloop2): every write bucket's per-person and per-IP limit is an admin key, kept inside a security floor/ceiling."""
+    from .ratelimit import WRITE_LIMITS, ADMIN_KEYS, rate_keys, rate_range
+    out = []
+    for b, (pu, pi, win) in WRITE_LIMITS.items():
+        if b in ADMIN_KEYS: continue          # edge/react: listed above under their own names
+        ku, ki = rate_keys(b); (ul, uh), (il, ih) = rate_range(b); per = f"{win // 60} min" if win < 3600 else f"{win // 3600} h"
+        out += [_s(ku, "global", f"Rate: {b} per person per {per}", "int", pu, True, "R96 write-rate table: over this a person gets 429. Floor/ceiling keep it from being switched off. Left at the default, it follows the code's value in later releases.", min=ul, max=uh),
+                _s(ki, "global", f"Rate: {b} per IP per {per}", "int", pi, True, "Many people share one IP (college, office, mobile CGNAT): keep high.", min=il, max=ih)]
+    return out
+SETTINGS += _rate_settings()
 SETTINGS += [_s(f"defaults.{m}.smartFilters.{t}", m, f"Smart filters in {m.title()}: {t}", "bool", False, True,
                 "Shown in this mode only while the master and this collection are on too (Admin → Smart Filters).")
              for m in ("hush", "glow") for t in ("smartText", "time", "location", "mood", "weather", "date", "festival")]
@@ -207,6 +254,7 @@ def check_value(s: dict, v) -> str | None:
         return None
     if t == "enum": return None if v in s["options"] and type(v) is type(s["options"][0]) else f"{p} must be one of {', '.join(map(str, s['options']))}"
     if t == "multi":
+        if p == "defaults.glow.reactions" and isinstance(v, list): v = [x for x in v if x not in OLD_REACTIONS]      # an old list must not block saving the rest of its layer
         if not isinstance(v, list) or any(x not in s["options"] for x in v) or len(set(v)) != len(v): return f"{p} must be a list from: {', '.join(s['options'])}"
         return None
     if t == "str": return None if isinstance(v, str) and len(v) <= s.get("maxLen", 200) else f"{p} must be text ≤{s.get('maxLen', 200)} chars"
@@ -244,6 +292,7 @@ def get(cfg: dict, path: str):
     if t in want and (not isinstance(d, want[t]) or (t == "int" and isinstance(d, bool))): return unreadable(path)   # only a hand-written row can be like this
     if t == "multi":   # what staff left out stays out: names nobody knows are dropped, the rest counts. Old tab names are translated by their readers
         if not isinstance(d, list): return unreadable(path)
+        if path == "defaults.glow.reactions" and any(x in d for x in OLD_REACTIONS): return list(REACTIONS)
         ok = [x for x in d if x in BY_PATH[path]["options"] or (path == "defaults.glow.feedTabs" and isinstance(x, str) and x in LEGACY_TABS)]
         if len(ok) != len(d): unreadable(path)
         return ok
@@ -254,7 +303,7 @@ def get(cfg: dict, path: str):
 # (or everybody: apps and senders that aren't there) keep their default, and it is logged. Everything else: off.
 PROTECT_ON = {"defaults.glow.privateProfile", "security.twoFactor", "security.newDeviceAlerts", "security.sessionList", "privacy.selfDelete", "privacy.selfExport", "privacy.nominee", "safety.ageGate", "safety.teenDefaults",
               "safety.parentalConsent", "safety.appeals", "safety.scanUploads", "safety.hashBlocklist", "spam.autoRestrict", "addons.hush.safeArrival", "security.atoDetection"}
-KEEP_DEFAULT = {"security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "auth.requirePhone", "access.maintenance", "access.readOnly", "access.forceUpdate"}
+KEEP_DEFAULT = {"safety.moderatorsSpeakUp", "safety.pushSandbox", "privacy.pushPreview", "security.staffMfaRequired", "security.stepUp", "security.signupBotCheck", "auth.requirePhone", "access.maintenance", "access.readOnly", "access.forceUpdate"}
 def unreadable(path: str):
     from .feature_registry import _tell
     _tell("setting can't be read", path)
@@ -263,10 +312,21 @@ def unreadable(path: str):
     return safe_side(path) if BY_PATH[path]["type"] == "bool" else copy.deepcopy(BY_PATH[path]["default"])
 def safe_side(path: str) -> bool: return BY_PATH[path]["default"] if path in KEEP_DEFAULT else path in PROTECT_ON
 
-def setting(db, path: str, user=None):
-    """Resolved value for this user (layers: base → country → zone → slab → lang)."""
+def limit(db, path: str, default: int, lo: int, hi: int, user=None) -> int:
+    """An admin number key, clamped to its range; the code default when unset or unreadable (R96: no hard-coded user-facing limit)."""
+    v = setting(db, path, user)
+    try: return max(lo, min(int(v if v is not None else default), hi))
+    except (TypeError, ValueError): return default
+
+
+def setting(db, path: str, user=None, mode: str | None = None):
+    """Resolved value for this user (layers: see config_resolver.scope_keys). mode: "hush" | "glow" when the asking surface is known (R96 mode layer)."""
     from .config_resolver import resolve
-    return get(resolve(db, user), path)
+    v = get(resolve(db, user, client={"mode": mode} if mode in ("hush", "glow") else None), path)
+    if path.startswith("addons.") and isinstance(v, bool):
+        from .v2common import ASKED
+        ASKED.set(path)
+    return v
 
 def deny(code: int, msg: str): raise HTTPException(code, msg)
 

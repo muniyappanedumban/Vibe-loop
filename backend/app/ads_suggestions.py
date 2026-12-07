@@ -41,11 +41,13 @@ def suggestions(db: Session, c, now: int | None = None) -> list[dict]:
         elif used > done * 1.5 and used > 0.3:
             add("budget", "Spending faster than planned", "It may finish its budget early. A daily cap spreads it over the whole run.", confidence=0.6)
     # quality: clicks per impression, only with enough impressions to mean anything
-    imp, clk = int(c.impressions or 0), int(c.clicks or 0)
+    from .ad_numbers import of
+    few = of(c); imp, clk = int(few.get("impressions", c.impressions) or 0), int(few.get("clicks", c.clicks) or 0)
     if imp >= 1000:
         ctr = clk / imp
         if ctr < 0.002: add("quality", "Few people tap it", "Under 2 in 1,000 people who see it tap it. A clearer first line or picture often helps.", confidence=0.5)
-    if imp >= 1000 or (c.spent or 0) > 0:
+    if few and not imp and (c.spent or 0) > 0: add("summary", "So far", f"{_rs(int(c.spent))} spent. Too few people saw it to show more.")
+    elif imp >= 1000 or (c.spent or 0) > 0:
         add("summary", "So far", f"{imp:,} times shown, {clk:,} taps, {_rs(int(c.spent or 0))} spent.")
     return out
 

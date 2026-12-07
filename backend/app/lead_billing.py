@@ -10,12 +10,12 @@
   * Consented join: a form may name ONE Hush group or Town the owner runs; a signed-in adult who ticks the separate
     join box is added, up to the admin cap (default 1000, set separately for groups and Towns). Bans and suspension win.
   * Limits (admin): forms per owner, responses per form. Retention purge runs in the background loop "leadforms";
-    closing a form sets every response's purge date to close + leadFormsDays (retention policy, default 90).
+    after a form closes, a response is kept at most leadFormsDays (retention policy, default 90), and never longer than its person was told.
 Settings: KV leads/settings, staff with finance (billing) or config (limits) permission, reason required, audited.
 """
 import io, json, time, zipfile
 from xml.sax.saxutils import escape
-from fastapi import APIRouter, Body, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from . import models as M
@@ -84,10 +84,10 @@ def charge(db: Session, f, resp) -> int:
 def notify(db: Session, f, resp) -> None:
     if not settings(db)["notify"]: return
     for mod in ("social", "chat"):  # Glow and Hush inboxes; the notice never contains the respondent's answers
-        db.add(M.Notice(user_id=f.owner_id, module=mod, kind="business", title="New lead", body=f.name[:120], route="LeadInbox", params={"formId": f.id}))
+        db.add(M.Notice(user_id=f.owner_id, module=mod, kind="business", title="New lead", body=f.name[:120], route="BusinessLeads", params={"formId": f.id}))   # vibeloop2: the app registers BusinessLeads
     try:
         from . import push
-        push.queue(f.owner_id, "business", "New lead", f.name[:80], {"route": "LeadInbox", "formId": f.id})
+        push.queue(f.owner_id, "business", "New lead", f.name[:80], {"route": "BusinessLeads", "params": {"formId": f.id}})
     except Exception: pass  # push is best-effort; the in-app notices are the record
 
 
@@ -120,9 +120,9 @@ def validate_join(db: Session, owner: M.User, join: dict | None) -> dict | None:
     else: raise HTTPException(422, "join.kind must be group or town")
     return {"kind": kind, "refId": ref}
 
-def do_join(db: Session, f, u: M.User | None, want: bool) -> str | None:
-    """Returns 'joined' | 'already' | 'full' | 'blocked' | None (no join on this form / not asked)."""
-    j = (f.spec or {}).get("join")
+def do_join(db: Session, f, u: M.User | None, want: bool, join: dict | None = None) -> str | None:
+    """Returns 'joined' | 'already' | 'full' | 'blocked' | None (no join on this form / not asked). join: the group an invitation named, whatever the form leads to now."""
+    j = join or (f.spec or {}).get("join")
     if not j or not want or not u: return None
     cap = int(settings(db)["joinCaps"][j["kind"]])
     if j["kind"] == "group":
@@ -146,14 +146,15 @@ def do_join(db: Session, f, u: M.User | None, want: bool) -> str | None:
 
 # ---------------------------------------------------------------- retention
 def retention_days(db: Session) -> int:
-    try:
-        from .retention_policy import days
-        return int(days(db, "leadFormsDays"))
-    except Exception: return 90
+    from .routes_retention import days
+    return days(db, "leadFormsDays")
 
 def on_close(db: Session, f) -> None:
+    """Only ever sooner: who answered was told how long it is kept (the receipt), and closing again and again must not add time."""
     from .routes_leadforms import LeadResponse, DAY
-    db.execute(update(LeadResponse).where(LeadResponse.form_id == f.id).values(purge_at=M.now_ms() + retention_days(db) * DAY))
+    if n := retention_days(db):      # 0 = no period of its own: each answer keeps the one it was given with
+        at = M.now_ms() + n * DAY
+        db.execute(update(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > at).values(purge_at=at))
 
 def leads_loop(stop):
     from .db import SessionLocal
@@ -161,8 +162,7 @@ def leads_loop(stop):
     from . import jobs
     while not stop.is_set():
         db = SessionLocal()
-        try: purge_expired(db)
-        except Exception: db.rollback()
+        try: jobs.each(db, purge_expired)
         finally: db.close()
         jobs.beat("leadforms", 3600)
         stop.wait(3600)
@@ -247,13 +247,28 @@ def put_settings(b: dict = Body(...), a: M.User = Depends(CFG), db: Session = De
     db.merge(M.KV(ns="leads", key="settings", value=s)); audit(db, a.id, "leads.settings", f"{json.dumps({k: v for k, v in b.items() if k != 'reason'})[:200]} ({reason})"); db.commit()
     return get_settings(a, db)
 
+def dispute_text(r) -> str:
+    """Why the business disputed the lead. Older disputes only have it in the business's own note: its first line and nothing after it."""
+    if r.dispute is not None: return r.dispute
+    return (r.note or "").rpartition("[dispute] ")[2].split("\n")[0].strip()[:500] if "[dispute] " in (r.note or "") else ""
+
+@router.get("/admin/leads/disputes")
+def disputes(after: str | None = Query(None, max_length=80), limit: int = Query(50, ge=1, le=200), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Disputed leads, oldest first. Never the person's answers: staff decide from the reason and what was charged."""
+    from .routes_leadforms import LeadForm, LeadResponse
+    from .paging import oldest
+    rows, nxt = oldest(db, select(LeadResponse).where(LeadResponse.status == "disputed", LeadResponse.purge_at > M.now_ms()), LeadResponse.at, LeadResponse.id, limit, after)
+    forms = {f.id: (f.name, h) for f, h in db.execute(select(LeadForm, M.User.handle).join(M.User, M.User.id == LeadForm.owner_id).where(LeadForm.id.in_({r.form_id for r in rows})))} if rows else {}
+    paid = billing_of(db, [r.id for r in rows])
+    return {"items": [{"id": r.id, "form": forms.get(r.form_id, ("", None))[0], "owner": forms.get(r.form_id, ("", None))[1], "at": r.at, "why": dispute_text(r), **paid[r.id]} for r in rows], "next": nxt}
+
 @router.post("/admin/leads/responses/{rid}/resolve")
 def resolve_dispute(rid: str, b: dict = Body(...), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Staff decide a disputed lead: invalid → refunded to the wallet (reversal entry) and kept as invalid; valid → back to new."""
     from .routes_leadforms import LeadResponse, LeadForm
     reason = _reason(b); d = b.get("decision")
     if d not in ("invalid", "valid"): raise HTTPException(422, "decision must be invalid or valid")
-    r = db.get(LeadResponse, rid)
+    r = db.get(LeadResponse, rid, with_for_update=True)      # two staff deciding at once: the second finds it decided
     if not r or r.status != "disputed": raise HTTPException(404, "No disputed lead with that id")
     f = db.get(LeadForm, r.form_id); refunded = 0
     if d == "invalid":

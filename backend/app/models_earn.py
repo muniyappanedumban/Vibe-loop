@@ -1,5 +1,5 @@
 """VibeLoop Earn tables: creator monetization approval, gift catalog + gifts, creator membership tiers + memberships."""
-from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey
+from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, Index
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 from .models import now_ms, nid
@@ -52,3 +52,7 @@ class Membership(Base):
     status: Mapped[str] = mapped_column(String(12), default="active")  # active|cancelled (runs to end)|expired
     renews_at: Mapped[int] = mapped_column(BigInteger); order_id: Mapped[str] = mapped_column(String(40))
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+
+
+Index("ix_memberships_order_id", Membership.order_id)      # a payment or a refund looks for its membership
+Index("ix_memberships_tier_id", Membership.tier_id)

@@ -1,4 +1,5 @@
 // D-Switch (tap) + Swipe Worlds (swipe the track) + Dual Pulse (separate badges) + Chat Bubble (floating shortcut).
+import { ROUTE_ALIAS } from '../lib/pushOpen';
 import { t as $t } from '../lib/config';
 import React, { useRef, useState } from 'react';
 import { View, Text, Pressable, PanResponder, StyleSheet } from 'react-native';
@@ -7,7 +8,9 @@ import { useNavigation } from '@react-navigation/native';
 import { useSession } from '../lib/api';
 import { useStore } from '../store/useStore';
 import { useChat } from '../chat/useChat';
-import { useVaultForCounts } from '../chat/vault';
+import { useVaultForCounts, vaultNow } from '../chat/vault';
+import { spotHidden } from '../lib/vaultRules';
+import { chatOfMessage } from './VaultGate';
 import { glowUnread, hushBadge } from '../lib/counts';
 import { Icon } from './Icon';
 import { ChatIcon } from '../chat/ChatIcon';
@@ -18,9 +21,8 @@ import { Fx, useMotion } from '../lib/motion';
 
 // Hop Back: each module remembers the screen you were on (e.g. an open chat), so one tap brings you right back.
 const lastSpot: Record<'social' | 'chat', { screen: string; params?: any } | undefined> = { social: undefined, chat: undefined };
-const CHAT_STACK = new Set(['ChatRoom', 'ChatMedia', 'NewChat', 'ChatSearch', 'Starred', 'MyCode', 'StatusCompose', 'StatusView', 'CreateTown', 'TownRoom', 'ChangeHandle', 'ChatSecurity', 'BubbleMojiGallery']);
-/** Old notice routes → current screen names (server notices written before the rename keep working). */
-export const ROUTE_ALIAS: Record<string, string> = { ChatThread: 'ChatRoom' };
+const CHAT_STACK = new Set(['ChatRoom', 'ChatMedia', 'NewChat', 'ChatSearch', 'Starred', 'MyCode', 'StatusCompose', 'StatusView', 'MoodSettings', 'CreateTown', 'TownRoom', 'ChangeHandle', 'ChatSecurity', 'BubbleMojiGallery']);
+export { ROUTE_ALIAS };   // old notice routes → current screen names
 const TAB_NAMES = new Set(['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'Home', 'Explore', 'Create', 'Motion', 'Profile']);
 export function switchModule(nav0: any, m: 'social' | 'chat', then?: { screen: string; params?: any }) {
   try { if (useSession.getState().module !== m) require('../lib/telemetry').trackModuleSwitch(m); } catch {}
@@ -29,7 +31,7 @@ export function switchModule(nav0: any, m: 'social' | 'chat', then?: { screen: s
   try { const st = nav.getState?.(); const top = st?.routes?.[st.index ?? 0]; const from = useSession.getState().module;
     if (top && !['Main', 'ChatMain'].includes(top.name)) lastSpot[CHAT_STACK.has(top.name) ? 'chat' : from] = { screen: top.name, params: top.params }; } catch {}
   useSession.getState().setModule(m);
-  const root = m === 'chat' ? 'ChatMain' : 'Main'; const target = then ?? (require('../lib/config').feature('hopBack') ? lastSpot[m] : undefined);
+  const root = m === 'chat' ? 'ChatMain' : 'Main'; const target = then ?? (require('../lib/config').feature('hopBack') && !spotHidden(vaultNow(), lastSpot[m], chatOfMessage) ? lastSpot[m] : undefined);
   // notices may name a tab of the module (Friends, Chats…) or an old route alias: tabs open inside the tab navigator, not as a stack screen
   const scr = target ? (ROUTE_ALIAS[target.screen] ?? target.screen) : null;
   if (target && scr && TAB_NAMES.has(scr)) return nav.reset({ index: 0, routes: [{ name: root, params: { screen: scr, params: target.params } }] });
@@ -55,7 +57,7 @@ export function DSwitch({ dark, active }: { dark?: boolean; active?: 'social' | 
     const on = module === m;
     return (
       <Pressable onPress={() => go(m)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${label}${badge ? ` ${badge > 99 ? '99+' : badge} new` : ''}`} style={{ flex: 1 }}>
-        {on ? <Fx on={moSw} kind="pop" trigger={module}><LinearGradient colors={(m === 'social' ? VIVID : AQUA) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.on}>
+        {on ? <Fx on={moSw} kind="pop" trigger={module} style={{ flex: 1 }}><LinearGradient colors={(m === 'social' ? VIVID : AQUA) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.on}>
           {!wide ? null : m === 'social' ? <Icon name="spark" size={14} color="#fff" /> : <ChatIcon name="chats" size={15} color="#fff" fill="rgba(255,255,255,.3)" />}
           <Text style={s.onT}>{label}</Text></LinearGradient></Fx>
           : <View style={s.off}><Text style={[s.offT, dark && { color: 'rgba(255,255,255,.7)' }]}>{label}</Text></View>}

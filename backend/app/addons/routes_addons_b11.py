@@ -19,6 +19,7 @@ from ..db import get_db
 from ..private_account import is_private
 from ..v2common import by_itself
 from .. import models as M
+from ..adult import is_minor, may_meet
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
 from ..routes_addons import on, need, push, who
@@ -111,8 +112,8 @@ def iso_week(ms: int) -> str:
     y, w, _ = datetime.fromtimestamp(ms / 1000, timezone.utc).isocalendar(); return f"{y}-W{w:02d}"
 
 def blocked_set(db: Session, me: M.User) -> set:
-    from ..leaving import away_ids
-    return away_ids(db, me)
+    from ..leaving import Away     # asked about the people in hand, no platform-wide set
+    return Away(db, me)
 
 def follows(db: Session, a: str, b: str) -> bool: return db.get(M.Edge, (a, "follow", b)) is not None
 
@@ -143,9 +144,16 @@ def clean_song_url(raw: str) -> str:
     if not any(host == h or host.endswith("." + h) for h in MUSIC_HOSTS): raise HTTPException(400, "Pin a link from a music service")   # R81: no other brands in what people read; the host list stays in code
     return raw.strip()
 
-def pin_json(db: Session, p: B11Pin, me: M.User, saves: int | None = None) -> dict:
+def pins_json(db: Session, rows: list, me: M.User) -> list[dict]:
+    """pin_json for a list: the counts in two queries. The caller holds the people."""
+    ids = [p.id for p in rows] or [""]
+    n = dict(db.execute(select(B11PinSave.pin_id, func.count()).where(B11PinSave.pin_id.in_(ids)).group_by(B11PinSave.pin_id)).all())
+    mine = set(db.scalars(select(B11PinSave.pin_id).where(B11PinSave.pin_id.in_(ids), B11PinSave.user_id == me.id)))
+    return [pin_json(db, p, me, n.get(p.id, 0), p.id in mine) for p in rows]
+
+def pin_json(db: Session, p: B11Pin, me: M.User, saves: int | None = None, saved: bool | None = None) -> dict:
     n = saves if saves is not None else (db.scalar(select(func.count()).select_from(B11PinSave).where(B11PinSave.pin_id == p.id)) or 0)
-    saved = db.scalar(select(B11PinSave.id).where(B11PinSave.pin_id == p.id, B11PinSave.user_id == me.id)) is not None
+    if saved is None: saved = db.scalar(select(B11PinSave.id).where(B11PinSave.pin_id == p.id, B11PinSave.user_id == me.id)) is not None
     return {"id": p.id, "url": p.url, "title": p.title, "artist": p.artist, "mood": p.mood, "note": p.note, "at": p.at,
             "user": who(db, p.user_id), "mine": p.user_id == me.id, "saves": n, "saved": saved}
 
@@ -175,8 +183,10 @@ def pin_feed(mood: str | None = Query(None, max_length=20), u: M.User = Depends(
     q = select(B11Pin).order_by(B11Pin.at.desc()).limit(120)
     if mood: q = q.where(B11Pin.mood == mood)
     bl = blocked_set(db, u)
-    rows = [p for p in db.scalars(q) if not hidden_from(db, u, p.user_id, bl)][:50]
-    return {"moods": MOODS, "pins": [pin_json(db, p, u) for p in rows]}
+    from ..v2common import people
+    rows = __import__("app.leaving", fromlist=["pre"]).pre(bl, db.scalars(q)); _people = people(db, (p.user_id for p in rows))
+    rows = [p for p in rows if not hidden_from(db, u, p.user_id, bl)][:50]
+    return {"moods": MOODS, "pins": pins_json(db, rows, u)}
 
 @router.get("/addons/b11/pins/top")
 def pin_top(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -184,8 +194,9 @@ def pin_top(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.playlistPins", "Playlist Pins")
     rows = db.execute(select(B11PinSave.pin_id, func.count()).where(B11PinSave.at >= now_ms() - WEEK).group_by(B11PinSave.pin_id).order_by(func.count().desc()).limit(40)).all()
     bl = blocked_set(db, u); out = []
+    _pins = {p.id: p for p in db.scalars(select(B11Pin).where(B11Pin.id.in_([pid for pid, _ in rows] or [""])))}; bl.load(p.user_id for p in _pins.values())
     for pid, n in rows:
-        p = db.get(B11Pin, pid)
+        p = _pins.get(pid)
         if p and not hidden_from(db, u, p.user_id, bl): out.append({**pin_json(db, p, u), "weekSaves": n})
     return out[:10]
 
@@ -194,7 +205,9 @@ def pin_saved(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.playlistPins", "Playlist Pins")
     bl = blocked_set(db, u)
     rows = db.scalars(select(B11Pin).join(B11PinSave, B11PinSave.pin_id == B11Pin.id).where(B11PinSave.user_id == u.id).order_by(B11PinSave.at.desc()).limit(200)).all()
-    return [pin_json(db, p, u) for p in rows if not hidden_from(db, u, p.user_id, bl)]
+    from ..v2common import people
+    rows = __import__("app.leaving", fromlist=["pre"]).pre(bl, rows); _people = people(db, (p.user_id for p in rows))
+    return pins_json(db, [p for p in rows if not hidden_from(db, u, p.user_id, bl)], u)
 
 @router.post("/addons/b11/pins/{pid}/save")
 def pin_save(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -271,7 +284,7 @@ def game_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     following = set(followed_by(db, u.id))
     bl = blocked_set(db, u)
     rows = db.scalars(select(B11TruthGame).where(B11TruthGame.author_id.in_(following | {u.id})).order_by(B11TruthGame.at.desc()).limit(60)).all()
-    return [game_json(db, g, u) for g in rows if not hidden_from(db, u, g.author_id, bl)][:40]
+    rows = __import__("app.leaving", fromlist=["pre"]).pre(bl, rows, "author_id"); return [game_json(db, g, u) for g in rows if not hidden_from(db, u, g.author_id, bl)][:40]
 
 @router.get("/addons/b11/truths/{gid}")
 def game_get(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -351,7 +364,7 @@ def bucket_friends(u: M.User = Depends(current_user), db: Session = Depends(get_
     friends = set(friends_of(db, u.id))
     bl = blocked_set(db, u)
     rows = db.scalars(select(B11BucketItem).where(B11BucketItem.user_id.in_(friends)).order_by(B11BucketItem.at.desc()).limit(80)).all() if friends else []
-    return [bucket_json(db, i, u) for i in rows if not hidden_from(db, u, i.user_id, bl)][:50]
+    rows = __import__("app.leaving", fromlist=["pre"]).pre(bl, rows); return [bucket_json(db, i, u) for i in rows if not hidden_from(db, u, i.user_id, bl)][:50]
 
 class BucketIn(BaseModel): text: str = Field(min_length=3, max_length=120)
 @router.post("/addons/b11/bucket")
@@ -412,7 +425,7 @@ def admin_bucket_delete(iid: str, a: M.User = Depends(STAFF), db: Session = Depe
 # ============================== Throwback Thursday ==============================
 def current_prompt(db: Session) -> B11ThrowbackPrompt | None:
     t = now_ms()
-    return db.scalar(select(B11ThrowbackPrompt).where(B11ThrowbackPrompt.opens_at <= t, B11ThrowbackPrompt.opens_at > t - WEEK).order_by(B11ThrowbackPrompt.opens_at.desc()).limit(1))
+    return db.scalar(select(B11ThrowbackPrompt).where(B11ThrowbackPrompt.opens_at <= t, B11ThrowbackPrompt.opens_at > t - WEEK).order_by(B11ThrowbackPrompt.opens_at.desc(), B11ThrowbackPrompt.id.desc()).limit(1))
 
 def prompt_json(db: Session, p: B11ThrowbackPrompt) -> dict:
     n = db.scalar(select(func.count()).select_from(B11ThrowbackEntry).where(B11ThrowbackEntry.prompt_id == p.id)) or 0
@@ -567,7 +580,7 @@ def swap_rec(b: RecIn, u: M.User = Depends(current_user), db: Session = Depends(
     p = my_pair(db, u.id, this_month())
     if not p: raise HTTPException(404, "You don't have a swap partner this month")
     partner = p.b_id if p.a_id == u.id else p.a_id
-    if hidden_from(db, u, partner): raise HTTPException(403, "This swap is no longer available")
+    if hidden_from(db, u, partner) or not may_meet(db, u, db.get(M.User, partner)): raise HTTPException(403, "This swap is no longer available")
     rec = {"kind": b.kind, "title": b.title.strip(), "note": b.note.strip(), "url": url, "at": now_ms()}
     first = not (p.rec_a if p.a_id == u.id else p.rec_b)
     if p.a_id == u.id: p.rec_a = rec
@@ -580,18 +593,21 @@ def run_pairing(db: Session, month: str) -> dict:
     uids = [uid for uid in db.scalars(select(B11SwapOptIn.user_id).where(B11SwapOptIn.month == month))
             if not gone_for(None, db.get(M.User, uid))]
     from ..v2common import pending_deletion_ids
-    gone = pending_deletion_ids(db); uids = [x for x in uids if x not in gone]   # a pending deletion or deactivation is not paired (one query)
+    gone = __import__("app.v2common", fromlist=["pending"]).pending(db)
+    for i in range(0, len(uids), 5000): gone.load(uids[i:i + 5000])      # Postgres takes at most 65,535 ids in a list
+    uids = [x for x in uids if x not in gone]   # a pending deletion or deactivation is not paired (one query)
     random.SystemRandom().shuffle(uids)
-    blocks = {(e.user_id, e.target) for e in db.scalars(select(M.Edge).where(M.Edge.kind == "block", or_(M.Edge.user_id.in_(uids), M.Edge.target.in_(uids))))}
-    pool, pairs = list(uids), []
+    blocks = {(e.user_id, e.target) for e in db.scalars(select(M.Edge).where(M.Edge.kind == "block", M.Edge.user_id.in_(select(B11SwapOptIn.user_id).where(B11SwapOptIn.month == month)), M.Edge.target.in_(select(B11SwapOptIn.user_id).where(B11SwapOptIn.month == month))))}
+    young = {x for x in uids if is_minor(db.get(M.User, x))}; pool, pairs = list(uids), []      # under-18s only with each other
     while len(pool) >= 2:
         a = pool.pop(0)
-        j = next((k for k, b in enumerate(pool) if (a, b) not in blocks and (b, a) not in blocks), None)
+        j = next((k for k, b in enumerate(pool) if (a, b) not in blocks and (b, a) not in blocks and (a in young) == (b in young)), None)
         if j is None: continue  # nobody left a can be paired with
         b = pool.pop(j); pairs.append((a, b))
     for a, b in pairs:
         db.add(B11SwapPair(month=month, a_id=a, b_id=b, rec_a={}, rec_b={}))
         for x in (a, b): push(x, "Your Vibe Swap partner is here", "Send them one recommendation", "VibeSwap")
+    db.flush()      # the session has autoflush off: whoever asks next in it (the admin count, a test) sees the pairs
     unpaired = [x for x in uids if not any(x in p for p in pairs)]
     return {"month": month, "optedIn": len(uids), "pairs": len(pairs), "unpaired": len(unpaired)}
 
@@ -650,13 +666,19 @@ def so_matches(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     """Creators whose follower count sits in your range."""
     need(db, u, "addons.glow.shoutoutSwap", "Shoutout Swap")
     lo, hi = band(db, u, followers(db, u.id))
-    counts = select(M.Edge.target.label("uid"), func.count().label("n")).where(M.Edge.kind == "follow").group_by(M.Edge.target).subquery()
-    q = select(M.User, func.coalesce(counts.c.n, 0)).outerjoin(counts, counts.c.uid == M.User.id).where(
-        M.User.id != u.id, M.User.suspended == False, M.User.role == "creator", func.coalesce(counts.c.n, 0).between(lo, hi)).limit(80)  # noqa: E712
-    bl = blocked_set(db, u); out = []
-    for t, n in db.execute(q).all():
-        if hidden_from(db, u, t.id, bl): continue
-        out.append({"user": who(db, t.id), "followers": n})
+    # Never a count of every follow on the platform: creators in order of id, from mine on and round again, 500 at a time and at most 2000,
+    # and nobody's followers are counted further than one past the range (ix_edges_kind_target)
+    some = select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == M.User.id).correlate(M.User).limit(hi + 1).subquery()
+    n_ = select(func.count()).select_from(some).scalar_subquery()
+    bl = blocked_set(db, u); out = []; after, wrapped = u.id, False
+    for _ in range(4):
+        q = select(M.User, n_).where(M.User.id > after, M.User.suspended == False, M.User.role == "creator")  # noqa: E712
+        if wrapped: q = q.where(M.User.id < u.id)
+        rows = db.execute(q.order_by(M.User.id).limit(500)).all()
+        near = [(t, n) for t, n in rows if lo <= n <= hi]; bl.load(t.id for t, _ in near)
+        out += [{"user": who(db, t.id), "followers": n} for t, n in near if not hidden_from(db, u, t.id, bl) and may_meet(db, u, t)]
+        if len(out) >= 25 or (wrapped and len(rows) < 500): break
+        after, wrapped = (rows[-1][0].id, wrapped) if len(rows) == 500 else ("", True)
     out.sort(key=lambda x: -x["followers"]); return out[:25]
 
 class SoIn(BaseModel): to: str = Field(min_length=1, max_length=60); note: str = Field(default="", max_length=200)
@@ -665,7 +687,7 @@ def so_request(b: SoIn, u: M.User = Depends(current_user), db: Session = Depends
     need(db, u, "addons.glow.shoutoutSwap", "Shoutout Swap"); not_restricted(u)
     from ..v2common import find_by_handle
     t = db.get(M.User, b.to) or find_by_handle(db, b.to)
-    if gone_for(u, t) or hidden_from(db, u, t.id): raise HTTPException(404, "No one with that @ID")
+    if gone_for(u, t) or hidden_from(db, u, t.id) or not may_meet(db, u, t): raise HTTPException(404, "No one with that @ID")
     if t.id == u.id: raise HTTPException(400, "You can't shout yourself out")
     lo, hi = band(db, u, followers(db, u.id)); tn = followers(db, t.id)
     if not lo <= tn <= hi: raise HTTPException(400, f"Shoutout Swap pairs similar-size creators — pick someone with {lo}–{hi} followers")
@@ -687,6 +709,7 @@ def so_act(sid: str, b: SoAct, u: M.User = Depends(current_user), db: Session = 
     if b.action in ("accept", "decline"):
         if s.to_id != u.id: raise HTTPException(403, "Only the person asked can answer")
         if s.status != "pending": raise HTTPException(409, "This request was already answered")
+        if b.action == "accept" and not may_meet(db, u, db.get(M.User, other)): raise HTTPException(404, "Request not found")
         s.status = "accepted" if b.action == "accept" else "declined"
         push(s.from_id, f"{u.name} {'accepted' if b.action == 'accept' else 'declined'} your shoutout swap", "", "ShoutoutSwap")
     elif b.action == "cancel":

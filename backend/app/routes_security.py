@@ -22,6 +22,7 @@ from .v2common import mask_ip
 
 router = APIRouter()
 from .perms import perm
+from .stepup import require_step_up
 STAFF = perm("security")
 MFA_TICKET_SEC = 300
 RECOVERY_COUNT = 10
@@ -92,7 +93,9 @@ def check_second_factor(db: Session, u: M.User, code: str) -> str | None:
         if r and db.execute(update(M.RecoveryCode).where(M.RecoveryCode.id == r.id, M.RecoveryCode.used_at == None).values(used_at=M.now_ms())).rowcount == 1: return "recovery"  # noqa: E711
     return None
 
-def mfa_on(db: Session, u: M.User) -> bool: return bool(u.totp_secret) and bool(ua(db, "security.twoFactor"))
+def mfa_on(db: Session, u: M.User) -> bool:
+    from .perms import STAFF_ROLES
+    return bool(u.totp_secret) and (u.role in STAFF_ROLES or bool(ua(db, "security.twoFactor")))      # no setting turns off the second step of staff and the owner
 
 # ---------- sessions & events ----------
 def event(db: Session, u: M.User, kind: str, detail: str = "", ip: str = ""):
@@ -104,9 +107,11 @@ def device_of(req: Request) -> tuple[str, str]:
     if not did: did = "ua-" + hashlib.sha256(name.encode()).hexdigest()[:24]
     return did, name
 
-def start_session(db: Session, u: M.User, req: Request, how: str, proved: bool = False) -> str:
+def start_session(db: Session, u: M.User, req: Request, how: str, proved: bool = False, stay: bool = False) -> str:
     """Create the session row, log the sign-in, alert on a new device. Returns the access token. Caller commits.
-    proved: the person just proved who they are (password, code, Google, second step). Not: an e-mail change, a device that vouches."""
+    proved: the person just proved who they are (password, code, Google, second step). Not: an e-mail change, a device that vouches.
+    stay: they were signed in on this device already (an e-mail change), so a blocked device doesn't stop it."""
+    if not stay: from .device_block import refuse; refuse(db, u, device_of(req)[0])
     from .routes_deactivate import reactivate
     reactivate(db, u, how)   # a self-deactivated account becomes visible again on its next full sign-in (as the deactivate branch wrote and tested it)
     did, name = device_of(req); ip = client_ip(req)
@@ -149,8 +154,9 @@ def mfa_verify(b: MfaIn, req: Request, db: Session = Depends(get_db)):
     if data.get("act") != "mfa": raise HTTPException(401, "Sign-in expired — start again")
     u = db.get(M.User, str(data["sub"]))
     from .routes_deactivate import refused
-    if not u or refused(u) or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
-    enforce("mfa_verify", u.id, client_ip(req))
+    code = data.get("how") in ("email code", "phone code")      # a suspended person signs in with a code (routes_identity.resolve): that session opens appeals, standing, export and deletion only
+    if not u or refused(u) and not code or data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Sign-in expired — start again")
+    enforce("mfa_verify", u.id, ip=client_ip(req))
     from .review_account import sign_in as _review; _review(db, u, str(data.get("how") or ""), data.get("tv", 0))      # this door makes its own session; the ticket's version is compared after the wait
     from . import signup_proof as SP
     if not u.verified:
@@ -188,8 +194,12 @@ def mfa_status(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     return {"available": bool(ua(db, "security.twoFactor")), "enabled": bool(u.totp_secret), "recoveryCodesLeft": left}
 
 @router.post("/me/2fa/setup")
-def mfa_setup(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def mfa_setup(authorization: str = Header(default=""), x_step_up: str = Header(default=""), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A session alone (a phone left open) can't turn it on: the person would be locked out of their own account. Whatever security.stepUp says."""
     if not ua(db, "security.twoFactor"): raise HTTPException(403, "Two-factor sign-in is not available right now")
+    from . import stepup
+    if not u.totp_secret and not stepup.fresh(authorization) and not (x_step_up and stepup._token_ok(x_step_up, u, "two_factor")):
+        raise HTTPException(401, {"code": "step_up_required", "scope": "two_factor", "methods": stepup.methods(db, u), "message": "Confirm it's you to continue"})
     db.refresh(u, attribute_names=["settings", "totp_secret"], with_for_update=True)
     if (u.settings or {}).get("deletedAt"): db.rollback(); raise HTTPException(401, "This account has been deleted")   # erased while this waited
     if u.totp_secret: raise HTTPException(409, "Two-factor is already on")
@@ -200,7 +210,7 @@ def mfa_setup(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 class CodeIn(BaseModel): code: str = Field(min_length=6, max_length=24)
 @router.post("/me/2fa/enable")
 def mfa_enable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    enforce("mfa_verify", u.id, client_ip(req))
+    enforce("mfa_verify", u.id, ip=client_ip(req))
     db.refresh(u, attribute_names=["settings", "totp_secret"], with_for_update=True)      # settings are written whole below: from the newest copy, and nobody else meanwhile
     if (u.settings or {}).get("deletedAt"): db.rollback(); raise HTTPException(401, "This account has been deleted")   # erased while this waited
     if u.totp_secret: raise HTTPException(409, "Two-factor is already on")      # a setup begun before must not replace a working secret
@@ -217,7 +227,7 @@ def mfa_enable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: S
 
 @router.post("/me/2fa/disable")
 def mfa_disable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    enforce("mfa_verify", u.id, client_ip(req))
+    enforce("mfa_verify", u.id, ip=client_ip(req))
     if not u.totp_secret: return {"enabled": False}
     if not check_second_factor(db, u, b.code): raise HTTPException(400, f"Wrong code. {ONCE}")
     u.totp_secret = None; u.mfa_required = False
@@ -227,7 +237,7 @@ def mfa_disable(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: 
 
 @router.post("/me/2fa/recovery-codes")
 def mfa_new_codes(b: CodeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    enforce("mfa_verify", u.id, client_ip(req))
+    enforce("mfa_verify", u.id, ip=client_ip(req))
     if not u.totp_secret: raise HTTPException(400, "Two-factor is off")
     if not check_second_factor(db, u, b.code): raise HTTPException(400, f"Wrong code. {ONCE}")
     codes = new_recovery_codes(db, u); event(db, u, "recovery_codes_new", "", client_ip(req)); db.commit()
@@ -249,6 +259,7 @@ def revoke_session(ses_id: str, req: Request, u: M.User = Depends(current_user),
     if not s or s.user_id != u.id or s.revoked_at: raise HTTPException(404, "No such device")
     from .session_end import end; end(db, u.id, [s.id]); event(db, u, "session_revoked", s.device_name, client_ip(req))
     from .routes_sealed import forget_device; forget_device(db, u.id, s.id)   # #54: a revoked device's encryption keys go too
+    if s.id != sid: from .e2ee_ready import signed_out; signed_out(db, u.id, [s.id])
     db.commit()
     return {"ok": True, "signedOutSelf": ses_id == sid}
 
@@ -258,6 +269,7 @@ def revoke_others(req: Request, u: M.User = Depends(current_user), sid: str | No
     from .routes_sealed import forget_device
     ended = end(db, u.id, keep=sid, by=sid); n = len(ended)
     for x in ended: forget_device(db, u.id, x)
+    from .e2ee_ready import signed_out; signed_out(db, u.id, ended)
     if not sid: u.token_version = (u.token_version or 0) + 1  # legacy token without a session: fall back to logout-all
     event(db, u, "sessions_revoked", f"{n} device(s)", client_ip(req)); db.commit()
     return {"ok": True, "revoked": n}
@@ -289,11 +301,19 @@ def admin_user_security(uid: str, a: M.User = Depends(STAFF), db: Session = Depe
     return {"twoFactor": bool(u.totp_secret), "sessions": [session_json(s, None) for s in ses],
             "events": [{"at": e.at, "kind": e.kind, "detail": e.detail, "ip": e.ip} for e in ev]}
 
+def _may_touch(a: M.User, u: M.User) -> None:
+    """As on the Users page: other staff, and the owner, only by the owner."""
+    from .perms import STAFF_ROLES
+    if u.role in STAFF_ROLES and a.role != "owner" and u.id != a.id: raise HTTPException(403, "Only the owner can change staff accounts")
+
 @router.post("/admin/users/{uid}/2fa-reset")
-def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db), _s=Depends(require_step_up("admin_change", always=True))):
     """Support path for a user who lost both their authenticator and recovery codes (after identity checks offline)."""
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "No such user")
+    _may_touch(a, u)
+    if u.id == a.id: raise HTTPException(403, "Turn off your own two-factor sign-in in Settings, with a code")
+    if u.role == "owner": raise HTTPException(403, "An owner's two-factor sign-in is never reset here")
     clear_second_factor(db, u); u.token_version = (u.token_version or 0) + 1
     db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == uid).delete()
     from .session_end import drop_tokens; drop_tokens(db, uid, tell=True, words="2fa_reset_by_staff")   # every token of this person has just ended
@@ -301,9 +321,10 @@ def admin_reset_2fa(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(
     return {"ok": True}
 
 @router.post("/admin/users/{uid}/sessions/revoke")
-def admin_revoke_all(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def admin_revoke_all(uid: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db), _s=Depends(require_step_up("admin_change", always=True))):
     u = db.get(M.User, uid)
     if not u: raise HTTPException(404, "No such user")
+    _may_touch(a, u)
     from .session_end import end; end(db, uid)
     u.token_version = (u.token_version or 0) + 1
     event(db, u, "sessions_revoked", f"by staff {a.handle}"); audit(db, a.handle, "security.sessions_revoke", uid); db.commit()

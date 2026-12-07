@@ -1,4 +1,7 @@
+import { SessionsLink } from '../LoopSessions';
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
+import { ReportFlag } from '../../components/ReportFlag';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 5 (Glow): Collab Canvas · Creator Office Hours · Fan Missions · Moodboard Pins · Time-Lock Polls · Thank-You Stories.
 // Every screen talks to /addons/b5/* — the server enforces the admin switches (addons.glow.*) and every rule.
@@ -7,7 +10,7 @@ import { View, Text, ActivityIndicator, Image } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { C, S, T } from '../../theme/tokens';
-import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag, Toggle, Bar } from '../../components/UI';
+import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag, ToggleRow, Bar } from '../../components/UI';
 import { call, useSession } from '../../lib/api';
 import { uploadMedia } from '../../lib/uploads';
 import { ago, DAY, HOUR } from '../../lib/util';
@@ -18,6 +21,7 @@ type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }
@@ -57,7 +61,7 @@ export function CollabCanvas({ route }: any) {
     <Header title={$t("app.screens.extras.B5.collab_canvas", "Collab Canvas")} sub={$t("app.screens.extras.B5.write_a_board_together_one_tile_at_a_tim", "Write a board together, one tile at a time")} />
     <Card>
       <Field label={$t("app.screens.extras.B5.canvas_title", "Canvas title")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B5.our_monsoon_poem", "Our monsoon poem")} />
-      <Field label={$t("app.screens.extras.B5.co_authors_up_to_8_ids", "Co-authors (up to 8 @IDs)")} value={who} onChangeText={setWho} autoCapitalize="none" placeholder="@aanya.eats @dev.codes" />
+      <Field label={$t("app.screens.extras.B5.co_authors_up_to_8_ids", "Co-authors (up to 8 @IDs)")} value={who} onChangeText={setWho} autoCapitalize="none" placeholder="@name @name" />
       <Btn title={busy ? 'Starting…' : 'Start canvas'} icon="layers" disabled={busy || !title.trim()} onPress={create} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
@@ -69,7 +73,7 @@ export function CollabCanvas({ route }: any) {
 
 // ---------------- Creator Office Hours ----------------
 type Slot = { id: string; startsAt: number; minutes: number; topic: string; status: string; creator: U; mine: boolean; bookedByMe: boolean; bookedBy: U };
-export function OfficeHours() {
+export function OfficeHours({ navigation }: any) {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ hosting: Slot[]; booked: Slot[]; hosts: { user: U; open: number }[] }>('/addons/b5/office');
   const [host, setHost] = useState<string | null>(null); const [hs, setHs] = useState<{ creator: U; canBook: boolean; slots: Slot[] } | null>(null);
   const [f, setF] = useState({ inDays: 1, hour: 18, minutes: 30, weeks: 1, topic: '' });
@@ -85,12 +89,13 @@ export function OfficeHours() {
       : s.status === 'open' && hs?.canBook ? <Btn small title={$t("app.screens.extras.B5.book", "Book")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/office/${s.id}/book`), 'Booked!')} /> : undefined} />;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B5.office_hours", "Office Hours")} sub={$t("app.screens.extras.B5.book_time_with_creators_you_follow", "Book time with creators you follow")} />
+    <SessionsLink module="learnLive" navigation={navigation} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="OfficeHours" id="creators-with-open-slots" index={0} title={$t("app.screens.extras.B5.creators_with_open_slots", "Creators with open slots")}><Card>
         {d.hosts.map(h => <Row key={h.user?.id} icon="user" title={h.user?.name ?? ''} sub={`${h.open} open slot${h.open === 1 ? '' : 's'}`} onPress={() => h.user && loadHost(h.user.id)} />)}
         {!d.hosts.length ? <Empty t="No one you follow has open slots right now." /> : null}
       </Card></CollapsibleSection>
-      {host ? <CollapsibleSection screen="OfficeHours" id="slots" index={1} title={hs ? `${hs.creator?.name}’s slots` : 'Loading…'}><Card>
+      {host ? <CollapsibleSection screen="OfficeHours" id="slots" index={1} own title={hs ? `${hs.creator?.name}’s slots` : 'Loading…'}><Card>
         {!hs ? <ActivityIndicator color={C.violet} /> : <>{!hs.canBook ? <Text style={T.small}>{$t("app.screens.extras.B5.follow_this_creator_to_book", "Follow this creator to book.")}</Text> : null}
           {hs.slots.map(s => <SlotRow key={s.id} s={s} />)}{!hs.slots.length ? <Empty t="No upcoming slots." /> : null}</>}
       </Card></CollapsibleSection> : null}
@@ -131,8 +136,8 @@ export function FanMissions() {
         <Btn title={$t("app.screens.extras.B5.post_mission", "Post mission")} icon="flag" disabled={busy || f.title.trim().length < 3} onPress={create} />
       </Card></CollapsibleSection>
       {d.review.length ? <CollapsibleSection screen="FanMissions" id="to-review" index={2} title={`To review · ${d.review.length}`}><Card>{d.review.map(c => <Row key={c.id} icon="check" title={`${c.fan?.name} · ${c.mission}`} sub={c.proof}
-        right={<View style={{ flexDirection: 'row', gap: 6 }}><Btn small title={$t("app.screens.extras.B5.ok", "OK")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/claims/${c.id}`, { approve: true }), `+${c.points} pts awarded`)} />
-          <Btn small kind="ghost" title={$t("app.screens.extras.B5.no", "No")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/claims/${c.id}`, { approve: false }), 'Declined')} /></View>} />)}</Card></CollapsibleSection> : null}
+        right={<View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '48%', gap: 6 }}><Btn small title={$t("app.screens.extras.B5.ok", "OK")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/claims/${c.id}`, { approve: true }), `+${c.points} pts awarded`)} />
+          <Btn small kind="ghost" title={$t("app.screens.extras.B5.no", "No")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/claims/${c.id}`, { approve: false }), 'Declined')} /><ReportFlag id={`proof:${c.id}`} /></View>} />)}</Card></CollapsibleSection> : null}
       {d.mine.length ? <CollapsibleSection screen="FanMissions" id="your-missions" index={3} title={$t("app.screens.extras.B5.your_missions", "Your missions")}><Card>{d.mine.map(m => <Row key={m.id} icon="flag" tint={m.active ? C.violet : C.inkSoft} title={m.title} sub={`${m.points} pts · ${m.completed} done${m.active ? '' : ' · closed'}`}
         right={m.active ? <Btn small kind="ghost" title={$t("app.screens.extras.B5.close", "Close")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/missions/${m.id}/close`), 'Mission closed')} /> : undefined} />)}</Card></CollapsibleSection> : null}
       <CollapsibleSection screen="FanMissions" id="your-top-fans" index={4} title={$t("app.screens.extras.B5.your_top_fans", "Your top fans")}><Card>{d.board.map((b, i) => <Row key={b.user?.id ?? i} icon="trophy" tint={i < 3 ? C.tangerine : C.violet} title={`${i + 1}. ${b.user?.name}`} right={<Tag label={`${b.points} pts`} />} />)}
@@ -151,7 +156,7 @@ export function MoodboardPins() {
   const [b, berr, breload] = useLoad<MB>(openId ? `/addons/b5/moodboards/${openId}` : null); const [note, setNote] = useState(''); const [media, setMedia] = useState<string | null>(null);
   const [busy, run] = useAct(show, () => { reload(); breload(); });
   const pick = async () => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 }); if (r.canceled) return;
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible }); if (r.canceled) return;
     const a = r.assets[0]; await run(async () => { const up = await uploadMedia(a.uri, a.mimeType ?? 'image/jpeg', a.fileName ?? 'pin.jpg'); setMedia(up.url); }, 'Photo uploaded');
   };
   const pin = () => run(() => call('POST', `/addons/b5/moodboards/${openId}/pins`, { mediaUrl: media, note: note.trim() }).then(() => { setNote(''); setMedia(null); }), 'Pinned');
@@ -159,15 +164,15 @@ export function MoodboardPins() {
     <Header title={$t("app.screens.extras.B5.moodboard_pins", "Moodboard Pins")} sub={$t("app.screens.extras.B5.your_photos_notes_gathered_by_vibe", "Your photos + notes, gathered by vibe")} />
     <Card>
       <Field label={$t("app.screens.extras.B5.new_moodboard", "New moodboard")} value={name} onChangeText={setName} maxLength={60} placeholder={$t("app.screens.extras.B5.desk_setup_ideas", "Desk setup ideas")} />
-      <Toggle value={pub} onChange={setPub} label={$t("app.screens.extras.B5.public_anyone_can_view", "Public (anyone can view)")} />
+      <ToggleRow value={pub} onChange={setPub} label={$t("app.screens.extras.B5.public_anyone_can_view", "Public (anyone can view)")} />
       <Btn title={$t("app.screens.extras.B5.create", "Create")} icon="palette" disabled={busy || !name.trim()} onPress={() => run(() => call('POST', '/addons/b5/moodboards', { name: name.trim(), public: pub }).then(() => setName('')), 'Moodboard created')} style={{ marginTop: 8 }} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="MoodboardPins" id="your-moodboards" index={0} title={`Your moodboards · ${d.length}`}><Card>
       {d.map(m => <Row key={m.id} icon={m.public ? 'globe' : 'lock'} title={m.name} sub={`${m.count} pin${m.count === 1 ? '' : 's'} · ${m.public ? 'Public' : 'Private'}`} onPress={() => setOpenId(openId === m.id ? null : m.id)} />)}
       {!d.length ? <Empty t="No moodboards yet." /> : null}
     </Card></CollapsibleSection>}
-    {openId ? <CollapsibleSection screen="MoodboardPins" id="moodboard" index={1} title={b?.name ?? 'Moodboard'}>{!b ? <Wait err={berr} retry={breload} /> : <Card>
-      <Toggle value={b.public} onChange={v => run(() => call('PATCH', `/addons/b5/moodboards/${b.id}`, { public: v }), v ? 'Now public' : 'Now private')} label={$t("app.screens.extras.B5.public", "Public")} />
+    {openId ? <CollapsibleSection screen="MoodboardPins" id="moodboard" index={1} own title={b?.name ?? 'Moodboard'}>{!b ? <Wait err={berr} retry={breload} /> : <Card>
+      <ToggleRow value={b.public} onChange={v => run(() => call('PATCH', `/addons/b5/moodboards/${b.id}`, { public: v }), v ? 'Now public' : 'Now private')} label={$t("app.screens.extras.B5.public", "Public")} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 }}>{(b.pins ?? []).map(p => <View key={p.id} style={{ width: '47%', borderRadius: 12, backgroundColor: C.violetSoft, padding: 6 }}>
         {p.mediaUrl ? <Image source={src(p.mediaUrl)} style={{ width: '100%', height: 110, borderRadius: 8 }} accessibilityLabel={p.note || 'Pinned photo'} /> : null}
         {p.note ? <Text style={[T.small, { marginTop: 4 }]}>{p.note}</Text> : null}
@@ -207,7 +212,7 @@ export function TimeLockPolls() {
             : p.myVote === null ? <Btn small kind="ghost" title={o} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/polls/${p.id}/vote`, { choice: i }), 'Vote locked in')} />
             : <Text style={T.body}>{p.myVote === i ? '● ' : '○ '}{o}</Text>}
         </View>)}
-        {!p.revealed && p.myVote !== null ? <Tag label={$t("app.screens.extras.B5.voted_sealed_until_reveal", "Voted · sealed until reveal")} /> : null}
+        <ReportFlag id={`lockpoll:${p.id}`} mine={p.mine} />{!p.revealed && p.myVote !== null ? <Tag label={$t("app.screens.extras.B5.voted_sealed_until_reveal", "Voted · sealed until reveal")} /> : null}
         {p.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B5.delete", "Delete")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b5/polls/${p.id}`), 'Poll deleted')} style={{ marginTop: 6 }} /> : null}
       </Card>)}
       {!d.length ? <Card><Empty t="No polls yet — seal the first one." /></Card> : null}
@@ -224,18 +229,18 @@ export function ThankYouStories() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B5.thank_you_stories", "Thank-You Stories")} sub={$t("app.screens.extras.B5.say_thanks_out_loud_with_their_ok", "Say thanks out loud — with their OK")} />
     <Card>
-      <Field label={$t("app.screens.extras.B5.who_helped_you_id", "Who helped you (@ID)")} value={to} onChangeText={setTo} autoCapitalize="none" placeholder="@dev.codes" />
+      <Field label={$t("app.screens.extras.B5.who_helped_you_id", "Who helped you (@ID)")} value={to} onChangeText={setTo} autoCapitalize="none" placeholder="@name" />
       <View style={chips}><Chip label={$t("app.screens.extras.B5.helped_me", "Helped me")} active={ctx === 'help'} onPress={() => setCtx('help')} /><Chip label={$t("app.screens.extras.B5.we_collabed", "We collabed")} active={ctx === 'collab'} onPress={() => setCtx('collab')} /></View>
       <Field label={$t("app.screens.extras.B5.your_story", "Your story")} value={text} onChangeText={setText} multiline maxLength={600} placeholder={$t("app.screens.extras.B5.they_stayed_up_to_help_me_fix_my_edit", "They stayed up to help me fix my edit…")} />
       <Btn title={busy ? 'Sending…' : 'Send thank-you'} icon="heart" disabled={busy || to.trim().length < 2 || text.trim().length < 10} onPress={send} />
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
       {d.inbox.length ? <CollapsibleSection screen="ThankYouStories" id="waiting-ok" index={0} title={`Waiting for your OK · ${d.inbox.length}`}><Card>{d.inbox.map(t => <View key={t.id} style={{ marginBottom: 10 }}>
-        <Row icon="gift" title={`From ${t.author?.name}`} sub={t.text} />
+        <Row icon="gift" title={`From ${t.author?.name}`} sub={t.text} right={<ReportFlag id={`thanks:${t.id}`} />} />
         <View style={{ flexDirection: 'row', gap: 8 }}><Btn small title={$t("app.screens.extras.B5.show_publicly", "Show publicly")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/thanks/${t.id}/decide`, { approve: true }), 'Now on your profile')} />
           <Btn small kind="ghost" title={$t("app.screens.extras.B5.keep_private", "Keep private")} disabled={busy} onPress={() => run(() => call('POST', `/addons/b5/thanks/${t.id}/decide`, { approve: false }), 'Declined')} /></View>
       </View>)}</Card></CollapsibleSection> : null}
-      <CollapsibleSection screen="ThankYouStories" id="thanks-about-you" index={1} title={$t("app.screens.extras.B5.thanks_about_you", "Thanks about you")}><Card>{d.aboutMe.map(t => <Row key={t.id} icon="heart" title={t.author?.name ?? ''} sub={`${t.text} · ${ago(t.at)}`} />)}{!d.aboutMe.length ? <Empty t="Approved stories appear here and on your profile." /> : null}</Card></CollapsibleSection>
+      <CollapsibleSection screen="ThankYouStories" id="thanks-about-you" index={1} title={$t("app.screens.extras.B5.thanks_about_you", "Thanks about you")}><Card>{d.aboutMe.map(t => <Row key={t.id} icon="heart" title={t.author?.name ?? ''} sub={`${t.text} · ${ago(t.at)}`} right={<ReportFlag id={`thanks:${t.id}`} />} />)}{!d.aboutMe.length ? <Empty t="Approved stories appear here and on your profile." /> : null}</Card></CollapsibleSection>
       <CollapsibleSection screen="ThankYouStories" id="you-wrote" index={2} title={$t("app.screens.extras.B5.you_wrote", "You wrote")}><Card>{d.written.map(t => <Row key={t.id} icon="send" title={`To ${t.subject?.name}`} sub={t.text}
         right={<Tag label={t.status} color={t.status === 'approved' ? C.money : C.inkSoft} bg={t.status === 'approved' ? C.moneySoft : C.track} />} />)}{!d.written.length ? <Empty t="Nothing yet." /> : null}</Card></CollapsibleSection>
     </>}

@@ -10,6 +10,7 @@ import { chat, Conv } from './useChat';
 import { absUrl } from './media';
 import { CC } from './theme';
 import { ct } from './ui';
+import { Ev } from '../lib/motionEvent';
 
 const presetOf = (value?: string | null): WP | undefined => {
   if (!value?.startsWith('preset:')) return undefined;
@@ -18,7 +19,7 @@ const presetOf = (value?: string | null): WP | undefined => {
 
 /** Full-bleed background behind the messages. Renders nothing for "plain" or no choice. */
 export function Wallpaper({ value, url }: { value?: string | null; url?: string | null }) {
-  const on = useConfig(s => s.cfg.appearance?.wallpapers?.enabled !== false);
+  const on = useConfig(s => s.cfg.appearance?.wallpapers?.enabled === true);   // R114 port: missing = OFF (strict)
   if (!on || !value) return null;
   if (value.startsWith('color:')) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: value.slice(6) }]} />;
   if (value.startsWith('personal:')) return url ? <Image pointerEvents="none" source={{ uri: absUrl(url) }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors /> : null;
@@ -36,11 +37,11 @@ export function Wallpaper({ value, url }: { value?: string | null; url?: string 
 
 function Swatch({ value, active, label, onPress }: { value: string; active: boolean; label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Wallpaper ${label}`} accessibilityState={{ selected: active }}
+    <Ev motionKey="both.wallpaper_pick" kind="pop" when={active} trigger={active}><Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Wallpaper ${label}`} accessibilityState={{ selected: active }}
       style={{ width: 48, height: 64, borderRadius: 12, overflow: 'hidden', borderWidth: active ? 3 : 1, borderColor: active ? CC.sun : CC.line, backgroundColor: CC.surface }}>
       <Wallpaper value={value} />
       {value === 'none' || presetOf(value)?.kind === 'plain' ? <Text style={[ct.tiny, { textAlign: 'center', marginTop: 24 }]}>Plain</Text> : null}
-    </Pressable>);
+    </Pressable></Ev>);
 }
 
 const COLORS = ['#EAF4F4', '#FFF4E0', '#F3E8FF', '#E3F2FD', '#1B2C33'];
@@ -50,7 +51,7 @@ export function HomeWallpaperPicker() {
   const w = useConfig(s => s.cfg.appearance?.wallpapers);
   const { useHomeWallpaper } = require('../theme/homeWallpaper');
   const cur: string = useHomeWallpaper((x: any) => x.value); const set: (v: string) => void = useHomeWallpaper((x: any) => x.set);
-  if (w && w.enabled === false) return null;
+  if (w?.enabled !== true) return null;   // R114 port: missing = OFF (strict)
   const allow = (k: string) => (w?.kinds ?? {})[k] !== false;
   const photo = async () => { try { const [f] = await pickMany('gallery', { allow: 'images', max: 1 }); if (f) set(`personal:${f.uri}`); } catch {} };
   return (
@@ -66,7 +67,7 @@ export function HomeWallpaperPicker() {
 /** Chat settings → Wallpaper. Shows only the kinds the admin allows. */
 export function WallpaperPicker({ c, patch, show }: { c: Conv; patch: (b: any, ok?: string) => Promise<any>; show: (m: string, e?: boolean) => void }) {
   const w = useConfig(s => s.cfg.appearance?.wallpapers);
-  if (w && w.enabled === false) return null;
+  if (w?.enabled !== true) return null;   // R114 port: missing = OFF (strict)
   const kinds = w?.kinds ?? {}; const allow = (k: string) => kinds[k] !== false;
   const cur = c.wallpaper ?? 'none';
   const set = (v: string) => patch({ wallpaper: v }, 'Wallpaper changed');

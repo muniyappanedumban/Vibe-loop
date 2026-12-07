@@ -10,13 +10,14 @@ Resubmit = edit a rejected / sent-back campaign, then submit (already in Adworks
 creative go through the one appeals queue (/appeals kind campaign | creative, routes_trust); reversing sends it back to
 review — an appeal never approves an ad by itself."""
 import uuid
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from . import models_ads as A
+from .kvutil import kv_lock
 from .security import audit, current_user
 from .perms import perm
 
@@ -63,26 +64,33 @@ def list_presets(u: M.User = Depends(current_user), db: Session = Depends(get_db
 @router.post("/business/audiences")
 def add_preset(b: PresetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import my_adv, validate_targeting
-    a = my_adv(db, u); cur = _presets(db, a.id)
+    a = my_adv(db, u); r = kv_lock(db, "adAudiences", a.id); cur = list(r.value or [])      # the whole team saves in one list
     if len(cur) >= MAX_PRESETS: raise HTTPException(400, f"At most {MAX_PRESETS} saved audiences")
     t = validate_targeting(dict(b.targeting), db)
     row = {"id": "aud_" + uuid.uuid4().hex[:12], "name": b.name.strip(), "targeting": t, "at": M.now_ms()}
-    db.merge(M.KV(ns="adAudiences", key=a.id, value=[*cur, row])); audit(db, u.handle, "ads.audience_save", row["id"]); db.commit(); return row
+    r.value = [*cur, row]; audit(db, u.handle, "ads.audience_save", row["id"]); db.commit(); return row
 
 @router.delete("/business/audiences/{pid}")
 def del_preset(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import my_adv
-    a = my_adv(db, u); cur = _presets(db, a.id); new = [x for x in cur if x["id"] != pid]
+    a = my_adv(db, u); r = kv_lock(db, "adAudiences", a.id); cur = list(r.value or []); new = [x for x in cur if x["id"] != pid]
     if len(new) == len(cur): raise HTTPException(404, "Not found")
-    db.merge(M.KV(ns="adAudiences", key=a.id, value=new)); db.commit(); return {"ok": True}
+    r.value = new; audit(db, u.handle, "ads.audience_delete", pid); db.commit(); return {"ok": True}
 
 # ---------------- creative library ----------------
 @router.get("/business/creatives")
-def library(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def library(before: str | None = Query(None, max_length=60, pattern=r"^\d{1,15}(:[A-Za-z0-9_-]{1,40})?$"), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """This business's own creatives, newest first, paged (vibeloop3's Ads Manager): pass `next` back as `before` (an "<at>:<id>" cursor, so rows sharing one `at` are never skipped)."""
     from .routes_advertisers import my_adv
     from .routes_ad_creatives import AdCreative, cr_json
     a = my_adv(db, u)
-    return [cr_json(db, x, full=False) for x in db.scalars(select(AdCreative).where(AdCreative.advertiser_id == a.id).order_by(AdCreative.at.desc()).limit(300))]
+    q = select(AdCreative).where(AdCreative.advertiser_id == a.id)
+    if before:
+        at, _, cid = before.partition(":"); at = int(at)
+        q = q.where(or_(AdCreative.at < at, and_(AdCreative.at == at, AdCreative.id < cid))) if cid else q.where(AdCreative.at < at)
+    rows = db.scalars(q.order_by(AdCreative.at.desc(), AdCreative.id.desc()).limit(limit)).all()
+    # status and date too: the page shows each one's review state (the real-user check found the page crashing without it); the review note and who reviewed stay on the campaign page
+    return {"items": [{**cr_json(db, x, full=False), "status": x.status, "at": x.at} for x in rows], "next": f"{rows[-1].at}:{rows[-1].id}" if len(rows) == limit else None}
 
 class CopyIn(BaseModel): campaignId: str = Field(max_length=40)
 
@@ -96,18 +104,23 @@ def copy(crid: str, b: CopyIn, u: M.User = Depends(current_user), db: Session = 
     db.add(new); audit(db, u.handle, "creative.copy", f"{src.id} -> {new.id} in {c.id}"); db.commit(); return cr_json(db, new)
 
 # ---------------- versions ----------------
-def record(db: Session, c: A.Campaign, action: str, by: str, note: str = ""):
+REVIEW = {"approve", "reject", "request_changes"}   # legacy entries without "role": these were staff steps
+
+def record(db: Session, c: A.Campaign, action: str, by: str, note: str = "", staff: bool = False):
     from .routes_advertisers import cmp_json
     r = db.get(M.KV, ("adCampaignVersions", c.id)); cur = list((r.value if r else None) or [])
-    snap = {k: v for k, v in cmp_json(c).items() if k in ("name", "objective", "pricing", "budget", "dailyCap", "startAt", "endAt", "targeting", "placements", "creative", "status")}
-    cur.append({"n": len(cur) + 1, "action": action, "by": by, "note": note[:300], "at": M.now_ms(), "snapshot": snap})
+    snap = {k: v for k, v in cmp_json(c, True).items() if k in ("name", "objective", "pricing", "budget", "dailyCap", "startAt", "endAt", "targeting", "placements", "creative", "status")}
+    cur.append({"n": len(cur) + 1, "action": action, "by": by, "note": note[:300], "role": "staff" if staff else "team", "at": M.now_ms(), "snapshot": snap})
     db.merge(M.KV(ns="adCampaignVersions", key=c.id, value=cur[-MAX_VERSIONS:]))
 
 @router.get("/business/campaigns/{cid}/versions")
 def versions(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import owned_campaign
     owned_campaign(db, u, cid); r = db.get(M.KV, ("adCampaignVersions", cid))
-    return list(reversed((r.value if r else None) or []))
+    # staff names never go to the advertiser: a review step shows as "VibeLoop review"; the business's own team keep their handles.
+    # Entries written before "role" existed: only the review actions were staff's.
+    def staff(v): return v.get("role") == "staff" if "role" in v else v.get("action") in REVIEW
+    return [{**v, "by": "VibeLoop review" if staff(v) else v.get("by")} for v in reversed((r.value if r else None) or [])]
 
 # ---------------- appeals (wired into routes_trust) ----------------
 def appeal_target_ok(db: Session, u: M.User, kind: str, target: str) -> bool:
@@ -122,6 +135,6 @@ def appeal_reverse(db: Session, kind: str, target: str, by: str):
     """Reversal sends it back to review with a note; staff approve it there like any other ad."""
     from .routes_ad_creatives import AdCreative
     if kind == "campaign" and (c := db.get(A.Campaign, target)) and c.status == "rejected":
-        c.status = "pending"; c.review_note = f"Back in review after an appeal ({by})"; record(db, c, "appeal", by)
+        c.status = "pending"; c.review_note = "Back in review after an appeal"; record(db, c, "appeal", by, staff=True)
     elif kind == "creative" and (cr := db.get(AdCreative, target)) and cr.status == "rejected":
-        cr.status, cr.review_note = "pending", f"Back in review after an appeal ({by})"
+        cr.status, cr.review_note = "pending", "Back in review after an appeal"   # staff handle stays internal (audit log)

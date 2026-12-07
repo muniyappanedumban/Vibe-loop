@@ -76,6 +76,14 @@ def test_reports_pause_and_admin_remove(client, admin, riya):
     assert client.get("/admin/hiring/jobs?status=reported", headers=admin).json()["items"][0]["id"] == j["id"]
     assert client.post(f"/admin/hiring/jobs/{j['id']}/review", headers=admin, json={"decision": "remove", "note": "asked candidates for fees"}).json()["status"] == "removed"
 
+def test_staff_never_reopen_what_the_employer_stopped(client, admin, riya):
+    verified_employer(client, admin, riya); j = live_job(client, admin, riya); url = f"/admin/hiring/jobs/{j['id']}/review"; ok = {"decision": "approve", "note": "fine now"}
+    for i in (1, 2, 3): client.post(f"/hiring/jobs/{j['id']}/report", headers=login(client, f"u{i}@demo.vibeloop.app"), json={"reason": "other"})
+    assert client.post(url, headers=admin, json=ok).json()["status"] == "open"          # paused by reports: staff put it back
+    for step in ("pause", "close"):
+        assert client.post(f"/hiring/jobs/{j['id']}/{step}", headers=riya).status_code == 200
+        assert client.post(url, headers=admin, json=ok).status_code == 409
+
 def test_resume_retention_180_days(client, admin, riya):
     verified_employer(client, admin, riya); j = live_job(client, admin, riya)
     u1 = candidate(client); cv = upload(client, u1, "cv.png", PNG)["url"]
@@ -86,6 +94,18 @@ def test_resume_retention_180_days(client, admin, riya):
         db.get(H.Job, j["id"]).closed_at = M.now_ms() - RESUME_KEEP_MS - 1; db.commit()
         assert prune_closed(db) == 1
         x = db.get(H.Application, a["id"]); assert x.resume_url is None and x.answers == [] and x.pruned and x.status == "applied"
+
+def test_staff_hold_a_job_while_they_check_it(client, admin, riya):
+    verified_employer(client, admin, riya); j = live_job(client, admin, riya); u1 = candidate(client)
+    say = lambda d: client.post(f"/admin/hiring/jobs/{j['id']}/review", headers=admin, json={"decision": d, "note": "checking a complaint"})  # noqa: E731
+    assert say("hold").json()["status"] == "held" and say("hold").status_code == 409
+    assert client.get("/hiring/jobs", headers=u1).json()["items"] == [] and client.post(f"/hiring/jobs/{j['id']}/resume", headers=riya).status_code == 409
+    assert [x["id"] for x in client.get("/admin/hiring/jobs?status=held", headers=admin).json()["items"]] == [j["id"]]
+    assert client.put(f"/hiring/jobs/{j['id']}", headers=riya, json=JOB).status_code == 409 and client.post(f"/hiring/jobs/{j['id']}/close", headers=riya).status_code == 409      # no way out of it for the employer
+    with SessionLocal() as db: db.get(H.Job, j["id"]).closed_at = 1; db.commit()      # it was closed once, long ago
+    assert say("approve").json()["status"] == "open"
+    with SessionLocal() as db: assert db.get(H.Job, j["id"]).closed_at is None
+    client.post(f"/hiring/jobs/{j['id']}/pause", headers=riya); assert say("hold").status_code == 409      # the employer paused it: ending a hold would reopen it
 
 def test_company_page(client, admin, riya):
     oid = verified_employer(client, admin, riya); j = live_job(client, admin, riya)
@@ -115,3 +135,16 @@ def test_internships(client, admin, riya):
     items = client.get("/hiring/jobs?type=internship", headers=u1).json()["items"]
     assert [x["id"] for x in items] == [j["id"]] and items[0]["durationMonths"] == 6
     assert client.get("/hiring/jobs?type=full_time", headers=u1).json()["items"] == []
+
+def test_the_employer_sees_the_test_results_an_applicant_shows(client, admin, riya):
+    from app.assessments import AssessmentAttempt
+    from tests.test_r78_assessments import on
+    verified_employer(client, admin, riya); j = live_job(client, admin, riya); u1 = candidate(client); uid = client.get("/me", headers=u1).json()["id"]
+    a = client.post(f"/hiring/jobs/{j['id']}/apply", headers=u1, json={"answers": ["3"], "consent": True}).json()["id"]
+    with SessionLocal() as db:
+        for score, shown in ((80, True), (20, False)): db.add(AssessmentAttempt(user_id=uid, area="logic", level=1, items=[], score=score, shown=shown, expires_at=M.now_ms(), finished_at=M.now_ms()))
+        db.commit()
+    seen = lambda: [x["score"] for x in client.get(f"/hiring/jobs/{j['id']}/applications", headers=riya).json()["items"][0]["tests"]]  # noqa: E731
+    assert seen() == []                                        # the Assessment Centre is OFF
+    on(client, admin); assert seen() == [80]                   # never the one they keep private
+    client.post(f"/hiring/applications/{a}/withdraw", headers=u1); assert seen() == []

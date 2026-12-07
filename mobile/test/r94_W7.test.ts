@@ -6,6 +6,6 @@ const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) =>
 const src = (p: string) => __RFS(new URL('../' + p, import.meta.url), 'utf8');
 test('W7 alternate app icons: plugin with the Night and Sunrise variants, picker behind features.appIcons (OFF)', () => {
   const app = JSON.parse(src('app.json')); const plug = app.expo.plugins.find((p: any) => Array.isArray(p) && p[0] === 'expo-alternate-app-icons');
-  assert.ok(plug, 'plugin missing'); assert.deepEqual(plug[1].map((v: any) => v.name).sort(), ['Night', 'Sunrise']);
+  assert.ok(plug, 'plugin missing'); assert.deepEqual(plug[1].map((v: any) => v.name).sort(), ['Christmas', 'Diwali', 'Eid', 'Holi', 'Night', 'Onam', 'Pongal', 'Sunrise']);
   assert.match(src('src/components/AppIconPicker.tsx'), /useFeature\('appIcons'\)/);
 });

@@ -1,6 +1,6 @@
 """Local Business Buzz (Social roadmap SOC-125): verified organisations post short updates — news, an offer or an event —
-and people see the ones from businesses in their area. Area = the company's state from its verified GSTIN (the directory
-rule in routes_directory.org_state); a company without a GSTIN shows only on its own page. No migration: kv ns "biz_update",
+and people see the ones from businesses in their area. Area = the company's state, from its verified GSTIN or address
+(business_site.AREA). No migration: kv ns "biz_update",
 key "<orgId>:<updateId>". Switch user-app setting features.businessBuzz (off by default).
 
   POST   /org/updates            {kind: news|offer|event, text, validUntil?, imageUrl?, link?}   owner/admin of a verified org
@@ -19,6 +19,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .perms import perm
 from .security import current_user, audit
 
 router = APIRouter()
@@ -36,14 +37,6 @@ def _on(db: Session, u: M.User):
 
 def _live(v: dict) -> bool:
     now = M.now_ms(); return v.get("at", 0) > now - KEEP and (not v.get("validUntil") or v["validUntil"] > now)
-
-def _org_live(db: Session, oid: str):
-    from . import models_ads as A
-    from .routes_org import _org
-    adv = db.get(A.Advertiser, oid)
-    if not adv or adv.status == "suspended": return None, None
-    org = _org(db, oid)
-    return (adv, org) if org["verification"].get("status") == "verified" else (None, None)
 
 def _json(db: Session, v: dict, adv=None) -> dict:
     out = {k: v.get(k) for k in ("id", "kind", "text", "validUntil", "imageUrl", "link", "at")}
@@ -63,8 +56,11 @@ class UpdateIn(BaseModel):
 @router.post("/org/updates")
 def post_update(b: UpdateIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
+    from .job_board import _clean
     from .routes_org import my_org, _need
-    adv, org, role = my_org(db, u); _need(role)
+    from .routes_trust import assert_not_restricted
+    assert_not_restricted(u); _clean(b.text)
+    adv, org, role = my_org(db, u, write=True); _need(role)      # two at once, one after the other: the limit a day holds
     if org["verification"].get("status") != "verified": raise HTTPException(403, "Verify your organisation to post local updates")
     now = M.now_ms()
     if b.kind in ("offer", "event"):
@@ -77,8 +73,8 @@ def post_update(b: UpdateIn, u: M.User = Depends(current_user), db: Session = De
         mf = db.get(M.MediaFile, b.imageUrl.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id or mf.kind != "image": raise HTTPException(400, "Use an image you uploaded")
         mark_public(db, b.imageUrl, u)
-    mine = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{adv.id}:%")))]
-    if sum(1 for v in mine if v.get("at", 0) > now - DAY) >= 5: raise HTTPException(429, "Up to 5 updates a day")
+    mine = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{adv.id}:", autoescape=True)))]
+    if sum(1 for v in mine if v.get("at", 0) > now - DAY) >= (n := __import__("app.business_plans", fromlist=["limit"]).limit(db, adv, "business_updates", 5)): raise HTTPException(429, f"Up to {n} updates a day")
     uid = "bu_" + secrets.token_hex(5)
     v = {"id": uid, "orgId": adv.id, "by": u.id, "kind": b.kind, "text": " ".join(b.text.split()), "validUntil": b.validUntil,
          "imageUrl": b.imageUrl, "link": b.link, "at": now}
@@ -90,7 +86,7 @@ def post_update(b: UpdateIn, u: M.User = Depends(current_user), db: Session = De
 def my_updates(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_org import my_org
     adv, _, _ = my_org(db, u)
-    rows = sorted((r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{adv.id}:%")))), key=lambda v: -v["at"])
+    rows = sorted((r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{adv.id}:", autoescape=True)))), key=lambda v: -v["at"])
     return {"items": [{**_json(db, v), "live": _live(v)} for v in rows]}
 
 @router.delete("/org/updates/{uid}")
@@ -105,27 +101,31 @@ def delete_update(uid: str, u: M.User = Depends(current_user), db: Session = Dep
 @router.get("/companies/{oid}/updates")
 def company_updates(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    adv, _ = _org_live(db, oid)
-    if not adv: raise HTTPException(404, "Company not found")
-    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"{oid}:%"))) if _live(r.value or {})]
+    from .business_site import one
+    adv = one(db, u, oid)
+    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{oid}:", autoescape=True))) if _live(r.value or {})]
     return {"items": [_json(db, v, adv) for v in sorted(rows, key=lambda v: -v["at"])]}
 
 @router.get("/local/business-updates")
-def local_updates(state: str | None = None, limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def local_updates(state: str | None = None, following: bool = False, limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     from .routes_hiring import state_code
-    from .routes_directory import org_state
-    from .routes_feed import blocked_ids
+    from . import models_ads as A
+    from .business_site import AREA, GST, businesses, live
+    from .kvutil import kv_ms
     st = state_code(state) if state else (u.state or "").upper()
-    if not st: return {"needsRegion": True, "state": None, "items": []}
-    blocked = blocked_ids(db, u); cache: dict = {}; out = []
-    for r in db.scalars(select(M.KV).where(M.KV.ns == NS)):
-        v = r.value or {}
-        if not _live(v): continue
-        oid = v.get("orgId")
-        if oid not in cache:
-            adv, org = _org_live(db, oid)
-            cache[oid] = adv if adv and adv.owner_id not in blocked and org_state(org.get("legal")) == st else None
-        if cache[oid]: out.append(_json(db, v, cache[oid]))
-    out.sort(key=lambda x: -x["at"])
-    return {"needsRegion": False, "state": st, "items": out[:limit]}
+    from .business_page import followed, on as pages_on
+    mine = followed(db, u) if following and pages_on(db, u) else None      # R153: the businesses I follow, wherever they are
+    if mine is None and not st: return {"needsRegion": True, "state": None, "items": []}
+    if mine is None and st not in GST: return {"needsRegion": False, "state": st, "items": []}
+    which = A.Advertiser.id.in_(mine) if mine is not None else AREA == GST[st]
+    rows = db.execute(businesses(u.id).add_columns(M.KV).join(M.KV, M.KV.value["orgId"].as_string() == A.Advertiser.id).where(live(M.now_ms()), which).order_by(kv_ms("at").desc()).limit(limit)).all()
+    return {"needsRegion": False, "state": st, "items": [_json(db, r.value, a) for a, _, r in rows]}
+
+@router.post("/admin/business-updates/{bid}/remove")
+def staff_remove(bid: str, a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
+    """Reported as biz_update:<id>."""
+    r = db.get(M.KV, (NS, bid))
+    if not r: raise HTTPException(404, "No such update")
+    db.add(M.Notice(user_id=r.value["by"], kind="system", title="A business update was removed", body="It broke our rules: " + r.value["text"][:120]))
+    db.delete(r); audit(db, a.handle, "business_update.remove", bid); db.commit(); return {"ok": True}

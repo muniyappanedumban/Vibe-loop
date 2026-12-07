@@ -7,7 +7,7 @@ from app import models as M, ads_auction as A, routes_advertisers as R, promotio
 
 YES, NO = {"adPrefs": {"personalized": True}}, {"adPrefs": {"personalized": False}}
 ADULT = {"birthDate": "1995-01-01", "teen": False}
-def born(years, days=0): t = dt.date.today(); return (t.replace(year=t.year - years, day=min(t.day, 28)) + dt.timedelta(days=days)).isoformat()
+def born(years, days=0): t = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date(); return (t.replace(year=t.year - years, day=min(t.day, 28)) + dt.timedelta(days=days)).isoformat()
 MINORS = [{}, {"teen": False}, {"birthDate": None}, {"birthDate": ""}, {"birthDate": "x"}, {"birthDate": 1995}, {"birthDate": "1995-13-40"}, {"birthDate": "2999-01-01"}, {"birthDate": "1800-01-01"}, {"teen": True}, {"birthDate": "1995-01-01", "teen": True}, {"birthDate": "2012-01-01"}, {"birthDate": "2012-01-01", "teen": False}, {"birthDate": born(18, 40)}]
 def who(profile, social=None): return N(id="x", profile=profile, social=social)
 def who_gets_them(S):
@@ -91,16 +91,19 @@ def nothing_is_kept_of_who_is_not_known(S):
     for y, band in ((20, "18-24"), (25, "25-34"), (40, "35-44"), (50, "45-54"), (60, "55+")): assert ME.age_band(who({"birthDate": born(y, -40)})) == band
 def forms_estimates_and_notices(S):
     from app import routes_ad_creatives as C, promo_settings as PS, ad_zones as Z
-    x = N(id="x", format="lead_form"); y = N(id="y", format=next(f for f in C.FORMATS if f != "lead_form" and "feed" in C.FORMAT_PLACEMENTS[f])); db = N(scalars=lambda q: N(all=lambda: rows)); keep, PS.format_on = PS.format_on, lambda *a: True
+    x = N(id="x", cta="Sign up", format="lead_form", lead_form=None); y = N(id="y", cta="Learn more", format=next(f for f in C.FORMATS if f != "lead_form" and "feed" in C.FORMAT_PLACEMENTS[f]), lead_form=None); db = N(scalars=lambda q: N(all=lambda: rows)); keep, PS.format_on = PS.format_on, lambda *a: True
     try:
         place = C.FORMAT_PLACEMENTS["lead_form"]; place = sorted(place)[0]; rows = [x]
         assert C.for_slot(db, N(id="c"), place, who(ADULT)) is x and not any(C.for_slot(db, N(id="c"), place, who(p)) for p in MINORS); rows = [y]; assert C.for_slot(db, N(id="c"), "feed", who({})) is y
     finally: PS.format_on = keep
-    n, real = [], Z.MIN_SHOWN; Z.MIN_SHOWN = 0; Z.round = lambda v, k=0: n.append(v) or v
+    # the raw count reaches audience() (buckets, never exact; 277413ea3); the 10-minute count cache is bypassed so each profile is counted
+    from app.cache import cache
+    n, aud, gos = [], Z.audience, cache.get_or_set
+    Z.audience = lambda v: n.append(v) or aud(v); cache.get_or_set = lambda k, ttl, fn: fn()
     try:
         for p in [ADULT] + MINORS:
             with S() as db: db.get(M.User, "u5").profile = dict(p); db.commit(); Z.estimate(Z.EstimateIn(), db.get(M.User, "u6"), db)
-    finally: Z.MIN_SHOWN = real; del Z.round
+    finally: Z.audience, cache.get_or_set = aud, gos
     assert len(set(n[1:])) == 1 and n[0] == n[1] + 1, n
 def whoever_switched_it_off_is_not_tracked(S):
     """Only a stored True. Off, never chose, or what nobody can read: counted, not tracked."""
@@ -111,6 +114,7 @@ def whoever_switched_it_off_is_not_tracked(S):
 def selling_and_leads_need_a_known_adult(S):
     from app import routes_leadforms as L, routes_money as RM
     gate, RM.gate = RM.gate, lambda *a: None
+    opened, R.drafts_open = R.drafts_open, lambda *a: None      # the ads / payments switches (OFF by default) answer 403 first; this case is about the age gate (as d921ce204)
     try:
         for p in [ADULT] + MINORS:
             ok = p is ADULT
@@ -119,7 +123,7 @@ def selling_and_leads_need_a_known_adult(S):
                 assert _code(lambda: L._adult(u)) == (None if ok else 403), p
                 assert (_code(lambda: R.create_account(R.AdvIn(businessName="Biz Name", email="a@b.co", category="food"), u, db)) == 403) is not ok, p
                 assert _code(lambda: A.adults_only(u, "x")) == (None if ok else 403)
-    finally: RM.gate = gate
+    finally: RM.gate, R.drafts_open = gate, opened
     from app import routes_ad_creatives as C, spark_boost as B
     keep, B.settings = B.settings, lambda db: {"enabled": True, "minBudget": 100, "maxDays": 9, "maxMultiplier": 2}; pr, B.price = B.price, lambda s: 10
     lead = N(get=lambda m, i: N(format="lead_form", status="approved"))
@@ -147,8 +151,14 @@ def the_persons_rows_are_found(S):
         was = left(); ME.forget(db, "u5"); db.commit(); now = left()
         assert [b for a, b in zip(was, now) if a == b] == [x for x in was if x[0] not in (0, 1)] and now[0][1] is None and now[0][2].startswith("app:-:") and "u5" not in now[0][2] and now[1][1:] == (None, "o2") and ME.export(db, "u5") == []
         ME.forget(db, "u5"); ME.forget(db, "nobody"); db.commit(); assert left() == now
-        r = ME.app_event(ME.AppEventIn(advertiserId="ak_adv", event="purchase", eventId="mine"), db.get(M.User, "u5"), db); assert r["eventId"] == "mine" and r["status"] == "accepted" and "campaignId" not in r
-        assert ME.app_event(ME.AppEventIn(advertiserId="ak_adv", event="purchase", eventId="mine"), db.get(M.User, "u5"), db)["status"] == "duplicate" and ME.app_event(ME.AppEventIn(advertiserId="ak_adv", event="purchase", eventId="mine"), db.get(M.User, "u4"), db)["status"] == "accepted"
+        keep_m, ME.measures = ME.measures, lambda db, a: True      # measuring ON (75e3e6b8a: OFF answers "rejected")
+        try: r = ME.app_event(ME.AppEventIn(advertiserId="ak_adv", event="purchase", eventId="mine"), db.get(M.User, "u5"), db)
+        finally: ME.measures = keep_m
+        assert r["eventId"] == "mine" and r["status"] == "accepted" and "campaignId" not in r
+        keep_m, ME.measures = ME.measures, lambda db, a: True
+        try:
+            assert ME.app_event(ME.AppEventIn(advertiserId="ak_adv", event="purchase", eventId="mine"), db.get(M.User, "u5"), db)["status"] == "duplicate" and ME.app_event(ME.AppEventIn(advertiserId="ak_adv", event="purchase", eventId="mine"), db.get(M.User, "u4"), db)["status"] == "accepted"
+        finally: ME.measures = keep_m
         for src in ("api", "pixel"): assert ME.record(db, "ak_adv", {"event": "purchase", "eventId": "app:u4:o1"}, src)["status"] == "rejected" and ME.record(db, "ak_adv", {"event": "purchase", "eventId": "o9" + src}, src)["status"] == "accepted"
 def the_seed_leaves_people_undated(S):
     with S() as db: n = [u.id for u in db.query(M.User) if not (u.profile or {}).get("birthDate")]; assert {"usr_riya", "u1", "u4", "u5"} <= set(n), n      # unknown age stays a case of its own
@@ -168,9 +178,18 @@ def a_click_id_says_nothing(S):
     assert ME.parse_click(a, "ak_adv") == ME.parse_click(b, "ak_adv") == ("u5", "c_ak_adv", now) and ME.parse_click(a, "ak_two") is None and ME.parse_click(a) is None
     for bad in (a[:-1], a[:-4] + "AAAA", a + "A", "v2.", "v2.!!!", "v2." + "A" * 60, "", None, "x", "u5.c.1.x"): assert ME.parse_click(bad, "ak_adv") is None, bad
     assert ME.parse_click(ME.click_id("u5", "c", now - ME.CLICK_WINDOW - 1, "ak_adv"), "ak_adv") is None and ME.parse_click(ME.click_id("u5", "c", now + 900_000, "ak_adv"), "ak_adv") is None
-    import hmac, hashlib
-    def old(at): body = f"u5.c_ak_adv.{at}"; return body + "." + hmac.new(ME.JWT_SECRET.encode(), b"vlclid:" + body.encode(), hashlib.sha256).hexdigest()[:20]
-    assert ME.parse_click(old(now), "ak_adv") == ("u5", "c_ak_adv", now) and ME.parse_click(old(now - ME.CLICK_WINDOW - 1), "ak_adv") is None and ME.parse_click(old(now)[:-1] + "0", "ak_adv") in (None, ("u5", "c_ak_adv", now)) and ME.parse_click(old(now)[:-2] + "zz", "ak_adv") is None
+    import hmac, hashlib, os, time
+    from app import hmac_keys as HK      # the old derivation (JWT_SECRET) counts only inside the changeover window (HMAC_LEGACY_UNTIL)
+    def old(at, k=None): body = f"u5.c_ak_adv.{at}"; return body + "." + hmac.new(k or HK.legacy_secret(), b"vlclid:" + body.encode(), hashlib.sha256).hexdigest()[:20]
+    keep = os.environ.get("HMAC_LEGACY_UNTIL")
+    try:
+        os.environ["HMAC_LEGACY_UNTIL"] = "0"; assert ME.parse_click(old(now), "ak_adv") is None and ME.parse_click(old(now, HK.subkey("ads.click")), "ak_adv") == ("u5", "c_ak_adv", now)
+        os.environ["HMAC_LEGACY_UNTIL"] = str(time.time() + 600)
+        assert ME.parse_click(old(now), "ak_adv") == ("u5", "c_ak_adv", now) and ME.parse_click(old(now - ME.CLICK_WINDOW - 1), "ak_adv") is None
+        assert ME.parse_click(old(now)[:-2] + "zz", "ak_adv") is None and ME.parse_click(old(now, b"another key"), "ak_adv") is None
+    finally:
+        if keep is None: os.environ.pop("HMAC_LEGACY_UNTIL", None)
+        else: os.environ["HMAC_LEGACY_UNTIL"] = keep
     with S() as db:
         if not db.get(M.User, who): db.add(M.User(id=who, email="ak_long@example.com", handle="@ak_long", name="n", role="creator", hue=1, password_hash="x", verified=True)); db.flush()
         t = db.get(M.User, "u5"); w = db.get(M.User, who); w.profile, w.social, w.settings = dict(t.profile or {}), dict(t.social or {}), dict(t.settings or {}); db.flush()
@@ -184,7 +203,8 @@ def a_list_of_people_teaches_nothing(S):
     ms = lambda y, m, d: int(dt.datetime(y, m, d, 12, tzinfo=dt.timezone.utc).timestamp() * 1000); now = [ms(2026, 3, 10)]; M.now_ms = lambda: now[0]
     try:
         with S() as db:
-            keep, ME._adv_by_key = ME._adv_by_key, lambda db, k: "ak_adv"; ids = [f"al{i}" for i in range(70)]
+            keep, ME._adv_by_key = ME._adv_by_key, lambda db, k: "ak_adv"; keep_m, ME.measures = ME.measures, lambda db, a: True;      # measuring ON (75e3e6b8a: OFF refuses)
+            ids = [f"al{i}" for i in range(70)]
             for i in ids: db.add(M.User(id=i, email=f"{i}@example.com", handle=f"@{i}", name=i, role="creator", hue=1, password_hash="x", profile=dict(ADULT), social=dict(YES))); db.flush(); db.add(AD.AdEvent(campaign_id="c_ak_adv", user_id=i, kind="click", session="s", dedupe=i, cost=0, day=1, at=now[0] - 5000))
             c = db.get(AD.Campaign, "c_ak_adv"); c.start_at = c.at = ms(2026, 2, 5); db.commit(); n = [0]
             def send(who, event="purchase", value=100): n[0] += 1; return ME.conversions(ME.BatchIn(events=[ME.ConvIn(event=event, eventId=f"e{n[0]}", emailSha256=h(who), value=value)]), "k", db)["results"][0]
@@ -203,7 +223,7 @@ def a_list_of_people_teaches_nothing(S):
             db.commit(); now[0] = ms(2026, 5, 3); assert month() == {"month": "2026-04", "people": 50}
             x = ME.AdExperiment(advertiser_id="ak_adv", name="t", campaign_ids=["c_ak_adv", "c_ak_two"], metric="purchase"); db.add(x); db.commit(); j = ME.exp_json(db, x); assert all(a["conversions"] is None and a["rate"] == 0.0 for a in j["arms"]) and j["confidence"] is None and j["leader"] is None
             assert ME.my_campaign_measurement.__name__ and not {"conversions", "value", "cpa", "roas", "byEvent", "byAttribution"} & set(json.loads(rep())) and all(set(d) == {"day", "impressions", "clicks", "spend"} for d in json.loads(rep())["days"])
-            ME._adv_by_key = keep
+            ME._adv_by_key = keep; ME.measures = keep_m
     finally: M.now_ms = clock
 CASES = [a_click_id_says_nothing, a_list_of_people_teaches_nothing, the_persons_rows_are_found, the_seed_leaves_people_undated, nothing_is_kept_of_who_is_not_known, forms_estimates_and_notices, whoever_switched_it_off_is_not_tracked, selling_and_leads_need_a_known_adult, house_promotions_for_adults, who_gets_them, unreadable_in_the_database, interests_count_only_then, the_preferences, adults_only]
 @pytest.mark.parametrize("case", CASES, ids=lambda f: f.__name__)

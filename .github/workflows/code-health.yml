@@ -1,0 +1,46 @@
+# Code health: what Quality and Security don't look at. Blocks only NEW lint problems, so old code doesn't fail the build. Free tools; nothing is deployed.
+name: Code health
+
+on:
+  push:
+    branches: [main, develop, Krishna35250]
+    paths-ignore: ["**/*.md", "VIBELOOP-DOCUMENTATION/**", ".coord/**", "docs/**"]   # docs-only pushes cost no Actions minutes
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: code-health-${{ github.event.pull_request.number || (github.ref == 'refs/heads/Krishna35250' && github.event_name == 'push' && github.ref) || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: No new Python lint problems
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.12" }
+      # The base: the pull request's target, what the branch was before this push, or the parent commit (run by hand, first push).
+      - name: Compare with the code before this change
+        env: { BEFORE: "${{ github.event.pull_request.base.sha || github.event.before }}" }
+        run: |
+          git cat-file -e "${BEFORE:-none}^{commit}" 2>/dev/null || BEFORE=$(git rev-parse HEAD^)
+          git worktree add --detach -q "$RUNNER_TEMP/base" "$BEFORE"
+          # F: unused or undefined names, broken formats. E722: a bare except.
+          lint() { pipx run ruff==0.8.4 check --no-cache --exit-zero --select F,E722 --output-format json "$1"; }
+          lint "$RUNNER_TEMP/base/backend/app" > "$RUNNER_TEMP/base.json"
+          lint "$PWD/backend/app" > "$RUNNER_TEMP/head.json"
+          python .github/quality/new_lint.py "$RUNNER_TEMP/base.json" "$RUNNER_TEMP/head.json"
+
+  files:
+    name: Repository files
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 .github/quality/repo_files.py

@@ -9,7 +9,8 @@ Full detail: [RELIABILITY_AND_DISASTER_RECOVERY.md](../RELIABILITY_AND_DISASTER_
 | Staging nightly DB backup | `deploy/staging/backup.sh`: `pg_dump -Fc` plus a `.sha256` file, kept 14 days (`KEEP_DAYS`), on the `db-backups` volume of the same host | VERIFIED COMPLETE |
 | Staging restore drill (26 Nov) | Restore ok in 7 s; RPO ≤ 24 h, RTO ≈ 5 min (RUNBOOK §4) | VERIFIED COMPLETE |
 | Local-copy restore drill (27 Nov, 00:57–01:05 UTC) | `restore-test.sh` checked the SHA-256 (a wrong hash stopped it with exit 3); restore ok (users=22 posts=9 messages=14, schema e7a1c5d9f3b6); app booted and `/health/ready`, sign-in and `/feed` returned 200; 7.4 s end to end (RELIABILITY §6) | PARTIALLY COMPLETE (procedure verified; off-box and media never drilled) |
-| Off-box copy (S3) and EBS snapshots | Code supports `aws s3 cp` when `S3_URI` is set, but nothing is configured | BLOCKED (AWS access, R-04) |
-| Media volume backup | Not backed up | MISSING |
-| Secrets (`.env`, `MASTER_KEY`) backup | Location UNKNOWN | MISSING |
-| Host-rebuild runbook | None | MISSING |
+| Production (from its setup files, not checked on the account) | RDS: 7 days, any minute. Nightly dump to S3: 35 days, encrypted by S3. Steps to come back: `deploy/production/README.md` | Written, never practised on production |
+| Photos and videos (production) | One copy in S3, no old versions: a file deleted by mistake is gone | OWNER DECISION |
+| Photos and videos (staging) | Not backed up | MISSING |
+| Keys of `.env` (production) | Secrets Manager and the owner's private keys folder; in no backup | Written in the README, not checked |
+| After a restore | `python -m app.after_restore` erases again who was erased since, and stops what went out already; background jobs wait for it | Built, tests queued |

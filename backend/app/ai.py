@@ -69,6 +69,20 @@ def no_hush(rows: list[dict]) -> list[dict]:
     return rows
 
 
+def agrees(u) -> bool:
+    """Nothing of somebody under 18, of somebody who switched AI features off, or of an erased account, is learned from or read by a model."""
+    from .adult import is_minor
+    from .ai_stop import own_off
+    return bool(u) and not (u.settings or {}).get("deletedAt") and not is_minor(u) and not own_off(u)
+
+
+def agreeing(db: Session, ids) -> set[str]:
+    """Which of these people agree() says yes for. An account that is gone isn't in it."""
+    ids, out = list(set(ids)), set()
+    for i in range(0, len(ids), 1000): out |= {x.id for x in db.scalars(select(M.User).where(M.User.id.in_(ids[i:i + 1000]))) if agrees(x)}
+    return out
+
+
 # ---------------- loading and answering ----------------
 _cache: dict[tuple[str, str], tuple[int, bytes]] = {}
 
@@ -194,6 +208,7 @@ def train(name: str, b: TrainIn, a: M.User = Depends(STAFF), db: Session = Depen
     if name not in SPECS: raise HTTPException(404, "No such model")
     try: m = train_candidate(db, name, b.mode, a.handle)
     except HushLeak as e: audit(db, a.handle, "ai.train_refused", str(e)[:200]); db.commit(); raise HTTPException(409, "Training stopped: private content reached the builder")
+    except ValueError as e: raise HTTPException(409, str(e)[:200])   # too little to learn from yet
     return {**mj(m), "gate": gate(db, m)}
 
 

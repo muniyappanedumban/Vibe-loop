@@ -42,11 +42,14 @@ def apply_v4_profile(db: Session, u: M.User, d: dict):
     """Pops the v4 column fields out of a PATCH /me/profile body and applies them."""
     for k in ("avatar_social", "avatar_chat", "cover"):
         if k in d: setattr(u, k, own_image(db, u, d.pop(k)))
-    if "state" in d: u.state = (d.pop("state") or "").upper()
+    if "state" in d:
+        st = (d.pop("state") or "").upper()
+        if st != (u.state or "") and {"district", "pin"} & set(u.profile or {}): u.profile = {k: v for k, v in u.profile.items() if k not in ("district", "pin")}   # they belong to the old state
+        u.state = st
     if "pronouns" in d: u.pronouns = (d.pop("pronouns") or "").strip()
     if "links" in d:
         links = [x.strip() for x in (d.pop("links") or []) if x and x.strip()]
-        if any(not URL_RE.match(x) for x in links): raise HTTPException(400, "Links must be http(s) URLs")
+        if any(not URL_RE.match(x) for x in links): raise HTTPException(400, "Links must start with http:// or https://")
         u.links = links[:3]
     if "profile_video" in d: d["profile_video"] = own_video(db, u, d["profile_video"])  # stays in u.profile JSON
     if "last_seen_visible" in d:
@@ -74,7 +77,8 @@ def admin_user_detail(uid: str, a: M.User = Depends(perm("users")), db: Session 
     p = prof(u)
     from .auth_otp import mask_phone
     from .signup_proof import says_proved
-    return {**user_admin_json(u), "hue": u.hue, "verified": bool(u.verified), "phone": mask_phone(u.phone) if u.phone else None,
+    from .staff_security import hide_email
+    return {**hide_email(db, a, [user_admin_json(u)])[0], "hue": u.hue, "verified": bool(u.verified), "phone": mask_phone(u.phone) if u.phone else None,
             "phoneVerified": bool(u.phone_verified), "emailVerified": says_proved(db, u), "avatarSocial": u.avatar_social, "avatarChat": u.avatar_chat, "cover": u.cover,
             "lastSeenAt": u.last_seen_at, "lastSeenVisible": u.last_seen_visible is not False, "city": u.city, "state": u.state or "", "country": p.get("country"),
             "lang": p.get("lang"), "pronouns": u.pronouns or "", "links": u.links or [], "bio": u.bio, "chatBio": p.get("chat_bio", ""), "moodDrop": mood_drop(u),

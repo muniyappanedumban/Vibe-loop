@@ -1,62 +1,98 @@
 // v6 parity screens: 1:1 calls (WebRTC), live camera + snaps, snap viewer, call log, follow requests, story viewers & replies.
 // Every screen is gated by an admin flag (calls, liveCamera, snaps, followRequests, storyViewers) through gate() in App.tsx.
+import { CALL_KINDS, CALLS_PAGE, callsPath, type CallKind } from '../callList';
+import { Ev } from '../../lib/motionEvent';
+import { usePulled } from '../../lib/usePulled';
 import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { holdCall } from '../../lib/guard';
+import { inOneCall, mustHangUp, onAnswer, refused, takeCall } from '../../lib/callRules';
 import React, { useEffect, useRef, useState } from 'react';
+import { HOLDS } from '../../lib/holds';
 import { Mo } from '../../lib/motionKit';
-import { View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView, useWindowDimensions } from 'react-native';
+import { Keyboard, View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView, useWindowDimensions } from 'react-native';
+import { withVault } from '../../components/VaultGate';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CAvatar, CNotReady, useCToast, ct, when } from '../ui';
+import { useVaultView } from '../vault';
+import { shownCalls } from '../../lib/vaultRules';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { call, useSession, online } from '../../lib/api';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
-import { useFeature, feature, useConfig } from '../../lib/config';
-import { chat } from '../useChat';
+import { useConfig, useFeature, useLooksOn, feature } from '../../lib/config';
+import { chat, useChat } from '../useChat';
+import { useSocial } from '../../store/useSocial';
 import * as WebCam from '../webCamera';
 import { webCameraAvailable } from '../webCamera';
 import { snapOptions } from '../snapOptions';
+import { ZapTools } from '../ZapTools';
+import { ZOOMS, type Flash } from '../../lib/zapTools';
+import { pickMedia } from '../../lib/media';
+import { MagicPick } from '../../components/MagicPick';
+import { CanvasText } from '../../components/CanvasText';
+import { snapLayers, snapLook, townOnly } from '../../lib/magicLooks';
+import { MAX_BLINK, MAX_TEXT, type Layer } from '../../lib/layers';
 import { VideoClip } from '../../components/VideoClip';
 import { useHushPrefs } from '../hushPrefs';
 import { LENSES, LensOverlay } from '../../components/Lens';
 import { lexText } from '../../lib/lexicon';
 import { BlinkReplyBar } from '../BlinkReplyBar';
+import { dmWith, mayGoPlain } from '../sealGate';
 import { uploadMedia } from '../../lib/uploads';
+import { ViewerMark } from '../../components/ViewerMark';
+import { holdUntilAnswered, rtcConfig } from '../../lib/callIce';
+import { CallSound, CallVideo, callVideoWorks } from '../CallMedia';
+import { applyHold } from '../../lib/callHold';
 import { LiveShot, handOver, type LiveShotState } from '../../lib/liveShot';
 
 // ---------- WebRTC (native: react-native-webrtc, web: browser APIs) ----------
 const RTC: any = Platform.OS === 'web' ? { RTCPeerConnection: (globalThis as any).RTCPeerConnection, RTCSessionDescription: (globalThis as any).RTCSessionDescription, RTCIceCandidate: (globalThis as any).RTCIceCandidate, mediaDevices: (globalThis as any).navigator?.mediaDevices } : (() => { try { return require('react-native-webrtc'); } catch { return null; } })();
-const RTCView: any = Platform.OS === 'web' ? null : RTC?.RTCView;
 const newId = () => 'call_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 
 async function capBitrate(sender: any, maxBitrate: number) {
   try { const prm = sender?.getParameters?.(); if (!prm) return; if (!prm.encodings?.length) prm.encodings = [{}]; prm.encodings.forEach((e: any) => { e.maxBitrate = maxBitrate; }); await sender.setParameters(prm); } catch { /* not supported on this platform */ }
 }
 type CallState = 'idle' | 'calling' | 'ringing' | 'incoming' | 'connected' | 'reconnecting' | 'ended';
-type PeerState = { muted?: boolean; camOff?: boolean; reconnecting?: boolean };
+type PeerState = { muted?: boolean; camOff?: boolean; reconnecting?: boolean; sharing?: boolean; held?: boolean; ask?: boolean };
 const GIVE_UP_MS = 30_000;  // network gone this long → the call ends
 /** Speaker vs earpiece (Android routes through expo-audio; iOS follows the system route). */
 async function routeAudio(speaker: boolean) {
   if (Platform.OS === 'web') return;
   try { const { setAudioModeAsync } = require('expo-audio'); await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, shouldRouteThroughEarpiece: !speaker }); } catch { /* older build */ }
 }
-export function CallScreen({ navigation, route }: any) {
+/** Opened from "X is calling" on a phone that was asleep: it never got the ring, so it asks for it once the connection is there. */
+function CallWaking({ navigation, route }: any) {
+  const id = route?.params?.callId; const rt = useRealtime(s => s.status); const [gone, setGone] = useState(!id);
+  useEffect(() => { connectRealtime(); const t = setTimeout(() => setGone(true), 20_000); return () => clearTimeout(t); }, []);
+  useEffect(() => { if (gone || rt !== 'live') return; const ask = () => rtSend({ type: 'call.wake', callId: id }); ask(); const t = setInterval(ask, 4000); return () => clearInterval(t); }, [rt, gone]);
+  useEffect(() => { const offs = [onEvent('error', ev => { if (ev.ref === 'call.wake') setGone(true); }), onEvent('call.end', ev => { if (ev.callId === id) setGone(true); })]; return () => offs.forEach(f => f()); }, []);
+  return <CScreen><CHeader title={$t("app.chat.screens.Parity.call", "Call")} /><Text style={ct.small} accessibilityLiveRegion="polite">{gone ? $t("app.chat.screens.Parity.call_over", "Couldn’t connect the call.") : $t("app.chat.screens.Parity.call_waking", "Connecting the call…")}</Text>
+    {gone ? <CBtn small kind="ghost" title={$t("app.components.Gate.go_back", "Go back")} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChatMain'))} /> : null}</CScreen>;
+}
+export function CallScreen(p: any) { const r = p.route?.params ?? {}; return r.incoming || r.peer ? <CallRoom key={r.incoming?.callId ?? 'out'} {...p} /> : <CallWaking {...p} />; }
+function CallRoom({ navigation, route }: any) {
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   useEffect(() => audio.holdMic(), []);   // sound elsewhere in the app must not switch the mic off during a call
   const { peer, media: m0, incoming } = route?.params ?? {}; const media: 'audio' | 'video' = incoming?.media ?? m0 ?? 'audio';
   const who = incoming?.from ?? peer; const rt = useRealtime(s => s.status); const isCaller = !incoming;
+  const peerBlocked = useSocial(s => !!who?.id && s.blocked.includes(who.id)); useEffect(() => { if (peerBlocked) end(); }, [peerBlocked]);   // a confirmed block hangs up like the button
   const v2 = useFeature('callsV2'); const v2Ref = useRef(v2); v2Ref.current = v2;  // Calls v2: reconnect, speaker, in-call status (admin switch)
   const [state, setStateRaw] = useState<CallState>(incoming ? 'incoming' : 'idle'); const stateRef = useRef<CallState>(state);
   const setState = (x: CallState) => { stateRef.current = x; setStateRaw(x); };
+  const [flips, setFlips] = useState(0);   // camera switched
   const onCall = state !== 'idle' && state !== 'ended'; useEffect(() => (onCall ? holdCall() : undefined), [onCall]);   // ringing until it ends, even with another screen on top
+  useEffect(() => (onCall ? takeCall(callId.current) : undefined), [onCall]); const answering = useRef(false), gone = useRef(false), closing = useRef<any>(null);
   const [err, setErr] = useState<string | null>(null); const [muted, setMuted] = useState(false); const [camOff, setCamOff] = useState(false); const [secs, setSecs] = useState(0);
-  const [speaker, setSpeaker] = useState(media === 'video'); const [peerSt, setPeerSt] = useState<PeerState>({});
+  const [speaker, setSpeaker] = useState(media === 'video'); const [peerSt, setPeerSt] = useState<PeerState>({}); const [held, setHeld] = useState(false); const heldRef = useRef(false); heldRef.current = held; const canHold = useConfig(c => (c.cfg.features as any).callHold === true) && v2;
   const [local, setLocal] = useState<any>(null); const [remote, setRemote] = useState<any>(null);
-  const pc = useRef<any>(null); const callId = useRef<string>(incoming?.callId ?? newId()); const pendingIce = useRef<any[]>([]); const stream = useRef<any>(null);
+  const pc = useRef<any>(null); const callId = useRef<string>(incoming?.callId ?? newId()); const pendingIce = useRef<any[]>([]); const myIce = useRef(holdUntilAnswered<any>(c => rtSend({ type: 'call.ice', callId: callId.current, candidate: c }), !isCaller)); const stream = useRef<any>(null);
   const restarting = useRef(false); const dropTimer = useRef<any>(null); const giveUp = useRef<any>(null);
   const clearTimers = () => { clearTimeout(dropTimer.current); clearTimeout(giveUp.current); dropTimer.current = giveUp.current = null; };
-  const cleanup = () => { clearTimers(); try { stream.current?.getTracks().forEach((t: any) => t.stop()); } catch {} try { pc.current?.close(); } catch {} pc.current = null; };
-  const end = (send = true) => { if (stateRef.current === 'ended') return; if (send) rtSend({ type: stateRef.current === 'incoming' ? 'call.reject' : 'call.end', callId: callId.current }); cleanup(); setState('ended'); setTimeout(() => navigation.canGoBack() && navigation.goBack(), 900); };
+  const tries = useRef(0);   // left while the camera was still opening: it must not stay on
+  const keepOn = useRef<null | (() => void)>(null);   // from before the microphone question: Android counts that as leaving the app, and the live connection must stay
+  const screen = useRef<any>(null); const [sharing, setSharing] = useState(false);
+  const cleanup = () => { keepOn.current?.(); keepOn.current = null; tries.current++; clearTimers(); try { screen.current?.getTracks().forEach((t: any) => t.stop()); } catch {} screen.current = null; try { stream.current?.getTracks().forEach((t: any) => t.stop()); } catch {} try { pc.current?.close(); } catch {} pc.current = null; };
+  const end = (send = true, showMs = 900) => { if (stateRef.current === 'ended') return; if (send) rtSend({ type: stateRef.current === 'incoming' ? 'call.reject' : 'call.end', callId: callId.current }); cleanup(); setState('ended'); closing.current = setTimeout(() => navigation.canGoBack() && navigation.goBack(), showMs); };
   const tell = (st: PeerState) => rtSend({ type: 'call.state', callId: callId.current, state: st });
   /** ICE restart: the caller re-offers with iceRestart; the callee asks the caller to (avoids offer glare). */
   const restart = async () => {
@@ -68,21 +104,23 @@ export function CallScreen({ navigation, route }: any) {
   };
   const dropped = (hard: boolean) => {
     if (stateRef.current === 'ended') return;
-    if (!v2Ref.current) { if (hard) setErr('Connection failed — a TURN relay may be needed on this network (Admin → Plugs → turn)'); return; }
+    if (!v2Ref.current) { if (hard) { setErr("Couldn't connect. Try another network, such as mobile data."); if (!giveUp.current) giveUp.current = setTimeout(() => end(), GIVE_UP_MS); } return; }
     if (stateRef.current !== 'reconnecting') { setState('reconnecting'); tell({ reconnecting: true }); }
     clearTimeout(dropTimer.current); dropTimer.current = setTimeout(restart, hard ? 0 : 2500);
     if (!giveUp.current) giveUp.current = setTimeout(() => { setErr('Call dropped — the network was lost'); end(); }, GIVE_UP_MS);
   };
   const setup = async () => {
-    if (!RTC?.RTCPeerConnection) throw new Error('Calls need the VibeLoop app build with WebRTC');
-    const ice = await call<any>('GET', '/rtc/ice');
-    const p = new RTC.RTCPeerConnection({ iceServers: ice.iceServers }); pc.current = p;
+    if (!RTC?.RTCPeerConnection) throw new Error("This version of VibeLoop can't make calls. Please update it.");
+    keepOn.current ??= holdCall(); const mine = tries.current; const ice = await call<any>('GET', '/rtc/ice'); if (mine !== tries.current) throw new Error('The call has ended');
+    const p = new RTC.RTCPeerConnection(rtcConfig(ice)); pc.current = p;
     const saver = useHushPrefs.getState().prefs.callDataSaver;  // Hush: Call data saver → 320x240@15fps video, capped bitrates
     const video = media === 'video' ? (saver ? { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 15, max: 15 } } : { facingMode: 'user' }) : false;
-    const s = await RTC.mediaDevices.getUserMedia({ audio: true, video }); stream.current = s; setLocal(s);
+    const s = await RTC.mediaDevices.getUserMedia({ audio: true, video });
+    if (mine !== tries.current || gone.current || stateRef.current === 'ended') { s.getTracks().forEach((t: any) => t.stop()); p.close(); throw new Error('Call ended'); }   // hung up while the phone asked for the microphone
+    stream.current = s; setLocal(s);
     s.getTracks().forEach((t: any) => { const sender = p.addTrack(t, s); if (saver) capBitrate(sender, t.kind === 'video' ? 150_000 : 24_000); });
     if (v2Ref.current) routeAudio(media === 'video');
-    p.onicecandidate = (e: any) => e.candidate && rtSend({ type: 'call.ice', callId: callId.current, candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate });
+    p.onicecandidate = (e: any) => e.candidate && myIce.current.add(e.candidate.toJSON ? e.candidate.toJSON() : e.candidate);
     p.ontrack = (e: any) => setRemote(e.streams?.[0] ?? null);
     p.onconnectionstatechange = () => {
       const cs = p.connectionState;
@@ -94,12 +132,13 @@ export function CallScreen({ navigation, route }: any) {
   };
   const flushIce = async () => { for (const c of pendingIce.current.splice(0)) { try { await pc.current.addIceCandidate(new RTC.RTCIceCandidate(c)); } catch {} } };
   const start = async () => {
-    try { if (rt !== 'live') { connectRealtime(); throw new Error('Calls need the live connection (realtime). Reconnecting — try again in a moment.'); }
+    try { if (rt !== 'live') { connectRealtime(); throw new Error('Connecting to VibeLoop. Try again in a moment.'); }
       const p = await setup(); const offer = await p.createOffer({}); await p.setLocalDescription(offer);
       rtSend({ type: 'call.invite', callId: callId.current, to: who.id, media, sdp: { type: offer.type, sdp: offer.sdp } }); setState('calling');
     } catch (e: any) { setErr(e?.message ?? 'Could not start the call'); cleanup(); }
   };
   const answer = async () => {
+    if (answering.current) return; answering.current = true;
     try { const p = await setup(); await p.setRemoteDescription(new RTC.RTCSessionDescription(incoming.sdp)); await flushIce();
       const a = await p.createAnswer(); await p.setLocalDescription(a); rtSend({ type: 'call.answer', callId: callId.current, sdp: { type: a.type, sdp: a.sdp } }); setState('connected');
     } catch (e: any) { setErr(e?.message ?? 'Could not answer'); end(); }
@@ -108,19 +147,29 @@ export function CallScreen({ navigation, route }: any) {
     const mine = (ev: any) => ev.callId === callId.current;
     const offs = [
       onEvent('call.ringing', ev => mine(ev) && setState('ringing')),
-      onEvent('call.answer', async ev => { if (!mine(ev) || !pc.current) return; await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flushIce(); setState('connected'); }),
+      onEvent('call.wake', ev => { const d = pc.current?.localDescription; if (mine(ev) && isCaller && d && stateRef.current !== 'connected') rtSend({ type: 'call.again', callId: callId.current, sdp: { type: d.type, sdp: d.sdp } }); }),   // their phone just woke up
+      onEvent('call.answer', async ev => { if (!mine(ev)) return;
+        const a = onAnswer(isCaller, stateRef.current, answering.current); if (a === 'elsewhere') { setErr($t("app.chat.screens.Parity.answered_elsewhere", "Answered on another device")); end(false, 2500); }
+        if (a !== 'connect' || !pc.current) return;   // both people get it: the one who answered has nothing to do with it
+        await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); await flushIce(); myIce.current.answered(); setState('connected'); }),
       onEvent('call.ice', async ev => { if (!mine(ev)) return; if (pc.current?.remoteDescription) { try { await pc.current.addIceCandidate(new RTC.RTCIceCandidate(ev.candidate)); } catch {} } else pendingIce.current.push(ev.candidate); }),
       onEvent('call.reoffer', async ev => { if (!mine(ev) || !pc.current) return;  // callee side of an ICE restart
         try { await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); const a = await pc.current.createAnswer(); await pc.current.setLocalDescription(a); rtSend({ type: 'call.reanswer', callId: callId.current, sdp: { type: a.type, sdp: a.sdp } }); } catch {} }),
       onEvent('call.reanswer', async ev => { if (!mine(ev) || !pc.current) return; try { await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); } catch {} }),
-      onEvent('call.state', ev => { if (!mine(ev)) return; setPeerSt(p => ({ ...p, ...ev.state })); if (ev.state?.reconnecting && isCaller) restart(); }),
+      onEvent('call.state', ev => { if (!mine(ev)) return; setPeerSt(p => ({ ...p, ...ev.state })); if (ev.state?.ask) tell({ held: heldRef.current }); if (ev.state?.reconnecting && isCaller) restart(); }),
       onEvent('call.reject', ev => { if (mine(ev)) { setErr('Declined'); end(false); } }),
       onEvent('call.end', ev => { if (mine(ev)) end(false); }),
-      onEvent('error', ev => { if (String(ev.ref ?? '').startsWith('call.') && ev.ref !== 'call.state') setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
+      onEvent('error', ev => { if (!String(ev.ref ?? '').startsWith('call.') || ev.ref === 'call.state' || ev.ref === 'call.again' || stateRef.current === 'ended') return;
+        const no = refused(ev.ref, ev.code); if (no === 'theirs') { end(false); clearTimeout(closing.current); navigation.replace('Call', { callId: ev.callId }); return; }
+        if (no === 'over') end(false, 3500);
+        setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
     ];
     if (!incoming) start();
-    return () => { offs.forEach(f => f()); cleanup(); if (v2Ref.current) routeAudio(true); };
+    return () => { gone.current = true; clearTimeout(closing.current); offs.forEach(f => f()); if (mustHangUp(stateRef.current)) rtSend({ type: 'call.end', callId: callId.current }); cleanup(); if (v2Ref.current) routeAudio(true); };
   }, []);
+  // Nobody answers, or the end of the call never reached this phone: it doesn't ring for ever (the server counts a call as missed after 60 seconds).
+  const rings = state === 'calling' || state === 'ringing' || state === 'incoming';
+  useEffect(() => { if (!rings) return; const t = setTimeout(() => { if (isCaller) setErr($t("app.chat.screens.Parity.no_answer", "No answer")); end(isCaller); }, 62_000); return () => clearTimeout(t); }, [rings]);
   // Signalling came back after a drop → renegotiate right away instead of waiting for the ICE timers.
   useEffect(() => { if (rt === 'live' && stateRef.current === 'reconnecting') restart(); }, [rt]);
   const live = state === 'connected' || state === 'reconnecting';
@@ -143,57 +192,91 @@ export function CallScreen({ navigation, route }: any) {
     }, 3000);
     return () => clearInterval(t);
   }, [live]);
-  const toggleMute = () => { stream.current?.getAudioTracks().forEach((t: any) => (t.enabled = muted)); setMuted(!muted); if (v2) tell({ muted: !muted }); };
-  const toggleCam = () => { stream.current?.getVideoTracks().forEach((t: any) => (t.enabled = camOff)); setCamOff(!camOff); if (v2) tell({ camOff: !camOff }); };
+  const onHold = held || !!peerSt.held; const everHeld = useRef(false); if (onHold) everHeld.current = true;   // also after a reconnect: a new remote stream is held again
+  useEffect(() => { const of = (s: any, k: 'getAudioTracks' | 'getVideoTracks') => s?.[k]?.() ?? [];
+    if (onHold) stopShare(); applyHold({ held: onHold, muted, camOff }, { mic: of(local, 'getAudioTracks'), cam: of(local, 'getVideoTracks') }, [...of(remote, 'getAudioTracks'), ...of(remote, 'getVideoTracks')]); }, [onHold, muted, camOff, local, remote]);
+  useEffect(() => { if (rt === 'live' && live && (canHold || everHeld.current)) { tell({ held }); tell({ ask: true }); } }, [rt]);   // a hold or its end, on either side, may have been lost with the connection
+  const toggleHold = () => { setHeld(!held); tell({ held: !held }); };
+  const toggleMute = () => { setMuted(!muted); if (v2) tell({ muted: !muted }); };
+  const toggleCam = () => { setCamOff(!camOff); if (v2 && !screen.current) tell({ camOff: !camOff }); };
+  // H19 (features.callScreenShare, strict OFF): the screen takes the camera's place in the call. In a browser only: a phone needs a permission the app doesn't ask for.
+  const mayShare = useConfig(s => (s.cfg.features as any).callScreenShare === true) && v2 && Platform.OS === 'web' && !!RTC?.mediaDevices?.getDisplayMedia;
+  const sendVideo = (t: any) => Promise.all((pc.current?.getSenders?.() ?? []).filter((x: any) => x.track?.kind === 'video').map((x: any) => x.replaceTrack(t)));
+  const stopShare = () => { const s = screen.current; if (!s) return; screen.current = null; s.getTracks().forEach((t: any) => t.stop()); setSharing(false);
+    const cam = stream.current?.getVideoTracks()[0]; if (pc.current && cam) sendVideo(cam).catch(() => {}); tell({ sharing: false, camOff: !!cam && !cam.enabled }); };
+  const toggleShare = async () => {
+    if (screen.current) return stopShare();
+    let s: any = null;
+    try { s = await RTC.mediaDevices.getDisplayMedia({ video: true }); const t = s.getVideoTracks()[0];
+      if (!pc.current || screen.current) { s.getTracks().forEach((x: any) => x.stop()); return; }   // the call ended while choosing
+      screen.current = s; t.onended = stopShare; await sendVideo(t); setSharing(true); setErr(null); tell({ sharing: true, camOff: false });
+    } catch (e: any) { if (s) { s.getTracks().forEach((x: any) => x.stop()); screen.current = null; } if (e?.name !== 'NotAllowedError') setErr("Couldn't share your screen"); }
+  };
   const toggleSpeaker = () => { routeAudio(!speaker); setSpeaker(!speaker); };
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   const label = { idle: 'Starting…', calling: 'Calling…', ringing: 'Ringing…', incoming: incoming?.silent === true ? `Silenced ${media} call · not in your Squad` : `Incoming ${media} call`, connected: clock, reconnecting: `Reconnecting… · ${clock}`, ended: 'Call ended' }[state];
   const first = (who?.name ?? 'Friend').split(' ')[0];
-  const notes = live && v2 ? [peerSt.reconnecting && `${first}'s connection dropped — reconnecting`, peerSt.muted && `${first} is muted`, media === 'video' && peerSt.camOff && `${first} turned their camera off`].filter(Boolean) as string[] : [];
+  const notes = live && v2 ? [peerSt.reconnecting && `${first}'s connection dropped — reconnecting`, held && $t("app.chat.screens.Parity.you_hold", "On hold. Neither of you can hear the other."), peerSt.held && `${first} put the call on hold`, peerSt.muted && `${first} is muted`, peerSt.sharing && `${first} is sharing their screen`, sharing && 'You are sharing your screen', media === 'video' && peerSt.camOff && `${first} turned their camera off`].filter(Boolean) as string[] : [];
   const Btn = ({ on, icon, label: l, onPress }: { on?: boolean; icon: any; label: string; onPress: () => void }) => (
-    <Pressable onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? '#0B1F24' : '#fff'} /></Pressable>
+    <Pressable accessibilityRole="button" onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? '#0B1F24' : '#fff'} /></Pressable>
   );
+  const seen = media === 'video' && !!remote && callVideoWorks && !peerSt.camOff;
   return (
     <View style={{ flex: 1, backgroundColor: '#0B1F24' }}>
-      {media === 'video' && remote && RTCView && !peerSt.camOff ? <RTCView streamURL={remote.toURL()} style={StyleSheet.absoluteFill} objectFit="cover" /> : null}
-      {media === 'video' && local && RTCView && !camOff ? <RTCView streamURL={local.toURL()} style={{ position: 'absolute', right: 16, top: 70, width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} objectFit="cover" mirror /> : null}
+      <CallSound stream={remote} />
+      {seen && !onHold ? <CallVideo stream={remote} style={StyleSheet.absoluteFill} fit={peerSt.sharing ? 'contain' : 'cover'} /> : null}
+      {media === 'video' && local && callVideoWorks && !camOff && !onHold ? <CallVideo stream={local} style={{ position: 'absolute', right: 16, top: 70, width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} mirror /> : null}
       <View style={{ alignItems: 'center', marginTop: 120, gap: 12 }}>
-        <CAvatar name={who?.name ?? 'Friend'} h={who?.hue ?? 190} size={110} />
-        <Text style={{ color: '#fff', fontSize: 26, fontWeight: '700' }}>{who?.name ?? 'Friend'}</Text>
-        <Text style={{ color: state === 'reconnecting' ? '#FFD580' : 'rgba(255,255,255,.75)', fontWeight: '700' }} accessibilityLiveRegion="polite">{media === 'video' ? 'Face Call' : 'Voice Call'} · {label}</Text>
-        {quality ? <Text accessibilityLiveRegion="polite" style={{ color: quality === 'good' ? '#9EF0C4' : quality === 'fair' ? '#FFD580' : '#FFB4B4', fontSize: 13, fontWeight: '700' }}>{quality === 'good' ? '▮▮▮ Good connection' : quality === 'fair' ? '▮▮▯ Fair connection' : '▮▯▯ Weak connection — video may freeze'}</Text> : null}
+        {seen ? null : <Mo motionKey="hush.r72_hush_calls_call_avatar_breath"><CAvatar name={who?.name ?? 'Friend'} h={who?.hue ?? 190} size={110} /></Mo>}
+        <Ev motionKey="hush.ringing_out" kind="pop" when={state === 'ringing'} trigger={state}><Text style={{ color: '#fff', fontSize: 26, fontWeight: '700' }}>{who?.name ?? 'Friend'}</Text></Ev>
+        <Mo motionKey="hush.r72_hush_calls_reconnecting_dots" trigger={state === 'reconnecting'}><Text style={{ color: state === 'reconnecting' ? '#FFD580' : 'rgba(255,255,255,.75)', fontWeight: '700' }} accessibilityLiveRegion="polite">{media === 'video' ? 'Face Call' : 'Voice Call'} · {label}</Text></Mo>
+        {quality ? <Ev motionKey="hush.call_quality" kind="pop" trigger={quality}><Text accessibilityLiveRegion="polite" style={{ color: quality === 'good' ? '#9EF0C4' : quality === 'fair' ? '#FFD580' : '#FFB4B4', fontSize: 13, fontWeight: '700' }}>{quality === 'good' ? '▮▮▮ Good connection' : quality === 'fair' ? '▮▮▯ Fair connection' : '▮▯▯ Weak connection — video may freeze'}</Text></Ev> : null}
         {notes.map(n => <Text key={n} style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden' }}>{n}</Text>)}
         {err ? <Text style={{ color: '#FFB4B4', fontWeight: '700', textAlign: 'center', paddingHorizontal: 30 }}>{err}</Text> : null}
-        {Platform.OS === 'web' && media === 'video' ? <Text style={{ color: 'rgba(255,255,255,.6)', fontSize: 12 }}>{$t("app.chat.screens.Parity.video_preview_shows_in_the_mobile_app", "Video preview shows in the mobile app")}</Text> : null}
       </View>
       <View style={{ position: 'absolute', bottom: 60, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 18, paddingHorizontal: 16 }}>
-        {state === 'incoming' ? <Pressable onPress={answer} style={[cs.btn, { backgroundColor: '#1DB954' }]} accessibilityLabel={$t("app.chat.screens.Parity.answer", "Answer")}><ChatIcon name="phone" size={30} color="#fff" /></Pressable> : null}
+        {state === 'incoming' ? <Pressable accessibilityRole="button" onPress={answer} style={[cs.btn, { backgroundColor: '#1DB954' }]} accessibilityLabel={$t("app.chat.screens.Parity.answer", "Answer")}><ChatIcon name="phone" size={30} color="#fff" /></Pressable> : null}
         {live ? <Btn on={muted} icon="mute" label={muted ? 'Unmute' : 'Mute'} onPress={toggleMute} /> : null}
-        {live && v2 && Platform.OS !== 'web' ? <Btn on={speaker} icon="speaker" label={speaker ? 'Use earpiece' : 'Use speaker'} onPress={toggleSpeaker} /> : null}
+        {live && (canHold || held) ? <Btn on={held} icon={held ? 'play' : 'pause'} label={held ? $t("app.chat.screens.Parity.resume", "Resume call") : $t("app.chat.screens.Parity.hold", "Hold call")} onPress={toggleHold} /> : null}
+        {live && v2 && Platform.OS !== 'web' ? <Mo motionKey="hush.r72_hush_calls_speaker_toggle_wave" trigger={speaker}><Btn on={speaker} icon="speaker" label={speaker ? 'Use earpiece' : 'Use speaker'} onPress={toggleSpeaker} /></Mo> : null}
         {live && media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
-        {live && media === 'video' && Platform.OS !== 'web' ? <Btn icon="switch" label={$t("app.chat.screens.Parity.switch_camera", "Switch camera")} onPress={() => stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.())} /> : null}
-        {state !== 'ended' ? <Pressable onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable> : null}
+        {live && media === 'video' && mayShare ? <Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /> : null}
+        {live && media === 'video' && Platform.OS !== 'web' ? <Ev motionKey="hush.camera_flip" kind="pop" trigger={flips}><Btn icon="switch" label={$t("app.chat.screens.Parity.switch_camera", "Switch camera")} onPress={() => { stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.()); setFlips(n => n + 1); }} /></Ev> : null}
+        {state !== 'ended' ? <Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable> : null}
       </View>
     </View>
   );
 }
 const cs = StyleSheet.create({ btn: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' } });
 
-/** Call log (GET /calls). */
+/** Call log (GET /calls). Filters and older calls: features.callFilters (row 670, OFF). */
 export function CallLog({ navigation }: any) {
-  const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
-  useEffect(() => { if (!online()) { setErr('Offline'); return; } call<any[]>('GET', '/calls?limit=50').then(setRows).catch(e => setErr(e.message)); }, []);
+  const vault = useVaultView(); const convs = useChat(s => s.convs); useEffect(() => { chat.ensure(); }, []);
+  const more = useConfig(s => (s.cfg.features as any).callFilters === true); const [kind, setKind] = useState<CallKind>('all'); const [end, setEnd] = useState(true); const [busy, setBusy] = useState(false);
+  const [all, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const turn = useRef(0);
+  const load = (k: CallKind, last?: string) => {
+    if (!online()) { setErr('Offline'); return; }
+    const n = ++turn.current; if (!last) setRows(null); setErr(null); setBusy(true);      // an answer that comes after another choice is ignored
+    call<any[]>('GET', callsPath(k, last)).then(r => { if (n === turn.current) { setRows(o => last ? [...(o ?? []), ...r] : r); setEnd(r.length < CALLS_PAGE); } })
+      .catch(e => { if (n === turn.current) setErr(e.message); }).finally(() => { if (n === turn.current) setBusy(false); });
+  };
+  useEffect(() => { load(more ? kind : 'all'); return () => { turn.current++; }; }, [kind, more]);
+  const rows = all && shownCalls(vault, all, convs);
+  const names: Record<CallKind, string> = { all: $t("app.chat.screens.Parity.calls_all", "All"), missed: $t("app.chat.screens.Parity.calls_missed", "Missed"), in: $t("app.chat.screens.Parity.calls_in", "Incoming"), out: $t("app.chat.screens.Parity.calls_out", "Outgoing") };
   return (
     <CScreen><CHeader title={$t("app.chat.screens.Parity.ring_log", "Ring Log")} sub={$t("app.chat.screens.Parity.voice_face_calls", "Voice & Face Calls")} />
+      {more ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{CALL_KINDS.map(k => <CChip key={k} label={names[k]} active={k === kind} onPress={() => setKind(k)} />)}</View> : null}
       {err ? <CNotReady what="Ring Log unavailable" why={err} /> : null}
-      {rows?.map(r => <CRow key={r.id} icon={r.media === 'video' ? 'video' : 'phone'} title={r.peer?.name ?? 'Unknown'} sub={`${r.direction === 'out' ? 'Outgoing' : 'Incoming'} · ${r.status} · ${when(r.startedAt)}`} onPress={() => navigation.navigate('Call', { peer: r.peer, media: r.media })} />)}
-      {rows && !rows.length ? <Text style={ct.small}>{$t("app.chat.screens.Parity.no_calls_yet_start_one_from_any_1_1_chat", "No calls yet. Start one from any 1:1 chat.")}</Text> : null}
+      {err && more ? <CBtn small kind="ghost" title={$t("app.chat.screens.Parity.calls_again", "Try again")} onPress={() => load(kind, all?.length ? all[all.length - 1].id : undefined)} /> : null}
+      {rows?.length ? <Ev motionKey="hush.call_log" kind="rise">{rows.map(r => <CRow key={r.id} icon={r.media === 'video' ? 'video' : 'phone'} title={r.peer?.name ?? 'Unknown'} sub={`${r.direction === 'out' ? 'Outgoing' : 'Incoming'} · ${r.status} · ${when(r.startedAt)}`} onPress={() => navigation.navigate('Call', { peer: r.peer, media: r.media })} />)}</Ev> : null}
+      {rows && !rows.length && (end || !more) ? <Text style={ct.small}>{kind === 'all' ? $t("app.chat.screens.Parity.no_calls_yet_start_one_from_any_1_1_chat", "No calls yet. Start one from any 1:1 chat.") : $t("app.chat.screens.Parity.calls_none", "No calls of this kind.")}</Text> : null}
+      {more && all && !end && !err ? <CBtn small kind="ghost" disabled={busy} title={$t("app.chat.screens.Parity.calls_older", "Show older calls")} style={{ marginTop: 12 }} onPress={() => load(kind, all[all.length - 1]?.id)} /> : null}
     </CScreen>
   );
 }
 
 // ---------- Live camera + lenses → Snap (Hush) or Drop (Glow) ----------
-export function LiveCamera({ navigation, route }: any) {
+function LiveCameraScreen({ navigation, route }: any) {
   const convId = route?.params?.convId as string | undefined; const { toast, show } = useCToast();
   const Cam = Platform.OS === 'web' ? (webCameraAvailable() ? WebCam : null) : (() => { try { return require('expo-camera'); } catch { return null; } })();  // web: browser camera (getUserMedia)
   const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
@@ -215,89 +298,109 @@ export function LiveCamera({ navigation, route }: any) {
     } catch (e: any) { if (live.endMagic(t, null)) show(e?.message ?? 'Filter failed', true); }
   };
   const mc = useMomentsConfig(); const [showSec, setShowSec] = useState<number | null>(null); const [replay, setReplay] = useState<'once' | 'one' | 'many'>('once');
+  // R150: the look, words and town go with the Zap (features.snapLooks) and are drawn when it is opened
+  const looks = useLooksOn(); const lookOn = useConfig(s => (s.cfg.features as any).snapLooks === true) && looks && !!convId && feature('snaps'); const [picked, setPicked] = useState<Layer[]>([]); const before = useRef<Layer[]>([]); const [words, setWords] = useState(''); const [typing, setTyping] = useState(false);
+  useEffect(() => { const k = Keyboard.addListener('keyboardDidHide', () => Keyboard.dismiss()); return () => k.remove(); }, []);   // Android's Back key closes the keyboard but leaves the field focused: the rows would stay hidden
+  const [town, setTown] = useState('');
+  const tools = useConfig(c => (c.cfg.features as any).zapTools === true); const [zoom, setZoom] = useState(0); const [flash, setFlash] = useState<Flash>('off');
+  const onIt = lookOn ? snapLayers(picked, words, town) : []; const look = lookOn ? snapLook(lens, onIt) : {};
   if (!Cam) return <CScreen><CHeader title={$t("app.chat.screens.Parity.live_lens", "Live Lens")} /><CNotReady what="Camera works in the mobile app" why="This browser has no camera access. Open VibeLoop on Android or iOS, or use a browser that allows the camera (https)." /></CScreen>;
   if (!perm?.granted) return <CScreen><CHeader title={$t("app.chat.screens.Parity.live_lens", "Live Lens")} /><CCard style={{ alignItems: 'center', gap: 12, paddingVertical: 30 }}><ChatIcon name="camera" size={48} color={CC.teal} /><Text style={ct.h3}>{$t("app.chat.screens.Parity.allow_the_camera", "Allow the camera")}</Text><CBtn title={$t("app.chat.screens.Parity.allow_camera", "Allow camera")} onPress={ask} /></CCard></CScreen>;
   // EM-13-036 countdown timer: off / 3 s / 10 s before the photo is taken (hands-free shots)
   const shoot = () => { if (tick.current) return; if (!timer) return snap(); let n: number = timer; setCount(n); tick.current = setInterval(() => { n -= 1; setCount(n); if (n <= 0) { if (tick.current) clearInterval(tick.current); tick.current = null; snap(); } }, 1000); };
   const snap = async () => { if (!live.startCapture()) return; try { const p = await ref.current?.takePictureAsync({ quality: 0.8 }); live.captured(p?.uri); } catch (e: any) { live.captured(null); show(e?.message ?? 'Could not take photo', true); } };
+  const gallery = async () => {
+    if (!live.startCapture()) return;
+    try { live.captured((await pickMedia('gallery', 'images'))?.uri); } catch (e: any) { live.captured(null); show(e?.message ?? 'Could not open that photo', true); }
+  };
   // Closed meanwhile: don't go back a second time. Opened directly (nothing behind it): the send lock must not trap the person here.
   const leave = () => { if (!navigation.isFocused()) return; if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('ChatMain'); };
   const send = async () => {
     const on = live.startSend(cam.shot); if (!on) return;
     try {
-      if (convId && on.magicUrl) { await chat.send(convId, { text: mc.labelHush, kind: feature('snaps') ? 'snap' : 'file', attachment: { url: on.magicUrl }, ...snapOptions(feature('snaps'), showSec, replay) } as any); show(`${mc.labelHush.replace(/s$/, '')} sent`); setTimeout(leave, 600); }
-      else if (convId) { await chat.send(convId, { text: mc.labelHush, kind: feature('snaps') ? 'snap' : 'file', ...snapOptions(feature('snaps'), showSec, replay) } as any, { uri: on.uri, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 0 }); show(`${mc.labelHush.replace(/s$/, '')} sent`); setTimeout(leave, 600); }
+      if (convId && on.magicUrl) { await chat.send(convId, { text: mc.labelHush, kind: feature('snaps') ? 'snap' : 'file', attachment: { url: on.magicUrl }, ...snapOptions(feature('snaps'), showSec, replay), ...look } as any); show(`${mc.labelHush.replace(/s$/, '')} sent`); setTimeout(leave, 600); }
+      else if (convId) { await chat.send(convId, { text: mc.labelHush, kind: feature('snaps') ? 'snap' : 'file', ...snapOptions(feature('snaps'), showSec, replay), ...look } as any, { uri: on.uri, name: `snap-${Date.now()}.jpg`, mime: 'image/jpeg', size: 0 }); show(`${mc.labelHush.replace(/s$/, '')} sent`); setTimeout(leave, 600); }
       else { handOver({ uri: on.uri, magicUrl: on.magicUrl, lens }); navigation.navigate('NewPost', { mode: 'post', fromLens: Date.now() }); live.endSend(); }
     } catch (e: any) { live.endSend(); show(e?.message ?? 'Failed', true); }
   };
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      {shot ? <Image source={{ uri: magicUrl ? (magicUrl.startsWith('/') ? useSession.getState().apiUrl + magicUrl : magicUrl) : shot }} style={StyleSheet.absoluteFill} /> : <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} />}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} /></View>
+      {shot ? <Image source={{ uri: magicUrl ? (magicUrl.startsWith('/') ? useSession.getState().apiUrl + magicUrl : magicUrl) : shot }} style={StyleSheet.absoluteFill} /> : <Cam.CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} {...(tools && Platform.OS !== 'web' ? { zoom: ZOOMS[zoom], flash } : {})} />}
+      <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} />{shot ? <CanvasText stickers={onIt} /> : null}</View>
       <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
-        <Pressable onPress={() => navigation.goBack()} accessibilityLabel={$t("app.chat.screens.Parity.close", "Close")} style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} accessibilityLabel={$t("app.chat.screens.Parity.close", "Close")} style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{convId ? `${mc.labelHush.replace(/s$/, "")} to ${route?.params?.title ?? "chat"}` : 'Live Lens'}</Text>
-        <Pressable onPress={() => setFacing(f => (f === 'front' ? 'back' : 'front'))} accessibilityLabel={$t("app.chat.screens.Parity.flip_camera", "Flip camera")} style={lc.round}><ChatIcon name="switch" size={22} color="#fff" /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => { setZoom(0); setFacing(f => (f === 'front' ? 'back' : 'front')); }} accessibilityLabel={$t("app.chat.screens.Parity.flip_camera", "Flip camera")} style={lc.round}><ChatIcon name="switch" size={22} color="#fff" /></Pressable>
       </View>
-      <View style={{ position: 'absolute', bottom: 36, left: 0, right: 0 }}>
+      {lookOn && shot ? <View style={{ position: 'absolute', top: 104, left: 16, right: 16, flexDirection: 'row', gap: 8 }}>
+        <TextInput onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} value={words} onChangeText={setWords} maxLength={MAX_TEXT} editable={!busy} placeholder={$t("app.chat.screens.Parity.words_on_it", "Words on the photo")} accessibilityLabel={$t("app.chat.screens.Parity.words_on_it", "Words on the photo")} placeholderTextColor="rgba(255,255,255,.8)" style={[lc.field, { flex: 3 }]} />
+        <TextInput onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} value={town} onChangeText={v => setTown(townOnly(v))} maxLength={MAX_TEXT} editable={!busy} placeholder={$t("app.chat.screens.Parity.town", "Town")} accessibilityLabel={$t("app.chat.screens.Parity.town", "Town")} placeholderTextColor="rgba(255,255,255,.8)" style={[lc.field, { flex: 2 }]} />
+      </View> : null}
+      <View style={{ position: 'absolute', bottom: 36, left: 0, right: 0, display: typing && shot ? 'none' : 'flex' }}>{/* the keyboard would push these rows over the words */}
+        {lookOn && shot ? <View style={{ paddingHorizontal: 16 }}><MagicPick dark mode="hush" list={picked} onChange={setPicked} before={before} max={MAX_BLINK - 2} teenPublic={false} place="" onLens={setLens} onError={m => show(m, true)} /></View> : null}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, marginBottom: 18 }}>
-          {LENSES.map(l => <Pressable key={l.key} onPress={() => setLens(l.key)} style={[lc.lens, lens === l.key && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{(l as any).name ?? l.key}</Text></Pressable>)}
+          {LENSES.map(l => <React.Fragment key={l.key}><Ev motionKey="hush.magic_filter_swipe" kind="pop" when={lens === l.key} trigger={lens}><Pressable accessibilityRole="button" accessibilityState={{ selected: lens === l.key }} onPress={() => setLens(l.key)} style={[lc.lens, lens === l.key && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{(l as any).name ?? l.key}</Text></Pressable></Ev></React.Fragment>)}
         </ScrollView>
         {shot && magic.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 16, marginBottom: 10 }}>
-          <Pressable onPress={() => live.original()} style={[lc.lens, !magicUrl && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t("app.chat.screens.Parity.original", "Original")}</Text></Pressable>
-          {magic.map(m => <Pressable key={m.id} disabled={!!magicBusy || busy} onPress={() => applyMagic(m.id)} style={lc.lens} accessibilityLabel={`Magic filter ${m.label}`}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{magicBusy === m.id ? '…' : `✨ ${m.label}`}</Text></Pressable>)}
+          <Pressable accessibilityRole="button" accessibilityState={{ selected: !magicUrl }} onPress={() => live.original()} style={[lc.lens, !magicUrl && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t("app.chat.screens.Parity.original", "Original")}</Text></Pressable>
+          {magic.map(m => <Pressable accessibilityRole="button" key={m.id} disabled={!!magicBusy || busy} onPress={() => applyMagic(m.id)} style={lc.lens} accessibilityLabel={`Magic filter ${m.label}`}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{magicBusy === m.id ? '…' : m.label}</Text></Pressable>)}
         </ScrollView> : null}
         {shot && convId ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 16, marginBottom: 12 }}>
-          {[1, 5, 10, 30, 60, 300, 3600].filter(n => n <= mc.maxShowSec).map(n => <Pressable key={n} onPress={() => setShowSec(n)} style={[lc.lens, (showSec ?? mc.defaultShowSec) === n && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]} accessibilityLabel={`Show for ${n} seconds`}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{n < 60 ? `${n}s` : n < 3600 ? `${n / 60} min` : '1 h'}</Text></Pressable>)}
-          {(['once', 'one', 'many'] as const).filter(k => mc.replays.includes(k)).map(k => <Pressable key={k} onPress={() => setReplay(k)} style={[lc.lens, replay === k && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{k === 'once' ? 'View once' : k === 'one' ? '1 replay' : `${mc.manyMax - 1} replays`}</Text></Pressable>)}
+          {[1, 5, 10, 30, 60, 300, 3600].filter(n => n <= mc.maxShowSec).map(n => <Pressable key={n} accessibilityRole="button" accessibilityState={{ selected: (showSec ?? mc.defaultShowSec) === n }} onPress={() => setShowSec(n)} style={[lc.lens, (showSec ?? mc.defaultShowSec) === n && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]} accessibilityLabel={`Show for ${n} seconds`}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{n < 60 ? `${n}s` : n < 3600 ? `${n / 60} min` : '1 h'}</Text></Pressable>)}
+          {(['once', 'one', 'many'] as const).filter(k => mc.replays.includes(k)).map(k => <Pressable key={k} accessibilityRole="button" accessibilityState={{ selected: replay === k }} onPress={() => setReplay(k)} style={[lc.lens, replay === k && { borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{k === 'once' ? 'View once' : k === 'one' ? '1 replay' : `${mc.manyMax - 1} replays`}</Text></Pressable>)}
         </ScrollView> : null}
-        {count > 0 ? <Mo motionKey="glow.r72_create_make_timer_count_ring" trigger={count}><Text style={{ color: '#fff', fontSize: 72, fontWeight: '900', textAlign: 'center', marginBottom: 12 }} accessibilityLiveRegion="polite">{count}</Text></Mo> : null}
+        {count > 0 ? <Mo motionKey="glow.r72_create_make_timer_count_ring" now trigger={count}><Text style={{ color: '#fff', fontSize: 72, fontWeight: '900', textAlign: 'center', marginBottom: 12 }} accessibilityLiveRegion="polite">{count}</Text></Mo> : null}
+        {tools && !shot && (convId || Platform.OS !== 'web') ? <ZapTools lens={Platform.OS !== 'web'} zoom={zoom} onZoom={setZoom} flash={flash} onFlash={setFlash} onGallery={convId ? gallery : undefined} busy={count > 0 || cam.capturing} /> : null}
         <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 30 }}>
           {shot ? <><CBtn title={$t("app.chat.screens.Parity.retake", "Retake")} kind="ghost" disabled={busy} onPress={() => { live.retake(); }} /><CBtn title={busy ? 'Sending…' : convId ? `Send ${mc.labelHush.replace(/s$/, '')}` : 'Use for a Drop'} disabled={busy || !!magicBusy} onPress={send} /></>
             : <><Pressable onPress={() => setTimer(t => (t === 0 ? 3 : t === 3 ? 10 : 0))} accessibilityRole="button" accessibilityLabel={`Timer ${timer ? timer + ' seconds' : 'off'}`} style={lc.round}><Text style={{ color: '#fff', fontWeight: '800' }}>{timer ? `${timer}s` : 'Off'}</Text></Pressable>
               <Pressable onPress={shoot} disabled={count > 0 || cam.capturing} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Parity.take_photo", "Take photo")} style={lc.shutter} /></>}
         </View>
-        <Text style={{ color: 'rgba(255,255,255,.7)', textAlign: 'center', fontSize: 11, marginTop: 10 }}>{$t("app.chat.screens.Parity.lenses_are_colour_frame_overlays_face_tr", "Lenses are colour & frame overlays. Face-tracking AR masks are planned (needs an on-device face model).")}</Text>
       </View>
       {toast}
     </View>
   );
 }
-const lc = StyleSheet.create({ round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' } });
+export const LiveCamera = withVault('LiveCamera', LiveCameraScreen);
+const lc = StyleSheet.create({ field: { minWidth: 0, minHeight: 44, borderRadius: 12, paddingHorizontal: 12, color: '#fff', backgroundColor: 'rgba(0,0,0,.6)' }, round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' } });
 
 /** Opens a snap once: the signed URL lives 60 s, then the server stops serving it. */
-export function SnapView({ navigation, route }: any) {
+function SnapViewScreen({ navigation, route }: any) {
   // Moments (#335): show for the sender's chosen time (1–60 s); say how many replays are left
   const winH = useWindowDimensions().height;
-  const { url, kind, msgId, showSec, replaysLeft } = route?.params ?? {}; const base = useSession(s => s.apiUrl); const [left, setLeft] = useState<number>(Math.max(1, Math.min(3600, Number(showSec) || 10)));
+  const { url, kind, msgId, showSec, replaysLeft, look } = route?.params ?? {}; const base = useSession(s => s.apiUrl); const [left, setLeft] = useState<number>(Math.max(1, Math.min(3600, Number(showSec) || 10)));
   // The countdown starts when the photo or the video's first frame is on screen. The server already spent this view when it gave us the link, so a failed load
   // must not close the page: the same link works for at least 60 s, so offer a retry (it spends nothing).
   const [ready, setReady] = useState(false); const [failed, setFailed] = useState(false); const [go, setGo] = useState(0);
   useEffect(() => { if (!ready) return; const t = setInterval(() => setLeft(x => { if (x <= 1) { clearInterval(t); navigation.goBack(); } return x - 1; }), 1000); return () => clearInterval(t); }, [ready]);
-  const full = url?.startsWith('/') ? base + url : url;
+  const full = url?.startsWith('/') ? base + url : url; const me = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle); const mark = useConfig(s => (s.cfg.features as any).viewOnceMark === true);
   return (
-    <Pressable style={{ flex: 1, backgroundColor: '#000' }} onPress={() => navigation.goBack()} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
+    <Pressable {...HOLDS} onAccessibilityEscape={() => navigation.goBack()} style={{ flex: 1, backgroundColor: '#000' }} onPress={() => navigation.goBack()} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
       {!full ? <Text style={{ color: '#fff', margin: 60 }}>{lexText('This Zap is no longer available')}</Text>
         : kind === 'video' ? <View style={StyleSheet.absoluteFill}>{failed ? null : <VideoClip key={go} uri={full} h={winH} once sound fit="contain" onReady={() => setReady(true)} onError={() => setFailed(true)} />}</View>
         : <Image key={go} source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={() => { setFailed(false); setReady(true); }} onError={() => { if (!ready) setFailed(true); }} />}
+      {ready && look ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><LensOverlay lens={look.lens} /><CanvasText stickers={look.layers} /></View> : null}
       {failed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 30 }}><Text style={{ color: '#fff', textAlign: 'center' }}>{$t("app.chat.screens.Parity.couldn_t_load_it_try_again_soon_the_link", "Couldn't load it. Try again soon: the link closes after about a minute.")}</Text><CBtn title={$t("app.chat.screens.Parity.try_again", "Try again")} onPress={() => { setFailed(false); setGo(x => x + 1); }} /></View> : null}
       <Text style={{ position: 'absolute', top: 56, ...(kind === 'video' ? { left: 20 } : { right: 20 }) /* the speaker button is top right */, color: '#fff', fontWeight: '700', fontSize: 18 }} accessibilityLabel={`${left} seconds left`}>{left}</Text>
+      {mark && ready && me ? <ViewerMark name={me} /> : null}
       {typeof replaysLeft === 'number' ? <Text style={{ position: 'absolute', bottom: 40, alignSelf: 'center', color: 'rgba(255,255,255,.8)', fontSize: 13 }}>{replaysLeft ? `${replaysLeft} replay${replaysLeft === 1 ? '' : 's'} left` : 'No replays left'}</Text> : null}
     </Pressable>
   );
 }
+export const SnapView = withVault('SnapView', SnapViewScreen);
 
 /** Follow requests for private Glow profiles. */
 export function FollowRequests() {
   const [d, setD] = useState<{ incoming: any[]; outgoing: any[] } | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useCToast();
   const load = () => call<any>('GET', '/follow/requests').then(setD).catch(e => setErr(e.message));
+  usePulled(load);
   useEffect(() => { online() ? load() : setErr('Offline'); }, []);
-  const act = (id: string, a: 'accept' | 'decline') => call('POST', `/follow/requests/${id}/${a}`).then(() => { show(a === 'accept' ? 'Accepted' : 'Declined'); load(); }).catch(e => show(e.message, true));
+  const act = (id: string, a: 'accept' | 'decline') => (a === 'accept' ? call('POST', `/follow/requests/${id}/accept`) : call('POST', `/follow/requests/${id}/decline`)).then(() => { show(a === 'accept' ? 'Accepted' : 'Declined'); load(); }).catch(e => show(e.message, true));
   return (
     <CScreen><CHeader title={$t("app.chat.screens.Parity.follow_knocks", "Follow Knocks")} sub={$t("app.chat.screens.Parity.requests_to_follow_your_private_profile", "Requests to follow your private profile")} />
       {err ? <CNotReady what="Unavailable" why={err} /> : null}
       <Text style={ct.tiny}>{$t("app.chat.screens.Parity.incoming", "INCOMING")}</Text>
-      {d?.incoming.map(r => <CRow key={r.id} icon="user" title={r.user?.name} sub={`${r.user?.handle ?? ''} · ${when(r.at)}`} right={<View style={{ flexDirection: 'row', gap: 6 }}><CChip label={$t("app.chat.screens.Parity.accept", "Accept")} active onPress={() => act(r.id, 'accept')} /><CChip label={$t("app.chat.screens.Parity.decline", "Decline")} onPress={() => act(r.id, 'decline')} /></View>} />)}
+      {d?.incoming.map(r => <CRow key={r.id} icon="user" title={r.user?.name} sub={`${r.user?.handle ?? ''} · ${when(r.at)}`} right={<View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '48%', gap: 6 }}><CChip label={$t("app.chat.screens.Parity.accept", "Accept")} active onPress={() => act(r.id, 'accept')} /><CChip label={$t("app.chat.screens.Parity.decline", "Decline")} onPress={() => act(r.id, 'decline')} /></View>} />)}
       {d && !d.incoming.length ? <Text style={[ct.small, { marginVertical: 8 }]}>{$t("app.chat.screens.Parity.no_pending_requests_turn_on_a_private_pr", "No pending requests. Turn on a private profile in Glow settings to approve followers.")}</Text> : null}
       <Text style={[ct.tiny, { marginTop: 14 }]}>{$t("app.chat.screens.Parity.sent", "SENT")}</Text>
       {d?.outgoing.map(r => <CRow key={r.id} icon="clock" title={r.user?.name} sub={$t("app.chat.screens.Parity.waiting_for_approval", "Waiting for approval")} />)}
@@ -307,41 +410,41 @@ export function FollowRequests() {
 }
 
 /** Story (Spark) extras: records a view; owners see who viewed; others can reply privately to Hush. */
-export function SparkExtras({ id, mine, bottom, onSent, onTyping }: { id: string; mine: boolean; bottom: number; onSent?: (m: string) => void; onTyping?: (on: boolean) => void }) {
+export function SparkExtras({ id, to, mine, bottom, onSent, onTyping }: { id: string; to: string; mine: boolean; bottom: number; onSent?: (m: string) => void; onTyping?: (on: boolean) => void }) {
   const rich = useFeature('blinkRichReplies');  // vlq #372
   const on = useFeature('storyViewers'); const [viewers, setViewers] = useState<any[] | null>(null); const [open, setOpen] = useState(false); const [txt, setTxt] = useState('');
-  useEffect(() => { if (on && online() && !mine && !id.startsWith('s')) call('POST', `/sparks/${id}/view`).catch(() => {}); if (on && mine && online()) call<any[]>('GET', `/sparks/${id}/viewers`).then(setViewers).catch(() => setViewers([])); }, [id]);
+  useEffect(() => { if (on && online() && !mine) call('POST', `/sparks/${id}/view`).catch(() => {}); if (on && mine && online()) call<any[]>('GET', `/sparks/${id}/viewers`).then(setViewers).catch(() => setViewers([])); }, [id]);
   if (!on || !online()) return null;
   if (mine) return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom }}>
-      <Pressable onPress={() => setOpen(!open)} accessibilityLabel={$t("app.chat.screens.Parity.seen_by", "Seen by")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.Parity.seen_by", "Seen by")} {viewers?.length ?? 0}</Text></Pressable>
-      {open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 260 }}>{(viewers ?? []).map(v => <Text key={v.user?.id} style={{ color: '#fff', fontWeight: '700', paddingVertical: 4 }}>{v.user?.name} · {when(v.viewedAt)}</Text>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>{$t("app.chat.screens.Parity.no_views_yet", "No views yet")}</Text> : null}</View> : null}
+      <Pressable accessibilityRole="button" onPress={() => setOpen(!open)} accessibilityLabel={$t("app.chat.screens.Parity.seen_by", "Seen by")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.Parity.seen_by", "Seen by")} {viewers?.length ?? 0}</Text></Pressable>
+      {open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 260 }}>{(viewers ?? []).map(v => <Ev key={v.user?.id} motionKey="glow.viewers_list" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', paddingVertical: 4 }}>{v.user?.name} · {when(v.viewedAt)}</Text></Ev>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>{$t("app.chat.screens.Parity.no_views_yet", "No views yet")}</Text> : null}</View> : null}
     </View>);
   return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom }}>
-      {rich ? <BlinkReplyBar id={id} text={txt} onBusy={b => onTyping?.(b)} onSent={m => { setTxt(''); onSent?.(m); }} /> : null}
+      {rich ? <BlinkReplyBar id={id} to={to} text={txt} onBusy={b => onTyping?.(b)} onSent={m => { setTxt(''); onSent?.(m); }} /> : null}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
       <TextInput onFocus={() => onTyping?.(true)} onBlur={() => onTyping?.(false)} value={txt} onChangeText={setTxt} placeholder={$t("app.chat.screens.Parity.reply_privately", "Reply privately…")} placeholderTextColor="rgba(255,255,255,.7)" style={{ flex: 1, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.7)', color: '#fff', paddingHorizontal: 16, fontWeight: '700' }} accessibilityLabel={$t("app.chat.screens.Parity.reply_to_story", "Reply to story")} />
-      {txt.trim() ? <Pressable onPress={() => ((useConfig.getState().cfg.features as any)?.sealed === true ? Promise.reject(new Error(require('../sealed/policy').NOT_SEALED_YET)) : call('POST', `/sparks/${id}/reply`, { text: txt.trim() })).then(() => { setTxt(''); onSent?.('Reply sent to Hush'); }).catch(e => onSent?.(e.message))} accessibilityLabel={$t("app.chat.screens.Parity.send_reply", "Send reply")} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="send" size={20} color="#0B1F24" /></Pressable> : null}
+      {txt.trim() ? <Ev motionKey="glow.reply_bar" kind="pop"><Pressable accessibilityRole="button" onPress={() => mayGoPlain(dmWith(useChat.getState().convs, to), 'share').then(() => call('POST', `/sparks/${id}/reply`, { text: txt.trim() })).then(() => { setTxt(''); onSent?.('Reply sent to Hush'); }).catch(e => onSent?.(e.message))} accessibilityLabel={$t("app.chat.screens.Parity.send_reply", "Send reply")} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="send" size={20} color="#0B1F24" /></Pressable></Ev> : null}
       </View>
     </View>);
 }
 
 /** App-wide: incoming calls open the call screen; keys + push register after sign-in. */
 export function startParity(nav: { navigate: (r: string, p?: any) => void; isReady: () => boolean }) {
-  onEvent('call.invite', ev => { if (feature('calls') && nav.isReady()) nav.navigate('Call', { incoming: ev }); });
+  onEvent('call.invite', ev => { if (feature('calls') && nav.isReady() && !inOneCall()) nav.navigate('Call', { incoming: ev }); });
   const boot = async () => {
     if (!useSession.getState().token || !online()) return;
     connectRealtime();
     if (feature('e2ee')) { const { ensureKeys } = await import('../e2ee'); ensureKeys().catch(() => {}); }
-    if (feature('push') && Platform.OS !== 'web') { const { registerPush } = await import('../../lib/push'); registerPush().catch(() => {}); }
+    if (feature('push') && Platform.OS !== 'web') { const { registerPushQuietly } = await import('../../lib/push'); registerPushQuietly(); }
   };
   boot(); useSession.subscribe((s, p) => { if (s.token && s.token !== p.token) setTimeout(boot, 500); });
 }
 
 /** Admin on/off: shows an honest "switched off" screen when the feature flag is off. */
 export const needs = (flag: string, Comp: React.ComponentType<any>) => function Flagged(p: any) {
-  return useFeature(flag) ? <Comp {...p} /> : <CScreen><CHeader title={$t("app.chat.screens.Parity.switched_off", "Switched off")} /><CNotReady what="This feature is switched off" why={`VibeLoop turned off “${flag}” for your region in Admin → Feature Dials.`} /></CScreen>;
+  return useFeature(flag) ? <Comp {...p} /> : <CScreen><CHeader title={$t("app.chat.screens.Parity.switched_off", "Switched off")} /><CNotReady what="This feature is switched off" why="VibeLoop turned this off for now." /></CScreen>;
 };
 
 /** Admin-set names and limits for Moments (GET /moments/config); safe defaults offline or on older servers. */

@@ -1,14 +1,27 @@
+import { picture } from '../lib/picture';
+import { inkOn } from '../lib/contrast';
+import { tall } from '../lib/tall';
+import { remarkFor } from '../lib/remarks';
+import { oneTimer } from '../lib/smallRules';
+import { pullScreen } from '../lib/pulled';
+import { useScreenKey } from '../lib/usePulled';
+import { cardLook, ambientFor, headerLook, avatarLook, sideRoom, controls } from '../theme/designLook';
+import { design, partOf } from '../theme/designs';
+import { isDark } from '../theme/appearance';
 import { t as $t } from '../lib/config';
-import { useScrollHost, ScrollHostCtx, BackToTop } from './ScrollHost';
+import { useScrollHost, ScrollHostCtx, BackToTop, TopEdge } from './ScrollHost';
 import React from 'react';
+import { HOLDS } from '../lib/holds';
 import { CountText } from '../lib/motionKit';
 import { PressScale, CountUp, Fx, SkeletonCard, useMotion } from '../lib/motion';
+import { buzz, usePlain } from '../lib/comfort';
 import { isRtl } from '../lib/rtl';
-import { View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator, Keyboard, RefreshControl } from 'react-native';
+import { PixelRatio, View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator, Keyboard, RefreshControl } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SG, Stop, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Icon, IconName } from './Icon';
 import { useConfig } from '../lib/config';
@@ -17,15 +30,16 @@ import { useLexTitle, lexText, Lx } from '../lib/lexicon';
 export const hsl = (h: number, s = 80, l = 62) => `hsl(${h}, ${s}%, ${l}%)`;
 
 export function Screen({ children, scroll = true, pad = true, bottom = 120, style, onEndReached, onScrollY, onRefresh, background }: { children: React.ReactNode; scroll?: boolean; pad?: boolean; bottom?: number; style?: ViewStyle;
-  /** Pull to refresh (both.pull_to_refresh: brand-coloured ring). */ onRefresh?: () => Promise<any> | void;
   /** Optional full-bleed layer drawn behind the content (e.g. the Glow home wallpaper). */ background?: React.ReactNode;
+  /** Pull to refresh (both.pull_to_refresh: brand-coloured ring). */ onRefresh?: () => Promise<any> | void;
   /** Infinite scroll: called (at most once per 800 ms) when the user is within ~1.5 screens of the end. */ onEndReached?: () => void;
   /** Scroll position + viewport height, for screens that track what's on screen (view pings). */ onScrollY?: (y: number, viewportH: number) => void }) {
   const ins = useSafeAreaInsets(); const lastEnd = React.useRef(0);
   const moPull = useMotion('both.pull_to_refresh'); const [refreshing, setRefreshing] = React.useState(false); const [pullErr, setPullErr] = React.useState(false);
   // R90: pull-to-refresh everywhere. A screen without its own refresh pulls the account's data from the server (the same sync the app
-  // runs on open); screens with their own loader pass onRefresh. Signed out / demo: nothing to pull, so no refresh ring.
-  const doRefresh = onRefresh ?? (require('../lib/api').online() ? () => require('../lib/sync').pullSync() : undefined);
+  // runs on open) and runs the loaders it named with usePulled; onRefresh replaces both. Signed out / demo: nothing to pull, so no refresh ring.
+  const key = useScreenKey();
+  const doRefresh = onRefresh ?? (require('../lib/api').online() ? () => Promise.all([require('../lib/sync').pullSync(), pullScreen(key)]) : undefined);
   const pull = doRefresh ? async () => { setRefreshing(true); setPullErr(false); try { await doRefresh(); } catch { setPullErr(true); } finally { setRefreshing(false); } } : undefined;
   const extra = (onEndReached || onScrollY) ? (e: any) => {
     const { contentOffset, contentSize, layoutMeasurement } = e.nativeEvent;
@@ -33,10 +47,12 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
     if (onEndReached && contentOffset.y + layoutMeasurement.height > contentSize.height - layoutMeasurement.height * 1.5 && Date.now() - lastEnd.current > 800) { lastEnd.current = Date.now(); onEndReached(); }
   } : undefined;
   const sh = useScrollHost(extra);
-  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, style]}>{children}</View>;
+  const dsg = design(); const room = sideRoom(partOf('bar')); const inTabs = React.useContext(BottomTabBarHeightContext) !== undefined;   // R110: Tiles keeps the right edge free for its side bar, only on screens that have the bar
+  const inner = <View ref={sh.inner} collapsable={false} style={[{ paddingTop: ins.top + 8, paddingHorizontal: pad ? S.lg + 4 : 0, paddingBottom: bottom }, inTabs && room.right > 0 && { paddingRight: (pad ? S.lg + 4 : 0) + room.right }, inTabs && room.left > 0 && { paddingLeft: (pad ? S.lg + 4 : 0) + room.left }, style]}>{children}</View>;
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
+  const plain = usePlain();   // curated #048: no decorative backgrounds
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
-  return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: C.bg }}>{background}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [C.violet, C.pink, C.mint] : undefined} tintColor={moPull ? C.violet : undefined} progressBackgroundColor={C.surface} /> : undefined}>{inner}</ScrollView><BackToTop glow show={sh.far} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}
+  return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: C.bg }}>{!plain && ambientFor(dsg, isDark()) ? <LinearGradient pointerEvents="none" colors={ambientFor(dsg, isDark())! as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}{plain ? null : background}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [C.violet, C.pink, C.mint] : undefined} tintColor={moPull ? C.violet : undefined} progressBackgroundColor={C.surface} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={C.bg} /><BackToTop glow show={sh.far} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}
     {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: '#fff', backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, fontWeight: '700' }}>{$t("app.components.UI.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
 }
 
@@ -44,12 +60,14 @@ export function Header({ title, sub, right, back = true }: { title: string; sub?
   const nav = useNavigation<any>(); const shown = useLexTitle(title);
   // EM-04 #360 header variant: plain (today), large (bigger title) or centered (title always centred)
   const hv = (() => { try { return require('../theme/applyTheme').TOKENS.social?.variants?.header ?? 'plain'; } catch { return 'plain'; } })();
-  const center = hv === 'centered' || !(back && nav.canGoBack());
+  const hl = headerLook(design(), isDark());   // R110 (vibeloop4): Saffron / Clean / Midnight titles; null = as before
+  const center = hl?.align ? hl.align === 'center' : hv === 'centered' || !(back && nav.canGoBack());
   return (
     <View style={st.header}>
       {back && nav.canGoBack() ? <IconBtn name="back" onPress={() => nav.goBack()} label={$t("app.components.UI.back", "Back")} /> : right ? <View style={{ width: 44 }} /> : null}
       <View style={{ flex: 1, alignItems: center ? 'center' : 'flex-start' }}>
-        <Text style={hv === 'large' ? T.h1 : T.h2} numberOfLines={1} accessibilityRole="header">{shown}</Text>
+        <Text style={[hv === 'large' ? T.h1 : T.h2, hl?.title]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>
+        {hl?.bar ? <View style={{ width: 28, height: 3, backgroundColor: hl.bar, marginTop: 4 }} /> : null}
         {sub ? <Text style={[T.small, { marginTop: 2, textAlign: center ? 'center' : 'left' }]}>{lexText(sub)}</Text> : null}
       </View>
       {right}
@@ -61,18 +79,21 @@ export function IconBtn({ name, onPress, label, dark, badge, size = 44 }: { name
   return (
     <Pressable accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge} new` : label} onPress={onPress} style={({ pressed }) => [{ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(255,255,255,0.12)' : C.surface, borderWidth: dark ? 0 : 1, borderColor: C.line, opacity: pressed ? 0.7 : 1 }]}>
       <Icon name={name} size={20} color={dark ? '#fff' : C.ink} />
-      {badge ? <View style={st.badge}><Text maxFontSizeMultiplier={1.4} style={{ color: '#fff', fontSize: 10, fontWeight: '700' }}>{badge}</Text></View> : null}
+      {badge ? <View style={st.badge}><Text maxFontSizeMultiplier={1.4} style={{ color: inkOn(C.pink), fontSize: 10, fontWeight: '700' }}>{badge}</Text></View> : null}
     </Pressable>
   );
 }
 
-export function Card({ children, style, dark, onPress }: { children: React.ReactNode; style?: ViewStyle | ViewStyle[]; dark?: boolean; onPress?: () => void }) {
-  const base = [st.card, dark && { backgroundColor: C.night, borderColor: C.ink }, style];
-  return onPress ? <PressScale onPress={onPress} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
+/** holds: the card has its own buttons inside (lib/holds.ts). */
+export function Card({ children, style, dark, onPress, holds }: { holds?: boolean; children: React.ReactNode; style?: ViewStyle | ViewStyle[]; dark?: boolean; onPress?: () => void }) {
+  const base = [st.card, cardLook(design(), isDark()), React.isValidElement(children) && children.type === Row && st.lone, dark && { backgroundColor: C.night, borderColor: C.ink }, style];   // R108: the design's card shape
+  return onPress ? <PressScale {...(holds ? HOLDS : null)} onPress={onPress} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
 }
 
+/** The design's own buttons and chips (the eleven); null = as before. */
+export const ctl = () => controls(design(), { main: C.violet, ink: C.ink, line: C.line, surface: C.surface });
 export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small }: { title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
-  const h = small ? 42 : 54;
+  const h = small ? 42 : 54; const k = ctl();
   const fg = kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
   const content = (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: small ? 14 : 20 }}>
@@ -82,17 +103,18 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   );
   const bg = kind === 'ink' ? C.night : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
   return (
-    <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={onPress} style={[{ borderRadius: small ? 14 : 18, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: C.line }, style]}>
+    <PressScale accessibilityRole="button" accessibilityLabel={title} disabled={disabled} onPress={onPress} style={[{ borderRadius: k ? k.r : small ? 14 : 18, overflow: 'hidden', opacity: disabled ? 0.4 : 1, backgroundColor: bg, borderWidth: kind === 'ghost' ? 1 : 0, borderColor: C.line }, style]}>
       {kind === 'prism' ? <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}>{content}</LinearGradient> : content}
     </PressScale>
   );
 }
 
 export function Chip({ label, active, onPress, color = C.violet, icon }: { label: string; active?: boolean; onPress?: () => void; color?: string; icon?: IconName }) {
+  const k = ctl(); const onC = k?.onInk ? C.ink : inkOn(C.pink);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[st.chip, active && { backgroundColor: C.pink, borderColor: C.pink }]}>
-      {icon ? <Icon name={icon} size={14} color={active ? '#fff' : color} /> : null}
-      <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 14, fontWeight: active ? '700' : '500', color: active ? '#fff' : C.ink }}><Lx s={label} /></Text>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[st.chip, k?.chip, active && (k?.on ?? { backgroundColor: C.pink, borderColor: C.pink })]}>
+      {icon ? <Icon name={icon} size={14} color={active ? onC : color} /> : null}
+      <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 14, fontWeight: active ? '700' : '500', color: active ? onC : C.ink }}><Lx s={label} /></Text>
     </Pressable>
   );
 }
@@ -108,17 +130,24 @@ export function LoadError({ msg, onRetry, style }: { msg: string; onRetry?: () =
   return <Card style={style}><Text style={T.small}>{msg}</Text>{onRetry ? <Btn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} icon="undo" onPress={onRetry} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}</Card>;
 }
 
+/** R114: the admin's remark for a feature switch, as plain text; nothing when remarks are off or no note is set. */
+export function Remark({ feature, style }: { feature: string; style?: any }) {
+  const r = useConfig(c => remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature }));
+  return r ? <Text style={[T.small, { color: C.ink, marginTop: 6, textAlign: 'center' }, style]}>{r}</Text> : null;
+}
 /** "Not ready" notice for features that need servers not connected yet. Hidden from users unless the admin switch
  *  features.showNotReady is on (for testers). `always` keeps real warnings/errors visible. */
-export function NotReady({ feature, why, fallback, always }: { feature: string; why: string; fallback?: string; always?: boolean }) {
+export function NotReady({ feature, why, fallback, always, featureKey }: { feature: string; why: string; fallback?: string; always?: boolean; /** R114: the switch key whose admin remark to show */ featureKey?: string }) {
   const show = useConfig(c => (c.cfg.features as any)?.showNotReady === true);
+  const remark = useConfig(c => (featureKey ? remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: featureKey }) : null));
   if (!always && !show) return null;
   return (
     <View style={st.notReady}>
       <Icon name="flag" size={18} color={C.tangerine} />
       <View style={{ flex: 1 }}>
-        <Text style={{ fontWeight: '700', color: C.ink, fontSize: 13 }}>{feature} — not ready yet</Text>
+        <Text style={{ fontWeight: '700', color: C.ink, fontSize: 13 }}>{always ? feature : `${feature} — not ready yet`}</Text>
         <Text style={[T.small, { marginTop: 2 }]}>{why}{fallback ? ` Manual path: ${fallback}` : ''}</Text>
+        {remark ? <Text style={[T.small, { marginTop: 4, color: C.ink }]}>{remark}</Text> : null}
       </View>
     </View>
   );
@@ -142,10 +171,11 @@ export function ScoreRing({ score, size = 120, stroke = 12, dark, label = 'Loop 
 }
 
 export function Avatar({ name, hue = 260, size = 36, ring, uri }: { name: string; hue?: number; size?: number; ring?: boolean; uri?: string | null }) {
-  if (uri) return <View style={{ width: size, height: size, borderRadius: size / 2, padding: ring ? 2 : 0, backgroundColor: ring ? C.lime : 'transparent' }}><Image source={{ uri: uri.startsWith('/') ? require('../lib/api').useSession.getState().apiUrl + uri : uri }} style={{ flex: 1, borderRadius: size, borderWidth: ring ? 2 : 0, borderColor: C.bg }} accessibilityLabel={`${name} photo`} /></View>;
+  const al = avatarLook(design(), size); const rad = al ? al.radius : size / 2; const ringC = al?.ring ?? C.lime;   // R110 (vibeloop4): Saffron squares; null = today
+  if (uri) return <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}><Image source={{ uri: picture(require('../lib/showUrl').showUrl(uri), size) }} style={{ flex: 1, borderRadius: al ? rad : size, borderWidth: ring ? 2 : 0, borderColor: C.bg }} accessibilityLabel={`${name} photo`} /></View>;
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, padding: ring ? 2 : 0, backgroundColor: ring ? C.lime : 'transparent' }}>
-      <LinearGradient colors={[hsl(hue, 45, 62), hsl(hue + 30, 40, 46)]} style={{ flex: 1, borderRadius: size, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2 : 0, borderColor: C.bg }}>
+    <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}>
+      <LinearGradient colors={[hsl(hue, 45, 62), hsl(hue + 30, 40, 46)]} style={{ flex: 1, borderRadius: al ? rad : size, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2 : 0, borderColor: C.bg }}>
         <Text aria-hidden style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.38 }}>{name.slice(0, 1)}</Text>
       </LinearGradient>
     </View>
@@ -174,7 +204,7 @@ export function Section({ title, action, onAction, children }: { title: string; 
     <View style={{ marginTop: S.xl }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: S.md }}>
         <Text style={[T.h3, { flex: 1 }]}>{typeof title === "string" ? lexText(title) : title}</Text>
-        {action ? <Pressable onPress={onAction}><Text style={{ color: C.violet, fontWeight: '700', fontSize: 13 }}>{action}</Text></Pressable> : null}
+        {action ? <Pressable accessibilityRole="button" onPress={onAction}><Text style={{ color: C.violet, fontWeight: '700', fontSize: 13 }}>{action}</Text></Pressable> : null}
       </View>
       {children}
     </View>
@@ -187,17 +217,23 @@ export function Bar({ pct, color = C.violet, h = 8, bg = C.line }: { pct: number
 
 export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
-    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => onChange(!value)} style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: value ? C.violet : C.line, justifyContent: 'center' }}>
+    <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => { buzz(); onChange(!value); }} hitSlop={8} style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: value ? C.violet : C.line, justifyContent: 'center' }}>
       <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }], shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } }} />
     </Pressable>
   );
+}
+
+/** A switch with its words on the screen. Toggle alone has them for screen readers only: use it where a Row beside it says what it is. */
+export function ToggleRow({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  return <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md, minHeight: 44, marginVertical: 2 }}>
+    <Pressable accessible={false} onPress={() => onChange(!value)} style={{ flex: 1, minWidth: 0 }}><Text style={{ color: C.ink, fontWeight: '600' }}>{label}</Text></Pressable><Toggle value={value} onChange={onChange} label={label} /></View>;
 }
 
 export function Field(p: TextInputProps & { label?: string }) {
   return (
     <View style={{ marginBottom: S.md }}>
       {p.label ? <Text style={[T.tiny, { marginBottom: 6 }]}>{p.label.toUpperCase()}</Text> : null}
-      <TextInput placeholderTextColor="#A6A2BC" accessibilityLabel={p.label ?? p.placeholder} {...p} style={[st.input, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: 14 }, p.style as any]} />
+      <TextInput placeholderTextColor={C.inkSoft} accessibilityLabel={p.label ?? p.placeholder} {...p} style={[st.input, ctl() && { borderRadius: Math.min(24, ctl()!.r) }, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: 14 }, p.style as any]} />
     </View>
   );
 }
@@ -207,7 +243,7 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
       {icon ? <View style={[st.rowIcon, { backgroundColor: tint + '14', borderColor: tint + '2E' }]}><Icon name={icon} size={20} color={tint} /></View> : null}
       <View style={{ flex: 1 }}>
         <Text style={{ fontWeight: '700', fontSize: 15, color: C.ink }}>{useLexTitle(title)}</Text>
-        {sub ? <Text style={[T.small, { marginTop: 2 }]} numberOfLines={2}>{lexText(sub)}</Text> : null}
+        {sub ? <Text style={[T.small, { marginTop: 2 }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 2}>{lexText(sub)}</Text> : null}
       </View>
       {right ?? (onPress ? <Icon name="chevron" size={18} color={C.inkSoft} /> : null)}
   </>);
@@ -221,13 +257,14 @@ export function Toast({ msg, kind = 'ok' }: { msg: string | null; kind?: 'ok' | 
   return (
     <Fx on={mo} kind="rise" trigger={msg} style={[st.toast, { backgroundColor: kind === 'ok' ? C.ink : C.danger }]}>
       <Icon name={kind === 'ok' ? 'check' : 'close'} size={16} color={kind === 'ok' ? C.lime : '#fff'} />
-      <Text style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{msg}</Text>
+      <Text accessibilityLiveRegion="polite" style={{ color: '#fff', fontWeight: '700', flex: 1 }}>{msg}</Text>
     </Fx>
   );
 }
 export function useToast() {
   const [t, setT] = React.useState<{ msg: string; kind: 'ok' | 'err' } | null>(null);
-  const show = (msg: string, kind: 'ok' | 'err' = 'ok') => { setT({ msg, kind }); setTimeout(() => setT(null), 2600); };
+  const later = React.useRef(oneTimer()).current;   // a second message stays its full time
+  const show = (msg: string, kind: 'ok' | 'err' = 'ok') => { setT({ msg, kind }); later(() => setT(null), 2600); };
   return { toast: <Toast msg={t?.msg ?? null} kind={t?.kind} />, show };
 }
 
@@ -246,22 +283,26 @@ export function LoadState({ loading, err, onRetry, empty, offline }: { loading?:
 /** v6 pill segmented control (grey track, white raised selection) — status filters like Live / Completed / Cancelled. */
 export function Segmented<K extends string>({ options, value, onChange, style }: { options: { key: K; label: string; count?: number }[]; value: K; onChange: (k: K) => void; style?: ViewStyle }) {
   return (
-    <View style={[seg.track, style]} accessibilityRole="tablist">
+    <View style={[seg.track, ctl() && { borderRadius: ctl()!.r }, style]} accessibilityRole="tablist">
       {options.map(o => { const on = o.key === value; return (
-        <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label} style={[seg.item, on && seg.on, on && shadow]}>
-          <Text style={[seg.t, on && seg.tOn]} numberOfLines={1}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>
+        <Pressable key={o.key} onPress={() => onChange(o.key)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={o.label} style={[seg.item, on && seg.on, on && shadow, ctl() && { borderRadius: Math.max(0, ctl()!.r - 3) }]}>
+          <Text style={[seg.t, on && seg.tOn]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}><Lx s={o.label} />{o.count ? ` · ${o.count}` : ''}</Text>
         </Pressable>); })}
     </View>
   );
+}
+/** One choice out of several, as chips on as many lines as they need: for more or longer names than a Segmented row can show on a phone. */
+export function Choices<K extends string>({ options, value, onChange }: { options: { key: K; label: string }[]; value: K; onChange: (k: K) => void }) {
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{options.map(o => <Chip key={o.key} label={o.label} active={o.key === value} onPress={() => onChange(o.key)} />)}</View>;
 }
 /** v6 stat strip: one white card, values split by hairlines (Today's earnings · Trips · …). `money` values render green. */
 export function StatStrip({ items, style, motionKey }: { items: { label: string; value: string; money?: boolean }[]; style?: ViewStyle; motionKey?: string }) {
   // motionKey (266-place plan): when given, the count-up follows that place's admin switch + Reduce Motion
   return (
-    <View style={[seg.strip, shadow, style]}>
+    <View style={[seg.strip, ctl() ? { borderRadius: Math.min(24, ctl()!.r) } : shadow, style]}>
       {items.map((it, i) => (
         <View key={it.label} style={[seg.stat, i > 0 && seg.statDiv]} accessible accessibilityLabel={`${it.label}: ${it.value}`}>
-          <Text style={seg.statL} numberOfLines={1}>{lexText(it.label)}</Text>
+          <Text style={seg.statL} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{lexText(it.label)}</Text>
           {(() => { const mm = /^([₹+]?)([\d,]+)$/.exec(it.value); return mm
             ? (motionKey ? <CountText motionKey={motionKey} value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />
               : <CountUp value={Number(mm[2].replace(/,/g, ''))} format={n => mm[1] + Math.round(n).toLocaleString('en-IN')} style={[seg.statV, it.money && { color: C.money }]} />)
@@ -284,11 +325,12 @@ export const shadow = Platform.select<ViewStyle>({ web: { boxShadow: '0 6px 20px
 
 const st = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: S.lg },
+  lone: { paddingVertical: 6 },   // one row brings its own space above and below
   card: { backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg + 2, borderWidth: 1, borderColor: C.line, ...(shadow as object) },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: 40, borderRadius: R.pill, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: tall(40, 1.4), borderRadius: R.pill, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
   badge: { position: 'absolute', top: 6, right: 6, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: C.pink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
-  notReady: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: R.md, backgroundColor: '#FFF4EA', borderWidth: 1, borderColor: '#FFDDBE', marginVertical: S.sm },
-  input: { height: 52, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, fontSize: 15, color: C.ink, fontWeight: '600' },
+  notReady: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.amber, marginVertical: S.sm },
+  input: { height: tall(52), borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, fontSize: 15, color: C.ink, fontWeight: '600' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   rowIcon: { width: 42, height: 42, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   toast: { position: 'absolute', left: 20, right: 20, bottom: 110, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 18, zIndex: 99 },

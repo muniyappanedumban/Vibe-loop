@@ -4,7 +4,8 @@
     password sign-in for that account pauses for LOCK_MIN minutes (other sign-in methods keep working: email/SMS code, device
     approval). The owner of the account gets a notice + push and a security event; the right password during the pause is
     refused with the same message, so an attacker learns nothing.
-  * Credential stuffing from ONE network: wrong passwords for ≥ STUFF_IDENTS different identifiers in an hour → that IP's
+  * Credential stuffing from ONE network: wrong passwords for ≥ STUFF_IDENTS different identifiers in an hour, and for at least
+    STUFF_SHARE of all accounts tried there (a mobile network is thousands of people, some of whom mistype) → that IP's
     password sign-ins are refused for LOCK_MIN minutes (429). Logged as an incident signal.
   * After repeated failures, a successful sign-in from a NEW device is flagged (security event "suspicious_sign_in" + notice).
 Counters: Redis when configured (shared by all API processes), else this process. Never stores passwords or full IPs in the DB
@@ -16,7 +17,7 @@ from . import models as M
 
 WINDOW = 3600
 ACCOUNT_FAILS, ACCOUNT_IPS = 10, 3
-STUFF_IDENTS = 20
+STUFF_IDENTS, STUFF_SHARE = 100, 0.8
 LOCK_MIN = 15
 _mem: dict[str, dict] = {}
 _lock = threading.Lock()
@@ -92,23 +93,25 @@ def failed(db: Session, ident: str, ip: str, users: list[M.User]):
                             body=f"We paused password sign-in for {LOCK_MIN} minutes. You can still sign in with a code. Consider changing your password and turning on 2-step sign-in."))
             try:
                 from .push import queue
-                queue(u.id, "security", "Someone is trying to guess your password", "Password sign-in is paused for a while. Open Settings → Security.", {"route": "Security"}, force=True)
+                queue(u.id, "security", "Someone is trying to guess your password", "Password sign-in is paused for a while. Open Settings → Security.", {"route": "SecurityCenter"}, force=True)
             except Exception: pass
         db.commit()
-    if _add("s:" + ip, ident) >= STUFF_IDENTS and not _locked("ip:" + ip):
+    bad = _add("s:" + ip, ident)
+    if bad >= STUFF_IDENTS and bad >= STUFF_SHARE * (bad + _count("g:" + ip)) and not _locked("ip:" + ip):
         _lock_set("ip:" + ip)
         import logging
-        logging.getLogger("vibeloop.security").warning("credential stuffing suspected: one network tried %s identifiers in 1 h", STUFF_IDENTS)
+        logging.getLogger("vibeloop.security").warning("sign-in stuffing suspected: one network tried %s identifiers in 1 h (no identifier, IP or secret is logged)", STUFF_IDENTS)
 
 def succeeded(db: Session, u: M.User, ident: str, req) -> None:
     """After a correct password: flag a new-device sign-in that follows recent failures."""
+    from .ratelimit import client_ip
+    _add("g:" + client_ip(req), u.id)      # accounts, not sign-ins: one account signing in again and again hides nothing
     if _count("f:" + ident) < 3 or not _on(db): return
     from .routes_security import device_of, event
     from sqlalchemy import select, func
     did, name = device_of(req)
     known = db.scalar(select(func.count()).select_from(M.AuthSession).where(M.AuthSession.user_id == u.id, M.AuthSession.device_id == did))
     if not known:
-        from .ratelimit import client_ip
         event(db, u, "suspicious_sign_in", f"{name} after {_count('f:' + ident)} wrong passwords", client_ip(req))
         db.add(M.Notice(user_id=u.id, kind="system", title="Sign-in after several wrong passwords",
                         body=f"{name} signed in after repeated wrong passwords. If this wasn't you, change your password and sign out other devices."))

@@ -4,6 +4,7 @@ name: CI
 on:
   push:
     branches: [main, develop, Krishna35250]   # every merge is tested; Krishna35250 = the Mac's one working branch (R43); parthiban is tested by its pull request (no second push run); deploying is a separate, manual workflow
+    paths-ignore: ["**/*.md", "VIBELOOP-DOCUMENTATION/**", ".coord/**", "docs/**"]   # docs-only pushes cost no Actions minutes
   pull_request:
   workflow_call:          # lets the deploy workflows reuse these checks
   workflow_dispatch:      # run on demand (e.g. the final tip, since commits carry [skip ci])
@@ -11,7 +12,7 @@ on:
 # A newer push to the same pull request cancels the older run (saves Actions minutes; the old result is stale anyway).
 # Pushes to develop/main and runs called from the deploy workflows get their own group, so they are never cancelled.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || (github.ref == 'refs/heads/Krishna35250' && github.event_name == 'push' && github.ref) || github.run_id }}
   cancel-in-progress: true
 
 # Least privilege: the token can only read the repo. Checkout, cache and upload-artifact need nothing more;
@@ -20,8 +21,35 @@ permissions:
   contents: read
 
 jobs:
+  # Saves Actions minutes: on a push, each heavy job runs only if its folder changed. Pull requests, manual and called runs check everything.
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.d.outputs.backend }}
+      admin: ${{ steps.d.outputs.admin }}
+      web: ${{ steps.d.outputs.web }}
+      mobile: ${{ steps.d.outputs.mobile }}
+      landing: ${{ steps.d.outputs.landing }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - id: d
+        env: { EVENT: "${{ github.event_name }}", BEFORE: "${{ github.event.before }}" }
+        run: |
+          all() { for k in backend admin web mobile landing; do echo "$k=true" >> "$GITHUB_OUTPUT"; done; }
+          if [ "$EVENT" != "push" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then all; exit 0; fi
+          files=$(git diff --name-only "$BEFORE" HEAD)
+          shared='^(\.github/|scripts/)'
+          for k in backend admin web mobile landing; do
+            if printf '%s\n' "$files" | grep -Eq "^$k/|$shared"; then echo "$k=true"; else echo "$k=false"; fi >> "$GITHUB_OUTPUT"
+          done
+
   backend:
     name: Backend tests (${{ matrix.shard }}/10)
+    needs: changes
+    if: ${{ needs.changes.outputs.backend == 'true' }}
     runs-on: ubuntu-latest
     # 579 test files after the Krishna35250 merge (2 Dec): one job went past 120 min; 6 shards still hit 60 min (leaving sweep). Ten shards, each its own runner and Postgres,
     # split by file (every 10th file), ~15-25 min each. fail-fast off: every shard reports its own failures.
@@ -91,19 +119,22 @@ jobs:
 
   backend-all:
     name: Backend tests   # main's branch protection requires this exact name: passes only if every shard passed
-    needs: backend
+    needs: [changes, backend]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - env: { RESULT: "${{ needs.backend.result }}" }
+      # Passes when every shard passed, or when the shards were skipped ONLY because no backend file changed on this push.
+      - env: { RESULT: "${{ needs.backend.result }}", CHANGES: "${{ needs.changes.result }}", BACKEND: "${{ needs.changes.outputs.backend }}" }
         run: |
-          if [ "$RESULT" != success ]; then
-            echo "::error::a backend shard did not pass ($RESULT)"; exit 1
-          fi
+          if [ "$RESULT" = success ]; then exit 0; fi
+          if [ "$RESULT" = skipped ] && [ "$CHANGES" = success ] && [ "$BACKEND" = false ]; then echo "no backend change: shards skipped"; exit 0; fi
+          echo "::error::a backend shard did not pass ($RESULT; changes $CHANGES, backend $BACKEND)"; exit 1
 
   admin:
     name: Admin build
+    needs: changes
+    if: ${{ needs.changes.outputs.admin == 'true' }}
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: admin } }
     steps:
@@ -116,6 +147,8 @@ jobs:
 
   web:
     name: Web build
+    needs: changes
+    if: ${{ needs.changes.outputs.web == 'true' }}
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: web } }
     steps:
@@ -129,6 +162,8 @@ jobs:
 
   mobile:
     name: Mobile type check
+    needs: changes
+    if: ${{ needs.changes.outputs.mobile == 'true' }}
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: mobile } }
     steps:
@@ -146,6 +181,8 @@ jobs:
 
   landing:
     name: Landing checks
+    needs: changes
+    if: ${{ needs.changes.outputs.landing == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults: { run: { working-directory: landing } }
@@ -194,6 +231,8 @@ jobs:
 
   e2e:
     name: End-to-end (web build + API)
+    needs: changes
+    if: ${{ needs.changes.outputs.backend == 'true' || needs.changes.outputs.mobile == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -214,6 +253,7 @@ jobs:
       - name: Start API
         working-directory: backend
         run: |
+          SEED_PASSWORD="Aa1$(openssl rand -hex 16)"; echo "::add-mask::$SEED_PASSWORD"; echo "SEED_PASSWORD=$SEED_PASSWORD" >> "$GITHUB_ENV"; export SEED_PASSWORD   # new every run
           alembic upgrade head && python -c "from app import seed; seed.run()"
           ENV=dev DEMO_OTP=1 WORKER_MODE=off nohup python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > ../api.log 2>&1 &
           for _ in $(seq 1 30); do curl -sf http://127.0.0.1:8000/health && break; sleep 1; done

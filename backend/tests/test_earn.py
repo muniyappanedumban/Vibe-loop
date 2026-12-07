@@ -17,6 +17,7 @@ def on(c, admin):
     c.put("/admin/money/settings", json={"money": True, "tips": True, "platformFees": True, "holdDays": 0}, headers=admin)
     c.put("/admin/integrations", json={"razorpay": {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "w"}}, headers=admin)
     c.post("/admin/commission/defaults", headers=admin)
+    c.put("/admin/earn/settings", json={"memberships": True}, headers=admin)   # R105 (CE 3 Dec, vibeloop5): creator memberships are OFF by default now; the admin turns them on
 
 def adult(uid):
     db = SessionLocal(); u = db.get(M.User, uid); u.profile = {**(u.profile or {}), "birthDate": "1990-01-01", "teen": False}; db.commit(); db.close()
@@ -88,6 +89,13 @@ def test_memberships_join_renew_cancel_expire(client, admin, riya):
     assert client.get("/me/earn/tiers", headers=riya).json()[0]["members"] == 1
     db = SessionLocal(); e = db.query(L.LedgerEntry).filter_by(order_id=o["orderId"], account="creator").one(); db.close()
     assert e.kind == "membership" and e.net == 9900 * 85 // 100
+    # Staff pause new members: who is one renews, nobody else joins; applying again doesn't end the pause
+    new = login(client, "fan2@demo.vibeloop.app"); stop = lambda on: client.post("/admin/earn/creators/usr_riya/members", json={"paused": on, "reason": "too many complaints"}, headers=admin).status_code  # noqa: E731
+    assert stop(True) == 200 and client.get("/creators/usr_riya/tiers", headers=new).json() == [] and client.get("/creators/usr_riya/tiers", headers=fan).json()[0]["joined"]
+    assert client.post("/earn/memberships/join", json={"tierId": t["id"]}, headers=new).status_code == 403 and client.post("/earn/memberships/join", json={"tierId": t["id"]}, headers=fan).status_code == 200
+    approve(client, admin, riya, "usr_riya", "memberships"); row = next(c for c in client.get("/admin/earn/creators", headers=admin).json() if c["creatorId"] == "usr_riya")
+    assert row["pausedNew"] is True and row["members"] == 1 and "pausedNew" not in row["features"]
+    assert client.get("/admin/earn/members", headers=admin).json()["paused"] == 1 and stop(False) == 200 and client.get("/creators/usr_riya/tiers", headers=new).json()
     m = client.post(f"/me/memberships/{mine[0]['id']}/cancel", headers=fan).json()
     assert m["status"] == "cancelled"
     db = SessionLocal(); mm = db.get(E.Membership, mine[0]["id"]); mm.renews_at = M.now_ms() - 1; db.commit(); db.close()
@@ -142,3 +150,10 @@ def test_row1654_a_gift_on_one_post_names_only_a_post_of_theirs_the_sender_can_s
     o = send(mine).json(); pay(o["orderId"])
     got = client.get("/me/gifts", headers=riya).json()
     assert len(got) == 1 and got[0]["postId"] == mine
+
+
+def test_r105_money_switches_off_by_default(client, admin):
+    """R105: platform subscriptions, platform fees and creator memberships each have an admin switch, audited, OFF by default."""
+    m = client.get("/admin/money/settings", headers=admin).json()
+    assert m["subscriptions"] is False and m["platformFees"] is False and m["money"] is False
+    assert client.get("/admin/earn/settings", headers=admin).json()["memberships"] is False

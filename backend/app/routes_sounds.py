@@ -129,10 +129,11 @@ def get_sound(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     if not s or (s.status != "active" and s.created_by != u.id): raise HTTPException(404, "Sound not found")
     from .routes_feed import can_see, blocked_ids
     from .serial import posts_json
-    blocked = away_ids(db, u)
+    blocked = __import__("app.leaving", fromlist=["Away"]).Away(db, u)
     pids = db.scalars(select(PostSound.post_id).where(PostSound.sound_id == s.id).order_by(PostSound.at.desc()).limit(90)).all()
-    posts = [p for p in db.scalars(select(M.Post).where(M.Post.id.in_(pids), M.Post.hidden == False, M.Post.publish_at.is_(None))).all()  # noqa: E712
-             if p.author_id not in blocked and can_see(db, p, u)][:PAGE]
+    _rows = __import__("app.leaving", fromlist=["pre"]).pre(blocked, db.scalars(select(M.Post).where(M.Post.id.in_(pids), M.Post.hidden == False, M.Post.publish_at.is_(None))), "author_id")  # noqa: E712
+    _hid = __import__("app.routes_v6", fromlist=["hidden_private"]).hidden_private(db, u).load(p.author_id for p in _rows)   # scale: once per page
+    posts = [p for p in _rows if p.author_id not in blocked and can_see(db, p, u, None, _hid)][:PAGE]
     posts.sort(key=lambda p: -p.at)
     return {"sound": sound_json(s, db.get(M.User, s.created_by)), "posts": posts_json(db, posts, u)}
 
@@ -205,6 +206,10 @@ class SoundPatch(BaseModel):
 def admin_edit_sound(sid: str, b: SoundPatch, staff: M.User = Depends(perm("content.write")), db: Session = Depends(get_db)):
     s = db.get(Sound, sid)
     if not s: raise HTTPException(404, "Sound not found")
+    if b.status == "active" and s.status != "active":
+        from .rights_uploads import UploadDeclaration as D
+        d = db.scalar(select(D.status).where(D.sound_id == s.id).order_by(D.at.desc()).limit(1))
+        if d and d != "APPROVED": raise HTTPException(409, "Rights review hasn't approved this sound")
     for k, attr in (("title", "title"), ("artist", "artist"), ("genre", "genre"), ("status", "status"), ("coverUrl", "cover_url")):
         v = getattr(b, k)
         if v is not None: setattr(s, attr, v.strip() if isinstance(v, str) and attr != "status" else v)

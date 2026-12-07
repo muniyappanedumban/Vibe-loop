@@ -64,6 +64,10 @@ def test_dispute_invalid_refunds_valid_restores(client, admin, riya):
     aid = advertiser(1000); f, code = setup(client, admin, riya); billing(client, admin)
     r1 = answer(client, code["web"], 1).json()["id"]; r2 = answer(client, code["web"], 2).json()["id"]; assert wallet(aid) == 0
     for rid in (r1, r2): client.post(f"/lead-forms/{f['id']}/responses/{rid}/dispute", json={"reason": "fake number"}, headers=riya)
+    with SessionLocal() as db: r = db.get(LeadResponse, r1); r.note = "my own note\n" + r.note + "\nprivate line"; x = db.get(LeadResponse, r2); x.dispute = None; x.note += "\nprivate line"; db.commit()   # r2: disputed before the reason had its own place
+    rows = {x["id"]: x for x in client.get("/admin/leads/disputes", headers=admin).json()["items"]}
+    assert set(rows) >= {r1, r2} and rows[r1]["why"] == rows[r2]["why"] == "fake number" and rows[r1]["amount"] == 500 and "98765" not in str(rows) and "private" not in str(rows)   # never the answers or the business's own notes
+    assert client.get("/admin/leads/disputes", headers=riya).status_code == 403
     x = client.post(f"/admin/leads/responses/{r1}/resolve", headers=admin, json={"decision": "invalid", **WHY}).json()
     assert x["status"] == "invalid" and x["refundedPaise"] == 500 and wallet(aid) == 500
     assert client.post(f"/admin/leads/responses/{r1}/resolve", headers=admin, json={"decision": "invalid", **WHY}).status_code == 404  # not twice
@@ -119,10 +123,19 @@ def test_form_and_response_caps(client, admin, riya):
     assert answer(client, code["web"], 1).json()["submitted"] and answer(client, code["web"], 2).status_code == 409
 
 
-def test_close_sets_retention_from_close(client, admin, riya):
+@pytest.mark.parametrize("told,kept", [(7, 7), (365, 90)])
+def test_closing_a_form_never_keeps_answers_longer_than_people_were_told(client, admin, riya, told, kept):
+    f, code = setup(client, admin, riya, retentionDays=told); rid = answer(client, code["web"], 1).json()["id"]
+    for _ in range(2): client.post(f"/lead-forms/{f['id']}/close", headers=riya)
+    with SessionLocal() as db: left = (db.get(LeadResponse, rid).purge_at - M.now_ms()) / 86_400_000; assert kept - 1 < left <= kept
+
+
+@pytest.mark.parametrize("days,lo,hi", [(3, 2, 4), (0, 6, 8)])
+def test_close_uses_the_period_staff_saved(client, admin, riya, days, lo, hi):
+    with SessionLocal() as db: db.merge(M.KV(ns="privacy", key="retention", value={"leadFormsDays": days})); db.commit()
     f, code = setup(client, admin, riya, retentionDays=7); rid = answer(client, code["web"], 1).json()["id"]
     client.post(f"/lead-forms/{f['id']}/close", headers=riya)
-    with SessionLocal() as db: r = db.get(LeadResponse, rid); assert r.purge_at - M.now_ms() > 80 * 86_400_000   # 90 days from close
+    with SessionLocal() as db: assert lo * 86_400_000 < db.get(LeadResponse, rid).purge_at - M.now_ms() < hi * 86_400_000      # 0: the answer keeps the form's own 7 days
 
 
 def test_concurrent_leads_never_overspend(client, admin, riya):

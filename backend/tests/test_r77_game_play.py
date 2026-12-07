@@ -21,16 +21,16 @@ def _adults(mp): mp.setattr(P, "_band", lambda db, u: "adult")
 
 
 def _on(mp, *games):
-    mp.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); mp.setitem(BASE["features"], "chatGames", True)
+    mp.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); mp.setitem(BASE["features"], "chatGames", True); mp.setitem(BASE["features"], "gameMatch", True)
     for g in games: mp.setitem(BASE["features"], f"game_{g}", True)
 
 
 def test_match_then_ticks_and_snapshot(client, riya, monkeypatch):
     from tests.conftest import login
-    _on(monkeypatch, "football"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app")
+    _on(monkeypatch, "badminton"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app")
     sent = []; monkeypatch.setattr("app.realtime.publish", lambda uids, evt: sent.append((list(uids), evt)))
-    assert client.post("/games/match", headers=riya, json={"game": "football"}).json()["status"] == "waiting"
-    r = client.post("/games/match", headers=two, json={"game": "football"}).json(); assert r["status"] == "matched"
+    assert client.post("/games/match", headers=riya, json={"game": "badminton"}).json()["status"] == "waiting"
+    r = client.post("/games/match", headers=two, json={"game": "badminton"}).json(); assert r["status"] == "matched"
     g = r["game"]; assert g["convId"].startswith("match:") and len(g["players"]) == 2
     t = client.post(f"/games/{g['id']}/tick", headers=two, json={"seq": 1, "m": {"x": 10, "y": 20}}); assert t.status_code == 200
     evt = sent[-1][1]; assert evt == {"type": "game.tick", "gid": g["id"], "seq": 1, "from": evt["from"], "m": {"x": 10, "y": 20}} and evt["from"] not in sent[-1][0]
@@ -48,6 +48,69 @@ def test_match_then_ticks_and_snapshot(client, riya, monkeypatch):
     third = login(client, "u3@demo.vibeloop.app") if True else None
     assert client.get(f"/games/{g['id']}", headers=third).status_code == 404                                                     # not a player
     with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.commit()
+
+
+def test_a_missed_event_costs_nobody_their_game(client, riya, monkeypatch):
+    from tests.conftest import login
+    _on(monkeypatch, "football"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app")
+    ask = lambda h: client.get("/games/match/football", headers=h).json(); find = lambda h: client.post("/games/match", headers=h, json={"game": "football"})
+    assert ask(riya) == {"status": "none"} and find(riya).json()["status"] == "waiting" and ask(riya) == {"status": "waiting"}
+    g = find(two).json()["game"]; assert ask(riya)["game"]["id"] == g["id"] == ask(two)["game"]["id"]
+    m = client.post(f"/games/{g['id']}/move", headers=riya, json={"version": g["version"], "move": {"col": 2, "row": 2, "power": 0.85}})
+    assert m.status_code == 200 and m.json()["state"]["kicks"][0][0]["result"] == "goal" and m.json()["turn"] != "usr_riya"
+    with SessionLocal() as db: db.get(M.GameSession, g["id"]).status = "done"; db.commit()
+    assert ask(riya) == {"status": "none"}
+    monkeypatch.setitem(BASE["features"], "gameMatch", False); assert find(riya).status_code == 403 and client.get("/games/match/football", headers=riya).status_code == 403
+    with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.query(M.KV).filter(M.KV.ns.in_((P.QNS, P.FOUND))).delete(); db.commit()
+
+
+def test_play_again_needs_both(client, riya, monkeypatch):
+    from tests.conftest import login
+    _on(monkeypatch, "football"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app"); third = login(client, "u3@demo.vibeloop.app")
+    client.post("/games/match", headers=riya, json={"game": "football"}); g = client.post("/games/match", headers=two, json={"game": "football"}).json()["game"]
+    again = lambda h, gid=g["id"]: client.post(f"/games/{gid}/again", headers=h)
+    assert again(riya).status_code == 409                                                                                         # still being played
+    with SessionLocal() as db: db.get(M.GameSession, g["id"]).status = "done"; db.commit()
+    u2 = next(p for p in g["players"] if p != "usr_riya")
+    with SessionLocal() as db: db.merge(M.Edge(user_id="usr_riya", kind="block", target=u2)); db.commit()
+    assert again(two).status_code == 403 and client.get(f"/games/{g['id']}", headers=riya).json()["again"] is None                  # blocked: not asked, not told
+    with SessionLocal() as db: db.query(M.Edge).filter(M.Edge.user_id == "usr_riya", M.Edge.kind == "block", M.Edge.target == u2).delete(); db.commit()
+    n = again(riya).json(); assert n["players"] == ["usr_riya"] and again(riya).json()["id"] == n["id"]                                # one new game, only who asked
+    assert client.get(f"/games/{g['id']}", headers=two).json()["again"] == n["id"] and again(third).status_code == 404
+    j = again(two).json(); assert j["id"] == n["id"] and len(j["players"]) == 2 and j["state"]["kicks"] == [[], []] and j["turn"] == "usr_riya"
+    assert client.get("/games/match/football", headers=two).json()["game"]["id"] == n["id"]
+    with SessionLocal() as db: o = db.get(M.GameSession, g["id"]); o.players = ["usr_riya"]; db.commit()
+    assert again(riya).status_code == 409                                                                                         # the other one left
+    with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id.in_([g["id"], n["id"]])).delete(); db.query(M.KV).filter(M.KV.ns.in_((P.QNS, P.FOUND))).delete(); db.commit()
+
+
+def test_searching_again_after_nobody_came_and_no_game_offered_across_a_block(client, riya, monkeypatch):
+    from tests.conftest import login
+    _on(monkeypatch, "football"); _adults(monkeypatch); two = login(client, "u2@demo.vibeloop.app")
+    find = lambda h: client.post("/games/match", headers=h, json={"game": "football"}).json(); ask = lambda h: client.get("/games/match/football", headers=h).json()
+    find(riya)
+    with SessionLocal() as db: db.get(M.KV, (P.QNS, "usr_riya")).value = {"game": "football", "at": M.now_ms() - P.WAIT_MS - 1000}; db.commit()
+    assert ask(riya) == {"status": "none"}
+    assert find(riya)["status"] == "waiting" and ask(riya) == {"status": "waiting"}                       # the old wait is renewed, so others see this person again
+    g = find(two)["game"]; assert ask(riya)["game"]["id"] == g["id"]; other = next(p for p in g["players"] if p != "usr_riya")
+    with SessionLocal() as db: db.merge(M.Edge(user_id=other, kind="block", target="usr_riya")); db.commit()
+    try: assert ask(riya) == {"status": "none"} == ask(two)
+    finally:
+        with SessionLocal() as db:
+            db.query(M.Edge).filter(M.Edge.user_id == other, M.Edge.kind == "block", M.Edge.target == "usr_riya").delete()
+            db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.query(M.KV).filter(M.KV.ns.in_((P.QNS, P.FOUND))).delete(); db.commit()
+
+
+def test_an_unanswered_rematch_never_blocks_a_new_search(client, riya, monkeypatch):
+    from tests.conftest import login
+    _on(monkeypatch, "football"); _adults(monkeypatch); two, third = login(client, "u2@demo.vibeloop.app"), login(client, "u3@demo.vibeloop.app")
+    find = lambda h: client.post("/games/match", headers=h, json={"game": "football"}).json(); ask = lambda h: client.get("/games/match/football", headers=h).json()
+    find(riya); g = find(two)["game"]
+    with SessionLocal() as db: db.get(M.GameSession, g["id"]).status = "done"; db.commit()
+    n = client.post(f"/games/{g['id']}/again", headers=riya).json(); assert ask(riya)["game"]["id"] == n["id"]                         # asked, no answer
+    assert find(riya)["status"] == "waiting" and ask(riya) == {"status": "waiting"}                                                # not sent back to the empty game
+    new = find(third)["game"]; assert ask(riya)["game"]["id"] == new["id"] not in (g["id"], n["id"])
+    with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id.in_([g["id"], n["id"], new["id"]])).delete(); db.query(M.KV).filter(M.KV.ns.in_((P.QNS, P.FOUND))).delete(); db.commit()
 
 
 def test_turn_game_in_a_match_and_no_match_across_a_block_or_bands(client, riya, monkeypatch):
@@ -101,3 +164,32 @@ def test_retired_games_stay_listed_but_closed(client, riya, monkeypatch):
     assert reg["chess"]["open"] and not reg["chess"]["retired"]
     _adults(monkeypatch)
     assert client.post("/games/match", headers=riya, json={"game": "kabaddi2"}).status_code == 403
+
+
+def test_badminton_doubles_is_four_people_behind_badmintons_own_switch(client, riya, monkeypatch):
+    from tests.conftest import login
+    assert all(f"game_{g}" not in BASE["features"] and G.seats(g) == G.min_players(g) == 4 and G.play(g) == "realtime" for g in ("badminton4", "volleyball4"))
+    _on(monkeypatch); _adults(monkeypatch); find = lambda h: client.post("/games/match", headers=h, json={"game": "badminton4"})
+    assert find(riya).status_code == 403                                                      # badminton is off
+    _on(monkeypatch, "badminton")
+    hs = [riya, *(login(client, f"u{i}@demo.vibeloop.app") for i in (2, 3, 4))]
+    r = [find(h).json() for h in hs]; assert [x["status"] for x in r] == ["waiting"] * 3 + ["matched"]
+    g = r[3]["game"]; assert len(g["players"]) == 4 and g["seats"] == 4
+    sent = []; monkeypatch.setattr("app.realtime.publish", lambda uids, evt: sent.append((list(uids), evt)))
+    assert client.post(f"/games/{g['id']}/tick", headers=riya, json={"seq": 1, "m": {"n": 1, "v": [0] * 18}}).status_code == 200 and len(sent[-1][0]) == 3
+    assert client.post(f"/games/{g['id']}/move", headers=hs[2], json={"version": g["version"], "move": {"end": True}}).json()["status"] == "done"
+    with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == g["id"]).delete(); db.commit()
+
+
+def test_leaving_before_everybody_has_come_does_not_end_it_for_the_others(client, riya):
+    with SessionLocal() as db:
+        g = M.GameSession(conv_id="match:t4", game="badminton4", players=["usr_x", "usr_riya"], state={"log": []}, turn="usr_x", created_by="usr_x", expires_at=M.now_ms() + 60_000); db.add(g); db.commit(); gid = g.id
+    r = client.post(f"/games/{gid}/leave", headers=riya).json(); assert r["status"] == "open" and r["players"] == ["usr_x"]
+    with SessionLocal() as db: db.query(M.GameSession).filter(M.GameSession.id == gid).delete(); db.commit()
+
+
+def test_stopping_one_search_leaves_a_newer_one_for_another_game(client, riya, monkeypatch):
+    _on(monkeypatch, "volleyball"); _adults(monkeypatch)
+    for g in ("volleyball", "volleyball4"): assert client.post("/games/match", headers=riya, json={"game": g}).json()["status"] == "waiting"
+    client.delete("/games/match/volleyball", headers=riya); assert client.get("/games/match/volleyball4", headers=riya).json()["status"] == "waiting"
+    client.delete("/games/match/volleyball4", headers=riya); assert client.get("/games/match/volleyball4", headers=riya).json()["status"] == "none"

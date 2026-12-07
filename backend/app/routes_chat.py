@@ -1,7 +1,7 @@
 """v2 chat module: conversations, messages, search, bridge, vibes (status), towns."""
-import hmac, re, secrets
+import hmac, json, re, secrets
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query, Header
+from fastapi import APIRouter, Depends, HTTPException, Query, Header, Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import Session
@@ -9,6 +9,7 @@ from .db import get_db
 from . import models as M
 from .security import current_user, audit
 from .ratelimit import write_limit
+from .e2ee_ready import check as check_boxes, pair_ready, ready as e2ee_ready
 from .chat_due import MAX_WAITING, hold, not_sent, shown_at, shown_send_at, waiting_count
 from .v2common import user_json, are_friends, blocked_between, can_message, chat_notice, prof, DAY
 
@@ -56,13 +57,32 @@ def unread_count(db: Session, c: M.Conv, me: M.User) -> int:
     return db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender != me.id, M.ChatMsg.at > lr,
                                                                        M.ChatMsg.deleted == False, live_filter(M.now_ms()))) or 0  # noqa: E712
 
+INBOX_MAX = 500   # R104: an inbox answer holds at most this many chats (newest activity first); pinned ones always come on the first page
+
 def my_convs_all(db: Session, u: M.User) -> list[M.Conv]:
-    """Only the caller's conversations, filtered in SQL (GIN index on members::jsonb) — never a full-table scan in Python."""
+    """Only the caller's conversations, filtered in SQL (GIN index on members::jsonb) — never a full-table scan in Python. Every chat."""
     return db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all()
 
-def my_convs(db: Session, u: M.User) -> list[M.Conv]:
+def inbox_page(db: Session, u: M.User, limit: int, before: str | None) -> tuple[list[M.Conv], str | None]:
+    """One inbox page in SQL: newest activity first (last_at, else created), ties by id; cursor "<ms>.<id>" of the last SQL row (taken
+    before any session filter, so a page shortened by hidden chats still leads on). Pinned chats: on the first page only."""
+    me = M.has_member(M.Conv.members, u.id); act = func.coalesce(M.Conv.last_at, M.Conv.at)
+    pinned = M.Conv.state[u.id]["pinned"].as_string().in_(("true", "1"))
+    q = select(M.Conv).where(me)
+    if before:
+        try: ms, cid = before.split(".", 1); ms = int(ms)
+        except ValueError: raise HTTPException(400, "Bad cursor")
+        q = q.where(or_(act < ms, and_(act == ms, M.Conv.id < cid)), ~func.coalesce(pinned, False))
+    rows = db.scalars(q.order_by(act.desc(), M.Conv.id.desc()).limit(limit)).all()
+    nxt = f"{rows[-1].last_at or rows[-1].at}.{rows[-1].id}" if len(rows) == limit else None
+    if not before:
+        have = {c.id for c in rows}
+        rows = [*rows, *[c for c in db.scalars(select(M.Conv).where(me, pinned).limit(50)) if c.id not in have]]
+    return rows, nxt
+
+def my_convs(db: Session, u: M.User, cs: list | None = None) -> list[M.Conv]:
     """The caller's conversations as this session may see them: a decoy session (ONE LIST 192) doesn't see locked chats."""
-    cs = my_convs_all(db, u)
+    cs = my_convs_all(db, u) if cs is None else cs
     from .duress import decoy
     return [c for c in cs if not my_state(c, u.id).get("locked")] if decoy(db) else cs
 
@@ -75,13 +95,34 @@ def shared_posts(db: Session, msgs, me: M.User) -> set[str]:
 def ref_for(db: Session, m: M.ChatMsg, me: M.User, drops: set | None = None):
     """What a shared Drop says is asked anew for each reader: the words were kept when it was shared, and a chat has people (and times) that may not see the Drop. Old messages too."""
     r = m.ref
+    if isinstance(r, dict) and "silent" in r: r = {k: v for k, v in r.items() if k != "silent"} or None   # the flag is msg_json["silent"], not a reference
+    if isinstance(r, dict) and r.get("type") == "moment" and "look" in r: r = {k: v for k, v in r.items() if k != "look"}   # given out only by opening the Zap
     if not isinstance(r, dict) or r.get("type") != "post": return r
     return r if str(r.get("id") or "") in (shared_posts(db, [m], me) if drops is None else drops) else {"type": "post", "id": r.get("id"), "title": NO_DROP, "hue": r.get("hue", 200)}
 
-def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, drops: set | None = None) -> dict:
+def meta_json(db: Session, m: M.ChatMsg, me: M.User, flags: tuple[bool, bool] | None = None) -> dict:
+    """"Forwarded" and "edited n times" (P02/P18): no such fields while their switches are OFF. flags: (forwardLabel, editHistory) already
+    decided by the caller (publish_msg decides them once per kind of reader, not once per member)."""
+    fwd_on, edit_on = flags if flags is not None else _meta_flags(db, me)
+    x = m.meta or {}; n = x.get("fwd") or 0
+    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {})}
+
+
+def _meta_flags(db: Session, me: M.User) -> tuple[bool, bool]:
+    from .realtime import feature
+    return feature(db, me, "forwardLabel"), feature(db, me, "editHistory")
+
+
+def _reader_kind(u: M.User) -> tuple:
+    """What the config layers that can switch these two differ by, read from the row in hand (no query): place, role, city, language."""
+    p = u.profile or {}
+    return (u.state or "", str(p.get("district") or ""), str(p.get("pin") or ""), u.role or "", (u.city or "").strip().lower(), str(p.get("lang") or ""))
+
+def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, drops: set | None = None, flags: tuple[bool, bool] | None = None) -> dict:
     rep = None
     if m.reply_to and (r := db.get(M.ChatMsg, m.reply_to)):
-        rep = {"id": r.id, "text": "" if r.deleted or r.kind == "viewonce" else r.text[:200], "from": me_id(r.sender, me)}
+        gone = r.deleted or r.kind == "viewonce" or not visible(r, me, M.now_ms())     # sweep 3: a faded or not-yet-sent message isn't quoted
+        rep = {"id": r.id, "text": "" if gone else r.text[:200], "from": me_id(r.sender, me)}
     poll = None
     if m.poll and not m.deleted:
         voters = m.poll.get("voters", {})
@@ -95,7 +136,7 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, d
     opened = (len(m.opened_by or []) > 0) if mine else (seen >= limit or bool(until and M.now_ms() > until))
     text = "" if m.deleted or (m.kind == "viewonce" and not mine) else m.text
     from .routes_media import signed_attachment, own_snap_link
-    att = None if m.deleted else signed_attachment(m.attachment)
+    att = None if m.deleted else signed_attachment(m.attachment, db=db, viewer=me.id, conv=db.get(M.Conv, m.conv_id))   # R23 (c): a member link in a group
     if m.kind == "snap" and att and mine and (own := own_snap_link((m.attachment or {}).get("url", ""))): att = {**att, "url": own}   # the sender keeps seeing it, without a sign-in header
     if m.kind == "snap" and att and not mine:  # receivers open snaps via POST /messages/{id}/open (60 s link, once)
         att = {"kind": att.get("kind"), "mime": att.get("mime"), "locked": True, "url": None}
@@ -107,9 +148,8 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, d
             status = statuses(db, [m], me, c).get(m.id)
     return {"id": m.id, "convId": m.conv_id, "from": me_id(m.sender, me), "kind": m.kind, "text": text, "replyTo": rep,
             "reactions": [{"moji": r["moji"], "by": me_id(r["by"], me) if (r["by"] == me.id or not r.get("priv")) else "someone"} for r in (m.reactions or [])], "starred": me.id in (m.starred_by or []), "starLabel": (((me.settings or {}).get("starLabels") or {}).get(m.id)) if me.id in (m.starred_by or []) else None,
-            "pinned": m.pinned, "edited": m.edited, "forwarded": bool((m.meta or {}).get("fwd")), "forwardedMany": ((m.meta or {}).get("fwd") or 0) >= 5,
-            "editCount": len((m.meta or {}).get("hist") or []), "deleted": m.deleted, "at": shown_at(m), "expiresAt": m.expires_at, "sendAt": shown_send_at(m), **({"notSent": True} if not_sent(m) else {}),
-            "poll": poll, "ref": None if m.deleted else ref_for(db, m, me, drops), "opened": opened, "attachment": att,
+            "pinned": m.pinned, "edited": m.edited, **meta_json(db, m, me, flags), "deleted": m.deleted, "at": shown_at(m), "expiresAt": m.expires_at, "sendAt": shown_send_at(m), **({"notSent": True} if not_sent(m) else {}),
+            "poll": poll, "ref": None if m.deleted else ref_for(db, m, me, drops), "silent": isinstance(m.ref, dict) and m.ref.get("silent") is True, "opened": opened, "attachment": att,
             "enc": None if m.deleted else m.enc, "status": (status or None) if mine else None,
             **({"viewsLeft": max(0, limit - seen), "viewUntil": until} if m.kind == "viewonce" and not mine else {}),
             **({"views": len(m.opened_by or [])} if m.kind == "viewonce" and mine else {})}
@@ -132,17 +172,33 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     else: others = [pre["users"][i] for i in c.members if i != me.id and i in pre["users"]]
     last = pre["last"].get(c.id) if pre is not None else db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, live_filter(M.now_ms())).order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(1))
     lt = None
+    if last and last.id in (gone := st.get("hidden") or []):      # "delete for me": the list doesn't show it either
+        last = db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.id.not_in(gone), live_filter(M.now_ms())).order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(1))
     if last: lt = {"text": "" if last.deleted or last.kind in ("viewonce", "snap") or last.enc else (last.text or (last.poll or {}).get("q", "")), "at": last.at, "from": me_id(last.sender, me)}
+    if lt and st.get("locked"):
+        from .private_chats import shut
+        if shut(db, me, c): lt["text"] = ""      # locked with the PIN: its words need the unlock here too
     title = c.title if c.group else (others[0].name if others else c.title)
     unread = pre["unread"].get(c.id, 0) if pre is not None else unread_count(db, c, me)
-    e2ee = (not c.group and len(c.members) == 2 and all(m in pre["keys"] for m in c.members)) if pre is not None else conv_e2ee(db, c)
-    return {"id": c.id, "title": title, "group": c.group, "members": [user_json(x) for x in others], "folder": st.get("folder"), "wallpaper": st.get("wallpaper"), "wallpaperUrl": _wall_url(st.get("wallpaper")),
+    from .trust import add_seals      # R123: a list's seals come with prefetch_convs, in one lookup
+    seals_on = (lambda ms: add_seals(db, ms, "hush")) if pre is None else (lambda ms: [{**m, "seals": pre["seals"][m["id"]]} if m["id"] in pre["seals"] else m for m in ms])
+    e2ee = (not c.group and pair_ready(c.members, pre["keys"])) if pre is not None else conv_e2ee(db, c)
+    return {"id": c.id, "title": title, "group": c.group, "members": seals_on([user_json(x) for x in others]), "folder": st.get("folder"), "wallpaper": st.get("wallpaper"), "wallpaperUrl": _wall_url(st.get("wallpaper")),
             "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "module": getattr(c, "module", None) or "hush", "fadeSec": c.fade_sec, "privacy": __import__("app.chat_privacy", fromlist=["status"]).status(db, c, me), "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
-            "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived"))}
+            "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), "parent": room_parent(db, c, me, pre)}
+
+def parent_id(c: M.Conv) -> str | None: return ((c.state or {}).get("_g") or {}).get("parent")
+
+def room_parent(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> str | None:
+    """The group a room belongs to, only for someone who is in that group (the app hides a hidden group's rooms with it)."""
+    pid = parent_id(c)
+    if not pid or me.id not in c.members: return None
+    if pre is not None: return pid if pid in pre["parents"] else None
+    p = db.get(M.Conv, pid); return pid if p and me.id in p.members else None
 
 def prefetch_convs(db: Session, convs: list, me: M.User) -> dict:
-    """Four queries for any number of conversations: members, last live message per conv, unread per conv, key holders."""
+    """Four queries for any number of conversations: members, last live message per conv, unread per conv, key holders; one more when there are rooms."""
     from sqlalchemy import values, String as S_, BigInteger as B_, column
     now = M.now_ms(); ids = [c.id for c in convs]
     member_ids = {i for c in convs for i in c.members}
@@ -159,12 +215,14 @@ def prefetch_convs(db: Session, convs: list, me: M.User) -> dict:
              .where(M.ChatMsg.sender != me.id, M.ChatMsg.at > lr.c.lr, M.ChatMsg.deleted == False, live_filter(now)).group_by(M.ChatMsg.conv_id))  # noqa: E712
         unread = dict(db.execute(q).all())
     pair_members = {i for c in convs if not c.group and len(c.members) == 2 for i in c.members}
-    keys = set(db.scalars(select(M.DeviceKey.user_id).where(M.DeviceKey.user_id.in_(pair_members)).distinct())) if pair_members else set()
-    return {"users": users, "last": last, "unread": unread, "keys": keys}
+    keys = e2ee_ready(db, pair_members)
+    from .trust import seals_for
+    pids = {p for c in convs if (p := parent_id(c))}
+    parents = set(db.scalars(select(M.Conv.id).where(M.Conv.id.in_(pids), M.has_member(M.Conv.members, me.id)))) if pids else set()
+    return {"users": users, "last": last, "unread": unread, "keys": keys, "parents": parents, "seals": seals_for(db, member_ids - {me.id}, "hush")}
 
 def conv_e2ee(db: Session, c: M.Conv) -> bool:
-    if c.group or len(c.members) != 2: return False
-    return db.scalar(select(func.count(func.distinct(M.DeviceKey.user_id))).where(M.DeviceKey.user_id.in_(c.members))) == 2
+    return not c.group and pair_ready(c.members, e2ee_ready(db, set(c.members)))
 
 def pair_key(a: str, b: str) -> str: return "|".join(sorted((a, b)))
 
@@ -199,13 +257,21 @@ class ConvIn(BaseModel):
     members: list[str] = Field(min_length=1, max_length=1024); title: str | None = Field(default=None, max_length=80)
     module: Literal["hush", "glow"] = "hush"   # R44 unified chat: where it was started; one list, a badge per chat
 @router.get("/conv")
-def list_convs(u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
-    convs = my_convs(db, u)
+def list_convs(resp: Response, limit: int | None = Query(None, ge=1, le=INBOX_MAX), before: str | None = Query(None, max_length=60),
+               u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
+    """No parameters: every chat, as today's app expects. With ?limit (≤ INBOX_MAX) or ?before: one page, newest activity first;
+    X-Next-Cursor ("<ms>.<id>") is the `before` of the next page."""
+    rows = None
+    if limit is not None or before is not None:
+        rows, nxt = inbox_page(db, u, limit or INBOX_MAX, before)
+        if nxt: resp.headers["X-Next-Cursor"] = nxt
+    convs = my_convs(db, u, rows)
     from . import private_chats as PCx  # CAT10K M028: hidden entry for locked chats
     if PCx.hide_entry(db, u, x_private_unlock): convs = [c for c in convs if not PCx.is_locked(db, u, c)]
     pre = prefetch_convs(db, convs, u)   # PERF-2: fixed number of queries for the whole list
     out = [conv_json(db, c, u, pre) for c in convs]
     out.sort(key=lambda c: (not c["pinned"], -((c["last"] or {}).get("at") or 0)))
+    from .receipts import caught_up; caught_up(db, u, convs, pre)   # last: it commits, or rolls back
     return out
 
 @router.post("/conv")
@@ -224,6 +290,8 @@ def create_conv(b: ConvIn, u: M.User = Depends(write_limit("conv_create")), db: 
             can_message(db, u, t)
             if prof(t)["who_can_message"] == "friends" and not are_friends(db, u.id, t.id): raise HTTPException(403, f"{t.handle} only accepts messages from friends")
             st[t.id] = {"request": not are_friends(db, u.id, t.id)}
+        if db.scalar(select(M.Edge.user_id).where(M.Edge.kind == "block", M.Edge.user_id.in_(ids), M.Edge.target.in_(ids)).limit(1)):
+            raise HTTPException(403, "Someone you picked can't be added to this group")      # as when adding people later (routes_groups.add_members)
         c = M.Conv(title=(b.title or ", ".join(x.name.split()[0] for x in users))[:80], group=True, members=[u.id, *ids], created_by=u.id, state=st, module=b.module)
         db.add(c); db.flush()
     fade = (((u.settings or {}).get("hush") or {}).get("defaultFadeSec"))
@@ -260,14 +328,14 @@ def del_list(lid: str, u: M.User = Depends(current_user), db: Session = Depends(
 class ConvPatch(BaseModel):
     folder: str | None = Field(default=None, max_length=24); muted: bool | None = None; pinned: bool | None = None
     muteForMin: int | None = Field(default=None, ge=1, le=7 * 24 * 60)  # curated #033: mute until now + N minutes (≤ 7 days)
-    locked: bool | None = None; theme: str | None = Field(default=None, max_length=30); fadeSec: int | None = None; accept: bool | None = None
+    locked: bool | None = None; theme: str | None = Field(default=None, max_length=30); fadeSec: int | None = None; accept: bool | None = None; vault: bool | None = None
     wallpaper: str | None = Field(default=None, max_length=120)  # APPEAR-2: none | preset:<id> | color:#RRGGBB | personal:/media/… (only you see it)
 @router.post("/me/appearance/reset")
 def reset_chat_looks(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """CAT10K M002 theme reset: clear my wallpaper and bubble theme in every chat (only my view changes)."""
     from .catalog10k import require_on; require_on(db, "00191", "hush")   # M002 Hush appearance · Theme reset
     n = 0
-    for c in db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all():
+    for c in db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id)).limit(5000)).all():   # vibeloop2 LOW-4: bounded
         st = (c.state or {}).get(u.id) or {}
         if st.get("wallpaper") or st.get("theme"): set_state(c, u.id, wallpaper=None, theme=None); n += 1
     db.commit(); return {"reset": n}
@@ -275,6 +343,8 @@ def reset_chat_looks(u: M.User = Depends(current_user), db: Session = Depends(ge
 @router.patch("/conv/{cid}")
 def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); d = b.model_dump(exclude_unset=True)
+    if d.get("locked") is False:
+        from .private_chats import reading; reading(db, u, c)      # taking the lock off needs the PIN, as reading does
     if "fadeSec" in d:
         from . import chat_privacy as CP
         CP.check(db, u, d["fadeSec"], c)       # R44 item 4: offered (master AND this chat's mode), inside the bounds; off is always allowed
@@ -296,6 +366,9 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
         if w == "none": d["wallpaper"] = None
     upd = {k: v for k, v in d.items() if k in ("folder", "theme", "wallpaper") or v is not None}
     if upd: set_state(c, u.id, **upd)
+    if upd.get("vault"):
+        from .vault_privacy import moved_in
+        moved_in(db, u.id, c.id)
     db.commit()
     if "locked" in upd:
         from .duress import relock; relock(db, u.id)     # open decoy sockets get the new hidden set
@@ -304,12 +377,12 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
     return conv_json(db, c, u)
 
 @router.get("/conv/{cid}/messages")
-def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), peek: bool = False, planned: Literal["inline", "apart"] = "inline", u: M.User = Depends(current_user), db: Session = Depends(get_db), x_private_unlock: str = Header(default="")):
+def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = None, beforeId: str | None = Query(default=None, max_length=40), peek: bool = False, planned: Literal["inline", "apart"] = "inline", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Newest `limit` (≤100) messages, oldest first. Page back with before=<at of the oldest message you have>; add
     beforeId=<its id> to page exactly (messages sharing that millisecond are split by id, matching the sort order).
     peek=1: the same rows, but reading them marks nothing read or delivered and tells nobody (chat backup)."""
     c = get_conv(db, cid, u); limit = min(limit, 100); now = M.now_ms()
-    from . import private_chats as PCx; PCx.guard(db, u, c, x_private_unlock)  # CAT10K M028: locked chat needs an unlock token
+    from . import private_chats as PCx; PCx.reading(db, u, c)  # CAT10K M028: locked chat needs an unlock token
     q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, or_(M.ChatMsg.expires_at == None, M.ChatMsg.expires_at > now),  # noqa: E711
                                 or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now, M.ChatMsg.sender == u.id))  # noqa: E711
     if planned == "apart": q = q.where(or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now))   # noqa: E711  (newer apps show them in GET /conv/{cid}/planned)
@@ -335,6 +408,8 @@ from .receipts import mark_delivered_ids, statuses
 class ReadIn(BaseModel): upTo: str = Field(min_length=1, max_length=40)
 @router.post("/conv/{cid}/read")
 def read_upto(cid: str, b: ReadIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    c = get_conv(db, cid, u)                                               # sweep 3: a decoy session can't mark a locked chat read
+    from . import private_chats as PCx; PCx.reading(db, u, c)
     from .receipts import mark
     return {"ok": True, "at": mark(db, u, cid, b.upTo, "read")}
 
@@ -343,17 +418,21 @@ def publish_msg(db: Session, c: M.Conv, m: M.ChatMsg, kind: str = "message.new")
     from .realtime import publish, hub
     if m.send_at and m.send_at > M.now_ms(): return
     if kind == "message.new":
-        online = [i for i in c.members if i != m.sender and hub.online(i)]
+        online = hub.online_many(i for i in c.members if i != m.sender)
         sender = db.get(M.User, m.sender)
         from .realtime import feature
         if online and sender and feature(db, sender, "readReceipts"):
-            now = M.now_ms()
-            for i in online:
-                if not db.get(M.MessageReceipt, (m.id, i)): db.add(M.MessageReceipt(message_id=m.id, user_id=i, delivered_at=now))
-            db.commit()
+            from sqlalchemy.dialects.postgresql import insert
+            now = M.now_ms()      # a phone that fetches the chat right now writes the same row (receipts.mark_delivered_ids): that must not stop the message
+            db.execute(insert(M.MessageReceipt).values([{"message_id": m.id, "user_id": i, "delivered_at": now} for i in sorted(online)]).on_conflict_do_nothing()); db.commit()
+    users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(c.members or [""])))}; same: dict[str, tuple[dict, list]] = {}
+    kinds: dict[tuple, tuple[bool, bool]] = {}      # scale: the two meta switches once per kind of reader (place, role, city, language), not per member
     for i in c.members:
-        viewer = db.get(M.User, i)
-        if viewer: publish([i], {"type": kind, "convId": c.id, "message": msg_json(db, m, viewer)})
+        if viewer := users.get(i):
+            k = _reader_kind(viewer)
+            if k not in kinds: kinds[k] = _meta_flags(db, viewer)
+            evt = {"type": kind, "convId": c.id, "message": msg_json(db, m, viewer, flags=kinds[k])}; same.setdefault(json.dumps(evt, sort_keys=True, default=str), (evt, []))[1].append(i)
+    for evt, who in same.values(): publish(who, evt)      # most members see the same: one event for all of them, not one each
 
 def one_to_one_ok(db: Session, u: M.User, other: str):
     """The ONE rule for writing to one person (Hush and the legacy chats): not blocked either way, not gone or leaving
@@ -377,6 +456,7 @@ def check_can_send(db: Session, c: M.Conv, u: M.User, but: str = ""):
         if sent >= 1: raise HTTPException(409, "Wait until they accept your message request")
 
 def add_message(db: Session, c: M.Conv, u: M.User, kind: str, text: str, **kw) -> M.ChatMsg:
+    if c.group and kw.get("attachment"): from .routes_groups import need_media; need_media(db, c, u, kw["attachment"])
     urgent = kw.pop("urgent", False)  # P05: notice only; not stored on the message
     held = kw.get("send_at")   # chat_due.hold(): waits, nobody else sees it; the rules are asked again at its time
     base = held or M.now_ms(); exp = kw.pop("expires_at", None)
@@ -394,8 +474,16 @@ def fade_at(c: M.Conv, base: int, exp: int | None, db: Session | None = None, u:
     fade = (base + sec * 1000) if sec else None
     return min(x for x in (exp, fade) if x) if (exp or fade) else None
 
+STICKER_RE = re.compile(r"\[\[(v|b):\d{1,4}\]\]|\[\[s:\d\.\d\.[^\]]+\]\]"); CARD_RE = re.compile(r"\[\[(mystery|timer|place|id):[\s\S]*\]\]")
+def notice_words(text: str | None) -> str:
+    """What a notice may say about a message: never a sticker's code, a Mystery Drop's secret or a place's coordinates."""
+    t = (text or "").strip()
+    return "Sent a sticker" if STICKER_RE.fullmatch(t) else "Sent a card" if CARD_RE.fullmatch(t) else (text or "New message")[:80]
+
 def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = False):
     """What a message that is delivered now sets off (at once, or at its planned time through chat_due.deliver)."""
+    quiet = isinstance(m.ref, dict) and m.ref.get("silent") is True     # audit-A H8: no notice, no push; the chat and its unread count still show it
+    c.last_at = max(c.last_at or 0, m.at or 0)      # R104: the inbox is ordered and paged by this in SQL
     kind, text, enc = m.kind, m.text, m.enc
     if not c.group and kind not in ("system",):
         from .routes_micro import bump_flame
@@ -403,16 +491,22 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
             if t != u.id: bump_flame(db, u.id, t)
     if not c.group:
         for t in c.members:
-            if t != u.id and not is_muted(my_state(c, t)):
-                body = {"viewonce": "View-once message", "snap": "Sent you a Zap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else (text or "New message")[:80])
+            if t != u.id and not quiet and not is_muted(my_state(c, t)):
+                body = {"viewonce": "View-once message", "snap": "Sent you a Zap", "voice": "Voice note"}.get(kind) or ("Sent a file" if kind == "file" and not text else notice_words(text))
                 if enc: body = "New message"  # E2EE: never put content in notices / pushes
                 chat_notice(db, t, "message", f"{'Urgent · ' if urgent else ''}New message from {u.name}", body, "ChatRoom", {"id": c.id, **({"urgent": True} if urgent else {})})
+    if c.group and not quiet:
+        from . import group_notices; group_notices.track(db, u, m)
     if c.group and "@" in (text or "") and not enc:
         import re as _re
         handles = {"@" + h.lower() for h in _re.findall(r"@([a-z0-9._]{3,20})", text.lower())}
         if handles:
-            for t in db.scalars(select(M.User).where(M.User.id.in_([i for i in c.members if i != u.id]), M.User.handle.in_(handles))):
-                if not is_muted(my_state(c, t.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", text[:80], "ChatRoom", {"id": c.id})
+            hit = [t for t in db.scalars(select(M.User).where(M.User.id.in_([i for i in c.members if i != u.id]), M.User.handle.in_(handles))) if not t.suspended]
+            # R114 port of e082dfaee: a block either way (and leaving / deactivated) stops the mention notice, as it stops a direct message; one query for all.
+            from .leaving import Away
+            away = Away(db, u).among({t.id for t in hit}) if hit else set()
+            for t in hit:
+                if t.id not in away and not quiet and not is_muted(my_state(c, t.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", notice_words(text), "ChatRoom", {"id": c.id})
 
 class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
 class AttachIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
@@ -436,6 +530,7 @@ class MegolmIn(BaseModel):
     """#54 Sealed (v3): an m.room.encrypted content object produced by the device's audited Megolm engine. Opaque to us."""
     algorithm: Literal["m.megolm.v1.aes-sha2"]; ciphertext: str = Field(min_length=16, max_length=60_000)
     session_id: str = Field(min_length=10, max_length=100); sender_key: str | None = Field(default=None, max_length=100); device_id: str | None = Field(default=None, max_length=40)
+from .moments import SnapLook
 class MsgIn(BaseModel):
     sealed: MegolmIn | None = None
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); attachment: AttachIn | None = None
@@ -448,7 +543,9 @@ class MsgIn(BaseModel):
     # Proposal P06: this one message (e.g. a sensitive file) disappears after a while. Doesn't recall copies already downloaded.
     expireAfterSec: Literal[3600, 86400, 604800] | None = None
     urgent: bool = False  # proposal P05 quiet escalation (1:1, friends, recipient opted in, ≤ 3 a day)
+    silent: bool = False  # audit-A H8: delivered and counted as unread, but no notice and no push (features.silentMessages, per section)
     showSec: int | None = Field(default=None, ge=1, le=3600); replay: Literal["once", "one", "many"] | None = None   # Moments (#335)
+    look: SnapLook | None = None   # R150: what is drawn over a Zap when it is opened
 @router.post("/conv/{cid}/messages")
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     return send_into(db, get_conv(db, cid, u), b, u)
@@ -466,9 +563,10 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         return msg_json(db, ex, u)
     check_can_send(db, c, u)
     from .routes_trust import check_message
-    check_message(db, u, c, b.text)
+    said = " ".join(x for x in (b.text, b.look.words() if b.look else "") if x)   # words drawn on a Zap follow the same rules
+    check_message(db, u, c, said)
     from . import group_tools  # CAT10K M029/M030: announcements-only, mute/restriction, slow mode, keyword filter
-    group_tools.check_send(db, c, u, b.text, bool(b.enc))
+    group_tools.check_send(db, c, u, said, bool(b.enc))
     now = M.now_ms(); kind = "viewonce" if b.viewOnce else ("poll" if b.poll else (b.kind if b.kind in ("voice", "snap") else ("file" if b.attachment else b.kind)))
     from .realtime import feature
     flag = {"voice": "voiceNotes", "snap": "snaps", "poll": "polls"}.get(kind)
@@ -478,13 +576,15 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     if b.enc:
         if not feature(db, u, "e2ee"): raise HTTPException(403, "Not enabled")
         if kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Encrypted messages carry only enc (kind text)")
-        if not conv_e2ee(db, c): raise HTTPException(409, "Both people need to publish keys before sending encrypted messages")
+        if c.group: raise HTTPException(409, "Group chats can't be encrypted yet")
+        check_boxes(c.members, u.id, e2ee_ready(db, set(c.members)), b.enc)
         enc = b.enc.model_dump(exclude_none=True); extra_kw["enc"] = enc
     if b.sealed:
         if not feature(db, u, "sealed"): raise HTTPException(403, "Sealed encryption is turned off")
+        if c.group and not feature(db, u, "sealedGroups"): raise HTTPException(403, "Sealed encryption in groups is turned off")   # R23: groups have their own switch (waits on the r.4(2) legal sign-off)
         if b.enc or kind != "text" or b.text.strip() or b.attachment: raise HTTPException(400, "Sealed messages carry only the encrypted content (kind text)")
         enc = {"v": 3, "megolm": b.sealed.model_dump(exclude_none=True)}; extra_kw["enc"] = enc   # works in 1:1 and group chats
-    if b.sendAt is not None and not (now < b.sendAt <= now + 30 * DAY): raise HTTPException(400, "sendAt must be in the future (max 30 days)")
+    if b.sendAt is not None and not (now < b.sendAt <= now + 30 * DAY): raise HTTPException(400, "Choose a time in the next 30 days")
     if b.sendAt is not None and waiting_count(db, c.id, u.id) >= MAX_WAITING: raise HTTPException(409, f"You can plan up to {MAX_WAITING} messages in a chat")
     text = b.text.strip(); poll = None; att = None
     if kind == "poll":
@@ -495,6 +595,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         mf = db.get(M.MediaFile, b.attachment.url.split("/")[-1].split(".")[0])
         from .gif_library import is_shared_gif
         if not mf or (mf.owner_id != u.id and not (kind == "file" and is_shared_gif(db, mf.id))): raise HTTPException(400, "Upload the file first")
+        from .transfer_limits import fits_section; fits_section(db, u, mf, "hush")   # R96: a chat is Hush, whatever the upload claimed
         from .user_app import setting as ua_setting
         if mf.size and mf.size > ua_setting(db, "limits.fileMaxMB", u) * 1024 * 1024: raise HTTPException(413, f"Files in chats must be {ua_setting(db, 'limits.fileMaxMB', u)} MB or smaller")
         att = {"url": b.attachment.url, "name": mf.name or b.attachment.url.split("/")[-1], "size": mf.size, "mime": mf.mime, "kind": mf.kind}
@@ -511,8 +612,8 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         if kind == "snap":
             att = make_snap(db, mf, b.attachment.url)
             extra_kw["expires_at"] = (b.sendAt or now) + DAY
-            from .moments import moment_ref
-            extra_kw["ref"] = moment_ref(db, b.showSec, b.replay)
+            from .moments import moment_ref, snap_look
+            extra_kw["ref"] = {**moment_ref(db, b.showSec, b.replay), **snap_look(db, u, b.look)}
         else: grant_media(db, mf.id, c.id)
     elif kind == "contact":
         t = db.get(M.User, b.contactId or "")
@@ -523,7 +624,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         extra_kw["ref"] = {"type": "peek", "limit": b.viewLimit, "until": (b.sendAt or now) + b.viewForSec * 1000 if b.viewForSec else None}
     if b.replyTo:
         r = db.get(M.ChatMsg, b.replyTo)
-        if not r or r.conv_id != c.id: raise HTTPException(400, "Reply target not in this chat")
+        if not r or r.conv_id != c.id or not visible(r, u, now): raise HTTPException(400, "Reply target not in this chat")
     extra = {"id": b.id} if b.id else {}
     if b.urgent:
         other = next((i for i in c.members if i != u.id), None); t = db.get(M.User, other) if other and not c.group else None
@@ -532,6 +633,11 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         day_ago = now - DAY; log = [x for x in (my_state(c, u.id).get("urgentLog") or []) if x > day_ago]
         if len(log) >= 3: raise HTTPException(429, "You can mark at most 3 messages a day as urgent to this person")
         set_state(c, u.id, urgentLog=log + [now]); extra_kw["urgent"] = True
+    if b.silent:
+        from .realtime import feature
+        if b.urgent: raise HTTPException(400, "A message can't be urgent and silent")
+        if not feature(db, u, "silentMessages", "hush" if (c.module or "hush") == "hush" else "glow"): raise HTTPException(403, "Silent messages aren't available")
+        extra_kw["ref"] = {**(extra_kw.get("ref") or ref or {}), "silent": True}
     if b.expireAfterSec and "expires_at" not in extra_kw: extra_kw["expires_at"] = (b.sendAt or now) + b.expireAfterSec * 1000
     if enc: text = "[encrypted]"
     if ref and "ref" not in extra_kw: extra_kw["ref"] = ref
@@ -550,11 +656,23 @@ def grant_media(db: Session, media_id: str, conv_id: str):
     """Chat attachments are private to the conversation: /media serves them only to members (or via a signed link)."""
     if not db.get(M.MediaGrant, (media_id, conv_id)): db.add(M.MediaGrant(media_id=media_id, conv_id=conv_id))
 
+def _may_touch(db: Session, c: M.Conv, u: M.User):
+    """Changing a message (edit, react, vote, pin) in a 1:1 is refused once either has blocked the other (sweep 3)."""
+    others = [i for i in c.members if i != u.id]
+    if c.group or not others: return
+    from .leaving import gone_for
+    if blocked_between(db, u.id, others[0]) or gone_for(u, db.get(M.User, others[0])): raise HTTPException(403, "You can't change messages with this person")   # not "who can message": a chat already open stays usable
+
+
 def get_msg(db: Session, mid: str, u: M.User) -> tuple[M.ChatMsg, M.Conv]:
     m = db.get(M.ChatMsg, mid)
     if not m: raise HTTPException(404, "Message not found")
     c = db.get(M.Conv, m.conv_id)
     if not c or u.id not in c.members or not visible(m, u, M.now_ms()): raise HTTPException(404, "Message not found")
+    if my_state(c, u.id).get("locked"):                                   # sweep 3: a message is no way round its chat's lock
+        from .duress import decoy
+        if decoy(db): raise HTTPException(404, "Message not found")      # a decoy session: the locked chat isn't there
+    from . import private_chats as PCx; PCx.reading(db, u, c)
     return m, c
 
 class EditIn(BaseModel): text: str = Field(min_length=1, max_length=4000)
@@ -562,14 +680,18 @@ class EditIn(BaseModel): text: str = Field(min_length=1, max_length=4000)
 def planned_strip(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Your own planned (and never-sent) messages in this chat, by their time: the "planned" strip, so they don't sit at the top of the chat."""
     c = get_conv(db, cid, u)
+    from . import private_chats as PCx; PCx.reading(db, u, c)
     from .chat_due import waiting, due_at
     rows = [m for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.sender == u.id, M.ChatMsg.deleted == False, M.ChatMsg.send_at > M.now_ms()).limit(100)) if waiting(m) or not_sent(m)]  # noqa: E712
     return [msg_json(db, m, u) for m in sorted(rows, key=lambda m: (not_sent(m), due_at(m) or 0))]
 
 @router.patch("/messages/{mid}")
 def edit_msg(mid: str, b: EditIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    m, _ = get_msg(db, mid, u)
+    m, c = get_msg(db, mid, u)
     if m.sender != u.id: raise HTTPException(403, "You can only edit your own messages")
+    _may_touch(db, c, u)
+    from .routes_trust import check_message; check_message(db, u, c, b.text)            # sweep 3: an edit passes the same filters as a send
+    from . import group_tools; group_tools.check_send(db, c, u, b.text, False)
     if m.deleted or m.kind not in ("text",) or m.enc: raise HTTPException(409, "This message can't be edited")
     from .chat_due import waiting
     if not_sent(m): raise HTTPException(409, "This message wasn't sent; write it again")
@@ -578,27 +700,31 @@ def edit_msg(mid: str, b: EditIn, u: M.User = Depends(current_user), db: Session
         from .realtime import publish; publish([u.id], {"type": "message.updated", "convId": m.conv_id, "message": msg_json(db, m, u)}); return msg_json(db, m, u)
     from .user_app import setting as ua_setting
     if M.now_ms() - m.at > (w := ua_setting(db, "limits.editWindowMin", u)) * 60_000: raise HTTPException(409, f"Edit window ({w} min) has passed")
-    meta = dict(m.meta or {}); meta["hist"] = ((meta.get("hist") or []) + [{"t": m.text[:4000], "at": M.now_ms()}])[-5:]  # P18: last 5 versions
-    m.meta = meta; m.text, m.edited = b.text.strip(), True; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
+    from .realtime import feature
+    if feature(db, u, "editHistory") and m.text != b.text.strip():
+        m.meta = {**(m.meta or {}), "hist": [*((m.meta or {}).get("hist") or []), {"t": m.text, "at": M.now_ms()}][-5:]}
+    m.text, m.edited = b.text.strip(), True; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
 @router.delete("/messages/{mid}")
 def delete_msg(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .taken_back import take_back
     m, _ = get_msg(db, mid, u)
     if m.sender != u.id: raise HTTPException(403, "You can only unsend your own messages")
     from .chat_due import waiting
     if waiting(m) or not_sent(m):     # planned or never sent: cancelled any time, and only its writer hears of it
         m.deleted, m.text, m.poll, m.ref, m.enc = True, "", None, None, None
         if r := db.get(M.KV, ("chat_due", m.id)): db.delete(r)
-        db.commit()
+        take_back(db, m.conv_id, [m.attachment]); db.commit()
         from .realtime import publish; publish([u.id], {"type": "message.updated", "convId": m.conv_id, "message": msg_json(db, m, u)}); return msg_json(db, m, u)
     from .user_app import setting as ua_setting
     if M.now_ms() - m.at > (w := ua_setting(db, "limits.undoWindowMin", u)) * 60_000: raise HTTPException(409, f"Undo window ({w} min) has passed")
-    m.deleted, m.text, m.poll, m.ref, m.enc, m.meta = True, "", None, None, None, None; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
+    m.deleted, m.text, m.poll, m.ref, m.enc, m.meta = True, "", None, None, None, None; take_back(db, m.conv_id, [m.attachment]); db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
 class ReactIn(BaseModel): moji: int = Field(ge=0, le=10000)
 @router.post("/messages/{mid}/react")
 def react(mid: str, b: ReactIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    m, _ = get_msg(db, mid, u)
+    m, c = get_msg(db, mid, u); _may_touch(db, c, u)
+    db.refresh(m, with_for_update=True)          # one at a time per message: two people's reactions at once are both kept
     if m.deleted: raise HTTPException(409, "Message was unsent")
     rs = [r for r in (m.reactions or []) if r["by"] != u.id]
     if not any(r["by"] == u.id and r["moji"] == b.moji for r in (m.reactions or [])): rs.append({"moji": b.moji, "by": u.id, **({"priv": True} if (((u.settings or {}).get("hush") or {}).get("privateReactions")) else {})})
@@ -625,7 +751,10 @@ def star_label(mid: str, b: StarLabelIn, u: M.User = Depends(current_user), db: 
 
 @router.post("/messages/{mid}/pin")
 def pin(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    m, _ = get_msg(db, mid, u)
+    m, c = get_msg(db, mid, u); _may_touch(db, c, u)
+    if c.group:
+        from .routes_groups import can_post
+        if not can_post(c, u.id): raise HTTPException(403, "Only admins can pin in this group")
     if m.deleted: raise HTTPException(409, "Message was unsent")
     m.pinned = not m.pinned; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
@@ -635,24 +764,30 @@ def forward(mid: str, b: ForwardIn, u: M.User = Depends(current_user), db: Sessi
     m, _ = get_msg(db, mid, u)
     if m.deleted or m.kind in ("viewonce", "ping", "system", "snap") or m.enc: raise HTTPException(409, "This message can't be forwarded")
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
+    from .routes_trust import check_message; check_message(db, u, c, m.text or "")     # sweep 3: a forward passes the target chat's filters
+    from . import group_tools; group_tools.check_send(db, c, u, m.text or "", False)
     if m.kind == "poll": n = add_message(db, c, u, "text", f"Poll: {m.poll['q']}")
     else:
-        n = add_message(db, c, u, m.kind, m.text, ref=m.ref, attachment=m.attachment)
+        n = add_message(db, c, u, m.kind, m.text, ref={k: v for k, v in m.ref.items() if k != "silent"} or None if isinstance(m.ref, dict) else m.ref, attachment=m.attachment)      # "silent" was the first sender's choice
         if m.attachment and (url := m.attachment.get("url", "")).startswith("/media/"): grant_media(db, url.split("/")[-1].split(".")[0], c.id)
-    n.meta = {"fwd": min(5, ((m.meta or {}).get("fwd") or 0) + 1)}  # P02: a count only — never the original sender or chat
+    from .realtime import feature
+    if feature(db, u, "forwardLabel"): n.meta = {"fwd": min(5, ((m.meta or {}).get("fwd") or 0) + 1)}      # a count only, never whose it was or from which chat
     db.commit(); publish_msg(db, c, n); return msg_json(db, n, u)
 
 @router.get("/messages/{mid}/edits")
 def edit_history(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """P18: earlier versions of an edited message — conversation members only (same check as reading it)."""
+    """P18: the earlier texts of a message, for whoever may read the message itself."""
+    from .realtime import feature
+    if not feature(db, u, "editHistory"): raise HTTPException(404, "Not found")
     m, _ = get_msg(db, mid, u)
-    if m.enc or m.deleted: return {"versions": []}
-    return {"versions": [{"text": h.get("t", ""), "at": h.get("at")} for h in (m.meta or {}).get("hist") or []], "current": m.text}
+    if m.deleted or m.enc: return {"versions": [], "current": ""}
+    return {"versions": [{"text": h["t"], "at": h["at"]} for h in (m.meta or {}).get("hist") or []], "current": m.text}
 
 class VoteIn(BaseModel): option: int = Field(ge=0, le=9)
 @router.post("/messages/{mid}/vote")
 def vote(mid: str, b: VoteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    m, _ = get_msg(db, mid, u)
+    m, c = get_msg(db, mid, u); _may_touch(db, c, u)
+    db.refresh(m, with_for_update=True)          # one vote at a time per poll: no lost votes, no double vote from parallel taps
     if m.kind != "poll" or not m.poll: raise HTTPException(400, "Not a poll")
     if b.option >= len(m.poll["options"]): raise HTTPException(400, "Unknown option")
     if u.id in m.poll.get("voters", {}): raise HTTPException(409, "You already voted")
@@ -683,7 +818,7 @@ def open_once(mid: str, u: M.User = Depends(current_user), db: Session = Depends
         r = m.ref if isinstance(m.ref, dict) else {}
         out["mediaUrl"] = snap_link((m.attachment or {}).get("url", ""), int(r.get("showSec") or 0))
         left = limit - (m.opened_by or []).count(u.id)
-        return {"message": out, "mediaUrl": out["mediaUrl"], "showSec": r.get("showSec", 10), "replaysLeft": max(0, left)}
+        return {"message": out, "mediaUrl": out["mediaUrl"], "showSec": r.get("showSec", 10), "replaysLeft": max(0, left), **({"look": r["look"]} if r.get("look") and feature(db, u, "snapLooks") else {})}
     return out
 
 @router.post("/conv/{cid}/screenshot")
@@ -708,10 +843,15 @@ def screenshot(mid: str, u: M.User = Depends(current_user), db: Session = Depend
     m, c = get_msg(db, mid, u)
     if m.kind not in ("viewonce", "snap"): raise HTTPException(400, "Only snaps and view-once messages")
     if m.sender == u.id: raise HTTPException(400, "You sent this one")
-    chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your Zap" if m.kind == "snap" else "Of your view-once message", "ChatRoom", {"id": c.id})
+    # Once per person per message (the call is client-reported and can be repeated), and never across a block.
+    import hashlib
+    from .search_v3 import _insert_ignore
+    first = _insert_ignore(db, "shot_notice", hashlib.sha256(f"{mid}:{u.id}".encode()).hexdigest(), {"at": M.now_ms()})
+    tell = first and not blocked_between(db, u.id, m.sender)
+    if tell: chat_notice(db, m.sender, "screenshot", f"{u.name} took a screenshot", "Of your Zap" if m.kind == "snap" else "Of your view-once message", "ChatRoom", {"id": c.id})
     db.commit()
     from .realtime import publish
-    publish([m.sender], {"type": "message.screenshot", "convId": c.id, "messageId": m.id, "userId": u.id})
+    if tell: publish([m.sender], {"type": "message.screenshot", "convId": c.id, "messageId": m.id, "userId": u.id})
     return {"ok": True}
 
 @router.get("/search/messages")
@@ -727,6 +867,9 @@ def search(q: str = Query("", max_length=200), convId: str | None = Query(defaul
     from . import private_chats as PCx  # CAT10K M028: locked chats stay out of search unless unlocked
     inc = PCx.search_locked(db, u, x_private_unlock)
     mine = [c.id for c in my_convs(db, u) if inc or not PCx.is_locked(db, u, c)]
+    from .realtime import feature as _feature
+    if convId is None and _feature(db, u, "chatLock") and not (PCx.active(db, u) and inc):   # a chat locked in the app is searched from inside it
+        ok = set(mine); mine = [c.id for c in my_convs(db, u) if c.id in ok and not my_state(c, u.id).get("locked")]
     if convId is not None:
         if convId not in mine: raise HTTPException(404, "Chat not found")
         mine = [convId]
@@ -766,7 +909,10 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
         l = db.get(M.Loop, b.id)
         if not l or l.owner_id != u.id: raise HTTPException(404, "Loop not found")  # Draft Bridge: own loops only
         kind, ref = "draft", {"type": "loop", "id": l.id, "title": l.title, "hue": (l.drafts or [{}])[0].get("hue", 200)}
-    m = add_message(db, c, u, kind, (b.note or "").strip(), ref=ref); db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
+    note = (b.note or "").strip()
+    from .routes_trust import check_message; check_message(db, u, c, note)      # the same filters as a message, and a group's mute
+    from . import group_tools; group_tools.check_send(db, c, u, note, False)
+    m = add_message(db, c, u, kind, note, ref=ref); db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
 
 # ---------- vibes (status, 24h) ----------
 MOOD_MAX_HOURS = 72
@@ -780,7 +926,14 @@ def mood_ttl(db: Session, u) -> int:
 def purge_moods(db: Session) -> int:
     """Delete Moods older than the longest allowed lifetime (72 h). Run hourly by the purge loop."""
     from sqlalchemy import delete
-    n = db.execute(delete(M.Status).where(M.Status.at < M.now_ms() - MOOD_MAX_HOURS * 3600_000)).rowcount or 0
+    from .moods import one_by_one, remove
+    old = M.Status.at < M.now_ms() - MOOD_MAX_HOURS * 3600_000; n = 0
+    for sid in list(db.scalars(select(M.Status.id).where(old, one_by_one()))):      # with a file, or reported: one by one; one that fails doesn't keep the others
+        try:
+            if s := db.get(M.Status, sid): remove(db, s); db.commit(); n += 1
+        except Exception: db.rollback(); __import__("logging").getLogger("vibeloop").exception("an expired Mood wasn't removed")
+    db.execute(delete(M.KV).where(M.KV.ns == "mood_exp", M.KV.key.in_(select(M.Status.id).where(old, ~one_by_one()))).execution_options(synchronize_session=False))
+    n += db.execute(delete(M.Status).where(old, ~one_by_one()).execution_options(synchronize_session=False)).rowcount or 0
     db.commit(); return n
 
 def status_visible(db: Session, s: M.Status, me: M.User) -> bool:
@@ -790,17 +943,20 @@ def status_visible(db: Session, s: M.Status, me: M.User) -> bool:
     f = db.get(M.Friend, (s.user_id, me.id))
     if not f and gone_for(me, db.get(M.User, s.user_id)): return False   # a stranger who is leaving; friends keep them, as the chat does
     if me.id in (s.hide_ids or []): return False                       # Mood Circle: hidden from me
-    if s.audience == "selected": return me.id in (s.audience_ids or [])
+    if s.audience == "selected": return bool(f) and me.id in (s.audience_ids or [])      # as in the list: chosen among friends
     if s.audience == "public": return True
-    return bool(f) and (s.audience == "friends" or (s.audience == "close" and f.close))
+    return bool(f) and (s.audience == "friends" or (s.audience == "close" and f.close) or __import__("app.ghost_mood", fromlist=["x"]).seen_now(db, s, me))
 
-def status_json(db: Session, s: M.Status, me: M.User) -> dict:
+def status_json(db: Session, s: M.Status, me: M.User, life: int | None = None) -> dict:
+    """life: from the list, which has already asked who may see it."""
+    seen = life is not None
+    if life is None: life = __import__("app.moments", fromlist=["mood_life_ms"]).mood_life_ms(db, s.id, mood_ttl(db, me))
     return {"id": s.id, "by": me_id(s.user_id, me), "user": user_json(db.get(M.User, s.user_id)), "kind": s.kind, "text": s.text, "moji": s.moji,
-            "bg": s.bg, "audience": s.audience, "at": s.at, **({"audienceIds": s.audience_ids or [], "hideFrom": s.hide_ids or []} if s.user_id == me.id else {}), "expiresAt": s.at + __import__("app.moments", fromlist=["mood_life_ms"]).mood_life_ms(db, s.id, mood_ttl(db, me)), "media": status_media(db, s, me)}
+            "bg": s.bg, "audience": s.audience, "at": s.at, **({"audienceIds": s.audience_ids or [], "hideFrom": s.hide_ids or []} if s.user_id == me.id else {}), "expiresAt": s.at + life, "media": status_media(db, s, me, seen), **__import__("app.moods", fromlist=["extra"]).extra(db, s, me)}
 
-def status_media(db: Session, s: M.Status, me: M.User) -> dict | None:
+def status_media(db: Session, s: M.Status, me: M.User, seen: bool = False) -> dict | None:
     """Mood media is private: only viewers the audience allows get an expiring signed URL (same scheme as chat attachments)."""
-    if not s.media or not status_visible(db, s, me): return None
+    if not s.media or not (seen or status_visible(db, s, me)): return None
     from .routes_media import signed_attachment
     return signed_attachment(s.media)
 
@@ -815,7 +971,7 @@ class StatusMediaIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\
 class StatusIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$")
     kind: Literal["text", "mood", "photo", "video", "voice"]; attachment: StatusMediaIn | None = None; text: str | None = Field(default=None, max_length=300); moji: int | None = Field(default=None, ge=0, le=10000)
-    bg: str | None = Field(default=None, max_length=20); audience: Literal["friends", "close", "public", "selected"] = "friends"
+    bg: str | None = Field(default=None, max_length=20); audience: Literal["friends", "close", "public", "selected", "ghost"] = "friends"
     audienceIds: list[str] = Field(default_factory=list, max_length=256); hideFrom: list[str] = Field(default_factory=list, max_length=256)  # Mood Circle
     hours: int | None = Field(default=None, ge=1, le=72)   # Moments spec: end sooner than the admin maximum (#335)
 @router.post("/status")
@@ -823,6 +979,9 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
     if b.id and (ex := db.get(M.Status, b.id)):
         if ex.user_id != u.id: raise HTTPException(409, "Id in use")
         return status_json(db, ex, u)
+    from . import moods
+    moods.check_post(db, u, b.kind)
+    from .ghost_mood import check; check(db, u, b.audience)
     if b.kind == "text" and not (b.text or "").strip(): raise HTTPException(400, "Write something")
     if b.kind == "mood" and b.moji is None: raise HTTPException(400, "Pick a mood")
     media = None
@@ -836,7 +995,7 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
             if not (mf.mime or "").startswith("audio/"): raise HTTPException(400, "A voice Mood must be audio")
             if mf.duration_sec and mf.duration_sec > 60.5: raise HTTPException(400, "Voice Moods must be 60 seconds or shorter")
         elif mf.kind != ("image" if b.kind == "photo" else "video"): raise HTTPException(400, f"That upload isn't a {b.kind}")
-        if mf.kind == "video" and mf.duration_sec and mf.duration_sec > 60.5: raise HTTPException(400, "Mood videos must be 60 seconds or shorter")
+        moods.check_file(db, u, mf)
         if mf.public: raise HTTPException(400, "That file is already public — upload it fresh for a Mood")
         vault_media(db, mf, u)  # private: served only via signed links handed to allowed viewers
         media = {"url": b.attachment.url, "kind": mf.kind, "mime": mf.mime, "size": mf.size, "durationSec": mf.duration_sec}
@@ -855,11 +1014,11 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
     s = M.Status(id=b.id or M.nid("st"), user_id=u.id, kind=b.kind, text=(b.text or "").strip(), moji=b.moji, bg=b.bg, audience=b.audience, media=media,
                  audience_ids=aud_ids, hide_ids=hide_ids); db.add(s)
     from .moments import set_mood_hours
-    set_mood_hours(db, s.id, b.hours, mood_ttl(db, u)); db.commit()
+    ttl = mood_ttl(db, u); set_mood_hours(db, s.id, moods.hours_for(u, b.hours, ttl), ttl); db.commit()
     return status_json(db, s, u)
 
 @router.get("/status")
-def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user), db: Session = Depends(get_db), place: Literal["hush", "glow"] = "hush"):
     """Last 24 h, newest first, ≤100. Visibility is resolved with two batched lookups (friend rows + blocks), not per status."""
     limit = min(limit, 100)
     fr = {f.user_id: f.close for f in db.scalars(select(M.Friend).where(M.Friend.friend_id == u.id))}  # author → am I close
@@ -869,21 +1028,39 @@ def list_status(limit: int = Query(100, ge=1), u: M.User = Depends(current_user)
     from .content_prefs import active, muted_author
     prefs = active(db, u, "hush"); hidden = prefs["hide"].get("status", set()) | prefs["ni"].get("status", set())  # FSI-3
     from .leaving import gone_for
-    from .moments import mood_life_ms
+    from . import ghost_mood
+    from .moments import mood_ends, mood_life_ms
     ttl_all = mood_ttl(db, u); now_ = M.now_ms()
     def ok(s: M.Status) -> bool:
-        if now_ - s.at > mood_life_ms(db, s.id, ttl_all): return False   # a Mood set to end sooner is gone for everyone
+        if now_ - s.at > mood_life_ms(db, s.id, ttl_all, ends): return False   # a Mood set to end sooner is gone for everyone
         if s.user_id == u.id: return True
         if s.id in hidden or muted_author(prefs, s.user_id, "status"): return False
         if s.user_id not in fr and gone_for(u, db.get(M.User, s.user_id)): return False
         if s.user_id in blocked or s.user_id in muted or u.id in (s.hide_ids or []): return False
         if s.audience == "selected": return u.id in (s.audience_ids or [])
-        return s.audience == "public" or (s.user_id in fr and (s.audience == "friends" or (s.audience == "close" and fr[s.user_id])))
+        return s.audience == "public" or (s.user_id in fr and (s.audience == "friends" or (s.audience == "close" and fr[s.user_id]) or ghost_mood.seen_now(db, s, u)))
     q = select(M.Status).where(M.Status.at > M.now_ms() - mood_ttl(db, u), or_(M.Status.audience == "public", M.Status.user_id.in_(set(fr) | {u.id})))
-    rows = [s for s in db.scalars(q.order_by(M.Status.at.desc()).limit(limit * 3)) if ok(s)][:limit]
-    if rows: db.scalars(select(M.User).where(M.User.id.in_({s.user_id for s in rows}))).all()
+    if place == "glow":      # only Moods for everyone, by people who chose to show theirs there
+        from .glow_visible import Viewer
+        from .moods import chose_glow, in_glow
+        from .realtime import feature
+        if not feature(db, u, "moodGlow"): return []
+        V = Viewer(db, u); q = q.where(M.Status.audience == "public", M.Status.user_id != u.id, M.Status.user_id.in_(chose_glow()), V.authors(M.Status.user_id)); ok_ = ok
+        def ok(s: M.Status) -> bool: return ok_(s) and in_glow(db, s, V)
+    rows = db.scalars(q.order_by(M.Status.at.desc()).limit(limit * 3)).all()
+    ends = mood_ends(db, [s.id for s in rows])
+    _people = db.scalars(select(M.User).where(M.User.id.in_({s.user_id for s in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
+    rows = [s for s in rows if ok(s)][:limit]
     rows.sort(key=lambda s: s.user_id != u.id)
-    return [status_json(db, s, u) for s in rows]
+    return [status_json(db, s, u, mood_life_ms(db, s.id, ttl_all, ends)) for s in rows]
+
+@router.get("/status/{sid}/mood")
+def one_status(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """One Mood, with a fresh link to its file. Ended, deleted, hidden or not for me: the same answer."""
+    from .moments import mood_life_ms
+    s = db.get(M.Status, sid)
+    if not s or s.at <= M.now_ms() - mood_life_ms(db, s.id, mood_ttl(db, u)) or not status_visible(db, s, u): raise HTTPException(404, "This Mood has ended")
+    return status_json(db, s, u)
 
 class ReplyIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 @router.post("/status/{sid}/reply")
@@ -892,7 +1069,10 @@ def reply_status(sid: str, b: ReplyIn, u: M.User = Depends(current_user), db: Se
     from .moments import mood_life_ms
     if not s or s.at <= M.now_ms() - mood_life_ms(db, s.id, mood_ttl(db, u)) or not status_visible(db, s, u): raise HTTPException(404, "Vibe not found")
     if s.user_id == u.id: raise HTTPException(400, "That's your own Vibe")
+    from .moods import need
+    need(db, s, u, "reply")
     c = open_dm(db, u, db.get(M.User, s.user_id)); check_can_send(db, c, u)
+    from .routes_trust import check_message; check_message(db, u, c, b.text)      # a reply is a message
     snippet = s.text[:60] if s.text else {"photo": "photo", "video": "video"}.get(s.kind, "mood")
     m = add_message(db, c, u, "text", f"Replied to your Vibe “{snippet}”: {b.text.strip()}"); db.commit(); publish_msg(db, c, m)
     return {"conv": conv_json(db, c, u), "message": msg_json(db, m, u)}
@@ -901,7 +1081,8 @@ def reply_status(sid: str, b: ReplyIn, u: M.User = Depends(current_user), db: Se
 def delete_status(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = db.get(M.Status, sid)
     if not s or s.user_id != u.id: raise HTTPException(404, "Vibe not found")
-    db.delete(s); db.commit(); return {"ok": True}
+    from .moods import remove
+    remove(db, s, u.handle); db.commit(); return {"ok": True}
 
 # ---------- towns ----------
 def membership(db: Session, t: M.Town, u: M.User) -> M.TownMember | None: return db.get(M.TownMember, (t.id, u.id))
@@ -916,16 +1097,29 @@ def get_town(db: Session, tid: str, u: M.User) -> tuple[M.Town, M.TownMember | N
 def need_role(mem: M.TownMember | None, *roles: str):
     if not mem or mem.role not in roles: raise HTTPException(403, f"Requires town role: {', '.join(roles)}")
 
-def town_json(db: Session, t: M.Town, u: M.User) -> dict:
-    mem = membership(db, t, u); role = mem.role if mem else None
-    n = db.scalar(select(func.count()).select_from(M.TownMember).where(M.TownMember.town_id == t.id))
-    chans = db.scalars(select(M.TownChannel).where(M.TownChannel.town_id == t.id).order_by(M.TownChannel.name)).all()
-    board = db.scalars(select(M.TownBoard).where(M.TownBoard.town_id == t.id).order_by(M.TownBoard.at.desc()).limit(20)).all()
+def towns_json(db: Session, ts: list, u: M.User) -> list[dict]:
+    """Six queries, however many Hoods."""
+    ts = list(ts); ids = [t.id for t in ts]
+    if not ids: return []
+    per = lambda X: dict(db.execute(select(X.town_id, func.count()).where(X.town_id.in_(ids)).group_by(X.town_id)).all())      # noqa: E731
+    mem = {m.town_id: m for m in db.scalars(select(M.TownMember).where(M.TownMember.user_id == u.id, M.TownMember.town_id.in_(ids)))}
+    asked = set(db.scalars(select(M.TownJoinRequest.town_id).where(M.TownJoinRequest.user_id == u.id, M.TownJoinRequest.town_id.in_(ids))))
+    chans: dict = {}; board: dict = {}
+    for c in db.scalars(select(M.TownChannel).where(M.TownChannel.town_id.in_(ids)).order_by(M.TownChannel.name)): chans.setdefault(c.town_id, []).append(c)
+    nr = select(M.TownBoard.id, func.row_number().over(partition_by=M.TownBoard.town_id, order_by=M.TownBoard.at.desc()).label("nr")).where(M.TownBoard.town_id.in_(ids)).subquery()
+    for x in db.scalars(select(M.TownBoard).join(nr, nr.c.id == M.TownBoard.id).where(nr.c.nr <= 20).order_by(M.TownBoard.at.desc())): board.setdefault(x.town_id, []).append(x)
+    n, waiting = per(M.TownMember), per(M.TownJoinRequest)
+    return [_town_json(t, mem.get(t.id), n.get(t.id, 0), chans.get(t.id, []), board.get(t.id, []), t.id in asked, waiting.get(t.id, 0)) for t in ts]
+
+def town_json(db: Session, t: M.Town, u: M.User) -> dict: return towns_json(db, [t], u)[0]
+
+def _town_json(t: M.Town, mem: M.TownMember | None, n: int, chans: list, board: list, asked: bool, waiting: int) -> dict:
+    role = mem.role if mem else None
     return {"id": t.id, "name": t.name, "open": t.open, "hue": t.hue, "about": t.about, "members": n, "role": role,
             "channels": [{"id": c.id, "name": c.name} for c in chans] if (mem or t.open) else [],
             "board": [{"id": x.id, "text": x.text, "at": x.at} for x in board], "invite": t.invite_code if role in ("owner", "admin") else None,
-            "rules": t.rules, "approval": bool(t.approval), "requested": (not mem) and db.get(M.TownJoinRequest, (t.id, u.id)) is not None,
-            "pending": db.scalar(select(func.count()).select_from(M.TownJoinRequest).where(M.TownJoinRequest.town_id == t.id)) if role in ("owner", "admin", "moderator") else None}
+            "rules": t.rules, "approval": bool(t.approval), "requested": (not mem) and asked,
+            "pending": waiting if role in ("owner", "admin", "moderator") else None}
 
 def new_code() -> str: return secrets.token_urlsafe(6).replace("-", "x").replace("_", "y").upper()
 
@@ -934,7 +1128,7 @@ def list_towns(limit: int = Query(100, ge=1), offset: int = Query(0, ge=0), u: M
     """Open towns + towns I belong to, ≤100 per page (offset paging)."""
     mine = select(M.TownMember.town_id).where(M.TownMember.user_id == u.id)
     q = select(M.Town).where(M.Town.suspended == False, or_(M.Town.open == True, M.Town.id.in_(mine))).order_by(M.Town.at, M.Town.id)  # noqa: E712
-    return [town_json(db, t, u) for t in db.scalars(q.offset(offset).limit(min(limit, 100)))]
+    return towns_json(db, db.scalars(q.offset(offset).limit(min(limit, 100))).all(), u)
 
 class TownIn(BaseModel):
     name: str = Field(min_length=3, max_length=60); open: bool = True; about: str = Field(default="", max_length=500); hue: int | None = Field(default=None, ge=0, le=360)
@@ -950,14 +1144,32 @@ def get_town_ep(tid: str, u: M.User = Depends(current_user), db: Session = Depen
     t, _ = get_town(db, tid, u); return town_json(db, t, u)
 
 class JoinIn(BaseModel): code: str | None = Field(default=None, max_length=20); acceptRules: bool = False; note: str | None = Field(default=None, max_length=200)
+def _code_ok(t: M.Town, code: str | None) -> bool:
+    return bool(t.invite_code and code and hmac.compare_digest(code.strip().upper().encode(), t.invite_code.encode()))
+
+def _code_try(u: M.User):
+    """Codes can't be tried one after another: 20 in 10 minutes, for looking and for joining together."""
+    from .ratelimit import limiter, _deny
+    if retry := limiter.hit(f"town.invited:{u.id}", 20, 600): _deny(retry)
+
+class InvitedIn(BaseModel): code: str = Field(default="", max_length=20)
+@router.post("/towns/{tid}/invited")
+def invited_to(tid: str, b: InvitedIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What somebody with an invitation sees of a closed Hood before joining: its name, words and rules. One answer for every other case."""
+    _code_try(u)
+    t = db.get(M.Town, tid)
+    ok = t and not t.suspended and _code_ok(t, b.code) and not db.get(M.TownBan, (t.id, u.id))
+    if not ok: raise HTTPException(404, "This invitation is no longer valid")
+    return {k: v for k, v in town_json(db, t, u).items() if k in ("id", "name", "about", "members", "rules", "approval", "requested")}
+
 @router.post("/towns/{tid}/join")
 def join(tid: str, b: JoinIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     t = db.get(M.Town, tid)
     if not t or t.suspended: raise HTTPException(404, "Town not found")
     if membership(db, t, u): raise HTTPException(409, "Already a member")
     if db.get(M.TownBan, (t.id, u.id)): raise HTTPException(403, "You've been removed from this Hood by its moderators")
-    code = ((b and b.code) or "").strip().upper()
-    invited = bool(t.invite_code and code and hmac.compare_digest(code, t.invite_code))
+    if b and b.code: _code_try(u)      # counted before it is compared: after 20 tries the right code waits too
+    invited = _code_ok(t, b and b.code)
     if not t.open and not invited: raise HTTPException(403, "This town needs a valid invite code")
     from .realtime import feature
     watch = feature(db, u, "hoodWatch")
@@ -969,9 +1181,12 @@ def join(tid: str, b: JoinIn | None = None, u: M.User = Depends(current_user), d
 
 @router.post("/towns/{tid}/leave")
 def leave(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    db.get(M.Town, tid, with_for_update=True)          # before any member is read: not while the Hood is being handed over
     t, mem = get_town(db, tid, u)
     if not mem: raise HTTPException(409, "Not a member")
-    if mem.role == "owner": raise HTTPException(409, "Owners can't leave — transfer or delete the town")
+    if mem.role == "owner":
+        from .realtime import feature
+        raise HTTPException(409, "Hand the Hood to one of its admins first. Then you can leave" if feature(db, u, "hoodWatch") else "The owner can't leave the Hood")
     db.delete(mem); db.commit(); return {"ok": True}
 
 class ChannelIn(BaseModel): name: str = Field(min_length=1, max_length=30)
@@ -1000,15 +1215,20 @@ def channel_messages(tid: str, cid: str, limit: int = Query(100, ge=1), before: 
     q = select(M.TownMessage).where(M.TownMessage.channel_id == ch.id)
     if before is not None: q = q.where(M.TownMessage.at < before)
     rows = list(reversed(db.scalars(q.order_by(M.TownMessage.at.desc(), M.TownMessage.id.desc()).limit(min(limit, 100))).all()))
-    if rows: db.scalars(select(M.User).where(M.User.id.in_({m.sender for m in rows}))).all()
-    return [tmsg_json(m, u, db) for m in rows]
+    _people = db.scalars(select(M.User).where(M.User.id.in_({m.sender for m in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
+    from .v2common import blocked_with
+    away = set() if mem.role in ("owner", "admin", "moderator") else blocked_with(db, u.id, {m.sender for m in rows})      # who keeps order sees everything
+    return [tmsg_json(m, u, db) for m in rows if m.sender not in away]
 
 class TownMsgIn(BaseModel): text: str = Field(min_length=1, max_length=2000)
 @router.post("/towns/{tid}/channels/{cid}/messages")
 def channel_send(tid: str, cid: str, b: TownMsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     t, mem = get_town(db, tid, u)
     if not mem: raise HTTPException(403, "Join the town to post")
-    ch = get_channel(db, t, cid); m = M.TownMessage(channel_id=ch.id, sender=u.id, text=b.text.strip()); db.add(m); db.commit(); return tmsg_json(m, u, db)
+    ch = get_channel(db, t, cid); m = M.TownMessage(channel_id=ch.id, sender=u.id, text=b.text.strip()); db.add(m); db.flush()
+    if t.open and not t.approval:      # a public group: anyone can join and read it. Never a closed Hood, never a chat
+        from . import safety_words; safety_words.look(db, u, "hush", m.text, f"hood:{t.id}:{m.id}")
+    db.commit(); return tmsg_json(m, u, db)
 
 class BoardIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 @router.post("/towns/{tid}/board")
@@ -1033,6 +1253,7 @@ def invite(tid: str, b: InviteIn | None = None, u: M.User = Depends(current_user
 class RoleIn(BaseModel): role: Literal["admin", "moderator", "member"]
 @router.patch("/towns/{tid}/members/{uid}")
 def set_role(tid: str, uid: str, b: RoleIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    db.get(M.Town, tid, with_for_update=True)          # not while the Hood is being handed over (routes_social2.hood_owner)
     t, mem = get_town(db, tid, u); need_role(mem, "owner")
     target = db.get(M.TownMember, (t.id, uid))
     if not target: raise HTTPException(404, "Not a member")

@@ -116,7 +116,7 @@ Hush|Chat Notes|Shared notes in a group|
 Hush|Party Chat|A group that vanishes in 24 hours|NewChat
 Hush|Passkey Entry|Sign in with a passkey|
 Both|Push Pulse|Real push notifications|
-Both|E2E Lock|End-to-end encrypted chats (audited protocol)|
+Both|E2E Lock|End-to-end encryption for more of Hush|
 Both|Hop Back|Switch modules and land exactly where you left off|Home
 Both|Hop Share|Long-press share to send a Drop to your latest chat|Explore
 Glow|Glow Hub|Help, House Rules, Privacy Promise in one place|ContentHub

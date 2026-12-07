@@ -43,7 +43,8 @@ def check_send(db, c: M.Conv, u: M.User, text: str | None, encrypted: bool):
 
 @router.get("/conv/{cid}/group/extras")
 def extras(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    RG = _g(); c = RG.group(db, cid, u); d = meta(db, cid); t = now_ms(); adm = RG.role(c, u.id) in ("owner", "admin")
+    from .private_chats import reading
+    RG = _g(); c = RG.group(db, cid, u); reading(db, u, c); d = meta(db, cid); t = now_ms(); adm = RG.role(c, u.id) in ("owner", "admin")
     out = {"labels": d["labels"] if on(db, 29, G["labels"]) else {}, "muted": {k: v for k, v in d["muted"].items() if v > t},
            "restricted": {k: v for k, v in d["restricted"].items() if v > t}}
     if adm: out |= {"keywords": d["keywords"], "notes": d["notes"] if on(db, 30, MOD["notes"]) else {}}
@@ -66,7 +67,7 @@ def member(cid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_
     if "label" in b:
         need(db, 29, G["labels"]); v = b["label"]
         if v is None: d["labels"].pop(uid, None)
-        elif not isinstance(v, str) or not 0 < len(v) <= 24: raise HTTPException(400, "label up to 24 chars")
+        elif not isinstance(v, str) or not 0 < len(v) <= 24: raise HTTPException(400, "A label can be up to 24 characters")
         else: d["labels"][uid] = v
     for key, field, area in (("muteMin", "muted", "mute"), ("restrictMin", "restricted", "restrict")):
         if key in b:
@@ -78,7 +79,7 @@ def member(cid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_
     if "note" in b:
         need(db, 30, MOD["notes"]); v = b["note"]
         if v is None: d["notes"].pop(uid, None)
-        elif not isinstance(v, str) or len(v) > 500: raise HTTPException(400, "note up to 500 chars")
+        elif not isinstance(v, str) or len(v) > 500: raise HTTPException(400, "A note can be up to 500 characters")
         else: d["notes"][uid] = v
     save(db, cid, d); db.commit(); return extras(cid, u, db)
 
@@ -86,13 +87,14 @@ def member(cid: str, uid: str, b: dict = Body(...), u: M.User = Depends(current_
 def files(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = _g().group(db, cid, u); need(db, 29, G["files"])
     from .routes_chat import live_filter
+    from .private_chats import reading; reading(db, u, c)
     from .routes_media import signed_attachment
     # As the chat's own media list: nothing that is opened once (Zaps too), has faded, isn't sent yet, is encrypted, or was hidden by this person. Each of these links opens the file.
     hidden = set(((c.state or {}).get(u.id) or {}).get("hidden") or [])
     rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False, M.ChatMsg.attachment.is_not(None), M.ChatMsg.enc.is_(None),  # noqa: E712
                                               M.ChatMsg.kind.not_in(("snap", "viewonce")), live_filter(now_ms()))
                       .order_by(M.ChatMsg.at.desc()).limit(200)).all()
-    return {"items": [{"messageId": m.id, "sender": m.sender, "at": m.at, "attachment": signed_attachment(m.attachment)} for m in rows
+    return {"items": [{"messageId": m.id, "sender": m.sender, "at": m.at, "attachment": signed_attachment(m.attachment, db=db, viewer=u.id, conv=c)} for m in rows
                       if m.id not in hidden and not (m.attachment or {}).get("viewOnce")]}
 
 @router.get("/conv/{cid}/group/modlog")

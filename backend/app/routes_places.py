@@ -57,14 +57,15 @@ def _known_places(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     """Labels that at least PEOPLE visible, public accounts used, counted by person without the asker and whoever is blocked either way; and the asker's own, with their own position.
     A crowd's label is a name only. Any number made of their positions, an average or a middle, can be steered by somebody's own accounts until it tells where one person is."""
     from .private_account import private_rows
-    from .routes_feed import blocked_ids
+    from .routes_search2 import SCAN
     ok = [M.Post.place.isnot(None), M.Post.audience == "public", M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.place.icontains(q, autoescape=True)]  # noqa: E712
-    of = [M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False)), M.Post.author_id.not_in(select(M.User.id).where(private_rows()))]  # noqa: E712
+    of = [M.Post.id.in_(select(M.Post.id).order_by(M.Post.at.desc()).limit(SCAN)),      # place has no index: other people's labels come from the newest posts
+          M.Post.author_id.in_(select(M.User.id).where(M.User.suspended == False)), M.Post.author_id.not_in(select(M.User.id).where(private_rows()))]  # noqa: E712
     n = func.count(func.distinct(M.Post.author_id))
     labels = [p for p in db.scalars(select(M.Post.place).where(*ok, *of).group_by(M.Post.place).having(n >= PEOPLE).order_by(n.desc(), M.Post.place).limit(LABELS)) if not COORDS.search(p)]
     used: dict = {}
     for p, a in db.execute(select(M.Post.place, M.Post.author_id).where(*ok, *of, M.Post.place.in_(labels)).distinct()) if labels else (): used.setdefault(p, set()).add(a)
-    everyone = {a for x in used.values() for a in x}; hide = blocked_ids(db, u) | {u.id}
+    everyone = {a for x in used.values() for a in x}; hide = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id).among(everyone) | {u.id}
     gone = {i for i, s in db.execute(select(M.User.id, M.User.settings).where(M.User.id.in_(everyone))) if (s or {}).get("deletedAt") or (s or {}).get("deleteAt")} if everyone else set()
     own = {p: (la, ln) for p, la, ln in db.execute(select(M.Post.place, func.avg(M.Post.lat), func.avg(M.Post.lng)).where(*ok, M.Post.author_id == u.id).group_by(M.Post.place).order_by(M.Post.place).limit(LABELS)) if not COORDS.search(p)}
     out = [(len(x - gone - hide), p, own.pop(p, (None, None))) for p, x in used.items() if len(x - gone - hide) >= PEOPLE]
@@ -72,20 +73,28 @@ def _known_places(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     return [{"name": p, "address": "", "lat": coarse(la), "lng": coarse(ln), "placeId": None, "source": "vibeloop"} for _, p, (la, ln) in sorted(out, key=lambda o: (-o[0], o[1]))[:limit]]
 
 
+def _found(db: Session, u: M.User, q: str) -> list[dict]:
+    """Without a maps company: the imported places (R154, when on for this person), then labels people use."""
+    from .travel import search as imported
+    out = imported(db, u, q); names = {x["name"].lower() for x in out}
+    return (out + [x for x in _known_places(db, u, q, 10) if x["name"].lower() not in names])[:10]
+
+
 @router.get("/places/search")
 def search(q: str = Query(..., min_length=2, max_length=80), lat: float | None = Query(None, ge=-90, le=90),
            lng: float | None = Query(None, ge=-180, le=180), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     key = _key(db)
-    if not key: return {"items": _known_places(db, u, q, 10), "provider": "vibeloop"}
+    if not key: return {"items": _found(db, u, q), "provider": "vibeloop"}
     params = {"query": q, "key": key, "language": "en", "region": "in"}
     if lat is not None and lng is not None: params |= {"location": f"{coarse(lat)},{coarse(lng)}", "radius": 20000}
+    db.commit()      # nothing is held while Google is asked
     try:
         r = httpx.get(f"{GOOGLE}/place/textsearch/json", params=params, timeout=TIMEOUT); d = r.json()
     except (httpx.HTTPError, ValueError):
-        return {"items": _known_places(db, u, q, 10), "provider": "vibeloop", "degraded": True}
+        return {"items": _found(db, u, q), "provider": "vibeloop", "degraded": True}
     if d.get("status") not in ("OK", "ZERO_RESULTS"):
-        return {"items": _known_places(db, u, q, 10), "provider": "vibeloop", "degraded": True}
+        return {"items": _found(db, u, q), "provider": "vibeloop", "degraded": True}
     items = [{"name": x.get("name", "")[:120], "address": x.get("formatted_address", "")[:200],
               "lat": x["geometry"]["location"]["lat"], "lng": x["geometry"]["location"]["lng"],  # public place, exact is fine
               "placeId": x.get("place_id"), "source": "google"} for x in (d.get("results") or [])[:10]]
@@ -95,16 +104,17 @@ def search(q: str = Query(..., min_length=2, max_length=80), lat: float | None =
 @router.get("/places/reverse")
 def reverse(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-180, le=180),
             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """Name of the area around the user's position — locality level only, coordinates rounded."""
+    """Name of the area around the user's position — locality level only, coordinates rounded. "" when there is none: numbers aren't a name (serial.no_coords refuses them)."""
     _on(db, u)
     la, ln = coarse(lat), coarse(lng); key = _key(db)
     if key:
+        db.commit()      # nothing is held while Google is asked
         try:
             d = httpx.get(f"{GOOGLE}/geocode/json", params={"latlng": f"{la},{ln}", "key": key, "result_type": "sublocality|locality"}, timeout=TIMEOUT).json()
             res = (d.get("results") or [])
             if res: return {"name": res[0].get("formatted_address", "")[:120], "lat": la, "lng": ln, "approximate": True}
         except (httpx.HTTPError, ValueError): pass
-    return {"name": f"Near {la:.2f}, {ln:.2f}", "lat": la, "lng": ln, "approximate": True}
+    return {"name": "", "lat": la, "lng": ln, "approximate": True}
 
 
 @router.get("/places/preview")
@@ -112,9 +122,10 @@ def preview(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-
             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     key = _key(db)
-    if not key: raise HTTPException(404, "Map previews need the Maps key (Admin → Plugs → Maps)")
+    if not key: raise HTTPException(404, "Map previews aren't available right now")
     la, ln = coarse(lat), coarse(lng); ck = (la, ln, zoom)
     if ck not in _preview_cache:
+        db.commit()      # nothing is held while Google is asked
         try:
             r = httpx.get(f"{GOOGLE}/staticmap", params={"center": f"{la},{ln}", "zoom": zoom, "size": "600x300", "scale": 2,
                                                          "markers": f"color:0x1B2A7A|{la},{ln}", "key": key}, timeout=TIMEOUT)
@@ -145,10 +156,10 @@ def nearby(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-1
     la, ln = coarse(lat), coarse(lng); cells = lambda mid, d: ((round(mid * 100) - math.ceil(d * 100)) / 100 - 0.005, (round(mid * 100) + math.ceil(d * 100)) / 100 + 0.005)      # whole areas: the stored number decides nothing at the edge
     (la0, la1), (ln0, ln1) = cells(la, radiusKm / 111.0), cells(ln, radiusKm / 111.0 * 1.5)
     box = and_(M.Post.lat.between(la0, la1), M.Post.lng.between(ln0, ln1))
-    hide = blocked_ids(db, u)
     rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", box, func.trim(func.coalesce(M.Post.place, "")) != "",  # noqa: E712  (no place: its stored position is nobody's to find)
-                                           M.Post.author_id.not_in(hide or {""})).order_by(M.Post.at.desc()).offset(cursor).limit(60)).all()
-    out = [(p, _km(la, ln, *at)) for p in rows if (at := area(p)) and can_see(db, p, u)]
+                                           __import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(M.Post.author_id, u.id)).order_by(M.Post.at.desc()).offset(cursor).limit(60)).all()
+    _hid = __import__("app.routes_v6", fromlist=["hidden_private"]).hidden_private(db, u).load(p.author_id for p in rows)   # scale: authors and pending once per page
+    out = [(p, _km(la, ln, *at)) for p in rows if (at := area(p)) and can_see(db, p, u, None, _hid)]
     out = [(p, k) for p, k in out if k <= radiusKm][:30]
     items = posts_json(db, [p for p, _ in out], u)
     for it, (_, k) in zip(items, out):

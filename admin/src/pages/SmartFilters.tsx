@@ -6,7 +6,8 @@
       languages, font, animation, default style, plans. Every action needs a reason and is audited by the server.
    Places and times are placeholders ({city}, {time}, …) the phone fills from what the person chose; the server refuses coordinates. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api } from '../api';
+import { api, useSettingsChanged } from '../api';
+import { PhotoLooks, FilterPerson } from './StaffTools';
 import { KIT } from '../App';
 
 type Layer = Record<string, unknown>;
@@ -23,7 +24,7 @@ function set(o: Layer, path: string, v: unknown): Layer {
   const [k, ...rest] = path.split('.'); const cur = (o[k] && typeof o[k] === 'object' ? o[k] : {}) as Layer;
   return { ...o, [k]: rest.length ? set(cur, rest.join('.'), v) : v };
 }
-const SAMPLE: Record<string, string> = { city: 'Madurai', district: 'Madurai', state: 'Tamil Nadu', time: '06:30 AM', date: '01 Dec', weekday: 'Monday', month: 'December', year: '2026', weather: 'Rainy', name: 'Riya' };
+const SAMPLE: Record<string, string> = { city: 'Madurai', district: 'Madurai', state: 'Tamil Nadu', time: '06:30 AM', date: '01 Dec', weekday: 'Monday', month: 'December', year: '2026', weather: 'Rainy', name: 'Name' };
 const fill = (s: string) => s.replace(/\{([a-z]+)\}/gi, (_, k: string) => SAMPLE[k] ?? `{${k}}`);
 
 export function SmartFilters() {
@@ -36,7 +37,7 @@ export function SmartFilters() {
     try { const l = await api<{ layers: Record<string, Layer> }>('/admin/config/layers'); setBase(l.layers.base ?? {}); setList(await api<List>('/admin/smart-filters/templates')); setErr(null); }
     catch (e) { setErr((e as Error).message); }
   }, []);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load]); useSettingsChanged(load);
   const run = async (f: () => Promise<unknown>, done: string) => { setBusy(true); setMsg(null); try { await f(); setMsg(done); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const saveBase = (next: Layer, done: string) => run(() => api('/admin/config/base', { method: 'PUT', body: next }), done);
   const ok = reason.trim().length >= 5;
@@ -116,6 +117,8 @@ export function SmartFilters() {
           <tbody>{cur.history.map(h => <tr key={`${h.version}-${h.at}`}><td>v{h.version}</td><td>{h.what}</td><td>{h.by}</td><td>{when(h.at)}</td><td className="small">{h.reason}</td>
             <td>{h.version !== cur.version ? <button className="btn sm ghost" disabled={busy || !ok} onClick={() => act(cur, 'restore', { version: h.version })}>Restore as draft</button> : null}</td></tr>)}</tbody></table>
       </Card> : null}
+      <PhotoLooks />
+      <FilterPerson />
     </div>
   );
 }

@@ -1,5 +1,5 @@
 // VibeLoop signature features, each behind an admin switch (features.feedDial / moodRing / echoes):
-//  • Streamdial — the user tunes their own For You (Friends ↔ Discover, Calm ↔ Hype).
+//  • Streamdial — the user tunes their own For You (Friends to Discover, Calm to Hype).
 //  • Mood Ring — a person's live Mood colours the ring around their avatar everywhere.
 //  • Echo — 10-second voice reactions on a Drop.
 import { t as $t } from '../lib/config';
@@ -17,6 +17,7 @@ import { useVoiceRecorder, VoicePlayer } from '../chat/VoiceNote';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { ago } from '../lib/util';
 import { absUrl } from '../chat/media';
+import { clipSource } from '../lib/showUrl';
 
 // ---------- Streamdial ----------
 const STEPS = [0, 0.25, 0.5, 0.75, 1];
@@ -35,16 +36,18 @@ function Dial({ left, right, value, onChange }: { left: string; right: string; v
   );
 }
 export function FeedDial({ onChanged }: { onChanged: () => void }) {
+  const [err, setErr] = useState(''); const saved = React.useRef<any>(null);   // what the server has: a refused change goes back to it
   const on = useFeature('feedDial'); const [open, setOpen] = useState(false); const [d, setD] = useState<{ friends: number; hype: number; boosts?: boolean } | null>(null);
-  useEffect(() => { if (on && open && !d && online()) call<any>('GET', '/me/feed-dial').then(setD).catch(() => {}); }, [open]);
+  useEffect(() => { if (on && open && !d && online()) call<any>('GET', '/me/feed-dial').then(r => { saved.current = r; setD(r); }).catch(() => {}); }, [open]);
   if (!on || !online()) return null;
-  const save = (next: { friends: number; hype: number; boosts?: boolean }) => { setD(next); call('PUT', '/me/feed-dial', next).then(onChanged).catch(() => {}); };
+  const save = (next: { friends: number; hype: number; boosts?: boolean }) => { setD(next); setErr(''); call('PUT', '/me/feed-dial', next).then(() => { saved.current = next; onChanged(); }).catch(e => { setD(x => (x === next ? saved.current : x)); setErr(e?.message ?? 'Not saved. Please try again.'); }); };
   return (
     <View style={{ marginTop: S.sm }}>
       <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', minHeight: 44 }}>
-        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.Signature.streamdial", "Streamdial")}</Text><Text style={T.small}>· you own your algorithm</Text>
+        <Icon name="wand" size={16} color={C.violet} /><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.components.Signature.streamdial", "Streamdial")}</Text><Text style={[T.small, { flexShrink: 1 }]} numberOfLines={1}>· you own your algorithm</Text>
       </Pressable>
       {open && d ? <View style={{ backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg, marginTop: S.sm, borderWidth: 1, borderColor: C.line }}>
+        {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
         <Dial left="Discover" right="Friends" value={d.friends} onChange={v => save({ ...d, friends: v })} />
         <Dial left="Calm" right="Hype" value={d.hype} onChange={v => save({ ...d, hype: v })} />
         <Pressable onPress={() => save({ ...d, boosts: d.boosts === false })} accessibilityRole="switch" accessibilityState={{ checked: d.boosts !== false }} aria-checked={d.boosts !== false} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 }}>
@@ -92,14 +95,14 @@ export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor
         <Icon name="mic" size={18} color={C.violet} />
         <View style={{ flex: 1 }}><Text style={T.h3}>{$t("app.components.Signature.echoes", "Echoes ·")} {items.length}</Text><Text style={T.small}>10-second voice reactions</Text></View>
         {Platform.OS !== 'web' ? <Pressable onPressIn={rec.start} onPressOut={() => rec.stop(true)} disabled={busy} accessibilityRole="button" accessibilityLabel={$t("app.components.Signature.hold_to_record_an_echo", "Hold to record an Echo")}
-          style={{ paddingHorizontal: 14, height: 40, borderRadius: 20, backgroundColor: rec.on ? C.danger : C.violet, alignItems: 'center', justifyContent: 'center' }}>
+          style={{ paddingHorizontal: 14, minHeight: 44, borderRadius: 22, backgroundColor: rec.on ? C.danger : C.violet, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ color: '#fff', fontWeight: '700' }}>{busy ? 'Posting…' : rec.on ? 'Release to post' : 'Hold to Echo'}</Text></Pressable> : <Text style={T.small}>{$t("app.components.Signature.record_in_the_app", "Record in the app")}</Text>}
       </View>
       {items.map(e => (
         <View key={e.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: S.md }}>
           <MoodAvatar userId={e.user?.id} name={e.user?.name ?? '?'} hue={e.user?.hue} size={30} uri={e.user?.avatar} />
-          <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 12 }} numberOfLines={1}>{e.user?.handle} <Text style={T.small}>{ago(e.at)}</Text></Text><VoicePlayer uri={absUrl(e.url)} me={false} durationSec={e.durationSec} /></View>
-          {e.mine || isAuthor ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `/echoes/${e.id}`).then(load).catch(err => show(err.message, 'err'))} hitSlop={8} accessibilityLabel={$t("app.components.Signature.delete_echo", "Delete Echo")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable> : null}
+          <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }} numberOfLines={1}>{e.user?.handle} <Text style={T.small}>{ago(e.at)}</Text></Text><VoicePlayer uri={absUrl(e.url)} me={false} durationSec={e.durationSec} /></View>
+          {e.mine || isAuthor ? <Pressable accessibilityRole="button" onPress={() => call('DELETE', `/echoes/${e.id}`).then(load).catch(err => show(err.message, 'err'))} hitSlop={14} accessibilityLabel={$t("app.components.Signature.delete_echo", "Delete Echo")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable> : null}
         </View>))}
     </View>
   );
@@ -107,7 +110,7 @@ export function EchoPanel({ postId, isAuthor, show }: { postId: string; isAuthor
 
 // ---------- Canvas audio layer ----------
 export function CanvasAudio({ url, title }: { url: string; title?: string }) {
-  const player = useAudioPlayer(absUrl(url)); const st = useAudioPlayerStatus(player);
+  const player = useAudioPlayer(clipSource(absUrl(url))); const st = useAudioPlayerStatus(player);
   const pct = st.duration ? Math.min(100, (st.currentTime / st.duration) * 100) : 0;
   return (
     <Pressable onPress={() => (st.playing ? player.pause() : (st.currentTime >= (st.duration || 0) - 0.1 && player.seekTo(0), player.play()))} accessibilityRole="button" accessibilityLabel={st.playing ? 'Pause Canvas audio' : 'Play Canvas audio'}

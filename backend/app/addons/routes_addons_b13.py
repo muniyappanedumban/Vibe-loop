@@ -15,6 +15,7 @@ from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, U
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
 from .. import models as M
+from ..adult import is_known_adult, may_meet, need_adult
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
 from ..routes_addons import on, need, push, who, push_always
@@ -86,9 +87,8 @@ class B13Signup(Base):
 # ============================== helpers ==============================
 def blocked_ids(db: Session, uid: str) -> set[str]:
     """Everyone I blocked plus everyone who blocked me."""
-    from ..leaving import away_ids
-    from ..v2common import pending_deletion_ids   # also covers deactivated accounts (deactivate branch)
-    return away_ids(db, uid) | (pending_deletion_ids(db) - {uid})
+    from ..leaving import Away     # away_ids() ∪ pending deletions == away_ids() (it holds them): asked about the people in hand, no platform-wide set
+    return Away(db, uid)
 
 def not_restricted(u: M.User):
     from ..routes_trust import assert_not_restricted
@@ -121,7 +121,8 @@ def question_json(db: Session, q: B13Question, me: M.User, full: bool = False, h
            "answers": n, "solved": q.best_answer_id is not None}
     if full:
         hide = hide if hide is not None else blocked_ids(db, me.id)
-        rows = [a for a in db.scalars(select(B13Answer).where(B13Answer.question_id == q.id)) if a.user_id not in hide]
+        _all = list(db.scalars(select(B13Answer).where(B13Answer.question_id == q.id))); hide.load(a.user_id for a in _all) if hasattr(hide, "load") else None
+        rows = [a for a in _all if a.user_id not in hide]
         rows.sort(key=lambda a: (a.id != q.best_answer_id, -len(a.upvotes or []), a.at))
         out["list"] = [answer_json(db, a, me, q.best_answer_id) for a in rows]
         out["myAnswer"] = next((x for x in out["list"] if x["mine"]), None)
@@ -147,7 +148,10 @@ def q_list(tag: str | None = Query(None, max_length=24), q: str | None = Query(N
     elif filter == "open": s = s.where(B13Question.best_answer_id.is_(None))
     elif filter == "solved": s = s.where(B13Question.best_answer_id.is_not(None))
     t = tag.strip().lstrip("#").lower() if tag else None
-    rows = [x for x in db.scalars(s) if x.user_id not in hide and (not t or t in (x.tags or [])) and visible_user(db, x.user_id)]
+    from ..leaving import pre
+    from ..v2common import people
+    rows = pre(hide, db.scalars(s)); _people = people(db, (x.user_id for x in rows))
+    rows = [x for x in rows if x.user_id not in hide and (not t or t in (x.tags or [])) and visible_user(db, x.user_id)]
     tags: dict[str, int] = {}
     for x in db.scalars(select(B13Question).order_by(B13Question.at.desc()).limit(300)):
         if x.user_id in hide: continue
@@ -313,7 +317,10 @@ def guide_list(city: str | None = Query(None, max_length=60), view: str = Query(
     if city and city.strip(): s = s.where(B13Guide.city == city_norm(city))
     if view == "mine": s = s.where(B13Guide.user_id == u.id)
     hide = blocked_ids(db, u.id)
-    rows = [g for g in db.scalars(s) if g.user_id not in hide and visible_user(db, g.user_id) and (view != "following" or u.id in (g.followers or []))]
+    from ..leaving import pre
+    from ..v2common import people
+    rows = pre(hide, db.scalars(s)); _people = people(db, (g.user_id for g in rows))
+    rows = [g for g in rows if g.user_id not in hide and visible_user(db, g.user_id) and (view != "following" or u.id in (g.followers or []))]
     cities = [c for c, in db.execute(select(B13Guide.city).group_by(B13Guide.city).order_by(func.count().desc()).limit(20))]
     return {"cities": cities, "guides": [guide_json(db, g, u) for g in rows[:60]]}
 
@@ -326,7 +333,7 @@ def guide_gem_picks(q: str | None = Query(None, max_length=60), u: M.User = Depe
     if q and q.strip():
         k = f"%{q.strip().replace('%', '').replace('_', '')}%"; s = s.where(or_(G.name.ilike(k), G.area.ilike(k)))
     hide = blocked_ids(db, u.id)
-    return {"enabled": True, "gems": [{"id": g.id, "name": g.name, "area": g.area, "category": g.category} for g in db.scalars(s) if g.user_id not in hide][:40]}
+    return {"enabled": True, "gems": [{"id": g.id, "name": g.name, "area": g.area, "category": g.category} for g in __import__("app.leaving", fromlist=["pre"]).pre(hide, db.scalars(s)) if g.user_id not in hide][:40]}
 
 @router.post("/addons/b13/guides")
 def guide_create(b: GuideIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -445,10 +452,13 @@ def lang_matches(lang: str | None = Query(None, max_length=5), u: M.User = Depen
     pending = {r.to_id: r.status for r in db.scalars(select(B13LangRequest).where(B13LangRequest.from_id == u.id))}
     pending.update({r.from_id: ("incoming" if r.status == "pending" else r.status) for r in db.scalars(select(B13LangRequest).where(B13LangRequest.to_id == u.id))})
     out = []
-    for p in db.scalars(select(B13LangProfile).where(B13LangProfile.open == True, B13LangProfile.user_id != u.id).limit(1000)):  # noqa: E712
+    from ..v2common import people
+    rows = __import__("app.leaving", fromlist=["pre"]).pre(hide, db.scalars(select(B13LangProfile).where(B13LangProfile.open == True, B13LangProfile.user_id != u.id).limit(1000)))  # noqa: E712
+    _people = people(db, (p.user_id for p in rows))
+    for p in rows:
         if p.user_id in hide or not visible_user(db, p.user_id): continue
         teach_me, teach_them = complement(me, p)
-        if not teach_me or not teach_them or (lang and lang not in teach_me): continue
+        if not teach_me or not teach_them or (lang and lang not in teach_me) or not may_meet(db, u, db.get(M.User, p.user_id)): continue
         out.append({**profile_json(db, p, u), "teachesYou": teach_me, "learnsFromYou": teach_them, "request": pending.get(p.user_id), "score": len(teach_me) + len(teach_them)})
     out.sort(key=lambda x: (-x["score"], -x["at"]))
     return out[:50]
@@ -462,7 +472,7 @@ def lang_request(b: LangReqIn, u: M.User = Depends(current_user), db: Session = 
     me = my_profile(db, u)
     if not me: raise HTTPException(409, "Set up your languages first")
     them = db.scalar(select(B13LangProfile).where(B13LangProfile.user_id == b.to))
-    if not them or not them.open or not visible_user(db, b.to) or blocked_between(db, u.id, b.to): raise HTTPException(404, "That person isn't on the board")
+    if not them or not them.open or not visible_user(db, b.to) or blocked_between(db, u.id, b.to) or not may_meet(db, u, db.get(M.User, b.to)): raise HTTPException(404, "That person isn't on the board")
     teach_me, teach_them = complement(me, them)
     if not teach_me or not teach_them: raise HTTPException(400, "Your languages don't complement each other")
     if db.scalar(select(B13LangRequest).where(B13LangRequest.from_id == b.to, B13LangRequest.to_id == u.id)): raise HTTPException(409, "They already sent you a request — check your inbox")
@@ -481,7 +491,7 @@ def lang_respond(rid: str, b: RespondIn, u: M.User = Depends(current_user), db: 
     r = db.get(B13LangRequest, rid)
     if not r or r.to_id != u.id: raise HTTPException(404, "Request not found")
     if r.status != "pending": raise HTTPException(409, "You already answered this request")
-    if b.accept and (r.from_id in blocked_ids(db, u.id) or not visible_user(db, r.from_id)): raise HTTPException(404, "Request not found")
+    if b.accept and (r.from_id in blocked_ids(db, u.id) or not visible_user(db, r.from_id) or not may_meet(db, u, db.get(M.User, r.from_id))): raise HTTPException(404, "Request not found")
     r.status = "accepted" if b.accept else "declined"; db.commit()
     if b.accept: push(r.from_id, "You have a new language buddy", f"{u.name} accepted — say hi in chat", "TongueSwap")
     return request_json(db, r, u)
@@ -536,14 +546,16 @@ def need_list(cause: str | None = Query(None, pattern=CAUSE_RE), view: str = Que
     else: s = s.where(B13Need.id.in_(select(B13Signup.need_id).where(B13Signup.user_id == u.id))).order_by(B13Need.starts_at.desc())
     if cause: s = s.where(B13Need.cause == cause)
     hide = blocked_ids(db, u.id)
-    return {"causes": CAUSES, "needs": [need_json(db, n, u) for n in db.scalars(s.limit(200)) if n.user_id not in hide and visible_user(db, n.user_id)][:60]}
+    from ..v2common import people
+    rows = __import__("app.leaving", fromlist=["pre"]).pre(hide, db.scalars(s.limit(200))); _people = people(db, (n.user_id for n in rows))
+    return {"causes": CAUSES, "needs": [need_json(db, n, u) for n in [n for n in rows if n.user_id not in hide and visible_user(db, n.user_id) and (view != "upcoming" or n.user_id == u.id or (is_known_adult(u) and is_known_adult(db.get(M.User, n.user_id))))][:60]]}
 
 class NeedIn(BaseModel):
     cause: str = Field(pattern=CAUSE_RE); title: str = Field(min_length=5, max_length=80); place: str = Field(min_length=2, max_length=120)
     details: str = Field(default="", max_length=500); startsAt: int; slots: int = Field(ge=1, le=500)
 @router.post("/addons/b13/needs")
 def need_create(b: NeedIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, VK, VN); not_restricted(u)
+    need(db, u, VK, VN); not_restricted(u); need_adult(u, "Volunteering here is for adults (18+)")
     if not now_ms() + 3_600_000 <= b.startsAt <= now_ms() + 120 * DAY: raise HTTPException(400, "The date must be between 1 hour and 120 days away")
     if b.slots > (cap := int(on(db, u, "addons.glow.lendAHandMaxSlots"))): raise HTTPException(400, f"Up to {cap} volunteer slots per need")
     open_n = db.scalar(select(func.count()).select_from(B13Need).where(B13Need.user_id == u.id, B13Need.status == "open", B13Need.starts_at > now_ms())) or 0
@@ -553,15 +565,17 @@ def need_create(b: NeedIn, u: M.User = Depends(current_user), db: Session = Depe
 
 @router.get("/addons/b13/needs/{vid}")
 def need_get(vid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, VK, VN); return need_json(db, get_need(db, vid, u), u, True)
+    need(db, u, VK, VN); n = get_need(db, vid, u); known = is_known_adult(u) and is_known_adult(db.get(M.User, n.user_id))
+    if not known and n.user_id != u.id and not db.scalar(select(B13Signup.id).where(B13Signup.need_id == vid, B13Signup.user_id == u.id)): raise HTTPException(404, "Need not found")      # the place is for who may come
+    return need_json(db, n, u, True)
 
 class SignupIn(BaseModel): note: str = Field(default="", max_length=140)
 @router.post("/addons/b13/needs/{vid}/signup")
 def need_signup(vid: str, b: SignupIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, VK, VN); not_restricted(u)
+    need(db, u, VK, VN); not_restricted(u); need_adult(u, "Volunteering here is for adults (18+)")
     n = get_need(db, vid, u)
     if n.user_id == u.id: raise HTTPException(400, "You're organising this one")
-    if n.status != "open" or n.starts_at <= now_ms(): raise HTTPException(409, "Sign-ups for this need are closed")
+    if n.status != "open" or n.starts_at <= now_ms() or not is_known_adult(db.get(M.User, n.user_id)): raise HTTPException(409, "Sign-ups for this need are closed")
     if db.scalar(select(B13Signup).where(B13Signup.need_id == vid, B13Signup.user_id == u.id)): raise HTTPException(409, "You've already signed up")
     conf = db.scalar(select(func.count()).select_from(B13Signup).where(B13Signup.need_id == vid, B13Signup.status == "confirmed")) or 0
     if conf >= n.slots: raise HTTPException(409, "All slots are filled")
@@ -593,6 +607,7 @@ def signup_decide(sid: str, b: DecideIn, u: M.User = Depends(current_user), db: 
     s = db.get(B13Signup, sid, with_for_update=True, populate_existing=True)
     if not s or not n: raise HTTPException(404, "Sign-up not found")
     if b.confirm and s.status != "confirmed":
+        if not is_known_adult(db.get(M.User, s.user_id)): raise HTTPException(409, "This person can't be confirmed")
         conf = db.scalar(select(func.count()).select_from(B13Signup).where(B13Signup.need_id == n.id, B13Signup.status == "confirmed")) or 0
         if conf >= n.slots: raise HTTPException(409, "All slots are already filled")
     s.status = "confirmed" if b.confirm else "declined"

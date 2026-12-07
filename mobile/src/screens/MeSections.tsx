@@ -8,7 +8,7 @@ import { View, Text } from 'react-native';
 import { Screen, Header, Card, Row, Segmented } from '../components/UI';
 import type { IconName } from '../components/Icon';
 import { C, S, T } from '../theme/tokens';
-import { useConfig } from '../lib/config';
+import { useConfig, useStrings } from '../lib/config';
 import { sectionOn } from '../lib/sectionSwitches';
 import { rowShown } from '../lib/meGate';
 import { lexName } from '../lib/lexicon';
@@ -16,6 +16,10 @@ import { switchModule } from '../components/ModuleSwitch';
 import { CollapsibleSection } from '../components/Collapsible';
 import { SaveStack } from './Micro';
 import { Vault } from './Keepers';
+import { Watched } from '../components/DropGrid';
+import { Starred } from '../chat/screens/Chats';
+import { online } from '../lib/api';
+import { HushLock } from '../components/HushLock';
 
 export type MeRow = { route: string; label: string; sub?: string; icon?: IconName; needs?: string };
 export type MeSectionDef = { key: string; label: string; icon: IconName; module: 'social' | 'chat'; rows: MeRow[]; enabled?: boolean; order?: number };
@@ -25,14 +29,18 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'Scheduled', label: 'Scheduled', sub: 'Drops set to go live later', icon: 'clock' },
     { route: 'Saved', label: 'Saved', sub: 'Stacks and quick-saved Drops', icon: 'bookmark' },
     { route: 'LoveTrail', label: 'Love Trail', sub: 'Everything you reacted to', icon: 'heart' },
+    { route: 'TravelList', label: 'Travel list', sub: 'Places you want to see', icon: 'pin', needs: 'travelList' },
+    { route: 'Trips', label: 'Trips', sub: 'Days, stops and friends', icon: 'compass', needs: 'travelTrips' },
+    { route: 'TravelGuide', label: 'Area guide', sub: 'Stays, food, sights and help', icon: 'search', needs: 'travelGuide' },
     { route: 'MoodDrop', label: 'Mood Drop', sub: "Today's vibe · 24h", icon: 'smile' }] },
   { key: 'create', label: 'Create', icon: 'wand', module: 'social', rows: [
-    { route: 'CreatorHub', label: 'Creator Studio', sub: 'Loop Lab, Cut Room, Brain Map & more', icon: 'wand' },
+    { route: 'CreatorHub', label: 'Creator Studio', sub: 'Looplab, Cutroom, Mindmap & more', icon: 'wand' },
     { route: 'LiveCamera', label: 'Live Lens', sub: 'Live camera with lenses', icon: 'camera', needs: 'liveCamera' }] },
   { key: 'money', label: 'Money', icon: 'cash', module: 'social', rows: [{ route: 'CashFlow', label: 'Cash Flow', sub: 'Kiosk · Backstage Pass · Props', icon: 'cash', needs: 'money' }] },
   { key: 'insights', label: 'Insights', icon: 'chart', module: 'social', rows: [{ route: 'Growth', label: 'Insights', sub: 'Views, reactions & shares on your Drops', icon: 'chart' }] },
   { key: 'privacy', label: 'Privacy & safety', icon: 'shield', module: 'social', rows: [
     { route: 'FollowRequests', label: 'Follow Knocks', sub: 'Approve followers for your private profile', icon: 'users', needs: 'followRequests' },
+    { route: 'TravelSettings', label: 'Places and travel', sub: 'What you see about places, in Glow and in Hush', icon: 'compass' },
     { route: 'Trust', label: 'Privacy & Safety', sub: 'Blocks, limits, data', icon: 'shield' }] },
   { key: 'help', label: 'Help', icon: 'bulb', module: 'social', rows: [
     { route: 'ContentHub', label: 'Help & Support', sub: 'Help Hub, House Rules, Privacy Promise, SOS Lane', icon: 'bulb' },
@@ -44,18 +52,20 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'Starred', label: 'Star Box', sub: 'Starred messages', icon: 'star' }, { route: 'Outbox', label: 'Outbox', sub: 'Messages waiting to send', icon: 'send' },
     { route: 'CallLog', label: 'Ring Log', sub: 'Your calls', icon: 'clock', needs: 'calls' }] },
   { key: 'hush-privacy', label: 'Privacy & security', icon: 'shield', module: 'chat', rows: [
+    { route: 'TravelSettings', label: 'Places and travel', sub: 'What you see about places, in Glow and in Hush', icon: 'compass' },
     { route: 'ChatSecurity', label: 'Lockdown', sub: 'Lock, devices, encryption', icon: 'lock' }, { route: 'ChangeHandle', label: 'New @ID', icon: 'user' }] },
   { key: 'hush-moments', label: 'Zaps', icon: 'camera', module: 'chat', rows: [
     { route: 'LiveCamera', label: 'Live Lens', sub: 'Camera, lenses and Zaps', icon: 'camera', needs: 'liveCamera' }, { route: 'BubbleMojiGallery', label: 'BubbleMoji', icon: 'smile' }] },
   { key: 'hush-help', label: 'Help', icon: 'bulb', module: 'chat', rows: [
     { route: 'ContentHub', label: 'Help & Support', icon: 'bulb' }, { route: 'SpeakUp', label: 'Speak Up', sub: 'Report a problem', icon: 'flag' }] },
   { key: 'hush-settings', label: 'Settings', icon: 'gear', module: 'chat', rows: [
-    { route: 'HushSettings', label: 'Hush Control Room', icon: 'gear', needs: 'hushSettings' }, { route: 'LanguageRegion', label: 'Region & Lingo', icon: 'globe' }, { route: 'HushExtras', label: 'Hush Extras', icon: 'spark' }] },
+    { route: 'HushSettings', label: 'Hush Control Room', icon: 'gear', needs: 'hushSettings' }, { route: 'LanguageRegion', label: 'Region & Lingo', icon: 'globe' }, { route: 'HushExtras', label: 'Hush Extras', icon: 'spark' },
+    { route: 'Business', label: 'Ads Manager', sub: 'Promote your business', icon: 'chart' }] },   // shown only while ads and money are on (sectionSwitches: OPT_IN_ROUTES)
 ];
 
 /** Sections for a module: admin config (menus.meSections) or the defaults; rows filtered by screen switches + features. */
 export function useMeSections(module: 'social' | 'chat', navigation: any): MeSectionDef[] {
-  const cfg = useConfig(s => s.cfg) as any; const feats = cfg.features ?? {}; const screens = cfg.screens ?? {}; const strings = cfg.languages?.strings ?? {};
+  const cfg = useConfig(s => s.cfg) as any; const feats = cfg.features ?? {}; const screens = cfg.screens ?? {}; const strings = useStrings();
   let names: string[] = []; try { names = navigation.getParent?.()?.getState?.()?.routeNames ?? navigation.getState?.()?.routeNames ?? []; } catch {}
   const list: MeSectionDef[] = (Array.isArray(cfg.menus?.meSections) && cfg.menus.meSections.length ? cfg.menus.meSections : DEFAULT_SECTIONS);
   const rowOk = (r: MeRow) => rowShown(r, feats, screens, names) && sectionOn(r.route, feats);
@@ -88,10 +98,15 @@ export function MeSection({ navigation, route }: any) {
   </Screen>;
 }
 
-/** Saved + Keepers merged (owner: both were "saved Drops"): one entry with two tabs. */
+/** Saved + Keepers merged (owner: both were "saved Drops"): one entry with two tabs. Curated 009 (features.savedHub, OFF): starred Hush messages as a third;
+ *  they come through Star Box's own rules, so a locked or vault chat is never there. */
 export function Saved({ navigation, route }: any) {
-  const [tab, setTab] = useState<'stacks' | 'quick'>('stacks');
-  const tabs = <Segmented style={{ marginBottom: S.md }} options={[{ key: 'stacks', label: 'Stacks' }, { key: 'quick', label: 'Quick saves' }]} value={tab} onChange={setTab} />;
-  return tab === 'stacks' ? <SaveStack navigation={navigation} route={route} topSlot={tabs} /> : <Vault navigation={navigation} topSlot={tabs} />;
+  const hub = useConfig(s => (s.cfg.features as any).savedHub === true) && online() && !route?.params?.add;   // picking a stack for a Drop: no messages
+  const seen = useConfig(s => (s.cfg.features as any).watchHistory === true && (s.cfg.features as any).library !== false) && online() && !route?.params?.add;
+  const [tab, setTab] = useState<'stacks' | 'quick' | 'messages' | 'watched'>('stacks');
+  const tabs = <Segmented style={{ marginBottom: S.md }} options={[{ key: 'stacks', label: 'Stacks' }, { key: 'quick', label: 'Quick saves' }, ...(hub ? [{ key: 'messages', label: $t("app.screens.MeSections.messages", "Messages") }] : []), ...(seen ? [{ key: 'watched', label: $t("app.components.DropGrid.watched", "Watched") }] : [])]} value={tab} onChange={setTab as any} />;
+  if (tab === 'messages' && hub) return <HushLock><Starred navigation={navigation} topSlot={tabs} /></HushLock>;
+  if (tab === 'watched' && seen) return <Watched navigation={navigation} topSlot={tabs} />;
+  return tab !== 'quick' ? <SaveStack navigation={navigation} route={route} topSlot={tabs} /> : <Vault navigation={navigation} topSlot={tabs} />;
 }
 export { switchModule };

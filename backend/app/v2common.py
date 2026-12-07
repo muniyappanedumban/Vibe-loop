@@ -1,7 +1,7 @@
 """Shared helpers for the v2 identity + chat modules."""
 import re
 from fastapi import HTTPException
-from sqlalchemy import select, or_, and_
+from sqlalchemy import select, or_, and_, text
 from sqlalchemy.orm import Session
 from . import models as M
 
@@ -10,20 +10,23 @@ RESERVED = {"admin", "support", "vibeloop", "staff", "root", "help", "security",
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,190}\.[a-z]{2,24}$")
 MAX_ACCOUNTS_PER_EMAIL = 5
 DAY = 86_400_000
-PROFILE_DEFAULTS = {"chat_bio": "", "hidden": False, "who_can_message": "everyone", "ghost_hours": False, "focus_social_muted": False,
-                    "social_private": False, "chat_read_receipts": True, "mood": None, "country": None, "lang": None}
+PROFILE_DEFAULTS = {"chat_bio": "", "hidden": False, "who_can_message": "everyone", "ghost_hours": False, "ghost_at": None, "focus_social_muted": False,
+                    "social_private": False, "chat_read_receipts": True, "sound_clips": True, "mood": None, "country": None, "lang": None}
 
 def bare_handle(raw: str) -> str: return (raw or "").strip().lstrip("@").lower()
 
 def stored_handle(raw: str) -> str: return "@" + bare_handle(raw)
 
+TAKEN = "That @ID is taken"
 def handle_problem(db: Session, raw: str, for_user: M.User | None = None) -> tuple[int, str] | None:
     """Validate a handle for registration/change. Returns (status, message) or None if OK."""
     h = bare_handle(raw)
     if not HANDLE_RE.match(h): return 400, "@ID must be 3–20 characters: a–z, 0–9, dot or underscore"
+    if db.get_bind().dialect.name == "postgresql": db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": "handle:" + h})      # two asking for one @ID at once: the second looks after the first is done
+    if db.get(M.KV, ("biz_handle", h), populate_existing=True): return 409, "That @ID is taken"      # a business's page (business_page.py)
     kv = db.get(M.KV, ("reserved", h))
     if h in RESERVED or (kv and (kv.value or {}).get("on", True)): return 409, "That @ID is reserved"
-    if db.scalar(select(M.User.id).where(M.User.handle == "@" + h)): return 409, "That @ID is taken"
+    if db.scalar(select(M.User.id).where(M.User.handle == "@" + h)): return 409, TAKEN
     held = db.scalar(select(M.HandleChange).where(M.HandleChange.old == "@" + h, M.HandleChange.at > M.now_ms() - 30 * DAY))
     if held and (not for_user or held.user_id != for_user.id): return 409, "That @ID was recently released and is reserved for 30 days"
     return None
@@ -46,10 +49,21 @@ def prof(u: M.User) -> dict:
     from .private_account import is_private
     return {**PROFILE_DEFAULTS, **(u.profile or {}), "social_private": is_private(u)}   # one truth: either of the two switches (private_account.py)
 
+def ghost_now(u: M.User) -> bool:
+    """Hidden now: always (ghost_hours), or in the hours the person chose (ghost_at). The switch ghostSchedule decides only who may choose hours: what was chosen goes on hiding."""
+    p = u.profile or {}
+    if p.get("ghost_hours"): return True
+    g = p.get("ghost_at")
+    if not isinstance(g, dict): return False
+    from .push import in_quiet_hours
+    return in_quiet_hours({"quietHours": {"on": True, "from": g.get("start"), "to": g.get("end"), "tzOffsetMin": g.get("tz", 330)}})
+
 # v4: per-request viewer context (set by RequestContextMiddleware) → module-appropriate avatar + reciprocal last-seen
 from contextvars import ContextVar
+UNLOCK: ContextVar[str] = ContextVar("vl_chat_unlock", default="")  # the private-chat PIN's token (X-Private-Unlock) of the request being answered
 METHOD: ContextVar[str] = ContextVar("vl_method", default="GET")  # of the request being answered
 VIEWER: ContextVar[dict | None] = ContextVar("vl_viewer", default=None)  # {"id", "lsv"} of the signed-in caller
+ASKED: ContextVar[str | None] = ContextVar("vl_asked", default=None)  # the add-on whose switch this request asked last (user_app.setting)
 MODULE: ContextVar[str] = ContextVar("vl_module", default="social")
 
 def avatar_for(u: M.User, module: str | None = None) -> str | None:
@@ -71,7 +85,37 @@ def last_seen_for(u: M.User) -> int | None:
     v = VIEWER.get()
     if not v: return None
     if v["id"] == u.id: return u.last_seen_at
-    return u.last_seen_at if (u.last_seen_visible is not False and v.get("lsv", True)) else None
+    if u.last_seen_visible is False or not v.get("lsv", True): return None
+    if u.id in _viewer_blocks(u, v) or _hides_seen_from(u, v): return None   # R114 port (351c3ae45, f5bfbfa82)
+    return u.last_seen_at
+
+
+def _hides_seen_from(u: M.User, v: dict) -> bool:
+    """CAT10K M026 hideLastSeenFrom in lists too (it applied only to the live event)."""
+    if v["id"] not in (((u.settings or {}).get("privacyRules") or {}).get("hideLastSeenFrom") or []): return False
+    if "seen_rule_on" not in v:
+        from sqlalchemy.orm import object_session
+        from . import privacy_rules as PR
+        db = object_session(u)
+        if db is None: return True
+        with db.no_autoflush: v["seen_rule_on"] = PR.on(db, "lastseen", 4)
+    return v["seen_rule_on"]
+
+
+def _viewer_blocks(u: M.User, v: dict) -> set[str]:
+    """Blocks either way of the request's viewer, loaded once per request (v is that request's viewer dict): a list costs one query."""
+    if "blocks" not in v:
+        from sqlalchemy.orm import object_session
+        db = object_session(u)
+        if db is None: return {u.id}   # can't check: show nothing
+        with db.no_autoflush: v["blocks"] = blocked_ids(db, v["id"])
+    return v["blocks"]
+
+
+def blocked_ids(db, uid) -> set[str]:
+    """Both directions, one query: people uid blocked and people who blocked uid."""
+    uid = uid if isinstance(uid, str) else uid.id
+    return {t if a == uid else a for a, t in db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "block", or_(M.Edge.user_id == uid, M.Edge.target == uid)))}
 
 def mood_drop(u: M.User) -> dict | None:
     md = (u.profile or {}).get("moodDrop")
@@ -99,6 +143,10 @@ def glow_photo(u: M.User, friends: set | None = None) -> str | None:
     if u.avatar_social: return u.avatar_social
     return u.avatar_chat if u.avatar_chat and photo_visible(u, friends) else None
 
+def short_shown(u: M.User) -> str | None:
+    if getattr(u, "short_id", None) is None: return None      # most accounts today: nothing is asked
+    from .short_id import shown; return shown(u)
+
 def photo_friends(db: Session, users: list) -> set:
     """Which of these "friends only" Hush photos the viewer may see: one query, and none when nobody on the list needs it."""
     v = VIEWER.get()
@@ -106,13 +154,18 @@ def photo_friends(db: Session, users: list) -> set:
     if not v or not ids: return set()
     return set(db.scalars(select(M.Friend.user_id).where(M.Friend.user_id.in_(ids), M.Friend.friend_id == v["id"])))
 
+def people(db: Session, ids) -> list:
+    """Before a list asks db.get(M.User, …) for each row: all of them in one query. Keep the answer in a name until the list is made, because SQLAlchemy forgets rows nobody holds."""
+    ids = {i for i in ids if i}
+    return db.scalars(select(M.User).where(M.User.id.in_(ids))).all() if ids else []
+
 def user_json(u: M.User) -> dict:
     p = prof(u)
     if u.avatar_chat and not photo_visible(u):
         return {"id": u.id, "handle": u.handle, "name": u.name, "hue": u.hue, "bio": p["chat_bio"], "verified": bool(u.verified), "mood": p["mood"],
-                "avatar": u.avatar_social if MODULE.get() != "chat" else None, "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u)}
+                "avatar": u.avatar_social if MODULE.get() != "chat" else None, "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "shortId": short_shown(u)}
     return {"id": u.id, "handle": u.handle, "name": u.name, "hue": u.hue, "bio": p["chat_bio"], "verified": bool(u.verified), "mood": p["mood"],
-            "avatar": avatar_for(u), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u)}
+            "avatar": avatar_for(u), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "shortId": short_shown(u)}   # R138: only while features.short_id is ON
 
 # Blocking someone leaves the friendship and the follows where they are, so whoever asks for them asks for the block too, here.
 def are_friends(db: Session, a: str, b: str) -> bool: return db.get(M.Friend, (a, b)) is not None and not blocked_between(db, a, b)
@@ -137,18 +190,48 @@ def pending_deletion_ids(db: Session) -> set:
         db.info[k] |= deactivated_ids(db)
     return db.info[k]
 
-def forget_pending_deletion(db: Session): db.info.pop("vl_pending_deletion", None)
+def forget_pending_deletion(db: Session): db.info.pop("vl_pending_deletion", None); db.info.pop("vl_pending_known", None)
+
+
+class Pending:
+    """`x in pending(db)`: pending_deletion_ids() asked about the people in hand (scale: not every scheduled deletion and deactivated account per
+    request). Known answers are kept on the session (one request), cleared with forget_pending_deletion. load(ids) = two keyed queries."""
+    def __init__(self, db: Session):
+        self.db = db; self.known = db.info.setdefault("vl_pending_known", {})
+
+    def load(self, ids) -> "Pending":
+        ids = {i for i in ids if isinstance(i, str) and i and i not in self.known}
+        if ids:
+            from .leaving import DEACT
+            sched = {u.id for u in self.db.scalars(select(M.User).where(M.User.id.in_(ids), M.User.id.in_(
+                        select(M.PrivacyRequest.user_id).where(M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status == "scheduled"))))
+                     if (u.settings or {}).get("deleteAt") and not (u.settings or {}).get("deletedAt")}
+            deact = set(self.db.scalars(select(M.KV.key).where(M.KV.ns == DEACT, M.KV.key.in_(ids))))
+            for i in ids: self.known[i] = i in sched or i in deact
+        return self
+
+    def __contains__(self, i) -> bool:
+        if i not in self.known: self.load({i})
+        return bool(self.known.get(i, False))
+
+    def _no(self, *a): raise TypeError("Pending answers `id in pending` only; pending_deletion_ids() is the whole set")
+    __bool__ = __len__ = __iter__ = __or__ = __ror__ = __and__ = __rand__ = __sub__ = __rsub__ = _no
+
+
+def pending(db: Session) -> Pending: return Pending(db)
 
 def blocked_between(db: Session, a: str, b: str) -> bool:
-    if pending_deletion_ids(db) & {a, b}: return True   # a pending deletion hides the account both ways (vibeloop3, 30 Nov)
+    P = pending(db).load((a, b))
+    if a in P or b in P: return True   # a pending deletion hides the account both ways (vibeloop3, 30 Nov)
     return db.scalar(select(M.Edge).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == a, M.Edge.target == b), and_(M.Edge.user_id == b, M.Edge.target == a)))) is not None
 
 def blocked_with(db: Session, a: str, ids) -> set[str]:
     """Of `ids`, the ones in a block with `a` (either way), in ONE query; the same rule as blocked_between."""
     ids = {i for i in ids if i and i != a}
     if not ids: return set()
-    if a in pending_deletion_ids(db): return ids
-    out = ids & pending_deletion_ids(db)
+    P = pending(db).load(ids | {a})
+    if a in P: return ids
+    out = {i for i in ids if i in P}
     for x, y in db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "block", or_(and_(M.Edge.user_id == a, M.Edge.target.in_(ids)), and_(M.Edge.target == a, M.Edge.user_id.in_(ids))))):
         out.add(y if x == a else x)
     return out
@@ -194,3 +277,11 @@ def kill_on(db: Session, key: str) -> bool:
     return stop_row(db, key)
 
 LENS_KEYS = set("none,warm,cool,noir,neon,vintage,festival,city,mood,sparkle,chai,mint,dusk,blush,arctic,matcha,velvet,sunburst,citrus,ocean,lilac,ember,slate,peach,volt,cocoa,aurora,rosegold,midnight,polaroid,film,cinema,grid,vignette,glitch,heartframe,cinematic,portrait,natural,hushglow,lightleak,diwali,holi,pongal,onam,ugadi,eid,movie,zoomin,softblur,portraitblur".split(","))
+
+def glow_off(db: Session, u: M.User) -> bool:
+    """Glow is switched off for this person, or stopped. For paths outside middleware.SOCIAL_PREFIXES that also do something in Glow."""
+    from .config_resolver import resolve
+    return resolve(db, u)["modules"].get("social") is not True or stop_row(db, "social")
+
+def need_glow(db: Session, u: M.User) -> None:      # 403, not 503: the app would send a 503 again and again
+    if glow_off(db, u): raise HTTPException(403, "Glow is switched off right now")

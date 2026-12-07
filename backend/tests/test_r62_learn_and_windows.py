@@ -15,8 +15,9 @@ def base(client, admin, feats=None, defaults=None):
     b["defaults"] = d
     assert client.put("/admin/config/base", headers=admin, json=b).status_code == 200
 
-def test_ads_learn_articles_hidden_until_switched_on(client, admin):
-    r = client.post("/admin/learn/starter", headers=admin).json(); assert "ads-first-ad" in r["articles"] and "ads-learn" in r["categories"]
+def test_ads_learn_articles_hidden_while_switched_off(client, admin, monkeypatch):
+    import app.config_resolver as _CR; [monkeypatch.setitem(_CR.BASE["features"], _k, False) for _k in ("adworks.learn",)]   # R112 put these ON in BASE; this test checks the switch when OFF
+    r = client.post("/admin/learn/starter", headers=admin).json(); assert {"ads-first-ad", "ads-how-chosen", "ads-leads"} <= set(r["articles"]) and "ads-learn" in r["categories"]
     assert client.post("/admin/learn/starter", headers=admin).json() == {"categories": [], "articles": []}       # once; never overwrites
     home = client.get("/support/help/home?module=glow&platform=web").json()
     assert not any(c["id"] in ("ads-learn", "ads-guide") for c in home["categories"]) and client.get("/support/help/ads-first-ad?module=glow").status_code == 404

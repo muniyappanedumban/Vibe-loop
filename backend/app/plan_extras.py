@@ -36,13 +36,18 @@ def meta(db: Session, plan_id: str) -> dict:
 def seats_of(db: Session, sub_id: str) -> list[str]:
     r = db.get(M.KV, ("plans", f"seats:{sub_id}")); return list((r.value if r else None) or [])
 
+def seat_rows(uid: str):
+    """Asked on nearly every paid feature: the index ix_kv_plans_seats answers, never a read of all plans."""
+    from sqlalchemy import bindparam, literal_column
+    from sqlalchemy.dialects.postgresql import JSONB
+    return select(M.KV.key).where(M.KV.ns == literal_column("'plans'"), literal_column(M.KV_SEATS, JSONB).contains(bindparam("seat", [uid], JSONB, unique=True)))
+
 def seat_sub(db: Session, uid: str) -> M.Subscription | None:
     """A subscription this person holds a seat on, if it is entitled now."""
     from .routes_subs import entitled
-    for r in db.scalars(select(M.KV).where(M.KV.ns == "plans", M.KV.key.like("seats:%"))):
-        if uid in (r.value or []):
-            s = db.get(M.Subscription, r.key.split(":", 1)[1])
-            if s and entitled(s): return s
+    for k in db.scalars(seat_rows(uid)):
+        s = db.get(M.Subscription, k.split(":", 1)[1])
+        if s and entitled(s): return s
     return None
 
 
@@ -54,7 +59,7 @@ class MetaIn(BaseModel):
     module: Literal["glow", "hush", "both"] = "both"; type: Literal[TYPES] = "individual"  # type: ignore[valid-type]
     seats: int = Field(default=0, ge=0, le=500); trialDays: int = Field(default=0, ge=0, le=30)
     # R54 area plans (features.areaPlans OFF): where the plan is offered — "IN" (all India), a state code, or a zone key. Empty = not offered
-    # while area plans are on. An offer is a time-boxed percentage off; codes are not built (owner).
+    # while area plans are on. An offer is a time-boxed percentage off; codes are in coupons.py.
     areas: list[str] = Field(default_factory=list, max_length=60); offer: OfferIn | None = None
 
 
@@ -137,6 +142,7 @@ def start_trial(b: TrialIn, u: M.User = Depends(current_user), db: Session = Dep
     if not p or not p.active: raise HTTPException(404, "Plan not found")
     m = meta(db, p.id)
     if not m["trialDays"]: raise HTTPException(409, "This plan has no trial")
+    if not offered(db, u, p.id, m): raise HTTPException(409, "This plan isn't offered to you")   # as in the list of plans
     from .adult import need_adult; need_adult(u, "Trials aren't available on teen accounts")
     if current_sub(db, u.id): raise HTTPException(409, "You already have a subscription")
     key = ("plans", f"trialUsed:{u.id}:{p.id}")

@@ -5,23 +5,37 @@ the public site, help, geo lookups, public config and the media/HLS readers (the
 from app.main import app
 
 PUBLIC = {
-    "GET /auth/google/config",      # develop: which Google sign-in client ids to show on the sign-in screen; ids are public by design, no secret (google_signin)
-    "GET /interests/catalog",      # develop: the interest list shown before sign-up, the same for everyone (interests)
-    "GET /l/{code}",      # develop: promotional short link redirect to a brand's allowed page, 404 while off (promo_links)
-    "GET /retention/policy",      # develop: how long data is kept, in plain words for anyone (routes_retention)
-    "GET /speech/capabilities",      # develop: which speech buttons this server supports, no personal data (local_ai)
+    "POST /auth/phone/ask",      # R153 shared number: needs the sealed ticket an SMS code gave this device (expires, tries counted, otp_verify limit by ticket and IP); the same answer for any account typed
+    "POST /auth/phone/known",      # R153 shared number: needs the sealed ticket an SMS code gave this device (expires, tries counted, otp_verify limit by ticket and IP); names only accounts this phone holds a key of
+    "POST /auth/phone/open",      # R153 shared number: needs the sealed ticket an SMS code gave this device (expires, tries counted, otp_verify limit by ticket and IP); one held key, used up
+    "POST /auth/phone/prove",      # R153 shared number: needs the sealed ticket an SMS code gave this device (expires, tries counted, otp_verify limit by ticket and IP); the same refusal for a wrong account or code
+    "GET /interests/catalog",      # the interest list shown before sign-up, the same for everyone (interests)
+    "GET /l/{code}",      # promotional short link redirect to a brand's allowed page, 404 while off (promo_links)
+    "GET /retention/policy",      # how long data is kept, in plain words for anyone (routes_retention)
+    "GET /speech/capabilities",      # which speech buttons this server supports, no personal data (local_ai)
+    "POST /partner-api/compare/feed",      # R143: a partner's server, signed with its own key (price_compare.feed); no person's data in or out; per-IP limit
+    "GET /certificates/{no}",      # R78 internship certificate check: programme, partner, date only, never the person (internships.verify; per-IP limit)
+    "GET /l/{code}",
     "GET /moments/config",      # Zaps/Sparks names and show-time limits only, the same for everyone (moments.public_config)
     "GET /badges/types", "GET /pricing", "GET /pricing/ranges",      # public price list and badge kinds: what anything costs is shown before sign-up (price book)
+    "GET /public/legal",      # R111a: the registered business name the legal pages show, the same for everyone (legal_settings)
     "GET /motion/assets",      # admin artwork for motion slots: the same for everyone, no personal data (motion_cfg)
     "POST /auth/session/end",      # a sign-out told later: proven by its own end code, never a bearer (session_end)
+    "GET /auth/google/config",      # what a sign-in screen needs to show the Google button: on/off and the public client id, the same for everyone (google_signin)
     "GET /_site",
     "GET /_site/",
+    "GET /_site/.well-known/apple-app-site-association",
     "GET /_site/.well-known/assetlinks.json",
     "GET /_site/@{handle}",
     "GET /_site/about",
+    "GET /_site/b/{oid}",
     "GET /_site/blog",
     "GET /_site/blog/{slug}",
+    "GET /_site/c/{name}",
+    "GET /_site/categories",
+    "GET /_site/communities",
     "GET /_site/delete-account",
+    "GET /_site/embed/p/{pid}",      # public Drops whose author chose search engines; OFF = not found
     "GET /_site/features",
     "GET /_site/glow",
     "GET /_site/help",
@@ -36,12 +50,18 @@ PUBLIC = {
     "GET /_site/safety",
     "GET /_site/search",
     "GET /_site/sitemap.xml",
+    "GET /_site/trending",
+    "GET /_site/watch",
+    "GET /_site/player.js",
+    "GET /_site/p/{pid}/captions.vtt",      # only what /p/{pid} already shows; OFF = not found
+    "GET /_site/transparency",      # published half-year numbers only (small counts are hidden); OFF = not found
     "GET /app-config",
     "GET /apps/update",
     "GET /auth/challenge",
     "GET /brands/{bid}",
     "GET /brands/{bid}/drops",
     "GET /catalog10k/public",
+    "GET /errors/catalog",
     "GET /f/{code}",
     "GET /geo/pin/{pin}",
     "GET /geo/states",
@@ -66,6 +86,7 @@ PUBLIC = {
     "GET /status/public",
     "GET /support/availability",
     "GET /support/contacts",
+    "GET /trust/seals/catalogue",      # R123: seal types, plan lengths, live prices and the consent notice; names nobody, limited per IP, 404 while Trust is OFF
     "GET /pricing",      # item 40: live price lines only (active, approved amounts); a signed-in caller also gets their place rule
     "GET /pricing/ranges",      # item 40: the min–max band per category, nothing else
     "GET /support/help",
@@ -79,7 +100,7 @@ PUBLIC = {
     "POST /auth/device-approve",
     "POST /auth/device-approve/poll",
     "POST /auth/device-code",
-    "POST /auth/google",
+    "POST /auth/google", "GET /auth/password-reset", "POST /auth/password-reset", "POST /auth/passkey/begin", "POST /auth/passkey/finish",
     "POST /auth/login",
     "POST /auth/mfa/verify",
     "POST /auth/otp/request",

@@ -15,7 +15,7 @@ from . import ai_signup as NB   # the shared tiny classifier (grams / train / sc
 NAME, BAR, DAY = "spam", 0.8, 86_400_000
 RULES = ((re.compile(r"(t\.me/|wa\.me/|bit\.ly/|tinyurl\.|telegram\.me|chat\.whatsapp)"), 0.4, "a chat or short link"),
          (re.compile(r"(?<![a-z])(otp|kyc|upi pin|lottery|jackpot|double your money|guaranteed returns?|investment plan|work from home|earn \S*\s?(daily|per day))(?![a-z])"), 0.5, "money-scam words"),
-         (re.compile(r"(?<!\d)(\+?91[\s-]?)?[6-9]\d{9}(?!\d)"), 0.3, "a phone number"),
+         (re.compile(r"(?<!\d)(\+?91[\s-]?)?[6-9](?:[\s.-]?\d){9}(?!\d)"), 0.3, "a phone number"),      # also 98765 43210, 987-654-3210
          (re.compile(r"(?<![a-z])(dm me|check my (bio|profile)|follow back|f4f|free followers)(?![a-z])"), 0.4, "asks people to go elsewhere"),
          (re.compile(r"(.)\1{7,}"), 0.2, "the same character again and again"))
 
@@ -38,9 +38,10 @@ def build(db: Session) -> tuple[list, list]:
                           .group_by(tgt).having(func.count(func.distinct(M.Report.reporter_id)) >= 2)).all())
     bad_ids = list(upheld | many)[:5000]
     anyrep = select(tgt).where(M.Report.target.like("comment:%"))
-    pub = (select(M.Comment.text, M.User.social).join(M.Post, M.Post.id == M.Comment.post_id).join(M.User, M.User.id == M.Post.author_id)
+    pub = (select(M.Comment.text, M.User.social, M.Comment.by).join(M.Post, M.Post.id == M.Comment.post_id).join(M.User, M.User.id == M.Post.author_id)
            .where(M.Post.audience == "public"))                            # PUBLIC posts only: never a circle / "only me" / private account's
-    def public(rs): return [t for t, soc in rs if not (((soc or {}).get("privacy") or {}).get("privateAccount"))]
+    def public(rs):      # and only comments whose writer is an adult with AI features on
+        ok = ai.agreeing(db, [by for _, _, by in rs]); return [t for t, soc, by in rs if by in ok and not (((soc or {}).get("privacy") or {}).get("privateAccount"))]
     bad = public(db.execute(pub.where(M.Comment.id.in_(bad_ids))).all()) if bad_ids else []
     good = public(db.execute(pub.where(M.Comment.at < M.now_ms() - 7 * DAY, M.Comment.held == False,   # noqa: E712
                                        M.Comment.id.not_in(anyrep)).limit(20000)).all())
@@ -65,7 +66,7 @@ def score(blob: bytes, held: list) -> float:
 ai.register(ai.Spec(NAME, ("glow",), 0.7, rule, build, NB.train, predict, score))
 
 
-def hold(db: Session, author: M.User | None, text: str) -> bool:
+def should_hold(db: Session, author: M.User | None, text: str) -> bool:   # not signup_proof.hold (the address lock): a spam verdict for a comment
     """Called while a comment is written. True = hold it for the author's review. OFF / any error → False (never blocks a comment)."""
     try:
         with db.begin_nested():

@@ -59,3 +59,13 @@ def test_any_error_releases_the_hold_and_a_dead_worker_is_reaped(client, riya):
         assert db.get(M.KV, ("vusage", f"{u.id}:{mo}")).value["held"] == 0 and db.get(M.KV, (V.NS, "p-dead")).value["status"] == "failed"
     finally:
         db.query(M.KV).filter(M.KV.ns == V.NS, M.KV.key.in_(["p-err", "p-dead"])).delete(synchronize_session=False); db.commit(); db.close()
+
+
+def test_a_failed_analysis_never_shows_the_server_s_files(client, riya, monkeypatch):
+    from app.db import SessionLocal
+    from app import models as M, render as R, video_ops as V
+    monkeypatch.setattr(R, "FFMPEG", "ffmpeg"); monkeypatch.setattr(R, "path_of", lambda s: "/srv/media/x.mp4")
+    monkeypatch.setattr(V.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "/srv/media/x.mp4: Invalid data found"))
+    with SessionLocal() as db:
+        db.merge(M.KV(ns=V.NS, key="p-path", value={"status": "running", "by": "usr_riya", "src": "/media/x.mp4", "req": {"kind": "silence"}, "held": 0, "month": V._month()})); db.commit()
+        row = db.get(M.KV, (V.NS, "p-path")); assert V.process(db, row) == "failed" and row.value["error"] == "The analysis didn't work. Try again."

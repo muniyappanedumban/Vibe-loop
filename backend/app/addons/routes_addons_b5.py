@@ -9,15 +9,18 @@
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Text, BigInteger, Boolean, Integer, JSON, ForeignKey, UniqueConstraint, select, func, update
+from sqlalchemy import String, Text, BigInteger, Boolean, Integer, JSON, ForeignKey, UniqueConstraint, false, select, func, update
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..leaving import gone_for
 from ..db import get_db
 from ..models import Base, nid, now_ms
 from .. import models as M
+from ..adult import may_meet
 from ..security import current_user, require, audit
 from ..v2common import find_by_handle
 from ..leaving import blocked_between
+from ..feature_center import usable
+from ..follow_only import personal_hidden
 from ..routes_addons import on, need, push, who, DAY, push_always
 
 router = APIRouter()
@@ -113,14 +116,14 @@ def authors(c: Canvas) -> list[str]: return [c.owner_id] + list(c.coauthors or [
 def canvas_json(db: Session, c: Canvas, me: M.User) -> dict:
     au = authors(c); tiles = c.tiles or []; nxt = None if c.locked else au[len(tiles) % len(au)]
     from ..leaving import leaving_ids
-    away = leaving_ids(db) - {me.id}; w = lambda x: None if x in away or gone_for(me, db.get(M.User, x)) else who(db, x)
+    away = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db, but=me.id); w = lambda x: None if x in away or gone_for(me, db.get(M.User, x)) else who(db, x)
     return {"id": c.id, "title": c.title, "locked": c.locked, "at": c.at, "owner": w(c.owner_id), "mine": c.owner_id == me.id,
             "authors": [w(x) for x in au if w(x)], "isAuthor": me.id in au, "nextUp": w(nxt) if nxt else None, "myTurn": nxt == me.id,
             "tiles": [{**t, "by": w(t["by"])} for t in tiles]}
 
 def canvas_get(db: Session, cid: str, me: M.User) -> Canvas:
     c = db.get(Canvas, cid)
-    if not c or not (me.id in authors(c) or c.locked) or blocked_between(db, me.id, c.owner_id): raise HTTPException(404, "Canvas not found")
+    if not c or not (me.id in authors(c) or c.locked) or (blocked_between if me.id in authors(c) else personal_hidden)(db, me.id, c.owner_id): raise HTTPException(404, "Canvas not found")
     return c
 
 class CanvasIn(BaseModel): title: str = Field(min_length=1, max_length=80); coauthors: list[str] = Field(default_factory=list, max_length=20)
@@ -139,7 +142,7 @@ def canvas_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     need(db, u, F_CANVAS, "Collab Canvas")
     rows = db.scalars(select(Canvas).order_by(Canvas.at.desc()).limit(300)).all()
     mine = [c for c in rows if u.id in authors(c)]
-    final = [c for c in rows if c.locked and u.id not in authors(c) and not blocked_between(db, u.id, c.owner_id)][:30]
+    final = [c for c in rows if c.locked and u.id not in authors(c) and not personal_hidden(db, u.id, c.owner_id)][:30]
     return {"mine": [canvas_json(db, c, u) for c in mine], "final": [canvas_json(db, c, u) for c in final]}
 
 @router.get("/addons/b5/canvas/{cid}")
@@ -214,7 +217,7 @@ def office_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     from ..v2common import followed_by
     following = followed_by(db, u.id)
     from ..leaving import leaving_ids
-    away = leaving_ids(db) - {u.id}
+    away = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db, but=u.id)
     hosts = db.execute(select(OfficeSlot.creator_id, func.count()).where(OfficeSlot.creator_id.in_(following or ["-"]), OfficeSlot.status == "open",
                                                                          OfficeSlot.starts_at > now_ms()).group_by(OfficeSlot.creator_id)).all()
     return {"hosting": [slot_json(db, s, u) for s in hosting], "booked": [slot_json(db, s, u) for s in booked],
@@ -226,13 +229,13 @@ def office_of(ref: str, u: M.User = Depends(current_user), db: Session = Depends
     c = db.get(M.User, ref) or find_by_handle(db, ref)
     if not c or blocked_between(db, u.id, c.id): raise HTTPException(404, "No one with that @ID")
     rows = db.scalars(select(OfficeSlot).where(OfficeSlot.creator_id == c.id, OfficeSlot.status != "cancelled", OfficeSlot.starts_at > now_ms()).order_by(OfficeSlot.starts_at)).all()
-    return {"creator": who(db, c.id), "canBook": c.id == u.id or follows(db, u.id, c.id), "slots": [slot_json(db, s, u) for s in rows]}
+    return {"creator": who(db, c.id), "canBook": c.id == u.id or (follows(db, u.id, c.id) and may_meet(db, u, c)), "slots": [slot_json(db, s, u) for s in rows]}
 
 @router.post("/addons/b5/office/{sid}/book")
 def office_book(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_OFFICE, "Creator Office Hours")
     s = db.get(OfficeSlot, sid)
-    if not s or s.status == "cancelled" or blocked_between(db, u.id, s.creator_id): raise HTTPException(404, "Slot not found")
+    if not s or s.status == "cancelled" or blocked_between(db, u.id, s.creator_id) or not may_meet(db, u, db.get(M.User, s.creator_id)): raise HTTPException(404, "Slot not found")
     if s.creator_id == u.id: raise HTTPException(400, "You can't book your own slot")
     if not follows(db, u.id, s.creator_id): raise HTTPException(403, "Follow this creator to book their office hours")
     if s.starts_at <= now_ms(): raise HTTPException(400, "This slot has already started")
@@ -246,7 +249,7 @@ def office_book(sid: str, u: M.User = Depends(current_user), db: Session = Depen
 @router.post("/addons/b5/office/{sid}/release")
 def office_release(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_OFFICE, "Creator Office Hours")
-    s = db.get(OfficeSlot, sid)
+    s = db.get(OfficeSlot, sid, with_for_update=True, populate_existing=True)
     if not s or s.booked_by != u.id or s.status != "booked": raise HTTPException(404, "Booking not found")
     s.booked_by = None; s.status = "open"; db.commit()
     push_always(s.creator_id, "Office hours slot freed", "A booking was given up: the slot is open again", "OfficeHours")
@@ -255,11 +258,22 @@ def office_release(sid: str, u: M.User = Depends(current_user), db: Session = De
 @router.post("/addons/b5/office/{sid}/cancel")
 def office_cancel(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_OFFICE, "Creator Office Hours")
-    s = db.get(OfficeSlot, sid)
+    s = db.get(OfficeSlot, sid, with_for_update=True, populate_existing=True)
     if not s or s.creator_id != u.id: raise HTTPException(404, "Slot not found")
     if s.status == "cancelled": raise HTTPException(409, "Already cancelled")
     if s.booked_by: push_always(s.booked_by, "Office hours cancelled", "A slot you booked was cancelled", "OfficeHours")
     s.status = "cancelled"; db.commit(); return slot_json(db, s, u)
+
+def remind_office(db: Session) -> int:
+    """Within the hour before a booked slot: both hear it, once. From the hiring loop."""
+    from sqlalchemy.dialects.postgresql import insert
+    from ..kvutil import kv_ms
+    now, n = now_ms(), 0
+    for s in db.scalars(select(OfficeSlot).where(OfficeSlot.status == "booked", OfficeSlot.booked_by.is_not(None), OfficeSlot.starts_at.between(now, now + 3_600_000))).all():
+        if db.execute(insert(M.KV).values(ns="office_told", key=f"{s.id}:{s.booked_by}", value={"at": now}).on_conflict_do_nothing().returning(M.KV.key)).first() is None: continue      # told already (rowcount isn't reliable here)
+        db.commit(); n += 1
+        for uid in (s.creator_id, s.booked_by): push_always(uid, "Office hours within an hour", s.topic or "Your slot is about to begin", "OfficeHours")
+    db.execute(M.KV.__table__.delete().where(M.KV.ns == "office_told", kv_ms("at") < now - 2 * DAY)); db.commit(); return n
 
 # ============================== Fan Missions ==============================
 F_MISSION = "addons.glow.fanMissions"
@@ -274,7 +288,7 @@ def board(db: Session, cid: str) -> list:
                       .where(Mission.creator_id == cid, MissionClaim.status == "approved").group_by(MissionClaim.fan_id)
                       .order_by(func.sum(Mission.points).desc()).limit(20)).all()
     from ..leaving import leaving_ids
-    away = leaving_ids(db)
+    away = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db)
     return [{"user": who(db, f), "points": int(p)} for f, p in rows if f not in away]
 
 class MissionIn(BaseModel): title: str = Field(min_length=3, max_length=80); detail: str = Field(default="", max_length=500); points: int = Field(ge=1, le=1000)
@@ -296,7 +310,7 @@ def mission_home(u: M.User = Depends(current_user), db: Session = Depends(get_db
     from ..v2common import followed_by
     following = followed_by(db, u.id)
     from ..leaving import leaving_ids
-    feed = db.scalars(select(Mission).where(Mission.creator_id.in_(set(following) - leaving_ids(db) or ["-"]), Mission.active).order_by(Mission.at.desc()).limit(50)).all()
+    feed = db.scalars(select(Mission).where(Mission.creator_id.in_((lambda f: f - __import__("app.leaving", fromlist=["Leaving"]).Leaving(db).among(f))(set(following)) or ["-"]), Mission.active).order_by(Mission.at.desc()).limit(50)).all()
     return {"mine": [mission_json(db, m, u) for m in mine], "feed": [mission_json(db, m, u) for m in feed],
             "review": [{"id": c.id, "proof": c.proof, "at": c.at, "fan": who(db, c.fan_id), "mission": m.title, "points": m.points} for c, m in pending],
             "board": board(db, u.id)}
@@ -352,13 +366,14 @@ def mood_json(db: Session, b: Moodboard, me: M.User, pins=True) -> dict:
 
 def mood_get(db: Session, bid: str, me: M.User, owner=False) -> Moodboard:
     b = db.get(Moodboard, bid)
-    if not b or not (b.owner_id == me.id or (b.public and not owner and not blocked_between(db, me.id, b.owner_id))): raise HTTPException(404, "Moodboard not found")
+    if not b or not (b.owner_id == me.id or (b.public and not owner and usable(db, F_MOOD, "public") and not blocked_between(db, me.id, b.owner_id))): raise HTTPException(404, "Moodboard not found")
     return b
 
 class BoardIn(BaseModel): name: str = Field(min_length=1, max_length=60); public: bool = False
 @router.post("/addons/b5/moodboards")
 def mood_create(b: BoardIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_MOOD, "Moodboard Pins")
+    if b.public and not usable(db, F_MOOD, "public"): raise HTTPException(403, "Public moodboards are turned off")
     if (db.scalar(select(func.count()).select_from(Moodboard).where(Moodboard.owner_id == u.id)) or 0) >= 50: raise HTTPException(400, "Up to 50 moodboards")
     m = Moodboard(owner_id=u.id, name=b.name.strip(), public=b.public); db.add(m); db.commit(); return mood_json(db, m, u)
 
@@ -369,7 +384,7 @@ def mood_list(user: str | None = Query(None, max_length=60), u: M.User = Depends
         t = db.get(M.User, user) or find_by_handle(db, user)
         if not t or blocked_between(db, u.id, t.id): raise HTTPException(404, "No one with that @ID")
         q = select(Moodboard).where(Moodboard.owner_id == t.id)
-        if t.id != u.id: q = q.where(Moodboard.public)
+        if t.id != u.id: q = q.where(Moodboard.public if usable(db, F_MOOD, "public") else false())
     else: q = select(Moodboard).where(Moodboard.owner_id == u.id)
     return [mood_json(db, b, u, pins=False) for b in db.scalars(q.order_by(Moodboard.at.desc()))]
 
@@ -381,6 +396,7 @@ class BoardPatch(BaseModel): name: str | None = Field(default=None, min_length=1
 @router.patch("/addons/b5/moodboards/{bid}")
 def mood_patch(bid: str, b: BoardPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_MOOD, "Moodboard Pins"); m = mood_get(db, bid, u, owner=True)
+    if b.public and not usable(db, F_MOOD, "public"): raise HTTPException(403, "Public moodboards are turned off")
     if b.name: m.name = b.name.strip()
     if b.public is not None:
         m.public = b.public
@@ -449,7 +465,7 @@ def poll_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     following = followed_by(db, u.id)
     rows = db.scalars(select(LockPoll).where(LockPoll.creator_id.in_(following + [u.id])).order_by(LockPoll.at.desc()).limit(60)).all()
     from ..leaving import leaving_ids
-    away = leaving_ids(db) - {u.id}
+    away = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db, but=u.id)
     return [poll_json(db, p, u) for p in rows if p.creator_id not in away]
 
 @router.get("/addons/b5/polls/{pid}")
@@ -487,6 +503,7 @@ class ThanksIn(BaseModel): to: str = Field(min_length=1, max_length=60); text: s
 def thanks_write(b: ThanksIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_THANKS, "Thank-You Stories"); restricted_check(u)
     t = person(db, b.to, u, "thank")
+    if not may_meet(db, u, t): raise HTTPException(403, "You can't thank this person")
     used = db.scalar(select(func.count()).select_from(Thanks).where(Thanks.author_id == u.id, Thanks.at > now_ms() - DAY)) or 0
     if used >= (cap := on(db, u, "addons.glow.thankYouPerDay")): raise HTTPException(429, f"You've written {cap} thank-you stories today — more tomorrow")
     x = Thanks(author_id=u.id, subject_id=t.id, text=b.text.strip(), context=b.context); db.add(x); db.commit()

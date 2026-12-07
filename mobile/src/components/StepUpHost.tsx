@@ -1,4 +1,4 @@
-// Step-up prompt (dendo-01 #281): a sensitive request answered 401 {detail:{code:'step_up_required', scope, methods}}
+// Step-up prompt (server lane #281): a sensitive request answered 401 {detail:{code:'step_up_required', scope, methods}}
 // opens this sheet; the person confirms with password, authenticator code or an emailed code; lib/api retries once
 // with the X-Step-Up token. Cancel → the original request fails with the server's message.
 import { t as $t } from '../lib/config';
@@ -37,10 +37,10 @@ export function StepUpHost() {
         <Card>
           <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.components.StepUpHost.confirm_it_s_you", "Confirm it's you")}</Text>
           <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.components.StepUpHost.this_action_needs_a_quick_check_it_lasts", "This action needs a quick check. It lasts a few minutes.")}</Text>
-          {ask.methods.length > 1 ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>{ask.methods.map(m => <Chip key={m} label={LABEL[m] ?? m} active={method === m} onPress={() => { setHow(m); setV(''); setErr(null); setSent(false); }} />)}</View> : null}
+          {ask.methods.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{ask.methods.map(m => <Chip key={m} label={LABEL[m] ?? m} active={method === m} onPress={() => { setHow(m); setV(''); setErr(null); setSent(false); }} />)}</View> : null}
           {byCode && !sent ? <Btn small kind="ghost" title={method === 'sms_code' ? 'Text me a code' : 'Email me a code'} onPress={sendCode} /> : null}
           {!byCode || sent ? <Field value={v} onChangeText={setV} placeholder={method === 'password' ? 'Password' : '6-digit code'} secureTextEntry={method === 'password'} keyboardType={method === 'password' ? 'default' : 'number-pad'} maxLength={method === 'password' ? 200 : 6} /> : null}
-          {err ? <Text style={[T.small, { color: C.danger, marginTop: 6 }]}>{err}</Text> : null}
+          {err ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.small, { color: C.danger, marginTop: 6 }]}>{err}</Text> : null}
           <View style={{ flexDirection: 'row', gap: 8, marginTop: S.md }}>
             <Btn small title={busy ? 'Checking…' : 'Confirm'} disabled={busy || !v.trim()} onPress={confirm} />
             <Btn small kind="ghost" title={$t("app.components.StepUpHost.cancel", "Cancel")} onPress={() => done(null)} />

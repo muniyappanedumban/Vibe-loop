@@ -1,5 +1,8 @@
+import { shown } from '../lib/gone';
+import { isShortId, normSid } from '../lib/shortId';   // R138 search by VibeLoop ID
 import { t as $t } from '../lib/config';
 import { useConfig } from '../lib/config';
+import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { normSearch, isSaved } from '../lib/savedSearches';
 import { Fx, useMotion } from '../lib/motion';
 import { tabAlias } from '../lib/tabs';
@@ -15,26 +18,32 @@ import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, 
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { VIBEMOJI } from '../lib/vibemoji';
-import { useSocial, creator, CREATORS, TRIBES, LIVES, compact, followLabel } from '../store/useSocial';
+import { useSocial, creator, compact, followLabel } from '../store/useSocial';
 import { useStore } from '../store/useStore';
+import { MoodSearch, ColourSearch } from '../components/MoodSearch';
+import { MineSearch } from '../components/MineSearch';
 import { ago } from '../lib/util';
 
 // (Direct messages live in the Chat module — src/chat/screens. The old Social-side message screens were removed to avoid duplicates.)
 
 export function Search({ navigation, route }: any) {
   const moFocus = useMotion('both.search_bar_focus'); const [focused, setFocused] = useState(0);
-  const [q, setQ] = useState(route?.params?.q ?? 'chai'); const [clearN, setClearN] = useState(0);
+  const hidden = useHiddenMoji(); const [q, setQ] = useState(route?.params?.q ?? ''); const [clearN, setClearN] = useState(0);
   const st = useSocial(); const loops = useStore(s => s.loops);
-  const k = q.trim().toLowerCase();
+  const k = q.trim().toLowerCase(); const sidOn = useConfig(c => (c.cfg.features as any).short_id_search === true);
   // Signed in: people & Drops come from the server (/search) so results aren't limited to the cached feed.
   const [srv, setSrv] = useState<{ q: string; people: any[]; posts: any[] } | null>(null);
-  useEffect(() => { if (!online() || !k) { setSrv(null); return; } const t = setTimeout(() => call<any>('GET', `/search?q=${encodeURIComponent(k)}`).then(setSrv).catch(() => setSrv(null)), 250); return () => clearTimeout(t); }, [k]);
+  const [bad, setBad] = useState(false), [again, setAgain] = useState(0);      // the search itself failed: that isn't "no results"
+  useEffect(() => { setBad(false); if (!online() || !k) { setSrv(null); return; } let on = true;      // an answer for what was typed before is dropped
+    const t = setTimeout(() => call<any>('GET', `/search?q=${encodeURIComponent(sidOn && isShortId(k) ? normSid(k) : k)}`).then(x => { if (on) setSrv(x); }).catch(() => { if (on) { setSrv(null); setBad(true); } }), 250);
+    return () => { on = false; clearTimeout(t); }; }, [k, sidOn, again]);
   // Search v2 (server): hashtags, Hoods, Loops, typo-tolerant people; private history + type-ahead suggestions.
   const [v2, setV2] = useState<{ people?: any[]; tags?: any[]; hoods?: any[]; loops?: any[]; fuzzy?: boolean } | null>(null);
   // CAT10K M047.A08 result filters (client-side over the results already fetched)
   const filtOn = useCatalogOn(itemId(47, 8, 1), 'glow'); const [only, setOnly] = useState<'' | 'people' | 'posts' | 'tags' | 'hoods' | 'loops'>('');
   const showSec = (k: string) => !filtOn || !only || only === k;
   const [hist, setHist] = useState<{ q: string }[]>([]); const [sugg, setSugg] = useState<any[]>([]);
+  const [histErr, setHistErr] = useState<string | null>(null);   // still in the history: never said to be cleared
   const loadHist = () => { if (online()) call<any[]>('GET', '/me/search-history').then(setHist).catch(() => {}); };
   useEffect(loadHist, []);
   // Saved searches: only when the admin switched them on (opt-in)
@@ -48,39 +57,38 @@ export function Search({ navigation, route }: any) {
       .then(r => { setSaved(r.items ?? []); setSavedErr(null); }).catch(e => setSavedErr(e?.message ?? 'Could not save this search')).finally(() => setSavingQ(false)); };
   useEffect(() => {
     if (!online() || !k) { setV2(null); setSugg([]); return; }
-    const t = setTimeout(() => {
-      call<any>('GET', `/search/v2?q=${encodeURIComponent(k)}&type=all&limit=8`).then(setV2).catch(() => setV2(null));
-      call<any[]>('GET', `/search/suggest?q=${encodeURIComponent(k)}`).then(setSugg).catch(() => setSugg([]));
-    }, 300);
-    return () => clearTimeout(t);
+    let on = true; const t = setTimeout(() => call<any[]>('GET', `/search/suggest?q=${encodeURIComponent(k)}`).then(x => { if (on) setSugg(x); }).catch(() => { if (on) setSugg([]); }), 300);
+    return () => { on = false; clearTimeout(t); };
   }, [k]);
   // FSI-5 Search v3: one ranked list with how each result matched, a type filter, and "Related" kept separate.
   const [ty, setTy] = useState<'all' | 'people' | 'posts' | 'tags' | 'loops'>('all'); const [tabHits, setTabHits] = useState<Record<string, number>>({});
   const [v3, setV3] = useState<{ results: any[]; related: any[]; expandedWith?: string[]; restricted?: boolean; clickToken?: string } | null>(null);
   useEffect(() => {
     if (!online() || !k) { setV3(null); return; }
-    const t = setTimeout(() => call<any>('GET', `/search/v3?q=${encodeURIComponent(k)}&type=${ty}&module=glow&limit=20`).then(setV3).catch(() => setV3(null)), 300);
-    return () => clearTimeout(t);
-  }, [k, ty]);
+    let on = true; const t = setTimeout(() => call<any>('GET', `/search/v3?q=${encodeURIComponent(k)}&type=${ty}&module=glow&limit=20`).then(x => { if (on) { setV3(x); setV2(null); } })
+      .catch(() => { if (!on) return; setV3(null); call<any>('GET', `/search/v2?q=${encodeURIComponent(k)}&type=all&limit=8`).then(x => { if (on) setV2(x); }).catch(() => { if (on) setV2(null); }); }), 300);      // v2 only where v3 is off
+    return () => { on = false; clearTimeout(t); };
+  }, [k, ty, again]);
   const MATCH: Record<string, string> = { exact: 'Exact', phrase: 'Phrase', prefix: 'Starts with', synonym: 'Also known as', title: 'In title', hashtag: 'Hashtag', partial: 'Partial', typo: 'Close spelling' };
   const openV3 = (x: any) => x.type === 'people' ? navigation.navigate('CreatorProfile', { id: x.id }) : x.type === 'posts' ? navigation.navigate('PostDetail', { id: x.id })
     : x.type === 'tags' ? setQ(x.title) : x.type === 'hoods' ? navigation.navigate('TownRoom', { id: x.id }) : x.type === 'loops' ? navigation.navigate('LoopDetail', { id: x.id }) : undefined;
   const ICON: Record<string, any> = { people: 'users', posts: 'image', tags: 'hash', hoods: 'users', loops: 'loops' };
   const saveQ = () => { if (online() && k) call('GET', `/search/v2?q=${encodeURIComponent(k)}&type=hoods&limit=1&save=1`).then(loadHist).catch(() => {}); };
-  const clearHist = (one?: string) => call('DELETE', `/me/search-history${one ? `?q=${encodeURIComponent(one)}` : ''}`).then(loadHist).catch(() => {});
+  const clearHist = (one?: string) => call('DELETE', `/me/search-history${one ? `?q=${encodeURIComponent(one)}` : ''}`).then(() => { setHistErr(null); loadHist(); }).catch(e => setHistErr(e?.message ?? 'Not cleared. Please try again.'));
   const r = useMemo(() => k ? {
-    creators: srv ? (srv.people.length ? srv.people : (v2?.people ?? []).map((p: any) => ({ ...p, city: '', followers: 0, bio: '' }))) : st.creators.filter(c => (c.name + c.handle + c.city + c.bio).toLowerCase().includes(k)),
-    posts: srv ? srv.posts : st.posts.filter(p => (p.text + p.mood + p.interest + (p.place ?? '')).toLowerCase().includes(k)),
+    creators: srv ? (srv.people.length ? srv.people : (v2?.people ?? []).map((p: any) => ({ ...p, city: '', followers: 0, bio: '' }))).filter((p: any) => !st.blocked.includes(p.id)) : st.creators.filter(c => (c.name + c.handle + c.city + c.bio).toLowerCase().includes(k)),
+    posts: srv ? shown(st.blocked, srv.posts) : st.posts.filter(p => (p.text + p.mood + p.interest + (p.place ?? '')).toLowerCase().includes(k)),
     tribes: st.tribes.filter(t => (t.name + t.kind + t.desc).toLowerCase().includes(k)),
     msgs: st.chats.flatMap(c => c.msgs.filter(m => m.text.toLowerCase().includes(k)).map(m => ({ c, m }))),
-    moji: VIBEMOJI.filter(m => (m.name + m.category).toLowerCase().includes(k)).slice(0, 12),
-  } : null, [k, st.posts, st.chats, srv, v2]);
-  const count = (r ? Object.values(r).reduce((a, x) => a + x.length, 0) : 0) + (v2?.tags?.length ?? 0) + (v2?.hoods?.length ?? 0) + (v2?.loops?.length ?? 0);
+    moji: offered(VIBEMOJI, hidden).filter(m => (m.name + m.category).toLowerCase().includes(k)).slice(0, 12),
+  } : null, [k, st.posts, st.chats, st.blocked, srv, v2, hidden]);
+  const count = (r ? Object.values(r).reduce((a, x) => a + x.length, 0) : 0) + (v2?.tags?.length ?? 0) + (v2?.hoods?.length ?? 0) + (v2?.loops?.length ?? 0) + (v3 ? v3.results.length + v3.related.length : 0);
+  const none = !!k && !count && !bad && (!!srv || !online()); const [trend, setTrend] = useState<{ q: string }[]>([]);
+  useEffect(() => { if (none && online()) call<{ q: string }[]>('GET', '/search/trending?limit=6').then(setTrend).catch(() => {}); }, [none]);
   return (
     <Screen>
       <Header title={$t("app.screens.Connect.seek", "Seek")} sub={k ? `${count} results for “${q}”` : 'People, Drops, Hoods, messages, VibeMoji'} />
-      <Fx on={moFocus} kind="pop" trigger={focused} style={s.searchBox}><Icon name="search" size={18} color={C.inkSoft} /><TextInput onFocus={() => setFocused(f => f + 1)} autoFocus value={q} onChangeText={setQ} onSubmitEditing={saveQ} returnKeyType="search" placeholder={$t("app.screens.Connect.search_vibeloop", "Search VibeLoop")} placeholderTextColor="#A6A2BC" style={{ flex: 1, fontSize: 16, fontWeight: '600', color: C.ink }} />{q ? <Pressable onPress={() => { setQ(''); setClearN(n => n + 1); }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable> : null}</Fx>
-      <Mo motionKey="glow.r72_discover_search_clear_query_collapse" trigger={clearN}>{!k ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>{['chai', 'food', 'Mumbai', 'money', 'cricket', 'Sunny', 'Live'].map(x => <Chip key={x} label={x} icon="search" onPress={() => setQ(x)} />)}</View> : null}</Mo>
+      <Fx on={moFocus} kind="pop" trigger={focused} style={s.searchBox}><Icon name="search" size={18} color={C.inkSoft} /><TextInput onFocus={() => setFocused(f => f + 1)} autoFocus value={q} onChangeText={setQ} onSubmitEditing={saveQ} returnKeyType="search" placeholder={$t("app.screens.Connect.search_vibeloop", "Search VibeLoop")} placeholderTextColor={C.inkSoft} style={{ flex: 1, fontSize: 16, fontWeight: '600', color: C.ink }} />{q ? <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Connect.clear_search", "Clear search")} hitSlop={12} onPress={() => { setQ(''); setClearN(n => n + 1); }}><Icon name="close" size={18} color={C.inkSoft} /></Pressable> : null}</Fx>
       {savedOn && k ? <Pressable onPress={toggleSaved} disabled={savingQ} accessibilityRole="button" style={{ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: 4 }}>
         <Text style={{ color: C.violet, fontWeight: '700' }}>{isSaved(saved, q) ? '★ Saved — tap to remove' : '☆ Save this search'}</Text></Pressable> : null}
       {savedOn && k && savedErr ? <Text style={[T.small, { color: C.danger }]}>{savedErr}</Text> : null}
@@ -89,15 +97,17 @@ export function Search({ navigation, route }: any) {
       {savedOn && !k && saved.length ? <Section title={$t("app.screens.Connect.saved_searches", "Saved searches")}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{saved.map(h => <Chip key={h.q} label={h.q} icon="star" onPress={() => setQ(h.q)} />)}</View>
       </Section> : null}
-      {!k && hist.length ? <Section title={$t("app.screens.Connect.recent_searches", "Recent searches")} action="Clear all" onAction={() => clearHist()}>
+      {!k ? <><MoodSearch navigation={navigation} /><ColourSearch navigation={navigation} /></> : null}
+      <Mo motionKey="glow.r72_discover_search_clear_query_collapse" trigger={clearN}>{!k && hist.length ? <Section title={$t("app.screens.Connect.recent_searches", "Recent searches")} action="Clear all" onAction={() => clearHist()}>{histErr ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: 8 }]}>{histErr}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map((h, hi) => <Rise motionKey="glow.recent_searches" index={hi} key={h.q}><Chip label={h.q} icon="clock" onPress={() => setQ(h.q)} /></Rise>)}</View>
-      </Section> : null}
-      {k && sugg.length ? <Mo motionKey="glow.r72_discover_search_typeahead_row_stagger" trigger={k}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{sugg.map((x: any) => <Chip key={x.kind + x.text} label={x.text} icon={x.kind === 'history' ? 'clock' : x.kind === 'tag' ? 'hash' : x.kind === 'hood' ? 'users' : 'user'} onPress={() => setQ(x.text)} />)}</View></Mo> : null}
+      </Section> : null}</Mo>
+      {k && sugg.length ? <Mo motionKey="glow.r72_discover_search_typeahead_row_stagger" now trigger={sugg.map((x: any) => x.text).join('|')}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{sugg.map((x: any) => <Chip key={x.kind + x.text} label={x.text} icon={x.kind === 'history' ? 'clock' : x.kind === 'tag' ? 'hash' : x.kind === 'hood' ? 'users' : 'user'} onPress={() => setQ(x.text)} />)}</View></Mo> : null}
       {k && v3 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{(['all', 'people', 'posts', 'tags', 'loops'] as const).map(t => <Mo key={t} motionKey="glow.r72_discover_search_search_tabs_underline" trigger={tabHits[t] ?? 0}><Chip label={{ all: 'All', people: 'People', posts: 'Drops', tags: 'Hashtags', loops: 'Loops' }[t]} active={ty === t} onPress={() => { setTy(t); setTabHits(h => ({ ...h, [t]: (h[t] ?? 0) + 1 })); }} /></Mo>)}</View> : null}
-      {k && v3?.restricted ? <Shake motionKey="glow.no_results" trigger={k}><Card style={{ marginTop: 10 }}><Text style={T.small}>🔍 No results for this search.</Text></Card></Shake> : null}
-      {k && v3?.results?.length ? <Section title={$t("app.screens.Connect.best_matches", "Best matches")}>{v3.results.map((x: any, ri: number) => <Rise motionKey="glow.search_results" index={ri} key={x.type + x.id}><Row icon={ICON[x.type] ?? 'search'} title={x.type === 'tags' ? `#${String(x.title).replace(/^#/, '')}` : x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => { if (v3.clickToken) call('POST', '/search/click', { token: v3.clickToken, pos: ri }).catch(() => {}); openV3(x); }} /></Rise>)}</Section> : null}
+      <MineSearch q={q} navigation={navigation} />
+      {k && v3?.restricted ? <Shake motionKey="glow.no_results" trigger={k}><Card style={{ marginTop: 10 }}><Text style={T.small}>No results for this search.</Text></Card></Shake> : null}
+      {k && v3?.results?.length ? <Section title={$t("app.screens.Connect.best_matches", "Best matches")}>{shown(st.blocked, v3.results).map((x: any, ri: number) => <Rise motionKey="glow.search_results" index={ri} key={x.type + x.id}><Row icon={ICON[x.type] ?? 'search'} title={x.type === 'tags' ? `#${String(x.title).replace(/^#/, '')}` : x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => { if (v3.clickToken) call('POST', '/search/click', { token: v3.clickToken, pos: ri }).catch(() => {}); openV3(x); }} /></Rise>)}</Section> : null}
       {k && v3?.expandedWith?.length ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Connect.also_searched", "Also searched:")} {v3.expandedWith.join(', ')}</Text> : null}
-      {k && v3?.related?.length ? <Section title={$t("app.screens.Connect.related", "Related")}>{v3.related.map((x: any) => <Row key={'r' + x.type + x.id} icon={ICON[x.type] ?? 'search'} title={x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => openV3(x)} />)}</Section> : null}
+      {k && v3?.related?.length ? <Section title={$t("app.screens.Connect.related", "Related")}>{shown(st.blocked, v3.related).map((x: any) => <Row key={'r' + x.type + x.id} icon={ICON[x.type] ?? 'search'} title={x.title} sub={[MATCH[x.match] ?? x.match, x.sub].filter(Boolean).join(' · ')} onPress={() => openV3(x)} />)}</Section> : null}
       {!v3 && showSec('tags') && v2?.tags?.length ? <Section title={$t("app.screens.Connect.hashtags", "Hashtags")}>{v2.tags.map((t: any) => <Row key={t.tag} icon="hash" title={t.tag} sub={`${t.posts} post${t.posts === 1 ? '' : 's'}`} onPress={() => { setQ(t.tag); saveQ(); }} />)}</Section> : null}
       {!v3 && showSec('hoods') && v2?.hoods?.length ? <Section title={$t("app.screens.Connect.hoods", "Hoods")}>{v2.hoods.map((h: any) => <Row key={h.id} icon="users" title={h.name} sub={h.about || (h.open ? 'Open Hood' : 'Invite only')} onPress={() => navigation.navigate('TownRoom', { id: h.id })} />)}</Section> : null}
       {!v3 && showSec('loops') && v2?.loops?.length ? <Section title={$t("app.screens.Connect.loops", "Loops")}>{v2.loops.map((l: any) => <Row key={l.id} icon="loops" title={l.title} sub={l.template} onPress={() => navigation.navigate('LoopDetail', { id: l.id })} />)}</Section> : null}
@@ -105,8 +115,11 @@ export function Search({ navigation, route }: any) {
       {!v3?.results?.length && showSec('posts') && r?.posts.length ? <Section title={$t("app.screens.Connect.posts", "Posts")}>{r.posts.map(p => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} tint={C.pink} title={p.text} sub={`${(p as any).user?.handle ?? creator(p.by).handle} · ${p.mood}`} onPress={online() ? () => navigation.navigate('Comments', { id: p.id }) : undefined} />)}</Section> : null}
       {k ? <Row icon="users" title={`Find Hoods matching “${q}”`} sub={$t("app.screens.Connect.communities_live_in_hush_hoods", "Communities live in Hush → Hoods")} onPress={() => navigation.navigate('ChatMain', { screen: tabAlias('Towns') })} /> : null}
       {k ? <Row icon="chat" title={`Search messages for “${q}” in Hush`} sub={$t("app.screens.Connect.opens_find_anything_in_hush", "Opens Find Anything in Hush")} onPress={() => navigation.navigate('ChatSearch')} /> : null}
-      {r?.moji.length ? <Section title={$t("app.screens.Connect.vibemoji", "VibeMoji")}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{r.moji.map(m => <Pressable key={m.id} onPress={() => navigation.navigate('Emoji', { q: m.name })} style={{ alignItems: 'center', width: 70 }}><VibeMoji id={m.id} size={48} /><Text style={{ fontSize: 10, fontWeight: '700', textAlign: 'center' }} numberOfLines={1}>{m.name}</Text></Pressable>)}</View></Section> : null}
-      {k && !count ? <Text style={[T.small, { marginTop: 24, textAlign: 'center' }]}>{$t("app.screens.Connect.no_results_try_another_word", "No results. Try another word.")}</Text> : null}
+      {r?.moji.length ? <Section title={$t("app.screens.Connect.vibemoji", "VibeMoji")}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{r.moji.map(m => <Pressable key={m.id} onPress={() => navigation.navigate('Emoji', { q: m.name })} style={{ alignItems: 'center', width: 70 }}><VibeMoji id={m.id} size={48} /><Text style={{ fontSize: 10, fontWeight: '700', textAlign: 'center', color: C.ink }} numberOfLines={1}>{m.name}</Text></Pressable>)}</View></Section> : null}
+      {none ? <><Text style={[T.small, { marginTop: 24, textAlign: 'center' }]}>{$t("app.screens.Connect.no_results_try_another_word", "No results. Try another word.")}</Text>
+        {trend.length ? <Section title={$t("app.screens.Connect.others_search_for", "Others search for")}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{trend.map(x => <Chip key={x.q} label={x.q} icon="search" onPress={() => setQ(x.q)} />)}</View></Section> : null}</> : null}
+      {k && bad && !count ? <View style={{ alignItems: 'center', gap: 10, marginTop: 24 }}><Text style={T.small}>{$t("app.screens.Connect.search_failed", "Search didn't work. Check your connection.")}</Text>
+        <Chip label={$t("app.screens.Connect.try_again", "Try again")} onPress={() => setAgain(n => n + 1)} /></View> : null}
     </Screen>
   );
 }

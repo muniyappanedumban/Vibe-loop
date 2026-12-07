@@ -305,8 +305,9 @@ def test_app_config_endpoint_and_admin(client, riya, admin):
     s = client.get("/app-config", headers=riya).json()   # riya is in TN
     assert s["resolvedFor"]["zone"] == "IN-SOUTH" and s["banner"]["suggestLang"] == "ta"
     assert [n["key"] for n in c["nav"]["chat"]] == ["Chats", "Friends", "Vibes", "Towns", "ChatMe"]
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200   # R100: Hindi only once an admin turns languagePacks on (CE 2 Dec)
     hi = client.get("/app-config?country=US&lang=hi").json()
-    assert hi["resolvedFor"]["country"] == "IN" and hi["nav"]["social"][0]["label"] == "हब"   # India-only: any country → IN
+    assert hi["resolvedFor"]["country"] == "IN" and hi["nav"]["social"][0]["label"] == "हब"   # India-only (owner, 28 Nov): any country → IN
     assert client.get("/app-config", headers={"X-Country": "US"}).json()["resolvedFor"]["country"] == "IN"
     assert len(client.get("/app-config?lang=te").json()["languages"]["strings"]) >= 40
     assert client.get("/app-config", headers=riya).json()["resolvedFor"]["slab"] == "starter"
@@ -321,7 +322,8 @@ def test_app_config_endpoint_and_admin(client, riya, admin):
     assert client.delete("/admin/config/base", headers=admin).status_code == 400
     assert client.put("/admin/config/country:FR", headers=admin, json={"modules": {"chat": False}}).status_code == 400   # India-only
     # the country layer still enforces switches on the server (kept from the pre-India-only test)
-    assert client.put("/admin/config/country:IN", headers=admin, json={"features": {"payouts": False}}).status_code == 200
+    assert client.put("/admin/config/country:IN", headers=admin, json={"features": {"payouts": False}, "screens": {"Payout": False}}).status_code == 200
+    off = client.get("/app-config").json(); assert not off["features"]["payouts"] and not off["screens"]["Payout"]
     t = client.post("/approvals", headers=riya, json={"action": "payout", "payload": "600"}).json()["token"]
     assert client.post("/payouts", headers=riya, json={"amount": 600, "approvalToken": t}).status_code == 403
     assert client.put("/admin/config/country:IN", headers=admin, json={"modules": {"chat": False}}).status_code == 200
@@ -331,7 +333,8 @@ def test_app_config_endpoint_and_admin(client, riya, admin):
     assert client.put("/admin/languages", headers=admin, json={"available": ["en"], "default": "hi"}).status_code == 400
 
 
-def test_config_language_does_not_leak_between_requests(client):
+def test_config_language_does_not_leak_between_requests(client, admin):
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"languagePacks": True}}).status_code == 200   # R100: other languages only once an admin turns languagePacks on (CE 2 Dec)
     ta = client.get("/app-config?lang=ta&country=IN").json()
     en = client.get("/app-config?lang=en&country=US").json()
     assert ta["nav"]["social"][0]["label"] != en["nav"]["social"][0]["label"]
@@ -411,6 +414,11 @@ def test_glow_off_keeps_hush_working(client, riya, admin):
         assert client.post("/posts", headers=riya, json={"kind": "thought", "text": "x"}).status_code == 503
         assert client.get("/conv", headers=riya).status_code == 200 and client.get("/friends", headers=riya).status_code == 200
         assert client.get("/me", headers=riya).status_code == 200
+        edge = lambda kind, to: client.post(f"/edges/{kind}/{to}", headers=riya).status_code  # noqa: E731
+        assert [edge(k, "u2") for k in ("follow", "save", "join", "remind")] == [403] * 4      # nothing new in Glow
+        assert edge("follow", "u1") == 200 and edge("save", "p3") == 200                       # taking back (both are in the seed), and safety, always work
+        assert edge("block", "u2") == 200 and client.post("/edges/block/u2", headers=riya, json={"on": False}).status_code == 200
+        assert client.post("/onboarding/follow", headers=riya, json={"ids": ["u2"]}).json().get("following", 0) == 0
     finally:
         client.put("/admin/config/base", headers=admin, json={"modules": {"social": True}})
-    assert client.get("/feed", headers=riya).status_code == 200
+    assert client.get("/feed", headers=riya).status_code == 200 and client.post("/edges/follow/u2", headers=riya).json()["on"] is True

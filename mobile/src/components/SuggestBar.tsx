@@ -8,6 +8,7 @@ import { BUBBLEMOJI } from '../chat/bubblemoji';
 import { VibeMoji } from './VibeMoji';
 import { BubbleMoji } from '../chat/BubbleMojiView';
 import { feature } from '../lib/config';
+import { useHiddenMoji, offered } from '../lib/mojiOffer';
 
 const KEYWORDS: Record<string, string[]> = {
   Joy: ['happy', 'yay', 'nice', 'good', 'great', 'smile', 'mast', 'super'], Love: ['love', 'heart', 'cute', 'miss', 'crush', 'luv'], Silly: ['lol', 'haha', 'lmao', 'funny', 'joke', 'dead'],
@@ -15,9 +16,9 @@ const KEYWORDS: Record<string, string[]> = {
   Hype: ['fire', 'lit', 'hype', 'win', 'goat', 'slay', 'lets', 'go'], Calm: ['calm', 'chill', 'relax', 'sleep', 'peace', 'zen'], Party: ['party', 'bday', 'birthday', 'celebrate', 'congrats', 'cheers'], Chill: ['chill', 'vibe', 'cool', 'ok'],
   Chatty: ['hi', 'hey', 'hello', 'sup', 'yo', 'talk'], Cheer: ['congrats', 'yay', 'proud', 'win'], Curious: ['what', 'why', 'how', 'hmm', '?'], Cozy: ['tea', 'chai', 'home', 'cozy', 'night'], Cheeky: ['lol', 'wink', 'tease', 'hehe'],
 };
-export function suggest(text: string, kind: 'vibe' | 'bubble', n = 10): number[] {
+export function suggest(text: string, kind: 'vibe' | 'bubble', n = 10, hidden?: unknown): number[] {
   const words = text.toLowerCase().split(/[^a-z?]+/).filter(Boolean).slice(-4); if (!words.length) return [];
-  const lib = kind === 'vibe' ? VIBEMOJI : BUBBLEMOJI;
+  const lib: { id: number; name: string; category: string }[] = kind === 'vibe' ? offered(VIBEMOJI, hidden) : BUBBLEMOJI;
   const cats = Object.entries(KEYWORDS).filter(([, ks]) => ks.some(k => words.includes(k))).map(([c]) => c);
   const byName = lib.filter(m => words.some(w => w.length > 2 && m.name.toLowerCase().includes(w)));
   const byCat = lib.filter(m => cats.includes(m.category));
@@ -30,10 +31,10 @@ export function rememberSticker(kind: 'vibe' | 'bubble', id: number) {
   recent[kind] = [id, ...recent[kind].filter(x => x !== id)].slice(0, 12); AsyncStorage.setItem(RKEY(kind), JSON.stringify(recent[kind])).catch(() => {});
 }
 export function SuggestBar({ text, kind, onPick: pick }: { text: string; kind: 'vibe' | 'bubble'; onPick: (id: number) => void }) {
-  const [n, bump] = useState(0);
+  const [n, bump] = useState(0); const hidden = useHiddenMoji();
   const app = kind === 'bubble' ? 'hush' : 'glow';
   const onPick = (id: number) => { rememberSticker(kind, id); bump(x => x + 1); pick(id); };
-  const ids = useMemo(() => (feature('emojiSuggest') ? (text.trim() ? suggest(text, kind) : catalogOn(itemId(53, 4, 1), app) ? recent[kind] : []) : []), [text, kind, n]);
+  const ids = useMemo(() => (feature('emojiSuggest') ? (text.trim() ? suggest(text, kind, 10, hidden) : catalogOn(itemId(53, 4, 1), app) ? (kind === 'vibe' ? offered(recent.vibe.map(id => ({ id })), hidden).map(x => x.id) : recent.bubble) : []) : []), [text, kind, n, hidden]);
   if (!ids.length) return null;
   return (
     <View style={{ marginBottom: 6 }}>

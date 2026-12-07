@@ -1,0 +1,82 @@
+"""The public page of a verified business, on the website without signing in: /_site/b/<id> (owner docs B 4; features["publicSite.business"], OFF: 404).
+Only for a business that asked for one: PUT /org/public-page {on, about}. KV biz_page/<org> = {owner, on, about}. It shows the business, its state, its words and its
+updates: never a person, an address, a phone number or an e-mail. Search engines may list it: the business is told so when it switches it on."""
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import and_, delete, func, or_, select
+from sqlalchemy.orm import Session, aliased
+from . import models as M, models_ads as A, public_site as S
+from .config_resolver import BASE, resolve
+from .db import get_db
+from .feature_registry import META
+from .geo_india import STATES
+from .job_board import _clean
+from .kvutil import kv_ms, kv_put
+from .leaving import away_sql
+from .routes_org import _need, my_org
+from .routes_trust import assert_not_restricted
+from .security import audit, current_user
+
+BASE["features"].setdefault("publicSite.business", False); META["publicSite.business"] = ("business", "vibeloop2", "normal", [])
+BASE["features"].setdefault("businessPages", True); META["businessPages"] = ("business", "vibeloop2", "normal", [])      # ON: the released app has it. Companies, their pages and enquiries
+router = APIRouter(tags=["business"])
+GST = {code: gst for code, _, _, gst in STATES}; STATE = {gst: code for code, gst in GST.items()}
+UPD, ENQ, KEEP = "biz_update", "org_enquiry", 90 * 86_400_000      # routes_business_buzz, routes_company_enquiry
+ORG = aliased(M.KV); AREA = func.substr(func.coalesce(ORG.value[("legal", "gstin")].as_string(), ORG.value[("legal", "area")].as_string()), 1, 2)      # no GSTIN is needed: the address names the state too
+NS = "biz_page"; NAMES = {c: n for c, n, *_ in STATES}
+
+def on(db: Session) -> bool: return resolve(db, None)["features"].get("publicSite.business") is True
+
+def businesses(uid: str):
+    """Verified, not stopped, the owner's account is there, and no block between us."""
+    return (select(A.Advertiser, AREA).join(ORG, and_(ORG.ns == "org", ORG.key == A.Advertiser.id)).join(M.User, M.User.id == A.Advertiser.owner_id)
+            .where(ORG.value[("verification", "status")].as_string() == "verified", A.Advertiser.status.not_in(("suspended", "rejected")), M.User.suspended == False, away_sql(A.Advertiser.owner_id, uid)))  # noqa: E712
+
+def need_pages(db: Session, u: M.User) -> None:
+    from .realtime import feature
+    if not feature(db, u, "businessPages"): raise HTTPException(404, "Not available")
+
+def one(db: Session, u: M.User, oid: str) -> A.Advertiser:
+    """This business, if this person may see it: 404 otherwise, also across a block and while its owner is leaving."""
+    need_pages(db, u); r = db.execute(businesses(u.id).where(A.Advertiser.id == oid)).first()
+    if not r: raise HTTPException(404, "Company not found")
+    return r[0]
+
+def card(a: A.Advertiser, area: str | None) -> dict: return {"id": a.id, "name": a.business_name, "category": a.category, "state": STATE.get(area or "")}
+
+def live(now: int): return and_(M.KV.ns == UPD, kv_ms("at") > now - KEEP, or_(M.KV.value["validUntil"].as_string().is_(None), kv_ms("validUntil") > now))
+
+def sweep(db: Session) -> int:
+    """Hourly (routes_org.expiry_loop): after 90 days both are gone, whether anybody looks or not."""
+    n = db.execute(delete(M.KV).where(M.KV.ns.in_((UPD, ENQ)), kv_ms("at") < M.now_ms() - KEEP).execution_options(synchronize_session=False)).rowcount; db.commit(); return n
+
+def mine(db: Session, oid: str) -> dict:
+    r = db.get(M.KV, (NS, oid)); v = r.value if r else {}
+    return {"on": bool(v.get("on")), "about": v.get("about", ""), "path": f"/b/{oid}"}
+
+class PageIn(BaseModel): on: bool; about: str = Field(default="", max_length=600)
+
+@router.get("/org/public-page")
+def get_page(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    adv, _, role = my_org(db, u); _need(role); return mine(db, adv.id)
+
+@router.put("/org/public-page")
+def put_page(b: PageIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    assert_not_restricted(u); adv, _, role = my_org(db, u); _need(role)
+    if b.on and not on(db): raise HTTPException(409, "Public business pages aren't open yet")
+    if b.on and not db.execute(businesses(u.id).where(A.Advertiser.id == adv.id)).first(): raise HTTPException(404, "Company not found")      # verified
+    if b.about.strip(): _clean(b.about)
+    kv_put(db, NS, adv.id, {"owner": adv.owner_id, "on": b.on, "about": b.about.strip()}); audit(db, u.handle, "org.public_page", f"{adv.id} {'on' if b.on else 'off'}"); db.commit(); return mine(db, adv.id)
+
+@S.router.get("/b/{oid}", response_class=HTMLResponse)
+def business(oid: str, req: Request, db: Session = Depends(get_db)):
+    if not on(db) or not (p := mine(db, oid))["on"]: return S.not_found(req)
+    r = db.execute(businesses("").where(A.Advertiser.id == oid)).first()      # "": nobody signed in
+    if not r: return S.not_found(req)
+    c = card(*r); E = S.E; where = NAMES.get(c["state"], "India")
+    rows = db.scalars(select(M.KV).where(live(M.now_ms()), M.KV.key.startswith(oid + ":", autoescape=True)).order_by(kv_ms("at").desc()).limit(10)).all() if resolve(db, None)["features"].get("businessBuzz") is True else []
+    news = "".join(f'<div class="card"><p>{E(x.value["text"])}</p></div>' for x in rows)
+    body = f'<h1>{E(c["name"])}</h1><p class="muted">Verified business · {E(c["category"])} · {E(where)}</p><p>{E(p["about"])}</p>' + (f'<h2>Updates</h2><div class="grid">{news}</div>' if news else "")
+    out = S.page(req, f'{c["name"]} · VibeLoop', (p["about"] or f'{c["name"]}, a verified business in {where}.')[:200], body, f"/b/{oid}")
+    out.headers["Cache-Control"] = "public, max-age=60"; return out      # switched off, or an update removed: not on show for an hour

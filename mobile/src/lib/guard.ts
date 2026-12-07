@@ -14,6 +14,7 @@ const calls = callCounter();
 /** Call screens hold this from ringing until the call ends: `useEffect(() => holdCall(), [])`-style; returns the release. */
 export const holdCall = calls.hold;
 export const inCall = calls.active;
+export const onCallsOver = calls.over;
 const covers = callCounter();
 /** A full-screen layer (media viewer) that a promotion or an outside link must not appear over or navigate under. Returns the release. */
 export const holdQuiet = covers.hold;
@@ -29,6 +30,10 @@ export const inHush = () => useRoute.getState().module === 'chat';
 /** Navigation for server-provided deep links (set once by App). Only routes in the app's own stack are reachable. */
 let navFn: ((route: string, params?: any) => void) | null = null;
 export const setNavigator = (f: (route: string, params?: any) => void) => { navFn = f; };
+/** Open a screen or a tab by name. A tab lies inside Main or ChatMain: the plain navigate() of the root doesn't find it. */
+export const goTo = (route: string, params?: any) => navFn?.(route, params);
+/** For cards that have no navigation of their own. */
+export const openRoute = (route: string, params?: any) => navFn?.(route, params);
 /** "vibeloop://open/<Route>?a=b" or "/open/<Route>" → navigate. https:// URLs open in the browser. Anything else is ignored. */
 export function openLink(link?: string | null) {
   if (!link) return;

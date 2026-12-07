@@ -96,7 +96,9 @@ def admin_list(status: str | None = None, limit: int = Query(100, ge=1, le=500),
     if status: q = q.where(CopyrightNotice.status == status)
     rows = db.scalars(q).all()
     strikes = dict(db.execute(select(CopyrightNotice.author_id, func.count()).where(CopyrightNotice.status.in_(("taken_down", "countered"))).group_by(CopyrightNotice.author_id)).all())
-    return [{**nj(n, True), "authorStrikes": strikes.get(n.author_id, 0)} for n in rows]
+    from .staff_security import may_see
+    who = () if may_see(db, a, "moderation.write", "rights.write") else ("claimantName", "claimantEmail", "signature", "filedBy", "counterSignature")
+    return [{**nj(n, True), **dict.fromkeys(who), "authorStrikes": strikes.get(n.author_id, 0)} for n in rows]
 
 class DecideIn(BaseModel):
     action: Literal["takedown", "reject", "restore"]
@@ -111,14 +113,14 @@ def decide(nid: str, b: DecideIn, a: M.User = Depends(MOD), db: Session = Depend
     p = db.get(M.Post, n.post_id)
     if b.action == "takedown":
         n.status = "taken_down"
-        if p: p.hidden = True
+        if p: p.hidden = True; from .report_desk import stay_down; stay_down(db, p.id)
         db.add(M.Notice(user_id=n.author_id, kind="copyright", title="A post was removed after a copyright notice",
                         body="If you believe this was a mistake you can send a counter-notice from Settings → Copyright.", route="Copyright", params={"id": n.id}))
     elif b.action == "reject":
         n.status = "rejected"
     else:
         n.status, n.restored = "restored", True
-        if p: p.hidden = False
+        if p: from .routes_archive import bring_back; bring_back(db, p)
         db.add(M.Notice(user_id=n.author_id, kind="copyright", title="Your post was restored", body=b.note[:500], route="Copyright", params={"id": n.id}))
     n.decided_by, n.decided_at, n.decision_note = a.handle, M.now_ms(), b.note
     audit(db, a.handle, f"copyright.{b.action}", f"{n.id} post {n.post_id}"); db.commit()

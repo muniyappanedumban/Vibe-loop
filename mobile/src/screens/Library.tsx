@@ -1,12 +1,15 @@
 import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Share } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Line, Text as SText, Path } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Chip, Tag, Thumb, Section, Field, Row, SyntheticTag, Btn, useToast, IconBtn } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { useStore } from '../store/useStore';
+import { topicsOf } from '../lib/brainMap';
+import { BrainNodes } from '../components/BrainNodes';
+import { realDna } from '../lib/brainNodes';
 import { loopScore } from '../lib/score';
 import { ago } from '../lib/util';
 
@@ -19,7 +22,7 @@ export function Library({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Library.asset_locker", "Asset Locker")} sub={`${st.assets.length} assets · every version kept`} right={<IconBtn name="graph" label={$t("app.screens.Library.memory_graph", "Memory Graph")} onPress={() => navigation.navigate('Memory')} />} />
-      <Pressable onPress={() => navigation.navigate('Memory')}>
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Memory')}>
         <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.mem}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Library.your_brain_map", "Your Brain Map")}</Text>
@@ -32,7 +35,7 @@ export function Library({ navigation }: any) {
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{(['all', 'video', 'audio', 'image', 'script'] as const).map(x => <Chip key={x} label={x[0].toUpperCase() + x.slice(1)} active={k === x} onPress={() => setK(x)} />)}</View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: S.lg }}>
         {list.map(a => (
-          <Pressable key={a.id} style={{ width: '48%' }} onPress={() => setOpen(open === a.id ? null : a.id)}>
+          <Pressable accessibilityRole="button" key={a.id} style={{ width: '48%' }} onPress={() => setOpen(open === a.id ? null : a.id)}>
             <Thumb hue={a.hue} w="100%" h={150} label={a.title}>
               <View style={s.kind}><Icon name={a.kind === 'video' ? 'film' : a.kind === 'audio' ? 'mic' : a.kind === 'image' ? 'eye' : 'text'} size={14} color="#fff" /><Text style={{ color: '#fff', fontSize: 11, fontWeight: '700' }}>v{a.versions.length}</Text></View>
               {a.coreIdentity ? <View style={s.core}><Icon name="star" size={13} color={C.ink} /></View> : null}
@@ -54,34 +57,31 @@ export function Library({ navigation }: any) {
   );
 }
 
-export function Memory() {
+export function Memory({ navigation }: any) {
   const st = useStore();
   const [edit, setEdit] = useState<string | null>(null);
   const [txt, setTxt] = useState('');
   const { toast, show } = useToast();
   const scored = st.loops.map(l => ({ l, sc: loopScore(l) })).filter(x => x.sc !== null);
-  const nodes = [
-    { x: 150, y: 110, r: 34, label: 'You', c: C.ink },
-    { x: 60, y: 50, r: 22, label: 'Comedy', c: C.violet }, { x: 250, y: 55, r: 24, label: 'Travel', c: '#14B88D' },
-    { x: 55, y: 180, r: 18, label: 'Cold open', c: C.pink }, { x: 245, y: 180, r: 19, label: 'Numbers-first', c: C.tangerine }, { x: 150, y: 210, r: 14, label: '<35s', c: '#6B6785' },
-  ];
+  const topics = topicsOf(st.loops); const colors = [C.violet, '#14B88D', C.pink, C.tangerine, '#6B6785'];
+  const nodes = [{ x: 150, y: 110, r: 34, label: 'You', c: C.ink }, ...topics.map((t, i) => ({ ...t, c: colors[i] }))];
   return (
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.Library.brain_map", "Brain Map")} sub={$t("app.screens.Library.what_works_uniquely_for_you", "What works — uniquely for you")} />
-        <LinearGradient colors={['#22389F', '#0E1838']} style={{ borderRadius: 28, padding: 8 }}>
+        {topics.length ? <LinearGradient colors={['#22389F', '#0E1838']} style={{ borderRadius: 28, padding: 8 }}>
           <Svg width="100%" height={250} viewBox="0 0 300 250">
             {nodes.slice(1).map((n, i) => <Line key={i} x1={150} y1={110} x2={n.x} y2={n.y} stroke="rgba(255,255,255,0.18)" strokeWidth={2} />)}
-            <Line x1={60} y1={50} x2={55} y2={180} stroke="rgba(200,244,90,0.4)" strokeWidth={2} strokeDasharray="4 4" />
-            <Line x1={250} y1={55} x2={245} y2={180} stroke="rgba(200,244,90,0.4)" strokeWidth={2} strokeDasharray="4 4" />
             {nodes.map(n => (<React.Fragment key={n.label}>
               <Circle cx={n.x} cy={n.y} r={n.r + 6} fill={n.c} opacity={0.25} />
               <Circle cx={n.x} cy={n.y} r={n.r} fill={n.label === 'You' ? C.lime : n.c} />
               <SText x={n.x} y={n.y + 4} fontSize={n.label === 'You' ? 13 : 9} fontWeight="800" fill={n.label === 'You' ? C.ink : '#fff'} textAnchor="middle">{n.label}</SText>
             </React.Fragment>))}
           </Svg>
-        </LinearGradient>
-        <Section title={$t("app.screens.Library.loop_score_trend", "Loop Score trend")}>
+        </LinearGradient> : (
+          <Card><Text style={T.h3}>{$t("app.screens.Library.your_map_starts_with_a_loop", "Your map starts with a Loop")}</Text><Text style={T.small}>{$t("app.screens.Library.make_a_loop_and_its_topic_shows_here", "Make a Loop and its topic shows here.")}</Text></Card>)}
+        <BrainNodes loops={scored} navigation={navigation} />
+        {scored.length ? <Section title={$t("app.screens.Library.loop_score_trend", "Loop Score trend")}>
           <Card>
             <Svg width="100%" height={90} viewBox="0 0 300 90">
               <Path d={scored.map((x, i) => `${i ? 'L' : 'M'}${20 + i * (260 / Math.max(1, scored.length - 1))} ${80 - (x.sc! / 100) * 70}`).join(' ')} stroke={C.violet} strokeWidth={3} fill="none" strokeLinecap="round" />
@@ -89,8 +89,8 @@ export function Memory() {
             </Svg>
             <Text style={T.small}>{scored.length} {$t("app.screens.Library.scored_loops_confidence", "scored Loops · confidence:")} {scored.length < 5 ? 'low (few data points)' : 'medium'}</Text>
           </Card>
-        </Section>
-        <Section title={$t("app.screens.Library.insights_you_can_correct", "Insights you can correct")}>
+        </Section> : null}
+        {st.insights.length ? <Section title={$t("app.screens.Library.insights_you_can_correct", "Insights you can correct")}>
           {st.insights.map(i => (
             <Card key={i.id} style={{ marginBottom: 10 }}>
               {edit === i.id ? (<>
@@ -101,14 +101,14 @@ export function Memory() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
                   <Text style={[T.small, { flex: 1 }]}>{$t("app.screens.Library.source", "Source:")} {i.source}</Text>
                   {i.corrected ? <Tag label={$t("app.screens.Library.corrected_by_you", "CORRECTED BY YOU")} color="#0D795C" bg={C.mintSoft} /> : null}
-                  <Pressable onPress={() => { setEdit(i.id); setTxt(i.text); }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Library.edit", "Edit")}</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => { setEdit(i.id); setTxt(i.text); }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Library.edit", "Edit")}</Text></Pressable>
                 </View>
               </>)}
             </Card>
           ))}
-        </Section>
-        <Section title={$t("app.screens.Library.content_dna", "Content DNA")}>
-          {st.loops.slice(0, 3).map(l => (
+        </Section> : null}
+        {st.loops.some(l => realDna(l.dna)) ? <Section title={$t("app.screens.Library.content_dna", "Content DNA")}>
+          {st.loops.filter(l => realDna(l.dna)).slice(0, 3).map(l => (
             <Card key={l.id} style={{ marginBottom: 10 }}>
               <Text style={T.h3} numberOfLines={1}>{l.title}</Text>
               <View style={{ flexDirection: 'row', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
@@ -116,10 +116,10 @@ export function Memory() {
               </View>
             </Card>
           ))}
-        </Section>
-        <Btn kind="ghost" icon="download" title={$t("app.screens.Library.export_graph_backup_json", "Export graph backup (JSON)")} style={{ marginTop: S.lg }} onPress={() => {
-          const data = JSON.stringify({ insights: st.insights, neverIdeas: st.neverIdeas, loops: st.loops.map(l => ({ id: l.id, title: l.title, dna: l.dna, score: loopScore(l) })) }, null, 2);
-          if (typeof document !== 'undefined') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'vibeloop-memory.json'; a.click(); show('Backup downloaded'); } else show(`Backup ready (${data.length} bytes)`);
+        </Section> : null}
+        <Btn kind="ghost" icon="download" title={$t("app.screens.Library.export_graph_backup_json", "Save a backup of your Brain Map")} style={{ marginTop: S.lg }} onPress={() => {
+          const data = JSON.stringify({ insights: st.insights, neverIdeas: st.neverIdeas, loops: st.loops.map(l => ({ id: l.id, title: l.title, dna: realDna(l.dna) ? l.dna : undefined, score: loopScore(l) })) }, null, 2);
+          if (typeof document !== 'undefined') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'vibeloop-memory.json'; a.click(); show('Backup downloaded'); } else Share.share({ message: data }).catch(() => {});
         }} />
       </Screen>
       {toast}

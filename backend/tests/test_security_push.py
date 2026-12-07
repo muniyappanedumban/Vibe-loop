@@ -36,6 +36,7 @@ def sent(monkeypatch):
     monkeypatch.setattr(session_end, "live", lambda db, u: [] if u.suspended else db.all())   # which phones count is test_push_session's
     from app import config_resolver as CR, focus_modes as FM, realtime, routes_integrations as RI
     monkeypatch.setattr(RI, "get_config", lambda db, k: {}); monkeypatch.setattr(realtime, "feature", lambda *a: True)
+    from app import user_app; monkeypatch.setattr(user_app, "setting", lambda *a, **k: None)      # the admin settings a push reads (sandbox, preview): none set
     monkeypatch.setattr(push, "in_quiet_hours", lambda s, now=None: bool((s.get("quietHours") or {}).get("on")))
     monkeypatch.setattr(FM, "gate", lambda db, u, m, d: (u.settings.get("focus") or {}).get("active") is None)
     from app import notif_rules as NR
@@ -125,7 +126,7 @@ def kinds_in_code():
     import ast, pathlib
     out, odd = set(), set()
     for p in pathlib.Path(M.__file__).parent.rglob("*.py"):
-        if p.name in ("rights.py", "routes_subs.py", "plan_extras.py", "hood_plus.py"): continue      # their event()/_event() is another table (hood_plus: a town's event)
+        if p.name in ("rights.py", "routes_subs.py", "plan_extras.py", "hood_plus.py", "routes_recon.py"): continue      # their event()/_event() is another table (hood_plus: a town's event; routes_recon: a payment session's history)
         for n in ast.walk(ast.parse(p.read_text())):
             if isinstance(n, ast.Call) and len(n.args) >= 3 and (n.func.id if isinstance(n.func, ast.Name) else "") in ("event", "sec_event", "_event"):
                 vals = [x.value for x in ast.walk(n.args[2]) if isinstance(x, ast.Constant) and isinstance(x.value, str)]

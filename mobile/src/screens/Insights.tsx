@@ -1,7 +1,9 @@
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import { CollapsibleSection } from '../components/Collapsible';
 // vibeloop3 feature screens: Wellbeing, Blink archive + highlights, Creator insights, Privacy dashboard, Copyright.
 // All talk to the server (signed in only); offline they show a short explanation instead of fake data.
+import { TravelKept } from './Travel';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -18,6 +20,7 @@ function useLoad<X>(path: string | null, deps: any[] = []) {
     if (!online()) { setErr('Sign in to use this.'); return; }
     call<X>('GET', path).then(d => { setData(d); setErr(''); }).catch(e => setErr(e.message));
   }, [path, ...deps]);
+  usePulled(load);
   useFocusEffect(load);
   return { data, err, reload: load, setData };
 }
@@ -40,7 +43,7 @@ export function Wellbeing() {
     try { prefs.setData(await call('PUT', '/me/wellbeing', patch)); st.reload(); show('Saved'); } catch (e: any) { show(e.message, 'err'); }
   };
   const p = prefs.data; const s = st.data;
-  if (prefs.err) return <Screen><Header title={$t("app.screens.Insights.wellbeing", "Wellbeing")} /><Empty text={prefs.err} /></Screen>;
+  if (prefs.err || (st.err && !s)) return <Screen><Header title={$t("app.screens.Insights.wellbeing", "Wellbeing")} /><LoadState err={prefs.err || st.err} onRetry={() => { prefs.reload(); st.reload(); }} /></Screen>;
   if (!p || !s) return <Screen><Header title={$t("app.screens.Insights.wellbeing", "Wellbeing")} /><Empty text="Loading…" /></Screen>;
   const max = Math.max(1, ...s.days.map((d: any) => d.minutes), p.dailyLimitMin || 0);
   return (
@@ -94,6 +97,7 @@ export function BlinkArchive({ navigation }: any) {
     setErr(''); setLoading(true);
     call<any>('GET', `/me/blinks/archive?limit=30${before ? `&before=${before}` : ''}`).then(r => { setItems(x => (before ? [...x, ...r.items] : r.items)); setNext(r.next); setErr(''); }).catch(e => setErr(e.message)).finally(() => setLoading(false));
   };
+  usePulled(() => load());
   useEffect(() => { load(); }, []);
   const toggle = (id: string) => setPicked(p => (p.includes(id) ? p.filter(x => x !== id) : [...p, id]));
   const create = async () => {
@@ -146,7 +150,7 @@ export function Highlights({ navigation, route }: any) {
           <View style={{ flexDirection: 'row', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
             {x.items.slice(0, 8).map((b: any) => <View key={b.id} style={[st2.mini, { backgroundColor: `hsl(${b.hue}, 70%, 60%)` }]}><Text style={st2.miniText} numberOfLines={3}>{b.text}</Text></View>)}
           </View>
-          {mine ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+          {mine ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
             <Btn small kind="ghost" title={$t("app.screens.Insights.move_up", "Move up")} onPress={() => move(x.id, x.position - 1)} />
             <Btn small kind="ghost" title={$t("app.screens.Insights.move_down", "Move down")} onPress={() => move(x.id, x.position + 1)} />
             <Btn small kind="danger" title={$t("app.screens.Insights.delete", "Delete")} onPress={() => remove(x.id)} />
@@ -162,7 +166,6 @@ export function Highlights({ navigation, route }: any) {
 // ---------------------------------------------------------------- Creator insights
 const WINDOWS = [7, 30, 90];
 export function CreatorInsights() {
-  const [web, setWeb] = useState<Record<string, { webViews: number; appViews: number }>>({});  // #368 web vs app split (site341 /posts/{pid}/web-views)
   const [days, setDays] = useState(30); const a = useLoad<any>(`/me/creator/analytics?days=${days}`, [days]);
   const d = a.data;
   const stat = (label: string, v: string | number) => <View style={st2.stat}><Text style={T.h3}>{v}</Text><Text style={T.tiny}>{label.toUpperCase()}</Text></View>;
@@ -187,7 +190,7 @@ export function CreatorInsights() {
           </Card>
         </CollapsibleSection>
         <CollapsibleSection screen="CreatorInsights" id="top-posts" index={2} title={$t("app.screens.Insights.top_posts", "Top posts")}>
-          {(loadWeb(d.topPosts, web, setWeb), d.topPosts.length) ? d.topPosts.map((p: any) => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${p.views} views${webSplit(web[p.id])}${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />) : <Empty text="No posts in this window." />}
+          {d.topPosts.length ? d.topPosts.map((p: any) => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} title={p.text || '(no caption)'} sub={`${p.views} views${p.reach != null ? ` · ${p.reach} reached` : ''} · ${p.engagement} engagements · ${ago(p.at)}`} />) : <Empty text="No posts in this window." />}
         </CollapsibleSection>
         <Text style={[T.small, { marginTop: S.md }]}>{d.note}</Text>
       </>)}
@@ -230,6 +233,7 @@ export function PrivacyDashboard({ navigation }: any) {
         </CollapsibleSection>
         {x.notes.map((n: string) => <Text key={n} style={[T.small, { marginTop: 8 }]}>{n}</Text>)}
       </>)}
+      <TravelKept navigation={navigation} />
     </Screen>
   );
 }
@@ -319,14 +323,3 @@ const st2 = StyleSheet.create({
   dataGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 12 },
   dataCell: { width: '33%' },
 });
-
-/** #368: views split web vs app, only once the website has recorded web views (it records only while admin show.webViews is ON). */
-const webSplit = (w?: { webViews: number; appViews: number }) => (w && w.webViews > 0 ? ` (${w.appViews} app · ${w.webViews} web)` : '');
-const asked = new Set<string>();
-function loadWeb(posts: any[], have: Record<string, any>, set: (f: (x: Record<string, any>) => Record<string, any>) => void) {
-  if (!online()) return;
-  for (const p of posts.slice(0, 10)) {
-    if (have[p.id] || asked.has(p.id)) continue; asked.add(p.id);
-    call<any>('GET', `/posts/${encodeURIComponent(p.id)}/web-views`).then(r => set(x => ({ ...x, [p.id]: r }))).catch(() => {});
-  }
-}

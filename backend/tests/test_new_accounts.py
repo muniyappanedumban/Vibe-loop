@@ -20,7 +20,7 @@ class saved:
                 return self.v[path]
             return real(db, path, *a)
         self.keep = [(user_app, "setting", real), (botcheck, "check", botcheck.check), (routes_security, "start_session", routes_security.start_session), (refresh_tokens, "issue", refresh_tokens.issue), (refresh_tokens, "sid_of", refresh_tokens.sid_of), (I, "issue_otp", I.issue_otp), (I, "enforce", I.enforce), (main, "enforce", main.enforce), (I, "client_ip", I.client_ip)]
-        for m, n, f in ((user_app, "setting", ask), (botcheck, "check", lambda *a: None), (routes_security, "start_session", lambda *a, **k: "tok"), (refresh_tokens, "issue", lambda *a: "rt"), (refresh_tokens, "sid_of", lambda t: "sid"), (I, "issue_otp", lambda db, u, *a: db.commit() or {"sent": True}), (I, "enforce", lambda *a: None), (main, "enforce", lambda *a: None), (I, "client_ip", lambda r: "127.0.0.9")): setattr(m, n, f)
+        for m, n, f in ((user_app, "setting", ask), (botcheck, "check", lambda *a: None), (routes_security, "start_session", lambda *a, **k: "tok"), (refresh_tokens, "issue", lambda *a: "rt"), (refresh_tokens, "sid_of", lambda t: "sid"), (I, "issue_otp", lambda db, u, *a: db.commit() or {"sent": True}), (I, "enforce", lambda *a, **k: None), (main, "enforce", lambda *a, **k: None), (I, "client_ip", lambda r: "127.0.0.9")): setattr(m, n, f)
         self.keep += [(routes_trust, "ua", routes_trust.ua)]; routes_trust.ua = ask
     def __exit__(self, *a):
         for m, n, f in self.keep: setattr(m, n, f)

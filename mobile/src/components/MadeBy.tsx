@@ -4,7 +4,7 @@ import React from 'react';
 import { View, Text, ViewStyle, Pressable } from 'react-native';
 import { isDark } from '../theme/appearance';
 
-export const MADE_BY = { product: 'A product of Dendo', crafted: 'Crafted in Dharmapuri, Tamil Nadu' } as const;
+export const MADE_BY = { product: 'Made in India', crafted: 'Crafted in Dharmapuri, Tamil Nadu' } as const;
 
 // EM-04 variants.footer: 'links' adds Terms · Privacy under the credit; 'minimal' and 'none' show one line. The maker
 // credit itself is a brand rule and is never hidden by a token.

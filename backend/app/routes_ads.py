@@ -14,7 +14,7 @@ from .routes_money import feature_on
 router = APIRouter()
 from .perms import perm
 STAFF = perm("marketing")  # promos/Boosts are marketing; finance keeps read via marketing.read
-PLACES = ("feed", "explore")  # never in Hush, calls or Vault
+PLACES = ("feed", "explore", "settings")  # never in Hush, calls or Vault. "settings" (the end of Control Room) has our own ads only: nobody can buy it
 DEFAULT_SLABS = {"starter": {"enabled": False, "places": [], "frequency": 8}, "rising": {"enabled": True, "places": ["feed"], "frequency": 8},
                  "pro": {"enabled": False, "places": [], "frequency": 8}}
 
@@ -22,10 +22,9 @@ def ad_slabs(db: Session) -> dict:
     r = db.get(M.KV, ("ads", "slabs")); return r.value if r else DEFAULT_SLABS
 
 @router.get("/ads/slot")
-def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"],
-         lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180),
-         x_app_version: str = Header(default=""), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    db.info["app_version"] = x_app_version[:20] or None  # EM-16-032 app-version targeting
+def slot(place: Literal["feed", "explore", "settings", "flicks", "blinks", "chat_list", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"], lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180),
+         u: M.User = Depends(current_user), db: Session = Depends(get_db), x_app_version: str = Header(default="")):
+    db.info["app_version"] = x_app_version[:20] or None   # R114 port: app-version targeting (ad_targeting)
     if place == "chat_list": return {"ad": None, "slab": None}  # older app builds still ask: they never get one (new builds ask hush_inbox)
     from .promo_settings import live
     if not live(db): return {"ad": None, "slab": None}  # Promotion Centre kill switch / master off
@@ -36,7 +35,7 @@ def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list", "hus
     # record, while the admin has them on: R32). Anyone else: the point is ignored, so radius / map-area ads are never shown (vibeloop3 MED)
     at = (round(lat, 2), round(lng, 2)) if lat is not None and lng is not None and personalized(u, db) else None
     # Hush: paid campaigns only, and only while the admin has that placement open (campaign_for_slot checks hush_on + known adult)
-    if (c := campaign_for_slot(db, u, place, at)): return c  # paid business campaigns first (own frequency/pacing rules)
+    if place != "settings" and (c := campaign_for_slot(db, u, place, at)): return c  # paid business campaigns first (own frequency/pacing rules)
     if place.startswith("hush_"): return {"ad": None, "slab": None}  # Hush: no house ads
     slab = R.slab_for(R.followers(db, u.id), R.slabs(db)); rule = ad_slabs(db).get(slab) or {}
     if not rule.get("enabled") or place not in rule.get("places", []): return {"ad": None, "slab": slab}
@@ -49,7 +48,7 @@ def slot(place: Literal["feed", "explore", "flicks", "blinks", "chat_list", "hus
 class AdIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[\w-]{3,40}$"); title: str = Field(min_length=1, max_length=80); body: str = Field(default="", max_length=200)
     cta: str = Field(default="Learn more", min_length=1, max_length=30); url: str = Field(pattern=r"^https://[^\s]{3,290}$"); sponsor: str = Field(min_length=1, max_length=80)
-    places: list[Literal["feed", "explore"]] = Field(default_factory=lambda: ["feed"]); active: bool = True
+    places: list[Literal["feed", "explore", "settings"]] = Field(default_factory=lambda: ["feed"]); active: bool = True
 def ad_json(a: M.Ad) -> dict:
     return {"id": a.id, "title": a.title, "body": a.body, "cta": a.cta, "url": a.url, "sponsor": a.sponsor, "places": a.places, "active": a.active, "demo": a.demo, "impressions": a.impressions,
             "advertiserType": "house"}   # R26: admin house ads
@@ -60,6 +59,10 @@ def admin_ads(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return
 @router.put("/admin/ads")
 def put_ads(items: list[AdIn] = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     """Full replace: ads missing from the list are deleted."""
+    seen = {x.id: {k: v for k, v in ad_json(x).items() if k in AdIn.model_fields} for x in db.scalars(select(M.Ad))}
+    if new := [it for it in items if it.active and it.model_dump() != seen.get(it.id)]:
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "publish", "house.ads", {"items": [it.model_dump() for it in items], "seen": seen, "by": a.id}, 0, f"house ads: {', '.join(x.title for x in new)}")): return g
     keep = set()
     for it in items:
         x = db.get(M.Ad, it.id) if it.id else None
@@ -71,6 +74,14 @@ def put_ads(items: list[AdIn] = Body(...), a: M.User = Depends(STAFF), db: Sessi
         if x.id not in keep: db.delete(x)
     audit(db, a.handle, "ads.put", ",".join(sorted(keep))); db.commit(); return admin_ads(a, db)
 
+def _register():
+    from . import makerchecker as MC
+    def do(db, p, ap):
+        if {x.id: {k: v for k, v in ad_json(x).items() if k in AdIn.model_fields} for x in db.scalars(select(M.Ad))} != p["seen"]: raise HTTPException(409, "The ads were changed meanwhile. Nothing was published")
+        return {"ads": len(put_ads([AdIn(**x) for x in p["items"]], MC.asker(db, p, "marketing.write"), db))}
+    MC.register("house.ads")(do)
+_register()
+
 @router.get("/admin/ads/slabs")
 def get_ad_slabs(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return ad_slabs(db)
 
@@ -81,7 +92,7 @@ def put_ad_slabs(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = 
         if k not in known: raise HTTPException(400, f"Unknown slab: {k}")
         if not isinstance(v, dict) or not isinstance(v.get("enabled"), bool): raise HTTPException(400, f"{k}: enabled must be true/false")
         pl = v.get("places", [])
-        if not isinstance(pl, list) or any(p not in PLACES for p in pl): raise HTTPException(400, f"{k}: places are feed, explore (no ads in Hush)")
+        if not isinstance(pl, list) or any(p not in PLACES for p in pl): raise HTTPException(400, f"{k}: places are {", ".join(PLACES)} (no ads in Hush)")
         fq = v.get("frequency", 8)
         if not isinstance(fq, int) or not 3 <= fq <= 50: raise HTTPException(400, f"{k}: frequency must be 3–50 posts")
         out[k] = {"enabled": v["enabled"], "places": list(dict.fromkeys(pl)), "frequency": fq}

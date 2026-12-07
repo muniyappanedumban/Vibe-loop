@@ -2,11 +2,14 @@
 // times, repeated-idea check, watermark, prompt and lesson templates, cited research and removal requests — all from
 // your own data with plain rules, no AI.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, useToast } from '../components/UI';
 import { call } from '../lib/api';
+import { LearnRows } from './CreatorLearn';
+import { showIsoDate, toIsoDate } from '../lib/whenField';
 
 const off = (e: any) => (e?.status === 404 ? 'This isn’t switched on yet.' : e?.message ?? 'Something went wrong');
 
@@ -42,7 +45,9 @@ export function CreatorTools({ navigation }: any) {
       {edu.map(e => <Row key={e.key} icon="book" title={e.title} sub={e.steps.join(' → ')} />)}</Card> : null}
     {fans.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>{$t("app.screens.CreatorTools.closest_fans", "Closest fans")}</Text>{fans.slice(0, 5).map(f => <Row key={f.handle} icon="heart" title={f.name} sub={`${f.handle} · strength ${f.strength}`} />)}</Card> : null}
     {gaps.length ? <Card style={{ marginBottom: 10 }}><Text style={[T.h3, { marginBottom: 4 }]}>{$t("app.screens.CreatorTools.topics_you_ve_drifted_from", "Topics you've drifted from")}</Text>{gaps.slice(0, 5).map(g => <Row key={g.tag} icon="clock" title={`#${g.tag}`} sub={`${g.drops} Drops · last ${g.daysSince} days ago`} />)}</Card> : null}
-    <Card><Row icon="flag" title={$t("app.screens.CreatorTools.removal_requests", "Removal requests")} sub={$t("app.screens.CreatorTools.people_asking_you_to_take_a_drop_down", "People asking you to take a Drop down")} onPress={() => navigation.navigate('RemovalRequests')} />
+    <Card><Row icon="film" title={$t("app.screens.CreatorTools.planning", "Planning")} sub={$t("app.screens.CreatorTools.series_outlines_reviews", "Series, outlines and reviews")} onPress={() => navigation.navigate('CreatorPlan')} />
+      <LearnRows navigation={navigation} />
+      <Row icon="flag" title={$t("app.screens.CreatorTools.removal_requests", "Removal requests")} sub={$t("app.screens.CreatorTools.people_asking_you_to_take_a_drop_down", "People asking you to take a Drop down")} onPress={() => navigation.navigate('RemovalRequests')} />
       <Row icon="book" title={$t("app.screens.CreatorTools.research_notes", "Research notes")} sub={$t("app.screens.CreatorTools.claims_with_a_source_and_date", "Claims with a source and date")} onPress={() => navigation.navigate('ResearchNotes')} /></Card>
   </Screen>{toast}</View>);
 }
@@ -50,6 +55,7 @@ export function CreatorTools({ navigation }: any) {
 export function RemovalRequests() {
   const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => call<any>('GET', '/me/removal-requests').then(r => setRows(r.items)).catch(e => setErr(off(e)));
+  usePulled(() => load());
   useEffect(() => { load(); }, []);
   const decide = (id: string, status: 'removed' | 'kept') => call('POST', `/me/removal-requests/${id}`, { status }).then(() => { show(status === 'removed' ? 'Drop taken down' : 'Kept up — they were told'); load(); }).catch(e => show(off(e), 'err'));
   return (<View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.CreatorTools.removal_requests", "Removal requests")} />
@@ -63,14 +69,16 @@ export function RemovalRequests() {
 export function ResearchNotes() {
   const [rows, setRows] = useState<any[] | null>(null); const [f, setF] = useState({ claim: '', sourceUrl: '', sourceDate: '' }); const { toast, show } = useToast();
   const load = () => call<any>('GET', '/me/research').then(r => setRows(r.items)).catch(e => show(off(e), 'err'));
+  usePulled(() => load());
   useEffect(() => { load(); }, []);
-  const add = () => call('POST', '/me/research', f).then(() => { setF({ claim: '', sourceUrl: '', sourceDate: '' }); load(); }).catch(e => show(e.message, 'err'));
+  const add = () => { const sourceDate = toIsoDate(f.sourceDate); if (!sourceDate) return show('Write the date as DD-MM-YYYY, for example 24-12-2026', 'err');
+    return call('POST', '/me/research', { ...f, sourceDate }).then(() => { setF({ claim: '', sourceUrl: '', sourceDate: '' }); load(); }).catch(e => show(e.message, 'err')); };
   return (<View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.CreatorTools.research_notes", "Research notes")} sub={$t("app.screens.CreatorTools.every_claim_needs_a_source_and_a_date", "Every claim needs a source and a date")} />
     <Card style={{ marginBottom: 10 }}>
       <Field value={f.claim} onChangeText={claim => setF({ ...f, claim })} placeholder={$t("app.screens.CreatorTools.the_claim", "The claim")} maxLength={500} multiline />
       <Field value={f.sourceUrl} onChangeText={sourceUrl => setF({ ...f, sourceUrl })} placeholder={$t("app.screens.CreatorTools.https_source", "https://source")} autoCapitalize="none" />
-      <Field value={f.sourceDate} onChangeText={sourceDate => setF({ ...f, sourceDate })} placeholder={$t("app.screens.CreatorTools.source_date_yyyy_mm_dd", "Source date YYYY-MM-DD")} maxLength={10} />
+      <Field value={f.sourceDate} onChangeText={sourceDate => setF({ ...f, sourceDate })} placeholder={$t("app.screens.CreatorTools.source_date_dd_mm_yyyy", "Source date DD-MM-YYYY")} maxLength={10} />
       <Btn small title={$t("app.screens.CreatorTools.save", "Save")} onPress={add} style={{ marginTop: 6, alignSelf: 'flex-start' }} /></Card>
-    {rows?.slice().reverse().map(r => <Card key={r.id} style={{ marginBottom: 8 }}><Text style={T.body}>{r.claim}</Text><Text style={T.small}>{r.sourceUrl} · {r.sourceDate}</Text></Card>)}
+    {rows?.slice().reverse().map(r => <Card key={r.id} style={{ marginBottom: 8 }}><Text style={T.body}>{r.claim}</Text><Text style={T.small}>{r.sourceUrl} · {showIsoDate(r.sourceDate)}</Text><Btn small kind="ghost" title={$t("app.screens.CreatorTools.delete", "Delete")} onPress={() => call('DELETE', `/me/research/${r.id}`).then(load).catch(e => show(off(e), 'err'))} style={{ alignSelf: 'flex-start', marginTop: 6 }} /></Card>)}
   </Screen>{toast}</View>);
 }

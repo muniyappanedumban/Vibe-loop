@@ -87,9 +87,26 @@ def sweep(db: Session, now: int | None = None, batch: int = 2000) -> int:
     """Removes messages past their time, skipping chats under a hold. Called hourly (purge loop)."""
     now = now or M.now_ms()
     held = select(M.KV.key).where(M.KV.ns == HOLD_NS)
-    ids = db.scalars(select(M.ChatMsg.id).where(M.ChatMsg.expires_at.is_not(None), M.ChatMsg.expires_at < now, M.ChatMsg.conv_id.not_in(held)).limit(batch)).all()
-    if ids: db.execute(delete(M.ChatMsg).where(M.ChatMsg.id.in_(ids)))
-    db.commit(); return len(ids)
+    rows = db.execute(select(M.ChatMsg.id, M.ChatMsg.conv_id, M.ChatMsg.attachment).where(M.ChatMsg.expires_at.is_not(None), M.ChatMsg.expires_at < now, M.ChatMsg.conv_id.not_in(held)).limit(batch)).all()
+    ids = [i for i, _, _ in rows]
+    if ids:
+        db.execute(delete(M.ChatMsg).where(M.ChatMsg.id.in_(ids)))
+        from .taken_back import take_back
+        files: dict = {}
+        for _, c, a in rows:
+            if a: files.setdefault(c, []).append(a)
+        for c, atts in files.items(): take_back(db, c, atts)      # what was sent in them fades too
+    db.commit()
+    return len(ids)
+
+
+def sweep_all(db: Session, batch: int = 2000, most: int = 500) -> int:
+    """Until nothing is past its time, a commit per batch; at most a million an hour, so the jobs after it get their turn."""
+    n = 0
+    for _ in range(most):
+        n += (k := sweep(db, batch=batch))
+        if k < batch: break
+    return n
 
 
 class HoldIn(BaseModel):
@@ -107,6 +124,7 @@ def holds(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
 @router.put("/admin/conv/{cid}/hold")
 def hold(cid: str, b: HoldIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if not db.get(M.Conv, cid): raise HTTPException(404, "Chat not found")
+    if b.kind != "legal" and (r := db.get(M.KV, (HOLD_NS, cid))) and (r.value or {}).get("kind") == "legal": raise HTTPException(409, "This chat is under a legal hold")
     db.merge(M.KV(ns=HOLD_NS, key=cid, value={"kind": b.kind, "reason": b.reason, "by": a.handle, "at": M.now_ms()}))
     audit(db, a.handle, "chat.hold", f"{cid} {b.kind}: {b.reason}"[:300]); db.commit()
     return {"held": True, "kind": b.kind}
@@ -116,5 +134,8 @@ def hold(cid: str, b: HoldIn, a: M.User = Depends(STAFF), db: Session = Depends(
 def release(cid: str, reason: str = "", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     r = db.get(M.KV, (HOLD_NS, cid))
     if not r: raise HTTPException(404, "No hold on this chat")
+    if (r.value or {}).get("kind") == "legal":
+        if len(reason.strip()) < 3: raise HTTPException(400, "Say why the legal hold ends")
+        if (c := db.get(M.Conv, cid)) and a.id in (c.members or []): raise HTTPException(403, "Somebody who isn't in this chat has to end its legal hold")
     db.delete(r); audit(db, a.handle, "chat.hold.release", f"{cid} {reason}"[:300]); db.commit()
     return {"held": False}

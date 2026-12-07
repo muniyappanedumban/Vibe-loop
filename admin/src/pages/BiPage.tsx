@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { useApi } from '../api';
+import { Growth } from './Figures';
 
 type Day = { day: string; users?: number; posts?: number };
 type Bi = { days: number; from: string; to: string; notes: string[];
@@ -60,5 +61,6 @@ export function BiPage() {
         </div>
         <ul className="note">{d.notes.map((n, i) => <li key={i}>{n}</li>)}<li>Window {d.from} → {d.to} (UTC).</li></ul>
       </>; }}</Gate>
+    <Growth />
   </>;
 }

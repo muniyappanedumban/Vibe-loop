@@ -12,7 +12,7 @@ Every behaviour has an admin switch in User App Settings (privacy.*, safety.*, s
 import hashlib, logging, os, threading
 from datetime import date, datetime
 from .resilience import http as httpx  # EM-21-032 circuit breaker per provider host
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, and_
 from sqlalchemy.orm import Session
@@ -76,6 +76,7 @@ def request_delete(b: DeleteIn, req: Request, u: M.User = Depends(current_user_a
     db.add(M.PrivacyRequest(user_id=u.id, kind="deletion", status="scheduled"))
     from .erasure_hold import held
     if grace or held(): sec_event(db, u, "deletion_scheduled", f"in {grace} days" if grace else "waits: erasing is on hold", req)
+    from .routes_orbit import end_for; end_for(db, u.id)
     audit(db, u.handle, "privacy.self_delete", f"grace={grace}d")
     from . import leaving as LV
     db.flush()
@@ -126,6 +127,7 @@ PURGE_DELETE = [("push_tokens", "user_id"), ("device_keys", "user_id"), ("edges"
 # "Deleted account"). Every other table with a foreign key to users is purged automatically — a new table is erased
 # by default unless it is added here with a reason. (R-ENT-10, vlq #126)
 PURGE_KEEP = {
+    "trust_consents": "R123: pseudonymised by trust.erase (user_id/doc_id NULL; random subject_ref, check id, notice version, times) and kept until keep_until as proof of consent",
     "posts": "hidden + detached above (others' comments/reactions point at them)",
     "media_files": "files deleted from disk above; row kept as 'blocked' so links 404",
     "orders": "money record (tax/accounting law)", "txns": "money record", "payouts": "money record",
@@ -137,7 +139,25 @@ PURGE_KEEP = {
     "loops": "creator series others reacted to", "sounds": "other people's posts use the sound",
     "store_products": "deactivated above; buyers' claims/reviews reference it", "store_claims": "seller's sales record",
     "approval_tokens": "security audit of signed approvals",
+    "ui_layouts": "the app's own screens, made at work: erasing the staff member who made one must not change the app",
+    "competition_entries": "competitions.erase takes the person out and overwrites the name; others' brackets point at it",
 }
+# Somebody else's row that only names the person: the name goes, the row stays. (table, column) -> the status it had because of them, and the one it goes back to.
+DETACH = {("loop_posts", "chosen_id"): ("agreed", "open"), ("b5_office_slots", "booked_by"): ("booked", "open"),
+          ("loop_session_items", "user_id"): None}      # the host's task, given to them: nobody does it now
+def _clear_sql(t: str, c: str) -> tuple[str, dict]:
+    if (t, c) not in DETACH: return f'DELETE FROM "{t}" WHERE "{c}" = :u', {}
+    if not DETACH[(t, c)]: return f'UPDATE "{t}" SET "{c}" = NULL WHERE "{c}" = :u', {}
+    was, now = DETACH[(t, c)]
+    return f'UPDATE "{t}" SET "{c}" = NULL, status = CASE WHEN status = :was THEN :now ELSE status END WHERE "{c}" = :u', {"was": was, "now": now}
+def _tell_owners(db: Session, uid: str):
+    """Who was counting on them hears it, without their name. Only notices: this runs inside the erasure, which may still be undone."""
+    from .addons.routes_addons_b5 import OfficeSlot
+    from .loop_posts import LoopPost
+    from .loop_sessions import host_left
+    host_left(db, uid)
+    for p in db.scalars(select(LoopPost).where(LoopPost.chosen_id == uid, LoopPost.status == "agreed")): db.add(M.Notice(user_id=p.owner_id, kind="addon", title="The person you chose can't do it", body=p.title, route="LoopPost", params={"id": p.id}))
+    for s in db.scalars(select(OfficeSlot).where(OfficeSlot.booked_by == uid, OfficeSlot.status == "booked", OfficeSlot.starts_at > M.now_ms())): db.add(M.Notice(user_id=s.creator_id, kind="addon", title="A booked slot is free again", body=s.topic, route="OfficeHours"))
 # Columns without a foreign key that still hold a user id (erased by name).
 PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id"),
                ("product_access", "user_id"), ("product_revocations", "user_id"),  # HGV2-23 paid files
@@ -163,7 +183,13 @@ EXPORT_ROW_LIMIT = 1000
 # table -> (user-id column, the columns they get). The other party's id/handle is never given.
 EXPORT_EXTRA = {"product_access": ("user_id", "product_id mode at"),            # HGV2-23 paid files: your opens / downloads
                 "product_revocations": ("user_id", "product_id reason at"),     # HGV2-23: access removed from you, and why
-                "marketplace_applications": ("creator_id", "brief_id pitch status post_id order_id at updated_at")}  # #180 your pitches
+                "marketplace_applications": ("creator_id", "brief_id pitch status post_id order_id at updated_at"),
+                "wallet_entries": ("user_id", "kind amount new_balance category expires_at at"),                 # credits, not money
+                "access_grants": ("subject_id", "feature mode start_at end_at at revoked_at"),                   # what staff opened for you (who and why stays with staff)
+                "glow_asks": ("author_id", "kind text status answer_post_id at"), "glow_trails": ("owner_id", "kind title about category items visibility status at"),
+                "sticker_answers": ("user_id", "sticker_id value at")}  # #180 your pitches
+
+LEFT = "(a person who left)"
 
 def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
     """(rows by table, what is missing). export_tables says what each side of a row may have; a table it doesn't know is left out and named."""
@@ -171,6 +197,8 @@ def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
     from .db import Base
     from . import export_tables as X
     out: dict = {}; missing: list = []
+    from .leaving import Leaving
+    lv = Leaving(db, but=uid)      # a row that names somebody who is leaving (a friend, a follower, ...) keeps the person's own data, with "(a person who left)" in their place
     extra = [(n, c, cols.split()) for n, (c, cols) in EXPORT_EXTRA.items()]
     for name, col, given in [*((n, c, None) for n, c in _user_fk_columns()), *extra]:
         if name in EXPORT_SKIP_TABLES or name == "users": continue
@@ -180,10 +208,14 @@ def export_other_tables(db: Session, uid: str) -> tuple[dict, list]:
         if cols is None: missing.append(name); continue
         if not cols: continue
         sp = db.begin_nested()
-        try: rows = db.execute(_select(*[table.c[c] for c in cols]).where(table.c[col] == uid).limit(EXPORT_ROW_LIMIT + 1)).mappings().all(); sp.commit()
+        try: rows = db.execute(_select(*[table.c[c] for c in cols]).where(table.c[col] == uid, *([table.c.status != "counting"] if name == "spam_flags" else [])).limit(EXPORT_ROW_LIMIT + 1)).mappings().all(); sp.commit()
         except Exception as e: sp.rollback(); missing.append(name); log.warning("export: %s missing (%s)", name, type(e).__name__); continue
         if len(rows) > EXPORT_ROW_LIMIT: missing.append(f"{name}: first {EXPORT_ROW_LIMIT} rows only")
-        if rows: out.setdefault(name, []).extend(dict(r) for r in rows[:EXPORT_ROW_LIMIT])
+        rows = [dict(r) for r in rows[:EXPORT_ROW_LIMIT]]
+        others = lambda r: {v for k, v in r.items() if k != col and isinstance(v, str) and 0 < len(v) <= 40}   # noqa: E731  ids are at most 40 characters
+        lv.load(set().union(*map(others, rows)) if rows else ())          # one indexed lookup per table, only for the ids in hand
+        rows = [{k: (LEFT if k != col and isinstance(v, str) and v in lv else v) for k, v in r.items()} for r in rows]      # their own row stays; who left is not named
+        if rows: out.setdefault(name, []).extend(rows)
     return out, sorted(set(missing))
 
 def erase_steps(db: Session, uid: str) -> list[str]:
@@ -192,10 +224,12 @@ def erase_steps(db: Session, uid: str) -> list[str]:
     from . import erase_extra
     from .safe_arrival import forget_first
     left = [] if forget_first(db, uid) else ["safe arrival watchers"]   # first, and in its own transaction
+    if not erase_extra._try(db, "trust vault", lambda: __import__("app.trust", fromlist=["erase"]).erase(db, uid)): left.append("trust vault")   # R123: blobs before the rows that name them
+    if not erase_extra._try(db, "telling the others", lambda: _tell_owners(db, uid)): left.append("telling the others")   # before the rows go
     done = {t for t, _ in PURGE_DELETE}
     todo = [*PURGE_DELETE, *PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]
     for _ in range(2):   # twice: a row another of these tables still pointed at can be deleted once that one is gone
-        todo = [(t, c) for t, c in todo if not erase_extra._try(db, f"{t}.{c}", lambda: db.execute(text(f'DELETE FROM "{t}" WHERE "{c}" = :u'), {"u": uid}))]
+        todo = [(t, c) for t, c in todo if not erase_extra._try(db, f"{t}.{c}", lambda: db.execute(text(_clear_sql(t, c)[0]), {"u": uid, **_clear_sql(t, c)[1]}))]
     left += [f"{t}.{c}" for t, c in todo]
     return left + erase_extra.run(db, uid)
 
@@ -218,8 +252,11 @@ def purge_user(db: Session, u: M.User, by: str):
     for pr in db.scalars(select(M.Product).where(M.Product.creator_id == uid)): pr.active = False
 
     names = []
+    from .child_safety import media_on_hold
     for mf in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)):
-        names.append(media_name(mf)); mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
+        mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
+        if media_on_hold(db, mf.id): mf.scan_note = "child-safety evidence hold"; continue   # kept for the authority (vlq #355)
+        names.append(media_name(mf))
     from . import storage
     storage.erase(names, db)   # local files, and in s3 mode the objects; an S3 delete that fails is queued and retried
     left += erase_extra.files_left(db, uid)
@@ -251,7 +288,8 @@ def purge_due(db: Session) -> int:
     from . import erase_extra
     from .leaving import may_erase
     now = M.now_ms(); n = 0
-    due = [u.id for u in db.scalars(select(M.User).where(M.User.settings.isnot(None))) if (at := (u.settings or {}).get("deleteAt")) and not (u.settings or {}).get("deletedAt") and at <= now]
+    from .leaving import _dated
+    due = [i for i, s in _dated(db) if s["deleteAt"] and not s.get("deletedAt") and s["deleteAt"] <= now]      # the database finds them: never every account in memory
     for uid in due:
         try:
             u = db.get(M.User, uid, with_for_update=True, populate_existing=True); at = (u.settings or {}).get("deleteAt") if u else None
@@ -269,21 +307,19 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
     finally: db.close()
     while not stop.wait(every_sec):
         db = SessionLocal()
-        try:
-            n = purge_due(db)
-            if n: log.warning("erased %d accounts past their deletion date", n)
-            from .chat_privacy import sweep
-            sweep(db)        # R44 item 4: chat messages past their removal time (held chats are skipped)
-            from .chat_games import sweep as games_sweep; games_sweep(db)   # R44 item 8: open games past 24 h end
-            for _mod, _fn in (("game_play", "sweep"), ("ai_search", "sweep"), ("ai_feed", "sweep"), ("ai_suggest", "sweep")):   # R77 stale match waits, R71 search marks: each on its own
-                try: getattr(__import__(f"app.{_mod}", fromlist=[_fn]), _fn)(db)
-                except Exception: log.exception("%s sweep failed", _mod); db.rollback()
+        def erase(db):
+            if (n := purge_due(db)): log.warning("erased %d accounts past their deletion date", n)
+        def moods(db):
             from .routes_chat import purge_moods
-            m = purge_moods(db)
-            if m: log.info("purged %d expired Moods", m)
-        except Exception: log.exception("purge loop failed"); db.rollback()
-        try: from .push import sweep_caps; sweep_caps(db)
-        except Exception: log.exception("the sweep of phones' channels failed"); db.rollback()
+            if (m := purge_moods(db)): log.info("purged %d expired Moods", m)
+        def places(db):      # location shares that have to end although nobody calls
+            from . import routes_orbit
+            if (o := routes_orbit.sweep(db)): log.info("ended %d location shares", o)
+        def uploads(db):
+            from .routes_uploads import cleanup_abandoned; cleanup_abandoned()
+        from . import jobs, ai_feed, ai_search, ai_suggest, assistant, chat_games, chat_privacy, game_play, local_ai, push, trust
+        try:      # each on its own: an erasure that fails never keeps a location shared, an ID picture or a message past its time
+            jobs.each(db, erase, chat_privacy.sweep_all, chat_games.sweep, game_play.sweep, ai_search.sweep, ai_feed.sweep, ai_suggest.sweep, local_ai.sweep, assistant.purge, moods, places, trust.sweep_all, uploads, push.sweep_caps)
         finally: db.close()
 
 @router.get("/admin/privacy/purge-left")
@@ -294,15 +330,15 @@ def admin_purge_left(a: M.User = Depends(perm("privacy")), db: Session = Depends
 
 @router.post("/admin/privacy/purge-due/privacy")  # ADMIN-9: privacy staff can run it too
 def admin_purge_due_priv(a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)): return admin_purge_due(a, db)
-@router.post("/admin/privacy/purge-due")
-def admin_purge_due(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+@router.post("/admin/privacy/purge-due")  # erases people: privacy staff only, not every moderator
+def admin_purge_due(a: M.User = Depends(perm("privacy")), db: Session = Depends(get_db)):
     n = purge_due(db); audit(db, a.handle, "privacy.purge_due", str(n)); db.commit(); return {"erased": n}
 
 @router.get("/me/export")
 def export_me(req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db), _s=Depends(require_step_up("export"))):
     if not ua(db, "privacy.selfExport"): raise HTTPException(403, "Data download is turned off — contact support")
     from .ratelimit import enforce
-    enforce("export", u.id, client_ip(req))
+    enforce("export", u.id, ip=client_ip(req))
     return build_export(db, u, req, by=u.handle)
 
 def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only: bool = False, no_chats: str = "", reason: str = "") -> dict:
@@ -314,7 +350,9 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
     events = rows(select(M.SecurityEvent).where(M.SecurityEvent.user_id == u.id).order_by(M.SecurityEvent.at.desc()).limit(500))
     sessions = rows(select(M.AuthSession).where(M.AuthSession.user_id == u.id).order_by(M.AuthSession.created_at.desc()).limit(200))
     appeals = rows(select(M.Appeal).where(M.Appeal.user_id == u.id))
-    chats, incomplete = [], []
+    chats = []
+    incomplete = [f"{n}: newest {most} only" if n in ("posts", "securityEvents", "devices") else f"{n}: first {most} only"      # a long list is cut: said, never silent
+                  for n, got, most in (("posts", posts, 5000), ("comments", comments, 5000), ("media", media, 5000), ("securityEvents", events, 500), ("devices", sessions, 200)) if len(got) >= most]
     if not no_chats:
         sp = db.begin_nested()
         try:
@@ -337,6 +375,10 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
                 "interests": raw('SELECT module, interest_id AS "interest", level, until, at FROM user_interests WHERE user_id = :u', u=u.id),
                 "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
     other, miss = ({}, []) if no_chats else export_other_tables(db, u.id); incomplete += miss
+    emergency = __import__("app.emergency", fromlist=["export"]).export(db, u.id) if by == u.handle else None
+    if emergency and not emergency.pop("readable"): incomplete.append("emergencyInfo")
+    from . import export_kv
+    records, miss = ({}, []) if own_only or no_chats else export_kv.export(db, u.id); incomplete += miss   # the person's own download only
     sec_event(db, u, "data_exported", "" if by == u.handle else f"by staff {by}", req)
     audit(db, by, "privacy.export", "" if by == u.handle else f"user {u.id} (staff DSAR export)" + (f": {reason}" if reason else "")); db.commit()
     return {"exportedAt": M.now_ms(), "format": "vibeloop-export/1",
@@ -350,9 +392,11 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
             "securityEvents": [{"at": e.at, "kind": e.kind, "detail": e.detail} for e in events],
             "appeals": [{"kind": a.kind, "target": a.target, "status": a.status, "at": a.at} for a in appeals], "activity": activity,
             "consents": __import__("app.consents", fromlist=["history"]).history(db, u.id),  # ENT-11
+            "phoneAccounts": __import__("app.phone_accounts", fromlist=["export"]).export(db, u),
             "loopOffers": __import__("app.routes_loop_extras", fromlist=["my_offers"]).my_offers(db, u.id),
+            "emergencyInfo": emergency,   # only to the person: staff see it by two people's decision alone
             "adConversions": __import__("app.routes_ad_measure", fromlist=["export"]).export(db, u.id),
-            "otherData": other}
+            "otherData": other, "records": records}
 
 # =====================================================================
 # 3 · age protection (called from /auth/register)
@@ -392,7 +436,8 @@ def my_standing(u: M.User = Depends(current_user_any), db: Session = Depends(get
     apps = db.scalars(select(M.Appeal).where(M.Appeal.user_id == u.id).order_by(M.Appeal.at.desc()).limit(50)).all()
     return {"suspended": bool(u.suspended), "restrictedUntil": s.get("restrictedUntil") if (s.get("restrictedUntil") or 0) > now else None,
             "appealsOn": bool(ua(db, "safety.appeals")),
-            "removedPosts": [{"id": p.id, "text": (p.text or "")[:140], "at": p.at} for p in removed],
+            "removedPosts": [{"id": p.id, "text": (p.text or "")[:140], "at": p.at} for p in removed if not db.get(M.KV, ("post_deleted", p.id))],
+            "removedItems": [{"id": x["id"], "text": x["label"][:140], "at": x["at"]} for x in reversed(__import__("app.removed_content", fromlist=["x"]).items(db, u.id))],
             "heldMedia": [{"id": m.id, "kind": m.kind, "status": m.scan_status, "note": m.scan_note, "at": m.at} for m in blocked if m.scan_note != "owner deleted"],
             "appeals": [appeal_json(a) for a in apps]}
 
@@ -402,12 +447,12 @@ def appeal_json(a: M.Appeal, u: M.User | None = None) -> dict:
     return d
 
 class AppealIn(BaseModel):
-    kind: str = Field(pattern=r"^(ban|post|media|restrict|campaign|creative)$"); target: str = Field(default="", max_length=80); reason: str = Field(min_length=10, max_length=1000)
+    kind: str = Field(pattern=r"^(ban|post|media|restrict|campaign|creative|item)$"); target: str = Field(default="", max_length=80); reason: str = Field(min_length=10, max_length=1000)
 @router.post("/appeals")
 def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
     if not ua(db, "safety.appeals"): raise HTTPException(403, "Appeals are closed right now")
     from .ratelimit import enforce
-    enforce("appeal", u.id, client_ip(req))
+    enforce("appeal", u.id, ip=client_ip(req))
     s = st(u); now = M.now_ms(); window = ua(db, "safety.appealWindowDays") * DAY; target = b.target
     if b.kind == "ban":
         if not u.suspended: raise HTTPException(400, "Your account isn't suspended")
@@ -419,7 +464,10 @@ def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_an
     elif b.kind == "post":
         p = db.get(M.Post, target)
         if not p or p.author_id != u.id or not p.hidden: raise HTTPException(404, "No removed post with that id")
-    elif b.kind in ("campaign", "creative"):  # #176: a rejected ad (owner of the business only)
+    elif b.kind == "item":      # a comment, Mood, Blink, sticker, review, service or add-on text that staff took down
+        from .removed_content import item
+        if not item(db, u.id, target): raise HTTPException(404, "Nothing of yours with that id was taken down")
+    elif b.kind in ("campaign", "creative"):  # R114 port (#176): a rejected ad (owner of the business only)
         from .campaign_wizard import appeal_target_ok
         if not appeal_target_ok(db, u, b.kind, target): raise HTTPException(404, f"No rejected {b.kind} of yours with that id")
     else:
@@ -435,10 +483,13 @@ def create_appeal(b: AppealIn, req: Request, u: M.User = Depends(current_user_an
 def admin_appeals(status: str = "open", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(M.Appeal, M.User).join(M.User, M.User.id == M.Appeal.user_id).order_by(M.Appeal.at.asc() if status == "open" else M.Appeal.at.desc()).limit(200)
     if status != "all": q = q.where(M.Appeal.status == status)
-    out = []
+    out = []; due = ua(db, "safety.appealAnswerDays") * DAY
     for ap, usr in db.execute(q).all():
-        d = appeal_json(ap, usr)
+        d = {**appeal_json(ap, usr), "dueAt": ap.at + due, "overdue": (ap.decided_at or M.now_ms()) > ap.at + due}
         if ap.kind == "post" and (p := db.get(M.Post, ap.target)): d["content"] = {"text": p.text, "media": p.media_url, **_on_photo(p)}
+        if ap.kind == "item":
+            from .removed_content import item
+            if (x := item(db, usr.id, ap.target)): d["content"] = {"text": x["label"]}
         if ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): d["content"] = {"mediaId": m.id, "kind": m.kind, "status": m.scan_status, "note": m.scan_note}
         out.append(d)
     return out
@@ -446,9 +497,10 @@ def admin_appeals(status: str = "open", a: M.User = Depends(STAFF), db: Session 
 class DecideIn(BaseModel): decision: str = Field(pattern=r"^(uphold|reverse)$"); note: str = Field(default="", max_length=500)
 @router.post("/admin/appeals/{aid}/decide")
 def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    ap = db.get(M.Appeal, aid)
+    ap = db.get(M.Appeal, aid, with_for_update=True, populate_existing=True)      # two staff at once: the second sees it decided, nothing is done twice
     if not ap: raise HTTPException(404, "No such appeal")
     if ap.status != "open": raise HTTPException(409, "Already decided")
+    from .report_desk import give_back, other_person; other_person(db, a, ap)
     u = db.get(M.User, ap.user_id); moved = False
     if b.decision == "reverse":
         if ap.kind == "ban":
@@ -459,10 +511,13 @@ def decide_appeal(aid: str, b: DecideIn, a: M.User = Depends(STAFF), db: Session
         elif ap.kind == "restrict":
             from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
             s = st(u); s.pop("restrictedUntil", None); u.settings = s
-        elif ap.kind == "post" and (p := db.get(M.Post, ap.target)): p.hidden = False
-        elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"
+        elif ap.kind == "post" and (p := db.get(M.Post, ap.target)): give_back(db, p)
+        elif ap.kind == "item":
+            from .removed_content import undo
+            if not undo(db, u.id, ap.target): raise HTTPException(409, "Nothing is left to bring back.")
+        elif ap.kind == "media" and (m := db.get(M.MediaFile, ap.target)): _not_listed(db, m); m.scan_status = "clean"; m.scan_note = f"cleared on appeal by {a.handle}"; __import__("app.near_copies", fromlist=["decided"]).decided(db, m.id)
         elif ap.kind in ("campaign", "creative"):
-            from .campaign_wizard import appeal_reverse; appeal_reverse(db, ap.kind, ap.target, a.handle)  # back to review, not approved
+            from .campaign_wizard import appeal_reverse; appeal_reverse(db, ap.kind, ap.target, a.handle)  # back to review, never approved by an appeal
     ap.status = "reversed" if b.decision == "reverse" else "upheld"; ap.note = b.note.strip(); ap.decided_by = a.handle; ap.decided_at = M.now_ms()
     sec_event(db, u, "appeal_decided", ap.status); audit(db, a.handle, f"appeal.{ap.status}", f"{ap.id} {ap.kind} {ap.target}"); db.commit()
     from .privacy_act import told_later; told_later(moved, u.id)
@@ -515,6 +570,8 @@ def check_message(db: Session, u: M.User, c: M.Conv, text: str):
             if (same + 1) >= n * 3: incident(db, f"Mass messaging by {u.handle}", "medium", "spam", t[:200], u.id)
             db.commit()
             if restricted(u): assert_not_restricted(u)
+    from .safety_signals import first_message
+    first_message(db, u, c)      # last: the checks above commit their own flag and can refuse the message
 
 def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
     now = M.now_ms(); score, why = 0, []
@@ -523,7 +580,7 @@ def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
     elif age_h < 24 * 7: score += 10; why.append("account < 1 week old")
     if not u.verified: score += 15; why.append("email not verified")
     if not (getattr(u, "avatar_social", None) or getattr(u, "avatar_chat", None)): score += 5; why.append("no avatar")
-    flags = db.scalar(select(func.count()).select_from(M.SpamFlag).where(M.SpamFlag.user_id == u.id, M.SpamFlag.status != "cleared")) or 0
+    flags = db.scalar(select(func.count()).select_from(M.SpamFlag).where(M.SpamFlag.user_id == u.id, M.SpamFlag.status.not_in(("cleared", "counting")))) or 0   # counting: safety_signals
     if flags: score += min(40, 20 * flags); why.append(f"{flags} spam flag(s)")
     reports = db.scalar(select(func.count()).select_from(M.Report).where(M.Report.target == u.id)) or 0
     if reports: score += min(30, 10 * reports); why.append(f"{reports} report(s)")
@@ -534,7 +591,7 @@ def suspicion(db: Session, u: M.User) -> tuple[int, list[str]]:
 @router.get("/admin/spam")
 def admin_spam(status: str = "open", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(M.SpamFlag, M.User).join(M.User, M.User.id == M.SpamFlag.user_id).order_by(M.SpamFlag.at.desc()).limit(200)
-    if status != "all": q = q.where(M.SpamFlag.status == status)
+    q = q.where(M.SpamFlag.status == status) if status not in ("all", "counting") else q.where(M.SpamFlag.status != "counting")
     flags = []
     for f, usr in db.execute(q).all():
         sc, why = suspicion(db, usr)
@@ -555,7 +612,7 @@ def admin_spam_act(fid: int, b: SpamActIn, a: M.User = Depends(STAFF), db: Sessi
     if b.action == "clear": f.status = "cleared"; s.pop("restrictedUntil", None)
     elif b.action == "unrestrict": s.pop("restrictedUntil", None); f.status = "cleared"
     elif b.action == "restrict": s["restrictedUntil"] = M.now_ms() + 7 * DAY; f.status = "actioned"
-    else: u.suspended = True; s["suspendedAt"] = M.now_ms(); f.status = "actioned"; u.token_version = (u.token_version or 0) + 1; from .session_end import drop_tokens; drop_tokens(db, u.id)
+    else: u.suspended = True; s["suspendedAt"] = M.now_ms(); f.status = "actioned"; u.token_version = (u.token_version or 0) + 1; from .session_end import drop_tokens; drop_tokens(db, u.id); from .routes_orbit import end_for; end_for(db, u.id)
     u.settings = s; audit(db, a.handle, f"spam.{b.action}", f"{u.handle} flag={fid}"); db.commit()
     return {"ok": True, "status": f.status}
 
@@ -568,9 +625,9 @@ def sha256_file(path: str) -> str:
         for blk in iter(lambda: f.read(1 << 20), b""): h.update(blk)
     return h.hexdigest()
 
-def on_new_media(db: Session, mf: M.MediaFile, path: str, u: M.User):
-    """Called right after a file is stored, before commit. Refuses blocklisted files; holds others when scanning is on."""
-    mf.sha256 = sha256_file(path)
+def on_new_media(db: Session, mf: M.MediaFile, path: str, u: M.User, sha: str | None = None):
+    """Called right after a file is stored, before commit. sha: of the original bytes, when they were changed since. Refuses blocklisted files; holds others when scanning is on."""
+    mf.sha256 = sha or sha256_file(path)
     if ua(db, "safety.hashBlocklist") and (bh := db.get(M.BlockedHash, mf.sha256)):
         try: os.remove(path)
         except OSError: pass
@@ -579,6 +636,7 @@ def on_new_media(db: Session, mf: M.MediaFile, path: str, u: M.User):
         incident(db, f"Blocklisted file upload attempt by {u.handle}", "critical", "blocked_hash", f"sha256={mf.sha256} label={bh.label}", u.id)
         audit(db, "system", "media.blocked_hash", f"{u.handle} {mf.sha256}"); db.commit()
         raise HTTPException(451, "This file can't be uploaded")
+    from .near_copies import check_later; check_later(db, mf)      # R71: looks like a removed file? (OFF)
     if ua(db, "safety.scanUploads"):
         mf.scan_status = "pending"; mf.scan_note = "waiting for safety check"
         mid = mf.id
@@ -602,17 +660,23 @@ def scan_media(db: Session, mid: str) -> str | None:
     # A scanner-only link (10 min): the media is held for this very check, so an ordinary attachment signature can't read it.
     body = {"mediaId": mf.id, "kind": mf.kind, "mime": mf.mime, "sha256": mf.sha256, "url": scan_link(media_name(mf))}
     hdr = {"Authorization": f"Bearer {cfg['apiKey']}"} if cfg.get("apiKey") else {}
+    db.commit()      # nothing is held while the scanner is asked
     try: r = httpx.post(cfg["url"], json=body, headers=hdr, timeout=20); data = r.json() if r.status_code < 400 else {}
     except Exception as e: log.warning("scanner unreachable: %s", type(e).__name__); return None  # stays pending → manual queue
+    mf = db.get(M.MediaFile, mid, populate_existing=True)
+    if not mf or mf.scan_status != "pending": return None      # erased, or decided by staff meanwhile
     v = data.get("verdict"); labels = ",".join(map(str, data.get("labels") or []))[:150]
-    if v == "clean": mf.scan_status, mf.scan_note = "clean", "scanner: clean"
+    from .near_copies import held, remember
+    db.refresh(mf, with_for_update=True)
+    if mf.scan_status != "pending": db.rollback(); return None      # staff decided while the scanner was still answering
+    if v == "clean" and not held(db, mid): mf.scan_status, mf.scan_note = "clean", "scanner: clean"
     elif v == "block":
         mf.scan_status, mf.scan_note = "blocked", f"scanner: {labels or 'blocked'}"
         u = db.get(M.User, mf.owner_id)
         if u: db.add(M.SpamFlag(user_id=u.id, kind="scanner_block", detail=labels or mf.id))
         if any(k in labels.lower() for k in ("csam", "child")):
             incident(db, f"Scanner flagged child-safety content from {u.handle if u else mf.owner_id}", "critical", "csam", f"media={mf.id} labels={labels}", mf.owner_id)
-            if mf.sha256 and not db.get(M.BlockedHash, mf.sha256): db.add(M.BlockedHash(sha256=mf.sha256, label="scanner: " + labels, added_by="system"))
+            if mf.sha256 and not db.get(M.BlockedHash, mf.sha256): db.add(M.BlockedHash(sha256=mf.sha256, label="scanner: " + labels, added_by="system")); remember(db, mf, "scanner: " + labels)
     else: mf.scan_note = f"needs review {labels}".strip()
     audit(db, "system", "media.scan", f"{mf.id} {mf.scan_status} {labels}"); db.commit()
     return mf.scan_status
@@ -637,18 +701,25 @@ def can_view_held(db: Session, m: M.MediaFile, authorization: str) -> bool:
 def scan_queue(status: str = "pending", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     q = select(M.MediaFile, M.User.handle).join(M.User, M.User.id == M.MediaFile.owner_id).order_by(M.MediaFile.at.desc()).limit(200)
     q = q.where(M.MediaFile.scan_status == status) if status != "all" else q.where(M.MediaFile.scan_status != "clean")
-    return [{"id": m.id, "owner": h, "kind": m.kind, "mime": m.mime, "size": m.size, "status": m.scan_status, "note": m.scan_note, "sha256": m.sha256, "at": m.at,
-             "url": "/media/" + media_name(m)} for m, h in db.execute(q).all()]
+    from .near_copies import HELD
+    rows = db.execute(q).all(); like = {k: v.get("label") or "a removed file" for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == HELD, M.KV.key.in_([m.id for m, _ in rows])))}
+    return [{"looksLike": like.get(m.id), "id": m.id, "owner": h, "kind": m.kind, "mime": m.mime, "size": m.size, "status": m.scan_status, "note": m.scan_note, "sha256": m.sha256, "at": m.at,
+             "url": "/media/" + media_name(m)} for m, h in rows]
 
 class ScanIn(BaseModel): verdict: str = Field(pattern=r"^(clean|blocked)$"); addToBlocklist: bool = False; label: str = Field(default="", max_length=120)
+def _not_listed(db: Session, m: M.MediaFile):
+    if m.sha256 and db.get(M.BlockedHash, m.sha256): raise HTTPException(409, "This file is on the blocklist. Security staff take it off there first")
+
 @router.post("/admin/media/{mid}/scan")
 def admin_scan(mid: str, b: ScanIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     m = db.get(M.MediaFile, mid)
     if not m: raise HTTPException(404, "No such file")
-    m.scan_status = b.verdict; m.scan_note = f"{'cleared' if b.verdict == 'clean' else 'blocked'} by {a.handle}" + (f": {b.label}" if b.label else "")
+    if b.verdict == "clean": _not_listed(db, m)
+    from . import near_copies as near
+    near.decided(db, m.id); m.scan_status = b.verdict; m.scan_note = f"{'cleared' if b.verdict == 'clean' else 'blocked'} by {a.handle}" + (f": {b.label}" if b.label else "")
     if b.verdict == "blocked":
-        for p in db.scalars(select(M.Post).where(M.Post.media_url.like(f"/media/{m.id}.%"))): p.hidden = True
-        if b.addToBlocklist and m.sha256 and not db.get(M.BlockedHash, m.sha256): db.add(M.BlockedHash(sha256=m.sha256, label=b.label or "moderator block", added_by=a.handle))
+        for p in db.scalars(select(M.Post).where(M.Post.media_url.like(f"/media/{m.id}.%"))): p.hidden = True; from .report_desk import stay_down; stay_down(db, p.id)
+        if b.addToBlocklist and m.sha256 and not db.get(M.BlockedHash, m.sha256): db.add(M.BlockedHash(sha256=m.sha256, label=b.label or "moderator block", added_by=a.handle)); near.remember(db, m, b.label or "moderator block")
         notify(m.owner_id, "A file you uploaded was removed", "It broke the House Rules. You can appeal from Account standing.")
     audit(db, a.handle, f"media.{b.verdict}", m.id); db.commit()
     return {"id": m.id, "status": m.scan_status}
@@ -659,6 +730,7 @@ def admin_rescan(mid: str, a: M.User = Depends(STAFF), db: Session = Depends(get
     if not m: raise HTTPException(404, "No such file")
     m.scan_status = "pending"; db.commit()
     res = scan_media(db, mid)
+    audit(db, a.handle, "media.rescan", f"{mid} {res or 'pending'}"); db.commit()   # every staff moderation action is audited
     return {"id": mid, "status": res or "pending", "scanner": res is not None}
 
 class HashIn(BaseModel): sha256: str = Field(pattern=r"^[0-9a-fA-F]{64}$"); label: str = Field(default="", max_length=120)
@@ -667,15 +739,20 @@ def hash_list(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     return [{"sha256": h.sha256, "label": h.label, "addedBy": h.added_by, "at": h.at} for h in db.scalars(select(M.BlockedHash).order_by(M.BlockedHash.at.desc()).limit(1000))]
 @router.post("/admin/hash-blocklist")
 def hash_add(b: HashIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from .near_copies import remember
     h = b.sha256.lower()
     if not db.get(M.BlockedHash, h): db.add(M.BlockedHash(sha256=h, label=b.label, added_by=a.handle))
     n = 0
-    for m in db.scalars(select(M.MediaFile).where(M.MediaFile.sha256 == h)): m.scan_status = "blocked"; m.scan_note = "on hash blocklist"; n += 1
+    for m in db.scalars(select(M.MediaFile).where(M.MediaFile.sha256 == h)): m.scan_status = "blocked"; m.scan_note = "on hash blocklist"; n += 1; n == 1 and remember(db, m, b.label)
     audit(db, a.handle, "media.hash_add", f"{h} {b.label}"); db.commit(); return {"ok": True, "matchedExisting": n}
 @router.delete("/admin/hash-blocklist/{h}")
-def hash_del(h: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    if r := db.get(M.BlockedHash, h.lower()): db.delete(r)
-    audit(db, a.handle, "media.hash_remove", h); db.commit(); return {"ok": True}
+def hash_del(h: str, reason: str = Query(min_length=5, max_length=300), a: M.User = Depends(perm("security.write")), db: Session = Depends(get_db)):
+    """Removing a known-abuse file lets it be uploaded again: security staff only, with a reason, and the label is kept in the audit."""
+    r = db.get(M.BlockedHash, h.lower())
+    if not r: raise HTTPException(404, "Not on the blocklist")
+    if len(reason.strip()) < 5: raise HTTPException(422, "Say why (at least 5 characters)")
+    from .near_copies import forget; forget(db, r.sha256)
+    audit(db, a.handle, "media.hash_remove", f"{r.sha256} [{r.label}] added by {r.added_by} · {reason.strip()}"); db.delete(r); db.commit(); return {"ok": True}
 
 # =====================================================================
 # 7 · incidents
@@ -706,6 +783,7 @@ class IncidentPatch(BaseModel):
 def update_incident(iid: str, b: IncidentPatch, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     i = db.get(M.Incident, iid)
     if not i: raise HTTPException(404, "No such incident")
+    if i.kind == "data_breach" and b.status and b.status != i.status: raise HTTPException(409, "A personal-data breach is closed on the Personal-Data Breaches page")      # the Board and the people first
     parts = []
     if b.status and b.status != i.status: parts.append(f"status → {b.status}"); i.status = b.status; i.resolved_at = M.now_ms() if b.status == "resolved" else None
     if b.severity and b.severity != i.severity: parts.append(f"severity → {b.severity}"); i.severity = b.severity
@@ -735,9 +813,8 @@ def _gc(u: M.User, db: Session | None = None) -> dict:
     finally:
         if own: db.close()
 def _gc_save(db: Session, u: M.User, g: dict):
-    r = _gc_row(db, u.id)
-    if r: r.value = g
-    else: db.add(M.KV(ns=GC_NS, key=u.id, value=g))
+    from .kvutil import kv_put
+    kv_put(db, GC_NS, u.id, g)   # race-safe
 def _gc_hash(uid: str, code: str) -> str:
     import hmac
     from .config import OTP_SECRET
@@ -781,7 +858,7 @@ def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), d
     import secrets
     from .config import DEMO_OTP
     if not is_teen(u): raise HTTPException(400, "Guardian consent is only for accounts under 18")
-    r = _gc_row(db, u.id, lock=True); g = dict(r.value) if r else {}; now = M.now_ms()   # row lock: parallel sends can't dodge the daily cap
+    from .kvutil import kv_lock; r = kv_lock(db, GC_NS, u.id); g = dict(r.value or {}); now = M.now_ms()   # row lock: parallel sends can't dodge the daily cap
     if g.get("status") == "granted": raise HTTPException(400, "Already approved")
     if b.email.lower() == (u.email or "").lower(): raise HTTPException(400, "Use your parent's or guardian's own email")
     sends = [t for t in g.get("sends", []) if t > now - DAY]
@@ -793,18 +870,22 @@ def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), d
     from .routes_integrations import get_config
     from .providers import msg91
     cfg = get_config(db, "msg91")
+    from .auth_otp import paid_send_ok
+    if cfg and cfg.get("enabled") and not paid_send_ok():
+        log.warning("sms skipped (non-prod): guardian code not sent through MSG91 (set SMS_ON_STAGING=1 to allow)"); cfg = None      # no paid send outside production
     if cfg and cfg.get("enabled"):
         res = msg91.send_email_otp(cfg, to=b.email.lower(), name=b.name, code=code)
         if not res["ok"]: log.warning("guardian code delivery failed: %s", res["message"])
     out = {**gc_json(db, u), "expiresIn": GC_CODE_TTL // 1000}
-    if DEMO_OTP: out["demoCode"] = code
+    if DEMO_OTP:
+        from .demo_codes import shown; out["demoCode"] = shown(db, u, code)
     return out
 
 class CodeIn(BaseModel): code: str = Field(pattern=r"^\d{6}$")
 @router.post("/me/guardian-consent/verify")
 def verify_guardian_consent(b: CodeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     import hmac
-    r = _gc_row(db, u.id, lock=True); g = dict(r.value) if r else {}; now = M.now_ms()   # row lock: parallel guesses are serialised
+    from .kvutil import kv_lock; r = kv_lock(db, GC_NS, u.id); g = dict(r.value or {}); now = M.now_ms()   # row lock: parallel guesses are serialised
     if g.get("status") != "requested" or not g.get("codeHash"): raise HTTPException(400, "Ask for a code first")
     fails = [t for t in g.get("fails", []) if t > now - DAY]
     if len(fails) >= GC_DAILY_FAILS: raise HTTPException(429, "Too many wrong codes today — try again tomorrow")

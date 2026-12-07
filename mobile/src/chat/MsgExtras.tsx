@@ -1,10 +1,14 @@
 // Small per-message helpers for Hush bubbles (curated 046/074, 087, 077). Each one is opt-in per tap and says plainly
 // what leaves the phone.
-import React, { useState } from 'react';
-import { Text, Pressable, Alert, Linking, View, Platform } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { create } from 'zustand';
+import { Mo } from '../lib/motionKit';
+import { Text, Pressable, Linking, View } from 'react-native';
 import { CC } from './theme';
+import { confirm } from '../lib/dialog';
 import { call, useSession } from '../lib/api';
-import { useConfig } from '../lib/config';
+import { useConfig, useShownLang, t as $t } from '../lib/config';
+import { onLeave } from '../lib/accountScope';
 
 const tone = (me: boolean) => (me ? 'rgba(255,255,255,.85)' : CC.teal);
 
@@ -19,23 +23,25 @@ export function VoiceTranscript({ msgId, me }: { msgId: string; me: boolean }) {
     <Text style={{ fontSize: 11, fontWeight: '700', color: tone(me), marginTop: 4 }}>{busy ? 'Transcribing…' : 'Show transcript'}</Text>{err ? <Text style={{ fontSize: 10, color: tone(me) }}>{err}</Text> : null}</Pressable>;
 }
 
-/** 087: translate one incoming message in place; the original stays one tap away. End-to-end encrypted texts are only
- *  sent after the person agrees, because translating means our server sees that message. */
-export function MsgTranslate({ text, e2ee }: { text: string; e2ee?: boolean }) {
-  const on = useConfig(s => s.cfg.features?.translation === true); const lang = useConfig(s => s.cfg.resolvedFor?.lang ?? 'en');
-  const [out, setOut] = useState<string | null>(null); const [show, setShow] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
-  if (!on || !text?.trim() || text.length > 5000) return null;
-  const go = () => {
-    if (out) return setShow(!show);
-    const run = () => { setBusy(true); setErr(null); call<any>('POST', '/translate', { text, target: /^(en|hi|ta|te|kn|ml|mr|bn|gu|pa|ur|or)$/.test(lang) ? lang : 'en' })
-      .then(r => { setOut(r.text); setShow(true); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
-    if (e2ee && Platform.OS === 'web') { if ((globalThis as any).confirm?.('This message is end-to-end encrypted. Translating sends its text to VibeLoop\'s own server. Continue?')) run(); return; }
-    if (e2ee) Alert.alert('Translate this message?', 'This message is end-to-end encrypted. To translate it, its text is sent to VibeLoop\'s own server (not stored with your name). Only this message is sent.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Translate', onPress: run }]);
-    else run();
-  };
+/** 087 (owner, 4 Dec): translate one incoming message in place, by VibeLoop's own model; "Show original" is one tap away. Never for a chat
+ *  locked with the PIN, an encrypted or a view-once message (the server refuses them too). A chat set to translate does it by itself. */
+export const TR_LANGS = ['en', 'as', 'bn', 'brx', 'doi', 'gu', 'hi', 'kn', 'ks', 'kok', 'mai', 'ml', 'mni', 'mr', 'ne', 'or', 'pa', 'sa', 'sat', 'sd', 'ta', 'te', 'ur'];
+type TrState = { convId: string | null; target: string | null; locked: boolean; since: number };
+export const useChatTranslate = create<TrState & { set: (v: Omit<TrState, 'since'>) => void }>(set => ({ convId: null, target: null, locked: false, since: 0, set: v => set({ ...v, since: Date.now() }) }));
+const seen = new Map<string, string>();      // this session only, in memory: a translation is never written to the phone either
+onLeave(() => { seen.clear(); useChatTranslate.setState({ convId: null, target: null, locked: false, since: 0 }); });      // a shared phone: the next account sees none of these
+
+export function MsgTranslate({ msgId, text, at }: { msgId: string; text: string; at?: number }) {
+  const on = useConfig(s => s.cfg.features?.translation === true); const lang = useShownLang(); const { target: chosen, locked, since } = useChatTranslate(); const auto = chosen && (at ?? 0) >= since - 300_000 ? chosen : null;      // 5 minutes: the phone's clock may run ahead of the server's      // only what arrives after the choice: scrolling up never spends the day's translations
+  const target = chosen || (TR_LANGS.includes(lang) ? lang : 'en'); const key = `${msgId}:${target}`;
+  const [out, setOut] = useState<string | null>(seen.get(key) ?? null); const [show, setShow] = useState(!!auto && seen.has(key)); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const run = () => { setBusy(true); setErr(null); call<any>('POST', `/messages/${msgId}/translate`, { target })
+    .then(r => { seen.set(key, r.text); setOut(r.text); setShow(true); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
+  useEffect(() => { if (on && auto && !locked && !out && !busy && text?.trim()) run(); }, [on, auto, locked]);      // eslint-disable-line react-hooks/exhaustive-deps
+  if (!on || locked || !msgId || !text?.trim() || text.length > 5000) return null;
   return <View>
-    {show && out ? <View style={{ marginTop: 4 }}><Text style={{ color: CC.ink }}>{out}</Text><Text style={{ fontSize: 10, color: CC.inkSoft }}>Machine translation</Text></View> : null}
-    <Pressable onPress={go} disabled={busy} hitSlop={8} accessibilityRole="button"><Text style={{ fontSize: 11, fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? 'Translating…' : show ? 'Show original' : 'Translate'}</Text></Pressable>
+    {show && out ? <Mo motionKey="hush.r72_hush_messages_translate_bubble_swap" trigger={show}><View style={{ marginTop: 4 }}><Text style={{ color: CC.ink }}>{out}</Text><Text style={{ fontSize: 10, color: CC.inkSoft }}>{$t('app.chat.MsgExtras.machine_translation', 'Machine translation · may be wrong')}</Text></View></Mo> : null}
+    <Pressable onPress={() => out ? setShow(!show) : run()} disabled={busy} hitSlop={8} accessibilityRole="button"><Text style={{ fontSize: 11, fontWeight: '700', color: CC.teal, marginTop: 4 }}>{busy ? $t('app.chat.MsgExtras.translating', 'Translating…') : show ? $t('app.chat.MsgExtras.show_original', 'Show original') : $t('app.chat.MsgExtras.translate', 'Translate')}</Text></Pressable>
     {err ? <Text style={{ fontSize: 10, color: CC.inkSoft }}>{err}</Text> : null}</View>;
 }
 
@@ -46,9 +52,8 @@ export function openChatFile(att: { url: string; name?: string; size?: number; m
   const url = att.url.startsWith('/') ? useSession.getState().apiUrl + att.url : att.url;
   const name = att.name ?? 'file'; const mb = (att.size ?? 0) / 1048576;
   const lines = [`${name}`, `${att.mime || 'unknown type'} · ${mb >= 1 ? mb.toFixed(1) + ' MB' : Math.max(1, Math.round((att.size ?? 0) / 1024)) + ' KB'}`];
-  if (!fromMe && RISKY.test(name)) lines.push('\n⚠️ This kind of file can install apps or run code. Only open it if you trust the sender and expected it. VibeLoop will never ask you to install an app from a chat.');
+  if (!fromMe && RISKY.test(name)) lines.push('\nThis kind of file can install apps or run code. Only open it if you trust the sender and expected it. VibeLoop will never ask you to install an app from a chat.');
   else if (!fromMe && ARCHIVE.test(name)) lines.push('\nThis is a compressed folder. Files inside it were not checked by VibeLoop.');
   if (mb > 50) lines.push(`\nThis is a large download (${mb.toFixed(0)} MB). Use Wi-Fi if you can.`);
-  if (Platform.OS === 'web') { if ((globalThis as any).confirm?.(lines.join('\n'))) Linking.openURL(url).catch(() => {}); return; }
-  Alert.alert(RISKY.test(name) && !fromMe ? 'Check before opening' : 'Open file?', lines.join('\n'), [{ text: 'Cancel', style: 'cancel' }, { text: 'Open', onPress: () => { Linking.openURL(url).catch(() => {}); } }]);
+  confirm({ title: RISKY.test(name) && !fromMe ? 'Check before opening' : 'Open file?', message: lines.join('\n'), ok: 'Open' }).then(yes => { if (yes) Linking.openURL(url).catch(() => {}); });
 }

@@ -16,7 +16,7 @@ def things(S):
         db.add(M.Post(id="rt_post", author_id="u1", kind="thought", text="t", hue=1, mood="Happy", interest="Food")); db.add(M.Spark(id="rt_spark", author_id="u1", hue=1, text="t")); db.flush()
         db.add(M.Comment(id="rt_cm", post_id="rt_post", by="u2", text="t")); db.add(M.Status(id="rt_st", user_id="u1", kind="text", text="t", audience="public")); db.add(BlinkSticker(id="rt_sk", spark_id="rt_spark", kind="question", config={})); db.commit()
 HERE = ["rt_post", "u1", "rt_spark", "rt_cm", "status:rt_st", "sticker:rt_sk", "post:rt_post", "user:u1", "comment:rt_cm", "spark:rt_spark", "ad:cmp_1", "ad:house-3"]
-GONE = ["nobody", "deleted_post", "status:nope", "sticker:nope", "post:nope", "user:nope", "campaign:nope", "status:rt_post"]; ODD = ["job:j1", "meeting:m", "nope:u1", "a:b:c", "x" * 80]
+GONE = ["nobody", "deleted_post", "status:nope", "sticker:nope", "post:nope", "user:nope", "campaign:nope", "status:rt_post", "job:j1"]; ODD = ["thing:t1", "meeting:m", "nope:u1", "a:b:c", "x" * 80]
 def send(S, target, who="u3", reason="Harassment", full=False):
     with S() as db:
         try: r = main.report({"target": target, "reason": reason}, db.get(M.User, who), db); return r if full else r["status"]
@@ -37,7 +37,7 @@ def about_nothing_is_refused(S):
     for t in ("", "   ", None, 5, ["u1"], {"id": "u1"}, True, "undefined", "null", "NULL", "ad:", "ad:undefined", "ad:null", ":u1", "status: ", "[object Object]", "x" * 81): n = count(S); assert send(S, t) == 400 and count(S) == n, t
 def what_app_206_sends_from_privacy_and_safety(S):
     """Its body, word for word: {"target": "general", "reason": "Harassment"}. It stays a report, and a ticket where the person can be asked back."""
-    for reason, cat, pr in (("Harassment", "harassment", "high"), ("Impersonation", "impersonation", "high"), ("Spam", "violation", "normal"), ("Misinformation", "violation", "normal"), ("Copyright", "violation", "normal"), ("", "complaint", "normal"), ("Something", "complaint", "normal")):
+    for reason, cat, pr in (("Harassment", "harassment", "high"), ("Impersonation", "impersonation", "urgent"), ("Spam", "violation", "normal"), ("Misinformation", "violation", "normal"), ("Copyright", "violation", "normal"), ("", "complaint", "normal"), ("Something", "complaint", "normal")):
         a, b = count(S), count(S, M.Ticket); r = send(S, "general", reason=reason, full=True); assert r["status"] == "open" and count(S) == a + 1 and count(S, M.Ticket) == b + 1 - (reason in ("Misinformation", "Copyright", "Something"))      # the same kind again: the same ticket
         with S() as db: t = db.scalar(select(M.Ticket).where(M.Ticket.code == r["ticket"])); assert (t.category, t.priority, t.reporter_id, t.target_type, t.target_id, t.status) == (cat, pr, "u3", "none", None, "open") and any((reason or "no reason given") in x for x in (t.details, t.history[-1]["public"])) and t.history[0]["public"]
     assert desk(S)["general"] == "no target" and "ticket" not in send(S, "u1", full=True)
@@ -93,3 +93,11 @@ CASES = [tapped_again_is_one_ticket, the_staffs_list_asks_few_questions, nothing
 def test_rule(client, case):
     from app.db import SessionLocal
     case(SessionLocal)
+
+def test_a_reported_comment_is_taken_away(client, admin, riya):
+    from app.db import SessionLocal
+    from tests.conftest import login
+    with SessionLocal() as db: db.add(M.Post(id="rc_p", author_id="u1", kind="thought", text="t", hue=1, mood="Happy", interest="Food")); db.flush(); db.add(M.Comment(id="rc_c", post_id="rc_p", by="u2", text="mean words")); db.commit()
+    h = login(client, "u3@demo.vibeloop.app"); seen = lambda: "mean words" in client.get("/posts/rc_p/comments", headers=h).text  # noqa: E731
+    r = client.post("/reports", headers=h, json={"target": "comment:rc_c", "reason": "Reported comment"}).json()["id"]; assert seen()
+    assert client.patch(f"/admin/reports/{r}", headers=admin, json={"status": "removed", "reasonCode": "R-HARASS"}).status_code == 200 and not seen()

@@ -18,6 +18,7 @@ from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, U
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..leaving import gone_for
+from ..adult import is_known_adult, may_meet, need_adult
 from ..db import get_db
 from ..private_account import is_private
 from ..v2common import by_itself
@@ -120,9 +121,8 @@ def not_restricted(u: M.User):
 
 def blocked_ids(db: Session, uid: str) -> set[str]:
     """Everyone I blocked or who blocked me."""
-    from ..leaving import away_ids
-    from ..v2common import pending_deletion_ids   # also covers deactivated accounts (deactivate branch)
-    return away_ids(db, uid) | (pending_deletion_ids(db) - {uid})
+    from ..leaving import Away     # away_ids() ∪ pending deletions == away_ids() (it holds them): asked about the people in hand, no platform-wide set
+    return Away(db, uid)
 
 def following(db: Session, uid: str) -> set[str]:
     from ..v2common import followed_by
@@ -193,7 +193,7 @@ def sunrise_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db
 def sunrise_following(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Live sunrise notes from people you follow."""
     need(db, u, F_SUN, "Sunrise Notes"); t = now_ms()
-    fl = following(db, u.id) - blocked_ids(db, u.id)
+    fl = (lambda f: f - blocked_ids(db, u.id).among(f))(following(db, u.id))
     if not fl: return []
     rows = db.scalars(select(B10SunriseNote).where(B10SunriseNote.user_id.in_(fl), B10SunriseNote.show_at <= t, B10SunriseNote.hide_at > t)
                       .order_by(B10SunriseNote.show_at.desc()).limit(50)).all()
@@ -263,7 +263,7 @@ def relay_create(b: RelayIn, u: M.User = Depends(current_user), db: Session = De
 def relay_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_RELAY, "Twist Relay"); bl = blocked_ids(db, u.id); fl = following(db, u.id)
     rows = db.scalars(select(B10Relay).order_by(B10Relay.at.desc()).limit(60)).all()
-    js = [relay_json(db, r, u) for r in rows if can_view(db, r.owner_id, u, bl, fl)]
+    rows = __import__("app.leaving", fromlist=["pre"]).pre(bl, rows, "owner_id"); js = [relay_json(db, r, u) for r in rows if can_view(db, r.owner_id, u, bl, fl)]
     return {"open": [x for x in js if x["status"] == "open"], "closed": [x for x in js if x["status"] == "closed"][:20]}
 
 @router.get("/addons/b10/relays/{rid}")
@@ -326,17 +326,13 @@ def my_area(db: Session, uid: str) -> B10NodArea | None:
     return db.scalar(select(B10NodArea).where(B10NodArea.user_id == uid))
 
 def neighbours(db: Session, me: M.User, key: str) -> list[str]:
-    """People sharing this area: anyone who set it here, or posted a live Local Pulse update with it."""
+    """People who set this area here themselves. Writing in Local Pulse doesn't put anybody on this list, and nobody under 18 (or of unknown age) is on it."""
     ids = set(db.scalars(select(B10NodArea.user_id).where(B10NodArea.area_key == key)))
-    try:
-        from .routes_addons_b3 import PulseNote
-        ids |= set(db.scalars(select(PulseNote.user_id).where(PulseNote.area_key == key, PulseNote.hidden == False, PulseNote.expires_at > now_ms())))  # noqa: E712
-    except Exception: pass
-    ids.discard(me.id); ids -= blocked_ids(db, me.id)
+    ids.discard(me.id); ids -= blocked_ids(db, me.id).among(ids)
     out = []
     for uid in ids:
         t = db.get(M.User, uid)
-        if not gone_for(me, t): out.append(uid)
+        if not gone_for(me, t) and is_known_adult(t): out.append(uid)
     return sorted(out)
 
 def is_match(db: Session, a: str, b: str) -> bool:
@@ -346,15 +342,15 @@ def nod_json(db: Session, u: M.User) -> dict:
     ar = my_area(db, u.id); bl = blocked_ids(db, u.id)
     sent = {n.to_id: n for n in db.scalars(select(B10Nod).where(B10Nod.from_id == u.id))}
     got = {n.from_id: n for n in db.scalars(select(B10Nod).where(B10Nod.to_id == u.id))}
-    matches = [{"user": who(db, uid), "at": max(sent[uid].at, got[uid].at)} for uid in sent if uid in got and uid not in bl]
+    matches = [{"user": who(db, uid), "at": max(sent[uid].at, got[uid].at)} for uid in sent if uid in got and uid not in bl and may_meet(db, u, db.get(M.User, uid))]
     matched = {m["user"]["id"] for m in matches if m["user"]}
-    ppl = neighbours(db, u, ar.area_key) if ar else []
+    ppl = neighbours(db, u, ar.area_key) if ar and is_known_adult(u) else []
     day_ago = now_ms() - DAY
     used = sum(1 for n in sent.values() if n.at > day_ago)
     return {"area": ar.area if ar else None,
             "neighbours": [{"user": who(db, uid), "nodded": uid in sent} for uid in ppl if uid not in matched],
             "matches": sorted(matches, key=lambda m: -m["at"]),
-            "waiting": sum(1 for uid in got if uid not in sent and uid not in bl),  # anonymous count only
+            "waiting": sum(1 for uid in got if uid not in sent and uid not in bl and is_known_adult(u) and is_known_adult(db.get(M.User, uid))),  # anonymous count only
             "nodsLeft": max(0, on(db, u, "addons.glow.neighbourNodsPerDay") - used)}
 
 class AreaIn(BaseModel): area: str = Field(min_length=2, max_length=60)
@@ -363,7 +359,11 @@ def nod_area(b: AreaIn, u: M.User = Depends(current_user), db: Session = Depends
     need(db, u, F_NOD, "Neighbour Nod")
     area = " ".join(b.area.split())
     if len(area) < 2: raise HTTPException(400, "Type your area, like the one you use in Local Pulse")
+    need_adult(u, "Neighbour Nod is for adults")
     ar = my_area(db, u.id)
+    if not ar or ar.area_key != norm(area):      # somebody who tries one area after the other is looking for a person
+        from ..ratelimit import limiter
+        if limiter.hit(f"nodarea:{u.id}", 3, 7 * 86_400): raise HTTPException(429, "You can change your area 3 times a week")
     if ar: ar.area, ar.area_key, ar.at = area, norm(area), now_ms()
     else: db.add(B10NodArea(user_id=u.id, area=area, area_key=norm(area)))
     db.commit(); return nod_json(db, u)
@@ -382,7 +382,7 @@ def nod_get(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.post("/addons/b10/nod/{uid}")
 def nod_send(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_NOD, "Neighbour Nod"); not_restricted(u)
+    need(db, u, F_NOD, "Neighbour Nod"); not_restricted(u); need_adult(u, "Neighbour Nod is for adults")
     if uid == u.id: raise HTTPException(400, "You can't nod at yourself")
     ar = my_area(db, u.id)
     if not ar: raise HTTPException(409, "Set your area first")
@@ -451,11 +451,11 @@ def poll_create(b: PollIn, u: M.User = Depends(current_user), db: Session = Depe
 @router.get("/addons/b10/polls")
 def poll_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Your own board + open questions from creators you follow."""
-    need(db, u, F_POLLS, "Creator Polls Board"); bl = blocked_ids(db, u.id); fl = following(db, u.id) - bl
+    need(db, u, F_POLLS, "Creator Polls Board"); bl = blocked_ids(db, u.id); fl = (lambda f: f - bl.among(f))(following(db, u.id))
     feed = []
     if fl:
         rows = db.scalars(select(B10PollQuestion).where(B10PollQuestion.creator_id.in_(fl), B10PollQuestion.status == "open").order_by(B10PollQuestion.at.desc()).limit(40)).all()
-        feed = [poll_json(db, q, u) for q in rows if can_view(db, q.creator_id, u, bl, fl)]
+        rows = __import__("app.leaving", fromlist=["pre"]).pre(bl, rows, "creator_id"); feed = [poll_json(db, q, u) for q in rows if can_view(db, q.creator_id, u, bl, fl)]
     return {"mine": board(db, u.id, u), "following": feed, "maxPinned": on(db, u, "addons.glow.creatorPollsMaxPinned")}
 
 @router.get("/addons/b10/polls/u/{uid}")
@@ -532,6 +532,8 @@ def cards_home(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 def cards_friends(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_CARDS, "Compliment Cards"); bl = blocked_ids(db, u.id)
     ids = [f for f in db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id)) if f not in bl]
+    from ..v2common import people
+    _people = people(db, ids)
     return [w for f in ids if not gone_for(u, db.get(M.User, f)) and (w := who(db, f))]
 
 @router.post("/addons/b10/cards")
@@ -593,10 +595,12 @@ def cd_json(db: Session, c: B10Countdown, me: M.User) -> dict:
 def remind_due(db: Session) -> int:
     """Push "tomorrow" to every subscriber once, when an event is within a day. Called on reads + by staff."""
     t = now_ms(); n = 0
-    for c in db.scalars(select(B10Countdown).where(B10Countdown.reminded == False, B10Countdown.event_at > t, B10Countdown.event_at <= t + DAY)):  # noqa: E712
-        o = db.get(M.User, c.owner_id)
-        for s in c.subscribers or []:
-            if not blocked_between(db, s, c.owner_id):
+    for c in db.scalars(select(B10Countdown).where(B10Countdown.reminded == False, B10Countdown.event_at > t, B10Countdown.event_at <= t + DAY)
+                        .order_by(B10Countdown.event_at).limit(20).with_for_update(skip_locked=True)):  # noqa: E712   two readers at once never remind twice; the rest at the next read
+        o = db.get(M.User, c.owner_id); subs = list(dict.fromkeys(c.subscribers or []))
+        people = {u.id: u for i in range(0, len(subs), 500) for u in db.scalars(select(M.User).where(M.User.id.in_(subs[i:i + 500])))}      # kept here, so nobody is read one by one
+        for s in subs:
+            if s in people and on(db, people[s], F_COUNT) and not blocked_between(db, s, c.owner_id):
                 push(s, f"Tomorrow: {c.title}", f"{o.name if o else 'A creator you follow'}'s event is less than a day away", "EventCountdowns"); n += 1
         c.reminded = True
     db.commit(); return n
@@ -629,10 +633,10 @@ def cd_create(b: CdIn, u: M.User = Depends(current_user), db: Session = Depends(
 @router.get("/addons/b10/countdowns")
 def cd_home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_COUNT, "Event Countdowns"); remind_due(db)
-    t = now_ms(); bl = blocked_ids(db, u.id); fl = following(db, u.id) - bl
+    t = now_ms(); bl = blocked_ids(db, u.id); fl = (lambda f: f - bl.among(f))(following(db, u.id))
     mine = db.scalars(select(B10Countdown).where(B10Countdown.owner_id == u.id, B10Countdown.event_at > t - DAY).order_by(B10Countdown.event_at)).all()
     up = db.scalars(select(B10Countdown).where(B10Countdown.owner_id.in_(fl or {"-"}), B10Countdown.event_at > t).order_by(B10Countdown.event_at).limit(80)).all()
-    up = [c for c in up if can_view(db, c.owner_id, u, bl, fl)]
+    up = [c for c in __import__("app.leaving", fromlist=["pre"]).pre(bl, up, "owner_id") if can_view(db, c.owner_id, u, bl, fl)]
     return {"mine": [cd_json(db, c, u) for c in mine], "subscribed": [cd_json(db, c, u) for c in up if u.id in (c.subscribers or [])],
             "discover": [cd_json(db, c, u) for c in up if u.id not in (c.subscribers or [])],
             "max": on(db, u, "addons.glow.eventCountdownsMax")}

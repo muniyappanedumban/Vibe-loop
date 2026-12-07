@@ -6,45 +6,47 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Line } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Tag, Thumb, Section, Field, NotReady, Row, Toggle, useToast, IconBtn, hsl } from '../components/UI';
+import { WriteHelp } from '../components/WriteHelp';
 import { Icon, IconName } from '../components/Icon';
+import { Fx, useMotion } from '../lib/motion';
 import { useStore } from '../store/useStore';
 import { useConfig } from '../lib/config';
 import { loopScore } from '../lib/score';
 import { uid } from '../lib/util';
 
 export function CreateHub({ navigation }: any) {
+  const moEnter = useMotion('both.r132_screen_create_choose_enter');   // R132 (OFF until the admin)
   const st = useStore();
   const tools: { icon: IconName; t: string; d: string; route: string; c: [string, string] }[] = [
     { icon: 'wand', t: 'Idea Engine', d: 'Hooks, captions & formats from your own wins', route: 'Copilot', c: ['#5B4CF5', '#7C6CFF'] },
-    { icon: 'film', t: 'Cut Room', d: 'Multi-track, non-destructive', route: 'Editor', c: ['#1B2F86', '#0E1838'] },
     { icon: 'mic', t: 'Sound Booth', d: 'Cleanup, silence, dual-language', route: 'Audio', c: ['#1B2F86', '#0E1838'] },
     { icon: 'loops', t: 'Loop Lab', d: 'Get real reactions first', route: 'NewLoop', c: ['#0E1838', '#24242E'] },
   ];
   const screensOn = useConfig(c => c.cfg.screens) as Record<string, boolean>;  // demo-only screens (Editor/Copilot/Live) are off by default
   return (
     <Screen>
-      <Header title={$t("app.screens.Create.creator_tools", "Creator Tools")} sub={$t("app.screens.Create.make_in_private_prove_it_then_go_live", "Make in private. Prove it. Then go live.")} />
+      <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.Create.creator_tools", "Creator Tools")} sub={$t("app.screens.Create.make_in_private_prove_it_then_go_live", "Make in private. Prove it. Then go live.")} /></Fx>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
         {tools.filter(x => screensOn[x.route] !== false).map((x, i) => (
           <Pressable key={x.t} onPress={() => navigation.navigate(x.route)} style={{ width: '48%' }} accessibilityRole="button" accessibilityLabel={`${x.t}. ${x.d}`}>
-            <LinearGradient colors={x.c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.tool, i === 0 && { height: 190 }]}>
+            <Mo motionKey="glow.r72_create_make_tool_tile_stagger"><LinearGradient colors={x.c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.tool, i === 0 && { height: 190 }]}>
               <View style={s.toolIcon}><Icon name={x.icon} color="#fff" /></View>
               <View style={{ flex: 1 }} />
               <Text style={{ color: '#fff', fontWeight: '700', fontSize: 17, letterSpacing: -0.4 }}>{x.t}</Text>
               <Text style={{ color: 'rgba(255,255,255,0.75)', fontWeight: '600', fontSize: 12, marginTop: 4 }}>{x.d}</Text>
-            </LinearGradient>
+            </LinearGradient></Mo>
           </Pressable>
         ))}
       </View>
-      <Section title={$t("app.screens.Create.recent_drafts", "Recent drafts")}>
+      {st.loops.length ? <Section title={$t("app.screens.Create.recent_drafts", "Recent drafts")}>
         {st.loops.slice(0, 4).map(l => (
           <Card key={l.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10, padding: 10 }} onPress={() => navigation.navigate('LoopDetail', { id: l.id })}>
             <Thumb hue={l.drafts[0].hue} w={52} h={70} radius={12} />
             <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{l.drafts[0].title}</Text><Text style={T.small}>{l.template} · v{l.drafts.length}</Text></View>
-            <Text style={{ fontWeight: '700', fontSize: 16 }}>{loopScore(l) ?? '—'}</Text>
+            <Text style={{ fontWeight: '700', fontSize: 16, color: C.ink }}>{loopScore(l) ?? '—'}</Text>
           </Card>
         ))}
-      </Section>
+      </Section> : null}
       <Section title={$t("app.screens.Create.style_presets", "Style presets")}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
           {([['Cinema', 'Cinema'], ['Flicks', 'Flicks'], ['Comedy', 'Comedy short'], ['Educational', 'Educational'], ['Podcast', 'Podcast clip'], ['Series', 'Series episode']] as const).map(([p, tpl]) => <Chip key={p} label={p} icon="spark" onPress={() => navigation.navigate('NewLoop', { template: tpl })} />)}
@@ -65,7 +67,8 @@ function generate(brief: string, st: ReturnType<typeof useStore.getState>) {
   const formats = ['9:16 short (≤35s — your Loops flag 60s+ as slow)', '1:1 carousel recap', '16:9 long-form with chapters'];
   return { hooks, captions, formats, basedOn: wins };
 }
-export function Copilot() {
+export function Copilot({ navigation }: any) {
+  const write = useConfig(c => (c.cfg.features as any).studioWrite === true);
   const st = useStore();
   const [brief, setBrief] = useState('');
   const [out, setOut] = useState<ReturnType<typeof generate> | null>(null);
@@ -80,24 +83,20 @@ export function Copilot() {
       <Screen>
         <Header title={$t("app.screens.Create.idea_engine", "Idea Engine")} sub={$t("app.screens.Create.one_brief_a_multi_format_package", "One brief → a multi-format package")} right={<Tag label={$t("app.screens.Create.on_device", "ON-DEVICE")} color="#0D795C" bg={C.mintSoft} />} />
         <View style={s.bubbleL}><LinearGradient colors={PRISM as any} style={s.botAv}><Icon name="spark" size={16} color="#fff" /></LinearGradient>
-          <Text style={{ flex: 1, lineHeight: 20, fontWeight: '500' }}>{$t("app.screens.Create.tell_me_what_you_want_to_make_i_ll_build", "Tell me what you want to make. I'll build hooks, captions and formats from")} <Text style={{ fontWeight: '700' }}>{$t("app.screens.Create.your_own_winning_loops", "your own winning Loops")}</Text> — and I'll flag any price or claim so you can confirm it.</Text></View>
-        {out ? <View style={s.bubbleR}><Text style={{ color: '#fff', fontWeight: '600', lineHeight: 20 }}>{brief}</Text></View> : null}
-        {out ? (
+          <Text style={{ flex: 1, lineHeight: 20, fontWeight: '500', color: C.ink }}>{$t("app.screens.Create.tell_me_what_you_want_to_make_i_ll_build", "Tell me what you want to make. I'll build hooks, captions and formats from")} <Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.Create.your_own_winning_loops", "your own winning Loops")}</Text> — and I'll flag any price or claim so you can confirm it.</Text></View>
+        {out ? <Mo motionKey="glow.r72_create_make_brief_typewriter"><View style={s.bubbleR}><Text style={{ color: '#fff', fontWeight: '600', lineHeight: 20 }}>{brief}</Text></View></Mo> : null}
+        <Mo motionKey="glow.r72_create_make_idea_cards_deal" trigger={out}>{out ? (
           <View style={{ gap: 12, marginTop: 6 }}>
             {claims.length ? <NotReady always feature="Claim check" why={`Found ${claims.join(', ')}. VibeLoop never invents prices or offers — confirm these are yours before publishing.`} /> : null}
             <Card><Text style={T.tiny}>3 OPENING HOOKS</Text>{out.hooks.map((h, i) => <Row key={h} icon="play" title={h} sub={`Opening option ${i + 1}`} tint={C.violet} />)}</Card>
             <Card><Text style={T.tiny}>{$t("app.screens.Create.captions", "CAPTIONS")}</Text>{out.captions.map(c => <Row key={c} icon="text" title={c} tint={C.pink} />)}</Card>
             <Card><Text style={T.tiny}>{$t("app.screens.Create.formats", "FORMATS")}</Text>{out.formats.map(f => <Row key={f} icon="layers" title={f} tint={C.tangerine} />)}</Card>
-            <Text style={T.small}>{$t("app.screens.Create.based_on", "Based on")} {out.basedOn.length} {$t("app.screens.Create.winning_hook_s", "winning hook(s):")} {out.basedOn.join(' · ') || 'none yet'}. Rule-based, no AI model used.</Text>
-            <NotReady feature="Model-based generation" why="Server AI models aren't connected in this build." fallback="use these local suggestions or write your own." />
+            <Text style={T.small}>{$t("app.screens.Create.based_on", "Based on")} {out.basedOn.length} {$t("app.screens.Create.winning_hook_s", "winning hooks:")} {out.basedOn.join(' · ') || 'none yet'}. Rule-based, no AI model used.</Text>
           </View>
-        ) : (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-            {['Monsoon street food in Pune under ₹200', 'Explaining SIPs to my mom', 'Ep 5 of chai-break comedy'].map(x => <Chip key={x} label={x} onPress={() => setBrief(x)} />)}
-          </View>
-        )}
+        ) : null}</Mo>
         <View style={{ marginTop: S.xl }}><Field placeholder={$t("app.screens.Create.describe_your_idea", "Describe your idea…")} value={brief} onChangeText={setBrief} multiline /></View>
         <Btn title={$t("app.screens.Create.build_package", "Build package")} icon="wand" onPress={run} />
+        <WriteHelp idea={brief} kinds={['script', 'caption', 'title', 'description']} use={$t("app.screens.Create.use_in_post", "Use in a new post")} onUse={text => navigation.navigate('NewPost', { text, aiMade: true })} />
       </Screen>
       {toast}
     </View>
@@ -105,12 +104,12 @@ export function Copilot() {
 }
 
 const FORMATS = { '9:16': 9 / 16, '1:1': 1, '16:9': 16 / 9 } as const;
-export function Editor() {
+export function Editor({ navigation }: any) {
   const st = useStore();
-  const [sel, setSel] = useState<string | null>('c2');
+  const [sel, setSel] = useState<string | null>(null);
   const [fmt, setFmt] = useState<keyof typeof FORMATS>('9:16');
   const [safe, setSafe] = useState(true);
-  const [t, setT] = useState(4);
+  const [t, setT] = useState(0);
   const [playing, setPlaying] = useState(false); const [undoN, setUndoN] = useState(0);   // R72: undo plays the rewind motion
   const total = Math.max(...st.clips.map(c => c.start + c.len / c.speed), 1);
   useEffect(() => { if (!playing) return; const i = setInterval(() => setT(x => (x + 0.25 > total ? 0 : x + 0.25)), 250); return () => clearInterval(i); }, [playing, total]);
@@ -122,6 +121,13 @@ export function Editor() {
   }, 'split');
   const PX = 12; const tracks: ('video' | 'audio' | 'text')[] = ['video', 'audio', 'text'];
   const pw = fmt === '16:9' ? 320 : fmt === '1:1' ? 240 : 190;
+  if (!st.clips.length) return (
+    <Screen>
+      <Header title={$t("app.screens.Create.cut_room", "Cut Room")} />
+      <Card style={{ alignItems: 'center', gap: 10, paddingVertical: 28 }}><Icon name="film" size={28} color={C.violet} /><Text style={T.h3}>{$t("app.screens.Create.no_clips_yet", "No clips yet")}</Text>
+        <Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Create.join_clips_works_with_your_own_videos", "Join clips trims and joins your own videos.")}</Text>
+        <Btn small icon="film" title={$t("app.screens.Create.open_join_clips", "Open Join clips")} onPress={() => navigation.navigate('JoinClips')} /></Card>
+    </Screen>);
   return (
     <Screen>
       <Header title={$t("app.screens.Create.cut_room", "Cut Room")} sub={$t("app.screens.Create.non_destructive_originals_never_change", "Non-destructive · originals never change")} right={<View style={{ flexDirection: 'row', gap: 6 }}><IconBtn name="undo" label={$t("app.screens.Create.undo", "Undo")} onPress={() => { st.undo(); setUndoN(n => n + 1); }} /><IconBtn name="redo" label={$t("app.screens.Create.redo", "Redo")} onPress={st.redo} /></View>} />
@@ -135,7 +141,7 @@ export function Editor() {
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
         <Pressable onPress={() => setPlaying(!playing)} style={s.play} accessibilityRole="button" accessibilityLabel={playing ? 'Pause' : 'Play'}><Icon name={playing ? 'pause' : 'play'} color="#fff" /></Pressable>
-        <Text style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>{t.toFixed(2)}s / {total.toFixed(1)}s</Text>
+        <Text style={{ fontWeight: '700', fontVariant: ['tabular-nums'], color: C.ink }}>{t.toFixed(2)}s / {total.toFixed(1)}s</Text>
         <View style={{ flex: 1 }} />
         {(Object.keys(FORMATS) as (keyof typeof FORMATS)[]).map(f => <Chip key={f} label={f} active={fmt === f} onPress={() => setFmt(f)} />)}
       </View>
@@ -170,7 +176,7 @@ export function Editor() {
         <Row icon="eye" title={$t("app.screens.Create.safe_zone_overlay", "Safe-zone overlay")} sub={$t("app.screens.Create.keep_text_logos_clear_of_ui_chrome", "Keep text & logos clear of UI chrome")} right={<Toggle value={safe} onChange={setSafe} label={$t("app.screens.Create.safe_zone_2", "Safe zone")} />} />
         <Row icon="undo" title={$t("app.screens.Create.history", "History")} sub={`${st.history.length} undo · ${st.future.length} redo steps`} />
       </Card>
-      <NotReady feature="Render & export" why="The FFmpeg render workers need the server, so export can't produce a validated file here." fallback="send the project to an external editor from Library." />
+      <NotReady feature="Render & export" why="Videos are made on VibeLoop's server, and this phone isn't connected to it." fallback="send the project to an external editor from Library." />
     </Screen>
   );
 }

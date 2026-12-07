@@ -50,3 +50,16 @@ def test_snap_upload_reaches_the_other_person(client, riya, admin):
         got = client.get(o.json()["mediaUrl"]); assert got.status_code == 200 and got.content == jpg   # the whole photo, byte for byte
         assert client.get(done.json()["url"]).status_code in (401, 403, 404)   # the plain link alone does not open it
     finally: client.put("/admin/moments", headers=admin, json=before)
+
+def test_zap_look_is_given_only_by_opening(client, riya, monkeypatch):
+    """R150: off refuses it; on, the words are not in the chat list or the messages before the Zap is opened."""
+    from app.config_resolver import BASE
+    a1 = u(client, "u1"); look = {"lens": "warm", "layers": [{"kind": "text", "value": "Window seat", "x": 0.5, "y": 0.8}]}
+    send = lambda k=look: client.post("/conv/cv_u1/messages", headers=riya, json={"kind": "snap", "attachment": {"url": upload_png(client, riya)}, "look": k})
+    assert BASE["features"]["snapLooks"] is False and send().status_code == 403
+    monkeypatch.setitem(BASE["features"], "snapLooks", True); from app.cache import cache; cache.clear()   # the send above kept the OFF answer for a few seconds
+    assert send({"lens": "warm", "layers": [{"kind": "art", "value": "cat", "x": 0, "y": 0}]}).status_code == 400   # drawings need lookRecipes
+    r = send(); assert r.status_code == 200, r.text
+    assert "Window seat" not in client.get("/conv/cv_u1/messages", headers=a1).text and "Window seat" not in r.text
+    o = client.post(f"/messages/{r.json()['id']}/open", headers=a1).json()
+    assert o["look"]["lens"] == "warm" and o["look"]["layers"][0]["value"] == "Window seat" and "Window seat" not in str(o["message"])

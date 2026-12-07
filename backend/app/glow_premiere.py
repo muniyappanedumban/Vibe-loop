@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .kvutil import kv_ms_col
 from .security import current_user, audit
 from .perms import perm, user_perms
 
@@ -36,6 +37,10 @@ def _status(st: dict, now: int, on: bool) -> str:
     if st.get("cancelled") or not on: return "ended"
     if now < st["startAt"]: return "upcoming"
     return "live" if now < st["startAt"] + int(st["durationSec"] * 1000) + 60_000 else "ended"
+
+def _recent(db: Session, now: int):
+    """Not the ones that are long over (no video lasts a day)."""
+    ns, at = kv_ms_col(NS, "startAt"); return db.scalars(select(M.KV).where(ns, at > now - 2 * 86_400_000))
 
 def pj(db: Session, k: M.KV, u: M.User, chat: bool = False) -> dict:
     st = k.value; now = M.now_ms(); s = _status(st, now, _feature(db, u)); h = db.get(M.User, st["host"])
@@ -68,7 +73,7 @@ def create(b: PremIn, u: M.User = Depends(current_user), db: Session = Depends(g
     p = db.get(M.Post, b.postId)
     if not p or p.author_id != u.id or p.hidden or p.audience != "public" or p.media_kind != "video": raise HTTPException(400, "Premiere one of your own public video Drops")
     mf = db.get(M.MediaFile, (p.media_url or "").split("/")[-1].split(".")[0]); dur = float(mf.duration_sec) if mf and mf.duration_sec else 60.0
-    live = [k for k in db.scalars(select(M.KV).where(M.KV.ns == NS)) if _status(k.value, now, True) != "ended"]
+    live = [k for k in _recent(db, now) if _status(k.value, now, True) != "ended"]
     if len(live) >= lim["maxLive"]: raise HTTPException(429, "Too many premieres are scheduled right now — try another time")
     pid = M.nid("prm"); db.add(M.KV(ns=NS, key=pid, value={"postId": p.id, "title": (p.text or "")[:80], "host": u.id, "startAt": b.startAt, "durationSec": dur,
                                                            "chat": b.chat, "viewers": [], "messages": []}))
@@ -77,7 +82,7 @@ def create(b: PremIn, u: M.User = Depends(current_user), db: Session = Depends(g
 @router.get("/premieres")
 def list_premieres(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _feature(db, u): return []
-    now = M.now_ms(); rows = [k for k in db.scalars(select(M.KV).where(M.KV.ns == NS)) if _status(k.value, now, True) != "ended"]
+    now = M.now_ms(); rows = [k for k in _recent(db, now) if _status(k.value, now, True) != "ended"]
     from .glow_visible import Viewer
     V = Viewer(db, u); rows = [k for k in rows if _open(db, k.value, V)]
     return [pj(db, k, u) for k in sorted(rows, key=lambda k: k.value["startAt"])[:50]]

@@ -6,7 +6,7 @@ import { FixedFooter, FooterHost } from '../components/UI';
 // billing, join); this screen only shows what it says.
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
-import { Screen, Header, Card, Btn, Field, Toggle, LoadError } from '../components/UI';
+import { Screen, Header, Card, Btn, Field, ToggleRow, LoadError } from '../components/UI';
 import { C, T } from '../theme/tokens';
 import { call } from '../lib/api';
 
@@ -50,9 +50,9 @@ export function LeadFormFill({ route, navigation }: any) {
           </View></View>
       : <Field key={q.id} label={q.label + (q.required ? ' *' : '')} value={v[q.id] ?? ''} onChangeText={x => set(q.id, x)} keyboardType={q.type === 'number' ? 'number-pad' : 'default'} />)}
     <Card style={{ marginTop: 12 }}>
-      <Toggle value={consent} onChange={setConsent} label={f.consent} />
-      <Toggle value={mkt} onChange={setMkt} label={$t("app.screens.LeadFormFill.they_may_also_send_me_offers_optional", "They may also send me offers (optional)")} />
-      {f.join ? <Toggle value={join} onChange={setJoin} label={`Also add me to their ${f.join.kind === 'group' ? 'Hush group' : 'Town'} (optional)`} /> : null}
+      <ToggleRow value={consent} onChange={setConsent} label={f.consent} />
+      <ToggleRow value={mkt} onChange={setMkt} label={$t("app.screens.LeadFormFill.they_may_also_send_me_offers_optional", "They may also send me offers (optional)")} />
+      {f.join ? <ToggleRow value={join} onChange={setJoin} label={`Also add me to their ${f.join.kind === 'group' ? 'Hush group' : 'Town'} (optional)`} /> : null}
     </Card>
     {err && <Text style={[T.small, { color: C.danger, marginTop: 8 }]}>{err}</Text>}
   </Screen><FixedFooter><Btn title={busy ? 'Sending…' : 'Send'} disabled={!consent || busy} onPress={send} style={{ flex: 1 }} /></FixedFooter></FooterHost>;

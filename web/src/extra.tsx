@@ -4,6 +4,11 @@
    Every server call that belongs to a not-yet-merged PR treats 404/405 as "not available on this server" and hides
    the feature instead of showing a dead button. Hush never carries ads: the Hush landing only links to Hush's own
    non-ad business tools in the web app. */
+import { useKept } from './kept';
+import { Departments, MemberDepartment } from './departments';
+import { MemberRole } from './portal';
+import { delivered, hiddenNote } from './dashboard';
+import { Icon } from './icons';
 import { clampKm, inIndia, placeTargets, radiusOn } from './placeTargets';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { api, ApiError, download, getRefresh, getToken, mediaSrc, num, rupees, saveBlob, setToken, toCsv, WEB_APP_URL, type Campaign, type Report } from './api';
@@ -34,7 +39,7 @@ export function AccountSwitcher({ current }: { current: string }) {
   const others = savedAccounts().filter(a => a.handle !== current);
   return (
     <div data-mscreen="AccountSwitcher" className="switcher">
-      <button className="btn btn--link" aria-expanded={open} onClick={() => setOpen(!open)}>Switch business ▾</button>
+      <button className="btn btn--link" aria-expanded={open} onClick={() => setOpen(!open)}>Switch business <Icon name="chevronDown" size={14} /></button>
       {open && <div className="card switcher__menu" role="menu">
         {others.map(a => <button key={a.handle} role="menuitem" className="btn btn--block" onClick={() => setToken(a.token, a.refresh ?? null)}>{a.name} <span className="muted">{a.handle}</span></button>)}
         {!others.length && <p className="muted small">Only this account is signed in on this tab.</p>}
@@ -44,7 +49,7 @@ export function AccountSwitcher({ current }: { current: string }) {
   );
 }
 
-type Org = { orgId: string; name: string; businessStatus: string; myRole: string; seats: number; seatsUsed: number;
+type Org = { orgId: string; name: string; businessStatus: string; myRole: string; seats: number; seatsUsed: number; departments?: string[];
   members: { userId: string; handle: string | null; name: string | null; role: string; department: string | null }[];
   invites: { handle?: string; role?: string }[]; verification: Record<string, unknown> };
 
@@ -53,7 +58,7 @@ export function OrgPage() {
   const [handle, setHandle] = useState(''); const [role, setRole] = useState('member'); const a = useAction();
   if (q.loading) return <Loading />;
   if (q.error) return <ErrorBox error={q.error} retry={q.reload} />;
-  if (!q.data) return <section data-mscreen="OrgPage" className="page"><h1>Team</h1><Empty title="Team workspaces aren't on this server yet">Your business works as a single owner account until organisation workspaces are switched on.</Empty></section>;
+  if (!q.data) return <section data-mscreen="OrgPage" className="page"><h1>Team</h1><Empty title="No team workspace">Your business works as a single owner account.</Empty></section>;
   const o = q.data; const canManage = ['owner', 'admin'].includes(o.myRole);
   const invite = (e: FormEvent) => { e.preventDefault(); a.run(async () => { await api('/org/members', { method: 'POST', body: { handle: handle.trim(), role } }); setHandle(''); q.reload(); }); };
   return (
@@ -62,9 +67,10 @@ export function OrgPage() {
       <div className="stats"><Stat label="Your role" value={o.myRole} /><Stat label="Seats" value={`${o.seatsUsed} / ${o.seats}`} /><Stat label="Business" value={<Status s={o.businessStatus} />} /></div>
       <div className="card"><h2>Members</h2>
         <table className="table"><thead><tr><th>Name</th><th>Role</th><th>Department</th></tr></thead>
-          <tbody>{o.members.map(m => <tr key={m.userId}><td>{m.name ?? '—'} <span className="muted">{m.handle}</span></td><td>{m.role}</td><td>{m.department ?? '—'}</td></tr>)}</tbody></table>
-        {o.invites.length ? <p className="muted small">{o.invites.length} invite(s) waiting for an answer.</p> : null}
+          <tbody>{o.members.map(m => <tr key={m.userId}><td>{m.name ?? '—'} <span className="muted">{m.handle}</span></td><td><MemberRole mine={o.myRole} m={m} done={q.reload} /></td><td><MemberDepartment mine={o.myRole} m={m} list={o.departments ?? []} done={q.reload} /></td></tr>)}</tbody></table>
+        {o.invites.length ? <p className="muted small">{o.invites.length === 1 ? '1 invitation is' : `${o.invites.length} invitations are`} waiting for an answer.</p> : null}
       </div>
+      {canManage && <Departments list={o.departments ?? []} done={q.reload} />}
       {canManage && <form className="card" onSubmit={invite}><h2>Invite someone</h2>
         <div className="grid2"><Field label="Their @handle"><input value={handle} onChange={e => setHandle(e.target.value)} required minLength={2} /></Field>
           <Field label="Role"><select value={role} onChange={e => setRole(e.target.value)}><option value="admin">Admin</option><option value="member">Member</option><option value="viewer">Viewer</option></select></Field></div>
@@ -78,12 +84,13 @@ export function OrgPage() {
 // ---------- 2. organic composer: an ordinary Glow post from the business, which a campaign can then promote ----------
 export function Compose() {
   const [text, setText] = useState(''); const a = useAction(); const [done, setDone] = useState<{ id: string } | null>(null);
-  const post = (e: FormEvent) => { e.preventDefault(); a.run(async () => { setDone(await api<{ id: string }>('/posts', { method: 'POST', body: { kind: 'thought', text: text.trim(), audience: 'public' } })); setText(''); }); };
+  const [kept, sent] = useKept('post', { text }, d => setText(d.text));
+  const post = (e: FormEvent) => { e.preventDefault(); a.run(async () => { setDone(await api<{ id: string }>('/posts', { method: 'POST', body: { kind: 'thought', text: text.trim(), audience: 'public' } })); sent(); setText(''); }); };
   return (
     <section data-mscreen="Compose" className="page narrow">
       <h1>Post to Glow</h1>
       <p className="muted">An ordinary, free post on your business profile. It isn't an ad and isn't labelled Sponsored. You can promote it later as a sponsored post.</p>
-      <form className="card" onSubmit={post}>
+      <form className="card" onSubmit={post}>{kept}
         <Field label="Your post *" hint="Up to 2,200 characters. Photos and videos: post them from the Glow app."><textarea rows={6} value={text} onChange={e => setText(e.target.value)} required maxLength={2200} /></Field>
         <FormError err={a.err} />
         <button className="btn btn--primary" disabled={a.busy || !text.trim()}>{a.busy ? 'Posting…' : 'Post now'}</button>
@@ -140,13 +147,13 @@ export function TargetingExtra({ x, set, radius }: { x: ExtraTargeting; set: (x:
         <div className="row">{DAYS.map(d => <label key={d} className="check"><input type="checkbox" checked={x.days.includes(d)} onChange={e => f('days', e.target.checked ? [...x.days, d] : x.days.filter(y => y !== d))} /> {d}</label>)}</div>
         <div className="grid2"><Field label="From"><input type="time" value={x.from} onChange={e => f('from', e.target.value)} /></Field><Field label="To"><input type="time" value={x.to} onChange={e => f('to', e.target.value)} /></Field></div>
       </fieldset>
-      <p className="muted small">People we know too little about never match a narrowed campaign. If this server doesn't support a rule yet, saving tells you which one.</p>
+      <p className="muted small">People we know too little about never match a narrowed campaign.</p>
     </details>
   );
 }
 
 // ---------- 4. installs ----------
-type Funnel = { impressions: number; storeVisits: number; installs: number; firstOpens: number; rejected?: Record<string, number>; label?: string };
+type Funnel = { impressions: number | null; storeVisits: number | null; installs: number | null; firstOpens: number | null; rejected?: Record<string, number>; label?: string };
 export function Installs() {
   const q = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   return (
@@ -160,12 +167,12 @@ export function Installs() {
   );
 }
 function InstallRow({ c }: { c: Campaign }) {
-  const r = useLoad(() => api<Report & { installs?: Funnel }>(`/business/campaigns/${c.id}/report`), [c.id]);
+  const r = useLoad(() => api<Report & { appInstalls?: Funnel }>(`/business/campaigns/${c.id}/report`), [c.id]);
   return (
     <div className="card"><div className="row"><h2 className="grow"><a href={`#/campaigns/${c.id}`}>{c.name}</a></h2><Status s={c.status} /></div>
-      <Gate q={r}>{d => { const f: Partial<Funnel> = (d as { installs?: Funnel }).installs ?? (d as unknown as Funnel);
-        return <div className="stats"><Stat label="Impressions" value={num(f.impressions ?? d.impressions)} /><Stat label="Store visits" value={num(f.storeVisits ?? 0)} />
-          <Stat label="Installs" value={num(f.installs ?? 0)} /><Stat label="First opens" value={num(f.firstOpens ?? 0)} /><Stat label="Spent" value={rupees(d.spent)} /></div>; }}</Gate>
+      <Gate q={r}>{d => { const f = d.appInstalls;      // null in it: hidden, too few people (a dash, never 0)
+        return <div className="stats"><Stat label="Impressions" value={num(f ? f.impressions : d.impressions)} /><Stat label="Store visits" value={num(f?.storeVisits)} />
+          <Stat label="Installs" value={num(f?.installs)} /><Stat label="First opens" value={num(f?.firstOpens)} /><Stat label="Spent" value={rupees(d.spent)} /></div>; }}</Gate>
     </div>
   );
 }
@@ -178,17 +185,17 @@ export function Analytics() {
       <h1>Analytics</h1>
       <Gate q={q}>{list => {
         const live = list.filter(c => c.status !== 'draft');
-        const t = live.reduce((a, c) => ({ imp: a.imp + c.impressions, clk: a.clk + c.clicks, spent: a.spent + c.spent, budget: a.budget + c.budget }), { imp: 0, clk: 0, spent: 0, budget: 0 });
+        const t = live.reduce((a, c) => ({ spent: a.spent + c.spent, budget: a.budget + c.budget }), { spent: 0, budget: 0 }), seen = delivered(live);
         const rows = live.map(c => ({ id: c.id, name: c.name, status: c.status, objective: c.objective, impressions: c.impressions, clicks: c.clicks,
           ctr: c.ctr == null ? '' : (c.ctr * 100).toFixed(2) + '%', spent_inr: (c.spent / 100).toFixed(2), budget_inr: (c.budget / 100).toFixed(2), placements: c.placements.join(' ') }));
         return <>
-          <div className="stats"><Stat label="Impressions" value={num(t.imp)} /><Stat label="Clicks" value={num(t.clk)} /><Stat label="Click rate" value={t.imp ? `${(t.clk / t.imp * 100).toFixed(2)}%` : '—'} />
+          <div className="stats"><Stat label="Impressions" value={num(seen.impressions)} note={hiddenNote(seen.hidden) || undefined} /><Stat label="Clicks" value={num(seen.clicks)} /><Stat label="Click rate" value={seen.ctr ?? '—'} />
             <Stat label="Spent" value={rupees(t.spent)} note={`of ${rupees(t.budget)} budgeted`} /></div>
           <div className="row"><button className="btn" disabled={!rows.length} onClick={() => saveBlob(new Blob([toCsv(rows)], { type: 'text/csv' }), 'campaigns.csv')}>Export all campaigns (CSV)</button></div>
           <FormError err={err} />
-          {rows.length ? <table className="table"><thead><tr><th>Campaign</th><th>Status</th><th>Impressions</th><th>Clicks</th><th>CTR</th><th>Spent</th><th></th></tr></thead>
+          {rows.length ? <div className="table-wrap"><table><thead><tr><th>Campaign</th><th>Status</th><th>Impressions</th><th>Clicks</th><th>CTR</th><th>Spent</th><th></th></tr></thead>
             <tbody>{live.map((c, i) => <tr key={c.id}><td><a href={`#/campaigns/${c.id}`}>{c.name}</a></td><td><Status s={c.status} /></td><td>{num(c.impressions)}</td><td>{num(c.clicks)}</td><td>{rows[i].ctr || '—'}</td><td>{rupees(c.spent)}</td>
-              <td><button className="btn btn--link" onClick={() => download(`/business/campaigns/${c.id}/report.csv`, `${c.name}.csv`).catch(e => setErr(missing(e) ? 'Detailed report files need a newer server.' : e.message))}>Full report</button></td></tr>)}</tbody></table>
+              <td><button className="btn btn--link" onClick={() => download(`/business/campaigns/${c.id}/report.csv`, `${c.name}.csv`).catch(e => setErr(e.message))}>Full report</button></td></tr>)}</tbody></table></div>
             : <Empty title="No running or finished campaigns yet">Numbers appear once a campaign has been submitted.</Empty>}
           <p className="muted small">Numbers count valid, deduplicated delivery only. Reach is an estimate.</p>
         </>; }}</Gate>
@@ -232,9 +239,9 @@ export function HushLanding() {
       <div data-mscreen="HushLanding" className="card auth__card">
         <p className="brand">Hush <b>for business</b></p>
         <h1>Reach people on Hush, respectfully</h1>
-        <p>Hush is VibeLoop's private side. Sponsored posts can appear in a few Hush places, such as the chat list, between Moods and in Channels, <b>only where VibeLoop has switched them on</b>. Ads never appear inside a conversation or a call, and they never use what people write, who they talk to, or their contacts.</p>
+        <p>Hush is VibeLoop's private side.{hushOn && <> Sponsored posts can appear in a few Hush places, such as the chat list, between Moods and in Channels, <b>only where VibeLoop has switched them on</b>.</>} Ads never appear inside a conversation or a call, and they never use what people write, who they talk to, or their contacts.</p>
         <ul className="list">
-          <li><a href="#/campaigns/new">Create a campaign</a> and choose Hush placements in the placement step{pol.data && !hushOn ? ' (Hush placements are switched off right now)' : ''}.</li>
+          {hushOn && <li><a href="#/campaigns/new">Create a campaign</a> and choose Hush placements in the placement step.</li>}
           <li><a href={app('Channels')}>Broadcast channels</a>: people subscribe to your updates and can leave any time.</li>
           <li><a href={app('Chats')}>Message requests</a>: customers start the chat; you reply from your business account.</li>
         </ul>

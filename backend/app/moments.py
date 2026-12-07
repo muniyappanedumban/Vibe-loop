@@ -8,8 +8,9 @@
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
-from . import models as M
+from . import layers, models as M
 from .db import get_db
 from .perms import perm
 from .security import audit
@@ -49,6 +50,18 @@ def moment_ref(db: Session, show_sec: int | None, replay: str | None) -> dict:
     if rp not in c["replays"]: raise HTTPException(400, "That replay option is turned off")
     return {"type": "moment", "showSec": sec, "replay": rp}
 
+_Sticker, _MOST = layers.Sticker, layers.BLINK_MAX   # in the class below `layers` is the field
+class SnapLook(BaseModel):
+    """R150 (features.snapLooks, off): the lens, words, drawings and town over a Zap. Kept with the message, given out only when it is opened."""
+    lens: str | None = Field(default=None, pattern=r"^[a-z]{1,20}$"); layers: list[_Sticker] = Field(default_factory=list, max_length=_MOST)
+    def words(self) -> str: return layers.words([s.model_dump() for s in self.layers])
+
+def snap_look(db: Session, u: M.User, look: SnapLook | None) -> dict:
+    if not look or not (look.lens or look.layers): return {}
+    from .realtime import feature
+    if not feature(db, u, "snapLooks"): raise HTTPException(403, "Not enabled")
+    return {"look": {"lens": look.lens, "layers": layers.check(look.layers, feature(db, u, "lookRecipes") is True)}}
+
 def open_limit(db: Session, ref: dict | None) -> int:
     rp = (ref or {}).get("replay", "once")
     return {"once": 1, "one": 2}.get(rp, int(config(db)["manyMax"]))
@@ -59,5 +72,11 @@ def set_mood_hours(db: Session, sid: str, hours: int | None, max_ms: int):
     if not 1 <= hours <= max_ms // 3600_000: raise HTTPException(400, f"A Mood can last 1–{max_ms // 3600_000} hours")
     db.merge(M.KV(ns="mood_exp", key=sid, value={"ms": hours * 3600_000}))
 
-def mood_life_ms(db: Session, sid: str, default_ms: int) -> int:
-    r = db.get(M.KV, ("mood_exp", sid)); return min(default_ms, int((r.value or {}).get("ms", default_ms))) if r else default_ms
+def mood_life_ms(db: Session, sid: str, default_ms: int, ends: dict | None = None) -> int:
+    """ends: mood_ends() for a list."""
+    if ends is None: ends = mood_ends(db, [sid])
+    return min(default_ms, int((ends.get(sid) or {}).get("ms", default_ms)))
+
+
+def mood_ends(db: Session, sids: list) -> dict[str, dict]:
+    return {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "mood_exp", M.KV.key.in_(sids)))} if sids else {}

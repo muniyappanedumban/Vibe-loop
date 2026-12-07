@@ -1,18 +1,23 @@
-// Professional section (Vibe Work) — app screens on dendo-01's backend (hiring branch + #254/#277/#292):
+// Professional section (Vibe Work) — app screens on the server (hiring branch + #254/#277/#292):
 //   ProHome (EM-17-098 professional dashboard) · ProProfile (EM-15-004) · ProVerify (EM-17-100 verification submission)
 //   BusinessRegister (EM-17-099) · EmployerJobs / PostJob / Applicants (EM-15-017 employer side)
 //   Companies (EM-11-017 directory) · CompanyPage (EM-15-005) · CompanyEnquiry (EM-17-107) · OrgEnquiries (inbox)
 //   LocalJobs (EM-11-012) · ProServices (EM-21-013 offerings) · BookService (EM-17-105 booking; the meetings list is MyMeetings in Jobs.tsx)
 // Every number and list comes from the API — no sample data. Adults only (the server enforces it; screens explain it).
+import { ReportFlag } from '../../components/ReportFlag';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { T } from '../../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Tag, Row, Toggle, LoadError, LoadState, Segmented, useToast } from '../../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Tag, Row, ToggleRow, LoadError, LoadState, Segmented, useToast } from '../../components/UI';
 import { SkeletonCard } from '../../lib/motion';
 import { call } from '../../lib/api';
+import { t as $t, useConfig } from '../../lib/config';
 import { uploadMedia } from '../../lib/uploads';
 import { CompanyUpdates } from '../BusinessBuzz';
+import { testName } from '../Assessments';
+import { CompanyPageCard, usePages } from '../BusinessPage';
+import { useFeature } from '../../lib/config';
 
 const inr = (paise: number) => paise ? `₹${(paise / 100).toLocaleString('en-IN')}` : 'Free';
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -31,7 +36,8 @@ async function pickEvidence(): Promise<string | null> {
 
 /** EM-17-098 professional dashboard */
 export function ProHome({ navigation }: any) {
-  const { data: h, err, load } = useLoad<any>('/pro/home');
+  const pages = usePages();
+  const { data: h, err, load } = useLoad<any>('/pro/home'); const companies = useFeature('businessPages');
   if (err || !h) return <Screen><Header title="Vibe Work" /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   const s = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   return <Screen>
@@ -44,10 +50,12 @@ export function ProHome({ navigation }: any) {
       <Row icon="user" title="Meetings" sub={`${h.meetings.upcoming} upcoming · ${h.meetings.awaitingMyAnswer} need your answer`} onPress={() => navigation.navigate('MyMeetings')} />
       <Row icon="user" title="Find jobs" sub="All jobs, or near you" onPress={() => navigation.navigate('Jobs')} />
       <Row icon="user" title="Jobs near me" onPress={() => navigation.navigate('LocalJobs')} />
-      <Row icon="user" title="Companies" sub="Verified businesses by state" onPress={() => navigation.navigate('Companies')} />
+      {companies ? <Row icon="user" title="Companies" sub="Verified businesses by state" onPress={() => navigation.navigate('Companies')} /> : null}
       {h.hiring.employer.canPost ? <Row icon="user" title="Hiring" sub={s(h.hiring.employer.jobs, 'job')} onPress={() => navigation.navigate('EmployerJobs')} /> : null}
       <Row icon="user" title="My services" sub={`${h.services.active} active`} onPress={() => navigation.navigate('ProServices')} />
+      {pages && h.organisation.orgId ? <Row icon="shop" title={$t('app.screens.BusinessPage.my_business', 'My business')} sub={$t('app.screens.BusinessPage.my_business_sub', 'Page, customers, team and ads in one place')} onPress={() => navigation.navigate('BusinessHome')} /> : null}
       <Row icon="user" title="Business account" sub={h.organisation.orgId ? (h.organisation.verified ? 'Verified organisation' : 'Organisation workspace') : 'Register your business'} onPress={() => navigation.navigate(h.organisation.orgId ? 'OrgEnquiries' : 'BusinessRegister')} />
+      {h.organisation.owner && h.organisation.orgId && !h.organisation.verified ? <Row icon="check" title={$t('app.screens.BusinessPage.get_verified', 'Get verified (optional)')} onPress={() => navigation.navigate('BusinessRegister')} /> : null}
       {h.organisation.verified ? <Row icon="user" title="Local updates" sub="Post news, offers and events" onPress={() => navigation.navigate('OrgUpdates')} /> : null}
     </> : <Text style={T.small}>Jobs, professional profiles and business tools are for adults (18+).</Text>}
   </Screen>;
@@ -72,8 +80,8 @@ export function ProProfile({ navigation }: any) {
     <Field label="Location" value={f.location} onChangeText={set('location')} maxLength={80} />
     <View style={{ flexDirection: 'row', gap: 6, marginVertical: 6 }}>{['onsite', 'remote', 'hybrid'].map(m =>
       <Chip key={m} label={m} active={f.workModes?.includes(m)} onPress={() => set('workModes')(f.workModes?.includes(m) ? f.workModes.filter((x: string) => x !== m) : [...(f.workModes ?? []), m])} />)}</View>
-    <Toggle label="Open to work" value={!!f.openToWork} onChange={set('openToWork')} />
-    <Toggle label="Open to job applications (needed to apply)" value={!!f.jobApplicationsOptIn} onChange={set('jobApplicationsOptIn')} />
+    <ToggleRow label="Open to work" value={!!f.openToWork} onChange={set('openToWork')} />
+    <ToggleRow label="Open to job applications (needed to apply)" value={!!f.jobApplicationsOptIn} onChange={set('jobApplicationsOptIn')} />
     <Text style={[T.small, { marginTop: 8 }]}>Who can see it</Text>
     <Segmented options={[{ key: 'public', label: 'Everyone' }, { key: 'connections', label: 'Mutual follows' }, { key: 'private', label: 'Only me' }]} value={f.visibility} onChange={set('visibility')} />
     <Btn title={busy ? 'Saving…' : 'Save'} disabled={busy} onPress={save} style={{ marginTop: 12 }} />
@@ -94,10 +102,10 @@ export function ProVerify({ route }: any) {
     <Header title={org ? 'Verify your organisation' : 'Get verified'} sub="Reviewed by people, never bought" />
     {!org ? <Segmented options={[{ key: 'document', label: 'Document' }, { key: 'work_email', label: 'Work email' }, { key: 'portfolio', label: 'Portfolio' }]} value={kind} onChange={setKind as any} /> : null}
     <Field label="What should the reviewer check?" value={note} onChangeText={setNote} multiline maxLength={1000} />
-    <Text style={T.small}>{org ? 'Upload GST / CIN / Udyam certificate (images or PDF, up to 8).' : 'Upload proof (up to 5). Files stay private — only reviewers see them.'}</Text>
+    <Text style={T.small}>{org ? 'Any proof helps: a photo of your shop, a bill, your website or a certificate (images or PDF, up to 8). GST, CIN and Udyam papers are never required.' : 'Upload proof (up to 5). Files stay private — only reviewers see them.'}</Text>
     {files.map((f, i) => <Tag key={f} label={`File ${i + 1}`} />)}
     <Btn kind="ghost" small title="Add a file" onPress={add} disabled={files.length >= (org ? 8 : 5)} style={{ marginVertical: 8 }} />
-    <Btn title={busy ? 'Sending…' : 'Send for review'} disabled={busy || (org ? !files.length : note.trim().length < 10)} onPress={send} />
+    <Btn title={busy ? 'Sending…' : 'Send for review'} disabled={busy || (note.trim().length < 10 && !(org && files.length))} onPress={send} />
     {toast}
   </Screen>;
 }
@@ -106,7 +114,7 @@ export function ProVerify({ route }: any) {
 export function BusinessRegister({ navigation }: any) {
   const { toast, show } = useToast(); const [step, setStep] = useState<0 | 1>(0); const [busy, setBusy] = useState(false);
   const [b, setB] = useState({ businessName: '', email: '', category: 'other' }); const [l, setL] = useState({ legalName: '', address: '', gstin: '', cin: '', udyam: '' });
-  useEffect(() => { call<any>('GET', '/org').then(() => setStep(1)).catch(() => {}); }, []);
+  useEffect(() => { call<any>('GET', '/org').then(o => { const g = o.legal ?? {}; setL({ legalName: g.legalName ?? '', address: g.address ?? '', gstin: g.gstin ?? '', cin: g.cin ?? '', udyam: g.udyam ?? '' }); setStep(1); }).catch(() => {}); }, []);
   const go = (p: Promise<any>, next: () => void) => { setBusy(true); p.then(next).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const clean = (o: any) => Object.fromEntries(Object.entries(o).map(([k, v]: any) => [k, typeof v === 'string' && !v.trim() ? null : typeof v === 'string' ? v.trim().toUpperCase() === v.trim() ? v.trim() : v.trim() : v]));
   return <Screen>
@@ -123,7 +131,8 @@ export function BusinessRegister({ navigation }: any) {
       <Field label="CIN (optional)" value={l.cin} onChangeText={v => setL({ ...l, cin: v.toUpperCase() })} autoCapitalize="characters" maxLength={21} />
       <Field label="Udyam number (optional)" value={l.udyam} onChangeText={v => setL({ ...l, udyam: v.toUpperCase() })} autoCapitalize="characters" maxLength={19} />
       <Text style={T.small}>Numbers are checked for format and shown to reviewers only — your public page says just which ones were verified.</Text>
-      <Btn title="Save and verify" disabled={busy} onPress={() => go(call('PUT', '/org/legal', clean(l)), () => navigation.navigate('ProVerify', { org: true }))} style={{ marginTop: 8 }} />
+      <Btn title="Save" disabled={busy} onPress={() => go(call('PUT', '/org/legal', clean(l)), () => navigation.goBack())} style={{ marginTop: 8 }} />
+      <Btn kind="ghost" title="Save and get verified (optional)" disabled={busy} onPress={() => go(call('PUT', '/org/legal', clean(l)), () => navigation.navigate('ProVerify', { org: true }))} style={{ marginTop: 8 }} />
     </>}
     {toast}
   </Screen>;
@@ -168,8 +177,9 @@ export function PostJob({ navigation }: any) {
 
 const NEXT: Record<string, string[]> = { applied: ['shortlisted', 'rejected'], shortlisted: ['interview', 'offer', 'rejected'], interview: ['offer', 'rejected'], offer: ['hired', 'rejected'] };
 /** Employer: applicants for one job */
-export function Applicants({ route }: any) {
-  const id = route?.params?.id; const { toast, show } = useToast(); const { data, err, load } = useLoad<any>(`/hiring/jobs/${id}/applications`, [id]);
+export function Applicants({ route, navigation }: any) {
+  const pages = useConfig(x => (x.cfg.features as any).meetingPages === true);
+  const id = route?.params?.id ?? route?.params?.jobId; const { toast, show } = useToast(); const { data, err, load } = useLoad<any>(`/hiring/jobs/${id}/applications`, [id]);
   const move = (aid: string, status: string) => call('POST', `/hiring/applications/${aid}/status`, { status }).then(() => { show(`Moved to ${status}`); load(); }).catch(e => show(e.message, 'err'));
   return <Screen>
     <Header title={data?.job?.title ?? 'Applicants'} />
@@ -178,7 +188,9 @@ export function Applicants({ route }: any) {
         <Text style={T.h3}>{a.applicant?.name} <Text style={T.small}>{a.applicant?.handle}</Text></Text>
         <Text style={T.small}>{a.applicant?.profile?.headline ?? ''} · {a.status}</Text>
         {a.coverNote ? <Text style={[T.body, { marginTop: 4 }]}>{a.coverNote}</Text> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(NEXT[a.status] ?? []).map(s => <Btn key={s} small kind={s === 'rejected' ? 'ghost' : 'prism'} title={s} onPress={() => move(a.id, s)} />)}</View>
+        {a.tests?.length ? <Text style={[T.small, { marginTop: 4 }]}>{`${$t("app.screens.Meetings.tests", "Automatic tests, not a verification:")} ${a.tests.map((x: any) => `${testName(x)} ${x.score}%`).join(' · ')}`}</Text> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(NEXT[a.status] ?? []).map(s => <Btn key={s} small kind={s === 'rejected' ? 'ghost' : 'prism'} title={s} onPress={() => move(a.id, s)} />)}
+          {pages && ['shortlisted', 'interview'].includes(a.status) ? <Btn small kind="ghost" title={$t("app.screens.Meetings.set_interview", "Set up an interview")} onPress={() => navigation.navigate('MeetingNew', { applicationId: a.id })} /> : null}</View>
       </Card>)}
     {toast}
   </Screen>;
@@ -217,13 +229,16 @@ export function CompanyPage({ route, navigation }: any) {
   const id = route?.params?.id; const { data: c, err, load } = useLoad<any>(`/companies/${id}`, [id]);
   if (err || !c) return <Screen><Header title="Company" /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   return <Screen>
-    <Header title={c.name} sub={`Verified${c.category ? ` · ${c.category}` : ''}`} />
+    <Header title={c.name} sub={[c.page?.handle, c.verified ? 'Verified' : $t('app.screens.BusinessPage.not_verified', 'Not verified'), c.category].filter(Boolean).join(' · ')} />
+    {c.page ? <CompanyPageCard id={c.id} page={c.page} name={c.name} navigation={navigation} onChanged={load} /> : null}
     {c.legalName ? <Text style={T.small}>{c.legalName}</Text> : null}
     <View style={{ flexDirection: 'row', gap: 6, marginVertical: 6 }}>{Object.entries(c.registrations).filter(([, v]) => v).map(([k]) => <Tag key={k} label={`${k.toUpperCase()} verified`} />)}</View>
-    <Btn title="Send an enquiry" onPress={() => navigation.navigate('CompanyEnquiry', { id, name: c.name })} style={{ marginVertical: 8 }} />
-    <CompanyUpdates companyId={id} />
-    <Text style={[T.h3, { marginTop: 8 }]}>Open jobs</Text>
-    {!c.openJobs.length ? <Text style={T.small}>No open jobs right now.</Text> : c.openJobs.map((j: any) => <Row key={j.id} title={j.title} sub={j.location || j.workMode} onPress={() => navigation.navigate('JobDetail', { id: j.id })} />)}
+    {c.verified ? <>
+      <Btn title="Send an enquiry" onPress={() => navigation.navigate('CompanyEnquiry', { id: c.id, name: c.name })} style={{ marginVertical: 8 }} />
+      <CompanyUpdates companyId={c.id} />
+      <Text style={[T.h3, { marginTop: 8 }]}>Open jobs</Text>
+      {!c.openJobs.length ? <Text style={T.small}>No open jobs right now.</Text> : c.openJobs.map((j: any) => <Row key={j.id} title={j.title} sub={j.location || j.workMode} onPress={() => navigation.navigate('JobDetail', { id: j.id })} />)}
+    </> : null}
   </Screen>;
 }
 
@@ -239,7 +254,7 @@ export function CompanyEnquiry({ route, navigation }: any) {
     <Segmented options={TOPICS} value={topic} onChange={setTopic as any} />
     <Field label="Subject" value={subject} onChangeText={setSubject} maxLength={120} />
     <Field label="Message" value={message} onChangeText={setMessage} multiline maxLength={3000} />
-    <Toggle label="Share my email so they can reply directly" value={share} onChange={setShare} />
+    <ToggleRow label="Share my email so they can reply directly" value={share} onChange={setShare} />
     <Text style={T.small}>Otherwise they reply through VibeLoop. Enquiries are kept for 90 days.</Text>
     <Btn title={busy ? 'Sending…' : 'Send'} disabled={busy || subject.trim().length < 3 || message.trim().length < 10} onPress={send} style={{ marginTop: 8 }} />
     {toast}
@@ -279,7 +294,7 @@ export function ProServices() {
       <Field label="Description" value={s.description} onChangeText={v => upd(i, 'description', v)} multiline maxLength={2000} />
       <Field label="Minutes" value={String(s.durationMin)} onChangeText={v => upd(i, 'durationMin', v)} keyboardType="number-pad" />
       <Field label="Price ₹ (0 = free; paid bookings open with checkout)" value={String(s.priceInr ?? s.pricePaise / 100)} onChangeText={v => upd(i, 'priceInr', v)} keyboardType="decimal-pad" />
-      <Toggle label="Bookable" value={s.active} onChange={v => upd(i, 'active', v)} />
+      <ToggleRow label="Bookable" value={s.active} onChange={v => upd(i, 'active', v)} />
     </Card>)}
     <Btn kind="ghost" small title="Add a service" disabled={items.length >= 20} onPress={() => setItems([...items, { title: '', description: '', durationMin: 30, pricePaise: 0, mode: 'video', active: true }])} />
     <Btn title="Save" onPress={save} style={{ marginTop: 8 }} />
@@ -301,7 +316,7 @@ export function BookService({ route, navigation }: any) {
     {!data.items.length ? <Text style={T.small}>No bookable services right now.</Text> : data.items.map((s: any) =>
       <Card key={s.id} style={{ marginBottom: 8, borderWidth: sid === s.id ? 2 : 0 }} onPress={() => setSid(s.id)}>
         <Text style={T.h3}>{s.title}</Text><Text style={T.small}>{s.durationMin} min · {s.mode.replace('_', ' ')} · {inr(s.pricePaise)}</Text>
-        {s.description ? <Text style={[T.body, { marginTop: 4 }]}>{s.description}</Text> : null}</Card>)}
+        {s.description ? <Text style={[T.body, { marginTop: 4 }]}>{s.description}</Text> : null}<ReportFlag type="service" id={`${String(handle).replace(/^@/, '')}:${s.id}`} /></Card>)}
     {sid ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{days.map(d => <Chip key={d} label={new Date(Date.now() + d * 86_400_000).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric' })} active={day === d} onPress={() => setDay(d)} />)}</View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{slots.map(h => <Chip key={h} label={`${h > 12 ? h - 12 : h}:00 ${h >= 12 ? 'PM' : 'AM'}`} active={slot === h} onPress={() => setSlot(h)} />)}</View>

@@ -15,6 +15,7 @@ data:
   REQUEST_TIMEOUT_SEC: "30"
   CONFIG_CACHE_TTL_SEC: "5"
   GRACEFUL_TIMEOUT: "25"
+  TRUST_BLOB_DIR: "/var/lib/vibeloop/trust"
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -61,11 +62,12 @@ spec:
             # Give the Service/Ingress time to drop this pod from endpoints before SIGTERM stops accepting.
             preStop: { exec: { command: ["sleep", "8"] } }
           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: ["ALL"] } }
-          volumeMounts: [{ name: tmp, mountPath: /tmp }, { name: media, mountPath: /var/lib/vibeloop/media }]
+          volumeMounts: [{ name: tmp, mountPath: /tmp }, { name: media, mountPath: /var/lib/vibeloop/media }, { name: trust, mountPath: /var/lib/vibeloop/trust }]
       volumes:
         - { name: tmp, emptyDir: {} }
         # Placeholder ONLY: emptyDir is per-pod. Uploads must go to object storage before running >1 replica in k8s
         # (or mount a ReadWriteMany volume such as EFS/Filestore as a stopgap). See docs/SCALING.md.
+        - { name: trust, persistentVolumeClaim: { claimName: vibeloop-trust } }   # ID documents: every pod needs the same files (ReadWriteMany), encrypted storage
         - { name: media, emptyDir: {} }
 ---
 apiVersion: v1

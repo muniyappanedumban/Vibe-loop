@@ -2,7 +2,7 @@
 // Megolm room key and decrypt a message, using ONLY our key directory (/e2ee/*). The server sees only ciphertext.
 // Usage (from mobile/): API=http://127.0.0.1:8791 node scripts/sealed-e2e.mjs   (backend in dev mode, demo seed)
 import * as sdk from '@matrix-org/matrix-sdk-crypto-wasm';
-const API = process.env.API || 'http://127.0.0.1:8791', PW = process.env.DEMO_PASSWORD || 'Vibeloop2026';
+const API = process.env.API || 'http://127.0.0.1:8791', PW = process.env.SEED_PASSWORD ?? (() => { throw new Error('Set SEED_PASSWORD'); })();
 const mx = id => `@${id}:vibeloop`;
 async function http(tok, method, path, body) {
   const r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', ...(tok ? { authorization: `Bearer ${tok}` } : {}) }, body: body ? JSON.stringify(body) : undefined });

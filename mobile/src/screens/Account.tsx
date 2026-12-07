@@ -6,7 +6,8 @@ import React, { useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, useToast } from '../components/UI';
-import { call, useSession, saveAccountToken } from '../lib/api';
+import { call } from '../lib/api';   // call() keeps the new session itself (keepRenewed)
+import { OwnEmail } from '../components/OwnEmail';
 
 type Start = { current: string; new: string; expiresIn: number; needsTotp: boolean; demoCodes?: { current: string; new: string } };
 
@@ -22,13 +23,13 @@ export function ChangeEmail({ navigation }: any) {
     setBusy(true);
     try {
       const r = await call<{ email: string; token: string }>('POST', '/me/email/change/confirm', { currentCode: cur, newCode: nw, totp: st?.needsTotp ? totp : undefined });
-      const ss = useSession.getState(); const acc = ss.accounts.find(a => a.id === ss.activeId); if (acc) await saveAccountToken(acc, r.token, (r as any).refreshToken); else useSession.setState({ token: r.token });
       show(`Email changed to ${r.email}. Other devices were signed out.`); setTimeout(() => navigation.goBack(), 1200);
     } catch (e: any) { show(e?.message ?? 'Could not change the email', 'err'); } finally { setBusy(false); }
   };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.Account.sign_in_email", "Sign-in email")} sub={$t("app.screens.Account.change_the_email_you_sign_in_with", "Change the email you sign in with")} />
+      {!st ? <OwnEmail /> : null}
       {!st ? (
         <Card>
           <Field label={$t("app.screens.Account.new_email", "New email")} placeholder={$t("app.screens.Account.you_example_com", "you@example.com")} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />

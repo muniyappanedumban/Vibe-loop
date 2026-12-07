@@ -29,6 +29,7 @@ AREAS = {
     "analytics": "Dashboards and stats", "roles": "See the role matrix", "rights": "Media rights registry, licences, upload rights review",
     "languages": "Translations and language packs", "pricing": "Price book: draft prices and slabs (publish needs pricing.approve)",
     "refunds": "Refund requests (process needs refunds.approve)", "payouts": "Creator payouts (release needs payouts.approve)", "adreview": "Review ad campaigns and creatives (approve / reject / remove)",
+    "trust_docs": "Trust & Seals: open ID documents (with a reason) and decide checks. In no default role: the owner grants it per named person (R123)",
 }
 READ_ONLY = {"audit", "analytics", "roles"}
 PERMISSIONS = [f"{a}.{x}" for a in AREAS for x in (("read",) if a in READ_ONLY else ("read", "write"))]
@@ -47,12 +48,13 @@ def expand_actions(grants: set[str]) -> set[str]:
         explicit = f"{a}.limited" in grants or any(f"{a}.{x}" in grants for x in ACTIONS)
         if not explicit: out |= {f"{a}.{x}" for x in ACTIONS}
     if "finance.read" in out: out |= {"pricing.read", "refunds.read", "payouts.read"}   # roles that could read money pages before the split keep reading them
+    if "moderation.read" in out: out.add("adreview.read")      # whoever could read the ad review lists before they had a permission of their own keeps reading them
     return {g for g in out if not g.endswith(".limited")}
 OWNER_ONLY = "roles.manage"
 
 def _rw(*areas): return [f"{a}.{x}" for a in areas for x in (("read",) if a in READ_ONLY else ("read", "write"))]
 DEFAULT_MATRIX: dict[str, list[str]] = {
-    "super_admin": list(PERMISSIONS),
+    "super_admin": [p for p in PERMISSIONS if not p.startswith("trust_docs.")],   # R123: ID documents only for people the owner names
     "ops_admin": _rw("config", "ops", "content", "languages") + ["users.read", "moderation.read", "support.read", "analytics.read", "audit.read"],
     "moderator": _rw("moderation", "adreview") + ["users.read", "content.read", "support.read"],
     "security_admin": _rw("security", "privacy", "users") + ["moderation.read", "ops.read", "audit.read"],
@@ -61,7 +63,7 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     "analyst": ["analytics.read", "users.read", "finance.read", "moderation.read", "ops.read"],
     "support": _rw("support") + ["users.read", "moderation.read", "privacy.read", "content.read"],
     "rights_reviewer": _rw("rights") + ["content.read", "moderation.read", "users.read", "audit.read"],
-    "auditor": [p for p in PERMISSIONS if p.endswith(".read")],  # read-only auditor: sees everything, changes nothing
+    "auditor": [p for p in PERMISSIONS if p.endswith(".read") and not p.startswith("trust_docs.")],  # read-only auditor: sees everything, changes nothing
     # EM-19 roles (scope by module/zone is added per person in Staff security):
     "custom": [],   # EM-19-020: the person's named custom role (kv ns "custom_role") decides; nothing by default
     "hush_admin": _rw("moderation", "support", "ops") + ["users.read", "content.read", "analytics.read", "audit.read"],
@@ -86,7 +88,7 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     "refund_operator": _rw("refunds") + ["refunds.limited", "finance.read", "support.read", "users.read"],
     "payout_approver": _rw("payouts") + ["payouts.approve", "payouts.delete", "payouts.limited", "finance.read", "users.read"],
     "ads_operator": _rw("marketing") + ["marketing.limited", "adreview.read", "analytics.read"],   # runs campaigns; can't approve its own or touch money
-    "read_only": [p for p in PERMISSIONS if p.endswith(".read") and p.split(".")[0] not in ("audit", "security", "finance")],
+    "read_only": [p for p in PERMISSIONS if p.endswith(".read") and p.split(".")[0] not in ("audit", "security", "finance", "payouts", "refunds", "trust_docs")],
 }
 
 def granular_on(db: Session, u) -> bool:
@@ -104,7 +106,7 @@ def user_perms(db: Session, u) -> set[str]:
     if u.role == "owner": return (ALL - set(LIMITED)) | {OWNER_ONLY}
     if u.role not in STAFF_ROLES or not granular_on(db, u): return set()
     from .staff_security import break_glass_active
-    if break_glass_active(db, u): return set(PERMISSIONS) | set(ACTION_PERMS)   # time-boxed emergency access (audited, owner notified)
+    if break_glass_active(db, u): return {p for p in {*PERMISSIONS, *ACTION_PERMS} if not p.startswith("trust_docs")} | role_perms(db, u.role)   # not ID documents (R123: people the owner names) · time-boxed emergency access (audited, owner notified)
     if u.role == "custom": return custom_perms(db, u.id)
     return role_perms(db, u.role)
 
@@ -130,7 +132,7 @@ def action_of(request: Request) -> str | None:
     if request.method == "DELETE": return "delete"
     last = path.rsplit("/", 1)[-1]
     if request.method in ("POST", "PUT") and last in ("approve", "decide", "review", "verify"): return "approve"
-    if "export" in path: return "export"
+    if "export" in path or path.endswith(".csv") or request.query_params.get("format", "").lower() == "csv": return "export"
     return None
 
 MONEY_AREAS = {"finance", "pricing", "refunds", "payouts"}
@@ -152,21 +154,25 @@ def perm(key: str | None = None):
     'area.delete' / 'area.approve' / 'area.export': action-level (EM-19-024; implied by area.write unless the role limits it)."""
     def dep(request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> M.User:
         if u.role not in STAFF_ROLES and u.role != "owner": raise HTTPException(403, "Staff only")
+        db.info["staff_request"] = request      # settings_guard asks for proof of identity on the same request
         from .user_app import setting
         if not u.totp_secret and setting(db, "security.staffMfaRequired", u):
             raise HTTPException(403, "Turn on two-factor sign-in (Settings → Login & security) to use the admin console")
         from .staff_security import enforce_staff
-        enforce_staff(db, u, request)   # staff session lifetime, admin IP allow-list, module/zone scope (EM-19)
+        db.info.pop("private_read", None); enforce_staff(db, u, request)   # staff session lifetime, admin IP allow-list, module/zone scope (EM-19)
+        from .staff_security import enforce_scope
+        enforce_scope(db, u, request, key)   # R136 item 6: read-only / draft-only / approve / money / export / campaigns / end date (features.staff_scopes)
         if key and request.method not in ("GET", "HEAD") and key.split(".")[0] in MONEY_AREAS:
             money_step_up(db, u, request)   # India pricing/payments §9: every staff money change re-confirms identity (owner too)
         if u.role == "owner": return u
         if not granular_on(db, u): raise HTTPException(403, "Staff roles are switched off — owner only")
-        if key is None: return u
+        from .staff_security import log_private_read
+        if key is None: log_private_read(db, u); return u
         need = key if "." in key else f"{key}.{'read' if request.method in ('GET', 'HEAD') else 'write'}"
         mine = user_perms(db, u)
         if need not in mine: raise HTTPException(403, f"Requires permission: {need}")
         act = action_of(request) if need.endswith((".write", ".read")) else None
-        if act and f"{need.split('.')[0]}.{act}" in ALL and f"{need.split('.')[0]}.{act}" not in mine:
+        if act and not (act == "export" and u.role == "auditor") and f"{need.split('.')[0]}.{act}" in ALL and f"{need.split('.')[0]}.{act}" not in mine:
             raise HTTPException(403, f"Requires permission: {need.split('.')[0]}.{act}")
-        return u
+        log_private_read(db, u); return u
     return dep

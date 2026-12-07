@@ -166,6 +166,8 @@ def record_refund(db: Session, o: M.Order, refund_id: str, amount: int):
     """Reverse a refunded amount proportionally from the creator and platform entries of the order (idempotent per refund). Owner decision 53: refunds
     and lost disputes together never take back more than the sale. What went back beyond it is booked nowhere (how: not decided) and the owners are told. The caller holds the order's lock."""
     sent = amount
+    if o.kind == "ad_topup":   # no sale in this ledger: the money is in the business's ad wallet
+        from .routes_advertisers import topup_returned; return topup_returned(db, o, refund_id, amount)
     gone = -int(db.scalar(select(func.coalesce(func.sum(LedgerEntry.gross), 0)).where(LedgerEntry.order_id == o.id, LedgerEntry.account == "platform", LedgerEntry.kind == "refund",
                                                                                      LedgerEntry.idem != f"refund:{refund_id}:platform")) or 0)
     amount = max(0, min(amount, o.amount - gone))
@@ -175,14 +177,18 @@ def record_refund(db: Session, o: M.Order, refund_id: str, amount: int):
         alert(db, o, f"{sent - amount} paise of {refund_id} went back beyond the sale ({o.amount}); they are not in the books. Decide with the accountant")
     if not amount: return
     parts: dict[str, int] = {}
+    # The refund that completes the sale takes what is left of each share: parts are rounded down, and the paise they leave would stay with somebody.
+    back = {(a, c): (int(m), int(n)) for a, c, m, n in db.execute(select(LedgerEntry.account, LedgerEntry.creator_id, func.sum(LedgerEntry.commission), func.sum(LedgerEntry.net)).where(
+        LedgerEntry.order_id == o.id, LedgerEntry.kind == "refund", LedgerEntry.idem.not_like(f"refund:{refund_id}:%")).group_by(LedgerEntry.account, LedgerEntry.creator_id))} if gone and gone + amount == o.amount else None
     for e in entries:
         collab = e.account == "creator" and e.creator_id != o.creator_id  # PRD-165 collaborator row (gross 0): refunded pro rata too
         if not e.gross and not collab: continue
-        share = lambda v: -(v * amount // o.amount)  # noqa: E731
-        _add(db, account=e.account, creator_id=e.creator_id, kind="refund", order_id=o.id, gross=0 if collab else -amount, commission=share(e.commission),
-             net=share(e.net), currency=e.currency, status="available" if e.account == "creator" else "booked", rule_id=e.rule_id,
+        was = back.get((e.account, e.creator_id), (0, 0)) if back is not None else None
+        commission, net = (-e.commission - was[0], -e.net - was[1]) if was else (-(e.commission * amount // o.amount), -(e.net * amount // o.amount))
+        _add(db, account=e.account, creator_id=e.creator_id, kind="refund", order_id=o.id, gross=0 if collab else -amount, commission=commission,
+             net=net, currency=e.currency, status="available" if e.account == "creator" else "booked", rule_id=e.rule_id,
              idem=f"refund:{refund_id}:{e.account}" + (f":{e.creator_id}" if collab else ""), note=f"refund {refund_id}")
-        if e.account == "creator": parts[e.creator_id] = parts.get(e.creator_id, 0) - share(e.net)
+        if e.account == "creator": parts[e.creator_id] = parts.get(e.creator_id, 0) - net
     if entries:
         from . import journal
         creator_part = sum(parts.values())

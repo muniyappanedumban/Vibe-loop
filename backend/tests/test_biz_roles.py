@@ -53,6 +53,7 @@ def test_no_privilege_escalation_and_tenant_isolation(client, admin, riya):
 def test_money_needs_step_up(client, admin, riya):
     bm, _ = team(client, admin, riya, "billing_manager")
     cfg(client, admin, {"security": {"stepUp": True}})
+    client.put("/admin/money/settings", json={"money": True, "ads": True, "reason": "test setup"}, headers=admin)   # saving the base settings put money back to off, and a top-up is refused then
     r = client.post("/business/wallet/topup", headers=stale(bm), json={"amount": 100000})
     assert r.status_code == 401 and r.json()["detail"]["scope"] == "payment"
     assert client.post("/business/wallet/topup", headers=bm, json={"amount": 100000}).status_code != 401   # fresh sign-in passes the check
@@ -77,3 +78,21 @@ def test_brand_rules():
     assert need_for("DELETE", "/business/brands/br_1") == "owner"                       # not listed → owner/admin only
     writers = {r for r, g in GRANTS.items() if "brands.write" in g}; readers = {r for r, g in GRANTS.items() if "brands.read" in g}
     assert writers == {"owner", "admin", "campaign_manager", "manager"} and readers == set(GRANTS)
+
+def test_each_role_reads_what_its_pages_need(client, admin, riya):
+    """The Ads Manager's menu follows `can`. Payments and the tax ID are only for roles that may see billing."""
+    from app.biz_access import GRANTS, need_for
+    assert need_for("GET", "/business/audiences") == "campaigns.read" and need_for("GET", "/business/creatives") == "creatives.read"
+    assert need_for("POST", "/business/audiences") == need_for("DELETE", "/business/audiences/aud_1") == "campaigns.write"
+    cm, oid = team(client, admin, riya, "campaign_manager")
+    for p in ("/business/audiences", "/business/creatives"): assert client.get(p, headers=cm).status_code == 200, p
+    from app.db import SessionLocal
+    from app import models_ads as A
+    with SessionLocal() as db:
+        a = db.get(A.Advertiser, oid); a.tax_id = "ABCDE1234F"; db.add(A.AdWalletEntry(advertiser_id=oid, kind="topup", amount=500, idem="t-role-menu", at=M.now_ms())); db.commit()
+    mine = client.get("/business/account", headers=riya).json(); theirs = client.get("/business/account", headers=cm).json()
+    assert mine["taxId"] == "ABCDE1234F" and mine["walletHistory"] and set(mine["can"]) == GRANTS["owner"]
+    assert theirs["taxId"] == "" and theirs["walletHistory"] == [] and set(theirs["can"]) == GRANTS["campaign_manager"]
+    ed = login(client, "u2@demo.vibeloop.app")
+    client.post("/org/members", headers=riya, json={"handle": me(client, ed)["handle"], "role": "creative_editor"}); client.post(f"/org/invites/{oid}/accept", headers=ed)
+    assert client.post("/business/audiences", headers=ed, json={"name": "Near me", "targeting": {}}).status_code == 403

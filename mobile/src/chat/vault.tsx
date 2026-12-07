@@ -1,69 +1,128 @@
-// Hidden Vault (Hush): chats you move here disappear from every list and open only behind a separate PIN.
+// Hidden Vault (Hush): chats you move here leave every list, and every screen that would open one asks the vault PIN first (lib/vaultRules, VaultGate in
+// components/Gate). On this phone only: the list is kept on the phone, so another phone, the web and our server know nothing of it.
 // A decoy PIN opens an empty vault. The vault locks again whenever the app leaves the foreground.
-// The PIN never leaves the device: only a salted SHA-512 hash is kept (SecureStore on phones).
+// The PIN never leaves the device: only a salted slow hash is kept (SecureStore on phones). Wrong PINs: lib/pinLimit.
 // Admin switch: features.hiddenVault.
-import { t as $t } from '../lib/config';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, AppState, Platform } from 'react-native';
 import { create } from 'zustand';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import * as LocalAuthentication from 'expo-local-authentication';
 import nacl from 'tweetnacl';
-import { decodeUTF8, encodeBase64 } from 'tweetnacl-util';
+import { decodeBase64, decodeUTF8, encodeBase64 } from 'tweetnacl-util';
+import { deriveKey } from './backup';
 import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
 import { CScreen, CHeader, CCard, CBtn, ct } from './ui';
-import { useChat } from './useChat';
-import { useFeature } from '../lib/config';
+import { chat, useChat } from './useChat';
+import { feature, useConfig, useFeature } from '../lib/config';
+import { useSession, call, online } from '../lib/api';
+import { setVaultAnswer } from '../lib/vaultState';
+import { MAX_ROUNDS, MIN_ROUNDS, decoyIds, decoyRooms, hiddenIds, mayLoad, shownChat, withRooms, type Saved } from '../lib/vaultRules';
+import { onEnter, onLeave } from '../lib/accountScope';
+import { byAccount } from '../lib/byAccount';
+import { sessionState, storedAccounts, wireSession } from '../lib/vaultWire';
+import { START, lists, vaultStore, type Deps, type VaultState } from '../lib/vaultStore';
 
-const KEY = 'vibeloop.vault.v1';
-type Saved = { salt: string; pin: string; decoy?: string; ids: string[] };
-const store = {
-  get: async (): Promise<Saved | null> => { const raw = Platform.OS === 'web' ? (globalThis as any).localStorage?.getItem(KEY) : await SecureStore.getItemAsync(KEY); return raw ? JSON.parse(raw) : null; },
-  set: async (v: Saved) => { const raw = JSON.stringify(v); if (Platform.OS === 'web') (globalThis as any).localStorage?.setItem(KEY, raw); else await SecureStore.setItemAsync(KEY, raw); },
+const web = Platform.OS === 'web'; const ls = () => (globalThis as any).localStorage;
+// The slow hash: PBKDF2-SHA512 over the fast one. JavaScript only in this build, so the rounds are measured on this phone (about 0.4 s, the best of three)
+// and stored. It can't save a 6-digit PIN from someone who has read the phone's secure storage; that storage is what protects it.
+export const rounds = async () => { let ms = Infinity; for (let i = 0; i < 3; i++) { const t = performance.now(); await deriveKey('x', new Uint8Array(16), 400); ms = Math.min(ms, performance.now() - t); } return Math.round(Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, 400 * 400 / Math.max(0.5, ms)))); };
+const me = () => useSession.getState().activeId; const started = performance.now();
+// chats: useChat.convsOf says whose completed load its list is (accountScope)
+const deps: Deps = {
+  secure: web ? { get: async k => ls()?.getItem(k) ?? null, set: async (k, v) => { ls()?.setItem(k, v); } } : { get: k => SecureStore.getItemAsync(k), set: (k, v) => SecureStore.setItemAsync(k, v) },
+  plain: web ? null : { get: k => AsyncStorage.getItem(k), set: (k, v) => AsyncStorage.setItem(k, v) },
+  known: () => sessionState(useSession, () => performance.now(), started),
+  tabs: web ? { ok: !!(globalThis as any).navigator?.locks, run: f => (globalThis as any).navigator.locks.request('vibeloop.vault', f) } : undefined,
+  me, signedIn: storedAccounts, chats: () => { const c = useChat.getState(); return c.convsOf ? { account: c.convsOf.account, ids: c.convs.map(x => x.id) } : null; }, clock: () => performance.now(),
+  fast: (salt, pin) => encodeBase64(nacl.hash(decodeUTF8(`${salt}:${pin}`))), newSalt: () => encodeBase64(nacl.randomBytes(16)),
+  newKdf: async () => ({ salt: encodeBase64(nacl.randomBytes(16)), rounds: await rounds() }), wrap: async (f, k) => encodeBase64(await deriveKey(f, decodeBase64(k.salt), k.rounds)),
 };
-const hash = (salt: string, pin: string) => encodeBase64(nacl.hash(decodeUTF8(`${salt}:${pin}`)));
+type Vault = VaultState & Omit<ReturnType<typeof vaultStore>, 'idle'>;
+export const useVault = create<Vault>((set, get) => ({ ...START, ...vaultStore(deps, get, p => set(p)) }));
+// R114 vault privacy (server vibeloop2 7ac432877; ported from 6ceebff6c, re-hung on the rebuilt store): whatever is in this account's
+// vault is marked on the server (PATCH /conv/{id} {vault}) so notices and pushes never name it; taking it out unmarks it.
+// Never blocks the vault; a 403/404 isn't asked again; a chat moved again meanwhile is sent with the latest state.
+// Both by account: a chat can be in two accounts on this phone, and what one has marked says nothing about the other.
+const marked = byAccount(me), busy = byAccount(me);
+const savedIds = (st: VaultState) => (st.ready && st.account === me() ? st.own?.ids ?? [] : null);
+function mark(id: string, on: boolean) {
+  if (!online() || busy.has(id)) return; const who = me(); busy.add(id, who);
+  call('PATCH', `/conv/${id}`, { vault: on }).then(() => { on ? marked.add(id, who) : marked.delete(id, who); })
+    .catch(e => { if (e?.status === 404 || e?.status === 403) marked.add(id, who); })
+    .finally(() => { busy.delete(id, who); if (me() !== who) return; const now = savedIds(useVault.getState())?.includes(id) ?? false; if (now !== on) mark(id, now); });
+}
+useVault.subscribe((st, prev) => { const now = savedIds(st); if (!now) return; const was = savedIds(prev) ?? [];
+  for (const id of now) if (!marked.has(id)) mark(id, true);
+  for (const id of was) if (!now.includes(id) && marked.has(id)) mark(id, false); });
+setInterval(() => useVault.getState().keep(false), 10_000); setInterval(() => useVault.getState().keep(true), 300_000);   // so a restart goes on where it was
+AppState.addEventListener('change', st => { const v = useVault.getState(); if (st !== 'active') { v.lock(); v.keep(true); } else v.load(); });  // panic-safe: leaving the app locks the vault
+useChat.subscribe((s, p) => { if (s.convs !== p.convs || s.convsOf !== p.convsOf) useVault.getState().chatsChanged(); });
 
-type Vault = { ready: boolean; saved: Saved | null; open: 'real' | 'decoy' | null;
-  load: () => Promise<void>; setPins: (pin: string, decoy?: string) => Promise<void>; unlock: (pin: string) => boolean; lock: () => void;
-  hide: (id: string) => Promise<void>; unhide: (id: string) => Promise<void>; reset: () => Promise<void> };
-export const useVault = create<Vault>((set, get) => ({
-  ready: false, saved: null, open: null,
-  load: async () => { if (get().ready) return; set({ saved: await store.get().catch(() => null), ready: true }); },
-  setPins: async (pin, decoy) => { const salt = encodeBase64(nacl.randomBytes(16)); const ids = get().saved?.ids ?? [];
-    const v: Saved = { salt, pin: hash(salt, pin), decoy: decoy ? hash(salt, decoy) : undefined, ids }; await store.set(v); set({ saved: v, open: 'real' }); },
-  unlock: pin => { const s = get().saved; if (!s) return false; const h = hash(s.salt, pin);
-    if (h === s.pin) { set({ open: 'real' }); return true; } if (s.decoy && h === s.decoy) { set({ open: 'decoy' }); return true; } return false; },
-  lock: () => set({ open: null }),
-  hide: async id => { const s = get().saved; if (!s) throw new Error('Set a Vault PIN first'); const v = { ...s, ids: [...new Set([...s.ids, id])] }; await store.set(v); set({ saved: v }); },
-  reset: async () => { if (Platform.OS === 'web') (globalThis as any).localStorage?.removeItem(KEY); else await SecureStore.deleteItemAsync(KEY); set({ saved: null, open: null }); },
-  unhide: async id => { const s = get().saved; if (!s) return; const v = { ...s, ids: s.ids.filter(x => x !== id) }; await store.set(v); set({ saved: v }); },
-}));
-AppState.addEventListener('change', st => { if (st !== 'active') useVault.getState().lock(); });  // panic-safe: leaving the app locks the vault
+const inVault = (own: Saved | null, old: Saved | null, convs: readonly { id: string; parent?: string | null }[]) => ({ ids: withRooms(hiddenIds(own, old), convs), dec: decoyRooms(own, old, convs) });
+/** Everything a rule needs, in one object. */
+export const vaultNow = () => { const v = useVault.getState(); return { on: feature('hiddenVault'), ready: v.ready && v.account === me(), ...inVault(v.own, v.old, useChat.getState().convs), open: v.open }; };
+setVaultAnswer(id => mayLoad(vaultNow(), id));
+onLeave(() => useVault.getState().lock()); onEnter(() => useVault.getState().lock());   // before another account is active
+wireSession(useSession, useVault.getState());
+export function useVaultView() {
+  const on = useFeature('hiddenVault'); const v = useVault(); const id = useSession(s => s.activeId);
+  useEffect(() => { v.load(); }, [id]);
+  const convs = useChat(s => s.convs); const listed = useChat(s => s.ready); const both = useMemo(() => inVault(v.own, v.old, convs), [v.own, v.old, convs]);
+  return { on, ready: v.ready && v.account === id, ...both, open: v.open, listed };
+}
+/** For every list outside the vault: keep only what may be shown there. */
+export function useShown(): (id: string | null | undefined) => boolean { const v = useVaultView(); return id => shownChat(v, id); }
 
 /** Conversation ids hidden from normal lists (empty when the admin switch is off). */
-export function useVaultIds(): string[] {
-  const on = useFeature('hiddenVault'); const ids = useVault(s => s.saved?.ids); const load = useVault(s => s.load);
-  useEffect(() => { load(); }, []);
-  return on ? ids ?? [] : [];
-}
-
+export function useVaultIds(): string[] { const v = useVaultView(); return v.on ? v.ids : NONE; }
 /** For counts: null until the list has been read from the device, so a hidden chat can't show in a number meanwhile. */
-export function useVaultForCounts(): string[] | null {
-  const on = useFeature('hiddenVault'); const ready = useVault(s => s.ready); const ids = useVault(s => s.saved?.ids); const load = useVault(s => s.load);
-  useEffect(() => { load(); }, []);
-  return !on ? NONE : ready ? ids ?? NONE : null;
-}
+export function useVaultForCounts(): string[] | null { const v = useVaultView(); return !v.on ? NONE : v.ready ? v.ids : null; }
 const NONE: string[] = [];
 
-function PinPad({ title, sub, onDone }: { title: string; sub: string; onDone: (pin: string) => void }) {
+/** Asks the PIN in front of a chat. The real PIN opens it; the decoy makes it look missing. */
+export function VaultPad({ navigation }: { navigation?: any }) {
+  const v = useVault(); const [err, setErr] = useState('');
+  if (!v.ready || !v.saved?.pin) return <VaultWait navigation={navigation} />;   // hidden by another account's old list: there is no PIN to ask for
+  return (
+    <CScreen><CHeader title="Hush" />
+      <PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app. After 5 wrong PINs you wait, longer each time, up to an hour. A right PIN doesn't reset that; one wrong try is forgotten for every hour the app is running." onDone={p => { setErr('Checking…'); v.unlock(p).then(r => { if (r.text !== 'Checking…') setErr(r.text); }, () => setErr('Try again')); }} />
+      {err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10, textAlign: 'center' }]}>{err}</Text> : null}
+      <CBtn kind="ghost" title="Go back" style={{ marginTop: 12 }} onPress={() => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate?.('ChatMain'))} />
+    </CScreen>);
+}
+
+/** While the list is being read, or when this phone can't read it. Says nothing about whether the chat is in a vault. */
+export function VaultWait({ navigation }: { navigation?: any }) {
+  const v = useVault(); useEffect(() => { chat.ensure(); }, []);   // what it waits for may be the conversation list
+  return <CScreen><CHeader title="Hush" /><Text style={ct.small}>{WHY(v)}</Text>
+    <Again />
+    <CBtn kind="ghost" title="Go back" style={{ marginTop: 12 }} onPress={() => (navigation?.canGoBack?.() ? navigation.goBack() : navigation?.navigate?.('ChatMain'))} /></CScreen>;
+}
+
+const WAITS = 'Your chat list hasn’t loaded since the app was opened, so it can’t be told whether this belongs to your account. Connect to the internet, open Hush, and try again.';
+const WHY = (v: VaultState) => v.why === 'read' ? 'This phone’s secure storage couldn’t be read, so chats stay closed. Nothing was changed.' : v.why ? (v.why === 'lost' ? 'This account had a vault on this phone, but its data is gone (a restored phone, or secure storage was cleared).' : 'The vault’s data on this phone can’t be understood.') + ' Chats stay closed until you reset the vault.' : v.ready && v.waits ? WAITS : v.ready && !v.saved ? 'This chat can’t be opened here.' : 'Loading…';
+/** Reset shows the hidden chats again, so it needs the phone owner's own unlock (fingerprint / face / device PIN) first. A browser can't ask for that. */
+function Reset({ title, onError, mine = false }: { title: string; onError: (m: string) => void; mine?: boolean }) {
+  const v = useVault(); if (web) return <Text style={[ct.small, { marginTop: 12 }]}>A browser can’t confirm that it’s you, so the vault can’t be reset here.</Text>;
+  return <CBtn kind="ghost" title={title} style={{ marginTop: 12 }} onPress={async () => {
+    const n = v.visitNo(); const r = await LocalAuthentication.authenticateAsync({ promptMessage: mine ? 'Confirm it’s you' : 'Confirm it’s you to reset the vault' }).catch(() => ({ success: false }));
+    if (!r.success) return onError('Phone unlock is needed. If this phone has no screen lock, set one first.');
+    await (mine ? v.admit(n) : v.reset(n)).catch(e => onError(/Account/.test(e?.message) ? 'The account was changed, so nothing was done. Try again.' : /None of|browser/.test(e?.message) ? e.message : 'Couldn’t save. Nothing was changed. Try again.')); }} />;
+}
+function Again() { const v = useVault(); const [err, setErr] = useState(''); return <>{v.why === 'read' ? <CBtn kind="ghost" title="Try again" style={{ marginTop: 12 }} onPress={() => { v.load(); }} /> : v.why ? <Reset title="Reset vault" onError={setErr} /> : null}{err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10 }]}>{err}</Text> : null}</>; }
+
+const WEB = Platform.OS === 'web' ? 'In a browser the vault is kept in this site’s data: anyone who can use this browser can read or clear it. ' : '';
+export function PinPad({ title, sub, onDone }: { title: string; sub: string; onDone: (pin: string) => void }) {
   const [pin, setPin] = useState('');
   const press = (d: string) => { const p = (pin + d).slice(0, 6); setPin(p); if (p.length === 6) { onDone(p); setTimeout(() => setPin(''), 150); } };
   return (
     <CCard style={{ alignItems: 'center', gap: 14 }}>
       <ChatIcon name="lock" size={30} color={CC.teal} />
       <Text style={ct.h3}>{title}</Text><Text style={[ct.small, { textAlign: 'center' }]}>{sub}</Text>
-      <View style={{ flexDirection: 'row', gap: 10 }}>{[0, 1, 2, 3, 4, 5].map(i => <View key={i} style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: i < pin.length ? CC.teal : CC.line }} />)}</View>
+      <View accessible accessibilityLiveRegion="polite" accessibilityLabel={`${pin.length} of 6 digits`} style={{ flexDirection: 'row', gap: 10 }}>{[0, 1, 2, 3, 4, 5].map(i => <View key={i} style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: i < pin.length ? CC.teal : CC.line }} />)}</View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', width: 252, gap: 12, justifyContent: 'center' }}>
         {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((d, i) => d === '' ? <View key={i} style={{ width: 72, height: 56 }} /> : (
           <Pressable accessibilityRole="button" key={i} onPress={() => (d === '⌫' ? setPin(pin.slice(0, -1)) : press(d))} accessibilityLabel={d === '⌫' ? 'Delete digit' : `Digit ${d}`}
@@ -74,42 +133,44 @@ function PinPad({ title, sub, onDone }: { title: string; sub: string; onDone: (p
   );
 }
 
-export function HushVault({ navigation }: any) {
-  const on = useFeature('hiddenVault'); const v = useVault(); const convs = useChat(s => s.convs);
-  const [step, setStep] = useState<'pin' | 'decoy' | null>(null); const [first, setFirst] = useState(''); const [err, setErr] = useState('');
+/** A new account starts a new page: a PIN typed for one must not be used for another. */
+export function HushVault(p: any) { const id = useSession(s => s.activeId); return <VaultPage key={id ?? ''} {...p} />; }
+function VaultPage({ navigation }: any) {
+  const on = useFeature('hiddenVault'); const v = useVault(); const convs = useChat(s => s.convs); const tapOn = useConfig(s => (s.cfg.features as any).vaultTap === true);
+  const [step, setStep] = useState<'decoy' | null>(null); const [first, setFirst] = useState(''); const [err, setErr] = useState('');
   useEffect(() => { v.load(); }, []);
-  if (!on) return <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} /><Text style={ct.small}>{$t("app.chat.vault.hidden_vault_is_switched_off", "Hidden Vault is switched off.")}</Text></CScreen>;
-  if (!v.ready) return <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} /><Text style={ct.small}>{$t("app.chat.vault.loading", "Loading…")}</Text></CScreen>;
-  if (!v.saved || step) return (
-    <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} sub={$t("app.chat.vault.set_up_your_secret_space", "Set up your secret space")} />
-      {step !== 'decoy' ? <PinPad title={first ? 'Repeat your Vault PIN' : 'Choose a 6-digit Vault PIN'} sub={$t("app.chat.vault.separate_from_your_phone_lock_we_can_t_r", "Separate from your phone lock. We can't recover it — if you forget it, resetting the vault moves its chats back to your list.")} onDone={p => {
+  if (!on) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>Hidden Vault is switched off.</Text></CScreen>;
+  if (!v.ready) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>{WHY(v)}</Text><Again /></CScreen>;
+  if (v.waits) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>{WAITS} If your chats never load, you can confirm with this phone’s unlock and start a vault of your own: the chats that are in the old one come back to your list.</Text><CBtn kind="ghost" title="Load my chats" style={{ marginTop: 12 }} onPress={() => { chat.refreshConvs().catch(() => setErr('Your chats couldn’t be loaded. Check your connection.')); }} /><Reset title="Start my own vault" onError={setErr} />{err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10 }]}>{err}</Text> : null}</CScreen>;
+  if (v.theirs) return <CScreen><CHeader title="Hidden Vault" /><Text style={ct.small}>This phone has a vault from before vaults were kept per account, and it isn’t known to be this account’s. Its PIN isn’t asked here. If it is yours, confirm with this phone’s unlock, then its PIN is asked. To start a vault of your own, confirm with this phone’s unlock: the other vault stays as it is; chats of this account that are in it come back to your list.</Text><Reset mine title="This vault is mine" onError={setErr} /><Reset title="Start my own vault" onError={setErr} />{err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10 }]}>{err}</Text> : null}</CScreen>;
+  if (!v.saved) return (
+    <CScreen><CHeader title="Hidden Vault" sub="On this phone only" />
+      {step !== 'decoy' ? <PinPad title={first ? 'Repeat your Vault PIN' : 'Choose a 6-digit Vault PIN'} sub={WEB + "Works on this phone only: your other phones and the web still show these chats, and notifications still name them. Separate from your phone lock. We can't recover it — if you forget it, resetting the vault moves its chats back to your list."} onDone={p => {
           if (!first) { setFirst(p); setErr(''); return; } if (p !== first) { setFirst(''); setErr("PINs didn't match — start again"); return; } setStep('decoy'); }} />
-        : <PinPad title={$t("app.chat.vault.optional_a_decoy_pin", "Optional: a decoy PIN")} sub={$t("app.chat.vault.typing_this_pin_opens_an_empty_vault_use", "Typing this PIN opens an empty vault. Use a different 6 digits, or skip.")} onDone={d => {
-          if (d === first) { setErr('The decoy must differ from your real PIN'); return; } v.setPins(first, d).then(() => { setStep(null); setFirst(''); }); }} />}
-      {step === 'decoy' ? <CBtn kind="ghost" title={$t("app.chat.vault.skip_decoy_pin", "Skip decoy PIN")} style={{ marginTop: 12 }} onPress={() => v.setPins(first).then(() => { setStep(null); setFirst(''); })} /> : null}
+        : <PinPad title="Optional: a decoy PIN" sub="Typing this PIN opens an empty vault. Use a different 6 digits, or skip." onDone={d => {
+          if (d === first) { setErr('The decoy must differ from your real PIN'); return; } setErr('Saving…'); v.setPins(first, d).then(() => { setStep(null); setFirst(''); setErr(''); }, e => setErr(e?.message ?? 'Couldn’t save')); }} />}
+      {step === 'decoy' ? <CBtn kind="ghost" title="Skip decoy PIN" style={{ marginTop: 12 }} onPress={() => { setErr('Saving…'); v.setPins(first).then(() => { setStep(null); setFirst(''); setErr(''); }, e => setErr(e?.message ?? 'Couldn’t save')); }} /> : null}
       {err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10, textAlign: 'center' }]}>{err}</Text> : null}
     </CScreen>);
   if (!v.open) return (
-    <CScreen><CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} />
-      <PinPad title={$t("app.chat.vault.enter_vault_pin", "Enter Vault PIN")} sub={$t("app.chat.vault.the_vault_locks_again_when_you_leave_the", "The vault locks again when you leave the app.")} onDone={p => setErr(v.unlock(p) ? '' : 'Wrong PIN')} />
+    <CScreen><CHeader title="Hidden Vault" />
+      <PinPad title="Enter Vault PIN" sub="The vault locks again when you leave the app. After 5 wrong PINs you wait, longer each time, up to an hour. A right PIN doesn't reset that; one wrong try is forgotten for every hour the app is running." onDone={p => { setErr('Checking…'); v.unlock(p).then(r => { if (r.text !== 'Checking…') setErr(r.text); }, () => setErr('Try again')); }} />
       {err ? <Text style={[ct.small, { color: CC.coral, marginTop: 10, textAlign: 'center' }]}>{err}</Text> : null}
-      <CBtn kind="ghost" title={$t("app.chat.vault.forgot_pin_reset_vault", "Forgot PIN? Reset vault")} style={{ marginTop: 12 }} onPress={async () => {
-        // Reset un-hides the chats, so it needs the phone owner's own unlock (fingerprint / face / device PIN) first.
-        if (Platform.OS !== 'web') { const r = await LocalAuthentication.authenticateAsync({ promptMessage: 'Confirm it’s you to reset the vault' }).catch(() => ({ success: false }));
-          if (!r.success) return setErr('Phone unlock is needed to reset the vault'); }
-        await v.reset(); }} />
+      <Reset title="Forgot PIN? Reset vault" onError={setErr} />
     </CScreen>);
-  const list = v.open === 'decoy' ? [] : convs.filter(c => v.saved!.ids.includes(c.id));
+  const saved = v.open === 'decoy' ? decoyIds(v.own, v.old) : hiddenIds(v.own, v.old); const shows = inVault(v.own, v.old, convs);   // a room is here because of its group: move the group back, not the room
+  const list = convs.filter(c => (v.open === 'decoy' ? shows.dec : shows.ids).includes(c.id));
   return (
     <CScreen>
-      <CHeader title={$t("app.chat.vault.hidden_vault", "Hidden Vault")} sub={`${list.length} hidden chat${list.length === 1 ? '' : 's'}`} right={<CBtn small kind="ghost" title={$t("app.chat.vault.lock", "Lock")} onPress={() => { v.lock(); navigation.goBack(); }} />} />
+      <CHeader title="Hidden Vault" sub={`${list.length} hidden chat${list.length === 1 ? '' : 's'}`} right={<CBtn small kind="ghost" title="Lock" onPress={() => { v.lock(); navigation.goBack(); }} />} />
       {list.map(c => (
-        <Pressable key={c.id} onLongPress={() => v.unhide(c.id)} delayLongPress={450} accessibilityHint={$t("app.chat.vault.long_press_to_move_back_to_your_chats", "Long-press to move back to your chats")}>
-          <CCard onPress={() => navigation.navigate('ChatRoom', { id: c.id })} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3} numberOfLines={1}>{c.title}</Text><Text style={ct.small}>{$t("app.chat.vault.long_press_to_move_back", "Long-press to move back")}</Text></View>
-          </CCard></Pressable>))}
-      {!list.length ? <CCard style={{ alignItems: 'center', gap: 6 }}><ChatIcon name="ghost" size={34} color={CC.inkSoft} /><Text style={ct.h3}>{$t("app.chat.vault.nothing_here", "Nothing here")}</Text>
-        <Text style={[ct.small, { textAlign: 'center' }]}>{$t("app.chat.vault.long_press_any_chat_in_hush_and_choose_m", "Long-press any chat in Hush and choose “Move to Vault”.")}</Text></CCard> : null}
+          <CCard key={c.id} onLongPress={saved.includes(c.id) ? () => { v.unhide(c.id).catch(() => setErr('Couldn’t save. Nothing was changed.')); } : undefined} hint={saved.includes(c.id) ? 'Long-press to move back to your chats' : undefined} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} style={{ marginBottom: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <ChatIcon name="ghost" size={22} color={CC.teal} /><View style={{ flex: 1 }}><Text style={ct.h3} numberOfLines={1}>{c.title}</Text><Text style={ct.small}>{saved.includes(c.id) ? 'Long-press to move back' : 'Room of a group in the vault'}</Text></View>
+          </CCard>))}
+      {tapOn ? <Text style={[ct.small, { marginVertical: 8 }]}>To hide the vault quickly, tap an empty spot three times.</Text> : null}
+      {err ? <Text style={[ct.small, { color: CC.coral }]}>{err}</Text> : null}
+      {!list.length ? <CCard style={{ alignItems: 'center', gap: 6 }}><ChatIcon name="ghost" size={34} color={CC.inkSoft} /><Text style={ct.h3}>Nothing here</Text>
+        <Text style={[ct.small, { textAlign: 'center' }]}>Long-press any chat in Hush and choose “Move to Vault”.</Text></CCard> : null}
     </CScreen>
   );
 }

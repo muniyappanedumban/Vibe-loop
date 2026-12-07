@@ -1,53 +1,74 @@
 // V7 profile header shared by your own profile and other people's: cover (profile video › cover photo › Glow gradient),
 // avatar, name + handle, a StatStrip (Drops · Followers · Following) and, on other people, mutuals.
+import { Seals } from './Seals';
+import { clipSource, showUrl } from '../lib/showUrl';
 import { t as $t } from '../lib/config';
 import { MotionArt } from './MotionArt';
 import { RipplePress, Shine, Settle, Drop, Mo } from '../lib/motionKit';
 import React from 'react';
-import { View, Text, Image, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Image, Platform, Pressable, StyleSheet, AppState } from 'react-native';
+import { NavigationContext } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { ProfileSong, type Song } from './ProfileSong';
 import { C, S, T, VIVID } from '../theme/tokens';
 import { Avatar, StatStrip, Tag } from './UI';
-import { useSession } from '../lib/api';
+import { lexText } from '../lib/lexicon';
+import { design, partOf } from '../theme/designs';
+import { isDark } from '../theme/appearance';
+import { profileLook, avatarLook } from '../theme/designLook';
+import { coverColours, nameFont, type ProfileTheme } from '../lib/profileTheme';
 
-const abs = (u?: string | null) => (!u ? null : u.startsWith('/') ? useSession.getState().apiUrl + u : u);
+const abs = (u?: string | null) => showUrl(u);
 const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${Math.round(n / 1e3)}K` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n));
 
 function CoverVideo({ uri }: { uri: string }) {
-  const player = useVideoPlayer(uri, p => { p.loop = true; p.muted = true; p.play(); });
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = true; p.muted = true; p.play(); });
+  const nav = React.useContext(NavigationContext);   // stops behind another screen or in the background
+  React.useEffect(() => {
+    const set = () => { try { if (AppState.currentState !== 'background' && (nav?.isFocused() ?? true)) player.play(); else player.pause(); } catch {} };
+    const subs = [nav?.addListener('focus', set), nav?.addListener('blur', () => { try { player.pause(); } catch {} })]; const app = AppState.addEventListener('change', set);
+    return () => { subs.forEach(f => f?.()); app.remove(); };
+  }, [player, nav]);
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />;
 }
 
 export type HeroUser = { name: string; handle: string; hue?: number; avatar?: string | null; cover?: string | null; profileVideo?: string | null; pronouns?: string; badge?: boolean;
-  posts?: number; followers?: number; following?: number; mutuals?: { count: number; sample: { id: string; name: string; hue?: number; avatar?: string | null }[] }; mutualFriends?: number };
+  posts?: number; followers?: number; following?: number; mutuals?: { count: number; sample: { id: string; name: string; hue?: number; avatar?: string | null }[] }; mutualFriends?: number; theme?: ProfileTheme | null; song?: Song | null };
 
 export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar }: { user: HeroUser; top?: React.ReactNode; tag?: string; onStat?: (k: 'posts' | 'followers' | 'following') => void; onMutuals?: () => void; onAvatar?: () => void }) {
   const video = abs(user.profileVideo); const cover = abs(user.cover);
   const m = user.mutuals; const names = m?.sample.map(x => x.name.split(' ')[0]) ?? [];
   const mutualLine = m && m.count ? `Followed by ${names.slice(0, 2).join(', ')}${m.count > 2 ? ` and ${m.count - Math.min(2, names.length)} other${m.count - Math.min(2, names.length) === 1 ? '' : 's'}` : ''} you follow` : null;
+  const look = profileLook(partOf('profile'), isDark()); const mid = look?.center ? { textAlign: 'center' as const } : null;   // R110: no design = today's header
+  const paint = coverColours(user.theme), font = nameFont(user.theme, Platform.OS);   // P2: the owner's own look; none = as before
+  const stats = [{ label: 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }];
   return (
     <View>
-      <View style={st.cover} accessibilityLabel={video ? 'Profile video' : cover ? 'Cover photo' : undefined}>
-        {video ? <CoverVideo uri={video} /> : cover ? <Settle motionKey="glow.cover_photo" style={StyleSheet.absoluteFill}><Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" /></Settle> : <LinearGradient colors={VIVID as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
+      <View style={[st.cover, look?.cover]} accessibilityLabel={video ? 'Profile video' : cover ? 'Cover photo' : undefined}>
+        {video ? <CoverVideo uri={video} /> : cover ? <Settle motionKey="glow.cover_photo" style={StyleSheet.absoluteFill}><Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" /></Settle> : <LinearGradient colors={(paint ?? VIVID) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
         <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} style={[StyleSheet.absoluteFill, { height: 80 }]} pointerEvents="none" />
-        {video ? <View style={st.vBadge}><Text style={st.vBadgeT}>▶ Profile video</Text></View> : null}
+        {video ? <View style={st.vBadge}><Text style={st.vBadgeT}>Profile video</Text></View> : null}
         <View style={st.topRow}>{top}</View>
+        {look?.nameOnCover ? <><LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.72)']} style={st.veil} pointerEvents="none" />
+          <View style={st.onCover} pointerEvents="none"><Text style={[T.h1, { color: '#fff' }, font]} numberOfLines={2} accessibilityRole="header">{user.name}</Text><Text style={[T.small, { color: 'rgba(255,255,255,0.88)' }]} numberOfLines={1}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text></View></> : null}
       </View>
-      <View style={{ paddingHorizontal: 20, marginTop: -48 }}>
-        <RipplePress motionKey="glow.avatar_tap" size={104} onPress={onAvatar} style={[st.avatarWrap, { alignItems: 'center', justifyContent: 'center' }]}><Avatar name={user.name} hue={user.hue ?? 260} size={96} ring uri={abs(user.avatar) ?? undefined} /></RipplePress>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-          <Text style={T.h1} accessibilityRole="header">{user.name}</Text>{user.badge ? <Shine motionKey="glow.verified_badge"><Text style={{ color: C.violet, fontWeight: '900' }} accessibilityLabel={$t("app.components.ProfileHero.verified", "Verified")}>✓</Text></Shine> : null}{user.badge ? <MotionArt slot="admin.badge_artwork" motionKey="admin.badge_artwork" kind="fade" style={{ width: 22, height: 22 }} /> : null}{tag ? <Tag label={tag} /> : null}
+      <View style={[{ paddingHorizontal: 20, marginTop: -48 }, look?.sheet]}>
+        <RipplePress motionKey="glow.avatar_tap" size={104} onPress={onAvatar} style={[st.avatarWrap, { borderRadius: avatarLook(design(), 104)?.radius ?? 60 }, look?.center && { alignSelf: 'center', marginTop: 14 }, paint && { borderColor: paint[0] }, { alignItems: 'center', justifyContent: 'center' }]}><Avatar name={user.name} hue={user.hue ?? 260} size={96} ring uri={abs(user.avatar) ?? undefined} /></RipplePress>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10, flexWrap: 'wrap', justifyContent: look?.center ? 'center' : 'flex-start' }}>
+          {look?.nameOnCover ? null : <Text style={[T.h1, mid]} accessibilityRole="header"><Text style={font}>{user.name}</Text></Text>}<Seals of={user} size={20} />{user.badge ? <Shine motionKey="glow.verified_badge"><Text style={{ color: C.violet, fontWeight: '900' }} accessibilityLabel={$t("app.components.ProfileHero.verified", "Verified")}>✓</Text></Shine> : null}{user.badge ? <MotionArt slot="admin.badge_artwork" motionKey="admin.badge_artwork" kind="fade" style={{ width: 22, height: 22 }} /> : null}{tag ? <Tag label={tag} /> : null}
         </View>
-        <Text style={T.small}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>
+        {look?.nameOnCover ? null : <Text style={[T.small, mid]}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>}
+        <ProfileSong song={user.song} />
         {mutualLine || user.mutualFriends ? (
           <Pressable onPress={onMutuals} disabled={!onMutuals} accessibilityRole={onMutuals ? 'button' : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
             {m?.sample.length ? <View style={{ flexDirection: 'row' }}>{m.sample.map((x, i) => <Mo key={x.id} motionKey="glow.r72_profile_creator_mutual_followers_stack" style={{ marginLeft: i ? -10 : 0, borderRadius: 14, borderWidth: 2, borderColor: C.bg }}><View><Avatar name={x.name} hue={x.hue ?? 260} size={24} uri={abs(x.avatar) ?? undefined} /></View></Mo>)}</View> : null}
             <Text style={[T.small, { flex: 1 }]} numberOfLines={2}>{[mutualLine, user.mutualFriends ? `${user.mutualFriends} mutual friend${user.mutualFriends === 1 ? '' : 's'} in Hush` : null].filter(Boolean).join(' · ')}</Text>
           </Pressable>) : null}
         <View style={{ marginTop: S.md }}>
-          {(() => { const f = user.followers ?? 0; const m = [1000000, 100000, 10000, 1000].find(x => f >= x && f < x * 1.1); return m ? <Drop motionKey="glow.milestone" style={{ marginBottom: 8 }}><MotionArt slot="admin.milestone_art" motionKey="admin.milestone_art" kind="float" style={{ width: 48, height: 48 }} /><Text style={T.small}>🏆 {m >= 1000000 ? `${m / 1000000}M` : `${m / 1000}K`} {$t("app.components.ProfileHero.followers", "followers")}</Text></Drop> : null; })()}
-          <Mo motionKey="glow.r72_profile_creator_follower_count_roll"><StatStrip motionKey="glow.stats" items={[{ label: 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }]} /></Mo>
+          {(() => { const f = user.followers ?? 0; const m = [1000000, 100000, 10000, 1000].find(x => f >= x && f < x * 1.1); return m ? <Drop motionKey="glow.milestone" style={{ marginBottom: 8 }}><MotionArt slot="admin.milestone_art" motionKey="admin.milestone_art" kind="float" style={{ width: 48, height: 48 }} /><Text style={T.small}>{m >= 1000000 ? `${m / 1000000}M` : `${m / 1000}K`} {$t("app.components.ProfileHero.followers", "followers")}</Text></Drop> : null; })()}
+          <Mo motionKey="glow.r72_profile_creator_follower_count_roll">{look?.statTiles ? <View style={{ flexDirection: 'row', gap: 8 }}>{stats.map(x => <View key={x.label} style={st.statTile} accessible accessibilityLabel={`${x.label}: ${x.value}`}><Text style={T.h2} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text><Text style={T.small} numberOfLines={1}>{lexText(x.label)}</Text></View>)}</View>
+            : <StatStrip motionKey="glow.stats" items={stats} />}</Mo>
           {onStat ? <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
             <View style={{ flex: 1 }} />
             <Pressable style={{ flex: 1 }} onPress={() => onStat('followers')} accessibilityRole="button" accessibilityLabel={`${user.followers ?? 0} followers — see who`} />
@@ -60,6 +81,8 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar }: { u
 }
 
 const st = StyleSheet.create({
+  veil: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 150 }, onCover: { position: 'absolute', left: 136, right: 16, bottom: 12 },   // beside the avatar, which overlaps the cover's lower left
+  statTile: { flex: 1, backgroundColor: C.surface, borderRadius: 20, paddingVertical: 14, paddingHorizontal: 10, alignItems: 'center' },
   cover: { height: 190, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, overflow: 'hidden', backgroundColor: C.night },
   topRow: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8, paddingTop: 48, paddingHorizontal: 16 },
   vBadge: { position: 'absolute', left: 16, bottom: 14, backgroundColor: 'rgba(0,0,0,.45)', borderRadius: 12, paddingHorizontal: 10, paddingVertical: 4 },

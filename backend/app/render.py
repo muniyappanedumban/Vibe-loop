@@ -45,10 +45,12 @@ def enabled(db: Session, u: M.User | None) -> bool:
     from .realtime import feature
     return feature(db, u, "videoRender")
 
-def enqueue(db: Session, p: M.Post, u: M.User | None = None) -> bool:
-    """Queue a render for a video Drop (call before commit). Returns True if queued."""
+def enqueue(db: Session, p: M.Post, u: M.User | None = None, src: str | None = None, timeline: dict | None = None) -> bool:
+    """Queue a render for a video Drop (call before commit). Returns True if queued.
+    timeline: the saved edit document to put on src (the video as it was before any timeline edit)."""
     if p.media_kind != "video" or not p.media_url or not enabled(db, u): return False
-    job = {"postId": p.id, "src": p.media_url, "status": "queued", "attempts": 0, "at": M.now_ms(), "error": None}
+    job = {"postId": p.id, "src": src or p.media_url, "status": "queued", "attempts": 0, "at": M.now_ms(), "error": None}
+    if timeline is not None: job |= {"timeline": timeline, "was": p.media_url}
     row = db.get(M.KV, (NS, p.id))
     if row: row.value = job
     else: db.add(M.KV(ns=NS, key=p.id, value=job))
@@ -114,9 +116,28 @@ def cover_at(edit: dict) -> float:
     if c is None: return 0.3
     return max(0.0, (float(c) - float(edit.get("trimStart") or 0)) / float(edit.get("speed") or 1))
 
+JOB_SEC = int(os.environ.get("RENDER_JOB_SEC", "600"))        # one job, every ffmpeg call together (sweep: was only per call)
+THREADS = os.environ.get("RENDER_THREADS", "2")                # per ffmpeg: one job never takes every core
+_job = __import__("threading").local()
+
+class FFmpegError(RuntimeError): pass
+
+
+def say(e: Exception) -> str:
+    """What a person reads when their video couldn't be made. FFmpeg's own words, and a timeout's, name the server's files: they go to the log only."""
+    if type(e) is RuntimeError: return str(e)[:200]      # our own sentence
+    log.warning("a video couldn't be made: %s", str(e)[:400])
+    return "This took too long. Try a shorter video." if isinstance(e, subprocess.TimeoutExpired) else "It couldn't be made. Please try again."
+
+
 def run(cmd: list[str]):
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=TIMEOUT_SEC)
-    if r.returncode != 0: raise RuntimeError((r.stderr or "ffmpeg failed").strip()[-400:])
+    import time
+    left = TIMEOUT_SEC
+    if getattr(_job, "deadline", None): left = min(left, max(1.0, _job.deadline - time.monotonic()))
+    if cmd and cmd[0] == FFMPEG and "-threads" not in cmd: cmd = [cmd[0], "-threads", THREADS, *cmd[1:]]
+    from .db_held import slow; slow("FFmpeg")
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=left)
+    if r.returncode != 0: raise FFmpegError((r.stderr or "ffmpeg failed").strip()[-400:])
 
 def shift_captions(edit: dict | None) -> list:
     from .caption_range import keep
@@ -134,11 +155,23 @@ def _new_media(db: Session, owner: str, path: str, kind: str, mime: str, ext: st
     db.add(mf); return mf, f"/media/{mid}.{ext}"
 
 def process(db: Session, job_row: M.KV) -> str:
+    import time
+    _job.deadline = time.monotonic() + JOB_SEC
+    try: return _process(db, job_row)
+    finally: _job.deadline = None
+
+
+def _process(db: Session, job_row: M.KV) -> str:
     """Render one job. Returns the final status."""
+    from . import voice_effects
     job = dict(job_row.value); p = db.get(M.Post, job["postId"])
+    def now() -> M.Post | None:
+        """The post as it is by now, held until the commit: its author may have changed it while ffmpeg was working."""
+        db.flush(); return db.get(M.Post, job["postId"], populate_existing=True, with_for_update=True)
     def finish(status: str, error: str | None = None, **extra):
         job.update(status=status, error=error, at=M.now_ms(), **extra); job_row.value = job
-        if p: p.edit = {**(p.edit or {}), "render": status}
+        if status != "dropped" and (q := now()): q.edit = {**(q.edit or {}), "render": status}
+        if p and status in ("failed", "skipped") and voice_effects.waiting(p): voice_effects.tell(db, p)      # it stays with its author
         db.commit(); return status
     if not p or p.hidden: return finish("dropped", "Post removed")
     if not FFMPEG: return finish("skipped", "ffmpeg isn't installed on this server — edits apply at playback")
@@ -147,34 +180,52 @@ def process(db: Session, job_row: M.KV) -> str:
     for url in [job["src"]] + ([duet["other"]] if duet and duet.get("other") else []):   # what comes out is public, so what goes in must be allowed to be
         mf = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
         if not mf or may_publish(db, mf, p.author_id): return finish("failed", "This video can't be used. Upload it again")
-    src_path = path_of(job["src"])
+    db.commit(); src_path = path_of(job["src"])      # with S3 the file is fetched first
     if not src_path: return finish("failed", "Source video file is missing")
     src_mf = db.get(M.MediaFile, job["src"].split("/")[-1].split(".")[0])
     tmp_vid = os.path.join(media_dir(), f"render-{secrets.token_hex(6)}.mp4"); tmp_jpg = tmp_vid[:-4] + ".jpg"
     edit = {k: v for k, v in (p.edit or {}).items() if k in ("trimStart", "trimEnd", "speed", "captions")}
     from . import media_helpers
     if media_helpers.on(db, db.get(M.User, p.author_id)): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("denoise", "loudness")}
-    other_path = None
+    held, wish = voice_effects.waiting(p), (p.edit or {}).get("goLive")
+    if held:
+        if not voice_effects.on(db, db.get(M.User, p.author_id)): return finish("failed", "Voice effects are switched off")
+        edit["voice"] = p.edit["voice"]
+    other_path = None; tl = job.get("timeline")   # only an edit its author asked to have rendered; a new Drop has none yet
+    pid = p.id
+    def again():      # the post as it is now: somebody may have changed or deleted it while ffmpeg worked
+        nonlocal p
+        p = db.get(M.Post, pid, populate_existing=True)
+    def go(cmd): db.commit(); return run(cmd)      # nothing is held while ffmpeg works: the database ends a transaction that idles for a minute
     try:
         if duet:
-            other_path = path_of(duet.get("other") or "")
+            db.commit(); other_path = path_of(duet.get("other") or "")
             if not other_path: raise RuntimeError("The original video of this duet is missing")
-            run(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
+            go(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
         else:
-            run(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
+            go(build_cmd(src_path, tmp_vid, edit, has_audio(src_path)))
             from . import timeline_render   # R49: music/SFX mix with ducking + caption burn-in (features.videoTimeline, OFF)
-            timeline_render.apply(db, p, tmp_vid, has_audio(src_path), run, path_of, FFMPEG, media_dir())
-        run(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
+            if tl is not None: timeline_render.apply(db, p, tmp_vid, has_audio(src_path), go, path_of, FFMPEG, media_dir(), tl)
+        go(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
     except Exception as e:
         for f in (tmp_vid, tmp_jpg):
             try: os.remove(f)
             except FileNotFoundError: pass
         job["attempts"] = int(job.get("attempts", 0)) + 1
-        log.warning("render failed for %s (attempt %s): %s", p.id, job["attempts"], e)
-        return finish("failed" if job["attempts"] >= MAX_ATTEMPTS else "queued", str(e)[:300])
+        log.warning("render failed for %s (attempt %s): %s", pid, job["attempts"], e); db.rollback(); again()
+        return finish("failed" if job["attempts"] >= MAX_ATTEMPTS else "queued", say(e))
     finally:
         release(src_path)   # s3 mode: drop the temp copy of the source
         if other_path: release(other_path)
+    p = q = now()
+    srcs = [db.get(M.MediaFile, x.split("/")[-1].split(".")[0], populate_existing=True) for x in [job["src"]] + ([duet["other"]] if duet and duet.get("other") else [])]
+    if not q or q.hidden or any(x is None or x.scan_status == "blocked" or not x.size for x in srcs) or job["src"] not in (q.media_url, (q.edit or {}).get("source")) or (tl is not None and q.media_url != job["was"]):      # size 0: its account was erased
+        for f in (tmp_vid, tmp_jpg):
+            try: os.remove(f)
+            except FileNotFoundError: pass
+        return finish("dropped", "The video was removed or replaced meanwhile")
+    src_mf, wish = srcs[0], (p.edit or {}).get("goLive")
+    edit["captions"] = (q.edit or {}).get("captions")      # saved meanwhile too; the trim and speed are the ones the file was made with
     vid_mf, vid_url = _new_media(db, p.author_id, tmp_vid, "video", "video/mp4", "mp4", src_mf)
     # vlq #378: the measured output must respect the admin limit for its format (Short vs Full), not just the client's trim
     from .user_app import setting as _ua
@@ -186,13 +237,23 @@ def process(db: Session, job_row: M.KV) -> str:
         except Exception: pass
         return finish("failed", f"Rendered video is {round(vid_mf.duration_sec)} s — longer than the {_lim} s allowed")
     _, poster_url = _new_media(db, p.author_id, tmp_jpg, "image", "image/jpeg", "jpg", src_mf)
+    from . import ad_seen; approved = ad_seen.of_post(db, p.id)      # an approved ad with this post: a prepared video isn't a change by its author
+    kept = {}
+    if tl is not None:
+        new = timeline_render.cuts_of(tl); was = (q.edit or {}).get("tl") or {}; same = was.get("out") == job["was"]
+        edit["captions"], gone = timeline_render.move_captions(edit["captions"] or [], was.get("cuts") or [] if same else [], new, timeline_render.cuts_of(tl, hard=True), was.get("dropped") if same else [])
+        kept["tl"] = {"version": tl.get("version"), "out": vid_url, "cuts": new, "dropped": gone}
+        cj = db.get(M.KV, ("captions", p.id))
+        if cj and (cj.value or {}).get("src") == job["was"]: cj.value = {**cj.value, "kept": True}   # they moved with the video
     p.media_url, p.media_kind = vid_url, "video"
     media = list(p.media or [{"url": job["src"], "kind": "video"}])
     if media: media[0] = {**media[0], "url": vid_url, "kind": "video", "poster": poster_url}
     p.media = media
     # The edit is now baked into the file: playback must not trim or speed it up again; captions keep their (shifted) timings.
     p.edit = {"trimStart": 0, "trimEnd": 0, "speed": 1, "captions": shift_captions(edit if not duet else {"captions": edit.get("captions")}), "rendered": True, "source": job["src"], "poster": poster_url,
-              **{k: v for k, v in (p.edit or {}).items() if k.startswith("duet") or k == "recipe"}}
+              **{k: v for k, v in (p.edit or {}).items() if k.startswith("duet") or k == "recipe" or k == "next"}, **kept}
+    for c in approved: ad_seen.keep(db, c)
+    if held: voice_effects.release(p, wish)
     status = finish("done", None, out=vid_url, poster=poster_url, durationSec=vid_mf.duration_sec)
     from . import storage
     for url_, mime in ((vid_url, "video/mp4"), (poster_url, "image/jpeg")):   # s3 mode: rows are committed, now the bucket
@@ -206,7 +267,7 @@ def process(db: Session, job_row: M.KV) -> str:
 def take_job(db: Session) -> M.KV | None:
     q = select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "queued").order_by(M.KV.key).limit(1).with_for_update(skip_locked=True)
     row = db.scalars(q).first()
-    if row: row.value = {**row.value, "status": "running", "at": M.now_ms()}; db.flush()
+    if row: row.value = {**row.value, "status": "running", "at": M.now_ms()}; db.commit()      # one whose worker dies: requeue_stale
     return row
 
 def run_pending(limit: int = 5) -> int:
@@ -215,6 +276,8 @@ def run_pending(limit: int = 5) -> int:
     for _ in range(limit):
         db = SessionLocal()
         try:
+            from .ai_stop import stopped
+            if stopped(db): db.rollback(); break     # waiting jobs keep their place
             row = take_job(db)
             if not row: db.rollback(); break
             process(db, row); n += 1
@@ -226,7 +289,7 @@ def run_pending(limit: int = 5) -> int:
 def requeue_stale(db: Session, older_ms: int = 15 * 60_000) -> int:
     """Jobs stuck in "running" (worker died mid-render) go back to the queue."""
     n = 0
-    for row in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["status"].as_string() == "running")):
+    for row in db.scalars(select(M.KV).where(M.KV.ns.in_((NS, "captions")), M.KV.value["status"].as_string() == "running")):
         if M.now_ms() - int(row.value.get("at", 0)) > older_ms: row.value = {**row.value, "status": "queued"}; n += 1
     db.commit(); return n
 
@@ -236,8 +299,11 @@ def render_loop(stop: threading.Event, every_sec: float = 3.0):
         try:
             run_pending()
             from . import captions; captions.run_pending()  # #98 auto captions share the render worker
+            from . import wm_copy; wm_copy.run_pending()  # watermarked copies for free downloads
             from . import video_ops; video_ops.run_pending()  # R49 automatic edit suggestions share it too
             ticks += 1
+            if ticks % 10 == 0: from .ai_stop import resume_all; resume_all()
+            if ticks % 1000 == 0: wm_copy.sweep()
             if ticks % 100 == 0:
                 db = SessionLocal()
                 try: requeue_stale(db)

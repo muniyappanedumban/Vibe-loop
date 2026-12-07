@@ -50,12 +50,8 @@ CASES = [what_is_not_out_is_not_there, once_for_each, what_was_read_before_puts_
 def test_rule(client, case):
     from app.db import SessionLocal
     case(SessionLocal)
-def test_two_at_once(client):
+def test_two_at_once(client, monkeypatch):
     from app.db import SessionLocal as S
-    # run() swaps T._gate per call; four threads doing that at once can put the real (switched-off) gate back while another thread
-    # is about to call it, which answers 404 'Not available'. Switch the gate off once, around all four.
-    keep, T._gate = T._gate, lambda *a: None
-    try:
-        world(S); out = []; ts = [threading.Thread(target=lambda w=w: out.append(ask(S, w))) for w in (P, Q, P, Q)]; [t.start() for t in ts]; [t.join(30) for t in ts]
-    finally: T._gate = keep
+    monkeypatch.setattr(T, "_gate", lambda *a: None)      # run() swaps it in every thread: one could put the real one back under another
+    world(S); out = []; ts = [threading.Thread(target=lambda w=w: out.append(ask(S, w))) for w in (P, Q, P, Q)]; [t.start() for t in ts]; [t.join(30) for t in ts]
     assert sorted(x["from"] for x in box(S)) == [P, Q] and sorted(map(str, out)) == sorted(["409", "409", "{'status': 'open'}", "{'status': 'open'}"]), out

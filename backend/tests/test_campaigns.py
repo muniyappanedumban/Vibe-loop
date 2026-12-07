@@ -19,14 +19,16 @@ def mkt(client, uid="u5"):
 
 def test_four_eyes_send_and_stats(client, admin):
     consent_all()
-    db = SessionLocal(); n0 = db.query(M.User).filter(M.User.suspended == False, M.User.role == "user").count(); db.close()  # noqa: E712
+    from app.perms import STAFF_ROLES
+    db = SessionLocal(); n0 = db.query(M.User).filter(M.User.suspended == False, M.User.role.not_in(STAFF_ROLES)).count(); db.close()  # noqa: E712   # the people campaigns.py reaches (no account has the role "user")
+    assert n0 >= 1
     c = client.post("/admin/campaigns", json={"title": "Diwali drop", "body": "New stickers are live", "route": "Feed"}, headers=admin).json()
     assert c["status"] == "draft"
     assert client.post(f"/admin/campaigns/{c['id']}/approve", headers=admin).status_code == 403  # own campaign
     db = SessionLocal(); u = db.get(M.User, "u5"); u.role = "owner"; db.commit(); email = u.email; db.close()
     other = login(client, email)
     prev = client.post("/admin/campaigns/preview", json={}, headers=admin).json()["audience"]
-    assert prev >= 1
+    assert 1 <= prev <= n0      # reaches real people, and never staff
     done = client.post(f"/admin/campaigns/{c['id']}/approve", headers=other).json()
     assert done["status"] == "sent" and done["targeted"] == prev and done["approvedBy"]
     db = SessionLocal()
@@ -88,3 +90,34 @@ def test_district_and_pin_targeting(client, admin):
     assert prev({"districts": ["tn:coimbatore"]}) == 1          # state-qualified: only Tamil Nadu's Coimbatore
     assert prev({"districts": ["Coimbatore"]}) == 2             # bare name: any state
     assert client.post("/admin/campaigns/preview", json={"pins": ["12345"]}, headers=admin).status_code == 422
+
+
+def test_a_large_campaign_goes_out_in_batches(client, admin, monkeypatch):
+    """Nobody is left out or told twice, also when it stops halfway; a stop holds it, a cancel ends it."""
+    from app import campaigns as C
+    from sqlalchemy import func, select
+    consent_all(); monkeypatch.setattr(C, "PAGE", 2)
+    with SessionLocal() as db:
+        want = C.audience(db, {}, M.now_ms()); assert len(want) > 4 and not want.more and C.audience(db, {}, M.now_ms(), seconds=1e-9).more
+        for cid in ("cmp_big", "cmp_cut"): db.add(C.Campaign(id=cid, title="t", body="b", segment={}, status="scheduled", created_by="x", created_handle="@x", approved_by="@y", at=1 if cid == "cmp_big" else 2))
+        db.commit(); cut = db.get(C.Campaign, "cmp_cut"); cut.status = "draft"; db.commit()
+        C.send_due(db); c = db.get(C.Campaign, "cmp_big"); assert c.status == "sending" and c.targeted <= 2
+        c = db.get(C.Campaign, "cmp_big", with_for_update=True); C.send(db, c); db.rollback()      # a batch that never arrived
+        for _ in range(200):
+            if not C.send_due(db): break
+        got = list(db.scalars(select(M.Notice.user_id).where(M.Notice.kind == "campaign")))
+        assert sorted(got) == sorted(want) and db.get(C.Campaign, "cmp_big").targeted == len(want) and not db.get(M.KV, (C.PLACE, "cmp_big"))
+        db.query(M.Notice).filter_by(kind="campaign").delete(); cut.status = "scheduled"; db.commit(); C.send_due(db)
+        assert client.post("/admin/campaigns/cmp_cut/cancel", headers=admin).json()["status"] == "cancelled" and C.send_due(db) == 0
+        assert db.scalar(select(func.count()).select_from(M.Notice).where(M.Notice.kind == "campaign")) <= 2
+
+
+def test_a_batch_that_always_fails_ends_the_campaign(client, monkeypatch):
+    from app import campaigns as C
+    def broken(*a): raise RuntimeError("no")
+    monkeypatch.setattr(C, "some", broken); monkeypatch.setattr(C, "TRIES", 3)
+    with SessionLocal() as db:
+        db.add(C.Campaign(id="cmp_bad", title="t", body="b", segment={}, status="scheduled", created_by="x", created_handle="@x")); db.commit()
+        for want in ("scheduled", "scheduled", "cancelled"):
+            assert C.send_due(db) == 0; db.expire_all(); assert db.get(C.Campaign, "cmp_bad").status == want
+        assert "failed 3 times" in db.get(C.Campaign, "cmp_bad").note and not db.get(M.KV, (C.PLACE, "cmp_bad"))

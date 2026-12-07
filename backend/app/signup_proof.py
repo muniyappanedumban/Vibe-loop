@@ -32,6 +32,26 @@ def begun_here(db: Session, u: M.User, req: Request | None, ticket: str | None =
     if v.get("d"): return "sure" if v["d"] == d else None
     return "loose" if not d else None
 
+def begun_again(db: Session, req: Request | None, handle: str, phone: str | None = None, take: bool = False) -> set[str]:
+    """Somebody closed the app before the codes, or went back to change something, and signs up again: what their own unfinished sign-up on this phone holds ("handle", "phone")
+    isn't taken. Never one that was signed in to, has a password or is suspended. take=True: the old one lets go of both; the number is proved again by a new code."""
+    from .auth_otp import phone_taken
+    from .v2common import bare_handle
+    h = "@" + bare_handle(handle); out: set[str] = set()
+    rows = {a.id: a for a in (db.scalar(select(M.User).where(M.User.handle == h)), phone_taken(db, phone) if phone else None) if a}
+    for _, a in sorted(rows.items()):
+        if take: db.refresh(a, with_for_update=True)
+        if a.verified or a.suspended or not (a.password_hash or "").startswith("!") or (a.settings or {}).get("deletedAt") or not device(req) or begun_here(db, a, req) != "sure": continue
+        if db.scalar(select(M.AuthSession.id).where(M.AuthSession.user_id == a.id).limit(1)): continue
+        out |= ({"handle"} if a.handle == h else set()) | ({"phone"} if phone and a.phone == phone else set())
+        if take:
+            audit(db, a.handle, "auth.signup_begun_again", a.id)
+            if a.handle == h: a.handle = f"@left_{secrets.token_hex(6)}"
+            if phone and a.phone == phone: a.phone, a.phone_verified = None, False
+            for r in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == a.id, M.OtpRequest.used_at.is_(None)).order_by(M.OtpRequest.id).with_for_update()): r.used_at = M.now_ms()      # its codes would finish the one left behind
+            db.flush()
+    return out
+
 def not_anothers(db: Session, u: M.User, req: Request | None) -> bool:
     """For Google, which proves the address and nothing else: a sign-up that isn't surely this phone's is never chosen, whoever is older and whatever date it has. Its phone may be a
     stranger's, proved, and would sign in to it afterwards; its @ID, name and date of birth would be the stranger's as well. Nobody is left outside: they sign up, and unfinished ones
@@ -64,7 +84,7 @@ def one_at_a_time(db: Session, email: str) -> None:
 def hold(db: Session, email: str, also: str = "") -> None:
     """The accounts of this address, before anything else is held: two finishes at once, and an erasure, wait for each other instead of passing the limit or standing in a circle."""
     one_at_a_time(db, email)
-    db.scalars(select(M.User).where((M.User.email == email.strip().lower()) | (M.User.id == also)).order_by(M.User.id).with_for_update(key_share=True).execution_options(populate_existing=True)).all()
+    db.scalars(select(M.User).where(__import__("app.pii", fromlist=["email_is"]).email_is(db, email) | (M.User.id == also)).order_by(M.User.id).with_for_update(key_share=True).execution_options(populate_existing=True)).all()
 
 ADULT = 18      # at the merge with #389: first_release.MIN_AGE, one number
 NO_DATE = "This sign-up has no date of birth, so it can't be finished. Please start a new one with another @ID and add it."
@@ -149,7 +169,7 @@ def done(db: Session, u: M.User) -> None:
     if k := db.get(M.KV, (NS, u.id)): db.delete(k)
 
 def accounts(db: Session, email: str) -> list[M.User]:
-    return [a for a in db.scalars(select(M.User).where(M.User.email == email.strip().lower()).order_by(M.User.created_at, M.User.id)) if not (a.settings or {}).get("deletedAt")]
+    return [a for a in db.scalars(select(M.User).where(__import__("app.pii", fromlist=["email_is"]).email_is(db, email)).order_by(M.User.created_at, M.User.id)) if not (a.settings or {}).get("deletedAt")]
 
 def by_phone_only(u: M.User) -> bool:
     """Finished with a phone code while nobody had proved the address (possible before this rule). It keeps its phone, its password and its SMS sign-in, but it isn't the address's: it takes
@@ -247,6 +267,7 @@ def strip(db: Session, u: M.User, *, words: str = "out", tell: bool = False) -> 
     for ns in ("email_change", "email_own", "totpUsed", LATE):
         if k := db.get(M.KV, (ns, u.id)): db.delete(k)
     db.query(M.RecoveryCode).filter(M.RecoveryCode.user_id == u.id).delete(); end(db, u.id, tell=tell, words=words)
+    from .phone_accounts import stripped; stripped(db, u)
 
 def proved(db: Session, u: M.User, ip: str = "") -> None:
     """The address was proved just now. If it never was before and somebody had already put a password on the account (POST /auth/signup), that wasn't the owner's doing as far as we can

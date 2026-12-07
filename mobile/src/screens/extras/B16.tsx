@@ -1,12 +1,17 @@
 // Add-on batch 16 (Hush) — Recipe Swap Chat · Workout Log Pair · Packing Kits · Mood Weather · Question of the Night · Lost & Found Board.
 // Every screen lives inside a chat (route.params.convId), talks to /addons/b16/* and respects addons.hush.* switches (server returns 403 when off).
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useState } from 'react';
+import { HOLDS } from '../../lib/holds';
+import { withVault } from '../../components/VaultGate';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Screen, Header, Card, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
 import { C, S, T } from '../../theme/tokens';
+import { Icon } from '../../components/Icon';
+import { SkyIcon } from '../../components/SkyIcon';
 import { ago } from '../../lib/util';
 import type { AddonEntry } from './B2';
 
@@ -16,6 +21,7 @@ const GREEN = C.money;
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) { setErr('Open this from a chat'); return; } setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }
@@ -34,7 +40,7 @@ const lines = (s: string) => s.split('\n').map(x => x.trim()).filter(Boolean);
 // ---------------- Recipe Swap Chat ----------------
 type Card16 = { id: string; title: string; minutes: number; servings: number; ingredients: string[]; steps: string[]; note: string; fromBox: boolean; by: U; mine: boolean; saves: number; saved: boolean; at: number };
 type BoxRecipe = { id: string; title: string; minutes: number; servings: number };
-export function RecipeSwap({ route }: any) {
+function RecipeSwapScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<Card16[]>(cid ? `/addons/b16/convs/${cid}/recipes` : null); const { busy, act } = useAct(reload, show);
   const [mode, setMode] = useState<'chat' | 'box' | 'type' | 'shelf'>('chat'); const [open, setOpen] = useState<string | null>(null);
@@ -47,7 +53,7 @@ export function RecipeSwap({ route }: any) {
   const pick = (m: typeof mode) => { setMode(m); if (m === 'box') loadBox(); if (m === 'shelf') loadShelf(); };
   const shareInline = () => act('POST', `/addons/b16/convs/${cid}/recipes`, { title: title.trim(), ingredients: lines(ing), steps: lines(steps), minutes: +mins || 0, servings: +serv || 0, note: note.trim() }, 'Recipe shared')
     .then(r => { if (r) { setTitle(''); setIng(''); setSteps(''); setMins(''); setNote(''); setMode('chat'); } });
-  const card = (r: Card16) => <Card key={r.id} style={{ marginTop: S.md }} onPress={() => setOpen(open === r.id ? null : r.id)}>
+  const card = (r: Card16) => <Card holds key={r.id} style={{ marginTop: S.md }} onPress={() => setOpen(open === r.id ? null : r.id)}>
     <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{r.title}</Text>{r.fromBox ? <Tag label={$t("app.screens.extras.B16.recipe_box", "RECIPE BOX")} /> : null}</View>
     <Text style={[T.small, { marginTop: 2 }]}>{r.minutes} {$t("app.screens.extras.B16.min_serves", "min · serves")} {r.servings} · {r.by?.name ?? 'Member'} · {ago(r.at)}</Text>
     {r.note ? <Text style={[T.body, { marginTop: 6 }]}>“{r.note}”</Text> : null}
@@ -93,13 +99,14 @@ export function RecipeSwap({ route }: any) {
     {mode === 'chat' ? (!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No recipes swapped here yet. Share the first one." /> : d.map(card)) : null}
   </Screen>{toast}</View>;
 }
+export const RecipeSwap = withVault('RecipeSwap', RecipeSwapScreen);
 
 // ---------------- Workout Log Pair ----------------
 type Side = { user: U; minutes: number; sessions: number; byKind: { kind: string; label: string; minutes: number }[]; perDay: number[] };
 type Pair = { week: string[]; me: Side; them: Side; leader: 'me' | 'them' | 'tie'; nudgesLeft: number; kinds: { kind: string; label: string }[];
   log: { id: string; kind: string; label: string; minutes: number; note: string; day: string; user: U; mine: boolean; at: number }[] };
 const DOW = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-export function WorkoutPair({ route }: any) {
+function WorkoutPairScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<Pair>(cid ? `/addons/b16/convs/${cid}/workouts` : null); const { busy, act } = useAct(reload, show);
   const [kind, setKind] = useState('run'); const [mins, setMins] = useState(''); const [note, setNote] = useState('');
@@ -139,12 +146,13 @@ export function WorkoutPair({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const WorkoutPair = withVault('WorkoutPair', WorkoutPairScreen);
 
 // ---------------- Packing Kits ----------------
 type Kit = { id: string; name: string; items: string[]; uses: number; at: number };
 type PackItem = { id: string; text: string; done: boolean; byUser: U };
 type PackList = { id: string; title: string; createdBy: U; mine: boolean; items: PackItem[]; done: number; total: number; at: number };
-export function PackingKits({ route }: any) {
+function PackingKitsScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [lists, err, reload] = useLoad<PackList[]>(cid ? `/addons/b16/convs/${cid}/packing` : null);
   const [kits, kErr, reloadKits] = useLoad<Kit[]>('/addons/b16/packing/templates');
@@ -161,9 +169,9 @@ export function PackingKits({ route }: any) {
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text><Tag label={`${p.done}/${p.total}`} color={p.done === p.total && p.total ? GREEN : C.violet} /></View>
       <Text style={[T.small, { marginTop: 2 }]}>{$t("app.screens.extras.B16.by", "by")} {p.createdBy?.name ?? 'Member'} · {ago(p.at)}</Text>
       <Bar pct={p.total ? (100 * p.done) / p.total : 0} color={p.done === p.total && p.total ? GREEN : C.violet} />
-      {p.items.map(i => <Pressable key={i.id} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done}
+      {p.items.map(i => <Pressable key={i.id} {...HOLDS} disabled={busy} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done}
         onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { toggle: i.id })} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8 }}>
-        <Text style={[T.body, { flex: 1, textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.done ? '☑' : '☐'} {i.text}</Text>
+        <Text style={[T.body, { flex: 1, textDecorationLine: i.done ? 'line-through' : 'none', color: i.done ? C.inkSoft : C.ink }]}>{i.done ? '✓' : '☐'} {i.text}</Text>
         {i.done && i.byUser ? <Text style={T.tiny}>{i.byUser.name}</Text> : null}
         <Pressable accessibilityRole="button" hitSlop={8} accessibilityLabel={`Remove ${i.text}`} disabled={busy} onPress={() => act('PATCH', `/addons/b16/packing/${p.id}`, { remove: i.id })}><Text style={[T.small, { marginLeft: 10 }]}>✕</Text></Pressable>
       </Pressable>)}
@@ -181,7 +189,7 @@ export function PackingKits({ route }: any) {
     {!kits ? <Wait err={kErr} retry={reloadKits} /> : kits.map(k => <Card key={k.id} style={{ marginTop: S.sm }}>
       <Text style={T.h3}>{k.name}</Text>
       <Text style={[T.small, { marginTop: 2 }]} numberOfLines={2}>{k.items.length} {$t("app.screens.extras.B16.items_used", "items · used")} {k.uses}× · {k.items.join(', ')}</Text>
-      <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
         <Btn small icon="send" title={$t("app.screens.extras.B16.unpack_here", "Unpack here")} disabled={busy || !cid} onPress={() => act('POST', `/addons/b16/packing/templates/${k.id}/use`, { convId: cid, title: title.trim() }, 'Shared in chat').then(r => { if (r) setTitle(''); })} />
         <Btn small kind="ghost" title={$t("app.screens.extras.B16.edit", "Edit")} onPress={() => startEdit(k)} />
         <Btn small kind="ghost" title={$t("app.screens.extras.B16.delete", "Delete")} disabled={busy} onPress={() => act('DELETE', `/addons/b16/packing/templates/${k.id}`, undefined, 'Kit deleted')} />
@@ -197,13 +205,13 @@ export function PackingKits({ route }: any) {
     </Card>
   </Screen>{toast}</View>;
 }
+export const PackingKits = withVault('PackingKits', PackingKitsScreen);
 
 // ---------------- Mood Weather ----------------
-const SKY_ICON: Record<string, string> = { sunny: '☀️', partly: '⛅', cloudy: '☁️', rainy: '🌧️', stormy: '⛈️' };
 const SKY_C: Record<string, string> = { sunny: '#F5A524', partly: '#C9A400', cloudy: '#8B8D98', rainy: '#3E63DD', stormy: '#6E56CF' };
 type Weather = { day: string; skies: { sky: string; label: string }[]; forecast: string | null; forecastLabel: string | null; counts: Record<string, number>; reported: number; members: number;
-  mine: { sky: string; note: string } | null; people: { user: U; sky: string | null; note: string }[]; week: { day: string; forecast: string | null; reports: number }[] };
-export function MoodWeather({ route }: any) {
+  mine: { sky: string; note: string } | null; people: { id?: string | null; user: U; sky: string | null; note: string }[]; week: { day: string; forecast: string | null; reports: number }[] };
+function MoodWeatherScreen({ route, navigation }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<Weather>(cid ? `/addons/b16/convs/${cid}/weather` : null); const { busy, act } = useAct(reload, show);
   const [note, setNote] = useState('');
@@ -212,7 +220,7 @@ export function MoodWeather({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ alignItems: 'center', backgroundColor: C.violetSoft }}>
         <Text style={T.tiny}>{$t("app.screens.extras.B16.group_forecast", "GROUP FORECAST")}</Text>
-        <Text style={{ fontSize: 56, marginTop: 4 }}>{d.forecast ? SKY_ICON[d.forecast] : '🌫️'}</Text>
+        {d.forecast ? <SkyIcon sky={d.forecast} size={64} /> : null}
         <Text style={T.h2}>{d.forecastLabel ?? 'No reports yet'}</Text>
         <Text style={T.small}>{d.reported} {$t("app.screens.extras.B16.of", "of")} {d.members} {$t("app.screens.extras.B16.reported_today", "reported today")}</Text>
       </Card>
@@ -222,31 +230,35 @@ export function MoodWeather({ route }: any) {
           {d.skies.map(s => <Pressable accessibilityRole="button" key={s.sky} disabled={busy} accessibilityLabel={s.label} accessibilityState={{ selected: d.mine?.sky === s.sky }}
             onPress={() => act('PUT', `/addons/b16/convs/${cid}/weather`, { sky: s.sky, note: note.trim() || d.mine?.note || '' }, `${s.label} — saved`)}
             style={{ alignItems: 'center', padding: 6, borderRadius: 14, borderWidth: 2, borderColor: d.mine?.sky === s.sky ? SKY_C[s.sky] : 'transparent' }}>
-            <Text style={{ fontSize: 28 }}>{SKY_ICON[s.sky]}</Text><Text style={T.tiny}>{d.counts[s.sky] ?? 0}</Text></Pressable>)}
+            <SkyIcon sky={s.sky} size={34} /><Text style={T.tiny}>{d.counts[s.sky] ?? 0}</Text></Pressable>)}
         </View>
         <Field value={note} onChangeText={setNote} maxLength={100} placeholder={d.mine?.note || 'Add a line (optional), then tap a sky'} />
         {d.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B16.clear_my_weather", "Clear my weather")} disabled={busy} onPress={() => act('DELETE', `/addons/b16/convs/${cid}/weather`, undefined, 'Cleared')} /> : null}
       </Card>
+      <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.extras.B16.mood_not_medical", "Everybody in this group sees it. This is not medical advice.")}</Text>
+      {d.mine?.sky === 'stormy' ? <Btn small kind="ghost" title={$t("app.screens.extras.B16.find_help_now", "Find help now")} onPress={() => navigation.navigate('PageView', { slug: 'sos-lane' })} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B16.today_in_the_group", "Today in the group")}</Text>
       {d.people.map(p => <Card key={p.user?.id} style={{ marginTop: S.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={{ fontSize: 22, marginRight: 10 }}>{p.sky ? SKY_ICON[p.sky] : '·'}</Text>
+          <View style={{ width: 28, marginRight: 10, alignItems: 'center' }}>{p.sky ? <SkyIcon sky={p.sky} size={26} /> : <Text style={T.small}>·</Text>}</View>
           <View style={{ flex: 1 }}><Text style={T.body}>{p.user?.name ?? 'Member'}</Text>{p.note ? <Text style={T.small}>“{p.note}”</Text> : !p.sky ? <Text style={T.small}>{$t("app.screens.extras.B16.not_reported_yet", "Not reported yet")}</Text> : null}</View>
+          {p.note && p.id ? <Btn small kind="ghost" icon="flag" title={$t("app.screens.extras.B16.report", "Report")} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'mood', id: p.id } })} /> : null}
         </View>
       </Card>)}
       <Text style={[T.h3, { marginTop: S.lg }]}>{$t("app.screens.extras.B16.last_7_days", "Last 7 days")}</Text>
       <Card style={{ marginTop: S.sm }}><View style={{ flexDirection: 'row' }}>
-        {d.week.map(w => <View key={w.day} style={{ flex: 1, alignItems: 'center' }}><Text style={{ fontSize: 20 }}>{w.forecast ? SKY_ICON[w.forecast] : '·'}</Text><Text style={T.tiny}>{w.day.slice(8)}</Text></View>)}
+        {d.week.map(w => <View key={w.day} style={{ flex: 1, alignItems: 'center' }}>{w.forecast ? <SkyIcon sky={w.forecast} size={24} /> : <Text style={T.small}>·</Text>}<Text style={T.tiny}>{w.day.slice(8)}</Text></View>)}
       </View></Card>
     </>}
   </Screen>{toast}</View>;
 }
+export const MoodWeather = withVault('MoodWeather', MoodWeatherScreen);
 
 // ---------------- Question of the Night ----------------
 type NightQ = { id: string; night: string; question: string; answered: boolean; theyAnswered: boolean; revealed: boolean; mine: string | null; theirs: string | null; them: U; at: number };
 type NightView = { open: boolean; opensAt: number; closesAt: number; localHour: number; tonight: NightQ | null; past: NightQ[] };
 const TZ = -new Date().getTimezoneOffset();
-export function NightQuestion({ route }: any) {
+function NightQuestionScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast();
   const [d, err, reload] = useLoad<NightView>(cid ? `/addons/b16/convs/${cid}/night?tz=${TZ}` : null); const { busy, act } = useAct(reload, show);
   const [text, setText] = useState('');
@@ -255,7 +267,7 @@ export function NightQuestion({ route }: any) {
     <Header title={$t("app.screens.extras.B16.question_of_the_night", "Question of the Night")} sub={$t("app.screens.extras.B16.one_question_each_night_answers_unlock_w", "One question each night — answers unlock when you both reply")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       {!d.open || !t ? <Card style={{ alignItems: 'center' }}>
-        <Text style={{ fontSize: 44 }}>🌙</Text>
+        <Icon name="clock" size={44} color={C.violet} />
         <Text style={[T.h3, { marginTop: 6, textAlign: 'center' }]}>{$t("app.screens.extras.B16.tonight_s_question_opens_at", "Tonight’s question opens at")} {String(d.opensAt).padStart(2, '0')}:00</Text>
         <Text style={[T.small, { textAlign: 'center', marginTop: 4 }]}>{$t("app.screens.extras.B16.come_back_this_evening_it_stays_open_unt", "Come back this evening — it stays open until")} {String(d.closesAt).padStart(2, '0')}:00.</Text>
       </Card> : <Card style={{ backgroundColor: C.violetSoft }}>
@@ -280,10 +292,11 @@ export function NightQuestion({ route }: any) {
     </>}
   </Screen>{toast}</View>;
 }
+export const NightQuestion = withVault('NightQuestion', NightQuestionScreen);
 
 // ---------------- Lost & Found Board ----------------
 type Lost = { id: string; kind: 'lost' | 'found'; item: string; details: string; place: string; by: U; mine: boolean; seen: U[]; iSaw: boolean; resolved: boolean; resolution: string; resolvedAt: number | null; at: number };
-export function LostFoundBoard({ route }: any) {
+function LostFoundBoardScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [status, setStatus] = useState<'open' | 'resolved'>('open');
   const [d, err, reload] = useLoad<Lost[]>(cid ? `/addons/b16/convs/${cid}/lost?status=${status}` : null); const { busy, act } = useAct(reload, show);
   const [kind, setKind] = useState<'lost' | 'found'>('lost'); const [item, setItem] = useState(''); const [place, setPlace] = useState(''); const [details, setDetails] = useState('');
@@ -325,6 +338,7 @@ export function LostFoundBoard({ route }: any) {
     {d && !d.length ? <Empty text={status === 'open' ? 'Nothing lost or found right now.' : 'No resolved posts yet.'} /> : null}
   </Screen>{toast}</View>;
 }
+export const LostFoundBoard = withVault('LostFoundBoard', LostFoundBoardScreen);
 
 export const SCREENS: Record<string, React.ComponentType<any>> = { RecipeSwap, WorkoutPair, PackingKits, MoodWeather, NightQuestion, LostFoundBoard };
 export const ENTRIES: AddonEntry[] = [

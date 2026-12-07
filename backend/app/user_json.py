@@ -87,34 +87,37 @@ ANY = D()
 WHO = E("everyone", "friends", "nobody")
 
 SETTINGS = {
-    "hush": D({"photoVisibility": WHO, "whoCanCall": WHO, "silenceUnknown": B, "typingVisible": B, "privateReactions": B, "allowUrgent": E("nobody", "friends"), "callDataSaver": B, "notif": F("messages", "groups", "calls", "moods", "previews", "senders", closed={"previews": False, "senders": False}), "defaultFadeSec": I(0, 10**9),
+    "travel": D({"off": L(S)}),   # R154: places and travel switches the person turned off
+    "hush": D({"mood": D({"post": B, "audience": E("friends", "close", "public", "selected"), "hours": I(0, 72), "glow": B, "city": B, "seen": B, "react": WHO, "reply": WHO},
+                         closed={"audience": "close", "glow": False, "city": False, "seen": False, "react": "nobody", "reply": "nobody"}),
+               "photoVisibility": WHO, "whoCanCall": WHO, "silenceUnknown": B, "typingVisible": B, "privateReactions": B, "allowUrgent": E("nobody", "friends"), "callDataSaver": B, "hideCallAddress": B, "notif": F("messages", "groups", "calls", "moods", "previews", "senders", closed={"previews": False, "senders": False}), "defaultFadeSec": I(0, 10**9),
                "bubbleTheme": S, "fontSize": S, "enterToSend": B, "blinkUnseen": B, "autoDownload": F("wifi", "cellular"), "chatLock": B, "blockScreenshots": B},
-              closed={"photoVisibility": "friends", "whoCanCall": "friends", "typingVisible": False, "blinkUnseen": True, "privateReactions": True, "allowUrgent": "nobody"}),
-    "quietHours": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": TZ, "weekend": D({"on": B, "from": HOUR, "to": HOUR})}),
-    "push": D({**{n: B for n in ("messages", "calls", "social", "money", "location", "account", "sound")}, "budgetPerHour": I(1, 1000)}), "pushPausedUntil": N, "digest": ANY, "postDefaults": D({"likesOff": B, "commentsOff": B}), "gamesOff": L(S), "discovery": D({"useLocation": B, "state": S}),   # privateChats (CAT10K M028): below, server only
+              closed={"photoVisibility": "friends", "whoCanCall": "friends", "typingVisible": False, "blinkUnseen": True, "privateReactions": True, "allowUrgent": "nobody", "hideCallAddress": True}),
+    "quietHours": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": TZ, "weekend": D({"on": B, "from": HOUR, "to": HOUR}), "days": D(every=D({"off": B, "from": HOUR, "to": HOUR}))}),
+    "push": D({**{n: B for n in ("messages", "calls", "social", "money", "location", "account", "sound")}, "budgetPerHour": I(1, 1000)}), "pushPausedUntil": N, "aiEnabled": B, "digest": ANY, "postDefaults": D({"likesOff": B, "commentsOff": B}), "privateChats": ANY, "gamesOff": L(S), "discovery": D({"useLocation": B, "state": S, "langs": L(S)}),   # CAT10K M028: hashes, audit, unlock (private_chats)
  "chatLists": L(D({"id": S, "name": S})), "starLabels": D(every=S), "activity": D(every=B),   # activity: kind -> on/off
     "privacyRules": D({k: HIDE for k in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats")},
                       closed={k: HideAll for k in ("hideOnlineFrom", "hideLastSeenFrom", "typingOffChats", "receiptsOffChats")}),
-    "notifRules": D({"priority": IDS, "mentionOnly": IDS, "sounds": D(every=D({"sound": S, "vibration": S})), "digest": D({"on": B, "everyMin": I(1, 100_000)})}),
+    "notifRules": D({"priority": IDS, "mentionOnly": IDS, "sounds": D(every=D({"sound": S, "vibration": S})), "digest": D({"on": B, "everyMin": I(1, 100_000), "atCount": I(0, 50)})}),
     "focus": D({"active": S, "until": N, "stats": D(every=I(0, 10**9)), "modes": D(every=D({
         "mute": F("hush", "glow"), "allowContacts": IDS, "allowChats": IDS, "allowGroups": IDS, "name": S,
         "schedule": D({"on": B, "from": HOUR, "to": HOUR, "tzOffsetMin": I(-10**6, 10**6), "days": L(I(0, 6))})}))}),
     "storageTools": D({"warnBytes": N, "overrides": D(every=F("photos", "videos"))}),
     "personalization": D({"activity": B, "crossModule": B, "at": N, "resetAt": N}, closed={"activity": False, "crossModule": False}),
+    "blinkStrangers": B, "search": D({"historyPaused": B, "personalized": B}, closed={"historyPaused": True}),   # unreadable: no strangers' Blinks (blink_order), nothing is remembered (search_pause)
     "mediaPrefs": D({"autoplay": S}),   # /me/media-prefs: always | wifi | never
     "passport": D({"visibility": S}),   # R78 /me/passport: public | friends | private (competitions.py)
     "nominee": D({"name": S, "relationship": S, "contact": S, "at": N}),
-    "safeSearch": B, "allowDuets": B, "showSettingsSearch": B, "recallClearedAt": N, "minPayout": N, "lang": S, "language": S,
+    "trustedDevices": L(S), "safeSearch": B, "allowDuets": B, "showSettingsSearch": B, "recallClearedAt": N, "minPayout": N, "lang": S, "language": S,
     "restrictedUntil": N, "suspendedAt": N, "deleteAt": N, "deleteRequestedAt": N, "deleteMovedAt": N, "deletedAt": N, "deletedBy": S, "guardianConsent": ANY,
     "totpLastStep": N, "totpPending": S,
-    "privateChats": ANY, "trustedDevices": IDS,   # CAT10K M028 lock PIN/recovery/unlock hashes (server only) · M027 trusted device ids
-    "search": D({"historyPaused": B, "personalized": B}), "savedSearches": L(ANY), "stories": D({"suggestions": B}),   # FSI-6/7 search prefs + saved searches · story suggestions (own routes)
+    "savedSearches": L(ANY), "stories": D({"suggestions": B}),   # FSI-6/7 search prefs + saved searches · story suggestions (own routes)
 }
 # Unreadable = still in force; the stored value is kept as it is. suspendedAt: the appeal window counts as not yet over.
 RESTRICTIONS = {"restrictedUntil": FAR, "suspendedAt": FAR, "deleteAt": FAR, "deleteRequestedAt": FAR, "deleteMovedAt": FAR, "deletedAt": FAR, "deletedBy": "unknown",
                 "guardianConsent": {}, "totpLastStep": FAR}
 SOCIAL = {
-    "privacy": D({"privateAccount": B, "teenSpace": B, "hideLikes": B, "commentGuard": B, "msgRequests": B, "searchEngines": B, "guardWords": IDS},
+    "privacy": D({"privateAccount": B, "teenSpace": B, "hideLikes": B, "commentGuard": B, "msgRequests": B, "searchEngines": B, "guardWords": IDS, "guardStrangers": B, "guardNew": B},
                  closed={"privateAccount": True, "teenSpace": True, "hideLikes": True, "commentGuard": True, "searchEngines": False}),
     "reactionPack": L(N), "lessons": IDS, "reminders": IDS, "profileMood": N, "interests": IDS, "onboarding": D({"step": S, "doneAt": N}),
     "vibe": D({"key": S, "title": S, "blurb": S}), "vibeQuiz": D({"answers": D(every=S), "at": N}),
@@ -122,7 +125,7 @@ SOCIAL = {
     "screenProtect": D({"glow": B}),   # R44 item 3 (screen_protect)
     "savedSearches": D({"glow": L(D({"q": S, "at": N})), "hush": L(D({"q": S, "at": N}))}),  # ONE LIST 923 (routes_saved_search)
 }
-SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False}), "social": D(SOCIAL)}
+SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False, "aiEnabled": False, "blinkStrangers": False}), "social": D(SOCIAL)}
 
 # The registry: every key server code reads or writes is in exactly one of these. Anything else a client sends is stored and echoed, and
 # no server code may use it (tests/test_user_json.py reads the source and fails otherwise).
@@ -130,7 +133,7 @@ SHAPES = {"settings": D(SETTINGS, closed={"allowDuets": False}), "social": D(SOC
 SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deleteMovedAt", "deletedAt", "deletedBy", "guardianConsent", "privateChats"}, "social": set()}
 # privateChats (CAT10K M028 lock PIN / recovery / unlock hashes) is SERVER: never echoed in /me or settings answers, never in a data export; private_chats.py writes it.
 # OWN_ROUTE: written only by their validated, audited routes; the free-form writers drop them (not refuse: older builds echo everything back).
-OWN_ROUTE = {"settings": {"mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "digest", "gamesOff", "discovery", "passport", "trustedDevices", "search", "savedSearches", "stories"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
+OWN_ROUTE = {"settings": {"travel", "trustedDevices", "mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "digest", "gamesOff", "discovery", "passport", "aiEnabled", "search", "savedSearches", "stories", "blinkStrangers"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
 CLIENT = {"settings": {"quietHours", "activity", "minPayout", "lang", "language", "showSettingsSearch"},
           "social": {"privacy", "reactionPack", "lessons", "reminders", "profileMood", "interests", "onboarding", "vibe", "vibeQuiz", "feedDial"}}
 
@@ -163,7 +166,8 @@ class Clean(TypeDecorator):
 def accept(kind: str, d: dict) -> dict:
     """What a free-form write may store. Raises 422 for a wrong type."""
     from fastapi import HTTPException
-    d = {k: v for k, v in d.items() if k not in OWN_ROUTE[kind]}
+    # aiEnabled: an old app's echo must not switch AI on again, but a "no" counts from wherever it comes.
+    d = {k: v for k, v in d.items() if k not in OWN_ROUTE[kind] or (kind == "settings" and k == "aiEnabled" and v is False)}
     # Early app builds keep quiet hours as a plain yes/no in their local store; the server keeps {on, from, to}, changed in Hush settings.
     if kind == "settings" and isinstance(d.get("quietHours"), bool): d.pop("quietHours")
     if bad := problem(kind, d): raise HTTPException(422, f"{bad}: wrong type")

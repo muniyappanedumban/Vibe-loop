@@ -106,6 +106,9 @@ def test_plan_change_applies_at_renewal(client, riya, admin):
 def test_admin_list_actions_events_and_rbac(client, riya, admin):
     setup(client, admin); sid = buy()
     assert client.get("/admin/subscriptions", headers=riya).status_code == 403
+    from app.cache import cache; cache.clear()
+    t = client.get("/admin/subscriptions/summary", headers=admin).json(); assert t["active"] >= 1 and t.keys() == {"active", "renewing7d", "late", "cancelled30d"}
+    assert client.get("/admin/subscriptions/summary", headers=riya).status_code == 403
     rows = client.get("/admin/subscriptions?status=active", headers=admin).json()
     assert any(r["id"] == sid and r["handle"] for r in rows)
     e = client.post(f"/admin/subscriptions/{sid}/action", json={"action": "extend", "days": 10, "reason": "goodwill"}, headers=admin).json()
@@ -131,6 +134,28 @@ def test_advance_all_lock_and_interval_setting(client, admin):
     assert r["changed"].get(sid) == "past_due"
     assert client.put("/admin/subscriptions/settings", json={"advanceEverySec": 5}, headers=admin).status_code == 400
     assert client.put("/admin/subscriptions/settings", json={"advanceEverySec": 60}, headers=admin).json()["advanceEverySec"] == 60
+
+
+def test_advance_all_takes_only_what_is_due_in_steps(client, admin, monkeypatch):
+    from app import routes_subs as S
+    setup(client, admin); monkeypatch.setattr(S, "AT_ONCE", 1)
+    late, soon, far = buy(), buy(user="u4"), buy(user="u5"); now = M.now_ms()
+    shift(late, renews_at=now - 1000); shift(soon, renews_at=now + DAY); shift(far, renews_at=now + 20 * DAY)
+    seen = []; real = S.advance; monkeypatch.setattr(S, "advance", lambda db, s, now=None: (seen.append(s.id), real(db, s, now))[1])
+    with SessionLocal() as db: r = S.advance_all(db)
+    assert {late, soon} <= set(seen) and far not in seen and r["changed"].get(late) == "past_due" and get(soon)[0] == "active"
+    seen.clear()
+    with SessionLocal() as db: S.advance_all(db)
+    assert not {late, soon, far} & set(seen)      # told once, and in its days of grace
+    db = SessionLocal(); db.get(S.SubLifecycle, late).grace_until = now - 1; db.commit(); db.close()
+    with SessionLocal() as db: assert S.advance_all(db)["changed"].get(late) == "expired"
+    shift(soon, renews_at=now - 1000); shift(far, renews_at=now - 1000); monkeypatch.setattr(S, "AT_ONCE", 50)      # one that fails doesn't stop the one beside it
+    def bad(db, s, now=None):
+        if s.id == soon: raise ValueError("broken")
+        return real(db, s, now)
+    monkeypatch.setattr(S, "advance", bad)
+    with SessionLocal() as db: r = S.advance_all(db)["changed"]
+    assert r.get(far) == "past_due" and soon not in r and get(soon)[0] == "active" and get(far)[0] == "past_due"
 
 
 def test_durations_trials_and_no_auto_renew(client, riya, admin):

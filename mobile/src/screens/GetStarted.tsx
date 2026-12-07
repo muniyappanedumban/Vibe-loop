@@ -4,13 +4,14 @@
 // POST /onboarding/follow). Progress is saved (POST /onboarding/progress), so it resumes; skipping is always allowed.
 // Admins choose which steps run (defaults.onboarding.steps); a step the server doesn't list is skipped here too.
 import { t as $t } from '../lib/config';
-import { registerPush } from '../lib/push';
+import { pushAnswered, registerPush } from '../lib/push';
 import { catalogOn, itemId } from '../lib/catalog10k';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Avatar, Row, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
+import { MyShortId } from '../components/ShortIdChip';
 import { call, online, useSession } from '../lib/api';
 import { useFeature } from '../lib/config';
 
@@ -84,13 +85,14 @@ export function GetStarted({ navigation }: any) {
     setBusy(true);
     try {
       if (sel.length) { const r = await call<{ following: number; requested: number }>('POST', '/onboarding/follow', { ids: sel }); show(`Following ${r.following}${r.requested ? ` · ${r.requested} requests sent` : ''}`); }
-      await finish();
+      await next('follow');
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const toggle = (arr: string[], v: string, max = 99) => (arr.includes(v) ? arr.filter(x => x !== v) : arr.length >= max ? arr : [...arr, v]);
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.GetStarted.get_started", "Get started")} sub={steps.length > 1 ? `Step ${steps.indexOf(step) + 1} of ${steps.length}` : 'Quick setup'} />
+      <MyShortId onCopied={() => show('ID copied')} />
       <StepArt step={step} />
       {err ? <LoadError msg={err} onRetry={load} /> : !ob ? <SkeletonCard media={false} /> : step === 'vibeQuiz' ? (vibe ? (<>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.GetStarted.you_re", "You're")} {vibe.title}</Text>
@@ -114,15 +116,15 @@ export function GetStarted({ navigation }: any) {
         {/* EM-17-013: say why before the phone's own permission prompt appears; skipping is fine */}
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.GetStarted.get_told_when_it_matters", "Get told when it matters")}</Text>
         <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.GetStarted.messages_and_calls_from_people_you_know_", "Messages and calls from people you know, replies to your Drops, and sign-in alerts. You choose each type later in Settings, and quiet hours keep nights calm. Your phone will ask next.")}</Text>
-        <Btn title={busy ? 'Asking…' : 'Allow notifications'} icon="bell" disabled={busy} onPress={() => run(async () => { const r = await registerPush(); show(r.message, r.ok ? undefined : 'err'); await next('notifications'); })} />
-        <Btn kind="ghost" title={$t("app.screens.GetStarted.not_now", "Not now")} style={{ marginTop: 8 }} disabled={busy} onPress={() => next('notifications')} />
+        <Btn title={busy ? 'Asking…' : 'Allow notifications'} icon="bell" disabled={busy} onPress={() => run(async () => { pushAnswered(); const r = await registerPush(); show(r.message, r.ok ? undefined : 'err'); await next('notifications'); })} />
+        <Btn kind="ghost" title={$t("app.screens.GetStarted.not_now", "Not now")} style={{ marginTop: 8 }} disabled={busy} onPress={() => { pushAnswered(); next('notifications'); }} />
       </>) : step === 'feedPrefs' ? (<>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.GetStarted.tune_your_stream", "Tune your Stream")}</Text>
         <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.GetStarted.you_can_change_this_any_time_from_the_st", "You can change this any time from the Stream dial.")}</Text>
         {([['friends', 'Posts from people you follow'], ['hype', 'Trending and new creators']] as const).map(([k, label]) => (
           <Card key={k} style={{ marginBottom: 8 }}>
             <Text style={[T.h3, { marginBottom: 8 }]}>{label}</Text>
-            <View style={{ flexDirection: 'row', gap: 8 }}>{LEVELS.map(l => <Chip key={l.l} label={l.l} active={Math.abs(dial[k] - l.v) < 0.17} onPress={() => setDial(d => ({ ...d, [k]: l.v }))} />)}</View>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{LEVELS.map(l => <Chip key={l.l} label={l.l} active={Math.abs(dial[k] - l.v) < 0.17} onPress={() => setDial(d => ({ ...d, [k]: l.v }))} />)}</View>
           </Card>))}
         <Btn title={busy ? 'Saving…' : 'Continue'} icon="check" disabled={busy} style={{ marginTop: S.md }} onPress={saveDial} />
       </>) : step === 'interests' ? (<>
@@ -133,9 +135,9 @@ export function GetStarted({ navigation }: any) {
       </>) : (<>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.GetStarted.people_you_might_like", "People you might like")}</Text>
         <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.GetStarted.based_on_what_you_picked_plus_popular_cr", "Based on what you picked, plus popular creators. Private accounts get a follow request.")}</Text>
-        {sugErr && !sug ? <Card><Text style={[T.small, { color: C.danger }]}>{sugErr}</Text><Btn small kind="ghost" title={$t("app.screens.GetStarted.try_again", "Try again")} onPress={loadSug} style={{ marginTop: 8 }} /></Card> : !sug ? <SkeletonCard media={false} /> : !sug.length ? <Card><Text style={T.small}>{$t("app.screens.GetStarted.no_suggestions_yet_you_can_find_people_a", "No suggestions yet. You can find people any time in Search.")}</Text></Card> :
+        {sugErr && !sug ? <Card><Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.small, { color: C.danger }]}>{sugErr}</Text><Btn small kind="ghost" title={$t("app.screens.GetStarted.try_again", "Try again")} onPress={loadSug} style={{ marginTop: 8 }} /></Card> : !sug ? <SkeletonCard media={false} /> : !sug.length ? <Card><Text style={T.small}>{$t("app.screens.GetStarted.no_suggestions_yet_you_can_find_people_a", "No suggestions yet. You can find people any time in Search.")}</Text></Card> :
           sug.map(x => (
-            <Card key={x.user.id} style={{ marginBottom: 8 }} onPress={() => setSel(s => toggle(s, x.user.id))}>
+            <Card holds key={x.user.id} style={{ marginBottom: 8 }} onPress={() => setSel(s => toggle(s, x.user.id))}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <Avatar name={x.user.name} hue={x.user.hue ?? 260} size={44} uri={abs(x.user.avatar)} />
                 <View style={{ flex: 1 }}>
@@ -147,7 +149,7 @@ export function GetStarted({ navigation }: any) {
                 <Chip label={sel.includes(x.user.id) ? (x.private ? '✓ Request' : '✓ Added') : 'Follow'} active={sel.includes(x.user.id)} onPress={() => setSel(s => toggle(s, x.user.id))} />
               </View>
             </Card>))}
-        <Btn title={busy ? 'Saving…' : sel.length ? `Follow ${sel.length} and finish` : 'Finish'} icon="check" disabled={busy} style={{ marginTop: S.lg }} onPress={follow} />
+        <Btn title={busy ? 'Saving…' : steps[steps.length - 1] !== 'follow' ? (sel.length ? `Follow ${sel.length} and continue` : 'Continue') : sel.length ? `Follow ${sel.length} and finish` : 'Finish'} icon="check" disabled={busy} style={{ marginTop: S.lg }} onPress={follow} />
       </>)}
       {ob || err ? <Btn kind="ghost" title={$t("app.screens.GetStarted.skip_for_now", "Skip for now")} style={{ marginTop: S.md }} disabled={busy} onPress={finish} /> : null}
       <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t("app.screens.GetStarted.your_interests_are_only_used_to_rank_you", "Your interests are only used to rank your Stream and for privacy-safe ad topics. You can change them in Ad preferences.")}</Text>

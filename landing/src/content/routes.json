@@ -1,8 +1,8 @@
 [
   {
     "path": "/",
-    "title": "VibeLoop by Dendo — share, chat and create with your people",
-    "description": "VibeLoop is a social app from Dendo, crafted in Dharmapuri, Tamil Nadu: Glow for posts and discovery, Hush for private chats and calls, plus Loops, Blinks and Hoods.",
+    "title": "VibeLoop — share, chat and create with your people",
+    "description": "VibeLoop is a social app crafted in Dharmapuri, Tamil Nadu: Glow for posts and discovery, Hush for private chats and calls, plus Loops, Blinks and Hoods.",
     "index": true
   },
   {
@@ -91,37 +91,19 @@
   },
   {
     "path": "/products",
-    "title": "Dendo apps — food delivery, rides, parcels and VibeLoop",
-    "description": "All apps from Dendo: Dendo food delivery, Dendo Restaurant Partner, Dendo Delivery Partner, Nxa Ride, Nxa Ride Partner and VibeLoop.",
-    "index": true
-  },
-  {
-    "path": "/products/dendo",
-    "title": "Dendo — food delivery from your favourite local restaurants | Dendo",
-    "description": "Dendo is Dendo's food delivery app: order from nearby restaurants, track your order live from kitchen to doorstep, and pay with UPI, cards, wallets or cash.",
-    "index": true
-  },
-  {
-    "path": "/products/dendo-restaurant-partner",
-    "title": "Dendo Restaurant Partner — run your kitchen on Dendo | Dendo",
-    "description": "Dendo Restaurant Partner helps restaurants, cafés, hotels, bakeries and cloud kitchens manage orders, menus, hours and performance in one app.",
-    "index": true
-  },
-  {
-    "path": "/products/dendo-delivery-partner",
-    "title": "Dendo Delivery Partner — deliver with Dendo | Dendo",
-    "description": "Deliver with Dendo full-time or part-time across Tamil Nadu and Karnataka. Zero joining fee, payouts twice a week, bonuses and 24/7 support.",
+    "title": "Our other apps — Nxa Ride rides and parcels | VibeLoop",
+    "description": "Other apps from the team behind VibeLoop: Nxa Ride for cabs, autos, bikes, EVs and parcels, and Nxa Ride Partner for drivers.",
     "index": true
   },
   {
     "path": "/products/nxa-ride",
-    "title": "Nxa Ride — cabs, autos, bikes, EVs and parcels | Dendo",
-    "description": "Nxa Ride by Dendo: book cabs, autos, bikes and EV rides or send parcels, with upfront fares, OTP-verified starts, live tracking and in-app SOS.",
+    "title": "Nxa Ride — cabs, autos, bikes, EVs and parcels | VibeLoop",
+    "description": "Nxa Ride: book cabs, autos, bikes and EV rides or send parcels, with upfront fares, OTP-verified starts, live tracking and in-app SOS.",
     "index": true
   },
   {
     "path": "/products/nxa-ride-partner",
-    "title": "Nxa Ride Partner — the app for drivers | Dendo",
+    "title": "Nxa Ride Partner — the app for drivers | VibeLoop",
     "description": "Drive with Nxa: flexible hours, instant ride requests, built-in navigation, in-app chat, transparent earnings and fast bank payouts.",
     "index": true
   },
@@ -163,8 +145,8 @@
   },
   {
     "path": "/about",
-    "title": "About Dendo — VibeLoop",
-    "description": "VibeLoop is a product of Dendo, crafted in Dharmapuri, Tamil Nadu. Our mission, the Dendo story, founder Muniyappan Edumban, Nxa Ride and all Dendo apps.",
+    "title": "About VibeLoop",
+    "description": "VibeLoop is crafted in Dharmapuri, Tamil Nadu. Our mission, our story, founder Muniyappan Edumban and our other apps.",
     "index": true
   },
   {
@@ -176,7 +158,7 @@
   {
     "path": "/contact",
     "title": "Contact — VibeLoop",
-    "description": "Contact the VibeLoop team at DENDO by email or the contact form.",
+    "description": "Contact the VibeLoop team by email or the contact form.",
     "index": true
   },
   {
@@ -188,7 +170,7 @@
   {
     "path": "/terms",
     "title": "Terms of service — VibeLoop",
-    "description": "VibeLoop terms of service from DENDO.",
+    "description": "VibeLoop terms of service.",
     "index": true
   },
   {
@@ -200,7 +182,7 @@
   {
     "path": "/refund",
     "title": "Refund and cancellation policy — VibeLoop",
-    "description": "How to cancel a paid VibeLoop feature, when DENDO refunds a payment and how refunds are paid back.",
+    "description": "How to cancel a paid VibeLoop feature, when a payment is refunded and how refunds are paid back.",
     "index": true
   },
   {

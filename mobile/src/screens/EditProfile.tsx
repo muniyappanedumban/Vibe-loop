@@ -1,5 +1,9 @@
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
 import { useUnsavedGuard } from '../lib/unsaved';
+import { ProfileThemeCard } from '../components/ProfileThemeCard';
+import { usePassportOn } from './Passport';
+import { ProfileSongCard } from '../components/ProfileSong';
+import { HomeDistrict } from '../components/HomeDistrict';
 import { t as $t } from '../lib/config';
 import { Pop } from '../lib/motionKit';
 import { IN_STATES } from '../lib/india';
@@ -38,7 +42,7 @@ export function EditProfile({ navigation, route }: any) {
   const [saved, setSaved] = useState(0); const [allTags, setAllTags] = useState(false);   // glow.edit_profile_save
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
-  const ins = useSafeAreaInsets(); const [f, setF] = useState<any>({}); const [busy, setBusy] = useState(false);
+  const ins = useSafeAreaInsets(); const [f, setF] = useState<any>({}); const passportOn = usePassportOn(); const [busy, setBusy] = useState(false);
   useEffect(() => { if (!p) chat.loadAll().catch(() => {}); }, []);
   const base = React.useRef<string>('');
   useEffect(() => { if (p) setF({ name: p.name, tagline: (p as any).tagline ?? '', social_bio: p.social_bio, chat_bio: p.chat_bio, pronouns: p.pronouns ?? '', links: (p.links ?? []).join(' '), state: p.state ?? '', last_seen_visible: p.last_seen_visible !== false, avatar_social: p.avatar_social, avatar_chat: p.avatar_chat, cover: p.cover, profile_video: p.profile_video }); }, [p]);
@@ -57,8 +61,9 @@ export function EditProfile({ navigation, route }: any) {
     try { const r = await uploadMedia(v.uri, v.mime, v.name); setF((x: any) => ({ ...x, profile_video: r.url })); show('Video ready — tap Save'); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const save = async () => {
+    if (!p) return show('Your profile hasn’t loaded yet. Nothing was changed.', 'err');   // else empty fields would be saved over it
     setBusy(true);
-    try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, 3); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); useChat.setState({ profile: r }); setSaved(n => n + 1); show('Profile saved'); markClean(); setTimeout(() => navigation.goBack(), 600); }
+    try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, 3); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); base.current = '';   /* what came back is the new starting point: nothing is unsaved */ useChat.setState({ profile: r }); setSaved(n => n + 1); show('Profile saved'); markClean(); setTimeout(() => navigation.goBack(), 600); }
     catch (e: any) { revealFor(e.message); show(e.message, 'err'); } finally { setBusy(false); }
   };
   // A refused field may sit in a closed section: open the section the error is about, so the person sees what to fix.
@@ -87,6 +92,7 @@ export function EditProfile({ navigation, route }: any) {
         right={f.profile_video ? <Btn small kind="ghost" title={$t("app.screens.EditProfile.remove", "Remove")} onPress={() => setF((x: any) => ({ ...x, profile_video: null }))} /> : undefined} />
       </Card>
       </CollapsibleSection>
+      {which === 'social' ? <>{passportOn ? <Btn small kind="ink" title={$t("app.screens.EditProfile.passport", "Creator Passport")} onPress={() => navigation.navigate('Passport')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}<ProfileThemeCard show={show} /><ProfileSongCard show={show} /></> : null}
       <CollapsibleSection screen="EditProfile" id="basics" index={0} title={$t("app.screens.EditProfile.basics", "Basics")}>
       <Card>
         <Field label={$t("app.screens.EditProfile.display_name", "Display name")} value={f.name ?? ''} onChangeText={v => setF({ ...f, name: v })} maxLength={40} />
@@ -115,6 +121,7 @@ export function EditProfile({ navigation, route }: any) {
       <Card>
         <Text style={T.tiny}>{$t("app.screens.EditProfile.state_optional_for_local_hoods_promos_ta", "STATE (OPTIONAL · for local Hoods & promos · tap again to clear)")}</Text>
         <StatePicker value={f.state} onChange={state => setF({ ...f, state })} />
+        {(f.state ?? '') === (p?.state ?? '') ? <HomeDistrict state={p?.state ?? ''} /> : null}{/* a district belongs to the saved state */}
       </Card>
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="lastseen" index={6} title={$t("app.screens.EditProfile.last_seen", "Last seen")} summary={f.last_seen_visible ? 'On' : 'Off'}>
@@ -130,7 +137,7 @@ export function EditProfile({ navigation, route }: any) {
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.EditProfile.only_your_display_name_is_needed_everyth", "Only your display name is needed. Everything else is optional.")}</Text>
     </Screen>
     <View style={{ paddingHorizontal: S.lg, paddingTop: 8, paddingBottom: 16 + ins.bottom, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line }}>
-      <Pop motionKey="glow.edit_profile_save" trigger={saved}><Btn title={busy ? 'Saving…' : saved ? '✓ Saved' : 'Save profile'} icon="check" disabled={busy} onPress={save} /></Pop>
+      <Pop motionKey="glow.edit_profile_save" trigger={saved}><Btn title={busy ? 'Saving…' : saved ? 'Saved' : 'Save profile'} icon="check" disabled={busy} onPress={save} /></Pop>
     </View>{toast}</KeyboardAvoidingView>
   );
 }

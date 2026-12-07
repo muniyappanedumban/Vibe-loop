@@ -1,3 +1,4 @@
+import { useBusinessName } from '../lib/businessName';
 // Public pages that Google Play asks for: account deletion (without the app) and standards against child sexual abuse and exploitation (CSAE).
 // They say what the app and the server do today. Waiting times and what is kept: backend/app/routes_trust.py. DRAFT until the owner has approved the words.
 import { Link } from 'react-router-dom';
@@ -11,7 +12,7 @@ function Shell({ title, crumb, intro, children }: { title: string; crumb: string
     <>
       <Crumbs trail={[{ label: crumb }]} />
       <section className="container page-hero" style={{ paddingBottom: 'var(--section-y)' }}>
-        <span className="eyebrow">VibeLoop by {COMPANY.legalName}</span>
+        <span className="eyebrow">VibeLoop</span>
         <h1>{title}</h1>
         <p className="lead">{intro}</p>
         <div className="prose" style={{ marginTop: 'var(--s-6)' }}>{children}</div>
@@ -50,8 +51,9 @@ export function DeleteAccount() {
 }
 
 export function ChildSafety() {
+  const COMPANY_LEGAL = useBusinessName();
   return (
-    <Shell title="VibeLoop child safety standards" crumb="Child safety standards" intro={`These are the standards of VibeLoop, an app by ${COMPANY.legalName}, against child sexual abuse and exploitation (CSAE).`}>
+    <Shell title="VibeLoop child safety standards" crumb="Child safety standards" intro={`These are the standards of VibeLoop, an app by ${COMPANY_LEGAL}, against child sexual abuse and exploitation (CSAE).`}>
       <h2>What we don't allow</h2>
       <p>VibeLoop doesn't allow child sexual abuse and exploitation in any form. This covers posts, profiles, comments, messages, groups, calls and links, and also drawn, edited or AI-made content. Nobody may:</p>
       <ul>
@@ -61,7 +63,7 @@ export function ChildSafety() {
       </ul>
       <h2>How to report it</h2>
       <ul>
-        <li><strong>In the app:</strong> open the menu on a post and choose <strong>Report post</strong>, or open <strong>Speak Up</strong> in Help &amp; Support and choose <strong>Child safety</strong> to report a person, a message or anything else. Child safety reports are marked urgent.</li>
+        <li><strong>In the app:</strong> open the menu on a post and choose <strong>Report post</strong>, or open <strong>Helpdesk</strong>, choose <strong>Report something</strong>, then <strong>Child safety</strong>, to report a person, a message or anything else. Child safety reports are marked urgent.</li>
         <li><strong>Without the app:</strong> email <a href={mail('Child safety')}>{COMPANY.email}</a> with the subject "Child safety".</li>
       </ul>
       <p><strong>Please don't download, copy or send us the images or videos.</strong> Tell us the @ID and where you saw it.</p>
@@ -75,7 +77,7 @@ export function ChildSafety() {
       <h2>Who can have an account</h2>
       <p>VibeLoop is for adults: you must be 18 or older to create an account. If you think a child has an account, please report it. See our <Link to="/terms">terms</Link> and <Link to="/privacy">privacy policy</Link>.</p>
       <h2>Child safety contact</h2>
-      <p>{COMPANY.legalName}, email <a href={mail('Child safety')}>{COMPANY.email}</a>, subject "Child safety".</p>
+      <p>{COMPANY_LEGAL}, email <a href={mail('Child safety')}>{COMPANY.email}</a>, subject "Child safety".</p>
     </Shell>
   );
 }

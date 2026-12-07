@@ -27,6 +27,7 @@ router = APIRouter()
 STEPS = ["welcome", "profile", "vibeQuiz", "interests", "privacy", "feedPrefs", "follow", "hushIntro", "notifications", "done"]
 from . import interests as _INT  # noqa: E402  FSI-2 catalogue (replaces the hardcoded list)
 router.include_router(_INT.router)
+INTERESTS = _INT.SEED   # the starting list: public pages and ad targeting still read it
 
 # Each option feeds interests and a vibe vote; `pace` sets Feed Dial "hype" and `circle` sets "friends".
 QUIZ = [
@@ -119,7 +120,7 @@ def quiz(b: QuizIn, u: M.User = Depends(current_user), db: Session = Depends(get
     if len(picked) < 3: raise HTTPException(400, "Answer at least 3 questions")
     votes = Counter(o["vibe"] for o in picked if "vibe" in o)
     key = votes.most_common(1)[0][0] if votes else "chill"
-    ints = [i for i, _ in Counter(i for o in picked for i in o.get("interests", [])).most_common(6)]
+    offered = {i["name"] for i in _INT.catalog(db, "glow", "en", u.state or None)}; ints = [i for i, _ in Counter(i for o in picked for i in o.get("interests", []) if i in offered).most_common(6)]
     dial = {"friends": next((o["friends"] for o in picked if "friends" in o), 0.5), "hype": next((o["hype"] for o in picked if "hype" in o), 0.5)}
     vibe = {"key": key, "title": VIBES[key][0], "blurb": VIBES[key][1]}
     _social(u, vibe=vibe, vibeQuiz={"answers": b.answers, "at": M.now_ms()}); db.commit()
@@ -198,6 +199,8 @@ class FollowIn(BaseModel):
 def follow_many(b: FollowIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u)
     from .routes_v6 import follow_toggle
+    from .v2common import glow_off
+    if glow_off(db, u): return {"results": {x[:40]: "skipped" for x in b.ids}, "following": 0, "requested": 0}      # nobody gets stuck in the first steps
     res = {}
     for t in dict.fromkeys(x[:40] for x in b.ids):
         x = db.get(M.User, t)

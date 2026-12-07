@@ -131,9 +131,10 @@ def test_jwt_rules(client, riya):
 def test_production_config_guard():
     from app.config import production_problems
     good = {"DATABASE_URL": "postgresql+psycopg://db/vl", "JWT_SECRET": "j" * 40, "APPROVAL_SECRET": "a" * 40, "OTP_SECRET": "o" * 40,
-            "MASTER_KEY": "m" * 44, "CORS_ORIGINS": "https://app.example.com", "DEMO_OTP": "0"}
+            "MASTER_KEY": "m" * 44, "CORS_ORIGINS": "https://app.example.com", "DEMO_OTP": "0", "AI_HASH_KEY": "h" * 40,
+            "PII_INDEX_KEY": "p" * 40, "MEDIA_LINK_KEY": "k" * 40, "HMAC_ROOT_KEY": "r" * 40}   # + AI_HASH_KEY (R104, CE) + PII_INDEX_KEY (R113, CE)
     assert production_problems(good) == []
-    for k in ("DATABASE_URL", "JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "CORS_ORIGINS"):
+    for k in ("DATABASE_URL", "JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "CORS_ORIGINS", "AI_HASH_KEY", "PII_INDEX_KEY", "MEDIA_LINK_KEY", "HMAC_ROOT_KEY"):
         assert any(k in p for p in production_problems({**good, k: ""})), k
     assert any("DEMO_OTP" in p for p in production_problems({**good, "DEMO_OTP": "1"}))
     assert any("DEMO_OTP" in p for p in production_problems({k: v for k, v in good.items() if k != "DEMO_OTP"}))
@@ -141,6 +142,36 @@ def test_production_config_guard():
     assert any("SANDBOX_MONEY" in p for p in production_problems({**good, "SANDBOX_MONEY": "1"}))
     assert any("different" in p for p in production_problems({**good, "APPROVAL_SECRET": "j" * 40}))
     assert any("32" in p for p in production_problems({**good, "JWT_SECRET": "short"}))
+    for same in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY"):                       # the AI key is its own
+        assert any("AI_HASH_KEY must differ" in p for p in production_problems({**good, "AI_HASH_KEY": good[same]})), same
+    assert any("AI_HASH_KEY must be at least" in p for p in production_problems({**good, "AI_HASH_KEY": "short"}))
+    for same in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY"):         # the email/phone index key is its own (R113)
+        assert any("PII_INDEX_KEY must differ" in p for p in production_problems({**good, "PII_INDEX_KEY": good[same]})), same
+    for other in ("HMAC_ROOT_KEY", "MEDIA_LINK_KEY"): assert any("PII_INDEX_KEY must differ" in p for p in production_problems({**good, other: good["PII_INDEX_KEY"]})), other
+    assert any("PII_INDEX_KEY must be at least" in p for p in production_problems({**good, "PII_INDEX_KEY": "short"}))
+    for same in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY"):         # the media-link key is its own too
+        assert any("MEDIA_LINK_KEY must differ" in p for p in production_problems({**good, "MEDIA_LINK_KEY": good[same]})), same
+    assert any("MEDIA_LINK_KEY must be at least" in p for p in production_problems({**good, "MEDIA_LINK_KEY": "short"}))
+
+
+def test_media_links_use_their_own_key(monkeypatch):
+    """R23 LOW-1: every media link signature changes with MEDIA_LINK_KEY and never with JWT_SECRET."""
+    from app import config, routes_media as RM, media_rights as MR, media_scope as MS
+    sigs = lambda: (RM._media_sig("a.png", 9), RM._grp_sig("a.png", "u", "c", 9), RM._scan_sig("a.png", 9), RM._snap_sig("a.png", 9), MR.dl_sig("a.png", 9), MS._sig("a.png", "u", 9))
+    s1 = sigs()
+    monkeypatch.setattr(config, "JWT_SECRET", "rotated" * 6); assert sigs() == s1
+    monkeypatch.setattr(config, "MEDIA_LINK_KEY", "other" * 8); assert all(a != b for a, b in zip(sigs(), s1))
+
+
+def test_ai_hashes_use_their_own_key(monkeypatch):
+    """Search-query/click hashes and Saathi's person hash change with AI_HASH_KEY and never with JWT_SECRET (a sign-in key rotation after a leak
+    must not reset or expose them)."""
+    from app import config, ai_search as S, ai_saathi as A
+    a1, s1 = A._who("usr_x"), S.qkey("hello") if hasattr(S, "qkey") else None
+    monkeypatch.setattr(config, "JWT_SECRET", "rotated" * 6)
+    assert A._who("usr_x") == a1 and (s1 is None or S.qkey("hello") == s1)
+    monkeypatch.setattr(config, "AI_HASH_KEY", "other" * 8)
+    assert A._who("usr_x") != a1
 
 def test_prod_refuses_to_start_without_secrets():
     import os, subprocess, sys
@@ -250,3 +281,15 @@ def test_non_media_files_download_as_attachment(client, riya):
     exe = client.post("/uploads", headers=riya, json={"filename": "x.exe", "size": 10}); assert exe.status_code == 415
     sid = client.post("/uploads", headers=riya, json={"filename": "fake.pdf", "size": 10}).json()["uploadId"]
     assert client.put(f"/uploads/{sid}/chunk?offset=0", headers={**riya, "Content-Type": "application/octet-stream"}, content=b"MZ\x90\x00binary").status_code == 415
+
+def test_browsers_may_send_every_header_the_clients_use(client):
+    """The admin panel, the Ads Manager and the web app are on other addresses than the API: a header that isn't allowed blocks the whole call."""
+    import pathlib, re
+    root = pathlib.Path(__file__).resolve().parents[2]; used = {"authorization", "content-type"}
+    for d in ("admin/src", "web/src", "mobile/src"):
+        for f in (root / d).rglob("*.ts*"):
+            used |= {h.lower() for h in re.findall(r"""headers\[['"](X-[A-Za-z0-9-]+)['"]\]|['"](x-[a-z0-9-]+)['"]\s*:(?!\s*['"])""", f.read_text(errors="ignore")) for h in h if h}
+    assert "x-step-up" in used and "x-chunk-sha256" in used, used
+    for h in sorted(used):
+        r = client.options("/me", headers={"Origin": "http://localhost:5173", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": h})
+        assert r.status_code == 200, h

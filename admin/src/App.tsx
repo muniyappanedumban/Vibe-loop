@@ -1,11 +1,16 @@
-import { Fragment, createContext, useContext, useEffect, useMemo, useReducer, useState } from 'react';
+import { AskWindow, ask, sure, tell } from './Ask';
+import { Fragment, createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { MADE_BY } from './madeBy';
+import { featureOn, registryDefaults, type RegRow } from './switchState';
 import { PendingPlans } from './pages/PriceParts';
+import { AppDesigns } from './pages/AppDesigns';
 import { Blueprint } from './pages/Blueprint';
 import { KycDesk } from './pages/KycDesk';
 import { AppFamily } from './pages/AppFamily';
 import { WorkDesk } from './pages/WorkDesk';
 import { Approvals } from './pages/Approvals';
+import { ContentApprovals } from './pages/ContentApprovals';
+import { SettingsApprovals } from './pages/SettingsApprovals';
 import { TxMonitor } from './pages/TxMonitor';
 import { Retention } from './pages/Retention';
 import { WorkPricing } from './pages/WorkPricing';
@@ -14,6 +19,47 @@ import { GamesDesk } from './pages/GamesDesk';
 import { SmartFilters } from './pages/SmartFilters';
 import { SwitchDesk } from './pages/SwitchDesk';
 import { GameRewards } from './pages/GameRewards';
+import { Competitions } from './pages/Competitions';
+import { Internships } from './pages/Internships';
+import { AcademyLessons } from './pages/AcademyLessons';
+import { ProfessionPrices } from './pages/ProfessionPrices';
+import { EarnSwitches } from './pages/EarnSwitches';
+import { FeatureSchedules } from './pages/FeatureSchedules';
+import { GlowDiscovery } from './pages/GlowDiscovery';
+import { Moods } from './pages/Moods';
+import { StaffAccess } from './pages/StaffAccess';
+import { OwnRoles } from './pages/OwnRoles';
+import { LeadsDesk } from './pages/LeadsDesk';
+import { TrustDesk } from './pages/TrustDesk';
+import { EmergencyDesk } from './pages/EmergencyDesk';
+import { SafetyDesk } from './pages/SafetyDesk';
+import { ChildSafety } from './pages/ChildSafety';
+import { Breaches } from './pages/Breaches';
+import { SafetyTools } from './pages/SafetyTools';
+import { WordRules } from './pages/WordRules';
+import { OpenWork } from './pages/OpenWork';
+import { AccountTools } from './pages/AccountTools';
+import { Commission } from './pages/Commission';
+import { SystemCheck } from './pages/SystemCheck';
+import { FestivalThemes } from './pages/FestivalThemes';
+import { NoticeWords } from './pages/NoticeWords';
+import { Zones } from './pages/Zones';
+import { PersonBilling } from './pages/PersonBilling';
+import { Coupons } from './pages/Coupons';
+import { Costs } from './pages/Costs';
+import { AiModels } from './pages/AiModels';
+import { SettingsHealth } from './pages/SettingsHealth';
+import { ModuleStats } from './pages/ModuleStats';
+import { CallsDesk } from './pages/CallsDesk';
+import { SafetyRules } from './pages/SafetyRules';
+import { SubscriptionsDesk } from './pages/SubscriptionsDesk';
+import { TaxDesk } from './pages/TaxDesk';
+import { AccessDesk } from './pages/AccessDesk';
+import { PublicWebsite } from './pages/PublicWebsite';
+import { ProfessionCertificates } from './pages/ProfessionCertificates';
+import { StudioAdmin } from './pages/StudioAdmin';
+import { OneTapDesk } from './pages/OneTapDesk';
+import { ThemeModeration } from './pages/ThemeModeration';
 import { PrivacyControls } from './pages/PrivacyControls';
 import { StepUpSheet } from './StepUp';
 import { PromotionCentre } from './pages/PromotionCentre';
@@ -25,11 +71,17 @@ import { Catalog10k } from './pages/Catalog10k';
 import { Campaigns } from './pages/Campaigns';
 import { GrievanceDesk } from './pages/GrievanceDesk';
 import { PayoutRail, PayoutSend } from './pages/PayoutSend';
+import { IdeaBoard } from './pages/IdeaBoard';
+import { LegalDesk } from './pages/LegalDesk';
+import { ReconDaily } from './pages/ReconDaily';
+import { AddonDesk } from './pages/AddonDesk';
 import { DisputesPage } from './pages/Disputes';
 import { GeoIndia } from './pages/GeoIndia';
 import { PayMethods } from './pages/PayMethods';
 import { BadgeDesk } from './pages/BadgeDesk';
 import { MotionGraphics } from './pages/MotionGraphics';
+import { MoneyPauses, RefundRequests } from './pages/RefundRequests';
+import { DisputeReview, LinePicker, type MediaLine } from './pages/MoneyReview';
 import { Translations } from './pages/Translations';
 import { AppearancePage } from './pages/Appearance';
 import { RegionalTrends } from './pages/RegionalTrends';
@@ -38,23 +90,27 @@ import { RightsRegistry } from './pages/RightsRegistry';
 import { UploadRights } from './pages/UploadRights';
 import { AdsDesk } from './pages/AdsDesk';
 import { PromoLinks } from './pages/PromoLinks';
+import { AssessmentItems } from './pages/AssessmentItems';
+import { RefundTools } from './pages/StaffTools';
 import { ReachOverview } from './pages/ReachOverview';
 import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { AllKeys } from './pages/AllKeys';
-import type { Dispatch, ReactNode } from 'react';
-import { initialState, reducer, ROLES, DEFAULT_FLAGS, defaultSettings } from './store';
-import type { Action, State } from './store';
+import type { ReactNode } from 'react';
+import { ROLES, DEFAULT_FLAGS, defaultSettings } from './store';
 import { STAFF_ROLES } from './store';
 import type { Settings, SettingsSection, Staff } from './store';
 import { Icon, Logo } from './icons';
+import { VibeMojiPicture } from './pages/VibeMojiPicture';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoji';
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
-import { NAV_GROUPS, HELP, groupOf, loadFavs, saveFavs } from './nav';
+import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
 import { NEXT, showsIntro } from './pageIntro';
+import { istToMs, msToIst } from './schedules';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
+import { tagLike, was } from './settingsTag';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { SectionsPage } from './pages/Sections';
 import { BiPage } from './pages/BiPage';
@@ -68,12 +124,14 @@ import { AppFeedbackPage } from './pages/AppFeedback';
 import { EarnBooksPage } from './pages/EarnBooks';
 import { ChannelsPage } from './pages/Channels';
 import { LocationPage } from './pages/Location';
+import { TravelPage } from './pages/Travel';
 import { VitalsPage } from './pages/Vitals';
 import { WebPropertiesPage } from './pages/WebProperties';
+import { limitRows } from './limitRows';
+import { PriceComparePage } from './pages/PriceCompare';
+import { MarketingPlansPage } from './pages/MarketingPlans';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 
-/* Demo-only state (abuse rules / flagged accounts) — everything else comes from the API. */
-const Ctx = createContext<{ s: State; dispatch: Dispatch<Action> }>(null!);
 
 export const PAGES = [  // one page per line: new pages are new lines, so parallel PRs merge cleanly
   ['dashboard', 'Mission Control'],
@@ -81,7 +139,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['moderation', 'Mod Queue'],
   ['payouts', 'Cashouts'],
   ['health', 'Vitals'],
-  ['costs', 'Burn Rate'],
+  ['costs', 'What VibeLoop costs'],
   ['flags', 'Switchboard'],
   ['audit', 'Paper Trail'],
   ['privacy', 'Privacy Desk'],
@@ -91,6 +149,9 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['scan', 'Scan Queue'],
   ['incidents', 'Incidents'],
   ['extras', 'Extras'],
+  ['addondesk', 'Add-ons desk'],
+  ['ideas', 'Ideas'],
+  ['legaldesk', 'Business name & documents'],
   ['revenue', 'Revenue Pulse'],
   ['analytics', 'Pulse Analytics'],
   ['bi', 'Business Intel'],
@@ -104,9 +165,11 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['statusnotices', 'Status Page'],
   ['appfeedback', 'App Feedback'],
   ['location', 'Maps & Location'],
+  ['travel', 'Places & Travel'],
   ['announcements', 'Megaphone'],
   ['campaigns', 'Campaigns'],
   ['roles', 'Role Matrix'],
+  ['staffaccess', 'Staff Access Limits'],
   ['navigation', 'Nav Builder'],
   ['blueprint', 'Blueprint'],
   ['themes', 'Theme Studio'],
@@ -115,16 +178,51 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['catalog10k', 'Feature Catalogue (10k)'],
   ['userapp', 'User App Settings'],
   ['switches', 'All Switches'],
+  ['schedules', 'Scheduled Switches'],
+  ['discovery', 'Glow Discovery Limits'],
+  ['moods', 'Moods'],
+  ['workdesk', 'Work Desk'],
+  ['leads', 'Leads'],
+  ['trustdesk', 'Trust & Seals'],
+  ['emergency', 'Emergency Info Access'],
+  ['safetydesk', 'Safety Alerts & Rules'],
+  ['childsafety', 'Child Safety'],
+  ['safetytools', 'Live Rooms, Sign-ups & Labels'],
+  ['wordrules', 'Word Lists & Limits'],
+  ['openwork', 'Open Work'],
+  ['accounttools', 'Account Tools'],
+  ['commission', 'Creator Shares'],
+  ['systemcheck', 'App Quality & Switch Check'],
+  ['breaches', 'Personal-Data Breaches'],
+  ['professioncerts', 'Certificates by profession'],
+  ['publicwebsite', 'Public website'],
+  ['accessdesk', 'Access & Credits'],
+  ['subsdesk', 'Subscriptions'],
+  ['safetyrules', 'Blocked content'],
+  ['callsdesk', 'Call switches'],
+  ['festivals', 'Festival themes'],
+  ['noticewords', 'Notice wording'],
+  ['aimodels', 'AI models'],
+  ['coupons', 'Coupon codes'],
+  ['personbilling', "One person's billing"],
+  ['settingshealth', 'Settings health'],
+  ['studioadmin', 'Studio Tools'],
+  ['onetap', 'OneTap Orders'],
+  ['themesmod', 'Shared Themes'],
   ['gamesdesk', 'Games'],
   ['smartfilters', 'Smart Filters'],
   ['switchdesk', 'Switch Desk'],
   ['gamerewards', 'Game Rewards'],
+  ['competitions', 'Competitions'],
+  ['internships', 'Internships'],
   ['privacyctl', 'Privacy Controls'],
   ['sections', 'Screen Sections'],
   ['screens', 'Screen Switches'],
   ['limits', 'Feature Dials'],
   ['zones', 'Zones'],
   ['websites', 'Websites'],
+  ['compare', 'Price Comparison'],
+  ['mktplans', 'Marketing Plans'],
   ['geo', 'India Locations'],
   ['slabs', 'Tiers'],
   ['languages', 'Lingo'],
@@ -145,11 +243,14 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['sparkboost', 'Spark Boost'],
   ['adsdesk', 'Ads Desk'],
   ['promolinks', 'Short links'],
+  ['assessq', 'Assessment Questions'],
   ['reach', 'Vibe Reach'],
   ['monetization', 'Earning eligibility'],
   ['promocentre', 'Promotion Centre'],
   ['approvals', 'Approvals'],
+  ['settingsapprovals', 'Settings Approvals'],
   ['txmon', 'Tx Monitor'],
+  ['taxdesk', 'GST & invoices'],
   ['kyc', 'KYC Desk'],
   ['cashflow', 'Cashflow'],
   ['refunds', 'Refund Desk'],
@@ -169,7 +270,6 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['promos', 'Promos'],
   ['appfamily', 'Our Apps'],
   ['uploads', 'Uploads'],
-  ['workdesk', 'Vibe Work Desk'],
   ['pages', 'Page Studio'],
   ['blog', 'The Loopdown / Fresh Wire'],
   ['reviews', 'Reviews Desk'],
@@ -195,16 +295,20 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
 const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   appfamily: 'marketing.read',
   users: 'users.read',
+  catalog10k: 'config.read',
+  websites: 'config.read',
   workdesk: 'moderation.read',
   moderation: 'moderation.read',
-  payouts: 'finance.read',
+  payouts: 'payouts.read',
   kyc: 'finance.read',
   workpricing: 'finance.read',
   adspricing: 'finance.read',
   approvals: 'finance.read',
   txmon: 'finance.read',
-  adsdesk: 'finance.read',
+  taxdesk: 'finance.read',
+  adsdesk: 'finance.read|adreview.read',      // either one
   promolinks: 'marketing.read',
+  assessq: 'content.read',
   reach: 'marketing.read',
   monetization: 'finance.read',
   sparkboost: 'marketing.read',
@@ -212,21 +316,28 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   gamesdesk: 'config.read',
   smartfilters: 'config.read',
   switchdesk: 'config.read',
+  settingsapprovals: 'config.read',
   gamerewards: 'finance.read',
+  competitions: 'config.read',
+  internships: 'users.read',
   privacyctl: 'config.read',
   audit: 'audit.read',
   privacy: 'privacy.read',
   retention: 'privacy.read',
-  abuse: 'security.read',
+  abuse: 'moderation.read',
   appeals: 'moderation.read',
   scan: 'moderation.read',
   incidents: 'moderation.read',
   extras: 'moderation.read',
+  addondesk: 'moderation.read',
+  ideas: 'support.read',
+  legaldesk: 'privacy.read',
   revenue: 'finance.read',
   announcements: 'content.read',
   promocentre: 'marketing.read',
   campaigns: 'marketing.read',
   roles: 'roles.read',
+  staffaccess: 'security.read',
   blueprint: 'config.read',
   navigation: 'config.read',
   themes: 'config.read',
@@ -235,6 +346,33 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   userapp: 'config.read',
   sections: 'config.read',
   switches: 'config.read',
+  schedules: 'config.read',
+  discovery: 'config.read',
+  moods: 'config.read|moderation.read',
+  compare: 'marketing.read',
+  mktplans: 'marketing.read',
+  leads: 'finance.read',
+  trustdesk: 'trust_docs.read',
+  safetydesk: 'moderation.read',
+  childsafety: 'moderation.read',
+  breaches: 'privacy.read',
+  commission: 'finance.read',
+  professioncerts: 'trust_docs.read',
+  publicwebsite: 'config.read',
+  accessdesk: 'config.read',
+  subsdesk: 'finance.read',
+  safetyrules: 'moderation.read',
+  callsdesk: 'config.read',
+  festivals: 'config.read',
+  noticewords: 'config.read',
+  aimodels: 'config.read',
+  coupons: 'finance.read',
+  personbilling: 'finance.read',
+  settingshealth: 'config.read',
+  studioadmin: 'config.read',
+  emergency: 'users.read',   // as the server (emergency.py STAFF = perm("users")); approving needs a Super admin who isn't the asker
+  onetap: 'support.read',
+  themesmod: 'moderation.read',
   screens: 'config.read',
   limits: 'config.read',
   zones: 'config.read',
@@ -253,7 +391,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   e2ee: 'security.read',
   finance: 'finance.read',
   cashflow: 'finance.read',
-  refunds: 'finance.read',
+  refunds: 'refunds.read',
   disputes: 'finance.read',
   recon: 'finance.read',
   earn: 'finance.read',
@@ -270,6 +408,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   statusnotices: 'ops.read',
   appfeedback: 'analytics.read',
   location: 'privacy.read',
+  travel: 'config.read',
   copyright: 'moderation.read',
   rights: 'rights.read',
   uploadrights: 'rights.read',
@@ -288,7 +427,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   uploads: 'ops.read',
   pages: 'content.read',
   blog: 'content.read',
-  reviews: 'support.read',
+  reviews: 'moderation.read',
   speakup: 'support.read',
   grievance: 'support.read',
   helpcentre: 'content.read',
@@ -305,9 +444,10 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
 };
 type MyPerms = { role: string; perms: string[]; granular: boolean };
 const PermCtx = createContext<MyPerms | null>(null);
+/** Does this staff member's role include a permission? A page asks only for what the role may read, so the rest of it still works. */
+const useMay = () => { const p = useContext(PermCtx)?.perms; return (k: string) => !!p?.includes(k); };
 type Slug = typeof PAGES[number][0];
 
-const money = (n: number) => '$' + n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const inr = (n: number) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const when = (t: string | number) => new Date(t).toLocaleString('en-IN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' }) + ' IST';
 const cap = (r: string) => r.charAt(0).toUpperCase() + r.slice(1);
@@ -317,7 +457,7 @@ function parseHash(): Route {
   const raw = location.hash.replace(/^#\/?/, '');
   const [path, qs = ''] = raw.split('?');
   const [h, sub = ''] = path.split('/');
-  const slug = (PAGES.some(p => p[0] === h) ? h : 'dashboard') as Slug;
+  const slug = (PAGES.some(p => p[0] === h) && !HIDDEN_PAGES.includes(h) ? h : 'dashboard') as Slug;
   return { slug, sub, q: new URLSearchParams(qs).get('q') ?? '' };
 }
 function useHash(): Route {
@@ -358,7 +498,7 @@ const St = ({ v }: { v: string }) => <Pill tone={statusTone[v] ?? 'gray'}>{v.rep
 const NotReady = ({ children }: { children: ReactNode }) => <div className="notready"><Icon name="key" size={16} /><span>{children}</span></div>;
 function ApiErr({ msg, retry }: { msg: string; retry?: () => void }) {
   return <Card className="apierr"><b>Couldn’t load data from the API</b><div className="errbox">{msg}</div>
-    <span className="muted small">API: <code>{API_URL}</code>. No fallback data is shown.</span>{retry && <button className="btn sm ghost" onClick={retry}>Retry</button>}</Card>;
+    {retry && <button className="btn sm ghost" onClick={retry}>Retry</button>}</Card>;
 }
 type Res<T> = { data: T | null; error: string | null; loading: boolean; reload: () => void };
 /** Render children only when every resource loaded; otherwise an error or loading state. */
@@ -377,11 +517,11 @@ const useSettings = () => {
 };
 
 function LineChart({ data, labels }: { data: number[]; labels: string[] }) {
-  const W = 640, H = 200, pad = 28, max = Math.max(...data) * 1.15;
+  const W = 640, H = 200, pad = 28, max = Math.max(1, ...data) * 1.15;
   const pts = data.map((v, i) => [pad + (i * (W - pad * 2)) / (data.length - 1), H - pad - (v / max) * (H - pad * 2)]);
   const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Loops opened per day, demo data">
+    <svg viewBox={`0 0 ${W} ${H}`} className="chart" role="img" aria-label="Active accounts per day">
       <defs>
         <linearGradient id="cg" x1="0" x2="1"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient>
         <linearGradient id="cf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#5B4CF5" stopOpacity=".18" /><stop offset="1" stopColor="#5B4CF5" stopOpacity="0" /></linearGradient>
@@ -432,8 +572,7 @@ function Login() {
         }}>Email me a sign-in code</button></div>}
       {viaCode && !ticket && <><label className="lbl" htmlFor="otp">Code from your email</label><input id="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e => setOtp(e.target.value)} placeholder="123456" /></>}
       <button className="btn prism" disabled={busy || !email || (viaCode ? otp.trim().length < 6 : !pw) || (!!ticket && code.trim().length < 6)}>{busy ? 'Signing in…' : ticket || viaCode ? 'Verify' : 'Sign in'}</button>
-      <p className="note">API: <code>{API_URL}</code> · session token is kept in this tab only.</p>
-    </form><p className="madeby">{MADE_BY.product} · {MADE_BY.crafted}</p></div>
+    </form><p className="madeby">{MADE_BY.crafted}</p></div>
   </div>;
 }
 
@@ -441,24 +580,25 @@ function Login() {
 function Dashboard() {
   const ov = useApi<Overview>('/admin/overview');
   const health = useApi<{ ok: boolean; db: string; version: string }>('/health');
-  const kill = useKv<{ on: boolean }>('kill');
-  const audit = useApi<AuditRow[]>('/admin/audit?limit=5');
-  return <Gate rs={[ov, kill, audit]}>{() => {
-    const o = ov.data!; const kills = Object.values(kill.data!).filter(v => v?.on).length;
+  const may = useMay(); const kill = useApi<KV<{ on: boolean }>>(may('config.read') ? '/admin/kv/kill' : null);
+  const audit = useApi<AuditRow[]>(may('audit.read') ? '/admin/audit?limit=5' : null);
+  const act = useApi<{ series: { day: string; dau: number }[] }>(may('analytics.read') ? '/admin/analytics/active?days=7' : null);
+  return <Gate rs={[ov, ...(may('config.read') ? [kill] : []), ...(may('audit.read') ? [audit] : [])]}>{() => {
+    const o = ov.data!; const kills = Object.values(kill.data ?? {}).filter(v => v?.on).length;
     return <>
       <div className="hero">
-        <div><span className="eyebrow">Staff console</span><h2>Good morning — here’s the state of the Loop.</h2><p>Counts and queues below are live from the VibeLoop API ({health.data ? <>API v{health.data.version} · db {health.data.db}</> : health.error ? 'health check failed' : 'checking…'}). The trend chart is demo data.</p></div>
+        <div><span className="eyebrow">Staff console</span><h2>Good morning — here’s the state of the Loop.</h2><p>Counts and queues below are live from the VibeLoop API ({health.data ? <>API v{health.data.version} · db {health.data.db}</> : health.error ? 'health check failed' : 'checking…'}).</p></div>
         <div className="hero-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="#EFEFF2" strokeWidth="12" fill="none" /><circle cx="60" cy="60" r="50" stroke="url(#lg2)" strokeWidth="12" fill="none" strokeDasharray="314" strokeDashoffset={314 * (1 - Math.min(1, o.creators / Math.max(1, o.users)))} strokeLinecap="round" transform="rotate(-90 60 60)" /><defs><linearGradient id="lg2"><stop offset="0" stopColor="#5B4CF5" /><stop offset=".6" stopColor="#5B4CF5" /><stop offset="1" stopColor="#5B4CF5" /></linearGradient></defs></svg><div><strong>{o.creators}</strong><span>Creators of {o.users}</span></div></div>
       </div>
       <div className="kpis">
         <Kpi label="Accounts" value={o.users.toLocaleString('en-IN')} sub={`${o.creators} creators`} />
         <Kpi label="Loops" value={o.loops.toLocaleString('en-IN')} sub={`${o.posts} posts`} />
         <Kpi label="Fan reactions" value={o.reactions.toLocaleString('en-IN')} sub={`Gross ${inr(o.gross)} · fees ${inr(o.fees)}`} />
-        <Kpi label="Kill switches engaged" value={String(kills)} sub={kills ? 'Check flags page' : 'All clear'} tone={kills ? 'bad' : 'good'} />
+        {kill.data ? <Kpi label="Kill switches engaged" value={String(kills)} sub={kills ? 'Check flags page' : 'All clear'} tone={kills ? 'bad' : 'good'} /> : null}
       </div>
-      <DashConfig />
+      {may('config.read') ? <DashConfig /> : null}
       <div className="grid g2-1">
-        <Card title="Loops opened per day" extra={<Demo />}><LineChart data={[42, 51, 48, 63, 71, 66, 84]} labels={['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']} /></Card>
+        {act.data && act.data.series.length > 1 ? <Card title="Active accounts per day" extra={<a className="link" href="#/analytics">More →</a>}><LineChart data={act.data.series.map(x => x.dau)} labels={act.data.series.map(x => x.day.slice(8))} /></Card> : null}
         <Card title="Queues" extra={<LivePill />}>
           <ul className="queues">
             <li><a href="#/moderation"><Icon name="moderation" /><span>Open reports</span><b>{o.openReports}</b></a></li>
@@ -469,7 +609,7 @@ function Dashboard() {
           </ul>
         </Card>
       </div>
-      <Card title="Recent admin activity" extra={<a className="link" href="#/audit">Open audit log →</a>}><AuditTable rows={audit.data!} /></Card>
+      {audit.data ? <Card title="Recent admin activity" extra={<a className="link" href="#/audit">Open audit log →</a>}><AuditTable rows={audit.data} /></Card> : null}
     </>;
   }}</Gate>;
 }
@@ -479,25 +619,48 @@ function Users() {
   const r = useApi<ApiUser[]>('/admin/users' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''));
   const { run, busy } = useAct();
   const patch = (u: ApiUser, body: Partial<ApiUser>, msg: string) => run(() => api(`/admin/users/${u.id}`, { method: 'PATCH', body }), msg, r.reload);
-  const me = getUser();
+  const me = getUser(); const toast = useContext(ToastCtx);
+  const [sel, setSel] = useState<string[]>([]); const [why, setWhy] = useState('');
+  const can = (u: ApiUser) => u.id !== me?.id && ['creator', 'editor', 'viewer', 'fan'].includes(u.role);
+  const picked = (r.data ?? []).filter(u => sel.includes(u.id) && can(u));      // only what is on the screen
+  const bulk = async (suspended: boolean) => { if (!await sure(`${suspended ? 'Suspend' : 'Restore'} ${picked.length} account${picked.length === 1 ? '' : 's'}?`)) return;
+    run(() => api<{ done: string[]; failed: Record<string, string> }>('/admin/users/suspend', { method: 'POST', body: { ids: picked.map(u => u.id), suspended, reason: why.trim() } }), undefined, x => {
+      const bad = Object.values(x.failed); toast(`${x.done.length} ${suspended ? 'suspended' : 'restored'}${bad.length ? `, ${bad.length} not changed: ${bad[0]}` : ''}`); setSel([]); setWhy(''); r.reload(); }); };
   const openId = hp('open');
   return <>{openId && <MemberDrawer id={openId} close={() => setHp('open', null)} />}<Card title={r.data ? `${r.data.length} accounts` : 'Accounts'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search name, handle, email" /></div>}>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading from API…</p> :
-    <table><thead><tr><th>User</th><th>Role</th><th>2FA</th><th>Status</th><th>Last seen</th><th>Joined</th><th /></tr></thead><tbody>
+    <>{picked.length ? <div className="row mb" style={{ flexWrap: 'wrap' }}><b>{picked.length} selected</b>
+      <input aria-label="Reason" placeholder="Reason (kept in the audit log)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
+      <button className="btn sm danger" disabled={busy || why.trim().length < 5 || picked.length > 50} onClick={() => bulk(true)}>Suspend</button>
+      <button className="btn sm ghost" disabled={busy || why.trim().length < 5 || picked.length > 50} onClick={() => bulk(false)}>Restore</button>
+      <button className="linkbtn" onClick={() => setSel([])}>Clear</button>{picked.length > 50 ? <small>At most 50 at once</small> : null}</div> : null}
+    <table><thead><tr><th /><th>User</th><th>Role</th><th>2FA</th><th>Status</th><th>Last seen</th><th>Joined</th><th /></tr></thead><tbody>
       {r.data.map(u => <tr key={u.id} className={u.suspended ? 'dim' : ''}>
+        <td>{can(u) ? <input type="checkbox" aria-label={`Select ${u.handle}`} checked={sel.includes(u.id)} onChange={e => setSel(s => e.target.checked ? [...s, u.id] : s.filter(x => x !== u.id))} /> : null}</td>
         <td><button className="who linkrow" data-member={u.id} onClick={() => setHp('open', u.id)}><MemberAvatar src={u.avatar ?? null} name={u.name} size={32} /><div><b>{u.name}</b><small>{u.handle} · {u.email}</small></div></button></td>
-        <td><select value={u.role} disabled={busy || u.id === me?.id} onChange={e => patch(u, { role: e.target.value }, `${u.handle} → ${cap(e.target.value)}`)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></td>
+        <td><select value={u.role} disabled={busy || u.id === me?.id} onChange={e => patch(u, { role: e.target.value }, `${u.handle} → ${cap(e.target.value)}`)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x} disabled={x === 'custom'}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></td>
         <td>{u.twoFactor ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</td>
         <td>{u.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}</td>
         <td className="muted small">{ago(u.lastSeenAt ?? null)}</td>
         <td className="muted">{new Date(u.createdAt).toISOString().slice(0, 10)}</td>
         <td className="r">{u.id !== me?.id && <button disabled={busy} className={'btn sm ' + (u.suspended ? 'ghost' : 'danger')} onClick={() => patch(u, { suspended: !u.suspended }, `${u.handle} ${u.suspended ? 'unsuspended' : 'suspended'}`)}>{u.suspended ? 'Unsuspend' : 'Suspend'}</button>}</td>
       </tr>)}
-      {!r.data.length && <tr><td colSpan={7} className="empty">No accounts match “{q}”.</td></tr>}
-    </tbody></table>}
+      {!r.data.length && <tr><td colSpan={8} className="empty">No accounts match “{q}”.</td></tr>}
+    </tbody></table></>}
   </Card></>;
 }
 
+type Reported = { kind: string | null; state: string; text: string; media: string[]; by: { id: string; handle: string; name: string } | null; removed: boolean };
+/** What a report is about: staff decide on the words and the files, not on an id. */
+function ReportedContent({ id }: { id: string }) {
+  const [open, setOpen] = useState(false); const r = useApi<Reported>(open ? `/admin/reports/${id}` : null); const d = r.data;
+  if (!open) return <button className="btn sm ghost" onClick={() => setOpen(true)}>Show what was reported</button>;
+  if (r.error) return <ApiErr msg={r.error} retry={r.reload} />;
+  if (!d) return <small className="muted">Loading…</small>;
+  return <div>{d.by && <small>By <b>{d.by.name}</b> <span className="mono">{d.by.handle}</span></small>}{d.removed && <Pill tone="gray">not visible now</Pill>}
+    {d.text ? <blockquote className="sudetails">{d.text}</blockquote> : !d.media.length && <small className="muted">{d.state === 'gone' ? 'It isn’t there any more.' : 'No words or files to show.'}</small>}
+    {d.media.map((m, i) => <CaseFile key={m} url={`/admin/case-files/report/${id}/${m.replace(/^\/media\//, '')}`} label={`file ${i + 1}`} />)}</div>;
+}
 function Moderation() {
   const r = useApi<Report[]>('/admin/reports');
   const st = useSettings();
@@ -509,7 +672,7 @@ function Moderation() {
     const open = (x: Report) => x.status === 'open' || x.status === 'escalated';
     const list = all.filter(m => tab === 'all' || open(m));
     const act = (m: Report, status: 'approved' | 'removed' | 'escalated') =>
-      run(() => api(`/admin/reports/${m.id}`, { method: 'PATCH', body: { status, reasonCode: codes[m.id] } }), `Report ${m.id} ${status} · ${codes[m.id]}`, r.reload);
+      run(() => api<{ note?: string }>(`/admin/reports/${m.id}`, { method: 'PATCH', body: { status, reasonCode: codes[m.id] } }), `Report ${m.id} ${status} · ${codes[m.id]}`, x => { if (x?.note) tell(x.note); r.reload(); });
     return <>
       <div className="kpis k3">
         <Kpi label="Open" value={String(all.filter(m => m.status === 'open').length)} />
@@ -517,10 +680,10 @@ function Moderation() {
         <Kpi label="Resolved" value={String(all.filter(m => m.status === 'approved' || m.status === 'removed').length)} />
       </div>
       <Card title="Review queue" extra={<div className="row"><LivePill /><Tabs v={tab} set={setTab} opts={[['pending', 'Open'], ['all', 'All']]} /></div>}>
-        <p className="note">Choose a reason code before approving, removing or escalating — the API rejects decisions without one. Removing hides the reported post.</p>
+        <p className="note">Choose a reason code before approving, removing or escalating — the API rejects decisions without one. Removing takes the content down and tells both people. Your decision counts for every open report about the same thing.</p>
         <div className="mlist">{list.map(m => <div key={m.id} className="mitem">
           <div className="thumb" />
-          <div className="grow"><b>{m.reason}</b><small>target <code>{m.target}</code> · reported by {m.reporter} · {when(m.at)}</small><code>{m.id}{m.reasonCode ? ' · ' + m.reasonCode : ''}</code></div>
+          <div className="grow"><b>{m.reason}</b><small>target <code>{m.target}</code> {m.reporter ? ` · reported by ${m.reporter}` : ''} · {when(m.at)}</small><code>{m.id}{m.reasonCode ? ' · ' + m.reasonCode : ''}</code><ReportedContent id={m.id} /></div>
           <St v={m.status} />
           {open(m) && <div className="row">
             <select aria-label="Reason code" value={codes[m.id] ?? ''} onChange={e => setCodes(c => ({ ...c, [m.id]: e.target.value }))}>
@@ -551,7 +714,7 @@ function Payouts() {
     const pend = r.data!.filter(p => p.status === 'pending_review');
     return <>
       {killed && <div className="banner bad">Payouts are stopped (kill switch): the API refuses new requests, approving and sending. Rejecting still works, and so does recording one as paid or failed by hand (that moves no money). A payout a provider already has is not stopped. Disarm it on the Flags page.</div>}
-      <NotReady>Each decision needs a one-time approval token issued by the API (single use, bound to this payout and decision). Approving records the decision and notifies the creator.</NotReady>
+      <p className="note">Each decision needs a one-time approval token, for this payout and this decision only. The creator is told.</p>
       <PayoutRail />
       {sending ? <PayoutSend key={sending} id={sending} close={() => setSending(null)} changed={r.reload} /> : null}
       <Card title="Pending approvals" extra={<LivePill />}>
@@ -572,38 +735,19 @@ function Payouts() {
   }}</Gate>;
 }
 
-function Costs() {
-  const rows = [['@maradraws', 41.2, 12.8], ['@theobeats', 18.9, 30.4], ['@lenafilms', 9.3, 22.1], ['@priyacuts', 4.1, 6.6]] as const;
-  const ai = rows.reduce((a, r) => a + r[1], 0), render = rows.reduce((a, r) => a + r[2], 0);
-  const budget = 400, spent = ai + render;
-  return <>
-    <NotReady>Demo data — the backend has no cost metering yet.</NotReady>
-    <div className="kpis">
-      <Kpi label="AI spend (MTD)" value={money(ai)} sub="Demo data" />
-      <Kpi label="Render spend (MTD)" value={money(render)} sub="Demo data" />
-      <Kpi label="Monthly budget" value={money(budget)} sub={`${Math.round(spent / budget * 100)}% used · demo`} />
-      <Kpi label="Projected burn" value={money(spent / 16 * 30)} sub="Demo · at current daily rate" tone={spent / 16 * 30 > budget ? 'bad' : 'good'} />
-    </div>
-    <Card title="Per-creator cost" extra={<Demo />}><table><thead><tr><th>Creator</th><th>AI</th><th>Render</th><th>Total</th><th style={{ width: '35%' }}>Share</th></tr></thead><tbody>
-      {rows.map(([c, a, r]) => <tr key={c}><td><b>{c}</b></td><td className="num">{money(a)}</td><td className="num">{money(r)}</td><td className="num">{money(a + r)}</td><td><Bar v={a + r} max={spent} /></td></tr>)}
-    </tbody></table></Card>
-  </>;
-}
-
 function Flags() {
-  const flag = useKv<{ on: boolean }>('flag');
   const kill = useKv<{ on: boolean }>('kill');
   const { run, busy } = useAct();
   const [arm, setArm] = useState<string | null>(null);
-  return <Gate rs={[flag, kill]}>{() => {
-    const isOn = (k: string, kl?: boolean) => (kl ? kill.data! : flag.data!)[k]?.on ?? DEFAULT_FLAGS.find(f => f.key === k)!.on;
-    const set = (k: string, kl: boolean | undefined, on: boolean) => run(() => kvPut(kl ? 'kill' : 'flag', k, { on }), `${kl ? 'Kill switch' : 'Flag'} ${k} ${on ? (kl ? 'ENGAGED' : 'on') : 'off'}`, () => { setArm(null); (kl ? kill : flag).reload(); });
+  return <Gate rs={[kill]}>{() => {
+    const isOn = (k: string) => kill.data![k]?.on ?? false;
+    const set = (k: string, on: boolean) => run(() => kvPut('kill', k, { on }), `Kill switch ${k} ${on ? 'ENGAGED' : 'off'}`, () => { setArm(null); kill.reload(); });
     return <div className="grid g2">
-      <Card title="Feature flags" extra={<LivePill />}>{DEFAULT_FLAGS.filter(f => !f.kill).map(f => <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small><code>flag/{f.key}</code></div><Toggle disabled={busy} label={f.label} on={isOn(f.key)} onClick={() => set(f.key, false, !isOn(f.key))} /></div>)}</Card>
-      <Card title="Emergency kill switches" className="ink">{DEFAULT_FLAGS.filter(f => f.kill).map(f => { const on = isOn(f.key, true); return <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small><code>kill/{f.key}</code>
-        {arm === f.key && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => set(f.key, true, true)}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
-        <Toggle danger disabled={busy} label={f.label} on={on} onClick={() => on ? set(f.key, true, false) : setArm(f.key)} /></div>; })}
-        <p className="note">Engaging requires a confirm step. Taking a stop off: the owner, or a second person in Approvals. The API enforces the publishing and payouts switches; every change is written to the audit log.</p></Card>
+      <Card title="Feature switches"><p className="small">Features are switched on and off on <a className="link" href="#/switches">All switches</a>.</p></Card>
+      <Card title="Emergency kill switches" className="ink">{DEFAULT_FLAGS.map(f => { const on = isOn(f.key); return <div key={f.key} className="frow"><div className="grow"><b>{f.label}</b><small>{f.desc}</small><code>kill/{f.key}</code>
+        {arm === f.key && <div className="row mt"><button className="btn sm danger" disabled={busy} onClick={() => set(f.key, true)}>Confirm engage</button><button className="btn sm ghostd" onClick={() => setArm(null)}>Cancel</button></div>}</div>
+        <Toggle danger disabled={busy} label={f.label} on={on} onClick={() => on ? set(f.key, false) : setArm(f.key)} /></div>; })}
+        <p className="note">Engaging requires a confirm step. Taking a stop off: the owner, or a second person in Approvals. The server enforces all of them; every change is written to the audit log.</p></Card>
     </div>;
   }}</Gate>;
 }
@@ -617,33 +761,22 @@ function AuditTable({ rows }: { rows: AuditRow[] }) {
 function Audit() {
   const [q, setQ] = useState('');
   const r = useApi<AuditRow[]>('/admin/audit' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''));
-  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search action, detail, actor" /><button className="btn sm ghost" onClick={() => downloadCsv('/admin/audit.csv' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''), 'vibeloop-audit.csv').catch(e => alert(e.message))}>Export CSV</button></div>}>
+  return <Card title={r.data ? `${r.data.length} entries · append-only` : 'Audit log'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search action, detail, actor" /><button className="btn sm ghost" onClick={() => downloadCsv('/admin/audit.csv' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''), 'vibeloop-audit.csv').catch(e => tell(e.message))}>Export CSV</button></div>}>
     <p className="note">Server-side search over the persistent audit log (latest 200). Entries cannot be edited or deleted from this console.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading from API…</p> : <AuditTable rows={r.data} />}</Card>;
 }
 
 function Privacy() {
   const r = useApi<PrivacyReq[]>('/admin/privacy');
-  const st = useSettings();
   const { run, busy } = useAct();
-  const [days, setDays] = useState<number | null>(null);
-  const [dry, setDry] = useState<{ days: number; wouldDelete: Record<string, number>; at: number } | null>(null);
-  return <Gate rs={[r, st]}>{() => {
-    const saved = st.settings!.privacy.retentionDays; const d = days ?? saved;
+  return <Gate rs={[r]}>{() => {
     return <div className="grid g2-1">
       <Card title="Data subject requests" extra={<LivePill />}><table><thead><tr><th>ID</th><th>User</th><th>Type</th><th>Received</th><th>Status</th><th /></tr></thead><tbody>
         {r.data!.map(x => <tr key={x.id}><td className="mono">{x.id}</td><td>{x.user}</td><td><Pill tone={x.kind.includes('delet') ? 'red' : 'violet'}>{x.kind}</Pill></td><td className="muted">{when(x.at)}</td><td><St v={x.status} />{x.overdue ? <Pill tone="red">overdue</Pill> : null}{x.undated ? <Pill tone="gold">no waiting time</Pill> : null}{x.moneySince ? <Pill tone="gold">{`waits for money since ${when(x.moneySince)}`}</Pill> : null}{x.held ? <Pill tone="red">{`held since ${when(x.heldSince!)}: suspended`}</Pill> : null}{x.first ? <Pill tone="violet">{`1 of 2: ${x.first.action} by ${x.first.by}, until ${when(x.first.until)}${x.first.reason ? `: ${x.first.reason}` : ''}`}</Pill> : null}</td>
-          <td className="r">{['pending', 'scheduled'].includes(x.status) && <div className="row end">{x.undated && <button disabled={busy} className="btn sm" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/start`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id}: the waiting time runs, the person was told`, r.reload)}>Start waiting time</button>}<button disabled={busy} className="btn sm prism" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/fulfil`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id} fulfilled`, r.reload)}>Fulfil</button><button disabled={busy} className="btn sm ghost" onClick={() => run(async () => { const reason = prompt('Why? The person reads this sentence.') || ''; const y = await api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/reject`, { method: 'POST', body: { reason } }); if (y.secondPerson) throw new Error(y.message); return y; }, `${x.id} rejected`, r.reload)}>Reject</button></div>}</td></tr>)}
+          <td className="r">{['pending', 'scheduled'].includes(x.status) && <div className="row end">{x.undated && <button disabled={busy} className="btn sm" onClick={async () => await sure(`Start the waiting time of this request (${x.kind})? The person is told.`) && run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/start`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id}: the waiting time runs, the person was told`, r.reload)}>Start waiting time</button>}<button disabled={busy} className="btn sm prism" onClick={() => run(() => api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/fulfil`, { method: 'POST' }).then(y => { if (y.secondPerson) throw new Error(y.message); return y; }), `${x.id} fulfilled`, r.reload)}>Fulfil</button><button disabled={busy} className="btn sm ghost" onClick={() => run(async () => { const reason = await ask('Why? The person reads this sentence.') || ''; const y = await api<{ secondPerson?: boolean; message?: string }>(`/admin/privacy/${x.id}/reject`, { method: 'POST', body: { reason } }); if (y.secondPerson) throw new Error(y.message); return y; }, `${x.id} rejected`, r.reload)}>Reject</button></div>}</td></tr>)}
         {!r.data!.length && <tr><td colSpan={6} className="empty">No privacy requests. Users file them from the mobile app’s privacy settings.</td></tr>}
       </tbody></table></Card>
-      <Card title="Retention policy">
-        <label className="lbl">Delete hidden posts & read notices after</label>
-        <div className="row"><input type="range" min={30} max={365} step={15} value={d} onChange={e => setDays(+e.target.value)} /><b className="num">{d} days</b></div>
-        <div className="row mt"><button className="btn sm" disabled={busy || d === saved} onClick={() => run(() => kvPut('settings', 'privacy', { ...st.settings!.privacy, retentionDays: d }), `Retention set to ${d} days`, () => { setDays(null); st.reload(); })}>Save policy</button>
-          <button className="btn sm prism" disabled={busy} onClick={() => run(() => api<{ days: number; wouldDelete: Record<string, number> }>('/admin/retention/dry-run', { method: 'POST', body: { days: d } }), 'Dry-run complete', x => setDry({ ...x, at: Date.now() }))}>Run dry-run</button></div>
-        {dry && <div className="dry"><b>Dry-run result · {dry.days}-day policy</b><span>{Object.entries(dry.wouldDelete).map(([k, v]) => `${v} ${k}`).join(' · ')} would be purged. Nothing was deleted.</span><small>{when(dry.at)}</small></div>}
-        <p className="note">Saved to <code>settings/privacy</code>. Dry-runs are computed by the API and audited; real deletion jobs are not enabled.</p>
-      </Card>
+      <Card title="Retention policy"><p className="small">How long each kind of data is kept, and the dry run, are on <a className="link" href="#/retention">Retention</a>.</p></Card>
       <GuardianConsentCard />
     </div>;
   }}</Gate>;
@@ -655,8 +788,8 @@ function GuardianConsentCard() {
   const [f, setF] = useState('');
   const r = useApi<{ items: GuardianRow[]; counts: Record<string, number> }>(`/admin/guardian-consent${f ? '?status=' + f : ''}`);
   const { run, busy } = useAct();
-  const act = (x: GuardianRow, action: 'grant' | 'revoke') => {
-    const note = prompt(action === 'grant' ? 'How was the guardian verified? (kept in the audit log)' : 'Why is consent withdrawn?');
+  const act = async (x: GuardianRow, action: 'grant' | 'revoke') => {
+    const note = await ask(action === 'grant' ? 'How was the guardian verified? (kept in the audit log)' : 'Why is consent withdrawn?');
     if (note && note.trim().length >= 3) run(() => api(`/admin/users/${x.id}/guardian-consent`, { method: 'POST', body: { action, note } }), `${x.handle}: consent ${action === 'grant' ? 'recorded' : 'withdrawn'}`, r.reload);
   };
   return <Card title="Guardian consent · under-18 accounts" extra={<LivePill />}>
@@ -703,19 +836,19 @@ function Abuse() {
   </>;
 }
 
-type AppealRow = { id: string; kind: string; target: string; reason: string; status: string; note: string; at: number; decidedAt: number | null; user: { id: string; handle: string; name: string; suspended: boolean }; content?: { text?: string; media?: string | null; mediaId?: string; kind?: string; status?: string; note?: string } };
+type AppealRow = { dueAt?: number; overdue?: boolean; id: string; kind: string; target: string; reason: string; status: string; note: string; at: number; decidedAt: number | null; user: { id: string; handle: string; name: string; suspended: boolean }; content?: { text?: string; media?: string | null; mediaId?: string; kind?: string; status?: string; note?: string } };
 function Appeals() {
   const [status, setStatus] = useState('open'); const r = useApi<AppealRow[]>('/admin/appeals?status=' + status); const { run, busy } = useAct();
   const [notes, setNotes] = useState<Record<string, string>>({});
   const decide = (a: AppealRow, decision: 'uphold' | 'reverse') => run(() => api(`/admin/appeals/${a.id}/decide`, { method: 'POST', body: { decision, note: notes[a.id] ?? '' } }), `Appeal ${decision === 'reverse' ? 'reversed' : 'upheld'}`, r.reload);
-  const what: Record<string, string> = { ban: 'Account suspension', post: 'Removed post', media: 'Blocked file', restrict: 'Spam restriction' };
+  const what: Record<string, string> = { ban: 'Account suspension', post: 'Removed post', media: 'Blocked file', restrict: 'Spam restriction', item: 'Removed content' };
   return <Card title={r.data ? `${r.data.length} ${status} appeals` : 'Appeals'} extra={<div className="row"><LivePill /><select value={status} onChange={e => setStatus(e.target.value)}>{['open', 'upheld', 'reversed', 'all'].map(x => <option key={x}>{x}</option>)}</select></div>}>
     <p className="note">Members appeal from the app (Account standing). Reversing lifts the suspension or restriction, restores the post, or clears the file. The member is notified either way.</p>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
       {r.data.map(a => <div key={a.id} className="mitem" style={{ alignItems: 'flex-start' }}>
-        <div className="grow"><b>{what[a.kind] ?? a.kind}</b> <small className="muted">· {a.user.handle} · {ago(a.at)}</small>
+        <div className="grow"><b>{what[a.kind] ?? a.kind}</b> <small className="muted">· {a.user.handle} · {ago(a.at)}{a.status === 'open' && a.dueAt ? ` · answer by ${when(a.dueAt)}` : ''}</small> {a.overdue ? <Pill tone="red">{a.status === 'open' ? 'overdue' : 'answered late'}</Pill> : null}
           <p style={{ margin: '6px 0' }}>“{a.reason}”</p>
-          {a.content?.text ? <small className="muted">Post: {a.content.text.slice(0, 200) || '(no text)'}</small> : null}
+          {a.content?.text ? <small className="muted">{a.kind === 'post' ? 'Post: ' : ''}{a.content.text.slice(0, 200) || '(no text)'}</small> : null}
           {a.content?.mediaId ? <small className="muted">File {a.content.mediaId} · {a.content.kind} · {a.content.note}</small> : null}
           {a.status === 'open' ? <input style={{ marginTop: 8, width: '100%' }} placeholder="Note to the member (optional)" value={notes[a.id] ?? ''} onChange={e => setNotes({ ...notes, [a.id]: e.target.value })} /> : <small>Decision: <St v={a.status} /> {a.note}</small>}
         </div>
@@ -745,10 +878,11 @@ function CaseFile({ url, label }: { url: string; label: string }) {
     : src.kind.startsWith('video/') ? <video src={src.u} controls style={{ maxWidth: 220 }} /> : <a className="tag" href={src.u} download={label}>Download {label}</a>;
   return <button className="btn sm ghost" disabled={state === 'loading'} onClick={open}>{state === 'loading' ? 'Loading…' : state === 'gone' ? 'Not available' : `Show ${label} (blurred)`}</button>;
 }
-type ScanRow = { id: string; owner: string; kind: string; mime: string; size: number; status: string; note: string | null; sha256: string | null; at: number; url: string };
+type ScanRow = { looksLike?: string | null; id: string; owner: string; kind: string; mime: string; size: number; status: string; note: string | null; sha256: string | null; at: number; url: string };
 function ScanQueue() {
   const [status, setStatus] = useState('pending'); const r = useApi<ScanRow[]>('/admin/scan-queue?status=' + status);
   const hl = useApi<{ sha256: string; label: string; addedBy: string; at: number }[]>('/admin/hash-blocklist'); const { run, busy } = useAct();
+  const canRemove = !!useContext(PermCtx)?.perms.includes('security.write');
   const [hash, setHash] = useState(''); const [label, setLabel] = useState('');
   const verdict = (m: ScanRow, v: 'clean' | 'blocked', list = false) => run(() => api(`/admin/media/${m.id}/scan`, { method: 'POST', body: { verdict: v, addToBlocklist: list, label: list ? 'moderator block' : '' } }), v === 'clean' ? 'Cleared' : 'Blocked', () => { r.reload(); hl.reload(); });
   return <>
@@ -758,7 +892,7 @@ function ScanQueue() {
         {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> : <div className="mlist">
           {r.data.map(m => <div key={m.id} className="mitem" style={{ alignItems: 'flex-start' }}>
             <HeldMedia url={m.url} kind={m.kind} />
-            <div className="grow"><b>{m.owner}</b> <small className="muted">{m.kind} · {(m.size / 1024).toFixed(0)} KB · {ago(m.at)}</small><small>{m.note}</small><small className="mono muted">{m.sha256?.slice(0, 24)}…</small><St v={m.status} /></div>
+            <div className="grow"><b>{m.owner}</b> <small className="muted">{m.kind} · {(m.size / 1024).toFixed(0)} KB · {ago(m.at)}</small><small>{m.note}</small>{m.looksLike ? <small>Looks like a removed file: {m.looksLike}</small> : null}<small className="mono muted">{m.sha256?.slice(0, 24)}…</small><St v={m.status} /></div>
             <div className="row">{m.status !== 'clean' && <button className="btn sm ghost" disabled={busy} onClick={() => verdict(m, 'clean')}>Clear</button>}{m.status !== 'blocked' && <><button className="btn sm danger" disabled={busy} onClick={() => verdict(m, 'blocked')}>Block</button><button className="btn sm danger" disabled={busy} onClick={() => verdict(m, 'blocked', true)}>Block + blocklist</button></>}</div>
           </div>)}
           {!r.data.length && <p className="empty">Nothing {status}.</p>}
@@ -766,8 +900,8 @@ function ScanQueue() {
       </Card>
       <Card title={`Hash blocklist${hl.data ? ` · ${hl.data.length}` : ''}`}>
         <div className="row"><input placeholder="SHA-256 (64 hex)" value={hash} onChange={e => setHash(e.target.value.trim())} className="mono" /><input placeholder="Label" value={label} onChange={e => setLabel(e.target.value)} />
-          <button className="btn sm prism" disabled={busy || !/^[0-9a-fA-F]{64}$/.test(hash)} onClick={() => run(() => api<{ matchedExisting: number }>('/admin/hash-blocklist', { method: 'POST', body: { sha256: hash, label } }), 'Added', x => { setHash(''); setLabel(''); hl.reload(); r.reload(); if (x?.matchedExisting) alert(`${x.matchedExisting} stored file(s) matched and were blocked`); })}>Add</button></div>
-        <div className="mlist mt">{hl.data?.map(h => <div key={h.sha256} className="mitem"><div className="grow"><code className="mono">{h.sha256.slice(0, 20)}…</code><small>{h.label} · {h.addedBy} · {ago(h.at)}</small></div><button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/hash-blocklist/${h.sha256}`, { method: 'DELETE' }), 'Removed', hl.reload)}>Remove</button></div>)}</div>
+          <button className="btn sm prism" disabled={busy || !/^[0-9a-fA-F]{64}$/.test(hash)} onClick={() => run(() => api<{ matchedExisting: number }>('/admin/hash-blocklist', { method: 'POST', body: { sha256: hash, label } }), 'Added', x => { setHash(''); setLabel(''); hl.reload(); r.reload(); if (x?.matchedExisting) tell(`${x.matchedExisting} stored file(s) matched and were blocked`); })}>Add</button></div>
+        <div className="mlist mt">{hl.data?.map(h => <div key={h.sha256} className="mitem"><div className="grow"><code className="mono">{h.sha256.slice(0, 20)}…</code><small>{h.label} · {h.addedBy} · {ago(h.at)}</small></div>{canRemove && <button className="btn sm ghost" disabled={busy} onClick={async () => { const why = (await ask('Removing a known-abuse file lets it be uploaded again. Security staff only. Why? (at least 5 characters, recorded in the Paper Trail)') ?? '').trim(); if (why.length >= 5) run(() => api(`/admin/hash-blocklist/${h.sha256}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }), 'Removed', hl.reload); }}>Remove</button>}</div>)}</div>
       </Card>
     </div>
   </>;
@@ -794,10 +928,12 @@ function Extras() {
   const [edit, setEdit] = useState<Record<string, string>>({});
   const names: Record<string, [string, string]> = { dailySpark: ['Daily Spark', 'addons.glow.dailySpark'], capsules: ['Time Capsules', 'addons.glow.capsules'], kudos: ['Kudos', 'addons.glow.kudos'],
     pacts: ['Pacts', 'addons.hush.pacts'], tab: ['Hush Tab', 'addons.hush.tab'], safeArrival: ['Safe Arrival', 'addons.hush.safeArrival'] };
-  const today = new Date().toISOString().slice(0, 10);
+  const today = msToIst(Date.now()).slice(0, 10);
   const batches = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+  type AddonBatch = { title: string; module: string; items: { name: string; flag: string; on: boolean; week: number }[] };
+  const ADDON_GET: Record<number, () => Promise<AddonBatch>> = { 2: () => api<AddonBatch>('/admin/addons/b2'), 3: () => api<AddonBatch>('/admin/addons/b3'), 4: () => api<AddonBatch>('/admin/addons/b4'), 5: () => api<AddonBatch>('/admin/addons/b5'), 6: () => api<AddonBatch>('/admin/addons/b6'), 7: () => api<AddonBatch>('/admin/addons/b7'), 8: () => api<AddonBatch>('/admin/addons/b8'), 9: () => api<AddonBatch>('/admin/addons/b9'), 10: () => api<AddonBatch>('/admin/addons/b10'), 11: () => api<AddonBatch>('/admin/addons/b11'), 12: () => api<AddonBatch>('/admin/addons/b12'), 13: () => api<AddonBatch>('/admin/addons/b13'), 14: () => api<AddonBatch>('/admin/addons/b14'), 15: () => api<AddonBatch>('/admin/addons/b15'), 16: () => api<AddonBatch>('/admin/addons/b16'), 17: () => api<AddonBatch>('/admin/addons/b17') };   // one literal api() per batch (r236 api-map reads each)
   const [more, setMore] = useState<({ n: number; title: string; module: string; items: { name: string; flag: string; on: boolean; week: number }[] } | { n: number; error: string })[]>([]);
-  useEffect(() => { Promise.all(batches.map(n => api<{ title: string; module: string; items: { name: string; flag: string; on: boolean; week: number }[] }>(`/admin/addons/b${n}`).then(r => ({ n, ...r })).catch(e => ({ n, error: (e as Error).message })))).then(setMore); }, []);
+  useEffect(() => { Promise.all(batches.map(n => ADDON_GET[n]().then(r => ({ n, ...r })).catch(e => ({ n, error: (e as Error).message })))).then(setMore); }, []);
   return <>
     <p className="note">Turn each add-on on or off (globally or per country) in <a className="link" href="#/userapp">User App Settings</a> → Glow / Hush → <code>addons.*</code>. Switched-off add-ons disappear from the app and the API refuses them.</p>
     <div className="grid g2">
@@ -914,14 +1050,14 @@ function Roles() {
   return <Gate rs={[r]}>{() => {
     const m = r.data!;
     const put = (role: string, perms: string[], msg: string) => run(() => api(`/admin/roles/${role}`, { method: 'PUT', body: { perms } }), msg, r.reload);
-    return <Card title="Role × permission matrix" extra={<div className="row"><LivePill /><button className="btn sm ghost" onClick={() => downloadCsv('/admin/roles.csv', 'vibeloop-role-permissions.csv').catch(e => alert(e.message))}>Export CSV</button>{!m.granular && <Pill tone="amber">Staff roles off — owner only</Pill>}<span className="muted small">{m.editable ? 'Click a cell to grant or revoke' : 'Read-only — only the owner edits'}</span></div>}>
+    return <Card title="Role × permission matrix" extra={<div className="row"><LivePill /><button className="btn sm ghost" onClick={() => downloadCsv('/admin/roles.csv', 'vibeloop-role-permissions.csv').catch(e => tell(e.message))}>Export CSV</button>{!m.granular && <Pill tone="amber">Staff roles off — owner only</Pill>}<span className="muted small">{m.editable ? 'Click a cell to grant or revoke' : 'Read-only — only the owner edits'}</span></div>}>
       <div className="mx"><table><thead><tr><th>Permission</th><th className="c">Owner</th>{m.roles.map(x => <th key={x} className="c">{cap(x.replace('_', ' '))}{m.custom[x] && <small className="muted"> · custom</small>}</th>)}</tr></thead><tbody>
         {m.permissions.map(p => <tr key={p}><td><b>{p}</b><small className="muted">{m.areas.find(a => a.key === p.split('.')[0])?.label}</small></td>
           <td className="c"><button className="cell on" disabled aria-label={`owner ${p}`}><Icon name="check" size={14} /></button></td>
           {m.roles.map(role => { const cur = m.matrix[role] ?? []; const on = cur.includes(p); return <td key={role} className="c">
           <button aria-label={`${role} ${p}`} aria-pressed={on} className={'cell' + (on ? ' on' : '')} disabled={!m.editable || busy}
             onClick={() => put(role, on ? cur.filter(x => x !== p) : [...cur, p], `${role}: ${on ? 'revoked' : 'granted'} ${p}`)}>{on && <Icon name="check" size={14} />}</button></td>; })}</tr>)}
-        {m.editable && <tr><td><b>Reset to defaults</b></td><td />{m.roles.map(role => <td key={role} className="c"><button className="btn sm ghost" disabled={busy || !m.custom[role]} onClick={() => run(() => api(`/admin/roles/${role}/reset`, { method: 'POST' }), `${role} reset`, r.reload)}>Reset</button></td>)}</tr>}
+        {m.editable && <tr><td><b>Reset to defaults</b></td><td />{m.roles.map(role => <td key={role} className="c"><button className="btn sm ghost" disabled={busy || !m.custom[role]} onClick={async () => await sure(`Set ${role} back to its standard permissions? It counts at once for everybody with this role.`) && run(() => api(`/admin/roles/${role}/reset`, { method: 'POST' }), `${role} reset`, r.reload)}>Reset</button></td>)}</tr>}
       </tbody></table></div>
       <p className="note">Enforced by the API on every admin route. Owner always holds every permission and is the only role that edits this matrix or grants staff roles. Turn staff roles off with <code>security.granularRoles</code> in User App Settings.</p>
     </Card>;
@@ -929,12 +1065,8 @@ function Roles() {
 }
 
 /* ---------- settings ---------- */
-const SET_SECTIONS: [SettingsSection, string, string][] = [
-  ['general', 'General', 'Name, tagline, language, maintenance'], ['security', 'Security', 'Passwords, MFA, sessions, passkeys'],
-  ['moderation', 'Moderation', 'Auto-hold, reason codes, comment guard'], ['monetisation', 'Monetisation', 'Fees, payouts, currencies'],
-  ['notifications', 'Notifications', 'Push & email categories, quiet hours'], ['content', 'Content', 'Uploads, types, labelling, Loop Score'],
-  ['privacy', 'Privacy', 'Retention, teen space, DSAR SLA'], ['integrations', 'Integrations', 'OAuth & sign-in providers'],
-  ['branding', 'Branding', 'Accent colour tokens'], ['admins', 'Admins', 'Staff accounts & roles'],
+/* R151: only what something reads. The other sections (their views stay below) saved values that nothing on the server ever asked for. */
+const SET_SECTIONS: [SettingsSection, string, string][] = [['moderation', 'Moderation', 'Reason codes staff choose from in the Mod Queue'],
 ];
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return <div className="frow"><div className="grow"><b>{label}</b>{hint && <small>{hint}</small>}</div><div className="fctl">{children}</div></div>;
@@ -973,10 +1105,6 @@ function SSecurity({ v, set }: Sec<'security'>) {
 function SModeration({ v, set }: Sec<'moderation'>) {
   const [code, setCode] = useState(''); const [label, setLabel] = useState('');
   return <>
-    <label className="lbl">Auto-hold when reports reach</label>
-    <div className="row"><input type="range" min={1} max={20} value={v.holdReports} onChange={e => set({ holdReports: +e.target.value })} /><b className="num">{v.holdReports} reports</b></div>
-    <label className="lbl">Auto-hold when classifier risk score ≥</label>
-    <div className="row"><input type="range" min={50} max={99} value={v.holdRisk} onChange={e => set({ holdRisk: +e.target.value })} /><b className="num">{v.holdRisk} / 100</b></div>
     <label className="lbl">Reason codes</label>
     <table><thead><tr><th>Code</th><th>Label</th><th /></tr></thead><tbody>
       {v.reasons.map((r, i) => <tr key={r.code}><td><code>{r.code}</code></td><td><input className="wide" value={r.label} onChange={e => set({ reasons: v.reasons.map((x, j) => j === i ? { ...x, label: e.target.value } : x) })} /></td>
@@ -984,8 +1112,6 @@ function SModeration({ v, set }: Sec<'moderation'>) {
       <tr><td><input value={code} onChange={e => setCode(e.target.value.toUpperCase())} placeholder="R-NEW" /></td><td><input className="wide" value={label} onChange={e => setLabel(e.target.value)} placeholder="Description" /></td>
         <td className="r"><button className="btn sm ghost" disabled={!code.trim() || !label.trim() || v.reasons.some(r => r.code === code.trim())} onClick={() => { set({ reasons: [...v.reasons, { code: code.trim(), label: label.trim() }] }); setCode(''); setLabel(''); }}>Add code</button></td></tr>
     </tbody></table>
-    <label className="lbl">Comment guard — blocked phrases</label>
-    <Chips items={v.guardWords} set={w => set({ guardWords: w })} ph="Add phrase, press Enter" />
   </>;
 }
 function SMonetisation(_: Sec<'monetisation'>) {
@@ -1091,7 +1217,7 @@ function SettingsPanel<K extends SettingsSection>({ section, saved, reload }: { 
 function SettingsPage() {
   const { sub } = useContext(RouteCtx);
   const st = useSettings();
-  const sec = (SET_SECTIONS.some(x => x[0] === sub) ? sub : 'general') as SettingsSection;
+  const sec = (SET_SECTIONS.some(x => x[0] === sub) ? sub : 'moderation') as SettingsSection;
   return <div className="setgrid">
     <nav className="subnav card">{SET_SECTIONS.map(([k, l]) => <a key={k} href={'#/settings/' + k} className={k === sec ? 'on' : ''}><Icon name={k} size={16} /><span>{l}</span></a>)}</nav>
     <Gate rs={[st]}>{() => <SettingsPanel key={sec + JSON.stringify(st.settings![sec])} section={sec} saved={st.settings![sec]} reload={st.reload} />}</Gate>
@@ -1129,6 +1255,7 @@ function Emoji() {
           <span>Reaction</span><b>{REACTIONS.find(r => r.id === d.id)?.label ?? '—'}</b></div>
         <Field label="Enabled in pickers" hint={off(d.id) ? 'Hidden from users. Existing uses still render.' : 'Visible in emoji pickers.'}><Toggle label="Enabled" disabled={busy || !kv.data} on={!off(d.id)} onClick={() => run(() => kvPut('emoji', String(d.id), { enabled: off(d.id), name: d.name }), `#${d.id} ${d.name} ${off(d.id) ? 'enabled' : 'disabled'}`, kv.reload)} /></Field>
         <div className="row mt">{[24, 32, 48, 64].map(z => <Moji key={z} id={d.id} size={z} uid={'s' + z} />)}</div>
+        <VibeMojiPicture key={d.id} id={d.id} />
       </Card>}
     </div>
   </>;
@@ -1197,8 +1324,6 @@ function GlobalSearch() {
     ['Promos', 'promos', (d.promos ?? []).map(p => ({ k: p.id, title: p.title, sub: `${p.id} · ${p.placement.join(', ')}`, tag: p.active ? <Pill tone="mint">active</Pill> : <Pill tone="gray">paused</Pill>, href: '#/promos?edit=' + p.id }))],
     ['Uploads', 'uploads', (d.uploads ?? []).map(m => ({ k: m.id, title: m.name ?? m.id, sub: `${m.kind} · ${m.mime} · ${bytes(m.size)}`, href: '#/uploads' }))],
     ['Audit entries', 'audit', d.audit.slice(0, 8).map(a => ({ k: 'a' + a.id, title: <code>{a.action}</code>, sub: `#${a.id} · ${a.detail}`, href: '#/audit' }))],
-    ['PRD features (catalog)', 'features', PRD.filter(f => has(f.name, f.group)).slice(0, 8).map(f => ({ k: 'p' + f.n, title: `#${f.n} ${f.name}`, sub: f.group, tag: <Pill tone={prdTone(f.route)}>{prdLabel(f.route)}</Pill>, href: '#/features' }))],
-    ['Features (catalog)', 'features', ALL_FEATURES.filter(f => !f.same && has(f.name, f.desc)).slice(0, 8).map(f => ({ k: 'f' + f.n, title: f.name, sub: f.desc, tag: <Pill tone={f.route ? 'violet' : 'gray'}>{f.route ? 'Preview' : 'Planned'}</Pill>, href: '#/features?tab=social' }))],
     ['VibeMoji', 'emoji', VIBEMOJI.filter(e => has(e.name, e.category, '#' + e.id)).slice(0, 12).map(e => ({ k: 'e' + e.id, title: <span className="row"><Moji id={e.id} size={24} uid="sr" />{e.name}</span>, sub: `#${e.id} · ${e.category}`, href: '#/emoji?open=' + e.id }))],
   ];
   const extra = useCfgSearch(t);
@@ -1228,14 +1353,15 @@ const FEATURE_KEYS = ['dswitch', 'swipeWorlds', 'chatBubble', 'post2chat', 'draf
   'feedDial', 'moodRing', 'echoes', 'hiddenVault', 'showNotReady', 'blinkChains', 'canvasPosts', 'watchParty', 'personas', 'videoRender', 'callsV2', 'darkroom', 'autoCaptions', 'rtlLayout',
   'searchV2', 'highlights', 'blinkStickers', 'wellbeing', 'copyrightFlow', 'commentsV2', 'notInterested', 'watchEvents', 'drafts', 'audioPosts', 'sounds', 'gifLibrary', 'moodCircle', 'richReplies', 'hoodWatch', 'places', 'orbit', 'shoppingTags', 'broadcastChannels'];
 const FEATURE_DESC: Record<string, string> = {
+  sealed: "Hush · Sealed encryption. Phones can't run it yet: turned on, nobody can send anything in Hush from the phone app. In a browser only text in encrypted chats is sent",
   rtlLayout: 'Right-to-left layout for Urdu, Kashmiri and Sindhi (opt-in until every screen is checked mirrored)',
   moodCircle: 'Hush · Mood Circle (choose who sees a Mood, hide from, mute, report)', richReplies: 'Glow · Photo + VibeMoji comments', hoodWatch: 'Hush · Hood Watch (rules, join approvals, mod deletes, ban list)',
   shoppingTags: 'Glow · Shopping tags on Drops (tag your Stash products; needs Stash on)', broadcastChannels: 'Hush · Broadcast channels (one-to-many updates, no ads)',
   searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Glints', gifLibrary: 'GIFs from uploads (shared pack reviewed first)', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
-  feedDial: 'Glow · Feed Dial (users tune For You: Friends↔Discover, Calm↔Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
+  feedDial: 'Glow · Feed Dial (users tune For You: Friends to Discover, Calm to Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
   hiddenVault: 'Hush · Hidden Vault (PIN-locked chats, decoy PIN)', blinkChains: 'Glow · Blink Chains (friends add frames to one group story)', canvasPosts: 'Glow · Canvas posts (audio + caption layers on a Drop)',
   watchParty: 'Hush · Watch-party (watch a Flick together in sync)', personas: 'Personas (public / Inner Circle / work faces)', videoRender: 'Glow · Video render worker (bake trim/speed, faststart, poster frames)', callsV2: 'Hush · Calls v2 (auto-reconnect on network drop, speaker/earpiece, in-call status)', darkroom: 'Glow · Darkroom (crop/rotate/flip, stickers, drawing on posts)', autoCaptions: 'Glow · Auto captions for video Drops (self-hosted whisper.cpp on the render worker; off until CPU is measured)', showNotReady: 'Show "not ready yet" notices (testers only)',
-  dswitch: 'Social ⇄ Chat module switch', swipeWorlds: 'Swipe between Social and Chat', chatBubble: 'Floating chat bubble over Glow (off by default — the Glow ⇄ Hush switch is the chat entry)', post2chat: 'Share a post into a chat',
+  dswitch: 'Social and Chat module switch', swipeWorlds: 'Swipe between Social and Chat', chatBubble: 'Floating chat bubble over Glow (off by default — the Glow and Hush switch is the chat entry)', post2chat: 'Share a post into a chat',
   draftBridge: 'Carry drafts between modules', focusSwitch: 'Focus mode mutes the other module', statuses: 'Vibes (24h statuses)', towns: 'Towns (communities)', viewOnce: 'View-once messages',
   sendLater: 'Scheduled messages', polls: 'Polls in chats', fadeChat: 'Disappearing messages', chatLock: 'Lock a chat behind device auth', payouts: 'Creator payouts', paidLoops: 'Paid Loops', live: 'Live sessions',
   money: 'Money master switch (set from Money switches)', subscriptions: 'Backstage Pass plans', store: 'Stash creator store', tips: 'Props (tips)', ads: 'Boosts (sponsored cards)', platformFees: 'Platform fee on paid orders',
@@ -1258,13 +1384,14 @@ const CFG_DEFAULTS: J = {
   // V2 §0.2 tab sets (vlq #350), used only while features.navV2 is on
   navV2: { social: navDef([['Today', 'Today', 'home'], ['Explore', 'Explore', 'compass'], ['Create', 'Create', 'plus'], ['Spaces', 'Nooks', 'town'], ['Me', 'Me', 'user']]),
     chat: navDef([['Inbox', 'Inbox', 'message'], ['Rooms', 'Rooms', 'town'], ['Work', 'Work', 'users'], ['VaultTab', 'Vault', 'sparkle'], ['HushMe', 'Me', 'user']]) },
-  screens: {}, features: Object.fromEntries(FEATURE_KEYS.map(k => [k, true])),
+  screens: {}, features: {},   // R94 J3v2: never seeded ON; useLayerEditor fills them from the server registry's defaults
   limits: { maxAccounts: 5, maxGroupSize: 50, statusHours: 24, editWindowMin: 15, undoWindowMin: 60 }, fees: { platformFee: 0.08 }, languages: { strings: {} }, moduleNames: { social: 'Glow', chat: 'Hush' },
 };
 type ThemeMod = Record<string, string>;
 type Preset = ThemeMod & { key: string; default: boolean };
 const THEME_COLORS: Record<string, string[]> = { social: ['primary', 'secondary', 'tertiary', 'accent', 'bg', 'surface', 'ink'], chat: ['primary', 'secondary', 'accent', 'bg', 'surface', 'ink'] };
 /** Mirrors THEME_PRESETS defaults in backend/app/config_resolver.py (base theme). */
+CFG_DEFAULTS.designs = { stage: false, tiles: false, aura: false, saffron: false, clean: false, midnight: false, default: 'current', userChoice: true };
 CFG_DEFAULTS.theme = {
   social: { preset: 'studio', primary: '#5B4CF5', secondary: '#7C6CFF', tertiary: '#A99BFF', accent: '#D4FF3F', bg: '#F5F5F7', surface: '#FFFFFF', ink: '#0A0A0F', navStyle: 'pill', radius: 'soft', density: 'comfy' },
   chat: { preset: 'mono', primary: '#0D9488', secondary: '#0EA5A0', accent: '#FF6B4A', bg: '#F3F6F6', surface: '#FFFFFF', ink: '#0B1416', navStyle: 'dock', radius: 'soft', density: 'comfy' },
@@ -1274,7 +1401,6 @@ const contrastRatio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const LIMIT_DESC: Record<string, string> = { maxAccounts: 'Accounts per email', maxGroupSize: 'Members per group chat', statusHours: 'Vibe lifetime (hours)', editWindowMin: 'Message edit window (min)', undoWindowMin: 'Unsend window (min)', nearbyMaxKm: 'Nearby max radius (km, ≤25)', orbitTtl1Min: 'Orbit timer option 1 (min, 0 = off)', orbitTtl2Min: 'Orbit timer option 2 (min, 0 = off)', orbitTtl3Min: 'Orbit timer option 3 (min, ≤1440)', orbitMaxViewers: 'Orbit friends per share', platformFee: 'Platform fee (fraction, 0.08 = 8%)' };
 const LANG_NAMES: Record<string, string> = { en: 'English', hi: 'Hindi', ta: 'Tamil', te: 'Telugu', kn: 'Kannada', ml: 'Malayalam', mr: 'Marathi', bn: 'Bengali', gu: 'Gujarati', pa: 'Punjabi', ur: 'Urdu', es: 'Spanish', fr: 'French' };
-const SAMPLE_COUNTRIES = ['IN', 'US', 'GB', 'AE', 'SG', 'CA', 'AU', 'DE', 'BR', 'NG', 'JP', 'LK'];
 
 const isObj = (x: unknown): x is Record<string, J> => !!x && typeof x === 'object' && !Array.isArray(x);
 const clone = <T,>(x: T): T => (x === undefined ? x : JSON.parse(JSON.stringify(x)));
@@ -1296,9 +1422,8 @@ type Zone = { name: string; countries: string[]; states?: string[] };
 type Slab = { key: string; name: string; minFollowers: number; maxFollowers?: number };
 type Langs = { available: string[]; default: string };
 type LayersRes = { version: number; layers: Record<string, J> };
-const zoneFor = (c: string, zs: Record<string, Zone>) => Object.keys(zs).find(k => zs[k].countries?.includes(c)) ?? Object.keys(zs).find(k => zs[k].countries?.includes('*')) ?? 'GLOBAL';
 
-/** Read / write one query parameter of the hash route (e.g. #/navigation?layer=country:US). */
+/** Read / write one query parameter of the hash route (e.g. #/navigation?layer=country:IN). */
 const hp = (k: string) => new URLSearchParams(location.hash.split('?')[1] ?? '').get(k);
 const setHp = (k: string, v: string | null) => {
   const [p, qs = ''] = location.hash.split('?'); const u = new URLSearchParams(qs);
@@ -1315,37 +1440,36 @@ function useLayerEditor() {
   const zones = useApi<Record<string, Zone>>('/admin/zones');
   const slabs = useApi<Slab[]>('/admin/slabs');
   const langs = useApi<Langs>('/admin/languages');
+  const reg = useApi<RegRow[]>('/admin/features/registry');       // R94 J3v2: what an unset feature really is (its code default, mostly OFF)
+  const defaults = useMemo(() => ({ ...CFG_DEFAULTS, features: registryDefaults(reg.data) }), [reg.data]);
   const savedStr = JSON.stringify(lr.data?.layers[layer] ?? {});
   const [draft, setDraft] = useState<J>({});
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => { setDraft(JSON.parse(savedStr)); setErr(null); }, [savedStr, layer]);
   const exists = !!lr.data && layer in lr.data.layers;
   const isLang = layer.startsWith('lang:');
-  const inherited = layer === 'base' ? CFG_DEFAULTS : cfgMerge(CFG_DEFAULTS, lr.data?.layers.base ?? {});
+  const inherited = layer === 'base' ? defaults : cfgMerge(defaults, lr.data?.layers.base ?? {});
   const eff = withLabels(cfgMerge(inherited, draft));
   const upd = (f: (d: J) => void) => setDraft((d: J) => { const n = clone(d); f(n); return n; });
   const dirty = JSON.stringify(draft) !== savedStr;
-  const save = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}`, { method: 'PUT', body: draft }).catch(e => { setErr((e as Error).message); throw e; }),
+  const save = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}`, { method: 'PUT', body: tagLike(draft, lr.data?.layers[layer]) }).catch(e => { setErr((e as Error).message); throw e; }),
     undefined, r => { setErr(null); toast(`Saved layer ${layer} · config v${r.version}`); lr.reload(); });
-  const remove = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}`, { method: 'DELETE' }).catch(e => { setErr((e as Error).message); throw e; }),
+  const remove = () => run(() => api<{ version: number }>(`/admin/config/${encodeURIComponent(layer)}` + was(lr.data?.layers[layer]), { method: 'DELETE' }).catch(e => { setErr((e as Error).message); throw e; }),
     undefined, r => { toast(`Deleted layer ${layer} · config v${r.version}`); lr.reload(); });
-  return { layer, lr, zones, slabs, langs, draft, setDraft, upd, dirty, err, save, remove, discard: () => { setDraft(JSON.parse(savedStr)); setErr(null); }, exists, isLang, inherited, eff, busy, rs: [lr, zones, slabs, langs] as Res<unknown>[] };
+  return { layer, lr, zones, slabs, langs, draft, setDraft, upd, dirty, err, save, remove, discard: () => { setDraft(JSON.parse(savedStr)); setErr(null); }, exists, isLang, inherited, eff, busy, rs: [lr, zones, slabs, langs, reg] as Res<unknown>[] };
 }
 type LE = ReturnType<typeof useLayerEditor>;
 
 function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
   const [kind, val] = e.layer.includes(':') ? e.layer.split(':') : ['base', ''];
-  const [cc, setCc] = useState(kind === 'country' ? val : 'IN');
   const zs = Object.keys(e.zones.data!); const ss = e.slabs.data!.map(s => s.key); const ls = e.langs.data!.available.filter(l => l !== 'en');
-  const first: Record<string, string> = { base: 'base', country: 'country:' + (cc || 'IN'), zone: 'zone:' + zs[0], slab: 'slab:' + ss[0], lang: 'lang:' + (ls[0] ?? 'hi') };
+  const first: Record<string, string> = { base: 'base', country: 'country:IN', zone: 'zone:' + zs[0], slab: 'slab:' + ss[0], lang: 'lang:' + (ls[0] ?? 'hi') };
   const go = (k: string) => setHp('layer', k === 'base' ? null : k);
   return <Card className="layerbar" title="Config layer" extra={<div className="row"><LivePill /><Pill tone="violet">config v{e.lr.data!.version}</Pill>
     {e.dirty ? <Pill tone="amber">Unsaved changes</Pill> : e.exists || e.layer === 'base' ? <Pill tone="gray">Saved</Pill> : <Pill tone="amber">New layer · not saved</Pill>}</div>}>
     <p className="note">Layers merge <b>base → country → zone → slab → lang</b>; a later layer overrides an earlier one. {note}</p>
     <div className="row">
       <div className="tabs">{(['base', 'country', 'zone', 'slab', 'lang'] as const).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => go(first[k])}>{k}</button>)}</div>
-      {kind === 'country' && <form className="row" onSubmit={ev => { ev.preventDefault(); if (/^[A-Za-z]{2}$/.test(cc)) go('country:' + cc.toUpperCase()); }}>
-        <input className="cc" aria-label="Country code" value={cc} maxLength={2} onChange={ev => setCc(ev.target.value.toUpperCase())} placeholder="IN" /><button className="btn sm ghost" disabled={!/^[A-Za-z]{2}$/.test(cc)}>Open</button></form>}
       {kind === 'zone' && <select aria-label="Zone" value={val} onChange={ev => go('zone:' + ev.target.value)}>{zs.map(z => <option key={z} value={z}>{z} · {e.zones.data![z].name}</option>)}</select>}
       {kind === 'slab' && <select aria-label="Slab" value={val} onChange={ev => go('slab:' + ev.target.value)}>{e.slabs.data!.map(s => <option key={s.key} value={s.key}>{s.key} · {s.name}</option>)}</select>}
       {kind === 'lang' && <select aria-label="Language" value={val} onChange={ev => go('lang:' + ev.target.value)}>{ls.map(l => <option key={l} value={l}>{l} · {LANG_NAMES[l] ?? l}</option>)}</select>}
@@ -1355,7 +1479,7 @@ function LayerBar({ e, note }: { e: LE; note: ReactNode }) {
     {e.err && <div className="errbox" role="alert">Server rejected the save: {e.err}</div>}
     <div className={'savebar' + (e.dirty ? ' dirty' : '')}>
       <span>{e.dirty ? `Unsaved changes to ${e.layer}.` : 'Saves go to the API, bump the config version and are written to the audit log.'}</span>
-      <div className="row">{e.layer !== 'base' && e.exists && <button className="btn sm danger" disabled={e.busy} onClick={e.remove}>Delete layer</button>}
+      <div className="row">{e.layer !== 'base' && e.exists && <button className="btn sm danger" disabled={e.busy} onClick={async () => { if (await sure(`Delete the settings of ${e.layer}? People there get the wider settings at once. The history can put them back.`)) e.remove(); }}>Delete layer</button>}
         <button className="btn sm ghost" disabled={!e.dirty || e.busy} onClick={e.discard}>Discard</button>
         <button className="btn sm prism" disabled={!e.dirty || e.busy || MODS.some(m => { const v = e.isLang ? e.draft.languages?.strings?.['module.' + m] : e.draft.moduleNames?.[m]; return v !== undefined && !!modNameErr(v); })} onClick={e.save}>Save to {e.layer}</button></div>
     </div>
@@ -1451,9 +1575,11 @@ function ThemesPage() {
   const pr = useApi<Record<string, Preset[]>>('/admin/theme/presets');
   return <Gate rs={[...e.rs, pr]}>{() => <>
     <LayerBar e={e} note={e.isLang ? 'Language layers cannot change the theme — pick base, a country, zone or slab.' : 'Picking a preset saves the preset name; colour and style edits are saved on top of it. Contrast (ink on bg) must be at least 4.5:1.'} />
+    <AppDesigns e={e} />
     <div className="grid g2">{MODS.map(m => <ThemeModule key={m} e={e} mod={m} presets={pr.data![m]} />)}</div>
   </>}</Gate>;
 }
+
 function ThemeModule({ e, mod, presets }: { e: LE; mod: typeof MODS[number]; presets: Preset[] }) {
   const own: ThemeMod | undefined = e.draft.theme?.[mod];
   const base: ThemeMod = (e.inherited.theme ?? CFG_DEFAULTS.theme)[mod];
@@ -1496,7 +1622,7 @@ function ThemePhone({ t, mod, nav }: { t: ThemeMod; mod: string; nav: J[] }) {
     <div className="tp-head"><b>{mod === 'social' ? 'VibeLoop' : 'Chats'}</b><i style={{ background: ok('accent', '#888888') }} /></div>
     {[0, 1].map(i => <div key={i} className="tp-card" style={{ background: ok('surface', '#ffffff'), borderRadius: r, padding: gap }}>
       <span className="av" style={{ background: i ? ok(mod === 'social' ? 'tertiary' : 'accent', '#888888') : grad }} />
-      <div><b>{mod === 'social' ? ['Riya’s new Loop', 'Weekend vibes'][i] : ['Design crew', 'Amma'][i]}</b><small style={{ opacity: .65 }}>{mod === 'social' ? '2.4k reactions' : ['See you at 6!', 'Call me back'][i]}</small></div></div>)}
+      <div><b>{mod === 'social' ? ['A Loop', 'A Drop'][i] : ['A group', 'Name'][i]}</b><small style={{ opacity: .65 }}>{mod === 'social' ? 'Reactions' : 'A message'}</small></div></div>)}
     <button className="tp-btn" style={{ background: grad, borderRadius: r }}>{mod === 'social' ? 'Create' : 'New chat'}</button>
     <div className={'tp-nav ' + t.navStyle} style={{ background: t.navStyle === 'pill' ? ok('ink', '#000000') : ok('surface', '#ffffff'), borderRadius: t.navStyle === 'pill' ? 999 : 0 }}>
       {items.map((it, i) => <span key={it.key} className={i === 0 ? 'on' : ''} style={i === 0 ? (t.navStyle === 'pill' ? { background: grad, color: '#fff' } : { color: ok('primary', '#000000') }) : { color: t.navStyle === 'pill' ? 'rgba(255,255,255,.6)' : ok('ink', '#000000'), opacity: t.navStyle === 'pill' ? 1 : .55 }}>
@@ -1533,8 +1659,8 @@ function LimitsPage() {
   return <Gate rs={e.rs}>{() => <>
     <LayerBar e={e} note="Feature switches turn whole capabilities off (API enforces payouts, towns and statuses). Limits and fees are numbers the app and API read from the resolved config." />
     <div className="grid g2">
-      <Card title="Feature switches" extra={<Pill tone="red">{FEATURE_KEYS.filter(k => e.eff.features[k] === false).length} off</Pill>}>
-        {FEATURE_KEYS.map(k => { const on = e.eff.features[k] !== false; const set = e.draft.features && k in e.draft.features;
+      <Card title="Feature switches" extra={<Pill tone="red">{FEATURE_KEYS.filter(k => e.eff.features[k] !== true).length} off</Pill>}>
+        {FEATURE_KEYS.map(k => { const on = e.eff.features[k] === true; const set = e.draft.features && k in e.draft.features;
           return <div key={k} className="frow" data-feature={k}><div className="grow"><b>{FEATURE_DESC[k]}</b><code>features.{k}</code></div><Src set={!!set} />
             {set && <button className="iconbtn sm" aria-label={'Clear ' + k} onClick={() => e.upd(d => { delete d.features[k]; })}><Icon name="x" size={13} /></button>}
             <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), [k]: !on }; })} /></div>; })}
@@ -1545,45 +1671,6 @@ function LimitsPage() {
       </div>
     </div>
   </>}</Gate>;
-}
-
-function ZonesPage() {
-  const z = useApi<Record<string, Zone>>('/admin/zones');
-  const lr = useApi<LayersRes>('/admin/config/layers');
-  const { run, busy } = useAct();
-  const [draft, setDraft] = useState<[string, Zone][] | null>(null);
-  const [nk, setNk] = useState('');
-  const [probe, setProbe] = useState('');
-  useEffect(() => { if (z.data) setDraft(Object.entries(z.data)); }, [z.data]);
-  return <Gate rs={[z, lr]}>{() => {
-    if (!draft) return null;
-    const obj = Object.fromEntries(draft) as Record<string, Zone>;
-    const dirty = JSON.stringify(obj) !== JSON.stringify(z.data);
-    const setZ = (i: number, p: Partial<Zone>) => setDraft(d => d!.map((x, j) => j === i ? [x[0], { ...x[1], ...p }] : x));
-    const countries = [...new Set([...SAMPLE_COUNTRIES, ...draft.flatMap(([, v]) => v.countries.filter(c => c !== '*')), ...(probe.length === 2 ? [probe] : [])])];
-    return <div className="grid g2-1">
-      <Card title="Zones" extra={<div className="row"><LivePill />{dirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}</div>}>
-        <p className="note">A country belongs to the first zone that lists it; <code>*</code> is the catch-all. States are stored but not used (the server doesn’t know a user’s state).</p>
-        {draft.map(([k, v], i) => <div key={k} className="zrow">
-          <div className="row"><code className="zk">{k}</code><input aria-label={k + ' name'} value={v.name} onChange={ev => setZ(i, { name: ev.target.value })} />
-            <a className="link small" href={'#/navigation?layer=zone:' + k}>Layer zone:{k} {lr.data!.layers['zone:' + k] ? '(exists)' : ''} →</a>
-            <button className="btn sm danger" style={{ marginLeft: 'auto' }} onClick={() => setDraft(d => d!.filter((_, j) => j !== i))}>Remove</button></div>
-          <span className="lbl">Countries (ISO2, or *)</span><Chips mono items={v.countries} set={c => setZ(i, { countries: c.map(x => x.toUpperCase()) })} ph="Add country…" />
-          {v.states && <><span className="lbl">States (stored only)</span><Chips mono items={v.states} set={s => setZ(i, { states: s })} ph="Add state…" /></>}
-        </div>)}
-        <form className="row mt" onSubmit={ev => { ev.preventDefault(); const k = nk.trim().toUpperCase(); if (k && !obj[k]) setDraft(d => [...d!, [k, { name: k, countries: [] }]]); setNk(''); }}>
-          <input placeholder="NEW-ZONE-KEY" value={nk} onChange={ev => setNk(ev.target.value)} maxLength={30} /><button className="btn sm ghost" disabled={!nk.trim()}>Add zone</button></form>
-        <div className={'savebar' + (dirty ? ' dirty' : '')}><span>{dirty ? 'Unsaved zone changes.' : 'Saving bumps the config version and is audited.'}</span>
-          <div className="row"><button className="btn sm ghost" disabled={!dirty || busy} onClick={() => setDraft(Object.entries(z.data!))}>Discard</button>
-            <button className="btn sm prism" disabled={!dirty || busy} onClick={() => run(() => api('/admin/zones', { method: 'PUT', body: obj }), 'Zones saved', z.reload)}>Save zones</button></div></div>
-      </Card>
-      <Card title="Country → zone" extra={<Pill tone="violet">{dirty ? 'from draft' : 'live'}</Pill>}>
-        <label className="search mb"><Icon name="search" size={16} /><input aria-label="Check a country" placeholder="Check a country, e.g. LK" maxLength={2} value={probe} onChange={ev => setProbe(ev.target.value.toUpperCase())} /></label>
-        <table><thead><tr><th>Country</th><th>Zone</th><th></th></tr></thead><tbody>{countries.map(c => { const zk = zoneFor(c, obj); return <tr key={c} className={c === probe ? 'hl' : ''}><td className="mono">{c}</td><td><b>{zk}</b> <span className="muted small">{obj[zk]?.name}</span></td>
-          <td className="r"><a className="link small" href={'#/preview?country=' + c}>Preview →</a></td></tr>; })}</tbody></table>
-      </Card>
-    </div>;
-  }}</Gate>;
 }
 
 function SlabsPage() {
@@ -1679,10 +1766,12 @@ const PREVIEW_DEVICES = [  // CSS px of common Indian phones, shown at half size
 function PreviewPage() {
   useContext(RouteCtx);
   const country = (hp('country') || 'IN').toUpperCase(); const lang = hp('lang') || 'en'; const slab = hp('slab') || '';
+  const zone = hp('zone') || ''; const plat = hp('platform') || ''; const ver = hp('version') || ''; const [vv, setVv] = useState(ver); useEffect(() => setVv(ver), [ver]);
+  const zn = useApi<Record<string, { name?: string }>>('/admin/zones');
   const [cc, setCc] = useState(country);
   useEffect(() => setCc(country), [country]);
   const lg = useApi<Langs>('/admin/languages'); const sl = useApi<Slab[]>('/admin/slabs');
-  const p = useApi<J>(`/admin/config/preview?country=${country}&lang=${lang}${slab ? '&slab=' + slab : ''}`);
+  const p = useApi<J>(`/admin/config/preview?country=${country}&lang=${lang}${slab ? '&slab=' + slab : ''}${zone ? '&zone=' + encodeURIComponent(zone) : ''}${plat ? '&platform=' + plat : ''}${/^\d+(\.\d+){0,2}$/.test(ver) ? '&version=' + ver : ''}`);
   const dev = PREVIEW_DEVICES.find(d => d.key === (hp('device') || 'regular')) ?? PREVIEW_DEVICES[1];  // EM-04-039: several phone sizes
   return <Gate rs={[lg, sl, p]}>{() => {
     const c = p.data;
@@ -1693,6 +1782,9 @@ function PreviewPage() {
         <div className="row">
           <form className="row" onSubmit={ev => { ev.preventDefault(); if (/^[A-Z]{2}$/.test(cc)) setHp('country', cc); }}><span className="small muted">Country</span><input className="cc" aria-label="Country" maxLength={2} value={cc} onChange={ev => setCc(ev.target.value.toUpperCase())} /><button className="btn sm ghost">Apply</button></form>
           <span className="small muted">Slab</span><select aria-label="Slab" value={slab} onChange={ev => setHp('slab', ev.target.value || null)}><option value="">auto (new user → {sl.data![0]?.key})</option>{sl.data!.map(s => <option key={s.key} value={s.key}>{s.name}</option>)}</select>
+          <span className="small muted">Zone</span><select aria-label="Zone" value={zone} onChange={ev => setHp('zone', ev.target.value || null)}><option value="">auto (from the country)</option>{Object.entries(zn.data ?? {}).map(([k, z]) => <option key={k} value={k}>{z?.name ?? k}</option>)}</select>
+          <span className="small muted">App</span><select aria-label="App" value={plat} onChange={ev => setHp('platform', ev.target.value || null)}><option value="">any</option><option value="android">Android</option><option value="ios">iPhone</option><option value="web">Web</option></select>
+          <input aria-label="App version" placeholder="Version, e.g. 1.4.0" maxLength={12} value={vv} onChange={ev => setVv(ev.target.value)} onBlur={() => setHp('version', vv.trim() || null)} onKeyDown={ev => { if (ev.key === 'Enter') setHp('version', vv.trim() || null); }} />
           <span className="small muted">Device</span><select aria-label="Device size" value={dev.key} onChange={ev => setHp('device', ev.target.value)}>{PREVIEW_DEVICES.map(d => <option key={d.key} value={d.key}>{d.label}</option>)}</select>
           <span className="small muted">Language</span><select aria-label="Language" value={lang} onChange={ev => setHp('lang', ev.target.value)}>{lg.data!.available.map(l => <option key={l} value={l}>{l} · {LANG_NAMES[l] ?? l}</option>)}</select>
         </div>
@@ -1714,7 +1806,7 @@ function PreviewPage() {
             <span className="lbl">{cap(m)} · {c.theme[m].preset} · {c.theme[m].navStyle} · {c.theme[m].radius} · {c.theme[m].density}</span>
             <div className="chips">{THEME_COLORS[m].map(k => <span key={k} className="chip tsw"><i style={{ background: c.theme[m][k] }} />{k} <code>{c.theme[m][k]}</code></span>)}</div></div>)}
             <a className="link small" href="#/themes">Edit themes →</a></Card>}
-          <Card title="Limits & fees"><div className="kv">{Object.entries({ ...c.limits, ...c.fees } as Record<string, number>).map(([k, v]) => <Fragment key={k}><span>{k}</span><b className="num">{k === 'platformFee' ? (v * 100).toFixed(1) + '%' : v}</b></Fragment>)}</div>
+          <Card title="Limits & fees"><div className="kv">{limitRows({ ...c.limits, ...c.fees }).map(([k, v]) => <Fragment key={k}><span>{k}</span><b className="num">{v}</b></Fragment>)}</div>
             <p className="note">Language default <code>{c.languages.default}</code> · {Object.keys(c.languages.strings ?? {}).length} strings resolved.</p></Card>
         </div>
       </div>
@@ -1840,7 +1932,7 @@ function DashConfig() {
 
 /* ===================== Money & growth (v3) ===================== */
 type MoneySettings = { money: boolean; subscriptions: boolean; store: boolean; tips: boolean; ads: boolean; platformFees: boolean; feePercent: number; minPayout: number; currency: string };
-type PlanRow = { id?: string; name: string; perks: string[]; period: 'month' | 'year'; prices: Record<string, number>; active: boolean; demo?: boolean; sort: number };
+type PlanRow = { features?: string[]; id?: string; name: string; perks: string[]; period: 'month' | 'year'; prices: Record<string, number>; active: boolean; demo?: boolean; sort: number };
 type CountryPricing = Record<string, { currency: string; symbol: string }>;
 type AdRow = { id?: string; title: string; body: string; cta: string; url: string; sponsor: string; places: string[]; active: boolean; demo?: boolean; impressions?: number };
 type AdSlabs = Record<string, { enabled: boolean; places: string[]; frequency: number }>;
@@ -1885,15 +1977,17 @@ function CashFlowPage() {
 
 function MoneyPage() {
   const st = useApi<MoneySettings>('/admin/money/settings');
-  const plugs = useApi<Record<string, Plug>>('/admin/integrations');
+  const plugs = useApi<Record<string, Plug>>(useMay()('config.read') ? '/admin/integrations' : null);
   const { run, busy } = useAct();
   const [d, setD] = useState<MoneySettings | null>(null);
   useEffect(() => { if (st.data) setD(clone2(st.data)); }, [st.data]);
-  return <Gate rs={[st, plugs]}>{() => {
+  return <Gate rs={[st]}>{() => {
     if (!d) return null;
     const dirty = JSON.stringify(d) !== JSON.stringify(st.data); const set = (p: Partial<MoneySettings>) => setD({ ...d, ...p });
-    const payReady = plugs.data!.razorpay?.configured || plugs.data!.cashfree?.configured;
+    const payReady = !plugs.data || plugs.data.razorpay?.configured || plugs.data.cashfree?.configured;
     return <>
+      <EarnSwitches />
+      <ProfessionPrices />
       <Card title="Master switch" extra={<div className="row"><LivePill />{d.money ? <Pill tone="mint">Money ON</Pill> : <Pill tone="gray">Money OFF</Pill>}</div>}>
         <Field label="Money" hint="Off = the app hides all money UI and the API returns 403 for every money endpoint. Each module below also needs its own switch."><Toggle label="Money master switch" on={d.money} onClick={() => set({ money: !d.money })} /></Field>
         {!payReady && <NotReady>No payment Plug is connected — even with money on, checkout answers “Payments not configured by admin”. Connect <a className="link" href="#/plugs">Razorpay or Cashfree</a>.</NotReady>}
@@ -1904,10 +1998,19 @@ function MoneyPage() {
         <Field label="Minimum Cashout" hint="Smallest balance a creator can withdraw."><span className="muted">₹</span><input type="number" min={0} value={d.minPayout / 100} onChange={e => set({ minPayout: Math.round(+e.target.value * 100) })} /></Field>
         <Field label="Base currency" hint="Prices are stored in paise. Other countries use the Country pricing table."><select value={d.currency} onChange={e => set({ currency: e.target.value })}><option>INR</option></select></Field>
         <SaveBar dirty={dirty} busy={busy} msg="Saving mirrors the switches into the config base layer (features.*) and bumps the config version." onDiscard={() => setD(clone2(st.data!))}
-          onSave={() => { const adsChanged = (d as any).ads !== (st.data as any).ads; const reason = adsChanged ? (window.prompt(`Reason for turning ads ${(d as any).ads ? 'on' : 'off'} (recorded in the audit log)`) ?? '').trim() : ''; if (adsChanged && reason.length < 5) { alert('A reason of at least 5 characters is needed to change the ads switch.'); return; } run(() => api<MoneySettings & { configVersion: number }>('/admin/money/settings', { method: 'PUT', body: { ...d, ...(reason ? { reason } : {}) } }), 'Money settings saved', st.reload); }} label="Save money settings" />
+          onSave={async () => { const adsChanged = (d as any).ads !== (st.data as any).ads; const reason = adsChanged ? (await ask(`Reason for turning ads ${(d as any).ads ? 'on' : 'off'} (recorded in the audit log)`) ?? '').trim() : ''; if (adsChanged && reason.length < 5) { tell('A reason of at least 5 characters is needed to change the ads switch.'); return; } run(() => api<MoneySettings & { configVersion: number }>('/admin/money/settings', { method: 'PUT', body: { ...d, ...(reason ? { reason } : {}) } }), 'Money settings saved', st.reload); }} label="Save money settings" />
       </Card>
     </>;
   }}</Gate>;
+}
+
+/** R153: a plan for businesses. What it raises is set in Limits (businessPlanSeats, businessPlanUpdates). */
+function PlanForBusiness({ p, set }: { p: PlanRow; set: (f: string[]) => void }) {
+  const m = useApi<{ type: string }>(`/admin/money/plans/${encodeURIComponent(p.id!)}/meta`); const { run, busy } = useAct(); const f = p.features ?? [];
+  if (!m.data) return null;
+  const biz = m.data.type === 'business';
+  return <div className="row small"><label className="row"><input type="checkbox" checked={biz} disabled={busy} onChange={() => run(() => api(`/admin/money/plans/${encodeURIComponent(p.id!)}/meta`, { method: 'PUT', body: { ...m.data, type: biz ? 'individual' : 'business' } }), biz ? 'An ordinary plan again' : 'This plan is for businesses', m.reload)} />For businesses</label>
+    {biz ? [['business_team', 'More people in the team'], ['business_updates', 'More updates a day']].map(([k, l]) => <label key={k} className="row"><input type="checkbox" checked={f.includes(k)} onChange={() => set(f.includes(k) ? f.filter(x => x !== k) : [...f, k])} />{l}</label>) : null}</div>;
 }
 
 function PlansPage() {
@@ -1928,6 +2031,7 @@ function PlansPage() {
           <select aria-label="Period" value={p.period} onChange={e => set(i, { period: e.target.value as 'month' | 'year' })}><option value="month">per month</option><option value="year">per year</option></select>
           <Toggle label="Active" on={p.active} onClick={() => set(i, { active: !p.active })} /><span className="muted small">{p.active ? 'active' : 'inactive'}</span>
           <button className="iconbtn sm" aria-label="Remove plan" onClick={() => setD(d.filter((_, j) => j !== i))}><Icon name="x" size={13} /></button></div>
+        {p.id ? <PlanForBusiness p={p} set={f => set(i, { features: f })} /> : null}
         <label className="lbl">Perks</label><Chips items={p.perks} set={v => set(i, { perks: v })} ph="Add a perk" />
         <label className="lbl">Prices by country</label>
         <div className="row">{cs.map(([c, v]) => <label key={c} className="row small"><b className="mono">{c}</b><span className="muted">{v.symbol}</span>
@@ -1965,31 +2069,31 @@ function CountriesPage() {
   }}</Gate>;
 }
 
-const PLACES = ['feed', 'explore', 'chat_list'];
+const PLACES = ['feed', 'explore', 'settings'];      // the server refuses any other, e.g. the old chat_list
 function BoostsPage() {
-  const ads = useApi<AdRow[]>('/admin/ads');
+  const cfgOk = useMay()('config.read'); const ads = useApi<AdRow[]>('/admin/ads');
   const sl = useApi<AdSlabs>('/admin/ads/slabs');
-  const slabs = useApi<Slab[]>('/admin/slabs');
+  const slabs = useApi<Slab[]>(cfgOk ? '/admin/slabs' : null);
   const { run, busy } = useAct();
   const [d, setD] = useState<AdRow[] | null>(null); const [ds, setDs] = useState<AdSlabs | null>(null);
-  useEffect(() => { if (ads.data) setD(clone2(ads.data)); }, [ads.data]);
-  useEffect(() => { if (sl.data && slabs.data) setDs(Object.fromEntries(slabs.data.map(s => [s.key, sl.data![s.key] ?? { enabled: false, places: [], frequency: 8 }]))); }, [sl.data, slabs.data]);
-  return <Gate rs={[ads, sl, slabs]}>{() => {
-    if (!d || !ds) return null;
+  useEffect(() => { if (ads.data) setD(clone2(ads.data).map(a => ({ ...a, places: a.places.filter(p => PLACES.includes(p)) }))); }, [ads.data]);
+  useEffect(() => { if (sl.data && slabs.data) setDs(Object.fromEntries(slabs.data.map(s => [s.key, sl.data![s.key] ? { ...sl.data![s.key], places: sl.data![s.key].places.filter(p => PLACES.includes(p)) } : { enabled: false, places: [], frequency: 8 }]))); }, [sl.data, slabs.data]);
+  return <Gate rs={cfgOk ? [ads, sl, slabs] : [ads]}>{() => {
+    if (!d || (cfgOk && !ds)) return null;
     const dirty = JSON.stringify(d) !== JSON.stringify(ads.data); const sdirty = JSON.stringify(ds) !== JSON.stringify(sl.data);
     const set = (i: number, p: Partial<AdRow>) => setD(d.map((x, j) => j === i ? { ...x, ...p } : x));
-    const sset = (k: string, p: Partial<AdSlabs[string]>) => setDs({ ...ds, [k]: { ...ds[k], ...p } });
+    const sset = (k: string, p: Partial<AdSlabs[string]>) => setDs(x => x && { ...x, [k]: { ...x[k], ...p } });
     return <>
-      <Card title="Ad slabs" extra={<div className="row"><LivePill />{sdirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}</div>}>
+      {ds && slabs.data ? <Card title="Ad slabs" extra={<div className="row"><LivePill />{sdirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}</div>}>
         <p className="note">Boosts appear only for viewers in an enabled slab, only in the chosen places, at most one per N posts — and only while Money and Boosts are on.</p>
         <table><thead><tr><th>Slab</th><th>Boosts</th><th>Places</th><th>Every N posts</th></tr></thead><tbody>
-          {slabs.data!.map(s => { const v = ds[s.key]; return <tr key={s.key}><td><b>{s.name}</b> <small className="mono muted">{s.key}</small></td>
+          {slabs.data.map(s => { const v = ds[s.key]; return <tr key={s.key}><td><b>{s.name}</b> <small className="mono muted">{s.key}</small></td>
             <td><Toggle label={`Boosts for ${s.name}`} on={v.enabled} onClick={() => sset(s.key, { enabled: !v.enabled })} /></td>
             <td><div className="row">{PLACES.map(p => { const on = v.places.includes(p); return <button key={p} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => sset(s.key, { places: on ? v.places.filter(x => x !== p) : [...v.places, p] })}>{p}</button>; })}</div></td>
             <td><input type="number" min={3} max={50} aria-label="frequency" value={v.frequency} onChange={e => sset(s.key, { frequency: Math.trunc(+e.target.value) })} /></td></tr>; })}
         </tbody></table>
         <SaveBar dirty={sdirty} busy={busy} msg="Saved per slab; audited." onDiscard={() => setDs(clone2(sl.data!))} onSave={() => run(() => api('/admin/ads/slabs', { method: 'PUT', body: ds }), 'Ad slabs saved', sl.reload)} label="Save slabs" />
-      </Card>
+      </Card> : null}
       <Card title={`Boosts · ${d.length}`} extra={<div className="row"><LivePill />{dirty ? <Pill tone="amber">Unsaved</Pill> : <Pill tone="gray">Saved</Pill>}</div>}>
         <p className="note">Admin-created ads only. The app always labels them “Sponsored”. Links must be https.</p>
         <table><thead><tr><th>Title / body</th><th>Sponsor</th><th>CTA → URL</th><th>Places</th><th>Seen</th><th>Live</th><th /></tr></thead><tbody>
@@ -2038,6 +2142,13 @@ const PLUGS: { k: string; name: string; desc: string; fields: [string, string, b
   { k: 'expo', name: 'Expo push', desc: 'Push notifications via the Expo Push API. Works without a token; add an access token if Enhanced Push Security is on.', fields: [['accessToken', 'Access token (optional)', true]] },
   { k: 'payu', name: 'PayU', desc: 'PayU payment keys (merchant key + salt). Stored encrypted now; checkout uses Razorpay/Cashfree until the PayU adapter ships.', fields: [['merchantKey', 'Merchant key', false], ['salt', 'Salt (v2)', true], ['webhookSecret', 'Webhook secret (optional)', true]] },
   { k: 'jioTrueConnect', name: 'Jio TrueConnect (SMS)', desc: 'Alternative DLT SMS route. Stored encrypted now; login SMS uses MSG91 until this adapter ships.', fields: [['apiKey', 'API key', true], ['entityId', 'DLT entity ID', false], ['senderId', 'Sender ID (header)', false], ['templateId', 'OTP template ID', false], ['apiUrl', 'API base URL', false]] },
+  { k: 'razorpayx', name: 'RazorpayX (creator payouts)', desc: 'Sends creator payouts. Nothing is paid out until payouts are switched on.', fields: [['keyId', 'Key ID', false], ['accountNumber', 'Account number', false], ['keySecret', 'Key secret', true], ['webhookSecret', 'Webhook secret', true]] },
+  { k: 'cashfreePayouts', name: 'Cashfree Payouts', desc: 'The other way to send creator payouts.', fields: [['clientId', 'Client ID', false], ['clientSecret', 'Client secret', true], ['webhookSecret', 'Webhook secret', true]] },
+  { k: 'livekit', name: 'LiveKit', desc: 'Media server for Glow Live and big group calls.', fields: [['url', 'Server URL (wss://)', false], ['apiKey', 'API key', false], ['apiSecret', 'API secret', true]] },
+  { k: 'scanner', name: 'Safety scanner', desc: 'Checks uploads. Test sends one empty request.', fields: [['url', 'URL', false], ['apiKey', 'API key', true]] },
+  ...([['stays', 'Hotels and stays'], ['trains', 'Trains'], ['buses', 'Buses'], ['flights', 'Flights'], ['cabs', 'Cabs'], ['foodOrders', 'Food'], ['weather', 'Weather']] as const).map(([k, t]) => ({
+    k, name: `Travel: ${t}`, desc: 'Paste the partner’s key here. It is stored encrypted; the app does not call this partner yet.',
+    fields: [['partner', 'Partner name', false], ['apiUrl', 'API address', false], ['apiKey', 'API key', true], ['apiSecret', 'Secret (optional)', true]] as [string, string, boolean][] })),
   { k: 'googleSignIn', name: 'Sign in with Google', desc: 'OAuth client ID(s) from Google Cloud Console (free; comma-separated for web / Android / iOS). Only existing accounts sign in; new people finish the normal sign-up.', fields: [['clientIds', 'OAuth client ID(s)', false]] },
   { k: 'smtp', name: 'SMTP email', desc: 'Your own mail server for sign-in codes and notices (alternative to MSG91 email). Test logs in without sending.', fields: [['host', 'Host', false], ['port', 'Port (587 = STARTTLS)', false], ['username', 'Username', false], ['password', 'Password', true], ['fromEmail', 'From email', false], ['fromName', 'From name', false]] },
   { k: 'ai', name: 'AI / chatbot', desc: 'Key for AI features and the assistant (Anthropic, OpenAI or Google Gemini). Test lists models — no tokens are spent.', fields: [['apiKey', 'API key', true], ['model', 'Model (optional)', false]] },
@@ -2055,7 +2166,7 @@ function PlugCard({ p, v: v0, reload }: { p: typeof PLUGS[number]; v?: Plug; rel
     {!v0 && <p className="note">This Plug isn’t on the server yet — update the backend to save it.</p>}
     {p.k === 'maps' && <Field label="Provider"><select value={String(val('provider'))} onChange={e => setD({ ...d, provider: e.target.value })}><option value="google">Google</option><option value="mapbox">Mapbox</option></select></Field>}
     {p.k === 'ai' && <Field label="Provider"><select value={String(val('provider') || 'anthropic')} onChange={e => setD({ ...d, provider: e.target.value })}><option value="anthropic">Anthropic (Claude)</option><option value="openai">OpenAI</option><option value="gemini">Google Gemini</option></select></Field>}
-    {(p.k === 'ai' || p.k === 'smtp' || p.k === 'jioTrueConnect' || p.k === 'googleSignIn') && <Field label="Enabled" hint="Off = keys kept but not used."><Toggle label={`${p.name} enabled`} on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
+    {v0 && 'enabled' in v0 && p.k !== 'msg91' && <Field label="Enabled" hint="Off = keys kept but not used."><Toggle label={`${p.name} enabled`} on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
     {p.k === 'msg91' && <Field label="Send login codes via MSG91" hint="Off = demo codes only."><Toggle label="MSG91 enabled" on={!!val('enabled')} onClick={() => setD({ ...d, enabled: !val('enabled') })} /></Field>}
     {p.fields.map(([k, l, secret]) => <Field key={k} label={l} hint={secret ? (v[k] ? `Saved: ${v[k]}` : 'Not saved') : undefined}>
       <input type={secret ? 'password' : 'text'} autoComplete="off" className="mono" aria-label={`${p.name} ${l}`} value={k in d ? String(d[k]) : secret ? '' : String(v[k] ?? '')}
@@ -2063,7 +2174,7 @@ function PlugCard({ p, v: v0, reload }: { p: typeof PLUGS[number]; v?: Plug; rel
     <div className="row mt">
       <button className="btn sm prism" disabled={!dirty || busy} onClick={() => run(() => api('/admin/integrations', { method: 'PUT', body: { [p.k]: d } }), `${p.name} saved`, () => { setD({}); reload(); })}>Save</button>
       <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api<{ ok: boolean; message: string }>(`/admin/integrations/${p.k}/test`, { method: 'POST' }), undefined, setRes)}>Test connection</button>
-      {res && <span className={'small ' + (res.ok ? '' : 'red')} data-test-result>{res.ok ? '✓ ' : '✕ '}{res.message}</span>}
+      {res && <span className={'small ' + (res.ok ? '' : 'red')} data-test-result><Icon name={res.ok ? 'check' : 'x'} size={14} /> {res.message}</span>}
     </div>
   </Card>;
 }
@@ -2105,8 +2216,7 @@ const PROMO_KINDS = ['banner', 'card', 'video', 'image', 'link', 'post'];
 const NEW_PROMO: PromoRow = { title: '', body: '', kind: 'card', mediaUrl: null, url: 'https://vibeloop.app', cta: 'Learn more', placement: ['feed'],
   target: { global: true, countries: [], zones: [], states: [] }, startAt: null, endAt: null, active: true, priority: 0 };
 const mediaSrc = (u: string | null) => !u ? null : u.startsWith('/media/') ? API_URL + u : u;
-const toLocal = (t: number | null) => t ? new Date(t - new Date(t).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
-const fromLocal = (s: string) => s ? new Date(s).getTime() : null;
+const toLocal = msToIst; const fromLocal = istToMs;
 const targetText = (t: PromoTarget) => t.global ? 'Global' : [t.countries.length && t.countries.join(', '), t.zones.length && 'zone ' + t.zones.join(', '), t.states.length && 'state ' + t.states.join(', ')].filter(Boolean).join(' · ') || '—';
 const windowText = (p: PromoRow) => {
   const now = Date.now();
@@ -2128,8 +2238,8 @@ function PromoCard({ p, place }: { p: PromoRow; place: string }) {
 
 function PromosPage() {
   const list = useApi<PromoRow[]>('/admin/promos');
-  const zones = useApi<Record<string, Zone>>('/admin/zones');
-  const layers = useApi<LayersRes>('/admin/config/layers');
+  const cfgOk = useMay()('config.read'); const zones = useApi<Record<string, Zone>>(cfgOk ? '/admin/zones' : null);
+  const layers = useApi<LayersRes>(cfgOk ? '/admin/config/layers' : null);
   const { run, busy } = useAct();
   const editId = hp('edit');
   const [d, setD] = useState<PromoRow | null>(null);
@@ -2141,8 +2251,8 @@ function PromosPage() {
   const [pc, setPc] = useState(hp('pc') ?? 'IN'); const [ps, setPs] = useState(hp('ps') ?? 'TN'); const [pp, setPp] = useState(hp('pp') ?? '');
   const prev = useApi<PromoPreview>(`/admin/promos/preview?country=${encodeURIComponent(pc)}&state=${encodeURIComponent(ps)}${pp ? '&placement=' + pp : ''}`);
   const open = (id: string | null) => setHp('edit', id);
-  return <Gate rs={[list, zones, layers]}>{() => {
-    const base = layers.data!.layers.base ?? {};
+  return <Gate rs={cfgOk ? [list, zones, layers] : [list]}>{() => {
+    const base = layers.data?.layers.base ?? {};
     const enabled = base.features?.promos !== false;
     const flip = () => run(() => api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...(base.features ?? {}), promos: !enabled } } }), `Promos ${enabled ? 'switched off' : 'switched on'} for everyone`, layers.reload);
     const set = (p: Partial<PromoRow>) => setD(x => x && { ...x, ...p });
@@ -2154,7 +2264,7 @@ function PromosPage() {
       setPct(null);
     };
     return <>
-      <Card title="Promos" extra={<div className="row"><LivePill /><span className="small muted">Feature <code>promos</code></span><Toggle label="Promos switch" on={enabled} onClick={flip} disabled={busy} /><button className="btn sm prism" onClick={() => open('new')}><Icon name="t-plus" size={14} />New promo</button></div>}>
+      <Card title="Promos" extra={<div className="row"><LivePill />{cfgOk ? <><span className="small muted">Promos</span><Toggle label="Promos switch" on={enabled} onClick={flip} disabled={busy} /></> : null}<button className="btn sm prism" onClick={() => open('new')}><Icon name="t-plus" size={14} />New promo</button></div>}>
         <p className="note">Our own brand promotions — shown to everyone the targeting matches, labelled “From VibeLoop”. Not ads: no sponsor, no money switch. {enabled ? '' : <b className="red">Promos are switched off for every country.</b>}</p>
         <table><thead><tr><th>Promo</th><th>Placements</th><th>Targeting</th><th>Schedule</th><th className="c">Priority</th><th>Status</th><th /></tr></thead><tbody>
           {list.data!.map(p => <tr key={p.id} className={p.active ? '' : 'dim'}>
@@ -2188,15 +2298,15 @@ function PromosPage() {
             <Field label="Global" hint="Everyone, every country. Turn off to target places."><Toggle label="Global" on={d.target.global} onClick={() => setT({ global: !d.target.global })} /></Field>
             {!d.target.global && <>
               <div className="trow"><b>Countries</b><Chips items={d.target.countries} set={v => setT({ countries: v.map(x => x.toUpperCase().slice(0, 2)) })} ph="ISO2, e.g. IN" mono /></div>
-              <div className="trow"><b>Zones</b><div className="chips">{Object.entries(zones.data!).map(([k, z]) => { const on = d.target.zones.includes(k); return <button key={k} title={z.name} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => setT({ zones: on ? d.target.zones.filter(x => x !== k) : [...d.target.zones, k] })}>{k}</button>; })}</div></div>
+              <div className="trow"><b>Zones</b><div className="chips">{Object.entries(zones.data ?? {}).map(([k, z]) => { const on = d.target.zones.includes(k); return <button key={k} title={z.name} className={'btn sm ' + (on ? 'prism' : 'ghost')} onClick={() => setT({ zones: on ? d.target.zones.filter(x => x !== k) : [...d.target.zones, k] })}>{k}</button>; })}</div></div>
               <div className="trow"><b>States</b><Chips items={d.target.states} set={v => setT({ states: v.map(x => x.toUpperCase().slice(0, 3)) })} ph="e.g. TN" mono /></div>
               <p className="note">Filled lists combine with AND — countries IN + states TN reaches Tamil Nadu only.</p></>}
           </div>
           <span className="lbl">Schedule</span>
-          <div className="fgrid"><label><small>Starts</small><input type="datetime-local" value={toLocal(d.startAt)} onChange={e => set({ startAt: fromLocal(e.target.value) })} /></label>
-            <label><small>Ends</small><input type="datetime-local" value={toLocal(d.endAt)} onChange={e => set({ endAt: fromLocal(e.target.value) })} /></label></div>
+          <div className="fgrid"><label><small>Starts (India time)</small><input type="datetime-local" value={toLocal(d.startAt)} onChange={e => set({ startAt: fromLocal(e.target.value) })} /></label>
+            <label><small>Ends (India time)</small><input type="datetime-local" value={toLocal(d.endAt)} onChange={e => set({ endAt: fromLocal(e.target.value) })} /></label></div>
           <Field label="Active" hint="Paused promos are never served."><Toggle label="Active" on={d.active} onClick={() => set({ active: !d.active })} /></Field>
-          <div className="row end mt">{d.id && <button className="btn sm danger" disabled={busy} onClick={() => confirm(`Delete “${d.title}”?`) && run(() => api(`/admin/promos/${d.id}`, { method: 'DELETE' }), 'Promo deleted', () => { list.reload(); prev.reload(); open(null); })}>Delete</button>}
+          <div className="row end mt">{d.id && <button className="btn sm danger" disabled={busy} onClick={async () => await sure(`Delete “${d.title}”?`) && run(() => api(`/admin/promos/${d.id}`, { method: 'DELETE' }), 'Promo deleted', () => { list.reload(); prev.reload(); open(null); })}>Delete</button>}
             <button className="btn sm ghost" onClick={() => open(null)}>Cancel</button><button className="btn sm prism" disabled={busy || !d.title.trim() || !d.placement.length} onClick={save}>{d.id ? 'Save promo' : 'Create promo'}</button></div>
         </Card>
         <Card title="Live preview" extra={<span className="muted small">{d.placement.length} placement{d.placement.length === 1 ? '' : 's'}</span>}>
@@ -2255,7 +2365,7 @@ function MemberSecurity({ id }: { id: string }) {
         <span>Recent events</span><span>{s.events.length ? s.events.slice(0, 8).map((e, i) => <div key={i}><b>{e.kind.replace(/_/g, ' ')}</b> <small className="muted">{e.detail} · {ago(e.at)}</small></div>) : '—'}</span></div>
       <div className="row mt">
         <button className="btn sm danger" disabled={busy || !s.sessions.length} onClick={() => run(() => api(`/admin/users/${encodeURIComponent(id)}/sessions/revoke`, { method: 'POST' }), 'Signed out of every device', r.reload)}>Sign out everywhere</button>
-        <button className="btn sm ghost" disabled={busy} onClick={() => { const reason = window.prompt('Warning shown to the member (5–300 chars, audited)') ?? ''; if (reason.trim().length >= 5) run(() => api(`/admin/users/${encodeURIComponent(id)}/warn`, { method: 'POST', body: { reason: reason.trim() } }), 'Warning sent', r.reload); }}>Send warning</button>
+        <button className="btn sm ghost" disabled={busy} onClick={async () => { const reason = await ask('Warning shown to the member (5–300 chars, audited)') ?? ''; if (reason.trim().length >= 5) run(() => api(`/admin/users/${encodeURIComponent(id)}/warn`, { method: 'POST', body: { reason: reason.trim() } }), 'Warning sent', r.reload); }}>Send warning</button>
         {s.twoFactor && <button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/users/${encodeURIComponent(id)}/2fa-reset`, { method: 'POST' }), 'Two-factor reset — member signed out', r.reload)}>Reset two-factor</button>}
       </div>
       <p className="note">Reset two-factor only after confirming identity (e.g. reply from the account email). It signs the member out everywhere.</p>
@@ -2268,7 +2378,7 @@ const MODE_LABEL: Record<string, string> = { general: 'General', professional: '
 function MemberAccountMode({ id }: { id: string }) {
   const r = useApi<ModeInfo>(`/admin/users/${encodeURIComponent(id)}/account-mode`); const { run, busy } = useAct(); const s = r.data;
   const lower = s ? (['general', 'professional'] as const).filter(m => ['general', 'professional', 'organisation'].indexOf(m) < ['general', 'professional', 'organisation'].indexOf(s.mode)) : [];
-  const down = (mode: string) => { const reason = prompt(`Move to ${MODE_LABEL[mode]}? The member is notified with this reason (at least 5 characters).`);
+  const down = async (mode: string) => { const reason = await ask(`Move to ${MODE_LABEL[mode]}? The member is notified with this reason (at least 5 characters).`);
     if (reason && reason.trim().length >= 5) run(() => api(`/admin/users/${encodeURIComponent(id)}/account-mode`, { method: 'POST', body: { mode, reason: reason.trim() } }), `Moved to ${MODE_LABEL[mode]}`, r.reload); };
   if (r.error?.startsWith('Requires permission')) return null;  // only security staff see this section
   return <>
@@ -2289,7 +2399,7 @@ function MemberDrawer({ id, close }: { id: string; close: () => void }) {
   return <div className="drawer-wrap" onClick={close}><aside className="drawer" role="dialog" aria-label="Member details" onClick={e => e.stopPropagation()}>
     <header className="drawer-h"><b>Member</b><button className="iconbtn sm" aria-label="Close" onClick={close}><Icon name="x" size={14} /></button></header>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !m ? <p className="loading">Loading from API…</p> : <>
-      <div className="mhead"><MemberAvatar src={m.avatarSocial ?? m.avatarChat} name={m.name} hue={m.hue} /><div><h3>{m.name}</h3><small>{m.handle} · {m.email}{m.emailVerified ? ' ✓' : ''}{m.phone ? ` · ${m.phone}${m.phoneVerified ? ' ✓' : ' (unverified)'}` : ' · no phone'}</small>
+      <div className="mhead"><MemberAvatar src={m.avatarSocial ?? m.avatarChat} name={m.name} hue={m.hue} /><div><h3>{m.name}</h3><small>{m.handle} · {m.email}{m.emailVerified ? ' (verified)' : ''}{m.phone ? ` · ${m.phone}${m.phoneVerified ? ' (verified)' : ' (unverified)'}` : ' · no phone'}</small>
         <div className="row mt">{m.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}<Pill tone="gray">{m.role}</Pill>{m.verified && <Pill tone="violet">verified</Pill>}</div></div></div>
       <div className="mstats">{Object.entries(m.counts).map(([k, v]) => <div key={k}><strong>{v}</strong><span>{k}</span></div>)}</div>
       <h6 className="dsec">Presence</h6>
@@ -2361,16 +2471,23 @@ function RefundsPage() {
   const { run, busy } = useAct();
   const [orderId, setOrderId] = useState(''); const [amount, setAmount] = useState(''); const [reason, setReason] = useState('');
   const [refs, setRefs] = useState<Record<string, string>>({});
-  const create = () => run(() => api<Refund & { message: string }>('/admin/money/refunds', { method: 'POST', body: { orderId: orderId.trim(), amount: amount ? Math.round(Number(amount) * 100) : undefined, reason } }),
-    'Refund recorded — now return the money in the provider dashboard', () => { setOrderId(''); setAmount(''); setReason(''); r.reload(); });
+  const [lines, setLines] = useState<MediaLine[]>([]); const [line, setLine] = useState('');
+  const order = (v: string) => { setOrderId(v); setLines([]); setLine(''); };
+  const findLines = async () => { try { setLines(await api<MediaLine[]>(`/admin/money/orders/${encodeURIComponent(orderId.trim())}/media-lines`)); } catch { setLines([]); } };
+  const create = () => run(() => api<Refund & { message: string }>('/admin/money/refunds', { method: 'POST', body: { orderId: orderId.trim(), amount: amount ? Math.round(Number(amount) * 100) : undefined, reason, line: line || undefined } }),
+    'Refund recorded — now return the money in the provider dashboard', () => { setLines([]); setLine(''); setOrderId(''); setAmount(''); setReason(''); r.reload(); });
   const mark = (id: string, st: 'processed' | 'failed') => run(() => api(`/admin/money/refunds/${id}`, { method: 'PUT', body: { status: st, providerRef: refs[id] ?? '' } }), st === 'processed' ? 'Marked processed' : 'Marked failed', r.reload);
   return <>
     <div className="banner">Recording a refund doesn't move money. Refund in the Razorpay/Cashfree dashboard first, then mark it processed with the provider's refund id.</div>
+    <RefundRequests changed={r.reload} />
+    <DisputeReview />
+    <RefundTools reload={r.reload} />
     <Card title="New refund">
-      <div className="row" style={{ flexWrap: 'wrap' }}><input placeholder="Order id" value={orderId} onChange={e => setOrderId(e.target.value)} />
+      <div className="row" style={{ flexWrap: 'wrap' }}><input placeholder="Order id" value={orderId} onChange={e => order(e.target.value)} onBlur={() => { if (orderId.trim()) findLines(); }} />
         <input placeholder="Amount ₹ (blank = full remaining)" value={amount} onChange={e => setAmount(e.target.value.replace(/[^\d.]/g, ''))} />
         <input className="grow" placeholder="Reason (shown in audit)" value={reason} maxLength={200} onChange={e => setReason(e.target.value)} />
-        <button className="btn prism" disabled={busy || !orderId.trim()} onClick={create}>Record refund</button></div>
+        {lines.length && amount ? <LinePicker lines={lines} value={line} onChange={setLine} /> : null}
+        <button className="btn prism" disabled={busy || !orderId.trim() || (!!lines.length && !!amount && !line)} onClick={create}>Record refund</button></div>
     </Card>
     <Gate rs={[r]}>{() => <Card title={`${r.data!.length} refunds`} extra={<div className="row"><select value={status} onChange={e => setStatus(e.target.value)}>{['', 'requested', 'processed', 'failed'].map(x => <option key={x} value={x}>{x || 'All'}</option>)}</select><LivePill /></div>}>
       {r.data!.length ? <table><thead><tr><th>Refund</th><th>Order</th><th className="num">Amount</th><th>Status</th><th>Reason</th><th>By</th><th>When</th><th /></tr></thead><tbody>
@@ -2381,6 +2498,7 @@ function RefundsPage() {
             {x.status === 'processing' && !x.providerRef && <div className="row end"><small className="muted">No clear answer. Only if the gateway lists it as failed, and always with a second person:</small><button className="btn sm ghost" disabled={busy} onClick={() => mark(x.id, 'failed')}>Ask to mark it failed</button></div>}</td></tr>)}
       </tbody></table> : <p className="empty">No refunds yet.</p>}
     </Card>}</Gate>
+    <MoneyPauses />
   </>;
 }
 
@@ -2398,6 +2516,7 @@ function ReconPage() {
   };
   const sevTone: Record<string, string> = { error: 'bad', warn: 'amber', info: 'gray' };
   return <>
+    <ReconDaily ran={runs.reload} />
     <div className="grid g2">
       <Card title="Ledger self-check"><p className="note">Checks every order: stale unpaid, fees, missing subscriptions, over-refunds, status mismatches. Money totals count live-mode orders only.</p>
         <button className="btn prism" disabled={busy} onClick={ledger}>Run ledger check</button></Card>
@@ -2407,6 +2526,7 @@ function ReconPage() {
     </div>
     {open && <Card title={`${open.kind === 'ledger' ? 'Ledger check' : 'Settlement compare'} · ${when(open.at)}`} extra={<button className="btn sm ghost" onClick={() => setOpen(null)}>Close</button>}>
       <div className="kpis">{Object.entries(open.summary).filter(([, v]) => typeof v === 'number').map(([k, v]) => <Kpi key={k} label={k} value={['gross', 'fees', 'refunded', 'net'].includes(k) ? paise(v as number) : n0(v as number)} />)}</div>
+      {open.summary.note ? <p className="note">{String(open.summary.note)}</p> : null}
       {(open.issues ?? []).length ? <table><thead><tr><th>Severity</th><th>Issue</th><th>Order</th><th>Detail</th></tr></thead><tbody>{open.issues!.map((i, n) => <tr key={n}><td><Pill tone={sevTone[i.severity] ?? 'gray'}>{i.severity}</Pill></td><td><code>{i.kind}</code></td><td className="mono">{i.orderId ?? '—'}</td><td>{i.detail}</td></tr>)}</tbody></table>
         : <p className="empty">No issues — the books balance.</p>}
     </Card>}
@@ -2437,6 +2557,7 @@ function AnalyticsPage() {
       <Gate rs={[fun]}>{() => { const st = fun.data!.steps; const top = Math.max(1, st[0]?.users ?? 1); const label: Record<string, string> = { new: 'New accounts', returned: 'Came back another day', posted: 'Posted a Drop', messaged: 'Sent a Hush message' };
         return <Card title={`Activation funnel · ${fun.data!.days} days`}>{st.map(x => <div key={x.step} className="frow"><span className="grow">{label[x.step] ?? x.step}</span><div style={{ width: 160 }}><Bar v={x.users} max={top} /></div><b>{n0(x.users)}</b><small className="muted"> {x.pct}%</small></div>)}</Card>; }}</Gate>
     </div>
+    <ModuleStats days={days} />
   </>;
 }
 
@@ -2446,7 +2567,7 @@ type AdminSticker = { id: string; kind: string; config: Record<string, any>; sta
 type StickerResp = { userId: string; handle: string; value: Record<string, any>; at: number };
 const STICKER_KINDS = ['', 'quiz', 'slider', 'question', 'countdown', 'link'];
 const stickerSummary = (s: AdminSticker) => { const c = s.config ?? {};
-  if (s.kind === 'quiz') return `${c.prompt || 'Quiz'} — ${(c.options ?? []).map((o: string, i: number) => (i === c.correct ? `✓ ${o}` : o)).join(' / ')}`;
+  if (s.kind === 'quiz') return `${c.prompt || 'Quiz'} — ${(c.options ?? []).map((o: string, i: number) => (i === c.correct ? `${o} (correct)` : o)).join(' / ')}`;
   if (s.kind === 'slider') return `${c.emoji ?? ''} ${c.prompt || 'Slider'}`;
   if (s.kind === 'link') return `${c.label || 'Link'} → ${c.url ?? ''}`;
   if (s.kind === 'countdown') return `${c.prompt || 'Countdown'}${c.endsAt ? ' · ends ' + when(c.endsAt) : ''}`;
@@ -2458,7 +2579,7 @@ function StickersPage() {
   const r = useApi<{ items: AdminSticker[]; total: number; limit: number; offset: number }>('/admin/stickers?' + qs);
   const { run, busy } = useAct(); const [notes, setNotes] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null); const [resp, setResp] = useState<StickerResp[] | null>(null);
-  const act = (id: string, a: 'hide' | 'remove' | 'restore') => run(() => api(`/admin/stickers/${id}/${a}`, { method: 'POST', body: { note: notes[id] || undefined } }),
+  const act = (id: string, a: 'hide' | 'remove' | 'restore') => run(() => { const body = { note: notes[id] || undefined }; return a === 'hide' ? api(`/admin/stickers/${id}/hide`, { method: 'POST', body }) : a === 'remove' ? api(`/admin/stickers/${id}/remove`, { method: 'POST', body }) : api(`/admin/stickers/${id}/restore`, { method: 'POST', body }); },
     { hide: 'Sticker hidden', remove: 'Sticker removed', restore: 'Sticker restored' }[a], r.reload);
   const showResp = (id: string) => { if (open === id) { setOpen(null); return; } setOpen(id); setResp(null); api<StickerResp[]>(`/admin/stickers/${id}/responses`).then(setResp).catch(() => setResp([])); };
   return <Gate rs={[r]}>{() => { const d = r.data!; return <Card title={`${n0(d.total)} stickers`} extra={<div className="row">
@@ -2530,9 +2651,9 @@ function RenderPage() {
 /* ===================== Finance Centre (Mission Control) ===================== */
 type FinRow = { gross: number; fees: number; orders: number; refunded: number };
 type FinOverview = { currency: string; generatedAt: number; notes: string[];
-  revenue: { gross: number; net: number; platform: number; paidOrders: number; byKind: Record<string, FinRow>; byProvider: Record<string, { gross: number; orders: number }>; byMonth: (FinRow & { month: string })[] };
+  revenue: { gross: number; net: number; platform: number; paidOrders: number; tax: number; pending: { count: number; amount: number }; byKind: Record<string, FinRow>; byProvider: Record<string, { gross: number; orders: number }>; byMonth: (FinRow & { month: string })[] };
   commissions: { fees: number; effectiveRate: number; byKind: Record<string, { fees: number; rate: number }> };
-  refunds: { requested: { count: number; amount: number }; processed: { count: number; amount: number }; failed: { count: number; amount: number }; rate: number };
+  refunds: { requested: { count: number; amount: number }; processing: { count: number; amount: number }; processed: { count: number; amount: number }; failed: { count: number; amount: number }; rate: number };
   settlements: { providers: Record<string, { runId: string; at: number; by: string; rows: number; matched: number; issues: number; errors: number } | null>; ledgerCheck: { runId: string; at: number; issues: number; errors: number } | null; staleDays: number | null };
   liabilities: { creators: number; earned: number; paidOut: number; pendingPayouts: number; owed: number; overpaidCreators: number; top: { creatorId: string; handle: string; name: string; earned: number; paidOut: number; pendingPayout: number; owed: number; overpaid: boolean }[] } };
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -2549,9 +2670,12 @@ function FinancePage() {
             <tr><td><b>Total</b></td><td className="r num"><b>{paise(inc.data.total)}</b></td></tr></tbody></table>}</Card>
       <div className="kpis">
         <Kpi label="Gross paid volume" value={paise(d.revenue.gross)} sub={`${n0(d.revenue.paidOrders)} live orders`} />
+        <Kpi label="After refunds" value={paise(d.revenue.net)} sub="gross minus money paid back" />
+        <Kpi label="GST in the books" value={paise(d.revenue.tax)} sub="owed to the government, not income" />
+        <Kpi label="Started, not paid" value={paise(d.revenue.pending.amount)} sub={`${n0(d.revenue.pending.count)} in the last 7 days · not income`} />
         <Kpi label="Platform revenue" value={paise(d.revenue.platform)} sub="fees + platform plans" tone="good" />
         <Kpi label="Owed to creators" value={paise(d.liabilities.owed)} sub={`${n0(d.liabilities.creators)} creators · ${paise(d.liabilities.pendingPayouts)} in review`} tone={d.liabilities.overpaidCreators ? 'bad' : ''} />
-        <Kpi label="Refunded" value={paise(d.refunds.processed.amount)} sub={`${pct(d.refunds.rate)} of volume · ${d.refunds.requested.count} pending`} tone={d.refunds.rate > 0.05 ? 'bad' : ''} />
+        <Kpi label="Refunded" value={paise(d.refunds.processed.amount)} sub={`${pct(d.refunds.rate)} of volume · ${d.refunds.requested.count + d.refunds.processing.count} approved, not paid back yet`} tone={d.refunds.rate > 0.05 ? 'bad' : ''} />
       </div>
       <div className="grid g2-1">
         <Card title="Volume by month" extra={<button className="btn sm ghost" onClick={r.reload}>Refresh</button>}>
@@ -2632,7 +2756,7 @@ function PushPage() {
       <form className="row" onSubmit={e => { e.preventDefault(); run(() => api<{ queued: boolean; tokens: number; message: string }>('/admin/push/test', { method: 'POST', body: { userId: uid.trim() } }), undefined, x => { setRes(x); r.reload(); }); }}>
         <input className="mono" aria-label="User id" value={uid} onChange={e => setUid(e.target.value)} placeholder="User id, e.g. usr_riya" />
         <button className="btn sm prism" disabled={busy || !uid.trim()}>Send test</button>
-        {res && <span className={'small ' + (res.queued ? '' : 'red')} data-test-result>{res.queued ? '✓ ' : '✕ '}{res.message} ({res.tokens} token{res.tokens === 1 ? '' : 's'})</span>}
+        {res && <span className={'small ' + (res.queued ? '' : 'red')} data-test-result><Icon name={res.queued ? 'check' : 'x'} size={14} /> {res.message} ({res.tokens} token{res.tokens === 1 ? '' : 's'})</span>}
       </form></Card>
   </>;
 }
@@ -2670,13 +2794,13 @@ function E2eePage() {
 /* ===================== Learn / Help ===================== */
 const GUIDES: { t: string; icon: string; href: string; link: string; steps: ReactNode[] }[] = [
   { t: 'How config layers resolve', icon: 'slabs', href: '#/preview', link: 'Open Config preview', steps: [
-    <>Every app request resolves one config: built-in defaults → <code>base</code> → <code>country:XX</code> → <code>zone:KEY</code> → <code>slab:key</code> → <code>lang:code</code>.</>,
+    <>Every app request resolves one config: built-in defaults → <code>base</code> → <code>country:IN</code> → <code>zone:KEY</code> → <code>slab:key</code> → <code>lang:code</code>.</>,
     <>Later layers win. Objects merge key by key; nav lists merge by item <code>key</code>.</>,
-    <>Country comes from the request, then the profile, then the <code>X-Country</code> header, else IN. The zone is the first zone listing that country (<code>*</code> is catch-all).</>,
+    <>The country is always India. The zone comes from the person’s state.</>,
     <>Every save bumps the config version; apps refetch when it changes. Check the result in Config preview before shipping.</>] },
-  { t: 'Turn a nav item or screen off for one country', icon: 'navigation', href: '#/navigation?layer=country:US', link: 'Open Navigation · country:US', steps: [
-    <>Go to Navigation (tabs) or Screens (any screen), pick the <b>country</b> layer and type the ISO code, e.g. US.</>,
-    <>Flip the switch; the row is marked <i>this layer</i>. Save to <code>country:US</code>.</>,
+  { t: 'Turn a nav item or screen off for one zone', icon: 'navigation', href: '#/navigation?layer=zone:IN-SOUTH', link: 'Open Navigation · India South', steps: [
+    <>Go to Navigation (tabs) or Screens (any screen), pick the <b>zone</b> layer and choose the zone.</>,
+    <>Flip the switch; the row is marked <i>this layer</i>. Save to that zone.</>,
     <>The server refuses a save that leaves an enabled module with no tabs — the reason appears in red and as a toast.</>,
     <>Undo by clearing the override, or delete the whole layer.</>] },
   { t: 'OTP rate limits & kill switches', icon: 'otp', href: '#/otp', link: 'Open OTP & login', steps: [
@@ -2738,7 +2862,7 @@ function SideNav({ pages, slug, badge }: { pages: (readonly [string, string])[];
   const ql = f.trim().toLowerCase();
   const shown = pages.filter(([k, l]) => !ql || l.toLowerCase().includes(ql) || k.includes(ql) || (HELP[k] ?? '').toLowerCase().includes(ql));
   const link = ([k, l]: readonly [string, string]) => <span key={k} className="sidenavrow"><a href={'#/' + k} aria-current={k === slug ? 'page' : undefined} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a>
-    <button className="star" onClick={() => toggle(k)} aria-label={(favs.includes(k) ? 'Unstar ' : 'Star ') + l} aria-pressed={favs.includes(k)}>{favs.includes(k) ? '★' : '☆'}</button></span>;
+    <button className="star" onClick={() => toggle(k)} aria-label={(favs.includes(k) ? 'Unstar ' : 'Star ') + l} aria-pressed={favs.includes(k)}><Icon name="star" size={14} filled={favs.includes(k)} /></button></span>;
   const fav = shown.filter(([k]) => favs.includes(k));
   return <nav>
     <input className="navfilter" aria-label="Filter admin pages" placeholder="Find a page…" value={f} onChange={e => setF(e.target.value)} />
@@ -2749,16 +2873,17 @@ function SideNav({ pages, slug, badge }: { pages: (readonly [string, string])[];
 
 function LearnPage() {
   const { sub, q } = useContext(RouteCtx); const [qq, setQq] = useState(q);
-  const label = (k: string) => PAGES.find(p => p[0] === k)?.[1] ?? k;
-  const hits = (qq.trim() ? PAGES.map(([k]) => [k, HELP[k] ?? ''] as const).filter(([k, t]) => (label(k) + ' ' + t + ' ' + groupOf(k)).toLowerCase().includes(qq.trim().toLowerCase())) : []);
-  if (sub && PAGES.some(p => p[0] === sub)) return <Card title={`Help · ${label(sub)}`} extra={<Pill tone="violet">{groupOf(sub)}</Pill>}>
+  const label = (k: string) => PAGES.find(p => p[0] === k)?.[1] ?? k; const shown = PAGES.filter(p => !HIDDEN_PAGES.includes(p[0]));
+  const hits = (qq.trim() ? shown.map(([k]) => [k, HELP[k] ?? ''] as const).filter(([k, t]) => (label(k) + ' ' + t + ' ' + groupOf(k)).toLowerCase().includes(qq.trim().toLowerCase())) : []);
+  if (sub && shown.some(p => p[0] === sub)) return <Card title={`Help · ${label(sub)}`} extra={<Pill tone="violet">{groupOf(sub)}</Pill>}>
     <p>{HELP[sub] ?? 'No guide written for this page yet.'}</p>
     <p className="small muted">Safe steps: read the page first, and write a clear reason where one is asked for. Zone, tier and language layers can override base values; use Preview Room to check what a user sees.</p>
     <div className="row mt" style={{ gap: 8 }}><a className="btn sm prism" href={'#/' + sub}>Open {label(sub)} →</a><a className="btn sm ghost" href="#/learn">All guides</a></div></Card>;
   return <>
+    <AcademyLessons />
     <Card title="Search the guides"><form onSubmit={e => { e.preventDefault(); location.hash = '#/learn?q=' + encodeURIComponent(qq.trim()); }}><input aria-label="Search guides" value={qq} onChange={e => setQq(e.target.value)} placeholder="e.g. refunds, zones, push" /></form>
       {qq.trim() ? hits.length ? <ul className="small mt">{hits.map(([k, t]) => <li key={k}><a href={'#/learn/' + k}><b>{label(k)}</b></a> · {groupOf(k)} — {t}</li>)}</ul> : <p className="muted mt">No guide matches.</p> : null}</Card>
-    <div className="grid g2">{[...NAV_GROUPS, 'Other' as const].map(g => { const ks = PAGES.filter(p => groupOf(p[0]) === g); return ks.length ? <Card key={g} title={g}><ul className="small">{ks.map(([k, l]) => <li key={k}><a href={'#/learn/' + k}>{l}</a> — {HELP[k] ?? ''}</li>)}</ul></Card> : null; })}</div>
+    <div className="grid g2">{[...NAV_GROUPS, 'Other' as const].map(g => { const ks = shown.filter(p => groupOf(p[0]) === g); return ks.length ? <Card key={g} title={g}><ul className="small">{ks.map(([k, l]) => <li key={k}><a href={'#/learn/' + k}>{l}</a> — {HELP[k] ?? ''}</li>)}</ul></Card> : null; })}</div>
     <Card className="learnhero"><span className="eyebrow">Staff guides</span><h2>How VibeLoop admin works</h2><p className="muted">Short how-tos for the jobs staff do most. Each one links to the page where you do it.</p></Card>
     <div className="grid g2">{GUIDES.map(g => <Card key={g.t} title={g.t} extra={<Icon name={g.icon} />}><ol className="steps">{g.steps.map((s, i) => <li key={i}>{s}</li>)}</ol><a className="btn sm ghost mt" href={g.href}>{g.link} →</a></Card>)}</div>
   </>;
@@ -2773,12 +2898,14 @@ function useCfgSearch(t: string) {
   const tw = useApi<Town[]>(on ? '/admin/towns' : null);
   const tp = useApi<Record<string, Preset[]>>(on ? '/admin/theme/presets' : null);
   const ot = useApi<OtpRow[]>(on ? '/admin/otp' : null);
+  const rg = useApi<RegRow[]>(on ? '/admin/features/registry' : null); const mine = useContext(PermCtx)?.perms ?? [];
   const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t);
   if (!on) return [];
   const strings = new Map<string, string>();
   for (const [k, l] of Object.entries(lr.data?.layers ?? {})) for (const s of Object.keys(l.languages?.strings ?? {})) if (!strings.has(s)) strings.set(s, k.split(':')[1] ?? '');
   type Row = { k: string; title: ReactNode; sub: ReactNode; tag?: ReactNode; href: string };
   const g: [string, string, Row[]][] = [
+    ['Pages', 'search', PAGES.filter(([k, title]) => !HIDDEN_PAGES.includes(k) && (!PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => mine.includes(x))) && has(title, HELP[k] ?? '', groupOf(k))).slice(0, 12).map(([k, title]) => ({ k, title, sub: `${groupOf(k)} · ${HELP[k] ?? ''}`, href: '#/' + k }))],
     ['Config layers', 'navigation', Object.keys(lr.data?.layers ?? {}).filter(k => has(k, Object.keys(lr.data!.layers[k]).join(' '))).map(k => ({ k, title: <code>{k}</code>, sub: Object.keys(lr.data!.layers[k]).join(', ') || 'empty', href: k.startsWith('lang:') ? '#/languages?lang=' + k.slice(5) : '#/navigation' + (k === 'base' ? '' : '?layer=' + k) }))],
     ['Themes', 'themes', [...(has('theme', 'design', 'colour', 'color') ? [{ k: 'themes', title: 'Themes & design', sub: 'Social and Chat colours, presets, nav style, radius, density', href: '#/themes' }] : []),
       ...Object.entries(tp.data ?? {}).flatMap(([m, ps]) => ps.filter(p => has(p.key, m + ' theme', p.primary)).map(p => ({ k: m + p.key, title: <span className="row"><span className="sw">{[p.primary, p.secondary, p.accent].map(x => <i key={x} style={{ background: x }} />)}</span>{cap(p.key)}</span>, sub: `${cap(m)} preset · ${p.navStyle} · ${p.primary}`, href: '#/themes' }))),
@@ -2788,7 +2915,7 @@ function useCfgSearch(t: string) {
     ['Module names', 'navigation', has('module name', 'module names', 'rename module', 'd-switch', 'dswitch', 'glow', 'hush') ? [{ k: 'modnames', title: 'Module names', sub: 'Rename Glow / Hush per layer — moduleNames, module.social, module.chat', href: '#/navigation' }] : []],
     ['Screens', 'screens', SCREEN_KEYS.filter(k => has(k, SCREEN_DESC[k] ?? '')).slice(0, 10).map(k => ({ k, title: k, sub: `screens.${k}${SCREEN_DESC[k] ? ' · ' + SCREEN_DESC[k] : ''}`, href: '#/screens' }))],
     ['Live & reach', 'realtime', LIVE_PAGES.filter(x => has(...x)).map(([slug, title, sub]) => ({ k: slug, title, sub, href: '#/' + slug }))],
-    ['Feature switches', 'limits', FEATURE_KEYS.filter(k => has(k, FEATURE_DESC[k])).map(k => ({ k, title: <code>features.{k}</code>, sub: FEATURE_DESC[k], href: '#/limits' }))],
+    ['Feature switches', 'switchdesk', (rg.data ?? []).filter(x => has(x.key, FEATURE_DESC[x.key as keyof typeof FEATURE_DESC] ?? '')).slice(0, 20).map(x => ({ k: x.key, title: <code>{x.key}</code>, sub: FEATURE_DESC[x.key as keyof typeof FEATURE_DESC] ?? 'Feature switch', href: '#/switchdesk?q=' + encodeURIComponent(x.key) }))],
     ['Zones', 'zones', Object.entries(zs.data ?? {}).filter(([k, z]) => has(k, z.name, z.countries.join(' '))).map(([k, z]) => ({ k, title: `${k} · ${z.name}`, sub: z.countries.join(', ') || 'no countries', href: '#/zones' }))],
     ['Slabs', 'slabs', (sl.data ?? []).filter(s => has(s.key, s.name)).map(s => ({ k: s.key, title: s.name, sub: `slab:${s.key} · ${s.minFollowers}+ followers`, href: '#/slabs' }))],
     ['Language strings', 'languages', [...strings].filter(([s, l]) => has(s) || t === l).slice(0, 10).map(([s, l]) => ({ k: s, title: <code>{s}</code>, sub: `English: ${enFor(s)}`, href: '#/languages?lang=' + (t.length <= 3 && t === l ? l : l || 'ta') }))],
@@ -2812,6 +2939,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   abuse: Abuse,
   adsdesk: AdsDesk,
   promolinks: PromoLinks,
+  assessq: AssessmentItems,
   reach: ReachOverview,
   monetization: MonetizationEligibility,
   allkeys: AllKeys,
@@ -2819,6 +2947,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   announcements: Announcements,
   appeals: Appeals,
   approvals: Approvals,
+  settingsapprovals: SettingsApprovals,
   audit: Audit,
   bi: BiPage,
   blog: BlogPage,
@@ -2836,6 +2965,9 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   earn: EarnBooksPage,
   emoji: Emoji,
   extras: Extras,
+  addondesk: AddonDesk,
+  ideas: IdeaBoard,
+  legaldesk: LegalDesk,
   features: Features,
   feedsearch: FeedSearch,
   finance: FinancePage,
@@ -2858,6 +2990,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   learn: LearnPage,
   limits: LimitsPage,
   location: LocationPage,
+  travel: TravelPage,
   moderation: Moderation,
   money: MoneyPage,
   navigation: NavigationPage,
@@ -2888,11 +3021,44 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   smartfilters: SmartFilters,
   switchdesk: SwitchDesk,
   gamerewards: GameRewards,
+  competitions: Competitions,
+  internships: Internships,
+  schedules: FeatureSchedules,
+  discovery: GlowDiscovery,
+  moods: Moods,
+  leads: LeadsDesk,
+  staffaccess: StaffAccess,
+  trustdesk: TrustDesk,
+  emergency: EmergencyDesk,
+  safetydesk: SafetyDesk,
+  childsafety: ChildSafety,
+  safetytools: SafetyTools,
+  wordrules: WordRules,
+  openwork: OpenWork,
+  accounttools: AccountTools,
+  commission: Commission,
+  systemcheck: SystemCheck,
+  breaches: Breaches,
+  professioncerts: ProfessionCertificates,
+  publicwebsite: PublicWebsite,
+  accessdesk: AccessDesk,
+  subsdesk: SubscriptionsDesk,
+  safetyrules: SafetyRules,
+  callsdesk: CallsDesk,
+  festivals: FestivalThemes,
+  noticewords: NoticeWords,
+  aimodels: AiModels,
+  coupons: Coupons,
+  personbilling: PersonBilling,
+  settingshealth: SettingsHealth,
+  studioadmin: StudioAdmin,
+  onetap: OneTapDesk,
+  themesmod: ThemeModeration,
   privacyctl: PrivacyControls,
   revenue: Revenue,
   reviews: ReviewsPage,
   rights: RightsRegistry,
-  roles: Roles,
+  roles: () => <><Roles /><OwnRoles /></>,
   scan: ScanQueue,
   screens: ScreensPage,
   search: GlobalSearch,
@@ -2915,12 +3081,15 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   appearance: AppearancePage,
   trends: RegionalTrends,
   txmon: TxMonitor,
+  taxdesk: TaxDesk,
   uploadrights: UploadRights,
   uploads: UploadsPage,
   userapp: UserAppSettingsPage,
   users: Users,
-  zones: ZonesPage,
+  zones: Zones,
   websites: WebPropertiesPage,
+  compare: PriceComparePage,
+  mktplans: MarketingPlansPage,
 };
 
 function useAuth() {
@@ -2930,12 +3099,10 @@ function useAuth() {
 }
 export default function App() {
   const tok = useAuth();
-  return tok ? <><Console /><StepUpSheet /></> : <Login />;
+  return tok ? <><Console /><StepUpSheet /><AskWindow /></> : <Login />;
 }
 function Console() {
-  const [s, dispatch] = useReducer(reducer, initialState);
   const route = useHash(); const { slug } = route;
-  const ctx = useMemo(() => ({ s, dispatch }), [s]);
   const [toastMsg, setToast] = useState<string | null>(null);
   useEffect(() => { if (!toastMsg) return; const t = setTimeout(() => setToast(null), 2600); return () => clearTimeout(t); }, [toastMsg]);
   const [tq, setTq] = useState('');
@@ -2947,13 +3114,13 @@ function Console() {
   useEffect(() => { const f = () => { health.reload(); ov.reload(); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, [health.reload, ov.reload]);
   const me = getUser();
   const mp = useApi<MyPerms>('/admin/me/permissions');
-  const can = (k: string) => !PAGE_PERM[k] || !!mp.data?.perms.includes(PAGE_PERM[k]!);
-  const pages = PAGES.filter(([k]) => can(k));
+  const can = (k: string) => !PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => !!mp.data?.perms.includes(x));   // a|b: either
+  const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k));
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
   const View = VIEWS[slug];
   const title = PAGES.find(p => p[0] === slug)![1];
   const badge: Partial<Record<Slug, number>> = { moderation: ov.data?.openReports, payouts: ov.data?.pendingPayouts, privacy: ov.data?.pendingPrivacy };
-  return <Ctx.Provider value={ctx}><RouteCtx.Provider value={route}><ToastCtx.Provider value={setToast}>
+  return <RouteCtx.Provider value={route}><ToastCtx.Provider value={setToast}>
     <div className={'app' + (navOpen ? ' navopen' : '')}>
       <a className="skip-link" href="#main-content" onClick={e => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to content</a>
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
@@ -2961,7 +3128,7 @@ function Console() {
         <div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
         <SideNav pages={pages} slug={slug} badge={badge} />
         <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
-        <p className="madeby side-madeby">{MADE_BY.product}<br />{MADE_BY.crafted}</p>
+        <p className="madeby side-madeby">{MADE_BY.crafted}</p>
       </aside>
       <main id="main-content" tabIndex={-1}>
         <header className="top">
@@ -2972,11 +3139,11 @@ function Console() {
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
         <div className="content">{showsIntro(slug) && <section className="card page-intro" aria-label={`About ${title}`}><p><b>{HELP[slug] ?? title}</b></p><p className="muted">{NEXT[slug]}</p></section>}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
-          : can(slug) ? <View /> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace('_', ' ')}) doesn't include <code>{PAGE_PERM[slug]}</code>. Ask the owner to grant it in the Role Matrix.</p></Card>}</PermCtx.Provider></div>
+          : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<View /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace('_', ' ')}) doesn't include <code>{PAGE_PERM[slug]?.replace('|', ' or ')}</code>. Ask the owner to grant it in the Role Matrix.</p></Card>}</PermCtx.Provider></div>
       </main>
       {toastMsg && <div className={'toast' + (toastMsg.startsWith('Error') ? ' bad' : '')} role="status"><Icon name={toastMsg.startsWith('Error') ? 'x' : 'check'} size={16} />{toastMsg}</div>}
     </div>
-  </ToastCtx.Provider></RouteCtx.Provider></Ctx.Provider>;
+  </ToastCtx.Provider></RouteCtx.Provider>;
 }
 
 /* ===================== Content & trust (v5): CMS pages, blog/news, reviews, Speak Up ===================== */
@@ -3051,10 +3218,11 @@ function ItemsEditor({ kind, items, set }: { kind: string; items: PageItem[]; se
 function useFeatureSwitches() {
   const layers = useApi<LayersRes>('/admin/config/layers');
   const { run, busy } = useAct();
+  const reg = useApi<RegRow[]>('/admin/features/registry');
   const base = layers.data?.layers.base ?? {};
-  const on = (k: string) => base.features?.[k] !== false;
+  const on = (k: string) => featureOn(base.features?.[k], k, reg.data);     // unset = the registry default, never assumed ON (R94 J3v2)
   const flip = (k: string, label: string) => run(() => api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...(base.features ?? {}), [k]: !on(k) } } }), `${label} ${on(k) ? 'switched off' : 'switched on'} for everyone`, layers.reload);
-  const sw = (k: string, label: string) => <span className="row fsw"><span className="small muted">{label}</span><Toggle label={label} on={on(k)} onClick={() => flip(k, label)} disabled={busy || !layers.data} /></span>;
+  const sw = (k: string, label: string) => <span className="row fsw"><span className="small muted">{label}</span><Toggle label={label} on={on(k)} onClick={() => flip(k, label)} disabled={busy || !layers.data || !reg.data} /></span>;
   return { layers, on, sw, base };
 }
 
@@ -3095,7 +3263,7 @@ function PageEditor({ kinds, reload, close, rows }: { kinds: string[]; reload: (
             <option value="">No items</option><option value="faq">FAQ (question & answer)</option><option value="links">Links (app stores, web)</option><option value="contacts">Contacts (email, phone, ticket)</option></select></div>
           {d.itemsKind && <ItemsEditor kind={d.itemsKind} items={d.items} set={items => set({ items })} />}</>}
         {!isNew && <><span className="lbl">Change note (shows in version history)</span><input className="wide" aria-label="change note" maxLength={200} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. Updated helpline numbers" /></>}
-        <div className="row end mt">{!isNew && <button className="btn sm danger" disabled={busy} onClick={() => confirm(`Delete “${d.title}” and its history?`) && run(() => api(`/admin/pages/${d.slug}`, { method: 'DELETE' }), 'Page deleted', () => { reload(); close(); })}>Delete</button>}
+        <div className="row end mt">{!isNew && <button className="btn sm danger" disabled={busy} onClick={async () => await sure(`Delete “${d.title}” and its history?`) && run(() => api(`/admin/pages/${d.slug}`, { method: 'DELETE' }), 'Page deleted', () => { reload(); close(); })}>Delete</button>}
           <button className="btn sm ghost" onClick={close}>Close</button>
           <button className="btn sm prism" disabled={busy || !dirty || !d.title.trim() || (isNew && d.slug.length < 3)} onClick={save}>{isNew ? 'Create page' : 'Save new version'}</button></div>
       </Card>
@@ -3151,10 +3319,11 @@ function BlogPage() {
     intro={<>Blog posts are <b>The Loopdown</b> in Glow and <b>Hush Notes</b> in Hush; news is <b>Fresh Wire</b>. Switching <code>blog</code> or <code>news</code> off empties the list in the apps and makes the posts answer 403.</>} />;
 }
 
-type ReviewRow = { id: string; type: 'vouch' | 'product'; targetId: string; targetLabel: string; rating: number; text: string; context: string | null; verifiedPurchase: boolean; at: number; status: 'visible' | 'hidden'; author: { handle: string; name: string } | null };
+const REVIEW_NAME = { vouch: 'Vouch', product: 'Real Talk', partner: 'Compared product' };
+type ReviewRow = { id: string; type: 'vouch' | 'product' | 'partner'; targetId: string; targetLabel: string; rating: number; text: string; context: string | null; verifiedPurchase: boolean; at: number; status: 'visible' | 'hidden'; author: { handle: string; name: string } | null };
 const stars = (n: number) => <span className="stars" aria-label={`${n} of 5`}>{[1, 2, 3, 4, 5].map(i => <i key={i} className={i <= n ? 'on' : ''} />)}</span>;
 function ReviewsPage() {
-  const [type, setType] = useState<'' | 'vouch' | 'product'>((hp('type') as 'vouch') ?? '');
+  const [type, setType] = useState<'' | 'vouch' | 'product' | 'partner'>((hp('type') as 'vouch') ?? '');
   const [status, setStatus] = useState(hp('status') ?? '');
   const r = useApi<ReviewRow[]>(`/admin/reviews?${type ? 'type=' + type + '&' : ''}${status ? 'status=' + status : ''}`);
   const money = useApi<MoneySettings>('/admin/money/settings');
@@ -3170,16 +3339,16 @@ function ReviewsPage() {
       </div>
       <p className="note">Any switch off → the apps hide the UI and the API answers 403 “Not enabled”.</p>
     </Card>
-    <Card title="Moderation queue" extra={<div className="row"><Tabs v={type} set={setType} opts={[['', 'All'], ['vouch', 'Vouches'], ['product', 'Real Talk']]} />
+    <Card title="Moderation queue" extra={<div className="row"><Tabs v={type} set={setType} opts={[['', 'All'], ['vouch', 'Vouches'], ['product', 'Real Talk'], ['partner', 'Compared products']]} />
       <select aria-label="status filter" value={status} onChange={e => setStatus(e.target.value)}><option value="">Any status</option><option value="visible">Visible</option><option value="hidden">Hidden</option></select></div>}>
       <Gate rs={[r]}>{() => <table><thead><tr><th>Review</th><th>About</th><th>Rating</th><th>By</th><th>When</th><th>Status</th><th /></tr></thead><tbody>
         {r.data!.map(x => <tr key={x.id} className={x.status === 'hidden' ? 'dim' : ''}>
-          <td className="rvtext"><span className="row"><Pill tone={x.type === 'vouch' ? 'violet' : 'gray'}>{x.type === 'vouch' ? 'Vouch' : 'Real Talk'}</Pill>{x.context && <span className="tag">{x.context}</span>}{x.verifiedPurchase && <Pill tone="mint">verified buyer</Pill>}</span><small>{x.text || <i>no text</i>}</small></td>
+          <td className="rvtext"><span className="row"><Pill tone={x.type === 'vouch' ? 'violet' : 'gray'}>{REVIEW_NAME[x.type]}</Pill>{x.context && <span className="tag">{x.context}</span>}{x.verifiedPurchase && <Pill tone="mint">verified buyer</Pill>}</span><small>{x.text || <i>no text</i>}</small></td>
           <td className="small"><b>{x.targetLabel}</b><br /><span className="mono muted">{x.targetId}</span></td><td>{stars(x.rating)}</td>
           <td className="mono small">{x.author?.handle}</td><td className="muted small">{when(x.at)}</td>
           <td>{x.status === 'visible' ? <Pill tone="mint">visible</Pill> : <Pill tone="red">hidden</Pill>}</td>
           <td className="r nowrap"><button className="btn sm ghost" disabled={busy} onClick={() => run(() => api(`/admin/reviews/${x.id}`, { method: 'PATCH', body: { status: x.status === 'visible' ? 'hidden' : 'visible' } }), x.status === 'visible' ? 'Review hidden' : 'Review shown', r.reload)}>{x.status === 'visible' ? 'Hide' : 'Show'}</button>
-            <button className="btn sm danger" disabled={busy} onClick={() => confirm('Delete this review for good?') && run(() => api(`/admin/reviews/${x.id}`, { method: 'DELETE' }), 'Review deleted', r.reload)}>Delete</button></td></tr>)}
+            <button className="btn sm danger" disabled={busy} onClick={async () => await sure('Delete this review for good?') && run(() => api(`/admin/reviews/${x.id}`, { method: 'DELETE' }), 'Review deleted', r.reload)}>Delete</button></td></tr>)}
         {!r.data!.length && <tr><td colSpan={7} className="empty">No reviews match.</td></tr>}
       </tbody></table>}</Gate>
     </Card>
@@ -3190,7 +3359,7 @@ type TicketRow = { id: string; ticket: string; category: string; targetType: str
   reporter: { id: string; handle: string; name: string } | null; target: { label: string; userId: string; [k: string]: unknown } | null;
   history: { at: number; by: string; status: string | null; note?: string | null; action?: string | null; result?: string | null; public?: string | null }[]; sla?: TicketSla };
 type TicketList = { items: TicketRow[]; counts: Record<string, number>; urgentOpen: number; overdue?: number };
-/** IT Rules 2021 grievance timers from the API (ack 24h; resolve 15d, removal 72h, intimate imagery 24h). */
+/** IT Rules 2021 grievance timers from the API (ack 24h; resolve 7d, removal 36h, intimate imagery 2h, legal orders 3h). */
 type TicketSla = { ackDueAt: number; ackAt: number | null; resolveDueAt: number; resolvedAt: number | null; ackOverdue: boolean; resolveOverdue: boolean; windowHours: number };
 const slaLate = (t: TicketRow) => !!t.sla && !['actioned', 'closed'].includes(t.status) && (t.sla.ackOverdue || t.sla.resolveOverdue);
 const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'grievance', 'intimate_imagery', 'child_safety', 'legal_order', 'account_recovery', 'other'];
@@ -3212,7 +3381,7 @@ function SpeakUpPage() {
         <select aria-label="status filter" value={st} onChange={e => setSt(e.target.value)}><option value="">Any status</option>{['open', 'reviewing', 'actioned', 'closed'].map(x => <option key={x} value={x}>{cap(x)}</option>)}</select>
         <label className="row"><input type="checkbox" checked={late} onChange={e => setLate(e.target.checked)} /> Overdue only{q.data?.overdue ? <Pill tone="red">{q.data.overdue}</Pill> : null}</label></div>
       <LegalOrderForm onDone={q.reload} />
-      <p className="note">Grievance timers (IT Rules 2021): acknowledge within 24 h · resolve within 15 days · content-removal requests within 72 h · intimate or morphed imagery within 24 h. The first staff update counts as the acknowledgement.</p>
+      <p className="note">Grievance timers (IT Rules 2021): acknowledge within 24 h · resolve within 7 days · content-removal requests within 36 h · intimate or morphed imagery and impersonation within 2 h · court or government orders within 3 h (2026 amendment). The first staff update counts as the acknowledgement.</p>
     </Card>
     <Gate rs={[q]}>{() => <div className="grid sugrid">
       <Card title={`Queue · ${q.data!.items.length}`} className="suq">
@@ -3225,7 +3394,7 @@ function SpeakUpPage() {
     </div>}</Gate>
   </>;
 }
-/** Court / government takedown order → urgent ticket with a 36-hour clock (IT Rules 2021, Rule 3(1)(d)). */
+/** Court / government takedown order → urgent ticket with a 3-hour clock (IT Rules 2021 Rule 3(1)(d), amended 2026). */
 function LegalOrderForm({ onDone }: { onDone: () => void }) {
   const { run, busy } = useAct();
   const [open, setOpen] = useState(false);
@@ -3233,7 +3402,7 @@ function LegalOrderForm({ onDone }: { onDone: () => void }) {
   const set = (k: keyof typeof v) => (e: { target: { value: string } }) => setV({ ...v, [k]: e.target.value });
   if (!open) return <div className="row mt"><button className="btn sm ghost" onClick={() => setOpen(true)}>Record a legal / government order</button></div>;
   const ok = v.authority.trim().length >= 3 && v.reference.trim().length >= 2 && /^\d{4}-\d{2}-\d{2}$/.test(v.orderDate) && v.targetId.trim();
-  return <div className="mt"><span className="lbl">Legal order (36-hour deadline)</span>
+  return <div className="mt"><span className="lbl">Legal order (3-hour deadline)</span>
     <div className="row"><input aria-label="issuing authority" placeholder="Authority (court, MeitY s69A, police cyber cell…)" value={v.authority} onChange={set('authority')} />
       <input aria-label="order reference" placeholder="Reference no." value={v.reference} onChange={set('reference')} />
       <input aria-label="order date" type="date" value={v.orderDate} onChange={set('orderDate')} /></div>
@@ -3250,7 +3419,7 @@ function RecoverForm({ uid, ticketId, done }: { uid: string; ticketId: string; d
     <div className="row mt"><input aria-label="new sign-in email" placeholder="New sign-in email" value={email} onChange={e => setEmail(e.target.value)} />
       <input className="grow" aria-label="how identity was verified" placeholder="How you verified identity (kept in the audit log)" value={note} onChange={e => setNote(e.target.value)} />
       <button className="btn sm prism" disabled={busy || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || note.trim().length < 10}
-        onClick={() => confirm('Set this as the sign-in email and sign the account out everywhere?') && run(() => api(`/admin/users/${uid}/recover`, { method: 'POST', body: { newEmail: email.trim(), ticketId, note: note.trim() } }), 'Account recovered', done)}>Recover account</button></div></div>;
+        onClick={async () => await sure('Set this as the sign-in email and sign the account out everywhere?') && run(() => api(`/admin/users/${uid}/recover`, { method: 'POST', body: { newEmail: email.trim(), ticketId, note: note.trim() } }), 'Account recovered', done)}>Recover account</button></div></div>;
 }
 function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
   const t = useApi<TicketRow>(`/admin/speakup/${id}`);
@@ -3274,8 +3443,8 @@ function TicketDetail({ id, reload }: { id: string; reload: () => void }) {
       <div className="row">{['open', 'reviewing', 'actioned', 'closed'].map(s => <button key={s} className={'btn sm ' + (x.status === s ? 'prism' : 'ghost')} disabled={busy || x.status === s} onClick={() => send({ status: s }, `Status → ${s}`)}>{cap(s)}</button>)}</div>
       <span className="lbl">Actions on the target {!x.target && <small className="inl">— none available for this ticket</small>}</span>
       <div className="row"><button className="btn sm ghost" disabled={busy || !x.target} onClick={() => send({ action: 'warn' }, 'Warning sent')}>Warn user</button>
-        <button className="btn sm ghost" disabled={busy || !x.target || x.targetType === 'user'} onClick={() => confirm('Remove the reported content?') && send({ action: 'remove_content' }, 'Content removed')}>Remove content</button>
-        <button className="btn sm danger" disabled={busy || !x.target} onClick={() => confirm('Suspend the user behind this report? They are signed out everywhere.') && send({ action: 'suspend_user' }, 'User suspended')}>Suspend user</button></div>
+        <button className="btn sm ghost" disabled={busy || !x.target || x.targetType === 'user'} onClick={async () => await sure('Remove the reported content?') && send({ action: 'remove_content' }, 'Content removed')}>Remove content</button>
+        <button className="btn sm danger" disabled={busy || !x.target} onClick={async () => await sure('Suspend the user behind this report? They are signed out everywhere.') && send({ action: 'suspend_user' }, 'User suspended')}>Suspend user</button></div>
       {x.category === 'account_recovery' && x.targetId && x.status !== 'actioned' && <RecoverForm uid={x.targetId} ticketId={x.id} done={() => { t.reload(); reload(); }} />}
       <span className="lbl">Internal note</span><textarea className="wide" rows={2} aria-label="internal note" value={note} onChange={e => setNote(e.target.value)} placeholder="Only staff see this" />
       <span className="lbl">Message to reporter (optional)</span><input className="wide" aria-label="message to reporter" maxLength={300} value={msg} onChange={e => setMsg(e.target.value)} placeholder="Defaults to a friendly status update" />
@@ -3300,7 +3469,7 @@ function useContentSearch(t: string) {
   const g: [string, string, Row[]][] = [
     ['Pages & posts', 'pages', (pg.data ?? []).filter(p => has(p.slug, p.title, p.summary, p.body, p.kind, ...p.items.flatMap(i => Object.values(i)))).slice(0, 10).map(p => ({ k: p.slug, title: p.title, sub: `/${p.slug} · ${p.kind} · ${MODULE_LABEL[p.module]} · v${p.version}`,
       tag: p.published ? <Pill tone="mint">published</Pill> : <Pill tone="amber">draft</Pill>, href: (['blog', 'news'].includes(p.kind) ? '#/blog?edit=' : '#/pages?edit=') + p.slug }))],
-    ['Reviews', 'reviews', (rv.data ?? []).filter(r => has(r.text, r.targetLabel, r.author?.handle, r.type === 'vouch' ? 'vouch' : 'real talk')).slice(0, 8).map(r => ({ k: r.id, title: `${r.type === 'vouch' ? 'Vouch' : 'Real Talk'} · ${r.targetLabel} · ${r.rating}/5`, sub: `${r.author?.handle} · ${r.text.slice(0, 80)}`,
+    ['Reviews', 'reviews', (rv.data ?? []).filter(r => has(r.text, r.targetLabel, r.author?.handle, REVIEW_NAME[r.type])).slice(0, 8).map(r => ({ k: r.id, title: `${REVIEW_NAME[r.type]} · ${r.targetLabel} · ${r.rating}/5`, sub: `${r.author?.handle} · ${r.text.slice(0, 80)}`,
       tag: r.status === 'hidden' ? <Pill tone="red">hidden</Pill> : undefined, href: '#/reviews' + (r.type ? '?type=' + r.type : '') }))],
     ['Speak Up tickets', 'speakup', (su.data?.items ?? []).filter(x => has(x.ticket, x.category, x.details, x.reporter?.handle, x.targetId, x.priority)).slice(0, 8).map(x => ({ k: x.id, title: `${x.ticket} · ${nice(x.category)}`, sub: `${x.reporter?.handle} · ${x.details.slice(0, 80)}`,
       tag: <Pill tone={PRI_TONE[x.priority]}>{x.priority}</Pill>, href: '#/speakup?open=' + x.id }))],
@@ -3324,4 +3493,4 @@ GUIDES.push(
 );
 
 /** Shared editor kit for pages in ./pages (read at render time, so the circular import is safe). */
-export const KIT = { useLayerEditor, LayerBar, Gate, ApiErr, Card, Kpi, Bar, Pill, Toggle, Search, cfgMerge, FEATURE_KEYS, FEATURE_DESC, SCREEN_KEYS, SCREEN_DESC };
+export const KIT = { CaseFile, useLayerEditor, LayerBar, Gate, ApiErr, Card, Kpi, Bar, Pill, Toggle, Search, cfgMerge, useSettings, FEATURE_KEYS, FEATURE_DESC, SCREEN_KEYS, SCREEN_DESC };

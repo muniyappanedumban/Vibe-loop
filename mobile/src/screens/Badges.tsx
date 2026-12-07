@@ -1,6 +1,7 @@
 // Verification badges (vlq #348): see which badge types are open, apply (18+), withdraw before review, and see results.
 // Paid reviews go through the price book quote → PaySheet; payment never buys approval — staff decide.
 import { t as $t } from '../lib/config';
+import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import { S, T, C } from '../theme/tokens';
@@ -17,6 +18,7 @@ export function Badges() {
   const [types, setTypes] = useState<BType[] | null>(null); const [mine, setMine] = useState<Mine | null>(null); const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [pay, setPay] = useState<PayOrder | null>(null);
   const load = () => Promise.all([call<BType[]>('GET', '/badges/types'), call<Mine>('GET', '/me/badges')]).then(([t, m]) => { setTypes(t); setMine(m); }).catch(e => setErr(e.message));
+  usePulled(load);
   useEffect(() => { if (online()) load(); }, []);
   if (!online()) return <Screen><Header title={$t("app.screens.Badges.badges", "Badges")} /><Text style={T.small}>{$t("app.screens.Badges.sign_in_to_request_a_badge", "Sign in to request a badge.")}</Text></Screen>;
   const req = (t: string) => mine?.requests.find(r => r.type === t);

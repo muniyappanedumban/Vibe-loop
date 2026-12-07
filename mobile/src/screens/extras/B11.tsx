@@ -1,4 +1,6 @@
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
+import { ReportFlag } from '../../components/ReportFlag';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 11 (Glow): Playlist Pins · Two-Truths Game · Bucket Board · Throwback Thursday · Vibe Swap · Shoutout Swap.
 // Every screen talks to /addons/b11/* — the server enforces each switch (addons.glow.*), privacy, blocks and every rule.
@@ -19,6 +21,7 @@ type Show = (m: string, k?: 'ok' | 'err') => void;
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }
@@ -72,8 +75,8 @@ export function PlaylistPins() {
         {pins.map(p => <Row key={p.id} icon="music" title={`${p.title}${p.artist ? ' · ' + p.artist : ''}`}
           sub={`${p.mood} · ${nameOf(p.user)}${p.mine ? ' (you)' : ''} · ${p.weekSaves ?? p.saves} save${(p.weekSaves ?? p.saves) === 1 ? '' : 's'}${p.note ? ' · ' + p.note : ''}`}
           onPress={() => open(p.url, show)}
-          right={p.mine ? <Act label={$t("app.screens.extras.B11.remove", "Remove")} color={C.inkSoft} bg={C.track} onPress={() => !busy && run(() => call('DELETE', `/addons/b11/pins/${p.id}`), 'Removed')} />
-            : <Act label={p.saved ? 'Saved' : 'Save'} a11y={p.saved ? 'Remove from saved' : 'Save pin'} onPress={() => !busy && run(() => call('POST', `/addons/b11/pins/${p.id}/save`), p.saved ? 'Removed from your list' : 'Saved to your list')} />} />)}
+          right={<ReportFlag id={`pin:${p.id}`} mine={p.mine}>{p.mine ? <Act label={$t("app.screens.extras.B11.remove", "Remove")} color={C.inkSoft} bg={C.track} onPress={() => !busy && run(() => call('DELETE', `/addons/b11/pins/${p.id}`), 'Removed')} />
+            : <Act label={p.saved ? 'Saved' : 'Save'} a11y={p.saved ? 'Remove from saved' : 'Save pin'} onPress={() => !busy && run(() => call('POST', `/addons/b11/pins/${p.id}/save`), p.saved ? 'Removed from your list' : 'Saved to your list')} />}</ReportFlag>} />)}
         {!pins.length ? <Empty text={tab === 'saved' ? 'You haven\'t saved any pins yet.' : tab === 'top' ? 'No saves this week yet.' : 'No pins yet — share the first song.'} /> : null}
       </Card>}
     </CollapsibleSection>
@@ -92,7 +95,7 @@ export function TwoTruthsGame({ navigation }: any) {
     <Card>
       {st.map((s, i) => <Field key={i} label={`Statement ${i + 1}`} value={s} onChangeText={v => setSt(st.map((x, j) => j === i ? v : x))} maxLength={140} />)}
       <Text style={T.tiny}>{$t("app.screens.extras.B11.which_one_is_the_lie_only_you_see_this", "WHICH ONE IS THE LIE? (ONLY YOU SEE THIS)")}</Text>
-      <View style={{ flexDirection: 'row', gap: 6, marginVertical: 8 }}>{[0, 1, 2].map(i => <Chip key={i} label={`#${i + 1}`} active={lie === i} onPress={() => setLie(i)} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{[0, 1, 2].map(i => <Chip key={i} label={`#${i + 1}`} active={lie === i} onPress={() => setLie(i)} />)}</View>
       <Btn title={busy ? 'Posting…' : 'Post game'} disabled={busy || !ok} onPress={() => run(() => call('POST', '/addons/b11/truths', { statements: st.map(s => s.trim()), lie }).then(() => { setSt(['', '', '']); setLie(null); }), 'Game posted')} />
     </Card>
     <CollapsibleSection screen="TwoTruthsGame" id="from-you-and-people-you-follow" index={0} title={$t("app.screens.extras.B11.from_you_and_people_you_follow", "From you and people you follow")}>{!d ? <Wait err={err} retry={reload} /> : <Card>
@@ -120,7 +123,7 @@ export function TwoTruthsRound({ route, navigation }: any) {
           {g.counts ? <View style={{ marginTop: 8 }}><Bar pct={g.guesses ? Math.round(100 * n / g.guesses) : 0} color={isLie ? C.pink : C.violet} /><Text style={T.tiny}>{n} {$t("app.screens.extras.B11.picked_this", "picked this")}</Text></View> : null}
         </Card>;
       })}
-      {!g.mineGame && !g.revealed ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.extras.B11.tap_the_statement_you_think_is_the_lie_y", "Tap the statement you think is the lie. You can change your guess until the reveal.")}</Text> : null}
+      <ReportFlag id={`truths:${g.id}`} mine={g.mineGame} />{!g.mineGame && !g.revealed ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.extras.B11.tap_the_statement_you_think_is_the_lie_y", "Tap the statement you think is the lie. You can change your guess until the reveal.")}</Text> : null}
       {g.mineGame ? <View style={{ marginTop: S.md, gap: 8 }}>
         {!g.revealed ? <Btn title={busy ? 'Revealing…' : 'Reveal the lie now'} disabled={busy} onPress={() => run(() => call('POST', `/addons/b11/truths/${g.id}/reveal`), 'Revealed')} /> : null}
         <Btn kind="danger" title={$t("app.screens.extras.B11.delete_game", "Delete game")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b11/truths/${g.id}`).then(() => navigation.goBack()), 'Deleted')} />
@@ -143,7 +146,7 @@ function ItemCard({ i, busy, run, onPerson, onDone }: { i: Item; busy: boolean; 
         {!i.done && onDone ? <Act label={$t("app.screens.extras.B11.mark_done_with_a_photo", "Mark done with a photo")} onPress={onDone} /> : null}
         {i.done ? <Act label={$t("app.screens.extras.B11.reopen", "Reopen")} color={C.inkSoft} bg={C.track} onPress={() => !busy && run(() => call('POST', `/addons/b11/bucket/${i.id}/reopen`), 'Back on the list')} /> : null}
         <Act label={$t("app.screens.extras.B11.delete", "Delete")} color={C.pink} bg={C.pinkSoft} onPress={() => !busy && run(() => call('DELETE', `/addons/b11/bucket/${i.id}`), 'Deleted')} />
-      </> : <Act label={i.meTooed ? 'Me too ✓' : 'Me too'} onPress={() => !busy && run(() => call('POST', `/addons/b11/bucket/${i.id}/metoo`), i.meTooed ? 'Removed' : 'Added — they\'ll know')} />}
+      </> : <Act label={i.meTooed ? 'Me too ✓' : 'Me too'} onPress={() => !busy && run(() => call('POST', `/addons/b11/bucket/${i.id}/metoo`), i.meTooed ? 'Removed' : 'Added — they\'ll know')} />}<ReportFlag id={`bucket:${i.id}`} mine={i.mine} />
     </View>
   </Card>;
 }
@@ -154,7 +157,7 @@ export function BucketBoard({ navigation }: any) {
   const { busy, run } = useAct(show, () => { reload(); freload(); });
   const [txt, setTxt] = useState('');
   const done = async (i: Item) => {
-    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 }); if (r.canceled) return;
+    const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible }); if (r.canceled) return;
     const a = r.assets[0];
     await run(async () => { const up = await uploadMedia(a.uri, a.mimeType ?? 'image/jpeg', a.fileName ?? 'bucket.jpg'); await call('POST', `/addons/b11/bucket/${i.id}/done`, { photoUrl: up.url }); }, 'Ticked off!');
   };
@@ -231,7 +234,7 @@ export function ThrowbackThursday() {
         {d.entries.map(e => <Card key={e.id} style={{ marginBottom: S.md }}>
           <Text style={T.tiny}>{nameOf(e.user).toUpperCase()}{e.mine ? ' (YOU)' : ''} · {ago(e.at)}</Text>
           <Text style={[T.body, { marginTop: 4 }]}>{e.caption}</Text>
-          <PostThumb p={e.post} />
+          <PostThumb p={e.post} /><ReportFlag id={`throwback:${e.id}`} mine={e.mine} />
           {e.mine ? <View style={{ marginTop: 8, flexDirection: 'row' }}><Act label={$t("app.screens.extras.B11.remove", "Remove")} color={C.pink} bg={C.pinkSoft} onPress={() => !busy && run(() => call('DELETE', `/addons/b11/throwback/entries/${e.id}`), 'Removed')} /></View> : null}
         </Card>)}
         {!d.entries.length ? <Card><Empty text="No throwbacks yet — be the first." /></Card> : null}
@@ -263,7 +266,7 @@ export function VibeSwap() {
           : <Btn title={busy ? 'Joining…' : `Join ${d.pairedThisMonth ? 'next month' : 'this month'}`} disabled={busy} onPress={() => run(() => call('POST', '/addons/b11/swap/join'), 'You\'re in')} />}
       </Card>
       <CollapsibleSection screen="VibeSwap" id="partner" index={0} title={`Your partner · ${d.month}`}>{!d.pair ? <Card><Empty text={d.pairedThisMonth ? 'You weren\'t paired this month.' : 'No partner yet — pairs are made once a month.'} /></Card> : <Card>
-        <Row icon="user" title={d.pair.partner ? `${d.pair.partner.name} @${d.pair.partner.handle}` : 'Partner unavailable'} sub={d.pair.complete ? 'Swap complete' : d.pair.theySent ? 'They sent theirs — send yours to unlock it' : 'Waiting on their recommendation'} />
+        <Row icon="user" title={d.pair.partner ? `${d.pair.partner.name} ${d.pair.partner.handle}` : 'Partner unavailable'} sub={d.pair.complete ? 'Swap complete' : d.pair.theySent ? 'They sent theirs — send yours to unlock it' : 'Waiting on their recommendation'} />
         {d.pair.theirs ? <View style={{ marginTop: 6 }}><Text style={T.tiny}>{$t("app.screens.extras.B11.they_recommend", "THEY RECOMMEND")}</Text><RecView r={d.pair.theirs} show={show} /></View> : null}
         {d.pair.mine ? <View style={{ marginTop: 10 }}><Text style={T.tiny}>{$t("app.screens.extras.B11.you_sent", "YOU SENT")}</Text><RecView r={d.pair.mine} show={show} /></View> : null}
         {d.pair.partner ? <View style={{ marginTop: 10 }}>
@@ -297,7 +300,7 @@ export function ShoutoutSwap() {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card><Row icon="chart" title={`${d.followers} Fan${d.followers === 1 ? "" : "s"}`} sub={`You can swap with creators who have ${d.range[0]}–${d.range[1]} Fans`} /></Card>
       {d.incoming.length ? <CollapsibleSection screen="ShoutoutSwap" id="asking-you" index={0} title={$t("app.screens.extras.B11.asking_you", "Asking you")}><Card>{d.incoming.map(s => <Row key={s.id} icon="bell" title={`${nameOf(s.other)} · ${s.otherFollowers} Fans`} sub={s.note || ago(s.at)}
-        right={<View style={{ flexDirection: 'row', gap: 6 }}><Act label={$t("app.screens.extras.B11.accept", "Accept")} onPress={() => act(s, 'accept', 'Accepted')} /><Act label={$t("app.screens.extras.B11.decline", "Decline")} color={C.inkSoft} bg={C.track} onPress={() => act(s, 'decline', 'Declined')} /></View>} />)}</Card></CollapsibleSection> : null}
+        right={<View style={{ flexDirection: 'row', gap: 6 }}><Act label={$t("app.screens.extras.B11.accept", "Accept")} onPress={() => act(s, 'accept', 'Accepted')} /><Act label={$t("app.screens.extras.B11.decline", "Decline")} color={C.inkSoft} bg={C.track} onPress={() => act(s, 'decline', 'Declined')} /><ReportFlag id={`shoutout:${s.id}`} /></View>} />)}</Card></CollapsibleSection> : null}
       {d.active.length ? <CollapsibleSection screen="ShoutoutSwap" id="in-progress" index={1} title={$t("app.screens.extras.B11.in_progress", "In progress")}><Card>{d.active.map(s => <Row key={s.id} icon="star" title={nameOf(s.other)}
         sub={`You: ${s.iMarkedDone ? 'posted' : 'not yet'} · Them: ${s.theyMarkedDone ? 'posted' : 'not yet'}`}
         right={s.iMarkedDone ? <Tag label={$t("app.screens.extras.B11.done", "DONE")} /> : <Act label={$t("app.screens.extras.B11.i_posted_it", "I posted it")} onPress={() => act(s, 'done', 'Marked done')} />} />)}</Card></CollapsibleSection> : null}
@@ -306,7 +309,7 @@ export function ShoutoutSwap() {
     </>}
     <CollapsibleSection screen="ShoutoutSwap" id="creators-in-your-range" index={3} title={$t("app.screens.extras.B11.creators_in_your_range", "Creators in your range")}>{!m ? <Wait err={merr} retry={mreload} /> : <Card>
       <Field label={$t("app.screens.extras.B11.note_with_your_request_optional", "Note with your request (optional)")} value={note} onChangeText={setNote} maxLength={200} placeholder={$t("app.screens.extras.B11.collab_week_i_ll_share_your_latest_reel", "Collab week? I'll share your latest reel.")} />
-      {m.map(x => <Row key={x.user?.id} icon="user" title={`${nameOf(x.user)} @${x.user?.handle ?? ''}`} sub={`${x.followers} Fans`}
+      {m.map(x => <Row key={x.user?.id} icon="user" title={`${nameOf(x.user)} ${x.user?.handle ?? ''}`} sub={`${x.followers} Fans`}
         right={open_.has(x.user?.id) ? <Tag label={$t("app.screens.extras.B11.open", "OPEN")} color={C.inkSoft} bg={C.track} /> : <Act label={$t("app.screens.extras.B11.ask", "Ask")} a11y={`Ask ${nameOf(x.user)} for a shoutout swap`} onPress={() => !busy && x.user && run(() => call('POST', '/addons/b11/shoutouts', { to: x.user!.id, note: note.trim() }), 'Request sent')} />} />)}
       {!m.length ? <Empty text="No creators in your range right now." /> : null}
     </Card>}</CollapsibleSection>

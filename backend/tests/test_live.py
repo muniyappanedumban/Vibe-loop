@@ -52,6 +52,8 @@ def test_followers_only_blocks_teens_and_emergency_stop(client, admin, riya, mon
     with SessionLocal() as db: db.add(M.Edge(user_id="usr_riya", kind="block", target="usr_live_f")); db.commit()
     assert client.post(f"/live/{s['id']}/join", headers=v).status_code == 404
     assert client.post(f"/admin/live/{s['id']}/stop", json={"reason": "unsafe content"}, headers=riya).status_code == 403
+    with SessionLocal() as db: db.add(M.SpamFlag(user_id="usr_riya", kind="test")); db.commit()
+    now = next(x for x in client.get("/admin/live", headers=admin).json() if x["id"] == s["id"]); assert "open spam or fraud flag" in now["reasons"] and now["host"]["handle"]
     st = client.post(f"/admin/live/{s['id']}/stop", json={"reason": "unsafe content"}, headers=admin).json(); assert st["status"] == "stopped"
     assert s["id"] in [x["id"] for x in client.get("/admin/live?status=stopped", headers=admin).json()]
 
@@ -221,6 +223,7 @@ def test_room_token_sources():
     cfg = {"apiKey": "k", "apiSecret": "s" * 32, "url": "wss://x"}
     g = lambda **k: jwt.decode(L.room_token(cfg, k.pop("room", "grp_1"), "u", "U", True, **k), options={"verify_signature": False})["video"]
     assert "canPublishSources" not in g()
+    t = jwt.decode(L.room_token(cfg, "grp_1", "u", "U", True), options={"verify_signature": False}); assert t["exp"] - t["nbf"] <= 600      # removed people can't come back for hours
     assert g(sources=["microphone", "screen_share"])["canPublishSources"] == ["microphone", "screen_share"]
     assert g(room=L.AUDIO_PREFIX + "x", sources=["camera", "microphone"])["canPublishSources"] == ["microphone"]
     import pytest

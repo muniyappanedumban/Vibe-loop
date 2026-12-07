@@ -45,6 +45,10 @@ def list_filters(u: M.User = Depends(current_user), db: Session = Depends(get_db
     _on(db, u); off = disabled(db)
     return [{"id": k, "label": v[0]} for k, v in FILTERS.items() if k not in off]
 
+@router.get("/admin/magic/filters")
+def all_filters(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    off = disabled(db); return [{"id": k, "label": v[0], "on": k not in off} for k, v in FILTERS.items()]
+
 class OffIn(BaseModel): off: list[str] = Field(default_factory=list, max_length=len(FILTERS))
 @router.put("/admin/magic/filters")
 def set_off(b: OffIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
@@ -63,11 +67,13 @@ class MagicIn(BaseModel):
 @router.post("/media/magic")
 def apply(b: MagicIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
+    from .ai_stop import refuse; refuse(db)   # R114 ai_stop port: the emergency stop refuses a new video/AI job before anything is written
     if b.filter not in FILTERS or b.filter in disabled(db): raise HTTPException(400, "That filter isn't available")
     mf = db.get(M.MediaFile, b.url.split("/")[-1].split(".")[0])
     if not mf or mf.owner_id != u.id: raise HTTPException(404, "Photo not found")
     if mf.kind != "image" or mf.view_once: raise HTTPException(400, "Magic filters work on your own photos")
-    if not render.FFMPEG: raise HTTPException(503, "Photo tools aren't available on this server")
+    if not render.FFMPEG: raise HTTPException(503, "Photo tools aren't available right now")
+    db.commit()      # nothing is held while the file is fetched and FFmpeg works
     src = render.path_of(b.url)
     if not src: raise HTTPException(404, "Photo not found")
     tmp = os.path.join(render.media_dir(), f"magic-{secrets.token_hex(6)}.jpg")

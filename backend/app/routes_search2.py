@@ -3,16 +3,15 @@
 Typo tolerance uses Postgres pg_trgm (`similarity`) when the extension is installed (migration a1c5e9b3d7f2+ creates it);
 without it every query falls back to substring matching, so nothing breaks. The original /search stays unchanged.
 Visibility rules match /search: suspended and blocked accounts never appear; posts go through feed can_see()."""
+import unicodedata
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import String, Text, BigInteger, select, func, or_, text, literal_column, cast
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import String, BigInteger, select, func, or_, union_all, text, literal
 from sqlalchemy.orm import Mapped, mapped_column, Session
-from .leaving import away_ids
 from .db import Base, get_db
 from . import models as M
 from .security import current_user
-from .routes_feed import blocked_ids, can_see
+from .routes_feed import can_see
 
 router = APIRouter()
 from . import search_v3 as _S3  # noqa: E402  FSI-5 search v3
@@ -39,7 +38,24 @@ def has_trgm(db: Session) -> bool:
         _trgm[key] = bool(db.execute(text("select 1 from pg_extension where extname = 'pg_trgm'")).first())
     return _trgm[key]
 
-def norm(q: str) -> str: return " ".join(q.strip().lower().split())[:60]
+def esc(s: str) -> str:
+    """For LIKE: the user's % _ and \\ are plain characters, not wildcards (use with escape="\\")."""
+    return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def lk(s: str) -> str: return f"%{esc(s)}%"
+
+
+def norm(q: str) -> str: return " ".join(unicodedata.normalize("NFC", q).strip().lower().split())[:60]      # NFC: é and Indian vowel signs typed on any keyboard
+_ONE = {unicodedata.normalize("NFD", c): c for c in map(chr, (*range(0x958, 0x960), 0x9DC, 0x9DD, 0x9DF, 0xA33, 0xA36, 0xA59, 0xA5A, 0xA5B, 0xA5E, 0xB5C, 0xB5D))}
+def typed(q: str) -> list[str]:
+    """q, and q with letters such as ड़ as ONE sign: NFC always takes them apart, but names are stored the way the keyboard wrote them."""
+    one = q
+    for two, c in _ONE.items(): one = one.replace(two, c)
+    return list(dict.fromkeys((q, one)))
+def has(col, q: str):
+    """col (lower case) contains q. One or two letters have no trigram: only at the start of a word, so an index can still be read."""
+    return or_(*(col.like(x, escape="\\") for t in typed(q) for x in ((lk(t),) if len(t) > 2 else (esc(t) + "%", f"% {esc(t)}%"))))
 def tag_norm(t: str) -> str: return t.strip().lstrip("#").lower()
 
 
@@ -56,17 +72,33 @@ def open_to(u: M.User):
     from .private_account import private_rows
     return here(u).where(or_(M.User.id == u.id, ~func.coalesce(private_rows(), False), M.User.id.in_(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))))
 
+CAND, POOL, SCAN = 60, 2000, 50_000      # people per step · spellings compared · rows read where a column has no index
+
+
 def people(db: Session, u: M.User, q: str, limit: int) -> list[M.User]:
-    from .leaving import leaving
-    hide = away_ids(db, u) | {u.id}; like = f"%{q}%"
-    handle = func.lower(M.User.handle); name = func.lower(M.User.name)
-    match = or_(handle.like(like), name.like(like))
-    order = [M.User.handle]
-    if has_trgm(db):
-        sim = func.greatest(func.similarity(handle, q), func.similarity(name, q))
-        match = or_(match, sim > SIM); order = [sim.desc(), M.User.handle]
-    rows = [x for x in db.scalars(select(M.User).where(M.User.suspended == False, M.User.id.in_(here(u)), match).order_by(*order).limit(limit * 3 + len(hide))).all() if x.id not in hide and not leaving(x)]  # noqa: E712
-    return rank_people(db, u, q, rows)[:limit]
+    """In steps that each read an index and stop: the exact name, people one knows, verified and other names that start so; only when these are
+    too few also names that contain it, then close spellings. (Comparing the spelling of every account took longer with every new account.)"""
+    from .leaving import leaving, away_sql
+    handle, name = func.lower(M.User.handle), func.lower(M.User.name); es, hs = [esc(x) for x in typed(q)], esc(q.lstrip("@")); rows: dict[str, M.User] = {}
+    like = lambda c, x: c.like(x, escape="\\")   # noqa: E731
+    ok = (M.User.suspended == False, M.User.id != u.id, M.User.id.in_(here(u)), away_sql(M.User.id, u.id))  # noqa: E712
+    def add(*where, order=()):
+        for x in db.scalars(select(M.User).where(*ok, *where).order_by(*order).limit(CAND)):
+            if not leaving(x): rows.setdefault(x.id, x)
+    short = len(hs) < 3      # one or two letters: many people, so each index (migration c4e6f8a0b2d5) is read in its own query and stops at CAND
+    starts = [like(handle, hs + "%"), like(handle, "@" + hs + "%"), *(like(name, e + "%") for e in es)]; words = [like(name, "% " + e + "%") for e in es]
+    inside = or_(has(handle, q), has(name, q))
+    # one list, so the database starts from the people u knows and not from everybody with such a name
+    mine = M.User.id.in_(union_all(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"), select(M.Friend.friend_id).where(M.Friend.user_id == u.id)))
+    add(or_(like(handle, hs), like(handle, "@" + hs), *(like(name, e) for e in es))); add(mine, inside); add(or_(*starts, *words), M.User.verified == True)      # noqa: E712  (IS TRUE wouldn't read the index of verified people)
+    for s in (starts if short else [or_(*starts, *words)]): add(s)
+    if len(rows) < limit and len(q) > 2: add(inside)
+    from .indic_search import sounds
+    if len(rows) < limit and (s := sounds(db, u, q)): add(*s)      # the same name in another script (OFF)
+    if len(rows) < limit and len(q) > 2 and has_trgm(db):
+        close = select(M.User.id).where(*ok, or_(handle.bool_op("%")(q), name.bool_op("%")(q))).limit(POOL)
+        add(M.User.id.in_(close), order=(func.greatest(func.similarity(handle, q), func.similarity(name, q)).desc(), M.User.handle))
+    return rank_people(db, u, q, list(rows.values()))[:limit]
 
 
 def rank_people(db: Session, u: M.User, q: str, rows: list[M.User]) -> list[M.User]:
@@ -75,8 +107,7 @@ def rank_people(db: Session, u: M.User, q: str, rows: list[M.User]) -> list[M.Us
     finds candidates; this decides the order, so a famous stranger never outranks your exact match or your friend."""
     import math
     if not rows: return rows
-    ids = [x.id for x in rows]; qb = q.lstrip("@")
-    fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_(ids)).group_by(M.Edge.target)).all())
+    ids = [x.id for x in rows]; qb = q.lstrip("@"); fol: dict = {}
     i_follow = set(db.scalars(select(M.Edge.target).where(M.Edge.kind == "follow", M.Edge.user_id == u.id, M.Edge.target.in_(ids))))
     follows_me = set(db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == u.id, M.Edge.user_id.in_(ids))))
     friends = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(ids))))
@@ -95,25 +126,34 @@ def rank_people(db: Session, u: M.User, q: str, rows: list[M.User]) -> list[M.Us
         s += 25 * math.log10(1 + fol.get(x.id, 0))
         return s
     pos = {x.id: i for i, x in enumerate(rows)}                         # DB order (similarity) breaks ties
+    rows = sorted(rows, key=lambda x: (-score(x), pos[x.id]))[:CAND]      # followers are counted for these only
+    fol.update(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([x.id for x in rows])).group_by(M.Edge.target)).all())
     return sorted(rows, key=lambda x: (-score(x), pos[x.id]))
 
 
+MANY = 1000
 def tags(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     """Hashtags used on visible posts, by number of posts. Matches prefix, then substring."""
     t = tag_norm(q)
     if not t: return []
-    hide = away_ids(db, u)
-    elem = func.lower(func.ltrim(func.jsonb_array_elements_text(cast(M.Post.tags, JSONB)), "#")).label("tag")
-    sub = select(elem, M.Post.author_id).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.author_id.in_(open_to(u))).subquery()  # noqa: E712
-    match = sub.c.tag.like(f"%{t}%")
-    fuzzy = has_trgm(db)
-    if fuzzy: match = or_(match, func.similarity(sub.c.tag, t) > SIM)  # "travle" → #travel
-    cols = [sub.c.tag, func.count()] + ([func.max(func.similarity(sub.c.tag, t))] if fuzzy else [])
-    q2 = select(*cols).where(match, ~sub.c.tag.startswith("@"), sub.c.author_id.not_in(hide or {""})).group_by(sub.c.tag)
-    rows = db.execute(q2).all()
+    from .leaving import away_sql
+    from .post_tags import PostTag, MAX_TAG
+    t = t[:MAX_TAG]; T = PostTag.tag; names: list[str] = []
+    def add(match):      # the most used of the first rows with such a tag; R104: post_tags, never the tags of every public post
+        some = select(T.label("tag")).where(match, ~T.startswith("@")).limit(SCAN).subquery()
+        names.extend(x for x in db.scalars(select(some.c.tag).group_by(some.c.tag).order_by(func.count().desc(), some.c.tag).limit(limit * 3)) if x not in names)
+    add(T == t); add(T.like(esc(t) + "%", escape="\\"))
+    if len(names) < limit and (len(t) > 2 or not names): add(T.like(lk(t), escape="\\"))
+    if len(names) < limit and len(t) > 2 and has_trgm(db): add(T.bool_op("%")(t))      # "travle" → #travel
+    if not names: return []
+    # every visibility rule, through the join to posts; counted up to MANY, so a tag with a million posts costs no more than that
+    seen = lambda x: select(func.count()).select_from(select(M.Post.id).join(PostTag, PostTag.post_id == M.Post.id).where(  # noqa: E731
+        T == x, PostTag.post_id.in_(select(PostTag.post_id).where(T == x).order_by(PostTag.at.desc()).limit(20 * MANY)), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", M.Post.author_id.in_(open_to(u)), away_sql(M.Post.author_id, u.id)).limit(MANY).subquery()).scalar_subquery()  # noqa: E712
+    close = (lambda x: func.similarity(x, t)) if has_trgm(db) else (lambda x: literal(0.0))
+    rows = [(x, *db.execute(select(seen(x), close(x))).one()) for x in names[:limit * 4]]
     # exact prefix first, then substring, then closest typo match; ties by popularity
-    rows.sort(key=lambda r: (not r[0].startswith(t), t not in r[0], -(r[2] if fuzzy else 0), -r[1], r[0]))
-    return [{"tag": f"#{r[0]}", "posts": r[1]} for r in rows[:limit]]
+    rows = sorted((r for r in rows if r[1]), key=lambda r: (not r[0].startswith(t), t not in r[0], -r[2], -r[1], r[0]))
+    return [{"tag": f"#{r[0]}", "posts": r[1], **({"more": True} if r[1] >= MANY else {})} for r in rows[:limit]]
 
 
 def _seen(db: Session, u: M.User, posts=()) -> tuple:
@@ -127,27 +167,38 @@ def _seen(db: Session, u: M.User, posts=()) -> tuple:
     return db.info[ck]
 
 
-def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
-    t = tag_norm(tag)
-    hide = away_ids(db, u)
-    cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}), M.Post.author_id.in_(open_to(u)),  # noqa: E712
-                                            or_(func.lower(cast(M.Post.tags, Text)).like(f'%"{t}"%'), func.lower(cast(M.Post.tags, Text)).like(f'%"#{t}"%')))
-                        .order_by(M.Post.at.desc()).limit(limit * 3)).all()
+def tag_rows(db: Session, u: M.User, t: str, n: int, after: tuple[int, str] | None = None, for_everyone: bool = False) -> list[tuple[int, M.Post]]:
+    """[(when, post)] with this tag, newest first; after: the place (when, post id) an earlier page ended. Ask tag_keep() who may see them.
+    for_everyone: only public posts and the viewer's own, for an answer that names a row it doesn't show (a cursor)."""
+    from .post_tags import PostTag
+    from .leaving import away_sql
+    # R104: the tag's rows in post_tags (index tag, at), newest first; every visibility rule stays on the joined post
+    q = select(PostTag.at, M.Post).join(PostTag, PostTag.post_id == M.Post.id).where(PostTag.tag == t, M.Post.hidden == False, M.Post.publish_at.is_(None), away_sql(M.Post.author_id, u.id), M.Post.author_id.in_(open_to(u)))  # noqa: E712
+    if for_everyone: q = q.where(or_(M.Post.audience == "public", M.Post.author_id == u.id))
+    if after: q = q.where(PostTag.at <= after[0], or_(PostTag.at < after[0], M.Post.id < after[1]))
+    return [(at, p) for at, p in db.execute(q.order_by(PostTag.at.desc(), M.Post.id.desc()).limit(n))]
+
+def tag_keep(db: Session, u: M.User, t: str, cands: list[M.Post]) -> list[M.Post]:
+    from .post_tags import MAX_TAG
     from .content_prefs import active, post_blocked
-    prefs = active(db, u, "glow")
-    circles, hid = _seen(db, u, cands)
-    return [p for p in cands if t in {tag_norm(x) for x in (p.tags or [])} and can_see(db, p, u, circles, hid) and not post_blocked(prefs, p)][:limit]
+    prefs = active(db, u, "glow"); circles, hid = _seen(db, u, cands)
+    return [p for p in cands if t in {tag_norm(x)[:MAX_TAG] for x in (p.tags or [])} and can_see(db, p, u, circles, hid) and not post_blocked(prefs, p)]
+
+def tag_posts(db: Session, u: M.User, tag: str, limit: int) -> list[M.Post]:
+    from .post_tags import MAX_TAG
+    t = tag_norm(tag)[:MAX_TAG]; return tag_keep(db, u, t, [p for _, p in tag_rows(db, u, t, limit * 3)])[:limit]
 
 
 def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
     """Posts whose caption matches q (substring, or trigram-close when pg_trgm is on). Visibility via can_see()."""
-    hide = away_ids(db, u); body = func.lower(M.Post.text)
-    match = body.like(f"%{q}%"); order = [M.Post.at.desc()]
-    if has_trgm(db) and len(q) >= 4:
-        sim = func.word_similarity(q, body)  # best-matching word inside the caption, so typos in one word still hit
-        match = or_(match, sim > 0.5); order = [sim.desc(), M.Post.at.desc()]
-    cands = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.author_id.not_in(hide or {""}), M.Post.author_id.in_(open_to(u)), match)  # noqa: E712
-                       .order_by(*order).limit(limit * 3)).all()
+    from .leaving import away_sql
+    body = func.lower(M.Post.text)
+    ok = (M.Post.hidden == False, M.Post.publish_at.is_(None), away_sql(M.Post.author_id, u.id), M.Post.author_id.in_(open_to(u)))  # noqa: E712
+    cands = list(db.scalars(select(M.Post).where(*ok, has(body, q)).order_by(M.Post.at.desc()).limit(limit * 3)))
+    if len(cands) < limit and len(q) >= 4 and has_trgm(db):      # too few: a word of the caption spelt nearly so
+        db.execute(text("SET LOCAL pg_trgm.word_similarity_threshold = 0.5"))
+        close = select(M.Post.id).where(*ok, body.bool_op("%>")(q), M.Post.id.not_in([p.id for p in cands])).limit(POOL)
+        cands += db.scalars(select(M.Post).where(M.Post.id.in_(close)).order_by(func.word_similarity(q, body).desc(), M.Post.at.desc()).limit(limit * 3))
     from .content_prefs import active, post_blocked
     prefs = active(db, u, "glow")
     circles, hid = _seen(db, u, cands)
@@ -156,24 +207,24 @@ def text_posts(db: Session, u: M.User, q: str, limit: int) -> list[M.Post]:
 
 def loops(db: Session, u: M.User, q: str, limit: int) -> list[M.Loop]:
     """A released Loop: its title, template and owner. Nothing of the drafts."""
-    like = f"%{q}%"; title = func.lower(M.Loop.title)
-    match = title.like(like)
-    if has_trgm(db): match = or_(match, func.similarity(title, q) > SIM)
-    return db.scalars(select(M.Loop).where(M.Loop.status == "released", M.Loop.owner_id.in_(open_to(u)), match).order_by(M.Loop.opened_at.desc()).limit(limit)).all()
+    title = func.lower(M.Loop.title); hit = has(title, q)      # not named "match": after ";" ruff 0.8 reads it as a match statement (CI E9)
+    if has_trgm(db) and len(q) > 2: hit = or_(hit, title.bool_op("%")(q))      # % reads the index; similarity() > 0.3 compared every row
+    return db.scalars(select(M.Loop).where(M.Loop.status == "released", M.Loop.owner_id.in_(open_to(u)), hit).order_by(M.Loop.opened_at.desc()).limit(limit)).all()
 
 
 def hoods(db: Session, q: str, limit: int, uid: str) -> list[M.Town]:
     """A closed Hood is found by its members only; with the invite code one joins it without searching."""
-    like = f"%{q}%"; name = func.lower(M.Town.name)
-    match = or_(name.like(like), func.lower(M.Town.about).like(like))
-    if has_trgm(db): match = or_(match, func.similarity(name, q) > SIM)
-    return db.scalars(select(M.Town).where(M.Town.suspended == False, or_(M.Town.open == True, M.Town.id.in_(select(M.TownMember.town_id).where(M.TownMember.user_id == uid))), match).order_by(M.Town.open.desc(), M.Town.name).limit(limit)).all()  # noqa: E712
+    name = func.lower(M.Town.name); hit = or_(has(name, q), has(func.lower(M.Town.about), q))
+    if has_trgm(db) and len(q) > 2: hit = or_(hit, name.bool_op("%")(q))
+    return db.scalars(select(M.Town).where(M.Town.suspended == False, or_(M.Town.open == True, M.Town.id.in_(select(M.TownMember.town_id).where(M.TownMember.user_id == uid))), hit).order_by(M.Town.open.desc(), M.Town.name).limit(limit)).all()  # noqa: E712
 
 
 def person_json(x: M.User) -> dict:
     return {"id": x.id, "handle": x.handle, "name": x.name, "hue": x.hue, "verified": bool(getattr(x, "verified", False)), "avatar": x.avatar_social}
 
 def save_history(db: Session, u: M.User, q: str, module: str = "glow"):
+    from .search_pause import paused
+    if paused(u): return
     from sqlalchemy.dialects.postgresql import insert as pg_insert
     db.execute(pg_insert(SearchHistory).values(user_id=u.id, module=module, q=q, at=M.now_ms())
                .on_conflict_do_update(index_elements=["user_id", "module", "q"], set_={"at": M.now_ms()}))

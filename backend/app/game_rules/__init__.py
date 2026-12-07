@@ -12,7 +12,6 @@ import hmac
 import json
 import secrets
 
-from ..config import JWT_SECRET
 
 
 class Illegal(ValueError):
@@ -53,11 +52,15 @@ def _canon(gid: str, version: int, result: dict) -> bytes:
 
 def sign_result(gid: str, version: int, result: dict) -> str:
     """HMAC over the canonical result, domain-separated from login tokens that use the same secret."""
-    return hmac.new(JWT_SECRET.encode(), _canon(gid, version, result), hashlib.sha256).hexdigest()
+    from ..hmac_keys import mac
+    return mac("game.result", _canon(gid, version, result))
 
 
 def verify_result(gid: str, version: int, result: dict, sig: str) -> bool:
-    return hmac.compare_digest(sign_result(gid, version, result), str(sig or ""))
+    from ..hmac_keys import legacy_ok, legacy_secret
+    s = str(sig or "")
+    return hmac.compare_digest(sign_result(gid, version, result), s) or (
+        legacy_ok() and hmac.compare_digest(hmac.new(legacy_secret(), _canon(gid, version, result), hashlib.sha256).hexdigest(), s))
 
 
 def state_hash(state: dict) -> str:
@@ -74,6 +77,6 @@ def need_turn(state: dict, by: str):
         raise Illegal("It's not your turn")
 
 
-from . import chess, ludo, mokshapatam, carrom  # noqa: E402
+from . import chess, ludo, mokshapatam, carrom, football, cricket  # noqa: E402
 
-RULES = {"chess": chess, "ludo": ludo, "mokshapatam": mokshapatam, "snakeladder": mokshapatam, "carrom": carrom}
+RULES = {"chess": chess, "ludo": ludo, "mokshapatam": mokshapatam, "snakeladder": mokshapatam, "carrom": carrom, "football": football, "cricket": cricket}

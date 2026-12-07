@@ -2,6 +2,7 @@
    Compliance (EM-02-029, /admin/compliance/overview) · Vibe Pulse (EM-22, /admin/pulse/overview) ·
    Creator desk (EM-02-019, /admin/creators) · Hood management (EM-02-020, /admin/towns/{id} + rules/remove/transfer).
    Each tab handles loading / error / empty through Gate; actions confirm and ask for a reason. */
+import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -69,7 +70,7 @@ export function HoodDeskPage() {
   const [tid, setTid] = useState(''); const [id, setId] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
   const d = useApi<any>(id ? `/admin/towns/${id}` : null);
   const act = async (path: string, body: object, ok: string) => { try { await api(path, { method: path.endsWith('/rules') ? 'PUT' : 'POST', body }); setMsg(ok); d.reload(); } catch (e) { setMsg((e as Error).message); } };
-  const reason = (what: string) => { const r = prompt(`Reason to ${what} (shown to the people affected)`); return r && r.trim().length >= 5 ? r.trim() : null; };
+  const reason = async (what: string) => { const r = await ask(`Reason to ${what} (shown to the people affected)`); return r && r.trim().length >= 5 ? r.trim() : null; };
   return <div className="grid">
     <Card title="Hood management" extra={<div className="row"><input placeholder="Hood id (from Hush & Hoods)" value={tid} onChange={e => setTid(e.target.value)} /><button className="btn sm prism" disabled={!tid.trim()} onClick={() => setId(tid.trim())}>Open</button></div>}>
       <p className="note">Staff never see Hood messages here — only what reports contain.</p>{msg && <p className="small" role="status">{msg}</p>}</Card>
@@ -78,9 +79,9 @@ export function HoodDeskPage() {
       <p>Admins: {h.moderators.join(', ') || '—'}</p>
       <h6 className="dsec">House rules</h6><pre className="small" style={{ whiteSpace: 'pre-wrap' }}>{h.rules || '—'}</pre>
       <div className="row wrap">
-        <button className="btn sm ghost" onClick={() => { const rules = prompt('New house rules', h.rules || ''); const r = rules !== null && reason('change the rules'); if (r) act(`/admin/towns/${id}/rules`, { rules, reason: r }, 'Rules updated'); }}>Edit rules</button>
-        <button className="btn sm ghost" onClick={() => { const uid = prompt('User id to remove'); const r = uid && reason('remove this member'); if (r) act(`/admin/towns/${id}/members/${uid}/remove`, { reason: r }, 'Member removed'); }}>Remove member</button>
-        <button className="btn sm danger" onClick={() => { const uid = prompt('User id of the new owner (must be a member)'); const r = uid && reason('transfer ownership'); if (r) act(`/admin/towns/${id}/transfer`, { userId: uid, reason: r }, 'Ownership transferred'); }}>Transfer ownership</button>
+        <button className="btn sm ghost" onClick={async () => { const rules = await ask('New house rules', h.rules || ''); const r = rules !== null && await reason('change the rules'); if (r) act(`/admin/towns/${id}/rules`, { rules, reason: r }, 'Rules updated'); }}>Edit rules</button>
+        <button className="btn sm ghost" onClick={async () => { const uid = await ask('User id to remove'); const r = uid && await reason('remove this member'); if (r) act(`/admin/towns/${id}/members/${uid}/remove`, { reason: r }, 'Member removed'); }}>Remove member</button>
+        <button className="btn sm danger" onClick={async () => { const uid = await ask('User id of the new owner (must be a member)'); const r = uid && await reason('transfer ownership'); if (r) act(`/admin/towns/${id}/transfer`, { userId: uid, reason: r }, 'Ownership transferred'); }}>Transfer ownership</button>
       </div>
       <h6 className="dsec">Reports</h6>{h.reports.length ? <ul>{h.reports.map((x: any) => <li key={x.code}>{x.code} · {x.category} · {x.status}</li>)}</ul> : <p className="muted">None.</p>}
       <h6 className="dsec">Staff actions</h6>{h.staffActions.length ? <ul>{h.staffActions.map((x: any, i: number) => <li key={i}>{x.action} by {x.by}</li>)}</ul> : <p className="muted">None.</p>}

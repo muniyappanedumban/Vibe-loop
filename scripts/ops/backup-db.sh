@@ -10,7 +10,7 @@ mkdir -p "$BACKUP_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"; OUT="$BACKUP_DIR/vibeloop-$STAMP.dump"
 pg_dump --format=custom --compress=9 --no-owner --no-privileges --file="$OUT.part" "$URL"
 mv "$OUT.part" "$OUT"
-shasum -a 256 "$OUT" | awk '{print $1}' > "$OUT.sha256"
+{ if command -v sha256sum >/dev/null 2>&1; then sha256sum "$OUT"; else shasum -a 256 "$OUT"; fi; } | awk '{print $1}' > "$OUT.sha256"   # the postgres image has no shasum
 echo "backup ok: $OUT ($(du -h "$OUT" | cut -f1))"
 if [[ -n "${S3_URI:-}" ]]; then aws s3 cp "$OUT" "$S3_URI/" --only-show-errors && aws s3 cp "$OUT.sha256" "$S3_URI/" --only-show-errors && echo "copied to $S3_URI"; fi
 find "$BACKUP_DIR" -name 'vibeloop-*.dump*' -mtime +"$KEEP_DAYS" -delete

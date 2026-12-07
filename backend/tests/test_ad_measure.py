@@ -90,7 +90,14 @@ def test_pixel_app_events_and_teens_never_matched(client, admin, riya):
     db.close()
 
 
-def test_ab_test_splits_viewers_and_reports(client, admin, riya):
+@pytest.fixture
+def reports(monkeypatch):
+    from app.cache import cache
+    from app.config_resolver import BASE
+    for k in ("adNumbersFloor", "adworks.abTests", "adworks.audienceReport"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear(); yield; cache.clear()
+
+def test_ab_test_splits_viewers_and_reports(client, admin, riya, reports):
     setup(client, admin, riya)
     c1, c2 = campaign(client, admin, riya, "Arm A"), campaign(client, admin, riya, "Arm B")
     x = client.post("/business/experiments", json={"name": "Menu vs offer", "campaignIds": [c1["id"], c2["id"]], "metric": "click"}, headers=riya).json()
@@ -106,15 +113,32 @@ def test_ab_test_splits_viewers_and_reports(client, admin, riya):
     assert client.post(f"/business/experiments/{x['id']}/end", headers=riya).json()["status"] == "ended"
 
 
-def test_audience_k_anonymity_and_ad_library(client, admin, riya):
+def test_audience_k_anonymity_and_ad_library(client, admin, riya, monkeypatch, reports):
+    from app.cache import cache
     setup(client, admin, riya); cp = campaign(client, admin, riya)
     see(client, login(client, "u5@demo.vibeloop.app"), cp)
     au = client.get(f"/business/campaigns/{cp['id']}/audience", headers=riya).json()
-    assert au["reach"] == "<20" and all(v == "<20" for v in au["byCountry"].values())
+    assert au["reach"] == "<50" and au["byCountry"] == {}      # the report needs the floor of 50 (adNumbersFloor)
     assert client.get(f"/business/campaigns/{cp['id']}/audience", headers=login(client, "u4@demo.vibeloop.app")).status_code in (403, 404)
+    assert client.get("/ads/library", headers=riya).status_code == 404
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "adworks.adLibrary", True); cache.clear()
     lib = client.get("/ads/library?q=dosa", headers=login(client, "u4@demo.vibeloop.app")).json()["ads"]
     assert lib[0]["sponsor"] == "Dosa Corner" and lib[0]["running"] and lib[0]["spendRange"].startswith("₹0") and "spent" not in lib[0]
     assert client.get("/ads/library?q=nothing-like-this", headers=riya).json()["ads"] == []
+    get = lambda h=riya, **k: client.get("/ads/library", params=k, headers=h).json(); see_ = lambda **t: _set(cp["id"], targeting=t)
+    assert get(q="%")["ads"] == [] and get(q=cp["name"])["ads"] == []      # a % is a letter; only the business's name is searched
+    two = campaign(client, admin, riya, "Second"); assert len(get()["ads"]) == 1      # not shown to anybody yet
+    _set(two["id"], impressions=5, status="active"); a = get(limit=1); b = get(limit=1, before=a["next"]); assert {x["ads"][0]["campaignId"] for x in (a, b)} == {cp["id"], two["id"]} and b["next"] is None
+    with SessionLocal() as db: x = db.get(M.User, "usr_riya"); x.profile = {k: v for k, v in (x.profile or {}).items() if k != "birthDate"}; db.commit()
+    for t in ({"adultsOnly": True}, {"category": "alcohol"}, {"category": "gambling"}): see_(**t); assert cp["id"] not in [x["campaignId"] for x in get()["ads"]], t
+
+def _set(cid, **k):
+    from app import models_ads as A
+    with SessionLocal() as db:
+        c = db.get(A.Campaign, cid)
+        for f, v in k.items(): setattr(c, f, v)
+        db.commit()
 
 
 @pytest.fixture(autouse=True)
@@ -123,3 +147,25 @@ def _admin_personalization_on(monkeypatch):
     These cases test the per-person rules that apply once the admin has it on."""
     from app import ads_auction
     monkeypatch.setattr(ads_auction, "admin_personalization_on", lambda db=None: True)
+
+
+def test_test_events_are_shown_to_the_business_and_never_counted(client, admin, riya):
+    from app.config_resolver import BASE
+    from tests.test_public_discover import put
+    a = setup(client, admin, riya); cp = campaign(client, admin, riya); k = client.post("/business/measure/keys", headers=riya).json(); H = {"X-VL-Key": k["apiKey"]}
+    v5 = login(client, "u5@demo.vibeloop.app"); see(client, v5, cp, click=True); clid = client.get(f"/ads/campaigns/{cp['id']}/landing", headers=v5).json()["url"].split("vlclid=")[1]
+    ev = [{"event": "purchase", "eventId": "vltest_1", "value": 100, "vlclid": clid}, {"event": "teleport", "eventId": "vltest_2"}, {"event": "app_install", "eventId": "vltest_3", "vlclid": "x"}]
+    n = lambda: _all(a["id"])      # noqa: E731
+    assert "tests" not in client.get("/business/measure", headers=riya).json()      # OFF
+    put(client, admin, **{k: True for k in ("adsManager", "adworks.measure", "adworks.testEvents") if k in BASE["features"]}); before = n()
+    r = client.post("/measure/conversions", json={"events": ev}, headers=H).json()
+    assert [x["status"] for x in r["results"]] == ["test", "rejected", "test"] and r["accepted"] == 0
+    client.get("/measure/px.gif", params={"p": k["pixelId"], "e": "lead", "eid": "vltest_4"})
+    t = client.get("/business/measure", headers=riya).json()["tests"]
+    assert [(x["eventId"], x["click"], x["problem"]) for x in t] == [("vltest_4", None, None), ("vltest_3", False, None), ("vltest_2", None, "unknown event"), ("vltest_1", True, None)]
+    assert n() == before and "u5" not in str(t)
+    for i in range(25): client.get("/measure/px.gif", params={"p": k["pixelId"], "e": "lead", "eid": f"vltest_x{i}"})
+    assert len(client.get("/business/measure", headers=riya).json()["tests"]) <= 20
+
+def _all(adv):
+    with SessionLocal() as db: return [c.id for c in db.query(ME.AdConversion).filter(ME.AdConversion.advertiser_id == adv)]

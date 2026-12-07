@@ -11,13 +11,14 @@
 from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func, delete
+from sqlalchemy import or_, String, Integer, BigInteger, Boolean, JSON, ForeignKey, UniqueConstraint, select, func, delete
 from sqlalchemy.orm import Session, Mapped, mapped_column
 from ..db import get_db
 from ..v2common import by_itself
 from .. import models as M
 from ..models import Base, nid, now_ms
 from ..security import current_user, require, audit
+from ..kvutil import insert_once
 from ..routes_addons import on, need, push, who, conv_for, DAY
 
 router = APIRouter()
@@ -338,8 +339,11 @@ def close_poll(db: Session, p: B14Poll) -> None:
 def sweep_polls(db: Session, conv_id: str | None = None) -> int:
     q = select(B14Poll).where(B14Poll.closed == False, B14Poll.closes_at <= now_ms())  # noqa: E712
     if conv_id: q = q.where(B14Poll.conv_id == conv_id)
-    n = 0
-    for p in db.scalars(q.limit(200)).all(): close_poll(db, p); n += 1
+    n = 0; last = ""
+    while n < 200 and (page := db.scalars(q.where(B14Poll.id > last).order_by(B14Poll.id).limit(200)).all()):
+        last = page[-1].id
+        for p in page:
+            if on(db, db.get(M.User, p.created_by), F_DP): close_poll(db, p); n += 1      # off for whoever made it: it waits
     return n
 
 def dpoll_json(db: Session, p: B14Poll, u: M.User) -> dict:
@@ -444,7 +448,8 @@ def streak_for(db: Session, c: M.Conv, u: M.User, tz: int) -> dict:
     a, b = (c.members + ["-", "-"])[:2]
     since = now_ms() - 400 * DAY
     rows = db.execute(select(M.ChatMsg.sender, M.ChatMsg.at).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False, M.ChatMsg.kind != "system",  # noqa: E712
-                                                                  M.ChatMsg.at >= since, M.ChatMsg.at <= now_ms())).all()
+                                                                  M.ChatMsg.at >= since, M.ChatMsg.at <= now_ms(),
+                                                                  or_(M.ChatMsg.send_at.is_(None), M.ChatMsg.send_at <= now_ms()))).all()   # a held or planned message hasn't been sent: it keeps no streak
     day = lambda t: (datetime.fromtimestamp(t / 1000, timezone.utc) + timedelta(minutes=tz)).date()  # noqa: E731
     sent: dict[str, set] = {a: set(), b: set()}
     for s, t in rows:
@@ -455,7 +460,8 @@ def streak_for(db: Session, c: M.Conv, u: M.User, tz: int) -> dict:
     while d in both: cur += 1; d -= timedelta(days=1)
     best, best_end = _runs(sorted(both))
     rec = db.scalar(select(B14StreakBest).where(B14StreakBest.conv_id == c.id))
-    if not rec: rec = B14StreakBest(conv_id=c.id, best=0, best_end="", current=0); db.add(rec)
+    if not rec:      # the app asks twice when the screen opens
+        insert_once(db, B14StreakBest, conv_id=c.id); rec = db.scalars(select(B14StreakBest).where(B14StreakBest.conv_id == c.id)).one()
     if best > rec.best: rec.best, rec.best_end = best, best_end  # kept even after old messages fade away
     rec.current, rec.at = cur, now_ms()
     db.commit()

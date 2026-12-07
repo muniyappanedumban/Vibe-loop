@@ -8,25 +8,35 @@ const ALL = [B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, B16, 
 import { GetStarted } from '../GetStarted';
 import { Consents } from '../Consents';
 import { MemeMaker } from '../MemeMaker';
+import { LoopBattles } from '../LoopBattles';
 import { StudioHub } from '../StudioHub';
 import { PosterMaker } from '../PosterMaker';
 // GetStarted (Onboarding v2, VibeReach U1) rides on this registry so it needs no App.tsx change.
-export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, MemeMaker, StudioHub, PosterMaker, Consents });
+export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, LoopBattles, MemeMaker, StudioHub, PosterMaker, Consents });
 export const ADDON_ENTRIES: AddonEntry[] = ALL.flatMap(b => b.ENTRIES);
 
 // #137: add / change phone (own line so it doesn't collide with other registry edits)
 import { AddPhone } from '../AddPhone';
 Object.assign(ADDON_SCREENS, { AddPhone });
+import { PhoneAccounts } from '../PhoneAccounts';
+Object.assign(ADDON_SCREENS, { PhoneAccounts });
 
 // device sign-in (Security → Sign in another device; notices route to DeviceApprovals)
 import { DeviceCode, DeviceApprovals } from '../DeviceSignIn';
 Object.assign(ADDON_SCREENS, { DeviceCode, DeviceApprovals });
+// Business workspace invitations (the server's notice leads to OrgInvites)
+import { OrgInvites } from '../OrgInvites';
+Object.assign(ADDON_SCREENS, { OrgInvites });
 
 // Stream preferences (feed/search/interests spec, app side)
 import { FeedPrefs } from '../FeedPrefs';
 Object.assign(ADDON_SCREENS, { FeedPrefs });
 
-// Account mode (dendo-01 #254)
+// Joining a Loop with its creator's one-time code
+import { JoinLoop } from '../LoopInvite';
+Object.assign(ADDON_SCREENS, { JoinLoop });
+
+// Account mode (server lane #254)
 import { AccountMode } from '../AccountMode';
 Object.assign(ADDON_SCREENS, { AccountMode });
 // Store: files you bought (#259)
@@ -40,7 +50,14 @@ import { Memberships } from '../Memberships';
 Object.assign(ADDON_SCREENS, { Memberships });
 // Tip jar, pausing tips, refund policy, gifts
 import { EarnTools } from '../EarnTools';
+import { CreatorBooks } from '../CreatorBooks';
+import { CreatorSales, SaleSplit, SupporterInvite } from '../CreatorSales';
+Object.assign(ADDON_SCREENS, { CreatorBooks, CreatorSales, SaleSplit, SupporterInvite });
 Object.assign(ADDON_SCREENS, { EarnTools });
+// Paid 1:1 sessions and paid partnerships (both lead from Earn; the server's notices open them too)
+import { Coaching } from '../Coaching';
+import { Marketplace } from '../Marketplace';
+Object.assign(ADDON_SCREENS, { Coaching, Marketplace });
 // Hush group info (HGV2-08)
 import { GroupInfo, JoinCode } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo, JoinCode });
@@ -59,16 +76,23 @@ import { Jobs, JobDetail, MyApplications, MyMeetings } from '../Jobs';
 Object.assign(ADDON_SCREENS, { Jobs, JobDetail, MyApplications, MyMeetings });
 ADDON_ENTRIES.push({ route: 'Jobs', title: 'Jobs', sub: 'Find work from verified employers', icon: 'user', module: 'glow', flag: 'glow.jobs' });
 
-// Vibe Work professional section (dendo-01; EM-17-098/099/100/105/107, EM-11-012/017, EM-15-004/005/017, EM-21-013)
+// Vibe Work professional section (EM-17-098/099/100/105/107, EM-11-012/017, EM-15-004/005/017, EM-21-013)
 import * as PRO from '../pro/Pro';
 Object.assign(ADDON_SCREENS, { ProHome: PRO.ProHome, ProProfile: PRO.ProProfile, ProVerify: PRO.ProVerify, BusinessRegister: PRO.BusinessRegister,
   EmployerJobs: PRO.EmployerJobs, PostJob: PRO.PostJob, Applicants: PRO.Applicants, LocalJobs: PRO.LocalJobs, Companies: PRO.Companies,
   CompanyPage: PRO.CompanyPage, CompanyEnquiry: PRO.CompanyEnquiry, OrgEnquiries: PRO.OrgEnquiries, ProServices: PRO.ProServices, BookService: PRO.BookService });
+// The names the server's notices use for these screens (also in notices people already have).
+import { MeetingNew, MeetingView, MeetingNotice } from '../Meetings';
+Object.assign(ADDON_SCREENS, { MeetingNew, MeetingView });
+Object.assign(ADDON_SCREENS, { Meeting: MeetingNotice, MyMeetings: MeetingNotice, Meetings: MyMeetings, HiringApplication: MyApplications, HiringJob: PRO.Applicants, HiringNewJob: PRO.PostJob });
 ADDON_ENTRIES.push({ route: 'ProHome', title: 'Vibe Work', sub: 'Professional profile, jobs, companies, meetings', icon: 'user', module: 'glow', flag: 'glow.jobs' });
 // Local Business Buzz (SOC-125, API vibeloop4 routes_business_buzz.py)
 import { LocalBuzz, OrgUpdates } from '../BusinessBuzz';
 Object.assign(ADDON_SCREENS, { LocalBuzz, OrgUpdates });
 ADDON_ENTRIES.push({ route: 'LocalBuzz', title: 'Local business', sub: 'News, offers and events from verified businesses near you', icon: 'shop', module: 'glow', flag: 'glow.businessBuzz' });
+// R153 business profile (business_page.py)
+import { BusinessHome, BusinessPageEdit } from '../BusinessPage';
+Object.assign(ADDON_SCREENS, { BusinessHome, BusinessPageEdit });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
@@ -88,6 +112,8 @@ Object.assign(ADDON_SCREENS, { JoinClips });
 // Studio effects (server FFmpeg; Creator PRD video tools)
 import { StudioFx } from '../StudioFx';
 Object.assign(ADDON_SCREENS, { StudioFx });
+import { StudioTools } from '../StudioTools';   // R132 screens 66-69, strict OFF
+Object.assign(ADDON_SCREENS, { StudioTools });
 // Brand enquiry forms (EM-13-112)
 import { WorkWithMe, BrandEnquiries } from '../BrandEnquiry';
 Object.assign(ADDON_SCREENS, { WorkWithMe, BrandEnquiries });
@@ -96,6 +122,11 @@ ADDON_ENTRIES.push({ route: 'BrandEnquiries', title: 'Brand enquiries', sub: '�
 import { AskOrShare } from '../AskOrShare';
 Object.assign(ADDON_SCREENS, { AskOrShare });
 ADDON_ENTRIES.push({ route: 'AskOrShare', title: 'Ask or share a link', sub: 'Question posts and link posts', icon: 'bulb', module: 'glow', flag: 'glow.askOrShare' });
+// Screens nothing opened before (shown only while their own section switch is on: lib/sectionSwitches.ts)
+ADDON_ENTRIES.push({ route: 'ColorDay', title: 'Color Day', sub: 'One colour a day to post in', icon: 'palette', module: 'glow' },
+  { route: 'First100', title: 'First 100 Club', sub: 'Your earliest supporters', icon: 'star', module: 'glow' },
+  { route: 'Fame', title: '60-Second Fame', sub: 'A new emerging creator every minute', icon: 'clock', module: 'glow' },
+  { route: 'GroupInvites', title: 'Group invitations', sub: 'Groups you were invited to', icon: 'towns', module: 'hush' });
 // Regional Hoods (EM-13-120)
 import { RegionalHoods } from '../../chat/screens/RegionalHoods';
 Object.assign(ADDON_SCREENS, { RegionalHoods });
@@ -104,9 +135,16 @@ ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Hoods near you', sub: 'Comm
 import { ChatBackup } from '../../chat/screens/ChatBackup';
 Object.assign(ADDON_SCREENS, { ChatBackup });
 ADDON_ENTRIES.push({ route: 'ChatBackup', title: 'Back up chats', sub: 'A passphrase-locked file you keep', icon: 'lock', module: 'hush', flag: 'hush.chatBackup' });
+// Curated 020: app settings in a passphrase-locked file the person keeps. Opened from Control Room (features.prefsBackup, OFF)
+import { SettingsBackup } from '../SettingsBackup';
+Object.assign(ADDON_SCREENS, { SettingsBackup });
 // Creator PRD tools without AI (vlq #225–#230)
 import { CreatorTools, RemovalRequests, ResearchNotes } from '../CreatorTools';
 Object.assign(ADDON_SCREENS, { CreatorTools, RemovalRequests, ResearchNotes });
+import { AskRemoval, CreatorPlan, DropTools } from '../CreatorPlan';
+Object.assign(ADDON_SCREENS, { AskRemoval, CreatorPlan, DropTools });
+import { CreatorLearn, CreatorPlanner, DropLabels, SeriesView } from '../CreatorLearn';
+Object.assign(ADDON_SCREENS, { CreatorLearn, CreatorPlanner, DropLabels, SeriesView });
 ADDON_ENTRIES.push({ route: 'CreatorTools', title: 'Creator tools', sub: 'Caption habits, best times, idea check, templates', icon: 'wand', module: 'glow', flag: 'glow.creatorTools' });
 // Nearby public posts (EM-23-010 audit: the screen had no entry point). Server enforces features.places.
 ADDON_ENTRIES.push({ route: 'Nearby', title: 'Nearby', sub: 'Public posts tagged around you (opt-in)', icon: 'pin', module: 'glow', flag: 'glow.places' });
@@ -120,7 +158,7 @@ Object.assign(ADDON_SCREENS, { MutedAndBlocked });
 import { SafeSearch } from '../SafeSearch';
 Object.assign(ADDON_SCREENS, { SafeSearch });
 ADDON_ENTRIES.push({ route: 'SafeSearch', title: 'Safe search', sub: 'Keep sensitive content out of search', icon: 'shield', module: 'glow', flag: 'glow.safeSearch' });
-// Duets (EM-13-052, API dendo-01 task/duet-dendo-01)
+// Duets (EM-13-052, API server lane the duet branch)
 import { Duet, DuetSettings } from '../Duet';
 Object.assign(ADDON_SCREENS, { Duet, DuetSettings });
 
@@ -169,6 +207,8 @@ Object.assign(ADDON_SCREENS, { ChatGamesList, ChatGameRoom });
 // R51 Games section (features.chatGames + game_<id>, OFF)
 import { GamesHub } from '../GamesHub';
 Object.assign(ADDON_SCREENS, { GamesHub });
+import { GameHistory } from '../GameHistory';   // R78, OFF
+Object.assign(ADDON_SCREENS, { GameHistory });
 
 // R51 batch 1 games (each OFF unless game_<id>)
 import { GameDots, GameSnakes, GameReaction, GameColours, GameMaze } from '../Games5';
@@ -196,12 +236,54 @@ import { GameChess } from '../games16/Chess';
 import { GameGilliDanda } from '../games16/GilliDanda';
 import { GameCricket } from '../games16/Cricket';
 import { GameFootball } from '../games16/Football';
+import { GameFootballMatch } from '../games16/FootballMatch';
 import { GameBadminton } from '../games16/Badminton';
 import { GameVolleyball } from '../games16/Volleyball';
-Object.assign(ADDON_SCREENS, { GameLudo, GameCarrom, GameChess, GameGilliDanda, GameCricket, GameFootball, GameBadminton, GameVolleyball });
+Object.assign(ADDON_SCREENS, { GameLudo, GameCarrom, GameChess, GameGilliDanda, GameCricket, GameFootball, GameFootballMatch, GameBadminton, GameVolleyball });
 // R67: the person's own receipts (/me/invoices)
 import { MyReceipts, MyReceipt } from '../MyReceipts';
 Object.assign(ADDON_SCREENS, { MyReceipts, MyReceipt });
+import { MyTrust, MyTrustAsk, MyTrustDoc } from '../MyTrust';   // R123, strict OFF
+Object.assign(ADDON_SCREENS, { MyTrust, MyTrustAsk, MyTrustDoc });
+import { DualCamera } from '../DualCamera';   // M15, strict OFF
+Object.assign(ADDON_SCREENS, { DualCamera });
+import { MyPlans } from '../MyPlans';   // notes & plans, strict OFF
+Object.assign(ADDON_SCREENS, { MyPlans });
+import { HeldComments } from '../HeldComments';   // comments to review, strict OFF
+Object.assign(ADDON_SCREENS, { HeldComments });
+import { MyAccess, Wallet } from '../MyAccess';   // R136 app half, strict OFF
+Object.assign(ADDON_SCREENS, { MyAccess, Wallet });
+import { EmergencyInfo } from '../EmergencyInfo';   // R138, strict OFF
+Object.assign(ADDON_SCREENS, { EmergencyInfo });
+import { FindByNumber } from '../FindByNumber';   // O3, strict OFF
+Object.assign(ADDON_SCREENS, { FindByNumber });
+import { Compare, CompareProduct } from '../Compare';   // R143, strict OFF
+Object.assign(ADDON_SCREENS, { Compare, CompareProduct });
+import { Assessments } from '../Assessments';   // R78, strict OFF
+Object.assign(ADDON_SCREENS, { Assessments });
+// CAT10K M086 wellbeing extras: focus streak, weekly balance, mindful pause (R114 port)
+import { Balance } from '../Balance';
+Object.assign(ADDON_SCREENS, { Balance });
+ADDON_ENTRIES.push({ route: 'Balance', title: 'Balance', sub: 'Focus streak, weekly balance, mindful pause', icon: 'spark', module: 'glow' });
+import { Competitions, CompetitionView, GamePassport } from '../Competitions';   // R78, strict OFF
+import { GamePrizes, Internships } from '../Winners';
+Object.assign(ADDON_SCREENS, { Competitions, CompetitionView, GamePassport, GamePrizes, Internships });
+import { ChangePassword } from '../ChangePassword';
+Object.assign(ADDON_SCREENS, { ChangePassword });
+import { Passkeys } from '../Passkeys';
+Object.assign(ADDON_SCREENS, { Passkeys });
+import { AppPin } from '../AppPin';
+Object.assign(ADDON_SCREENS, { AppPin });
+import { LOCAL_ROUTE } from '../GamesHub';
+import { withMyGame } from '../../components/MyGameGate';   // R135 §2: last, so every game registered above is covered
+for (const r of new Set(Object.values(LOCAL_ROUTE))) if ((ADDON_SCREENS as any)[r]) (ADDON_SCREENS as any)[r] = withMyGame(r, LOCAL_ROUTE, (ADDON_SCREENS as any)[r]);
+
+// Audit B/59 Glow finds: questions, trails, premieres and short lists that end (all switches OFF)
+import { Asks } from '../Asks';
+import { Trails, TrailView, TrailNew } from '../Trails';
+import { Premieres, PremiereView } from '../Premieres';
+import { TimeBox, DiscoveryReset, LoopPulse, DailyDigest } from '../GlowDiscovery';
+Object.assign(ADDON_SCREENS, { Asks, Trails, TrailView, TrailNew, Premieres, PremiereView, TimeBox, DiscoveryReset, LoopPulse, DailyDigest });
 // Brand Drops (SOC-122, API vibeloop3 task/brand-drops)
 import { BrandPage } from '../BrandDrops';
 Object.assign(ADDON_SCREENS, { BrandPage });
@@ -214,3 +296,19 @@ Object.assign(ADDON_SCREENS, { FeatureTour });
 // How long we keep things (CAT10K M044.A08)
 import { RetentionView } from '../RetentionView';
 Object.assign(ADDON_SCREENS, { RetentionView });
+// R155 shared sessions (SkillSwap first; OFF)
+import { LoopSessions, LoopSession } from '../LoopSessions';
+Object.assign(ADDON_SCREENS, { LoopSessions, LoopSession });
+import { LoopPosts, LoopPost } from '../LoopPosts';
+Object.assign(ADDON_SCREENS, { LoopPosts, LoopPost });
+import { ChatTasks, ChatApprovals } from '../LoopChat';
+Object.assign(ADDON_SCREENS, { ChatTasks, ChatApprovals });
+import { QueueLines, QueueLine, SafeCircle } from '../LoopLive';
+Object.assign(ADDON_SCREENS, { QueueLines, QueueLine, SafeCircle });
+
+// Loop extras (ONE LIST 841-844, features.loopExtras OFF)
+import { LoopTools } from '../LoopTools';
+import { OpenLoops } from '../OpenLoops';
+Object.assign(ADDON_SCREENS, { LoopTools, OpenLoops });
+import { HoodEvents } from '../../chat/screens/HoodEvents';   // a Hood's events and rules (audit A HD2/HD4/HD5), strict OFF
+Object.assign(ADDON_SCREENS, { HoodEvents });

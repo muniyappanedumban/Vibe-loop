@@ -1,7 +1,8 @@
 """Server-driven app config: public resolver + owner admin for layers, zones, slabs, languages."""
-import jwt, json, hashlib
+import jwt, json, hashlib, re
+from typing import Literal
 from fastapi.responses import Response
-from fastapi import APIRouter, Depends, HTTPException, Header, Body, Request
+from fastapi import APIRouter, Depends, HTTPException, Header, Body, Request, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -15,7 +16,10 @@ router.include_router(_MP.router)
 from . import i18n_admin as _I18N  # noqa: E402  ADMIN-1 translations (PUT /keys declared before /{lang})
 router.include_router(_I18N.router)
 from .perms import perm
+from . import settings_guard as SG  # noqa: E402
+from . import config_approval as CA  # noqa: E402  settings changes that wait for a second person
 STAFF = perm("config")
+STAFF_ONLY = ("contentRules", "spam")      # R132 screen 63: nobody outside sees how strict the safety checks are (anyone can read /app-config, signed in or not)
 def optional_user(db: Session, authorization: str) -> M.User | None:
     from .security import signed_in
     return signed_in(db, authorization)
@@ -59,7 +63,11 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     from .public_site import cfg as site_cfg
     site = site_cfg(req)["base"]
     cfg = {**cfg, "links": {"site": site, "post": site + "/p/{id}", "profile": site + "/@{handle}"}}
+    from .glow_discovery import mood_names
+    from .vibemoji_art import hidden, pictures
+    cfg = {**cfg, "moods": mood_names(db), "vibemojiHidden": hidden(db), "vibemojiPictures": pictures(db) if (cfg.get("features") or {}).get("vibemojiPictures") is True else {}}
     cfg = {**cfg, "capabilities": capabilities(req.app)}   # not editable in admin: what this server can really do
+    cfg = {k: v for k, v in cfg.items() if k not in STAFF_ONLY}
     body = json.dumps(cfg, separators=(",", ":"), ensure_ascii=False).encode()
     etag = '"' + hashlib.sha256(body).hexdigest()[:20] + '"'
     hdr = {"ETag": etag, "Cache-Control": "private, no-cache", "Vary": "Authorization, X-Country, X-Platform, X-App-Version"}
@@ -71,7 +79,7 @@ def bump(db: Session) -> int:
     v = R.version(db) + 1; db.merge(M.KV(ns="config_meta", key="version", value={"v": v})); return v
 
 @router.get("/admin/config/layers")
-def get_layers(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return {"version": R.version(db), "layers": R.layers(db)}
+def get_layers(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): ls = R.layers(db); return {"version": R.version(db), "layers": ls, "tags": {k: SG.tag(v) for k, v in ls.items()}}
 
 # EM-24-010 / EM-25-026: every layer change keeps a snapshot of the layer before it, so any change can be rolled back.
 HIST_NS = "config_hist"; HIST_KEEP = 50
@@ -79,56 +87,82 @@ HIST_NS = "config_hist"; HIST_KEEP = 50
 def _snapshot(db: Session, layer_key: str, before, after, a: M.User, v: int, action: str):
     db.merge(M.KV(ns=HIST_NS, key=f"{layer_key}:{v}", value={"layer": layer_key, "version": v, "action": action, "before": before, "after": after,
                                                           "by": a.handle, "at": M.now_ms()}))
-    keys = sorted((r.key for r in db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.like(f"{layer_key}:%")))), key=lambda k: int(k.rsplit(":", 1)[1]))
+    keys = sorted((r.key for r in db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.startswith(f"{layer_key}:", autoescape=True)))), key=lambda k: int(k.rsplit(":", 1)[1]))
     for k in keys[:-HIST_KEEP]: db.delete(db.get(M.KV, (HIST_NS, k)))
+
+# Saved copies may be older than the rule that keeps a secret out of the settings, so they are hidden when read. The stored copy stays whole: a rollback uses it.
+SECRET = re.compile(r"(secret|passw(or)?d|credential|(private|api|access|auth|server|secret|signing|encryption|master|refresh|bot|bearer)_?(key|token)|^token)s?$", re.I)
+def hide_secrets(v):
+    if isinstance(v, list): return [hide_secrets(x) for x in v]
+    if not isinstance(v, dict): return v
+    return {k: x if k == "strings" else "Hidden" if x and not isinstance(x, (bool, int, float)) and SECRET.search(k) else hide_secrets(x) for k, x in v.items()}      # strings = the app's own words
 
 @router.get("/admin/config/{layer_key}/history")
 def layer_history(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.like(f"{layer_key}:%")))]
-    return sorted(rows, key=lambda x: -x["version"])
+    rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == HIST_NS, M.KV.key.startswith(f"{layer_key}:", autoescape=True)))]
+    return [{**x, "before": hide_secrets(x.get("before")), "after": hide_secrets(x.get("after"))} for x in sorted(rows, key=lambda x: -x["version"])]
 
 @router.post("/admin/config/{layer_key}/rollback/{version}")
-def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def rollback_layer(layer_key: str, version: int, a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20)):
     """Put the layer back the way it was just before change `version` (validated like any other write; itself undoable)."""
     h = db.get(M.KV, (HIST_NS, f"{layer_key}:{version}"))
     if not h: raise HTTPException(404, "No such change for this layer")
-    target = h.value["before"]; cur = db.get(M.KV, ("config", layer_key)); before = cur.value if cur else None
+    SG.hold_settings(db); target = h.value["before"]; cur = db.get(M.KV, ("config", layer_key), populate_existing=True); before = cur.value if cur else None
+    SG.check(db, a, layer_key, before, target, was)
+    if target is None and layer_key == "base": raise HTTPException(400, "The base layer can't be removed")
+    if target is not None and (err := R.validate_layer(layer_key, target, R.layers(db))): raise HTTPException(400, f"Can't roll back: {err}")
+    if (g := CA.gate(db, a, layer_key, before, target, f"back to before v{version}")): return g
     if target is None:
-        if layer_key == "base": raise HTTPException(400, "The base layer can't be removed")
         if cur: db.delete(cur)
     else:
-        if err := R.validate_layer(layer_key, target, R.layers(db)): raise HTTPException(400, f"Can't roll back: {err}")
         db.merge(M.KV(ns="config", key=layer_key, value=target))
     v = bump(db); _snapshot(db, layer_key, before, target, a, v, f"rollback of v{version}")
     audit(db, a.handle, "config.layer_rollback", f"{layer_key} to before v{version} -> v{v}"); db.commit(); return {"ok": True, "version": v}
 
 @router.put("/admin/config/{layer_key}")
-def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), commit: bool = True):
+def put_layer(layer_key: str, override: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20)):
+    return save_layer(db, a, layer_key, override, was)
+
+def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str | None = None, commit: bool = True, why: str = "", asked_by: str | None = None):
+    """asked_by: an approved change of that person, who was checked when asking (config_approval). Returns the 202 answer instead while changes wait for a second person."""
+    SG.hold_settings(db)
     if err := R.validate_layer(layer_key, override, R.layers(db)): raise HTTPException(400, err)
     if layer_key.startswith("user:"):        # R67: its own namespace; no global version bump, no cache flush
         uid = layer_key[5:]
         if not db.get(M.User, uid): raise HTTPException(404, "No such person")
+        mine = db.get(M.KV, (R.USER_NS, uid), populate_existing=True); SG.check(db, a, layer_key, mine.value if mine else None, override, was)
         db.merge(M.KV(ns=R.USER_NS, key=uid, value=override)); audit(db, a.handle, "config.user_layer", f"{uid} {sorted(override)}"[:200])
         if commit: db.commit()
         return {"ok": True, "version": R.version(db)}
     if err := R.validate_theme_layer(layer_key, override, R.layers(db)): raise HTTPException(422, err)
-    cur = db.get(M.KV, ("config", layer_key)); before = cur.value if cur else None
+    cur = db.get(M.KV, ("config", layer_key), populate_existing=True); before = cur.value if cur else None
+    if not asked_by:
+        SG.check(db, a, layer_key, before, override, was)
+        if (g := CA.gate(db, a, layer_key, before, override, why)): return g
     from .media_publish import files_in, goes_live
     old = set(files_in(before))
     for f in files_in(override):      # a layer is live when it is saved; files that were in it already were published then (or are old rows: saved again by staff)
-        if f not in old: goes_live(db, f, a.id, "A picture in the settings")
+        if f not in old: goes_live(db, f, asked_by or a.id, "A picture in the settings")
     db.merge(M.KV(ns="config", key=layer_key, value=override)); v = bump(db); _snapshot(db, layer_key, before, override, a, v, "put")
     audit(db, a.handle, "config.layer_put", f"{layer_key} v{v}")
     if commit: db.commit()
     return {"ok": True, "version": v}
 
 @router.delete("/admin/config/{layer_key}")
-def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20)):
+    SG.hold_settings(db)
     if layer_key == "base": raise HTTPException(400, "The base layer can't be deleted")
     if layer_key.startswith("user:"):
-        r = db.get(M.KV, (R.USER_NS, layer_key[5:]))
+        r = db.get(M.KV, (R.USER_NS, layer_key[5:]), populate_existing=True)
         if not r: raise HTTPException(404, "No such layer")
+        SG.check(db, a, layer_key, r.value, None, was)
         db.delete(r); audit(db, a.handle, "config.user_layer_delete", layer_key[5:]); db.commit(); return {"ok": True, "version": R.version(db)}
+    r = db.get(M.KV, ("config", layer_key), populate_existing=True)
+    if not r: raise HTTPException(404, "No such layer")
+    SG.check(db, a, layer_key, r.value, None, was)
+    return CA.gate(db, a, layer_key, r.value, None) or remove_layer(db, a, layer_key)
+
+def remove_layer(db: Session, a: M.User, layer_key: str) -> dict:
     r = db.get(M.KV, ("config", layer_key))
     if not r: raise HTTPException(404, "No such layer")
     rest = {k: v for k, v in R.layers(db).items() if k != layer_key}
@@ -136,13 +170,25 @@ def del_layer(layer_key: str, a: M.User = Depends(STAFF), db: Session = Depends(
     before = r.value; db.delete(r); v = bump(db); _snapshot(db, layer_key, before, None, a, v, "delete"); audit(db, a.handle, "config.layer_delete", f"{layer_key} v{v}"); db.commit(); return {"ok": True, "version": v}
 
 @router.get("/admin/config/preview")
-def preview(country: str = "IN", slab: str | None = None, lang: str = "en", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    return R.resolve(db, None, country=country[:2], lang=lang[:3], slab=slab[:30] if slab else None)
+def preview(country: str = "IN", slab: str | None = None, lang: str = "en", zone: str = Query("", max_length=60), platform: Literal["", "android", "ios", "web"] = "",
+            version: str = Query("", max_length=12), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    if zone and zone not in R.zones(db): raise HTTPException(404, "Unknown zone")
+    return R.resolve(db, None, country=country[:2], lang=lang[:3], slab=slab[:30] if slab else None, zone=zone or None,
+                     client={"platform": platform or None, "version": version or None} if platform or version else None)
 
 @router.get("/admin/theme/presets")
 def theme_presets(a: M.User = Depends(STAFF)):
     return {m: [{"key": k, "default": k == R.THEME_DEFAULT[m], **v} for k, v in ps.items()] for m, ps in R.THEME_PRESETS.items()}
 
+@router.get("/admin/designs/looks")
+def design_looks(a: M.User = Depends(STAFF)):
+    """R110 (vibeloop1): what each app design looks like, light and dark, for the admin's read-only preview before switching it on.
+    Reads the built-in looks only; changes nothing for anyone."""
+    from . import designs as _D
+    return {n: _D.LOOKS[n] for n in _D.NAMES}
+
+
+router.include_router(CA.router)
 from . import feature_schedule as _FS  # noqa: E402  EM-02-031 scheduled feature switches
 router.include_router(_FS.router)
 
@@ -168,10 +214,11 @@ def put_theme_campaigns(items: list = Body(...), a: M.User = Depends(STAFF), db:
     db.merge(M.KV(ns="appcfg", key="themeCampaigns", value={"items": items})); bump(db); audit(db, a.handle, "config.theme_campaigns", ",".join(keys)); db.commit()
     return items
 
+def zones_tag(z: dict) -> str: return hashlib.sha256(json.dumps(list(z.items())).encode()).hexdigest()[:16]
 @router.get("/admin/zones")
 def get_zones(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.zones(db)
 @router.put("/admin/zones")
-def put_zones(z: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def put_zones(z: dict = Body(...), was: str | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     import re as _re
     for k, v in z.items():
         if not isinstance(v, dict) or not isinstance(v.get("countries", []), list) or len(k) > 30: raise HTTPException(400, f"Zone {k} is invalid")
@@ -187,7 +234,18 @@ def put_zones(z: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Dep
         cur, seen = k, set()
         while cur and cur not in seen: seen.add(cur); cur = z[cur].get("parent")
         if cur: raise HTTPException(400, f"Zone {k}: parent chain loops")
-    db.merge(M.KV(ns="appcfg", key="zones", value=z)); bump(db); audit(db, a.handle, "config.zones", ",".join(z)); db.commit(); return z
+    from sqlalchemy.orm.attributes import flag_modified
+    from .kvutil import kv_lock
+    kv_lock(db, "appcfg", "zones", {}); old = R.zones(db)
+    if was and was != zones_tag(old): db.rollback(); raise HTTPException(409, "Somebody changed the zones since. Load them again")
+    past = (R.kv(db, "appcfg", "zonesPast") or {}).get("items") or []
+    if list(old.items()) != list(z.items()): db.merge(M.KV(ns="appcfg", key="zonesPast", value={"items": [{"at": M.now_ms(), "by": a.handle, "zones": old}, *past][:10]}))
+    flag_modified(db.merge(M.KV(ns="appcfg", key="zones", value=z)), "value")      # the order counts: the same zones in another order are a change
+    bump(db); audit(db, a.handle, "config.zones", ",".join(z)); db.commit(); return z
+@router.get("/admin/zones/history")
+def zones_history(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """The last 10 lists that were replaced, newest first. Put one back by saving it. `tag` names today's list: PUT /admin/zones?was=<tag> refuses when it was changed since."""
+    return {"tag": zones_tag(R.zones(db)), "items": (R.kv(db, "appcfg", "zonesPast") or {}).get("items") or []}
 
 @router.get("/admin/slabs")
 def get_slabs(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return R.slabs(db)
@@ -220,6 +278,7 @@ def effective(db: Session, u: M.User, path: str, client: dict | None = None) -> 
     ls = R.layers(db); m = R._meta(db)
     p = u.profile or {}
     country = (p.get("country") or "IN").upper()[:2]; lang = (p.get("lang") or m["langs"].get("default", "en")).lower()[:3]
+    if R.english_only(m["layers"]): lang = "en"      # R100: the inspector shows what is served (English while languagePacks is OFF)
     slab = R.slab_for(R.followers(db, u.id), m["slabs"]); zone = R.zone_for(country, m["zones"], u.state or "", str(p.get("district") or ""), str(p.get("pin") or ""))
     c = client or {}
     plat = c.get("platform") if c.get("platform") in ("android", "ios", "web") else ""
@@ -279,13 +338,15 @@ def preview_draft(layer_key: str, userId: str | None = None, a: M.User = Depends
 
 
 @router.post("/admin/config/{layer_key}/publish")
-def publish_draft(layer_key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def publish_draft(layer_key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db), was: str | None = Query(None, max_length=20)):
     """The draft goes live with a reason (≥ 5 characters), audited with the version; the draft is cleared."""
     reason = str(b.get("reason") or "").strip()
     if len(reason) < 5: raise HTTPException(422, "Say why (at least 5 characters)")
+    SG.hold_settings(db)
     r = db.get(M.KV, ("config_draft", layer_key))
     if not r: raise HTTPException(404, "No draft")
-    out = put_layer(layer_key, r.value["override"], a, db, commit=False)        # one commit for the layer, the cleared draft and the audit row
+    out = save_layer(db, a, layer_key, r.value["override"], was, commit=False, why=reason)        # one commit for the layer, the cleared draft and the audit row
+    if not isinstance(out, dict): return out      # it waits for a second person; the draft stays until then
     db.delete(r); audit(db, a.handle, "config.publish", f"{layer_key} v{out['version']}: {reason}"[:300]); db.commit()
     return out
 

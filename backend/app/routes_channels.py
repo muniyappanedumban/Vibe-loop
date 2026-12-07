@@ -8,13 +8,15 @@ Rules enforced here:
 - Blocks hold both ways: a blocked owner's channel is invisible to you and you can't subscribe.
 - New posts notify subscribers who haven't muted the channel (in-app notice; push follows the normal notice pipeline),
   capped per post to limits.channelNotifyMax (default 5000) newest subscribers.
-- No ads, ever (Hush is ad-free). Suspended channels are hidden from everyone but staff.
+- No ads, ever (Hush is ad-free). Suspended channels are hidden from everyone in the app.
+- Staff are ordinary people in the app. Their way in is /admin: with moderation permission, and for a private channel only with an open
+  report about it (owner, 29 Nov 2026). Every read and delete there is written to the audit log.
 
   POST   /channels {name, about?, public?}           GET /channels?q=        GET /channels/mine
   GET    /channels/{id}                              PATCH /channels/{id}    (owner)
   POST   /channels/{id}/subscribe   DELETE /channels/{id}/subscribe   POST /channels/{id}/mute {muted}
   GET    /channels/{id}/posts?before=                POST /channels/{id}/posts {text, mediaUrl?}  (owner)
-  DELETE /channels/{id}/posts/{pid} (owner/staff)    POST /channels/{id}/posts/{pid}/react {emoji|null}
+  DELETE /channels/{id}/posts/{pid} (owner)          POST /channels/{id}/posts/{pid}/react {emoji|null}
   GET    /admin/channels?q=  (moderation.read)       POST /admin/channels/{id}/suspend {suspended, note}
 """
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -27,7 +29,7 @@ from .models import now_ms
 from .models_channels import HushChannel, ChannelSub, ChannelPost, ChannelReaction
 from .security import current_user, audit
 from .ratelimit import write_limit
-from .perms import perm, STAFF_ROLES
+from .perms import perm
 from .v2common import blocked_between
 
 router = APIRouter()
@@ -45,7 +47,7 @@ def _limit(db: Session, u: M.User, key: str, default: int) -> int:
     return int(v) if isinstance(v, (int, float)) and v > 0 else default
 
 def _visible(db: Session, c: HushChannel | None, u: M.User) -> HushChannel:
-    if not c or (c.suspended and u.role not in STAFF_ROLES) or (c.owner_id != u.id and blocked_between(db, u.id, c.owner_id)):
+    if not c or c.suspended or (c.owner_id != u.id and blocked_between(db, u.id, c.owner_id)):
         raise HTTPException(404, "Channel not found")
     return c
 
@@ -85,10 +87,10 @@ def discover(q: str | None = Query(None, max_length=60), cursor: int = Query(0, 
     from .routes_feed import blocked_ids
     qy = select(HushChannel).where(HushChannel.public == True, HushChannel.suspended == False)  # noqa: E712
     if q and q.strip(): qy = qy.where(or_(HushChannel.name.ilike(f"%{q.strip()}%"), HushChannel.about.ilike(f"%{q.strip()}%")))
-    bl = blocked_ids(db, u)
-    if bl: qy = qy.where(HushChannel.owner_id.notin_(bl))
+    qy = qy.where(__import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(HushChannel.owner_id, u.id))
     rows = db.scalars(qy.order_by(HushChannel.subscribers.desc(), HushChannel.at.desc()).offset(cursor).limit(PAGE + 1)).all()
     subs = {s.channel_id: s for s in db.scalars(select(ChannelSub).where(ChannelSub.user_id == u.id, ChannelSub.channel_id.in_([c.id for c in rows] or [""])))}
+    _owners = db.scalars(select(M.User).where(M.User.id.in_({c.owner_id for c in rows}))).all() if rows else []      # held in a name: SQLAlchemy forgets rows nobody holds, and then asks for each one again
     return {"items": [channel_json(db, c, u, subs.get(c.id)) for c in rows[:PAGE]], "nextCursor": cursor + PAGE if len(rows) > PAGE else None}
 
 @router.get("/channels/mine")
@@ -96,6 +98,7 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     subs = {s.channel_id: s for s in db.scalars(select(ChannelSub).where(ChannelSub.user_id == u.id))}
     rows = db.scalars(select(HushChannel).where(HushChannel.id.in_(list(subs) or [""])).order_by(HushChannel.last_post_at.desc().nullslast(), HushChannel.at.desc())).all()
+    _owners = db.scalars(select(M.User).where(M.User.id.in_({c.owner_id for c in rows}))).all() if rows else []
     out = [channel_json(db, c, u, subs.get(c.id)) for c in rows if not c.suspended or c.owner_id == u.id]
     return {"owned": [x for x in out if x["mine"]], "subscribed": [x for x in out if not x["mine"]]}
 
@@ -140,7 +143,7 @@ def mute(cid: str, b: MuteIn, u: M.User = Depends(current_user), db: Session = D
 @router.get("/channels/{cid}/posts")
 def list_posts(cid: str, before: int | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); c = _visible(db, db.get(HushChannel, cid), u)
-    if not c.public and not _sub(db, cid, u.id) and u.role not in STAFF_ROLES: raise HTTPException(403, "Subscribe to read this channel")
+    if not c.public and not _sub(db, cid, u.id): raise HTTPException(403, "Subscribe to read this channel")
     qy = select(ChannelPost).where(ChannelPost.channel_id == cid, ChannelPost.deleted == False)  # noqa: E712
     if before: qy = qy.where(ChannelPost.at < before)
     rows = db.scalars(qy.order_by(ChannelPost.at.desc()).limit(PAGE + 1)).all()
@@ -172,7 +175,7 @@ def create_post(cid: str, b: PostIn, u: M.User = Depends(write_limit("message"))
 def delete_post(cid: str, pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = db.get(HushChannel, cid); p = db.get(ChannelPost, pid)
     if not c or not p or p.channel_id != cid: raise HTTPException(404, "Post not found")
-    if c.owner_id != u.id and u.role not in STAFF_ROLES: raise HTTPException(403, "Only the owner can delete posts")
+    if c.owner_id != u.id: raise HTTPException(403, "Only the owner can delete posts")
     if not p.deleted: p.deleted = True; p.text = ""; p.media_url = None; c.posts = max(0, (c.posts or 1) - 1)
     audit(db, u.handle, "channel.post_delete", f"{cid} {pid}"); db.commit(); return {"ok": True}
 
@@ -190,6 +193,25 @@ def react(cid: str, pid: str, b: ReactIn, u: M.User = Depends(write_limit("ping"
     return post_json(db, c, p, b.emoji)
 
 
+# ---------- reports (Speak Up): until here nobody could report a channel or one of its updates ----------
+def _readable(db: Session, c: HushChannel | None, u: M.User) -> bool:
+    try: _visible(db, c, u)
+    except HTTPException: return False
+    return bool(c.public or c.owner_id == u.id or _sub(db, c.id, u.id))
+def _post_of(db: Session, pid: str):
+    p = db.get(ChannelPost, pid or ""); return (p, db.get(HushChannel, p.channel_id)) if p else (None, None)
+def _info_channel(db, cid):
+    c = db.get(HushChannel, cid or ""); return {"label": f"Channel {c.name}", "userId": c.owner_id} if c else None
+def _info_post(db, pid):
+    p, c = _post_of(db, pid); return {"label": f"Update in {c.name}", "userId": c.owner_id, "channelId": c.id} if c else None      # its words: only through /admin/channels, logged
+def _remove_post(db, pid):
+    p, c = _post_of(db, pid)
+    if not p or p.deleted: return None
+    p.deleted = True; p.text = ""; p.media_url = None; c.posts = max(0, (c.posts or 1) - 1); return f"channel update {pid}"
+from .routes_speakup import register_target  # noqa: E402
+register_target("channel", others_only=True, info=_info_channel, visible=lambda db, u, cid: _readable(db, db.get(HushChannel, cid or ""), u))
+register_target("chan_post", others_only=True, info=_info_post, visible=lambda db, u, pid: bool((x := _post_of(db, pid))[0] and not x[0].deleted and _readable(db, x[1], u)), remove=_remove_post)
+
 # ---------- staff ----------
 @router.get("/admin/channels")
 def admin_list(q: str | None = Query(None, max_length=60), a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
@@ -198,6 +220,50 @@ def admin_list(q: str | None = Query(None, max_length=60), a: M.User = Depends(p
     rows = db.scalars(qy.order_by(HushChannel.subscribers.desc()).limit(200)).all()
     owners = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([c.owner_id for c in rows] or [""])))}
     return [channel_json(db, c, a, None, owners.get(c.owner_id)) for c in rows]
+
+def _report(db: Session, c: HushChannel, a: M.User) -> tuple[str | None, set | None]:
+    """An open report by SOMEBODY ELSE about this channel: (its code, None = the whole channel). Only single updates reported: (code, those updates)."""
+    from .routes_speakup import DONE
+    ids = list(db.scalars(select(ChannelPost.id).where(ChannelPost.channel_id == c.id)))
+    rows = db.execute(select(M.Ticket.code, M.Ticket.target_type, M.Ticket.target_id).where(M.Ticket.reporter_id != a.id, M.Ticket.status.notin_(DONE),
+        or_((M.Ticket.target_type == "channel") & (M.Ticket.target_id == c.id), (M.Ticket.target_type == "chan_post") & M.Ticket.target_id.in_(ids or [""]))).order_by(M.Ticket.at.desc())).all()
+    whole = next((code for code, kind, _ in rows if kind == "channel"), None)
+    if whole: return whole, None
+    return (rows[0][0], {tid for _, _, tid in rows}) if rows else (None, set())
+
+def _desk(db: Session, cid: str, a: M.User, what: str) -> tuple[HushChannel, str | None, set | None]:
+    """The channel, the report, and which updates may be opened (None = all). A refused attempt is written down before it is refused."""
+    c = db.get(HushChannel, cid)
+    if not c: raise HTTPException(404, "Channel not found")
+    code, only = _report(db, c, a)
+    if c.public: return c, code, None
+    if not code:
+        audit(db, a.handle, "channel.staff_refused", f"{cid} {what}"); db.commit()
+        raise HTTPException(403, "A private channel can only be opened while somebody else's report about it is open")
+    return c, code, only
+
+@router.get("/admin/channels/{cid}/posts")
+def admin_posts(cid: str, before: int | None = None, a: M.User = Depends(perm("moderation.read")), db: Session = Depends(get_db)):
+    c, code, only = _desk(db, cid, a, "read")
+    qy = select(ChannelPost).where(ChannelPost.channel_id == cid, ChannelPost.deleted == False)  # noqa: E712
+    if only is not None: qy = qy.where(ChannelPost.id.in_(only or {""}))
+    if before: qy = qy.where(ChannelPost.at < before)
+    rows = db.scalars(qy.order_by(ChannelPost.at.desc()).limit(PAGE + 1)).all()
+    audit(db, a.handle, "channel.staff_read", f"{cid} {'private' if not c.public else 'public'} report={code or '-'}"); db.commit()
+    return {"items": [post_json(db, c, p, None) for p in rows[:PAGE]], "next": rows[PAGE - 1].at if len(rows) > PAGE else None, "report": code}
+
+class StaffDeleteIn(BaseModel): note: str = Field(min_length=3, max_length=300)
+@router.post("/admin/channels/{cid}/posts/{pid}/remove")
+def admin_remove(cid: str, pid: str, b: StaffDeleteIn, a: M.User = Depends(perm("moderation.delete")), db: Session = Depends(get_db)):
+    c, code, only = _desk(db, cid, a, f"remove {pid}"); p = db.get(ChannelPost, pid)
+    if not p or p.channel_id != cid: raise HTTPException(404, "Post not found")
+    if only is not None and pid not in only:
+        audit(db, a.handle, "channel.staff_refused", f"{cid} remove {pid}"); db.commit()
+        raise HTTPException(403, "This update wasn't reported")
+    if not p.deleted:
+        p.deleted = True; p.text = ""; p.media_url = None; c.posts = max(0, (c.posts or 1) - 1)
+        db.add(M.Notice(user_id=c.owner_id, module="chat", kind="system", title=f"An update was removed from {c.name}", body=b.note))
+    audit(db, a.handle, "channel.staff_delete", f"{cid} {pid} report={code or '-'} {b.note[:120]}"); db.commit(); return {"ok": True}
 
 class SuspendIn(BaseModel): suspended: bool; note: str = Field(min_length=3, max_length=300)
 @router.post("/admin/channels/{cid}/suspend")

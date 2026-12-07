@@ -39,7 +39,7 @@ Status today (26 Nov 2026): staging only. Production (vlq #4) is parked until th
 | `MEDIA_DIR` | Local media path (until S3 is live) | S3 replaces it (vlq #36) |
 | `POSTGRES_PASSWORD` | DB password (compose deployments) | |
 | `API_HOST`, `ADMIN_HOST` | Public hostnames for Caddy/TLS | |
-| `TURN_PUBLIC_IP`, `TURN_SECRET` | coturn relay for calls | open UDP/TCP 3478 + UDP 49160–49200 |
+| `TURN_PUBLIC_IP`, `TURN_SECRET` | coturn relay for calls | open UDP/TCP 3478 + UDP 49160–49999 |
 | `PLATFORM_FEE` | Default fee fallback (0.08) | Admin → Money overrides it |
 | `DEMO_OTP` | **Must be unset/off in production** | |
 | Pool / timeout tuning | `POOL_SIZE`, `MAX_OVERFLOW`, `POOL_TIMEOUT`, `POOL_RECYCLE`, `PGBOUNCER`, `STATEMENT_TIMEOUT_MS`, `REQUEST_TIMEOUT_SEC`, `RENDER_TIMEOUT_SEC`, `ACCESS_TTL_MIN`, `JWT_LEEWAY_SEC`, `CONFIG_CACHE_TTL_SEC`, `MEDIA_LINK_TTL_SEC` | Defaults are safe; see docs/SCALING.md |

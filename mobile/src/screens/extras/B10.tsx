@@ -1,21 +1,26 @@
 import { t as $t } from '../../lib/config';
+import { usePulled } from '../../lib/usePulled';
+import { ReportFlag } from '../../components/ReportFlag';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 10 (Glow): Sunrise Notes · Remix Relay · Neighbour Nod · Creator Polls Board · Compliment Cards · Event Countdowns.
 // Every screen talks to /addons/b10/* — the server enforces each switch (addons.glow.*), privacy, blocks and every limit.
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToast } from '../../components/UI';
 import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
+import { parseWhen } from '../../lib/whenField';
 import type { AddonEntry } from './B2';
+import { Ev } from '../../lib/motionEvent';
 
 type U = { id: string; name: string; handle: string } | null;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
   const [d, setD] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { if (!path) return; setErr(null); call<X>('GET', path).then(setD).catch(e => setErr(e.message)); }, [path]);
+  usePulled(load);
   useFocusEffect(load);
   return [d, err, load];
 }
@@ -106,7 +111,7 @@ export function RemixRelayChain({ route, navigation }: any) {
         <View style={{ marginTop: 8 }}><Tag label={d.status === 'open' ? 'OPEN' : 'CLOSED'} color={d.status === 'open' ? C.money : C.inkSoft} /></View>
       </Card>
       <CollapsibleSection screen="RemixRelayChain" id="the-chain" index={0} title={$t("app.screens.extras.B10.the_chain", "The chain")}><Card>
-        {(d.links ?? []).map(l => <Row key={l.id} icon="text" title={l.line} sub={`#${l.position} · ${l.user ? nm(l.user) : 'Hidden'}${l.mine ? ' (you)' : ''} · ${ago(l.at)}`} />)}
+        {(d.links ?? []).map(l => <Row key={l.id} icon="text" title={l.line} sub={`#${l.position} · ${l.user ? nm(l.user) : 'Hidden'}${l.mine ? ' (you)' : ''} · ${ago(l.at)}`} right={<ReportFlag id={`relayline:${l.id}`} mine={l.mine} />} />)}
       </Card></CollapsibleSection>
       {d.canAdd ? <Card style={{ marginTop: S.md }}>
         <Field label={$t("app.screens.extras.B10.continue_from_the_last_line", "Continue from the last line")} value={line} onChangeText={setLine} maxLength={200} multiline placeholder={$t("app.screens.extras.B10.and_then", "And then…")} />
@@ -129,7 +134,7 @@ export function NeighbourNod() {
     <Header title={$t("app.screens.extras.B10.neighbour_nod", "Neighbour Nod")} sub={$t("app.screens.extras.B10.nod_at_someone_in_your_area_names_show_o", "Nod at someone in your area — names show only if you both nod")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card>
-        <Row icon="pin" title={d.area ? `Your area: ${d.area}` : 'No area set'} sub={$t("app.screens.extras.B10.use_the_same_area_name_as_in_local_pulse", "Use the same area name as in Local Pulse")} />
+        <Row icon="pin" title={d.area ? `Your area: ${d.area}` : 'No area set'} sub={$t("app.screens.extras.B10.area_shows_your_name", "People who set the same area see your name. Leave it any time.")} />
         <Field label={d.area ? 'Change area' : 'Your area'} value={area} onChangeText={setArea} maxLength={60} placeholder={$t("app.screens.extras.B10.indiranagar", "Indiranagar")} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Btn title={$t("app.screens.extras.B10.save_area", "Save area")} disabled={busy || area.trim().length < 2} onPress={() => run(() => call('PUT', '/addons/b10/nod/area', { area: area.trim() }).then(() => setArea('')), 'Area saved')} />
@@ -138,11 +143,11 @@ export function NeighbourNod() {
       </Card>
       {d.waiting ? <Card style={{ marginTop: S.md, backgroundColor: C.violetSoft }}><Text style={T.body}>{d.waiting} {$t("app.screens.extras.B10.neighbour", "neighbour")}{d.waiting === 1 ? ' has' : 's have'} {$t("app.screens.extras.B10.nodded_at_you_nod_back_if_it_s_them_you_", "nodded at you. Nod back — if it's them, you'll both see it.")}</Text></Card> : null}
       <CollapsibleSection screen="NeighbourNod" id="mutual-nods" index={0} title={$t("app.screens.extras.B10.mutual_nods", "Mutual nods")}><Card>
-        {d.matches.map(m => <Row key={m.user?.id ?? m.at} icon="smile" title={nm(m.user)} sub={`@${m.user?.handle ?? ''} · nodded ${ago(m.at)}`} />)}
+        {d.matches.map(m => <Row key={m.user?.id ?? m.at} icon="smile" title={nm(m.user)} sub={`${m.user?.handle ?? ''} · nodded ${ago(m.at)}`} />)}
         {!d.matches.length ? <Empty text="No mutual nods yet." /> : null}
       </Card></CollapsibleSection>
       <CollapsibleSection screen="NeighbourNod" id="neighbours" index={1} title={`Neighbours · ${d.nodsLeft} nod${d.nodsLeft === 1 ? '' : 's'} left today`}><Card>
-        {d.neighbours.map(n => <Row key={n.user?.id} icon="users" title={nm(n.user)} sub={n.nodded ? 'You nodded — they don\'t know it\'s you' : `@${n.user?.handle ?? ''}`}
+        {d.neighbours.map(n => <Row key={n.user?.id} icon="users" title={nm(n.user)} sub={n.nodded ? 'You nodded — they don\'t know it\'s you' : (n.user?.handle ?? '')}
           right={n.nodded ? <SmallTag label={$t("app.screens.extras.B10.take_back", "Take back")} onPress={() => !busy && n.user && run(() => call('DELETE', `/addons/b10/nod/${n.user!.id}`), 'Nod taken back')} />
             : <SmallTag on label={$t("app.screens.extras.B10.nod", "Nod")} onPress={() => !busy && n.user && run(() => call('POST', `/addons/b10/nod/${n.user!.id}`), 'Nod sent')} />} />)}
         {!d.neighbours.length ? <Empty text={d.area ? 'No one else has set this area yet.' : 'Set your area to see neighbours.'} /> : null}
@@ -157,7 +162,7 @@ type Board = { creator: U; pinned: Poll[]; answered: Poll[] };
 function PollCard({ p, busy, run, nav }: { p: Poll; busy: boolean; run: (fn: () => Promise<any>, ok?: string) => void; nav?: (id: string) => void }) {
   const [note, setNote] = useState('');
   return <Card style={{ marginBottom: S.md }}>
-    <Pressable disabled={!nav || !p.creator} onPress={() => nav && p.creator && nav(p.creator.id)}><Text style={T.tiny}>{nm(p.creator).toUpperCase()}{p.mine ? ' · YOU' : ''}</Text></Pressable>
+    <Pressable accessibilityRole="button" disabled={!nav || !p.creator} onPress={() => nav && p.creator && nav(p.creator.id)}><Text style={T.tiny}>{nm(p.creator).toUpperCase()}{p.mine ? ' · YOU' : ''}</Text></Pressable>
     <Text style={[T.h3, { marginTop: 4 }]}>{p.question}</Text>
     {p.options.map((o, i) => <View key={i} style={{ marginTop: 8 }}>
       <Text style={T.small}>{o} · {p.tally[i]}{p.myVote === i ? ' · your vote' : ''}</Text><Bar pct={p.total ? Math.round(100 * p.tally[i] / p.total) : 0} />
@@ -166,7 +171,7 @@ function PollCard({ p, busy, run, nav }: { p: Poll; busy: boolean; run: (fn: () 
       {p.options.map((o, i) => <Chip key={i} label={o} active={p.myVote === i} onPress={() => !busy && run(() => call('POST', `/addons/b10/polls/${p.id}/vote`, { option: i }), 'Vote saved')} />)}
       {p.myVote !== null ? <Chip label={$t("app.screens.extras.B10.clear", "Clear")} onPress={() => !busy && run(() => call('DELETE', `/addons/b10/polls/${p.id}/vote`))} /> : null}
     </View> : null}
-    {p.outcome ? <Card style={{ marginTop: 10, backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.extras.B10.outcome", "OUTCOME")}</Text><Text style={T.body}>{p.outcome}</Text></Card> : null}
+    <ReportFlag id={`poll:${p.id}`} mine={p.mine} />{p.outcome ? <Card style={{ marginTop: 10, backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.extras.B10.outcome", "OUTCOME")}</Text><Text style={T.body}>{p.outcome}</Text></Card> : null}
     {p.mine && p.status === 'open' ? <View style={{ marginTop: 10 }}>
       <Field label={$t("app.screens.extras.B10.outcome_note_closes_voting", "Outcome note (closes voting)")} value={note} onChangeText={setNote} maxLength={300} placeholder={$t("app.screens.extras.B10.you_voted_here_s_what_happens_next", "You voted — here's what happens next")} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -248,10 +253,10 @@ export function ComplimentCards({ navigation }: any) {
       <Btn kind="ghost" title={$t("app.screens.extras.B10.view_my_shelf", "View my shelf")} style={{ marginTop: S.md }} onPress={() => navigation.navigate('ComplimentShelf', { id: 'me' })} />
       <CollapsibleSection screen="ComplimentCards" id="cards-for-you" index={0} title={$t("app.screens.extras.B10.cards_for_you", "Cards for you")}><Card>
         {d.inbox.map(c => <View key={c.id} style={{ marginBottom: S.md }}><CardFace c={c} />
-          <View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
             <SmallTag on={c.status === 'shown'} label={c.status === 'shown' ? 'On shelf · take down' : 'Show on shelf'} onPress={() => !busy && run(() => call('POST', `/addons/b10/cards/${c.id}/shelf`, { show: c.status !== 'shown' }), c.status === 'shown' ? 'Taken down' : 'On your shelf')} />
             {c.status === 'pending' ? <SmallTag label={$t("app.screens.extras.B10.keep_private", "Keep private")} onPress={() => !busy && run(() => call('POST', `/addons/b10/cards/${c.id}/shelf`, { show: false }), 'Kept private')} /> : null}
-            <SmallTag label={$t("app.screens.extras.B10.delete", "Delete")} onPress={() => !busy && run(() => call('DELETE', `/addons/b10/cards/${c.id}`), 'Deleted')} />
+            <SmallTag label={$t("app.screens.extras.B10.delete", "Delete")} onPress={() => !busy && run(() => call('DELETE', `/addons/b10/cards/${c.id}`), 'Deleted')} /><ReportFlag id={`card:${c.id}`} />
           </View></View>)}
         {!d.inbox.length ? <Empty text="No cards yet." /> : null}
       </Card></CollapsibleSection>
@@ -273,17 +278,17 @@ export function ComplimentShelf({ route }: any) {
 // ---------------- Event Countdowns ----------------
 type Cd = { id: string; title: string; eventAt: number; owner: U; mine: boolean; subscribers: number; subscribed: boolean; past: boolean; reminded: boolean };
 const left = (t: number) => { const ms = t - Date.now(); if (ms <= 0) return 'Happening now'; const d = Math.floor(ms / 86_400_000), h = Math.floor(ms % 86_400_000 / 3_600_000), m = Math.floor(ms % 3_600_000 / 60_000); return d ? `${d}d ${h}h to go` : h ? `${h}h ${m}m to go` : `${m}m to go`; };
-const parseWhen = (s: string) => { const m = s.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 18), +(m[5] ?? 0)).getTime() : NaN; };
 export function EventCountdowns() {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ mine: Cd[]; subscribed: Cd[]; discover: Cd[]; max: number }>('/addons/b10/countdowns'); const { busy, run } = useAct(show, reload);
-  const [title, setTitle] = useState(''); const [date, setDate] = useState('');
-  const at = parseWhen(date);
-  const sub = (c: Cd) => <SmallTag on={c.subscribed} label={c.subscribed ? 'Subscribed' : 'Remind me'} onPress={() => !busy && run(() => call('POST', `/addons/b10/countdowns/${c.id}/subscribe`), c.subscribed ? 'Unsubscribed' : 'We\'ll remind you the day before')} />;
+  const [title, setTitle] = useState(''); const [date, setDate] = useState(''); const [asked, setAsked] = useState<string | null>(null);   // the reminder just asked for
+  useEffect(() => { if (!asked) return; const t = setTimeout(() => setAsked(null), 1500); return () => clearTimeout(t); }, [d]);   // once, after the list has reloaded: reopening the section doesn't play it again
+  const at = parseWhen(date, 18);
+  const sub = (c: Cd) => <ReportFlag id={`countdown:${c.id}`}><SmallTag on={c.subscribed} label={c.subscribed ? 'Subscribed' : 'Remind me'} onPress={() => !busy && run(() => call('POST', `/addons/b10/countdowns/${c.id}/subscribe`).then(() => setAsked(c.subscribed ? null : c.id)), c.subscribed ? 'Unsubscribed' : 'We\'ll remind you the day before')} /></ReportFlag>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B10.event_countdowns", "Event Countdowns")} sub={$t("app.screens.extras.B10.count_down_to_your_events_subscribers_ge", "Count down to your events — subscribers get a push the day before")} />
     <Card>
       <Field label={$t("app.screens.extras.B10.event", "Event")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B10.album_drop", "Album drop")} />
-      <Field label={$t("app.screens.extras.B10.date_time_yyyy_mm_dd_hh_mm", "Date & time (YYYY-MM-DD HH:MM)")} value={date} onChangeText={setDate} maxLength={16} autoCapitalize="none" placeholder="2026-12-24 19:00" />
+      <Field label={$t("app.screens.extras.B10.date_time_dd_mm_yyyy_hh_mm", "Date & time (DD-MM-YYYY HH:MM)")} value={date} onChangeText={setDate} maxLength={16} autoCapitalize="none" placeholder="24-12-2026 19:00" />
       <Btn title={busy ? 'Creating…' : 'Start countdown'} disabled={busy || title.trim().length < 2 || isNaN(at)}
         onPress={() => run(() => call('POST', '/addons/b10/countdowns', { title: title.trim(), eventAt: at }).then(() => { setTitle(''); setDate(''); }), 'Countdown started')} />
     </Card>
@@ -294,7 +299,7 @@ export function EventCountdowns() {
         {!d.mine.length ? <Empty text="No countdowns yet." /> : null}
       </Card></CollapsibleSection>
       <CollapsibleSection screen="EventCountdowns" id="you-re-subscribed" index={1} title={$t("app.screens.extras.B10.you_re_subscribed", "You're subscribed")}><Card>
-        {d.subscribed.map(c => <Row key={c.id} icon="bell" title={c.title} sub={`${nm(c.owner)} · ${left(c.eventAt)}`} right={sub(c)} />)}
+        {d.subscribed.map(c => <Row key={c.id} icon="bell" title={c.title} sub={`${nm(c.owner)} · ${left(c.eventAt)}`} right={<Ev motionKey="hush.event_reminder" kind="pop" when={asked === c.id}>{sub(c)}</Ev>} />)}
         {!d.subscribed.length ? <Empty text="Subscribe to a countdown to get a reminder." /> : null}
       </Card></CollapsibleSection>
       <CollapsibleSection screen="EventCountdowns" id="from-people-you-follow" index={2} title={$t("app.screens.extras.B10.from_people_you_follow", "From people you follow")}><Card>
@@ -311,7 +316,7 @@ export const SCREENS: Record<string, React.ComponentType<any>> = {
 export const ENTRIES: AddonEntry[] = [
   { route: 'SunriseNotes', title: 'Sunrise Notes', sub: 'A note that appears on your profile at sunrise', icon: 'spark', module: 'glow', flag: 'glow.sunriseNotes' },
   { route: 'RemixRelays', title: 'Remix Relay', sub: 'Chain stories, one line each', icon: 'link', module: 'glow', flag: 'glow.remixRelay' },
-  { route: 'NeighbourNod', title: 'Neighbour Nod', sub: 'Anonymous nods in your area, revealed if mutual', icon: 'pin', module: 'glow', flag: 'glow.neighbourNod' },
+  { route: 'NeighbourNod', title: 'Neighbour Nod', sub: 'Nod at neighbours; you both see it if it is mutual', icon: 'pin', module: 'glow', flag: 'glow.neighbourNod' },
   { route: 'CreatorPollsBoard', title: 'Creator Polls Board', sub: 'Pin questions, fans vote, post the outcome', icon: 'chart', module: 'glow', flag: 'glow.creatorPollsBoard' },
   { route: 'ComplimentCards', title: 'Compliment Cards', sub: 'Cards for friends, shown on their shelf', icon: 'gift', module: 'glow', flag: 'glow.complimentCards' },
   { route: 'EventCountdowns', title: 'Event Countdowns', sub: 'Count down to events, remind followers', icon: 'calendar', module: 'glow', flag: 'glow.eventCountdowns' },

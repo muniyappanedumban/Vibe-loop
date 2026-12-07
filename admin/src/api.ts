@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { refusal } from './refusal';
+import { CHANGED, keepTags, withWas } from './settingsTag';
 import { shouldRefresh, singleFlight, mayRefresh, sameSignIn, refreshRefused } from './tokenRefresh';
 
 export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || 'http://localhost:8787';
@@ -73,9 +75,9 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
   let res: Response;
   try {
-    res = await fetch(API_URL + path, { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
+    res = await fetch(API_URL + withWas(path, opts.method, opts.body), { method: opts.method ?? 'GET', headers, body: opts.body === undefined ? undefined : JSON.stringify(opts.body) });
   } catch {
-    throw new ApiError(`Cannot reach the VibeLoop API at ${API_URL}. Is the backend running?`, 0);
+    throw new ApiError('VibeLoop can’t be reached right now. Check your connection and try again.', 0);
   }
   const text = await res.text();
   let data: unknown = null;
@@ -91,7 +93,11 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       }
       throw new ApiError(need.message ?? "Confirm it's you to continue", 401);  // not a sign-out
     }
-    const msg = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x: { msg?: string }) => x.msg ?? JSON.stringify(x)).join('; ') : `Request failed (${res.status})`;
+    const own = d && typeof d === 'object' ? d as { code?: string; message?: string; switches?: unknown } : null;
+    if (res.status === 409 && own?.code === 'settings_changed') { dispatchEvent(new Event('vl-settings')); throw new ApiError(CHANGED, 409); }   // never sent again by itself
+    if (own?.switches && own.message)      // money_switch, staff_security, protects_people: which settings, and who may change them
+      throw new ApiError(own.message, res.status);
+    const msg = refusal(d, res.status);
     const wrong = (data as { code?: string } | null)?.code === 'step_up_wrong';   // a wrong password in the sheet isn't a sign-out; an expired token is
     if (shouldRefresh(res.status, !!tok, retried, (data as { code?: unknown } | null)?.code ?? (d as { code?: unknown } | null)?.code, path)) {
       const cur = getToken();
@@ -100,7 +106,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
         throw new ApiError('You were signed out meanwhile. Nothing was sent.', 401);  // another person's sign-in now: never retried as them
       }
       const t = await refreshOnce();
-      if (t === OFFLINE) throw new ApiError(`The VibeLoop API at ${API_URL} is not answering right now. You are still signed in; try again.`, 0);
+      if (t === OFFLINE) throw new ApiError('VibeLoop isn’t answering right now. You are still signed in; try again.', 0);
       if (t) return api<T>(path, opts, stepUp, true);   // retried once with the new token; a second 401 is a real sign-out
     }
     if (res.status === 401 && tok && !wrong && getToken() === tok) setSession(null);   // a late answer to an earlier sign-in ends nobody else's
@@ -111,15 +117,20 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   // non-success outcome so no screen says "Done" for something that still needs a second approver.
   if (res.status === 202 && (data as { approvalRequired?: boolean } | null)?.approvalRequired) {
     const r = (data as { request?: { id?: string; summary?: string } }).request;
-    throw new ApprovalPending(`Sent for approval — a second finance admin must approve it in Approvals${r?.summary ? ` (${r.summary})` : ''}.`, r?.id ?? '');
+    throw new ApprovalPending(`Sent for approval — a second staff member must approve it in Approvals${r?.summary ? ` (${r.summary})` : ''}.`, r?.id ?? '');
   }
+  keepTags(path, data);
   return data as T;
+}
+/** Somebody else saved the settings first: load them again. */
+export function useSettingsChanged(reload: () => void) {
+  useEffect(() => { addEventListener('vl-settings', reload); return () => removeEventListener('vl-settings', reload); }, [reload]);
 }
 /** Thrown for HTTP 202 maker-checker responses (not a failure: the request is waiting in the Approvals inbox). */
 export class ApprovalPending extends Error { requestId: string; constructor(msg: string, id: string) { super(msg); this.name = 'ApprovalPending'; this.requestId = id; } }
 
 /** Staff roles the server accepts on admin routes (permissions per role come from /admin/me/permissions). */
-export const STAFF = ['owner', 'super_admin', 'ops_admin', 'moderator', 'security_admin', 'finance_admin', 'marketing_admin', 'analyst', 'support', 'admin'];
+export const STAFF = ['owner', 'super_admin', 'ops_admin', 'moderator', 'security_admin', 'finance_admin', 'marketing_admin', 'analyst', 'support', 'rights_reviewer', 'auditor', 'admin', 'custom', 'hush_admin', 'glow_admin', 'regional_admin', 'support_manager', 'ads_manager', 'brand_manager', 'verification_manager', 'creator_manager', 'config_manager', 'devops_admin', 'compliance_officer', 'translator', 'campaign_reviewer', 'read_only', 'finance_viewer', 'pricing_editor', 'finance_approver', 'refund_operator', 'payout_approver', 'ads_operator'];
 /** Password sign-in. Returns { mfaTicket } when the account has two-factor on; finish with loginMfa. */
 export async function login(email: string, password: string): Promise<{ mfaTicket?: string }> {
   const r = await api<{ token?: string; refreshToken?: string; user?: ApiUser; mfaRequired?: boolean; mfaTicket?: string }>('/auth/login', { method: 'POST', body: { email, password } });
@@ -158,6 +169,7 @@ export function useApi<T>(path: string | null) {
     return () => { live = false; };
   }, [path, n]);
   const reload = useCallback(() => setN(x => x + 1), []);
+  useSettingsChanged(useCallback(() => { if (path === '/admin/config/layers') reload(); }, [path, reload]));
   return { data, error, loading, reload };
 }
 
@@ -180,6 +192,19 @@ export async function uploadFile(file: File, onProgress?: (pct: number) => void)
 /** Download an authenticated CSV (token in the header, never in the URL). */
 export async function downloadCsv(path: string, filename: string) {
   const res = await fetch(API_URL + path, { headers: { Authorization: `Bearer ${getToken() ?? ''}` }, cache: 'no-store' });
-  if (!res.ok) throw new ApiError(`Export failed (${res.status})`, res.status);
+  if (!res.ok) { const d = (await res.json().catch(() => null))?.detail; throw new ApiError(typeof d === 'string' ? d : `Export failed (${res.status})`, res.status); }
+  const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/** POST JSON and save the binary answer (R123 ID files): token and reason in the request, never the URL; step-up asked like api(). */
+export async function postDownload(path: string, body: unknown, filename: string, stepUp?: string): Promise<void> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', Authorization: `Bearer ${getToken() ?? ''}` };
+  if (stepUp) headers['X-Step-Up'] = stepUp;
+  const res = await fetch(API_URL + path, { method: 'POST', headers, body: JSON.stringify(body), cache: 'no-store' });
+  if (!res.ok) {
+    const j = await res.json().catch(() => ({})); const d = j?.detail;
+    if (res.status === 401 && d?.code === 'step_up_required' && !stepUp && stepUpHandler) { const t = await stepUpHandler(d); if (t) return postDownload(path, body, filename, t); }
+    throw new ApiError(refusal(d, res.status), res.status);
+  }
   const url = URL.createObjectURL(await res.blob()); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

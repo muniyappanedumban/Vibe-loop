@@ -3,12 +3,14 @@ import { botFields } from './botcheck';
 // change; any failure triggers a full re-sync from /bootstrap so the app never shows a state the server rejected.
 import { useCallback } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { call, online, useSession, saveAccountToken, activateAccount, forgetAccount } from './api';
+import { call, online, useSession, saveAccountToken, activateAccount, forgetAccount, useGate } from './api';
 import { onLeave, same, scope } from './accountScope';
+import { markPrefsLoaded } from './prefsLoaded';
 import { useStore } from '../store/useStore';
 import { useSocial } from '../store/useSocial';
 import './outbox';
 import { rememberTicket, forgetTicket, withTicket } from './signupTicket';  // registers the outbox purge used by forgetAccount
+import { phoneKeys, keyFor, renewPhoneKey, dropPhoneKey } from './phoneKeys';
 import './sectionsOpenStore';  // registers its forget hook at start-up, before any sign-out or expired refresh (vibeloop5)
 
 let refreshing: Promise<void> | null = null; let turn = 0;
@@ -22,7 +24,7 @@ export async function bootstrap() {
   const u = O(d?.user);
   useStore.setState(s => ({
     ...s, onboarded: true, user: { name: u.name ?? '', handle: u.handle ?? '', role: u.role ?? 'fan' }, loops: L(d?.loops), txns: L(d?.txns), payouts: L(d?.payouts),
-    notices: L(d?.notices), audit: L(d?.audit), assets: L(d?.assets), insights: L(d?.insights), published: L(d?.published), settings: { ...s.settings, ...O(d?.settings) },
+    notices: L(d?.notices), audit: L(d?.audit), assets: L(d?.assets), insights: L(d?.insights), published: L(d?.published), settings: { ...s.settings, ...O(d?.settings), ...(typeof d?.duetsAllowed === 'boolean' ? { allowDuets: d.duetsAllowed } : {}) },
   }));
   const so = O(d?.social);
   useSocial.setState(s => ({
@@ -30,6 +32,7 @@ export async function bootstrap() {
     joined: L(so.joined), blocked: Array.isArray(so.blocked) ? so.blocked : s.blocked, restricted: Array.isArray(so.restricted) ? so.restricted : s.restricted, reminders: L(so.reminders), myReacts: O(so.myReacts),
     privacy: so.privacy ?? s.privacy, reactionPack: so.reactionPack ?? s.reactionPack, lessons: so.lessons ?? s.lessons, profileMood: so.profileMood ?? s.profileMood, bio: so.bio || s.bio,
   }));
+  markPrefsLoaded(mine);
   useSession.setState({ lastSync: Date.now(), error: null });
   // Pending follow requests I sent (private accounts) → "Requested" state on follow buttons. 403 = feature off.
   call<any>('GET', '/follow/requests').then(r => same(mine) && useSocial.setState({ requested: (r.outgoing ?? []).map((x: any) => x.user?.id).filter(Boolean) })).catch(() => same(mine) && useSocial.setState({ requested: [] }));
@@ -38,11 +41,11 @@ export async function bootstrap() {
 export const pullSync = (): Promise<void> => (online() ? bootstrap() : Promise.resolve());
 export function refresh() { if (!online()) return Promise.resolve(); if (refreshing) return refreshing; const mine = scope(); const p: Promise<void> = bootstrap().catch(e => { if (same(mine)) useSession.setState({ error: e.message }); }).finally(() => { if (refreshing === p) refreshing = null; }); return (refreshing = p); }
 
-/** Fire-and-forget server write (no-op in offline demo mode). */
-export function bg<T = any>(method: string, path: string, body?: any, apply?: (r: T) => void) {
+/** Fire-and-forget server write (no-op while signed out). */
+export function bg<T = any>(method: string, path: string, body?: any, apply?: (r: T) => void, send: (m: string, p: string, b?: any) => Promise<T> = call) {
   if (!online()) return;
   const mine = scope();
-  call<T>(method, path, body).then(r => { if (same(mine)) apply?.(r); }).catch(e => { if (!same(mine)) return; useSession.setState({ error: e.message }); refresh(); });
+  send(method, path, body).then(r => { if (same(mine)) apply?.(r); }).catch(e => { if (!same(mine)) return; useSession.setState({ error: e.message }); refresh(); });
 }
 /** Awaited server write for flows that must not be optimistic (publish, payout, reactions). */
 export async function must<T = any>(method: string, path: string, body?: any): Promise<T> { return call<T>(method, path, body); }
@@ -55,7 +58,7 @@ const toAccount = (u: any): import('./api').Account => ({ id: u.id, handle: u.ha
 async function finishLogin(r: any) {
   forgetTicket();   // signed in: the sign-up ticket has done its job
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {});
-  await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await bootstrap(); return r.user;
+  await saveAccountToken(toAccount(r.user), r.token, r.refreshToken); await require('./appPin').signedInAgain(r.user.id); await bootstrap(); void renewPhoneKey(); return r.user;
 }
 export type OtpTicket = { sent: boolean; channel: string; to: string; expiresIn: number; demoCode?: string; resendIn?: number };
 export const requestOtp = (identifier: string) => call<OtpTicket>('POST', '/auth/otp/request', { identifier: identifier.trim() });
@@ -65,7 +68,7 @@ export async function verifySignup(email: string, codes: { emailCode?: string; p
   const r = await call<any>('POST', '/auth/register/verify', withTicket({ email: email.trim(), ...codes }));
   return r.done === false ? r : loginStep(r);
 }
-/** Device sign-in (dendo-ea server, stacked on #137): a code shown on a signed-in device, or approve-by-push. */
+/** Device sign-in (server lane server, stacked on #137): a code shown on a signed-in device, or approve-by-push. */
 export async function deviceCodeLogin(handle: string, code: string) { return loginStep(await call<any>('POST', '/auth/device-code', { handle: handle.trim(), code })); }
 export const startDeviceApprove = (handle: string) => call<{ requestId: string; secret: string; expiresIn: number; pollAfter: number }>('POST', '/auth/device-approve', { handle: handle.trim() });
 export async function pollDeviceApprove(requestId: string, secret: string): Promise<{ status: 'pending' | 'denied' | 'expired' } | LoginStep> {
@@ -76,23 +79,36 @@ export const resendSignupCode = (email: string, channel: 'email' | 'sms') => cal
 /** Result of a sign-in step: signed in, or the account has two-factor on and needs a second code. */
 export type LoginStep = { user: any; mfaTicket?: undefined; needsPhone?: boolean; requirePhone?: boolean } | { user?: undefined; mfaTicket: string };
 async function loginStep(r: any): Promise<LoginStep> { return r.mfaRequired ? { mfaTicket: r.mfaTicket } : { user: await finishLogin(r), needsPhone: !!r.needsPhone, requirePhone: !!r.requirePhone }; }
-export async function verifyOtp(identifier: string, code: string) { return loginStep(await call<any>('POST', '/auth/otp/verify', withTicket({ identifier: identifier.trim(), code }))); }
+export async function verifyOtp(identifier: string, code: string): Promise<LoginStep | { user?: undefined; mfaTicket?: undefined; phoneTicket: string }> {
+  const r = await call<any>('POST', '/auth/otp/verify', withTicket({ identifier: identifier.trim(), code })); return r.chooseAccount ? { phoneTicket: r.phoneTicket } : loginStep(r);
+}
+/** R153: the number has several accounts (phone_accounts.py). The ticket from the SMS code opens one of them. */
+export type PhoneKnown = { id: string; handle: string; name: string; hue: number };
+export const phoneKnown = async (ticket: string): Promise<PhoneKnown[]> => { const keys = await phoneKeys(); return keys.length ? (await call<{ accounts: PhoneKnown[] }>('POST', '/auth/phone/known', { ticket, keys })).accounts : []; };
+export const phoneOpen = async (ticket: string, id: string) => loginStep(await call<any>('POST', '/auth/phone/open', { ticket, key: await keyFor(id) }));
+export const phoneAsk = (ticket: string, account: string) => call<{ message: string; demoCode?: string }>('POST', '/auth/phone/ask', { ticket, account: account.trim() });
+export const phoneProve = async (ticket: string, account: string, code: string) => loginStep(await call<any>('POST', '/auth/phone/prove', { ticket, account: account.trim(), code: code.trim() }));
 /** Second step for accounts with two-factor: authenticator code or a recovery code. */
 export async function verifyMfa(ticket: string, code: string) { return finishLogin(await call<any>('POST', '/auth/mfa/verify', { ticket, code: code.trim() })); }
 /** Password login (staff / seeded test users). */
 export async function signIn(email: string, password: string) { return loginStep(await call<any>('POST', '/auth/login', { email, password })); }
+/** Passkey (features.passkeys; browser only: lib/passkeys). */
+export async function signInPasskey() { return loginStep(await require('./passkeys').passkeyAnswer()); }
 export async function switchAccount(id: string) {
   await activateAccount(id); useStore.getState().reset(); useSocial.setState(useSocial.getInitialState?.() ?? {}); await bootstrap();
 }
 /** Sign out of the active account only; other accounts on the device stay signed in. */
-export async function signOut() {
-  await call('POST', '/auth/logout').catch(() => {});  // end this device's session on the server
-  const s = useSession.getState(); if (s.activeId) await forgetAccount(s.activeId);      // forgetAccount drops the account's local lists too
+export async function signOut() { const id = useSession.getState().activeId; await call('POST', '/auth/logout').catch(() => {}); await leave(id); }   // ends this device's session on the server
+/** Invalidate every session of the active account on all devices (server bumps token_version). */
+export async function signOutEverywhere() { const id = useSession.getState().activeId; await call('POST', '/auth/logout-all'); await leave(id); }
+/** `id`: the account they asked for. Somebody may have switched while the server was asked: the account on screen then stays as it is. */
+async function leave(id: string | null) {
+  if (id) { await dropPhoneKey(id); await forgetAccount(id); }      // forgetAccount drops the account's local lists too
+  if (useSession.getState().activeId) return;
+  if (useGate.getState().kind === 'session') useGate.setState({ kind: null, message: '' });      // they asked to sign out: no "You were signed out" over the next account
   // Wipe the signed-out account's chats, blocks and privacy settings (persisted as vibeloop-social-v1) along with useStore.
   useStore.getState().reset(); useSocial.setState(useSocial.getInitialState(), true); const next = useSession.getState().accounts[0]; if (next) await switchAccount(next.id).catch(() => {});
 }
-/** Invalidate every session of the active account on all devices (server bumps token_version). */
-export async function signOutEverywhere() { await call('POST', '/auth/logout-all'); await signOut(); }
 
 /** Publish through the server: get a one-time signed approval token, then spend it. */
 export async function publishOnline(loopId: string, visibility: string, rights: Record<string, boolean>) {

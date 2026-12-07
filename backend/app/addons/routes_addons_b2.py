@@ -88,11 +88,11 @@ def day_of(ms: int) -> str: from ..activity import today as _t; return _t(ms)
 
 # ============================== Vibe Meter ==============================
 def vibe_json(db: Session, pid: str, me: M.User) -> dict:
-    vals = list(db.scalars(select(VibeVote.value).where(VibeVote.post_id == pid)))
+    vals = db.execute(select(VibeVote.value, func.count()).where(VibeVote.post_id == pid).group_by(VibeVote.value)).all(); n = sum(c for _, c in vals)      # never one row per vote
     mine = db.scalar(select(VibeVote.value).where(VibeVote.post_id == pid, VibeVote.user_id == me.id))
     dist = [0] * 5  # buckets 0-19, 20-39, 40-59, 60-79, 80-100
-    for v in vals: dist[min(v // 20, 4)] += 1
-    return {"postId": pid, "count": len(vals), "average": round(sum(vals) / len(vals), 1) if vals else None, "distribution": dist, "mine": mine}
+    for v, c in vals: dist[min(v // 20, 4)] += c
+    return {"postId": pid, "count": n, "average": round(sum(v * c for v, c in vals) / n, 1) if n else None, "distribution": dist, "mine": mine}
 
 def post_for(db: Session, pid: str, u: M.User) -> M.Post:
     from ..routes_feed import viewable_post
@@ -122,7 +122,7 @@ def vibe_clear(pid: str, u: M.User = Depends(current_user), db: Session = Depend
 def vibe_posts(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Recent posts you can rate (not yours) + your own posts with their meters."""
     need(db, u, "addons.glow.vibeMeter", "Vibe Meter")
-    from ..leaving import away_ids as blocked_ids
+    from ..leaving import Away as blocked_ids   # asked about the people in hand
     blocked = blocked_ids(db, u)
     rows = db.scalars(select(M.Post).where(M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc()).limit(40)).all()  # noqa: E712
     out = []
@@ -186,8 +186,8 @@ def challenge_json(db: Session, c: Challenge, me: M.User, entries: bool = False)
     out = {"id": c.id, "title": c.title, "rules": c.rules, "endsAt": c.ends_at, "at": c.at, "ended": ended, "entries": n}
     if entries:
         rows = db.scalars(select(ChallengeEntry).where(ChallengeEntry.challenge_id == c.id).order_by(ChallengeEntry.at.desc())).all()
-        from ..leaving import away_ids as blocked_ids
-        blocked = blocked_ids(db, me)
+        from ..follow_only import Personal      # as the Photo Prompt's entries
+        blocked = Personal(db, me)
         ej = [entry_json(db, e, me) for e in rows if e.user_id not in blocked]
         out["list"] = ej; out["mine"] = next((e for e in ej if e["mine"]), None)
         out["winners"] = sorted(ej, key=lambda e: (-e["votes"], e["at"]))[:3] if ended else []
@@ -231,7 +231,8 @@ def challenge_enter(cid: str, b: EntryIn, u: M.User = Depends(current_user), db:
 def challenge_vote(eid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.microChallenges", "Micro Challenges")
     e = db.get(ChallengeEntry, eid)
-    if not e or gone_for(u, db.get(M.User, e.user_id)): raise HTTPException(404, "Entry not found")
+    from ..follow_only import personal_hidden
+    if not e or gone_for(u, db.get(M.User, e.user_id)) or personal_hidden(db, u.id, e.user_id): raise HTTPException(404, "Entry not found")
     if e.user_id == u.id: raise HTTPException(400, "You can't upvote your own entry")
     if get_challenge(db, e.challenge_id).ends_at <= now_ms(): raise HTTPException(409, "Voting has closed")
     v = list(e.votes or [])
@@ -269,7 +270,7 @@ def wall(db: Session) -> list[Spotlight]: return list(db.scalars(select(Spotligh
 @router.get("/addons/b2/spotlight")
 def spotlight_wall(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.spotlightWall", "Spotlight Wall")
-    from ..leaving import away_ids as blocked_ids
+    from ..leaving import Away as blocked_ids   # asked about the people in hand
     blocked = blocked_ids(db, u)
     out = []
     for s in wall(db):
@@ -308,13 +309,14 @@ def take_json(db: Session, t: DuelTake, me: M.User) -> dict:
             "backers": len(t.backers or []), "backed": me.id in (t.backers or [])}
 
 def duel_json(db: Session, d: Duel, me: M.User, full: bool = False) -> dict:
-    takes = db.scalars(select(DuelTake).where(DuelTake.duel_id == d.id)).all()
-    from ..leaving import away_ids as blocked_ids
-    blocked = blocked_ids(db, me)
-    a = sum(1 for t in takes if t.side == "a"); mine = next((t for t in takes if t.user_id == me.id), None)
+    n = dict(db.execute(select(DuelTake.side, func.count()).where(DuelTake.duel_id == d.id).group_by(DuelTake.side)).all())
+    mine = db.scalar(select(DuelTake).where(DuelTake.duel_id == d.id, DuelTake.user_id == me.id))
     out = {"id": d.id, "statement": d.statement, "sideA": d.side_a, "sideB": d.side_b, "at": d.at, "author": who(db, d.author_id), "mineDuel": d.author_id == me.id,
-           "countA": a, "countB": len(takes) - a, "myTake": take_json(db, mine, me) if mine else None}
-    if full:
+           "countA": n.get("a", 0), "countB": sum(n.values()) - n.get("a", 0), "myTake": take_json(db, mine, me) if mine else None}
+    if full:      # the arguments themselves: only on the page of one duel
+        takes = db.scalars(select(DuelTake).where(DuelTake.duel_id == d.id)).all()
+        from ..leaving import Away as blocked_ids   # asked about the people in hand
+        blocked = blocked_ids(db, me)
         top = lambda s: [take_json(db, t, me) for t in sorted((t for t in takes if t.side == s and t.user_id not in blocked), key=lambda t: (-len(t.backers or []), t.at))[:10]]  # noqa: E731
         out["topA"] = top("a"); out["topB"] = top("b")
     return out
@@ -339,7 +341,7 @@ def duel_create(b: DuelIn, u: M.User = Depends(current_user), db: Session = Depe
 @router.get("/addons/b2/duels")
 def duel_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "addons.glow.hotTakeDuels", "Hot Take Duels")
-    from ..leaving import away_ids as blocked_ids
+    from ..leaving import Away as blocked_ids   # asked about the people in hand
     blocked = blocked_ids(db, u)
     return [duel_json(db, d, u) for d in db.scalars(select(Duel).order_by(Duel.at.desc()).limit(40)) if d.author_id not in blocked]
 

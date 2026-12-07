@@ -3,6 +3,7 @@ was committed must put nothing of it back. Every writer asks private_account.fre
 import ast
 import pathlib
 import pytest
+from app import ai_stop as A_stop
 from app import main, models as M, private_account as PA, push, focus_modes as FM, notif_rules as NR, privacy_rules as PR, routes_duet as D, routes_hush_settings as HS, routes_onboarding as N, routes_ranking as RR, routes_signals as SG, routes_trust as T, safe_search as SS, storage_tools as ST
 
 U, STAFF = "sl_u", "usr_admin"
@@ -15,6 +16,7 @@ R = {   # route → (call, the keys it may change)
     "push": (lambda u, db: push.put_push_prefs(push.PushPrefs(social=False), u, db), {"push"}), "duets": (lambda u, db: D.account_setting(D.AllowIn(allow=True), u, db), {"allowDuets"}), "preset": (lambda u, db: N.privacy_preset(N.PresetIn(preset="open"), u, db), {"hush"}),
     "personalization": (lambda u, db: RR.put_personalization(RR.PersonalizationIn(crossModule=True), u, db), {"personalization"}), "reset": (lambda u, db: RR.reset_recommendations(u, db), {"personalization"}), "recent": (lambda u, db: SG.clear_recently_viewed(u, db), {"recallClearedAt"}),
     "safe search": (lambda u, db: SS.put_mine(SS.MineIn(on=False), u, db), {"safeSearch"}), "rules": (lambda u, db: NR.put_rules({"priority": []}, u, db), {"notifRules"}), "exceptions": (lambda u, db: PR.put_exceptions({"hideLastSeenFrom": []}, u, db), {"privacyRules"}),
+    "ai": (lambda u, db: A_stop.put_own(A_stop.OwnIn(on=False), u, db), {"aiEnabled"}),
     "storage": (lambda u, db: ST.put_prefs({"warnBytes": None}, u, db), {"storageTools"}), "nominee": (lambda u, db: T.set_nominee(T.NomineeIn(name="Amma", relationship="mother", contact="a@b.co"), u, db), {"nominee"}), "no nominee": (lambda u, db: T.clear_nominee(u, db), {"nominee"}),
     "focus on": (lambda u, db: FM.activate({"mode": "work", "minutes": 5}, u, db), {"focus"}), "focus mode": (lambda u, db: FM.put_mode("work", {"mute": {"glow": True}}, u, db), {"focus"}), "focus reset": (lambda u, db: FM.reset_mode("work", u, db), {"focus"}),
     "flag": (lambda u, db: (T.flag(db, u, "bulk_same_text", "x"), db.commit()), {"restrictedUntil"}),
@@ -338,6 +340,7 @@ def an_old_row_in_the_callers_session_erases_nobody(S):
                 else:
                     try: PA2.act(db, "sl_old", "fulfil", db.get(M.User, STAFF))
                     except Exception as e: assert getattr(e, "status_code", 0) == 409, repr(e)
+                if act == "purge": db.refresh(old)      # purge_due finds who is due in the database (leaving._dated) and loads only them: U isn't, so it isn't loaded again
                 assert (req.status == "cancelled") if act == "request" else old.settings == {"k": 1}, act      # read anew, the same object
         finally: T.purge_user = keep
         assert U not in erased, act
@@ -493,7 +496,8 @@ def test_whoever_ends_a_suspension_gives_time():
             if not w or (p.name, f.name) in OTHER_THINGS: continue
             seen.add((p.name, f.name))
             if not any(isinstance(n, ast.Call) and getattr(n.func, "id", "") == "after_suspension" for n in ast.walk(f)): bad.append((p.name, f.name))
-    assert bad == [] and seen == {("main.py", "admin_user"), ("routes_trust.py", "decide_appeal"), ("routes_deactivate.py", "reactivate")}, (bad, seen)
+    assert bad == [] and seen == {("main.py", "admin_user"), ("routes_trust.py", "decide_appeal"), ("routes_deactivate.py", "reactivate"),
+                                  ("suspend_days.py", "_lift"), ("suspend_days.py", "_lift")}, (bad, seen)      # _lift: a timed suspension's end (suspend_days)      # suspensions with an end (5bc8aa57a): _lift calls after_suspension too
 OTHER_THINGS = {("routes_channels.py", "admin_suspend"), ("routes_identity.py", "admin_town")}      # channels and Hoods, not people
 def test_the_hourly_purge_in_the_same_second(client):
     """The suspension's end is in the middle of its transaction: the purge waits, reads the new date, and erases nobody."""

@@ -1,4 +1,4 @@
-// Sign in on another device without SMS or email (server: dendo-ea, device-login branch on top of #137).
+// Sign in on another device without SMS or email (server: server lane, device-login branch on top of #137).
 //  DeviceCode (Security → Sign in another device): a 6-digit code that changes every 60 s; type it on the new device
 //  together with your @ID. DeviceApprovals: requests from new devices ("Approve sign-in?") — approve or deny.
 import { t as $t } from '../lib/config';
@@ -8,12 +8,13 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call } from '../lib/api';
+import { Ev } from '../lib/motionEvent';
 
 export function DeviceCode({ navigation }: any) {
   const [c, setC] = useState<{ code: string; expiresIn: number; handle: string } | null>(null); const [left, setLeft] = useState(0);
   const [err, setErr] = useState<string | null>(null); const timer = useRef<any>(null);
   const load = () => call<any>('POST', '/me/device-code').then(r => { setC(r); setLeft(r.expiresIn ?? 60); setErr(null); AccessibilityInfo.announceForAccessibility?.('New sign-in code shown'); })
-    .catch(e => setErr(e.status === 404 ? 'Device sign-in arrives with the next server update.' : e.message));
+    .catch(e => setErr(e.status === 404 ? 'Device sign-in isn’t available right now.' : e.message));
   useEffect(() => { load(); return () => clearInterval(timer.current); }, []);
   useEffect(() => { clearInterval(timer.current); timer.current = setInterval(() => setLeft(l => { if (l <= 1) { load(); return 0; } return l - 1; }), 1000); return () => clearInterval(timer.current); }, [c?.code]);
   return (
@@ -37,18 +38,18 @@ export function DeviceCode({ navigation }: any) {
 
 type Req = { id: string; device?: string; ip?: string; at: number; expiresAt: number };
 export function DeviceApprovals() {
-  const [items, setItems] = useState<Req[] | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState<string | null>(null); const { toast, show } = useToast();
-  const load = () => call<{ items: Req[] }>('GET', '/me/device-approvals').then(r => { setItems(r.items ?? []); setErr(null); }).catch(e => setErr(e.status === 404 ? 'Device sign-in arrives with the next server update.' : e.message));
+  const [items, setItems] = useState<Req[] | null>(null); const [linked, setLinked] = useState(0); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState<string | null>(null); const { toast, show } = useToast();
+  const load = () => call<{ items: Req[] }>('GET', '/me/device-approvals').then(r => { setItems(r.items ?? []); setErr(null); }).catch(e => setErr(e.status === 404 ? 'Device sign-in isn’t available right now.' : e.message));
   useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, []);
   const act = async (id: string, approve: boolean) => {
     setBusy(id);
-    try { await call('POST', `/me/device-approvals/${id}`, { approve }); show(approve ? 'Approved — the new device is signing in' : 'Denied'); load(); }
+    try { await call('POST', `/me/device-approvals/${id}`, { approve }); if (approve) setLinked(n => n + 1); show(approve ? 'Approved — the new device is signing in' : 'Denied'); load(); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(null); }
   };
   const ago = (t: number) => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? `${s}s ago` : `${Math.round(s / 60)} min ago`; };
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={$t("app.screens.DeviceSignIn.approve_sign_in", "Approve sign-in")} sub={$t("app.screens.DeviceSignIn.requests_from_new_devices", "Requests from new devices")} />
+      <Ev motionKey="hush.device_linked" kind="pop" trigger={linked}><Header title={$t("app.screens.DeviceSignIn.approve_sign_in", "Approve sign-in")} sub={$t("app.screens.DeviceSignIn.requests_from_new_devices", "Requests from new devices")} /></Ev>
       {err ? <Card><Text style={T.small}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.DeviceSignIn.try_again", "Try again")} style={{ marginTop: 8, alignSelf: 'flex-start' }} onPress={load} /></Card> : !items ? <SkeletonCard media={false} /> :
         !items.length ? <Card><Text style={T.small}>{$t("app.screens.DeviceSignIn.no_sign_in_requests_right_now_when_you_c", "No sign-in requests right now. When you choose “Approve on my other device” on a new phone or browser, it shows up here.")}</Text></Card> :
         items.map(r => (

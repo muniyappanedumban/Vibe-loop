@@ -1,34 +1,36 @@
 /* EM-07 Vibe Desk (support perm): support-ticket queue by department, conversation with internal notes, canned replies
    in the user's language, status / priority / department, merge and link, departments + routing rules, and reports
    (per agent, CSAT, low ratings, pending by department). Backed by /admin/support/* (support_desk.py). */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { api, useApi } from '../api';
+import { api, downloadCsv, useApi } from '../api';
+import { SupportProblems } from './SupportProblems';
 
-type Row = { id: string; ticket: string; status: string; priority: string; category: string; module: string | null; subject: string | null;
+type Row = { tags?: string[]; personFirst?: boolean; id: string; ticket: string; status: string; priority: string; category: string; module: string | null; subject: string | null;
   department: string | null; assignee: string | null; possibleDuplicateOf: string | null; updatedAt: number };
 type Msg = { at: number; from: string; by: string | null; text: string; internal?: boolean };
-type Ticket = Row & { details: string; conversation: Msg[]; related: string[]; mergedInto: string | null; rating: { stars: number; note: string } | null };
+type Ticket = Row & { details: string; conversation: Msg[]; related: string[]; live?: boolean; mergedInto: string | null; rating: { stars: number; note: string } | null };
 type Dept = { id: string; name: string };
-type Rule = { department: string; category?: string | null; module?: string | null; keyword?: string | null };
-type Report = { tickets: number; pendingByDepartment: Record<string, number>; csat: { ratings: number; average: number | null; distribution: Record<string, number> };
+type Rule = { tags?: string[]; priority?: string | null; on?: boolean; department: string | null; category?: string | null; module?: string | null; keyword?: string | null };
+type Report = { file?: boolean; onlyNewest?: number | null; tickets: number; pendingByDepartment: Record<string, number>; csat: { ratings: number; average: number | null; distribution: Record<string, number> };
   lowRatings: { id: string; ticket: string; stars: number; note: string; subject: string | null }[];
   agents: { agent: string; tickets: number; resolved: number; avgFirstResponseMs: number | null; avgResolutionMs: number | null; avgRating: number | null }[] };
-const STATUSES = ['open', 'assigned', 'reviewing', 'waiting', 'internal', 'escalated', 'actioned', 'closed', 'reopened'];
+const WORDS: Record<string, string> = { open: 'New', assigned: 'Assigned', reviewing: 'In progress', waiting: 'Waiting for the member', internal: 'Waiting for our team', escalated: 'Escalated', actioned: 'Resolved', closed: 'Closed', reopened: 'Reopened' };
+const STATUSES = Object.keys(WORDS);
 const hrs = (ms: number | null) => ms == null ? '—' : `${Math.round(ms / 360000) / 10} h`;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export function SupportDesk() {
   const { Card } = KIT;
-  const [tab, setTab] = useState<'queue' | 'setup' | 'reports'>('queue'); const [msg, setMsg] = useState<string | null>(null);
+  const [tab, setTab] = useState<'queue' | 'problems' | 'setup' | 'reports'>('queue'); const [msg, setMsg] = useState<string | null>(null);
   const go = async (fn: () => Promise<unknown>, ok: string, after?: () => void) => { try { await fn(); setMsg(ok); after?.(); } catch (e) { setMsg((e as Error).message); } };
   return <div className="grid">
-    <Card title="Vibe Desk" extra={<div className="row">{(['queue', 'setup', 'reports'] as const).map(t =>
-      <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{{ queue: 'Tickets', setup: 'Departments & routing', reports: 'Reports' }[t]}</button>)}</div>}>
+    <Card title="Vibe Desk" extra={<div className="row">{(['queue', 'problems', 'setup', 'reports'] as const).map(t =>
+      <button key={t} className={'btn sm ' + (tab === t ? 'prism' : 'ghost')} onClick={() => setTab(t)}>{{ queue: 'Tickets', problems: 'Repeated problems', setup: 'Departments & routing', reports: 'Reports' }[t]}</button>)}</div>}>
       <p className="note">Support tickets share one system with Speak Up. A ticket holds only what the person sent — never their chats.</p>
       {msg && <p className="small" role="status">{msg}</p>}
     </Card>
-    {tab === 'queue' && <Queue go={go} />}{tab === 'setup' && <Setup go={go} />}{tab === 'reports' && <Reports />}
+    {tab === 'queue' && <Queue go={go} />}{tab === 'problems' && <SupportProblems />}{tab === 'setup' && <Setup go={go} />}{tab === 'reports' && <Reports />}
   </div>;
 }
 type Go = (fn: () => Promise<unknown>, ok: string, after?: () => void) => Promise<void>;
@@ -41,12 +43,12 @@ function Queue({ go }: { go: Go }) {
   return <>
     <Card title="Queue" extra={<div className="row">
       <select value={dept} onChange={e => setDept(e.target.value)}><option value="">All departments</option>{depts.data?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-      <select value={status} onChange={e => setStatus(e.target.value)}><option value="">All open</option>{STATUSES.map(s => <option key={s}>{s}</option>)}</select></div>}>
+      <select value={status} onChange={e => setStatus(e.target.value)}><option value="">All open</option>{STATUSES.map(s => <option key={s} value={s}>{WORDS[s]}</option>)}</select></div>}>
       <Gate rs={[q]}>{() => q.data!.length === 0 ? <p className="muted">No tickets.</p> : <table className="tbl"><thead><tr><th>Ticket</th><th>Subject</th><th>Dept</th><th>Status</th><th>Assignee</th></tr></thead><tbody>
         {q.data!.map(t => <tr key={t.id} onClick={() => setOpen(t.id)} style={{ cursor: 'pointer' }}>
           <td>{t.ticket}<div className="muted small">{t.module} · {t.category}</div></td>
-          <td>{t.subject}{t.possibleDuplicateOf && <div><Pill tone="amber">maybe duplicate of {t.possibleDuplicateOf}</Pill></div>}</td>
-          <td>{t.department ?? '—'}</td><td><Pill tone={t.priority === 'high' || t.priority === 'urgent' ? 'red' : 'gray'}>{t.status}</Pill></td><td>{t.assignee ?? '—'}</td></tr>)}
+          <td>{t.personFirst ? <div><Pill tone="red">Person first</Pill></div> : null}{t.subject}{t.tags?.length ? <div className="muted small">{t.tags.join(' · ')}</div> : null}{t.possibleDuplicateOf && <div><Pill tone="amber">maybe duplicate of {t.possibleDuplicateOf}</Pill></div>}</td>
+          <td>{t.department ?? '—'}</td><td><Pill tone={t.priority === 'high' || t.priority === 'urgent' ? 'red' : 'gray'}>{WORDS[t.status] ?? t.status}</Pill></td><td>{t.assignee ?? '—'}</td></tr>)}
       </tbody></table>}</Gate>
     </Card>
     {open && <TicketView id={open} depts={depts.data ?? []} go={go} reload={q.reload} />}
@@ -56,6 +58,8 @@ function Queue({ go }: { go: Go }) {
 function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: Go; reload: () => void }) {
   const { Card, Gate } = KIT;
   const full = useApi<Ticket>(`/admin/support/tickets/${id}/view`);
+  const live = full.data?.live === true, refresh = full.reload;      // EM-06-025 live chat: the person's answers appear by themselves (features.liveSupport, OFF)
+  useEffect(() => { if (!live) return; const t = setInterval(() => { if (!document.hidden) refresh(); }, 8000); return () => clearInterval(t); }, [live, refresh]);
   const canned = useApi<{ id: string; title: string; texts?: Record<string, string> }[]>('/admin/speakup/canned');
   const [text, setText] = useState(''); const [internal, setInternal] = useState(false); const [wait, setWait] = useState(false);
   const [cid, setCid] = useState(''); const [lang, setLang] = useState('en'); const [into, setInto] = useState('');
@@ -68,11 +72,11 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
     {x.mergedInto && <p className="note">Merged into {x.mergedInto}.</p>}
     {x.rating && <p className="note">Rated {x.rating.stars}/5{x.rating.note ? ` — “${x.rating.note}”` : ''}</p>}
     <div className="row wrap">
-      <select value={x.status} onChange={e => set({ status: e.target.value })}>{STATUSES.map(s => <option key={s}>{s}</option>)}</select>
+      <select value={x.status} onChange={e => set({ status: e.target.value })}>{STATUSES.map(s => <option key={s} value={s}>{WORDS[s]}</option>)}</select>
       <select value={x.priority} onChange={e => set({ priority: e.target.value })}>{['urgent', 'high', 'normal'].map(s => <option key={s}>{s}</option>)}</select>
       <select value={x.department ?? ''} onChange={e => set({ department: e.target.value })}><option value="">No department</option>{depts.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
     </div>
-    <h6 className="dsec">Conversation</h6>
+    <h6 className="dsec">Conversation{x.live ? ' · live, the person may be reading now' : ''}</h6>
     {x.conversation.length === 0 ? <p className="muted small">No messages yet.</p> : x.conversation.map((m, i) =>
       <div key={i} className={m.internal ? 'note' : ''}><b className="small">{m.from === 'user' ? 'Member' : m.by ?? 'Staff'}{m.internal ? ' · internal' : ''}</b> <span className="muted small">{when(m.at)}</span><div>{m.text}</div></div>)}
     <div className="row wrap mt">
@@ -98,23 +102,26 @@ function Setup({ go }: { go: Go }) {
     <Card title="Departments"><p className="note">One per line: <code>id, Name</code></p>
       <textarea rows={6} style={{ width: '100%' }} value={dText ?? d.data!.map(x => `${x.id}, ${x.name}`).join('\n')} onChange={e => setD(e.target.value)} />
       <button className="btn prism" onClick={() => go(() => api('/admin/support/departments', { method: 'PUT', body: (dText ?? '').split('\n').filter(l => l.trim()).map(l => { const [id, ...n] = l.split(','); return { id: id.trim(), name: n.join(',').trim() }; }) }), 'Departments saved', () => { setD(null); d.reload(); })}>Save</button></Card>
-    <Card title="Routing rules"><p className="note">First match wins. One per line: <code>department, category?, module?, keyword?</code> (leave a part empty to match anything)</p>
-      <textarea rows={6} style={{ width: '100%' }} value={rText ?? r.data!.map(x => [x.department, x.category ?? '', x.module ?? '', x.keyword ?? ''].join(', ')).join('\n')} onChange={e => setR(e.target.value)} />
-      <button className="btn prism" onClick={() => go(() => api('/admin/support/routing', { method: 'PUT', body: (rText ?? '').split('\n').filter(l => l.trim()).map(l => { const [department, category, module, keyword] = l.split(',').map(s => s.trim()); return { department, category: category || null, module: module || null, keyword: keyword || null }; }) }), 'Rules saved', () => { setR(null); r.reload(); })}>Save</button></Card>
+    <Card title="Routing rules"><p className="note">One per line: <code>department, category?, module?, keyword?, priority?, tags?</code>. The first match picks the department. Leave a part empty to match anything. Priority can only be <code>high</code>; separate tags with spaces. A # in front switches a rule off. Priority and tags work only while the switch “supportRules” is on. Then tickets that sound like danger skip all rules and come first, for a person.</p>
+      <textarea rows={6} style={{ width: '100%' }} value={rText ?? r.data!.map(x => [(x.on === false ? '#' : '') + (x.department ?? ''), x.category ?? '', x.module ?? '', x.keyword ?? '', x.priority ?? '', (x.tags ?? []).join(' ')].join(', ').replace(/[, ]+$/, '')).join('\n')} onChange={e => setR(e.target.value)} />
+      <button className="btn prism" onClick={() => go(() => api('/admin/support/routing', { method: 'PUT', body: (rText ?? '').split('\n').filter(l => l.trim()).map(l => { const off = l.trim().startsWith('#'); const [department, category, module, keyword, priority, tags] = l.trim().replace(/^#/, '').split(',').map(s => s.trim()); return { department: department || null, category: category || null, module: module || null, keyword: keyword || null, priority: priority || null, tags: (tags ?? '').split(/\s+/).filter(Boolean), on: !off }; }) }), 'Rules saved', () => { setR(null); r.reload(); })}>Save</button></Card>
   </>}</Gate>;
 }
 
 function Reports() {
-  const { Card, Gate, Kpi } = KIT;
+  const { Card, Gate, Kpi } = KIT; const [err, setErr] = useState('');
   const [days, setDays] = useState(30); const r = useApi<Report>(`/admin/support/reports?days=${days}`);
   return <Gate rs={[r]}>{() => { const x = r.data!; return <>
-    <Card title="Overview" extra={<select value={days} onChange={e => setDays(+e.target.value)}>{[7, 30, 90].map(d => <option key={d} value={d}>Last {d} days</option>)}</select>}>
+    <Card title="Overview" extra={<div className="row"><select aria-label="Period" value={days} onChange={e => setDays(+e.target.value)}>{[7, 30, 90].map(d => <option key={d} value={d}>Last {d} days</option>)}</select>
+      {x.file ? <button className="btn sm ghost" onClick={() => { setErr(''); downloadCsv(`/admin/support/reports.csv?days=${days}`, `vibeloop-support-${days}-days.csv`).catch(e => setErr((e as Error).message)); }}>Download</button> : null}</div>}>
+      {err ? <p className="small" role="alert">{err}</p> : null}
+      {x.onlyNewest ? <p className="small" role="status">There are more tickets in this period. Only the newest {x.onlyNewest} are counted: choose a shorter period for complete numbers.</p> : null}
       <div className="kpis"><Kpi label="Tickets" value={String(x.tickets)} /><Kpi label="Satisfaction" value={x.csat.average == null ? '—' : `${x.csat.average}/5`} sub={`${x.csat.ratings} ratings`} />
         {Object.entries(x.pendingByDepartment).map(([k, n]) => <Kpi key={k} label={`Pending · ${k}`} value={String(n)} />)}</div>
-      <p className="small muted">Ratings: {Object.entries(x.csat.distribution).map(([s, n]) => `${s}★ ${n}`).join(' · ')}</p></Card>
+      <p className="small muted">Ratings: {Object.entries(x.csat.distribution).map(([s, n]) => `${s} stars: ${n}`).join(' · ')}</p></Card>
     <Card title="Agents"><table className="tbl"><thead><tr><th>Agent</th><th>Tickets</th><th>Resolved</th><th>First response</th><th>Resolution</th><th>Rating</th></tr></thead><tbody>
       {x.agents.map(g => <tr key={g.agent}><td>{g.agent}</td><td>{g.tickets}</td><td>{g.resolved}</td><td>{hrs(g.avgFirstResponseMs)}</td><td>{hrs(g.avgResolutionMs)}</td><td>{g.avgRating ?? '—'}</td></tr>)}
     </tbody></table></Card>
-    <Card title="Low ratings (1–2★)">{x.lowRatings.length === 0 ? <p className="muted">None.</p> : <ul>{x.lowRatings.map(l => <li key={l.id}>{l.ticket} · {l.stars}★ · {l.subject}{l.note ? ` — “${l.note}”` : ''}</li>)}</ul>}</Card>
+    <Card title="Low ratings (1–2 stars)">{x.lowRatings.length === 0 ? <p className="muted">None.</p> : <ul>{x.lowRatings.map(l => <li key={l.id}>{l.ticket} · {l.stars} stars · {l.subject}{l.note ? ` — “${l.note}”` : ''}</li>)}</ul>}</Card>
   </>; }}</Gate>;
 }

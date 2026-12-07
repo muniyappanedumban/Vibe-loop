@@ -99,4 +99,6 @@ def put_terms(terms: list[str] = Body(..., embed=True), a: M.User = Depends(STAF
     from .search_v3 import n3
     ts = sorted({n3(t) for t in terms if n3(t)})[:2000]
     if any(len(t) > 40 for t in ts): raise HTTPException(400, "Terms are 1–40 characters")
+    if set(sensitive_terms(db)) - set(ts):
+        from .settings_guard import need; need(db, a, "moderation.write", "Taking terms off the list")
     kv_put(db, "search", "sensitive", {"terms": ts}); audit(db, a.handle, "search.sensitive", str(len(ts))); db.commit(); return {"terms": ts}

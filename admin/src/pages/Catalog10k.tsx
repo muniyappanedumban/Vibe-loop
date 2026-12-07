@@ -2,6 +2,7 @@
    Levels: entire catalogue -> module -> section -> single item; each per app (Global / Hush / Glow).
    GET /admin/catalog10k, GET /admin/catalog10k/section/{key}, PUT /admin/catalog10k/switch (audited, bumps config version).
    The app reads /app-config catalog.off; backend routes enforce with catalog10k.require_on. */
+import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
@@ -36,8 +37,8 @@ export function Catalog10k() {
       <Card title="Entire catalogue" extra={<Pill tone={killed ? 'red' : 'green'}>{killed ? 'EMERGENCY OFF' : 'live'}</Pill>}>
         <p className="small muted">10,000 entries. An entry is on only when the catalogue, its module and its section are on for that app. Off always wins; Global off overrides Hush and Glow.</p>
         <div className="row mt">{toggles('*', sum.data.catalogue)}
-          <button className="btn sm danger" onClick={() => { if (window.prompt('Type EMERGENCY to switch every catalogue entry off for everyone') === 'EMERGENCY') put([{ key: '*', app: 'global', on: false }], 'EMERGENCY'); }}>Emergency disable</button>
-          <button className="btn sm" onClick={async () => { if (window.prompt('Type RESET to turn every switch back on') === 'RESET') { await api('/admin/catalog10k/switch?confirm=RESET', { method: 'DELETE' }); sum.reload(); setSec(null); } }}>Reset all</button></div>
+          <button className="btn sm danger" onClick={async () => { if (await ask('Type EMERGENCY to switch every catalogue entry off for everyone') === 'EMERGENCY') put([{ key: '*', app: 'global', on: false }], 'EMERGENCY'); }}>Emergency disable</button>
+          <button className="btn sm" onClick={async () => { if (await ask('Type RESET to turn every switch back on') === 'RESET') { await api('/admin/catalog10k/switch?confirm=RESET', { method: 'DELETE' }); sum.reload(); setSec(null); } }}>Reset all</button></div>
         {msg ? <p className="small mt">{msg}</p> : null}
       </Card>
       <Card title={`Modules (${mods.length})`} extra={<input placeholder="Search modules / sections" value={q} onChange={e => setQ(e.target.value)} />}>

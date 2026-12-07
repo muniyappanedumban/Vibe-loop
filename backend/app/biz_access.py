@@ -54,7 +54,9 @@ RULES = [
     ({"POST"}, R(r"^/business/(measure/keys|experiments)(/.*)?$"), "measure.write"),
     ({"GET"}, R(r"^/business/(campaigns/[^/]+/creatives|creatives/.*)$"), "creatives.read"),
     ({"POST", "PUT", "DELETE"}, R(r"^/business/(campaigns/[^/]+/creatives|creatives/.*)$"), "creatives.write"),
-    ({"GET"}, R(r"^/business/campaigns(/.*)?$"), "campaigns.read"),
+    ({"GET"}, R(r"^/business/creatives$"), "creatives.read"),                          # the library: every campaign's creatives in one list
+    ({"GET"}, R(r"^/business/(campaigns(/.*)?|audiences)$"), "campaigns.read"),         # a saved audience is only targeting choices, no people
+    ({"POST", "DELETE"}, R(r"^/business/audiences(/[^/]+)?$"), "campaigns.write"),
     ({"POST", "PUT", "PATCH", "DELETE"}, R(r"^/business/campaigns(/.*)?$"), "campaigns.write"),
 ]
 STEP_UP = {"billing.write": "payment", "leads.export": "export", "reports.export": "export"}

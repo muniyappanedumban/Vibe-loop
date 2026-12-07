@@ -5,7 +5,7 @@
 set -uo pipefail
 BASE="${1:-http://127.0.0.1:8000}"; STEPS="${2:-10 25 50 100 200}"; MIN="${3:-2}"
 PY="${PY:-backend/.venv/bin/python}"
-export VL_TOKEN=$(curl -s -X POST "$BASE/auth/login" -H 'content-type: application/json' -d "{\"email\":\"${USER_EMAIL:-riya@vibeloop.app}\",\"password\":\"${DEMO_PASSWORD:-Vibeloop2026}\"}" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["token"])')
+export VL_TOKEN=$(curl -s -X POST "$BASE/auth/login" -H 'content-type: application/json' -d "{\"email\":\"${USER_EMAIL:-riya@vibeloop.app}\",\"password\":\"${SEED_PASSWORD:?set SEED_PASSWORD}\"}" | "$PY" -c 'import json,sys; print(json.load(sys.stdin)["token"])')
 for c in $STEPS; do
   out=$("$PY" scripts/loadtest/soak.py --base "$BASE" --minutes "$MIN" --concurrency "$c" --pause 0 2>/dev/null | tail -1)
   "$PY" - "$c" "$MIN" "$out" <<'PY'

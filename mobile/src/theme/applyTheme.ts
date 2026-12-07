@@ -5,6 +5,8 @@ import { Platform, DevSettings } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, PRISM, R, T, VIVID, S, ICON } from './tokens';
 import { CC, AQUA, BUBBLE_THEMES } from '../chat/theme';
+import { design, dressed, type Designs } from './designs';
+import { ELEVEN, isEleven } from './eleven';
 
 /** EM-04 design tokens (vibeloop3 #360). All optional: an absent token keeps the built-in value. Validated (incl. WCAG
  *  contrast) on the server; the app re-checks shapes and ignores anything unexpected. */
@@ -12,9 +14,9 @@ export type Tokens = { border?: string; button?: string; buttonInk?: string; car
   type?: { scale?: number; bodySize?: number; headingWeight?: number; bodyWeight?: number };
   sizes?: { icon?: number; cardRadius?: number; buttonRadius?: number; spacing?: number; screenPadding?: number };
   motion?: { enabled?: boolean; durationMs?: number; transition?: string }; variants?: Record<string, string>;
-  dark?: { bg?: string; surface?: string; ink?: string; border?: string; card?: string }; logo?: string; splash?: { text?: string; image?: string; bg?: string } };
+  dark?: { bg?: string; surface?: string; ink?: string; border?: string; card?: string; primary?: string }; logo?: string; splash?: { text?: string; image?: string; bg?: string } };
 export type ModTheme = Tokens & { preset?: string; primary: string; secondary: string; tertiary?: string; accent: string; bg: string; surface: string; ink: string; navStyle: string; radius: 'sharp' | 'soft' | 'round'; density?: 'compact' | 'comfy' };
-export type Theme = { social: ModTheme; chat: ModTheme; hash?: string; campaign?: { key: string; name: string; endAt: number } | null };
+export type Theme = { social: ModTheme; chat: ModTheme; hash?: string; campaign?: { key: string; name: string; endAt: number } | null; designs?: Designs | null };
 export const TOKENS: { social: Tokens; chat: Tokens } = { social: {}, chat: {} };  // read by components that use variants/motion/logo
 const KEY = 'vibeloop-theme-applied';
 const HEX = /^#[0-9a-fA-F]{6}$/;
@@ -41,6 +43,9 @@ export function applyTheme(t: Theme | null) {
     NAV.chat = c.navStyle === 'pill' ? 'pill' : 'dock';
   }
   if (c) applyTokens(c, 'chat');
+  if (isEleven(design())) { (PRISM as any).fill(C.violet); (VIVID as any).fill(C.violet); (AQUA as any).fill(CC.teal); BUBBLE_THEMES.aqua = [CC.teal, CC.teal]; }   // the eleven use one flat main colour, not a blend
+  const dn = design(), font = isEleven(dn) ? ELEVEN[dn].font?.[Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web'] : undefined;
+  if (font) for (const k of ['h1', 'h2', 'h3'] as const) (T[k] as any).fontFamily = font;   // headings only: reading text keeps the phone's own font (every Indian script is in it)
 }
 const num = (v: any, lo: number, hi: number) => (typeof v === 'number' && v >= lo && v <= hi ? v : undefined);
 function applyTokens(t: Tokens, mod: 'social' | 'chat') {
@@ -76,7 +81,8 @@ export async function syncTheme(t: Theme | undefined) {
   const cur = await loadAppliedTheme();
   if (cur?.hash === t.hash) return false;
   await AsyncStorage.setItem(KEY, JSON.stringify(t));
-  if (!cur) { applyTheme(t); return false; } // first run: tokens not yet used heavily; next launch is fully themed
+  // first run: the screens' styles already exist; put dark mode back on top, or a dark phone gets light pages with dark cards
+  if (!cur) { applyTheme(dressed(t)); require('./appearance').applyAppearance(); return false; }
   reloading = true;
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return true; }
   try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch { reloading = false; } }

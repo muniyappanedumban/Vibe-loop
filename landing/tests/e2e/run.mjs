@@ -20,11 +20,11 @@ const consoleErrors = [];
 for (const ctx of [desktop, mobile]) ctx.on('page', p => { p.on('console', m => m.type() === 'error' && consoleErrors.push(`${p.url()}: ${m.text()}`)); p.on('pageerror', e => consoleErrors.push(`${p.url()}: ${e}`)); });
 const page = await desktop.newPage();
 
-await check('J1 home explains VibeLoop and the Dendo relationship', async () => {
+await check('J1 home explains VibeLoop and where it is made', async () => {
   await page.goto(base + '/');
   assert(await page.locator('.hero').innerText().then(t => t.includes('VibeLoop puts both sides')), 'hero does not explain VibeLoop');
-  assert(await page.locator('.pill').getByText('A product of Dendo · crafted in Dharmapuri, Tamil Nadu').isVisible(), 'Dendo endorsement missing');
-  assert(await page.locator('footer').getByText('© ', { exact: false }).getByText(/VibeLoop is a product of Dendo/).isVisible(), 'footer brand line missing');
+  assert(await page.locator('.pill').getByText('Crafted in Dharmapuri, Tamil Nadu').isVisible(), 'made-in line missing');
+  assert(await page.locator('footer').getByText(/© \d{4} VibeLoop\./).isVisible(), 'footer brand line missing');
 });
 
 await check('J2 feature pages open and navigate back', async () => {
@@ -185,6 +185,17 @@ await check('SEO: unique descriptions, robots.txt blocks crawling without a veri
   return 'robots.txt: ' + robots.split('\n')[0];
 });
 
+await check('R100 English only: every built page is lang en-IN, links no other-language version, shows no other script', async () => {
+  for (const r of ROUTES) {
+    const html = await (await page.request.get(base + r.path)).text();
+    assert(/<html lang="en-IN"/.test(html), `${r.path}: html lang is not en-IN`);
+    const alts = [...html.matchAll(/hreflang="([^"]+)"/g)].map(m => m[1]).filter(h => h !== 'en-IN' && h !== 'x-default');
+    assert(!alts.length, `${r.path}: hreflang ${alts.join(', ')}`);
+    assert(!/[\u0900-\u0DFF\u0600-\u06FF]/.test(html.replace(/<script[\s\S]*?<\/script>/g, '')), `${r.path}: text in an Indic or Urdu script`);
+  }
+  return `${ROUTES.length} routes`;
+});
+
 await check('No-JS: prerendered HTML contains real page content', async () => {
   const ctx = await browser.newContext({ javaScriptEnabled: false });
   const p = await ctx.newPage(); await p.goto(base + '/features/hoods');
@@ -218,9 +229,9 @@ await check('Numbered steps stay inside the text column on a phone (/delete-acco
 });
 
 await check('Partner apps are only shown: ordering and paying happen in the partner app (owner ask #81)', async () => {
-  await page.goto(base + '/products/dendo');
+  await page.goto(base + '/products/nxa-ride');
   const t = await page.locator('main').innerText();
-  assert(/VibeLoop only shows it here: you order and pay inside Dendo, with its own account/.test(t), 'the product page does not say where ordering and paying happen');
+  assert(/VibeLoop only shows it here: you book and pay inside Nxa Ride, with its own account/.test(t), 'the product page does not say where ordering and paying happen');
   assert(!(await page.locator('main form, main [data-checkout]').count()), 'a product page has a form or checkout of its own');
 });
 

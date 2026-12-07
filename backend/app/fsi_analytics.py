@@ -15,10 +15,10 @@ Never per person: counts only, and an interest picked by fewer than K_MIN people
 Not measured yet: feed impressions aren't logged, so recommendation CTR can't be computed honestly — the response says so."""
 import csv
 import io
-from typing import Literal
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
-from sqlalchemy import select, func, and_, Integer, cast
+from sqlalchemy import select, func, Integer, cast
+import secrets
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -29,13 +29,14 @@ router = APIRouter()
 ANA = perm("analytics")
 DAY = 86_400_000
 K_MIN = 20
+ROWS = 32      # a day's feed impressions are spread over this many rows; impressions() adds them up
 
 
 def count_impressions(db: Session, module: str, n: int, mode: str = "foryou"):
     """Aggregate feed impressions per UTC day, module and mode — numbers only, no person, no post ids. One atomic upsert."""
     if n <= 0: return
     from sqlalchemy import text
-    key = f"{_day(M.now_ms())}:{module}:{mode}"[:80]
+    key = f"{_day(M.now_ms())}:{module}:{mode}:{secrets.randbelow(ROWS)}"[:80]      # one row would make every feed request in the country wait for the one before
     try:
         with db.begin_nested():
             db.execute(text("""INSERT INTO kv (ns, key, value) VALUES ('feedImpressions', :k, CAST(:v AS JSON))

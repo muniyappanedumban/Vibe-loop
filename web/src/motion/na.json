@@ -1,0 +1,450 @@
+{
+ "ads.r72_ads_manager_web_account_switcher_copied_chip": {
+  "screen": "AccountSwitcher",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_account_switcher_primary_ready": {
+  "screen": "AccountSwitcher",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_analytics_copied_chip": {
+  "screen": "Analytics",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_analytics_hint_bubble": {
+  "screen": "Analytics",
+  "reason": "no field with a hint or help line on this screen"
+ },
+ "ads.r72_ads_manager_web_analytics_primary_ready": {
+  "screen": "Analytics",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_article_copied_chip": {
+  "screen": "Article",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_article_hint_bubble": {
+  "screen": "Article",
+  "reason": "no field with a hint or help line on this screen"
+ },
+ "ads.r72_ads_manager_web_article_primary_ready": {
+  "screen": "Article",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_audiences_copied_chip": {
+  "screen": "Audiences",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_audiences_hint_bubble": {
+  "screen": "Audiences",
+  "reason": "no field with a hint or help line on this screen"
+ },
+ "ads.r72_ads_manager_web_billing_page_copied_chip": {
+  "screen": "BillingPage",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_brands_copied_chip": {
+  "screen": "Brands",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_brands_hint_bubble": {
+  "screen": "Brands",
+  "reason": "no field with a hint or help line on this screen"
+ },
+ "ads.r72_ads_manager_web_brands_primary_ready": {
+  "screen": "Brands",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_breakdown_tab_slide": {
+  "screen": "CampaignDetail",
+  "reason": "no breakdown tabs on this screen; the time-window tabs are WindowReport's own (vibeloop1 decision)"
+ },
+ "ads.r72_ads_manager_web_campaign_duplicate_copied_chip": {
+  "screen": "CampaignDuplicate",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_campaign_edit_copied_chip": {
+  "screen": "CampaignEdit",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_campaign_table_copied_chip": {
+  "screen": "CampaignTable",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_campaign_table_primary_ready": {
+  "screen": "CampaignTable",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_campaign_wizard_copied_chip": {
+  "screen": "CampaignWizard",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_campaigns_copied_chip": {
+  "screen": "Campaigns",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_compose_copied_chip": {
+  "screen": "Compose",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_create_hub_copied_chip": {
+  "screen": "CreateHub",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_create_hub_hint_bubble": {
+  "screen": "CreateHub",
+  "reason": "no field with a hint or help line on this screen"
+ },
+ "ads.r72_ads_manager_web_create_hub_primary_ready": {
+  "screen": "CreateHub",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_creative_form_copied_chip": {
+  "screen": "CreativeForm",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_creatives_copied_chip": {
+  "screen": "Creatives",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_dashboard_copied_chip": {
+  "screen": "Dashboard",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_dashboard_hint_bubble": {
+  "screen": "Dashboard",
+  "reason": "no field with a hint or help line on this screen"
+ },
+ "ads.r72_ads_manager_web_form_builder_copied_chip": {
+  "screen": "FormBuilder",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_form_inbox_copied_chip": {
+  "screen": "FormInbox",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_form_inbox_primary_ready": {
+  "screen": "FormInbox",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_hush_landing_copied_chip": {
+  "screen": "HushLanding",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_hush_landing_header_shadow": {
+  "screen": "HushLanding",
+  "reason": "signed-out screen has no header bar"
+ },
+ "ads.r72_ads_manager_web_hush_landing_hint_bubble": {
+  "screen": "HushLanding",
+  "reason": "no field with a hint or help line on this screen"
+ },
+ "ads.r72_ads_manager_web_hush_landing_primary_ready": {
+  "screen": "HushLanding",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_installs_copied_chip": {
+  "screen": "Installs",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_installs_hint_bubble": {
+  "screen": "Installs",
+  "reason": "no field with a hint or help line on this screen"
+ },
+ "ads.r72_ads_manager_web_invoice_detail_hint_bubble": {
+  "screen": "InvoiceDetail",
+  "reason": "no field with a hint or help line on this screen"
+ },
+ "ads.r72_ads_manager_web_invoice_detail_primary_ready": {
+  "screen": "InvoiceDetail",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_invoices_copied_chip": {
+  "screen": "Invoices",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_invoices_hint_bubble": {
+  "screen": "Invoices",
+  "reason": "no field with a hint or help line on this screen"
+ },
+ "ads.r72_ads_manager_web_invoices_primary_ready": {
+  "screen": "Invoices",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_lead_forms_copied_chip": {
+  "screen": "LeadForms",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_leads_copied_chip": {
+  "screen": "Leads",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_leads_primary_ready": {
+  "screen": "Leads",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_learn_copied_chip": {
+  "screen": "Learn",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_learn_hint_bubble": {
+  "screen": "Learn",
+  "reason": "no field with a hint or help line on this screen"
+ },
+ "ads.r72_ads_manager_web_learn_primary_ready": {
+  "screen": "Learn",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_library_copied_chip": {
+  "screen": "Library",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_library_primary_ready": {
+  "screen": "Library",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_location_panel_copied_chip": {
+  "screen": "LocationPanel",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_location_panel_primary_ready": {
+  "screen": "LocationPanel",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_logo_upload_reveal": {
+  "screen": "Profile",
+  "reason": "no logo on the business profile page; brands carry their own (vibeloop1 decision)"
+ },
+ "ads.r72_ads_manager_web_objective_tile_check": {
+  "screen": "CampaignWizard",
+  "reason": "the goal is a labelled select, not tiles: nothing to tick"
+ },
+ "ads.r72_ads_manager_web_onboard_copied_chip": {
+  "screen": "Onboard",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_onboard_step_dots": {
+  "screen": "Onboard",
+  "reason": "a one-page form: there are no steps to show (vibeloop1 decision)"
+ },
+ "ads.r72_ads_manager_web_org_page_copied_chip": {
+  "screen": "OrgPage",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_payment_result_copied_chip": {
+  "screen": "PaymentResult",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_payment_result_hint_bubble": {
+  "screen": "PaymentResult",
+  "reason": "no field with a hint or help line on this screen"
+ },
+ "ads.r72_ads_manager_web_payment_result_primary_ready": {
+  "screen": "PaymentResult",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_polygon_picker_copied_chip": {
+  "screen": "PolygonPicker",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_polygon_picker_primary_ready": {
+  "screen": "PolygonPicker",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_preview_copied_chip": {
+  "screen": "Preview",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_preview_hint_bubble": {
+  "screen": "Preview",
+  "reason": "no field with a hint or help line on this screen"
+ },
+ "ads.r72_ads_manager_web_preview_primary_ready": {
+  "screen": "Preview",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_profile_hint_bubble": {
+  "screen": "Profile",
+  "reason": "no field with a hint or help line on this screen"
+ },
+ "ads.r72_ads_manager_web_profile_primary_ready": {
+  "screen": "Profile",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_radius_picker_copied_chip": {
+  "screen": "RadiusPicker",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_radius_picker_primary_ready": {
+  "screen": "RadiusPicker",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_refunds_copied_chip": {
+  "screen": "Refunds",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_refunds_primary_ready": {
+  "screen": "Refunds",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_settings_copied_chip": {
+  "screen": "Settings",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_settings_hint_bubble": {
+  "screen": "Settings",
+  "reason": "no field with a hint or help line on this screen"
+ },
+ "ads.r72_ads_manager_web_settings_primary_ready": {
+  "screen": "Settings",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_sign_in_copied_chip": {
+  "screen": "SignIn",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_sign_in_header_shadow": {
+  "screen": "SignIn",
+  "reason": "signed-out screen has no header bar"
+ },
+ "ads.r72_ads_manager_web_step_up_sheet_copied_chip": {
+  "screen": "StepUpSheet",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_support_copied_chip": {
+  "screen": "Support",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_targeting_extra_copied_chip": {
+  "screen": "TargetingExtra",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_targeting_extra_primary_ready": {
+  "screen": "TargetingExtra",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_tickets_copied_chip": {
+  "screen": "Tickets",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_versions_copied_chip": {
+  "screen": "Versions",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r72_ads_manager_web_versions_primary_ready": {
+  "screen": "Versions",
+  "reason": "no primary button on this screen"
+ },
+ "ads.r72_ads_manager_web_window_report_copied_chip": {
+  "screen": "WindowReport",
+  "reason": "no Copy action on this screen"
+ },
+ "ads.r132_ads_manager_web_trustcheck_hint_bubble": {
+  "screen": "Trustcheck",
+  "reason": "no field with a hint on this screen"
+ },
+ "ads.r132_ads_manager_web_trustcheck_copied_chip": {
+  "screen": "Trustcheck",
+  "reason": "nothing to copy on this screen"
+ },
+ "ads.r132_ads_manager_web_advertiser_type_hint_bubble": {
+  "screen": "AdvertiserType",
+  "reason": "no field with a hint on this screen"
+ },
+ "ads.r132_ads_manager_web_advertiser_type_primary_ready": {
+  "screen": "AdvertiserType",
+  "reason": "no main action button on this screen"
+ },
+ "ads.r132_ads_manager_web_advertiser_type_copied_chip": {
+  "screen": "AdvertiserType",
+  "reason": "nothing to copy on this screen"
+ },
+ "ads.r132_ads_manager_web_studio_creatives_hint_bubble": {
+  "screen": "StudioCreatives",
+  "reason": "no field with a hint on this screen"
+ },
+ "ads.r132_ads_manager_web_studio_creatives_primary_ready": {
+  "screen": "StudioCreatives",
+  "reason": "no main action button on this screen"
+ },
+ "ads.r132_ads_manager_web_studio_creatives_copied_chip": {
+  "screen": "StudioCreatives",
+  "reason": "nothing to copy on this screen"
+ },
+ "ads.r132_ads_manager_web_studio_creatives_focus_ring": {
+  "screen": "StudioCreatives",
+  "reason": "nothing on this screen takes keyboard focus"
+ },
+ "ads.r132_ads_manager_web_outcome_billing_copied_chip": {
+  "screen": "OutcomeBilling",
+  "reason": "nothing to copy on this screen"
+ },
+ "ads.r132_ads_manager_web_grievance_hint_bubble": {
+  "screen": "Grievance",
+  "reason": "no field with a hint on this screen"
+ },
+ "ads.r132_ads_manager_web_grievance_primary_ready": {
+  "screen": "Grievance",
+  "reason": "no main action button on this screen"
+ },
+ "ads.r132_ads_manager_web_grievance_copied_chip": {
+  "screen": "Grievance",
+  "reason": "nothing to copy on this screen"
+ },
+ "ads.r72_ads_manager_web_sign_in_hint_bubble": {
+  "screen": "SignIn",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_campaign_table_hint_bubble": {
+  "screen": "CampaignTable",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_campaigns_hint_bubble": {
+  "screen": "Campaigns",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_versions_hint_bubble": {
+  "screen": "Versions",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_versions_focus_ring": {
+  "screen": "Versions",
+  "reason": "nothing on this screen takes keyboard focus"
+ },
+ "ads.r72_ads_manager_web_library_hint_bubble": {
+  "screen": "Library",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_leads_hint_bubble": {
+  "screen": "Leads",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_window_report_hint_bubble": {
+  "screen": "WindowReport",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_account_switcher_panels_rise": {
+  "screen": "AccountSwitcher",
+  "reason": "no card or block on this screen"
+ },
+ "ads.r72_ads_manager_web_account_switcher_hint_bubble": {
+  "screen": "AccountSwitcher",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_polygon_picker_panels_rise": {
+  "screen": "PolygonPicker",
+  "reason": "no card or block on this screen"
+ },
+ "ads.r72_ads_manager_web_form_inbox_hint_bubble": {
+  "screen": "FormInbox",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_ticket_view_hint_bubble": {
+  "screen": "TicketView",
+  "reason": "no hint text inside a field on this screen"
+ },
+ "ads.r72_ads_manager_web_step_up_sheet_hint_bubble": {
+  "screen": "StepUpSheet",
+  "reason": "no hint text inside a field on this screen"
+ }
+}

@@ -5,7 +5,7 @@ charges with (policy(): admin CPM rate / minimum budget, or the price book when 
 Honest: an estimate. The CPM rate is locked only when staff approve the campaign; impressions depend on who is around and on the auction.
 GST is inside the wallet amount (inclusive), the same split the invoice uses. Behind the Ads Manager master like every /business route."""
 from typing import Literal
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M
@@ -37,10 +37,11 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if b.endAt <= b.startAt: problems.append("The end must be after the start")
     bad = [p for p in b.placements if p not in (pol.get("placements") or [])]
     if bad: problems.append("Not offered right now: " + ", ".join(sorted(set(bad))))
-    days = max(1, -(-(b.endAt - b.startAt) // DAY)) if b.endAt > b.startAt else 0
+    days = _dates(b.startAt, b.endAt) if b.endAt > b.startAt else 0
     # R82: the same price() the approval locks in (place rate for the targeted states + platform fees), so quote == charge.
     from .ad_pricing import price
-    pr = price(pol, b.targeting)
+    from .ad_zones import clean
+    pr = price(pol, clean(b.targeting), db)
     out = {"pricing": b.pricing, "budget": b.budget, "days": days, "gst": _gst(db, b.budget), "slab": pr["slab"], "fees": pr["fees"] if b.pricing == "cpm" else [],
            "notes": [], "lines": []}
     cpm = pr["cpm"]
@@ -63,4 +64,45 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
         out["notes"] = ["The whole amount is taken from your wallet at the start time, after approval."]
     out["lines"].append({"label": "GST included" if out["gst"]["applied"] else "GST", "amount": out["gst"]["tax"]})
     out |= {"ok": not problems, "problems": problems}
+    return out
+
+
+# R136 item 4 (features.billPreview, OFF): what one saved campaign can cost, at every status (a draft too). Amounts are paise; nothing is stored or charged.
+UNIT = {"cpm": ("1,000 people shown", "Price per 1,000 people shown"), "cpc": ("click", "Highest price per click"), "cpv": ("view", "Highest price per view"),
+        "cpl": ("lead", "Price per lead"), "cpi": ("verified install", "Price per verified install"), "cpd": ("download", "Price per download")}
+
+def _dates(start: int, end: int) -> int:
+    """India dates a campaign touches: the daily cap starts again at midnight in India, so 6 pm to 6 pm can spend two of them."""
+    n = lambda ms: (ms + 19_800_000) // DAY
+    return max(1, n(end - 1) - n(start) + 1)
+
+@router.get("/business/campaigns/{cid}/bill-preview")
+def bill_preview(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from . import ads_auction as AU
+    from .ad_pricing import price
+    from .price_book import _gst
+    from .realtime import feature
+    from .routes_advertisers import owned_campaign, policy, wallet
+    if not feature(db, u, "billPreview"): raise HTTPException(404, "Not found")
+    adv, c = owned_campaign(db, u, cid); days = _dates(c.start_at, c.end_at); bid = db.get(AU.AdBid, c.id)
+    kind = "fixed" if c.pricing == "fixed" else (bid.bid_type if bid else "cpm")
+    if kind == "fixed": lines = [{"code": "ads.fixed", "label": "Fixed price", "amount": c.budget, "unit": "campaign"}]
+    elif bid: lines = [{"code": f"ads.{kind}", "label": UNIT[kind][1], "amount": bid.max_bid, "unit": UNIT[kind][0]}]
+    elif c.cpm_rate: lines = [{"code": "ads.cpm", "label": UNIT["cpm"][1], "amount": c.cpm_rate, "unit": UNIT["cpm"][0]}]      # locked when staff approved it
+    else:
+        pr = price(policy(db), c.targeting, db)
+        lines = [{"code": "ads.cpm", "label": UNIT["cpm"][1], "amount": pr["base"], "unit": UNIT["cpm"][0]}, *({"code": f"ads.fee.{f['id']}", "label": f["name"], "amount": f["amount"], "unit": UNIT["cpm"][0]} for f in pr["fees"])]
+    most = c.budget if kind == "fixed" or not c.daily_cap else min(c.budget, c.daily_cap * days); g = _gst(db, most)
+    left = max(0, most - c.spent); out = {"type": kind, "targeting": c.targeting, "days": days, "lines": lines, "taxPct": g["rateBps"] / 100, "tax": g["tax"], "taxIncluded": True, "totalMax": most,
+           "paymentNeeded": max(0, left - wallet(db, adv.id)) if c.status not in ("completed", "cancelled") else 0,
+           "refundTerms": "The whole price is taken from your ad wallet when the campaign starts. Staff decide about refunds after that." if kind == "fixed" else "Only what was delivered is taken from your ad wallet. The rest stays there."}
+    if c.objective == "app_installs" or kind in ("cpi", "cpd"):
+        from sqlalchemy import func, select
+        from .routes_ad_measure import AdConversion as V
+        n = dict(db.execute(select(V.event, func.count()).where(V.campaign_id == c.id, V.attribution != "none").group_by(V.event)).all())
+        out["counts"] = {"clicks": c.clicks, "downloads": n.get("download", 0), "verifiedInstalls": n.get("app_install", 0), "billedOn": {"cpi": "verifiedInstalls", "cpd": "downloads", "cpc": "clicks"}.get(kind)}
+        from . import ad_numbers as NUM, ad_outcomes as AO
+        if NUM.on(db):      # few people must not be told apart: only what was charged stays (None = hidden)
+            paid = AO.outcomes(db, c.id); k = out["counts"]["billedOn"]; real = {"clicks": c.clicks, "downloads": paid["downloads"], "verifiedInstalls": paid["installs"]}
+            out["counts"] = {**{x: real[x] if x == k else None for x in real}, "billedOn": k}
     return out

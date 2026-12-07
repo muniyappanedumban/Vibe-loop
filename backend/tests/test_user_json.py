@@ -121,6 +121,12 @@ def test_closed_who(k, v):
     assert load("settings", {"hush": {k: v}}).settings["hush"][k] == "friends"
 
 
+@pytest.mark.parametrize("v", ["x", 5, {}, [], "false"])
+def test_closed_call_address(v):
+    assert load("settings", {"hush": {"hideCallAddress": v}}).settings["hush"] == {"hideCallAddress": True}
+    assert load("settings", {"hush": {"hideCallAddress": False}}).settings["hush"] == {"hideCallAddress": False}
+
+
 @pytest.mark.parametrize("v", ["x", 5, [], True])
 def test_closed_whole_objects(v):
     h = load("settings", {"hush": v}).settings["hush"]; assert (h["photoVisibility"], h["whoCanCall"], h["typingVisible"], h["notif"]["previews"]) == ("friends", "friends", False, False)
@@ -222,6 +228,7 @@ def writers(mp):
         for n in ("_need", "_on"): mp.setattr(mod, n, lambda *a, **k: True, raising=False)
     mp.setattr(RT, "ua", lambda db, k, *a: {"spam.autoRestrict": True, "privacy.deletionGraceDays": 30}.get(k, True)); mp.setattr(SEC, "ua", lambda *a: True); mp.setattr(SEC, "encrypt", lambda x: "enc:" + x); mp.setattr(SEC, "enforce", lambda *a: None)
     mp.setattr(SEC, "event", lambda *a: None); mp.setattr(SEC, "new_recovery_codes", lambda *a: []); mp.setattr(PS, "_visible_user", lambda u: True)
+    mp.setattr(INT, "catalog", lambda *a: [])      # the admin's own list of interests isn't what is tested here
     me = M.User(id="u", handle="@u", email="u@u", name="u", role="creator", settings={}, social={}, profile={}, suspended=False)
     conv = M.Conv(id="c1", group=True, members=["u"]); friend = M.User(id="f1"); db = FakeDB(User=friend, Conv=conv, Campaign=object(), rows=["f1"])
     ids = FakeDB(User=friend, Conv=conv, rows=[friend]); convs = FakeDB(User=friend, Conv=conv, rows=[conv]); cid = FakeDB(Conv=conv, rows=["c1"])
@@ -241,7 +248,7 @@ def writers(mp):
            ("duets", lambda: RD.account_setting(RD.AllowIn(allow=True), me, db)), ("recall", lambda: SIG.clear_recently_viewed(me, db)),
            ("restrict", lambda: RT.flag(db, me, "spam", "x")), ("suspend", lambda: me.__setattr__("settings", {**me.settings, "suspendedAt": M.now_ms()})),
            ("delete", lambda: RT.request_delete(RT.DeleteIn(confirm="@u"), Req(), me, FakeDB())),
-           ("2fa setup", lambda: SEC.mfa_setup(me, db)), ("2fa on", lambda: (mp.setattr(SEC, "totp_match", lambda *a: 58_000_000), mp.setattr(SEC, "decrypt", lambda x: "S"), mp.setattr(SEC, "enforce", lambda *a, **k: None), mp.setattr("app.kvutil.kv_put", lambda *a, **k: None),
+           ("2fa setup", lambda: (mp.setattr("app.stepup.fresh", lambda *a: True), SEC.mfa_setup(u=me, db=db))), ("2fa on", lambda: (mp.setattr(SEC, "totp_match", lambda *a: 58_000_000), mp.setattr(SEC, "decrypt", lambda x: "S"), mp.setattr(SEC, "enforce", lambda *a, **k: None), mp.setattr("app.kvutil.kv_put", lambda *a, **k: None),
                               me.__setattr__("totp_secret", None), SEC.mfa_enable(SEC.CodeIn(code="123456"), Req(), me, db))),   # a used code is kept in its own row now, not in settings; switching on is what writes them
            ("search engines", lambda: PS.put_seo(PS.SeoIn(indexProfile=True), me, db)), ("hide ad", lambda: RA.hide_ad("c", me, db)), ("unhide ad", lambda: RA.unhide_ad("c", me, db)),
            ("ad prefs", lambda: RA.put_ad_prefs(RA.AdPrefsIn(personalized=False), me, db)), ("feed dial", lambda: S2.put_dial(S2.DialIn(friends=0.4, hype=1.0, boosts=False), me, db) if hasattr(S2, "put_dial") else None),
@@ -470,3 +477,4 @@ def test_show_settings_search_is_a_kept_yes_no():
     assert UJ.clean("settings", {"showSettingsSearch": False})["showSettingsSearch"] is False
     with pytest.raises(HTTPException) as e: UJ.accept("settings", {"showSettingsSearch": "no"})
     assert e.value.status_code == 422
+

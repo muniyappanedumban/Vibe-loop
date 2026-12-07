@@ -1,5 +1,5 @@
 import time, uuid
-from sqlalchemy import LargeBinary, Index, String, Integer, Float, Boolean, JSON, ForeignKey, Text, UniqueConstraint, BigInteger, text
+from sqlalchemy import event, text as sql_text, LargeBinary, Index, String, Integer, Float, Boolean, JSON, ForeignKey, Text, UniqueConstraint, BigInteger, text
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
 from .user_json import Clean
@@ -14,7 +14,14 @@ class User(Base):
     phone: Mapped[str | None] = mapped_column(String(16), nullable=True)
     phone_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
-    __table_args__ = (Index("uq_users_phone", "phone", unique=True, postgresql_where=text("phone IS NOT NULL")),)
+    short_id: Mapped[str | None] = mapped_column(String(5), nullable=True)   # R138 A: the 5-character public ID (short_id.py); NULL until features.short_id
+    # R113 (pii.py): email/phone encrypted at rest + a keyed blind index for exact lookups. Written with every change of email/phone (dual
+    # write); read only while security.piiEncrypted is on. The plain columns stay until the owner says otherwise (never dropped by code).
+    email_enc: Mapped[str | None] = mapped_column(Text, nullable=True); email_bidx: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    phone_enc: Mapped[str | None] = mapped_column(Text, nullable=True); phone_bidx: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    __table_args__ = (Index("uq_users_phone", "phone", unique=True, postgresql_where=text("phone IS NOT NULL")),
+                      Index("uq_users_phone_bidx", "phone_bidx", unique=True, postgresql_where=text("phone_bidx IS NOT NULL")),
+                      Index("uq_users_short_id", "short_id", unique=True, postgresql_where=text("short_id IS NOT NULL")))
     handle: Mapped[str] = mapped_column(String(60), unique=True, index=True)
     name: Mapped[str] = mapped_column(String(120))
     password_hash: Mapped[str] = mapped_column(String(300))
@@ -327,6 +334,7 @@ class Conv(Base):
     state: Mapped[dict] = mapped_column(JSON, default=dict)  # {userId: {folder, muted, pinned, locked, theme, request, lastRead}}
     fade_sec: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_by: Mapped[str] = mapped_column(String(40), default=""); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    last_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)   # R104: newest delivered message (inbox order and paging); None = never since
     module: Mapped[str] = mapped_column(String(8), default="hush", server_default="hush")          # R44: where it was started (badge)
     pair_key: Mapped[str | None] = mapped_column(String(90), nullable=True)           # R44: the one 1:1 chat of two people
     visibility: Mapped[str] = mapped_column(String(10), default="private", server_default="private")  # R44 public groups
@@ -348,9 +356,14 @@ class ChatMsg(Base):
     opened_by: Mapped[list] = mapped_column(JSON, default=list)
     attachment: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # v4 kind=file {url,name,size,mime,kind}
     enc: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # v6 E2EE {v,nonce,box,senderKey} — opaque, never logged
-    # Curated P02/P18: {"fwd": n (count only, ≤5 — never who/where from), "hist": [{"t", "at"} ≤5 previous texts]}. Never set for enc.
-    meta: Mapped[dict | None] = mapped_column(JSON, nullable=True)
-    __table_args__ = (Index("ix_chat_messages_conv_at", "conv_id", "at"),)
+    # P02/P18: {"fwd": how often it was passed on (a count, never by whom), "hist": the last 5 earlier texts [{t, at}]}; goes with the text (_no_meta)
+    meta: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    __table_args__ = (Index("ix_chat_messages_conv_at", "conv_id", "at"), Index("ix_chat_messages_meta_sender", "sender", postgresql_where=sql_text("meta IS NOT NULL")))
+
+@event.listens_for(ChatMsg.deleted, "set")
+def _no_meta(m, value, old, initiator):
+    """Whoever takes a message away (its writer, a group admin, staff) takes its earlier texts too."""
+    if value: m.meta = None
 
 class Status(Base):
     __tablename__ = "statuses"
@@ -630,6 +643,39 @@ from sqlalchemy.dialects.postgresql import JSONB
 Index("ix_convs_members_gin", cast(Conv.members, JSONB), postgresql_using="gin")
 Index("ix_chats_members_gin", cast(Chat.members, JSONB), postgresql_using="gin")
 
+# R104 scale (vibeloop2; migration d5e7a9c1b3f4): trigram indexes for search. Expression indexes, so they are written as DDL here too
+# (create_all builds test databases); Alembic's compare skips expression indexes. Skipped quietly where pg_trgm is missing.
+from sqlalchemy import event, DDL
+def _trgm(table, name: str, expr: str):
+    event.listen(table, "after_create", DDL(
+        f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm') THEN CREATE INDEX IF NOT EXISTS {name} ON {table.name} USING gin ({expr} gin_trgm_ops); END IF; END $$;"
+    ).execute_if(dialect="postgresql"))
+_trgm(User.__table__, "ix_users_handle_trgm", "lower(handle)"); _trgm(User.__table__, "ix_users_name_trgm", "lower(name)")
+_trgm(Post.__table__, "ix_posts_text_trgm", "lower(text)"); _trgm(Town.__table__, "ix_towns_name_trgm", "lower(name)")
+_trgm(Town.__table__, "ix_towns_about_trgm", "lower(about)"); _trgm(Loop.__table__, "ix_loops_title_trgm", "lower(title)")      # migration c4e6f8a0b2d5, with the next four
+for _f in ("handle", "name"):
+    event.listen(User.__table__, "after_create", DDL(f"CREATE INDEX IF NOT EXISTS ix_users_{_f}_start ON users (lower({_f}) text_pattern_ops)").execute_if(dialect="postgresql"))
+    event.listen(User.__table__, "after_create", DDL(f"DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm') THEN CREATE INDEX IF NOT EXISTS ix_users_{_f}_verified_trgm ON users USING gin (lower({_f}) gin_trgm_ops) WHERE verified; END IF; END $$;").execute_if(dialect="postgresql"))
+for _f in ("owner", "status"):   # Studio jobs (migration d6f8b0c2e4a5)
+    event.listen(KV.__table__, "after_create", DDL(f"CREATE INDEX IF NOT EXISTS ix_kv_studiojob_{_f} ON kv ((value ->> '{_f}')) WHERE ns = 'studiojob'").execute_if(dialect="postgresql"))
+
+event.listen(Notice.__table__, "after_create", DDL("CREATE INDEX IF NOT EXISTS ix_notices_campaign ON notices ((params ->> 'campaign'), read) WHERE kind = 'campaign'").execute_if(dialect="postgresql"))   # campaigns.py
+# Rows of kv that belong to a person or a thing named inside the value: one partial index each, so one person's page never reads everybody's (kvutil.kv_by / kv_before).
+KV_BY = (("assistantConv", "user"), ("enq", "from"), ("enq", "to"), ("collab", "partner"), ("duet", "of"), ("scoped_code", "issuer"), ("gifs", "owner"), ("gifs", "media"),
+         ("gifs", "shared"), ("ctool", "author"), ("ctool", "from"), ("adMeasure", "keySha"), ("leadinv", "form"), ("org_invite", "userId"))
+KV_MS = (("assistantConv", "at"), ("enq", "at"), ("premiere", "startAt"))
+KV_PREFIX = ("acadone", "badgeReq", "config_hist", "hoodevent", "hoodrsvp", "hoodrules", "intapp", "leadinv", "mediaent", "org_invite", "r78grant", "r78winner")      # "everything of this person": the key starts with their id
+# A u0000 escape (or half an emoji) anywhere in a value makes ->> and JSONB fail, and with an index the saving too: every backslash-u becomes /u first, which is always valid JSON.
+KV_SAFE = r"CAST(replace(CAST(value AS TEXT), '\u', '/u') AS JSON)"
+def kv_text(f: str) -> str: return f"({KV_SAFE} ->> '{f}')"
+def kv_ms(f: str) -> str: return f"(CASE WHEN {kv_text(f)} ~ '^[0-9]{{1,18}}$' THEN CAST({kv_text(f)} AS BIGINT) END)"      # an old date text or 1.5 is simply not in it
+KV_SEATS = f"(CASE WHEN left(key, 6) = 'seats:' THEN CAST({KV_SAFE} AS JSONB) END)"
+def _kv_index(name: str, what: str): event.listen(KV.__table__, "after_create", DDL(f"CREATE INDEX IF NOT EXISTS {name} ON kv {what}").execute_if(dialect="postgresql"))
+_kv_index("ix_kv_key_prefix", f"(ns, key varchar_pattern_ops) WHERE ns IN {KV_PREFIX}")
+_kv_index("ix_kv_plans_seats", f"USING gin ({KV_SEATS}) WHERE ns = 'plans'")      # who has a seat on a plan
+for _n, _f in KV_BY: _kv_index(f"ix_kv_{_n.lower()}_{_f.lower()}", f"({kv_text(_f)}) WHERE ns = '{_n}'")
+for _n, _f in KV_MS: _kv_index(f"ix_kv_{_n.lower()}_{_f.lower()}", f"({kv_ms(_f)}) WHERE ns = '{_n}'")
+
 def has_member(col, uid: str):
     """SQL filter: JSON member list contains uid (uses the GIN index above)."""
     return cast(col, JSONB).contains([uid])
@@ -837,3 +883,19 @@ class CreditEntry(Base):
     by: Mapped[str] = mapped_column(String(40), default="system", server_default="system"); at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
     __table_args__ = (Index("ix_credit_entries_user_at", "user_id", "at"),
                       Index("uq_credit_entries_user_ref", "user_id", "ref", unique=True, postgresql_where=text("ref IS NOT NULL"), sqlite_where=text("ref IS NOT NULL")))
+
+
+# ---------- indexes for what is asked all the time (migration a7d3f1b9c5e2): here together, each is one line ----------
+Index("ix_post_reactions_post_key", PostReaction.post_id, PostReaction.key)      # every feed page counts the reactions of its posts
+Index("ix_post_reactions_at", PostReaction.at, postgresql_using="brin")          # written in order of time, so the smallest kind of index is enough
+Index("ix_notices_at", Notice.at, postgresql_using="brin")
+Index("ix_spark_views_viewer_at", SparkView.viewer_id, SparkView.at)
+Index("ix_chat_messages_send_at", ChatMsg.send_at, postgresql_where=text("send_at IS NOT NULL"))            # asked every 10 seconds: what is due
+Index("ix_chat_messages_sender_at", ChatMsg.sender, ChatMsg.at)      # the spam check of every first message, the storage page
+Index("ix_chat_messages_expires_at", ChatMsg.expires_at, postgresql_where=text("expires_at IS NOT NULL"))
+Index("ix_media_uses_ref_place", MediaUse.ref_id, MediaUse.place)
+Index("ix_users_created_at", User.created_at)
+Index("ix_orders_paid_at", Order.paid_at, postgresql_where=text("paid_at IS NOT NULL"))
+Index("ix_subscriptions_order_id", Subscription.order_id)
+Index("ix_subscriptions_status_renews", Subscription.status, Subscription.renews_at)
+Index("ix_speakup_tickets_target_id", Ticket.target_id)

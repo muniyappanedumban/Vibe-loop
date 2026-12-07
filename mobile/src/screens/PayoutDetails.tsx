@@ -1,5 +1,6 @@
 // #86 KYC-UI: creator payout details (GET/PUT /me/kyc). Legal name + PAN + a bank account (with IFSC) or a UPI id.
 // The server stores them encrypted and only ever returns masked values; any change goes back to "pending" review.
+import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
@@ -61,7 +62,7 @@ export function PayoutDetails({ navigation }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : !k ? <SkeletonCard media={false} /> : (<>
         <Card>
           <Row icon="shield" title={l!.t} sub={k.status === 'verified' ? 'Cashouts go to the account below' : k.status === 'pending' ? 'Finance usually checks within 2 working days' : k.status === 'rejected' ? (k.note || 'Please fix the details and send again') : k.required ? 'Needed before your first cashout' : 'Optional for now'}
-            right={<Tag label={l!.t.toUpperCase()} color={l!.tone} bg={l!.bg} />} />
+            right={<Ev motionKey="both.r72_shared_bank_verified_tick" kind="pop" when={k.status === 'verified'} trigger={k.status}><Tag label={l!.t.toUpperCase()} color={l!.tone} bg={l!.bg} /></Ev>} />
           {k.status !== 'none' ? (<>
             <Row icon="user" title={k.legalName ?? ''} sub={`PAN ${k.pan ?? ''}`} />
             {k.bank ? <Row icon="wallet" title={`Bank ${k.bank.account}`} sub={`IFSC ${k.bank.ifsc}`} /> : null}

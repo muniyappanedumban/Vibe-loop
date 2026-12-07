@@ -163,7 +163,8 @@ def swap_share(cid: str, b: SwapIn, u: M.User = Depends(current_user), db: Sessi
     if b.recipeId:
         from .routes_addons_b4 import B4Recipe
         src = db.get(B4Recipe, b.recipeId)
-        if not src or blocked_between(db, u.id, src.user_id): raise HTTPException(404, "Recipe not found")
+        from ..follow_only import personal_hidden
+        if not src or personal_hidden(db, u.id, src.user_id): raise HTTPException(404, "Recipe not found")
         card = B16RecipeCard(conv_id=c.id, user_id=u.id, source_id=src.id, title=src.title, minutes=src.minutes, servings=src.servings,
                              ingredients=list(src.ingredients or []), steps=list(src.steps or []), note=b.note.strip())
     else:
@@ -190,10 +191,11 @@ def swap_saved(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     need(db, u, F_RS, "Recipe Swap Chat")
     rows = db.scalars(select(B16RecipeCard).join(B16RecipeKeep, B16RecipeKeep.card_id == B16RecipeCard.id)
                       .where(B16RecipeKeep.user_id == u.id).order_by(B16RecipeKeep.at.desc()).limit(100)).all()
+    from ..private_chats import shut
     out = []
     for r in rows:
         c = db.get(M.Conv, r.conv_id)
-        if c and u.id in c.members: out.append(card_json(db, r, u))
+        if c and u.id in c.members and not shut(db, u, c): out.append(card_json(db, r, u))
     return out
 
 @router.delete("/addons/b16/recipes/{rid}")
@@ -369,7 +371,7 @@ def weather_board(db: Session, c: M.Conv, u: M.User) -> dict:
     return {"day": today(), "skies": [{"sky": s, "label": SKY_LABEL[s]} for s in SKIES], "forecast": fc, "forecastLabel": SKY_LABEL.get(fc) if fc else None,
             "counts": {s: sum(1 for r in now if r.sky == s) for s in SKIES}, "reported": len(now), "members": len(c.members),
             "mine": {"sky": by[u.id].sky, "note": by[u.id].note} if u.id in by else None,
-            "people": [{"user": who(db, m), "sky": by[m].sky if m in by else None, "note": by[m].note if m in by else ""} for m in c.members],
+            "people": [{"user": who(db, m), "id": by[m].id if m in by and m != u.id else None, "sky": by[m].sky if m in by else None, "note": by[m].note if m in by else ""} for m in c.members],
             "week": [{"day": d, "forecast": forecast([r.sky for r in rows if r.day == d]), "reports": sum(1 for r in rows if r.day == d)} for d in days]}
 
 @router.get("/addons/b16/convs/{cid}/weather")
@@ -384,7 +386,7 @@ def weather_set(cid: str, b: WeatherIn, u: M.User = Depends(current_user), db: S
     else: db.add(B16Weather(conv_id=c.id, user_id=u.id, day=d, sky=b.sky, note=b.note.strip()))
     db.commit()
     if b.sky == "stormy":  # a storm is a gentle cue for the group to check in
-        for m in others(c, u.id): push(m, f"Storm over {u.name}", "Their mood weather says stormy — maybe say hi", "MoodWeather", {"convId": c.id})
+        for m in others(c, u.id): push(m, "Mood Weather", f"{u.name} shared how today feels. Maybe say hi", "MoodWeather", {"convId": c.id})
     return weather_board(db, c, u)
 
 @router.delete("/addons/b16/convs/{cid}/weather")

@@ -5,7 +5,7 @@ export const TRACKS = ['video', 'voice', 'captions', 'translation', 'motion', 'b
 export type Track = typeof TRACKS[number];
 export const TRACK_NAMES: Record<Track, string> = { video: 'Video', voice: 'Voice', captions: 'Captions', translation: 'Translation', motion: 'Motion GFX', broll: 'B-roll', music: 'Music', sfx: 'Sound FX', animation: 'Animations', overlay: 'Overlays' };
 export type El = { id: string; track: Track; start: number; end: number; label: string; data?: Record<string, unknown>; hidden?: boolean; locked?: boolean; deleted?: boolean };
-export type Doc = { duration: number; els: El[] };
+export type Doc = { duration: number; els: El[]; posted?: boolean };   // posted: the video exists already, so it is shortened by a cut, never by a shorter axis
 export type Hist = { past: Doc[]; now: Doc; future: Doc[] };
 export const MIN_LEN = 0.2, HISTORY = 50;
 const clampEl = (e: El, dur: number): El => { const len = Math.max(MIN_LEN, e.end - e.start); const start = Math.min(Math.max(0, e.start), Math.max(0, dur - len)); return { ...e, start: +start.toFixed(2), end: +Math.min(dur, start + len).toFixed(2) }; };
@@ -30,3 +30,50 @@ export const redo = (h: Hist): Hist => (h.future.length ? { past: [...h.past, h.
 export const onTrack = (d: Doc, t: Track) => d.els.filter(e => e.track === t && !e.deleted).sort((a, b) => a.start - b.start);
 /** What the renderer gets: visible, not deleted. */
 export const forRender = (d: Doc) => d.els.filter(e => !e.deleted && !e.hidden);
+
+// ---------------- the same document on the server (video_edit.py): GET/PUT /posts/{id}/timeline ----------------
+type Item = { id: string; at: number; until: number } & Record<string, unknown>;
+export type SrvTrack = { id: string; kind: string; hidden?: boolean; locked?: boolean; items: Item[] };
+const KIND: Record<Track, string> = { video: 'video', voice: 'voice', captions: 'captions', translation: 'translation', motion: 'gfx', broll: 'broll', music: 'music', sfx: 'sfx', animation: 'gfx', overlay: 'overlay' };
+/** Server tracks → the app's document. `seconds`: the length of the video itself. A track locked elsewhere is shown locked and goes back unchanged. */
+export function fromServer(tracks: SrvTrack[], seconds: number): Doc {
+  const els: El[] = [];
+  for (const t of tracks) for (const i of t.items) {
+    const { id, at, until, label, track, hidden, locked, ...data } = i;
+    const tr = TRACKS.find(x => x === track && KIND[x] === t.kind) ?? TRACKS.find(x => KIND[x] === t.kind);
+    if (tr) els.push({ id, track: tr, start: at, end: until, label: String(label ?? data.text ?? TRACK_NAMES[tr]), data, hidden: !!(hidden || t.hidden), locked: !!(locked || t.locked) });
+  }
+  return { duration: seconds, els, posted: true };
+}
+export function toServer(d: Doc, old: SrvTrack[] = []): SrvTrack[] {
+  const fixed = old.filter(t => t.locked), held = new Set(fixed.flatMap(t => t.items.map(i => i.id))), used = new Set(fixed.map(t => t.id)), out: SrvTrack[] = [];
+  for (const kind of [...new Set(Object.values(KIND))]) {
+    const items: Item[] = d.els.filter(e => !e.deleted && KIND[e.track] === kind && !held.has(e.id)).sort((a, b) => a.start - b.start)
+      .map(e => ({ ...e.data, ...(e.track === 'captions' && !e.data?.text && e.label !== TRACK_NAMES.captions ? { text: e.label } : {}), id: e.id, at: e.start, until: e.end, label: e.label, track: e.track, ...(e.hidden ? { hidden: true } : {}), ...(e.locked ? { locked: true } : {}) }));
+    if (items.length) out.push({ id: used.has(kind) ? `${kind}-2` : kind, kind, hidden: false, locked: false, items });
+  }
+  return [...fixed, ...out];
+}
+/** Suggested cuts and scenes become ordinary items, all in ONE undo step. A pause keeps a little air so no word is clipped. */
+export function addSuggested(h: Hist, cuts: { at: number; until: number }[], splits: number[] = []): { h: Hist; n: number } {
+  const have = onTrack(h.now, 'video'); const air = 0.12;
+  const els: El[] = cuts.map(c => ({ start: c.at + (c.at > 0.05 ? air : 0), end: c.until - (c.until < h.now.duration - 0.05 ? air : 0) }))
+    .filter(c => c.end - c.start >= MIN_LEN && c.end <= h.now.duration + 0.05 && !have.some(e => e.data?.cut && e.start < c.end && e.end > c.start))
+    .map(c => ({ id: newId(), track: 'video' as Track, ...c, label: 'Pause', data: { cut: true, pause: true } }));
+  const at = [0, ...splits.filter(s => s > 0 && s < h.now.duration), h.now.duration];
+  if (splits.length) for (let i = 0; i + 1 < at.length; i++) if (at[i + 1] - at[i] >= MIN_LEN && !have.some(e => e.data?.scene && Math.abs(e.start - at[i]) < 0.1)) els.push({ id: newId(), track: 'video', start: at[i], end: at[i + 1], label: `Scene ${i + 1}`, data: { scene: true } });
+  return { h: els.length ? commit(h, { ...h.now, els: [...h.now.els, ...els.map(e => clampEl(e, h.now.duration))] }) : h, n: els.length };
+}
+/** A part of the video is taken out, or put back. What was a pause is then the person's own choice: its words may be gone too. */
+export const setCut = (h: Hist, id: string, cut: boolean): Hist => edit(h, id, function cutIt(e) { const { pause: _p, ...data } = e.data ?? {}; return { ...e, data: { ...data, cut } }; });
+/** Several changes as ONE undo step. */
+export const asOne = (h: Hist, now: Doc): Hist => commit(h, now);
+const END = 'end-cut';
+/** "Make a 30 second version" of a posted video: everything after it is cut out, as an ordinary part that can be kept again. The full length takes the cut away. */
+export const endLocked = (h: Hist) => h.now.els.some(e => e.id === END && e.locked && !e.deleted);
+export const endAt = (h: Hist, seconds: number): Hist => {
+  if (endLocked(h)) return h;
+  const els = h.now.els.filter(e => e.id !== END), full = seconds >= h.now.duration;
+  if (full && els.length === h.now.els.length) return h;
+  return commit(h, { ...h.now, els: full ? els : [...els, clampEl({ id: END, track: 'video', start: seconds, end: h.now.duration, label: 'End', data: { cut: true } }, h.now.duration)] });
+};

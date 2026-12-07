@@ -7,8 +7,9 @@ Token: "<sessionId>.<generation>.<secret>". Each session has a random family key
 id); the secret for generation n is HMAC(familyKey, n). So the server can recognise ANY earlier generation for the session's
 whole life (reuse detection never runs out of history), and can re-issue the same pair without storing tokens.
 Grace window: two refreshes racing (e.g. two app tabs, a retry after a dropped response) present the same token; within
-GRACE_SEC of a rotation the just-replaced generation gets the SAME current pair back instead of tripping reuse detection.
-Rate limit: per user + IP (not per token prefix). Sessions created before this change carry a single stored hash and move to
+GRACE_SEC of a rotation the just-replaced generation gets the SAME current pair back instead of tripping reuse detection. The same later on, as long as
+nobody has used the new pair: a phone that lost its connection before the answer came is not a thief.
+Rate limit: its own, per session and (high) per IP. Sessions created before this change carry a single stored hash and move to
 the family-key scheme on their next refresh.
 Lifetime: REFRESH_DAYS sliding (each rotation extends it); signing out, "sign out everywhere", a password/email change
 (token_version bump) or a revoked session end it. Once the apps refresh automatically, ACCESS_TTL_MIN can be shortened.
@@ -52,7 +53,10 @@ def issue(db: Session, u: M.User, sid: str | None, auth: int | None = None) -> s
     gen = int(old.get("gen", 0)) + 1
     val = {"uid": u.id, "tv": u.token_version or 0, "gen": gen, "fk": fk, "exp": now + REFRESH_DAYS * 86_400_000, "rotAt": now}
     if (t := old.get("auth") if r else auth): val["auth"] = t
-    if r: r.value = val
+    if r:
+        r.value = val
+        # A minute back, so the first request with the new pair is written down at once (security._auth writes once a minute): last_seen < rotAt = nobody has used it yet.
+        if ses := db.get(M.AuthSession, sid): ses.last_seen = now - 60_001
     else: db.add(M.KV(ns=NS, key=sid, value=val))
     return f"{sid}.{gen}.{_secret(_fk(val), gen)}"
 
@@ -77,7 +81,7 @@ def end_by_code(b: EndIn, req: Request, db: Session = Depends(get_db)):
     proves and its push messages; it never renews, and token version, expiry, suspension and a planned deletion aren't asked: ending is always allowed."""
     from .ratelimit import enforce, client_ip
     sid, _, secret = b.endCode.partition("."); sid = sid[:40]
-    enforce("session_end", client_ip(req)); enforce("session_end_one", hashlib.sha256(sid.encode()).hexdigest())
+    enforce("session_end", ip=client_ip(req)); enforce("session_end_one", hashlib.sha256(sid.encode()).hexdigest())
     k = db.get(M.KV, (NS, sid)); who = str((k.value or {}).get("uid") or "") if k and isinstance(k.value, dict) else ""
     db.execute(select(M.User.id).where(M.User.id == who).with_for_update(read=True, key_share=True))   # the person first, as an erasure takes them; then their sign-in
     r = db.get(M.KV, (NS, sid), with_for_update=True, populate_existing=True); v = r.value if r and isinstance(r.value, dict) else {}
@@ -99,18 +103,27 @@ def end_by_code(b: EndIn, req: Request, db: Session = Depends(get_db)):
 
 class RefreshIn(BaseModel): refreshToken: str = Field(min_length=20, max_length=200)
 
+ENDED = "Session ended — sign in again"
+
 @router.post("/auth/refresh")
 def refresh(b: RefreshIn, req: Request, db: Session = Depends(get_db)):
+    """The app signs an account out on this answer's code only, so a 401 page from something in front of the server can't (older apps read the status)."""
+    try: return _refresh(b, req, db)
+    except HTTPException as e:
+        if e.status_code != 401 or e.detail != ENDED: raise
+        return JSONResponse({"detail": ENDED, "code": "session_ended"}, status_code=401)
+
+def _refresh(b: RefreshIn, req: Request, db: Session):
     from .security import make_access
     from .ratelimit import enforce, client_ip
     ip = client_ip(req)
-    bad = HTTPException(401, "Session ended — sign in again")
+    bad = HTTPException(401, ENDED)
     try: sid, gen_s, secret = b.refreshToken.split(".", 2); gen = int(gen_s)
     except ValueError: raise bad
     r = db.get(M.KV, (NS, sid), with_for_update=True)
     if not r: raise bad
     v = dict(r.value or {}); s = db.get(M.AuthSession, sid); u = db.get(M.User, v.get("uid", ""))
-    enforce("login", "refresh:" + (v.get("uid") or sid), ip)          # per user + IP
+    enforce("refresh", sid, ip=ip)      # not the limit of signing in: ten phones behind one address used it up for everybody there
     def refused():
         """The same refusal for every reason. Only who proves to hold the CURRENT code of this very sign-in hears more: that the account is set to be deleted, and until when that can
         be cancelled (the phone keeps the unsent messages until then). "Deleted" is never said: nothing is left that could prove it."""
@@ -118,12 +131,12 @@ def refresh(b: RefreshIn, req: Request, db: Session = Depends(get_db)):
         try: holds = bool(v.get("fk")) and gen == int(v.get("gen", 0)) and hmac.compare_digest(_secret(_fk(v), gen).encode(), secret.encode())
         except Exception: holds = False   # its key can't be read: nothing is proved
         if not (holds and s and u and s.user_id == u.id and isinstance(st.get("deleteAt"), int) and not st.get("deletedAt")): raise bad
-        db.rollback(); return JSONResponse({"detail": bad.detail, "account": "deleting", "deleteAt": st["deleteAt"]}, status_code=401)
+        db.rollback(); return JSONResponse({"detail": bad.detail, "code": "session_ended", "account": "deleting", "deleteAt": st["deleteAt"]}, status_code=401)
     if not s or s.revoked_at or not u or s.user_id != u.id: return refused()
     usable = v.get("exp", 0) >= M.now_ms() and (u.token_version or 0) == v.get("tv") and not u.suspended
     if "fk" not in v:                                                   # legacy single-hash token → move to the family-key scheme
         if gen == v.get("gen") and hmac.compare_digest(_h(secret).encode(), str(v.get("hash") or "").encode()) and usable:
-            r.value = {k: x for k, x in v.items() if k not in ("hash", "old")}; new = issue(db, u, sid); s.last_seen = M.now_ms(); db.commit()
+            r.value = {k: x for k, x in v.items() if k not in ("hash", "old")}; new = issue(db, u, sid); db.commit()
             return {"token": make_access(u, sid, v.get("auth")), "refreshToken": new, "endCode": end_code(db, sid)}
         raise bad
     try: fk, cur = _fk(v), int(v.get("gen", 0))
@@ -131,10 +144,11 @@ def refresh(b: RefreshIn, req: Request, db: Session = Depends(get_db)):
     if not (1 <= gen <= cur and hmac.compare_digest(_secret(fk, gen).encode(), secret.encode())): raise bad     # not a token we ever issued
     if gen == cur:
         if not usable: return refused()
-        new = issue(db, u, sid); s.last_seen = M.now_ms(); db.commit()
+        new = issue(db, u, sid); db.commit()
         return {"token": make_access(u, sid, v.get("auth")), "refreshToken": new, "endCode": end_code(db, sid)}
-    if gen == cur - 1 and M.now_ms() - int(v.get("rotAt", 0)) <= GRACE_SEC * 1000 and usable:
-        # two refreshes raced: the other one already rotated — hand back the same current pair
+    rot = int(v.get("rotAt", 0))
+    if gen == cur - 1 and usable and (M.now_ms() - rot <= GRACE_SEC * 1000 or (s.last_seen or 0) < rot):
+        # two refreshes raced, or the answer never arrived (nobody has used the new pair, however long ago that was): hand back the same current pair
         return {"token": make_access(u, sid, v.get("auth")), "refreshToken": f"{sid}.{cur}.{_secret(fk, cur)}", "endCode": end_code(db, sid)}
     # a genuine but already-used token (outside the grace window): it was copied. End the session for everyone holding it.
     from .session_end import end

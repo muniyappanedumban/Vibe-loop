@@ -17,11 +17,14 @@ def _switch(client, admin, on):
 def test_off_by_default_and_author_opt_in(client, admin, riya):
     pid = _post([{"url": "/media/abc123.jpg", "kind": "image"}])
     assert client.get(f"/posts/{pid}/download", headers=admin).status_code == 403  # switch off
+    assert client.get(f"/posts/{pid}/download-settings", headers=admin).status_code == 403
     _switch(client, admin, True)
     try:
         assert client.get(f"/posts/{pid}/download", headers=admin).status_code == 403  # author hasn't allowed
+        assert client.get(f"/posts/{pid}/download-settings", headers=admin).json()["downloads"] is False
         assert client.put(f"/posts/{pid}/download-settings", json={"downloads": True}, headers=admin).status_code == 404  # not the author
         assert client.put(f"/posts/{pid}/download-settings", json={"downloads": True}, headers=riya).json() == {"downloads": True}
+        assert client.get(f"/posts/{pid}/download-settings", headers=admin).json()["downloads"] is True
         r = client.get(f"/posts/{pid}/download", headers=admin).json()
         assert r["watermark"] and "saved by" in r["watermark"] and r["expiresIn"] == 300 and not r["burnedIn"]
         assert "sig=" in r["url"] and r["url"].startswith("/media/abc123.jpg?exp=")
@@ -37,13 +40,29 @@ def test_off_by_default_and_author_opt_in(client, admin, riya):
         _switch(client, admin, False)
 
 
-def test_entitlement_granted_once_per_order():
-    pid = _post([{"url": "/media/x1.jpg", "uhd": "/media/x1u.jpg"}])
+def test_the_app_is_told_what_can_be_saved(client, admin, riya):
+    pid = _post([{"url": "https://x.y/z.jpg", "kind": "image"}, {"url": "/media/abc124.mp4", "kind": "video"}]); url = f"/posts/{pid}/download-settings"
+    assert client.get(url, headers=riya).status_code == 403      # switch off
+    _switch(client, admin, True)
+    try:
+        one = [{"item": 1, "kind": "video", "clean": False, "uhd": False, "review": False}]      # the address elsewhere can't be downloaded; the number stays the one download() wants
+        assert client.get(url, headers=riya).json() == {"mine": True, "downloads": False, "items": one}
+        assert client.get(url, headers=admin).json() == {"mine": False, "downloads": False, "items": []}
+        assert client.put(url, json={"downloads": True}, headers=riya).status_code == 200
+        assert client.get(url, headers=admin).json() == {"mine": False, "downloads": True, "items": one}
+        assert client.get(f"/posts/{pid}/download?item=1", headers=admin).status_code == 200
+        with SessionLocal() as db: db.get(M.Post, pid).hidden = True; db.commit()
+        assert client.get(url, headers=admin).status_code == 404
+    finally: _switch(client, admin, False)
+
+
+def test_entitlement_granted_once_per_order(client):
     db = SessionLocal()
-    MR.grant(db, "usr_admin", f"{pid}:0", "uhd", "ord_1"); MR.grant(db, "usr_admin", f"{pid}:0", "uhd", "ord_1"); db.commit()
-    v = db.get(M.KV, ("mediaent", f"usr_admin:{pid}:0")).value
-    assert v["uhd"] and v["orders"] == ["ord_1"] and not v.get("clean")
-    db.close()
+    try:
+        for _ in range(2): MR.grant(db, "usr_admin", "x1", "p1:0", "uhd", "ord_1")
+        v = db.get(M.KV, ("mediaent", "usr_admin:x1")).value
+        assert v["grants"] == {"uhd": {"ord_1": []}} and v["ref"] == "p1:0"
+    finally: db.rollback(); db.close()
 
 
 def test_download_skus_proposed_off_and_need_ref(client, admin, riya):

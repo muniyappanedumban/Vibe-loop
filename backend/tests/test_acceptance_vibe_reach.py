@@ -133,18 +133,12 @@ def test_a10_lead_form_without_install(client, admin, riya, dated):
 
 
 # ---------- A11 a store click is not an install ----------
-def _adv_of(cid):
-    from app.db import SessionLocal
-    from app import models_ads as A
-    with SessionLocal() as db: return db.get(A.Campaign, cid).advertiser_id
-
-@pytest.mark.usefixtures("dated")   # an install is attributed only to a known adult (ads_auction.trackable, Mac line)
 def test_a11_store_click_is_not_install(client, admin, riya, monkeypatch):
-    from app import ads_auction; monkeypatch.setattr(ads_auction, "admin_personalization_on", lambda db=None: True)   # R32 (Mac line): an install is tied to a person only with personalised ads on and opted in
+    from app import ads_auction; monkeypatch.setattr(ads_auction, "admin_personalization_on", lambda db=None: True)   # trackable() needs all three: admin on, known adult, opted in
     RM = need("routes_ad_measure"); need("app_installs")
     PLAY = "https://play.google.com/store/apps/details?id=com.chai.app"
     c = live(client, admin, riya, objective="app_installs", creative={"androidUrl": PLAY, "iosUrl": "https://apps.apple.com/in/app/chai/id1"})
-    v = login(client, "u4@demo.vibeloop.app"); assert client.put("/me/ad-preferences", json={"personalized": True}, headers=v).status_code == 200
+    v = login(client, "u4@demo.vibeloop.app"); assert client.put("/me/ad-preferences", json={"personalized": True}, headers=v).status_code == 200   # only who opted in gets a click id
     ad = client.get("/ads/slot?place=feed", headers=v).json()["ad"]
     client.post(f"/ads/campaigns/{c['id']}/event", json={"type": "impression", "token": ad["token"]}, headers=v)
     s = client.get(f"/ads/campaigns/{c['id']}/store?platform=android", headers=v).json()
@@ -152,7 +146,7 @@ def test_a11_store_click_is_not_install(client, admin, riya, monkeypatch):
     rep = client.get(f"/business/campaigns/{c['id']}/report", headers=riya).json()["appInstalls"]
     assert rep["storeVisits"] == 1 and rep["installs"] == 0 and rep["firstOpens"] == 0                   # visit counted, no install claimed
     k = client.post("/business/measure/keys", headers=riya).json()["apiKey"]
-    clid = unquote(s["url"].split("referrer=")[1]).split("vlclid=")[1]; _, _, at = RM.parse_click(clid, _adv_of(c["id"]))   # v2 click ids are sealed per advertiser
+    clid = unquote(s["url"].split("referrer=")[1]).split("vlclid=")[1]; _, _, at = RM.parse_click(clid, c["advertiserId"])
     r = client.post("/measure/conversions", headers={"X-VL-Key": k}, json={"events": [{"event": "app_install", "eventId": "a11", "vlclid": clid, "at": at + 60_000}]}).json()
     assert r["results"][0]["status"] == "accepted"                                                      # only a reported install counts
     assert client.get(f"/business/campaigns/{c['id']}/report", headers=riya).json()["appInstalls"]["installs"] == 1
@@ -237,12 +231,11 @@ def test_a01_onboard_and_draft(client, admin, riya):
 
 
 # ---------- A13 admin switch enforced + audited ----------
-@pytest.mark.xfail(strict=True, reason="A12/A13 fixed in #487")
 def test_a13_admin_switch_enforced_and_audited(client, admin, riya):
     c = live(client, admin, riya)
     v = login(client, "u4@demo.vibeloop.app")
     assert (client.get("/ads/slot?place=feed", headers=v).json()["ad"] or {}).get("campaignId") == c["id"]
-    assert client.put("/admin/money/settings", json={"ads": False}, headers=admin).status_code == 200    # kill switch
+    assert client.put("/admin/money/settings", json={"ads": False, "reason": "test setup"}, headers=admin).status_code == 200    # kill switch
     r = client.get("/ads/slot?place=feed", headers=v)
     assert r.status_code == 403 or not (r.json().get("ad") or {}).get("campaignId")                        # API stops serving
     now = M.now_ms()
@@ -255,11 +248,9 @@ def test_a13_admin_switch_enforced_and_audited(client, admin, riya):
     with SessionLocal() as db:
         from sqlalchemy import select
         a = db.scalars(select(M.Audit).where(M.Audit.action == "money.settings").order_by(M.Audit.id.desc())).first()
-        assert a and a.actor and '"ads": false' in a.detail                                              # actor recorded
-    client.put("/admin/money/settings", json={"ads": True}, headers=admin)
+        assert a and a.actor and "ads: True → False" in a.detail                                              # actor recorded
+    client.put("/admin/money/settings", json={"ads": True, "reason": "test setup"}, headers=admin)
     assert blocked_new, f"with ads switched off a new campaign could still be submitted for review (HTTP {sub})"
-    print("A13 PARTIAL: switch enforced at API + client config and audited with actor; no free-text 'reason' on money/settings; "
-          "price-book version/rollback covered by tests/test_price_book.py::test_drafts_publish_versions_rollback")
 
 
 # ---------- A15 payment failure / cancel recovery, no raw card data ----------

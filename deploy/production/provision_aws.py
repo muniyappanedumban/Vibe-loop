@@ -1,5 +1,5 @@
 """Provision VibeLoop PRODUCTION, Option A (owner-approved 27 Nov 2026), in ap-south-1. Idempotent: re-running finds
-resources by the tag Project=vibeloop + Name and creates only what is missing. Never touches untagged (Dendo/Nxa) resources.
+resources by the tag Project=vibeloop + Name and creates only what is missing. Never touches untagged resources (the owner's other projects).
 
   EC2 t3.large (Ubuntu 24.04, 60 GB gp3, Elastic IP, instance role)  ->  Docker Compose stack in deploy/production
   RDS PostgreSQL 16 db.t4g.medium, single-AZ, 50 GB gp3 encrypted, 7-day automated backups, not public
@@ -48,7 +48,7 @@ def main():
     world = [{"CidrIp": "0.0.0.0/0"}]
     allow(host_sg, [{"IpProtocol": "tcp", "FromPort": p, "ToPort": p, "IpRanges": world} for p in (80, 443, 3478)]
           + [{"IpProtocol": "udp", "FromPort": 3478, "ToPort": 3478, "IpRanges": world},
-             {"IpProtocol": "udp", "FromPort": 49160, "ToPort": 49200, "IpRanges": world}])
+             {"IpProtocol": "udp", "FromPort": 49160, "ToPort": 49999, "IpRanges": world}])
     allow(db_sg, [{"IpProtocol": "tcp", "FromPort": 5432, "ToPort": 5432, "UserIdGroupPairs": [{"GroupId": host_sg}]}])
 
     # ---- S3 buckets
@@ -84,7 +84,7 @@ def main():
     sec_name = "vibeloop/prod/app"
     try: sec = json.loads(sm.get_secret_value(SecretId=sec_name)["SecretString"])
     except sm.exceptions.ResourceNotFoundException:
-        sec = {k: pw() for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "TURN_SECRET", "METRICS_TOKEN", "DB_PASSWORD")}
+        sec = {k: pw() for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY", "PII_INDEX_KEY", "MEDIA_LINK_KEY", "HMAC_ROOT_KEY", "TURN_SECRET", "METRICS_TOKEN", "DB_PASSWORD")}
         sm.create_secret(Name=sec_name, SecretString=json.dumps(sec), Tags=tag(sec_name))
 
     # ---- RDS
@@ -96,7 +96,8 @@ def main():
                                     DBName="vibeloop", MasterUsername="vibeloop", MasterUserPassword=sec["DB_PASSWORD"],
                                     VpcSecurityGroupIds=[db_sg], BackupRetentionPeriod=7, PreferredBackupWindow="20:30-21:00",   # 02:00 IST
                                     PreferredMaintenanceWindow="sun:21:30-sun:22:00", DeletionProtection=True, CopyTagsToSnapshot=True,
-                                    AutoMinorVersionUpgrade=True, Tags=tag(db_id))["DBInstance"]
+                                    AutoMinorVersionUpgrade=True, Tags=tag(db_id),
+                                    EnableCloudwatchLogsExports=["postgresql", "upgrade"])["DBInstance"]   # CERT-In (iv): DB logs to CloudWatch. Keep the RDS defaults log_statement=none, log_min_duration_statement=-1: no query text or personal data in logs
 
     # ---- IAM role for the host: media bucket rw, backups write, read its secret, CloudWatch agent
     role = f"{NAME}-host"
@@ -113,13 +114,29 @@ def main():
         {"Effect": "Allow", "Action": ["secretsmanager:GetSecretValue"], "Resource": f"arn:aws:secretsmanager:{REGION}:{ACCOUNT}:secret:{sec_name}*"},
         {"Effect": "Allow", "Action": ["cloudwatch:PutMetricData", "logs:CreateLogStream", "logs:PutLogEvents", "logs:CreateLogGroup"], "Resource": "*"}]}))
 
+    # ---- app logs: CloudWatch Logs in ap-south-1 (India), kept 180 days (CERT-In Directions 28 Apr 2022 (iv))
+    logs = s.client("logs")
+    if not logs.describe_log_groups(logGroupNamePrefix=f"{NAME}-app")["logGroups"]:
+        logs.create_log_group(logGroupName=f"{NAME}-app", tags={t["Key"]: t["Value"] for t in tag(f"{NAME}-app")})
+    logs.put_retention_policy(logGroupName=f"{NAME}-app", retentionInDays=180)
+    for g in (f"/aws/rds/instance/{NAME}-db/postgresql", f"/aws/rds/instance/{NAME}-db/upgrade", f"{NAME}-host"):   # DB + host logs, 180 days
+        if not logs.describe_log_groups(logGroupNamePrefix=g)["logGroups"]: logs.create_log_group(logGroupName=g)
+        logs.put_retention_policy(logGroupName=g, retentionInDays=180)
+
     # ---- EC2 host
     found = ec2.describe_instances(Filters=[{"Name": "tag:Name", "Values": [f"{NAME}-host"]}, {"Name": "tag:Project", "Values": ["vibeloop"]},
                                             {"Name": "instance-state-name", "Values": ["pending", "running", "stopped"]}])["Reservations"]
     if found: inst = found[0]["Instances"][0]["InstanceId"]
     else:
         ami = s.client("ssm").get_parameter(Name="/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id")["Parameter"]["Value"]
-        user_data = "#!/bin/bash\nset -e\napt-get update -y\napt-get install -y docker.io docker-compose-v2 git awscli\nusermod -aG docker ubuntu\n"
+        user_data = ("#!/bin/bash\nset -e\napt-get update -y\napt-get install -y docker.io docker-compose-v2 git awscli chrony\nusermod -aG docker ubuntu\n"
+                     # CERT-In Directions 28 Apr 2022 (i): sync clocks with NIC / NPL NTP; Amazon Time Sync only as the last fallback
+                     "printf 'server samay1.nic.in iburst prefer\\nserver samay2.nic.in iburst\\nserver time.nplindia.org iburst\\nserver 169.254.169.123 iburst\\n' > /etc/chrony/sources.d/india.sources\n"
+                     "sed -i 's/^pool /#pool /' /etc/chrony/chrony.conf\nsystemctl restart chrony\n"
+                     # CERT-In (iv): host auth + system logs to CloudWatch group vibeloop-prod-host (ap-south-1, 180 days) via journald -> docker awslogs relay
+                     "printf 'FROM debian:stable-slim\\nRUN apt-get update -qq && apt-get install -y -qq --no-install-recommends systemd && rm -rf /var/lib/apt/lists/*\\n' | docker build -q -t vibeloop/host-logs:1 -\n"
+                     # built once at provisioning; restarts reuse the local image (no package download on restart)
+                     "docker run -d --name host-logs --restart unless-stopped -v /var/log/journal:/var/log/journal:ro -v /run/log/journal:/run/log/journal:ro --log-driver awslogs --log-opt awslogs-region=ap-south-1 --log-opt awslogs-group=vibeloop-prod-host vibeloop/host-logs:1 journalctl -f -D /var/log/journal -o short-iso\n")
         inst = ec2.run_instances(ImageId=ami, InstanceType="t3.large", MinCount=1, MaxCount=1, SecurityGroupIds=[host_sg],
                                  IamInstanceProfile={"Name": role}, UserData=user_data, MetadataOptions={"HttpTokens": "required"},
                                  BlockDeviceMappings=[{"DeviceName": "/dev/sda1", "Ebs": {"VolumeSize": 60, "VolumeType": "gp3", "Encrypted": True}}],

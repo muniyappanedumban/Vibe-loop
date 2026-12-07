@@ -1,5 +1,6 @@
 // Hush "smart messages": rich text, special cards carried as text tokens (so every client & old build can show them),
 // slash commands, smart replies, quick replies, and local chat prefs (archive / mark unread).
+import { linkKey } from '../lib/linkKey';
 import { t as $t } from '../lib/config';
 import { openLinkSafely } from '../lib/linkSafety';
 import React, { useEffect, useState } from 'react';
@@ -7,23 +8,26 @@ import { View, Text, Pressable, Linking } from 'react-native';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { openRoute } from '../lib/guard';
+import { useTravelOn } from '../lib/travel';
 import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
+import { areaName } from '../lib/smallRules';
 
 // ---------- rich text: *bold* _italic_ ~strike~ `code` ||spoiler|| @mention ----------
 export function RichText({ text, me, onMention, scale = 1 }: { text: string; me: boolean; onMention?: (h: string) => void; scale?: number }) {
-  const [shown, setShown] = useState<Record<number, boolean>>({});
+  const [shown, setShown] = useState<Record<string, boolean>>({});   // by place AND words: an edited message hides its new ones again
   const parts = text.split(/(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]]|\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~|`[^`\n]+`|\|\|[^|\n]+\|\||@[a-z0-9._]{3,20})/gi).filter(Boolean);
   const base = { fontSize: 15 * scale, fontWeight: '500' as const, color: me ? '#fff' : CC.ink, lineHeight: 21 * scale };
   return (
     <Text style={base}>{parts.map((p, i) => {
-      if (/^https?:\/\//i.test(p)) return <Text key={i} onPress={() => openLinkSafely(p)} accessibilityRole="link" accessibilityHint={$t("app.chat.smart.shows_where_the_link_goes_before_opening", "Shows where the link goes before opening")} style={{ color: me ? '#fff' : CC.teal, textDecorationLine: 'underline' }}>{p}</Text>;  // curated #016
+      if (/^https?:\/\//i.test(p)) return <Text key={i} {...linkKey(() => openLinkSafely(p))} onPress={() => openLinkSafely(p)} accessibilityRole="link" accessibilityHint={$t("app.chat.smart.shows_where_the_link_goes_before_opening", "Shows where the link goes before opening")} style={{ color: me ? '#fff' : CC.teal, textDecorationLine: 'underline' }}>{p}</Text>;  // curated #016
       if (/^\*[^*]+\*$/.test(p)) return <Text key={i} style={{ fontWeight: '700' }}>{p.slice(1, -1)}</Text>;
       if (/^_[^_]+_$/.test(p)) return <Text key={i} style={{ fontStyle: 'italic' }}>{p.slice(1, -1)}</Text>;
       if (/^~[^~]+~$/.test(p)) return <Text key={i} style={{ textDecorationLine: 'line-through' }}>{p.slice(1, -1)}</Text>;
       if (/^`[^`]+`$/.test(p)) return <Text key={i} style={{ fontFamily: 'monospace', backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft }}>{p.slice(1, -1)}</Text>;
-      if (/^\|\|[^|]+\|\|$/.test(p)) return <Text key={i} onPress={() => setShown(s => ({ ...s, [i]: true }))} style={shown[i] ? {} : { backgroundColor: me ? 'rgba(255,255,255,.85)' : CC.ink, color: me ? 'rgba(255,255,255,.85)' : CC.ink }}>{p.slice(2, -2)}</Text>;
-      if (/^@[a-z0-9._]{3,20}$/i.test(p)) return <Text key={i} onPress={() => onMention?.(p)} style={{ fontWeight: '700', color: me ? '#fff' : CC.teal, textDecorationLine: 'underline' }}>{p}</Text>;
+      if (/^\|\|[^|]+\|\|$/.test(p)) return shown[i + p] ? <Text key={i}>{p.slice(2, -2)}</Text> : <Text key={i} accessibilityRole="button" onPress={() => setShown(s => ({ ...s, [i + p]: true }))} style={{ fontSize: 13 * scale, backgroundColor: me ? '#fff' : CC.ink, color: me ? '#0B1F24' : CC.surface }}>{` ${$t("app.chat.smart.hidden_words", "Hidden words")} `}</Text>;   // the words aren't there until they're asked for: nothing can read them out or copy them
+      if (/^@[a-z0-9._]{3,20}$/i.test(p)) return <Text key={i} accessibilityRole="link" {...linkKey(() => onMention?.(p))} onPress={() => onMention?.(p)} style={{ fontWeight: '700', color: me ? '#fff' : CC.teal, textDecorationLine: 'underline' }}>{p}</Text>;
       return <Text key={i}>{p}</Text>;
     })}</Text>
   );
@@ -42,10 +46,15 @@ export const tok = {
   mystery: (text: string) => `[[mystery:${text}]]`, timer: (at: number, label: string) => `[[timer:${at}|${label.replace(/[\]|]/g, '')}]]`,
   place: (lat: number, lng: number, name: string) => `[[place:${lat.toFixed(4)},${lng.toFixed(4)}|${name.replace(/[\]|]/g, '')}]]`, id: (handle: string, name: string) => `[[id:${handle}|${name.replace(/[\]|]/g, '')}]]`,
 };
+/** R154: what is near a place somebody sent. Asked only on a tap, and only about the area (about 1 km): the exact point stays in the chat. */
+function NearPlace({ p, color }: { p: { lat: number; lng: number; name: string }; color: string }) {
+  const on = useTravelOn('travel', 'hush'); if (!on) return null;
+  return <Pressable onPress={() => openRoute('TravelPlace', { name: p.name || 'Place', lat: Math.round(p.lat * 100) / 100, lng: Math.round(p.lng * 100) / 100 })} accessibilityRole="button" style={{ minHeight: 40, justifyContent: 'center' }}><Text style={{ color, fontWeight: '700' }}>What’s near</Text></Pressable>;
+}
 function Countdown({ at }: { at: number }) {
   const [now, setNow] = useState(Date.now()); useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
   const d = Math.max(0, at - now); const h = Math.floor(d / 3600000), m = Math.floor((d % 3600000) / 60000), s = Math.floor((d % 60000) / 1000);
-  return <Text style={{ fontSize: 26, fontWeight: '700', fontVariant: ['tabular-nums'] }}>{d ? `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s` : "It's time!"}</Text>;
+  return <Text style={{ fontSize: 26, fontWeight: '700', fontVariant: ['tabular-nums'], color: CC.ink }}>{d ? `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s` : "It's time!"}</Text>;
 }
 export function TokenCard({ tk, me, onOpenId }: { tk: Token; me: boolean; onOpenId?: (h: string) => void }) {
   const [open, setOpen] = useState(false); const fg = me ? '#fff' : CC.ink; const soft = me ? 'rgba(255,255,255,.8)' : CC.inkSoft;
@@ -55,11 +64,12 @@ export function TokenCard({ tk, me, onOpenId }: { tk: Token; me: boolean; onOpen
       <Text style={{ color: open ? fg : soft, marginTop: 4, fontSize: 15 }}>{open ? tk.text : 'Tap to reveal'}</Text>
     </Pressable>);
   if (tk.t === 'timer') return <View style={{ minWidth: 200 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.together_timer", "Together Timer ·")} {tk.label}</Text><View style={{ marginTop: 4 }}><Text style={{ color: fg }}><Countdown at={tk.at} /></Text></View><Text style={{ color: soft, fontSize: 11 }}>{new Date(tk.at).toLocaleString('en-IN')}</Text></View>;
-  if (tk.t === 'place') return (
+  if (tk.t === 'place') return (<>
     <Pressable onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${tk.lat},${tk.lng}`)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="link">
       <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="globe" size={20} color={me ? '#fff' : CC.teal} /></View>
-      <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.place_drop", "Place Drop")}</Text><Text style={{ color: soft }} numberOfLines={1}>{tk.name || `${tk.lat}, ${tk.lng}`}</Text><Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', fontSize: 12 }}>{$t("app.chat.smart.open_in_maps", "Open in maps →")}</Text></View>
-    </Pressable>);
+      <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: fg }}>{$t("app.chat.smart.place_drop", "Place Drop")}</Text>{areaName(tk.name) ? <Text style={{ color: soft }} numberOfLines={1}>{areaName(tk.name)}</Text> : null}<Text style={{ color: me ? CC.sun : CC.teal, fontWeight: '700', fontSize: 12 }}>{$t("app.chat.smart.open_in_maps", "Open in maps →")}</Text></View>
+    </Pressable>
+      <NearPlace p={tk} color={me ? '#fff' : CC.teal} /></>);
   return (
     <Pressable onPress={() => onOpenId?.(tk.handle)} style={{ minWidth: 200, flexDirection: 'row', gap: 10, alignItems: 'center' }} accessibilityRole="button">
       <View style={{ width: 40, height: 40, borderRadius: 14, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="qr" size={20} color={me ? '#fff' : CC.teal} /></View>
@@ -95,12 +105,14 @@ const RULES: [RegExp, string[]][] = [
   [/\b(congrats|won|got the|passed)\b/i, ['Congrats!!', 'So proud', "Let's celebrate"]], [/\b(meet|tonight|tomorrow|saturday|sunday|plan)\b/i, ["I'm in", 'What time?', "Can't make it"]],
   [/\b(lol|haha|lmao|dead)\b/i, ['Hahaha', 'Stop', "I'm crying"]], [/\b(ok|okay|cool)\b/i, ['Cool cool', 'Bet', 'Done']],
 ];
+/** Curated #089: the person's own off choice counts whatever the admin's switch for showing the choice says. */
+export const suggestOn = (admin: boolean, mine: boolean | undefined) => admin && mine !== false;
 export const smartReplies = (last?: string) => { if (!last) return []; for (const [re, rs] of RULES) if (re.test(last)) return rs; return []; };
 
 // ---------- local prefs: quick replies, archived & unread chats ----------
-type Prefs = { quick: string[]; archived: string[]; unread: string[]; addQuick: (t: string) => void; removeQuick: (t: string) => void; toggleArchive: (id: string) => void; toggleUnread: (id: string, on?: boolean) => void };
+type Prefs = { quick: string[]; archived: string[]; unread: string[]; noSort?: string[]; setSort: (id: string, on: boolean) => void; smartFolders?: boolean; setSmartFolders: (on: boolean) => void; suggest?: boolean; setSuggest: (on: boolean) => void; addQuick: (t: string) => void; removeQuick: (t: string) => void; toggleArchive: (id: string) => void; toggleUnread: (id: string, on?: boolean) => void };
 export const useChatPrefs = create<Prefs>()(persist((set) => ({
-  quick: ['On my way', 'Call you in 5', 'Can we talk later?', 'Love this'], archived: [], unread: [],
+  quick: ['On my way', 'Call you in 5', 'Can we talk later?', 'Love this'], archived: [], unread: [], noSort: [], setSort: (id, on) => set(s => { const rest = (s.noSort ?? []).filter(x => x !== id); return { noSort: on ? rest : [...rest, id] }; }), smartFolders: true, setSmartFolders: on => set({ smartFolders: on }), suggest: true, setSuggest: on => set({ suggest: on }),
   addQuick: t => set(s => ({ quick: Array.from(new Set([t, ...s.quick])).slice(0, 12) })), removeQuick: t => set(s => ({ quick: s.quick.filter(x => x !== t) })),
   toggleArchive: id => set(s => ({ archived: s.archived.includes(id) ? s.archived.filter(x => x !== id) : [...s.archived, id] })),
   toggleUnread: (id, on) => set(s => { const has = s.unread.includes(id); const want = on ?? !has; return { unread: want ? Array.from(new Set([...s.unread, id])) : s.unread.filter(x => x !== id) }; }),

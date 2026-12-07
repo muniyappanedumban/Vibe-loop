@@ -74,6 +74,7 @@ def kv(db, ids, now):
         db.merge(M.KV(ns="ctool", key=f"series:{o}", value={"items": [{"id": "ser_" + o, "title": "swp", "posts": ids.get("posts") or [], "plan": []}]})); db.merge(M.KV(ns="ctool", key=f"seriesowner:ser_{o}", value={"owner": o}))
         db.merge(M.KV(ns="lifereel", key="lr_" + o, value={"owner": o, "audience": "public", "sections": ["you"], "createdAt": now, "expiresAt": now + DAY, "data": {"period": "year", "you": {"handle": "@swpzorkhandle" if o == WHO else "@swp_follower", "name": "Swp Zorkname" if o == WHO else "x"}}}))
 
+REFUSES = set()
 def seed(S) -> dict:
     """{table: [ids]}: the person in every table, once per status word."""
     now, ids = M.now_ms(), {}
@@ -88,14 +89,22 @@ def seed(S) -> dict:
             cls = models.get(table.name)
             if cls is None or table.name in ("users", "kv", "audit", "audits", "audit_log", "push_tokens", "push_sends"): continue
             ids.setdefault(table.name, [])
-            for flip, n in [(f, i) for i in range(len(STATUS) if "status" in table.c else 2) for f in (False, True)]:
+            jobs = [(f, i) for i in range(len(STATUS) if "status" in table.c else 2) for f in (False, True)]
+            def add(flip, n):
                 kw = {}
                 for p in insp(cls).column_attrs:
                     v = value(p.columns[0], table.name, n, now, ids, flip)
                     if v is not None: kw[p.key] = v
+                o = cls(**kw); db.add(o); db.flush(); ids[table.name].append(getattr(o, insp(cls).primary_key[0].name, None))
+            if table.name not in REFUSES:      # all of a table's rows behind one savepoint; a table that refuses one gets them one by one
                 try:
-                    with db.begin_nested(): o = cls(**kw); db.add(o); db.flush()
-                    ids[table.name].append(getattr(o, insp(cls).primary_key[0].name, None))
+                    with db.begin_nested():
+                        for j in jobs: add(*j)
+                    continue
+                except Exception: ids[table.name] = []; REFUSES.add(table.name)
+            for j in jobs:
+                try:
+                    with db.begin_nested(): add(*j)
                 except Exception: pass
         db.commit()
         kv(db, ids, now)
@@ -103,6 +112,15 @@ def seed(S) -> dict:
         for a, b in ((FR, WHO), (WHO, FR)):
             if not db.get(M.Friend, (a, b)): db.add(M.Friend(user_id=a, friend_id=b))
         for i in (ids.get("posts") or [])[:3]: db.get(M.Post, i).at = now - 1000
+        from sqlalchemy import select as _sel
+        from app.addons.routes_addons_b8 import JarItem
+        from app.routes_chat import live_filter
+        for c in {j.conv_id for j in db.scalars(_sel(JarItem))}:      # the Memory Jar keeps only words of a message still in the chat: point one at a live one
+            m = db.scalar(_sel(M.ChatMsg.id).where(M.ChatMsg.conv_id == c, M.ChatMsg.deleted.is_(False), live_filter(now)).limit(1))
+            if not m and db.get(M.Conv, c):      # no chat row of the seed made it into this chat (a column the filler can't fill): write one plain message by the person
+                m = M.nid('msg'); db.add(M.ChatMsg(id=m, conv_id=c, sender=WHO, kind='text', text='swpword', at=now)); db.flush()
+            j = db.scalar(_sel(JarItem).where(JarItem.conv_id == c).limit(1))
+            if m and j and not db.scalar(_sel(JarItem.id).where(JarItem.conv_id == c, JarItem.msg_id == m)): j.msg_id = m
         for i in (ids.get("towns") or [])[:1]:
             if not db.get(M.TownMember, (i, FO)): db.add(M.TownMember(town_id=i, user_id=FO, role="owner"))
         for a in (FO,):
@@ -142,7 +160,9 @@ def opened(S, viewer):
         for k, v in list(vars(m).items()):
             if isinstance(v, ThreadPoolExecutor): setattr(m, k, type("Idle", (), {"submit": lambda self, *a, **kw: Future()})()); put.append((m, k, v))
     bare = FastAPI(); bare.router = main.app.router
-    try: yield TestClient(bare, raise_server_exceptions=False)
+    from tests.conftest import one_loop
+    try:
+        with one_loop(TestClient(bare, raise_server_exceptions=False)) as c: yield c
     finally:
         over.clear(); over.update(keep)
         for m, k, v in put: setattr(m, k, v)
@@ -171,14 +191,19 @@ def urls(r, ids):
     used = {v.__tablename__ for v in vars(mod).values() if isinstance(v, type) and hasattr(v, "__tablename__")} if mod else set()
     tables = [*own, *sorted(used - set(own)), "posts", "sparks", "loops", "products", "live_events", "towns", "collections", "statuses", "comments"]
     c = [WHO, FO, "ser_" + WHO, "lr_" + WHO, "swp_conv", "swp_dm", "swpzorkhandle", "@swpzorkhandle", *dict.fromkeys(str(i) for t in tables for i in (ids.get(t) or ()) if i is not None)]
-    got = [x for n in (4, 3, 2) for x in HARVEST.get("/".join(r.path.split("{")[0].rstrip("/").split("/")[:n]), ())]
+    got = [x for k in stems(r.path.split("{")[0].rstrip("/")) for x in HARVEST.get(k, ())]
     c = list(dict.fromkeys([*c[:4], *got[:40], *c[4:]])); c = c[:120] if len(names) == 1 else c[:14]
     return [path.format(**dict(zip(names, p))) for p in itertools.product(c, repeat=len(names))] if len(names) <= 2 else []
 
-def harvest(client, rs, viewer) -> dict:
-    """The ids that list routes really answer with, by the first words of their address: what a screen would follow."""
+def stems(path: str) -> list:
+    """The first words of an address, longest first: where harvest keeps what a list answered, and where urls() looks for it."""
+    return ["/".join(path.split("/")[:n]) for n in (4, 3, 2)]
+
+def harvest(client, rs, viewer, part) -> dict:
+    """The ids that list routes really answer with, by the first words of their address: what a screen would follow. Only the lists that the routes in part look at (urls) are called."""
     import re
-    out = {}
+    out = {}; used = {k for r in part if "{" in r.path for k in stems(r.path.split("{")[0].rstrip("/"))}
+    rs = [r for r in rs if used & set(stems(r.path))]
     for v in (ST, FO):
         viewer["id"] = v
         for r in rs:
@@ -186,7 +211,7 @@ def harvest(client, rs, viewer) -> dict:
             a = client.get(r.path)
             if a.status_code == 200:
                 found = re.findall(r'"(?:id|uid|userId|code|slug|handle|convId|token)":"([^"]{1,80})"', a.text)
-                for k in {"/".join(r.path.split("/")[:n]) for n in (2, 3, 4)}: out.setdefault(k, []).extend(x for x in found if x not in out.get(k, ()))
+                for k in set(stems(r.path)): out.setdefault(k, []).extend(x for x in found if x not in out.get(k, ()))
     return out
 
 def shown(client, rs, ids, viewer, only=None) -> tuple[dict, dict, dict]:
@@ -204,8 +229,15 @@ def shown(client, rs, ids, viewer, only=None) -> tuple[dict, dict, dict]:
         if only is None and r.path in out: out[r.path]["urls"] = set().union(*out[r.path].values())
     return out, bad, cut
 
-SLICES = 24
-def slice_of(rs, n): return sorted(rs, key=lambda r: r.path)[n::SLICES]
+SLICES = 36
+def work(r) -> int: return {0: 4, 1: 121, 2: 197}.get(r.path.count("{"), 1)      # about as many addresses as urls() tries; a slice's time follows it
+def slice_of(rs, n):
+    """Neighbours by path (they follow the same lists, so a slice harvests few of them), cut into equal work."""
+    out, done, total = [], 0, sum(map(work, rs))
+    for r in sorted(rs, key=lambda r: r.path):
+        if done * SLICES // total == n: out.append(r)
+        done += work(r)
+    return out
 
 def run(S, n: int) -> dict:
     """One fixed slice of the GETs: ordinary, leaving, erased for real."""
@@ -217,11 +249,13 @@ def run(S, n: int) -> dict:
             for a, x in k.items(): setattr(u, a, x)
             db.commit()
     with opened(S, viewer) as c:
-        HARVEST.clear(); HARVEST.update(harvest(c, all_, viewer))
+        HARVEST.clear(); HARVEST.update(harvest(c, all_, viewer, rs))
         ordinary, _, cut = shown(c, rs, ids, viewer)
         put(settings={"deleteAt": 2**45}); leaving, bad, _ = shown(c, rs, ids, viewer, ordinary)
         with S() as db: routes_trust.purge_user(db, db.get(M.User, WHO), "system"); db.commit()
         erased, bad2, _ = shown(c, rs, ids, viewer, ordinary)
+    from tests.sweep_numbers import write
+    write("leaving", n, rows={t: len(v) for t, v in ids.items()}, routes=len(rs), ordinary=sorted(ordinary))
     crash = lambda b: {p: u for p, u in b.items()}
     return {"routes": len(rs), "ordinary": sorted(ordinary), "uncovered": sorted({r.path for r in rs} - set(ordinary)), "leaving": {p: sorted(v) for p, v in leaving.items()}, "erased": {p: sorted(v) for p, v in erased.items()},
             "crashed": {**crash(bad), **crash(bad2)}}
@@ -229,16 +263,23 @@ def run(S, n: int) -> dict:
 PAIR = "one's own record with that one person (swap, mentorship, booking, gift, habit, wake-up, kind note, money, calls, requests one sent)"
 FRIEND = "a friend: friends keep each other, as the chat does"
 HUSH = "Hush: a group the viewer is in with them"
-IDS_ONLY = {"/bootstrap"}
+IDS_ONLY = {"/bootstrap", "/topics/{tag}"}      # /topics/{tag}: the page says back the tag that was asked for, which the sweep fills with the id
 OWN = "a list of ids or names the viewer made"
 SHOWN = {**dict.fromkeys(("/addons/b15/wake", "/addons/b3/swaps", "/addons/b4/mentors", "/addons/b4/mentorships/{mid}/notes", "/addons/b5/office", "/addons/b5/office/creator/{ref}", "/addons/b5/thanks", "/addons/b7/habits",
                           "/addons/b8/away/{uid}", "/addons/b8/kindness", "/addons/b8/kindness/{uid}", "/addons/b8/reminders", "/addons/safe-arrival", "/calls", "/follow/requests", "/me/earn/members", "/me/gifts", "/me/hush-export",
                           "/me/removal-requests", "/money/me", "/status/{sid}/viewers", "/orbit/status", "/addons/b9/confession-boxes/{bid}"), PAIR),
-         **dict.fromkeys(("/addons/b17/silent", "/addons/b3/wishes", "/friends", "/lifereel/{sid}", "/me/lifereel", "/moods/rings", "/status", "/users/lookup"), FRIEND),
-         **dict.fromkeys(("/me/mood-mutes",), OWN)}
+         **dict.fromkeys(("/addons/b17/silent", "/addons/b3/wishes", "/friends", "/lifereel/{sid}", "/me/lifereel", "/moods/rings", "/status", "/status/{sid}/mood", "/users/lookup"), FRIEND),
+         **dict.fromkeys(("/me/mood-mutes",), OWN),
+         **dict.fromkeys(("/me/export",), "the viewer's own data download: whom they follow and wrote with, as their own record (leaving_doors KEPT)"),
+         **dict.fromkeys(("/me/export",), "the viewer's own data download: whom they follow and wrote with, as their own record (leaving_doors KEPT)")}
+def where(path: str) -> str:
+    """The file and function behind a GET path, for a failure message that says whose line to add (tests/leaving_doors.py, SHOWN here)."""
+    from app import main
+    r = next((r for r in gets(main.app.router) if r.path == path), None)
+    return f"{r.endpoint.__module__.replace('.', '/')}.py:{r.endpoint.__name__}" if r else "?"
 def allowed(path: str) -> str | None: return SHOWN.get(path) or (HUSH if "/conv/{cid}" in path or "/convs/{cid}" in path or path in ("/conv", "/convs") else None)   # the chat list shows the same group chats /conv/{cid} does
 # Every route that showed the ordinary person in the last whole run (SQLite runner on integration 9d9928c2, 1 Dec; 171 routes, the same
-# total as the old per-slice LEAST). Named, not counted per slice: slices are every 24th GET by path, so new routes move routes between
+# total as the old per-slice LEAST). Named, not counted per slice: slices are cut by path, so new routes move routes between
 # slices and a count silently tests something else (vibeloop3). A route that stops showing the person fails by its name.
 MUST_SHOW = frozenset({
     '/_site/@{handle}', '/_site/p/{pid}', '/_site/search', '/addons/b10/cards', '/addons/b10/cards/friends', '/addons/b10/cards/shelf/{uid}', '/addons/b10/countdowns',
@@ -265,7 +306,7 @@ MUST_SHOW = frozenset({
     '/addons/kudos', '/addons/safe-arrival', '/addons/spark', '/bootstrap', '/calls', '/channels', '/channels/{cid}', '/collections', '/conv/{cid}/group', '/feed',
     '/feed/v2', '/follow/requests', '/friends', '/lifereel/{sid}', '/live', '/loops-open', '/loops/{lid}/highlights', '/loops/{lid}/join-requests',
     '/loops/{lid}/personas', '/loops/{loop_id}', '/me/audience-languages', '/me/collab-requests', '/me/earn/members', '/me/enquiries', '/me/gifts', '/me/hush-export',
-    '/me/lifereel', '/me/likes', '/me/mood-mutes', '/me/removal-requests', '/me/top-fans', '/money/me', '/moods/rings', '/onboarding/suggestions', '/orbit/status',
+    '/me/lifereel', '/me/likes', '/me/mood-mutes', '/me/removal-requests', '/me/top-fans', '/meetings', '/meetings/{mid}', '/money/me', '/moods/rings', '/onboarding/suggestions', '/orbit/status',
     '/places/nearby', '/posts/{pid}', '/posts/{pid}/comments', '/posts/{pid}/echoes', '/search', '/series/{sid}', '/sounds', '/sounds/{sid}', '/sparks/{sid}/viewers',
     '/status', '/status/{sid}/viewers', '/stickers/{stid}/responses', '/towns/{tid}/members', '/users/lookup', '/users/{uid}/enquiry-form', '/users/{uid}/face',
     '/users/{uid}/first100', '/users/{uid}/followers', '/users/{uid}/following', '/users/{uid}/pinned', '/users/{uid}/posts',

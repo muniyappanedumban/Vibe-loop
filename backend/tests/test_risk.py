@@ -89,3 +89,58 @@ def test_settings_validation(client, admin):
     assert client.put("/admin/risk/settings", json={"creatorRefundRatio": 2}, headers=admin).status_code == 400
     assert client.put("/admin/risk/settings", json={"scanEveryMin": 1}, headers=admin).status_code == 400
     assert client.put("/admin/risk/settings", json={"enabled": False}, headers=admin).json()["enabled"] is False
+
+
+def test_a_flag_gives_no_more_power_than_the_users_page(client, admin):
+    """Finance staff could suspend anyone through a flag, the owner too, and decide flags about themselves."""
+    from app.routes_risk import RiskFlag
+    db = SessionLocal(); fin = db.get(M.User, "u4"); fin.role = "finance_admin"; db.get(M.User, "u5").role = "moderator"; email = fin.email
+    boss = db.query(M.User).filter(M.User.role == "owner").first().id
+    for uid in ("u1", "u4", "u5", boss): db.add(RiskFlag(id=f"rf_p{uid}", kind="earnings_spike", severity="medium", subject_type="creator", subject_id=uid, dedupe=f"p{uid}"))
+    db.add(RiskFlag(id="rf_ppost", kind="fake_engagement", severity="medium", subject_type="post", subject_id="po_x", evidence={"authorId": "u4"}, dedupe="ppost"))
+    db.commit(); db.close(); h = login(client, email)
+    def act(fid, action, who): return client.post(f"/admin/risk/flags/rf_p{fid}/resolve", json={"action": action, "note": "a test"}, headers=who).status_code
+    assert [act(x, "suspend", h) for x in (boss, "u5", "u1")] == [403, 403, 403]          # finance staff hold no users.write
+    assert [act("u4", x, h) for x in ("dismiss", "release", "suspend")] == [403] * 3 and act("post", "dismiss", h) == 403     # about themselves
+    assert act("u1", "hold", h) == 200 and act("u1", "release", h) == 200                   # what finance staff are there for
+    db = SessionLocal(); db.get(M.User, "u4").role = "super_admin"; db.commit(); db.close()   # holds users.write
+    assert [act(x, "suspend", h) for x in (boss, "u5", "u1")] == [403, 403, 200] and act(boss, "suspend", admin) == 403 and act("u5", "suspend", admin) == 200
+    db = SessionLocal(); assert not db.get(M.User, boss).suspended and db.get(M.User, "u5").suspended; db.close()
+
+
+def test_a_state_limit_covers_the_person_behind_a_flag(client):
+    from types import SimpleNamespace as N
+    from app.routes_risk import RiskFlag
+    from app.staff_security import people_named
+    with SessionLocal() as db:
+        db.add(RiskFlag(id="rf_z1", kind="x", severity="low", subject_type="user", subject_id="u1", dedupe="z1"))
+        db.add(RiskFlag(id="rf_z2", kind="x", severity="low", subject_type="post", subject_id="po_1", evidence={"authorId": "u4"}, dedupe="z2")); db.flush()
+        ask = lambda i: people_named(db, N(query_params={}, path_params={"fid": i}, _json={}), f"/admin/risk/flags/{i}/resolve")
+        assert ask("rf_z1") == {"u1"} and ask("rf_z2") == {"u4"}; db.rollback()
+
+
+def test_a_failed_query_loses_only_its_own_flags(client, admin, monkeypatch):
+    from sqlalchemy import text
+    from app import routes_risk as K
+    def good(i): return lambda db, cfg, now: [K.flag(db, "repeat_refunds", "low", "user", f"u{i}", {}, cfg, key="sql")]
+    def bad(db, cfg, now): K.flag(db, "repeat_refunds", "low", "user", "u9", {}, cfg, key="sql"); db.execute(text("SELECT 1/0"))
+    g1, g2 = good(1), good(2); monkeypatch.setattr(K, "DETECTORS", [g1, bad, g2])
+    assert client.post("/admin/risk/scan", headers=admin).json()["newFlags"] == 2
+    db = SessionLocal(); got = {f.subject_id for f in db.query(K.RiskFlag).filter(K.RiskFlag.dedupe.endswith(":sql"))}; db.close()
+    assert got == {"u1", "u2"}
+
+
+def test_one_coupon_paid_by_several_accounts_on_one_device(client, admin):
+    """A code counts once per person: several accounts on one phone are the way round it. OFF until staff turn it on."""
+    now = M.now_ms()
+    with SessionLocal() as db:
+        for i, (u, dev, code) in enumerate((("u1", "phone", "SAVE10"), ("u4", "phone", "SAVE10"), ("u5", "phone", "SAVE10"), ("u6", "phone", "OTHER1"), ("u2", "", "SAVE10"), ("u3", "own", "SAVE10"))):
+            db.add(M.AuthSession(user_id=u, device_id=dev)); db.add(M.AuthSession(user_id=u, device_id=dev))       # signed in twice: still one account
+            db.add(M.Order(id=f"ord_cp{i}", user_id=u, kind="subscription", ref_id="pro", amount=100, provider="razorpay", test_mode=False, status="paid", note=f"coupon:{code}", paid_at=now - H if u != "u5" else now - 9 * DAY))
+        db.commit()
+    scan = lambda: client.post("/admin/risk/scan", headers=admin).json()["byKind"].get("coupon_abuse", 0)
+    assert scan() == 0
+    client.put("/admin/risk/settings", json={"couponCheck": True, "couponAccounts": 4}, headers=admin); assert scan() == 0
+    client.put("/admin/risk/settings", json={"couponAccounts": 3}, headers=admin); assert scan() == 2 and scan() == 0      # u5 paid long ago: counted, not flagged
+    got = flags(client, admin, kind="coupon_abuse")
+    assert {f["subjectId"] for f in got} == {"u1", "u4"} and got[0]["evidence"] == {"coupon": "SAVE10", "accountsOnDevice": 3}

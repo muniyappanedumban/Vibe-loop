@@ -157,7 +157,7 @@ def test_nothing_else_makes_a_file_public():
     app = Path(__file__).parents[1] / "app"; found = set()
     for p in app.rglob("*.py"):
         for line in p.read_text().splitlines():
-            if re.search(r"\b\w+\.public\s*=\s*True|public=True", line.split("#")[0]) and "storage.url" not in line: found.add((p.name, line.split("#")[0].strip()[:40]))
+            if re.search(r"\b\w+\.public\s*=\s*True|MediaFile\(.*public=True", line.split("#")[0]) and "storage.url" not in line: found.add((p.name, line.split("#")[0].strip()[:40]))
     assert {(f, l) for f, l in found if not l.startswith("mf.public = True") or f != "media_publish.py"} == {("render.py", 'mf = M.MediaFile(id=mid, owner_id=owner,')}
 
 

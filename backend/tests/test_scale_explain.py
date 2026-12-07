@@ -24,6 +24,14 @@ HOT = [
     ("bell: my newest notices", "SELECT id FROM notices WHERE user_id = 'u1' ORDER BY at DESC LIMIT 30", "ix_notices_user_at"),
     ("bell: my unread count", "SELECT count(*) FROM notices WHERE user_id = 'u1' AND read = false", ("ix_notices_user_read", "ix_notices_user_id", "ix_notices_user_at")),   # any user_id-leading index serves it; Postgres picks between them on small tables
     ("likes: what I reacted to, newest first", "SELECT post_id FROM post_reactions WHERE user_id = 'u1' ORDER BY at DESC LIMIT 50", "ix_post_reactions_user_at"),
+    ("every feed page: the reactions of its posts", "SELECT post_id, key, count(*) FROM post_reactions WHERE post_id IN ('p1','p2') GROUP BY post_id, key", "ix_post_reactions_post_key"),
+    ("feed order: Blinks I saw lately", "SELECT spark_id FROM spark_views WHERE viewer_id = 'u1' AND at >= 5", "ix_spark_views_viewer_at"),
+    ("every 10 seconds: planned chat messages that are due", "SELECT id FROM chat_messages WHERE send_at >= 5 AND send_at <= 9 ORDER BY send_at, id LIMIT 200", "ix_chat_messages_send_at"),
+    ("messages that have to fade", "SELECT id FROM chat_messages WHERE expires_at IS NOT NULL AND expires_at < 9 LIMIT 2000", "ix_chat_messages_expires_at"),
+    ("saving a post: the files it used", "SELECT media_id FROM media_uses WHERE place = 'post' AND ref_id = 'p1'", "ix_media_uses_ref_place"),
+    ("payment checks: orders paid in the last day", "SELECT user_id FROM orders WHERE paid_at >= 5", "ix_orders_paid_at"),
+    ("plans whose time has come", "SELECT id FROM subscriptions WHERE status = 'active' AND renews_at <= 9", "ix_subscriptions_status_renews"),
+    ("reports about somebody", "SELECT id FROM speakup_tickets WHERE target_type = 'user' AND target_id = 'u1'", "ix_speakup_tickets_target_id"),
 ]
 
 
@@ -50,3 +58,20 @@ def test_the_check_can_fail(client):
         c.execute(text("SET LOCAL enable_seqscan = off"))
         plan = "\n".join(r[0] for r in c.execute(text("EXPLAIN SELECT id FROM posts WHERE kind = 'thought' AND hidden = true")))
     assert "Seq Scan on posts" in plan and "ix_posts" not in plan, plan
+
+
+@pytest.mark.parametrize("field,value", [("owner", "u1"), ("status", "queued")])
+def test_studio_jobs_use_their_partial_indexes_with_the_apps_own_parameters(client, field, value):
+    """The app's real statement, planned without knowing the parameter values (the worst case: a prepared statement's generic plan)."""
+    from sqlalchemy import select
+    from app import models as M, studio_jobs as SJ
+    from app.kvutil import kv_ms
+    q = select(M.KV).where(*SJ._where(field, value)).order_by(kv_ms("at").desc()).limit(100).compile(dialect=engine.dialect)
+    names = list(q.params); sql = str(q) % {n: f"${i + 1}" for i, n in enumerate(names)}
+    vals = ", ".join(str(v) if isinstance(v, int) else "'" + v + "'" for v in q.params.values())
+    with engine.connect() as c:
+        c.exec_driver_sql("SET LOCAL enable_seqscan = off"); c.exec_driver_sql("SET LOCAL plan_cache_mode = force_generic_plan")
+        c.exec_driver_sql("PREPARE vl_studio AS " + sql)
+        try: plan = "\n".join(r[0] for r in c.exec_driver_sql(f"EXPLAIN EXECUTE vl_studio({vals})"))
+        finally: c.exec_driver_sql("DEALLOCATE vl_studio")
+    assert f"ix_kv_studiojob_{field}" in plan, plan
