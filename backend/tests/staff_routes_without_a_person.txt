@@ -237,3 +237,6 @@
 /admin/money/close/{day}/reopen
 /admin/settings-registry/rollback/{version}
 /admin/settings-registry/{rid}/choices
+||||||| parent of c17e1a083 (Location rules: approval lines, staff classification, read permission for the effective view)
+/admin/features/where/{key}
+/admin/features/where/{key}/effective
