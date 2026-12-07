@@ -62,7 +62,7 @@ export function Notifications({ navigation }: any) {
   const moStack = useMotion('both.grouped_stack'); const [openG, setOpenG] = useState<Record<string, boolean>>({});
   const groups: typeof list[] = []; for (const n of list) { const g = groups[groups.length - 1]; if (g && n.kind !== 'security' && g[0].kind === n.kind && g[0].title === n.title) g.push(n); else groups.push([n]); }
   // R72 slice 3 (features.noticeDayHeaders, OFF = one list as before): Today / This week / Earlier above the pings.
-  const daysOn = useSwitch('noticeDayHeaders'); const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+  const newAuth = useSwitch('newAuthUI');   const daysOn = useSwitch('noticeDayHeaders'); const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
   const bucket = (at: number) => (at >= midnight.getTime() ? 0 : at >= midnight.getTime() - 6 * 86400000 ? 1 : 2);
   const dayHead = (g: any[], gi: number) => !daysOn || (gi > 0 && bucket(groups[gi - 1][0].at) === bucket(g[0].at)) ? null
     : <Mo key={'d' + g[0].id} motionKey="glow.r72_notifications_screen_section_header_stick" now><Text accessibilityRole="header" style={[T.tiny, { marginBottom: 6, marginTop: gi ? 6 : 0 }]}>{[$t("app.screens.System.today", "TODAY"), $t("app.screens.System.this_week", "THIS WEEK"), $t("app.screens.System.earlier", "EARLIER")][bucket(g[0].at)]}</Text></Mo>;
@@ -170,6 +170,7 @@ export function Settings({ route, navigation }: any) {
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
             <MyShortId onCopied={() => show('ID copied')} />
+            {newAuth ? <Row icon="user" title={$t("app.screens.System.account_hub", "Account")} sub={$t("app.screens.System.account_hub_sub", "Sign-in, security and your data")} onPress={() => navigation.navigate('AccountHub')} /> : null}
             <Row icon="shield" title={$t("app.screens.System.security_centre", "Security centre")} sub={$t("app.screens.System.sign_ins_devices_alerts_and_a_security_c", "Sign-ins, devices, alerts and a security checkup")} onPress={() => navigation.navigate('SecurityCenter')} />
             <Row icon="fingerprint" title="Ask before cash-out" sub="This phone’s fingerprint, face or screen lock, each time. Not asked in a browser." right={<Toggle value={asks} onChange={setAsks} label="Ask before cash-out" />} />
             <Row icon="lock" title={$t("app.screens.System.two_factor_sign_in", "Two-factor sign-in")} sub={$t("app.screens.System.authenticator_app_recovery_codes", "Authenticator app + recovery codes")} onPress={() => navigation.navigate('TwoFactor')} />
