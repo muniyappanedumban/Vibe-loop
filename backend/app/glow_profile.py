@@ -22,13 +22,14 @@ from . import models as M
 from .security import current_user
 from .config_resolver import BASE
 from .feature_registry import META
+from .glow_limits import lim
 
 router = APIRouter(tags=["glow-profile"])
 SWITCHES = ("longThoughts", "thoughtChains", "profilePreview", "profileLayout", "hideMetrics")
 for _k in SWITCHES:
     BASE["features"].setdefault(_k, False); META[_k] = ("glow", "vibeloop7", "normal", [])
 LONG = 10_000
-CHAIN_MAX = 50
+
 LAYOUT = "profile_layout"
 
 def _feature(db: Session, u: M.User, k: str) -> bool:
@@ -59,13 +60,13 @@ def set_chain(pid: str, b: ChainIn, u: M.User = Depends(current_user), db: Sessi
         a = db.get(M.Post, b.after)
         if not a or a.author_id != u.id or a.hidden or a.kind != "thought": raise HTTPException(400, "Chain it after one of your own thoughts")
         seen, x = {p.id}, a
-        for _ in range(CHAIN_MAX):
+        for _ in range(lim(db, u, "glowChainMax")):
             if x.id in seen: raise HTTPException(400, "That would make a circle")
             seen.add(x.id); nxt = _chain_of(x)
             if not nxt: break
             x = db.get(M.Post, nxt)
             if not x: break
-        else: raise HTTPException(400, f"A chain has at most {CHAIN_MAX} thoughts")
+        else: raise HTTPException(400, f"A chain has at most {lim(db, u, "glowChainMax")} thoughts")
     c = dict(p.canvas or {}) if isinstance(p.canvas, dict) else {}
     if b.after: c["chainOf"] = b.after
     else: c.pop("chainOf", None)
@@ -78,7 +79,7 @@ def get_chain(pid: str, u: M.User = Depends(current_user), db: Session = Depends
     from .serial import posts_json
     _on(db, u, "thoughtChains"); p = viewable_post(db, pid[:40], u)
     root, seen = p, {p.id}
-    for _ in range(CHAIN_MAX):                     # up to the first thought
+    for _ in range(lim(db, u, "glowChainMax")):                     # up to the first thought
         up = _chain_of(root); x = db.get(M.Post, up) if up else None
         if not x or x.id in seen or x.author_id != p.author_id: break
         root = x; seen.add(x.id)
@@ -87,7 +88,7 @@ def get_chain(pid: str, u: M.User = Depends(current_user), db: Session = Depends
     for x in mine:
         if (c := _chain_of(x)): after.setdefault(c, []).append(x)
     out, cur = [root], root
-    while len(out) < CHAIN_MAX and after.get(cur.id):
+    while len(out) < lim(db, u, "glowChainMax") and after.get(cur.id):
         cur = after[cur.id][0]
         if cur.id in {o.id for o in out}: break
         out.append(cur)

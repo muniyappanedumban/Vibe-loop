@@ -41,6 +41,7 @@ from .db import get_db
 from . import models as M
 from .security import current_user, audit
 from .perms import perm
+from .glow_limits import lim
 
 router = APIRouter(tags=["glow-discovery"])
 STAFF = perm("config")
@@ -242,7 +243,7 @@ def timebox(minutes: int = Query(..., ge=1, le=240), u: M.User = Depends(current
     if minutes not in cfg["durations"] and minutes > cfg["customMaxMin"]: raise HTTPException(400, f"Pick {', '.join(map(str, cfg['durations']))} minutes or up to {cfg['customMaxMin']}")
     from .glow_visible import Viewer
     from .serial import posts_json
-    V = Viewer(db, u); since = M.now_ms() - WINDOW_DAYS * 86_400_000
+    V = Viewer(db, u); since = M.now_ms() - lim(db, u, "glowDiscoveryDays") * 86_400_000
     cands = db.scalars(select(M.Post).where(M.Post.hidden.is_(False), M.Post.audience == "public", M.Post.publish_at.is_(None), M.Post.at >= since,
                                             M.Post.author_id != u.id, V.authors(M.Post.author_id)).order_by((M.Post.views + M.Post.shares * 5).desc(), M.Post.at.desc()).limit(400)).all()
     cands = [p for p in cands if V.suggest(p)]
