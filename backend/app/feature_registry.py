@@ -185,6 +185,26 @@ META.update({"uploadHealthGate": ("core", "vibeloop3", "normal", [])})   # gap L
 META.update({"searchMoreTypes": ("glow", "vibeloop3", "normal", [])})   # gap L362, OFF
 META["adsBudgetChange"] = ("glow", "vibeloop3", "normal", ["adsManager"])      # R177, OFF
 META["adsManagerApp"] = ("glow", "vibeloop3", "normal", ["adsManager"])      # the separate Ads Manager app (plan step 2), OFF
+META["learnRoute"] = ("glow", "vibeloop4", "normal", [])      # R186 Learn Route, OFF
+META["learnRouteMobile"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteWeb"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteLanding"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteAdsWeb"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteAdsMobile"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteSearch"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRoutePhysical"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteOnline"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteNavigate"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteMap"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRoutePlanner"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteSaved"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteFree"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRoutePaid"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteFeatured"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteHush"] = ("hush", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteGlow"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteNotify"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
+META["learnRouteAds"] = ("glow", "vibeloop4", "normal", ['learnRoute'])      # R186 Learn Route, OFF
 META.update({"partnerHubRoles": ("reach", "vibeloop3", "normal", ["adsManager"])})   # R169 §9, OFF
 # vibeloop7's switch audit: Ads keys that had no META. Owner and module only; no dependencies are added, so nothing changes what is on or off
 # (adworks.ai and adworks.learn are R112_ON and must not start following adsManager).
