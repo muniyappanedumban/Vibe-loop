@@ -39,7 +39,7 @@ export function CompanyLegal() {
       <p className="note mt">Preview (as the public sees it)</p>
       <address className="banner" style={{ fontStyle: 'normal' }}><b>Grievance Officer:</b> {g.name || '[name]'}<br />{f.registeredBusinessName}<br />{g.postalAddress || '[postal address]'}<br />
         Email: {g.email || '[email]'}{g.phonePublic && g.phone ? <><br />Phone: {g.phone}</> : null}<br />We acknowledge complaints within {f.complaintAckHours} hours and resolve them within {f.complaintResolveDays} days.</address></Card>
-    <Card title="Refund and cancellation policy"><p className="note">Markdown, up to 20,000 characters.{f.refundPolicyUpdatedAt ? ` Last changed ${new Date(f.refundPolicyUpdatedAt).toLocaleString()}.` : ''}</p>
+    <Card title="Refund and cancellation policy"><p className="note">Markdown, up to 20,000 characters.{f.refundPolicyUpdatedAt ? ` Last changed ${new Date(f.refundPolicyUpdatedAt).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}.` : ''}</p>
       <textarea aria-label="Refund policy" rows={14} maxLength={20000} disabled={!can} value={f.refundPolicyText} onChange={e => set({ refundPolicyText: e.target.value })} style={{ width: '100%' }} />
       <p className="small muted">{f.refundPolicyText.length} / 20000</p></Card>
     {can ? <div className="row">{bad.length ? <p className="small" role="alert">Not a valid email: {bad.join(', ')}</p> : null}<button className="btn prism" disabled={busy || bad.length > 0} onClick={save}>Save</button>{msg ? <p className="small" role="status">{msg}</p> : null}</div>
