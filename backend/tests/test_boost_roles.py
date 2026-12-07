@@ -157,50 +157,56 @@ def _doors(root):
         for k, f in defs.items():
             if k not in biz and any(hits(c, biz, names) for c in callees(k[0], f)): biz.add(k); changed = True
     names = seeds
-    seen = {}
+    seen = set()
     for (p, n), f in defs.items():
         for d in f.decorator_list:
             if isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr in ("get", "post", "put", "patch", "delete") and d.args and isinstance(d.args[0], ast.Constant):
-                if any(hits(c, biz, names) for c in callees(p, f)) and not str(d.args[0].value).startswith("/business/"): seen[n] = str(d.args[0].value)
-    return seen
+                if any(hits(c, biz, names) for c in callees(p, f)) and not str(d.args[0].value).startswith("/business/"): seen.add(f"{p.name}:{n} {d.args[0].value}")
+    return sorted(seen)
 
 
 def test_every_other_door_to_a_business_is_under_business():
     """The middleware asks the role only under /business/. Whoever reaches a business elsewhere is listed here with who asks.
-    The 8 doors below are confirmed. The 21 after them are flagged by name only: each calls a bare name the check can't resolve in
-    its module, and that name is also a business helper. The check errs towards flagging; each of them still needs its own review.
+    Keyed by module, function and route, so two handlers with one name can't swap places.
+    The 8 confirmed doors come first (spark_boost: the role or the owner; lead forms: the leads role; marketplace: the owner; Vibe Bridge:
+    the leads part only for a business role with leads.read). The rest are flagged by name only: each calls a bare name the check can't
+    resolve in its module, and that name is also a business helper. Each still needs its own review.
     ACCEPTED GAP: unresolved attribute calls on unknown objects aren't followed. The real guard for business data is the runtime role
-    check (biz_access); this static test is a second net.
-    """
+    check (biz_access); this static test is a second net."""
     seen = _doors(pathlib.Path(B.__file__).parent)
-    assert seen == {
-        "mine": "/boosts", "one": "/boosts/{bid}", "stop_mine": "/boosts/{bid}/stop", "buy": "/boosts",      # mine, one, stop: the role (_business, _theirs); buy: the owner only
-        "export_csv": "/lead-forms/{fid}/export.csv", "export_file": "/lead-forms/{fid}/export.{fmt}",
-        "create": "/briefs",      # marketplace brief (develop #180): the owner only, like buy
-        "bridge": "/bridge",      # Vibe Bridge: the leads part only for a business role with leads.read (biz_access.GRANTS)
-        # flagged by name only (unresolved bare call that shares a business helper's name), not confirmed to reach an account:
-        "answer_invite": "/me/notes/invites/{owner}/{nid}",
-        "categories": "/categories",
-        "category": "/c/{name}",
-        "decide": "/admin/app-family/changes/{cid}/{decision}",
-        "get_shops": "/posts/{pid}/worthit/shops",
-        "mfa_setup": "/me/2fa/setup",
-        "pet_create": "/addons/b12/pets",
-        "pet_follow": "/addons/b12/pets/{pid}/follow",
-        "pet_get": "/addons/b12/pets/{pid}",
-        "pet_like": "/addons/b12/pets/{pid}/like",
-        "pet_list": "/addons/b12/pets",
-        "pet_update": "/addons/b12/pets/{pid}",
-        "propose_shop": "/admin/app-family/shops/{sid}",
-        "put_item": "/me/notif-rules/item",
-        "put_rules": "/me/notif-rules",
-        "rsvp": "/me/planner/events/{owner}/{eid}/rsvp",
-        "run_all": "/admin/subscriptions/run",
-        "search_all": "/search/all",
-        "search_v2": "/search/v2",
-        "store": "/ads/campaigns/{cid}/store",
-        "suggest": "/search/suggest",
-    }, seen
+    assert seen == sorted([
+        "marketplace.py:create /briefs",
+        "routes_leadforms.py:export_csv /lead-forms/{fid}/export.csv",
+        "routes_leadforms.py:export_file /lead-forms/{fid}/export.{fmt}",
+        "spark_boost.py:buy /boosts",
+        "spark_boost.py:mine /boosts",
+        "spark_boost.py:one /boosts/{bid}",
+        "spark_boost.py:stop_mine /boosts/{bid}/stop",
+        "vibe_bridge.py:bridge /bridge",
+        # flagged by name only (unresolved bare call that shares a business helper's name):
+        "app_installs.py:store /ads/campaigns/{cid}/store",
+        "notes.py:answer_invite /me/notes/invites/{owner}/{nid}",
+        "notif_rules.py:put_item /me/notif-rules/item",
+        "notif_rules.py:put_rules /me/notif-rules",
+        "planner.py:answer_invite /me/planner/invites/{owner}/{iid}",
+        "planner.py:rsvp /me/planner/events/{owner}/{eid}/rsvp",
+        "public_discover.py:categories /categories",
+        "public_discover.py:category /c/{name}",
+        "routes_addons_b12.py:pet_create /addons/b12/pets",
+        "routes_addons_b12.py:pet_follow /addons/b12/pets/{pid}/follow",
+        "routes_addons_b12.py:pet_get /addons/b12/pets/{pid}",
+        "routes_addons_b12.py:pet_like /addons/b12/pets/{pid}/like",
+        "routes_addons_b12.py:pet_list /addons/b12/pets",
+        "routes_addons_b12.py:pet_update /addons/b12/pets/{pid}",
+        "routes_app_family.py:decide /admin/app-family/changes/{cid}/{decision}",
+        "routes_app_family.py:propose_shop /admin/app-family/shops/{sid}",
+        "routes_search2.py:search_v2 /search/v2",
+        "routes_search2.py:suggest /search/suggest",
+        "routes_security.py:mfa_setup /me/2fa/setup",
+        "routes_subs.py:run_all /admin/subscriptions/run",
+        "routes_worthit.py:get_shops /posts/{pid}/worthit/shops",
+        "search_all.py:search_all /search/all",
+    ]), seen
 
 
 def test_doors_are_found_through_reexports_aliases_and_long_chains(tmp_path):
@@ -219,7 +225,7 @@ def test_doors_are_found_through_reexports_aliases_and_long_chains(tmp_path):
         "@router.get('/a/long')\ndef a_long(u):\n    return hop(u)\n\n"
         "@router.get('/a/none')\ndef a_none(u):\n    return u\n")
     got = _doors(pkg)
-    assert got == {"a_deep": "/a/deep", "a_alias": "/a/alias", "a_long": "/a/long"}, got
+    assert got == ["routes_a.py:a_alias /a/alias", "routes_a.py:a_deep /a/deep", "routes_a.py:a_long /a/long"], got
 
 
 def _pkg(tmp_path, files):
@@ -234,22 +240,22 @@ HELPER = "def my_adv(u):\n    return u\n\ndef do_thing(u):\n    return my_adv(u)
 def test_a_from_app_import_module_alias_is_followed(tmp_path):
     app = _pkg(tmp_path, {"helper.py": HELPER, "routes_a.py": "from app import helper\nfrom fastapi import APIRouter\nrouter = APIRouter()\n\n"
                           "@router.get('/a/x')\ndef a_x(u):\n    return helper.do_thing(u)\n"})
-    assert _doors(app) == {"a_x": "/a/x"}
+    assert _doors(app) == ["routes_a.py:a_x /a/x"]
 
 
 def test_an_import_as_module_alias_is_followed(tmp_path):
     app = _pkg(tmp_path, {"helper.py": HELPER, "routes_b.py": "import app.helper as H\nfrom fastapi import APIRouter\nrouter = APIRouter()\n\n"
                           "@router.get('/b/x')\ndef b_x(u):\n    return H.do_thing(u)\n"})
-    assert _doors(app) == {"b_x": "/b/x"}
+    assert _doors(app) == ["routes_b.py:b_x /b/x"]
 
 
 def test_a_dunder_import_call_is_followed(tmp_path):
     app = _pkg(tmp_path, {"helper.py": HELPER, "routes_c.py": "from fastapi import APIRouter\nrouter = APIRouter()\n\n"
                           "@router.get('/c/x')\ndef c_x(u):\n    return __import__('app.helper', fromlist=['do_thing']).do_thing(u)\n"})
-    assert _doors(app) == {"c_x": "/c/x"}
+    assert _doors(app) == ["routes_c.py:c_x /c/x"]
 
 
 def test_an_unresolved_bare_call_to_a_business_name_is_flagged(tmp_path):
     app = _pkg(tmp_path, {"biz_access.py": "def zap(u):\n    return u\n", "routes_d.py": "from fastapi import APIRouter\nrouter = APIRouter()\n\n"
                           "@router.get('/d/x')\ndef d_x(u):\n    return zap(u)\n\n@router.get('/d/none')\ndef d_none(u):\n    return u\n"})
-    assert _doors(app) == {"d_x": "/d/x"}
+    assert _doors(app) == ["routes_d.py:d_x /d/x"]
