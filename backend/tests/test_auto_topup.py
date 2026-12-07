@@ -9,6 +9,12 @@ from tests.test_adworks import business
 pytestmark = pytest.mark.usefixtures("dated")
 
 
+@pytest.fixture(autouse=True)
+def sandbox_on(monkeypatch):
+    from app import sandbox
+    monkeypatch.setattr(sandbox, "enabled", lambda: True)
+
+
 def money(c, admin, **flags):
     r = c.put("/admin/money/settings", json={"money": True, "ads": True, "reason": "test setup", **flags}, headers=admin); assert r.status_code == 200, r.text
 
@@ -49,3 +55,12 @@ def test_a_live_gateway_stops_the_run(client, admin, riya, monkeypatch):
     out = client.post("/admin/money/auto-topup/run", headers=admin).json()
     assert out["ran"] is False and "live gateway" in out["reason"]
     with SessionLocal() as db: assert wallet(db, a["id"]) == 0
+
+
+def test_outside_the_sandbox_it_refuses(client, admin, riya, monkeypatch):
+    from app import sandbox
+    money(client, admin, adAutoTopup=True); business(client, admin, riya)
+    monkeypatch.setattr(sandbox, "enabled", lambda: False)
+    assert client.post("/admin/money/auto-topup/run", headers=admin).json() == {"ran": False, "reason": "test mode only"}
+    r = client.put("/business/wallet/auto-topup", json={"enabled": True, "thresholdPaise": 50000, "amountPaise": 200000, "monthlyCapPaise": 300000, "mandateAccepted": True}, headers=riya)
+    assert r.status_code == 403

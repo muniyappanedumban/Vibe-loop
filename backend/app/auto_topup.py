@@ -40,7 +40,8 @@ def live_gateway(db: Session) -> bool:
 
 
 def new_mandate() -> dict:
-    return {"ref": f"mdt_{uuid.uuid4().hex[:16]}", "recordedAt": M.now_ms(), "executed": False, "testOnly": True}
+    return {"ref": f"mdt_{uuid.uuid4().hex[:16]}", "recordedAt": M.now_ms(), "executed": False, "testOnly": True,
+            "note": "Test mode: no real payment mandate was taken and nothing is charged."}
 
 
 def run(db: Session) -> dict:
@@ -48,15 +49,17 @@ def run(db: Session) -> dict:
     from .routes_advertisers import wallet, wallet_add
     from .routes_money import settings
     s = settings(db)
+    from . import sandbox
     if not (s["money"] and s["ads"] and s["adAutoTopup"]): return {"ran": False, "reason": "switched off"}
+    if not sandbox.enabled(): return {"ran": False, "reason": "test mode only"}
     if live_gateway(db): return {"ran": False, "reason": "a live gateway is configured; automatic top-up stays in test mode"}
     out = {"ran": True, "topups": 0, "skipped": []}
     for row in db.scalars(select(M.KV).where(M.KV.ns == "autotopup")):
         adv_id, c = row.key, cfg(db, row.key)
         if not c["enabled"] or c["thresholdPaise"] <= 0: continue
         if not c["mandate"]: out["skipped"].append({"advertiser": adv_id, "reason": "no payment mandate"}); continue
+        a = db.get(A.Advertiser, adv_id, with_for_update=True)
         if wallet(db, adv_id) >= c["thresholdPaise"]: continue
-        a = db.get(A.Advertiser, adv_id)
         if not a or a.status != "verified": out["skipped"].append({"advertiser": adv_id, "reason": "not verified"}); continue
         if used_this_month(db, adv_id) + c["amountPaise"] > c["monthlyCapPaise"]:
             out["skipped"].append({"advertiser": adv_id, "reason": "monthly cap reached"}); continue

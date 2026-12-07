@@ -23,7 +23,7 @@ def get_auto(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import my_adv
     from .routes_money import settings
     a = my_adv(db, u); c = AT.cfg(db, a.id)
-    return {**c, "switch": bool(settings(db)["adAutoTopup"]), "usedThisMonth": AT.used_this_month(db, a.id)}
+    return {**c, "switch": bool(settings(db)["adAutoTopup"]), "testMode": True, "usedThisMonth": AT.used_this_month(db, a.id)}
 
 
 @router.put("/business/wallet/auto-topup")
@@ -32,6 +32,8 @@ def put_auto(b: AutoIn, u: M.User = Depends(current_user), db: Session = Depends
     from .routes_advertisers import my_adv, policy
     from .routes_money import gate, settings
     gate(db, u, "money"); gate(db, u, "ads")
+    from . import sandbox
+    if not sandbox.enabled(): raise HTTPException(403, "Automatic top-up is test mode only")
     if not settings(db)["adAutoTopup"]: raise HTTPException(403, "Automatic top-up is not switched on")
     a = my_adv(db, u)
     if "billing.write" not in GRANTS.get(role_in(db, u)[1], set()): raise HTTPException(403, "Only billing managers can set automatic top-up")
