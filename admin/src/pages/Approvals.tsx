@@ -13,6 +13,9 @@ const when = (t?: number | null) => (t ? new Date(t).toLocaleString('en-IN', { t
 const inr = (n: number | null) => (n == null ? '—' : `₹${(n / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`);
 const ACTION: Record<string, string> = { refund: 'Refund', payout: 'Payout', payout_paid: 'Send payout', adjustment: 'Ledger adjustment', commission: 'Commission rule', credit_line: 'Credit line', tax: 'Tax settings', policy: 'Safety policy change', publish: 'Goes out to many people', hold_end: 'End of a payout hold', fee: 'Fees and money switches', settings: 'Approval settings' };
 
+// vibeloop9: a few requests ride on the 'policy' action but aren't safety rules; their target names them
+const TARGET: Record<string, string> = { 'coupons.add': 'Plan coupon code', 'coupons.ad_add': 'Ad credit code' };
+
 export function Approvals() {
   const { Card, Pill } = KIT;
   const [status, setTab] = useState<'pending' | 'executing' | 'unclear' | 'executed' | 'failed' | 'rejected' | 'expired' | 'closed'>('pending');
@@ -37,7 +40,7 @@ export function Approvals() {
           <table className="mt stack"><thead><tr><th>Action</th><th>What</th><th>Amount</th><th>Requested</th><th>Status</th><th /></tr></thead>
             <tbody>{list.data.map(r => (
               <tr key={r.id}>
-                <td><b>{ACTION[r.action] ?? r.action}</b><div className="small muted"><code>{r.target}</code></div></td>
+                <td><b>{TARGET[r.target] ?? ACTION[r.action] ?? r.action}</b><div className="small muted"><code>{r.target}</code></div></td>
                 <td style={{ maxWidth: 320 }}>{r.summary}{r.result && Object.keys(r.result as object).length ? <div className="small muted">{Object.entries(r.result as Record<string, unknown>).map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`).join(' · ').slice(0, 400)}</div> : null}</td>
                 <td data-l="Amount">{inr(r.amount)}</td>
                 <td className="small" data-l="Requested">{r.requestedBy}{r.mine ? ' (you)' : ''}<br />{when(r.at)}</td>
