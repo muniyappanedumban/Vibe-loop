@@ -165,6 +165,8 @@ for _k in GLOW7_SCREENS: BASE["features"].setdefault(_k, True); META.setdefault(
 # Moved to Glow from vibeloop2's audit answer (vibeloop1, 5 Dec): registry row only, BASE untouched (some load ON later, as released).
 for _k in ("blinkRichReplies", "storyViewers", "gifLibrary", "glowFadeChat"): META.setdefault(_k, ("glow", "vibeloop7", "normal", []))
 GLOW7_LOOKS = {"darkroom", "magicFilters", "moodRing", "smartFilters", "sfAnimatedText", "sfCustomTemplates", "sfFestival", "sfMood", "sfWeather", "stickerStudio"}
+# Main app login and account redesign (owner order, 7 Dec): the new screens ship behind this switch, OFF, so nothing changes for users.
+BASE["features"].setdefault("newAuthUI", False); META.setdefault("newAuthUI", ("core", "vibeloop7", "normal", []))
 USER_OFF |= GLOW7_LOOKS      # looks: each person may switch them off for themselves (feature_center user toggle), unless the admin's rule says userOff false
 
 
