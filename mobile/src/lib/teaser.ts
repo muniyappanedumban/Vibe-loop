@@ -10,7 +10,7 @@ const CUTROOM_MAX_SEC = 600;            // cutroom ClipIn: start and end at most
 export function teaserClips(picks: Pick[], mediaUrl: string, most = TEASER_MOST_SEC): { mediaUrl: string; start: number; end: number }[] | null {
   if (!/^\/media\/[\w.-]+$/.test(mediaUrl)) return null;
   const ok = picks.filter(p => Number.isFinite(p.at) && Number.isFinite(p.until) && p.at >= 0 && p.until > p.at + 0.5 && p.until <= CUTROOM_MAX_SEC)
-    .sort((a, b) => a.at - b.at).slice(0, 3);
+    .sort((a, b) => (b.energy ?? 0) - (a.energy ?? 0) || a.at - b.at).slice(0, 3).sort((a, b) => a.at - b.at);   // the liveliest three, then in time order
   if (ok.length < 2) return null;
   const share = most / ok.length;
   return ok.map(p => ({ mediaUrl, start: Math.round(p.at * 100) / 100, end: Math.round(Math.min(p.until, p.at + share) * 100) / 100 }));

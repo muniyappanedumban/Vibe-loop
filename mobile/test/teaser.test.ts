@@ -9,6 +9,11 @@ test('two or three picks in time order, inside cutroom limits, never longer than
   assert.ok(t.reduce((s, c) => s + c.end - c.start, 0) <= TEASER_MOST_SEC + 0.01);
 });
 
+test('the liveliest three are kept, then put in time order', () => {
+  const t = teaserClips([{ at: 0, until: 10, energy: 0.1 }, { at: 20, until: 30, energy: 0.9 }, { at: 40, until: 50, energy: 0.2 }, { at: 60, until: 70, energy: 0.8 }], '/media/a.mp4')!;
+  assert.deepEqual(t.map(c => c.start), [20, 40, 60]);
+});
+
 test('no teaser from fewer than two usable picks, a pick past 600 s, or a foreign url', () => {
   assert.equal(teaserClips([{ at: 1, until: 20 }], '/media/a.mp4'), null);
   assert.equal(teaserClips([{ at: 1, until: 20 }, { at: 590, until: 620 }], '/media/a.mp4'), null);   // cutroom stops at 600 s
