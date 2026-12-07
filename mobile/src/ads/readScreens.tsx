@@ -130,10 +130,11 @@ export function MoreScreen() {
   const f = useLoad<Record<string, unknown>>(loadFeatures); const a = useLoad<Advertiser>(loadAccount);
   const [page, setPage] = useState<string | null>(null);
   const back = () => setPage(null);
-  if (page === 'leads') return <LeadsView onBack={back} />;
-  if (page === 'analytics') return <ReportsView onBack={back} />;
-  if (page === 'invoices') return <InvoicesView onBack={back} />;
   const pages = f.data && a.data ? shownPages(f.data, a.data.can) : [];
+  const may = (p: string) => page === p && pages.some(x => x.page === p);      // the gate holds for the open page too, not only for the list (tab vibeloop6)
+  if (may('leads')) return <LeadsView onBack={back} />;
+  if (may('analytics')) return <ReportsView onBack={back} />;
+  if (may('invoices')) return <InvoicesView onBack={back} />;
   return <Screen>
     <Header title="More" back={false} />
     {f.err || a.err ? <Note text={(f.err || a.err)!} /> : null}
