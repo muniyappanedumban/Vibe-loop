@@ -154,15 +154,9 @@ class OtpVerifyIn(BaseModel):
     identifier: str = Field(min_length=3, max_length=200); code: str = Field(min_length=1, max_length=10); ticket: str | None = Field(default=None, max_length=60)
     # Only for a sign-up that wasn't surely begun on this phone: whoever proves the address gives their own (SP.own_details)
     birthDate: str | None = Field(default=None, max_length=10); name: str | None = Field(default=None, max_length=60); handle: str | None = Field(default=None, max_length=21)
-@router.post("/auth/otp/verify")
-def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
-    ident, ip = b.identifier.strip(), client_ip(req)
-    from .auth_otp import one_name
-    enforce("otp_verify", one_name(ident), ip=ip)
-    bad = HTTPException(400, "Invalid or expired code")
+def _otp_candidates(db: Session, req: Request, b: OtpVerifyIn, ident: str, channel: str) -> list:
+    """The accounts this code may open, before the code is looked at (moved as it was from otp_verify: same holds, same order)."""
     from . import signup_proof as SP
-    from .auth_otp import detect
-    channel = "sms" if detect(ident)[0] == "phone" else "email"
     if channel == "email" and "@" in ident[1:]: SP.hold(db, ident); users = SP.accounts(db, ident)
     else:
         u = resolve(db, ident); users = [u] if u else []
@@ -172,12 +166,12 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     users = [a for a in users if (a.verified and (channel != "email" or not SP.by_phone_only(a))) or not a.verified and (not (a.password_hash or "!").startswith("!") or SP.begun_here(db, a, req, b.ticket))]
     # A phone proved earlier on a sign-up that isn't surely this one's may be a stranger's: the address's code alone doesn't finish it, or that phone could sign in to it.
     if channel == "email": users = [a for a in users if a.verified or not a.phone_verified or not (a.password_hash or "!").startswith("!") or SP.begun_here(db, a, req, b.ticket) == "sure"]
-    if not users: raise bad
-    r, u = SP.by_code(db, users, purpose="login", channel=channel, code=b.code); SP.use(r)
-    if channel == "sms":
-        from .phone_accounts import choice
-        if pick := choice(db, u, req): return pick      # several accounts with this number: the SMS alone opens none of them
-    if channel == "email" and r.target and r.target.lower() != u.email.lower(): db.rollback(); raise bad   # mailed to the address the account had; asked for while a change was on its way it isn't among the ones that change used up
+    return users
+
+
+def _otp_finish(db: Session, req: Request, b: OtpVerifyIn, u, channel: str, ip: str):
+    """After a right code: the sign-up checks, then the session or the second step (moved as it was from otp_verify: same order, same answers)."""
+    from . import signup_proof as SP
     if channel == "email": SP.own_details(db, u, req, b)      # begun elsewhere: date, name and @ID of whoever proves the address, never the stranger's
     SP.of_age(db, u)      # before a ticket for the second step, too
     if not u.verified and u.phone and not u.phone_verified and (u.password_hash or "!").startswith("!"):
@@ -194,6 +188,25 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     from .auth_otp import login_extras
     return sign_in_or_challenge(db, u, req, "phone code" if channel == "sms" else "email code",
                                 {"user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], **login_extras(db, u)}, proved=True)
+
+
+@router.post("/auth/otp/verify")
+def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
+    ident, ip = b.identifier.strip(), client_ip(req)
+    from .auth_otp import one_name
+    enforce("otp_verify", one_name(ident), ip=ip)
+    bad = HTTPException(400, "Invalid or expired code")
+    from . import signup_proof as SP
+    from .auth_otp import detect
+    channel = "sms" if detect(ident)[0] == "phone" else "email"
+    users = _otp_candidates(db, req, b, ident, channel)
+    if not users: raise bad
+    r, u = SP.by_code(db, users, purpose="login", channel=channel, code=b.code); SP.use(r)
+    if channel == "sms":
+        from .phone_accounts import choice
+        if pick := choice(db, u, req): return pick      # several accounts with this number: the SMS alone opens none of them
+    if channel == "email" and r.target and r.target.lower() != u.email.lower(): db.rollback(); raise bad   # mailed to the address the account had; asked for while a change was on its way it isn't among the ones that change used up
+    return _otp_finish(db, req, b, u, channel, ip)
 
 @router.post("/auth/logout-all")
 def logout_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

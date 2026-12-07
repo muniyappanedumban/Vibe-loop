@@ -18,7 +18,7 @@ Functions that reached grade F or got more complex between 02ab888d5 and 8b2f708
 - [ ] backend/app/render.py::_process: F (76), was F (47)
 - [ ] backend/app/report_desk.py::content: F (45), new
 - [ ] backend/app/routes_advertisers.py::put_policy: F (48), was E (36)
-- [ ] backend/app/routes_identity.py::otp_verify: F (47), was F (45)
+- [x] backend/app/routes_identity.py::otp_verify: F (47), was F (45) → split into _otp_candidates D (23), _otp_finish C (18), otp_verify B (8); same limits, holds, checks and answers in the same order (bg vibeloop3, 7 Dec)
 - [ ] backend/app/routes_media.py::serve: F (53), was F (45)
 - [ ] backend/app/routes_posts_edit.py::edit_post: F (69), was F (60)
 - [ ] backend/app/search_v3.py::run: F (48), was E (31)
