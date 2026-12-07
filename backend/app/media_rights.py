@@ -207,6 +207,7 @@ class DlSettings(BaseModel): downloads: bool
 
 @router.put("/posts/{pid}/download-settings")
 def settings(pid: str, b: DlSettings, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)      # UX step 2: refused with the downloads switch OFF, before the post is looked at
     p = db.get(M.Post, pid)
     if not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
     db.merge(M.KV(ns="mediadl", key=pid, value={"downloads": b.downloads})); audit(db, u.handle, "media.download_settings", f"{pid} {b.downloads}")
