@@ -489,6 +489,7 @@ phrasebook|Phrasebook|Ready phrases
 hinglishTyping|Hinglish typing|Suggestions for Hindi in Latin letters
 autoEditOneTap|Edit for me|One tap gives a posted video a plan of cuts and scene splits, with the splits moved onto the beat; nothing changes until the person keeps it
 autoLook|Look suggestions|Suggests one or two of the app's own looks that suit a posted video's light and colour, and lets the author use one
+autoTeaser|Teaser|Joins up to three of a posted video's liveliest parts into one short video the author can post as a new Drop
 autoHighlights|Highlights|Shows how lively each second of a posted video is, numbered parts for a long video and up to three short clips worth sharing, found from the picture and sound only
 indicTyping|Typing help in seven scripts|Suggestions for Bengali, Gujarati, Gurmukhi, Odia, Telugu, Kannada or Malayalam typed in Latin letters, made on the phone
 dualFrame|Dual Frame|Two chosen photos posted as one picture, side by side or one above the other

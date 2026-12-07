@@ -77,6 +77,7 @@ META.update({k: ("hush", "vibeloop2", "normal", d) for k, d in {
     "moodMedia": [], "sealed": [], "slashCommands": [], "smartChips": [], "snaps": [], "voiceTranscripts": [], "broadcastChannels": [], "post2chat": [],
     "hushToGlow": [], "regionalCommunities": ["towns"], "hushCatchUp": []}.items() if k not in META})   # R162: typing help for Bengali, Gujarati, Gurmukhi, Odia, Telugu, Kannada, Malayalam (app: lib/indicTyping.ts), OFF
 META.update({"autoEditOneTap": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTimeline"])})   # R125 one-tap edit plan (video_ops.py), OFF
+META.update({"autoTeaser": ("glow", "vibeloop7", "normal", ["autoHighlights", "videoRender"])})   # L1384 teaser from highlights via cutroom, OFF
 META.update({"autoHighlights": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTimeline"])})   # L1356/L1355/L1364 energy curve, chapters, clip picks (video_ops.py kind story), OFF
 META.update({"autoLook": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTimeline"])})   # R125 look suggestions (video_ops.py) and taking one (PATCH /posts/{pid} lens), OFF
 META.update({"autoDub": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTimeline"])})   # R49/R125 dubbing (dubbing.py): our own speech-to-text, translation and voices, OFF

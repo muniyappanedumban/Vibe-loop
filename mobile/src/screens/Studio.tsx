@@ -216,6 +216,8 @@ export function NewPost({ navigation, route }: any) {
   // #368 one tap to Glow + website: public Drops are also shown on the VibeLoop website, so publishing public asks once
   // (and every time for a copy of your own Hush media). Circle / Quiet stay in the app.
   const fromHush = route?.params?.fromHush as { url: string; kind: 'image' | 'video' } | undefined;
+  const fromTeaser = route?.params?.fromTeaser as { url: string } | undefined;   // L1384: a teaser made from your own video's highlights (already your upload)
+  useEffect(() => { if (typeof fromTeaser?.url === 'string' && /^\/media\/[\w.-]+$/.test(fromTeaser.url)) { tray.addRemote([{ url: fromTeaser.url, uri: useSession.getState().apiUrl + fromTeaser.url, kind: 'video' }]); setMode('post'); } }, [fromTeaser?.url]);
   useEffect(() => { if (fromHush?.url) { tray.addRemote([{ url: fromHush.url, uri: useSession.getState().apiUrl + fromHush.url, kind: fromHush.kind }]); setMode('post'); setAudience('public'); } }, [fromHush?.url]);
   // Live Lens "Use for a Drop": the photo on that screen, with its magic look or lens
   const fromLens = route?.params?.fromLens;
