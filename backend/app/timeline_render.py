@@ -298,8 +298,12 @@ def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: st
         if items and size:
             from PIL import Image
             from .layer_export import tile_placed
-            def own_image(v):
-                x = own_path(v); return Image.open(x) if x else None
+            from .layer_export import own_picture
+            def own_image(v):          # the same rule as the photo export: the author's own clean pictures only, never a public file of someone else
+                if not own_picture(db, p.author_id, v): return None
+                db.commit(); x = path_of(v)
+                if x: held.append(x)
+                return Image.open(x) if x else None
             for it in items:
                 if it["until"] <= it["at"]: continue
                 t = tile_placed(it["layer"], size[0], size[1], own_image)

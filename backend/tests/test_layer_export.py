@@ -67,3 +67,45 @@ def test_text_is_fitted_to_its_box_at_its_anchor():
 def test_what_cannot_be_drawn_is_named_not_guessed():
     img, skipped = burn(Image.new("RGB", (100, 100), "white"), [{"kind": "emoji", "value": "x", "x": 0.5, "y": 0.5}, {"kind": "image", "value": "gone", "src": "/media/gone.png", "x": 0.5, "y": 0.5}], lambda v: None)
     assert skipped == [0, 1] and img.getpixel((50, 50))[:3] == (255, 255, 255)
+
+
+def quads(W=200, H=100):
+    """Left-top red, right-top green, left-bottom blue, right-bottom yellow."""
+    im = Image.new("RGB", (W, H)); px = im.load()
+    for y in range(H):
+        for x in range(W): px[x, y] = ((255, 0, 0) if y < H // 2 else (0, 0, 255)) if x < W // 2 else ((0, 255, 0) if y < H // 2 else (255, 255, 0))
+    return im
+
+
+def at(img, fx, fy):
+    W, H = img.size; return img.convert("RGB").getpixel((min(W - 1, int(fx * W)), min(H - 1, int(fy * H))))
+
+
+def test_turn_mirror_and_crop_follow_the_preview_order():
+    from app.layer_export import apply_edit
+    out, left = apply_edit(quads(), {"rotate": 90}); assert left == [] and out.size == (100, 200)
+    assert at(out, 0.75, 0.25) == (255, 0, 0) and at(out, 0.25, 0.25) == (0, 0, 255)   # clockwise: the left-top corner goes to the right-top
+    out, _ = apply_edit(quads(), {"flip": True}); assert at(out, 0.75, 0.25) == (255, 0, 0)
+    out, _ = apply_edit(quads(), {"rotate": 90, "flip": True}); assert at(out, 0.25, 0.25) == (255, 0, 0)   # turn, then mirror
+    out, _ = apply_edit(quads(), {"crop": {"x": 0.5, "y": 0.5, "w": 0.5, "h": 0.5}}); assert out.size == (100, 50) and at(out, 0.5, 0.5) == (255, 255, 0)
+
+
+def test_light_is_the_same_overlay_and_a_filter_is_named_not_guessed():
+    from app.layer_export import apply_edit
+    out, left = apply_edit(Image.new("RGB", (10, 10), (100, 100, 100)), {"light": 0.5, "filter": "warm"})
+    r, g, b = at(out, 0.5, 0.5); assert abs(r - round(100 + (255 - 100) * 0.4)) <= 2 and left == ["filter"]
+    out, _ = apply_edit(Image.new("RGB", (10, 10), (100, 100, 100)), {"light": -0.5}); assert abs(at(out, 0.5, 0.5)[0] - round(100 * (1 - 0.45))) <= 2
+
+
+def test_layers_sit_on_the_cropped_picture_as_shown():
+    from app.layer_export import apply_edit
+    pic, _ = apply_edit(Image.new("RGB", (2000, 1000), "white"), {"crop": {"x": 0.25, "y": 0.0, "w": 0.5, "h": 1.0}})
+    layer = {"kind": "image", "value": "red square", "src": "/media/red.png", "anchor": "tl", "size": 0.2}
+    img, _ = burn(pic, [layer], lambda v: RED); cx, cy, w, h = found(img, red); p = place(layer, 1000, 1000, 1.0)
+    assert img.size == (1000, 1000) and abs(cx - p["cx"]) <= TOL and abs(cy - p["cy"]) <= TOL
+
+
+def test_a_picture_opened_from_a_file_is_closed_after_drawing(tmp_path):
+    from app.layer_export import tile_for
+    f = tmp_path / "logo.png"; Image.new("RGB", (4, 4), "red").save(f); im = Image.open(f)
+    assert tile_for({"kind": "image", "value": "logo", "src": "/media/logo.png"}, lambda v: im).size == (4, 4) and im.fp is None

@@ -57,6 +57,8 @@ def test_the_exported_photo_carries_its_layer_where_the_preview_shows_it(client,
 def test_another_persons_picture_is_never_drawn(client, riya, on):
     url = media("lx_base2", ME, Image.new("RGB", (300, 300), "white"))
     theirs = media("lx_theirs", OTHER, Image.new("RGB", (50, 50), (255, 0, 0)))
+    with SessionLocal() as db:
+        db.get(M.MediaFile, "lx_theirs").public = True; db.commit()         # public, and still not drawn
     drop("lx_p2", url, [{"kind": "image", "value": "theirs", "src": theirs, "x": 0.5, "y": 0.5, "size": 0.5, "photo": 0}])
     r = client.post("/posts/lx_p2/export-photo", headers=riya); assert r.status_code == 200 and r.json()["skipped"] == [0]
 
@@ -81,6 +83,8 @@ def test_a_published_video_carries_its_overlay_track_where_the_preview_puts_it(c
     subprocess.run([ff, "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=white:s=540x960:d=2:r=25", "-pix_fmt", "yuv420p", "-c:v", "libx264", "-preset", "ultrafast", vid], check=True)
     logo = media("lx_vlogo", ME, Image.new("RGB", (80, 80), (255, 0, 0)))
     theirs = media("lx_vtheirs", OTHER, Image.new("RGB", (80, 80), (255, 0, 0)))
+    with SessionLocal() as db:
+        db.get(M.MediaFile, "lx_vtheirs").public = True; db.commit()        # PUBLIC and still not theirs to use (bg vibeloop8's read)
     from app.routes_media import MEDIA_DIR
     path_of = lambda u: os.path.join(MEDIA_DIR, u.split("/")[-1])      # noqa: E731
     layer = {"kind": "image", "value": "logo", "src": logo, "anchor": "bl", "size": 0.3}
@@ -93,7 +97,7 @@ def test_a_published_video_carries_its_overlay_track_where_the_preview_puts_it(c
         monkeypatch.setitem(BASE["features"], "exportLayers", True); db.info.clear()
         rep: dict = {}
         assert tr.apply(db, p, vid, False, run, path_of, ff, d, doc=doc, report=rep) is True
-    assert rep.get("layersNotBurned") == 1                                                  # someone else's picture: left out, and said so
+    assert rep.get("layersNotBurned") == 1                                                  # someone else's public picture: left out, and said so
     png = os.path.join(d, "f.png"); subprocess.run([ff, "-y", "-v", "error", "-ss", "1", "-i", vid, "-frames:v", "1", png], check=True)
     img = Image.open(png).convert("RGB"); px = img.load()
     pts = [(x, y) for y in range(0, 960, 2) for x in range(0, 540, 2) if px[x, y][0] > 170 and px[x, y][1] < 100]

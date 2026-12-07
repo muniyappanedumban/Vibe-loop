@@ -51,8 +51,42 @@ def tile_for(layer: dict, open_image) -> Image.Image | None:
     if k == "text": return _text_tile(layer)
     if k == "image":
         im = open_image(layer.get("src"))
-        return im.convert("RGBA") if im is not None else None
+        if im is None: return None
+        try: return im.convert("RGBA")          # a copy
+        finally:
+            if getattr(im, "filename", ""): im.close()     # a picture opened from a file: its handle is closed at once
     return None          # emoji, VibeMoji, art and moving themes stay drawn by the app; they are named in the export's `skipped`
+
+
+def own_picture(db, owner_id: str, src) -> "M.MediaFile | None":
+    """The ONE rule for a picture drawn as a layer, in photo and video exports alike: the author's own upload, a picture, scanned
+    clean. Never another person's file, public or not (bg vibeloop8's read of ff96732a7)."""
+    f = db.get(M.MediaFile, str(src or "").split("/")[-1].split(".")[0])
+    return f if f and f.owner_id == owner_id and f.kind == "image" and f.scan_status == "clean" else None
+
+
+def apply_edit(img: Image.Image, edit: dict | None) -> tuple[Image.Image, list[str]]:
+    """R187 G6: a photo's Darkroom edit (routes_signature.PhotoEdit) applied to the pixels, in the order the app's preview shows it
+    (components/EditedMedia.tsx): turn clockwise by `rotate`, mirror when `flip`, cut out `crop` (parts of that turned and mirrored
+    picture), then `light` as the same overlay (white at light*0.8, black at -light*0.9). → (image, what was not applied: a lens
+    `filter` is the app's colour overlay and is named, not guessed)."""
+    from PIL import ImageOps
+    e = edit or {}; out = img.convert("RGBA"); left: list[str] = []
+    rot = int(e.get("rotate", 0) or 0) % 360
+    if rot: out = out.rotate(-rot, expand=True)
+    if e.get("flip"): out = ImageOps.mirror(out)
+    c = e.get("crop")
+    if isinstance(c, dict):
+        W, H = out.size
+        x0, y0 = round(float(c.get("x", 0)) * W), round(float(c.get("y", 0)) * H)
+        x1, y1 = round((float(c.get("x", 0)) + float(c.get("w", 1))) * W), round((float(c.get("y", 0)) + float(c.get("h", 1))) * H)
+        out = out.crop((max(0, x0), max(0, y0), min(W, x1), min(H, y1)))
+    light = float(e.get("light", 0) or 0)
+    if light:
+        veil = Image.new("RGBA", out.size, (255, 255, 255, round(255 * light * 0.8)) if light > 0 else (0, 0, 0, round(255 * -light * 0.9)))
+        out = Image.alpha_composite(out, veil)
+    if e.get("filter"): left.append("filter")
+    return out, left
 
 
 def tile_placed(layer: dict, W: int, H: int, open_image=lambda v: None) -> tuple[Image.Image, int, int] | None:
@@ -90,24 +124,26 @@ def export_photo(pid: str, item: int = Query(0, ge=0, lt=20), u: M.User = Depend
     mf = db.get(M.MediaFile, (url or "").split("/")[-1].split(".")[0])
     if not mf or mf.kind != "image" or mf.owner_id != u.id: raise HTTPException(400, "Only your own photos can be exported here")
     layers = [s for s in ((p.canvas or {}).get("stickers") or []) if isinstance(s, dict) and int(s.get("photo", 0) or 0) == item]
+    eds = (p.canvas or {}).get("photos") or []; edit = eds[item] if item < len(eds) and isinstance(eds[item], dict) else None
     from .render import path_of, release, _new_media
     held: list = []
     def own_image(v):
-        f = db.get(M.MediaFile, str(v or "").split("/")[-1].split(".")[0])
-        if not f or f.owner_id != u.id or f.kind != "image" or f.scan_status != "clean": return None      # only the author's own clean pictures
+        if not own_picture(db, u.id, v): return None          # only the author's own clean pictures
         q = path_of(v); held.append(q)
         return Image.open(q) if q else None
     src = path_of(url)
     if not src: raise HTTPException(404, "The photo file isn't here")
+    fd, tmp = tempfile.mkstemp(suffix=".jpg"); os.close(fd)
     try:
         with Image.open(src) as im:
             im.thumbnail((MAX_SIDE, MAX_SIDE))
-            out, skipped = burn(im, layers, own_image)
-        fd, tmp = tempfile.mkstemp(suffix=".jpg"); os.close(fd)
+            edited, not_applied = apply_edit(im, edit)      # crop/turn/mirror/light first: the layers sit on the picture as shown
+            out, skipped = burn(edited, layers, own_image)
         out.convert("RGB").save(tmp, "JPEG", quality=92)
+        new, new_url = _new_media(db, u.id, tmp, "image", "image/jpeg", "jpg", mf)     # moves tmp into the media folder
+        new.public = False      # private until the author posts or shares it, like every upload
+        db.commit()
     finally:
         release(src); [release(q) for q in held]
-    new, new_url = _new_media(db, u.id, tmp, "image", "image/jpeg", "jpg", mf)
-    new.public = False      # private until the author posts or shares it, like every upload
-    db.commit()
-    return {"url": new_url, "skipped": skipped}
+        if os.path.exists(tmp): os.remove(tmp)                  # only left when something failed before the move
+    return {"url": new_url, "skipped": skipped, "notApplied": not_applied}
