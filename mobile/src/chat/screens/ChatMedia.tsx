@@ -50,7 +50,7 @@ function ChatMediaScreen({ route, navigation }: any) {
       ) : (
         <CCard>
           {shown.map(x => kind === 'files'
-            ? <CRow key={x.id} icon="folder" title={x.attachment?.name ?? 'File'} sub={[size(x.attachment?.size), when(x.at), x.from === 'me' ? 'You' : null].filter(Boolean).join(' · ')} onPress={() => { const u = x.attachment?.url; if (!u) return; const mk = mediaKindOf(x.attachment?.name, x.attachment?.mime); if (mk) return open({ uri: u, kind: mk });   // the raw address: the viewer shows it the way the bubble does Linking.openURL(absUrl(u)).catch(() => {}); }} />
+            ? <CRow key={x.id} icon="folder" title={x.attachment?.name ?? 'File'} sub={[size(x.attachment?.size), when(x.at), x.from === 'me' ? 'You' : null].filter(Boolean).join(' · ')} onPress={() => { const u = x.attachment?.url; if (!u) return; const mk = mediaKindOf(x.attachment?.name, x.attachment?.mime); if (mk) return open({ uri: u, kind: mk });  /* the raw address: the viewer shows it the way the bubble does */ Linking.openURL(absUrl(u)).catch(() => {}); }} />
             : x.links.map((l: string, i: number) => <CRow key={x.id + i} icon="link" title={l.replace(/^https?:\/\//, '').slice(0, 48)} sub={`${when(x.at)} · ${x.from === 'me' ? 'You' : 'Shared'}`} onPress={() => openLinkSafely(l)} />))}
           {!shown.length && !busy ? <Text style={ct.small}>{k ? `Nothing matches “${q.trim()}” in what's loaded${next ? ' — tap Load older to look further back' : ''}.` : $t("app.chat.screens.ChatMedia.nothing_here_yet", "Nothing here yet.")}</Text> : null}
         </CCard>)}
