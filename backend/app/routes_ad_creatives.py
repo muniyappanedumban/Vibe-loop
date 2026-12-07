@@ -422,6 +422,7 @@ def delete_creative(crid: str, u: M.User = Depends(current_user), db: Session = 
 @router.get("/business/leads")
 def my_leads(resp: Response, campaignId: str | None = None, limit: int = Query(1000, ge=1, le=1000), before: str | None = Query(None, max_length=80),
              u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .campaign_wizard import _page; _page(db, "adworks.leadsInbox")      # vibeloop7's audit: the leads inbox has its own switch (ON, released)
     from .routes_advertisers import my_adv
     from .crypto_store import decrypt
     a = my_adv(db, u); purge(db)
@@ -443,6 +444,7 @@ class StageIn(BaseModel): stage: Literal[LEAD_STAGES]  # type: ignore[valid-type
 def set_stage(lid: str, b: StageIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     """R113 lead stage (vibeloop1: owner-only, audited). Only the business OWNER moves a lead; team members and other businesses get 404/403.
     The lead's answers are not touched; nothing here is shown to the person who left the lead."""
+    from .campaign_wizard import _page; _page(db, "adworks.leadsInbox")
     from .routes_advertisers import my_adv
     a = my_adv(db, u)
     if a.owner_id != u.id: raise HTTPException(403, "Only the business owner can change a lead's stage")

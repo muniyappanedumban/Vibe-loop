@@ -826,6 +826,54 @@
   "place": "Ads",
   "status": "development"
  },
+ "adworks.compose": {
+  "name": "Post to Glow page",
+  "purpose": "A business posts to Glow from the Ads Manager",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adworks.audiences": {
+  "name": "Saved audiences",
+  "purpose": "Targeting choices a business saves and reuses",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adworks.installs": {
+  "name": "App installs page",
+  "purpose": "Install campaigns and their verified installs",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adworks.creativeLibrary": {
+  "name": "Creative library",
+  "purpose": "All of a business's ads in one place",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adworks.team": {
+  "name": "Team page",
+  "purpose": "People who work on a business account",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adworks.leadsInbox": {
+  "name": "Leads inbox",
+  "purpose": "The leads a business's ads brought in",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adworks.placeRadius": {
+  "name": "Place and radius targeting",
+  "purpose": "Ads aimed at a point and a distance",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adworks.hushLanding": {
+  "name": "Hush business page",
+  "purpose": "The page about Hush for businesses (no ads)",
+  "category": "core",
+  "place": "Ads"
+ },
  "adworks.abTests": {
   "name": "Compare two ads",
   "purpose": "Shows which of two works better",

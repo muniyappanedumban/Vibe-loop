@@ -312,7 +312,11 @@ class CampaignIn(BaseModel):
 
 RADIUS_DEFAULTS = {"enabled": False, "minKm": 1, "maxKm": 100}  # OFF by default (owner 1 Dec: yes, admin-set limits); admin: PUT /admin/ads/policy {"radius": {...}}
 
-def radius_policy(db: Session) -> dict: return {**RADIUS_DEFAULTS, **(policy(db).get("radius") or {})}
+def radius_policy(db: Session) -> dict:
+    """The ads policy's radius settings; the Switch Desk key adworks.placeRadius (ON, released) can close radius targeting as a whole (vibeloop7's audit)."""
+    from .realtime import feature
+    rp = {**RADIUS_DEFAULTS, **(policy(db).get("radius") or {})}
+    return {**rp, "enabled": False} if feature(db, None, "adworks.placeRadius") is False else rp
 
 def check_radius(db: Session, r) -> dict:
     """Owner 28 Nov: "set location and radius". A point + km, inside India; admin sets the allowed km range or turns it off."""
