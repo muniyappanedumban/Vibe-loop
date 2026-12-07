@@ -1522,6 +1522,7 @@ from . import admin_settings_registry; app.include_router(admin_settings_registr
 from . import r171_hush  # noqa: F401  R171 Hush redesign switches (callsHub OFF; vibeloop2)
 from . import audit_chain; app.include_router(audit_chain.router)  # R169 6.5 tamper-evident audit (features.auditChain, OFF; vibeloop5 bg)
 from . import ad_why; app.include_router(ad_why.router)  # R170 why an ad did not show: the first failing condition, staff only (vibeloop5 bg)
+from . import post_desk; app.include_router(post_desk.router)  # R94 AD3 admin post desk: browse and take down (adminPostDesk OFF; vibeloop5 bg)
 from . import loop_learning; app.include_router(loop_learning.router)  # Glow gaps L1617 Loop vs previous (features.loopCompare OFF) and L1613 Learning Archive (features.learningArchive OFF)
 from . import mood_song; app.include_router(mood_song.router)  # R171 Status with a song (features.moodSong OFF; vibeloop2)
 from . import installtrack; app.include_router(installtrack.router)  # R170 InstallTrack (+R169 AppLaunch): install funnel per product, kept once per event (features.installTrack OFF; tab vibeloop4)
