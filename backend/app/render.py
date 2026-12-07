@@ -220,14 +220,40 @@ def say(e: Exception) -> str:
     return "This took too long. Try a shorter video." if isinstance(e, subprocess.TimeoutExpired) else "It couldn't be made. Please try again."
 
 
+def progress_seconds(line: str) -> float | None:
+    """R187 G7: one line of FFmpeg's `-progress` output → how far the output is, in seconds (out_time_us/out_time_ms are both microseconds)."""
+    k, _, v = (line or "").strip().partition("=")
+    if k in ("out_time_us", "out_time_ms") and v.strip().lstrip("-").isdigit(): return max(0.0, int(v) / 1_000_000)
+    return None
+
+
 def run(cmd: list[str]):
     import time
     left = TIMEOUT_SEC
     if getattr(_job, "deadline", None): left = min(left, max(1.0, _job.deadline - time.monotonic()))
     if cmd and cmd[0] == FFMPEG and "-threads" not in cmd: cmd = [cmd[0], "-threads", THREADS, *cmd[1:]]
     from .db_held import slow; slow("FFmpeg")
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=left)
-    if r.returncode != 0: raise FFmpegError((r.stderr or "ffmpeg failed").strip()[-400:])
+    tell = getattr(_job, "progress", None)
+    if not (tell and cmd and cmd[0] == FFMPEG):
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=left)
+        if r.returncode != 0: raise FFmpegError((r.stderr or "ffmpeg failed").strip()[-400:])
+        return
+    # R187 G7: the same call, reporting how far it is (seconds of output) while it works; errors go to a file, so no pipe can fill up
+    import tempfile
+    with tempfile.TemporaryFile("w+") as err:
+        pr = subprocess.Popen([cmd[0], "-progress", "pipe:1", "-nostats", *cmd[1:]], stdout=subprocess.PIPE, stderr=err, text=True)
+        end = time.monotonic() + left
+        try:
+            for line in pr.stdout:
+                if (t := progress_seconds(line)) is not None:
+                    try: tell(t)
+                    except Exception: pass                     # a report that can't be saved never stops the render
+                if time.monotonic() > end: raise subprocess.TimeoutExpired(cmd, left)
+            pr.wait(timeout=max(1.0, end - time.monotonic()))
+        except BaseException:
+            pr.kill(); pr.wait(); raise
+        if pr.returncode != 0:
+            err.seek(0); raise FFmpegError((err.read() or "ffmpeg failed").strip()[-400:])
 
 def shift_captions(edit: dict | None) -> list:
     from .caption_range import keep
@@ -330,6 +356,23 @@ def _after_done(db: Session, p: M.Post, vid_url: str, poster_url: str) -> None:
     except Exception as e: log.warning("hls queue failed for %s: %s", p.id, e)
 
 
+def _reporter(pid: str, total: float, every: float = 1.0):
+    """R187 G7: saves the render's progress (0..0.99, rising only) on its job row, at most once a second and in its own short
+    session, so nothing is held while FFmpeg works. Several FFmpeg passes count against the same length: a later pass never goes back."""
+    import time
+    seen = {"at": 0.0, "p": 0.0}
+    def tell(sec: float):
+        p = min(0.99, round(sec / total, 2)) if total > 0 else 0.0
+        if p <= seen["p"] or time.monotonic() - seen["at"] < every: return
+        seen.update(at=time.monotonic(), p=p)
+        s = SessionLocal()
+        try:
+            r = s.get(M.KV, (NS, pid))
+            if r and (r.value or {}).get("status") == "running": r.value = {**r.value, "progress": p}; s.commit()
+        finally: s.close()
+    return tell
+
+
 def _process(db: Session, job_row: M.KV) -> str:
     """Render one job. Returns the final status."""
     from . import voice_effects
@@ -361,6 +404,9 @@ def _process(db: Session, job_row: M.KV) -> str:
         nonlocal p
         p = db.get(M.Post, pid, populate_existing=True)
     def go(cmd): db.commit(); return run(cmd)      # nothing is held while ffmpeg works: the database ends a transaction that idles for a minute
+    from .routes_uploads import probe_duration
+    total = float(probe_duration(src_path) or 0)
+    _job.progress = _reporter(pid, total) if total > 0 else None     # R187 G7: how far the render is, for the app's bar
     try:
         if duet:
             db.commit(); other_path = path_of(duet.get("other") or "")
@@ -375,6 +421,7 @@ def _process(db: Session, job_row: M.KV) -> str:
         log.warning("render failed for %s (attempt %s): %s", pid, job["attempts"], e); db.rollback(); again()
         return finish("failed" if job["attempts"] >= MAX_ATTEMPTS else "queued", say(e))
     finally:
+        _job.progress = None
         release(src_path)   # s3 mode: drop the temp copy of the source
         if other_path: release(other_path)
     p = q = now()
