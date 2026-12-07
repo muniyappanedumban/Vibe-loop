@@ -56,3 +56,8 @@ def test_the_draft_checks_the_state_codes_and_keeps_the_places_as_pending(client
     with SessionLocal() as db:
         row = db.query(M.Audit).filter(M.Audit.action == "feature.rollout.draft", M.Audit.detail.like("polls%where: states KA%")).order_by(M.Audit.id.desc()).first()
         assert row is not None and "cities Mysuru" in row.detail and "exclude MH" in row.detail
+
+
+def test_no_lookup_when_no_rollout_names_a_place():
+    assert FR.where_for(None, object(), {"polls": roll(pct=50)}) is None
+    assert FR.where_for(None, object(), {}) is None
