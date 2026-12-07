@@ -84,4 +84,4 @@ export const discard = (id: string) => set(s => ({ items: s.items.filter(x => x.
 // Auto-flush on reconnect, foreground and every 10 s.
 NetInfo.addEventListener(st => { const on = !!st.isConnected && st.isInternetReachable !== false; set(() => ({ online: on })); if (on) flush(); });
 AppState.addEventListener('change', s => { if (s === 'active') flush(); });
-setInterval(() => { if (AppState.currentState === 'active' && useOutbox.getState().items.length) flush(); }, 10_000);   // paused in the background; 'active' flushes on resume (vibeloop8)
+setInterval(() => { if (AppState.currentState !== 'background' && useOutbox.getState().items.length) flush(); }, 10_000);   // paused in the background; 'active' flushes on resume (vibeloop8)
