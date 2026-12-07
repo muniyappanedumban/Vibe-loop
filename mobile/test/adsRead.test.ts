@@ -48,3 +48,29 @@ test('a Learn article is plain paragraphs and list items, never HTML', () => {
   assert.deepEqual(paragraphs('Hello\nthere\n\n- one\n- two\n\n<b>x</b>'), [{ kind: 'p', text: 'Hello there' }, { kind: 'li', text: 'one' }, { kind: 'li', text: 'two' }, { kind: 'p', text: '<b>x</b>' }]);
   assert.deepEqual(paragraphs(null), []);
 });
+
+import { STAGES, campaignActions, canSetStage, stageError, stageOf } from '../src/ads/actModel';
+
+test('campaign actions follow the server\'s own rules, writers only', () => {
+  assert.deepEqual(campaignActions('active', ['campaigns.write']), ['pause', 'cancel']);
+  assert.deepEqual(campaignActions('approved', undefined), ['pause', 'cancel']);
+  assert.deepEqual(campaignActions('paused', undefined), ['resume', 'cancel']);
+  assert.deepEqual(campaignActions('pending', undefined), ['cancel']);
+  assert.deepEqual(campaignActions('completed', undefined), ['archive']);
+  assert.deepEqual(campaignActions('rejected', undefined), ['cancel', 'archive']);
+  assert.deepEqual(campaignActions('archived', undefined), ['unarchive']);
+  assert.deepEqual(campaignActions('draft', undefined), []);
+  assert.deepEqual(campaignActions('active', ['campaigns.read']), []);
+});
+
+test('lead stages: the website\'s list, owner only, the server\'s refusals in words', () => {
+  assert.deepEqual([...STAGES], ['new', 'contacted', 'won', 'lost']);
+  assert.equal(stageOf({}), 'new');
+  assert.equal(stageOf({ stage: 'won' }), 'won');
+  assert.equal(stageOf({ stage: 'odd' }), 'new');
+  assert.equal(canSetStage('none'), true);
+  assert.equal(canSetStage({ myRole: 'owner' }), true);
+  assert.equal(canSetStage({ myRole: 'editor' }), false);
+  assert.equal(canSetStage(null), false);
+  assert.match(stageError(403), /owner/);
+});

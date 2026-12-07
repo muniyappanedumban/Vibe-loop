@@ -67,3 +67,12 @@ against the server routes before that screen is built.
 - Learn (row 32): GET /learn/guides and /learn/guides/{slug} (the website also reads /support/help/home). Ad library (row 27): GET /ads/library.
 - The More tab shows a read page only while its website switch (`adworks.learn`, `adworks.adLibrary`, `adworks.ai`, `adworks.measure`) is
   exactly true and the role allows it (mobile/src/ads/gates.ts, the website's mayOpen).
+
+## Act parts bg vibeloop4 took (agreed with tab vibeloop4, 7 Dec)
+- Campaign detail actions: pause / resume / cancel through POST /business/campaigns/{cid}/{action} (routes_advertisers.business_action, a
+  generic route), archive / unarchive through POST /business/campaigns/{cid}/archive|unarchive (ads_goals.py). Offered only as the server's
+  status rules allow (actModel.campaignActions), writers only, each confirmed first; the server's refusal is shown.
+- Lead stage: PATCH /business/leads/{lid} {stage}, owner only (the website's canSetStage, /org), confirmed first; 403/404/422 in words.
+- NOT built: a running campaign's budget or daily cap. PUT /business/campaigns/{cid} replaces the whole campaign, is for drafts and
+  sent-back ones only and resets to draft; a budget change needs its own server route with the money checks first (asked of bg vibeloop3).
+- Rows 7 and 34 wait for bg vibeloop3's final shapes; row 35 is built once its shape is committed; row 25 stays staff only.

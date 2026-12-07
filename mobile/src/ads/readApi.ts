@@ -47,3 +47,18 @@ export const loadAdLibrary = (find: string, before?: string | null) => call<{ ad
 export const loadGuides = (section: 'ads-learn' | 'ads-guide') => call<{ items: Guide[] }>('GET', `/learn/guides?module=glow&section=${section}`);
 export const loadGuide = (slug: string) => call<Guide>('GET', `/learn/guides/${id(slug)}?module=glow`);
 export const loadSuggestions = (cid: string) => call<{ enabled: boolean; items: Suggestion[] }>('GET', `/business/campaigns/${id(cid)}/suggestions`);
+
+// ---- act rows (bg vibeloop4): only routes the server has ----
+//   POST  /business/campaigns/{cid}/archive     (finished, cancelled or rejected only; 409 otherwise)
+//   POST  /business/campaigns/{cid}/unarchive   (archived only)
+//   POST  /business/campaigns/{cid}/{action}    pause | resume | cancel (routes_advertisers.business_action; 409 when the status doesn't allow it,
+//                                               402/403 when resuming isn't allowed by the money checks)
+//   PATCH /business/leads/{lid} {stage}         (owner only; 403 / 404 / 422)
+//   GET   /org                                  {myRole} when team workspaces are on; 404/405 = single-owner account
+export const archiveCampaign = (cid: string) => call<Campaign>('POST', `/business/campaigns/${id(cid)}/archive`, {});
+export const unarchiveCampaign = (cid: string) => call<Campaign>('POST', `/business/campaigns/${id(cid)}/unarchive`, {});
+export const campaignAction = (cid: string, action: 'pause' | 'resume' | 'cancel') => call<Campaign>('POST', `/business/campaigns/${id(cid)}/${action}`, {});
+export const setLeadStage = (lid: string, stage: string) => call<{ id: string; stage: string }>('PATCH', `/business/leads/${id(lid)}`, { stage });
+export const loadOrg = () => call<{ myRole?: string }>('GET', '/org').catch((e: unknown) => {
+  const st = (e as { status?: number })?.status; if (st === 404 || st === 405) return 'none' as const; throw e;
+});
