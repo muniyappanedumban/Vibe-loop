@@ -199,7 +199,7 @@ function FeesCard({ navigation }: any) {
           {f.fees.map(x => <Row key={x.kind} icon={KIND_ICON[x.kind] ?? 'cash'} title={KIND_LABEL[x.kind] ?? x.kind} sub={`${$t("app.screens.Earn.you_keep", "You keep")} ${x.youKeepPct}%`} right={<Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.Earn.fee", "Fee")} {x.feePct}%</Text>} />)}
           <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Earn.fees_note", "The fee comes out of each sale. The buyer pays nothing extra for it.")}</Text>
         </>}
-        <Row icon="star" title={$t("app.screens.Earn.my_plan", "My plan")} sub={$t("app.screens.Earn.my_plan_sub", "What you pay VibeLoop and when it renews")} onPress={() => navigation.navigate('Subscription')} />
+        <Row icon="star" title={$t("app.screens.Earn.my_plan", "My plan")} sub={$t("app.screens.Earn.my_plan_sub", "What you pay VibeLoop and when it renews")} onPress={() => navigation.navigate('BackstagePass')} />
       </Card>
     </Section>
   );
