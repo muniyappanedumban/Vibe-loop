@@ -144,6 +144,7 @@ def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str 
     if not asked_by:
         SG.check(db, a, layer_key, before, override, was)
         if (g := CA.gate(db, a, layer_key, before, override, why)): return g
+    elif layer_key.startswith("plan:"): SG.no_paywall(before, override)      # L1469: an approved change too (vibeloop4 FIX 1): "never" isn't a permission
     from .media_publish import files_in, goes_live
     old = set(files_in(before))
     for f in files_in(override):      # a layer is live when it is saved; files that were in it already were published then (or are old rows: saved again by staff)

@@ -565,7 +565,12 @@ def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: i
                  role: str = "", city: str = "", device: str = "", appver: str = "", plan: str = "", mode: str = "", acct: str = "") -> dict:
     cfg = deep_merge(copy.deepcopy(BASE), copy.deepcopy(_expand(ls.get("base") or {})))  # never mutate the shared BASE
     for key in scope_keys(ls, country, zone, slab, lang, role, city, device, appver, plan, mode, acct):
-        if key in ls and not (key.startswith("lang:") and "theme" in ls[key]): cfg = deep_merge(cfg, _expand(ls[key]))
+        if key in ls and not (key.startswith("lang:") and "theme" in ls[key]):
+            layer = _expand(ls[key])
+            if key.startswith("plan:"):      # L1469: whatever a plan layer holds (old, approved), it never takes privacy, safety or recovery away
+                from .settings_guard import strip_paywall
+                layer = strip_paywall(layer)
+            cfg = deep_merge(cfg, layer)
     if campaign:  # a live festival theme sits on top of the layers until its end time, then the normal theme returns
         cfg["theme"] = deep_merge(cfg["theme"], expand_theme_layer(campaign["theme"])); cfg["themeCampaign"] = {"key": campaign["key"], "name": campaign.get("name"), "endAt": campaign["endAt"]}
     if ds := _DES.resolve(cfg.pop("designs", None), expand_theme_layer(campaign["theme"]) if campaign else None, deep_merge, check_contrast): cfg["theme"]["designs"] = ds
