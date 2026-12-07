@@ -237,6 +237,7 @@
 /admin/money/close/{day}/reopen
 /admin/settings-registry/rollback/{version}
 /admin/settings-registry/{rid}/choices
+/admin/settings-registry/{rid}/preview
 /admin/features/where/{key}
 /admin/features/where/{key}/effective
 /admin/features/where/{key}/emergency
