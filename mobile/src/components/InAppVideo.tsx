@@ -2,11 +2,12 @@
 // handing the file to an outside app. Native controls (play, seek, fullscreen, volume), playback speed,
 // loading, error and retry. Only one instance is open at a time because the caller mounts it on demand.
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View, ActivityIndicator } from 'react-native';
+import { Pressable, StyleSheet, Text, View, ActivityIndicator } from 'react-native';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { C, R, S, T } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { clipSource } from '../lib/showUrl';
+import { MoModal } from '../lib/motion';
 
 const SPEEDS = [0.5, 1, 1.5, 2];
 
@@ -31,7 +32,7 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
   const retry = () => { setAttempt(a => a + 1); try { player.replace(clipSource(uri)); } catch {} };
 
   return (
-    <Modal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
+    <MoModal visible animationType="fade" presentationStyle="fullScreen" onRequestClose={onClose} supportedOrientations={['portrait', 'landscape']}>
       <View style={st.wrap}>
         <View style={st.top}>
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={$t('app.components.InAppVideo.close', 'Close video')} style={st.btn}>
@@ -58,7 +59,7 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
           ))}
         </View>
       </View>
-    </Modal>
+    </MoModal>
   );
 }
 
