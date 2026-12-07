@@ -28,7 +28,7 @@ def _day(ms: int) -> str: return datetime.fromtimestamp(ms / 1000, IST).strftime
 def place_key(name: str) -> str: return " ".join(name.split()).lower()
 
 
-def _h(name: str) -> str: return hashlib.sha1(place_key(name).encode()).hexdigest()[:16]      # the key never gets cut: KV.key is 80 characters
+def _h(name: str) -> str: return hashlib.sha256(place_key(name).encode()).hexdigest()[:16]      # the key never gets cut: KV.key is 80 characters
 
 
 def _open(db: Session, u: M.User) -> None:
