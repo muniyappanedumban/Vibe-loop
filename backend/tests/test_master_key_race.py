@@ -42,3 +42,17 @@ def test_a_file_still_being_written_is_waited_for(tmp_path):
     path = str(tmp_path / ".master_key"); open(path, "w").close()      # made, words not in yet (the old way of writing it)
     threading.Timer(0.1, lambda: open(path, "w").write("late-key")).start()
     assert CS._dev_key(path) == "late-key"
+
+
+def test_without_hard_links_one_writer_still_wins(tmp_path, monkeypatch):
+    path = str(tmp_path / ".master_key")
+    def no_link(*a): raise PermissionError("no hard links here")
+    monkeypatch.setattr(os, "link", no_link)
+    k = CS._dev_key(path); assert open(path).read().strip() == k and CS._dev_key(path) == k
+    assert [f for f in os.listdir(tmp_path) if f != ".master_key"] == []
+
+
+def test_an_empty_file_that_never_fills_says_what_to_do(tmp_path):
+    import pytest
+    path = str(tmp_path / ".master_key"); open(path, "w").close()
+    with pytest.raises(RuntimeError, match="set MASTER_KEY"): CS._dev_key(path, tries=3)

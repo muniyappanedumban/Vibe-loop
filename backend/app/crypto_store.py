@@ -37,10 +37,15 @@ def _dev_key(path: str | None = None, tries: int = 100) -> str:
             with os.fdopen(fd, "w") as f: f.write(new); f.flush(); os.fsync(f.fileno())
             try: os.link(tmp, path); return new
             except FileExistsError: continue      # another one was first: read its key
+            except OSError:      # no hard links on this disk (some mounts, FAT): one writer at a time, as before
+                try: fd2 = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                except FileExistsError: continue
+                with os.fdopen(fd2, "w") as f: f.write(new); f.flush(); os.fsync(f.fileno())
+                return new
         finally:
             try: os.unlink(tmp)
             except FileNotFoundError: pass
-    raise RuntimeError("The dev key file backend/.master_key could not be read or made")
+    raise RuntimeError(f"The dev key file {path} stays empty or can't be made: delete it if it is empty (only in development), or set MASTER_KEY")
 
 
 def _load_key() -> bytes:
