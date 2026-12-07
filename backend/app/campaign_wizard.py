@@ -79,8 +79,7 @@ def add_preset(b: PresetIn, u: M.User = Depends(current_user), db: Session = Dep
     r.value = [*cur, row]; audit(db, u.handle, "ads.audience_save", row["id"]); db.commit(); return row
 
 @router.delete("/business/audiences/{pid}")
-def del_preset(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _page(db, "adworks.audiences")
+def del_preset(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):      # deleting never waits for the page switch (bg vibeloop8)
     from .routes_advertisers import my_adv
     a = my_adv(db, u); r = kv_lock(db, "adAudiences", a.id); cur = list(r.value or []); new = [x for x in cur if x["id"] != pid]
     if len(new) == len(cur): raise HTTPException(404, "Not found")

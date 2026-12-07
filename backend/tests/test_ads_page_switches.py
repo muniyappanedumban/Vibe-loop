@@ -13,6 +13,7 @@ def test_page_switches(client, admin, riya, monkeypatch):
     monkeypatch.setitem(BASE["features"], "adworks.audiences", False); monkeypatch.setitem(BASE["features"], "adworks.creativeLibrary", False); cache.clear()
     assert client.get("/business/audiences", headers=riya).status_code == 404 and client.post("/business/audiences", headers=riya, json={"name": "Local buyers", "targeting": {}}).status_code == 404
     assert client.get("/business/creatives", headers=riya).status_code == 404
+    assert client.delete("/business/audiences/aud_none", headers=riya).status_code == 404      # still reaches its own check (not found), not the switch
     assert client.get("/business/leads", headers=riya).status_code == 200
     monkeypatch.setitem(BASE["features"], "adworks.leadsInbox", False); cache.clear()
     assert client.get("/business/leads", headers=riya).status_code == 404
@@ -22,3 +23,15 @@ def test_page_switches(client, admin, riya, monkeypatch):
     monkeypatch.setitem(BASE["features"], "adworks.placeRadius", False); cache.clear()
     with SessionLocal() as db: assert radius_policy(db)["enabled"] is False      # the Switch Desk closes radius targeting whatever the policy says
     assert on in (True, False)
+
+
+def test_radius_setting_kept_while_the_switch_is_off(client, admin, monkeypatch):
+    """bg vibeloop8: saving one radius setting while adworks.placeRadius is off must not store enabled false."""
+    assert client.put("/admin/ads/policy", headers=admin, json={"radius": {"enabled": True}}).status_code == 200
+    monkeypatch.setitem(BASE["features"], "adworks.placeRadius", False); cache.clear()
+    assert client.put("/admin/ads/policy", headers=admin, json={"radius": {"minKm": 5}}).status_code == 200
+    monkeypatch.setitem(BASE["features"], "adworks.placeRadius", True); cache.clear()
+    from app.db import SessionLocal
+    from app.routes_advertisers import radius_policy
+    with SessionLocal() as db: r = radius_policy(db)
+    assert r["enabled"] is True and r["minKm"] == 5

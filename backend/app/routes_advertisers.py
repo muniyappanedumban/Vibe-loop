@@ -865,7 +865,7 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
             pass
         elif k == "radius":  # {enabled, minKm, maxKm}: point + radius targeting (owner 28 Nov)
             if not isinstance(v, dict) or set(v) - {"enabled", "minKm", "maxKm"}: raise HTTPException(400, "radius: {enabled, minKm, maxKm}")
-            v = {**radius_policy(db), **v}
+            v = {**RADIUS_DEFAULTS, **(p.get("radius") or {}), **v}      # the stored values, not radius_policy() (that reads the Switch Desk key: bg vibeloop8)
             if not isinstance(v["enabled"], bool) or not (0.5 <= v["minKm"] <= v["maxKm"] <= 500): raise HTTPException(400, "radius km must be 0.5 ≤ min ≤ max ≤ 500")
         elif k == "goalsOff":
             from . import ads_goals as _AG
