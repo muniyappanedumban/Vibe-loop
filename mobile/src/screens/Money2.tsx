@@ -173,7 +173,7 @@ export function BackstagePass({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={forBiz ? $t("app.screens.BusinessPage.plans", "Business plans") : tr('name.subscription', 'Backstage Pass')} sub={forBiz ? $t("app.screens.BusinessPage.plans_sub", "Optional. You can have one plan at a time, for you or your business.") : $t("app.screens.Money2.support_creators_unlock_extras", "Support creators, unlock extras")} />
-      <Shine motionKey="both.subscription_badge" loops={2}><Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title={$t("app.screens.Money2.my_plan", "My plan")} sub={$t("app.screens.Money2.see_change_or_cancel_it", "See, change or cancel it")} onPress={() => navigation.navigate('Subscription')} /></Card></Shine><SubHistory />
+      <Shine motionKey="both.subscription_badge" loops={2}><Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title={$t("app.screens.Money2.my_plan", "My plan")} sub={$t("app.screens.Money2.see_change_or_cancel_it", "See, change or cancel it")} onPress={() => navigation.navigate('BackstagePass')} /></Card></Shine><SubHistory />
       <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}
       {loading && !plans.length ? <ActivityIndicator color={C.violet} style={{ marginVertical: 24 }} /> : null}
@@ -183,7 +183,7 @@ export function BackstagePass({ navigation, route }: any) {
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 32, marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: 14 }}> / {p.period}</Text></Text>
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
           <PlanBuy planId={p.id} onBuy={b => checkout('/money/subscribe', b, show)} />
-          {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('Subscription')} onError={m => show(m, 'err')} /> : null}
+          {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('BackstagePass')} onError={m => show(m, 'err')} /> : null}
         </LinearGradient></Mo>))}
       {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_available_in_your_country_yet", "No plans available in your country yet.")}</Text> : null}
       <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Money2.prices_are_set_by_vibeloop_per_country_a", "Prices are set by VibeLoop per country and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>
