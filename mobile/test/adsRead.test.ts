@@ -74,3 +74,9 @@ test('lead stages: the website\'s list, owner only, the server\'s refusals in wo
   assert.equal(canSetStage(null), false);
   assert.match(stageError(403), /owner/);
 });
+
+test('notifications need campaigns.read in the app, as the server asks', () => {
+  assert.equal(mayOpen(['billing.read'], '/notifications'), false);
+  assert.equal(mayOpen(['campaigns.read'], '/notifications'), true);
+  assert.equal(mayOpen(undefined, '/notifications'), true);
+});

@@ -8,6 +8,7 @@ const NEED: Record<string, string[]> = {   // any one of them is enough (web/src
   analytics: ['reports.read'], installs: ['reports.read'], measure: ['reports.read'], 'ab-tests': ['reports.read'],
   billing: ['billing.read'], invoices: ['billing.read'], policy: ['creatives.read'],
 };
+NEED.notifications = ['campaigns.read'];      // the app's own page: the server asks campaigns.read for /business/notifications (biz_access)
 const WRITE = /^\/campaigns\/(new|[^/]+\/(edit|duplicate))$/;
 
 export const mayOpen = (can: readonly string[] | undefined, path: string): boolean => {
@@ -33,6 +34,7 @@ export const READ_PAGES = [
   { page: 'ad-library', path: '/ad-library', title: 'Ad library' },
   { page: 'ai', path: '/ai', title: 'AI insights' },
   { page: 'learn', path: '/learn', title: 'Learn' },
+  { page: 'notifications', path: '/notifications', title: 'Notifications' },
 ] as const;
 
 export const shownPages = (features: Record<string, unknown> | null | undefined, can: readonly string[] | undefined) =>
