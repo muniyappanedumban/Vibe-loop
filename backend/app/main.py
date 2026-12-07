@@ -735,7 +735,9 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     from .routes_trust import assert_not_restricted
     assert_not_restricted(u)
     from .routes_schedule import alt_words, with_alts
-    from .safety_rules import check as _safety; _safety(db, u, "flicks" if (b.kind or "") in ("motion", "flick") else "glow", f"{b.text} {alt_words(db, u, b.media)}".strip(), [], "post")   # R132: locked rules (OFF until switched on)
+    from .safety_rules import check as _safety; _safety(db, u, "flicks" if (b.kind or "") in ("motion", "flick") else "glow", f"{b.text} {alt_words(db, u, b.media)}".strip(), [], "post")
+    from . import publish_rules as PR
+    if PR.on(db) and (b.kind or '') not in ('motion', 'flick'): PR.check_drop(db, b.kind or 'post', b.mediaUrl, b.media)   # R187 s18: server enforces the destination rules (features.publishRules, OFF)   # R132: locked rules (OFF until switched on)
     from .user_app import setting as _setting                      # R96: caption and hashtag counts are admin keys (the model keeps the ceilings)
     _tm, _gm = _setting(db, "limits.postTextMax", u), _setting(db, "limits.postTagsMax", u)
     from .glow_profile import long_ok; long_ok(db, u, b.kind, (b.text or "").strip(), int(_tm) if _tm is not None else 2200)      # the admin's caption length; L1146: over it only a long thought (features.longThoughts OFF)

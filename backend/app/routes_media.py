@@ -434,6 +434,8 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     from . import blink_limits as BL
     from .v2common import LENS_KEYS
     from .routes_uploads import media_for, check_video_length
+    from . import publish_rules as PR
+    if PR.on(db): PR.check_blink(db, b.mediaUrl)   # R187 s18: a Blink takes one photo or one video (features.publishRules, OFF)
     inc, hid = blink_choice(db, b, u)
     if b.id and (ex := db.get(M.Spark, b.id)):
         if ex.author_id != u.id: raise HTTPException(409, "Id in use")
