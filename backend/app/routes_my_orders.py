@@ -50,7 +50,7 @@ def order_json(o: M.Order, db: Session, full: bool = False) -> dict:
                   # What the payer paid; the creator/platform split is internal and not a tax invoice (GST invoices: ads → /business/invoices).
                   "receipt": {"number": f"RCPT-{o.id.removeprefix('ord_').upper()}", "paidTotal": o.amount if state in ("paid", "refunded") else 0,
                               "isTaxInvoice": False} if state in ("paid", "refunded") else None,
-                  "support": company(db)["supportEmail"]})
+                  "support": company(db)["supportEmail"] or None})
     return d
 
 
