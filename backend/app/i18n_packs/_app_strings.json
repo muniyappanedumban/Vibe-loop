@@ -7034,5 +7034,6 @@
  "app.screens.Payouts.loops_off": "Loops are turned off right now.",
  "app.components.TimelineSync.post_teaser": "Post the teaser",
  "app.components.TimelineSync.making_teaser": "Making the teaser…",
- "app.components.TimelineSync.make_teaser": "Make a teaser"
+ "app.components.TimelineSync.make_teaser": "Make a teaser",
+ "app.components.TimelineSync.no_quotes": "No quotes yet: add captions to this video first."
 }

@@ -6,6 +6,7 @@ import { Btn, Chip } from './UI';
 import { LENSES } from './Lens';
 import { DubPanel } from './DubPanel';
 import { teaserClips } from '../lib/teaser';
+import { quotesOf, type Quote } from '../lib/quotes';
 import { T, S, C } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
@@ -28,6 +29,10 @@ export function TimelineSync({ id, h, setH, ask, onOpen, onTeaser }: { id: strin
   const storyOn = useConfig(x => (x.cfg.features as any).autoHighlights === true); const [story, setStory] = useState<Story | null>(null);
   // L1384 (features.autoTeaser, OFF): the clip picks joined by the existing cutroom job into one short video, then opened as a new Drop
   const teaserOn = useConfig(x => (x.cfg.features as any).autoTeaser === true && (x.cfg.features as any).videoRender === true); const [teaser, setTeaser] = useState<{ status: string; url?: string | null } | null>(null);
+  // L1383 (features.autoQuotes, OFF): caption lines spoken in the liveliest parts, exactly as written, to copy or share
+  const quotesOn = useConfig(x => (x.cfg.features as any).autoQuotes === true); const [quotes, setQuotes] = useState<Quote[] | null>(null);
+  useEffect(() => { if (!quotesOn || !story) return;
+    call<{ captions: { text: string; at: number; until?: number | null }[] }>('GET', `${path}/captions`).then(r => { if (alive.current) setQuotes(quotesOf(r.captions ?? [], story.energy)); }, () => {}); }, [quotesOn, story, path]);
   const makeTeaser = (clips: NonNullable<ReturnType<typeof teaserClips>>) => run(async () => {
     const j = await call<{ id: string; status: string }>('POST', '/cutroom/jobs', { clips }); if (!alive.current) return; setTeaser({ status: j.status });
     for (let i = 0; i < 100 && alive.current; i++) {      // up to about 5 minutes; leaving the screen stops asking, the job goes on
@@ -108,6 +113,8 @@ export function TimelineSync({ id, h, setH, ask, onOpen, onTeaser }: { id: strin
       {(() => { const tc = teaserOn && srv.base ? teaserClips(story.clips, srv.base) : null; if (!tc) return null;
         return teaser?.status === 'done' && teaser.url ? <Btn small title={$t("app.components.TimelineSync.post_teaser", "Post the teaser")} onPress={() => onTeaser?.(teaser.url!)} />
           : <Btn small kind="ghost" title={teaser && (teaser.status === 'queued' || teaser.status === 'running') ? $t("app.components.TimelineSync.making_teaser", "Making the teaser…") : $t("app.components.TimelineSync.make_teaser", "Make a teaser")} disabled={busy || teaser?.status === 'queued' || teaser?.status === 'running'} onPress={() => makeTeaser(tc)} />; })()}
+      {quotesOn && quotes ? (quotes.length ? quotes.map(q => <Text key={q.at} style={T.small} selectable>{`“${q.text}”  ${mmss(q.at)}`}</Text>)
+        : <Text style={T.small}>{$t("app.components.TimelineSync.no_quotes", "No quotes yet: add captions to this video first.")}</Text>) : null}
       {story.chapters.map(c => <Text key={c.n} style={T.small}>{`${$t("app.components.TimelineSync.part", "Part")} ${c.n}  ${mmss(c.at)}–${mmss(c.until)}`}</Text>)}
     </View> : null}
     {lookOn && looks?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{looks.map(l => <Chip key={l.lens} label={`${LENSES.find(x => x.key === l.lens)!.name} · ${WHY()[l.why]}`} onPress={() => run(async () => { await call('PATCH', path, { lens: l.lens }); if (alive.current) { setLooks(null); setMsg($t("app.components.TimelineSync.look_set", "Look changed. Suggest again to pick another.")); } })} />)}</View> : null}
