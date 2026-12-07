@@ -6,6 +6,7 @@
 const fs = require('fs');
 const IS_STAGING = process.env.APP_VARIANT === 'staging';
 const IS_ADS = process.env.APP_VARIANT === 'ads';      // Ads Manager app for advertisers (src/ads/AdsRoot.tsx)
+if (IS_ADS) process.env.EXPO_PUBLIC_APP_VARIANT = 'ads';      // index.ts reads this one at bundle time: one setting, both places
 // §18 deep links: the public site host (e.g. the staging site host) comes from the build env, never hard-coded here.
 // Unset = no App Links / universal links (the vibeloop:// scheme still works). The server's /links/resolve decides
 // what a link opens, and assetlinks.json / apple-app-site-association (ANDROID_SHA256 / IOS_APP_IDS) must match the build.
