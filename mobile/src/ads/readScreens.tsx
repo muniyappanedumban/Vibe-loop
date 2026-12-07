@@ -103,7 +103,7 @@ function LeadsView({ onBack }: { onBack: () => void }) {
   const save = async (lid: string, stage: string) => {
     setBusy(true); setErr(null);
     try { const r = await setLeadStage(lid, stage); setStages(x => ({ ...x, [lid]: r.stage })); setAsk(null); }
-    catch (e: unknown) { setErr({ id: lid, text: e instanceof ApiError ? stageError(e.status) : 'The stage could not be saved. Try again.' }); }
+    catch (e: unknown) { setErr({ id: lid, text: e instanceof ApiError ? (e.message?.trim() || stageError(e.status)) : 'The stage could not be saved. Try again.' }); }      // the server's own words first (bg vibeloop8)
     finally { setBusy(false); }
   };
   return <Screen>
