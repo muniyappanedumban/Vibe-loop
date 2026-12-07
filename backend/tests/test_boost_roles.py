@@ -168,7 +168,10 @@ def _doors(root):
 def test_every_other_door_to_a_business_is_under_business():
     """The middleware asks the role only under /business/. Whoever reaches a business elsewhere is listed here with who asks.
     The 8 doors below are confirmed. The 21 after them are flagged by name only: each calls a bare name the check can't resolve in
-    its module, and that name is also a business helper. The check errs towards flagging; each of them still needs its own review."""
+    its module, and that name is also a business helper. The check errs towards flagging; each of them still needs its own review.
+    ACCEPTED GAP: unresolved attribute calls on unknown objects aren't followed. The real guard for business data is the runtime role
+    check (biz_access); this static test is a second net.
+    """
     seen = _doors(pathlib.Path(B.__file__).parent)
     assert seen == {
         "mine": "/boosts", "one": "/boosts/{bid}", "stop_mine": "/boosts/{bid}/stop", "buy": "/boosts",      # mine, one, stop: the role (_business, _theirs); buy: the owner only
