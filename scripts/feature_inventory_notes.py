@@ -246,6 +246,7 @@ loopWhy|Why this Loop scored low|Plain reasons for a low Loop Score, for its cre
 talkCard|Say it instead|Speak a Mood and get the words back, with our own speech-to-text
 vibeSync|VibeSync|People doing the same activity now, across sessions
 reactionSelfie|Reaction Selfie|Answer a chat message with a selfie from the front camera; it is a photo reply the app shows round
+moodBubble|Mood Bubble|Pick a mood in one chat and your own bubbles there take its colour for everyone in it, for a day
 loopCompare|Loop vs previous Loop|A Loop's score and reaction counts next to the owner's previous Loop, for the owner only
 learningArchive|Learning Archive|A Loop archived under its release mark goes by itself into the owner's private creator memory with its plain reasons
 reportDeepfake|Deepfake report reason|Speak Up and the chat report list offer "a made-up picture, video or voice of a real person"; urgent, resolved within 2 hours like morphed images
