@@ -587,6 +587,7 @@ rewardGift|Gift rewards|Win a gift
 winnerDetails|Winner details|What a winner must give to receive a prize
 [D|Ads]
 ads|Boosts|Posts shown more for money
+adsManagerApp|Ads Manager app|The separate Ads Manager app for advertisers (web and mobile), shown only while adsManager is on
 adsManager|Ads Manager|Master switch for advertisers
 adsDelivery|Ad delivery|Why an ad did or did not show
 adsOutcomeBilling|Pay per result|Pay for a lead, install or download
