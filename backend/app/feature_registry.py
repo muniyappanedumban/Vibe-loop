@@ -489,7 +489,16 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | 
     for k, r in rolls.items():
         if k in f and k not in PROTECTED and f[k] and _live(r):
             if not _in(r, k, uid): f[k] = False; why[k] = f"rollout:{r.get('pct')}%"
-            elif not where_ok(r, where): f[k] = False; why[k] = "rollout:where"
+            elif not where_ok(r, (where or {}).get("place")): f[k] = False; why[k] = "rollout:where"
+    ctx = where or {}
+    if ctx.get("emergencyOff"):
+        for k in list(f):
+            if f[k] and k not in PROTECTED: f[k] = False; why[k] = "emergency"
+    from . import location_rules as LR
+    for k in list(f):
+        if f[k] and k not in PROTECTED and k in (ctx.get("rules") or {}):
+            d = LR.decide(ctx["rules"][k], ctx.get("place"))
+            if d and not d[0]: f[k] = False; why[k] = f"where:{d[1]}"
     changed = True
     while changed:  # parents again (a rollout or dependency may have switched one off) and dependencies, to a fixed point (chains like cutroomMix → videoRender)
         changed = False
@@ -549,7 +558,7 @@ def inspect(uid: str | None = None, country: str | None = None, lang: str | None
     layered = narrow(db, layered, _kv(db, "featureRules"), u, {"platform": platform, "version": appVersion} if platform or appVersion else None, legacy=_kv(db, "featureUserToggle"))
     rolls = rollouts(db)
     eff, why = apply(layered["features"], rolls, holds(db), u.id if u else None, modes(db), layered.get("modules") or {},
-                     {"platform": platform, "version": appVersion} if platform or appVersion else None, where_for(db, u, rolls) if u else None)
+                     {"platform": platform, "version": appVersion} if platform or appVersion else None, where_for(db, u, rolls))
     return {"resolvedFor": layered["resolvedFor"], "features": {k: {"value": v, "layers": layered["features"].get(k), "decidedBy": why.get(k, "alias:" + ALIASES[k] if k in ALIASES else "layers" if k in layered["features"] else "default-off")}
                          for k, v in eff.items()}, "modes": modes_out(modes(db), eff)}
 
@@ -601,11 +610,21 @@ def _where_text(p: dict) -> str:
     off = ",".join((ex.get("states") or []) + (ex.get("cities") or [])) or "-"
     return f" · where: states {inc}, cities {cities}, exclude {off}"
 
-def where_for(db: Session, u, rolls: dict) -> dict | None:
-    """The person's place, looked up only when a live rollout names places (no GPS: the profile state, else the PIN's state)."""
-    if not any(r.get("states") or r.get("cities") or (r.get("exclude") or {}).get("states") or (r.get("exclude") or {}).get("cities") for r in rolls.values()): return None
-    from .geo_india import where_of
-    return where_of(db, u)
+def where_for(db: Session, u, rolls: dict) -> dict:
+    """What apply() needs about the person's place: the place itself (looked up only when a live rollout or a location rule can use it;
+    no GPS), the location rules and the emergency switch. Cached once per request on the user object."""
+    from . import location_rules as LR
+    cached = getattr(u, "_where_ctx", None) if u is not None else None
+    if cached is not None: return cached
+    ld = LR.load(db)
+    names = any(r.get("states") or r.get("cities") or (r.get("exclude") or {}).get("states") or (r.get("exclude") or {}).get("cities") for r in rolls.values())
+    place = None
+    if u is not None and (names or LR.any_rules(ld)):
+        from .geo_india import where_of
+        place = where_of(db, u)
+    ctx = {"place": place, "rules": ld["rules"], "emergencyOff": ld["emergencyOff"]}
+    if u is not None: u._where_ctx = ctx
+    return ctx
 
 def _transition(db, a, key, b, allowed_from, fn, action):
     key = _key(key); reason = _reason(b); rs = rollouts_locked(db); r = rs.get(key)

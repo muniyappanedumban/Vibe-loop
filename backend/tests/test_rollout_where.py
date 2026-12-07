@@ -13,7 +13,7 @@ KA_BLR = "KA:bengaluru-urban"
 def roll(**kw): return {"pct": 100, "salt": "s", "state": "published", **kw}
 
 
-def on(rolls, where=None, key="polls"): return FR.apply({key: True}, {key: rolls}, {}, "usr_1", {}, {}, None, where)
+def on(rolls, where=None, key="polls"): return FR.apply({key: True}, {key: rolls}, {}, "usr_1", {}, {}, None, {"place": where})
 
 
 def test_inside_the_named_state_gets_it():
@@ -49,13 +49,15 @@ def test_no_named_places_means_no_location_limit():
 
 
 def test_the_cohort_still_decides_first():
-    f, why = FR.apply({"polls": True}, {"polls": roll(pct=0, states=["KA"])}, {}, "usr_1", {}, {}, None, {"state": "KA"})
+    f, why = FR.apply({"polls": True}, {"polls": roll(pct=0, states=["KA"])}, {}, "usr_1", {}, {}, None, {"place": {"state": "KA"}})
     assert f["polls"] is False and why["polls"] == "rollout:0%"
 
 
-def test_no_lookup_when_no_rollout_names_a_place():
-    assert FR.where_for(None, object(), {"polls": roll(pct=50)}) is None
-    assert FR.where_for(None, object(), {}) is None
+def test_no_place_lookup_when_no_rollout_or_rule_names_a_place():
+    with SessionLocal() as db:
+        class U: profile = {"pin": "560001"}; state = "KA"
+        ctx = FR.where_for(db, U(), {"polls": roll(pct=50)})
+        assert ctx["place"] is None and ctx["rules"] == {} and ctx["emergencyOff"] is False
 
 
 def test_rollback_takes_the_places_back_from_the_snapshot():
@@ -85,5 +87,7 @@ def test_the_person_s_city_is_the_district_id():
     with SessionLocal() as db:
         G.ensure_seed(db)
         u = SimpleNamespace(state="KA", profile={"district": KA_BLR})
-        assert G.where_of(db, u) == {"state": "KA", "city": KA_BLR}
-        assert G.where_of(db, SimpleNamespace(state="", profile={"pin": "560001"})) == {"state": "KA", "city": KA_BLR}
+        here = G.where_of(db, u)
+        assert (here["state"], here["city"], here["country"]) == ("KA", KA_BLR, "IN")
+        there = G.where_of(db, SimpleNamespace(state="", profile={"pin": "560001"}))
+        assert (there["state"], there["city"], there["pin"]) == ("KA", KA_BLR, "560001")
