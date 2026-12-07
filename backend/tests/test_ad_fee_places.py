@@ -9,7 +9,8 @@ def test_a_fee_with_places_is_checked_and_an_empty_one_is_all_india():
     assert AP.check("fees", [{"id": "all", "name": "Gateway", "bps": 100}])[0].get("places") is None
     kept = AP.check("fees", [{"id": "tn", "name": "Tamil Nadu", "bps": 500, "places": {"states": ["TN"], "districts": ["TN:coimbatore"]}}])
     assert kept[0]["places"]["states"] == ["TN"]
-    assert AP.check("fees", [{"id": "none", "name": "Nothing", "bps": 100, "places": {"states": []}}])[0]["places"] is None
+    with pytest.raises(Exception):      # never silently all India: an explicit places box with nothing in it is refused (vibeloop8)
+        AP.check("fees", [{"id": "none", "name": "Nothing", "bps": 100, "places": {"states": []}}])
     with pytest.raises(Exception):
         AP.check("fees", [{"id": "bad", "name": "Bad", "bps": 100, "places": {"states": ["Tamil Nadu"]}}])      # a state is two letters
 
@@ -34,3 +35,13 @@ def test_a_change_to_the_fees_waits_for_a_second_person(client, admin):
     assert client.get("/admin/ads/policy", headers=admin).json().get("fees") in (None, [])      # nothing changed yet
     assert client.post(f"/admin/approvals/requests/{rid}/approve", headers=finance_staff(client), json={"note": "checked"}).status_code == 200
     assert [f["id"] for f in client.get("/admin/ads/policy", headers=admin).json()["fees"]] == ["all"]
+
+
+def test_a_lowercase_district_is_accepted_and_normalised():      # vibeloop8: case is normalised, not refused
+    kept = AP.check("fees", [{"id": "cbe", "name": "Coimbatore", "bps": 200, "places": {"districts": ["tn:coimbatore"], "states": ["tn"]}}])
+    assert kept[0]["places"] == {"states": ["TN"], "districts": ["TN:coimbatore"]} or kept[0]["places"]["districts"] == ["TN:coimbatore"]
+
+
+def test_a_place_that_is_not_understood_is_refused_not_saved_as_all_india():
+    with pytest.raises(Exception):
+        AP.check("fees", [{"id": "mum", "name": "Mumbai", "bps": 100, "places": {"districts": ["Mumbai"]}}])

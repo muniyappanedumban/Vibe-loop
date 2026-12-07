@@ -37,9 +37,13 @@ export function AdPlacePrices() {
     save({ placeRates: [...rates, { id: slug(nr.name), name: nr.name.trim(), states: all.filter(x => !/^\d|:/.test(x)).map(x => x.toUpperCase()), districts: all.filter(x => x.includes(':')).map(x => x.slice(0, 2).toUpperCase() + x.slice(2).toLowerCase()), pins, cpmRate: cpm }] }, `${nr.name}: ${rs(cpm)} per 1,000`).then(() => setNr({ name: '', states: '', rupees: '' }));
   };
   const addFee = () => {
-    const all = nf.places.split(/[\s,]+/).filter(Boolean);      // C41: optional: only campaigns aimed at these places pay the fee; none = all India
-    const places = { states: all.filter(x => /^[A-Za-z]{2}$/.test(x)).map(x => x.toUpperCase()), districts: all.filter(x => x.includes(':')).map(x => x.slice(0, 2).toUpperCase() + x.slice(2)), pins: all.filter(x => /^\d{6}$/.test(x)) };
-    const named = places.states.length + places.districts.length + places.pins.length > 0;
+    const all = nf.places.split(/[\s,]+/).filter(Boolean);      // C41: optional: only campaigns aimed at these places pay the fee; blank = all India
+    const places = { states: all.filter(x => /^[A-Za-z]{2}$/.test(x)).map(x => x.toUpperCase()), districts: all.filter(x => /^[A-Za-z]{2}:[A-Za-z0-9-]+$/.test(x)).map(x => x.slice(0, 2).toUpperCase() + ':' + x.slice(3).toLowerCase()), pins: all.filter(x => /^\d{6}$/.test(x)) };
+    const understood = places.states.length + places.districts.length + places.pins.length;
+    const readable = (x: string) => /^[A-Za-z]{2}$/.test(x) || /^[A-Za-z]{2}:[A-Za-z0-9-]+$/.test(x) || /^\d{6}$/.test(x);
+    const unread = all.filter(x => !readable(x));
+    if (unread.length) { setMsg(`Not understood: ${unread.join(', ')}. Use state codes (TN), districts (TN:coimbatore) or 6-digit PINs. Nothing was saved.`); return; }      // never saved as all India by mistake (vibeloop8)      // never saved as all India by mistake (vibeloop8)
+    const named = understood > 0;
     return save({ fees: [...fees, { id: slug(nf.name), name: nf.name.trim(), bps: Math.round(Number(nf.pct) * 100), ...(named ? { places } : {}) }] }, `${nf.name}: ${nf.pct}%`).then(() => setNf({ name: '', pct: '', places: '' }));
   };
   return (
