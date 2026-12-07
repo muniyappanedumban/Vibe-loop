@@ -20,6 +20,7 @@ function Numbers({ navigation }: any) {
   usePulled(load); useEffect(load, []);
   const change = (v: boolean) => { if (busy) return; setBusy(true); call<any>('PUT', '/me/contacts/findable', { on: v }).then(r => { setOn(r.on); if (!r.on) setFound(null); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const phones = typedNumbers(text);
+  const wipe = () => { if (busy) return; setBusy(true); call<any>('DELETE', '/me/contacts/data').then(() => { setOn(false); setFound(null); show($t("app.screens.FindByNumber.deleted", "Your matching data is deleted")); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const find = () => { setBusy(true); setFound(null); call<any>('POST', '/me/contacts/match', { phones }).then(r => { setFound(r.items); setText(''); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const label = $t("app.screens.FindByNumber.let_people_find_me", "Let people find me by my number");
   return (
@@ -29,6 +30,10 @@ function Numbers({ navigation }: any) {
         <Card style={{ marginBottom: 12 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Text style={[T.body, { flex: 1 }]}>{label}</Text><Toggle label={label} value={on} onChange={change} /></View>
           <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.FindByNumber.both_ways", "It works both ways: you can find people who turned this on too. Nobody sees your number.")}</Text>
+        </Card>
+        <Card style={{ marginBottom: 12 }}>
+          <Text style={T.small}>{$t("app.screens.FindByNumber.explain", "Only the numbers you type here are used, and only for this search. Your phone's contacts are never read. Turning this off, or deleting your data, removes what we keep.")}</Text>
+          <Btn small title={$t("app.screens.FindByNumber.delete", "Delete my matching data")} disabled={busy} onPress={wipe} />
         </Card>
         {on && open ? <Card style={{ marginBottom: 12 }}>
           <Field label={$t("app.screens.FindByNumber.numbers", "Phone numbers")} multiline keyboardType="numbers-and-punctuation" value={text} onChangeText={setText} placeholder={$t("app.screens.FindByNumber.one_per_line", "One per line")} />
