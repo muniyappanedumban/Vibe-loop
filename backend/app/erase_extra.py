@@ -135,8 +135,7 @@ def _typed_handle(db: Session, uid: str):
         if isinstance(p.tags, list) and any(same(x) for x in p.tags): p.tags = [x for x in p.tags if not same(x)]
 
 def _biz_orders(db: Session, uid: str):
-    """R163 chat orders: the shop keeps its record of the sale (items, total, status, time), the buyer leaves it (no id, no chat).
-    A shop's own orders stay with their buyers when the business goes; only the shop's id is left (a business, not a person)."""
+    """Buyer leaves a chat order: the shop keeps the sale record, without the buyer's id or chat."""
     from sqlalchemy import cast
     from sqlalchemy.dialects.postgresql import JSONB
     for r in db.scalars(select(M.KV).where(M.KV.ns == "bizorder", cast(M.KV.value, JSONB).contains({"buyer": uid})).with_for_update()):
