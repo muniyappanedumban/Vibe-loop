@@ -6,6 +6,6 @@ import type { OnceChoice } from './sealedOnce';
 export type ComposeMode = 'poll' | 'viewonce' | 'later';
 export const COMPOSE_CHIPS: readonly [ComposeMode, string, string][] = [['poll', 'Poll', 'poll'], ['viewonce', 'View once', 'eye'], ['later', 'Send later', 'clock']];
 
-export function composeChips(o: { sealedOn: boolean; once: OnceChoice; laterOn: boolean }): [ComposeMode, string, string][] {
-  return COMPOSE_CHIPS.filter(([k]) => !(k === 'later' && (o.sealedOn || !o.laterOn)) && !(k === 'viewonce' && o.once === 'hidden'));
+export function composeChips(o: { sealedOn: boolean; once: OnceChoice; laterOn: boolean; onceOn: boolean }): [ComposeMode, string, string][] {
+  return COMPOSE_CHIPS.filter(([k]) => !(k === 'later' && (o.sealedOn || !o.laterOn)) && !(k === 'viewonce' && (!o.onceOn || o.once === 'hidden')));
 }

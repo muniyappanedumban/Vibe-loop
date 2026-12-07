@@ -358,6 +358,8 @@ def reset_chat_looks(u: M.User = Depends(current_user), db: Session = Depends(ge
 @router.patch("/conv/{cid}")
 def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, cid, u); d = b.model_dump(exclude_unset=True)
+    from .realtime import feature
+    if d.get("locked") is True and not feature(db, u, "chatLock"): raise HTTPException(403, "Vibe Lock is turned off")
     if d.get("locked") is False:
         from .private_chats import reading; reading(db, u, c)      # taking the lock off needs the PIN, as reading does
     if "fadeSec" in d:
@@ -614,7 +616,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         group_tools.check_send(db, c, u, said, bool(b.enc), attachment=bool(b.attachment))
     now = M.now_ms(); kind = "viewonce" if b.viewOnce else ("poll" if b.poll else (b.kind if b.kind in ("voice", "snap") else ("file" if b.attachment else b.kind)))
     from .realtime import feature
-    flag = {"voice": "voiceNotes", "snap": "snaps", "poll": "polls"}.get(kind)
+    flag = {"voice": "voiceNotes", "snap": "snaps", "poll": "polls", "viewonce": "viewOnce"}.get(kind)
     if flag and not feature(db, u, flag): raise HTTPException(403, "Not enabled")
     if b.sendAt is not None and not feature(db, u, "sendLater"): raise HTTPException(403, "Send later is turned off")
     enc = None; extra_kw = {}
