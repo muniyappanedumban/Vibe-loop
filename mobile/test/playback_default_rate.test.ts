@@ -20,7 +20,7 @@ test('a template preset can set a speed only from the allowed list', () => {
 });
 
 test('the viewer chip starts at 1x and playback defaults to 1 at every site', () => {
-  assert.match(src('components/FlickParts.tsx'), /useState\(1\)/);
+  assert.match(src('components/FlickParts.tsx'), /useState<number \| null>\(null\)/);   // the viewer's pick starts empty: the post's own speed plays (vl6-flickspeed)
   assert.match(src('components/VideoClip.tsx'), /speed: 1, \.\.\.\(edit \?\? \{\}\)/);
   assert.match(src('components/VideoClip.tsx'), /playbackRate = e\.speed \|\| 1/);
   assert.match(src('chat/media.tsx'), /playbackRate = edit\?\.speed \|\| 1/);

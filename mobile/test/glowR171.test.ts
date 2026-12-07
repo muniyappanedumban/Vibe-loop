@@ -17,7 +17,7 @@ test('the Flick sheet rows: own Flicks have no interest, remix or report rows; r
 });
 test('the Flick rail shows the sheet; the shared speed only counts while the switch is on', () => {
   assert.match(at('screens/Social.tsx'), /<FlickMore post=\{p\} navigation=\{navigation\}/);
-  assert.match(at('components/FlickParts.tsx'), /\(sheetOn \? sheetRate : 1\)/);
+  assert.match(at('components/FlickParts.tsx'), /sheetOn && sheetPick != null \? sheetPick : speedOn \? picked : null/);   // one speed rule (vl6-flickspeed): the sheet pick, else the chip, else the post's speed
 });
 test('Saved and Liked: my own profile only, the account face only, the switch only', () => {
   const src = at('components/GlowProfileTabs.tsx');

@@ -14,6 +14,7 @@ import { useMediaViewer } from './media';
 
 /** L1246 Town file library (features.townFiles, OFF): members share documents into the Hood; open, remove your own (owner and admins: any). */
 export function TownFilesCard({ tid, role, show }: { tid: string; role: string | null; show: (m: string, err?: boolean) => void }) {
+  const { open: openMedia, viewer } = useMediaViewer();
   const on = useConfig(x => (x.cfg.features as any).townFiles === true);
   const maxMb = useLimit('townFileMaxMb', 25);
   const [items, setItems] = useState<TownFile[]>([]); const [next, setNext] = useState<number | null>(null); const [any, setAny] = useState(false); const [busy, setBusy] = useState(false);
@@ -28,7 +29,6 @@ export function TownFilesCard({ tid, role, show }: { tid: string; role: string |
     setBusy(true);
     try { const up = await uploadMedia(a.uri, a.mimeType ?? 'application/octet-stream', a.name); await call('POST', `/towns/${tid}/files`, { url: up.url, name: a.name }); await load(); } catch (e: any) { show(e.message, true); } finally { setBusy(false); }
   };
-  const { open: openMedia, viewer } = useMediaViewer();
   // a picture or video opens in the app's own viewer (owner order 7 Dec); other files still open outside
   const open = (f: TownFile) => call<{ url: string }>('GET', `/towns/${tid}/files/${f.id}`).then(r => { const u = r.url.startsWith('/') ? useSession.getState().apiUrl + r.url : r.url; const mk = mediaKindOf(f.name); return mk ? openMedia({ uri: r.url, kind: mk }) : Linking.openURL(u);  /* media: the raw address, as the bubbles use it */ }).catch(e => show(e.message, true));
   return (<>
