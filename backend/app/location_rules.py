@@ -17,6 +17,7 @@ from .security import audit
 
 router = APIRouter()
 STAFF = perm("config")
+READ = perm("config.read")
 ROW = ("featureWhere", "all")
 LEVELS = ("country", "state", "district", "area")
 MAX_RADIUS = 50
@@ -137,7 +138,7 @@ def set_emergency(db: Session, p: dict, a) -> None:
 
 @router.get("/admin/features/where/{key}/effective")
 def effective_view(key: str, state: str = "", district: str = "", pin: str = "", lat: float | None = None, lng: float | None = None,
-                   uid: str = "", a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+                   uid: str = "", a: M.User = Depends(READ), db: Session = Depends(get_db)):
     from .feature_registry import _key
     place = {"country": "IN", "state": state.upper(), "city": district, "pin": pin, "lat": lat, "lng": lng}
     return effective(db, _key(key), place, uid or None)

@@ -122,7 +122,9 @@ LOOK = {"campaign.budget": "Campaign budget: is the raise the amount asked for, 
         "trust.retention": "Trust rules: are the keep times the ones asked for?",
         "credits.adjust": "Service credits: is the adjustment in the person's credit history? Its key makes a second one impossible.",
         "trust.needed": "Certificates by profession: is it Needed?",
-        "config.layer": "App settings: are the values the ones asked for?"}
+        "config.layer": "App settings: are the values the ones asked for?",
+        "location.rules": "Location rules: is the rule for this feature the one asked for, and is it a narrowing (off) rule?",
+        "location.emergency": "Emergency switch: is it the switch-off (or the lift) that was asked for?"}
 STUCK_MS = 5 * 60_000
 
 # target → executor(db, payload, approver) ; registered by the modules that own the endpoints
