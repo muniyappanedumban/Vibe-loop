@@ -55,8 +55,6 @@ SEED = {"section": {"enabled": False, "title": "Our apps", "subtitle": "More fro
                          "updateMessage": "A new version of VibeLoop is available."},
             "retired1": {"name": "Retired listing", "tagline": "", "iconUrl": "", "enabled": False, "order": 1, "android": {"url": "", "enabled": True},
                       "ios": {"url": "", "enabled": True}, "web": {"url": "", "enabled": False}, "where": {"scope": "global", "states": [], "cities": []}},
-            "dendo": {"name": "DENDO", "tagline": "", "iconUrl": "", "enabled": False, "order": 3, "product": {"ownership": "platform", "status": "inactive"}, "android": {"url": "", "enabled": True},
-                      "ios": {"url": "", "enabled": True}, "web": {"url": "", "enabled": False}, "where": {"scope": "global", "states": [], "cities": []}},
             "nxaride": {"name": "NXA Ride", "tagline": "", "iconUrl": "", "enabled": False, "order": 2, "product": {"ownership": "platform", "status": "inactive"}, "android": {"url": "", "enabled": True},
                         "ios": {"url": "", "enabled": True}, "web": {"url": "", "enabled": False}, "where": {"scope": "global", "states": [], "cities": []}}}}
 

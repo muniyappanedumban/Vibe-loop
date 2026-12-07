@@ -144,7 +144,8 @@ PURGE_KEEP = {
 }
 # Somebody else's row that only names the person: the name goes, the row stays. (table, column) -> the status it had because of them, and the one it goes back to.
 DETACH = {("loop_posts", "chosen_id"): ("agreed", "open"), ("b5_office_slots", "booked_by"): ("booked", "open"),
-          ("loop_session_items", "user_id"): None}      # the host's task, given to them: nobody does it now
+          ("loop_session_items", "user_id"): None,      # the host's task, given to them: nobody does it now
+          ("install_events", "user_id"): None}      # R170: the install record stays, the person is taken off it
 def _clear_sql(t: str, c: str) -> tuple[str, dict]:
     if (t, c) not in DETACH: return f'DELETE FROM "{t}" WHERE "{c}" = :u', {}
     if not DETACH[(t, c)]: return f'UPDATE "{t}" SET "{c}" = NULL WHERE "{c}" = :u', {}
