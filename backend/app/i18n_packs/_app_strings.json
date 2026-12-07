@@ -7184,5 +7184,11 @@
  "app.screens.MediaLibrary.close": "Close",
  "app.screens.FindByNumber.deleted": "Your matching data is deleted",
  "app.screens.FindByNumber.explain": "Only the numbers you type here are used, and only for this search. Your phone's contacts are never read. Turning this off, or deleting your data, removes what we keep.",
- "app.screens.FindByNumber.delete": "Delete my matching data"
+ "app.screens.FindByNumber.delete": "Delete my matching data",
+ "app.chat.screens.ChatListV2.title": "Chats",
+ "app.chat.screens.ChatListV2.sub": "Private, end-to-end where your chat allows",
+ "app.chat.screens.ChatListV2.search": "Search chats",
+ "app.chat.screens.ChatListV2.empty": "No chats yet. Start one from New chat.",
+ "app.chat.screens.ChatListV2.no_messages": "No messages yet",
+ "app.chat.screens.ChatListV2.classic": "Classic view (folders, requests, archive)"
 }
