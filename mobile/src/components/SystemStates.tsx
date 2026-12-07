@@ -69,7 +69,9 @@ export { errCode } from '../lib/errCode';
 export class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, { err: Error | null; key: number }> {
   state = { err: null as Error | null, key: 0 };
   static getDerivedStateFromError(err: Error) { return { err }; }
-  componentDidCatch(err: Error) { try { console.warn('[vibeloop] screen crashed:', err?.message); } catch {} }
+  componentDidCatch(err: Error) { try { console.warn('[vibeloop] screen crashed:', err?.message); } catch {}
+    // a broken design must never keep the app from opening: the next start falls back to the default look (owner, 8 Dec)
+    try { require('../theme/designs').fallbackToDefaultDesign(); } catch {} }
   render() {
     if (!this.state.err) return <React.Fragment key={this.state.key}>{this.props.children}</React.Fragment>;
     return (

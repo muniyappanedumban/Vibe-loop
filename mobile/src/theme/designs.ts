@@ -36,3 +36,10 @@ function reload() {
   if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return; }
   (async () => { try { await require('expo-updates').reloadAsync(); } catch { try { DevSettings.reload(); } catch {} } })();
 }
+
+/** Safe fallback (owner, 8 Dec): when a screen crashes while a design is on, the next start uses the default look (today's). */
+export async function fallbackToDefaultDesign(): Promise<boolean> {
+  const cur = current as DesignName | 'current' | null;
+  if (!cur || cur === 'current') return false;
+  try { await AsyncStorage.setItem(KEY, 'current'); choice = 'current'; return true; } catch { return false; }
+}
