@@ -3418,5 +3418,12 @@
   "category": "core",
   "place": "Safety and account"
  },
-  "appLayoutV2": {"name": "New app layout (Hush tabs)", "purpose": "Hush: Chats, Updates, Calls, Communities and You as bottom tabs; nothing removed", "category": "app", "place": "Hush", "screen": "Chats"}
+  "appLayoutV2": {"name": "New app layout (Hush tabs)", "purpose": "Hush: Chats, Updates, Calls, Communities and You as bottom tabs; nothing removed", "category": "app", "place": "Hush", "screen": "Chats"},
+ "postVersions": {
+  "name": "Media versions after posting",
+  "purpose": "Replacing a posted Drop's photos or videos keeps the post, its likes and comments, and keeps the old media as a version",
+  "category": "future",
+  "place": "Create and edit",
+  "status": "development"
+ }
 }
