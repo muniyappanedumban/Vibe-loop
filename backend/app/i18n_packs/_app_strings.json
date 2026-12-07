@@ -7045,5 +7045,11 @@
  "app.components.MatchVibes.send": "Send",
  "app.screens.Hub.store_off": "The shop is turned off right now.",
  "app.screens.Payouts.release_gate": "Release gate",
- "app.screens.Payouts.loops_off": "Loops are turned off right now."
+ "app.screens.Payouts.loops_off": "Loops are turned off right now.",
+ "app.components.MatchVibes.react_flame": "Fire",
+ "app.components.MatchVibes.react_heart": "Love it",
+ "app.components.MatchVibes.react_star": "Star play",
+ "app.components.MatchVibes.react_bolt": "Power",
+ "app.components.MatchVibes.react_trophy": "Winner",
+ "app.components.MatchVibes.react_smile": "Happy"
 }

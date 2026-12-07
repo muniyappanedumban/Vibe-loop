@@ -30,7 +30,7 @@ from .ratelimit import write_limit
 router = APIRouter(tags=["glow"])
 MATCH, REACT, BAN, SIDE, MSG, REACTED = "match", "matchreact", "matchban", "matchside", "matchmsg", "matchreacted"
 OPEN_BEFORE, OPEN_AFTER, SOON, SHOWN = 60 * 60_000, 6 * 3600_000, 7 * 86_400_000, 200
-REACTIONS = ("🔥", "👏", "😮", "😢", "🎉", "💪")
+REACTIONS = ("flame", "heart", "star", "bolt", "trophy", "smile")      # R135 no emojis: names of our own icons (components/Icon)
 SPORTS = ("cricket", "football", "kabaddi", "hockey", "badminton", "tennis", "chess", "other")
 NO_BETTING = "No betting. No odds, no money predictions, no fantasy points: just fans talking."
 LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t", "@": "a", "$": "s"})
@@ -203,7 +203,7 @@ def pick_side(mid: str, b: SideIn, u: M.User = Depends(write_limit("message")), 
     return {"side": b.side, "team": m[b.side]}
 
 
-class ReactIn(BaseModel): emoji: str = Field(max_length=8)
+class ReactIn(BaseModel): emoji: str = Field(max_length=12)      # an icon name from REACTIONS (the field keeps its name for older apps)
 
 @router.post("/matches/{mid}/react")
 def react(mid: str, b: ReactIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):

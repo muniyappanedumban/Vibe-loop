@@ -7,10 +7,16 @@ import { View, Text, Pressable, TextInput, AppState } from 'react-native';
 import { call, online } from '../lib/api';
 import { C, S, T } from '../theme/tokens';
 import { Chip } from './UI';
+import { Icon } from './Icon';
 import { Match, MATCH_REACTIONS, NO_BETTING, minutesTo, sideTeam } from '../lib/matchVibes';
 
 type Room = { match: Match; sides: { home: number; away: number }; mySide: string | null; reactions: Record<string, number>; canWrite: boolean;
   messages: { id: string; text: string; side?: string | null; mine: boolean; user?: { name?: string } | null }[] };
+
+const REACT_LABEL = {
+  flame: () => $t("app.components.MatchVibes.react_flame", "Fire"), heart: () => $t("app.components.MatchVibes.react_heart", "Love it"), star: () => $t("app.components.MatchVibes.react_star", "Star play"),
+  bolt: () => $t("app.components.MatchVibes.react_bolt", "Power"), trophy: () => $t("app.components.MatchVibes.react_trophy", "Winner"), smile: () => $t("app.components.MatchVibes.react_smile", "Happy"),
+};
 
 export function MatchVibes() {
   const on = useConfig(x => (x.cfg.features as any).matchVibes === true);
@@ -43,11 +49,11 @@ export function MatchVibes() {
                 <Chip label={`${m.away} · ${room.sides.away}`} active={room.mySide === 'away'} onPress={() => act('side', { side: 'away' })} />
               </View>
               <View style={{ flexDirection: 'row', gap: 10, marginBottom: 8 }}>
-                {MATCH_REACTIONS.map(e => <Pressable key={e} accessibilityRole="button" accessibilityLabel={e} onPress={() => act('react', { emoji: e })}><Text style={{ fontSize: 18 }}>{`${e} ${room.reactions[e] ?? 0}`}</Text></Pressable>)}
+                {MATCH_REACTIONS.map(e => <Pressable key={e} accessibilityRole="button" accessibilityLabel={`${REACT_LABEL[e]()}, ${room.reactions[e] ?? 0}`} onPress={() => act('react', { emoji: e })} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name={e} size={20} color={C.violet} /><Text style={[T.small, { color: C.ink }]}>{room.reactions[e] ?? 0}</Text></Pressable>)}
               </View>
               {room.messages.slice(-30).map(x => (
                 <Text key={x.id} style={[T.small, { marginBottom: 4 }]}>
-                  <Text style={{ fontWeight: '700' }}>{x.mine ? $t("app.components.MatchVibes.you", "You") : x.user?.name ?? ''}</Text>
+                  <Text style={{ fontWeight: '700', color: C.ink }}>{x.mine ? $t("app.components.MatchVibes.you", "You") : x.user?.name ?? ''}</Text>
                   {sideTeam(m, x.side) ? <Text style={{ color: C.violet }}>{` [${sideTeam(m, x.side)}]`}</Text> : null}{`  ${x.text}`}
                 </Text>))}
               {room.canWrite ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>

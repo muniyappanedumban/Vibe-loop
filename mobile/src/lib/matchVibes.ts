@@ -1,6 +1,7 @@
 // L998 Match Vibes (features.matchVibes, OFF): a fan room per match. No betting, odds, money predictions or fantasy points. Pure helpers.
 export type Match = { id: string; sport: string; home: string; away: string; startAt: number; venue?: string; opensAt: number; closesAt: number; state: 'soon' | 'open' | 'closed'; noBetting: string };
-export const MATCH_REACTIONS = ['🔥', '👏', '😮', '😢', '🎉', '💪'];
+/** R135 no emojis: the room's reactions are our own icons; the server knows them by these names. */
+export const MATCH_REACTIONS = ['flame', 'heart', 'star', 'bolt', 'trophy', 'smile'] as const;
 export const NO_BETTING = 'No betting. No odds, no money predictions, no fantasy points: just fans talking.';
 
 /** "Room opens in 40 min", "Live room", "Closed" from the times the server gave. */

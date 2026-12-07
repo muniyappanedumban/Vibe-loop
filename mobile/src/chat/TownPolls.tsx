@@ -25,7 +25,7 @@ export function TownPollsCard({ tid, role, show }: { tid: string; role: string |
       {data && !data.items.length ? <Text style={ct.small}>{$t('app.chat.TownPolls.empty', 'No polls yet.')}</Text> : null}
       {(data?.items ?? []).map(p => { const can = canVote(p, Date.now()); return (
         <View key={p.id} style={{ gap: 4, paddingVertical: 4 }}>
-          <Text style={{ fontWeight: '700' }}>{p.q}</Text>
+          <Text style={{ fontWeight: '700', color: CC.ink }}>{p.q}</Text>
           {p.options.map((o, i) => (
             <Pressable key={i} disabled={!can} accessibilityRole="button" accessibilityState={{ disabled: !can, selected: p.myVote === i }} onPress={() => act(call('POST', `/towns/${tid}/polls/${p.id}/vote`, { option: i }))}
               style={{ padding: 8, borderRadius: 10, borderWidth: 1, borderColor: p.myVote === i ? CC.teal : CC.line }}>

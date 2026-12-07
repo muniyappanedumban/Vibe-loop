@@ -749,6 +749,6 @@ function ThoughtText({ text, style }: { text: string; style: any }) {
   if (!on || !foldsLong(text)) return <Text style={style}><MojiInline s={text} size={30} /></Text>;
   return (<>
     <Text style={style} numberOfLines={open ? undefined : FOLD_LINES}><MojiInline s={text} size={30} /></Text>
-    <Text style={[style, { fontSize: 15, lineHeight: 22, marginTop: 8, textDecorationLine: 'underline' }]} onPress={() => setOpen(o => !o)} accessibilityRole="button">{open ? $t('app.components.LongThought.less', 'Show less') : $t('app.components.LongThought.more', 'Read more')}</Text>
+    <Text style={[style, { fontSize: 15, lineHeight: 22, marginTop: S.sm, textDecorationLine: 'underline' }]} onPress={() => setOpen(o => !o)} accessibilityRole="button">{open ? $t('app.components.LongThought.less', 'Show less') : $t('app.components.LongThought.more', 'Read more')}</Text>
   </>);
 }
