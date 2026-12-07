@@ -990,7 +990,7 @@ def conv_screenshot(cid: str, u: M.User = Depends(current_user), db: Session = D
     c = get_conv(db, cid, u)
     from .screen_protect import on_for
     if not on_for(db, u, "hush"): raise HTTPException(403, "Screenshot protection isn't on for you")
-    from .ratelimit import limiter, _deny
+    from .ratelimit import limiter
     if limiter.hit(f"shot:{u.id}:{c.id}", 1, 86400): return {"ok": True}
     for t in [i for i in c.members if i != u.id]:
         chat_notice(db, t, "screenshot", f"{u.name} took a screenshot", "Detected on iPhone; it can't be blocked there", "ChatRoom", {"id": c.id})
