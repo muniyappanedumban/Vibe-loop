@@ -841,6 +841,13 @@ def get_bid(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 @router.get("/admin/ads/policy")
 def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return {**policy(db), "goalsOff": _goals_off(db)}
 
+
+@router.get("/admin/ads/fee-places-check")
+def fee_places_check(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Read-only: saved platform fees whose places are not geo ids (vibeloop1). Nothing is rewritten."""
+    from . import ad_pricing as _ADP
+    return {"rows": _ADP.unknown_places(db, _stored_policy(db).get("fees") or [])}
+
 POLICY_RANGES = {"maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
                  "floorCpm": (100, 10_000_000), "budgetSecondPersonAbove": (100, 100_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400), "reportMinPeople": (2, 100_000)}
 
@@ -919,7 +926,7 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
     b = dict(b); reason = str(b.pop("reason", "") or "").strip()[:300]; changes: dict = {}
     if ({"hushAds", "hushPlacements"} & set(b)) and len(reason) < 5: raise HTTPException(400, "Changing Hush ad switches needs a reason (≥ 5 characters)")
     from . import ad_pricing as _ADP
-    if "fees" in b and _ADP.check("fees", b["fees"]) != (p.get("fees") or []):   # C41: a platform fee changes what advertisers pay: a second person, as the money approval
+    if "fees" in b and _ADP.check("fees", b["fees"], db) != (p.get("fees") or []):   # C41: a platform fee changes what advertisers pay: a second person, as the money approval
         from . import makerchecker as MC
         if (g := MC.gate(db, a, "policy", "ads.policy", {**b, "reason": reason}, 0, "Ad platform fees change", always=True)): return g
     if b.get("usePriceBook") is True and not p.get("usePriceBook"):   # it changes what advertisers pay: a second person; switching OFF never waits

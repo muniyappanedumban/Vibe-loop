@@ -54,7 +54,8 @@ def check(key: str, v, db=None) -> list:
 
 def _geo_places(db, pl: dict) -> None:
     """A fee's places must be geo ids: each state a geo state, each district a geo district under that state, each PIN a geo PIN. A name is not enough (Aurangabad is in two states)."""
-    from .geo_india import GeoDistrict, GeoPin, GeoState
+    from .geo_india import GeoDistrict, GeoPin, GeoState, ensure_seed
+    ensure_seed(db)      # as set_region does: valid ids are never refused on an unseeded database
     for s in pl.get("states") or []:
         if db.get(GeoState, s) is None: raise HTTPException(400, f"fees: unknown state {s}")
     for d in pl.get("districts") or []:
@@ -62,6 +63,16 @@ def _geo_places(db, pl: dict) -> None:
         if row is None or row.state_code != d[:2]: raise HTTPException(400, f"fees: unknown district {d} (use the STATE:district id from the location list)")
     for p in pl.get("pins") or []:
         if db.get(GeoPin, p) is None: raise HTTPException(400, f"fees: unknown PIN {p}")
+
+
+def unknown_places(db, fees: list) -> list[dict]:
+    """Read-only (vibeloop1, vibeloop3): saved fees whose places are not geo ids, with the reason. Nothing is rewritten; the owner or an admin fixes them."""
+    out = []
+    for f in fees or []:
+        if not isinstance(f, dict) or not f.get("places"): continue
+        try: _geo_places(db, f["places"])
+        except HTTPException as e: out.append({"id": f.get("id"), "name": f.get("name"), "why": e.detail})
+    return out
 
 
 def chains(targeting: dict | None, db=None) -> list[list[tuple[str, str]]]:
