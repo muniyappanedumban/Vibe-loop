@@ -618,7 +618,23 @@ def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depend
     row = kv_lock(db, "trust", "cfg"); cur = cfg(db); new = {**cur}      # two admins at once: the second reads what the first saved
     bad = set(b) - (set(DEFAULT) - {"notices"}) - {"notices"}
     if bad: raise HTTPException(400, f"Unknown settings: {', '.join(sorted(bad))}")
-    needed = lambda c: {(k, a, x, s) for k in ("rules", "activities") for a, v in c[k].items() for x, w in (v.items() if k == "rules" else [("", v)]) for s, lv in w.items() if lv == "needed"}
+    _put_checks(db, b, cur, new)
+    if _needed(cur) - _needed(new):
+        from .settings_guard import need; need(db, a, "users.write", "Asking people for fewer checks")
+    newly = _put_papers(db, b, cur, new)
+    if (pending := _retention_gate(db, a, b, cur, new)) is not None: return pending
+    if newly and (pending := _needed_gate(db, a, b, cur, new, row, newly)) is not None: return pending
+    start_needed(new["professions"], newly)
+    row.value = new; audit(db, a.handle, "trust.rules", ",".join(sorted(b))); db.commit(); return cfg(db)
+
+
+def _needed(c: dict) -> set:
+    """Every (rules or activities, area, part, seal) that is asked as "needed"; fewer of them = fewer checks."""
+    return {(k, a, x, s) for k in ("rules", "activities") for a, v in c[k].items() for x, w in (v.items() if k == "rules" else [("", v)]) for s, lv in w.items() if lv == "needed"}
+
+
+def _put_checks(db: Session, b: dict, cur: dict, new: dict) -> None:
+    """Rules, the numbers (RANGES), seal types and activities, in that order (the first wrong one answers 400)."""
     if "rules" in b: new["rules"] = validate_rules(db, b["rules"])
     for k, (lo, hi) in RANGES.items():
         if k in b:
@@ -628,8 +644,10 @@ def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depend
         if not isinstance(b["seals"], dict) or set(b["seals"]) - set(SEAL_TYPES): raise HTTPException(400, f"Seal types: {', '.join(SEAL_TYPES)}")
         new["seals"] = {**cur["seals"], **{t: {**cur["seals"][t], **{x: bool(v) for x, v in (w or {}).items() if x in ("enabled", "glow", "hush", "ads", "two")}} for t, w in b["seals"].items()}}
     if "activities" in b: new["activities"] = {**cur["activities"], **{a: {**cur["activities"][a], **s} for a, s in validate_activities(b["activities"]).items()}}
-    if needed(cur) - needed(new):
-        from .settings_guard import need; need(db, a, "users.write", "Asking people for fewer checks")
+
+
+def _put_papers(db: Session, b: dict, cur: dict, new: dict) -> dict:
+    """Professions, plan lengths and notices. Returns the certificates that become "Needed" now."""
     newly: dict = {}
     if "professions" in b:
         new["professions"] = validate_professions(db, b["professions"]); newly = now_needed(cur["professions"] or {}, new["professions"])
@@ -638,23 +656,27 @@ def put_rules(b: dict, a: M.User = Depends(perm("config")), db: Session = Depend
         notices = {**cur["notices"], **{str(k)[:20]: str(v)[:2000] for k, v in (b.get("notices") or {}).items() if k not in cur["notices"]}}   # versions are never rewritten
         if b.get("notice", cur["notice"]) not in notices: raise HTTPException(400, "Unknown notice version")
         new["notices"], new["notice"] = notices, b.get("notice", cur["notice"])
+    return newly
+
+
+def _retention_gate(db: Session, a: M.User, b: dict, cur: dict, new: dict):
+    """How long things are kept: on its own, and always a second person. Returns the 202 answer, or None."""
     changed = [k for k in RETENTION if new[k] != cur[k]]
-    if changed:
-        if set(b) - set(RETENTION): raise HTTPException(400, "Change how long things are kept on its own: it waits for a second person")
-        from . import makerchecker as MC
-        pending = MC.gate(db, a, "policy", "trust.retention", {"keep": {k: new[k] for k in changed}}, summary=f"Trust retention: {', '.join(f'{k}={new[k]}' for k in changed)}", always=True)
-        if pending is not None: return pending
+    if not changed: return None
+    if set(b) - set(RETENTION): raise HTTPException(400, "Change how long things are kept on its own: it waits for a second person")
     from . import makerchecker as MC
-    if newly:      # R132 screen 65: "Needed" waits for a second person when approvals are on, everything else in the list is saved now
-        if MC.needed(db, "policy"):
-            for pid, items in newly.items():
-                was = ((cur["professions"] or {}).get(pid) or {}).get("items") or {}
-                for i in items: new["professions"][pid]["items"][i] = was.get(i) if was.get(i) in ("optional", "off") else "optional"
-            row.value = new; audit(db, a.handle, "trust.rules", ",".join(sorted(b)))
-        pending = MC.gate(db, a, "policy", "trust.needed", {"needed": newly}, summary="Certificates needed: " + "; ".join(f"{new['professions'][p]['label']}: {', '.join(i)}" for p, i in newly.items()))
-        if pending is not None: return pending
-    start_needed(new["professions"], newly)
-    row.value = new; audit(db, a.handle, "trust.rules", ",".join(sorted(b))); db.commit(); return cfg(db)
+    return MC.gate(db, a, "policy", "trust.retention", {"keep": {k: new[k] for k in changed}}, summary=f"Trust retention: {', '.join(f'{k}={new[k]}' for k in changed)}", always=True)
+
+
+def _needed_gate(db: Session, a: M.User, b: dict, cur: dict, new: dict, row, newly: dict):
+    """R132 screen 65: "Needed" waits for a second person when approvals are on, everything else in the list is saved now."""
+    from . import makerchecker as MC
+    if MC.needed(db, "policy"):
+        for pid, items in newly.items():
+            was = ((cur["professions"] or {}).get(pid) or {}).get("items") or {}
+            for i in items: new["professions"][pid]["items"][i] = was.get(i) if was.get(i) in ("optional", "off") else "optional"
+        row.value = new; audit(db, a.handle, "trust.rules", ",".join(sorted(b)))
+    return MC.gate(db, a, "policy", "trust.needed", {"needed": newly}, summary="Certificates needed: " + "; ".join(f"{new['professions'][p]['label']}: {', '.join(i)}" for p, i in newly.items()))
 
 
 # ---------------------------------------------------------------- R129 professions (certificates per profession)
