@@ -596,6 +596,14 @@ adworks.learn|Ads lessons|Lessons inside Ads Manager
 adworks.looks|Ad looks|Ready looks for ads
 adworks.autosave|Autosave|Saves a campaign while it is made
 adworks.measure|Ad results|How an ad did
+adworks.compose|Post to Glow page|A business posts to Glow from the Ads Manager
+adworks.audiences|Saved audiences|Targeting choices a business saves and reuses
+adworks.installs|App installs page|Install campaigns and their verified installs
+adworks.creativeLibrary|Creative library|All of a business's ads in one place
+adworks.team|Team page|People who work on a business account
+adworks.leadsInbox|Leads inbox|The leads a business's ads brought in
+adworks.placeRadius|Place and radius targeting|Ads aimed at a point and a distance; the km range stays in the ads policy
+adworks.hushLanding|Hush business page|The page about Hush for businesses (no ads)
 adworks.abTests|Compare two ads|Shows which of two works better
 adworks.adLibrary|Ad library|Public list of ads
 adworks.audienceReport|Audience report|Who saw an ad, in groups

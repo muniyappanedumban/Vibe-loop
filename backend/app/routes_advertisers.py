@@ -312,7 +312,11 @@ class CampaignIn(BaseModel):
 
 RADIUS_DEFAULTS = {"enabled": False, "minKm": 1, "maxKm": 100}  # OFF by default (owner 1 Dec: yes, admin-set limits); admin: PUT /admin/ads/policy {"radius": {...}}
 
-def radius_policy(db: Session) -> dict: return {**RADIUS_DEFAULTS, **(policy(db).get("radius") or {})}
+def radius_policy(db: Session) -> dict:
+    """The ads policy's radius settings; the Switch Desk key adworks.placeRadius (ON, released) can close radius targeting as a whole (vibeloop7's audit)."""
+    from .realtime import feature
+    rp = {**RADIUS_DEFAULTS, **(policy(db).get("radius") or {})}
+    return {**rp, "enabled": False} if feature(db, None, "adworks.placeRadius") is False else rp
 
 def check_radius(db: Session, r) -> dict:
     """Owner 28 Nov: "set location and radius". A point + km, inside India; admin sets the allowed km range or turns it off."""
@@ -854,7 +858,7 @@ def _pv_placements(db, p, k, v, changes):
 
 def _pv_radius(db, p, k, v, changes):      # {enabled, minKm, maxKm}: point + radius targeting (owner 28 Nov)
     if not isinstance(v, dict) or set(v) - {"enabled", "minKm", "maxKm"}: raise HTTPException(400, "radius: {enabled, minKm, maxKm}")
-    v = {**radius_policy(db), **v}
+    v = {**RADIUS_DEFAULTS, **(p.get("radius") or {}), **v}      # the stored values, not radius_policy() (that reads the Switch Desk key)
     if not isinstance(v["enabled"], bool) or not (0.5 <= v["minKm"] <= v["maxKm"] <= 500): raise HTTPException(400, "radius km must be 0.5 ≤ min ≤ max ≤ 500")
     return v
 
