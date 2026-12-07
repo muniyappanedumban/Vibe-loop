@@ -588,6 +588,26 @@ winnerDetails|Winner details|What a winner must give to receive a prize
 [D|Ads]
 ads|Boosts|Posts shown more for money
 adsManagerApp|Ads Manager app|The separate Ads Manager app for advertisers (web and mobile), shown only while adsManager is on
+learnRoute|Learn Route|The Learn Route module: learning discovery and direct navigation (master switch)
+learnRouteMobile|Learn Route in the app|Learn Route visible in the VibeLoop mobile app
+learnRouteWeb|Learn Route on the website|Learn Route on the main VibeLoop website
+learnRouteLanding|Learn Route on the landing page|Learn Route sections on the public landing page
+learnRouteAdsWeb|Learn Route Ads in the Ads website|Learn Route Ads in the Ads Manager website
+learnRouteAdsMobile|Learn Route Ads in the Ads app|Learn Route Ads inside the mobile Ads Manager
+learnRouteSearch|Learn Route search|Search and category filters for Learn Route
+learnRoutePhysical|Physical learning places|Verified physical institutions and centres
+learnRouteOnline|Online learning resources|Verified online courses and learning platforms
+learnRouteNavigate|Learn Route navigation|Open a verified destination in a maps app or a verified course link
+learnRouteMap|Learn Route map|Map view of verified learning destinations
+learnRoutePlanner|Learn Route planner|Multi-stop learning route planner
+learnRouteSaved|Saved learning places|Save favourites and recently viewed learning places
+learnRouteFree|Free learning listings|Free learning listings
+learnRoutePaid|Paid learning listings|Paid learning listings, clearly labelled
+learnRouteFeatured|Featured learning|Featured learning opportunities
+learnRouteHush|Learn Route in Hush|Learn Route integration in Hush
+learnRouteGlow|Learn Route in Glow|Learn Route integration in Glow
+learnRouteNotify|Learn Route notifications|Learning notifications
+learnRouteAds|Learn Route advertisements|Learning-related advertisements
 adsManager|Ads Manager|Master switch for advertisers
 adsDelivery|Ad delivery|Why an ad did or did not show
 adsOutcomeBilling|Pay per result|Pay for a lead, install or download
