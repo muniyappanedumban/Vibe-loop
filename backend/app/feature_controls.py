@@ -38,6 +38,9 @@ NOBODY = {
     # recheck and business webhook jobs, the ad group / pool / zone / coupon routes' own on-check, new partner roles, the upload health gate (server state)
     "adCoupons", "adGroups", "adPools", "adZones", "adworks.adLibrary", "adworks.adLibraryPublic", "adworks.linkRecheck", "bizWebhooks",
     "partnerHubRoles", "uploadHealthGate",
+    # vl3 (bg vibeloop3), 7 Dec: Ads Manager page gates the server reads with no person (feature(db, None, ...)): the business audiences, creative library,
+    # leads inbox and place radius pages, switched for every business at once, the same class as adsManager above
+    "adworks.audiences", "adworks.creativeLibrary", "adworks.leadsInbox", "adworks.placeRadius",
     # also platform- or group-wide, never one person's: the tamper-evident audit chain, the watermark burned into everyone's copy, staff finance close,
     # Glow business, a group's boost level, group bots, a group call being a standing voice room
     "auditChain", "burnedWatermark", "financeClose", "glowBusiness", "groupBoost", "groupBots", "voiceRooms"}      # certPinning, e2eeDeviceCheck: the server's own answer; drop and page alerts: the sending job; landingHelpAsk: the public website      # c2: a background job (join_alerts, near_copies) and the admin's translation status ask without a person
