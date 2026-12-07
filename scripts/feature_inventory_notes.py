@@ -610,6 +610,7 @@ adworks.team|Team page|People who work on a business account
 adworks.leadsInbox|Leads inbox|The leads a business's ads brought in
 adworks.placeRadius|Place and radius targeting|Ads aimed at a point and a distance; the km range stays in the ads policy
 adworks.hushLanding|Hush business page|The page about Hush for businesses (no ads)
+adworks.planner|Campaign planner|A month calendar of the business's own campaigns in India time; it only reads, dates change in the campaign form
 adworks.abTests|Compare two ads|Shows which of two works better
 adworks.adLibrary|Ad library|Public list of ads
 adworks.audienceReport|Audience report|Who saw an ad, in groups

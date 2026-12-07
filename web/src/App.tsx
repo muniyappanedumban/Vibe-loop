@@ -6,6 +6,8 @@ import { Grievance } from './grievance';
 import { Icon } from './icons';
 import { api, getToken, rupees, setToken, type Advertiser } from './api';
 import { pageOn, PAGE_KEYS } from './roleMenu';
+import { Planner } from './Planner';
+import { plannerOn } from './planModel';
 import { useRoute } from './router';
 import { mayOpen } from './roleMenu';
 import { Learn } from './learn';
@@ -55,7 +57,7 @@ function Workspace() {
   const seg = route.split('/').filter(Boolean);
   const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
   const f = cfg.data?.features;      // vibeloop7's audit: each released page has its own switch (pageOn: ON unless the server says false)
-  const learn = learnOn(cfg.data?.features), measure = measureOn(cfg.data?.features), adLib = adLibraryOn(cfg.data?.features), abTests = portalOn(cfg.data?.features, 'abTests'), appeals = portalOn(cfg.data?.features, 'appeals');
+  const learn = learnOn(cfg.data?.features), measure = measureOn(cfg.data?.features), adLib = adLibraryOn(cfg.data?.features), abTests = portalOn(cfg.data?.features, 'abTests'), planner = plannerOn(cfg.data?.features), appeals = portalOn(cfg.data?.features, 'appeals');
   const looks = looksOn(cfg.data?.features); useAppliedLook(looks);   // R114: off by default; the standard look is untouched
   const trust = trustcheckOn(cfg.data?.features), advType = advertiserTypeOn(cfg.data?.features), studio = studioCreativesOn(cfg.data?.features);   // R132: all off by default
   const forms = cfg.data?.features?.leadForms === true;   // R151: no menu item that opens a switched-off page
@@ -99,6 +101,7 @@ function Workspace() {
     else if (seg[0] === 'ai' && ai) body = <AiInsights />;
     else if (seg[0] === 'measure' && measure) body = <Measure />;
     else if (seg[0] === 'ab-tests' && abTests) body = <AbTests />;
+    else if (seg[0] === 'planner' && planner) body = <Planner />;      // L1044 (adworks.planner, OFF)
     else if (seg[0] === 'policy' && appeals) body = <PolicyCentre />;
     else if (seg[0] === 'ad-library' && adLib) body = <AdLibrary />;
     else if (seg[0] === 'learn' && learn) body = <Learn slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
@@ -119,7 +122,7 @@ function Workspace() {
         <button className="btn btn--link" onClick={signOut}>Sign out</button>
       </header>
       <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Adworks">
-        {[...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(ai ? [['/ai', 'AI insights'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : [])].filter(([p]) => (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p)).map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
+        {[...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(ai ? [['/ai', 'AI insights'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(planner ? [['/planner', 'Planner'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : [])].filter(([p]) => (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p)).map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         <span className="muted small" style={{ padding: '12px 12px 2px' }}>More</span>
         {MORE.filter(([p]) => (forms || p !== '/forms') && (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p)).map(([p, l]) => <a key={p} href={`#${p}`} className="small" aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}
         <SiteMenu look={site} />
