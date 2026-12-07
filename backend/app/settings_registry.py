@@ -161,10 +161,14 @@ BY_STORE = {r["store"]: r for r in ROWS}
 def _rules_cached(db: Session) -> dict:
     """Per session, re-read after 30 s (a websocket's or a job's long session sees an admin change soon)."""
     import time
-    c = db.info.setdefault("vc_rules_at", time.monotonic())
-    if "vc_rules" not in db.info or time.monotonic() - c > 30:
-        db.info["vc_rules"] = rules_of(db); db.info["vc_rules_at"] = time.monotonic(); db.info["vc_eff"] = {}
-    return db.info["vc_rules"]
+    info = getattr(db, "info", None)      # a session without a per-session dict (a stub, or any session-like object): read without the cache (CI, 7 Dec)
+    if not isinstance(info, dict):
+        try: return rules_of(db)
+        except AttributeError: return {}      # the session can't be read at all: no rules to apply, as when none are saved (a rule only takes away)
+    c = info.setdefault("vc_rules_at", time.monotonic())
+    if "vc_rules" not in info or time.monotonic() - c > 30:
+        info["vc_rules"] = rules_of(db); info["vc_rules_at"] = time.monotonic(); info["vc_eff"] = {}
+    return info["vc_rules"]
 
 def check_write(db: Session, u: M.User, changes: dict) -> None:
     """Called by the owning route before it writes: 403 with the why when the registry forbids the change."""
