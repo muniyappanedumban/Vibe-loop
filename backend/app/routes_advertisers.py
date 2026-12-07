@@ -918,6 +918,10 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
     p = _stored_policy(db); live = policy(db)["fromPriceBook"]
     b = dict(b); reason = str(b.pop("reason", "") or "").strip()[:300]; changes: dict = {}
     if ({"hushAds", "hushPlacements"} & set(b)) and len(reason) < 5: raise HTTPException(400, "Changing Hush ad switches needs a reason (≥ 5 characters)")
+    from . import ad_pricing as _ADP
+    if "fees" in b and _ADP.check("fees", b["fees"]) != (p.get("fees") or []):   # C41: a platform fee changes what advertisers pay: a second person, as the money approval
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "policy", "ads.policy", {**b, "reason": reason}, 0, "Ad platform fees change", always=True)): return g
     if b.get("usePriceBook") is True and not p.get("usePriceBook"):   # it changes what advertisers pay: a second person; switching OFF never waits
         from . import makerchecker as MC
         if (g := MC.gate(db, a, "policy", "ads.policy", {**b, "reason": reason}, 0, "Ads Manager starts using price book rates", always=True)): return g

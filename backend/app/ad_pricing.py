@@ -30,7 +30,12 @@ def check(key: str, v) -> list:
             r = x.get("cpmRate")
             if not isinstance(r, int) or isinstance(r, bool) or not 100 <= r <= 10_000_000: raise HTTPException(400, "placeRates: cpmRate ₹1–₹1,00,000 per 1,000")
         else:
-            if set(x) - {"id", "name", "bps"}: raise HTTPException(400, "fees: {id, name, bps}")
+            if set(x) - {"id", "name", "bps", "places"}: raise HTTPException(400, "fees: {id, name, bps, places}")
+            if x.get("places") is not None:      # C41: a fee for named places only (same forms as a place price); none = all India, as before
+                pl = x["places"]
+                if not isinstance(pl, dict) or set(pl) - set(PLACES) or any(not isinstance(l, list) or len(l) > 2000 or any(not isinstance(z, str) or not re.fullmatch(PLACES[k][0], z) for z in l) for k, l in pl.items()):
+                    raise HTTPException(400, "fees: places are {states: [TN], districts: [TN:coimbatore], pins: [641001]}")
+                if not any(pl.get(k) for k in PLACES): x["places"] = None      # an empty list of places is all India
             b = x.get("bps")
             if not isinstance(b, int) or isinstance(b, bool) or not 0 <= b <= 5000: raise HTTPException(400, "fees: bps 0–5000 (0–50%)")
     if key == "fees" and sum(x["bps"] for x in v) > 5000: raise HTTPException(400, "fees: together at most 50%")
@@ -65,5 +70,9 @@ def price(pol: dict, targeting: dict | None, db=None) -> dict:
     if not at and pol.get("allIndiaUsesHighest") and pol.get("placeRates"):   # owner's choice: all-India pays the top place rate
         slab = max(pol["placeRates"], key=lambda r: r["cpmRate"]); slab = {**slab, "name": f"All India ({slab['name']} rate)"}
     if slab: base = int(slab["cpmRate"])
-    fees = [{"id": f["id"], "name": f["name"], "bps": f["bps"], "amount": base * f["bps"] // 10000} for f in (pol.get("fees") or [])]
+    located = {(k, z) for c in chains(targeting, db) for k, z in c} if any((f.get("places") or None) for f in (pol.get("fees") or [])) else set()
+    def applies(f) -> bool:      # C41: a fee with places needs the campaign to target one of them (or an area inside it); all-India campaigns don't pay it
+        if not f.get("places"): return True
+        return any((k, z) in located for k in PLACES for z in (f["places"].get(k) or []))
+    fees = [{"id": f["id"], "name": f["name"], "bps": f["bps"], "amount": base * f["bps"] // 10000} for f in (pol.get("fees") or []) if applies(f)]
     return {"base": base, "slab": {"id": slab["id"], "name": slab["name"]} if slab else None, "fees": fees, "cpm": base + sum(f["amount"] for f in fees)}
