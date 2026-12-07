@@ -160,6 +160,8 @@ def _record_owners(db: Session, p, body: dict, path: str) -> set:
     if path.startswith("/admin/cheers/reports/") and p.get("cid") and (r := db.get(M.KV, ("cheer", "reports"))):
         out |= {i.get("from") for i in (r.value or {}).get("items", []) if i.get("cheer") == p["cid"]}
     if path.startswith("/admin/business-updates/") and (r := db.get(M.KV, ("biz_update", str(p.get("bid"))[:80]))): out.add((r.value or {}).get("by"))
+    if path.startswith("/admin/match-vibes/") and p.get("mid") and p.get("msg") and (r := db.get(M.KV, ("matchmsg", f"{str(p['mid'])[:24]}:{str(p['msg'])[:20]}"))):
+        out.add((r.value or {}).get("by"))      # the writer of a match-room message staff remove (the ban names its person in the body: userId)
     if path.startswith("/admin/speakup/") and body.get("action") and (t := db.get(M.Ticket, str(p.get("tid") or ""))):
         from .routes_speakup import target_info
         out.add((target_info(db, t) or {}).get("userId"))      # the action hits the reported person, not only the reporter
