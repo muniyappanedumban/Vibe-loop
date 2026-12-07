@@ -8,7 +8,8 @@ export const HIDEABLE = ['features', 'products', 'creators', 'business', 'advert
 /** Is this page hidden by staff? While the answer hasn't come, nothing is hidden. */
 export const pageHidden = (look: SiteLook | null, page: string) => !!look?.hidePages.includes(page);
 export type LookLink = { text: string; link: string };
-export type SiteLook = { banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages: string[] };
+export type FeatureText = { tagline: string; summary: string };
+export type SiteLook = { texts?: Record<string, string>; features?: Record<string, FeatureText>; hideFeatures?: string[]; banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages: string[] };
 
 const words = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 /** A page of this website or an https address; anything else is no link at all. The server checks this too. */
@@ -22,7 +23,10 @@ export function readLook(answer: unknown, site: string, now: number): SiteLook |
   const text = words(l.banner?.text, 160); const until = l.banner?.until;
   return { banner: text && !(typeof until === 'number' && until > 0 && until <= now) ? { text, link: safeLink(l.banner?.link) } : null, header: links(l.header, 4), footer: links(l.footer, 8),
     note: words(l.note, 200), title: words(l.title, 70), description: words(l.description, 300), hideFromSearch: l.hideFromSearch === true,
-    hidePages: (Array.isArray(l.hidePages) ? l.hidePages : []).filter((x: unknown): x is string => typeof x === 'string' && HIDEABLE.includes(x)) };
+    hidePages: (Array.isArray(l.hidePages) ? l.hidePages : []).filter((x: unknown): x is string => typeof x === 'string' && HIDEABLE.includes(x)),
+    ...(l.texts && typeof l.texts === 'object' ? { texts: Object.fromEntries(Object.entries(l.texts).map(([k, v]) => [k, words(v, 600)]).filter(([, v]) => v)) } : {}),      // B30: only when staff set some
+    ...(l.features && typeof l.features === 'object' ? { features: Object.fromEntries(Object.entries(l.features).map(([k, v]) => [k, { tagline: words((v as FeatureText)?.tagline, 140), summary: words((v as FeatureText)?.summary, 600) }])) } : {}),
+    ...(Array.isArray(l.hideFeatures) ? { hideFeatures: l.hideFeatures.filter((x: unknown): x is string => typeof x === 'string') } : {}) };
 }
 
 let pending: Promise<SiteLook | null> | null = null;
@@ -35,3 +39,12 @@ export function useSiteLook(): SiteLook | null {
   useEffect(() => { let live = true; load().then(l => { if (live) setLook(l); }); return () => { live = false; }; }, []);
   return look;
 }
+
+/** B30: the landing's own words from admin (site look), else the text as built. Plain text only; the server checks the keys. */
+export const say = (look: SiteLook | null, key: string, built: string): string => look?.texts?.[key] || built;
+/** A feature with staff's tagline/summary where set; hidden features are left out of lists. */
+export const withText = <T extends { slug: string; tagline: string; summary: string }>(look: SiteLook | null, f: T): T => {
+  const t = look?.features?.[f.slug]; return t ? { ...f, tagline: t.tagline || f.tagline, summary: t.summary || f.summary } : f;
+};
+export const shownFeatures = <T extends { slug: string; tagline: string; summary: string }>(look: SiteLook | null, fs: readonly T[]): T[] =>
+  fs.filter(f => !look?.hideFeatures?.includes(f.slug)).map(f => withText(look, f));

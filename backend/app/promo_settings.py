@@ -27,7 +27,7 @@ PROMO_FORMATS = ("image", "video", "banner", "card", "text", "fullscreen", "toas
 AD_FORMATS = ("carousel", "blink", "flick", "click_to_chat", "lead_form", "audio", "event", "group_invite", "banner_ad", "job_ad", "product_ad", "service_ad", "collection_ad")  # image, video + text are shared with PROMO_FORMATS
 OFF_UNTIL_ON = ("event", "group_invite", "banner_ad", "job_ad", "product_ad", "service_ad", "collection_ad")   # R90 (owner docs ADV §07): new ad formats start OFF; marketing turns each on here
 FORMATS = PROMO_FORMATS + AD_FORMATS
-DEFAULTS = {"enabled": True, "killedAt": None, "nonSkippable": False, "maxNonSkipSec": 6, "nonSkipDailyCap": 2, "formats": {f: f not in OFF_UNTIL_ON for f in FORMATS}}
+DEFAULTS = {"enabled": True, "killedAt": None, "nonSkippable": False, "maxNonSkipSec": 6, "nonSkipDailyCap": 2, "eventCap": 20, "formats": {f: f not in OFF_UNTIL_ON for f in FORMATS}}
 
 
 def settings(db: Session) -> dict:
@@ -36,7 +36,7 @@ def settings(db: Session) -> dict:
     fm = v.get("formats") if isinstance(v.get("formats"), dict) else {}
     out = {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS and k != "formats"}, "formats": {**DEFAULTS["formats"], **{k: x is True for k, x in fm.items() if k in FORMATS}}}
     return {**out, "enabled": out["enabled"] is True, "nonSkippable": out["nonSkippable"] is True,
-            **{k: out[k] if type(out[k]) is int and lo <= out[k] <= hi else DEFAULTS[k] for k, lo, hi in (("maxNonSkipSec", 1, 6), ("nonSkipDailyCap", 1, 2))}}
+            **{k: out[k] if type(out[k]) is int and lo <= out[k] <= hi else DEFAULTS[k] for k, lo, hi in (("maxNonSkipSec", 1, 6), ("nonSkipDailyCap", 1, 2), ("eventCap", 1, 20))}}
 
 def live(db: Session) -> bool:
     from .first_release import no_ads
@@ -71,6 +71,8 @@ def put_settings(b: dict, a: M.User = Depends(MKT), db: Session = Depends(get_db
             if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 6: raise HTTPException(400, "maxNonSkipSec is 1–6 (owner cap)")
         elif k == "nonSkipDailyCap":
             if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 2: raise HTTPException(400, "nonSkipDailyCap is 1–2 (owner cap)")
+        elif k == "eventCap":      # B16 (hardcoded audit): events of one type counted per promotion, person and day; only lower than 20, so reach can't be inflated
+            if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 20: raise HTTPException(400, "eventCap is 1–20")
         elif k == "formats":
             if not isinstance(v, dict) or any(f not in FORMATS or not isinstance(x, bool) for f, x in v.items()): raise HTTPException(400, f"formats: {{format: true/false}} for {', '.join(FORMATS)}")
             v = {**s["formats"], **v}

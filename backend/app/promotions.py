@@ -460,13 +460,13 @@ def events(b: EvIn, req: Request, u: M.User = Depends(current_user), db: Session
     have = {(pid, t): n for pid, t, n in db.execute(select(PromotionEvent.promotion_id, PromotionEvent.type, func.count()).where(
         PromotionEvent.user_id == u.id, PromotionEvent.day == today, PromotionEvent.promotion_id.in_(ids), PromotionEvent.type != "serve")
         .group_by(PromotionEvent.promotion_id, PromotionEvent.type)).all()} if served else {}
-    rows = []
+    rows = []; from .promo_settings import settings as _ps; cap = _ps(db)["eventCap"]      # B16: admin sets it (1–20; 20 as built)
     for e in b.events:
         devs = served.get(e.promoId)
         if e.type == "serve" or e.eventId.startswith("srv") or not devs: continue  # serves (and their ids) are the server's; never served to this person → not counted
         if "" not in devs and e.deviceId not in devs: continue  # a device it wasn't served to
         k = (e.promoId, e.type)
-        if have.get(k, 0) >= EVENT_CAP: continue
+        if have.get(k, 0) >= cap: continue
         have[k] = have.get(k, 0) + 1
         rows.append({"event_id": e.eventId, "promotion_id": e.promoId, "version": e.version, "user_id": u.id, "device_id": e.deviceId, "type": e.type, "kind": e.kind, "day": today, "at": now})
     n = 0

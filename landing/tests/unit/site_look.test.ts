@@ -1,4 +1,4 @@
-import { pageHidden, readLook, safeLink } from '../../src/lib/siteLook';
+import { pageHidden, readLook, safeLink, say, shownFeatures, withText } from '../../src/lib/siteLook';
 const EQ = (a: unknown, b: unknown) => expect(a).toEqual(b);
 
 const D = [{ key: 'landing', look: { banner: { text: ' New  offer ', link: '/help', until: 100 }, header: [{ text: 'Docs', link: 'https://example.in/a' }, { text: 'Bad', link: 'javascript:alert(1)' }], footer: [], note: 'n', title: 't', description: '', hideFromSearch: true } }];
@@ -13,4 +13,19 @@ test('the look staff set is read; a banner ends on time; only safe links stay', 
 test('R160: staff hide landing pages; only the pages that may be hidden count', () => {
   const l = readLook([{ key: 'landing', look: { hidePages: ['features', 'privacy', 'login', 7, 'about'] } }], 'landing', 1)!;
   EQ(l.hidePages, ['features', 'about']); EQ(pageHidden(l, 'features'), true); EQ(pageHidden(l, 'privacy'), false); EQ(pageHidden(null, 'features'), false);
+});
+
+describe('B30: landing text from admin, the built text otherwise', () => {
+  const answer = [{ key: 'landing', look: { texts: { 'home.heroLead': '  Two sides,\n one app.  ', 'home.ecoTitle': '' }, features: { glow: { tagline: 'Be seen', summary: '' } }, hideFeatures: ['hoods', 3] } }];
+  const look = readLook(answer, 'landing', 0);
+  it('uses staff text where set, and the built text where not', () => {
+    expect(say(look, 'home.heroLead', 'built')).toBe('Two sides, one app.');
+    expect(say(look, 'home.ecoTitle', 'built')).toBe('built');      // empty = as built
+    expect(say(null, 'home.heroLead', 'built')).toBe('built');      // no answer yet = as built
+  });
+  it('changes only the parts of a feature staff wrote, and hides only named slugs', () => {
+    const fs = [{ slug: 'glow', tagline: 'Glow', summary: 'All of Glow' }, { slug: 'hoods', tagline: 'Hoods', summary: 'Crowds' }];
+    expect(shownFeatures(look, fs)).toEqual([{ slug: 'glow', tagline: 'Be seen', summary: 'All of Glow' }]);
+    expect(withText(null, fs[1])).toBe(fs[1]);
+  });
 });
