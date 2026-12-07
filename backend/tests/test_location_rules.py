@@ -78,3 +78,10 @@ def test_the_emergency_switch_needs_a_second_person(client, admin):
     r = client.put("/admin/features/where-emergency", json={"off": True, "reason": "test emergency"}, headers=admin)
     assert r.status_code == 202
     with SessionLocal() as db: assert LR.load(db)["emergencyOff"] is False
+
+
+def test_a_per_person_effective_read_is_logged(client, admin):
+    client.get("/admin/features/where/polls/effective?state=KA&uid=usr_someone", headers=admin)
+    with SessionLocal() as db:
+        row = db.query(M.Audit).filter(M.Audit.action == "feature.where.effective_read").order_by(M.Audit.id.desc()).first()
+        assert row is not None and "polls uid=usr_someone" in row.detail

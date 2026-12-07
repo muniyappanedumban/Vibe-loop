@@ -141,6 +141,8 @@ def effective_view(key: str, state: str = "", district: str = "", pin: str = "",
                    uid: str = "", a: M.User = Depends(READ), db: Session = Depends(get_db)):
     from .feature_registry import _key
     place = {"country": "IN", "state": state.upper(), "city": district, "pin": pin, "lat": lat, "lng": lng}
+    if uid:   # a per-person read: logged with who looked, whose, and which switch
+        audit(db, a.handle, "feature.where.effective_read", f"{_key(key)} uid={uid}"[:300]); db.commit()
     return effective(db, _key(key), place, uid or None)
 
 
