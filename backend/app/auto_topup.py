@@ -1,6 +1,8 @@
 """R175 automatic ad-wallet top-up. Test mode only: the run never calls a gateway, and it is off until the money switch
 adAutoTopup is on. The payment mandate is recorded when the advertiser accepts; it is never executed from here."""
 import datetime as dt
+import logging
+import threading
 import uuid
 
 from fastapi import HTTPException
@@ -12,6 +14,7 @@ from . import models_ads as A
 
 DEFAULT = {"enabled": False, "thresholdPaise": 0, "amountPaise": 0, "monthlyCapPaise": 0, "mandate": None}
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
+log = logging.getLogger("vibeloop.autotopup")
 
 
 def cfg(db: Session, adv_id: str) -> dict:
@@ -70,3 +73,12 @@ def run(db: Session) -> dict:
             on_ad_topup(db, o); out["topups"] += 1
     db.commit()
     return out
+
+
+def loop(stop: threading.Event, every_sec: int = 900):
+    from .db import SessionLocal
+    while not stop.wait(every_sec):
+        db = SessionLocal()
+        try: run(db)
+        except Exception: log.exception("auto top-up run failed"); db.rollback()
+        finally: db.close()

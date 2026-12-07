@@ -98,6 +98,7 @@ def start_loops(stop):
                 with SessionLocal() as db: sweep(db)
             except Exception: import logging; logging.getLogger("vibeloop").exception("ad location sweep")
     jobs.start("adlocation", _adloc_loop, stop)   # R144: old points go even for people who never come back   # R132: jobs are claimed with SKIP LOCKED   # planned chat messages: the rules are asked again at their time
+    from .auto_topup import loop as autotopup_loop; jobs.start("autotopup", autotopup_loop, stop)  # R175 automatic top-up every 15 min: nothing runs while adAutoTopup is OFF or outside the sandbox
     from .addons.routes_addons_b8 import b8_loop; jobs.start("addons-b8", b8_loop, stop)       # "remind them": once, not once in every process
     from .addons.routes_addons_b15 import b15_loop; jobs.start("addons-b15", b15_loop, stop)   # wake-up calls, countdowns, old place notes
     from .colour_search import loop as colour_loop; jobs.start("postcolour", colour_loop, stop)  # G16: main colours of photo posts (features.colourSearch)

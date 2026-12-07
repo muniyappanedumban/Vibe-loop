@@ -64,3 +64,16 @@ def test_outside_the_sandbox_it_refuses(client, admin, riya, monkeypatch):
     assert client.post("/admin/money/auto-topup/run", headers=admin).json() == {"ran": False, "reason": "test mode only"}
     r = client.put("/business/wallet/auto-topup", json={"enabled": True, "thresholdPaise": 50000, "amountPaise": 200000, "monthlyCapPaise": 300000, "mandateAccepted": True}, headers=riya)
     assert r.status_code == 403
+
+
+def test_the_scheduled_loop_does_nothing_while_off(client, admin, riya, monkeypatch):
+    import threading
+    money(client, admin); a = business(client, admin, riya)
+    client.put("/business/wallet/auto-topup", json={"enabled": True, "thresholdPaise": 50000, "amountPaise": 200000, "monthlyCapPaise": 300000, "mandateAccepted": True}, headers=riya)
+    stop = threading.Event(); stop.set()
+    AT.loop(stop, every_sec=0)
+    with SessionLocal() as db:
+        assert wallet(db, a["id"]) == 0
+        assert db.query(M.Order).filter(M.Order.ref_id == a["id"], M.Order.kind == "ad_topup").count() == 0
+    with SessionLocal() as db:
+        assert AT.run(db)["ran"] is False
