@@ -21,10 +21,22 @@ def test_a_round(client, admin, riya):
     cfg(client, admin, {"features": {"chatGames": True, "gameRounds": True}})
     r = client.post("/games/rounds/draw", headers=riya, json={"game": "chess", "level": 1}).json()
     assert r["question"] == "7 + 5 = ?" and "answer" not in r and r["seconds"] == 20
-    assert client.post(f"/games/rounds/{r['roundId']}/answer", headers=riya, json={"pick": 1}).json() == {"correct": True, "right": 1, "late": False, "bonus": 1}
+    assert client.post(f"/games/rounds/{r['roundId']}/answer", headers=riya, json={"pick": 1}).json() == {"correct": True, "late": False, "bonus": 1}
     assert client.post(f"/games/rounds/{r['roundId']}/answer", headers=riya, json={"pick": 1}).status_code == 404       # once
     r = client.post("/games/rounds/draw", headers=riya, json={"game": "chess", "level": 6}).json()
     assert r["question"] == "Capital of Tamil Nadu?"                                                                  # higher level, harder question
+    assert client.post("/games/rounds/draw", headers=riya, json={"game": "chess", "level": 6}).status_code == 409    # no fresh question while one is open
     uid = client.get("/me", headers=riya).json()["id"]
     with SessionLocal() as db: k = db.get(M.KV, ("gameRounds", f"open:{uid}")); k.value = {**k.value, "until": 1}; db.commit()
-    assert client.post(f"/games/rounds/{r['roundId']}/answer", headers=riya, json={"pick": 0}).json()["late"] is True    # late: not counted
+    body = client.post(f"/games/rounds/{r['roundId']}/answer", headers=riya, json={"pick": 0}).json()
+    assert body == {"correct": False, "late": True, "bonus": 0}                                                       # late: not counted, the right answer is not sent
+
+
+def test_admin_keeps_answer_for_known_question(client, admin, riya):
+    client.put("/admin/games/rounds", headers=admin, json=Q)
+    bank = client.get("/admin/games/rounds", headers=admin).json()["items"]
+    edit = {"items": [{"id": bank[0]["id"], "kind": "maths", "level": 1, "question": "7 + 5 = ?", "options": ["11", "12", "13"], "active": True},
+                      {"id": bank[1]["id"], "kind": "knowledge", "level": 3, "question": "Capital of Tamil Nadu?", "options": ["Chennai", "Madurai"], "active": True},
+                      {"id": bank[2]["id"], "kind": "logic", "level": 1, "question": "Not used", "options": ["a", "b"], "active": False}], "reason": "edit one option text"}
+    assert client.put("/admin/games/rounds", headers=admin, json=edit).json() == {"items": 3, "active": 2}
+    assert client.put("/admin/games/rounds", headers=admin, json={"items": [{"kind": "maths", "level": 1, "question": "New one?", "options": ["a", "b"], "active": True}], "reason": "no answer for a new one"}).status_code == 400

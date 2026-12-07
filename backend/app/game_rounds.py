@@ -42,6 +42,8 @@ def draw(b: DrawIn, u: M.User = Depends(current_user), db: Session = Depends(get
     _on(db, u)
     from .ratelimit import enforce_write
     enforce_write("gameRounds", u.id, "")
+    open_ = db.get(M.KV, (NS, f"open:{u.id}"))
+    if open_ and M.now_ms() <= (open_.value or {}).get("until", 0): raise HTTPException(409, "Answer the open question first")
     lvl = min(5, max(1, (b.level + 1) // 2))      # game levels 1–20 map onto question levels 1–5
     pool = [x for x in _bank(db) if x.get("active") and x.get("level", 1) <= lvl] or []
     if not pool: raise HTTPException(404, "No question right now")
@@ -65,12 +67,12 @@ def answer(rid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session
     right = int(decrypt(item["answer"])) if item else -1
     on_time = M.now_ms() <= v.get("until", 0)
     ok = on_time and b.pick == right; db.commit()
-    return {"correct": ok, "right": right, "late": not on_time, "bonus": 1 if ok else 0}
+    return {"correct": ok, "late": not on_time, "bonus": 1 if ok else 0}
 
 
 class ItemIn(BaseModel):
     id: str | None = Field(default=None, max_length=20); kind: Literal[KINDS]; level: int = Field(ge=1, le=5)  # type: ignore[valid-type]
-    question: str = Field(min_length=3, max_length=300); options: list[str] = Field(min_length=2, max_length=6); answer: int = Field(ge=0, le=5)
+    question: str = Field(min_length=3, max_length=300); options: list[str] = Field(min_length=2, max_length=6); answer: int | None = Field(default=None, ge=0, le=5)
     active: bool = False
 
 
@@ -85,14 +87,16 @@ def admin_list(a: M.User = Depends(perm("content")), db: Session = Depends(get_d
 
 @router.put("/admin/games/rounds")
 def admin_put(b: BankIn, a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
-    from .crypto_store import encrypt
+    from .crypto_store import decrypt, encrypt
     old = {x["id"]: x for x in _bank(db)}; out = []
     for i in b.items:
         opts = [o.strip()[:80] for o in i.options]
         if any(not o for o in opts) or len(set(opts)) != len(opts): raise HTTPException(400, f"{i.question[:40]}: options must be different and not empty")
-        if i.answer >= len(opts): raise HTTPException(400, f"{i.question[:40]}: the answer must be one of the options")
         iid = i.id if i.id in old else "q_" + secrets.token_hex(4)
-        out.append({"id": iid, "kind": i.kind, "level": i.level, "question": i.question.strip(), "options": opts, "answer": encrypt(str(i.answer)), "active": i.active})
+        if i.answer is None and iid not in old: raise HTTPException(400, f"{i.question[:40]}: the answer must be one of the options")
+        stored = encrypt(str(i.answer)) if i.answer is not None else old[iid]["answer"]      # a known question keeps its answer unless one is given
+        if int(decrypt(stored)) >= len(opts): raise HTTPException(400, f"{i.question[:40]}: the answer must be one of the options")
+        out.append({"id": iid, "kind": i.kind, "level": i.level, "question": i.question.strip(), "options": opts, "answer": stored, "active": i.active})
     db.merge(M.KV(ns=NS, key="bank", value={"items": out, "by": a.handle, "at": M.now_ms()}))
     audit(db, a.handle, "games.rounds", f"{len(out)} questions ({sum(1 for x in out if x['active'])} active): {b.reason}"[:500]); db.commit()
     return {"items": len(out), "active": sum(1 for x in out if x["active"])}
