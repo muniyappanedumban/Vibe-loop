@@ -4,7 +4,8 @@ This keeps the list true both ways: a feature that gets a reader must leave the 
 A reader is the key as a string literal, `features…​.key`, or `features["key"]` outside the files that only DEFINE switches."""
 import json, os, re
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-DEFINE_ONLY = {"config_resolver.py", "feature_registry.py", "user_app.py", "config_seed.py"}
+DEFINE_ONLY = {"config_resolver.py", "feature_registry.py", "user_app.py", "config_seed.py",
+               "defaultFeatures.ts"}      # the app's built-in "ON as shipped" table: it sets starting values and gates nothing (R114: switches with no reader stay not connected)
 
 
 DEFINING = re.compile(r"""BASE\["features"\](\.setdefault|\.update|\[["'][^"']+["']\]\s*=)""")   # a key's own default line is not a reader (vibeloop2 LOW-1)
