@@ -82,6 +82,8 @@ def save_one(cid: str, mid: str, u: M.User = Depends(current_user), db: Session 
     c = get_conv(db, cid, u)
     m = db.get(M.ChatMsg, mid)
     if not m or m.conv_id != c.id or m.deleted or not (m.attachment or {}).get("url"): raise HTTPException(404, "No such file")
+    hidden = list(((c.state or {}).get(u.id) or {}).get("hidden") or [])
+    if m.kind in ("viewonce", "snap") or m.id in hidden: raise HTTPException(404, "No such file")      # bg vibeloop2 FIX 1: a view-once is seen once and never kept; nor one deleted for me
     from .routes_media import signed_attachment
     a = signed_attachment({k: (m.attachment or {}).get(k) for k in ("url", "name", "size", "mime", "kind", "durationSec")}, db=db, viewer=u.id, conv=c)
     return {"url": a["url"], "name": a.get("name")}

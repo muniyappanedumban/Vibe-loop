@@ -32,3 +32,18 @@ def test_switch_off_hides_the_save_and_refuses_it(client, riya, monkeypatch):
     assert client.get(f"/conv/{C}/messages/cm_dl1/download", headers=riya).status_code == 403
     assert client.get(f"/conv/{C}/media?kind=media", headers=riya).status_code == 200      # viewing the list stays on
     cache.clear()
+
+
+def test_a_view_once_photo_is_never_saved(client, riya):
+    """bg vibeloop2 FIX 1 (privacy): a view-once photo is seen once and never kept; the save route refuses it (404)."""
+    cache.clear()
+    with SessionLocal() as db:
+        db.add(M.ChatMsg(id="cm_vo1", conv_id=C, sender="usr_riya", kind="viewonce", text="", at=2_000, attachment=IMG)); db.commit()
+    assert client.get(f"/conv/{C}/messages/cm_vo1/download", headers=riya).status_code == 404
+
+
+def test_a_photo_deleted_for_me_is_not_saved(client, riya):
+    seed(); cache.clear()
+    with SessionLocal() as db:
+        c = db.get(M.Conv, C); c.state = {**(c.state or {}), "usr_riya": {"hidden": ["cm_dl1"]}}; db.commit()
+    assert client.get(f"/conv/{C}/messages/cm_dl1/download", headers=riya).status_code == 404
