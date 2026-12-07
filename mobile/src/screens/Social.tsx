@@ -34,6 +34,7 @@ import { SparkExtras } from '../chat/screens/Parity';
 import { OfflinePill } from '../components/OfflinePill';
 import { MissingParam, withParams } from '../components/RouteGuard';
 import { BlinkStickers } from '../components/BlinkStickers';
+import { FlickMore } from '../components/FlickMore';
 import React, { useEffect, useRef, useState } from 'react';
 import { MojiInline } from '../components/MojiText';
 import { foldsLong, FOLD_LINES } from '../lib/glowGaps';
@@ -596,6 +597,7 @@ export function Motion({ navigation }: any) {
                   <Ev motionKey="glow.like_on_flick" kind="pop" when={b.l === 'React' && !!mine} trigger={mine}><View style={[s.railBtn, short && s.railBtnS]}>{b.moji ? <VibeMoji id={b.moji} size={short ? 26 : 30} /> : <Icon name={b.i} size={short ? 22 : 26} color="#fff" />}</View></Ev>
                   {!short || /^\d/.test(b.n) ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{b.n}</Text> : null}
                 </Pressable>))}
+              <FlickMore post={p} navigation={navigation} onHidden={id => setSrv(x => ({ ...x, items: x.items.filter(q => q.id !== id) }))} />
             </View>
             <View style={s.reelInfo}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

@@ -1,0 +1,85 @@
+// R171 (vibeloop7, features.flicksMoreSheet, OFF): the "..." on a full-screen Flick opens one sheet with
+// Why am I seeing this, Interested, Not interested, Remix, Use as template, Playback speed and Report.
+// Every row uses a route that already exists; Use as template needs features.flicksTemplate (GET /posts/{id}/template).
+import { t as $t, useSwitch } from '../lib/config';
+import React, { useState } from 'react';
+import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { create } from 'zustand';
+import { Mo } from '../lib/motionKit';
+import { MoModal } from '../lib/motion';
+import { call, online } from '../lib/api';
+import { sendReport, type ReportState } from '../lib/report';
+import { C, S, T } from '../theme/tokens';
+import { Icon } from './Icon';
+import { sheetRows } from '../lib/flickSheet';
+import { useSoundPick } from '../store/useSoundPick';
+
+/** The speed picked in the sheet, for every Flick until changed (FlickParts reads it while the switch is on). */
+export const useFlickRate = create<{ rate: number; set: (r: number) => void }>(set => ({ rate: 1, set: r => set({ rate: r }) }));
+export const SHEET_RATES = [0.5, 1, 1.5, 2];
+export const REPORT_KEYS = ['spam', 'nudity', 'hate', 'violence', 'child_safety', 'misinformation', 'other'];
+const reasonWords = (): [string, string][] => [['spam', $t("app.components.FlickMore.r_spam", "Spam")], ['nudity', $t("app.components.FlickMore.r_nudity", "Nudity or sexual content")],
+  ['hate', $t("app.components.FlickMore.r_hate", "Hate or harassment")], ['violence', $t("app.components.FlickMore.r_violence", "Violence")], ['child_safety', $t("app.components.FlickMore.r_child_safety", "Child safety")],
+  ['misinformation', $t("app.components.FlickMore.r_misinformation", "Misinformation")], ['other', $t("app.components.FlickMore.r_other", "Something else")]];
+
+type P = { post: any; navigation: any; onHidden: (id: string) => void };
+export function FlickMore({ post: p, navigation, onHidden }: P) {
+  const on = useSwitch('flicksMoreSheet'); const templateOn = useSwitch('flicksTemplate'); const duetOk = useSwitch('duets');
+  const [open, setOpen] = useState(false); const [view, setView] = useState<'menu' | 'why' | 'speed' | 'report'>('menu');
+  const [why, setWhy] = useState<string[] | null>(null); const [msg, setMsg] = useState<string | null>(null); const [rep, setRep] = useState<ReportState>('idle');
+  const rate = useFlickRate(x => x.rate);
+  if (!on) return null;
+  const mine = p.by === 'me'; const video = p.mediaKind === 'video' || p.kind === 'motion';
+  const close = () => { setOpen(false); setView('menu'); setMsg(null); };
+  const fail = (e: any) => setMsg(e?.message || $t("app.components.FlickMore.try_again", "That did not work. Please try again."));
+  const act: Record<string, () => void> = {
+    why: () => { setView('why'); setWhy(null); call<any>('GET', `/posts/${p.id}/why`).then(r => setWhy(((r.details?.length ? r.details.map((d: any) => d.text) : (r.reasons ?? []).map((x: any) => (typeof x === 'string' ? x : x.text ?? ''))) as string[]).filter(Boolean))).catch(fail); },
+    interested: () => call('POST', '/me/content-prefs', p.interest ? { module: 'glow', kind: 'interested', targetType: 'topic', target: String(p.interest).toLowerCase() } : { module: 'glow', kind: 'interested', targetType: 'author', target: p.by })
+      .then(() => setMsg($t("app.components.FlickMore.more_like_this", "You will see more like this."))).catch(fail),
+    not: () => call('POST', `/posts/${p.id}/not-interested`, { reason: 'post' }).then(() => { close(); onHidden(p.id); }).catch(fail),
+    remix: () => { close(); navigation.navigate('Duet', { id: p.id }); },
+    template: () => call<any>('GET', `/posts/${p.id}/template`).then(async r => {
+      // Sound picker line: goes once bg vibeloop7's Studio reads `preset` (until then the composer only knows the picked sound).
+      if (r?.sound?.id) { const d = await call<any>('GET', `/sounds/${encodeURIComponent(r.sound.id)}`).catch(() => null); const x = d?.sound; if (x?.id) useSoundPick.getState().set({ id: x.id, title: x.title, artist: x.artist, url: x.url, durationSec: x.durationSec }); }
+      close(); navigation.navigate('NewPost', { mode: 'post', camera: true, preset: r }); }).catch(fail),
+    speed: () => setView('speed'),
+    report: () => setView('report'),
+  };
+  const LABEL: Record<string, [string, string]> = {
+    why: ['bulb', $t("app.components.FlickMore.why", "Why am I seeing this")], interested: ['heart', $t("app.components.FlickMore.interested", "Interested")],
+    not: ['close', $t("app.components.FlickMore.not_interested", "Not interested")], remix: ['play', $t("app.components.FlickMore.remix", "Remix")],
+    template: ['film', $t("app.components.FlickMore.template", "Use as template")], speed: ['clock', $t("app.components.FlickMore.speed", "Playback speed")],
+    report: ['flag', $t("app.components.FlickMore.report", "Report")],
+  };
+  return (
+    <>
+      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={$t("app.components.FlickMore.more", "More options")} style={{ alignItems: 'center' }}>
+        <Mo motionKey="glow.r171_flick_more_open" trigger={open}><View style={s.btn}><Icon name="more" size={24} color="#fff" /></View></Mo></Pressable>
+      {open ? <MoModal visible transparent animationType="slide" onRequestClose={close}>
+        <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)' }} onPress={close} accessibilityRole="button" accessibilityLabel={$t("app.components.FlickMore.close", "Close")} />
+        <View style={s.sheet}><ScrollView>
+          {view === 'menu' ? sheetRows({ video, duetOk, templateOn, mine }).map(k => (
+            <Pressable key={k} onPress={() => { setMsg(null); if (!online()) return setMsg($t("app.components.FlickMore.offline", "You are offline.")); act[k](); }} style={s.row} accessibilityRole="button">
+              <Icon name={LABEL[k][0] as any} size={18} color={C.ink} /><Text style={s.rowT}>{LABEL[k][1]}{k === 'speed' ? ` · ${rate}x` : ''}</Text></Pressable>)) : null}
+          {view === 'why' ? <View><Text style={T.h3}>{LABEL.why[1]}</Text>{why === null ? <Text style={T.small}>{$t("app.components.FlickMore.loading", "Loading...")}</Text>
+            : why.length ? why.map((w, i) => <Text key={i} style={[T.small, { marginTop: 6 }]}>{w}</Text>) : <Text style={T.small}>{$t("app.components.FlickMore.fresh", "It is a fresh Flick from your network.")}</Text>}</View> : null}
+          {view === 'speed' ? <View><Text style={T.h3}>{LABEL.speed[1]}</Text><View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+            {SHEET_RATES.map(r => <Pressable key={r} onPress={() => { useFlickRate.getState().set(r); close(); }} accessibilityRole="button" accessibilityState={{ selected: r === rate }} style={[s.chip, r === rate && { backgroundColor: C.violet }]}>
+              <Text style={{ color: r === rate ? '#fff' : C.ink, fontWeight: '700' }}>{r}x</Text></Pressable>)}</View></View> : null}
+          {view === 'report' ? <View><Text style={T.h3}>{LABEL.report[1]}</Text>
+            {rep === 'sent' ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.components.FlickMore.reported", "Reported. Our team will review it.")}</Text>
+              : reasonWords().map(([k, l]) => <Pressable key={k} disabled={rep !== 'idle'} onPress={() => sendReport(call as any, p.id, `flick:${k}`, setRep, setMsg)} style={s.row} accessibilityRole="button"><Text style={s.rowT}>{l}</Text></Pressable>)}</View> : null}
+          {msg ? <Text accessibilityRole="alert" style={[T.small, { marginTop: S.sm }]}>{msg}</Text> : null}
+        </ScrollView></View>
+      </MoModal> : null}
+    </>
+  );
+}
+
+const s = StyleSheet.create({
+  btn: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.25)' },
+  sheet: { maxHeight: '70%', backgroundColor: C.bg, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: S.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.line },
+  rowT: { color: C.ink, fontWeight: '600', flex: 1 },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 16, borderWidth: 1, borderColor: C.line },
+});

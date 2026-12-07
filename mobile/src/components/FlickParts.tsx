@@ -12,6 +12,7 @@ import { MoModal } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from './Icon';
+import { useFlickRate } from './FlickMore';
 
 const RATES = [1, 1.5, 2, 0.5];
 const STEP = 5;
@@ -21,8 +22,9 @@ export function FlickParts({ player, uri, baseSpeed, trimmed, onTap }: { player:
   const [rate, setRate] = useState(1); const [loading, setLoading] = useState(false); const [ended, setEnded] = useState(false);
   const [seek, setSeek] = useState<{ side: 'back' | 'fwd'; n: number }>({ side: 'fwd', n: 0 });
   const taps = useRef<{ at: number; side: string; h: any }>({ at: 0, side: '', h: null });
-  useEffect(() => { setRate(1); setEnded(false); setLoading(false); }, [uri]);
-  useEffect(() => { if (!speedOn) return; try { player.playbackRate = baseSpeed * rate; } catch {} }, [player, rate, baseSpeed, speedOn]);
+  useEffect(() => { setRate(1); useFlickRate.getState().set(1); setEnded(false); setLoading(false); }, [uri]);   // a speed picked in the sheet is for this Flick only (the owner saw 0.5x stick on every video)
+  const sheetOn = useSwitch('flicksMoreSheet'); const sheetRate = useFlickRate(x => x.rate);   // R171: the speed picked in the "..." sheet
+  useEffect(() => { if (!speedOn && !sheetOn) return; try { player.playbackRate = baseSpeed * (speedOn ? rate : 1) * (sheetOn ? sheetRate : 1); } catch {} }, [player, rate, baseSpeed, speedOn, sheetOn, sheetRate]);
   useEffect(() => { if (!bufOn) return; let sub: any; try { sub = player.addListener('statusChange', (ev: any) => setLoading((ev?.status ?? ev) === 'loading')); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, bufOn]);
   useEffect(() => { if (!againOn) return; let sub: any; try { sub = player.addListener('playToEnd', () => setEnded(true)); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, againOn]);   // VideoClip stops looping while this switch is on
   useEffect(() => () => clearTimeout(taps.current.h), []);
