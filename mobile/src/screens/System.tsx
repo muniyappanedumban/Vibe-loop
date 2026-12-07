@@ -62,7 +62,7 @@ export function Notifications({ navigation }: any) {
   const moStack = useMotion('both.grouped_stack'); const [openG, setOpenG] = useState<Record<string, boolean>>({});
   const groups: typeof list[] = []; for (const n of list) { const g = groups[groups.length - 1]; if (g && n.kind !== 'security' && g[0].kind === n.kind && g[0].title === n.title) g.push(n); else groups.push([n]); }
   // R72 slice 3 (features.noticeDayHeaders, OFF = one list as before): Today / This week / Earlier above the pings.
-  const newAuth = useSwitch('newAuthUI');   const daysOn = useSwitch('noticeDayHeaders'); const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+  const daysOn = useSwitch('noticeDayHeaders'); const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
   const bucket = (at: number) => (at >= midnight.getTime() ? 0 : at >= midnight.getTime() - 6 * 86400000 ? 1 : 2);
   const dayHead = (g: any[], gi: number) => !daysOn || (gi > 0 && bucket(groups[gi - 1][0].at) === bucket(g[0].at)) ? null
     : <Mo key={'d' + g[0].id} motionKey="glow.r72_notifications_screen_section_header_stick" now><Text accessibilityRole="header" style={[T.tiny, { marginBottom: 6, marginTop: gi ? 6 : 0 }]}>{[$t("app.screens.System.today", "TODAY"), $t("app.screens.System.this_week", "THIS WEEK"), $t("app.screens.System.earlier", "EARLIER")][bucket(g[0].at)]}</Text></Mo>;
@@ -144,6 +144,7 @@ function Grp({ deep, i, id, title, children }: { deep: boolean; i: number; id: s
 }
 export function Settings({ route, navigation }: any) {
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
+  const newAuth = useSwitch('newAuthUI');
   const duetsOn = useConfig(c => (c.cfg.features as any).duets === true);
   const trustOn = useConfig(c => { const f = c.cfg.features as any; return f.trust === true && (f.trustVault === true || f.realmark === true); });   // R123
   const emergencyOn = useConfig(c => (c.cfg.features as any).emergency_info === true); const [emergencyKept, setEmergencyKept] = useState(false); const meNow = useSession(x => x.activeId);   // R138: off, but saved info must stay deletable
