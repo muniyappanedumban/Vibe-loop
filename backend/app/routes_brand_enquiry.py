@@ -50,7 +50,7 @@ def get_enq_settings(a: M.User = Depends(perm("config.read")), db: Session = Dep
 def put_enq_settings(b: EnqSettingsIn, a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
     if set(b.labels) - set(BUDGETS) or set(b.hidden) - set(BUDGETS): raise HTTPException(400, f"Bands: {', '.join(BUDGETS)}")
     labels = {k: " ".join(v.split()) for k, v in b.labels.items() if v.strip()}
-    if any(len(v) > 30 or "<" in v for v in labels.values()): raise HTTPException(400, "Each band's words: plain text, up to 30 characters")
+    if any(len(v) > 30 or "<" in v or ">" in v for v in labels.values()): raise HTTPException(400, "Each band's words: plain text, up to 30 characters")
     from .kvutil import kv_put
     from .security import audit
     kv_put(db, "enq_settings", "budgets", {"labels": labels, "hidden": sorted(set(b.hidden))}); audit(db, a.handle, "brand_enquiry.settings", f"{labels} hidden {b.hidden}: {b.reason}"[:500]); db.commit()

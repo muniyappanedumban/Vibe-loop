@@ -12,6 +12,6 @@ def test_brand_enquiry_band_words(client, admin):
     s = client.get("/admin/brand-enquiries/settings", headers=admin).json()
     assert s["labels"]["under_10k"] == "Under ₹10k" and s["shown"] == s["bands"]
     assert client.put("/admin/brand-enquiries/settings", headers=admin, json={"labels": {"nope": "x"}, "reason": "words test"}).status_code == 400
-    assert client.put("/admin/brand-enquiries/settings", headers=admin, json={"labels": {"under_10k": "<b>x</b>"}, "reason": "words test"}).status_code == 400
+    for bad in ("<b>x", "x>"): assert client.put("/admin/brand-enquiries/settings", headers=admin, json={"labels": {"under_10k": bad}, "reason": "words test"}).status_code == 400
     r = client.put("/admin/brand-enquiries/settings", headers=admin, json={"labels": {"under_10k": " Up to ₹10,000 "}, "hidden": ["not_sure"], "reason": "words test"}).json()
     assert r["labels"]["under_10k"] == "Up to ₹10,000" and r["labels"]["2l_plus"] == "₹2L+" and "not_sure" not in r["shown"]

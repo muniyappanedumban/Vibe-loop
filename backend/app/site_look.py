@@ -44,8 +44,12 @@ def _plain(v: str, n: int) -> str:
     return v
 class FeatureText(BaseModel):
     tagline: str = Field(default="", max_length=140); summary: str = Field(default="", max_length=600)
-    _t = field_validator("tagline")(classmethod(lambda cls, v: _plain(v, 140)))
-    _s = field_validator("summary")(classmethod(lambda cls, v: _plain(v, 600)))
+    @field_validator("tagline")
+    @classmethod
+    def check_tagline(cls, v): return _plain(v, 140)
+    @field_validator("summary")
+    @classmethod
+    def check_summary(cls, v): return _plain(v, 600)
 
 class Look(BaseModel):
     banner: Banner = Banner(); header: list[Link] = Field(default_factory=list, max_length=4); footer: list[Link] = Field(default_factory=list, max_length=8)
@@ -57,18 +61,18 @@ class Look(BaseModel):
     hideFeatures: list[str] = Field(default_factory=list, max_length=80)      # B30: landing only; slugs left out of the features lists
     @field_validator("texts")
     @classmethod
-    def _copy(cls, v):
+    def check_texts(cls, v):
         bad = [k for k in v if k not in COPY_KEYS]
         if bad: raise ValueError(f"Unknown text: {bad[0]}")
         return {k: _plain(t, 600) for k, t in v.items() if str(t).strip()}
     @field_validator("features")
     @classmethod
-    def _feat(cls, v):
+    def check_features(cls, v):
         if any(not SLUG.match(k) for k in v): raise ValueError("A feature is named by its slug (a-z, 0-9, -)")
         return {k: t for k, t in v.items() if t.tagline or t.summary}
     @field_validator("hideFeatures")
     @classmethod
-    def _hide(cls, v):
+    def check_hide_features(cls, v):
         if any(not SLUG.match(k) for k in v): raise ValueError("A feature is named by its slug (a-z, 0-9, -)")
         return sorted(set(v))
 EMPTY = Look().model_dump()
