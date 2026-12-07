@@ -48,7 +48,7 @@ def _new_code(db: Session, u: M.User) -> M.KV:
 
 def _joined(db: Session, p: M.KV) -> int:
     """How many said this person's invite brought them, counted from the rows themselves (an erased or withdrawn person drops out),
-    once per India day: today's answer is yesterday's count, whatever happens meanwhile."""
+    taken at the first read of each India day and kept for that day (the rounding to 5 is what hides small numbers)."""
     import datetime
     from sqlalchemy import select, func
     today = (datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)).date().isoformat()
