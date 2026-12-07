@@ -91,7 +91,7 @@ def test_the_order_stands_in_the_code():
             callers.add((p.name, f.name)); first = min(c[:2] for c in mine)
             locks = [c[:2] for c in calls if c[2] == "with_for_update" or any(k.arg == "with_for_update" for k in c[3].keywords)]
             assert not [x for x in locks if x < first], (p.name, f.name)
-    assert callers == {("auth_otp.py", "register_verify"), ("google_signin.py", "google_sign_in"), ("own_email.py", "_held"), ("routes_identity.py", "otp_verify"), ("routes_recovery.py", "change_confirm"),
+    assert callers == {("auth_otp.py", "register_verify"), ("google_signin.py", "google_sign_in"), ("own_email.py", "_held"), ("routes_identity.py", "_otp_candidates"), ("routes_recovery.py", "change_confirm"),
                        ("routes_recovery.py", "staff_recover"), ("routes_security.py", "mfa_verify")}, callers
 
 @only_pg
@@ -111,7 +111,7 @@ def test_google_looks_again_after_it_waited(client, monkeypatch, what):
     else: assert r.status_code in (401, 403) and "token" not in r.json(), r.text   # refused either way; develop's Google sign-in answers 403 "Account suspended" for a suspended account
 
 # every function that gives an address to an account or calls it proved, and why it is right beside the lock
-KNOWN = {("auth_otp.py", "register_verify"): "holds", ("routes_identity.py", "otp_verify"): "holds", ("google_signin.py", "google_sign_in"): "holds", ("routes_security.py", "mfa_verify"): "holds",
+KNOWN = {("auth_otp.py", "register_verify"): "holds", ("routes_identity.py", "_otp_finish"): "holds (otp_verify calls _otp_candidates, which holds, before the code and before _otp_finish)", ("google_signin.py", "google_sign_in"): "holds", ("routes_security.py", "mfa_verify"): "holds",
          ("routes_recovery.py", "change_confirm"): "holds", ("routes_recovery.py", "staff_recover"): "holds", ("own_email.py", "confirm"): "holds (by _held)",
          ("signup_proof.py", "proved"): "called by the doors", ("signup_proof.py", "confirmed"): "called by the second step", ("routes_trust.py", "purge_user"): "an erasure: the address becomes nobody's, 2 and 3 only"}
 def test_a_new_door_is_written_down():
