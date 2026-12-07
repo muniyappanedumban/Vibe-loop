@@ -884,7 +884,7 @@ def _pv_packages(db, p, k, v, changes):      # R90: admin-set packages (ads_goal
 
 def _pv_pricing(db, p, k, v, changes):      # R82: place prices and platform fees (ad_pricing)
     from . import ad_pricing as _AP
-    return _AP.check(k, v)
+    return _AP.check(k, v, db)
 
 
 def _pv_bool(db, p, k, v, changes):
