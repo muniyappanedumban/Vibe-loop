@@ -1,0 +1,65 @@
+// Redesigned sign-in (owner order, 7 Dec): phone or email, a 6-digit code, then in. Reuses today's sign-in API (requestOtp, verifyOtp).
+// Shown only while features.newAuthUI is ON. Sign-up, two-account codes, MFA and passkeys stay in SignIn (the existing screen).
+import React, { useState } from 'react';
+import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
+import { C, R, S, T } from '../theme/tokens';
+import { Screen, Btn, useToast } from '../components/UI';
+import { requestOtp, verifyOtp } from '../lib/sync';
+import { call } from '../lib/api';
+import { t as $t } from '../lib/config';
+
+export default function NewSignIn({ navigation }: { navigation: any }) {
+  const [ident, setIdent] = useState(''); const [step, setStep] = useState<'id' | 'code'>('id');
+  const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
+  const { toast, show } = useToast();
+  const send = async () => {
+    if (ident.trim().length < 3) return show($t('app.screens.NewSignIn.enter_id', 'Enter your phone number or email'), 'err');
+    setBusy(true); setNote(null);
+    try { await requestOtp(ident); setStep('code'); setCode(''); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
+  const verify = async (c = code) => {
+    if (c.length !== 6 || busy) return;
+    setBusy(true);
+    try {
+      const r: any = await verifyOtp(ident, c);
+      if (r.phoneTicket || r.mfaTicket) { setNote($t('app.screens.NewSignIn.use_full', 'This account needs the full sign-in. Use the standard sign-in for now.')); return; }
+      // same routing as SignIn.goHome: a deleted-in-grace account gets the keep-my-account screen; a number to confirm gets AddPhone
+      const del = await call<any>('GET', '/me/deletion').catch(() => null);
+      const home = { name: 'Main' };
+      const phoneAsk = r?.needsPhone && !del?.scheduled ? [{ name: 'AddPhone', params: { fromLogin: true, required: !!r.requirePhone } }] : [];
+      const routes = del?.scheduled ? [home, { name: 'DeleteAccount' }] : [home, ...phoneAsk];
+      navigation.reset({ index: routes.length - 1, routes });
+    } catch (e: any) { show(e.message, 'err'); setCode(''); } finally { setBusy(false); }
+  };
+  return (
+    <Screen>
+      <View style={st.hero}><Text style={st.eyebrow}>{$t('app.screens.NewSignIn.welcome', 'Welcome back')}</Text>
+        <Text style={st.h1}>{step === 'id' ? $t('app.screens.NewSignIn.title', 'Sign in to VibeLoop') : $t('app.screens.NewSignIn.enter_code', 'Enter the code')}</Text>
+        <Text style={st.sub}>{step === 'id' ? $t('app.screens.NewSignIn.sub', 'We send a 6-digit code. No password needed.') : `${$t('app.screens.NewSignIn.sent_to', 'Sent to')} ${ident}`}</Text></View>
+      {step === 'id' ? (<>
+        <Text style={st.label}>{$t('app.screens.NewSignIn.id_label', 'Phone number or email')}</Text>
+        <TextInput value={ident} onChangeText={setIdent} placeholder="98765 43210 or you@example.com" placeholderTextColor={C.inkSoft} autoCapitalize="none" keyboardType="default" style={st.input} accessibilityLabel={$t('app.screens.NewSignIn.id_label', 'Phone number or email')} />
+        <Btn title={busy ? '…' : $t('app.screens.NewSignIn.send', 'Send code')} onPress={send} disabled={busy} />
+      </>) : (<>
+        <TextInput value={code} onChangeText={v => { const d = v.replace(/\D/g, '').slice(0, 6); setCode(d); if (d.length === 6) verify(d); }} keyboardType="number-pad" maxLength={6} style={st.code} accessibilityLabel={$t('app.screens.NewSignIn.code_label', '6-digit code')} />
+        <Btn title={$t('app.screens.NewSignIn.verify', 'Verify')} onPress={() => verify()} disabled={busy || code.length !== 6} />
+        <Pressable onPress={() => { setStep('id'); setCode(''); }} accessibilityRole="button" style={st.link}><Text style={st.linkT}>{$t('app.screens.NewSignIn.other', 'Use a different number or email')}</Text></Pressable>
+      </>)}
+      {note ? <Text style={st.note} accessibilityRole="alert">{note}</Text> : null}
+      {toast}
+    </Screen>
+  );
+}
+
+const st = StyleSheet.create({
+  hero: { paddingTop: S.md, paddingBottom: S.sm },
+  eyebrow: { ...T.small, color: C.pink, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' } as any,
+  h1: { ...T.h1, color: C.ink, marginTop: 6 } as any,
+  sub: { ...T.body, color: C.inkSoft, marginTop: 4 } as any,
+  label: { ...T.small, color: C.inkSoft, fontWeight: '700', marginTop: S.md, marginBottom: 6 } as any,
+  input: { borderWidth: 1, borderColor: C.line, borderRadius: R.md, backgroundColor: C.surface, color: C.ink, padding: 14, fontSize: 16 },
+  code: { borderWidth: 1, borderColor: C.violet, borderRadius: R.md, backgroundColor: C.surface, color: C.ink, padding: 14, fontSize: 26, letterSpacing: 10, textAlign: 'center', marginTop: S.md },
+  link: { alignItems: 'center', paddingVertical: S.sm },
+  linkT: { color: C.violet, fontWeight: '700' },
+  note: { color: C.warn, marginTop: S.sm },
+});
