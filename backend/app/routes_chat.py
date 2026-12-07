@@ -687,7 +687,8 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         from .realtime import feature
         if feature(db, u, "reactionSelfie") is not True: raise HTTPException(403, "Selfie reactions aren't available")
         if not b.replyTo: raise HTTPException(400, "A selfie reaction answers a message")
-        if not ((att and str(att.get("mime") or "").startswith("image/")) or (enc and b.encFiles)): raise HTTPException(400, "A selfie reaction is one photo")
+        if enc: raise HTTPException(400, "Selfie reactions aren't in sealed chats yet")      # the mark would sit beside the ciphertext in the clear (bg vibeloop2): a later version puts it inside the seal
+        if not (att and str(att.get("mime") or "").startswith("image/")): raise HTTPException(400, "A selfie reaction is one photo")
         extra_kw["meta"] = {**(extra_kw.get("meta") or {}), "selfie": True}
     extra = {"id": b.id} if b.id else {}
     if b.urgent:
