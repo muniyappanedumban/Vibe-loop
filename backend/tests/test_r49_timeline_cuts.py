@@ -31,7 +31,8 @@ def test_captions_follow_the_cuts_and_come_back():
 
 def test_a_cut_shortens_picture_and_sound_alike():
     cmd = tr.build("ffmpeg", "in.mp4", "out.mp4", [], [], True, cuts=[(1, 2)]); fc = cmd[cmd.index("-filter_complex") + 1]
-    assert fc.count("not(gte(t,0.9990)*lt(t,1.9990))") == 2 and "[said]" in cmd
+    assert "select='not(gte(t,0.9990)*lt(t,1.9990))'" in fc and "[said]" in cmd                      # the picture
+    assert "atrim=start=0.0000:end=1.0000" in fc and "atrim=start=2.0000," in fc and "concat=n=2:v=0:a=1[said]" in fc   # the sound: the same cut
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
@@ -85,3 +86,23 @@ def test_a_saved_edit_is_put_on_the_video_once_however_often(client, riya, monke
     assert post()[1]["captions"][0]["at"] == 3
     all_cut = [{"id": "video", "kind": "video", "items": [{"id": "c", "at": 0, "until": 6, "cut": True}]}]
     client.put(url, json={"version": 2, "tracks": all_cut}, headers=riya); assert client.post(url + "/render", json={"version": 3}, headers=riya).status_code == 400
+
+
+
+def test_the_parts_that_stay_between_cuts():
+    assert tr.kept([(1, 2)]) == [(0.0, 1), (2, None)]
+    assert tr.kept([(0, 1), (3, 4)]) == [(1, 3), (4, None)]          # a cut at the start leaves no empty part
+    assert tr.kept([]) == [(0.0, None)]
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg not installed")
+@pytest.mark.parametrize("cuts,left", [([(0.5, 1.5), (2, 3), (4, 4.5)], 3.5), ([(0, 1)], 5.0), ([(5, 6)], 5.0), ([(1, 2), (2, 3)], 4.0)],
+                         ids=["three", "at-start", "at-end", "touching"])
+def test_golden_picture_and_sound_stay_the_same_length(cuts, left):
+    """vibeloop1 (CI 771506094 shard 9): after cuts, the exported sound is as long as the exported picture, so they stay in sync."""
+    d = tempfile.mkdtemp(); src, out = os.path.join(d, "a.mp4"), os.path.join(d, "b.mp4")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=25:duration=6", "-f", "lavfi", "-i", "sine=duration=6", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", src], check=True)
+    subprocess.run(tr.build("ffmpeg", src, out, [], [], True, cuts=cuts), check=True)
+    length = lambda s: float(subprocess.run(["ffprobe", "-v", "error", "-select_streams", s, "-show_entries", "stream=duration", "-of", "csv=p=0", out], capture_output=True, text=True).stdout.strip())  # noqa: E731
+    v, a = length("v:0"), length("a:0")
+    assert abs(v - left) < 0.08 and abs(a - left) < 0.08 and abs(v - a) < 0.08, (v, a, left)
