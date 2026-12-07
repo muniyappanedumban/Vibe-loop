@@ -92,7 +92,7 @@ def test_turn_mirror_and_crop_follow_the_preview_order():
 
 def test_light_is_the_same_overlay_and_a_filter_is_named_not_guessed():
     from app.layer_export import apply_edit
-    out, left = apply_edit(Image.new("RGB", (10, 10), (100, 100, 100)), {"light": 0.5, "filter": "warm"})
+    out, left = apply_edit(Image.new("RGB", (10, 10), (100, 100, 100)), {"light": 0.5, "filter": "warm"})       # warm: a special lens
     r, g, b = at(out, 0.5, 0.5); assert abs(r - round(100 + (255 - 100) * 0.4)) <= 2 and left == ["filter"]
     out, _ = apply_edit(Image.new("RGB", (10, 10), (100, 100, 100)), {"light": -0.5}); assert abs(at(out, 0.5, 0.5)[0] - round(100 * (1 - 0.45))) <= 2
 
@@ -109,3 +109,24 @@ def test_a_picture_opened_from_a_file_is_closed_after_drawing(tmp_path):
     from app.layer_export import tile_for
     f = tmp_path / "logo.png"; Image.new("RGB", (4, 4), "red").save(f); im = Image.open(f)
     assert tile_for({"kind": "image", "value": "logo", "src": "/media/logo.png"}, lambda v: im).size == (4, 4) and im.fp is None
+
+
+
+def test_every_simple_lens_matches_the_app():
+    """The server's tints and washes are the app's own (mobile/src/components/Lens.tsx), entry for entry."""
+    import os, re
+    from app.layer_export import LENS_TINT, LENS_GRAD
+    src = open(os.path.join(os.path.dirname(__file__), "..", "..", "mobile", "src", "components", "Lens.tsx")).read()
+    tints = dict(re.findall(r"key: '(\w+)', name: '[^']*', t: '(rgba\([^)]*\))'", src))
+    grads = {k: tuple(re.findall(r"'(rgba\([^)]*\))'", g)) for k, g in re.findall(r"key: '(\w+)', name: '[^']*', g: \[([^\]]*)\]", src)}
+    assert tints == LENS_TINT and grads == LENS_GRAD, (set(tints) ^ set(LENS_TINT), set(grads) ^ set(LENS_GRAD))
+
+
+def test_a_simple_lens_is_in_the_saved_photo_at_its_strength():
+    from app.layer_export import apply_edit
+    out, left = apply_edit(Image.new("RGB", (10, 10), (255, 255, 255)), {"filter": "slate"})          # rgba(60,70,90,0.35)
+    assert left == [] and abs(at(out, 0.5, 0.5)[0] - round(255 + (60 - 255) * 0.35)) <= 2
+    half, _ = apply_edit(Image.new("RGB", (10, 10), (255, 255, 255)), {"filter": "slate@0.5"})
+    assert abs(half.convert("RGB").getpixel((5, 5))[0] - round(255 + (60 - 255) * 0.175)) <= 2
+    wash, _ = apply_edit(Image.new("RGB", (10, 100), (255, 255, 255)), {"filter": "midnight"})        # clear at the top, dark at the bottom
+    assert at(wash, 0.5, 0.0) == (255, 255, 255) and at(wash, 0.5, 0.99)[0] < 120

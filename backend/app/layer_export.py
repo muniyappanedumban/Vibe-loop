@@ -65,6 +65,49 @@ def own_picture(db, owner_id: str, src) -> "M.MediaFile | None":
     return f if f and f.owner_id == owner_id and f.kind == "image" and f.scan_status == "clean" else None
 
 
+# The app's simple lenses (mobile/src/components/Lens.tsx LENSES): `t` a flat tint, `g` a top-to-bottom wash, drawn the same way here.
+# tests/test_layer_export.py checks every entry against Lens.tsx, so the saved photo can't drift from the preview. The special lenses
+# (Golden Hour, Noir, frames, blur, zoom…) have their own renderers in the app and stay named in `notApplied`.
+LENS_TINT = {"chai": "rgba(176,112,60,0.28)", "mint": "rgba(80,220,180,0.22)", "blush": "rgba(255,150,180,0.24)",
+             "arctic": "rgba(170,220,255,0.30)", "matcha": "rgba(150,190,90,0.26)", "citrus": "rgba(255,200,40,0.24)",
+             "lilac": "rgba(190,160,255,0.28)", "slate": "rgba(60,70,90,0.35)", "peach": "rgba(255,180,140,0.28)",
+             "volt": "rgba(212,255,63,0.18)", "cocoa": "rgba(90,50,30,0.32)", "portrait": "rgba(255,200,180,0.16)",
+             "natural": "rgba(255,245,230,0.10)", "softblur": "rgba(255,255,255,0.10)"}
+LENS_GRAD = {"dusk": ("rgba(255,120,80,0.30)", "rgba(80,60,160,0.35)"), "velvet": ("rgba(40,20,80,0.15)", "rgba(20,10,40,0.55)"),
+             "sunburst": ("rgba(255,210,80,0.40)", "rgba(255,120,60,0.05)"), "ocean": ("rgba(10,80,160,0.10)", "rgba(10,40,90,0.50)"),
+             "ember": ("rgba(255,60,30,0.05)", "rgba(255,90,20,0.40)"), "aurora": ("rgba(80,255,200,0.25)", "rgba(120,80,255,0.25)"),
+             "rosegold": ("rgba(255,190,170,0.30)", "rgba(200,140,120,0.20)"), "midnight": ("rgba(0,0,0,0)", "rgba(5,5,25,0.65)"),
+             "cinematic": ("rgba(0,120,140,0.28)", "rgba(255,140,60,0.22)"), "hushglow": ("rgba(20,184,166,0.26)", "rgba(236,72,153,0.26)"),
+             "lightleak": ("rgba(255,120,40,0.45)", "rgba(255,200,80,0.10)", "rgba(0,0,0,0)"), "diwali": ("rgba(255,170,0,0.32)", "rgba(180,40,20,0.30)"),
+             "holi": ("rgba(255,60,160,0.26)", "rgba(60,200,255,0.22)", "rgba(255,220,0,0.22)"), "pongal": ("rgba(255,200,40,0.28)", "rgba(120,180,40,0.22)"),
+             "onam": ("rgba(255,215,120,0.26)", "rgba(60,140,60,0.20)"), "ugadi": ("rgba(160,220,80,0.24)", "rgba(255,180,60,0.22)"),
+             "eid": ("rgba(20,90,80,0.30)", "rgba(230,200,120,0.24)")}
+
+
+def _rgba(c: str) -> tuple[float, float, float, float]:
+    r, g, b, a = (float(x) for x in c[c.index("(") + 1:c.index(")")].split(","))
+    return r, g, b, a
+
+
+def lens_overlay(size: tuple[int, int], lens: str | None) -> Image.Image | None:
+    """The app's overlay for a simple lens, at its strength ("key@0.6" as lib/recipe.parseLens). None = not a simple lens."""
+    key, strength = (lens or ""), 1.0
+    if "@" in key:
+        k, _, v = key.rpartition("@")
+        try: key, strength = k, min(1.0, max(0.0, float(v)))
+        except ValueError: key = k
+    W, H = size
+    if key in LENS_TINT:
+        r, g, b, a = _rgba(LENS_TINT[key]); return Image.new("RGBA", size, (round(r), round(g), round(b), round(255 * a * strength)))
+    if key in LENS_GRAD:
+        top, bottom = (_rgba(c) for c in LENS_GRAD[key])
+        col = Image.new("RGBA", (1, H)); px = col.load()
+        for y in range(H):
+            t = y / max(1, H - 1); px[0, y] = tuple(round(top[i] + (bottom[i] - top[i]) * t) for i in range(3)) + (round(255 * strength * (top[3] + (bottom[3] - top[3]) * t)),)
+        return col.resize(size)
+    return None
+
+
 def apply_edit(img: Image.Image, edit: dict | None) -> tuple[Image.Image, list[str]]:
     """R187 G6: a photo's Darkroom edit (routes_signature.PhotoEdit) applied to the pixels, in the order the app's preview shows it
     (components/EditedMedia.tsx): turn clockwise by `rotate`, mirror when `flip`, cut out `crop` (parts of that turned and mirrored
@@ -85,7 +128,10 @@ def apply_edit(img: Image.Image, edit: dict | None) -> tuple[Image.Image, list[s
     if light:
         veil = Image.new("RGBA", out.size, (255, 255, 255, round(255 * light * 0.8)) if light > 0 else (0, 0, 0, round(255 * -light * 0.9)))
         out = Image.alpha_composite(out, veil)
-    if e.get("filter"): left.append("filter")
+    if e.get("filter"):
+        veil = lens_overlay(out.size, e["filter"])
+        if veil is None: left.append("filter")          # a special lens: the app draws it; named, not guessed
+        else: out = Image.alpha_composite(out, veil)
     return out, left
 
 
