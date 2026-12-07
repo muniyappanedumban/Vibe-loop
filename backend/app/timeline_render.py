@@ -172,16 +172,10 @@ def duck_level(doc: dict, on: bool) -> str:
     return v if v in DUCK else "normal"
 
 
-def build(ff: str, src: str, out: str, audio: list[dict], lines: list[dict], has_voice: bool, height: int = 1080, cuts=(), duck: str = "normal",
-          overlays: list[dict] | None = None) -> list[str]:
-    """overlays (R187, features.exportLayers): [{path, x, y, at, until}]: a picture of a text/sticker/logo layer already drawn at its pixel
-    size and turn (layer_export.tile_placed) and its top-left corner on the scaled frame; shown between at and until (uncut time)."""
+def build(ff: str, src: str, out: str, audio: list[dict], lines: list[dict], has_voice: bool, height: int = 1080, cuts=(), duck: str = "normal") -> list[str]:
     cmd = [ff, "-y", "-v", "error", "-i", src]
     for a in audio: cmd += ["-i", a["path"]]
-    for o in overlays or []: assert _SAFE.fullmatch(o["path"]), "overlay paths must be plain paths"; cmd += ["-i", o["path"]]
     v = f"[0:v]scale=-2:'min({height},ih)':flags=bicubic"
-    for j, o in enumerate(overlays or []):      # before the captions and before any cut: on the same uncut time as the captions
-        v += f"[ov{j}];[ov{j}][{1 + len(audio) + j}:v]overlay=x={int(o['x'])}:y={int(o['y'])}:enable='between(t,{float(o['at']):.2f},{float(o['until']):.2f})'"
     for ln in lines:
         assert _SAFE.fullmatch(ln["font"]) and _SAFE.fullmatch(ln["file"]), "font/text paths must be plain paths"
         y = "h-(text_h*2.6)-40" if ln["row"] == 0 else "h-(text_h*1.3)-30"
@@ -231,26 +225,6 @@ def _shift(doc: dict, trim: float, speed: float) -> dict:
     return {**doc, "tracks": out}
 
 
-def frame_size(video: str, height: int = 1080) -> tuple[int, int] | None:
-    """The size build() scales the video to (scale=-2:'min(height,ih)'): even width, the same shape."""
-    import subprocess
-    from .render import FFPROBE
-    if not FFPROBE: return None
-    try:
-        r = subprocess.run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0:s=x", video], capture_output=True, text=True, timeout=20)
-        w, h = (int(x) for x in r.stdout.strip().split("x")[:2])
-    except Exception: return None
-    H = min(height, h); W = round(w * H / h / 2) * 2
-    return W, H
-
-
-def overlay_items(doc: dict) -> list[dict]:
-    """R187: the overlay track's items that carry a layer: {at, until, layer}. Hidden ones are already gone."""
-    return [{"at": _num(it.get("at"), 0, 3600, 0), "until": _num(it.get("until"), 0, 3600, 0), "layer": it["layer"]}
-            for t in doc.get("tracks") or [] if t.get("kind") == "overlay" and not t.get("hidden")
-            for it in (t.get("items") or []) if isinstance(it.get("layer"), dict)][:40]
-
-
 def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: str, doc: dict | None = None, report: dict | None = None) -> bool:
     """Second pass on the render worker, after render.build_cmd: mixes the timeline's music/SFX and burns its captions into `video`
     (replaced in place). Nothing happens when features.videoTimeline is OFF for the author, or the timeline has nothing to add.
@@ -292,28 +266,8 @@ def apply(db, p, video: str, has_voice: bool, run, path_of, ff: str, scratch: st
         if caps and can_burn(ff): lines = caption_lines(caps, write_text, shape=can_shape(ff), bidi=can_bidi(ff), skipped=skipped)
         else: lines = []; skipped = all_lines(caps)
         if report is not None: report["captionsNotBurned"] = len(skipped)
-        overlays: list[dict] = []
-        items = overlay_items(doc) if feature(db, author, "exportLayers") is True else []      # R187: text, stickers and logos at their places
-        size = frame_size(video) if items else None
-        if items and size:
-            from PIL import Image
-            from .layer_export import tile_placed
-            from .layer_export import own_picture
-            def own_image(v):          # the same rule as the photo export: the author's own clean pictures only, never a public file of someone else
-                if not own_picture(db, p.author_id, v): return None
-                db.commit(); x = path_of(v)
-                if x: held.append(x)
-                return Image.open(x) if x else None
-            for it in items:
-                if it["until"] <= it["at"]: continue
-                t = tile_placed(it["layer"], size[0], size[1], own_image)
-                if t is None:
-                    if report is not None: report["layersNotBurned"] = report.get("layersNotBurned", 0) + 1
-                    continue
-                f = os.path.join(scratch, f"ov-{secrets.token_hex(8)}.png"); temps.append(f); t[0].save(f)
-                overlays.append({"path": f, "x": t[1], "y": t[2], "at": it["at"], "until": it["until"]})
-        if not audio and not lines and not cuts and not overlays: return False
-        run(build(ff, video, out, audio, lines, has_voice, cuts=cuts, duck=duck_level(doc, feature(db, author, "duckCurve")), overlays=overlays))
+        if not audio and not lines and not cuts: return False
+        run(build(ff, video, out, audio, lines, has_voice, cuts=cuts, duck=duck_level(doc, feature(db, author, "duckCurve"))))
         os.replace(out, video); temps.remove(out); return True
     finally:
         for f in temps:
