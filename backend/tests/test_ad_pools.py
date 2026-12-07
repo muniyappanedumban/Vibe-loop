@@ -12,13 +12,13 @@ pytestmark = pytest.mark.usefixtures("dated")
 def test_house_campaign(client, admin, riya, monkeypatch):
     from app.cache import cache
     on(client, admin, cpmRate=20000, maxPerUserDay=10)
-    now = M.now_ms(); acct = {"productId": "dendo", "productName": "Dendo", "ownerHandle": "@zoya.draws", "reason": "Dendo's own account for house ads"}
+    now = M.now_ms(); acct = {"productId": "shop", "productName": "Dendo", "ownerHandle": "@zoya.draws", "reason": "Dendo's own account for house ads"}
     assert client.post("/admin/adpools/house-account", json=acct, headers=admin).status_code == 404            # OFF
     monkeypatch.setitem(BASE["features"], "adPools", True); cache.clear()
     assert client.post("/admin/adpools/house-account", json=acct, headers=riya).status_code == 403             # staff only
     r = client.post("/admin/adpools/house-account", json=acct, headers=admin); assert r.status_code == 200, r.text
     assert client.post("/admin/adpools/house-account", json=acct, headers=admin).status_code == 409
-    body = {"productId": "dendo", "name": "Order on Dendo", "startAt": now - 1000, "endAt": now + 86_400_000, "placements": ["feed"]}
+    body = {"productId": "shop", "name": "Order on Dendo", "startAt": now - 1000, "endAt": now + 86_400_000, "placements": ["feed"]}
     assert client.post("/admin/adpools/campaigns", json={**body, "placements": ["hush_inbox"]}, headers=admin).status_code == 400   # never Hush
     hc = client.post("/admin/adpools/campaigns", json=body, headers=admin).json(); assert hc["pool"] == "house" and hc["status"] == "pending"
     assert client.post(f"/admin/campaigns/{hc['id']}/review", json={"action": "approve"}, headers=admin).status_code == 200
@@ -32,7 +32,7 @@ def test_house_campaign(client, admin, riya, monkeypatch):
         assert not db.scalar(select(func.count()).select_from(A.AdWalletEntry).where(A.AdWalletEntry.campaign_id == hc["id"]))
         from app import ad_pools as AP
         assert AP.campaign_pool(db, hc["id"]) == "house" and AP.campaign_pool(db, "cmp_nothing") == "external"
-    lst = client.get("/admin/adpools", headers=admin).json(); assert lst["products"][0]["productId"] == "dendo" and lst["houseCampaigns"][0]["id"] == hc["id"]
+    lst = client.get("/admin/adpools", headers=admin).json(); assert lst["products"][0]["productId"] == "shop" and lst["houseCampaigns"][0]["id"] == hc["id"]
 
 
 def test_a_house_campaign_stops_with_its_product(monkeypatch):
@@ -41,7 +41,7 @@ def test_a_house_campaign_stops_with_its_product(monkeypatch):
     class C: id = "cmp_h"
     class DB:
         def __init__(s): s.info = {}
-        def get(s, model, key): return type("R", (), {"value": {"pool": "house", "productId": "dendo"}})()
+        def get(s, model, key): return type("R", (), {"value": {"pool": "house", "productId": "shop"}})()
     monkeypatch.setattr(AP, "on", lambda db: True)
     for p, ok in (({"status": "active", "adAuthorised": True}, True), ({"status": "active", "adAuthorised": True, "paused": True}, False),
                   ({"status": "inactive", "adAuthorised": True}, False), ({"status": "active", "adAuthorised": False}, False), (None, False)):
@@ -76,7 +76,7 @@ def test_the_real_registry_is_asked_and_a_broken_one_is_not_hidden(monkeypatch):
     class C: id = "cmp_r"
     class DB:
         def __init__(s): s.info = {}
-        def get(s, model, key): return type("R", (), {"value": {"pool": "house", "productId": "dendo"}})()
+        def get(s, model, key): return type("R", (), {"value": {"pool": "house", "productId": "shop"}})()
     monkeypatch.setattr(AP, "on", lambda db: True); assert AP.house_may_run(DB(), C) is False          # not authorised in the registry: no delivery
     def boom(db, pid): raise ImportError("inside the registry")
     fake.product = boom
@@ -89,8 +89,8 @@ def test_no_business_route_and_no_outcome_charge_for_a_house_campaign(client, ad
     from app import ad_outcomes as AO
     on(client, admin, cpmRate=20000, maxPerUserDay=10)
     monkeypatch.setitem(BASE["features"], "adPools", True); cache.clear(); now = M.now_ms()
-    client.post("/admin/adpools/house-account", headers=admin, json={"productId": "dendo", "productName": "Dendo", "ownerHandle": "@zoya.draws", "reason": "Dendo's own account for house ads"})
-    hc = client.post("/admin/adpools/campaigns", headers=admin, json={"productId": "dendo", "name": "Order on Dendo", "startAt": now, "endAt": now + 86_400_000}).json()
+    client.post("/admin/adpools/house-account", headers=admin, json={"productId": "shop", "productName": "Dendo", "ownerHandle": "@zoya.draws", "reason": "Dendo's own account for house ads"})
+    hc = client.post("/admin/adpools/campaigns", headers=admin, json={"productId": "shop", "name": "Order on Dendo", "startAt": now, "endAt": now + 86_400_000}).json()
     with SessionLocal() as db: assert AO.bill(db, db.get(A.Campaign, hc["id"]), "lead", "r1") is None
     h = login(client, "u4@demo.vibeloop.app")      # @zoya.draws holds the house account
     assert client.post(f"/business/campaigns/{hc['id']}/pause", headers=h).status_code == 403

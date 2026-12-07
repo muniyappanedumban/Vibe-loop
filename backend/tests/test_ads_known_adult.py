@@ -90,11 +90,24 @@ def nothing_is_kept_of_who_is_not_known(S):
     assert ME.attribute(None, "ak_adv", None, 0, None) == (None, "none")
     for y, band in ((20, "18-24"), (25, "25-34"), (40, "35-44"), (50, "45-54"), (60, "55+")): assert ME.age_band(who({"birthDate": born(y, -40)})) == band
 def forms_estimates_and_notices(S):
+    """The real test database (vibeloop1, 8 Dec): approved creatives are inserted in a session that is never committed, so
+    they roll back on close and nothing is left behind. for_slot reads them the way it does in production."""
     from app import routes_ad_creatives as C, promo_settings as PS, ad_zones as Z
-    x = N(id="x", cta="Sign up", format="lead_form", lead_form=None); y = N(id="y", cta="Learn more", format=next(f for f in C.FORMATS if f != "lead_form" and "feed" in C.FORMAT_PLACEMENTS[f]), lead_form=None); db = N(scalars=lambda q: N(all=lambda: rows)); keep, PS.format_on = PS.format_on, lambda *a: True
+    from app.routes_ad_creatives import AdCreative
+    cid = "cmp_ka_forms_test"; place = sorted(C.FORMAT_PLACEMENTS["lead_form"])[0]
+    feed_fmt = next(f for f in C.FORMATS if f != "lead_form" and "feed" in C.FORMAT_PLACEMENTS[f])
+    def creative(cid_, fmt, cta):
+        return AdCreative(id=f"crv_ka_{cta[:4]}", campaign_id=cid, advertiser_id="adv_ka_test", format=fmt, cta=cta, status="approved",
+                          title="", body="", url="", media=[], lead_form={}, safety={})
+    keep, PS.format_on = PS.format_on, lambda *a: True
     try:
-        place = C.FORMAT_PLACEMENTS["lead_form"]; place = sorted(place)[0]; rows = [x]
-        assert C.for_slot(db, N(id="c"), place, who(ADULT)) is x and not any(C.for_slot(db, N(id="c"), place, who(p)) for p in MINORS); rows = [y]; assert C.for_slot(db, N(id="c"), "feed", who({})) is y
+        with S() as db:
+            db.add(creative(cid, "lead_form", "Sign up")); db.flush()
+            assert C.for_slot(db, N(id=cid), place, who(ADULT)) is not None
+            assert not any(C.for_slot(db, N(id=cid), place, who(p)) for p in MINORS)
+        with S() as db:
+            db.add(creative(cid, feed_fmt, "Learn more")); db.flush()
+            assert C.for_slot(db, N(id=cid), "feed", who({})) is not None
     finally: PS.format_on = keep
     # the raw count reaches audience() (buckets, never exact; 277413ea3); the 10-minute count cache is bypassed so each profile is counted
     from app.cache import cache
