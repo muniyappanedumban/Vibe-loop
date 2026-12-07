@@ -6,6 +6,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   dashboard: 'Overview',
   users: 'People',
   moderation: 'Control',
+  postdesk: 'Control',      // AD3 post desk: the moderation.read page, same group as moderation
   connections: 'Control',
   payouts: 'People',
   health: 'Insight',
