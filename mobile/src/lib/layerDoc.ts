@@ -11,7 +11,9 @@ export const LHISTORY = 50;
 let seq = 0;
 export const newLayerId = () => `l${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const hasId = (l: EdLayer) => typeof l.id === 'string' && !!l.id;
-/** A layer without an id takes the id of the layer at its place in `prev` (an editor that rebuilt the list), if that id is free; else a new one. */
+/** A layer without an id takes the id of the layer at its place in `prev` (an editor that rebuilt the list), if that id is free; else a new one.
+ *  Editors MUST keep `id` (spread the layer: {...l, ...change}); the position fallback is only for old drafts, and after a removal or
+ *  reorder it would hand a lock or selection to the wrong layer. */
 export const withIds = (list: EdLayer[], prev: EdLayer[] = []): EdLayer[] => {
   if (list.every(hasId)) return list;
   const used = new Set(list.filter(hasId).map(l => l.id));
