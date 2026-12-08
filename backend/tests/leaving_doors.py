@@ -80,6 +80,7 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Blink viewers (routes_v6.spark_viewers): the list is read for the caller's own Blink, and whoever is leaving or blocked is left out in Python by Away(db, u).load before the list is returned (the same rule as the other viewer lists)": ["GET /sparks/{sid}/viewers"],
     "the caller's own creator profile and their own polls (tab vibeloop5): /me/identity reads and writes only the caller's identity row; a new Tribe Poll answers with its maker, who is the caller; close answers with no maker (by None); poll settings answer only {who}. Nobody else is named; the poll list hides people who are leaving": [
         "GET /me/identity", "PUT /me/identity/active", "PUT /me/identity/creator", "POST /towns/{tid}/polls", "POST /towns/{tid}/polls/{pid}/close", "PUT /towns/{tid}/polls/settings"],
     "download of one chat photo or video (R184 item 1, Save): the requester must already be a member (get_conv); the answer is only the signed file address and the file's own name, never a person (routes_chat2.save_one; the scan reaches publish_msg by a name clash)": [
