@@ -281,6 +281,7 @@ from . import routes_groups; app.include_router(routes_groups.router)  # HGV2-08
 from . import routes_chat2; app.include_router(routes_chat2.router)  # V7-CHAT: delete for me, per-chat media/files/links
 from . import routes_posts_edit; app.include_router(routes_posts_edit.router)  # V7: edit own posts (caption, media replace/reorder/delete)
 from . import post_versions; app.include_router(post_versions.router)  # R187 §19: versioned media replace (features.postVersions, OFF)
+from . import story_downloads; app.include_router(story_downloads.router)  # R187 §20: download your own Blink (mediaDownloads + storiesDownloads)
 from . import routes_bi; app.include_router(routes_bi.router)  # Mission Control: business intelligence
 from . import routes_finance; app.include_router(routes_finance.router)  # Mission Control: Financial control centre
 from . import routes_drafts; app.include_router(routes_drafts.router)  # Draftbox: server-synced drafts (features.drafts)
