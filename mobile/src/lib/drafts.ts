@@ -24,23 +24,29 @@ export function useAutosave(kind: Draft['kind'], body: DraftBody, worthSaving: b
   const [id, setId] = useState<string | undefined>(initialId); const [state, setState] = useState<State>(on ? 'idle' : 'off');
   const version = useRef<number | null>(null); const timer = useRef<any>(null); const first = useRef(true);
   const key = JSON.stringify(body);
+  // the latest values, so saveNow (called from a button) saves what is on screen now
+  const latest = useRef({ kind, body, worthSaving, id, onConflict }); latest.current = { kind, body, worthSaving, id, onConflict };
+  const push = async (): Promise<'saved' | 'conflict' | 'off' | 'error' | 'skipped'> => {
+    const L = latest.current; if (!on || !online() || !L.worthSaving) return 'skipped';
+    const did = L.id ?? uid('dr'); if (!L.id) setId(did);
+    setState('saving');
+    try {
+      const d = await call<Draft>('PUT', `/me/drafts/${did}`, { kind: L.kind, body: L.body, baseVersion: version.current ?? undefined, device: DEVICE });
+      version.current = d.version; setState('saved'); return 'saved';
+    } catch (e: any) {
+      if (e?.status === 409 && e?.body?.current) { version.current = e.body.current.version; setState('conflict'); L.onConflict?.(e.body.current); return 'conflict'; }
+      if (e?.status === 403) { setState('off'); return 'off'; }
+      setState('error'); return 'error';
+    }
+  };
   useEffect(() => {
     if (first.current) { first.current = false; return; }  // don't save what we just loaded
     if (!on || !online() || !worthSaving) return;
     clearTimeout(timer.current);
-    timer.current = setTimeout(async () => {
-      const did = id ?? uid('dr'); if (!id) setId(did);
-      setState('saving');
-      try {
-        const d = await call<Draft>('PUT', `/me/drafts/${did}`, { kind, body, baseVersion: version.current ?? undefined, device: DEVICE });
-        version.current = d.version; setState('saved');
-      } catch (e: any) {
-        if (e?.status === 409 && e?.body?.current) { version.current = e.body.current.version; setState('conflict'); onConflict?.(e.body.current); }
-        else if (e?.status === 403) setState('off');
-        else setState('error');
-      }
-    }, 1500);
+    timer.current = setTimeout(() => { void push(); }, 1500);
     return () => clearTimeout(timer.current);
   }, [key, kind, worthSaving, on]);
-  return { draftId: id, state, setVersion: (v: number) => { version.current = v; }, discard: async () => { clearTimeout(timer.current); if (id) await deleteDraft(id).catch(() => {}); } };
+  /** Save now (the header's Save draft): flushes the pending autosave at once and returns what happened. */
+  const saveNow = async () => { clearTimeout(timer.current); return push(); };
+  return { draftId: id, state, saveNow, setVersion: (v: number) => { version.current = v; }, discard: async () => { clearTimeout(timer.current); if (id) await deleteDraft(id).catch(() => {}); } };
 }
