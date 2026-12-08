@@ -7,6 +7,7 @@
   Time-Lock Polls     results stay sealed (even to the creator) until the reveal time; one vote each, voting closes at reveal.
   Thank-You Stories   a short public thank-you tagging someone; it shows publicly only after they approve it.
 """
+from ..leaving import Leaving
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import String, Text, BigInteger, Boolean, Integer, JSON, ForeignKey, UniqueConstraint, false, select, func, update
@@ -215,7 +216,7 @@ def office_mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     booked = db.scalars(select(OfficeSlot).where(OfficeSlot.booked_by == u.id, OfficeSlot.starts_at > since).order_by(OfficeSlot.starts_at)).all()
     from ..v2common import followed_by
     following = followed_by(db, u.id)
-    away = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db, but=u.id)
+    away = Leaving(db, but=u.id)
     hosts = db.execute(select(OfficeSlot.creator_id, func.count()).where(OfficeSlot.creator_id.in_(following or ["-"]), OfficeSlot.status == "open",
                                                                          OfficeSlot.starts_at > now_ms()).group_by(OfficeSlot.creator_id)).all()
     return {"hosting": [slot_json(db, s, u) for s in hosting], "booked": [slot_json(db, s, u) for s in booked],
@@ -285,7 +286,7 @@ def board(db: Session, cid: str) -> list:
     rows = db.execute(select(MissionClaim.fan_id, func.sum(Mission.points)).join(Mission, Mission.id == MissionClaim.mission_id)
                       .where(Mission.creator_id == cid, MissionClaim.status == "approved").group_by(MissionClaim.fan_id)
                       .order_by(func.sum(Mission.points).desc()).limit(20)).all()
-    away = __import__("app.leaving", fromlist=["Leaving"]).Leaving(db)
+    away = Leaving(db)
     return [{"user": who(db, f), "points": int(p)} for f, p in rows if f not in away]
 
 class MissionIn(BaseModel): title: str = Field(min_length=3, max_length=80); detail: str = Field(default="", max_length=500); points: int = Field(ge=1, le=1000)
@@ -306,7 +307,7 @@ def mission_home(u: M.User = Depends(current_user), db: Session = Depends(get_db
                          .where(Mission.creator_id == u.id, MissionClaim.status == "pending").order_by(MissionClaim.at)).all()
     from ..v2common import followed_by
     following = followed_by(db, u.id)
-    feed = db.scalars(select(Mission).where(Mission.creator_id.in_((lambda f: f - __import__("app.leaving", fromlist=["Leaving"]).Leaving(db).among(f))(set(following)) or ["-"]), Mission.active).order_by(Mission.at.desc()).limit(50)).all()
+    feed = db.scalars(select(Mission).where(Mission.creator_id.in_((lambda f: f - Leaving(db).among(f))(set(following)) or ["-"]), Mission.active).order_by(Mission.at.desc()).limit(50)).all()
     return {"mine": [mission_json(db, m, u) for m in mine], "feed": [mission_json(db, m, u) for m in feed],
             "review": [{"id": c.id, "proof": c.proof, "at": c.at, "fan": who(db, c.fan_id), "mission": m.title, "points": m.points} for c, m in pending],
             "board": board(db, u.id)}
