@@ -198,6 +198,7 @@ for _n in range(2, 18):  # add-on batches (models register on import)
 from .addons import addon_safety as _addon_safety  # noqa: F401,E402  R152: reports about add-ons go to the Speak Up queue
 from . import report_items as _report_items  # noqa: F401,E402  Hood messages, live comments and the other add-ons
 app.include_router(routes_security.router)
+from . import sign_in_masters  # noqa: F401  R185 item 2: password and code sign-in masters (registered on import)
 from . import google_signin; app.include_router(google_signin.router)  # #357 Sign in with Google (off until Admin → Integrations → googleSignIn)
 app.include_router(routes_trust.router)
 from . import hood_find; app.include_router(hood_find.router)  # before routes_chat so /towns/find beats /towns/{tid}
@@ -361,6 +362,8 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     q = select(M.User).where(M.User.handle == "@" + bare_handle(ident)) if ident.startswith("@") else select(M.User).where(__import__("app.pii", fromlist=["email_is"]).email_is(db, ident)).order_by(M.User.created_at)
     cands = db.scalars(q).all()
     u = next((x for x in cands if verify_password(b.password, x.password_hash)), None)  # email may hold up to 5 accounts
+    from .sign_in_masters import password_off
+    if u and password_off(db, u): raise HTTPException(403, "Password sign-in is switched off right now")      # R185 item 2: after the password is checked
     if not u:
         from .security import NO_PASSWORD
         if not any((x.password_hash or "").startswith("pbkdf2$") for x in cands): verify_password(b.password, NO_PASSWORD)   # how long "wrong" takes doesn't say whether there is an account

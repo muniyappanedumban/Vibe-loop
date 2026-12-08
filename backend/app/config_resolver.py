@@ -92,6 +92,7 @@ BASE["features"].setdefault("callHold", False)  # put a one-to-one call on hold 
 BASE["features"].setdefault("commentRules", False)   # who can mention me, slow mode on my Drops (comment_rules.py)
 BASE["features"].setdefault("colourSearch", False)   # G16: find posts by colour (colour_search.py)
 BASE["features"].setdefault("moodSearch", False)  # G16: posts by mood on the search page
+BASE["features"].setdefault("messaging", True); BASE["features"].setdefault("discovery", True)      # R185 area masters (ON, released)
 BASE["features"].setdefault("passkeys", False)  # A11 sign in with a passkey (passkeys.py); also needs PASSKEY_RP_ID and PASSKEY_ORIGINS
 BASE["features"].setdefault("imageAlt", True)  # ON: the released app has it. M23: people's own descriptions of their pictures, for screen readers
 for _k in ("mysteryDrop", "togetherTimer", "placeDrop"): BASE["features"].setdefault(_k, True)   # ON: the released app has these chat cards; L1792 (vibeloop5 bg): the admin's switches now close them
