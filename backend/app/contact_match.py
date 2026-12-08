@@ -17,7 +17,7 @@ their matches."""
 import hashlib, hmac, os
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .adult import is_known_adult, need_adult
@@ -109,6 +109,6 @@ def search_people(q: str = Query("", min_length=3, max_length=40), req: Request 
     pat = f"%{esc}%"
     rows = list(db.scalars(select(M.User).where(M.User.id != u.id, M.User.phone_verified == True, M.User.id.in_(here(u)), away_sql(M.User.id, u.id),  # noqa: E712
                                            M.User.id.in_(select(M.KV.key).where(M.KV.ns == NS)),
-                                           M.User.handle.ilike(pat, escape="\\") | M.User.name.ilike(pat, escape="\\")).order_by(M.User.handle).limit(40)))
+                                           func.lower(M.User.handle).like(pat.lower(), escape="\\") | func.lower(M.User.name).like(pat.lower(), escape="\\")).order_by(M.User.handle).limit(40)))
     ok = findable_ids(db, [x.id for x in rows])
     return {"items": [person_json(x) for x in rows if is_known_adult(x) and not leaving(x) and x.id in ok][:10]}
