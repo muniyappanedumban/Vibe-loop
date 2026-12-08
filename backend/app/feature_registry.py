@@ -268,6 +268,7 @@ META.update({"zapTools": ("hush", "vibeloop2", "normal", ["liveCamera"])})   # O
 META["webKeyWrap"] = ("hush", "vibeloop2", "normal", ["e2ee"])   # L1513, OFF
 META["sealedCache"] = ("hush", "vibeloop2", "normal", [])   # L1512, OFF
 META["postVersions"] = ("glow", "vibeloop4", "normal", [])      # R187 §19, OFF
+META["draftsRecovery"] = ("glow", "vibeloop4", "normal", [])      # R187 §17, OFF (app-side; the server only lists it)
 META.update({"dualFrame": ("glow", "vibeloop7", "normal", [])})   # ONE LIST 1072, OFF
 META.update({"gameMatch": ("glow", "vibeloop7", "normal", ["chatGames"]), "gameSounds": ("glow", "vibeloop7", "normal", ["chatGames"]), "gameComputer": ("glow", "vibeloop7", "normal", ["chatGames"]), "gameHistory": ("glow", "vibeloop2", "normal", ["chatGames"]), "gameSkill": ("glow", "vibeloop2", "normal", ["gameMatch"])})   # a game with somebody you don't know, OFF
 META.update({"feedLanguages": ("glow", "vibeloop2", "normal", []), "priceCheck": ("core", "vibeloop2", "normal", ["store"])})   # R71 (text_lang.py, price_check.py), OFF

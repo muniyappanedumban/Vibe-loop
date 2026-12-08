@@ -3426,5 +3426,12 @@
   "category": "future",
   "place": "Create and edit",
   "status": "development"
+ },
+ "draftsRecovery": {
+  "name": "Draft recovery",
+  "purpose": "The composer keeps a copy on the phone and offers to continue after a close, a crash or a restart, offline too",
+  "category": "future",
+  "place": "Create and edit",
+  "status": "development"
  }
 }
