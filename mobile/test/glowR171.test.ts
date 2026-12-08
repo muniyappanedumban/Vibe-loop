@@ -31,3 +31,9 @@ test('Use as template hands the whole preset to the composer', () => {
   assert.match(at('components/FlickMore.tsx'), /useSoundPick\.getState\(\)\.set\(\{ id: x\.id/);   // the sound still applies until Studio reads preset
   assert.match(at('components/FlickMore.tsx'), /navigation\.navigate\('NewPost', \{ mode: 'post', camera: true, preset: r \}\)/);
 });
+
+test('R187: Save shows in the Flick sheet only while both download switches are on', async () => {
+  const { sheetRows } = await import('../src/lib/flickSheet');
+  assert.ok(!sheetRows({ video: true, duetOk: false, templateOn: false, mine: false }).includes('save'));
+  assert.deepEqual(sheetRows({ video: true, duetOk: false, templateOn: false, mine: true, saveOn: true }), ['why', 'save', 'speed']);
+});
