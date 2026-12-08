@@ -29,7 +29,7 @@ export function useAutosave(kind: Draft['kind'], body: DraftBody, worthSaving: b
   // one id and one save at a time: a second save waits for the first (no duplicate draft, no false conflict with our own save)
   const idRef = useRef<string | undefined>(initialId); const flight = useRef<Promise<unknown> | null>(null);
   const push = async (): Promise<'saved' | 'conflict' | 'off' | 'error' | 'skipped'> => {
-    if (flight.current) { await flight.current.catch(() => {}); }
+    while (flight.current) { await flight.current.catch(() => {}); }   // each save waits its turn (a loop: two waiters must not start together)
     const L = latest.current; if (!on || !online() || !L.worthSaving) return 'skipped';
     const did = idRef.current ?? uid('dr'); idRef.current = did; if (!id) setId(did);
     setState('saving');
