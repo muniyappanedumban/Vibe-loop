@@ -573,7 +573,8 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
     if (t.get("cities") or t.get("radius") or t.get("polygon")) and not is_known_adult(u): return False   # owner 4 Dec: location targeting never reaches under-18s (or anyone not known to be an adult)
-    if c.advertiser_id in (blocked if blocked is not None else blocked_advertisers(db, u, [c])): return False   # blocked either way: none of that business's ads (vibeloop4)
+    aid = getattr(c, "advertiser_id", None)
+    if aid is not None and aid in (blocked if blocked is not None else blocked_advertisers(db, u, [c])): return False   # blocked either way: none of that business's ads (vibeloop4)
     if not ZR.allowed(db, u, c, place, now): return False  # R170 (c): named zones and their own rules (adZones, OFF)
     if not AT.allowed(u, t, now, db.info.get("app_version")): return False  # language / city / version / hours
     if (r := t.get("radius")):  # needs the viewer's coarse (~1 km) point, sent per request and never stored; no point → not shown
