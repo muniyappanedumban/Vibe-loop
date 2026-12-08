@@ -130,7 +130,7 @@ export function NewPost({ navigation, route }: any) {
   // R187 section 17: a copy on the device (features.draftsRecovery), so a draft survives a close, a crash or a restart, offline too.
   const localOn = useLocalCopy(COMPOSE, draftBody, tray.items.map(i => ({ uri: i.file.uri, kind: i.file.kind, mime: i.file.mime })), draftLoad === 'idle' && !!(text.trim() || pollQ.trim() || tray.items.length), draft.draftId);
   const [offer, setOffer] = useState<LocalDraft | null>(null);
-  useEffect(() => { if (!localOn || route?.params?.draftId || route?.params?.captured || route?.params?.camera) return;
+  useEffect(() => { if (!localOn || route?.params?.draftId || route?.params?.captured || route?.params?.camera || route?.params?.fromHush || route?.params?.fromTeaser || route?.params?.preset) return;      // opened with something in it: never restored over
     readLocal(COMPOSE).then(d => { if (worthOffering(d, Date.now())) setOffer(d); else if (d) clearLocal(COMPOSE); }); }, [localOn]);
   const takeOffer = () => { const d = offer; setOffer(null); if (!d) return; restore(d.body);
     const { kept, gone } = stillHere(d.media ?? []); if (kept.length) tray.add(kept.map(m => ({ uri: m.uri, kind: m.kind === 'video' ? 'video' : 'image', mime: m.mime ?? (m.kind === 'video' ? 'video/mp4' : 'image/jpeg'), name: m.uri.split('/').pop() ?? 'media' }) as any));

@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { call, online } from './api';
+import { call, online, onForgetAccount, useSession } from './api';
 import { useConfig, useFeature } from './config';
 import { uid } from './util';
 import { LOCAL_KEY, type LocalDraft } from './draftLocal';
@@ -54,10 +54,13 @@ export function useAutosave(kind: Draft['kind'], body: DraftBody, worthSaving: b
 // features.drafts says; the server draft above is unchanged. Opening the composer offers "Continue where you left off?".
 // The copy keeps the local file addresses too, so the photos come back on the same phone; a file that is gone is said plainly.
 export async function readLocal(kind: string): Promise<LocalDraft | null> {
-  try { const v = await AsyncStorage.getItem(LOCAL_KEY(kind)); return v ? JSON.parse(v) as LocalDraft : null; } catch { return null; }
+  try { const v = await AsyncStorage.getItem(LOCAL_KEY(kind, me())); return v ? JSON.parse(v) as LocalDraft : null; } catch { return null; }
 }
 export const COMPOSE = 'compose';      // one device copy for the composer, whatever its mode (the mode is in the body)
-export const clearLocal = (kind: string) => AsyncStorage.removeItem(LOCAL_KEY(kind)).catch(() => {});
+const me = () => useSession.getState().activeId;
+let stopped = 0;      // a discard after the last change: a pending copy must not write the posted draft back (editor engine LOW 2)
+export const clearLocal = (kind: string) => { stopped = Date.now(); return AsyncStorage.removeItem(LOCAL_KEY(kind, me())).catch(() => {}); };
+onForgetAccount(id => { AsyncStorage.removeItem(LOCAL_KEY(COMPOSE, id)).catch(() => {}); });      // the account is gone from this phone: so is its copy
 
 /** Keep the composer on the device while it is worth saving; nothing while the switch is off. */
 export function useLocalCopy(kind: string, body: DraftBody, media: LocalDraft['media'], worthSaving: boolean, draftId?: string) {
@@ -66,7 +69,8 @@ export function useLocalCopy(kind: string, body: DraftBody, media: LocalDraft['m
   useEffect(() => {
     if (!on || !worthSaving) return;
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => { AsyncStorage.setItem(LOCAL_KEY(kind), JSON.stringify({ kind, body, media, draftId, at: Date.now() } satisfies LocalDraft)).catch(() => {}); }, 400);
+    const changed = Date.now();
+    timer.current = setTimeout(() => { if (stopped >= changed) return; AsyncStorage.setItem(LOCAL_KEY(kind, me()), JSON.stringify({ kind, body, media, draftId, at: Date.now() } satisfies LocalDraft)).catch(() => {}); }, 400);
     return () => clearTimeout(timer.current);
   }, [key, kind, worthSaving, on]);
   return on;
