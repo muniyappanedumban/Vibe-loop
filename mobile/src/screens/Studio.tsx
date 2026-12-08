@@ -29,7 +29,7 @@ import { LENSES, Media } from '../components/Lens';
 import { STRENGTHS, lensWith, recipeOf } from '../lib/recipe';
 import { CATS as FCATS, rowOf, keyOf, type CatalogItem } from '../lib/filterCatalog';
 import { MAX_BLINK, MAX_DROP, layerBody, type Layer } from '../lib/layers';
-import { lNew, lSet, type LHist, type EdLayer } from '../lib/layerDoc';
+import { lNew, lSet, lUndo, lRedo, canUndo, canRedo, type LHist, type EdLayer } from '../lib/layerDoc';
 import { MagicPick } from '../components/MagicPick';
 import { LayerEditor } from '../components/LayerEditor';
 import { StyleLocks } from '../components/StyleLocks'; import { usable, type Lock } from '../lib/styleLockRule';
@@ -310,7 +310,7 @@ export function NewPost({ navigation, route }: any) {
   return (
     <FooterHost>
       <Screen>
-        <Ev motionKey="glow.draft_saved" kind="shimmer" when={savedOnce.current} trigger={savedOnce.current}><Header title={$t("app.screens.Studio.make", "Make")} sub={draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : 'Drop, thought or Blink'} right={draftsOn && isOnline ? <Btn small kind="ghost" title={$t("app.screens.Studio.drafts", "Drafts")} icon="archive" onPress={() => navigation.navigate('Drafts')} /> : undefined} /></Ev>
+        <Ev motionKey="glow.draft_saved" kind="shimmer" when={savedOnce.current} trigger={savedOnce.current}><Header title={$t("app.screens.Studio.make", "Make")} sub={draft.state === 'saving' ? 'Saving draft…' : draft.state === 'saved' ? 'Draft saved · syncs to your other devices' : 'Drop, thought or Blink'} right={<View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Btn small kind="ghost" title={$t("app.screens.Studio.undo", "Undo")} icon="back" disabled={!canUndo(lh)} onPress={() => setLh(lUndo)} /><Btn small kind="ghost" title={$t("app.screens.Studio.redo", "Redo")} icon="redo" disabled={!canRedo(lh)} onPress={() => setLh(lRedo)} />{draftsOn && isOnline ? <Btn small kind="ghost" title={$t("app.screens.Studio.drafts", "Drafts")} icon="archive" onPress={() => navigation.navigate('Drafts')} /> : null}</View>} /></Ev>
         {oneTap && mode !== 'thought' ? <View style={{ flexDirection: 'row', gap: 10, marginBottom: 10 }}>{/* R171: one tap to the camera or the gallery (features.makeOneTap, OFF) */}
           <Btn title={$t("app.screens.Studio.camera", "Camera")} icon="camera" style={{ flex: 1 }} onPress={() => camOn ? navigation.navigate('MakeCamera') : pickMany('camera', { allow: 'all' }).then(f => { if (f.length) tray.add(f); }).catch((e: any) => show(e.message, 'err'))} />
           <Btn title={$t("app.screens.Studio.gallery", "Gallery")} icon="image" kind="ghost" style={{ flex: 1 }} onPress={() => pickMany('gallery', { allow: 'all', max: mode === 'story' ? 10 : maxPhotos }).then(f => { if (f.length) tray.add(f); }).catch((e: any) => show(e.message, 'err'))} />
