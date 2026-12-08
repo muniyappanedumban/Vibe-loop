@@ -26,10 +26,14 @@ export function useAutosave(kind: Draft['kind'], body: DraftBody, worthSaving: b
   const key = JSON.stringify(body);
   // the latest values, so saveNow (called from a button) saves what is on screen now
   const latest = useRef({ kind, body, worthSaving, id, onConflict }); latest.current = { kind, body, worthSaving, id, onConflict };
+  // one id and one save at a time: a second save waits for the first (no duplicate draft, no false conflict with our own save)
+  const idRef = useRef<string | undefined>(initialId); const flight = useRef<Promise<unknown> | null>(null);
   const push = async (): Promise<'saved' | 'conflict' | 'off' | 'error' | 'skipped'> => {
+    if (flight.current) { await flight.current.catch(() => {}); }
     const L = latest.current; if (!on || !online() || !L.worthSaving) return 'skipped';
-    const did = L.id ?? uid('dr'); if (!L.id) setId(did);
+    const did = idRef.current ?? uid('dr'); idRef.current = did; if (!id) setId(did);
     setState('saving');
+    const run = (async (): Promise<'saved' | 'conflict' | 'off' | 'error'> => {
     try {
       const d = await call<Draft>('PUT', `/me/drafts/${did}`, { kind: L.kind, body: L.body, baseVersion: version.current ?? undefined, device: DEVICE });
       version.current = d.version; setState('saved'); return 'saved';
@@ -38,6 +42,8 @@ export function useAutosave(kind: Draft['kind'], body: DraftBody, worthSaving: b
       if (e?.status === 403) { setState('off'); return 'off'; }
       setState('error'); return 'error';
     }
+    })();
+    flight.current = run; try { return await run; } finally { if (flight.current === run) flight.current = null; }
   };
   useEffect(() => {
     if (first.current) { first.current = false; return; }  // don't save what we just loaded
