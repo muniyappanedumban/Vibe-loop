@@ -166,3 +166,24 @@ def test_pending_requests_are_listed_for_the_feature(client, admin):
     assert r.status_code == 202
     got = client.get("/admin/features/where/polls/pending", headers=admin).json()
     assert any(p["key"] == "polls" and p["target"] == "location.feature_emergency" and p["asked"] for p in got["pending"]), got
+
+
+def test_a_write_on_an_old_read_is_refused_and_a_current_one_is_asked(client, admin):
+    old = client.get("/admin/features/where/polls", headers=admin).json()["version"]
+    with SessionLocal() as db:
+        LR.apply_rules(db, "polls", {"country": {}, "state": {"RJ": "off"}, "district": {}, "area": {}, "radius": []}, SimpleNamespace(handle="owner"))
+    stale = client.put("/admin/features/where/polls", json={"reason": "old read", "version": old, "state": {"KA": "off"}}, headers=admin)
+    assert stale.status_code == 409 and stale.json()["detail"] == LR.CHANGED
+    current = client.get("/admin/features/where/polls", headers=admin).json()["version"]
+    ok = client.put("/admin/features/where/polls", json={"reason": "current read", "version": current, "state": {"KA": "off"}}, headers=admin)
+    assert ok.status_code == 202
+
+
+def test_an_emergency_on_an_old_read_is_refused(client, admin):
+    old = client.get("/admin/features/where-emergency", headers=admin).json()["version"]
+    with SessionLocal() as db:
+        LR.set_emergency(db, {"off": True, "reason": "moved on"}, SimpleNamespace(handle="owner"))
+    stale = client.put("/admin/features/where-emergency", json={"off": True, "reason": "old read", "version": old}, headers=admin)
+    assert stale.status_code == 409 and stale.json()["detail"] == LR.CHANGED
+    current = client.get("/admin/features/where-emergency", headers=admin).json()["version"]
+    assert client.put("/admin/features/where-emergency", json={"off": True, "reason": "current read", "version": current}, headers=admin).status_code == 202

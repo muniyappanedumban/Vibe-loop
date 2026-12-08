@@ -123,7 +123,7 @@ def effective(db: Session, key: str, place: dict | None, uid: str | None = None)
 @router.get("/admin/features/where/{key}")
 def get_rules(key: str, a: M.User = Depends(READ), db: Session = Depends(get_db)):
     from .feature_registry import _key
-    k = _key(key); return {"key": k, "rule": load(db)["rules"].get(k) or {}}
+    k = _key(key); return {"key": k, "rule": load(db)["rules"].get(k) or {}, "version": _rule_ver(db, k), "stopVersion": _feature_ver(db, k)}
 
 
 @router.put("/admin/features/where/{key}")
@@ -134,13 +134,22 @@ def put_rules(key: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Ses
     reason = str(b.get("reason") or "").strip()
     if len(reason) < 5: raise HTTPException(400, "Give a reason of at least 5 characters")
     rule = validate(db, b)
-    base = _rule_ver(db, key)
+    base = _seen(b, _rule_ver(db, key))
     if (g := MC.gate(db, a, "policy", "location.rules", {"key": key, "rule": rule, "reason": reason, "base": base}, 0, f"location rules for {key}: {_text(rule)}", always=True)): return g
     apply_rules(db, key, rule, a, reason, base)
     return {"key": key, "rule": rule}
 
 
 STALE = "the rule changed since this request; ask again"
+CHANGED = "changed since you opened it; reload"
+
+
+def _seen(body: dict, current: str) -> str:
+    """The version the admin read (sent with the write). A write on an older read is refused; without one, the current version is used."""
+    v = body.get("version")
+    if v is None: return current
+    if v != current: raise HTTPException(409, CHANGED)
+    return v
 
 
 def apply_rules(db: Session, key: str, rule: dict, a, reason: str = "", base: str | None = None) -> None:
@@ -156,7 +165,8 @@ def apply_rules(db: Session, key: str, rule: dict, a, reason: str = "", base: st
 @router.get("/admin/features/where-emergency")
 def emergency_state(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     row = db.query(M.Audit).filter(M.Audit.action == "feature.emergency").order_by(M.Audit.id.desc()).first()
-    return {"emergencyOff": load(db)["emergencyOff"], "by": row.actor if row else None, "at": row.at if row else None,
+    off = load(db)["emergencyOff"]
+    return {"emergencyOff": off, "by": row.actor if row else None, "at": row.at if row else None, "version": _ver({"off": off}),
             "pending": pending_for(db, ("location.emergency",))}
 
 
@@ -171,7 +181,7 @@ def put_emergency(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session =
     off = b.get("off") is True
     reason = str(b.get("reason") or "").strip()
     if len(reason) < 5: raise HTTPException(400, "Give a reason of at least 5 characters")
-    base = _ver({"off": load(db)["emergencyOff"]})
+    base = _seen(b, _ver({"off": load(db)["emergencyOff"]}))
     if (g := MC.gate(db, a, "policy", "location.emergency", {"off": off, "reason": reason, "base": base}, 0, f"emergency switch-off: {'on' if off else 'lifted'}", always=True)): return g
     set_emergency(db, {"off": off, "reason": reason, "base": base}, a)
     return {"emergencyOff": off}
@@ -216,7 +226,7 @@ def put_feature_emergency(key: str, b: dict = Body(...), a: M.User = Depends(STA
     reason = str(b.get("reason") or "").strip()
     if len(reason) < 5: raise HTTPException(400, "Give a reason of at least 5 characters")
     off = b.get("off") is True
-    base = _feature_ver(db, key)
+    base = _seen(b, _feature_ver(db, key))
     if (g := MC.gate(db, a, "policy", "location.feature_emergency", {"key": key, "off": off, "reason": reason, "base": base}, 0, f"{'stop' if off else 'lift'} {key} across India", always=True)): return g
     set_feature_emergency(db, {"key": key, "off": off, "reason": reason, "base": base}, a)
     return {"key": key, "off": off}

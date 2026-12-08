@@ -5,7 +5,7 @@ import { KIT } from '../App';
 import { api } from '../api';
 
 type Pending = { id: string; target: string; key: string | null; off: boolean | null; asked: string; at: number; summary: string };
-type Current = { emergencyOff: boolean; by: string | null; at: number | null; pending?: Pending[] };
+type Current = { emergencyOff: boolean; by: string | null; at: number | null; version?: string; pending?: Pending[] };
 const ALL = '__all__';
 
 export function EmergencyStopCard({ keys, reason, run, off }: { keys: string[]; reason: string; run: (f: () => Promise<unknown>, done: string) => Promise<unknown>; off: boolean }) {
@@ -14,17 +14,19 @@ export function EmergencyStopCard({ keys, reason, run, off }: { keys: string[]; 
   const [scope, setScope] = useState(ALL);
   const [err, setErr] = useState<string | null>(null);
   const [featPending, setFeatPending] = useState<Pending[]>([]);
+  const [featVersion, setFeatVersion] = useState<string | undefined>(undefined);
   const load = () => api<Current>('/admin/features/where-emergency').then(setCur).catch(e => setErr((e as Error).message));
   useEffect(() => { load(); }, []);
   useEffect(() => {
     if (scope === ALL) { setFeatPending([]); return; }
     api<{ pending: Pending[] }>(`/admin/features/where/${encodeURIComponent(scope)}/pending`).then(r => setFeatPending(r.pending)).catch(() => setFeatPending([]));
+    api<{ stopVersion: string }>(`/admin/features/where/${encodeURIComponent(scope)}`).then(r => setFeatVersion(r.stopVersion)).catch(() => setFeatVersion(undefined));
   }, [scope]);
   const when = cur?.at ? new Date(cur.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : null;
 
   const ask = (stop: boolean) => run(async () => {
-    if (scope === ALL) await api('/admin/features/where-emergency', { method: 'PUT', body: { off: stop, reason } });
-    else await api(`/admin/features/where/${encodeURIComponent(scope)}/emergency`, { method: 'PUT', body: { off: stop, reason } });
+    if (scope === ALL) await api('/admin/features/where-emergency', { method: 'PUT', body: { off: stop, reason, version: cur?.version } });
+    else await api(`/admin/features/where/${encodeURIComponent(scope)}/emergency`, { method: 'PUT', body: { off: stop, reason, version: featVersion } });
   }, stop ? 'Sent for a second admin: stop' : 'Sent for a second admin: lift');
 
   return <Card title="Emergency location stop">
