@@ -277,6 +277,7 @@ BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_
 BASE["features"]["savedSearches"] = False  # ONE LIST 923 saved searches (routes_saved_search.py) — off until an admin switches it on
 BASE["features"]["scheduledLive"] = False  # ONE LIST 1016 scheduled live (routes_live_schedule.py) — off until an admin switches it on
 BASE["features"]["chatExport"] = False  # R21 chat PDF export (routes_chat_export.py) — off until an admin switches it on
+BASE["features"].setdefault("postsSave", True)  # R184 item 2, posts: saving a post to your account (released surface: ON). Taking a save off always works.
 BASE["features"].setdefault("flicksDownloads", False)  # R184 item 1: Flicks downloads (new surface: OFF; the routes are R187 section 20, bg vibeloop4)
 BASE["features"].setdefault("storiesDownloads", False)  # R184 item 1: Stories downloads (new surface: OFF; the routes are R187 section 20, bg vibeloop4)
 BASE["features"].setdefault("postsDownloads", True)  # R184 item 1, posts: a per-surface switch on top of mediaDownloads (released surface: ON, so nothing changes for accounts that have mediaDownloads on)

@@ -950,6 +950,9 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
             for r in pend: db.delete(r)
     elif want and not e and kind in ("save", "join", "remind"):      # undoing any of them, and block and restrict, work with Glow off
         from .v2common import need_glow; need_glow(db, u)
+    if kind == "save" and want and not e and db.get(M.Post, target) is not None:      # R184 item 2: postsSave OFF refuses a new save of a post; taking one off always works
+        from .realtime import feature
+        if not feature(db, u, "postsSave"): raise HTTPException(403, "Saving posts is switched off")
     if want == bool(e): db.commit()
     else:
         if e: db.delete(e)
