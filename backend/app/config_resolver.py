@@ -278,6 +278,10 @@ BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_
 BASE["features"]["savedSearches"] = False  # ONE LIST 923 saved searches (routes_saved_search.py) — off until an admin switches it on
 BASE["features"]["scheduledLive"] = False  # ONE LIST 1016 scheduled live (routes_live_schedule.py) — off until an admin switches it on
 BASE["features"]["chatExport"] = False  # R21 chat PDF export (routes_chat_export.py) — off until an admin switches it on
+BASE["features"].setdefault("chatPhotos", True)  # R184 item 4: photos in chats (released: ON)
+BASE["features"].setdefault("chatVideos", True)  # R184 item 4: videos in chats (released: ON)
+BASE["features"].setdefault("chatDocuments", True)  # R184 item 4: documents in chats (released: ON)
+BASE["features"].setdefault("chatContacts", True)  # R184 item 4: sharing a contact card in a chat (released: ON)
 BASE["features"].setdefault("playerSpeedChip", True)  # R184 item 3: the speed chip in the players (app-enforced: presentation)
 BASE["features"].setdefault("playerAutoplay", True)  # R184 item 3: autoplay in the players (app-enforced)
 BASE["features"].setdefault("playerSoundOn", True)  # R184 item 3: sound on when a video starts (today: on; app-enforced)
