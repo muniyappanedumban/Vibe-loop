@@ -25,4 +25,4 @@ def code_off(db, u: M.User | None) -> bool:
     """True when code sign-in is switched OFF. The same answer for EVERY identifier, staff included: a difference between staff and
     everyone else would let anyone find staff accounts by asking for codes. Staff keep password sign-in (password_off never refuses them)."""
     from .realtime import feature
-    return feature(db, u, "codeLogin") is not True
+    return feature(db, None, "codeLogin") is not True      # read for nobody: the global value, the same for every identifier (no per-account layer can tell them apart)
