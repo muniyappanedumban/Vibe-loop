@@ -6,7 +6,7 @@ export const THEMES = ['petals', 'rain', 'diyas', 'confetti', 'stars', 'grain'] 
 export type ThemeKey = (typeof THEMES)[number];
 export const ANIMS = ['fade', 'rise', 'type', 'pop', 'wave'] as const;
 export type Anim = (typeof ANIMS)[number];
-export type Layer = { kind: 'emoji' | 'moji' | 'text' | 'art' | 'theme'; value: string; x: number; y: number; scale?: number; rot?: number; color?: string; photo?: number; anim?: Anim | null; align?: 'left' | 'right' | null; outline?: true | null; tag?: 'place' | null };
+export type Layer = { kind: 'emoji' | 'moji' | 'text' | 'art' | 'theme'; value: string; x: number; y: number; scale?: number; rot?: number; color?: string; photo?: number; anim?: Anim | null; align?: 'left' | 'right' | null; outline?: true | null; tag?: 'place' | null; opacity?: number | null; flipX?: true | null; flipY?: true | null };   // R187: opacity 0.05..1, flips in the layer's own frame (exportLayers)
 export const MAX_TEXT = 40, MAX_DROP = 20, MAX_BLINK = 10;
 export const COLORS = ['#FFFFFF', '#0E1838', '#FFD24A', '#F08A00', '#E4572E', '#EE7FA8', '#1FA2A6', '#2FB67C'] as const;
 export const SIZES: [string, number][] = [['S', 0.7], ['M', 1], ['L', 1.5], ['XL', 2.2]];
@@ -37,6 +37,7 @@ export const PIECES = 16;
 export const pieces = (t: ThemeKey): { x: number; at: number; size: number; n: number }[] => Array.from({ length: t === 'grain' ? 40 : t === 'diyas' ? 6 : PIECES }, (_, n) => ({ n, x: t === 'diyas' ? (n + 0.5) / 6 : (n * 0.618034 + 0.11) % 1, at: (n * 0.381966 + 0.07) % 1, size: 0.6 + ((n * 7) % 5) / 10 }));
 /** Exactly the fields the server knows; nothing empty. */
 export const layerBody = (l: Layer): Layer => ({ kind: l.kind, value: l.value.trim(), x: l.x, y: l.y, scale: l.scale ?? 1, rot: l.rot ?? 0, color: l.color ?? '#FFFFFF', photo: 0,
-  ...(l.anim ? { anim: l.anim } : {}), ...(l.align ? { align: l.align } : {}), ...(l.outline ? { outline: true as const } : {}), ...(l.tag ? { tag: l.tag } : {}) });
+  ...(l.anim ? { anim: l.anim } : {}), ...(l.align ? { align: l.align } : {}), ...(l.outline ? { outline: true as const } : {}), ...(l.tag ? { tag: l.tag } : {}),
+  ...(l.opacity != null && l.opacity < 1 ? { opacity: Math.max(0.05, l.opacity) } : {}), ...(l.flipX ? { flipX: true as const } : {}), ...(l.flipY ? { flipY: true as const } : {}) });
 /** How many letters of the typing animation are visible after `ms`; whole characters, so Indian scripts never break apart. */
 export const typed = (v: string, ms: number): string => { const seg = typeof (Intl as any).Segmenter === 'function' ? Array.from(new (Intl as any).Segmenter(undefined, { granularity: 'grapheme' }).segment(v), (x: any) => x.segment) : null; return seg ? seg.slice(0, Math.max(0, Math.floor(ms / 60))).join('') : v; };
