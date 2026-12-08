@@ -2,7 +2,8 @@
 (bg vibeloop5's surface key, default OFF; 403 if either is off, as postsDownloads does for Drops).
 
   GET /sparks/{sid}/download   the author only (404 for anyone else: there is no per-Blink "others may save" choice), its own file,
-                               never watermarked; a signed link for 5 minutes in the downloads namespace, as for Drops. Audited."""
+                               never watermarked; a signed link for 5 minutes in the downloads namespace, as for Drops. Audited.
+                               An expired Blink stays downloadable by its author while its file exists (it is their own)."""
 import time
 
 from fastapi import APIRouter, Depends, HTTPException
