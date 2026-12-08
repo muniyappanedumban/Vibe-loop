@@ -106,6 +106,10 @@ META.update({k: ("core", "vibeloop9", "normal", []) for k in ("appLinks", "bluep
                                                               "noticeGrouping", "onboardingV2", "realtime", "rtlLayout", "settingsSearch")})
 META.update({k: ("glow", "vibeloop9", "normal", []) for k in ("blog", "hlsRenditions", "mediaDownloads", "news", "polls", "richReplies")})
 META["postsDownloads"] = ("glow", "vibeloop5", "normal", ["mediaDownloads"])
+META["playerSpeedChip"] = ("glow", "vibeloop5", "normal", [])   # R184 item 3: app-enforced presentation (no server check)
+META["playerAutoplay"] = ("glow", "vibeloop5", "normal", [])   # R184 item 3: app-enforced presentation
+META["playerSoundOn"] = ("glow", "vibeloop5", "normal", [])   # R184 item 3: app-enforced presentation
+META["playerCaptions"] = ("glow", "vibeloop5", "normal", [])   # R184 item 3: NEW, OFF; shows existing caption tracks only
 META["postsSave"] = ("glow", "vibeloop5", "normal", [])   # R184 item 2: save a post to your account (released, ON)
 META["flicksDownloads"] = ("glow", "vibeloop5", "normal", ["mediaDownloads"])   # R184 item 1: new surface, OFF; checked by the R187 section 20 routes (vibeloop4)
 META["storiesDownloads"] = ("glow", "vibeloop5", "normal", ["mediaDownloads"])   # R184 item 1: new surface, OFF; checked by the R187 section 20 routes (vibeloop4)   # R184 item 1: post downloads (released surface, ON), on top of mediaDownloads

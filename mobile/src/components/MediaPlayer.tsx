@@ -10,6 +10,7 @@ import { clipSource } from '../lib/showUrl';
 import { useStream, useQuality } from '../lib/stream';
 import { t as $t } from '../lib/config';
 import { reduce, initial, SPEEDS, SEEK_STEP, clock, type Source } from '../lib/playerState';
+import { usePlayerSwitches } from '../lib/playerSwitches';
 import { SeekBar } from './SeekBar';
 import { CaptionView, type Caption } from './VideoClip';
 import { Icon } from './Icon';
@@ -23,6 +24,7 @@ export function MediaPlayer({ source, captions = [], autoPlay = true, startAt, o
   const [quality, setQuality] = useQuality();
   const player = useVideoPlayer(source ? clipSource(src) : null, p => { p.timeUpdateEventInterval = 0.5; });
   const [menu, setMenu] = useState<null | 'speed' | 'quality'>(null);
+  const sw = usePlayerSwitches();      // R184 item 3: presentation switches (app-enforced)
 
   // a new video: the same player, a new source (the person's sound and speed stay)
   useEffect(() => { if (source) send({ t: 'load', source: { ...source, hasCaptions: captions.length > 0 }, startAt }); else send({ t: 'close' }); }, [source?.uri]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -36,7 +38,8 @@ export function MediaPlayer({ source, captions = [], autoPlay = true, startAt, o
   }, [player]);
   // the state drives the player, never the other way round
   useEffect(() => { try { player.muted = s.muted; player.playbackRate = s.speed; } catch {} }, [player, s.muted, s.speed]);
-  useEffect(() => { if (s.status === 'ready' && autoPlay) send({ t: 'play' }); }, [s.status === 'ready']);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (source && !sw.soundOnDefault) send({ t: 'mute', on: true }); }, [source?.uri, sw.soundOnDefault]);      // R184 item 3: sound starts off when the switch says so
+  useEffect(() => { if (s.status === 'ready' && autoPlay && sw.autoplay) send({ t: 'play' }); }, [s.status === 'ready']);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { try { if (s.status === 'playing') player.play(); else if (s.status === 'paused' || s.status === 'ended') player.pause(); } catch {} }, [player, s.status]);
   useEffect(() => { if (s.status === 'loading' && s.tries > 0) try { player.replace(clipSource(src)); } catch {} }, [s.status, s.tries]);   // eslint-disable-line react-hooks/exhaustive-deps
   const seek = (to: number) => { send({ t: 'seek', to }); try { player.currentTime = Math.max(0, to); } catch {} };
@@ -58,9 +61,9 @@ export function MediaPlayer({ source, captions = [], autoPlay = true, startAt, o
       <Text style={st.txt}>{clock(s.position)} / {clock(s.length)}</Text>
       <View style={{ flex: 1 }} />
       <Pressable onPress={() => send({ t: 'mute' })} accessibilityRole="button" accessibilityState={{ selected: s.muted }}><Text style={st.btn}>{s.muted ? $t("app.components.MediaPlayer.unmute", "Sound on") : $t("app.components.MediaPlayer.mute", "Mute")}</Text></Pressable>
-      <Pressable onPress={() => setMenu(menu === 'speed' ? null : 'speed')} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.speed", "Speed")}><Text style={st.btn}>{s.speed}×</Text></Pressable>
+      {sw.speedChip ? <Pressable onPress={() => setMenu(menu === 'speed' ? null : 'speed')} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.speed", "Speed")}><Text style={st.btn}>{s.speed}×</Text></Pressable> : null}
       {renditions.length ? <Pressable onPress={() => setMenu(menu === 'quality' ? null : 'quality')} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.quality", "Quality")}><Text style={st.btn}>{quality === 'auto' ? $t("app.components.MediaPlayer.auto", "Auto") : quality}</Text></Pressable> : null}
-      {captions.length ? <Pressable onPress={() => send({ t: 'captions' })} accessibilityRole="button" accessibilityState={{ selected: s.captions }}><Text style={[st.btn, !s.captions && st.off]}>CC</Text></Pressable> : null}
+      {captions.length && sw.captions ? <Pressable onPress={() => send({ t: 'captions' })} accessibilityRole="button" accessibilityState={{ selected: s.captions }}><Text style={[st.btn, !s.captions && st.off]}>CC</Text></Pressable> : null}
       <Pressable onPress={() => send({ t: 'fullscreen' })} accessibilityRole="button" accessibilityLabel={s.fullscreen ? $t("app.components.MediaPlayer.exit_full", "Exit full screen") : $t("app.components.MediaPlayer.full", "Full screen")}><Text style={st.btn}>{s.fullscreen ? '⤡' : '⤢'}</Text></Pressable>
       {onClose ? <Pressable onPress={() => { send({ t: 'close' }); onClose(); }} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaPlayer.close", "Close")}><Icon name="close" size={22} color="#fff" /></Pressable> : null}
     </View>

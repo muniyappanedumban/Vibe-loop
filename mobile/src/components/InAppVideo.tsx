@@ -8,6 +8,7 @@ import { VideoView, useVideoPlayer } from 'expo-video';
 import { C, R, S, T } from '../theme/tokens';
 import { t as $t } from '../lib/config';
 import { clipSource } from '../lib/showUrl';
+import { usePlayerSwitches } from '../lib/playerSwitches';
 
 const SPEEDS = [0.5, 1, 1.5, 2];
 
@@ -16,7 +17,8 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
   const [failed, setFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [speed, setSpeed] = useState(1);
-  const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; p.playbackRate = 1; });
+  const sw = usePlayerSwitches();      // R184 item 3: presentation switches (app-enforced)
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; p.playbackRate = 1; p.muted = !sw.soundOnDefault; });
   useEffect(() => {
     setFailed(false); setLoading(true);
     let sub: any;
@@ -51,13 +53,13 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
             {loading ? <View style={st.loading} pointerEvents="none"><ActivityIndicator color="#FFFFFF" /><Text style={st.msg}>{$t('app.components.InAppVideo.loading', 'Loading')}</Text></View> : null}
           </View>
         )}
-        <View style={st.speeds} accessibilityRole="radiogroup">
+        {sw.speedChip ? <View style={st.speeds} accessibilityRole="radiogroup">
           {SPEEDS.map(v => (
             <Pressable key={v} onPress={() => pick(v)} accessibilityRole="radio" accessibilityState={{ selected: speed === v }} accessibilityLabel={`${v}x`} style={[st.chip, speed === v && st.chipOn]}>
               <Text style={[st.chipT, speed === v && st.chipTOn]}>{v}x</Text>
             </Pressable>
           ))}
-        </View>
+        </View> : null}
       </View>
     </MoModal>
   );
