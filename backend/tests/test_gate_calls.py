@@ -4,6 +4,7 @@ import pytest
 import app
 from app import makerchecker as MC
 from app.db import SessionLocal
+from tests.test_ad_creatives import fake_provider  # noqa: F401
 pytestmark = pytest.mark.usefixtures("dated")   # payouts are for known adults (39 sweep); the seed people have no date
 
 def _calls():
@@ -120,6 +121,16 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     assert r.status_code == 202, r.text      # paid for: always a second person
     v = client.get("/admin/settings-registry", headers=admin).json()["version"]      # R168 VibeGovern: a privacy, safety or money setting rule always waits for a second person
     assert client.put("/admin/settings-registry", headers=admin, json={"rules": {"shield.private": {"default": True}}, "was": v, "reason": "gate calls"}).status_code == 202
+    rule = client.get("/admin/features/where/polls", headers=admin).json()      # location rules, the feature stop and the emergency switch: a second person
+    assert client.put("/admin/features/where/polls", headers=admin, json={"reason": "gate calls", "version": rule["version"], "state": {"KA": "off"}}).status_code == 202
+    assert client.put("/admin/features/where/polls/emergency", headers=admin, json={"off": True, "reason": "gate calls", "version": rule["stopVersion"]}).status_code == 202
+    ev = client.get("/admin/features/where-emergency", headers=admin).json()["version"]
+    assert client.put("/admin/features/where-emergency", headers=admin, json={"off": True, "reason": "gate calls", "version": ev}).status_code == 202
+    from tests.test_campaign_budget import _active      # a running campaign's budget raise: a second person when it is big
+    monkeypatch.setitem(BASE["features"], "adsBudgetChange", True); cache.clear()
+    cp = _active(client, admin, riya)
+    assert client.put("/admin/ads/policy", headers=admin, json={"budgetSecondPersonAbove": 100}).status_code == 200
+    assert client.put(f"/business/campaigns/{cp['id']}/budget", headers=riya, json={"budget": 400000, "reason": "gate calls"}).status_code == 202
     assert TARGETS - set(asked) == set()
 
 
@@ -157,3 +168,4 @@ def test_a_newly_needed_certificate_waits_while_approvals_are_on(client, admin):
     assert r.status_code == 202, r.text
     got = client.get("/admin/trust/rules", headers=admin).json()
     assert got["professions"]["doctor"]["items"]["selfie"] == "optional"      # not Needed until the second person approves
+
