@@ -4,7 +4,7 @@
 // Run: node scripts/check-hush-ad-surfaces.mjs
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../src');
-const ALLOWED = { 'chat/screens/Chats.tsx': 'ChatList', 'chat/screens/People.tsx': 'Vibes', 'chat/screens/Channels.tsx': 'Channels' };   // the one list screen per file
+const ALLOWED = { 'chat/screens/Chats.tsx': 'ChatListClassic', 'chat/screens/People.tsx': 'Vibes', 'chat/screens/Channels.tsx': 'Channels' };   // the one list screen per file (Chats.tsx: ChatListClassic, renamed by the appLayoutV2 split)
 const FORBIDDEN_FN = /^(ChatRoom|Conversation|.*Call.*|Vault.*|.*Lock.*|.*Pay.*|Checkout|Wallet|.*Security.*|TwoFactor|Devices|Support|Help.*|SignIn|Recovery|Sealed.*)$/;
 const bad = [];
 const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => {
