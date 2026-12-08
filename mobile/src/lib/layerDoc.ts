@@ -4,21 +4,46 @@
 import { place, ANCHORS, MARGIN, type Placeable } from './placement';
 
 export type EdLayer = Placeable & { kind: string; value: string; src?: string; color?: string; photo?: number; [k: string]: unknown };
-export type LHist = { past: EdLayer[][]; now: EdLayer[]; future: EdLayer[][] };
+export type LHist = { past: EdLayer[][]; now: EdLayer[]; future: EdLayer[][]; live?: boolean; start?: EdLayer[] };   // live: a drag/pinch in progress (lBegin…lEnd)
 export const LHISTORY = 50;
+/** Stable layer id (R187, for lock/selection/reorder): made with the layer, kept through edits, undo/redo and reorder, new on
+ *  duplicate; a list without ids (old drafts, editors) gets them on the way in. App-only: layerBody never sends it. */
+let seq = 0;
+export const newLayerId = () => `l${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const hasId = (l: EdLayer) => typeof l.id === 'string' && !!l.id;
+/** A layer without an id takes the id of the layer at its place in `prev` (an editor that rebuilt the list), if that id is free; else a new one. */
+export const withIds = (list: EdLayer[], prev: EdLayer[] = []): EdLayer[] => {
+  if (list.every(hasId)) return list;
+  const used = new Set(list.filter(hasId).map(l => l.id));
+  return list.map((l, i) => { if (hasId(l)) return l; const p = prev[i]?.id; const id = typeof p === 'string' && p && !used.has(p) ? p : newLayerId(); used.add(id); return { ...l, id }; });
+};
 
-export const lNew = (layers: EdLayer[] = []): LHist => ({ past: [], now: layers, future: [] });
+export const lNew = (layers: EdLayer[] = []): LHist => ({ past: [], now: withIds(layers), future: [] });
 const step = (h: LHist, now: EdLayer[]): LHist => (now === h.now ? h : { past: [...h.past, h.now].slice(-LHISTORY), now, future: [] });
-export const lUndo = (h: LHist): LHist => (h.past.length ? { past: h.past.slice(0, -1), now: h.past[h.past.length - 1], future: [h.now, ...h.future] } : h);
-export const lRedo = (h: LHist): LHist => (h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h);
+export const lUndo = (g: LHist): LHist => { const h = lEnd(g); return (h.past.length ? { past: h.past.slice(0, -1), now: h.past[h.past.length - 1], future: [h.now, ...h.future] } : h); };   // Undo mid-gesture closes the gesture first
+export const lRedo = (g: LHist): LHist => { const h = lEnd(g); return (h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1) } : h); };
 export const canUndo = (h: LHist) => h.past.length > 0;
 export const canRedo = (h: LHist) => h.future.length > 0;
 
+/** Same layers, compared by value (a recolour that changes nothing, an editor that rebuilds the list). */
+export const sameList = (a: EdLayer[], b: EdLayer[]) => a === b || (a.length === b.length && a.every((x, i) => JSON.stringify(x) === JSON.stringify(b[i])));
+/** A whole new list from an editor (LayerEditor, MagicPick, a style change) as one undo step; an equal list (by value) is no step. */
+export const lSet = (h: LHist, raw: EdLayer[]) => { const list = withIds(raw, h.now); return (sameList(h.now, list) ? h : h.live ? { ...h, now: list } : step(h, list)); };
+/** One undo step per gesture (bg vibeloop4/vibeloop1). lBegin only remembers where the gesture started: past, future and the cap
+ *  are untouched, so a touch that changes nothing changes nothing (Redo kept, oldest step kept). lLive moves the list each frame.
+ *  lEnd records ONE step from the start list, and only when the result differs (by value). */
+export const lBegin = (h: LHist): LHist => (h.live ? h : { ...h, live: true, start: h.now });
+export const lLive = (h: LHist, list: EdLayer[]): LHist => (h.live ? { ...h, now: withIds(list, h.now) } : lSet(h, list));
+export const lEnd = (h: LHist): LHist => {
+  if (!h.live) return h;
+  const start = h.start ?? h.now, base = { past: h.past, now: start, future: h.future };
+  return sameList(start, h.now) ? base : step(base, h.now);
+};
 /** Each is one undo step. i = the layer's place in the list (the list order is the draw order: later is on top). */
-export const addLayer = (h: LHist, l: EdLayer) => step(h, [...h.now, l]);
+export const addLayer = (h: LHist, l: EdLayer) => step(h, withIds([...h.now, l]));
 export const updateLayer = (h: LHist, i: number, patch: Partial<EdLayer>) => (h.now[i] ? step(h, h.now.map((l, k) => (k === i ? { ...l, ...patch } : l))) : h);
 export const removeLayer = (h: LHist, i: number) => (h.now[i] ? step(h, h.now.filter((_, k) => k !== i)) : h);
-export const duplicateLayer = (h: LHist, i: number) => (h.now[i] ? step(h, [...h.now.slice(0, i + 1), { ...h.now[i] }, ...h.now.slice(i + 1)]) : h);
+export const duplicateLayer = (h: LHist, i: number) => (h.now[i] ? step(h, [...h.now.slice(0, i + 1), { ...h.now[i], id: newLayerId() }, ...h.now.slice(i + 1)]) : h);
 const moveTo = (h: LHist, i: number, j: number) => {
   if (!h.now[i]) return h; const k = Math.max(0, Math.min(h.now.length - 1, j)); if (k === i) return h;
   const xs = [...h.now]; const [x] = xs.splice(i, 1); xs.splice(k, 0, x); return step(h, xs);
@@ -67,3 +92,14 @@ export function exportWords(a: ExportAnswer, layers: EdLayer[], W: number, H: nu
 /** The "not available" state: anchors, sizes, picture layers and exports need features.exportLayers exactly true. */
 export const available = (features: Record<string, unknown> | undefined) => features?.exportLayers === true;
 export const offReason = 'Saving text and stickers into the photo isn’t available right now. They still show in VibeLoop.';
+
+/** One drag frame of layer i (R187, vibeloop1): the finger's point (px, centre of the layer) snaps to the 9 anchors, the centre lines
+ *  and the safe area; a snapped anchor is saved as that anchor (placement rule), otherwise as a custom centre (fractions). Returns the
+ *  history moved live (no undo step; call lBegin before and lEnd after) and the guide lines to draw (null = none). */
+export function dragLayer(h: LHist, i: number, pt: Pt, W: number, H: number, aspect = 1) {
+  const l = h.now[i]; if (!l) return { h, guides: { x: null as number | null, y: null as number | null, anchor: null as string | null } };
+  const p = place(l, W, H, aspect), s = snap(pt, snapTargets(W, H, p.w, p.h));
+  const x = s.x ?? pt.x, y = s.y ?? pt.y;
+  const moved: EdLayer = s.anchor ? { ...l, anchor: s.anchor as any, x: undefined, y: undefined } : { ...l, anchor: undefined, x: x / W, y: y / H };
+  return { h: lLive(h.live ? h : lBegin(h), h.now.map((q, k) => (k === i ? moved : q))), guides: s };
+}
