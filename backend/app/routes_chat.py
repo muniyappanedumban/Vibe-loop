@@ -593,6 +593,11 @@ class MsgIn(BaseModel):
 def send(cid: str, b: MsgIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     return send_into(db, get_conv(db, cid, u), b, u)
 
+def attachment_flag(media_kind: str | None) -> str:
+    """R184 item 4: the switch for a chat attachment by its media kind (photo, video, or any other file as a document)."""
+    return {"image": "chatPhotos", "video": "chatVideos", "audio": "voiceNotes"}.get(media_kind or "", "chatDocuments")      # an audio file is a voice note: voiceNotes, not documents
+
+
 def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = None, broadcast: bool = False, dry: bool = False, defer: bool = False, checked: bool = False):
     """The one message-send path (all checks: privacy/blocks, trust, group tools, feature switches, attachment owner/size/type).
     `ref` lets callers such as Blink replies (routes_v6.reply_spark) attach context; it never overrides a contact/peek ref.
@@ -655,6 +660,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         from .gif_library import is_shared_gif
         if not mf or (mf.owner_id != u.id and not (kind == "file" and is_shared_gif(db, mf.id))): raise HTTPException(400, "Upload the file first")
         if mf.kind == "sealed": raise HTTPException(400, "An encrypted file goes only inside an encrypted message")
+        if kind == "file" and not feature(db, u, attachment_flag(mf.kind)): raise HTTPException(403, "That kind of file is switched off in chats")      # R184 item 4
         from .transfer_limits import fits_section; fits_section(db, u, mf, "hush")   # R96: a chat is Hush, whatever the upload claimed
         from .user_app import setting as ua_setting
         if mf.size and mf.size > ua_setting(db, "limits.fileMaxMB", u) * 1024 * 1024: raise HTTPException(413, f"Files in chats must be {ua_setting(db, 'limits.fileMaxMB', u)} MB or smaller")
@@ -676,6 +682,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
             extra_kw["ref"] = {**moment_ref(db, b.showSec, b.replay), **snap_look(db, u, b.look)}
         elif not dry: grant_media(db, mf.id, c.id)     # a dry pass grants nothing: a later check's commit would keep it
     elif kind == "contact":
+        if not feature(db, u, "chatContacts"): raise HTTPException(403, "Sharing contacts in chats is switched off")      # R184 item 4: before the lookup
         t = db.get(M.User, b.contactId or "")
         if not t or t.suspended or (t.profile or {}).get("hidden") or blocked_between(db, u.id, t.id): raise HTTPException(404, "Can't share that person")
         extra_kw["ref"] = {"type": "contact", "id": t.id, "handle": t.handle, "name": t.name}; text = text or f"{t.name} (@{t.handle.lstrip('@')})"

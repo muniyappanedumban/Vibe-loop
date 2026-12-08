@@ -106,6 +106,10 @@ META.update({k: ("core", "vibeloop9", "normal", []) for k in ("appLinks", "bluep
                                                               "noticeGrouping", "onboardingV2", "realtime", "rtlLayout", "settingsSearch")})
 META.update({k: ("glow", "vibeloop9", "normal", []) for k in ("blog", "hlsRenditions", "mediaDownloads", "news", "polls", "richReplies")})
 META["postsDownloads"] = ("glow", "vibeloop5", "normal", ["mediaDownloads"])
+META["chatPhotos"] = ("core", "vibeloop5", "normal", [])   # R184 item 4: photos in chats
+META["chatVideos"] = ("core", "vibeloop5", "normal", [])   # R184 item 4: videos in chats
+META["chatDocuments"] = ("core", "vibeloop5", "normal", [])   # R184 item 4: documents in chats
+META["chatContacts"] = ("core", "vibeloop5", "normal", [])   # R184 item 4: contact cards in chats
 META["playerSpeedChip"] = ("glow", "vibeloop5", "normal", [])   # R184 item 3: app-enforced presentation (no server check)
 META["playerAutoplay"] = ("glow", "vibeloop5", "normal", [])   # R184 item 3: app-enforced presentation
 META["playerSoundOn"] = ("glow", "vibeloop5", "normal", [])   # R184 item 3: app-enforced presentation

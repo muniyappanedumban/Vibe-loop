@@ -27,7 +27,7 @@ RELEASED_MOTIONS = set("""
 
 
 # R184 items 2 and 3 (vibeloop1): released surfaces, ON on purpose. The switch only lets admin turn them off.
-R184_RELEASED = {"postsDownloads", "postsSave", "playerSpeedChip", "playerAutoplay", "playerSoundOn"}   # reason: released surface; the switch only lets admin turn it off
+R184_RELEASED = {"postsDownloads", "postsSave", "playerSpeedChip", "playerAutoplay", "playerSoundOn", "chatPhotos", "chatVideos", "chatDocuments", "chatContacts"}   # reason: released surface; the switch only lets admin turn it off
 
 def test_released_features_stay_on_and_nothing_else_starts_on():
     on = {k for k, v in CR.BASE["features"].items() if v is True}
