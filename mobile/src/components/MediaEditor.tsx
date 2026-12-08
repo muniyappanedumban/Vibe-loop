@@ -13,7 +13,7 @@ import { LENSES } from './Lens';
 import { offeredFor } from '../lib/lensFx';
 import { usePresets, useAdminPresets, MAX_PRESETS } from '../lib/presets';
 import { EditedMedia } from './EditedMedia';
-import { Segmented } from './UI';
+import { Chip, Segmented } from './UI';
 import { ASPECTS, MediaEdit, NO_EDIT, TrayItem, toApiEdit, rotatedAr, cropOf } from '../lib/media';
 import { useCovered } from './VaultGate';
 
@@ -106,13 +106,17 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
           </>) : tab === 'filter' ? (<>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }} style={{ marginTop: 12, flexGrow: 0 }}>
               {filters.map(l => (
-                <Pressable key={l.key} onPress={() => set({ filter: l.key })} accessibilityRole="button" accessibilityLabel={`Filter ${l.name}`} accessibilityState={{ selected: e.filter === l.key }} style={{ alignItems: 'center', width: 66 }}>
+                <Pressable key={l.key} onPress={() => set({ filter: l.key })} accessibilityRole="button" accessibilityLabel={`Filter ${l.name}`} accessibilityState={{ selected: (e.filter ?? '').split('@')[0] === l.key }} style={{ alignItems: 'center', width: 66 }}>
                   <View style={[st.fThumb, e.filter === l.key && { borderColor: brand }]}>
                     <EditedMedia uri={it.file.uri} kind="image" edit={{ rotate: e.rotate, flip: e.flip, srcAr: rotatedAr(it.file.width, it.file.height, e.rotate), filter: l.key === 'none' ? undefined : l.key }} width={60} height={74} radius={12} />
                   </View>
                   <Text style={[st.fName, e.filter === l.key && { color: brand }]} numberOfLines={1}>{l.name}</Text>
                 </Pressable>))}
             </ScrollView>
+            {e.filter && e.filter !== 'none' ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'center' }}>
+              <Text style={st.fName}>{$t("app.components.MediaEditor.intensity", "Intensity")}</Text>
+              {[25, 50, 75, 100].map(pct => { const base = e.filter.split('@')[0]; const cur = Math.round(parseFloat(e.filter.split('@')[1] ?? '1') * 100) || 100; return <Chip key={pct} label={`${pct}%`} active={cur === pct} onPress={() => set({ filter: pct === 100 ? base : `${base}@${pct / 100}` })} />; })}
+            </View> : null}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, alignItems: 'center' }} style={{ marginTop: 10, flexGrow: 0 }}>
               <Pressable onPress={() => (e.filter !== 'none' || e.light) && addPreset({ name: presetName(), filter: e.filter, light: e.light })} disabled={e.filter === 'none' && !e.light} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaEditor.save_the_current_filter_and_light_as_my_", "Save the current filter and light as my preset")} style={[st.preset, { borderColor: brand, opacity: e.filter === 'none' && !e.light ? 0.4 : 1 }]}><Text style={[st.presetT, { color: brand }]}>+ Save preset</Text></Pressable>
               {adminPresets.filter(p => LENSES.some(l => l.key === p.filter) && offeredFor(p.filter, it?.file.kind) && (p.filter === 'none' || !allowedFilters || allowedFilters.includes(p.filter))).map(p => (
