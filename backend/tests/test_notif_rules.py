@@ -17,7 +17,7 @@ def test_notif_rules(client, riya, admin, monkeypatch):
     try:
         db.add(M.PushToken(user_id="usr_riya", token="ExponentPushToken[x]", provider="expo", platform="ios"))
         db.add(M.Conv(id="cv_nr1", group=False, members=["usr_riya", "u1"])); db.add(M.Conv(id="cv_nr2", group=True, members=["usr_riya", "u1", "u2"]))
-        u = db.get(M.User, "usr_riya"); u.settings = {**(u.settings or {}), "quietHours": {"on": True, "from": _hour_now(), "to": (_hour_now() + 1) % 24, "tzOffsetMin": 0}}   # the window covers this hour, whatever the clock says (a fixed 0-23 misses 23:00-23:59)
+        u = db.get(M.User, "usr_riya"); u.settings = {**(u.settings or {}), "quietHours": {"on": True, "from": _hour_now(), "to": (_hour_now() + 2) % 24, "tzOffsetMin": 0}}   # the window covers this hour and the next, so a test that starts at xx:59 stays inside it (a fixed 0-23 misses 23:00-23:59)
         db.commit()
     finally: db.close()
     push._send("usr_riya", "message", "Hi", "x", {"params": {"id": "cv_nr1"}}); assert not sent  # quiet hours
