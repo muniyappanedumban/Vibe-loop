@@ -40,7 +40,7 @@ export function EmergencyStopCard({ keys, reason, run, off }: { keys: string[]; 
       <button className="btn sm" disabled={off || !reason || (scope === ALL && cur?.emergencyOff === true)} onClick={() => ask(true)}>Ask to stop</button>
       <button className="btn sm ghost" disabled={off || !reason || (scope === ALL && cur?.emergencyOff !== true)} onClick={() => ask(false)}>Ask to lift</button>
     </div>
-    <p className="muted small">A single feature is stopped India-wide. For one state or district, use the Where card on that feature.</p>
+    <p className="muted small">A single feature is stopped India-wide. For one state or district, use Where on the feature.</p>
     {err ? <p className="small" style={{ color: 'var(--danger, #b00)' }}>{err}</p> : null}
   </Card>;
 }
