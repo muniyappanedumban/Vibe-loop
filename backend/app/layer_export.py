@@ -6,7 +6,7 @@ Sizing is one rule for every kind: the layer's box is `size` × width × `scale`
 is drawn large and fitted to that width, so a word never overflows its box. Then the box turns about its centre by `rot`."""
 import os, tempfile
 from fastapi import APIRouter, Depends, HTTPException, Query
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageOps, ImageDraw, ImageFont
 from sqlalchemy.orm import Session
 from .config_resolver import BASE
 from .db import get_db
@@ -142,6 +142,10 @@ def tile_placed(layer: dict, W: int, H: int, open_image=lambda v: None) -> tuple
     if tile is None or not tile.width or not tile.height: return None
     p = place(layer, W, H, tile.height / tile.width)
     tile = tile.resize((max(1, round(p["w"])), max(1, round(p["h"]))), Image.Resampling.LANCZOS)
+    if layer.get("flipX"): tile = ImageOps.mirror(tile)                 # R187: in the layer's own frame, so a flip turns with it
+    if layer.get("flipY"): tile = ImageOps.flip(tile)
+    if (o := layer.get("opacity")) is not None and float(o) < 1:
+        tile = tile.convert("RGBA"); a = tile.getchannel("A").point(lambda v: round(v * max(0.0, float(o)))); tile.putalpha(a)
     if p["rot"]: tile = tile.rotate(-p["rot"], resample=Image.Resampling.BICUBIC, expand=True)     # clockwise, as on screen
     return tile, round(p["cx"] - tile.width / 2), round(p["cy"] - tile.height / 2)
 

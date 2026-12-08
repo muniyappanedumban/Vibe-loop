@@ -14,7 +14,7 @@ ART = ("marigold", "diya", "kolam", "lotus", "kite", "chai", "rain", "star",
        "pongal", "holi", "rakhi", "crescent")   # L1009 festival stickies (tab vibeloop6), drawn the same way   # drawn in mobile/src/components/CanvasArt.tsx
 THEME = ("petals", "rain", "diyas", "confetti", "stars", "grain")   # moving backgrounds over the picture, drawn live: mobile/src/components/Theme.tsx
 EXTRA = ("anim", "align", "outline", "tag")
-PLACED = ("anchor", "size", "src")      # R187 (features.exportLayers, OFF): one placement rule (placement.py) for preview and export
+PLACED = ("anchor", "size", "src", "opacity", "flipX", "flipY")      # R187 (features.exportLayers, OFF): one placement rule (placement.py) for preview and export
 MEDIA = re.compile(r"^/media/[\w.-]{1,60}$")
 BLINK_MAX = 10
 
@@ -31,6 +31,8 @@ class Sticker(BaseModel):
     anchor: Literal["tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br"] | None = None     # R187: none = x/y is the centre, as before
     size: float | None = Field(default=None, ge=0.02, le=1, allow_inf_nan=False)              # R187: a part of the picture's width
     src: str | None = Field(default=None, max_length=80)                                       # R187: an image layer's own /media/ file
+    opacity: float | None = Field(default=None, ge=0.05, le=1, allow_inf_nan=False)              # R187: none = fully visible
+    flipX: Literal[True] | None = None; flipY: Literal[True] | None = None                         # R187: mirrored in the layer's own frame, before its turn
 
 
 def one_emoji(v: str) -> bool:

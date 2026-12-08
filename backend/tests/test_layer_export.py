@@ -140,3 +140,20 @@ def test_the_light_veil_sits_above_the_lens_as_in_the_preview():
     lensed = 255 + (60 - 255) * 0.35                       # slate over white
     want = lensed * (1 - 0.45)                               # then black at 0.45 over that
     assert abs(at(out, 0.5, 0.5)[0] - round(want)) <= 2, (at(out, 0.5, 0.5), want)
+
+
+def test_golden_opacity_and_flips_land_in_the_exported_picture():
+    """R187: opacity and flipX/flipY are burned the way the layer shows: a flip in the layer's own frame (before its turn), opacity on its alpha."""
+    from PIL import Image
+    from app.layer_export import burn
+    base = Image.new("RGB", (400, 400), "white")
+    def arrow(flip=None, opacity=None):
+        t = Image.new("RGBA", (100, 50), (0, 0, 0, 0)); t.paste((255, 0, 0, 255), (0, 0, 30, 50))           # red block on the left
+        L = {"kind": "image", "value": "a", "src": "/media/a.png", "anchor": "mc", "size": 0.5, "x": 0.5, "y": 0.5}
+        if flip: L[flip] = True
+        if opacity is not None: L["opacity"] = opacity
+        out, skipped = burn(base, [L], lambda v: t.copy()); assert skipped == []; return out.convert("RGB")
+    red = lambda im, x, y: im.getpixel((x, y))[0] > 200 and im.getpixel((x, y))[1] < 60
+    plain = arrow(); assert red(plain, 110, 200) and not red(plain, 290, 200)       # 200 px wide tile at 100..300: red on the left
+    fx = arrow("flipX"); assert red(fx, 290, 200) and not red(fx, 110, 200)        # mirrored: red on the right
+    half = arrow(opacity=0.5).getpixel((110, 200)); assert 120 < half[1] < 136 and half[0] > 250   # red at 50 % over white
