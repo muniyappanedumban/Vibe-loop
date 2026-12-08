@@ -97,3 +97,14 @@ test('dragging a layer snaps, shows guides, saves an anchor or a custom centre, 
   r = D.dragLayer(r.h, 0, { x: 498, y: 502 }, W, H); assert.equal(r.guides.anchor, 'mc'); assert.equal(r.h.now[0].anchor, 'mc');
   h = D.lEnd(r.h); assert.equal(h.past.length, 1); assert.equal(D.lUndo(h).now[0].value, 'a');
 });
+
+test('every layer has a stable id: made once, kept through edits, undo/redo and reorder; new on duplicate; never sent', async () => {
+  let h = D.lNew([T('a'), T('b')]); const [a, b] = h.now.map(l => l.id as string); assert.ok(a && b && a !== b);
+  h = D.updateLayer(h, 0, { color: '#FF0000' }); assert.equal(h.now[0].id, a);
+  h = D.lSet(h, h.now.map(l => ({ ...l, x: 0.2 }))); assert.deepEqual(h.now.map(l => l.id), [a, b]);
+  h = D.toFront(h, 0); assert.deepEqual(h.now.map(l => l.id), [b, a]);
+  h = D.lRedo(D.lUndo(h)); assert.deepEqual(h.now.map(l => l.id), [b, a]);
+  h = D.duplicateLayer(h, 0); assert.equal(h.now.length, 3); assert.ok(h.now[1].id !== b && h.now[0].id === b);
+  h = D.lSet(h, [...h.now, T('new')]); assert.ok(h.now[3].id && !h.now.slice(0, 3).some(l => l.id === h.now[3].id));
+  const { layerBody } = await import('../src/lib/layers'); assert.equal((layerBody(h.now[0] as any) as any).id, undefined);
+});
