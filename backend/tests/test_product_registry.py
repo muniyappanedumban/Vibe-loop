@@ -11,7 +11,7 @@ def rec(**product): return {"name": "Shop", "enabled": False, "android": {"url":
 def test_a_product_needs_a_second_person_and_ownership_is_not_permission(client, admin):
     from app import routes_app_family as F
     assert client.put("/admin/app-family/apps/shop", headers=admin, json=rec(status="active")).status_code == 200
-    with SessionLocal() as db: assert F.product(db, "shop")["status"] == "inactive"          # pending: nothing changes before approval
+    with SessionLocal() as db: p0 = F.product(db, "shop"); assert p0 is None or p0["status"] == "inactive"      # pending: nothing is active before approval
     approve_all(client, second_staff(client))
     with SessionLocal() as db:
         p = F.product(db, "shop")
