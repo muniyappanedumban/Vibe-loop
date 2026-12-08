@@ -69,8 +69,8 @@ export function useLocalCopy(kind: string, body: DraftBody, media: LocalDraft['m
   useEffect(() => {
     if (!on || !worthSaving) return;
     clearTimeout(timer.current);
-    const changed = Date.now();
-    timer.current = setTimeout(() => { if (stopped >= changed) return; AsyncStorage.setItem(LOCAL_KEY(kind, me()), JSON.stringify({ kind, body, media, draftId, at: Date.now() } satisfies LocalDraft)).catch(() => {}); }, 400);
+    const changed = Date.now(), who = me();      // the account as it was when the words changed: a switch within 400 ms can't move them to another account
+    timer.current = setTimeout(() => { if (stopped >= changed || me() !== who) return; AsyncStorage.setItem(LOCAL_KEY(kind, who), JSON.stringify({ kind, body, media, draftId, at: Date.now() } satisfies LocalDraft)).catch(() => {}); }, 400);
     return () => clearTimeout(timer.current);
   }, [key, kind, worthSaving, on]);
   return on;
