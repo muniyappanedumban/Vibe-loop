@@ -42,7 +42,7 @@ export function CanvasText({ stickers, photo = 0, base = 26, play = true }: { st
       {theme ? <Theme theme={theme} play={play} /> : null}
       {list.map((s, i) => (
         // lines in the lower half grow upwards from their anchor, so a two-line bottom caption never runs off the photo
-        <View key={i} style={[{ position: 'absolute', left: 0, right: 0, alignItems: 'center', transform: [{ rotate: `${s.rot ?? 0}deg` }] },
+        <View key={i} style={[{ position: 'absolute', left: 0, right: 0, alignItems: 'center', transform: [{ rotate: `${s.rot ?? 0}deg` }], ...(s.opacity != null && s.opacity < 1 ? { opacity: Math.max(0.05, s.opacity) } : {}) },
           s.y > 0.5 ? { bottom: `${(1 - s.y) * 100}%` } : { top: `${s.y * 100}%` }]}>
           <Anim l={s}>{s.kind === 'art' ? <View style={{ marginLeft: `${(s.x - 0.5) * 200}%` as any }}><CanvasArt art={s.value} size={base * 2.4 * (s.scale ?? 1)} /></View>
             : <Typed l={s} lines={2} style={[st.t, { fontSize: base * (s.scale ?? 1), color: s.color ?? '#FFFFFF', marginLeft: `${(s.x - 0.5) * 200}%` as any }, s.align ? { textAlign: s.align } : null, s.outline ? st.o : null]} />}</Anim>
