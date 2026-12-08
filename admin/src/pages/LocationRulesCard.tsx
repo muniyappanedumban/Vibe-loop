@@ -17,6 +17,7 @@ export function LocationRulesCard({ k, off, reason, run }: { k: string; off: boo
   const { Card } = KIT;
   const base = `/admin/features/where/${encodeURIComponent(k)}`;
   const [rule, setRule] = useState<Rule>({});
+  const [version, setVersion] = useState<string | undefined>(undefined);
   const [states, setStates] = useState<Place[]>([]);
   const [stateQ, setStateQ] = useState('');
   const [st, setSt] = useState('');
@@ -29,7 +30,7 @@ export function LocationRulesCard({ k, off, reason, run }: { k: string; off: boo
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    api<{ rule: Rule }>(base).then(r => setRule(r.rule ?? {})).catch(() => setRule({}));
+    api<{ rule: Rule; version: string }>(base).then(r => { setRule(r.rule ?? {}); setVersion(r.version); }).catch(() => setRule({}));
     api<Place[]>('/geo/states').then(setStates).catch(() => setStates([]));
   }, [base]);
   useEffect(() => {
@@ -82,7 +83,7 @@ export function LocationRulesCard({ k, off, reason, run }: { k: string; off: boo
       <button className="btn sm ghost" disabled={off} onClick={addCircle}>Add circle</button></div>
     <p className="muted small">Emergency and rule changes: "Takes effect on every server at the next request (shared cache). A single local dev server without Redis can lag up to CONFIG_CACHE_TTL_SEC."</p>
     <p className="muted small">{(rule.radius ?? []).length} circle(s) on this feature. A circle only matches a person who chose a point; no device location is read.</p>
-    <div className="row mt"><button className="btn sm" disabled={off || !reason} onClick={() => run(() => api(base, { method: 'PUT', body: { reason, ...rule } }), 'Sent for a second admin')}>Ask for these places</button>
+    <div className="row mt"><button className="btn sm" disabled={off || !reason} onClick={() => run(() => api(base, { method: 'PUT', body: { reason, version, ...rule } }), 'Sent for a second admin')}>Ask for these places</button>
       <button className="btn sm ghost" disabled={off} onClick={() => setRule({})}>Clear all places</button></div>
 
     <h4 className="mt">Look up the effective decision</h4>

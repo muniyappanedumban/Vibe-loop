@@ -63,7 +63,8 @@ def test_a_rule_waits_for_a_second_person_then_applies_and_shows_in_the_effectiv
     with SessionLocal() as db:
         G.ensure_seed(db)
         db.query(M.KV).filter(M.KV.ns == "featureWhere").delete(); db.commit()
-    r = client.put("/admin/features/where/polls", json={"reason": "test rule", "state": {"KA": "off"}}, headers=admin)
+    v = client.get("/admin/features/where/polls", headers=admin).json()["version"]
+    r = client.put("/admin/features/where/polls", json={"reason": "test rule", "version": v, "state": {"KA": "off"}}, headers=admin)
     assert r.status_code == 202
     with SessionLocal() as db:
         assert LR.load(db)["rules"] == {}
@@ -75,7 +76,8 @@ def test_a_rule_waits_for_a_second_person_then_applies_and_shows_in_the_effectiv
 
 
 def test_the_emergency_switch_needs_a_second_person(client, admin):
-    r = client.put("/admin/features/where-emergency", json={"off": True, "reason": "test emergency"}, headers=admin)
+    v = client.get("/admin/features/where-emergency", headers=admin).json()["version"]
+    r = client.put("/admin/features/where-emergency", json={"off": True, "reason": "test emergency", "version": v}, headers=admin)
     assert r.status_code == 202
     with SessionLocal() as db: assert LR.load(db)["emergencyOff"] is False
 
@@ -100,3 +102,100 @@ def test_the_admin_can_read_the_current_rule(client, admin):
         LR.apply_rules(db, "polls", {"country": {}, "state": {"KA": "off"}, "district": {}, "area": {}, "radius": []}, SimpleNamespace(handle="owner"))
     got = client.get("/admin/features/where/polls", headers=admin).json()
     assert got["rule"]["state"] == {"KA": "off"} and got["key"] == "polls"
+
+
+def test_the_emergency_state_says_who_and_when(client, admin):
+    with SessionLocal() as db:
+        LR.set_emergency(db, {"off": False, "reason": "test state"}, SimpleNamespace(handle="owner"))
+    got = client.get("/admin/features/where-emergency", headers=admin).json()
+    assert got["emergencyOff"] is False and got["by"] == "owner" and got["at"]
+
+
+def _country(db, key):
+    return ((LR.load(db)["rules"].get(key) or {}).get("country") or {}).get("IN")
+
+
+def test_a_feature_stop_is_lifted_back_to_what_was_there(client, admin):
+    with SessionLocal() as db:
+        LR.apply_rules(db, "polls", {"country": {"IN": "off"}, "state": {}, "district": {}, "area": {}, "radius": []}, SimpleNamespace(handle="owner"))
+        LR.set_feature_emergency(db, {"key": "polls", "off": True, "reason": "stop test"}, SimpleNamespace(handle="owner"))
+        assert _country(db, "polls") == "off"
+        LR.set_feature_emergency(db, {"key": "polls", "off": False, "reason": "lift test"}, SimpleNamespace(handle="owner"))
+        assert _country(db, "polls") == "off"
+
+
+def test_a_feature_stop_with_nothing_before_is_lifted_to_nothing(client, admin):
+    with SessionLocal() as db:
+        LR.apply_rules(db, "tips", {"country": {}, "state": {"KA": "off"}, "district": {}, "area": {}, "radius": []}, SimpleNamespace(handle="owner"))
+        LR.set_feature_emergency(db, {"key": "tips", "off": True, "reason": "stop test"}, SimpleNamespace(handle="owner"))
+        assert _country(db, "tips") == "off"
+        LR.set_feature_emergency(db, {"key": "tips", "off": False, "reason": "lift test"}, SimpleNamespace(handle="owner"))
+        assert _country(db, "tips") is None
+        assert LR.load(db)["rules"]["tips"]["state"] == {"KA": "off"}
+
+
+def test_a_lift_with_no_recorded_stop_changes_nothing(client, admin):
+    with SessionLocal() as db:
+        LR.apply_rules(db, "stories", {"country": {"IN": "off"}, "state": {}, "district": {}, "area": {}, "radius": []}, SimpleNamespace(handle="owner"))
+        LR.set_feature_emergency(db, {"key": "stories", "off": False, "reason": "lift test"}, SimpleNamespace(handle="owner"))
+        assert _country(db, "stories") == "off"
+
+
+def test_a_rule_that_changed_since_the_request_is_refused(client, admin):
+    from fastapi import HTTPException
+    owner = SimpleNamespace(handle="owner")
+    with SessionLocal() as db:
+        LR.apply_rules(db, "polls", {"country": {}, "state": {"KA": "off"}, "district": {}, "area": {}, "radius": []}, owner)
+        base = LR._rule_ver(db, "polls")
+        LR.apply_rules(db, "polls", {"country": {}, "state": {"MH": "off"}, "district": {}, "area": {}, "radius": []}, owner)
+        try: LR.apply_rules(db, "polls", {"country": {}, "state": {"TN": "off"}, "district": {}, "area": {}, "radius": []}, owner, "stale", base); raise AssertionError("accepted a stale rule")
+        except HTTPException as e: assert e.status_code == 409 and e.detail == LR.STALE
+        assert LR.load(db)["rules"]["polls"]["state"] == {"MH": "off"}
+
+
+def test_a_stale_feature_stop_is_refused(client, admin):
+    from fastapi import HTTPException
+    owner = SimpleNamespace(handle="owner")
+    with SessionLocal() as db:
+        base = LR._feature_ver(db, "tips")
+        LR.set_feature_emergency(db, {"key": "tips", "off": True, "reason": "first", "base": base}, owner)
+        try: LR.set_feature_emergency(db, {"key": "tips", "off": True, "reason": "second", "base": base}, owner); raise AssertionError("accepted a stale stop")
+        except HTTPException as e: assert e.status_code == 409
+
+
+def test_pending_requests_are_listed_for_the_feature(client, admin):
+    v = client.get("/admin/features/where/polls", headers=admin).json()["stopVersion"]
+    r = client.put("/admin/features/where/polls/emergency", json={"off": True, "reason": "pending test", "version": v}, headers=admin)
+    assert r.status_code == 202
+    got = client.get("/admin/features/where/polls/pending", headers=admin).json()
+    assert any(p["key"] == "polls" and p["target"] == "location.feature_emergency" and p["asked"] for p in got["pending"]), got
+
+
+def test_a_write_on_an_old_read_is_refused_and_a_current_one_is_asked(client, admin):
+    old = client.get("/admin/features/where/polls", headers=admin).json()["version"]
+    with SessionLocal() as db:
+        LR.apply_rules(db, "polls", {"country": {}, "state": {"RJ": "off"}, "district": {}, "area": {}, "radius": []}, SimpleNamespace(handle="owner"))
+    stale = client.put("/admin/features/where/polls", json={"reason": "old read", "version": old, "state": {"KA": "off"}}, headers=admin)
+    assert stale.status_code == 409 and stale.json()["detail"] == LR.CHANGED
+    current = client.get("/admin/features/where/polls", headers=admin).json()["version"]
+    ok = client.put("/admin/features/where/polls", json={"reason": "current read", "version": current, "state": {"KA": "off"}}, headers=admin)
+    assert ok.status_code == 202
+
+
+def test_an_emergency_on_an_old_read_is_refused(client, admin):
+    old = client.get("/admin/features/where-emergency", headers=admin).json()["version"]
+    with SessionLocal() as db:
+        LR.set_emergency(db, {"off": True, "reason": "moved on"}, SimpleNamespace(handle="owner"))
+    stale = client.put("/admin/features/where-emergency", json={"off": True, "reason": "old read", "version": old}, headers=admin)
+    assert stale.status_code == 409 and stale.json()["detail"] == LR.CHANGED
+    current = client.get("/admin/features/where-emergency", headers=admin).json()["version"]
+    assert client.put("/admin/features/where-emergency", json={"off": True, "reason": "current read", "version": current}, headers=admin).status_code == 202
+
+
+def test_a_write_without_a_version_is_refused(client, admin):
+    r = client.put("/admin/features/where/polls", json={"reason": "no version", "state": {"KA": "off"}}, headers=admin)
+    assert r.status_code == 422 and "version missing" in r.text
+    r = client.put("/admin/features/where-emergency", json={"off": True, "reason": "no version"}, headers=admin)
+    assert r.status_code == 422 and "version missing" in r.text
+    r = client.put("/admin/features/where/polls/emergency", json={"off": True, "reason": "no version"}, headers=admin)
+    assert r.status_code == 422 and "version missing" in r.text

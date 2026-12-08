@@ -165,7 +165,8 @@ NOT_OPENED = {          # routes no id opens in this test: the canary says nothi
     # 6a274fcc: each streams ONE uploaded file (MediaFile bytes) that stands in that case's own evidence list; never message text. Opening them
     # needs a planted upload inside a ticket/org/person case, which this sweep doesn't make. Access rules: test_media_unpublished.
     "/admin/case-files/ticket/{cid}/{name}", "/admin/case-files/org/{cid}/{name}", "/admin/case-files/person/{cid}/{name}",
-    "/admin/case-files/report/{cid}/{name}", "/admin/blink-limits/{sid}/file", "/admin/access/people/{uid}/groups"}      # the same: one picture of a reported post or Blink (view-once), behind an open report
+    "/admin/case-files/report/{cid}/{name}", "/admin/blink-limits/{sid}/file", "/admin/access/people/{uid}/groups",
+    "/admin/features/where/{key}/people/{uid}/effective"}      # the sweep's ids aren't feature keys; test_person_effective_is_proven checks it with a real feature and uid      # the same: one picture of a reported post or Blink (view-once), behind an open report
 # /admin/access/people/{uid}/groups (R132, access.groups_of): the names of the access groups staff put a person in, from KV access_groups; no message text
 PARTS = 23      # 45 addresses after the develop merge (2 Dec), about 30-55 s each with the larger id list: two per part, under the 300 s mark below
 def part_of(every, part): return [p for n, p in enumerate(every) if n % PARTS == part]
@@ -218,3 +219,16 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
     assert not leaks, leaks[:20]
     assert never <= NOT_OPENED, f"no id opens these, so nothing is proven about them: {sorted(never - NOT_OPENED)}"
     assert opened >= {p for p in paths if p in ("/admin/privacy/users/{uid}/export", "/admin/speakup/{tid}")}, "the known ways to message text were not reached"
+
+
+def test_person_effective_is_proven(client, admin, riya, monkeypatch):
+    """The per-person location view: staff with config.read opens it with a real person id and the read is logged; a normal account is refused."""
+    from app import models as M
+    from app.db import SessionLocal
+    uid = real_ids(client, admin)[0]
+    got = client.get(f"/admin/features/where/polls/people/{uid}/effective", headers=admin)
+    assert got.status_code == 200 and got.json()["key"] == "polls", got.text
+    with SessionLocal() as db:
+        row = db.query(M.Audit).filter(M.Audit.action == "feature.where.effective_read", M.Audit.detail.like(f"polls uid={uid}%")).first()
+        assert row is not None
+    assert client.get(f"/admin/features/where/polls/people/{uid}/effective", headers=riya).status_code in (401, 403)

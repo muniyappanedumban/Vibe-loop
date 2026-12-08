@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { RolloutCard, type Rollout } from './RolloutCard';
 import { LocationRulesCard } from './LocationRulesCard';
+import { EmergencyStopCard } from './EmergencyStopCard';
 import { KIT } from '../App';
 
 type Reg = { key: string; module?: string; default?: boolean; sensitivity?: string; dependsOn?: string[]; sides?: string[] };
@@ -65,6 +66,7 @@ export function SwitchDesk() {
 
   return (
     <div className="grid">
+      <EmergencyStopCard keys={(reg ?? []).map(x => x.key)} reason={reason.trim()} run={run} off={busy} />
       <Card title={`Switches · ${reg ? reg.length : '…'} known to the server`}>
         <input aria-label="Search switches" placeholder="Search by key or module (glow, hush, core…)" value={q} onChange={e => setQ(e.target.value)} />
         {err && !v ? <p className="muted">{err}</p> : null}
