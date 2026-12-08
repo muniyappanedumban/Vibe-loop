@@ -87,6 +87,10 @@ KEPT = {
         "GET /conv/{cid}/messages/{mid}/download"],
     "a group's own sticker labels: words and one of our drawings; who added one is a keyed hash, never a person (L736 Inside Joke, tab vibeloop6)": [
         "GET /conv/{cid}/stickers", "POST /conv/{cid}/stickers", "DELETE /conv/{cid}/stickers/{sid}"],
+    "Ads Manager running-campaign budget (R177, bg vibeloop3, 8 Dec): PUT /business/campaigns/{cid}/budget is a business-role-gated route on the advertiser's own campaign "
+    "(lower: campaigns.write; raise: the owner only). The answer is the campaign's own record; a raise above the admin threshold answers 202 with the approval request, which names the "
+    "business's campaign and the amount, not a person who is leaving. Behind adsBudgetChange (OFF)": [
+        "PUT /business/campaigns/{cid}/budget"],
     "Ads Manager ad groups (tab vibeloop3): PUT /business/campaigns/{cid}/groups answers the campaign's owner with their own groups, placements, targeting words and their own creatives; nobody else is named": [
         "PUT /business/campaigns/{cid}/groups"],
     "Glow Business (R169, tab vibeloop3): the plan tiers are VibeLoop's own plans set by staff (plan_json names no person); PUT /business/community answers the business owner with a Town they run themselves (community_of checks owner_id), so nobody else is named": [
