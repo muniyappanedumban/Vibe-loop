@@ -136,3 +136,13 @@ def test_a_registration_survives_dropping_an_old_key(client, riya, on, monkeypat
     assert want(client, u1, False).status_code == 200 and want(client, u1).status_code == 200 and want(client, riya).status_code == 200
     monkeypatch.setenv("CONTACT_HMAC_KEYS", "key-new")
     assert ids(ask(client, riya, A)) == ["u1"]
+
+
+def test_search_by_name_is_findable_only_and_escapes_wildcards(client, riya, on):
+    with SessionLocal() as db: name = db.get(M.User, "u1").name
+    assert client.get("/me/contacts/search", headers=riya, params={"q": name[:4]}).status_code == 403
+    want(client, riya)
+    assert client.get("/me/contacts/search", headers=riya, params={"q": "ab"}).status_code == 422
+    assert "u1" in [x["id"] for x in client.get("/me/contacts/search", headers=riya, params={"q": name[:4]}).json()["items"]]
+    assert client.get("/me/contacts/search", headers=riya, params={"q": "%%%"}).json()["items"] == []
+    assert client.get("/me/contacts/search", headers=riya, params={"q": "zzzqqq"}).json()["items"] == []

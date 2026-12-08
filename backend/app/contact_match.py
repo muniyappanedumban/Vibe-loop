@@ -15,7 +15,7 @@ Rotation: prepend the new key. Registrations are made under the first key, and m
 listed until the people registered under it have turned finding on again; only then may it be removed. Removing it earlier silently stops
 their matches."""
 import hashlib, hmac, os
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -89,3 +89,19 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     rows = db.scalars(select(M.User).where(M.User.id.in_(hit), M.User.phone_verified == True, M.User.id != u.id, M.User.id.in_(here(u)), away_sql(M.User.id, u.id),  # noqa: E712
                                            M.User.id.in_(select(M.KV.key).where(M.KV.ns == NS))).order_by(M.User.handle))
     return {"items": [person_json(x) for x in rows if is_known_adult(x) and not leaving(x) and findable(db, x.id)]}
+
+
+@router.get("/me/contacts/search")
+def search_people(q: str = Query("", min_length=3, max_length=40), req: Request = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Find people who turned finding on by name or @ID (min 3 letters). Switched off with contactMatch; ten at most a call."""
+    from .leaving import away_sql, leaving
+    from .routes_search2 import here, person_json
+    _on(db, u)
+    if not findable(db, u.id) or not u.phone_verified or not is_known_adult(u): raise HTTPException(403, "Let people find you by your number first. It works both ways")
+    enforce_daily("contact_search", u.id)
+    esc = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_").strip()
+    pat = f"%{esc}%"
+    rows = db.scalars(select(M.User).where(M.User.id != u.id, M.User.phone_verified == True, M.User.id.in_(here(u)), away_sql(M.User.id, u.id),  # noqa: E712
+                                           M.User.id.in_(select(M.KV.key).where(M.KV.ns == NS)),
+                                           M.User.handle.ilike(pat, escape="\\") | M.User.name.ilike(pat, escape="\\")).order_by(M.User.handle).limit(40)).all()
+    return {"items": [person_json(x) for x in rows if is_known_adult(x) and not leaving(x) and findable(db, x.id)][:10]}
