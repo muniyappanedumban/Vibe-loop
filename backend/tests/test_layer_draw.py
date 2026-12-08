@@ -114,3 +114,58 @@ def test_a_bad_tool_colour_or_width_is_refused():
     with pytest.raises(Exception): Sticker(**base, strokes=[{"tool": "pen", "width": 0.5, "points": [[0, 0], [1, 1]]}])
     with pytest.raises(Exception): Sticker(**base, strokes=[{"tool": "pen", "points": [[0, 0], [1.2, 1]]}])   # outside the box
     _refused([Sticker(**base, strokes=[{"tool": "pen", "color": "red", "points": [[0, 0], [1, 1]]}])])
+
+
+@pytest.mark.parametrize("W,H", [(1000, 1000), (2000, 2000), (1080, 1920), (320, 568)])
+def test_the_same_drawing_lands_at_the_same_place_at_any_size(W, H):
+    """The box and the stroke are fractions of the picture, so the stroke's edges sit at the same fraction of the picture at any size
+    and shape: a full phone picture, a square, a double size and a small one."""
+    layer = {"kind": "draw", "value": "draw", "aspect": 1.0, "size": 0.8, "x": 0.5, "y": 0.5,
+             "strokes": [stroke("pen", [[0, 0.5], [1, 0.5]], width=0.05)]}
+    img = burn(Image.new("RGB", (W, H), "white"), [layer])[0]
+    half = 0.05 * 0.8 * W / 2                                 # half the stroke's width, in pixels at this size
+    assert px(img, W // 2, H // 2) == RED                      # the middle of the stroke
+    assert px(img, W // 2, round(H / 2 - 1.6 * half)) == WHITE  # beyond the stroke's edge, above the middle
+    assert px(img, round(0.15 * W), H // 2) == RED              # inside the stroke, a fraction of the way along
+    assert px(img, round(0.05 * W), H // 2) == WHITE            # before the box's left edge (the box starts at 0.1 of the picture)
+
+
+def test_an_erased_stroke_is_not_in_the_export():
+    """The eraser (layerDoc.eraseFromLayer, in the app) saves the strokes without the one it removed; the export draws exactly what is saved."""
+    top = stroke("pen", [[0, 0.2], [1, 0.2]]); bottom = stroke("pen", [[0, 0.8], [1, 0.8]])
+    both = export({"kind": "draw", "value": "draw", "aspect": 1.0, "size": 0.8, "x": 0.5, "y": 0.5, "strokes": [top, bottom]})
+    assert px(both, 500, 260) == RED and px(both, 500, 740) == RED
+    erased = export({"kind": "draw", "value": "draw", "aspect": 1.0, "size": 0.8, "x": 0.5, "y": 0.5, "strokes": [bottom]})
+    assert px(erased, 500, 260) == WHITE and px(erased, 500, 740) == RED
+
+
+def test_no_more_than_ten_drawings_on_one_photo_and_each_photo_has_its_own():
+    from app.layers import Sticker, check
+    def items(n, photo=0): return [Sticker(kind="draw", value="draw", x=0.5, y=0.5, size=0.5, aspect=1.0, photo=photo,
+                                            strokes=[{"tool": "pen", "points": [[0, 0.5], [1, 0.5]]}]) for _ in range(n)]
+    assert len(check(items(10), False, placed=True, draw=True)) == 10
+    with pytest.raises(HTTPException) as e: check(items(11), False, placed=True, draw=True)
+    assert e.value.status_code == 400
+    assert len(check(items(10, 0) + items(10, 1), False, placed=True, draw=True)) == 20   # ten on each of two photos is fine
+
+
+def test_an_r90_drawing_becomes_one_draw_layer_per_photo_with_the_agreed_mapping():
+    from app.layer_draw import from_r90
+    R90 = [{"color": "#FF0000", "width": 36, "photo": 0, "points": [0.1, 0.5, 0.9, 0.5]},
+           {"color": "#00FF00", "width": 4, "photo": 1, "points": [0.1, 0.1, 0.2, 0.2]},
+           {"color": "bad", "width": 4, "photo": 0, "points": [0, 0, 1, 1]}]          # a bad colour is skipped
+    L = from_r90(R90, 0, 1.5)
+    assert L["kind"] == "draw" and L["photo"] == 0 and L["aspect"] == 1.5 and L["size"] == 1 and (L["x"], L["y"]) == (0.5, 0.5)
+    assert L["strokes"] == [{"tool": "pen", "color": "#FF0000", "width": 0.1, "opacity": 1, "points": [[0.1, 0.5], [0.9, 0.5]]}]   # 36 / 360
+    assert from_r90(R90, 1, 1)["strokes"][0]["color"] == "#00FF00"                       # only photo 1's strokes
+    assert from_r90(R90, 5, 1) is None and from_r90("nope", 0, 1) is None
+
+
+def test_the_converted_layer_passes_the_same_checks_as_a_new_one():
+    from app.layer_draw import from_r90
+    from app.layers import Sticker, check
+    L = from_r90([{"color": "#FF0000", "width": 40, "photo": 0, "points": [0, 0, 1, 1] * 300}], 0, 1.0)   # 600 points: thinned to 400
+    assert len(L["strokes"][0]["points"]) == 400 and L["strokes"][0]["points"][0] == [0, 0] and L["strokes"][0]["points"][-1] == [1, 1]
+    out = check([Sticker(**{k: v for k, v in L.items() if k in ("kind", "value", "x", "y", "scale", "rot", "color", "photo", "size", "aspect", "strokes")})],
+                False, placed=True, draw=True)
+    assert out[0]["strokes"][0]["width"] == round(40 / 360, 4)

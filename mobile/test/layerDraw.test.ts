@@ -56,3 +56,17 @@ test('the eraser on a layer with nothing left says so: the layer goes', () => {
   const v = D.makeStroke('pen', '#FF0000', 0.05, 1, [[0.5, 0], [0.5, 1]])!;
   assert.equal(D.eraseFromLayer(D.drawLayer([v], 1) as any, [0.5, 0.5], 0.05), null);
 });
+
+test('an R90 drawing becomes one draw layer per photo, with the same mapping as the server (layer_draw.from_r90)', () => {
+  const R90 = [{ color: '#FF0000', width: 36, photo: 0, points: [0.1, 0.5, 0.9, 0.5] },
+               { color: '#00FF00', width: 4, photo: 1, points: [0.1, 0.1, 0.2, 0.2] },
+               { color: 'bad', width: 4, photo: 0, points: [0, 0, 1, 1] }];
+  const L = D.fromR90(R90, 0, 1.5) as any;
+  assert.equal(L.kind, 'draw'); assert.equal(L.photo, 0); assert.equal(L.aspect, 1.5); assert.equal(L.size, 1);
+  assert.deepEqual(L.strokes, [{ tool: 'pen', color: '#FF0000', width: 0.1, opacity: 1, points: [[0.1, 0.5], [0.9, 0.5]] }]);
+  assert.equal((D.fromR90(R90, 1, 1) as any).strokes[0].color, '#00FF00');
+  assert.equal(D.fromR90(R90, 5, 1), null); assert.equal(D.fromR90('nope', 0, 1), null);
+  const big = D.fromR90([{ color: '#FF0000', width: 40, photo: 0, points: Array.from({ length: 1000 }, (_, i) => (i % 2 ? 1 : 0)) }], 0, 1) as any;
+  assert.equal(big.strokes[0].points.length, 400);                                         // 500 points: thinned to the stroke limit, first and last kept
+  assert.deepEqual(big.strokes[0].points[0], [0, 1]);
+});

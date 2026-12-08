@@ -24,6 +24,9 @@ TOOLS = ("pen", "marker", "highlighter", "line", "arrow", "circle", "rect")
 SHAPE_TOOLS = ("line", "arrow", "circle", "rect")      # exactly two points: the start and the end (or two corners)
 UNIT = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 DRAW_POINTS = 4000      # all points of one drawing together: keeps the saved JSON small
+MAX_POINTS_PER_STROKE = 400
+MAX_STROKES_PER_LAYER = 200
+DRAW_LAYERS_MAX = 10    # drawings on one photo; the total layers are capped by routes_signature.STICKERS_MAX
 
 
 class Stroke(BaseModel):
@@ -31,7 +34,7 @@ class Stroke(BaseModel):
     color: str = "#000000"
     width: float = Field(default=0.01, ge=0.002, le=0.2, allow_inf_nan=False)      # a part of the layer's width
     opacity: float = Field(default=1, ge=0.05, le=1, allow_inf_nan=False)
-    points: list[tuple[UNIT, UNIT]] = Field(min_length=2, max_length=400)
+    points: list[tuple[UNIT, UNIT]] = Field(min_length=2, max_length=MAX_POINTS_PER_STROKE)
 
 
 class Sticker(BaseModel):
@@ -48,7 +51,7 @@ class Sticker(BaseModel):
     src: str | None = Field(default=None, max_length=80)                                       # R187: an image layer's own /media/ file
     opacity: float | None = Field(default=None, ge=0.05, le=1, allow_inf_nan=False)              # R187: none = fully visible
     flipX: Literal[True] | None = None; flipY: Literal[True] | None = None                         # R187: mirrored in the layer's own frame, before its turn
-    strokes: list[Stroke] | None = Field(default=None, max_length=200)                              # R187 DRAW: the drawing's strokes
+    strokes: list[Stroke] | None = Field(default=None, max_length=MAX_STROKES_PER_LAYER)                              # R187 DRAW: the drawing's strokes
     aspect: float | None = Field(default=None, ge=0.2, le=5, allow_inf_nan=False)                 # R187 DRAW: the box's height / width
 
 
@@ -94,6 +97,8 @@ def check(items: list[Sticker], extras: bool, teen_public: bool = False, placed:
             if teen_public: raise HTTPException(400, "Place tags aren't available on public posts for under-18s")
         out.append({"kind": s.kind, "value": v, "x": round(s.x, 4), "y": round(s.y, 4), "scale": s.scale, "rot": s.rot, "color": s.color, "photo": s.photo, **new, **pl})
     if sum(x["kind"] == "theme" for x in out) > 1: raise HTTPException(400, "One theme per picture")
+    for ph in {x.get("photo", 0) for x in out if x["kind"] == "draw"}:    # per photo: each picture keeps up to DRAW_LAYERS_MAX drawings
+        if sum(x["kind"] == "draw" and x.get("photo", 0) == ph for x in out) > DRAW_LAYERS_MAX: raise HTTPException(400, f"At most {DRAW_LAYERS_MAX} drawings on one photo")
     return out
 
 def words(stickers) -> str:

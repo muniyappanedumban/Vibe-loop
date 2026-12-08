@@ -113,6 +113,7 @@ export type Tool = 'pen' | 'marker' | 'highlighter' | 'line' | 'arrow' | 'circle
 export const TOOLS: Tool[] = ['pen', 'marker', 'highlighter', 'line', 'arrow', 'circle', 'rect'];
 export const SHAPE_TOOLS: Tool[] = ['line', 'arrow', 'circle', 'rect'];      // exactly two points: the start and the end (or two corners)
 export const MAX_STROKES = 200, MAX_POINTS = 400, MAX_DRAW_POINTS = 4000;     // the server's limits (layers.py)
+export const MAX_STROKES_PER_LAYER = MAX_STROKES, MAX_POINTS_PER_STROKE = MAX_POINTS;
 export type Stroke = { tool: Tool; color: string; width: number; opacity: number; points: [number, number][] };
 
 const unit = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
@@ -173,4 +174,31 @@ export function addStroke(layer: EdLayer, s: Stroke): EdLayer {
 export function eraseFromLayer(layer: EdLayer, p: [number, number], radius: number): EdLayer | null {
   const left = eraseStrokes((layer.strokes as Stroke[] | undefined) ?? [], p, radius, Number(layer.aspect) || 1);
   return left.length ? { ...layer, strokes: left } : null;
+}
+
+/** One draw layer for one photo's R90 strokes (post.canvas.drawing, DrawPad), or null when it has none that are valid. The same mapping as
+ *  backend/app/layer_draw.py from_r90: width / 360 (R90 draws a stroke at width × box/360), a pen, opacity 1, the points as they are, the
+ *  stroke limits. Malformed strokes are skipped, never a crash. Runs only when the author opens a post to edit and saves it again. */
+export function fromR90(drawing: unknown, photo: number, aspect: number): EdLayer | null {
+  if (!Array.isArray(drawing)) return null;
+  const strokes: Stroke[] = []; let total = 0;
+  for (const s of drawing as any[]) {
+    if (strokes.length >= MAX_STROKES_PER_LAYER) break;
+    if (!s || typeof s !== 'object' || Number(s.photo ?? 0) !== photo || !/^#[0-9A-Fa-f]{6}$/.test(String(s.color))) continue;
+    const f = s.points;
+    if (!Array.isArray(f) || f.length < 4 || f.length % 2 || f.some((n: unknown) => typeof n !== 'number' || n < 0 || n > 1)) continue;
+    let pts: [number, number][] = [];
+    for (let i = 0; i < f.length; i += 2) pts.push([f[i], f[i + 1]]);
+    if (pts.length > MAX_POINTS_PER_STROKE) {                                   // an even pick that keeps the first and the last point
+      const step = (pts.length - 1) / (MAX_POINTS_PER_STROKE - 1);
+      pts = Array.from({ length: MAX_POINTS_PER_STROKE }, (_, i) => pts[Math.round(i * step)]);
+    }
+    if (total + pts.length > MAX_DRAW_POINTS) break;
+    total += pts.length;
+    const w = Math.round(Math.min(0.2, Math.max(0.002, Number(s.width) / 360)) * 10000) / 10000;
+    const st = makeStroke('pen', String(s.color), w, 1, pts);
+    if (st) strokes.push(st);
+  }
+  if (!strokes.length) return null;
+  return { ...drawLayer(strokes, aspect, { x: 0.5, y: 0.5, size: 1 }), photo };
 }
