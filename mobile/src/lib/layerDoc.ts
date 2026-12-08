@@ -14,6 +14,8 @@ export const lRedo = (h: LHist): LHist => (h.future.length ? { past: [...h.past,
 export const canUndo = (h: LHist) => h.past.length > 0;
 export const canRedo = (h: LHist) => h.future.length > 0;
 
+/** A whole new list from an editor (LayerEditor, MagicPick, a style change) as one undo step; the same list is no step. */
+export const lSet = (h: LHist, list: EdLayer[]) => step(h, list);
 /** Each is one undo step. i = the layer's place in the list (the list order is the draw order: later is on top). */
 export const addLayer = (h: LHist, l: EdLayer) => step(h, [...h.now, l]);
 export const updateLayer = (h: LHist, i: number, patch: Partial<EdLayer>) => (h.now[i] ? step(h, h.now.map((l, k) => (k === i ? { ...l, ...patch } : l))) : h);

@@ -42,3 +42,17 @@ test('the export answer in words, and the not-available state', () => {
   assert.equal(w.size, '1080 × 1350'); assert.equal(w.notes.length, 2); assert.match(w.notes[0].text, /an emoji/);
   assert.equal(D.available({ exportLayers: true }), true); assert.equal(D.available({}), false); assert.equal(D.available(undefined), false);
 });
+
+test('a whole new list from an editor is one undo step; the same list is none (Studio lift)', () => {
+  let h = D.lNew([T('a')]); const same = h.now;
+  assert.equal(D.lSet(h, same), h);
+  h = D.lSet(h, [T('a'), T('b')]); h = D.lSet(h, [T('b')]);
+  assert.deepEqual(D.lUndo(h).now.map(l => l.value), ['a', 'b']); assert.deepEqual(D.lUndo(D.lUndo(h)).now.map(l => l.value), ['a']);
+});
+
+test('Studio keeps its layers in the layerDoc history, with the same setLayers shape as before', async () => {
+  const { readFileSync } = await import('node:fs'); const s = readFileSync(new URL('../src/screens/Studio.tsx', import.meta.url), 'utf8');
+  assert.match(s, /const \[lh, setLh\] = useState<LHist>\(\(\) => lNew\(\[\]\)\); const layers = lh\.now/);
+  assert.match(s, /setLh\(h => lSet\(h, \(typeof v === 'function' \? v\(h\.now/);
+  assert.doesNotMatch(s, /useState<Layer\[\]>\(\[\]\)/);
+});
