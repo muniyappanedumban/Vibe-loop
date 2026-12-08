@@ -243,7 +243,7 @@ def run(cmd: list[str]):
     # R187 G7: the same call, reporting how far it is (seconds of output) while it works; errors go to a file, so no pipe can fill up
     import tempfile, threading
     with tempfile.TemporaryFile("w+") as err:
-        pr = subprocess.Popen([cmd[0], "-progress", "pipe:1", "-nostats", *cmd[1:]], stdout=subprocess.PIPE, stderr=err, text=True,
+        pr = subprocess.Popen([cmd[0], "-progress", "pipe:1", "-nostats", *cmd[1:]], stdout=subprocess.PIPE, stderr=err, text=True,  # nosemgrep: dangerous-subprocess-use-tainted-env-args -- list args, no shell, no user text (titles via textfile)
                               start_new_session=True)      # its own process group: a kill reaches every child that holds the pipe
         late = threading.Event()
         def kill_all():
@@ -262,7 +262,7 @@ def run(cmd: list[str]):
         except BaseException:
             kill_all(); pr.wait(); raise
         finally: clock.cancel()
-        if late.is_set(): raise subprocess.TimeoutExpired(cmd, left)
+        if late.is_set(): raise subprocess.TimeoutExpired(cmd, left)  # nosemgrep: dangerous-subprocess-use-tainted-env-args -- the same list args, no shell, no user text
         if pr.returncode != 0:
             err.seek(0); raise FFmpegError((err.read() or "ffmpeg failed").strip()[-400:])
 
