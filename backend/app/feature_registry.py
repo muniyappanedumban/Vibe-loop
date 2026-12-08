@@ -643,13 +643,13 @@ def _where_text(p: dict) -> str:
     off = ",".join((ex.get("states") or []) + (ex.get("cities") or [])) or "-"
     return f" · where: states {inc}, cities {cities}, exclude {off}"
 
-def where_for(db: Session, u, rolls: dict) -> dict:
+def where_for(db: Session, u, rolls: dict, raw: dict | None = None) -> dict:
     """What apply() needs about the person's place: the place itself (looked up only when a live rollout or a location rule can use it;
     no GPS), the location rules and the emergency switch. Cached once per request on the user object."""
     from . import location_rules as LR
     cached = getattr(u, "_where_ctx", None) if u is not None else None
     if cached is not None: return cached
-    ld = LR.load(db)
+    ld = LR.load(db, raw)      # raw: the row as resolve() already holds it (cached with the config); None reads it
     names = any(r.get("states") or r.get("cities") or (r.get("exclude") or {}).get("states") or (r.get("exclude") or {}).get("cities") for r in rolls.values())
     place = None
     if u is not None and (names or LR.any_rules(ld)):

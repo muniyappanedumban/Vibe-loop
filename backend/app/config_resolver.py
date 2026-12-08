@@ -651,7 +651,7 @@ def followers(db: Session, uid: str) -> int:
     return db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == uid)) or 0
 
 META_KEY = "cfg:meta"
-META_KEYS = ("layers", "zones", "slabs", "langs", "ver", "camps", "schedules", "rollouts", "holds", "modes", "rules", "userToggles")      # every key _meta builds: a cached meta missing one is a miss (a partial write)
+META_KEYS = ("layers", "zones", "slabs", "langs", "ver", "camps", "schedules", "rollouts", "holds", "modes", "rules", "userToggles", "where")      # every key _meta builds: a cached meta missing one is a miss (a partial write)
 GEN_KEY = "cfg:gen"      # one shared counter (Redis INCR), raised after every committed config change: one clock for every host
 
 
@@ -675,7 +675,8 @@ def _meta(db: Session) -> dict:
             "camps": (kv(db, "appcfg", "themeCampaigns") or {}).get("items", []),
             "schedules": (kv(db, "appcfg", "featureSchedules") or {}).get("items", []),
             "rollouts": kv(db, "appcfg", "featureRollouts") or {}, "holds": kv(db, "appcfg", "featureHolds") or {}, "modes": kv(db, "appcfg", "featureModes") or {}, "rules": kv(db, "appcfg", "featureRules") or {},
-            "userToggles": kv(db, "appcfg", "featureUserToggle") or {}}
+            "userToggles": kv(db, "appcfg", "featureUserToggle") or {},
+            "where": kv(db, "featureWhere", "all") or {}}      # R185 location rules and the emergency switch: read with the rest, so a warm resolve asks the database nothing
 
 def invalidate(db: Session | None = None):
     """Drop the cached config inputs. Called by every config write (routes_config.bump). With a session, the session is marked
@@ -749,7 +750,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     from . import feature_registry as FR  # §04: protected keys, holds, dependencies, per-user rollout cohorts (deny wins)
     rolls = m.get("rollouts") or {}
     feats, _ = FR.apply(cfg["features"], rolls, m.get("holds") or {}, user.id if user else None,
-                        m.get("modes") or {}, cfg.get("modules") or {}, client, FR.where_for(db, user, rolls))
+                        m.get("modes") or {}, cfg.get("modules") or {}, client, FR.where_for(db, user, rolls, m.get("where")))
     cfg = overlay({**cfg, "features": feats})
     from .feature_center import switchable   # R44/AD7: what people may switch off for themselves: the rules' userOff (and the old store, read as it)
     return nav_tabs(_REM.served({**cfg, "featureModes": FR.modes_out(m.get("modes") or {}, cfg["features"]),

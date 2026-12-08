@@ -23,8 +23,10 @@ LEVELS = ("country", "state", "district", "area")
 MAX_RADIUS = 50
 
 
-def load(db: Session) -> dict:
-    r = db.get(M.KV, ROW); v = (r.value if r else None) or {}
+def load(db: Session, raw: dict | None = None) -> dict:
+    """raw: the row's value as the cached config holds it (config_resolver._meta "where"); without it the row is read."""
+    if raw is None: r = db.get(M.KV, ROW); raw = r.value if r else None
+    v = raw or {}
     return {"emergencyOff": v.get("emergencyOff") is True, "rules": v.get("rules") if isinstance(v.get("rules"), dict) else {}}
 
 
@@ -122,7 +124,7 @@ def apply_rules(db: Session, key: str, rule: dict, a, reason: str = "") -> None:
     if any(rule.get(l) for l in LEVELS) or rule.get("radius"): rules[key] = rule
     else: rules.pop(key, None)
     row.value = {"emergencyOff": v.get("emergencyOff") is True, "rules": rules}
-    audit(db, a.handle, "feature.where", f"{key}: {_text(rule)} ({reason})"[:300]); db.commit()
+    audit(db, a.handle, "feature.where", f"{key}: {_text(rule)} ({reason})"[:300]); __import__('app.config_resolver', fromlist=['invalidate']).invalidate(db); db.commit()
 
 
 @router.put("/admin/features/where-emergency")
@@ -139,7 +141,7 @@ def set_emergency(db: Session, p: dict, a) -> None:
     row = kv_lock(db, ROW[0], ROW[1], {"emergencyOff": False, "rules": {}})
     v = dict(row.value or {})
     row.value = {"emergencyOff": p.get("off") is True, "rules": v.get("rules") or {}}
-    audit(db, a.handle, "feature.emergency", f"off={p.get('off') is True} ({p.get('reason', '')})"[:300]); db.commit()
+    audit(db, a.handle, "feature.emergency", f"off={p.get('off') is True} ({p.get('reason', '')})"[:300]); __import__('app.config_resolver', fromlist=['invalidate']).invalidate(db); db.commit()
 
 
 def effective_view(key: str, state: str = "", district: str = "", pin: str = "", lat: float | None = None, lng: float | None = None,
