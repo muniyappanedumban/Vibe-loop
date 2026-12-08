@@ -45,6 +45,11 @@ def _forget(db: Session, uid: str) -> None:
         if (old := db.get(M.KV, (HNS, r.value))): db.delete(old)
         db.delete(r)
 
+def findable_ids(db: Session, uids) -> set[str]:
+    """One query for all candidates: who of these turned finding on."""
+    ids = list(uids)
+    return {k for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == NS, M.KV.key.in_(ids))).all() if v is True} if ids else set()
+
 def findable(db: Session, uid: str) -> bool:
     r = db.get(M.KV, (NS, uid)); return bool(r) and r.value is True
 
@@ -86,9 +91,10 @@ def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     if not nums: return {"items": []}
     hit = set(db.scalars(select(M.KV.value).where(M.KV.ns == HNS, M.KV.key.in_(_macs(nums, keys)))).all())
     if not hit: return {"items": []}
-    rows = db.scalars(select(M.User).where(M.User.id.in_(hit), M.User.phone_verified == True, M.User.id != u.id, M.User.id.in_(here(u)), away_sql(M.User.id, u.id),  # noqa: E712
-                                           M.User.id.in_(select(M.KV.key).where(M.KV.ns == NS))).order_by(M.User.handle))
-    return {"items": [person_json(x) for x in rows if is_known_adult(x) and not leaving(x) and findable(db, x.id)]}
+    rows = list(db.scalars(select(M.User).where(M.User.id.in_(hit), M.User.phone_verified == True, M.User.id != u.id, M.User.id.in_(here(u)), away_sql(M.User.id, u.id),  # noqa: E712
+                                           M.User.id.in_(select(M.KV.key).where(M.KV.ns == NS))).order_by(M.User.handle)))
+    ok = findable_ids(db, [x.id for x in rows])
+    return {"items": [person_json(x) for x in rows if is_known_adult(x) and not leaving(x) and x.id in ok]}
 
 
 @router.get("/me/contacts/search")
@@ -101,7 +107,8 @@ def search_people(q: str = Query("", min_length=3, max_length=40), req: Request 
     enforce_daily("contact_search", u.id)
     esc = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_").strip()
     pat = f"%{esc}%"
-    rows = db.scalars(select(M.User).where(M.User.id != u.id, M.User.phone_verified == True, M.User.id.in_(here(u)), away_sql(M.User.id, u.id),  # noqa: E712
+    rows = list(db.scalars(select(M.User).where(M.User.id != u.id, M.User.phone_verified == True, M.User.id.in_(here(u)), away_sql(M.User.id, u.id),  # noqa: E712
                                            M.User.id.in_(select(M.KV.key).where(M.KV.ns == NS)),
-                                           M.User.handle.ilike(pat, escape="\\") | M.User.name.ilike(pat, escape="\\")).order_by(M.User.handle).limit(40)).all()
-    return {"items": [person_json(x) for x in rows if is_known_adult(x) and not leaving(x) and findable(db, x.id)][:10]}
+                                           M.User.handle.ilike(pat, escape="\\") | M.User.name.ilike(pat, escape="\\")).order_by(M.User.handle).limit(40)))
+    ok = findable_ids(db, [x.id for x in rows])
+    return {"items": [person_json(x) for x in rows if is_known_adult(x) and not leaving(x) and x.id in ok][:10]}
