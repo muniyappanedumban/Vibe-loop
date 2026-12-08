@@ -2876,6 +2876,7 @@
   "category": "core",
   "place": "Safety and account"
  },
+ "postsSave": {"name": "Save to account", "purpose": "Saving posts and Flicks to your account (new saves; removing a save always works)", "category": "core", "place": "Posts and Flicks"},
  "savedHub": {
   "name": "Starred messages",
   "purpose": "Starred messages beside saved posts",

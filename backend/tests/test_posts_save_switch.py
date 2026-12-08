@@ -37,3 +37,22 @@ def test_posts_save_on_lets_a_save_on(client, riya, admin):
     make_post("sv_post_on")
     switch(client, admin, postsSave=True)
     assert client.post("/edges/save/sv_post_on", headers=riya, json={"on": True}).status_code == 200
+
+
+def test_a_save_of_a_missing_post_is_404_and_writes_no_edge(client, riya, admin):
+    switch(client, admin, postsSave=True)
+    assert client.post("/edges/save/sv_no_such_post", headers=riya, json={"on": True}).status_code == 404
+    with SessionLocal() as db:
+        assert db.get(M.Edge, (riya_id(), "save", "sv_no_such_post")) is None
+
+
+def test_with_the_switch_off_a_missing_post_is_refused_first_and_writes_no_edge(client, riya, admin):
+    """The switch is checked before the post lookup (vibeloop1): OFF refuses with 403 whether or not the post exists; no edge either way."""
+    switch(client, admin, postsSave=False)
+    assert client.post("/edges/save/sv_no_such_post2", headers=riya, json={"on": True}).status_code == 403
+    with SessionLocal() as db:
+        assert db.get(M.Edge, (riya_id(), "save", "sv_no_such_post2")) is None
+
+
+def riya_id():
+    return "usr_riya"

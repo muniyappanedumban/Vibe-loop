@@ -929,6 +929,11 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
         from .ratelimit import enforce_write; enforce_write("edge", u.id, client_ip(req) if req else "", db, u)   # counted, never behind guardian consent
     if kind not in ("follow", "save", "block", "restrict", "join", "remind"): raise HTTPException(400, "Unknown")
     if not target or len(target) > 40 or target == u.id: raise HTTPException(400, "Invalid target")
+    if kind == "save" and isinstance(b, dict) and b.get("on") is True and not db.get(M.Edge, (u.id, kind, target)):
+        # R184 item 2 (vibeloop1): a save of a post that doesn't exist is 404 with no edge, whatever the switch; with postsSave OFF a new save is 403, checked first
+        from .realtime import feature
+        if not feature(db, u, "postsSave"): raise HTTPException(403, "Saving posts is switched off")
+        if db.get(M.Post, target) is None: raise HTTPException(404, "No such post")
     want = b.get("on") if isinstance(b, dict) else None
     if isinstance(b, dict) and "on" in b and not isinstance(want, bool): raise HTTPException(422, "on must be true or false")
     db.scalar(select(M.User.id).where(M.User.id == u.id).with_for_update(key_share=True))   # one change of this person's lists at a time
@@ -950,9 +955,6 @@ def toggle_edge(kind: str, target: str, u: M.User = Depends(current_user), db: S
             for r in pend: db.delete(r)
     elif want and not e and kind in ("save", "join", "remind"):      # undoing any of them, and block and restrict, work with Glow off
         from .v2common import need_glow; need_glow(db, u)
-    if kind == "save" and want and not e and db.get(M.Post, target) is not None:      # R184 item 2: postsSave OFF refuses a new save of a post; taking one off always works
-        from .realtime import feature
-        if not feature(db, u, "postsSave"): raise HTTPException(403, "Saving posts is switched off")
     if want == bool(e): db.commit()
     else:
         if e: db.delete(e)
