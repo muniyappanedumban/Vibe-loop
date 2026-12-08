@@ -145,9 +145,9 @@ CHANGED = "changed since you opened it; reload"
 
 
 def _seen(body: dict, current: str) -> str:
-    """The version the admin read (sent with the write). A write on an older read is refused; without one, the current version is used."""
+    """The version the admin read, sent with the write. A write on an older read is refused; a write without one is refused."""
     v = body.get("version")
-    if v is None: return current
+    if v is None: raise HTTPException(422, "reload and try again (version missing)")
     if v != current: raise HTTPException(409, CHANGED)
     return v
 

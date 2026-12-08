@@ -63,7 +63,8 @@ def test_a_rule_waits_for_a_second_person_then_applies_and_shows_in_the_effectiv
     with SessionLocal() as db:
         G.ensure_seed(db)
         db.query(M.KV).filter(M.KV.ns == "featureWhere").delete(); db.commit()
-    r = client.put("/admin/features/where/polls", json={"reason": "test rule", "state": {"KA": "off"}}, headers=admin)
+    v = client.get("/admin/features/where/polls", headers=admin).json()["version"]
+    r = client.put("/admin/features/where/polls", json={"reason": "test rule", "version": v, "state": {"KA": "off"}}, headers=admin)
     assert r.status_code == 202
     with SessionLocal() as db:
         assert LR.load(db)["rules"] == {}
@@ -75,7 +76,8 @@ def test_a_rule_waits_for_a_second_person_then_applies_and_shows_in_the_effectiv
 
 
 def test_the_emergency_switch_needs_a_second_person(client, admin):
-    r = client.put("/admin/features/where-emergency", json={"off": True, "reason": "test emergency"}, headers=admin)
+    v = client.get("/admin/features/where-emergency", headers=admin).json()["version"]
+    r = client.put("/admin/features/where-emergency", json={"off": True, "reason": "test emergency", "version": v}, headers=admin)
     assert r.status_code == 202
     with SessionLocal() as db: assert LR.load(db)["emergencyOff"] is False
 
@@ -162,7 +164,8 @@ def test_a_stale_feature_stop_is_refused(client, admin):
 
 
 def test_pending_requests_are_listed_for_the_feature(client, admin):
-    r = client.put("/admin/features/where/polls/emergency", json={"off": True, "reason": "pending test"}, headers=admin)
+    v = client.get("/admin/features/where/polls", headers=admin).json()["stopVersion"]
+    r = client.put("/admin/features/where/polls/emergency", json={"off": True, "reason": "pending test", "version": v}, headers=admin)
     assert r.status_code == 202
     got = client.get("/admin/features/where/polls/pending", headers=admin).json()
     assert any(p["key"] == "polls" and p["target"] == "location.feature_emergency" and p["asked"] for p in got["pending"]), got
@@ -187,3 +190,12 @@ def test_an_emergency_on_an_old_read_is_refused(client, admin):
     assert stale.status_code == 409 and stale.json()["detail"] == LR.CHANGED
     current = client.get("/admin/features/where-emergency", headers=admin).json()["version"]
     assert client.put("/admin/features/where-emergency", json={"off": True, "reason": "current read", "version": current}, headers=admin).status_code == 202
+
+
+def test_a_write_without_a_version_is_refused(client, admin):
+    r = client.put("/admin/features/where/polls", json={"reason": "no version", "state": {"KA": "off"}}, headers=admin)
+    assert r.status_code == 422 and "version missing" in r.text
+    r = client.put("/admin/features/where-emergency", json={"off": True, "reason": "no version"}, headers=admin)
+    assert r.status_code == 422 and "version missing" in r.text
+    r = client.put("/admin/features/where/polls/emergency", json={"off": True, "reason": "no version"}, headers=admin)
+    assert r.status_code == 422 and "version missing" in r.text
