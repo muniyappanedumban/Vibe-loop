@@ -80,6 +80,7 @@ export function LocationRulesCard({ k, off, reason, run }: { k: string; off: boo
       <label className="small">radius km <input value={circle.km} onChange={e => setCircle({ ...circle, km: e.target.value })} style={{ width: 70 }} /></label>
       <label className="small"><select value={circle.value} onChange={e => setCircle({ ...circle, value: e.target.value as Mode })}><option value="off">off inside</option><option value="on">on inside</option></select></label>
       <button className="btn sm ghost" disabled={off} onClick={addCircle}>Add circle</button></div>
+    <p className="muted small">Emergency and rule changes: "Takes effect on every server at the next request (shared cache). A single local dev server without Redis can lag up to CONFIG_CACHE_TTL_SEC."</p>
     <p className="muted small">{(rule.radius ?? []).length} circle(s) on this feature. A circle only matches a person who chose a point; no device location is read.</p>
     <div className="row mt"><button className="btn sm" disabled={off || !reason} onClick={() => run(() => api(base, { method: 'PUT', body: { reason, ...rule } }), 'Sent for a second admin')}>Ask for these places</button>
       <button className="btn sm ghost" disabled={off} onClick={() => setRule({})}>Clear all places</button></div>
