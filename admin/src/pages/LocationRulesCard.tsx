@@ -57,8 +57,9 @@ export function LocationRulesCard({ k, off, reason, run }: { k: string; off: boo
   };
   const look = async () => {
     setErr(null); setShown(null);
-    const q = new URLSearchParams({ state: eff.state, district: eff.district, pin: eff.pin, ...(eff.uid ? { uid: eff.uid } : {}) });
-    try { setShown(await api<Effective>(`${base}/effective?${q.toString()}`)); } catch (e) { setErr(e instanceof Error ? e.message : 'Could not look that up.'); }
+    const q = new URLSearchParams({ state: eff.state, district: eff.district, pin: eff.pin });
+    const path = eff.uid ? `${base}/people/${encodeURIComponent(eff.uid)}/effective` : `${base}/effective`;
+    try { setShown(await api<Effective>(`${path}?${q.toString()}`)); } catch (e) { setErr(e instanceof Error ? e.message : 'Could not look that up.'); }
   };
   const shownStates = states.filter(s => `${s.code} ${s.name}`.toLowerCase().includes(stateQ.toLowerCase())).slice(0, 40);
   const shownDists = dists.filter(d => d.name.toLowerCase().includes(distQ.toLowerCase())).slice(0, 40);
@@ -79,6 +80,7 @@ export function LocationRulesCard({ k, off, reason, run }: { k: string; off: boo
       <label className="small">radius km <input value={circle.km} onChange={e => setCircle({ ...circle, km: e.target.value })} style={{ width: 70 }} /></label>
       <label className="small"><select value={circle.value} onChange={e => setCircle({ ...circle, value: e.target.value as Mode })}><option value="off">off inside</option><option value="on">on inside</option></select></label>
       <button className="btn sm ghost" disabled={off} onClick={addCircle}>Add circle</button></div>
+    <p className="muted small">Emergency and rule changes: "Takes effect on every server at the next request (shared cache). A single local dev server without Redis can lag up to CONFIG_CACHE_TTL_SEC."</p>
     <p className="muted small">{(rule.radius ?? []).length} circle(s) on this feature. A circle only matches a person who chose a point; no device location is read.</p>
     <div className="row mt"><button className="btn sm" disabled={off || !reason} onClick={() => run(() => api(base, { method: 'PUT', body: { reason, ...rule } }), 'Sent for a second admin')}>Ask for these places</button>
       <button className="btn sm ghost" disabled={off} onClick={() => setRule({})}>Clear all places</button></div>
