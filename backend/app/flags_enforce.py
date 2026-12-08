@@ -71,6 +71,7 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     ({"POST"}, r"^/conv/self$", "messaging"),
     ({"POST"}, r"^/conv/[^/]+/(messages|messages/batch|planned|pay-request|file-request)$", "messaging"),
     ({"POST"}, r"^/chats/[^/]+/messages$", "messaging"),
+    ({"POST"}, r"^/conv/[^/]+/(batch|catalogue-card|stickers|games|members|guests|rooms|rooms/template|rooms/[^/]+/join)$", "messaging"),      # new chat content, new people, new rooms, a game started
     ({"GET"}, r"^/discovery/.*$", "discovery"),
 ]]
 NEW_FLAGS = ["searchV2", "highlights", "blinkStickers", "wellbeing", "copyrightFlow", "commentsV2",

@@ -29,6 +29,8 @@ def test_code_master_refuses_people_not_staff(client, admin, fresh):
     cfg(client, admin, {"features": {"codeLogin": False}}); cache.clear()
     r = client.post("/auth/otp/request", json={"identifier": "riya@vibeloop.app"})
     assert r.status_code == 403 and "code sign-in" in r.text.lower(), r.text[:200]
-    assert client.post("/auth/otp/request", json={"identifier": "admin@vibeloop.app"}).status_code == 200      # staff still get a code
+    same = client.post("/auth/otp/request", json={"identifier": "admin@vibeloop.app"})      # staff get the same refusal: no way to tell staff from anyone else
+    assert same.status_code == 403 and same.text == r.text, (same.text, r.text)
+    assert client.post("/auth/otp/request", json={"identifier": "nobody@vibeloop.app"}).text == r.text
     cfg(client, admin, {"features": {"codeLogin": True}}); cache.clear()
     assert client.post("/auth/otp/request", json={"identifier": "riya@vibeloop.app"}).status_code == 200
