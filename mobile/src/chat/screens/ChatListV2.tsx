@@ -8,11 +8,13 @@ import { useShown } from '../vault';
 import { CScreen, CTop, CAvatar } from '../ui';
 import { C, R, S, T } from '../../theme/tokens';
 import { t as $t } from '../../lib/config';
+import { date, dateTime } from '../../lib/locale';
 
+// India time, as the classic list shows it (lib/locale pins IST): today shows the time, other days the date.
 const when = (at?: number) => {
   if (!at) return '';
-  const d = new Date(at), now = new Date();
-  return d.toDateString() === now.toDateString() ? d.toTimeString().slice(0, 5) : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const day = (t: number) => date(t, { day: 'numeric', month: 'numeric', year: 'numeric' });
+  return day(at) === day(Date.now()) ? dateTime(at, { hour: '2-digit', minute: '2-digit' }) : date(at, { day: 'numeric', month: 'short' });
 };
 
 export default function ChatListV2({ navigation, onClassic }: { navigation: any; onClassic: () => void }) {
