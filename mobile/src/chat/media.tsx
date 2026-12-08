@@ -15,6 +15,7 @@ import { CC } from './theme';
 import { useCovered } from '../components/VaultGate';
 import { ensurePlaybackMode } from '../lib/sound';
 import { trimOf, correct, nextLook } from '../lib/trim';
+import { usePlayerSwitches } from '../lib/playerSwitches';
 import { untouched } from '../lib/travel';
 import { Look360 } from '../components/Look360';
 import { EditedMedia } from '../components/EditedMedia';
@@ -70,7 +71,8 @@ const fmtDur = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)
 type ViewMedia = { uri: string; kind: 'image' | 'video'; caption?: string; edit?: { trimStart?: number; trimEnd?: number; speed?: number } | null; photoEdit?: any };
 function FullVideo({ uri, edit }: { uri: string; edit?: ViewMedia['edit'] }) {
   const tr = trimOf(edit);
-  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr; p.playbackRate = edit?.speed || 1; if (tr?.a) p.currentTime = tr.a; });
+  const sw = usePlayerSwitches();      // R184 item 3: presentation switches (app-enforced)
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr; p.playbackRate = edit?.speed || 1; p.muted = !sw.soundOnDefault; if (tr?.a) p.currentTime = tr.a; });
   React.useEffect(() => { let on = true; ensurePlaybackMode().then(() => on && safePlay(player)); return () => { on = false; }; }, [player]);
   // the author's trim holds here too: seeking past it or looping goes back to the trimmed start
   React.useEffect(() => {

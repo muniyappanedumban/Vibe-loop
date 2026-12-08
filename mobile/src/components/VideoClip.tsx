@@ -23,6 +23,7 @@ import { Look360 } from './Look360';
 import { FlickParts } from './FlickParts';
 import { Mo } from '../lib/motionKit';
 import { useMotion } from '../lib/motion';
+import { usePlayerSwitches } from '../lib/playerSwitches';
 
 export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon'; until?: number };
 export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; /** R171 video tools (render-time, features.videoTools) */ bright?: number; contrast?: number; saturation?: number; rotate?: 0 | 90 | 180 | 270; quality?: 'auto' | 'hd' | 'sd'; own?: { trimStart: number; trimEnd: number }; denoise?: boolean; loudness?: 'off' | 'auto'; voice?: 'deep' | 'high' | 'robot' | 'echo' };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
@@ -67,7 +68,8 @@ function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay = true, mu
   const [fg, setFg] = useState(AppState.currentState !== 'background');
   useEffect(() => { const sub = AppState.addEventListener('change', st => setFg(st === 'active')); return () => sub.remove(); }, []);
   const [paused, setPaused] = useState(false);   // only the seek bar sets it
-  const wants = autoPlay && active && fg; const playing = wants && !paused;
+  const sw = usePlayerSwitches();      // R184 item 3: presentation switches (app-enforced)
+  const wants = autoPlay && sw.autoplay && active && fg; const playing = wants && !paused;
   const pausedNow = React.useRef(paused); pausedNow.current = paused; const speedNow = React.useRef(1); speedNow.current = edit?.speed || 1;
   const link = React.useRef(new SeekLink()); const sample = React.useRef<PlaySample | null>(null);
   const pauseBy = (p: boolean) => { sample.current?.pause(p); setPaused(p); }; const seekBy = (at: number) => { sample.current?.seeked(Date.now()); link.current.asked(at, Date.now()); };
