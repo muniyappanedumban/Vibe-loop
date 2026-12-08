@@ -100,3 +100,10 @@ def test_the_admin_can_read_the_current_rule(client, admin):
         LR.apply_rules(db, "polls", {"country": {}, "state": {"KA": "off"}, "district": {}, "area": {}, "radius": []}, SimpleNamespace(handle="owner"))
     got = client.get("/admin/features/where/polls", headers=admin).json()
     assert got["rule"]["state"] == {"KA": "off"} and got["key"] == "polls"
+
+
+def test_the_emergency_state_says_who_and_when(client, admin):
+    with SessionLocal() as db:
+        LR.set_emergency(db, {"off": False, "reason": "test state"}, SimpleNamespace(handle="owner"))
+    got = client.get("/admin/features/where-emergency", headers=admin).json()
+    assert got["emergencyOff"] is False and got["by"] == "owner" and got["at"]

@@ -125,6 +125,12 @@ def apply_rules(db: Session, key: str, rule: dict, a, reason: str = "") -> None:
     audit(db, a.handle, "feature.where", f"{key}: {_text(rule)} ({reason})"[:300]); db.commit()
 
 
+@router.get("/admin/features/where-emergency")
+def emergency_state(a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    row = db.query(M.Audit).filter(M.Audit.action == "feature.emergency").order_by(M.Audit.id.desc()).first()
+    return {"emergencyOff": load(db)["emergencyOff"], "by": row.actor if row else None, "at": row.at if row else None}
+
+
 @router.put("/admin/features/where-emergency")
 def put_emergency(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     off = b.get("off") is True
