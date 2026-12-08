@@ -56,3 +56,19 @@ test('Studio keeps its layers in the layerDoc history, with the same setLayers s
   assert.match(s, /setLh\(h => lSet\(h, \(typeof v === 'function' \? v\(h\.now/);
   assert.doesNotMatch(s, /useState<Layer\[\]>\(\[\]\)/);
 });
+
+test('a change with the same layers is no undo step (by value, not reference)', () => {
+  let h = D.lNew([T('a'), T('b')]); h = D.lSet(h, [T('a'), T('b')]);      // new arrays, same content
+  assert.equal(h.past.length, 0);
+  h = D.lSet(h, h.now.map(l => ({ ...l }))); assert.equal(h.past.length, 0);
+  h = D.lSet(h, [T('a'), { ...T('b'), color: '#FF0000' }]); assert.equal(h.past.length, 1);
+});
+
+test('a drag is one undo step however many frames it has; a drag that changes nothing is none', () => {
+  let h = D.lNew([T('a')]);
+  h = D.lBegin(h); for (let i = 1; i <= 30; i++) h = D.lLive(h, [{ ...T('a'), x: 0.5 + i / 100 }]); h = D.lEnd(h);
+  assert.equal(h.past.length, 1); assert.equal(h.now[0].x, 0.8); assert.equal(h.live, undefined);
+  h = D.lUndo(h); assert.equal(h.now[0].x, 0.5); h = D.lRedo(h); assert.equal(h.now[0].x, 0.8);
+  let g = D.lNew([T('a')]); g = D.lEnd(D.lLive(D.lBegin(g), [T('a')])); assert.equal(g.past.length, 0);   // back where it started
+  let k = D.lBegin(D.lBegin(D.lNew([T('a')]))); assert.equal(k.past.length, 1);                              // a second begin is no extra step
+});

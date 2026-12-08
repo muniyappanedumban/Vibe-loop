@@ -4,7 +4,7 @@
 import { place, ANCHORS, MARGIN, type Placeable } from './placement';
 
 export type EdLayer = Placeable & { kind: string; value: string; src?: string; color?: string; photo?: number; [k: string]: unknown };
-export type LHist = { past: EdLayer[][]; now: EdLayer[]; future: EdLayer[][] };
+export type LHist = { past: EdLayer[][]; now: EdLayer[]; future: EdLayer[][]; live?: boolean };   // live: a drag/pinch in progress (lBegin…lEnd)
 export const LHISTORY = 50;
 
 export const lNew = (layers: EdLayer[] = []): LHist => ({ past: [], now: layers, future: [] });
@@ -14,8 +14,19 @@ export const lRedo = (h: LHist): LHist => (h.future.length ? { past: [...h.past,
 export const canUndo = (h: LHist) => h.past.length > 0;
 export const canRedo = (h: LHist) => h.future.length > 0;
 
-/** A whole new list from an editor (LayerEditor, MagicPick, a style change) as one undo step; the same list is no step. */
-export const lSet = (h: LHist, list: EdLayer[]) => step(h, list);
+/** Same layers, compared by value (a recolour that changes nothing, an editor that rebuilds the list). */
+export const sameList = (a: EdLayer[], b: EdLayer[]) => a === b || (a.length === b.length && a.every((x, i) => JSON.stringify(x) === JSON.stringify(b[i])));
+/** A whole new list from an editor (LayerEditor, MagicPick, a style change) as one undo step; an equal list (by value) is no step. */
+export const lSet = (h: LHist, list: EdLayer[]) => (sameList(h.now, list) ? h : h.live ? { ...h, now: list } : step(h, list));
+/** One undo step per gesture (bg vibeloop4/vibeloop1): lBegin at the finger down saves the list once; lLive moves it on every frame
+ *  without new steps; lEnd at release closes it, and drops the step when the gesture changed nothing. */
+export const lBegin = (h: LHist): LHist => (h.live ? h : { past: [...h.past, h.now].slice(-LHISTORY), now: h.now, future: [], live: true });
+export const lLive = (h: LHist, list: EdLayer[]): LHist => (h.live ? { ...h, now: list } : lSet(h, list));
+export const lEnd = (h: LHist): LHist => {
+  if (!h.live) return h;
+  const before = h.past[h.past.length - 1];
+  return before && sameList(before, h.now) ? { past: h.past.slice(0, -1), now: h.now, future: h.future } : { past: h.past, now: h.now, future: h.future };
+};
 /** Each is one undo step. i = the layer's place in the list (the list order is the draw order: later is on top). */
 export const addLayer = (h: LHist, l: EdLayer) => step(h, [...h.now, l]);
 export const updateLayer = (h: LHist, i: number, patch: Partial<EdLayer>) => (h.now[i] ? step(h, h.now.map((l, k) => (k === i ? { ...l, ...patch } : l))) : h);
