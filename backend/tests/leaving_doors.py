@@ -80,6 +80,7 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "Blink viewers (routes_v6.spark_viewers): the list is read for the caller's own Blink, and whoever is leaving or blocked is left out in Python by Away(db, u).load before the list is returned (the same rule as the other viewer lists)": ["GET /sparks/{sid}/viewers"],
     "the caller's own creator profile and their own polls (tab vibeloop5): /me/identity reads and writes only the caller's identity row; a new Tribe Poll answers with its maker, who is the caller; close answers with no maker (by None); poll settings answer only {who}. Nobody else is named; the poll list hides people who are leaving": [
         "GET /me/identity", "PUT /me/identity/active", "PUT /me/identity/creator", "POST /towns/{tid}/polls", "POST /towns/{tid}/polls/{pid}/close", "PUT /towns/{tid}/polls/settings"],
     "a group's own sticker labels: words and one of our drawings; who added one is a keyed hash, never a person (L736 Inside Joke, tab vibeloop6)": [
