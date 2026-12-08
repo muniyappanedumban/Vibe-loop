@@ -107,3 +107,62 @@ def test_the_emergency_state_says_who_and_when(client, admin):
         LR.set_emergency(db, {"off": False, "reason": "test state"}, SimpleNamespace(handle="owner"))
     got = client.get("/admin/features/where-emergency", headers=admin).json()
     assert got["emergencyOff"] is False and got["by"] == "owner" and got["at"]
+
+
+def _country(db, key):
+    return ((LR.load(db)["rules"].get(key) or {}).get("country") or {}).get("IN")
+
+
+def test_a_feature_stop_is_lifted_back_to_what_was_there(client, admin):
+    with SessionLocal() as db:
+        LR.apply_rules(db, "polls", {"country": {"IN": "off"}, "state": {}, "district": {}, "area": {}, "radius": []}, SimpleNamespace(handle="owner"))
+        LR.set_feature_emergency(db, {"key": "polls", "off": True, "reason": "stop test"}, SimpleNamespace(handle="owner"))
+        assert _country(db, "polls") == "off"
+        LR.set_feature_emergency(db, {"key": "polls", "off": False, "reason": "lift test"}, SimpleNamespace(handle="owner"))
+        assert _country(db, "polls") == "off"
+
+
+def test_a_feature_stop_with_nothing_before_is_lifted_to_nothing(client, admin):
+    with SessionLocal() as db:
+        LR.apply_rules(db, "tips", {"country": {}, "state": {"KA": "off"}, "district": {}, "area": {}, "radius": []}, SimpleNamespace(handle="owner"))
+        LR.set_feature_emergency(db, {"key": "tips", "off": True, "reason": "stop test"}, SimpleNamespace(handle="owner"))
+        assert _country(db, "tips") == "off"
+        LR.set_feature_emergency(db, {"key": "tips", "off": False, "reason": "lift test"}, SimpleNamespace(handle="owner"))
+        assert _country(db, "tips") is None
+        assert LR.load(db)["rules"]["tips"]["state"] == {"KA": "off"}
+
+
+def test_a_lift_with_no_recorded_stop_changes_nothing(client, admin):
+    with SessionLocal() as db:
+        LR.apply_rules(db, "stories", {"country": {"IN": "off"}, "state": {}, "district": {}, "area": {}, "radius": []}, SimpleNamespace(handle="owner"))
+        LR.set_feature_emergency(db, {"key": "stories", "off": False, "reason": "lift test"}, SimpleNamespace(handle="owner"))
+        assert _country(db, "stories") == "off"
+
+
+def test_a_rule_that_changed_since_the_request_is_refused(client, admin):
+    from fastapi import HTTPException
+    owner = SimpleNamespace(handle="owner")
+    with SessionLocal() as db:
+        LR.apply_rules(db, "polls", {"country": {}, "state": {"KA": "off"}, "district": {}, "area": {}, "radius": []}, owner)
+        base = LR._rule_ver(db, "polls")
+        LR.apply_rules(db, "polls", {"country": {}, "state": {"MH": "off"}, "district": {}, "area": {}, "radius": []}, owner)
+        try: LR.apply_rules(db, "polls", {"country": {}, "state": {"TN": "off"}, "district": {}, "area": {}, "radius": []}, owner, "stale", base); raise AssertionError("accepted a stale rule")
+        except HTTPException as e: assert e.status_code == 409 and e.detail == LR.STALE
+        assert LR.load(db)["rules"]["polls"]["state"] == {"MH": "off"}
+
+
+def test_a_stale_feature_stop_is_refused(client, admin):
+    from fastapi import HTTPException
+    owner = SimpleNamespace(handle="owner")
+    with SessionLocal() as db:
+        base = LR._feature_ver(db, "tips")
+        LR.set_feature_emergency(db, {"key": "tips", "off": True, "reason": "first", "base": base}, owner)
+        try: LR.set_feature_emergency(db, {"key": "tips", "off": True, "reason": "second", "base": base}, owner); raise AssertionError("accepted a stale stop")
+        except HTTPException as e: assert e.status_code == 409
+
+
+def test_pending_requests_are_listed_for_the_feature(client, admin):
+    r = client.put("/admin/features/where/polls/emergency", json={"off": True, "reason": "pending test"}, headers=admin)
+    assert r.status_code == 202
+    got = client.get("/admin/features/where/polls/pending", headers=admin).json()
+    assert any(p["key"] == "polls" and p["target"] == "location.feature_emergency" and p["asked"] for p in got["pending"]), got

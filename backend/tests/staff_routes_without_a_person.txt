@@ -239,3 +239,5 @@
 /admin/settings-registry/{rid}/choices
 /admin/features/where/{key}
 /admin/features/where/{key}/effective
+/admin/features/where/{key}/emergency
+/admin/features/where/{key}/pending

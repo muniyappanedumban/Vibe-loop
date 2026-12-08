@@ -53,13 +53,18 @@ def test_the_cohort_still_decides_first():
     assert f["polls"] is False and why["polls"] == "rollout:0%"
 
 
-def test_no_place_lookup_when_no_rollout_or_rule_names_a_place():
-    with SessionLocal() as db:
+def test_no_place_lookup_when_no_rollout_or_rule_names_a_place(monkeypatch):
+    from app import geo_india
+    from app.db import SessionLocal as SL
+    from app import models as MM
+    with SL() as db:
+        db.query(MM.KV).filter(MM.KV.ns == "featureWhere").delete(); db.commit()
+    def no_lookup(db, u): raise AssertionError("a place was looked up")
+    monkeypatch.setattr(geo_india, "where_of", no_lookup)
+    with SL() as db:
         class U: profile = {"pin": "560001"}; state = "KA"
         ctx = FR.where_for(db, U(), {"polls": roll(pct=50)})
         assert ctx["place"] is None and ctx["rules"] == {} and ctx["emergencyOff"] is False
-
-
 def test_rollback_takes_the_places_back_from_the_snapshot():
     cur = roll(states=["KA"], cities=[KA_BLR], exclude={"states": ["MH"], "cities": []})
     FR.restore_places(cur, {"pct": 10, "states": ["TN"], "cities": [], "exclude": {"states": [], "cities": []}})

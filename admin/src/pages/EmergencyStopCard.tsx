@@ -4,8 +4,8 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 
-type Current = { emergencyOff: boolean; by: string | null; at: number | null };
-type Rule = { country?: Record<string, 'on' | 'off'>; state?: Record<string, 'on' | 'off'>; district?: Record<string, 'on' | 'off'>; area?: Record<string, 'on' | 'off'>; radius?: unknown[] };
+type Pending = { id: string; target: string; key: string | null; off: boolean | null; asked: string; at: number; summary: string };
+type Current = { emergencyOff: boolean; by: string | null; at: number | null; pending?: Pending[] };
 const ALL = '__all__';
 
 export function EmergencyStopCard({ keys, reason, run, off }: { keys: string[]; reason: string; run: (f: () => Promise<unknown>, done: string) => Promise<unknown>; off: boolean }) {
@@ -13,19 +13,18 @@ export function EmergencyStopCard({ keys, reason, run, off }: { keys: string[]; 
   const [cur, setCur] = useState<Current | null>(null);
   const [scope, setScope] = useState(ALL);
   const [err, setErr] = useState<string | null>(null);
+  const [featPending, setFeatPending] = useState<Pending[]>([]);
   const load = () => api<Current>('/admin/features/where-emergency').then(setCur).catch(e => setErr((e as Error).message));
   useEffect(() => { load(); }, []);
+  useEffect(() => {
+    if (scope === ALL) { setFeatPending([]); return; }
+    api<{ pending: Pending[] }>(`/admin/features/where/${encodeURIComponent(scope)}/pending`).then(r => setFeatPending(r.pending)).catch(() => setFeatPending([]));
+  }, [scope]);
   const when = cur?.at ? new Date(cur.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : null;
 
-  const featureRule = (k: string, stop: boolean) => api<{ rule: Rule }>(`/admin/features/where/${encodeURIComponent(k)}`).then(r => {
-    const rule: Rule = r.rule ?? {};
-    const country = { ...(rule.country ?? {}) };
-    if (stop) country.IN = 'off'; else delete country.IN;
-    return api(`/admin/features/where/${encodeURIComponent(k)}`, { method: 'PUT', body: { reason, ...rule, country } });
-  });
   const ask = (stop: boolean) => run(async () => {
     if (scope === ALL) await api('/admin/features/where-emergency', { method: 'PUT', body: { off: stop, reason } });
-    else await featureRule(scope, stop);
+    else await api(`/admin/features/where/${encodeURIComponent(scope)}/emergency`, { method: 'PUT', body: { off: stop, reason } });
   }, stop ? 'Sent for a second admin: stop' : 'Sent for a second admin: lift');
 
   return <Card title="Emergency location stop">
@@ -40,6 +39,7 @@ export function EmergencyStopCard({ keys, reason, run, off }: { keys: string[]; 
       <button className="btn sm" disabled={off || !reason || (scope === ALL && cur?.emergencyOff === true)} onClick={() => ask(true)}>Ask to stop</button>
       <button className="btn sm ghost" disabled={off || !reason || (scope === ALL && cur?.emergencyOff !== true)} onClick={() => ask(false)}>Ask to lift</button>
     </div>
+    {(scope === ALL ? (cur?.pending ?? []) : featPending).map(p => <p key={p.id} className="small">Waiting for a second admin: {p.off ? 'stop' : 'lift'} {p.key ?? 'everything'}, asked by {p.asked} at {new Date(p.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</p>)}
     <p className="muted small">A single feature is stopped India-wide. For one state or district, use Where on the feature.</p>
     {err ? <p className="small" style={{ color: 'var(--danger, #b00)' }}>{err}</p> : null}
   </Card>;
