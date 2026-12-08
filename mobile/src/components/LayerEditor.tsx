@@ -13,8 +13,13 @@ const THEME_NAME: Record<ThemeKey, string> = { petals: 'Marigolds', rain: 'Rain'
 const SPOT_NAME = ['top left', 'top', 'top right', 'left', 'middle', 'right', 'bottom left', 'bottom', 'bottom right'];
 export function LayerEditor({ list, onChange, max, teenPublic, onError, color }: { color?: string; list: Layer[]; onChange: (l: Layer[]) => void; max: number; teenPublic: boolean; onError: (m: string) => void }) {
   const [text, setText] = useState(''); const [at, setAt] = useState(-1); const l = list[at] as Layer | undefined;
+  // Lock (app-only, owner-agreed 8 Dec): a locked layer can't be moved, resized, recoloured or removed while this editor is open. It isn't saved or sent.
+  // keyed to the layer's stable id (layerDoc `id`), so a lock never jumps to another layer after a removal or reorder
+  const idOf = (x?: Layer) => (x as { id?: string } | undefined)?.id;
+  const [locked, setLocked] = useState<string[]>([]); const lid = idOf(l); const isLocked = !!lid && locked.includes(lid);
+  const toggleLock = () => { if (!lid) return; setLocked(ls => (ls.includes(lid) ? ls.filter(i => i !== lid) : [...ls, lid])); };
   const add = (n: Layer) => { const no = problem(list, n, { max, teenPublic }); if (no) return onError(no); onChange([...list, n]); setAt(list.length); setText(''); };
-  const set = (p: Partial<Layer>) => onChange(list.map((x, i) => (i === at ? { ...x, ...p } : x)));
+  const set = (p: Partial<Layer>) => { if (isLocked) return; onChange(list.map((x, i) => (i === at ? { ...x, ...p } : x))); };
   const theme = themeOf(list); const pick = (t: ThemeKey | null) => { if (t && !theme && list.length >= max) return onError(`Up to ${max} items`); onChange(withTheme(list, t)); setAt(-1); };
   const row = { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 } as const;
   return (
@@ -37,7 +42,8 @@ export function LayerEditor({ list, onChange, max, teenPublic, onError, color }:
           <View style={row}>{([['left', 'Left'], [null, 'Centre'], ['right', 'Right']] as const).map(([a, n]) => <Chip key={n} label={n} active={(l.align ?? null) === a} onPress={() => set({ align: a })} />)}<Chip label={$t("app.components.LayerEditor.outline", "Outline")} active={!!l.outline} onPress={() => set({ outline: l.outline ? null : true })} /></View></> : null}
         <View style={row}><Chip label={$t("app.components.LayerEditor.still", "Still")} active={!l.anim} onPress={() => set({ anim: null })} />{ANIMS.filter(a => a !== 'type' || l.kind === 'text').map(a => <Chip key={a} label={ANIM_NAME[a]} active={l.anim === a} onPress={() => set({ anim: a })} />)}</View>
         <View style={[row, { width: 160 }]}>{SPOTS.map((p, i) => <Pressable key={i} onPress={() => set(p)} accessibilityRole="button" accessibilityLabel={`Place it ${SPOT_NAME[i]}`} accessibilityState={{ selected: l.x === p.x && l.y === p.y }} style={{ width: 44, height: 44, borderRadius: 10, backgroundColor: l.x === p.x && l.y === p.y ? C.violet : C.violetSoft }} />)}</View>
-        <Btn small kind="ghost" icon="trash" title={$t("app.components.LayerEditor.remove", "Remove")} style={{ marginTop: 8 }} onPress={() => { onChange(list.filter((_, i) => i !== at)); setAt(-1); }} />
+        <Btn small kind="ghost" icon="pin" title={isLocked ? $t('app.components.LayerEditor.unlock', 'Unlock') : $t('app.components.LayerEditor.lock', 'Lock')} style={{ marginTop: 8 }} onPress={toggleLock} />
+        <Btn small kind="ghost" icon="trash" disabled={isLocked} title={$t("app.components.LayerEditor.remove", "Remove")} style={{ marginTop: 8 }} onPress={() => { if (isLocked) return; onChange(list.filter((_, i) => i !== at)); setAt(-1); }} />
       </View> : null}
     </View>
   );
