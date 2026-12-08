@@ -81,10 +81,18 @@ def test_the_emergency_switch_needs_a_second_person(client, admin):
 
 
 def test_a_per_person_effective_read_is_logged(client, admin):
-    client.get("/admin/features/where/polls/effective?state=KA&uid=usr_someone", headers=admin)
+    client.get("/admin/features/where/polls/people/usr_someone/effective?state=KA", headers=admin)
     with SessionLocal() as db:
         row = db.query(M.Audit).filter(M.Audit.action == "feature.where.effective_read").order_by(M.Audit.id.desc()).first()
         assert row is not None and "polls uid=usr_someone" in row.detail
+
+
+def test_the_place_view_reads_no_person(client, admin):
+    with SessionLocal() as db:
+        before = db.query(M.Audit).filter(M.Audit.action == "feature.where.effective_read").count()
+    assert client.get("/admin/features/where/polls/effective?state=KA", headers=admin).status_code == 200
+    with SessionLocal() as db:
+        assert db.query(M.Audit).filter(M.Audit.action == "feature.where.effective_read").count() == before
 
 
 def test_the_admin_can_read_the_current_rule(client, admin):

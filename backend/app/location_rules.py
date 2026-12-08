@@ -142,14 +142,26 @@ def set_emergency(db: Session, p: dict, a) -> None:
     audit(db, a.handle, "feature.emergency", f"off={p.get('off') is True} ({p.get('reason', '')})"[:300]); db.commit()
 
 
-@router.get("/admin/features/where/{key}/effective")
 def effective_view(key: str, state: str = "", district: str = "", pin: str = "", lat: float | None = None, lng: float | None = None,
-                   uid: str = "", a: M.User = Depends(READ), db: Session = Depends(get_db)):
+                   uid: str = "", a: M.User = None, db: Session = None):
     from .feature_registry import _key
     place = {"country": "IN", "state": state.upper(), "city": district, "pin": pin, "lat": lat, "lng": lng}
     if uid:   # a per-person read: logged with who looked, whose, and which switch
         audit(db, a.handle, "feature.where.effective_read", f"{_key(key)} uid={uid}"[:300]); db.commit()
     return effective(db, _key(key), place, uid or None)
+
+
+@router.get("/admin/features/where/{key}/effective")
+def place_view(key: str, state: str = "", district: str = "", pin: str = "", lat: float | None = None, lng: float | None = None,
+               a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    """The decision for a place the admin types (state code, STATE:district id, PIN). No person is read here."""
+    return effective_view(key, state, district, pin, lat, lng, "", a, db)
+
+
+@router.get("/admin/features/where/{key}/people/{uid}/effective")
+def person_view(key: str, uid: str, state: str = "", district: str = "", pin: str = "", a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    """The decision for one person (logged as a private read): the place is the admin's typed place, or the person's own if left empty."""
+    return effective_view(key, state, district, pin, None, None, uid, a, db)
 
 
 MC.register("location.rules")(lambda db, p, ap: apply_rules(db, p["key"], p["rule"], ap, p.get("reason", "")))
