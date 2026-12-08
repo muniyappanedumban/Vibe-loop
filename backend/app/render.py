@@ -211,6 +211,8 @@ THREADS = os.environ.get("RENDER_THREADS", "2")                # per ffmpeg: one
 _job = __import__("threading").local()
 
 class FFmpegError(RuntimeError): pass
+class RenderCancelled(Exception):
+    """R187 G7: the author pressed Cancel; the running FFmpeg is stopped and the job ends as cancelled, never retried."""
 
 
 def say(e: Exception) -> str:
@@ -254,6 +256,7 @@ def run(cmd: list[str]):
             for line in pr.stdout:                     # ends when FFmpeg exits or is killed: the read never outlives the limit
                 if (t := progress_seconds(line)) is not None:
                     try: tell(t)
+                    except RenderCancelled: raise              # the author's Cancel: stop FFmpeg now (the except below kills the group)
                     except Exception: pass                     # a report that can't be saved never stops the render
             pr.wait()
         except BaseException:
@@ -370,13 +373,14 @@ def _reporter(pid: str, total: float, every: float = 1.0):
     import time
     seen = {"at": 0.0, "p": 0.0}
     def tell(sec: float):
+        if time.monotonic() - seen["at"] < every: return            # at most once a second: the cancel check and the progress write
+        seen["at"] = time.monotonic()
         p = min(0.99, round(sec / total, 2)) if total > 0 else 0.0
-        if p <= seen["p"] or time.monotonic() - seen["at"] < every: return
-        seen.update(at=time.monotonic(), p=p)
         s = SessionLocal()
         try:
-            r = s.get(M.KV, (NS, pid))
-            if r and (r.value or {}).get("status") == "running": r.value = {**r.value, "progress": p}; s.commit()
+            r = s.get(M.KV, (NS, pid)); v = (r.value or {}) if r else {}
+            if v.get("cancel"): raise RenderCancelled()              # R187 G7: POST …/timeline/render/cancel while it runs
+            if v.get("status") == "running" and p > seen["p"]: seen["p"] = p; r.value = {**v, "progress": p}; s.commit()
         finally: s.close()
     return tell
 
@@ -423,6 +427,9 @@ def _process(db: Session, job_row: M.KV) -> str:
             else: go(build_duet_cmd(other_path, src_path, tmp_vid, duet.get("layout", "side"), has_audio(other_path), has_audio(src_path)))
         else: _render_edits(db, p, src_path, tmp_vid, edit, tl, tl_report, go)
         go(poster_cmd(tmp_vid, tmp_jpg, 0.3 if duet else cover_at(p.edit or {})))
+    except RenderCancelled:
+        _remove(tmp_vid, tmp_jpg); db.rollback(); again()
+        return finish("cancelled", "Stopped. The video people see is unchanged.")
     except Exception as e:
         _remove(tmp_vid, tmp_jpg)
         job["attempts"] = int(job.get("attempts", 0)) + 1

@@ -18,6 +18,8 @@ from .security import current_user
 router = APIRouter(tags=["layer-export"])
 BASE["features"].setdefault("exportLayers", False)
 META.setdefault("exportLayers", ("glow", "vibeloop7", "normal", []))   # R187: anchors/sizes/image layers, and layers burned into exports, OFF
+BASE["features"].setdefault("drawLayers", False)
+META.setdefault("drawLayers", ("glow", "vibeloop7", "normal", ["exportLayers"]))   # R187 DRAW: strokes and shapes on a picture (layers.py, _draw_tile), OFF
 MAX_SIDE = 4096       # a bigger photo is drawn at this size: memory stays bounded on a small server
 
 FONT_DIR = os.path.join(os.path.dirname(__file__), "assets", "fonts")
@@ -45,10 +47,61 @@ def _text_tile(layer: dict) -> Image.Image:
     return tile
 
 
+DRAW_W = 1200      # a drawing is drawn at this width, then scaled into its box like text: sharp at every export size
+
+
+def _stroke(tile: Image.Image, st: dict) -> None:
+    """One stroke onto the tile. Drawn alone and composited over the part of the tile it touches, so its opacity is its own."""
+    import math
+    W, H = tile.size; tool = st.get("tool")
+    if tool not in ("pen", "marker", "highlighter", "line", "arrow", "circle", "rect"): return
+    pts = [(float(x) * W, float(y) * H) for x, y in st.get("points") or []]
+    if len(pts) < 2: return
+    c = _hex(st.get("color")); op = max(0.0, min(1.0, float(st.get("opacity", 1))))
+    alpha = round(255 * op * (0.4 if tool == "highlighter" else 1.0))         # a highlighter lays a 40% veil over what is under it
+    width = max(1, round(float(st.get("width", 0.01)) * DRAW_W)); r = width / 2
+    fill = (c[0], c[1], c[2], alpha)
+    pad = 4 * width + 0.06 * W                                                 # covers an arrow head and the widest line
+    xs = [p[0] for p in pts]; ys = [p[1] for p in pts]
+    x0, y0 = max(0, int(min(xs) - pad)), max(0, int(min(ys) - pad))
+    x1, y1 = min(W, int(max(xs) + pad) + 1), min(H, int(max(ys) + pad) + 1)
+    if x1 <= x0 or y1 <= y0: return
+    q = [(x - x0, y - y0) for x, y in pts]
+    sub = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0)); d = ImageDraw.Draw(sub)
+    (ax, ay), (bx, by) = q[0], q[-1]
+    if tool in ("pen", "marker", "highlighter"):
+        d.line(q, fill=fill, width=width, joint="curve")
+        for x, y in (q[0], q[-1]): d.ellipse([x - r, y - r, x + r, y + r], fill=fill)       # round ends
+    elif tool == "line":
+        d.line([(ax, ay), (bx, by)], fill=fill, width=width)
+        for x, y in ((ax, ay), (bx, by)): d.ellipse([x - r, y - r, x + r, y + r], fill=fill)
+    elif tool == "arrow":
+        d.line([(ax, ay), (bx, by)], fill=fill, width=width)
+        ang = math.atan2(by - ay, bx - ax); head = max(4 * width, 0.05 * W)              # two wings, 150 degrees back from the shaft
+        for turn in (2.618, -2.618):
+            d.line([(bx, by), (bx + head * math.cos(ang + turn), by + head * math.sin(ang + turn))], fill=fill, width=width)
+    elif tool == "circle":
+        d.ellipse([min(ax, bx), min(ay, by), max(ax, bx), max(ay, by)], outline=fill, width=width)
+    elif tool == "rect":
+        d.rectangle([min(ax, bx), min(ay, by), max(ax, bx), max(ay, by)], outline=fill, width=width)
+    base = tile.crop((x0, y0, x1, y1))
+    tile.paste(Image.alpha_composite(base, sub), (x0, y0))
+
+
+def _draw_tile(layer: dict) -> Image.Image:
+    """A drawing layer: its strokes on a transparent tile of its own shape (aspect = height / width), in list order."""
+    a = max(0.2, min(5.0, float(layer.get("aspect") or 1)))
+    tile = Image.new("RGBA", (DRAW_W, max(1, round(DRAW_W * a))), (0, 0, 0, 0))
+    for st in layer.get("strokes") or []:
+        if isinstance(st, dict): _stroke(tile, st)
+    return tile
+
+
 def tile_for(layer: dict, open_image) -> Image.Image | None:
     """The layer drawn at its own size, before placing. open_image(src) -> a PIL image for an image layer (the caller checks ownership)."""
     k = layer.get("kind")
     if k == "text": return _text_tile(layer)
+    if k == "draw": return _draw_tile(layer)
     if k == "image":
         im = open_image(layer.get("src"))
         if im is None: return None

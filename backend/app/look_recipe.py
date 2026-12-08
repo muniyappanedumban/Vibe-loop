@@ -65,7 +65,7 @@ def check_layers(db: Session, u: M.User, items: list | None, public: bool) -> li
     from .routes_trust import is_teen
     if any(s.kind == "moji" for s in items): raise HTTPException(400, "VibeMoji stickers aren't available on Blinks")
     from .realtime import feature
-    return [{**s, "photo": 0} for s in check_items(items, True, is_teen(u) and public, db is not None and feature(db, u, "exportLayers") is True)]
+    return [{**s, "photo": 0} for s in check_items(items, True, is_teen(u) and public, db is not None and feature(db, u, "exportLayers") is True, db is not None and feature(db, u, "drawLayers") is True)]
 
 def forget(db: Session, spark_ids: list):
     """The Blinks are gone: so is what was written on them, and their view limits."""
