@@ -247,3 +247,24 @@ def pytest_runtest_logreport(report):
     if not _hist["code"] or report.skipped or not (report.when == "call" or report.failed): return
     import json
     with open(os.environ["TEST_HISTORY"], "a", encoding="utf-8") as f: f.write(json.dumps({"test": report.nodeid, "code": _hist["code"], "ok": report.passed}) + "\n")
+
+
+# ---- R187 (vibeloop1, 8 Dec): in CI a missing FFmpeg is a failure, never a quiet skip ----
+# The real-FFmpeg tests (cuts, exports, renders) skip on a machine without ffmpeg. In CI (CI=true, as GitHub sets it) that skip would hide
+# a regression: an exported video out of sync showed only because CI's ffmpeg ran (771506094). Any skip whose reason names ffmpeg or
+# ffprobe becomes a failure there, whether it came from a skipif marker or from pytest.skip() in the test. Elsewhere nothing changes.
+def _ffmpeg_skip_is_a_failure(report) -> bool:
+    import shutil
+    if not report.skipped or os.environ.get("CI", "").lower() not in ("true", "1"): return False
+    if shutil.which("ffmpeg") and shutil.which("ffprobe"): return False
+    why = str(report.longrepr[2] if isinstance(report.longrepr, tuple) and len(report.longrepr) == 3 else report.longrepr).lower()
+    return "ffmpeg" in why or "ffprobe" in why
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    out = yield
+    report = out.get_result()
+    if _ffmpeg_skip_is_a_failure(report):
+        report.outcome = "failed"
+        report.longrepr = f"{item.nodeid}: skipped for a missing ffmpeg/ffprobe in CI (CI=true). Install ffmpeg in the workflow; a skip here would hide a video regression."
