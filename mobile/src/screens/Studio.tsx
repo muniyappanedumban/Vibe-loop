@@ -60,7 +60,7 @@ import { DrawPad, type DrawStroke } from '../components/DrawPad'; import { Canva
 import { useMyLockTiers } from '../lib/membersPosts'; import { offerMembers, membersBody } from '../lib/membersPostsRules';
 import { enabledVideoTypes, videoMaxSec, tooLong, fmtDur, type VideoType } from '../lib/videoTypes';
 import * as DocumentPicker from 'expo-document-picker';
-import { useAutosave, listDrafts } from '../lib/drafts';
+import { useAutosave, listDrafts, useLocalCopy, readLocal, clearLocal, worthOffering, stillHere, COMPOSE, type LocalDraft } from '../lib/drafts';
 import { DualPhoto, schedulePresets, fmt } from './PostMedia';
 import { useSoundPick } from '../store/useSoundPick';
 import { ProductTagPicker } from '../components/ProductTags';
@@ -127,6 +127,14 @@ export function NewPost({ navigation, route }: any) {
   const savedOnce = React.useRef(false);   // the draft saves itself after every pause: the motion plays for the first time only
   const draftsOn = useFeature('drafts'); const draft = useAutosave(mode, draftBody, draftLoad === 'idle' && !!(text.trim() || pollQ.trim()), route?.params?.draftId, d => { restore(d.body); show('This draft was edited on another device — showing the newer copy', 'err'); });
   if (draft.state === 'saved') savedOnce.current = true;
+  // R187 section 17: a copy on the device (features.draftsRecovery), so a draft survives a close, a crash or a restart, offline too.
+  const localOn = useLocalCopy(COMPOSE, draftBody, tray.items.map(i => ({ uri: i.file.uri, kind: i.file.kind, mime: i.file.mime })), draftLoad === 'idle' && !!(text.trim() || pollQ.trim() || tray.items.length), draft.draftId);
+  const [offer, setOffer] = useState<LocalDraft | null>(null);
+  useEffect(() => { if (!localOn || route?.params?.draftId || route?.params?.captured || route?.params?.camera) return;
+    readLocal(COMPOSE).then(d => { if (worthOffering(d, Date.now())) setOffer(d); else if (d) clearLocal(COMPOSE); }); }, [localOn]);
+  const takeOffer = () => { const d = offer; setOffer(null); if (!d) return; restore(d.body);
+    const { kept, gone } = stillHere(d.media ?? []); if (kept.length) tray.add(kept.map(m => ({ uri: m.uri, kind: m.kind === 'video' ? 'video' : 'image', mime: m.mime ?? (m.kind === 'video' ? 'video/mp4' : 'image/jpeg'), name: m.uri.split('/').pop() ?? 'media' }) as any));
+    if (gone) show(gone === 1 ? 'One photo or video is no longer on this phone, so it was left out' : `${gone} photos or videos are no longer on this phone, so they were left out`, 'err'); };
   const loadDraft = () => { const id = route?.params?.draftId; if (!id) return; if (!online()) { setDraftLoad('failed'); return; } setDraftLoad('loading');
     listDrafts().then(r => { const d = r.items.find(x => x.id === id); if (d) { restore(d.body); draft.setVersion(d.version); } setDraftLoad('idle'); })
       .catch((e: any) => { setDraftLoad('failed'); show(`Couldn't open your draft: ${e?.message ?? 'try again'}`, 'err'); }); };
@@ -313,6 +321,14 @@ export function NewPost({ navigation, route }: any) {
         </View> : null}
         <Chip label={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} />
         <View style={{ height: 8 }} />
+        {offer ? <Card style={{ marginBottom: 8 }}>
+          <Text style={T.body}>{$t("app.r187.continue_draft", "Continue where you left off?")}</Text>
+          <Text style={T.small}>{$t("app.r187.continue_draft_sub", "Your last unposted Drop or Blink was kept on this phone.")}</Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+            <Btn small title={$t("app.r187.continue", "Continue")} onPress={takeOffer} />
+            <Btn small kind="ghost" title={$t("app.r187.start_fresh", "Start fresh")} onPress={() => { setOffer(null); clearLocal(COMPOSE); }} />
+          </View>
+        </Card> : null}
         {draftLoad === 'failed' ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>{$t("app.screens.Studio.couldn_t_open_your_draft_autosave_is_pau", "Couldn't open your draft. Autosave is paused so it isn't overwritten.")}</Text><Btn small kind="ghost" icon="redo" title={$t("app.screens.Studio.try_again", "Try again")} onPress={loadDraft} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Chip label={$t("app.screens.Studio.drop", "Drop")} icon="image" active={mode === 'post'} onPress={() => setMode('post')} />

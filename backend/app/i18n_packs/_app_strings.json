@@ -7138,5 +7138,9 @@
  "app.r187.version_notice": "Changing the photos or videos makes a new version of this Drop. Its likes, comments and link stay; people will see “Media updated”. You can see earlier versions later.",
  "app.r187.save_new_version": "Save as a new version",
  "app.r187.keep_editing": "Keep editing",
- "app.r187.media_updated": "Media updated"
+ "app.r187.media_updated": "Media updated",
+ "app.r187.continue_draft": "Continue where you left off?",
+ "app.r187.continue_draft_sub": "Your last unposted Drop or Blink was kept on this phone.",
+ "app.r187.continue": "Continue",
+ "app.r187.start_fresh": "Start fresh"
 }

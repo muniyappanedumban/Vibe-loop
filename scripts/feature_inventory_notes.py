@@ -780,6 +780,7 @@ watchHistory|Watch history|The Drops one watched, kept for the person and cleara
 businessAppeals|Business appeals|A business whose account staff refused can appeal once; staff decide in the one Appeals desk and a reversal only sends it back to review
 featureRulesBusiness|Rules by business|Feature Centre rules can include or leave out businesses by their category or by the business itself
 postVersions|Media versions after posting|Replacing a posted Drop's media keeps its id, likes and comments; the old media is kept as a version the author can see
+draftsRecovery|Draft recovery|The composer keeps a copy on the phone (a week at most) and offers Continue where you left off; posting or Start fresh removes it
 """
 
 # Category D: why people can't have it yet (first match wins: key, then place)

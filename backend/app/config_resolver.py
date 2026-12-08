@@ -337,6 +337,7 @@ BASE["features"]["pushCounts"] = False  # a Hush message push says how many wait
 BASE["features"]["phoneColors"] = False  # curated 060: a person may keep their own colours on the phone only; OFF until an admin turns it on
 BASE["features"]["remarks"] = False  # R114 Remarks shown by the apps (vibeloop5 admin page, vibeloop4 Gate/NotReady); OFF until an admin turns it on
 BASE["features"]["postVersions"] = False  # R187 §19 (bg vibeloop4): replacing a Drop's media keeps the old media as a version and marks "Media updated"; OFF until an admin turns it on
+BASE["features"]["draftsRecovery"] = False  # R187 §17 (bg vibeloop4): the composer keeps a copy on the phone and offers Continue where you left off after a close, crash or restart; OFF until an admin turns it on
 # R112: ON in the code defaults; staff can still turn each one OFF. Source: the owner, 2 Dec 2026 19:34 IST (vibeloop4's chat), asked us to follow our own
 # recommendation for features that were OFF. They named no features: this list is our recommendation, and the owner confirms it before any deploy.
 # Left OFF on purpose: chatExport (a chat's messages, the other person's too, leave the platform as a file; also waits on the Indian-script font pack, R21),
