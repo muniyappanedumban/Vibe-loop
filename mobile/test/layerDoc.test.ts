@@ -70,5 +70,30 @@ test('a drag is one undo step however many frames it has; a drag that changes no
   assert.equal(h.past.length, 1); assert.equal(h.now[0].x, 0.8); assert.equal(h.live, undefined);
   h = D.lUndo(h); assert.equal(h.now[0].x, 0.5); h = D.lRedo(h); assert.equal(h.now[0].x, 0.8);
   let g = D.lNew([T('a')]); g = D.lEnd(D.lLive(D.lBegin(g), [T('a')])); assert.equal(g.past.length, 0);   // back where it started
-  let k = D.lBegin(D.lBegin(D.lNew([T('a')]))); assert.equal(k.past.length, 1);                              // a second begin is no extra step
+  let k = D.lBegin(D.lBegin(D.lNew([T('a')]))); assert.equal(k.past.length, 0);                              // begin alone records nothing
+});
+
+test('a no-op touch after Undo keeps Redo; at the cap it keeps the oldest step', () => {
+  let h = D.lSet(D.lSet(D.lNew([T('a')]), [T('b')]), [T('c')]); h = D.lUndo(h);
+  const before = JSON.stringify([h.past, h.now, h.future]);
+  h = D.lEnd(D.lLive(D.lBegin(h), [T('b')]));
+  assert.equal(JSON.stringify([h.past, h.now, h.future]), before); assert.equal(D.lRedo(h).now[0].value, 'c');
+  let k = D.lNew([T('0')]); for (let i = 1; i <= D.LHISTORY + 5; i++) k = D.lSet(k, [T(String(i))]);
+  const oldest = k.past[0][0].value; k = D.lEnd(D.lBegin(k));
+  assert.equal(k.past.length, D.LHISTORY); assert.equal(k.past[0][0].value, oldest);
+});
+
+test('a real drag after Undo clears Redo; Undo during a drag closes it first', () => {
+  let h = D.lUndo(D.lSet(D.lNew([T('a')]), [T('b')]));
+  h = D.lEnd(D.lLive(D.lBegin(h), [{ ...T('a'), x: 0.9 }])); assert.equal(h.future.length, 0); assert.equal(h.past.length, 1);
+  let g = D.lLive(D.lBegin(D.lNew([T('a')])), [{ ...T('a'), x: 0.9 }]); g = D.lUndo(g);
+  assert.equal(g.now[0].x, T('a').x); assert.ok(!g.live); assert.equal(D.lRedo(g).now[0].x, 0.9);
+});
+
+test('dragging a layer snaps, shows guides, saves an anchor or a custom centre, and is one undo step', () => {
+  let h = D.lNew([T('a')]); const W = 1000, H = 1000;
+  let r = D.dragLayer(h, 0, { x: 503, y: 300 }, W, H); assert.equal(r.guides.x, 500); assert.equal(r.guides.y, null);
+  assert.equal(r.h.now[0].x, 0.5); assert.equal(r.h.now[0].y, 0.3);
+  r = D.dragLayer(r.h, 0, { x: 498, y: 502 }, W, H); assert.equal(r.guides.anchor, 'mc'); assert.equal(r.h.now[0].anchor, 'mc');
+  h = D.lEnd(r.h); assert.equal(h.past.length, 1); assert.equal(D.lUndo(h).now[0].value, 'a');
 });
