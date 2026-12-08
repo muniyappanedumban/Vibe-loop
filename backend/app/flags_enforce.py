@@ -66,6 +66,12 @@ RULES: list[tuple[set[str] | None, re.Pattern, str]] = [(m, re.compile(p), f) fo
     ({"GET"}, r"^/me/(growth|audience/quality|audience-languages)$", "insights"),
     ({"POST"}, r"^/me/audience/review-request$", "insights"),
     ({"GET"}, r"^/catalog10k/public$", "catalog"),                                         # the Features catalogue section
+    # R185 area masters (owner, 8 Dec): a master OFF refuses NEW actions only. Leaving, archiving, deleting, reading and export stay open.
+    ({"POST"}, r"^/conv$", "messaging"),
+    ({"POST"}, r"^/conv/self$", "messaging"),
+    ({"POST"}, r"^/conv/[^/]+/(messages|messages/batch|planned|pay-request|file-request)$", "messaging"),
+    ({"POST"}, r"^/chats/[^/]+/messages$", "messaging"),
+    ({"GET"}, r"^/discovery/.*$", "discovery"),
 ]]
 NEW_FLAGS = ["searchV2", "highlights", "blinkStickers", "wellbeing", "copyrightFlow", "commentsV2",
              "notInterested", "watchEvents", "drafts", "audioPosts", "sounds", "moodCircle", "richReplies", "hoodWatch", "places"]  # all default ON (see config_resolver.BASE)

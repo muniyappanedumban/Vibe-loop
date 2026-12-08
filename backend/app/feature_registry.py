@@ -71,6 +71,8 @@ from .loop_modules import MODULES as _LOOP_MODULES  # noqa: E402  R155: 21 modul
 NEW_OFF.update({k: [] for k in _LOOP_MODULES})
 META.update({k: ("core", "vibeloop4" if k != "location" else "vibeloop2", "normal", d) for k, d in NEW_OFF.items()})
 META.update({"indicTyping": ("hush", "vibeloop7", "normal", [])})
+# R185 item 2 (8 Dec): area masters, parents over the per-feature switches; ON by default (released). Turning one OFF refuses NEW actions (flags_enforce RULES).
+META.update({"messaging": ("core", "vibeloop2", "normal", []), "discovery": ("core", "vibeloop2", "normal", [])})
 # Hush keys that had no META (vibeloop7's admin-switch audit, 5 Dec): owner, module, needs. Defaults unchanged (vibeloop2).
 META.update({k: ("hush", "vibeloop2", "normal", d) for k, d in {
     "callLinks": ["calls"], "groupCallRooms": ["calls"], "chatBubble": [], "chatCopy": [], "chatGames": [], "chatPrivacyMode": [], "moodCircle": [],

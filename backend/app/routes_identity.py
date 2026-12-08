@@ -126,6 +126,8 @@ class OtpReqIn(BaseModel): identifier: str = Field(min_length=3, max_length=200)
 @router.post("/auth/otp/request")
 def otp_request(b: OtpReqIn, req: Request, db: Session = Depends(get_db)):
     ident, ip = b.identifier.strip(), client_ip(req)
+    from .sign_in_masters import code_off
+    if code_off(db, resolve(db, ident)): raise HTTPException(403, "Code sign-in is switched off right now")      # R185 item 2
     from .auth_otp import detect, issue
     kind, norm = detect(ident)  # 400 for something that's neither a phone, an email nor an @ID
     if kind == "phone":  # #137: SMS code; unknown or unverified numbers get the same answer and nothing is sent
@@ -195,6 +197,8 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     ident, ip = b.identifier.strip(), client_ip(req)
     from .auth_otp import one_name
     enforce("otp_verify", one_name(ident), ip=ip)
+    from .sign_in_masters import code_off
+    if code_off(db, resolve(db, ident)): raise HTTPException(403, "Code sign-in is switched off right now")      # R185 item 2
     bad = HTTPException(400, "Invalid or expired code")
     from . import signup_proof as SP
     from .auth_otp import detect
