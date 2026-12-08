@@ -143,7 +143,7 @@ def deliverable(db: Session, u: M.User, ref: str, kind: str, media: str | None) 
 
 def _on(db, u):
     from .realtime import feature
-    if not feature(db, u, "mediaDownloads"): raise HTTPException(403, "Downloads are switched off")
+    if not feature(db, u, "mediaDownloads") or not feature(db, u, "postsDownloads"): raise HTTPException(403, "Downloads are switched off")
 
 def _cfg(db: Session, u: M.User) -> dict:
     from .config_resolver import resolve

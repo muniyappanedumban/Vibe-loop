@@ -105,6 +105,7 @@ META["deviceRateLimit"] = ("core", "vibeloop9", "normal", [])      # L64, read i
 META.update({k: ("core", "vibeloop9", "normal", []) for k in ("appLinks", "blueprint", "draftBridge", "emailOldAddress", "focusSwitch", "hopBack", "navV2",
                                                               "noticeGrouping", "onboardingV2", "realtime", "rtlLayout", "settingsSearch")})
 META.update({k: ("glow", "vibeloop9", "normal", []) for k in ("blog", "hlsRenditions", "mediaDownloads", "news", "polls", "richReplies")})
+META["postsDownloads"] = ("glow", "vibeloop5", "normal", ["mediaDownloads"])   # R184 item 1: post downloads (released surface, ON), on top of mediaDownloads
 META.update({"leadForms": ("reach", "vibeloop9", "normal", []), "assessments": ("glow", "vibeloop9", "normal", []), "internships": ("glow", "vibeloop9", "normal", []),
              "gameRewards": ("glow", "vibeloop9", "normal", [])})      # r78_rewards masters
 META.update({k: ("core", "vibeloop9", "protected", []) for k in ("outbox", "push")})      # essential: turning either off is weaker (settings_guard.PROTECT, owner only)
