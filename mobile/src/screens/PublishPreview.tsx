@@ -8,6 +8,10 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Chip } from '../components/UI';
 import { publishProblem, type Destination } from '../lib/publishRules';
 import { t as $t, useSwitch } from '../lib/config';
+import { EditedMedia } from '../components/EditedMedia';
+import { CanvasText } from '../components/CanvasText';
+import { CanvasDrawing } from '../components/CanvasDrawing';
+import { mediaUri } from './Studio';
 
 type Dest = 'feed' | 'profile' | 'story' | 'flicks' | 'drift';
 const DESTS: { key: Dest; label: string; kind: Destination | 'flick' }[] = [
@@ -39,7 +43,13 @@ export function PublishPreview({ navigation, route }: any) {
         {DESTS.map(x => <Chip key={x.key} label={x.label} active={x.key === dest} onPress={() => setDest(x.key)} />)}
       </View>
       <Card>
-        <Text style={[T.small, { color: C.inkSoft }]}>{$t('app.screens.PublishPreview.media', 'Media')}: {photos} {photos === 1 ? 'photo' : 'photos'}, {videos} {videos === 1 ? 'video' : 'videos'}</Text>
+        {/* The same composition as the posted Glow card (screens/Social.tsx): the media with its edit, then the text layers and drawing. */}
+        {p.uri ? (
+          <EditedMedia uri={mediaUri(p.uri)!} kind={p.kind === 'video' ? 'video' : 'image'} edit={p.edit ?? null} minAr={d.key === 'feed' || d.key === 'profile' ? 0.8 : 0.5625} play={false}>
+            <CanvasText stickers={p.stickers ?? null} play={false} /><CanvasDrawing drawing={p.drawing ?? null} />
+          </EditedMedia>
+        ) : null}
+        <Text style={[T.small, { color: C.inkSoft, marginTop: p.uri ? S.sm : 0 }]}>{$t('app.screens.PublishPreview.media', 'Media')}: {photos} {photos === 1 ? 'photo' : 'photos'}, {videos} {videos === 1 ? 'video' : 'videos'}</Text>
         <Text style={[T.body, { color: C.ink, marginTop: S.sm }]} accessibilityRole="text">{(p.text ?? '').toString() || $t('app.screens.PublishPreview.no_text', 'No caption')}</Text>
       </Card>
       {why ? <Text accessibilityRole="alert" style={[T.body, { color: C.danger, marginTop: S.md }]}>{why}</Text>

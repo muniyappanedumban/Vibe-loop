@@ -18,3 +18,11 @@ test('the destinations are Feed, Profile grid, Story, Flicks and Drift, with Dri
 test('Flicks refuse photos and anything but one video', () => {
   assert.match(src('src/screens/PublishPreview.tsx'), /Flicks take one video and no photos\./);
 });
+
+test('the photo card uses the real renderers: EditedMedia with CanvasText and CanvasDrawing, as the Glow post does', () => {
+  const s = src('src/screens/PublishPreview.tsx');
+  assert.match(s, /<EditedMedia /);
+  assert.match(s, /<CanvasText stickers=/);
+  assert.match(s, /<CanvasDrawing drawing=/);
+  assert.match(src('src/screens/Social.tsx'), /<EditedMedia uri=\{mediaUri\(p\.mediaUrl\)!\}.*<CanvasText stickers=/);
+});
