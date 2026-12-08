@@ -8,6 +8,10 @@ import { shownLayers, themeOf, typed, type Layer } from '../lib/layers';
 import { CanvasArt } from './CanvasArt';
 import { Icon } from './Icon';
 import { Theme } from './Theme';
+import Svg, { Path, G } from 'react-native-svg';
+import { place } from '../lib/placement';
+import { pathOf, type Stroke as LStroke } from '../lib/layerDoc';
+import { svgD } from '../lib/drawPath';
 
 export type CanvasSticker = Layer;
 
@@ -34,12 +38,33 @@ function Typed({ l, style, lines }: { l: Layer; style: any; lines: number }) {
   return <Text style={style} numberOfLines={lines} accessibilityLabel={l.tag === 'place' ? `Place: ${l.value}` : l.value}>{l.tag === 'place' ? <><Pin size={Math.round((StyleSheet.flatten(style).fontSize ?? 18) * 0.9)} color={l.color ?? '#FFFFFF'} />{' '}</> : null}{on ? typed(l.value, ms) : l.value}</Text>;
 }
 
+/** R187 draw layers (kind 'draw', per photo): drawn in the layer's own box with the same placement, turn, flip and opacity the export uses. */
+function DrawLayers({ layers }: { layers: any[] }) {
+  return <>{layers.map((d, i) => {
+    const aspect = typeof d.aspect === 'number' && d.aspect > 0 ? d.aspect : 1;
+    const p = place(d, 1, aspect, aspect);
+    const pw = p.w, ph = p.h;
+    return <Svg key={i} viewBox={`0 0 1 ${aspect}`} preserveAspectRatio="none" style={StyleSheet.absoluteFill} pointerEvents="none">
+      <G transform={`rotate(${p.rot} ${p.cx} ${p.cy})`}>
+        {(d.strokes ?? []).map((st: LStroke, k: number) => {
+          const t = st.tool === 'pen' || !st.tool ? null : st.tool;
+          const pts = t ? pathOf(st) : st.points;
+          const mapped = pts.map(([x, y]) => [p.cx - pw / 2 + x * pw, p.cy - ph / 2 + y * ph] as [number, number]);
+          return <Path key={k} d={svgD([mapped], 1, 1)} stroke={st.color} strokeWidth={st.width * pw} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={st.opacity ?? 1} />;
+        })}
+      </G>
+    </Svg>;
+  })}</>;
+}
+
 export function CanvasText({ stickers, photo = 0, base = 26, play = true }: { stickers?: CanvasSticker[] | null; photo?: number; base?: number; play?: boolean }) {
   const all = shownLayers(stickers, photo, useLooksOn()); const theme = themeOf(all); const list = all.filter(l => l.kind !== 'theme');
-  if (!all.length) return null;
+  const draws = Array.isArray(stickers) ? (stickers as any[]).filter(d => d && d.kind === 'draw' && (d.photo ?? 0) === photo) : [];
+  if (!all.length && !draws.length) return null;
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       {theme ? <Theme theme={theme} play={play} /> : null}
+      <DrawLayers layers={draws} />
       {list.map((s, i) => (
         // lines in the lower half grow upwards from their anchor, so a two-line bottom caption never runs off the photo
         <View key={i} style={[{ position: 'absolute', left: 0, right: 0, alignItems: 'center', transform: [{ rotate: `${s.rot ?? 0}deg` }] },
