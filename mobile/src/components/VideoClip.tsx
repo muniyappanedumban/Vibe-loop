@@ -70,7 +70,7 @@ function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay: autoPlayA
   const [fg, setFg] = useState(AppState.currentState !== 'background');
   useEffect(() => { const sub = AppState.addEventListener('change', st => setFg(st === 'active')); return () => sub.remove(); }, []);
   const [paused, setPaused] = useState(false);   // only the seek bar sets it
-  const wants = autoPlay && sw.autoplay && active && fg; const playing = wants && !paused;
+  const wants = autoPlay && active && fg; const playing = wants && !paused;
   const pausedNow = React.useRef(paused); pausedNow.current = paused; const speedNow = React.useRef(1); speedNow.current = edit?.speed || 1;
   const link = React.useRef(new SeekLink()); const sample = React.useRef<PlaySample | null>(null);
   const pauseBy = (p: boolean) => { sample.current?.pause(p); setPaused(p); }; const seekBy = (at: number) => { sample.current?.seeked(Date.now()); link.current.asked(at, Date.now()); };
