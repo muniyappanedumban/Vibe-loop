@@ -170,6 +170,22 @@ def restore(pid: str, b: RestoreIn, u: M.User = Depends(current_user), db: Sessi
 class RenderIn(BaseModel): version: int = Field(ge=1)
 
 
+@router.post("/posts/{pid}/timeline/render/cancel")
+def render_cancel(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R187 G7: stop the author's own render. Queued: cancelled at once. Running: the worker stops FFmpeg within about a second
+    (render._reporter) and ends the job as cancelled. Nothing changes on the post: the video people see stays as it was."""
+    _need(db, u, "videoTimeline")
+    p = db.get(M.Post, pid[:40], with_for_update=True)
+    if not p or p.author_id != u.id or p.hidden or p.media_kind != "video": raise HTTPException(404, "Post not found")
+    j = db.get(M.KV, ("render", p.id), with_for_update=True); v = dict((j.value or {}) if j else {})
+    if v.get("status") == "queued":
+        j.value = {**v, "status": "cancelled", "error": "Stopped. The video people see is unchanged."}; p.edit = {**(p.edit or {}), "render": "cancelled"}
+    elif v.get("status") == "running": j.value = {**v, "cancel": True}
+    else: raise HTTPException(409, "Nothing is being made right now")
+    audit(db, u.handle, "timeline.render_cancel", p.id); db.commit()
+    return _state(p) | {"renderProgress": None}
+
+
 @router.post("/posts/{pid}/timeline/render")
 def render_edit(pid: str, b: RenderIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u, "videoTimeline")

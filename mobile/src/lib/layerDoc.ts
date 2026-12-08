@@ -105,3 +105,72 @@ export function dragLayer(h: LHist, i: number, pt: Pt, W: number, H: number, asp
   const moved: EdLayer = s.anchor ? { ...l, anchor: s.anchor as any, x: undefined, y: undefined } : { ...l, anchor: undefined, x: x / W, y: y / H };
   return { h: lLive(h.live ? h : lBegin(h), h.now.map((q, k) => (k === i ? moved : q))), guides: s };
 }
+
+// R187 DRAW (features.drawLayers, OFF): a drawing layer is one EdLayer of kind "draw" whose strokes sit in the box's own 0..1 frame.
+// `aspect` is the box's height / width; the server draws it at that shape (backend/app/layers.py, layer_export._draw_tile), with the
+// same placement, turn, flip and opacity as every other layer. Pure: the app only builds and edits the list; undo is the history above.
+export type Tool = 'pen' | 'marker' | 'highlighter' | 'line' | 'arrow' | 'circle' | 'rect';
+export const TOOLS: Tool[] = ['pen', 'marker', 'highlighter', 'line', 'arrow', 'circle', 'rect'];
+export const SHAPE_TOOLS: Tool[] = ['line', 'arrow', 'circle', 'rect'];      // exactly two points: the start and the end (or two corners)
+export const MAX_STROKES = 200, MAX_POINTS = 400, MAX_DRAW_POINTS = 4000;     // the server's limits (layers.py)
+export type Stroke = { tool: Tool; color: string; width: number; opacity: number; points: [number, number][] };
+
+const unit = (v: number) => Math.min(1, Math.max(0, Number.isFinite(v) ? v : 0));
+const r4 = (v: number) => Math.round(v * 10000) / 10000;
+
+/** A stroke the server accepts, or null: a known tool, #RRGGBB, points inside the box (2 to 400; a shape exactly 2), width 0.002–0.2 of the
+ *  box width and opacity 0.05–1. Points are clamped and rounded to 4 places, so what is drawn is what is saved. */
+export function makeStroke(tool: string, color: string, width: number, opacity: number, pts: [number, number][]): Stroke | null {
+  if (!(TOOLS as string[]).includes(tool) || !/^#[0-9A-Fa-f]{6}$/.test(color)) return null;
+  const points = pts.map(([x, y]) => [r4(unit(x)), r4(unit(y))] as [number, number]);
+  if (points.length < 2 || points.length > MAX_POINTS) return null;
+  if ((SHAPE_TOOLS as string[]).includes(tool) && points.length !== 2) return null;
+  return { tool: tool as Tool, color, width: Math.min(0.2, Math.max(0.002, width)), opacity: Math.min(1, Math.max(0.05, opacity)), points };
+}
+
+/** The drawn path of a stroke in the box's frame: a line for pens and lines, the four sides of a rectangle, 32 points round an ellipse. */
+export function pathOf(s: Stroke): [number, number][] {
+  const [a, b] = [s.points[0], s.points[s.points.length - 1]];
+  if (s.tool === 'rect') return [[a[0], a[1]], [b[0], a[1]], [b[0], b[1]], [a[0], b[1]], [a[0], a[1]]];
+  if (s.tool === 'circle') {
+    const cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2, rx = Math.abs(b[0] - a[0]) / 2, ry = Math.abs(b[1] - a[1]) / 2;
+    return Array.from({ length: 33 }, (_, i) => [cx + rx * Math.cos((i / 32) * 2 * Math.PI), cy + ry * Math.sin((i / 32) * 2 * Math.PI)] as [number, number]);
+  }
+  return s.points;
+}
+
+/** Distance from p to the segment a–b, with y scaled by the box's aspect so both axes are in the same units (box widths). */
+const segDist = (a: [number, number], b: [number, number], p: [number, number], aspect: number) => {
+  const ax = a[0], ay = a[1] * aspect, bx = b[0], by = b[1] * aspect, px = p[0], py = p[1] * aspect;
+  const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+  const t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / L)) : 0;
+  return Math.hypot(ax + t * dx - px, ay + t * dy - py);
+};
+
+/** The eraser removes WHOLE strokes: any stroke whose drawn path comes within `radius` (box widths) of the point p. */
+export function eraseStrokes(strokes: Stroke[], p: [number, number], radius: number, aspect = 1): Stroke[] {
+  return strokes.filter(s => {
+    const path = pathOf(s);
+    if (path.length === 1) return segDist(path[0], path[0], p, aspect) > radius;
+    for (let i = 1; i < path.length; i++) if (segDist(path[i - 1], path[i], p, aspect) <= radius) return false;
+    return true;
+  });
+}
+
+/** A drawing layer at its place. `size` is a part of the picture's width; the default is the whole picture (aspect = its height / width). */
+export function drawLayer(strokes: Stroke[], aspect: number, at: { x?: number; y?: number; size?: number } = {}): EdLayer {
+  return { kind: 'draw', value: 'draw', x: at.x ?? 0.5, y: at.y ?? 0.5, size: at.size ?? 1, aspect: Math.min(5, Math.max(0.2, aspect)), strokes: strokes.slice(0, MAX_STROKES), scale: 1, rot: 0, color: '#FFFFFF', photo: 0 } as EdLayer;
+}
+
+/** A stroke added to a drawing layer, or the layer unchanged when it is full (the server would refuse the whole layer). */
+export function addStroke(layer: EdLayer, s: Stroke): EdLayer {
+  const strokes = (layer.strokes as Stroke[] | undefined) ?? [];
+  const points = strokes.reduce((n, x) => n + x.points.length, 0) + s.points.length;
+  return strokes.length >= MAX_STROKES || points > MAX_DRAW_POINTS ? layer : { ...layer, strokes: [...strokes, s] };
+}
+
+/** The eraser on a drawing layer: the layer without the strokes it touched, or null when none are left (remove the layer). */
+export function eraseFromLayer(layer: EdLayer, p: [number, number], radius: number): EdLayer | null {
+  const left = eraseStrokes((layer.strokes as Stroke[] | undefined) ?? [], p, radius, Number(layer.aspect) || 1);
+  return left.length ? { ...layer, strokes: left } : null;
+}

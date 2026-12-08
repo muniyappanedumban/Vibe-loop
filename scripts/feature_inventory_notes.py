@@ -497,6 +497,7 @@ autoLook|Look suggestions|Suggests one or two of the app's own looks that suit a
 autoQuotes|Quotes|Shows up to three lines from a posted video's own captions, spoken in its liveliest parts, for the author to copy
 autoTeaser|Teaser|Joins up to three of a posted video's liveliest parts into one short video the author can post as a new Drop
 autoHighlights|Highlights|Shows how lively each second of a posted video is, numbered parts for a long video and up to three short clips worth sharing, found from the picture and sound only
+drawLayers|Draw on photos|Pen, marker, highlighter, line, arrow, circle and rectangle drawn on a picture, kept as vector strokes and burned into the saved photo or video (needs exportLayers)
 indicTyping|Typing help in seven scripts|Suggestions for Bengali, Gujarati, Gurmukhi, Odia, Telugu, Kannada or Malayalam typed in Latin letters, made on the phone
 dualFrame|Dual Frame|Two chosen photos posted as one picture, side by side or one above the other
 gameMatch|Find a player|Find someone to play a chat game with, and start a game from a chat
