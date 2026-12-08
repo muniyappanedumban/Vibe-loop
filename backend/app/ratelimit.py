@@ -94,7 +94,7 @@ def _deny(retry: int):
     raise HTTPException(429, "Too many attempts — try again later", headers={"Retry-After": str(retry)})
 
 # Daily caps on top of the 15-minute buckets (#137: OTP sends per phone/email/IP per day).
-DAILY = {"otp_send": 20, "contact_match": 5, "contact_match_ip": 2000}      # per IP high: mobile networks put many people behind one
+DAILY = {"otp_send": 20, "contact_match": 5, "contact_match_ip": 2000, "contact_search": 30}      # per IP high: mobile networks put many people behind one
 NET_DAILY = {"otp_send_sms": 500, "otp_send_email": 2000}      # a day; an SMS costs money
 def net(ip: str) -> str:
     """The address that is counted. IPv6: the /64, because one phone can take any address inside its own."""
