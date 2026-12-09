@@ -132,16 +132,19 @@ def build_cmd(op: str, v: dict, inp: dict, out: str) -> list[str]:
         return c + ["-i", inp["video"], "-filter_complex", fg, "-map", "[v]", "-map", "[a]", *enc, "-t", str(se * 2 * n), out]
     if op in ("lowerthird", "counter"):
         f = font(); st = float(v.get("from") or 0); du = float(v.get("seconds") or 4)
-        esc = lambda t: str(t).replace("\\", "\\\\").replace(":", "\\:").replace("'", "’").replace("%", "\\%")  # noqa: E731
         en = f"enable='between(t,{st},{st + du})'"
+        def tfile(t: str) -> str:
+            """User text goes to a file, never into the filter string: its own text file, read as text (expansion off), removed after the render."""
+            return inp["write_text"](str(t))
         if op == "lowerthird":
             dt = (f"drawbox=x=0:y=ih*0.72:w=iw*0.82:h=ih*0.11:color=black@0.55:t=fill:{en},"
-                  f"drawtext=fontfile='{f}':text='{esc(v['title'])}':x=w*0.05:y=h*0.735:fontsize=h/26:fontcolor=white:{en}")
-            if v.get("subtitle"): dt += f",drawtext=fontfile='{f}':text='{esc(v['subtitle'])}':x=w*0.05:y=h*0.785:fontsize=h/40:fontcolor=#C8F45A:{en}"
+                  f"drawtext=fontfile='{f}':textfile='{tfile(v['title'])}':expansion=none:x=w*0.05:y=h*0.735:fontsize=h/26:fontcolor=white:{en}")
+            if v.get("subtitle"): dt += f",drawtext=fontfile='{f}':textfile='{tfile(v['subtitle'])}':expansion=none:x=w*0.05:y=h*0.785:fontsize=h/40:fontcolor=#C8F45A:{en}"
         else:
-            a, b = int(v["from_n"]), int(v["to_n"]); lab = esc(v.get("label") or "")
-            dt = (f"drawtext=fontfile='{f}':text='%{{eif\\:{a}+({b}-{a})*min(1\\,max(0\\,(t-{st})/{du}))\\:d}}{(' ' + lab) if lab else ''}'"
+            a, b = int(v["from_n"]), int(v["to_n"])                       # whole numbers, checked when the job was made
+            dt = (f"drawtext=fontfile='{f}':text='%{{eif\\:{a}+({b}-{a})*min(1\\,max(0\\,(t-{st})/{du}))\\:d}}'"
                   f":x=(w-tw)/2:y=h*0.42:fontsize=h/12:fontcolor=white:borderw=4:bordercolor=black@0.6:{en}")
+            if v.get("label"): dt += f",drawtext=fontfile='{f}':textfile='{tfile(v['label'])}':expansion=none:x=(w-tw)/2:y=h*0.42+h/10:fontsize=h/30:fontcolor=white:borderw=3:bordercolor=black@0.6:{en}"
         return c + ["-i", inp["video"], "-vf", f"{_scale(h)},{dt},format=yuv420p", "-map", "0:v", "-map", "0:a?", *enc, out]
     raise ValueError(op)
 
@@ -291,9 +294,13 @@ def _run(jid: str):
         from .ai_stop import hold, now_stopped
         if now_stopped(): hold(NS, jid); return
         if not render.FFMPEG: _set(jid, status="skipped", error="Video editing isn't installed on this server"); return
-        _set(jid, status="running"); paths, tmp = [], None
+        _set(jid, status="running"); paths, tmp, texts = [], None, []
+        def write_text(t: str) -> str:
+            fd, f = tempfile.mkstemp(suffix=".txt"); os.close(fd); texts.append(f)
+            with open(f, "w", encoding="utf-8") as h: h.write(t)
+            return f
         try:
-            inp = {}
+            inp = {"write_text": write_text}
             for k, key in (("audio", "audioUrl"), ("image", "imageUrl"), ("image2", "imageUrl2"), ("video", "videoUrl")):
                 if v.get(key):
                     p = render.path_of(v[key])
@@ -312,7 +319,8 @@ def _run(jid: str):
         except Exception as e: _set(jid, status="failed", error=render.say(e))
         finally:
             for p in paths: render.release(p)
-            if tmp and os.path.exists(tmp): os.remove(tmp)
+            for f in texts + ([tmp] if tmp else []):
+                if os.path.exists(f): os.remove(f)
 
 
 # ---- PRD-099: hand a Cutroom join to an outside editor ----
