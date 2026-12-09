@@ -709,7 +709,6 @@ def english_only(ls: dict) -> bool:
 
 
 def english_only_now(db: Session) -> bool:
-    from .cache import cache
     from .config import CONFIG_CACHE_TTL_SEC as ttl
     return english_only(meta_cached(db, 0 if db.info.get("cfg_dirty") else ttl)["layers"])
 

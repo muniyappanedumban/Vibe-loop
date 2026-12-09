@@ -64,7 +64,6 @@ def check_raise(db: Session, c: A.Campaign, adv: A.Advertiser, actor: M.User, bu
 
 def apply_change(db: Session, c: A.Campaign, adv: A.Advertiser, budget: int, actor: M.User, reason: str) -> None:
     """Checks and writes one budget change. Called with the campaign row locked. Raises HTTPException on any refusal."""
-    from . import routes_ad_billing as BILL
     from .routes_advertisers import policy
     from . import campaign_wizard as WZ
     if c.status not in STATES: raise HTTPException(409, f"A {c.status} campaign's budget can't be changed")

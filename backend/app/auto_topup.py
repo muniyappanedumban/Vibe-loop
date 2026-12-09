@@ -69,8 +69,6 @@ def _one(db: Session, adv_id: str, c: dict, out: dict) -> bool:
 
 
 def run(db: Session) -> dict:
-    from .journal import on_ad_topup
-    from .routes_advertisers import wallet, wallet_add
     from .routes_money import settings
     s = settings(db)
     from . import sandbox
