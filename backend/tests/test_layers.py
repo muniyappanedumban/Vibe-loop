@@ -147,7 +147,8 @@ def test_a_draft_keeps_name_and_hidden_and_posting_strips_them(client, riya):
     """R187 (vibeloop1, 11 Dec): saved to the server and reopened, a draft keeps each layer's name and hidden; posting stores neither."""
     layers = [{**T, "id": "l1", "name": "my label"}, {**T, "id": "l2", "value": "secret", "hidden": True}]
     assert client.put("/me/drafts/dr_layers", headers=riya, json={"kind": "post", "body": {"text": "x", "layers": layers}, "device": "phone"}).status_code == 200
-    back = client.get("/me/drafts/dr_layers", headers=riya).json()["body"]["layers"]
+    items = client.get("/me/drafts", headers=riya).json()["items"]           # reopened: the list the app reads drafts from
+    back = next(d for d in items if d["id"] == "dr_layers")["body"]["layers"]
     assert back[0]["name"] == "my label" and back[1]["hidden"] is True        # the draft round-trip keeps both
     _drop(); r = client.put("/posts/ly_drop/canvas", headers=riya, json={"stickers": [{**T, "name": "my label", "hidden": True}]})
     assert r.status_code == 200, r.text
