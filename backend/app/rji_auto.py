@@ -129,47 +129,89 @@ def _ready(db: Session, owner: M.User, fid: str) -> dict | None:
     try: return gate(db, owner, fid, count=False)
     except HTTPException: return None
 
-def after_message(db: Session, c: M.Conv, m: M.ChatMsg, sender: M.User) -> M.ChatMsg | None:
-    """A 1:1 chat message arrived for somebody with RJI AI: auto-reply or queue a draft. Business away/greeting (biz_tools) ran before and wins."""
+def _enqueue(db: Session, owner_id: str, item: dict) -> None:
+    """The hooks only write a small note; the work (model, send) is done by the rji loop (drain_pending), never in the sender's request (vibeloop8 MED)."""
+    row, items = _held(db, f"pending:{owner_id}"); items.append({**item, "at": M.now_ms()}); row.value = {"items": items[-MAX_INBOX:]}
+
+def after_message(db: Session, c: M.Conv, m: M.ChatMsg, sender: M.User) -> None:
+    """A 1:1 chat message arrived for somebody with RJI AI: note it for the loop. Business away/greeting (biz_tools) ran before and wins. Never raises."""
     try:
         if c.group or len(c.members or []) != 2 or (m.meta or {}).get("auto") or m.send_at or not m.text: return None
-        owner = db.get(M.User, next(i for i in c.members if i != sender.id))
-        if not owner or owner.suspended: return None
-        g = _ready(db, owner, "autoReply")
-        if not g: return None
+        owner_id = next(i for i in c.members if i != sender.id)
+        from .realtime import feature
+        owner = db.get(M.User, owner_id)
+        if not owner or owner.suspended or feature(db, owner, "rji") is not True or feature(db, owner, "rjiMessaging") is not True: return None
+        if not _matching(rules_of(db, owner_id), "dm", m.text, M.now_ms()): return None
+        _enqueue(db, owner_id, {"kind": "dm", "convId": c.id, "msgId": m.id, "senderId": sender.id, "from": sender.handle, "heard": m.text[:300]}); db.commit()
+    except Exception: db.rollback(); log.exception("rji auto reply note failed")
+
+def after_comment(db: Session, p: M.Post, cm: M.Comment, by: M.User) -> None:
+    """A comment landed on a post whose author has RJI AI: note it for the loop. Never raises."""
+    try:
+        if cm.by == p.author_id or cm.held or not cm.text: return None
+        from .realtime import feature
+        owner = db.get(M.User, p.author_id)
+        if not owner or owner.suspended or feature(db, owner, "rji") is not True or feature(db, owner, "rjiSocial") is not True: return None
         from .v2common import blocked_between
-        if blocked_between(db, owner.id, sender.id): return None
-        now = M.now_ms(); rule = _matching(rules_of(db, owner.id), "dm", m.text, now)
-        if not rule: return None
-        X = M.ChatMsg
-        if (last := db.scalar(select(X.at).where(X.conv_id == c.id, X.sender == owner.id, X.meta["auto"].as_string() == "rji").order_by(X.at.desc()).limit(1))) and now - last < 3_600_000: return None   # once an hour per chat
-        first = last is None
-        text, lang = draft_for(db, owner, g["tier"], rule, m.text, first)
+        if blocked_between(db, owner.id, by.id): return None
+        if not _matching(rules_of(db, owner.id), "comment", cm.text, M.now_ms()): return None
+        _enqueue(db, owner.id, {"kind": "comment", "postId": p.id, "commentId": cm.id, "senderId": by.id, "from": by.handle, "heard": cm.text[:300]}); db.commit()
+    except Exception: db.rollback(); log.exception("rji comment note failed")
+
+def _work_one(db: Session, owner: M.User, n: dict) -> None:
+    """One pending note: the rule again (it may have changed), the draft, then auto-send or the inbox. Raises on a real fault; the caller logs and drops it."""
+    now = M.now_ms(); fid = "autoReply" if n["kind"] == "dm" else "comments"
+    g = _ready(db, owner, fid)
+    if not g: return
+    rule = _matching(rules_of(db, owner.id), n["kind"], n.get("heard") or "", now)
+    if not rule: return
+    from .v2common import blocked_between
+    if n.get("senderId") and blocked_between(db, owner.id, n["senderId"]): return
+    if n["kind"] == "dm":
+        c = db.get(M.Conv, n["convId"]); X = M.ChatMsg
+        if not c or owner.id not in (c.members or []): return
+        last = db.scalar(select(X.at).where(X.conv_id == c.id, X.sender == owner.id, X.meta["auto"].as_string() == "rji").order_by(X.at.desc()).limit(1))
+        if last and now - last < 3_600_000: return      # once an hour per chat
+        text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], last is None)
         if rule["mode"] == "auto" and g.get("approval") == "auto":
             from .routes_chat import add_message, publish_msg
             with db.begin_nested(): r = add_message(db, c, owner, "text", text, meta={"auto": "rji", "lang": lang})
-            audit(db, owner.handle, "rji.act", f"autoReply dm {c.id} risk=medium tier={g['tier']}"); db.commit(); publish_msg(db, c, r); return r
-        _queue(db, owner, {"kind": "dm", "convId": c.id, "from": sender.handle, "heard": m.text[:300], "draft": text, "lang": lang, "mode": rule["mode"]}); db.commit(); return None
-    except Exception:
-        db.rollback(); log.exception("rji auto reply failed"); return None
+            audit(db, owner.handle, "rji.act", f"autoReply dm {c.id} risk=medium tier={g['tier']}"); db.commit(); publish_msg(db, c, r); return
+        _queue(db, owner, {"kind": "dm", "convId": c.id, "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]}); return
+    p = db.get(M.Post, n["postId"]); cm = db.get(M.Comment, n["commentId"])
+    if not p or not cm or p.author_id != owner.id: return
+    mark = db.get(M.KV, (NS, f"commented:{owner.id}:{p.id}"))      # a marker, not the text: the disclosure goes out once per post
+    text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], mark is None)
+    if rule["mode"] == "auto" and g.get("approval") == "auto":
+        _comment_as(db, owner, p, cm, text); audit(db, owner.handle, "rji.act", f"comments {p.id} risk=medium tier={g['tier']}"); db.commit(); return
+    _queue(db, owner, {"kind": "comment", "postId": p.id, "commentId": cm.id, "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]})
 
-def after_comment(db: Session, p: M.Post, cm: M.Comment, by: M.User) -> M.Comment | None:
-    """A comment landed on a post whose author has RJI AI: reply under it, or queue a draft."""
+def _comment_as(db: Session, owner: M.User, p: M.Post, under: M.Comment | None, text: str) -> M.Comment:
+    """A comment by the person, the way the comment route stores one: the safety words look and the notices go out too (vibeloop8 LOW)."""
+    r = M.Comment(post_id=p.id, by=owner.id, text=text[:1000], reply_to=under.id if under else None); db.add(r); db.flush()
+    from . import safety_words; safety_words.comment(db, owner, p, r)
     try:
-        if cm.by == p.author_id or cm.held or not cm.text: return None
-        owner = db.get(M.User, p.author_id)
-        if not owner or owner.suspended: return None
-        g = _ready(db, owner, "comments")
-        if not g: return None
-        now = M.now_ms(); rule = _matching(rules_of(db, owner.id), "comment", cm.text, now)
-        if not rule: return None
-        first = not db.scalar(select(M.Comment.id).where(M.Comment.post_id == p.id, M.Comment.by == owner.id, M.Comment.text.like("%RJI AI%")).limit(1))
-        text, lang = draft_for(db, owner, g["tier"], rule, cm.text, first)
-        if rule["mode"] == "auto" and g.get("approval") == "auto":
-            r = M.Comment(post_id=p.id, by=owner.id, text=text[:1000], reply_to=cm.id); db.add(r); audit(db, owner.handle, "rji.act", f"comments {p.id} risk=medium tier={g['tier']}"); db.commit(); return r
-        _queue(db, owner, {"kind": "comment", "postId": p.id, "commentId": cm.id, "from": by.handle, "heard": cm.text[:300], "draft": text, "lang": lang, "mode": rule["mode"]}); db.commit(); return None
-    except Exception:
-        db.rollback(); log.exception("rji comment reply failed"); return None
+        from .social_notify import comment as _notify; _notify(db, owner, p, r)
+    except Exception: log.exception("rji comment notify failed")
+    kv_put(db, NS, f"commented:{owner.id}:{p.id}", {"at": M.now_ms()}); return r
+
+def drain_pending(db: Session) -> int:
+    """From the rji loop: every pending note of every person, each list locked while it is worked; a note that fails is logged and dropped (the message itself is untouched)."""
+    done = 0
+    from .ai_stop import stopped
+    if stopped(db): return 0
+    for key in list(db.scalars(select(M.KV.key).where(M.KV.ns == NS, M.KV.key.like("pending:%")))):
+        uid = key.split(":", 1)[1]
+        try:
+            row, items = _held(db, key); owner = db.get(M.User, uid)
+            row.value = {"items": []}; db.commit()      # taken: another process will not work the same notes
+            if not owner or owner.suspended: continue
+            for n in items:
+                try: _work_one(db, owner, n); done += 1
+                except Exception: db.rollback(); log.exception("rji pending note for %s failed", uid)
+            db.commit()
+        except Exception: db.rollback(); log.exception("rji pending for %s failed", uid)
+    return done
 
 
 # ---------------------------------------------------------------- the inbox
@@ -208,7 +250,7 @@ def send(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     else:
         p = db.get(M.Post, it["postId"])
         if not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
-        r = M.Comment(post_id=p.id, by=u.id, text=it["draft"][:1000], reply_to=it.get("commentId")); db.add(r); db.flush()
+        r = _comment_as(db, u, p, db.get(M.Comment, it["commentId"]) if it.get("commentId") else None, it["draft"])
         it["status"], it["sentId"] = "sent", r.id; row.value = {"items": items}; db.commit()
     audit(db, u.handle, "rji.inbox.send", f"{it['kind']} {it['id']} tier={g['tier']}"); return it
 
@@ -325,11 +367,15 @@ def run_due(db: Session, now: int | None = None) -> int:
         except Exception: db.rollback(); log.exception("rji tasks for %s failed", uid)
     return done
 
-def loop(stop: threading.Event, every_sec: int = 60):
+def loop(stop: threading.Event, every_sec: int = 15):
+    """Every 15 s: pending reply notes first (people are waiting), then due tasks (a minute's grain is enough for them)."""
+    n = 0
     while not stop.wait(every_sec):
         try:
-            with SessionLocal() as db: run_due(db)
-        except Exception: log.exception("rji task loop")
+            with SessionLocal() as db:
+                drain_pending(db); n += 1
+                if n % 4 == 0: run_due(db)
+        except Exception: log.exception("rji loop")
 
 
 # ---------------------------------------------------------------- integrations

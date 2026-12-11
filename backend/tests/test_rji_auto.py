@@ -5,7 +5,7 @@ from app import models as M
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from app.rji_ai import ENGINES
-from app.rji_auto import parse_when, run_due, IST
+from app.rji_auto import parse_when, run_due, drain_pending, IST
 from tests.conftest import login
 import datetime as dt
 
@@ -22,6 +22,9 @@ def on(monkeypatch):
 def no_model(monkeypatch):
     from app import rji_models
     monkeypatch.setattr(rji_models, "server_reply", lambda cfg, msgs: None); monkeypatch.setattr(rji_models, "external_reply", lambda db, u, cfg, msgs: None)
+
+def _drain():
+    with SessionLocal() as db: return drain_pending(db)
 
 def _msgs(client, cid, h):
     r = client.get(f"/conv/{cid}/messages", headers=h).json(); return r["items"] if isinstance(r, dict) else r
@@ -53,6 +56,8 @@ def test_rules_inbox_and_an_approved_chat_reply(client, riya, on, no_model):
     client.put("/rji/settings", headers=riya, json={"switches": {"autoReply": True, "messaging": True}})
     riya_id = _uid(client, riya); cid, dev = _friend_chat(client, riya); n0 = len(_msgs(client, cid, dev))
     assert client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "Hi, is the blue kurta in stock?"}).status_code == 200
+    assert len(_msgs(client, cid, dev)) == n0 + 1 and client.get("/rji/inbox", headers=riya).json()["items"] == []      # the sender's request did no AI work: the loop does
+    assert _drain() == 1
     inbox = client.get("/rji/inbox", headers=riya).json()
     assert len(inbox["items"]) == 1 and inbox["items"][0]["kind"] == "dm" and inbox["items"][0]["heard"].startswith("Hi, is the blue")
     it = inbox["items"][0]; assert "RJI AI" in it["draft"] and "AI assistant" in it["draft"] and it["draft"].endswith("Riya will reply within an hour.")     # disclosure first, then the template
@@ -71,23 +76,23 @@ def test_auto_mode_sends_by_itself_only_with_the_persons_auto_approval_and_once_
     client.put("/rji/rules", headers=riya, json={"kind": "dm", "mode": "auto", "when": "always", "text": "Namaste! Riya is away, back at 6 pm."})
     client.put("/rji/settings", headers=riya, json={"switches": {"autoReply": True, "messaging": True}, "approval": "approve"})
     cid, dev = _friend_chat(client, riya); n0 = len(_msgs(client, cid, dev))
-    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "hello?"})
+    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "hello?"}); _drain()
     assert len(_msgs(client, cid, dev)) == n0 + 1 and len(client.get("/rji/inbox", headers=riya).json()["items"]) == 1     # approve mode: queued, not sent
     client.put("/rji/settings", headers=riya, json={"approval": "auto"})
-    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "kya aap hain?"})
+    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "kya aap hain?"}); _drain()
     msgs = _msgs(client, cid, dev)
     assert len(msgs) == n0 + 3 and "RJI AI" in msgs[-1]["text"] and msgs[-1]["text"].endswith("back at 6 pm.")
-    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "hello again"})
+    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "hello again"}); _drain()
     assert len(_msgs(client, cid, dev)) == n0 + 4             # once an hour per chat
     # pause all holds it; the person's switch off holds it
     client.post("/rji/pause", headers=riya, json={"on": True})
     with SessionLocal() as db:
         for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == cid, M.ChatMsg.sender == _uid(client, riya))): m.at -= 7_200_000
         db.commit()
-    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "anyone?"})
+    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "anyone?"}); _drain()
     assert len(_msgs(client, cid, dev)) == n0 + 5
     client.post("/rji/pause", headers=riya, json={"on": False}); client.put("/rji/settings", headers=riya, json={"switches": {"autoReply": False}})
-    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "anyone??"})
+    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "anyone??"}); _drain()
     assert len(_msgs(client, cid, dev)) == n0 + 6
 
 
@@ -96,9 +101,9 @@ def test_comment_rule_queues_a_draft_and_sends_a_reply_under_the_comment(client,
     client.put("/rji/rules", headers=riya, json={"kind": "comment", "mode": "approve", "when": "keywords", "keywords": ["price", "kitna"], "text": "DM for the price list."})
     client.put("/rji/settings", headers=riya, json={"switches": {"autoComments": True, "social": True}})
     pid = client.post("/posts", headers=riya, json={"kind": "photo", "text": "new collection", "hue": 1}).json()["id"]
-    client.post(f"/posts/{pid}/comments", headers=dev, json={"text": "lovely!"})
+    client.post(f"/posts/{pid}/comments", headers=dev, json={"text": "lovely!"}); _drain()
     assert client.get("/rji/inbox", headers=riya).json()["items"] == []                       # no keyword: no draft
-    client.post(f"/posts/{pid}/comments", headers=dev, json={"text": "price kitna hai?"})
+    client.post(f"/posts/{pid}/comments", headers=dev, json={"text": "price kitna hai?"}); assert _drain() == 1
     items = client.get("/rji/inbox", headers=riya).json()["items"]
     assert len(items) == 1 and items[0]["kind"] == "comment" and items[0]["draft"].endswith("DM for the price list.") and "AI assistant" in items[0]["draft"]
     sent = client.post(f"/rji/inbox/{items[0]['id']}/send", headers=riya).json(); assert sent["status"] == "sent"
