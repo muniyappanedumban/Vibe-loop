@@ -3,12 +3,14 @@
 // is handed to openIncoming, which asks the server what it is and opens it in the app, never in a browser.
 import { parseIncoming } from './incoming';
 
-export type Scan = { kind: 'join'; token: string } | { kind: 'link'; url: string } | null;
+export type Scan = { kind: 'join'; token: string } | { kind: 'link'; url: string } | { kind: 'pair'; id: string; n: string } | null;
+const PAIR = /^vibeloop:\/\/pair\/([A-Za-z0-9_-]{3,40})\.([A-Za-z0-9_-]{8,40})$/;   // owner 12 Dec (e): a computer asking to sign in (qrPair)
 const JOIN = /(?:vibeloop:\/\/qr\/|\/qr\/)([A-Za-z0-9_-]{10,64})$/;
 const BARE = /^[A-Za-z0-9_-]{10,64}$/;
 
-export function scanKind(data: string, postQr: boolean): Scan {
+export function scanKind(data: string, postQr: boolean, qrPair = false): Scan {
   const s = String(data ?? '').trim(); if (!s) return null;
+  const p = s.match(PAIR); if (p) return qrPair ? { kind: 'pair', id: p[1], n: p[2] } : null;
   const j = s.match(JOIN); if (j) return { kind: 'join', token: j[1] };
   if (BARE.test(s)) return { kind: 'join', token: s };
   if (postQr && parseIncoming(s)) return { kind: 'link', url: s };

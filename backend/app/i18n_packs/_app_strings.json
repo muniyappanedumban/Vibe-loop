@@ -7365,5 +7365,16 @@
   "app.screens.SendToDevices.copy": "Copy",
   "app.screens.SendToDevices.copied": "Copied",
   "app.screens.SendToDevices.download": "Download",
-  "app.screens.Security.send_to_my_devices": "Send text or a file to my devices"
+  "app.screens.Security.send_to_my_devices": "Send text or a file to my devices",
+  "app.screens.SignIn.qr_how": "Show a code here, then scan it with VibeLoop on your signed-in phone (Scan to join) and approve.",
+  "app.screens.SignIn.qr_label": "Sign-in QR code",
+  "app.screens.SignIn.new_qr": "Show a new code",
+  "app.screens.QrPairApprove.done": "Approved. The computer is signing in.",
+  "app.screens.QrPairApprove.denied": "Denied",
+  "app.screens.QrPairApprove.title": "Sign in a computer?",
+  "app.screens.QrPairApprove.sub": "Approve only if you are at that computer right now",
+  "app.screens.QrPairApprove.checking": "Checking the code…",
+  "app.screens.QrPairApprove.warn": "It will be signed in to your account as you. If you did not just show this code yourself, tap Deny.",
+  "app.screens.QrPairApprove.deny": "Deny",
+  "app.screens.QrPairApprove.approve": "Approve"
 }

@@ -21,7 +21,8 @@ import { BubbleMoji } from '../chat/BubbleMojiView';
 import { useSession, call, MAX_ACCOUNTS } from '../lib/api';
 import { passkeysHere } from '../lib/passkeys';
 import { passkeyError } from '../lib/passkeyWire';
-import { requestOtp, signIn, signInPasskey, register, verifyOtp, verifyMfa, OtpTicket, verifySignup, resendSignupCode, deviceCodeLogin, startDeviceApprove, pollDeviceApprove } from '../lib/sync';
+import { requestOtp, signIn, signInPasskey, register, verifyOtp, verifyMfa, OtpTicket, verifySignup, resendSignupCode, deviceCodeLogin, startDeviceApprove, pollDeviceApprove, startQrPair, pollQrPair } from '../lib/sync';
+import QRCode from 'react-native-qrcode-svg';
 import { PhoneField, validPhone, digitsOf } from '../components/PhoneField';
 import { ChooseAccount } from '../components/ChooseAccount';
 import { useStore } from '../store/useStore';
@@ -51,7 +52,7 @@ export function SignInLegacy({ navigation, route }: any) {
   useEffect(() => { const h = handle.replace(/^@/, ''); if (!h || handleProblem(handle)) return; const t = setTimeout(() => call<any>('GET', `/handles/check?h=${encodeURIComponent(h)}`).then(r => setAvail({ h: handle, ...r })).catch(() => setAvail(null)), 400); return () => clearTimeout(t); }, [handle]);
   // #137 sign-up verifies both: separate codes, tickets and resend timers for email and SMS
   // device sign-in: code from a signed-in device, or approve there (no SMS/email)
-  const [dMode, setDMode] = useState<'code' | 'approve'>('code'); const [dHandle, setDHandle] = useState(''); const [dCode, setDCode] = useState(''); const [approve, setApprove] = useState<{ requestId: string; secret: string; until: number; state: string } | null>(null);
+  const [dMode, setDMode] = useState<'code' | 'approve' | 'qr'>('code'); const qrOn = useConfig(x => (x.cfg.features as any).qrPair === true); /* owner 12 Dec (e): QR from your phone (OFF) */ const [dHandle, setDHandle] = useState(''); const [dCode, setDCode] = useState(''); const [approve, setApprove] = useState<{ requestId: string; secret: string; until: number; state: string; qr?: string } | null>(null);
   const [two, setTwo] = useState<{ email: any; phone: any } | null>(null); const [eCode, setECode] = useState(''); const [pCode, setPCode] = useState(''); const [done2, setDone2] = useState({ email: false, phone: false }); const [eWait, setEWait] = useState(0); const [pWait, setPWait] = useState(0);
   const [ticket, setTicket] = useState<OtpTicket | null>(null); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [wait, setWait] = useState(0); const [refused, setRefused] = useState<string | null>(null);
   const [url, setUrl] = useState(sess.apiUrl); const [showUrl, setShowUrl] = useState(false); const [ping, setPing] = useState<string | null>(null);
@@ -130,11 +131,16 @@ export function SignInLegacy({ navigation, route }: any) {
     try { const a = await startDeviceApprove(dHandle.startsWith('@') ? dHandle : '@' + dHandle); setApprove({ requestId: a.requestId, secret: a.secret, until: Date.now() + a.expiresIn * 1000, state: 'pending' }); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
+  const startQr = async () => {
+    setBusy(true);
+    try { const a = await startQrPair(); setApprove({ requestId: a.requestId, secret: a.secret, until: Date.now() + a.expiresIn * 1000, state: 'pending', qr: a.qr }); }
+    catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
+  };
   useEffect(() => {
     if (!approve || approve.state !== 'pending') return;
     const t = setInterval(async () => {
       if (Date.now() > approve.until) { setApprove(a => a && { ...a, state: 'expired' }); return; }
-      try { const r: any = await pollDeviceApprove(approve.requestId, approve.secret);
+      try { const r: any = await (approve.qr ? pollQrPair : pollDeviceApprove)(approve.requestId, approve.secret);
         if (r.user || r.mfaTicket) { clearInterval(t); setApprove(null); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin((r as any).method === 'pin'); setStep('mfa'); } else goHome(r); }
         else if (r.status && r.status !== 'pending') setApprove(a => a && { ...a, state: r.status });
       } catch (e: any) { setApprove(a => a && { ...a, state: 'error' }); show(e.message, 'err'); }
@@ -206,10 +212,18 @@ export function SignInLegacy({ navigation, route }: any) {
           <Pressable onPress={() => { setPw(''); setStep('id'); }} accessibilityRole="button" style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.use_a_code_by_sms_or_email_instead", "Use a code by SMS or email instead")}</Text></Pressable>
         </>) : step === 'device' ? (<>
           <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.lg }}>
-            {(['code', 'approve'] as const).map(m => <Pressable key={m} onPress={() => { setDMode(m); setApprove(null); }} style={[s.seg, authLayout(design()).seg, dMode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: dMode === m }} aria-selected={dMode === m}><Text style={{ fontWeight: '700', color: dMode === m ? '#fff' : C.ink }}>{m === 'code' ? 'Enter a code' : 'Approve there'}</Text></Pressable>)}
+            {(qrOn ? ['code', 'approve', 'qr'] as const : ['code', 'approve'] as const).map(m => <Pressable key={m} onPress={() => { setDMode(m); setApprove(null); }} style={[s.seg, authLayout(design()).seg, dMode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: dMode === m }} aria-selected={dMode === m}><Text style={{ fontWeight: '700', color: dMode === m ? '#fff' : C.ink }}>{m === 'code' ? 'Enter a code' : m === 'qr' ? 'Scan a QR' : 'Approve there'}</Text></Pressable>)}
           </View>
-          <Field label={$t("app.screens.SignIn.your_id", "Your @ID")} value={dHandle} onChangeText={t => setDHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@name" />
-          {dMode === 'code' ? (<>
+          {dMode !== 'qr' ? <Field label={$t("app.screens.SignIn.your_id", "Your @ID")} value={dHandle} onChangeText={t => setDHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@name" /> : null}
+          {dMode === 'qr' ? (!approve ? (<>
+            <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SignIn.qr_how", "Show a code here, then scan it with VibeLoop on your signed-in phone (Scan to join) and approve.")}</Text>
+            <Btn title={busy ? 'Making a code…' : 'Show a QR code'} icon="camera" disabled={busy} onPress={startQr} />
+          </>) : (
+            <Card style={{ marginTop: 4, alignItems: 'center' }}>
+              {approve.state === 'pending' && approve.qr ? <View style={{ padding: 12, backgroundColor: '#FFFFFF', borderRadius: 16 }} accessible accessibilityLabel={$t("app.screens.SignIn.qr_label", "Sign-in QR code")}><QRCode value={approve.qr} size={200} color="#0E1838" backgroundColor="#FFFFFF" /></View> : null}
+              <Text style={[T.small, { marginTop: 8, textAlign: 'center' }]}>{approve.state === 'pending' ? `Scan with your signed-in phone, then tap Approve. ${Math.max(0, Math.round((approve.until - Date.now()) / 1000))}s left.` : approve.state === 'denied' ? 'Denied on your phone.' : 'This code has expired.'}</Text>
+              {approve.state !== 'pending' ? <Btn small kind="ghost" title={$t("app.screens.SignIn.new_qr", "Show a new code")} style={{ marginTop: 8 }} onPress={() => { setApprove(null); startQr(); }} /> : null}
+            </Card>)) : dMode === 'code' ? (<>
             <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SignIn.on_a_phone_where_you_re_signed_in_securi", "On a phone where you're signed in: Security → Sign in another device. Type the 6-digit code shown there (it changes every minute).")}</Text>
             <TextInput value={dCode} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setDCode(c); }} keyboardType="number-pad" maxLength={6} accessibilityLabel={$t("app.screens.SignIn.code_from_your_other_device", "Code from your other device")} placeholder="••••••" placeholderTextColor={C.inkSoft}
               style={{ height: 56, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: 24, letterSpacing: 10, textAlign: 'center' }} />

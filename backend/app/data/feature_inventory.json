@@ -3570,5 +3570,6 @@
   "regionalTalkModes": {"name": "Conversation style", "purpose": "Pick how the help assistant talks: English, Hinglish, Tanglish or your language's own script", "category": "core", "place": "Settings", "screen": "VibeControl"},
   "postQr": {"name": "Post QR and link", "purpose": "A post's page with its QR code and link to copy or share; the in-app scanner opens post and profile links in the app, never a browser", "category": "social", "place": "Post share button, Scan to join", "screen": "PostQr"},
   "copyText": {"name": "Copy text", "purpose": "Long-press a caption or comment to copy its text", "category": "utility", "place": "Feed posts, comments"},
-  "deviceHandoff": {"name": "Send to my devices", "purpose": "Send text or a file between your own signed-in phone, iPhone and computer (web app) through our server; deleted as soon as it is delivered, gone after 10 minutes otherwise", "category": "utility", "place": "Settings", "screen": "SendToDevices"}
+  "deviceHandoff": {"name": "Send to my devices", "purpose": "Send text or a file between your own signed-in phone, iPhone and computer (web app) through our server; deleted as soon as it is delivered, gone after 10 minutes otherwise", "category": "utility", "place": "Settings", "screen": "SendToDevices"},
+  "qrPair": {"name": "Sign in a computer by QR", "purpose": "The web app shows a QR; your signed-in phone scans it, sees which device and city is asking, and approves. Single use, 2 minutes, audited", "category": "core", "place": "Web sign-in, phone scanner", "screen": "QrPairApprove"}
 }
