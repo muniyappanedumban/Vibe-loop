@@ -97,13 +97,13 @@ export function Card({ children, style, dark, onPress, holds }: { holds?: boolea
 
 /** The design's own buttons and chips (the eleven); null = as before. */
 export const ctl = () => controls(design(), { main: C.violet, ink: C.ink, line: C.line, surface: C.surface });
-export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small }: { title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
+export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
   const h = small ? 42 : 54; const k = ctl();
   const fg = kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
   const content = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: small ? 14 : 20 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: iconOnly && icon ? 12 : small ? 14 : 20 }}>
       {icon ? <Icon name={icon} size={small ? 16 : 19} color={fg} /> : null}
-      <Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16, letterSpacing: 0 }}><Lx s={title} /></Text>
+      {iconOnly && icon ? null : <Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16, letterSpacing: 0 }}><Lx s={title} /></Text>}
     </View>
   );
   const bg = kind === 'ink' ? C.night : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
