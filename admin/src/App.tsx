@@ -37,6 +37,7 @@ import { OwnRoles } from './pages/OwnRoles';
 import { LeadsDesk } from './pages/LeadsDesk';
 import { TrustDesk } from './pages/TrustDesk';
 import { EmergencyDesk } from './pages/EmergencyDesk';
+import { LawfulRequests } from './pages/LawfulRequests';
 import { SafetyDesk } from './pages/SafetyDesk';
 import { ChildSafety } from './pages/ChildSafety';
 import { Breaches } from './pages/Breaches';
@@ -211,6 +212,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['leads', 'Leads'],
   ['trustdesk', 'Trust & Seals'],
   ['emergency', 'Emergency Info Access'],
+  ['lawful', 'Lawful Requests'],
   ['safetydesk', 'Safety Alerts & Rules'],
   ['childsafety', 'Child Safety'],
   ['safetytools', 'Livelane, Sign-ups & Labels'],
@@ -397,6 +399,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   leads: 'finance.read',
   trustdesk: 'trust_docs.read',
   safetydesk: 'moderation.read',
+  lawful: 'security.read',      // as the server (lawful_requests.py SEC = perm("security")); approving and releasing need a second security admin + step-up there
   childsafety: 'moderation.read',
   breaches: 'privacy.read',
   commission: 'finance.read',
@@ -3095,6 +3098,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   staffaccess: StaffAccess,
   trustdesk: TrustDesk,
   emergency: EmergencyDesk,
+  lawful: LawfulRequests,
   safetydesk: SafetyDesk,
   childsafety: ChildSafety,
   safetytools: SafetyTools,

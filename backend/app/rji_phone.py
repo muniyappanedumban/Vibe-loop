@@ -26,7 +26,7 @@ from .security import audit, current_user
 router = APIRouter(tags=["rji"])
 NS = "rji"
 DEFAULTS = {"wakeWords": ["hello rji", "hey rji", "ok rji", "rji", "rj", "rjj", "rrjj", "r j", "आर जे आई", "आरजेआई"],
-            "actions": {"alarm": True, "openApp": True, "call": True, "message": True, "upiPay": True},
+            "actions": {"alarm": True, "openApp": True, "call": True, "message": True, "whatsapp": False, "upiPay": False},   # money and WhatsApp: admin opts in (owner: VibeLoop first)
             "upiMaxRupees": 2000,
             "apps": {"whatsapp": "whatsapp://send", "gpay": "tez://upi/pay", "google pay": "tez://upi/pay", "phonepe": "phonepe://pay", "paytm": "paytmmp://pay",
                      "maps": "geo:0,0?q=", "google maps": "geo:0,0?q=", "youtube": "vnd.youtube://", "instagram": "instagram://app", "camera": "vibeloop://camera",
@@ -55,6 +55,7 @@ CALL = re.compile(r"\b(?:call|phone|dial|ring)\s+(?:to\s+)?(\+?\d[\d\s-]{6,14}\d
 MSG = re.compile(r"\b(?:message|msg|text|whatsapp|sms)\s+(?:to\s+)?([a-z][a-z .']{1,40}?|\+?\d[\d\s-]{6,14}\d)\s*(?:[:,-]|that|ki|कि|bolo|saying|likho)\s*(.+)$", re.I)
 PAY = re.compile(r"\b(?:pay|send|transfer|bhejo|भेजो|de do|दे दो|pay karo)\s+(?:rs\.?|₹|rupees?|rupaye|रुपये)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(?:rs\.?|₹|rupees?|rupaye|रुपये)?\s+(?:to|ko|को)\s+([a-z0-9._@-]{2,60}(?:@[a-z]{2,20})?|[a-z][a-z .']{1,40}?)(?:\s+(?:by|via|se|से|using|through|on)\s+([a-z ]{2,20}))?\s*$", re.I)
 PAY_HI = re.compile(r"^([a-z][a-z .']{1,40}?|[a-z0-9._-]+@[a-z]{2,20})\s+(?:ko|को)\s+(?:₹|rs\.?)?\s*(\d[\d,]*)\s*(?:rupaye|rupees|₹|रुपये)?\s+(?:bhejo|bhej do|de do|pay karo|भेजो|दे दो)\s*$", re.I)
+BAD_SCHEMES = ("javascript", "data", "file", "content", "intent", "vbscript")   # intent: can start any Android component; the alarm intent is built by the server, not stored
 UPI_ID = re.compile(r"^[a-z0-9._-]{2,50}@[a-z]{2,20}$", re.I)
 
 def _hour(m) -> tuple[int, int] | None:
@@ -76,6 +77,7 @@ def parse(text: str, cfg: dict) -> dict | None:
                 "ios": None, "iosNote": "iPhone has no alarm API for apps. I can set an RJI reminder at that time instead.", "fallback": {"reminder": f"Alarm {when}", "when": f"{'tomorrow ' if tomorrow else ''}at {h % 12 or 12}{':' + f'{mi:02d}' if mi else ''} {'am' if h < 12 else 'pm'}"}}
     if a.get("openApp") and ((m := OPEN.search(t)) or (m := OPEN_HI.match(t))):
         name = m.group(1).strip().lower(); url = cfg["apps"].get(name)
+        if name == "whatsapp" and not a.get("whatsapp"): return {"kind": "openApp", "app": name, "say": "WhatsApp actions are off here. Use VibeLoop Hush, or open WhatsApp from your home screen.", "android": None, "ios": None}
         if url: return {"kind": "openApp", "app": name, "say": f"Open {name.title()}?", "android": url, "ios": url}
         return {"kind": "openApp", "app": name, "say": f"I do not have a link for “{name}”. Ask the admin to add it, or open it from your home screen.", "android": None, "ios": None}
     if a.get("upiPay") and ((m := PAY.search(t)) or (m := PAY_HI.match(t))):
@@ -91,7 +93,7 @@ def parse(text: str, cfg: dict) -> dict | None:
         return {"kind": "upiPay", "to": to, "upiId": pa, "rupees": rupees, "via": via or None, "say": say, "android": url if pa else (cfg["apps"].get(via) or "upi://pay"), "ios": url if pa else (cfg["apps"].get(via) or "upi://pay"), "pinInApp": True}
     if a.get("message") and (m := MSG.search(t)):
         to, body = m.group(1).strip(), m.group(2).strip(); num = re.sub(r"[\s-]", "", to) if re.match(r"^\+?\d", to) else None
-        wa = "whatsapp" in t.lower()
+        wa = "whatsapp" in t.lower() and bool(a.get("whatsapp"))
         url = (f"whatsapp://send?phone={num.lstrip('+')}&text=" if wa and num else "whatsapp://send?text=" if wa else f"sms:{num}?body=" if num else "sms:?body=") + _q(body)
         return {"kind": "message", "to": to, "text": body, "via": "whatsapp" if wa else "sms", "say": f"Open {'WhatsApp' if wa else 'Messages'} with “{body}” for {to}? You press send.", "android": url, "ios": url}
     if a.get("call") and (m := CALL.search(t)):
@@ -137,7 +139,8 @@ def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("confi
     if b.actions is not None: v["actions"] = {k: bool(x) for k, x in b.actions.items() if k in DEFAULTS["actions"]}
     if b.upiMaxRupees is not None: v["upiMaxRupees"] = b.upiMaxRupees
     if b.apps is not None:
-        bad = [k for k, x in b.apps.items() if not re.match(r"^[a-z][a-z0-9+.-]{1,30}:", x)]
-        if bad: raise HTTPException(422, f"Not a link scheme: {', '.join(bad)}")
+        if len(b.apps) > 40: raise HTTPException(422, "At most 40 app links")
+        bad = [k for k, x in b.apps.items() if not re.match(r"^[a-z][a-z0-9+.-]{1,30}:", x) or x.split(":")[0].lower() in BAD_SCHEMES]
+        if bad: raise HTTPException(422, f"Not an allowed link scheme: {', '.join(bad)}")
         v["apps"] = {k.strip().lower()[:30]: x.strip()[:120] for k, x in b.apps.items()}
     row.value = v; audit(db, staff.handle, "rji.phone.config", ",".join(k for k in ("wakeWords", "actions", "upiMaxRupees", "apps") if getattr(b, k) is not None)); db.commit(); return admin_get(db)
