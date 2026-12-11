@@ -7349,5 +7349,8 @@
   "app.components.MoodTimelineCard.failed": "Your moods didn’t load. Try again later.",
   "app.components.MoodTimelineCard.loading": "Loading",
   "app.components.MoodTimelineCard.none": "Tag a Drop with a mood to start your timeline.",
-  "app.components.MoodTimelineCard.week_of": "Week of"
+  "app.components.MoodTimelineCard.week_of": "Week of",
+  "app.chat.screens.Chats.report_proven": "Report with proof",
+  "app.chat.screens.Chats.report_proven_none": "This message can't be proven. Report the person instead.",
+  "app.chat.screens.Chats.report_proven_done": "Reported with proof. Only this message is shared with the safety team."
 }

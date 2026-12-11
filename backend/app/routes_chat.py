@@ -559,6 +559,7 @@ class EncIn(BaseModel):
     box: str | None = Field(default=None, pattern=B64, min_length=24, max_length=11_000)
     boxes: dict[str, str] | None = None
     senderKey: str = Field(pattern=B64, min_length=44, max_length=44)
+    fc: str | None = Field(default=None, pattern=B64, min_length=88, max_length=88)   # L1531 franking commitment (app/franking.py)
     @model_validator(mode="after")
     def _shape(self):
         if self.v == 1:
@@ -731,6 +732,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         from .group_threads import on_send; extra_kw.update(on_send(db, c, u, b.replyTo, b.thread, b.topic))
     if dry: return None
     m = add_message(db, c, u, kind, text, reply_to=b.replyTo, poll=poll, send_at=hold(b.sendAt) if b.sendAt else None, attachment=att, **extra, **extra_kw)
+    from .franking import stamp; stamp(db, u, m)      # L1531: the server binds a sealed message's proof commitment (switch OFF: dropped)
     from .routes_chat2 import answered; answered(db, m)      # R164 Drop Request: a file sent as the answer marks the request sent
     if defer: return m
     db.commit(); publish_msg(db, c, m)

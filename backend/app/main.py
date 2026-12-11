@@ -1345,6 +1345,7 @@ from . import ad_numbers  # noqa: F401  registers its switch
 from . import r72_parts  # noqa: F401  R72 slice 3 screen parts, each OFF
 from . import photo_tags; app.include_router(photo_tags.router)
 from . import product_variants; app.include_router(product_variants.router)  # R72 product colours (features.productVariants, OFF)
+from . import franking; app.include_router(franking.router)  # L1531 proven reports of sealed messages (features.messageFranking, OFF)
 from . import reposts; app.include_router(reposts.router)  # R72 reposts only when the author allows (features.reposts, OFF)  #  # R72 tag people on a photo, approve before showing (features.photoTags, OFF)
 from . import face_lenses  # noqa: F401  face tints: switches only, the face is found on the phone (features.faceLenses, OFF)
 from . import media_library; app.include_router(media_library.router)  # R179 Media Library list (features.mediaLibrary, OFF) + the player and downloads switches

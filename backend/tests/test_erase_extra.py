@@ -76,6 +76,7 @@ def test_what_is_erased_is_written_down_twice():
                                 "hoodrules", "hoodrsvp", "quiet_held", "themereport",   # audit A Hood extras (vibeloop8)
                                 "acadone",   # R90 Admin Academy passes (vibeloop5)
                                 "flamewarn",   # L1567 a Flame reminder was sent (vibeloop7)
+                                "frankproof",   # L1531 proven report text (vibeloop7)
                                 "blinkrepost",   # R187 s21 Blink reposts (vibeloop7)
                                 "hypecircle",   # L731 Hype Circle: the group a creator chose (vibeloop4)
                                 "intapp",   # R78 internship applications (vibeloop2)

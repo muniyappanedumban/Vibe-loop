@@ -10,6 +10,7 @@ import { feature, useConfig } from '../lib/config';
 import { asker, KEY_CHANGED, OWN_NEW } from './sealGate';
 import { pairDigits, pinDiff } from './keyPins';
 import { wrap as wrapKey, unwrap as unwrapKey } from './keyWrap';
+import { frank, unfrank } from './frankCore';
 import { disk as keepDisk } from './sealed/keep';
 import { onLeave, same, scope } from '../lib/accountScope';
 
@@ -29,7 +30,7 @@ onLeave(() => { mine = null; signer = null; myDevice = null; signing = null; dir
 const checkOn = () => useConfig.getState().cfg.features.e2eeDeviceCheck === true;   // ON only when the server says so: an older server sends no such key
 const still = (s: ReturnType<typeof scope>) => { if (!same(s)) throw new Error('You switched accounts'); };
 /** v1: one box to one device (legacy). v2: one box per recipient device key (peer's devices + the sender's own). */
-export type Enc = { v: number; nonce: string; box?: string; boxes?: Record<string, string>; senderKey: string };
+export type Enc = { v: number; nonce: string; box?: string; boxes?: Record<string, string>; senderKey: string; fc?: string; ft?: string };   // fc/ft: L1531 franking (frankCore.ts)
 
 /** Under this phone's own id, the one its sign-in has: the server encrypts a chat only when every signed-in device has a key here (backend e2ee_ready.py). Tried again if it fails. */
 async function publish(at: ReturnType<typeof scope>, publicKey: string, tries = 0): Promise<void> {
@@ -84,7 +85,8 @@ const AGREED = (userId: string) => `${KEY(useSession.getState().activeId ?? 'ano
 /** null: the kept list is damaged. Asked like a changed key, and a Yes writes a new one. */
 async function agreed(userId: string): Promise<string[] | null> { const v = await store.get(AGREED(userId)); if (!v) return pinned(userId); try { const a = JSON.parse(v); if (Array.isArray(a) && a.every(x => typeof x === 'string')) return a; } catch {} return null; }
 /** Seal text to every device of the peer and every device of mine. A key of theirs not agreed to before: asked first, and a No sends nothing. keyChanged = they were asked and said yes. */
-export async function encryptFor(userId: string, text: string): Promise<{ enc: Enc; keyChanged: boolean }> {
+export async function encryptFor(userId: string, text: string, franked = false): Promise<{ enc: Enc; keyChanged: boolean }> {
+  const fr = franked ? frank(text) : null; if (fr) text = fr.sealed;   // L1531: text and franking key go inside the box, only the commitment beside it
   const at = scope(); if (!mine) await ensureKeys(); still(at); if (!mine) throw new Error('Encryption is off');
   const me = useSession.getState().activeId;
   const known = await agreed(userId); const place = AGREED(userId); still(at);
@@ -104,10 +106,19 @@ export async function encryptFor(userId: string, text: string): Promise<{ enc: E
   const nonce = nacl.randomBytes(nacl.box.nonceLength); const msg = decodeUTF8(text);
   const boxes: Record<string, string> = {};
   for (const pk of [...new Set([myPk, ...peer.seal, ...own])].slice(0, 10)) boxes[pk] = encodeBase64(nacl.box(msg, nonce, decodeBase64(pk), mine.secretKey));
-  return { enc: { v: 2, nonce: encodeBase64(nonce), boxes, senderKey: myPk }, keyChanged: changed };
+  return { enc: { v: 2, nonce: encodeBase64(nonce), boxes, senderKey: myPk, ...(fr ? { fc: fr.fc } : {}) }, keyChanged: changed };
 }
 /** Decrypt a message. The claimed senderKey must be a key the sender published (or we pinned) — never trusted from the payload alone. */
 export async function decrypt(enc: Enc, otherUserId: string, fromMe: boolean): Promise<string | null> {
+  const raw = await openRaw(enc, otherUserId, fromMe); if (raw == null) return null;
+  return unfrank(raw, enc.fc)?.text ?? null;   // L1531: a franked message that doesn't match its commitment is refused
+}
+/** L1531: the franking key of a received message, for a proven report (null when it has none). */
+export async function frankKey(enc: Enc, otherUserId: string): Promise<{ text: string; fk: string } | null> {
+  if (!enc.fc) return null; const raw = await openRaw(enc, otherUserId, false); const u = raw == null ? null : unfrank(raw, enc.fc);
+  return u && u.fk ? { text: u.text, fk: u.fk } : null;
+}
+async function openRaw(enc: Enc, otherUserId: string, fromMe: boolean): Promise<string | null> {
   try {
     const at = scope(); if (!mine) await ensureKeys(); if (!mine || !same(at)) return null;
     const myPk = encodeBase64(mine.publicKey); const nonce = decodeBase64(enc.nonce); const me = useSession.getState().activeId;
