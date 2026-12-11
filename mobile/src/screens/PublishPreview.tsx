@@ -14,7 +14,7 @@ import { CanvasDrawing } from '../components/CanvasDrawing';
 import { mediaUri } from './Studio';
 
 type Dest = 'feed' | 'profile' | 'story' | 'flicks' | 'drift';
-const DESTS: { key: Dest; label: string; kind: Destination | 'flick' }[] = [
+const DESTS: { key: Dest; label: string; kind: Destination }[] = [
   { key: 'feed', label: 'Feed', kind: 'post' },
   { key: 'profile', label: 'Profile grid', kind: 'post' },
   { key: 'story', label: 'Story', kind: 'story' },
@@ -23,9 +23,8 @@ const DESTS: { key: Dest; label: string; kind: Destination | 'flick' }[] = [
 ];
 
 /** Why this destination refuses the media, or null. Flicks take one video and nothing else; the rest follow publishRules. */
-export function refusal(kind: Destination | 'flick', photos: number, videos: number): string | null {
-  if (kind === 'flick') return videos === 1 && photos === 0 ? null : 'Flicks take one video and no photos.';
-  return publishProblem(kind, { photos, videos });
+export function refusal(kind: Destination, photos: number, videos: number): string | null {
+  return publishProblem(kind, { photos, videos });   // one table for every destination, Flicks included (the server applies the same)
 }
 
 export function PublishPreview({ navigation, route }: any) {

@@ -4,6 +4,7 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { GLOW_TABS, glowTabFor } from './glowTabs';
+import { pressTab } from './tabPress';
 
 export function GlowBar({ state, navigation }: { state: any; navigation: any }) {
   const current = glowTabFor(state?.routes?.[state?.index]?.name);
@@ -13,7 +14,7 @@ export function GlowBar({ state, navigation }: { state: any; navigation: any }) 
         const on = t.key === current.key;
         return (
           <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }}
-            onPress={() => navigation.navigate(t.route)} style={st.item}>
+            onPress={() => pressTab(state, navigation, t.route, () => navigation.navigate(t.route))} style={st.item}>
             <Text style={[st.label, { color: on ? C.violet : C.inkSoft, fontWeight: on ? '800' : '600' }]}>{t.label}</Text>
           </Pressable>
         );

@@ -20,3 +20,10 @@ test('the Glow bar is behind features.appLayoutV2; the classic TabBar is the fal
   assert.match(app, /appLayoutOnGlow \? <GlowBar \{\.\.\.p\} \/> : <TabBar \{\.\.\.p\} \/>/);
 });
 test('an unknown route lands on Home', () => { assert.equal(glowTabFor('Nope').key, 'home'); });
+
+test('both new bars send tabPress, so re-tapping a tab scrolls to the top like the classic bar', () => {
+  const t = readFileSync(new URL('../src/navigation/tabPress.ts', import.meta.url), 'utf8');
+  assert.match(t, /navigation\.emit\(\{ type: 'tabPress', target: r\.key, canPreventDefault: true \}\)/);
+  assert.match(readFileSync(new URL('../src/navigation/GlowBar.tsx', import.meta.url), 'utf8'), /pressTab\(state, navigation/);
+  assert.match(readFileSync(new URL('../src/chat/HushTabBar.tsx', import.meta.url), 'utf8'), /pressTab\(state, navigation/);
+});
