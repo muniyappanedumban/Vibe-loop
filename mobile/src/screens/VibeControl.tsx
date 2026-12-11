@@ -14,7 +14,7 @@ import type { Section } from '../lib/settingsGroups';
 /** The route that changes a setting → the app screen that already holds it (only these; anything else is shown, not opened). */
 export const OPENS: Record<string, [string, any?]> = {
   '/me/hush-settings': ['HushSettings'], '/me/profile': ['EditProfile'], '/social-prefs': ['Trust'], '/me/seo': ['Trust'], '/me/handle': ['ChangeHandle'],
-  '/me/export': ['MyData'], '/me/ad-preferences': ['AdPreferences'], '/me/account-mode': ['Accounts'],
+  '/me/export': ['MyData'], '/me/region': ['EditProfile'], '/me/ad-preferences': ['AdPreferences'], '/me/account-mode': ['Accounts'],
 };
 const WHY = (w: string): string => ({
   "off": $t('app.screens.VibeControl.why.off', "Turned off by VibeLoop"),
