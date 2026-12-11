@@ -7325,5 +7325,16 @@
   "app.screens.CreatorTeam.viewer": "Viewer: sees insights",
   "app.screens.CreatorTeam.waiting": "waiting for a yes",
   "app.screens.CreatorTeam.yes": "Yes, join",
-  "app.screens.CreatorTeam.your_team": "Your team"
+  "app.screens.CreatorTeam.your_team": "Your team",
+  "app.chat.MoodExtras.failed": "Insights didn’t load. Pull to try again.",
+  "app.chat.MoodExtras.insights": "Mood insights",
+  "app.chat.MoodExtras.loading": "Loading",
+  "app.chat.MoodExtras.moods": "Moods counted",
+  "app.chat.MoodExtras.none": "Post a Mood to see who reacts to it.",
+  "app.chat.MoodExtras.reactions": "Reactions",
+  "app.chat.MoodExtras.share": "Share to a chat",
+  "app.chat.MoodExtras.views": "Views",
+  "app.chat.MoodExtras.views_hidden": "Views are hidden while you don’t share what you see.",
+  "app.chat.screens.Chats.a_mood": "A Mood",
+  "app.chat.screens.Chats.open_mood": "Open the Mood"
 }

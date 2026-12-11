@@ -3552,5 +3552,7 @@
     "category": "social",
     "place": "Blinks",
     "screen": "Sparks"
-  }
+  },
+  "sharedMoods": {"name": "Share a Mood to a chat", "purpose": "Send a Mood you can see into a chat as a card; each reader sees it only if they may see the Mood", "category": "social", "place": "Hush", "screen": "StatusView"},
+  "moodInsights": {"name": "Mood insights", "purpose": "How many saw and reacted to each of your Moods; counts only", "category": "social", "place": "Hush", "screen": "MoodSettings"}
 }

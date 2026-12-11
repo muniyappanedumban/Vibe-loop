@@ -169,6 +169,9 @@ GLOW7_LOOKS = {"darkroom", "magicFilters", "moodRing", "smartFilters", "sfAnimat
 BASE["features"].setdefault("newAuthUI", False); META.setdefault("newAuthUI", ("core", "vibeloop7", "normal", []))
 # R187 s21: repost a public Blink, crediting the original (owner rule via the coordinator, 11 Dec). OFF until approved.
 BASE["features"].setdefault("blinkReposts", False); META.setdefault("blinkReposts", ("glow", "vibeloop7", "normal", []))
+# L184 (register): share a Mood into a chat, and insights on my Moods. Both OFF until approved.
+BASE["features"].setdefault("sharedMoods", False); META.setdefault("sharedMoods", ("hush", "vibeloop7", "normal", ["statuses"]))
+BASE["features"].setdefault("moodInsights", False); META.setdefault("moodInsights", ("hush", "vibeloop7", "normal", ["statuses"]))
 # R187 / owner order (7 Dec): the modern Hush chat list (appLayoutV2 section 1). OFF: the classic list stays.
 BASE["features"].setdefault("appLayoutV2", False); META.setdefault("appLayoutV2", ("both", "vibeloop7", "normal", []))   # Hush tabs now; the Glow feed and Flicks come next on the same switch
 # R187 publish rules (per-destination media rules in the new post flow): OFF until approved.

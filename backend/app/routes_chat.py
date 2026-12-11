@@ -101,6 +101,7 @@ def my_convs(db: Session, u: M.User, cs: list | None = None) -> list[M.Conv]:
     return [c for c in cs if not my_state(c, u.id).get("locked")] if decoy(db) else cs
 
 NO_DROP = "This Drop isn't available to you"
+NO_MOOD = "This Mood has ended"
 def shared_posts(db: Session, msgs, me: M.User) -> set[str]:
     """The Drops shared in these messages that this reader may see: asked once for a whole page."""
     from .routes_feed import viewable_posts
@@ -111,6 +112,7 @@ def ref_for(db: Session, m: M.ChatMsg, me: M.User, drops: set | None = None):
     r = m.ref
     if isinstance(r, dict) and "silent" in r: r = {k: v for k, v in r.items() if k != "silent"} or None   # the flag is msg_json["silent"], not a reference
     if isinstance(r, dict) and r.get("type") == "moment" and "look" in r: r = {k: v for k, v in r.items() if k != "look"}   # given out only by opening the Zap
+    if isinstance(r, dict) and r.get("type") == "mood": return mood_ref_for(db, r, me)   # L184: asked anew for each reader
     if not isinstance(r, dict) or r.get("type") != "post": return r
     return r if str(r.get("id") or "") in (shared_posts(db, [m], me) if drops is None else drops) else {"type": "post", "id": r.get("id"), "title": NO_DROP, "hue": r.get("hue", 200)}
 
@@ -1074,7 +1076,7 @@ def search(q: str = Query("", max_length=200), convId: str | None = Query(defaul
 
 # ---------- bridge ----------
 class BridgeIn(BaseModel):
-    convId: str = Field(min_length=1, max_length=40); type: Literal["post", "loop"]; id: str = Field(min_length=1, max_length=40); note: str | None = Field(default=None, max_length=500)
+    convId: str = Field(min_length=1, max_length=40); type: Literal["post", "loop", "mood"]; id: str = Field(min_length=1, max_length=40); note: str | None = Field(default=None, max_length=500)
 @router.post("/bridge/share")
 def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
@@ -1084,6 +1086,12 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
         from .routes_feed import viewable_post
         p = viewable_post(db, b.id, u)      # nobody shares what they may not see; who may read the words is asked again for each reader (ref_for)
         kind, ref = "post", {"type": "post", "id": p.id, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "hue": p.hue}
+    elif b.type == "mood":   # L184 Shared Moods (features.sharedMoods, OFF): a card for a Mood the sharer may see now
+        if not feature(db, u, "sharedMoods"): raise HTTPException(403, "Sharing Moods to chats is turned off")
+        from .moments import mood_life_ms
+        s = db.get(M.Status, b.id[:40])
+        if not s or s.at <= M.now_ms() - mood_life_ms(db, s.id, mood_ttl(db, u)) or not status_visible(db, s, u): raise HTTPException(404, NO_MOOD)
+        kind, ref = "post", {"type": "mood", "id": s.id, "title": mood_snippet(s), "hue": 260}
     else:
         l = db.get(M.Loop, b.id)
         if not l or l.owner_id != u.id: raise HTTPException(404, "Loop not found")  # Draft Bridge: own loops only
@@ -1094,6 +1102,17 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
     m = add_message(db, c, u, kind, note, ref=ref); db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
 
 # ---------- vibes (status, 24h) ----------
+def mood_snippet(s: M.Status) -> str:
+    return (s.text or "")[:60] or {"photo": "A photo Mood", "video": "A video Mood", "voice": "A voice Mood"}.get(s.kind, "A Mood")
+
+def mood_ref_for(db: Session, r: dict, me: M.User) -> dict:
+    """A shared Mood shows to a reader only while it lives and the reader may see it (its circle, blocks, leaving, its owner's choices);
+    otherwise the card says it has ended. Nothing kept at sharing time reaches someone who couldn't see the Mood."""
+    from .moments import mood_life_ms
+    s = db.get(M.Status, str(r.get("id") or ""))
+    ok = bool(s) and s.at > M.now_ms() - mood_life_ms(db, s.id, mood_ttl(db, me)) and status_visible(db, s, me)
+    return {"type": "mood", "id": r.get("id"), "title": mood_snippet(s) if ok else NO_MOOD, "hue": r.get("hue", 260), **({} if ok else {"gone": True})}
+
 MOOD_MAX_HOURS = 72
 def mood_ttl(db: Session, u) -> int:
     """How long a Mood lives, in ms: admin setting limits.statusHours (1–72, default 24), resolved for this user."""

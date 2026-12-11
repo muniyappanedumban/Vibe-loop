@@ -22,6 +22,7 @@ import { absUrl, useMediaViewer } from '../media';
 import { dmWith, mayGoPlain, sealBy } from '../sealGate';
 import { chat, normStatus, Status, useChat } from '../useChat';
 import { CAvatar, CBtn, CCard, CHeader, CIconBtn, CInput, CScreen, CToggle, ct, useCToast, when } from '../ui';
+import { MoodShareButton, MoodInsightsCard } from '../MoodExtras';
 import { VoicePlayer } from '../VoiceNote';
 import { MoodSong } from '../MoodSong';
 import { SignInNeeded } from './Chats';
@@ -160,6 +161,7 @@ function StatusViewInner({ navigation, route }: any) {
       </Sheet>
       <Sheet open={sheet === 'more'} onClose={() => setSheet(null)}>
         {circleOn ? <CBtn kind="ghost" icon="mute" title={$t("app.chat.screens.Mood.mute_their_moods", "Mute their Moods")} onPress={() => call('POST', `/me/mood-mutes/${by.id}`).then(() => { setSheet(null); show($t("app.chat.screens.Mood.muted_unmute_in", "Muted. Unmute in Hush settings, Privacy.")); chat.loadStatuses().catch(() => {}); later(back); }).catch(e => { setSheet(null); show(e.message, true); })} /> : null}
+        {!mine ? <MoodShareButton id={v.id} title={v.text} navigation={navigation} /> : null}
         <RedBtn icon="shield" title={$t("app.chat.screens.Mood.report_this_mood", "Report this Mood")} disabled={reported > 0} onPress={() => call('POST', '/reports', { target: `status:${v.id}`, reason: 'Reported Mood' }).then(() => { setSheet(null); setReported(x => x + 1); show($t("app.chat.screens.Mood.thanks_our_team", "Thanks. Our team will look at this Mood.")); }).catch(e => { setSheet(null); show(e.message, true); })} />
         <CBtn kind="ghost" title={$t("app.chat.screens.Mood.close", "Close")} onPress={() => setSheet(null)} />
       </Sheet>
@@ -195,7 +197,7 @@ export function MoodSettings({ navigation }: any) {
   const head = (s: string) => <Text style={[ct.small, { fontWeight: '700', marginTop: S.lg, marginBottom: S.sm }]} accessibilityRole="header">{s}</Text>;
   const delAll = () => { if (busy.current) return; busy.current = true; setWait(true);
     call<any>('DELETE', '/me/moods').then(() => { show($t("app.chat.screens.Mood.your_moods_are_deleted", "Your Moods are deleted")); return chat.loadStatuses().catch(() => {}); }).catch(e => show(e.message, true)).finally(() => { busy.current = false; setWait(false); setAsk(false); }); };
-  return <View style={{ flex: 1 }}><CScreen><CHeader title={title} />
+  return <View style={{ flex: 1 }}><CScreen><CHeader title={title} /><MoodInsightsCard />
     {!r.post ? <CCard><Text style={ct.small}>{$t("app.chat.screens.Mood.you_can_t_post", "You can’t post Moods right now.")}</Text></CCard> : null}
     {head($t("app.chat.screens.Mood.who_can_see", "Who can see"))}
     <CCard style={{ paddingVertical: 4 }}>
