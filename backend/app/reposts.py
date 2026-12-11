@@ -199,3 +199,21 @@ def blink_repost_info(sid: str, u: M.User = Depends(current_user), db: Session =
     _blink_on(db, u)
     s = db.get(M.Spark, sid[:40]); o = _root(db, s) if s else None
     return {"canRepost": bool(o) and o.author_id != u.id and blink_showable(db, o, u)}
+
+
+def drop_orphans(db: Session, u: M.User, sparks: list) -> list:
+    """Leave out repost Blinks whose original can't be shown to this viewer (deleted, expired, made private or close, the author
+    stopped reposts, a block, a leaving account) and every repost while blinkReposts is off: a repost is never left without its
+    original. One read of the KV rows for the whole list."""
+    if not sparks: return sparks
+    keys = {f"{s.author_id}:{s.id}": s.id for s in sparks}
+    from sqlalchemy import select
+    rows = db.scalars(select(M.KV).where(M.KV.ns == BR_NS, M.KV.key.in_(list(keys)))).all()
+    if not rows: return sparks
+    from .realtime import feature
+    on = feature(db, u, "blinkReposts")
+    bad = set()
+    for kv in rows:
+        o = db.get(M.Spark, str((kv.value or {}).get("of"))) if on and isinstance(kv.value, dict) else None
+        if not on or not blink_showable(db, o, u): bad.add(keys[kv.key])
+    return [s for s in sparks if s.id not in bad]

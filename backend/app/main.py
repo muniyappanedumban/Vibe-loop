@@ -421,6 +421,7 @@ def _feed_and_blinks(db: Session, u: M.User, N: int, hide) -> tuple:
     from .blink_rule import Viewer
     _v = Viewer(db, u); _v.load(s.author_id for s in sparks)
     sparks = [s for s in sparks if _v.in_tray(s)]   # blocks, close friends, private accounts, removed people, muted and hidden: one rule
+    from .reposts import drop_orphans; sparks = drop_orphans(db, u, sparks)   # a repost Blink never stays without its original (R187 s21)
     from .stories_recs import tray_filter
     sparks = tray_filter(db, u, sparks, hid)  # FSI-7: order: own, unseen from people you follow, seen, others (its close/private filter is the same rule again)
     from . import blink_order; sparks = blink_order.tray(db, u, sparks, _v)      # people you know first (OFF: as it was)

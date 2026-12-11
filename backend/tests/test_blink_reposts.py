@@ -77,3 +77,60 @@ def test_switch_registered_off():
     from app.config_resolver import BASE
     from app.feature_registry import META
     assert BASE["features"]["blinkReposts"] is False and META["blinkReposts"][1] == "vibeloop7"
+
+
+def _tray_ids(c, h):
+    r = c.get("/bootstrap", headers=h); assert r.status_code == 200, r.text
+    return {s["id"] for s in r.json()["social"]["sparks"]}
+
+
+def test_a_repost_never_stays_without_its_original(client, riya, on):
+    """vibeloop8 LOW (a): when the author stops reposts, or the original goes, the repost Blink itself leaves the tray, not just its credit."""
+    on("blinkReposts")
+    sid = _blink(client, riya); zoya = login(client, U4)
+    rid = client.post(f"/sparks/{sid}/repost", headers=zoya, json={}).json()["id"]
+    assert rid in _tray_ids(client, zoya)
+    client.put("/me/blink-reposts", headers=riya, json={"allow": False})
+    try: assert rid not in _tray_ids(client, zoya)
+    finally: client.put("/me/blink-reposts", headers=riya, json={"allow": True})
+    assert rid in _tray_ids(client, zoya)
+    with SessionLocal() as db: db.get(M.Spark, sid).expires_at = M.now_ms() - 1000; db.commit()
+    assert rid not in _tray_ids(client, zoya)                      # the original expired: its reposts go with it
+
+
+def test_blocked_either_way_no_repost_and_no_credit(client, riya, on):
+    """vibeloop8 LOW (b): blocked_between."""
+    on("blinkReposts")
+    sid = _blink(client, riya); zoya = login(client, U4)
+    rid = client.post(f"/sparks/{sid}/repost", headers=zoya, json={}).json()["id"]
+    with SessionLocal() as db: db.add(M.Edge(user_id="usr_riya", kind="block", target="u4")); db.commit()
+    try:
+        assert client.get(f"/sparks/{sid}/repost-info", headers=zoya).json()["canRepost"] is False
+        assert client.post(f"/sparks/{sid}/repost", headers=zoya, json={}).status_code == 404
+        assert client.get(f"/sparks/{rid}/repost-of", headers=zoya).status_code == 404
+        assert rid not in _tray_ids(client, zoya)
+    finally:
+        with SessionLocal() as db: db.query(M.Edge).filter(M.Edge.user_id == "usr_riya", M.Edge.kind == "block").delete(); db.commit()
+
+
+def test_a_leaving_author_is_not_reposted_or_credited(client, riya, on):
+    """vibeloop8 LOW (b): gone_for (an account waiting to be erased)."""
+    on("blinkReposts")
+    sid = _blink(client, riya); zoya = login(client, U4)
+    rid = client.post(f"/sparks/{sid}/repost", headers=zoya, json={}).json()["id"]
+    def leave(on_):
+        with SessionLocal() as db:
+            u = db.get(M.User, "usr_riya"); st = dict(u.settings or {})
+            if on_: st["deleteAt"] = M.now_ms() + 86_400_000
+            else: st.pop("deleteAt", None)
+            u.settings = st; db.flush()
+            from app.leaving import LIST
+            if on_ and not db.get(M.KV, (LIST, "usr_riya")): db.add(M.KV(ns=LIST, key="usr_riya", value={"at": 1}))
+            if not on_: db.query(M.KV).filter(M.KV.ns == LIST, M.KV.key == "usr_riya").delete()
+            db.commit()
+    leave(True)
+    try:
+        assert client.post(f"/sparks/{sid}/repost", headers=zoya, json={}).status_code == 404
+        assert client.get(f"/sparks/{rid}/repost-of", headers=zoya).status_code == 404
+        assert rid not in _tray_ids(client, zoya)
+    finally: leave(False)
