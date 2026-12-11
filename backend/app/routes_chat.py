@@ -697,7 +697,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     if b.selfie:      # L1284: one photo answering one message; shown round by the app. Nothing else about it is new: it is a photo reply
         from .realtime import feature
         if feature(db, u, "reactionSelfie") is not True: raise HTTPException(403, "Selfie reactions aren't available")
-        if not b.replyTo: raise HTTPException(400, "A selfie reaction answers a message")
+        if not b.replyTo and not (isinstance(ref, dict) and ref.get("type") == "selfiePost"): raise HTTPException(400, "A selfie reaction answers a message")   # or a Drop (L1159)
         if enc: raise HTTPException(400, "Selfie reactions aren't in sealed chats yet")      # the mark would sit beside the ciphertext in the clear (bg vibeloop2): a later version puts it inside the seal
         if not (att and str(att.get("mime") or "").startswith("image/")): raise HTTPException(400, "A selfie reaction is one photo")
         extra_kw["meta"] = {**(extra_kw.get("meta") or {}), "selfie": True}
@@ -1100,6 +1100,24 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
     from .routes_trust import check_message; check_message(db, u, c, note)      # the same filters as a message, and a group's mute
     from . import group_tools; group_tools.check_send(db, c, u, note, False)
     m = add_message(db, c, u, kind, note, ref=ref); db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
+
+# ---------- L1159 reaction selfie on a Drop (features.postReactionSelfie, OFF) ----------
+class PostSelfieIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
+@router.post("/posts/{pid}/selfie")
+def post_selfie(pid: str, b: PostSelfieIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
+    """React to a friend's Drop with a selfie: one photo, sent privately to its author in Hush, shown round like a chat selfie reply.
+    The same rules as any message to them (blocks, who may message them, filters); only for a Drop you may see; never your own."""
+    from .realtime import feature
+    if feature(db, u, "postReactionSelfie") is not True: raise HTTPException(403, "Selfie reactions aren't available")
+    from .routes_feed import viewable_post
+    p = viewable_post(db, pid[:40], u)
+    if p.author_id == u.id: raise HTTPException(400, "That's your own Drop")
+    a = db.get(M.User, p.author_id)
+    if not a: raise HTTPException(404, "Post not found")
+    c = open_dm(db, u, a); check_can_send(db, c, u)
+    from .serial import post_label
+    return send_into(db, c, MsgIn(kind="file", attachment=AttachIn(url=b.url), selfie=True, text=f"Reacted to your Drop “{post_label(p)[:60]}”"), u,
+                     ref={"type": "selfiePost", "id": p.id})
 
 # ---------- vibes (status, 24h) ----------
 def mood_snippet(s: M.Status) -> str:

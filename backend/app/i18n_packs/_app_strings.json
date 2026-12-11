@@ -7338,5 +7338,8 @@
   "app.chat.screens.Chats.a_mood": "A Mood",
   "app.chat.screens.Chats.open_mood": "Open the Mood",
   "app.chat.screens.Parity.camera_failed": "Couldn't turn on the camera",
-  "app.chat.screens.Parity.switch_to_video": "Switch to video"
+  "app.chat.screens.Parity.switch_to_video": "Switch to video",
+  "app.components.PostSelfie.failed": "That didn’t send",
+  "app.components.PostSelfie.react": "React with a selfie",
+  "app.components.PostSelfie.sent": "Selfie sent to them in Hush"
 }
