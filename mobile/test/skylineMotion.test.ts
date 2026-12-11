@@ -28,3 +28,10 @@ test('R190 low-end: under 3 GB or before 2018; unknown = not low-end', () => {
   const G = 1024 ** 3;
   assert.deepEqual([isLowEndFrom(2 * G, 2022), isLowEndFrom(4 * G, 2016), isLowEndFrom(4 * G, 2021), isLowEndFrom(null, null), isLowEndFrom(0, 0), isLowEndFrom(undefined, 2019)], [true, true, false, false, false, false]);
 });
+
+import { greeting, PLAIN } from '../src/lib/delight.ts';
+test('M87 greeting: off = the plain line; on = a line for the part of day, the same all day', () => {
+  for (const h of [0, 8, 13, 19, 23]) assert.deepEqual(greeting(h, 5, false), ['home.greet', PLAIN(h)]);
+  assert.match(greeting(8, 1, true)[0], /^delight\.m/); assert.match(greeting(14, 1, true)[0], /^delight\.a/); assert.match(greeting(19, 1, true)[0], /^delight\.e/); assert.match(greeting(2, 1, true)[0], /^delight\.n/);
+  assert.deepEqual(greeting(8, 7, true), greeting(8, 7, true)); assert.notDeepEqual(greeting(8, 0, true), greeting(8, 1, true));
+});
