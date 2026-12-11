@@ -128,6 +128,8 @@ def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interes
             if can_see(db, p, u, circles, hid): out.append(p)
         if more or len(rows) < PAGE * 2: break
     if not more and len(out) == PAGE: more = db.scalars(q.offset(off).limit(1)).first() is not None
+    from .adult_posts import hidden_for; hide = hidden_for(db, u, [p.id for p in out])   # R193 18+ block (empty while OFF)
+    out = [p for p in out if p.id not in hide]
     return {"mode": mode, "items": posts_json(db, out, u), "nextCursor": off if more else None}
 
 def comment_shown(db: Session, c: M.Comment, me: M.User):
