@@ -1055,6 +1055,13 @@
     "category": "utility",
     "place": "Extensions"
   },
+  "skyline": {
+    "name": "Skyline look",
+    "purpose": "The new look for Glow and Hush in light, dark and glass; staff choose which modes people may pick",
+    "category": "core",
+    "place": "App",
+    "screen": "Settings"
+  },
   "amoledTheme": {
     "name": "Black appearance",
     "purpose": "A fully black look that saves battery",

@@ -1,18 +1,23 @@
 /* APPEAR-2 Appearance control: which light/dark/system modes Glow and Hush offer, whether they may differ,
    defaults, Hush chat wallpapers (kinds + curated presets) and the keyboard-look option — per config layer.
-   Reads GET /admin/config/layers, writes PUT /admin/config/{layer} with the layer's other keys kept. */
+   Reads GET /admin/config/layers, writes PUT /admin/config/{layer} with the layer's other keys kept.
+   R190 Admin · Appearance: the Skyline design (features.skyline; one person or a group through Access grants), its glass mode,
+   keeping or retiring the older designs for Skyline people, and the master motion switch. The server enforces all of it
+   (appearance_cfg.for_person): without Skyline nobody is sent glass. The phone's reduce-motion is always respected. */
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { With } from './SmallCards';
 import { api, useApi } from '../api';
 
-type Mode = 'light' | 'dark' | 'system' | 'schedule';
+type Mode = 'light' | 'dark' | 'system' | 'schedule' | 'glass';
 type Preset = { id: string; name: string; kind: string; color?: string; colors?: string[]; image?: string; tint?: string; tintOpacity?: number };
 type Ap = { modes?: Partial<Record<'social' | 'chat', Mode[]>>; split?: boolean; defaults?: Partial<Record<'social' | 'chat', Mode>>;
   wallpapers?: { enabled?: boolean; kinds?: Record<string, boolean>; presets?: Preset[] }; keyboard?: { enabled?: boolean };
   amoled?: { enabled?: boolean }; schedule?: { from?: string; to?: string };
-  colorStudio?: { enabled?: boolean }; sharedThemes?: { enabled?: boolean; maxPublished?: number } };
-const MODES: Mode[] = ['light', 'dark', 'system', 'schedule'];
+  colorStudio?: { enabled?: boolean }; sharedThemes?: { enabled?: boolean; maxPublished?: number }; skyline?: { legacyDesigns?: boolean } };
+const MODES: Mode[] = ['light', 'dark', 'system', 'schedule', 'glass'];
+// Skyline's own colours (mobile/src/theme/skyline.ts, the one token file): Glow and Hush accents, light and dark, for the preview swatches
+const SKY = { Glow: { light: ['#EAF2FF', '#2F6BFF', '#7C5CFF'], dark: ['#0C1638', '#6FA8FF', '#A58BFF'] }, Hush: { light: ['#EEEFFB', '#5A55E0', '#C04BD6'], dark: ['#0C0E24', '#9C99FF', '#E08BF0'] } } as const;
 const KINDS = ['plain', 'color', 'gradient', 'photo', 'personal', 'dark', 'filter'];
 const MOD = { social: 'Glow', chat: 'Hush' } as const;
 
@@ -22,14 +27,18 @@ export function AppearancePage() {
   const eff = useApi<{ appearance: Ap }>('/admin/config/preview');
   const [layer, setLayer] = useState('base');
   const [ap, setAp] = useState<Ap>({}); const [json, setJson] = useState(''); const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => { const a = layers.data?.layers?.[layer]?.appearance ?? {}; setAp(a); setJson(JSON.stringify(a.wallpapers?.presets ?? eff.data?.appearance?.wallpapers?.presets ?? [], null, 2)); }, [layers.data, layer, eff.data]);
+  const [sky, setSky] = useState<boolean | undefined>(); const [motion, setMotion] = useState<boolean | undefined>();
+  useEffect(() => { const L = layers.data?.layers?.[layer] ?? {}; const a = L.appearance ?? {}; setAp(a); setSky(L.features?.skyline); setMotion(L.motion?.master); setJson(JSON.stringify(a.wallpapers?.presets ?? eff.data?.appearance?.wallpapers?.presets ?? [], null, 2)); }, [layers.data, layer, eff.data]);
   const base = eff.data?.appearance ?? {};
   const val = <K extends keyof Ap>(k: K): Ap[K] => (ap[k] ?? (base as any)[k]);
   const save = async () => {
     try {
       let presets: Preset[] | undefined; try { presets = JSON.parse(json); } catch { setMsg('Presets must be valid JSON'); return; }
       const next = { ...ap, wallpapers: { ...(ap.wallpapers ?? {}), presets } };
-      await api(`/admin/config/${encodeURIComponent(layer)}`, { method: 'PUT', body: { ...(layers.data?.layers?.[layer] ?? {}), appearance: next } });
+      const L = layers.data?.layers?.[layer] ?? {};
+      const features = sky === undefined ? L.features : { ...(L.features ?? {}), skyline: sky };
+      const mo = motion === undefined ? L.motion : { ...(L.motion ?? {}), master: motion };
+      await api(`/admin/config/${encodeURIComponent(layer)}`, { method: 'PUT', body: { ...L, appearance: next, ...(features ? { features } : {}), ...(mo ? { motion: mo } : {}) } });
       layers.reload(); eff.reload(); setMsg('Saved — apps pick it up on their next config refresh');
     } catch (e) { setMsg((e as Error).message); }
   };
@@ -46,7 +55,24 @@ export function AppearancePage() {
         <p className="muted small">Country / zone / tier layers override base. Language layers can't change appearance.</p>
         {msg ? <p className="small">{msg}</p> : null}
       </Card>
-      <Card title="Light / dark / system">
+      <Card title="Skyline design">
+        <label><input type="checkbox" checked={sky === true} onChange={e => setSky(e.target.checked)} /> Skyline for everyone this layer covers</label>
+        <p className="muted small">Off by default. For one person or a group first, use Access grants (feature "skyline"); place rules and rollout work as for any switch.</p>
+        <label><input type="checkbox" checked={val('skyline')?.legacyDesigns !== false} onChange={e => setAp({ ...ap, skyline: { legacyDesigns: e.target.checked } })} /> Keep the older designs for people who have Skyline</label>
+        <p className="muted small">Leave on until Skyline is checked on phones. The "glass" mode below is sent only to people who have Skyline.</p>
+        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 8 }}>
+          {(['Glow', 'Hush'] as const).flatMap(m => (['light', 'dark'] as const).map(md => (
+            <div key={m + md} title={`${m} ${md}`} style={{ border: '1px solid var(--line)', borderRadius: 12, padding: 8, width: 120, background: SKY[m][md][0] }}>
+              <div style={{ height: 26, borderRadius: 8, background: `linear-gradient(135deg, ${SKY[m][md][1]}, ${SKY[m][md][2]})` }} />
+              <div className="small" style={{ marginTop: 6, color: md === 'dark' ? '#fff' : '#0E1C44' }}>{m} · {md}</div></div>)))}
+        </div>
+      </Card>
+      <Card title="Motion">
+        <label><input type="checkbox" checked={motion !== false} onChange={e => setMotion(e.target.checked)} /> Animations on (master switch: off stops every motion, games included)</label><br />
+        <label><input type="checkbox" checked disabled /> Respect the phone's reduce-motion setting</label>
+        <p className="muted small">Always on: a person's accessibility setting can't be overridden from here. Areas and single places are in Motion &amp; graphics.</p>
+      </Card>
+      <Card title="Light / dark / system / glass">
         {(['social', 'chat'] as const).map(mod => (
           <div key={mod} style={{ marginBottom: 10 }}>
             <b>{MOD[mod]}</b>{' '}

@@ -1,0 +1,52 @@
+// R190 Skyline tokens: one shared file, no green anywhere (owner), readable text in every module and mode, glass only if allowed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { allSkyColors, skyColors, skyFontFamily } from '../src/theme/skyline.ts';
+import { skyMode } from '../src/theme/skylineMode.ts';
+
+const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+const hue = (h: string) => { const [r, g, b] = rgb(h); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn; if (!d) return -1;
+  const x = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (x * 60 + 360) % 360; };
+const sat = (h: string) => { const [r, g, b] = rgb(h); const mx = Math.max(r, g, b), mn = Math.min(r, g, b); return mx ? (mx - mn) / mx : 0; };
+const lum = (h: string) => { const [r, g, b] = rgb(h).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+
+test('no green anywhere (owner)', () => {
+  const green = allSkyColors().filter(c => sat(c) > 0.25 && hue(c) >= 75 && hue(c) <= 165);
+  assert.deepEqual(green, []);
+});
+
+test('text reads in every module and solid mode (4.5:1 on the ground and on cards)', () => {
+  for (const m of ['glow', 'hush'] as const) for (const mode of ['light', 'dark'] as const) {
+    const c = skyColors(m, mode);
+    for (const [fg, bg] of [[c.ink, c.bg], [c.ink, c.surface], [c.inkSoft, c.bg], [c.inkSoft, c.surface]] as const)
+      assert.ok(contrast(fg, bg) >= 4.5, `${m} ${mode}: ${fg} on ${bg} is ${contrast(fg, bg).toFixed(2)}`);
+    assert.ok(contrast(c.onAccent, c.accent) >= 3, `${m} ${mode}: button text on accent`);
+  }
+});
+
+test('mode: glass when the person chose glass (the server only offers it with Skyline); otherwise light or dark', () => {
+  assert.equal(skyMode('glass', false), 'glass');
+  assert.equal(skyMode('dark', true), 'dark');
+  assert.equal(skyMode('system', false), 'light');
+});
+
+test('one shared file: the hook reads features.skyline strictly and returns null while OFF', () => {
+  const h = readFileSync(new URL('../src/theme/skylineHooks.ts', import.meta.url), 'utf8');
+  assert.match(h, /useSwitch\('skyline'\)/); assert.match(h, /if \(!on\) return null;/);
+});
+
+test('fonts: native gets no family until the files are loaded (no iOS warning); web gets the CSS stack', () => {
+  assert.equal(skyFontFamily('heading', 'ios', false), undefined);
+  assert.equal(skyFontFamily('body', 'android', false), undefined);
+  assert.equal(skyFontFamily('heading', 'ios', true), 'Manrope');
+  assert.match(skyFontFamily('body', 'web', false) ?? '', /Plus Jakarta Sans/);
+});
+
+test('global theme: boot applies Skyline only while the saved switch is on; config changes reload once', () => {
+  const boot = readFileSync(new URL('../index.ts', import.meta.url), 'utf8'), cfg = readFileSync(new URL('../src/lib/config.ts', import.meta.url), 'utf8');
+  assert.match(boot, /if \(sky\) \{ applyTheme\(skylineTheme\(\)\); applyAppearance\(m\); skylineSoftInk/);
+  assert.match(boot, /else \{ applyTheme\(dressed\(t\)\); applyAppearance\(m\); \}/);
+  assert.match(cfg, /syncSkyline\(\(cfg\.features as any\)\?\.skyline === true\)/);
+});

@@ -1,0 +1,42 @@
+// R190 Skyline in the global theme: while features.skyline is ON, the boot applies Skyline's colours through the existing
+// applyTheme (light) and its `dark` slot (dark appearance), BEFORE any screen's styles load, so every screen not yet
+// restyled shows Skyline too. Glass needs per-screen panels: the global fallback for glass is Skyline dark.
+// The switch is saved on the phone (like the chosen design) and a change reloads the app once, as a new theme does.
+import { Platform, DevSettings } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { skyColors } from './skyline';
+import type { Theme, ModTheme } from './applyTheme';
+
+const KEY = 'vl.skyline';
+
+function mod(m: 'glow' | 'hush'): ModTheme {
+  const l = skyColors(m, 'light'), d = skyColors(m, 'dark');
+  return { preset: 'skyline', primary: l.accent, secondary: l.accent2, accent: l.accent, bg: l.bg, surface: l.surface, ink: l.ink, border: l.line, card: l.surface,
+    gradient: [...l.gradient], navStyle: 'pill', radius: 'soft',
+    dark: { bg: d.bg, surface: d.surface, ink: d.ink, border: d.line, card: d.surface, primary: d.accent } };
+}
+
+/** The theme applyTheme takes, built from the one Skyline token file. */
+export const skylineTheme = (): Theme => ({ social: mod('glow'), chat: mod('hush'), hash: 'skyline-v1' });
+
+/** What applyTheme leaves alone: the soft text colour for each module and mode, from Skyline. */
+export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: boolean }) {
+  C.inkSoft = skyColors('glow', dark.social ? 'dark' : 'light').inkSoft;
+  CC.inkSoft = skyColors('hush', dark.chat ? 'dark' : 'light').inkSoft;
+}
+
+export async function loadSkyline(): Promise<boolean> {
+  try { return (await AsyncStorage.getItem(KEY)) === '1'; } catch { return false; }
+}
+
+let reloading = false;
+/** Called when a new /app-config arrives: if the switch changed, keep it and reload once so the styles are built again. */
+export async function syncSkyline(on: boolean) {
+  if (reloading) return false;
+  const was = await loadSkyline();
+  if (was === on) return false;
+  await AsyncStorage.setItem(KEY, on ? '1' : '0'); reloading = true;
+  if (Platform.OS === 'web') { (globalThis as any).location?.reload(); return true; }
+  try { const U = require('expo-updates'); await U.reloadAsync(); } catch { try { DevSettings.reload(); } catch { reloading = false; } }
+  return true;
+}

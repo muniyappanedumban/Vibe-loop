@@ -1,0 +1,19 @@
+// R190 Skyline glass: the ground behind every screen in glass mode, the preview's dark navy base lit by three soft colour
+// glows (as radial gradients on the web; soft circles on phones, which have no radial gradient). Tokens only (skyline.ts).
+import React from 'react';
+import { View, StyleSheet, Platform, useWindowDimensions } from 'react-native';
+import type { SkyGlass } from '../theme/skyline';
+
+export function SkyGlassGround({ glass, base }: { glass: SkyGlass; base: string }) {
+  const { width, height } = useWindowDimensions();
+  if (Platform.OS === 'web') {
+    const bg = glass.glows.map(([c, x, y, r]) => `radial-gradient(circle at ${x}% ${y}%, ${c} 0, transparent ${r}%)`).join(', ') + `, ${base}`;
+    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: bg } as any]} />;
+  }
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: base, overflow: 'hidden' }]}>
+      {glass.glows.map(([c, x, y, r]) => { const d = (Math.max(width, height) * r) / 50; return (
+        <View key={c + x} style={{ position: 'absolute', width: d, height: d, borderRadius: d / 2, backgroundColor: c, opacity: 0.45, left: (width * x) / 100 - d / 2, top: (height * y) / 100 - d / 2 }} />); })}
+    </View>
+  );
+}
