@@ -21,8 +21,13 @@ export const skylineTheme = (): Theme => ({ social: mod('glow'), chat: mod('hush
 
 /** What applyTheme leaves alone: the soft text colour for each module and mode, from Skyline. */
 export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: boolean }) {
-  C.inkSoft = skyColors('glow', dark.social ? 'dark' : 'light').inkSoft;
-  CC.inkSoft = skyColors('hush', dark.chat ? 'dark' : 'light').inkSoft;
+  const g = skyColors('glow', dark.social ? 'dark' : 'light'), h = skyColors('hush', dark.chat ? 'dark' : 'light');
+  C.inkSoft = g.inkSoft; CC.inkSoft = h.inkSoft;
+  // "No green anywhere" (owner, via vibeloop1, 11 Dec): while Skyline is on, money and positive values use the module's blue,
+  // and their soft fills the quiet fill; the meaning is carried by a + sign or arrow, never by colour alone. Old designs keep green.
+  Object.assign(C, { money: g.accent, moneySoft: g.surface2, mint: g.accent, mintSoft: g.surface2 });
+  if ('money' in CC) CC.money = h.accent;
+  if ('moneySoft' in CC) CC.moneySoft = h.surface2;
 }
 
 export async function loadSkyline(): Promise<boolean> {
