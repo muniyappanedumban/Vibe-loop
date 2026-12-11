@@ -238,7 +238,7 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 :root[data-skyline="glass"]{--bg:#0A0C1E;--surface:rgba(255,255,255,.13);--text:#FFFFFF;--muted:rgba(255,255,255,.80);--line:rgba(255,255,255,.24);--brand:#D6E4FF;--brand-ink:#0C1638;--accent2:#A58BFF;--focus:#6FA8FF;--sky-grad:linear-gradient(135deg,#6FA8FF,#A58BFF);color-scheme:dark}
 :root[data-skyline] body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;background:var(--bg)}
 :root[data-skyline] h1,:root[data-skyline] h2,:root[data-skyline] h3{font-family:Manrope,"Plus Jakarta Sans",system-ui,sans-serif;font-weight:800;letter-spacing:-.01em}
-:root[data-skyline="glass"] body{background:radial-gradient(42% 42% at 12% 10%,rgba(59,130,246,.45),transparent 70%),radial-gradient(40% 40% at 92% 38%,rgba(139,92,246,.42),transparent 70%),radial-gradient(46% 46% at 28% 96%,rgba(34,211,238,.32),transparent 70%),#0A0C1E;background-attachment:fixed}
+:root[data-skyline="glass"] body{background:radial-gradient(42% 42% at 12% 10%,rgba(59,130,246,.35),transparent 70%),radial-gradient(40% 40% at 92% 38%,rgba(139,92,246,.35),transparent 70%),radial-gradient(46% 46% at 28% 96%,rgba(34,211,238,.35),transparent 70%),#0A0C1E;background-attachment:fixed}
 :root[data-skyline="glass"] .card{backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
 :root[data-skyline] .card{border-radius:var(--radius)}
 :root[data-skyline] .btn--primary{background:var(--sky-grad);color:var(--brand-ink);border-color:transparent}
