@@ -561,3 +561,11 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
   table.stack { white-space: normal; overflow: visible; } table.stack thead { display: none; } table.stack tbody, table.stack tr, table.stack td { display: block; width: auto; text-align: left; }
   table.stack tr { padding: 10px 0; border-bottom: 1px solid var(--line); } table.stack td { border: 0; padding: 3px 0; } table.stack td:empty { display: none; } table.stack td[data-l]::before { content: attr(data-l) ': '; font-weight: 400; }
 }
+/* vibeloop9 12 Dec: Mod Queue rows on a phone — stack, smaller thumb, the reason code and actions on their own full-width row */
+@media (max-width: 600px) {
+  .mitem { flex-wrap: wrap; align-items: flex-start; }
+  .mitem .thumb { width: 40px; height: 40px; flex: 0 0 40px; }
+  .mitem .grow { flex: 1 1 calc(100% - 60px); min-width: 0; overflow-wrap: anywhere; }
+  .mitem > .row { flex: 1 1 100%; flex-wrap: wrap; }
+  .mitem > .row select { flex: 1 1 100%; min-width: 0; }
+}
