@@ -3602,5 +3602,12 @@
     "category": "utility",
     "place": "Glow",
     "screen": "Studio"
+  },
+  "faceTagNudge": {
+    "name": "Tag people nudge",
+    "purpose": "Counts faces in a photo on the phone only and offers to tag people with @; never identifies anyone, nothing is uploaded; each tagged person still agrees",
+    "category": "social",
+    "place": "Glow",
+    "screen": "Studio"
   }
 }
