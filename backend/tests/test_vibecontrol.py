@@ -140,3 +140,23 @@ def test_hush_switches_save_and_survive_a_new_session(client, riya, on):
         d = client.get("/me/vibecontrol", headers=again).json()
         got = next(s for sec in d["sections"] for s in sec["settings"] if s["id"] == x["id"])
         assert got["value"] is want, (x["id"], got)
+
+
+@pytest.mark.parametrize("rid,route,body,want", [
+    ("hush.photoVisibility", "/me/hush-settings", {"photoVisibility": "friends"}, "friends"),
+    ("talk.whoCanCall", "/me/hush-settings", {"whoCanCall": "nobody"}, "nobody"),
+    ("talk.allowUrgent", "/me/hush-settings", {"allowUrgent": "friends"}, "friends"),
+    ("talk.defaultFade", "/me/hush-settings", {"defaultFadeSec": 86400}, 86400),
+    ("talk.whoCanMessage", "/me/profile", {"who_can_message": "friends"}, "friends"),
+    ("talk.readReceipts", "/me/profile", {"chat_read_receipts": False}, False),
+    ("shield.lastSeen", "/me/profile", {"last_seen_visible": False}, False),
+    ("shield.private", "/me/profile", {"social_private": True}, True),
+])
+def test_choice_rows_save_and_survive_a_new_session(client, riya, on, rid, route, body, want):
+    """R185 §9: choice and profile rows saved through their own route read back changed in a new sign-in."""
+    from tests.conftest import login
+    r = client.patch(route, headers=riya, json=body)
+    assert r.status_code == 200, (rid, r.text)
+    d = client.get("/me/vibecontrol", headers=login(client, "riya@vibeloop.app")).json()
+    got = next(s for sec in d["sections"] for s in sec["settings"] if s["id"] == rid)
+    assert got["value"] == want, (rid, got)
