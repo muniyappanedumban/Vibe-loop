@@ -7202,5 +7202,17 @@
  "app.r187.continue_draft_sub": "Your last unposted Drop or Blink was kept on this phone.",
  "app.r187.continue": "Continue",
  "app.r187.start_fresh": "Start fresh",
- "app.r187.flick_save": "Save"
+ "app.r187.flick_save": "Save",
+ "app.chat.BlinkActions.allow_reposts": "Allow reposts of my Blinks",
+ "app.chat.BlinkActions.failed": "That didn’t work",
+ "app.chat.BlinkActions.opened": "Opened to save",
+ "app.chat.BlinkActions.repost": "Repost",
+ "app.chat.BlinkActions.reposted": "Reposted",
+ "app.chat.BlinkActions.reposted_from": "Reposted from {who}",
+ "app.chat.BlinkActions.reposts_off": "Reposts of your Blinks are off",
+ "app.chat.BlinkActions.reposts_on": "Others can repost your public Blinks",
+ "app.chat.BlinkActions.save": "Save",
+ "app.chat.BlinkActions.save_failed": "The download didn’t finish",
+ "app.chat.BlinkActions.saved": "Saved to your downloads",
+ "app.chat.BlinkActions.stop_reposts": "Stop reposts of my Blinks"
 }

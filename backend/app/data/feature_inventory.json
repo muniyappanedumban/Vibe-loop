@@ -3433,5 +3433,6 @@
   "category": "future",
   "place": "Create and edit",
   "status": "development"
- }
+ },
+  "blinkReposts": {"name": "Repost a Blink", "purpose": "Repost a public Blink with credit to its author; authors can turn it off", "category": "social", "place": "Blinks", "screen": "Sparks"}
 }
