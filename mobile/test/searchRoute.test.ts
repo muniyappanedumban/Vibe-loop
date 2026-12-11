@@ -26,7 +26,7 @@ test('kinds without one clear screen, and items without an id, open nothing', ()
 });
 test('the search screen opens the route on a press', () => {
   assert.match(screen, /const to = resultRoute\(c, x, feats\)/);
-  assert.match(screen, /onPress=\{to \? \(\) => navigation\.navigate\(to\.name, to\.params\) : undefined\}/);
+  assert.match(screen, /onPress=\{to \? \(\) => \{ remember\(q\); navigation\.navigate\(to\.name, to\.params\); \} : undefined\}/);
 });
 
 test('a place opens TravelPlace with its name and position, and nothing without them', () => {

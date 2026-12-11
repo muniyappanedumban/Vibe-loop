@@ -3,11 +3,13 @@
 // Marks: the server names a VL_* id per category (vibemarks.json, tab vibeloop6); they are drawn once the shared mark component is in this copy.
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
-import { call, online } from '../lib/api';
+import { call, online, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { Screen, Header, Card, Chip, Row, useToast } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
 import { resultRoute } from '../lib/searchRoute';
+import { clearRecent, loadRecent, saveRecent } from '../lib/recentSearches';
+import { withRecent } from '../lib/recentSearchList';
 
 const K = 'app.screens.SearchAll.';
 const TITLES: Record<string, string> = {
@@ -33,6 +35,11 @@ export function SearchAll({ navigation }: any) {
   const feats = useConfig(s => s.cfg.features as Record<string, unknown>);
   const [q, setQ] = useState(''); const [priv, setPriv] = useState(false); const [d, setD] = useState<Answer | null>(null); const [err, setErr] = useState('');
   const { toast, show } = useToast();
+  // R187 §3: recent searches on this device (never a private search), a retry after an error, suggestions while typing
+  const account = useSession(x => x.activeId);
+  const [mine, setMine] = useState<string[]>([]); const [tries, setTries] = useState(0); const [sugg, setSugg] = useState<{ kind: string; text: string }[]>([]);
+  useEffect(() => { let live = true; loadRecent(account).then(l => { if (live) setMine(l); }); return () => { live = false; }; }, [account]);
+  const remember = (text: string) => { if (priv || !text.trim()) return; const next = withRecent(mine, text); setMine(next); saveRecent(account, next); };
   // R187: "Show more" for one kind (features.searchPaging, OFF): the next page of that kind only; a result already shown is never shown again.
   const paging = useConfig(s => (s.cfg.features as any).searchPaging === true);
   const [extra, setExtra] = useState<Record<string, Extra>>({}); const [busy, setBusy] = useState('');
@@ -50,13 +57,19 @@ export function SearchAll({ navigation }: any) {
     let live = true; const t = setTimeout(() => call<Answer>('GET', `/search/all?q=${encodeURIComponent(k)}&limit=5${priv ? '&private=1' : ''}`)
       .then(x => { if (live) { setD(x); setErr(''); } }).catch(e => { if (live) setErr(e.message); }), 300);
     return () => { live = false; clearTimeout(t); };
-  }, [q, priv, on]);
-  const [recent, setRecent] = useState<{ q: string }[]>([]); const [trend, setTrend] = useState<{ q: string }[]>([]);
+  }, [q, priv, on, tries]);
+  useEffect(() => {
+    const k = q.trim(); if (!on || !k || !online()) { setSugg([]); return; }
+    let live = true; const t = setTimeout(() => call<{ kind: string; text: string }[]>('GET', `/search/suggest?q=${encodeURIComponent(k)}`)
+      .then(x => { if (live) setSugg(Array.isArray(x) ? x.slice(0, 6) : []); }).catch(() => { if (live) setSugg([]); }), 150);
+    return () => { live = false; clearTimeout(t); };
+  }, [q, on]);
+  const [trend, setTrend] = useState<{ q: string }[]>([]);
   const loadHome = () => { if (!on || !online()) return;
-    call<{ q: string }[]>('GET', '/me/search-history').then(setRecent).catch(() => setRecent([]));
     call<{ q: string }[]>('GET', '/search/trending?limit=8').then(setTrend).catch(() => setTrend([])); };
   useEffect(loadHome, [on]);
-  const clearAll = () => call('DELETE', '/me/search-history?module=all').then(() => { setRecent([]); show($t(K + 'cleared', 'Search history cleared')); }).catch(e => show(e.message, 'err'));
+  const clearAll = () => { setMine([]); clearRecent(account);
+    call('DELETE', '/me/search-history?module=all').then(() => show($t(K + 'cleared', 'Search history cleared'))).catch(e => show(e.message, 'err')); };
   const report = (r: { targetType: string; targetId: string }) => call('POST', '/speakup', { category: 'other', targetType: r.targetType, targetId: r.targetId, details: 'Reported from search' })
     .then(() => show($t(K + 'reported', 'Reported. Staff will look at it.'))).catch(e => show(e.message, 'err'));
   if (!on) return <Screen><Header title={$t(K + 'title', 'Search')} /><Text style={T.small}>{$t(K + 'off', 'Not available yet.')}</Text></Screen>;
@@ -64,14 +77,16 @@ export function SearchAll({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t(K + 'title', 'Search')} />
-      <TextInput value={q} onChangeText={setQ} placeholder={$t(K + 'placeholder', 'Search people, places, food, jobs…')} placeholderTextColor={C.inkSoft}
+      <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => remember(q)} returnKeyType="search" placeholder={$t(K + 'placeholder', 'Search people, places, food, jobs…')} placeholderTextColor={C.inkSoft}
         accessibilityLabel={$t(K + 'title', 'Search')} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: S.md, color: C.ink, marginBottom: S.md }} />
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>
         <Chip label={$t(K + 'private', 'Private search')} active={priv} onPress={() => setPriv(!priv)} />
       </View>
-      {err ? <Text style={T.small}>{err}</Text> : null}
-      {!q.trim() && recent.length ? <Card style={{ marginBottom: S.md }}><Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + 'recent', 'Recent searches')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{recent.slice(0, 10).map(r => <Chip key={'r' + r.q} label={r.q} onPress={() => setQ(r.q)} />)}</View>
+      {q.trim() && !online() ? <Card style={{ marginBottom: S.md }}><Text style={T.body}>{$t(K + 'offline', "You're offline. Search needs a connection.")}</Text></Card> : null}
+      {err ? <Card style={{ marginBottom: S.md }}><Text style={T.small}>{err}</Text><Chip label={$t(K + 'retry', 'Try again')} onPress={() => { setErr(''); setTries(n => n + 1); }} /></Card> : null}
+      {q.trim() && sugg.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{sugg.map(x => <Chip key={'s' + x.kind + x.text} label={x.text} onPress={() => setQ(x.text)} />)}</View> : null}
+      {!q.trim() && mine.length ? <Card style={{ marginBottom: S.md }}><Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + 'recent', 'Recent searches')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{mine.map(r => <Chip key={'r' + r} label={r} onPress={() => setQ(r)} />)}</View>
         <Chip label={$t(K + 'clear', 'Clear history')} onPress={clearAll} /></Card> : null}
       {!q.trim() && trend.length ? <Card style={{ marginBottom: S.md }}><Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + 'trending', 'Trending')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{trend.map(r => <Chip key={'t' + r.q} label={r.q} onPress={() => setQ(r.q)} />)}</View></Card> : null}
@@ -79,7 +94,7 @@ export function SearchAll({ navigation }: any) {
       {cats.map(c => <Card key={c} style={{ marginBottom: S.md }}>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + c, TITLES[c] ?? c)}</Text>
         {[...d!.results[c], ...(extra[c]?.items ?? [])].map((x, i) => { const l = label(c, x); const to = resultRoute(c, x, feats); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}
-          onPress={to ? () => navigation.navigate(to.name, to.params) : undefined}
+          onPress={to ? () => { remember(q); navigation.navigate(to.name, to.params); } : undefined}
           right={x.report ? <Chip label={$t(K + 'report', 'Report')} onPress={() => report(x.report)} /> : undefined} />; })}
         {paging && (extra[c]?.page ?? 0) < LAST_PAGE && (extra[c] ? extra[c].more : d!.more?.[c]) ? <Chip label={busy === c ? $t(K + 'loading', 'Loading…') : $t(K + 'more', 'Show more')} onPress={() => showMore(c)} /> : null}
       </Card>)}
