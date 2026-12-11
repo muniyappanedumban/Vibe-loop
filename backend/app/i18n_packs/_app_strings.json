@@ -7339,5 +7339,8 @@
   "app.screens.StickerStore.not_for_sale": "Not on sale right now.",
   "app.screens.StickerStore.pay_title": "Sticker pack",
   "app.screens.SignIn.step": "Step",
-  "app.chat.screens.Chats.album_of_n": "Album, {n} items"
+  "app.chat.screens.Chats.album_of_n": "Album, {n} items",
+  "app.screens.GlowLists.coming_up": "Coming up",
+  "app.screens.GlowLists.on_now": "On now",
+  "app.screens.GlowLists.no_festivals_coming": "No festivals in the next 90 days."
 }

@@ -84,3 +84,26 @@ def test_claude_answers_only_when_both_switches_are_on(client, admin, riya, monk
     assert "9876543210" not in kw["messages"][0]["content"]                                             # masked before it leaves
     monkeypatch.setattr(claude_ai, "_client", lambda key: Fake("refusal"))
     assert not say(client, riya, c["id"], "zxqv blorp wibble").get("ai")                               # a refusal is no answer
+
+
+def test_talk_mode_reaches_saathi_only_when_switched_on(client, admin, riya, monkeypatch):
+    """L1621 regional conversation modes (features.regionalTalkModes, OFF): the person's settings.talkMode shapes Saathi's reply style."""
+    from types import SimpleNamespace as NS
+    from app import claude_ai, routes_integrations
+    from app.config_resolver import BASE
+    sent = []
+    class Fake:
+        def __init__(self): self.messages = self
+        def create(self, **kw): sent.append(kw); return NS(stop_reason="end_turn", content=[NS(type="text", text="Settings kholo.")])
+    monkeypatch.setattr(claude_ai, "_client", lambda key: Fake()); monkeypatch.setitem(BASE["features"], "saathiClaude", True)
+    monkeypatch.setattr(routes_integrations, "get_config", lambda db, name: {"enabled": True, "provider": "anthropic", "apiKey": "k", "model": ""})
+    assert BASE["features"]["regionalTalkModes"] is False
+    assert client.put("/settings", headers=riya, json={"talkMode": "hinglish"}).status_code == 200
+    assert client.put("/settings", headers=riya, json={"talkMode": "klingon"}).json().get("talkMode") != "klingon"
+    c = conv(client, riya)
+    say(client, riya, c["id"], "zxqv blorp wibble")
+    assert "Hinglish" not in sent[-1]["messages"][0]["content"]                                          # switch OFF: no style line
+    monkeypatch.setitem(BASE["features"], "regionalTalkModes", True)
+    say(client, riya, c["id"], "zxqv blorp wibble")
+    assert "casual Hinglish" in sent[-1]["messages"][0]["content"]
+    assert sent[-1]["system"][0]["text"] == claude_ai.HELP_SYSTEM                                         # the cached system prompt is unchanged

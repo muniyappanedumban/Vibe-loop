@@ -71,6 +71,7 @@ ROWS = [
     row("taste.adsPersonalized", "reach", "social.adPrefs.personalized", "bool", True, "/me/ad-preferences", name="Personalised ads", high=True),
     row("sound.autoplay", "sound", "settings.mediaPrefs.autoplay", "enum", "always", "/me/media-prefs", allowed=["always", "wifi", "never"], name="Autoplay"),
     row("lingo.language", "lingo", "settings.lang", "text", "en", "/settings", name="App language"),
+    row("lingo.talkMode", "lingo", "settings.talkMode", "enum", "auto", "/settings", gate="regionalTalkModes", allowed=["auto", "english", "hinglish", "tanglish", "script"], name="Conversation style"),
     row("lingo.region", "lingo", "route:/me/region", "route", None, "/me/region", gate="homeDistrict", name="Home state and district"),
     row("map.location", "map", "route:/me/location-consent", "route", None, "/me/location-consent", name="Location", high=True),
     row("notify.push", "notify", "settings.push", "object", {}, "/me/push-prefs", name="Push notifications"),
