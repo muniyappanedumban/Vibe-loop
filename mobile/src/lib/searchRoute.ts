@@ -8,6 +8,7 @@ const BY_ID: Record<string, string> = {
   jobs: 'JobDetail',
   products: 'ProductView',
   events: 'LiveRoom',
+  blinks: 'Sparks',      // a story (Blink) opens in the story viewer
   businesses: 'CompanyPage',      // GET /companies/{id} takes the business (advertiser) id search gives
 };
 

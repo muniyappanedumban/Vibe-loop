@@ -8,7 +8,7 @@ const addons = readFileSync(new URL('../src/screens/extras/index.ts', import.met
 const registered = (n: string) => new RegExp(`\\b${n}\\b`).test(app) || new RegExp(`Object\\.assign\\(ADDON_SCREENS, \\{[^}]*\\b${n}\\b`).test(addons);
 const screen = readFileSync(new URL('../src/screens/SearchAll.tsx', import.meta.url), 'utf8');
 const WANT: Record<string, string> = { people: 'CreatorProfile', creators: 'CreatorProfile', posts: 'PostDetail', flicks: 'PostDetail',
-  groups: 'GroupInfo', jobs: 'JobDetail', products: 'ProductView', events: 'LiveRoom', businesses: 'CompanyPage' };
+  groups: 'GroupInfo', jobs: 'JobDetail', products: 'ProductView', events: 'LiveRoom', businesses: 'CompanyPage', blinks: 'Sparks' };
 
 for (const [kind, name] of Object.entries(WANT)) {
   test(`${kind} opens ${name} with its id`, () => {
@@ -20,7 +20,7 @@ test('every screen a result opens is registered in the app', () => {
   for (const k of OPENS) { const t = resultRoute(k, { id: 'x', name: 'Pune', lat: 18.5, lng: 73.8, tag: 'chai' }, { topicPages: true })!; assert.ok(t, k); assert.ok(registered(t.name), t.name); }
 });
 test('kinds without one clear screen, and items without an id, open nothing', () => {
-  for (const k of ['hoods', 'travel', 'food', 'stays', 'ads', 'services', 'offers', 'partnerships', 'blinks', 'nope'])
+  for (const k of ['hoods', 'travel', 'food', 'stays', 'ads', 'services', 'offers', 'partnerships', 'nope'])
     assert.equal(resultRoute(k, { id: 'x' }), null, k);
   assert.equal(resultRoute('people', {}), null); assert.equal(resultRoute('people', { id: 7 }), null); assert.equal(resultRoute('people', null), null);
 });
