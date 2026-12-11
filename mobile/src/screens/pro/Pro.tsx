@@ -24,10 +24,10 @@ const inr = (paise: number) => paise ? `₹${(paise / 100).toLocaleString('en-IN
 const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const ROUTE: Record<string, string> = { Meetings: 'MyMeetings', HiringNewJob: 'PostJob' };   // server nextSteps → app routes
 function useLoad<T>(path: string | null, deps: any[] = []) {
-  const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null);
-  const load = () => { if (!path) return; setErr(null); call<T>('GET', path).then(setData).catch(e => setErr(e.message)); };
+  const [data, setData] = useState<T | null>(null); const [err, setErr] = useState<string | null>(null); const [status, setStatus] = useState<number | null>(null);
+  const load = () => { if (!path) return; setErr(null); setStatus(null); call<T>('GET', path).then(setData).catch(e => { setErr(e.message); setStatus(typeof e?.status === 'number' ? e.status : null); }); };
   useEffect(load, [path, ...deps]);
-  return { data, err, load, setData };
+  return { data, err, status, load, setData };
 }
 async function pickEvidence(): Promise<string | null> {
   const r = await DocumentPicker.getDocumentAsync({ type: ['image/*', 'application/pdf'], copyToCacheDirectory: true });
@@ -230,7 +230,9 @@ export function Companies({ navigation }: any) {
 
 /** EM-15-005 company page */
 export function CompanyPage({ route, navigation }: any) {
-  const id = route?.params?.id; const { data: c, err, load } = useLoad<any>(`/companies/${id}`, [id]);
+  const id = route?.params?.id; const { data: c, err, status, load } = useLoad<any>(`/companies/${id}`, [id]);
+  // a page hidden since it was found (search, a link): said plainly, not as an error with a retry
+  if (status === 404) return <Screen><Header title="Company" /><Card><Text style={T.body}>{$t('app.screens.CompanyPage.not_available', "This page isn't available.")}</Text></Card></Screen>;
   if (err || !c) return <Screen><Header title="Company" /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   return <Screen>
     <Header title={c.name} sub={[c.page?.handle, c.verified ? 'Verified' : $t('app.screens.BusinessPage.not_verified', 'Not verified'), c.category].filter(Boolean).join(' · ')} />

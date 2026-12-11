@@ -20,7 +20,7 @@ export function resultRoute(kind: string, item: any, features: Record<string, un
   if (!item || typeof item !== 'object') return null;
   if (kind === 'places') {      // TravelPlace asks POST /travel/spot with the place's name and position
     const name = text(item.name), lat = num(item.lat), lng = num(item.lng);
-    return name && lat !== null && lng !== null ? { name: 'TravelPlace', params: { name, lat, lng } } : null;
+    return name && lat !== null && lng !== null ? { name: 'TravelPlace', params: { name, lat, lng, side: 'glow' } } : null;      // search is Glow's
   }
   if (kind === 'hashtags') {    // the topic page is GET /topics/{tag}, only while features.topicPages is on
     const tag = text(String(item.tag ?? '').replace(/^#/, ''));

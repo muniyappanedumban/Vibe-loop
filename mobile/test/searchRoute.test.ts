@@ -30,7 +30,7 @@ test('the search screen opens the route on a press', () => {
 });
 
 test('a place opens TravelPlace with its name and position, and nothing without them', () => {
-  assert.deepEqual(resultRoute('places', { name: 'Pune', lat: 18.52, lng: 73.86 }), { name: 'TravelPlace', params: { name: 'Pune', lat: 18.52, lng: 73.86 } });
+  assert.deepEqual(resultRoute('places', { name: 'Pune', lat: 18.52, lng: 73.86 }), { name: 'TravelPlace', params: { name: 'Pune', lat: 18.52, lng: 73.86, side: 'glow' } });
   assert.equal(resultRoute('places', { name: 'Pune' }), null);
   assert.equal(resultRoute('places', { name: '', lat: 1, lng: 2 }), null);
   assert.equal(resultRoute('places', { name: 'Pune', lat: '18', lng: 73 }), null);
@@ -40,4 +40,15 @@ test('a hashtag opens its topic page only while topicPages is on', () => {
   assert.equal(resultRoute('hashtags', { tag: 'chai' }), null);
   assert.equal(resultRoute('hashtags', { tag: 'chai' }, { topicPages: 'yes' }), null);
   assert.equal(resultRoute('hashtags', { tag: '#' }, { topicPages: true }), null);
+});
+
+test('a place from search opens TravelPlace on the Glow side', () => {
+  const travel = readFileSync(new URL('../src/screens/Travel.tsx', import.meta.url), 'utf8');
+  assert.equal(resultRoute('places', { name: 'Pune', lat: 1, lng: 2 })!.params.side, 'glow');
+  assert.match(travel, /const side: Side = q\.post \|\| q\.side === 'glow' \? 'glow' : 'hush';/);
+});
+test('a business page hidden since the search says "not available", not an error', () => {
+  const pro = readFileSync(new URL('../src/screens/pro/Pro.tsx', import.meta.url), 'utf8');
+  assert.match(pro, /setStatus\(typeof e\?\.status === 'number' \? e\.status : null\)/);
+  assert.match(pro, /if \(status === 404\) return <Screen><Header title="Company" \/><Card><Text style=\{T\.body\}>\{\$t\('app\.screens\.CompanyPage\.not_available'/);
 });

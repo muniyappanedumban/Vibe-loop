@@ -13,12 +13,14 @@ export function TopicPage({ navigation, route }: any) {
   const on = useConfig(s => (s.cfg.features as any).topicPages === true);
   const tag = String(route?.params?.tag ?? '').replace(/^#/, '').slice(0, 60);
   const [items, setItems] = useState<any[]>([]); const [next, setNext] = useState<string | null>(null);
-  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const live = useRef(true);
-  const load = (cursor: string | null) => { if (!on || !tag || busy) return; setBusy(true); setErr('');
-    call<Page>('GET', `/topics/${encodeURIComponent(tag)}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`)
-      .then(p => { if (!live.current) return; setItems(xs => { const had = new Set(xs.map(x => x.id)); return [...xs, ...p.items.filter(x => !had.has(x.id))]; }); setNext(p.next); })
-      .catch(e => { if (live.current) setErr(e.message); }).finally(() => { if (live.current) setBusy(false); }); };
-  useEffect(() => { live.current = true; setItems([]); setNext(null); load(null); return () => { live.current = false; }; }, [tag, on]);
+  const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
+  const shown = useRef('');      // the tag on screen now: an answer for any other tag (asked earlier) is dropped
+  const load = (cursor: string | null) => { if (!on || !tag || (cursor && busy)) return; const asked = tag; setBusy(true); setErr('');
+    call<Page>('GET', `/topics/${encodeURIComponent(asked)}${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`)
+      .then(p => { if (shown.current !== asked) return;
+        setItems(xs => { const had = new Set(cursor ? xs.map(x => x.id) : []); return [...(cursor ? xs : []), ...p.items.filter(x => !had.has(x.id))]; }); setNext(p.next); })
+      .catch(e => { if (shown.current === asked) setErr(e.message); }).finally(() => { if (shown.current === asked) setBusy(false); }); };
+  useEffect(() => { shown.current = tag; setItems([]); setNext(null); setBusy(false); load(null); return () => { shown.current = ''; }; }, [tag, on]);
   if (!on) return <Screen><Header title={`#${tag}`} /><Text style={T.small}>{$t(K + 'off', 'Not available yet.')}</Text></Screen>;
   return (
     <Screen>
