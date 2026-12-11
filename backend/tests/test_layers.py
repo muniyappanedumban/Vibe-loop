@@ -134,3 +134,10 @@ def test_account_erased(client, riya, on):
     _drop(canvas={"stickers": [PLAIN]}); client.post("/sparks", headers=riya, json={"id": "ly_blink", "text": "x", "layers": [T]})
     with SessionLocal() as db: purge_user(db, db.get(M.User, "usr_riya"), "test"); db.commit()
     with SessionLocal() as db: assert db.get(M.Post, "ly_drop").canvas is None and db.get(M.KV, (LR.NS, "ly_blink")) is None
+
+
+def test_draft_only_name_and_hidden_are_never_stored():
+    """R187 (vibeloop1, 11 Dec): a layer's `name` and `hidden` live in the draft only. The app never sends them (a hidden layer isn't
+    posted at all); if a client sends them anyway, the server keeps neither, so a viewer can't read a draft-only name."""
+    stored = L.check([L.Sticker(kind="text", value="hi", x=0.5, y=0.5, name="my label", hidden=True)], True)
+    assert stored and "name" not in stored[0] and "hidden" not in stored[0]
