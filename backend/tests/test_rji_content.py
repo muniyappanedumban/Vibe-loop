@@ -77,3 +77,19 @@ def test_ads_assistant_reads_real_numbers_drafts_but_never_submits(client, riya,
 def test_all_off_by_default(client, riya):
     assert client.post("/rji/compose", headers=riya, json={"kind": "caption", "idea": "hello there"}).status_code == 404
     assert client.get("/rji/ads/overview", headers=riya).status_code == 404 and client.post("/rji/video/plan", headers=riya, json={"idea": "a kurta video idea"}).status_code == 404
+
+
+def test_rji_ads_enforces_business_role(client, admin, riya, on, no_model, dated):
+    """The /rji/ads/* routes run outside /business/, so they check the business role themselves (vibeloop1 12 Dec):
+    a creative_editor (campaigns.read, no write, not owner) sees the overview but cannot draft or change budget."""
+    from tests.test_adworks import on as ads_on
+    from tests.test_biz_roles import team, campaign
+    on(); ads_on(client, admin)
+    ed, _oid = team(client, admin, riya, "creative_editor")
+    client.put("/rji/settings", headers=ed, json={"switches": {"ads": True}})
+    eid = client.get("/me", headers=ed).json()["id"]
+    client.put(f"/admin/rji/users/{eid}", headers=admin, json={"tier": "pro", "until": M.now_ms() + 86_400_000})
+    c = campaign(client, riya).json(); assert "id" in c, c
+    assert client.get("/rji/ads/overview", headers=ed).status_code == 200                                      # a reader role may see it
+    assert client.post("/rji/ads/draft", headers=ed, json={"goal": "sales", "idea": "Diwali kurta sale", "budget": 100000, "days": 7}).status_code == 403   # no campaigns.write
+    assert client.post(f"/rji/ads/{c['id']}/budget", headers=ed, json={"budget": 200000, "confirm": True}).status_code == 403   # budget is owner-only

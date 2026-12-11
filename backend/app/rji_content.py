@@ -144,16 +144,24 @@ def recommend(c, m: dict) -> list[dict]:
     if c.objective == "clicks" and m["cpc"] and m["cpc"] > 2000: out.append({"kind": "cost", "text": f"Each click costs {inr(m['cpc'])}. Narrow the audience or change the creative."})
     return out
 
+def _ads_access(db: Session, u: M.User, perm: str) -> tuple:
+    """Business role check for the /rji/ads/* routes, which run OUTSIDE /business/ so the BusinessAccessMiddleware does not guard
+    them (vibeloop1, 12 Dec). Returns (advertiser, role) or (None, None) when the person runs no business. Raises 403 when the
+    role lacks the grant. budget is owner/admin only; drafts need campaigns.write; the overview needs campaigns.read."""
+    from .biz_access import GRANTS, role_in
+    a, role = role_in(db, u)
+    if not a: return None, None
+    ok = role in ("owner", "admin") if perm == "owner" else perm in GRANTS.get(role, set())
+    if not ok: raise HTTPException(403, {"owner": "Only the business owner or an admin can change an RJI AI campaign's budget.", "campaigns.write": "Your business role may not create campaigns.", "campaigns.read": "Your business role may not see this business's campaigns."}[perm])
+    return a, role
+
 @router.get("/rji/ads/overview")
 def ads_overview(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import gate
     g = gate(db, u, "ads", risk="low", count=False)
     from . import models_ads as A
-    from .routes_advertisers import my_adv
-    try: a = my_adv(db, u)
-    except HTTPException as e:
-        if e.status_code in (403, 404): return {"business": None, "campaigns": [], "message": "You have no business account yet. Open Ads Manager to create one; RJI AI can then draft campaigns for you.", "tier": g["tier"]}
-        raise
+    a, _role = _ads_access(db, u, "campaigns.read")
+    if a is None: return {"business": None, "campaigns": [], "message": "You have no business account yet. Open Ads Manager to create one; RJI AI can then draft campaigns for you.", "tier": g["tier"]}
     rows = db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == a.id, A.Campaign.status != "archived").order_by(A.Campaign.at.desc()).limit(50)).all()
     items = []
     for c in rows:
@@ -171,7 +179,9 @@ class AdDraftIn(BaseModel):
 def ads_draft(b: AdDraftIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .assistant import mask
     from .rji_ai import gate
-    g = gate(db, u, "ads", risk="medium"); idea, _ = mask(b.idea.strip()); lang = _lang_for(db, u, idea, b.lang)
+    g = gate(db, u, "ads", risk="medium")
+    if _ads_access(db, u, "campaigns.write")[0] is None: raise HTTPException(404, "No business account — create one in Ads Manager first")
+    idea, _ = mask(b.idea.strip()); lang = _lang_for(db, u, idea, b.lang)
     objective, why = GOALS[b.goal]
     head = draft(db, u, g["tier"], "title", idea, lang); body = draft(db, u, g["tier"], "promo", idea, lang)
     from .routes_advertisers import CampaignIn, create_campaign
@@ -189,6 +199,7 @@ def ads_budget(cid: str, b: BudgetIn, u: M.User = Depends(current_user), db: Ses
     """High risk: confirm is required (409 without), and the plan must allow adSpend. Drafts only, through edit_campaign."""
     from .rji_ai import gate
     gate(db, u, "adSpend", confirm=b.confirm)
+    if _ads_access(db, u, "owner")[0] is None: raise HTTPException(404, "No business account")   # budget changes are owner/admin only
     from . import models_ads as A
     from .routes_advertisers import CampaignIn, edit_campaign, owned_campaign
     _, c = owned_campaign(db, u, cid)
