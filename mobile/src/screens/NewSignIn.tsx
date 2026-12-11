@@ -12,9 +12,11 @@ import { Screen, Btn, useToast } from '../components/UI';
 import { requestOtp, verifyOtp } from '../lib/sync';
 import { call } from '../lib/api';
 import { t as $t } from '../lib/config';
+import { useSkyline } from '../theme/skylineHooks';
+import SkySignIn from './SkySignIn';
 
 export default function NewSignIn({ navigation }: { navigation: any }) {
-  const look = authLook(design());
+  const look = authLook(design()); const sky = useSkyline('glow');
   const [ident, setIdent] = useState(''); const [step, setStep] = useState<'id' | 'code'>('id');
   const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [note, setNote] = useState<string | null>(null);
   const { toast, show } = useToast();
@@ -37,6 +39,9 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
       navigation.reset({ index: routes.length - 1, routes });
     } catch (e: any) { show(e.message, 'err'); setCode(''); } finally { setBusy(false); }
   };
+  const onCode = (v: string) => { const d = v.replace(/\D/g, '').slice(0, 6); setCode(d); if (d.length === 6) verify(d); };
+  if (sky) return <SkySignIn sky={sky} step={step} ident={ident} setIdent={setIdent} code={code} onCode={onCode} busy={busy} send={send} verify={() => verify()}
+    back={() => { setStep('id'); setCode(''); }} create={() => navigation.navigate('SignIn', { tab: 'up' })} note={note} toast={toast} />;
   return (
     <Screen>
       {/* Brand block (approved preview): wordmark on a soft navy card; the card stays dark in both themes. */}

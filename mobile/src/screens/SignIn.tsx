@@ -288,7 +288,7 @@ const s = StyleSheet.create({
 // Owner order (7 Dec): the redesigned sign-in is behind features.newAuthUI (OFF by default). Everything else (sign-up, codes for
 // two accounts, MFA, passkeys, device sign-in) stays in the existing screen until the owner says yes to more.
 export default function SignIn(props: any) {
-  const on = useConfig(c => (c.cfg.features as any)?.newAuthUI === true);
+  const on = useConfig(c => (c.cfg.features as any)?.newAuthUI === true);   // the flow stays under newAuthUI; Skyline only changes its look
   // adding a second account (route.params.add) stays on the legacy screen: the new screen signs in as a plain sign-in and would replace the session
   // adding an account, or opening sign-up (tab 'up'), stays on the full legacy screen; the new screen only signs in
   return on && !props.route?.params?.add && props.route?.params?.tab !== 'up' ? <NewSignIn navigation={props.navigation} /> : <SignInLegacy {...props} />;
