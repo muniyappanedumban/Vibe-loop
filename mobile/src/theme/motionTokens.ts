@@ -16,3 +16,19 @@ export const EASE = {
 export const SPRING = { press: { speed: 40, bounciness: 8 }, pop: { friction: 5, tension: 80 }, snap: { friction: 6, tension: 120 } } as const;
 /** Layout changes (Collapsible open/close, Expand all). */
 export const LAYOUT_MS = SCALE.enter;
+
+/** R190 Skyline motion tokens (the preview's "Motion and admin" page: logo float, cards rise, hearts pulse, typing dots, call rings,
+ *  bars grow, disc spin). Named by what moves, on the SAME scale as above (no new timings): the Skyline restyle uses these names, and
+ *  every one still goes through useMotion (admin switches, the phone's Reduce Motion, heavy-on-low-end). */
+export const SKYLINE_MOTION = {
+  rise: { dur: SCALE.enter, ease: EASE.standard },          // cards and fields arriving
+  press: { dur: SCALE.fast, ease: EASE.out, spring: SPRING.press },
+  pulse: { dur: DUR.emphasis, ease: EASE.wave },            // hearts, the like
+  float: { dur: DUR.breath, ease: EASE.wave },              // the logo on Splash and Sign in
+  dots: { dur: DUR.base, ease: EASE.wave },                 // typing dots
+  ring: { dur: DUR.story, ease: EASE.out },                 // call avatar rings
+  grow: { dur: DUR.gentle, ease: EASE.standard },           // report bars
+  spin: { dur: DUR.spin, ease: Easing.linear },             // the sound disc
+  switch: { dur: SCALE.base, ease: EASE.standard },         // light / dark / glass change
+} as const;
+export type SkylineMotion = keyof typeof SKYLINE_MOTION;
