@@ -308,7 +308,7 @@ class CampaignIn(BaseModel):
     dailyCap: int | None = Field(default=None, ge=100)
     startAt: int; endAt: int
     targeting: dict = Field(default_factory=dict)
-    placements: list[Literal["feed", "explore", "flicks", "blinks", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"]] = Field(default_factory=lambda: ["feed"], min_length=1)
+    placements: list[Literal["feed", "explore", "search", "flicks", "blinks", "hush_inbox", "hush_moods", "hush_channels", "hush_directory"]] = Field(default_factory=lambda: ["feed"], min_length=1)
 
 RADIUS_DEFAULTS = {"enabled": False, "minKm": 1, "maxKm": 100}  # OFF by default (owner 1 Dec: yes, admin-set limits); admin: PUT /admin/ads/policy {"radius": {...}}
 
@@ -870,7 +870,7 @@ def _pv_range(db, p, k, v, changes):
 
 
 def _pv_placements(db, p, k, v, changes):
-    if not isinstance(v, list) or not v or any(x not in _AU.PLACEMENTS for x in v): raise HTTPException(400, "placements: feed, explore, flicks, blinks, hush_inbox, hush_moods, hush_channels, hush_directory only (never chats, calls or Vault)")
+    if not isinstance(v, list) or not v or any(x not in _AU.PLACEMENTS for x in v): raise HTTPException(400, "placements: feed, explore, search, flicks, blinks, hush_inbox, hush_moods, hush_channels, hush_directory only (never chats, calls or Vault)")
     return v
 
 
