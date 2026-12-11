@@ -12,6 +12,8 @@ import { readDay, showDay, type Day } from '../lib/openingHours';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { mediaUri } from './Studio';
+import { useSkyline } from '../theme/skylineHooks';
+import { SkylineProfileCard } from '../components/SkylineProfileCard';
 export { usePages };
 
 type Page = { live: boolean; handle: string; about: string; logo?: string | null; cover?: string | null; hours?: Day[] | null; showPhone?: boolean; showAddress?: boolean; removed?: { reason: string; hold?: boolean } | null };
@@ -100,6 +102,15 @@ export function CompanyPageCard({ id, page: p, name, navigation, onChanged }: { 
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const follow = () => { if (busy) return; setBusy(true); call('PUT', `/companies/${id}/follow`, { on: !p.following }).then(onChanged).catch((e: any) => show(e.message, 'err')).finally(() => setBusy(false)); };
   const today = p.hours?.[(new Date(Date.now() + 5.5 * 3600_000).getUTCDay() + 6) % 7];
+  const sky = useSkyline('glow');      // R190 Skyline: the company page top uses the profile card; null (switch OFF) = today's card
+  const contact = <>{p.phone ? <Row icon="bell" title={p.phone} onPress={() => { Linking.openURL(`tel:${p.phone}`).catch(() => {}); }} /> : null}
+    {p.address ? <Text style={[T.small, { marginTop: 4 }]}>{p.address}</Text> : null}
+    <Btn small kind="ghost" title={$t('app.screens.BusinessPage.report', 'Report this page')} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'biz_prof', id } })} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></>;
+  if (sky) return <View style={{ marginBottom: 8 }}>
+    <SkylineProfileCard sky={sky} name={name} handle={p.handle ? `@${p.handle}` : ''} bio={p.about || undefined} avatar={p.logo ? mediaUri(p.logo) ?? p.logo : null}
+      stats={[{ label: $t('app.screens.BusinessPage.followers', 'followers'), value: p.followers }, ...(p.openNow === null ? [] : [{ label: today ? showDay(today) : '', value: p.openNow ? $t('app.screens.BusinessPage.open_now', 'Open now') : $t('app.screens.BusinessPage.closed_now', 'Closed now') }])]}
+      primary={p.following ? $t('app.screens.BusinessPage.following', 'Following') : $t('app.screens.BusinessPage.follow', 'Follow')} onPrimary={busy ? undefined : follow} />
+    {contact}{toast}</View>;
   return <Card style={{ marginBottom: 8 }}>
     {p.cover ? <Image source={{ uri: mediaUri(p.cover) ?? p.cover }} style={{ width: '100%', height: 120, borderRadius: 12, marginBottom: 8 }} accessible={false} /> : null}
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Avatar name={name} size={56} uri={p.logo ? mediaUri(p.logo) ?? p.logo : null} />
