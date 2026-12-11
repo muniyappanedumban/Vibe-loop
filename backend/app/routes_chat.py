@@ -1123,8 +1123,13 @@ def recent_files(u: M.User = Depends(current_user), db: Session = Depends(get_db
     from . import private_chats as PCx
     ok = {cid for cid, c in convs.items() if not PCx.is_locked(db, u, c)}      # a locked chat's files stay inside it
     now = M.now_ms(); out = []
-    rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id.in_(list(ok) or [""]), M.ChatMsg.kind == "file", M.ChatMsg.attachment.isnot(None), M.ChatMsg.deleted == False)  # noqa: E712
-                      .order_by(M.ChatMsg.at.desc()).limit(200)).all()
+    from sqlalchemy import func as _f
+    kind = _f.coalesce(M.ChatMsg.attachment["kind"].as_string(), "")      # photos and videos left out in the query, so they can't use up the page
+    q = select(M.ChatMsg).where(M.ChatMsg.conv_id.in_(list(ok) or [""]), M.ChatMsg.kind == "file", M.ChatMsg.attachment.isnot(None), M.ChatMsg.deleted == False, kind.notin_(("image", "video")))  # noqa: E712
+    rows = []
+    for page in range(5):                      # page on until 50 are visible (at most 1,000 rows looked at)
+        got = db.scalars(q.order_by(M.ChatMsg.at.desc()).offset(page * 200).limit(200)).all(); rows += got
+        if len([m for m in rows if visible(m, u, now)]) >= 50 or len(got) < 200: break
     for m in rows:
         if (m.attachment or {}).get("kind") in ("image", "video") or not visible(m, u, now): continue
         out.append({"convId": m.conv_id, "message": msg_json(db, m, u)})
