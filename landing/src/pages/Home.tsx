@@ -1,4 +1,5 @@
 import { Linked } from '../components/Linked';
+import { On } from '../lib/siteLook';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { ArrowLink, CtaBand, CtaLink, Faq, FeatureCard, Visual } from '../components/ui';
@@ -79,6 +80,7 @@ export default function Home() {
       </section>
 
       {/* Inside the app: moving strip of real screens */}
+      <On part="tour">
       <section className="section section--alt" aria-labelledby="tour-title">
         <div className="container">
           <div className="section-head section-head--center">
@@ -89,6 +91,7 @@ export default function Home() {
         </div>
         <ScreenTour />
       </section>
+      </On>
 
       {/* F–I. Spotlights */}
       <Spotlight f={glow} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title={say(look, "home.glowTitle", "Be seen \u2014 on your terms.")}

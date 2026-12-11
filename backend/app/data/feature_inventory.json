@@ -2265,7 +2265,43 @@
   "purpose": "Answers from our help articles only",
   "category": "core",
   "place": "Website"
+ }, "landingContact": {
+  "name": "Website contact form",
+  "purpose": "The contact page and its form; shows within a minute",
+  "category": "core",
+  "place": "Website"
  },
+ "landingLogin": {
+  "name": "Website sign-in",
+  "purpose": "Log in on the website; the app is not affected; shows within a minute",
+  "category": "core",
+  "place": "Website"
+ },
+ "landingSignup": {
+  "name": "Website sign-up",
+  "purpose": "Join on the website; the app is not affected; shows within a minute",
+  "category": "core",
+  "place": "Website"
+ },
+ "landingTour": {
+  "name": "Website screen tour",
+  "purpose": "The moving app screens on Home and Features; shows within a minute",
+  "category": "core",
+  "place": "Website"
+ },
+ "landingFaq": {
+  "name": "Website questions",
+  "purpose": "The FAQ sections of the website; shows within a minute",
+  "category": "core",
+  "place": "Website"
+ },
+ "landingOtherApps": {
+  "name": "Website other apps",
+  "purpose": "The Nxa Ride cards and footer column; shows within a minute",
+  "category": "core",
+  "place": "Website"
+ },
+
  "adworks.adLibraryPublic": {
   "name": "Public Ad Library",
   "purpose": "Ads shown in the last 90 days, for anyone",

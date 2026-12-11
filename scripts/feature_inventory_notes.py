@@ -472,6 +472,12 @@ emojiSuggest|Emoji suggestions|While typing
 mojiFavs|Favourite BubbleMojis|Kept on the phone
 emojiKeyboard|Emoji keyboard|Type our own drawn emojis into chats, comments and posts; older apps see the normal emoji
 landingHelpAsk|Help box on the website|Answers questions on the website from our published help articles only
+landingContact|Website contact form|The contact page and its form; off: the page is gone and the site refuses messages (shows within a minute)
+landingLogin|Website sign-in|Log in on the website; off: the page is gone and web sign-in is refused, the app is not affected (shows within a minute)
+landingSignup|Website sign-up|Join on the website; off: the page is gone and web sign-up is refused, the app is not affected (shows within a minute)
+landingTour|Website screen tour|The moving app screens on Home and Features (shows within a minute)
+landingFaq|Website questions|The FAQ sections on Home, Features, audience pages and Help (shows within a minute)
+landingOtherApps|Website other apps|The Nxa Ride cards on About and Products and the footer column (shows within a minute)
 motionLibrary|Motion library|Ready-made movements to add to a video in Studio
 partnerships|Business and creator partnerships|Businesses offer paid work to creators and agree terms inside VibeLoop
 publicSite.views|Website view counts|Count how often a public Drop is opened on the website, shown to its creator

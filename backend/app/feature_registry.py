@@ -87,8 +87,8 @@ META.update({"autoLook": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTim
 META.update({"autoDub": ("glow", "vibeloop7", "normal", ["autoEdits", "videoTimeline"])})   # R49/R125 dubbing (dubbing.py): our own speech-to-text, translation and voices, OFF
 # Admin audit (tab vibeloop7, ADMIN_SWITCH_GAPS): the AI switches had no META line. Owner lane from each file's own header or first commit;
 # no dependsOn, so nothing that is on today can be closed by a parent, and no default changes.
-META.update({k: ("core" if k in ("ai_saathi", "ai_signup", "ai_abuse") else "glow", "vibeloop2", "normal", [])
-             for k in ("ai_abuse", "ai_feed", "ai_saathi", "ai_search", "ai_signup", "ai_suggest")})       # R71 models (ai.py: features.ai_<name>), OFF
+META.update({k: ("core" if k in ("ai_saathi", "ai_signup", "ai_abuse", "ai_spam", "ai_fraud") else "glow", "vibeloop2", "normal", [])
+             for k in ("ai_abuse", "ai_feed", "ai_saathi", "ai_search", "ai_signup", "ai_suggest", "ai_spam", "ai_fraud")})       # R71 models (ai.py: features.ai_<name>), OFF
 META.update({"aiLabels": ("glow", "vibeloop3", "normal", []),            # ONE LIST 1507 "made with AI" label; studioWrite (vibeloop3) depends on it
              "linkPreviews": ("core", "vibeloop5", "normal", []),        # ONE LIST 191; the server fetches pages, so its owner is the security lane
              "emojiSuggest": ("hush", "vibeloop2", "normal", []),        # emoji suggestions while typing (app SuggestBar), ON in the app by default
@@ -264,7 +264,8 @@ META["meetingPages"] = ("glow", "vibeloop8", "normal", [])   # OFF
 META["filterCatalog"] = ("glow", "vibeloop6", "normal", [])   # filter_catalog.py, OFF
 META.update({"mojiFavs": ("hush", "vibeloop4", "normal", [])})   # E/079, OFF
 META.update({"emojiKeyboard": ("core", "vibeloop3", "normal", [])})   # owner 4 Dec, OFF
-META.update({"landingHelpAsk": ("core", "vibeloop3", "normal", [])})   # owner 4 Dec, OFF
+META.update({"landingHelpAsk": ("core", "vibeloop3", "normal", [])})
+META.update({k: ("core", "vibeloop5", "normal", []) for k in ("landingContact", "landingLogin", "landingSignup", "landingTour", "landingFaq", "landingOtherApps")})   # landing parts, released: ON   # owner 4 Dec, OFF
 META.update({"mineSearch": ("glow", "vibeloop4", "normal", [])})   # E/085, OFF
 META.update({"myPlans": ("core", "vibeloop4", "normal", [])})   # notes & plans, OFF
 META.update({"viewOnceMark": ("hush", "vibeloop4", "normal", ["snaps"])})   # the viewer's name across view-once media, OFF

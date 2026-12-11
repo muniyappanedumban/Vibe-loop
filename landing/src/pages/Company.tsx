@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { On } from '../lib/siteLook';
 import { Icon } from '../components/Icon';
 import { CtaBand, CtaLink, Crumbs, Faq, Notice, ShotGallery } from '../components/ui';
 import { ProductCard } from '../components/ProductCard';
@@ -117,6 +118,7 @@ export function About() {
         </div>
       </section>
 
+      <On part="otherApps">
       <section className="section" aria-labelledby="nxa">
         <div className="container grid grid--2" style={{ alignItems: 'center' }}>
           <div className="stack">
@@ -128,6 +130,7 @@ export function About() {
           <div className="grid">{OTHER_APPS.filter(a => a.id.startsWith('nxa')).map(a => <ProductCard key={a.id} app={a} />)}</div>
         </div>
       </section>
+      </On>
 
 
       {FOUNDER && (
@@ -241,12 +244,14 @@ export function Help() {
           </div>
         </div>
       </section>
+      <On part="faq">
       <section className="section" aria-labelledby="hfaq">
         <div className="container container--narrow">
           <H2 id="hfaq">Frequently asked questions</H2>
           <Faq items={[...HOME_FAQ, ...HELP_FAQ]} />
         </div>
       </section>
+      </On>
     </>
   );
 }
