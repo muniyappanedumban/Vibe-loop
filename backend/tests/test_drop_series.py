@@ -43,6 +43,8 @@ def test_a_series_title_meets_the_caption_word_rules_and_deleted_drops_drop_out(
     from app.cache import cache
     from app.db import SessionLocal
     _posts()
+    from app import safety_rules as SR
+    monkeypatch.setattr(SR, "DETECTORS", [lambda text, media: "adult_sexual" if "ADULT-X" in (text or "") else None])   # as test_safety_rules
     for k in ("dropSeries", "safetyRules"): monkeypatch.setitem(BASE["features"], k, True)
     cache.clear()
     assert client.post("/me/series", headers=riya, json={"title": "hello ADULT-X", "postIds": ["ser_pub"]}).status_code == 403
