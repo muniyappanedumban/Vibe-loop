@@ -42,3 +42,9 @@ test('CreatorPlanner: format pills while ON, chips while OFF', () => {
   assert.match(body, /const sky = useSkyline\('glow'\)/);
   assert.match(body, /sky \? <SkylinePills [\s\S]*?: <View style=\{wrap\}>\{fm\.d\.proven\.map/);
 });
+test('ProductView reviews: star icons while ON, text stars while OFF', () => {
+  const hub = readFileSync('src/screens/Hub.tsx', 'utf8');
+  const body = hub.slice(hub.indexOf('export function ProductView('));
+  assert.match(body, /skyP \? <View [^>]*>\{\[1, 2, 3, 4, 5\]\.map\(n => <Icon key=\{n\} name="star"/);
+  assert.match(body, /: <Text style=\{\{ fontWeight: '700', color: C\.ink \}\}>\{'★'\.repeat\(x\.rating\)\}/);
+});
