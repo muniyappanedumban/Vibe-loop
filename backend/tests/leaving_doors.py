@@ -82,6 +82,8 @@ def red_routes(root=None, routes=None) -> dict:
 KEPT = {
     "send to my own devices (owner 12 Dec (e), vibeloop9): only the caller's own items between the caller's own devices; 'from' is a device id of the caller, never another person": ["POST /me/handoff"],
     "Creator Room (L754): the creator opens a private Hush group with their own team; every POST /conv rule holds (blocks, leaving people left out), so the answer is the caller's own group": ["POST /me/team/room"],
+    "one's own sign-up ID check (R193, signup_id.py): /me/signup-id reads only the caller's own documents and profile and answers with the state and the pre-check of their own latest document, never another person": [
+        "GET /me/signup-id"],
     "the caller's own creator profile and their own polls (tab vibeloop5): /me/identity reads and writes only the caller's identity row; a new Tribe Poll answers with its maker, who is the caller; close answers with no maker (by None); poll settings answer only {who}. Nobody else is named; the poll list hides people who are leaving": [
         "GET /me/identity", "PUT /me/identity/active", "PUT /me/identity/creator", "POST /towns/{tid}/polls", "POST /towns/{tid}/polls/{pid}/close", "PUT /towns/{tid}/polls/settings"],
     "download of one chat photo or video (R184 item 1, Save): the requester must already be a member (get_conv); the answer is only the signed file address and the file's own name, never a person (routes_chat2.save_one; the scan reaches publish_msg by a name clash)": [
