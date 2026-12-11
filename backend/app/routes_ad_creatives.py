@@ -281,9 +281,9 @@ def _group_card(db: Session, cr) -> dict | None:
 
 
 def call_phone(db: Session, a: A.Advertiser | None) -> str:
-    """The number of the business's own profile, never one typed into an ad. Empty: no call button (features.adCallButton, OFF)."""
-    from .realtime import feature
-    return a.phone if a and a.phone and feature(db, None, "adCallButton") else ""
+    """R191 (owner, 12 Dec): VibeLoop-only ads, no call ads. Always empty, whatever features.adCallButton says: a "Call now" button is
+    refused on new ads and never served; stored ones stop at the next serve check."""
+    return ""
 
 
 def erase(db: Session, uid: str) -> None:
