@@ -15,11 +15,17 @@ const K = 'app.screens.SearchAll.';
 const TITLES: Record<string, string> = {
   people: 'People', creators: 'Creators', posts: 'Drops', flicks: 'Flicks', blinks: 'Blinks', hashtags: 'Hashtags', groups: 'Groups', hoods: 'Hoods',
   places: 'Places', travel: 'Travel', food: 'Food', stays: 'Stays', events: 'Events', jobs: 'Jobs', ads: 'Sponsored',
-  businesses: 'Businesses', products: 'Products', services: 'Services', offers: 'Offers', partnerships: 'Creator partnerships',
+  businesses: 'Businesses', products: 'Products', services: 'Services', offers: 'Offers', partnerships: 'Creator partnerships', audio: 'Audio',
 };
 type Answer = { q: string; results: Record<string, any[]>; failed: string[]; marks?: Record<string, string>; emptyMark?: string; more?: Record<string, boolean> };
 type Extra = { items: any[]; page: number; more: boolean };
-const LAST_PAGE = 9;      // the server answers pages 0–9
+const LAST_PAGE = 9;
+// R187 §2: the tabs; each shows only while its switch is on (the server refuses a tab that's off and leaves its kinds out of All)
+const TABS: { key: string; label: string; flag: string | null }[] = [
+  { key: 'all', label: 'All', flag: null }, { key: 'people', label: 'People', flag: 'searchTabPeople' }, { key: 'posts', label: 'Posts', flag: 'searchTabPosts' },
+  { key: 'videos', label: 'Videos', flag: 'searchTabVideos' }, { key: 'hashtags', label: 'Hashtags', flag: 'searchTabHashtags' },
+  { key: 'places', label: 'Places', flag: 'searchTabPlaces' }, { key: 'audio', label: 'Audio', flag: 'searchTabAudio' },
+  { key: 'businesses', label: 'Businesses', flag: 'searchTabBusinesses' }];      // the server answers pages 0–9
 
 function label(c: string, x: any): { title: string; sub?: string } {
   if (c === 'people' || c === 'creators') return { title: x.name ?? x.handle, sub: x.handle };
@@ -33,6 +39,8 @@ function label(c: string, x: any): { title: string; sub?: string } {
 export function SearchAll({ navigation }: any) {
   const on = useConfig(s => (s.cfg.features as any).unifiedSearch === true);
   const feats = useConfig(s => s.cfg.features as Record<string, unknown>);
+  const tabs = TABS.filter(x => !x.flag || feats?.[x.flag] === true); const [tabPick, setTab] = useState('all');
+  const tab = tabs.some(x => x.key === tabPick) ? tabPick : 'all';
   const [q, setQ] = useState(''); const [priv, setPriv] = useState(false); const [d, setD] = useState<Answer | null>(null); const [err, setErr] = useState('');
   const { toast, show } = useToast();
   // R187 §3: recent searches on this device (never a private search), a retry after an error, suggestions while typing
@@ -54,10 +62,10 @@ export function SearchAll({ navigation }: any) {
       .catch(err2 => show(err2.message, 'err')).finally(() => setBusy('')); };
   useEffect(() => {
     const k = q.trim(); if (!on || k.length < 1 || !online()) { setD(null); return; }
-    let live = true; const t = setTimeout(() => call<Answer>('GET', `/search/all?q=${encodeURIComponent(k)}&limit=5${priv ? '&private=1' : ''}`)
+    let live = true; const t = setTimeout(() => call<Answer>('GET', `/search/all?q=${encodeURIComponent(k)}&limit=5${tab !== 'all' ? `&tab=${tab}` : ''}${priv ? '&private=1' : ''}`)
       .then(x => { if (live) { setD(x); setErr(''); } }).catch(e => { if (live) setErr(e.message); }), 300);
     return () => { live = false; clearTimeout(t); };
-  }, [q, priv, on, tries]);
+  }, [q, priv, on, tries, tab]);
   useEffect(() => {
     const k = q.trim(); if (!on || !k || priv || !online()) { setSugg([]); return; }
     let live = true; const t = setTimeout(() => call<{ kind: string; text: string }[]>('GET', `/search/suggest?q=${encodeURIComponent(k)}`)
@@ -82,6 +90,8 @@ export function SearchAll({ navigation }: any) {
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>
         <Chip label={$t(K + 'private', 'Private search')} active={priv} onPress={() => setPriv(!priv)} />
       </View>
+      {tabs.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>
+        {tabs.map(x => <Chip key={x.key} label={$t(K + 'tab_' + x.key, x.label)} active={tab === x.key} onPress={() => setTab(x.key)} />)}</View> : null}
       {q.trim() && !online() ? <Card style={{ marginBottom: S.md }}><Text style={T.body}>{$t(K + 'offline', "You're offline. Search needs a connection.")}</Text></Card> : null}
       {err ? <Card style={{ marginBottom: S.md }}><Text style={T.small}>{err}</Text><Chip label={$t(K + 'retry', 'Try again')} onPress={() => { setErr(''); setTries(n => n + 1); }} /></Card> : null}
       {q.trim() && sugg.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{sugg.map(x => <Chip key={'s' + x.kind + x.text} label={x.text} onPress={() => setQ(x.text)} />)}</View> : null}

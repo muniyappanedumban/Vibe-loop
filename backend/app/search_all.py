@@ -32,15 +32,22 @@ from . import models as M
 from .security import current_user
 
 BASE["features"].setdefault("unifiedSearch", False); META["unifiedSearch"] = ("core", "vibeloop9", "normal", [])
+# R187 §2: the search tabs, each the kinds it shows, each with its own switch (released kinds ON, a new kind OFF); a tab switched off is
+# refused when asked and its kinds leave "All" too, on the server.
+TABS = {"people": ("people", "creators"), "posts": ("posts",), "videos": ("flicks",), "hashtags": ("hashtags",), "places": ("places",),
+        "audio": ("audio",), "businesses": ("businesses",)}
+TAB_SWITCH = {t: "searchTab" + t.capitalize() for t in TABS}
+for _t, _k in TAB_SWITCH.items():
+    BASE["features"].setdefault(_k, _t != "audio"); META[_k] = ("core", "vibeloop9", "normal", ["unifiedSearch"])
 BASE["features"].setdefault("searchPaging", False); META["searchPaging"] = ("core", "vibeloop9", "normal", ["unifiedSearch"])   # R187: page=N on one category, no repeats
 router = APIRouter()
 CATS = ("people", "creators", "posts", "flicks", "blinks", "hashtags", "groups", "hoods", "places", "travel", "food", "stays", "events", "jobs", "ads",
-        "businesses", "products", "services", "offers", "partnerships")      # R169 s10: business search is part of this one search, not a second one
+        "businesses", "products", "services", "offers", "partnerships", "audio")      # R169 s10: business search is part of this one search, not a second one
 MARK = {c: f"VL_SEARCH_SEARCH_{n}" for c, n in (("people", "PEOPLE"), ("creators", "CREATORS"), ("posts", "POSTS"), ("flicks", "FLICKS"), ("blinks", "BLINKS"),
           ("hashtags", "HASHTAGS"), ("groups", "GROUPS"), ("hoods", "COMMUNITIES"), ("places", "LOCATIONS"), ("travel", "TRAVEL"), ("food", "FOOD"),
           ("stays", "ACCOMMODATION"), ("events", "EVENTS"), ("jobs", "JOBS"), ("businesses", "BUSINESS_OPPORTUNITIES"), ("services", "BUSINESS_OPPORTUNITIES"))}      # the one id library: data/vibemarks.json (tab vibeloop6); ads carry the "Sponsored" label, no mark
 EMPTY = "VL_STATE_EMPTY_SEARCH_RESULTS"
-REPORT = {"people": "user", "creators": "user", "posts": "post", "flicks": "post", "hoods": "hood"}      # speakup target types that exist
+REPORT = {"people": "user", "creators": "user", "posts": "post", "flicks": "post", "audio": "post", "hoods": "hood"}      # speakup target types that exist
 
 
 def _on(db: Session, u: M.User, k: str) -> bool:
@@ -82,11 +89,12 @@ def _people(db, u, q, n, creators=False):
     return [person_json(x) for x in rows[:n]]
 
 
-def _posts(db, u, q, n, video=False):
+def _posts(db, u, q, n, video=False, audio=False):
     from .routes_search2 import text_posts
     from .serial import post_json
-    rows = text_posts(db, u, q, n * 4 if video else n)
+    rows = text_posts(db, u, q, n * 4 if video or audio else n)
     if video: rows = [p for p in rows if p.media_kind == "video" or p.kind == "motion"]
+    if audio: rows = [p for p in rows if p.kind == "audio" or p.media_kind == "audio"]
     return [post_json(db, p, u) for p in rows[:n]]
 
 
@@ -242,7 +250,7 @@ def _places(db, u, q, n):
 def finders():
     from .travel import KINDS
     food, stays = tuple(KINDS.get("travelFood") or ()), tuple(KINDS.get("travelStays") or ())
-    return {"people": _people, "creators": lambda db, u, q, n: _people(db, u, q, n, True), "posts": _posts, "flicks": lambda db, u, q, n: _posts(db, u, q, n, True),
+    return {"people": _people, "creators": lambda db, u, q, n: _people(db, u, q, n, True), "posts": _posts, "flicks": lambda db, u, q, n: _posts(db, u, q, n, True), "audio": lambda db, u, q, n: _posts(db, u, q, n, audio=True),
             "blinks": _blinks, "hashtags": lambda db, u, q, n: __import__("app.routes_search2", fromlist=["tags"]).tags(db, u, q, n),
             "groups": _groups, "hoods": _hoods, "places": _places, "travel": lambda db, u, q, n: _travel(db, u, q, n, (), "travel"),
             "food": lambda db, u, q, n: _travel(db, u, q, n, food, "travelFood"), "stays": lambda db, u, q, n: [] if _minor(u) else _travel(db, u, q, n, stays, "travelStays"),
@@ -251,7 +259,7 @@ def finders():
 
 @router.get("/search/all")
 def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Query("", max_length=300), limit: int = Query(5, ge=1, le=20), private: bool = False,
-               businessCategory: str = Query("", max_length=40), page: int = Query(0, ge=0, le=9),
+               businessCategory: str = Query("", max_length=40), page: int = Query(0, ge=0, le=9), tab: str = Query("", max_length=20),
                u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Every category asked (or those in cats=a,b), up to `limit` each. A category that fails is named in "failed", the rest still come."""
     if not _on(db, u, "unifiedSearch"): raise HTTPException(404, "Not available")
@@ -260,7 +268,11 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
     from .routes_search2 import norm
     qq = norm(q).lstrip("#@")
     if not qq: return {"q": q, "results": {}, "failed": []}
-    want = [c for c in (cats.split(",") if cats else CATS) if c in CATS]
+    if tab and tab != "all":
+        if tab not in TABS or not _on(db, u, TAB_SWITCH[tab]): raise HTTPException(404, "Not available")
+        cats = ",".join(TABS[tab])
+    off = {c for t, cs in TABS.items() if not _on(db, u, TAB_SWITCH[t]) for c in cs}
+    want = [c for c in (cats.split(",") if cats else CATS) if c in CATS and c not in off]
     paging = _on(db, u, "searchPaging")
     if page:      # R187: more of ONE category (searchPaging, OFF); the same order every time, so a page never repeats an earlier one
         if not paging: raise HTTPException(404, "Not available")
@@ -288,7 +300,7 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
     return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY, **({"page": page, "more": more} if paging else {})}
 
 
-INDIC_CATS = ("posts", "flicks", "hashtags")      # R187: a query in an Indian script also finds its Latin spelling here (people() has its own)
+INDIC_CATS = ("posts", "flicks", "audio", "hashtags")      # R187: a query in an Indian script also finds its Latin spelling here (people() has its own)
 
 
 def _indic_alts(db, u, q: str) -> list[str]:

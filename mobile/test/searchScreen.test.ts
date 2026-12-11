@@ -27,7 +27,7 @@ test('suggestions while typing, a late answer for an older query dropped', () =>
   assert.match(s, /\/search\/suggest\?q=\$\{encodeURIComponent\(k\)\}/); assert.match(s, /if \(live\) setSugg\(/);
 });
 test('an error offers Try again, and offline says so', () => {
-  assert.match(s, /setTries\(n => n \+ 1\)/); assert.match(s, /\[q, priv, on, tries\]/);
+  assert.match(s, /setTries\(n => n \+ 1\)/); assert.match(s, /\[q, priv, on, tries(, tab)?\]/);
   assert.match(s, /q\.trim\(\) && !online\(\)/);
 });
 test('a private search asks no suggestions (nothing typed is sent for them)', () => {

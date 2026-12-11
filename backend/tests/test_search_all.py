@@ -14,7 +14,7 @@ def test_off_by_default_then_every_category_answers(client, riya, admin):
     try:
         r = ask(client, riya, "kaveri"); assert r.status_code == 200, r.text
         from app.search_all import CATS
-        assert r.json()["failed"] == [] and set(r.json()["results"]) == set(CATS)
+        assert r.json()["failed"] == [] and set(r.json()["results"]) == set(CATS) - {"audio"}      # R187: the Audio tab (searchTabAudio) starts OFF
         assert set(ask(client, riya, "kaveri", cats="people,hashtags,nope").json()["results"]) == {"people", "hashtags"}
     finally: set_features(client, admin, unifiedSearch=False)
 
