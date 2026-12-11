@@ -888,6 +888,13 @@
   "category": "core",
   "place": "Ads"
  },
+ "adworks.qrConnect": {
+  "name": "Campaign QR codes",
+  "purpose": "A QR code for an approved ad that opens its own website, app, group or lead form",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
  "adworks.planner": {
   "name": "Campaign planner",
   "purpose": "A month calendar of a business's campaigns",

@@ -617,6 +617,7 @@ learnRouteGlow|Learn Route in Glow|Learn Route integration in Glow
 learnRouteNotify|Learn Route notifications|Learning notifications
 learnRouteAds|Learn Route advertisements|Learning-related advertisements
 adsManager|Ads Manager|Master switch for advertisers
+adworks.qrConnect|Campaign QR codes|A QR code for an approved ad that opens its own website, app, group or lead form
 adsManagerApp|Ads Manager in the app|The Ads Manager section inside the main app, for advertisers (R180)
 adsDelivery|Ad delivery|Why an ad did or did not show
 adsOutcomeBilling|Pay per result|Pay for a lead, install or download
