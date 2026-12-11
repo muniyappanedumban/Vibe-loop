@@ -153,3 +153,33 @@ def settlement(fromMs: int = Query(ge=0), toMs: int = Query(ge=0), provider: Lit
 from . import makerchecker as _MC
 _MC.register("payout.failed")(lambda db, p, ap: mark_failed(p["pid"], FailedIn(reason=p["reason"]), ap, db))
 _MC.register("payout.paid")(lambda db, p, ap: mark_paid(p["pid"], PaidIn(reference=p["reference"]), ap, db))
+
+
+from .config_resolver import BASE as _BASE  # noqa: E402
+_BASE["features"].setdefault("creatorTaxDocs", False)
+
+
+def year_summary(db: Session, cid: str, fy: str) -> dict:
+    """One Indian financial year (April to March) of a creator's own ledger, month by month, from the same monthly statement."""
+    try: y = int(fy[:4]); assert fy == f"{y}-{str(y + 1)[2:]}"
+    except (ValueError, AssertionError): raise HTTPException(400, "fy is like 2025-26")
+    months, tot = [], {"gross": 0, "commission": 0, "tax": 0, "earned": 0, "paidOut": 0}
+    for i in range(12):
+        yy, mm = (y, 4 + i) if i < 9 else (y + 1, i - 8)
+        s = statement(db, cid, f"{yy}-{mm:02d}")
+        tax = sum(x["tax"] for x in s["lines"])
+        paid = -sum(x["net"] for x in s["lines"] if x["kind"] == "payout" and x["status"] == "paid")
+        earned = sum(x["net"] for x in s["lines"] if x["kind"] != "payout")
+        months.append({"month": s["month"], "gross": s["gross"], "commission": s["commission"], "tax": tax, "earned": earned, "paidOut": paid})
+        for k, v in (("gross", s["gross"]), ("commission", s["commission"]), ("tax", tax), ("earned", earned), ("paidOut", paid)): tot[k] += v
+    return {"creatorId": cid, "financialYear": fy, "currency": "INR", "months": months, "totals": tot,
+            "note": "A summary of your VibeLoop earnings ledger for your own records and your tax filing. It is not a tax certificate: "
+                    "VibeLoop has not deducted or deposited TDS on these amounts. Amounts are in paise."}
+
+
+@router.get("/me/earnings/tax-summary")
+def my_year_summary(fy: str = Query(..., max_length=7), format: Literal["json", "csv"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import feature
+    if not feature(db, u, "creatorTaxDocs"): raise HTTPException(404, "Not available")
+    s = year_summary(db, u.id, fy)
+    return as_csv(s["months"], f"vibeloop-earnings-{fy}") if format == "csv" else s
