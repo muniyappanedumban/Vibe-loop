@@ -84,6 +84,7 @@ BASE["features"]["deviceRateLimit"] = False  # L64: writes also counted per phon
 BASE["features"]["rtlLayout"] = False  # mirror the layout for ur/ks/sd (vibeloop2) — opt-in until every screen is checked RTL
 BASE["features"].setdefault("passwordChange", False)  # change or reset a password (routes_password.py)
 BASE["features"].setdefault("audioSlides", False)  # M3 a sound among the photos and videos of a post (routes_schedule.check_media_list); older apps can't show it
+BASE["features"].setdefault("signupId", False)  # R193: a new account opens after one ID proof is accepted (signup_id.py); OFF until the owner and a lawyer say
 BASE["features"].setdefault("blinkShots", False)  # B5 the author is told about a screenshot of a Blink (routes_v6.py); the app has to report it
 BASE["features"].setdefault("relatedPosts", False)  # G17 "more like this" under a post (related_posts.py)
 BASE["features"].setdefault("safetySignals", False)  # flags for staff: adults writing first to many under-18s, waves of reports (safety_signals.py)

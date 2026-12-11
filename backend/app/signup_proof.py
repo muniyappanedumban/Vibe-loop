@@ -148,6 +148,7 @@ def own_details(db: Session, u: M.User, req: Request | None, b) -> None:
     from .private_account import fresh; fresh(db, u)   # profile read anew under the lock before it is written (profile_lock)
     p = {k: v for k, v in (u.profile or {}).items() if k not in ("birthDate", "teen")}; u.profile = p
     apply_age(db, u, b.birthDate, age); u.name = b.name.strip()[:60]; u.handle = h
+    from .signup_id import mark_new; mark_new(db, u)   # R193
     from sqlalchemy.exc import IntegrityError
     try: db.flush()      # two at once with one free @ID: the unique index decides here, not as a 500 at the commit
     except IntegrityError: db.rollback(); raise HTTPException(409, "That @ID is taken")

@@ -1,6 +1,7 @@
 // Glow gaps batch 3 (tab vibeloop7; server backend/app/glow_creator.py and routes_creator_tools.py): media kit, per-Loop rules, the
 // "worth your time?" question, private contact notes, spoken-word search, and the Memory screen's numbers from the server.
 // Each reads its own switch with === true.
+import { noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
@@ -67,7 +68,7 @@ export function ContactNote({ route }: any) {
   const empty = !d.nick.trim() && !d.note.trim() && !d.color;
   const save = () => (empty ? call('DELETE', `/me/contacts/${uid}/note`).then(() => setD({ nick: '', note: '', color: null })) : call<any>('PUT', `/me/contacts/${uid}/note`, d).then(setD))
     .then(() => setMsg(empty ? $t("app.screens.GlowCreator.cleared", "Cleared") : $t("app.screens.GlowCreator.saved", "Saved"))).catch(e => setMsg(e?.message ?? 'Error'));
-  const COLORS = ['#5B4CF5', '#FF6B4A', '#0EA5A0', '#FFC23D', '#E5484D'];
+  const COLORS = ['#5B4CF5', '#FF6B4A', noGreen('#0EA5A0'), '#FFC23D', '#E5484D'];
   return <Screen><Header title={name || $t("app.screens.GlowCreator.contact", "Contact")} sub={$t("app.screens.GlowCreator.contact_sub", "Only you see this")} />
     {!on ? <Off /> : <Card>
       <Field value={d.nick} onChangeText={nick => setD({ ...d, nick })} placeholder={$t("app.screens.GlowCreator.nickname", "Nickname")} maxLength={40} />

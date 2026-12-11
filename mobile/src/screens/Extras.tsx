@@ -1,3 +1,4 @@
+import { noGreen, skyHero } from '../theme/skylineTheme';
 import { Mo } from '../lib/motionKit';
 import { useSwitch } from '../lib/config';
 import { CommentRules } from '../components/PersonRules';
@@ -70,7 +71,7 @@ export function Emoji({ route }: any) {
       <FlatList data={list} numColumns={5} keyExtractor={x => String(x.id)} initialNumToRender={60} columnWrapperStyle={{ gap: 8, paddingHorizontal: 20 }} contentContainerStyle={{ gap: 8, paddingBottom: 160 }}
         ListHeaderComponent={<View style={{ paddingHorizontal: 20, paddingTop: ins.top + 8 }}>
           <Header title={$t("app.screens.Extras.vibemoji", "VibeMoji")} sub={`${list.length} to choose from`} />
-          <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.packHero}>
+          <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} style={s.packHero}>
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{$t("app.screens.Extras.reaction_set", "Reaction set")}</Text>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10, marginTop: 12 }}>{offered(REACTIONS, hidden, [REACTIONS[0].id]).map(r => <View key={r.key} style={{ alignItems: 'center', width: '33.33%' }}><VibeMoji id={r.id} size={40} /><Text style={{ color: 'rgba(255,255,255,0.75)', fontSize: 9, fontWeight: '700', textAlign: 'center', marginTop: 4 }}>{r.label}</Text></View>)}</View>
           </LinearGradient>
@@ -170,7 +171,7 @@ export function Trust({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Ev motionKey="both.r132_screen_privacy_enter" kind="rise"><Header title={$t("app.screens.Extras.privacy_safety", "Privacy & Safety")} sub={$t("app.screens.Extras.privacy_lock_block_shield_comment_guard", "Privacy Lock · Block Shield · Comment Guard")} /></Ev>
-        <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.trustHero}><Icon name="shield" color={C.lime} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Extras.you_re_in_control", "You're in control")}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} {$t("app.screens.Extras.blocked", "blocked ·")} {st.restricted.length} {$t("app.screens.Extras.restricted", "restricted ·")} {st.reports.length} {$t("app.screens.Extras.reports", "reports")}</Text></View></LinearGradient>
+        <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} style={s.trustHero}><Icon name="shield" color={C.lime} size={30} /><View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Extras.you_re_in_control", "You're in control")}</Text><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '600' }}>{st.blocked.length} {$t("app.screens.Extras.blocked", "blocked ·")} {st.restricted.length} {$t("app.screens.Extras.restricted", "restricted ·")} {st.reports.length} {$t("app.screens.Extras.reports", "reports")}</Text></View></LinearGradient>
         <TrustScoreCard />
         <Card style={{ marginTop: S.lg }}>
           <Row icon="lock" title={$t("app.screens.Extras.private_account", "Private account")} sub={live && priv === undefined ? 'Loading' : live && priv === null ? 'Not loaded. Tap here to try again.' : 'Only approved followers see your posts'} onPress={priv === null && live ? load : undefined}
@@ -433,7 +434,7 @@ function SyncCard({ navigation }: any) {
   const ss = useSession(); const on = ss.mode === 'online';
   return (
     <Card style={{ marginBottom: S.lg, borderColor: on ? C.mint : C.tangerine }}>
-      <Row icon={on ? 'globe' : 'eye'} tint={on ? '#0D795C' : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Signed out'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Sign in to see your account.'} />
+      <Row icon={on ? 'globe' : 'eye'} tint={on ? noGreen('#0D795C') : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Signed out'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Sign in to see your account.'} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {on ? <Btn small kind="ghost" icon="undo" title={$t("app.screens.Extras.sync_now", "Sync now")} onPress={() => refresh()} style={{ flex: 1 }} /> : null}
         <Btn small kind={on ? 'danger' : 'prism'} title={on ? 'Sign out' : 'Sign in'} onPress={async () => { if (on) { if (!(await maySignOut())) return; await signOut(); } navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} style={{ flex: 1 }} />

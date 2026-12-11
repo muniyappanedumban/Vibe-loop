@@ -1,3 +1,4 @@
+import { noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import { downloadPdf } from '../lib/downloadPdf';
 import { DUR } from '../theme/motionTokens';
@@ -69,20 +70,20 @@ function Story({ d, hush }: { d: Reel; hush: boolean }) {
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 14 }}><CountUp value={g.topDrop.reactions ?? 0} format={fmt} style={st.huge} /><Text style={st.sub}>{$t("app.screens.LifeReel.reactions", "reactions")}</Text></View>
     {g.topTags?.length ? <Text style={[st.sub, { marginTop: 10 }]}>{g.topTags.map((t: string) => (t.startsWith('#') ? t : '#' + t)).join('  ')}</Text> : null}
   </> });
-  if (pl.count != null || mo.shared != null) cards.push({ key: 'places', colors: ['#0E7C86', '#173B66'], body: <>
+  if (pl.count != null || mo.shared != null) cards.push({ key: 'places', colors: [noGreen('#0E7C86'), '#173B66'], body: <>
     <Text style={st.kicker}>{$t("app.screens.LifeReel.places_moods", "PLACES & MOODS")}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><CountUp value={pl.count ?? 0} format={fmt} style={st.huge} /><Text style={st.sub}>{$t("app.screens.LifeReel.places_tagged", "places tagged")}</Text></View>
     {(pl.top ?? []).map((p: string) => <Text key={p} style={st.line}>{p}</Text>)}
     {mo.shared != null ? <Text style={[st.sub, { marginTop: 14 }]}>{mo.shared} {$t("app.screens.LifeReel.moods_shared", "Moods shared")}{mo.topPostMood ? ` · mostly ${mo.topPostMood}` : ''}</Text> : null}
   </> });
-  if (f.new != null) cards.push({ key: 'friends', colors: ['#19A79B', '#1E4C80'], body: <>
+  if (f.new != null) cards.push({ key: 'friends', colors: [noGreen('#19A79B'), '#1E4C80'], body: <>
     <Text style={st.kicker}>{$t("app.screens.LifeReel.your_people", "YOUR PEOPLE")}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><CountUp value={f.new ?? 0} format={fmt} style={st.huge} /><Text style={st.sub}>{$t("app.screens.LifeReel.new_friends", "new friends")}</Text></View>
     <View style={{ flexDirection: 'row', marginTop: 12 }}>{(f.newest ?? []).map((x: any, k: number) => <View key={x.handle} style={{ marginLeft: k ? -12 : 0, borderRadius: 24, borderWidth: 2, borderColor: '#fff' }}><Avatar name={x.name} hue={x.hue} size={44} /></View>)}</View>
     {f.bestFlame ? <Text style={[st.sub, { marginTop: 12 }]}>Best flame: {f.bestFlame} {$t("app.screens.LifeReel.days", "days")}</Text> : null}
   </> });
   const bk = (d as any).bucket;
-  if (bk && bk.total) cards.push({ key: 'bucket', colors: ['#2FB67C', '#1E4C80'], body: <>
+  if (bk && bk.total) cards.push({ key: 'bucket', colors: [noGreen('#2FB67C'), '#1E4C80'], body: <>
     <Text style={st.kicker}>{$t("app.screens.LifeReel.bucket_list", "BUCKET LIST")}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}><CountUp value={bk.done ?? 0} format={fmt} style={st.huge} /><Text style={st.sub}>{$t("app.screens.LifeReel.of", "of")} {fmt(bk.total)} {$t("app.screens.LifeReel.dreams_done", "dreams done")}</Text></View>
     {(bk.recentDone ?? []).slice(0, 3).map((x: any) => <Text key={x.text + x.at} style={[st.sub, { marginTop: 8 }]} numberOfLines={1}>✓ {x.text}</Text>)}

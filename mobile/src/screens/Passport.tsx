@@ -1,4 +1,5 @@
 // Creator Passport (features.creatorPassport, OFF; port of 0eaca4566): a card to share one's profile, Glow, Hush or both. Never looks like an ID: the card says so.
+import { noGreen } from '../theme/skylineTheme';
 import React, { useEffect, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
@@ -13,7 +14,7 @@ import { shareMessage } from '../components/ShareProfileCard';
 import { S, T } from '../theme/tokens';
 
 type Variant = 'glow' | 'hush' | 'combined';
-const ACCENT: Record<Variant, string> = { glow: '#C13CA8', hush: '#0E8C8C', combined: '#5B3FD6' };
+const ACCENT: Record<Variant, string> = { glow: '#C13CA8', hush: noGreen('#0E8C8C'), combined: '#5B3FD6' };
 export const usePassportOn = () => useConfig(s => (s.cfg.features as any).creatorPassport === true);
 
 export function Passport() {

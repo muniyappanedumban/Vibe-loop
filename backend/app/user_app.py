@@ -176,6 +176,8 @@ SETTINGS = [
     _s("privacy.guardNewDays", "global", "How many days an account counts as new for \"hold comments from new accounts\" (B8)", "int", 7, True, min=1, max=90),
     _s("safety.ageGate", "global", "Ask birth date at sign-up", "bool", True, True, "Always on: sign-up asks for a date and 18+ whatever is set here. Keep it on, older apps hide the field when it is off."),
     _s("safety.minAge", "global", "Minimum age to sign up", "int", 18, True, min=18, max=21),
+    _s("safety.signupIdKinds", "global", "ID proofs that open a new account", "multi", ["aadhaar", "pan", "voter_id", "driving_licence", "passport"], True,
+       "Used only while the switch signupId is on (R193). Aadhaar is the masked one only. At least one stays ticked.", options=["aadhaar", "pan", "voter_id", "driving_licence", "passport"]),
     _s("safety.teenDefaults", "global", "Under-18s start private (profile private, only friends can message)", "bool", True, True),
     _s("safety.parentalConsent", "global", "Under-18s need parent/guardian consent before posting or messaging (DPDP Act s9)", "bool", False, True, "On: teens can read but every write waits until a guardian confirms the emailed code or staff record offline verification (Admin → Guardian consent API)."),
     _s("safety.moderatorsSpeakUp", "global", "Moderators may decide Speak Up reports", "bool", False, True, "Off: only support staff and the owner decide them. On: moderators can also warn, remove and suspend there, but not answer payment or account tickets."),

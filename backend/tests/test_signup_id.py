@@ -1,0 +1,67 @@
+"""R193 sign-up ID proof (signup_id.py): OFF by default; a new account made while ON waits for one accepted ID proof."""
+import pytest
+from app import models as M, signup_id as SI
+from app.db import SessionLocal
+from app.trust_models import TrustDoc
+
+pytestmark = pytest.mark.usefixtures("dated")
+
+
+def switch(c, admin, on: bool, kinds=None):
+    body = {"features": {"trust": True, "trustVault": True, "signupId": on}}
+    if kinds is not None: body["safety"] = {"signupIdKinds": kinds}
+    assert c.put("/admin/config/base", headers=admin, json=body).status_code == 200
+    SI._cache["at"] = 0.0
+
+
+def waiting(uid="usr_riya", on=True):
+    with SessionLocal() as db:
+        u = db.get(M.User, uid); p = dict(u.profile or {})
+        if on: p["idPending"] = True
+        else: p.pop("idPending", None)
+        u.profile = p; db.commit()
+
+
+@pytest.fixture
+def clean():
+    yield
+    waiting(on=False)
+    with SessionLocal() as db:
+        for d in db.query(TrustDoc).filter(TrustDoc.user_id == "usr_riya").all(): db.delete(d)
+        db.commit()
+    SI._cache["at"] = 0.0
+
+
+def test_off_by_default(client, riya):
+    r = client.get("/me/signup-id", headers=riya).json()
+    assert r["on"] is False and r["state"] == "open"
+
+
+def test_waiting_account_is_stopped_outside_the_open_paths(client, admin, riya, clean):
+    switch(client, admin, True); waiting()
+    assert client.get("/me/signup-id", headers=riya).json()["state"] == "pending"
+    r = client.get("/feed", headers=riya)
+    assert r.status_code == 403 and r.json()["code"] == "id_pending"
+    assert client.get("/me", headers=riya).status_code == 200
+    assert client.get("/me/export", headers=riya).status_code != 403
+
+
+def test_accepted_proof_opens_the_account(client, admin, riya, clean):
+    switch(client, admin, True); waiting()
+    with SessionLocal() as db: db.add(TrustDoc(user_id="usr_riya", kind="pan", status="in_review")); db.commit()
+    assert client.get("/me/signup-id", headers=riya).json()["state"] == "in_review"
+    with SessionLocal() as db: d = db.query(TrustDoc).filter(TrustDoc.user_id == "usr_riya").one(); d.status = "accepted"; db.commit()
+    assert client.get("/me/signup-id", headers=riya).json()["state"] == "open"
+    assert client.get("/feed", headers=riya).status_code != 403
+    with SessionLocal() as db: assert "idPending" not in (db.get(M.User, "usr_riya").profile or {})
+
+
+def test_only_the_admin_chosen_kinds_count(client, admin, riya, clean):
+    switch(client, admin, True, kinds=["passport"]); waiting()
+    with SessionLocal() as db: db.add(TrustDoc(user_id="usr_riya", kind="pan", status="accepted")); db.commit()
+    assert client.get("/me/signup-id", headers=riya).json() == {"on": True, "state": "pending", "kinds": ["passport"]}
+
+
+def test_switch_off_opens_every_waiting_account(client, admin, riya, clean):
+    switch(client, admin, True); waiting(); switch(client, admin, False)
+    assert client.get("/feed", headers=riya).status_code != 403

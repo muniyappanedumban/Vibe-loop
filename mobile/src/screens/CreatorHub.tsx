@@ -1,3 +1,4 @@
+import { skyHero } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import { greeting } from '../lib/delight';
 import { sectionOn } from '../lib/sectionSwitches';
@@ -36,9 +37,9 @@ export default function CreatorHub({ navigation }: any) {
   const hr = new Date().getHours();
   const [greetKey, greet] = greeting(hr, Math.floor(Date.now() / 86_400_000), useFeature('delight'));   // M87: varied while features.delight is on
   const quick0: { icon: IconName; label: string; route: string; colors: [string, string] }[] = [
-    { icon: 'loops', label: 'New Loop', route: 'NewLoop', colors: ['#5B4CF5', '#4A3CE0'] },
-    { icon: 'wand', label: 'Idea Engine', route: 'Copilot', colors: ['#1B2F86', '#0E1838'] },
-    { icon: 'mic', label: 'Sound Booth', route: 'Audio', colors: ['#1B2F86', '#0E1838'] },
+    { icon: 'loops', label: 'New Loop', route: 'NewLoop', colors: skyHero(['#5B4CF5', '#4A3CE0']) },
+    { icon: 'wand', label: 'Idea Engine', route: 'Copilot', colors: skyHero(['#1B2F86', '#0E1838']) },
+    { icon: 'mic', label: 'Sound Booth', route: 'Audio', colors: skyHero(['#1B2F86', '#0E1838']) },
   ];
   const quick = quick0.filter(q => on(q.route));
   const more: { icon: IconName; label: string; route: string }[] = ([
@@ -67,7 +68,7 @@ export default function CreatorHub({ navigation }: any) {
 
       {hero ? (
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('LoopDetail', { id: hero.id })} style={{ marginTop: S.xl }}>
-          <LinearGradient colors={['#1B2F86', '#0E1838']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
+          <LinearGradient colors={skyHero(['#1B2F86', '#0E1838'])} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
             <View style={s.heroGlow} />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <View style={s.liveDot} /><Text style={{ color: C.lime, fontWeight: '700', fontSize: 12, letterSpacing: 1 }}>{$t("app.screens.CreatorHub.live_loop", "LIVE LOOP")}</Text>

@@ -20,12 +20,23 @@ function mod(m: 'glow' | 'hush'): ModTheme {
 export const skylineTheme = (): Theme => ({ social: mod('glow'), chat: mod('hush'), hash: 'skyline-v1' });
 
 /** What applyTheme leaves alone: the soft text colour for each module and mode, from Skyline. */
+let skyGreen: { solid: string; soft: string } | null = null;
+let skyGrad: [string, string] | null = null;
+/** A dark navy hero gradient: Skyline's gradient while on; OFF = the colours as they were. */
+export const skyHero = (colors: [string, string]): [string, string] => skyGrad ?? colors;
+/** Screens with a hard-coded green or teal call this: while Skyline is on it gives the module's blue (owner: no green anywhere); OFF = the colour as it was. */
+export const noGreen = (hex: string) => skyGreen?.solid ?? hex;
+/** The same for a soft green fill. */
+export const noGreenSoft = (hex: string) => skyGreen?.soft ?? hex;
+
 export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: boolean }) {
   const g = skyColors('glow', dark.social ? 'dark' : 'light'), h = skyColors('hush', dark.chat ? 'dark' : 'light');
   C.inkSoft = g.inkSoft; CC.inkSoft = h.inkSoft;
   // "No green anywhere" (owner, via vibeloop1, 11 Dec): while Skyline is on, money and positive values use the module's blue,
   // and their soft fills the quiet fill; the meaning is carried by a + sign or arrow, never by colour alone. Old designs keep green.
   Object.assign(C, { money: g.accent, moneySoft: g.surface2, mint: g.accent, mintSoft: g.surface2 });
+  skyGreen = { solid: g.accent, soft: g.surface2 };
+  const lg = skyColors('glow', 'light').gradient; skyGrad = [lg[0], lg[1]];      // white text sits on heroes: the light gradient keeps 4.5:1 in dark mode too
   if ('money' in CC) CC.money = h.accent;
   if ('moneySoft' in CC) CC.moneySoft = h.surface2;
   if ('sunSoft' in CC) CC.sunSoft = h.surface2;      // dark Hush sets a teal-green sunSoft after applyTheme (tab vibeloop4)
