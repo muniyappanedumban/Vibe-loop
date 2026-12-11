@@ -19,3 +19,16 @@ def test_no_forward_file(client, riya, admin):
         assert client.post(f"/messages/{m.json()['id']}/forward", headers=riya, json={"convId": "cv_u1"}).status_code == 200   # the sender may
     finally:
         set_features(client, admin, fileSharePermission=False)
+
+
+def test_no_forward_per_item_in_a_batch_send(client, riya, admin):
+    """vibeloop2: several files at once (messages/batch) take noForward per item, as a single send does."""
+    a, b = (upload(client, riya, f"b{i}.png", PNG)["url"] for i in range(2))
+    set_features(client, admin, fileSharePermission=True, chatMultiSend=True)
+    try:
+        r = client.post("/conv/cv_u1/messages/batch", headers=riya, json={"items": [{"kind": "file", "attachment": {"url": a}, "noForward": True}, {"kind": "file", "attachment": {"url": b}}]})
+        assert r.status_code == 200, r.text
+        rows = r.json() if isinstance(r.json(), list) else r.json().get("items", r.json().get("messages"))
+        assert [m.get("noForward") is True for m in rows] == [True, False]
+    finally:
+        set_features(client, admin, fileSharePermission=False, chatMultiSend=False)
