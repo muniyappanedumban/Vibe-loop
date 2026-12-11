@@ -208,8 +208,8 @@ export function NewPost({ navigation, route }: any) {
   };
   // Darkroom: per-item edits are saved on the Drop after it exists (a failure never loses the Drop).
   const applyEdits = async (p: any) => {
-    const photos = darkroomOn ? tray.apiEdits() : null; const onIt = textOk ? layers : []; const drawn = drawOk ? toServer(drawing) : []; if (!photos && !onIt.length && !drawn.length) return p;
-    try { return await call<any>('PUT', `/posts/${p.id}/canvas`, { ...(photos ? { photos } : {}), ...(onIt.length ? { stickers: postedLayers(onIt).map(layerBody) } : {}), ...(drawn.length ? { drawing: drawn } : {}) }); } catch (e: any) { show(`Posted, but the ${photos ? 'photo edits' : 'text and stickers'} failed: ${e.message}`, 'err'); return p; }
+    const photos = darkroomOn ? tray.apiEdits() : null; const onIt = textOk ? postedLayers(layers) : [];  /* hidden layers left out BEFORE the empty check, so all-hidden never sends stickers: [] */ const drawn = drawOk ? toServer(drawing) : []; if (!photos && !onIt.length && !drawn.length) return p;
+    try { return await call<any>('PUT', `/posts/${p.id}/canvas`, { ...(photos ? { photos } : {}), ...(onIt.length ? { stickers: onIt.map(layerBody) } : {}), ...(drawn.length ? { drawing: drawn } : {}) }); } catch (e: any) { show(`Posted, but the ${photos ? 'photo edits' : 'text and stickers'} failed: ${e.message}`, 'err'); return p; }
   };
   // Canvas post: after the Drop exists, add its layers (audio track + styled caption). A failed layer never loses the Drop.
   const applyCanvas = async (p: any) => {

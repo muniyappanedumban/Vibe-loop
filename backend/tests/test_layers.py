@@ -141,3 +141,14 @@ def test_draft_only_name_and_hidden_are_never_stored():
     posted at all); if a client sends them anyway, the server keeps neither, so a viewer can't read a draft-only name."""
     stored = L.check([L.Sticker(kind="text", value="hi", x=0.5, y=0.5, name="my label", hidden=True)], True)
     assert stored and "name" not in stored[0] and "hidden" not in stored[0]
+
+
+def test_a_draft_keeps_name_and_hidden_and_posting_strips_them(client, riya):
+    """R187 (vibeloop1, 11 Dec): saved to the server and reopened, a draft keeps each layer's name and hidden; posting stores neither."""
+    layers = [{**T, "id": "l1", "name": "my label"}, {**T, "id": "l2", "value": "secret", "hidden": True}]
+    assert client.put("/me/drafts/dr_layers", headers=riya, json={"kind": "post", "body": {"text": "x", "layers": layers}, "device": "phone"}).status_code == 200
+    back = client.get("/me/drafts/dr_layers", headers=riya).json()["body"]["layers"]
+    assert back[0]["name"] == "my label" and back[1]["hidden"] is True        # the draft round-trip keeps both
+    _drop(); r = client.put("/posts/ly_drop/canvas", headers=riya, json={"stickers": [{**T, "name": "my label", "hidden": True}]})
+    assert r.status_code == 200, r.text
+    assert r.json()["canvas"]["stickers"] == [PLAIN]                           # a client that sends them anyway: neither is stored

@@ -45,3 +45,5 @@ export const typed = (v: string, ms: number): string => { const seg = typeof (In
 /** R187: the layers a post or Blink gets: hidden ones are left out, so the saved file and the posted view match what was on screen. */
 export const postedLayers = (list: Layer[]): Layer[] => list.filter(l => !l.hidden);
 export const LAYER_NAME_MAX = 40;
+/** A layer name as stored in the draft: plain text, trimmed, at most LAYER_NAME_MAX letters; empty = no name. */
+export const layerName = (v: string): string | undefined => { const t = v.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, LAYER_NAME_MAX); return t || undefined; };
