@@ -166,7 +166,8 @@ NOT_OPENED = {          # routes no id opens in this test: the canary says nothi
     # needs a planted upload inside a ticket/org/person case, which this sweep doesn't make. Access rules: test_media_unpublished.
     "/admin/case-files/ticket/{cid}/{name}", "/admin/case-files/org/{cid}/{name}", "/admin/case-files/person/{cid}/{name}",
     "/admin/case-files/report/{cid}/{name}", "/admin/blink-limits/{sid}/file", "/admin/access/people/{uid}/groups",
-    "/admin/features/where/{key}/people/{uid}/effective"}      # the sweep's ids aren't feature keys; test_person_effective_is_proven checks it with a real feature and uid      # the same: one picture of a reported post or Blink (view-once), behind an open report
+    "/admin/features/where/{key}/people/{uid}/effective",
+    "/admin/settings-registry/{rid}/people/{uid}/preview"}      # 27f48f679: the sweep's ids aren't setting ids; one person's value for one setting (no message text), proven with real ids and the audit line in test_settings_preview      # the sweep's ids aren't feature keys; test_person_effective_is_proven checks it with a real feature and uid      # the same: one picture of a reported post or Blink (view-once), behind an open report
 # /admin/access/people/{uid}/groups (R132, access.groups_of): the names of the access groups staff put a person in, from KV access_groups; no message text
 PARTS = 23      # 45 addresses after the develop merge (2 Dec), about 30-55 s each with the larger id list: two per part, under the 300 s mark below
 def part_of(every, part): return [p for n, p in enumerate(every) if n % PARTS == part]
