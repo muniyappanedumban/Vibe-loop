@@ -18,7 +18,7 @@ import { CountText } from '../lib/motionKit';
 import { PressScale, CountUp, Fx, SkeletonCard, useMotion } from '../lib/motion';
 import { buzz, usePlain } from '../lib/comfort';
 import { isRtl } from '../lib/rtl';
-import { PixelRatio, View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator, Keyboard, RefreshControl } from 'react-native';
+import { PixelRatio, View, Text, Pressable, ScrollView, StyleSheet, ViewStyle, TextStyle, TextInput, TextInputProps, Platform, Image, KeyboardAvoidingView, ActivityIndicator, Keyboard, RefreshControl } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Defs, LinearGradient as SG, Stop, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -236,10 +236,10 @@ export function ToggleRow({ value, onChange, label }: { value: boolean; onChange
     <Pressable accessible={false} onPress={() => onChange(!value)} style={{ flex: 1, minWidth: 0 }}><Text style={{ color: C.ink, fontWeight: '600' }}>{label}</Text></Pressable><Toggle value={value} onChange={onChange} label={label} /></View>;
 }
 
-export function Field(p: TextInputProps & { label?: string }) {
+export function Field(p: TextInputProps & { label?: string; labelPlain?: boolean; labelStyle?: TextStyle }) {      // labelPlain/labelStyle: a screen's own label (R190 Skyline); none = today
   return (
     <View style={{ marginBottom: S.md }}>
-      {p.label ? <Text style={[T.tiny, { marginBottom: 6 }]}>{p.label.toUpperCase()}</Text> : null}
+      {p.label ? <Text style={[T.tiny, { marginBottom: 6 }, p.labelStyle]}>{p.labelPlain ? p.label : p.label.toUpperCase()}</Text> : null}
       <TextInput placeholderTextColor={C.inkSoft} accessibilityLabel={p.label ?? p.placeholder} {...p} style={[st.input, ctl() && { borderRadius: Math.min(24, ctl()!.r) }, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: 14 }, p.style as any]} />
     </View>
   );

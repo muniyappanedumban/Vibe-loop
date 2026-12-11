@@ -31,8 +31,11 @@ test('R190 profile: other people\'s Follow and Message and the Edit profile form
   assert.match(hub, /disabled=\{dmGate === 'sent'\} onPress=\{message\}/);
   assert.match(edit, /const sky = useSkyline\(which === 'chat' \? 'hush' : 'glow'\);/);
   assert.match(edit, /\{sky \? <SkylineButton sky=\{sky\} flex=\{0\} title=\{busy \? 'Saving…'/); assert.match(edit, /: <Btn title=\{busy \? 'Saving…'/);
+  assert.doesNotMatch(edit, /SkylineProfileCard/);      // the preview's Edit profile has no card preview
+  const main = edit.slice(edit.indexOf('export function EditProfile'));      // the state picker above is its own component
+  assert.equal((main.match(/<Field /g) ?? []).length, (main.match(/<Field \{\.\.\.fs\} /g) ?? []).length);      // every field of the form gets the preview's look
 });
 
-test('R190 profile: the avatar keeps the preview\'s 4 px ring in the surface colour', () => {
-  assert.match(hero, /borderWidth: 4, borderColor: c\.surface/); assert.match(card, /borderWidth: 4, borderColor: c\.surface/);
+test('R190 profile: the avatar keeps the preview\'s 4 px white ring in every mode', () => {
+  assert.match(hero, /borderWidth: 4, borderColor: 'white'/); assert.match(card, /borderWidth: 4, borderColor: 'white'/);
 });

@@ -1,4 +1,3 @@
-import { SkylineProfileCard } from '../components/SkylineProfileCard';
 import { SkylineButton } from '../components/SkylineButtons';
 import { useSkyline } from '../theme/skylineHooks';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
@@ -50,7 +49,9 @@ export function EditProfile({ navigation, route }: any) {
   const badgesOn = useSectionOn('Badges');
   const [saved, setSaved] = useState(0); const [allTags, setAllTags] = useState(false);   // glow.edit_profile_save
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
-  const sky = useSkyline(which === 'chat' ? 'hush' : 'glow');      // R190 Skyline: a live preview of the profile card and the gradient Save; null (switch OFF) = today
+  const sky = useSkyline(which === 'chat' ? 'hush' : 'glow');      // R190 Skyline (the preview's Edit profile): rounded 48 fields with plain labels and the gradient Save; null (switch OFF) = today
+  const fs = sky ? { labelPlain: true, labelStyle: { fontSize: 12, fontWeight: '600' as const, color: sky.c.inkSoft, letterSpacing: 0 },
+    style: { minHeight: 48, borderRadius: 16, borderWidth: 1, borderColor: sky.c.line, backgroundColor: sky.c.surface, color: sky.c.ink, paddingHorizontal: 14, fontSize: 15 } } : {};
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
   const ins = useSafeAreaInsets(); const [f, setF] = useState<any>({}); const passportOn = usePassportOn(); const [busy, setBusy] = useState(false);
   const gBio = useMojiField(f.social_bio ?? '', v => setF((x: any) => (v.length > 160 ? x : { ...x, social_bio: v }))); const hBio = useMojiField(f.chat_bio ?? '', v => setF((x: any) => (v.length > 140 ? x : { ...x, chat_bio: v })));   /* an emoji that would pass the limit is not put in (never cut half-way) */   // L124: the same emoji keyboard as captions and comments (its own admin switch)
@@ -85,9 +86,6 @@ export function EditProfile({ navigation, route }: any) {
     // The keyboard pushes the fixed Save bar up instead of covering the fields (Android draws edge-to-edge, as in Chats).
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.EditProfile.edit_profile", "Edit profile")} sub={which === 'chat' ? 'Your Hush face' : 'Your Glow face'} />
-      {sky ? <SkylineProfileCard sky={sky} name={f.name || me.name} handle={(p as any)?.handle ?? ''} bio={which === 'chat' ? f.chat_bio : f.social_bio} hue={280}
-        avatar={(which === 'chat' ? f.avatar_chat : f.avatar_social) ?? (p as any)?.[which === 'chat' ? 'avatar_chat' : 'avatar_social']} stats={[]}
-        onAvatar={() => pick(which === 'chat' ? 'avatar_chat' : 'avatar_social')} /> : null}
       <VoiceIntroEditor me={useSession.getState().activeId ?? undefined} />
       {badgesOn ? <Btn small title={$t("app.screens.EditProfile.badges", "Badges")} kind="ghost" onPress={() => navigation.navigate('Badges')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
       <CollapsibleSection screen="EditProfile" id="photos" index={1} title={$t("app.screens.EditProfile.photos_video", "Photos & video")}>
@@ -111,28 +109,28 @@ export function EditProfile({ navigation, route }: any) {
       {which === 'social' ? <>{passportOn ? <Btn small kind="ink" title={$t("app.screens.EditProfile.passport", "Creator Passport")} onPress={() => navigation.navigate('Passport')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}<ProfileThemeCard show={show} /><ProfileSongCard show={show} /></> : null}
       <CollapsibleSection screen="EditProfile" id="basics" index={0} title={$t("app.screens.EditProfile.basics", "Basics")}>
       <Card>
-        <Field label={$t("app.screens.EditProfile.display_name", "Display name")} value={f.name ?? ''} onChangeText={v => setF({ ...f, name: v })} maxLength={40} />
+        <Field {...fs} label={$t("app.screens.EditProfile.display_name", "Display name")} value={f.name ?? ''} onChangeText={v => setF({ ...f, name: v })} maxLength={40} />
         <BirthDateCard show={show} />
-        <Field label={$t("app.screens.EditProfile.pronouns_optional", "Pronouns (optional)")} value={f.pronouns ?? ''} onChangeText={v => setF({ ...f, pronouns: v })} maxLength={20} placeholder={$t("app.screens.EditProfile.she_her", "she/her")} />
+        <Field {...fs} label={$t("app.screens.EditProfile.pronouns_optional", "Pronouns (optional)")} value={f.pronouns ?? ''} onChangeText={v => setF({ ...f, pronouns: v })} maxLength={20} placeholder={$t("app.screens.EditProfile.she_her", "she/her")} />
       </Card>
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="tagline" index={2} title={$t("app.screens.EditProfile.tagline", "Tagline")} summary={f.tagline || 'Pick'}>
       <Card>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 8 }}>{(allTags ? TAGLINES : TAGLINES.slice(0, 6)).map(x => <Chip key={x} label={x} active={f.tagline === x} onPress={() => setF({ ...f, tagline: f.tagline === x ? '' : x })} />)}{!allTags && TAGLINES.length > 6 ? <Chip label={`More (${TAGLINES.length - 6})`} onPress={() => setAllTags(true)} /> : null}</View>
-        <Field label={$t("app.screens.EditProfile.or_write_your_own_no_links_or_ids", "Or write your own (no links or @IDs)")} value={f.tagline ?? ''} onChangeText={v => setF({ ...f, tagline: v })} maxLength={40} placeholder={$t("app.screens.EditProfile.chai_powered_storyteller", "Chai-powered storyteller")} />
+        <Field {...fs} label={$t("app.screens.EditProfile.or_write_your_own_no_links_or_ids", "Or write your own (no links or @IDs)")} value={f.tagline ?? ''} onChangeText={v => setF({ ...f, tagline: v })} maxLength={40} placeholder={$t("app.screens.EditProfile.chai_powered_storyteller", "Chai-powered storyteller")} />
       </Card>
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="bios" index={3} title={$t("app.screens.EditProfile.bios", "Bios")}>
       <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ flex: 1 }}><Field label={$t("app.screens.EditProfile.glow_bio_optional", "Glow bio (optional)")} value={f.social_bio ?? ''} onChangeText={v => setF({ ...f, social_bio: v })} onSelectionChange={gBio.onSelectionChange} multiline maxLength={160} /></View><MojiKeyButton f={gBio} /></View>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ flex: 1 }}><Field {...fs} label={$t("app.screens.EditProfile.glow_bio_optional", "Glow bio (optional)")} value={f.social_bio ?? ''} onChangeText={v => setF({ ...f, social_bio: v })} onSelectionChange={gBio.onSelectionChange} multiline maxLength={160} /></View><MojiKeyButton f={gBio} /></View>
         <MojiKeyboard f={gBio} />
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ flex: 1 }}><Field label={$t("app.screens.EditProfile.hush_bio_optional", "Hush bio (optional)")} value={f.chat_bio ?? ''} onChangeText={v => setF({ ...f, chat_bio: v })} onSelectionChange={hBio.onSelectionChange} maxLength={140} /></View><MojiKeyButton f={hBio} /></View>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ flex: 1 }}><Field {...fs} label={$t("app.screens.EditProfile.hush_bio_optional", "Hush bio (optional)")} value={f.chat_bio ?? ''} onChangeText={v => setF({ ...f, chat_bio: v })} onSelectionChange={hBio.onSelectionChange} maxLength={140} /></View><MojiKeyButton f={hBio} /></View>
         <MojiKeyboard f={hBio} hush />
       </Card>
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="links" index={4} title={$t("app.screens.EditProfile.links", "Links")}>
       <Card>
-        <Field label={$t("app.screens.EditProfile.links_optional_up_to_3_space_separated", "Links (optional, up to 3, space separated)")} value={f.links ?? ''} onChangeText={v => setF({ ...f, links: v })} autoCapitalize="none" placeholder={$t("app.screens.EditProfile.https", "https://…")} />
+        <Field {...fs} label={$t("app.screens.EditProfile.links_optional_up_to_3_space_separated", "Links (optional, up to 3, space separated)")} value={f.links ?? ''} onChangeText={v => setF({ ...f, links: v })} autoCapitalize="none" placeholder={$t("app.screens.EditProfile.https", "https://…")} />
       </Card>
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="state" index={5} title={$t("app.screens.EditProfile.state", "State")} summary={f.state ? (IN_STATES.find(x => x.code === f.state)?.name ?? f.state) : 'Not set'}>
