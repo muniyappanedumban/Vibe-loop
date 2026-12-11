@@ -150,7 +150,9 @@ def _renegotiate(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str
         if st.get("video") is True:   # L673 (features.callVideoUpgrade, OFF): a voice call turns into a video call, for both
             from .user_app import setting as ua_setting
             if not feature(db, u, "callVideoUpgrade"): return err("disabled", "Not enabled", t)
-            if "video" not in (ua_setting(db, "defaults.hush.callTypes", u) or []): return err("disabled", "Video calls are turned off", t)
+            other = db.get(M.User, peer)
+            if any("video" not in (ua_setting(db, "defaults.hush.callTypes", x) or []) for x in (u, other) if x) or not feature(db, other, "callVideoUpgrade"):
+                return err("disabled", "Video calls are turned off", t)      # both people in the call must have video calls (vibeloop8 LOW)
             if c.media != "video": c.media = "video"; db.commit()      # the call log shows it as a video call from now on
             out["video"] = True
         publish([peer], {"type": "call.state", "callId": c.id, "by": u.id, "state": out}); return None
