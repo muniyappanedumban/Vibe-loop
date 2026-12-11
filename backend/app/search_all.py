@@ -267,11 +267,14 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
         if len(want) != 1: raise HTTPException(400, "Ask for one category to see more")
         enforce_write("search_page", u.id, "", db, u)      # a late page reads up to ten times the rows of the first
     out, failed, F, more = {}, [], finders(), {}
+    alts = _indic_alts(db, u, qq)
     for c in want:
         sp = db.begin_nested()
         try:
             n = limit * (page + 1) + 1 if paging else limit      # OFF: exactly the query as before
-            items = (_businesses(db, u, qq, n, businessCategory) if c == "businesses" else F[c](db, u, qq, n)); sp.commit()
+            items = (_businesses(db, u, qq, n, businessCategory) if c == "businesses" else F[c](db, u, qq, n))
+            if alts and c in INDIC_CATS and len(items) < n: items = _with_alts(items, (F[c](db, u, a, n) for a in alts), n)
+            sp.commit()
             if paging: items, more[c] = _page_of(items, page, limit, n)
             out[c] = [{**x, **({"report": {"targetType": REPORT[c], "targetId": x.get("id")}} if c in REPORT and isinstance(x, dict) and x.get("id") else {})} for x in items]
         except Exception:
@@ -283,6 +286,30 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
         save_history(db, u, qq, "glow")
     db.commit()
     return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY, **({"page": page, "more": more} if paging else {})}
+
+
+INDIC_CATS = ("posts", "flicks", "hashtags")      # R187: a query in an Indian script also finds its Latin spelling here (people() has its own)
+
+
+def _indic_alts(db, u, q: str) -> list[str]:
+    """The query's Latin spellings (indic_search.more: features.indicSearch, OFF), never through a word that can't be typed (as search_v3)."""
+    from .indic_search import more
+    from .safe_search import active, sensitive_terms
+    from .search_v3 import restricted
+    no = [w for w in restricted(db, "glow") + (sensitive_terms(db) if active(db, u) else []) if w]
+    return more(db, u, q, no)
+
+
+def _with_alts(items: list, extra, n: int) -> list:
+    """What the query found, then what its other spellings found, each id once, at most n."""
+    out = list(items); seen = {x.get("id") for x in out if isinstance(x, dict)}
+    for found in extra:
+        for x in found:
+            k = x.get("id") if isinstance(x, dict) else None
+            if k is not None and k in seen: continue
+            seen.add(k); out.append(x)
+            if len(out) >= n: return out
+    return out
 
 
 def _page_of(items: list, page: int, limit: int, asked: int) -> tuple[list, bool]:
