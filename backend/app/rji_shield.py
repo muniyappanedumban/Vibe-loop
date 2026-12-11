@@ -218,5 +218,5 @@ def admin_overview(days: int = 7, db: Session = Depends(get_db), _=Depends(perm(
             for c in x.get("categories") or []: by_cat[c] = by_cat.get(c, 0) + 1
             st = x.get("fromState") or "unknown"; by_state[st] = by_state.get(st, 0) + 1
     alerts = db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == NS_ALERT, M.KV.value["type"].as_string() == "rji_scam", M.KV.value["status"].as_string() == "open")) or 0
-    return {"days": days, "flags": n, "byLevel": by_level, "byCategory": by_cat, "byState": dict(sorted(by_state.items(), key=lambda kv: -kv[1])[:40]), "openAdminAlerts": int(alerts),
+    return {"days": days, "flags": n, "byLevel": by_level, "byCategory": by_cat, "byState": {k: (v if v >= 3 else "<3") for k, v in sorted(by_state.items(), key=lambda kv: -kv[1])[:40]}, "openAdminAlerts": int(alerts),
             "takeMeThere": TAKE_ME_THERE, "note": "Aggregated. Open an alert in the Safety desk to see a case; that opening is audited."}
