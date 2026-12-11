@@ -56,7 +56,21 @@ def owns(db: Session, uid: str, pid: str) -> bool:
 
 def grant(db: Session, uid: str, pid: str, order_id: str) -> None:
     """Called only from the price book's verified-webhook path (price_book.on_paid). Idempotent."""
-    if not owns(db, uid, pid): db.add(M.KV(ns=OWN, key=f"{uid}:{pid}", value={"orderId": order_id, "at": M.now_ms()})); db.flush()
+    from .kvutil import insert_once          # two webhooks at once: the second is a quiet no-op, never a 500
+    insert_once(db, M.KV, ns=OWN, key=f"{uid}:{pid}", value={"orderId": order_id, "at": M.now_ms()})
+
+
+def published_art(db: Session) -> set[str]:
+    """Media ids of art in LIVE sticker packs and LIVE VibeMarks: kept when the staff member who drafted it is erased (people paid for
+    packs; marks are the app's own). Drafts aren't in here: they go with the staff member."""
+    ids: set[str] = set()
+    for ns, keys in (("stickerpack", ("art",)), ("vibemark", ("light", "dark", "active", "disabled"))):
+        for r in db.scalars(select(M.KV).where(M.KV.ns == ns)):
+            lv = (r.value or {}).get("live") or {}
+            for k in keys:
+                for url in (lv.get(k) if isinstance(lv.get(k), list) else [lv.get(k)]):
+                    if isinstance(url, str) and url.startswith("/media/"): ids.add(url.rsplit("/", 1)[-1].split(".", 1)[0])
+    return ids
 
 
 def for_sale(db: Session, u: M.User, pid: str, code: str) -> bool:

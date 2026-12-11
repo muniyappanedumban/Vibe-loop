@@ -208,7 +208,9 @@ def files_left(db: Session, uid: str, again: bool = False) -> list[str]:
     import os
     from . import storage
     from .routes_trust import media_name
-    def here(): return [n for n in {media_name(f) for f in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid))} if os.path.lexists(os.path.join(storage._media_dir(), n))]
+    from .sticker_store import published_art
+    keep = published_art(db)
+    def here(): return [n for n in {media_name(f) for f in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)) if f.id not in keep} if os.path.lexists(os.path.join(storage._media_dir(), n))]
     names = here()
     if names and again: storage.erase(names, db); names = here()
     return ["files"] if names else []

@@ -69,3 +69,20 @@ def test_quote_needs_a_pack_and_only_the_webhook_path_grants_it(client, riya, da
         assert owns(db, "usr_riya", "holi")
         assert len(db.scalars(select(M.KV).where(M.KV.ns == "stickerown", M.KV.key == "usr_riya:holi")).all()) == 1
     assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": "stickers.sticker_pack", "pack": "holi"}]}).status_code == 400   # owned
+
+
+def test_erasing_the_drafter_keeps_published_art_and_drops_drafts(client, admin, monkeypatch):
+    """vibeloop8's LOW (vibeloop1: the narrow exemption): art of a LIVE pack stays when the staff member who drafted it is erased;
+    art only in a draft goes with them. The same rule covers live VibeMarks art."""
+    from app.db import SessionLocal
+    from app.routes_trust import purge_user
+    with SessionLocal() as db:
+        x = db.get(M.User, "u5"); x.role = "owner"
+        for i in ("stkpub", "stkdraft", "vmpub"): db.add(M.MediaFile(id=i, owner_id="u5", kind="image", mime="image/png", size=10, scan_status="clean"))
+        db.merge(M.KV(ns="stickerpack", key="pubpack", value={"draft": {"title": "D", "art": ["/media/stkdraft.png"], "priceCode": "stickers.a", "by": "u5"},
+                                                             "live": {"title": "P", "art": ["/media/stkpub.png"], "priceCode": "stickers.a"}, "history": []}))
+        db.merge(M.KV(ns="vibemark", key="VL_NAV_HOME", value={"draft": None, "live": {"light": "/media/vmpub.png", "alt": "Home"}, "history": []}))
+        db.commit()
+        purge_user(db, db.get(M.User, "u5"), "test"); db.commit()
+        assert db.get(M.MediaFile, "stkpub").scan_status == "clean" and db.get(M.MediaFile, "vmpub").scan_status == "clean"   # live: kept
+        assert db.get(M.MediaFile, "stkdraft").scan_status == "blocked"                                                          # draft: gone
