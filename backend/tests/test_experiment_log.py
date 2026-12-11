@@ -24,3 +24,19 @@ def test_append_only_and_kept(client, admin):
     assert client.put(f"/admin/experiments/log/{e['id']}", headers=admin, json=E).status_code in (404, 405)            # no edit
     assert client.delete(f"/admin/experiments/log/{e['id']}", headers=admin).status_code in (404, 405)                # no delete
     assert [x["id"] for x in client.get("/admin/experiments/log?key=polls", headers=admin).json()["items"]] == [e["id"]]
+
+
+def test_a_mistake_is_blanked_by_two_staff(client, admin):
+    from tests.conftest import login
+    from app import models as M
+    from app.db import SessionLocal
+    on(client, admin)
+    two = login(client, "u2@demo.vibeloop.app")
+    with SessionLocal() as db: db.get(M.User, client.get("/me", headers=two).json()["id"]).role = "ops_admin"; db.commit()
+    e = client.post("/admin/experiments/log", headers=admin, json={**E, "evidence": "Asked Ravi on 98765 43210"}).json()
+    assert client.post(f"/admin/experiments/log/{e['id']}/redact", headers=admin, json={"field": "evidence", "reason": "a person's number"}).status_code == 200
+    assert client.post(f"/admin/experiments/log/{e['id']}/redact/approve", headers=admin, json={"reason": "fine by me"}).status_code == 403      # not the asker
+    out = client.post(f"/admin/experiments/log/{e['id']}/redact/approve", headers=two, json={"reason": "checked"}).json()
+    assert out["evidence"] == "[removed]" and out["learning"] == E["learning"] and out["redacted"][0]["field"] == "evidence"
+    assert client.post(f"/admin/experiments/log/{e['id']}/redact/approve", headers=two, json={"reason": "again"}).status_code == 409
+    assert all("by" not in (x.get("redactPending") or {}) for x in client.get("/admin/experiments/log", headers=admin).json()["items"])
