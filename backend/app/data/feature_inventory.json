@@ -902,6 +902,13 @@
   "place": "Settings",
   "status": "development"
  },
+ "adworks.ctaByGoal": {
+  "name": "Buttons by goal",
+  "purpose": "An ad's button must fit its campaign goal",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
  "adworks.planner": {
     "name": "Campaign planner",
     "purpose": "A month calendar of a business's campaigns",

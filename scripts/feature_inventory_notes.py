@@ -617,6 +617,7 @@ learnRouteGlow|Learn Route in Glow|Learn Route integration in Glow
 learnRouteNotify|Learn Route notifications|Learning notifications
 learnRouteAds|Learn Route advertisements|Learning-related advertisements
 adsManager|Ads Manager|Master switch for advertisers
+adworks.ctaByGoal|Buttons by goal|An ad's button must fit its campaign goal
 rootedWarning|Rooted phone warning|A warning in Login & security when the phone looks rooted or jailbroken
 adworks.qrConnect|Campaign QR codes|A QR code for an approved ad that opens its own website, app, group or lead form
 experimentLog|Experiment log|A permanent staff record of experiments and what was learnt
