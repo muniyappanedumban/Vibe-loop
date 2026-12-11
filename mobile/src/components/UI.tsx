@@ -110,12 +110,14 @@ export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, sma
   );
 }
 
+/** R187 §27: a chip is 40 tall, so 2 more above and below makes a 44pt touch target; a long (Indic) label stays on one line inside it. */
+const CHIP_SLOP = { top: 2, bottom: 2 };
 export function Chip({ label, active, onPress, color = C.violet, icon }: { label: string; active?: boolean; onPress?: () => void; color?: string; icon?: IconName }) {
   const k = ctl(); const onC = k?.onInk ? C.ink : inkOn(C.pink);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} style={[st.chip, k?.chip, active && (k?.on ?? { backgroundColor: C.pink, borderColor: C.pink })]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: !!active }} hitSlop={CHIP_SLOP} style={[st.chip, k?.chip, active && (k?.on ?? { backgroundColor: C.pink, borderColor: C.pink })]}>
       {icon ? <Icon name={icon} size={14} color={active ? onC : color} /> : null}
-      <Text maxFontSizeMultiplier={1.4} style={{ fontSize: 14, fontWeight: active ? '700' : '500', color: active ? onC : C.ink }}><Lx s={label} /></Text>
+      <Text maxFontSizeMultiplier={1.4} numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, fontWeight: active ? '700' : '500', color: active ? onC : C.ink }}><Lx s={label} /></Text>
     </Pressable>
   );
 }
@@ -331,7 +333,7 @@ const st = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: S.lg },
   lone: { paddingVertical: 6 },   // one row brings its own space above and below
   card: { backgroundColor: C.surface, borderRadius: R.lg, padding: S.lg + 2, borderWidth: 1, borderColor: C.line, ...(shadow as object) },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, height: tall(40, 1.4), borderRadius: R.pill, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16, maxWidth: '100%', height: tall(40, 1.4), borderRadius: R.pill, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
   badge: { position: 'absolute', top: 6, right: 6, minWidth: 16, height: 16, borderRadius: 8, backgroundColor: C.pink, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 3 },
   notReady: { flexDirection: 'row', gap: 10, padding: 14, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.amber, marginVertical: S.sm },
   input: { height: tall(52), borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, paddingHorizontal: 16, fontSize: 15, color: C.ink, fontWeight: '600' },

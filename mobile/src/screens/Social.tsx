@@ -121,12 +121,14 @@ import { glowUnread } from '../lib/counts';
 import { OurApps, OurAppsTopButton } from '../components/OurApps';
 import { MindfulPause } from '../components/MindfulPause';
 import { mediaUpdatedLabel } from '../lib/postVersions';     // R187 §19: Media updated (bg vibeloop4)
+import { SearchEntry } from '../components/SearchEntry';
 
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
   const al = avatarLook(design(), 66); const sq = al ? { borderRadius: al.radius } : null;   // the ring follows the picture's shape
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingHorizontal: 20 }} style={{ marginHorizontal: -20 }}>
+      <SearchEntry navigation={navigation} from="stories" />
       <Pressable accessibilityRole="button" onPress={() => navigation.navigate('NewPost', { mode: 'story' })} style={{ alignItems: 'center', width: 66 }} accessibilityLabel={$t("app.screens.Social.create_a_blink", "Create a Blink")}>
         <View><Avatar name={me.name} hue={280} size={62} /><Ev motionKey="glow.add_blink" kind="pop" style={s.addSpark}><Icon name="plus" size={14} color={C.ink} stroke={3} /></Ev></View>
         <Text style={s.sparkName}>{$t("app.screens.Social.your_blink", "Your Blink")}</Text>
@@ -500,6 +502,7 @@ export function Home({ navigation }: any) {
         <Pressable onPress={() => navigation.navigate('Main', { screen: tabAlias('Profile') })} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.your_profile", "Your profile")}><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="social" /></View>
         <OurAppsTopButton />
+        <SearchEntry navigation={navigation} from="home" />
         <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} />
       </View>
       <Mo motionKey="both.r72_shared_app_cold_start_stagger">{home ? <>{home.before.map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}<OutboxBanner onPress={() => navigation.navigate('Outbox')} />
@@ -615,6 +618,7 @@ export function Motion({ navigation }: any) {
           </Pressable>); }} />
       {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 80, alignSelf: 'center', color: '#fff', backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: S.md, paddingVertical: 5, fontWeight: '700' }}>{$t("app.screens.Social.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
+      <View style={{ position: 'absolute', top: ins.top + 50, right: 20 }}><SearchEntry navigation={navigation} from="flicks" dark /></View>
       {hint && withAd.length > 1 ? <SwipeHint /> : null}
     </View>
   );

@@ -317,6 +317,11 @@ def exists(name: str) -> bool:
     try: return _remote_size(_key(name)) is not None
     except Exception: return False
 
+def present(name: str) -> bool:
+    """The file is stored: in the bucket (s3 mode) or at the top of the media folder (local mode)."""
+    if is_s3(): return exists(name)
+    return bool(_name_re().match(name)) and os.path.isfile(os.path.join(_media_dir(), name))
+
 def url(name: str, *, public: bool, content_type: str | None = None, disposition: str | None = None, cache_control: str | None = None,
         ttl: int | None = None) -> str:
     """Presigned GET for one object (s3 mode). The response type, disposition and cache policy are pinned in the signature,

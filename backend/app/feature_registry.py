@@ -357,6 +357,8 @@ META.update({"settingsHealth": ("core", "vibeloop6", "normal", [])})   # R67 set
 META.update({"smartFolders": ("hush", "vibeloop7", "normal", [])})   # audit-A H11 smart chat folders
 META.update({"smartReplyChoice": ("hush", "vibeloop6", "normal", [])})   # curated 089
 META.update({"catchUp": ("glow", "vibeloop7", "normal", [])})   # audit-A G9 catch-up line in Circle
+META.update({"tagMemory": ("glow", "vibeloop9", "normal", [])})   # L1633 hashtag memory on the make screen
+META.update({"publishBiometric": ("core", "vibeloop9", "security", ["loops"])})   # L1558 biometric before a Loop release
 META.update({"commentThreads": ("glow", "vibeloop7", "normal", [])})   # R95 collapsible comment threads
 META.update({"mentionSuggest": ("glow", "vibeloop7", "normal", [])})   # R95 @mention suggestions in comments
 META.update({"shareProfileCard": ("glow", "vibeloop7", "normal", [])})   # R95 share-profile card

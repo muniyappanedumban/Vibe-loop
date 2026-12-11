@@ -30,6 +30,7 @@ import { LanguagePulse } from '../components/LanguagePulse';
 import { NammaVoice } from '../components/NammaVoice';
 import { MatchVibes } from '../components/MatchVibes';
 import { useMotion } from '../lib/motion';
+import { SearchEntry } from '../components/SearchEntry';
 
 export function Explore({ navigation }: any) {
   useLiveSync(); const spot = useConfig(s => spotlightOn(s.cfg.features));   // R164 (OFF)
@@ -66,6 +67,7 @@ export function Explore({ navigation }: any) {
   return (
     <Screen onScrollY={tiltOn ? (y => { const b = Math.floor(y / 400); if (b !== tiltAt.current) { tiltAt.current = b; setTilt(n => n + 1); } }) : undefined} onEndReached={() => { if (exploreHasMore && !pg.err) loadPage(); }} onRefresh={() => Promise.all([import('../lib/sync').then(m => m.pullSync()), online() ? loadTrends() : null, loadPage(true)])}>
       <Text style={[T.h1, { marginBottom: S.md }]}>{tr('nav.Explore', 'Drift')}</Text>
+      <View style={{ alignItems: 'flex-end', marginTop: -S.md }}><SearchEntry navigation={navigation} from="explore" /></View>
       <Pressable onPress={() => navigation.navigate('Search')} style={s.search} accessibilityRole="search"><Icon name="search" size={18} color={C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}>{$t("app.screens.Discover.seek_people_drops_tags_hoods", "Seek people, Drops, #tags, Hoods…")}</Text></Pressable>
       <GlowFinds navigation={navigation} />
       {spot ? <Row icon="star" title={$t("app.screens.Spotlight.title", "Stage")} sub={$t("app.screens.Spotlight.sub", "Most-watched short videos")} onPress={() => navigation.navigate('Spotlight')} /> : null}
