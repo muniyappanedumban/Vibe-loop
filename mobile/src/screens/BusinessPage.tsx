@@ -107,6 +107,7 @@ export function CompanyPageCard({ id, page: p, name, navigation, onChanged }: { 
     {p.address ? <Text style={[T.small, { marginTop: 4 }]}>{p.address}</Text> : null}
     <Btn small kind="ghost" title={$t('app.screens.BusinessPage.report', 'Report this page')} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'biz_prof', id } })} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></>;
   if (sky) return <View style={{ marginBottom: 8 }}>
+    {p.cover ? <Image source={{ uri: mediaUri(p.cover) ?? p.cover }} style={{ width: '100%', height: 120, borderRadius: 20, marginBottom: 8 }} accessible={false} /> : null}
     <SkylineProfileCard sky={sky} name={name} handle={p.handle ? `@${p.handle}` : ''} bio={p.about || undefined} avatar={p.logo ? mediaUri(p.logo) ?? p.logo : null}
       stats={[{ label: $t('app.screens.BusinessPage.followers', 'followers'), value: p.followers }, ...(p.openNow === null ? [] : [{ label: today ? showDay(today) : '', value: p.openNow ? $t('app.screens.BusinessPage.open_now', 'Open now') : $t('app.screens.BusinessPage.closed_now', 'Closed now') }])]}
       primary={p.following ? $t('app.screens.BusinessPage.following', 'Following') : $t('app.screens.BusinessPage.follow', 'Follow')} onPrimary={busy ? undefined : follow} />
@@ -118,9 +119,7 @@ export function CompanyPageCard({ id, page: p, name, navigation, onChanged }: { 
         {p.openNow === null ? null : <Text style={T.small}>{p.openNow ? $t('app.screens.BusinessPage.open_now', 'Open now') : $t('app.screens.BusinessPage.closed_now', 'Closed now')}{today ? ` · ${showDay(today)}` : ''}</Text>}</View>
       <Btn small kind={p.following ? 'ghost' : 'prism'} disabled={busy} title={p.following ? $t('app.screens.BusinessPage.following', 'Following') : $t('app.screens.BusinessPage.follow', 'Follow')} onPress={follow} /></View>
     {p.about ? <Text style={[T.body, { marginTop: 8 }]}>{p.about}</Text> : null}
-    {p.phone ? <Row icon="bell" title={p.phone} onPress={() => { Linking.openURL(`tel:${p.phone}`).catch(() => {}); }} /> : null}
-    {p.address ? <Text style={[T.small, { marginTop: 4 }]}>{p.address}</Text> : null}
-    <Btn small kind="ghost" title={$t('app.screens.BusinessPage.report', 'Report this page')} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'biz_prof', id } })} style={{ marginTop: 8, alignSelf: 'flex-start' }} />
+    {contact}
     {toast}
   </Card>;
 }
