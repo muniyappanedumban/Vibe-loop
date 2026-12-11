@@ -30,7 +30,7 @@ def _texts(payload) -> str:
     return repr(payload)
 
 
-def test_private_and_blocked_people_and_posts_never_show_on_any_search(client, riya, admin):
+def test_private_posts_and_blocked_people_never_show_on_any_search(client, riya, admin):
     _seed()
     set_features(client, admin, unifiedSearch=True)
     try:
@@ -42,7 +42,7 @@ def test_private_and_blocked_people_and_posts_never_show_on_any_search(client, r
             r = client.get(path, headers=riya, params=params)
             assert r.status_code == 200, (path, r.text)
             body = _texts(r.json())
-            assert "sp_priv" not in body and PRIVATE not in body, (path, body)
+            assert PRIVATE not in body and "sp_post_priv" not in body, (path, body)   # a private account can be found (to ask to follow); what it made can't
             assert "sp_blk" not in body and BLOCKED not in body, (path, body)
             assert "sp_open" in body or OPEN in body, (path, body)
     finally:

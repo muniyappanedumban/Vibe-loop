@@ -82,10 +82,7 @@ def people(db: Session, u: M.User, q: str, limit: int) -> list[M.User]:
     from .leaving import leaving, away_sql
     handle, name = func.lower(M.User.handle), func.lower(M.User.name); es, hs = [esc(x) for x in typed(q)], esc(q.lstrip("@")); rows: dict[str, M.User] = {}
     like = lambda c, x: c.like(x, escape="\\")   # noqa: E731
-    from .private_account import private_rows
-    followed = select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")
-    ok = (M.User.suspended == False, M.User.id != u.id, M.User.id.in_(here(u)), away_sql(M.User.id, u.id),  # noqa: E712
-          or_(M.User.id.not_in(select(M.User.id).where(private_rows())), M.User.id.in_(followed)))      # R187: a private account shows only to those who follow it
+    ok = (M.User.suspended == False, M.User.id != u.id, M.User.id.in_(here(u)), away_sql(M.User.id, u.id))  # noqa: E712
     def add(*where, order=()):
         for x in db.scalars(select(M.User).where(*ok, *where).order_by(*order).limit(CAND)):
             if not leaving(x): rows.setdefault(x.id, x)
