@@ -885,7 +885,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
       <div className="card">
         <h2>Add funds</h2>
         <p className="muted small">Prepaid ad credit for your own Glow campaigns only — not transferable and can’t be cashed out. Your wallet is credited only after the payment provider confirms the payment to our server (closing the payment page doesn’t charge twice; retrying reuses nothing that was paid). Test mode until VibeLoop enables live payments.</p>
-        <div className="row">
+        <div className="row row--field">
           <Field label="Amount (₹)"><input type="number" min={1} step="1" value={amt} onChange={e => setAmt(e.target.value)} /></Field>
           <button className="btn btn--primary" disabled={top.busy || adv.status !== 'verified'} onClick={topup}>{top.busy ? 'Opening checkout…' : `Pay ${rupees(Math.round(Number(amt) * 100) || 0)}`}</button>
         </div>
