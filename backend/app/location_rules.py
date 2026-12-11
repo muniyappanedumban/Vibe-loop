@@ -29,7 +29,9 @@ def load(db: Session, raw: dict | None = None) -> dict:
     """raw: the row's value as the cached config holds it (config_resolver._meta "where"); without it the row is read."""
     if raw is None: r = db.get(M.KV, ROW); raw = r.value if r else None
     v = raw or {}
-    return {"emergencyOff": v.get("emergencyOff") is True, "rules": v.get("rules") if isinstance(v.get("rules"), dict) else {}}
+    now = M.now_ms()      # L1533: an event that has ended is ignored at once (and dropped at the next change), so it clears itself
+    events = [e for e in (v.get("events") or []) if isinstance(e, dict) and e.get("endsAt", 0) > now]
+    return {"emergencyOff": v.get("emergencyOff") is True, "rules": v.get("rules") if isinstance(v.get("rules"), dict) else {}, "events": events}
 
 
 def _text(rule: dict) -> str:
@@ -38,7 +40,7 @@ def _text(rule: dict) -> str:
     return "; ".join(parts) or "no rules"
 
 
-def any_rules(ld: dict) -> bool: return bool(ld["rules"])
+def any_rules(ld: dict) -> bool: return bool(ld["rules"] or ld.get("events"))
 
 
 def _ver(obj) -> str: return hashlib.sha256(json.dumps(obj, sort_keys=True, default=str).encode()).hexdigest()[:16]
@@ -265,3 +267,87 @@ MC.LOOK["location.feature_emergency"] = "Location stop: is the feature stopped (
 MC.register("location.feature_emergency")(lambda db, p, ap: set_feature_emergency(db, p, ap))
 MC.register("location.rules")(lambda db, p, ap: apply_rules(db, p["key"], p["rule"], ap, p.get("reason", "")))
 MC.register("location.emergency")(lambda db, p, ap: set_emergency(db, p, ap))
+
+
+# ---------------- L1533 safety events: a named stop for some places, with an end time; it switches features off there and clears itself
+MAX_EVENT_DAYS = 30
+
+
+def _events_ver(db: Session) -> str: return _ver([e.get("id") for e in load(db)["events"]])
+
+
+def _event_in(db: Session, b: dict) -> dict:
+    name = str(b.get("name") or "").strip()
+    if not 3 <= len(name) <= 80: raise HTTPException(422, "Name the event (3 to 80 characters)")
+    ends = b.get("endsAt")
+    if not isinstance(ends, int) or isinstance(ends, bool) or not M.now_ms() < ends <= M.now_ms() + MAX_EVENT_DAYS * 86_400_000:
+        raise HTTPException(422, f"endsAt is a time in the next {MAX_EVENT_DAYS} days (ms)")
+    keys = b.get("keys")
+    from .feature_registry import NEVER_LIFTED, _key
+    if keys == ["*"]: pass
+    elif isinstance(keys, list) and 1 <= len(keys) <= 100: keys = [_key(k) for k in keys if isinstance(k, str)]
+    else: raise HTTPException(422, 'keys is a list of features, or ["*"] for every one')
+    if any(k in NEVER_LIFTED for k in keys): raise HTTPException(400, "A protected feature can't be stopped by place")
+    rule = validate(db, b.get("place") or {})
+    for lvl in LEVELS:
+        if any(x != "off" for x in (rule.get(lvl) or {}).values()): raise HTTPException(422, "An event only switches things off: every place is off")
+    if any(c["value"] != "off" for c in rule.get("radius") or []): raise HTTPException(422, "An event only switches things off: every circle is off")
+    if not any(rule.get(lvl) for lvl in LEVELS) and not rule.get("radius"): raise HTTPException(422, "Name at least one place")
+    return {"id": f"ev_{hashlib.sha256(f'{name}{ends}{M.now_ms()}'.encode()).hexdigest()[:10]}", "name": name, "endsAt": ends, "keys": keys, "rule": rule}
+
+
+@router.get("/admin/features/where-events")
+def list_events(a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    return {"events": load(db)["events"], "version": _events_ver(db), "pending": pending_for(db, ("location.event", "location.event_end"))}
+
+
+@router.put("/admin/features/where-events")
+def put_event(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    reason = str(b.get("reason") or "").strip()
+    if len(reason) < 5: raise HTTPException(400, "Give a reason of at least 5 characters")
+    ev = _event_in(db, b); base = _seen(b, _events_ver(db))
+    if (g := MC.gate(db, a, "policy", "location.event", {"event": ev, "reason": reason, "base": base}, 0,
+                     f"safety event {ev['name']} until {ev['endsAt']}: {_text(ev['rule'])}", always=True)): return g
+    add_event(db, {"event": ev, "reason": reason, "base": base}, a)
+    return {"event": ev}
+
+
+def _events_row(db: Session, base: str | None):
+    row = kv_lock(db, ROW[0], ROW[1], {"emergencyOff": False, "rules": {}})
+    v = dict(row.value or {}); now = M.now_ms()
+    live = [e for e in (v.get("events") or []) if isinstance(e, dict) and e.get("endsAt", 0) > now]
+    if base is not None and base != _ver([e.get("id") for e in live]): raise HTTPException(409, STALE)
+    return row, v, live
+
+
+def add_event(db: Session, p: dict, a) -> None:
+    row, v, live = _events_row(db, p.get("base"))
+    row.value = {**v, "events": [*live, p["event"]]}
+    audit(db, a.handle, "feature.where_event", f"{p['event']['name']} until {p['event']['endsAt']}: {_text(p['event']['rule'])} ({p.get('reason', '')})"[:300])
+    from .config_resolver import invalidate
+    invalidate(db); db.commit()
+
+
+@router.delete("/admin/features/where-events/{eid}")
+def end_event(eid: str, b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    reason = str(b.get("reason") or "").strip()
+    if len(reason) < 5: raise HTTPException(400, "Give a reason of at least 5 characters")
+    if not any(e["id"] == eid for e in load(db)["events"]): raise HTTPException(404, "No running event with that id")
+    base = _seen(b, _events_ver(db))
+    if (g := MC.gate(db, a, "policy", "location.event_end", {"id": eid, "reason": reason, "base": base}, 0, f"end safety event {eid} early", always=True)): return g
+    drop_event(db, {"id": eid, "reason": reason, "base": base}, a)
+    return {"ended": eid}
+
+
+def drop_event(db: Session, p: dict, a) -> None:
+    row, v, live = _events_row(db, p.get("base"))
+    row.value = {**v, "events": [e for e in live if e["id"] != p["id"]]}
+    audit(db, a.handle, "feature.where_event_end", f"{p['id']} ({p.get('reason', '')})"[:300])
+    from .config_resolver import invalidate
+    invalidate(db); db.commit()
+
+
+MC.LOOK["location.event"] = "Safety event: is it listed, with the places, features and end time asked for?"
+MC.LOOK["location.event_end"] = "Safety event: is it gone from the running list?"
+MC.register("location.event")(lambda db, p, ap: add_event(db, p, ap))
+MC.register("location.event_end")(lambda db, p, ap: drop_event(db, p, ap))
