@@ -2,6 +2,7 @@ import { picture } from '../lib/picture';
 import { useStyles } from '../theme/useStyles';
 import { useSkyline } from '../theme/skylineHooks';
 import { glassCard } from '../theme/skylineGlass';
+import { GlassBlur } from '../theme/GlassBlur';
 import { inkOn } from '../lib/contrast';
 import { tall } from '../lib/tall';
 import { t as $t, useConfig } from '../lib/config';
@@ -107,8 +108,9 @@ export function CAvatar({ name, h = 180, size = 44, ring, online: on, uri }: { n
 export function CCard({ children, style, onPress, onLongPress, hint, holds, dim }: { dim?: boolean; holds?: boolean; children: React.ReactNode; style?: ViewStyle | ViewStyle[]; onPress?: () => void; onLongPress?: () => void; hint?: string }) {
   const s = useStyles(makeS, 'chat.ui');      // R190: built from the live tokens (Skyline switch, no restart)
   const lone = React.isValidElement(children) && children.type === CRow;   // one row brings its own space above and below
-  const sky = useSkyline('hush'); const glass = sky?.glass ? glassCard(sky.glass) : null;      // R190 glass: frosted panel (blur on web; native waits for a blur package)
-  return onPress ? <PressScale onPress={onPress} onLongPress={onLongPress} delayLongPress={450} accessibilityHint={hint} {...(holds ? HOLDS : null)} scaleTo={0.98} dim={dim} style={[s.card, glass, lone && s.lone, style]}>{children}</PressScale> : <View style={[s.card, glass, lone && s.lone, style]}>{children}</View>;
+  const sky = useSkyline('hush'); const glass = sky?.glass ? glassCard(sky.glass) : null;      // R190 glass: frosted panel (CSS blur on web, BlurView on phones)
+  const body = sky?.glass ? <><GlassBlur blur={sky.glass.blur} />{children}</> : children;
+  return onPress ? <PressScale onPress={onPress} onLongPress={onLongPress} delayLongPress={450} accessibilityHint={hint} {...(holds ? HOLDS : null)} scaleTo={0.98} dim={dim} style={[s.card, glass, lone && s.lone, style]}>{body}</PressScale> : <View style={[s.card, glass, lone && s.lone, style]}>{body}</View>;
 }
 export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, style }: { title: string; onPress?: () => void; icon?: ChatIconName; kind?: 'aqua' | 'ink' | 'ghost' | 'coral'; disabled?: boolean; small?: boolean; style?: ViewStyle }) {
   const fg = kind === 'ghost' ? CC.ink : '#fff'; const h = small ? 40 : 52;
