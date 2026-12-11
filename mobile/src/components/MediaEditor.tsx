@@ -115,7 +115,8 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
                   <Text style={[st.fName, e.filter === l.key && { color: brand }]} numberOfLines={1}>{l.name}</Text>
                 </Pressable>))}
             </ScrollView>
-            {e.filter && e.filter !== 'none' ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'center' }}>
+            {/* intensity only for the simple lenses (a tint or a wash): the saved photo applies the strength to those only (layer_export.lens_overlay) */}
+            {e.filter && e.filter !== 'none' && LENSES.some(x => x.key === e.filter.split('@')[0] && (x.t || x.g)) ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10, alignItems: 'center' }}>
               <Text style={st.fName}>{$t("app.components.MediaEditor.intensity", "Intensity")}</Text>
               {[25, 50, 75, 100].map(pct => { const base = e.filter.split('@')[0]; const cur = Math.round(parseFloat(e.filter.split('@')[1] ?? '1') * 100) || 100; return <Chip key={pct} label={`${pct}%`} active={cur === pct} onPress={() => set({ filter: pct === 100 ? base : `${base}@${pct / 100}` })} />; })}
             </View> : null}
