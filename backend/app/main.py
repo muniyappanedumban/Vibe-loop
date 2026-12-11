@@ -248,6 +248,8 @@ for _r in (routes_money, routes_store, routes_ads, routes_integrations, billing_
 from . import loop_invites as _loop_invites; app.include_router(_loop_invites.router)  # Loop invite codes
 from . import multi_identity as _multi_identity; app.include_router(_multi_identity.router)  # L1179 Multi Identity (multiIdentity OFF)
 from . import town_board as _town_board; app.include_router(_town_board.router)  # L1025 Tribe Board (townBoard OFF)
+from . import comment_group as _comment_group; app.include_router(_comment_group.router)  # L1566 comment thread -> Hush group (commentToGroup OFF)
+from . import private_links as _private_links; app.include_router(_private_links.router)  # L744 private share links (privateShareLinks OFF)
 from . import town_polls as _town_polls; app.include_router(_town_polls.router)  # L1330 Tribe Polls (townPolls OFF)
 from . import town_media as _town_media; app.include_router(_town_media.router)  # L120 Town cover + media tab (townMedia OFF)
 from . import town_files as _town_files; app.include_router(_town_files.router)  # L1246 Town file library (townFiles OFF)

@@ -12,11 +12,13 @@ from .v2common import user_json
 router = APIRouter()
 PAGE = 20
 
-def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidden: set | None = None) -> bool:
+def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidden: set | None = None, skip_audience: bool = False) -> bool:
     """Audience "circle" = the author's Inner Circle (friends.close). circles = preloaded authors whose circle I'm in.
-    v6: private profiles → accepted followers only. hidden = preloaded routes_v6.hidden_private()."""
+    v6: private profiles → accepted followers only. hidden = preloaded routes_v6.hidden_private().
+    skip_audience (L744 private links): the author chose who gets the link, so only the audience steps are skipped (who it was for, a
+    private profile, members); scheduling, the author's deletion and leaving still count."""
     if p.author_id == me.id: return True
-    if p.audience == "quiet": return False      # "Only me" in the app: its author, nobody else by any read (staff only through a report or a case)
+    if p.audience == "quiet" and not skip_audience: return False      # "Only me" in the app: its author, nobody else by any read (staff only through a report or a case)
     if p.publish_at is not None: return False  # scheduled: only the author until it goes live
     from .v2common import pending
     if p.author_id in pending(db): return False  # the author's deletion is waiting: hidden, as if gone
@@ -27,6 +29,7 @@ def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidd
         from .private_account import is_private
         from .leaving import leaving
         if leaving(a): return False
+        if skip_audience: return True
         if is_private(a) and not db.get(M.Edge, (me.id, "follow", a.id)): return False
     if p.audience == "members":      # R105: paying members only, while admin and creator both have it on (members_posts)
         from .members_posts import may_see
