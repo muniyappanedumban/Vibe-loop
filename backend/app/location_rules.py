@@ -271,6 +271,17 @@ MC.register("location.emergency")(lambda db, p, ap: set_emergency(db, p, ap))
 
 # ---------------- L1533 safety events: a named stop for some places, with an end time; it switches features off there and clears itself
 MAX_EVENT_DAYS = 30
+# What an event never switches off, even under "*": what keeps people safe where something is happening, and their rights (reporting,
+# blocking, SOS and emergency contacts, sign-in, data export, account delete). The lists that already guard these, plus names as a net.
+_NEVER_OFF_NAMES = __import__("re").compile(r"safe|safety|report|block|emergenc|sos|export|erase|delete|passkey|password|login|signin|2fa|mfa|totp|consent|speakUp|duress|vault|recover|appeal", __import__("re").I)
+
+
+def never_off(key: str) -> bool:
+    from .feature_center import ESSENTIAL, QUIET
+    from .feature_registry import NEVER_LIFTED, PROTECTED, PROTECTS
+    from .settings_guard import PROTECT
+    return (key in PROTECTED or key in NEVER_LIFTED or key in PROTECTS or key in QUIET or key in ESSENTIAL
+            or f"features.{key}" in PROTECT or bool(_NEVER_OFF_NAMES.search(key)))
 
 
 def _events_ver(db: Session) -> str: return _ver([e.get("id") for e in load(db)["events"]])
@@ -287,7 +298,8 @@ def _event_in(db: Session, b: dict) -> dict:
     if keys == ["*"]: pass
     elif isinstance(keys, list) and 1 <= len(keys) <= 100: keys = [_key(k) for k in keys if isinstance(k, str)]
     else: raise HTTPException(422, 'keys is a list of features, or ["*"] for every one')
-    if any(k in NEVER_LIFTED for k in keys): raise HTTPException(400, "A protected feature can't be stopped by place")
+    if (no := sorted(k for k in keys if k != "*" and (k in NEVER_LIFTED or never_off(k)))):
+        raise HTTPException(400, f"An event can't switch these off (safety, reporting, sign-in or people's rights): {', '.join(no)}")
     rule = validate(db, b.get("place") or {})
     for lvl in LEVELS:
         if any(x != "off" for x in (rule.get(lvl) or {}).values()): raise HTTPException(422, "An event only switches things off: every place is off")

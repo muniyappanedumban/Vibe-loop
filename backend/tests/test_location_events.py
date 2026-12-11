@@ -37,9 +37,21 @@ def test_an_event_switches_named_features_off_in_its_places_only():
     assert FR.apply({"polls": True}, {}, {}, "u", {}, {}, None, ctx([event()], None))[0]["polls"] is True       # unknown place: not named
 
 
-def test_every_feature_but_protected_ones():
-    f, _ = FR.apply({"polls": True, "e2ee": True}, {}, {}, "u", {}, {}, None, ctx([event(keys=["*"])]))
-    assert f["polls"] is False and f["e2ee"] is True
+KEEP = ["e2ee", "chatSafety", "safetyNumbers", "safetyWords", "deviceBlock", "reportDeepfake", "passwordLogin", "passkeys",
+        "emergency_info", "safeCircle", "chatExport", "speakUp", "location_consent", "hiddenVault"]
+
+
+def test_everything_means_everything_but_safety_sign_in_and_rights():
+    f, _ = FR.apply({"polls": True, **{k: True for k in KEEP}}, {}, {}, "u", {}, {}, None, ctx([event(keys=["*"])]))
+    assert f["polls"] is False and all(f[k] is True for k in KEEP), {k: f[k] for k in KEEP if not f[k]}
+
+
+@pytest.mark.parametrize("key", KEEP)
+def test_an_event_refuses_to_name_them(key):
+    from fastapi import HTTPException
+    with SessionLocal() as db, pytest.raises(HTTPException) as e:
+        LR._event_in(db, {"name": "Flood watch", "endsAt": M.now_ms() + 3_600_000, "keys": [key], "place": {"state": {"KA": "off"}}})
+    assert e.value.status_code in (400, 404)      # 404: a key this build doesn't know
 
 
 def test_an_ended_event_clears_itself():

@@ -550,7 +550,7 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | 
         d = LR.decide(ev["rule"], ctx.get("place"))
         if d and not d[0]:
             for k in (list(f) if ev["keys"] == ["*"] else ev["keys"]):
-                if f.get(k) and k not in PROTECTED: f[k] = False; why[k] = f"event:{ev['name']}"
+                if f.get(k) and k not in PROTECTED and not LR.never_off(k): f[k] = False; why[k] = f"event:{ev['name']}"
     changed = True
     while changed:  # parents again (a rollout or dependency may have switched one off) and dependencies, to a fixed point (chains like cutroomMix → videoRender)
         changed = False
