@@ -167,8 +167,6 @@ for _k in ("blinkRichReplies", "storyViewers", "gifLibrary", "glowFadeChat"): ME
 GLOW7_LOOKS = {"darkroom", "magicFilters", "moodRing", "smartFilters", "sfAnimatedText", "sfCustomTemplates", "sfFestival", "sfMood", "sfWeather", "stickerStudio"}
 # Main app login and account redesign (owner order, 7 Dec): the new screens ship behind this switch, OFF, so nothing changes for users.
 BASE["features"].setdefault("newAuthUI", False); META.setdefault("newAuthUI", ("core", "vibeloop7", "normal", []))
-# R190 Skyline (owner GO 11 Dec): the one shared look, light / dark / glass. OFF until verified on devices; Admin · Appearance (vibeloop5) turns modes on.
-BASE["features"].setdefault("skyline", False); META.setdefault("skyline", ("both", "vibeloop7", "normal", []))
 # R187 / owner order (7 Dec): the modern Hush chat list (appLayoutV2 section 1). OFF: the classic list stays.
 BASE["features"].setdefault("appLayoutV2", False); META.setdefault("appLayoutV2", ("both", "vibeloop7", "normal", []))   # Hush tabs now; the Glow feed and Flicks come next on the same switch
 # R187 publish rules (per-destination media rules in the new post flow): OFF until approved.

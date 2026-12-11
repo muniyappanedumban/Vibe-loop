@@ -26,11 +26,10 @@ test('text reads in every module and solid mode (4.5:1 on the ground and on card
   }
 });
 
-test('glass shows only when the admin allowed it; the person picks among allowed modes', () => {
-  assert.equal(skyMode(undefined, 'glass', false), 'light');
-  assert.equal(skyMode(['light', 'dark', 'glass'], 'glass', false), 'glass');
-  assert.equal(skyMode(['light', 'dark'], undefined, true), 'dark');
-  assert.equal(skyMode(['dark'], 'light', false), 'dark');
+test('mode: glass when the person chose glass (the server only offers it with Skyline); otherwise light or dark', () => {
+  assert.equal(skyMode('glass', false), 'glass');
+  assert.equal(skyMode('dark', true), 'dark');
+  assert.equal(skyMode('system', false), 'light');
 });
 
 test('one shared file: the hook reads features.skyline strictly and returns null while OFF', () => {
@@ -43,4 +42,11 @@ test('fonts: native gets no family until the files are loaded (no iOS warning); 
   assert.equal(skyFontFamily('body', 'android', false), undefined);
   assert.equal(skyFontFamily('heading', 'ios', true), 'Manrope');
   assert.match(skyFontFamily('body', 'web', false) ?? '', /Plus Jakarta Sans/);
+});
+
+test('global theme: boot applies Skyline only while the saved switch is on; config changes reload once', () => {
+  const boot = readFileSync(new URL('../index.ts', import.meta.url), 'utf8'), cfg = readFileSync(new URL('../src/lib/config.ts', import.meta.url), 'utf8');
+  assert.match(boot, /if \(sky\) \{ applyTheme\(skylineTheme\(\)\); applyAppearance\(m\); skylineSoftInk/);
+  assert.match(boot, /else \{ applyTheme\(dressed\(t\)\); applyAppearance\(m\); \}/);
+  assert.match(cfg, /syncSkyline\(\(cfg\.features as any\)\?\.skyline === true\)/);
 });
