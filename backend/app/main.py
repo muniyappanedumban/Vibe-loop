@@ -164,6 +164,8 @@ from .moji_text import TagClean; app.add_middleware(TagClean)   # vibeloop2 MED:
 app.add_middleware(BusinessAccessMiddleware)  # Vibe Reach §03: team roles on every /business/* request
 from .flags_enforce import FeatureGateMiddleware
 from .signup_id import SignupIdMiddleware, router as signup_id_router; app.add_middleware(SignupIdMiddleware); app.include_router(signup_id_router)  # R193
+from .adult_posts import router as adult_posts_router; app.include_router(adult_posts_router)  # R193 (c)
+from .section_age import SectionAgeMiddleware; app.add_middleware(SectionAgeMiddleware)  # R193 section ages
 app.add_middleware(FeatureGateMiddleware)  # Switchboard v2: admin kill switches for newer modules
 from . import locks  # noqa: F401,E402  registers a session listener: at start, never in the middle of another thread's commit
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
