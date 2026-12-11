@@ -59,11 +59,11 @@ export function SearchAll({ navigation }: any) {
     return () => { live = false; clearTimeout(t); };
   }, [q, priv, on, tries]);
   useEffect(() => {
-    const k = q.trim(); if (!on || !k || !online()) { setSugg([]); return; }
+    const k = q.trim(); if (!on || !k || priv || !online()) { setSugg([]); return; }
     let live = true; const t = setTimeout(() => call<{ kind: string; text: string }[]>('GET', `/search/suggest?q=${encodeURIComponent(k)}`)
       .then(x => { if (live) setSugg(Array.isArray(x) ? x.slice(0, 6) : []); }).catch(() => { if (live) setSugg([]); }), 150);
     return () => { live = false; clearTimeout(t); };
-  }, [q, on]);
+  }, [q, on, priv]);
   const [trend, setTrend] = useState<{ q: string }[]>([]);
   const loadHome = () => { if (!on || !online()) return;
     call<{ q: string }[]>('GET', '/search/trending?limit=8').then(setTrend).catch(() => setTrend([])); };
