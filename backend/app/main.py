@@ -1572,3 +1572,4 @@ from . import installtrack; app.include_router(installtrack.router)  # R170 Inst
 from . import business_appeals  # noqa: E402,F401  R169 refused businesses appeal through /appeals (features.businessAppeals OFF; vibeloop5 bg)
 from . import mood_bubble; app.include_router(mood_bubble.router)  # L1268 Mood Bubble: my bubbles in one chat take a mood colour for a day (features.moodBubble OFF; vibeloop4)
 from . import hype_circle; app.include_router(hype_circle.router)  # L731 Hype Circle: a creator's new public Drops go to one group they own (features.hypeCircle OFF; vibeloop4)
+from . import content_licence; app.include_router(content_licence.router)  # L1421 content licensing terms: an author picks reuse terms, the list is an admin setting (features.contentLicensing OFF; vibeloop5)
