@@ -3433,5 +3433,6 @@
   "category": "future",
   "place": "Create and edit",
   "status": "development"
- }
+ },
+  "skyline": {"name": "Skyline look", "purpose": "The new look for Glow and Hush in light, dark and glass; staff choose which modes people may pick", "category": "core", "place": "App", "screen": "Settings"}
 }
