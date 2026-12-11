@@ -64,7 +64,7 @@ export function CTop({ title, sub, right, onTitleLongPress }: { title: string; s
         <View style={{ flex: 1, alignItems: 'center' }}><DSwitch active="chat" /></View>
         {right}
       </View>
-      <Text style={[ct.h1, { marginTop: 16 }, eleven() && { ...headerLook(design(), false)!.title, textAlign: headerLook(design(), false)!.align ?? undefined, fontFamily: headFont(design()), fontSize: 34, lineHeight: 40 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} onLongPress={onTitleLongPress} suppressHighlighting accessibilityRole="header">{title}</Text>
+      <Text style={[ct.h1, { marginTop: 16 }, eleven() && { ...headerLook(design(), false)!.title, textAlign: headerLook(design(), false)!.align ?? undefined, fontFamily: headFont(design()), fontSize: 34, lineHeight: 50 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} onLongPress={onTitleLongPress} suppressHighlighting accessibilityRole="header">{title}</Text>
       {sub ? <Text style={[ct.small, { marginTop: 2 }, eleven() && { textAlign: headerLook(design(), false)!.align ?? undefined }]}>{sub}</Text> : null}
     </View>
   );

@@ -130,7 +130,7 @@ export function Channel({ navigation, route }: any) {
         {!c.public && !c.subscribed && !c.mine ? <Text style={ct.small}>{$t("app.chat.screens.Channels.subscribe_to_read_this_private_channel", "Subscribe to read this private channel.")}</Text> : null}
         {posts.map(p => (
           <CCard key={p.id} style={{ marginBottom: 8 }}>
-            <Text style={{ color: CC.ink, fontSize: 15, lineHeight: 21 }}>{p.text}</Text>
+            <Text style={{ color: CC.ink, fontSize: 15, lineHeight: 22 }}>{p.text}</Text>
             <Text style={[ct.tiny, { marginTop: 6 }]}>{when(p.at)}</Text>
             <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
               {vlOn ? EMOJI.map(([k]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}>
