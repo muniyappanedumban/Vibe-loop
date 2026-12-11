@@ -12,7 +12,7 @@ type Role = 'viewer' | 'analyst' | 'editor';
 type Row = { id: string; handle: string; name: string; role: Role; status: 'invited' | 'accepted' };
 const ROLES: Role[] = ['viewer', 'analyst', 'editor'];
 const roleWord = (r: Role) => (r === 'viewer' ? $t('app.screens.CreatorTeam.viewer', 'Viewer: sees insights')
-  : r === 'analyst' ? $t('app.screens.CreatorTeam.analyst', 'Analyst: sees and exports insights') : $t('app.screens.CreatorTeam.editor', 'Editor: insights, and your Drops' photos and edits (never the caption)'));
+  : r === 'analyst' ? $t('app.screens.CreatorTeam.analyst', 'Analyst: sees and exports insights') : $t('app.screens.CreatorTeam.editor', 'Editor: insights, and your Drops’ photos and edits (never the caption)'));
 const cleanHandle = (h: string) => h.trim().replace(/^@/, '').slice(0, 40);
 
 export function CreatorTeam() {
