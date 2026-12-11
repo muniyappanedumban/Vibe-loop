@@ -522,6 +522,7 @@ def _send(uid: str, kind: str, title: str, body: str, data: dict, force: bool = 
             db.commit(); return said
         from .vault_privacy import push_text   # R114 port: a chat in someone's Hidden Vault is never named in a push
         title, body, data = push_text(db, uid, title, body, data)
+        from .push_lang import localise; title, body = localise(db, u, title, body, kind)      # L305 (OFF): the person's reviewed language
         from .user_app import setting as _setting
         system = (force and kind != "digest") or kind in SYSTEM_WORDS      # the server's own words (alarms, digests, reminders, security): kept, scrubbed of contact details
         full = data      # what it is about (an alarm, whose arrival) is read from this one, here and at a retry; Expo gets only the minimised copy
