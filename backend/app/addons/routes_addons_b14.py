@@ -485,7 +485,16 @@ def flame_warn(db: Session, now: int | None = None) -> int:
     (Chat Flame and this push); a block or a leaving account sends nothing. Run by the 10-minute housekeeping loop."""
     from ..realtime import feature
     from ..leaving import blocked_between, gone_for
-    now = now or now_ms(); local = datetime.fromtimestamp(now / 1000, timezone.utc) + IST
+    from ..config_resolver import resolve
+    from ..adult import is_minor
+    from ..routes_chat import my_state, is_muted
+    now = now or now_ms()
+    # markers older than two days are no longer needed (one a day per person and chat)
+    for kv in db.scalars(select(M.KV).where(M.KV.ns == "flamewarn")).all():
+        if ((kv.value or {}).get("at") or 0) < now - 2 * DAY: db.delete(kv)
+    db.commit()
+    if resolve(db, None)["features"].get("flameExpiryPush") is not True: return 0     # off for the platform: nothing is scanned
+    local = datetime.fromtimestamp(now / 1000, timezone.utc) + IST
     if not (WARN_FROM <= local.hour < WARN_TO): return 0
     start = int((datetime(local.year, local.month, local.day, tzinfo=timezone.utc) - IST).timestamp() * 1000)
     day = local.date().isoformat(); sent = 0
@@ -498,11 +507,15 @@ def flame_warn(db: Session, now: int | None = None) -> int:
         if {a.id, b.id} <= today: continue
         for me, other in ((a, b), (b, a)):
             if me.id in today or gone_for(me, other) or not feature(db, me, "flameExpiryPush") or not feature(db, me, F_CS): continue
+            st = my_state(c, me.id)
+            if is_muted(st) or st.get("archived"): continue          # a chat they muted or put away sends no push (vibeloop8 MED)
+            if is_minor(me): continue                                # no streak pressure on under-18s, until the owner decides otherwise
             key = f"{me.id}:{c.id}:{day}"
             if db.get(M.KV, ("flamewarn", key)): continue
             db.add(M.KV(ns="flamewarn", key=key, value={"at": now})); db.commit()
             from ..push import queue      # its own push kind: both switches above already decide (no add-on screen to map)
-            queue(me.id, "flame_warn", f"Your {rec.current}-day Flame with {other.name} ends tonight", "Send something before midnight to keep it.", {"route": "ChatRoom", "params": {"id": c.id}}); sent += 1
+            # as a chat add-on push: Hush notification switches, hidden senders and previews, locked chats and quiet hours all apply
+            queue(me.id, "addon", f"Your {rec.current}-day Flame with {other.name} ends tonight", "Send something before midnight to keep it.", {"route": "ChatRoom", "params": {"id": c.id, "convId": c.id}}); sent += 1
     return sent
 
 
