@@ -1090,8 +1090,8 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
         if not feature(db, u, "sharedMoods"): raise HTTPException(403, "Sharing Moods to chats is turned off")
         from .moments import mood_life_ms
         s = db.get(M.Status, b.id[:40])
-        if not s or s.at <= M.now_ms() - mood_life_ms(db, s.id, mood_ttl(db, u)) or not status_visible(db, s, u): raise HTTPException(404, NO_MOOD)
-        kind, ref = "post", {"type": "mood", "id": s.id, "title": mood_snippet(s), "hue": 260}
+        if not mood_alive(db, s) or not status_visible(db, s, u): raise HTTPException(404, NO_MOOD)
+        kind, ref = "post", {"type": "mood", "id": s.id, "hue": 260}   # no words of the Mood are kept in the chat: the title is made on each read
     else:
         l = db.get(M.Loop, b.id)
         if not l or l.owner_id != u.id: raise HTTPException(404, "Loop not found")  # Draft Bridge: own loops only
@@ -1105,12 +1105,16 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
 def mood_snippet(s: M.Status) -> str:
     return (s.text or "")[:60] or {"photo": "A photo Mood", "video": "A video Mood", "voice": "A voice Mood"}.get(s.kind, "A Mood")
 
+def mood_alive(db: Session, s: M.Status | None) -> bool:
+    """A Mood lives by its OWNER's lifetime setting, so it ends at the same moment for every reader."""
+    from .moments import mood_life_ms
+    return bool(s) and s.at > M.now_ms() - mood_life_ms(db, s.id, mood_ttl(db, db.get(M.User, s.user_id)))
+
 def mood_ref_for(db: Session, r: dict, me: M.User) -> dict:
     """A shared Mood shows to a reader only while it lives and the reader may see it (its circle, blocks, leaving, its owner's choices);
     otherwise the card says it has ended. Nothing kept at sharing time reaches someone who couldn't see the Mood."""
-    from .moments import mood_life_ms
     s = db.get(M.Status, str(r.get("id") or ""))
-    ok = bool(s) and s.at > M.now_ms() - mood_life_ms(db, s.id, mood_ttl(db, me)) and status_visible(db, s, me)
+    ok = mood_alive(db, s) and status_visible(db, s, me)
     return {"type": "mood", "id": r.get("id"), "title": mood_snippet(s) if ok else NO_MOOD, "hue": r.get("hue", 260), **({} if ok else {"gone": True})}
 
 MOOD_MAX_HOURS = 72

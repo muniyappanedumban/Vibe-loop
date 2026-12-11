@@ -54,3 +54,14 @@ def test_switches_registered_off():
     from app.config_resolver import BASE
     from app.feature_registry import META
     for k in ("sharedMoods", "moodInsights"): assert BASE["features"][k] is False and META[k][1] == "vibeloop7"
+
+
+def test_the_chat_row_keeps_no_words_of_the_mood(client, riya, on):
+    """vibeloop8 MED: only {type, id, hue} is stored; the Mood's words are made on each read, so nothing outlives the Mood."""
+    on("sharedMoods")
+    from app import models as M
+    from app.db import SessionLocal
+    a1 = u(client, "u1"); sid = client.post("/status", headers=a1, json={"kind": "text", "text": "secret chai"}).json()["id"]
+    mid = client.post("/bridge/share", headers=a1, json={"convId": "cv_u1", "type": "mood", "id": sid}).json()["id"]
+    with SessionLocal() as db: ref = db.get(M.ChatMsg, mid).ref
+    assert ref == {"type": "mood", "id": sid, "hue": 260} and "secret" not in str(ref)
