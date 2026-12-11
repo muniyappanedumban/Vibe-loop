@@ -70,6 +70,7 @@ PUBLIC = {
     "GET /errors/catalog",
     "GET /f/{code}",
     "GET /geo/pin/{pin}",
+    "GET /geo/districts/{did}/pins",      # 84a3b6ee9: the PIN codes of one district for the place picker; public reference data, no person
     "GET /geo/states",
     "GET /geo/states/{code}/districts",
     "GET /geo/zones-of",
