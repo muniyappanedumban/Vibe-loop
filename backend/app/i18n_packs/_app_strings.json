@@ -7383,5 +7383,6 @@
   "app.screens.QrPairApprove.checking": "Checking the code…",
   "app.screens.QrPairApprove.warn": "It will be signed in to your account as you. If you did not just show this code yourself, tap Deny.",
   "app.screens.QrPairApprove.deny": "Deny",
-  "app.screens.QrPairApprove.approve": "Approve"
+  "app.screens.QrPairApprove.approve": "Approve",
+  "app.screens.Studio.reel_suggest": "Suggest hashtags and captions"
 }

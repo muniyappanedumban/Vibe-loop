@@ -144,8 +144,9 @@ WRITE_LIMITS = {
     "search":         (120, 3000, 60),     # search v3 queries per minute (typing-as-you-search included)
     "search_page":    (60, 1500, 60),      # R187: "show more" pages of one search kind per minute (a late page reads more rows)
     "private_link":   (30, 300, 60),       # L744: making or opening a private share link, per minute
-    "lead_reveal":    (30, 300, 60),
-    "handoff":        (30, 300, 60),       # owner 12 Dec (e): sending text/files to your own devices, per minute       # L1452: revealing a lead's masked phone/email, per minute
+    "lead_reveal":    (30, 300, 60),       # L1452: revealing a lead's masked phone/email, per minute
+    "handoff":        (30, 300, 60),       # owner 12 Dec (e): sending text/files to your own devices, per minute
+    "reelsuggest":    (30, 300, 60),       # owner 12 Dec (c): reel hashtag/caption suggestions, per minute
     "pref":           (120, 1200, 3600),   # content preferences (Not interested, mute, hide)
     "promo_event":    (300, 30000, 3600),
     "coupon":         (20, 400, 3600),    # trying coupon codes

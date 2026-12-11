@@ -1482,6 +1482,7 @@ from . import group_call_rooms; app.include_router(group_call_rooms.router)  # #
 from . import routes_leadforms; app.include_router(routes_leadforms.router)  # HGV2-13 lead forms (features.leadForms)
 from . import device_handoff; app.include_router(device_handoff.router)  # owner 12 Dec (e): send to my devices (deviceHandoff OFF)
 from . import device_qr_pair; app.include_router(device_qr_pair.router)  # owner 12 Dec (e): sign the web app in by QR from your phone (qrPair OFF)
+from . import reel_suggest; app.include_router(reel_suggest.router)  # owner 12 Dec (c): reel hashtag/caption suggestions (reelSuggest OFF)
 from . import lead_billing as _lead_billing; app.include_router(_lead_billing.router)  # #347 lead billing, join caps, limits
 from . import lead_invites as _lead_invites; app.include_router(_lead_invites.router)  # bulk group invitations from lead forms (accept/decline, ≤1,000 per batch)
 from . import routes_sealed; app.include_router(routes_sealed.router)  # #54 Sealed E2EE key directory (features.sealed)
