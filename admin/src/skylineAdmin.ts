@@ -35,8 +35,3 @@ export function previewGround(mod: SkyMod, mode: SkyMode): string {
   const a = (h: string) => `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},0.35)`;
   return GLOWS[mod].map(([c, x, y]) => `radial-gradient(45% 45% at ${x}% ${y}%, ${a(c)}, transparent 70%)`).join(', ') + `, ${GLASS_BASE}`;
 }
-
-type Base = { features?: Record<string, unknown>; appearance?: { skyline?: { legacyDesigns?: unknown } } } | null | undefined;
-/** Theme Studio (and the older designs in it) retires in the same change that turns Skyline ON: Skyline on for everyone in the base
- *  layer AND "keep the older designs" switched off. Until then it stays where it is (owner: no early removal). */
-export const themeStudioRetired = (base: Base) => base?.features?.skyline === true && base?.appearance?.skyline?.legacyDesigns === false;

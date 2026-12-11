@@ -23,8 +23,16 @@ def put_base(c, admin, **appearance):
     return r
 
 
-def test_off_by_default_and_nobody_gets_glass(client, riya, admin):
-    assert BASE["features"]["skyline"] is False and BASE["appearance"]["skyline"] == {"legacyDesigns": True}
+def test_on_by_default_without_the_older_designs(client, riya, admin):
+    """Owner 12 Dec: Skyline ON for everyone; the eleven older designs are no longer sent."""
+    assert BASE["features"]["skyline"] is True and BASE["appearance"]["skyline"] == {"legacyDesigns": False}
+    c = cfg(client, riya)
+    assert c["features"]["skyline"] is True and c["theme"]["skyline"] is True and "designs" not in c["theme"]
+
+
+def test_switched_off_nobody_gets_glass(client, riya, admin, monkeypatch):
+    from app.cache import cache
+    monkeypatch.setitem(BASE["features"], "skyline", False); cache.clear()
     put_base(client, admin, modes={"social": ["light", "dark", "glass"], "chat": ["glass"]}, defaults={"social": "glass", "chat": "glass"})
     c = cfg(client, riya)
     assert c["features"]["skyline"] is False and "skyline" not in c["theme"]
@@ -32,9 +40,9 @@ def test_off_by_default_and_nobody_gets_glass(client, riya, admin):
     assert c["appearance"]["defaults"] == {"social": "system", "chat": "system"}
 
 
-def test_one_person_gets_skyline_with_glass_and_others_do_not(client, riya, u1, admin, monkeypatch):
+def test_off_for_all_one_person_still_gets_skyline_with_glass(client, riya, u1, admin, monkeypatch):
     from app.cache import cache
-    monkeypatch.setitem(BASE["features"], "access_v2", True); cache.clear()
+    monkeypatch.setitem(BASE["features"], "skyline", False); monkeypatch.setitem(BASE["features"], "access_v2", True); cache.clear()
     put_base(client, admin, modes={"social": ["light", "dark", "glass"]})
     r = client.post("/admin/access/grants", headers=admin, json={"subject": "user", "subjectId": "usr_riya", "feature": "skyline", "model": "free", "reason": "Skyline device check"})
     assert r.status_code == 200, r.text
@@ -44,13 +52,11 @@ def test_one_person_gets_skyline_with_glass_and_others_do_not(client, riya, u1, 
     assert theirs["features"]["skyline"] is False and "glass" not in theirs["appearance"]["modes"]["social"]
 
 
-def test_legacy_designs_stay_until_staff_retire_them_for_skyline_people(client, riya, admin, monkeypatch):
-    from app.cache import cache
-    monkeypatch.setitem(BASE["features"], "skyline", True); cache.clear()
-    assert "designs" in cfg(client, riya)["theme"]          # the older designs are still served alongside Skyline
-    put_base(client, admin, skyline={"legacyDesigns": False})
+def test_the_older_designs_come_back_only_if_staff_ask(client, riya, admin):
+    assert "designs" not in cfg(client, riya)["theme"]
+    put_base(client, admin, skyline={"legacyDesigns": True})
     c = cfg(client, riya)
-    assert c["theme"]["skyline"] is True and "designs" not in c["theme"]
+    assert c["theme"]["skyline"] is True and "designs" in c["theme"]
 
 
 def test_bad_skyline_settings_are_refused(client, admin):

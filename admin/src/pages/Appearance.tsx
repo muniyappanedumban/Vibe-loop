@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { With } from './SmallCards';
 import { api, useApi } from '../api';
-import { LABELS as L, SKY, previewGround, themeStudioRetired, type SkyMod, type SkyMode } from '../skylineAdmin';
+import { LABELS as L, SKY, previewGround, type SkyMod, type SkyMode } from '../skylineAdmin';
 
 type Mode = 'light' | 'dark' | 'system' | 'schedule' | 'glass';
 type Preset = { id: string; name: string; kind: string; color?: string; colors?: string[]; image?: string; tint?: string; tintOpacity?: number };
@@ -57,12 +57,10 @@ export function AppearancePage() {
       <Card title={`${L.design} design`}>
         <label><input type="checkbox" checked={sky === true} onChange={e => setSky(e.target.checked)} /> {L.design} for everyone this layer covers</label>
         <p className="muted small">Off by default. For one person or a group first, use Access grants (feature "skyline"); place rules and rollout work as for any switch.</p>
-        <label><input type="checkbox" checked={val('skyline')?.legacyDesigns !== false} onChange={e => setAp({ ...ap, skyline: { legacyDesigns: e.target.checked } })} /> Keep the older designs for people who have {L.design}</label>
-        <p className="muted small">Leave on until {L.design} is checked on phones. The {L.glass.toLowerCase()} mode below is sent only to people who have {L.design}. Previews below use the real {L.design} colours; a dimmed one is a mode people can't pick.</p>
+        <p className="muted small">The {L.glass.toLowerCase()} mode below is sent only to people who have {L.design}. Previews below use the real {L.design} colours; a dimmed one is a mode people can't pick.</p>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginTop: 8 }}>
           {(['glow', 'hush'] as const).flatMap(m => (['light', 'dark', 'glass'] as const).map(md => <SkyPreview key={m + md} mod={m} mode={md} off={!(val('modes')?.[m === 'glow' ? 'social' : 'chat'] ?? MODES).includes(md)} />))}
         </div>
-        <p className="muted small">{themeStudioRetired(layers.data.layers.base) ? `${L.studio} is retired: ${L.design} is on for everyone and the older designs are off.` : `${L.studio} stays until ${L.design} is on for everyone in base and "keep the older designs" is off; then this page is the only theme manager.`}</p>
       </Card>
       <Card title="Motion">
         <label><input type="checkbox" checked={motion !== false} onChange={e => setMotion(e.target.checked)} /> Animations on (master switch: off stops every motion, games included)</label><br />
