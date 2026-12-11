@@ -230,13 +230,17 @@ def repost_cards(db: Session, u: M.User, sparks: list) -> dict:
     from .routes_media import blink_url, spark_out
     from . import look_recipe
     keys = {f"{s.author_id}:{s.id}": s.id for s in sparks}
-    out = {}
+    shown = []
     for kv in db.scalars(select(M.KV).where(M.KV.ns == BR_NS, M.KV.key.in_(list(keys)))):
         o = db.get(M.Spark, str((kv.value or {}).get("of"))) if isinstance(kv.value, dict) else None
         if not blink_showable(db, o, u): continue
         a = db.get(M.User, o.author_id)
         if not a or gone_for(u, a): continue
-        look = look_recipe.blinks(db, u, [o]).get(o.id, {})
-        out[keys[kv.key]] = {"id": o.id, "mediaUrl": blink_url(o), "hue": o.hue, "lens": o.lens, "place": spark_out(o)["place"],
+        shown.append((keys[kv.key], o, a))
+    looks = look_recipe.blinks(db, u, [o for _, o, _ in shown])   # one read for the whole tray
+    out = {}
+    for rid, o, a in shown:
+        look = looks.get(o.id, {})
+        out[rid] = {"id": o.id, "mediaUrl": blink_url(o), "hue": o.hue, "lens": o.lens, "place": spark_out(o)["place"],
                              "layers": look.get("layers") or [], "author": {"id": a.id, "handle": a.handle, "name": a.name}}
     return out
