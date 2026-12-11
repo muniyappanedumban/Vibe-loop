@@ -1,6 +1,7 @@
 // R190 Skyline, Search (owner's choice 1): a rounded search pill with the search mark, quiet section titles, Skyline card corners.
 // Pure: the screen passes useSkyline('glow'); null (skyline OFF) gives null, and the screen keeps today's look.
-type Sky = { c: { surface2: string; ink: string; inkSoft: string; line: string }; type: { body: object; h3: object }; radius: { pill: number; card: number }; space: { md: number; l: number }; font: { heading: string } } | null;
+import type { useSkyline } from '../theme/skylineHooks';
+type Sky = ReturnType<typeof useSkyline>;
 
 export function searchLook(sky: Sky) {
   if (!sky) return null;

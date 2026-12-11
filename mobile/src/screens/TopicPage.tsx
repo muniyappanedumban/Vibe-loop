@@ -12,7 +12,7 @@ const K = 'app.screens.TopicPage.';
 type Page = { topic: string; items: any[]; next: string | null };
 
 export function TopicPage({ navigation, route }: any) {
-  const sk = searchLook(useSkyline('glow') as any);   // R190 Skyline (OFF = today's look)
+  const sk = searchLook(useSkyline('glow'));   // R190 Skyline (OFF = today's look)
   const on = useConfig(s => (s.cfg.features as any).topicPages === true);
   const tag = String(route?.params?.tag ?? '').replace(/^#/, '').slice(0, 60);
   const [items, setItems] = useState<any[]>([]); const [next, setNext] = useState<string | null>(null);

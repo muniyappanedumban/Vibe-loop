@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { searchLook } from '../src/lib/searchSkyline';
 
 test('searchLook is null while Skyline is OFF', () => {
-  assert.equal(searchLook(null as any), null);
+  assert.equal(searchLook(null), null);
 });
 
 test('searchLook reads pill, surface and card radius from the Skyline theme', () => {

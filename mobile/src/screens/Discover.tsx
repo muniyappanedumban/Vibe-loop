@@ -35,7 +35,7 @@ import { useSkyline } from '../theme/skylineHooks';
 import { searchLook } from '../lib/searchSkyline';
 
 export function Explore({ navigation }: any) {
-  const sk = searchLook(useSkyline('glow') as any);   // R190 Skyline (OFF = today's look)
+  const sk = searchLook(useSkyline('glow'));   // R190 Skyline (OFF = today's look)
   useLiveSync(); const spot = useConfig(s => spotlightOn(s.cfg.features));   // R164 (OFF)
   const vid = useConfig(s => vibeIdOn(s.cfg.features)); const stars = useConfig(s => constellationOn(s.cfg.features));   // R167-01, R167-04 (OFF)
   const trace = useConfig(s => vibeTraceOn(s.cfg.features)); const caps = useConfig(s => vibeCapsuleOn(s.cfg.features)); const arch = useConfig(s => vibeArchiveOn(s.cfg.features)); const flowOn = useConfig(s => vibeFlowOn(s.cfg.features));   // R167-07/08/10/15 (OFF)
