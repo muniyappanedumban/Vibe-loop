@@ -28,9 +28,11 @@ def emergency(off):
 
 @pytest.fixture(autouse=True)
 def clean():
+    with SessionLocal() as db: was = db.get(M.User, "usr_riya").state
     place_rule({}); emergency(False)
     yield
     place_rule({}); emergency(False)
+    lives_in("usr_riya", was)      # put riya's state back for later tests
 
 
 def test_a_place_off_wins_over_a_persons_allow(client, admin, riya, v2):
