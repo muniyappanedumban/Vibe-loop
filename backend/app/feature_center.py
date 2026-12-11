@@ -181,6 +181,8 @@ BASE["features"].setdefault("flameBadges", False); META.setdefault("flameBadges"
 BASE["features"].setdefault("moodTimeline", False); META.setdefault("moodTimeline", ("glow", "vibeloop7", "normal", []))
 # L1567 (register): a push when a Chat Flame ends tonight. OFF until approved.
 # L1531 (register): proven reports of sealed Hush messages (message franking). OFF until approved.
+# L1514 (register): sealed sender: the server delivers sealed Hush messages without learning who sent them. OFF until approved.
+BASE["features"].setdefault("sealedSender", False); META.setdefault("sealedSender", ("hush", "vibeloop7", "high", ["e2ee"]))
 BASE["features"].setdefault("messageFranking", False); META.setdefault("messageFranking", ("hush", "vibeloop7", "high", ["e2ee"]))
 BASE["features"].setdefault("flameExpiryPush", False); META.setdefault("flameExpiryPush", ("hush", "vibeloop7", "normal", ["addons.hush.chatStreak"]))
 # R187 s21: repost a public Blink, crediting the original (owner rule via the coordinator, 11 Dec). OFF until approved.
