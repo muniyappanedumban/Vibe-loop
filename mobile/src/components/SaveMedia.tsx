@@ -1,6 +1,6 @@
 // A Drop's menu: save its photo or video, and the author's "others may save this" (features.mediaDownloads, OFF; server media_rights.py).
 // What the server wouldn't hand over isn't offered.
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { Icon } from './Icon';
@@ -14,14 +14,20 @@ type Options = { mine: boolean; downloads: boolean; items: Item[]; cleanFree?: b
 export function SaveMedia({ postId, done }: { postId: string; done: () => void }) {
   const me = useSession(s => s.activeId); const [def, setDef] = useState<boolean | null>(null); const [o, setO] = useState<Options | null>(null); const [at, setAt] = useState(0); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const path = `/posts/${encodeURIComponent(postId)}`;
+  // L1468: the author's other per-Drop choices (remix and embed), from the one share-settings answer
+  const embedOn = useSwitch('publicSite.embed'); const [share, setShare] = useState<{ allowDuets: boolean; allowEmbed: boolean } | null>(null);
   useEffect(() => {
     setO(null); setAt(0); setErr(null); if (!online()) return; let live = true; const who = scope();
     call<Options>('GET', `${path}/download-settings`).then(r => { if (live && same(who)) setO(r); if (live && same(who) && r.mine) call<{ allow: boolean }>('GET', '/me/downloads-default').then(d => { if (live && same(who)) setDef(d.allow); }).catch(() => {}); }).catch(() => {}); return () => { live = false; };   // no answer: nothing is offered
   }, [path, me]);
+  useEffect(() => { setShare(null); if (!o?.mine || !online()) return; let live = true; const who = scope();
+    call<{ allowDuets: boolean; allowEmbed: boolean }>('GET', `${path}/share-settings`).then(r => { if (live && same(who)) setShare(r); }).catch(() => {}); return () => { live = false; }; }, [path, o?.mine]);
   if (!o) return null;
   const run = async (fn: () => Promise<void>) => { if (busy) return; setBusy(true); setErr(null); const who = scope(); try { await fn(); } catch (e: any) { if (same(who)) setErr(e?.message ?? $t("app.components.SaveMedia.failed", "That didn't work. Try again.")); } finally { setBusy(false); } };
   const allow = () => run(async () => { const who = scope(), r = await call<{ downloads: boolean }>('PUT', `${path}/download-settings`, { downloads: !o.downloads }); if (same(who)) setO({ ...o, downloads: r.downloads }); });
   const save = (how: string) => run(async () => { const who = scope(), r = await call<{ url: string }>('GET', `${path}/download?item=${it.item}${how}`); if (!same(who)) return; await Linking.openURL(useSession.getState().apiUrl + r.url); done(); });
+  const setRemix = () => run(async () => { if (!share) return; const who = scope(), r = await call<{ allowDuets: boolean }>('PUT', `${path}/duet-settings`, { allow: !share.allowDuets }); if (same(who)) setShare({ ...share, allowDuets: r.allowDuets }); });
+  const setEmbed = () => run(async () => { if (!share) return; const who = scope(), r = await call<{ allowEmbed: boolean }>('PUT', `${path}/embed-settings`, { allow: !share.allowEmbed }); if (same(who)) setShare({ ...share, allowEmbed: r.allowEmbed }); });
   const setDefault = () => run(async () => { const who = scope(), r = await call<{ allow: boolean }>('PUT', '/me/downloads-default', { allow: !def }); if (same(who)) setDef(r.allow); });
   const it = o.items[at] ?? o.items[0]; const video = it?.kind === 'video';
   const row = (label: string, go: () => void, sw?: boolean) => <Pressable key={label} disabled={busy} onPress={go} accessibilityRole={sw === undefined ? 'button' : 'switch'} accessibilityState={sw === undefined ? { disabled: busy } : { checked: sw, disabled: busy }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: S.md, paddingVertical: 11, minHeight: 44, opacity: busy ? 0.6 : 1 }}>
@@ -33,6 +39,8 @@ export function SaveMedia({ postId, done }: { postId: string; done: () => void }
     {it?.clean && !o.mine ? row($t("app.components.SaveMedia.save_clean", "Save without watermark"), () => save('&clean=1')) : null}
     {it?.review ? <Text style={[T.small, { paddingHorizontal: S.md, paddingBottom: S.sm }]}>{$t("app.components.SaveMedia.review", "Your payment is under review. You don’t need to pay again.")}</Text> : null}
     {o.mine && o.items.length ? row($t("app.components.SaveMedia.others", "Others may save this"), allow, o.downloads) : null}
+    {o.mine && share ? row($t("app.components.SaveMedia.remix", "Others may remix this (duet and stitch)"), setRemix, share.allowDuets) : null}
+    {o.mine && share && embedOn ? row($t("app.components.SaveMedia.embed", "Other websites may show this"), setEmbed, share.allowEmbed) : null}
     {o.mine && def !== null ? row($t("app.components.SaveMedia.others_default", "New Drops: others may save my media"), setDefault, def) : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, paddingHorizontal: S.md, paddingBottom: S.sm }]}>{err}</Text> : null}
   </>;
