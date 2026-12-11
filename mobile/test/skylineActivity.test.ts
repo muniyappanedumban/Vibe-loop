@@ -18,3 +18,10 @@ test('SpeakUp: category pills while ON, chips while OFF', () => {
   assert.match(body, /const sky = useSkyline\('glow'\)/);
   assert.match(body, /sky \? <View[^>]*><SkylinePills [\s\S]*?: <View[^>]*>\{cats\.map/);
 });
+test('ProductView: accent price and divider reviews while ON, today\'s look while OFF', () => {
+  const hub = readFileSync('src/screens/Hub.tsx', 'utf8');
+  const body = hub.slice(hub.indexOf('export function ProductView('));
+  assert.ok(body.indexOf("const skyP = useSkyline('glow')") < body.indexOf('if (!storeOn) return'));
+  assert.match(body, /skyP \? \[T\.h1, \{ color: skyP\.c\.accent/);
+  assert.match(body, /: \{ marginBottom: 8 \}\}>/);
+});
