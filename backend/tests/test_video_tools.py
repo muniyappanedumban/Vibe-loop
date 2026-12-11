@@ -15,3 +15,10 @@ def test_quality_and_unchanged_default():
     base = render.build_cmd("in.mp4", "o.mp4", {}, False)
     assert base[base.index("-crf") + 1] == "23" and "eq=" not in base[base.index("-vf") + 1]
     assert render.build_cmd("in.mp4", "o.mp4", {"quality": "hd"}, False)[render.build_cmd("in.mp4", "o.mp4", {"quality": "hd"}, False).index("-crf") + 1] == "20"
+
+
+def test_rendered_video_is_capped_at_60fps():
+    """Owner bug 12 Dec: 120/240 fps slow-motion uploads played at about half speed on Android; the render caps them at 60."""
+    from app import render
+    cmd = render.build_cmd("in.mp4", "out.mp4", {}, True)
+    assert cmd[cmd.index("-fpsmax") + 1] == "60" and cmd.index("-fpsmax") < cmd.index("out.mp4")
