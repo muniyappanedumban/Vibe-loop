@@ -42,3 +42,10 @@ export function grouped(sections: Section[], query = ''): Group[] {
   }
   return CATEGORIES.map(([key], i) => ({ n: i + 1, key, sections: [...(out.get(key)?.values() ?? [])] })).filter(g => g.sections.length);
 }
+
+/** R190 Skyline: the icon each category shows (names from components/Icon). */
+export const CATEGORY_ICON: Record<string, string> = {
+  account: 'user', personal: 'user', region: 'globe', privacy: 'eye', hush: 'lock', glow: 'spark', notify: 'bell', display: 'palette',
+  media: 'image', security: 'shield', location: 'pin', payments: 'wallet', creator: 'star', business: 'shop', ads: 'chart',
+  a11y: 'heart', help: 'chat', legal: 'book',
+};

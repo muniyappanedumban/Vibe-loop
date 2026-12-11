@@ -7,7 +7,10 @@ import { t as $t, useConfig } from '../lib/config';
 import { call, online } from '../lib/api';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Btn, Segmented, ToggleRow, Field } from '../components/UI';
-import { grouped, CATEGORIES } from '../lib/settingsGroups';
+import { grouped, CATEGORIES, CATEGORY_ICON } from '../lib/settingsGroups';
+import { View, Pressable, TextInput, StyleSheet } from 'react-native';
+import { Icon } from '../components/Icon';
+import { useSkyline } from '../theme/skylineHooks';
 
 import type { Section } from '../lib/settingsGroups';
 
@@ -65,6 +68,8 @@ export function VibeControl({ navigation }: any) {
   useEffect(load, []);
   const [q, setQ] = useState(''); const [open, setOpen] = useState<string | null>(null);
   const groups = grouped((secs ?? []).filter(x => onSide(x.id, side)), q);
+  const sky = useSkyline('glow');
+  if (sky && secs) return <SkySettings sky={sky} groups={groups} q={q} setQ={setQ} open={open} setOpen={setOpen} navigation={navigation} onRefresh={load} />;
   return (
     <Screen onRefresh={load}>
       <Header title={$t('app.screens.VibeControl.title', 'VibeControl')} sub={$t('app.screens.VibeControl.sub', 'Every setting of yours, in one place')} />
@@ -91,6 +96,50 @@ export function VibeControl({ navigation }: any) {
         );
       })}
       {side !== 'hush' ? <><SaveMediaDefault /><HiddenFilters /></> : null}
+    </Screen>
+  );
+}
+
+/** R190 Skyline, settings choice 1 (owner pick): a numbered list, a tinted icon tile per category, search on top. Same rows and same
+ *  rules as above (grouped(), hidden unavailable rows, held rows with their reason); only the look changes. */
+function SkySettings({ sky, groups, q, setQ, open, setOpen, navigation, onRefresh }: { sky: NonNullable<ReturnType<typeof useSkyline>>; groups: ReturnType<typeof grouped>; q: string; setQ: (v: string) => void; open: string | null; setOpen: (v: string | null) => void; navigation: any; onRefresh: () => void }) {
+  const { c, type, radius, space } = sky;
+  return (
+    <Screen onRefresh={onRefresh} background={<View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]} />}>
+      <Text style={[type.display, { color: c.ink, fontFamily: sky.font.heading, marginTop: space.sm, marginBottom: space.md }]} accessibilityRole="header">{$t('app.screens.VibeControl.title', 'VibeControl')}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, height: 46, borderRadius: radius.pill, paddingHorizontal: space.l, backgroundColor: c.surface, borderWidth: sky.glass ? 1 : 0, borderColor: c.line, marginBottom: space.md }}>
+        <Icon name="search" size={18} color={c.inkSoft} />
+        <TextInput value={q} onChangeText={setQ} placeholder={$t('app.screens.VibeControl.search', 'Search settings')} placeholderTextColor={c.inkSoft} autoCorrect={false}
+          accessibilityLabel={$t('app.screens.VibeControl.search', 'Search settings')} keyboardAppearance={sky.mode === 'light' ? 'light' : 'dark'} style={[type.body, { flex: 1, color: c.ink }]} />
+      </View>
+      {!groups.length ? <Text style={[type.bodySm, { color: c.inkSoft }]}>{$t('app.screens.VibeControl.no_match', 'No setting matches.')}</Text> : null}
+      {groups.map(g => {
+        const isOpen = !!q.trim() || open === g.key; const label = $t('app.screens.VibeControl.cat.' + g.key, CATEGORIES[g.n - 1][1]);
+        return (
+          <View key={g.key} style={{ borderBottomWidth: 1, borderBottomColor: c.line }}>
+            <Pressable onPress={() => setOpen(isOpen && !q.trim() ? null : g.key)} accessibilityRole="button" accessibilityState={{ expanded: isOpen }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56 }}>
+              <View style={{ width: 34, height: 34, borderRadius: radius.chip + 1, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name={(CATEGORY_ICON[g.key] ?? 'gear') as any} size={17} color={c.accent} /></View>
+              <Text style={[type.bodySm, { flex: 1, color: c.ink }]}><Text style={[type.small, { color: c.inkSoft, fontWeight: '700' }]}>{g.n}. </Text>{label}</Text>
+              <Icon name="chevron" size={16} color={c.inkSoft} />
+            </Pressable>
+            {isOpen ? g.sections.map(sec => (
+              <View key={sec.id} style={{ paddingLeft: 46, paddingBottom: space.sm }}>
+                <Text style={[type.tiny, { color: c.inkSoft, marginTop: space.xs }]}>{sec.name}</Text>
+                {sec.settings.map(x => {
+                  const to = x.may ? OPENS[x.change] : undefined; const v = shown(x.value);
+                  return <Pressable key={x.id} disabled={!to} onPress={to ? () => navigation.navigate(to[0], to[1]) : undefined} accessibilityRole={to ? 'button' : undefined}
+                    style={{ minHeight: 44, justifyContent: 'center', paddingVertical: space.xs }}>
+                    <Text style={[type.bodySm, { color: c.ink }]}>{x.name}</Text>
+                    <Text style={[type.small, { color: c.inkSoft }]}>{x.may ? v : `${v ? v + ' · ' : ''}${WHY(x.why ?? '')}`}</Text>
+                  </Pressable>;
+                })}
+              </View>
+            )) : null}
+          </View>
+        );
+      })}
     </Screen>
   );
 }
