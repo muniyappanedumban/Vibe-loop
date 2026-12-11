@@ -51,6 +51,7 @@ import { HookRow, type HookPick } from '../components/HookRow'; import { withHoo
 import { useSocial } from '../store/useSocial';
 import { blinkAudience, draftHasChoice, BLINK_NOT_YET } from '../lib/blinkAudience';
 import { call, online, useSession } from '../lib/api';
+import { countFaces, shouldNudge } from '../lib/faceCount';
 import { arrived, retryId } from '../lib/retryId';
 import { uid } from '../lib/util';
 import { enqueue, isNetworkError } from '../lib/outbox';
@@ -178,6 +179,8 @@ export function NewPost({ navigation, route }: any) {
   useEffect(() => { if (!tagMemOn) return; let live = true; loadTags(tagAccount).then(l => { if (live) setMyTags(l); }); return () => { live = false; }; }, [tagAccount, tagMemOn]);
   const tagOffer = tagMemOn ? offerTags(myTags, text).slice(0, 8) : [];
   // Owner 12 Dec (c): hashtag and caption ideas from our server, rule-based (features.reelSuggest, OFF); asked only when tapped
+  const faceNudgeOn = useSwitch('faceTagNudge') && mentOn; const [faces, setFaces] = useState<number | null>(null);
+  useEffect(() => { setFaces(faceNudgeOn && local?.kind === 'image' && local.uri ? countFaces(local.uri) : null); }, [faceNudgeOn, local?.uri, local?.kind]);
   const sugOn = useSwitch('reelSuggest'); const [sug, setSug] = useState<{ hashtags: string[]; captions: string[] } | null>(null);
   const askSug = () => { call<{ hashtags: string[]; captions: string[] }>('POST', '/reels/suggest', { text }).then(setSug).catch(() => setSug({ hashtags: [], captions: [] })); };
 
@@ -490,6 +493,7 @@ export function NewPost({ navigation, route }: any) {
         {mode === 'post' ? <WriteHelp idea={text} kinds={['caption', 'description', 'title']} use={$t("app.screens.Studio.use_text", "Add to my text")} onUse={v => { setText(x => (x.trim() ? `${x.trimEnd()}\n\n${v}` : v).slice(0, 2200)); setAiText(true); }} /> : null}
         {tags.length ? <Mo motionKey="glow.r72_create_make_hashtag_suggest_fan" trigger={tags.length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: -4, marginBottom: 10 }}>{tags.map(t => <Tag key={t} label={t} color={t.startsWith('@') ? C.pink : C.violet} bg={t.startsWith('@') ? C.pinkSoft : C.violetSoft} />)}</View></Mo> : null}
         {tagOffer.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>{tagOffer.map(t => <Chip key={'m' + t} label={t} onPress={() => setText(addTag(text, t, capMax))} />)}</View> : null}
+        {faceNudgeOn && shouldNudge(faces, text) ? <View style={{ flexDirection: 'row', marginBottom: 10 }}><Chip label={$t('app.screens.Studio.face_nudge', '{n} people in this photo. Tag them?').replace('{n}', String(faces))} onPress={() => setText((text.trimEnd() + ' @').slice(0, capMax))} /></View> : null}
         {sugOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
           <Chip label={$t('app.screens.Studio.reel_suggest', 'Suggest hashtags and captions')} onPress={askSug} />
           {sug?.hashtags.map(t => <Chip key={'s' + t} label={t} onPress={() => setText(addTag(text, t, capMax))} />)}
