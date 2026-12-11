@@ -909,6 +909,13 @@
   "place": "Ads",
   "status": "development"
  },
+ "adsPrepayFull": {
+  "name": "Pay before the ad starts",
+  "purpose": "A campaign starts only when the ad wallet covers its whole budget",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
  "adworks.planner": {
     "name": "Campaign planner",
     "purpose": "A month calendar of a business's campaigns",

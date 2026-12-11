@@ -617,6 +617,7 @@ learnRouteGlow|Learn Route in Glow|Learn Route integration in Glow
 learnRouteNotify|Learn Route notifications|Learning notifications
 learnRouteAds|Learn Route advertisements|Learning-related advertisements
 adsManager|Ads Manager|Master switch for advertisers
+adsPrepayFull|Pay before the ad starts|A campaign starts only when the ad wallet covers its whole budget
 adworks.ctaByGoal|Buttons by goal|An ad's button must fit its campaign goal
 rootedWarning|Rooted phone warning|A warning in Login & security when the phone looks rooted or jailbroken
 adworks.qrConnect|Campaign QR codes|A QR code for an approved ad that opens its own website, app, group or lead form

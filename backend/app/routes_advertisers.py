@@ -593,6 +593,15 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if c.pricing == "cpm" and BILL.can_spend(db, c.advertiser_id, 1, now) < 1 and not AP.is_house(db, c): return False  # no wallet + credit left, or monthly spend limit reached (R170: house campaigns have no wallet)
     return True
 
+def prepaid_enough(db: Session, c: A.Campaign, now: int) -> bool:
+    """R191 addendum (features.adsPrepayFull, OFF: as today): a per-impression campaign starts only when the wallet can pay its whole
+    remaining budget. A fixed price is already taken in full at the start; a house campaign is never charged."""
+    from .realtime import feature
+    if feature(db, None, "adsPrepayFull") is not True or c.pricing != "cpm" or AP.is_house(db, c): return True
+    left = max(0, int(c.budget or 0) - int(c.spent or 0))
+    return left == 0 or BILL.can_spend(db, c.advertiser_id, left, now) >= left
+
+
 def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
     """approved → active at start time (fixed price is charged in full then); active → completed at end / budget spent."""
     if c.status in ("approved", "active") and prohibited((c.targeting or {}).get("category")):      # before any charge (a fixed price is taken at the start)
@@ -608,6 +617,7 @@ def start_if_due(db: Session, c: A.Campaign, now: int) -> bool:
         if stopped(db) or HOLD.off(db, c.advertiser_id): return False  # it stays approved, and starts later
         if _no_sale(db, c): return False  # before the charge: it stays approved, and starts if the deletion is cancelled
         if c.pricing == "fixed": _start_fixed(db, c, now); return True      # rows locked: the caller commits now
+        if not prepaid_enough(db, c, now): return False      # R191: pay before the ad starts (adsPrepayFull): it stays approved until funded
         db.flush()      # a pause committed since it was read is never overwritten
         went = db.execute(A.Campaign.__table__.update().where(A.Campaign.id == c.id, A.Campaign.status == "approved").values(status="active")).rowcount; db.refresh(c)
         if went and (now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget)): c.status = "completed"
@@ -655,7 +665,7 @@ def would_run(db: Session, c: A.Campaign, now: int) -> bool:
     """What start_if_due would make of it, without doing it: looking starts and charges nothing."""
     from .reach_stop import stopped
     if stopped(db) or prohibited((c.targeting or {}).get("category")) or now >= c.end_at or (c.pricing == "cpm" and c.spent >= c.budget): return False
-    return c.status == "active" or (now >= c.start_at and (c.pricing != "fixed" or c.spent >= c.budget or BILL.can_spend(db, c.advertiser_id, c.budget, now) >= c.budget))
+    return c.status == "active" or (now >= c.start_at and prepaid_enough(db, c, now) and (c.pricing != "fixed" or c.spent >= c.budget or BILL.can_spend(db, c.advertiser_id, c.budget, now) >= c.budget))
 
 
 def sponsorable(p, owner_id) -> bool:
