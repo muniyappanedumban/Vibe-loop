@@ -43,3 +43,23 @@ def test_a_page_is_refused_with_the_switch_off_and_for_more_than_one_category(cl
         assert r.status_code == 400, r.text
     finally:
         set_features(client, admin, unifiedSearch=False, searchPaging=False)
+
+
+def test_paged_search_is_rate_limited_per_user(client, riya, admin, monkeypatch):
+    from app import ratelimit as RL
+    monkeypatch.setitem(RL.WRITE_LIMITS, "search_page", (1, 1000, 60))
+    _seed()
+    set_features(client, admin, unifiedSearch=True, searchPaging=True)
+    try:
+        assert _ask(client, riya, page=1).status_code == 200
+        assert _ask(client, riya, page=2).status_code == 429      # the second page in this minute: refused for this person
+    finally:
+        set_features(client, admin, unifiedSearch=False, searchPaging=False)
+
+
+def test_more_counts_what_the_finder_returned_so_a_dropped_repeat_never_hides_a_page():
+    from app.search_all import _page_of
+    rows = [{"id": "a"}, {"id": "a"}, {"id": "b"}, {"id": "c"}]          # the finder filled the 4 asked, one row twice
+    page, more = _page_of(rows, 0, 3, 4)
+    assert [x["id"] for x in page] == ["a", "b", "c"] and more is True
+    assert _page_of(rows[:2], 0, 3, 4)[1] is False                       # fewer than asked: the end

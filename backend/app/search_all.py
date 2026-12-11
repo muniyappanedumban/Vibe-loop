@@ -261,16 +261,18 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
     qq = norm(q).lstrip("#@")
     if not qq: return {"q": q, "results": {}, "failed": []}
     want = [c for c in (cats.split(",") if cats else CATS) if c in CATS]
+    paging = _on(db, u, "searchPaging")
     if page:      # R187: more of ONE category (searchPaging, OFF); the same order every time, so a page never repeats an earlier one
-        if not _on(db, u, "searchPaging"): raise HTTPException(404, "Not available")
+        if not paging: raise HTTPException(404, "Not available")
         if len(want) != 1: raise HTTPException(400, "Ask for one category to see more")
+        enforce_write("search_page", u.id, "", db, u)      # a late page reads up to ten times the rows of the first
     out, failed, F, more = {}, [], finders(), {}
     for c in want:
         sp = db.begin_nested()
         try:
-            n = limit * (page + 1) + 1      # one past this page: says whether there is more
+            n = limit * (page + 1) + 1 if paging else limit      # OFF: exactly the query as before
             items = (_businesses(db, u, qq, n, businessCategory) if c == "businesses" else F[c](db, u, qq, n)); sp.commit()
-            items, more[c] = _page_of(items, page, limit)
+            if paging: items, more[c] = _page_of(items, page, limit, n)
             out[c] = [{**x, **({"report": {"targetType": REPORT[c], "targetId": x.get("id")}} if c in REPORT and isinstance(x, dict) and x.get("id") else {})} for x in items]
         except Exception:
             sp.rollback(); failed.append(c)
@@ -280,11 +282,12 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
         from .routes_search2 import save_history
         save_history(db, u, qq, "glow")
     db.commit()
-    return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY, **({"page": page, "more": more} if page or _on(db, u, "searchPaging") else {})}
+    return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY, **({"page": page, "more": more} if paging else {})}
 
 
-def _page_of(items: list, page: int, limit: int) -> tuple[list, bool]:
-    """The page asked, each id once (a finder that lists one row twice never shows it twice), and whether more follow."""
+def _page_of(items: list, page: int, limit: int, asked: int) -> tuple[list, bool]:
+    """The page asked, each id once (a finder that lists one row twice never shows it twice), and whether more follow:
+    more when the finder filled what was asked, counted before the ids are made unique, so dropping a repeat never hides a page."""
     seen, uniq = set(), []
     for x in items:
         k = x.get("id") if isinstance(x, dict) else None
@@ -292,4 +295,4 @@ def _page_of(items: list, page: int, limit: int) -> tuple[list, bool]:
         if k is not None: seen.add(k)
         uniq.append(x)
     start = page * limit
-    return uniq[start:start + limit], len(uniq) > start + limit
+    return uniq[start:start + limit], len(items) >= asked
