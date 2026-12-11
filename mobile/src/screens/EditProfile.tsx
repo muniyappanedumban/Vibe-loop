@@ -88,7 +88,7 @@ export function EditProfile({ navigation, route }: any) {
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.EditProfile.edit_profile", "Edit profile")} sub={sky ? undefined : which === 'chat' ? 'Your Hush face' : 'Your Glow face'}
         right={sky ? <Pressable onPress={save} disabled={busy} accessibilityRole="button" accessibilityLabel={$t("app.screens.EditProfile.save", "Save")} hitSlop={10}>
-          <Text style={{ color: sky.c.accent, fontSize: 15, fontWeight: '700', opacity: busy ? 0.5 : 1 }}>{busy ? 'Saving…' : saved ? 'Saved' : $t("app.screens.EditProfile.save", "Save")}</Text></Pressable> : undefined} />
+          <Text style={{ color: sky.c.accent, fontSize: 15, fontWeight: '700', opacity: busy ? 0.5 : 1 }}>{busy ? $t("app.screens.EditProfile.saving", "Saving…") : saved ? $t("app.screens.EditProfile.saved", "Saved") : $t("app.screens.EditProfile.save", "Save")}</Text></Pressable> : undefined} />
       {sky ? <Pressable onPress={() => pick(which === 'chat' ? 'avatar_chat' : 'avatar_social')} accessibilityRole="button" accessibilityLabel={$t("app.screens.EditProfile.change_photo", "Change photo")}
         style={{ alignSelf: 'center', marginVertical: 12 }}>
         <Avatar name={f.name || me.name} hue={280} size={86} radius={30} uri={(which === 'chat' ? f.avatar_chat : f.avatar_social) ?? (p as any)?.[which === 'chat' ? 'avatar_chat' : 'avatar_social'] ?? undefined} />
@@ -162,7 +162,7 @@ export function EditProfile({ navigation, route }: any) {
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.EditProfile.only_your_display_name_is_needed_everyth", "Only your display name is needed. Everything else is optional.")}</Text>
     </Screen>
     {sky ? null : <View style={{ paddingHorizontal: S.lg, paddingTop: 8, paddingBottom: 16 + ins.bottom, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line }}>
-      <Pop motionKey="glow.edit_profile_save" trigger={saved}><Btn title={busy ? 'Saving…' : saved ? 'Saved' : 'Save profile'} icon="check" disabled={busy} onPress={save} /></Pop>
+      <Pop motionKey="glow.edit_profile_save" trigger={saved}><Btn title={busy ? $t("app.screens.EditProfile.saving", "Saving…") : saved ? $t("app.screens.EditProfile.saved", "Saved") : $t("app.screens.EditProfile.save_profile", "Save profile")} icon="check" disabled={busy} onPress={save} /></Pop>
     </View>}{toast}</KeyboardAvoidingView>
   );
 }

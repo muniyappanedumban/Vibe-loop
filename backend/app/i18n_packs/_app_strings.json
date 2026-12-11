@@ -7272,5 +7272,8 @@
  "app.chat.screens.Me.edit": "Edit",
  "app.chat.screens.Me.share": "Share",
  "app.screens.EditProfile.save": "Save",
- "app.screens.EditProfile.change_photo": "Change photo"
+ "app.screens.EditProfile.change_photo": "Change photo",
+ "app.screens.EditProfile.saving": "Saving…",
+ "app.screens.EditProfile.saved": "Saved",
+ "app.screens.EditProfile.save_profile": "Save profile"
 }
