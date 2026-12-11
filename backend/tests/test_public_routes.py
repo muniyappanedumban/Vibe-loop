@@ -74,6 +74,7 @@ PUBLIC = {
     "GET /f/{code}",
     "GET /geo/pin/{pin}",
     "GET /geo/states",
+    "GET /geo/districts/{did}/pins",      # public India Post PIN list of one district, paged; same IP limit "geo" as its siblings, no person data
     "GET /geo/states/{code}/districts",
     "GET /geo/zones-of",
     "GET /glow/brand-drops",
