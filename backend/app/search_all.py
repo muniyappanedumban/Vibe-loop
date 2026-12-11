@@ -32,6 +32,7 @@ from . import models as M
 from .security import current_user
 
 BASE["features"].setdefault("unifiedSearch", False); META["unifiedSearch"] = ("core", "vibeloop9", "normal", [])
+BASE["features"].setdefault("searchPaging", False); META["searchPaging"] = ("core", "vibeloop9", "normal", ["unifiedSearch"])   # R187: page=N on one category, no repeats
 router = APIRouter()
 CATS = ("people", "creators", "posts", "flicks", "blinks", "hashtags", "groups", "hoods", "places", "travel", "food", "stays", "events", "jobs", "ads",
         "businesses", "products", "services", "offers", "partnerships")      # R169 s10: business search is part of this one search, not a second one
@@ -250,7 +251,7 @@ def finders():
 
 @router.get("/search/all")
 def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Query("", max_length=300), limit: int = Query(5, ge=1, le=20), private: bool = False,
-               businessCategory: str = Query("", max_length=40),
+               businessCategory: str = Query("", max_length=40), page: int = Query(0, ge=0, le=9),
                u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Every category asked (or those in cats=a,b), up to `limit` each. A category that fails is named in "failed", the rest still come."""
     if not _on(db, u, "unifiedSearch"): raise HTTPException(404, "Not available")
@@ -260,11 +261,16 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
     qq = norm(q).lstrip("#@")
     if not qq: return {"q": q, "results": {}, "failed": []}
     want = [c for c in (cats.split(",") if cats else CATS) if c in CATS]
-    out, failed, F = {}, [], finders()
+    if page:      # R187: more of ONE category (searchPaging, OFF); the same order every time, so a page never repeats an earlier one
+        if not _on(db, u, "searchPaging"): raise HTTPException(404, "Not available")
+        if len(want) != 1: raise HTTPException(400, "Ask for one category to see more")
+    out, failed, F, more = {}, [], finders(), {}
     for c in want:
         sp = db.begin_nested()
         try:
-            items = (_businesses(db, u, qq, limit, businessCategory) if c == "businesses" else F[c](db, u, qq, limit)); sp.commit()
+            n = limit * (page + 1) + 1      # one past this page: says whether there is more
+            items = (_businesses(db, u, qq, n, businessCategory) if c == "businesses" else F[c](db, u, qq, n)); sp.commit()
+            items, more[c] = _page_of(items, page, limit)
             out[c] = [{**x, **({"report": {"targetType": REPORT[c], "targetId": x.get("id")}} if c in REPORT and isinstance(x, dict) and x.get("id") else {})} for x in items]
         except Exception:
             sp.rollback(); failed.append(c)
@@ -274,4 +280,16 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
         from .routes_search2 import save_history
         save_history(db, u, qq, "glow")
     db.commit()
-    return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY}
+    return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY, **({"page": page, "more": more} if page or _on(db, u, "searchPaging") else {})}
+
+
+def _page_of(items: list, page: int, limit: int) -> tuple[list, bool]:
+    """The page asked, each id once (a finder that lists one row twice never shows it twice), and whether more follow."""
+    seen, uniq = set(), []
+    for x in items:
+        k = x.get("id") if isinstance(x, dict) else None
+        if k is not None and k in seen: continue
+        if k is not None: seen.add(k)
+        uniq.append(x)
+    start = page * limit
+    return uniq[start:start + limit], len(uniq) > start + limit
