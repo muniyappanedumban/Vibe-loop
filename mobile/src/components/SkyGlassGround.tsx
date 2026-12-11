@@ -7,13 +7,14 @@ import type { SkyGlass } from '../theme/skyline';
 export function SkyGlassGround({ glass, base }: { glass: SkyGlass; base: string }) {
   const { width, height } = useWindowDimensions();
   if (Platform.OS === 'web') {
-    const bg = glass.glows.map(([c, x, y, r]) => `radial-gradient(circle at ${x}% ${y}%, ${c} 0, transparent ${r}%)`).join(', ') + `, ${base}`;
+    const a = (h: string) => `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},${glass.alpha})`;   // the glow at its readable strength
+    const bg = glass.glows.map(([c, x, y, r]) => `radial-gradient(circle at ${x}% ${y}%, ${a(c)} 0, transparent ${r}%)`).join(', ') + `, ${base}`;
     return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundImage: bg } as any]} />;
   }
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: base, overflow: 'hidden' }]}>
       {glass.glows.map(([c, x, y, r]) => { const d = (Math.max(width, height) * r) / 50; return (
-        <View key={c + x} style={{ position: 'absolute', width: d, height: d, borderRadius: d / 2, backgroundColor: c, opacity: 0.45, left: (width * x) / 100 - d / 2, top: (height * y) / 100 - d / 2 }} />); })}
+        <View key={c + x} style={{ position: 'absolute', width: d, height: d, borderRadius: d / 2, backgroundColor: c, opacity: glass.alpha, left: (width * x) / 100 - d / 2, top: (height * y) / 100 - d / 2 }} />); })}
     </View>
   );
 }

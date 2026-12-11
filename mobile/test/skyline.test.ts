@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { allSkyColors, skyColors, skyFontFamily } from '../src/theme/skyline.ts';
+import { allSkyColors, skyColors, skyFontFamily, skyGlass } from '../src/theme/skyline.ts';
 import { skyMode } from '../src/theme/skylineMode.ts';
 
 const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -49,4 +49,20 @@ test('global theme: boot applies Skyline only while the saved switch is on; conf
   assert.match(boot, /if \(sky\) \{ applyTheme\(skylineTheme\(\)\); applyAppearance\(m\); skylineSoftInk/);
   assert.match(boot, /else \{ applyTheme\(dressed\(t\)\); applyAppearance\(m\); \}/);
   assert.match(cfg, /syncSkyline\(\(cfg\.features as any\)\?\.skyline === true\)/);
+});
+
+test('glass reads: soft text and the glass accent on the frosted panel stay at 4.5:1 over every glow at its painted strength', () => {
+  const hx = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+  const mix = (a: number[], b: number[], t: number) => a.map((x, i) => x * t + b[i] * (1 - t));
+  const L = (c: number[]) => { const [r, g, b] = c.map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const cr = (a: number[], b: number[]) => { const [x, y] = [L(a), L(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const W = [1, 1, 1];
+  for (const m of ['glow', 'hush'] as const) {
+    const g = skyGlass(m), base = hx(skyColors(m, 'glass').bg);
+    for (const [c] of g.glows) {
+      const panel = mix(W, mix(hx(c), base, g.alpha), 0.13), soft = mix(W, panel, 0.8);
+      assert.ok(cr(soft, panel) >= 4.5, `${m} soft text over ${c}: ${cr(soft, panel).toFixed(2)}`);
+      assert.ok(cr(hx(g.accent), panel) >= 4.5, `${m} accent over ${c}: ${cr(hx(g.accent), panel).toFixed(2)}`);
+    }
+  }
 });

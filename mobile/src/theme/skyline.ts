@@ -30,6 +30,8 @@ export type SkyGlass = {
   /** panel border */ line: string;
   /** secondary text on glass */ inkSoft: string;
   /** backdrop blur radius (px) */ blur: number;
+  /** how strong the glows are painted (0-1): 0.35 keeps text on a frosted panel at 4.5:1 over the brightest glow (checked) */ alpha: number;
+  /** the accent on glass: a light tint, readable on the frosted panel (the module's darker accent fails there) */ accent: string;
 };
 
 const WARM = ['#FDBA74', '#F472B6', '#7C3AED'] as const;
@@ -52,9 +54,9 @@ const HUSH: Record<'light' | 'dark', SkyColors> = {
 const GLASS_BASE = '#0A0C1E';
 const GLASS: Record<SkyModule, SkyGlass> = {
   glow: { glows: [['#3B82F6', 12, 10, 42], ['#8B5CF6', 92, 38, 40], ['#22D3EE', 28, 96, 46]],
-    fill: 'rgba(255,255,255,0.13)', fillStrong: 'rgba(255,255,255,0.16)', line: 'rgba(255,255,255,0.24)', inkSoft: 'rgba(255,255,255,0.80)', blur: 20 },
+    fill: 'rgba(255,255,255,0.13)', fillStrong: 'rgba(255,255,255,0.16)', line: 'rgba(255,255,255,0.24)', inkSoft: 'rgba(255,255,255,0.80)', blur: 20, alpha: 0.35, accent: '#D6E4FF' },
   hush: { glows: [['#6366F1', 12, 10, 42], ['#C026D3', 92, 38, 40], ['#3B82F6', 28, 96, 46]],
-    fill: 'rgba(255,255,255,0.13)', fillStrong: 'rgba(255,255,255,0.16)', line: 'rgba(255,255,255,0.24)', inkSoft: 'rgba(255,255,255,0.80)', blur: 20 },
+    fill: 'rgba(255,255,255,0.13)', fillStrong: 'rgba(255,255,255,0.16)', line: 'rgba(255,255,255,0.24)', inkSoft: 'rgba(255,255,255,0.80)', blur: 20, alpha: 0.35, accent: '#E4E2FF' },
 };
 
 /** Colours for one module in one mode. Glass keeps the dark accents and reads white text on the frosted panels. */
@@ -62,7 +64,7 @@ export function skyColors(m: SkyModule, mode: SkyMode): SkyColors {
   const base = (m === 'glow' ? GLOW : HUSH)[mode === 'light' ? 'light' : 'dark'];
   if (mode !== 'glass') return base;
   const g = GLASS[m];
-  return { ...base, bg: GLASS_BASE, surface: g.fill, surface2: g.fillStrong, ink: '#FFFFFF', inkSoft: g.inkSoft, line: g.line };
+  return { ...base, bg: GLASS_BASE, surface: g.fill, surface2: g.fillStrong, ink: '#FFFFFF', inkSoft: g.inkSoft, line: g.line, accent: g.accent };   // buttons keep the gradient + onAccent
 }
 export const skyGlass = (m: SkyModule): SkyGlass => GLASS[m];
 
@@ -101,7 +103,7 @@ export function allSkyColors(): string[] {
   const out: string[] = [];
   for (const m of ['glow', 'hush'] as const) for (const mode of ['light', 'dark', 'glass'] as const) {
     const c = skyColors(m, mode); out.push(c.bg, c.surface, c.surface2, c.ink, c.inkSoft, c.line, c.accent, c.accent2, c.onAccent, ...c.gradient, c.danger, ...c.warm);
-    out.push(...GLASS[m].glows.map(g => g[0]));
+    out.push(...GLASS[m].glows.map(g => g[0]), GLASS[m].accent);
   }
   return out.filter(x => x.startsWith('#'));
 }
