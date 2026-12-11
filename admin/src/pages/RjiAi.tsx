@@ -13,18 +13,21 @@ type Models = { serverUrl: string; serverModel: string; serverOn: boolean; exter
 type VoiceCfg = { maxClipSec: number; languages: string[]; deviceSpeech: boolean; maxSayChars: number; listen: boolean; serverVoices: string[]; all: { code: string; name: string; native: string }[]; disclosure: Record<string, string>; note: string };
 type Integ = { items: { id: string; name: string; available: boolean; configured: boolean; note: string }[]; note: string };
 type Shield = { adminAlertLevel: 'caution' | 'warning' | 'danger'; notifyUsers: boolean; extraKeywords: string[]; keepDays: number; takeMeThere: { label: string; page: string }[]; patterns: string[]; limits: string };
+type Desk = { sections: { key: string; name: string; on: boolean; page: string }[]; queues: { what: string; n: number; page: string }[]; numbers: Record<string, any>; suggestions: string[];
+  summary: { text: string; model: string; note: string } | null; takeMeThere: { label: string; page: string }[]; rules: string[] };
 type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; apps: Record<string, string>; note: string };
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
 const ENGINES: [string, string][] = [['rji', 'RJI AI master'], ['rjiChat', 'AI Chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
-const TABS = ['Overview', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone'] as const;
+const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone'] as const;
 const rupees = (minor: number) => minor ? `₹${(minor / 100).toLocaleString('en-IN')}` : '₹0';
 
 export function RjiAi() {
   const { Card, Kpi, Pill, Toggle } = KIT;
   const [tab, setTab] = useState<(typeof TABS)[number]>('Overview'); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [ov, setOv] = useState<Overview | null>(null); const [ent, setEnt] = useState<Ent | null>(null); const [plans, setPlans] = useState<Plans | null>(null);
-  const [voice, setVoice] = useState<VoiceCfg | null>(null); const [integ, setInteg] = useState<Integ | null>(null); const [shield, setShield] = useState<Shield | null>(null); const [phone, setPhone] = useState<Phone | null>(null); const [shieldOv, setShieldOv] = useState<ShieldOv | null>(null);
+  const [voice, setVoice] = useState<VoiceCfg | null>(null); const [integ, setInteg] = useState<Integ | null>(null); const [shield, setShield] = useState<Shield | null>(null); const [phone, setPhone] = useState<Phone | null>(null); const [desk, setDesk] = useState<Desk | null>(null); const [deskErr, setDeskErr] = useState<string | null>(null);
+  const [idea, setIdea] = useState({ idea: '', brandId: '', format: 'card', states: '', skippable: true, maxSec: 0, mandatoryReason: '' }); const [drafted, setDrafted] = useState<string | null>(null); const [shieldOv, setShieldOv] = useState<ShieldOv | null>(null);
   const [models, setModels] = useState<Models | null>(null); const [health, setHealth] = useState<Health | null>(null);
   const fin = (useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []).includes('finance.read');      // plans and prices are finance's
   const [uid, setUid] = useState(''); const [person, setPerson] = useState<Person | null>(null);
@@ -33,6 +36,7 @@ export function RjiAi() {
   const run = async (f: () => Promise<unknown>) => { setBusy(true); setMsg(null); try { await f(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const open = (t: (typeof TABS)[number]) => { setTab(t); if (t === 'Entitlements' && !ent) run(async () => setEnt(await api<Ent>('/admin/rji/entitlements')));
     if (t === 'Plans' && !plans && fin) run(async () => setPlans(await api<Plans>('/admin/rji/plans')));
+    if (t === 'Admin desk' && !desk) run(async () => { try { setDesk(await api<Desk>('/admin/rji/desk')); } catch (e) { setDeskErr((e as Error).message); } });
     if (t === 'Phone' && !phone) run(async () => setPhone(await api<Phone>('/admin/rji/phone')));
     if (t === 'Shield' && !shield) run(async () => { setShield(await api<Shield>('/admin/rji/shield')); setShieldOv(await api<ShieldOv>('/admin/rji/shield/overview')); });
     if (t === 'Integrations' && !integ) run(async () => setInteg(await api<Integ>('/admin/rji/integrations')));
@@ -47,6 +51,7 @@ export function RjiAi() {
   const setPerson_ = (patch: Record<string, unknown>) => run(async () => { await api(`/admin/rji/users/${encodeURIComponent(person!.user.id)}`, { method: 'PUT', body: patch }); setPerson(await api<Person>(`/admin/rji/users/${encodeURIComponent(person!.user.id)}`)); });
   const saveShield = (patch: Record<string, unknown>) => run(async () => setShield(await api<Shield>('/admin/rji/shield', { method: 'PUT', body: patch })));
   const savePhone = (body: Record<string, unknown>) => run(async () => setPhone(await api<Phone>('/admin/rji/phone', { method: 'PUT', body })));
+  const draftPromo = () => run(async () => { const r = await api<{ id: string; rji: { title: string; text: string }; next: string }>('/admin/rji/desk/promotion-draft', { method: 'POST', body: { idea: idea.idea, brandId: idea.brandId, format: idea.format, states: idea.states.split(',').map(x => x.trim().toUpperCase()).filter(Boolean), skippable: idea.skippable, maxSec: idea.maxSec, mandatoryReason: idea.mandatoryReason, perUserDaily: 1 } }); setDrafted(`Draft ${r.id}: “${r.rji.title}”. ${r.next}`); });
   const saveInteg = (id: string, patch: Record<string, unknown>) => run(async () => setInteg(await api<Integ>(`/admin/rji/integrations/${id}`, { method: 'PUT', body: patch })));
   const saveVoice = (patch: Record<string, unknown>) => run(async () => setVoice(await api<VoiceCfg>('/admin/rji/voice', { method: 'PUT', body: patch })));
   const saveModels = (patch: Record<string, unknown>) => run(async () => { setModels(await api<Models>('/admin/rji/models', { method: 'PUT', body: patch })); setHealth(await api<Health>('/admin/rji/models/health')); });
@@ -140,6 +145,33 @@ export function RjiAi() {
       <h4>Take me there</h4>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{shield.takeMeThere.map(l => <a key={l.page} className="chip" href={'#' + l.page}>{l.label}</a>)}</div>
     </Card>}
+    {tab === 'Admin desk' && (desk ? <>
+      <Card title="RJI for admin: what waits for your click" extra={<Pill tone="gray">read-only</Pill>}>
+        <table className="tbl"><tbody>{desk.queues.map(q => <tr key={q.what}><td>{q.what}</td><td><b>{q.n}</b></td><td><a className="chip" href={'#' + q.page}>Take me there</a></td></tr>)}</tbody></table>
+        <p className="muted">{desk.rules.join(' ')}</p>
+      </Card>
+      <Card title="Your promotions (free, to everyone or by State / district), measured by the server">
+        <div className="kpis">{Object.entries(desk.numbers.promotions.today as Record<string, number>).map(([k, v]) => <Kpi key={k} label={`${k} today`} value={String(v)} />)}<Kpi label="Live" value={String(desk.numbers.promotions.live)} /><Kpi label="People reached, 7 days" value={String(desk.numbers.promotions.week.peopleReached)} /></div>
+        {desk.numbers.paidAds && <p className="muted">Paid network: {desk.numbers.paidAds.active} active, {desk.numbers.paidAds.pendingReview} in review, ₹{(desk.numbers.paidAds.spentPaise / 100).toLocaleString('en-IN')} verified spend. {desk.numbers.paidAds.note}</p>}
+        {desk.numbers.leads && <p className="muted">Lead responses, 7 days: {desk.numbers.leads.week}</p>}
+        <h4>RJI suggests (you decide)</h4><ul>{desk.suggestions.map(s => <li key={s}>{s}</li>)}</ul>
+        {desk.summary && <p className="muted"><b>{desk.summary.model}:</b> {desk.summary.text} <i>{desk.summary.note}</i></p>}
+      </Card>
+      <Card title="Draft a promotion with RJI (goes to the Promotion Centre as a draft; a second person approves)">
+        <input aria-label="idea" placeholder="What to tell people (RJI writes the title and text)" value={idea.idea} onChange={e => setIdea({ ...idea, idea: e.target.value })} />
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <input aria-label="brand id" placeholder="Brand id (Promotion Centre → Brands)" value={idea.brandId} onChange={e => setIdea({ ...idea, brandId: e.target.value })} />
+          <select aria-label="format" value={idea.format} onChange={e => setIdea({ ...idea, format: e.target.value })}>{['card', 'image', 'video', 'banner', 'text', 'fullscreen'].map(f => <option key={f}>{f}</option>)}</select>
+          <input aria-label="states" placeholder="States, e.g. TN, KA (empty = everyone)" value={idea.states} onChange={e => setIdea({ ...idea, states: e.target.value })} />
+          <Toggle on={idea.skippable} label="skippable" disabled={busy} onClick={() => setIdea({ ...idea, skippable: !idea.skippable })} />
+          {!idea.skippable && <><input className="narrow" aria-label="max seconds" placeholder="sec ≤ 6" value={idea.maxSec || ''} onChange={e => setIdea({ ...idea, maxSec: Number(e.target.value) || 0 })} /><input aria-label="reason" placeholder="Why people cannot skip it" value={idea.mandatoryReason} onChange={e => setIdea({ ...idea, mandatoryReason: e.target.value })} /></>}
+        </div>
+        <button disabled={busy || idea.idea.length < 8 || !idea.brandId} onClick={draftPromo}>Draft it</button>
+        {drafted && <p className="muted">{drafted}</p>}
+      </Card>
+      <Card title="RJI sections (on/off is in All Switches)"><table className="tbl"><tbody>{desk.sections.map(s => <tr key={s.key}><td>{s.name}</td><td><Pill tone={s.on ? 'mint' : 'gray'}>{s.on ? 'on' : 'off'}</Pill></td><td><a className="chip" href={'#' + s.page}>Take me there</a></td></tr>)}</tbody></table>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>{desk.takeMeThere.map(l => <a key={l.page} className="chip" href={'#' + l.page}>{l.label}</a>)}</div></Card>
+    </> : <Card title="RJI for admin"><p className="muted">{deskErr ?? 'Loading…'}</p></Card>)}
     {tab === 'Phone' && phone && <Card title="Phone actions: wake word, alarm, open app, call, message, UPI link">
       <p className="muted">{phone.note}</p>
       <table className="tbl"><tbody>
