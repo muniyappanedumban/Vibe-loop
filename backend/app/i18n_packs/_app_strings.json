@@ -7202,5 +7202,16 @@
  "app.r187.continue_draft_sub": "Your last unposted Drop or Blink was kept on this phone.",
  "app.r187.continue": "Continue",
  "app.r187.start_fresh": "Start fresh",
- "app.r187.flick_save": "Save"
+ "app.r187.flick_save": "Save",
+  "app.screens.SkySignIn.welcome": "Welcome back",
+  "app.screens.SkySignIn.check": "Check your messages",
+  "app.screens.SkySignIn.sub": "Glow out loud. Hush in private.",
+  "app.screens.SkySignIn.sent_to": "We sent a 6-digit code to",
+  "app.screens.SkySignIn.id_label": "Phone number or email",
+  "app.screens.SkySignIn.code_label": "6-digit code",
+  "app.screens.SkySignIn.send": "Send code",
+  "app.screens.SkySignIn.verify": "Verify",
+  "app.screens.SkySignIn.other": "Use a different number or email",
+  "app.screens.SkySignIn.new": "New to VibeLoop?",
+  "app.screens.SkySignIn.create": "Create an account"
 }
