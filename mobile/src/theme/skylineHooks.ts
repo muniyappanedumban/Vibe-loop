@@ -3,7 +3,11 @@
 import { useConfig, useSwitch } from '../lib/config';
 import { useStore } from '../store/useStore';
 import { isDark } from './appearance';
-import { skyColors, skyGlass, SKY_TYPE, SKY_SPACE, SKY_RADIUS, SKY_SHADOW, SKY_FONT, type SkyModule } from './skyline';
+import { Platform } from 'react-native';
+import { skyColors, skyGlass, skyFontFamily, SKY_TYPE, SKY_SPACE, SKY_RADIUS, SKY_SHADOW, type SkyModule } from './skyline';
+
+/** True once the Skyline font files are loaded (fonts need the owner's yes to add the packages; until then: the phone's font). */
+export const SKY_FONTS_LOADED = false;
 import { skyMode } from './skylineMode';
 
 export function useSkyline(module: SkyModule) {
@@ -12,5 +16,6 @@ export function useSkyline(module: SkyModule) {
   const chosen = useStore(s => (s.settings as any)?.skylineMode);
   if (!on) return null;
   const mode = skyMode(allowed, chosen, isDark(module === 'glow' ? 'social' : 'chat'));
-  return { mode, c: skyColors(module, mode), glass: mode === 'glass' ? skyGlass(module) : null, type: SKY_TYPE, space: SKY_SPACE, radius: SKY_RADIUS, shadow: SKY_SHADOW, font: SKY_FONT };
+  return { mode, c: skyColors(module, mode), glass: mode === 'glass' ? skyGlass(module) : null, type: SKY_TYPE, space: SKY_SPACE, radius: SKY_RADIUS, shadow: SKY_SHADOW,
+    font: { heading: skyFontFamily('heading', Platform.OS, SKY_FONTS_LOADED), body: skyFontFamily('body', Platform.OS, SKY_FONTS_LOADED) } };
 }

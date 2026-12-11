@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { allSkyColors, skyColors } from '../src/theme/skyline.ts';
+import { allSkyColors, skyColors, skyFontFamily } from '../src/theme/skyline.ts';
 import { skyMode } from '../src/theme/skylineMode.ts';
 
 const rgb = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
@@ -36,4 +36,11 @@ test('glass shows only when the admin allowed it; the person picks among allowed
 test('one shared file: the hook reads features.skyline strictly and returns null while OFF', () => {
   const h = readFileSync(new URL('../src/theme/skylineHooks.ts', import.meta.url), 'utf8');
   assert.match(h, /useSwitch\('skyline'\)/); assert.match(h, /if \(!on\) return null;/);
+});
+
+test('fonts: native gets no family until the files are loaded (no iOS warning); web gets the CSS stack', () => {
+  assert.equal(skyFontFamily('heading', 'ios', false), undefined);
+  assert.equal(skyFontFamily('body', 'android', false), undefined);
+  assert.equal(skyFontFamily('heading', 'ios', true), 'Manrope');
+  assert.match(skyFontFamily('body', 'web', false) ?? '', /Plus Jakarta Sans/);
 });

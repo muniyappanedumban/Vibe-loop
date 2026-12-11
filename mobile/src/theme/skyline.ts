@@ -68,6 +68,12 @@ export const skyGlass = (m: SkyModule): SkyGlass => GLASS[m];
 
 /** Type: Manrope for headings, Plus Jakarta Sans for everything else (the preview's two families). Sizes from the preview. */
 export const SKY_FONT = { heading: 'Manrope', body: 'PlusJakartaSans', headingWeb: "'Manrope', sans-serif", bodyWeb: "'Plus Jakarta Sans', sans-serif" } as const;
+/** The fontFamily to set, or undefined: the phone's own font. On iOS and Android the two families need their files loaded first
+ *  (an unknown family warns on iOS), so until `loaded` is true they are left unset; the web has them from the CSS stack. */
+export function skyFontFamily(kind: 'heading' | 'body', os: string, loaded: boolean): string | undefined {
+  if (os === 'web') return kind === 'heading' ? SKY_FONT.headingWeb : SKY_FONT.bodyWeb;
+  return loaded ? (kind === 'heading' ? SKY_FONT.heading : SKY_FONT.body) : undefined;
+}
 export const SKY_TYPE = {
   display: { fontSize: 28, lineHeight: 34, fontWeight: '800' as const },
   title: { fontSize: 22, lineHeight: 28, fontWeight: '800' as const },
