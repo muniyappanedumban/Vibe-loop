@@ -22,3 +22,17 @@ test('R190 profile: Edit and Share lead to screens the app has', () => {
   assert.match(money, /onPrimary=\{\(\) => navigation\.navigate\('EditProfile'\)\}/);
   assert.match(hushMe, /onSecondary=\{\(\) => navigation\.navigate\('MyCode'\)\}/);
 });
+
+test('R190 profile: other people\'s Follow and Message and the Edit profile form follow the switch and keep their own logic', () => {
+  const hub = read('src/screens/Hub.tsx'), edit = read('src/screens/EditProfile.tsx');
+  assert.match(hub, /const sky = useSkyline\('glow'\);/);
+  assert.match(hub, /\{sky \? <SkylineButton sky=\{sky\} title=\{following \? `✓ \$\{fl\}` : fl\} outline=\{following\} onPress=\{\(\) => so\.follow\(id\)\} \/> : <Btn/);
+  assert.equal((hub.match(/onPress=\{message\}/g) ?? []).length, 2);      // one Message action for both looks (friend request first when needed)
+  assert.match(hub, /disabled=\{dmGate === 'sent'\} onPress=\{message\}/);
+  assert.match(edit, /const sky = useSkyline\(which === 'chat' \? 'hush' : 'glow'\);/);
+  assert.match(edit, /\{sky \? <SkylineButton sky=\{sky\} flex=\{0\} title=\{busy \? 'Saving…'/); assert.match(edit, /: <Btn title=\{busy \? 'Saving…'/);
+});
+
+test('R190 profile: the avatar keeps the preview\'s 4 px ring in the surface colour', () => {
+  assert.match(hero, /borderWidth: 4, borderColor: c\.surface/); assert.match(card, /borderWidth: 4, borderColor: c\.surface/);
+});

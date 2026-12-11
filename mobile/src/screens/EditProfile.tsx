@@ -1,3 +1,6 @@
+import { SkylineProfileCard } from '../components/SkylineProfileCard';
+import { SkylineButton } from '../components/SkylineButtons';
+import { useSkyline } from '../theme/skylineHooks';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
 import { useSectionOn } from '../lib/useSection';
@@ -47,6 +50,7 @@ export function EditProfile({ navigation, route }: any) {
   const badgesOn = useSectionOn('Badges');
   const [saved, setSaved] = useState(0); const [allTags, setAllTags] = useState(false);   // glow.edit_profile_save
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
+  const sky = useSkyline(which === 'chat' ? 'hush' : 'glow');      // R190 Skyline: a live preview of the profile card and the gradient Save; null (switch OFF) = today
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
   const ins = useSafeAreaInsets(); const [f, setF] = useState<any>({}); const passportOn = usePassportOn(); const [busy, setBusy] = useState(false);
   const gBio = useMojiField(f.social_bio ?? '', v => setF((x: any) => (v.length > 160 ? x : { ...x, social_bio: v }))); const hBio = useMojiField(f.chat_bio ?? '', v => setF((x: any) => (v.length > 140 ? x : { ...x, chat_bio: v })));   /* an emoji that would pass the limit is not put in (never cut half-way) */   // L124: the same emoji keyboard as captions and comments (its own admin switch)
@@ -81,6 +85,9 @@ export function EditProfile({ navigation, route }: any) {
     // The keyboard pushes the fixed Save bar up instead of covering the fields (Android draws edge-to-edge, as in Chats).
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.EditProfile.edit_profile", "Edit profile")} sub={which === 'chat' ? 'Your Hush face' : 'Your Glow face'} />
+      {sky ? <SkylineProfileCard sky={sky} name={f.name || me.name} handle={(p as any)?.handle ?? ''} bio={which === 'chat' ? f.chat_bio : f.social_bio} hue={280}
+        avatar={(which === 'chat' ? f.avatar_chat : f.avatar_social) ?? (p as any)?.[which === 'chat' ? 'avatar_chat' : 'avatar_social']} stats={[]}
+        onAvatar={() => pick(which === 'chat' ? 'avatar_chat' : 'avatar_social')} /> : null}
       <VoiceIntroEditor me={useSession.getState().activeId ?? undefined} />
       {badgesOn ? <Btn small title={$t("app.screens.EditProfile.badges", "Badges")} kind="ghost" onPress={() => navigation.navigate('Badges')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
       <CollapsibleSection screen="EditProfile" id="photos" index={1} title={$t("app.screens.EditProfile.photos_video", "Photos & video")}>
@@ -148,7 +155,8 @@ export function EditProfile({ navigation, route }: any) {
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.EditProfile.only_your_display_name_is_needed_everyth", "Only your display name is needed. Everything else is optional.")}</Text>
     </Screen>
     <View style={{ paddingHorizontal: S.lg, paddingTop: 8, paddingBottom: 16 + ins.bottom, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line }}>
-      <Pop motionKey="glow.edit_profile_save" trigger={saved}><Btn title={busy ? 'Saving…' : saved ? 'Saved' : 'Save profile'} icon="check" disabled={busy} onPress={save} /></Pop>
+      <Pop motionKey="glow.edit_profile_save" trigger={saved}>{sky ? <SkylineButton sky={sky} flex={0} title={busy ? 'Saving…' : saved ? 'Saved' : 'Save profile'} disabled={busy} onPress={save} />
+        : <Btn title={busy ? 'Saving…' : saved ? 'Saved' : 'Save profile'} icon="check" disabled={busy} onPress={save} />}</Pop>
     </View>{toast}</KeyboardAvoidingView>
   );
 }
