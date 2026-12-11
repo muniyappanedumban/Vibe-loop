@@ -307,8 +307,8 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
     return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY, **({"page": page, "more": more} if paging else {})}
 
 
-INDIC_CATS = ("posts", "flicks", "audio", "hashtags")
-POST_CATS = ("posts", "flicks", "audio")      # R187: a query in an Indian script also finds its Latin spelling here (people() has its own)
+INDIC_CATS = ("posts", "flicks", "audio", "hashtags")      # R187: a query in an Indian script also finds its Latin spelling here (people() has its own)
+POST_CATS = ("posts", "flicks", "audio")      # R187 §3: what a search inside one person's profile shows
 
 
 def _indic_alts(db, u, q: str) -> list[str]:

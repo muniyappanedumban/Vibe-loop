@@ -50,6 +50,7 @@ import { CreatorShelf } from './CreatorSales';
 import { RefundRule } from '../components/RefundRule';
 import { VoiceIntroPlayer } from '../components/VoiceBits';
 import { ContactNoteRow } from './GlowCreator';
+import { SearchEntry } from '../components/SearchEntry';
 
 type Page = { slug: string; module: string; kind: string; title: string; summary?: string; body?: string; coverUrl?: string | null; items?: any[]; updatedAt?: number; version?: number };
 const ICON: Record<string, IconName> = { 'help-hub': 'bulb', 'hit-us-up': 'chat', 'house-rules': 'book', 'privacy-promise': 'lock', 'data-receipt': 'archive', 'our-story': 'star', 'sos-lane': 'shield', 'glow-guide': 'spark', 'hush-guide': 'chat', 'get-the-apps': 'download' };
@@ -234,6 +235,7 @@ function CreatorProfileShown({ navigation, route }: any) {
   const fl0 = followLabel(so, id); const fl = fl0 === 'Follow' && srv?.user?.followState === 'requested' ? 'Requested' : fl0; const following = fl !== 'Follow';
   return (
     <View style={{ flex: 1 }}><Screen pad={false}>
+      <View style={{ alignItems: 'flex-end', paddingHorizontal: 20, paddingTop: 8 }}><SearchEntry navigation={navigation} from="profile" who={{ id: srv?.user?.id ?? id, name: shown.name }} /></View>
       <ProfileHero onMutuals={undefined} tag={srv?.user?.tagline ? String(srv.user.tagline).toUpperCase() : undefined} onStat={k => navigation.push('FollowList', { uid: srv?.user?.id ?? id, tab: k === 'following' ? 'following' : 'followers', name: shown.name })}
         user={{ name: shown.name, handle: `${c.handle}${c.city ? ` · ${c.city}` : ''}${face && face.face !== 'public' ? ` · ${face.face === 'close' ? 'Inner Circle face' : 'Work face'}` : ''}`, hue: c.hue, avatar: creatorOn && ident!.avatar ? ident!.avatar : (c as any).avatar, cover: srv?.user?.cover,
           profileVideo: srv?.user?.profileVideo, theme: srv?.user?.theme, song: srv?.user?.song, pronouns: srv?.user?.pronouns, posts: srv?.user?.posts ?? posts.length, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? 0, mutuals: srv?.user?.mutuals, mutualFriends: srv?.user?.mutualFriends }}
