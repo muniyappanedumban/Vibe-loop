@@ -14,3 +14,8 @@ test('no green while Skyline is on: money, mint and their soft fills become the 
   assert.match(s, /Object\.assign\(C, \{ money: g\.accent, moneySoft: g\.surface2, mint: g\.accent, mintSoft: g\.surface2 \}\)/);
   assert.match(s, /CC\.money = h\.accent/);
 });
+
+test('Skyline ON: the dark Hush sunSoft (teal-green) becomes the quiet fill (tab vibeloop4)', () => {
+  const t = readFileSync(new URL('../src/theme/skylineTheme.ts', import.meta.url), 'utf8');
+  assert.match(t, /if \('sunSoft' in CC\) CC\.sunSoft = h\.surface2;/);
+});

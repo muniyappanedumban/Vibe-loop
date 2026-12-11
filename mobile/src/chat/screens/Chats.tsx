@@ -1,4 +1,5 @@
 import { useChatModules } from '../../screens/LoopChat';
+import { useStyles } from '../../theme/useStyles';
 import { speakUp } from '../../lib/speakUp';
 import { inkOn } from '../../lib/contrast';
 import { t as $t } from '../../lib/config';
@@ -145,6 +146,8 @@ export function ChatList(props: any) {
 }
 
 export function ChatListClassic({ navigation }: any) {
+  const s = useStyles(make_s, 'chat.Chats.s');
+  const st2 = useStyles(make_st2, 'chat.Chats.st2');
   const [drawn, setDrawn] = useState(30);   // a long list is drawn as you scroll
   const sideRoom = useSideRoom();
   const st = useChat(); const tr = useT(); const [f, setF] = useState<string>('all'); const [sortBy, setSortBy] = useState<'recent' | 'unread' | 'name'>('recent'); const myLists = useChatLists(x => x.lists); const [addingList, setAddingList] = useState<string | null>(null); useEffect(() => { useChatLists.getState().load(); }, []); const prefs = useChatPrefs(); const [showArch, setShowArch] = useState(false);
@@ -230,6 +233,7 @@ export function ChatListClassic({ navigation }: any) {
   );
 }
 function ConvRow({ c, onPress: open, marked, onLong: hold, picked, onPick }: { c: Conv; onPress: () => void; marked?: boolean; onLong?: () => void; /** undefined: not picking */ picked?: boolean; onPick?: () => void }) {
+  const s = useStyles(make_s, 'chat.Chats.s');
   const picking = picked !== undefined && !!onPick; const onPress = picking ? onPick! : open; const onLong = picking ? onPick : hold;
   const moUnread = useMotion('hush.unread_badge'); const moPin = useMotion('hush.pin_chat'); const moMute = useMotion('hush.mute');
   const moDim = useMotion('hush.r72_hush_chats_chat_row_press_dim'); const draftOn = useConfig(x => (x.cfg.features as any).draftLabel === true); const [draft, setDraft] = useState(false);   // features.draftLabel (OFF): only that there is one, never its words
@@ -256,6 +260,7 @@ function ConvRow({ c, onPress: open, marked, onLong: hold, picked, onPick }: { c
 }
 
 function ChatRoomScreen({ navigation, route }: any) {
+  const s = useStyles(make_s, 'chat.Chats.s');
   const selfieOn = useConfig(x => (x.cfg.features as any).reactionSelfie === true);   // L1284 Reaction Selfie (OFF)
   const cards = { mysteryDrop: useConfig(x => (x.cfg.features as any).mysteryDrop !== false), togetherTimer: useConfig(x => (x.cfg.features as any).togetherTimer !== false), placeDrop: useConfig(x => (x.cfg.features as any).placeDrop !== false) };   // L1792: the admin's switches (ON by default, as released)
   const deepfakeOn = useConfig(x => (x.cfg.features as any).reportDeepfake === true);   // L1484 (OFF): a report reason for made-up media of a real person
@@ -647,6 +652,7 @@ const dateOf = (text: string) => { const k = parseToken(text); return k?.t === '
 /** What can change a bubble's height, or must be seen again at once. */
 const rowSig = (m: Msg, look: string) => [look, m.text, m.plain, m.edited, m.deleted, m.reactions.length, m.starred, m.pinned, m.opened, m.status, m.failed, m.attachment?.url ? 1 : 0, m.poll?.options.map(o => o.votes).join()].join('|');
 function Bubble({ mood, m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSnap, onMedia, onSealedOpen, onBroken, fs = 1, hold, onLoadMedia }: any) {
+  const s = useStyles(make_s, 'chat.Chats.s');
   const msg: Msg = m;
   const selfieRound = useConfig(x => (x.cfg.features as any).reactionSelfie === true) && msg.selfie === true;   // L1284: OFF, it is a photo reply as before
   const bizNav = useNavigation<any>(); const payRef = (msg.ref as any)?.payRequest as { id: string; amount: number; status?: string } | undefined; const shopRef = (msg.ref as any)?.catalogue as { shop: string; title: string; price: number } | undefined;   // R163: a shop's item card in a chat
@@ -972,7 +978,7 @@ export function Starred({ navigation, topSlot }: any) {
     </CScreen>
   );
 }
-const s = StyleSheet.create({
+const make_s = () => StyleSheet.create({
   fab: { position: 'absolute', right: 18, bottom: 110 }, fabIn: { width: 58, height: 58, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   unread: { minWidth: 22, minHeight: 22, borderRadius: 8, backgroundColor: CC.teal, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 5 },
   bub: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20 }, them: { backgroundColor: CC.surface, borderBottomLeftRadius: 6, borderWidth: 1, borderColor: CC.line },
@@ -990,6 +996,7 @@ const s = StyleSheet.create({
 });
 
 function LiveFooter() {
+  const s = useStyles(make_s, 'chat.Chats.s');
   const now = useRealtime(s => s.status); const [st, setSt] = useState(now); const e2ee = useFlag('e2ee');
   useEffect(() => { if (now === 'live') return setSt(now); const t = setTimeout(() => setSt(now), 2500); return () => clearTimeout(t); }, [now]);   // back from the photo picker: connected again before anyone reads this
   const w = deviceWords(e2ee, useMyKey(e2ee)); const nav = useNavigation<any>(); const moLock = useMotion('hush.encrypted_lock');
@@ -1003,7 +1010,7 @@ function LiveFooter() {
     </View>
   );
 }
-const st2 = StyleSheet.create({
+const make_st2 = () => StyleSheet.create({
   noteCell: { alignItems: 'center', width: 78 },
   bubble: { minHeight: 30, maxWidth: 78, backgroundColor: CC.surface, borderRadius: 14, paddingHorizontal: S.sm, paddingVertical: 5, marginBottom: S.xs, borderWidth: 1, borderColor: CC.line, justifyContent: 'center',
     shadowColor: '#0C1E28', shadowOpacity: 0.06, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
@@ -1015,6 +1022,7 @@ export const ChatSearch = withVault('ChatSearch', ChatSearchScreen);
 const LANG_NAMES: Record<string, string> = { en: 'English', as: 'Assamese', bn: 'Bengali', brx: 'Bodo', doi: 'Dogri', gu: 'Gujarati', hi: 'Hindi', kn: 'Kannada', ks: 'Kashmiri', kok: 'Konkani', mai: 'Maithili', ml: 'Malayalam', mni: 'Manipuri', mr: 'Marathi', ne: 'Nepali', or: 'Odia', pa: 'Punjabi', sa: 'Sanskrit', sat: 'Santali', sd: 'Sindhi', ta: 'Tamil', te: 'Telugu', ur: 'Urdu' };
 const langName = (l: string) => $t(`app.lang.${l}`, LANG_NAMES[l] ?? l);
 function TranslateChat({ convId, locked }: { convId: string; locked: boolean }) {
+  const s = useStyles(make_s, 'chat.Chats.s');
   const on = useFeature('translation'); const lang = useShownLang(); const setTr8 = useChatTranslate(s => s.set);
   const [st, setSt] = useState<{ auto: boolean; target: string | null; available?: boolean } | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (on && !locked) call<any>('GET', `/conv/${encodeURIComponent(convId)}/translate`).then(setSt).catch(e => setErr(e.message)); }, [on, locked, convId]);

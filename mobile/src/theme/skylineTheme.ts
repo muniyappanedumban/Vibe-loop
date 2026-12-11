@@ -28,6 +28,7 @@ export function skylineSoftInk(C: any, CC: any, dark: { social: boolean; chat: b
   Object.assign(C, { money: g.accent, moneySoft: g.surface2, mint: g.accent, mintSoft: g.surface2 });
   if ('money' in CC) CC.money = h.accent;
   if ('moneySoft' in CC) CC.moneySoft = h.surface2;
+  if ('sunSoft' in CC) CC.sunSoft = h.surface2;      // dark Hush sets a teal-green sunSoft after applyTheme (tab vibeloop4)
 }
 
 export async function loadSkyline(): Promise<boolean> {

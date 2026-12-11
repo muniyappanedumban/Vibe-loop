@@ -9,7 +9,7 @@ import { Tone, rupees, statusLabel, summarize, toneOf } from './model';
 import { CampaignDetail } from './readScreens';
 
 const TONE_COLOR: Record<Tone, string> = { ok: C.violet, warn: C.pink, bad: C.pink, muted: C.inkSoft };
-const TONE_BG: Record<Tone, string> = { ok: C.violetSoft, warn: C.pinkSoft, bad: C.pinkSoft, muted: '#ECE9F5' };
+const TONE_BG: Record<Tone, string> = { ok: C.violetSoft, warn: C.pinkSoft, bad: C.pinkSoft, muted: C.track };
 
 function StatusTag({ status }: { status: string }) {
   const t = toneOf(status);

@@ -1,4 +1,5 @@
 import { t as $t, useConfig } from '../lib/config';
+import { useStyles } from '../theme/useStyles';
 import { PhoneField, storedPhone } from '../components/PhoneField';
 import { CollapsibleSection } from '../components/Collapsible';
 import { Fx, useMotion } from '../lib/motion';
@@ -42,6 +43,7 @@ function useLoad<T>(path: string | null, deps: any[] = []) {
 
 // ---------------- home / sign-up ----------------
 export function Business({ navigation }: any) {
+  const st = useStyles(make_st, 'screens.Business.st');
   const acc = useLoad<any>('/business/account'); const list = useLoad<any>(acc.d ? '/business/campaigns' : null, [acc.d?.id]); const { toast, show } = useToast();
   const [f, setF] = useState<any>({ businessName: '', email: '', category: 'local', phone: '', website: '', taxId: '' }); const [busy, setBusy] = useState(false);
   const [topup, setTopup] = useState('500'); const [pay, setPay] = useState<PayOrder | null>(null);
@@ -365,6 +367,6 @@ export function BusinessLeads({ navigation }: any) {
   );
 }
 
-const st = StyleSheet.create({
+const make_st = () => StyleSheet.create({
   bar: { height: 6, borderRadius: 3, backgroundColor: C.track, marginVertical: 8, overflow: 'hidden' }, fill: { height: 6, backgroundColor: C.violet },
 });
