@@ -1112,6 +1112,25 @@ def bridge(b: BridgeIn, u: M.User = Depends(current_user), db: Session = Depends
     from . import group_tools; group_tools.check_send(db, c, u, note, False)
     m = add_message(db, c, u, kind, note, ref=ref); db.commit(); publish_msg(db, c, m); return msg_json(db, m, u)
 
+# ---------- roadmap M52 recent files (features.recentFiles, OFF) ----------
+@router.get("/me/files/recent")
+def recent_files(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The documents (not photos or videos) in my chats, newest first, across chats: only what I may still see in each chat, and
+    never from a locked or hidden chat (the same rule as the chat list). Each comes with its chat's id so the app opens it there."""
+    from .realtime import feature
+    if feature(db, u, "recentFiles") is not True: raise HTTPException(403, "Recent files aren't available")
+    convs = {c.id: c for c in db.scalars(select(M.Conv).where(M.has_member(M.Conv.members, u.id))).all()}
+    from . import private_chats as PCx
+    ok = {cid for cid, c in convs.items() if not PCx.is_locked(db, u, c)}      # a locked chat's files stay inside it
+    now = M.now_ms(); out = []
+    rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id.in_(list(ok) or [""]), M.ChatMsg.kind == "file", M.ChatMsg.attachment.isnot(None), M.ChatMsg.deleted == False)  # noqa: E712
+                      .order_by(M.ChatMsg.at.desc()).limit(200)).all()
+    for m in rows:
+        if (m.attachment or {}).get("kind") in ("image", "video") or not visible(m, u, now): continue
+        out.append({"convId": m.conv_id, "message": msg_json(db, m, u)})
+        if len(out) >= 50: break
+    return out
+
 # ---------- L1270 photo reply chain (features.photoReplyChain, OFF) ----------
 class PhotoChainIn(BaseModel): text: str = Field(min_length=1, max_length=200)
 @router.post("/conv/{cid}/photo-chain")

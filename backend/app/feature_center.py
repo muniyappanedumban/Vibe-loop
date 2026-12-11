@@ -167,6 +167,8 @@ for _k in ("blinkRichReplies", "storyViewers", "gifLibrary", "glowFadeChat"): ME
 GLOW7_LOOKS = {"darkroom", "magicFilters", "moodRing", "smartFilters", "sfAnimatedText", "sfCustomTemplates", "sfFestival", "sfMood", "sfWeather", "stickerStudio"}
 # Main app login and account redesign (owner order, 7 Dec): the new screens ship behind this switch, OFF, so nothing changes for users.
 BASE["features"].setdefault("newAuthUI", False); META.setdefault("newAuthUI", ("core", "vibeloop7", "normal", []))
+# Roadmap M52 recent files: my documents across chats, newest first. OFF until approved.
+BASE["features"].setdefault("recentFiles", False); META.setdefault("recentFiles", ("hush", "vibeloop7", "normal", []))
 # Roadmap M52 share permission: a sender can ask that a file they send isn't forwarded. OFF until approved.
 BASE["features"].setdefault("fileSharePermission", False); META.setdefault("fileSharePermission", ("hush", "vibeloop7", "normal", []))
 # One-off repair, staff-run: older frames of chosen-people Blink Chains get the chain's people and a private file. Changes stored data: OFF until the owner approves.
