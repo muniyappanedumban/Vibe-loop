@@ -56,7 +56,9 @@ def add_reminder(db: Session, u: M.User, text: str, when: str | None) -> dict:
     g = gate(db, u, "scheduling", count=False)
     row = kv_lock(db, NS, f"reminders:{u.id}", {"items": []}); items = [x for x in ((row.value or {}).get("items") or []) if not x.get("done")]
     if isinstance(g["value"], int) and len(items) >= g["value"]: raise HTTPException(429, f"Your plan keeps {g['value']} open reminders.")
-    it = {"id": M.nid("rem"), "text": text[:300], "when": (when or "")[:60], "at": M.now_ms(), "done": False}; items.append(it); row.value = {"items": items}
+    it = {"id": M.nid("rem"), "text": text[:300], "when": (when or "")[:60], "at": M.now_ms(), "done": False}
+    from .rji_auto import plan_reminder; plan_reminder(db, u, it)      # with a time: a task notifies then (rji_auto.run_due)
+    items.append(it); row.value = {"items": items}
     audit(db, u.handle, "rji.reminder", it["id"]); return it
 
 def cancel_queued(db: Session, u: M.User) -> int:

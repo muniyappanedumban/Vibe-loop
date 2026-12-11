@@ -726,6 +726,7 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     out = msg_json(db, m, u)
     if not c.group:
         from . import biz_tools; biz_tools.after_message(db, c, m, u)      # R163: away or greeting message of a business (switches OFF)
+        from . import rji_auto; rji_auto.after_message(db, c, m, u)        # R192: the receiver's RJI AI rule (switches OFF; a draft or, with "auto", a labelled reply)
     return out
 
 ALBUM_EXT = {"jpg", "jpeg", "png", "webp", "heic", "gif", "mp4", "mov", "m4v", "webm"}

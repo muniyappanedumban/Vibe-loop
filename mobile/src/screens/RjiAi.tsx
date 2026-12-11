@@ -102,7 +102,10 @@ export function RjiSettings({ navigation }: any) {
         <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiSettings.voicenote', 'Voice is self-hosted or your phone\'s own voice. Nothing you say goes to a paid service. Off: voice chats are answered and forgotten.')}</Text></Card>
       {GROUPS.map(([g, items]) => <Card key={g}><Text style={[T.tiny, { color: k.soft, marginBottom: 4 }]}>{g.toUpperCase()}</Text>
         {items.map(([key, label]) => <ToggleRow key={key} label={label} value={s.switches[key] !== false} onChange={v => save({ switches: { [key]: v } })} />)}</Card>)}
-      <Card><Row title="Plans and billing" sub={$t('app.screens.RjiSettings.plans', 'Free Lifetime, or Plus, Pro, Business')} onPress={() => navigation.navigate('RjiPlans')} />
+      <Card><Row title={$t('app.screens.RjiSettings.inbox', 'Inbox and rules')} sub={$t('app.screens.RjiSettings.inboxsub', 'Drafted replies waiting for you; when RJI AI may reply')} onPress={() => navigation.navigate('RjiInbox')} />
+        <Row title={$t('app.screens.RjiSettings.tasks', 'Tasks and reminders')} sub={$t('app.screens.RjiSettings.taskssub', 'At a time you choose')} onPress={() => navigation.navigate('RjiTasks')} />
+        <Row title={$t('app.screens.RjiSettings.apps', 'Connected apps')} sub={$t('app.screens.RjiSettings.appssub', 'VibeLoop messages and comments; others when available')} onPress={() => navigation.navigate('RjiIntegrations')} />
+        <Row title="Plans and billing" sub={$t('app.screens.RjiSettings.plans', 'Free Lifetime, or Plus, Pro, Business')} onPress={() => navigation.navigate('RjiPlans')} />
         <Row title="Memory and data" sub={$t('app.screens.RjiSettings.memory', 'See, delete, export')} onPress={() => navigation.navigate('RjiAi')} /></Card>
       <Btn title={s.paused ? $t('app.screens.RjiSettings.resume', 'Resume automations') : $t('app.screens.RjiSettings.pause', 'Pause all automations')} kind="ghost" onPress={() => pause(!s.paused)} disabled={busy} />
       <View style={{ height: 8 }} /><Btn title={$t('app.screens.RjiSettings.stop', 'Stop all RJI AI activity')} kind="danger" onPress={stopAll} disabled={busy} />
@@ -134,5 +137,89 @@ export function RjiPlans({ navigation }: any) {
       {p.mine.paid && p.mine.paid.source !== 'admin' ? <Btn title={$t('app.screens.RjiPlans.cancel', 'Cancel my plan at its end date')} kind="ghost" onPress={cancel} /> : null}
       {p.mine.bundled ? <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiPlans.bundled', 'Included in your VibeLoop plan: ')}{p.mine.bundled}</Text> : null}
     </> : null}
+  </Screen>{toast}</View>;
+}
+
+// ---------------------------------------------------------------- phase 3: inbox, rules, tasks, integrations (R192)
+type InboxItem = { id: string; kind: 'dm' | 'comment'; from?: string; heard: string; draft: string; lang?: string; mode: string; at: number; status: string };
+type Rule = { id: string; kind: 'dm' | 'comment'; mode: 'suggest' | 'approve' | 'auto'; when: 'always' | 'away' | 'keywords'; keywords: string[]; text: string; on: boolean };
+type Task = { id: string; action: string; trigger: string; dueAt: number; status: string; payload: { text?: string }; result?: string | null; error?: string | null };
+type Integration = { id: string; name: string; status: 'connected' | 'off' | 'unavailable'; features: string[]; permissions: string[]; error?: string | null; canDisconnect: boolean };
+const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+export function RjiInbox({ navigation }: any) {
+  const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast();
+  const [items, setItems] = useState<InboxItem[] | null>(null); const [err, setErr] = useState<string | null>(null); const [edit, setEdit] = useState<Record<string, string>>({});
+  const load = () => call<{ items: InboxItem[] }>('GET', '/rji/inbox').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load'));
+  useEffect(() => { if (on) load(); }, [on]);
+  if (!on) return <Screen><Header title="RJI AI Inbox" /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RJI AI is not available right now.')}</Text></Screen>;
+  const act = (p: Promise<unknown>, done: string) => p.then(() => { show(done); load(); }).catch(e => setErr(e?.message ?? 'Not done'));
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="RJI AI Inbox" sub={$t('app.screens.RjiInbox.sub', 'Replies RJI AI drafted for you. Nothing goes out without your tap.')} right={<Chip label="Rules" color={k.accent} onPress={() => navigation.navigate('RjiRules')} />} />
+    <LoadState loading={!items && !err} err={err} empty={items && items.length === 0 ? $t('app.screens.RjiInbox.empty', 'Nothing waiting. Drafts appear here when a rule matches a message or comment.') : null} />
+    {(items ?? []).map(it => <Card key={it.id}>
+      <Text style={[T.tiny, { color: k.soft }]}>{it.kind === 'dm' ? 'MESSAGE' : 'COMMENT'} · {it.from ?? ''} · {when(it.at)}</Text>
+      <Text style={[T.body, { color: k.ink, marginTop: 4 }]}>“{it.heard}”</Text>
+      <Field label={$t('app.screens.RjiInbox.draft', 'Reply (edit before sending)')} value={edit[it.id] ?? it.draft} onChangeText={v => setEdit(e => ({ ...e, [it.id]: v }))} multiline />
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        <Btn small title={$t('app.screens.RjiInbox.send', 'Send')} style={{ flex: 1 }} onPress={() => act((edit[it.id] && edit[it.id] !== it.draft ? call('PUT', `/rji/inbox/${it.id}`, { draft: edit[it.id] }) : Promise.resolve()).then(() => call('POST', `/rji/inbox/${it.id}/send`)), 'Sent')} />
+        <Btn small kind="ghost" title={$t('app.screens.RjiInbox.drop', 'Drop')} onPress={() => act(call('DELETE', `/rji/inbox/${it.id}`), 'Dropped')} />
+      </View></Card>)}
+  </Screen>{toast}</View>;
+}
+
+export function RjiRules({ navigation }: any) {
+  const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast();
+  const [items, setItems] = useState<Rule[] | null>(null); const [limit, setLimit] = useState<number | string>(''); const [err, setErr] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Partial<Rule>>({ kind: 'dm', mode: 'approve', when: 'always', keywords: [], text: '' }); const [kw, setKw] = useState('');
+  const load = () => call<{ items: Rule[]; limit: number | string }>('GET', '/rji/rules').then(r => { setItems(r.items); setLimit(r.limit); }).catch(e => setErr(e?.message ?? 'Could not load'));
+  useEffect(() => { if (on) load(); }, [on]);
+  if (!on) return <Screen><Header title="RJI AI Rules" /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RJI AI is not available right now.')}</Text></Screen>;
+  const save = (r: Partial<Rule>) => call('PUT', '/rji/rules', { ...r, keywords: r.keywords ?? [] }).then(() => { show('Saved'); load(); }).catch(e => setErr(e?.message ?? 'Not saved'));
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="RJI AI Rules" sub={$t('app.screens.RjiRules.sub', 'When RJI AI may draft or send a reply for you. Auto sends by itself only if your approval mode is also Auto.')} right={<Chip label="Inbox" color={k.accent} onPress={() => navigation.navigate('RjiInbox')} />} />
+    <LoadState loading={!items && !err} err={err} />
+    <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiRules.new', 'NEW RULE')} {typeof limit === 'number' ? `· ${items?.length ?? 0} of ${limit}` : ''}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(['dm', 'comment'] as const).map(x => <Chip key={x} label={x === 'dm' ? 'Messages' : 'Comments'} active={draft.kind === x} color={k.accent} onPress={() => setDraft(d => ({ ...d, kind: x }))} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(['suggest', 'approve', 'auto'] as const).map(x => <Chip key={x} label={x === 'suggest' ? 'Suggest' : x === 'approve' ? 'Ask me first' : 'Auto'} active={draft.mode === x} color={k.accent} onPress={() => setDraft(d => ({ ...d, mode: x }))} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(['always', 'away', 'keywords'] as const).map(x => <Chip key={x} label={x === 'always' ? 'Always' : x === 'away' ? 'When I am away' : 'Keywords'} active={draft.when === x} color={k.accent} onPress={() => setDraft(d => ({ ...d, when: x }))} />)}</View>
+      {draft.when === 'keywords' ? <Field label={$t('app.screens.RjiRules.kw', 'Keywords, comma separated')} value={kw} onChangeText={setKw} /> : null}
+      <Field label={$t('app.screens.RjiRules.text', 'Reply text (empty: RJI AI writes one from your memory)')} value={draft.text ?? ''} onChangeText={v => setDraft(d => ({ ...d, text: v }))} multiline />
+      <Btn small title={$t('app.screens.RjiRules.add', 'Add rule')} onPress={() => save({ ...draft, keywords: kw.split(',').map(s => s.trim()).filter(Boolean) })} /></Card>
+    {(items ?? []).map(r => <Card key={r.id}><Row title={`${r.kind === 'dm' ? 'Messages' : 'Comments'} · ${r.mode} · ${r.when}${r.keywords?.length ? ': ' + r.keywords.join(', ') : ''}`} sub={r.text || 'RJI AI writes the reply'}
+      right={<Chip label={r.on ? 'On' : 'Off'} active={r.on} color={k.accent} onPress={() => save({ ...r, on: !r.on })} />} />
+      <Btn small kind="ghost" title={$t('app.screens.RjiRules.delete', 'Delete')} onPress={() => call('DELETE', `/rji/rules/${r.id}`).then(load).catch(e => setErr(e?.message))} /></Card>)}
+  </Screen>{toast}</View>;
+}
+
+export function RjiTasks() {
+  const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast();
+  const [items, setItems] = useState<Task[] | null>(null); const [err, setErr] = useState<string | null>(null); const [text, setText] = useState(''); const [at, setAt] = useState(''); const [daily, setDaily] = useState(false);
+  const load = () => call<{ items: Task[] }>('GET', '/rji/tasks').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load'));
+  useEffect(() => { if (on) load(); }, [on]);
+  if (!on) return <Screen><Header title="RJI AI Tasks" /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RJI AI is not available right now.')}</Text></Screen>;
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="RJI AI Tasks" sub={$t('app.screens.RjiTasks.sub', 'Reminders and summaries at a time you choose (IST). They survive restarts and pause with Pause all.')} />
+    <Card><Field label={$t('app.screens.RjiTasks.text', 'Remind me to…')} value={text} onChangeText={setText} />
+      <Field label={$t('app.screens.RjiTasks.when', 'When: "at 6 pm", "tomorrow", "in 2 hours"')} value={at} onChangeText={setAt} />
+      <ToggleRow label={$t('app.screens.RjiTasks.daily', 'Every day at this time')} value={daily} onChange={setDaily} />
+      <Btn small title={$t('app.screens.RjiTasks.add', 'Add')} disabled={!at.trim()} onPress={() => call('POST', '/rji/tasks', { action: text.trim() ? 'remind' : 'summary', when: at.trim(), text: text.trim(), trigger: daily ? 'daily' : 'at' }).then(() => { show('Planned'); setText(''); setAt(''); load(); }).catch(e => setErr(e?.message ?? 'Not planned'))} /></Card>
+    <LoadState loading={!items && !err} err={err} empty={items && items.length === 0 ? $t('app.screens.RjiTasks.empty', 'No tasks yet.') : null} />
+    {(items ?? []).map(t => <Card key={t.id}><Row title={t.action === 'remind' ? (t.payload?.text || 'Reminder') : 'Notification summary'} sub={`${when(t.dueAt)} · ${t.trigger} · ${t.status}${t.result ? ' · ' + t.result : ''}${t.error ? ' · ' + t.error : ''}`}
+      right={t.status === 'waiting' || t.status === 'paused' ? <Chip label="Remove" color={k.accent} onPress={() => call('DELETE', `/rji/tasks/${t.id}`).then(load).catch(e => setErr(e?.message))} /> : undefined} /></Card>)}
+  </Screen>{toast}</View>;
+}
+
+export function RjiIntegrations() {
+  const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast();
+  const [items, setItems] = useState<Integration[] | null>(null); const [err, setErr] = useState<string | null>(null);
+  const load = () => call<{ items: Integration[] }>('GET', '/rji/integrations').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load'));
+  useEffect(() => { if (on) load(); }, [on]);
+  if (!on) return <Screen><Header title="Connected apps" /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RJI AI is not available right now.')}</Text></Screen>;
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="Connected apps" sub={$t('app.screens.RjiIntegrations.sub', 'What RJI AI may read and reply to. An app shows as unavailable until VibeLoop has a working provider for it. No claim beyond that.')} />
+    <LoadState loading={!items && !err} err={err} />
+    {(items ?? []).map(i => <Card key={i.id}><Row title={i.name} sub={i.status === 'unavailable' ? (i.error ?? 'Not available') : `${i.status === 'connected' ? 'Connected' : 'Off'} · ${i.permissions.join(', ') || 'no permissions'}`}
+      right={i.status === 'unavailable' ? <Tag label="Unavailable" color={k.soft} bg={k.surface} /> : <Chip label={i.status === 'connected' ? 'Disconnect' : 'Connect'} active={i.status === 'connected'} color={k.accent} onPress={() => call('PUT', `/rji/integrations/${i.id}`, { on: i.status !== 'connected' }).then(() => { show('Saved'); load(); }).catch(e => setErr(e?.message ?? 'Not saved'))} />} /></Card>)}
   </Screen>{toast}</View>;
 }

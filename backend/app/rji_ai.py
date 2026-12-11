@@ -132,7 +132,7 @@ def on_for(db: Session, u: M.User | None) -> bool:
     from .realtime import feature
     return feature(db, u, "rji") is True
 
-def gate(db: Session, u: M.User, fid: str, *, risk: str | None = None, confirm: bool = False, count: bool = True) -> dict:
+def gate(db: Session, u: M.User, fid: str, *, risk: str | None = None, confirm: bool = False, count: bool = True, switches: bool = True) -> dict:
     """Every RJI AI action passes here first. Returns {tier, value, risk}; raises with one plain sentence otherwise."""
     if fid not in CATALOGUE: raise HTTPException(500, f"unknown RJI AI feature {fid}")
     name, engine, base_risk, _ = CATALOGUE[fid]; risk = risk or base_risk
@@ -143,9 +143,9 @@ def gate(db: Session, u: M.User, fid: str, *, risk: str | None = None, confirm: 
     a = user_admin(db, u.id)
     if a.get("suspended"): raise HTTPException(403, f"{NAME} is suspended for this account")                                       # 2
     s = settings_of(db, u)
-    for sw, ids in GUARD.items():
-        if fid in ids and not s["switches"].get(sw, True): raise HTTPException(403, f"{name} is off in your {NAME} settings")       # 4 own switch
-    if risk in ACTS and s["paused"]: raise HTTPException(403, f"Your {NAME} automations are paused")                              # 4 pause all
+    for sw, ids in GUARD.items():      # switches=False: editing one's own rules and lists is allowed with the switch off; acting is not
+        if switches and fid in ids and not s["switches"].get(sw, True): raise HTTPException(403, f"{name} is off in your {NAME} settings")       # 4 own switch
+    if switches and risk in ACTS and s["paused"]: raise HTTPException(403, f"Your {NAME} automations are paused")                  # 4 pause all (reads with switches=False still answer)
     tier, v = value_for(db, u, fid)                                                                                                 # 3 tier
     if v == "off": raise HTTPException(403, f"{name} is not in your {NAME} plan" if fid not in (a.get("off") or []) else f"{name} is off for this account")
     if isinstance(v, int):                                                                                                          # 7 limit
@@ -204,7 +204,8 @@ class PauseIn(BaseModel): on: bool
 def pause(b: PauseIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not on_for(db, u): raise HTTPException(404, "Not available")
     row = kv_lock(db, NS, f"settings:{u.id}", {}); row.value = {**dict(row.value or {}), "paused": b.on}
-    audit(db, u.handle, "rji.pause", "on" if b.on else "off"); db.commit(); return {"paused": b.on}
+    from .rji_auto import pause_all; held = pause_all(db, u.id, b.on)      # waiting tasks are held, and come back when the pause ends
+    audit(db, u.handle, "rji.pause", "on" if b.on else "off"); db.commit(); return {"paused": b.on, "tasksHeld": held}
 
 @router.post("/rji/stop")
 def stop_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -215,7 +216,12 @@ def stop_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     row.value = v
     n = 0
     try:
-        from .rji_chat import cancel_queued; n = cancel_queued(db, u)
+        from .rji_auto import pause_all; n = pause_all(db, u.id, True)      # every waiting task is held
+        import copy
+        irow = kv_lock(db, NS, f"inbox:{u.id}", {"items": []}); items = copy.deepcopy(list((irow.value or {}).get("items") or []))
+        for x in items:
+            if x.get("status") == "waiting": x["status"] = "dropped"; n += 1
+        irow.value = {"items": items}
     except Exception: n = 0
     audit(db, u.handle, "rji.stop_all", f"cancelled={n}"); db.commit()
     return {"stopped": True, "paused": True, "cancelled": n}

@@ -11,16 +11,17 @@ type Plans = Record<string, { name: string; month: number; year: number; trialDa
 type Person = { user: { id: string; handle: string }; tier: string; admin: { tier?: string; until?: number; limits?: Record<string, number>; off?: string[]; suspended?: boolean; note?: string }; usageToday: Record<string, number> };
 type Models = { serverUrl: string; serverModel: string; serverOn: boolean; externalOn: boolean; externalModel: string; timeoutSec: number; maxTokens: number; serverPerDay: Record<string, number> };
 type VoiceCfg = { maxClipSec: number; languages: string[]; deviceSpeech: boolean; maxSayChars: number; listen: boolean; serverVoices: string[]; all: { code: string; name: string; native: string }[]; disclosure: Record<string, string>; note: string };
+type Integ = { items: { id: string; name: string; available: boolean; configured: boolean; note: string }[]; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
 const ENGINES: [string, string][] = [['rji', 'RJI AI master'], ['rjiChat', 'AI Chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
-const TABS = ['Overview', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice'] as const;
+const TABS = ['Overview', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations'] as const;
 const rupees = (minor: number) => minor ? `₹${(minor / 100).toLocaleString('en-IN')}` : '₹0';
 
 export function RjiAi() {
   const { Card, Kpi, Pill, Toggle } = KIT;
   const [tab, setTab] = useState<(typeof TABS)[number]>('Overview'); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [ov, setOv] = useState<Overview | null>(null); const [ent, setEnt] = useState<Ent | null>(null); const [plans, setPlans] = useState<Plans | null>(null);
-  const [voice, setVoice] = useState<VoiceCfg | null>(null);
+  const [voice, setVoice] = useState<VoiceCfg | null>(null); const [integ, setInteg] = useState<Integ | null>(null);
   const [models, setModels] = useState<Models | null>(null); const [health, setHealth] = useState<Health | null>(null);
   const fin = (useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []).includes('finance.read');      // plans and prices are finance's
   const [uid, setUid] = useState(''); const [person, setPerson] = useState<Person | null>(null);
@@ -29,6 +30,7 @@ export function RjiAi() {
   const run = async (f: () => Promise<unknown>) => { setBusy(true); setMsg(null); try { await f(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const open = (t: (typeof TABS)[number]) => { setTab(t); if (t === 'Entitlements' && !ent) run(async () => setEnt(await api<Ent>('/admin/rji/entitlements')));
     if (t === 'Plans' && !plans && fin) run(async () => setPlans(await api<Plans>('/admin/rji/plans')));
+    if (t === 'Integrations' && !integ) run(async () => setInteg(await api<Integ>('/admin/rji/integrations')));
     if (t === 'Voice' && !voice) run(async () => setVoice(await api<VoiceCfg>('/admin/rji/voice')));
     if (t === 'Models' && !models) run(async () => { setModels(await api<Models>('/admin/rji/models')); setHealth(await api<Health>('/admin/rji/models/health')); }); };
   const setEntValue = (fid: string, tier: string, raw: string) => run(async () => {
@@ -38,6 +40,7 @@ export function RjiAi() {
   const savePlan = (tier: string, patch: Record<string, unknown>) => run(async () => setPlans(await api<Plans>('/admin/rji/plans', { method: 'PUT', body: { [tier]: patch } })));
   const findPerson = () => run(async () => setPerson(await api<Person>(`/admin/rji/users/${encodeURIComponent(uid.trim())}`)));
   const setPerson_ = (patch: Record<string, unknown>) => run(async () => { await api(`/admin/rji/users/${encodeURIComponent(person!.user.id)}`, { method: 'PUT', body: patch }); setPerson(await api<Person>(`/admin/rji/users/${encodeURIComponent(person!.user.id)}`)); });
+  const saveInteg = (id: string, patch: Record<string, unknown>) => run(async () => setInteg(await api<Integ>(`/admin/rji/integrations/${id}`, { method: 'PUT', body: patch })));
   const saveVoice = (patch: Record<string, unknown>) => run(async () => setVoice(await api<VoiceCfg>('/admin/rji/voice', { method: 'PUT', body: patch })));
   const saveModels = (patch: Record<string, unknown>) => run(async () => { setModels(await api<Models>('/admin/rji/models', { method: 'PUT', body: patch })); setHealth(await api<Health>('/admin/rji/models/health')); });
   return <>
@@ -102,6 +105,14 @@ export function RjiAi() {
         <tr><td>Phone's own voice may read replies</td><td><Toggle on={voice.deviceSpeech} label="device speech" disabled={busy} onClick={() => saveVoice({ deviceSpeech: !voice.deviceSpeech })} /> <span className="muted">Server voices installed (Piper): {voice.serverVoices.length ? voice.serverVoices.join(', ') : 'none'}</span></td></tr>
         <tr><td>Languages offered</td><td className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{voice.all.map(l => { const on = voice.languages.includes(l.code); return <button key={l.code} className={'chip' + (on ? ' on' : '')} disabled={busy || l.code === 'en'} onClick={() => saveVoice({ languages: on ? voice.languages.filter(x => x !== l.code) : [...voice.languages, l.code] })}>{l.name} · {l.native}</button>; })}</td></tr>
         <tr><td>Disclosure (always spoken first to somebody else)</td><td>{Object.entries(voice.disclosure).map(([c, t]) => <div key={c} className="muted">{c}: {t}</div>)}</td></tr>
+      </tbody></table>
+    </Card>}
+    {tab === 'Integrations' && integ && <Card title="Integrations: what RJI AI may read and reply to">
+      <p className="muted">{integ.note} A person can connect only an integration that is available and configured; the others show as unavailable in the app, with this note.</p>
+      <table className="tbl"><thead><tr><th>Integration</th><th>Available</th><th>Configured</th><th>Note shown to people</th></tr></thead><tbody>
+        {integ.items.map(i => <tr key={i.id}><td>{i.name}</td><td><Toggle on={i.available} label={`${i.name} available`} disabled={busy || i.id.startsWith('vibeloop')} onClick={() => saveInteg(i.id, { available: !i.available })} /></td>
+          <td><Pill tone={i.configured ? 'mint' : 'amber'}>{i.configured ? 'keys on server' : 'no provider keys'}</Pill></td>
+          <td><input aria-label={`${i.name} note`} defaultValue={i.note} disabled={busy} onBlur={e => e.target.value !== i.note && saveInteg(i.id, { note: e.target.value })} /></td></tr>)}
       </tbody></table>
     </Card>}
   </>;

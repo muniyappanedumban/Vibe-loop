@@ -1,0 +1,378 @@
+"""RJI AI automations (R192 phase 3, owner GO 12 Dec): rules, the approval inbox, automatic replies to chats and comments, scheduled tasks,
+and the integration centre. Everything OFF: features.rji + rjiMessaging / rjiSocial / rjiAutomation / rjiScheduling / rjiIntegrations.
+
+RULES   KV ("rji", "rules:<uid>") {items: [{id, kind: dm|comment, mode: suggest|approve|auto, when: always|away|keywords, keywords, hours {from,to,days},
+        text (a template; "" = ask the model, fall back to the plain template), on, at}]}. Count limited by the "automations" entitlement.
+INBOX   KV ("rji", "inbox:<uid>") {items: [{id, kind, convId|postId|commentId, from, heard, draft, lang, mode, at, status: waiting|sent|dropped}]}:
+        what RJI AI would say, waiting for the person's tap (suggest/approve). Sending goes through the ordinary send path (routes_chat.add_message /
+        a Comment row), as the person, labelled: meta {"auto": "rji"} on a chat message; the text itself starts with the AI disclosure the first time
+        RJI AI speaks in a conversation (owner rule: RJI AI always says it is an AI assistant to somebody else).
+HOOKS   after_message(db, c, m, sender) from routes_chat (1:1 chats, after the business reply hook); after_comment(db, p, cm, by) from the comment route.
+        Never raise: a chat or comment is never stopped by RJI AI. mode auto needs approval setting "auto" too; "approve"/"suggest" queue a draft.
+TASKS   KV ("rji", "tasks:<uid>") {items: [{id, owner, trigger: at|daily|weekly, dueAt (ms), tz: Asia/Kolkata, action: remind|summary, payload, approval,
+        status: waiting|done|failed|paused, tries, result, error, at}]}: the brief's task fields. run_due(db) from the "rji" background loop (every 60 s) makes
+        a Notice for remind/summary and re-plans a daily/weekly task; a failed one is retried 3 times then marked failed. Restart-safe: nothing is in memory.
+        Reminders from chat with a time word ("at 3 pm", "tomorrow", "in 2 hours") become tasks too (rji_chat.add_reminder calls plan_reminder).
+INTEGRATIONS  KV ("rji", "integrations:<uid>"): per provider {status: connected|off|unavailable, at}. vibeloop_dm and vibeloop_comments are real
+        (this server). whatsapp, telegram, email, sms are "unavailable" until the admin marks a provider configured in ("rji", "integrations") and that
+        is OFF with no keys: no claim of a working integration is made (owner rule 17). Admin GET/PUT /admin/rji/integrations."""
+import copy, datetime as dt, logging, re, threading
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from . import models as M
+from .db import get_db, SessionLocal
+from .kvutil import kv_lock, kv_put
+from .perms import perm
+from .rji_lang import base, detect, disclosure
+from .security import audit, current_user
+
+log = logging.getLogger("vibeloop.rji")
+router = APIRouter(tags=["rji-auto"])
+NS = "rji"; IST = dt.timezone(dt.timedelta(hours=5, minutes=30), "IST")
+MAX_INBOX, MAX_TASKS, RETRIES = 100, 200, 3
+PROVIDERS = {"vibeloop_dm": "VibeLoop messages", "vibeloop_comments": "VibeLoop comments", "whatsapp": "WhatsApp Business", "telegram": "Telegram", "email": "Email", "sms": "SMS"}
+PLAIN = {"en": "Thanks for your message. {name} will get back to you soon.", "hi": "आपके संदेश के लिए धन्यवाद। {name} जल्द ही आपसे संपर्क करेंगे।", "hi-Latn": "Aapke message ke liye dhanyavaad. {name} jaldi aapse baat karenge.",
+         "ta": "உங்கள் செய்திக்கு நன்றி. {name} விரைவில் உங்களைத் தொடர்புகொள்வார்.", "te": "మీ సందేశానికి ధన్యవాదాలు. {name} త్వరలో మీతో మాట్లాడతారు.", "kn": "ನಿಮ್ಮ ಸಂದೇಶಕ್ಕೆ ಧನ್ಯವಾದಗಳು. {name} ಶೀಘ್ರದಲ್ಲೇ ಉತ್ತರಿಸುತ್ತಾರೆ.",
+         "ml": "നിങ്ങളുടെ സന്ദേശത്തിന് നന്ദി. {name} ഉടൻ മറുപടി നൽകും.", "mr": "तुमच्या संदेशासाठी धन्यवाद. {name} लवकरच उत्तर देतील.", "bn": "আপনার বার্তার জন্য ধন্যবাদ। {name} শিগগিরই উত্তর দেবেন।",
+         "gu": "તમારા સંદેશ માટે આભાર. {name} ટૂંક સમયમાં જવાબ આપશે.", "pa": "ਤੁਹਾਡੇ ਸੁਨੇਹੇ ਲਈ ਧੰਨਵਾਦ। {name} ਜਲਦੀ ਜਵਾਬ ਦੇਣਗੇ।", "or": "ଆପଣଙ୍କ ବାର୍ତ୍ତା ପାଇଁ ଧନ୍ୟବାଦ। {name} ଶୀଘ୍ର ଉତ୍ତର ଦେବେ।"}
+TIME_AT = re.compile(r"\bat (\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b", re.I); TIME_IN = re.compile(r"\bin (\d{1,3}) (minute|minutes|min|hour|hours|hr|hrs|day|days)\b", re.I)
+
+
+def _doc(db: Session, key: str) -> dict:
+    r = db.get(M.KV, (NS, key)); return dict((r.value if r else None) or {})
+
+def _items(db: Session, key: str) -> list: return list(_doc(db, key).get("items") or [])
+
+def _held(db: Session, key: str) -> tuple:
+    """(locked row, a deep copy of its items): items changed in place would equal the loaded value and never be written; a copy is seen as new."""
+    row = kv_lock(db, NS, key, {"items": []}); return row, copy.deepcopy(list((row.value or {}).get("items") or []))
+
+# ---------------------------------------------------------------- rules
+class RuleIn(BaseModel):
+    id: str | None = Field(default=None, max_length=40); kind: Literal["dm", "comment"] = "dm"; mode: Literal["suggest", "approve", "auto"] = "approve"
+    when: Literal["always", "away", "keywords"] = "always"; keywords: list[str] = Field(default_factory=list, max_length=20)
+    hours: dict | None = None; text: str = Field(default="", max_length=600); on: bool = True
+
+def rules_of(db: Session, uid: str) -> list: return _items(db, f"rules:{uid}")
+
+@router.get("/rji/rules")
+def get_rules(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import gate
+    g = gate(db, u, "automations", count=False, switches=False)
+    return {"items": rules_of(db, u.id), "limit": g["value"], "modes": ["suggest", "approve", "auto"], "note": "auto sends by itself only when your approval mode is also 'auto'; money, security and deletions always ask."}
+
+@router.put("/rji/rules")
+def put_rule(b: RuleIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import gate
+    g = gate(db, u, "automations", count=False, switches=False)
+    if b.when == "keywords" and not b.keywords: raise HTTPException(422, "Give at least one keyword")
+    if b.hours is not None and not (isinstance(b.hours, dict) and re.fullmatch(r"\d\d:\d\d", str(b.hours.get("from", ""))) and re.fullmatch(r"\d\d:\d\d", str(b.hours.get("to", "")))): raise HTTPException(422, "hours need from and to as HH:MM")
+    row = kv_lock(db, NS, f"rules:{u.id}", {"items": []}); items = list((row.value or {}).get("items") or [])
+    it = {**b.model_dump(), "id": b.id or M.nid("rule"), "at": M.now_ms(), "keywords": [k.strip().lower()[:40] for k in b.keywords if k.strip()][:20]}
+    if b.id and any(x["id"] == b.id for x in items): items = [it if x["id"] == b.id else x for x in items]
+    else:
+        if isinstance(g["value"], int) and len(items) >= g["value"]: raise HTTPException(429, f"Your plan allows {g['value']} automation rules.")
+        items.append(it)
+    row.value = {"items": items}; audit(db, u.handle, "rji.rule", f"{it['id']} {it['kind']} {it['mode']}"); db.commit(); return it
+
+@router.delete("/rji/rules/{rid}")
+def delete_rule(rid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import on_for
+    if not on_for(db, u): raise HTTPException(404, "Not available")
+    row = kv_lock(db, NS, f"rules:{u.id}", {"items": []}); row.value = {"items": [x for x in ((row.value or {}).get("items") or []) if x["id"] != rid]}; db.commit(); return {"items": row.value["items"]}
+
+
+# ---------------------------------------------------------------- deciding and drafting
+def _in_hours(h: dict | None, now: int) -> bool:
+    if not h: return False
+    t = dt.datetime.fromtimestamp(now / 1000, IST); hm = t.strftime("%H:%M"); days = h.get("days") or [0, 1, 2, 3, 4, 5, 6]
+    if t.weekday() not in days: return False
+    return h["from"] <= hm < h["to"] if h["from"] < h["to"] else (hm >= h["from"] or hm < h["to"])
+
+def _matching(rules: list, kind: str, text: str, now: int) -> dict | None:
+    low = (text or "").lower()
+    for r in rules:
+        if not r.get("on") or r.get("kind") != kind: continue
+        if r["when"] == "always" or (r["when"] == "away" and not _in_hours(r.get("hours"), now)) or (r["when"] == "keywords" and any(k in low for k in r.get("keywords") or [])): return r
+    return None
+
+def draft_for(db: Session, owner: M.User, tier: str, rule: dict, heard: str, first: bool) -> tuple[str, str]:
+    """(text, lang): the rule's template, or the model with the owner's memory as knowledge; the plain line when neither. Disclosure first the first time."""
+    from .rji_ai import settings_of
+    s = settings_of(db, owner); lang = detect(heard, base(s.get("lang"))) if s.get("autoDetect", True) else base(s.get("lang"))
+    name = owner.handle or "the account owner"; text = (rule.get("text") or "").strip()
+    if not text and heard:
+        try:
+            from . import rji_models
+            from .rji_chat import memory_items
+            know = " · ".join(x["text"] for x in memory_items(db, owner)[-20:])
+            steer = {"from": "system", "text": f"You answer messages on behalf of {name} as RJI AI, an AI assistant. Reply in {lang}. Be short and polite. Use only this knowledge, never invent prices, times or promises: {know or 'none'}. If unsure, say {name} will reply."}
+            ans = rji_models.generate(db, owner, tier, [steer, {"from": "user", "text": heard}], s.get("model") or "auto")
+            if ans: text = ans["text"].strip()[:600]
+        except Exception: log.exception("rji draft model failed")
+    if not text: text = PLAIN.get(lang, PLAIN["en"]).format(name=name)
+    return ((disclosure(lang, name) + " ") if first else "") + text, lang
+
+def _queue(db: Session, owner: M.User, item: dict) -> dict:
+    row = kv_lock(db, NS, f"inbox:{owner.id}", {"items": []}); items = [x for x in ((row.value or {}).get("items") or []) if x.get("status") == "waiting"][-(MAX_INBOX - 1):]
+    it = {**item, "id": M.nid("rin"), "at": M.now_ms(), "status": "waiting"}; items.append(it); row.value = {"items": items}
+    try: db.add(M.Notice(user_id=owner.id, kind="rji", title="RJI AI drafted a reply", body=item["draft"][:200], route="RjiInbox", params={"id": it["id"]}, module="chat"))
+    except Exception: pass
+    return it
+
+def _ready(db: Session, owner: M.User, fid: str) -> dict | None:
+    """The gate without raising: None when RJI AI may not act for this person on this feature right now."""
+    from .rji_ai import gate
+    try: return gate(db, owner, fid, count=False)
+    except HTTPException: return None
+
+def after_message(db: Session, c: M.Conv, m: M.ChatMsg, sender: M.User) -> M.ChatMsg | None:
+    """A 1:1 chat message arrived for somebody with RJI AI: auto-reply or queue a draft. Business away/greeting (biz_tools) ran before and wins."""
+    try:
+        if c.group or len(c.members or []) != 2 or (m.meta or {}).get("auto") or m.send_at or not m.text: return None
+        owner = db.get(M.User, next(i for i in c.members if i != sender.id))
+        if not owner or owner.suspended: return None
+        g = _ready(db, owner, "autoReply")
+        if not g: return None
+        from .v2common import blocked_between
+        if blocked_between(db, owner.id, sender.id): return None
+        now = M.now_ms(); rule = _matching(rules_of(db, owner.id), "dm", m.text, now)
+        if not rule: return None
+        X = M.ChatMsg
+        if (last := db.scalar(select(X.at).where(X.conv_id == c.id, X.sender == owner.id, X.meta["auto"].as_string() == "rji").order_by(X.at.desc()).limit(1))) and now - last < 3_600_000: return None   # once an hour per chat
+        first = last is None
+        text, lang = draft_for(db, owner, g["tier"], rule, m.text, first)
+        if rule["mode"] == "auto" and g.get("approval") == "auto":
+            from .routes_chat import add_message, publish_msg
+            with db.begin_nested(): r = add_message(db, c, owner, "text", text, meta={"auto": "rji", "lang": lang})
+            audit(db, owner.handle, "rji.act", f"autoReply dm {c.id} risk=medium tier={g['tier']}"); db.commit(); publish_msg(db, c, r); return r
+        _queue(db, owner, {"kind": "dm", "convId": c.id, "from": sender.handle, "heard": m.text[:300], "draft": text, "lang": lang, "mode": rule["mode"]}); db.commit(); return None
+    except Exception:
+        db.rollback(); log.exception("rji auto reply failed"); return None
+
+def after_comment(db: Session, p: M.Post, cm: M.Comment, by: M.User) -> M.Comment | None:
+    """A comment landed on a post whose author has RJI AI: reply under it, or queue a draft."""
+    try:
+        if cm.by == p.author_id or cm.held or not cm.text: return None
+        owner = db.get(M.User, p.author_id)
+        if not owner or owner.suspended: return None
+        g = _ready(db, owner, "comments")
+        if not g: return None
+        now = M.now_ms(); rule = _matching(rules_of(db, owner.id), "comment", cm.text, now)
+        if not rule: return None
+        first = not db.scalar(select(M.Comment.id).where(M.Comment.post_id == p.id, M.Comment.by == owner.id, M.Comment.text.like("%RJI AI%")).limit(1))
+        text, lang = draft_for(db, owner, g["tier"], rule, cm.text, first)
+        if rule["mode"] == "auto" and g.get("approval") == "auto":
+            r = M.Comment(post_id=p.id, by=owner.id, text=text[:1000], reply_to=cm.id); db.add(r); audit(db, owner.handle, "rji.act", f"comments {p.id} risk=medium tier={g['tier']}"); db.commit(); return r
+        _queue(db, owner, {"kind": "comment", "postId": p.id, "commentId": cm.id, "from": by.handle, "heard": cm.text[:300], "draft": text, "lang": lang, "mode": rule["mode"]}); db.commit(); return None
+    except Exception:
+        db.rollback(); log.exception("rji comment reply failed"); return None
+
+
+# ---------------------------------------------------------------- the inbox
+@router.get("/rji/inbox")
+def inbox(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import on_for
+    if not on_for(db, u): raise HTTPException(404, "Not available")
+    items = _items(db, f"inbox:{u.id}")
+    return {"items": [x for x in items if x.get("status") == "waiting"], "sentToday": sum(1 for x in items if x.get("status") == "sent")}
+
+class EditIn(BaseModel): draft: str = Field(min_length=1, max_length=1000)
+
+def _take(db: Session, u: M.User, iid: str):
+    row, items = _held(db, f"inbox:{u.id}")
+    it = next((x for x in items if x["id"] == iid), None)
+    if not it or it.get("status") != "waiting": raise HTTPException(404, "Not in your inbox")
+    return row, items, it
+
+@router.put("/rji/inbox/{iid}")
+def edit(iid: str, b: EditIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import on_for
+    if not on_for(db, u): raise HTTPException(404, "Not available")
+    row, items, it = _take(db, u, iid); it["draft"] = b.draft; row.value = {"items": items}; db.commit(); return it
+
+@router.post("/rji/inbox/{iid}/send")
+def send(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The person's tap: the draft goes out as their message or comment, labelled as RJI AI's, through the ordinary paths and their checks."""
+    from .rji_ai import gate
+    g = gate(db, u, "autoReply" if _items(db, f"inbox:{u.id}") and next((x for x in _items(db, f"inbox:{u.id}") if x["id"] == iid), {}).get("kind") == "dm" else "comments")
+    row, items, it = _take(db, u, iid)
+    if it["kind"] == "dm":
+        from .routes_chat import add_message, get_conv, publish_msg
+        c = get_conv(db, it["convId"], u)
+        with db.begin_nested(): r = add_message(db, c, u, "text", it["draft"], meta={"auto": "rji", "lang": it.get("lang"), "approved": True})
+        it["status"], it["sentId"] = "sent", r.id; row.value = {"items": items}; db.commit(); publish_msg(db, c, r)
+    else:
+        p = db.get(M.Post, it["postId"])
+        if not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
+        r = M.Comment(post_id=p.id, by=u.id, text=it["draft"][:1000], reply_to=it.get("commentId")); db.add(r); db.flush()
+        it["status"], it["sentId"] = "sent", r.id; row.value = {"items": items}; db.commit()
+    audit(db, u.handle, "rji.inbox.send", f"{it['kind']} {it['id']} tier={g['tier']}"); return it
+
+@router.delete("/rji/inbox/{iid}")
+def drop(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import on_for
+    if not on_for(db, u): raise HTTPException(404, "Not available")
+    row, items, it = _take(db, u, iid); it["status"] = "dropped"; row.value = {"items": items}; db.commit(); return {"ok": True}
+
+
+# ---------------------------------------------------------------- tasks
+def parse_when(text: str, now: int) -> int | None:
+    """A time from plain words, IST: 'at 3 pm', 'at 15:30', 'tomorrow', 'in 2 hours'. None when there is none."""
+    t = dt.datetime.fromtimestamp(now / 1000, IST); low = text.lower()
+    if (m := TIME_IN.search(low)):
+        n, unit = int(m.group(1)), m.group(2)
+        return now + n * (60_000 if unit.startswith("min") else 3_600_000 if unit.startswith("h") else 86_400_000)
+    day = t + dt.timedelta(days=1) if "tomorrow" in low or "kal " in low + " " else t
+    if (m := TIME_AT.search(low)):
+        h, mi, ap = int(m.group(1)), int(m.group(2) or 0), m.group(3)
+        if ap == "pm" and h < 12: h += 12
+        if ap == "am" and h == 12: h = 0
+        if not 0 <= h <= 23 or not 0 <= mi <= 59: return None
+        due = day.replace(hour=h, minute=mi, second=0, microsecond=0)
+        if due <= t: due += dt.timedelta(days=1)
+        return int(due.timestamp() * 1000)
+    if "tomorrow" in low: return int(day.replace(hour=9, minute=0, second=0, microsecond=0).timestamp() * 1000)
+    return None
+
+def plan(db: Session, owner: M.User, action: str, due_at: int, payload: dict, trigger: str = "at", approval: str = "auto") -> dict:
+    row = kv_lock(db, NS, f"tasks:{owner.id}", {"items": []}); items = [x for x in ((row.value or {}).get("items") or []) if x.get("status") in ("waiting", "paused")][-(MAX_TASKS - 1):]
+    it = {"id": M.nid("task"), "owner": owner.id, "trigger": trigger, "conditions": {}, "action": action, "payload": payload, "permission": "granted", "approval": approval, "dueAt": due_at, "tz": "Asia/Kolkata",
+          "status": "waiting", "tries": 0, "result": None, "error": None, "at": M.now_ms()}
+    items.append(it); row.value = {"items": items}; return it
+
+def plan_reminder(db: Session, owner: M.User, reminder: dict) -> dict | None:
+    """From rji_chat.add_reminder: a reminder with a time becomes a task that notifies at that time."""
+    when = reminder.get("when") or ""
+    due = parse_when(f"{reminder.get('text', '')} {'at ' + when if when and not when.lower().startswith(('at ', 'in ', 'tomorrow')) else when}", M.now_ms())
+    if not due: return None
+    it = plan(db, owner, "remind", due, {"text": reminder["text"], "reminderId": reminder["id"]}); reminder["dueAt"] = due; return it
+
+class TaskIn(BaseModel):
+    action: Literal["remind", "summary"]; when: str = Field(min_length=1, max_length=80); text: str = Field(default="", max_length=300); trigger: Literal["at", "daily", "weekly"] = "at"
+
+@router.get("/rji/tasks")
+def tasks(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import gate
+    g = gate(db, u, "scheduling", count=False, switches=False)
+    return {"items": _items(db, f"tasks:{u.id}"), "limit": g["value"]}
+
+@router.post("/rji/tasks")
+def add_task(b: TaskIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import gate
+    g = gate(db, u, "scheduling", count=False); now = M.now_ms(); due = parse_when(b.when, now)
+    if not due: raise HTTPException(422, "Say when, like 'at 6 pm', 'tomorrow' or 'in 2 hours'")
+    open_ = [x for x in _items(db, f"tasks:{u.id}") if x.get("status") == "waiting"]
+    if isinstance(g["value"], int) and len(open_) >= g["value"]: raise HTTPException(429, f"Your plan keeps {g['value']} scheduled items.")
+    it = plan(db, u, b.action, due, {"text": b.text}, b.trigger, g.get("approval", "approve")); audit(db, u.handle, "rji.task", f"{it['id']} {b.action} {b.trigger}"); db.commit(); return it
+
+@router.delete("/rji/tasks/{tid}")
+def drop_task(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import on_for
+    if not on_for(db, u): raise HTTPException(404, "Not available")
+    row = kv_lock(db, NS, f"tasks:{u.id}", {"items": []}); row.value = {"items": [x for x in ((row.value or {}).get("items") or []) if x["id"] != tid]}; db.commit(); return {"ok": True}
+
+def pause_all(db: Session, uid: str, on: bool) -> int:
+    """From /rji/pause: waiting tasks are held, and come back when the pause ends."""
+    row, items = _held(db, f"tasks:{uid}"); n = 0
+    for x in items:
+        if on and x.get("status") == "waiting": x["status"] = "paused"; n += 1
+        elif not on and x.get("status") == "paused": x["status"] = "waiting"; n += 1
+    row.value = {"items": items}; return n
+
+def _run_one(db: Session, owner: M.User, t: dict) -> str:
+    if t["action"] == "remind":
+        db.add(M.Notice(user_id=owner.id, kind="rji", title="Reminder from RJI AI", body=(t["payload"].get("text") or "")[:200], route="RjiTasks", params={"id": t["id"]})); return "notified"
+    if t["action"] == "summary":
+        n = db.scalar(select(M.Notice.id).where(M.Notice.user_id == owner.id, M.Notice.read == False).limit(1))  # noqa: E712
+        unread = db.scalar(select(__import__("sqlalchemy").func.count()).select_from(M.Notice).where(M.Notice.user_id == owner.id, M.Notice.read == False)) if n else 0  # noqa: E712
+        waiting = len([x for x in _items(db, f"inbox:{owner.id}") if x.get("status") == "waiting"])
+        db.add(M.Notice(user_id=owner.id, kind="rji", title="Your RJI AI summary", body=f"{unread} unread notifications · {waiting} replies waiting for your OK.", route="RjiAi")); return f"{unread} unread, {waiting} waiting"
+    raise ValueError(f"unknown action {t['action']}")
+
+def run_due(db: Session, now: int | None = None) -> int:
+    """Every waiting task whose time has come, for every person: one Notice each; daily/weekly ones are planned again. Each person's list is locked while it runs."""
+    now = now or M.now_ms(); done = 0
+    from .ai_stop import stopped
+    if stopped(db): return 0
+    from .realtime import feature
+    for key in list(db.scalars(select(M.KV.key).where(M.KV.ns == NS, M.KV.key.like("tasks:%")))):
+        uid = key.split(":", 1)[1]; owner = db.get(M.User, uid)
+        if not owner or owner.suspended or not feature(db, owner, "rji") or not feature(db, owner, "rjiScheduling"): continue
+        try:
+            row, items = _held(db, key); changed = False
+            for t in items:
+                if t.get("status") != "waiting" or int(t.get("dueAt") or 0) > now: continue
+                changed = True
+                try:
+                    with db.begin_nested(): t["result"] = _run_one(db, owner, t)
+                    t["status"], t["error"] = "done", None; done += 1
+                    if t["trigger"] in ("daily", "weekly"):      # the next time after now, never a catch-up flood
+                        step = 86_400_000 if t["trigger"] == "daily" else 7 * 86_400_000; nxt = int(t["dueAt"]) + step
+                        while nxt <= now: nxt += step
+                        items.append({**t, "id": M.nid("task"), "status": "waiting", "tries": 0, "result": None, "dueAt": nxt, "at": now})
+                except Exception as e:
+                    t["tries"] = int(t.get("tries") or 0) + 1; t["error"] = type(e).__name__
+                    if t["tries"] >= RETRIES: t["status"] = "failed"
+                    else: t["dueAt"] = now + 60_000 * t["tries"]
+            if changed: row.value = {"items": items[-MAX_TASKS:]}
+            db.commit()
+        except Exception: db.rollback(); log.exception("rji tasks for %s failed", uid)
+    return done
+
+def loop(stop: threading.Event, every_sec: int = 60):
+    while not stop.wait(every_sec):
+        try:
+            with SessionLocal() as db: run_due(db)
+        except Exception: log.exception("rji task loop")
+
+
+# ---------------------------------------------------------------- integrations
+ADMIN_DEFAULT = {p: {"available": p.startswith("vibeloop"), "configured": p.startswith("vibeloop"), "note": "" if p.startswith("vibeloop") else "No provider is configured. Nothing is sent or read until the owner approves a provider and its keys."} for p in PROVIDERS}
+
+def admin_integrations(db: Session) -> dict:
+    r = db.get(M.KV, (NS, "integrations")); v = (r.value if r else None) or {}
+    return {p: {**ADMIN_DEFAULT[p], **(v.get(p) or {})} for p in PROVIDERS}
+
+@router.get("/rji/integrations")
+def integrations(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import gate
+    g = gate(db, u, "integrations", count=False, switches=False); mine = _doc(db, f"integrations:{u.id}"); adm = admin_integrations(db); out = []
+    for p, name in PROVIDERS.items():
+        a = adm[p]; m = mine.get(p) or {}
+        status = "unavailable" if not (a["available"] and a["configured"]) else ("connected" if m.get("on", p.startswith("vibeloop")) else "off")
+        out.append({"id": p, "name": name, "status": status, "features": ["read", "reply", "draft"] if p.startswith("vibeloop") else [], "permissions": ["messages you receive"] if p == "vibeloop_dm" else ["comments on your posts"] if p == "vibeloop_comments" else [],
+                    "lastSync": m.get("at"), "error": None if status != "unavailable" else (a.get("note") or "Not available"), "canDisconnect": status == "connected"})
+    return {"items": out, "limit": g["value"]}
+
+class ConnIn(BaseModel): on: bool
+
+@router.put("/rji/integrations/{pid}")
+def connect(pid: str, b: ConnIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import gate
+    if pid not in PROVIDERS: raise HTTPException(404, "Unknown integration")
+    gate(db, u, "integrations", count=False); a = admin_integrations(db)[pid]
+    if b.on and not (a["available"] and a["configured"]): raise HTTPException(409, a.get("note") or "This integration is not available yet")
+    row = kv_lock(db, NS, f"integrations:{u.id}", {}); v = dict(row.value or {}); v[pid] = {"on": b.on, "at": M.now_ms()}; row.value = v
+    audit(db, u.handle, "rji.integration", f"{pid} {'on' if b.on else 'off'}"); db.commit(); return {"id": pid, "status": "connected" if b.on else "off"}
+
+class AdminIntIn(BaseModel): available: bool | None = None; note: str | None = Field(default=None, max_length=300)
+
+@router.get("/admin/rji/integrations")
+def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
+    return {"items": [{"id": p, "name": PROVIDERS[p], **v} for p, v in admin_integrations(db).items()], "note": "configured becomes true only when a provider's keys are set on the server by the owner; this page cannot set keys."}
+
+@router.put("/admin/rji/integrations/{pid}")
+def admin_put(pid: str, b: AdminIntIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
+    if pid not in PROVIDERS: raise HTTPException(404, "Unknown integration")
+    row = kv_lock(db, NS, "integrations", {}); v = dict(row.value or {}); cur = {**ADMIN_DEFAULT[pid], **(v.get(pid) or {})}
+    if b.available is not None: cur["available"] = b.available
+    if b.note is not None: cur["note"] = b.note
+    v[pid] = cur; row.value = v; audit(db, staff.handle, "rji.integrations", f"{pid} available={cur['available']}"); db.commit(); return admin_get(db)
+
+def erase(db: Session, uid: str) -> None:
+    """Rules, inbox, tasks and connections are per-user keys (BY_PERSON 'rji' takes them). Nothing else to do here."""
+    return None
