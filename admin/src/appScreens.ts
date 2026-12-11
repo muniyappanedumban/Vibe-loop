@@ -26,7 +26,7 @@ export const APP_SCREENS: string[] = [
   'NightQuestion', 'Nominee', 'Notifications', 'OfficeHours', 'Onboarding', 'Orbit', 'OrgInvites', 'Outbox', 'PackingKits', 'Pacts', 'PageView',
   'Passkeys', 'Payout', 'PayoutDetails', 'Personas', 'PetCorner', 'PhotoPrompt', 'PlaceBlinks', 'PlaceNoteDrop', 'PlanBoard', 'PlaylistPins',
   'PollOfPlans', 'PrivacyDashboard', 'ProductView', 'Profile', 'Props', 'PublicGroups', 'QuietReply', 'ReachWindows', 'ReadLaterShelf', 'RecipeBox',
-  'RecipeSwap', 'ReleaseGate', 'RemindThem', 'RemixRelays', 'RideRota', 'RjiAi', 'RjiInbox', 'RjiIntegrations', 'RjiPlans', 'RjiRules', 'RjiSettings', 'RjiTasks', 'Saathi', 'SafeArrival', 'SaveStack', 'ScreenProtection', 'Search',
+  'RecipeSwap', 'ReleaseGate', 'RemindThem', 'RemixRelays', 'RideRota', 'RjiAi', 'RjiInbox', 'RjiIntegrations', 'RjiPlans', 'RjiRules', 'RjiSettings', 'RjiShield', 'RjiTasks', 'Saathi', 'SafeArrival', 'SaveStack', 'ScreenProtection', 'Search',
   'SecretSanta', 'SecurityCenter', 'Settings', 'SettingsHub', 'ShareToChat', 'SharedBudget', 'SharedNotesPad', 'ShoutoutSwap', 'SignIn',
   'SilentCheck', 'SkillSwapBoard', 'SnapView', 'Sparks', 'SpeakUp', 'Spotlight', 'Constellation', 'VibeArchive', 'VibeCapsules', 'VibeFlow', 'VibeId', 'VibeTrace', 'SpotlightWall', 'Starred', 'Stash', 'StatusCompose', 'StatusView',
   'StreakGarden', 'StudioTools', 'StudyNotesExchange', 'StudySprint', 'SunriseNotes', 'ThankYouStories', 'ThrowbackThursday', 'TimeLockPolls',

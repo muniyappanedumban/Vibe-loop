@@ -78,6 +78,7 @@ const GROUPS: [string, [string, string][]][] = [
   ['Automation', [['autoReply', 'Automatic replies'], ['autoComments', 'Automatic comments'], ['autoPost', 'Automatic posting'], ['scheduling', 'Post scheduling'], ['background', 'Background automation'], ['social', 'Social media automation']]],
   ['Messaging and phone', [['messaging', 'Messaging integrations'], ['whatsapp', 'WhatsApp Business'], ['telegram', 'Telegram'], ['email', 'Email'], ['sms', 'SMS'], ['phone', 'Phone assistance'], ['calls', 'Call assistance'], ['autoAnswer', 'Auto call accept']]],
   ['Content and ads', [['video', 'Video assistance'], ['avatarVideo', 'Avatar video'], ['voiceClone', 'My voice clone'], ['ads', 'Advertising assistant']]],
+  ['Protection', [['shield', 'RJI Shield: scam and safety checks on what I receive']]],
   ['Data', [['memory', 'AI memory'], ['notifications', 'Notification summaries'], ['externalApps', 'Open other apps']]],
 ];
 
@@ -104,6 +105,7 @@ export function RjiSettings({ navigation }: any) {
         {items.map(([key, label]) => <ToggleRow key={key} label={label} value={s.switches[key] !== false} onChange={v => save({ switches: { [key]: v } })} />)}</Card>)}
       <Card><Row title={$t('app.screens.RjiSettings.inbox', 'Inbox and rules')} sub={$t('app.screens.RjiSettings.inboxsub', 'Drafted replies waiting for you; when RJI AI may reply')} onPress={() => navigation.navigate('RjiInbox')} />
         <Row title={$t('app.screens.RjiSettings.tasks', 'Tasks and reminders')} sub={$t('app.screens.RjiSettings.taskssub', 'At a time you choose')} onPress={() => navigation.navigate('RjiTasks')} />
+        <Row title={$t('app.screens.RjiSettings.shield', 'RJI Shield')} sub={$t('app.screens.RjiSettings.shieldsub', 'Scam warnings, caller check, "is this real?"')} onPress={() => navigation.navigate('RjiShield')} />
         <Row title={$t('app.screens.RjiSettings.apps', 'Connected apps')} sub={$t('app.screens.RjiSettings.appssub', 'VibeLoop messages and comments; others when available')} onPress={() => navigation.navigate('RjiIntegrations')} />
         <Row title="Plans and billing" sub={$t('app.screens.RjiSettings.plans', 'Free Lifetime, or Plus, Pro, Business')} onPress={() => navigation.navigate('RjiPlans')} />
         <Row title="Memory and data" sub={$t('app.screens.RjiSettings.memory', 'See, delete, export')} onPress={() => navigation.navigate('RjiAi')} /></Card>
@@ -221,5 +223,36 @@ export function RjiIntegrations() {
     <LoadState loading={!items && !err} err={err} />
     {(items ?? []).map(i => <Card key={i.id}><Row title={i.name} sub={i.status === 'unavailable' ? (i.error ?? 'Not available') : `${i.status === 'connected' ? 'Connected' : 'Off'} · ${i.permissions.join(', ') || 'no permissions'}`}
       right={i.status === 'unavailable' ? <Tag label="Unavailable" color={k.soft} bg={k.surface} /> : <Chip label={i.status === 'connected' ? 'Disconnect' : 'Connect'} active={i.status === 'connected'} color={k.accent} onPress={() => call('PUT', `/rji/integrations/${i.id}`, { on: i.status !== 'connected' }).then(() => { show('Saved'); load(); }).catch(e => setErr(e?.message ?? 'Not saved'))} />} /></Card>)}
+  </Screen>{toast}</View>;
+}
+
+
+// ---------------------------------------------------------------- RJI Shield (R192): what was flagged for me, and "is this real?"
+type Flag = { id: string; at: number; kind: string; from?: string | null; level: 'caution' | 'warning' | 'danger'; categories: string[]; why: string[] };
+type Verdict = { level: string; categories: string[]; why: string[]; advice: string; safeReply: string | null; documentNote?: string; paymentNote?: string };
+export function RjiShield() {
+  const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiShield === true); const k = useSky(); const { toast, show } = useToast();
+  const [items, setItems] = useState<Flag[] | null>(null); const [err, setErr] = useState<string | null>(null); const [limits, setLimits] = useState('');
+  const [text, setText] = useState(''); const [kind, setKind] = useState<'message' | 'payment' | 'document' | 'link' | 'contact'>('message'); const [v, setV] = useState<Verdict | null>(null);
+  const load = () => call<{ items: Flag[]; limits: string }>('GET', '/rji/shield').then(r => { setItems(r.items); setLimits(r.limits); }).catch(e => setErr(e?.message ?? 'Could not load'));
+  useEffect(() => { if (on) load(); }, [on]);
+  if (!on) return <Screen><Header title="RJI Shield" /><Text style={T.small}>{$t('app.screens.RjiShield.off', 'RJI Shield is not available right now.')}</Text></Screen>;
+  const tone = (l: string) => l === 'danger' ? C.pink : l === 'warning' ? '#D97706' : k.accent;
+  return <View style={{ flex: 1 }}><Screen>
+    <Header title="RJI Shield" sub={$t('app.screens.RjiShield.sub', 'Scam, phishing and threat signs in what you receive. Rules, not a model; nothing of yours is read beyond what VibeLoop already stores.')} />
+    <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiShield.check', 'IS THIS REAL?')}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{(['message', 'payment', 'document', 'link', 'contact'] as const).map(x => <Chip key={x} label={x} active={kind === x} color={k.accent} onPress={() => setKind(x)} />)}</View>
+      <Field placeholder={$t('app.screens.RjiShield.paste', 'Paste the message, link or request here')} value={text} onChangeText={setText} multiline />
+      <Btn small title={$t('app.screens.RjiShield.ask', 'Check')} disabled={!text.trim()} onPress={() => call<Verdict>('POST', '/rji/shield/check', { text: text.trim(), kind }).then(setV).catch(e => setErr(e?.message ?? 'Not checked'))} />
+      {v ? <View style={{ marginTop: 8 }}><Tag label={v.level === 'none' ? 'No scam signs found' : v.level.toUpperCase()} color={v.level === 'none' ? k.accent : tone(v.level)} bg={k.surface} />
+        {v.why.length ? <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{v.why.join(' · ')}</Text> : null}
+        {v.advice ? <Text style={[T.body, { color: k.ink, marginTop: 4 }]}>{v.advice}</Text> : null}
+        {v.documentNote ? <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{v.documentNote}</Text> : null}{v.paymentNote ? <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{v.paymentNote}</Text> : null}
+        {v.safeReply ? <Btn small kind="ghost" title={$t('app.screens.RjiShield.copy', 'Use the safe reply')} onPress={() => { setText(v.safeReply!); show('Safe reply ready to paste'); }} /> : null}</View> : null}
+    </Card>
+    <LoadState loading={!items && !err} err={err} empty={items && items.length === 0 ? $t('app.screens.RjiShield.empty', 'Nothing flagged. You will see a warning here and a notification when a message or comment looks like a scam.') : null} />
+    {(items ?? []).map(f => <Card key={f.id}><Row title={`${f.level.toUpperCase()} · ${f.kind === 'dm' ? 'message' : f.kind}${f.from ? ' from ' + f.from : ''}`} sub={`${f.why.join(' · ')} · ${when(f.at)}`} tint={tone(f.level)}
+      right={<Chip label="Forget" color={k.accent} onPress={() => call('DELETE', `/rji/shield/${f.id}`).then(load).catch(e => setErr(e?.message))} />} /></Card>)}
+    {limits ? <Text style={[T.small, { color: k.soft, marginTop: 8 }]}>{limits}</Text> : null}
   </Screen>{toast}</View>;
 }

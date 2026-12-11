@@ -36,7 +36,7 @@ from .security import audit, current_user
 
 router = APIRouter(tags=["rji-ai"])
 NAME = "RJI AI"
-ENGINES = {"rjiChat": "AI Chat", "rjiVoice": "Voice assistant", "rjiAutomation": "Automation engine", "rjiSocial": "Social media automation",
+ENGINES = {"rjiShield": "RJI Shield (scam and safety checks)", "rjiChat": "AI Chat", "rjiVoice": "Voice assistant", "rjiAutomation": "Automation engine", "rjiSocial": "Social media automation",
            "rjiMessaging": "Messaging automation", "rjiPhone": "Phone assistant", "rjiAds": "Advertising assistant", "rjiVideo": "Video assistance",
            "rjiScheduling": "Scheduling", "rjiIntegrations": "External integrations", "rjiMemory": "AI memory", "rjiLearning": "AI learning",
            "rjiExternalModels": "External AI models", "rjiStudio": "Avatar video and voice studio", "rjiSupport": "AI support desk"}
@@ -69,18 +69,19 @@ CATALOGUE: dict[str, tuple[str, str, str, tuple]] = {
     "team":          ("Team seats",                   "rjiAutomation",  "medium", (0, 0, 0, 5, 500)),
     "externalModels":("Advanced cloud model",         "rjiExternalModels","low",  ("off", "basic", "advanced", "advanced", "advanced")),
     "payments":      ("Payments through RJI AI",      "rjiAutomation",  "high",   ("off", "off", "off", "basic", "advanced")),
+    "shield":        ("RJI Shield scam and safety check", "rjiShield",   "low",    ("basic", "advanced", "advanced", "advanced", "advanced")),
 }
-LOCKED_FREE = ("chat", "voice", "memory", "automations", "scheduling", "support")   # lifetime-free core: never "off" on Free
+LOCKED_FREE = ("chat", "voice", "memory", "automations", "scheduling", "support", "shield")   # lifetime-free core: never "off" on Free
 USER_SWITCHES = ("chat", "voice", "microphone", "voiceReplies", "autoReply", "autoComments", "autoPost", "scheduling", "video", "messaging",
                  "whatsapp", "telegram", "email", "sms", "phone", "calls", "memory", "notifications", "ads", "social", "externalApps", "background",
-                 "avatarVideo", "voiceClone", "autoAnswer", "support")
+                 "avatarVideo", "voiceClone", "autoAnswer", "support", "shield")
 # what each user switch guards, by catalogue id
 GUARD = {"chat": ("chat", "documents"), "voice": ("voice",), "autoReply": ("autoReply",), "autoComments": ("comments",), "autoPost": ("autoPost",),
          "scheduling": ("scheduling",), "video": ("video",), "messaging": ("autoReply",), "phone": ("phone",), "calls": ("phone", "autoAnswer"),
          "memory": ("memory",), "ads": ("ads", "adSpend"), "social": ("autoPost", "comments"), "background": ("automations",),
-         "avatarVideo": ("avatarVideo",), "voiceClone": ("voiceClone",), "autoAnswer": ("autoAnswer",), "support": ("support",)}
+         "avatarVideo": ("avatarVideo",), "voiceClone": ("voiceClone",), "autoAnswer": ("autoAnswer",), "support": ("support",), "shield": ("shield",)}
 ACTS = ("medium", "high")           # risks that "pause all" stops
-DEFAULT_SETTINGS = {"switches": {k: (k in ("chat", "voice", "voiceReplies", "scheduling", "memory", "notifications", "support", "video")) for k in USER_SWITCHES},
+DEFAULT_SETTINGS = {"switches": {k: (k in ("chat", "voice", "voiceReplies", "scheduling", "memory", "notifications", "support", "video", "shield")) for k in USER_SWITCHES},
                     "approval": "approve", "paused": False, "lang": "en-IN", "voice": "", "model": "auto",
                     "autoDetect": True, "saveVoiceTranscripts": False, "speechRate": 1.0}      # R192 voice: the other side's language may override lang per conversation; voice turns are kept only with consent
 NS = "rji"
@@ -212,7 +213,7 @@ def stop_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """STOP ALL: pause, every switch that acts goes off, queued automations of mine are cancelled. Chat stays, so the person can still ask what happened."""
     if not on_for(db, u): raise HTTPException(404, "Not available")
     row = kv_lock(db, NS, f"settings:{u.id}", {}); v = {**DEFAULT_SETTINGS, **dict(row.value or {})}
-    v["paused"] = True; v["switches"] = {**(v.get("switches") or {}), **{k: False for k in USER_SWITCHES if k not in ("chat", "support", "notifications")}}
+    v["paused"] = True; v["switches"] = {**(v.get("switches") or {}), **{k: False for k in USER_SWITCHES if k not in ("chat", "support", "notifications", "shield")}}
     row.value = v
     n = 0
     try:

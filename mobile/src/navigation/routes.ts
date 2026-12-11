@@ -78,6 +78,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'RjiRules', folder: '61g-rji-ai-rules' },
   { name: 'RjiTasks', folder: '61h-rji-ai-tasks' },
   { name: 'RjiIntegrations', folder: '61i-rji-ai-integrations' },
+  { name: 'RjiShield', folder: '61j-rji-shield' },
   { name: 'ScreenProtection', folder: '61b-screen-protection' },
   { name: 'CreatorProfile', folder: '62-creator-profile-vouches', query: 'id=u1' },
   { name: 'ProductView', folder: '63-product-real-talk', query: 'id=prod_u1_presets' },

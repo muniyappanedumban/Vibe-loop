@@ -95,7 +95,10 @@ def _invite(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     if blocked_between(db, u.id, to.id):   # blocked between the check above and this call being saved (end_between commits: it ends this transaction)
         end_between(db, u.id, to.id); return err("call_not_allowed", "You can't call this person", t)
     silent = silenced(db, u, to)   # ONE LIST 1475: a caller who isn't a friend rings silently (shown, no sound, no push) when the person asks for it
-    publish_as(publish, [to.id], {"type": "call.invite", "callId": cid, "from": user_json(u), "media": media, "sdp": sdp, "silent": silent}, "from", u)
+    try:
+        from .rji_shield import caller_summary; shield = caller_summary(db, u, to)      # R192 RJI Shield: what the callee sees before accept (OFF unless rjiShield and their switch)
+    except Exception: shield = None
+    publish_as(publish, [to.id], {"type": "call.invite", "callId": cid, "from": user_json(u), "media": media, "sdp": sdp, "silent": silent, **({"shield": shield} if shield else {})}, "from", u)
     if not hub.online(to.id) and not silent:
         from . import push
         from .vault_privacy import hides
