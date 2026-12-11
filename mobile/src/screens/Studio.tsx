@@ -28,7 +28,7 @@ import { readPreset, startSpeed, type Taken } from '../lib/editorPreset';
 import { LENSES, Media } from '../components/Lens';
 import { STRENGTHS, lensWith, recipeOf } from '../lib/recipe';
 import { CATS as FCATS, rowOf, keyOf, type CatalogItem } from '../lib/filterCatalog';
-import { MAX_BLINK, MAX_DROP, layerBody, type Layer } from '../lib/layers';
+import { MAX_BLINK, MAX_DROP, layerBody, postedLayers, type Layer } from '../lib/layers';
 import { lNew, lSet, lUndo, lRedo, canUndo, canRedo, type LHist, type EdLayer } from '../lib/layerDoc';
 import { MagicPick } from '../components/MagicPick';
 import { LayerEditor } from '../components/LayerEditor';
@@ -124,9 +124,10 @@ export function NewPost({ navigation, route }: any) {
   // #103: a one-off celebration for someone's very first Drop
   const [party, setParty] = useState(false); const firstRef = React.useRef(!so.posts.some((p: any) => p.mine || p.by === 'me'));
   // Draftbox: autosave to the server so the draft follows you to another device (features.drafts). Media stays local.
-  const restore = (b: any) => { setAiText(b.ai === true); if (b.mode) setMode(b.mode); setText(b.text ?? ''); setLens(b.lens ?? 'none'); setPower(typeof b.power === 'number' ? b.power : 1); setVEdit(v => ({ ...v, voice: voiceOf(b) ?? v.voice })); if (b.hue != null) setHue(b.hue); if (b.bg) setBg(b.bg); setPlace(b.place ?? '');
+  const restore = (b: any) => { if (Array.isArray(b.layers)) setLayers(b.layers as Layer[]); setAiText(b.ai === true); if (b.mode) setMode(b.mode); setText(b.text ?? ''); setLens(b.lens ?? 'none'); setPower(typeof b.power === 'number' ? b.power : 1); setVEdit(v => ({ ...v, voice: voiceOf(b) ?? v.voice })); if (b.hue != null) setHue(b.hue); if (b.bg) setBg(b.bg); setPlace(b.place ?? '');
     setCollab(b.collab ?? ''); setSound(b.sound ?? null); setHeldChoice(draftHasChoice(b)); if (b.audience === 'public' || b.audience === 'circle' || b.audience === 'quiet') setAudience(b.audience); else if (b.audience) setAudience('circle'); if (b.hours) setHours(b.hours); setPollQ(b.pollQ ?? ''); setPollO(b.pollO ?? ''); setSchedAt(b.schedAt ?? null); };
-  const draftBody = { mode, text, lens, ...(looks && power < 1 ? { power } : {}), ...(voiceOf(vEdit) ? { voice: vEdit.voice } : {}), hue, bg, place, collab, sound, audience, hours, pollQ, pollO, schedAt, ...(heldChoice ? { held: true } : {}), ...(aiText ? { ai: true } : {}) };
+  const draftBody = { mode, text, lens, ...(layers.length ? { layers } : {}),   // R187: the draft keeps the layers, with their draft-only name and hidden
+  ...(looks && power < 1 ? { power } : {}), ...(voiceOf(vEdit) ? { voice: vEdit.voice } : {}), hue, bg, place, collab, sound, audience, hours, pollQ, pollO, schedAt, ...(heldChoice ? { held: true } : {}), ...(aiText ? { ai: true } : {}) };
   // Opening a saved draft: don't autosave over it until it has loaded (a failed load shows a retry instead of an empty composer).
   const [draftLoad, setDraftLoad] = useState<'idle' | 'loading' | 'failed'>(route?.params?.draftId ? 'loading' : 'idle');
   const savedOnce = React.useRef(false);   // the draft saves itself after every pause: the motion plays for the first time only
@@ -194,7 +195,7 @@ export function NewPost({ navigation, route }: any) {
   // Text and stickers: on a Blink, or on a Drop with one photo (where its card draws them)
   const textOk = looks && (mode === 'story' ? true : mode === 'post' && darkroomOn && tray.items.length === 1 && local?.kind === 'image');
   const [drawing, setDrawing] = useState<DrawStroke[]>([]); const drawFeat = useConfig(c => drawingOn(c.cfg.features as any)); const drawOk = mode === 'post' && drawFeat && tray.items.length === 1 && local?.kind === 'image';   // R90 drawing = server Darkroom canvas.drawing
-  const blinkLayers = mode === 'story' && textOk && layers.length ? { layers: layers.map(layerBody) } : {};
+  const blinkLayers = mode === 'story' && textOk && layers.length ? { layers: postedLayers(layers).map(layerBody) } : {};
   // Dual camera (features.dualCamera, OFF): two photos shown as one picture
   const dualOn = useConfig(c => c.cfg.features.dualCamera === true); const [pair, setPair] = useState<Pair | null>(null); const fromDual = route?.params?.fromDual;
   const nowThenOn = useConfig(c => (c.cfg.features as any).nowThen === true); const [ntA, setNtA] = useState(''); const [ntB, setNtB] = useState('');
@@ -213,7 +214,7 @@ export function NewPost({ navigation, route }: any) {
   };
   // Darkroom: per-item edits are saved on the Drop after it exists (a failure never loses the Drop).
   const applyEdits = async (p: any) => {
-    const photos = darkroomOn ? tray.apiEdits() : null; const onIt = textOk ? layers : []; const drawn = drawOk ? toServer(drawing) : []; if (!photos && !onIt.length && !drawn.length) return p;
+    const photos = darkroomOn ? tray.apiEdits() : null; const onIt = textOk ? postedLayers(layers) : [];  /* hidden layers left out BEFORE the empty check, so all-hidden never sends stickers: [] */ const drawn = drawOk ? toServer(drawing) : []; if (!photos && !onIt.length && !drawn.length) return p;
     try { return await call<any>('PUT', `/posts/${p.id}/canvas`, { ...(photos ? { photos } : {}), ...(onIt.length ? { stickers: onIt.map(layerBody) } : {}), ...(drawn.length ? { drawing: drawn } : {}) }); } catch (e: any) { show(`Posted, but the ${photos ? 'photo edits' : 'text and stickers'} failed: ${e.message}`, 'err'); return p; }
   };
   // Canvas post: after the Drop exists, add its layers (audio track + styled caption). A failed layer never loses the Drop.
