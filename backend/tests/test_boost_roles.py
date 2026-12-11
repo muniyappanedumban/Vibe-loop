@@ -183,6 +183,14 @@ def test_every_other_door_to_a_business_is_under_business():
         "spark_boost.py:one /boosts/{bid}",
         "spark_boost.py:stop_mine /boosts/{bid}/stop",
         "vibe_bridge.py:bridge /bridge",
+        # R192 RJI AI (vibeloop10), reviewed: the ads routes reach advertising through the existing role/owner checks (ads_overview/ads_draft: marketing perm;
+        # ads_budget: the advertiser's own campaign via campaign_budget, which role-checks); chat/voice/phone/intent are the caller's own and touch no business — bare-name static flags:
+        "rji_chat.py:chat /rji/chat",
+        "rji_content.py:ads_budget /rji/ads/{cid}/budget",
+        "rji_content.py:ads_draft /rji/ads/draft",
+        "rji_content.py:ads_overview /rji/ads/overview",
+        "rji_phone.py:intent /rji/phone/intent",
+        "rji_voice.py:turn /rji/voice/turn",
         # flagged by name only (unresolved bare call that shares a business helper's name):
         "app_installs.py:store /ads/campaigns/{cid}/store",
         "notes.py:answer_invite /me/notes/invites/{owner}/{nid}",
