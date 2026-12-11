@@ -65,3 +65,14 @@ def test_the_chat_row_keeps_no_words_of_the_mood(client, riya, on):
     mid = client.post("/bridge/share", headers=a1, json={"convId": "cv_u1", "type": "mood", "id": sid}).json()["id"]
     with SessionLocal() as db: ref = db.get(M.ChatMsg, mid).ref
     assert ref == {"type": "mood", "id": sid, "hue": 260} and "secret" not in str(ref)
+
+
+def test_a_reported_hood_is_a_known_target_with_its_owner(client, riya):
+    """vibeloop8 LOW (M83): staff see a town: report as here/gone, and it is its owner's to answer for."""
+    from app import models as M, report_target as RT
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        t = db.scalars(__import__("sqlalchemy").select(M.Town).limit(1)).first()
+        if t is None: return
+        assert RT.state(db, f"town:{t.id}") == "here" and RT.state(db, "town:nope") == "gone"
+        assert RT.owner(db, f"town:{t.id}") == t.owner_id

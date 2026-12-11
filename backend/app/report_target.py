@@ -31,6 +31,7 @@ def states(db: Session, targets: list[str]) -> dict[str, str]:
         if t == GENERAL: out[t] = "no target"
         elif sep and kind == "ad": out[t] = "here"   # campaigns and house ads: several tables
         elif kind in ("idea", "biz_update"): out[t] = "here" if db.get(M.KV, (kind, i)) else "gone"      # the idea board, business updates: in KV
+        elif kind == "town": out[t] = "here" if db.get(M.Town, i) else "gone"      # a Hood reported as a whole (roadmap M83)
         elif sep and kind not in kinds: out[t] = "unknown kind"
         else: want.setdefault(kind if sep else "", {})[i if sep else t] = t
     for kind, ids in want.items():
@@ -59,6 +60,7 @@ def owner(db: Session, target: str) -> str | None:
         x = db.get(M.Post, target) or db.get(M.Spark, target) or db.get(M.Comment, target)
         return getattr(x, "author_id", None) or getattr(x, "by", None)
     if kind in ("idea", "biz_update"): return ((x := db.get(M.KV, (kind, i[:80]))) and x.value or {}).get("by")
+    if kind == "town": return getattr(db.get(M.Town, i[:40]), "owner_id", None)      # a reported Hood is its owner's to answer for
     m = _kinds().get(kind); r = db.get(m, i) if m and (m.__table__.c.id.type.python_type is str) else None
     if kind == "user": return r and r.id
     if kind == "campaign" and r:
