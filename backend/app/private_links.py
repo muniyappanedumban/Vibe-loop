@@ -5,7 +5,9 @@
   GET    /private-links/{token}                                        a signed-in person opens it -> the post
 Opening needs: a live link (not taken back, before `until`, under maxViews), a post that is still up and an author who isn't suspended,
 no block either way, and adult.may_meet (an under-18 and an adult who aren't friends: no). Every refusal is the same 404.
-Tokens are kept only as a SHA-256 (KV ns "plink"), so the database never holds a working link. Each opening is counted."""
+Tokens are kept only as a SHA-256 (KV ns "plink", key "<post id>:<hash>", index "post:<post id>"), so the database never holds a working
+link. Each opening is counted. Erased with the post (erase_extra BY_POST) and with the person (BY_OWNER by); in the person's download (export_kv).
+The post's other rules hold through routes_feed.can_see(skip_audience=True): scheduled, author leaving or being deleted, staff removal."""
 import hashlib, secrets
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -46,10 +48,10 @@ class LinkIn(BaseModel): hours: int = Field(ge=1, le=168); maxViews: int | None 
 def make(pid: str, b: LinkIn, u: M.User = Depends(write_limit("private_link")), db: Session = Depends(get_db)):
     _on(db, u); p = _mine(db, u, pid); now = M.now_ms()
     idx = kv_lock(db, NS, "post:" + p.id, [])
-    live = [x for x in (idx.value or []) if x["until"] > now and (r := db.get(M.KV, (NS, x["h"]))) and not (r.value or {}).get("off")]
+    live = [x for x in (idx.value or []) if x["until"] > now and (r := db.get(M.KV, (NS, f"{p.id}:{x['h']}"))) and not (r.value or {}).get("off")]
     if len(live) >= MOST: raise HTTPException(409, f"Up to {MOST} live links a post")
     token = secrets.token_urlsafe(24); h = _h(token); until = now + b.hours * 3_600_000
-    db.add(M.KV(ns=NS, key=h, value={"pid": p.id, "by": u.id, "until": until, "max": b.maxViews, "n": 0}))
+    db.add(M.KV(ns=NS, key=f"{p.id}:{h}", value={"pid": p.id, "by": u.id, "until": until, "max": b.maxViews, "n": 0}))
     idx.value = [*live, {"h": h, "end": token[-6:], "until": until, "max": b.maxViews}]; db.commit()
     return {"token": token, "until": until, "maxViews": b.maxViews}
 
@@ -58,7 +60,7 @@ def make(pid: str, b: LinkIn, u: M.User = Depends(write_limit("private_link")), 
 def mine(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); p = _mine(db, u, pid); now = M.now_ms(); out = []
     for x in ((db.get(M.KV, (NS, "post:" + p.id)) or M.KV(value=[])).value or []):
-        r = db.get(M.KV, (NS, x["h"])); v = (r.value if r else None) or {}
+        r = db.get(M.KV, (NS, f"{p.id}:{x['h']}")); v = (r.value if r else None) or {}
         if x["until"] > now and not v.get("off"): out.append({"end": x["end"], "until": x["until"], "maxViews": x["max"], "views": v.get("n", 0)})
     return {"links": out}
 
@@ -67,7 +69,7 @@ def mine(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
 def take_back(pid: str, end: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); p = _mine(db, u, pid)
     for x in ((db.get(M.KV, (NS, "post:" + p.id)) or M.KV(value=[])).value or []):
-        if x["end"] == end[:6] and (r := kv_lock(db, NS, x["h"], {})).value: r.value = {**r.value, "off": True}
+        if x["end"] == end[:6] and (r := kv_lock(db, NS, f"{p.id}:{x['h']}", {})).value: r.value = {**r.value, "off": True}
     db.commit(); return {"ok": True}
 
 
@@ -78,10 +80,13 @@ def open_link(token: str, u: M.User = Depends(write_limit("private_link")), db: 
     from .v2common import blocked_between
     _on(db, u)
     if not 10 <= len(token) <= 64: raise GONE
-    r = db.get(M.KV, (NS, _h(token)), with_for_update=True); v = (r.value if r else None) or {}
+    key = db.scalar(select(M.KV.key).where(M.KV.ns == NS, M.KV.key.like(f"%:{_h(token)}")))
+    r = db.get(M.KV, (NS, key), with_for_update=True) if key else None; v = (r.value if r else None) or {}
     if not v or v.get("off") or v["until"] <= M.now_ms() or (v.get("max") and v.get("n", 0) >= v["max"]): raise GONE
+    from .leaving import Blocked
+    from .routes_feed import can_see
     p = db.get(M.Post, v["pid"]); a = db.get(M.User, v["by"])
     if not p or p.hidden or not a or a.suspended or p.author_id != a.id: raise GONE
-    if u.id != a.id and (blocked_between(db, u.id, a.id) or not may_meet(db, u, a)): raise GONE
+    if u.id != a.id and (not can_see(db, p, u, skip_audience=True) or a.id in Blocked(db, u.id) or blocked_between(db, u.id, a.id) or not may_meet(db, u, a)): raise GONE
     if u.id != a.id: r.value = {**v, "n": v.get("n", 0) + 1}
     db.commit(); return {"post": post_json(db, p, u), "until": v["until"]}

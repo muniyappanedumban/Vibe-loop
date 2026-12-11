@@ -22,3 +22,25 @@ def test_private_link_lifecycle(client, riya, monkeypatch):
     assert client.delete(f"/posts/{pid}/private-links/{L2['token'][-6:]}", headers=riya).json() == {"ok": True}
     assert client.get(f"/private-links/{L2['token']}", headers=a).status_code == 404                        # taken back
     assert client.get("/private-links/not-a-real-token-xyz", headers=a).status_code == 404
+
+
+def test_other_rules_hold_and_links_go_with_the_post(client, riya, monkeypatch):
+    from app.db import SessionLocal
+    from app import models as M
+    from sqlalchemy import select
+    monkeypatch.setitem(BASE["features"], "privateShareLinks", True)
+    a = login(client, "u1@demo.vibeloop.app")
+    pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "gone soon"}).json()["id"]
+    L = client.post(f"/posts/{pid}/private-links", headers=riya, json={"hours": 1}).json()
+    with SessionLocal() as db:
+        p = db.get(M.Post, pid); p.publish_at = M.now_ms() + 3_600_000; db.commit()      # scheduled: only its author until it goes live
+    assert client.get(f"/private-links/{L['token']}", headers=a).status_code == 404
+    with SessionLocal() as db:
+        p = db.get(M.Post, pid); p.publish_at = None; db.commit()
+    assert client.get(f"/private-links/{L['token']}", headers=a).status_code == 200
+    assert client.delete(f"/posts/{pid}", headers=riya).status_code == 200
+    assert client.get(f"/private-links/{L['token']}", headers=a).status_code == 404
+    from app.erase_extra import BY_POST, _kv_by_part
+    with SessionLocal() as db:      # the account erasure's by-post step takes the links and their index (as for every per-Drop KV)
+        _kv_by_part(db, BY_POST, {pid}); db.commit()
+        assert not [k for k in db.scalars(select(M.KV.key).where(M.KV.ns == "plink")) if pid in k.split(":")]
