@@ -39,7 +39,7 @@ def test_off_by_default_and_owned_packs_follow_the_person():
     assert BASE["features"]["stickerStore"] is False and "stickerown" in BY_PERSON and "stickerown" in GIVEN
 
 
-def test_quote_needs_a_pack_and_only_the_webhook_path_grants_it(client, riya, monkeypatch):
+def test_quote_needs_a_pack_and_only_the_webhook_path_grants_it(client, riya, dated, monkeypatch):   # dated: buying is for adults (price_book.adults_only)
     """Part 2: the "stickers" item is OFF at ₹0 (no price invented); a quote line needs a pack id and the pack's own price code; a paid
     order grants the pack only through price_book.on_paid, once."""
     from sqlalchemy import select
