@@ -86,9 +86,12 @@ def _count(db: Session, sq, where=None) -> int:
 def insights(pid: str, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u, "creatorAnalytics"); _limit(req, u)
     p = db.get(M.Post, pid[:40])
-    if not p or p.author_id != u.id or p.hidden: raise HTTPException(404, "Post not found")
+    from .creator_team import may          # L1557: the creator, or someone on their team whose role reads insights
+    if not p or p.hidden or not may(db, p.author_id, u, "insights.read"): raise HTTPException(404, "Post not found")
+    a = u if p.author_id == u.id else db.get(M.User, p.author_id)
+    if not a: raise HTTPException(404, "Post not found")
     from .cache import cache
-    return cache.get_or_set(f"insights:{p.id}", 600, lambda: _insights(db, u, p))
+    return cache.get_or_set(f"insights:{p.id}", 600, lambda: _insights(db, a, p))    # always the creator's own view, whoever reads it
 
 
 def _quality(people: int, eng: int, saves: int, fav: int) -> str | None:

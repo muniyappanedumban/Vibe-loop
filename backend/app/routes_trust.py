@@ -254,7 +254,10 @@ def purge_user(db: Session, u: M.User, by: str):
 
     names = []
     from .child_safety import media_on_hold
+    from .sticker_store import published_art
+    keep = published_art(db)       # L199: art of a live sticker pack or a live VibeMark stays (drafts go with the person)
     for mf in db.scalars(select(M.MediaFile).where(M.MediaFile.owner_id == uid)):
+        if mf.id in keep: continue
         mf.scan_status = "blocked"; mf.scan_note = "owner deleted"
         if media_on_hold(db, mf.id): mf.scan_note = "child-safety evidence hold"; continue   # kept for the authority (vlq #355)
         names.append(media_name(mf))

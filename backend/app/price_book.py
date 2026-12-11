@@ -74,6 +74,8 @@ SEED: list[tuple[str, str, str, int, bool]] = [
         ("25,000", 599), ("50,000", 999), ("100,000", 1999), ("500,000", 5999), ("1,000,000", 9999)]],
     ("leads", _A, "Valid lead response", 1, False),  # = ads CPL (one SKU, §7)
     # §5 media downloads — PROPOSED, amount not approved: price 0 placeholder, OFF. Per media item, needs a ref.
+    # L199 sticker packs (11 Dec) — PROPOSED, no price: ₹0 placeholder, OFF until the admin sets a price (two-person publish). One pack per line, needs a pack id.
+    ("stickers", _A, "Sticker pack", 0, False),
     *[("downloads", _A, n, 0, False) for n in ("Watermark-free download", "UHD download", "Watermark-free repost")],
     # §7 ad rate card — PROPOSED, not market-validated, OFF. Glow + approved public web only; never Hush.
     *[("ads", _A, n, r, False) for n, r in [("Campaign setup", 5), ("Optional creative review", 0), ("Minimum campaign budget", 50),
@@ -99,7 +101,7 @@ SECTIONS = tuple(dict.fromkeys(s for s, *_ in SEED))
 # packages, lead bundles) are REFERENCE ONLY: seeded disabled and can never be activated. Proposed amounts (ad rate
 # card, plans) are disabled sandbox SKUs until the owner approves them.
 HISTORICAL = {"installs", "company_installs", "lead_packs"}
-PROPOSED = {"ads", "downloads", "badges", "trust"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
+PROPOSED = {"ads", "downloads", "badges", "trust", "stickers"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
 ADS_CPL = "leads.valid_lead_response"
 RANGE = {"service": (100, 900), "pack": (1000, 100_000), "review": (4900, 4900)}
 
@@ -124,6 +126,7 @@ META: dict[str, dict] = {
     "trust": {**_SVC, "module": "trust", "unit": "seal_or_check", "feeType": "trust", "entitlement": "one_seal_or_check", "refundPolicy": "check_refunded_if_not_approved"},
     "credit_packs": {**_SVC, "module": "wallet", "unit": "pack", "feeType": "pack", "entitlement": "service_credits",
                      "refundPolicy": "unused_credits_refundable_no_cash_out"},
+    "stickers": {**_SVC, "module": "glow", "unit": "sticker_pack", "feeType": "sticker_pack", "entitlement": "one_pack", "refundPolicy": "refund_if_not_delivered"},
     "downloads": {**_SVC, "module": "glow", "unit": "media_item", "payer": "viewer", "beneficiary": "creator_and_platform",
                   "feeType": "media_unlock", "entitlement": "per_media_item", "refundPolicy": "refund_if_not_delivered"},
     "ads": {**_SVC, "module": "reach", "unit": "per_rate_card_unit", "payer": "advertiser", "channel": "glow_and_approved_web",
@@ -564,6 +567,7 @@ def pricing(section: str | None = Query(None, max_length=20), authorization: str
 class Line(BaseModel):
     code: str = Field(max_length=60); qty: int = Field(default=1, ge=1, le=MAX_QTY)
     ref: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_]{1,40}:\d{1,2}$")  # per-media SKUs: "<postId>:<item>"
+    pack: str | None = Field(default=None, pattern=r"^[a-z0-9_]{2,30}$")            # L199 sticker packs: the pack id (sticker_store)
 REF_SECTIONS = {"downloads"}
 class QuoteIn(BaseModel): items: list[Line] = Field(min_length=1, max_length=20)
 
@@ -585,6 +589,12 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     for ln in b.items:
         i = db.get(PriceItem, ln.code)
         if not i or not i.active: raise HTTPException(400, f"Not available: {ln.code}")
+        if (i.section == "stickers") != bool(ln.pack): raise HTTPException(400, f"{ln.code}: pack {'required' if i.section == 'stickers' else 'not allowed'}")
+        if ln.pack:
+            from . import sticker_store as ST
+            if not ST.for_sale(db, u, ln.pack, i.code): raise HTTPException(400, "That pack isn't available")
+            lines[f"{i.code}|pack:{ln.pack}"] = {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 1, "refundable": i.refundable, "pack": ln.pack}
+            continue
         if (i.section in REF_SECTIONS) != bool(ln.ref): raise HTTPException(400, f"{ln.code}: media reference {'required' if i.section in REF_SECTIONS else 'not allowed'}")
         if ln.ref:
             from . import media_rights as MR
@@ -678,6 +688,10 @@ def on_paid(db: Session, o: M.Order):
     for ln in db.scalars(select(OrderLine).where(OrderLine.order_id == o.id, OrderLine.status == "pending")).all():
         ln.status = "paid"
         if ln.code.startswith("credit_packs."): SC.topup(db, o.user_id, ln.amount, o.id, ln.id)      # #173: a paid pack becomes credits, once per line
+    q = db.scalar(select(ServiceQuote).where(ServiceQuote.order_id == o.id)) if o.kind == "service" else None
+    for x in (q.lines if q else []):
+        if x.get("pack") and str(x.get("code", "")).startswith("stickers."):
+            from . import sticker_store as ST; ST.grant(db, o.user_id, x["pack"], o.id)     # L199: the ONLY place a pack is given (verified webhook)
     lines = media_lines(db, o)
     if not lines: return
     from . import media_rights as MR

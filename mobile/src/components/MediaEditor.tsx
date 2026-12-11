@@ -14,6 +14,7 @@ import { offeredFor } from '../lib/lensFx';
 import { usePresets, useAdminPresets, MAX_PRESETS } from '../lib/presets';
 import { EditedMedia } from './EditedMedia';
 import { Chip, Segmented } from './UI';
+import { useSkyline } from '../theme/skylineHooks';   // R190 Skyline tokens
 import { ASPECTS, MediaEdit, NO_EDIT, TrayItem, toApiEdit, rotatedAr, cropOf } from '../lib/media';
 import { useCovered } from './VaultGate';
 
@@ -26,7 +27,12 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
 }) {  const covered = useCovered();
 
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions();
-  const brand = tone === 'hush' ? CC.teal : C.violet;
+  // R190 Skyline (features.skyline, OFF = today's look): the accent and the tools panel take the Skyline tokens; the photo canvas itself
+  // stays dark in every mode, so colours are judged against a neutral ground
+  const sky = useSkyline(tone === 'hush' ? 'hush' : 'glow');
+  const brand = sky ? sky.c.accent : tone === 'hush' ? CC.teal : C.violet;
+  const skyPanel = sky ? { backgroundColor: sky.c.surface, borderTopLeftRadius: sky.radius.sheet, borderTopRightRadius: sky.radius.sheet } : null;
+  const skyTool = sky ? { backgroundColor: sky.c.surface2, borderRadius: sky.radius.input } : null;
   const [cur, setCur] = useState<string | undefined>(startId); const id = cur ?? startId ?? items[0]?.id; const it = items.find(x => x.id === id);
   const [draft, setDraft] = useState<Record<string, MediaEdit>>({});
   const [peek, setPeek] = useState(false);   // press and hold to see the original (before/after)
@@ -56,7 +62,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
   const filters = LENSES.filter(l => (l.key === 'none' || !allowedFilters || allowedFilters.includes(l.key)) && offeredFor(l.key, it?.file.kind));
   const save = () => { if (!id) return; if (all && onSaveAll) onSaveAll(e); else onSave(id, e); onClose(); };
   const tool = (icon: IconName, label: string, onPress: () => void, on?: boolean) => (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!on }} style={[st.tool, on && { backgroundColor: brand }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: !!on }} style={[st.tool, skyTool, on && { backgroundColor: brand }]}>
       <Icon name={icon} size={18} color={on ? '#fff' : C.ink} /><Text style={[st.toolT, on && { color: '#fff' }]}>{label}</Text>
     </Pressable>);
   if (!it) return null;
@@ -89,7 +95,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
               </Pressable>))}
           </ScrollView>) : null}
 
-        <View style={st.panel}>
+        <View style={[st.panel, skyPanel]}>
           <Segmented options={[{ key: 'size', label: 'Size & crop' }, { key: 'filter', label: 'Filters' }, { key: 'light', label: 'Light' }]} value={tab} onChange={setTab} />
           {tab === 'size' ? (<>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }} style={{ marginTop: 12, flexGrow: 0 }}>

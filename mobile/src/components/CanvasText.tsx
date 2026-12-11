@@ -45,10 +45,13 @@ function DrawLayers({ layers }: { layers: any[] }) {
     const p = place(d, 1, aspect, aspect);
     const pw = p.w, ph = p.h;
     return <Svg key={i} viewBox={`0 0 1 ${aspect}`} preserveAspectRatio="none" style={StyleSheet.absoluteFill} pointerEvents="none">
-      <G transform={`rotate(${p.rot} ${p.cx} ${p.cy})`}>
-        {(d.strokes ?? []).map((st: LStroke, k: number) => {
+      {/* as the export: flip in the layer's own box (about its centre), then the turn; the layer's opacity on the whole drawing */}
+      <G opacity={typeof d.opacity === 'number' ? Math.max(0.05, Math.min(1, d.opacity)) : 1}
+        transform={`rotate(${p.rot} ${p.cx} ${p.cy}) translate(${p.cx} ${p.cy}) scale(${d.flipX ? -1 : 1} ${d.flipY ? -1 : 1}) translate(${-p.cx} ${-p.cy})`}>
+        {(Array.isArray(d.strokes) ? d.strokes : []).map((st: LStroke, k: number) => {
+          if (!st || !Array.isArray(st.points) || st.points.length < 2) return null;   // one bad stroke never breaks the card
           const t = st.tool === 'pen' || !st.tool ? null : st.tool;
-          const pts = t ? pathOf(st) : st.points;
+          const pts = (t ? pathOf(st) : st.points) ?? [];
           const mapped = pts.map(([x, y]) => [p.cx - pw / 2 + x * pw, p.cy - ph / 2 + y * ph] as [number, number]);
           return <Path key={k} d={svgD([mapped], 1, 1)} stroke={st.color} strokeWidth={st.width * pw} strokeLinecap="round" strokeLinejoin="round" fill="none" opacity={st.opacity ?? 1} />;
         })}
