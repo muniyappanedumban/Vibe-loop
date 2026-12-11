@@ -91,6 +91,14 @@ def insights(pid: str, req: Request, u: M.User = Depends(current_user), db: Sess
     return cache.get_or_set(f"insights:{p.id}", 600, lambda: _insights(db, u, p))
 
 
+def _quality(people: int, eng: int, saves: int, fav: int) -> str | None:
+    """L1673: quality of engagement for one post, as a band. Deep actions (comments and reactions, saves, follows after a view)
+    per person reached; no band under 50 people, so a small audience is never ranked."""
+    if people < 50: return None
+    r = (eng + 2 * saves + 3 * fav) / people
+    return "high" if r >= 0.25 else "medium" if r >= 0.08 else "low"
+
+
 def _insights(db: Session, u: M.User, p: M.Post) -> dict:
     from .models_signals import PostView
     t0 = p.publish_at or p.at; now = M.now_ms(); out = []; prev = None
@@ -116,10 +124,10 @@ def _insights(db: Session, u: M.User, p: M.Post) -> dict:
                     "organic": {"reach": k(_count(db, o))}, "paid": {"reach": _paid(_count(db, pd), few)},
                     "total": {"reach": k(tot), "engagement": k(eng), "saves": k(saves)},
                     "followsAfterView": k(fav), "sources": {s or "other": k(n) for s, n in src.items()},
-                    "states": shown})          # 50+ viewers, states with 5+ of them, each coarse; no "other" remainder (it would be exact)
+                    "states": shown, "quality": _quality(tot, eng, saves, fav)})          # 50+ viewers, states with 5+ of them, each coarse; no "other" remainder (it would be exact)
     return {"postId": p.id, "publishedAt": t0, "windows": out, "asOf": now,      # L1674: when these were counted (kept up to 10 min)
             "method": "Reporting windows after publish, not promised delivery. People counts are coarse (multiples of 5; under 5 = 'fewer than 5'); "
-                      "a window that adds fewer than 5 people shows the earlier numbers. Reach counts each person once. Follows within 24 h after a view. IST clock."}
+                      "a window that adds fewer than 5 people shows the earlier numbers. Reach counts each person once. Follows within 24 h after a view. Quality (50+ people): reactions and comments, saves x2 and follows x3 per person reached, as low/medium/high. IST clock."}
 
 
 @router.get("/me/growth")
