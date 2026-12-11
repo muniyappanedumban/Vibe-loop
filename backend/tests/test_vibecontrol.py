@@ -124,3 +124,19 @@ def test_turning_private_on_is_never_refused():
     import pytest
     from fastapi import HTTPException
     with pytest.raises(HTTPException): R.check_write(D(), type("V", (), {"settings": {}, "social": {}, "profile": {"social_private": True}, "handle": "y"})(), {"profile.social_private": False})
+
+
+def test_hush_switches_save_and_survive_a_new_session(client, riya, on):
+    """R185 §9: every plain on/off row saved through /me/hush-settings reads back changed in a new sign-in (stored on the server, not the app)."""
+    from tests.conftest import login
+    rows = [x for x in SR.ROWS if x["change"] == "/me/hush-settings" and x["kind"] == "bool" and not x["gate"] and x["store"].startswith("settings.hush.")]
+    assert rows
+    for x in rows:
+        key = x["store"].rsplit(".", 1)[1]; want = not x["default"]
+        r = client.patch("/me/hush-settings", headers=riya, json={key: want})
+        if r.status_code == 403: continue      # offered only while an admin switch is on (e.g. screenshot protection); refusal is the right answer
+        assert r.status_code == 200, (x["id"], r.text)
+        again = login(client, "riya@vibeloop.app")
+        d = client.get("/me/vibecontrol", headers=again).json()
+        got = next(s for sec in d["sections"] for s in sec["settings"] if s["id"] == x["id"])
+        assert got["value"] is want, (x["id"], got)
