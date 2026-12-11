@@ -5,11 +5,14 @@ import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { Screen, Header, Card, Chip, Row } from '../components/UI';
 import { T } from '../theme/tokens';
+import { useSkyline } from '../theme/skylineHooks';
+import { searchLook } from '../lib/searchSkyline';
 
 const K = 'app.screens.TopicPage.';
 type Page = { topic: string; items: any[]; next: string | null };
 
 export function TopicPage({ navigation, route }: any) {
+  const sk = searchLook(useSkyline('glow') as any);   // R190 Skyline (OFF = today's look)
   const on = useConfig(s => (s.cfg.features as any).topicPages === true);
   const tag = String(route?.params?.tag ?? '').replace(/^#/, '').slice(0, 60);
   const [items, setItems] = useState<any[]>([]); const [next, setNext] = useState<string | null>(null);
@@ -26,7 +29,7 @@ export function TopicPage({ navigation, route }: any) {
     <Screen>
       <Header title={`#${tag}`} />
       {err ? <Text style={T.small}>{err}</Text> : null}
-      {!busy && !err && !items.length ? <Card><Text style={T.body}>{$t(K + 'none', 'No posts with this tag yet.')}</Text></Card> : null}
+      {!busy && !err && !items.length ? <Card style={sk ? sk.card : undefined}><Text style={T.body}>{$t(K + 'none', 'No posts with this tag yet.')}</Text></Card> : null}
       {items.map(x => <Row key={x.id} title={String(x.text ?? '').slice(0, 80) || $t(K + 'post', 'Post')} sub={x.author?.handle ?? x.handle}
         onPress={() => navigation.navigate('PostDetail', { id: x.id })} />)}
       {next ? <Chip label={busy ? $t(K + 'loading', 'Loading…') : $t(K + 'more', 'Load more')} onPress={() => load(next)} /> : null}

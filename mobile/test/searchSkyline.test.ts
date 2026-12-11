@@ -22,3 +22,12 @@ test('SearchAll keeps today\'s look when Skyline is OFF', () => {
   assert.match(src, /useSkyline\('glow'\)/);
   assert.match(src, /sk \? sk\.input :/);
 });
+
+test('Drift and topic pages use the same Skyline look and keep today\'s when OFF', () => {
+  for (const f of ['Discover', 'TopicPage']) {
+    const src = readFileSync(new URL(`../src/screens/${f}.tsx`, import.meta.url), 'utf8');
+    assert.match(src, /searchLook\(useSkyline\('glow'\)/, f);
+  }
+  const d = readFileSync(new URL('../src/screens/Discover.tsx', import.meta.url), 'utf8');
+  assert.match(d, /sk \? sk\.bar : s\.search/);
+});
