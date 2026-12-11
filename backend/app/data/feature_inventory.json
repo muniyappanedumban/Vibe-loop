@@ -3581,5 +3581,12 @@
     "purpose": "Long-press a caption or comment to copy its text",
     "category": "utility",
     "place": "Feed posts, comments"
+  },
+  "autoSaveOwnPosts": {
+    "name": "Save my posts to my gallery",
+    "purpose": "After your own post goes up, keep a copy of its photo or video in the phone gallery (your choice, off at first)",
+    "category": "social",
+    "place": "Glow",
+    "screen": "Settings"
   }
 }

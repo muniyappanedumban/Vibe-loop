@@ -7357,5 +7357,7 @@
   "app.screens.PostQr.copy": "Copy link",
   "app.screens.PostQr.copied": "Link copied",
   "app.screens.PostQr.share": "Share outside the app",
-  "app.screens.PostQr.scan": "Scan a code"
+  "app.screens.PostQr.scan": "Scan a code",
+  "app.screens.System.auto_save_own": "Save my posts to my gallery",
+  "app.screens.System.auto_save_own_sub": "After a post goes up, keep a copy of its photo or video on this phone"
 }

@@ -31,6 +31,7 @@
     },
     "plugins": [
       "expo-secure-store",
+      ["expo-media-library", { "photosPermission": "VibeLoop does not read your photos with this permission.", "savePhotosPermission": "VibeLoop saves photos and videos you choose to download (or your own posts, if you turn that on) to your gallery.", "isAccessMediaLocationEnabled": false }],
       ["expo-contacts", { "contactsPermission": "VibeLoop reads phone numbers from your contacts only when you tap Pick from contacts, to find friends who chose to be findable. Numbers are not stored." }],
       "expo-share-intent",
       [

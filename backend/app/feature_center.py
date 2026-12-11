@@ -621,3 +621,5 @@ BASE["features"].setdefault("regionalCalendar", False); META.setdefault("regiona
 BASE["features"].setdefault("regionalTalkModes", False); META.setdefault("regionalTalkModes", ("core", "vibeloop2", "normal", ["saathiClaude"]))
 # R172/R183 (owner OK 12 Dec: expo-contacts): pick numbers from the phone's contacts on Find by number, only on tap. OFF.
 BASE["features"].setdefault("contactsPicker", False); META.setdefault("contactsPicker", ("core", "vibeloop2", "normal", ["contactMatch"]))
+# Owner OK 12 Dec (expo-media-library): copy one's own post to the phone gallery after upload, when the person turns it on. OFF.
+BASE["features"].setdefault("autoSaveOwnPosts", False); META.setdefault("autoSaveOwnPosts", ("glow", "vibeloop2", "normal", ["mediaDownloads"]))

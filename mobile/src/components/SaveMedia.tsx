@@ -1,5 +1,6 @@
 // A Drop's menu: save its photo or video, and the author's "others may save this" (features.mediaDownloads, OFF; server media_rights.py).
 // What the server wouldn't hand over isn't offered.
+import { saveUrlToGallery } from '../lib/gallery';
 import { t as $t, useSwitch } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
@@ -25,7 +26,7 @@ export function SaveMedia({ postId, done }: { postId: string; done: () => void }
   if (!o) return null;
   const run = async (fn: () => Promise<void>) => { if (busy) return; setBusy(true); setErr(null); const who = scope(); try { await fn(); } catch (e: any) { if (same(who)) setErr(e?.message ?? $t("app.components.SaveMedia.failed", "That didn't work. Try again.")); } finally { setBusy(false); } };
   const allow = () => run(async () => { const who = scope(), r = await call<{ downloads: boolean }>('PUT', `${path}/download-settings`, { downloads: !o.downloads }); if (same(who)) setO({ ...o, downloads: r.downloads }); });
-  const save = (how: string) => run(async () => { const who = scope(), r = await call<{ url: string }>('GET', `${path}/download?item=${it.item}${how}`); if (!same(who)) return; await Linking.openURL(useSession.getState().apiUrl + r.url); done(); });
+  const save = (how: string) => run(async () => { const who = scope(), r = await call<{ url: string }>('GET', `${path}/download?item=${it.item}${how}`); if (!same(who)) return; await saveUrlToGallery(useSession.getState().apiUrl + r.url, `vibeloop-${postId}-${it.item}`); done(); });
   const setRemix = () => run(async () => { if (!share) return; const who = scope(), r = await call<{ allowDuets: boolean }>('PUT', `${path}/duet-settings`, { allow: !share.allowDuets }); if (same(who)) setShare({ ...share, allowDuets: r.allowDuets }); });
   const setEmbed = () => run(async () => { if (!share) return; const who = scope(), r = await call<{ allowEmbed: boolean }>('PUT', `${path}/embed-settings`, { allow: !share.allowEmbed }); if (same(who)) setShare({ ...share, allowEmbed: r.allowEmbed }); });
   const setDefault = () => run(async () => { const who = scope(), r = await call<{ allow: boolean }>('PUT', '/me/downloads-default', { allow: !def }); if (same(who)) setDef(r.allow); });
