@@ -63,3 +63,28 @@ def test_a_confirmed_key_follows_a_place_off(client, riya, riya_state, monkeypat
         assert flag(client, riya, key) is False, f"{key} should be off in KA"
     finally:
         rule(key, {})
+
+
+ROUTES = [      # one real route per area: what a person in KA gets with "KA off", and that TN is not refused the same way
+    ("plans", ["money", "subscriptions"], "subscriptions", "/money/plans", lambda r: r.status_code == 403),
+    ("ads", ["adsManager"], "adsManager", "/business/campaigns", lambda r: r.status_code == 403 and r.json().get("feature") == "adsManager"),
+    ("business", ["leadForms"], "leadForms", "/lead-forms", lambda r: r.status_code == 403),
+    ("glow business", ["adsManager", "glowBusiness"], "glowBusiness", "/business/glow-settings", lambda r: r.status_code == 404 and r.json()["detail"] == "Not available"),
+    ("creator", ["money", "creatorFees"], "creatorFees", "/me/earnings/fees", lambda r: r.status_code == 404 and r.json()["detail"] == "Not available"),
+]
+
+
+@pytest.mark.parametrize("area,on_keys,key,path,refused", ROUTES, ids=[r[0] for r in ROUTES])
+def test_a_real_route_refuses_in_the_place(client, riya, riya_state, monkeypatch, area, on_keys, key, path, refused):
+    for k in on_keys: switched_on(monkeypatch, k)
+    cache.clear()
+    try:
+        rule(key, {"state": {"KA": "off"}})
+        lives_in("usr_riya", "TN"); cache.clear()
+        r = client.get(path, headers=riya)
+        assert not refused(r), f"{area}: {path} refused outside KA: {r.status_code} {r.text[:120]}"
+        lives_in("usr_riya", "KA"); cache.clear()
+        r = client.get(path, headers=riya)
+        assert refused(r), f"{area}: {path} not refused in KA: {r.status_code} {r.text[:120]}"
+    finally:
+        rule(key, {})
