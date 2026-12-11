@@ -54,7 +54,7 @@ def test_voice_is_off_until_the_admin_turns_it_on(client, riya, on):
 def test_a_voice_turn_answers_in_the_language_heard_and_keeps_nothing_without_consent(client, riya, on, no_model, ears):
     on()
     cap = client.get("/rji/voice/capabilities", headers=riya).json()
-    assert cap["autoDetect"] == {"admin": True, "mine": True} and cap["saveVoiceTranscripts"] is False and len(cap["languages"]) == 11 and cap["hinglish"]
+    assert cap["autoDetect"] == {"admin": True, "mine": True} and cap["saveVoiceTranscripts"] is False and len(cap["languages"]) == 13 and cap["hinglish"]
     assert client.post("/rji/voice/turn", headers=riya, json={"url": "/media/a.m4a"}).status_code == 403       # microphone is off until the person turns it on (consent)
     client.put("/rji/settings", headers=riya, json={"switches": {"microphone": True}})
     r = client.post("/rji/voice/turn", headers=riya, json={"url": "/media/remind-me-to-call-Ravi.m4a"}).json()
@@ -108,7 +108,7 @@ def test_text_chat_also_follows_the_language(client, riya, on, no_model):
 def test_admin_voice_config(client, admin, riya, on):
     on()
     g = client.get("/admin/rji/voice", headers=admin).json()
-    assert g["maxClipSec"] == 60 and len(g["languages"]) == 11 and g["deviceSpeech"] and "No paid speech service" in g["note"] and "AI" in g["disclosure"]["hi-Latn"]
+    assert g["maxClipSec"] == 60 and len(g["languages"]) == 13 and g["deviceSpeech"] and "No paid speech service" in g["note"] and "AI" in g["disclosure"]["hi-Latn"]
     assert client.put("/admin/rji/voice", headers=admin, json={"languages": ["hi", "ta"]}).status_code == 422          # English stays
     assert client.put("/admin/rji/voice", headers=admin, json={"languages": ["en", "xx"]}).status_code == 422
     g = client.put("/admin/rji/voice", headers=admin, json={"languages": ["en", "hi", "ta"], "maxClipSec": 30, "deviceSpeech": False}).json()

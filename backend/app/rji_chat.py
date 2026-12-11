@@ -107,8 +107,11 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     """One turn: gate, mask, intent or model, answer in the right language. store=False (a voice turn without transcript consent) keeps nothing."""
     from .assistant import mask
     from .rji_ai import gate, settings_of
+    from .realtime import feature
     g = g or gate(db, u, "chat"); enforce_write("assistant", u.id, ip)
-    s = settings_of(db, u); text, had_secret = mask(text_in.strip()); lang = pick_lang(db, u, s, text, asked_lang, heard)
+    from . import rji_phone
+    s = settings_of(db, u); text, had_secret = mask(text_in.strip()); text, woke = rji_phone.strip_wake(text, rji_phone.config(db)) if voice or text[:2].lower() in ("rj", "he", "ok", "आर") else (text, False)
+    lang = pick_lang(db, u, s, text or text_in, asked_lang, heard)
     cid, v = _conv(db, u, conversation_id, lang) if store else (conversation_id or "", {"messages": [], "lang": lang})
     now = M.now_ms(); v["lang"] = lang
     v["messages"].append({"from": "user", "text": text, "at": now, **({"voice": True} if voice else {})})
@@ -122,6 +125,10 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     elif (m := REMIND.match(text)):
         it = add_reminder(db, u, m.group(1), m.group(2)); reply["intent"] = "remind"
         parts.append(f"Reminder set: {it['text']}" + (f" ({it['when']})" if it["when"] else "") + "."); reply["actions"].append({"label": "My reminders", "route": "RjiTasks"})
+    elif s["switches"].get("phone") and feature(db, u, "rjiPhone") is True and (it := rji_phone.parse(text, rji_phone.config(db))):
+        reply["intent"] = "phone"; reply["phone"] = it; parts.append(it["say"])
+        if it.get("android") or it.get("ios"): reply["actions"].append({"label": "Yes, open it", "url": it.get("android") or it.get("ios"), "ios": it.get("ios"), "android": it.get("android")})
+        if it.get("fallback"): reply["actions"].append({"label": "Set an RJI reminder instead", "route": "RjiTasks", "fallback": it["fallback"]})
     elif LIST_REM.search(text):
         items = [x for x in reminder_items(db, u) if not x.get("done")]; reply["intent"] = "reminders"
         parts.append("Your open reminders: " + " · ".join(f"{x['text']}{(' (' + x['when'] + ')') if x.get('when') else ''}" for x in items) if items else "You have no open reminders.")

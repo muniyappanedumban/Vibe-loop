@@ -13,17 +13,18 @@ type Models = { serverUrl: string; serverModel: string; serverOn: boolean; exter
 type VoiceCfg = { maxClipSec: number; languages: string[]; deviceSpeech: boolean; maxSayChars: number; listen: boolean; serverVoices: string[]; all: { code: string; name: string; native: string }[]; disclosure: Record<string, string>; note: string };
 type Integ = { items: { id: string; name: string; available: boolean; configured: boolean; note: string }[]; note: string };
 type Shield = { adminAlertLevel: 'caution' | 'warning' | 'danger'; notifyUsers: boolean; extraKeywords: string[]; keepDays: number; takeMeThere: { label: string; page: string }[]; patterns: string[]; limits: string };
+type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; apps: Record<string, string>; note: string };
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
 const ENGINES: [string, string][] = [['rji', 'RJI AI master'], ['rjiChat', 'AI Chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
-const TABS = ['Overview', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield'] as const;
+const TABS = ['Overview', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone'] as const;
 const rupees = (minor: number) => minor ? `₹${(minor / 100).toLocaleString('en-IN')}` : '₹0';
 
 export function RjiAi() {
   const { Card, Kpi, Pill, Toggle } = KIT;
   const [tab, setTab] = useState<(typeof TABS)[number]>('Overview'); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [ov, setOv] = useState<Overview | null>(null); const [ent, setEnt] = useState<Ent | null>(null); const [plans, setPlans] = useState<Plans | null>(null);
-  const [voice, setVoice] = useState<VoiceCfg | null>(null); const [integ, setInteg] = useState<Integ | null>(null); const [shield, setShield] = useState<Shield | null>(null); const [shieldOv, setShieldOv] = useState<ShieldOv | null>(null);
+  const [voice, setVoice] = useState<VoiceCfg | null>(null); const [integ, setInteg] = useState<Integ | null>(null); const [shield, setShield] = useState<Shield | null>(null); const [phone, setPhone] = useState<Phone | null>(null); const [shieldOv, setShieldOv] = useState<ShieldOv | null>(null);
   const [models, setModels] = useState<Models | null>(null); const [health, setHealth] = useState<Health | null>(null);
   const fin = (useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []).includes('finance.read');      // plans and prices are finance's
   const [uid, setUid] = useState(''); const [person, setPerson] = useState<Person | null>(null);
@@ -32,6 +33,7 @@ export function RjiAi() {
   const run = async (f: () => Promise<unknown>) => { setBusy(true); setMsg(null); try { await f(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const open = (t: (typeof TABS)[number]) => { setTab(t); if (t === 'Entitlements' && !ent) run(async () => setEnt(await api<Ent>('/admin/rji/entitlements')));
     if (t === 'Plans' && !plans && fin) run(async () => setPlans(await api<Plans>('/admin/rji/plans')));
+    if (t === 'Phone' && !phone) run(async () => setPhone(await api<Phone>('/admin/rji/phone')));
     if (t === 'Shield' && !shield) run(async () => { setShield(await api<Shield>('/admin/rji/shield')); setShieldOv(await api<ShieldOv>('/admin/rji/shield/overview')); });
     if (t === 'Integrations' && !integ) run(async () => setInteg(await api<Integ>('/admin/rji/integrations')));
     if (t === 'Voice' && !voice) run(async () => setVoice(await api<VoiceCfg>('/admin/rji/voice')));
@@ -44,6 +46,7 @@ export function RjiAi() {
   const findPerson = () => run(async () => setPerson(await api<Person>(`/admin/rji/users/${encodeURIComponent(uid.trim())}`)));
   const setPerson_ = (patch: Record<string, unknown>) => run(async () => { await api(`/admin/rji/users/${encodeURIComponent(person!.user.id)}`, { method: 'PUT', body: patch }); setPerson(await api<Person>(`/admin/rji/users/${encodeURIComponent(person!.user.id)}`)); });
   const saveShield = (patch: Record<string, unknown>) => run(async () => setShield(await api<Shield>('/admin/rji/shield', { method: 'PUT', body: patch })));
+  const savePhone = (body: Record<string, unknown>) => run(async () => setPhone(await api<Phone>('/admin/rji/phone', { method: 'PUT', body })));
   const saveInteg = (id: string, patch: Record<string, unknown>) => run(async () => setInteg(await api<Integ>(`/admin/rji/integrations/${id}`, { method: 'PUT', body: patch })));
   const saveVoice = (patch: Record<string, unknown>) => run(async () => setVoice(await api<VoiceCfg>('/admin/rji/voice', { method: 'PUT', body: patch })));
   const saveModels = (patch: Record<string, unknown>) => run(async () => { setModels(await api<Models>('/admin/rji/models', { method: 'PUT', body: patch })); setHealth(await api<Health>('/admin/rji/models/health')); });
@@ -136,6 +139,16 @@ export function RjiAi() {
         <p className="muted">{shieldOv.note}</p></>}
       <h4>Take me there</h4>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{shield.takeMeThere.map(l => <a key={l.page} className="chip" href={'#' + l.page}>{l.label}</a>)}</div>
+    </Card>}
+    {tab === 'Phone' && phone && <Card title="Phone actions: wake word, alarm, open app, call, message, UPI link">
+      <p className="muted">{phone.note}</p>
+      <table className="tbl"><tbody>
+        <tr><td>Wake words (heard only while the RJI screen is open)</td><td><input aria-label="wake words" defaultValue={phone.wakeWords.join(', ')} disabled={busy} onBlur={e => savePhone({ wakeWords: e.target.value.split(',').map(x => x.trim()).filter(Boolean) })} /></td></tr>
+        {Object.entries(phone.actions).map(([k, on]) => <tr key={k}><td>{k}</td><td><Toggle on={on} label={k} disabled={busy} onClick={() => savePhone({ actions: { ...phone.actions, [k]: !on } })} /></td></tr>)}
+        <tr><td>UPI link cap (₹; the UPI app asks the PIN, RJI never pays)</td><td><input className="narrow" aria-label="upi cap" defaultValue={phone.upiMaxRupees} disabled={busy} onBlur={e => Number(e.target.value) !== phone.upiMaxRupees && savePhone({ upiMaxRupees: Number(e.target.value) })} /></td></tr>
+      </tbody></table>
+      <h4>App links the person may open by voice</h4>
+      <table className="tbl"><thead><tr><th>Say</th><th>Opens</th></tr></thead><tbody>{Object.entries(phone.apps).map(([k, v]) => <tr key={k}><td>{k}</td><td><input aria-label={`${k} link`} defaultValue={v} disabled={busy} onBlur={e => e.target.value !== v && savePhone({ apps: { ...phone.apps, [k]: e.target.value } })} /></td></tr>)}</tbody></table>
     </Card>}
   </>;
 }

@@ -3,7 +3,7 @@
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView } from 'react-native';
+import { View, Text, ScrollView, Linking, Platform } from 'react-native';
 import { Screen, Header, Card, Btn, Chip, Field, Row, ToggleRow, Tag, useToast, LoadState } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
@@ -14,7 +14,7 @@ import { useVoiceRecorder } from '../chat/VoiceNote';
 import { uploadMedia } from '../lib/uploads';
 import { AudioPlayer } from '../components/AudioPlayer';
 
-type Reply = { text: string; label: string; intent: string; source: string; model: string | null; actions: { label: string; route: string }[] };
+type Reply = { text: string; label: string; intent: string; source: string; model: string | null; actions: { label: string; route?: string; url?: string; android?: string | null; ios?: string | null }[] };
 type Line = { from: 'user' | 'rji'; text: string; label?: string; source?: string; actions?: Reply['actions'] };
 type Status = { on: boolean; name: string; tier?: string; stopped?: boolean; ownAiOff?: boolean; engines?: Record<string, boolean>; features?: Record<string, { name: string; value: string | number; used: number; engineOn: boolean }>; settings?: Settings };
 type Settings = { switches: Record<string, boolean>; approval: 'suggest' | 'approve' | 'auto'; paused: boolean; lang: string; voice: string; model: string; autoDetect?: boolean; saveVoiceTranscripts?: boolean; speechRate?: number };
@@ -46,6 +46,12 @@ export function RjiAi({ navigation }: any) {
       else if (r.speak?.engine === 'server' && r.speak.url) setHeardUrl(r.speak.url);
     } catch (e: any) { setErr(e?.message ?? 'Not sent. Please try again.'); } finally { setBusy(false); } };
   const rec = useVoiceRecorder(voiceTurn, m => setErr(m));
+  // A phone action from RJI is a link the person taps; nothing opens by itself. iOS has no alarm link: RJI offers its reminder instead.
+  const openAction = (a: Reply['actions'][number]) => {
+    const url = Platform.OS === 'ios' ? (a.ios ?? a.url) : (a.android ?? a.url);
+    if (url) { Linking.openURL(url).catch(() => setErr('That app is not installed or does not accept this link.')); return; }
+    if (a.route) { const [r, p] = a.route.split(':'); navigation.navigate(r, p ? { slug: p } : undefined); }
+  };
   useEffect(() => () => { Speech.stop(); }, []);
   const tier = st?.tier ?? 'free'; const chat = st?.features?.chat;
   return <View style={{ flex: 1 }}><Screen>
@@ -60,7 +66,7 @@ export function RjiAi({ navigation }: any) {
       <View style={{ backgroundColor: l.from === 'user' ? k.accent : k.surface, borderRadius: k.radius, padding: 12 }}>
         <Text style={{ color: l.from === 'user' ? '#fff' : k.ink, fontSize: 15, lineHeight: 22 }}>{l.text}</Text>
         {l.from === 'rji' ? <Text style={{ color: k.soft, fontSize: 11, marginTop: 4 }}>{l.label}{l.source && l.source !== 'rules' ? ` · ${l.source} model` : ''}</Text> : null}
-        {l.actions?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{l.actions.map(a => <Chip key={a.route} label={a.label} color={k.accent} onPress={() => { const [r, p] = a.route.split(':'); navigation.navigate(r, p ? { slug: p } : undefined); }} />)}</View> : null}
+        {l.actions?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{l.actions.map(a => <Chip key={a.route ?? a.url ?? a.label} label={a.label} color={k.accent} onPress={() => openAction(a)} />)}</View> : null}
       </View></View>)}
     {heardUrl ? <AudioPlayer url={heardUrl} title="RJI AI" start /> : null}
     {err ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}

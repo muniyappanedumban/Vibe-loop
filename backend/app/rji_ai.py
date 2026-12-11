@@ -63,7 +63,7 @@ CATALOGUE: dict[str, tuple[str, str, str, tuple]] = {
     "ads":           ("Advertising assistant",        "rjiAds",         "medium", ("basic", "advanced", "advanced", "advanced", "advanced")),
     "adSpend":       ("Change ad spend",              "rjiAds",         "high",   ("off", "off", "basic", "advanced", "advanced")),
     "integrations":  ("Connected accounts",           "rjiIntegrations","medium", (2, 4, 8, 25, 250)),
-    "phone":         ("Phone assistant",              "rjiPhone",       "medium", ("off", "basic", "advanced", "advanced", "advanced")),
+    "phone":         ("Phone actions (alarm, open app, call, message, UPI link)", "rjiPhone", "medium", ("basic", "basic", "advanced", "advanced", "advanced")),
     "autoAnswer":    ("Auto call accept",             "rjiPhone",       "medium", ("off", "off", "basic", "advanced", "advanced")),
     "support":       ("Help and support by RJI AI",   "rjiSupport",     "low",    ("basic", "advanced", "advanced", "advanced", "advanced")),
     "team":          ("Team seats",                   "rjiAutomation",  "medium", (0, 0, 0, 5, 500)),
@@ -77,7 +77,7 @@ USER_SWITCHES = ("chat", "voice", "microphone", "voiceReplies", "autoReply", "au
                  "avatarVideo", "voiceClone", "autoAnswer", "support", "shield")
 # what each user switch guards, by catalogue id
 GUARD = {"chat": ("chat", "documents"), "voice": ("voice",), "autoReply": ("autoReply",), "autoComments": ("comments",), "autoPost": ("autoPost",),
-         "scheduling": ("scheduling",), "video": ("video",), "messaging": ("autoReply",), "phone": ("phone",), "calls": ("phone", "autoAnswer"),
+         "scheduling": ("scheduling",), "video": ("video",), "messaging": ("autoReply",), "phone": ("phone",), "calls": ("autoAnswer",),
          "memory": ("memory",), "ads": ("ads", "adSpend"), "social": ("autoPost", "comments"), "background": ("automations",),
          "avatarVideo": ("avatarVideo",), "voiceClone": ("voiceClone",), "autoAnswer": ("autoAnswer",), "support": ("support",), "shield": ("shield",)}
 ACTS = ("medium", "high")           # risks that "pause all" stops

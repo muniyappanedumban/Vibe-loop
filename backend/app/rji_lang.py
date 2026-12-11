@@ -11,7 +11,8 @@ from .text_script import script_lang
 # code: (name, native name, BCP-47 for device speech)
 LANGS = {"en": ("English", "English", "en-IN"), "hi": ("Hindi", "हिन्दी", "hi-IN"), "ta": ("Tamil", "தமிழ்", "ta-IN"), "te": ("Telugu", "తెలుగు", "te-IN"),
          "kn": ("Kannada", "ಕನ್ನಡ", "kn-IN"), "ml": ("Malayalam", "മലയാളം", "ml-IN"), "mr": ("Marathi", "मराठी", "mr-IN"), "bn": ("Bengali", "বাংলা", "bn-IN"),
-         "gu": ("Gujarati", "ગુજરાતી", "gu-IN"), "pa": ("Punjabi", "ਪੰਜਾਬੀ", "pa-IN"), "or": ("Odia", "ଓଡ଼ିଆ", "or-IN")}
+         "gu": ("Gujarati", "ગુજરાતી", "gu-IN"), "pa": ("Punjabi", "ਪੰਜਾਬੀ", "pa-IN"), "or": ("Odia", "ଓଡ଼ିଆ", "or-IN"),
+         "as": ("Assamese", "অসমীয়া", "as-IN"), "ur": ("Urdu", "اردو", "ur-IN")}
 HINGLISH = {"hai", "hain", "nahi", "nahin", "kya", "kaise", "kaisa", "kyu", "kyun", "aap", "aapka", "mujhe", "mera", "meri", "hum", "tum", "karo", "karna", "kar", "raha", "rahi",
             "tha", "thi", "bhai", "acha", "accha", "theek", "thik", "haan", "ji", "kal", "aaj", "abhi", "bata", "batao", "chahiye", "matlab", "yaar", "bahut", "bohot", "sab", "kuch",
             "kab", "kahan", "kaun", "wala", "wali", "lekin", "aur", "toh", "bhi", "mein", "se", "ko", "ke", "ki", "ka", "par", "liye", "dena", "lena", "paisa", "paise", "rupaye"}
