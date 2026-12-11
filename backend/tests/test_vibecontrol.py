@@ -126,7 +126,21 @@ def test_turning_private_on_is_never_refused():
     with pytest.raises(HTTPException): R.check_write(D(), type("V", (), {"settings": {}, "social": {}, "profile": {"social_private": True}, "handle": "y"})(), {"profile.social_private": False})
 
 
-def test_hush_switches_save_and_survive_a_new_session(client, riya, on):
+@pytest.fixture()
+def keep_riya():
+    """The save tests change riya's own settings; put every column back afterwards."""
+    import copy
+    from sqlalchemy import inspect
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); cols = [c.key for c in inspect(M.User).column_attrs]; was = {c: copy.deepcopy(getattr(u, c)) for c in cols}
+    yield
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya")
+        for c, v in was.items(): setattr(u, c, v)
+        db.commit()
+
+
+def test_hush_switches_save_and_survive_a_new_session(client, riya, on, keep_riya):
     """R185 §9: every plain on/off row saved through /me/hush-settings reads back changed in a new sign-in (stored on the server, not the app)."""
     from tests.conftest import login
     rows = [x for x in SR.ROWS if x["change"] == "/me/hush-settings" and x["kind"] == "bool" and not x["gate"] and x["store"].startswith("settings.hush.")]
@@ -152,7 +166,7 @@ def test_hush_switches_save_and_survive_a_new_session(client, riya, on):
     ("shield.lastSeen", "/me/profile", {"last_seen_visible": False}, False),
     ("shield.private", "/me/profile", {"social_private": True}, True),
 ])
-def test_choice_rows_save_and_survive_a_new_session(client, riya, on, rid, route, body, want):
+def test_choice_rows_save_and_survive_a_new_session(client, riya, on, keep_riya, rid, route, body, want):
     """R185 §9: choice and profile rows saved through their own route read back changed in a new sign-in."""
     from tests.conftest import login
     r = client.patch(route, headers=riya, json=body)
