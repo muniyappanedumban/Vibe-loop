@@ -17,17 +17,18 @@ type Desk = { sections: { key: string; name: string; on: boolean; page: string }
   summary: { text: string; model: string; note: string } | null; takeMeThere: { label: string; page: string }[]; rules: string[] };
 type Editor = { cats: Record<string, { on: boolean; tier: string; name: string; how: string; tool: string; switch: string; where: string; waiting: boolean }>; tiers: string[]; count: number; note: string };
 type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; apps: Record<string, string>; note: string };
+type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; renderer: string; piper: boolean; engines: Record<string, string>; enginePaths: Record<string, { bin: string | null; model: string | null }>; jobs: Record<string, number> };
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
 const ENGINES: [string, string][] = [['rji', 'RJI AI master'], ['rjiChat', 'AI Chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
-const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Editor'] as const;
+const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor'] as const;
 const rupees = (minor: number) => minor ? `₹${(minor / 100).toLocaleString('en-IN')}` : '₹0';
 
 export function RjiAi() {
   const { Card, Kpi, Pill, Toggle } = KIT;
   const [tab, setTab] = useState<(typeof TABS)[number]>('Overview'); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [ov, setOv] = useState<Overview | null>(null); const [ent, setEnt] = useState<Ent | null>(null); const [plans, setPlans] = useState<Plans | null>(null);
-  const [voice, setVoice] = useState<VoiceCfg | null>(null); const [integ, setInteg] = useState<Integ | null>(null); const [shield, setShield] = useState<Shield | null>(null); const [phone, setPhone] = useState<Phone | null>(null); const [desk, setDesk] = useState<Desk | null>(null); const [editor, setEditor] = useState<Editor | null>(null); const [deskErr, setDeskErr] = useState<string | null>(null);
+  const [voice, setVoice] = useState<VoiceCfg | null>(null); const [integ, setInteg] = useState<Integ | null>(null); const [shield, setShield] = useState<Shield | null>(null); const [phone, setPhone] = useState<Phone | null>(null); const [desk, setDesk] = useState<Desk | null>(null); const [editor, setEditor] = useState<Editor | null>(null); const [studio, setStudio] = useState<Studio | null>(null); const [deskErr, setDeskErr] = useState<string | null>(null);
   const [idea, setIdea] = useState({ idea: '', brandId: '', format: 'card', states: '', skippable: true, maxSec: 0, mandatoryReason: '' }); const [drafted, setDrafted] = useState<string | null>(null); const [shieldOv, setShieldOv] = useState<ShieldOv | null>(null);
   const [models, setModels] = useState<Models | null>(null); const [health, setHealth] = useState<Health | null>(null);
   const fin = (useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []).includes('finance.read');      // plans and prices are finance's
@@ -40,6 +41,7 @@ export function RjiAi() {
     if (t === 'Admin desk' && !desk) run(async () => { try { setDesk(await api<Desk>('/admin/rji/desk')); } catch (e) { setDeskErr((e as Error).message); } });
     if (t === 'Editor' && !editor) run(async () => setEditor(await api<Editor>('/admin/rji/editor')));
     if (t === 'Phone' && !phone) run(async () => setPhone(await api<Phone>('/admin/rji/phone')));
+    if (t === 'Studio' && !studio) run(async () => setStudio(await api<Studio>('/admin/rji/studio')));
     if (t === 'Shield' && !shield) run(async () => { setShield(await api<Shield>('/admin/rji/shield')); setShieldOv(await api<ShieldOv>('/admin/rji/shield/overview')); });
     if (t === 'Integrations' && !integ) run(async () => setInteg(await api<Integ>('/admin/rji/integrations')));
     if (t === 'Voice' && !voice) run(async () => setVoice(await api<VoiceCfg>('/admin/rji/voice')));
@@ -53,6 +55,7 @@ export function RjiAi() {
   const setPerson_ = (patch: Record<string, unknown>) => run(async () => { await api(`/admin/rji/users/${encodeURIComponent(person!.user.id)}`, { method: 'PUT', body: patch }); setPerson(await api<Person>(`/admin/rji/users/${encodeURIComponent(person!.user.id)}`)); });
   const saveShield = (patch: Record<string, unknown>) => run(async () => setShield(await api<Shield>('/admin/rji/shield', { method: 'PUT', body: patch })));
   const savePhone = (body: Record<string, unknown>) => run(async () => setPhone(await api<Phone>('/admin/rji/phone', { method: 'PUT', body })));
+  const saveStudio = (body: Record<string, unknown>) => run(async () => setStudio(await api<Studio>('/admin/rji/studio', { method: 'PUT', body })));
   const saveEditor = (id: string, patch: { on?: boolean; tier?: string }) => run(async () => setEditor(await api<Editor>('/admin/rji/editor', { method: 'PUT', body: { cats: { [id]: patch } } })));
   const draftPromo = () => run(async () => { const r = await api<{ id: string; rji: { title: string; text: string }; next: string }>('/admin/rji/desk/promotion-draft', { method: 'POST', body: { idea: idea.idea, brandId: idea.brandId, format: idea.format, states: idea.states.split(',').map(x => x.trim().toUpperCase()).filter(Boolean), skippable: idea.skippable, maxSec: idea.maxSec, mandatoryReason: idea.mandatoryReason, perUserDaily: 1 } }); setDrafted(`Draft ${r.id}: “${r.rji.title}”. ${r.next}`); });
   const saveInteg = (id: string, patch: Record<string, unknown>) => run(async () => setInteg(await api<Integ>(`/admin/rji/integrations/${id}`, { method: 'PUT', body: patch })));
@@ -175,6 +178,28 @@ export function RjiAi() {
       <Card title="RJI sections (on/off is in All Switches)"><table className="tbl"><tbody>{desk.sections.map(s => <tr key={s.key}><td>{s.name}</td><td><Pill tone={s.on ? 'mint' : 'gray'}>{s.on ? 'on' : 'off'}</Pill></td><td><a className="chip" href={'#' + s.page}>Take me there</a></td></tr>)}</tbody></table>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>{desk.takeMeThere.map(l => <a key={l.page} className="chip" href={'#' + l.page}>{l.label}</a>)}</div></Card>
     </> : <Card title="RJI for admin"><p className="muted">{deskErr ?? 'Loading…'}</p></Card>)}
+    {tab === 'Studio' && studio && <Card title="Avatar video Studio: lip-sync and voice-clone engines (owner-approved CPU set)">
+      <p className="muted">Clips use the person's own photo and our Piper voice by default. Lip-sync and voice clone turn on only after the owner installs a model on the server (deploy/rji-engines/install.sh) and you register its paths below. The switch is refused until the files are really present, so it can never be on while faked. Every clip keeps its AI-made label, and a person is asked for fresh consent before their voice is cloned.</p>
+      <table className="tbl"><tbody>
+        <tr><td>Max clip length (seconds)</td><td><input className="narrow" aria-label="max seconds" defaultValue={studio.maxSec} disabled={busy} onBlur={e => Number(e.target.value) !== studio.maxSec && saveStudio({ maxSec: Number(e.target.value) })} /></td></tr>
+        <tr><td>Renderer</td><td>{studio.renderer}{studio.piper ? ' · Piper voice installed' : ' · no Piper voice'}</td></tr>
+      </tbody></table>
+      <h4>Lip-sync engine (Wav2Lip class)</h4>
+      <p className="muted">Status: {studio.engines.lipSync}</p>
+      <table className="tbl"><tbody>
+        <tr><td>Binary path</td><td><input aria-label="lipsync bin" defaultValue={studio.enginePaths.lipSync?.bin ?? ''} disabled={busy} onBlur={e => e.target.value && e.target.value !== (studio.enginePaths.lipSync?.bin ?? '') && saveStudio({ lipSyncEngine: { bin: e.target.value, model: studio.enginePaths.lipSync?.model ?? '' } })} /></td></tr>
+        <tr><td>Model path</td><td><input aria-label="lipsync model" defaultValue={studio.enginePaths.lipSync?.model ?? ''} disabled={busy} onBlur={e => e.target.value && e.target.value !== (studio.enginePaths.lipSync?.model ?? '') && saveStudio({ lipSyncEngine: { bin: studio.enginePaths.lipSync?.bin ?? '', model: e.target.value } })} /></td></tr>
+        <tr><td>Lip-sync ON</td><td><Toggle on={studio.lipSync} label="lipSync" disabled={busy} onClick={() => saveStudio({ lipSync: !studio.lipSync })} /></td></tr>
+      </tbody></table>
+      <h4>Voice-clone engine (OpenVoice class)</h4>
+      <p className="muted">Status: {studio.engines.voiceClone}</p>
+      <table className="tbl"><tbody>
+        <tr><td>Binary path</td><td><input aria-label="voiceclone bin" defaultValue={studio.enginePaths.voiceClone?.bin ?? ''} disabled={busy} onBlur={e => e.target.value && e.target.value !== (studio.enginePaths.voiceClone?.bin ?? '') && saveStudio({ voiceCloneEngine: { bin: e.target.value, model: studio.enginePaths.voiceClone?.model ?? '' } })} /></td></tr>
+        <tr><td>Model path</td><td><input aria-label="voiceclone model" defaultValue={studio.enginePaths.voiceClone?.model ?? ''} disabled={busy} onBlur={e => e.target.value && e.target.value !== (studio.enginePaths.voiceClone?.model ?? '') && saveStudio({ voiceCloneEngine: { bin: studio.enginePaths.voiceClone?.bin ?? '', model: e.target.value } })} /></td></tr>
+        <tr><td>Voice clone ON</td><td><Toggle on={studio.voiceClone} label="voiceClone" disabled={busy} onClick={() => saveStudio({ voiceClone: !studio.voiceClone })} /></td></tr>
+      </tbody></table>
+      <p className="muted">Jobs: {Object.entries(studio.jobs).map(([k, v]) => `${k} ${v}`).join(' · ')}</p>
+    </Card>}
     {tab === 'Editor' && editor && <Card title={`RJI editor catalogue: ${editor.count} categories, each an existing VibeLoop tool`}>
       <p className="muted">{editor.note}</p>
       <table className="tbl"><thead><tr><th>Category</th><th>How</th><th>Tool · switch</th><th>Where</th><th>On</th><th>From tier</th></tr></thead><tbody>
