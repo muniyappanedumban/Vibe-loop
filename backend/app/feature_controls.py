@@ -47,7 +47,9 @@ NOBODY = {"adworks.qrConnect", "experimentLog", "sectionAge", "signupId",   # vi
     "adsBudgetChange",
     # also platform- or group-wide, never one person's: the tamper-evident audit chain, the watermark burned into everyone's copy, staff finance close,
     # Glow business, a group's boost level, group bots, a group call being a standing voice room
-    "auditChain", "burnedWatermark", "financeClose", "glowBusiness", "groupBoost", "groupBots", "voiceRooms"}      # certPinning, e2eeDeviceCheck: the server's own answer; drop and page alerts: the sending job; landingHelpAsk: the public website      # c2: a background job (join_alerts, near_copies) and the admin's translation status ask without a person
+    "auditChain", "burnedWatermark", "financeClose", "glowBusiness", "groupBoost", "groupBots", "voiceRooms",
+    # R192 vibeloop10: RJI desk/studio and the lawful-request desk are admin- or platform-scoped; the matched-audience serve hook is asked with no person
+    "lawfulRequestDesk", "rjiAdmin", "rjiMatchedAudience", "rjiStudio"}      # certPinning, e2eeDeviceCheck: the server's own answer; drop and page alerts: the sending job; landingHelpAsk: the public website      # c2: a background job (join_alerts, near_copies) and the admin's translation status ask without a person
 
 def controls(key: str) -> list[str]:
     return [*(["use.private", "use.group"] if key in CHATS else []), *(["use.public"] if key in PUBLIC else []), *(["notifications"] if key in SCREENS.values() or key in FUNCTIONS else [])]

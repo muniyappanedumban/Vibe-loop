@@ -346,4 +346,6 @@ KEPT = {
         "POST /pricing/quotes/{qid}/pay-credits",
         "PUT /hiring/jobs/{jid}",
     ],
+    "R192 RJI AI (vibeloop10), each the caller's own or admin/platform-scoped, names no person who is leaving: the admin desk ad overview is banded counts; an ad draft and a budget change are on the admin's own campaign through review; an inbox reply sends to the caller's own chat members (publish_msg); subscribe makes the caller's own order (create_order); a support ticket is raised for the caller themselves. All behind OFF switches": [
+        "GET /rji/ads/overview", "POST /rji/ads/draft", "POST /rji/ads/{cid}/budget", "POST /rji/inbox/{iid}/send", "POST /rji/subscribe", "POST /rji/support/ticket"],
 }
