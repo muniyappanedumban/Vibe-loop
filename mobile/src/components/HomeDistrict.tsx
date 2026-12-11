@@ -47,7 +47,7 @@ function PinPicker({ district, pin, busy, onPick }: { district: string; pin: str
     call<{ pins: Pin[]; next: string | null }>('GET', `/geo/districts/${encodeURIComponent(district)}/pins?limit=20${k ? `&q=${encodeURIComponent(k)}` : ''}${after ? `&after=${encodeURIComponent(after)}` : ''}`)
       .then(r => { if (n !== ask.current) return; setPins(p => (after && p ? [...p, ...r.pins] : r.pins)); setNext(r.next); }).catch(() => { if (n === ask.current) setPins([]); }); };
   useEffect(() => { setPins(null); setNext(null); setQ(''); }, [district]);
-  useEffect(() => { if (!q.trim()) { if (pins !== null) load(null); return; } const t = setTimeout(() => load(null), 250); return () => clearTimeout(t); }, [q]);      // cleared: back to the plain list, so More never mixes two lists
+  useEffect(() => { setNext(null); if (!q.trim()) { if (pins !== null) load(null); return; } const t = setTimeout(() => load(null), 250); return () => clearTimeout(t); }, [q]);      // cleared: back to the plain list, so More never mixes two lists
   return <View style={{ marginTop: 12 }}>
     <Text style={T.h3}>{$t("app.components.HomeDistrict.pin_title", "Area (PIN code)")}</Text>
     {pin ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', marginVertical: 6 }}><Chip label={pin} active onPress={() => {}} /><Btn small kind="ghost" disabled={busy} title={$t("app.components.HomeDistrict.remove", "Remove")} onPress={() => onPick(null)} /></View> : null}
