@@ -475,6 +475,37 @@ def streak_for(db: Session, c: M.Conv, u: M.User, tz: int) -> dict:
             "todayDone": today in both, "iSentToday": today in sent.get(u.id, set()), "theySentToday": today in sent.get(other, set()),
             "atRisk": cur > 0 and today not in both, "days": grid}
 
+IST = timedelta(minutes=330)
+WARN_FROM, WARN_TO = 20, 23     # India time: evening, while there is still time to send something
+
+
+def flame_warn(db: Session, now: int | None = None) -> int:
+    """L1567 streak-expiry push (features.flameExpiryPush, OFF, per person): once a day, in the evening (India time), whoever in a
+    one-to-one chat with a live Chat Flame hasn't sent anything today is told it ends tonight. Each person's own switches decide
+    (Chat Flame and this push); a block or a leaving account sends nothing. Run by the 10-minute housekeeping loop."""
+    from ..realtime import feature
+    from ..leaving import blocked_between, gone_for
+    now = now or now_ms(); local = datetime.fromtimestamp(now / 1000, timezone.utc) + IST
+    if not (WARN_FROM <= local.hour < WARN_TO): return 0
+    start = int((datetime(local.year, local.month, local.day, tzinfo=timezone.utc) - IST).timestamp() * 1000)
+    day = local.date().isoformat(); sent = 0
+    for rec in db.scalars(select(B14StreakBest).where(B14StreakBest.current > 0, B14StreakBest.at >= now - 2 * DAY)).all():
+        c = db.get(M.Conv, rec.conv_id)
+        if not c or c.group or len(c.members) != 2: continue
+        a, b = (db.get(M.User, x) for x in c.members)
+        if not a or not b or blocked_between(db, a.id, b.id): continue
+        today = set(db.scalars(select(M.ChatMsg.sender).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.deleted == False, M.ChatMsg.kind != "system", M.ChatMsg.at >= start)))  # noqa: E712
+        if {a.id, b.id} <= today: continue
+        for me, other in ((a, b), (b, a)):
+            if me.id in today or gone_for(me, other) or not feature(db, me, "flameExpiryPush") or not feature(db, me, F_CS): continue
+            key = f"{me.id}:{c.id}:{day}"
+            if db.get(M.KV, ("flamewarn", key)): continue
+            db.add(M.KV(ns="flamewarn", key=key, value={"at": now})); db.commit()
+            from ..push import queue      # its own push kind: both switches above already decide (no add-on screen to map)
+            queue(me.id, "flame_warn", f"Your {rec.current}-day Flame with {other.name} ends tonight", "Send something before midnight to keep it.", {"route": "ChatRoom", "params": {"id": c.id}}); sent += 1
+    return sent
+
+
 @router.get("/addons/b14/convs/{cid}/streak")
 def streak_get(cid: str, tz: int = Query(330, ge=-720, le=840), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_CS, "Chat Flame"); c = conv_for(db, cid, u)

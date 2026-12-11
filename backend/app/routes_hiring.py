@@ -421,7 +421,8 @@ def hiring_loop(stop: threading.Event, every_sec: int = 600):   # 10 min: meetin
             from .routes_meetings import remind_meetings, prune_meetings
             from .routes_creator_money import remind_sessions
             from .addons.routes_addons_b5 import remind_office
-            each(db, remind_meetings, prune_meetings, remind_sessions, remind_office, loop_sessions.tidy, loop_posts.tidy, loop_chat.tidy, loop_alerts.tidy, loop_queue.tidy)
+            from .addons.routes_addons_b14 import flame_warn      # L1567: a Chat Flame that ends tonight (flameExpiryPush, OFF)
+            each(db, remind_meetings, prune_meetings, remind_sessions, remind_office, flame_warn, loop_sessions.tidy, loop_posts.tidy, loop_chat.tidy, loop_alerts.tidy, loop_queue.tidy)
         except Exception: db.rollback()
         finally: db.close()
 
