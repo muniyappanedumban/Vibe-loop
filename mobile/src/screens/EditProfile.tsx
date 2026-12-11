@@ -1,4 +1,5 @@
-import { SkylineButton } from '../components/SkylineButtons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Icon } from '../components/Icon';
 import { useSkyline } from '../theme/skylineHooks';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
@@ -85,7 +86,15 @@ export function EditProfile({ navigation, route }: any) {
   return (
     // The keyboard pushes the fixed Save bar up instead of covering the fields (Android draws edge-to-edge, as in Chats).
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><Screen>
-      <Header title={$t("app.screens.EditProfile.edit_profile", "Edit profile")} sub={which === 'chat' ? 'Your Hush face' : 'Your Glow face'} />
+      <Header title={$t("app.screens.EditProfile.edit_profile", "Edit profile")} sub={sky ? undefined : which === 'chat' ? 'Your Hush face' : 'Your Glow face'}
+        right={sky ? <Pressable onPress={save} disabled={busy} accessibilityRole="button" accessibilityLabel={$t("app.screens.EditProfile.save", "Save")} hitSlop={10}>
+          <Text style={{ color: sky.c.accent, fontSize: 15, fontWeight: '700', opacity: busy ? 0.5 : 1 }}>{busy ? 'Saving…' : saved ? 'Saved' : $t("app.screens.EditProfile.save", "Save")}</Text></Pressable> : undefined} />
+      {sky ? <Pressable onPress={() => pick(which === 'chat' ? 'avatar_chat' : 'avatar_social')} accessibilityRole="button" accessibilityLabel={$t("app.screens.EditProfile.change_photo", "Change photo")}
+        style={{ alignSelf: 'center', marginVertical: 12 }}>
+        <Avatar name={f.name || me.name} hue={280} size={86} radius={30} uri={(which === 'chat' ? f.avatar_chat : f.avatar_social) ?? (p as any)?.[which === 'chat' ? 'avatar_chat' : 'avatar_social'] ?? undefined} />
+        <LinearGradient colors={sky.c.gradient as unknown as [string, string]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={{ position: 'absolute', right: -4, bottom: -4, width: 30, height: 30, borderRadius: 12, alignItems: 'center', justifyContent: 'center' }}><Icon name="camera" size={15} color={sky.c.onAccent} /></LinearGradient>
+      </Pressable> : null}
       <VoiceIntroEditor me={useSession.getState().activeId ?? undefined} />
       {badgesOn ? <Btn small title={$t("app.screens.EditProfile.badges", "Badges")} kind="ghost" onPress={() => navigation.navigate('Badges')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
       <CollapsibleSection screen="EditProfile" id="photos" index={1} title={$t("app.screens.EditProfile.photos_video", "Photos & video")}>
@@ -152,10 +161,9 @@ export function EditProfile({ navigation, route }: any) {
       </CollapsibleSection>
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.EditProfile.only_your_display_name_is_needed_everyth", "Only your display name is needed. Everything else is optional.")}</Text>
     </Screen>
-    <View style={{ paddingHorizontal: S.lg, paddingTop: 8, paddingBottom: 16 + ins.bottom, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line }}>
-      <Pop motionKey="glow.edit_profile_save" trigger={saved}>{sky ? <SkylineButton sky={sky} flex={0} title={busy ? 'Saving…' : saved ? 'Saved' : 'Save profile'} disabled={busy} onPress={save} />
-        : <Btn title={busy ? 'Saving…' : saved ? 'Saved' : 'Save profile'} icon="check" disabled={busy} onPress={save} />}</Pop>
-    </View>{toast}</KeyboardAvoidingView>
+    {sky ? null : <View style={{ paddingHorizontal: S.lg, paddingTop: 8, paddingBottom: 16 + ins.bottom, backgroundColor: C.bg, borderTopWidth: 1, borderTopColor: C.line }}>
+      <Pop motionKey="glow.edit_profile_save" trigger={saved}><Btn title={busy ? 'Saving…' : saved ? 'Saved' : 'Save profile'} icon="check" disabled={busy} onPress={save} /></Pop>
+    </View>}{toast}</KeyboardAvoidingView>
   );
 }
 const s = StyleSheet.create({ cover: { height: 130, borderRadius: 20, backgroundColor: C.line, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' } });

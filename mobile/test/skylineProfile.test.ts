@@ -30,7 +30,9 @@ test('R190 profile: other people\'s Follow and Message and the Edit profile form
   assert.equal((hub.match(/onPress=\{message\}/g) ?? []).length, 2);      // one Message action for both looks (friend request first when needed)
   assert.match(hub, /disabled=\{dmGate === 'sent'\} onPress=\{message\}/);
   assert.match(edit, /const sky = useSkyline\(which === 'chat' \? 'hush' : 'glow'\);/);
-  assert.match(edit, /\{sky \? <SkylineButton sky=\{sky\} flex=\{0\} title=\{busy \? 'Saving…'/); assert.match(edit, /: <Btn title=\{busy \? 'Saving…'/);
+  assert.match(edit, /right=\{sky \? <Pressable onPress=\{save\}/);      // the hand-designed board: Save as accent text at the top right
+  assert.match(edit, /size=\{86\} radius=\{30\}/); assert.match(edit, /width: 30, height: 30, borderRadius: 12/);      // centred 86/30 avatar with the 30 px gradient badge
+  assert.match(edit, /\{sky \? null : <View style=\{\{ paddingHorizontal: S\.lg/);      // no bottom bar while ON; today's Save bar while OFF
   assert.doesNotMatch(edit, /SkylineProfileCard/);      // the preview's Edit profile has no card preview
   const main = edit.slice(edit.indexOf('export function EditProfile'));      // the state picker above is its own component
   assert.equal((main.match(/<Field /g) ?? []).length, (main.match(/<Field \{\.\.\.fs\} /g) ?? []).length);      // every field of the form gets the preview's look
