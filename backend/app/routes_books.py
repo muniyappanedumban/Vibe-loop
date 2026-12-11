@@ -182,4 +182,7 @@ def my_year_summary(fy: str = Query(..., max_length=7), format: Literal["json", 
     from .realtime import feature
     if not feature(db, u, "creatorTaxDocs"): raise HTTPException(404, "Not available")
     s = year_summary(db, u.id, fy)
-    return as_csv(s["months"], f"vibeloop-earnings-{fy}") if format == "csv" else s
+    if format != "csv": return s
+    blank = {k: "" for k in s["months"][0]}
+    rows = [*s["months"], {"month": f"total {fy}", **s["totals"]}, {**blank, "month": s["note"]}]      # what goes to an accountant carries its totals and what it isn't
+    return as_csv(rows, f"vibeloop-earnings-{fy}")

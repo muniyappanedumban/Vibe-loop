@@ -2876,12 +2876,7 @@
   "category": "core",
   "place": "Safety and account"
  },
- "postsSave": {
-  "name": "Save to account",
-  "purpose": "Saving posts and Flicks to your account (new saves; removing a save always works)",
-  "category": "core",
-  "place": "Posts and Flicks"
- },
+ "postsSave": {"name": "Save to account", "purpose": "Saving posts and Flicks to your account (new saves; removing a save always works)", "category": "core", "place": "Posts and Flicks"},
  "savedHub": {
   "name": "Starred messages",
   "purpose": "Starred messages beside saved posts",
@@ -3424,13 +3419,7 @@
   "category": "core",
   "place": "Safety and account"
  },
- "appLayoutV2": {
-  "name": "New app layout (Hush tabs)",
-  "purpose": "Hush: Chats, Updates, Calls, Communities and You as bottom tabs; nothing removed",
-  "category": "core",
-  "place": "Hush",
-  "screen": "Chats"
- },
+  "appLayoutV2": {"name": "New app layout (Hush tabs)", "purpose": "Hush: Chats, Updates, Calls, Communities and You as bottom tabs; nothing removed", "category": "core", "place": "Hush", "screen": "Chats"},
  "postVersions": {
   "name": "Media versions after posting",
   "purpose": "Replacing a posted Drop's photos or videos keeps the post, its likes and comments, and keeps the old media as a version",
@@ -3445,11 +3434,5 @@
   "place": "Create and edit",
   "status": "development"
  },
- "creatorTaxDocs": {
-  "name": "Yearly earnings summary",
-  "purpose": "A creator's April to March totals for their tax filing",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- }
+ "creatorTaxDocs": {"name": "Yearly earnings summary", "purpose": "A creator's April to March totals for their tax filing", "category": "future", "place": "Money", "status": "development"}
 }

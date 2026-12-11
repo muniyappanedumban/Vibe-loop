@@ -44,4 +44,6 @@ def test_a_bad_year_and_csv(client, riya, on):
     assert client.get("/me/earnings/tax-summary?fy=2025", headers=riya).status_code == 400
     assert client.get("/me/earnings/tax-summary?fy=2025-27", headers=riya).status_code == 400
     r = client.get("/me/earnings/tax-summary?fy=2025-26&format=csv", headers=riya)
-    assert r.status_code == 200 and r.text.splitlines()[0].startswith("month,") and len(r.text.splitlines()) == 13
+    lines = r.text.splitlines()
+    assert r.status_code == 200 and lines[0].startswith("month,") and len(lines) == 15
+    assert lines[13].startswith("total 2025-26,") and "not a tax certificate" in lines[14]
