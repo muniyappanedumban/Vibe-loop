@@ -10,7 +10,9 @@ test('Stage and Aura differ from today and from each other', () => {
 });
 test('sign-in and onboarding take the look from the active design only', () => {
   const si = readFileSync(new URL('../src/screens/SignIn.tsx', import.meta.url), 'utf8'); const ob = readFileSync(new URL('../src/screens/Onboarding.tsx', import.meta.url), 'utf8');
-  assert.match(si, /colors=\{\(sky \? sky\.c\.gradient : authLook\(design\(\)\)\.hero\)/);   // R190: Skyline's gradient while skyline is ON, else the active design's assert.doesNotMatch(si, /'#1B2F86', '#0B1F24'/);
+  // R190: Skyline's gradient while skyline is ON, else the active design's hero.
+  assert.match(si, /colors=\{\(sky \? sky\.c\.gradient : authLook\(design\(\)\)\.hero\)/);
+  assert.doesNotMatch(si, /'#1B2F86', '#0B1F24'/);
   assert.equal((ob.match(/authLook\(design\(\)\)\.night/g) ?? []).length, 2); assert.doesNotMatch(ob, /'#24242E', '#0E1838'\]/);
 });
 test('Stage swaps the emoji row for a kicker, Aura centres', () => { assert.equal(authLook('stage').moji, false); assert.equal(authLook('stage').kicker, true); assert.equal(authLook('aura').align, 'center'); });
