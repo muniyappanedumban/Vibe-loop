@@ -2,6 +2,7 @@
 // with the card shadow; each tab an icon (22) over a bold 10 px label, accent when chosen, the soft ink otherwise; Create is a
 // raised 50x50 gradient tile (radius 18, lifted 18 px). Used by the existing tab bars only while features.skyline is ON;
 // the same routes, the same tabPress, nothing removed. Glass: the frosted panel and its border instead of the shadow.
+import { skyName } from '../lib/lexicon';
 import React from 'react';
 import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -20,18 +21,18 @@ export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
     <View pointerEvents="box-none" style={[st.wrap, { bottom: Math.max(ins.bottom, 14) }]}>
       <View style={[st.bar, { borderRadius: radius.hero }, panel, glass && Platform.OS === 'web' ? ({ backdropFilter: `blur(${glass.blur}px)` } as any) : null]} accessibilityRole="tablist">
         {items.map(t => t.centre ? (
-          <Pressable key={t.key} onPress={t.onPress} accessibilityRole="button" accessibilityLabel={t.label} style={st.centreWrap}>
+          <Pressable key={t.key} onPress={t.onPress} accessibilityRole="button" accessibilityLabel={skyName(t.label)} style={st.centreWrap}>
             <LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.centre, { borderRadius: radius.tile }, sky.mode === 'light' ? shadow.cta : null]}>
               <Icon name="plus" size={24} color={c.onAccent} stroke={2.2} />
             </LinearGradient>
           </Pressable>
         ) : (
-          <Pressable key={t.key} onPress={t.onPress} accessibilityRole="tab" accessibilityState={{ selected: t.focused }} accessibilityLabel={t.label} style={st.item}>
+          <Pressable key={t.key} onPress={t.onPress} accessibilityRole="tab" accessibilityState={{ selected: t.focused }} accessibilityLabel={skyName(t.label)} style={st.item}>
             <View>
               {t.iconEl ? t.iconEl(t.focused ? c.accent : c.inkSoft, 22) : <Icon name={t.icon} size={22} color={t.focused ? c.accent : c.inkSoft} stroke={2} />}
               {t.badge ? <View style={[st.badge, { backgroundColor: c.accent2 }]}><Text style={[st.badgeT, { color: c.onAccent }]}>{t.badge > 99 ? '99+' : t.badge}</Text></View> : null}
             </View>
-            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[st.lbl, { color: t.focused ? c.accent : c.inkSoft, fontFamily: font.body }]}>{t.label}</Text>
+            <Text maxFontSizeMultiplier={1.3} numberOfLines={1} style={[st.lbl, { color: t.focused ? c.accent : c.inkSoft, fontFamily: font.body }]}>{skyName(t.label)}</Text>
           </Pressable>
         ))}
       </View>
