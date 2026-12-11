@@ -7266,5 +7266,14 @@
   "app.screens.VibeControl.cat.ads": "Ads preferences",
   "app.screens.VibeControl.cat.a11y": "Accessibility",
   "app.screens.VibeControl.cat.help": "Help and support",
-  "app.screens.VibeControl.cat.legal": "Legal and about"
+  "app.screens.VibeControl.cat.legal": "Legal and about",
+ "app.screens.Money.edit": "Edit",
+ "app.screens.Money.share": "Share",
+ "app.chat.screens.Me.edit": "Edit",
+ "app.chat.screens.Me.share": "Share",
+ "app.screens.EditProfile.save": "Save",
+ "app.screens.EditProfile.change_photo": "Change photo",
+ "app.screens.EditProfile.saving": "Saving…",
+ "app.screens.EditProfile.saved": "Saved",
+ "app.screens.EditProfile.save_profile": "Save profile"
 }

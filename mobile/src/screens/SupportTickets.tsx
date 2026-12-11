@@ -10,6 +10,7 @@ import { Screen, Header, Card, Btn, Chip, Field, LoadState, useToast } from '../
 import { call, online } from '../lib/api';
 import { AvailabilityBadge } from './Hub';
 import { useConfig } from '../lib/config';
+import { useSkyline } from '../theme/skylineHooks';
 import { suggestCategory } from '../lib/ticketCategory';
 
 const TOPICS: [string, string][] = [['account', 'Account'], ['login', 'Signing in'], ['payment', 'Payments'], ['ads_billing', 'Ads billing'], ['technical', 'Something broken'], ['privacy_help', 'Privacy'], ['feature_request', 'Idea'], ['feedback', 'Feedback']];
@@ -46,6 +47,7 @@ export function ContactSupport({ navigation, route }: any) {
 
 export function SupportTicket({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useToast(); const [t, setT] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const sky = useSkyline('glow');      // R190 Skyline: the conversation as chat bubbles (staff left, you right); null (switch OFF) = today's cards
   const load = () => call<any>('GET', `/support/tickets/${id}`).then(x => { setT(x); setErr(null); }).catch(e => setErr(e.message));
   usePulled(() => load());
   useEffect(() => { load(); }, [id]);
@@ -64,7 +66,7 @@ export function SupportTicket({ navigation, route }: any) {
       {t.possibleDuplicateOf ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>{$t("app.screens.SupportTickets.this_looks_like_ticket", "This looks like ticket")} {t.possibleDuplicateOf}. Our team may merge them.</Text></Card> : null}
       {t.mergedInto ? <Card style={{ marginBottom: 8 }}><Text style={T.small}>{$t("app.screens.SupportTickets.merged_into_another_ticket_replies_conti", "Merged into another ticket — replies continue there.")}</Text></Card> : null}
       <Card style={{ marginBottom: 8 }}><Text style={T.body}>{t.details}</Text></Card>
-      {(t.conversation ?? []).map((m: any, i: number) => <Card key={i} style={{ marginBottom: 6, backgroundColor: m.from === 'staff' ? C.violetSoft : C.surface }}>
+      {(t.conversation ?? []).map((m: any, i: number) => <Card key={i} style={sky ? { marginBottom: 6, maxWidth: '85%', alignSelf: m.from === 'staff' ? 'flex-start' : 'flex-end', borderRadius: 18, borderWidth: 0, backgroundColor: m.from === 'staff' ? sky.c.surface2 : sky.c.surface } : { marginBottom: 6, backgroundColor: m.from === 'staff' ? C.violetSoft : C.surface }}>
         <Text style={[T.tiny, { marginBottom: 4 }]}>{m.from === 'staff' ? 'VIBELOOP SUPPORT' : 'YOU'} · {new Date(m.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}</Text>
         <Text style={T.body}>{m.text}</Text></Card>)}
       {!done && !t.mergedInto ? <><Field value={msg} onChangeText={setMsg} multiline maxLength={2000} placeholder={$t("app.screens.SupportTickets.reply_to_support", "Reply to support")} />
