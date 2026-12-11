@@ -7338,5 +7338,6 @@
   "app.screens.StickerStore.buy": "Buy",
   "app.screens.StickerStore.not_for_sale": "Not on sale right now.",
   "app.screens.StickerStore.pay_title": "Sticker pack",
-  "app.screens.SignIn.step": "Step"
+  "app.screens.SignIn.step": "Step",
+  "app.chat.screens.Chats.album_of_n": "Album, {n} items"
 }

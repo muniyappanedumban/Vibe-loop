@@ -3564,5 +3564,6 @@
     "category": "social",
     "place": "Blinks",
     "screen": "Sparks"
-  }
+  },
+  "chatAlbums": {"name": "Albums in chat", "purpose": "Send several photos and videos as one album that shows as a grid", "category": "chat", "place": "Hush", "screen": "ChatRoom"}
 }

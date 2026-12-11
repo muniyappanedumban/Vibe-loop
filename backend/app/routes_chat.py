@@ -728,7 +728,8 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         from . import biz_tools; biz_tools.after_message(db, c, m, u)      # R163: away or greeting message of a business (switches OFF)
     return out
 
-class BatchIn(BaseModel): items: list[MsgIn] = Field(min_length=1, max_length=50)
+ALBUM_EXT = {"jpg", "jpeg", "png", "webp", "heic", "gif", "mp4", "mov", "m4v", "webm"}
+class BatchIn(BaseModel): items: list[MsgIn] = Field(min_length=1, max_length=50); album: bool = False      # M22: send the photos/videos as one album (features.chatAlbums, OFF)
 @router.post("/conv/{cid}/messages/batch")
 def send_batch(cid: str, b: BatchIn, req: Request, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     """L1203/L1204/L1208 (features.chatMultiSend, OFF): several files of any type in one go, each its own message, in order.
@@ -739,6 +740,12 @@ def send_batch(cid: str, b: BatchIn, req: Request, u: M.User = Depends(write_lim
     mx = max(1, min(50, int(ua_setting(db, "limits.chatMultiSendMax", u) or 10)))
     if len(b.items) > mx: raise HTTPException(400, f"Up to {mx} files at once")
     c = get_conv(db, cid, u)
+    album = None
+    if b.album:      # M22 album: the same messages, each marked with one album id so readers show them as one grid
+        if feature(db, u, "chatAlbums") is not True: raise HTTPException(403, "Albums are turned off")
+        if len(b.items) < 2: raise HTTPException(400, "An album needs at least 2 photos or videos")
+        if any(not (x.attachment and x.attachment.url.rsplit(".", 1)[-1].lower() in ALBUM_EXT) for x in b.items): raise HTTPException(400, "An album takes photos and videos only")
+        album = {"type": "album", "id": M.nid("alb"), "n": len(b.items)}
     for x in b.items:
         if x.kind != "file" or not x.attachment or x.enc or x.sealed or x.encFiles or x.poll or x.viewOnce or x.sendAt is not None or x.urgent or x.contactId or x.thread or x.topic:
             raise HTTPException(400, "Each item is one file (with an optional caption)")
@@ -752,9 +759,9 @@ def send_batch(cid: str, b: BatchIn, req: Request, u: M.User = Depends(write_lim
     try:
         from .safety_signals import first_message
         first_message(db, u, c)     # the dry pass's count was rolled back and the store pass skips check_message: count once here, saved with the batch
-        for x in b.items:
+        for i, x in enumerate(b.items):
             if x.id and (ex := db.get(M.ChatMsg, x.id)): rows.append((ex, False)); continue      # an outbox re-send: already there
-            rows.append((send_into(db, c, x, u, defer=True, checked=True), True))     # checks (and group flood counts) ran once per item in the dry pass
+            rows.append((send_into(db, c, x, u, ref=album and {**album, "i": i}, defer=True, checked=True), True))     # checks (and group flood counts) ran once per item in the dry pass
         db.commit()
     except Exception:
         db.rollback(); raise

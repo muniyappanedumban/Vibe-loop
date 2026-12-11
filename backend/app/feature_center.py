@@ -613,3 +613,5 @@ def check_one(user: str = Query(max_length=40), id: str = Query(max_length=80), 
     if not u: raise HTTPException(404, "Account not found")
     if id not in ids(): raise HTTPException(404, "Unknown feature")
     audit(db, a.handle, "feature.check", f"{user} {id} {mode or ''}"); db.commit(); return check(db, u, id, mode)
+# M22 (register): several photos/videos sent as one album (a grid in the chat). OFF until approved.
+BASE["features"].setdefault("chatAlbums", False); META.setdefault("chatAlbums", ("hush", "vibeloop2", "normal", ["chatMultiSend"]))
