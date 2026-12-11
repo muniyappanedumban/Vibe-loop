@@ -21,6 +21,7 @@ from .security import audit
 router = APIRouter(tags=["admin"])
 READ = perm("config.read")
 WRITE = perm("config.write")
+PEOPLE = perm("users.read")   # a named person's state is people data: needs this as well as config.read
 NUMBERS = perm("analytics.read")
 TARGET = "settings.registry"
 
@@ -129,7 +130,7 @@ def preview(rid: str, state: str = "", district: str = "", pin: str = "", a: M.U
 
 
 @router.get("/admin/settings-registry/{rid}/people/{uid}/preview")
-def preview_person(rid: str, uid: str, state: str = "", district: str = "", pin: str = "", a: M.User = Depends(READ), db: Session = Depends(get_db)):
+def preview_person(rid: str, uid: str, state: str = "", district: str = "", pin: str = "", a: M.User = Depends(READ), _p: M.User = Depends(PEOPLE), db: Session = Depends(get_db)):
     """One person's value for one setting, optionally at a place. A private read: logged with who looked, whose, and which setting."""
     from . import location_rules as LR
     r = SR.BY_ID.get(rid)

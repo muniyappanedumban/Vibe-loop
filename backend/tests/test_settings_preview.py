@@ -36,3 +36,14 @@ def test_person_preview_of_nobody_is_404(client, admin):
 def test_people_who_are_not_staff_cannot_preview(client, riya):
     assert client.get("/admin/settings-registry/shield.private/preview", headers=riya).status_code in (401, 403)
     assert client.get("/admin/settings-registry/shield.private/people/usr_riya/preview", headers=riya).status_code in (401, 403)
+
+
+def test_a_config_reader_without_people_access_cannot_preview_a_person(client):
+    """A named person's state is people data: config.read alone opens the place preview, not the person one."""
+    from tests.test_admin_roles import as_role
+    from app.perms import DEFAULT_MATRIX, expand_actions
+    got = expand_actions(set(DEFAULT_MATRIX["devops_admin"]))
+    assert "config.read" in got and "users.read" not in got
+    h = as_role(client, "devops_admin")
+    assert client.get("/admin/settings-registry/shield.private/preview", headers=h).status_code == 200
+    assert client.get("/admin/settings-registry/shield.private/people/usr_riya/preview", headers=h).status_code == 403
