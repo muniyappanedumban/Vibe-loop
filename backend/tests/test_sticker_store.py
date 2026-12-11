@@ -53,11 +53,13 @@ def test_quote_needs_a_pack_and_only_the_webhook_path_grants_it(client, riya, da
         assert db.get(PB.PriceItem, "stickers.sticker_pack").active is False                              # OFF until the admin publishes a price
         db.merge(M.KV(ns="stickerpack", key="holi", value={"draft": None, "live": {"title": "Holi", "art": [], "priceCode": "stickers.sticker_pack"}, "history": []}))
         it = db.get(PB.PriceItem, "stickers.sticker_pack"); it.active, it.price = True, 2900; db.commit()  # as if published (test only)
+    monkeypatch.setattr(PB, "_bad_lines", lambda db: [])     # a PROPOSED line is forced OFF by the book; for this test only, as if the owner approved it
     monkeypatch.setitem(BASE["features"], "stickerStore", True); cache.clear()
     assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": "stickers.sticker_pack"}]}).status_code == 400        # no pack
     assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": "stickers.sticker_pack", "pack": "nope"}]}).status_code == 400
     q = client.post("/pricing/quote", headers=riya, json={"items": [{"code": "stickers.sticker_pack", "pack": "holi"}]})
-    assert q.status_code == 200, q.text and q.json()["lines"][0]["pack"] == "holi"
+    assert q.status_code == 200, q.text
+    assert q.json()["lines"][0]["pack"] == "holi"
     with SessionLocal() as db:
         assert not owns(db, "usr_riya", "holi")                                                            # a quote gives nothing
         o = M.Order(user_id="usr_riya", kind="service", ref_id="q", creator_id=None, amount=2900, currency="INR", provider="razorpay", status="paid", test_mode=True)
