@@ -7325,5 +7325,9 @@
   "app.screens.CreatorTeam.viewer": "Viewer: sees insights",
   "app.screens.CreatorTeam.waiting": "waiting for a yes",
   "app.screens.CreatorTeam.yes": "Yes, join",
-  "app.screens.CreatorTeam.your_team": "Your team"
+  "app.screens.CreatorTeam.your_team": "Your team",
+  "app.components.ProfileThemeCard.circle": "Round",
+  "app.components.ProfileThemeCard.soft": "Soft corners",
+  "app.components.ProfileThemeCard.square": "Square",
+  "app.components.ProfileThemeCard.frame": "Photo frame"
 }
