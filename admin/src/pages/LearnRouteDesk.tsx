@@ -37,12 +37,14 @@ export function LearnRouteDesk() {
   const add = async () => { const reason = await why(`add “${f.name.trim()}”`); if (!reason) return;
     run(() => api('/admin/learn-route/listings', { method: 'POST', body: { category: f.category, kind: f.kind, name: f.name, address: f.address, url: f.url.trim(), price: f.price,
       summary: f.summary, area: { pins }, published: true, reason } }).then(() => setF(blank)), 'Added. It shows to people only after it is verified.'); };
+  const addStarter = async () => { const reason = await why('add the 20 starter categories'); if (!reason) return;
+    run(() => api('/admin/learn-route/categories/starter', { method: 'POST', body: { reason } }), 'Starter categories added (unpublished)'); };
   const catName = (id: string) => (cats.data?.items ?? []).find(c => c.id === id)?.name ?? id;
 
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <p className="muted small">Learn Route is OFF until the owner turns on learnRoute and the surface switches (app, website) in All Switches. Only verified listings ever show.</p>
-    <Card title="Categories" extra={<button className="btn sm ghost" disabled={busy} onClick={() => run(() => api('/admin/learn-route/categories/starter', { method: 'POST' }), 'Starter categories added (unpublished)')}>Add the 20 starter categories</button>}>
+    <Card title="Categories" extra={<button className="btn sm ghost" disabled={busy} onClick={addStarter}>Add the 20 starter categories</button>}>
       {cats.error ? <p className="muted">{cats.error}</p> : !cats.data ? <p className="muted">Loading…</p> : !rows.length ? <p className="muted">No categories yet.</p> :
         <table className="tbl"><tbody>{rows.map((c, i) => <tr key={c.id || `new${i}`}>
           <td><input aria-label="Category name" maxLength={80} value={c.name} onChange={e => edit(i, { name: e.target.value })} /></td>
