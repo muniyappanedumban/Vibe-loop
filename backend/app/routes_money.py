@@ -246,6 +246,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
         from .routes_creator_money import on_coaching_paid; on_coaching_paid(db, o)
     if o.kind == "shop":
         from .biz_tools import on_shop_paid; on_shop_paid(db, o)
+    if o.kind == "ticket":
+        from .live_tickets import on_ticket_paid; on_ticket_paid(db, o)
     audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} fee {o.fee}")
     return o
 

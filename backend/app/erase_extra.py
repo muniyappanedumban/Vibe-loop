@@ -134,6 +134,14 @@ def _typed_handle(db: Session, uid: str):
         if (p.collab or "").lstrip("@").lower() == h: p.collab = None
         if isinstance(p.tags, list) and any(same(x) for x in p.tags): p.tags = [x for x in p.tags if not same(x)]
 
+def _live_tickets(db: Session, uid: str):
+    """L1659: the person leaves every live's ticket holder list (the paid order stays with the payment records)."""
+    from sqlalchemy import cast
+    from sqlalchemy.dialects.postgresql import JSONB
+    for r in db.scalars(select(M.KV).where(M.KV.ns == "live_ticket", cast(M.KV.value, JSONB).contains({"holders": [uid]})).with_for_update()):
+        r.value = {**r.value, "holders": [h for h in r.value.get("holders") or [] if h != uid]}
+
+
 def _biz_orders(db: Session, uid: str):
     """Buyer leaves a chat order: the shop keeps the sale record, without the buyer's id or chat."""
     from sqlalchemy import cast
@@ -274,6 +282,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
     steps.append(("chat orders", lambda: _biz_orders(db, uid)))
+    steps.append(("live tickets", lambda: _live_tickets(db, uid)))
     steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))
     steps.append(("hood events", lambda: __import__("app.hood_plus", fromlist=["erase"]).erase(db, uid)))
     steps.append(("hood polls", lambda: __import__("app.town_polls", fromlist=["erase"]).erase(db, uid)))   # L1330: their polls go; their votes leave others' polls   # events they made go with EVERYONE's answers to them

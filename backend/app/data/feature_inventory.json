@@ -1,3481 +1,3512 @@
 {
- "addons.glow.dailySpark": {
-  "name": "Daily Spark",
-  "purpose": "One question a day, everyone answers",
-  "category": "social",
-  "place": "Communities",
-  "screen": "DailySpark"
- },
- "addons.glow.capsules": {
-  "name": "Time Capsules",
-  "purpose": "Sealed posts that open on a date",
-  "category": "social",
-  "place": "Profile",
-  "screen": "Capsules"
- },
- "addons.glow.kudos": {
-  "name": "Kudos",
-  "purpose": "Thank-you badges + weekly board",
-  "category": "social",
-  "place": "Profile",
-  "screen": "Kudos"
- },
- "addons.hush.pacts": {
-  "name": "Pacts",
-  "purpose": "Shared checklists in chats",
-  "category": "utility",
-  "place": "Groups"
- },
- "addons.hush.tab": {
-  "name": "Hush Tab",
-  "purpose": "Split expenses in chats",
-  "category": "utility",
-  "place": "Groups"
- },
- "addons.hush.safeArrival": {
-  "name": "Safe Arrival",
-  "purpose": "Check-in timer that alerts friends",
-  "category": "social",
-  "place": "Messages"
- },
- "addons.glow.vibeMeter": {
-  "name": "Vibe Meter",
-  "purpose": "0-100 'how did this make you feel' slider on posts",
-  "category": "social",
-  "place": "Feed",
-  "screen": "VibeMeter"
- },
- "addons.glow.streakGarden": {
-  "name": "Flame Garden",
-  "purpose": "Daily activity grows a plant",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "StreakGarden"
- },
- "addons.glow.microChallenges": {
-  "name": "Micro Challenges",
-  "purpose": "Weekly staff challenge, entries + upvotes",
-  "category": "social",
-  "place": "Communities",
-  "screen": "MicroChallenges"
- },
- "addons.glow.spotlightWall": {
-  "name": "Spotlight Wall",
-  "purpose": "Staff-curated featured creators",
-  "category": "social",
-  "place": "Explore",
-  "screen": "SpotlightWall"
- },
- "addons.glow.hotTakeDuels": {
-  "name": "Hot Take Duels",
-  "purpose": "Pick a side + one-line argument",
-  "category": "social",
-  "place": "Communities",
-  "screen": "HotTakeDuels"
- },
- "addons.glow.gratitudeJar": {
-  "name": "Gratitude Jar",
-  "purpose": "Private daily gratitude notes + monthly recap",
-  "category": "social",
-  "place": "Groups",
-  "screen": "GratitudeJar"
- },
- "addons.glow.localPulse": {
-  "name": "Local Pulse",
-  "purpose": "Short area-tagged updates that expire",
-  "category": "social",
-  "place": "Explore",
-  "screen": "LocalPulse"
- },
- "addons.glow.skillSwap": {
-  "name": "Skill Swap Board",
-  "purpose": "Teach one thing, learn another",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "SkillSwapBoard"
- },
- "addons.glow.askBox": {
-  "name": "Ask Box",
-  "purpose": "Questions to a creator, answered publicly",
-  "category": "social",
-  "place": "Creator Studio",
-  "screen": "AskBox"
- },
- "addons.glow.memoryLane": {
-  "name": "Memory Lane",
-  "purpose": "Your posts on this day in past years",
-  "category": "social",
-  "place": "Profile",
-  "screen": "MemoryLane"
- },
- "addons.glow.goalLadder": {
-  "name": "Goal Ladder",
-  "purpose": "Public goals with milestones friends cheer",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "GoalLadder"
- },
- "addons.glow.wishShelf": {
-  "name": "Wish Shelf",
-  "purpose": "Wishlist friends can secretly claim",
-  "category": "social",
-  "place": "Profile",
-  "screen": "WishShelf"
- },
- "addons.glow.photoPrompt": {
-  "name": "Photo Prompt Weekly",
-  "purpose": "Weekly photo theme, entries and votes",
-  "category": "social",
-  "place": "Communities",
-  "screen": "PhotoPrompt"
- },
- "addons.glow.mentorMatch": {
-  "name": "Mentor Match",
-  "purpose": "Mentors and mentees by topic, session notes",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "MentorMatch"
- },
- "addons.glow.hiddenGems": {
-  "name": "Hidden Gems",
-  "purpose": "Recommend and upvote local places",
-  "category": "social",
-  "place": "Explore",
-  "screen": "HiddenGems"
- },
- "addons.glow.recipeBox": {
-  "name": "Recipe Box",
-  "purpose": "Structured recipes, saves, cooked-it counter",
-  "category": "social",
-  "place": "Collections",
-  "screen": "RecipeBox"
- },
- "addons.glow.bookNook": {
-  "name": "Book Nook",
-  "purpose": "Reading log and your Squad's reading",
-  "category": "social",
-  "place": "Explore",
-  "screen": "BookNook"
- },
- "addons.glow.meetupBoard": {
-  "name": "Meetup Board",
-  "purpose": "Small local meetups with RSVP and waitlist",
-  "category": "social",
-  "place": "Communities",
-  "screen": "MeetupBoard"
- },
- "addons.glow.collabCanvas": {
-  "name": "Collab Canvas",
-  "purpose": "Shared board, co-authors add tiles in turn",
-  "category": "social",
-  "place": "Creator Studio",
-  "screen": "CollabCanvas"
- },
- "addons.glow.officeHours": {
-  "name": "Creator Office Hours",
-  "purpose": "Followers book a creator's weekly slots",
-  "category": "social",
-  "place": "Creator Studio",
-  "screen": "OfficeHours"
- },
- "addons.glow.fanMissions": {
-  "name": "Fan Missions",
-  "purpose": "Creator missions, fan proof, points board",
-  "category": "social",
-  "place": "Creator Studio",
-  "screen": "FanMissions"
- },
- "addons.glow.moodboards": {
-  "name": "Moodboard Pins",
-  "purpose": "Your media + notes in named boards",
-  "category": "social",
-  "place": "Collections",
-  "screen": "MoodboardPins"
- },
- "addons.glow.timeLockPolls": {
-  "name": "Time-Lock Polls",
-  "purpose": "Results hidden until the reveal time",
-  "category": "social",
-  "place": "Feed",
-  "screen": "TimeLockPolls"
- },
- "addons.glow.thankYouStories": {
-  "name": "Thank-You Stories",
-  "purpose": "Public thanks, shown once the person approves",
-  "category": "social",
-  "place": "Profile",
-  "screen": "ThankYouStories"
- },
- "addons.hush.checkInCircle": {
-  "name": "Check-in Circle",
-  "purpose": "Daily mood check-in in group chats",
-  "category": "social",
-  "place": "Communities",
-  "screen": "CheckInCircle"
- },
- "addons.hush.planBoard": {
-  "name": "Plan Board",
-  "purpose": "Shared events + RSVPs in chats",
-  "category": "social",
-  "place": "Groups",
-  "screen": "PlanBoard"
- },
- "addons.hush.birthdayBuddy": {
-  "name": "Birthday Buddy",
-  "purpose": "Opt-in birthdays + day-before reminders",
-  "category": "social",
-  "place": "Messages",
-  "screen": "BirthdayBuddy"
- },
- "addons.hush.rideRota": {
-  "name": "Ride Rota",
-  "purpose": "Trips with drivers and seats",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "RideRota"
- },
- "addons.hush.decisionDice": {
-  "name": "Decision Dice",
-  "purpose": "Vote or roll to decide",
-  "category": "utility",
-  "place": "Groups",
-  "screen": "DecisionDice"
- },
- "addons.hush.giftPool": {
-  "name": "Gift Pool",
-  "purpose": "Group gift pledges, no money moves",
-  "category": "social",
-  "place": "Groups",
-  "screen": "GiftPool"
- },
- "addons.hush.choreRotation": {
-  "name": "Chore Rotation",
-  "purpose": "Rotating chores in chats",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "ChoreRotation"
- },
- "addons.hush.watchQueue": {
-  "name": "Watch Queue",
-  "purpose": "Shared list of shows and movies, votes and ratings",
-  "category": "social",
-  "place": "Collections",
-  "screen": "WatchQueue"
- },
- "addons.hush.secretSanta": {
-  "name": "Secret Santa",
-  "purpose": "Gift draw in group chats",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "SecretSanta"
- },
- "addons.hush.lendLog": {
-  "name": "Lend Log",
-  "purpose": "Track things lent and borrowed between chat members",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "LendLog"
- },
- "addons.hush.habitBuddies": {
-  "name": "Habit Buddies",
-  "purpose": "Shared daily habit with a friend and a joint streak",
-  "category": "social",
-  "place": "Communities",
-  "screen": "HabitBuddies"
- },
- "addons.hush.tripPlanner": {
-  "name": "Trip Planner",
-  "purpose": "Day-by-day itinerary in chats",
-  "category": "utility",
-  "place": "Groups",
-  "screen": "TripPlanner"
- },
- "addons.hush.emergencyCard": {
-  "name": "Emergency Card",
-  "purpose": "Medical info shared only with chosen Squad friends",
-  "category": "social",
-  "place": "Profile",
-  "screen": "EmergencyCard"
- },
- "addons.hush.remindThem": {
-  "name": "Remind Them",
-  "purpose": "Schedule a reminder ping to a friend",
-  "category": "social",
-  "place": "Messages",
-  "screen": "RemindThem"
- },
- "addons.hush.meetingNotes": {
-  "name": "Meeting Notes",
-  "purpose": "Chat notes with assigned action items",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "MeetingNotes"
- },
- "addons.hush.memoryJar": {
-  "name": "Memory Jar",
-  "purpose": "Save favourite messages into a chat's shared jar",
-  "category": "social",
-  "place": "Messages",
-  "screen": "MemoryJar"
- },
- "addons.hush.kindnessStreak": {
-  "name": "Kindness Flame",
-  "purpose": "A kind note to a friend each day, streak per pair",
-  "category": "social",
-  "place": "Messages",
-  "screen": "KindnessStreak"
- },
- "addons.hush.quietReply": {
-  "name": "Quiet Reply",
-  "purpose": "Personal away note during chosen hours",
-  "category": "social",
-  "place": "Messages",
-  "screen": "QuietReply"
- },
- "addons.hush.confessionBox": {
-  "name": "Confession Box",
-  "purpose": "Anonymous notes inside a group chat; staff can see the sender",
-  "category": "social",
-  "place": "Groups",
-  "screen": "ConfessionBox"
- },
- "addons.hush.timeZoneBoard": {
-  "name": "Time Zone Board",
-  "purpose": "Everyone's local time + overlap hours in a chat",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "TimeZoneBoard"
- },
- "addons.hush.readLaterShelf": {
-  "name": "Read-Later Shelf",
-  "purpose": "Save links to a chat shelf, mark read",
-  "category": "social",
-  "place": "Collections",
-  "screen": "ReadLaterShelf"
- },
- "addons.hush.studySprint": {
-  "name": "Study Sprint",
-  "purpose": "Timed focus sprints in a chat + weekly minutes board",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "StudySprint"
- },
- "addons.hush.sharedBudget": {
-  "name": "Shared Budget",
-  "purpose": "Chat budget with category limits; no money moves",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "SharedBudget"
- },
- "addons.hush.voteToPin": {
-  "name": "Vote to Pin",
-  "purpose": "Members vote a note into the chat's pin; 50% yes wins",
-  "category": "social",
-  "place": "Groups",
-  "screen": "VoteToPin"
- },
- "addons.glow.sunriseNotes": {
-  "name": "Sunrise Notes",
-  "purpose": "Note scheduled for tomorrow's sunrise, shown 24h",
-  "category": "social",
-  "place": "Feed",
-  "screen": "SunriseNotes"
- },
- "addons.glow.remixRelay": {
-  "name": "Twist Relay",
-  "purpose": "Chain story, one line per person",
-  "category": "social",
-  "place": "Feed",
-  "screen": "RemixRelays"
- },
- "addons.glow.neighbourNod": {
-  "name": "Neighbour Nod",
-  "purpose": "Anonymous nods in your area, revealed when mutual",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "NeighbourNod"
- },
- "addons.glow.creatorPollsBoard": {
-  "name": "Creator Polls Board",
-  "purpose": "Pinned community questions + outcome notes",
-  "category": "social",
-  "place": "Creator Studio",
-  "screen": "CreatorPollsBoard"
- },
- "addons.glow.complimentCards": {
-  "name": "Compliment Cards",
-  "purpose": "Template cards to friends, optional profile shelf",
-  "category": "social",
-  "place": "Profile",
-  "screen": "ComplimentCards"
- },
- "addons.glow.eventCountdowns": {
-  "name": "Event Countdowns",
-  "purpose": "Public countdowns, subscribers get a push the day before",
-  "category": "social",
-  "place": "Explore",
-  "screen": "EventCountdowns"
- },
- "addons.glow.playlistPins": {
-  "name": "Playlist Pins",
-  "purpose": "Share song links with a mood tag; others save them; weekly top pins",
-  "category": "social",
-  "place": "Collections",
-  "screen": "PlaylistPins"
- },
- "addons.glow.twoTruths": {
-  "name": "Two-Truths Game",
-  "purpose": "Three statements, followers guess the lie",
-  "category": "social",
-  "place": "Feed",
-  "screen": "TwoTruthsGame"
- },
- "addons.glow.bucketBoard": {
-  "name": "Bucket Board",
-  "purpose": "Public bucket list, done with a photo, friends say 'me too'",
-  "category": "social",
-  "place": "Profile",
-  "screen": "BucketBoard"
- },
- "addons.glow.throwbackThursday": {
-  "name": "Throwback Thursday",
-  "purpose": "Weekly staff prompt; repost one of your old posts with a caption",
-  "category": "social",
-  "place": "Feed",
-  "screen": "ThrowbackThursday"
- },
- "addons.glow.vibeSwap": {
-  "name": "Vibe Swap",
-  "purpose": "Monthly random pairs swap one recommendation each",
-  "category": "social",
-  "place": "Communities",
-  "screen": "VibeSwap"
- },
- "addons.glow.shoutoutSwap": {
-  "name": "Shoutout Swap",
-  "purpose": "Mutual shoutouts between creators of a similar size",
-  "category": "social",
-  "place": "Creator Studio",
-  "screen": "ShoutoutSwap"
- },
- "addons.glow.fitCheck": {
-  "name": "Fit Check",
-  "purpose": "Outfit photo + items, rated on style / colour / vibe",
-  "category": "social",
-  "place": "Feed",
-  "screen": "FitCheck"
- },
- "addons.glow.studyNotes": {
-  "name": "Study Notes Exchange",
-  "purpose": "Notes shared with followers; save + upvote",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "StudyNotesExchange"
- },
- "addons.glow.petCorner": {
-  "name": "Pet Corner",
-  "purpose": "Pet profiles, follows, Pet of the Week",
-  "category": "social",
-  "place": "Communities",
-  "screen": "PetCorner"
- },
- "addons.glow.localDeals": {
-  "name": "Local Deals Board",
-  "purpose": "Area deals with expiry, upvotes, reports",
-  "category": "social",
-  "place": "Explore",
-  "screen": "LocalDealsBoard"
- },
- "addons.glow.dailyDoodle": {
-  "name": "Daily Doodle Prompt",
-  "purpose": "Word of the day, one drawing each",
-  "category": "social",
-  "place": "Communities",
-  "screen": "DailyDoodlePrompt"
- },
- "addons.glow.creatorMilestones": {
-  "name": "Creator Milestones",
-  "purpose": "100 / 1k / 10k follower cards fans congratulate",
-  "category": "social",
-  "place": "Creator Studio",
-  "screen": "CreatorMilestones"
- },
- "addons.glow.curiousCorner": {
-  "name": "Curious Corner",
-  "purpose": "Community Q&A with tags, best answers and points",
-  "category": "social",
-  "place": "Communities",
-  "screen": "CuriousCorner"
- },
- "addons.glow.wanderLists": {
-  "name": "Wander Lists",
-  "purpose": "Curated ordered lists of places people can follow",
-  "category": "social",
-  "place": "Explore",
-  "screen": "WanderLists"
- },
- "addons.glow.tongueSwap": {
-  "name": "Tongue Swap",
-  "purpose": "Find language exchange buddies",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "TongueSwap"
- },
- "addons.glow.lendAHand": {
-  "name": "Lend-a-Hand",
-  "purpose": "Volunteering needs, sign-ups, organiser confirms",
-  "category": "social",
-  "place": "Communities",
-  "screen": "LendAHand"
- },
- "addons.hush.nightOwl": {
-  "name": "Night Owl Mode",
-  "purpose": "Hold chat pushes in a quiet window, digest after",
-  "category": "social",
-  "place": "Messages",
-  "screen": "HushNightOwl"
- },
- "addons.hush.groupRoles": {
-  "name": "Group Roles",
-  "purpose": "Admin-given role labels in group chats",
-  "category": "social",
-  "place": "Groups",
-  "screen": "HushGroupRoles"
- },
- "addons.hush.shopList": {
-  "name": "Shared Shopping List",
-  "purpose": "Chat list with quantities + who bought",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "HushShopList"
- },
- "addons.hush.deadlinePolls": {
-  "name": "Polls with Deadlines",
-  "purpose": "Auto-close + result in chat",
-  "category": "social",
-  "place": "Groups",
-  "screen": "HushDeadlinePolls"
- },
- "addons.hush.voiceNoteNotes": {
-  "name": "Voice Note Notes",
-  "purpose": "Written summary on your own voice notes",
-  "category": "social",
-  "place": "Messages",
-  "screen": "HushVoiceNoteNotes"
- },
- "addons.hush.chatStreak": {
-  "name": "Chat Flame",
-  "purpose": "Days in a row both people messaged",
-  "category": "social",
-  "place": "Messages",
-  "screen": "HushChatStreak"
- },
- "addons.hush.expenseCards": {
-  "name": "Expense Cards",
-  "purpose": "Payee cards with UPI IDs shared in chats",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "ExpenseCards"
- },
- "addons.hush.houseRules": {
-  "name": "House Rules",
-  "purpose": "Group rules + acknowledgements",
-  "category": "social",
-  "place": "Groups",
-  "screen": "HouseRules"
- },
- "addons.hush.placeNoteDrop": {
-  "name": "Place Note Drop",
-  "purpose": "Short-lived 'I'm here until…' notes, no maps",
-  "category": "social",
-  "place": "Messages",
-  "screen": "PlaceNoteDrop"
- },
- "addons.hush.countdownTogether": {
-  "name": "Countdown Together",
-  "purpose": "Shared countdowns + push at zero",
-  "category": "social",
-  "place": "Messages",
-  "screen": "CountdownTogether"
- },
- "addons.hush.wakeUpBuddy": {
-  "name": "Wake-up Buddy",
-  "purpose": "Wake-up pings to friends + on-time streaks",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "WakeUpBuddy"
- },
- "addons.hush.gratitudeRound": {
-  "name": "Gratitude Round",
-  "purpose": "Weekly appreciation round in group chats",
-  "category": "social",
-  "place": "Groups",
-  "screen": "GratitudeRound"
- },
- "addons.hush.recipeSwap": {
-  "name": "Recipe Swap Chat",
-  "purpose": "Share recipe cards into chats; members save them",
-  "category": "social",
-  "place": "Communities",
-  "screen": "RecipeSwap"
- },
- "addons.hush.workoutPair": {
-  "name": "Workout Log Pair",
-  "purpose": "Two friends log workouts; weekly totals side by side",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "WorkoutPair"
- },
- "addons.hush.packingKits": {
-  "name": "Packing Kits",
-  "purpose": "Reusable packing templates shared as chat checklists",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "PackingKits"
- },
- "addons.hush.moodWeather": {
-  "name": "Mood Weather",
-  "purpose": "Daily sunny-to-stormy mood + group forecast",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "MoodWeather"
- },
- "addons.hush.nightQuestion": {
-  "name": "Question of the Night",
-  "purpose": "Nightly 1:1 conversation-starter; answers unlock together",
-  "category": "social",
-  "place": "Messages",
-  "screen": "NightQuestion"
- },
- "addons.hush.lostFound": {
-  "name": "Lost & Found Board",
-  "purpose": "Group lost / found posts with status",
-  "category": "social",
-  "place": "Communities",
-  "screen": "LostFoundBoard"
- },
- "addons.hush.silentCheck": {
-  "name": "Silent Check",
-  "purpose": "Ask a friend 'are you ok?'; 'need help' alerts their helpers",
-  "category": "social",
-  "place": "Messages",
-  "screen": "SilentCheck"
- },
- "addons.hush.sharedNotesPad": {
-  "name": "Shared Notes Pad",
-  "purpose": "One shared text pad per chat, conflict-safe saves",
-  "category": "social",
-  "place": "Groups",
-  "screen": "SharedNotesPad"
- },
- "addons.hush.groupAnniversary": {
-  "name": "Group Anniversary",
-  "purpose": "Yearly reminder with group stats",
-  "category": "social",
-  "place": "Groups",
-  "screen": "GroupAnniversary"
- },
- "addons.hush.pollOfPlans": {
-  "name": "Poll of Plans",
-  "purpose": "Vote on 2-4 meetup time slots",
-  "category": "social",
-  "place": "Groups",
-  "screen": "PollOfPlans"
- },
- "glow.passport": {
-  "name": "Passport (planned)",
-  "purpose": "Planned master for the passport",
-  "category": "social",
-  "place": "Profile",
-  "status": "planned"
- },
- "hush.connect": {
-  "name": "Connect (planned)",
-  "purpose": "Planned master for meeting people in Hush",
-  "category": "social",
-  "place": "Communities",
-  "status": "planned"
- },
- "glow.video.long": {
-  "name": "Long videos (planned)",
-  "purpose": "Planned master for long videos",
-  "category": "core",
-  "place": "Posts and video",
-  "status": "planned"
- },
- "glow.video.short": {
-  "name": "Short videos (planned)",
-  "purpose": "Planned master for short videos",
-  "category": "core",
-  "place": "Posts and video",
-  "status": "planned"
- },
- "glow.audio": {
-  "name": "Audio (planned)",
-  "purpose": "Planned master for audio",
-  "category": "core",
-  "place": "Posts and video",
-  "status": "planned"
- },
- "glow.download": {
-  "name": "Downloads (planned)",
-  "purpose": "Planned master for downloads",
-  "category": "core",
-  "place": "Posts and video",
-  "status": "planned"
- },
- "hush.work": {
-  "name": "Work (planned)",
-  "purpose": "Planned master for work chats",
-  "category": "social",
-  "place": "Communities",
-  "status": "planned"
- },
- "glow.comments": {
-  "name": "Comments (planned name)",
-  "purpose": "Planned master for comments",
-  "category": "core",
-  "place": "Feed",
-  "status": "planned"
- },
- "glow.reactions": {
-  "name": "Reactions",
-  "purpose": "More ways to react than a like",
-  "category": "core",
-  "place": "Feed",
-  "status": "planned"
- },
- "glow.embed": {
-  "name": "Embeds (planned)",
-  "purpose": "Planned master for posts shown on other sites",
-  "category": "core",
-  "place": "Posts and video",
-  "status": "planned"
- },
- "glow.remix": {
-  "name": "Twists (planned)",
-  "purpose": "Planned master for posts made from another post",
-  "category": "core",
-  "place": "Posts and video",
-  "status": "planned"
- },
- "accessRequests": {
-  "name": "Access requests",
-  "purpose": "Ask staff for a feature",
-  "category": "core",
-  "place": "Staff"
- },
- "access_v2": {
-  "name": "Access layers",
-  "purpose": "Who may use what, by person, plan and role",
-  "category": "core",
-  "place": "Staff"
- },
- "actionInbox": {
-  "name": "Asks of you",
-  "purpose": "Messages that ask you for something, found on the phone",
-  "category": "core",
-  "place": "Messages"
- },
- "adNumbersFloor": {
-  "name": "Small numbers hidden",
-  "purpose": "Hides exact numbers of very small campaigns",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "addonsHub": {
-  "name": "Extras pages",
-  "purpose": "The pages that list the add-ons",
-  "category": "social",
-  "place": "Explore",
-  "screen": "GlowExtras"
- },
- "ads": {
-  "name": "Boosts",
-  "purpose": "Posts shown more for money",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adsDelivery": {
-  "name": "Ad delivery",
-  "purpose": "Why an ad did or did not show",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adsGuide": {
-  "name": "Ads guide",
-  "purpose": "Lessons for advertisers",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adsBudgetChange": {
-  "name": "Campaign budget change",
-  "purpose": "Owners change a running campaign budget: raise by the owner, large raises approved by a second person",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adsManagerApp": {
-  "name": "Ads Manager app",
-  "purpose": "The separate Ads Manager web and mobile app for advertisers",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adsManager": {
-  "name": "Ads Manager",
-  "purpose": "Master switch for advertisers",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adsOutcomeBilling": {
-  "name": "Pay per result",
-  "purpose": "Pay for a lead, install or download",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.compose": {
-  "name": "Post to Glow page",
-  "purpose": "A business posts to Glow from the Ads Manager",
-  "category": "core",
-  "place": "Ads"
- },
- "adworks.audiences": {
-  "name": "Saved audiences",
-  "purpose": "Targeting choices a business saves and reuses",
-  "category": "core",
-  "place": "Ads"
- },
- "adworks.installs": {
-  "name": "App installs page",
-  "purpose": "Install campaigns and their verified installs",
-  "category": "core",
-  "place": "Ads"
- },
- "adworks.creativeLibrary": {
-  "name": "Creative library",
-  "purpose": "All of a business's ads in one place",
-  "category": "core",
-  "place": "Ads"
- },
- "adworks.team": {
-  "name": "Team page",
-  "purpose": "People who work on a business account",
-  "category": "core",
-  "place": "Ads"
- },
- "adworks.leadsInbox": {
-  "name": "Leads inbox",
-  "purpose": "The leads a business's ads brought in",
-  "category": "core",
-  "place": "Ads"
- },
- "adworks.placeRadius": {
-  "name": "Place and radius targeting",
-  "purpose": "Ads aimed at a point and a distance",
-  "category": "core",
-  "place": "Ads"
- },
- "adworks.hushLanding": {
-  "name": "Hush business page",
-  "purpose": "The page about Hush for businesses (no ads)",
-  "category": "core",
-  "place": "Ads"
- },
- "adworks.qrConnect": {
-  "name": "Campaign QR codes",
-  "purpose": "A QR code for an approved ad that opens its own website, app, group or lead form",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.planner": {
-  "name": "Campaign planner",
-  "purpose": "A month calendar of a business's campaigns",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.brandSwitch": {
-  "name": "Brand switch",
-  "purpose": "Work on one of a business's brands at a time",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.abTests": {
-  "name": "Compare two ads",
-  "purpose": "Shows which of two works better",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.adLibrary": {
-  "name": "Ad library",
-  "purpose": "Public list of ads",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.advertiserType": {
-  "name": "Advertiser type",
-  "purpose": "Person, business or agency",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.ai": {
-  "name": "Ad suggestions",
-  "purpose": "Suggestions for a campaign",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.appeals": {
-  "name": "Ad appeals",
-  "purpose": "Ask for a second look",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.audienceReport": {
-  "name": "Audience report",
-  "purpose": "Who saw an ad, in groups",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.autosave": {
-  "name": "Autosave",
-  "purpose": "Saves a campaign while it is made",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.learn": {
-  "name": "Ads lessons",
-  "purpose": "Lessons inside Ads Manager",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.looks": {
-  "name": "Ad looks",
-  "purpose": "Ready looks for ads",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.measure": {
-  "name": "Ad results",
-  "purpose": "How an ad did",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.studioCreatives": {
-  "name": "Studio ads",
-  "purpose": "Ads made in Studio",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.teamRoles": {
-  "name": "Team roles",
-  "purpose": "Who may do what in an ad account",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.testEvents": {
-  "name": "Test events",
-  "purpose": "Check that results arrive",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.trustcheck": {
-  "name": "Trustcheck for advertisers",
-  "purpose": "Checks an advertiser's documents",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.trustedSeal": {
-  "name": "Trusted advertiser seal",
-  "purpose": "Shown after the check",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "aiLabels": {
-  "name": "Made with AI label",
-  "purpose": "Marks pictures and videos made with AI",
-  "category": "core",
-  "place": "Posts and video"
- },
- "ai_abuse": {
-  "name": "Hurtful comments",
-  "purpose": "Folds a hurtful comment; the reader may open it",
-  "category": "core",
-  "place": "Safety and account"
- },
- "ai_feed": {
-  "name": "Learned feed order",
-  "purpose": "Orders the feed by what people really watch, with our own model",
-  "category": "core",
-  "place": "Feed"
- },
- "ai_saathi": {
-  "name": "Better help answers",
-  "purpose": "Saathi finds the right help page more often",
-  "category": "core",
-  "place": "Support"
- },
- "ai_search": {
-  "name": "Learned search order",
-  "purpose": "Orders results by what people open",
-  "category": "core",
-  "place": "Explore"
- },
- "ai_signup": {
-  "name": "New account check",
-  "purpose": "Lists suspicious new accounts for staff; blocks nobody",
-  "category": "core",
-  "place": "Safety and account"
- },
- "ai_suggest": {
-  "name": "People you may know",
-  "purpose": "Suggests friends of friends",
-  "category": "core",
-  "place": "Explore"
- },
- "algorithmGuide": {
-  "name": "How the feed works",
-  "purpose": "Explains it simply",
-  "category": "utility",
-  "place": "Extensions"
- },
- "amoledTheme": {
-  "name": "Black appearance",
-  "purpose": "A fully black look that saves battery",
-  "category": "core",
-  "place": "Profile"
- },
- "appIcons": {
-  "name": "App icons",
-  "purpose": "Choose the app's icon",
-  "category": "core",
-  "place": "Profile"
- },
- "appLinks": {
-  "name": "Get the apps",
-  "purpose": "The download page",
-  "category": "core",
-  "place": "Public pages"
- },
- "areaPlans": {
-  "name": "Plans by area",
-  "purpose": "A plan for one state or zone",
-  "category": "future",
-  "place": "Explore",
-  "status": "development"
- },
- "assessments": {
-  "name": "Skill tests",
-  "purpose": "Tests with a certificate",
-  "category": "utility",
-  "place": "Extensions"
- },
- "audienceGrowth": {
-  "name": "Audience growth",
-  "purpose": "Where followers come from",
-  "category": "core",
-  "place": "Creator Studio"
- },
- "audioPosts": {
-  "name": "Audio posts",
-  "purpose": "Post a recording",
-  "category": "core",
-  "place": "Posts and video"
- },
- "autoCaptions": {
-  "name": "Automatic captions",
-  "purpose": "Captions made on our own server",
-  "category": "core",
-  "place": "Posts and video"
- },
- "autoEdits": {
-  "name": "Suggested cuts",
-  "purpose": "Suggests edits from the video itself",
-  "category": "core",
-  "place": "Posts and video"
- },
- "billPreview": {
-  "name": "Cost preview",
-  "purpose": "What a saved campaign can cost",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- },
- "blinkChains": {
-  "name": "Blink Chains",
-  "purpose": "Friends add frames to one group Blink",
-  "category": "core",
-  "place": "Blinks"
- },
- "blinkChoose": {
-  "name": "Who sees a Blink",
-  "purpose": "Choose the people for one Blink",
-  "category": "core",
-  "place": "Blinks"
- },
- "blinkRichReplies": {
-  "name": "Rich Blink replies",
-  "purpose": "Answer with a photo, file or voice",
-  "category": "core",
-  "place": "Blinks"
- },
- "blinkShots": {
-  "name": "Screenshot notice",
-  "purpose": "The author hears about a screenshot",
-  "category": "core",
-  "place": "Blinks"
- },
- "blinkStickers": {
-  "name": "Blink stickers",
-  "purpose": "Quiz, slider, question, countdown and link on a Blink",
-  "category": "core",
-  "place": "Blinks"
- },
- "blog": {
-  "name": "The Loopdown and Hush Notes",
-  "purpose": "The blog",
-  "category": "core",
-  "place": "Public pages"
- },
- "blueprint": {
-  "name": "Screens from the server",
-  "purpose": "Screens staff can change without an app update",
-  "category": "core",
-  "place": "Settings"
- },
- "boostSeen": {
-  "name": "Charged when seen",
-  "purpose": "A boost costs only when it was seen",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "brandDrops": {
-  "name": "Brand Drops",
-  "purpose": "Posts by brands, on their own row",
-  "category": "social",
-  "place": "Explore"
- },
- "brandEnquiries": {
-  "name": "Work with me",
-  "purpose": "Brands write to a creator",
-  "category": "core",
-  "place": "Business",
-  "screen": "WorkWithMe"
- },
- "broadcastChannels": {
-  "name": "Channels",
-  "purpose": "One person writes, many read",
-  "category": "core",
-  "place": "Communities"
- },
- "businessBuzz": {
-  "name": "Local Business Buzz",
-  "purpose": "Checked businesses post news, offers and events",
-  "category": "core",
-  "place": "Business"
- },
- "callLinks": {
-  "name": "Call links",
-  "purpose": "A link that lets somebody call you",
-  "category": "core",
-  "place": "Messages",
-  "screen": "CallLinks"
- },
- "calls": {
-  "name": "Calls",
-  "purpose": "Voice and video calls",
-  "category": "core",
-  "place": "Messages"
- },
- "callsV2": {
-  "name": "Better calls",
-  "purpose": "Reconnects by itself; speaker and earpiece",
-  "category": "core",
-  "place": "Messages"
- },
- "canvasPosts": {
-  "name": "Canvas posts",
-  "purpose": "Sound and words on top of a post",
-  "category": "core",
-  "place": "Posts and video"
- },
- "captionExport": {
-  "name": "Save captions",
-  "purpose": "Download a video's captions",
-  "category": "core",
-  "place": "Posts and video"
- },
- "captionGuide": {
-  "name": "Caption guide",
-  "purpose": "How to write a caption",
-  "category": "utility",
-  "place": "Extensions"
- },
- "catalog": {
-  "name": "Feature list",
-  "purpose": "The page that lists features",
-  "category": "future",
-  "place": "Explore",
-  "screen": "Features",
-  "status": "development"
- },
- "catchUp": {
-  "name": "All caught up",
-  "purpose": "Says when there are no new posts left",
-  "category": "core",
-  "place": "Feed"
- },
- "chatBackup": {
-  "name": "Chat backup",
-  "purpose": "A locked file the person keeps",
-  "category": "core",
-  "place": "Messages"
- },
- "chatBubble": {
-  "name": "Chat bubble",
-  "purpose": "A floating way into Hush",
-  "category": "core",
-  "place": "Messages"
- },
- "chatCopy": {
-  "name": "Copy text",
-  "purpose": "Copy a message",
-  "category": "core",
-  "place": "Messages"
- },
- "chatExport": {
-  "name": "Chat export",
-  "purpose": "Save a chat as a file",
-  "category": "core",
-  "place": "Messages"
- },
- "chatGames": {
-  "name": "Games",
-  "purpose": "Master switch for the games in chats",
-  "category": "social",
-  "place": "Messages"
- },
- "chatLock": {
-  "name": "Chat lock",
-  "purpose": "A chat opens with the phone's lock",
-  "category": "core",
-  "place": "Safety and account"
- },
- "chatMedia": {
-  "name": "Photos and videos",
-  "purpose": "Send photos and videos in chats",
-  "category": "core",
-  "place": "Messages"
- },
- "chatPrivacyMode": {
-  "name": "Chat privacy mode",
-  "purpose": "Master switch for a chat's privacy options",
-  "category": "core",
-  "place": "Safety and account"
- },
- "chatSafety": {
-  "name": "Chat safety panel",
-  "purpose": "Block, report or leave from the chat",
-  "category": "core",
-  "place": "Safety and account"
- },
- "chatbot": {
-  "name": "Help chat",
-  "purpose": "Master switch for the help assistant",
-  "category": "core",
-  "place": "Support"
- },
- "collabRequests": {
-  "name": "Collab requests",
-  "purpose": "Ask somebody to make a post together",
-  "category": "core",
-  "place": "Creator Studio",
-  "screen": "CollabRequests"
- },
- "colourSearch": {
-  "name": "Search by colour",
-  "purpose": "Find pictures by colour",
-  "category": "core",
-  "place": "Explore"
- },
- "comfortSync": {
-  "name": "Accessibility on a new phone",
-  "purpose": "The choices follow the person",
-  "category": "core",
-  "place": "Settings"
- },
- "commentFilters": {
-  "name": "Comment filter",
-  "purpose": "Holds comments of strangers and new accounts",
-  "category": "core",
-  "place": "Safety and account"
- },
- "commentRules": {
-  "name": "Comment rules",
-  "purpose": "Who may mention me; slow mode",
-  "category": "core",
-  "place": "Safety and account"
- },
- "commentThreads": {
-  "name": "Comment threads",
-  "purpose": "Replies can be folded",
-  "category": "core",
-  "place": "Feed"
- },
- "commentsV2": {
-  "name": "Edit and pin comments",
-  "purpose": "Edit your comment; authors pin one",
-  "category": "core",
-  "place": "Feed"
- },
- "communityPremiere": {
-  "name": "Community Premiere",
-  "purpose": "Watch a new video together",
-  "category": "social",
-  "place": "Explore"
- },
- "communityQuestions": {
-  "name": "Community Questions",
-  "purpose": "Ask a community",
-  "category": "social",
-  "place": "Communities"
- },
- "competitions": {
-  "name": "Competitions",
-  "purpose": "Contests with rules and winners",
-  "category": "social",
-  "place": "Explore"
- },
- "contactMatch": {
-  "name": "Find by phone number",
-  "purpose": "Only when both people agreed",
-  "category": "core",
-  "place": "Explore"
- },
- "copyrightFlow": {
-  "name": "Copyright reports",
-  "purpose": "Report and answer a copyright claim",
-  "category": "core",
-  "place": "Safety and account"
- },
- "createHub": {
-  "name": "Create",
-  "purpose": "One place to make a post, Blink, Flick or Loop",
-  "category": "core",
-  "place": "Posts and video",
-  "screen": "CreateHub"
- },
- "creatorAnalytics": {
-  "name": "Creator numbers",
-  "purpose": "Reach over time",
-  "category": "core",
-  "place": "Creator Studio"
- },
- "creatorFees": {
-  "name": "Creator fees",
-  "purpose": "What VibeLoop keeps of each sale",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- },
- "creatorGrowth": {
-  "name": "Growth hub",
-  "purpose": "Learning and numbers for creators",
-  "category": "core",
-  "place": "Creator Studio"
- },
- "creatorHeart": {
-  "name": "Author's heart",
-  "purpose": "The author marks a comment they liked",
-  "category": "core",
-  "place": "Feed"
- },
- "creatorRequests": {
-  "name": "Creator Requests",
-  "purpose": "Ask a creator for a video",
-  "category": "social",
-  "place": "Communities"
- },
- "creatorTools": {
-  "name": "Creator tools",
-  "purpose": "Planner and tools without AI",
-  "category": "core",
-  "place": "Creator Studio",
-  "screen": "CreatorTools"
- },
- "credits": {
-  "name": "Points",
-  "purpose": "Points, never money",
-  "category": "utility",
-  "place": "Extensions"
- },
- "cutroomMix": {
-  "name": "Music and voice-over",
-  "purpose": "Mix music and a voice over a video",
-  "category": "core",
-  "place": "Posts and video"
- },
- "dailyDigest": {
-  "name": "Daily digest",
-  "purpose": "A short list for today",
-  "category": "social",
-  "place": "Explore"
- },
- "darkroom": {
-  "name": "Darkroom",
-  "purpose": "Crop, turn, draw and add stickers",
-  "category": "core",
-  "place": "Posts and video"
- },
- "demoMode": {
-  "name": "Demo without internet",
-  "purpose": "The demo button on the sign-in page",
-  "category": "core",
-  "place": "Settings"
- },
- "discover": {
-  "name": "Explore",
-  "purpose": "Find new people and posts",
-  "category": "core",
-  "place": "Explore"
- },
- "discoveryReset": {
-  "name": "Start Explore again",
-  "purpose": "Forget what Explore learned",
-  "category": "social",
-  "place": "Explore"
- },
- "draftBridge": {
-  "name": "Drafts between sections",
-  "purpose": "Carry a draft from Glow to Hush and back",
-  "category": "core",
-  "place": "Posts and video"
- },
- "drafts": {
-  "name": "Drafts",
-  "purpose": "Unfinished posts follow the person to another device",
-  "category": "core",
-  "place": "Posts and video"
- },
- "dswitch": {
-  "name": "Glow and Hush switch",
-  "purpose": "The button that changes section",
-  "category": "core",
-  "place": "Feed"
- },
- "dualCamera": {
-  "name": "Two cameras",
-  "purpose": "Front and back camera in one picture",
-  "category": "core",
-  "place": "Posts and video"
- },
- "duets": {
-  "name": "Side-by-side videos",
-  "purpose": "Film next to somebody's public video",
-  "category": "core",
-  "place": "Posts and video",
-  "screen": "Duet"
- },
- "duressPin": {
-  "name": "Decoy PIN",
-  "purpose": "A second PIN that opens an empty vault",
-  "category": "core",
-  "place": "Safety and account"
- },
- "e2ee": {
-  "name": "End-to-end encryption",
-  "purpose": "Only the two people can read a chat",
-  "category": "core",
-  "place": "Safety and account"
- },
- "earn": {
-  "name": "Earn",
-  "purpose": "Memberships and creator income",
-  "category": "future",
-  "place": "Money",
-  "screen": "Earnings",
-  "status": "development"
- },
- "echoes": {
-  "name": "Echo",
-  "purpose": "Ten-second voice reactions on posts",
-  "category": "core",
-  "place": "Feed"
- },
- "editHistory": {
-  "name": "Edited messages",
-  "purpose": "Readers can see the earlier text",
-  "category": "core",
-  "place": "Messages"
- },
- "emailOldAddress": {
-  "name": "Old address notice",
-  "purpose": "Tells the old address that the email was changed",
-  "category": "core",
-  "place": "Safety and account"
- },
- "emergency_info": {
-  "name": "Emergency information",
-  "purpose": "For an emergency; every look is recorded",
-  "category": "core",
-  "place": "Safety and account"
- },
- "emojiSections": {
-  "name": "Emoji sections",
-  "purpose": "Groups in the reaction list",
-  "category": "social",
-  "place": "Messages"
- },
- "emojiSuggest": {
-  "name": "Emoji suggestions",
-  "purpose": "While typing",
-  "category": "social",
-  "place": "Messages"
- },
- "extensions": {
-  "name": "Extensions",
-  "purpose": "Where people switch extras on and off",
-  "category": "core",
-  "place": "Profile"
- },
- "fadeChat": {
-  "name": "Disappearing messages",
-  "purpose": "Messages that remove themselves",
-  "category": "core",
-  "place": "Messages"
- },
- "feedDial": {
-  "name": "Feed Dial",
-  "purpose": "People tune their feed: friends or new people, calm or lively",
-  "category": "core",
-  "place": "Feed"
- },
- "feedPrefs": {
-  "name": "Feed preferences",
-  "purpose": "People choose what their feed shows",
-  "category": "core",
-  "place": "Feed",
-  "screen": "FeedPrefs"
- },
- "focusRing": {
-  "name": "Focus ring",
-  "purpose": "Shows where the keyboard is",
-  "category": "core",
-  "place": "Settings"
- },
- "focusSwitch": {
-  "name": "Focus mode",
-  "purpose": "Mutes the other section",
-  "category": "core",
-  "place": "Feed"
- },
- "focusViewing": {
-  "name": "Focus viewing",
-  "purpose": "Hides side panels while watching",
-  "category": "social",
-  "place": "Explore"
- },
- "followRequests": {
-  "name": "Follow requests",
-  "purpose": "Private accounts approve followers",
-  "category": "core",
-  "place": "Profile"
- },
- "forwardLabel": {
-  "name": "Forwarded",
-  "purpose": "Marks a message that was passed on",
-  "category": "core",
-  "place": "Messages"
- },
- "gameRewards": {
-  "name": "Game rewards",
-  "purpose": "Master switch for rewards",
-  "category": "social",
-  "place": "Messages"
- },
- "game_antakshari": {
-  "name": "Antakshari",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_ashtachamma": {
-  "name": "Ashta Chamma",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_badminton": {
-  "name": "Badminton",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_carrom": {
-  "name": "Carrom",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_carromtarget": {
-  "name": "Carrom Target",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_chess": {
-  "name": "Chess",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_chowkabara": {
-  "name": "Chowka Bara",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_colorsequence": {
-  "name": "Colour Sequence",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_cricket": {
-  "name": "Cricket",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_dotsboxes": {
-  "name": "Dots & Boxes",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_drawguess": {
-  "name": "Draw & Guess",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_emojimystery": {
-  "name": "Emoji Mystery",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_fivestones": {
-  "name": "Five Stones",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_football": {
-  "name": "Football",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_gillidanda": {
-  "name": "Gilli Danda",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_gillidanda2": {
-  "name": "Gilli-Danda",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_kabaddi": {
-  "name": "Mini Kabaddi",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_kabaddi2": {
-  "name": "Kabaddi",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_kancha": {
-  "name": "Kancha Clash",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_khokho": {
-  "name": "Kho Kho Chase",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_lagori": {
-  "name": "Lagori",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_lattu": {
-  "name": "Lattu Spin",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_ludo": {
-  "name": "Ludo",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_maze": {
-  "name": "Maze Escape",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_memory": {
-  "name": "Pair Up",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_mokshapatam": {
-  "name": "Moksha Patam (Snakes & Ladders)",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_nondi": {
-  "name": "Nondi Hop",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_pallanguzhi": {
-  "name": "Pallanguzhi",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_paperboat": {
-  "name": "Paper Boat Race",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_paperplane": {
-  "name": "Paper Plane Throw",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_pocketcarrom": {
-  "name": "Pocket Carrom",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_quizduel": {
-  "name": "Quick Quiz Duel",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_reaction": {
-  "name": "Reaction Race",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_riddles": {
-  "name": "Riddle Battle",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_schoolquiz": {
-  "name": "School Days Quiz",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_snakeladder": {
-  "name": "Snakes & Ladders",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_thisorthat": {
-  "name": "This or That",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_tictactoe": {
-  "name": "Three in a Row",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_volleyball": {
-  "name": "Volleyball",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "game_wordchain": {
-  "name": "Word Chain",
-  "purpose": "A game to play in a chat",
-  "category": "social",
-  "place": "Messages"
- },
- "gamingPassport": {
-  "name": "Gaming Passport",
-  "purpose": "Games won and badges",
-  "category": "social",
-  "place": "Profile"
- },
- "gifLibrary": {
-  "name": "GIFs",
-  "purpose": "GIFs people uploaded and staff reviewed",
-  "category": "core",
-  "place": "Posts and video"
- },
- "glowComments": {
-  "name": "Comments",
-  "purpose": "Comment on a post",
-  "category": "core",
-  "place": "Feed"
- },
- "glowFadeChat": {
-  "name": "Disappearing messages (Glow)",
-  "purpose": "The same for Glow messages",
-  "category": "core",
-  "place": "Messages"
- },
- "glowLikes": {
-  "name": "Likes",
-  "purpose": "Like a post",
-  "category": "core",
-  "place": "Feed"
- },
- "glowShares": {
-  "name": "Sharing",
-  "purpose": "Share a post",
-  "category": "core",
-  "place": "Feed"
- },
- "groupCallRooms": {
-  "name": "Call rooms",
-  "purpose": "Lobby, host controls and screen sharing",
-  "category": "core",
-  "place": "Groups"
- },
- "groupCalls": {
-  "name": "Group calls",
-  "purpose": "Call the whole group",
-  "category": "core",
-  "place": "Groups"
- },
- "groupInvites": {
-  "name": "Group invites",
-  "purpose": "Invite by link or QR code",
-  "category": "core",
-  "place": "Groups",
-  "screen": "GroupInvites"
- },
- "groupMediaLinks": {
-  "name": "Group files",
-  "purpose": "Only current members can open the files",
-  "category": "core",
-  "place": "Groups"
- },
- "groupMessagePush": {
-  "name": "Group notifications",
-  "purpose": "A notice for new group messages",
-  "category": "core",
-  "place": "Groups"
- },
- "groupOwnerAccept": {
-  "name": "New group owner",
-  "purpose": "A new owner has to accept",
-  "category": "core",
-  "place": "Groups"
- },
- "hapticControls": {
-  "name": "Vibration",
-  "purpose": "Light, strong or none",
-  "category": "core",
-  "place": "Settings"
- },
- "hiddenVault": {
-  "name": "Hidden Vault",
-  "purpose": "Chats behind a PIN",
-  "category": "core",
-  "place": "Safety and account"
- },
- "highlights": {
-  "name": "Blink archive and Glints",
-  "purpose": "Keep old Blinks and show the best on the profile",
-  "category": "core",
-  "place": "Blinks"
- },
- "hinglishTyping": {
-  "name": "Hinglish typing",
-  "purpose": "Suggestions for Hindi in Latin letters",
-  "category": "social",
-  "place": "Messages"
- },
- "hlsRenditions": {
-  "name": "Smooth video",
-  "purpose": "Video quality follows the connection",
-  "category": "core",
-  "place": "Posts and video"
- },
- "holidayDates": {
-  "name": "Holiday dates",
-  "purpose": "The list of Indian holidays staff keep",
-  "category": "core",
-  "place": "Staff"
- },
- "hoodPlus": {
-  "name": "Hood extras",
-  "purpose": "Events, rules to accept again, reputation",
-  "category": "core",
-  "place": "Communities"
- },
- "hoodWatch": {
-  "name": "Hood moderation",
-  "purpose": "Rules, join approval and bans",
-  "category": "core",
-  "place": "Communities"
- },
- "hopBack": {
-  "name": "Hop back",
-  "purpose": "Return to where you were in the other section",
-  "category": "core",
-  "place": "Feed"
- },
- "hushSettings": {
-  "name": "Hush settings",
-  "purpose": "All chat settings in one place",
-  "category": "core",
-  "place": "Messages"
- },
- "hushToGlow": {
-  "name": "Post from a chat",
-  "purpose": "Post your own photo from a chat to Glow",
-  "category": "core",
-  "place": "Messages"
- },
- "imageAlt": {
-  "name": "Picture descriptions",
-  "purpose": "People describe their pictures for screen readers",
-  "category": "core",
-  "place": "Posts and video"
- },
- "importantDigest": {
-  "name": "Important messages",
-  "purpose": "A daily reminder about unread messages, made on the phone",
-  "category": "core",
-  "place": "Messages"
- },
- "insights": {
-  "name": "Insights",
-  "purpose": "How posts are doing",
-  "category": "core",
-  "place": "Creator Studio",
-  "screen": "CreatorInsights"
- },
- "internships": {
-  "name": "Internships",
-  "purpose": "Internship programme",
-  "category": "future",
-  "place": "Explore",
-  "status": "development"
- },
- "jobs": {
-  "name": "Jobs",
-  "purpose": "Job offers and applications",
-  "category": "future",
-  "place": "Explore",
-  "status": "development"
- },
- "keepers": {
-  "name": "Keepers",
-  "purpose": "The page of saved posts; Save Stack files them into stacks",
-  "category": "social",
-  "place": "Collections",
-  "screen": "Vault"
- },
- "kindNudge": {
-  "name": "Are you sure?",
-  "purpose": "Asks once before a hurtful comment",
-  "category": "core",
-  "place": "Safety and account"
- },
- "languagePacks": {
-  "name": "Other languages",
-  "purpose": "Translated app, after a native speaker checked it",
-  "category": "core",
-  "place": "Settings"
- },
- "leadFormReview": {
-  "name": "Form check",
-  "purpose": "Staff approve a form first",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "leadFormWords": {
-  "name": "Form word rules",
-  "purpose": "A form may not ask for Aadhaar, bank details or health",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "leadForms": {
-  "name": "Lead forms",
-  "purpose": "Forms in an ad",
-  "category": "future",
-  "place": "Ads",
-  "screen": "LeadFormFill",
-  "status": "development"
- },
- "learnReadNext": {
-  "name": "Read next",
-  "purpose": "Suggests the next lesson",
-  "category": "utility",
-  "place": "Extensions"
- },
- "learningCentre": {
-  "name": "Learning Centre",
-  "purpose": "Short lessons",
-  "category": "utility",
-  "place": "Extensions"
- },
- "levelUp": {
-  "name": "Level Up",
-  "purpose": "Optional help and first steps",
-  "category": "utility",
-  "place": "Extensions",
-  "screen": "Learn"
- },
- "library": {
-  "name": "Library",
-  "purpose": "History and saved posts",
-  "category": "social",
-  "place": "Explore",
-  "screen": "Library"
- },
- "lifeReel": {
-  "name": "Yearbook",
-  "purpose": "Your VibeLoop story so far",
-  "category": "social",
-  "place": "Profile"
- },
- "linkPosts": {
-  "name": "Link posts",
-  "purpose": "Share a link as a post",
-  "category": "core",
-  "place": "Posts and video"
- },
- "linkPreviews": {
-  "name": "Link previews",
-  "purpose": "A picture and title for a shared link",
-  "category": "core",
-  "place": "Posts and video"
- },
- "live": {
-  "name": "Live Lane",
-  "purpose": "Find live sessions and be reminded",
-  "category": "future",
-  "place": "Explore",
-  "screen": "LiveRoom",
-  "status": "development"
- },
- "liveCamera": {
-  "name": "Live lenses",
-  "purpose": "Lenses drawn over the live camera",
-  "category": "core",
-  "place": "Posts and video"
- },
- "liveSupport": {
-  "name": "Live support",
-  "purpose": "Answers appear by themselves while support is there",
-  "category": "core",
-  "place": "Support"
- },
- "location": {
-  "name": "Location",
-  "purpose": "Master switch for location",
-  "category": "future",
-  "place": "Explore",
-  "status": "development"
- },
- "locationDiscovery": {
-  "name": "Location in the feed",
-  "purpose": "Uses the area to order posts",
-  "category": "future",
-  "place": "Explore",
-  "status": "development"
- },
- "location_consent": {
-  "name": "Place at sign-in",
-  "purpose": "Asks for the place, by choice",
-  "category": "future",
-  "place": "Explore",
-  "status": "development"
- },
- "location_precise": {
-  "name": "Exact place",
-  "purpose": "Keeps the exact point, by choice",
-  "category": "future",
-  "place": "Explore",
-  "status": "development"
- },
- "lookRecipes": {
-  "name": "Lens strength",
-  "purpose": "Choose how strong a lens is",
-  "category": "core",
-  "place": "Posts and video"
- },
- "loopBattles": {
-  "name": "Loop Battles",
-  "purpose": "Two Loops compete for votes",
-  "category": "core",
-  "place": "Loops"
- },
- "loopExtras": {
-  "name": "Loop extras",
-  "purpose": "Questions, notes and reports inside a Loop",
-  "category": "core",
-  "place": "Loops"
- },
- "loopPulse": {
-  "name": "Loop Pulse",
-  "purpose": "Topics people talk about now",
-  "category": "social",
-  "place": "Explore"
- },
- "loopTrails": {
-  "name": "Loop Trails",
-  "purpose": "Posts in an order, as a path",
-  "category": "social",
-  "place": "Explore"
- },
- "loops": {
-  "name": "Loops",
-  "purpose": "Series people watch together",
-  "category": "core",
-  "place": "Loops",
-  "screen": "Loops"
- },
- "magicFilters": {
-  "name": "Magic filters",
-  "purpose": "Looks our own server applies to a photo",
-  "category": "core",
-  "place": "Posts and video"
- },
- "marketingPlans": {
-  "name": "Marketing plans",
-  "purpose": "Plans and what was spent",
-  "category": "core",
-  "place": "Staff"
- },
- "mediaDownloads": {
-  "name": "Downloads",
-  "purpose": "Save a post's media when its author allows it",
-  "category": "core",
-  "place": "Posts and video"
- },
- "mediaHelpers": {
-  "name": "Best cover, clean sound",
-  "purpose": "Picks a cover and reduces noise",
-  "category": "core",
-  "place": "Posts and video"
- },
- "mediaViewer": {
-  "name": "Photo and video viewer",
-  "purpose": "Swipe and zoom through a set",
-  "category": "core",
-  "place": "Posts and video"
- },
- "membersPosts": {
-  "name": "Members' posts",
-  "purpose": "Posts only members see",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- },
- "memeMaker": {
-  "name": "Meme Maker",
-  "purpose": "Put words on a picture",
-  "category": "core",
-  "place": "Posts and video",
-  "screen": "MemeMaker"
- },
- "mentionSuggest": {
-  "name": "Mention suggestions",
-  "purpose": "Names appear while typing @",
-  "category": "core",
-  "place": "Feed"
- },
- "messageInfo": {
-  "name": "Message info",
-  "purpose": "Who received and who read it",
-  "category": "core",
-  "place": "Messages"
- },
- "mineSearch": {
-  "name": "Search my things",
-  "purpose": "Own notes, plans and saved posts in search",
-  "category": "core",
-  "place": "Explore"
- },
- "emojiKeyboard": {
-  "name": "Emoji keyboard",
-  "purpose": "Our drawn emojis in chat, comments and posts",
-  "category": "social",
-  "place": "Messages"
- },
- "landingHelpAsk": {
-  "name": "Help box on the website",
-  "purpose": "Answers from our help articles only",
-  "category": "core",
-  "place": "Website"
- }, "landingContact": {
-  "name": "Website contact form",
-  "purpose": "The contact page and its form; shows within a minute",
-  "category": "core",
-  "place": "Website"
- },
- "landingLogin": {
-  "name": "Website sign-in",
-  "purpose": "Log in on the website; the app is not affected; shows within a minute",
-  "category": "core",
-  "place": "Website"
- },
- "landingSignup": {
-  "name": "Website sign-up",
-  "purpose": "Join on the website; the app is not affected; shows within a minute",
-  "category": "core",
-  "place": "Website"
- },
- "landingTour": {
-  "name": "Website screen tour",
-  "purpose": "The moving app screens on Home and Features; shows within a minute",
-  "category": "core",
-  "place": "Website"
- },
- "landingFaq": {
-  "name": "Website questions",
-  "purpose": "The FAQ sections of the website; shows within a minute",
-  "category": "core",
-  "place": "Website"
- },
- "landingOtherApps": {
-  "name": "Website other apps",
-  "purpose": "The Nxa Ride cards and footer column; shows within a minute",
-  "category": "core",
-  "place": "Website"
- },
-
- "adworks.adLibraryPublic": {
-  "name": "Public Ad Library",
-  "purpose": "Ads shown in the last 90 days, for anyone",
-  "category": "social",
-  "place": "Website"
- },
- "adworks.linkRecheck": {
-  "name": "Ad link re-check",
-  "purpose": "Approved ad links checked again every hour",
-  "category": "core",
-  "place": "Ads"
- },
- "uploadHealthGate": {
-  "name": "Upload health check",
-  "purpose": "Refuse videos the server cannot process now",
-  "category": "core",
-  "place": "Uploads"
- },
- "searchMoreTypes": {
-  "name": "Jobs and businesses in search",
-  "purpose": "Open jobs and business pages in Glow search",
-  "category": "social",
-  "place": "Search"
- },
- "partnerHubRoles": {
-  "name": "More business team roles",
-  "purpose": "Marketing manager and customer support in a business team",
-  "category": "core",
-  "place": "Ads"
- },
- "adPools": {
-  "name": "House and external ads",
-  "purpose": "Our own products advertised apart, never charged",
-  "category": "core",
-  "place": "Admin"
- },
- "adZones": {
-  "name": "Ad zones",
-  "purpose": "Places with their own advertising rules",
-  "category": "core",
-  "place": "Admin"
- },
- "adCoupons": {
-  "name": "Ad promo codes",
-  "purpose": "Codes that give a business ad credit, approved by two people",
-  "category": "core",
-  "place": "Ads"
- },
- "bizWebhooks": {
-  "name": "Business webhooks",
-  "purpose": "Signed messages to a business's own server when a lead arrives",
-  "category": "core",
-  "place": "Ads"
- },
- "adGroups": {
-  "name": "Ad groups",
-  "purpose": "Groups of ads inside a campaign, each narrowing who sees it",
-  "category": "core",
-  "place": "Ads"
- },
- "mojiFavs": {
-  "name": "Favourite BubbleMojis",
-  "purpose": "Kept on the phone",
-  "category": "social",
-  "place": "Messages"
- },
- "momentCards": {
-  "name": "Moment cards",
-  "purpose": "Share a video from one point",
-  "category": "social",
-  "place": "Explore"
- },
- "money": {
-  "name": "Money",
-  "purpose": "Master switch for every payment",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- },
- "moodCircle": {
-  "name": "Who sees a Mood",
-  "purpose": "Choose, hide and mute",
-  "category": "core",
-  "place": "Moods"
- },
- "moodDiscovery": {
-  "name": "Explore by mood",
-  "purpose": "Posts that fit a mood",
-  "category": "social",
-  "place": "Explore"
- },
- "moodMedia": {
-  "name": "Photo and video Moods",
-  "purpose": "Moods with a photo or video",
-  "category": "core",
-  "place": "Moods"
- },
- "moodPick": {
-  "name": "Look for the mood",
-  "purpose": "Suggests a look by mood, time and weather",
-  "category": "core",
-  "place": "Posts and video"
- },
- "moodRing": {
-  "name": "Mood Ring",
-  "purpose": "The current Mood colours the picture's ring",
-  "category": "core",
-  "place": "Feed"
- },
- "moodSearch": {
-  "name": "Search by mood",
-  "purpose": "Find posts by mood",
-  "category": "core",
-  "place": "Explore"
- },
- "myPlans": {
-  "name": "My plans",
-  "purpose": "Own notes and plans",
-  "category": "social",
-  "place": "Profile"
- },
- "navV2": {
-  "name": "New tabs",
-  "purpose": "The other set of tabs",
-  "category": "core",
-  "place": "Settings"
- },
- "nearby": {
-  "name": "Nearby",
-  "purpose": "People and posts near you",
-  "category": "future",
-  "place": "Explore",
-  "screen": "Nearby",
-  "status": "development"
- },
- "news": {
-  "name": "Fresh Wire",
-  "purpose": "News page",
-  "category": "core",
-  "place": "Public pages"
- },
- "notInterested": {
-  "name": "Not interested",
-  "purpose": "Hide a post and see less like it",
-  "category": "core",
-  "place": "Feed"
- },
- "noticeGrouping": {
-  "name": "Grouped notices",
-  "purpose": "Similar notices become one",
-  "category": "core",
-  "place": "Notifications"
- },
- "onboardingV2": {
-  "name": "Welcome steps",
-  "purpose": "First steps for new people",
-  "category": "core",
-  "place": "Settings"
- },
- "oneTap": {
-  "name": "OneTap",
-  "purpose": "Master switch for ordering in one place",
-  "category": "future",
-  "place": "OneTap",
-  "status": "development"
- },
- "oneTapDeals": {
-  "name": "OneTap Deals",
-  "purpose": "Offers of partners",
-  "category": "future",
-  "place": "OneTap",
-  "status": "planned"
- },
- "oneTapFlights": {
-  "name": "OneTap Flights",
-  "purpose": "Book a flight",
-  "category": "future",
-  "place": "OneTap",
-  "status": "planned"
- },
- "oneTapFood": {
-  "name": "OneTap Food",
-  "purpose": "Order food",
-  "category": "future",
-  "place": "OneTap",
-  "status": "development"
- },
- "oneTapGifts": {
-  "name": "OneTap Gifts",
-  "purpose": "Send a gift",
-  "category": "future",
-  "place": "OneTap",
-  "status": "planned"
- },
- "oneTapGrocery": {
-  "name": "OneTap Grocery",
-  "purpose": "Order groceries",
-  "category": "future",
-  "place": "OneTap",
-  "status": "planned"
- },
- "oneTapHotels": {
-  "name": "OneTap Hotels",
-  "purpose": "Book a hotel",
-  "category": "future",
-  "place": "OneTap",
-  "status": "planned"
- },
- "oneTapOrders": {
-  "name": "OneTap Orders",
-  "purpose": "The person's orders in one list",
-  "category": "future",
-  "place": "OneTap",
-  "status": "development"
- },
- "oneTapParcel": {
-  "name": "OneTap Parcel",
-  "purpose": "Send a parcel",
-  "category": "future",
-  "place": "OneTap",
-  "status": "planned"
- },
- "oneTapRide": {
-  "name": "OneTap Rides",
-  "purpose": "Book a ride",
-  "category": "future",
-  "place": "OneTap",
-  "status": "development"
- },
- "orbit": {
-  "name": "Orbit Map",
-  "purpose": "Friends share where they are",
-  "category": "future",
-  "place": "Explore",
-  "status": "development"
- },
- "orbitPrecise": {
-  "name": "Precise Orbit",
-  "purpose": "The exact place instead of a rough one",
-  "category": "future",
-  "place": "Explore",
-  "status": "development"
- },
- "outbox": {
-  "name": "Offline outbox",
-  "purpose": "Messages wait until there is a connection",
-  "category": "core",
-  "place": "Messages"
- },
- "paidLoops": {
-  "name": "Paid Loops",
-  "purpose": "Loops people pay for",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- },
- "partnerReviews": {
-  "name": "Partner reviews",
-  "purpose": "Reviews of OneTap partners",
-  "category": "future",
-  "place": "OneTap",
-  "status": "development"
- },
- "passkeys": {
-  "name": "Passkeys",
-  "purpose": "Sign in without a password",
-  "category": "core",
-  "place": "Safety and account"
- },
- "passwordChange": {
-  "name": "Change password",
-  "purpose": "Change or reset the password",
-  "category": "core",
-  "place": "Safety and account"
- },
- "payouts": {
-  "name": "Payouts",
-  "purpose": "Money to creators",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- },
- "personBilling": {
-  "name": "A person's billing",
-  "purpose": "One person's payments, for finance staff",
-  "category": "core",
-  "place": "Staff"
- },
- "personas": {
-  "name": "Personas",
-  "purpose": "Public, close-friends and work side of one profile",
-  "category": "core",
-  "place": "Profile"
- },
- "phoneColors": {
-  "name": "Own colours",
-  "purpose": "Choose colours kept on this phone",
-  "category": "core",
-  "place": "Profile"
- },
- "phrasebook": {
-  "name": "Phrasebook",
-  "purpose": "Ready phrases",
-  "category": "social",
-  "place": "Messages"
- },
- "piiEncrypted": {
-  "name": "Protected email and phone",
-  "purpose": "Looks people up without reading the plain value",
-  "category": "core",
-  "place": "Safety and account"
- },
- "places": {
-  "name": "Places",
-  "purpose": "Search a place and show a small map",
-  "category": "social",
-  "place": "Explore"
- },
- "plainMode": {
-  "name": "Plain mode",
-  "purpose": "A simpler look",
-  "category": "core",
-  "place": "Settings"
- },
- "platformFees": {
-  "name": "Platform fee",
-  "purpose": "VibeLoop's share of an order",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- },
- "polls": {
-  "name": "Polls",
-  "purpose": "Vote in a chat",
-  "category": "core",
-  "place": "Messages"
- },
- "post2chat": {
-  "name": "Share to a chat",
-  "purpose": "Send a post into a chat",
-  "category": "core",
-  "place": "Feed"
- },
- "postArchive": {
-  "name": "Post archive",
-  "purpose": "Hide own posts without deleting them",
-  "category": "core",
-  "place": "Profile",
-  "screen": "PostArchive"
- },
- "postInteractionControls": {
-  "name": "Likes and comments per post",
-  "purpose": "Authors switch likes or comments off for one post",
-  "category": "core",
-  "place": "Feed"
- },
- "posterMaker": {
-  "name": "Poster Maker",
-  "purpose": "Make a poster in the app",
-  "category": "core",
-  "place": "Posts and video",
-  "screen": "PosterMaker"
- },
- "prefsBackup": {
-  "name": "Settings backup",
-  "purpose": "A locked file of the app's settings",
-  "category": "core",
-  "place": "Settings"
- },
- "priceCompare": {
-  "name": "Compare prices",
-  "purpose": "The same thing at several partners",
-  "category": "future",
-  "place": "OneTap",
-  "status": "development"
- },
- "proPassport": {
-  "name": "Professional Passport",
-  "purpose": "Certificates and skills",
-  "category": "social",
-  "place": "Profile"
- },
- "productReviews": {
-  "name": "Product reviews",
-  "purpose": "Reviews of products people bought",
-  "category": "core",
-  "place": "Business"
- },
- "professionPlans": {
-  "name": "Plans by profession",
-  "purpose": "Plans for one profession",
-  "category": "future",
-  "place": "Explore",
-  "status": "development"
- },
- "promos": {
-  "name": "VibeLoop news cards",
-  "purpose": "Cards about VibeLoop itself",
-  "category": "core",
-  "place": "Public pages"
- },
- "publicGroups": {
-  "name": "Public groups",
-  "purpose": "Groups anybody can find and join",
-  "category": "core",
-  "place": "Groups"
- },
- "publicSite.discover": {
-  "name": "Public Explore",
-  "purpose": "Public posts on the website",
-  "category": "core",
-  "place": "Public pages"
- },
- "publicSite.embed": {
-  "name": "Posts on other sites",
-  "purpose": "Show a public post on another website",
-  "category": "core",
-  "place": "Public pages"
- },
- "publicSite.player": {
-  "name": "Public player",
-  "purpose": "Watch a public video without an account",
-  "category": "core",
-  "place": "Public pages"
- },
- "publicSite.webApp": {
-  "name": "Web app",
-  "purpose": "VibeLoop in the browser",
-  "category": "core",
-  "place": "Public pages"
- },
- "push": {
-  "name": "Notifications",
-  "purpose": "Notices on the phone",
-  "category": "core",
-  "place": "Notifications"
- },
- "pushBundles": {
-  "name": "Bundled notices",
-  "purpose": "Glow notices arrive together",
-  "category": "core",
-  "place": "Notifications"
- },
- "pushCounts": {
-  "name": "Message count",
-  "purpose": "A notice says how many messages wait",
-  "category": "core",
-  "place": "Notifications"
- },
- "qrTokens": {
-  "name": "QR invites",
-  "purpose": "QR codes that end and have one purpose",
-  "category": "core",
-  "place": "Safety and account"
- },
- "questionPosts": {
-  "name": "Question posts",
-  "purpose": "Ask a question as a post",
-  "category": "core",
-  "place": "Posts and video"
- },
- "quickPolish": {
-  "name": "Quick Polish",
-  "purpose": "Corrects grammar on the phone",
-  "category": "social",
-  "place": "Messages"
- },
- "quietDays": {
-  "name": "Quiet hours per night",
-  "purpose": "Each night can have its own times",
-  "category": "core",
-  "place": "Notifications"
- },
- "quietHoldDeliver": {
-  "name": "After quiet hours",
-  "purpose": "Held notices arrive as one summary",
-  "category": "core",
-  "place": "Notifications"
- },
- "quietKeyboard": {
-  "name": "Quiet keyboard",
-  "purpose": "No typing suggestions in the vault",
-  "category": "core",
-  "place": "Safety and account"
- },
- "readReceipts": {
-  "name": "Read receipts",
-  "purpose": "Shows that a message was read",
-  "category": "core",
-  "place": "Messages"
- },
- "realmark": {
-  "name": "RealMark",
-  "purpose": "Mark for real pictures",
-  "category": "future",
-  "place": "Profile",
-  "status": "development"
- },
- "realtime": {
-  "name": "Live messages",
-  "purpose": "Messages arrive at once",
-  "category": "core",
-  "place": "Messages"
- },
- "recall": {
-  "name": "Recall",
-  "purpose": "Own memories",
-  "category": "social",
-  "place": "Profile",
-  "screen": "Recall"
- },
- "regionalCommunities": {
-  "name": "Regional Hoods",
-  "purpose": "A Hood can belong to a state or district",
-  "category": "core",
-  "place": "Communities"
- },
- "relatedPosts": {
-  "name": "More like this",
-  "purpose": "Similar posts under a post",
-  "category": "core",
-  "place": "Feed"
- },
- "remarks": {
-  "name": "Remarks",
-  "purpose": "Short notes from staff on a screen",
-  "category": "core",
-  "place": "Settings"
- },
- "reviews": {
-  "name": "Reviews",
-  "purpose": "Master switch for reviews",
-  "category": "core",
-  "place": "Business"
- },
- "rewardBadge": {
-  "name": "Badge rewards",
-  "purpose": "Win a badge",
-  "category": "social",
-  "place": "Messages"
- },
- "rewardCash": {
-  "name": "Cash rewards",
-  "purpose": "Win money",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- },
- "rewardCoupon": {
-  "name": "Coupon rewards",
-  "purpose": "Win a coupon",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- },
- "rewardGift": {
-  "name": "Gift rewards",
-  "purpose": "Win a gift",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- },
- "rewardSkin": {
-  "name": "Skin rewards",
-  "purpose": "Win a look for a game",
-  "category": "social",
-  "place": "Messages"
- },
- "richReplies": {
-  "name": "Picture comments",
-  "purpose": "Comment with a photo or a VibeMoji",
-  "category": "core",
-  "place": "Feed"
- },
- "roomTemplates": {
-  "name": "Room templates",
-  "purpose": "Several rooms from one template",
-  "category": "core",
-  "place": "Groups"
- },
- "rtlLayout": {
-  "name": "Right-to-left layout",
-  "purpose": "For Urdu, Kashmiri and Sindhi",
-  "category": "core",
-  "place": "Settings"
- },
- "saathiVoice": {
-  "name": "Saathi's voice",
-  "purpose": "Talk to the help assistant",
-  "category": "utility",
-  "place": "Extensions"
- },
- "safeSearch": {
-  "name": "Safe search",
-  "purpose": "Keeps adult results out",
-  "category": "core",
-  "place": "Safety and account"
- },
- "safetyRules": {
-  "name": "Safety rules",
-  "purpose": "Rules that alert staff",
-  "category": "core",
-  "place": "Safety and account"
- },
- "safetyWords": {
-  "name": "Word check",
-  "purpose": "Marks public text for staff to look at",
-  "category": "core",
-  "place": "Safety and account"
- },
- "postsSave": {"name": "Save to account", "purpose": "Saving posts and Flicks to your account (new saves; removing a save always works)", "category": "core", "place": "Posts and Flicks"},
- "savedHub": {
-  "name": "Starred messages",
-  "purpose": "Starred messages beside saved posts",
-  "category": "core",
-  "place": "Messages"
- },
- "savedSearches": {
-  "name": "Saved searches",
-  "purpose": "Keep a search",
-  "category": "core",
-  "place": "Explore"
- },
- "scheduledLive": {
-  "name": "Scheduled live",
-  "purpose": "Announce a live session",
-  "category": "future",
-  "place": "Explore",
-  "status": "development"
- },
- "screenProtection": {
-  "name": "Screen protection",
-  "purpose": "Blocks screenshots where it is on",
-  "category": "core",
-  "place": "Safety and account"
- },
- "sealed": {
-  "name": "Sealed messages",
-  "purpose": "New encryption for chats",
-  "category": "future",
-  "place": "Safety and account",
-  "status": "development"
- },
- "sealedGroups": {
-  "name": "Sealed groups",
-  "purpose": "The same for groups",
-  "category": "future",
-  "place": "Safety and account",
-  "status": "development"
- },
- "sealsGlow": {
-  "name": "Seals in Glow",
-  "purpose": "Shows seals in Glow",
-  "category": "social",
-  "place": "Profile"
- },
- "sealsHush": {
-  "name": "Seals in Hush",
-  "purpose": "Shows seals in Hush",
-  "category": "social",
-  "place": "Profile"
- },
- "searchV2": {
-  "name": "Search",
-  "purpose": "Finds people in spite of typing errors",
-  "category": "core",
-  "place": "Explore"
- },
- "sendLater": {
-  "name": "Send later",
-  "purpose": "Choose when a message goes out",
-  "category": "core",
-  "place": "Messages"
- },
- "settingsHealth": {
-  "name": "Settings check",
-  "purpose": "Shows settings that contradict each other",
-  "category": "core",
-  "place": "Staff"
- },
- "settingsSearch": {
-  "name": "Search settings",
-  "purpose": "Find a setting by typing",
-  "category": "core",
-  "place": "Settings"
- },
- "sfAnimatedText": {
-  "name": "Moving text",
-  "purpose": "Text that moves",
-  "category": "utility",
-  "place": "Extensions"
- },
- "sfAutoLocation": {
-  "name": "Automatic place",
-  "purpose": "Fills in the place",
-  "category": "utility",
-  "place": "Extensions"
- },
- "sfAutoTime": {
-  "name": "Automatic time",
-  "purpose": "Fills in the time",
-  "category": "utility",
-  "place": "Extensions"
- },
- "sfCustomTemplates": {
-  "name": "Own templates",
-  "purpose": "Save an overlay",
-  "category": "utility",
-  "place": "Extensions"
- },
- "sfDate": {
-  "name": "Date",
-  "purpose": "Date on a photo",
-  "category": "utility",
-  "place": "Extensions"
- },
- "sfFestival": {
-  "name": "Festival",
-  "purpose": "Festival overlays",
-  "category": "utility",
-  "place": "Extensions"
- },
- "sfLocation": {
-  "name": "Place",
-  "purpose": "A place the person types",
-  "category": "utility",
-  "place": "Extensions"
- },
- "sfMood": {
-  "name": "Mood",
-  "purpose": "Mood overlays",
-  "category": "utility",
-  "place": "Extensions"
- },
- "sfMultilingual": {
-  "name": "Other languages",
-  "purpose": "Overlays in other languages",
-  "category": "utility",
-  "place": "Extensions"
- },
- "sfSmartText": {
-  "name": "Smart text",
-  "purpose": "Words that fit the photo",
-  "category": "utility",
-  "place": "Extensions"
- },
- "sfTime": {
-  "name": "Time",
-  "purpose": "Time on a photo",
-  "category": "utility",
-  "place": "Extensions"
- },
- "sfWeather": {
-  "name": "Weather",
-  "purpose": "Weather overlay",
-  "category": "utility",
-  "place": "Extensions"
- },
- "sfWeatherInfo": {
-  "name": "Weather details",
-  "purpose": "More about the weather",
-  "category": "utility",
-  "place": "Extensions"
- },
- "shareProfileCard": {
-  "name": "Profile card",
-  "purpose": "Share a profile with a QR code",
-  "category": "core",
-  "place": "Profile"
- },
- "shoppingTags": {
-  "name": "Product tags",
-  "purpose": "Tag your own products on a post",
-  "category": "core",
-  "place": "Business"
- },
- "short_id": {
-  "name": "Short ID",
-  "purpose": "A five-character public ID",
-  "category": "core",
-  "place": "Profile"
- },
- "short_id_search": {
-  "name": "Search by ID",
-  "purpose": "Find a person by their ID",
-  "category": "core",
-  "place": "Profile"
- },
- "showNotReady": {
-  "name": "Not ready notices",
-  "purpose": "For testers only",
-  "category": "core",
-  "place": "Settings"
- },
- "silentMessages": {
-  "name": "Silent message",
-  "purpose": "Arrives without a sound",
-  "category": "core",
-  "place": "Messages"
- },
- "skillJourney": {
-  "name": "Skill Journey",
-  "purpose": "Learn something in steps",
-  "category": "social",
-  "place": "Explore"
- },
- "slashCommands": {
-  "name": "Slash commands",
-  "purpose": "Type / for a quick action",
-  "category": "social",
-  "place": "Messages"
- },
- "smartChips": {
-  "name": "Reply suggestions",
-  "purpose": "Short answers to tap",
-  "category": "social",
-  "place": "Messages"
- },
- "smartFilters": {
-  "name": "Smart Filters",
-  "purpose": "Master switch for words, time and place on a photo",
-  "category": "utility",
-  "place": "Extensions"
- },
- "smartFolders": {
-  "name": "Chat folders",
-  "purpose": "Unread and muted chats in their own folders",
-  "category": "core",
-  "place": "Messages"
- },
- "smartReplyChoice": {
-  "name": "Turn off suggestions",
-  "purpose": "The person's own switch",
-  "category": "social",
-  "place": "Messages"
- },
- "snaps": {
-  "name": "Zaps",
-  "purpose": "Photos that open one time",
-  "category": "core",
-  "place": "Messages"
- },
- "socOriginals": {
-  "name": "Secret Cheer, First 100 Club, Color Day, 60-Second Fame",
-  "purpose": "Four small social features behind one switch",
-  "category": "social",
-  "place": "Explore",
-  "screen": "Cheers"
- },
- "soundClips": {
-  "name": "Sound clips",
-  "purpose": "Cut a song, or take the sound out of a video",
-  "category": "core",
-  "place": "Posts and video"
- },
- "sounds": {
-  "name": "Sound library",
-  "purpose": "Sounds for posts",
-  "category": "core",
-  "place": "Posts and video"
- },
- "speakUp": {
-  "name": "Speak Up",
-  "purpose": "Report something to staff",
-  "category": "core",
-  "place": "Safety and account"
- },
- "speechInput": {
-  "name": "Voice typing",
-  "purpose": "Speak instead of typing, on our own server",
-  "category": "utility",
-  "place": "Extensions"
- },
- "speechOutput": {
-  "name": "Read aloud",
-  "purpose": "Reads text aloud, on our own server",
-  "category": "utility",
-  "place": "Extensions"
- },
- "staff_scopes": {
-  "name": "Staff limits",
-  "purpose": "What each staff member may do",
-  "category": "core",
-  "place": "Staff"
- },
- "statuses": {
-  "name": "Moods",
-  "purpose": "Short updates that end after 24 hours",
-  "category": "core",
-  "place": "Moods"
- },
- "stickerStudio": {
-  "name": "Own stickers",
-  "purpose": "People make their own stickers",
-  "category": "core",
-  "place": "Posts and video"
- },
- "store": {
-  "name": "Stash",
-  "purpose": "A creator's shop",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- },
- "storyViewers": {
-  "name": "Who watched",
-  "purpose": "List of people who saw a Blink",
-  "category": "core",
-  "place": "Blinks"
- },
- "studioFx": {
-  "name": "Studio effects",
-  "purpose": "Video effects made on our server",
-  "category": "core",
-  "place": "Posts and video",
-  "screen": "StudioFx"
- },
- "studioJobs": {
-  "name": "Studio exports",
-  "purpose": "Queue for big exports and conversions",
-  "category": "core",
-  "place": "Posts and video"
- },
- "subscriptions": {
-  "name": "Backstage Pass",
-  "purpose": "Paid plans",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- },
- "supportRules": {
-  "name": "Support rules",
-  "purpose": "Sorts new support tickets",
-  "category": "core",
-  "place": "Support"
- },
- "swipeWorlds": {
-  "name": "Swipe between Glow and Hush",
-  "purpose": "Swipe to change section",
-  "category": "core",
-  "place": "Feed"
- },
- "tabEditor": {
-  "name": "Edit tabs",
-  "purpose": "Move or hide the optional tabs",
-  "category": "core",
-  "place": "Profile"
- },
- "teamSpaces": {
-  "name": "Team groups",
-  "purpose": "A group where only captains share files",
-  "category": "core",
-  "place": "Groups"
- },
- "ticketAutoCategory": {
-  "name": "Ticket subject",
-  "purpose": "Suggests a subject for a ticket",
-  "category": "core",
-  "place": "Support"
- },
- "timeBox": {
-  "name": "Time box",
-  "purpose": "A short list that ends",
-  "category": "social",
-  "place": "Explore"
- },
- "tips": {
-  "name": "Props",
-  "purpose": "Tips for creators",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- },
- "topicFollow": {
-  "name": "Follow a topic",
-  "purpose": "Follow a hashtag, not only people",
-  "category": "core",
-  "place": "Feed"
- },
- "towns": {
-  "name": "Hoods",
-  "purpose": "Communities around a subject",
-  "category": "core",
-  "place": "Communities"
- },
- "translation": {
-  "name": "Translation",
-  "purpose": "Translates on our own server",
-  "category": "utility",
-  "place": "Extensions"
- },
- "transparencyReport": {
-  "name": "Transparency report",
-  "purpose": "Public numbers for each half year",
-  "category": "core",
-  "place": "Safety and account"
- },
- "trendcheck": {
-  "name": "What's In",
-  "purpose": "A list of which features are ready: for staff",
-  "category": "future",
-  "place": "Explore",
-  "status": "development"
- },
- "trust": {
-  "name": "Trust and Seals",
-  "purpose": "Master switch for seals on profiles",
-  "category": "social",
-  "place": "Profile"
- },
- "trustVault": {
-  "name": "Trust documents",
-  "purpose": "Where the documents are kept, locked",
-  "category": "future",
-  "place": "Profile",
-  "status": "development"
- },
- "trustcheck": {
-  "name": "Trustcheck",
-  "purpose": "Checks a business or person before a seal",
-  "category": "future",
-  "place": "Profile",
-  "status": "development"
- },
- "typing": {
-  "name": "Typing",
-  "purpose": "Shows that somebody is writing",
-  "category": "core",
-  "place": "Messages"
- },
- "unreadBrief": {
-  "name": "Catch up",
-  "purpose": "Short list of unread messages, made on the phone",
-  "category": "core",
-  "place": "Messages"
- },
- "vaultTap": {
-  "name": "Hide the vault",
-  "purpose": "Three taps close the open vault",
-  "category": "core",
-  "place": "Safety and account"
- },
- "vibeLite": {
-  "name": "Lite mode",
-  "purpose": "Uses less data",
-  "category": "core",
-  "place": "Settings"
- },
- "videoGuide": {
-  "name": "Video guide",
-  "purpose": "How to make a video",
-  "category": "utility",
-  "place": "Extensions"
- },
- "videoRender": {
-  "name": "Video processing",
-  "purpose": "Cuts and prepares videos on our server",
-  "category": "core",
-  "place": "Posts and video"
- },
- "videoTimeline": {
-  "name": "Video timeline",
-  "purpose": "Edit a video in steps",
-  "category": "core",
-  "place": "Posts and video"
- },
- "viewOnce": {
-  "name": "View once",
-  "purpose": "A message that opens one time",
-  "category": "core",
-  "place": "Messages"
- },
- "voiceNotes": {
-  "name": "Voice messages",
-  "purpose": "Send a recording",
-  "category": "core",
-  "place": "Messages"
- },
- "voiceTranscripts": {
-  "name": "Voice as text",
-  "purpose": "Read a voice message, made on our server",
-  "category": "core",
-  "place": "Messages"
- },
- "vouches": {
-  "name": "Vouches",
-  "purpose": "Reviews of creators",
-  "category": "core",
-  "place": "Business"
- },
- "wallet": {
-  "name": "Wallet credits",
-  "purpose": "Credits to spend, not cash",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- },
- "watchEvents": {
-  "name": "Watch time",
-  "purpose": "Counts views and watch time",
-  "category": "core",
-  "place": "Feed"
- },
- "watchParty": {
-  "name": "Watch together",
-  "purpose": "Watch a Flick at the same time",
-  "category": "social",
-  "place": "Messages"
- },
- "wellbeing": {
-  "name": "Wellbeing",
-  "purpose": "Daily limit, breaks and quiet time",
-  "category": "core",
-  "place": "Safety and account"
- },
- "winnerDetails": {
-  "name": "Winner details",
-  "purpose": "What a winner must give to receive a prize",
-  "category": "future",
-  "place": "Money",
-  "status": "development"
- },
- "worthit": {
-  "name": "WorthIt",
-  "purpose": "A product somebody named on a post",
-  "category": "utility",
-  "place": "Extensions"
- },
- "worthitBest": {
-  "name": "WorthIt best list",
-  "purpose": "The best rated",
-  "category": "utility",
-  "place": "Extensions"
- },
- "worthitReviews": {
-  "name": "WorthIt reviews",
-  "purpose": "Reviews of it",
-  "category": "utility",
-  "place": "Extensions"
- },
- "worthitShops": {
-  "name": "WorthIt shops",
-  "purpose": "Where a product is sold",
-  "category": "future",
-  "place": "OneTap",
-  "status": "development"
- },
- "officialMeetings": {
-  "name": "Official meetings",
-  "purpose": "Checked meetings with staff",
-  "category": "core",
-  "place": "Safety and account"
- },
-  "appLayoutV2": {"name": "New app layout (Hush tabs)", "purpose": "Hush: Chats, Updates, Calls, Communities and You as bottom tabs; nothing removed", "category": "core", "place": "Hush", "screen": "Chats"},
- "postVersions": {
-  "name": "Media versions after posting",
-  "purpose": "Replacing a posted Drop's photos or videos keeps the post, its likes and comments, and keeps the old media as a version",
-  "category": "future",
-  "place": "Create and edit",
-  "status": "development"
- },
- "draftsRecovery": {
-  "name": "Draft recovery",
-  "purpose": "The composer keeps a copy on the phone and offers to continue after a close, a crash or a restart, offline too",
-  "category": "future",
-  "place": "Create and edit",
-  "status": "development"
- },
-  "blinkReposts": {"name": "Repost a Blink", "purpose": "Repost a public Blink with credit to its author; authors can turn it off", "category": "social", "place": "Blinks", "screen": "Sparks"}
+  "addons.glow.dailySpark": {
+    "name": "Daily Spark",
+    "purpose": "One question a day, everyone answers",
+    "category": "social",
+    "place": "Communities",
+    "screen": "DailySpark"
+  },
+  "addons.glow.capsules": {
+    "name": "Time Capsules",
+    "purpose": "Sealed posts that open on a date",
+    "category": "social",
+    "place": "Profile",
+    "screen": "Capsules"
+  },
+  "addons.glow.kudos": {
+    "name": "Kudos",
+    "purpose": "Thank-you badges + weekly board",
+    "category": "social",
+    "place": "Profile",
+    "screen": "Kudos"
+  },
+  "addons.hush.pacts": {
+    "name": "Pacts",
+    "purpose": "Shared checklists in chats",
+    "category": "utility",
+    "place": "Groups"
+  },
+  "addons.hush.tab": {
+    "name": "Hush Tab",
+    "purpose": "Split expenses in chats",
+    "category": "utility",
+    "place": "Groups"
+  },
+  "addons.hush.safeArrival": {
+    "name": "Safe Arrival",
+    "purpose": "Check-in timer that alerts friends",
+    "category": "social",
+    "place": "Messages"
+  },
+  "addons.glow.vibeMeter": {
+    "name": "Vibe Meter",
+    "purpose": "0-100 'how did this make you feel' slider on posts",
+    "category": "social",
+    "place": "Feed",
+    "screen": "VibeMeter"
+  },
+  "addons.glow.streakGarden": {
+    "name": "Flame Garden",
+    "purpose": "Daily activity grows a plant",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "StreakGarden"
+  },
+  "addons.glow.microChallenges": {
+    "name": "Micro Challenges",
+    "purpose": "Weekly staff challenge, entries + upvotes",
+    "category": "social",
+    "place": "Communities",
+    "screen": "MicroChallenges"
+  },
+  "addons.glow.spotlightWall": {
+    "name": "Spotlight Wall",
+    "purpose": "Staff-curated featured creators",
+    "category": "social",
+    "place": "Explore",
+    "screen": "SpotlightWall"
+  },
+  "addons.glow.hotTakeDuels": {
+    "name": "Hot Take Duels",
+    "purpose": "Pick a side + one-line argument",
+    "category": "social",
+    "place": "Communities",
+    "screen": "HotTakeDuels"
+  },
+  "addons.glow.gratitudeJar": {
+    "name": "Gratitude Jar",
+    "purpose": "Private daily gratitude notes + monthly recap",
+    "category": "social",
+    "place": "Groups",
+    "screen": "GratitudeJar"
+  },
+  "addons.glow.localPulse": {
+    "name": "Local Pulse",
+    "purpose": "Short area-tagged updates that expire",
+    "category": "social",
+    "place": "Explore",
+    "screen": "LocalPulse"
+  },
+  "addons.glow.skillSwap": {
+    "name": "Skill Swap Board",
+    "purpose": "Teach one thing, learn another",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "SkillSwapBoard"
+  },
+  "addons.glow.askBox": {
+    "name": "Ask Box",
+    "purpose": "Questions to a creator, answered publicly",
+    "category": "social",
+    "place": "Creator Studio",
+    "screen": "AskBox"
+  },
+  "addons.glow.memoryLane": {
+    "name": "Memory Lane",
+    "purpose": "Your posts on this day in past years",
+    "category": "social",
+    "place": "Profile",
+    "screen": "MemoryLane"
+  },
+  "addons.glow.goalLadder": {
+    "name": "Goal Ladder",
+    "purpose": "Public goals with milestones friends cheer",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "GoalLadder"
+  },
+  "addons.glow.wishShelf": {
+    "name": "Wish Shelf",
+    "purpose": "Wishlist friends can secretly claim",
+    "category": "social",
+    "place": "Profile",
+    "screen": "WishShelf"
+  },
+  "addons.glow.photoPrompt": {
+    "name": "Photo Prompt Weekly",
+    "purpose": "Weekly photo theme, entries and votes",
+    "category": "social",
+    "place": "Communities",
+    "screen": "PhotoPrompt"
+  },
+  "addons.glow.mentorMatch": {
+    "name": "Mentor Match",
+    "purpose": "Mentors and mentees by topic, session notes",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "MentorMatch"
+  },
+  "addons.glow.hiddenGems": {
+    "name": "Hidden Gems",
+    "purpose": "Recommend and upvote local places",
+    "category": "social",
+    "place": "Explore",
+    "screen": "HiddenGems"
+  },
+  "addons.glow.recipeBox": {
+    "name": "Recipe Box",
+    "purpose": "Structured recipes, saves, cooked-it counter",
+    "category": "social",
+    "place": "Collections",
+    "screen": "RecipeBox"
+  },
+  "addons.glow.bookNook": {
+    "name": "Book Nook",
+    "purpose": "Reading log and your Squad's reading",
+    "category": "social",
+    "place": "Explore",
+    "screen": "BookNook"
+  },
+  "addons.glow.meetupBoard": {
+    "name": "Meetup Board",
+    "purpose": "Small local meetups with RSVP and waitlist",
+    "category": "social",
+    "place": "Communities",
+    "screen": "MeetupBoard"
+  },
+  "addons.glow.collabCanvas": {
+    "name": "Collab Canvas",
+    "purpose": "Shared board, co-authors add tiles in turn",
+    "category": "social",
+    "place": "Creator Studio",
+    "screen": "CollabCanvas"
+  },
+  "addons.glow.officeHours": {
+    "name": "Creator Office Hours",
+    "purpose": "Followers book a creator's weekly slots",
+    "category": "social",
+    "place": "Creator Studio",
+    "screen": "OfficeHours"
+  },
+  "addons.glow.fanMissions": {
+    "name": "Fan Missions",
+    "purpose": "Creator missions, fan proof, points board",
+    "category": "social",
+    "place": "Creator Studio",
+    "screen": "FanMissions"
+  },
+  "addons.glow.moodboards": {
+    "name": "Moodboard Pins",
+    "purpose": "Your media + notes in named boards",
+    "category": "social",
+    "place": "Collections",
+    "screen": "MoodboardPins"
+  },
+  "addons.glow.timeLockPolls": {
+    "name": "Time-Lock Polls",
+    "purpose": "Results hidden until the reveal time",
+    "category": "social",
+    "place": "Feed",
+    "screen": "TimeLockPolls"
+  },
+  "addons.glow.thankYouStories": {
+    "name": "Thank-You Stories",
+    "purpose": "Public thanks, shown once the person approves",
+    "category": "social",
+    "place": "Profile",
+    "screen": "ThankYouStories"
+  },
+  "addons.hush.checkInCircle": {
+    "name": "Check-in Circle",
+    "purpose": "Daily mood check-in in group chats",
+    "category": "social",
+    "place": "Communities",
+    "screen": "CheckInCircle"
+  },
+  "addons.hush.planBoard": {
+    "name": "Plan Board",
+    "purpose": "Shared events + RSVPs in chats",
+    "category": "social",
+    "place": "Groups",
+    "screen": "PlanBoard"
+  },
+  "addons.hush.birthdayBuddy": {
+    "name": "Birthday Buddy",
+    "purpose": "Opt-in birthdays + day-before reminders",
+    "category": "social",
+    "place": "Messages",
+    "screen": "BirthdayBuddy"
+  },
+  "addons.hush.rideRota": {
+    "name": "Ride Rota",
+    "purpose": "Trips with drivers and seats",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "RideRota"
+  },
+  "addons.hush.decisionDice": {
+    "name": "Decision Dice",
+    "purpose": "Vote or roll to decide",
+    "category": "utility",
+    "place": "Groups",
+    "screen": "DecisionDice"
+  },
+  "addons.hush.giftPool": {
+    "name": "Gift Pool",
+    "purpose": "Group gift pledges, no money moves",
+    "category": "social",
+    "place": "Groups",
+    "screen": "GiftPool"
+  },
+  "addons.hush.choreRotation": {
+    "name": "Chore Rotation",
+    "purpose": "Rotating chores in chats",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "ChoreRotation"
+  },
+  "addons.hush.watchQueue": {
+    "name": "Watch Queue",
+    "purpose": "Shared list of shows and movies, votes and ratings",
+    "category": "social",
+    "place": "Collections",
+    "screen": "WatchQueue"
+  },
+  "addons.hush.secretSanta": {
+    "name": "Secret Santa",
+    "purpose": "Gift draw in group chats",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "SecretSanta"
+  },
+  "addons.hush.lendLog": {
+    "name": "Lend Log",
+    "purpose": "Track things lent and borrowed between chat members",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "LendLog"
+  },
+  "addons.hush.habitBuddies": {
+    "name": "Habit Buddies",
+    "purpose": "Shared daily habit with a friend and a joint streak",
+    "category": "social",
+    "place": "Communities",
+    "screen": "HabitBuddies"
+  },
+  "addons.hush.tripPlanner": {
+    "name": "Trip Planner",
+    "purpose": "Day-by-day itinerary in chats",
+    "category": "utility",
+    "place": "Groups",
+    "screen": "TripPlanner"
+  },
+  "addons.hush.emergencyCard": {
+    "name": "Emergency Card",
+    "purpose": "Medical info shared only with chosen Squad friends",
+    "category": "social",
+    "place": "Profile",
+    "screen": "EmergencyCard"
+  },
+  "addons.hush.remindThem": {
+    "name": "Remind Them",
+    "purpose": "Schedule a reminder ping to a friend",
+    "category": "social",
+    "place": "Messages",
+    "screen": "RemindThem"
+  },
+  "addons.hush.meetingNotes": {
+    "name": "Meeting Notes",
+    "purpose": "Chat notes with assigned action items",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "MeetingNotes"
+  },
+  "addons.hush.memoryJar": {
+    "name": "Memory Jar",
+    "purpose": "Save favourite messages into a chat's shared jar",
+    "category": "social",
+    "place": "Messages",
+    "screen": "MemoryJar"
+  },
+  "addons.hush.kindnessStreak": {
+    "name": "Kindness Flame",
+    "purpose": "A kind note to a friend each day, streak per pair",
+    "category": "social",
+    "place": "Messages",
+    "screen": "KindnessStreak"
+  },
+  "addons.hush.quietReply": {
+    "name": "Quiet Reply",
+    "purpose": "Personal away note during chosen hours",
+    "category": "social",
+    "place": "Messages",
+    "screen": "QuietReply"
+  },
+  "addons.hush.confessionBox": {
+    "name": "Confession Box",
+    "purpose": "Anonymous notes inside a group chat; staff can see the sender",
+    "category": "social",
+    "place": "Groups",
+    "screen": "ConfessionBox"
+  },
+  "addons.hush.timeZoneBoard": {
+    "name": "Time Zone Board",
+    "purpose": "Everyone's local time + overlap hours in a chat",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "TimeZoneBoard"
+  },
+  "addons.hush.readLaterShelf": {
+    "name": "Read-Later Shelf",
+    "purpose": "Save links to a chat shelf, mark read",
+    "category": "social",
+    "place": "Collections",
+    "screen": "ReadLaterShelf"
+  },
+  "addons.hush.studySprint": {
+    "name": "Study Sprint",
+    "purpose": "Timed focus sprints in a chat + weekly minutes board",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "StudySprint"
+  },
+  "addons.hush.sharedBudget": {
+    "name": "Shared Budget",
+    "purpose": "Chat budget with category limits; no money moves",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "SharedBudget"
+  },
+  "addons.hush.voteToPin": {
+    "name": "Vote to Pin",
+    "purpose": "Members vote a note into the chat's pin; 50% yes wins",
+    "category": "social",
+    "place": "Groups",
+    "screen": "VoteToPin"
+  },
+  "addons.glow.sunriseNotes": {
+    "name": "Sunrise Notes",
+    "purpose": "Note scheduled for tomorrow's sunrise, shown 24h",
+    "category": "social",
+    "place": "Feed",
+    "screen": "SunriseNotes"
+  },
+  "addons.glow.remixRelay": {
+    "name": "Twist Relay",
+    "purpose": "Chain story, one line per person",
+    "category": "social",
+    "place": "Feed",
+    "screen": "RemixRelays"
+  },
+  "addons.glow.neighbourNod": {
+    "name": "Neighbour Nod",
+    "purpose": "Anonymous nods in your area, revealed when mutual",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "NeighbourNod"
+  },
+  "addons.glow.creatorPollsBoard": {
+    "name": "Creator Polls Board",
+    "purpose": "Pinned community questions + outcome notes",
+    "category": "social",
+    "place": "Creator Studio",
+    "screen": "CreatorPollsBoard"
+  },
+  "addons.glow.complimentCards": {
+    "name": "Compliment Cards",
+    "purpose": "Template cards to friends, optional profile shelf",
+    "category": "social",
+    "place": "Profile",
+    "screen": "ComplimentCards"
+  },
+  "addons.glow.eventCountdowns": {
+    "name": "Event Countdowns",
+    "purpose": "Public countdowns, subscribers get a push the day before",
+    "category": "social",
+    "place": "Explore",
+    "screen": "EventCountdowns"
+  },
+  "addons.glow.playlistPins": {
+    "name": "Playlist Pins",
+    "purpose": "Share song links with a mood tag; others save them; weekly top pins",
+    "category": "social",
+    "place": "Collections",
+    "screen": "PlaylistPins"
+  },
+  "addons.glow.twoTruths": {
+    "name": "Two-Truths Game",
+    "purpose": "Three statements, followers guess the lie",
+    "category": "social",
+    "place": "Feed",
+    "screen": "TwoTruthsGame"
+  },
+  "addons.glow.bucketBoard": {
+    "name": "Bucket Board",
+    "purpose": "Public bucket list, done with a photo, friends say 'me too'",
+    "category": "social",
+    "place": "Profile",
+    "screen": "BucketBoard"
+  },
+  "addons.glow.throwbackThursday": {
+    "name": "Throwback Thursday",
+    "purpose": "Weekly staff prompt; repost one of your old posts with a caption",
+    "category": "social",
+    "place": "Feed",
+    "screen": "ThrowbackThursday"
+  },
+  "addons.glow.vibeSwap": {
+    "name": "Vibe Swap",
+    "purpose": "Monthly random pairs swap one recommendation each",
+    "category": "social",
+    "place": "Communities",
+    "screen": "VibeSwap"
+  },
+  "addons.glow.shoutoutSwap": {
+    "name": "Shoutout Swap",
+    "purpose": "Mutual shoutouts between creators of a similar size",
+    "category": "social",
+    "place": "Creator Studio",
+    "screen": "ShoutoutSwap"
+  },
+  "addons.glow.fitCheck": {
+    "name": "Fit Check",
+    "purpose": "Outfit photo + items, rated on style / colour / vibe",
+    "category": "social",
+    "place": "Feed",
+    "screen": "FitCheck"
+  },
+  "addons.glow.studyNotes": {
+    "name": "Study Notes Exchange",
+    "purpose": "Notes shared with followers; save + upvote",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "StudyNotesExchange"
+  },
+  "addons.glow.petCorner": {
+    "name": "Pet Corner",
+    "purpose": "Pet profiles, follows, Pet of the Week",
+    "category": "social",
+    "place": "Communities",
+    "screen": "PetCorner"
+  },
+  "addons.glow.localDeals": {
+    "name": "Local Deals Board",
+    "purpose": "Area deals with expiry, upvotes, reports",
+    "category": "social",
+    "place": "Explore",
+    "screen": "LocalDealsBoard"
+  },
+  "addons.glow.dailyDoodle": {
+    "name": "Daily Doodle Prompt",
+    "purpose": "Word of the day, one drawing each",
+    "category": "social",
+    "place": "Communities",
+    "screen": "DailyDoodlePrompt"
+  },
+  "addons.glow.creatorMilestones": {
+    "name": "Creator Milestones",
+    "purpose": "100 / 1k / 10k follower cards fans congratulate",
+    "category": "social",
+    "place": "Creator Studio",
+    "screen": "CreatorMilestones"
+  },
+  "addons.glow.curiousCorner": {
+    "name": "Curious Corner",
+    "purpose": "Community Q&A with tags, best answers and points",
+    "category": "social",
+    "place": "Communities",
+    "screen": "CuriousCorner"
+  },
+  "addons.glow.wanderLists": {
+    "name": "Wander Lists",
+    "purpose": "Curated ordered lists of places people can follow",
+    "category": "social",
+    "place": "Explore",
+    "screen": "WanderLists"
+  },
+  "addons.glow.tongueSwap": {
+    "name": "Tongue Swap",
+    "purpose": "Find language exchange buddies",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "TongueSwap"
+  },
+  "addons.glow.lendAHand": {
+    "name": "Lend-a-Hand",
+    "purpose": "Volunteering needs, sign-ups, organiser confirms",
+    "category": "social",
+    "place": "Communities",
+    "screen": "LendAHand"
+  },
+  "addons.hush.nightOwl": {
+    "name": "Night Owl Mode",
+    "purpose": "Hold chat pushes in a quiet window, digest after",
+    "category": "social",
+    "place": "Messages",
+    "screen": "HushNightOwl"
+  },
+  "addons.hush.groupRoles": {
+    "name": "Group Roles",
+    "purpose": "Admin-given role labels in group chats",
+    "category": "social",
+    "place": "Groups",
+    "screen": "HushGroupRoles"
+  },
+  "addons.hush.shopList": {
+    "name": "Shared Shopping List",
+    "purpose": "Chat list with quantities + who bought",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "HushShopList"
+  },
+  "addons.hush.deadlinePolls": {
+    "name": "Polls with Deadlines",
+    "purpose": "Auto-close + result in chat",
+    "category": "social",
+    "place": "Groups",
+    "screen": "HushDeadlinePolls"
+  },
+  "addons.hush.voiceNoteNotes": {
+    "name": "Voice Note Notes",
+    "purpose": "Written summary on your own voice notes",
+    "category": "social",
+    "place": "Messages",
+    "screen": "HushVoiceNoteNotes"
+  },
+  "addons.hush.chatStreak": {
+    "name": "Chat Flame",
+    "purpose": "Days in a row both people messaged",
+    "category": "social",
+    "place": "Messages",
+    "screen": "HushChatStreak"
+  },
+  "addons.hush.expenseCards": {
+    "name": "Expense Cards",
+    "purpose": "Payee cards with UPI IDs shared in chats",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "ExpenseCards"
+  },
+  "addons.hush.houseRules": {
+    "name": "House Rules",
+    "purpose": "Group rules + acknowledgements",
+    "category": "social",
+    "place": "Groups",
+    "screen": "HouseRules"
+  },
+  "addons.hush.placeNoteDrop": {
+    "name": "Place Note Drop",
+    "purpose": "Short-lived 'I'm here until…' notes, no maps",
+    "category": "social",
+    "place": "Messages",
+    "screen": "PlaceNoteDrop"
+  },
+  "addons.hush.countdownTogether": {
+    "name": "Countdown Together",
+    "purpose": "Shared countdowns + push at zero",
+    "category": "social",
+    "place": "Messages",
+    "screen": "CountdownTogether"
+  },
+  "addons.hush.wakeUpBuddy": {
+    "name": "Wake-up Buddy",
+    "purpose": "Wake-up pings to friends + on-time streaks",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "WakeUpBuddy"
+  },
+  "addons.hush.gratitudeRound": {
+    "name": "Gratitude Round",
+    "purpose": "Weekly appreciation round in group chats",
+    "category": "social",
+    "place": "Groups",
+    "screen": "GratitudeRound"
+  },
+  "addons.hush.recipeSwap": {
+    "name": "Recipe Swap Chat",
+    "purpose": "Share recipe cards into chats; members save them",
+    "category": "social",
+    "place": "Communities",
+    "screen": "RecipeSwap"
+  },
+  "addons.hush.workoutPair": {
+    "name": "Workout Log Pair",
+    "purpose": "Two friends log workouts; weekly totals side by side",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "WorkoutPair"
+  },
+  "addons.hush.packingKits": {
+    "name": "Packing Kits",
+    "purpose": "Reusable packing templates shared as chat checklists",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "PackingKits"
+  },
+  "addons.hush.moodWeather": {
+    "name": "Mood Weather",
+    "purpose": "Daily sunny-to-stormy mood + group forecast",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "MoodWeather"
+  },
+  "addons.hush.nightQuestion": {
+    "name": "Question of the Night",
+    "purpose": "Nightly 1:1 conversation-starter; answers unlock together",
+    "category": "social",
+    "place": "Messages",
+    "screen": "NightQuestion"
+  },
+  "addons.hush.lostFound": {
+    "name": "Lost & Found Board",
+    "purpose": "Group lost / found posts with status",
+    "category": "social",
+    "place": "Communities",
+    "screen": "LostFoundBoard"
+  },
+  "addons.hush.silentCheck": {
+    "name": "Silent Check",
+    "purpose": "Ask a friend 'are you ok?'; 'need help' alerts their helpers",
+    "category": "social",
+    "place": "Messages",
+    "screen": "SilentCheck"
+  },
+  "addons.hush.sharedNotesPad": {
+    "name": "Shared Notes Pad",
+    "purpose": "One shared text pad per chat, conflict-safe saves",
+    "category": "social",
+    "place": "Groups",
+    "screen": "SharedNotesPad"
+  },
+  "addons.hush.groupAnniversary": {
+    "name": "Group Anniversary",
+    "purpose": "Yearly reminder with group stats",
+    "category": "social",
+    "place": "Groups",
+    "screen": "GroupAnniversary"
+  },
+  "addons.hush.pollOfPlans": {
+    "name": "Poll of Plans",
+    "purpose": "Vote on 2-4 meetup time slots",
+    "category": "social",
+    "place": "Groups",
+    "screen": "PollOfPlans"
+  },
+  "glow.passport": {
+    "name": "Passport (planned)",
+    "purpose": "Planned master for the passport",
+    "category": "social",
+    "place": "Profile",
+    "status": "planned"
+  },
+  "hush.connect": {
+    "name": "Connect (planned)",
+    "purpose": "Planned master for meeting people in Hush",
+    "category": "social",
+    "place": "Communities",
+    "status": "planned"
+  },
+  "glow.video.long": {
+    "name": "Long videos (planned)",
+    "purpose": "Planned master for long videos",
+    "category": "core",
+    "place": "Posts and video",
+    "status": "planned"
+  },
+  "glow.video.short": {
+    "name": "Short videos (planned)",
+    "purpose": "Planned master for short videos",
+    "category": "core",
+    "place": "Posts and video",
+    "status": "planned"
+  },
+  "glow.audio": {
+    "name": "Audio (planned)",
+    "purpose": "Planned master for audio",
+    "category": "core",
+    "place": "Posts and video",
+    "status": "planned"
+  },
+  "glow.download": {
+    "name": "Downloads (planned)",
+    "purpose": "Planned master for downloads",
+    "category": "core",
+    "place": "Posts and video",
+    "status": "planned"
+  },
+  "hush.work": {
+    "name": "Work (planned)",
+    "purpose": "Planned master for work chats",
+    "category": "social",
+    "place": "Communities",
+    "status": "planned"
+  },
+  "glow.comments": {
+    "name": "Comments (planned name)",
+    "purpose": "Planned master for comments",
+    "category": "core",
+    "place": "Feed",
+    "status": "planned"
+  },
+  "glow.reactions": {
+    "name": "Reactions",
+    "purpose": "More ways to react than a like",
+    "category": "core",
+    "place": "Feed",
+    "status": "planned"
+  },
+  "glow.embed": {
+    "name": "Embeds (planned)",
+    "purpose": "Planned master for posts shown on other sites",
+    "category": "core",
+    "place": "Posts and video",
+    "status": "planned"
+  },
+  "glow.remix": {
+    "name": "Twists (planned)",
+    "purpose": "Planned master for posts made from another post",
+    "category": "core",
+    "place": "Posts and video",
+    "status": "planned"
+  },
+  "accessRequests": {
+    "name": "Access requests",
+    "purpose": "Ask staff for a feature",
+    "category": "core",
+    "place": "Staff"
+  },
+  "access_v2": {
+    "name": "Access layers",
+    "purpose": "Who may use what, by person, plan and role",
+    "category": "core",
+    "place": "Staff"
+  },
+  "actionInbox": {
+    "name": "Asks of you",
+    "purpose": "Messages that ask you for something, found on the phone",
+    "category": "core",
+    "place": "Messages"
+  },
+  "adNumbersFloor": {
+    "name": "Small numbers hidden",
+    "purpose": "Hides exact numbers of very small campaigns",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "addonsHub": {
+    "name": "Extras pages",
+    "purpose": "The pages that list the add-ons",
+    "category": "social",
+    "place": "Explore",
+    "screen": "GlowExtras"
+  },
+  "ads": {
+    "name": "Boosts",
+    "purpose": "Posts shown more for money",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adsDelivery": {
+    "name": "Ad delivery",
+    "purpose": "Why an ad did or did not show",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adsGuide": {
+    "name": "Ads guide",
+    "purpose": "Lessons for advertisers",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adsBudgetChange": {
+    "name": "Campaign budget change",
+    "purpose": "Owners change a running campaign budget: raise by the owner, large raises approved by a second person",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adsManagerApp": {
+    "name": "Ads Manager app",
+    "purpose": "The separate Ads Manager web and mobile app for advertisers",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adsManager": {
+    "name": "Ads Manager",
+    "purpose": "Master switch for advertisers",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adsOutcomeBilling": {
+    "name": "Pay per result",
+    "purpose": "Pay for a lead, install or download",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.compose": {
+    "name": "Post to Glow page",
+    "purpose": "A business posts to Glow from the Ads Manager",
+    "category": "core",
+    "place": "Ads"
+  },
+  "adworks.audiences": {
+    "name": "Saved audiences",
+    "purpose": "Targeting choices a business saves and reuses",
+    "category": "core",
+    "place": "Ads"
+  },
+  "adworks.installs": {
+    "name": "App installs page",
+    "purpose": "Install campaigns and their verified installs",
+    "category": "core",
+    "place": "Ads"
+  },
+  "adworks.creativeLibrary": {
+    "name": "Creative library",
+    "purpose": "All of a business's ads in one place",
+    "category": "core",
+    "place": "Ads"
+  },
+  "adworks.team": {
+    "name": "Team page",
+    "purpose": "People who work on a business account",
+    "category": "core",
+    "place": "Ads"
+  },
+  "adworks.leadsInbox": {
+    "name": "Leads inbox",
+    "purpose": "The leads a business's ads brought in",
+    "category": "core",
+    "place": "Ads"
+  },
+  "adworks.placeRadius": {
+    "name": "Place and radius targeting",
+    "purpose": "Ads aimed at a point and a distance",
+    "category": "core",
+    "place": "Ads"
+  },
+  "adworks.hushLanding": {
+    "name": "Hush business page",
+    "purpose": "The page about Hush for businesses (no ads)",
+    "category": "core",
+    "place": "Ads"
+  },
+  "adworks.planner": {
+    "name": "Campaign planner",
+    "purpose": "A month calendar of a business's campaigns",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.brandSwitch": {
+    "name": "Brand switch",
+    "purpose": "Work on one of a business's brands at a time",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.abTests": {
+    "name": "Compare two ads",
+    "purpose": "Shows which of two works better",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.adLibrary": {
+    "name": "Ad library",
+    "purpose": "Public list of ads",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.advertiserType": {
+    "name": "Advertiser type",
+    "purpose": "Person, business or agency",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.ai": {
+    "name": "Ad suggestions",
+    "purpose": "Suggestions for a campaign",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.appeals": {
+    "name": "Ad appeals",
+    "purpose": "Ask for a second look",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.audienceReport": {
+    "name": "Audience report",
+    "purpose": "Who saw an ad, in groups",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.autosave": {
+    "name": "Autosave",
+    "purpose": "Saves a campaign while it is made",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.learn": {
+    "name": "Ads lessons",
+    "purpose": "Lessons inside Ads Manager",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.looks": {
+    "name": "Ad looks",
+    "purpose": "Ready looks for ads",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.measure": {
+    "name": "Ad results",
+    "purpose": "How an ad did",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.studioCreatives": {
+    "name": "Studio ads",
+    "purpose": "Ads made in Studio",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.teamRoles": {
+    "name": "Team roles",
+    "purpose": "Who may do what in an ad account",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.testEvents": {
+    "name": "Test events",
+    "purpose": "Check that results arrive",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.trustcheck": {
+    "name": "Trustcheck for advertisers",
+    "purpose": "Checks an advertiser's documents",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.trustedSeal": {
+    "name": "Trusted advertiser seal",
+    "purpose": "Shown after the check",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "aiLabels": {
+    "name": "Made with AI label",
+    "purpose": "Marks pictures and videos made with AI",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "ai_abuse": {
+    "name": "Hurtful comments",
+    "purpose": "Folds a hurtful comment; the reader may open it",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "ai_feed": {
+    "name": "Learned feed order",
+    "purpose": "Orders the feed by what people really watch, with our own model",
+    "category": "core",
+    "place": "Feed"
+  },
+  "ai_saathi": {
+    "name": "Better help answers",
+    "purpose": "Saathi finds the right help page more often",
+    "category": "core",
+    "place": "Support"
+  },
+  "ai_search": {
+    "name": "Learned search order",
+    "purpose": "Orders results by what people open",
+    "category": "core",
+    "place": "Explore"
+  },
+  "ai_signup": {
+    "name": "New account check",
+    "purpose": "Lists suspicious new accounts for staff; blocks nobody",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "ai_suggest": {
+    "name": "People you may know",
+    "purpose": "Suggests friends of friends",
+    "category": "core",
+    "place": "Explore"
+  },
+  "algorithmGuide": {
+    "name": "How the feed works",
+    "purpose": "Explains it simply",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "amoledTheme": {
+    "name": "Black appearance",
+    "purpose": "A fully black look that saves battery",
+    "category": "core",
+    "place": "Profile"
+  },
+  "appIcons": {
+    "name": "App icons",
+    "purpose": "Choose the app's icon",
+    "category": "core",
+    "place": "Profile"
+  },
+  "appLinks": {
+    "name": "Get the apps",
+    "purpose": "The download page",
+    "category": "core",
+    "place": "Public pages"
+  },
+  "areaPlans": {
+    "name": "Plans by area",
+    "purpose": "A plan for one state or zone",
+    "category": "future",
+    "place": "Explore",
+    "status": "development"
+  },
+  "assessments": {
+    "name": "Skill tests",
+    "purpose": "Tests with a certificate",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "audienceGrowth": {
+    "name": "Audience growth",
+    "purpose": "Where followers come from",
+    "category": "core",
+    "place": "Creator Studio"
+  },
+  "audioPosts": {
+    "name": "Audio posts",
+    "purpose": "Post a recording",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "autoCaptions": {
+    "name": "Automatic captions",
+    "purpose": "Captions made on our own server",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "autoEdits": {
+    "name": "Suggested cuts",
+    "purpose": "Suggests edits from the video itself",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "billPreview": {
+    "name": "Cost preview",
+    "purpose": "What a saved campaign can cost",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "blinkChains": {
+    "name": "Blink Chains",
+    "purpose": "Friends add frames to one group Blink",
+    "category": "core",
+    "place": "Blinks"
+  },
+  "blinkChoose": {
+    "name": "Who sees a Blink",
+    "purpose": "Choose the people for one Blink",
+    "category": "core",
+    "place": "Blinks"
+  },
+  "blinkRichReplies": {
+    "name": "Rich Blink replies",
+    "purpose": "Answer with a photo, file or voice",
+    "category": "core",
+    "place": "Blinks"
+  },
+  "blinkShots": {
+    "name": "Screenshot notice",
+    "purpose": "The author hears about a screenshot",
+    "category": "core",
+    "place": "Blinks"
+  },
+  "blinkStickers": {
+    "name": "Blink stickers",
+    "purpose": "Quiz, slider, question, countdown and link on a Blink",
+    "category": "core",
+    "place": "Blinks"
+  },
+  "blog": {
+    "name": "The Loopdown and Hush Notes",
+    "purpose": "The blog",
+    "category": "core",
+    "place": "Public pages"
+  },
+  "blueprint": {
+    "name": "Screens from the server",
+    "purpose": "Screens staff can change without an app update",
+    "category": "core",
+    "place": "Settings"
+  },
+  "boostSeen": {
+    "name": "Charged when seen",
+    "purpose": "A boost costs only when it was seen",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "brandDrops": {
+    "name": "Brand Drops",
+    "purpose": "Posts by brands, on their own row",
+    "category": "social",
+    "place": "Explore"
+  },
+  "brandEnquiries": {
+    "name": "Work with me",
+    "purpose": "Brands write to a creator",
+    "category": "core",
+    "place": "Business",
+    "screen": "WorkWithMe"
+  },
+  "broadcastChannels": {
+    "name": "Channels",
+    "purpose": "One person writes, many read",
+    "category": "core",
+    "place": "Communities"
+  },
+  "businessBuzz": {
+    "name": "Local Business Buzz",
+    "purpose": "Checked businesses post news, offers and events",
+    "category": "core",
+    "place": "Business"
+  },
+  "callLinks": {
+    "name": "Call links",
+    "purpose": "A link that lets somebody call you",
+    "category": "core",
+    "place": "Messages",
+    "screen": "CallLinks"
+  },
+  "calls": {
+    "name": "Calls",
+    "purpose": "Voice and video calls",
+    "category": "core",
+    "place": "Messages"
+  },
+  "callsV2": {
+    "name": "Better calls",
+    "purpose": "Reconnects by itself; speaker and earpiece",
+    "category": "core",
+    "place": "Messages"
+  },
+  "canvasPosts": {
+    "name": "Canvas posts",
+    "purpose": "Sound and words on top of a post",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "captionExport": {
+    "name": "Save captions",
+    "purpose": "Download a video's captions",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "captionGuide": {
+    "name": "Caption guide",
+    "purpose": "How to write a caption",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "catalog": {
+    "name": "Feature list",
+    "purpose": "The page that lists features",
+    "category": "future",
+    "place": "Explore",
+    "screen": "Features",
+    "status": "development"
+  },
+  "catchUp": {
+    "name": "All caught up",
+    "purpose": "Says when there are no new posts left",
+    "category": "core",
+    "place": "Feed"
+  },
+  "chatBackup": {
+    "name": "Chat backup",
+    "purpose": "A locked file the person keeps",
+    "category": "core",
+    "place": "Messages"
+  },
+  "chatBubble": {
+    "name": "Chat bubble",
+    "purpose": "A floating way into Hush",
+    "category": "core",
+    "place": "Messages"
+  },
+  "chatCopy": {
+    "name": "Copy text",
+    "purpose": "Copy a message",
+    "category": "core",
+    "place": "Messages"
+  },
+  "chatExport": {
+    "name": "Chat export",
+    "purpose": "Save a chat as a file",
+    "category": "core",
+    "place": "Messages"
+  },
+  "chatGames": {
+    "name": "Games",
+    "purpose": "Master switch for the games in chats",
+    "category": "social",
+    "place": "Messages"
+  },
+  "chatLock": {
+    "name": "Chat lock",
+    "purpose": "A chat opens with the phone's lock",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "chatMedia": {
+    "name": "Photos and videos",
+    "purpose": "Send photos and videos in chats",
+    "category": "core",
+    "place": "Messages"
+  },
+  "chatPrivacyMode": {
+    "name": "Chat privacy mode",
+    "purpose": "Master switch for a chat's privacy options",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "chatSafety": {
+    "name": "Chat safety panel",
+    "purpose": "Block, report or leave from the chat",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "chatbot": {
+    "name": "Help chat",
+    "purpose": "Master switch for the help assistant",
+    "category": "core",
+    "place": "Support"
+  },
+  "collabRequests": {
+    "name": "Collab requests",
+    "purpose": "Ask somebody to make a post together",
+    "category": "core",
+    "place": "Creator Studio",
+    "screen": "CollabRequests"
+  },
+  "colourSearch": {
+    "name": "Search by colour",
+    "purpose": "Find pictures by colour",
+    "category": "core",
+    "place": "Explore"
+  },
+  "comfortSync": {
+    "name": "Accessibility on a new phone",
+    "purpose": "The choices follow the person",
+    "category": "core",
+    "place": "Settings"
+  },
+  "commentFilters": {
+    "name": "Comment filter",
+    "purpose": "Holds comments of strangers and new accounts",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "commentRules": {
+    "name": "Comment rules",
+    "purpose": "Who may mention me; slow mode",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "commentThreads": {
+    "name": "Comment threads",
+    "purpose": "Replies can be folded",
+    "category": "core",
+    "place": "Feed"
+  },
+  "commentsV2": {
+    "name": "Edit and pin comments",
+    "purpose": "Edit your comment; authors pin one",
+    "category": "core",
+    "place": "Feed"
+  },
+  "communityPremiere": {
+    "name": "Community Premiere",
+    "purpose": "Watch a new video together",
+    "category": "social",
+    "place": "Explore"
+  },
+  "communityQuestions": {
+    "name": "Community Questions",
+    "purpose": "Ask a community",
+    "category": "social",
+    "place": "Communities"
+  },
+  "competitions": {
+    "name": "Competitions",
+    "purpose": "Contests with rules and winners",
+    "category": "social",
+    "place": "Explore"
+  },
+  "contactMatch": {
+    "name": "Find by phone number",
+    "purpose": "Only when both people agreed",
+    "category": "core",
+    "place": "Explore"
+  },
+  "copyrightFlow": {
+    "name": "Copyright reports",
+    "purpose": "Report and answer a copyright claim",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "createHub": {
+    "name": "Create",
+    "purpose": "One place to make a post, Blink, Flick or Loop",
+    "category": "core",
+    "place": "Posts and video",
+    "screen": "CreateHub"
+  },
+  "creatorAnalytics": {
+    "name": "Creator numbers",
+    "purpose": "Reach over time",
+    "category": "core",
+    "place": "Creator Studio"
+  },
+  "creatorFees": {
+    "name": "Creator fees",
+    "purpose": "What VibeLoop keeps of each sale",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "creatorGrowth": {
+    "name": "Growth hub",
+    "purpose": "Learning and numbers for creators",
+    "category": "core",
+    "place": "Creator Studio"
+  },
+  "creatorHeart": {
+    "name": "Author's heart",
+    "purpose": "The author marks a comment they liked",
+    "category": "core",
+    "place": "Feed"
+  },
+  "creatorRequests": {
+    "name": "Creator Requests",
+    "purpose": "Ask a creator for a video",
+    "category": "social",
+    "place": "Communities"
+  },
+  "creatorTools": {
+    "name": "Creator tools",
+    "purpose": "Planner and tools without AI",
+    "category": "core",
+    "place": "Creator Studio",
+    "screen": "CreatorTools"
+  },
+  "credits": {
+    "name": "Points",
+    "purpose": "Points, never money",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "cutroomMix": {
+    "name": "Music and voice-over",
+    "purpose": "Mix music and a voice over a video",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "dailyDigest": {
+    "name": "Daily digest",
+    "purpose": "A short list for today",
+    "category": "social",
+    "place": "Explore"
+  },
+  "darkroom": {
+    "name": "Darkroom",
+    "purpose": "Crop, turn, draw and add stickers",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "demoMode": {
+    "name": "Demo without internet",
+    "purpose": "The demo button on the sign-in page",
+    "category": "core",
+    "place": "Settings"
+  },
+  "discover": {
+    "name": "Explore",
+    "purpose": "Find new people and posts",
+    "category": "core",
+    "place": "Explore"
+  },
+  "discoveryReset": {
+    "name": "Start Explore again",
+    "purpose": "Forget what Explore learned",
+    "category": "social",
+    "place": "Explore"
+  },
+  "draftBridge": {
+    "name": "Drafts between sections",
+    "purpose": "Carry a draft from Glow to Hush and back",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "drafts": {
+    "name": "Drafts",
+    "purpose": "Unfinished posts follow the person to another device",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "dswitch": {
+    "name": "Glow and Hush switch",
+    "purpose": "The button that changes section",
+    "category": "core",
+    "place": "Feed"
+  },
+  "dualCamera": {
+    "name": "Two cameras",
+    "purpose": "Front and back camera in one picture",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "duets": {
+    "name": "Side-by-side videos",
+    "purpose": "Film next to somebody's public video",
+    "category": "core",
+    "place": "Posts and video",
+    "screen": "Duet"
+  },
+  "duressPin": {
+    "name": "Decoy PIN",
+    "purpose": "A second PIN that opens an empty vault",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "e2ee": {
+    "name": "End-to-end encryption",
+    "purpose": "Only the two people can read a chat",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "earn": {
+    "name": "Earn",
+    "purpose": "Memberships and creator income",
+    "category": "future",
+    "place": "Money",
+    "screen": "Earnings",
+    "status": "development"
+  },
+  "echoes": {
+    "name": "Echo",
+    "purpose": "Ten-second voice reactions on posts",
+    "category": "core",
+    "place": "Feed"
+  },
+  "editHistory": {
+    "name": "Edited messages",
+    "purpose": "Readers can see the earlier text",
+    "category": "core",
+    "place": "Messages"
+  },
+  "emailOldAddress": {
+    "name": "Old address notice",
+    "purpose": "Tells the old address that the email was changed",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "emergency_info": {
+    "name": "Emergency information",
+    "purpose": "For an emergency; every look is recorded",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "emojiSections": {
+    "name": "Emoji sections",
+    "purpose": "Groups in the reaction list",
+    "category": "social",
+    "place": "Messages"
+  },
+  "emojiSuggest": {
+    "name": "Emoji suggestions",
+    "purpose": "While typing",
+    "category": "social",
+    "place": "Messages"
+  },
+  "extensions": {
+    "name": "Extensions",
+    "purpose": "Where people switch extras on and off",
+    "category": "core",
+    "place": "Profile"
+  },
+  "fadeChat": {
+    "name": "Disappearing messages",
+    "purpose": "Messages that remove themselves",
+    "category": "core",
+    "place": "Messages"
+  },
+  "feedDial": {
+    "name": "Feed Dial",
+    "purpose": "People tune their feed: friends or new people, calm or lively",
+    "category": "core",
+    "place": "Feed"
+  },
+  "feedPrefs": {
+    "name": "Feed preferences",
+    "purpose": "People choose what their feed shows",
+    "category": "core",
+    "place": "Feed",
+    "screen": "FeedPrefs"
+  },
+  "focusRing": {
+    "name": "Focus ring",
+    "purpose": "Shows where the keyboard is",
+    "category": "core",
+    "place": "Settings"
+  },
+  "focusSwitch": {
+    "name": "Focus mode",
+    "purpose": "Mutes the other section",
+    "category": "core",
+    "place": "Feed"
+  },
+  "focusViewing": {
+    "name": "Focus viewing",
+    "purpose": "Hides side panels while watching",
+    "category": "social",
+    "place": "Explore"
+  },
+  "followRequests": {
+    "name": "Follow requests",
+    "purpose": "Private accounts approve followers",
+    "category": "core",
+    "place": "Profile"
+  },
+  "forwardLabel": {
+    "name": "Forwarded",
+    "purpose": "Marks a message that was passed on",
+    "category": "core",
+    "place": "Messages"
+  },
+  "gameRewards": {
+    "name": "Game rewards",
+    "purpose": "Master switch for rewards",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_antakshari": {
+    "name": "Antakshari",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_ashtachamma": {
+    "name": "Ashta Chamma",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_badminton": {
+    "name": "Badminton",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_carrom": {
+    "name": "Carrom",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_carromtarget": {
+    "name": "Carrom Target",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_chess": {
+    "name": "Chess",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_chowkabara": {
+    "name": "Chowka Bara",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_colorsequence": {
+    "name": "Colour Sequence",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_cricket": {
+    "name": "Cricket",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_dotsboxes": {
+    "name": "Dots & Boxes",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_drawguess": {
+    "name": "Draw & Guess",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_emojimystery": {
+    "name": "Emoji Mystery",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_fivestones": {
+    "name": "Five Stones",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_football": {
+    "name": "Football",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_gillidanda": {
+    "name": "Gilli Danda",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_gillidanda2": {
+    "name": "Gilli-Danda",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_kabaddi": {
+    "name": "Mini Kabaddi",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_kabaddi2": {
+    "name": "Kabaddi",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_kancha": {
+    "name": "Kancha Clash",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_khokho": {
+    "name": "Kho Kho Chase",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_lagori": {
+    "name": "Lagori",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_lattu": {
+    "name": "Lattu Spin",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_ludo": {
+    "name": "Ludo",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_maze": {
+    "name": "Maze Escape",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_memory": {
+    "name": "Pair Up",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_mokshapatam": {
+    "name": "Moksha Patam (Snakes & Ladders)",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_nondi": {
+    "name": "Nondi Hop",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_pallanguzhi": {
+    "name": "Pallanguzhi",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_paperboat": {
+    "name": "Paper Boat Race",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_paperplane": {
+    "name": "Paper Plane Throw",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_pocketcarrom": {
+    "name": "Pocket Carrom",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_quizduel": {
+    "name": "Quick Quiz Duel",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_reaction": {
+    "name": "Reaction Race",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_riddles": {
+    "name": "Riddle Battle",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_schoolquiz": {
+    "name": "School Days Quiz",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_snakeladder": {
+    "name": "Snakes & Ladders",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_thisorthat": {
+    "name": "This or That",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_tictactoe": {
+    "name": "Three in a Row",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_volleyball": {
+    "name": "Volleyball",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "game_wordchain": {
+    "name": "Word Chain",
+    "purpose": "A game to play in a chat",
+    "category": "social",
+    "place": "Messages"
+  },
+  "gamingPassport": {
+    "name": "Gaming Passport",
+    "purpose": "Games won and badges",
+    "category": "social",
+    "place": "Profile"
+  },
+  "gifLibrary": {
+    "name": "GIFs",
+    "purpose": "GIFs people uploaded and staff reviewed",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "glowComments": {
+    "name": "Comments",
+    "purpose": "Comment on a post",
+    "category": "core",
+    "place": "Feed"
+  },
+  "glowFadeChat": {
+    "name": "Disappearing messages (Glow)",
+    "purpose": "The same for Glow messages",
+    "category": "core",
+    "place": "Messages"
+  },
+  "glowLikes": {
+    "name": "Likes",
+    "purpose": "Like a post",
+    "category": "core",
+    "place": "Feed"
+  },
+  "glowShares": {
+    "name": "Sharing",
+    "purpose": "Share a post",
+    "category": "core",
+    "place": "Feed"
+  },
+  "groupCallRooms": {
+    "name": "Call rooms",
+    "purpose": "Lobby, host controls and screen sharing",
+    "category": "core",
+    "place": "Groups"
+  },
+  "groupCalls": {
+    "name": "Group calls",
+    "purpose": "Call the whole group",
+    "category": "core",
+    "place": "Groups"
+  },
+  "groupInvites": {
+    "name": "Group invites",
+    "purpose": "Invite by link or QR code",
+    "category": "core",
+    "place": "Groups",
+    "screen": "GroupInvites"
+  },
+  "groupMediaLinks": {
+    "name": "Group files",
+    "purpose": "Only current members can open the files",
+    "category": "core",
+    "place": "Groups"
+  },
+  "groupMessagePush": {
+    "name": "Group notifications",
+    "purpose": "A notice for new group messages",
+    "category": "core",
+    "place": "Groups"
+  },
+  "groupOwnerAccept": {
+    "name": "New group owner",
+    "purpose": "A new owner has to accept",
+    "category": "core",
+    "place": "Groups"
+  },
+  "hapticControls": {
+    "name": "Vibration",
+    "purpose": "Light, strong or none",
+    "category": "core",
+    "place": "Settings"
+  },
+  "hiddenVault": {
+    "name": "Hidden Vault",
+    "purpose": "Chats behind a PIN",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "highlights": {
+    "name": "Blink archive and Glints",
+    "purpose": "Keep old Blinks and show the best on the profile",
+    "category": "core",
+    "place": "Blinks"
+  },
+  "hinglishTyping": {
+    "name": "Hinglish typing",
+    "purpose": "Suggestions for Hindi in Latin letters",
+    "category": "social",
+    "place": "Messages"
+  },
+  "hlsRenditions": {
+    "name": "Smooth video",
+    "purpose": "Video quality follows the connection",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "holidayDates": {
+    "name": "Holiday dates",
+    "purpose": "The list of Indian holidays staff keep",
+    "category": "core",
+    "place": "Staff"
+  },
+  "hoodPlus": {
+    "name": "Hood extras",
+    "purpose": "Events, rules to accept again, reputation",
+    "category": "core",
+    "place": "Communities"
+  },
+  "hoodWatch": {
+    "name": "Hood moderation",
+    "purpose": "Rules, join approval and bans",
+    "category": "core",
+    "place": "Communities"
+  },
+  "hopBack": {
+    "name": "Hop back",
+    "purpose": "Return to where you were in the other section",
+    "category": "core",
+    "place": "Feed"
+  },
+  "hushSettings": {
+    "name": "Hush settings",
+    "purpose": "All chat settings in one place",
+    "category": "core",
+    "place": "Messages"
+  },
+  "hushToGlow": {
+    "name": "Post from a chat",
+    "purpose": "Post your own photo from a chat to Glow",
+    "category": "core",
+    "place": "Messages"
+  },
+  "imageAlt": {
+    "name": "Picture descriptions",
+    "purpose": "People describe their pictures for screen readers",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "importantDigest": {
+    "name": "Important messages",
+    "purpose": "A daily reminder about unread messages, made on the phone",
+    "category": "core",
+    "place": "Messages"
+  },
+  "insights": {
+    "name": "Insights",
+    "purpose": "How posts are doing",
+    "category": "core",
+    "place": "Creator Studio",
+    "screen": "CreatorInsights"
+  },
+  "internships": {
+    "name": "Internships",
+    "purpose": "Internship programme",
+    "category": "future",
+    "place": "Explore",
+    "status": "development"
+  },
+  "jobs": {
+    "name": "Jobs",
+    "purpose": "Job offers and applications",
+    "category": "future",
+    "place": "Explore",
+    "status": "development"
+  },
+  "keepers": {
+    "name": "Keepers",
+    "purpose": "The page of saved posts; Save Stack files them into stacks",
+    "category": "social",
+    "place": "Collections",
+    "screen": "Vault"
+  },
+  "kindNudge": {
+    "name": "Are you sure?",
+    "purpose": "Asks once before a hurtful comment",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "languagePacks": {
+    "name": "Other languages",
+    "purpose": "Translated app, after a native speaker checked it",
+    "category": "core",
+    "place": "Settings"
+  },
+  "leadFormReview": {
+    "name": "Form check",
+    "purpose": "Staff approve a form first",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "leadFormWords": {
+    "name": "Form word rules",
+    "purpose": "A form may not ask for Aadhaar, bank details or health",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "leadForms": {
+    "name": "Lead forms",
+    "purpose": "Forms in an ad",
+    "category": "future",
+    "place": "Ads",
+    "screen": "LeadFormFill",
+    "status": "development"
+  },
+  "learnReadNext": {
+    "name": "Read next",
+    "purpose": "Suggests the next lesson",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "learningCentre": {
+    "name": "Learning Centre",
+    "purpose": "Short lessons",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "levelUp": {
+    "name": "Level Up",
+    "purpose": "Optional help and first steps",
+    "category": "utility",
+    "place": "Extensions",
+    "screen": "Learn"
+  },
+  "library": {
+    "name": "Library",
+    "purpose": "History and saved posts",
+    "category": "social",
+    "place": "Explore",
+    "screen": "Library"
+  },
+  "lifeReel": {
+    "name": "Yearbook",
+    "purpose": "Your VibeLoop story so far",
+    "category": "social",
+    "place": "Profile"
+  },
+  "linkPosts": {
+    "name": "Link posts",
+    "purpose": "Share a link as a post",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "linkPreviews": {
+    "name": "Link previews",
+    "purpose": "A picture and title for a shared link",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "live": {
+    "name": "Live Lane",
+    "purpose": "Find live sessions and be reminded",
+    "category": "future",
+    "place": "Explore",
+    "screen": "LiveRoom",
+    "status": "development"
+  },
+  "liveCamera": {
+    "name": "Live lenses",
+    "purpose": "Lenses drawn over the live camera",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "liveSupport": {
+    "name": "Live support",
+    "purpose": "Answers appear by themselves while support is there",
+    "category": "core",
+    "place": "Support"
+  },
+  "location": {
+    "name": "Location",
+    "purpose": "Master switch for location",
+    "category": "future",
+    "place": "Explore",
+    "status": "development"
+  },
+  "locationDiscovery": {
+    "name": "Location in the feed",
+    "purpose": "Uses the area to order posts",
+    "category": "future",
+    "place": "Explore",
+    "status": "development"
+  },
+  "location_consent": {
+    "name": "Place at sign-in",
+    "purpose": "Asks for the place, by choice",
+    "category": "future",
+    "place": "Explore",
+    "status": "development"
+  },
+  "location_precise": {
+    "name": "Exact place",
+    "purpose": "Keeps the exact point, by choice",
+    "category": "future",
+    "place": "Explore",
+    "status": "development"
+  },
+  "lookRecipes": {
+    "name": "Lens strength",
+    "purpose": "Choose how strong a lens is",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "loopBattles": {
+    "name": "Loop Battles",
+    "purpose": "Two Loops compete for votes",
+    "category": "core",
+    "place": "Loops"
+  },
+  "loopExtras": {
+    "name": "Loop extras",
+    "purpose": "Questions, notes and reports inside a Loop",
+    "category": "core",
+    "place": "Loops"
+  },
+  "loopPulse": {
+    "name": "Loop Pulse",
+    "purpose": "Topics people talk about now",
+    "category": "social",
+    "place": "Explore"
+  },
+  "loopTrails": {
+    "name": "Loop Trails",
+    "purpose": "Posts in an order, as a path",
+    "category": "social",
+    "place": "Explore"
+  },
+  "loops": {
+    "name": "Loops",
+    "purpose": "Series people watch together",
+    "category": "core",
+    "place": "Loops",
+    "screen": "Loops"
+  },
+  "magicFilters": {
+    "name": "Magic filters",
+    "purpose": "Looks our own server applies to a photo",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "marketingPlans": {
+    "name": "Marketing plans",
+    "purpose": "Plans and what was spent",
+    "category": "core",
+    "place": "Staff"
+  },
+  "mediaDownloads": {
+    "name": "Downloads",
+    "purpose": "Save a post's media when its author allows it",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "mediaHelpers": {
+    "name": "Best cover, clean sound",
+    "purpose": "Picks a cover and reduces noise",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "mediaViewer": {
+    "name": "Photo and video viewer",
+    "purpose": "Swipe and zoom through a set",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "membersPosts": {
+    "name": "Members' posts",
+    "purpose": "Posts only members see",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "memeMaker": {
+    "name": "Meme Maker",
+    "purpose": "Put words on a picture",
+    "category": "core",
+    "place": "Posts and video",
+    "screen": "MemeMaker"
+  },
+  "mentionSuggest": {
+    "name": "Mention suggestions",
+    "purpose": "Names appear while typing @",
+    "category": "core",
+    "place": "Feed"
+  },
+  "messageInfo": {
+    "name": "Message info",
+    "purpose": "Who received and who read it",
+    "category": "core",
+    "place": "Messages"
+  },
+  "mineSearch": {
+    "name": "Search my things",
+    "purpose": "Own notes, plans and saved posts in search",
+    "category": "core",
+    "place": "Explore"
+  },
+  "emojiKeyboard": {
+    "name": "Emoji keyboard",
+    "purpose": "Our drawn emojis in chat, comments and posts",
+    "category": "social",
+    "place": "Messages"
+  },
+  "landingHelpAsk": {
+    "name": "Help box on the website",
+    "purpose": "Answers from our help articles only",
+    "category": "core",
+    "place": "Website"
+  },
+  "adworks.adLibraryPublic": {
+    "name": "Public Ad Library",
+    "purpose": "Ads shown in the last 90 days, for anyone",
+    "category": "social",
+    "place": "Website"
+  },
+  "adworks.linkRecheck": {
+    "name": "Ad link re-check",
+    "purpose": "Approved ad links checked again every hour",
+    "category": "core",
+    "place": "Ads"
+  },
+  "uploadHealthGate": {
+    "name": "Upload health check",
+    "purpose": "Refuse videos the server cannot process now",
+    "category": "core",
+    "place": "Uploads"
+  },
+  "searchMoreTypes": {
+    "name": "Jobs and businesses in search",
+    "purpose": "Open jobs and business pages in Glow search",
+    "category": "social",
+    "place": "Search"
+  },
+  "partnerHubRoles": {
+    "name": "More business team roles",
+    "purpose": "Marketing manager and customer support in a business team",
+    "category": "core",
+    "place": "Ads"
+  },
+  "adPools": {
+    "name": "House and external ads",
+    "purpose": "Our own products advertised apart, never charged",
+    "category": "core",
+    "place": "Admin"
+  },
+  "adZones": {
+    "name": "Ad zones",
+    "purpose": "Places with their own advertising rules",
+    "category": "core",
+    "place": "Admin"
+  },
+  "adCoupons": {
+    "name": "Ad promo codes",
+    "purpose": "Codes that give a business ad credit, approved by two people",
+    "category": "core",
+    "place": "Ads"
+  },
+  "bizWebhooks": {
+    "name": "Business webhooks",
+    "purpose": "Signed messages to a business's own server when a lead arrives",
+    "category": "core",
+    "place": "Ads"
+  },
+  "adGroups": {
+    "name": "Ad groups",
+    "purpose": "Groups of ads inside a campaign, each narrowing who sees it",
+    "category": "core",
+    "place": "Ads"
+  },
+  "mojiFavs": {
+    "name": "Favourite BubbleMojis",
+    "purpose": "Kept on the phone",
+    "category": "social",
+    "place": "Messages"
+  },
+  "momentCards": {
+    "name": "Moment cards",
+    "purpose": "Share a video from one point",
+    "category": "social",
+    "place": "Explore"
+  },
+  "money": {
+    "name": "Money",
+    "purpose": "Master switch for every payment",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "moodCircle": {
+    "name": "Who sees a Mood",
+    "purpose": "Choose, hide and mute",
+    "category": "core",
+    "place": "Moods"
+  },
+  "moodDiscovery": {
+    "name": "Explore by mood",
+    "purpose": "Posts that fit a mood",
+    "category": "social",
+    "place": "Explore"
+  },
+  "moodMedia": {
+    "name": "Photo and video Moods",
+    "purpose": "Moods with a photo or video",
+    "category": "core",
+    "place": "Moods"
+  },
+  "moodPick": {
+    "name": "Look for the mood",
+    "purpose": "Suggests a look by mood, time and weather",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "moodRing": {
+    "name": "Mood Ring",
+    "purpose": "The current Mood colours the picture's ring",
+    "category": "core",
+    "place": "Feed"
+  },
+  "moodSearch": {
+    "name": "Search by mood",
+    "purpose": "Find posts by mood",
+    "category": "core",
+    "place": "Explore"
+  },
+  "myPlans": {
+    "name": "My plans",
+    "purpose": "Own notes and plans",
+    "category": "social",
+    "place": "Profile"
+  },
+  "navV2": {
+    "name": "New tabs",
+    "purpose": "The other set of tabs",
+    "category": "core",
+    "place": "Settings"
+  },
+  "nearby": {
+    "name": "Nearby",
+    "purpose": "People and posts near you",
+    "category": "future",
+    "place": "Explore",
+    "screen": "Nearby",
+    "status": "development"
+  },
+  "news": {
+    "name": "Fresh Wire",
+    "purpose": "News page",
+    "category": "core",
+    "place": "Public pages"
+  },
+  "notInterested": {
+    "name": "Not interested",
+    "purpose": "Hide a post and see less like it",
+    "category": "core",
+    "place": "Feed"
+  },
+  "noticeGrouping": {
+    "name": "Grouped notices",
+    "purpose": "Similar notices become one",
+    "category": "core",
+    "place": "Notifications"
+  },
+  "onboardingV2": {
+    "name": "Welcome steps",
+    "purpose": "First steps for new people",
+    "category": "core",
+    "place": "Settings"
+  },
+  "oneTap": {
+    "name": "OneTap",
+    "purpose": "Master switch for ordering in one place",
+    "category": "future",
+    "place": "OneTap",
+    "status": "development"
+  },
+  "oneTapDeals": {
+    "name": "OneTap Deals",
+    "purpose": "Offers of partners",
+    "category": "future",
+    "place": "OneTap",
+    "status": "planned"
+  },
+  "oneTapFlights": {
+    "name": "OneTap Flights",
+    "purpose": "Book a flight",
+    "category": "future",
+    "place": "OneTap",
+    "status": "planned"
+  },
+  "oneTapFood": {
+    "name": "OneTap Food",
+    "purpose": "Order food",
+    "category": "future",
+    "place": "OneTap",
+    "status": "development"
+  },
+  "oneTapGifts": {
+    "name": "OneTap Gifts",
+    "purpose": "Send a gift",
+    "category": "future",
+    "place": "OneTap",
+    "status": "planned"
+  },
+  "oneTapGrocery": {
+    "name": "OneTap Grocery",
+    "purpose": "Order groceries",
+    "category": "future",
+    "place": "OneTap",
+    "status": "planned"
+  },
+  "oneTapHotels": {
+    "name": "OneTap Hotels",
+    "purpose": "Book a hotel",
+    "category": "future",
+    "place": "OneTap",
+    "status": "planned"
+  },
+  "oneTapOrders": {
+    "name": "OneTap Orders",
+    "purpose": "The person's orders in one list",
+    "category": "future",
+    "place": "OneTap",
+    "status": "development"
+  },
+  "oneTapParcel": {
+    "name": "OneTap Parcel",
+    "purpose": "Send a parcel",
+    "category": "future",
+    "place": "OneTap",
+    "status": "planned"
+  },
+  "oneTapRide": {
+    "name": "OneTap Rides",
+    "purpose": "Book a ride",
+    "category": "future",
+    "place": "OneTap",
+    "status": "development"
+  },
+  "orbit": {
+    "name": "Orbit Map",
+    "purpose": "Friends share where they are",
+    "category": "future",
+    "place": "Explore",
+    "status": "development"
+  },
+  "orbitPrecise": {
+    "name": "Precise Orbit",
+    "purpose": "The exact place instead of a rough one",
+    "category": "future",
+    "place": "Explore",
+    "status": "development"
+  },
+  "outbox": {
+    "name": "Offline outbox",
+    "purpose": "Messages wait until there is a connection",
+    "category": "core",
+    "place": "Messages"
+  },
+  "paidLoops": {
+    "name": "Paid Loops",
+    "purpose": "Loops people pay for",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "partnerReviews": {
+    "name": "Partner reviews",
+    "purpose": "Reviews of OneTap partners",
+    "category": "future",
+    "place": "OneTap",
+    "status": "development"
+  },
+  "passkeys": {
+    "name": "Passkeys",
+    "purpose": "Sign in without a password",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "passwordChange": {
+    "name": "Change password",
+    "purpose": "Change or reset the password",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "payouts": {
+    "name": "Payouts",
+    "purpose": "Money to creators",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "personBilling": {
+    "name": "A person's billing",
+    "purpose": "One person's payments, for finance staff",
+    "category": "core",
+    "place": "Staff"
+  },
+  "personas": {
+    "name": "Personas",
+    "purpose": "Public, close-friends and work side of one profile",
+    "category": "core",
+    "place": "Profile"
+  },
+  "phoneColors": {
+    "name": "Own colours",
+    "purpose": "Choose colours kept on this phone",
+    "category": "core",
+    "place": "Profile"
+  },
+  "phrasebook": {
+    "name": "Phrasebook",
+    "purpose": "Ready phrases",
+    "category": "social",
+    "place": "Messages"
+  },
+  "piiEncrypted": {
+    "name": "Protected email and phone",
+    "purpose": "Looks people up without reading the plain value",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "places": {
+    "name": "Places",
+    "purpose": "Search a place and show a small map",
+    "category": "social",
+    "place": "Explore"
+  },
+  "plainMode": {
+    "name": "Plain mode",
+    "purpose": "A simpler look",
+    "category": "core",
+    "place": "Settings"
+  },
+  "platformFees": {
+    "name": "Platform fee",
+    "purpose": "VibeLoop's share of an order",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "polls": {
+    "name": "Polls",
+    "purpose": "Vote in a chat",
+    "category": "core",
+    "place": "Messages"
+  },
+  "post2chat": {
+    "name": "Share to a chat",
+    "purpose": "Send a post into a chat",
+    "category": "core",
+    "place": "Feed"
+  },
+  "postArchive": {
+    "name": "Post archive",
+    "purpose": "Hide own posts without deleting them",
+    "category": "core",
+    "place": "Profile",
+    "screen": "PostArchive"
+  },
+  "postInteractionControls": {
+    "name": "Likes and comments per post",
+    "purpose": "Authors switch likes or comments off for one post",
+    "category": "core",
+    "place": "Feed"
+  },
+  "posterMaker": {
+    "name": "Poster Maker",
+    "purpose": "Make a poster in the app",
+    "category": "core",
+    "place": "Posts and video",
+    "screen": "PosterMaker"
+  },
+  "prefsBackup": {
+    "name": "Settings backup",
+    "purpose": "A locked file of the app's settings",
+    "category": "core",
+    "place": "Settings"
+  },
+  "priceCompare": {
+    "name": "Compare prices",
+    "purpose": "The same thing at several partners",
+    "category": "future",
+    "place": "OneTap",
+    "status": "development"
+  },
+  "proPassport": {
+    "name": "Professional Passport",
+    "purpose": "Certificates and skills",
+    "category": "social",
+    "place": "Profile"
+  },
+  "productReviews": {
+    "name": "Product reviews",
+    "purpose": "Reviews of products people bought",
+    "category": "core",
+    "place": "Business"
+  },
+  "professionPlans": {
+    "name": "Plans by profession",
+    "purpose": "Plans for one profession",
+    "category": "future",
+    "place": "Explore",
+    "status": "development"
+  },
+  "promos": {
+    "name": "VibeLoop news cards",
+    "purpose": "Cards about VibeLoop itself",
+    "category": "core",
+    "place": "Public pages"
+  },
+  "publicGroups": {
+    "name": "Public groups",
+    "purpose": "Groups anybody can find and join",
+    "category": "core",
+    "place": "Groups"
+  },
+  "publicSite.discover": {
+    "name": "Public Explore",
+    "purpose": "Public posts on the website",
+    "category": "core",
+    "place": "Public pages"
+  },
+  "publicSite.embed": {
+    "name": "Posts on other sites",
+    "purpose": "Show a public post on another website",
+    "category": "core",
+    "place": "Public pages"
+  },
+  "publicSite.player": {
+    "name": "Public player",
+    "purpose": "Watch a public video without an account",
+    "category": "core",
+    "place": "Public pages"
+  },
+  "publicSite.webApp": {
+    "name": "Web app",
+    "purpose": "VibeLoop in the browser",
+    "category": "core",
+    "place": "Public pages"
+  },
+  "push": {
+    "name": "Notifications",
+    "purpose": "Notices on the phone",
+    "category": "core",
+    "place": "Notifications"
+  },
+  "pushBundles": {
+    "name": "Bundled notices",
+    "purpose": "Glow notices arrive together",
+    "category": "core",
+    "place": "Notifications"
+  },
+  "pushCounts": {
+    "name": "Message count",
+    "purpose": "A notice says how many messages wait",
+    "category": "core",
+    "place": "Notifications"
+  },
+  "qrTokens": {
+    "name": "QR invites",
+    "purpose": "QR codes that end and have one purpose",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "questionPosts": {
+    "name": "Question posts",
+    "purpose": "Ask a question as a post",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "quickPolish": {
+    "name": "Quick Polish",
+    "purpose": "Corrects grammar on the phone",
+    "category": "social",
+    "place": "Messages"
+  },
+  "quietDays": {
+    "name": "Quiet hours per night",
+    "purpose": "Each night can have its own times",
+    "category": "core",
+    "place": "Notifications"
+  },
+  "quietHoldDeliver": {
+    "name": "After quiet hours",
+    "purpose": "Held notices arrive as one summary",
+    "category": "core",
+    "place": "Notifications"
+  },
+  "quietKeyboard": {
+    "name": "Quiet keyboard",
+    "purpose": "No typing suggestions in the vault",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "readReceipts": {
+    "name": "Read receipts",
+    "purpose": "Shows that a message was read",
+    "category": "core",
+    "place": "Messages"
+  },
+  "realmark": {
+    "name": "RealMark",
+    "purpose": "Mark for real pictures",
+    "category": "future",
+    "place": "Profile",
+    "status": "development"
+  },
+  "realtime": {
+    "name": "Live messages",
+    "purpose": "Messages arrive at once",
+    "category": "core",
+    "place": "Messages"
+  },
+  "recall": {
+    "name": "Recall",
+    "purpose": "Own memories",
+    "category": "social",
+    "place": "Profile",
+    "screen": "Recall"
+  },
+  "regionalCommunities": {
+    "name": "Regional Hoods",
+    "purpose": "A Hood can belong to a state or district",
+    "category": "core",
+    "place": "Communities"
+  },
+  "relatedPosts": {
+    "name": "More like this",
+    "purpose": "Similar posts under a post",
+    "category": "core",
+    "place": "Feed"
+  },
+  "remarks": {
+    "name": "Remarks",
+    "purpose": "Short notes from staff on a screen",
+    "category": "core",
+    "place": "Settings"
+  },
+  "reviews": {
+    "name": "Reviews",
+    "purpose": "Master switch for reviews",
+    "category": "core",
+    "place": "Business"
+  },
+  "rewardBadge": {
+    "name": "Badge rewards",
+    "purpose": "Win a badge",
+    "category": "social",
+    "place": "Messages"
+  },
+  "rewardCash": {
+    "name": "Cash rewards",
+    "purpose": "Win money",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "rewardCoupon": {
+    "name": "Coupon rewards",
+    "purpose": "Win a coupon",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "rewardGift": {
+    "name": "Gift rewards",
+    "purpose": "Win a gift",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "rewardSkin": {
+    "name": "Skin rewards",
+    "purpose": "Win a look for a game",
+    "category": "social",
+    "place": "Messages"
+  },
+  "richReplies": {
+    "name": "Picture comments",
+    "purpose": "Comment with a photo or a VibeMoji",
+    "category": "core",
+    "place": "Feed"
+  },
+  "roomTemplates": {
+    "name": "Room templates",
+    "purpose": "Several rooms from one template",
+    "category": "core",
+    "place": "Groups"
+  },
+  "rtlLayout": {
+    "name": "Right-to-left layout",
+    "purpose": "For Urdu, Kashmiri and Sindhi",
+    "category": "core",
+    "place": "Settings"
+  },
+  "saathiVoice": {
+    "name": "Saathi's voice",
+    "purpose": "Talk to the help assistant",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "safeSearch": {
+    "name": "Safe search",
+    "purpose": "Keeps adult results out",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "safetyRules": {
+    "name": "Safety rules",
+    "purpose": "Rules that alert staff",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "safetyWords": {
+    "name": "Word check",
+    "purpose": "Marks public text for staff to look at",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "postsSave": {
+    "name": "Save to account",
+    "purpose": "Saving posts and Flicks to your account (new saves; removing a save always works)",
+    "category": "core",
+    "place": "Posts and Flicks"
+  },
+  "savedHub": {
+    "name": "Starred messages",
+    "purpose": "Starred messages beside saved posts",
+    "category": "core",
+    "place": "Messages"
+  },
+  "savedSearches": {
+    "name": "Saved searches",
+    "purpose": "Keep a search",
+    "category": "core",
+    "place": "Explore"
+  },
+  "scheduledLive": {
+    "name": "Scheduled live",
+    "purpose": "Announce a live session",
+    "category": "future",
+    "place": "Explore",
+    "status": "development"
+  },
+  "screenProtection": {
+    "name": "Screen protection",
+    "purpose": "Blocks screenshots where it is on",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "sealed": {
+    "name": "Sealed messages",
+    "purpose": "New encryption for chats",
+    "category": "future",
+    "place": "Safety and account",
+    "status": "development"
+  },
+  "sealedGroups": {
+    "name": "Sealed groups",
+    "purpose": "The same for groups",
+    "category": "future",
+    "place": "Safety and account",
+    "status": "development"
+  },
+  "sealsGlow": {
+    "name": "Seals in Glow",
+    "purpose": "Shows seals in Glow",
+    "category": "social",
+    "place": "Profile"
+  },
+  "sealsHush": {
+    "name": "Seals in Hush",
+    "purpose": "Shows seals in Hush",
+    "category": "social",
+    "place": "Profile"
+  },
+  "searchV2": {
+    "name": "Search",
+    "purpose": "Finds people in spite of typing errors",
+    "category": "core",
+    "place": "Explore"
+  },
+  "sendLater": {
+    "name": "Send later",
+    "purpose": "Choose when a message goes out",
+    "category": "core",
+    "place": "Messages"
+  },
+  "settingsHealth": {
+    "name": "Settings check",
+    "purpose": "Shows settings that contradict each other",
+    "category": "core",
+    "place": "Staff"
+  },
+  "settingsSearch": {
+    "name": "Search settings",
+    "purpose": "Find a setting by typing",
+    "category": "core",
+    "place": "Settings"
+  },
+  "sfAnimatedText": {
+    "name": "Moving text",
+    "purpose": "Text that moves",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "sfAutoLocation": {
+    "name": "Automatic place",
+    "purpose": "Fills in the place",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "sfAutoTime": {
+    "name": "Automatic time",
+    "purpose": "Fills in the time",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "sfCustomTemplates": {
+    "name": "Own templates",
+    "purpose": "Save an overlay",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "sfDate": {
+    "name": "Date",
+    "purpose": "Date on a photo",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "sfFestival": {
+    "name": "Festival",
+    "purpose": "Festival overlays",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "sfLocation": {
+    "name": "Place",
+    "purpose": "A place the person types",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "sfMood": {
+    "name": "Mood",
+    "purpose": "Mood overlays",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "sfMultilingual": {
+    "name": "Other languages",
+    "purpose": "Overlays in other languages",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "sfSmartText": {
+    "name": "Smart text",
+    "purpose": "Words that fit the photo",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "sfTime": {
+    "name": "Time",
+    "purpose": "Time on a photo",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "sfWeather": {
+    "name": "Weather",
+    "purpose": "Weather overlay",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "sfWeatherInfo": {
+    "name": "Weather details",
+    "purpose": "More about the weather",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "shareProfileCard": {
+    "name": "Profile card",
+    "purpose": "Share a profile with a QR code",
+    "category": "core",
+    "place": "Profile"
+  },
+  "shoppingTags": {
+    "name": "Product tags",
+    "purpose": "Tag your own products on a post",
+    "category": "core",
+    "place": "Business"
+  },
+  "short_id": {
+    "name": "Short ID",
+    "purpose": "A five-character public ID",
+    "category": "core",
+    "place": "Profile"
+  },
+  "short_id_search": {
+    "name": "Search by ID",
+    "purpose": "Find a person by their ID",
+    "category": "core",
+    "place": "Profile"
+  },
+  "showNotReady": {
+    "name": "Not ready notices",
+    "purpose": "For testers only",
+    "category": "core",
+    "place": "Settings"
+  },
+  "silentMessages": {
+    "name": "Silent message",
+    "purpose": "Arrives without a sound",
+    "category": "core",
+    "place": "Messages"
+  },
+  "skillJourney": {
+    "name": "Skill Journey",
+    "purpose": "Learn something in steps",
+    "category": "social",
+    "place": "Explore"
+  },
+  "slashCommands": {
+    "name": "Slash commands",
+    "purpose": "Type / for a quick action",
+    "category": "social",
+    "place": "Messages"
+  },
+  "smartChips": {
+    "name": "Reply suggestions",
+    "purpose": "Short answers to tap",
+    "category": "social",
+    "place": "Messages"
+  },
+  "smartFilters": {
+    "name": "Smart Filters",
+    "purpose": "Master switch for words, time and place on a photo",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "smartFolders": {
+    "name": "Chat folders",
+    "purpose": "Unread and muted chats in their own folders",
+    "category": "core",
+    "place": "Messages"
+  },
+  "smartReplyChoice": {
+    "name": "Turn off suggestions",
+    "purpose": "The person's own switch",
+    "category": "social",
+    "place": "Messages"
+  },
+  "snaps": {
+    "name": "Zaps",
+    "purpose": "Photos that open one time",
+    "category": "core",
+    "place": "Messages"
+  },
+  "socOriginals": {
+    "name": "Secret Cheer, First 100 Club, Color Day, 60-Second Fame",
+    "purpose": "Four small social features behind one switch",
+    "category": "social",
+    "place": "Explore",
+    "screen": "Cheers"
+  },
+  "soundClips": {
+    "name": "Sound clips",
+    "purpose": "Cut a song, or take the sound out of a video",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "sounds": {
+    "name": "Sound library",
+    "purpose": "Sounds for posts",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "speakUp": {
+    "name": "Speak Up",
+    "purpose": "Report something to staff",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "speechInput": {
+    "name": "Voice typing",
+    "purpose": "Speak instead of typing, on our own server",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "speechOutput": {
+    "name": "Read aloud",
+    "purpose": "Reads text aloud, on our own server",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "staff_scopes": {
+    "name": "Staff limits",
+    "purpose": "What each staff member may do",
+    "category": "core",
+    "place": "Staff"
+  },
+  "statuses": {
+    "name": "Moods",
+    "purpose": "Short updates that end after 24 hours",
+    "category": "core",
+    "place": "Moods"
+  },
+  "stickerStudio": {
+    "name": "Own stickers",
+    "purpose": "People make their own stickers",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "store": {
+    "name": "Stash",
+    "purpose": "A creator's shop",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "storyViewers": {
+    "name": "Who watched",
+    "purpose": "List of people who saw a Blink",
+    "category": "core",
+    "place": "Blinks"
+  },
+  "studioFx": {
+    "name": "Studio effects",
+    "purpose": "Video effects made on our server",
+    "category": "core",
+    "place": "Posts and video",
+    "screen": "StudioFx"
+  },
+  "studioJobs": {
+    "name": "Studio exports",
+    "purpose": "Queue for big exports and conversions",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "subscriptions": {
+    "name": "Backstage Pass",
+    "purpose": "Paid plans",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "supportRules": {
+    "name": "Support rules",
+    "purpose": "Sorts new support tickets",
+    "category": "core",
+    "place": "Support"
+  },
+  "swipeWorlds": {
+    "name": "Swipe between Glow and Hush",
+    "purpose": "Swipe to change section",
+    "category": "core",
+    "place": "Feed"
+  },
+  "tabEditor": {
+    "name": "Edit tabs",
+    "purpose": "Move or hide the optional tabs",
+    "category": "core",
+    "place": "Profile"
+  },
+  "teamSpaces": {
+    "name": "Team groups",
+    "purpose": "A group where only captains share files",
+    "category": "core",
+    "place": "Groups"
+  },
+  "ticketAutoCategory": {
+    "name": "Ticket subject",
+    "purpose": "Suggests a subject for a ticket",
+    "category": "core",
+    "place": "Support"
+  },
+  "timeBox": {
+    "name": "Time box",
+    "purpose": "A short list that ends",
+    "category": "social",
+    "place": "Explore"
+  },
+  "tips": {
+    "name": "Props",
+    "purpose": "Tips for creators",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "topicFollow": {
+    "name": "Follow a topic",
+    "purpose": "Follow a hashtag, not only people",
+    "category": "core",
+    "place": "Feed"
+  },
+  "towns": {
+    "name": "Hoods",
+    "purpose": "Communities around a subject",
+    "category": "core",
+    "place": "Communities"
+  },
+  "translation": {
+    "name": "Translation",
+    "purpose": "Translates on our own server",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "transparencyReport": {
+    "name": "Transparency report",
+    "purpose": "Public numbers for each half year",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "trendcheck": {
+    "name": "What's In",
+    "purpose": "A list of which features are ready: for staff",
+    "category": "future",
+    "place": "Explore",
+    "status": "development"
+  },
+  "trust": {
+    "name": "Trust and Seals",
+    "purpose": "Master switch for seals on profiles",
+    "category": "social",
+    "place": "Profile"
+  },
+  "trustVault": {
+    "name": "Trust documents",
+    "purpose": "Where the documents are kept, locked",
+    "category": "future",
+    "place": "Profile",
+    "status": "development"
+  },
+  "trustcheck": {
+    "name": "Trustcheck",
+    "purpose": "Checks a business or person before a seal",
+    "category": "future",
+    "place": "Profile",
+    "status": "development"
+  },
+  "typing": {
+    "name": "Typing",
+    "purpose": "Shows that somebody is writing",
+    "category": "core",
+    "place": "Messages"
+  },
+  "unreadBrief": {
+    "name": "Catch up",
+    "purpose": "Short list of unread messages, made on the phone",
+    "category": "core",
+    "place": "Messages"
+  },
+  "vaultTap": {
+    "name": "Hide the vault",
+    "purpose": "Three taps close the open vault",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "vibeLite": {
+    "name": "Lite mode",
+    "purpose": "Uses less data",
+    "category": "core",
+    "place": "Settings"
+  },
+  "videoGuide": {
+    "name": "Video guide",
+    "purpose": "How to make a video",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "videoRender": {
+    "name": "Video processing",
+    "purpose": "Cuts and prepares videos on our server",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "videoTimeline": {
+    "name": "Video timeline",
+    "purpose": "Edit a video in steps",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "viewOnce": {
+    "name": "View once",
+    "purpose": "A message that opens one time",
+    "category": "core",
+    "place": "Messages"
+  },
+  "voiceNotes": {
+    "name": "Voice messages",
+    "purpose": "Send a recording",
+    "category": "core",
+    "place": "Messages"
+  },
+  "voiceTranscripts": {
+    "name": "Voice as text",
+    "purpose": "Read a voice message, made on our server",
+    "category": "core",
+    "place": "Messages"
+  },
+  "vouches": {
+    "name": "Vouches",
+    "purpose": "Reviews of creators",
+    "category": "core",
+    "place": "Business"
+  },
+  "wallet": {
+    "name": "Wallet credits",
+    "purpose": "Credits to spend, not cash",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "watchEvents": {
+    "name": "Watch time",
+    "purpose": "Counts views and watch time",
+    "category": "core",
+    "place": "Feed"
+  },
+  "watchParty": {
+    "name": "Watch together",
+    "purpose": "Watch a Flick at the same time",
+    "category": "social",
+    "place": "Messages"
+  },
+  "wellbeing": {
+    "name": "Wellbeing",
+    "purpose": "Daily limit, breaks and quiet time",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "winnerDetails": {
+    "name": "Winner details",
+    "purpose": "What a winner must give to receive a prize",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "worthit": {
+    "name": "WorthIt",
+    "purpose": "A product somebody named on a post",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "worthitBest": {
+    "name": "WorthIt best list",
+    "purpose": "The best rated",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "worthitReviews": {
+    "name": "WorthIt reviews",
+    "purpose": "Reviews of it",
+    "category": "utility",
+    "place": "Extensions"
+  },
+  "worthitShops": {
+    "name": "WorthIt shops",
+    "purpose": "Where a product is sold",
+    "category": "future",
+    "place": "OneTap",
+    "status": "development"
+  },
+  "officialMeetings": {
+    "name": "Official meetings",
+    "purpose": "Checked meetings with staff",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "appLayoutV2": {
+    "name": "New app layout (Hush tabs)",
+    "purpose": "Hush: Chats, Updates, Calls, Communities and You as bottom tabs; nothing removed",
+    "category": "core",
+    "place": "Hush",
+    "screen": "Chats"
+  },
+  "postVersions": {
+    "name": "Media versions after posting",
+    "purpose": "Replacing a posted Drop's photos or videos keeps the post, its likes and comments, and keeps the old media as a version",
+    "category": "future",
+    "place": "Create and edit",
+    "status": "development"
+  },
+  "draftsRecovery": {
+    "name": "Draft recovery",
+    "purpose": "The composer keeps a copy on the phone and offers to continue after a close, a crash or a restart, offline too",
+    "category": "future",
+    "place": "Create and edit",
+    "status": "development"
+  },
+  "creatorTaxDocs": {
+    "name": "Yearly earnings summary",
+    "purpose": "A creator's April to March totals for their tax filing",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "liveTickets": {
+    "name": "Live tickets",
+    "purpose": "A host sells tickets for a scheduled live",
+    "category": "future",
+    "place": "Money",
+    "status": "development"
+  },
+  "adworks.qrConnect": {
+    "name": "Campaign QR codes",
+    "purpose": "A QR code for an approved ad that opens its own website, app, group or lead form",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "landingContact": {
+    "name": "Website contact form",
+    "purpose": "The contact page and its form; shows within a minute",
+    "category": "core",
+    "place": "Website"
+  },
+  "landingLogin": {
+    "name": "Website sign-in",
+    "purpose": "Log in on the website; the app is not affected; shows within a minute",
+    "category": "core",
+    "place": "Website"
+  },
+  "landingSignup": {
+    "name": "Website sign-up",
+    "purpose": "Join on the website; the app is not affected; shows within a minute",
+    "category": "core",
+    "place": "Website"
+  },
+  "landingTour": {
+    "name": "Website screen tour",
+    "purpose": "The moving app screens on Home and Features; shows within a minute",
+    "category": "core",
+    "place": "Website"
+  },
+  "landingFaq": {
+    "name": "Website questions",
+    "purpose": "The FAQ sections of the website; shows within a minute",
+    "category": "core",
+    "place": "Website"
+  },
+  "landingOtherApps": {
+    "name": "Website other apps",
+    "purpose": "The Nxa Ride cards and footer column; shows within a minute",
+    "category": "core",
+    "place": "Website"
+  },
+  "blinkReposts": {
+    "name": "Repost a Blink",
+    "purpose": "Repost a public Blink with credit to its author; authors can turn it off",
+    "category": "social",
+    "place": "Blinks",
+    "screen": "Sparks"
+  }
 }

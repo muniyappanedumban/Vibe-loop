@@ -249,3 +249,4 @@
 /admin/learn-route/listings/{lid}/reject
 /admin/learn-route/listings/{lid}/archive
 /admin/learn-route/listings/{lid}/restore
+/admin/features/where-events/{eid}

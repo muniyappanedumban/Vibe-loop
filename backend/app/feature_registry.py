@@ -351,6 +351,8 @@ META.update({"prefsBackup": ("core", "vibeloop4", "normal", [])})   # curated 02
 META.update({"supportRules": ("core", "vibeloop6", "normal", [])})   # R67 support ticket rules (staff)
 META.update({"personBilling": ("money", "vibeloop6", "normal", [])})   # R67 one person's billing (staff)
 META.update({"creatorFees": ("money", "vibeloop6", "money", ["money"])})   # R137 creator fees card in Earn
+META.update({"creatorTaxDocs": ("money", "vibeloop3", "normal", ["money"])})   # L1417 a creator's yearly (April-March) earnings summary, OFF
+META.update({"liveTickets": ("money", "vibeloop3", "money", ["money", "scheduledLive"])})   # L1659/L1497 tickets for a scheduled live, OFF
 META.update({"supportReportFile": ("core", "vibeloop4", "normal", [])})   # R67 support report as a file (staff)
 META.update({k: ("money", "vibeloop6", "money", ["money"]) for k in ("creatorBooks", "creatorSales")})   # creator's costs and profit / shop links, sessions, shared sales
 META.update({"partnerships": ("reach", "vibeloop3", "money", ["adsManager"])})   # paid work between businesses and creators
@@ -547,6 +549,11 @@ def apply(features: dict, rolls: dict, hs: dict, uid: str | None, modes: dict | 
         if f[k] and k not in PROTECTED and k in (ctx.get("rules") or {}):
             d = LR.decide(ctx["rules"][k], ctx.get("place"))
             if d and not d[0]: f[k] = False; why[k] = f"where:{d[1]}"
+    for ev in ctx.get("events") or []:      # L1533 a running safety event: off for a person whose place it names
+        d = LR.decide(ev["rule"], ctx.get("place"))
+        if d and not d[0]:
+            for k in (list(f) if ev["keys"] == ["*"] else ev["keys"]):
+                if f.get(k) and k not in PROTECTED and not LR.never_off(k): f[k] = False; why[k] = f"event:{ev['name']}"
     changed = True
     while changed:  # parents again (a rollout or dependency may have switched one off) and dependencies, to a fixed point (chains like cutroomMix → videoRender)
         changed = False
@@ -670,7 +677,7 @@ def where_for(db: Session, u, rolls: dict, raw: dict | None = None) -> dict:
     if u is not None and (names or LR.any_rules(ld)):
         from .geo_india import where_of
         place = where_of(db, u)
-    ctx = {"place": place, "rules": ld["rules"], "emergencyOff": ld["emergencyOff"]}
+    ctx = {"place": place, "rules": ld["rules"], "emergencyOff": ld["emergencyOff"], "events": ld["events"]}
     if u is not None: u._where_ctx = ctx
     return ctx
 
