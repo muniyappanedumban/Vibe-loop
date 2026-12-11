@@ -1,5 +1,5 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
-import { t as $t, useFeature } from '../lib/config';
+import { t as $t, useFeature, useSwitch } from '../lib/config';
 import { Mo } from '../lib/motionKit';
 import { FlipIn, Slide, Drop } from '../lib/motionKit';
 import React, { useEffect, useState } from 'react';
@@ -16,7 +16,7 @@ import { useSocial, compact } from '../store/useSocial';
 import { VibeMoji } from '../components/VibeMoji';
 import { ago, money, DAY } from '../lib/util';
 import { online, call, useSession } from '../lib/api';
-import { mayCashOut } from '../lib/askPerson';
+import { mayCashOut, mayPublish } from '../lib/askPerson';
 import { thisPhone } from '../lib/thisPhone';
 import { switchModule } from '../components/ModuleSwitch';
 import { useMoney } from './Money2';
@@ -42,12 +42,14 @@ export function ReleaseGate({ navigation, route }: any) {
   const [taking, setTaking] = useState(false);   // every hook stands before the return: a Loop may arrive while this is open
   const [checks, setChecks] = useState({ rights: false, music: false, consent: false, synthetic: false });
   const { toast, show } = useToast(); const loopsOn = useFeature('loops');
+  const bioPublish = useSwitch('publishBiometric');
   if (!loopsOn) return <Screen><Header title={$t("app.screens.Payouts.release_gate", "Release gate")} /><NotReady always feature={$t("app.screens.Payouts.release_gate", "Release gate")} why={$t("app.screens.Payouts.loops_off", "Loops are turned off right now.")} /></Screen>;   // features.loops (ON, admin)
   if (!l) return null;
   const sc = loopScore(l); const passes = sc !== null && sc >= l.minScore;
   const synth = l.drafts.some(d => d.synthetic);
   const allChecked = checks.rights && checks.music && checks.consent && (!synth || checks.synthetic);
   const sign = async () => {
+    const may = await mayPublish(thisPhone, bioPublish, useStore.getState().settings.biometric !== false); if (!may.ok) return show(may.say!, 'err');   // L1558 (publishBiometric, OFF)
     if (online()) { try { await publishOnline(l.id, RELEASE_AS, checks); show('Released'); } catch (e: any) { show(e.message, 'err'); } return; }
     const tok = st.issueToken('publish', `publish:${l.id}:${RELEASE_AS}`);
     const r = st.publish(l.id, RELEASE_AS, tok.id);
