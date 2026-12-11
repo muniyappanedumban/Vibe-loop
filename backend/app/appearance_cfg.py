@@ -6,10 +6,14 @@
   dark / filter (photo + tint overlay); presets curated by admin.
 - keyboard: whether people may pick the keyboard look (follow app / light / dark; iOS honours it, Android follows the system).
 Every layer (base / country / zone / slab) may override; a language layer may not (checked in config_resolver).
+- skyline (R190, owner 11 Dec): the one Skyline design. Who gets it is the switch features.skyline (OFF), so the usual engine decides per
+  person, group, place and rollout (access grants, location rules, cohorts). appearance.skyline.legacyDesigns (True until Skyline is
+  verified on devices) keeps the older designs (theme.designs) for people who have Skyline; turning it off retires them for them.
+  The "glass" mode exists only with Skyline: for anyone without it, for_person takes glass out of the modes and defaults the server sends.
 """
 import re
 
-MODES = ("light", "dark", "system", "schedule")  # schedule = dark between schedule.from and schedule.to (phone time)
+MODES = ("light", "dark", "system", "schedule", "glass")  # schedule = dark between schedule.from and schedule.to (phone time); glass: Skyline only (R190)
 KINDS = ("plain", "color", "gradient", "photo", "personal", "dark", "filter")
 HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
 MEDIA = re.compile(r"^/media/[A-Za-z0-9_-]{4,40}\.[a-z0-9]{2,5}$")
@@ -34,6 +38,7 @@ DEFAULT = {
     "keyboard": {"enabled": True},                    # ON as in the released app
     "colorStudio": {"enabled": False},                          # APPEAR-3: people pick their own colours (WCAG AA enforced)
     "sharedThemes": {"enabled": False, "maxPublished": 10},     # APPEAR-3: share / import themes by code, report → staff hide
+    "skyline": {"legacyDesigns": True},                         # R190: the older designs stay until Skyline is verified
 }
 
 
@@ -55,7 +60,9 @@ def _preset_err(p) -> str | None:
 def validate(override: dict) -> str | None:
     a = override.get("appearance")
     if a is None: return None
-    if set(a) - {"modes", "split", "defaults", "wallpapers", "keyboard", "amoled", "schedule", "colorStudio", "sharedThemes"}: return "appearance has modes, split, defaults, wallpapers, keyboard, amoled, schedule, colorStudio, sharedThemes"
+    if set(a) - {"modes", "split", "defaults", "wallpapers", "keyboard", "amoled", "schedule", "colorStudio", "sharedThemes", "skyline"}: return "appearance has modes, split, defaults, wallpapers, keyboard, amoled, schedule, colorStudio, sharedThemes, skyline"
+    sk = a.get("skyline", {})
+    if not isinstance(sk, dict) or set(sk) - {"legacyDesigns"} or any(not isinstance(v, bool) for v in sk.values()): return "appearance.skyline has legacyDesigns (true/false)"
     cs = a.get("colorStudio", {})
     if set(cs) - {"enabled"} or any(not isinstance(v, bool) for v in cs.values()): return "appearance.colorStudio has enabled (true/false)"
     sh = a.get("sharedThemes", {})
@@ -69,10 +76,10 @@ def validate(override: dict) -> str | None:
     modes = a.get("modes", {})
     if set(modes) - {"social", "chat"}: return "appearance.modes has social and chat"
     for m, v in modes.items():
-        if not isinstance(v, list) or not v or any(x not in MODES for x in v) or len(set(v)) != len(v): return f"appearance.modes.{m}: a non-empty list of light / dark / system / schedule"
+        if not isinstance(v, list) or not v or any(x not in MODES for x in v) or len(set(v)) != len(v): return f"appearance.modes.{m}: a non-empty list of light / dark / system / schedule / glass"
     if "split" in a and not isinstance(a["split"], bool): return "appearance.split must be true/false"
     d = a.get("defaults", {})
-    if set(d) - {"social", "chat"} or any(v not in MODES for v in d.values()): return "appearance.defaults: social/chat → light / dark / system / schedule"
+    if set(d) - {"social", "chat"} or any(v not in MODES for v in d.values()): return "appearance.defaults: social/chat → light / dark / system / schedule / glass"
     for m, v in d.items():
         if m in modes and v not in modes[m]: return f"appearance.defaults.{m} must be one of the allowed modes"
     w = a.get("wallpapers", {})
@@ -106,3 +113,18 @@ def wallpaper_ok(cfg: dict, value: str | None, owner_media: bool) -> str | None:
         if not kinds.get("personal", True): return "Personal photo wallpapers are turned off"
         return None if MEDIA.match(arg) and owner_media else "Use a photo you uploaded"
     return "wallpaper is none | preset:<id> | color:#RRGGBB | personal:/media/…"
+
+
+def for_person(cfg: dict) -> dict:
+    """R190: what one person's app gets. Without Skyline: no glass mode (a default of glass falls back to system), the older designs as before.
+    With Skyline: theme.skyline = true, and theme.designs only while appearance.skyline.legacyDesigns is on."""
+    a = cfg.get("appearance") or {}
+    sky = (cfg.get("features") or {}).get("skyline") is True
+    theme = dict(cfg.get("theme") or {})
+    if sky:
+        theme["skyline"] = True
+        if not (a.get("skyline") or {}).get("legacyDesigns", True): theme.pop("designs", None)
+        return {**cfg, "theme": theme}
+    modes = {m: [x for x in v if x != "glass"] or ["system"] for m, v in (a.get("modes") or {}).items()}
+    defaults = {m: ("system" if v == "glass" else v) for m, v in (a.get("defaults") or {}).items()}
+    return {**cfg, "appearance": {**a, "modes": modes, "defaults": defaults}, "theme": theme}
