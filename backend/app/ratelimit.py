@@ -134,6 +134,7 @@ WRITE_LIMITS = {
     "report":         (20, 200, 3600),
     "ad_estimate":    (10, 100, 600),     # R113: a reach estimate can count many accounts (vibeloop2 MED); cached 10 min per targeting
     "assistant":      (60, 600, 3600),
+    "rji_voice":      (40, 400, 3600),      # R192: each call runs whisper or Piper on our CPU (per hour, per person and per address)
     "studio_write":   (20, 200, 3600),   # R132 writing help: each one keeps the text model busy for seconds
     "insights":       (120, 600, 3600),   # creator insights / growth / audience reads (R53)   # Saathi questions (R44 item 10): its own bucket, no longer the reports one   # /reports + /speakup (speakup also has a daily cap)
     "friend_request": (30, 300, 3600),

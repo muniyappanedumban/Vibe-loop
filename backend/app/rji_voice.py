@@ -20,7 +20,7 @@ from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
 from .perms import perm
-from .ratelimit import client_ip
+from .ratelimit import client_ip, write_limit
 from .rji_lang import LANGS, base, device_tag, disclosure, label
 from .security import audit, current_user
 
@@ -75,7 +75,7 @@ class TurnIn(BaseModel):
     lang: str | None = Field(default=None, max_length=10); speak: bool = True
 
 @router.post("/rji/voice/turn")
-def turn(b: TurnIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def turn(b: TurnIn, req: Request, u: M.User = Depends(write_limit("rji_voice")), db: Session = Depends(get_db)):
     from .rji_ai import gate, settings_of
     from .rji_chat import respond
     from .speech import clip_to_text
@@ -94,7 +94,7 @@ class SayIn(BaseModel):
     text: str = Field(min_length=1, max_length=1500); lang: str | None = Field(default=None, max_length=10)
 
 @router.post("/rji/voice/say")
-def say(b: SayIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def say(b: SayIn, u: M.User = Depends(write_limit("rji_voice")), db: Session = Depends(get_db)):
     from .rji_ai import gate, settings_of
     gate(db, u, "voice"); s = settings_of(db, u); cfg = config(db)
     if not s["switches"].get("voiceReplies", True): raise HTTPException(403, "Voice replies are off in your RJI AI settings")
