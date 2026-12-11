@@ -47,6 +47,7 @@ APP_ROUTES = {
     "Trust", "TwoFactor", "TwoTruthsGame", "TwoTruthsRound", "Vault", "VaultTab", "VibeMeter", "VibeSafe", "VibeSwap", "Vibes", "VideoTimeline",
     "VoteToPin", "WakeUpBuddy", "WanderList", "WanderListEdit", "WanderLists", "WatchParty", "WatchQueue", "Wellbeing", "WishShelf", "Work", "WorkWithMe",
     "WorkoutPair", "BusinessHome", "CreatorPlan", "Trip", "Trips", "Applicants", "MyApplications", "MyMeetings", "OrgEnquiries", "ProProfile", "ProVerify",      # hiring, meetings and companies (screens/Jobs.tsx, screens/pro)
+    "RjiAi", "RjiInbox", "RjiTasks", "RjiShield", "RjiStudio", "RjiSupport", "RjiRules", "RjiIntegrations", "RjiPlans", "RjiSettings",      # R192 RJI AI screens (mobile/src/navigation/routes.ts; registered behind features.rji)
 }
 
 # Routes the server writes that the app has no screen for at R114. The d6db847e6 port does not touch them (outside its scope);
@@ -56,6 +57,7 @@ KNOWN_MISSING = {
     "Notes", "Planner",                  # opened as MyPlans
     "Admin",            # staff notices (payouts, pay_orders, makerchecker, routes_recon, disputes): staff work in the web admin
     "Chat",             # routes_ad_creatives.py reply (the app's screen is ChatRoom)
+    "AdminLawful", "RjiAds",   # R192: pushOpen.ts ROUTE_ALIAS opens AdminLawful as Notifications (staff/web) and RjiAds as BusinessCampaign (the advertiser's own campaign)
 }
 
 APP = pathlib.Path(__file__).resolve().parents[1] / "app"
