@@ -76,16 +76,17 @@ export function skyFontFamily(kind: 'heading' | 'body', os: string, loaded: bool
   if (os === 'web') return kind === 'heading' ? SKY_FONT.headingWeb : SKY_FONT.bodyWeb;
   return loaded ? (kind === 'heading' ? SKY_FONT.heading : SKY_FONT.body) : undefined;
 }
+// Line height is at least 1.45x the size so Devanagari/Tamil marks are not clipped on Android (vibeloop9 audit 12 Dec).
 export const SKY_TYPE = {
-  display: { fontSize: 28, lineHeight: 34, fontWeight: '800' as const },
-  title: { fontSize: 22, lineHeight: 28, fontWeight: '800' as const },
-  h3: { fontSize: 18, lineHeight: 24, fontWeight: '700' as const },
+  display: { fontSize: 28, lineHeight: 41, fontWeight: '800' as const },
+  title: { fontSize: 22, lineHeight: 32, fontWeight: '800' as const },
+  h3: { fontSize: 18, lineHeight: 27, fontWeight: '700' as const },
   body: { fontSize: 15, lineHeight: 22, fontWeight: '500' as const },
-  bodySm: { fontSize: 14, lineHeight: 20, fontWeight: '500' as const },
-  label: { fontSize: 13, lineHeight: 18, fontWeight: '600' as const },
-  small: { fontSize: 12, lineHeight: 16, fontWeight: '500' as const },
-  tiny: { fontSize: 11, lineHeight: 14, fontWeight: '600' as const },
-  micro: { fontSize: 10, lineHeight: 12, fontWeight: '600' as const },
+  bodySm: { fontSize: 14, lineHeight: 21, fontWeight: '500' as const },
+  label: { fontSize: 13, lineHeight: 19, fontWeight: '600' as const },
+  small: { fontSize: 12, lineHeight: 18, fontWeight: '500' as const },
+  tiny: { fontSize: 11, lineHeight: 16, fontWeight: '600' as const },
+  micro: { fontSize: 10, lineHeight: 15, fontWeight: '600' as const },
 } as const;
 
 /** Spacing steps used by the preview. */
