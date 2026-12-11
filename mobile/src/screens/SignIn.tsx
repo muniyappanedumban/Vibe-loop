@@ -27,6 +27,8 @@ import { ChooseAccount } from '../components/ChooseAccount';
 import { useStore } from '../store/useStore';
 import { useConfig, useLimit, useAccess } from '../lib/config';
 import { ApiError } from '../lib/api';
+import { useSkyline } from '../theme/skylineHooks';
+import { SkyGlassGround } from '../components/SkyGlassGround';
 
 const HANDLE_RE = /^[a-z0-9._]{3,20}$/;
 export const handleProblem = (h: string) => {
@@ -39,6 +41,7 @@ export const handleProblem = (h: string) => {
 export function SignInLegacy({ navigation, route }: any) {
   const moBoxes = useMotion('both.sign_in_otp_boxes'); const moOk = useMotion('both.otp_success'); const [unlocked, setUnlocked] = useState(false);
   const sess = useSession(); const adding = !!route?.params?.add;
+  const sky = useSkyline('glow'); const drift = useMotion('both.signin_floats');   // R190: Skyline look on the full sign-in and sign-up
   const [mfaPin, setMfaPin] = useState(false);   // R163: the second step is the two-step PIN, not an authenticator
   // the new sign-in's "Create an account" opens the full sign-up here (tab 'up')
   const [tab, setTab] = useState<'in' | 'up'>(route?.params?.tab === 'up' ? 'up' : 'in'); const [step, setStep] = useState<'id' | 'code' | 'mfa' | 'verify2' | 'device' | 'password' | 'account'>('id'); const [phoneTicket, setPhoneTicket] = useState(''); const [pw, setPw] = useState(''); const [mfaTicket, setMfaTicket] = useState(''); const [mfaCode, setMfaCode] = useState('');
@@ -159,9 +162,11 @@ export function SignInLegacy({ navigation, route }: any) {
 
   return (
     <View style={{ flex: 1 }}>
-      <Screen>
+      <Screen background={sky?.glass ? <SkyGlassGround glass={sky.glass} base={sky.c.bg} drift={drift} /> : undefined}>
+        {sky && tab === 'up' ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }} accessibilityLabel={`Step ${step === 'id' ? 1 : step === 'account' ? 3 : 2} of 3`}>
+          {[0, 1, 2].map(k => <View key={k} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: k <= (step === 'id' ? 0 : step === 'account' ? 2 : 1) ? sky.c.accent : sky.c.surface2 }} />)}</View> : null}
         {adding ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><IconBtn name="back" label={$t("app.screens.SignIn.back", "Back")} onPress={() => navigation.goBack()} /><Text style={T.h3}>{$t("app.screens.SignIn.add_account", "Add account (")}{sess.accounts.length}/{maxAcc})</Text></View> : null}
-        <Ev motionKey="both.signin_bg" kind="rise"><LinearGradient colors={authLook(design()).hero as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { borderRadius: authLook(design()).heroRadius }, authLayout(design()).lift ? { paddingBottom: 22 + authLayout(design()).lift } : null]}>
+        <Ev motionKey="both.signin_bg" kind="rise"><LinearGradient colors={(sky ? sky.c.gradient : authLook(design()).hero) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { borderRadius: authLook(design()).heroRadius }, authLayout(design()).lift ? { paddingBottom: 22 + authLayout(design()).lift } : null]}>
           {authLook(design()).kicker ? <Text style={{ color: '#fff', fontWeight: '800', letterSpacing: 3, fontSize: 13, marginBottom: authLook(design()).moji ? 12 : 0 }}>VIBELOOP</Text> : null}{authLook(design()).moji ? <View style={{ flexDirection: 'row', gap: 4, alignSelf: authLook(design()).align === 'center' ? 'center' : 'flex-start' }}><VibeMoji id={7} size={42} /><BubbleMoji id={17} size={42} /><VibeMoji id={311} size={42} /><BubbleMoji id={88} size={42} /></View> : null}
           <Ev key={step} motionKey="both.signin_title_rise" kind="rise"><Text style={[s.h, { textAlign: authLook(design()).align }]}>{step === 'mfa' ? 'One more step' : step === 'device' ? 'Use your other device' : step === 'verify2' ? 'Verify email & phone' : step === 'code' ? 'Check your code' : tab === 'in' ? 'Sign in with your @ID' : 'Claim your @ID'}</Text></Ev>
           <Text style={[s.p, { textAlign: authLook(design()).align }]}>{step === 'verify2' ? 'Two quick codes and you’re in.' : step === 'id' && tab === 'up' ? 'Pick an @ID. You’ll verify your email and phone.' : 'Sign in with your phone, email or @ID.'}</Text>
