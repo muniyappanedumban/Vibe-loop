@@ -23,7 +23,7 @@ export function SkylineProfileCard({ sky, name, handle, bio, avatar, hue, stats,
           <Avatar name={name} hue={hue ?? 260} size={76} radius={24} uri={avatar ?? undefined} />
         </Pressable>
         <View>
-          <Text accessibilityRole="header" style={{ fontFamily: sky.font.heading, fontSize: 21, lineHeight: 26, fontWeight: '800', color: c.ink }} numberOfLines={2}>{name}</Text>
+          <Text accessibilityRole="header" style={{ fontFamily: sky.font.heading, fontSize: 21, lineHeight: 31, fontWeight: '800', color: c.ink }} numberOfLines={2}>{name}</Text>
           <Text style={{ fontSize: 13, color: c.inkSoft }} numberOfLines={1}>{handle}</Text>
           {bio ? <Text style={{ fontSize: 13, color: c.ink, marginTop: 4 }} numberOfLines={3}>{bio}</Text> : null}
         </View>
