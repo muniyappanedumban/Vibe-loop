@@ -1,0 +1,236 @@
+"""RJI AI (features.rji + engine switches, OFF): the gate, the person's controls, entitlements, the separate plan, admin desk, chat tools."""
+import pytest
+from app import models as M
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from tests.conftest import login
+
+ENGINES = ("rjiChat", "rjiVoice", "rjiAutomation", "rjiMessaging", "rjiMemory", "rjiScheduling", "rjiStudio", "rjiAds", "rjiPhone", "rjiExternalModels", "rjiSupport")
+
+
+@pytest.fixture()
+def u1(client): return login(client, "u1@demo.vibeloop.app")
+
+@pytest.fixture()
+def on(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    def _on(*keys):
+        for k in ("rji", *ENGINES, *keys): monkeypatch.setitem(BASE["features"], k, True)
+    return _on
+
+@pytest.fixture()
+def no_model(monkeypatch):
+    from app import rji_models
+    monkeypatch.setattr(rji_models, "server_reply", lambda cfg, msgs: None); monkeypatch.setattr(rji_models, "external_reply", lambda db, u, cfg, msgs: None)
+
+
+def test_off_by_default_everywhere(client, riya):
+    assert client.get("/rji/status", headers=riya).json()["on"] is False
+    for path in ("/rji/settings", "/rji/plans", "/rji/memory", "/rji/reminders", "/rji/conversations"): assert client.get(path, headers=riya).status_code == 404, path
+    assert client.post("/rji/chat", headers=riya, json={"text": "hi"}).status_code == 404
+    assert client.put("/rji/settings", headers=riya, json={"approval": "auto"}).status_code == 404
+
+
+def test_master_on_but_engine_off_keeps_chat_closed(client, riya, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "rji", True)
+    st = client.get("/rji/status", headers=riya).json()
+    assert st["on"] is True and st["tier"] == "free" and st["engines"]["rjiChat"] is False and st["features"]["chat"]["engineOn"] is False
+    assert client.post("/rji/chat", headers=riya, json={"text": "hi"}).status_code == 404
+
+
+def test_free_lifetime_chat_reminders_memory_and_the_labels(client, riya, on, no_model):
+    on()
+    r = client.post("/rji/chat", headers=riya, json={"text": "remind me to call Ravi at 3 pm"}).json()
+    assert r["tier"] == "free" and r["reply"]["intent"] == "remind" and r["reply"]["automated"] and "RJI AI" in r["reply"]["label"]
+    cid = r["conversationId"]
+    assert client.get("/rji/reminders", headers=riya).json()["items"][0]["text"] == "call Ravi"
+    r = client.post("/rji/chat", headers=riya, json={"text": "remember shop closes on Sunday", "conversationId": cid}).json()["reply"]
+    assert r["intent"] == "remember" and client.get("/rji/memory", headers=riya).json()["items"][0]["text"] == "shop closes on Sunday"
+    r = client.post("/rji/chat", headers=riya, json={"text": "what are my reminders?", "conversationId": cid}).json()["reply"]
+    assert r["intent"] == "reminders" and "call Ravi" in r["text"]
+    r = client.post("/rji/chat", headers=riya, json={"text": "tell me a joke", "conversationId": cid}).json()["reply"]
+    assert r["intent"] == "nomodel" and r["source"] == "rules"             # no model reachable: says so, never invents
+    r = client.post("/rji/chat", headers=riya, json={"text": "my password is hunter22", "conversationId": cid}).json()["reply"]
+    assert "hid what you typed" in r["text"]
+    c = client.get(f"/rji/conversations/{cid}", headers=riya).json()
+    assert len(c["messages"]) == 10 and "hunter22" not in str(c)
+    assert client.get("/rji/conversations", headers=riya).json()["items"][0]["id"] == cid
+    assert client.get("/rji/conversations/" + cid, headers=login(client, "u1@demo.vibeloop.app")).status_code == 404     # somebody else's
+    ex = client.get("/rji/export", headers=riya).json()
+    assert ex["memory"] and ex["reminders"] and ex["conversations"][0]["id"] == cid and ex["usageToday"]["chat"] == 5
+    assert client.delete("/rji/memory", headers=riya).json()["items"] == [] and client.delete("/rji/conversations", headers=riya).status_code == 200
+    assert client.get("/rji/conversations", headers=riya).json()["items"] == []
+
+
+def test_the_persons_own_switches_pause_and_stop_all(client, riya, on, no_model):
+    on()
+    s = client.put("/rji/settings", headers=riya, json={"switches": {"chat": False}, "approval": "auto", "lang": "ta-IN"}).json()
+    assert s["switches"]["chat"] is False and s["approval"] == "auto" and s["lang"] == "ta-IN"
+    r = client.post("/rji/chat", headers=riya, json={"text": "hi"})
+    assert r.status_code == 403 and "off in your RJI AI settings" in r.json()["detail"]
+    assert client.put("/rji/settings", headers=riya, json={"switches": {"nothing": True}}).status_code == 422
+    client.put("/rji/settings", headers=riya, json={"switches": {"chat": True}})
+    client.put("/rji/settings", headers=riya, json={"switches": {"background": True}})
+    client.post("/rji/pause", headers=riya, json={"on": True})
+    assert client.post("/rji/chat", headers=riya, json={"text": "hello"}).status_code == 200          # chat is low risk: a pause doesn't stop it
+    from app.rji_ai import gate
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya")
+        with pytest.raises(Exception) as e: gate(db, u, "automations")                                # medium risk: paused
+        assert "paused" in str(e.value.detail)
+    r = client.post("/rji/stop", headers=riya).json()
+    assert r["stopped"] and r["paused"]
+    s = client.get("/rji/settings", headers=riya).json()
+    assert s["paused"] and s["switches"]["autoPost"] is False and s["switches"]["chat"] is True       # chat stays so the person can ask what happened
+    acts = client.get("/rji/activity", headers=riya).json()["items"]
+    assert any(a["action"] == "rji.stop_all" for a in acts)
+
+
+def test_the_ai_emergency_stop_and_the_persons_ai_switch_stop_rji(client, riya, admin, on, no_model):
+    on()
+    client.put("/me/ai", headers=riya, json={"on": False})
+    assert client.post("/rji/chat", headers=riya, json={"text": "hi"}).status_code == 403
+    client.put("/me/ai", headers=riya, json={"on": True})
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="kill", key="ai_generation", value={"on": True})); db.commit()
+    try: assert client.post("/rji/chat", headers=riya, json={"text": "hi"}).status_code == 503
+    finally:
+        with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns == "kill", M.KV.key == "ai_generation").delete(); db.commit()
+    assert client.post("/rji/chat", headers=riya, json={"text": "hi"}).status_code == 200
+
+
+def test_daily_limit_and_admin_per_person_limit(client, riya, admin, on, no_model):
+    on()
+    assert client.put("/admin/rji/users/usr_riya", headers=admin, json={"limits": {"chat": 2}}).json()["limits"] == {"chat": 2}
+    assert client.post("/rji/chat", headers=riya, json={"text": "a"}).status_code == 200
+    assert client.post("/rji/chat", headers=riya, json={"text": "b"}).status_code == 200
+    r = client.post("/rji/chat", headers=riya, json={"text": "c"})
+    assert r.status_code == 429 and "limit" in r.json()["detail"]
+    assert client.get("/rji/status", headers=riya).json()["features"]["chat"] == {"name": "AI chat", "risk": "low", "value": 2, "used": 2, "engineOn": True}
+    assert client.put("/admin/rji/users/usr_riya", headers=admin, json={"off": ["chat"]}).status_code == 409        # lifetime-free core
+    client.put("/admin/rji/users/usr_riya", headers=admin, json={"off": ["avatarVideo"], "suspended": True})
+    assert client.post("/rji/chat", headers=riya, json={"text": "c"}).status_code == 403
+    client.put("/admin/rji/users/usr_riya", headers=admin, json={"suspended": False})
+    assert client.get("/admin/rji/users/usr_riya", headers=admin).json()["admin"]["off"] == ["avatarVideo"]
+    assert client.get("/admin/rji/users/usr_riya", headers=riya).status_code == 403
+
+
+def test_entitlements_by_tier_and_the_locked_free_core(client, riya, admin, on):
+    on()
+    e = client.get("/admin/rji/entitlements", headers=admin).json()
+    assert e["values"]["chat"] == {"free": 100, "plus": 500, "pro": 2000, "business": 10000, "enterprise": 100000} and e["catalogue"]["chat"]["lockedFree"]
+    assert client.put("/admin/rji/entitlements", headers=admin, json={"chat": {"free": "off"}}).status_code == 409
+    assert client.put("/admin/rji/entitlements", headers=admin, json={"chat": {"free": 7.5}}).status_code == 422
+    v = client.put("/admin/rji/entitlements", headers=admin, json={"chat": {"free": 40}, "voiceClone": {"free": "basic"}}).json()
+    assert v["chat"]["free"] == 40 and v["voiceClone"]["free"] == "basic"
+    st = client.get("/rji/status", headers=riya).json()["features"]
+    assert st["chat"]["value"] == 40 and st["voiceClone"]["value"] == "basic" and st["adSpend"]["value"] == "off"
+    client.put("/rji/settings", headers=riya, json={"switches": {"ads": True}})
+    from app.rji_ai import gate
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya")
+        with pytest.raises(Exception) as e: gate(db, u, "adSpend", confirm=True)
+        assert "not in your RJI AI plan" in str(e.value.detail)
+
+
+def test_separate_rji_plan_trial_paid_period_bundle_and_admin_grant(client, riya, admin, on):
+    on()
+    p = client.get("/rji/plans", headers=riya).json()
+    assert p["mine"]["tier"] == "free" and p["renewsItself"] is False and [t["tier"] for t in p["tiers"]] == ["free", "plus", "pro", "business"]
+    assert next(t for t in p["tiers"] if t["tier"] == "plus")["month"] == 19900
+    # admin prices
+    assert client.put("/admin/rji/plans", headers=admin, json={"free": {"month": 100}}).status_code == 409
+    assert client.put("/admin/rji/plans", headers=admin, json={"plus": {"month": 14900, "trialDays": 3}}).json()["plus"]["month"] == 14900
+    assert client.put("/admin/rji/plans", headers=riya, json={"plus": {"month": 1}}).status_code == 403
+    # trial, once
+    t = client.post("/rji/trial", headers=riya, json={"tier": "plus"}).json()
+    assert t["tier"] == "plus" and t["paid"]["source"] == "trial"
+    assert client.post("/rji/trial", headers=riya, json={"tier": "plus"}).status_code == 409
+    assert client.get("/rji/status", headers=riya).json()["features"]["chat"]["value"] == 500
+    # a paid order of kind "rji" through the one paid path
+    from app.routes_money import mark_paid
+    from app.rji_plans import current
+    with SessionLocal() as db:
+        o = M.Order(user_id="usr_riya", kind="rji", ref_id="pro:month", amount=49900, currency="INR", provider="sandbox", status="created", note="")
+        db.add(o); db.commit(); oid = o.id
+        mark_paid(db, oid, "sandbox"); db.commit()
+        mark_paid(db, oid, "sandbox"); db.commit()                                                 # the webhook again: no second period
+        u = db.get(M.User, "usr_riya"); s = current(db, "usr_riya")
+        assert s.tier == "pro" and s.source == "paid" and s.ends_at - s.starts_at == 30 * 86_400_000
+        assert db.query(M.Order).get(oid).status == "paid"
+    assert client.get("/rji/status", headers=riya).json()["tier"] == "pro"
+    assert client.post("/rji/cancel", headers=riya).json()["cancelled"] is True
+    assert client.get("/rji/status", headers=riya).json()["tier"] == "plus"                          # the trial still runs; nothing renews by itself
+    # a VibeLoop plan may bundle a tier
+    with SessionLocal() as db:
+        from app.kvutil import kv_put
+        kv_put(db, "plan_features", "plan_x", {"keys": ["rji:business"]})
+        db.add(M.Subscription(user_id="usr_riya", plan_id="plan_x", status="active", renews_at=M.now_ms() + 86_400_000, order_id="o")); db.commit()
+    assert client.get("/rji/status", headers=riya).json()["tier"] == "business"
+    # an admin grant for a time, then clears
+    client.put("/admin/rji/users/usr_riya", headers=admin, json={"tier": "enterprise", "until": M.now_ms() + 3600_000})
+    assert client.get("/rji/status", headers=riya).json()["tier"] == "enterprise"
+    client.put("/admin/rji/users/usr_riya", headers=admin, json={"clearTier": True})
+    assert client.get("/rji/status", headers=riya).json()["tier"] == "business"
+    ov = client.get("/admin/rji/overview", headers=admin).json()
+    assert ov["on"] and ov["people"]["paidByTier"]["plus"] == 1 and "plans" in ov
+
+
+def test_subscribe_asks_the_money_engine(client, riya, on):
+    on()
+    r = client.post("/rji/subscribe", headers=riya, json={"tier": "plus", "period": "month"})
+    assert r.status_code in (409, 503, 404, 403) and r.status_code != 200      # no provider configured in tests: the money engine's own refusal, nothing written
+    assert client.post("/rji/subscribe", headers=riya, json={"tier": "free"}).status_code == 422
+
+
+def test_models_admin_and_health(client, admin, on, monkeypatch):
+    on()
+    c = client.get("/admin/rji/models", headers=admin).json()
+    assert c["serverOn"] and c["externalOn"] is False and c["serverPerDay"]["free"] == 30
+    c = client.put("/admin/rji/models", headers=admin, json={"serverModel": "qwen2.5:1.5b-instruct", "serverPerDay": {"free": 10}, "externalOn": True}).json()
+    assert c["serverPerDay"]["free"] == 10 and c["serverPerDay"]["plus"] == 300 and c["externalOn"]
+    assert client.put("/admin/rji/models", headers=admin, json={"serverUrl": "ftp://x"}).status_code == 422
+    assert client.put("/admin/rji/models", headers=admin, json={"serverPerDay": {"gold": 1}}).status_code == 422
+    import httpx
+    class R:
+        status_code = 200
+        def json(self): return {"models": [{"name": "qwen2.5:1.5b-instruct"}]}
+    monkeypatch.setattr(httpx, "get", lambda *a, **k: R())
+    h = client.get("/admin/rji/models/health", headers=admin).json()
+    assert h["reachable"] and h["hasModel"] and h["external"]["on"] is True
+
+
+def test_server_model_answers_and_the_quota(client, riya, admin, on, monkeypatch):
+    on()
+    from app import rji_models
+    monkeypatch.setattr(rji_models, "server_reply", lambda cfg, msgs: "Vanakkam! " + msgs[-1]["text"][:10])
+    client.put("/admin/rji/models", headers=admin, json={"serverPerDay": {"free": 1}})
+    r = client.post("/rji/chat", headers=riya, json={"text": "Vanakkam RJI AI"}).json()["reply"]
+    assert r["source"] == "server" and r["model"].startswith("qwen") and r["text"].startswith("Vanakkam!")
+    r = client.post("/rji/chat", headers=riya, json={"text": "innoru"}).json()["reply"]
+    assert r["intent"] == "nomodel"                                                                 # the Free server quota for today is used
+
+
+def test_switch_rows_exist_for_rji(client, admin):
+    keys = {r["key"] for r in client.get("/admin/features/registry", headers=admin).json()}
+    assert {"rji", *ENGINES} <= keys
+
+
+def test_account_erasure_takes_rji_data_and_keeps_the_plan_record(client, riya, admin, on, no_model):
+    on()
+    from app import erase_extra
+    from sqlalchemy import select
+    from app.rji_plans import RjiSub
+    cid = client.post("/rji/chat", headers=riya, json={"text": "remember shop closes on Sunday"}).json()["conversationId"]
+    client.put("/rji/settings", headers=riya, json={"switches": {"voice": True}})
+    uid = client.get("/me", headers=riya).json()["id"]
+    assert client.post("/rji/trial", headers=riya, json={"tier": "plus"}).status_code == 200
+    with SessionLocal() as db:
+        assert db.get(M.KV, ("rji", f"conv:{cid}")) and db.get(M.KV, ("rji", f"settings:{uid}")) and db.get(M.KV, ("rji", f"memory:{uid}"))
+        assert erase_extra.run(db, uid) == []
+        db.commit()
+        gone = [k for k in db.scalars(select(M.KV.key).where(M.KV.ns == "rji")) if uid in k.split(":") or k == f"conv:{cid}"]
+        assert gone == []
+        assert len(db.scalars(select(RjiSub).where(RjiSub.user_id == uid)).all()) == 1      # the plan period stays: a money record, like orders

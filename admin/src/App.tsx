@@ -37,6 +37,7 @@ import { OwnRoles } from './pages/OwnRoles';
 import { LeadsDesk } from './pages/LeadsDesk';
 import { TrustDesk } from './pages/TrustDesk';
 import { EmergencyDesk } from './pages/EmergencyDesk';
+import { LawfulRequests } from './pages/LawfulRequests';
 import { SafetyDesk } from './pages/SafetyDesk';
 import { ChildSafety } from './pages/ChildSafety';
 import { Breaches } from './pages/Breaches';
@@ -60,6 +61,7 @@ import { SafetyRules } from './pages/SafetyRules';
 import { SubscriptionsDesk } from './pages/SubscriptionsDesk';
 import { TaxDesk } from './pages/TaxDesk';
 import { AccessDesk } from './pages/AccessDesk';
+import { RjiAi } from './pages/RjiAi';
 import { PublicWebsite } from './pages/PublicWebsite';
 import { ProfessionCertificates } from './pages/ProfessionCertificates';
 import { StudioAdmin } from './pages/StudioAdmin';
@@ -210,6 +212,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['leads', 'Leads'],
   ['trustdesk', 'Trust & Seals'],
   ['emergency', 'Emergency Info Access'],
+  ['lawful', 'Lawful Requests'],
   ['safetydesk', 'Safety Alerts & Rules'],
   ['childsafety', 'Child Safety'],
   ['safetytools', 'Livelane, Sign-ups & Labels'],
@@ -222,6 +225,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['professioncerts', 'Certificates by profession'],
   ['publicwebsite', 'Public website'],
   ['accessdesk', 'Access & Credits'],
+  ['rjiai', 'RJI AI'],
   ['subsdesk', 'Subscriptions'],
   ['safetyrules', 'Blocked content'],
   ['callsdesk', 'Call switches'],
@@ -395,12 +399,14 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   leads: 'finance.read',
   trustdesk: 'trust_docs.read',
   safetydesk: 'moderation.read',
+  lawful: 'security.read',      // as the server (lawful_requests.py SEC = perm("security")); approving and releasing need a second security admin + step-up there
   childsafety: 'moderation.read',
   breaches: 'privacy.read',
   commission: 'finance.read',
   professioncerts: 'trust_docs.read',
   publicwebsite: 'config.read',
   accessdesk: 'config.read',
+  rjiai: 'config.read',
   subsdesk: 'finance.read',
   safetyrules: 'moderation.read',
   callsdesk: 'config.read',
@@ -3092,6 +3098,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   staffaccess: StaffAccess,
   trustdesk: TrustDesk,
   emergency: EmergencyDesk,
+  lawful: LawfulRequests,
   safetydesk: SafetyDesk,
   childsafety: ChildSafety,
   safetytools: SafetyTools,
@@ -3104,6 +3111,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   professioncerts: ProfessionCertificates,
   publicwebsite: PublicWebsite,
   accessdesk: AccessDesk,
+  rjiai: RjiAi,
   subsdesk: SubscriptionsDesk,
   safetyrules: SafetyRules,
   callsdesk: CallsDesk,

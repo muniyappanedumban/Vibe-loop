@@ -1,0 +1,205 @@
+"""RJI AI phone actions (owner 12 Dec: "Hello RJI … put tomorrow 6am alarm … open app … pay by GPay"). features.rjiPhone OFF.
+
+What is real here, and what is not:
+  * The wake word ("Hello RJI", also RJ / RJJ / RRJJ as speech-to-text hears it) is recognised in the text of a voice turn and stripped.
+    It is heard ONLY while the RJI AI screen is open and the person holds or taps the mic. No background or always-on listening is
+    claimed or built (iOS forbids it; Android would need a foreground service and the owner's yes).
+  * A spoken request becomes a DEVICE INTENT the app opens with the person's tap: set alarm (Android AlarmClock intent; iOS has no
+    alarm API, so RJI offers its own reminder), open an app (deep link), start a call (tel:), compose a message (sms: / whatsapp://),
+    pay by UPI (upi://pay with payee and amount pre-filled; the UPI app the person picks asks THEIR PIN or biometric).
+  * RJI never pays by itself, never sees a PIN, has no wallet (no real money without the owner). Amounts above the admin cap are refused.
+  * Languages: English, Hindi (Devanagari and Hinglish), plus number words; other Indian languages work through the model's
+    understanding when a model is on, else the English/Hindi rules. Said honestly in capabilities.
+  POST /rji/phone/intent {text}  → the parsed intent and the URL(s) to open, confirmRequired always true; nothing is executed server-side.
+  GET  /rji/phone/capabilities   · admin GET/PUT /admin/rji/phone {wakeWords, actions{alarm,openApp,call,message,upiPay}, upiMaxRupees, apps}
+"""
+import re
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from . import models as M
+from .db import get_db
+from .kvutil import kv_lock
+from .perms import perm
+from .security import audit, current_user
+
+router = APIRouter(tags=["rji"])
+NS = "rji"
+DEFAULTS = {"wakeWords": ["hello rji", "hey rji", "ok rji", "rji", "rj", "rjj", "rrjj", "r j", "आर जे आई", "आरजेआई"],
+            "actions": {"alarm": True, "openApp": True, "call": True, "message": True, "whatsapp": False, "upiPay": False},   # money and WhatsApp: admin opts in (owner: VibeLoop first)
+            "upiMaxRupees": 2000,
+            "apps": {"whatsapp": "whatsapp://send", "gpay": "tez://upi/pay", "google pay": "tez://upi/pay", "phonepe": "phonepe://pay", "paytm": "paytmmp://pay",
+                     "maps": "geo:0,0?q=", "google maps": "geo:0,0?q=", "youtube": "vnd.youtube://", "instagram": "instagram://app", "camera": "vibeloop://camera",
+                     "settings": "vibeloop://settings", "glow": "vibeloop://glow", "hush": "vibeloop://hush", "gmail": "googlegmail://", "chrome": "googlechrome://"}}
+
+def config(db: Session) -> dict:
+    row = db.get(M.KV, {"ns": NS, "key": "phone"}); v = dict(row.value or {}) if row else {}
+    return {**DEFAULTS, **v, "actions": {**DEFAULTS["actions"], **(v.get("actions") or {})}, "apps": {**DEFAULTS["apps"], **(v.get("apps") or {})}}
+
+def strip_wake(text: str, cfg: dict | None = None) -> tuple[str, bool]:
+    """'Hello RJI, set an alarm' → ('set an alarm', True). Only at the start, as the wake word is said."""
+    words = sorted((cfg or DEFAULTS)["wakeWords"], key=len, reverse=True); t = text.strip()
+    for w in words:
+        if re.match(rf"^{re.escape(w)}\b[\s,.!:-]*", t, re.I): return re.sub(rf"^{re.escape(w)}\b[\s,.!:-]*", "", t, flags=re.I).strip(), True
+    return t, False
+
+NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
+       "ek": 1, "do": 2, "teen": 3, "char": 4, "paanch": 5, "panch": 5, "chhe": 6, "che": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10, "gyarah": 11, "baarah": 12,
+       "एक": 1, "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10, "ग्यारह": 11, "बारह": 12}
+ALARM = re.compile(r"\b(alarm|alaram|अलार्म|wake me|utha|uthana|जगा)", re.I)
+TIME = re.compile(r"\b(\d{1,2}|" + "|".join(NUM) + r")(?:[:.](\d{2}))?\s*(am|pm|a\.m\.|p\.m\.|baje|बजे|o'?clock)?\b(?:\s*(?:ko|को|at|in the)?\s*(morning|subah|सुबह|evening|shaam|शाम|night|raat|रात|afternoon|dopahar|दोपहर))?", re.I)
+TOMORROW = re.compile(r"\b(tomorrow|kal|कल)\b", re.I)
+OPEN = re.compile(r"\b(?:open|launch|start|kholo|खोलो|खोल|chalu karo|चालू करो)\s+(?:the\s+)?([a-z][a-z ]{1,24}?)(?:\s+(?:app|application|एप|ऐप))?\s*$", re.I)
+OPEN_HI = re.compile(r"^([a-z][a-z ]{1,24}?)\s+(?:app\s+)?(?:kholo|खोलो|खोल|chalu karo|चालू करो)\s*$", re.I)
+CALL = re.compile(r"\b(?:call|phone|dial|ring)\s+(?:to\s+)?(\+?\d[\d\s-]{6,14}\d|[a-z][a-z .']{1,40}?)\s*(?:ko)?\s*(?:karo|lagao|कॉल|करो)?\s*$|^(\+?\d[\d\s-]{6,14}\d|[a-z][a-z .']{1,40}?)\s+(?:ko\s+)?(?:call|phone)\s+(?:karo|lagao|करो|लगाओ)\s*$", re.I)
+MSG = re.compile(r"\b(?:message|msg|text|whatsapp|sms)\s+(?:to\s+)?([a-z][a-z .']{1,40}?|\+?\d[\d\s-]{6,14}\d)\s*(?:[:,-]|that|ki|कि|bolo|saying|likho)\s*(.+)$", re.I)
+PAY = re.compile(r"\b(?:pay|send|transfer|bhejo|भेजो|de do|दे दो|pay karo)\s+(?:rs\.?|₹|rupees?|rupaye|रुपये)?\s*(\d[\d,]*(?:\.\d{1,2})?)\s*(?:rs\.?|₹|rupees?|rupaye|रुपये)?\s+(?:to|ko|को)\s+([a-z0-9._@-]{2,60}(?:@[a-z]{2,20})?|[a-z][a-z .']{1,40}?)(?:\s+(?:by|via|se|से|using|through|on)\s+([a-z ]{2,20}))?\s*$", re.I)
+PAY_HI = re.compile(r"^([a-z][a-z .']{1,40}?|[a-z0-9._-]+@[a-z]{2,20})\s+(?:ko|को)\s+(?:₹|rs\.?)?\s*(\d[\d,]*)\s*(?:rupaye|rupees|₹|रुपये)?\s+(?:bhejo|bhej do|de do|pay karo|भेजो|दे दो)\s*$", re.I)
+BAD_SCHEMES = ("javascript", "data", "file", "content", "intent", "vbscript")   # intent: can start any Android component; the alarm intent is built by the server, not stored
+UPI_ID = re.compile(r"^[a-z0-9._-]{2,50}@[a-z]{2,20}$", re.I)
+
+def _hour(m) -> tuple[int, int] | None:
+    h = m.group(1).lower(); h = int(h) if h.isdigit() else NUM.get(h)
+    if h is None or not 0 <= h <= 24: return None
+    mins = int(m.group(2) or 0); ap = (m.group(3) or "").lower().replace(".", ""); part = (m.group(4) or "").lower()
+    if ap == "pm" or part in ("evening", "shaam", "शाम", "night", "raat", "रात", "afternoon", "dopahar", "दोपहर"):
+        if h < 12: h += 12
+    elif (ap == "am" or part in ("morning", "subah", "सुबह")) and h == 12: h = 0
+    return (h % 24, min(mins, 59))
+
+def parse(text: str, cfg: dict) -> dict | None:
+    """The device intent in a sentence, or None. Each has `kind`, `say` (what RJI confirms), `android` / `ios` URLs (None when the platform has none)."""
+    t = text.strip().rstrip(".!?"); a = cfg["actions"]
+    if a.get("alarm") and ALARM.search(t) and (m := TIME.search(t)) and (hm := _hour(m)):
+        h, mi = hm; tomorrow = bool(TOMORROW.search(t)); when = f"{h % 12 or 12}:{mi:02d} {'am' if h < 12 else 'pm'}" + (" tomorrow" if tomorrow else "")
+        return {"kind": "alarm", "hour": h, "minute": mi, "tomorrow": tomorrow, "say": f"Set an alarm for {when}?",
+                "android": f"intent:#Intent;action=android.intent.action.SET_ALARM;i.android.intent.extra.alarm.HOUR={h};i.android.intent.extra.alarm.MINUTES={mi};B.android.intent.extra.alarm.SKIP_UI=false;S.android.intent.extra.alarm.MESSAGE=RJI%20AI;end",
+                "ios": None, "iosNote": "iPhone has no alarm API for apps. I can set an RJI reminder at that time instead.", "fallback": {"reminder": f"Alarm {when}", "when": f"{'tomorrow ' if tomorrow else ''}at {h % 12 or 12}{':' + f'{mi:02d}' if mi else ''} {'am' if h < 12 else 'pm'}"}}
+    if a.get("openApp") and ((m := OPEN.search(t)) or (m := OPEN_HI.match(t))):
+        name = m.group(1).strip().lower(); url = cfg["apps"].get(name)
+        if name == "whatsapp" and not a.get("whatsapp"): return {"kind": "openApp", "app": name, "say": "WhatsApp actions are off here. Use VibeLoop Hush, or open WhatsApp from your home screen.", "android": None, "ios": None}
+        if url: return {"kind": "openApp", "app": name, "say": f"Open {name.title()}?", "android": url, "ios": url}
+        return {"kind": "openApp", "app": name, "say": f"I do not have a link for “{name}”. Ask the admin to add it, or open it from your home screen.", "android": None, "ios": None}
+    if a.get("upiPay") and ((m := PAY.search(t)) or (m := PAY_HI.match(t))):
+        if m.re is PAY: amount, to, via = m.group(1), m.group(2).strip(), (m.group(3) or "").strip().lower()
+        else: to, amount, via = m.group(1).strip(), m.group(2), ""
+        rupees = float(amount.replace(",", ""))
+        if rupees <= 0 or rupees > float(cfg["upiMaxRupees"]): return {"kind": "upiPay", "refused": True, "say": f"RJI opens UPI payments only up to ₹{int(cfg['upiMaxRupees'])}. For more, pay directly in your UPI app.", "android": None, "ios": None}
+        pa = to if UPI_ID.match(to) else None
+        q = f"pa={pa}&pn={to}&am={rupees:.2f}&cu=INR&tn=RJI%20AI" if pa else None
+        url = (cfg["apps"].get(via) or "upi://pay").split("?")[0] + ("?" + q if q else "")
+        say = (f"Open {via.title() if via else 'your UPI app'} to pay ₹{rupees:g} to {to}? You will enter your UPI PIN there; RJI never pays on its own."
+               if pa else f"“{to}” is not a UPI id. Say the UPI id (name@bank) or pick the contact in your UPI app; I will open it with ₹{rupees:g} ready.")
+        return {"kind": "upiPay", "to": to, "upiId": pa, "rupees": rupees, "via": via or None, "say": say, "android": url if pa else (cfg["apps"].get(via) or "upi://pay"), "ios": url if pa else (cfg["apps"].get(via) or "upi://pay"), "pinInApp": True}
+    if a.get("message") and (m := MSG.search(t)):
+        to, body = m.group(1).strip(), m.group(2).strip(); num = re.sub(r"[\s-]", "", to) if re.match(r"^\+?\d", to) else None
+        wa = "whatsapp" in t.lower() and bool(a.get("whatsapp"))
+        url = (f"whatsapp://send?phone={num.lstrip('+')}&text=" if wa and num else "whatsapp://send?text=" if wa else f"sms:{num}?body=" if num else "sms:?body=") + _q(body)
+        return {"kind": "message", "to": to, "text": body, "via": "whatsapp" if wa else "sms", "say": f"Open {'WhatsApp' if wa else 'Messages'} with “{body}” for {to}? You press send.", "android": url, "ios": url}
+    if a.get("call") and (m := CALL.search(t)):
+        to = (m.group(1) or m.group(2) or "").strip(); num = re.sub(r"[\s-]", "", to) if re.match(r"^\+?\d", to) else None
+        return {"kind": "call", "to": to, "say": f"Call {to}? Your phone's dialler opens; you press call.", "android": f"tel:{num}" if num else "vibeloop://contacts?q=" + _q(to), "ios": f"tel:{num}" if num else "vibeloop://contacts?q=" + _q(to)}
+    return None
+
+def _q(s: str) -> str:
+    from urllib.parse import quote
+    return quote(s, safe="")
+
+class IntentIn(BaseModel): text: str = Field(min_length=1, max_length=500)
+
+@router.get("/rji/phone/capabilities")
+def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import gate, settings_of
+    g = gate(db, u, "phone", count=False, switches=False); cfg = config(db); s = settings_of(db, u)
+    return {"tier": g["tier"], "on": bool(s["switches"].get("phone")), "wakeWords": cfg["wakeWords"], "actions": cfg["actions"], "upiMaxRupees": cfg["upiMaxRupees"], "apps": sorted(cfg["apps"]),
+            "limits": ["Wake word works only while the RJI AI screen is open and the mic is on; no always-on listening.",
+                       "Every action opens on your screen for your tap; nothing runs by itself.", "UPI: your UPI app asks your PIN; RJI never pays, never sees the PIN, has no wallet.",
+                       "iPhone has no alarm API: RJI sets a reminder instead.", "English and Hindi/Hinglish by rules; other Indian languages need a model to be on."]}
+
+@router.post("/rji/phone/intent")
+def intent(b: IntentIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .rji_ai import gate, settings_of
+    g = gate(db, u, "phone", risk="medium"); s = settings_of(db, u)
+    if not s["switches"].get("phone"): raise HTTPException(403, "Phone actions are off in your RJI AI settings")
+    cfg = config(db); text, woke = strip_wake(b.text, cfg); it = parse(text, cfg)
+    if not it: return {"intent": None, "woke": woke, "say": "I did not find a phone action in that. Try: “set alarm 6 am tomorrow”, “open WhatsApp”, “call Amma”, “pay 200 to name@upi”."}
+    return {"intent": it, "woke": woke, "confirmRequired": True, "tier": g["tier"]}
+
+class CfgIn(BaseModel):
+    wakeWords: list[str] | None = Field(default=None, max_length=30); actions: dict[str, bool] | None = None
+    upiMaxRupees: int | None = Field(default=None, ge=1, le=100000); apps: dict[str, str] | None = None
+
+@router.get("/admin/rji/phone")
+def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))): return {**config(db), "note": "Device intents the person taps to confirm. No background listening, no server-side payment, no wallet."}
+
+@router.put("/admin/rji/phone")
+def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
+    row = kv_lock(db, NS, "phone", {}); v = dict(row.value or {})
+    if b.wakeWords is not None: v["wakeWords"] = [w.strip().lower()[:30] for w in b.wakeWords if w.strip()][:30] or DEFAULTS["wakeWords"]
+    if b.actions is not None: v["actions"] = {k: bool(x) for k, x in b.actions.items() if k in DEFAULTS["actions"]}
+    if b.upiMaxRupees is not None: v["upiMaxRupees"] = b.upiMaxRupees
+    if b.apps is not None:
+        if len(b.apps) > 40: raise HTTPException(422, "At most 40 app links")
+        bad = [k for k, x in b.apps.items() if not re.match(r"^[a-z][a-z0-9+.-]{1,30}:", x) or x.split(":")[0].lower() in BAD_SCHEMES]
+        if bad: raise HTTPException(422, f"Not an allowed link scheme: {', '.join(bad)}")
+        v["apps"] = {k.strip().lower()[:30]: x.strip()[:120] for k, x in b.apps.items()}
+    row.value = v; audit(db, staff.handle, "rji.phone.config", ",".join(k for k in ("wakeWords", "actions", "upiMaxRupees", "apps") if getattr(b, k) is not None)); db.commit(); return admin_get(db)
+
+
+# ---- auto call accept (owner: "auto call accept and message … AI voice call speaking") -------------------------------------------------------
+# VibeLoop calls are WebRTC between two phones; the server carries no audio, so RJI cannot "pick up" and talk inside the call without a media
+# server (not built, needs the owner's yes). What is real: when a call to the person is MISSED or they are on do-not-disturb and their
+# "calls" switch (autoAnswer) is on, RJI replies in the caller's chat at once, in the caller's language, with the disclosure, the person's
+# away text and, where a Piper voice exists, a spoken voice note of it; the caller's answer lands in the inbox like any auto-reply. Pro+.
+AWAY = {"en": "{name} cannot take the call right now. Tell me what it is about and I will pass it on.", "hi": "{name} अभी कॉल नहीं ले सकते। बताइए किस बारे में है, मैं उन्हें बता दूँगा।",
+        "hi-Latn": "{name} abhi call nahi le sakte. Bataiye kis baare mein hai, main unhe bata dunga.", "ta": "{name} இப்போது அழைப்பை எடுக்க முடியாது. என்ன விஷயம் என்று சொல்லுங்கள், நான் தெரிவிக்கிறேன்.",
+        "te": "{name} ఇప్పుడు కాల్ తీసుకోలేరు. విషయం చెప్పండి, నేను తెలియజేస్తాను.", "kn": "{name} ಈಗ ಕರೆ ಸ್ವೀಕರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. ವಿಷಯ ಹೇಳಿ, ನಾನು ತಿಳಿಸುತ್ತೇನೆ.", "ml": "{name} ഇപ്പോൾ കോൾ എടുക്കാൻ കഴിയില്ല. കാര്യം പറയൂ, ഞാൻ അറിയിക്കാം.",
+        "mr": "{name} आता कॉल घेऊ शकत नाहीत. काय विषय आहे सांगा, मी कळवतो.", "bn": "{name} এখন কল ধরতে পারছেন না। কী বিষয়ে বলুন, আমি জানিয়ে দেব।", "gu": "{name} હમણાં કૉલ લઈ શકતા નથી. શું વિષય છે કહો, હું જણાવી દઈશ.",
+        "pa": "{name} ਹੁਣ ਕਾਲ ਨਹੀਂ ਲੈ ਸਕਦੇ। ਦੱਸੋ ਕਿਸ ਬਾਰੇ ਹੈ, ਮੈਂ ਦੱਸ ਦਿਆਂਗਾ।", "or": "{name} ଏବେ କଲ୍ ନେଇପାରିବେ ନାହିଁ। କଣ ବିଷୟ କୁହନ୍ତୁ, ମୁଁ ଜଣାଇଦେବି।"}
+
+def on_missed(db, c) -> bool:
+    """From calls.missed, after the row says missed: write a small pending note for the rji loop (the caller's request never waits on TTS;
+    vibeloop8 MED). Checks only what is cheap here. Never raises. True when a note was written."""
+    try:
+        from . import models as M
+        from .realtime import feature
+        from .rji_ai import settings_of
+        from .rji_auto import _enqueue
+        callee = db.get(M.User, c.callee_id)
+        if not callee or callee.suspended or feature(db, callee, "rjiPhone") is not True: return False
+        s = settings_of(db, callee)
+        if not s["switches"].get("calls") or s.get("paused"): return False
+        _enqueue(db, callee.id, {"kind": "call", "callId": c.id, "callerId": c.caller_id}); db.commit(); return True
+    except Exception:
+        db.rollback(); import logging; logging.getLogger("vibeloop.rji").exception("rji auto-answer note"); return False
+
+def work_call(db, callee, n: dict) -> None:
+    """From rji_auto._work_one in the loop: the gate, the text in the caller's language, the Piper voice note, the publish. Raises on a real fault."""
+    from . import models as M
+    from .rji_ai import gate, settings_of
+    from .rji_lang import base, disclosure
+    from .routes_chat import add_message, open_dm, publish_msg
+    from .security import audit
+    from .v2common import blocked_between
+    from .vault_privacy import hides
+    caller = db.get(M.User, n.get("callerId")); s = settings_of(db, callee)
+    if not caller or not s["switches"].get("calls") or s.get("paused"): return
+    try: g = gate(db, callee, "autoAnswer", risk="medium", count=False, switches=False)      # the "calls" switch and the pause were checked
+    except Exception: return
+    if blocked_between(db, callee.id, caller.id) or hides(db, callee.id, caller.id): return
+    conv = open_dm(db, callee, caller)
+    last = db.scalar(select(M.ChatMsg.at).where(M.ChatMsg.conv_id == conv.id, M.ChatMsg.sender == callee.id, M.ChatMsg.meta["auto"].as_string() == "rji-call").order_by(M.ChatMsg.at.desc()).limit(1))
+    if last and M.now_ms() - last < 1_800_000: return        # once per half hour per caller
+    lang = base(((caller.settings or {}).get("lang")) or (caller.profile or {}).get("lang") or s.get("lang") or "en")
+    text = disclosure(lang, callee.name or callee.handle) + " " + (s.get("awayText") or AWAY.get(lang, AWAY["en"]).format(name=callee.name or callee.handle))
+    with db.begin_nested(): m = add_message(db, conv, callee, "text", text, meta={"auto": "rji-call", "lang": lang, "callId": n.get("callId")})
+    spoken = None
+    if s["switches"].get("voiceReplies", True):
+        from .rji_voice import _piper
+        if url := _piper(db, callee, text, lang):
+            mid = url.split("?")[0].split("/")[-1].split(".")[0]
+            with db.begin_nested(): spoken = add_message(db, conv, callee, "audio", "", attachment={"url": f"/media/{mid}.wav", "mime": "audio/wav", "kind": "audio", "name": "rji-ai.wav"}, meta={"auto": "rji-call", "lang": lang})
+    audit(db, callee.handle, "rji.act", f"autoAnswer call {n.get('callId')} lang={lang} tier={g['tier']}"); db.commit()
+    publish_msg(db, conv, m)
+    if spoken: publish_msg(db, conv, spoken)

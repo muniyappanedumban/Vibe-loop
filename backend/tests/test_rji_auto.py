@@ -1,0 +1,159 @@
+"""R192 phase 3: rules, the approval inbox, automatic replies to chats and comments, tasks and the integration centre. Nothing external."""
+import pytest
+from sqlalchemy import select
+from app import models as M
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app.rji_ai import ENGINES
+from app.rji_auto import parse_when, run_due, drain_pending, IST
+from tests.conftest import login
+import datetime as dt
+
+
+@pytest.fixture()
+def on(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    def _on(*keys, off=()):
+        for k in ("rji", *ENGINES, *keys): monkeypatch.setitem(BASE["features"], k, k not in off)
+    return _on
+
+@pytest.fixture()
+def no_model(monkeypatch):
+    from app import rji_models
+    monkeypatch.setattr(rji_models, "server_reply", lambda cfg, msgs: None); monkeypatch.setattr(rji_models, "external_reply", lambda db, u, cfg, msgs: None)
+
+def _drain():
+    with SessionLocal() as db: return drain_pending(db)
+
+def _msgs(client, cid, h):
+    r = client.get(f"/conv/{cid}/messages", headers=h).json(); return r["items"] if isinstance(r, dict) else r
+
+def _uid(client, h): return client.get("/me", headers=h).json()["id"]
+
+def _friend_chat(client, riya):
+    """A 1:1 chat Riya has with a friend (no message request in the way), and the friend's headers."""
+    for m in ("u1", "u3", "u4", "u5", "u6", "u7"):
+        r = client.post("/conv", headers=riya, json={"members": [m]})
+        if r.status_code == 200: return r.json()["id"], login(client, f"{m}@demo.vibeloop.app")
+    raise AssertionError("no friend chat")
+
+
+def test_time_words():
+    now = int(dt.datetime(2026, 12, 12, 10, 0, tzinfo=IST).timestamp() * 1000)
+    assert parse_when("in 2 hours", now) == now + 7_200_000 and parse_when("in 30 minutes", now) == now + 1_800_000
+    assert dt.datetime.fromtimestamp(parse_when("call Ravi at 3 pm", now) / 1000, IST).hour == 15
+    t = dt.datetime.fromtimestamp(parse_when("at 9 am", now) / 1000, IST); assert (t.day, t.hour) == (13, 9)         # 9 am is over: tomorrow
+    assert dt.datetime.fromtimestamp(parse_when("tomorrow", now) / 1000, IST).day == 13 and parse_when("no time here", now) is None
+
+
+def test_rules_inbox_and_an_approved_chat_reply(client, riya, on, no_model):
+    on()
+    assert client.get("/rji/rules", headers=riya).status_code == 200
+    r = client.put("/rji/rules", headers=riya, json={"kind": "dm", "mode": "approve", "when": "always", "text": "Thanks! Riya will reply within an hour."}).json()
+    assert r["id"] and client.get("/rji/rules", headers=riya).json()["items"][0]["mode"] == "approve"
+    assert client.put("/rji/rules", headers=riya, json={"kind": "dm", "when": "keywords"}).status_code == 422
+    client.put("/rji/settings", headers=riya, json={"switches": {"autoReply": True, "messaging": True}})
+    riya_id = _uid(client, riya); cid, dev = _friend_chat(client, riya); n0 = len(_msgs(client, cid, dev))
+    assert client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "Hi, is the blue kurta in stock?"}).status_code == 200
+    assert len(_msgs(client, cid, dev)) == n0 + 1 and client.get("/rji/inbox", headers=riya).json()["items"] == []      # the sender's request did no AI work: the loop does
+    assert _drain() == 1
+    inbox = client.get("/rji/inbox", headers=riya).json()
+    assert len(inbox["items"]) == 1 and inbox["items"][0]["kind"] == "dm" and inbox["items"][0]["heard"].startswith("Hi, is the blue")
+    it = inbox["items"][0]; assert "RJI AI" in it["draft"] and "AI assistant" in it["draft"] and it["draft"].endswith("Riya will reply within an hour.")     # disclosure first, then the template
+    msgs = _msgs(client, cid, dev); assert len(msgs) == n0 + 1                                                        # nothing sent without the tap
+    it = client.put(f"/rji/inbox/{it['id']}", headers=riya, json={"draft": it["draft"] + " Yes, size M is in stock."}).json()
+    sent = client.post(f"/rji/inbox/{it['id']}/send", headers=riya).json(); assert sent["status"] == "sent"
+    msgs = _msgs(client, cid, dev)
+    assert len(msgs) == n0 + 2 and msgs[-1]["text"].endswith("size M is in stock.") and client.get("/rji/inbox", headers=riya).json()["items"] == []
+    assert client.post(f"/rji/inbox/{it['id']}/send", headers=riya).status_code == 404
+    # a notice told Riya about the draft
+    with SessionLocal() as db: assert db.scalar(select(M.Notice).where(M.Notice.user_id == riya_id, M.Notice.kind == "rji", M.Notice.route == "RjiInbox"))
+
+
+def test_auto_mode_sends_by_itself_only_with_the_persons_auto_approval_and_once_an_hour(client, riya, on, no_model):
+    on()
+    client.put("/rji/rules", headers=riya, json={"kind": "dm", "mode": "auto", "when": "always", "text": "Namaste! Riya is away, back at 6 pm."})
+    client.put("/rji/settings", headers=riya, json={"switches": {"autoReply": True, "messaging": True}, "approval": "approve"})
+    cid, dev = _friend_chat(client, riya); n0 = len(_msgs(client, cid, dev))
+    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "hello?"}); _drain()
+    assert len(_msgs(client, cid, dev)) == n0 + 1 and len(client.get("/rji/inbox", headers=riya).json()["items"]) == 1     # approve mode: queued, not sent
+    client.put("/rji/settings", headers=riya, json={"approval": "auto"})
+    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "kya aap hain?"}); _drain()
+    msgs = _msgs(client, cid, dev)
+    assert len(msgs) == n0 + 3 and "RJI AI" in msgs[-1]["text"] and msgs[-1]["text"].endswith("back at 6 pm.")
+    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "hello again"}); _drain()
+    assert len(_msgs(client, cid, dev)) == n0 + 4             # once an hour per chat
+    # pause all holds it; the person's switch off holds it
+    client.post("/rji/pause", headers=riya, json={"on": True})
+    with SessionLocal() as db:
+        for m in db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == cid, M.ChatMsg.sender == _uid(client, riya))): m.at -= 7_200_000
+        db.commit()
+    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "anyone?"}); _drain()
+    assert len(_msgs(client, cid, dev)) == n0 + 5
+    client.post("/rji/pause", headers=riya, json={"on": False}); client.put("/rji/settings", headers=riya, json={"switches": {"autoReply": False}})
+    client.post(f"/conv/{cid}/messages", headers=dev, json={"text": "anyone??"}); _drain()
+    assert len(_msgs(client, cid, dev)) == n0 + 6
+
+
+def test_comment_rule_queues_a_draft_and_sends_a_reply_under_the_comment(client, riya, on, no_model):
+    on(); dev = login(client, "u1@demo.vibeloop.app")
+    client.put("/rji/rules", headers=riya, json={"kind": "comment", "mode": "approve", "when": "keywords", "keywords": ["price", "kitna"], "text": "DM for the price list."})
+    client.put("/rji/settings", headers=riya, json={"switches": {"autoComments": True, "social": True}})
+    pid = client.post("/posts", headers=riya, json={"kind": "photo", "text": "new collection", "hue": 1}).json()["id"]
+    client.post(f"/posts/{pid}/comments", headers=dev, json={"text": "lovely!"}); _drain()
+    assert client.get("/rji/inbox", headers=riya).json()["items"] == []                       # no keyword: no draft
+    client.post(f"/posts/{pid}/comments", headers=dev, json={"text": "price kitna hai?"}); assert _drain() == 1
+    items = client.get("/rji/inbox", headers=riya).json()["items"]
+    assert len(items) == 1 and items[0]["kind"] == "comment" and items[0]["draft"].endswith("DM for the price list.") and "AI assistant" in items[0]["draft"]
+    sent = client.post(f"/rji/inbox/{items[0]['id']}/send", headers=riya).json(); assert sent["status"] == "sent"
+    with SessionLocal() as db:
+        c = db.scalar(select(M.Comment).where(M.Comment.id == sent["sentId"])); assert c.reply_to == items[0]["commentId"] and c.by == _uid(client, riya)
+
+
+def test_tasks_run_at_their_time_and_recover(client, riya, on, no_model):
+    on()
+    r = client.post("/rji/tasks", headers=riya, json={"action": "remind", "when": "in 1 hours", "text": "pay the electricity bill"}).json()
+    assert r["status"] == "waiting" and r["tz"] == "Asia/Kolkata" and r["tries"] == 0 and r["owner"]
+    assert client.post("/rji/tasks", headers=riya, json={"action": "remind", "when": "sometime", "text": "x"}).status_code == 422
+    d = client.post("/rji/tasks", headers=riya, json={"action": "summary", "when": "at 8 am", "trigger": "daily"}).json()
+    rem = client.post("/rji/chat", headers=riya, json={"text": "remind me to call Ravi at 3 pm"}).json()
+    assert len(client.get("/rji/tasks", headers=riya).json()["items"]) == 3                      # the chat reminder with a time became a task
+    with SessionLocal() as db:
+        assert run_due(db, M.now_ms()) == 0                                                      # nothing is due yet
+        n = run_due(db, M.now_ms() + 8 * 86_400_000)                                             # a week on: all three ran
+        assert n == 3
+        uid = client.get("/me", headers=riya).json()["id"]
+        titles = [x.title for x in db.scalars(select(M.Notice).where(M.Notice.user_id == uid, M.Notice.kind == "rji"))]
+        assert "Reminder from RJI AI" in titles and "Your RJI AI summary" in titles
+    items = client.get("/rji/tasks", headers=riya).json()["items"]
+    assert sum(1 for x in items if x["status"] == "done") == 3 and [x for x in items if x["status"] == "waiting" and x["trigger"] == "daily"]   # the daily one was planned again
+    client.post("/rji/pause", headers=riya, json={"on": True})
+    assert [x for x in client.get("/rji/tasks", headers=riya).json()["items"] if x["status"] == "paused" and x["trigger"] == "daily"]      # the waiting daily one is held
+    assert client.delete(f"/rji/tasks/{d['id']}", headers=riya).status_code == 200
+
+
+def test_tasks_do_nothing_while_the_engine_is_off(client, riya, on):
+    on()
+    client.post("/rji/tasks", headers=riya, json={"action": "remind", "when": "in 1 hours", "text": "x"})
+    on(off=("rjiScheduling",))
+    with SessionLocal() as db: assert run_due(db, M.now_ms() + 86_400_000) == 0
+
+
+def test_integration_centre_is_honest(client, riya, admin, on):
+    on()
+    r = client.get("/rji/integrations", headers=riya).json()
+    by = {x["id"]: x for x in r["items"]}
+    assert by["vibeloop_dm"]["status"] == "connected" and by["whatsapp"]["status"] == "unavailable" and "No provider is configured" in by["whatsapp"]["error"] and by["whatsapp"]["features"] == []
+    assert client.put("/rji/integrations/whatsapp", headers=riya, json={"on": True}).status_code == 409
+    assert client.put("/rji/integrations/vibeloop_dm", headers=riya, json={"on": False}).json()["status"] == "off"
+    r = client.put("/admin/rji/integrations/telegram", headers=admin, json={"available": True}); assert r.status_code == 200, r.text      # available, still not configured: no keys
+    assert client.put("/rji/integrations/telegram", headers=riya, json={"on": True}).status_code == 409
+    assert client.put("/admin/rji/integrations/vibeloop_dm", headers=admin, json={"available": False}).status_code == 409      # VibeLoop's own rows stay
+    assert client.put("/admin/rji/integrations/telegram", headers=admin, json={"configured": True}).json()["items"][2]["configured"] is False   # nothing here marks one configured
+    a = client.get("/admin/rji/integrations", headers=admin).json(); assert "cannot set keys" in a["note"] and len(a["items"]) == 6
+    assert client.get("/admin/rji/integrations", headers=riya).status_code in (401, 403)
+
+
+def test_everything_is_off_by_default(client, riya):
+    for path in ("/rji/rules", "/rji/inbox", "/rji/tasks", "/rji/integrations"): assert client.get(path, headers=riya).status_code == 404
