@@ -294,6 +294,9 @@ def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Que
                 return F[c](db, u, text, n)
             items = find(qq)
             if alts and c in INDIC_CATS and len(items) < n: items = _with_alts(items, (find(a) for a in alts), n)
+            if c in POST_CATS and items:      # R193: adult-marked posts this viewer may not see (empty set while adultBlock is OFF)
+                from .adult_posts import hidden_for
+                if hide := hidden_for(db, u, [x["id"] for x in items if isinstance(x, dict) and x.get("id")]): items = [x for x in items if not (isinstance(x, dict) and x.get("id") in hide)]
             sp.commit()
             if paging: items, more[c] = _page_of(items, page, limit, n)
             out[c] = [{**x, **({"report": {"targetType": REPORT[c], "targetId": x.get("id")}} if c in REPORT and isinstance(x, dict) and x.get("id") else {})} for x in items]
