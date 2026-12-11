@@ -1,0 +1,16 @@
+// R190 Skyline navigation: both existing tab bars draw the Skyline bar only while features.skyline is ON (useSkyline is null
+// otherwise), keeping their routes, badges and tabPress; Create is the raised centre; nothing is a second bar.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+test('Glow and Hush bars switch to Skyline only through useSkyline, with the same tabPress', () => {
+  const g = src('src/navigation/TabBar.tsx'), h = src('src/chat/ChatTabBar.tsx');
+  assert.match(g, /const sky = useSkyline\('glow'\)/); assert.match(g, /if \(sky\) return <SkylineTabBar/); assert.match(g, /centre: r\.name === 'Create'/);
+  assert.match(h, /const sky = useSkyline\('hush'\)/); assert.match(h, /if \(sky\) return <SkylineTabBar/); assert.match(h, /badge: \(r\.name === 'Chats'/);
+  for (const s of [g, h]) assert.match(s, /navigation\.emit\(\{ type: 'tabPress', target: r\.key, canPreventDefault: true \}\)/);
+});
+test('the bar uses the shared tokens only (no colours of its own)', () => {
+  const b = src('src/navigation/SkylineTabBar.tsx');
+  assert.doesNotMatch(b, /#[0-9A-Fa-f]{6}/);
+});
