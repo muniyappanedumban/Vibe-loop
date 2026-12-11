@@ -263,9 +263,12 @@ export default function App() {
     startWellbeingNudges();   // R4 reminders the person set themselves
     startUsageReporter();  // wellbeing minutes (admin switch: features.wellbeing)
     const sub = AppState.addEventListener('change', s => { if (s === 'active') { loadConfig(); refresh(); } });
+    // After sign-in, token restore or an account switch, fetch the signed-in config at once (the profile's language,
+    // per-person switches): otherwise the pre-login config stays until the next refresh or a reload.
+    const stopAuth = useSession.subscribe((n, p) => { if (n.token && (n.token !== p.token || n.activeId !== p.activeId)) loadConfig(); });
     const stopConfig = startConfigRefresh({ minutes: () => limit('configRefreshMin', REFRESH_MIN), open: () => AppState.currentState === 'active', ageMs: () => Date.now() - (useConfig.getState().loadedAt ?? 0), load: loadConfig });
     const pulse = setInterval(() => { if (online() && AppState.currentState !== 'background') chat.pulse().catch(() => {}); }, 15000);
-    return () => { sub.remove(); stopConfig(); clearInterval(pulse); };
+    return () => { sub.remove(); stopAuth(); stopConfig(); clearInterval(pulse); };
   }, []);
   const mode = useSession(s => s.mode); const module = useSession(s => s.module); const modules = useConfig(s => s.cfg.modules);
   useEffect(() => { if (ready && !splashDone) { const t = setTimeout(() => setSplashDone(true), splashFor(module) ? 1200 : 0); return () => clearTimeout(t); } }, [ready]);
