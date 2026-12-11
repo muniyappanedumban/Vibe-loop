@@ -4,7 +4,9 @@ import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, Share } from 'react-native';
-import { Screen, Header, Card, Row, Btn } from '../components/UI';
+import { Screen, Header, Card, Row, Btn, Chip, useToast } from '../components/UI';
+import { useSwitch } from '../lib/config';
+import { downloadPdf } from '../lib/downloadPdf';   // R193: the server makes the PDF from the saved record
 import { C, T, S } from '../theme/tokens';
 import { call, online } from '../lib/api';
 import { date } from '../lib/locale';
@@ -18,7 +20,7 @@ export const isTaxInvoice = (r: Partial<Receipt> & { taxInvoice?: boolean }) => 
 export const docName = (r: Pick<Receipt, 'document'> & { taxInvoice?: boolean; tax?: any }) => (isTaxInvoice(r) ? r.document : /invoice/i.test(r.document ?? '') ? 'Receipt' : r.document || 'Receipt');
 
 export function MyReceipts({ navigation }: any) {
-  const [rows, setRows] = useState<Receipt[] | null>(null); const [next, setNext] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [rows, setRows] = useState<Receipt[] | null>(null); const [next, setNext] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [f, setF] = useState<'all' | 'paid' | 'refunded'>('all');
   const load = (before?: string) => { if (!online()) { setErr('Sign in and connect to see your receipts.'); return; } setBusy(true);
     call<{ items: Receipt[]; next: string | null }>('GET', `/me/invoices${before ? `?before=${encodeURIComponent(before)}` : ''}`).then(r => { setRows(x => [...(before ? x ?? [] : []), ...(r.items ?? [])]); setNext(r.next ?? null); setErr(null); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   usePulled(() => load());
@@ -26,12 +28,14 @@ export function MyReceipts({ navigation }: any) {
   return <Screen><Header title={$t("app.screens.MyReceipts.my_receipts", "My receipts")} sub={$t("app.screens.MyReceipts.every_payment_that_went_through_newest_f", "Every payment that went through, newest first")} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : rows === null ? <ActivityIndicator color={C.violet} style={{ marginTop: S.lg }} />
       : !rows.length ? <Text style={T.body}>{$t("app.screens.MyReceipts.no_receipts_yet_they_appear_here_once_a_", "No receipts yet. They appear here once a payment goes through.")}</Text>
-      : <Card>{rows.map(r => <Row key={r.id} icon="book" title={`${r.label} · ${money(r.amount, r.currency)}`} sub={`${(r as any).taxInvoice === true ? r.document : docName(r)} · ${date(r.paidAt)}${r.status === 'refunded' ? ' · refunded' : ''}${r.testMode ? ' · test' : ''}`} onPress={() => navigation.navigate('MyReceipt', { oid: r.orderId })} />)}</Card>}
+      : <><View style={{ flexDirection: 'row', gap: 6, marginBottom: S.sm }}>{(['all', 'paid', 'refunded'] as const).map(k => <Chip key={k} label={k === 'all' ? 'All' : k === 'paid' ? 'Paid' : 'Refunded'} active={f === k} onPress={() => setF(k)} />)}</View>
+      <Card>{rows.filter(r => f === 'all' || (f === 'refunded') === (r.status === 'refunded')).map(r => <Row key={r.id} icon="book" title={`${r.label} · ${money(r.amount, r.currency)}`} sub={`${(r as any).taxInvoice === true ? r.document : docName(r)} · ${date(r.paidAt)}${r.status === 'refunded' ? ' · refunded' : ''}${r.testMode ? ' · test' : ''}`} onPress={() => navigation.navigate('MyReceipt', { oid: r.orderId })} />)}</Card></>}
     {next ? <Btn kind="ghost" title={busy ? 'Loading…' : 'Older receipts'} disabled={busy} onPress={() => load(next)} style={{ marginTop: S.sm }} /> : null}
   </Screen>;
 }
 
 export function MyReceipt({ route }: any) {
+  const pdfOn = useSwitch('invoicePdf'); const { toast, show } = useToast(); const [dl, setDl] = useState(false);
   const oid = String(route?.params?.oid ?? ''); const [r, setR] = useState<Receipt | null>(null); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { call<Receipt>('GET', `/me/invoices/${encodeURIComponent(oid)}`).then(setR).catch(e => setErr(e.message)); }, [oid]);
   const line = (k: string, v: string) => <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 4 }}><Text style={T.small}>{k}</Text><Text style={{ fontWeight: '700', color: C.ink }}>{v}</Text></View>;
@@ -45,6 +49,8 @@ export function MyReceipt({ route }: any) {
       {(r.creditNotes ?? []).length ? <Card><Text style={T.h3}>{$t("app.screens.MyReceipts.refunds", "Refunds")}</Text>{r.creditNotes!.map(n => line(n.ref, `− ${money(n.amount, r.currency)}`))}</Card> : null}
        <Btn small kind="ghost" title={$t("app.screens.MyReceipts.share", "Share receipt")} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}
         onPress={() => Share.share({ message: [docName(r), r.id, `${r.label} · ${money(r.amount, r.currency)}`, date(r.paidAt), r.tax ? `GSTIN ${r.tax.supplier.gstin}` : ''].filter(Boolean).join('\n') }).catch(() => {})} />
-    </>}
+      {pdfOn ? <Btn small kind="ink" disabled={dl} title={$t("app.screens.MyReceipts.pdf", "Download PDF")} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}
+        onPress={async () => { setDl(true); try { show(await downloadPdf(`/me/invoices/${encodeURIComponent(oid)}/pdf`, r.id)); } catch (e: any) { show(e.message, 'err'); } finally { setDl(false); } }} /> : null}
+    </>}{toast}
   </Screen>;
 }
