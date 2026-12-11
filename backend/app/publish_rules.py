@@ -40,7 +40,9 @@ def check_drop(db: Session, kind: str, media_url: str | None, media: list | None
     if kind in ("motion", "flick"):   # a Flick: one video, no photos
         ids = [_id(getattr(m, "url", None)) for m in (media or [])]
         if media_url and _id(media_url) not in ids: ids.append(_id(media_url))
-        why = problem("flick", *_kinds(db, [i for i in ids if i]))
+        known = [i for i in ids if i and db.get(M.MediaFile, i) is not None]
+        # an address with no stored upload row (older or imported media) is not counted against the Flick: it passes, as before the rule
+        why = None if len(known) < len([i for i in ids if i]) and not _kinds(db, known)[0] else problem("flick", *_kinds(db, known))
     elif kind == "thought":
         ids = [x for x in [_id(media_url)] if x] + [_id(getattr(m, "url", None)) for m in (media or [])]
         why = problem("thought", *_kinds(db, [i for i in ids if i]), max_photos=max_photos)

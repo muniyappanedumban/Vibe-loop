@@ -72,3 +72,14 @@ def test_over_http_a_flick_with_a_photo_is_refused(client, riya, admin):
         assert r.status_code == 422 and "one video and no photos" in r.text, r.text
     finally:
         set_features(client, admin, publishRules=False)
+
+
+def test_over_http_a_flick_whose_media_has_no_stored_row_still_passes(client, riya, admin):
+    """vibeloop8 LOW: an address without a MediaFile row (older media) isn't refused by the Flick rule."""
+    from tests.test_v5 import set_features
+    set_features(client, admin, publishRules=True)
+    try:
+        r = client.post("/posts", headers=riya, json={"kind": "flick", "text": "old clip", "mediaUrl": "/media/notstored123.mp4"})
+        assert "one video and no photos" not in r.text, r.text
+    finally:
+        set_features(client, admin, publishRules=False)
