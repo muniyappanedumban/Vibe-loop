@@ -5,12 +5,11 @@
 //  - receive: my mailbox is opened on this phone; a genuine message is kept here (still sealed, never plaintext at rest) and shown
 //    in that person's chat; a blocked person's is dropped. The server never had the sender, so it can't sync these to my other devices.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import * as SecureStore from 'expo-secure-store';
 import nacl from 'tweetnacl';
 import naclUtil from 'tweetnacl-util';
 import { call, useSession } from '../lib/api';
 import { feature } from '../lib/config';
-import { decrypt, encryptFor, openSealedEnvelope, sealKeysOf, type Enc } from './e2ee';
+import { decrypt, encryptFor, openSealedEnvelope, sealKeysOf, secretStore, type Enc } from './e2ee';   // secretStore: works on web too (L541)
 import { sealEnvelope } from './sealedSenderCore';
 const { encodeBase64, decodeBase64 } = naclUtil;
 
@@ -22,11 +21,11 @@ let serverPk: string | null = null;
 let cert: { cert: string; sig: string; key: string; until: number } | null = null;
 
 async function myAccessKey(): Promise<string> {
-  let k = await SecureStore.getItemAsync(AK());
-  if (!k) { k = encodeBase64(nacl.randomBytes(16)); await call('PUT', '/sealed-sender/access', { accessKey: k }); await SecureStore.setItemAsync(AK(), k); }
+  let k = await secretStore.get(AK());
+  if (!k) { k = encodeBase64(nacl.randomBytes(16)); await call('PUT', '/sealed-sender/access', { accessKey: k }); await secretStore.set(AK(), k); }
   return k;
 }
-const peers = async (): Promise<Record<string, string>> => { try { return JSON.parse((await SecureStore.getItemAsync(PEERS())) || '{}'); } catch { return {}; } };
+const peers = async (): Promise<Record<string, string>> => { try { return JSON.parse((await secretStore.get(PEERS())) || '{}'); } catch { return {}; } };
 
 /** Give my access key to a person I chat with 1:1 (sealed to their devices, as a normal sealed message is). */
 export async function shareAccess(peerId: string): Promise<void> {
@@ -38,7 +37,7 @@ export async function shareAccess(peerId: string): Promise<void> {
 export async function loadShared(): Promise<void> {
   if (!on()) return; const r = await call<{ items: { from: string; enc: Enc }[] }>('GET', '/sealed-sender/shared'); const got = await peers();
   for (const it of r.items) { const t = await decrypt(it.enc, it.from, false); try { const k = t ? JSON.parse(t).ssak : null; if (typeof k === 'string' && /^[A-Za-z0-9+/]{22}==$/.test(k)) got[it.from] = k; } catch {} }
-  await SecureStore.setItemAsync(PEERS(), JSON.stringify(got));
+  await secretStore.set(PEERS(), JSON.stringify(got));
 }
 
 /** Send a sealed text without the server learning it's from me. false: I don't hold their access key yet (use the normal path). */

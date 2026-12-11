@@ -22,3 +22,11 @@ test('a forged, expired or other-key certificate is dropped', () => {
   assert.equal(open(cert(k, now + 60), b64(eve.publicKey)), null);
   assert.ok(open(cert(k, now + 60)));
 });
+
+test('L541: the sealed-sender glue uses the shared key storage (works in the browser), and delivery sends no sign-in', async () => {
+  const { readFileSync } = await import('node:fs');
+  const s = readFileSync(new URL('../src/chat/sealedSender.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(s, /expo-secure-store|SecureStore\./); assert.match(s, /secretStore/);
+  const d = s.slice(s.indexOf('/sealed-sender/deliver/')); assert.doesNotMatch(d.slice(0, 400), /Authorization/); assert.match(d.slice(0, 400), /credentials: 'omit'/);
+  assert.match(readFileSync(new URL('../../backend/app/main.py', import.meta.url), 'utf8'), /"X-Access-Key"/);
+});

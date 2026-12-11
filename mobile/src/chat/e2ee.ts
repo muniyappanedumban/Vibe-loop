@@ -206,3 +206,6 @@ export async function openSealedEnvelope(envelope: string, serverPk: string) {
 }
 /** L1514: the person's confirmed device keys that a sealed-sender envelope is addressed to (my own keys left out). */
 export async function sealKeysOf(userId: string): Promise<string[]> { const me = myPublicKey(); return (await deviceKeys(userId, true)).seal.filter(k => k !== me); }
+
+/** L541/L1514: the same key storage the sealed chats use (SecureStore on phones; a browser-wrapped localStorage entry on web). */
+export const secretStore = { get: (k: string) => store.get(k), set: (k: string, v: string) => store.set(k, v) };
