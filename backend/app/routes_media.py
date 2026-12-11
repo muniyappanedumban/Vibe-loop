@@ -473,6 +473,22 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     audit(db, u.handle, "spark.create", f"{b.hours}h"); db.commit()
     return {**spark_out(s), **look_recipe.blinks(db, u, [s]).get(s.id, {}), **BL.tray(db, u, [s]).get(s.id, {})}
 
+def revault_chain_frames(db: Session, limit: int = 200) -> int:
+    """Repair (vibeloop8, after the fix in 0cafa8cdb): a frame added before that fix to a chain for chosen people had no audience of
+    its own and its file was public. Give it the chain's people (plus the chain's author) and take its file back into the vault.
+    Run by the housekeeping loop; nothing to do once all are mended."""
+    from sqlalchemy.orm import aliased
+    from .routes_uploads import media_for
+    from .routes_chat import vault_media
+    root = aliased(M.Spark)
+    rows = db.execute(select(M.Spark, root).join(root, root.id == M.Spark.chain_id).where(M.Spark.include_ids.is_(None), root.include_ids.isnot(None)).limit(limit)).all()
+    for f, r in rows:
+        f.include_ids = [x for x in dict.fromkeys([*r.include_ids, r.author_id]) if x != f.author_id]; f.hide_from = f.hide_from or r.hide_from
+        mf = media_for(db, f.media_url) if f.media_url else None
+        a = db.get(M.User, f.author_id)
+        if mf and a and mf.owner_id == a.id and not mf.view_once: mf.public = False; vault_media(db, mf, a)
+    db.commit(); return len(rows)
+
 def close_media(db: Session, url: str | None, u: M.User):
     """A Blink for close friends keeps its file private, like a Mood: the author, and signed links given to those who may see it."""
     if not url: return
