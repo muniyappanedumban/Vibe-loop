@@ -312,12 +312,19 @@ def _indic_alts(db, u, q: str) -> list[str]:
     return more(db, u, q, no)
 
 
+def _key(x) -> str | None:
+    """What makes a result the same result: its id, or a hashtag's tag (hashtag rows carry a tag, not an id)."""
+    if not isinstance(x, dict): return None
+    if x.get("id") is not None: return f"id:{x['id']}"
+    return f"tag:{str(x['tag']).lstrip('#').lower()}" if x.get("tag") else None
+
+
 def _with_alts(items: list, extra, n: int) -> list:
     """What the query found, then what its other spellings found, each id once, at most n."""
-    out = list(items); seen = {x.get("id") for x in out if isinstance(x, dict)}
+    out = list(items); seen = {k for k in map(_key, out) if k}
     for found in extra:
         for x in found:
-            k = x.get("id") if isinstance(x, dict) else None
+            k = _key(x)
             if k is not None and k in seen: continue
             seen.add(k); out.append(x)
             if len(out) >= n: return out
@@ -329,7 +336,7 @@ def _page_of(items: list, page: int, limit: int, asked: int) -> tuple[list, bool
     more when the finder filled what was asked, counted before the ids are made unique, so dropping a repeat never hides a page."""
     seen, uniq = set(), []
     for x in items:
-        k = x.get("id") if isinstance(x, dict) else None
+        k = _key(x)
         if k is not None and k in seen: continue
         if k is not None: seen.add(k)
         uniq.append(x)

@@ -30,3 +30,10 @@ def test_alternate_spellings_never_repeat_a_result():
     out = _with_alts([{"id": "a"}], ([{"id": "a"}, {"id": "b"}], [{"id": "b"}, {"id": "c"}]), 5)
     assert [x["id"] for x in out] == ["a", "b", "c"]
     assert len(_with_alts([], ([{"id": str(i)} for i in range(9)],), 3)) == 3
+
+
+def test_a_hashtag_found_by_two_spellings_is_listed_once():
+    from app.search_all import _with_alts, _page_of
+    out = _with_alts([{"tag": "#chai"}], ([{"tag": "chai"}, {"tag": "Chai"}, {"tag": "masala"}],), 5)
+    assert [x["tag"] for x in out] == ["#chai", "masala"]
+    assert [x["tag"] for x in _page_of([{"tag": "chai"}, {"tag": "#CHAI"}, {"tag": "tea"}], 0, 5, 3)[0]] == ["chai", "tea"]
