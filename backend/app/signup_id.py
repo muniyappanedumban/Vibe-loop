@@ -53,9 +53,39 @@ def state(db: Session, u: M.User) -> str:
     return "pending"
 
 
+def _same_name(a: str, b: str) -> bool:
+    w = lambda x: {t for t in "".join(ch if ch.isalpha() else " " for ch in (x or "").lower()).split() if len(t) > 1}
+    x, y = w(a), w(b)
+    return bool(x and y) and (x <= y or y <= x or len(x & y) >= 2)
+
+
+def checks(db: Session, u: M.User, d) -> list[dict]:
+    """R193 (b) automatic checker, on our own server, no paid AI and no new package: what can be checked from what the person typed
+    and their profile. It never approves anything: staff decide in /admin/trust. Reading the picture itself (OCR) waits for the owner's OK on a package."""
+    import json
+    from . import crypto_store as C
+    from .routes_trust import age_of
+    from . import first_release as FR
+    f = json.loads(C.decrypt(d.fields_enc) or "{}") if d.fields_enc else {}
+    birth = (u.profile or {}).get("birthDate") or ""
+    out = [{"check": "photo", "ok": bool(d.files_enc)}]
+    if d.kind == "aadhaar": out.append({"check": "aadhaar_masked", "ok": bool(d.last4) and not d.number_enc})
+    if "name" in f: out.append({"check": "name_matches", "ok": _same_name(f["name"], u.name or "")})
+    if f.get("dob"): out.append({"check": "dob_matches", "ok": f["dob"] == birth})
+    if f.get("yob"): out.append({"check": "dob_matches", "ok": birth[:4] == f["yob"]})
+    age = age_of(birth) if birth else None
+    out.append({"check": "old_enough", "ok": age is not None and age >= FR.MIN_AGE})
+    return out
+
+
 @router.get("/me/signup-id")
 def my_signup_id(u: M.User = Depends(current_user_any), db: Session = Depends(get_db)):
-    return {"on": on(db, u), "state": state(db, u), "kinds": kinds(db, u)}
+    st = state(db, u); res = {"on": on(db, u), "state": st, "kinds": kinds(db, u)}
+    if st in ("in_review", "refused"):
+        from .trust_models import TrustDoc
+        d = db.scalar(select(TrustDoc).where(TrustDoc.user_id == u.id, TrustDoc.kind.in_(res["kinds"])).order_by(TrustDoc.at.desc()).limit(1))
+        if d: res["checks"] = checks(db, u, d)
+    return res
 
 
 _cache: dict = {"at": 0.0, "any": False}
