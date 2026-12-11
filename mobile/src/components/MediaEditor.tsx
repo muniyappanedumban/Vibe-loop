@@ -29,6 +29,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
   const brand = tone === 'hush' ? CC.teal : C.violet;
   const [cur, setCur] = useState<string | undefined>(startId); const id = cur ?? startId ?? items[0]?.id; const it = items.find(x => x.id === id);
   const [draft, setDraft] = useState<Record<string, MediaEdit>>({});
+  const [peek, setPeek] = useState(false);   // press and hold to see the original (before/after)
   const [tab, setTab] = useState<Tab>('size'); const [all, setAll] = useState(false); const [soundOn, setSoundOn] = useState(true);      // a video plays with its sound while it is edited
   const e: MediaEdit = (id && draft[id]) || it?.edit || NO_EDIT;
   const set = (p: Partial<MediaEdit>) => id && setDraft(d => ({ ...d, [id]: { ...e, ...p } }));
@@ -69,8 +70,9 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
         </View>
 
         <View style={st.stage}>
+          <Pressable onPressIn={() => setPeek(true)} onPressOut={() => setPeek(false)} accessibilityRole="button" accessibilityLabel={$t('app.components.MediaEditor.compare', 'Compare with the original')} hitSlop={10} style={{ position: 'absolute', top: 8, right: 8, zIndex: 2, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{'\u25C9'} {$t('app.components.MediaEditor.compare_short', 'Compare')}</Text></Pressable>
           <View {...pan.panHandlers} accessibilityLabel={$t("app.components.MediaEditor.drag_to_position_the_crop", "Drag to position the crop")} style={{ width: frameW }}>
-            <EditedMedia uri={it.file.uri} kind={it.file.kind} edit={api ?? { rotate: 0, flip: false, srcAr }} width={frameW} radius={18} play sound={soundOn} />
+            <EditedMedia uri={it.file.uri} kind={it.file.kind} edit={peek && api ? { ...api, filter: undefined, light: 0 } : (api ?? { rotate: 0, flip: false, srcAr })} width={frameW} radius={18} play sound={soundOn} />
             {it.file.kind === 'video' ? <Pressable onPress={() => setSoundOn(v => !v)} accessibilityRole="switch" accessibilityState={{ checked: soundOn }} accessibilityLabel={$t('app.components.MediaEditor.sound', 'Sound')}
               style={{ position: 'absolute', right: 12, bottom: 12, backgroundColor: 'rgba(0,0,0,.55)', borderRadius: 16, paddingHorizontal: 10, paddingVertical: 6 }}>
               <Text style={{ color: '#fff', fontWeight: '700' }}>{soundOn ? $t('app.components.MediaEditor.sound_on', 'Sound on') : $t('app.components.MediaEditor.sound_off', 'Sound off')}</Text></Pressable> : null}
