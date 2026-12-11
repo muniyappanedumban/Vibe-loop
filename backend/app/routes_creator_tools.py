@@ -502,14 +502,13 @@ def surface_captions(pid: str, u: M.User = Depends(current_user), db: Session = 
 
 
 def _file_ok(db, p, url) -> bool:
-    """L1640: the link is one of our own media names, its row belongs to the post's author, and the file itself is in storage."""
-    import os
+    """L1640: the link ends in one of our own media names (relative, or behind a CDN/host), its row belongs to the post's author, and the file itself is in storage."""
     from . import storage
-    name = (url or "").rsplit("/", 1)[-1]
-    if not isinstance(url, str) or not re.match(r"^/media/[\w.-]+$", url): return False
-    mf = db.get(M.MediaFile, name.split(".")[0])
+    m = re.search(r"/media/([\w.-]+)(?:\?.*)?$", url) if isinstance(url, str) else None
+    if not m: return False
+    name = m.group(1); mf = db.get(M.MediaFile, name.split(".")[0])
     if not mf or mf.owner_id != p.author_id: return False
-    return storage.exists(name) if storage.is_s3() else os.path.isfile(os.path.join(storage._media_dir(), name))
+    return storage.present(name)
 
 
 @router.get("/posts/{pid}/export")
