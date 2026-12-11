@@ -165,11 +165,14 @@ def test_hush_switches_save_and_survive_a_new_session(client, riya, on, keep_riy
     ("talk.readReceipts", "/me/profile", {"chat_read_receipts": False}, False),
     ("shield.lastSeen", "/me/profile", {"last_seen_visible": False}, False),
     ("shield.private", "/me/profile", {"social_private": True}, True),
+    ("shield.hideLikes", "/social-prefs", {"privacy": {"hideLikes": True}}, True),
+    ("shield.commentGuard", "/social-prefs", {"privacy": {"commentGuard": False}}, False),
+    ("shield.guardWords", "/social-prefs", {"privacy": {"guardWords": ["spoiler"]}}, ["spoiler"]),
 ])
 def test_choice_rows_save_and_survive_a_new_session(client, riya, on, keep_riya, rid, route, body, want):
     """R185 §9: choice and profile rows saved through their own route read back changed in a new sign-in."""
     from tests.conftest import login
-    r = client.patch(route, headers=riya, json=body)
+    r = (client.put if route == "/social-prefs" else client.patch)(route, headers=riya, json=body)
     assert r.status_code == 200, (rid, r.text)
     d = client.get("/me/vibecontrol", headers=login(client, "riya@vibeloop.app")).json()
     got = next(s for sec in d["sections"] for s in sec["settings"] if s["id"] == rid)
