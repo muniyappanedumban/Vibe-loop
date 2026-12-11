@@ -86,6 +86,7 @@ function OnboardingInner({ navigation }: any) {
   if (loading) return <Splash />;
   const go = (n: number) => { ref.current?.scrollTo({ x: n * width, animated: !rm }); setI(n); };
   const last = i === SLIDES.length - 1; const lay = authLayout(design()); const bright = authLook(design()).accent ?? C.lime; const mid = lay.center ? { textAlign: 'center' as const } : null;   // R106b: the design's own slide layout
+  const [pageH, setPageH] = useState(0);
   return (
     <View style={{ flex: 1, backgroundColor: C.night }}>
       <LinearGradient colors={authLook(design()).night} style={StyleSheet.absoluteFill} />
@@ -96,9 +97,9 @@ function OnboardingInner({ navigation }: any) {
         <View style={{ flex: 1 }} />
         {!last ? <Pressable onPress={() => navigation.navigate('SignIn')} accessibilityRole="button"><Text style={{ color: 'rgba(255,255,255,0.7)', fontWeight: '700' }}>{$t("app.screens.Onboarding.skip", "Skip")}</Text></Pressable> : null}
       </View>
-      <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setI(Math.round(e.nativeEvent.contentOffset.x / width))} style={{ flex: 1 }}>
+      <ScrollView ref={ref} horizontal pagingEnabled showsHorizontalScrollIndicator={false} onMomentumScrollEnd={e => setI(Math.round(e.nativeEvent.contentOffset.x / width))} onLayout={e => setPageH(e.nativeEvent.layout.height)} style={{ flex: 1 }}>
         {SLIDES.map((sl, n) => { const art = <Ev motionKey="both.intro_tiles_fan" kind="pop" when={n === i && sl.key === 'glow'}><Ev motionKey="both.intro_bubbles" kind="pop" when={n === i && sl.key === 'hush'}><Art k={sl.key} on={n === i} /></Ev></Ev>; return (
-          <ScrollView key={sl.key} style={{ width }} contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 20 }}>
+          <ScrollView key={sl.key} style={[{ width }, pageH ? { height: pageH } : null]} contentContainerStyle={{ paddingHorizontal: Math.max(22, (width - 720) / 2), paddingBottom: 20 }}>   {/* a fixed page height so the text scrolls on small screens (web too); a centred column of at most 720 on tablets: side padding, which web honours */}
             <MotionArt slot="admin.onboarding_slides" motionKey="admin.onboarding_slides" kind="slide" style={{ width: '100%', height: 180, marginBottom: 8 }} />
             {lay.copyFirst ? null : art}
             <Text style={[s.tag, mid, lay.copyFirst && { marginTop: 24 }]}>{sl.tag}</Text>
@@ -126,7 +127,7 @@ function OnboardingInner({ navigation }: any) {
 const s = StyleSheet.create({
   blob: { position: 'absolute', width: 260, height: 260, borderRadius: 130, opacity: 0.3 },
   logo: { backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' },
-  collage: { height: 260, marginTop: 22, marginBottom: 8 },
+  collage: { height: 260, width: 340, maxWidth: '100%', alignSelf: 'center', marginTop: 22, marginBottom: 8 },   // the tiles span 340: centred on wide screens
   tile: { position: 'absolute', borderRadius: 22, shadowColor: '#000', shadowOpacity: 0.4, shadowRadius: 20 },
   vibe: { position: 'absolute' },
   bub: { maxWidth: 260, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18 },
