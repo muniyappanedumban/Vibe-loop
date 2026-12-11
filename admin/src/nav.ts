@@ -52,7 +52,7 @@ export const NAV_GROUP: Record<string, NavGroup> = {  // one page per line
   trustdesk: 'Users & Orgs',
   professioncerts: 'Users & Orgs',
   accessdesk: 'Users & Orgs',
-  rjiai: 'Control',
+  rjiai: 'App Control',
   subsdesk: 'Pricing & Finance',
   safetyrules: 'Security & Staff',
   callsdesk: 'App Control',
