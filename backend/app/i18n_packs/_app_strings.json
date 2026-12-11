@@ -7687,5 +7687,6 @@
   "app.chat.screens.Chats.reply_with_a_photo": "Reply with a photo",
   "app.chat.screens.Chats.see_the_chain": "See the chain",
   "app.chat.screens.Chats.chain_photo": "Chain photo",
-  "app.chat.screens.Chats.no_photos_yet": "No photos yet. Be the first."
+  "app.chat.screens.Chats.no_photos_yet": "No photos yet. Be the first.",
+  "app.chat.screens.Chats.no_forward": "Don’t let others forward"
 }
