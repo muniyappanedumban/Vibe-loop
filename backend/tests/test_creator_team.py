@@ -49,3 +49,33 @@ def test_a_no_is_not_asked_again_and_the_switch_off_still_lets_people_leave(clie
 def test_roles_only_add_up_and_the_data_follows_the_person():
     assert PERMS["viewer"] < PERMS["analyst"] < PERMS["editor"]
     assert "creator_team" in BY_PERSON and "creator_team" in GIVEN
+
+
+def test_roles_open_the_insights_and_the_edit_tools(client, riya, dated, monkeypatch):
+    """The wiring: an analyst reads a Drop's insights (the creator's own view); a viewer of another creator can't; an editor may_edit."""
+    from app.db import SessionLocal
+    from app.cache import cache
+    from app.vibe_forge import may_edit
+    from tests.conftest import login
+    db = SessionLocal(); p = db.query(M.Post).filter(M.Post.author_id == "usr_riya").first(); pid = p.id; email = db.get(M.User, "u1").email; db.close()
+    u1 = login(client, email)
+    for k in ("creatorTeams", "creatorAnalytics"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear()
+    assert client.get(f"/posts/{pid}/insights", headers=u1).status_code == 404                     # not on the team
+    client.post("/me/team/invite", headers=riya, json={"userId": "u1", "role": "viewer"}); client.post("/me/team/of/usr_riya/accept", headers=u1)
+    assert client.get(f"/posts/{pid}/insights", headers=u1).status_code == 200                     # viewer reads insights
+    db = SessionLocal(); assert not may_edit(db, db.get(M.Post, pid), db.get(M.User, "u1")); db.close()   # but can't edit
+    client.patch("/me/team/u1", headers=riya, json={"role": "editor"})
+    db = SessionLocal(); assert may_edit(db, db.get(M.Post, pid), db.get(M.User, "u1")); db.close()
+
+
+def test_an_invite_accepted_after_a_block_is_refused(client, riya, monkeypatch):
+    from app.db import SessionLocal
+    from app.cache import cache
+    from tests.conftest import login
+    db = SessionLocal(); email = db.get(M.User, "u1").email; db.close()
+    u1 = login(client, email)
+    monkeypatch.setitem(BASE["features"], "creatorTeams", True); cache.clear()
+    client.post("/me/team/invite", headers=riya, json={"userId": "u1", "role": "viewer"})
+    monkeypatch.setitem(BASE["features"], "creatorTeams", False); cache.clear()
+    assert client.post("/me/team/of/usr_riya/accept", headers=u1).status_code == 404               # creator's switch went off: not accepted

@@ -115,6 +115,8 @@ def accept(oid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     if not _on(db, u): raise HTTPException(404, "Not available")
     r = db.get(M.KV, (NS, f"{oid[:40]}:{u.id}"))
     if not r or (r.value or {}).get("status") != "invited": raise HTTPException(404, "Invitation not found")
+    c = db.get(M.User, oid[:40])
+    if not c or not _on(db, c) or not _ok_pair(db, c, u): raise HTTPException(404, "Invitation not found")   # blocked or switched off since: never stored as accepted
     r.value = {**r.value, "status": "accepted", "at": M.now_ms()}; db.commit(); return {"status": "accepted", "role": r.value.get("role")}
 
 
