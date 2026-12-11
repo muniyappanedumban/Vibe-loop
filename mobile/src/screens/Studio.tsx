@@ -57,6 +57,8 @@ import { uploadMedia } from '../lib/uploads';
 import { ApiError } from '../lib/api';
 import { WriteHelp } from '../components/WriteHelp';
 import { useLimit, useDefaults, useFeature, useConfig, useSwitch } from '../lib/config';
+import { loadTags, saveTags } from '../lib/tagMemory';
+import { addTag, offerTags, withTags } from '../lib/tagMemoryList';
 import { captionMax } from '../lib/glowGaps';
 import { DrawPad, type DrawStroke } from '../components/DrawPad'; import { CanvasDrawing } from '../components/CanvasDrawing'; import { toServer, drawingOn } from '../lib/drawPath';
 import { useMyLockTiers } from '../lib/membersPosts'; import { offerMembers, membersBody } from '../lib/membersPostsRules';
@@ -168,6 +170,10 @@ export function NewPost({ navigation, route }: any) {
   const catRow = useMemo(() => catalog ? rowOf(catalog.items, catalog.hidden, fcat).filter(x => !x.lens || x.lens === 'none' || lenses.some(l => l.key === x.lens)).map(x => ({ key: keyOf(x), name: x.lens ? (LENSES.find(l => l.key === x.lens)?.name ?? x.name) : x.name })) : null, [catalog, fcat, lenses]);
   const hourOpts = [1, 6, 12, 24].filter(h => h <= blinkMax); const hoursOk = hourOpts.includes(hours) ? hours : (hourOpts[hourOpts.length - 1] ?? 1);
   const tags = useMemo(() => Array.from(new Set((text.match(/[#@][\w.]{2,30}/g) ?? []).map(t => t.toLowerCase()))).filter(t => (t.startsWith('#') ? hashOn : mentOn)), [text, hashOn, mentOn]);
+  // L1633 hashtag memory (features.tagMemory, OFF): the hashtags this person used before, kept on this phone, offered again
+  const tagMemOn = useSwitch('tagMemory') && hashOn; const tagAccount = useSession(x => x.activeId); const [myTags, setMyTags] = useState<string[]>([]);
+  useEffect(() => { if (!tagMemOn) return; let live = true; loadTags(tagAccount).then(l => { if (live) setMyTags(l); }); return () => { live = false; }; }, [tagAccount, tagMemOn]);
+  const tagOffer = tagMemOn ? offerTags(myTags, text).slice(0, 8) : [];
 
   // A cinema look, and a campaign's saved style (StyleLocks, features.creatorTools OFF)
   const looksNow = LOOKS.filter(lk => lk.lens === 'none' || lenses.some(l => l.key === lk.lens)); const [styleColor, setStyleColor] = useState('');
@@ -253,6 +259,7 @@ export function NewPost({ navigation, route }: any) {
     if (rulesOn) { const cur = tray.current(); const why = publishProblem(mode, { photos: cur.filter(x => x.file.kind === 'image').length, videos: cur.filter(x => x.file.kind === 'video').length }, maxPhotos); if (why) return show(why, 'err'); }
     if (local?.kind === 'video' && tooLong(local.duration, vEdit.trimEnd - vEdit.trimStart, vidMax)) return show(`Videos can be up to ${fmtDur(vidMax)} — use Auto Cut or trim`, 'err');
     const stop = tray.current().some(x => x.file.kind === 'video') ? voiceStop(vEdit, { mode, items: tray.current().length, collab }) : null; if (stop) return show(stopText(stop), 'err');   // never sent with the real voice instead
+    if (tagMemOn) { const next = withTags(myTags, text); setMyTags(next); saveTags(tagAccount, next); }   // L1633: remembered for next time
     const multi = mode === 'post' && extra.length > 0; const sched = mode !== 'story' && schedAt != null;
     if (!isOnline && (multi || sched)) return show('Go online to post several photos or schedule a Drop', 'err');
     if (sched && schedAt! < Date.now() + 60_000) return show('Pick a publish time at least a minute from now', 'err');
@@ -476,6 +483,7 @@ export function NewPost({ navigation, route }: any) {
         <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Blink text' : 'Caption — use #tags and @mentions'} value={text} onChangeText={v => { setText(v); if (!v.trim()) setAiText(false); }} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={capMax} /><View style={{ alignItems: 'flex-end' }}><MojiKeyButton f={mf} /></View><MojiKeyboard f={mf} /></View>
         {mode === 'post' ? <WriteHelp idea={text} kinds={['caption', 'description', 'title']} use={$t("app.screens.Studio.use_text", "Add to my text")} onUse={v => { setText(x => (x.trim() ? `${x.trimEnd()}\n\n${v}` : v).slice(0, 2200)); setAiText(true); }} /> : null}
         {tags.length ? <Mo motionKey="glow.r72_create_make_hashtag_suggest_fan" trigger={tags.length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: -4, marginBottom: 10 }}>{tags.map(t => <Tag key={t} label={t} color={t.startsWith('@') ? C.pink : C.violet} bg={t.startsWith('@') ? C.pinkSoft : C.violetSoft} />)}</View></Mo> : null}
+        {tagOffer.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>{tagOffer.map(t => <Chip key={'m' + t} label={t} onPress={() => setText(addTag(text, t, capMax))} />)}</View> : null}
 
         <Card>
           <Mo motionKey="glow.r72_create_make_location_pin_drop" trigger={place}><Row icon="pin" title={place || 'Add location'} sub={place ? 'Tap to change' : 'Optional: search or use your area'} onPress={() => setLocOpen(true)} /></Mo>

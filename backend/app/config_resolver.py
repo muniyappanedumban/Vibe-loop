@@ -171,6 +171,7 @@ BASE["features"]["smartReplyChoice"] = False  # curated 089: the person's own "S
 BASE["features"]["hushCatchUp"] = True  # the Hush catch-up screen (released): its own admin switch (vibeloop7 admin sweep, vibeloop2)
 BASE["features"]["langDrafts"] = False  # R84: serve the packs' machine-drafted app strings (reviewed=false) — OFF until a native speaker reviews them (vibeloop2)
 BASE["features"]["catchUp"] = False  # audit-A G9: "You are all caught up" line in the Circle feed (vibeloop7), OFF until the admin turns it on
+BASE["features"]["tagMemory"] = False  # L1633: the make screen offers the hashtags this person used before (kept on the phone only), OFF
 BASE["features"]["commentThreads"] = False  # R95: collapsible comment threads (vibeloop7), OFF until the admin turns it on
 BASE["features"]["mentionSuggest"] = False  # R95: @mention suggestions in the comment box (vibeloop7), OFF until the admin turns it on
 BASE["features"]["shareProfileCard"] = False  # R95: share-profile card with QR on Glow Profile (vibeloop7), OFF until the admin turns it on
