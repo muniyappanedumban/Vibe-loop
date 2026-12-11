@@ -61,7 +61,7 @@ function Dashboard({ navigation }: any) {
 
 function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: Status | null; navigation: any; reload: () => void; show: (m: string, k?: 'ok' | 'err') => void }) {
   const kinds = Object.entries(bal.byKind || {}).filter(([k]) => k !== 'payout').sort((a, b) => b[1] - a[1]);
-  const donutOn = useSwitch('earnDonut'), countOn = useSwitch('earnPayoutCountdown');   // R72 slice 3 (OFF = as before)
+  const donutOn = useSwitch('earnDonut'), countOn = useSwitch('earnPayoutCountdown'), sky = useSwitch('skyline');   // R190: under Skyline money is blue, so a gain also says '+'   // R72 slice 3 (OFF = as before)
   const [nextAt, setNextAt] = useState<{ at: number; net: number } | null>(null);
   useEffect(() => { if (!countOn || !bal.pending) return;
     call<{ items: Entry[] }>('GET', '/me/earnings/ledger?limit=100').then(r => { const now = Date.now(); const due = r.items.filter(e => e.status === 'pending' && e.availableAt && e.availableAt > now).sort((a, b) => a.availableAt! - b.availableAt!);
@@ -97,7 +97,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
       <LoopMetrics />
       <FeesCard navigation={navigation} />
       <Section title={$t("app.screens.Earn.by_stream", "By stream")}>
-        <Card>{donutOn && kinds.filter(([, v]) => v > 0).length ? <StreamDonut kinds={kinds.filter(([, v]) => v > 0)} /> : null}{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{paise(v)}</Text>} />)
+        <Card>{donutOn && kinds.filter(([, v]) => v > 0).length ? <StreamDonut kinds={kinds.filter(([, v]) => v > 0)} /> : null}{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{sky && v > 0 ? '+' : ''}{paise(v)}</Text>} />)
           : <Text style={T.small}>{$t("app.screens.Earn.no_earnings_yet_props_gifts_memberships_", "No earnings yet. Props, gifts, memberships and Kiosk sales show up here once someone pays.")}</Text>}</Card>
       </Section>
       {st ? (

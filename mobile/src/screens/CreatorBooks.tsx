@@ -1,5 +1,5 @@
 // Earn → Costs and profit: what came in, what it cost, who supports me, and an estimate. Every number is the server's. OFF: features.creatorBooks.
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -40,7 +40,8 @@ function MonthView({ show }: { show: any }) {
     try { const r = await call<Month>(method, path, body); if (shown.current === was) set(r); after(); show(done); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const add = () => { const r = costReady(m, amount, note); r.ok ? send('POST', '/me/earn/costs', r.body, $t("app.screens.CreatorBooks.cost_added", "Cost added"), () => { setAmount(''); setNote(''); }) : show(r.say, 'err'); };
-  const sum = (label: string, n: number, strong?: boolean) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6 }}><Text style={[T.body, { flex: 1 }, strong && { fontWeight: '700' }]}>{label}</Text><Text style={{ fontWeight: '700', color: strong ? (n < 0 ? C.danger : C.money) : C.ink }}>{n < 0 ? '−' : ''}{rupees(Math.abs(n))}</Text></View>;
+  const sky = useSwitch('skyline');   // R190: under Skyline money is blue, so a positive total also says '+'
+  const sum = (label: string, n: number, strong?: boolean) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 6 }}><Text style={[T.body, { flex: 1 }, strong && { fontWeight: '700' }]}>{label}</Text><Text style={{ fontWeight: '700', color: strong ? (n < 0 ? C.danger : C.money) : C.ink }}>{n < 0 ? '−' : sky && strong && n > 0 ? '+' : ''}{rupees(Math.abs(n))}</Text></View>;
   return <>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: S.md }}>
       <Btn small kind="ghost" title={$t("app.screens.CreatorBooks.earlier", "Earlier")} onPress={() => { setAsk(null); setM(monthBy(m, -1)); }} />
