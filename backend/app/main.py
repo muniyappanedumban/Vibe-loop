@@ -1482,6 +1482,7 @@ from . import comfort_sync; app.include_router(comfort_sync.router)  # curated P
 from . import chat_privacy; app.include_router(chat_privacy.router)  # R44 item 4 chat privacy mode: bounds, status, sweep, audited holds
 from . import public_groups; app.include_router(public_groups.router)  # R44 item 2 public groups (features.publicGroups OFF): discover, join, bans
 from . import game_rounds; app.include_router(game_rounds.router)  # R78 knowledge and logic rounds inside games (features.gameRounds OFF)
+from . import routes_ad_qr; app.include_router(routes_ad_qr.router)  # Brand QR Connect (adworks.qrConnect, OFF)
 from . import chat_games; app.include_router(chat_games.router)  # R44 item 8 / R51 games in chats (features.chatGames OFF)
 from . import games_tuning as _gtune; app.include_router(_gtune.router)  # R79 admin-only difficulty tuning (never sent to the app)
 from . import game_history; app.include_router(game_history.router)  # R78 match history (features.gameHistory OFF)
