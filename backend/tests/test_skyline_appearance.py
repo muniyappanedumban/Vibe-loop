@@ -1,0 +1,60 @@
+"""R190 Admin · Appearance: Skyline (features.skyline, OFF) and its glass mode, decided by the server per person."""
+import pytest
+from app import models as M
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")
+
+
+@pytest.fixture()
+def u1(client): return login(client, "u1@demo.vibeloop.app")
+
+
+def cfg(c, h): return c.get("/app-config", headers=h).json()
+
+
+def put_base(c, admin, **appearance):
+    layers = c.get("/admin/config/layers", headers=admin).json()["layers"]
+    base = layers.get("base") or {}
+    r = c.put("/admin/config/base", headers=admin, json={**base, "appearance": {**(base.get("appearance") or {}), **appearance}})
+    assert r.status_code in (200, 202), r.text
+    from app.cache import cache; cache.clear()
+    return r
+
+
+def test_off_by_default_and_nobody_gets_glass(client, riya, admin):
+    assert BASE["features"]["skyline"] is False and BASE["appearance"]["skyline"] == {"legacyDesigns": True}
+    put_base(client, admin, modes={"social": ["light", "dark", "glass"], "chat": ["glass"]}, defaults={"social": "glass", "chat": "glass"})
+    c = cfg(client, riya)
+    assert c["features"]["skyline"] is False and "skyline" not in c["theme"]
+    assert c["appearance"]["modes"] == {"social": ["light", "dark"], "chat": ["system"]}
+    assert c["appearance"]["defaults"] == {"social": "system", "chat": "system"}
+
+
+def test_one_person_gets_skyline_with_glass_and_others_do_not(client, riya, u1, admin, monkeypatch):
+    from app.cache import cache
+    monkeypatch.setitem(BASE["features"], "access_v2", True); cache.clear()
+    put_base(client, admin, modes={"social": ["light", "dark", "glass"]})
+    r = client.post("/admin/access/grants", headers=admin, json={"subject": "user", "subjectId": "usr_riya", "feature": "skyline", "model": "free", "reason": "Skyline device check"})
+    assert r.status_code == 200, r.text
+    cache.clear()
+    mine, theirs = cfg(client, riya), cfg(client, u1)
+    assert mine["features"]["skyline"] is True and mine["theme"]["skyline"] is True and "glass" in mine["appearance"]["modes"]["social"]
+    assert theirs["features"]["skyline"] is False and "glass" not in theirs["appearance"]["modes"]["social"]
+
+
+def test_legacy_designs_stay_until_staff_retire_them_for_skyline_people(client, riya, admin, monkeypatch):
+    from app.cache import cache
+    monkeypatch.setitem(BASE["features"], "skyline", True); cache.clear()
+    assert "designs" in cfg(client, riya)["theme"]          # the older designs are still served alongside Skyline
+    put_base(client, admin, skyline={"legacyDesigns": False})
+    c = cfg(client, riya)
+    assert c["theme"]["skyline"] is True and "designs" not in c["theme"]
+
+
+def test_bad_skyline_settings_are_refused(client, admin):
+    base = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
+    for bad in ({"skyline": {"legacyDesigns": "no"}}, {"skyline": {"other": True}}, {"modes": {"social": ["neon"]}}):
+        r = client.put("/admin/config/base", headers=admin, json={**base, "appearance": {**(base.get("appearance") or {}), **bad}})
+        assert r.status_code == 400, (bad, r.text)
