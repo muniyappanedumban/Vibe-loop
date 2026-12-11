@@ -346,3 +346,5 @@ import { GlowBusiness } from '../GlowBusiness';
 Object.assign(ADDON_SCREENS, { GlowBusiness });
 import { BusinessTeam } from '../BusinessTeam';
 Object.assign(ADDON_SCREENS, { BusinessTeam });
+import { TopicPage } from '../TopicPage';      // R187: a hashtag's page (topicPages, OFF)
+Object.assign(ADDON_SCREENS, { TopicPage });

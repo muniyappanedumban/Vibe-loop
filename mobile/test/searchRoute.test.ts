@@ -8,7 +8,7 @@ const addons = readFileSync(new URL('../src/screens/extras/index.ts', import.met
 const registered = (n: string) => new RegExp(`\\b${n}\\b`).test(app) || new RegExp(`Object\\.assign\\(ADDON_SCREENS, \\{[^}]*\\b${n}\\b`).test(addons);
 const screen = readFileSync(new URL('../src/screens/SearchAll.tsx', import.meta.url), 'utf8');
 const WANT: Record<string, string> = { people: 'CreatorProfile', creators: 'CreatorProfile', posts: 'PostDetail', flicks: 'PostDetail',
-  groups: 'GroupInfo', jobs: 'JobDetail', products: 'ProductView', events: 'LiveRoom' };
+  groups: 'GroupInfo', jobs: 'JobDetail', products: 'ProductView', events: 'LiveRoom', businesses: 'CompanyPage' };
 
 for (const [kind, name] of Object.entries(WANT)) {
   test(`${kind} opens ${name} with its id`, () => {
@@ -17,14 +17,27 @@ for (const [kind, name] of Object.entries(WANT)) {
 }
 test('every screen a result opens is registered in the app', () => {
   assert.match(app, /\.\.\.ADDON_SCREENS/);
-  for (const k of OPENS) { const t = resultRoute(k, { id: 'x' })!; assert.ok(registered(t.name), t.name); }
+  for (const k of OPENS) { const t = resultRoute(k, { id: 'x', name: 'Pune', lat: 18.5, lng: 73.8, tag: 'chai' }, { topicPages: true })!; assert.ok(t, k); assert.ok(registered(t.name), t.name); }
 });
 test('kinds without one clear screen, and items without an id, open nothing', () => {
-  for (const k of ['hashtags', 'hoods', 'places', 'travel', 'food', 'stays', 'ads', 'businesses', 'services', 'offers', 'partnerships', 'blinks', 'nope'])
+  for (const k of ['hoods', 'travel', 'food', 'stays', 'ads', 'services', 'offers', 'partnerships', 'blinks', 'nope'])
     assert.equal(resultRoute(k, { id: 'x' }), null, k);
   assert.equal(resultRoute('people', {}), null); assert.equal(resultRoute('people', { id: 7 }), null); assert.equal(resultRoute('people', null), null);
 });
 test('the search screen opens the route on a press', () => {
-  assert.match(screen, /const to = resultRoute\(c, x\)/);
+  assert.match(screen, /const to = resultRoute\(c, x, feats\)/);
   assert.match(screen, /onPress=\{to \? \(\) => navigation\.navigate\(to\.name, to\.params\) : undefined\}/);
+});
+
+test('a place opens TravelPlace with its name and position, and nothing without them', () => {
+  assert.deepEqual(resultRoute('places', { name: 'Pune', lat: 18.52, lng: 73.86 }), { name: 'TravelPlace', params: { name: 'Pune', lat: 18.52, lng: 73.86 } });
+  assert.equal(resultRoute('places', { name: 'Pune' }), null);
+  assert.equal(resultRoute('places', { name: '', lat: 1, lng: 2 }), null);
+  assert.equal(resultRoute('places', { name: 'Pune', lat: '18', lng: 73 }), null);
+});
+test('a hashtag opens its topic page only while topicPages is on', () => {
+  assert.deepEqual(resultRoute('hashtags', { tag: '#chai' }, { topicPages: true }), { name: 'TopicPage', params: { tag: 'chai' } });
+  assert.equal(resultRoute('hashtags', { tag: 'chai' }), null);
+  assert.equal(resultRoute('hashtags', { tag: 'chai' }, { topicPages: 'yes' }), null);
+  assert.equal(resultRoute('hashtags', { tag: '#' }, { topicPages: true }), null);
 });

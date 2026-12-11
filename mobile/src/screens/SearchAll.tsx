@@ -30,6 +30,7 @@ function label(c: string, x: any): { title: string; sub?: string } {
 
 export function SearchAll({ navigation }: any) {
   const on = useConfig(s => (s.cfg.features as any).unifiedSearch === true);
+  const feats = useConfig(s => s.cfg.features as Record<string, unknown>);
   const [q, setQ] = useState(''); const [priv, setPriv] = useState(false); const [d, setD] = useState<Answer | null>(null); const [err, setErr] = useState('');
   const { toast, show } = useToast();
   // R187: "Show more" for one kind (features.searchPaging, OFF): the next page of that kind only; a result already shown is never shown again.
@@ -77,7 +78,7 @@ export function SearchAll({ navigation }: any) {
       {d && !cats.length ? <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
       {cats.map(c => <Card key={c} style={{ marginBottom: S.md }}>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + c, TITLES[c] ?? c)}</Text>
-        {[...d!.results[c], ...(extra[c]?.items ?? [])].map((x, i) => { const l = label(c, x); const to = resultRoute(c, x); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}
+        {[...d!.results[c], ...(extra[c]?.items ?? [])].map((x, i) => { const l = label(c, x); const to = resultRoute(c, x, feats); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}
           onPress={to ? () => navigation.navigate(to.name, to.params) : undefined}
           right={x.report ? <Chip label={$t(K + 'report', 'Report')} onPress={() => report(x.report)} /> : undefined} />; })}
         {paging && (extra[c]?.page ?? 0) < LAST_PAGE && (extra[c] ? extra[c].more : d!.more?.[c]) ? <Chip label={busy === c ? $t(K + 'loading', 'Loading…') : $t(K + 'more', 'Show more')} onPress={() => showMore(c)} /> : null}
