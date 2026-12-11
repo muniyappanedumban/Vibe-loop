@@ -38,7 +38,8 @@ export function SearchAll({ navigation }: any) {
   const showMore = (c: string) => { if (!d || busy) return;
     const page = (extra[c]?.page ?? 0) + 1; if (page > LAST_PAGE) return; const asked = d.q; setBusy(c);
     call<Answer>('GET', `/search/all?q=${encodeURIComponent(d.q)}&cats=${c}&limit=5&page=${page}${priv ? '&private=1' : ''}`)
-      .then(x => shownQ.current === asked && setExtra(e => {      // a late answer for an earlier search is dropped const had = new Set([...(d.results[c] ?? []), ...(e[c]?.items ?? [])].map(i => i.id).filter(Boolean));
+      // a late answer for an earlier search is dropped
+      .then(x => shownQ.current === asked && setExtra(e => { const had = new Set([...(d.results[c] ?? []), ...(e[c]?.items ?? [])].map(i => i.id).filter(Boolean));
         const add = (x.results[c] ?? []).filter(i => !i.id || !had.has(i.id));
         return { ...e, [c]: { items: [...(e[c]?.items ?? []), ...add], page, more: !!x.more?.[c] } }; }))
       .catch(err2 => show(err2.message, 'err')).finally(() => setBusy('')); };
