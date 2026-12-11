@@ -26,3 +26,21 @@ test('the colours are the Glow tokens and the app reads /app-config once for mot
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
   assert.match(app, /then\(c => \{ applyMotion\(c\); applySkyline\(c\); \}\)/);
 });
+
+test('glass: body text, muted text and links keep 4.5:1 on a frosted panel over the brightest glow', () => {
+  const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  const glass = css.slice(css.indexOf(':root[data-skyline="glass"]{')); const body = css.slice(css.indexOf(':root[data-skyline="glass"] body{'));
+  const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const lum = (c: number[]) => { const f = (v: number) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const ratio = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const mix = (a: number[], b: number[], t: number) => a.map((v, i) => v * (1 - t) + b[i] * t);
+  const W = [255, 255, 255], base = hex('#0A0C1E');
+  const glows = [...body.matchAll(/rgba\((\d+),(\d+),(\d+),(\.\d+)\)/g)].slice(0, 3).map(m => ({ c: [+m[1], +m[2], +m[3]], a: +m[4] }));
+  assert.equal(glows.length, 3);
+  const panelFill = +/--surface:rgba\(255,255,255,(\.\d+)\)/.exec(glass)![1], muted = +/--muted:rgba\(255,255,255,(\.\d+)\)/.exec(glass)![1];
+  const link = hex(/--brand:(#[0-9A-Fa-f]{6})/.exec(glass)![1]);
+  for (const g of glows) {
+    const panel = mix(mix(base, g.c, g.a), W, panelFill);
+    assert.ok(ratio(W, panel) >= 4.5, 'text'); assert.ok(ratio(mix(panel, W, muted), panel) >= 4.5, 'muted'); assert.ok(ratio(link, panel) >= 4.5, 'link');
+  }
+});
