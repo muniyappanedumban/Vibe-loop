@@ -40,6 +40,7 @@ GIVEN = {
     "questrun": (["{u}:*"], some("qid", "started", "done")),   # R167.11 the missions one started
     "hushbiz": (["{u}"], some("name", "category", "about", "hours", "settings")),
     "hushbiz_send": (["=owner"], some("text", "at")),
+    "plink": (["=by"], some("until", "max", "n", "off")),      # L744: their private share links (never the token: only its hash is kept)
     "invite_of": (["{u}"], some("code", "joined", "at")),      # L281: their own code and the count
     "invited_by": (["{u}"], some("at")),      # that they said an invite brought them (not whose)   # their offers still going out (the customers left out)
     "voice_intro": (["{u}"], some("url", "sec", "at")), "voice_caption": (["=by"], some("url", "sec", "at")),   # vl4tab-ai: one's own voice clips (the post id is the key)

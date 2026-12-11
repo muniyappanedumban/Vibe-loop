@@ -3452,6 +3452,36 @@
     "place": "Create and edit",
     "status": "development"
   },
+  "privateShareLinks": {
+    "name": "Private share links",
+    "purpose": "The author shares a post by a link that ends, can be limited to a number of views and taken back. A link also opens the author's \"Only me\" and members-only posts (the author's own choice); blocks, age rules and staff removal still hold",
+    "category": "social",
+    "place": "Glow posts"
+  },
+  "commentToGroup": {
+    "name": "Comment thread to group",
+    "purpose": "The author of a post turns one comment thread into a private Hush group; group requests, blocks and age rules apply",
+    "category": "social",
+    "place": "Glow posts"
+  },
+  "exportCheck": {
+    "name": "Export check",
+    "purpose": "A post export answers only when every one of its files is still there",
+    "category": "social",
+    "place": "Creator tools"
+  },
+  "publishBiometric": {
+    "name": "Confirm before release",
+    "purpose": "Releasing a Loop asks for this phone's fingerprint, face or screen lock first (on the phone only, as a cash-out does)",
+    "category": "core",
+    "place": "Safety and account"
+  },
+  "tagMemory": {
+    "name": "Hashtag memory",
+    "purpose": "The make screen offers the hashtags a person used before (kept on their phone only)",
+    "category": "social",
+    "place": "Glow posts"
+  },
   "creatorTaxDocs": {
     "name": "Yearly earnings summary",
     "purpose": "A creator's April to March totals for their tax filing",
