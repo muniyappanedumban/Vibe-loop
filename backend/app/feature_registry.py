@@ -350,7 +350,8 @@ META.update({"prefsBackup": ("core", "vibeloop4", "normal", [])})   # curated 02
 META.update({"supportRules": ("core", "vibeloop6", "normal", [])})   # R67 support ticket rules (staff)
 META.update({"personBilling": ("money", "vibeloop6", "normal", [])})   # R67 one person's billing (staff)
 META.update({"creatorFees": ("money", "vibeloop6", "money", ["money"])})   # R137 creator fees card in Earn
-META.update({"creatorTaxDocs": ("money", "vibeloop3", "normal", ["money"])})   # L1417 a creator's yearly (April-March) earnings summary, OFF
+META.update({"creatorTaxDocs": ("money", "vibeloop3", "normal", ["money"])})
+META.update({"liveTickets": ("money", "vibeloop3", "money", ["money", "scheduledLive"])})   # L1659/L1497 tickets for a scheduled live, OFF   # L1417 a creator's yearly (April-March) earnings summary, OFF
 META.update({"supportReportFile": ("core", "vibeloop4", "normal", [])})   # R67 support report as a file (staff)
 META.update({k: ("money", "vibeloop6", "money", ["money"]) for k in ("creatorBooks", "creatorSales")})   # creator's costs and profit / shop links, sessions, shared sales
 META.update({"partnerships": ("reach", "vibeloop3", "money", ["adsManager"])})   # paid work between businesses and creators

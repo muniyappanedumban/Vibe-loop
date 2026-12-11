@@ -3434,5 +3434,6 @@
   "place": "Create and edit",
   "status": "development"
  },
- "creatorTaxDocs": {"name": "Yearly earnings summary", "purpose": "A creator's April to March totals for their tax filing", "category": "future", "place": "Money", "status": "development"}
+ "creatorTaxDocs": {"name": "Yearly earnings summary", "purpose": "A creator's April to March totals for their tax filing", "category": "future", "place": "Money", "status": "development"},
+ "liveTickets": {"name": "Live tickets", "purpose": "A host sells tickets for a scheduled live", "category": "future", "place": "Money", "status": "development"}
 }
