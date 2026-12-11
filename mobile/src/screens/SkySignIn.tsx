@@ -1,12 +1,13 @@
 // R190 Skyline sign-in (features.skyline, OFF): the look of the approved preview, light / dark / glass. Only the look lives here:
 // NewSignIn keeps the one sign-in logic (requestOtp, verifyOtp, routing) and hands this view its state.
-// Motion comes from the motion catalogue (both.signin_*), so the admin's motion switches and the phone's reduce-motion stop it.
+// Glass draws the shared SkyGlassGround (drifting under both.signin_floats). Motion comes from the motion catalogue (both.signin_*), so the admin's motion switches and the phone's reduce-motion stop it.
 import React, { useState } from 'react';
 import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Fx, useMotion } from '../lib/motion';
 import { t as $t } from '../lib/config';
 import type { useSkyline } from '../theme/skylineHooks';
+import { SkyGlassGround } from '../components/SkyGlassGround';
 
 type Sky = NonNullable<ReturnType<typeof useSkyline>>;
 type P = { sky: Sky; step: 'id' | 'code'; ident: string; setIdent: (v: string) => void; code: string; onCode: (v: string) => void;
@@ -21,9 +22,7 @@ export default function SkySignIn(p: P) {
   const ring = focus ? { borderColor: c.accent, borderWidth: 2 } : { borderColor: c.line, borderWidth: 1 };
   return (
     <View style={[st.fill, { backgroundColor: c.bg }]}>
-      {(glass?.glows ?? [[c.accent, 10, 8, 40], [c.accent2, 92, 40, 36]]).map(([col, x, y, r], k) => (
-        <Fx key={k} on={floats} kind="float" style={[st.glow, { left: `${x - r / 2}%`, top: `${y - r / 3}%`, width: `${r * 1.4}%`, aspectRatio: 1, backgroundColor: col, opacity: glass ? 0.55 : 0.18 }]}><View /></Fx>
-      ))}
+      {glass ? <SkyGlassGround glass={glass} base={c.bg} drift={floats} /> : null}
       <View style={[st.body, { padding: space.xxl, gap: space.md }]}>
         <Fx on={mark} kind="float"><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.mark, { borderRadius: radius.tile + 6 }, shadow.cta]}>
           <Text style={[st.markT, { color: '#fff' }]} accessibilityRole="header">VL</Text></LinearGradient></Fx>
@@ -60,7 +59,6 @@ export default function SkySignIn(p: P) {
 
 const st = StyleSheet.create({
   fill: { flex: 1, overflow: 'hidden' },
-  glow: { position: 'absolute', borderRadius: 999 },
   body: { flex: 1, justifyContent: 'center' },
   mark: { width: 72, height: 72, alignItems: 'center', justifyContent: 'center' },
   markT: { fontSize: 26, fontWeight: '800' },
