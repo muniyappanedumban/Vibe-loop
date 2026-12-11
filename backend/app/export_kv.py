@@ -29,6 +29,7 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
+    "live_ticket": (["~holders"], lambda v: {"price": v.get("price"), "holder": True}),      # L1659 the lives a person holds a ticket for (key = live id)
     "bizorder": (["=owner"], some("id", "shop", "items", "total", "status", "at")),   # a buyer's own orders placed with a business in chat (biz_tools); owner = the buyer. The shop sees them on its business side, which is not a person's own data
     "ordervar": (["{u}:*"], some("product", "name", "hex", "at")),   # R72 the colour they chose
     "phototag": (["*:{u}"], some("status", "x", "y", "at")),   # R72 photo tags of them, without who tagged
@@ -87,6 +88,10 @@ LEFT = {
 def _where(p: str, uid: str):
     k = M.KV.key
     if p[0] == "=": return M.KV.value[p[1:]].as_string() == uid
+    if p[0] == "~":      # the person is one of a list field (e.g. a live's ticket holders)
+        from sqlalchemy import cast
+        from sqlalchemy.dialects.postgresql import JSONB
+        return cast(M.KV.value, JSONB).contains({p[1:]: [uid]})
     head, star, tail = p.replace("{u}", uid).partition("*")
     if not star: return k == head
     w = k.startswith(head, autoescape=True) if head else k.endswith(tail, autoescape=True)

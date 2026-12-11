@@ -66,3 +66,15 @@ def test_no_ticket_means_an_open_live(client, admin, riya, tickets):
     lid = scheduled(client, riya)
     with SessionLocal() as db: T.need_ticket(db, db.get(M.LiveEvent, lid), db.get(M.User, "u4"), [])
     assert client.delete(f"/live/scheduled/{lid}", headers=riya).status_code == 200
+
+
+def test_an_erased_buyer_leaves_the_holders_and_a_buyer_downloads_their_tickets():
+    from app import erase_extra as E, export_kv as X
+    with SessionLocal() as db:
+        db.merge(M.KV(ns=T.NS, key="lv_erase", value={"price": 5000, "holders": ["u4", "u5"]})); db.commit()
+        got, missing = X.export(db, "u4")
+        assert {"id": "lv_erase", "price": 5000, "holder": True} in got.get("live_ticket", []) and "live_ticket" not in missing
+        assert "lv_erase" not in [x["id"] for x in X.export(db, "u6")[0].get("live_ticket", [])]
+        E._live_tickets(db, "u4"); db.commit()
+        assert db.get(M.KV, (T.NS, "lv_erase")).value["holders"] == ["u5"]
+        db.delete(db.get(M.KV, (T.NS, "lv_erase"))); db.commit()
