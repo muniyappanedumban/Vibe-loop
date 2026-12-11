@@ -12,7 +12,7 @@ learnRouteNavigate (the maps link and the course link), learnRouteFeatured (the 
   GET/POST /admin/learn-route/listings, PUT /admin/learn-route/listings/{id}, POST .../{id}/verify|reject|archive
 A listing shows only after a second step (verify) by staff; an edit puts it back to pending. Archive keeps the row (no silent deletion).
 Stored: kv learnRoute/categories and kv learnRoute/l:<id>. No person's data is kept here."""
-import re, secrets
+import hashlib, re, secrets
 from typing import Literal
 from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -36,6 +36,11 @@ STARTER = ["Schools and Colleges", "Universities", "Coaching Centres", "Training
 HTTPS = re.compile(r"^https://[^\s/$.?#][^\s]{1,1990}$", re.I)
 APP_LINK = re.compile(r"^[a-z][a-z0-9+.-]{1,30}://[^\s]{1,500}$", re.I)
 PIN = re.compile(r"^\d{6}$")
+
+
+def _tag(uid: str) -> str:
+    """Who added or edited a listing, as a one-way tag: enough to stop that person verifying it, never their id."""
+    return hashlib.sha256(f"learnRoute:{uid}".encode()).hexdigest()[:16]
 
 
 def _on(db: Session, u: M.User | None, key: str) -> bool:
@@ -133,6 +138,9 @@ def listing(lid: str, req: Request, u: M.User = Depends(current_user), db: Sessi
 
 
 # ---------------- staff ----------------
+class DecideIn(BaseModel): reason: str = Field(min_length=3, max_length=300)
+
+
 class CatIn(BaseModel):
     id: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{1,39}$"); name: str = Field(min_length=2, max_length=80)
     published: bool = False; enabled: bool = True
@@ -172,7 +180,7 @@ def admin_put_categories(b: CatsIn, a: M.User = Depends(STAFF), db: Session = De
 
 
 @router.post("/admin/learn-route/categories/starter")
-def admin_starter(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+def admin_starter(b: DecideIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     r = kv_lock(db, NS, CATS, {"items": []}); cur = list((r.value or {}).get("items") or [])
     have = {c["name"].lower() for c in cur}; taken = {c["id"] for c in cur}; added = 0
     for name in STARTER:
@@ -180,7 +188,7 @@ def admin_starter(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
         cid = _slug(name, taken); taken.add(cid)
         cur.append({"id": cid, "name": name, "order": len(cur), "published": False, "enabled": True, "archived": False}); added += 1
     r.value = {"items": cur}
-    audit(db, a.handle, "learnRoute.starter", f"{added} starter categories added, unpublished"); db.commit()
+    audit(db, a.handle, "learnRoute.starter", f"{added} starter categories added, unpublished: {b.reason}"[:500]); db.commit()
     return {"added": added, "items": cur}
 
 
@@ -217,14 +225,14 @@ def _clean(b: ListingIn, cats: dict) -> dict:
 
 @router.get("/admin/learn-route/listings")
 def admin_listings(status: Literal["pending", "verified", "rejected", "archived"] | None = None, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    rows = [r.value for r in _listing_rows(db) if r.value and (status is None or r.value.get("status") == status)]
+    rows = [{k: v for k, v in r.value.items() if k != "by"} for r in _listing_rows(db) if r.value and (status is None or r.value.get("status") == status)]
     return {"items": sorted(rows, key=lambda l: -(l.get("at") or 0))}
 
 
 @router.post("/admin/learn-route/listings")
 def admin_add_listing(b: ListingIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     if len(_listing_rows(db)) >= MAX_LISTINGS: raise HTTPException(400, f"At most {MAX_LISTINGS} listings")
-    l = {"id": "lr_" + secrets.token_hex(6), **_clean(b, {c["id"]: c for c in _cats(db)}), "status": "pending", "at": M.now_ms()}
+    l = {"id": "lr_" + secrets.token_hex(6), **_clean(b, {c["id"]: c for c in _cats(db)}), "status": "pending", "by": _tag(a.id), "at": M.now_ms()}
     db.add(M.KV(ns=NS, key=f"l:{l['id']}", value=l))
     audit(db, a.handle, "learnRoute.listing_add", f"{l['id']} {l['name']}: {b.reason}"[:500]); db.commit()
     return l
@@ -240,17 +248,15 @@ def _locked(db: Session, lid: str) -> M.KV:
 def admin_edit_listing(lid: str, b: ListingIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     r = _locked(db, lid); cur = r.value
     if cur.get("status") == "archived": raise HTTPException(409, "Bring it back from the archive first")
-    r.value = {**cur, **_clean(b, {c["id"]: c for c in _cats(db)}), "status": "pending", "at": M.now_ms()}      # an edit is checked again
+    r.value = {**cur, **_clean(b, {c["id"]: c for c in _cats(db)}), "status": "pending", "by": _tag(a.id), "at": M.now_ms()}      # an edit is checked again, by somebody else
     audit(db, a.handle, "learnRoute.listing_edit", f"{lid}: {b.reason}"[:500]); db.commit()
     return r.value
-
-
-class DecideIn(BaseModel): reason: str = Field(min_length=3, max_length=300)
 
 
 def _decide(lid: str, b: DecideIn, a: M.User, db: Session, to: str, allowed: tuple) -> dict:
     r = _locked(db, lid); cur = r.value
     if cur.get("status") not in allowed: raise HTTPException(409, f"This listing is {cur.get('status')}")
+    if to == "verified" and cur.get("by") == _tag(a.id): raise HTTPException(403, "Somebody else checks it: you added or last edited this listing")
     r.value = {**cur, "status": to, "decidedAt": M.now_ms()}
     audit(db, a.handle, f"learnRoute.listing_{to}", f"{lid} {cur.get('name', '')}: {b.reason}"[:500]); db.commit()
     return r.value
