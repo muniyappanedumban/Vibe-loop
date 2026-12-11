@@ -34,7 +34,6 @@ export function RjiAi({ navigation }: any) {
   const k = useSky(); const { toast, show } = useToast();
   const [st, setSt] = useState<Status | null>(null); const [cid, setCid] = useState<string | null>(null); const [lines, setLines] = useState<Line[]>([]); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (on) call<Status>('GET', '/rji/status').then(setSt).catch(e => setErr(e?.message ?? 'Could not load')); }, [on]);
-  if (!on) return <Screen><Header title="RJI AI" /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RJI AI is not available right now.')}</Text></Screen>;
   const send = (text?: string) => { const t = (text ?? txt).trim(); if (!t || busy) return; setBusy(true); setTxt(''); setErr(null); setLines(l => [...l, { from: 'user', text: t }]);
     call<{ conversationId: string; reply: Reply }>('POST', '/rji/chat', { text: t, conversationId: cid }).then(r => { setCid(r.conversationId); setLines(l => [...l, { from: 'rji', text: r.reply.text, label: r.reply.label, source: r.reply.source, actions: r.reply.actions }]); })
       .catch(e => setErr(e?.message ?? 'Not sent. Please try again.')).finally(() => setBusy(false)); };
@@ -55,6 +54,7 @@ export function RjiAi({ navigation }: any) {
     if (a.route) { const [r, p] = a.route.split(':'); navigation.navigate(r, p ? { slug: p } : undefined); }
   };
   useEffect(() => () => { Speech.stop(); }, []);
+  if (!on) return <Screen><Header title="RJI AI" /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RJI AI is not available right now.')}</Text></Screen>;
   const tier = st?.tier ?? 'free'; const chat = st?.features?.chat;
   return <View style={{ flex: 1 }}><Screen>
     <Header title="RJI AI" sub={$t('app.screens.RjiAi.sub', 'Your assistant · automated · never shares passwords, OTPs or card numbers')}
@@ -133,7 +133,7 @@ export function RjiPlans({ navigation }: any) {
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Screen><Header title="RJI AI plans" /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RJI AI is not available right now.')}</Text></Screen>;
   const trial = (tier: string) => { setBusy(true); call('POST', '/rji/trial', { tier }).then(() => { show('Trial started'); return load(); }).catch(e => setErr(e?.message ?? 'No trial')).finally(() => setBusy(false)); };
-  const buy = (tier: string, period: 'month' | 'year') => { setBusy(true); call<any>('POST', '/rji/subscribe', { tier, period }).then(o => { if (o?.payUrl) navigation.navigate('Pay', { url: o.payUrl, orderId: o.orderId }); else show('Payment page is not available yet'); }).catch(e => setErr(e?.message ?? 'Not available')).finally(() => setBusy(false)); };
+  const buy = (tier: string, period: 'month' | 'year') => { setBusy(true); call<any>('POST', '/rji/subscribe', { tier, period }).then(o => { if (o?.payUrl) Linking.openURL(o.payUrl).catch(() => show('Could not open the payment page')); else show('Payment page is not available yet'); }).catch(e => setErr(e?.message ?? 'Not available')).finally(() => setBusy(false)); };
   const cancel = () => call<any>('POST', '/rji/cancel').then(r => { show(r.message); return load(); }).catch(e => setErr(e?.message));
   return <View style={{ flex: 1 }}><Screen>
     <Header title="RJI AI plans" sub={p ? `${p.mine.name}${p.mine.paid ? ` · until ${new Date(p.mine.paid.endsAt).toLocaleDateString('en-IN')}` : ' · no card needed, ever'}` : ''} />
@@ -329,7 +329,7 @@ export function RjiStudio() {
           {cap.hasVoiceSample ? <Btn small kind="ghost" title={$t('app.screens.RjiStudio.delsample', 'Delete sample')} disabled={busy} onPress={() => call('DELETE', '/rji/studio/voice-sample').then(load).catch(e => setErr(e?.message))} /> : null}</View>
         <Text style={[T.tiny, { color: k.soft, marginTop: 4 }]}>{$t('app.screens.RjiStudio.consent', 'Say: “This is my own voice and I allow RJI AI to clone it for my clips.”')}</Text></Card>
       {(clips ?? []).map(c => <Card key={c.id}><Row title={`${c.status === 'done' ? 'Ready' : c.status === 'engine_waiting' ? 'Waiting for the server renderer' : c.status} · ${c.sec}s · ${c.lang}`} sub={`${c.label} · ${when(c.at)}${c.error ? ' · ' + c.error : ''}`} tint={c.status === 'done' ? k.accent : k.soft}
-        right={<View style={{ flexDirection: 'row', gap: 6 }}>{c.out ? <Chip label={$t('app.screens.RjiStudio.post', 'Post')} color={k.accent} onPress={() => navigation.navigate('Compose', { mediaUrl: c.out, aiMade: true })} /> : null}<Chip label={$t('app.screens.RjiStudio.delete', 'Delete')} color={k.accent} onPress={() => call('DELETE', `/rji/studio/jobs/${c.id}`).then(load).catch(e => setErr(e?.message))} /></View>} /></Card>)}
+        right={<View style={{ flexDirection: 'row', gap: 6 }}>{c.out ? <Chip label={$t('app.screens.RjiStudio.post', 'Post')} color={k.accent} onPress={() => navigation.navigate('NewPost', { mediaUrl: c.out, aiMade: true })} /> : null}<Chip label={$t('app.screens.RjiStudio.delete', 'Delete')} color={k.accent} onPress={() => call('DELETE', `/rji/studio/jobs/${c.id}`).then(load).catch(e => setErr(e?.message))} /></View>} /></Card>)}
     </> : null}
   </Screen>{toast}</View>;
 }
