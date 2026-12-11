@@ -9,6 +9,8 @@ from . import models as M
 
 def problem(dest: str, photos: int, videos: int, max_photos: int = 10) -> str | None:
     total = max(0, photos) + max(0, videos)
+    if dest == "flick":
+        return None if videos == 1 and photos == 0 else "Flicks take one video and no photos."
     if dest == "thought":
         return "A thought is text only. Remove the photo or video, or post it as a Drop." if total else None
     if dest == "story":
@@ -35,7 +37,14 @@ def _id(url: str | None) -> str | None:
 
 def check_drop(db: Session, kind: str, media_url: str | None, media: list | None, max_photos: int = 10) -> None:
     """Raise 422 when a Drop breaks the rules. Only called when the switch is ON."""
-    if kind == "thought":
+    if kind in ("motion", "flick"):   # a Flick: one video, no photos
+        ids = [_id(getattr(m, "url", None)) for m in (media or [])]
+        if media_url and _id(media_url) not in ids: ids.append(_id(media_url))
+        known = [i for i in ids if i and db.get(M.MediaFile, i) is not None]
+        # an address with no stored upload row (older or imported media) is not counted against the Flick: it passes, as before the rule
+        kp, kv = _kinds(db, known)
+        why = None if len(known) < len([i for i in ids if i]) and not kp and kv <= 1 else problem("flick", kp, kv)
+    elif kind == "thought":
         ids = [x for x in [_id(media_url)] if x] + [_id(getattr(m, "url", None)) for m in (media or [])]
         why = problem("thought", *_kinds(db, [i for i in ids if i]), max_photos=max_photos)
     else:
