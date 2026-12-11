@@ -167,6 +167,8 @@ for _k in ("blinkRichReplies", "storyViewers", "gifLibrary", "glowFadeChat"): ME
 GLOW7_LOOKS = {"darkroom", "magicFilters", "moodRing", "smartFilters", "sfAnimatedText", "sfCustomTemplates", "sfFestival", "sfMood", "sfWeather", "stickerStudio"}
 # Main app login and account redesign (owner order, 7 Dec): the new screens ship behind this switch, OFF, so nothing changes for users.
 BASE["features"].setdefault("newAuthUI", False); META.setdefault("newAuthUI", ("core", "vibeloop7", "normal", []))
+# One-off repair, staff-run: older frames of chosen-people Blink Chains get the chain's people and a private file. Changes stored data: OFF until the owner approves.
+BASE["features"].setdefault("chainFrameRepair", False); META.setdefault("chainFrameRepair", ("glow", "vibeloop7", "normal", []))
 # L1567 group stories: a Blink for one Hush group that its members can add to (a Blink Chain for chosen people). OFF until approved.
 BASE["features"].setdefault("groupStories", False); META.setdefault("groupStories", ("hush", "vibeloop7", "normal", ["blinkChains", "blinkChoose"]))
 # L1567 friend badges: a flame and the day count beside a friend with a Chat Flame of 3+ days (Hush chat list). OFF until approved.

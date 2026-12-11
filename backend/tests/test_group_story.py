@@ -29,16 +29,20 @@ def test_group_story_for_members_only_and_frames_follow_it(client, riya, on):
     assert client.post("/conv/cv_u1/group-story", headers=riya, json={"text": "x"}).status_code == 400            # a one-to-one chat isn't a group
 
 
-def test_older_frames_of_a_chosen_people_chain_are_mended(client, riya):
-    """vibeloop8 follow-up: a frame made before the fix (no audience, public file) gets the chain's people and a private file."""
+def test_older_frames_are_mended_only_by_staff_with_the_switch_on(client, riya, admin, on):
+    """vibeloop1/vibeloop8: no automatic run. Staff see a dry-run count first; the repair runs only with its switch on, audited."""
     from app import models as M
     from app.db import SessionLocal
-    from app.routes_media import revault_chain_frames
     with SessionLocal() as db:
         db.add(M.Spark(id="s_root_old", author_id="usr_riya", hue=1, text="r", include_ids=["u1", "u4"], chain_open=True, expires_at=M.now_ms() + 3_600_000))
         db.add(M.MediaFile(id="mfoldframe", owner_id="u1", mime="image/png", size=1, kind="image", public=True))
         db.add(M.Spark(id="s_frame_old", author_id="u1", hue=1, text="f", chain_id="s_root_old", media_url="/media/mfoldframe.png", expires_at=M.now_ms() + 3_600_000)); db.commit()
-        assert revault_chain_frames(db) >= 1
+    assert client.get("/admin/blinks/revault-frames", headers=admin).json()["count"] >= 1                  # dry run
+    assert client.post("/admin/blinks/revault-frames", headers=admin).status_code == 403                   # switch OFF
+    assert client.get("/admin/blinks/revault-frames", headers=riya).status_code in (401, 403)              # staff only
+    on("chainFrameRepair")
+    assert client.post("/admin/blinks/revault-frames", headers=admin).json()["mended"] >= 1
+    with SessionLocal() as db:
         f = db.get(M.Spark, "s_frame_old"); mf = db.get(M.MediaFile, "mfoldframe")
         assert sorted(f.include_ids) == ["u4", "usr_riya"] and mf.public is False
-        assert revault_chain_frames(db) == 0                      # nothing left to mend
+    assert client.get("/admin/blinks/revault-frames", headers=admin).json()["count"] == 0
