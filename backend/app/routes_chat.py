@@ -1108,7 +1108,9 @@ def mood_snippet(s: M.Status) -> str:
 def mood_alive(db: Session, s: M.Status | None) -> bool:
     """A Mood lives by its OWNER's lifetime setting, so it ends at the same moment for every reader."""
     from .moments import mood_life_ms
-    return bool(s) and s.at > M.now_ms() - mood_life_ms(db, s.id, mood_ttl(db, db.get(M.User, s.user_id)))
+    owner = db.get(M.User, s.user_id) if s else None
+    if not owner: return False      # its owner is gone: the Mood has ended (never an error for the chats holding its card)
+    return s.at > M.now_ms() - mood_life_ms(db, s.id, mood_ttl(db, owner))
 
 def mood_ref_for(db: Session, r: dict, me: M.User) -> dict:
     """A shared Mood shows to a reader only while it lives and the reader may see it (its circle, blocks, leaving, its owner's choices);
