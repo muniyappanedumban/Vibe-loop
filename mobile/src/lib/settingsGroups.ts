@@ -14,7 +14,7 @@ export const CATEGORIES: [string, string][] = [
 
 /** R168 section → category. An unknown section goes to Account, so nothing new is ever lost. */
 export const SECTION_TO: Record<string, string> = {
-  id: 'account', control: 'account', shield: 'privacy', connect: 'privacy', taste: 'privacy', lingo: 'region',
+  id: 'account', control: 'account', shield: 'privacy', connect: 'privacy', taste: 'glow', lingo: 'region',
   hush: 'hush', talk: 'hush', circle: 'hush', glow: 'glow', pulse: 'glow', flow: 'glow', flicks: 'glow', blinks: 'glow',
   notify: 'notify', sound: 'display', vault: 'media', map: 'location', plus: 'payments', creator: 'creator', market: 'business',
   reach: 'ads', assist: 'help', govern: 'legal',
