@@ -200,6 +200,8 @@ def test_every_other_door_to_a_business_is_under_business():
         "routes_addons_b12.py:pet_update /addons/b12/pets/{pid}",
         "routes_app_family.py:decide /admin/app-family/changes/{cid}/{decision}",
         "routes_app_family.py:propose_shop /admin/app-family/shops/{sid}",
+        "routes_learn_route.py:listing /learn-route/listings/{lid}",       # 7c8d84121: its _on() switch helper shares a business helper's name;
+        "routes_learn_route.py:listings /learn-route/listings",            # reviewed: staff-verified course listings, no business data
         "routes_search2.py:search_v2 /search/v2",
         "routes_search2.py:suggest /search/suggest",
         "routes_security.py:mfa_setup /me/2fa/setup",
