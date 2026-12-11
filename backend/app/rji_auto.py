@@ -252,7 +252,7 @@ def plan_reminder(db: Session, owner: M.User, reminder: dict) -> dict | None:
     it = plan(db, owner, "remind", due, {"text": reminder["text"], "reminderId": reminder["id"]}); reminder["dueAt"] = due; return it
 
 class TaskIn(BaseModel):
-    action: Literal["remind", "summary"]; when: str = Field(min_length=1, max_length=80); text: str = Field(default="", max_length=300); trigger: Literal["at", "daily", "weekly"] = "at"
+    action: Literal["remind", "summary", "adsAlert"]; when: str = Field(min_length=1, max_length=80); text: str = Field(default="", max_length=300); trigger: Literal["at", "daily", "weekly"] = "at"
 
 @router.get("/rji/tasks")
 def tasks(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -291,6 +291,8 @@ def _run_one(db: Session, owner: M.User, t: dict) -> str:
         unread = db.scalar(select(__import__("sqlalchemy").func.count()).select_from(M.Notice).where(M.Notice.user_id == owner.id, M.Notice.read == False)) if n else 0  # noqa: E712
         waiting = len([x for x in _items(db, f"inbox:{owner.id}") if x.get("status") == "waiting"])
         db.add(M.Notice(user_id=owner.id, kind="rji", title="Your RJI AI summary", body=f"{unread} unread notifications · {waiting} replies waiting for your OK.", route="RjiAi")); return f"{unread} unread, {waiting} waiting"
+    if t["action"] == "adsAlert":
+        from .rji_content import ads_alert; return ads_alert(db, owner)
     raise ValueError(f"unknown action {t['action']}")
 
 def run_due(db: Session, now: int | None = None) -> int:
