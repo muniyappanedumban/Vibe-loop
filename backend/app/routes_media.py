@@ -460,6 +460,8 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
         root = check_chain_join(db, u, b.chainOf); chain_id = root.id
         if b.close and not root.close: raise HTTPException(422, BLINK_CHAIN)   # a chain shows all its frames to the same people
         b.close = root.close; b.hours = 24
+        if root.include_ids is not None: inc = [x for x in dict.fromkeys([*root.include_ids, root.author_id]) if x != u.id]   # a frame of a chain for chosen people shows to them and its starter: its file stays private too
+        hid = root.hide_from or None
     limit = BL.check(db, u, b)
     if limit: BL.close_file(db, u, b.mediaUrl)
     elif private_blink(b.close, inc, hid): close_media(db, b.mediaUrl, u)
