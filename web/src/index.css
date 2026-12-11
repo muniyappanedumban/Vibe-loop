@@ -228,3 +228,16 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 .plan-item:hover,.plan-item:focus-visible{background:color-mix(in srgb,var(--brand) 26%,var(--surface))}
 .plan-hol{color:var(--warn)}
 @media (max-width:640px){.plan-grid{display:none}}
+/* R190 Skyline (features.skyline, OFF by default; vibeloop5). Glow tokens from mobile/src/theme/skyline.ts, the one token file:
+   light #EAF2FF ground, sky blue #2F6BFF to violet #7C5CFF; dark navy #0C1638; glass = white frosted panels over navy with three soft glows.
+   data-skyline is set by src/skyline.ts from /app-config: light | dark | glass | auto (the browser decides light or dark). No green. */
+:root[data-skyline]{--bg:#EAF2FF;--surface:#FFFFFF;--text:#0E1C44;--muted:#46557F;--line:#CBDAF6;--brand:#2F6BFF;--brand-ink:#FFFFFF;--accent2:#7C5CFF;--focus:#2F6BFF;--radius:16px;--sky-grad:linear-gradient(135deg,#2F6BFF,#7C5CFF);color-scheme:light}
+:root[data-skyline="dark"]{--bg:#0C1638;--surface:#16245A;--text:#EEF3FF;--muted:#AEBDE8;--line:#2B3F84;--brand:#6FA8FF;--brand-ink:#0C1638;--accent2:#A58BFF;--focus:#6FA8FF;--sky-grad:linear-gradient(135deg,#6FA8FF,#A58BFF);color-scheme:dark}
+@media (prefers-color-scheme:dark){:root[data-skyline="auto"]{--bg:#0C1638;--surface:#16245A;--text:#EEF3FF;--muted:#AEBDE8;--line:#2B3F84;--brand:#6FA8FF;--brand-ink:#0C1638;--accent2:#A58BFF;--focus:#6FA8FF;--sky-grad:linear-gradient(135deg,#6FA8FF,#A58BFF);color-scheme:dark}}
+:root[data-skyline="glass"]{--bg:#0A0C1E;--surface:rgba(255,255,255,.13);--text:#FFFFFF;--muted:rgba(255,255,255,.80);--line:rgba(255,255,255,.24);--brand:#6FA8FF;--brand-ink:#0C1638;--accent2:#A58BFF;--focus:#6FA8FF;--sky-grad:linear-gradient(135deg,#6FA8FF,#A58BFF);color-scheme:dark}
+:root[data-skyline] body{font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;background:var(--bg)}
+:root[data-skyline] h1,:root[data-skyline] h2,:root[data-skyline] h3{font-family:Manrope,"Plus Jakarta Sans",system-ui,sans-serif;font-weight:800;letter-spacing:-.01em}
+:root[data-skyline="glass"] body{background:radial-gradient(42% 42% at 12% 10%,rgba(59,130,246,.55),transparent 70%),radial-gradient(40% 40% at 92% 38%,rgba(139,92,246,.5),transparent 70%),radial-gradient(46% 46% at 28% 96%,rgba(34,211,238,.4),transparent 70%),#0A0C1E;background-attachment:fixed}
+:root[data-skyline="glass"] .card{backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+:root[data-skyline] .card{border-radius:var(--radius)}
+:root[data-skyline] .btn--primary{background:var(--sky-grad);color:var(--brand-ink);border-color:transparent}
