@@ -21,8 +21,8 @@ def hi(monkeypatch):
     cache.clear()
 
 
-def say(title, body):
-    with SessionLocal() as db: return localise(db, db.get(M.User, "usr_riya"), title, body)
+def say(title, body, kind="security"):
+    with SessionLocal() as db: return localise(db, db.get(M.User, "usr_riya"), title, body, kind)
 
 
 def test_off_by_default_stays_english(hi):
@@ -39,4 +39,11 @@ def test_on_with_a_reviewed_pack_translates_known_lines_only(hi):
 def test_never_from_a_draft_or_while_packs_are_off(hi, why):
     hi.setitem(BASE["features"], "pushInLanguage", True); hi.setitem(BASE["features"], "languagePacks", why != "packs off"); cache.clear()
     if why == "machine draft": hi.setattr(i18n_packs, "pack", lambda code: {**PACK, "meta": {"reviewed": False}})
+    assert say("New message", "x") == ("New message", "x")
+
+
+def test_a_persons_words_are_never_swapped_and_errors_fall_back(hi):
+    hi.setitem(BASE["features"], "pushInLanguage", True); hi.setitem(BASE["features"], "languagePacks", True); cache.clear()
+    assert say("New message", "New message", kind="message") == ("नया संदेश", "New message")
+    hi.setattr(i18n_packs, "pack", lambda code: (_ for _ in ()).throw(RuntimeError("broken pack")))
     assert say("New message", "x") == ("New message", "x")
