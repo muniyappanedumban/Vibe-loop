@@ -1,0 +1,38 @@
+"""L1566 Glow-to-Hush bridge (features.commentToGroup, OFF): the author of a post turns one comment thread into a private Hush group.
+  POST /posts/{pid}/comments/{cid}/to-group {title?}  -> the new group (as POST /conv)
+Who: the post's author only. Members: the author of the comment and of its replies (held comments and people who left don't count),
+at most limits.maxGroupSize. Every rule of POST /conv holds: blocks, "only friends may message me", and a group request for anyone
+who isn't a friend yet; so nobody is put in a chat they didn't agree to."""
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+from . import models as M
+from .config_resolver import BASE
+from .db import get_db
+from .feature_registry import META
+from .ratelimit import write_limit
+
+BASE["features"].setdefault("commentToGroup", False); META["commentToGroup"] = ("hush", "vibeloop9", "privacy", [])
+router = APIRouter()
+
+
+class ToGroupIn(BaseModel): title: str | None = Field(default=None, max_length=80)
+
+
+@router.post("/posts/{pid}/comments/{cid}/to-group")
+def to_group(pid: str, cid: str, b: ToGroupIn, u: M.User = Depends(write_limit("conv_create")), db: Session = Depends(get_db)):
+    from .realtime import feature
+    from .routes_chat import ConvIn, create_conv
+    from .leaving import gone_for
+    if not feature(db, u, "commentToGroup"): raise HTTPException(404, "Not available")
+    p = db.get(M.Post, pid[:40])
+    if not p or p.hidden or p.author_id != u.id: raise HTTPException(404, "Post not found")
+    root = db.get(M.Comment, cid[:40])
+    if not root or root.post_id != p.id or root.held: raise HTTPException(404, "Comment not found")
+    rows = db.scalars(select(M.Comment.by).where(M.Comment.post_id == p.id, M.Comment.held == False,   # noqa: E712
+                                                 or_(M.Comment.id == root.id, M.Comment.reply_to == root.id)).order_by(M.Comment.at)).all()
+    people = [i for i in dict.fromkeys(rows) if i != u.id]
+    people = [i for i in people if (x := db.get(M.User, i)) and not x.suspended and not gone_for(u, x)]
+    if not people: raise HTTPException(409, "Nobody else is in this thread")
+    return create_conv(ConvIn(members=people, title=b.title or None, module="hush"), u, db)
