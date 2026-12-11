@@ -12,7 +12,7 @@ learnRouteNavigate (the maps link and the course link), learnRouteFeatured (the 
   GET/POST /admin/learn-route/listings, PUT /admin/learn-route/listings/{id}, POST .../{id}/verify|reject|archive
 A listing shows only after a second step (verify) by staff; an edit puts it back to pending. Archive keeps the row (no silent deletion).
 Stored: kv learnRoute/categories and kv learnRoute/l:<id>. No person's data is kept here."""
-import hashlib, re, secrets
+import hashlib, hmac, re, secrets
 from typing import Literal
 from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -40,7 +40,8 @@ PIN = re.compile(r"^\d{6}$")
 
 def _tag(uid: str) -> str:
     """Who added or edited a listing, as a one-way tag: enough to stop that person verifying it, never their id."""
-    return hashlib.sha256(f"learnRoute:{uid}".encode()).hexdigest()[:16]
+    from .config import AI_HASH_KEY      # keyed: a guessed staff id cannot be hashed back to the tag without the server key
+    return hmac.new(f"vl-learnroute:{AI_HASH_KEY}".encode(), uid.encode(), hashlib.sha256).hexdigest()[:16]
 
 
 def _on(db: Session, u: M.User | None, key: str) -> bool:
