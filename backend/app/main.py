@@ -1455,6 +1455,7 @@ from . import badges; app.include_router(badges.router)  # #348 verification bad
 from . import motion_cfg; app.include_router(motion_cfg.router)  # 266-place motion & graphics (owner approved 28 Nov)
 from . import vibemarks; app.include_router(vibemarks.router)  # R166 VibeMarks: one VL_* mark library + admin drafts/publish/rollback (features.vibeMarks, OFF)
 from . import creator_team; app.include_router(creator_team.router)  # gap L1557 creator team roles (features.creatorTeams, OFF)
+from . import drop_series; app.include_router(drop_series.router)  # gap L850 creator series (features.dropSeries, OFF)
 from . import vibe_forge; app.include_router(vibe_forge.router)  # R167-06 VibeForge roles: may_edit() for co-editing (features.vibeForge, OFF)
 from . import loop_seasonal  # noqa: F401  festival Loop templates follow the admin festival theme (features.loopSeasonal, OFF)
 from . import r171_make  # noqa: F401  R171 Make/camera/editor switches (tab vibeloop6), all OFF
