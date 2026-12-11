@@ -14,23 +14,30 @@ def _ad(client, v):
 
 def test_every_gate_stops_the_ad(client, admin, riya):
     a, cp = setup(client, admin, riya); go_live(client, admin, riya, cp); v = login(client, "u5@demo.vibeloop.app")
-    assert _ad(client, v)[1] is not None                                                                     # all open: it serves
-
-    client.put("/admin/money/settings", json={"ads": False, "reason": "gate test"}, headers=admin)           # 1. the ads switch
-    assert _ad(client, v) == (403, None)
-    client.put("/admin/money/settings", json={"ads": True, "reason": "gate test"}, headers=admin)
-    assert _ad(client, v)[1] is not None
-
     from app.routes_advertisers import A
-    with SessionLocal() as db: c = db.get(A.Campaign, cp["id"]); was = c.targeting; c.targeting = {**(c.targeting or {}), "countries": ["US"]}; db.commit()
-    assert _ad(client, v)[1] is None                                                                         # 2. the campaign's place rule (India viewer)
-    with SessionLocal() as db: db.get(A.Campaign, cp["id"]).targeting = was; db.commit()
-    assert _ad(client, v)[1] is not None
+    with SessionLocal() as db: was = db.get(A.Campaign, cp["id"]).targeting
+    try:
+        assert _ad(client, v)[1] is not None                                                                     # all open: it serves
 
-    assert client.post(f"/business/campaigns/{cp['id']}/pause", headers=riya).status_code == 200            # 3. the campaign
-    assert _ad(client, v)[1] is None
-    assert client.post(f"/business/campaigns/{cp['id']}/resume", headers=riya).status_code == 200
-    assert _ad(client, v)[1] is not None
+        client.put("/admin/money/settings", json={"ads": False, "reason": "gate test"}, headers=admin)           # 1. the ads switch
+        assert _ad(client, v) == (403, None)
+        client.put("/admin/money/settings", json={"ads": True, "reason": "gate test"}, headers=admin)
+        assert _ad(client, v)[1] is not None
 
-    assert client.post(f"/admin/advertisers/{a['id']}/verify", json={"status": "suspended", "note": "gate test"}, headers=admin).status_code == 200
-    assert _ad(client, v)[1] is None                                                                         # 4. the advertiser
+        with SessionLocal() as db: c = db.get(A.Campaign, cp["id"]); c.targeting = {**(c.targeting or {}), "countries": ["US"]}; db.commit()
+        assert _ad(client, v)[1] is None                                                                         # 2. the campaign's place rule (India viewer)
+        with SessionLocal() as db: db.get(A.Campaign, cp["id"]).targeting = was; db.commit()
+        assert _ad(client, v)[1] is not None
+
+        assert client.post(f"/business/campaigns/{cp['id']}/pause", headers=riya).status_code == 200            # 3. the campaign
+        assert _ad(client, v)[1] is None
+        assert client.post(f"/business/campaigns/{cp['id']}/resume", headers=riya).status_code == 200
+        assert _ad(client, v)[1] is not None
+
+        assert client.post(f"/admin/advertisers/{a['id']}/verify", json={"status": "suspended", "note": "gate test"}, headers=admin).status_code == 200
+        assert _ad(client, v)[1] is None                                                                         # 4. the advertiser
+    finally:      # nothing this test changed stays for the next file in the same database
+        client.put("/admin/money/settings", json={"ads": True, "reason": "gate test cleanup"}, headers=admin)
+        with SessionLocal() as db: db.get(A.Campaign, cp["id"]).targeting = was; db.commit()
+        client.post(f"/admin/advertisers/{a['id']}/verify", json={"status": "verified", "note": "gate test cleanup"}, headers=admin)
+        client.post(f"/business/campaigns/{cp['id']}/resume", headers=riya)
