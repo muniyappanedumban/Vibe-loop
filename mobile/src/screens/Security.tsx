@@ -136,6 +136,7 @@ type Ses = { id: string; device: string; ip: string; createdAt: number; lastSeen
 export function Devices({ navigation }: any) {
   const { going, leave } = useLeave('hush.r72_hush_safety_privacy_device_logged_out_fade');   // R72 (OFF): another device's row fades after its sign-out
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ items: Ses[] }>('/me/sessions'); const [busy, setBusy] = useState(false);
+  const handoffOn = useConfig(s => (s.cfg.features as any).deviceHandoff === true);   // owner 12 Dec (e) (OFF)
   const namesOn = useConfig(s => (s.cfg.features as any).deviceNames === true); const [naming, setNaming] = useState<{ id: string; name: string } | null>(null);   // R163 (OFF until the admin)
   const rename = async () => {
     if (!naming) return; setBusy(true);
@@ -152,6 +153,7 @@ export function Devices({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.Security.your_devices", "Your devices")} sub={$t("app.screens.Security.where_your_id_is_signed_in", "Where your @ID is signed in")} />
+        {handoffOn ? <Btn kind="ghost" icon="send" title={$t("app.screens.Security.send_to_my_devices", "Send text or a file to my devices")} onPress={() => navigation.navigate('SendToDevices')} /> : null}
         {!d ? <Loading err={err} retry={reload} /> : (<>
           <Card>
             {d.items.map(s => <Leaving key={s.id} going={going.has(s.id)}><Row icon={s.current ? 'check' : 'layers'} tint={s.current ? noGreen('#0D795C') : C.violet} title={s.device} sub={`${s.current ? 'This device · ' : ''}active ${ago(s.lastSeen)} · signed in ${ago(s.createdAt)}${s.ip ? ' · ' + s.ip : ''}`}

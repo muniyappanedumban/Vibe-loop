@@ -3588,5 +3588,12 @@
     "category": "social",
     "place": "Glow",
     "screen": "Settings"
+  },
+  "deviceHandoff": {
+    "name": "Send to my devices",
+    "purpose": "Send text or a file between your own signed-in phone, iPhone and computer (web app) through our server; deleted as soon as it is delivered, gone after 10 minutes otherwise",
+    "category": "utility",
+    "place": "Settings",
+    "screen": "SendToDevices"
   }
 }
