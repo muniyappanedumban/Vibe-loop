@@ -7681,5 +7681,11 @@
   "app.screens.RjiOutreach.leads": "My leads",
   "app.screens.RjiOutreach.follow": "Write one follow-up draft",
   "app.screens.RjiOutreach.accept": "Accept business offers for my business",
-  "app.screens.RjiOutreach.accept_note": "Off unless you switch it on. Off stops every offer and follow-up."
+  "app.screens.RjiOutreach.accept_note": "Off unless you switch it on. Off stops every offer and follow-up.",
+  "app.chat.screens.Chats.photo_chain": "Photo chain",
+  "app.chat.screens.Chats.type_the_prompt_first": "Type the prompt first, e.g. show your desk",
+  "app.chat.screens.Chats.reply_with_a_photo": "Reply with a photo",
+  "app.chat.screens.Chats.see_the_chain": "See the chain",
+  "app.chat.screens.Chats.chain_photo": "Chain photo",
+  "app.chat.screens.Chats.no_photos_yet": "No photos yet. Be the first."
 }
