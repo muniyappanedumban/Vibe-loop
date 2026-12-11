@@ -617,6 +617,7 @@ learnRouteGlow|Learn Route in Glow|Learn Route integration in Glow
 learnRouteNotify|Learn Route notifications|Learning notifications
 learnRouteAds|Learn Route advertisements|Learning-related advertisements
 adsManager|Ads Manager|Master switch for advertisers
+trustAutoDecide|Automatic proof check|A genuine proof is accepted by itself; a wrong number is asked again
 invoicePdf|Invoice PDF|Download a receipt or tax invoice as an A4 PDF
 adsPrepayFull|Pay before the ad starts|A campaign starts only when the ad wallet covers its whole budget
 adworks.ctaByGoal|Buttons by goal|An ad's button must fit its campaign goal

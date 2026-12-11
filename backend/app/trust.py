@@ -263,7 +263,10 @@ def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Sessi
     d = TrustDoc(user_id=u.id, kind=b.kind, number_enc=C.encrypt(number) if number else None, number_bidx=_bidx(b.kind, number) if number else None,
                  last4=last4, fields_enc=C.encrypt(json.dumps({k: v.strip()[:120] for k, v in b.fields.items()})) if b.fields else None,
                  files_enc=files, files_purge_at=_purge_at(db, now) if files else None, valid_until=b.validUntil, at=now)
-    db.add(d); db.flush(); audit(db, u.handle, "trust.doc.add", f"{d.id} {d.kind}"); db.commit(); return doc_json(d)
+    db.add(d); db.flush(); audit(db, u.handle, "trust.doc.add", f"{d.id} {d.kind}")
+    from . import trust_auto; trust_auto.decide(db, u, d, number, b.fields)   # owner 12 Dec: genuine proof opens by itself (trustAutoDecide, OFF)
+    if d.status != "added": audit(db, "system", f"trust.doc.auto.{d.status}", f"{d.id} {d.reason or ''}"[:200])
+    db.commit(); return doc_json(d)
 
 @router.delete("/me/trust/docs/{did}")
 def withdraw_doc(did: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

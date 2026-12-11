@@ -283,6 +283,7 @@ BASE["features"]["qrTokens"] = False  # HGV2-09 scoped QR invite tokens (routes_
 BASE["features"]["savedSearches"] = False  # ONE LIST 923 saved searches (routes_saved_search.py) — off until an admin switches it on
 BASE["features"]["scheduledLive"] = False  # ONE LIST 1016 scheduled live (routes_live_schedule.py) — off until an admin switches it on
 BASE["features"]["chatExport"] = False  # R21 chat PDF export (routes_chat_export.py) — off until an admin switches it on
+BASE["features"].setdefault("trustAutoDecide", False)  # owner 12 Dec: a genuine proof is accepted by itself; a bad number is asked again
 BASE["features"].setdefault("invoicePdf", False)  # R193: download a receipt or tax invoice as PDF
 BASE["features"].setdefault("adsPrepayFull", False)  # R191: a per-impression campaign starts only when the wallet covers its whole budget
 BASE["features"].setdefault("adworks.ctaByGoal", False)  # R191 part 6: an ad's button must fit its campaign goal (routes_ad_creatives.CTA_GOALS)

@@ -909,6 +909,13 @@
   "place": "Ads",
   "status": "development"
  },
+ "trustAutoDecide": {
+  "name": "Automatic proof check",
+  "purpose": "A genuine proof is accepted by itself; a wrong number is asked again",
+  "category": "future",
+  "place": "Trust",
+  "status": "development"
+ },
  "invoicePdf": {
   "name": "Invoice PDF",
   "purpose": "Download a receipt or tax invoice as an A4 PDF",
