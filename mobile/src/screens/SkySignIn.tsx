@@ -27,7 +27,7 @@ export default function SkySignIn(p: P) {
         <Fx on={mark} kind="float"><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.mark, { borderRadius: radius.tile + 6 }, shadow.cta]}>
           <Text style={[st.markT, { color: '#fff' }]} accessibilityRole="header">VL</Text></LinearGradient></Fx>
         <Fx on={title} kind="rise"><View>
-          <Text style={[type.display, { color: c.ink, fontSize: 32, lineHeight: 36, marginTop: space.md }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.welcome', 'Welcome back') : $t('app.screens.SkySignIn.check', 'Check your messages')}</Text>
+          <Text style={[type.display, { color: c.ink, fontSize: 32, lineHeight: 47, marginTop: space.md }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.welcome', 'Welcome back') : $t('app.screens.SkySignIn.check', 'Check your messages')}</Text>
           <Text style={[type.body, { color: c.inkSoft, marginTop: 4 }]}>{p.step === 'id' ? $t('app.screens.SkySignIn.sub', 'Glow out loud. Hush in private.') : `${$t('app.screens.SkySignIn.sent_to', 'We sent a 6-digit code to')} ${p.ident}`}</Text>
         </View></Fx>
         <Fx on={fields} kind="rise"><View style={[panel, { padding: space.l, gap: space.md }]}>
