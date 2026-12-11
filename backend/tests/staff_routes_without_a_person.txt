@@ -250,3 +250,6 @@
 /admin/learn-route/listings/{lid}/archive
 /admin/learn-route/listings/{lid}/restore
 /admin/features/where-events/{eid}
+/admin/experiments/log/{eid}/note
+/admin/experiments/log/{eid}/redact
+/admin/experiments/log/{eid}/redact/approve

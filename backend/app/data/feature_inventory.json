@@ -888,7 +888,14 @@
     "category": "core",
     "place": "Ads"
   },
-  "adworks.planner": {
+  "experimentLog": {
+  "name": "Experiment log",
+  "purpose": "A permanent staff record of experiments and what was learnt",
+  "category": "future",
+  "place": "Admin",
+  "status": "development"
+ },
+ "adworks.planner": {
     "name": "Campaign planner",
     "purpose": "A month calendar of a business's campaigns",
     "category": "future",

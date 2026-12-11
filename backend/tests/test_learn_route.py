@@ -90,6 +90,7 @@ def test_links_are_checked(client, admin):
     assert bad(url="") == 400 and bad(url="http://example.org/x") == 400 and bad(url="javascript:alert(1)") == 400
     assert bad(url="https://example.org/c", appLink="myapp://course/1") == 200
     assert bad(url="", appLink="myapp://course/1") == 400                                                    # an app link needs a web fallback
+    for scheme in ("javascript://x", "intent://x", "file://x", "vibeloop://open/Payout", "http://x.in"): assert bad(url="https://example.org/c", appLink=scheme) == 400
     assert client.post("/admin/learn-route/listings", headers=admin, json={"category": ids["Coaching Centres"], "kind": "physical", "name": "No address",
                        "price": "free", **WHY}).status_code == 400
     assert client.post("/admin/learn-route/listings", headers=admin, json={"category": ids["Coaching Centres"], "kind": "physical", "name": "Bad PIN",

@@ -64,7 +64,7 @@ export function Profile({ navigation }: any) {
   const room = useWindowDimensions().width - (design() === 'tiles' ? 64 : 0) - sideRoom(partOf('bar')).left; const tight = room < 300;   // R110: Tiles keeps 64 px for its side bar; below 300 the buttons take two lines
   const narrowMe = room < 400;  // vlq #374: keep 'New Drop' on one line on small phones
   const st = useStore(); const so = useSocial(); const moneyOn = useMoney(); const adsOn = useMoney('ads'); const prof = useChat(s => s.profile); const base = useSess(s => s.apiUrl); const screensCfg = useConfig(s => s.cfg.screens); const scr = (k: string) => screensCfg[k] !== false; const feats = useConfig(s => s.cfg.features);
-  const menuCfg = useConfig(s => (s.cfg as any).menus?.profile) as any[] | undefined; const strings = useStrings(); const adsSection = useAdsSection();
+  const menuCfg = useConfig(s => (s.cfg as any).menus?.profile) as any[] | undefined; const strings = useStrings(); const adsSection = useAdsSection(); const lrOn = useSwitch('learnRoute'), lrApp = useSwitch('learnRouteMobile'); const learnOn = lrOn && lrApp;
   // same switches the hard-coded rows use: money for Cash Flow, screen switches, follow requests and live camera features
   const gateRoute = (it: any) => !it.route ? true : it.route === 'CashFlow' ? moneyOn : it.route === 'FollowRequests' ? feats.followRequests !== false : it.route === 'LiveCamera' ? feats.liveCamera !== false : scr(it.route);
   const released = st.loops.filter(l => l.status === 'released').length; const personasOn = useFeature('personas'); const reelOn = useFeature('lifeReel');
@@ -107,6 +107,7 @@ export function Profile({ navigation }: any) {
           {personasOn && online() ? <IconBtn size={42} name="users" label={$t("app.screens.Money.personas", "Personas")} onPress={() => navigation.navigate('Personas')} /> : null}
           {reelOn && online() ? <IconBtn size={42} name="spark" label={$t("app.screens.Money.lifereel", "Yearbook")} onPress={() => navigation.navigate('LifeReel')} /> : null}
           {adsOn && online() ? <IconBtn size={42} name="chart" label={$t("app.screens.Money.promote_my_profile", "Promote my profile")} onPress={() => navigation.navigate('BusinessCampaignNew', { kind: 'profile_promotion' })} /> : null}
+          {learnOn && online() ? <IconBtn size={42} name="book" label={$t("app.screens.Money.learn_route", "Learn Route")} onPress={() => navigation.navigate('LearnRouteHome')} /> : null}
           {adsSection && online() ? <IconBtn size={42} name="chart" label={$t("app.screens.Money.ads_manager", "Ads Manager")} onPress={() => navigation.navigate('AdsMore')} /> : null}
           <Btn small title={narrowMe ? 'New' : 'New Drop'} icon="plus" style={{ flex: 1, minWidth: 92 }} onPress={() => navigation.navigate('NewPost')} />
         </View>}

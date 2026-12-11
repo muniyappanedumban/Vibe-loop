@@ -36,6 +36,7 @@ STARTER = ["Schools and Colleges", "Universities", "Coaching Centres", "Training
 HTTPS = re.compile(r"^https://[^\s/$.?#][^\s]{1,1990}$", re.I)
 APP_LINK = re.compile(r"^[a-z][a-z0-9+.-]{1,30}://[^\s]{1,500}$", re.I)
 PIN = re.compile(r"^\d{6}$")
+NO_SCHEMES = {"javascript", "data", "file", "intent", "content", "vbscript", "about", "blob", "vibeloop", "http"}      # app links: an app's own scheme only
 
 
 def _tag(uid: str) -> str:
@@ -214,6 +215,7 @@ def _clean(b: ListingIn, cats: dict) -> dict:
     if b.kind == "online" and not b.url: raise HTTPException(400, "An online course needs the exact course or resource link")
     if b.url and not HTTPS.match(b.url.strip()): raise HTTPException(400, "Links must be full https addresses")
     if b.appLink and not APP_LINK.match(b.appLink.strip()): raise HTTPException(400, "The app link is not a link")
+    if b.appLink and b.appLink.strip().split(":", 1)[0].lower() in NO_SCHEMES: raise HTTPException(400, "That kind of link can't be used")
     if b.appLink and not b.url: raise HTTPException(400, "An app link needs a website link to fall back to")
     pins = [p.strip() for p in b.area.pins if p.strip()]
     if any(not PIN.match(p) for p in pins): raise HTTPException(400, "PIN codes have six digits")
