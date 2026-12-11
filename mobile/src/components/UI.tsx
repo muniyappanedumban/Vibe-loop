@@ -1,4 +1,6 @@
 import { picture } from '../lib/picture';
+import { useSkyline } from '../theme/skylineHooks';
+import { SkyGlassGround } from './SkyGlassGround';
 import { inkOn } from '../lib/contrast';
 import { tall } from '../lib/tall';
 import { remarkFor } from '../lib/remarks';
@@ -35,6 +37,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   /** Infinite scroll: called (at most once per 800 ms) when the user is within ~1.5 screens of the end. */ onEndReached?: () => void;
   /** Scroll position + viewport height, for screens that track what's on screen (view pings). */ onScrollY?: (y: number, viewportH: number, contentH: number) => void }) {
   const ins = useSafeAreaInsets(); const lastEnd = React.useRef(0);
+  const sky = useSkyline('glow'); const glass = sky?.glass ? sky : null;   // R190 Skyline glass: the glowing ground behind the page
   const moPull = useMotion('both.pull_to_refresh'); const [refreshing, setRefreshing] = React.useState(false); const [pullErr, setPullErr] = React.useState(false);
   // R90: pull-to-refresh everywhere. A screen without its own refresh pulls the account's data from the server (the same sync the app
   // runs on open) and runs the loaders it named with usePulled; onRefresh replaces both. Signed out / demo: nothing to pull, so no refresh ring.
@@ -52,7 +55,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
   // KeyboardAvoidingView: Android is edge-to-edge, so the keyboard would otherwise cover fields low on the page.
   const plain = usePlain();   // curated #048: no decorative backgrounds
   const outerKav = React.useContext(FooterHostCtx);  // inside FooterHost the outer KAV handles the keyboard (no double padding)
-  return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: C.bg }}>{!plain && ambientFor(dsg, isDark()) ? <LinearGradient pointerEvents="none" colors={ambientFor(dsg, isDark())! as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}{plain ? null : background}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [C.violet, C.pink, C.mint] : undefined} tintColor={moPull ? C.violet : undefined} progressBackgroundColor={C.surface} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={C.bg} /><BackToTop glow show={sh.far} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}
+  return <KeyboardAvoidingView behavior="padding" enabled={!outerKav} style={{ flex: 1, backgroundColor: glass ? glass.c.bg : C.bg }}>{glass && !background ? <SkyGlassGround glass={glass.glass!} base={glass.c.bg} /> : null}{!plain && ambientFor(dsg, isDark()) ? <LinearGradient pointerEvents="none" colors={ambientFor(dsg, isDark())! as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} /> : null}{plain ? null : background}{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [C.violet, C.pink, C.mint] : undefined} tintColor={moPull ? C.violet : undefined} progressBackgroundColor={C.surface} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={C.bg} /><BackToTop glow show={sh.far} onPress={sh.toTop} tint={C.violet} /></ScrollHostCtx.Provider> : inner}
     {ins.top > 0 ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: ins.top, backgroundColor: C.bg }} /> : null}{/* L1793: scrolled content no longer runs under the phone clock and icons */}
     {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: '#fff', backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, fontWeight: '700' }}>{$t("app.components.UI.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
 }
@@ -87,7 +90,8 @@ export function IconBtn({ name, onPress, label, dark, badge, size = 44 }: { name
 
 /** holds: the card has its own buttons inside (lib/holds.ts). */
 export function Card({ children, style, dark, onPress, holds }: { holds?: boolean; children: React.ReactNode; style?: ViewStyle | ViewStyle[]; dark?: boolean; onPress?: () => void }) {
-  const base = [st.card, cardLook(design(), isDark()), React.isValidElement(children) && children.type === Row && st.lone, dark && { backgroundColor: C.night, borderColor: C.ink }, style];   // R108: the design's card shape
+  const sky = useSkyline('glow'); const frost = sky?.glass ? { backgroundColor: sky.glass.fill, borderColor: sky.glass.line, borderWidth: 1 } : null;   // R190 glass: a frosted card
+  const base = [st.card, cardLook(design(), isDark()), React.isValidElement(children) && children.type === Row && st.lone, dark && { backgroundColor: C.night, borderColor: C.ink }, frost, style];   // R108: the design's card shape
   return onPress ? <PressScale {...(holds ? HOLDS : null)} onPress={onPress} scaleTo={0.98} style={base}>{children}</PressScale> : <View style={base}>{children}</View>;
 }
 

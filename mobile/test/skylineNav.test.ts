@@ -14,3 +14,10 @@ test('the bar uses the shared tokens only (no colours of its own)', () => {
   const b = src('src/navigation/SkylineTabBar.tsx');
   assert.doesNotMatch(b, /#[0-9A-Fa-f]{6}/);
 });
+test('glass mode: Screen paints the glowing ground and Card is frosted, from the tokens; OFF or solid modes unchanged', () => {
+  const u = src('src/components/UI.tsx'), g = src('src/components/SkyGlassGround.tsx');
+  assert.match(u, /const sky = useSkyline\('glow'\); const glass = sky\?\.glass \? sky : null;/);
+  assert.match(u, /\{glass && !background \? <SkyGlassGround glass=\{glass\.glass!\} base=\{glass\.c\.bg\} \/> : null\}/);
+  assert.match(u, /const frost = sky\?\.glass \? \{ backgroundColor: sky\.glass\.fill, borderColor: sky\.glass\.line, borderWidth: 1 \} : null;/);
+  assert.doesNotMatch(g, /#[0-9A-Fa-f]{6}/);
+});
