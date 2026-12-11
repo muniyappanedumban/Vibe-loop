@@ -1,4 +1,5 @@
 import { useMyBusiness } from '../../screens/BusinessPage';
+import { useStyles } from '../../theme/useStyles';
 import { Mo } from '../../lib/motionKit';
 import { maySignOut } from '../../lib/maySignOut';
 import { dropPhoneKey } from '../../lib/phoneKeys';
@@ -38,6 +39,7 @@ import { SignInNeeded } from './Chats';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function ChatMe({ navigation }: any) {
+  const s = useStyles(make_s, 'chat.Me.s');
   const maxAcc = useLimit('maxAccounts', MAX_ACCOUNTS);   // R96: the admin key, not a fixed 5
   const moSplit = useMotion('hush.privacy_split'); const moFan = useMotion('both.account_switcher');
   const st = useChat(); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features);
@@ -100,6 +102,7 @@ export function ChatMe({ navigation }: any) {
 }
 
 export function ChangeHandle({ navigation }: any) {
+  const s = useStyles(make_s, 'chat.Me.s');
   const p = useChat(s => s.profile); const [h, setH] = useState(''); const { toast, show } = useCToast();
   const [avail, setAvail] = useState<{ available: boolean; reason: string | null } | null>(null);  // EM-12-008 live check
   useEffect(() => { setAvail(null); if (h.replace('@', '').length < 3) return; const t = setTimeout(() => call<any>('GET', `/handles/check?h=${encodeURIComponent(h)}`).then(setAvail).catch(() => {}), 400); return () => clearTimeout(t); }, [h]);
@@ -116,6 +119,7 @@ export function ChangeHandle({ navigation }: any) {
 }
 
 export function ChatSecurity({ navigation }: any) {
+  const s = useStyles(make_s, 'chat.Me.s');
   const keysOn = useConfig(s => (s.cfg.features as any).passkeys === true);
   const { toast, show } = useCToast(); const e2eeFlag = useFeature('e2ee'); const said = deviceWords(e2eeFlag, useMyKey(e2eeFlag));
   return (
@@ -140,6 +144,7 @@ export function ChatSecurity({ navigation }: any) {
 }
 
 export function LanguageRegion() {
+  const s = useStyles(make_s, 'chat.Me.s');
   const cfg = useConfig(s => s.cfg); const [busy, setBusy] = useState(false); const { toast, show } = useCToast();
   const [pin, setPin] = useState(''); const [myState, setMyState] = useState<string | null>(null);
   const apply = async (body: any, ok: string) => {
@@ -174,6 +179,7 @@ export function LanguageRegion() {
 }
 
 export function BubbleMojiGallery() {
+  const s = useStyles(make_s, 'chat.Me.s');
   const ins = useSafeAreaInsets();
   const [cat, setCat] = useState('All'); const list = useMemo(() => BUBBLEMOJI.filter(b => cat === 'All' || b.category === cat), [cat]); const [sel, setSel] = useState<number | null>(null);
   return (
@@ -188,7 +194,7 @@ export function BubbleMojiGallery() {
     </View>
   );
 }
-const s = StyleSheet.create({
+const make_s = () => StyleSheet.create({
   idCard: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 26 }, qrBtn: { width: 46, height: 46, borderRadius: 15, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
   x: { width: 38, height: 38, borderRadius: 12, backgroundColor: CC.bg, alignItems: 'center', justifyContent: 'center' },
   cell: { flex: 1, maxWidth: '20%', aspectRatio: 1, borderRadius: R.md, backgroundColor: CC.surface, borderWidth: 1, borderColor: CC.line, alignItems: 'center', justifyContent: 'center' },

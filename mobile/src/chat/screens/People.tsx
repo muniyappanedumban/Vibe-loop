@@ -1,4 +1,5 @@
 import { inkOn } from '../../lib/contrast';
+import { useStyles } from '../../theme/useStyles';
 import { confirm } from '../../lib/dialog';
 import { colourName } from '../../lib/colourName';
 import { TownJoin } from '../TownJoin';
@@ -48,6 +49,7 @@ import { TownCover, TownMediaTab } from '../TownMedia';
 import { TownFilesCard } from '../TownFiles';
 
 export function Friends({ navigation }: any) {
+  const s = useStyles(make_s, 'chat.People.s');
   const st = useChat(); const tr = useT(); const [h, setH] = useState(''); const { toast, show } = useCToast();
   const { going, leave } = useLeave('hush.r72_squad_moods_hoods_friend_removed_fold');   // R72 (OFF)
   const moReq = useMotion('hush.friend_request'); const moAccept = useMotion('hush.accept'); const moSquad = useMotion('hush.squad_list');
@@ -98,6 +100,7 @@ export function Friends({ navigation }: any) {
 }
 
 export function MyCode() {
+  const s = useStyles(make_s, 'chat.People.s');
   const sess = useSession(); const me = sess.accounts.find(a => a.id === sess.activeId); const handle = me?.handle ?? '@you'; const link = profileLink(handle);
   return (
     <CScreen>
@@ -116,6 +119,7 @@ export function MyCode() {
 
 const BGS = ['#00B39B', '#14A8E6', '#FF6B5A', '#0B1F24', '#7B5CFF', '#FFC93C'];
 export function Vibes({ navigation }: any) {
+  const s = useStyles(make_s, 'chat.People.s');
   const st = useChat(); const tr = useT(); const sess = useSession(); useOutbox(s => s.items); const netOn = useOutbox(s => s.online); const pend = chat.pendingStatuses(); const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24);
   const moRing = useMotion('hush.moods_ring');
   if (!online()) return <SignInNeeded navigation={navigation} />;
@@ -140,6 +144,7 @@ export function Vibes({ navigation }: any) {
   );
 }
 function StatusTile({ v, onPress }: { v: Status; onPress?: () => void }) {
+  const s = useStyles(make_s, 'chat.People.s');
   const by = typeof v.by === 'string' ? { name: 'You', hue: 180 } : v.by;
   const fg = v.media ? '#FFFFFF' : inkOn(v.bg ?? CC.teal); const left = Math.max(0, Math.round((v.expiresAt - Date.now()) / 3600_000));
   return (
@@ -155,6 +160,7 @@ function StatusTile({ v, onPress }: { v: Status; onPress?: () => void }) {
   );
 }
 export function StatusCompose({ navigation }: any) {
+  const s = useStyles(make_s, 'chat.People.s');
   const mediaOn = useFeature('moodMedia'); const statusH = useLimit('statusHours', 24); const [hours, setHours] = useState<number | null>(null);   // #335 end sooner
   // V7 media: pick several photos/videos at once — each becomes its own Mood, in tray order.
   const tray = useMediaTray(10); const file: PickedMedia | null = tray.items[0]?.file ?? null;
@@ -205,6 +211,7 @@ export function StatusCompose({ navigation }: any) {
   );
 }
 export function Towns({ navigation }: any) {
+  const s = useStyles(make_s, 'chat.People.s');
   const st = useChat(); const tr = useT(); const [code, setCode] = useState<Record<string, string>>({}); const { toast, show } = useCToast();
   const hoodsNetOn = useOutbox(s => s.online); const [rulesFor, setRulesFor] = useState<string | null>(null);      // every hook before the first return
   const pubOn = useConfig(x => publicGroupsOn(x.cfg.features));   // R44 #2 (OFF)
@@ -373,7 +380,7 @@ function HoodMembers({ tid, myRole, show }: { tid: string; myRole: string; show:
     </CCard>
   );
 }
-const s = StyleSheet.create({
+const make_s = () => StyleSheet.create({
   mini: { width: 36, height: 36, borderRadius: 12, backgroundColor: CC.bg, alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: 30, padding: 22, alignItems: 'center' }, qr: { marginTop: S.lg, padding: 14, backgroundColor: '#fff', borderRadius: R.lg },
   tile: { height: 200, borderRadius: R.lg, padding: 14, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

@@ -1,6 +1,7 @@
 import { LightStatusBar } from '../../components/LightStatusBar';
 // v6 parity screens: 1:1 calls (WebRTC), live camera + snaps, snap viewer, call log, follow requests, story viewers & replies.
 // Every screen is gated by an admin flag (calls, liveCamera, snaps, followRequests, storyViewers) through gate() in App.tsx.
+import { useStyles } from '../../theme/useStyles';
 import { SwipeToAnswer } from '../../components/SwipeToAnswer';
 import { useMotion } from '../../lib/motion';
 import { SwipeReveal } from '../../components/SwipeReveal';
@@ -77,6 +78,7 @@ function CallWaking({ navigation, route }: any) {
 }
 export function CallScreen(p: any) { const r = p.route?.params ?? {}; return <><LightStatusBar />{r.incoming || r.peer ? <CallRoom key={r.incoming?.callId ?? 'out'} {...p} /> : <CallWaking {...p} />}</>; }   // L1794: calls are dark: light clock and icons
 function CallRoom({ navigation, route }: any) {
+  const cs = useStyles(make_cs, 'chat.Parity.cs');
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   useEffect(() => audio.holdMic(), []);   // sound elsewhere in the app must not switch the mic off during a call
   const { peer, media: m0, incoming } = route?.params ?? {}; const media: 'audio' | 'video' = incoming?.media ?? m0 ?? 'audio';
@@ -259,7 +261,7 @@ function CallRoom({ navigation, route }: any) {
     </View>
   );
 }
-const cs = StyleSheet.create({ btn: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' } });
+const make_cs = () => StyleSheet.create({ btn: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' } });
 
 /** Call log (GET /calls). Filters and older calls: features.callFilters (row 670, OFF). */
 export function CallLog({ navigation }: any) {
@@ -293,6 +295,7 @@ export function CallLog({ navigation }: any) {
 
 // ---------- Live camera + lenses → Snap (Hush) or Drop (Glow) ----------
 function LiveCameraScreen({ navigation, route }: any) {
+  const lc = useStyles(make_lc, 'chat.Parity.lc');
   const convId = route?.params?.convId as string | undefined; const { toast, show } = useCToast();
   const Cam = Platform.OS === 'web' ? (webCameraAvailable() ? WebCam : null) : (() => { try { return require('expo-camera'); } catch { return null; } })();  // web: browser camera (getUserMedia)
   const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null];
@@ -389,7 +392,7 @@ function LiveCameraScreen({ navigation, route }: any) {
   );
 }
 export const LiveCamera = withVault('LiveCamera', LiveCameraScreen);
-const lc = StyleSheet.create({ field: { minWidth: 0, minHeight: 44, borderRadius: 12, paddingHorizontal: 12, color: '#fff', backgroundColor: 'rgba(0,0,0,.6)' }, round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' } });
+const make_lc = () => StyleSheet.create({ field: { minWidth: 0, minHeight: 44, borderRadius: 12, paddingHorizontal: 12, color: '#fff', backgroundColor: 'rgba(0,0,0,.6)' }, round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' } });
 
 /** Opens a snap once: the signed URL lives 60 s, then the server stops serving it. */
 function SnapViewScreen({ navigation, route }: any) {
