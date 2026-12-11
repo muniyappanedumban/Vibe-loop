@@ -1612,6 +1612,8 @@
  "app.components.RelatedPosts.title": "More like this",
  "app.components.ReportFlag.report": "Report",
  "app.components.RouteGuard.go_back": "Go back",
+ "app.components.SaveMedia.embed": "Other websites may show this",
+ "app.components.SaveMedia.remix": "Others may remix this (duet and stitch)",
  "app.components.SaveMedia.failed": "That didn't work. Try again.",
  "app.components.SaveMedia.off": "Off",
  "app.components.SaveMedia.on": "On",
