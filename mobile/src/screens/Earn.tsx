@@ -61,7 +61,7 @@ function Dashboard({ navigation }: any) {
 
 function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: Status | null; navigation: any; reload: () => void; show: (m: string, k?: 'ok' | 'err') => void }) {
   const kinds = Object.entries(bal.byKind || {}).filter(([k]) => k !== 'payout').sort((a, b) => b[1] - a[1]);
-  const donutOn = useSwitch('earnDonut'), countOn = useSwitch('earnPayoutCountdown'), sky = useSwitch('skyline');   // R190: under Skyline money is blue, so a gain also says '+'   // R72 slice 3 (OFF = as before)
+  const donutOn = useSwitch('earnDonut'), countOn = useSwitch('earnPayoutCountdown'), sky = useSwitch('skyline');   // R72 slice 3 (OFF = as before); R190: under Skyline money is blue, so a gain also says '+'
   const [nextAt, setNextAt] = useState<{ at: number; net: number } | null>(null);
   useEffect(() => { if (!countOn || !bal.pending) return;
     call<{ items: Entry[] }>('GET', '/me/earnings/ledger?limit=100').then(r => { const now = Date.now(); const due = r.items.filter(e => e.status === 'pending' && e.availableAt && e.availableAt > now).sort((a, b) => a.availableAt! - b.availableAt!);

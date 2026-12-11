@@ -8,6 +8,9 @@ import { t as $t, useConfig } from '../lib/config';
 import { Screen, Header, Card, Chip, Row, useToast } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
 import { resultRoute } from '../lib/searchRoute';
+import { useSkyline } from '../theme/skylineHooks';
+import { searchLook } from '../lib/searchSkyline';
+import { Icon } from '../components/Icon';
 import { clearRecent, loadRecent, saveRecent } from '../lib/recentSearches';
 import { withRecent } from '../lib/recentSearchList';
 
@@ -82,13 +85,15 @@ export function SearchAll({ navigation, route }: any) {
     call('DELETE', '/me/search-history?module=all').then(() => show($t(K + 'cleared', 'Search history cleared'))).catch(e => show(e.message, 'err')); };
   const report = (r: { targetType: string; targetId: string }) => call('POST', '/speakup', { category: 'other', targetType: r.targetType, targetId: r.targetId, details: 'Reported from search' })
     .then(() => show($t(K + 'reported', 'Reported. Staff will look at it.'))).catch(e => show(e.message, 'err'));
+  const sk = searchLook(useSkyline('glow') as any);   // R190 Skyline (choice 1); null while skyline is OFF = today's look
   if (!on) return <Screen><Header title={$t(K + 'title', 'Search')} /><Text style={T.small}>{$t(K + 'off', 'Not available yet.')}</Text></Screen>;
   const cats = d ? Object.keys(d.results).filter(c => d.results[c]?.length) : [];
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t(K + 'title', 'Search')} />
+      <View style={sk ? sk.bar : undefined}>{sk ? <Icon name="search" size={18} color={sk.icon} /> : null}
       <TextInput value={q} onChangeText={setQ} onSubmitEditing={() => remember(q)} returnKeyType="search" placeholder={$t(K + 'placeholder', 'Search people, places, food, jobs…')} placeholderTextColor={C.inkSoft}
-        accessibilityLabel={$t(K + 'title', 'Search')} style={{ borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: S.md, color: C.ink, marginBottom: S.md }} />
+        accessibilityLabel={$t(K + 'title', 'Search')} style={sk ? sk.input : { borderWidth: 1, borderColor: C.line, borderRadius: 12, padding: S.md, color: C.ink, marginBottom: S.md }} /></View>
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>
         <Chip label={$t(K + 'private', 'Private search')} active={priv} onPress={() => setPriv(!priv)} />
       </View>
@@ -98,14 +103,14 @@ export function SearchAll({ navigation, route }: any) {
       {q.trim() && !online() ? <Card style={{ marginBottom: S.md }}><Text style={T.body}>{$t(K + 'offline', "You're offline. Search needs a connection.")}</Text></Card> : null}
       {err ? <Card style={{ marginBottom: S.md }}><Text style={T.small}>{err}</Text><Chip label={$t(K + 'retry', 'Try again')} onPress={() => { setErr(''); setTries(n => n + 1); }} /></Card> : null}
       {q.trim() && sugg.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{sugg.map(x => <Chip key={'s' + x.kind + x.text} label={x.text} onPress={() => setQ(x.text)} />)}</View> : null}
-      {!q.trim() && mine.length ? <Card style={{ marginBottom: S.md }}><Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + 'recent', 'Recent searches')}</Text>
+      {!q.trim() && mine.length ? <Card style={sk ? sk.card : { marginBottom: S.md }}><Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + 'recent', 'Recent searches')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{mine.map(r => <Chip key={'r' + r} label={r} onPress={() => setQ(r)} />)}</View>
         <Chip label={$t(K + 'clear', 'Clear history')} onPress={clearAll} /></Card> : null}
-      {!q.trim() && trend.length ? <Card style={{ marginBottom: S.md }}><Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + 'trending', 'Trending')}</Text>
+      {!q.trim() && trend.length ? <Card style={sk ? sk.card : { marginBottom: S.md }}><Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + 'trending', 'Trending')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{trend.map(r => <Chip key={'t' + r.q} label={r.q} onPress={() => setQ(r.q)} />)}</View></Card> : null}
       {d && !cats.length ? <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
-      {cats.map(c => <Card key={c} style={{ marginBottom: S.md }}>
-        <Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + c, TITLES[c] ?? c)}</Text>
+      {cats.map(c => <Card key={c} style={sk ? sk.card : { marginBottom: S.md }}>
+        <Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + c, TITLES[c] ?? c)}</Text>
         {[...d!.results[c], ...(extra[c]?.items ?? [])].map((x, i) => { const l = label(c, x); const to = resultRoute(c, x, feats); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}
           onPress={to ? () => { remember(q); navigation.navigate(to.name, to.params); } : undefined}
           right={x.report ? <Chip label={$t(K + 'report', 'Report')} onPress={() => report(x.report)} /> : undefined} />; })}
