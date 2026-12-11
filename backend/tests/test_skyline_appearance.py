@@ -58,3 +58,15 @@ def test_bad_skyline_settings_are_refused(client, admin):
     for bad in ({"skyline": {"legacyDesigns": "no"}}, {"skyline": {"other": True}}, {"modes": {"social": ["neon"]}}):
         r = client.put("/admin/config/base", headers=admin, json={**base, "appearance": {**(base.get("appearance") or {}), **bad}})
         assert r.status_code == 400, (bad, r.text)
+
+
+def test_glass_switched_on_then_off_in_admin_reaches_the_phone(client, riya, admin, monkeypatch):
+    """The app's useSkyline reads appearance.modes (vibeloop7 0467b3813): what admin allows is what /app-config sends."""
+    from app.cache import cache
+    monkeypatch.setitem(BASE["features"], "skyline", True); cache.clear()
+    put_base(client, admin, modes={"social": ["light", "dark", "glass"], "chat": ["dark", "glass"]})
+    a = cfg(client, riya)["appearance"]["modes"]
+    assert "glass" in a["social"] and "glass" in a["chat"]
+    put_base(client, admin, modes={"social": ["light", "dark"], "chat": ["dark"]})
+    a = cfg(client, riya)["appearance"]["modes"]
+    assert a == {"social": ["light", "dark"], "chat": ["dark"]}
