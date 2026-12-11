@@ -812,6 +812,20 @@
   "place": "Ads",
   "status": "development"
  },
+ "adsBudgetChange": {
+  "name": "Campaign budget change",
+  "purpose": "Owners change a running campaign budget: raise by the owner, large raises approved by a second person",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adsManagerApp": {
+  "name": "Ads Manager app",
+  "purpose": "The separate Ads Manager web and mobile app for advertisers",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
  "adsManager": {
   "name": "Ads Manager",
   "purpose": "Master switch for advertisers",
@@ -822,6 +836,68 @@
  "adsOutcomeBilling": {
   "name": "Pay per result",
   "purpose": "Pay for a lead, install or download",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adworks.compose": {
+  "name": "Post to Glow page",
+  "purpose": "A business posts to Glow from the Ads Manager",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adworks.audiences": {
+  "name": "Saved audiences",
+  "purpose": "Targeting choices a business saves and reuses",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adworks.installs": {
+  "name": "App installs page",
+  "purpose": "Install campaigns and their verified installs",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adworks.creativeLibrary": {
+  "name": "Creative library",
+  "purpose": "All of a business's ads in one place",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adworks.team": {
+  "name": "Team page",
+  "purpose": "People who work on a business account",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adworks.leadsInbox": {
+  "name": "Leads inbox",
+  "purpose": "The leads a business's ads brought in",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adworks.placeRadius": {
+  "name": "Place and radius targeting",
+  "purpose": "Ads aimed at a point and a distance",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adworks.hushLanding": {
+  "name": "Hush business page",
+  "purpose": "The page about Hush for businesses (no ads)",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adworks.planner": {
+  "name": "Campaign planner",
+  "purpose": "A month calendar of a business's campaigns",
+  "category": "future",
+  "place": "Ads",
+  "status": "development"
+ },
+ "adworks.brandSwitch": {
+  "name": "Brand switch",
+  "purpose": "Work on one of a business's brands at a time",
   "category": "future",
   "place": "Ads",
   "status": "development"
@@ -2014,7 +2090,7 @@
   "screen": "Library"
  },
  "lifeReel": {
-  "name": "LifeReel",
+  "name": "Yearbook",
   "purpose": "Your VibeLoop story so far",
   "category": "social",
   "place": "Profile"
@@ -2177,6 +2253,78 @@
   "purpose": "Own notes, plans and saved posts in search",
   "category": "core",
   "place": "Explore"
+ },
+ "emojiKeyboard": {
+  "name": "Emoji keyboard",
+  "purpose": "Our drawn emojis in chat, comments and posts",
+  "category": "social",
+  "place": "Messages"
+ },
+ "landingHelpAsk": {
+  "name": "Help box on the website",
+  "purpose": "Answers from our help articles only",
+  "category": "core",
+  "place": "Website"
+ },
+ "adworks.adLibraryPublic": {
+  "name": "Public Ad Library",
+  "purpose": "Ads shown in the last 90 days, for anyone",
+  "category": "social",
+  "place": "Website"
+ },
+ "adworks.linkRecheck": {
+  "name": "Ad link re-check",
+  "purpose": "Approved ad links checked again every hour",
+  "category": "core",
+  "place": "Ads"
+ },
+ "uploadHealthGate": {
+  "name": "Upload health check",
+  "purpose": "Refuse videos the server cannot process now",
+  "category": "core",
+  "place": "Uploads"
+ },
+ "searchMoreTypes": {
+  "name": "Jobs and businesses in search",
+  "purpose": "Open jobs and business pages in Glow search",
+  "category": "social",
+  "place": "Search"
+ },
+ "partnerHubRoles": {
+  "name": "More business team roles",
+  "purpose": "Marketing manager and customer support in a business team",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adPools": {
+  "name": "House and external ads",
+  "purpose": "Our own products advertised apart, never charged",
+  "category": "core",
+  "place": "Admin"
+ },
+ "adZones": {
+  "name": "Ad zones",
+  "purpose": "Places with their own advertising rules",
+  "category": "core",
+  "place": "Admin"
+ },
+ "adCoupons": {
+  "name": "Ad promo codes",
+  "purpose": "Codes that give a business ad credit, approved by two people",
+  "category": "core",
+  "place": "Ads"
+ },
+ "bizWebhooks": {
+  "name": "Business webhooks",
+  "purpose": "Signed messages to a business's own server when a lead arrives",
+  "category": "core",
+  "place": "Ads"
+ },
+ "adGroups": {
+  "name": "Ad groups",
+  "purpose": "Groups of ads inside a campaign, each narrowing who sees it",
+  "category": "core",
+  "place": "Ads"
  },
  "mojiFavs": {
   "name": "Favourite BubbleMojis",
@@ -2728,6 +2876,7 @@
   "category": "core",
   "place": "Safety and account"
  },
+ "postsSave": {"name": "Save to account", "purpose": "Saving posts and Flicks to your account (new saves; removing a save always works)", "category": "core", "place": "Posts and Flicks"},
  "savedHub": {
   "name": "Starred messages",
   "purpose": "Starred messages beside saved posts",
@@ -3262,6 +3411,27 @@
   "purpose": "Where a product is sold",
   "category": "future",
   "place": "OneTap",
+  "status": "development"
+ },
+ "officialMeetings": {
+  "name": "Official meetings",
+  "purpose": "Checked meetings with staff",
+  "category": "core",
+  "place": "Safety and account"
+ },
+  "appLayoutV2": {"name": "New app layout (Hush tabs)", "purpose": "Hush: Chats, Updates, Calls, Communities and You as bottom tabs; nothing removed", "category": "core", "place": "Hush", "screen": "Chats"},
+ "postVersions": {
+  "name": "Media versions after posting",
+  "purpose": "Replacing a posted Drop's photos or videos keeps the post, its likes and comments, and keeps the old media as a version",
+  "category": "future",
+  "place": "Create and edit",
+  "status": "development"
+ },
+ "draftsRecovery": {
+  "name": "Draft recovery",
+  "purpose": "The composer keeps a copy on the phone and offers to continue after a close, a crash or a restart, offline too",
+  "category": "future",
+  "place": "Create and edit",
   "status": "development"
  }
 }

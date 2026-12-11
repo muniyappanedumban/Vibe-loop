@@ -12,7 +12,6 @@ from .security import current_user, require, audit
 from . import config_resolver as R
 from .v2common import are_friends, blocked_between, user_json
 from .blink_rule import removed
-from .leaving import away_ids
 from .routes_feed import blocked_ids
 from .private_account import is_private
 

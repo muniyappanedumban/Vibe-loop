@@ -5,6 +5,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { remarkFor } from '../lib/remarks';
 import { useScrollHost, ScrollHostCtx, BackToTop, TopEdge } from '../components/ScrollHost';
 import { useMotion } from '../lib/motion';
+import { Ev } from '../lib/motionEvent';
 import { tabAlias } from '../lib/tabs';
 import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { design, partOf } from '../theme/designs';
@@ -45,6 +46,7 @@ export function CScreen({ children, scroll = true, bottom = 120, onRefresh, onNe
   const side = useSideRoom(); const left = useLeftRoom();
   const inner = <View ref={sh.inner} collapsable={false} style={{ paddingTop: ins.top + 8, paddingLeft: 18 + left, paddingRight: 18 + side, paddingBottom: bottom }}>{children}</View>;
   return <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: ground }}>{scroll ? <ScrollHostCtx.Provider value={sh.host}><ScrollView ref={sh.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} onScroll={sh.onScroll} scrollEventThrottle={100} refreshControl={pull ? <RefreshControl refreshing={refreshing} onRefresh={pull} colors={moPull ? [CC.teal, CC.aqua] : undefined} tintColor={moPull ? CC.teal : undefined} /> : undefined}>{inner}</ScrollView><TopEdge show={sh.moved} color={ground} /><BackToTop show={sh.far} onPress={sh.toTop} tint={CC.teal} /></ScrollHostCtx.Provider> : inner}
+    {ins.top > 0 ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: ins.top, backgroundColor: CC.bg }} /> : null}{/* L1793: scrolled content no longer runs under the phone clock and icons */}
     {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 4, alignSelf: 'center', color: '#fff', backgroundColor: CC.coral, borderRadius: 12, overflow: 'hidden', paddingHorizontal: 12, paddingVertical: 5, fontWeight: '700' }}>{$t("app.chat.ui.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}</KeyboardAvoidingView>;
 }
 // Module switch on its own row; the screen title shares the next row with the action icons, so nothing spills off 320dp phones.
@@ -96,9 +98,9 @@ export function CAvatar({ name, h = 180, size = 44, ring, online: on, uri }: { n
   );
 }
 /** onLongPress goes to the card's own button: a Pressable around the card never gets the touch. */
-export function CCard({ children, style, onPress, onLongPress, hint, holds }: { holds?: boolean; children: React.ReactNode; style?: ViewStyle | ViewStyle[]; onPress?: () => void; onLongPress?: () => void; hint?: string }) {
+export function CCard({ children, style, onPress, onLongPress, hint, holds, dim }: { dim?: boolean; holds?: boolean; children: React.ReactNode; style?: ViewStyle | ViewStyle[]; onPress?: () => void; onLongPress?: () => void; hint?: string }) {
   const lone = React.isValidElement(children) && children.type === CRow;   // one row brings its own space above and below
-  return onPress ? <PressScale onPress={onPress} onLongPress={onLongPress} delayLongPress={450} accessibilityHint={hint} {...(holds ? HOLDS : null)} scaleTo={0.98} style={[s.card, lone && s.lone, style]}>{children}</PressScale> : <View style={[s.card, lone && s.lone, style]}>{children}</View>;
+  return onPress ? <PressScale onPress={onPress} onLongPress={onLongPress} delayLongPress={450} accessibilityHint={hint} {...(holds ? HOLDS : null)} scaleTo={0.98} dim={dim} style={[s.card, lone && s.lone, style]}>{children}</PressScale> : <View style={[s.card, lone && s.lone, style]}>{children}</View>;
 }
 export function CBtn({ title, onPress, icon, kind = 'aqua', disabled, small, style }: { title: string; onPress?: () => void; icon?: ChatIconName; kind?: 'aqua' | 'ink' | 'ghost' | 'coral'; disabled?: boolean; small?: boolean; style?: ViewStyle }) {
   const fg = kind === 'ghost' ? CC.ink : '#fff'; const h = small ? 40 : 52;
@@ -130,7 +132,7 @@ export function CRow({ icon, title, sub, right, onPress, tint = CC.teal }: { ico
 export function CToggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <Pressable accessibilityRole="switch" accessibilityLabel={label} accessibilityState={{ checked: value }} aria-checked={value} onPress={() => onChange(!value)} hitSlop={8} style={{ width: 48, height: 28, borderRadius: 10, padding: 3, backgroundColor: value ? CC.teal : CC.line }}>
-      <View style={{ width: 22, height: 22, borderRadius: 7, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }] }} />
+      <Ev motionKey="hush.r72_hush_settings_toggle_thumb_soft" kind="slide" trigger={value}><View style={{ width: 22, height: 22, borderRadius: 7, backgroundColor: '#fff', transform: [{ translateX: value ? (isRtl() ? -20 : 20) : 0 }] }} /></Ev>
     </Pressable>
   );
 }

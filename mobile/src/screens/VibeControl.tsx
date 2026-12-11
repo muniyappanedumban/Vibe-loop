@@ -1,0 +1,84 @@
+// R168/R171 VibeControl (features.vibeControl, OFF): one home for the person's own settings in the owner's 24 sections, light and dark through the
+// theme tokens. It only READS (GET /me/vibecontrol); each row opens the one screen that already changes it, so there is no second settings store.
+// A setting VibeLoop holds shows why (off, set by VibeLoop, update the app, not available) and can't be opened to change.
+import React, { useEffect, useState } from 'react';
+import { Text } from 'react-native';
+import { t as $t, useConfig } from '../lib/config';
+import { call, online } from '../lib/api';
+import { T } from '../theme/tokens';
+import { Screen, Header, Card, Row, Btn, Segmented, ToggleRow } from '../components/UI';
+
+type Setting = { id: string; name: string; kind: string; value: any; change: string; may: boolean; why?: string };
+type Section = { id: string; name: string; settings: Setting[] };
+
+/** The route that changes a setting → the app screen that already holds it (only these; anything else is shown, not opened). */
+export const OPENS: Record<string, [string, any?]> = {
+  '/me/hush-settings': ['HushSettings'], '/me/profile': ['EditProfile'], '/social-prefs': ['Trust'], '/me/seo': ['Trust'], '/me/handle': ['ChangeHandle'],
+  '/me/export': ['MyData'], '/me/ad-preferences': ['AdPreferences'], '/me/account-mode': ['Accounts'],
+};
+const WHY = (w: string): string => ({
+  "off": $t('app.screens.VibeControl.why.off', "Turned off by VibeLoop"),
+  "not available": $t('app.screens.VibeControl.why.not_available', "Not available on your account"),
+  "not yet": $t('app.screens.VibeControl.why.not_yet', "Not started yet"),
+  "ended": $t('app.screens.VibeControl.why.ended', "No longer offered"),
+  "update the app": $t('app.screens.VibeControl.why.update', "Update the app to change this"),
+  "set by VibeLoop": $t('app.screens.VibeControl.why.set', "Set by VibeLoop")
+} as Record<string, string>)[w] ?? w;
+
+/** R171: Hush and Glow apart where it applies; the other sections are the person's whole account and show on both. */
+export const SIDE: Record<string, 'hush' | 'glow'> = { hush: 'hush', talk: 'hush', circle: 'hush', glow: 'glow', pulse: 'glow', flow: 'glow', flicks: 'glow', blinks: 'glow',
+  creator: 'glow', market: 'glow', reach: 'glow' };
+type Side = 'all' | 'hush' | 'glow';
+export const onSide = (id: string, side: Side) => side === 'all' || !SIDE[id] || SIDE[id] === side;
+
+/** vibeloop5's "Others may save my media" default (features.mediaDownloads): nothing at all while it is off. */
+function SaveMediaDefault() {
+  const on = useConfig(c => (c.cfg.features as any)?.mediaDownloads === true); const [allow, setAllow] = useState<boolean | null>(null);
+  useEffect(() => { if (on && online()) call<{ allow: boolean }>('GET', '/me/downloads-default').then(r => setAllow(!!r.allow)).catch(() => {}); }, [on]);
+  if (!on || allow === null) return null;
+  const set = (v: boolean) => { const was = allow; setAllow(v); call('PUT', '/me/downloads-default', { allow: v }).catch(() => setAllow(was)); };
+  return <Card><ToggleRow label={$t('app.screens.VibeControl.save_media', 'Others may save my media')} value={allow} onChange={set} /></Card>;
+}
+
+/** vibeloop5's "Hide filters I don't use" (features.filterCatalog): the person's own list, nothing while it is off. */
+function HiddenFilters() {
+  const on = useConfig(c => (c.cfg.features as any)?.filterCatalog === true);
+  const [items, setItems] = useState<{ id: string; name: string }[] | null>(null); const [hidden, setHidden] = useState<string[]>([]); const last = React.useRef<string[]>([]); last.current = hidden;      // a hook: before the early return
+  useEffect(() => { if (on && online()) call<any>('GET', '/filters?kind=photo').then(r => { setItems(r.items ?? []); setHidden(r.hidden ?? []); }).catch(() => {}); }, [on]);
+  if (!on || !items?.length) return null;
+  const flip = (id: string, show: boolean) => {      // from the newest list, so two quick taps both count; the newest answer wins
+    const was = last.current; const next = show ? was.filter(x => x !== id) : [...new Set([...was, id])]; last.current = next; setHidden(next);
+    call<{ ids: string[] }>('PUT', '/me/filters/hidden', { ids: next }).then(r => { if (last.current === next) setHidden(r.ids); }).catch(() => { if (last.current === next) { last.current = was; setHidden(was); } }); };
+  return <Card><Text style={[T.small, { marginBottom: 4 }]}>{$t('app.screens.VibeControl.filters', "Photo filters · hide the ones you don't use")}</Text>
+    {items.map(f => <ToggleRow key={f.id} label={f.name} value={!hidden.includes(f.id)} onChange={v => flip(f.id, v)} />)}</Card>;
+}
+
+export function shown(v: any): string {
+  if (v === true) return $t('app.screens.VibeControl.on', 'On'); if (v === false) return $t('app.screens.VibeControl.off', 'Off');
+  if (Array.isArray(v)) return `${v.length}`; if (v == null || typeof v === 'object') return ''; return String(v);
+}
+
+export function VibeControl({ navigation }: any) {
+  const [secs, setSecs] = useState<Section[] | null>(null); const [err, setErr] = useState(''); const [side, setSide] = useState<Side>('all');
+  const load = () => { setErr(''); if (!online()) { setErr($t('app.screens.VibeControl.offline', "You're offline.")); return; }
+    call<{ sections: Section[] }>('GET', '/me/vibecontrol').then(r => setSecs(r.sections)).catch(e => setErr(e?.status === 404 ? $t('app.screens.VibeControl.unavailable', "This isn't available right now.") : $t('app.screens.VibeControl.failed', "Couldn't load your settings."))); };
+  useEffect(load, []);
+  return (
+    <Screen onRefresh={load}>
+      <Header title={$t('app.screens.VibeControl.title', 'VibeControl')} sub={$t('app.screens.VibeControl.sub', 'Every setting of yours, in one place')} />
+      {err ? <Card><Text style={T.small}>{err}</Text><Btn small kind="ghost" title={$t('app.screens.VibeControl.again', 'Try again')} onPress={load} /></Card> : null}
+      {!secs && !err ? <Text style={T.small}>{$t('app.screens.VibeControl.loading', 'Loading…')}</Text> : null}
+      <Segmented options={[{ key: 'all', label: $t('app.screens.VibeControl.all', 'All') }, { key: 'hush', label: 'Hush' }, { key: 'glow', label: 'Glow' }]} value={side} onChange={setSide} />
+      {(secs ?? []).filter(s => onSide(s.id, side)).map(s => (
+        <Card key={s.id}>
+          <Text style={[T.small, { marginBottom: 4 }]}>{s.name}</Text>
+          {s.settings.map(x => {
+            const to = x.may ? OPENS[x.change] : undefined; const v = shown(x.value);
+            return <Row key={x.id} title={x.name} sub={x.may ? v : `${v ? v + ' · ' : ''}${WHY(x.why ?? '')}`} onPress={to ? () => navigation.navigate(to[0], to[1]) : undefined} />;
+          })}
+        </Card>
+      ))}
+      {side !== 'hush' ? <><SaveMediaDefault /><HiddenFilters /></> : null}
+    </Screen>
+  );
+}

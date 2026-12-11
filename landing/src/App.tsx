@@ -1,4 +1,6 @@
+import type React from 'react';
 import { Route, Routes } from 'react-router-dom';
+import { pageHidden, useSiteLook } from './lib/siteLook';
 import { Layout } from './components/Layout';
 import Home from './pages/Home';
 import { FeatureDetail, FeaturesIndex } from './pages/Features';
@@ -10,22 +12,25 @@ import { Login, SpaceLogin, Signup } from './pages/Auth';
 import { ChildSafety, DeleteAccount } from './pages/PlayPages';
 import { ProductDetail, ProductsIndex } from './pages/Products';
 
+/** R160: a page staff hid in admin Websites answers as not found; while the answer is on its way it shows as built. */
+function Hideable({ page, children }: { page: string; children: React.ReactElement }) { return pageHidden(useSiteLook(), page) ? <NotFound /> : children; }
+
 export function AppRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
-        <Route path="features" element={<FeaturesIndex />} />
-        <Route path="features/:slug" element={<FeatureDetail />} />
-        <Route path="products" element={<ProductsIndex />} />
-        <Route path="products/:slug" element={<ProductDetail />} />
-        <Route path="creators" element={<Creators />} />
-        <Route path="business" element={<Business />} />
-        <Route path="advertisers" element={<Advertisers />} />
+        <Route path="features" element={<Hideable page="features"><FeaturesIndex /></Hideable>} />
+        <Route path="features/:slug" element={<Hideable page="features"><FeatureDetail /></Hideable>} />
+        <Route path="products" element={<Hideable page="products"><ProductsIndex /></Hideable>} />
+        <Route path="products/:slug" element={<Hideable page="products"><ProductDetail /></Hideable>} />
+        <Route path="creators" element={<Hideable page="creators"><Creators /></Hideable>} />
+        <Route path="business" element={<Hideable page="business"><Business /></Hideable>} />
+        <Route path="advertisers" element={<Hideable page="advertisers"><Advertisers /></Hideable>} />
         <Route path="safety" element={<Safety />} />
         <Route path="delete-account" element={<DeleteAccount />} />
         <Route path="child-safety" element={<ChildSafety />} />
-        <Route path="about" element={<About />} />
+        <Route path="about" element={<Hideable page="about"><About /></Hideable>} />
         <Route path="help" element={<Help />} />
         <Route path="contact" element={<Contact />} />
         <Route path="privacy" element={<Privacy />} />

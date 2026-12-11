@@ -16,7 +16,6 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from .ratelimit import write_limit
 from . import models as M
-from .security import current_user
 
 router = APIRouter()
 EVIDENCE = "Location = the viewer's account state / PIN (self-declared), not GPS"
@@ -76,6 +75,11 @@ def estimate(b: EstimateIn, u: M.User = Depends(write_limit("ad_estimate")), db:
     from .ads_auction import known_adult
     from .perms import STAFF_ROLES
     t = clean(dict(b.targeting or {}))
+    from .ad_targeting import clean as more
+    from .interests import for_ads
+    t = {**t, **{k: v for k, v in more(dict(b.targeting or {})).items() if k in ("cities", "langs")}}
+    ints = {str(x).lower() for x in (b.targeting or {}).get("interests") or [] if isinstance(x, str)}
+    if ints: t["interests"] = sorted(ints)      # part of the cache key
     if not isinstance(t.get("countries", []), list) or any(str(c).upper() != "IN" for c in t.get("countries") or []): raise HTTPException(400, "Ads can target India only")   # R44 item 11, as validate_campaign
     from .cache import cache
     import json as _json, hashlib as _h
@@ -86,10 +90,14 @@ def estimate(b: EstimateIn, u: M.User = Depends(write_limit("ad_estimate")), db:
             prof = x.profile or {}
             if not known_adult(x): continue  # estimates count known adults only
             if t.get("countries") and (prof.get("country") or "").upper() not in {c.upper() for c in t["countries"]}: continue
-            if allowed(x, t): n += 1
+            if not allowed(x, t): continue
+            if t.get("cities") and (x.city or "").strip().title() not in t["cities"]: continue          # R169 §2.17: the campaign form's own choices too
+            if t.get("langs") and str(prof.get("lang") or "").lower() not in t["langs"]: continue
+            if ints and not (for_ads(x) & ints): continue
+            n += 1
         return {"n": n}
     with _flight(ck):                               # single-flight: the same targeting asked at once is counted once per server process
         n = cache.get_or_set(ck, 600, count)["n"]       # the same targeting is counted at most once in 10 minutes, whoever asks
     a = audience(n)
     return {"estimate": a["low"], "atLeast": None if a["low"] else f"fewer than {MIN_SHOWN:,}", "audience": a, "zone": label(t),
-            "note": "A rough count of accounts that match today; not a promise of reach."}
+            "note": "A rough count of accounts that match today; not a promise of reach.", "kind": "estimated"}

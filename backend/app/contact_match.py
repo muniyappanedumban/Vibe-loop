@@ -1,15 +1,23 @@
 """O3: find people you know by their phone number. features.contactMatch, OFF.
 
   GET/PUT /me/contacts/findable {on}      off until the person turns it on; it can always be turned off
-  POST /me/contacts/match {phones: [...]} → {items: [person]}
+  POST /me/contacts/match {phones: [...]} -> {items: [person]}
+  DELETE /me/contacts/data                 turns it off and removes the stored keys
 
 Both sides have to want it: only people who turned it on are found, and only they can look. Both are known adults with a confirmed Indian number.
-The numbers are looked up and forgotten: never stored, logged or put in an audit row, so nobody outside VibeLoop gets a record here. The answer
-doesn't say which number is whose. What it can't hide: somebody who looks up one number alone learns whose it is, so the count per day is small.
-(Hashing the numbers on the phone would not protect them: there are few enough Indian numbers to try them all.)"""
-from fastapi import APIRouter, Depends, HTTPException, Request
+Why the server keys the numbers and the device doesn't hash them: a hash made on the phone with no secret is the same for everybody, and
+Indian mobile numbers are few enough to try every one, so anyone holding such a hash could recover the number. The phone can't hold a secret
+that stays secret, so it sends normalised numbers over TLS in batches, the server keys them with HMAC-SHA256 (a server secret, rotatable, in
+CONTACT_HMAC_KEYS, newest first) and matches only against the keys stored for people who turned it on. Uploaded numbers are not stored, not
+logged and not put in an audit row; only the key of each registered person's own number is kept, and it is removed when they turn it off.
+Without CONTACT_HMAC_KEYS the feature answers 503: nothing is matched with an unkeyed hash.
+Rotation: prepend the new key. Registrations are made under the first key, and matching uses every key listed. The previous first key must stay
+listed until the people registered under it have turned finding on again; only then may it be removed. Removing it earlier silently stops
+their matches."""
+import hashlib, hmac, os
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .adult import is_known_adult, need_adult
@@ -18,11 +26,29 @@ from .ratelimit import client_ip, enforce_daily
 from .security import current_user
 
 router = APIRouter(tags=["people"])
-NS, MOST = "contact_find", 500
+NS, HNS, UNS, MOST = "contact_find", "contact_hmac", "contact_hmac_uid", 500
 
 def _on(db: Session, u: M.User):
     from .realtime import feature
     if not feature(db, u, "contactMatch"): raise HTTPException(503, "Finding people by phone number isn't available right now")
+
+def _keys() -> list[bytes]:
+    ks = [k.strip() for k in os.environ.get("CONTACT_HMAC_KEYS", "").split(",") if k.strip()]
+    if not ks: raise HTTPException(503, "Finding people by phone number isn't set up on this server yet")
+    return [k.encode() for k in ks]
+
+def _macs(nums, keys) -> set[str]:
+    return {hmac.new(k, n.encode(), hashlib.sha256).hexdigest() for n in nums for k in keys}
+
+def _forget(db: Session, uid: str) -> None:
+    if r := db.get(M.KV, (UNS, uid)):
+        if (old := db.get(M.KV, (HNS, r.value))): db.delete(old)
+        db.delete(r)
+
+def findable_ids(db: Session, uids) -> set[str]:
+    """One query for all candidates: who of these turned finding on."""
+    ids = list(uids)
+    return {k for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == NS, M.KV.key.in_(ids))).all() if v is True} if ids else set()
 
 def findable(db: Session, uid: str) -> bool:
     r = db.get(M.KV, (NS, uid)); return bool(r) and r.value is True
@@ -38,22 +64,51 @@ def put_findable(b: OnIn, u: M.User = Depends(current_user), db: Session = Depen
     if b.on:
         _on(db, u); need_adult(u, "Finding people by phone number is for people aged 18 or more")
         if not u.phone or not u.phone_verified: raise HTTPException(409, "Confirm your phone number first")
-        db.merge(M.KV(ns=NS, key=u.id, value=True))
-    elif r := db.get(M.KV, (NS, u.id)): db.delete(r)
+        from .auth_otp import normalize_phone
+        mac = next(iter(_macs([normalize_phone(u.phone) or ""], _keys()[:1])))      # newest key only: a registration survives rotation
+        _forget(db, u.id)
+        db.merge(M.KV(ns=NS, key=u.id, value=True)); db.merge(M.KV(ns=HNS, key=mac, value=u.id)); db.merge(M.KV(ns=UNS, key=u.id, value=mac))
+    else:
+        if r := db.get(M.KV, (NS, u.id)): db.delete(r)
+        _forget(db, u.id)
     db.commit(); return {"on": b.on}
+
+@router.delete("/me/contacts/data")
+def delete_data(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if r := db.get(M.KV, (NS, u.id)): db.delete(r)
+    _forget(db, u.id); db.commit(); return {"ok": True}
 
 @router.post("/me/contacts/match")
 def match(b: MatchIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from . import pii
     from .auth_otp import normalize_phone
     from .leaving import away_sql, leaving
     from .routes_search2 import here, person_json
     _on(db, u)
+    keys = _keys()
     if not findable(db, u.id) or not u.phone_verified or not is_known_adult(u): raise HTTPException(403, "Let people find you by your number first. It works both ways")
     enforce_daily("contact_match", u.id); enforce_daily("contact_match_ip", client_ip(req))
-    nums = {n for p in b.phones if len(p) <= 30 and (n := normalize_phone(p))} - {u.phone}
+    nums = {n for p in b.phones if len(p) <= 30 and (n := normalize_phone(p))} - {normalize_phone(u.phone or "")}
     if not nums: return {"items": []}
-    cond = pii.phones_in(db, nums)
-    rows = db.scalars(select(M.User).where(cond, M.User.phone_verified == True, M.User.id != u.id, M.User.id.in_(here(u)), away_sql(M.User.id, u.id),  # noqa: E712
-                                           M.User.id.in_(select(M.KV.key).where(M.KV.ns == NS))).order_by(M.User.handle))
-    return {"items": [person_json(x) for x in rows if is_known_adult(x) and not leaving(x) and findable(db, x.id)]}
+    hit = set(db.scalars(select(M.KV.value).where(M.KV.ns == HNS, M.KV.key.in_(_macs(nums, keys)))).all())
+    if not hit: return {"items": []}
+    rows = list(db.scalars(select(M.User).where(M.User.id.in_(hit), M.User.phone_verified == True, M.User.id != u.id, M.User.id.in_(here(u)), away_sql(M.User.id, u.id),  # noqa: E712
+                                           M.User.id.in_(select(M.KV.key).where(M.KV.ns == NS))).order_by(M.User.handle)))
+    ok = findable_ids(db, [x.id for x in rows])
+    return {"items": [person_json(x) for x in rows if is_known_adult(x) and not leaving(x) and x.id in ok]}
+
+
+@router.get("/me/contacts/search")
+def search_people(q: str = Query("", min_length=3, max_length=40), req: Request = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Find people who turned finding on by name or @ID (min 3 letters). Switched off with contactMatch; ten at most a call."""
+    from .leaving import away_sql, leaving
+    from .routes_search2 import here, person_json
+    _on(db, u)
+    if not findable(db, u.id) or not u.phone_verified or not is_known_adult(u): raise HTTPException(403, "Let people find you by your number first. It works both ways")
+    enforce_daily("contact_search", u.id)
+    esc = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_").strip()
+    pat = f"%{esc}%"
+    rows = list(db.scalars(select(M.User).where(M.User.id != u.id, M.User.phone_verified == True, M.User.id.in_(here(u)), away_sql(M.User.id, u.id),  # noqa: E712
+                                           M.User.id.in_(select(M.KV.key).where(M.KV.ns == NS)),
+                                           func.lower(M.User.handle).like(pat.lower(), escape="\\") | func.lower(M.User.name).like(pat.lower(), escape="\\")).order_by(M.User.handle).limit(40)))
+    ok = findable_ids(db, [x.id for x in rows])
+    return {"items": [person_json(x) for x in rows if is_known_adult(x) and not leaving(x) and x.id in ok][:10]}

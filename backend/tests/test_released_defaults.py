@@ -5,6 +5,7 @@ from app import appearance_cfg as AP, config_resolver as CR, motion_cfg as MC
 from tests.test_r112_on_set import ON as R112
 
 RELEASED_ON = set("""
+codeLogin passwordLogin discovery messaging
     addonsHub appLinks audioPosts blinkChains blinkStickers blog broadcastChannels calls callsV2 canvasPosts catalog chatCopy chatLock chatMedia
     chatPrivacyMode collabRequests commentsV2 copyrightFlow createHub darkroom discover draftBridge drafts dswitch e2ee earn echoes emojiSuggest
     fadeChat feedDial feedPrefs focusSwitch followRequests glowComments glowLikes glowShares groupCalls groupInvites hiddenVault highlights hoodWatch
@@ -13,7 +14,9 @@ RELEASED_ON = set("""
     readReceipts realtime recall reviews richReplies searchV2 sendLater settingsSearch shoppingTags slashCommands smartChips snaps sounds speakUp statuses
     storyViewers studioFx swipeWorlds towns typing videoRender viewOnce voiceNotes vouches watchEvents watchParty wellbeing
 """.split())
-NO_SWITCH_THEN = {"editHistory", "forwardLabel", "imageAlt", "businessPages"}   # the released version always has these; ours asks a switch
+NO_SWITCH_THEN = {"editHistory", "forwardLabel", "imageAlt", "businessPages", "officialMeetings", "mysteryDrop", "togetherTimer", "placeDrop", "photoUploads", "videoUploads", "chatDownloads",
+                  "scheduledPosts", "profileBadges", "vibeMoji", "brainMap", "loveTrail", "saveStack", "moodDrop", "bubbleMojiGallery", "hushCatchUp",
+                  "adworks.compose", "adworks.audiences", "adworks.installs", "adworks.creativeLibrary", "adworks.team", "adworks.hushLanding", "adworks.leadsInbox", "adworks.placeRadius"}   # vibeloop7 admin-switch audit: Ads Manager pages that had no switch of their own   # vibeloop7 screen sweep: released screens, now switchable   # the released version always has these; ours asks a switch (officialMeetings: the released app's meetings, routes_meetings.py, vl8-meetswitch)
 RELEASED_MOTIONS = set("""
     admin.badge_artwork admin.empty_state_art admin.milestone_art both.new_lead both.paying both.payment_confirmed both.payment_failed both.payout_sent
     both.receipt both.refund_status both.subscription_badge both.tab_change both.theme_toggle both.ticket_sent glow.add_to_cart glow.buy_unlock
@@ -24,9 +27,12 @@ RELEASED_MOTIONS = set("""
 """.split())
 
 
+# R184 items 2 and 3 (vibeloop1): released surfaces, ON on purpose. The switch only lets admin turn them off.
+R184_RELEASED = {"postsDownloads", "postsSave", "playerSpeedChip", "playerAutoplay", "playerSoundOn", "chatPhotos", "chatVideos", "chatDocuments", "chatContacts"}   # reason: released surface; the switch only lets admin turn it off
+
 def test_released_features_stay_on_and_nothing_else_starts_on():
     on = {k for k, v in CR.BASE["features"].items() if v is True}
-    want = RELEASED_ON | NO_SWITCH_THEN | R112
+    want = RELEASED_ON | NO_SWITCH_THEN | R112 | R184_RELEASED
     assert sorted(want - on) == [], "people have this in the released app (or it is on the R112 list), so it stays ON"
     assert sorted(on - want) == [], "new features start OFF"
 

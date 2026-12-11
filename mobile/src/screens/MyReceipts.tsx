@@ -3,7 +3,7 @@
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
-import { View, Text, ActivityIndicator } from 'react-native';
+import { View, Text, ActivityIndicator, Share } from 'react-native';
 import { Screen, Header, Card, Row, Btn } from '../components/UI';
 import { C, T, S } from '../theme/tokens';
 import { call, online } from '../lib/api';
@@ -43,6 +43,8 @@ export function MyReceipt({ route }: any) {
         {r.tax.igst ? line('IGST', money(r.tax.igst)) : <>{line('CGST', money(r.tax.cgst))}{line('SGST', money(r.tax.sgst))}</>}{line('Total', money(r.tax.total))}
         {isTaxInvoice(r as any) ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.MyReceipts.tax_invoice_number", "Tax invoice number")} {(r.tax as any).number}</Text> : <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.MyReceipts.this_is_a_receipt_with_tax_details_not_a", "This is a receipt with tax details, not a tax invoice.")}</Text>}</Card> : null}
       {(r.creditNotes ?? []).length ? <Card><Text style={T.h3}>{$t("app.screens.MyReceipts.refunds", "Refunds")}</Text>{r.creditNotes!.map(n => line(n.ref, `− ${money(n.amount, r.currency)}`))}</Card> : null}
+       <Btn small kind="ghost" title={$t("app.screens.MyReceipts.share", "Share receipt")} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}
+        onPress={() => Share.share({ message: [docName(r), r.id, `${r.label} · ${money(r.amount, r.currency)}`, date(r.paidAt), r.tax ? `GSTIN ${r.tax.supplier.gstin}` : ''].filter(Boolean).join('\n') }).catch(() => {})} />
     </>}
   </Screen>;
 }

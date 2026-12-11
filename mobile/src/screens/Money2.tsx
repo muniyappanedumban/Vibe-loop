@@ -5,7 +5,7 @@ import { usePulled } from '../lib/usePulled';
 import { date } from '../lib/locale';
 // Admin-switchable money features. Each screen renders only when the server config enables it (money && feature).
 // Payments use the payment provider's hosted checkout (one checkout: the server picks the gateway) — no card data touches the app.
-import { Shine, Steps } from '../lib/motionKit';
+import { Shine, Steps, Mo } from '../lib/motionKit';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, Linking, StyleSheet, ActivityIndicator } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -134,8 +134,8 @@ export function Stash({ navigation }: any) {
             </Pressable>
             <View style={{ paddingHorizontal: 10, paddingBottom: 10 }}>
               <Text style={{ fontWeight: '700', fontSize: 18, marginVertical: 6, color: C.ink }}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text>
-              {p.owned ? <Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} icon="download" onPress={() => openPurchase(p.id, show)} />
-                : <Btn small title={p.price.amount === 0 ? 'Get' : 'Buy'} onPress={() => checkout('/store/orders', { productId: p.id }, show)} />}
+              <Mo motionKey="glow.r72_kiosk_shop_paid_files_stash_item_tuck" trigger={!!p.owned}>{p.owned ? <Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} icon="download" onPress={() => openPurchase(p.id, show)} />
+                : <Btn small title={p.price.amount === 0 ? 'Get' : 'Buy'} onPress={() => checkout('/store/orders', { productId: p.id }, show)} />}</Mo>
             </View>
           </Card>); })}
       </View>
@@ -173,18 +173,18 @@ export function BackstagePass({ navigation, route }: any) {
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={forBiz ? $t("app.screens.BusinessPage.plans", "Business plans") : tr('name.subscription', 'Backstage Pass')} sub={forBiz ? $t("app.screens.BusinessPage.plans_sub", "Optional. You can have one plan at a time, for you or your business.") : $t("app.screens.Money2.support_creators_unlock_extras", "Support creators, unlock extras")} />
-      <Shine motionKey="both.subscription_badge" loops={2}><Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title={$t("app.screens.Money2.my_plan", "My plan")} sub={$t("app.screens.Money2.see_change_or_cancel_it", "See, change or cancel it")} onPress={() => navigation.navigate('Subscription')} /></Card></Shine><SubHistory />
+      <Shine motionKey="both.subscription_badge" loops={2}><Card style={{ marginBottom: 12, borderColor: C.mint }}><Row icon="check" tint="#0D795C" title={$t("app.screens.Money2.my_plan", "My plan")} sub={$t("app.screens.Money2.see_change_or_cancel_it", "See, change or cancel it")} onPress={() => navigation.navigate('BackstagePass')} /></Card></Shine><SubHistory />
       <Text style={T.tiny}>{$t("app.screens.Money2.pay_securely", "PAY SECURELY")}</Text><PayMethods />
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}
       {loading && !plans.length ? <ActivityIndicator color={C.violet} style={{ marginVertical: 24 }} /> : null}
       {plans.map(p => (
-        <LinearGradient key={p.id} colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
+        <Mo key={p.id} motionKey="glow.r72_brand_drops_promotions_pass_ticket_tear" trigger={!!me?.subscription}><LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{p.name}</Text>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 32, marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: 14 }}> / {p.period}</Text></Text>
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
           <PlanBuy planId={p.id} onBuy={b => checkout('/money/subscribe', b, show)} />
-          {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('Subscription')} onError={m => show(m, 'err')} /> : null}
-        </LinearGradient>))}
+          {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('BackstagePass')} onError={m => show(m, 'err')} /> : null}
+        </LinearGradient></Mo>))}
       {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_available_in_your_country_yet", "No plans available in your country yet.")}</Text> : null}
       <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Money2.prices_are_set_by_vibeloop_per_country_a", "Prices are set by VibeLoop per country and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>
     </Screen>{toast}</View>

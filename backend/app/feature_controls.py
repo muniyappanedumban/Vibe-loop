@@ -29,11 +29,23 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
     "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
 NOBODY = {
-    "addons.hush.birthdayBuddy", "addons.hush.countdownTogether", "addons.hush.groupAnniversary", "adsDelivery", "adsManager", "adsOutcomeBilling",
-    "adworks.testEvents", "brandDrops", "colourSearch", "gifLibrary", "groupMediaLinks", "liveSupport", "realmark", "sealsGlow",
+    "codeLogin", "publishRules", "addons.hush.birthdayBuddy", "addons.hush.countdownTogether", "addons.hush.groupAnniversary", "adsDelivery", "adsManager", "adsOutcomeBilling",
+    "installTrack", "adworks.testEvents", "brandDrops", "colourSearch", "gifLibrary", "groupMediaLinks", "liveSupport", "realmark", "sealsGlow",
     "sealsHush", "short_id", "trust", "adCallButton", "businessBuzz", "feedStats", "jobApplicationsExpire", "mediaSizes", "meetingPages", "phoneAccounts",
-    "publicSite.business", "searchTop", "storeRevoke", "supportProblems", "suspendDays",
-    "joinAlerts", "nearCopies", "translation"}      # read by the server itself with no person: the sending job (join alerts), the upload check (near copies), the translation engine
+    "publicSite.business", "featureRulesBusiness", "searchTop", "storeRevoke", "supportProblems", "suspendDays",
+    "joinAlerts", "nearCopies", "translation", "certPinning", "e2eeDeviceCheck", "dropAlerts", "pageFollow", "landingHelpAsk",
+    # bg vibeloop9, 6 Dec (checked one by one): platform-wide, asked before or without a person: the public ad library page and API, the link
+    # recheck and business webhook jobs, the ad group / pool / zone / coupon routes' own on-check, new partner roles, the upload health gate (server state)
+    "adCoupons", "adGroups", "adPools", "adZones", "adworks.adLibrary", "adworks.adLibraryPublic", "adworks.linkRecheck", "bizWebhooks",
+    "partnerHubRoles", "uploadHealthGate",
+    # vl3 (bg vibeloop3), 7 Dec: Ads Manager page gates the server reads with no person (feature(db, None, ...)): the business audiences, creative library,
+    # leads inbox and place radius pages, switched for every business at once, the same class as adsManager above
+    "adworks.audiences", "adworks.creativeLibrary", "adworks.leadsInbox", "adworks.placeRadius",
+    # R177: the running-campaign budget switch is checked with no person (campaign_budget.on)
+    "adsBudgetChange",
+    # also platform- or group-wide, never one person's: the tamper-evident audit chain, the watermark burned into everyone's copy, staff finance close,
+    # Glow business, a group's boost level, group bots, a group call being a standing voice room
+    "auditChain", "burnedWatermark", "financeClose", "glowBusiness", "groupBoost", "groupBots", "voiceRooms"}      # certPinning, e2eeDeviceCheck: the server's own answer; drop and page alerts: the sending job; landingHelpAsk: the public website      # c2: a background job (join_alerts, near_copies) and the admin's translation status ask without a person
 
 def controls(key: str) -> list[str]:
     return [*(["use.private", "use.group"] if key in CHATS else []), *(["use.public"] if key in PUBLIC else []), *(["notifications"] if key in SCREENS.values() or key in FUNCTIONS else [])]

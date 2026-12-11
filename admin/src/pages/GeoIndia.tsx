@@ -6,7 +6,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { GeoReady } from './GeoReady';
 
-type Sum = { states: { code: string; name: string; kind: string; gstCode: string; districts: number; pincodes: number }[]; totals: { districts: number; pincodes: number; demoRows: number } };
+type Sum = { states: { code: string; name: string; kind: string; gstCode: string; districts: number; pincodes: number }[]; totals: { districts: number; pincodes: number; demoRows: number; pincodesWithLocation?: number } };
 
 export function GeoIndia() {
   const { Card, Pill } = KIT;
@@ -17,14 +17,14 @@ export function GeoIndia() {
   return (
     <div className="grid">
       {msg ? <p className="small">{msg}</p> : null}
-      <Card title="India locations" extra={t ? <span className="small muted">{t.districts} districts · {t.pincodes} PIN codes{t.demoRows ? ` · ${t.demoRows} of them starter rows, until the full list is imported` : ''}</span> : null}>
+      <Card title="India locations" extra={t ? <span className="small muted">{t.districts} districts · {t.pincodes} PIN codes · {t.pincodesWithLocation ?? 0} with a place point{t.demoRows ? ` · ${t.demoRows} of them starter rows, until the full list is imported` : ''}</span> : null}>
         {!sum.data ? <p className="muted">{sum.error ?? 'Loading…'}</p> : (
           <table><thead><tr><th>State / UT</th><th>Code</th><th>GST</th><th>Districts</th><th>PIN codes</th></tr></thead>
             <tbody>{sum.data.states.map(s => <tr key={s.code}><td>{s.name} {s.kind === 'ut' ? <Pill tone="amber">UT</Pill> : null}</td><td>{s.code}</td><td>{s.gstCode}</td><td>{s.districts}</td><td>{s.pincodes}</td></tr>)}</tbody></table>)}
       </Card>
       {sum.data ? <GeoReady codes={sum.data.states.map(s => s.code)} /> : null}
       <Card title="Import CSV">
-        <p className="muted small">{kind === 'districts' ? 'state_code,name' : 'pin,state_code,district,office'} — existing rows are updated; one bad row and nothing is imported.</p>
+        <p className="muted small">{kind === 'districts' ? 'state_code,name' : 'pin,state_code,district,office,latitude,longitude'} — existing rows are updated; one bad row and nothing is imported.</p>
         <div className="row">{(['pincodes', 'districts'] as const).map(k => <button key={k} className={'btn sm ' + (kind === k ? 'prism' : 'ghost')} onClick={() => setKind(k)}>{k}</button>)}</div>
         <textarea rows={8} style={{ width: '100%', fontFamily: 'monospace' }} value={csv} onChange={e => setCsv(e.target.value)} />
         <div className="row mt">

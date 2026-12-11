@@ -17,8 +17,9 @@ router = APIRouter()
 from . import search_v3 as _S3  # noqa: E402  FSI-5 search v3
 router.include_router(_S3.router)
 from . import search_ux as _SUX  # noqa: E402  FSI-6 search history / saved / trending / feedback / log
+from .glow_limits import lim
 router.include_router(_SUX.router)
-HISTORY_MAX = 30
+
 SIM = 0.3  # trigram similarity cut-off for "did you mean"
 
 
@@ -225,11 +226,13 @@ def person_json(x: M.User) -> dict:
 def save_history(db: Session, u: M.User, q: str, module: str = "glow"):
     from .search_pause import paused
     if paused(u): return
+    from .adult import is_minor
+    if is_minor(u): return      # L1500: what an under-18 searches for is not kept (as their views, routes_signals.record), so nothing profiles them
     from sqlalchemy.dialects.postgresql import insert as pg_insert
     db.execute(pg_insert(SearchHistory).values(user_id=u.id, module=module, q=q, at=M.now_ms())
                .on_conflict_do_update(index_elements=["user_id", "module", "q"], set_={"at": M.now_ms()}))
     mine = (SearchHistory.user_id == u.id) & (SearchHistory.module == module)
-    old = db.scalars(select(SearchHistory.q).where(mine).order_by(SearchHistory.at.desc()).offset(HISTORY_MAX)).all()
+    old = db.scalars(select(SearchHistory.q).where(mine).order_by(SearchHistory.at.desc()).offset(lim(db, u, "searchHistoryMax"))).all()
     if old: db.query(SearchHistory).filter(mine, SearchHistory.q.in_(old)).delete(synchronize_session=False)
     db.commit()
 
@@ -275,7 +278,7 @@ def suggest(q: str = Query(..., min_length=1, max_length=60), module: Literal["g
 
 @router.get("/me/search-history")
 def history(module: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    return [{"q": h.q, "at": h.at} for h in db.scalars(select(SearchHistory).where(SearchHistory.user_id == u.id, SearchHistory.module == module).order_by(SearchHistory.at.desc()).limit(HISTORY_MAX))]
+    return [{"q": h.q, "at": h.at} for h in db.scalars(select(SearchHistory).where(SearchHistory.user_id == u.id, SearchHistory.module == module).order_by(SearchHistory.at.desc()).limit(lim(db, u, "searchHistoryMax")))]
 
 @router.delete("/me/search-history")
 def clear_history(q: str | None = None, module: Literal["glow", "hush", "all"] = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):

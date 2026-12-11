@@ -1,5 +1,6 @@
 // Creator-studio money screens (Go-Live Gate, Bag Check, Cashout) — restored; shown only when admin keeps their screens ON.
-import { t as $t } from '../lib/config';
+import { t as $t, useFeature } from '../lib/config';
+import { Mo } from '../lib/motionKit';
 import { FlipIn, Slide, Drop } from '../lib/motionKit';
 import React, { useEffect, useState } from 'react';
 import { KycStatusCard } from './PayoutDetails';
@@ -40,7 +41,8 @@ export function ReleaseGate({ navigation, route }: any) {
   const l = st.loops.find(x => x.id === (route?.params?.id ?? 'l1'));
   const [taking, setTaking] = useState(false);   // every hook stands before the return: a Loop may arrive while this is open
   const [checks, setChecks] = useState({ rights: false, music: false, consent: false, synthetic: false });
-  const { toast, show } = useToast();
+  const { toast, show } = useToast(); const loopsOn = useFeature('loops');
+  if (!loopsOn) return <Screen><Header title={$t("app.screens.Payouts.release_gate", "Release gate")} /><NotReady always feature={$t("app.screens.Payouts.release_gate", "Release gate")} why={$t("app.screens.Payouts.loops_off", "Loops are turned off right now.")} /></Screen>;   // features.loops (ON, admin)
   if (!l) return null;
   const sc = loopScore(l); const passes = sc !== null && sc >= l.minScore;
   const synth = l.drafts.some(d => d.synthetic);
@@ -69,7 +71,7 @@ export function ReleaseGate({ navigation, route }: any) {
         </Section>
         <Section title={$t("app.screens.Payouts.rights_checklist", "Rights checklist")}>
           <Card>{items.filter(([k]) => k !== 'synthetic' || synth || true).map(([k, t]) => (
-            <Row key={k} icon={checks[k] ? 'check' : 'shield'} tint={checks[k] ? '#0D795C' : C.inkSoft} title={t} sub={k === 'synthetic' && !synth ? 'No synthetic media detected in this draft' : undefined} right={<Toggle value={checks[k]} onChange={v => setChecks({ ...checks, [k]: v })} label={t} />} />
+            <Mo key={k} motionKey="glow.r72_loops_lifereel_gate_checks_tick" trigger={checks[k]}><Row icon={checks[k] ? 'check' : 'shield'} tint={checks[k] ? '#0D795C' : C.inkSoft} title={t} sub={k === 'synthetic' && !synth ? 'No synthetic media detected in this draft' : undefined} right={<Toggle value={checks[k]} onChange={v => setChecks({ ...checks, [k]: v })} label={t} />} /></Mo>
           ))}</Card>
         </Section>
         <View style={{ marginTop: S.xl }}>
@@ -146,7 +148,7 @@ export function Payout({ navigation }: any) {
         <KycStatusCard navigation={navigation} />
         <Card style={{ alignItems: 'center', paddingVertical: 26 }}>
           <Text style={T.small}>{$t("app.screens.Payouts.amount", "Amount")}</Text>
-          <Text style={{ fontSize: 48, fontWeight: '700', letterSpacing: -2, color: C.ink }}>{money(n)}</Text>
+          <Mo motionKey="both.r72_shared_payout_slider_amount" trigger={n}><Text style={{ fontSize: 48, fontWeight: '700', letterSpacing: -2, color: C.ink }}>{money(n)}</Text></Mo>
           {live && loadErr ? <View style={{ alignItems: 'center', marginTop: 6 }}><Text style={[T.small, { color: C.danger }]} accessibilityRole="alert">{$t("app.screens.Payouts.couldn_t_load_your_balance", "Couldn't load your balance:")} {loadErr}</Text><Chip label={$t("app.screens.Payouts.retry", "Retry")} onPress={() => setTick(t => t + 1)} /></View>
             : live && !srv ? <Text style={T.small}>{$t("app.screens.Payouts.loading_your_balance", "Loading your balance…")}</Text>
             : <Text style={T.small}>{$t("app.screens.Payouts.available", "Available")} {money(bal)} · minimum {money(minPayout)}{srv?.onHold ? ' · payouts are on hold for your account' : ''}</Text>}

@@ -29,7 +29,7 @@ PLATFORM_OK.update(POST_MODULES)
 DAY, OPEN_MAX, REPLIES_MAX = 86_400_000, 10, 200
 VOTES_SHOWN = 3      # fewer votes would say whose they are
 ACTIVE = ("review", "open", "agreed")
-SERIAL = re.compile(r"(?<![A-Za-z0-9-])(?!\d{1,4}-\d{1,2}-\d{1,4}\b)(?=[A-Za-z0-9-]*\d)(?=(?:[A-Za-z-]*\d){5})[A-Za-z0-9-]{8,}\b")      # IMEI, serial, document and account numbers; a date isn't one
+SERIAL = re.compile(r"(?<![A-Za-z0-9-])(?!\d{1,4}-\d{1,2}-\d{1,4}\b)(?=[A-Za-z0-9-]*\d)(?=(?:[A-Za-z-]*\d){5})[A-Za-z0-9][A-Za-z0-9-]{7,}\b")      # a whole token only: "-12-2026" inside a date is not a number of its own      # IMEI, serial, document and account numbers; a date isn't one
 
 
 class LoopPost(Base):
@@ -134,21 +134,24 @@ class PostIn(BaseModel):
     title: str = Field(min_length=3, max_length=80); about: str = Field(default="", max_length=600); area: str = Field(default="", max_length=60); options: list[str] = Field(default_factory=list, max_length=10)
     price: int | None = Field(default=None, ge=0, le=10_000_000); photo: str | None = Field(default=None, max_length=200); share: list[str] = Field(default_factory=list, max_length=50)
 
-@router.post("/loop-posts")
-def create(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
-    from .user_app import setting
-    from .v2common import can_message, find_by_handle
-    need(db, u, b.module, b.side); adult(u); on = lambda f: allowed(db, u, b.module, b.side, f)      # noqa: E731
+def _check_choice(b: "PostIn", u: M.User, on) -> None:
     if b.type not in POST_TYPES[b.module]: raise HTTPException(400, "Choose what this is")
     if b.kind not in KINDS[b.module] or not on(f"kind_{b.kind}"): raise HTTPException(400, "Choose one of the kinds that are open")
     if b.side == "glow" and not u.verified and not on("anyHost"): raise HTTPException(403, "Only verified people can publish here")
     if b.price is not None and (b.module != "loopMarket" or b.type != "sell"): raise HTTPException(400, "Only something for sale has a price")
     if b.module == "loopMarket" and b.type == "sell" and not b.price: raise HTTPException(400, "Add a price")
+
+
+def _clean_texts(b: "PostIn") -> tuple:
     title, area = " ".join(b.title.split()), " ".join(b.area.split())
     vote = b.module in VOTES; picks = list(dict.fromkeys(" ".join(x.split())[:80] for x in b.options if x.strip())) if vote else []
     if len(title) < 3 or (len(area) < 2 and not vote): raise HTTPException(400, "Add a title and an area")
     if vote and len(picks) < 2: raise HTTPException(400, "Give at least two different answers")
-    words(b.module, title, b.about, area, *picks)
+    return title, area, vote, picks
+
+
+def _hush_guests(db: Session, u: M.User, b: "PostIn") -> list:
+    from .v2common import can_message, find_by_handle
     guests = []
     if b.side == "hush":
         for h in dict.fromkeys(x.strip() for x in b.share if x.strip()):
@@ -159,13 +162,33 @@ def create(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = De
             if not ok: raise HTTPException(400, f"Can't share with {h}")
             guests.append(t.id)
         if not guests: raise HTTPException(400, "Share it with at least one person")
+    return guests
+
+
+def _check_photo(b: "PostIn", on) -> None:
     if b.photo:
         if b.side == "hush": raise HTTPException(400, "Send photos of a private post in the chat")
         if b.kind == "papers": raise HTTPException(400, "Documents can't have a photo: it would show somebody's details")
         if not on("photos"): raise HTTPException(403, "Photos are turned off")
+
+
+def _check_open_limit(db: Session, u: M.User, b: "PostIn") -> None:
     most = OPEN_MAX if (n := limit(db, u, b.module)) is None else n
     db.get(M.User, u.id, with_for_update=True)      # two at once: the second one counts the first
     if (db.scalar(select(func.count()).select_from(LoopPost).where(LoopPost.owner_id == u.id, LoopPost.module == b.module, LoopPost.status.in_(ACTIVE))) or 0) >= most: raise HTTPException(429, f"Your plan allows {most} open posts here")
+
+
+@router.post("/loop-posts")
+def create(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    """The checks run in the same order as before (complexity backlog split, no change in behaviour), so the first refusal is unchanged."""
+    from .user_app import setting
+    need(db, u, b.module, b.side); adult(u); on = lambda f: allowed(db, u, b.module, b.side, f)      # noqa: E731
+    _check_choice(b, u, on)
+    title, area, _vote, picks = _clean_texts(b)
+    words(b.module, title, b.about, area, *picks)
+    guests = _hush_guests(db, u, b)
+    _check_photo(b, on)
+    _check_open_limit(db, u, b)
     if b.photo:
         from .addons.routes_addons_b12 import own_image
         own_image(db, b.photo, u)

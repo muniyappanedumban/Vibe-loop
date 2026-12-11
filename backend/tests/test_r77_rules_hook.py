@@ -41,7 +41,7 @@ def test_without_rules_nothing_is_judged():
 def test_real_rules_moksha_patam_waits_then_plays(client, riya, monkeypatch):
     from tests.conftest import login
     if not G.RULES: return
-    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "chatGames", True); monkeypatch.setitem(BASE["features"], "game_mokshapatam", True)
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "chatGames", True); monkeypatch.setitem(BASE["features"], "game_snakeladder", True)
     cid = client.post("/conv", headers=riya, json={"members": ["u2"]}).json()["id"]; two = login(client, "u2@demo.vibeloop.app")
     g = client.post(f"/conv/{cid}/games", headers=riya, json={"game": "mokshapatam"}); assert g.status_code == 200, g.text; g = g.json()
     assert client.post(f"/games/{g['id']}/move", headers=riya, json={"version": g["version"], "move": {"roll": True}}).status_code == 409   # 1 of 2–4

@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { Ev } from '../../lib/motionEvent';
 import { usePulled } from '../../lib/usePulled';
 import { CollapsibleSection } from '../../components/Collapsible';
 // Add-on batch 7 (Hush): Chore Rotation · Watch Queue · Secret Santa · Lend Log · Habit Buddies · Trip Planner.
@@ -9,6 +10,7 @@ import { View, Text, ActivityIndicator, Pressable } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag } from '../../components/UI';
+import { Icon } from '../../components/Icon';
 import { call } from '../../lib/api';
 import { ago, DAY } from '../../lib/util';
 import { useConfig } from '../../lib/config';
@@ -53,8 +55,8 @@ function ChoreRotationScreen({ route }: any) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{[1, 3, 7, 14, 30].map(n => <Chip key={n} label={n === 1 ? 'Daily' : `Every ${n} days`} active={every === n} onPress={() => setEvery(n)} />)}</View>
       <Btn title={$t("app.screens.extras.B7.start_rotation", "Start rotation")} icon="loops" disabled={busy || !title.trim() || !cid} onPress={add} /></Card>
     <CollapsibleSection screen="ChoreRotation" id="chores" index={0} title={$t("app.screens.extras.B7.chores", "Chores")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No chores yet. Everyone in the chat joins the rotation." /> : d.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}>
-      <Row icon="loops" tint={x.overdue ? C.danger : C.violet} title={x.title} sub={`${x.myTurn ? 'Your turn' : `${x.onDuty?.name ?? '—'}'s turn`} · due ${day(x.dueAt)}${x.next ? ` · then ${x.next.name}` : ''}`}
-        right={x.overdue ? <Tag label={$t("app.screens.extras.B7.overdue", "OVERDUE")} color={C.danger} bg="#FDE8EA" /> : undefined} />
+      <Ev motionKey="hush.r72_squad_moods_hoods_chore_wheel_turn" kind="pop" trigger={x.onDuty?.id}><Row icon="loops" tint={x.overdue ? C.danger : C.violet} title={x.title} sub={`${x.myTurn ? 'Your turn' : `${x.onDuty?.name ?? '—'}'s turn`} · due ${day(x.dueAt)}${x.next ? ` · then ${x.next.name}` : ''}`}
+        right={x.overdue ? <Tag label={$t("app.screens.extras.B7.overdue", "OVERDUE")} color={C.danger} bg="#FDE8EA" /> : undefined} /></Ev>
       <Text style={T.tiny}>{$t("app.screens.extras.B7.order", "Order:")} {x.rota.map(r => r?.name).join(' → ')}{x.lastBy ? ` · last done by ${x.lastBy.name} ${x.lastAt ? ago(x.lastAt) : ''}` : ''}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}>
         {x.myTurn ? <Btn small title={$t("app.screens.extras.B7.mark_done", "Mark done")} icon="check" disabled={busy} onPress={() => run('POST', `/addons/b7/chores/${x.id}/done`, undefined, 'Done — passed to the next person')} style={{ flex: 1 }} /> : null}
@@ -79,7 +81,7 @@ function WatchQueueScreen({ route }: any) {
       <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}><Chip label={$t("app.screens.extras.B7.movie", "Movie")} icon="film" active={kind === 'movie'} onPress={() => setKind('movie')} /><Chip label={$t("app.screens.extras.B7.show", "Show")} icon="play" active={kind === 'show'} onPress={() => setKind('show')} /></View>
       <Btn title={$t("app.screens.extras.B7.add", "Add")} disabled={busy || !title.trim() || !cid} onPress={add} /></Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <CollapsibleSection screen="WatchQueue" id="up-next" index={0} title={$t("app.screens.extras.B7.up_next", "Up next")}>{!d.queue.length ? <Empty text="Queue is empty — add something above." /> : <Card>{d.queue.map(w => <View key={w.id}>
+      <CollapsibleSection screen="WatchQueue" id="up-next" index={0} title={$t("app.screens.extras.B7.up_next", "Up next")}>{!d.queue.length ? <Empty text="Queue is empty — add something above." /> : <Card>{d.queue.map(w => <Ev key={w.id} motionKey="hush.r72_hush_extras_watch_queue_reorder" kind="slide" trigger={d.queue.indexOf(w)}><View>
         <Row icon={w.kind === 'show' ? 'play' : 'film'} title={w.title} sub={`Added by ${w.addedBy?.name ?? 'someone'}`}
           right={<Pressable onPress={() => run('POST', `/addons/b7/watch/${w.id}/vote`)} accessibilityRole="button" accessibilityLabel={$t("app.screens.extras.B7.upvote", "Upvote")}><Tag label={`▲ ${w.votes}`} color={w.voted ? C.violet : C.inkSoft} bg={w.voted ? C.violetSoft : C.track} /></Pressable>} />
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: S.sm }}>
@@ -87,7 +89,7 @@ function WatchQueueScreen({ route }: any) {
           {w.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B7.remove", "Remove")} icon="trash" onPress={() => run('DELETE', `/addons/b7/watch/${w.id}`, undefined, 'Removed')} /> : null}
         </View>
         {rate === w.id ? <Stars v={null} onPick={n => { setRate(null); run('POST', `/addons/b7/watch/${w.id}/rate`, { stars: n }, 'Rated — moved to Watched'); }} /> : null}
-      </View>)}</Card>}</CollapsibleSection>
+      </View></Ev>)}</Card>}</CollapsibleSection>
       <CollapsibleSection screen="WatchQueue" id="watched" index={1} title={$t("app.screens.extras.B7.watched", "Watched")}>{!d.watched.length ? <Empty text="Nothing watched yet." /> : <Card>{d.watched.map(w => <View key={w.id}>
         <Row icon="star" title={w.title} sub={`${w.avg ?? '—'}★ average · ${w.ratings} rating${w.ratings === 1 ? '' : 's'}`} right={<Stars v={w.myRating} onPick={n => run('POST', `/addons/b7/watch/${w.id}/rate`, { stars: n }, 'Rating saved')} />} />
       </View>)}</Card>}</CollapsibleSection>
@@ -109,7 +111,7 @@ function SecretSantaScreen({ route }: any) {
     <Card><Field label={$t("app.screens.extras.B7.draw_name", "Draw name")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B7.year_end_gifts", "Year-end gifts")} />
       <Field label={$t("app.screens.extras.B7.budget_optional", "Budget (optional)")} value={budget} onChangeText={setBudget} maxLength={40} placeholder="₹500" />
       <Btn title={$t("app.screens.extras.B7.open_a_draw", "Open a draw")} icon="gift" disabled={busy || !title.trim() || !cid} onPress={make} /></Card>
-    <CollapsibleSection screen="SecretSanta" id="draws" index={0} title={$t("app.screens.extras.B7.draws", "Draws")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No draws yet. Needs a group chat of 3 or more." /> : d.map(s => <Card key={s.id} style={{ marginBottom: S.sm }}>
+    <CollapsibleSection screen="SecretSanta" id="draws" index={0} title={$t("app.screens.extras.B7.draws", "Draws")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No draws yet. Needs a group chat of 3 or more." /> : d.map(s => <Ev key={s.id} motionKey="hush.r72_squad_moods_hoods_name_card_reveal" kind="pop"><Card style={{ marginBottom: S.sm }}>
       <Row icon="gift" title={s.title} sub={`${s.budget ? s.budget + ' · ' : ''}by ${s.organiser?.name ?? '—'} · ${s.members.length} joined`} right={<Tag label={s.status === 'drawn' ? 'DRAWN' : 'OPEN'} />} />
       <Text style={T.tiny}>{s.members.map(m => m?.name).join(', ')}</Text>
       {s.status === 'drawn' ? (s.myMatch ? <Card style={{ backgroundColor: C.violetSoft, marginTop: S.sm }}><Text style={T.tiny}>{$t("app.screens.extras.B7.you_re_gifting", "YOU’RE GIFTING")}</Text><Text style={T.h2}>{s.myMatch.name}</Text></Card>
@@ -119,7 +121,7 @@ function SecretSantaScreen({ route }: any) {
           {s.isOrganiser ? <Btn small title={$t("app.screens.extras.B7.draw_names", "Draw names")} icon="spark" disabled={busy || s.members.length < 3} onPress={() => act(s, 'draw', 'Drawn — everyone can see their match')} style={{ flex: 1 }} /> : null}
         </View>}
       {s.isOrganiser ? <Btn small kind="ghost" title={$t("app.screens.extras.B7.delete_draw", "Delete draw")} icon="trash" disabled={busy} onPress={() => run('DELETE', `/addons/b7/santa/${s.id}`, undefined, 'Draw deleted')} style={{ marginTop: 8 }} /> : null}
-    </Card>)}</CollapsibleSection>
+    </Card></Ev>)}</CollapsibleSection>
   </Screen>{toast}</View>;
 }
 export const SecretSanta = withVault('SecretSanta', SecretSantaScreen);
@@ -143,7 +145,7 @@ function LendLogScreen({ route }: any) {
       <CollapsibleSection screen="LendLog" id="entries" index={0} title={$t("app.screens.extras.B7.entries", "Entries")}>{!d.entries.length ? <Empty text="Nothing lent or borrowed yet." /> : <Card>{d.entries.map(x => <View key={x.id} style={{ marginBottom: S.sm }}>
         <Row icon={x.returned ? 'check' : 'archive'} tint={x.overdue ? C.danger : x.returned ? C.inkSoft : C.violet} title={x.item}
           sub={`${x.iLent ? `Lent to ${x.borrower?.name}` : `Borrowed from ${x.lender?.name}`}${x.returned ? ' · returned' : x.dueAt ? ` · due ${day(x.dueAt)}` : ''}`}
-          right={x.overdue ? <Tag label={$t("app.screens.extras.B7.overdue", "OVERDUE")} color={C.danger} bg="#FDE8EA" /> : undefined} />
+          right={x.returned ? <Ev motionKey="hush.r72_hush_extras_lend_returned_tick" kind="pop" trigger={x.returned}><Icon name="check" size={18} color={C.violet} /></Ev> : x.overdue ? <Tag label={$t("app.screens.extras.B7.overdue", "OVERDUE")} color={C.danger} bg="#FDE8EA" /> : undefined} />
         {x.iLent ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <Btn small kind="ghost" title={x.returned ? 'Not returned' : 'Got it back'} icon="check" disabled={busy} onPress={() => run('POST', `/addons/b7/lends/${x.id}/returned`, undefined, 'Updated')} />
           {!x.returned ? <Btn small kind="ghost" title={$t("app.screens.extras.B7.remind", "Remind")} icon="bell" disabled={busy} onPress={() => run('POST', `/addons/b7/lends/${x.id}/remind`, undefined, 'Reminder sent')} /> : null}
@@ -169,11 +171,11 @@ export function HabitBuddies() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{!fr ? <ActivityIndicator color={C.violet} /> : !fr.friends.length ? <Text style={T.small}>{$t("app.screens.extras.B7.add_friends_first", "Add friends first.")}</Text> : fr.friends.map(f => <Chip key={f.id} label={f.name} active={buddy === f.id} onPress={() => setBuddy(f.id)} />)}</View>
       <Btn title={$t("app.screens.extras.B7.invite_buddy", "Invite buddy")} icon="users" disabled={busy || !title.trim() || !buddy} onPress={add} /></Card>
     <CollapsibleSection screen="HabitBuddies" id="shared-habits" index={0} title={$t("app.screens.extras.B7.shared_habits", "Shared habits")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No shared habits yet." /> : d.map(h => <Card key={h.id} style={{ marginBottom: S.sm }}>
-      <Row icon="flame" title={h.title} sub={`with ${h.buddy?.name ?? '—'}${h.status === 'pending' ? (h.invitedMe ? ' · invited you' : ' · waiting for them') : ''}`} right={<Tag label={`Streak ${h.streak}`} />} />
+      <Row icon="flame" title={h.title} sub={`with ${h.buddy?.name ?? '—'}${h.status === 'pending' ? (h.invitedMe ? ' · invited you' : ' · waiting for them') : ''}`} right={<Tag label={`Flame ${h.streak}`} />} />
       {h.status === 'active' ? <>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginVertical: S.sm }}>{h.week.map(w => <View key={w.day} style={{ alignItems: 'center' }}>
           <Text style={T.tiny}>{w.day.slice(8)}</Text><View style={{ width: 22, height: 22, borderRadius: 11, marginTop: 2, backgroundColor: w.me && w.buddy ? C.violet : w.me || w.buddy ? C.violetSoft : C.track }} /></View>)}</View>
-        <Text style={T.small}>{$t("app.screens.extras.B7.you", "You")} {h.meToday ? '✓' : '·'}  {h.buddy?.name} {h.buddyToday ? '✓' : '·'} {$t("app.screens.extras.B7.today", "today ·")} {h.bothDays} {$t("app.screens.extras.B7.days_together", "days together")}</Text>
+        <Ev motionKey="hush.r72_squad_moods_hoods_habit_pair_tick" kind="rise" when={!!(h.meToday && h.buddyToday)} trigger={!!(h.meToday && h.buddyToday)}><Text style={T.small}>{$t("app.screens.extras.B7.you", "You")} {h.meToday ? '✓' : '·'}  {h.buddy?.name} {h.buddyToday ? '✓' : '·'} {$t("app.screens.extras.B7.today", "today ·")} {h.bothDays} {$t("app.screens.extras.B7.days_together", "days together")}</Text></Ev>
         {!h.meToday ? <Btn small title={$t("app.screens.extras.B7.check_in_today", "Check in today")} icon="check" disabled={busy} onPress={() => run('POST', `/addons/b7/habits/${h.id}/checkin`, undefined, 'Checked in')} style={{ marginTop: S.sm }} /> : null}
       </> : h.invitedMe ? <Btn small title={$t("app.screens.extras.B7.accept", "Accept")} disabled={busy} onPress={() => run('POST', `/addons/b7/habits/${h.id}/accept`, undefined, 'Let’s go')} style={{ marginTop: S.sm }} /> : null}
       <Btn small kind="ghost" title={h.status === 'pending' && !h.invitedMe ? 'Cancel invite' : h.invitedMe ? 'Decline' : 'End habit'} disabled={busy} onPress={() => run('DELETE', `/addons/b7/habits/${h.id}`, undefined, 'Removed')} style={{ marginTop: 8 }} />
@@ -193,10 +195,10 @@ function TripPlannerScreen({ route }: any) {
     <Card><Field label={$t("app.screens.extras.B7.trip_name", "Trip name")} value={title} onChangeText={setTitle} maxLength={80} placeholder={$t("app.screens.extras.B7.hampi_weekend", "Hampi weekend")} />
       <Field label={$t("app.screens.extras.B7.days", "Days")} value={n} onChangeText={setN} keyboardType="number-pad" maxLength={2} />
       <Btn title={$t("app.screens.extras.B7.create_trip", "Create trip")} icon="compass" disabled={busy || !title.trim() || !cid} onPress={make} /></Card>
-    <CollapsibleSection screen="TripPlanner" id="trips" index={0} title={$t("app.screens.extras.B7.trips", "Trips")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No trips planned in this chat yet." /> : d.map(t => <Card key={t.id} style={{ marginBottom: S.sm }}>
+    <CollapsibleSection screen="TripPlanner" id="trips" index={0} title={$t("app.screens.extras.B7.trips", "Trips")}>{!d ? <Wait err={err} retry={reload} /> : !d.length ? <Empty text="No trips planned in this chat yet." /> : d.map(t => <Ev key={t.id} motionKey="hush.r72_squad_moods_hoods_day_route_draw" kind="rise"><Card style={{ marginBottom: S.sm }}>
       <Row icon="compass" title={t.title} sub={`${t.days.length} days · ${t.stops} stops · by ${t.createdBy?.name ?? '—'}`} onPress={() => setOpen(open === t.id ? null : t.id)} />
       {open === t.id ? <TripDays t={t} plus={plus} busy={busy} onPlan={a => run('POST', `/travel/trips/${t.id}/plan`, { area: a }, 'Days planned')} patch={(b, ok) => run('PATCH', `/addons/b7/trips/${t.id}`, b, ok)} remove={t.mine ? () => run('DELETE', `/addons/b7/trips/${t.id}`, undefined, 'Trip deleted') : undefined} /> : null}
-    </Card>)}</CollapsibleSection>
+    </Card></Ev>)}</CollapsibleSection>
   </Screen>{toast}</View>;
 }
 export const TripPlanner = withVault('TripPlanner', TripPlannerScreen);

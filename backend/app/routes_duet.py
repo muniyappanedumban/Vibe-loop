@@ -20,7 +20,6 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .leaving import gone_for
-from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .kvutil import kv_by
@@ -56,12 +55,16 @@ def _original(db: Session, pid: str, u: M.User) -> tuple[M.Post, M.User]:
 
 class DuetIn(BaseModel):
     mediaUrl: str = Field(max_length=120, pattern=r"^/media/[\w.-]+$"); text: str = Field(default="", max_length=2200)  # caption optional (owner 30 Nov): the video is the content
-    layout: Literal["side", "top"] = "side"
+    layout: Literal["side", "top", "stitch"] = "side"
+    stitchSec: int = Field(default=5, ge=1, le=5)   # R164 stitch: how much of the original comes first
 
 @router.post("/posts/{pid}/duet")
 def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .v2common import publishing_open; publishing_open(db)
     _enabled(db, u)
+    if b.layout == "stitch":
+        from .realtime import feature
+        if not feature(db, u, "stitch"): raise HTTPException(404, "Not available")   # R164 (tab vibeloop6), strict OFF; asked first, so nothing about the original shows
     orig, author = _original(db, pid, u)
     if db.get(M.KV, (NS, orig.id)): raise HTTPException(400, "You can't duet a duet — duet the original")
     if author.id != u.id and not author_allows(db, author, orig): raise HTTPException(403, f"{author.name} doesn't allow duets on this video")
@@ -70,12 +73,12 @@ def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Sessio
     from .main import create_post, PostIn
     out = create_post(PostIn(kind="motion", text=b.text, mediaUrl=b.mediaUrl, audience="public"), u, db)   # same checks as any Drop
     from .kvutil import kv_put
-    kv_put(db, NS, out["id"], {"of": orig.id, "layout": b.layout, "at": M.now_ms()})
+    kv_put(db, NS, out["id"], {"of": orig.id, "layout": b.layout, "at": M.now_ms(), **({"secs": b.stitchSec} if b.layout == "stitch" else {})})
     np = db.get(M.Post, out["id"])
     np.edit = {**(np.edit or {}), "duetOf": orig.id, "duetLayout": b.layout, "duetMediaUrl": orig.media_url}   # app plays both until rendered
     from . import render
     row = db.get(M.KV, (render.NS, out["id"]))
-    if row: row.value = {**row.value, "duet": {"other": orig.media_url, "layout": b.layout}}
+    if row: row.value = {**row.value, "duet": {"other": orig.media_url, "layout": b.layout, **({"secs": b.stitchSec} if b.layout == "stitch" else {})}}
     if author.id != u.id:
         db.add(M.Notice(user_id=author.id, kind="social", title=f"{u.name} made a duet with your video", body=b.text[:120] or "A video Drop", route="PostDetail", params={"id": out["id"]}))
     audit(db, u.handle, "post.duet", f"{out['id']} of {orig.id}"); db.commit()
@@ -85,7 +88,7 @@ def make_duet(pid: str, b: DuetIn, u: M.User = Depends(current_user), db: Sessio
 
 @router.get("/posts/{pid}/duets")
 def list_duets(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .routes_feed import can_see, blocked_ids
+    from .routes_feed import can_see
     from .serial import post_json
     orig, _ = _original(db, pid, u); blocked = __import__("app.leaving", fromlist=["Away"]).Away(db, u)
     keys = list(db.scalars(select(M.KV.key).where(*kv_by(NS, "of", orig.id))))

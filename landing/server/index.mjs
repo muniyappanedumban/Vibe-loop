@@ -106,7 +106,7 @@ function proxyApi(req, res, cfg) {
   if (!cfg.apiOrigin) return json(res, 503, { detail: 'VibeLoop accounts are not connected on this site.' });
   const path = req.url.replace(/^\/api\/vibeloop/, '') || '/';
   const bare = path.split('?')[0];
-  if (!/^\/auth\/(login|signup|logout|mfa\/verify)$/.test(bare) && !(req.method === 'GET' && (bare === '/public/legal' || bare === '/web-properties'))) return json(res, 404, { detail: 'Not found' });   // R11; /web-properties: staff's banner, links and search settings for this site (siteLook.ts), the same for everyone1a: the registered business name (GET only)
+  if (!/^\/auth\/(login|signup|logout|mfa\/verify)$/.test(bare) && !(req.method === 'GET' && /^\/(public\/(legal|help\/ask(\/status)?)|web-properties)$/.test(bare))) return json(res, 404, { detail: 'Not found' });   // R111a: the registered business name; the help box (landingHelpAsk); /web-properties: staff's banner, links and search settings for this site (GET only)
   const target = new URL(path, cfg.apiOrigin);
   const headers = { 'content-type': req.headers['content-type'] || 'application/json', accept: 'application/json', 'x-forwarded-for': clientIp(req, cfg) };
   if (req.headers.authorization) headers.authorization = req.headers.authorization;
@@ -120,18 +120,49 @@ function proxyApi(req, res, cfg) {
 }
 
 let cspCache;
-async function csp(cfg) {
+export const _resetCsp = () => { cspCache = undefined; };
+export async function csp(cfg) {
   if (cspCache) return cspCache;
   let hashes = [];
   try {
     const html = await readFile(join(cfg.dist, 'index.html'), 'utf8');
     hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`);
   } catch { /* no build yet */ }
+  const api = (() => { try { return cfg.apiOrigin ? new URL(cfg.apiOrigin).origin : ''; } catch { return ''; } })();
   return (cspCache = [
-    "default-src 'self'", `script-src 'self' ${hashes.join(' ')}`.trim(), "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
-    "font-src 'self'", "connect-src 'self'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self' mailto:", "object-src 'none'",
+    "default-src 'self'", `script-src 'self' ${hashes.join(' ')}`.trim(), "style-src 'self' 'unsafe-inline'", `img-src 'self' data: ${api}`.trim(),
+    // The pages call the API through this server's own proxy (/api/vibeloop, same origin: VITE_API_BASE_URL=/api/vibeloop in both compose files),
+    // so 'self' covers them. The API origin is added only for a build whose VITE_API_BASE_URL is a full https address.
+    "font-src 'self'", `connect-src 'self' ${api}`.trim(),
+    "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self' mailto:", "object-src 'none'",
   ].join('; '));
 }
+
+// R160: pages staff hid in admin Websites (site_look hidePages, landing only). The built files still exist, so the server answers 404 for them and leaves
+// them out of sitemap.xml, as the app does: search engines drop them. Asked from the API at most once a minute; no API, or it fails: the last answer stays.
+export const HIDEABLE = ['features', 'products', 'creators', 'business', 'advertisers', 'about'];
+let hidden = { at: 0, pages: [] };
+export async function hiddenPages(cfg, now = Date.now()) {
+  if (!cfg.apiOrigin || now - hidden.at < 60_000) return hidden.pages;
+  hidden.at = now;
+  try {
+    const r = await fetch(`${cfg.apiOrigin}/web-properties`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(3000) });
+    const j = r.ok ? await r.json() : null; const l = Array.isArray(j) ? j.find(x => x?.key === 'landing')?.look : null;
+    if (r.ok) hidden.pages = (Array.isArray(l?.hidePages) ? l.hidePages : []).filter(x => typeof x === 'string' && HIDEABLE.includes(x));
+  } catch { /* the last answer stays */ }
+  return hidden.pages;
+}
+export const _resetHidden = () => { hidden = { at: 0, pages: [] }; };
+/** The page a path belongs to ("/features/hush" → "features"). */
+const pageOf = rel => rel.replace(/^[/\\]+/, '').split(/[/\\]/)[0];
+/** sitemap.xml without the hidden pages' entries. */
+const esc = p => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** sitemap.xml without the hidden pages: whole <url> blocks whose <loc> is the page or under it, on one line or many (vibeloop5). */
+export const sitemapWithout = (xml, pages) => !pages.length ? xml
+  : xml.replace(new RegExp(`[ \\t]*<url>(?:(?!</url>)[\\s\\S])*?<loc>[^<]*/(?:${pages.map(esc).join('|')})(?:/[^<]*)?</loc>[\\s\\S]*?</url>[ \\t]*\\n?`, 'g'), '');
+/** llms.txt without the lines that name a hidden page (a link to it or its address). */
+export const llmsWithout = (txt, pages) => !pages.length ? txt
+  : txt.split('\n').filter(line => !new RegExp(`(?:\\]\\(|https?://[^\\s)]*)/(?:${pages.map(esc).join('|')})(?:[/)\\s#?]|$)`).test(line)).join('\n');
 
 const fileCache = new Map();
 async function loadFile(path) {
@@ -169,8 +200,13 @@ async function serveStatic(req, res, cfg) {
   if (rel.length > 1 && rel.endsWith('/')) {      // the address as it was sent, behind exactly one slash: "/%5Cevil.example/" must never become "/\\evil.example", which a browser reads as another site
     res.writeHead(301, { Location: oneSlash(url.pathname) + url.search }); return res.end();
   }
-  let file = await loadFile(abs) || await loadFile(join(abs, 'index.html'));
+  const hide = await hiddenPages(cfg);
+  let file = hide.includes(pageOf(rel)) ? null : await loadFile(abs) || await loadFile(join(abs, 'index.html'));
   let status = 200;
+  if (file && (rel === '/sitemap.xml' || rel === '/llms.txt' || rel === '/llms-full.txt') && hide.length) {      // a fresh body: the cached file and its compressed copies stay as built
+    const body = Buffer.from((rel === '/sitemap.xml' ? sitemapWithout : llmsWithout)(file.body.toString('utf8'), hide));
+    file = { body, type: file.type, etag: `"${createHash('sha1').update(body).digest('base64url')}"` };
+  }
   if (!file) { file = await loadFile(join(cfg.dist, '404.html')); status = 404; }
   if (!file) { res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found'); }
   const immutable = rel.startsWith('/assets/');

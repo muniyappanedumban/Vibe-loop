@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { sectionOn } from '../lib/sectionSwitches';
 import { routeFor } from '../lib/pushOpen';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
@@ -21,7 +22,7 @@ import { glowUnread } from '../lib/counts';
 /** Creator Studio dashboard (the original VibeLoop command centre). Every tile respects admin Screen Switches. */
 export default function CreatorHub({ navigation }: any) {
   const moEnter = useMotion('both.r132_screen_creator_dashboard_enter');   // R132 (OFF until the admin)
-  const screensCfg = useConfig(s => s.cfg.screens); const on = (k: string) => screensCfg[k] !== false;
+  const screensCfg = useConfig(s => s.cfg.screens); const feats = useConfig(s => s.cfg.features); const on = (k: string) => screensCfg[k] !== false && sectionOn(k, feats as any);
   const st = useStore(); const showSwitch = useFeature('dswitch'); const tr = useT(); const banner = useConfig(s => s.cfg.banner); const lang = useShownLang();
   const unread = glowUnread(st.notices as any);
   const live = st.loops.filter(l => l.status === 'testing');
@@ -145,7 +146,7 @@ export default function CreatorHub({ navigation }: any) {
       </Section> : null}
 
       {st.insights.length ? <Section title={$t("app.screens.CreatorHub.brain_map_nudge", "Brain Map nudge")}>
-        <Card style={{ flexDirection: 'row', gap: 12 }} onPress={() => navigation.navigate('Memory')}>
+        <Card style={{ flexDirection: 'row', gap: 12 }} onPress={on('Memory') ? () => navigation.navigate('Memory') : undefined}>
           <LinearGradient colors={PRISM as any} style={s.ai}><Icon name="spark" size={20} color="#fff" /></LinearGradient>
           <View style={{ flex: 1 }}>
             <Text style={[T.body, { lineHeight: 20 }]}>{st.insights[0]?.text}</Text>

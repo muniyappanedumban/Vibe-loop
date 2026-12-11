@@ -93,7 +93,7 @@ class WriteIn(BaseModel):
 
 @router.post("/studio/write")
 def write(b: WriteIn, u: M.User = Depends(write_limit("studio_write")), db: Session = Depends(get_db)):
-    _open(db, u); ai_stop.refuse(db); ai_stop.refuse_own(u); base = url()
+    _open(db, u); ai_stop.refuse(db); ai_stop.refuse_own(u); ai_stop.spend(db, u, "write"); base = url()
     if not base: raise HTTPException(503, "Writing help isn't ready yet. Please come back later")
     idea = " ".join(b.idea.split())
     if len(idea) < 8: raise HTTPException(422, "Write a few words about your idea first")

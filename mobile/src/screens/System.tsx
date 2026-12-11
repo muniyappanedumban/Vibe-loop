@@ -1,3 +1,4 @@
+import { useSwitch } from '../lib/config';
 import { NotifTypes } from '../components/PersonRules';
 import { t as $t } from '../lib/config';
 import { Fx, useMotion } from '../lib/motion';
@@ -60,6 +61,11 @@ export function Notifications({ navigation }: any) {
   // both.grouped_stack: 3+ pings of the same kind in a row collapse into one stack; tap to expand.
   const moStack = useMotion('both.grouped_stack'); const [openG, setOpenG] = useState<Record<string, boolean>>({});
   const groups: typeof list[] = []; for (const n of list) { const g = groups[groups.length - 1]; if (g && n.kind !== 'security' && g[0].kind === n.kind && g[0].title === n.title) g.push(n); else groups.push([n]); }
+  // R72 slice 3 (features.noticeDayHeaders, OFF = one list as before): Today / This week / Earlier above the pings.
+  const daysOn = useSwitch('noticeDayHeaders'); const midnight = new Date(); midnight.setHours(0, 0, 0, 0);
+  const bucket = (at: number) => (at >= midnight.getTime() ? 0 : at >= midnight.getTime() - 6 * 86400000 ? 1 : 2);
+  const dayHead = (g: any[], gi: number) => !daysOn || (gi > 0 && bucket(groups[gi - 1][0].at) === bucket(g[0].at)) ? null
+    : <Mo key={'d' + g[0].id} motionKey="glow.r72_notifications_screen_section_header_stick" now><Text accessibilityRole="header" style={[T.tiny, { marginBottom: 6, marginTop: gi ? 6 : 0 }]}>{[$t("app.screens.System.today", "TODAY"), $t("app.screens.System.this_week", "THIS WEEK"), $t("app.screens.System.earlier", "EARLIER")][bucket(g[0].at)]}</Text></Mo>;
   const names: string[] = navigation.getState?.()?.routeNames ?? []; const opens = (n: any) => (n.route ? canOpen(n.route, names) && !REMOVED.has(n.route) : n.module === 'chat');
   const gone = (id: string) => { useStore.setState(s => ({ notices: s.notices.filter(n => n.id !== id) }) as any); setOlder(o => o.filter(n => n.id !== id)); };
   const remove = (id: string) => { if (!online()) return gone(id); call('DELETE', `/notices/${id}`).then(() => gone(id)).catch(e => (e?.status === 404 ? gone(id) : show(`Not removed. ${e.message}`, 'err'))); };
@@ -72,17 +78,17 @@ export function Notifications({ navigation }: any) {
       {soc.privacy?.privateAccount ? <Row icon="user" title={$t("app.screens.System.follow_requests", "Follow requests")} sub={$t("app.screens.System.accept_or_decline_who_wants_to_follow_yo", "Accept or decline who wants to follow you")} onPress={() => navigation.navigate('FollowRequests')} /> : null}
       <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}</View>
       {done ? <Fx on={moDone} kind="stamp" trigger={done} style={{ alignSelf: 'center', marginBottom: 8 }}><Icon name="check" size={22} color={C.mint} /></Fx> : null}
-      <Fx on={moSweep && sweep > 0} kind="shimmer" trigger={sweep}>
-      {groups.map(g => g.length >= 3 && !openG[g[0].id] ? (
+      <Fx on={moSweep && sweep > 0} kind="shimmer" trigger={sweep}>{/* R72: useLeave('glow.r72_notifications_screen_notif_swipe_dismiss') (vl4-r72) when joined: on the ping that leaves, not the list */}
+      {groups.map((g, gi) => <React.Fragment key={'grp' + g[0].id}>{dayHead(g, gi)}{g.length >= 3 && !openG[g[0].id] ? (
         <Fx key={'g' + g[0].id} on={moStack} kind="pop" trigger={g.length}><Pressable onPress={() => setOpenG(o => ({ ...o, [g[0].id]: true }))} accessibilityRole="button" accessibilityLabel={`${g.length} ${g[0].kind} pings, tap to expand`} style={{ marginBottom: 14 }}>
           <View style={{ position: 'absolute', left: 12, right: 12, top: 8, height: '100%', borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, opacity: 0.6 }} />
           <Card style={{ padding: 6, paddingHorizontal: 12, borderColor: g.some(n => !n.read) ? C.violet : C.line }}><Row icon={(KIND[g[0].kind] ?? KIND.system).icon} tint={(KIND[g[0].kind] ?? KIND.system).tint} title={`${g.length} ${g[0].kind === 'reaction' ? 'reactions' : 'pings'}`} sub={`${g[0].title} and ${g.length - 1} more · ${ago(g[0].at)}`} /></Card>
         </Pressable></Fx>
       ) : g.map(n => (
         <Fx key={n.id} on={moNew && !n.read} kind="drop"><Card holds style={{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }} onPress={n.read && !opens(n) ? undefined : () => { st.readNotice(n.id); if (!opens(n)) return; const m = (n as any).module; if (m === 'chat') switchModule(navigation, 'chat', n.route ? { screen: n.route, params: n.params } : undefined); else if (n.route && !REMOVED.has(n.route)) { const r = n.route === 'Profile' && (n.params as any)?.id ? 'CreatorProfile' : ROUTE_ALIAS[n.route] ?? n.route; if (['Home', 'Explore', 'Create', 'Motion', 'Profile'].includes(r)) navigation.navigate('Main', { screen: r, params: n.params }); else navigation.navigate(r, n.params); } }}>
-          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={(KIND[n.kind] ?? KIND.system).tint} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={<View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{followBackId(n as any, soc.following, soc.requested) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_ping", "Delete ping")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View>} />
+          <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={(KIND[n.kind] ?? KIND.system).tint} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={<Mo motionKey="glow.r72_notifications_screen_follow_back_inline" trigger={!!followBackId(n as any, soc.following, soc.requested)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{followBackId(n as any, soc.following, soc.requested) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_ping", "Delete ping")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View></Mo>} />
         </Card></Fx>
-      )))}
+      ))}</React.Fragment>)}
       </Fx>
       {more && online() ? <Btn small kind="ghost" title={$t("app.screens.System.load_older_pings", "Load older pings")} onPress={loadOlder} /> : null}
       {!list.length ? <Text style={T.small}>{$t("app.screens.System.no_pings_here", "No pings here.")}</Text> : null}
@@ -138,6 +144,7 @@ function Grp({ deep, i, id, title, children }: { deep: boolean; i: number; id: s
 }
 export function Settings({ route, navigation }: any) {
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
+  const newAuth = useSwitch('newAuthUI');
   const duetsOn = useConfig(c => (c.cfg.features as any).duets === true);
   const trustOn = useConfig(c => { const f = c.cfg.features as any; return f.trust === true && (f.trustVault === true || f.realmark === true); });   // R123
   const emergencyOn = useConfig(c => (c.cfg.features as any).emergency_info === true); const [emergencyKept, setEmergencyKept] = useState(false); const meNow = useSession(x => x.activeId);   // R138: off, but saved info must stay deletable
@@ -157,13 +164,14 @@ export function Settings({ route, navigation }: any) {
   return (
     <View style={{ flex: 1 }}>
       <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
-        <Header title={sec ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : "Control Room"} sub={sec ? "Control Room" : undefined} />
+        <Mo motionKey="both.r72_shared_settings_search_jump" now={!!sec}><Header title={sec ? ({ account: "VibeID", privacy: "VibeShield", notifications: "VibeNotify", creation: "VibeFlow", monetisation: "VibeCreator", audit: "VibeVault" } as any)[sec] : "Control Room"} sub={sec ? ({ account: "Account & security", privacy: "Privacy & data", notifications: "Notifications", creation: "Creation & costs", monetisation: "Monetisation", audit: "Audit trail" } as any)[sec] : undefined} /></Mo>
         {!sec ? <SectionsToolbar screen="Settings" /> : null}
         {!sec ? <FeedbackPrompt app="glow" /> : null}
         {show_('account') ? <Grp deep={!!sec} i={0} id="account-security" title={$t("app.screens.System.account_security", "Account & security")}>
           <Card>
             <Row icon="user" title={st.user.name} sub={st.user.handle} />
             <MyShortId onCopied={() => show('ID copied')} />
+            {newAuth ? <Row icon="user" title={$t("app.screens.System.account_hub", "Account")} sub={$t("app.screens.System.account_hub_sub", "Sign-in, security and your data")} onPress={() => navigation.navigate('AccountHub')} /> : null}
             <Row icon="shield" title={$t("app.screens.System.security_centre", "Security centre")} sub={$t("app.screens.System.sign_ins_devices_alerts_and_a_security_c", "Sign-ins, devices, alerts and a security checkup")} onPress={() => navigation.navigate('SecurityCenter')} />
             <Row icon="fingerprint" title="Ask before cash-out" sub="This phone’s fingerprint, face or screen lock, each time. Not asked in a browser." right={<Toggle value={asks} onChange={setAsks} label="Ask before cash-out" />} />
             <Row icon="lock" title={$t("app.screens.System.two_factor_sign_in", "Two-factor sign-in")} sub={$t("app.screens.System.authenticator_app_recovery_codes", "Authenticator app + recovery codes")} onPress={() => navigation.navigate('TwoFactor')} />

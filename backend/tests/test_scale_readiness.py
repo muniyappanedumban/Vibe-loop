@@ -135,6 +135,7 @@ def test_every_page_size_is_capped():
         src = None
         for q in r.dependant.query_params:
             if q.name not in PAGE_PARAMS and q.alias not in PAGE_PARAMS: continue
+            if str in (getattr(getattr(q, 'field_info', None), 'annotation', None), *getattr(getattr(getattr(q, 'field_info', None), 'annotation', None), '__args__', ())): continue      # a text value (an id such as ?first=<comment>), not a page size
             if getattr(q.field_info, "annotation", None) in (str, str | None): continue      # text, not a size (GET /posts/{pid}/comments?first=<comment id>)
             if path in EXPORTS: continue
             le = _le(q)

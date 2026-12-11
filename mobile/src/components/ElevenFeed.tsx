@@ -17,6 +17,7 @@ import { mediaUri } from '../screens/Studio';
 import { Avatar } from './UI';
 import { EditedMedia } from './EditedMedia';
 import { Icon } from './Icon';
+import { MarkOr } from './Mark';
 import { Media } from './Lens';
 import { VideoClip } from './VideoClip';
 
@@ -45,7 +46,7 @@ function Pic({ p, h, play = false, radius = 0, words }: { p: Post; h: number; pl
 const Wide = React.createContext<{ ids: string[]; flip: (id: string) => void }>({ ids: [], flip: () => {} });
 function More({ p, size = 20, color = C.ink, style }: { p: Post; size?: number; color?: string; style?: ViewStyle }) {
   const { ids, flip } = React.useContext(Wide); const on = ids.includes(p.id);
-  return <Pressable onPress={() => flip(p.id)} style={[{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, style]} accessibilityRole="button" accessibilityState={{ expanded: on }} accessibilityLabel={$t("app.components.ElevenFeed.more", "More")}><Icon name="more" size={size} color={color} /></Pressable>;
+  return <Pressable onPress={() => flip(p.id)} style={[{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }, style]} accessibilityRole="button" accessibilityState={{ expanded: on }} accessibilityLabel={$t("app.components.ElevenFeed.more", "More")}><MarkOr id="VL_SOCIAL_MORE" size={size}><Icon name="more" size={size} color={color} /></MarkOr></Pressable>;
 }
 /** Like, comments and save, with the same movement keys as the full card. */
 function Acts({ p, nav, color = C.ink, size = 22, col = false, save = true }: { p: Post; nav: Nav; color?: string; size?: number; col?: boolean; save?: boolean }) {
@@ -53,9 +54,9 @@ function Acts({ p, nav, color = C.ink, size = 22, col = false, save = true }: { 
   const moLike = useMotion('glow.like'); const moSave = useMotion('glow.save_post');
   const b: ViewStyle = { minWidth: 44, minHeight: 44, flexDirection: col ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', gap: col ? 2 : 6 }; const n: TextStyle = { color, fontSize: 13, fontWeight: '600' };
   return <View style={{ flexDirection: col ? 'column' : 'row', alignItems: 'center', gap: col ? 4 : save ? 8 : 0 }}>
-    {canLike(p) ? <Pressable onPress={() => react(p.id, 'heart')} style={b} accessibilityRole="button" accessibilityState={{ selected: !!mine }} accessibilityLabel={$t("app.components.ElevenFeed.like", "Like")}><Fx on={moLike} kind="pop" changesOnly trigger={mine ?? ''}><Icon name="heart" size={size} color={mine ? C.pink : color} stroke={mine ? 3 : 2} /></Fx><Text style={n}>{reactionText(p, compact)}</Text></Pressable> : null}
-    <Pressable onPress={() => nav.navigate('Comments', { id: p.id })} style={b} accessibilityRole="button" accessibilityLabel={$t("app.components.ElevenFeed.comments", "Comments")}><Icon name="comment" size={size} color={color} /><Text style={n}>{p.comments.length}</Text></Pressable>
-    {save ? <Pressable onPress={() => keep(p.id)} style={b} accessibilityRole="button" accessibilityState={{ selected: kept }} accessibilityLabel={$t("app.components.ElevenFeed.save", "Save")}><Fx on={moSave} kind="pop" changesOnly trigger={kept}><Icon name="bookmark" size={size} color={kept ? C.pink : color} stroke={kept ? 3 : 2} /></Fx></Pressable> : null}
+    {canLike(p) ? <Pressable onPress={() => react(p.id, 'heart')} style={b} accessibilityRole="button" accessibilityState={{ selected: !!mine }} accessibilityLabel={$t("app.components.ElevenFeed.like", "Like")}><Fx on={moLike} kind="pop" changesOnly trigger={mine ?? ''}><MarkOr id="VL_SOCIAL_LIKE" size={size} state={mine ? 'active' : undefined}><Icon name="heart" size={size} color={mine ? C.pink : color} stroke={mine ? 3 : 2} /></MarkOr></Fx><Text style={n}>{reactionText(p, compact)}</Text></Pressable> : null}
+    <Pressable onPress={() => nav.navigate('Comments', { id: p.id })} style={b} accessibilityRole="button" accessibilityLabel={$t("app.components.ElevenFeed.comments", "Comments")}><MarkOr id="VL_SOCIAL_COMMENT" size={size}><Icon name="comment" size={size} color={color} /></MarkOr><Text style={n}>{p.comments.length}</Text></Pressable>
+    {save ? <Pressable onPress={() => keep(p.id)} style={b} accessibilityRole="button" accessibilityState={{ selected: kept }} accessibilityLabel={$t("app.components.ElevenFeed.save", "Save")}><Fx on={moSave} kind="pop" changesOnly trigger={kept}><MarkOr id="VL_SOCIAL_SAVE" size={size} state={kept ? 'active' : undefined}><Icon name="bookmark" size={size} color={kept ? C.pink : color} stroke={kept ? 3 : 2} /></MarkOr></Fx></Pressable> : null}
     <More p={p} size={size} color={color} />
   </View>;
 }
@@ -124,7 +125,7 @@ const Yours = ({ b, w, c, big }: One) => { const g = 10; const half = (w - g) / 
   const q = b.posts; return <View style={{ marginBottom: g, flexDirection: 'row', gap: g }}>{q.length === 1 ? cell(q[0], w, w * 0.7) : q.length === 2 ? <>{cell(q[0], half, half * 1.15)}{cell(q[1], half, half * 1.15)}</>
     : <>{cell(q[0], half * 1.16, tall)}<View style={{ gap: g }}>{cell(q[1], half * 0.84, (tall - g) / 2)}{cell(q[2], half * 0.84, (tall - g) / 2)}</View></>}</View>; };
 function Acts1({ p }: { p: Post }) { const react = useSocial(s => s.react); const mine = useSocial(s => s.myReacts[p.id]); const mo = useMotion('glow.like');
-  return canLike(p) ? <Pressable onPress={() => react(p.id, 'heart')} style={{ width: 46, height: 46, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityState={{ selected: !!mine }} accessibilityLabel={$t("app.components.ElevenFeed.like", "Like")}><Fx on={mo} kind="pop" changesOnly trigger={mine ?? ''}><Icon name="heart" size={20} color={mine ? C.pink : C.ink} stroke={mine ? 3 : 2} /></Fx></Pressable> : null; }
+  return canLike(p) ? <Pressable onPress={() => react(p.id, 'heart')} style={{ width: 46, height: 46, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button" accessibilityState={{ selected: !!mine }} accessibilityLabel={$t("app.components.ElevenFeed.like", "Like")}><Fx on={mo} kind="pop" changesOnly trigger={mine ?? ''}><MarkOr id="VL_SOCIAL_LIKE" size={20} state={mine ? 'active' : undefined}><Icon name="heart" size={20} color={mine ? C.pink : C.ink} stroke={mine ? 3 : 2} /></MarkOr></Fx></Pressable> : null; }
 // 10 Boardroom: a tight list; a row opens into the full Drop where it stands.
 const Board = ({ b, c }: One) => { const p = b.posts[0]; const [wide, setWide] = React.useState(false); const m = who(p); return <View style={{ borderBottomWidth: 1, borderColor: C.line }}>
   <Pressable onPress={() => setWide(!wide)} accessibilityRole="button" accessibilityState={{ expanded: wide }} accessibilityLabel={`${m.name}: ${p.text ?? ''}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68, paddingVertical: 8 }}>

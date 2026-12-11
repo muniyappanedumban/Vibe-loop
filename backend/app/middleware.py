@@ -263,3 +263,41 @@ class AdmissionMiddleware:
         self.inflight += 1
         try: await self.app(scope, receive, send)
         finally: self.inflight -= 1
+
+
+class AddressLimitMiddleware:
+    """R162: limits.perAddressPerMinute requests per network address (the /64 for IPv6), on every route; 0 = off (the default).
+    The setting is read at most once a minute, never per request. 429 with Retry-After: apps read 503 as maintenance.
+    Payment webhooks and health checks are never counted (the gateway retries; the load balancer asks often)."""
+    SKIP = ("/webhooks/", "/health", "/ready", "/live")
+    def __init__(self, app): self.app, self._most, self._at = app, 0, 0.0
+
+    def most(self) -> int:
+        import time
+        if time.monotonic() - self._at > 60:
+            self._at = time.monotonic()
+            try:
+                from .db import SessionLocal
+                from .user_app import setting
+                with SessionLocal() as db: self._most = int(setting(db, "limits.perAddressPerMinute") or 0)
+            except Exception: pass      # the last known value stays
+        return self._most
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http": return await self.app(scope, receive, send)
+        from .route_path import route_path
+        if route_path(scope).startswith(self.SKIP): return await self.app(scope, receive, send)      # the route's address, also behind a root_path (route_path.py)
+        from starlette.concurrency import run_in_threadpool
+        most = await run_in_threadpool(self.most) if time_due(self._at) else self._most
+        if most:
+            from starlette.requests import Request
+            from .ratelimit import client_ip, limiter, net
+            if (retry := await run_in_threadpool(limiter.hit, f"addr:min:{net(client_ip(Request(scope)))}", most, 60)):      # Redis is a network call: never on the event loop
+                from starlette.responses import JSONResponse
+                return await JSONResponse({"detail": "Too many requests from this network. Try again in a moment."}, status_code=429, headers={"Retry-After": str(retry)})(scope, receive, send)
+        return await self.app(scope, receive, send)
+
+
+def time_due(at: float) -> bool:
+    import time
+    return time.monotonic() - at > 60

@@ -132,10 +132,16 @@ def comment_shown(db: Session, c: M.Comment, me: M.User):
     from .serial import comments_visible
     if not db.scalar(select(M.Comment.id).where(M.Comment.id == c.id, comments_visible([c.post_id], me))): raise HTTPException(404, "Comment not found")
 
+def _held_shown(db: Session, c: M.Comment, me: M.User) -> bool:
+    """Other people never see a held comment; the writer is told only of a guard-word hold; the post's author sees every hold."""
+    if not c.held or c.by != me.id: return bool(c.held)
+    from .private_account import writer_told
+    p = db.get(M.Post, c.post_id); return bool(p) and writer_told(db, p.author_id, me.id, True, c.text)
+
 def comment_json(db: Session, c: M.Comment, me: M.User) -> dict:
     by = db.get(M.User, c.by)
     return {"id": c.id, "postId": c.post_id, "by": me_id(c.by, me), "user": user_json(by) if by else None, "text": c.text, "at": c.at,
-            "replyTo": c.reply_to, "likes": len(c.liked_by or []), "liked": me.id in (c.liked_by or []), "mine": c.by == me.id, "held": c.held,
+            "replyTo": c.reply_to, "likes": len(c.liked_by or []), "liked": me.id in (c.liked_by or []), "mine": c.by == me.id, "held": _held_shown(db, c, me),
             "editedAt": c.edited_at, "pinned": bool(c.pinned), "mediaUrl": c.media_url, "moji": c.moji, "folded": _fold(db, me, c),
             "creatorHeart": _creator_heart(db, c, me)}
 
@@ -221,7 +227,7 @@ def _relation(db: Session, u: M.User, t: M.User) -> dict:
     from .v2common import followed_by, friends_of
     mine = followed_by(db, u.id)
     ids = db.scalars(select(M.Edge.user_id).where(M.Edge.kind == "follow", M.Edge.target == t.id, M.Edge.user_id.in_(mine), __import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(M.Edge.user_id, u.id))).all()
-    from .leaving import away_ids, leaving
+    from .leaving import leaving
     sample = [x for x in db.scalars(select(M.User).where(M.User.id.in_(ids[:20]), M.User.suspended == False)) if not leaving(x)][:3] if ids else []  # noqa: E712
     from .v2common import photo_friends
     pf = photo_friends(db, sample)
@@ -254,7 +260,8 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
                                                                    *(() if t.id == u.id else (M.Post.audience != "quiet",)))) or 0      # nobody else counts "Only me" posts
     locked = t.id != u.id and any(p.audience != "quiet" for p in rows) and not vis      # "Only me" posts are nobody's reason to show a lock
     from .trust import add_seals
-    return {"user": {**add_seals(db, [creator_json(t, followers)], "glow")[0], "following": following, "posts": total, "followState": "self" if t.id == u.id else _follow_state(db, u, t),
+    from .multi_identity import overlay   # L1179: the creator presentation while it is active (features.multiIdentity)
+    return {"user": {**overlay(db, u, t, add_seals(db, [creator_json(t, followers)], "glow")[0]), "following": following, "posts": total, "followState": "self" if t.id == u.id else _follow_state(db, u, t),
                      "profileVideo": (t.profile or {}).get("profile_video"), **_relation(db, u, t), "theme": __import__("app.profile_theme", fromlist=["x"]).shown(db, u, t),
                      "song": __import__("app.profile_song", fromlist=["x"]).shown(db, u, t)},
             "items": posts_json(db, vis, u), "locked": locked, "nextCursor": cursor + PAGE if more else None}

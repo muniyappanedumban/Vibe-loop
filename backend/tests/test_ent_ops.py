@@ -19,6 +19,8 @@ def test_leader_runs_once_and_heartbeats():
 
 def test_stale_job_alert_and_webhook(client, admin, monkeypatch):
     from app import alert_sink as AS
+    from app import safe_links; from app.cache import cache; cache.clear(); real = safe_links.outbound_problem
+    monkeypatch.setattr(safe_links, "outbound_problem", lambda url, private_ok=False: None if "hooks.example" in url else real(url, private_ok))      # R162 still refuses the insecure one below
     assert client.put("/admin/ops/alert-sink", json={"webhookUrl": "http://insecure"}, headers=admin).status_code == 400
     r = client.put("/admin/ops/alert-sink", json={"enabled": True, "webhookUrl": "https://hooks.example/x", "minSeverity": "high"}, headers=admin).json()
     assert r["enabled"] and r["webhookUrl"].endswith("…")
@@ -46,6 +48,7 @@ def test_metrics_auth_and_format(client, admin, riya, monkeypatch):
 
 def test_row1488_books_out_of_balance_fire_an_alert(client, admin, monkeypatch):
     """ONE LIST 1488: an unbalanced journal reaches the alert webhook without anybody running a reconcile; balanced again → resolved."""
+    from app import safe_links; from app.cache import cache; cache.clear(); monkeypatch.setattr(safe_links, "outbound_problem", lambda url, private_ok=False: None)      # hooks.example has no address: R162 refuses it, the alert logic is what's tested
     from app import alert_sink as AS, journal as J
     client.put("/admin/ops/alert-sink", json={"enabled": True, "webhookUrl": "https://hooks.example/x", "minSeverity": "high"}, headers=admin)
     issues = [{"kind": "journal_unbalanced", "severity": "error", "orderId": None, "detail": "entry je_x off by 5"}]

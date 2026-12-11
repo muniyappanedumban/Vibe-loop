@@ -50,8 +50,20 @@ def on(db: Session) -> bool:
     from .realtime import feature
     return bool(feature(db, None, "adsManager") and feature(db, None, "adsOutcomeBilling"))
 
+def room(db: Session, c: A.Campaign, now: int) -> int:
+    """What this campaign can still pay for an outcome now: its budget, its daily limit, the wallet. Nothing while outcome billing is off. The auction asks the same, so an ad that can't pay isn't shown."""
+    if not on(db): return 0
+    from . import routes_ad_billing as BILL
+    from .routes_advertisers import day, spent_on
+    left = c.budget - c.spent
+    if c.daily_cap: left = min(left, c.daily_cap - spent_on(db, c.id, day(now)))
+    return BILL.can_spend(db, c.advertiser_id, left, now) if left > 0 else 0
+
 def bill(db: Session, c: A.Campaign | None, kind: str, ref: str) -> AdBillingEvent | None:
     """Called inside the caller's transaction right after the lead / conversion row is written. Never raises on a duplicate."""
+    if c is not None:
+        from .ad_pools import is_house
+        if is_house(db, c): return None      # R170 (vibeloop4 MED): a house campaign is never charged per outcome either
     if c is None or not on(db): return None
     from . import ads_auction as AU
     b = AU.bid_of(db, c)
@@ -62,8 +74,8 @@ def bill(db: Session, c: A.Campaign | None, kind: str, ref: str) -> AdBillingEve
     c = db.get(A.Campaign, c.id, with_for_update=True, populate_existing=True)   # the campaign first, then its advertiser: the order ad_event and _start_fixed take them in
     db.get(A.Advertiser, c.advertiser_id, with_for_update=True)
     if db.scalar(select(AdBillingEvent.id).where(AdBillingEvent.advertiser_id == c.advertiser_id, AdBillingEvent.dedup_key == key)): return None
-    amount = BILL.can_spend(db, c.advertiser_id, min(b.max_bid, max(0, c.budget - c.spent)), M.now_ms())
-    if amount < b.max_bid: return None                                         # not enough money: the outcome is free, never part-billed
+    amount = b.max_bid
+    if room(db, c, M.now_ms()) < amount: return None                           # not enough money: the outcome is free, never part-billed
     e = AdBillingEvent(advertiser_id=c.advertiser_id, campaign_id=c.id, kind=kind, ref=ref, dedup_key=key, amount=amount)
     try:
         with db.begin_nested(): db.add(e); db.flush()

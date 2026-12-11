@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { Ev } from '../../lib/motionEvent';
 import { usePulled } from '../../lib/usePulled';
 import { PhoneField, storedPhone } from '../../components/PhoneField';
 import { CollapsibleSection } from '../../components/Collapsible';
@@ -87,7 +88,7 @@ export function EmergencyCard({ route }: any) {
         {d.sharedWithMe.map(s => <Row key={s.user?.id} icon="shield" tint={C.pink} title={s.user?.name ?? 'Friend'} sub={`Updated ${ago(s.updatedAt)}`} onPress={() => open(s.user!.id)} />)}
         {!d.sharedWithMe.length ? <Empty text="No friend has shared a card with you." /> : null}
       </Card></CollapsibleSection>
-      {view && !view.mine ? <CardView c={view} /> : null}
+      {view && !view.mine ? <Ev motionKey="hush.r72_hush_safety_privacy_card_expand_plain" kind="pop" trigger={view.user?.id ?? view}><CardView c={view} /></Ev> : null}
     </>}
   </Screen>{toast}</View>;
 }
@@ -118,8 +119,8 @@ export function RemindThem() {
         {!d.inbox.length ? <Empty text="No reminders waiting for you." /> : null}
       </Card></CollapsibleSection>
       <CollapsibleSection screen="RemindThem" id="you-scheduled" index={1} title={$t("app.screens.extras.B8.you_scheduled", "You scheduled")}><Card>
-        {d.sent.map(r => <Row key={r.id} icon="clock" title={`${r.to?.name}: ${r.note}`} sub={`${when(r.dueAt)}${r.snoozes ? ` · snoozed ${r.snoozes}×` : ''}`}
-          right={r.status === 'pending' ? <Btn small kind="ghost" title={$t("app.screens.extras.B8.cancel", "Cancel")} onPress={() => act(r, 'cancel')} /> : <Tag label={r.status} />} />)}
+        {d.sent.map(r => <Ev key={r.id} motionKey="hush.r72_hush_messages_reminder_set_check" kind="pop"><Row icon="clock" title={`${r.to?.name}: ${r.note}`} sub={`${when(r.dueAt)}${r.snoozes ? ` · snoozed ${r.snoozes}×` : ''}`}
+          right={r.status === 'pending' ? <Btn small kind="ghost" title={$t("app.screens.extras.B8.cancel", "Cancel")} onPress={() => act(r, 'cancel')} /> : <Tag label={r.status} />} /></Ev>)}
         {!d.sent.length ? <Empty text="Nothing scheduled yet." /> : null}
       </Card></CollapsibleSection>
     </>}
@@ -189,7 +190,7 @@ function MemoryJarScreen({ route }: any) {
     <Header title={$t("app.screens.extras.B8.memory_jar", "Memory Jar")} sub={d ? `${d.total} saved moment${d.total === 1 ? '' : 's'} in this chat` : 'Favourite messages, kept together'} />
     {cands ? <Card>
       <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.extras.B8.pick_a_message", "PICK A MESSAGE")}</Text>
-      {cands.map(c => <Row key={c.id} icon="chat" title={c.text} sub={`${c.sender?.name} · ${ago(c.at)}`} right={c.saved ? <Tag label={$t("app.screens.extras.B8.in_jar", "In jar")} /> : <Btn small title={$t("app.screens.extras.B8.save", "Save")} onPress={() => save(c)} />} />)}
+      {cands.map(c => <Ev key={c.id} motionKey="hush.r72_hush_extras_memory_jar_shake" kind="wobble"><Row icon="chat" title={c.text} sub={`${c.sender?.name} · ${ago(c.at)}`} right={c.saved ? <Tag label={$t("app.screens.extras.B8.in_jar", "In jar")} /> : <Btn small title={$t("app.screens.extras.B8.save", "Save")} onPress={() => save(c)} />} /></Ev>)}
       {!cands.length ? <Empty text="No recent text messages here." /> : null}
       <Btn small kind="ghost" title={$t("app.screens.extras.B8.close", "Close")} onPress={() => setCands(null)} />
     </Card> : <Btn title={$t("app.screens.extras.B8.add_a_message", "Add a message")} icon="bookmark" onPress={pick} />}
@@ -214,7 +215,7 @@ export function KindnessStreak() {
   const send = async () => { setBusy(true); try { const r = await call<{ streak: number }>('POST', '/addons/b8/kindness', { to, text: text.trim() }); setText(''); reload(); show(`Sent · ${r.streak}-day streak`); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   const open = (id: string) => call<any>('GET', `/addons/b8/kindness/${id}`).then(setHist).catch(e => show(e.message, 'err'));
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B8.kindness_streak", "Kindness Flame")} sub={$t("app.screens.extras.B8.one_kind_note_a_day_keeps_the_streak_ali", "One kind note a day keeps the flame alive")} />
+    <Header title={$t("app.screens.extras.B8.kindness_streak", "Kindflame")} sub={$t("app.screens.extras.B8.one_kind_note_a_day_keeps_the_streak_ali", "One kind note a day keeps the flame alive")} />
     <Card>
       <Text style={[T.tiny, { marginBottom: 6 }]}>{$t("app.screens.extras.B8.to", "TO")}</Text>
       <FriendPick friends={friends} picked={to ? [to] : []} onPick={setTo} />
@@ -224,9 +225,9 @@ export function KindnessStreak() {
     {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="KindnessStreak" id="your-streaks" index={0} title={$t("app.screens.extras.B8.your_streaks", "Your flames")}><Card>
       {d.pairs.map(p => <Row key={p.user?.id} icon="flame" tint={p.streak ? '#F07B1F' : C.inkSoft} title={p.user?.name ?? 'Friend'} sub={p.sentToday ? 'Sent today ✓' : 'Not sent today'}
         right={<Tag label={`${p.streak} day${p.streak === 1 ? '' : 's'}`} />} onPress={() => open(p.user!.id)} />)}
-      {!d.pairs.length ? <Empty text="No kind notes yet — start a streak above." /> : null}
+      {!d.pairs.length ? <Empty text="No kind notes yet — start a flame above." /> : null}
     </Card></CollapsibleSection>}
-    {hist ? <CollapsibleSection screen="KindnessStreak" id="streak-with" index={1} own title={`With ${hist.user?.name} · ${hist.streak}-day streak`}><Card>
+    {hist ? <CollapsibleSection screen="KindnessStreak" id="streak-with" index={1} own title={`With ${hist.user?.name} · ${hist.streak}-day flame`}><Card>
       {hist.notes.map(n => <Row key={n.id} icon={n.mine ? 'send' : 'heart'} title={n.text} sub={`${n.mine ? 'You' : n.from?.name} · ${n.day}`} />)}
       {!hist.notes.length ? <Empty text="No notes yet." /> : null}
     </Card></CollapsibleSection> : null}
@@ -253,7 +254,7 @@ export function QuietReply() {
     {!w ? <Wait err={err} retry={reload} /> : <>
       {d ? <Card style={{ backgroundColor: d.quietNow ? C.violetSoft : undefined }}>
         <ToggleRow label={$t("app.screens.extras.B8.quiet_reply_on", "Quiet Reply on")} value={d.enabled} onChange={toggle} />
-        <Text style={[T.small, { marginTop: 6 }]}>{d.quietNow ? 'You are quiet right now — senders see your note.' : `Quiet from ${hhmm(d.startMin)} to ${hhmm(d.endMin)}.`}</Text>
+        <Ev motionKey="hush.r72_hush_messages_quiet_send_soft" kind="rise" trigger={`${d.enabled}:${d.quietNow}:${d.text}`}><Text style={[T.small, { marginTop: 6 }]}>{d.quietNow ? 'You are quiet right now — senders see your note.' : `Quiet from ${hhmm(d.startMin)} to ${hhmm(d.endMin)}.`}</Text></Ev>
       </Card> : <Card><Text style={T.body}>{$t("app.screens.extras.B8.no_away_note_yet_write_one_below", "No away note yet — write one below.")}</Text></Card>}
       <Card style={{ marginTop: S.md }}>
         <Field label={$t("app.screens.extras.B8.away_note", "Away note")} value={form.text} onChangeText={v => setF({ ...form, text: v })} maxLength={280} multiline placeholder={$t("app.screens.extras.B8.offline_for_the_evening_i_ll_reply_tomor", "Offline for the evening — I'll reply tomorrow")} />
@@ -273,6 +274,6 @@ export const ENTRIES: AddonEntry[] = [
   { route: 'RemindThem', title: 'Remind Them', sub: 'Schedule a nudge to a friend at the right moment', icon: 'bell', module: 'hush', flag: 'hush.remindThem' },
   { route: 'MeetingNotes', title: 'Meeting Notes', sub: 'Chat notes with action items for each member', icon: 'book', module: 'hush', flag: 'hush.meetingNotes', needsConv: true },
   { route: 'MemoryJar', title: 'Memory Jar', sub: 'Keep the chat’s favourite messages in one jar', icon: 'bookmark', module: 'hush', flag: 'hush.memoryJar', needsConv: true },
-  { route: 'KindnessStreak', title: 'Kindness Streak', sub: 'A kind note a day — keep the flame going with each friend', icon: 'flame', module: 'hush', flag: 'hush.kindnessStreak' },
+  { route: 'KindnessStreak', title: 'Kindflame', sub: 'A kind note a day — keep the flame going with each friend', icon: 'flame', module: 'hush', flag: 'hush.kindnessStreak' },
   { route: 'QuietReply', title: 'Quiet Reply', sub: 'An away note your 1:1 chats see during your quiet hours', icon: 'clock', module: 'hush', flag: 'hush.quietReply' },
 ];

@@ -1,7 +1,7 @@
 // R90 ad formats on the web (server routes_ad_creatives.py, vibeloop5 f4adf4a9b): event, group invite and banner. Pure; test/adFormats.test.ts.
-export const NEW_FORMATS = ['event', 'group_invite', 'banner_ad'] as const;
+export const NEW_FORMATS = ['event', 'group_invite', 'banner_ad', 'job_ad', 'product_ad', 'service_ad', 'collection_ad'] as const;   // job_ad: gap L331
 export const OFF_UNTIL_ON: readonly string[] = NEW_FORMATS;      // promo_settings.OFF_UNTIL_ON: OFF until VibeLoop turns each on
-const LABEL: Record<string, string> = { click_to_chat: 'Click to chat', lead_form: 'Lead form', event: 'Event', group_invite: 'Group invite', banner_ad: 'Banner' };
+const LABEL: Record<string, string> = { click_to_chat: 'Click to chat', lead_form: 'Lead form', event: 'Event', group_invite: 'Group invite', banner_ad: 'Banner', job_ad: 'Job', product_ad: 'Sponsored product', service_ad: 'Sponsored service', collection_ad: 'Collection' };
 export const formatLabel = (f: string) => LABEL[f] ?? f.charAt(0).toUpperCase() + f.slice(1).replace(/_/g, ' ');
 
 /** Is the format switched on for delivery? /app-config promotions.formats; an unset new format is OFF, an unset older one ON (server format_on). */
@@ -13,7 +13,8 @@ export const formatOn = (formats: Record<string, unknown> | null | undefined, f:
 export function ctaFor(format: string, cta: string): string {
   if (format === 'click_to_chat') return 'Message us';
   if (format === 'group_invite') return 'Join group';
-  return cta === 'Join group' || cta === 'Message us' ? 'Learn more' : cta;
+  if (format === 'job_ad') return 'See the job';
+  return cta === 'Join group' || cta === 'Message us' || cta === 'See the job' ? 'Learn more' : cta;
 }
 
 export type EventIn = { name: string; place: string; startAt: number | null };

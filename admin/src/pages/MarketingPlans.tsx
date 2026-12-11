@@ -3,20 +3,21 @@
 import { ask } from '../Ask';
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { api } from '../api';
+import { api, getUser } from '../api';
 
 type Plan = { id: string; title: string; date: string; channel: string; zone: string; status: string; budgetCap: number; spent: number };
 type Caps = { daily: number; monthly: number; spentToday: number; spentThisMonth: number };
 const PATH = '/admin/marketing', CHANNELS = ['app', 'email', 'sms', 'social', 'print', 'event', 'other'];
 const MOVES: Record<string, [string, string][]> = { draft: [['submit', 'Send for approval']], awaiting: [['approve', 'Approve'], ['return', 'Back to draft']], approved: [['schedule', 'Schedule'], ['pause', 'Pause'], ['done', 'Finished'], ['return', 'Back to draft']],
   scheduled: [['pause', 'Pause'], ['done', 'Finished'], ['return', 'Back to draft']], paused: [['resume', 'Resume'], ['done', 'Finished'], ['return', 'Back to draft']] };
+const STATUS: Record<string, string> = { draft: 'Draft', awaiting: 'Waiting for approval', approved: 'Approved', scheduled: 'Scheduled', paused: 'Paused', done: 'Finished' };
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
 /** Rupees as typed → paise; null when it isn't an amount. */
 const paise = (s: string) => (/^\d{1,8}(\.\d{1,2})?$/.test(s.trim()) ? Math.round(Number(s) * 100) : null);
 const EMPTY = { id: '', title: '', date: '', channel: 'app', zone: '', budget: '' };
 
 export function MarketingPlansPage() {
-  const { Card, Pill } = KIT;
+  const { Card, Pill } = KIT; const top = ['owner', 'super_admin', 'admin'].includes(getUser()?.role ?? '');      // TOP in marketing_plans.py: who approves and sets the limits
   const [plans, setPlans] = useState<Plan[] | null>(null); const [caps, setCaps] = useState<Caps | null>(null); const [off, setOff] = useState(false);
   const [f, setF] = useState(EMPTY); const [lim, setLim] = useState({ daily: '', monthly: '', reason: '' });
   const [sp, setSp] = useState({ plan: '', amount: '', note: '', key: crypto.randomUUID() as string }); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -37,9 +38,9 @@ export function MarketingPlansPage() {
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Card title="Plans"><div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Plan</th><th>Date</th><th>Spent</th><th>State</th><th /></tr></thead><tbody>
       {plans.map(p => <tr key={p.id}><td><b>{p.title}</b><br /><small className="muted">{[p.channel, p.zone].filter(Boolean).join(' · ')}</small></td><td>{p.date}</td><td className="num">{rs(p.spent)} of {rs(p.budgetCap)}</td>
-        <td><Pill tone={p.status === 'approved' || p.status === 'scheduled' ? 'mint' : p.status === 'awaiting' ? 'amber' : 'gray'}>{p.status}</Pill></td>
+        <td><Pill tone={p.status === 'approved' || p.status === 'scheduled' ? 'mint' : p.status === 'awaiting' ? 'amber' : 'gray'}>{STATUS[p.status] ?? p.status}</Pill></td>
         <td className="r">{p.status === 'draft' ? <button className="btn sm ghost" disabled={busy} onClick={() => setF({ ...p, budget: String(p.budgetCap / 100) })}>Edit</button> : null}
-          {(MOVES[p.status] ?? []).map(([a, l]) => <button key={a} className="btn sm ghost" disabled={busy} onClick={() => move(p, a, l)}>{l}</button>)}</td></tr>)}
+          {(MOVES[p.status] ?? []).filter(([a]) => top || a !== 'approve').map(([a, l]) => <button key={a} className="btn sm ghost" disabled={busy} onClick={() => move(p, a, l)}>{l}</button>)}</td></tr>)}
       {!plans.length ? <tr><td colSpan={5} className="muted small">No plans yet.</td></tr> : null}</tbody></table></div></Card>
     <Card title={f.id ? 'Change the draft' : 'New plan'}><div className="row" style={{ flexWrap: 'wrap' }}>
       <input aria-label="Plan name" placeholder="Name" maxLength={120} value={f.title} onChange={e => setF({ ...f, title: e.target.value })} /><input type="date" aria-label="Plan date" value={f.date} onChange={e => setF({ ...f, date: e.target.value })} />
@@ -50,9 +51,9 @@ export function MarketingPlansPage() {
       <select aria-label="Plan" value={sp.plan} onChange={e => edit({ plan: e.target.value })}><option value="">Choose a plan</option>{plans.filter(p => p.status === 'approved' || p.status === 'scheduled').map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</select>
       <input aria-label="Amount in rupees" inputMode="decimal" placeholder="Amount, ₹" value={sp.amount} onChange={e => edit({ amount: e.target.value })} /><input aria-label="What for" placeholder="What for" maxLength={300} value={sp.note} onChange={e => edit({ note: e.target.value })} />
       <button className="btn sm" disabled={busy || !sp.plan || !spend || sp.note.trim().length < 3} onClick={add}>Record</button></div></Card>
-    <Card title="Spending limits"><p className="muted small">Today {rs(caps.spentToday)}, this month {rs(caps.spentThisMonth)}. Only the owner or the platform admin can change these.</p><div className="row" style={{ flexWrap: 'wrap' }}>
+    <Card title="Spending limits"><p className="muted small">Today {rs(caps.spentToday)} of {rs(caps.daily)}, this month {rs(caps.spentThisMonth)} of {rs(caps.monthly)}. Only the owner or the platform admin can change these.</p>{top ? <div className="row" style={{ flexWrap: 'wrap' }}>
       <label className="small">A day, ₹ <input inputMode="decimal" value={lim.daily} onChange={e => setLim({ ...lim, daily: e.target.value })} /></label><label className="small">A month, ₹ <input inputMode="decimal" value={lim.monthly} onChange={e => setLim({ ...lim, monthly: e.target.value })} /></label>
       <input aria-label="Reason for the limits" placeholder="Why" maxLength={300} value={lim.reason} onChange={e => setLim({ ...lim, reason: e.target.value })} />
-      <button className="btn sm" disabled={busy || daily === null || monthly === null || lim.reason.trim().length < 5} onClick={() => run(() => api(`${PATH}/caps`, { method: 'PUT', body: { daily, monthly, reason: lim.reason.trim() } }), 'Saved')}>Save limits</button></div></Card>
+      <button className="btn sm" disabled={busy || daily === null || monthly === null || lim.reason.trim().length < 5} onClick={() => run(() => api(`${PATH}/caps`, { method: 'PUT', body: { daily, monthly, reason: lim.reason.trim() } }), 'Saved')}>Save limits</button></div> : null}</Card>
   </div>;
 }

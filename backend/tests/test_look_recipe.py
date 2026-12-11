@@ -84,7 +84,7 @@ def test_first_photo_replaced_keeps_the_lens_strength_and_drops_the_trim(client,
 
 def test_rendering_keeps_it():
     """Read from the source: the finished edit is a new dict, so what must survive is named there."""
-    import inspect; assert 'k.startswith("duet") or k == "recipe"' in inspect.getsource(render)
+    import inspect, re; assert re.search(r'k\.startswith\("duet"\) or k in \([^)]*"recipe"', inspect.getsource(render))   # the recipe survives a render (the kept-keys tuple also holds the video effects)
 
 def test_blink(client, riya, on, monkeypatch):
     body = {"id": "lr_blink", "text": "x", "lens": "warm", "mediaUrl": _media(), "recipe": R}

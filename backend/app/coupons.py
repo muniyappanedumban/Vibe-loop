@@ -52,9 +52,9 @@ def price(db: Session, u: M.User, code: str, plan_id: str, amount: int, hold: bo
 
 def begun(db: Session, u: M.User, code: str, plan_id: str) -> M.Order | None:
     """The payment they opened with this code and haven't finished: a second tap gets the same link."""
-    from .pay_orders import LINK_TTL_MS
+    from .money_limits import link_ttl_ms
     o = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == "subscription", M.Order.note == note(code.strip().upper()), M.Order.ref_id == plan_id, M.Order.status == "created", M.Order.pay_url.is_not(None)).limit(1))
-    if o and M.now_ms() - o.at > LINK_TTL_MS: raise HTTPException(409, "The payment page you opened with this code has closed. Please try the code again later.")      # the sweep asks the gateway first: it may have been paid
+    if o and M.now_ms() - o.at > link_ttl_ms(db): raise HTTPException(409, "The payment page you opened with this code has closed. Please try the code again later.")      # the sweep asks the gateway first: it may have been paid
     return o
 
 
@@ -119,3 +119,95 @@ def _register():
         may_approve_prices(db, ap); return add(CouponIn(**p), ap, db)
     MC.register("coupons.add")(do)
 _register()
+
+
+# ---------------- L1485: promo codes that give ad credit (features.adCoupons, OFF) ----------------
+# POST /business/promo {code}                       the business OWNER only (biz_access default): credit in the ad wallet, once per business
+# GET  /admin/money/ad-coupons                      finance.read
+# POST /admin/money/ad-coupons                      a new code: a second person always approves it (makerchecker coupons.ad_add)
+# DELETE /admin/money/ad-coupons/{code}?reason=     ends it at once
+# The credit is ad spend only: a wallet entry kind "promo" (routes_advertisers.wallet_add, no second ledger) booked as marketing expense
+# (journal adjustments_expense → advertiser_wallet). Nothing pays it out: a refund goes back only against a paid top-up order and never
+# above it (routes_advertisers refund rules), so promo credit can't turn into money. Caps: amount per use, uses in total, and the
+# budget (amount × uses) is fixed when the code is approved; an expiry; one use per business (the wallet entry's idem is unique).
+BASE["features"].setdefault("adCoupons", False)
+ADNS = "ad_coupon"
+
+
+def ad_on(db: Session) -> None:
+    from .realtime import feature
+    if feature(db, None, "adCoupons") is not True: raise HTTPException(404, "Not found")
+
+
+class AdCouponIn(BaseModel):
+    code: str = Field(min_length=4, max_length=20); amount: int = Field(ge=100, le=5_000_000)      # paise per use: ₹1 – ₹50,000
+    max: int = Field(ge=1, le=100_000); startAt: int = Field(ge=0); endAt: int = Field(ge=0); reason: str = Field(min_length=5, max_length=300)
+    verifiedOnly: bool = True
+    @field_validator("code")
+    @classmethod
+    def _c(cls, v):
+        if not CODE.fullmatch(v := v.strip().upper()): raise ValueError("A code has 4 to 20 letters and digits")
+        return v
+    @model_validator(mode="after")
+    def _w(self):
+        if not self.startAt < self.endAt <= self.startAt + 366 * DAY: raise ValueError("A code runs for at most a year and ends after it starts")
+        if self.amount * self.max > 100_000_000: raise ValueError("The whole code may give at most ₹10,00,000")
+        return self
+
+
+@router.get("/admin/money/ad-coupons")
+def ad_every(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
+    return sorted(({"code": r.key, **r.value} for r in db.scalars(select(M.KV).where(M.KV.ns == ADNS))), key=lambda x: -x["at"])
+
+
+@router.post("/admin/money/ad-coupons")
+def ad_add(b: AdCouponIn, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    from . import makerchecker as MC
+    ad_on(db)
+    if db.get(M.KV, (ADNS, b.code)): raise HTTPException(409, "This code exists already. A code is never changed: end it and make another")
+    if b.endAt <= M.now_ms(): raise HTTPException(422, "The end is in the past")
+    if (g := MC.gate(db, a, "policy", "coupons.ad_add", b.model_dump(), b.amount * b.max, f"ad credit {b.code}: ₹{b.amount / 100:g} × {b.max} uses = ₹{b.amount * b.max / 100:g}", always=True)): return g
+    db.add(M.KV(ns=ADNS, key=b.code, value={**b.model_dump(exclude={"code"}), "budget": b.amount * b.max, "used": 0, "given": 0, "by": a.handle, "at": M.now_ms(), "endedAt": None}))
+    audit(db, a.handle, "coupon.ad_add", f"{b.code} {b.model_dump(exclude={'code'})}"[:900]); db.commit()
+    return {"code": b.code, **({"warning": "Not only verified businesses: anyone with several accounts can use it once per account. Keep the number of uses small."} if not b.verifiedOnly else {})}      # vibeloop2 LOW 1
+
+
+@router.delete("/admin/money/ad-coupons/{code}")
+def ad_end(code: str, reason: str = Query(min_length=5, max_length=300), a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)):
+    r = db.get(M.KV, (ADNS, code.upper()[:20]), with_for_update=True, populate_existing=True)
+    if not r: raise HTTPException(404, "No such code")
+    if not r.value["endedAt"]: r.value = {**r.value, "endedAt": M.now_ms()}; audit(db, a.handle, "coupon.ad_end", f"{r.key} ({reason})"); db.commit()
+    return {"code": r.key, "endedAt": r.value["endedAt"]}
+
+
+class PromoIn(BaseModel): code: str = Field(min_length=1, max_length=40)
+
+
+@router.post("/business/promo")
+def redeem(b: PromoIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    ad_on(db)
+    from .routes_advertisers import my_adv, wallet_add, wallet
+    from .ratelimit import client_ip, enforce_write
+    enforce_write("coupon", u.id, client_ip(req))      # the plan codes' limit: codes can't be guessed in bulk
+    adv = my_adv(db, u); code = b.code.strip().upper(); r = None
+    if CODE.fullmatch(code): r = db.get(M.KV, (ADNS, code), with_for_update=True, populate_existing=True)      # the last use is given once
+    now = M.now_ms(); v = r.value if r else None
+    if not v or v["endedAt"] or not v["startAt"] <= now < v["endAt"]: raise HTTPException(409, NO)
+    if v.get("verifiedOnly", True) and adv.status != "verified": raise HTTPException(409, NO)      # one answer for every refusal: a code's existence isn't confirmed (vibeloop2 LOW 2)
+    if v["used"] >= v["max"] or v["given"] + v["amount"] > v["budget"]: raise HTTPException(409, NO)
+    e = wallet_add(db, adv.id, "promo", v["amount"], idem=f"promo:{code}:{adv.id}", note=f"promo code {code} (ad spend only)")
+    if e is None: raise HTTPException(409, NO)
+    from . import journal
+    journal.post(db, "ad_promo", [("adjustments_expense", None, v["amount"]), ("advertiser_wallet", adv.id, -v["amount"])], idem=f"adpromo:{code}:{adv.id}", ref=code, memo=f"promo ad credit {code}")
+    r.value = {**v, "used": v["used"] + 1, "given": v["given"] + v["amount"]}
+    audit(db, u.handle, "coupon.ad_redeem", f"{code} {adv.id} +{v['amount']}"); db.commit()
+    return {"credited": v["amount"], "wallet": wallet(db, adv.id), "note": "Promo credit pays for ads only. It can't be refunded or paid out."}
+
+
+def _register_ad():
+    from . import makerchecker as MC
+    def do(db, p, ap):
+        from .price_book import may_approve_prices
+        may_approve_prices(db, ap); return ad_add(AdCouponIn(**p), ap, db)
+    MC.register("coupons.ad_add")(do)
+_register_ad()

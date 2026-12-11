@@ -2,7 +2,7 @@
 // app-config: defaults.glow.videoTypes (enabled list; missing = all on) and limits.<type>VideoMaxSec (5..600).
 // No type picked = a plain Drop, capped by limits.postVideoMaxSec as before. The server checks again on upload and post.
 export const VIDEO_TYPES = [
-  { key: 'shorts', label: 'Short', fallback: 60 }, { key: 'story', label: 'Story', fallback: 60 }, { key: 'vlog', label: 'Vlog', fallback: 600 },
+  { key: 'shorts', label: 'Flick', fallback: 60 }, { key: 'story', label: 'Blink', fallback: 60 }, { key: 'vlog', label: 'Vlog', fallback: 600 },
   { key: 'promotion', label: 'Promotion', fallback: 60 }, { key: 'job', label: 'Job', fallback: 120 }, { key: 'other', label: 'Other', fallback: 60 },
 ] as const;
 export type VideoType = typeof VIDEO_TYPES[number]['key'];

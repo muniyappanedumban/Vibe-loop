@@ -8,6 +8,7 @@ from app.providers.adapters import adapter
 from app.providers.common import ProviderError, ProviderRefused
 from app.routes_money import create_order, mark_paid, confirm_and_mark
 
+LINK_MS = 86_400_000  # the admin's default payLinkHours
 CFG = {"keyId": "rzp_test_x", "keySecret": "s", "webhookSecret": "whsec_r"}
 
 
@@ -19,6 +20,7 @@ class R:
 
 
 @pytest.fixture()
+
 def rzp(client, admin):
     from app import resilience; resilience.reset()
     assert client.put("/admin/integrations", json={"razorpay": CFG}, headers=admin).status_code == 200
@@ -88,7 +90,7 @@ def test_the_order_is_committed_and_unlocked_while_the_gateway_is_called(rzp, mo
         seen["expire"] = json["expire_by"]
         return R(200, {"id": "pl_ok2", "short_url": "https://x/2"})
     out, new = make(post, monkeypatch)
-    assert out["status"] == "created" and seen["status"] == "creating" and seen["expire"] == (new[0].at + PO.LINK_TTL_MS) // 1000
+    assert out["status"] == "created" and seen["status"] == "creating" and seen["expire"] == (new[0].at + LINK_MS) // 1000
 
 
 def test_paid_before_the_create_call_returned_stays_paid(rzp, monkeypatch):
@@ -284,7 +286,7 @@ def test_no_automatic_call_for_live_orders_or_without_a_key(rzp, client, admin, 
 
 
 def test_finance_closes_only_after_two_days_and_a_late_payment_still_counts(client, admin, riya):
-    young, old = order(), order(at=M.now_ms() - 2 * PO.LINK_TTL_MS - 1); body = {"note": "checked the dashboard: no payment"}
+    young, old = order(), order(at=M.now_ms() - 2 * LINK_MS - 1); body = {"note": "checked the dashboard: no payment"}
     U = lambda o: f"/admin/money/orders/{o}/close-unknown"  # noqa: E731
     assert client.post(U(old), json=body, headers=riya).status_code == 403
     assert client.post(U(young), json=body, headers=admin).status_code == 409
@@ -302,8 +304,8 @@ def test_the_error_body_names_the_order_for_new_apps_and_stays_plain_for_old_one
     assert "retry-after" not in a.headers and "maintenance" not in j["detail"].lower() and "azorpay" not in j["detail"]
     b = client.post("/money/tips", json=body, headers=riya); assert b.status_code == 409 and b.json()["orderId"] == j["orderId"]
     d = client.get(f"/me/orders/{j['orderId']}", headers=riya).json(); assert "still confirming" in d["statusNote"]
-    with SessionLocal() as db: db.get(M.Order, j["orderId"]).at = M.now_ms() - 3 * PO.LINK_TTL_MS; db.commit()
-    assert "support" in client.get(f"/me/orders/{j['orderId']}", headers=riya).json()["statusNote"]
+    with SessionLocal() as db: db.get(M.Order, j["orderId"]).at = M.now_ms() - 3 * LINK_MS; db.commit()
+    note = client.get(f"/me/orders/{j['orderId']}", headers=riya).json()["statusNote"]; assert "couldn't confirm" in note and j["orderId"] in note and "Help in the app" in note
     h = client.options("/money/tips", headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "idempotency-key"}).headers
     assert "idempotency-key" in h.get("access-control-allow-headers", "").lower(); clear()
 
@@ -311,7 +313,7 @@ def test_the_error_body_names_the_order_for_new_apps_and_stays_plain_for_old_one
 # ---------- a: expiry ----------
 def test_expired_only_after_the_gateway_says_so(rzp, client, riya, monkeypatch):
     clear(); state = ["open"]; monkeypatch.setattr(razorpay, "find_links", lambda cfg, o: [{**LINK, "state": state[0]}])
-    oid = order("created", ref="pl_found", pay_url="https://x/f", at=M.now_ms() - PO.LINK_TTL_MS - PO.GRACE_MS - 1000)
+    oid = order("created", ref="pl_found", pay_url="https://x/f", at=M.now_ms() - LINK_MS - PO.GRACE_MS - 1000)
     with SessionLocal() as db: PO.sweep(db)
     d = client.get(f"/me/orders/{oid}", headers=riya).json(); assert d["status"] == "pending" and not d["canRetry"]
     state[0] = "dead"
@@ -406,7 +408,7 @@ def test_bad_signatures_and_replays_answer_as_before(rzp, client, monkeypatch):
 
 
 # ---------- how an order more than 24 h old ends ----------
-def day_old(test_mode=True): return order("created", ref="pl_found", pay_url="https://x/f", test_mode=test_mode, at=M.now_ms() - PO.LINK_TTL_MS - PO.GRACE_MS - 1000)
+def day_old(test_mode=True): return order("created", ref="pl_found", pay_url="https://x/f", test_mode=test_mode, at=M.now_ms() - LINK_MS - PO.GRACE_MS - 1000)
 def shown(c, h, oid): return c.get(f"/me/orders/{oid}", headers=h).json()
 
 @pytest.mark.parametrize("how", ["sweep", "customer", "staff"])
@@ -456,7 +458,7 @@ def test_old_order_item_bought_again_and_then_both_paid_is_reported(rzp, client,
     with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.like(f"{oid}%{new[0].id}%")).count() == 1
 
 
-DAY, HOUR = PO.LINK_TTL_MS, 3_600_000
+DAY, HOUR = LINK_MS, 3_600_000
 def alerts(oid):
     with SessionLocal() as db: return [a.detail for a in db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(oid))]
 def pair(kind, gap, first_paid, **kw):

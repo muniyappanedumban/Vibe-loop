@@ -26,6 +26,7 @@ export type MeSectionDef = { key: string; label: string; icon: IconName; module:
 
 export const DEFAULT_SECTIONS: MeSectionDef[] = [
   { key: 'content', label: 'Content', icon: 'bookmark', module: 'social', rows: [
+    { route: 'Connections', label: 'Connections', sub: 'Friends, follows and invitations', icon: 'users', needs: 'connectionsCenter' },   // R172
     { route: 'Scheduled', label: 'Scheduled', sub: 'Drops set to go live later', icon: 'clock' },
     { route: 'Saved', label: 'Saved', sub: 'Stacks and quick-saved Drops', icon: 'bookmark' },
     { route: 'LoveTrail', label: 'Love Trail', sub: 'Everything you reacted to', icon: 'heart' },
@@ -34,8 +35,10 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'TravelGuide', label: 'Area guide', sub: 'Stays, food, sights and help', icon: 'search', needs: 'travelGuide' },
     { route: 'MoodDrop', label: 'Mood Drop', sub: "Today's vibe · 24h", icon: 'smile' }] },
   { key: 'create', label: 'Create', icon: 'wand', module: 'social', rows: [
+    { route: 'VibeMarket', label: 'VibeMarket', sub: 'Sessions, services and things people offer', icon: 'shop', needs: 'vibeMarket' },
+    { route: 'GlowBusiness', label: 'Glow Business', sub: 'Your public business settings, community and plans', icon: 'shop', needs: 'glowBusiness' },
     { route: 'CreatorHub', label: 'Creator Studio', sub: 'Looplab, Cutroom, Mindmap & more', icon: 'wand' },
-    { route: 'LiveCamera', label: 'Live Lens', sub: 'Live camera with lenses', icon: 'camera', needs: 'liveCamera' }] },
+    { route: 'LiveCamera', label: 'Lensbox', sub: 'Live camera with tints', icon: 'camera', needs: 'liveCamera' }] },
   { key: 'money', label: 'Money', icon: 'cash', module: 'social', rows: [{ route: 'CashFlow', label: 'Cash Flow', sub: 'Kiosk · Backstage Pass · Props', icon: 'cash', needs: 'money' }] },
   { key: 'insights', label: 'Insights', icon: 'chart', module: 'social', rows: [{ route: 'Growth', label: 'Insights', sub: 'Views, reactions & shares on your Drops', icon: 'chart' }] },
   { key: 'privacy', label: 'Privacy & safety', icon: 'shield', module: 'social', rows: [
@@ -49,13 +52,14 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
   { key: 'settings', label: 'Settings', icon: 'gear', module: 'social', rows: [{ route: 'SettingsHub', label: 'Control Room', icon: 'gear' }] },
   // Hush Me
   { key: 'hush-chats', label: 'Chats & storage', icon: 'chat', module: 'chat', rows: [
+    { route: 'BizChatTools', label: 'Business chat tools', sub: 'Greeting, away, replies, labels, broadcasts', icon: 'chat', needs: 'bizGreeting|bizAway|bizReplies|bizLabels|bizStats|bizBroadcast' },
     { route: 'Starred', label: 'Star Box', sub: 'Starred messages', icon: 'star' }, { route: 'Outbox', label: 'Outbox', sub: 'Messages waiting to send', icon: 'send' },
     { route: 'CallLog', label: 'Ring Log', sub: 'Your calls', icon: 'clock', needs: 'calls' }] },
   { key: 'hush-privacy', label: 'Privacy & security', icon: 'shield', module: 'chat', rows: [
     { route: 'TravelSettings', label: 'Places and travel', sub: 'What you see about places, in Glow and in Hush', icon: 'compass' },
     { route: 'ChatSecurity', label: 'Lockdown', sub: 'Lock, devices, encryption', icon: 'lock' }, { route: 'ChangeHandle', label: 'New @ID', icon: 'user' }] },
   { key: 'hush-moments', label: 'Zaps', icon: 'camera', module: 'chat', rows: [
-    { route: 'LiveCamera', label: 'Live Lens', sub: 'Camera, lenses and Zaps', icon: 'camera', needs: 'liveCamera' }, { route: 'BubbleMojiGallery', label: 'BubbleMoji', icon: 'smile' }] },
+    { route: 'LiveCamera', label: 'Lensbox', sub: 'Camera, tints and Zaps', icon: 'camera', needs: 'liveCamera' }, { route: 'BubbleMojiGallery', label: 'BubbleMoji', icon: 'smile', needs: 'bubbleMojiGallery' }] },
   { key: 'hush-help', label: 'Help', icon: 'bulb', module: 'chat', rows: [
     { route: 'ContentHub', label: 'Help & Support', icon: 'bulb' }, { route: 'SpeakUp', label: 'Speak Up', sub: 'Report a problem', icon: 'flag' }] },
   { key: 'hush-settings', label: 'Settings', icon: 'gear', module: 'chat', rows: [

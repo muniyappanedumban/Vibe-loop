@@ -1,9 +1,12 @@
 import { ModuleLinks } from './LoopPosts';
+import { Ev } from '../lib/motionEvent';
 import { RemindButton, ShareTabs } from './LoopChat';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { CollapsibleSection } from '../components/Collapsible';
+import { QuestsCard } from '../components/QuestsCard';
 import { Fx, useMotion } from '../lib/motion';
+import { LEAVE_MS } from '../lib/motionEvent';
 // VibeLoop add-ons (batch 1). Every screen talks to /addons/* and respects the admin switches (addons.glow.* / addons.hush.*).
 // Glow: Daily Spark · Time Capsules · Kudos.  Hush: Pacts · Hush Tab · Safe Arrival.  Hubs: GlowExtras · HushExtras.
 import React, { useCallback, useRef, useState } from 'react';
@@ -20,6 +23,8 @@ import { ago } from '../lib/util';
 import { lost, reach, said, title, warn, words, type Action } from '../lib/safeArrival';
 import { ADDON_ENTRIES } from './extras/index';
 import { extraShown } from '../lib/sectionSwitches';
+import { Mo } from '../lib/motionKit';
+import { VibeSyncCard } from '../components/VibeSyncCard';
 
 type U = { id: string; name: string; handle: string } | null;
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
@@ -46,19 +51,23 @@ export function GlowExtras({ navigation }: any) {
     ...ADDON_ENTRIES.filter(e => e.module === 'glow').map(e => ({ k: e.flag, route: e.route, icon: e.icon, title: e.title, sub: e.sub })),
   ].filter(i => extra({ route: i.route, flag: i.k }));
   return <Screen><Header title={$t("app.screens.Addons.glow_extras", "Glow Extras")} sub={`${items.length} extras · little rituals that make Glow yours`} />
+    <QuestsCard />
     <ModuleLinks side="glow" navigation={navigation} />
+    <VibeSyncCard navigation={navigation} />
     <Card>{items.map(i => <Row key={i.route} icon={i.icon as any} title={i.title} sub={i.sub} onPress={() => navigation.navigate(i.route)} />)}
       {!items.length ? <Text style={T.small}>{$t("app.screens.Addons.extras_are_switched_off_right_now", "Extras are switched off right now.")}</Text> : null}</Card></Screen>;
 }
 export function HushExtras({ navigation }: any) {
   const sa = addon('hush.safeArrival');
+  const tileOn = useMotion('hush.r72_hush_settings_extra_tile_open'); const [tapped, setTapped] = useState(''); useFocusEffect(useCallback(() => { setTapped(''); }, []));   // R72 (OFF): the tile grows, then its screen opens
+  const open = (route: string) => { setTapped(route); if (tileOn) setTimeout(() => navigation.navigate(route), LEAVE_MS); else navigation.navigate(route); };
   return <Screen><Header title={$t("app.screens.Addons.hush_extras", "Hush Extras")} sub={$t("app.screens.Addons.practical_tools_for_your_people", "Practical tools for your people")} />
     <ModuleLinks side="hush" navigation={navigation} />
     <Card>
       {sa ? <Row icon="clock" title={$t("app.screens.Addons.safe_arrival", "Safe Arrival")} sub={$t("app.screens.Addons.check_in_when_you_get_there_or_your_peop", "Check in when you get there — or your people get a nudge")} onPress={() => navigation.navigate('SafeArrival')} /> : null}
       {addon('hush.pacts') ? <Row icon="check" title={$t("app.screens.Addons.pacts", "Pacts")} sub={$t("app.screens.Addons.shared_checklists_open_any_chat_pacts", "Shared checklists — open any chat › ⋯ › Pacts")} /> : null}
       {addon('hush.tab') ? <Row icon="cash" title={$t("app.screens.Addons.hush_tab", "Hush Tab")} sub={$t("app.screens.Addons.split_costs_in_a_chat_open_any_chat_hush", "Split costs in a chat — open any chat › ⋯ › Hush Tab")} /> : null}
-      {ADDON_ENTRIES.filter(e => e.module === 'hush' && extra(e)).map(e => <Row key={e.route} icon={e.icon as any} title={e.title} sub={e.needsConv ? `${e.sub} — open a chat › ⋯ › Extras` : e.sub} onPress={e.needsConv ? undefined : () => navigation.navigate(e.route)} />)}
+      {ADDON_ENTRIES.filter(e => e.module === 'hush' && extra(e)).map(e => <Ev key={e.route} motionKey="hush.r72_hush_settings_extra_tile_open" kind="rise" when={tapped === e.route} trigger={tapped === e.route}><Row icon={e.icon as any} title={e.title} sub={e.needsConv ? `${e.sub} — open a chat › ⋯ › Extras` : e.sub} onPress={e.needsConv ? undefined : () => open(e.route)} /></Ev>)}
     </Card></Screen>;
 }
 
@@ -72,7 +81,7 @@ export function DailySpark() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.Addons.daily_spark", "Daily Spark")} sub={d ? `${d.total} answer${d.total === 1 ? '' : 's'} today` : 'Today’s question'} />
     {!d ? <Wait err={err} retry={reload} /> : <>
-      <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.Addons.today", "TODAY ·")} {d.day}</Text><Text style={[T.h2, { marginTop: 6 }]}>{d.question}</Text></Card>
+      <Mo motionKey="glow.r72_glow_extras_spark_of_day_glint"><Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.Addons.today", "TODAY ·")} {d.day}</Text><Text style={[T.h2, { marginTop: 6 }]}>{d.question}</Text></Card></Mo>
       {!d.answered || edit ? <Card style={{ marginTop: S.md }}>
         <Field label={d.answered ? 'Edit your answer' : 'Your answer (others’ answers unlock after you post)'} value={txt} onChangeText={setTxt} multiline maxLength={280} placeholder={$t("app.screens.Addons.keep_it_real", "Keep it real…")} />
         <Btn title={busy ? 'Posting…' : d.answered ? 'Save' : 'Post answer'} disabled={busy || !txt.trim()} onPress={send} />
@@ -129,7 +138,7 @@ export function Kudos() {
         <Field label={$t("app.screens.Addons.to_id", "To (@ID)")} value={to} onChangeText={setTo} autoCapitalize="none" placeholder="@name" />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{Object.entries(d.kinds).map(([k, l]) => <Chip key={k} label={l} active={kind === k} onPress={() => setKind(k)} />)}</View>
         <Field label={$t("app.screens.Addons.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={140} placeholder={$t("app.screens.Addons.your_tips_saved_my_trip", "Your tips saved my trip")} />
-        <Btn title={busy ? 'Sending…' : 'Send kudos'} icon="heart" disabled={busy || to.trim().length < 2 || d.left < 1} onPress={give} />
+        <Mo motionKey="glow.r72_squad_moods_hoods_kudos_card_slide" trigger={d.left}><Btn title={busy ? 'Sending…' : 'Send kudos'} icon="heart" disabled={busy || to.trim().length < 2 || d.left < 1} onPress={give} /></Mo>
       </Card>
       <CollapsibleSection screen="Kudos" id="kudos-board-this-week" index={0} title={$t("app.screens.Addons.kudos_board_this_week", "Kudos Board · this week")}><Card>{d.board.map((b, i) => <Row key={b.user?.id ?? i} icon="star" tint={i < 3 ? C.tangerine : C.violet} title={`${i + 1}. ${b.user?.name}`} sub={b.user?.handle} right={<Tag label={String(b.count)} />} />)}
         {!d.board.length ? <Text style={T.small}>{$t("app.screens.Addons.no_kudos_this_week_yet_be_the_first", "No kudos this week yet — be the first.")}</Text> : null}</Card></CollapsibleSection>
@@ -154,7 +163,7 @@ function PactsScreen({ route }: any) {
       <Field label={$t("app.screens.Addons.items_one_per_line", "Items (one per line)")} value={items} onChangeText={setItems} multiline placeholder={'Book train\nPack sunscreen'} />
       <Btn title={$t("app.screens.Addons.create_pact", "Create Pact")} icon="check" disabled={!title.trim()} onPress={make} />
     </Card>
-    {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Card key={p.id} style={{ marginTop: S.md }}>
+    {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Ev key={p.id} motionKey="hush.r72_hush_extras_pact_signed_seal" kind="stamp"><Card style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{p.title}</Text><Tag label={`${p.done}/${p.total}`} color={p.done === p.total && p.total ? C.money : C.violet} /></View>
       {p.items.map(i => <Pressable key={i.id} {...HOLDS} onPress={() => act(p, { toggle: i.id })} accessibilityRole="checkbox" accessibilityState={{ checked: i.done }} aria-checked={i.done} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 }}>
         <View style={{ width: 22, height: 22, borderRadius: 6, borderWidth: 2, borderColor: i.done ? C.money : C.line, backgroundColor: i.done ? C.money : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{i.done ? <Text style={{ color: '#fff', fontWeight: '700' }}>✓</Text> : null}</View>
@@ -163,7 +172,7 @@ function PactsScreen({ route }: any) {
       </Pressable>)}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}><View style={{ flex: 1 }}><Field value={adds[p.id] ?? ''} onChangeText={t => setAdds({ ...adds, [p.id]: t })} placeholder={$t("app.screens.Addons.add_an_item", "Add an item")} /></View>
         <Btn small title={$t("app.screens.Addons.add", "Add")} disabled={!(adds[p.id] ?? '').trim()} onPress={() => { act(p, { add: adds[p.id] }); setAdds({ ...adds, [p.id]: '' }); }} style={{ marginBottom: 12 }} /></View>
-    </Card>)}
+    </Card></Ev>)}
     {d && !d.length ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Addons.no_pacts_in_this_chat_yet", "No Pacts in this chat yet.")}</Text> : null}
   </Screen>{toast}</View>;
 }
@@ -179,7 +188,7 @@ function HushTabScreen({ route }: any) {
     call('POST', `/addons/convs/${cid}/tabs`, { title: title.trim(), amount: minor }).then(() => { setTitle(''); setAmt(''); reload(); show('Added and split equally'); }).catch(e => show(e.message, 'err')); };
   const settle = (t: TabT, uid?: string) => call('POST', `/addons/tabs/${t.id}/settle${uid ? `?uid=${uid}` : ''}`).then(() => { reload(); show('Marked settled'); }).catch(e => show(e.message, 'err'));
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.Addons.hush_tab", "Hush Tab")} sub={$t("app.screens.Addons.who_paid_who_owes_no_money_moves_here", "Who paid, who owes — no money moves here")} />
+    <Ev motionKey="hush.r72_hush_chats_hush_header_calm_in" kind="rise"><Header title={$t("app.screens.Addons.hush_tab", "Hush Tab")} sub={$t("app.screens.Addons.who_paid_who_owes_no_money_moves_here", "Who paid, who owes — no money moves here")} /></Ev>
     {d ? <Card style={{ backgroundColor: d.myNet >= 0 ? C.mintSoft : '#FFE9EC' }}><Text style={T.tiny}>{$t("app.screens.Addons.your_balance_in_this_chat", "YOUR BALANCE IN THIS CHAT")}</Text>
       <Text style={[T.h2, { marginTop: 4 }]}>{d.myNet === 0 ? 'All square' : d.myNet > 0 ? `You’re owed ${money(d.myNet, 'INR')}` : `You owe ${money(-d.myNet, 'INR')}`}</Text></Card> : null}
     <Card style={{ marginTop: S.md }}>
@@ -244,7 +253,7 @@ export function SafeArrival() {
       {choose ? <Btn small kind="ghost" title={$t("app.screens.Addons.back", "Back")} onPress={() => setChoose(false)} style={{ marginTop: 8 }} /> : null}
       {choose ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Addons.safe_runs_on", "The one that is running goes on until the new one has started.")}</Text> : null}
     </Card>}
-    {d?.watching.length ? <Section title={$t("app.screens.Addons.you_re_watching", "You’re watching")}><Card>{d.watching.map(s => <Row key={s.id} icon={s.status === 'alerted' ? 'flag' : 'clock'} tint={s.status === 'alerted' ? C.danger : C.violet}
-      title={`${s.user?.name}${s.status === 'alerted' ? ' — overdue' : ''}`} sub={`Due ${when(s.dueAt)}${s.note ? ' · ' + s.note : ''}`} />)}</Card></Section> : null}
+    {d?.watching.length ? <Section title={$t("app.screens.Addons.you_re_watching", "You’re watching")}><Card>{d.watching.map(s => <Ev key={s.id} motionKey="hush.r72_orbit_location_sharing_arrival_path_draw" kind="rise"><Row icon={s.status === 'alerted' ? 'flag' : 'clock'} tint={s.status === 'alerted' ? C.danger : C.violet}
+      title={`${s.user?.name}${s.status === 'alerted' ? ' — overdue' : ''}`} sub={`Due ${when(s.dueAt)}${s.note ? ' · ' + s.note : ''}`} /></Ev>)}</Card></Section> : null}
   </Screen>{toast}</View>;
 }

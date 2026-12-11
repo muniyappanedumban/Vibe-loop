@@ -54,7 +54,7 @@ Data download and people who left (5 Dec 2026): the download (GET /me/export) ke
 | Devices / sessions | `auth_sessions`, `push_tokens`, `device_keys` | Sign-in, push, E2EE | Until revoked | yes (devices) | yes |
 | KYC: legal name, PAN, bank, VPA (encrypted) | `creator_kyc` | Payouts | UNKNOWN (tax law: keep money records) | UNKNOWN | UNKNOWN |
 | Payments, orders, ledger | money tables | Money, tax | Kept for tax law (RUNBOOK §5) | partial | kept |
-| Analytics: active days, post views, usage minutes, search history | `active_days`, `post_views`, `usage_days`, `search_history` | Ranking, wellbeing, dashboards | No rule | no (yes after PR #80) | **no: all four stay (finding F1, fixed by PR #80)** |
+| Analytics: active days, post views, usage minutes, search history | `active_days`, `post_views`, `usage_days`, `search_history` | Ranking, wellbeing, dashboards | No rule | yes (`activity` in /me/export) | **yes: all four erased** (F1 fixed; routes_trust PURGE_DELETE, proven by tests/test_dpdp.py, which erases a person and counts 0 rows in each, 5 Dec 2026) |
 | Guardian consent, nominee | KV `guardian`, `settings.nominee` | DPDP s9 / s14 | Until deletion | yes (consent record) | yes (PR #80) |
 | Audit log | `audit_log` | Accountability | No rule | no | no (by design) |
 
@@ -62,7 +62,7 @@ Data download and people who left (5 Dec 2026): the download (GET /me/export) ke
 
 | # | Finding | Owner suggestion |
 |---|---|---|
-| F1 | `routes_trust.purge_user` anonymises the `users` row instead of deleting it, so `ON DELETE CASCADE` never runs. Tables missing from `PURGE_DELETE` therefore survive erasure: `active_days`, `post_views`, `usage_days`, `search_history`, `security_events`, `status_views`, `wellbeing_prefs`, and probably other add-on tables (UNKNOWN: a full audit is needed). None of the analytics tables is in the data export. **Fix in PR #80** (PRIV-1: purges them and adds `activity` to the export) | dendo-ea |
+| F1 | `routes_trust.purge_user` anonymises the `users` row instead of deleting it, so `ON DELETE CASCADE` never runs. Tables missing from `PURGE_DELETE` therefore survive erasure: `active_days`, `post_views`, `usage_days`, `search_history`, `security_events`, `status_views`, `wellbeing_prefs`, and probably other add-on tables (UNKNOWN: a full audit is needed). None of the analytics tables is in the data export. **FIXED** (PRIV-1): the four analytics tables and `security_events` are in `PURGE_DELETE`, and every other table that points at the person is cleared by `erase_steps` (all user foreign keys, not a hand list); `activity` is in the export. Proof: tests/test_dpdp.py (erasure leaves 0 rows in all five), checked 5 Dec 2026 on joined-c2 | dendo-ea |
 | F2 | No HSTS on API and admin hosts | infra (Caddy `header Strict-Transport-Security`) |
 | F3 | 2FA not mandatory for staff accounts | backend + admin |
 | F4 | No EXIF/GPS stripping on uploaded photos, so posted photos may reveal home location | backend media pipeline |

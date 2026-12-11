@@ -32,6 +32,7 @@ from .ratelimit import client_ip, enforce_write
 from .security import audit, current_user
 from .perms import perm
 
+from . import claude_ai  # noqa: F401,E402  registers features.saathiClaude (OFF)
 router = APIRouter()
 from .config_resolver import BASE
 BASE["features"].setdefault("chatbot", False)   # R44 item 10: the chatbot section's master switch, OFF by default; Saathi lives under it
@@ -112,7 +113,7 @@ def start(b: NewIn, req: Request, u: M.User = Depends(current_user), db: Session
     _on(db, u)
     if not settings(db)["enabled"]: raise HTTPException(403, "Saathi is switched off right now — use Help or Speak Up")
     from .ai_stop import refuse, refuse_own
-    refuse_own(u); refuse(db); enforce_write("assistant", u.id, client_ip(req))
+    refuse_own(u); refuse(db); enforce_write("assistant", u.id, client_ip(req)); from .ai_stop import spend; spend(db, u, "saathi")
     cid = "asc_" + uuid.uuid4().hex[:16]; lang = b.lang.lower() if b.lang.lower() in LABEL else "en"
     from .config_resolver import english_only_now
     if english_only_now(db): lang = "en"      # R100: English only while languagePacks is OFF
@@ -158,7 +159,14 @@ def message(cid: str, b: MsgIn, req: Request, u: M.User = Depends(current_user),
         if ws and found: v["last"] = {"w": ws, "s": [x["slug"] for x in found]}
         if found:
             parts.append(_t("articles", lang)); reply["articles"] = [{"slug": x["slug"], "title": x["title"]} for x in found]
-        else:
+        ai = None
+        from .realtime import feature as _feat
+        if _feat(db, u, "saathiClaude"):      # owner 5 Dec: Claude Haiku 5.5 for what the help pages don't answer (OFF; the plug must be on too)
+            from .ai_stop import spend; from . import claude_ai
+            if claude_ai.config(db): spend(db, u, "saathi"); ai = claude_ai.help_reply(db, text, [x["title"] for x in found], lang)
+        if ai:
+            parts.append(ai); reply["ai"] = True; reply["offerHandover"] = True
+        elif not found:
             parts.append(_t("noanswer", lang)); reply["offerHandover"] = True
     reply["text"] = "\n".join(parts); reply["intent"] = kind
     v["messages"].append({k: reply[k] for k in ("from", "text", "at", "intent")}); v["messages"] = v["messages"][-KEEP:]; v["at"] = M.now_ms()

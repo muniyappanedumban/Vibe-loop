@@ -90,11 +90,48 @@ def _loops(db, u, q, limit):
     from .routes_search2 import loops
     return [(l.id, l.title, l.template, [l.title], {}) for l in loops(db, u, q, limit)]
 
-FINDERS = {"people": _people, "posts": _posts, "tags": _tags, "hoods": _hoods, "loops": _loops}
+def _like(q: str) -> str: return "%" + re.sub(r"([\\%_])", r"\\\1", q) + "%"
+
+def _jobs(db, u, q, limit):
+    """Gap L362: open jobs in Glow (hiring_jobs: open, deadline ahead, for Glow or both). Jobs are 18+ (routes_hiring._adult); never a job by
+    someone blocked either way, suspended, leaving or deactivated, nor of a business suspended, rejected or whose owner is away (vibeloop4)."""
+    from sqlalchemy import select, or_
+    from .models_hiring import Job
+    from . import models_ads as A
+    from .leaving import away_sql
+    from .routes_trust import is_teen
+    if is_teen(u): return []
+    ok_orgs = select(A.Advertiser.id).where(A.Advertiser.status.not_in(("suspended", "rejected")), away_sql(A.Advertiser.owner_id, u.id),
+                                            A.Advertiser.owner_id.not_in(select(M.User.id).where(M.User.suspended == True)))      # noqa: E712
+    rows = db.scalars(select(Job).where(Job.status == "open", Job.deadline_at > M.now_ms(), Job.platform.in_(("glow", "both")),
+                                        away_sql(Job.poster_id, u.id), Job.poster_id.not_in(select(M.User.id).where(M.User.suspended == True)),      # noqa: E712
+                                        or_(Job.org_id.is_(None), Job.org_id.in_(ok_orgs)),
+                                        or_(Job.title.ilike(_like(q), escape="\\"), Job.category.ilike(_like(q), escape="\\"), Job.location.ilike(_like(q), escape="\\")))
+                      .order_by(Job.at.desc()).limit(limit * 2)).all()
+    return [(j.id, j.title, " · ".join(x for x in (j.location, j.work_mode) if x), [j.title, j.category, j.location], {"at": j.at}) for j in rows]
+
+def _businesses(db, u, q, limit):
+    """Gap L362: businesses with a live public page (business_page.py, KV biz_prof live; a page may be unverified, it says so), by name; never one
+    whose owner is blocked either way, suspended, leaving or deactivated (vibeloop4)."""
+    from sqlalchemy import select
+    from . import models_ads as A
+    from .leaving import away_sql
+    rows = db.execute(select(A.Advertiser.id, A.Advertiser.business_name, M.KV.value).join(M.KV, (M.KV.ns == "biz_prof") & (M.KV.key == A.Advertiser.id))
+                      .where(A.Advertiser.status.in_(("pending", "verified")), A.Advertiser.business_name.ilike(_like(q), escape="\\"),
+                             away_sql(A.Advertiser.owner_id, u.id), A.Advertiser.owner_id.not_in(select(M.User.id).where(M.User.suspended == True)))      # noqa: E712
+                      .limit(limit * 2)).all()
+    return [(i, name, "@" + str(v.get("handle")) if v.get("handle") else "", [name, str(v.get("handle") or "")], {}) for i, name, v in rows if isinstance(v, dict) and v.get("live")]
+
+FINDERS = {"people": _people, "posts": _posts, "tags": _tags, "hoods": _hoods, "loops": _loops, "jobs": _jobs, "businesses": _businesses}
 MODULE_TYPES = {"glow": ("people", "posts", "tags", "loops"), "hush": ("people", "hoods")}
+MORE = ("jobs", "businesses")      # gap L362, Glow only, while features.searchMoreTypes is on (OFF)
+
+def module_types(db: Session, u: M.User, module: str) -> tuple:
+    from .realtime import feature
+    return MODULE_TYPES[module] + (MORE if module == "glow" and feature(db, u, "searchMoreTypes") is True else ())
 
 
-FILTERS = {"people": ("verified", "following", "state"), "posts": ("following", "since", "kind", "category", "sort"), "tags": (), "hoods": (), "loops": ()}
+FILTERS = {"people": ("verified", "following", "state"), "posts": ("following", "since", "kind", "category", "sort"), "tags": (), "hoods": (), "loops": (), "jobs": (), "businesses": ()}
 
 def applicable(type: str, module: str) -> list[str]:
     """Only filters that make sense for the chosen tab (spec §8)."""
@@ -113,18 +150,18 @@ def _keep(db: Session, u: M.User, x: dict, flt: dict, following: set) -> bool:
         if flt.get("category") and (x.get("category") or "").lower() != flt["category"].lower(): return False
     return True
 
-def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int, flt: dict | None = None) -> dict:
-    flt = {k: v for k, v in (flt or {}).items() if v not in (None, "", False)}
-    nq = n3(q)
-    if not nq: raise HTTPException(400, "Empty query")
-    if any(r and r in nq for r in restricted(db, module)):
-        return {"q": q, "normalized": nq, "expandedWith": [], "results": [], "related": [], "restricted": True}
+def _expansions(db: Session, u: M.User, nq: str, module: str) -> list[str]:
+    """Synonyms and the Latin spelling of the query, never through a word that can't be typed (restricted, or sensitive under safe search)."""
     from .indic_search import more
     from .safe_search import active, sensitive_terms
     no = [w for w in restricted(db, module) + (sensitive_terms(db) if active(db, u) else []) if w]      # what can't be typed isn't reached through another word either
     syn = [x for x in expand(db, nq, module) if not any(w in n3(x) for w in no)]
     syn += [x for x in more(db, u, nq, no) if x not in syn]      # its Latin spelling (OFF)
-    types = [t for t in MODULE_TYPES[module] if type in ("all", t)]
+    return syn
+
+
+def _collect(db: Session, u: M.User, q: str, nq: str, types: list[str], syn: list[str], limit: int) -> dict:
+    """Every finder for every term; each result keeps its best match level."""
     from .routes_search2 import norm
     raw = norm(q); best: dict = {}      # raw: with the joiners that Malayalam and Marathi names are stored with
     for t in types:
@@ -135,31 +172,56 @@ def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int, flt:
                 k = (t, rid)
                 if k not in best or RANK[lv] < RANK[best[k]["match"]]:
                     best[k] = {"type": t, "id": rid, "title": title, "sub": sub, "match": lv, **extra}
-    if module == "hush" and (ids := [i for t, i in best if t == "people"]):      # hidden in Hush: friends only, as GET /users/lookup
-        from sqlalchemy import select
-        from .routes_chat import prof
-        mine = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(ids))))
-        for x in db.scalars(select(M.User).where(M.User.id.in_(ids))):
-            if prof(x)["hidden"] and x.id not in mine: del best["people", x.id]
-    if flt:
-        from sqlalchemy import select as _sel
-        following = set(db.scalars(_sel(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))) if flt.get("following") else set()
-        best = {k: v for k, v in best.items() if _keep(db, u, v, flt, following)}
-    sort = flt.get("sort", "relevant")
+    return best
+
+
+def _hide_in_hush(db: Session, u: M.User, best: dict) -> None:
+    """Hidden in Hush: friends only, as GET /users/lookup."""
+    if not (ids := [i for t, i in best if t == "people"]): return
+    from sqlalchemy import select
+    from .routes_chat import prof
+    mine = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(ids))))
+    for x in db.scalars(select(M.User).where(M.User.id.in_(ids))):
+        if prof(x)["hidden"] and x.id not in mine: del best["people", x.id]
+
+
+def _ordered(db: Session, u: M.User, nq: str, best: dict, types: list[str], module: str, sort: str) -> list[dict]:
     key = {"relevant": lambda x: (RANK[x["match"]], types.index(x["type"])),
            "recent": lambda x: (types.index(x["type"]), -x.get("at", 0)),
            "popular": lambda x: (types.index(x["type"]), -x.get("popularity", 0))}[sort]
     items = sorted(best.values(), key=key)
     if module == "glow" and sort == "relevant":
         from . import ai_search; items = ai_search.reorder(db, u, nq, items, RANK, types)   # R71: learned order inside a match level (OFF)
+    return items
+
+
+def _strong_weak(items: list[dict]) -> tuple[list[dict], list[dict]]:
     strong = [x for x in items if x["match"] not in ("typo",) and not (x["match"] == "synonym" and any(y["match"] == "exact" for y in items))]
     weak = [x for x in items if x not in strong]
     if not strong: strong, weak = [], items  # nothing really matched: everything found is shown as related, apart
+    return strong, weak
+
+
+def run(db: Session, u: M.User, q: str, type: str, module: str, limit: int, flt: dict | None = None) -> dict:
+    flt = {k: v for k, v in (flt or {}).items() if v not in (None, "", False)}
+    nq = n3(q)
+    if not nq: raise HTTPException(400, "Empty query")
+    if any(r and r in nq for r in restricted(db, module)):
+        return {"q": q, "normalized": nq, "expandedWith": [], "results": [], "related": [], "restricted": True}
+    syn = _expansions(db, u, nq, module)
+    types = [t for t in module_types(db, u, module) if type in ("all", t)]
+    best = _collect(db, u, q, nq, types, syn, limit)
+    if module == "hush": _hide_in_hush(db, u, best)
+    if flt:
+        from sqlalchemy import select as _sel
+        following = set(db.scalars(_sel(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))) if flt.get("following") else set()
+        best = {k: v for k, v in best.items() if _keep(db, u, v, flt, following)}
+    strong, weak = _strong_weak(_ordered(db, u, nq, best, types, module, flt.get("sort", "relevant")))
     return {"q": q, "normalized": nq, "expandedWith": syn, "results": strong[:limit * len(types)], "related": weak[:limit],
             "filters": {"applicable": applicable(type, module), "applied": flt}}
 
 @router.get("/search/v3")
-def search_v3(req: Request, q: str = Query(..., min_length=1, max_length=60), type: Literal["all", "people", "posts", "tags", "hoods", "loops"] = "all",
+def search_v3(req: Request, q: str = Query(..., min_length=1, max_length=60), type: Literal["all", "people", "posts", "tags", "hoods", "loops", "jobs", "businesses"] = "all",
               module: Literal["glow", "hush"] = "glow", limit: int = Query(10, ge=1, le=40), save: bool = False, private: bool = False,
               verified: bool = False, following: bool = False, state: str | None = Query(None, pattern=r"^[A-Za-z]{2,4}$"),
               since: int | None = Query(None, ge=1, le=3650), kind: str | None = Query(None, pattern=r"^(thought|photo|carousel|motion|audio)$"),

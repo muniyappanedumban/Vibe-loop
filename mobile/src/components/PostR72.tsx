@@ -1,0 +1,101 @@
+// R72 slice 3 round 2 (vibeloop7), on a Drop's own page, each behind its own admin switch (OFF = nothing here):
+// photoTags: people tagged on a photo. The tagged person must approve before anyone else sees it, and can take it off any time.
+//   The author taps the picture where the person is, types their @ID and sends the request.
+// reposts: a repost shows the original Drop peeking behind it, credited to its author, only while the author still allows it;
+//   the author turns reposts on or off for this Drop; others repost when it is allowed.
+import { t as $t, useSwitch } from '../lib/config';
+import React, { useEffect, useState } from 'react';
+import { View, Text, Pressable, Image, StyleSheet } from 'react-native';
+import { Mo } from '../lib/motionKit';
+import { call, online, useSession } from '../lib/api';
+import { C, S, T } from '../theme/tokens';
+import { Btn, Card, Field } from './UI';
+import { mediaUri } from '../screens/Studio';
+import { tagSpot } from '../lib/tagSpot';
+import type { Post } from '../store/useSocial';
+
+type Tag = { userId: string; handle: string | null; name: string | null; x: number; y: number; status: 'pending' | 'approved' };
+
+export function PhotoTags({ p, navigation, show }: { p: Post; navigation: any; show: (m: string, k?: 'ok' | 'err') => void }) {
+  const on = useSwitch('photoTags'); const me = useSession(x => x.activeId);
+  const [tags, setTags] = useState<Tag[]>([]); const [n, setN] = useState(0); const [at, setAt] = useState<{ x: number; y: number } | null>(null); const [who, setWho] = useState(''); const [w, setW] = useState(0);
+  const photo = p.mediaUrl && (p as any).mediaKind !== 'video' ? mediaUri(p.mediaUrl) : null;
+  const load = () => { if (online()) call<{ items: Tag[] }>('GET', `/posts/${p.id}/tags`).then(r => setTags(r.items)).catch(() => setTags([])); };
+  useEffect(() => { if (on && photo) load(); }, [on, p.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+  if (!on || !photo) return null;
+  const mine = !!p.mine;
+  const ask = async () => {
+    if (!at || !who.trim()) return;
+    try { const u = await call<any>('GET', `/users/lookup?handle=${encodeURIComponent(who.trim().replace(/^@/, ''))}`);
+      await call('POST', `/posts/${p.id}/tags`, { userId: u.id, x: at.x, y: at.y }); setWho(''); setAt(null); setN(x => x + 1); show($t("app.components.PostR72.tag_sent", "Asked. The tag shows once they approve it")); load(); }
+    catch (e: any) { show(e?.message ?? 'Not tagged', 'err'); }
+  };
+  const act = (uid: string, how: 'approve' | 'remove') => (how === 'approve' ? call('POST', `/posts/${p.id}/tags/${uid}/approve`) : call('DELETE', `/posts/${p.id}/tags/${uid}`)).then(() => { setN(x => x + 1); load(); }).catch((e: any) => show(e?.message ?? 'Failed', 'err'));
+  const mineWaiting = tags.find(t => t.userId === me && t.status === 'pending');
+  if (!tags.length && !mine) return null;
+  return (
+    <Card style={{ marginTop: S.sm }}>
+      <Text style={T.tiny}>{$t("app.components.PostR72.in_this_photo", "IN THIS PHOTO")}</Text>
+      {mine ? <Pressable onLayout={e => setW(e.nativeEvent.layout.width)} onPress={(e: any) => w && setAt(tagSpot(e?.nativeEvent, w))} accessibilityRole="button" accessibilityLabel={$t("app.components.PostR72.tap_where", "Tap where the person is")} style={{ marginTop: 6 }}>
+        <Image source={{ uri: photo }} style={{ width: '100%', aspectRatio: 1, borderRadius: 12 }} />
+        {tags.map(t => <View key={t.userId} pointerEvents="none" style={[s.dot, { left: t.x * w - 6, top: t.y * w - 6, opacity: t.status === 'approved' ? 1 : 0.5 }]} />)}
+        {at ? <View pointerEvents="none" style={{ position: 'absolute', left: at.x * w - 9, top: at.y * w - 9 }}><Mo motionKey="glow.r72_glow_feed_tag_people_dot" now trigger={`${at.x},${at.y}`} key={`${at.x},${at.y}`}><View style={[s.dot, { position: 'relative', width: 18, height: 18, borderRadius: 9 }]} /></Mo></View> : null}
+      </Pressable> : null}
+      {mine && at ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={who} onChangeText={setWho} placeholder={$t("app.components.PostR72.their_id", "Their @ID")} maxLength={40} /></View><Btn small title={$t("app.components.PostR72.ask", "Ask to tag")} onPress={ask} /></View> : mine ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.components.PostR72.tap_to_tag", "Tap the picture to tag someone. They approve it first.")}</Text> : null}
+      <Mo motionKey="glow.r72_glow_feed_tag_people_dot" trigger={n} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
+        {tags.map(t => <View key={t.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Pressable onPress={() => navigation.navigate('CreatorProfile', { id: t.userId })} accessibilityRole="button"><Text style={[T.small, { fontWeight: '700', color: C.ink }]}>{t.handle ?? t.name}{t.status === 'pending' ? ` ${$t("app.components.PostR72.waiting", "(waiting)")}` : ''}</Text></Pressable>
+          {mine || t.userId === me ? <Pressable onPress={() => act(t.userId, 'remove')} accessibilityRole="button" hitSlop={6}><Text style={T.tiny}>{$t("app.components.PostR72.remove", "Remove")}</Text></Pressable> : null}
+        </View>)}
+      </Mo>
+      {mineWaiting ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn small title={$t("app.components.PostR72.approve", "Show me tagged")} onPress={() => act(mineWaiting.userId, 'approve')} /><Btn small kind="ghost" title={$t("app.components.PostR72.decline", "No thanks")} onPress={() => act(mineWaiting.userId, 'remove')} /></View> : null}
+    </Card>
+  );
+}
+
+export function Reposts({ p, navigation, show }: { p: Post; navigation: any; show: (m: string, k?: 'ok' | 'err') => void }) {
+  const on = useSwitch('reposts'); const of = (p as any).canvas?.repostOf as string | undefined;
+  const [orig, setOrig] = useState<{ post: any; author: { id: string; handle: string; name: string } } | null | 'gone'>(null);
+  const [allow, setAllow] = useState<boolean>((p as any).canvas?.allowReposts === true); const [busy, setBusy] = useState(false);
+  const [canRepost, setCanRepost] = useState(false);   // the server says (own Drop, reposts off, a minor author, a block: no button)
+  useEffect(() => { setCanRepost(false); if (on && !of && !p.mine && online()) call<{ canRepost: boolean }>('GET', `/posts/${p.id}/repost-info`).then(r => setCanRepost(r.canRepost === true)).catch(() => setCanRepost(false)); }, [on, p.id, of]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setOrig(null); if (on && of && online()) call<any>('GET', `/posts/${p.id}/repost-of`).then(setOrig).catch(() => setOrig('gone')); }, [on, p.id, of]);
+  if (!on) return null;
+  const flip = () => { setBusy(true); call('PUT', `/posts/${p.id}/reposts`, { allow: !allow }).then(() => setAllow(!allow)).catch((e: any) => show(e?.message ?? 'Failed', 'err')).finally(() => setBusy(false)); };
+  const repost = () => { setBusy(true); call<any>('POST', `/posts/${p.id}/repost`, { text: '' }).then(r => { show($t("app.components.PostR72.reposted", "Reposted")); navigation.navigate('PostDetail', { id: r.id }); }).catch((e: any) => show(e?.message ?? 'Not reposted', 'err')).finally(() => setBusy(false)); };
+  return (
+    <View style={{ marginTop: S.sm }}>
+      {of ? (orig === 'gone' ? <Card><Text style={T.small}>{$t("app.components.PostR72.original_gone", "The original Drop isn't available any more.")}</Text></Card>
+        : orig ? <Mo motionKey="glow.r72_glow_feed_reshare_stack_peek">
+          <View style={s.peekBack} />
+          <Card onPress={() => navigation.navigate('PostDetail', { id: orig.post.id })}>
+            <Text style={T.tiny}>{$t("app.components.PostR72.reposted_from", "REPOSTED FROM {who}").replace('{who}', orig.author.handle)}</Text>
+            {orig.post.mediaUrl ? <Image source={{ uri: mediaUri(orig.post.mediaUrl)! }} style={{ width: '100%', height: 160, borderRadius: 12, marginTop: 6 }} /> : null}
+            <Text style={[T.body, { marginTop: 6 }]} numberOfLines={3}>{orig.post.text}</Text>
+          </Card></Mo> : null) : null}
+      {!of && p.mine ? <Btn small kind="ghost" disabled={busy} title={allow ? $t("app.components.PostR72.reposts_on", "Reposts allowed. Tap to stop") : $t("app.components.PostR72.reposts_off", "Allow reposts of this Drop")} onPress={flip} style={{ marginTop: 6 }} /> : null}
+      {!of && !p.mine && canRepost ? <Btn small kind="ghost" disabled={busy} title={$t("app.components.PostR72.repost", "Repost")} onPress={repost} style={{ marginTop: 6 }} /> : null}
+    </View>
+  );
+}
+
+const s = StyleSheet.create({
+  dot: { position: 'absolute', width: 12, height: 12, borderRadius: 6, backgroundColor: '#fff', borderWidth: 2, borderColor: C.violet },
+  peekBack: { position: 'absolute', left: 10, right: -6, top: -6, bottom: 6, borderRadius: 18, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, transform: [{ rotate: '2deg' }] },
+});
+
+/** duckCurve (needs videoTimeline): how far the music goes down under your voice when the video is rendered on the server. */
+export function DuckPicker({ postId }: { postId: string }) {
+  const on = useSwitch('duckCurve'); const [lvl, setLvl] = useState<'light' | 'normal' | 'strong' | null>(null); const [err, setErr] = useState<string | null>(null);
+  useEffect(() => { if (on && online()) call<{ level: any }>('GET', `/posts/${postId}/timeline/duck`).then(r => setLvl(r.level)).catch(() => setLvl('normal')); }, [on, postId]);
+  if (!on || !lvl) return null;
+  const pick = (l: 'light' | 'normal' | 'strong') => { const was = lvl; setLvl(l); setErr(null); call('PUT', `/posts/${postId}/timeline/duck`, { level: l }).catch((e: any) => { setLvl(was); setErr(e?.message ?? 'Not saved'); }); };
+  const names = { light: $t("app.components.PostR72.duck_light", "A little"), normal: $t("app.components.PostR72.duck_normal", "Normal"), strong: $t("app.components.PostR72.duck_strong", "A lot") };
+  return <View style={{ marginVertical: S.sm }}>
+    <Text style={T.tiny}>{$t("app.components.PostR72.duck_title", "MUSIC GOES DOWN WHEN YOU SPEAK")}</Text>
+    <Mo motionKey="glow.r72_flicks_video_volume_duck_curve" trigger={lvl} style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+      {(['light', 'normal', 'strong'] as const).map(l => <Btn key={l} small kind={lvl === l ? 'ink' : 'ghost'} title={names[l]} onPress={() => pick(l)} />)}
+    </Mo>
+    {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+  </View>;
+}

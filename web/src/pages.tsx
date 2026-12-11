@@ -2,6 +2,8 @@ import { firstPicture } from './firstPicture';
 import { mayOpen } from './roleMenu';
 import { HolidayNote } from './holidays';
 import { useEffect, useState, type FormEvent, type MouseEvent, useMemo } from 'react';
+import { pageOn } from './roleMenu';
+import { brandSwitchOn, savedBrand, saveBrand, current, byBrand, ALL } from './brandModel';
 import { Logo } from './brand';
 import { GoogleSignIn } from './googleSignIn';
 import { Icon } from './icons';
@@ -33,7 +35,7 @@ import { STAGES, STAGE_LABEL, canSetStage, hasStages, stageError, stageOf, stage
 import { dailyRows } from './csv';
 import { LookPicker } from './looks';
 import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativeTools';
-import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, useAction, useLoad } from './ui';
+import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go } from './router';
 import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type Sort, type SortKey } from './tableSort';
@@ -55,6 +57,9 @@ const CAMPAIGN_ACTION = {
   submit: (id: string) => api(`/business/campaigns/${id}/submit`, { method: 'POST' }),
 } as const;
 type CampaignAction = keyof typeof CAMPAIGN_ACTION;
+/** R169 InsightFlow: the kinds of numbers on this page (server METRIC_KINDS). */
+const KIND_NOTE = 'Counted by VibeLoop: impressions, clicks, views, completions, reach and spend. Linked to your ad by our rules: leads, installs and sales. Worked out in advance: quotes and audience sizes.';
+
 export function SignIn() {
   const [step, setStep] = useState<SignInStep>({ kind: 'ask', method: 'code' });
   const [ident, setIdent] = useState(''); const [password, setPassword] = useState(''); const [code, setCode] = useState('');
@@ -193,7 +198,7 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
         const spent = cs.reduce((s, c) => s + c.spent, 0), t = delivered(cs);
         return (<>
           <div className="stats">
-            <Stat label="Ad wallet" value={rupees(adv.wallet)} note="Prepaid, credited only after the payment provider confirms" />
+            <Stat label="Ad wallet" value={rupees(adv.wallet)} note="Prepaid top-ups (added once the payment provider confirms) and any promo credit; it pays for ads only" />
             <Stat label="Running / scheduled" value={live.length} />
             <Stat label="Total spend" value={rupees(spent)} />
             <Stat label="Impressions" value={num(t.impressions)} note={[`Clicks ${num(t.clicks)}`, t.ctr && `CTR ${t.ctr}`, hiddenNote(t.hidden)].filter(Boolean).join(' · ')} />
@@ -312,7 +317,7 @@ function CampaignTable({ cs, minBudget, onChanged }: { cs: Campaign[]; minBudget
       <tbody>{rows.map(c => (
         <tr key={c.id}><td><input type="checkbox" aria-label={`Select ${c.name}`} checked={sel.includes(c.id)} onChange={e => setSel(e.target.checked ? [...sel, c.id] : sel.filter(x => x !== c.id))} /></td>
           <td><a href={`#/campaigns/${c.id}`}>{c.name}</a><div className="muted small">{c.objective.replace('_', ' ')} · {c.pricing.toUpperCase()}</div></td>
-          <td><Status s={c.status} /></td><td>{canEditBudget(c.status) ? <BudgetCell c={c} minBudget={minBudget} onSaved={() => onChanged?.()} /> : rupees(c.budget)}</td><td>{rupees(c.spent)}</td><td>{num(c.impressions)}</td>
+          <td><Status s={statusOf(c)} /></td><td>{canEditBudget(c.status) ? <BudgetCell c={c} minBudget={minBudget} onSaved={() => onChanged?.()} /> : rupees(c.budget)}</td><td>{rupees(c.spent)}</td><td>{num(c.impressions)}</td>
           <td>{c.ctr == null ? '—' : `${(c.ctr * 100).toFixed(2)}%`}</td><td className="small">{day(c.startAt)} – {day(c.endAt)}</td></tr>))}</tbody>
       </table></div>
     </div>
@@ -345,6 +350,9 @@ export function Campaigns({ adv }: { adv?: Advertiser } = {}) {
   const [text, setText] = useState('');
   const q = useLoad(() => api<Campaign[]>(filter === 'archived' ? '/business/campaigns/archived' : '/business/campaigns'), [filter === 'archived']);
   const chips = filterChips(filter, text, tabLabel);
+  const bs = useLoad(async () => { const c = await api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null);      // L347 (adworks.brandSwitch, OFF)
+    return brandSwitchOn(c?.features) ? api<Brand[]>('/business/brands').then(r => r.filter(b => b.status === 'active')).catch(() => [] as Brand[]) : [] as Brand[]; }, []);
+  const [brand, setBrand] = useState(savedBrand); const myBrand = current(brand, bs.data ?? []);
   return (
     <section data-mscreen="Campaigns" className="page">
       <div className="page__head"><h1>Campaigns</h1>{mayOpen(adv?.can, '/campaigns/new') && <button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button>}</div>
@@ -354,8 +362,10 @@ export function Campaigns({ adv }: { adv?: Advertiser } = {}) {
       <label className="field search"><span className="field__label">Search by name</span><input type="search" value={text} onChange={e => setText(e.target.value)} maxLength={120} /></label>
       {chips.length ? <div className="chips" aria-label="Filters in use">{chips.map(c => <span key={c.kind} className="chip">{c.label}
         <button type="button" aria-label={`Remove filter: ${c.label}`} onClick={() => c.kind === 'status' ? setFilter('all') : setText('')}>×</button></span>)}</div> : null}
+      {bs.data?.length ? <label className="field"><span className="field__label">Working on brand</span><select value={myBrand} onChange={e => { setBrand(e.target.value); saveBrand(e.target.value); }}>
+        <option value={ALL}>All brands and {adv?.businessName ?? 'your business'}</option>{bs.data.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label> : null}
       <Gate q={q}>{cs => {
-        const rows = filterRows(cs, filter, text);
+        const rows = filterRows(byBrand(cs, myBrand), filter, text);
         return rows.length ? <CampaignTable cs={rows} minBudget={adv?.policy?.minBudget} onChanged={q.reload} /> : filter === 'all' && !text.trim()
           ? <Empty title="No campaigns yet"><p>Start with a draft. Nothing is charged until it's approved and starts delivering.</p><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></Empty>
           : filter === 'archived' && !text.trim() ? <Empty title="No archived campaigns"><p>Archive a finished, cancelled or rejected campaign from its page to tidy this list. Its reports and invoices stay.</p></Empty>
@@ -454,7 +464,13 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   // HGV2-25 (#313) helpers — optional: older servers answer 404 and the wizard works without them
   const tpl = useLoad(() => api<{ templates: { objective: string; name: string; pricing: string; placements: string[]; targeting: Record<string, unknown> }[] }>('/business/campaigns/templates').catch(() => ({ templates: [] })), []);
   const aud = useLoad(() => api<{ id: string; name: string; targeting: Record<string, unknown> }[]>('/business/audiences').catch(() => []), []);
+  const audOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => pageOn(c?.features, 'adworks.audiences')).catch(() => true), []).data !== false;      // bg vibeloop8: no Save audience while that page is off
   const brands = useLoad(() => api<Brand[]>('/business/brands').then(r => r.filter(b => b.status !== 'archived')).catch(() => [] as Brand[]), []);  // Vibe Reach A01 (#490)
+  const bsOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => brandSwitchOn(c?.features)).catch(() => false), []);
+  useEffect(() => {      // L347 (tab vibeloop4): a new campaign starts with the brand being worked on, only while adworks.brandSwitch is on and that brand is still active
+    if (existing || copyOf || !bsOn.data || !brands.data || d.brandId) return;
+    const b = savedBrand(); if (b && brands.data.some(x => x.id === b && x.status === 'active')) setD(x => ({ ...x, brandId: b }));
+  }, [bsOn.data, brands.data]);
   const [est, setEst] = useState<{ estimate: number | null; atLeast: string | null; note: string; audience?: Audience } | null>(null);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v });
   const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
@@ -509,7 +525,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <p className="muted small">Ads never appear inside conversations, calls or locked chats, and never use messages, contacts or other private data. Hush placements are billed and reported separately. Under-18s never see ads targeted to them.</p>
           <div className="row">
             <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'No estimate right now.' }))}>Estimate audience</button>
-            <button type="button" className="btn btn--link" onClick={async () => { const name = await askText('Name this audience', 'Save audience'); if (name && name.length >= 2) api('/business/audiences', { method: 'POST', body: { name, targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(aud.reload).catch(() => undefined); }}>Save as audience</button>
+            {audOn && <button type="button" className="btn btn--link" onClick={async () => { const name = await askText('Name this audience', 'Save audience'); if (name && name.length >= 2) api('/business/audiences', { method: 'POST', body: { name, targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(aud.reload).catch(() => undefined); }}>Save as audience</button>}
           </div>
           {est ? <div role="status">
             {est.audience && bucketStep(est.audience) ? <div key={bucketStep(est.audience)} className="gauge" role="meter" aria-label="Audience size" aria-valuemin={1} aria-valuemax={BUCKETS.length} aria-valuenow={bucketStep(est.audience)!} aria-valuetext={est.audience.bucket}>
@@ -576,7 +592,7 @@ export function CampaignDetail({ id }: { id: string }) {
     <Gate q={q}>{c => (
       <section data-mscreen="CampaignDetail" className="page">
         <p><a href="#/campaigns" className="back-link"><Icon name="back" size={14} /> Campaigns</a> · <a href={`#/campaigns/${c.id}/preview`}>Full-screen preview</a> · <span className="muted small">ID {c.id}</span> <CopyButton text={c.id} label="Copy ID" /></p>
-        <div className="page__head"><h1>{c.name} <Status s={c.status} /></h1>
+        <div className="page__head"><h1>{c.name} <Status s={statusOf(c)} /></h1>
           <div className="row">
             <button className="btn" onClick={() => go(`/campaigns/${id}/duplicate`)}>Duplicate</button>
             {['draft', 'changes', 'rejected'].includes(c.status) && <><button className="btn" onClick={() => go(`/campaigns/${id}/edit`)}>Edit</button><button className="btn btn--primary" disabled={a.busy} onClick={() => act('submit')}>Submit for review</button></>}
@@ -616,6 +632,7 @@ export function CampaignDetail({ id }: { id: string }) {
           <button className="btn" onClick={() => printPdf(`Campaign report: ${c.name}`, dailyRows(c.byDay), 'By day (IST)')}>PDF</button>
         </>) : c.impressions === null && mayHaveRun(c) ? <Empty title="No days to show">Days with too few viewers aren’t shown. What you spent is above.</Empty> : <Empty title="No delivery yet">Numbers appear once the campaign is approved and starts showing.</Empty>}
         <p className="muted small">{c.metricsNote}</p>
+        <p className="muted small">{KIND_NOTE}</p>
         <Fresh of={c} reload={q.reload} />
         <Creatives campaign={c} />
         <Versions id={c.id} />
@@ -711,13 +728,16 @@ function Creatives({ campaign }: { campaign: Campaign }) {
 }
 
 function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
-  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string; local?: string }[]; fields: string[]; privacyUrl: string; style: string; evName: string; evPlace: string; evStart: string; groupId: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic', evName: '', evPlace: '', evStart: '', groupId: '' });
+  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string; local?: string }[]; fields: string[]; privacyUrl: string; style: string; evName: string; evPlace: string; evStart: string; groupId: string; jobId?: string; productIds?: string; serviceId?: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic', evName: '', evPlace: '', evStart: '', groupId: '' });
   const formats = useLoad(() => api<{ promotions?: { formats?: Record<string, unknown> } }>('/app-config').then(c => c.promotions?.formats ?? {}).catch(() => null), []);
-  const isEvent = f.format === 'event', isGroup = f.format === 'group_invite', isBanner = f.format === 'banner_ad';
+  const isEvent = f.format === 'event', isGroup = f.format === 'group_invite', isBanner = f.format === 'banner_ad', isJob = f.format === 'job_ad', isShop = f.format === 'product_ad' || f.format === 'collection_ad', isService = f.format === 'service_ad';
+  const shopIds = (f.productIds ?? '').split(/[\s,]+/).filter(Boolean);
   const ev = { name: f.evName, place: f.evPlace, startAt: f.evStart ? fromIstInput(f.evStart) : null };
   const { media: _m, ...words } = f;      // pictures and videos are added again
   const [kept, sent] = useKept(`ad.${cid}`, words, d => setF(cur => ({ ...cur, ...d })));
-  const problem = isEvent ? eventProblem(ev) : isBanner ? bannerProblem(f.title, f.body) : isGroup && !f.groupId.trim() ? 'Give the ID of a public group you run.' : null;
+  const problem = isEvent ? eventProblem(ev) : isBanner ? bannerProblem(f.title, f.body) : isGroup && !f.groupId.trim() ? 'Give the ID of a public group you run.' : isJob && !(f.jobId ?? '').trim() ? 'Give the ID of an open job of your business.'
+    : f.format === 'product_ad' && shopIds.length !== 1 ? 'Give the ID of one item of your store.' : f.format === 'collection_ad' && (shopIds.length < 2 || shopIds.length > 6) ? 'Give 2–6 item IDs of your store.'
+    : isService && !(f.serviceId ?? '').trim() ? 'Give the ID of one of your services.' : null;
   const a = useAction();
   const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio'; const isText = f.format === 'text'; const isAudio = f.format === 'audio';
   const needsUrl = ['image', 'video', 'carousel'].includes(f.format);
@@ -734,7 +754,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
     <form data-mscreen="CreativeForm" className="card" onSubmit={e => { e.preventDefault(); if (problem) return; a.run(async () => {
       await api(`/business/campaigns/${cid}/creatives`, { method: 'POST', body: { format: f.format, title: f.title, body: f.body, cta: f.cta, url: f.url,
         media: f.media.map(m => ({ mediaId: m.id })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null, style: isText ? f.style : null,
-        ...(isEvent ? { event: { name: ev.name.trim(), place: ev.place.trim(), startAt: ev.startAt } } : {}), ...(isGroup ? { groupId: f.groupId.trim() } : {}) } });
+        ...(isEvent ? { event: { name: ev.name.trim(), place: ev.place.trim(), startAt: ev.startAt } } : {}), ...(isGroup ? { groupId: f.groupId.trim() } : {}), ...(isJob ? { jobId: (f.jobId ?? '').trim() } : {}), ...(f.format === 'product_ad' ? { productId: shopIds[0] } : {}), ...(f.format === 'collection_ad' ? { productIds: shopIds } : {}), ...(isService ? { serviceId: (f.serviceId ?? '').trim() } : {}) } });
       sent(); done();
     }); }}>{kept}
       <div className="grid2">
@@ -752,6 +772,9 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
         <Field label="Where *" hint="A venue or “Online”. Never a home address."><input value={f.evPlace} onChange={e => setF({ ...f, evPlace: e.target.value })} maxLength={120} required /></Field>
         <Field label="Event starts (IST) *" hint="In the next 12 months. The ad stops once the event starts."><input type="datetime-local" value={f.evStart} onChange={e => setF({ ...f, evStart: e.target.value })} required /></Field>
       </div></fieldset>}
+      {isShop && <Field label="Store item IDs *" hint={f.format === 'product_ad' ? 'One item of your own store that is on sale. The ad stops if it goes off sale.' : '2–6 items of your own store, separated by commas. The ad stops if one goes off sale.'}><input value={f.productIds ?? ''} onChange={e => setF({ ...f, productIds: e.target.value })} maxLength={300} required /></Field>}
+      {isService && <Field label="Service ID *" hint="One of your active services. Only a verified provider's services can be advertised."><input value={f.serviceId ?? ''} onChange={e => setF({ ...f, serviceId: e.target.value })} maxLength={40} required /></Field>}
+      {isJob && <Field label="Job ID *" hint="The ID of an open job your business posted. The ad stops when the job closes or its last day passes."><input value={f.jobId ?? ''} onChange={e => setF({ ...f, jobId: e.target.value })} maxLength={40} required /></Field>}
       {isGroup && <Field label="Group ID *" hint="The ID of a public group you own or admin. The ad stops if the group goes private or you stop running it."><input value={f.groupId} onChange={e => setF({ ...f, groupId: e.target.value })} maxLength={40} required /></Field>}
       {isText && <Field label="Text style" hint="A professional layout for a text-only ad"><div className="row">{TEXT_STYLES.map(x => <label key={x} className="check"><input type="radio" name="style" checked={f.style === x} onChange={() => setF({ ...f, style: x })} /> {x}</label>)}</div></Field>}
       {/* R113: one live preview for every format (text ads keep their style); plain text only — React escapes it */}
@@ -837,6 +860,13 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
   const [amt, setAmt] = useState(String((adv.policy?.minTopup ?? 50000) / 100));
   const top = useAction(); const save = useAction();
   const [gstin, setGstin] = useState<string | null>(null);
+  // L1485 (vibeloop9): a promo code gives ad credit; the box shows only while VibeLoop has adCoupons on. Owner only on the server (biz_access).
+  const promoOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => c?.features?.adCoupons === true).catch(() => false), []);
+  const [code, setCode] = useState(''); const promo = useAction(); const [gotPromo, setGotPromo] = useState<number | null>(null);
+  const redeem = () => promo.run(async () => {
+    const r = await api<{ credited: number }>('/business/promo', { method: 'POST', body: { code: code.trim() } });
+    setGotPromo(r.credited); setCode(''); refresh();
+  });
   const topup = () => top.run(async () => {
     const r = await api<{ orderId: string; payUrl: string | null; testMode?: boolean }>('/business/wallet/topup', { method: 'POST', body: { amount: Math.round(Number(amt) * 100) } });
     try { sessionStorage.setItem('vibeloop.adworks.pendingOrder', r.orderId); } catch { /* ignore */ }
@@ -860,6 +890,12 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
           <button className="btn btn--primary" disabled={top.busy || adv.status !== 'verified'} onClick={topup}>{top.busy ? 'Opening checkout…' : `Pay ${rupees(Math.round(Number(amt) * 100) || 0)}`}</button>
         </div>
         {adv.status !== 'verified' && <p className="small">Available once your business is verified.</p>}
+        {promoOn.data && <form className="row" onSubmit={e => { e.preventDefault(); redeem(); }}>
+          <Field label="Promo code" hint="Ad credit from VibeLoop. It pays for ads only and can’t be refunded or cashed out."><input value={code} onChange={e => setCode(e.target.value)} maxLength={40} autoComplete="off" /></Field>
+          <button className="btn" disabled={promo.busy || code.trim().length < 4}>{promo.busy ? 'Checking…' : 'Use code'}</button>
+        </form>}
+        {promo.err && <FormError err={promo.err} />}
+        {gotPromo != null && <p className="small" role="status">{rupees(gotPromo)} of promo credit was added to your ad wallet.</p>}
         <FormError err={top.err} />
       </div>
       <Gate q={b}>{bd => (

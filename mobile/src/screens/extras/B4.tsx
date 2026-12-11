@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { Mo } from '../../lib/motionKit';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
 import { CollapsibleSection } from '../../components/Collapsible';
@@ -55,7 +56,7 @@ export function PhotoPrompt() {
     <Header title={$t("app.screens.extras.B4.photo_prompt", "Photo Prompt")} sub={d ? `${d.week} · ${d.votesLeft} of ${d.votesPerWeek} votes left` : 'This week’s theme'} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}><Text style={T.tiny}>{$t("app.screens.extras.B4.this_week_s_theme", "THIS WEEK’S THEME")}</Text>
-        <Text style={[T.h2, { marginTop: 6 }]}>{d.theme?.title ?? 'No theme yet'}</Text>
+        <Mo motionKey="glow.r72_glow_extras_prompt_card_drop"><Text style={[T.h2, { marginTop: 6 }]}>{d.theme?.title ?? 'No theme yet'}</Text></Mo>
         <Text style={T.small}>{d.theme ? d.theme.hint || 'Shoot it your way.' : 'The VibeLoop team hasn’t set this week’s theme — check back soon.'}</Text></Card>
       {d.theme ? <Card style={{ marginTop: S.md }}>
         {d.myEntry ? <Row icon="image" title={$t("app.screens.extras.B4.your_entry_is_in", "Your entry is in")} sub={`${d.myEntry.votes} vote${d.myEntry.votes === 1 ? '' : 's'}${d.myEntry.caption ? ' · ' + d.myEntry.caption : ''}`} right={<Btn small kind="ghost" title={$t("app.screens.extras.B4.withdraw", "Withdraw")} onPress={() => withdraw(d.myEntry!)} />} /> : null}
@@ -157,7 +158,7 @@ export function HiddenGems() {
         <Chips><Chip label={$t("app.screens.extras.B4.all_areas", "All areas")} active={!area} onPress={() => setArea(null)} />{d.areas.map(a => <Chip key={a} label={a} active={area === a} onPress={() => setArea(a)} />)}</Chips>
         <Chips><Chip label={$t("app.screens.extras.B4.any_type", "Any type")} active={!cat} onPress={() => setCat(null)} />{Object.entries(d.categories).map(([k, l]) => <Chip key={k} label={l} active={cat === k} onPress={() => setCat(k)} />)}</Chips>
         <Chips><Chip label={$t("app.screens.extras.B4.top", "Top")} active={sort === 'top'} onPress={() => setSort('top')} /><Chip label={$t("app.screens.extras.B4.newest", "Newest")} active={sort === 'new'} onPress={() => setSort('new')} /></Chips>
-        <Card>{d.gems.map(g => <G key={g.id} g={g} />)}{!d.gems.length ? <Empty text="No gems here yet — add the first." /> : null}</Card>
+        <Card>{d.gems.map(g => <Mo key={g.id} motionKey="glow.r72_glow_extras_gem_card_sparkle_once"><G g={g} /></Mo>)}{!d.gems.length ? <Empty text="No gems here yet — add the first." /> : null}</Card>
       </CollapsibleSection>
     </>}
   </Screen>{toast}</View>;
@@ -204,11 +205,11 @@ export function RecipeDetail({ route, navigation }: any) {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={r?.title ?? 'Recipe'} sub={r ? `${r.minutes} min · serves ${r.servings} · by ${r.user?.name}` : undefined} />
     {!id ? <Card><Empty text="Open a recipe from Recipe Box." /></Card> : !r ? <Wait err={err} retry={reload} /> : <>
-      <Card><Chips><Tag label={`Cooked ${r.cooked}×`} /><Tag label={`${r.saves} saves`} /><ReportFlag id={`recipe:${r.id}`} mine={r.mine} /></Chips>
+      <Mo motionKey="glow.r72_glow_extras_recipe_card_open" now><Card><Chips><Tag label={`Cooked ${r.cooked}×`} /><Tag label={`${r.saves} saves`} /><ReportFlag id={`recipe:${r.id}`} mine={r.mine} /></Chips>
         <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
           <Btn small title={$t("app.screens.extras.B4.i_cooked_it", "I cooked it")} icon="flame" disabled={busy} onPress={cooked} />
           {r.mine ? <Btn small kind="danger" title={$t("app.screens.extras.B4.delete", "Delete")} disabled={busy} onPress={del} /> : <Btn small kind="ghost" title={r.saved ? 'Unsave' : 'Save'} icon="bookmark" disabled={busy} onPress={save} />}
-        </View></Card>
+        </View></Card></Mo>
       <CollapsibleSection screen="RecipeDetail" id="ingredients" index={0} title={$t("app.screens.extras.B4.ingredients", "Ingredients")}><Card>{(r.ingredients ?? []).map((i, n) => <Text key={n} style={[T.body, { marginBottom: 4 }]}>• {i}</Text>)}</Card></CollapsibleSection>
       <CollapsibleSection screen="RecipeDetail" id="steps" index={1} title={$t("app.screens.extras.B4.steps", "Steps")}><Card>{(r.steps ?? []).map((s, n) => <Text key={n} style={[T.body, { marginBottom: 8 }]}>{n + 1}. {s}</Text>)}</Card></CollapsibleSection>
     </>}
@@ -242,12 +243,12 @@ export function BookNook() {
       </Card>
       {!d ? <Wait err={err} retry={reload} /> : (['reading', 'want', 'done'] as const).map(s => <Section key={s} title={`${SHELF[s]} · ${d.counts[s] ?? 0}`}><Card>
         {d.books.filter(b => b.status === s).map(b => <View key={b.id}>
-          <Row icon="book" title={b.title} sub={[b.author, stars(b.rating), b.review].filter(Boolean).join(' · ')}
+          <Mo motionKey="glow.r72_glow_extras_book_spine_tilt" trigger={edit?.id === b.id}><Row icon="book" title={b.title} sub={[b.author, stars(b.rating), b.review].filter(Boolean).join(' · ')}
             right={<View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '48%', gap: 6 }}>
               {s === 'want' ? <Btn small title={$t("app.screens.extras.B4.start", "Start")} onPress={() => patch(b.id, { status: 'reading' })} /> : null}
               {s === 'reading' ? <Btn small title={$t("app.screens.extras.B4.finish", "Finish")} onPress={() => setEdit({ id: b.id, rating: 4, review: '' })} /> : null}
               {s === 'done' ? <Btn small kind="ghost" title={$t("app.screens.extras.B4.review", "Review")} onPress={() => setEdit({ id: b.id, rating: b.rating ?? 4, review: b.review })} /> : null}
-              <Btn small kind="ghost" title="✕" onPress={() => del(b.id)} /></View>} />
+              <Btn small kind="ghost" title="✕" onPress={() => del(b.id)} /></View>} /></Mo>
           {edit?.id === b.id ? <View style={{ marginLeft: 52, marginBottom: 10 }}>
             <Chips>{[1, 2, 3, 4, 5].map(n => <Chip key={n} label={'★'.repeat(n)} active={edit.rating === n} onPress={() => setEdit({ ...edit, rating: n })} />)}</Chips>
             <Field label={$t("app.screens.extras.B4.short_review", "Short review")} value={edit.review} onChangeText={t => setEdit({ ...edit, review: t })} maxLength={500} multiline />
@@ -274,11 +275,11 @@ export function MeetupBoard({ navigation }: any) {
   const rsvp = (m: Meet) => run(async () => { const r = await call<Meet>('POST', `/addons/b4/meetups/${m.id}/rsvp`); reload(); return r; }, 'RSVP saved');
   const leave = (m: Meet) => run(async () => { await call('DELETE', `/addons/b4/meetups/${m.id}/rsvp`); reload(); }, 'RSVP removed');
   const cancel = (m: Meet) => run(async () => { await call('POST', `/addons/b4/meetups/${m.id}/cancel`); reload(); }, 'Meetup cancelled — attendees notified');
-  const Item = ({ m }: { m: Meet }) => <Row icon="calendar" tint={m.status === 'cancelled' ? C.inkSoft : C.violet} title={`${m.title}${m.status === 'cancelled' ? ' (cancelled)' : ''}`}
+  const Item = ({ m }: { m: Meet }) => <Mo motionKey="glow.r72_glow_extras_meetup_going_stack" trigger={m.my}><Row icon="calendar" tint={m.status === 'cancelled' ? C.inkSoft : C.violet} title={`${m.title}${m.status === 'cancelled' ? ' (cancelled)' : ''}`}
     sub={`${when(m.startsAt)} · ${m.place} · ${m.going}/${m.capacity} going${m.waitlist ? ` · ${m.waitlist} waiting` : ''}${m.isHost ? ' · you host' : ` · by ${m.host?.name}`}${m.my === 'waitlist' ? ` · you’re #${m.myWaitPos} on waitlist` : ''}`}
     right={m.status === 'cancelled' ? undefined : m.isHost ? <Btn small kind="danger" title={$t("app.screens.extras.B4.cancel", "Cancel")} disabled={busy} onPress={() => cancel(m)} />
       : m.my ? <Btn small kind="ghost" title={$t("app.screens.extras.B4.leave", "Leave")} disabled={busy} onPress={() => leave(m)} />
-      : <Btn small title={m.going >= m.capacity ? 'Waitlist' : 'RSVP'} disabled={busy} onPress={() => rsvp(m)} />} />;
+      : <Btn small title={m.going >= m.capacity ? 'Waitlist' : 'RSVP'} disabled={busy} onPress={() => rsvp(m)} />} /></Mo>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B4.meetup_board", "Meetup Board")} sub={$t("app.screens.extras.B4.small_local_in_person", "Small, local, in person")} />
     <SessionsLink module="companionMatch" navigation={navigation} /><SessionsLink module="eventPulse" navigation={navigation} />

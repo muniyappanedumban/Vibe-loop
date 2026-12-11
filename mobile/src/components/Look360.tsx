@@ -1,6 +1,7 @@
 // 360° photos and videos (R154, admin switch view360): turn the picture with a finger. The browser draws a real sphere; on phones the same
 // picture turns as a wide strip that never ends. Nothing is fetched for it until the switch is on and the picture is a full turn.
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
+import { Sphere360 } from './Sphere360';
 import { clipSource } from '../lib/showUrl';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -32,12 +33,14 @@ export function Look360({ uri, kind = 'image', side = 'glow', player, style }: {
 export function Around({ uri, kind, onClose }: { uri: string; kind: Kind; onClose: () => void }) {
   const ins = useSafeAreaInsets(); const { width: W, height: H } = useWindowDimensions(); const [flat, setFlat] = useState(!WEB); const [zoom, setZoom] = useState(1);
   const [at, setAt] = useState({ yaw: 0, pitch: 0 });   // degrees
+  const sphereOn = useConfig(c => (c.cfg.features as any)?.view360Sphere === true);
   const now = useRef(at); now.current = at; const from = useRef(at); const z = useRef(zoom); z.current = zoom;
   const turn = (yaw: number, pitch: number) => setAt({ yaw: ((yaw % 360) + 360) % 360, pitch: Math.max(-85, Math.min(85, pitch)) });
   const pan = useMemo(() => PanResponder.create({ onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true, onPanResponderTerminationRequest: () => false,
     onPanResponderGrant: () => { from.current = now.current; }, onPanResponderMove: (_, g) => turn(from.current.yaw - g.dx * 0.2 / z.current, from.current.pitch + g.dy * 0.2 / z.current) }), []);
   const step = (d: number) => turn(now.current.yaw + d, now.current.pitch);
   const props = { uri, yaw: at.yaw, pitch: at.pitch, zoom, W, H };
+  if (sphereOn && !WEB && kind === 'image') return <View style={{ flex: 1, backgroundColor: '#000' }}><Sphere360 uri={uri} /><Pressable onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close" style={{ position: 'absolute', top: ins.top + 12, right: 16, padding: 10, borderRadius: 20, backgroundColor: 'rgba(0,0,0,.5)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>✕</Text></Pressable></View>;   // features.view360Sphere: the real sphere on phones
   return <View style={{ flex: 1, backgroundColor: '#000' }}>
     <View style={[StyleSheet.absoluteFill, WEB ? ({ cursor: 'grab', touchAction: 'none' } as any) : null]} {...pan.panHandlers} accessible accessibilityRole="adjustable" accessibilityLabel="360 degree view. Drag to look around"
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={e => step(e.nativeEvent.actionName === 'increment' ? 30 : -30)}>

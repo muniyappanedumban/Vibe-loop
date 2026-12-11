@@ -146,13 +146,15 @@ def test_speech_and_translation_stop_too(client, riya, monkeypatch):
 # ---- complete: whoever starts a program or an outside AI call has a row ----
 KNOWN = {"captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "hls.py": "asks", "render.py": "asks",
          "media_privacy.py": "never stopped: location data", "routes_uploads.py": "never stopped: reads a file's length",
-         "magic_filters.py": "asks", "local_ai.py": "asks", "speech.py": "asks", "routes_render.py": "asks", "media_helpers.py": "asks", "video_ops.py": "asks",
+         "magic_filters.py": "asks", "local_ai.py": "asks", "speech.py": "asks", "routes_render.py": "asks", "media_helpers.py": "asks", "video_ops.py": "asks", "dubbing.py": "asks",
          "studio_ffmpeg.py": "runs inside studio_jobs' queue (studio_jobs.run_once asks ai_stop before every batch)",          # R114 port: on the tip since the branch
          "near_copies.py": "never stopped: compares pictures, no AI", "colour_search.py": "never stopped: the main colours of a photo, no AI",
          "timeline_render.py": "inside render's job (render.py asks before every job); can_burn only lists ffmpeg's filters",
          "wm_copy.py": "asks",
+         "loop_magic.py": "inside render's job (render.py asks before every job); apply() runs only from render.process, ffprobe reads the length",
          "media_positions.py": "never stopped: a tool the owner runs by hand (nothing in the server calls it); reads a file's own data, no AI",
-         "media_sizes.py": "never stopped: smaller copies of pictures, no AI"}
+         "media_sizes.py": "never stopped: smaller copies of pictures, no AI",
+         }
 def test_every_file_that_runs_a_program_is_known():
     app = pathlib.Path(A.__file__).parent; found = set()
     for p in app.rglob("*.py"):

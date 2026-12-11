@@ -1,4 +1,5 @@
 import { SessionsLink } from '../LoopSessions';
+import { Ev } from '../../lib/motionEvent';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -14,6 +15,7 @@ import { Screen, Header, Card, Row, Section, Btn, Field, Chip, useToast, Tag, To
 import { call, useSession } from '../../lib/api';
 import { uploadMedia } from '../../lib/uploads';
 import { ago, DAY, HOUR } from '../../lib/util';
+import { Mo } from '../../lib/motionKit';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -50,7 +52,7 @@ export function CollabCanvas({ route }: any) {
   const Board = ({ c }: { c: Cnv }) => <Card style={{ marginBottom: S.md }}>
     <Row icon={c.locked ? 'lock' : 'layers'} title={c.title} sub={`${c.authors.map(a => a?.name).join(', ')}${c.locked ? ' · final' : c.nextUp ? ` · next: ${c.nextUp.name}` : ''}`} onPress={() => setOpen(open === c.id ? null : c.id)} />
     {open === c.id ? <View>
-      {c.tiles.map((t, i) => <View key={t.id} style={{ padding: 10, borderRadius: 12, backgroundColor: C.violetSoft, marginBottom: 6 }}><Text style={T.body}>{t.text}</Text><Text style={T.tiny}>{i + 1} · {t.by?.name}</Text></View>)}
+      {c.tiles.map((t, i) => <Mo key={t.id} motionKey="glow.r72_glow_extras_canvas_stroke_fade"><View style={{ padding: 10, borderRadius: 12, backgroundColor: C.violetSoft, marginBottom: 6 }}><Text style={T.body}>{t.text}</Text><Text style={T.tiny}>{i + 1} · {t.by?.name}</Text></View></Mo>)}
       {!c.tiles.length ? <Empty t="No tiles yet." /> : null}
       {c.isAuthor && !c.locked ? (c.myTurn ? <View style={{ marginTop: 8 }}><Field label={$t("app.screens.extras.B5.your_tile", "Your tile")} value={tile} onChangeText={setTile} maxLength={280} multiline placeholder={$t("app.screens.extras.B5.add_the_next_line", "Add the next line…")} />
         <Btn small title={$t("app.screens.extras.B5.add_tile", "Add tile")} disabled={busy || !tile.trim()} onPress={() => add(c)} /></View> : <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.extras.B5.waiting_for", "Waiting for")} {c.nextUp?.name}’s turn.</Text>) : null}
@@ -124,9 +126,9 @@ export function FanMissions() {
     <Header title={$t("app.screens.extras.B5.fan_missions", "Fan Missions")} sub={$t("app.screens.extras.B5.small_quests_from_creators_earn_points", "Small quests from creators — earn points")} />
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="FanMissions" id="missions-from-creators-you-follow" index={0} title={$t("app.screens.extras.B5.missions_from_creators_you_follow", "Missions from creators you follow")}>{d.feed.map(m => <Card key={m.id} style={{ marginBottom: S.md }}>
-        <Row icon="flag" title={m.title} sub={`${m.creator?.name} · ${m.points} pts · ${m.completed} done`} right={m.myClaim ? <Tag label={m.myClaim.status} /> : undefined} />
+        <Mo motionKey="glow.r72_brand_drops_promotions_mission_step_check" trigger={m.myClaim?.status}><Row icon="flag" title={m.title} sub={`${m.creator?.name} · ${m.points} pts · ${m.completed} done`} right={m.myClaim ? <Tag label={m.myClaim.status} /> : undefined} /></Mo>
         {m.detail ? <Text style={[T.body, { marginBottom: 8 }]}>{m.detail}</Text> : null}
-        {m.myClaim?.status !== 'approved' ? <><Field label={m.myClaim ? 'Update your proof' : 'Proof (what you did)'} value={proof[m.id] ?? ''} onChangeText={t => setProof({ ...proof, [m.id]: t })} maxLength={500} placeholder={$t("app.screens.extras.B5.shared_it_on_my_story_at_9pm", "Shared it on my story at 9pm")} />
+        {m.myClaim?.status !== 'approved' ? <><Field label={m.myClaim ? 'Update your proof' : 'Proof (what you did)'} value={proof[m.id] ?? ''} onChangeText={t => setProof({ ...proof, [m.id]: t })} maxLength={500} placeholder={$t("app.screens.extras.B5.shared_it_on_my_story_at_9pm", "Shared it on my Blink at 9pm")} />
           <Btn small title={$t("app.screens.extras.B5.mark_done", "Mark done")} disabled={busy || (proof[m.id] ?? '').trim().length < 3} onPress={() => run(() => call('POST', `/addons/b5/missions/${m.id}/claim`, { proof: proof[m.id].trim() }), 'Sent for approval')} /></> : null}
       </Card>)}{!d.feed.length ? <Card><Empty t="Creators you follow haven’t posted missions yet." /></Card> : null}</CollapsibleSection>
       <CollapsibleSection screen="FanMissions" id="post-a-mission" index={1} title={$t("app.screens.extras.B5.post_a_mission", "Post a mission")}><Card>
@@ -173,11 +175,11 @@ export function MoodboardPins() {
     </Card></CollapsibleSection>}
     {openId ? <CollapsibleSection screen="MoodboardPins" id="moodboard" index={1} own title={b?.name ?? 'Moodboard'}>{!b ? <Wait err={berr} retry={breload} /> : <Card>
       <ToggleRow value={b.public} onChange={v => run(() => call('PATCH', `/addons/b5/moodboards/${b.id}`, { public: v }), v ? 'Now public' : 'Now private')} label={$t("app.screens.extras.B5.public", "Public")} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 }}>{(b.pins ?? []).map(p => <View key={p.id} style={{ width: '47%', borderRadius: 12, backgroundColor: C.violetSoft, padding: 6 }}>
+      <Mo motionKey="glow.r72_glow_extras_pin_board_drop" trigger={(b.pins ?? []).length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 10 }}>{(b.pins ?? []).map(p => <View key={p.id} style={{ width: '47%', borderRadius: 12, backgroundColor: C.violetSoft, padding: 6 }}>
         {p.mediaUrl ? <Image source={src(p.mediaUrl)} style={{ width: '100%', height: 110, borderRadius: 8 }} accessibilityLabel={p.note || 'Pinned photo'} /> : null}
         {p.note ? <Text style={[T.small, { marginTop: 4 }]}>{p.note}</Text> : null}
         <Btn small kind="ghost" title={$t("app.screens.extras.B5.unpin", "Unpin")} disabled={busy} onPress={() => run(() => call('DELETE', `/addons/b5/moodboards/${b.id}/pins/${p.id}`), 'Unpinned')} style={{ marginTop: 4 }} />
-      </View>)}</View>
+      </View>)}</View></Mo>
       {!(b.pins ?? []).length ? <Empty t="Pin a photo or a note to start." /> : null}
       {media ? <Image source={src(media)} style={{ width: 80, height: 80, borderRadius: 8, marginBottom: 8 }} accessibilityLabel={$t("app.screens.extras.B5.photo_to_pin", "Photo to pin")} /> : null}
       <Btn small kind="ghost" title={media ? 'Change photo' : 'Add photo'} icon="image" disabled={busy} onPress={pick} />
@@ -205,7 +207,7 @@ export function TimeLockPolls() {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <CollapsibleSection screen="TimeLockPolls" id="polls-from-you-people-you-follow" index={0} title={$t("app.screens.extras.B5.polls_from_you_people_you_follow", "Polls from you + people you follow")}>
       {d.map(p => <Card key={p.id} style={{ marginBottom: S.md }}>
-        <Text style={T.tiny}>{p.creator?.name} · {p.revealed ? 'RESULTS OUT' : `REVEALS ${when(p.revealAt).toUpperCase()}`} · {p.votes} {$t("app.screens.extras.B5.vote", "vote")}{p.votes === 1 ? '' : 's'}</Text>
+        <Ev motionKey="hush.r72_hush_messages_unlock_time_reached" kind="pop" when={p.revealed} trigger={p.revealed}><Text style={T.tiny}>{p.creator?.name} · {p.revealed ? 'RESULTS OUT' : `REVEALS ${when(p.revealAt).toUpperCase()}`} · {p.votes} {$t("app.screens.extras.B5.vote", "vote")}{p.votes === 1 ? '' : 's'}</Text></Ev>
         <Text style={[T.h2, { marginVertical: 6 }]}>{p.question}</Text>
         {p.options.map((o, i) => <View key={i} style={{ marginBottom: 8 }}>
           {p.revealed && p.results ? <><Text style={T.body}>{o}{p.myVote === i ? ' · your vote' : ''} — {p.results[i]}</Text><Bar pct={p.votes ? (p.results[i] / p.votes) * 100 : 0} /></>
@@ -227,7 +229,7 @@ export function ThankYouStories() {
   const [to, setTo] = useState(''); const [text, setText] = useState(''); const [ctx, setCtx] = useState('help'); const [busy, run] = useAct(show, reload);
   const send = () => run(() => call('POST', '/addons/b5/thanks', { to: to.trim(), text: text.trim(), context: ctx }).then(() => { setTo(''); setText(''); }), 'Sent — it shows once they approve');
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.extras.B5.thank_you_stories", "Thank-You Stories")} sub={$t("app.screens.extras.B5.say_thanks_out_loud_with_their_ok", "Say thanks out loud — with their OK")} />
+    <Header title={$t("app.screens.extras.B5.thank_you_stories", "Thankyous")} sub={$t("app.screens.extras.B5.say_thanks_out_loud_with_their_ok", "Say thanks out loud — with their OK")} />
     <Card>
       <Field label={$t("app.screens.extras.B5.who_helped_you_id", "Who helped you (@ID)")} value={to} onChangeText={setTo} autoCapitalize="none" placeholder="@name" />
       <View style={chips}><Chip label={$t("app.screens.extras.B5.helped_me", "Helped me")} active={ctx === 'help'} onPress={() => setCtx('help')} /><Chip label={$t("app.screens.extras.B5.we_collabed", "We collabed")} active={ctx === 'collab'} onPress={() => setCtx('collab')} /></View>
@@ -254,5 +256,5 @@ export const ENTRIES: AddonEntry[] = [
   { route: 'FanMissions', title: 'Fan Missions', sub: 'Complete creator quests, climb their board', icon: 'flag', module: 'glow', flag: 'glow.fanMissions' },
   { route: 'MoodboardPins', title: 'Moodboard Pins', sub: 'Your photos + notes in named boards', icon: 'palette', module: 'glow', flag: 'glow.moodboards' },
   { route: 'TimeLockPolls', title: 'Time-Lock Polls', sub: 'Results stay sealed until the reveal', icon: 'clock', module: 'glow', flag: 'glow.timeLockPolls' },
-  { route: 'ThankYouStories', title: 'Thank-You Stories', sub: 'Public thanks, shown once they approve', icon: 'gift', module: 'glow', flag: 'glow.thankYouStories' },
+  { route: 'ThankYouStories', title: 'Thankyous', sub: 'Public thanks, shown once they approve', icon: 'gift', module: 'glow', flag: 'glow.thankYouStories' },
 ];

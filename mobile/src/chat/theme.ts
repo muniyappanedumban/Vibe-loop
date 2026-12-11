@@ -10,6 +10,10 @@ export const CC = {
   night: '#0C1E28',
 };
 export const AQUA = ['#1E4C80', '#0E7C86'] as const;
+/** L1268 Mood Bubble (features.moodBubble, OFF): the colours of the moods a person may pick in one chat (server: mood_bubble.MOODS). */
+export const MOOD_BUBBLES: Record<string, [string, string]> = {
+  calm: ['#3A7BD5', '#00A3B4'], happy: ['#F7B500', '#FF8A00'], love: ['#FF5A8A', '#C2185B'], focused: ['#5B4BDB', '#7B5CFF'], celebrate: ['#FF6A00', '#EE0979'], low: ['#5D6D7E', '#34495E'],
+};
 export const BUBBLE_THEMES: Record<string, [string, string]> = {
   aqua: ['#1E4C80', '#0E7C86'], ink: ['#0B1416', '#24363A'], sunset: ['#FF8A5B', '#FF5A8A'], night: ['#0B1F24', '#244E57'], lime: ['#7BD85E', '#14B88D'], grape: ['#7B5CFF', '#14A8E6'],
 };

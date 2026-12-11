@@ -9,6 +9,7 @@ import { itemId, useCatalogOn } from '../lib/catalog10k';
 import { dateText, inOrder, isMine, tabOf, tagsOf, timeText, whenOf } from '../lib/plans';
 import { Answers, ExportNotes, Folders, People, ShareWith, type Folder } from './planShare';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Segmented, useToast } from '../components/UI';
+import { Mo } from '../lib/motionKit';
 
 type Note = { id: string; owner?: string; title?: string | null; body?: string | null; url?: string | null; tags?: string[]; pinned?: boolean; private?: boolean; remindAt?: number | null; folder?: string | null; shared?: string[] };
 type Plan = { id: string; owner?: string; title: string; at: number; yearly?: boolean; location?: string | null; guests?: string[]; rsvp?: Record<string, string>; myRsvp?: string | null };
@@ -60,7 +61,7 @@ export function MyPlans({ route }: any) {
         <View style={{ height: S.md }} />
         {err ? <LoadState err={err} onRetry={load} /> : null}
         {!(tab === 'notes' ? inFolder : items).length ? <Text style={T.small}>{$t("app.screens.MyPlans.empty", "Nothing here yet.")}</Text> : null}
-        {tab === 'notes' ? inFolder.map((n: Note) => <Card key={n.id} style={{ marginBottom: S.sm, gap: S.sm }}>
+        {tab === 'notes' ? <Mo motionKey="hush.r72_hush_media_private_self_note_saved" trigger={inFolder.length}>{inFolder.map((n: Note) => <Card key={n.id} style={{ marginBottom: S.sm, gap: S.sm }}>
           <Text style={T.h3}>{n.title || (n.private ? $t("app.screens.MyPlans.private_note", "Private note") : n.url || (n.body ?? '').slice(0, 60))}</Text>
           {n.private ? <Text style={T.small}>{$t("app.screens.MyPlans.private_hint", "Private. Open it to read.")}</Text> : n.body ? <Text selectable style={T.body} numberOfLines={6}>{n.body}</Text> : null}
           {n.url && !n.private ? <Text selectable style={T.small}>{n.url}</Text> : null}
@@ -68,7 +69,7 @@ export function MyPlans({ route }: any) {
           {isMine(n, me) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><Btn small kind="ghost" title={$t("app.screens.MyPlans.open", "Open")} onPress={() => setEdit(n)} />
             <Btn small kind="ghost" disabled={busy} title={n.pinned ? $t("app.screens.MyPlans.unpin", "Unpin") : $t("app.screens.MyPlans.pin", "Pin")} onPress={() => run('PATCH', `/me/notes/${me}/${n.id}`, { pinned: !n.pinned })} />{n.private ? null : <ShareWith shared={n.shared ?? []} path={`/me/notes/${me}/${n.id}`} run={run} busy={busy} />}{remove(n.id, () => run('DELETE', `/me/notes/${n.id}`))}</View>
             : <View style={{ gap: S.sm }}><View style={{ flexDirection: 'row' }}><Btn small kind="ghost" title={$t("app.screens.MyPlans.open", "Open")} onPress={() => setEdit(n)} /></View>{theirs(n, '/me/notes')}</View>}
-        </Card>) : null}
+        </Card>)}</Mo> : null}
         {tab === 'notes' && !edit && items.some((n: Note) => isMine(n, me)) ? <ExportNotes show={show} /> : null}
         {tab === 'plans' ? inOrder(items as Plan[], Date.now()).map(e => <Card key={e.id} style={{ marginBottom: S.sm, gap: S.sm }}>
           <Text style={T.h3}>{e.title}</Text><Text style={T.small}>{[new Date(e.at).toLocaleString('en-IN', { day: 'numeric', month: 'long', ...(e.yearly ? {} : { year: 'numeric' }), hour: 'numeric', minute: '2-digit' }), e.yearly ? $t("app.screens.MyPlans.yearly", "every year") : '', e.location].filter(Boolean).join(' · ')}</Text>

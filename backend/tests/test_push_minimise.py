@@ -12,7 +12,8 @@ def test_only_push_py_talks_to_expo_and_every_send_is_minimised():
     src = pathlib.Path(P.__file__).read_text()
     assert src.count("httpx.post(EXPO_URL") == 2      # _send (shaped by minimise) and _farewell (fixed words, empty data)
     send = src[src.index("def _send(uid: str"):src.index("def _receipts(")]
-    assert send.index("minimise(module, kind, title, body, data") < send.index("msgs = [")
+    deliver = src[src.index("def _deliver("):src.index("def _send(uid: str")]
+    assert send.index("minimise(module, kind, title, body, data") < send.index("_deliver(db,") and "msgs = [" in deliver
 
 
 def test_hush_carries_no_text_and_no_name():

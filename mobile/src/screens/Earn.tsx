@@ -1,3 +1,6 @@
+import { useSwitch } from '../lib/config';
+import { Mo } from '../lib/motionKit';
+import Svg, { Circle } from 'react-native-svg';
 // VibeLoop Earn — creator dashboard on the real ledger (vlq #37). Replaces the demo-store "Bag Check" on route 'Earnings'.
 // Reads: GET /me/earnings (balances), /me/earnings/ledger (paged entries), /me/earn/status (monetization approval),
 //        /me/earnings/statement?month=YYYY-MM (monthly statement). Money from the API is in paise (minor units).
@@ -58,6 +61,11 @@ function Dashboard({ navigation }: any) {
 
 function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: Status | null; navigation: any; reload: () => void; show: (m: string, k?: 'ok' | 'err') => void }) {
   const kinds = Object.entries(bal.byKind || {}).filter(([k]) => k !== 'payout').sort((a, b) => b[1] - a[1]);
+  const donutOn = useSwitch('earnDonut'), countOn = useSwitch('earnPayoutCountdown');   // R72 slice 3 (OFF = as before)
+  const [nextAt, setNextAt] = useState<{ at: number; net: number } | null>(null);
+  useEffect(() => { if (!countOn || !bal.pending) return;
+    call<{ items: Entry[] }>('GET', '/me/earnings/ledger?limit=100').then(r => { const now = Date.now(); const due = r.items.filter(e => e.status === 'pending' && e.availableAt && e.availableAt > now).sort((a, b) => a.availableAt! - b.availableAt!);
+      if (!due.length) return setNextAt(null); const at = due[0].availableAt!; setNextAt({ at, net: due.filter(e => e.availableAt! - at < 86400000).reduce((a, e) => a + e.net, 0) }); }).catch(() => setNextAt(null)); }, [countOn, bal.pending]);
   const [applying, setApplying] = useState(false); const books = useMoney('creatorBooks'), sales = useMoney('creatorSales'); const ads = useConfig(x => x.cfg.features.adsManager === true && x.cfg.features.partnerships === true);
   const apply = async () => {
     setApplying(true);
@@ -76,6 +84,8 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
         { label: 'Pending', value: paise(bal.pending), money: true }, { label: 'Held', value: paise(bal.held), money: true },
         { label: 'Requested', value: paise(bal.payoutRequested), money: true }, { label: 'Paid out', value: paise(bal.paid), money: true }]} />
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Earn.new_earnings_stay_pending_for", "New earnings stay pending for")} {bal.holdDays} {$t("app.screens.Earn.days_refund_window_then_become_available", "days (refund window), then become available. Minimum cash-out")} {paise(bal.minPayout)}.</Text>
+      {countOn && nextAt ? <Mo motionKey="glow.r72_profile_creator_payout_day_countdown" style={{ marginTop: 8 }}><Card><Text style={T.h3}>{(() => { const d = Math.max(1, Math.ceil((nextAt.at - Date.now()) / 86400000)); return (d === 1 ? $t("app.screens.Earn.available_in_1_day", "{amt} becomes available tomorrow") : $t("app.screens.Earn.available_in_n_days", "{amt} becomes available in {n} days")).replace('{amt}', paise(nextAt.net)).replace('{n}', String(d)); })()}</Text>
+        <Text style={T.small}>{new Date(nextAt.at).toLocaleDateString('en-IN')}</Text></Card></Mo> : null}
       <Btn title={bal.canRequestPayout ? 'Request payout' : `Cash-out opens at ${paise(bal.minPayout)}`} icon="cash" kind="ink" disabled={!bal.canRequestPayout}
         style={{ marginTop: S.md }} onPress={() => navigation.navigate('Payout')} />
       <Row icon="user" title={$t("app.screens.Earn.memberships", "Memberships")} sub={$t("app.screens.Earn.your_tiers_and_members", "Your tiers and members")} onPress={() => navigation.navigate('Memberships', { tab: 'tiers' })} />
@@ -87,7 +97,7 @@ function Overview({ bal, st, navigation, reload, show }: { bal: Balances; st: St
       <LoopMetrics />
       <FeesCard navigation={navigation} />
       <Section title={$t("app.screens.Earn.by_stream", "By stream")}>
-        <Card>{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{paise(v)}</Text>} />)
+        <Card>{donutOn && kinds.filter(([, v]) => v > 0).length ? <StreamDonut kinds={kinds.filter(([, v]) => v > 0)} /> : null}{kinds.length ? kinds.map(([k, v]) => <Row key={k} icon={KIND_ICON[k] ?? 'cash'} title={KIND_LABEL[k] ?? k} right={<Text style={{ fontWeight: '700', color: v < 0 ? C.danger : C.money }}>{paise(v)}</Text>} />)
           : <Text style={T.small}>{$t("app.screens.Earn.no_earnings_yet_props_gifts_memberships_", "No earnings yet. Props, gifts, memberships and Kiosk sales show up here once someone pays.")}</Text>}</Card>
       </Section>
       {st ? (
@@ -189,7 +199,7 @@ function FeesCard({ navigation }: any) {
           {f.fees.map(x => <Row key={x.kind} icon={KIND_ICON[x.kind] ?? 'cash'} title={KIND_LABEL[x.kind] ?? x.kind} sub={`${$t("app.screens.Earn.you_keep", "You keep")} ${x.youKeepPct}%`} right={<Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.Earn.fee", "Fee")} {x.feePct}%</Text>} />)}
           <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Earn.fees_note", "The fee comes out of each sale. The buyer pays nothing extra for it.")}</Text>
         </>}
-        <Row icon="star" title={$t("app.screens.Earn.my_plan", "My plan")} sub={$t("app.screens.Earn.my_plan_sub", "What you pay VibeLoop and when it renews")} onPress={() => navigation.navigate('Subscription')} />
+        <Row icon="star" title={$t("app.screens.Earn.my_plan", "My plan")} sub={$t("app.screens.Earn.my_plan_sub", "What you pay VibeLoop and when it renews")} onPress={() => navigation.navigate('BackstagePass')} />
       </Card>
     </Section>
   );
@@ -211,4 +221,16 @@ function LoopMetrics() {
       </Card>
     </Section>
   );
+}
+
+// R72 slice 3 (features.earnDonut): the same "By stream" numbers as a ring, each stream's share of the positive total.
+const RING = ['#7B3FE4', '#2FB67C', '#FF8A3D', '#FF3D9A', '#3D8BFF', '#F5C542', '#8A8FA3'];
+function StreamDonut({ kinds }: { kinds: [string, number][] }) {
+  const total = kinds.reduce((a, [, v]) => a + v, 0); const r = 44, c = 2 * Math.PI * r; let off = 0;
+  return <Mo motionKey="glow.r72_profile_creator_earning_source_donut" style={{ flexDirection: 'row', alignItems: 'center', gap: 16, marginBottom: 8 }}>
+    <Svg width={110} height={110} viewBox="0 0 110 110" accessibilityLabel={kinds.map(([k, v]) => `${KIND_LABEL[k] ?? k} ${Math.round((v / total) * 100)}%`).join(', ')}>
+      {kinds.map(([k, v], i) => { const len = (v / total) * c; const el = <Circle key={k} cx={55} cy={55} r={r} stroke={RING[i % RING.length]} strokeWidth={14} fill="none" strokeDasharray={`${len} ${c - len}`} strokeDashoffset={-off} transform="rotate(-90 55 55)" />; off += len; return el; })}
+    </Svg>
+    <View style={{ flex: 1, gap: 4 }}>{kinds.map(([k, v], i) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: RING[i % RING.length] }} /><Text style={T.small}>{KIND_LABEL[k] ?? k} · {Math.round((v / total) * 100)}%</Text></View>)}</View>
+  </Mo>;
 }

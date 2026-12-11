@@ -64,7 +64,7 @@ class LeadResponse(Base):
     dedupe_key: Mapped[str] = mapped_column(String(64))
     answers: Mapped[str] = mapped_column(Text)                        # encrypted JSON (crypto_store)
     marketing_opt_in: Mapped[bool] = mapped_column(Boolean, default=False)
-    status: Mapped[str] = mapped_column(String(12), default="new")   # new | contacted | qualified | converted | invalid | disputed
+    status: Mapped[str] = mapped_column(String(12), default="new")   # new | assigned | contacted | interested | qualified | converted | no_interest | invalid | closed | disputed
     assignee: Mapped[str | None] = mapped_column(String(40), nullable=True)
     note: Mapped[str] = mapped_column(Text, default="")              # the business's own; staff never see it
     dispute: Mapped[str | None] = mapped_column(Text, nullable=True)  # why the business disputed the lead: staff see this
@@ -288,7 +288,8 @@ def purge_expired(db: Session) -> int:
 
 
 # ---------- HGV2-14 lead inbox: funnel, statuses, assignment, notes, export, revoke, dispute ----------
-STATUSES = ("new", "contacted", "qualified", "converted", "invalid", "disputed")
+STATUSES = ("new", "assigned", "contacted", "interested", "qualified", "converted", "no_interest", "invalid", "closed", "disputed")   # R169 §2 LeadBridge: the owner's 9, plus disputed
+OWNER_SETS = tuple(x for x in STATUSES if x != "disputed")      # disputed is set only by the dispute (POST .../dispute) and left only by staff's decision
 
 @router.get("/lead-forms/{fid}/funnel")
 def funnel(fid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -303,13 +304,20 @@ def funnel(fid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
             "byPlacement": [{"id": p.id, "kind": p.kind, "refId": p.ref_id, "views": p.views, "responses": by_pl.get(p.id, 0), "duplicates": p.duplicates} for p in pls]}
 
 class TriageIn(BaseModel):
-    status: Literal[STATUSES] | None = None  # type: ignore[valid-type]
+    status: Literal[OWNER_SETS] | None = None  # type: ignore[valid-type]
     assignee: str | None = Field(default=None, max_length=40); note: str | None = Field(default=None, max_length=1000)
 
 def _resp(db: Session, fid: str, rid: str, u: M.User) -> tuple[LeadForm, LeadResponse]:
     f = _own(db, fid, u); r = db.get(LeadResponse, rid)
     if not r or r.form_id != f.id: raise HTTPException(404, "Response not found")
     return f, r
+
+def team(db: Session, owner_id: str) -> set[str]:
+    """Who a lead may be given to: the form's owner and the members of the business they own (routes_org workspace). Never anyone else."""
+    from . import models_ads as A
+    from .routes_org import _org
+    adv = db.scalar(select(A.Advertiser).where(A.Advertiser.owner_id == owner_id).limit(1))
+    return {owner_id} | (set(_org(db, adv.id)["members"]) if adv else set())
 
 def note_parts(note: str | None) -> tuple[str, str]:
     """(the owner's words, the lines of a check: "[dispute] ...", "[staff valid] ...")."""
@@ -321,9 +329,15 @@ def triage(fid: str, rid: str, b: TriageIn, u: M.User = Depends(current_user), d
     _on(db, u); f, r = _resp(db, fid, rid, u)
     r = db.get(LeadResponse, rid, with_for_update=True, populate_existing=True)
     if not r: raise HTTPException(404, "Response not found")
+    if b.status and r.status == "disputed": raise HTTPException(409, "Our team is checking this answer: its status changes when they decide")
     if b.assignee is not None:
-        if b.assignee and not db.scalar(select(M.User.id).where((M.User.id == b.assignee) | (M.User.handle == b.assignee))): raise HTTPException(404, "No such person")
-        r.assignee = b.assignee or None
+        who = db.scalar(select(M.User.id).where((M.User.id == b.assignee) | (M.User.handle == b.assignee))) if b.assignee else None
+        if b.assignee and (not who or who not in team(db, f.owner_id)): raise HTTPException(404, "Assign it to yourself or someone in your business team")
+        if who:
+            from .leaving import gone_for
+            if gone_for(None, db.get(M.User, who)): raise HTTPException(404, "Assign it to yourself or someone in your business team")      # leaving, suspended or erased: not given leads
+        r.assignee = who
+        if who and r.status == "new" and not b.status: r.status = "assigned"
     if b.status: r.status = b.status
     if b.note is not None:      # only the owner's words: the lines of a check stay, also when staff decided after the page was opened
         r.note = "\n".join(x for x in (note_parts(b.note)[0], note_parts(r.note)[1]) if x)

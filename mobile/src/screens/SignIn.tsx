@@ -9,6 +9,7 @@ import { signupRefusal } from '../lib/ageRefusal';
 import { Fx, useMotion } from '../lib/motion';
 import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useRef, useState } from 'react';
+import NewSignIn from './NewSignIn';
 import { MadeBy } from '../components/MadeBy';
 import { View, Text, StyleSheet, Pressable, TextInput, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -35,10 +36,12 @@ export const handleProblem = (h: string) => {
   return null;
 };
 
-export default function SignIn({ navigation, route }: any) {
+export function SignInLegacy({ navigation, route }: any) {
   const moBoxes = useMotion('both.sign_in_otp_boxes'); const moOk = useMotion('both.otp_success'); const [unlocked, setUnlocked] = useState(false);
   const sess = useSession(); const adding = !!route?.params?.add;
-  const [tab, setTab] = useState<'in' | 'up'>('in'); const [step, setStep] = useState<'id' | 'code' | 'mfa' | 'verify2' | 'device' | 'password' | 'account'>('id'); const [phoneTicket, setPhoneTicket] = useState(''); const [pw, setPw] = useState(''); const [mfaTicket, setMfaTicket] = useState(''); const [mfaCode, setMfaCode] = useState('');
+  const [mfaPin, setMfaPin] = useState(false);   // R163: the second step is the two-step PIN, not an authenticator
+  // the new sign-in's "Create an account" opens the full sign-up here (tab 'up')
+  const [tab, setTab] = useState<'in' | 'up'>(route?.params?.tab === 'up' ? 'up' : 'in'); const [step, setStep] = useState<'id' | 'code' | 'mfa' | 'verify2' | 'device' | 'password' | 'account'>('id'); const [phoneTicket, setPhoneTicket] = useState(''); const [pw, setPw] = useState(''); const [mfaTicket, setMfaTicket] = useState(''); const [mfaCode, setMfaCode] = useState('');
   const [avail, setAvail] = useState<{ h: string; available: boolean; reason: string | null } | null>(null);
   const [ident, setIdent] = useState(''); const [handle, setHandle] = useState(''); const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [dob, setDob] = useState(''); const [phone, setPhone] = useState('');
   // EM-17-008: ask the server whether the @ID is free (debounced; format errors are caught locally first)
@@ -78,7 +81,7 @@ export default function SignIn({ navigation, route }: any) {
     try {
       const r = await verifyOtp(identifier, c);
       if ('phoneTicket' in r) { setPhoneTicket(r.phoneTicket); setStep('account'); return; }   // R153: several accounts on this number
-      if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaCode(''); setStep('mfa'); return; }
+      if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin((r as any).method === 'pin'); setMfaCode(''); setStep('mfa'); return; }
       if (moOk) { setUnlocked(true); setTimeout(() => goHome(r), 450); } else goHome(r);   // both.otp_success: lock opens, then home
     }
     catch (e: any) { show(e.message, 'err'); if (refusedByServer(e)) setCode(''); } finally { setBusy(false); }
@@ -91,7 +94,7 @@ export default function SignIn({ navigation, route }: any) {
     try {
       const r: any = await verifySignup(email, codes);
       if (r.done === false) { setDone2({ email: r.emailVerified, phone: r.phoneVerified }); show(r.emailVerified && !r.phoneVerified ? 'Email verified — now the SMS code' : 'Phone verified — now the email code'); return; }
-      if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setStep('mfa'); return; }
+      if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin((r as any).method === 'pin'); setStep('mfa'); return; }
       setDone2({ email: true, phone: true }); in_ = true; await goHome(r);      // signed in: the codes are used up, so the button stays off while Home opens (a second tap sent a used code)
     } catch (e: any) { show(e.message, 'err'); } finally { if (!in_) setBusy(false); }
   };
@@ -103,19 +106,19 @@ export default function SignIn({ navigation, route }: any) {
   const withPassword = async () => {
     if (busy || ident.trim().length < 3 || !pw) return;
     sess.setApiUrl(url); setBusy(true);
-    try { const r: any = await signIn(ident.trim(), pw); setPw(''); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaCode(''); setStep('mfa'); return; } goHome(r); }
+    try { const r: any = await signIn(ident.trim(), pw); setPw(''); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin((r as any).method === 'pin'); setMfaCode(''); setStep('mfa'); return; } goHome(r); }
     catch (e: any) { if (refusedByServer(e)) setPw(''); show(e.message, 'err'); } finally { setBusy(false); }
   };
   const passkeyOn = useConfig(s => (s.cfg.features as any).passkeys === true) && passkeysHere();
   const withPasskey = async () => {
     if (busy) return; sess.setApiUrl(url); setBusy(true);
-    try { const r: any = await signInPasskey(); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaCode(''); setStep('mfa'); return; } goHome(r); }
+    try { const r: any = await signInPasskey(); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin((r as any).method === 'pin'); setMfaCode(''); setStep('mfa'); return; } goHome(r); }
     catch (e: any) { const m = passkeyError(e); if (m) show(m, 'err'); } finally { setBusy(false); }
   };
   const deviceCode = async () => {
     if (dHandle.trim().length < 2 || dCode.length !== 6) return;
     setBusy(true);
-    try { const r = await deviceCodeLogin(dHandle.startsWith('@') ? dHandle : '@' + dHandle, dCode); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setStep('mfa'); return; } goHome(r); }
+    try { const r = await deviceCodeLogin(dHandle.startsWith('@') ? dHandle : '@' + dHandle, dCode); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin((r as any).method === 'pin'); setStep('mfa'); return; } goHome(r); }
     catch (e: any) { show(e.message, 'err'); if (refusedByServer(e)) setDCode(''); } finally { setBusy(false); }
   };
   const startApprove = async () => {
@@ -129,7 +132,7 @@ export default function SignIn({ navigation, route }: any) {
     const t = setInterval(async () => {
       if (Date.now() > approve.until) { setApprove(a => a && { ...a, state: 'expired' }); return; }
       try { const r: any = await pollDeviceApprove(approve.requestId, approve.secret);
-        if (r.user || r.mfaTicket) { clearInterval(t); setApprove(null); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setStep('mfa'); } else goHome(r); }
+        if (r.user || r.mfaTicket) { clearInterval(t); setApprove(null); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin((r as any).method === 'pin'); setStep('mfa'); } else goHome(r); }
         else if (r.status && r.status !== 'pending') setApprove(a => a && { ...a, state: r.status });
       } catch (e: any) { setApprove(a => a && { ...a, state: 'error' }); show(e.message, 'err'); }
     }, 3000);
@@ -164,8 +167,8 @@ export default function SignIn({ navigation, route }: any) {
           <Text style={[s.p, { textAlign: authLook(design()).align }]}>{step === 'verify2' ? 'Two quick codes and you’re in.' : step === 'id' && tab === 'up' ? 'Pick an @ID. You’ll verify your email and phone.' : 'Sign in with your phone, email or @ID.'}</Text>
         </LinearGradient></Ev>
         <View style={authPanel(design(), isDark(), C.surface)}>
-        {full ? <Card style={{ marginTop: S.lg }}><Text style={T.h3}>{maxAcc} {$t("app.screens.SignIn.of", "of")} {maxAcc} {$t("app.screens.SignIn.accounts_used", "accounts used")}</Text><Text style={T.small}>{$t("app.screens.SignIn.remove_an_account_from_me_accounts_befor", "Remove an account from Me → Accounts before adding another.")}</Text></Card> : step === 'account' ? <ChooseAccount ticket={phoneTicket} say={show} onEnd={() => { setPhoneTicket(''); setCode(''); setStep('id'); }} onIn={r => { if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaCode(''); setStep('mfa'); } else goHome(r); }} /> : step === 'mfa' ? (<>
-          <Text style={[T.body, { marginTop: S.lg }]}>{$t("app.screens.SignIn.two_factor_is_on_for", "Two-factor is on for")} <Text style={{ fontWeight: '700', color: C.ink }}>{identifier}</Text>. Enter the 6-digit code from your authenticator app, or one of your recovery codes.</Text>
+        {full ? <Card style={{ marginTop: S.lg }}><Text style={T.h3}>{maxAcc} {$t("app.screens.SignIn.of", "of")} {maxAcc} {$t("app.screens.SignIn.accounts_used", "accounts used")}</Text><Text style={T.small}>{$t("app.screens.SignIn.remove_an_account_from_me_accounts_befor", "Remove an account from Me → Accounts before adding another.")}</Text></Card> : step === 'account' ? <ChooseAccount ticket={phoneTicket} say={show} onEnd={() => { setPhoneTicket(''); setCode(''); setStep('id'); }} onIn={r => { if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin((r as any).method === 'pin'); setMfaCode(''); setStep('mfa'); } else goHome(r); }} /> : step === 'mfa' ? (<>
+          <Text style={[T.body, { marginTop: S.lg }]}>{$t("app.screens.SignIn.two_factor_is_on_for", "Two-factor is on for")} <Text style={{ fontWeight: '700', color: C.ink }}>{identifier}</Text>. {mfaPin ? $t("app.screens.SignIn.enter_two_step_pin", "Enter your six-digit two-step PIN.") : 'Enter the 6-digit code from your authenticator app, or one of your recovery codes.'}</Text>
           <Field label={$t("app.screens.SignIn.authenticator_or_recovery_code", "Authenticator or recovery code")} value={mfaCode} onChangeText={t => setMfaCode(t.replace(/[^0-9a-fA-F-]/g, '').slice(0, 19))} autoCapitalize="none" keyboardType="default" placeholder="123456 or abcd-ef12-…" />
           <Btn title={busy ? 'Checking…' : 'Verify & sign in'} icon="lock" disabled={busy} onPress={verify2} style={{ marginTop: S.md }} />
           <Pressable onPress={() => setStep('id')} style={{ marginTop: 14, minHeight: 44, justifyContent: 'center' }} hitSlop={8} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.SignIn.start_over", "Start over")}</Text></Pressable>
@@ -281,3 +284,12 @@ const s = StyleSheet.create({
   boxT: { fontSize: 24, fontWeight: '700', color: C.ink },
   hidden: { position: 'absolute', opacity: 0.01, height: 1, width: 1 },
 });
+
+// Owner order (7 Dec): the redesigned sign-in is behind features.newAuthUI (OFF by default). Everything else (sign-up, codes for
+// two accounts, MFA, passkeys, device sign-in) stays in the existing screen until the owner says yes to more.
+export default function SignIn(props: any) {
+  const on = useConfig(c => (c.cfg.features as any)?.newAuthUI === true);
+  // adding a second account (route.params.add) stays on the legacy screen: the new screen signs in as a plain sign-in and would replace the session
+  // adding an account, or opening sign-up (tab 'up'), stays on the full legacy screen; the new screen only signs in
+  return on && !props.route?.params?.add && props.route?.params?.tab !== 'up' ? <NewSignIn navigation={props.navigation} /> : <SignInLegacy {...props} />;
+}

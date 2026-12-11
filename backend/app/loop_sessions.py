@@ -125,10 +125,8 @@ def goods(db: Session, host: str, me: M.User) -> list[dict]:
     return [{"id": p.id, "title": p.title, "price": p.price, "stock": p.stock} for p in
             db.scalars(select(M.Product).where(M.Product.creator_id == host, M.Product.active == True, M.Product.demo == False).order_by(M.Product.at.desc()).limit(50))]  # noqa: E712
 
-def show(db: Session, s: LoopSession, me: M.User, ps: list | None = None) -> dict:      # ps: from a list, without the items
+def _shown_to_all(db: Session, s: "LoopSession", me: M.User, ps: list, full: bool, host: bool, mine) -> dict:
     from .v2common import user_json
-    full = ps is None; ps = people(db, s.id) if full else ps; host = s.host_id == me.id; mine = next((p for p in ps if p.user_id == me.id), None)
-    inside = host or (mine is not None and mine.status == "accepted")
     taken = sum(p.status == "accepted" for p in ps)
     out = {"id": s.id, "module": s.module, "side": s.side, "title": s.title, "about": s.about, "kind": KINDS.get(s.module, {}).get(s.kind), "how": s.how, "area": s.area, "startsAt": s.starts_at,
            "minutes": s.minutes, "seats": s.seats, "taken": taken, "status": s.status, "isHost": host, "my": mine.status if mine else None,
@@ -136,18 +134,39 @@ def show(db: Session, s: LoopSession, me: M.User, ps: list | None = None) -> dic
            "quizzes": full and s.module == "learnLive" and fn(db, me, s.module, s.side, "quizzes"),
            "swaps": full and s.module == "shiftConnect" and fn(db, me, s.module, s.side, "swaps"),
            "myRating": mine.rating if mine else None, "host": user_json(db.get(M.User, s.host_id))}
-    if inside:
-        listed = [p for p in ps if p.status == "accepted" or (host and p.status in ("asked", "invited"))]
-        gone = hidden_from(db, me, [p.user_id for p in listed])
-        if s.how == "in_person" and s.status in ("open", "live") and blocked_here(db, me.id, ps): out["blockedComing"] = True
-        out |= {"place": s.place, "convId": s.conv_id,
-                "people": [{"user": user_json(db.get(M.User, p.user_id)), "status": p.status, "attended": p.attended, **({"note": p.note} if host else {})} for p in listed if p.user_id not in gone]}
-        if full: out["items"] = [{"id": i.id, "text": i.text, "done": i.done, "who": i.user_id if i.user_id not in gone else None, "mine": i.user_id == me.id}
-                                 for i in db.scalars(select(LoopSessionItem).where(LoopSessionItem.session_id == s.id).order_by(LoopSessionItem.at, LoopSessionItem.id))]
-    if full and s.module == "liveCart": out["products"] = goods(db, s.host_id, me)
+    return out
+
+
+def _shown_inside(db: Session, s: "LoopSession", me: M.User, ps: list, full: bool, host: bool) -> dict:
+    """What only the host and accepted people see: the place, the chat, the people, the items."""
+    from .v2common import user_json
+    out: dict = {}
+    listed = [p for p in ps if p.status == "accepted" or (host and p.status in ("asked", "invited"))]
+    gone = hidden_from(db, me, [p.user_id for p in listed])
+    if s.how == "in_person" and s.status in ("open", "live") and blocked_here(db, me.id, ps): out["blockedComing"] = True
+    out |= {"place": s.place, "convId": s.conv_id,
+            "people": [{"user": user_json(db.get(M.User, p.user_id)), "status": p.status, "attended": p.attended, **({"note": p.note} if host else {})} for p in listed if p.user_id not in gone]}
+    if full: out["items"] = [{"id": i.id, "text": i.text, "done": i.done, "who": i.user_id if i.user_id not in gone else None, "mine": i.user_id == me.id}
+                             for i in db.scalars(select(LoopSessionItem).where(LoopSessionItem.session_id == s.id).order_by(LoopSessionItem.at, LoopSessionItem.id))]
+    return out
+
+
+def _host_feedback(db: Session, me: M.User, ps: list, host: bool) -> dict | None:
     if host and (rated := [p for p in ps if p.rating]):
         gone = hidden_from(db, me, [p.user_id for p in rated])
-        out["feedback"] = {"average": round(sum(p.rating for p in rated) / len(rated), 1), "count": len(rated), "texts": [p.feedback for p in rated if p.feedback and p.user_id not in gone]}
+        return {"average": round(sum(p.rating for p in rated) / len(rated), 1), "count": len(rated), "texts": [p.feedback for p in rated if p.feedback and p.user_id not in gone]}
+    return None
+
+
+def show(db: Session, s: LoopSession, me: M.User, ps: list | None = None) -> dict:      # ps: from a list, without the items
+    """One session for this person (complexity backlog split, no change in behaviour): what all see, then what insiders see, then
+    the products of a live cart, then the host's feedback, in that order as before."""
+    full = ps is None; ps = people(db, s.id) if full else ps; host = s.host_id == me.id; mine = next((p for p in ps if p.user_id == me.id), None)
+    inside = host or (mine is not None and mine.status == "accepted")
+    out = _shown_to_all(db, s, me, ps, full, host, mine)
+    if inside: out |= _shown_inside(db, s, me, ps, full, host)
+    if full and s.module == "liveCart": out["products"] = goods(db, s.host_id, me)
+    if (fb := _host_feedback(db, me, ps, host)) is not None: out["feedback"] = fb
     return out
 
 def tell(db: Session, s: LoopSession, uid: str, title: str, body: str = "", by: str | None = None):

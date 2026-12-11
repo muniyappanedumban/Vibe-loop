@@ -1,10 +1,11 @@
+import { LightStatusBar } from '../components/LightStatusBar';
 import { Ev } from '../lib/motionEvent';
 import { authLook, authLayout } from '../theme/authLook';
 import { design } from '../theme/designs';
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
 import { DUR } from '../theme/motionTokens';
 // First-run: a branded loading screen, then 3 swipeable intro slides (Glow · Hush · Made in India) → Sign in.
-import { useReduceMotion } from '../lib/motion';
+import { useStillFor } from '../lib/motion';
 import { MotionArt } from '../components/MotionArt';
 import React, { useEffect, useRef, useState } from 'react';
 import { LENSES } from '../components/Lens';
@@ -16,6 +17,7 @@ import { C } from '../theme/tokens';
 import { Btn, Thumb } from '../components/UI';
 import { Vibe } from '../components/Vibe';
 import { Icon } from '../components/Icon';
+import { Mo } from '../lib/motionKit';
 
 function Logo({ size = 32 }: { size?: number }) {
   return <View style={[s.logo, { width: size, height: size, borderRadius: size * 0.34 }]}><Icon name="loops" size={size * 0.56} color={C.ink} stroke={2.6} /></View>;
@@ -23,7 +25,7 @@ function Logo({ size = 32 }: { size?: number }) {
 
 /** Branded loading screen: logo + name + spinner. */
 export function Splash() {
-  const rm = useReduceMotion(); const fade = useRef(new Animated.Value(rm ? 1 : 0)).current;
+  const rm = useStillFor('both.onboarding_splash'); const fade = useRef(new Animated.Value(rm ? 1 : 0)).current;
   useEffect(() => { if (rm) { fade.setValue(1); return; } Animated.timing(fade, { toValue: 1, duration: DUR.slow, useNativeDriver: true }).start(); }, [rm]);
   return (
     <View style={{ flex: 1, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}>
@@ -40,8 +42,8 @@ export function Splash() {
 }
 
 const SLIDES = [
-  { key: 'glow', tag: 'GLOW', title: 'Share your world.', accent: 'Let it glow.', body: `Drops, Blinks and Flicks with ${LENSES.length} lenses, auto-edit and music — for your circle or the whole city.`,
-    points: [['image', 'Photos & 1-minute videos'], ['spark', 'Lenses, captions & auto edit'], ['users', 'Follow creators, collab & vouch']] },
+  { key: 'glow', tag: 'GLOW', title: 'Share your world.', accent: 'Let it glow.', body: `Drops, Blinks and Flicks with ${LENSES.length} tints, auto-edit and music — for your circle or the whole city.`,
+    points: [['image', 'Photos & 1-minute videos'], ['spark', 'Tints, captions & auto edit'], ['users', 'Follow creators, collab & vouch']] },
   { key: 'hush', tag: 'HUSH', title: 'Talk freely.', accent: 'Keep it hush.', body: 'Chats, voice notes, calls, Moods and Hoods — one @ID, no phone number needed.',
     points: [['chat', 'Live chat with blue ticks & typing'], ['mic', 'Voice & face calls, voice notes'], ['shield', 'Chat locks & privacy controls']] },
   { key: 'india', tag: 'VIBELOOP', title: 'One app.', accent: 'Two vibes.', body: 'Switch between Glow and Hush with one tap. Built with care in India.',
@@ -75,11 +77,12 @@ function Art({ k, on }: { k: string; on: boolean }) {
     </View>);
 }
 
-export default function Onboarding({ navigation }: any) {
+function OnboardingInner({ navigation }: any) {
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions();
   const [loading, setLoading] = useState(true); const [i, setI] = useState(0); const ref = useRef<any>(null);
   useEffect(() => { const t = setTimeout(() => setLoading(false), 1600); return () => clearTimeout(t); }, []);
-  const rm = useReduceMotion();      // every hook before the first return: the splash ends after 1.6 s and the next render must call the same hooks
+  const explainOn = useConfig(c => (c.cfg.features as any).permissionExplain === true);   // features.permissionExplain (OFF)
+  const rm = useStillFor('both.onboarding_splash');      // every hook before the first return: the splash ends after 1.6 s and the next render must call the same hooks
   if (loading) return <Splash />;
   const go = (n: number) => { ref.current?.scrollTo({ x: n * width, animated: !rm }); setI(n); };
   const last = i === SLIDES.length - 1; const lay = authLayout(design()); const bright = authLook(design()).accent ?? C.lime; const mid = lay.center ? { textAlign: 'center' as const } : null;   // R106b: the design's own slide layout
@@ -107,6 +110,11 @@ export default function Onboarding({ navigation }: any) {
           </ScrollView>); })}
       </ScrollView>
       <View style={{ paddingHorizontal: 22, paddingBottom: ins.bottom + 20 }}>
+        {explainOn && last ? <Mo motionKey="both.r72_shared_permission_card_explain"><View style={{ backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 16, padding: 14, marginBottom: 14 }}>
+          <Text style={{ color: '#fff', fontWeight: '700', marginBottom: 6 }}>{$t("app.screens.Onboarding.perm_title", "Your phone will ask you a few things later")}</Text>
+          {[$t("app.screens.Onboarding.perm_notifications", "Notifications: messages, calls and sign-in alerts"), $t("app.screens.Onboarding.perm_camera", "Camera and microphone: only when you film, call or record"), $t("app.screens.Onboarding.perm_photos", "Photos: only the ones you pick")].map(x => <Text key={x} style={{ color: 'rgba(255,255,255,0.85)', marginTop: 2 }}>• {x}</Text>)}
+          <Text style={{ color: 'rgba(255,255,255,0.7)', marginTop: 6, fontSize: 12 }}>{$t("app.screens.Onboarding.perm_say_no", "You can say no to any of them and change it later in your phone's settings.")}</Text>
+        </View></Mo> : null}
         <Ev motionKey="both.intro_page_dots" kind="pop" trigger={i}><View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, marginBottom: 16 }}>
           {SLIDES.map((sl, n) => <Pressable key={sl.key} onPress={() => go(n)} accessibilityRole="button" accessibilityLabel={`Slide ${n + 1} of ${SLIDES.length}`} accessibilityState={{ selected: n === i }} hitSlop={{ top: 18, bottom: 18, left: 4, right: 4 }} style={{ minWidth: 24, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><View style={[s.dot, n === i && s.dotOn]} /></Pressable>)}
         </View></Ev>
@@ -131,3 +139,6 @@ const s = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)' },
   dotOn: { width: 26, backgroundColor: C.lime },
 });
+
+/** L1794: the starting pages are dark, so the clock and icons are light here whatever the app theme is. */
+export default function Onboarding(p: any) { return <><LightStatusBar /><OnboardingInner {...p} /></>; }

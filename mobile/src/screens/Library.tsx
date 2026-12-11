@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { useSectionOn } from '../lib/useSection';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Share } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -12,8 +13,11 @@ import { BrainNodes } from '../components/BrainNodes';
 import { realDna } from '../lib/brainNodes';
 import { loopScore } from '../lib/score';
 import { ago } from '../lib/util';
+import { Mo } from '../lib/motionKit';
+import { ServerMemory } from './GlowCreator';
 
 export function Library({ navigation }: any) {
+  const memoryOn = useSectionOn('Memory');
   const st = useStore();
   const [q, setQ] = useState('');
   const [k, setK] = useState<'all' | 'video' | 'audio' | 'image' | 'script'>('all');
@@ -22,7 +26,7 @@ export function Library({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.Library.asset_locker", "Asset Locker")} sub={`${st.assets.length} assets · every version kept`} right={<IconBtn name="graph" label={$t("app.screens.Library.memory_graph", "Memory Graph")} onPress={() => navigation.navigate('Memory')} />} />
-      <Pressable accessibilityRole="button" onPress={() => navigation.navigate('Memory')}>
+      <Pressable accessibilityRole="button" onPress={memoryOn ? () => navigation.navigate('Memory') : undefined} disabled={!memoryOn}>
         <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.mem}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }}>{$t("app.screens.Library.your_brain_map", "Your Brain Map")}</Text>
@@ -70,17 +74,18 @@ export function Memory({ navigation }: any) {
       <Screen>
         <Header title={$t("app.screens.Library.brain_map", "Brain Map")} sub={$t("app.screens.Library.what_works_uniquely_for_you", "What works — uniquely for you")} />
         {topics.length ? <LinearGradient colors={['#22389F', '#0E1838']} style={{ borderRadius: 28, padding: 8 }}>
-          <Svg width="100%" height={250} viewBox="0 0 300 250">
+          <Mo motionKey="glow.r72_loops_lifereel_memory_nodes_connect"><Svg width="100%" height={250} viewBox="0 0 300 250">
             {nodes.slice(1).map((n, i) => <Line key={i} x1={150} y1={110} x2={n.x} y2={n.y} stroke="rgba(255,255,255,0.18)" strokeWidth={2} />)}
             {nodes.map(n => (<React.Fragment key={n.label}>
               <Circle cx={n.x} cy={n.y} r={n.r + 6} fill={n.c} opacity={0.25} />
               <Circle cx={n.x} cy={n.y} r={n.r} fill={n.label === 'You' ? C.lime : n.c} />
               <SText x={n.x} y={n.y + 4} fontSize={n.label === 'You' ? 13 : 9} fontWeight="800" fill={n.label === 'You' ? C.ink : '#fff'} textAnchor="middle">{n.label}</SText>
             </React.Fragment>))}
-          </Svg>
+          </Svg></Mo>
         </LinearGradient> : (
           <Card><Text style={T.h3}>{$t("app.screens.Library.your_map_starts_with_a_loop", "Your map starts with a Loop")}</Text><Text style={T.small}>{$t("app.screens.Library.make_a_loop_and_its_topic_shows_here", "Make a Loop and its topic shows here.")}</Text></Card>)}
         <BrainNodes loops={scored} navigation={navigation} />
+        <ServerMemory />
         {scored.length ? <Section title={$t("app.screens.Library.loop_score_trend", "Loop Score trend")}>
           <Card>
             <Svg width="100%" height={90} viewBox="0 0 300 90">

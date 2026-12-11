@@ -14,10 +14,15 @@ Rules:
 - Links are signed in their own "dl" namespace and expire after 5 minutes; editing the URL (quality, item, expiry)
   breaks the signature. Honest limit: a PUBLIC post's display file is still reachable at its public URL; a truly
   watermark-free/UHD-only-for-payers file needs the §4 burned-in derivatives with private originals (vibeloop1 lane).
+Admin config "downloads" (entitlements.DOWNLOADS, validated there): cleanFree (False) makes clean=1 free for everyone the author lets
+save, no purchase; watermarkRequired (True) keeps the watermark on others' standard downloads. The author always gets their own file
+clean. "Save with watermark" uses the burned-in copy (wm_copy.py, features.burnedWatermark) when there is one, else the label the app draws.
+  GET/PUT /me/downloads-default {allow}   "others may save my media": new Drops take it as their download choice (settings.downloadsDefault,
+                                          OFF); the author still changes it per post. A blocked viewer is refused (403).
 Download links are not bound to the user: anyone holding one can use it until it expires (5 min).
 Never Hush: Hush chat media is private and is not sold."""
 import hashlib, hmac, time
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -98,13 +103,18 @@ def _items(p: M.Post) -> list[dict]:
     if p.media: return [m for m in p.media if isinstance(m, dict)]
     return [{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []
 
-def ref_ok(db: Session, u: M.User, ref: str) -> bool:
-    """Quote-time check: the buyer can see the post, the author allows downloads and the media item exists."""
+def ref_ok(db: Session, u: M.User, ref: str, code: str | None = None) -> bool:
+    """Quote-time check: the buyer can see the post, the author allows downloads and the media item exists. A watermark-free unlock
+    also needs the author's mark to be on: with mark "none" the free download is already plain (wm_copy.py), so it would sell nothing."""
     from .routes_feed import can_see
     pid, _, item = ref.partition(":")
     p = db.get(M.Post, pid)
     if not p or p.hidden or p.author_id == u.id or not can_see(db, p, u): return False
     if not _kv(db, "mediadl", pid, {}).get("downloads"): return False
+    if code in (SKU["clean"], SKU["repost"]):
+        from .entitlements import watermark_for
+        a = db.get(M.User, p.author_id)
+        if not a or watermark_for(db, a, "brand")["mark"] == "none": return False
     return int(item or 0) < len(_items(p))
 
 def _item(db: Session, ref: str) -> dict | None:
@@ -127,13 +137,30 @@ def _file_ok(db: Session, url: str | None) -> bool:
 def deliverable(db: Session, u: M.User, ref: str, kind: str, media: str | None) -> bool:
     """Payment-time check: the very item that was quoted can still be handed over. Anything else is refunded."""
     m = _item(db, ref)
-    if not m or not media or media_id(m) != media or not ref_ok(db, u, ref): return False
+    if not m or not media or media_id(m) != media or not ref_ok(db, u, ref, SKU.get(kind)): return False
     need = [m.get("uhd")] if kind == "uhd" else [m.get("url"), m.get("wm")]   # clean / repost need the watermarked copy to exist
     return all(_file_ok(db, x) for x in need)
 
 def _on(db, u):
     from .realtime import feature
-    if not feature(db, u, "mediaDownloads"): raise HTTPException(403, "Downloads are switched off")
+    if not feature(db, u, "mediaDownloads") or not feature(db, u, "postsDownloads"): raise HTTPException(403, "Downloads are switched off")
+
+def _cfg(db: Session, u: M.User) -> dict:
+    from .config_resolver import resolve
+    from .entitlements import DOWNLOADS
+    return {**DOWNLOADS, **(resolve(db, u).get("downloads") or {})}
+
+def _blocked(db: Session, u: M.User, p: M.Post) -> bool:
+    from .leaving import blocked_between
+    return p.author_id != u.id and blocked_between(db, u.id, p.author_id)
+
+def account_default(u: M.User | None) -> bool:
+    return isinstance(u and u.settings, dict) and u.settings.get("downloadsDefault") is True
+
+def inherit(db: Session, u: M.User, p: M.Post):
+    """A new Drop takes the author's "others may save my media" (only while downloads are on; the author can change it per post)."""
+    from .realtime import feature
+    if account_default(u) and feature(db, u, "mediaDownloads"): db.merge(M.KV(ns="mediadl", key=p.id, value={"downloads": True}))
 
 @router.get("/posts/{pid}/download")
 def download(pid: str, item: int = Query(0, ge=0, le=20), quality: str = Query("standard", pattern="^(standard|uhd)$"),
@@ -141,23 +168,25 @@ def download(pid: str, item: int = Query(0, ge=0, le=20), quality: str = Query("
     _on(db, u)
     from .routes_feed import can_see
     p = db.get(M.Post, pid)
-    if not p or p.hidden or not can_see(db, p, u): raise HTTPException(404, "Post not found")
+    if not p or p.hidden or not can_see(db, p, u) or _blocked(db, u, p): raise HTTPException(404, "Post not found")      # blocked: 404 like anyone who can't see it
     if p.author_id != u.id and not _kv(db, "mediadl", pid, {}).get("downloads"): raise HTTPException(403, "The creator hasn't allowed downloads")
+    mine, cfg = p.author_id == u.id, _cfg(db, u)
     its = _items(p)
     if item >= len(its): raise HTTPException(404, "No such media")
     m = its[item]; url = m.get("uhd") if quality == "uhd" else m.get("url")
     if quality == "uhd" and not url: raise HTTPException(409, "No high-resolution original exists for this media")
     if not url or not str(url).startswith("/media/"): raise HTTPException(409, "This media can't be downloaded")
     for need, kind in ((clean, "clean"), (quality == "uhd", "uhd")):
-        if need and not has(db, u, p, item, kind):
+        if need and not has(db, u, p, item, kind) and not (kind == "clean" and cfg["cleanFree"]):
             if under_review(db, u, p, item, kind): raise HTTPException(409, "Your payment for this is under review. Your unlock is paused, not refused; we'll tell you when it's decided. You don't need to pay again.")
             raise HTTPException(402, {"message": "Unlock needed", "kind": kind, "sku": SKU[kind], "ref": f"{pid}:{item}"})
     a = db.get(M.User, p.author_id); burned = None
-    if not clean and quality == "standard" and p.author_id != u.id:
+    marked = not clean and not mine and cfg["watermarkRequired"]      # the author's own file is always clean
+    if marked and quality == "standard":
         from . import wm_copy; burned = wm_copy.link(db, u, a, m)      # the watermark is in the picture (OFF: the label only)
     name = (burned or url).split("/")[-1].split("?")[0]; exp = int(time.time()) + DL_TTL
-    wm = None if clean else WM.label(a.handle if a else "@creator", u.handle, f"{pid[-6:]}-{item}")
-    audit(db, u.handle, "media.download", f"{pid}:{item} {quality} clean={int(clean)}"); db.commit()
+    wm = None if not marked else WM.label(a.handle if a else "@creator", u.handle, f"{pid[-6:]}-{item}")
+    audit(db, u.handle, "media.download", f"{pid}:{item} {quality} clean={int(not marked)}{' free' if clean and not mine and cfg['cleanFree'] and not has(db, u, p, item, 'clean') else ''}"); db.commit()
     return {"url": f"/media/{name}?exp={exp}&sig={dl_sig(name, exp)}", "expiresIn": DL_TTL, "quality": quality,
             "watermark": wm, "watermarkNote": WM.NOTE if wm else None, "burnedIn": bool(burned)}
 
@@ -167,21 +196,33 @@ def options(pid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     _on(db, u)
     from .routes_feed import can_see
     p = db.get(M.Post, pid)
-    if not p or p.hidden or not can_see(db, p, u): raise HTTPException(404, "Post not found")
-    mine = p.author_id == u.id; allowed = bool(_kv(db, "mediadl", pid, {}).get("downloads"))
-    items = [{"item": i, "kind": m.get("kind") or "image", "clean": not mine and has(db, u, p, i, "clean"), "uhd": bool(m.get("uhd")) and has(db, u, p, i, "uhd"),
+    if not p or p.hidden or not can_see(db, p, u) or _blocked(db, u, p): raise HTTPException(404, "Post not found")      # blocked: 404 like anyone who can't see it
+    mine = p.author_id == u.id; allowed = bool(_kv(db, "mediadl", pid, {}).get("downloads")); free = _cfg(db, u)["cleanFree"]
+    items = [{"item": i, "kind": m.get("kind") or "image", "clean": mine or free or has(db, u, p, i, "clean"), "uhd": bool(m.get("uhd")) and has(db, u, p, i, "uhd"),
               "review": not mine and any(under_review(db, u, p, i, k) for k in ("clean", "uhd"))}
              for i, m in enumerate(_items(p)) if str(m.get("url") or "").startswith("/media/")] if mine or allowed else []
-    return {"mine": mine, "downloads": allowed, "items": items}
+    return {"mine": mine, "downloads": allowed, "items": items, "cleanFree": bool(free)}
 
 class DlSettings(BaseModel): downloads: bool
 
 @router.put("/posts/{pid}/download-settings")
 def settings(pid: str, b: DlSettings, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)      # UX step 2: refused with the downloads switch OFF, before the post is looked at
     p = db.get(M.Post, pid)
     if not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
     db.merge(M.KV(ns="mediadl", key=pid, value={"downloads": b.downloads})); audit(db, u.handle, "media.download_settings", f"{pid} {b.downloads}")
     db.commit(); return {"downloads": b.downloads}
+
+@router.get("/me/downloads-default")
+def get_default(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); return {"allow": account_default(u)}
+
+@router.put("/me/downloads-default")
+def put_default(allow: bool = Body(..., embed=True), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u)
+    from .private_account import fresh_settings
+    u = fresh_settings(db, u); u.settings = {**(u.settings or {}), "downloadsDefault": bool(allow)}
+    audit(db, u.handle, "media.downloads_default", str(bool(allow))); db.commit(); return {"allow": bool(allow)}
 
 @router.get("/me/media-entitlements")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

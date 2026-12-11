@@ -56,7 +56,8 @@ def test_nobody_else_is_named_or_asked(client, riya):
 
 def test_no_notice_no_removal_request_no_sponsoring(client, riya, monkeypatch):
     from app.config_resolver import BASE
-    monkeypatch.setitem(BASE["features"], "creatorTools", True)
+    from app.cache import cache
+    monkeypatch.setitem(BASE["features"], "creatorTools", True); cache.clear()      # the riya fixture already cached the config with the switch OFF
     pid = drop(client, riya); a1 = u(client, "u1"); pub = drop(client, riya, "public")
     assert client.post(f"/posts/{pub}/removal-request", headers=a1, json={"reason": "i_am_in_it"}).status_code == 200      # the control: open for a public one
     assert client.post("/copyright/notices", headers=a1, json={"postId": pid, "claimantName": "Some One", "claimantEmail": "a@b.co", "work": "my own photograph of this", "goodFaith": True, "accurate": True, "signature": "Some One"}).status_code == 404

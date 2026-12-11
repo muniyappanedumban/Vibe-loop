@@ -95,6 +95,33 @@ def test_two_outcomes_cannot_overspend_the_budget(client, admin, riya):
     assert a is not None and b is None
 
 
+def test_an_ad_that_cannot_pay_for_a_result_is_not_shown(client, admin, riya):
+    """Not enough left for one more lead, the day's limit reached, or outcome billing OFF: the ad waits. It never runs for nothing."""
+    cp, lf = lead_campaign(client, admin, riya)
+    v = login(client, "u5@demo.vibeloop.app"); shown = lambda: bool(client.get("/ads/slot?place=feed", headers=v).json().get("ad"))
+    def put(**kw):
+        with SessionLocal() as db:
+            c = db.get(A.Campaign, cp["id"])
+            for k, x in kw.items(): setattr(c, k, x)
+            db.commit()
+    assert shown()
+    put(budget=9_000); assert not shown()                                     # less than one lead's price
+    put(budget=300_000, daily_cap=15_000)
+    with SessionLocal() as db:
+        c = db.get(A.Campaign, cp["id"]); from app import ads_auction as AU
+        AU.bid_of(db, c).pacing = "asap"; db.commit()
+    assert shown()
+    with SessionLocal() as db:
+        c = db.get(A.Campaign, cp["id"])
+        assert AO.bill(db, c, "lead", "lead_a"); db.commit(); assert AO.bill(db, c, "lead", "lead_b") is None; db.commit()      # 100 of 150 rupees are gone today
+    assert not shown()
+    put(daily_cap=None); assert shown()
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"adsManager": True, "adsOutcomeBilling": False}}).status_code == 200
+    client.put("/admin/money/settings", json={"money": True, "ads": True, "reason": "test setup"}, headers=admin)
+    assert not shown()
+    assert client.put(f"/business/campaigns/{cp['id']}/bid", headers=riya, json={"bidType": "cpl", "maxBid": 10000}).status_code == 400
+
+
 @pytest.mark.parametrize("off", [{"money": False, "ads": True}, {"money": True, "ads": False}])
 def test_no_payment_page_while_money_or_ads_is_off(client, admin, riya, monkeypatch, off):
     """An existing business could top up with the admin's switch off: the payment provider was asked for a link."""

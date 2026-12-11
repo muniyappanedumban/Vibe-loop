@@ -23,6 +23,7 @@ import { TabBar } from './src/navigation/TabBar';
 import { ChatTabBar } from './src/chat/ChatTabBar';
 import { useStore } from './src/store/useStore';
 import { useSession, loadToken, online, useGate, APP_VERSION } from './src/lib/api';
+import { ShareInbox } from './src/components/ShareInbox';
 import { useConfig as useCfgGate, versionLt } from './src/lib/config';
 import { refresh } from './src/lib/sync';
 import { startUsageReporter } from './src/lib/usage';
@@ -66,6 +67,7 @@ import { SpacesHub, WorkHub } from './src/screens/NavV2Hubs';
 import { Explore } from './src/screens/Discover';
 import { Notifications, Settings } from './src/screens/System';
 import { SecurityCenter, TwoFactor, Devices, AccountActivity } from './src/screens/Security';
+import AccountHub from './src/screens/AccountHub';
 import { DeleteAccount, MyData, AccountStanding } from './src/screens/Privacy';
 import { FocusModes, Tasks, Notes, Calendar, Timers } from './src/screens/Personal';
 import { PrivateUnlock, PrivateChatSettings } from './src/screens/PrivateChats';
@@ -74,6 +76,8 @@ import { ADDON_SCREENS } from './src/screens/extras/index';
 import { MenuHost } from './src/components/MenuHost';
 import { AppErrorBoundary, openStore, SlowNetworkPill, UpdateNote } from './src/components/SystemStates';
 import { StepUpHost } from './src/components/StepUpHost';
+import { Downloads } from './src/screens/Downloads';
+import { MediaLibrary } from './src/screens/MediaLibrary';   // R179 (OFF)
 import { FlashHost, Home, Motion, Sparks, NewPost } from './src/screens/Social';
 import { Search } from './src/screens/Connect';
 import { PostDetail, Scheduled, EditPost } from './src/screens/PostMedia';
@@ -85,6 +89,7 @@ import { Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, Busin
 import { BoostCreate, Boosts, BoostDetail } from './src/screens/Boost';
 import { GuardianConsent, Nominee } from './src/screens/Dpdp';
 import { Emoji, Growth, Trust, SettingsHub } from './src/screens/Extras';
+import { adsScreens } from './src/ads/adsScreens';
 import { HushCatchUp } from './src/chat/screens/HushCatchUp';
 import { startImportantDigest } from './src/chat/importantDigest';
 import { ChatList, ChatRoom, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions } from './src/chat/screens/Chats';
@@ -106,6 +111,23 @@ import { Comments, LoveTrail, SaveStack, MoodDrop } from './src/screens/Micro';
 import { TravelPlace, TravelList, TravelSettings } from './src/screens/Travel';
 import { Trips, Trip } from './src/screens/Trips';
 import { TravelGuide } from './src/screens/TravelGuide';
+import { Spotlight } from './src/screens/Spotlight';
+import { VibeId } from './src/screens/VibeId';
+import { Constellation } from './src/screens/Constellation';
+import { VibeTrace } from './src/screens/VibeTrace';
+import { VibeCapsules } from './src/screens/VibeCapsules';
+import { EchoChain } from './src/screens/EchoChain';
+import { VibeArchive } from './src/screens/VibeArchive';
+import { VibeFlow } from './src/screens/VibeFlow';
+import { Connections } from './src/screens/Connections';
+import { MakeCamera } from './src/screens/MakeCamera';
+import { ForgeTeam } from './src/screens/ForgeTeam';
+import { GreenScreen } from './src/screens/GreenScreen';
+import { SlowMagic } from './src/screens/SlowMagic';
+import { FaceTints } from './src/screens/FaceTints';
+import { PlaceBlinks } from './src/screens/PlaceBlinks';
+import { VibeControl } from './src/screens/VibeControl';
+import { VibePulse } from './src/screens/VibePulse';
 import { ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ProductView } from './src/screens/Hub';
 import './src/lib/outbox';
 import { leftAt, reopenLast } from './src/lib/resumeScreen';
@@ -136,16 +158,17 @@ const CHAT_TABS: Record<string, React.ComponentType<any>> = { Chats: ChatList, F
 // (tabAlias lives in src/lib/tabs.ts so screens can use it too)
 // Stack screens: every one is wrapped by gate(key) so the server config can switch it off per country/zone/slab.
 const STACK: Record<string, React.ComponentType<any>> = {
+  AdsMore: adsScreens.AdsMore, AdsCreatives: adsScreens.AdsCreatives, AdsReports: adsScreens.AdsReports, AdsLibrary: adsScreens.AdsLibrary, AdsAi: adsScreens.AdsAi, AdsLearn: adsScreens.AdsLearn, AdsNotifications: adsScreens.AdsNotifications,
   HushSettings: needs('hushSettings', Hush.HushSettings), HushProfile: needs('hushSettings', Hush.HushProfile), HushPrivacy: needs('hushSettings', Hush.HushPrivacy), HushBlocked: needs('hushSettings', Hush.HushBlocked), HushNotifications: needs('hushSettings', Hush.HushNotifications), HushChats: needs('hushSettings', Hush.HushChats), HushArchive: needs('hushSettings', Hush.HushArchive), HushCalls: needs('hushSettings', Hush.HushCalls), HushSecurity: needs('hushSettings', Hush.HushSecurity), HushStorage: needs('hushSettings', Hush.HushStorage), HushAbout: needs('hushSettings', Hush.HushAbout), HushVault, BlinkChain, WatchParty, Personas, Drafts,
-  SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
+  AccountHub: needs('newAuthUI', AccountHub), SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
   Notifications, Settings, Sparks, NewPost, Search, PostDetail, Scheduled, EditPost, LifeReel, Badges, PayoutDetails, AdPreferences, Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, BusinessLeads, BoostCreate, Boosts, BoostDetail, GuardianConsent, Nominee, Emoji, Growth, Trust, SettingsHub,
-  LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, Trips, Trip, TravelGuide,
+  Downloads, MediaLibrary, LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, Trips, Trip, TravelGuide, FaceTints: needs('faceLenses', FaceTints), Spotlight, Connections, VibeId, Constellation, VibeTrace, VibeCapsules, EchoChain, VibeArchive, VibeFlow, ForgeTeam, MakeCamera, GreenScreen, SlowMagic, PlaceBlinks, VibeControl: needs('vibeControl', VibeControl), VibePulse,
   FocusModes, Tasks, Notes, Calendar, Timers, PrivateUnlock, PrivateChatSettings,  // CAT10K M025/M036/M037/M028
   Wellbeing, BlinkArchive, Highlights, CreatorInsights, PrivacyDashboard, Copyright, CopyrightReport, Nearby, Orbit, BlinkStickersEdit,
   // Creator Studio & classic screens — restored; each can be switched off in Admin → Screen Switches.
   CreatorHub, OneTap, Passport, WorthIt, WorthItCompare, WorthItEdit, Loops: LoopsScreen, NewLoop, LoopDetail, FanReact, Archive, CreateHub, Copilot, Editor, Audio, Library, Memory, ReleaseGate, Earnings, Payout, Features, Learn, IconKit: IconKitScreen, Live, Vault,
   Call: needs('calls', CallScreen), GroupCall: needs('groupCalls', GroupCall), CallLog: needs('calls', CallLog), LiveCamera: needs('liveCamera', LiveCamera), SnapView: needs('snaps', SnapView), FollowRequests: needs('followRequests', FollowRequests),
-  HushCatchUp, ChatRoom, ChatMedia, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions, DataUse, MyCode, StatusCompose, StatusView, MoodSettings, CreateTown, TownRoom, Channels, Channel, ChangeHandle, ChatSecurity, LanguageRegion, BubbleMojiGallery, Accounts, Stash, BackstagePass, Props, CashFlow, Payments, PaymentResult, Outbox: OutboxScreen, EditProfile, Comments, LoveTrail, SaveStack, MoodDrop, ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ChangeEmail, ProductView, VibeSafe,
+  HushCatchUp: needs('hushCatchUp', HushCatchUp), ChatRoom, ChatMedia, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions, DataUse, MyCode, StatusCompose, StatusView: needs('statuses', StatusView), MoodSettings: needs('statuses', MoodSettings), CreateTown: needs('towns', CreateTown), TownRoom, Channels, Channel, ChangeHandle, ChatSecurity, LanguageRegion, BubbleMojiGallery: needs('bubbleMojiGallery', BubbleMojiGallery), Accounts, Stash, BackstagePass, Props, CashFlow, Payments, PaymentResult, Outbox: OutboxScreen, EditProfile, Comments, LoveTrail, SaveStack, MoodDrop, ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ChangeEmail, ProductView, VibeSafe,
 };
 /** both.launch_logo: the app logo pops in over the first frame, then fades away (skipped when motion is off). */
 function LaunchLogo() {
@@ -224,7 +247,7 @@ export default function App() {
     Promise.all([wait(useStore.persist), wait(useSession.persist), wait(useConfig.persist), loadToken()]).then(() => {
       const space = qs()?.get('space');   // HGV2-30: /app/?space=hush|glow opens the web app in that side (website "Log in to Hush/Glow")
       if (space === 'hush' || space === 'glow') useSession.getState().setModule(space === 'hush' ? 'chat' : 'social');
-      setReady(true); refresh(); loadConfig();
+      setReady(true); refresh(); loadConfig(); import('./src/lib/pinning').then(m => m.startPinning(useSession.getState().apiUrl)).catch(() => {});      // certificate pinning: only with a signed answer (app_packages.py)
     });
     startWellbeingNudges();   // R4 reminders the person set themselves
     startUsageReporter();  // wellbeing minutes (admin switch: features.wellbeing)
@@ -257,6 +280,7 @@ export default function App() {
       <StatusBar style={isDark(chatRoot ? "chat" : "social") ? "light" : "dark"} />
       <AppErrorBoundary>
       <NavigationContainer key={uiLang} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
+        <ShareInbox go={(r, p) => { if (navRef.isReady()) navRef.navigate(r, p); }} />
         <Stack.Navigator initialRouteName={initial} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
           <Stack.Screen name="Onboarding" component={Onboarding} />
           <Stack.Screen name="SignIn" component={SignIn} />

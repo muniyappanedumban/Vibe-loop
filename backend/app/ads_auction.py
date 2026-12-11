@@ -98,13 +98,17 @@ def ecpm(b: AdBid, p_ctr: float, p_view: float, rate: float = AUCTION_DEFAULTS["
     if b.bid_type in ("cpl", "cpi", "cpd"): return b.max_bid * p_ctr * rate * 1000   # rate: assumed outcomes per click (admin "outcomeRate"); paid only when it happens
     return {"cpm": float(b.max_bid), "cpc": b.max_bid * p_ctr * 1000, "cpv": b.max_bid * p_view * 1000}[b.bid_type]
 
+def cant_pay(db: Session, c, b: AdBid, now: int) -> bool:
+    """A lead, install or download costs more than this campaign can pay now: not shown, or it would run for nothing."""
+    if b.bid_type not in ("cpl", "cpi", "cpd"): return False
+    from .ad_outcomes import room
+    return room(db, c, now) < b.max_bid
+
 def paced_out(db: Session, c, b: AdBid, now: int) -> bool:
     """Even pacing: don't spend ahead of the day's clock by more than 10% (+ one impression of slack)."""
     if b.pacing != "even" or not c.daily_cap: return False
-    from . import models_ads as A
-    from .routes_advertisers import day
-    spent = db.scalar(select(func.coalesce(func.sum(A.AdEvent.cost), 0)).where(A.AdEvent.campaign_id == c.id, A.AdEvent.day == day(now))) or 0
-    return spent > c.daily_cap * day_fraction(now) * 1.1 + 50
+    from .routes_advertisers import day, spent_on
+    return spent_on(db, c.id, day(now)) > c.daily_cap * day_fraction(now) * 1.1 + 50
 
 def day_fraction(now: int) -> float:
     """How much of the India day (IST) is gone at epoch ms `now`; the spend day is an India day too (F-DAY)."""
@@ -126,6 +130,7 @@ def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int, outcome: 
     for c in candidates:
         b = bid_of(db, c)
         if freq_capped(db, c, b, u, cfg, now): out[c.id] = "freqCapped"; continue
+        if cant_pay(db, c, b, now): out[c.id] = "cantPay"; continue
         if paced_out(db, c, b, now): out[c.id] = "pacedOut"; continue
         if b.max_bid < cfg.get("bidMin", {}).get(b.bid_type, 0): out[c.id] = "belowFloor"; continue   # R26: a bid saved under a newer price-book minimum sits out until raised
         p_ctr, p_view = rates(db, c.id, cfg)

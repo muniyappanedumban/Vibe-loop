@@ -6,16 +6,27 @@ import { encodeBase64, decodeBase64, encodeUTF8, decodeUTF8 } from 'tweetnacl-ut
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { call, loadDeviceId, useSession } from '../lib/api';
-import { feature } from '../lib/config';
+import { feature, useConfig } from '../lib/config';
 import { asker, KEY_CHANGED, OWN_NEW } from './sealGate';
-import { pinDiff } from './keyPins';
+import { pairDigits, pinDiff } from './keyPins';
+import { wrap as wrapKey, unwrap as unwrapKey } from './keyWrap';
+import { disk as keepDisk } from './sealed/keep';
 import { onLeave, same, scope } from '../lib/accountScope';
 
 const KEY = (id: string) => `vibeloop.e2ee.${id.replace(/[^\w.-]/g, '_')}`;
-const store = { get: async (k: string) => (Platform.OS === 'web' ? globalThis.localStorage?.getItem(k) ?? null : SecureStore.getItemAsync(k)), set: async (k: string, v: string) => (Platform.OS === 'web' ? globalThis.localStorage?.setItem(k, v) : SecureStore.setItemAsync(k, v)) };
+// L1513: in the browser the stored key pair is wrapped by a non-extractable browser key (keyWrap.ts, features.webKeyWrap OFF for new saves; a wrapped one is always read)
+// If a wrapped key can't be opened (the browser's storage was cleared), a new pair is made, as after clearing localStorage before: contacts then get
+// the existing "security code changed" notice (keyPins.senderState 'changed', R162), so nobody is silently switched to a new key.
+const wrapOn = () => useConfig.getState().cfg.features?.webKeyWrap === true;
+const store = {
+  get: async (k: string) => (Platform.OS === 'web' ? unwrapKey(keepDisk, globalThis.localStorage?.getItem(k) ?? null) : SecureStore.getItemAsync(k)),
+  set: async (k: string, v: string) => (Platform.OS === 'web' ? globalThis.localStorage?.setItem(k, await wrapKey(keepDisk, v, wrapOn())) : SecureStore.setItemAsync(k, v)),
+};
 const dir = new Map<string, { keys: string[]; seal: string[]; at: number }>();   // seal: without phones that were signed out from another one (their earlier messages are still checked)
 let mine: nacl.BoxKeyPair | null = null;   // the ACTIVE account's: emptied before another one is active, or its messages would be sealed with this key
-onLeave(() => { mine = null; dir.clear(); });
+let signer: nacl.SignKeyPair | null = null; let myDevice: string | null = null; let signing: Promise<void> | null = null;   // R164 device check: this device's Ed25519 pair (kept beside the box key) and its id on the server
+onLeave(() => { mine = null; signer = null; myDevice = null; signing = null; dir.clear(); });
+const checkOn = () => useConfig.getState().cfg.features.e2eeDeviceCheck === true;   // ON only when the server says so: an older server sends no such key
 const still = (s: ReturnType<typeof scope>) => { if (!same(s)) throw new Error('You switched accounts'); };
 /** v1: one box to one device (legacy). v2: one box per recipient device key (peer's devices + the sender's own). */
 export type Enc = { v: number; nonce: string; box?: string; boxes?: Record<string, string>; senderKey: string };
@@ -29,9 +40,15 @@ async function publish(at: ReturnType<typeof scope>, publicKey: string, tries = 
 export async function ensureKeys() {
   const id = useSession.getState().activeId; if (!id || !feature('e2ee')) return null;
   const at = scope(); const raw = await store.get(KEY(id)); let pair: nacl.BoxKeyPair;
-  if (raw) { const j = JSON.parse(raw); pair = { publicKey: decodeBase64(j.pk), secretKey: decodeBase64(j.sk) }; }
-  else { pair = nacl.box.keyPair(); await store.set(KEY(id), JSON.stringify({ pk: encodeBase64(pair.publicKey), sk: encodeBase64(pair.secretKey) })); }
+  let j: any = raw ? JSON.parse(raw) : null;
+  if (j) pair = { publicKey: decodeBase64(j.pk), secretKey: decodeBase64(j.sk) };
+  else { pair = nacl.box.keyPair(); j = { pk: encodeBase64(pair.publicKey), sk: encodeBase64(pair.secretKey) }; await store.set(KEY(id), JSON.stringify(j)); }
   if (!same(at)) return null;
+  if (checkOn()) {      // R164: the signing pair lives in the same stored entry as the box pair, made once
+    if (!j.ssk) { const sp = nacl.sign.keyPair(); j = { ...j, spk: encodeBase64(sp.publicKey), ssk: encodeBase64(sp.secretKey) }; await store.set(KEY(id), JSON.stringify(j)); if (!same(at)) return null; }
+    signer = { publicKey: decodeBase64(j.spk), secretKey: decodeBase64(j.ssk) };
+    signing = call<{ deviceId: string }>('PUT', '/keys/sign', { signKey: j.spk }).then(r => { if (same(at)) myDevice = r.deviceId; }).catch(() => {});
+  }
   mine = pair;
   publish(at, encodeBase64(pair.publicKey)).catch(() => {});
   return encodeBase64(mine.publicKey);
@@ -49,7 +66,7 @@ async function deviceKeys(userId: string, fresh = false): Promise<{ keys: string
   const at = scope(); const r = await call<any>('GET', `/users/${userId}/keys`);
   const list: any[] = Array.isArray(r) ? r : r?.keys ?? (r?.publicKey ? [r] : []);
   const good = (l: any[]) => [...new Set(l.map(k => k?.publicKey).filter((k): k is string => typeof k === 'string' && k.length === 44))];
-  const keys = good(list), seal = good(list.filter(k => !String(k?.deviceId ?? '').startsWith('out-')));
+  const keys = good(list), seal = good(list.filter(k => !String(k?.deviceId ?? '').startsWith('out-') && (!checkOn() || k?.trusted === true)));   // R164: only confirmed devices are sealed to
   const pins = await pinned(userId); still(at); const { fresh: fresh_, changed } = pinDiff(pins, keys);
   if (fresh_.length) await store.set(PIN(userId), JSON.stringify([...pins, ...fresh_]));
   still(at);
@@ -72,7 +89,7 @@ export async function encryptFor(userId: string, text: string): Promise<{ enc: E
   const me = useSession.getState().activeId;
   const known = await agreed(userId); const place = AGREED(userId); still(at);
   const peer = await deviceKeys(userId, true);
-  if (!peer.seal.length) throw new Error('They haven’t set up encryption yet');
+  if (!peer.seal.length) throw new Error(checkOn() ? 'Not sent: their device isn’t confirmed yet' : 'They haven’t set up encryption yet');   // never a plain copy instead
   const diff = pinDiff(known ?? [], peer.seal), changed = !known || diff.changed; still(at);
   if (changed && !(await asker.ask(KEY_CHANGED, 'Security code changed'))) throw new Error('Not sent. Their security code changed.');
   still(at); await store.set(place, JSON.stringify([...new Set([...(known ?? []), ...diff.fresh])]));
@@ -108,5 +125,64 @@ export async function decrypt(enc: Enc, otherUserId: string, fromMe: boolean): P
     return null;
   } catch { return null; }
 }
+/** Receiving (R162, vibeloop2, vibeloop5's read): which keys speak for this person on this phone. Seeded from what this phone already
+ *  trusts (the keys I agreed to send to); with no seed the first key is "first seen on this phone", never silently known. A later key that
+ *  is neither seen nor agreed to is "changed": the existing note asks to compare safety numbers. Agreeing to send to it makes it known. */
+const SEEN = (userId: string) => `${KEY(useSession.getState().activeId ?? 'anon')}.seen.${userId.replace(/[^\w.-]/g, '_')}`;
+const list = (raw: string | null | undefined): string[] | null => { try { const v = JSON.parse(raw ?? 'null'); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : null; } catch { return null; } };
+export type SenderState = 'known' | 'first' | 'changed';
+export async function senderState(userId: string, senderKey: string): Promise<SenderState> {
+  try {
+    const at = scope(); const seen = list(await store.get(SEEN(userId))); const ag = list(await store.get(AGREED(userId))) ?? []; still(at);
+    if (ag.includes(senderKey) || seen?.includes(senderKey)) { if (!seen?.includes(senderKey)) await store.set(SEEN(userId), JSON.stringify([...(seen ?? ag), senderKey])); return 'known'; }
+    if (!seen && !ag.length) { await store.set(SEEN(userId), JSON.stringify([senderKey])); return 'first'; }
+    return 'changed';
+  } catch { return 'changed'; }
+}
+
+/** Safety numbers (R162, vibeloop5's read): one number per pair of devices, made from THIS phone's own key and one device key of theirs,
+ *  so a key planted in the directory can't make two phones agree: it is a device of its own in their list, which they can count, and its
+ *  number matches nothing on their phone. Their phone's QR carries its own public key: scanning it checks the key itself. */
+const VERIFIED = (userId: string) => `${KEY(useSession.getState().activeId ?? 'anon')}.verified.${userId.replace(/[^\w.-]/g, '_')}`;
+export type SafetyDevice = { key: string; digits: string; verified: boolean };
+export async function safetyNumbers(userId: string): Promise<{ myQr: string; devices: SafetyDevice[] }> {
+  if (!mine) await ensureKeys(); if (!mine) throw new Error('Encryption is off');
+  const myPk = encodeBase64(mine.publicKey); const theirs = (await deviceKeys(userId, true)).seal;
+  if (!theirs.length) throw new Error('They haven’t set up encryption yet');
+  const ok = list(await store.get(VERIFIED(userId))) ?? [];
+  return { myQr: 'vlsafe:2:' + myPk, devices: theirs.map(k => ({ key: k, digits: pairDigits(myPk, k), verified: ok.includes(k) })) };
+}
+/** A scanned code: their phone's own key. Accepted only if it is one of their listed device keys. */
+export const scannedKey = (data: string): string | null => { const m = /^vlsafe:2:([A-Za-z0-9+/]{43}=)$/.exec(data.trim()); return m ? m[1] : null; };
+export async function markVerified(userId: string, keys: string[]): Promise<void> {
+  const ok = list(await store.get(VERIFIED(userId))) ?? []; await store.set(VERIFIED(userId), JSON.stringify([...new Set([...ok, ...keys])]));
+  await store.set(AGREED(userId), JSON.stringify([...new Set([...(list(await store.get(AGREED(userId))) ?? []), ...keys])]));
+}
+export async function clearVerified(userId: string): Promise<void> { await store.set(VERIFIED(userId), '[]'); }
+/** 'none': nothing checked, or unknown now; 'verified': every device of theirs checked; 'changed': checked before, and a device of theirs isn't. */
+export async function verifyState(userId: string): Promise<'none' | 'verified' | 'changed'> {
+  const v = list(await store.get(VERIFIED(userId))) ?? []; if (!v.length) return 'none';
+  let now: string[] = []; try { now = (await deviceKeys(userId)).seal; } catch { return 'none'; }
+  const kept = v.filter(k => now.includes(k)); if (kept.length !== v.length) await store.set(VERIFIED(userId), JSON.stringify(kept));      // a device they removed is forgotten here too
+  if (!kept.length) return 'changed';
+  return now.length && now.every(k => kept.includes(k)) ? 'verified' : 'changed';
+}
 export const fingerprint = (pk?: string | null) => (pk ? pk.replace(/[^A-Za-z0-9]/g, '').slice(0, 24).match(/.{1,4}/g)!.join(' ') : '—');
 export const myPublicKey = () => (mine ? encodeBase64(mine.publicKey) : null);
+
+/** R164: my own devices as the server lists them, with whether each is confirmed and the code to compare on both screens. */
+export type MyDevice = { deviceId: string; publicKey: string; trusted: boolean; code: string; me: boolean };
+export async function myDevices(): Promise<MyDevice[]> {
+  const me = useSession.getState().activeId; if (!me) return [];
+  const at = scope(); if (!mine) await ensureKeys(); still(at);
+  const r = await call<any[]>('GET', `/users/${me}/keys`); const mine_ = myPublicKey();
+  return (r ?? []).filter(k => !String(k.deviceId).startsWith('out-')).map(k => ({ deviceId: k.deviceId, publicKey: k.publicKey, trusted: k.trusted === true, code: fingerprint(k.publicKey), me: k.publicKey === mine_ }));
+}
+/** Confirm another device of mine after its owner saw the same code on both screens. Signed here; the server only checks the signature. */
+export async function confirmDevice(d: MyDevice): Promise<void> {
+  const me = useSession.getState().activeId; const at = scope();
+  if (!signer || !myDevice) { await ensureKeys(); await signing; } still(at);
+  if (!me || !signer || !myDevice) throw new Error('This device can’t confirm others yet. Try again in a moment.');
+  const sig = nacl.sign.detached(decodeUTF8(`vibeloop-vouch:v1:${me}:${d.deviceId}:${d.publicKey}`), signer.secretKey);
+  await call('POST', `/keys/${encodeURIComponent(d.deviceId)}/vouch`, { by: myDevice, sig: encodeBase64(sig) }); dir.clear();
+}

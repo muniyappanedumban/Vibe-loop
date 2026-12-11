@@ -42,6 +42,6 @@ export const canStart = (name: string, ids: string[]) => name.trim().length >= 2
 
 // ---------- team (PUT/DELETE /org/members/{id}) ----------
 export const ROLES: [string, string][] = [['admin', 'Admin'], ['manager', 'Manager'], ['campaign_manager', 'Campaign manager'], ['creative_editor', 'Creative editor'], ['analyst', 'Analyst'],
-  ['lead_operator', 'Leads'], ['billing_manager', 'Billing'], ['member', 'Member'], ['viewer', 'Viewer'], ['read_only', 'Read only']];
+  ['lead_operator', 'Leads'], ['billing_manager', 'Billing'], ['marketing_manager', 'Marketing manager'], ['customer_support', 'Customer support'], ['member', 'Member'], ['viewer', 'Viewer'], ['read_only', 'Read only']];
 export const mayChange = (mine: string, theirs: string) => theirs !== 'owner' && (mine === 'owner' || (mine === 'admin' && theirs !== 'admin'));
 export const rolesFor = (mine: string) => ROLES.filter(([k]) => mine === 'owner' || k !== 'admin');

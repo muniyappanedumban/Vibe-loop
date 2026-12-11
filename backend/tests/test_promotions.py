@@ -153,7 +153,9 @@ def test_validation(client, admin):
     assert code(P(bid, **{**full, "media": None})) == 400 and code(P(bid, format="image")) == 400 and code(P(bid, format="video", media=IMG)) == 400
     assert code(P(bid, format="text", media=IMG)) == 400 and code(P(bid, format="carousel")) == 400 and code(P(bid, surfaces=["chat_list"])) == 400 and code(P(bid, surfaces=[])) == 400
     assert code(P(bid, skippable=False, maxSec=5)) == 400  # only the full-screen slot can be non-skippable
-    assert code(P(bid, **full, skippable=False, maxSec=10)) == 400 and code(P(bid, **full, skippable=False, maxSec=6)) == 200
+    WHY = {"mandatoryReason": "Safety update every person must see once"}
+    assert code(P(bid, **full, skippable=False, maxSec=10, **WHY)) == 400 and code(P(bid, **full, skippable=False, maxSec=6, **WHY)) == 200
+    assert code(P(bid, **full, skippable=False, maxSec=6)) == 400 and code(P(bid, **full, skippable=False, maxSec=6, mandatoryReason="short")) == 400   # gap L1554: a mandatory one says why
     assert code(P(bid, modules=["hush"])) == 400  # Hush stays ad-free
     assert code(P(bid, cta={"label": "Open"})) == 400 and code(P(bid, cta={"label": "Open", "deepLink": "vibeloop://open/Stash?id=1"})) == 200
     assert code(P(bid, cta={"label": "Open", "deepLink": "javascript:alert(1)"})) == 422 and code(P(bid, cta={"label": "Open", "url": "http://insecure.example"})) == 422
@@ -202,7 +204,7 @@ def test_ladder_location_caps_and_teens(client, admin, riya):
     it = slot(client, riya, surface="launch"); assert it["id"] == g["id"] and it["format"] == "fullscreen" and it["skipAfterSec"] == 5 and it["media"] == IMG
     act(client, admin, g["id"], "stop", reason="done")
     # non-skippable: off unless switched on, then at most two a day
-    ns = live(client, admin, rev, P(bid, format="fullscreen", surfaces=["launch"], media=IMG, skippable=False, maxSec=5, perUserDaily=20))
+    ns = live(client, admin, rev, P(bid, format="fullscreen", surfaces=["launch"], media=IMG, skippable=False, maxSec=5, perUserDaily=20, mandatoryReason="Launch notice everyone sees once"))
     assert sid(client, riya, surface="launch") is None
     client.put("/admin/promotions/settings", json={"nonSkippable": True}, headers=admin)
     got = [sid(client, riya, surface="launch") for _ in range(3)]

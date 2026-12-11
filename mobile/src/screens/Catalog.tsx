@@ -17,6 +17,7 @@ import { GENZ } from '../data/genz';
 import { useStore } from '../store/useStore';
 import { useSession } from '../lib/api';
 import { signOut, refresh } from '../lib/sync';
+import { Mo } from '../lib/motionKit';
 
 const TABS = ['Home', 'Explore', 'Create', 'Motion', 'Profile'];
 // A screen that needs one person, Loop or product opens the list it is picked from.
@@ -51,11 +52,11 @@ export function Features({ navigation, route }: any) {
             <View style={[s.secIcon, { backgroundColor: g.color }]}><Icon name={g.icon ?? 'star'} color="#fff" /></View>
             <Text style={[T.h3, { flex: 1 }]}>{g.title}</Text><Icon name={isOpen ? 'close' : 'chevron'} size={18} color={C.inkSoft} />
           </Pressable>
-          {isOpen ? g.lines.map(l => (
+          {isOpen ? <Mo motionKey="both.r72_shared_feature_card_peek" now>{g.lines.map(l => (
             <Pressable key={l.key} onPress={() => go(navigation, l.route)} accessibilityRole="button" style={s.feat}>
               <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }}>{l.name}</Text>{l.desc ? <Text style={T.small}>{l.desc}</Text> : null}</View>
               <Icon name="chevron" size={16} color={C.inkSoft} />
-            </Pressable>)) : null}
+            </Pressable>))}</Mo> : null}
         </Card>); })}
       {!groups.length ? <Text style={[T.small, { textAlign: 'center', marginTop: 20 }]}>{$t("app.screens.Catalog.nothing_found", "Nothing found.")}</Text> : null}
     </Screen>

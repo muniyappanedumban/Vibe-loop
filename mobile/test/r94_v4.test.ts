@@ -16,7 +16,7 @@ test('M2 audio post player: play/pause, seek back to start, playback speed', () 
 test('M5 crop and rotate are part of every media edit sent to the server', () => {
   const s = src('lib/media.ts'); assert.match(s, /rotate: 0 \| 90 \| 180 \| 270/); assert.match(s, /export function cropOf\(/); assert.match(s, /export function toApiEdit\(/); assert.match(s, /rotatedAr = /);
 });
-test('M17 duet: record or pick, side or top layout, posted to the duet route', () => { const s = src('screens/Duet.tsx'); assert.match(s, /useState<'side' \| 'top'>\('side'\)/); assert.match(s, /'POST', `\/posts\/\$\{pid\}\/duet`, \{ mediaUrl: up\.url, text: text\.trim\(\), layout \}/); });
+test('M17 duet: record or pick, side or top layout, posted to the duet route', () => { const s = src('screens/Duet.tsx'); assert.match(s, /useState<'side' \| 'top'( \| 'stitch')?>\('side'\)/); assert.match(s, /'POST', `\/posts\/\$\{pid\}\/duet`, \{ mediaUrl: up\.url, text: text\.trim\(\), layout(, \.\.\.\(layout === 'stitch' \? \{ stitchSec: secs \} : \{\}\))? \}/); });
 test('C1 comments: threaded replies, edit, author pin, sort Top/Newest/Oldest', () => {
   const s = src('screens/Micro.tsx'); assert.match(s, /type Sort = 'old' \| 'new' \| 'top'/); assert.match(s, /replyTo: replyTo\?\.id/); assert.match(s, /PINNED BY AUTHOR/); assert.match(s, /editedAt\?/);
 });

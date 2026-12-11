@@ -20,7 +20,7 @@ from .security import audit
 BASE["features"].setdefault("transparencyReport", False)
 router = APIRouter(tags=["transparency"]); site = APIRouter(prefix="/_site", include_in_schema=False, route_class=GateRoute, dependencies=[Depends(site_gate)])
 NS, HALF, FEW = "transparency", r"^20\d{2}-H[12]$", 10
-WORDS = {"violation": "Rule breaking", "collab_dispute": "Disputes between creators", "self_harm": "Self-harm", "child_safety": "Child safety", "intimate_imagery": "Intimate pictures"}
+WORDS = {"deepfake": "Made-up pictures, videos or voices of real people", "violation": "Rule breaking", "collab_dispute": "Disputes between creators", "self_harm": "Self-harm", "child_safety": "Child safety", "intimate_imagery": "Intimate pictures"}
 
 
 def _on(db: Session, u: M.User | None = None) -> bool:

@@ -11,6 +11,7 @@ import { FindPlayer } from '../../components/FindPlayer';
 import { GamePlayers } from '../../components/GamePlayers';
 import { GameSound } from '../../components/GameSound';
 import { PlayAgain } from '../../components/PlayAgain';
+import { GameRound } from '../../components/GameRound';
 import { C, T, S } from '../../theme/tokens';
 import { useConfig } from '../../lib/config';
 import { useSession } from '../../lib/api';
@@ -66,6 +67,7 @@ export function GameFootball({ route, navigation }: any = {}) {
     {!matchId && navigation ? <FindPlayer game="football" navigation={navigation} /> : null}
     {matchId ? <GamePlayers other={other} route={route} /> : null}
     {matchId ? <PlayAgain g={match.g} other={other} navigation={navigation} route={route} /> : null}
+    <GameRound game="football" />
     {matchId ? <Text style={[T.small, { marginBottom: S.sm }]} accessibilityLiveRegion="polite">{match.msg ?? matchLine(match.g, myTurn, myId, other)}</Text> : null}
     {matchId && match.msg ? <Btn small kind="ghost" title={$t("app.screens.games16.match.try_again", "Try again")} onPress={match.load} /> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginBottom: S.sm }}>{([0, 1] as const).map(i => <View key={i} style={{ flex: 1, padding: S.sm, borderRadius: 14, borderWidth: shooter === i && s.winner == null ? 2 : 1, borderColor: shooter === i && s.winner == null ? '#30A46C' : C.line, backgroundColor: shooter === i && s.winner == null ? '#E6F6EC' : C.surface }}>

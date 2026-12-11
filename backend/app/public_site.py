@@ -111,7 +111,7 @@ FEATURES = [  # only what exists in the app today
     ("Flicks", "glow", "Short vertical videos with sounds from the VibeLoop Sound Library."),
     ("Moods", "hush", "Share how you feel with the friends you choose, with an emoji, a line of text, a photo or a short video."),
     ("Orbit", "hush", "Share your location with chosen friends for 15 minutes, 1 hour or 8 hours. Approximate by default and it always stops by itself."),
-    ("LifeReel", "glow", "Your story on VibeLoop: Drops, reactions, places and friends over time, as an animated reel or a PDF you can share."),
+    ("Yearbook", "glow", "Your story on VibeLoop: Drops, reactions, places and friends over time, as animated cards or a PDF you can share."),
     ("Feed Dial", "glow", "Choose how your feed is ordered (friends first, fresh, trending or calm) instead of a hidden algorithm."),
     ("Wellbeing", "glow", "Daily time limits, break reminders, bedtime quiet hours and a calm mode."),
 ]
@@ -286,7 +286,7 @@ def features(req: Request):
     if (r := marketing("/features")): return r
     rows = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h2>{E(n)}</h2><p>{E(d)}</p></article>' for n, m, d in FEATURES)
     ld = [{"@context": "https://schema.org", "@type": "ItemList", "itemListElement": [{"@type": "ListItem", "position": i + 1, "name": n, "description": d} for i, (n, _, d) in enumerate(FEATURES)]}]
-    return page(req, "VibeLoop features: Glow, Hush, Blinks, Flicks, Moods, Orbit, LifeReel", "Every VibeLoop feature in one place.", f"<h1>Features</h1><div class='grid'>{rows}</div>", "/features", ld=ld)
+    return page(req, "VibeLoop features: Glow, Hush, Blinks, Flicks, Moods, Orbit, Yearbook", "Every VibeLoop feature in one place.", f"<h1>Features</h1><div class='grid'>{rows}</div>", "/features", ld=ld)
 
 
 @router.get("/safety", response_class=HTMLResponse)
@@ -375,6 +375,25 @@ def _one(req: Request, db: Session, slug: str, kinds: tuple, base: str):
 def help_list(req: Request, db: Session = Depends(get_db)): return _list(req, db, ("faq", "guide"), "help", "Help centre")
 
 
+@router.get("/ad-library", response_class=HTMLResponse)
+def ad_library_page(req: Request, q: str = "", db: Session = Depends(get_db)):
+    """Gap L1552: the public Ad Library page (adworks.adLibrary and adworks.adLibraryPublic, OFF): who paid for which ad, when, ranges only."""
+    from .realtime import feature
+    if feature(db, None, "adworks.adLibrary") is not True or feature(db, None, "adworks.adLibraryPublic") is not True: return not_found(req)
+    from .routes_ad_measure import library
+    q = q.strip()[:80]; ads = library(db, None, q, "", 30)["ads"]; c = cfg(req)
+    day = lambda ms: datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%d %b %Y")
+    def one(a):
+        cr = (a.get("creatives") or [{}])[0]
+        return (f'<article class="card"><h2>{E(cr.get("title") or a["sponsor"])}</h2><p>{E(cr.get("body") or "")}</p>'
+                f'<p class="muted">Paid for by <b>{E(a["sponsor"])}</b>{" · verified" if a["verified"] else ""} · {"running" if a["running"] else "ended"} · '
+                f'{day(a["startAt"])} to {day(a["endAt"])} · spend {E(a["spendRange"])} · shown {E(a["impressionsRange"])} times</p></article>')
+    form = f'<form action="{E(c["base"])}/ad-library" role="search"><input name="q" value="{E(q)}" placeholder="Business name" aria-label="Search by business name"></form>'
+    body = (f"<h1>Ad Library</h1><p class='muted'>Ads shown on VibeLoop in the last 90 days, and who paid for them. Spend and views are ranges, not exact figures.</p>"
+            f"{form}<div class='grid'>{''.join(one(a) for a in ads) or '<p>No ads match.</p>'}</div>")
+    return page(req, "Ad Library · VibeLoop", "Ads shown on VibeLoop in the last 90 days and who paid for them.", body, "/ad-library", index=False)
+
+
 @router.get("/help/{slug}", response_class=HTMLResponse)
 def help_one(slug: str, req: Request, db: Session = Depends(get_db)): return _one(req, db, slug, ("faq", "guide", "page"), "help")
 
@@ -423,10 +442,10 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     c = cfg(req); reacts = None if counts_hidden(u.social) else db.scalar(select(func.count()).select_from(M.PostReaction).where(M.PostReaction.post_id == p.id)) or 0
     comments = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == p.id, M.Comment.held == False)) or 0  # noqa: E712
     when = datetime.fromtimestamp(p.at / 1000, timezone.utc)
-    poster = next((m.get("poster") for m in (p.media or []) if isinstance(m, dict) and m.get("poster")), None) if p.media_kind == "video" else None   # ONE LIST 1797: a video shows its first frame, not a black box
-    poster_attr = ' poster="' + E(poster) + '"' if poster else ""   # pre-computed: no nested same-quote f-string (needs 3.12)
+    poster = (next((m.get("poster") for m in (p.media or []) if isinstance(m, dict) and m.get("poster")), None) or (p.edit or {}).get("poster")) if p.media_kind == "video" else None   # ONE LIST 1797: a video shows its first frame, not a black box (the render's poster too)
+    poster_attr = (' poster="' + E(poster) + '" preload="none"') if poster else ' preload="metadata"'   # no poster yet: the browser loads the first frame   # pre-computed: no nested same-quote f-string (needs 3.12)
     media = (f'<img src="{E(p.media_url)}" alt="{E((p.text or "Drop by " + u.name)[:100])}" width="720" height="720">' if p.media_url and p.media_kind != "video"
-             else f'<video src="{E(p.media_url)}"{poster_attr} controls preload="none" style="width:100%;border-radius:14px"></video>' if p.media_url else "")
+             else f'<video src="{E(p.media_url)}{"" if poster else "#t=0.1"}"{poster_attr} controls style="width:100%;border-radius:14px;background:#111"></video>' if p.media_url else "")
     if p.media_url and p.media_kind == "video":
         from .public_player import player_on, video
         if player_on(db): media = video(db, c, p, poster)
@@ -587,6 +606,7 @@ def get_seo(u: M.User = Depends(current_user)):
 def put_seo(b: SeoIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .private_account import fresh; fresh(db, u)
     if b.indexProfile and not _visible_user(u): raise HTTPException(403, "Only public adult profiles can appear in search engines")
+    from .settings_registry import check_write; check_write(db, u, {"social.privacy.searchEngines": b.indexProfile})      # VibeControl
     s = dict(u.social or {}); pv = dict(s.get("privacy") or {}); pv["searchEngines"] = b.indexProfile; s["privacy"] = pv; u.social = s; db.commit()
     return get_seo(u)
 

@@ -1,5 +1,7 @@
 import { design, partOf } from '../theme/designs';
+import { Mo } from '../lib/motionKit';
 import { sideRoom } from '../theme/designLook';
+import { useGlowTabs, ProfileFace } from '../components/GlowProfileTabs';
 import { ShareProfileCard } from '../components/ShareProfileCard';
 import { t as $t } from '../lib/config';
 import { lensOf } from '../lib/config';
@@ -8,7 +10,9 @@ import { useFocusEffect } from '@react-navigation/native';
 import { call } from '../lib/api';
 import { isVideoUrl, posterOf } from '../lib/uploads';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
-import { useWindowDimensions } from 'react-native';
+import { useWindowDimensions, Animated } from 'react-native';
+import { useSwitch } from '../lib/config';
+import { useAdsSection } from '../ads/section';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect } from 'react-native-svg';
 import { C, PRISM, R, S, T, VIVID } from '../theme/tokens';
@@ -56,7 +60,7 @@ export function Profile({ navigation }: any) {
   const room = useWindowDimensions().width - (design() === 'tiles' ? 64 : 0) - sideRoom(partOf('bar')).left; const tight = room < 300;   // R110: Tiles keeps 64 px for its side bar; below 300 the buttons take two lines
   const narrowMe = room < 400;  // vlq #374: keep 'New Drop' on one line on small phones
   const st = useStore(); const so = useSocial(); const moneyOn = useMoney(); const adsOn = useMoney('ads'); const prof = useChat(s => s.profile); const base = useSess(s => s.apiUrl); const screensCfg = useConfig(s => s.cfg.screens); const scr = (k: string) => screensCfg[k] !== false; const feats = useConfig(s => s.cfg.features);
-  const menuCfg = useConfig(s => (s.cfg as any).menus?.profile) as any[] | undefined; const strings = useStrings();
+  const menuCfg = useConfig(s => (s.cfg as any).menus?.profile) as any[] | undefined; const strings = useStrings(); const adsSection = useAdsSection();
   // same switches the hard-coded rows use: money for Cash Flow, screen switches, follow requests and live camera features
   const gateRoute = (it: any) => !it.route ? true : it.route === 'CashFlow' ? moneyOn : it.route === 'FollowRequests' ? feats.followRequests !== false : it.route === 'LiveCamera' ? feats.liveCamera !== false : scr(it.route);
   const released = st.loops.filter(l => l.status === 'released').length; const personasOn = useFeature('personas'); const reelOn = useFeature('lifeReel');
@@ -67,45 +71,49 @@ export function Profile({ navigation }: any) {
   useFocusEffect(React.useCallback(() => { loadPosts(); }, [so.posts.length, loadPosts]));
   const local = so.posts.filter(p => p.mine);
   const mine = srv ? srv.items : local;
-  const [tab, setTab] = useState<'all' | 'motion' | 'photo'>('all');
-  const shareCardOn = useConfig(c => (c.cfg.features as any).shareProfileCard === true); const [showShare, setShowShare] = useState(false);   // R95 share-profile card (OFF)
-  const grid = tab === 'all' ? mine : mine.filter((p: any) => (tab === 'motion' ? p.kind === 'motion' || p.mediaKind === 'video' : p.kind === 'photo' || p.kind === 'carousel')); const dropCount = srv?.user?.posts ?? mine.length;
+  const [tab, setTab] = useState<'all' | 'motion' | 'photo' | 'saved' | 'liked'>('all'); const gt = useGlowTabs(tab, setTab, true);   // this screen is always my own profile   // R171 (OFF)
+  const shareCardOn = useConfig(c => (c.cfg.features as any).shareProfileCard === true); const [showShare, setShowShare] = useState(false); const [linkTap, setLinkTap] = useState(''); const [hlSwipes, setHlSwipes] = useState(0);   // R95 share-profile card (OFF)
+  const grid = gt.items ? gt.items : tab === 'all' ? mine : mine.filter((p: any) => (tab === 'motion' ? p.kind === 'motion' || p.mediaKind === 'video' : p.kind === 'photo' || p.kind === 'carousel')); const dropCount = srv?.user?.posts ?? mine.length;
   const nv = useViewer(); const nvOn = useViewerOn(); const openDrop = (p: any) => { const set = nvOn ? gridSet(grid, p.id, x => mediaUri(x)!) : null; if (!set) return navigation.navigate('PostDetail', { id: p.id }); nv.open({ ...set, actions: it => { nv.close(); navigation.navigate('PostDetail', { id: postOf(it.key) }); } }); };
   const acct = useSess(x => x.accounts.find(a => a.id === x.activeId));
   const [hl, setHl] = useState<any[]>([]);  // real highlights (saved Blinks); the old hard-coded "Forever Sparks" row is gone
   const [hlErr, setHlErr] = useState<string | null>(null);
   const loadHl = React.useCallback(() => { if (online()) call<any[]>('GET', '/users/me/highlights').then(r => { setHl((r ?? []).filter(h => h.count > 0)); setHlErr(null); }).catch((e: any) => setHlErr(e?.message || 'Could not load Glints')); }, []);
   useFocusEffect(React.useCallback(() => { loadHl(); }, [loadHl]));  // refresh after saving a highlight elsewhere
+  const coverOn = useSwitch('profileCoverParallax'); const coverY = React.useRef(new Animated.Value(0)).current;   // R72 slice 3 (OFF = as before)
   return (
-    <Screen pad={false} bottom={170}>
-      <ProfileHero tag={((prof as any)?.tagline || 'CREATOR').toUpperCase()} onStat={k => navigation.navigate('FollowList', { uid: useSess.getState().activeId, tab: k === 'following' ? 'following' : 'followers', name: 'You' })}
+    <Screen pad={false} bottom={170} onScrollY={coverOn ? (y => coverY.setValue(y)) : undefined}>
+      <ProfileHero parallax={coverOn ? coverY : undefined} tag={((prof as any)?.tagline || 'CREATOR').toUpperCase()} onStat={k => navigation.navigate('FollowList', { uid: useSess.getState().activeId, tab: k === 'following' ? 'following' : 'followers', name: 'You' })}
         user={{ name: prof?.name ?? acct?.name ?? st.user.name, handle: prof?.handle ?? acct?.handle ?? st.user.handle, hue: acct?.hue ?? 280, avatar: prof?.avatar_social ?? srv?.user?.avatar, cover: prof?.cover ?? srv?.user?.cover,
           profileVideo: prof?.profile_video ?? srv?.user?.profileVideo, pronouns: prof?.pronouns, posts: dropCount, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? so.following.length, theme: srv?.user?.theme, song: srv?.user?.song }}
         top={<><IconBtn dark name="search" label={$t("app.screens.Money.search", "Search")} onPress={() => navigation.navigate('Search')} /><IconBtn dark name="gear" label={$t("app.screens.Money.settings", "Settings")} onPress={() => navigation.navigate('SettingsHub')} /></>} />
       <View style={{ paddingHorizontal: 20 }}>
         <Text style={[T.body, { marginTop: S.sm, lineHeight: 20 }]}>{prof?.social_bio || so.bio}</Text>
         {(prof?.links?.length || (moneyOn && feats.store)) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: 10 }}>
-          {(prof?.links ?? []).map((l: string) => <Chip key={l} icon="link" label={l.replace(/^https?:\/\//, '').slice(0, 28)} onPress={() => Linking.openURL(/^https?:/.test(l) ? l : 'https://' + l).catch(() => {})} />)}
+          {(prof?.links ?? []).map((l: string) => <Mo key={l} motionKey="glow.r72_profile_creator_bio_link_press" trigger={linkTap === l}><Chip icon="link" label={l.replace(/^https?:\/\//, '').slice(0, 28)} onPress={() => { setLinkTap(l); Linking.openURL(/^https?:/.test(l) ? l : 'https://' + l).catch(() => {}); }} /></Mo>)}
           {moneyOn && feats.store ? <Chip icon="shop" label={$t("app.screens.Money.my_stash", "My Stash")} onPress={() => navigation.navigate('Stash')} /> : null}</View> : null}
         {shareCardOn ? <View style={{ flexDirection: 'row', marginTop: S.sm }}><Chip icon="link" label={$t("app.screens.Money.share_profile", "Share profile")} active={showShare} onPress={() => setShowShare(v => !v)} /></View> : null}
-        {shareCardOn && showShare ? <ShareProfileCard name={prof?.name ?? acct?.name ?? st.user.name} handle={prof?.handle ?? acct?.handle ?? st.user.handle} /> : null}
+        {showShare ? <Mo motionKey="glow.r72_profile_creator_share_profile_card_flip" now>{shareCardOn && showShare ? <ShareProfileCard name={prof?.name ?? acct?.name ?? st.user.name} handle={prof?.handle ?? acct?.handle ?? st.user.handle} /> : null}</Mo> : null}
         {/* vlq #374: one even row — same 42 px height for buttons and icon buttons; "New Drop" never wraps */}
-        <View style={[{ flexDirection: 'row', gap: S.sm, marginTop: 14, alignItems: 'center' }, tight && { flexWrap: 'wrap' }]}>
+        {gt.on ? <ProfileFace face={gt.face} setFace={gt.setFace} /> : null}
+        {gt.publicFace ? null : <View style={[{ flexDirection: 'row', gap: S.sm, marginTop: 14, alignItems: 'center' }, tight && { flexWrap: 'wrap' }]}>
           <Btn small title={$t("app.screens.Money.edit_profile", "Edit profile")} kind="ink" style={{ flex: 1, minWidth: tight ? 92 : undefined }} onPress={() => navigation.navigate('EditProfile')} />
           {personasOn && online() ? <IconBtn size={42} name="users" label={$t("app.screens.Money.personas", "Personas")} onPress={() => navigation.navigate('Personas')} /> : null}
-          {reelOn && online() ? <IconBtn size={42} name="spark" label={$t("app.screens.Money.lifereel", "LifeReel")} onPress={() => navigation.navigate('LifeReel')} /> : null}
+          {reelOn && online() ? <IconBtn size={42} name="spark" label={$t("app.screens.Money.lifereel", "Yearbook")} onPress={() => navigation.navigate('LifeReel')} /> : null}
           {adsOn && online() ? <IconBtn size={42} name="chart" label={$t("app.screens.Money.promote_my_profile", "Promote my profile")} onPress={() => navigation.navigate('BusinessCampaignNew', { kind: 'profile_promotion' })} /> : null}
+          {adsSection && online() ? <IconBtn size={42} name="chart" label={$t("app.screens.Money.ads_manager", "Ads Manager")} onPress={() => navigation.navigate('AdsMore')} /> : null}
           <Btn small title={narrowMe ? 'New' : 'New Drop'} icon="plus" style={{ flex: 1, minWidth: 92 }} onPress={() => navigation.navigate('NewPost')} />
-        </View>
+        </View>}
         <GetStartedCard navigation={navigation} />
         {hl.length ? <Section title={$t("app.screens.Money.highlights", "Glints")} action="Manage" onAction={() => navigation.navigate('Highlights')}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>{hl.map(h => (
+          <Mo motionKey="glow.r72_profile_creator_story_highlights_scroll_snap" trigger={hlSwipes}><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }} onScrollEndDrag={() => setHlSwipes(n => n + 1)}>{hl.map(h => (
             <Pressable key={h.id} style={{ alignItems: 'center', width: 72 }} onPress={() => navigation.navigate('Highlights')} accessibilityRole="button" accessibilityLabel={`Highlight ${h.title}`}>
               <LinearGradient colors={VIVID as any} style={{ width: 66, height: 66, borderRadius: 33, padding: 3 }}><View style={{ flex: 1, borderRadius: 30, backgroundColor: `hsl(${h.hue ?? 260}, 60%, 55%)`, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: C.bg }}><Icon name="star" size={20} color="#fff" /></View></LinearGradient>
-              <Text style={{ fontSize: 11, fontWeight: '700', marginTop: S.xs, color: C.ink }} numberOfLines={1}>{h.title}</Text></Pressable>))}</ScrollView>
+              <Text style={{ fontSize: 11, fontWeight: '700', marginTop: S.xs, color: C.ink }} numberOfLines={1}>{h.title}</Text></Pressable>))}</ScrollView></Mo>
         </Section> : hlErr ? <LoadState err={hlErr} onRetry={loadHl} /> : online() ? <Pressable onPress={() => navigation.navigate('Highlights')} style={{ marginTop: S.lg }} accessibilityRole="button"><Text style={{ color: C.violet, fontWeight: '700' }}>+ Save your Blinks as Glints</Text></Pressable> : null}
-        <Segmented style={{ marginTop: S.lg }} options={[{ key: 'all', label: 'Drops' }, { key: 'motion', label: 'Flicks' }, { key: 'photo', label: 'Photos' }]} value={tab} onChange={setTab} />
-        <Section title={`${tab === 'motion' ? 'Flicks' : tab === 'photo' ? 'Photos' : 'Drops'} · ${tab === 'all' ? dropCount : grid.length}`}>
+        <Mo motionKey="glow.r72_profile_creator_tab_indicator_stretch" trigger={tab}><Segmented style={{ marginTop: S.lg }} options={[{ key: 'all', label: 'Drops' }, { key: 'motion', label: 'Flicks' }, { key: 'photo', label: 'Photos' }, ...gt.options]} value={tab} onChange={setTab} /></Mo>
+        <Section title={gt.items ? `${gt.title} · ${grid.length}` : `${tab === 'motion' ? 'Flicks' : tab === 'photo' ? 'Photos' : 'Drops'} · ${tab === 'all' ? dropCount : grid.length}`}>
+          {gt.err ? <LoadState err={gt.err} onRetry={() => setTab(tab)} /> : null}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{grid.map((p, gi) => (
             <Pressable key={p.id} style={{ width: dropWidth(srv?.user?.theme, gi, PROFILE_W) as any }} accessibilityRole="button" accessibilityLabel={`Open Drop ${p.text.slice(0, 20)}`} onPress={() => online() && openDrop(p)}>{p.kind === 'thought' ? <View style={[s.gridT, { backgroundColor: p.bg ?? C.violet }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }} numberOfLines={5}>{p.text}</Text></View> : <View><Media uri={(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={dropHeight(srv?.user?.theme, gi, 150)} radius={6} />{(p as any).mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <View style={s.play}><Icon name="play" size={12} color="#fff" /></View> : null}</View>}</Pressable>))}</View>
           {postsErr ? <LoadState err={postsErr} onRetry={loadPosts} /> : !srv && postsLoading ? <LoadState loading /> : !mine.length ? <Text style={T.small}>{$t("app.screens.Money.your_drops_show_up_here_tap_to_make_your", "Your Drops show up here. Tap + to make your first one.")}</Text> : null}

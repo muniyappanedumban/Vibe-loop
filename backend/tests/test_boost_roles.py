@@ -1,4 +1,6 @@
 """A boost is for one's own post, so from the wallet of a business only its owner buys one; whoever may act for the business sees and ends what it pays."""
+import pathlib
+
 import pytest
 from sqlalchemy import select
 from app import biz_access as B, models as M, models_ads as A
@@ -91,19 +93,169 @@ def test_charging_waits_for_nobody(client, shop, row):
 def test_an_awarded_one_ends_at_its_number(client, shop):
     with SessionLocal() as db: x = SB.SparkBoost(target_kind="post", target_id=shop[2], author_id="u4", kind="awarded", max_impressions=1, by="t", starts_at=1, ends_at=2**45); db.add(x); db.commit(); bid = x.id
     assert [charge(bid, "u3"), charge(bid, "u2")] == [True, False] and st(bid) == "completed"
-def test_every_other_door_to_a_business_is_under_business():
-    """The middleware asks the role only under /business/. Whoever reaches a business elsewhere stands here, with who asks instead. Helpers that call my_adv or role_in count as well."""
+def _doors(root):
+    """Routes outside /business/ whose handler reaches a business helper, as {function name: path}. Calls are followed through the
+    module's own functions and imports (`from .x import y`, `from app.x import y`, `from app import x`, `import app.x as y`,
+    `__import__("app.x", ...).fn()`), through re-exports, to a fixed point. A call that can't be resolved to a module still
+    counts when its name is a business helper, so the check errs towards flagging."""
     import ast, pathlib
-    root, names, seen = pathlib.Path(B.__file__).parent, {"my_adv", "role_in", "resolve_business"}, {}
-    fns = [(p, f) for p in root.rglob("*.py") for f in ast.walk(ast.parse(p.read_text())) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))]
-    calls = lambda f: {n.func.id if isinstance(n.func, ast.Name) else n.func.attr for n in ast.walk(f) if isinstance(n, ast.Call) and isinstance(n.func, (ast.Name, ast.Attribute))}
-    paths = lambda f: [d.args[0].value for d in f.decorator_list if isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr in ("get", "post", "put", "patch", "delete") and d.args and isinstance(d.args[0], ast.Constant)]
-    for _ in range(4):
-        for p, f in fns:
-            if calls(f) & names and not paths(f) and (p.name in ("biz_access.py", "spark_boost.py", "business_brands.py", "routes_leadforms.py") or calls(f) & {"my_adv"}): names.add(f.name)
-    for p, f in fns:
-        for x in paths(f):
-            if calls(f) & (names - {"resolve"}) and not str(x).startswith("/business/"): seen[f.name] = str(x)
-    assert seen == {"mine": "/boosts", "one": "/boosts/{bid}", "stop_mine": "/boosts/{bid}/stop", "buy": "/boosts",      # mine, one, stop: the role (_business, _theirs); buy: the owner only
-                    "export_csv": "/lead-forms/{fid}/export.csv", "export_file": "/lead-forms/{fid}/export.{fmt}",
-                    "create": "/briefs"}, seen      # marketplace brief (develop #180): the owner only, like buy      # require_biz, with step-up
+    root = pathlib.Path(root).resolve(); BASE = {"my_adv", "role_in", "resolve_business"}
+    defs, imp, mods = {}, {}, {}
+    def mod_of(name):   # "app.x.y" -> the file, or the package directory for "app"
+        parts = name.split(".")
+        if parts[0] != "app": return None
+        q = root.joinpath(*parts[1:]) if len(parts) > 1 else root
+        return q.with_suffix(".py") if len(parts) > 1 and q.with_suffix(".py").exists() else (q if q.is_dir() else None)
+    for p in root.rglob("*.py"):
+        t = ast.parse(p.read_text()); im, mm = {}, {}
+        for f in ast.walk(t):
+            if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)): defs.setdefault((p, f.name), f)
+        for n in ast.walk(t):
+            if isinstance(n, ast.Import):
+                for a in n.names:
+                    if a.asname and mod_of(a.name): mm[a.asname] = mod_of(a.name)
+                    elif not a.asname and a.name == "app": mm["app"] = root
+            elif isinstance(n, ast.ImportFrom):
+                for a in n.names:
+                    if n.level and n.module: im[a.asname or a.name] = (root / f"{n.module}.py", a.name)
+                    elif n.level and n.module is None and (root / f"{a.name}.py").exists(): mm[a.asname or a.name] = root / f"{a.name}.py"
+                    elif n.level and n.module is None: im[a.asname or a.name] = (root / "__init__.py", a.name)
+                    elif n.module and n.module.startswith("app."): im[a.asname or a.name] = (root / (n.module[4:].replace(".", "/") + ".py"), a.name)
+                    elif n.module == "app" and mod_of("app." + a.name): mm[a.asname or a.name] = mod_of("app." + a.name)
+        imp[p], mods[p] = im, mm
+    def modexpr(p, e):
+        if isinstance(e, ast.Name): return mods.get(p, {}).get(e.id)
+        if isinstance(e, ast.Attribute):
+            base = modexpr(p, e.value)
+            if base is not None and base.is_dir() and (base / f"{e.attr}.py").exists(): return base / f"{e.attr}.py"
+            if base is not None and base.is_dir() and (base / e.attr).is_dir(): return base / e.attr
+            return None
+        if isinstance(e, ast.Call) and isinstance(e.func, ast.Name) and e.func.id == "__import__" and e.args and isinstance(e.args[0], ast.Constant):
+            return mod_of(e.args[0].value)
+        return None
+    def resolve(p, name, seen=()):
+        if (p, name) in defs: return (p, name)
+        tgt = imp.get(p, {}).get(name)
+        return resolve(tgt[0], tgt[1], (*seen, (p, name))) if tgt and (tgt[0], tgt[1]) not in seen else None
+    def callees(p, f):
+        out = set()
+        for n in ast.walk(f):
+            if not isinstance(n, ast.Call): continue
+            fn = n.func
+            if isinstance(fn, ast.Name): out.add(resolve(p, fn.id) or (None, fn.id))
+            elif isinstance(fn, ast.Attribute):
+                m = modexpr(p, fn.value)
+                if m is not None and m.is_file(): out.add(resolve(m, fn.attr) or (None, fn.attr))
+                else: out.add(("attr", fn.attr))
+        return out
+    def hits(c, biz, names): return c[1] in BASE or c in biz or (c[0] is None and c[1] in names)   # a bare name that resolves nowhere
+    seeds = {n for (p, n) in defs if p.name in ("biz_access.py", "spark_boost.py", "business_brands.py", "routes_leadforms.py")}
+    biz, changed = set(), True
+    while changed:
+        changed = False
+        names = seeds
+        for k, f in defs.items():
+            if k not in biz and any(hits(c, biz, names) for c in callees(k[0], f)): biz.add(k); changed = True
+    names = seeds
+    seen = set()
+    for (p, n), f in defs.items():
+        for d in f.decorator_list:
+            if isinstance(d, ast.Call) and isinstance(d.func, ast.Attribute) and d.func.attr in ("get", "post", "put", "patch", "delete") and d.args and isinstance(d.args[0], ast.Constant):
+                if any(hits(c, biz, names) for c in callees(p, f)) and not str(d.args[0].value).startswith("/business/"): seen.add(f"{p.name}:{n} {d.args[0].value}")
+    return sorted(seen)
+
+
+def test_every_other_door_to_a_business_is_under_business():
+    """The middleware asks the role only under /business/. Whoever reaches a business elsewhere is listed here with who asks.
+    Keyed by module, function and route, so two handlers with one name can't swap places.
+    The 8 confirmed doors come first (spark_boost: the role or the owner; lead forms: the leads role; marketplace: the owner; Vibe Bridge:
+    the leads part only for a business role with leads.read). The rest are flagged by name only: each calls a bare name the check can't
+    resolve in its module, and that name is also a business helper. Each still needs its own review.
+    ACCEPTED GAP: unresolved attribute calls on unknown objects aren't followed. The real guard for business data is the runtime role
+    check (biz_access); this static test is a second net."""
+    seen = _doors(pathlib.Path(B.__file__).parent)
+    assert seen == sorted([
+        "marketplace.py:create /briefs",
+        "routes_leadforms.py:export_csv /lead-forms/{fid}/export.csv",
+        "routes_leadforms.py:export_file /lead-forms/{fid}/export.{fmt}",
+        "spark_boost.py:buy /boosts",
+        "spark_boost.py:mine /boosts",
+        "spark_boost.py:one /boosts/{bid}",
+        "spark_boost.py:stop_mine /boosts/{bid}/stop",
+        "vibe_bridge.py:bridge /bridge",
+        # flagged by name only (unresolved bare call that shares a business helper's name):
+        "app_installs.py:store /ads/campaigns/{cid}/store",
+        "notes.py:answer_invite /me/notes/invites/{owner}/{nid}",
+        "notif_rules.py:put_item /me/notif-rules/item",
+        "notif_rules.py:put_rules /me/notif-rules",
+        "planner.py:answer_invite /me/planner/invites/{owner}/{iid}",
+        "planner.py:rsvp /me/planner/events/{owner}/{eid}/rsvp",
+        "public_discover.py:categories /categories",
+        "public_discover.py:category /c/{name}",
+        "routes_addons_b12.py:pet_create /addons/b12/pets",
+        "routes_addons_b12.py:pet_follow /addons/b12/pets/{pid}/follow",
+        "routes_addons_b12.py:pet_get /addons/b12/pets/{pid}",
+        "routes_addons_b12.py:pet_like /addons/b12/pets/{pid}/like",
+        "routes_addons_b12.py:pet_list /addons/b12/pets",
+        "routes_addons_b12.py:pet_update /addons/b12/pets/{pid}",
+        "routes_app_family.py:decide /admin/app-family/changes/{cid}/{decision}",
+        "routes_app_family.py:propose_shop /admin/app-family/shops/{sid}",
+        "routes_search2.py:search_v2 /search/v2",
+        "routes_search2.py:suggest /search/suggest",
+        "routes_security.py:mfa_setup /me/2fa/setup",
+        "routes_subs.py:run_all /admin/subscriptions/run",
+        "routes_worthit.py:get_shops /posts/{pid}/worthit/shops",
+        "search_all.py:search_all /search/all",
+    ]), seen
+
+
+def test_doors_are_found_through_reexports_aliases_and_long_chains(tmp_path):
+    pkg = tmp_path
+    (pkg / "helper.py").write_text("def my_adv(u):\n    return u\n\ndef do_thing(u):\n    return my_adv(u)\n")
+    (pkg / "mid.py").write_text("from .helper import my_adv\n")                       # (a) re-export through a third module
+    (pkg / "chain.py").write_text("from .mid import my_adv\n\ndef deep(u):\n    return my_adv(u)\n")
+    (pkg / "alias.py").write_text("from . import helper as H\n\ndef via_alias(u):\n    return H.do_thing(u)\n")   # (b) H.fn(), fn not in the base set
+    for i in range(11):                                                                 # (c) twelve hops, more than the old six rounds
+        (pkg / f"c{i}.py").write_text(f"from .c{i + 1} import hop as nxt\n\ndef hop(u):\n    return nxt(u)\n")
+    (pkg / "c11.py").write_text("from .chain import deep\n\ndef hop(u):\n    return deep(u)\n")
+    (pkg / "routes_a.py").write_text(
+        "from fastapi import APIRouter\nfrom .chain import deep\nfrom .alias import via_alias\nfrom .c0 import hop\nrouter = APIRouter()\n\n"
+        "@router.get('/a/deep')\ndef a_deep(u):\n    return deep(u)\n\n"
+        "@router.get('/a/alias')\ndef a_alias(u):\n    return via_alias(u)\n\n"
+        "@router.get('/a/long')\ndef a_long(u):\n    return hop(u)\n\n"
+        "@router.get('/a/none')\ndef a_none(u):\n    return u\n")
+    got = _doors(pkg)
+    assert got == ["routes_a.py:a_alias /a/alias", "routes_a.py:a_deep /a/deep", "routes_a.py:a_long /a/long"], got
+
+
+def _pkg(tmp_path, files):
+    app = tmp_path / "app"; app.mkdir()
+    for name, text in files.items(): (app / name).write_text(text)
+    return app
+
+
+HELPER = "def my_adv(u):\n    return u\n\ndef do_thing(u):\n    return my_adv(u)\n"
+
+
+def test_a_from_app_import_module_alias_is_followed(tmp_path):
+    app = _pkg(tmp_path, {"helper.py": HELPER, "routes_a.py": "from app import helper\nfrom fastapi import APIRouter\nrouter = APIRouter()\n\n"
+                          "@router.get('/a/x')\ndef a_x(u):\n    return helper.do_thing(u)\n"})
+    assert _doors(app) == ["routes_a.py:a_x /a/x"]
+
+
+def test_an_import_as_module_alias_is_followed(tmp_path):
+    app = _pkg(tmp_path, {"helper.py": HELPER, "routes_b.py": "import app.helper as H\nfrom fastapi import APIRouter\nrouter = APIRouter()\n\n"
+                          "@router.get('/b/x')\ndef b_x(u):\n    return H.do_thing(u)\n"})
+    assert _doors(app) == ["routes_b.py:b_x /b/x"]
+
+
+def test_a_dunder_import_call_is_followed(tmp_path):
+    app = _pkg(tmp_path, {"helper.py": HELPER, "routes_c.py": "from fastapi import APIRouter\nrouter = APIRouter()\n\n"
+                          "@router.get('/c/x')\ndef c_x(u):\n    return __import__('app.helper', fromlist=['do_thing']).do_thing(u)\n"})
+    assert _doors(app) == ["routes_c.py:c_x /c/x"]
+
+
+def test_an_unresolved_bare_call_to_a_business_name_is_flagged(tmp_path):
+    app = _pkg(tmp_path, {"biz_access.py": "def zap(u):\n    return u\n", "routes_d.py": "from fastapi import APIRouter\nrouter = APIRouter()\n\n"
+                          "@router.get('/d/x')\ndef d_x(u):\n    return zap(u)\n\n@router.get('/d/none')\ndef d_none(u):\n    return u\n"})
+    assert _doors(app) == ["routes_d.py:d_x /d/x"]

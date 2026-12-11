@@ -56,13 +56,24 @@ def _presets(db: Session, adv: str) -> list[dict]:
 
 class PresetIn(BaseModel): name: str = Field(min_length=2, max_length=60); targeting: dict
 
+from .realtime import feature  # noqa: E402
+
+
+def _page(on: bool | None) -> None:
+    """vibeloop7's switch audit: a released page with its own switch (ON by default); off answers as not found.
+    Callers pass feature(db, None, "<the key>") so test_switches_closed checks every key by name."""
+    if on is False: raise HTTPException(404, "Not found")
+
+
 @router.get("/business/audiences")
 def list_presets(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _page(feature(db, None, "adworks.audiences"))
     from .routes_advertisers import my_adv
     return _presets(db, my_adv(db, u).id)
 
 @router.post("/business/audiences")
 def add_preset(b: PresetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _page(feature(db, None, "adworks.audiences"))
     from .routes_advertisers import my_adv, validate_targeting
     a = my_adv(db, u); r = kv_lock(db, "adAudiences", a.id); cur = list(r.value or [])      # the whole team saves in one list
     if len(cur) >= MAX_PRESETS: raise HTTPException(400, f"At most {MAX_PRESETS} saved audiences")
@@ -71,7 +82,7 @@ def add_preset(b: PresetIn, u: M.User = Depends(current_user), db: Session = Dep
     r.value = [*cur, row]; audit(db, u.handle, "ads.audience_save", row["id"]); db.commit(); return row
 
 @router.delete("/business/audiences/{pid}")
-def del_preset(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def del_preset(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):      # deleting never waits for the page switch (bg vibeloop8)
     from .routes_advertisers import my_adv
     a = my_adv(db, u); r = kv_lock(db, "adAudiences", a.id); cur = list(r.value or []); new = [x for x in cur if x["id"] != pid]
     if len(new) == len(cur): raise HTTPException(404, "Not found")
@@ -81,6 +92,7 @@ def del_preset(pid: str, u: M.User = Depends(current_user), db: Session = Depend
 @router.get("/business/creatives")
 def library(before: str | None = Query(None, max_length=60, pattern=r"^\d{1,15}(:[A-Za-z0-9_-]{1,40})?$"), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """This business's own creatives, newest first, paged (vibeloop3's Ads Manager): pass `next` back as `before` (an "<at>:<id>" cursor, so rows sharing one `at` are never skipped)."""
+    _page(feature(db, None, "adworks.creativeLibrary"))
     from .routes_advertisers import my_adv
     from .routes_ad_creatives import AdCreative, cr_json
     a = my_adv(db, u)

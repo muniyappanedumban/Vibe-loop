@@ -89,3 +89,50 @@ def save(tid: str, u: M.User = Depends(on), db: Session = Depends(get_db)):
 @router.delete("/me/saved-hoods/{tid}")
 def unsave(tid: str, u: M.User = Depends(on), db: Session = Depends(get_db)):
     r = kv_lock(db, SAVED, u.id); r.value = {"ids": [x for x in (r.value or {}).get("ids") or [] if x != tid]}; db.commit(); return {"saved": False}
+
+
+# ---- Town identity (gap L1250 "Town Identity - community logo and theme"; tab vibeloop6). features.townIdentity, OFF. ----
+# A Hood's owner or admins give it a logo and an accent colour, kept in the same Hood meta (NS). The cover picture is NOT here: it is
+# town_media.py's /towns/{tid}/cover (tab vibeloop5, L120), one cover only. The logo must be
+# the editor's own uploads that passed the safety scan; they are made public through the one door (media_publish.publish), as the
+# Hood shows them to everyone who can see the Hood. With the switch OFF, nothing new can be set and GET answers {} (today's look).
+from .config_resolver import BASE as _BASE
+from .feature_registry import META as _META
+_BASE["features"].setdefault("townIdentity", False)
+_META["townIdentity"] = ("glow", "vibeloop6", "normal", [])
+
+class IdentityIn(BaseModel):
+    logo: str | None = Field(default=None, max_length=120, pattern=r"^/media/[\w.-]+$")
+    accent: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
+
+def _identity_on(db: Session, u: M.User) -> bool:
+    from .realtime import feature
+    return bool(feature(db, u, "townIdentity"))
+
+@router.get("/towns/{tid}/identity")
+def get_identity(tid: str, u: M.User = Depends(on), db: Session = Depends(get_db)):
+    t = db.get(M.Town, tid)
+    if not t or t.suspended: raise HTTPException(404, "Hood not found")
+    if not t.open and not db.get(M.TownMember, (tid, u.id)): raise HTTPException(404, "Hood not found")
+    if not _identity_on(db, u): return {}
+    r = db.get(M.KV, (NS, tid)); v = (r.value if r else None) or {}
+    return {k: v.get(k) for k in ("logo", "accent") if v.get(k)}
+
+@router.put("/towns/{tid}/identity")
+def put_identity(tid: str, b: IdentityIn, u: M.User = Depends(on), db: Session = Depends(get_db)):
+    if not _identity_on(db, u): raise HTTPException(404, "Not available")
+    t = db.get(M.Town, tid); m = db.get(M.TownMember, (tid, u.id))
+    if not t or t.suspended or not m: raise HTTPException(404, "Hood not found")
+    if m.role not in ("owner", "admin"): raise HTTPException(403, "Only the Hood's owner or admins can change this")
+    from .motion_cfg import clean_image
+    from .media_publish import publish
+    for url in (b.logo,):
+        if url:
+            mf = clean_image(db, url)
+            if mf.owner_id != u.id: raise HTTPException(400, "Use a picture you uploaded yourself")
+            publish(db, mf, u.id)
+    r = kv_lock(db, NS, tid); v = dict(r.value or {})
+    for k in ("logo", "accent"):
+        if k in b.model_fields_set: v[k] = getattr(b, k) or None     # null takes it away: today's look again
+    r.value = v; audit(db, u.handle, "town.identity", tid); db.commit()
+    return {k: v.get(k) for k in ("logo", "accent") if v.get(k)}

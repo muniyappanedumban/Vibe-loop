@@ -59,9 +59,13 @@ def test_fy_is_indian_and_ist():
 @pytest.mark.usefixtures("dated")
 def test_place_rate_and_fees_in_the_quote_match_what_approval_locks(client, admin, riya):
     a, cp = setup(client, admin, riya)
-    pol = client.put("/admin/ads/policy", json={"cpmRate": 15000, "placeRates": [{"id": "metro", "name": "Metro states", "states": ["MH", "KA"], "cpmRate": 30000}],
-                                                "fees": [{"id": "platform", "name": "Platform fee", "bps": 1000}]}, headers=admin)
+    pol = client.put("/admin/ads/policy", json={"cpmRate": 15000, "placeRates": [{"id": "metro", "name": "Metro states", "states": ["MH", "KA"], "cpmRate": 30000}]}, headers=admin)
     assert pol.status_code == 200, pol.text
+    # C41: a platform fee change waits for a second person (the money approval), so the fee is asked on its own and approved
+    from tests.test_makerchecker import finance_staff
+    fee = client.put("/admin/ads/policy", json={"fees": [{"id": "platform", "name": "Platform fee", "bps": 1000}]}, headers=admin)
+    assert fee.status_code == 202 and fee.json()["approvalRequired"], fee.text
+    assert client.post(f"/admin/approvals/requests/{fee.json()['request']['id']}/approve", headers=finance_staff(client), json={"note": "checked"}).status_code == 200
     assert client.put("/admin/ads/policy", json={"fees": [{"id": "x", "name": "Too much", "bps": 6000}]}, headers=admin).status_code == 400
     assert client.put("/admin/ads/policy", json={"placeRates": [{"id": "x", "name": "Bad", "states": ["Maharashtra"], "cpmRate": 100}]}, headers=admin).status_code == 400
     q = client.post("/business/campaigns/quote", json={"pricing": "cpm", "budget": 100_000, "startAt": 0, "endAt": 86_400_000,

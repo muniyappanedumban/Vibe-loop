@@ -508,3 +508,17 @@ a.card .card__more { color: var(--accent); }
 /* C/79: links and a note staff add in the admin */
 .footer-more { margin-top: var(--s-5); display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); }
 .nav ul { flex-wrap: wrap; }
+
+/* Website help box (features.landingHelpAsk, OFF): answers only from our help articles */
+.help-ask { position: fixed; right: 16px; bottom: 16px; z-index: 40; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; max-width: calc(100vw - 32px); }
+.help-ask-panel { width: 360px; max-width: 100%; max-height: min(70vh, 520px); overflow: auto; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow-md); padding: 16px; }
+.help-ask-panel header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.help-ask-panel h2 { font-size: 1.1rem; margin: 0; }
+.help-ask-x { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--ink); font-size: 1.5rem; cursor: pointer; border-radius: 12px; }
+.help-ask-x:focus-visible { box-shadow: var(--ring); }
+.help-ask-note, .help-ask-src { color: var(--ink-soft); font-size: .875rem; }
+.help-ask-panel form { display: flex; gap: 8px; margin: 10px 0; }
+.help-ask-panel input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg-elev); color: var(--ink); font: inherit; }
+.help-ask-panel input:focus-visible { outline: none; box-shadow: var(--ring); }
+.help-ask-answer { border-left: 3px solid var(--accent); padding-left: 12px; }
+@media (max-width: 480px) { .help-ask-panel { width: 100%; } }

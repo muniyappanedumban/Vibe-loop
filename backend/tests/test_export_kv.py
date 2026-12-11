@@ -58,3 +58,10 @@ def test_one_broken_record_is_named_and_the_rest_comes(client):
     with SessionLocal() as db:
         _rows(db); db.merge(M.KV(ns="passkeys", key=ME, value={"keys": 5})); db.flush()
         got, missing = X.export(db, ME); assert "passkeys" in missing and "notes" in got
+
+
+def test_creator_profile_is_given(client):
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="identity", key=ME, value={"creator": {"name": "Riya Makes", "bio": "my bio"}, "active": "creator"}))
+        db.flush(); got, _ = X.export(db, ME)
+    assert got["identity"][0]["creator"]["bio"] == "my bio"

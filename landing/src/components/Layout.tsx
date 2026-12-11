@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { HelpAsk } from './HelpAsk';
 import { Icon } from './Icon';
 import { CtaLink, useSeo } from './ui';
 import { config } from '../config';
 import { track } from '../lib/analytics';
-import { useSiteLook, type SiteLook } from '../lib/siteLook';
+import { pageHidden, useSiteLook, type SiteLook } from '../lib/siteLook';
+/** R160: a link to a page staff have hidden is left out (the first part of its address names the page). */
+const shows = (look: SiteLook | null) => (to: string) => !pageHidden(look, to.split(/[/#]/)[1] ?? '');
 
 const NAV = [
   { to: '/features', label: 'Features' },
@@ -94,8 +97,8 @@ function MobileMenu({ look, onClose, returnFocusTo }: { look: SiteLook | null; o
           </div>
         </div>
         <nav aria-label="Mobile">
-          <ul>{NAV.map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}<Icon name="arrow" size={20} /></NavLink></li>)}</ul>
-          <ul className="mobile-menu__sub">{MENU_EXTRA.map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
+          <ul>{NAV.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}<Icon name="arrow" size={20} /></NavLink></li>)}</ul>
+          <ul className="mobile-menu__sub">{MENU_EXTRA.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to} onClick={onClose}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>
         <div className="mobile-menu__actions">
           <CtaLink to="/signup" id="menu_get_started" variant="prism" className="btn--block">Join the loop</CtaLink>
@@ -128,7 +131,7 @@ function Header({ look }: { look: SiteLook | null }) {
       <div className="container site-header__bar">
         <Brand />
         <nav className="nav" aria-label="Main">
-          <ul>{NAV.map(n => <li key={n.to}><NavLink to={n.to}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
+          <ul>{NAV.filter(n => shows(look)(n.to)).map(n => <li key={n.to}><NavLink to={n.to}>{n.label}</NavLink></li>)}{look?.header.map(l => <li key={l.link + l.text}><a href={l.link}>{l.text}</a></li>)}</ul>
         </nav>
         <div className="header-actions">
           <ThemeToggle />
@@ -161,7 +164,7 @@ function Footer({ look }: { look: SiteLook | null }) {
             <Brand compact />
             <p>VibeLoop is crafted in Dharmapuri, Tamil Nadu. Share in Glow, talk privately in Hush, and find your people in Hoods.</p>
           </div>
-          {FOOT.map(col => (
+          {FOOT.map(col => ({ ...col, links: col.links.filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
             <nav key={col.h} aria-label={col.h}>
               <h2>{col.h}</h2>
               <ul>{col.links.map(([to, label]) => <li key={to}><Link to={to}>{label}</Link></li>)}</ul>
@@ -225,6 +228,7 @@ export function Layout() {
         <Outlet />
       </main>
       <Footer look={look} />
+      <HelpAsk />
     </>
   );
 }

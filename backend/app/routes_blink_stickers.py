@@ -43,7 +43,7 @@ class StickerAnswer(Base):
 
 
 class StickerIn(BaseModel):
-    kind: Literal["quiz", "slider", "question", "countdown", "link", "mention"]
+    kind: Literal["quiz", "slider", "question", "countdown", "link", "mention", "music"]
     prompt: str = Field(default="", max_length=120)
     options: list[str] = Field(default_factory=list, max_length=4)  # quiz
     correct: int | None = Field(default=None, ge=0, le=3)  # quiz
@@ -52,8 +52,9 @@ class StickerIn(BaseModel):
     url: str | None = Field(default=None, max_length=300, pattern=r"^https://")  # link
     label: str = Field(default="", max_length=40)  # link
     handle: str | None = Field(default=None, max_length=40)  # mention (EM-13-065)
+    soundId: str | None = Field(default=None, max_length=40)  # music (R72, features.musicSticker OFF): one of our own sounds only
 
-def validate(b: StickerIn) -> dict:
+def validate(b: StickerIn, db: Session | None = None) -> dict:
     if b.kind == "quiz":
         opts = [o.strip()[:60] for o in b.options if o.strip()]
         if not b.prompt.strip() or not 2 <= len(opts) <= 4: raise HTTPException(400, "A quiz needs a question and 2–4 options")
@@ -68,6 +69,8 @@ def validate(b: StickerIn) -> dict:
         if not b.endsAt or b.endsAt <= M.now_ms(): raise HTTPException(400, "A countdown needs a future end time")
         return {"prompt": b.prompt.strip() or "Countdown", "endsAt": b.endsAt}
     if not b.url: raise HTTPException(400, "A link sticker needs an https:// URL")
+    if db is not None:      # L962 Link Spark: the same approved-link rule as link Drops (no IP, no localhost, not on the staff blocklist)
+        from .routes_post_kinds import clean_link; clean_link(db, b.url)
     return {"url": b.url, "label": b.label.strip() or "Open link"}
 
 
@@ -104,7 +107,14 @@ def add_sticker(sid: str, b: StickerIn, u: M.User = Depends(current_user), db: S
         t = find_by_handle(db, (b.handle or "").lstrip("@"))
         if gone_for(u, t) or t.id == u.id or blocked_between(db, u.id, t.id): raise HTTPException(404, "Can't mention that person")
         cfg = {"userId": t.id, "handle": t.handle, "name": t.name}
-    else: cfg = validate(b)
+    elif b.kind == "music":  # R72: until a music licence exists (owner question), only VibeLoop's own sounds: originals people recorded, live, never the licensed library
+        from .realtime import feature
+        from .models_sounds import Sound
+        if not feature(db, u, "musicSticker"): raise HTTPException(403, "Music stickers aren't available right now")
+        snd = db.get(Sound, b.soundId) if b.soundId else None
+        if not snd or snd.source != "original" or snd.status != "active": raise HTTPException(400, "Pick one of our own sounds")
+        cfg = {"soundId": snd.id, "title": snd.title[:60]}
+    else: cfg = validate(b, db)
     st = BlinkSticker(spark_id=s.id, kind=b.kind, config=cfg); db.add(st); db.flush()
     if b.kind == "mention":
         from .social_notify import activity
@@ -158,7 +168,6 @@ def responses(stid: str, u: M.User = Depends(current_user), db: Session = Depend
     if s.author_id != u.id: raise HTTPException(403, "Only the Blink's author sees individual responses")
     rows = db.execute(select(StickerAnswer, M.User.handle).join(M.User, M.User.id == StickerAnswer.user_id).where(StickerAnswer.sticker_id == st.id).order_by(StickerAnswer.at.desc())).all()
     from .leaving import Leaving
-    from .routes_feed import blocked_ids
     hide, lv = __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, u.id).load(a.user_id for a, _ in rows), Leaving(db).load(a.user_id for a, _ in rows)     # leaving accounts, and blocked since by either (as in the list of viewers). The counts stay
     return [{"userId": a.user_id, "handle": h, "value": a.value, "at": a.at} for a, h in rows if a.user_id not in hide and a.user_id not in lv]
 
@@ -178,7 +187,7 @@ def admin_json(db: Session, st: BlinkSticker, sp: M.Spark | None, author: M.User
             "author": {"id": author.id, "handle": author.handle, "name": author.name} if author else None}
 
 @router.get("/admin/stickers")
-def admin_list(kind: Literal["quiz", "slider", "question", "countdown", "link", "mention"] | None = None,
+def admin_list(kind: Literal["quiz", "slider", "question", "countdown", "link", "mention", "music"] | None = None,
                status: Literal["active", "hidden", "removed"] | None = None, reported: bool = False,
                limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0), a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     """Newest first. status/reported are applied in Python on top of the kind filter (sticker volume is small: 3 per Blink)."""

@@ -1,4 +1,7 @@
+import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
 // Profile editor — Two Faces: separate Glow (social) and Hush (chat) photos; bio, pronouns, links, region, last seen.
+import { useSectionOn } from '../lib/useSection';
+import { AvatarMaker } from '../components/AvatarMaker';
 import { useUnsavedGuard } from '../lib/unsaved';
 import { ProfileThemeCard } from '../components/ProfileThemeCard';
 import { usePassportOn } from './Passport';
@@ -20,6 +23,8 @@ import { CollapsibleSection } from '../components/Collapsible';
 import { useSectionsOpen } from '../lib/sectionsOpenStore';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BirthDateCard } from '../components/BirthDateCard';
+import { Mo } from '../lib/motionKit';
+import { VoiceIntroEditor } from '../components/VoiceBits';
 
 // All 28 states + 8 UTs (lib/india); same codes as before (TN, KA, KL, MH, DL, WB, TS, GJ …).
 // Avatar & cover use the same resumable /uploads flow as Drops and Blinks.
@@ -39,10 +44,12 @@ function StatePicker({ value, onChange }: { value: string; onChange: (code: stri
 }
 
 export function EditProfile({ navigation, route }: any) {
+  const badgesOn = useSectionOn('Badges');
   const [saved, setSaved] = useState(0); const [allTags, setAllTags] = useState(false);   // glow.edit_profile_save
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
   const ins = useSafeAreaInsets(); const [f, setF] = useState<any>({}); const passportOn = usePassportOn(); const [busy, setBusy] = useState(false);
+  const gBio = useMojiField(f.social_bio ?? '', v => setF((x: any) => (v.length > 160 ? x : { ...x, social_bio: v }))); const hBio = useMojiField(f.chat_bio ?? '', v => setF((x: any) => (v.length > 140 ? x : { ...x, chat_bio: v })));   /* an emoji that would pass the limit is not put in (never cut half-way) */   // L124: the same emoji keyboard as captions and comments (its own admin switch)
   useEffect(() => { if (!p) chat.loadAll().catch(() => {}); }, []);
   const base = React.useRef<string>('');
   useEffect(() => { if (p) setF({ name: p.name, tagline: (p as any).tagline ?? '', social_bio: p.social_bio, chat_bio: p.chat_bio, pronouns: p.pronouns ?? '', links: (p.links ?? []).join(' '), state: p.state ?? '', last_seen_visible: p.last_seen_visible !== false, avatar_social: p.avatar_social, avatar_chat: p.avatar_chat, cover: p.cover, profile_video: p.profile_video }); }, [p]);
@@ -74,7 +81,8 @@ export function EditProfile({ navigation, route }: any) {
     // The keyboard pushes the fixed Save bar up instead of covering the fields (Android draws edge-to-edge, as in Chats).
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.EditProfile.edit_profile", "Edit profile")} sub={which === 'chat' ? 'Your Hush face' : 'Your Glow face'} />
-      <Btn small title={$t("app.screens.EditProfile.badges", "Badges")} kind="ghost" onPress={() => navigation.navigate('Badges')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} />
+      <VoiceIntroEditor me={useSession.getState().activeId ?? undefined} />
+      {badgesOn ? <Btn small title={$t("app.screens.EditProfile.badges", "Badges")} kind="ghost" onPress={() => navigation.navigate('Badges')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}
       <CollapsibleSection screen="EditProfile" id="photos" index={1} title={$t("app.screens.EditProfile.photos_video", "Photos & video")}>
       <Pressable accessibilityRole="button" onPress={() => pick('cover')} style={s.cover} accessibilityLabel={f.cover ? 'Change cover' : 'Add a cover photo (optional)'}>{f.cover ? <Image source={{ uri: abs(f.cover)! }} style={StyleSheet.absoluteFill} /> : <Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.EditProfile.add_a_cover_photo_optional", "Add a cover photo (optional)")}</Text>}</Pressable>
       {f.cover ? <Btn small kind="ghost" title={$t("app.screens.EditProfile.remove_cover", "Remove cover")} icon="trash" style={{ alignSelf: 'flex-end', marginTop: 6 }} onPress={() => setF((x: any) => ({ ...x, cover: null }))} /> : null}
@@ -82,10 +90,11 @@ export function EditProfile({ navigation, route }: any) {
         {(['social', 'chat'] as const).map(m => (
           <Pressable accessibilityRole="button" key={m} onPress={() => pick(m === 'social' ? 'avatar_social' : 'avatar_chat')} style={{ alignItems: 'center' }} accessibilityHint={$t("app.screens.EditProfile.choose_a_new_photo", "Choose a new photo")}>
             <View>
-            <Avatar name={me.name} hue={280} size={78} ring uri={f[m === 'social' ? 'avatar_social' : 'avatar_chat']} /></View>
+            <Mo motionKey="glow.r72_profile_creator_avatar_crop_circle" trigger={f[m === 'social' ? 'avatar_social' : 'avatar_chat']}><Avatar name={me.name} hue={280} size={78} ring uri={f[m === 'social' ? 'avatar_social' : 'avatar_chat']} /></Mo></View>
             <Text style={[T.small, { marginTop: 4, fontWeight: '700' }]}>{m === 'social' ? 'Glow photo' : 'Hush photo'}</Text>
           </Pressable>))}
       </View>
+      <AvatarMaker onUse={(field, url) => { setF((x: any) => ({ ...x, [field]: url })); show('Avatar ready — tap Save'); }} />
       <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.EditProfile.two_faces_friends_in_hush_see_your_hush_", "Two Faces: friends in Hush see your Hush photo & bio; everyone in Glow sees the Glow ones.")}</Text>
       <Card style={{ marginTop: 12 }}>
         <Row icon="film" title={f.profile_video ? 'Profile video · set' : 'Add a profile video'} sub={f.profile_video ? 'Plays muted on your Glow profile cover · tap to change' : 'Up to 30 seconds, plays muted on your profile'} onPress={pickVideo}
@@ -108,8 +117,10 @@ export function EditProfile({ navigation, route }: any) {
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="bios" index={3} title={$t("app.screens.EditProfile.bios", "Bios")}>
       <Card>
-        <Field label={$t("app.screens.EditProfile.glow_bio_optional", "Glow bio (optional)")} value={f.social_bio ?? ''} onChangeText={v => setF({ ...f, social_bio: v })} multiline maxLength={160} />
-        <Field label={$t("app.screens.EditProfile.hush_bio_optional", "Hush bio (optional)")} value={f.chat_bio ?? ''} onChangeText={v => setF({ ...f, chat_bio: v })} maxLength={140} />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ flex: 1 }}><Field label={$t("app.screens.EditProfile.glow_bio_optional", "Glow bio (optional)")} value={f.social_bio ?? ''} onChangeText={v => setF({ ...f, social_bio: v })} onSelectionChange={gBio.onSelectionChange} multiline maxLength={160} /></View><MojiKeyButton f={gBio} /></View>
+        <MojiKeyboard f={gBio} />
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6 }}><View style={{ flex: 1 }}><Field label={$t("app.screens.EditProfile.hush_bio_optional", "Hush bio (optional)")} value={f.chat_bio ?? ''} onChangeText={v => setF({ ...f, chat_bio: v })} onSelectionChange={hBio.onSelectionChange} maxLength={140} /></View><MojiKeyButton f={hBio} /></View>
+        <MojiKeyboard f={hBio} hush />
       </Card>
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="links" index={4} title={$t("app.screens.EditProfile.links", "Links")}>

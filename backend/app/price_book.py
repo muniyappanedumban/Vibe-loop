@@ -30,12 +30,12 @@ from .db import Base, get_db
 from . import models as M
 from .security import audit, current_user
 from .perms import perm
+from .money_limits import quote_ttl_ms
 
 router = APIRouter()
 from . import service_credits as _SC  # noqa: E402  #173 credits (pay small services, packs top up)
 router.include_router(_SC.router)
 FIN = perm("pricing")  # §9 finance roles: finance_viewer/pricing_editor/finance_approver (drafts pricing.write, approving pricing.approve)
-QUOTE_TTL = 30 * 60_000
 MAX_QTY = 100
 MIN_DIRECT = 1000  # paise: the smallest amount paid directly (₹10 = the smallest credit pack)
 
@@ -156,7 +156,7 @@ def check_live(section: str, code: str, price: int, active: bool, slab: dict | N
     if not active: return
     if code.startswith("downloads.watermark_free"):
         from . import watermark as WM
-        if not WM.BURNED_IN: raise HTTPException(409, f"{code}: watermark-free needs §4 burned-in files first")
+        if not WM.burned_in(): raise HTTPException(409, f"{code}: watermark-free needs §4 burned-in files first")
     if slab:
         if code in OWNER_APPROVED: raise HTTPException(409, f"{code}: owner-approved fixed rate — no slab without a new approval")
         from .slabs import unit_amounts
@@ -347,6 +347,12 @@ def check_range(db: Session, category: str, amount: int) -> None:
     lo, hi = int(r.value["min"]), int(r.value["max"])
     if not lo <= int(amount) <= hi: raise HTTPException(400, f"Price must be between ₹{lo / 100:,.0f} and ₹{hi / 100:,.0f}")
 
+def within_range(db: Session, category: str, amount: int) -> None:
+    """L865: a price a person sets is refused outside the admin's range for its category; no range set = no limit here yet (sessions, services,
+    store items were sold before ranges existed: fail-closed would stop them all). Categories: session, service, store_item."""
+    r = range_of(db, category)
+    if r and amount and not r["min"] <= int(amount) <= r["max"]: raise HTTPException(400, f"Price must be between ₹{r['min'] / 100:,.0f} and ₹{r['max'] / 100:,.0f}")
+
 class RangeIn(BaseModel):
     min: int = Field(ge=100, le=100_000_000); max: int = Field(ge=100, le=100_000_000); note: str = Field(default="", max_length=200)
 
@@ -363,7 +369,7 @@ def put_range(category: str, b: RangeIn, a: M.User = Depends(perm("pricing.appro
     if not re.match(CAT_RE, category): raise HTTPException(400, "Category: lowercase letters, digits, _ or .")
     if b.min > b.max: raise HTTPException(400, "min must be ≤ max")
     from . import makerchecker as MC
-    if (g := MC.gate(db, a, "policy", "prices.range", {"category": category, **b.model_dump()}, 0, f"price range {category} ₹{b.min / 100:g}–₹{b.max / 100:g}: {b.note}"[:300])): return g
+    if (g := MC.gate(db, a, "policy", "prices.range", {"category": category, **b.model_dump()}, 0, f"price range {category} ₹{b.min / 100:g}–₹{b.max / 100:g}: {b.note}"[:300], always=True)): return g
     old = db.get(M.KV, ("priceRanges", category))
     db.merge(M.KV(ns="priceRanges", key=category, value={"min": b.min, "max": b.max, "by": a.handle, "at": M.now_ms()}))
     audit(db, a.handle, "price.range", f"{category} {old.value if old else None} -> {b.min}-{b.max} {b.note}"[:300]); db.commit()
@@ -412,7 +418,7 @@ def _seen(db: Session, i: PriceItem) -> dict:
     return {"price": i.price, "active": i.active, "slab": slab_of(db, i.code), "rules": rules(db, i.code)}
 
 # Their own routes under pricing permissions: the general approvals page needs finance.write, which finance_approver lacks.
-RULE_TARGETS = ("prices.rule_add", "prices.rule_delete", "prices.publish", "prices.rollback", "plans.set", "plans.meta")   # plans: routes_money, plan_extras
+RULE_TARGETS = ("prices.range", "prices.rule_add", "prices.rule_delete", "prices.publish", "prices.rollback", "plans.set", "plans.meta")   # plans: routes_money, plan_extras
 
 # Everyone who touched a draft, by user id: draft_by keeps only the last handle, and a handle can change.
 def _authors(db: Session, code: str) -> list[str]:
@@ -582,7 +588,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
         if (i.section in REF_SECTIONS) != bool(ln.ref): raise HTTPException(400, f"{ln.code}: media reference {'required' if i.section in REF_SECTIONS else 'not allowed'}")
         if ln.ref:
             from . import media_rights as MR
-            if not MR.ref_ok(db, u, ln.ref): raise HTTPException(400, "That media can't be unlocked")
+            if not MR.ref_ok(db, u, ln.ref, i.code): raise HTTPException(400, "That media can't be unlocked")
         x = lines.setdefault(f"{i.code}|{ln.ref or ''}", {"code": i.code, "name": i.name, "unitPrice": i.price, "qty": 0, "refundable": i.refundable, **({"ref": ln.ref, "media": MR.ident(db, ln.ref)} if ln.ref else {})})
         x["qty"] = 1 if ln.ref else min(MAX_QTY, x["qty"] + ln.qty)  # one unlock per media item
     from .slabs import compute, SlabError
@@ -603,7 +609,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if packs:
         from . import service_credits as SC
         if SC.balance(db, u.id)["available"] + packs > SC.MAX_BALANCE: raise HTTPException(400, f"Service credits are capped at ₹{SC.MAX_BALANCE // 100:,} — use some first")
-    q = ServiceQuote(user_id=u.id, book_version=v, lines=list(lines.values()), subtotal=sub, discount=0, total=sub, expires_at=M.now_ms() + QUOTE_TTL)
+    q = ServiceQuote(user_id=u.id, book_version=v, lines=list(lines.values()), subtotal=sub, discount=0, total=sub, expires_at=M.now_ms() + quote_ttl_ms(db))
     db.add(q); db.commit(); return qj(db, q)
 
 def has_order(db: Session, q: ServiceQuote) -> bool:
@@ -623,7 +629,7 @@ def confirm(qid: str, b: ConfirmIn, u: M.User = Depends(current_user), db: Sessi
     if q.book_version != ensure(db): raise HTTPException(409, "Prices changed since this quote — get a new one")
     from . import media_rights as MR
     for x in q.lines:
-        if x.get("ref") and (not MR.ref_ok(db, u, x["ref"]) or MR.ident(db, x["ref"]) != x.get("media")): raise HTTPException(409, "That media is no longer available — get a new quote")
+        if x.get("ref") and (not MR.ref_ok(db, u, x["ref"], x.get("code")) or MR.ident(db, x["ref"]) != x.get("media")): raise HTTPException(409, "That media is no longer available — get a new quote")
     if q.total < MIN_DIRECT: raise HTTPException(409, "Amounts under ₹10 are paid with service credits — buy a credit pack (from ₹10)")
     from .routes_money import create_order
     names = ", ".join(f"{x['name']}×{x['qty']}" for x in q.lines)[:180]
@@ -792,7 +798,6 @@ def receipt(oid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     from . import money_pauses; money_pauses.check(db, "receipts")
     from . import gst
     t = db.scalar(select(gst.TaxSnapshot).where(gst.TaxSnapshot.ref == o.id))
-    s = gst.settings(db)
     return {"receiptNo": f"VL-{o.id}", "orderId": o.id, "paidAt": o.paid_at, "provider": o.provider, "testMode": o.test_mode, "currency": o.currency,
             "lines": _lines(db, o.id), "total": o.amount, "seller": (lambda x: {"name": x["legalName"], "gstin": x["gstin"] or None, "address": x["address"] or None})(gst.seller_for(db, t.ref) if t else gst.seller_now(db)),
             "tax": {"placeOfSupply": t.place_of_supply, "taxable": t.taxable, "cgst": t.cgst, "sgst": t.sgst, "igst": t.igst, "rateBps": t.rate_bps} if t else None,

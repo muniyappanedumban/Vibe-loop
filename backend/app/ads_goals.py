@@ -22,10 +22,18 @@ from .db import get_db
 from .security import audit, current_user
 
 router = APIRouter(tags=["ads-goals"])
-OBJECTIVES = ("reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events")
+OBJECTIVES = ("reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events", "discovery", "enquiries", "creator_promo", "subscriptions")
+NEW_GOALS = OBJECTIVES[9:]      # R169 owner's list: OFF until the admin offers each (policy goalsOn)
 ARCHIVABLE = ("completed", "cancelled", "rejected")
 LABEL = {"reach": "People reached", "engagement": "Taps", "profile_visits": "Taps", "clicks": "Taps", "video_views": "Video views",
-         "leads": "Leads", "followers": "New followers", "app_installs": "App installs", "events": "Event sign-ups"}
+         "leads": "Leads", "followers": "New followers", "app_installs": "App installs", "events": "Event sign-ups",
+         "discovery": "Item views", "enquiries": "Enquiries", "creator_promo": "New followers", "subscriptions": "Subscriptions"}
+
+
+def goals_off(p: dict) -> list:
+    """The goals not offered now: what the admin switched off, and every new goal the admin hasn't offered yet."""
+    on = set(p.get("goalsOn") or []); off = set(p.get("goalsOff") or []) | {g for g in NEW_GOALS if g not in on}
+    return [g for g in OBJECTIVES if g in off]
 
 
 def check_packages(v) -> list:
@@ -54,7 +62,10 @@ def results(db: Session, c) -> dict:
     elif o == "video_views": n = ev.get("view", 0)
     elif o == "leads": n = conv("lead")
     elif o == "app_installs": n = conv("app_install")
-    elif o == "followers":
+    elif o == "discovery": n = ev.get("click", 0)        # taps that open the item (product, collection ads) or the link
+    elif o == "enquiries": n = ev.get("chat", 0) + conv("lead")      # a chat opened from the ad ("Message us") or a lead form sent
+    elif o == "subscriptions": n = conv("subscribe")              # reported with the advertiser's measurement key, as app installs
+    elif o in ("followers", "creator_promo"):
         adv = db.get(A.Advertiser, c.advertiser_id)
         first = select(A.AdEvent.user_id, func.min(A.AdEvent.at).label("t")).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "impression").group_by(A.AdEvent.user_id).subquery()
         n = db.scalar(select(func.count()).select_from(M.Edge).join(first, first.c.user_id == M.Edge.user_id)

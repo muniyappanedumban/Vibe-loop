@@ -15,7 +15,7 @@ const P: Record<string, string> = {
 /** A seal of `kind`, `size` points square; Realmark may carry its plan `tier` in the spoken name. Unknown kind: nothing. */
 export function Seal({ kind, tier, size = 18 }: { kind: string; tier?: string | null; size?: number }) {
   const s = sealSpec(kind); if (!s) return null;
-  const NAME: Record<string, string> = { realmark: $t("app.components.Seal.realmark", "Realmark"), maker: $t("app.components.Seal.maker", "Maker"), spotlight: $t("app.components.Seal.spotlight", "Spotlight"),
+  const NAME: Record<string, string> = { realmark: $t("app.components.Seal.realmark", "Realmark"), maker: $t("app.components.Seal.maker", "Maker"), spotlight: $t("app.components.Seal.spotlight", "Starmark"),
     trusted_business: $t("app.components.Seal.trusted_business", "Trusted Business"), pro: $t("app.components.Seal.pro", "Pro"), public_voice: $t("app.components.Seal.public_voice", "Public Voice"),
     org: $t("app.components.Seal.org", "Org"), seva: $t("app.components.Seal.seva", "Seva"), inner_circle: $t("app.components.Seal.inner_circle", "Inner Circle"), loop_both: $t("app.components.Seal.loop_both", "Loop Both") };
   const TIERS: Record<string, string> = { spark: $t("app.components.Seal.tier_spark", "Spark"), flame: $t("app.components.Seal.tier_flame", "Flame"), blaze: $t("app.components.Seal.tier_blaze", "Blaze"), nova: $t("app.components.Seal.tier_nova", "Nova") };

@@ -10,7 +10,7 @@ const LABELS: Record<string, string> = { studio_video: 'Video editing', studio_a
   exclusive: 'Exclusive content', creator_tools: 'Creator tools', badges: 'Badges', campaigns: 'Campaigns', games: 'Games', subscription: 'Subscription' };
 export const labelOf = (f: string) => LABELS[f] ?? f.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
 const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
-const PER = { month: 'month', year: 'year', once: 'one time' } as const;
+const PER = { month: 'month', quarter: 'quarter', year: 'year', once: 'one time' } as const;
 /** price.amount is paise (price_book). */
 export const priceWords = (p: AccessItem['price']) => (p && p.amount > 0 ? `${p.currency === 'INR' ? '₹' : p.currency + ' '}${(p.amount / 100).toLocaleString('en-IN')}${p.period ? ` / ${PER[p.period] ?? p.period}` : ''} incl. GST` : '');
 

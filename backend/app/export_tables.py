@@ -7,6 +7,7 @@ OWN = {t: cols.split() for t, cols in {
     "advertisers": "id owner_id business_name legal_name email phone category website address tax_id representative status at",
     "loop_sessions": "id module side host_id title about kind how area place starts_at minutes seats status at",
     "loop_help_answers": "check_id user_id status at",
+    "install_events": "product_id stage platform class user_id at",   # R170: which promoted app they installed and used, when
     "loop_queues": "id owner_id title area open most last at",
     "loop_tickets": "id queue_id user_id number status at",
     "loop_records": "id module conv_id user_id title about status due_at file_id at",
@@ -15,7 +16,7 @@ OWN = {t: cols.split() for t, cols in {
     "loop_post_comments": "id post_id user_id text at",
     "loop_session_people": "session_id user_id status swap note rating feedback attended at",
     "loop_session_items": "id session_id user_id done at",
-    "loop_alerts": "user_id module area at last_at",
+    "loop_alerts": "user_id module area at last_at last_at",      # last_at: when they were last told; theirs
     "search_names": "user_id word",
     "loop_quizzes": "id session_id host_id q options correct status at",
     "loop_quiz_answers": "quiz_id user_id choice at",
@@ -198,6 +199,7 @@ OWN = {t: cols.split() for t, cols in {
 # Columns of those rows that hold other people's words, ids or choices, a staff member's, or secrets.
 DROP = {t: cols.split() for t, cols in {
     "credit_entries": "by",   # the staff member who granted it
+    "install_events": "id event_id campaign_id creative_id placement_id zone_id source",   # the advertiser's and the engine's own keys
     "loop_sessions": "conv_id reminded alerted",
     "loop_queues": "stopped",
     "loop_records": "reminded",
@@ -282,8 +284,9 @@ DROP = {t: cols.split() for t, cols in {
 
 # Two people in one row: for each side's column, what that side may have. A side that is missing gets nothing, not even that the row exists.
 TWO = {t: {side: cols.split() for side, cols in v.items()} for t, v in {
-    "loop_posts": {"owner_id": "id module side type kind title about area price photo options status expires_at at", "chosen_id": "id module type kind title status at"},      # the one chosen sees the post they agreed to, not the owner's other choices
     "loop_battles": {"a_user": "a_post a_loop status ends_at at", "b_user": "b_post b_loop status ends_at at"},
+    "loop_posts": {"owner_id": "id module side type kind title about area price photo options status expires_at at",      # c2: also names who was chosen: two people now
+                   "chosen_id": "id module side type kind title area status at"},      # the one chosen sees what they were chosen for, not the owner's other fields
     "b10_compliment_cards": {"from_id": "template message"}, "b10_nods": {"from_id": "area_key"}, "b11_shoutouts": {"from_id": "note"}, "b11_swap_pairs": {},
     "b13_lang_requests": {"from_id": "message"}, "b14_group_roles": {"user_id": "conv_id label"}, "b15_appreciations": {"from_id": "conv_id week text"},
     "b15_wake_calls": {"from_id": "due_at note", "to_id": "due_at status on_time woke_at"}, "b16_workout_nudges": {"from_id": "conv_id"},

@@ -1,3 +1,5 @@
+import { istDay, monthGrid, shiftMonth } from '../lib/dropCalendar';
+import { PhotoTags, Reposts } from '../components/PostR72';
 import { VoiceWait } from '../components/VoiceFx';
 import { voiceFailed, waitsForVoice } from '../lib/voiceFx';
 import { isGone } from '../lib/gone';
@@ -23,7 +25,7 @@ import { withParams } from '../components/RouteGuard';
 import { SkeletonCard } from '../lib/motion';
 import { Image } from 'react-native';
 import { View, Text, ScrollView, Pressable, StyleSheet, ActivityIndicator, NativeSyntheticEvent, NativeScrollEvent, useWindowDimensions } from 'react-native';
-import { C, S, T } from '../theme/tokens';
+import { C, R, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast } from '../components/UI';
 import { MediaTray } from '../components/MediaTray';
 import { RelatedPosts } from '../components/RelatedPosts';
@@ -48,6 +50,8 @@ import { PostCard } from './Social';
 import { MomentCard, useMoments } from '../components/MomentCard';
 import { momentTrim } from '../lib/moment';
 import { useFocus } from '../lib/focusView';
+import { WorthAsk } from './GlowCreator';
+import { mediaChanged } from '../lib/postVersions';     // R187 §19 (bg vibeloop4)
 
 export type MediaItem = { url: string; kind: 'image' | 'video'; alt?: string };
 
@@ -76,13 +80,13 @@ export function Carousel({ items, h = 340, lens, place, hue = 200, edit, photos,
 }
 
 /** Two photos as one picture: one in the other's corner (a tap on the small one swaps them), next to each other, or one above the other. */
-export function DualPhoto({ layout = 'corner', items, h, lens, place, hue, photos, onIndex, onTap }: { layout?: DualLayout; onTap?: () => void; items: (Pick<MediaItem, 'url'> & { alt?: string | null })[]; h: number; lens?: string | null; place?: string | null; hue?: number; photos?: (any | null)[] | null; onIndex?: (i: number) => void }) {
+export function DualPhoto({ layout = 'corner', items, h, lens, place, hue, photos, onIndex, onTap, labels }: { /** L1157 Now & Then: a word on each photo */ labels?: string[] | null; layout?: DualLayout; onTap?: () => void; items: (Pick<MediaItem, 'url'> & { alt?: string | null })[]; h: number; lens?: string | null; place?: string | null; hue?: number; photos?: (any | null)[] | null; onIndex?: (i: number) => void }) {
   const [big, setBig] = useState(0); const [w, setW] = useState(0); const win = useWindowDimensions(); const width = w || win.width - 40; const sw = Math.round(width * 0.3), sh = Math.round(sw * 4 / 3); const small = 1 - big;
   const pic = (i: number, pw: number, ph: number) => photos?.[i] ? <EditedMedia uri={mediaUri(items[i].url)!} edit={photos[i]} width={pw} height={ph} /> : <Media uri={mediaUri(items[i].url)} hue={hue ?? 200} lens={lens} city={place?.split(',').pop()?.trim()} h={ph} />;
   if (layout !== 'corner') {   // each photo is a button: the one that was tapped opens, also with a mouse, a keyboard or a screen reader
     const side = layout === 'side', pw = side ? (width - 2) / 2 : width, ph = side ? h : (h - 2) / 2;
     return <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, flexDirection: side ? 'row' : 'column', gap: 2, overflow: 'hidden' }}>
-      {[0, 1].map(i => <Pressable key={i} disabled={!onTap} onPress={() => { onIndex?.(i); onTap?.(); }} accessibilityRole="imagebutton" accessibilityLabel={items[i].alt || `Photo ${i + 1} of 2`} style={{ width: pw, height: ph, overflow: 'hidden' }}><View pointerEvents="none">{pic(i, pw, ph)}</View></Pressable>)}</View>;
+      {[0, 1].map(i => <Pressable key={i} disabled={!onTap} onPress={() => { onIndex?.(i); onTap?.(); }} accessibilityRole="imagebutton" accessibilityLabel={items[i].alt || `Photo ${i + 1} of 2`} style={{ width: pw, height: ph, overflow: 'hidden' }}><View pointerEvents="none">{pic(i, pw, ph)}</View>{labels?.[i] ? <Text style={{ position: 'absolute', left: 10, bottom: 10, color: '#fff', backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, fontWeight: '800', fontSize: 13 }}>{labels[i]}</Text> : null}</Pressable>)}</View>;
   }
   return (
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: h, overflow: 'hidden' }}>
@@ -128,6 +132,9 @@ function PostDetailScreen({ navigation, route }: any) {
           {cut ? <Btn small kind="ghost" title={$t("app.screens.PostMedia.whole_drop", "Moment playing. Play the whole Drop")} style={{ marginBottom: S.sm }} onPress={() => setWhole(true)} /> : null}
           <PostCard p={shownPost ?? p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
           <MomentCard p={p} />
+          <PhotoTags p={p} navigation={navigation} show={show} />
+          <Reposts p={p} navigation={navigation} show={show} />
+          {p.scheduled ? null : <WorthAsk postId={p.id} mine={!!(p as any).mine} />}
           {p.text ? <View style={{ paddingHorizontal: S.xs }}><Translate text={p.text} /><ReadAloud text={p.text} /></View> : null}
           {p.scheduled ? null : <DropTags id={p.id} navigation={navigation} />}
           {p.scheduled ? null : <RelatedPosts id={p.id} navigation={navigation} />}
@@ -194,20 +201,24 @@ export function EditPost({ navigation, route }: any) {
   const [p, setP] = useState<Post | null>(null); const [text, setText] = useState(''); const [place, setPlace] = useState(''); const [audience, setAudience] = useState<'public' | 'circle' | 'quiet' | 'members'>('public'); const [minTier, setMinTier] = useState<string | null>(null); const [audTouched, setAudTouched] = useState(false); const myTiers = useMyLockTiers(); const membersOk = useConfig(s => offerMembers(s.cfg.features as any, myTiers)); /* R105 (OFF) */
   const [locOpen, setLocOpen] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const maxPhotos = useLimit('maxPhotosPerPost', 10); const vidMax = useLimit('postVideoMaxSec', 60); const tray = useMediaTray(maxPhotos);
+  const versionsOn = useConfig(x => x.cfg.features.postVersions === true); const origUrls = useRef<string[]>([]); const [askVersion, setAskVersion] = useState(false);   // R187 §19
   const darkroomOn = useFeature('darkroom'); const glow = useDefaults()?.glow; const altOn = useAltOn(); const [alts, setAlts] = useState<Alts>({}); const altsWas = useRef<Alts>({});
   useEffect(() => {
     call<Post>('GET', `/posts/${encodeURIComponent(id)}`).then(async x => {
       setP(x); setText(x.text); setPlace(x.place ?? ''); setAudience((x.audience as any) ?? 'public'); setMinTier(null); setAudTouched(false);   /* the server doesn't return minTier: only a change by the person is sent */
       const list = x.media?.length ? x.media : x.mediaUrl ? [{ url: x.mediaUrl, kind: (x.mediaKind === 'video' ? 'video' : 'image') as 'image' | 'video' }] : [];
       const sized = await Promise.all(list.map(m => new Promise<{ w?: number; h?: number }>(res => m.kind === 'image' ? Image.getSize(mediaUri(m.url)!, (w, h) => res({ w, h }), () => res({})) : res({}))));
+      origUrls.current = list.map(m => m.url);
       altsWas.current = Object.fromEntries(list.map(m => [mediaUri(m.url)!, (m as any).alt ?? ''])); setAlts(altsWas.current);
       tray.addRemote(list.map((m, i) => ({ url: m.url, uri: mediaUri(m.url)!, kind: m.kind, width: sized[i].w, height: sized[i].h, edit: fromApiEdit(x.canvas?.photos?.[i]) })));
     }).catch(e => setErr(e.message ?? 'Could not load this post'));
   }, [id]);
   const hasMedia = p && (p.kind === 'photo' || p.kind === 'carousel' || p.kind === 'motion');
-  const save = async () => {
+  const save = async (sure = false) => {
+    setAskVersion(false);
     if (captionMissing(text, !!hasMedia)) return show('Write something or add a photo or video', 'err');
     if (hasMedia && !tray.items.length) return show('Keep at least one photo or video — or delete the post', 'err');
+    if (versionsOn && hasMedia && !sure && !tray.isLocked() && mediaChanged(origUrls.current, tray.items)) { setAskVersion(true); return; }      // said plainly before saving: a new media version
     if (tray.isLocked()) return;
     setBusy(true); const release = tray.hold();
     try {
@@ -244,7 +255,14 @@ export function EditPost({ navigation, route }: any) {
 {membersLocked(String((p as any)?.audience ?? ''), membersOk) ? <Text style={T.small}>{$t("app.r105.members_locked", "Members-only. This can't be changed while memberships are off.")}</Text> : <>
           <Segmented options={[{ key: 'public', label: 'Everyone' }, { key: 'circle', label: 'Circle' }, { key: 'quiet', label: 'Only me' }, ...(membersOk ? [{ key: 'members', label: $t("app.r105.members", "Members") }] : [])]} value={audience} onChange={(k: string) => { setAudience(k as typeof audience); setAudTouched(true); }} />
           {audience === 'members' && membersOk ? <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>{!audTouched && (p as any)?.audience === 'members' ? <Text style={[T.small, { width: '100%' }]}>{$t("app.r105.keeps_tier", "Keeps its current tier unless you pick one.")}</Text> : null}<Chip label={$t("app.r105.any_member", "Any member")} active={audTouched && !minTier} onPress={() => { setMinTier(null); setAudTouched(true); }} />{myTiers.map(t => <Chip key={t.id} label={`${t.name}+`} active={minTier === t.id} onPress={() => { setMinTier(t.id); setAudTouched(true); }} />)}</View> : null}</>}
-          <Mo motionKey="glow.r72_glow_feed_edit_saved_shimmer" trigger={savedN}><Btn title={busy ? 'Saving…' : 'Save changes'} icon="check" disabled={busy} onPress={save} style={{ marginTop: S.xl }} /></Mo>
+          <Mo motionKey="glow.r72_glow_feed_edit_saved_shimmer" trigger={savedN}><Btn title={busy ? 'Saving…' : 'Save changes'} icon="check" disabled={busy} onPress={() => save()} style={{ marginTop: S.xl }} /></Mo>
+          {askVersion ? <Card style={{ marginTop: S.md }}>
+            <Text style={T.body} accessibilityLiveRegion="polite">{$t("app.r187.version_notice", "Changing the photos or videos makes a new version of this Drop. Its likes, comments and link stay; people will see “Media updated”. You can see earlier versions later.")}</Text>
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+              <Btn small title={$t("app.r187.save_new_version", "Save as a new version")} disabled={busy} onPress={() => save(true)} />
+              <Btn small kind="ghost" title={$t("app.r187.keep_editing", "Keep editing")} disabled={busy} onPress={() => setAskVersion(false)} />
+            </View>
+          </Card> : null}
           <LocationPicker visible={locOpen} onClose={() => setLocOpen(false)} current={place ? { place, lat: null, lng: null, approximate: true } : null} onPick={(x: PickedPlace | null) => setPlace(x?.place ?? '')} />
         </>)}
       </Screen>
@@ -263,10 +281,36 @@ export function schedulePresets(maxDays: number): { label: string; at: number }[
   return list.filter(x => x.at > now + 120_000 && x.at <= now + maxDays * 86_400_000);
 }
 
+/** L988: the month of my scheduled Drops; a day with Drops shows how many, and tapping it shows only that day's below. */
+function DropMonth({ items, anchor, setAnchor, pick, setPick }: { items: Post[]; anchor: number; setAnchor: (n: number) => void; pick: string | null; setPick: (d: string | null) => void }) {
+  const g = monthGrid(anchor, items.map(p => p.publishAt!).filter(Boolean));
+  const wd = [$t("app.screens.PostMedia.cal_mon", "M"), $t("app.screens.PostMedia.cal_tue", "T"), $t("app.screens.PostMedia.cal_wed", "W"), $t("app.screens.PostMedia.cal_thu", "T"), $t("app.screens.PostMedia.cal_fri", "F"), $t("app.screens.PostMedia.cal_sat", "S"), $t("app.screens.PostMedia.cal_sun", "S")];
+  return <Card style={{ marginBottom: S.md }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <Btn small kind="ghost" title={$t("app.screens.PostMedia.cal_prev", "Previous")} onPress={() => { setAnchor(shiftMonth(anchor, -1)); setPick(null); }} />
+      <Text style={{ fontWeight: '700', color: C.ink }}>{g.title}</Text>
+      <Btn small kind="ghost" title={$t("app.screens.PostMedia.cal_next", "Next")} onPress={() => { setAnchor(shiftMonth(anchor, 1)); setPick(null); }} />
+    </View>
+    <View style={{ flexDirection: 'row', marginTop: S.xs }} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>{wd.map((d, i) => <Text key={i} style={[T.small, { flex: 1, textAlign: 'center' }]}>{d}</Text>)}</View>
+    {g.weeks.map((w, i) => <View key={i} style={{ flexDirection: 'row' }}>{w.map(d => {
+      const on = pick === d.key; const said = new Date(d.key + 'T12:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+      const label = d.count ? $t("app.screens.PostMedia.cal_day_n", "{day}: {n} scheduled").replace('{day}', said).replace('{n}', String(d.count)) : said;
+      return <Pressable key={d.key} disabled={!d.count} onPress={() => setPick(on ? null : d.key)} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: on, disabled: !d.count }}
+        style={{ flex: 1, alignItems: 'center', paddingVertical: S.xs, borderRadius: R.sm, backgroundColor: on ? C.violet + '26' : undefined, opacity: d.inMonth ? 1 : 0.35 }}>
+        <Text style={[T.small, { color: C.ink, fontWeight: d.count ? '700' : '400' }]}>{d.day}</Text>
+        {d.count ? <Text style={[T.small, { color: C.violet }]}>{d.count}</Text> : <Text style={T.small}> </Text>}
+      </Pressable>; })}</View>)}
+    {pick ? <Btn small kind="ghost" title={$t("app.screens.PostMedia.cal_all", "Show all")} onPress={() => setPick(null)} style={{ marginTop: S.xs }} /> : null}
+  </Card>;
+}
+
 export function Scheduled({ navigation }: any) {
   const [items, setItems] = useState<Post[] | null>(null); const [err, setErr] = useState<string | null>(null); const [maxDays, setMaxDays] = useState(30);
   const [editing, setEditing] = useState<string | null>(null); const [busy, setBusy] = useState<string | null>(null); const { toast, show } = useToast();
   const focused = useIsFocused();
+  const calOn = useConfig(c => (c.cfg.features as any).creatorCalendar === true);   // L988 Creator Calendar (OFF): a month of my scheduled Drops
+  const [anchor, setAnchor] = useState(() => Date.now()); const [pickDay, setPickDay] = useState<string | null>(null);
+  useEffect(() => { if (pickDay && items && !items.some(p => p.publishAt && istDay(p.publishAt) === pickDay)) setPickDay(null); }, [items, pickDay]);   // that day's last Drop went live or was removed
   const load = useCallback(() => { setErr(null); call<{ items: Post[]; maxDays: number }>('GET', '/posts/scheduled').then(r => { setItems(r.items); setMaxDays(r.maxDays); }).catch(e => setErr(e.message ?? 'Could not load')); }, []);
   useEffect(() => { load(); const unsub = navigation.addListener?.('focus', load); return unsub; }, [load, navigation]);
   useEffect(() => { if (!focused || !items?.some(p => waitsForVoice(p) && !voiceFailed(p))) return; const t = setTimeout(load, 15_000); return () => clearTimeout(t); }, [items, focused, load]);   // a voice effect is being made
@@ -277,11 +321,12 @@ export function Scheduled({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.PostMedia.scheduled", "Scheduled")} sub={$t("app.screens.PostMedia.drops_waiting_for_their_publish_time_onl", "Drops waiting for their publish time — only you can see them")} />
+      {calOn && items && items.length ? <DropMonth items={items} anchor={anchor} setAnchor={setAnchor} pick={pickDay} setPick={setPickDay} /> : null}
       {err ? <Card><Text style={T.body}>{err}</Text><Btn small title={$t("app.screens.PostMedia.try_again", "Try again")} onPress={load} style={{ marginTop: 12 }} /></Card> :
        items == null ? <ListSkeleton rows={3} label={$t("app.screens.PostMedia.loading_scheduled_drops", "Loading scheduled Drops")} /> :
        items.length === 0 ? <Card><Text style={{ fontWeight: '700', color: C.ink }}>{$t("app.screens.PostMedia.nothing_scheduled", "Nothing scheduled")}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.PostMedia.when_you_publish_a_drop_pick_schedule_to", "When you publish a Drop, pick \"Schedule\" to choose a later time.")}</Text>
          <Btn small title={$t("app.screens.PostMedia.new_drop", "New Drop")} icon="plus" onPress={() => navigation.navigate('NewPost')} style={{ marginTop: 12 }} /></Card> :
-       items.map(p => (
+       items.filter(p => !calOn || !pickDay || istDay(p.publishAt!) === pickDay).map(p => (
         <Card key={p.id} style={{ marginBottom: S.md }}>
           {p.media && p.media.length ? <View style={{ borderRadius: 16, overflow: 'hidden', marginBottom: 10 }}><Carousel items={p.media} h={180} lens={lensOf(p)} hue={p.hue} photos={(p as any).canvas?.photos} /></View> : null}
           <Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={2}>{p.text}</Text>

@@ -61,6 +61,8 @@ Object.assign(ADDON_SCREENS, { Coaching, Marketplace });
 // Hush group info (HGV2-08)
 import { GroupInfo, JoinCode } from '../../chat/screens/GroupInfo';
 Object.assign(ADDON_SCREENS, { GroupInfo, JoinCode });
+import { GroupThread } from '../../chat/screens/GroupThread';   // R164 threads and topics (groupThreads / groupTopics OFF)
+Object.assign(ADDON_SCREENS, { GroupThread });
 
 // Glow Live room (ENT-6)
 import { LiveRoom } from '../LiveRoom';
@@ -96,6 +98,8 @@ Object.assign(ADDON_SCREENS, { BusinessHome, BusinessPageEdit });
 // Gatecode QR join (HGV2-10)
 import { QrJoin } from '../../chat/screens/QrJoin';
 Object.assign(ADDON_SCREENS, { QrJoin });
+import { SafetyNumber } from '../../chat/screens/SafetyNumber';
+Object.assign(ADDON_SCREENS, { SafetyNumber });      // R162 (features.safetyNumbers, OFF)
 
 // Take a break — temporary deactivation (EM-17-044)
 import { DeactivateAccount } from '../Privacy';
@@ -312,3 +316,33 @@ import { OpenLoops } from '../OpenLoops';
 Object.assign(ADDON_SCREENS, { LoopTools, OpenLoops });
 import { HoodEvents } from '../../chat/screens/HoodEvents';   // a Hood's events and rules (audit A HD2/HD4/HD5), strict OFF
 Object.assign(ADDON_SCREENS, { HoodEvents });
+import { BizChatTools, BizBroadcasts, BizShop } from '../../chat/screens/BizChatTools';
+Object.assign(ADDON_SCREENS, { BizChatTools, BizBroadcasts, BizShop });
+
+import { SearchAll } from '../SearchAll';   // R165 one search over every category (unifiedSearch OFF)
+Object.assign(ADDON_SCREENS, { SearchAll });
+import { VibeMarket } from '../VibeMarket';
+Object.assign(ADDON_SCREENS, { VibeMarket });
+
+// Glow gaps batch 1 (tab vibeloop7; glow_lists.py): Festival Flow, Foodie Streets, Most saved/discussed, look search. Each OFF (sectionSwitches DEFAULT_OFF)
+import { FestivalFlow, FoodieStreets, MostLists, LookSearch, DesiVibes } from '../GlowLists';
+Object.assign(ADDON_SCREENS, { FestivalFlow, FoodieStreets, MostLists, LookSearch, DesiVibes });
+ADDON_ENTRIES.push({ route: 'DesiVibes', title: 'Desi Vibes', sub: 'Drops by state and language', icon: 'globe', module: 'glow' });
+ADDON_ENTRIES.push({ route: 'FestivalFlow', title: 'Festival Flow', sub: 'Festival Drops in the state you pick', icon: 'gift', module: 'glow' },
+  { route: 'FoodieStreets', title: 'Foodie Streets', sub: 'Food Drops of the state you pick', icon: 'flame', module: 'glow' },
+  { route: 'MostLists', title: 'Most saved and discussed', sub: 'This week, counted in people', icon: 'star', module: 'glow' },
+  { route: 'LookSearch', title: 'Search by emoji', sub: 'Drops that use an emoji', icon: 'palette', module: 'glow' });
+// Glow gaps batch 2 (tab vibeloop7; glow_profile.py): Profile Preview + Preview Grid, Thought Chain, profile layout and hidden numbers (all OFF)
+import { ProfilePreview, ThoughtChain, ProfileOptions } from '../GlowProfile';
+Object.assign(ADDON_SCREENS, { ProfilePreview, ThoughtChain, ProfileOptions });
+ADDON_ENTRIES.push({ route: 'ProfilePreview', title: 'Preview my profile', sub: 'As others see it, and your grid with scheduled Drops', icon: 'eye', module: 'glow' },
+  { route: 'ProfileOptions', title: 'Profile look and numbers', sub: 'Layout and which numbers others see', icon: 'palette', module: 'glow' });
+// Glow gaps batch 3 (tab vibeloop7; glow_creator.py): media kit, per-Loop rules, contact notes, spoken-word search (all OFF)
+import { MediaKit, LoopRules, ContactNote, SpokenSearch } from '../GlowCreator';
+Object.assign(ADDON_SCREENS, { MediaKit, LoopRules, ContactNote, SpokenSearch });
+ADDON_ENTRIES.push({ route: 'MediaKit', title: 'Media kit', sub: 'Your own numbers to share with brands', icon: 'chart', module: 'glow' },
+  { route: 'SpokenSearch', title: 'Search what was said', sub: 'Words spoken in videos', icon: 'mic', module: 'glow' });
+import { GlowBusiness } from '../GlowBusiness';
+Object.assign(ADDON_SCREENS, { GlowBusiness });
+import { BusinessTeam } from '../BusinessTeam';
+Object.assign(ADDON_SCREENS, { BusinessTeam });

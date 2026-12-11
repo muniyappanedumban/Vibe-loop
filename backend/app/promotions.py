@@ -121,6 +121,7 @@ class PromotionIn(BaseModel):
     modules: list[str] = Field(default_factory=lambda: ["glow"], max_length=2)
     segment: Seg = Field(default_factory=Seg); zone: Zone = Field(default_factory=Zone)
     skippable: bool = True; skipAfterSec: int = Field(default=5, ge=0, le=30); maxSec: int = Field(default=0, ge=0, le=60)
+    mandatoryReason: str = Field(default="", max_length=300)      # gap L1554: why people can't skip it; asked of every non-skippable promotion
     perUserDaily: int = Field(default=3, ge=1, le=EVENT_CAP); startAt: int | None = Field(default=None, ge=0); endAt: int | None = Field(default=None, ge=0)
 
 def _lum(c: str) -> float:
@@ -158,6 +159,7 @@ def _validate(db: Session, b: PromotionIn) -> Brand:
         if b.format == "fullscreen" and not b.media: _bad("A full-screen promotion needs an image or a video")
         if b.format == "text" and b.media: _bad("A text promotion has no media")
         if not b.skippable and (b.format != "fullscreen" or not 1 <= b.maxSec <= 6): _bad("Only a full-screen promotion can be non-skippable, for 1–6 seconds (owner cap)")
+        if not b.skippable and len(b.mandatoryReason.strip()) < 10: _bad("Say why people can't skip this one (at least 10 characters): it is kept with the promotion and shown to reviewers")
     else:
         if b.format not in INAPP_FORMATS: _bad(f"format: {', '.join(INAPP_FORMATS)}")
         if not b.modules or any(m not in ("glow", "hush") for m in b.modules): _bad("modules: glow, hush (at least one)")
@@ -182,7 +184,7 @@ def _apply(p: Promotion, b: PromotionIn, a: M.User):
     card = b.channel == "card"
     p.brand_id, p.channel, p.klass, p.priority, p.title, p.text, p.format = b.brandId, b.channel, b.klass, b.priority, b.title.strip(), b.text.strip(), b.format
     p.media = b.media.model_dump() if b.media else None; p.cta = b.cta.model_dump(exclude_none=True) if b.cta else None
-    p.style = {} if card else b.style.model_dump(exclude_none=True)
+    p.style = ({"mandatoryReason": b.mandatoryReason.strip()} if not b.skippable else {}) if card else b.style.model_dump(exclude_none=True)
     p.surfaces, p.screens, p.modules = (sorted(set(b.surfaces)), [], ["glow"]) if card else ([], list(dict.fromkeys(b.screens)), sorted(set(b.modules)))
     p.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "adultsOnly": b.segment.adultsOnly, "includeTeens": b.segment.includeTeens and not b.segment.adultsOnly}
     up = lambda xs: sorted({x.upper() for x in xs})  # noqa: E731
@@ -199,8 +201,9 @@ def snap(p: Promotion) -> dict: return {f: getattr(p, f) for f in FIELDS}
 
 def _as_input(p: Promotion) -> PromotionIn:
     return PromotionIn(brandId=p.brand_id, channel=p.channel, klass=p.klass, priority=p.priority, title=p.title, text=p.text, format=p.format, media=p.media, cta=p.cta,
-                       style=p.style or {}, surfaces=p.surfaces or [], screens=p.screens or [], modules=p.modules or ["glow"], segment=p.segment or {}, zone=p.zone or {},
-                       skippable=p.skippable, skipAfterSec=p.skip_after_sec, maxSec=p.max_sec, perUserDaily=p.per_user_daily, startAt=p.start_at, endAt=p.end_at)
+                       style={k: v for k, v in (p.style or {}).items() if k != "mandatoryReason"}, surfaces=p.surfaces or [], screens=p.screens or [], modules=p.modules or ["glow"], segment=p.segment or {}, zone=p.zone or {},
+                       skippable=p.skippable, skipAfterSec=p.skip_after_sec, maxSec=p.max_sec, perUserDaily=p.per_user_daily, startAt=p.start_at, endAt=p.end_at,
+                       mandatoryReason=(p.style or {}).get("mandatoryReason") or ("(kept from before the reason was asked)" if not p.skippable else ""))
 
 def _recheck(db: Session, p: Promotion):
     """Before anything goes (back) live: the stored content must still pass today's rules — the brand may have been
@@ -457,13 +460,13 @@ def events(b: EvIn, req: Request, u: M.User = Depends(current_user), db: Session
     have = {(pid, t): n for pid, t, n in db.execute(select(PromotionEvent.promotion_id, PromotionEvent.type, func.count()).where(
         PromotionEvent.user_id == u.id, PromotionEvent.day == today, PromotionEvent.promotion_id.in_(ids), PromotionEvent.type != "serve")
         .group_by(PromotionEvent.promotion_id, PromotionEvent.type)).all()} if served else {}
-    rows = []
+    rows = []; from .promo_settings import settings as _ps; cap = _ps(db)["eventCap"]      # B16: admin sets it (1–20; 20 as built)
     for e in b.events:
         devs = served.get(e.promoId)
         if e.type == "serve" or e.eventId.startswith("srv") or not devs: continue  # serves (and their ids) are the server's; never served to this person → not counted
         if "" not in devs and e.deviceId not in devs: continue  # a device it wasn't served to
         k = (e.promoId, e.type)
-        if have.get(k, 0) >= EVENT_CAP: continue
+        if have.get(k, 0) >= cap: continue
         have[k] = have.get(k, 0) + 1
         rows.append({"event_id": e.eventId, "promotion_id": e.promoId, "version": e.version, "user_id": u.id, "device_id": e.deviceId, "type": e.type, "kind": e.kind, "day": today, "at": now})
     n = 0

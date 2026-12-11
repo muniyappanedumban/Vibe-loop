@@ -29,30 +29,57 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
-    "read_hours": (["{u}"], some("h")),
+    "bizorder": (["=owner"], some("id", "shop", "items", "total", "status", "at")),   # a buyer's own orders placed with a business in chat (biz_tools); owner = the buyer. The shop sees them on its business side, which is not a person's own data
+    "ordervar": (["{u}:*"], some("product", "name", "hex", "at")),   # R72 the colour they chose
+    "phototag": (["*:{u}"], some("status", "x", "y", "at")),   # R72 photo tags of them, without who tagged
+    "hypecircle": (["{u}"], some("convId")),   # L731 Hype Circle: the group they chose (not the share times)
+    "forge": (["*:{u}"], some("status", "at")), "forge_off": (["{u}"], some("off")),   # R167-06 VibeForge
+    "read_hours": (["{u}"], some("h")), "filterhide": (["{u}"], some("ids")), "vibeid": (["{u}"], some("show")), "vibeflow": (["{u}"], some("done", "at")), "echochain": (["*:{u}"], _own), "echoparent": (["=by"], some("parent")), "capsule_drop": (["*:{u}"], _own), "capsule_drop_of": (["{u}:*"], some("post")), "capsule_place": (["{u}:*"], some("placeId", "name", "opened")),
+    "questci": (["{u}:*"], some("name", "at")),   # R167.11 the places one checked in at
+    "questrun": (["{u}:*"], some("qid", "started", "done")),   # R167.11 the missions one started
+    "hushbiz": (["{u}"], some("name", "category", "about", "hours", "settings")),
+    "hushbiz_send": (["=owner"], some("text", "at")),
+    "invite_of": (["{u}"], some("code", "joined", "at")),      # L281: their own code and the count
+    "invited_by": (["{u}"], some("at")),      # that they said an invite brought them (not whose)   # their offers still going out (the customers left out)
+    "voice_intro": (["{u}"], some("url", "sec", "at")), "voice_caption": (["=by"], some("url", "sec", "at")),   # vl4tab-ai: one's own voice clips (the post id is the key)
+    "moodsong": (["=owner"], some("sound", "at")),   # R171 the song on their Mood
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),
     "pro_profile": (["{u}"], some("headline", "about", "skills", "experience", "education", "portfolio", "location", "workModes", "openToWork", "jobApplicationsOptIn", "visibility")),
     "comment_rules": (["{u}"], some("mentionsFrom", "slowSec")), "enq_open": (["{u}"], some("on", "note")), "trust_profession": (["{u}"], some("id")), "access_pref": (["{u}"], _own),
-    "ghist": (["{u}"], some("g", "last")), "ext_layout": (["{u}"], _own),
+    "vdub": (["=by"], some("lang", "status", "lines", "at")),   # R49/R125 dubbing: their speech as text and its translation (the .m4a is in their media)
+    "ghist": (["{u}"], some("g", "last")), "profile_layout": (["{u}"], some("layout")), "worth_ask": (["*:{u}"], some("yes", "at")), "contact_note": (["{u}:*"], some("nick", "note", "color", "at")), "loop_rules": (["=owner"], some("note", "anonymous", "textRequired", "at")), "ext_layout": (["{u}"], _own),
     "r78prof": (["{u}"], _winner), "passkeys": (["{u}"], each("keys", "name", "at")), "usage_split": (["{u}:*"], _own),
     "intapp": (["{u}:*"], lambda v: {**some("status", "at", "consentAt", "profile")(v), **each("history", "status", "at")(v)}),
     "localtalent": (["*:{u}"], some("at")), "hoodrsvp": (["*:{u}"], some("a")), "helpVotes": (["*:{u}"], some("helpful")), "loopx": (["note:*:{u}"], some("text", "at")),
-    "ctool": (["research:{u}", "outlines:{u}", "series:{u}", "cal:{u}", "note:{u}:*"], _own),
+    "ctool": (["research:{u}", "outlines:{u}", "series:{u}", "cal:{u}", "note:{u}:*", "memory:{u}"], _own),
     "assistantConv": (["=user"], some("module", "lang", "at", "messages")), "enq": (["=from"], some("brand", "email", "budget", "message", "status", "at")),
-    "org_enquiry": (["=from"], some("subject", "message", "topic", "shareContact", "status", "at")), "biz_page": (["=owner"], some("on", "about")), "biz_prof": (["=owner"], some("handle", "about", "live", "hours", "logo", "cover", "showPhone", "showAddress", "at")), "biz_update": (["=by"], some("kind", "text", "validUntil", "link", "at")),
+    "org_enquiry": (["=from"], some("subject", "message", "topic", "shareContact", "status", "at")), "biz_page": (["=owner"], some("on", "about")), "glowbiz": (["=owner"], lambda v: {k: x for k, x in v.items() if k != "owner"}), "glowbiz_comm": (["=owner"], some("town")), "biz_prof": (["=owner"], some("handle", "about", "live", "hours", "logo", "cover", "showPhone", "showAddress", "at")), "biz_update": (["=by"], some("kind", "text", "validUntil", "link", "at")),
+    "b15_settled": (["=by"], some("at", "conv")),   # R72: "Settled" marks this person put on shared payee cards
+    "groupNick": (["=uid"], some("n", "at")), "groupBoostOf": (["=uid"], some("cid")), "groupBot": (["=owner"], some("name", "at")),      # R164: own nickname per group, the group one boosts, own bots (never the token's HMAC)
     "acct_mode": (["{u}"], some("mode", "platform", "context", "notifications", "changedAt")), "ent": (["{u}"], lambda v: {k: some("until")(x) for k, x in v.items() if isinstance(x, dict)}),
     "hoodrules": (["*:{u}"], some("at")), "r78winner": (["{u}:*"], some("competition", "game", "rank", "at")), "r78grant": (["{u}:*"], some("type", "name", "amount", "status", "at")),
     "intcert": (["=uid"], some("pid", "at")), "feedlog": (["{u}:*"], lambda v: {"shownAt": v.get("at"), "signals": v.get("f")}),      # a small sample of shown posts, kept 7 days
+    "townboardc": (["=by"], some("town", "text", "at")),   # L1025: their comments on Hood boards
+    "townpoll": (["=by"], lambda v: {**some("town", "q", "at", "closesAt")(v), "options": [o.get("text") for o in v.get("options") or []]}),   # L1330: the polls they started (not who voted)
+    "matchside": (["=by"], some("side", "at")), "matchmsg": (["=by"], some("text", "side", "at")),   # L998: their Match Vibes sides and messages
+    "campus_proof": (["=by"], some("college", "domain", "at")),   # L997: which college e-mail domain they proved
+    "identity": (["{u}"], some("creator", "active")),     # their creator profile (multi_identity)
+    "towncover": (["=by"], some("url", "at")), "townmedia": (["=by"], some("town", "url", "kind", "caption", "at")),   # L120: a Hood cover they set, what they shared into Hood media tabs
+    "townfile": (["=by"], some("town", "url", "name", "size", "mime", "at")),   # L1246: files they shared into Hood libraries
     "idea": (["=by"], some("title", "body", "app", "status", "note", "at")), "gifs": (["=owner"], some("url", "tags", "at")), "transfer": (["=owner"], lambda v: {**some("name", "at", "cancelled")(v), **each("files", "path", "size")(v)}),
 }
 # Not given, and why.
+BY_THEIR_POST = {"nammaVoice": some("lang", "durationSec")}     # L992: the Namma Voice language of their own audio Drops (key <post id>)
+
 LEFT = {
-    "codes, proofs and locks: giving them would weaken the account": "pwreset totpUsed email_change email_own late_proof recovered recovery_cooldown signup_from trust_subject short_id_reissue phone_key phone_ticket",
+    "R72: a marker that a notice was sent; the seller's product colours (in the store listing already)": "phototold prodvar",
+    "codes, proofs and locks: giving them would weaken the account": "invite_code pwreset campus_code campus_email matchban matchreacted totpUsed email_change email_own late_proof recovered recovery_cooldown signup_from trust_subject short_id_reissue vibeid_link vibeid_link_of phone_key phone_ticket friendcode_of friendcode vibelink_of vibelink hushbiz_day e2eesign e2eevouch e2eeroot",
+    "a game question waiting for its answer (seconds; gone once answered)": "gameRounds",
     "in the download already, from elsewhere": "guardian worth_post worth_review phone_also phone_also_of biz_handle",
-    "what others wrote or shared, or work between two people": "notes_in planner_in col_shared cheer leadinv org_invite gmatchq gmatched sa_raise sa_told",
-    "kept by the service to do its work (counters, timers, waiting pushes, job states)": "group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy wmcopy cutroom studiofx lifereel trust_views contact_find idea_vote",
-    "staff decisions and records": "taken_down taken_rows biz_taken signupReview audienceReview access_groups acadone themereport mood_held suspend_until device_block",
+    "what others wrote or shared, or work between two people": "hushbiz_ok groupHeld groupBoost notes_in planner_in col_shared cheer leadinv org_invite gmatchq gmatched sa_raise sa_told",
+    "kept by the service to do its work (counters, timers, waiting pushes, job states)": "convMembers group_notice app_feedback_last backup_reminder notif_digest quiet_held shield_dismiss thumbs thumbs_busy wmcopy cutroom studiofx lifereel trust_views contact_find idea_vote",
+    "staff decisions and records": "copyrightFlag taken_down taken_rows biz_taken signupReview audienceReview access_groups acadone themereport mood_held suspend_until device_block",
     "its keys are other people's accounts (who was suggested to them)": "suggestlog",
 }
 
@@ -72,6 +99,15 @@ def export(db: Session, uid: str) -> tuple[dict, list]:
         sp = db.begin_nested()
         try:
             rows = [r for p in places for r in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == ns, _where(p, uid)).order_by(M.KV.key).limit(MOST + 1)).all()]
+            got = [{"id": r.key, **give(r.value)} for r in rows[:MOST] if isinstance(r.value, dict)]; sp.commit()
+        except Exception as e: sp.rollback(); missing.append(ns); log.warning("export: %s missing (%s)", ns, type(e).__name__); continue
+        if len(rows) > MOST: missing.append(f"{ns}: first {MOST} only")
+        if got: out[ns] = got
+    for ns, give in BY_THEIR_POST.items():      # keyed by a post id: the person's own posts
+        sp = db.begin_nested()
+        try:
+            ids = select(M.Post.id).where(M.Post.author_id == uid)
+            rows = db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == ns, M.KV.key.in_(ids)).order_by(M.KV.key).limit(MOST + 1)).all()
             got = [{"id": r.key, **give(r.value)} for r in rows[:MOST] if isinstance(r.value, dict)]; sp.commit()
         except Exception as e: sp.rollback(); missing.append(ns); log.warning("export: %s missing (%s)", ns, type(e).__name__); continue
         if len(rows) > MOST: missing.append(f"{ns}: first {MOST} only")

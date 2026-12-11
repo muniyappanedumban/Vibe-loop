@@ -5,6 +5,7 @@ import { ProductCard } from '../components/ProductCard';
 import { COMPANY, OTHER_APPS, FOUNDER, MISSION } from '../content/company';
 import { Linked } from '../components/Linked';
 import { HELP_FAQ, HOME_FAQ } from '../content/faq';
+import { say, useSiteLook } from '../lib/siteLook';
 
 const H2 = ({ id, children }: { id: string; children: React.ReactNode }) => <h2 id={id} style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginBottom: 'var(--s-6)' }}>{children}</h2>;
 
@@ -18,13 +19,14 @@ const SAFETY_GROUPS = [
 ];
 
 export function Safety() {
+  const look = useSiteLook();      // B30
   return (
     <>
       <Crumbs trail={[{ label: 'Safety' }]} />
       <section className="container page-hero">
         <div>
           <span className="eyebrow"><Icon name="shield" size={16} /> Safety, privacy & trust</span>
-          <h1>You decide who sees you, and how VibeLoop fits into your day.</h1>
+          <h1>{say(look, "company.privacyTitle", "You decide who sees you, and how VibeLoop fits into your day.")}</h1>
           <p className="lead">Privacy, safety and wellbeing controls are built into every part of VibeLoop — and they're always yours to change.</p>
         </div>
       </section>
@@ -80,13 +82,14 @@ export function Safety() {
 }
 
 export function About() {
+  const look = useSiteLook();      // B30
   return (
     <>
       <Crumbs trail={[{ label: 'About' }]} />
       <section className="container page-hero page-hero--split">
         <div>
           <span className="eyebrow">About</span>
-          <h1>VibeLoop is crafted in Dharmapuri.</h1>
+          <h1>{say(look, "company.aboutTitle", "VibeLoop is crafted in Dharmapuri.")}</h1>
           <p className="lead">We are a team from {COMPANY.home}, building since {COMPANY.founded}: everyday apps for South India — rides, parcels — and now VibeLoop, a social app for both sides of your life.</p>
         </div>
         <div style={{ display: 'grid', justifyItems: 'center' }}>
@@ -202,12 +205,13 @@ export function About() {
 }
 
 export function Help() {
+  const look = useSiteLook();      // B30
   return (
     <>
       <Crumbs trail={[{ label: 'Help' }]} />
       <section className="container page-hero">
         <span className="eyebrow"><Icon name="help" size={16} /> Help</span>
-        <h1>How can we help?</h1>
+        <h1>{say(look, "company.helpTitle", "How can we help?")}</h1>
         <p className="lead">Quick answers below. If you don't find what you need, get in touch.</p>
         <div className="btn-row"><CtaLink to="/contact?topic=support" id="help_contact" variant="primary">Contact support</CtaLink></div>
       </section>

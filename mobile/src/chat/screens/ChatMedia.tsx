@@ -8,12 +8,14 @@ import { withVault } from '../../components/VaultGate';
 import { Skeleton } from '../../lib/motion';
 import { View, Text, Pressable, Image, Linking, ActivityIndicator } from 'react-native';
 import { useFeature } from '../../lib/config';
+import { Ev } from '../../lib/motionEvent';
 import { CScreen, CHeader, CCard, CRow, CSegmented, CInput, ct, when } from '../ui';
 import { useCatalogOn, itemId } from '../../lib/catalog10k';
 import { CC } from '../theme';
 import { ChatIcon } from '../ChatIcon';
 import { chat } from '../useChat';
 import { absUrl, useMediaViewer } from '../media';
+import { mediaKindOf } from '../../lib/mediaFile';
 
 type Kind = 'media' | 'files' | 'links';
 const size = (b?: number) => (!b ? '' : b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -34,7 +36,7 @@ function ChatMediaScreen({ route, navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.ChatMedia.media_files_links", "Media, files & links")} sub={title} />
-      <CSegmented options={[{ key: 'media', label: 'Media' }, { key: 'files', label: 'Files' }, { key: 'links', label: 'Links' }]} value={kind} onChange={setKind} style={{ marginBottom: 14 }} />
+      <Ev motionKey="hush.r72_hush_media_private_media_grid_segment" kind="slide" trigger={kind}><CSegmented options={[{ key: 'media', label: 'Media' }, { key: 'files', label: 'Files' }, { key: 'links', label: 'Links' }]} value={kind} onChange={setKind} style={{ marginBottom: 14 }} /></Ev>
       {err ? <Text style={ct.small}>{err}</Text> : null}
       {findOn && kind !== 'media' ? <CInput placeholder={kind === 'files' ? 'Find a file by name' : 'Find a link'} value={q} onChangeText={setQ} accessibilityLabel={kind === 'files' ? 'Find a file by name' : 'Find a link'} /> : null}
       {kind === 'media' ? (
@@ -48,7 +50,7 @@ function ChatMediaScreen({ route, navigation }: any) {
       ) : (
         <CCard>
           {shown.map(x => kind === 'files'
-            ? <CRow key={x.id} icon="folder" title={x.attachment?.name ?? 'File'} sub={[size(x.attachment?.size), when(x.at), x.from === 'me' ? 'You' : null].filter(Boolean).join(' · ')} onPress={() => x.attachment?.url && Linking.openURL(absUrl(x.attachment.url)).catch(() => {})} />
+            ? <CRow key={x.id} icon="folder" title={x.attachment?.name ?? 'File'} sub={[size(x.attachment?.size), when(x.at), x.from === 'me' ? 'You' : null].filter(Boolean).join(' · ')} onPress={() => { const u = x.attachment?.url; if (!u) return; const mk = mediaKindOf(x.attachment?.name, x.attachment?.mime); if (mk) return open({ uri: u, kind: mk });  /* the raw address: the viewer shows it the way the bubble does */ Linking.openURL(absUrl(u)).catch(() => {}); }} />
             : x.links.map((l: string, i: number) => <CRow key={x.id + i} icon="link" title={l.replace(/^https?:\/\//, '').slice(0, 48)} sub={`${when(x.at)} · ${x.from === 'me' ? 'You' : 'Shared'}`} onPress={() => openLinkSafely(l)} />))}
           {!shown.length && !busy ? <Text style={ct.small}>{k ? `Nothing matches “${q.trim()}” in what's loaded${next ? ' — tap Load older to look further back' : ''}.` : $t("app.chat.screens.ChatMedia.nothing_here_yet", "Nothing here yet.")}</Text> : null}
         </CCard>)}

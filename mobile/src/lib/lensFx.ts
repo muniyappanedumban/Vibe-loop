@@ -2,6 +2,7 @@
 // already exist as lenses, so they are not added twice). They are lens keys like every other look: the person picks one in the
 // Darkroom editor, the admin turns each on or off in "Allowed lenses" (User app settings), and the new ones start OFF.
 // Pure, so test/lensFx.test.ts covers it.
+import { defOf, lookStyle } from './filterCatalog';
 export const NEW_LENSES = ['movie', 'zoomin', 'softblur', 'portraitblur'] as const;
 export type LensFx = { blur?: number; portrait?: boolean; zoom?: boolean };
 /** What a look does to the media itself (the overlay is drawn separately by LensOverlay). Blur is real on photos; on a playing
@@ -11,7 +12,7 @@ export function lensFx(key?: string | null): LensFx {
     case 'softblur': return { blur: 6 };
     case 'portraitblur': return { blur: 10, portrait: true };
     case 'zoomin': return { zoom: true };
-    default: return {};
+    default: { const d = defOf(key); const b = d ? lookStyle(d, 1).blurRadius : 0; return b > 0 ? { blur: b } : {}; }
   }
 }
 /** Blur looks are real only on photos; the editor doesn't offer them for a video (vibeloop4 NIT: never promise what isn't done). */

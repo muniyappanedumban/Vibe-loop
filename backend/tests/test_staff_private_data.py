@@ -129,6 +129,15 @@ def plant_reported_mood():
         db.merge(M.Report(id="canary-moodreport", reporter_id="usr_riya", target="status:canary-mood", reason="spam", status="open")); db.commit()
     return "canary-moodreport"
 
+def plant_rollout():
+    """L274 experiments readout: it opens only for a feature with a rollout (its cohort salt). A rollout of "live" (already an id) with a holdout."""
+    from app.db import SessionLocal
+    from app import feature_registry as FR
+    with SessionLocal() as db:
+        rs = FR.rollouts_locked(db); rs["live"] = {**(rs.get("live") or {}), "pct": 50, "holdout": 10, "salt": "canary", "state": "published"}
+        FR._put(db, "featureRollouts", rs); db.commit()
+    return "live"
+
 def plant_lesson():
     """R90 Admin Academy: a published lesson (KV, so no table gives the route an id). Its body is free staff text: the sweep opens it like any other page."""
     from app.db import SessionLocal
@@ -156,7 +165,8 @@ NOT_OPENED = {          # routes no id opens in this test: the canary says nothi
     # 6a274fcc: each streams ONE uploaded file (MediaFile bytes) that stands in that case's own evidence list; never message text. Opening them
     # needs a planted upload inside a ticket/org/person case, which this sweep doesn't make. Access rules: test_media_unpublished.
     "/admin/case-files/ticket/{cid}/{name}", "/admin/case-files/org/{cid}/{name}", "/admin/case-files/person/{cid}/{name}",
-    "/admin/case-files/report/{cid}/{name}", "/admin/blink-limits/{sid}/file", "/admin/access/people/{uid}/groups"}      # the same: one picture of a reported post or Blink (view-once), behind an open report
+    "/admin/case-files/report/{cid}/{name}", "/admin/blink-limits/{sid}/file", "/admin/access/people/{uid}/groups",
+    "/admin/features/where/{key}/people/{uid}/effective"}      # the sweep's ids aren't feature keys; test_person_effective_is_proven checks it with a real feature and uid      # the same: one picture of a reported post or Blink (view-once), behind an open report
 # /admin/access/people/{uid}/groups (R132, access.groups_of): the names of the access groups staff put a person in, from KV access_groups; no message text
 PARTS = 23      # 45 addresses after the develop merge (2 Dec), about 30-55 s each with the larger id list: two per part, under the 300 s mark below
 def part_of(every, part): return [p for n, p in enumerate(every) if n % PARTS == part]
@@ -173,7 +183,7 @@ def plant_emergency(monkeypatch):
     from app.config_resolver import BASE
     from app.db import SessionLocal
     from app.emergency import EmergencyRequest
-    for k in ("short_id", "emergency_info", "personBilling"): monkeypatch.setitem(BASE["features"], k, True)
+    for k in ("short_id", "emergency_info", "personBilling", "money", "financeClose"): monkeypatch.setitem(BASE["features"], k, True)      # financeClose (it depends on money): /admin/money/close/{day} opens with a day id
     cache.clear()
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya")
@@ -188,7 +198,7 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
     from app import catalog10k as C
     assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
-    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute(), plant_r78_details(), plant_lesson(), plant_internship(), plant_reported_mood()] + plant_emergency(monkeypatch) + ["settings", "00001", "00023", "M001", "M001.A01", "A01", "live"]; every = admin_param_gets(); assert len(every) >= 34, len(every)
+    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_dispute(), plant_r78_details(), plant_lesson(), plant_internship(), plant_reported_mood(), plant_rollout()] + plant_emergency(monkeypatch) + ["settings", "terms", "shield.private", "00001", "00023", "M001", "M001.A01", "A01", "live", __import__("datetime").date.today().isoformat()]; every = admin_param_gets(); assert len(every) >= 34, len(every)
     ids = list(dict.fromkeys(ids))      # the rows of fill_empty_tables are among real_ids already
     paths = part_of(every, part); takes = takes_reason()
     client = type(client)(app, raise_server_exceptions=False); leaks, opened, sent = [], set(), 0
@@ -209,3 +219,16 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
     assert not leaks, leaks[:20]
     assert never <= NOT_OPENED, f"no id opens these, so nothing is proven about them: {sorted(never - NOT_OPENED)}"
     assert opened >= {p for p in paths if p in ("/admin/privacy/users/{uid}/export", "/admin/speakup/{tid}")}, "the known ways to message text were not reached"
+
+
+def test_person_effective_is_proven(client, admin, riya, monkeypatch):
+    """The per-person location view: staff with config.read opens it with a real person id and the read is logged; a normal account is refused."""
+    from app import models as M
+    from app.db import SessionLocal
+    uid = real_ids(client, admin)[0]
+    got = client.get(f"/admin/features/where/polls/people/{uid}/effective", headers=admin)
+    assert got.status_code == 200 and got.json()["key"] == "polls", got.text
+    with SessionLocal() as db:
+        row = db.query(M.Audit).filter(M.Audit.action == "feature.where.effective_read", M.Audit.detail.like(f"polls uid={uid}%")).first()
+        assert row is not None
+    assert client.get(f"/admin/features/where/polls/people/{uid}/effective", headers=riya).status_code in (401, 403)

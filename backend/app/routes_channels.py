@@ -84,7 +84,6 @@ def create_channel(b: ChannelIn, u: M.User = Depends(write_limit("conv_create"))
 @router.get("/channels")
 def discover(q: str | None = Query(None, max_length=60), cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    from .routes_feed import blocked_ids
     qy = select(HushChannel).where(HushChannel.public == True, HushChannel.suspended == False)  # noqa: E712
     if q and q.strip(): qy = qy.where(or_(HushChannel.name.ilike(f"%{q.strip()}%"), HushChannel.about.ilike(f"%{q.strip()}%")))
     qy = qy.where(__import__("app.leaving", fromlist=["blocked_sql"]).blocked_sql(HushChannel.owner_id, u.id))

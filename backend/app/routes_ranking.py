@@ -16,7 +16,7 @@ from . import ranking as RK
 from .security import current_user, audit
 from .perms import perm
 from .serial import posts_json
-from .routes_feed import can_see, my_circles, blocked_ids, viewable_post
+from .routes_feed import can_see, my_circles, viewable_post
 
 router = APIRouter()
 from . import content_prefs as _CP  # noqa: E402  FSI-3 content preferences
@@ -104,7 +104,7 @@ def feed_v2(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "inte
     cands = db.scalars(q.order_by(M.Post.at.desc(), M.Post.id).limit(int(cfg["candidateLimit"]))).all()
     cands = _visible(db, u, cands, ctx)
     ids = [p.id for p in cands]
-    eng = RK.engagement_counts(db, ids); comp = RK.completion_rates(db, ids)
+    eng = RK.engagement_counts(db, ids, cfg); comp = RK.completion_rates(db, ids)
     cands = [p for p in cands if p.author_id == u.id or eng[p.id]["reports"] < cfg["safetyReportThreshold"]]
     RK.attach_states(db, cands, ctx)
     scored = []; feats = {}

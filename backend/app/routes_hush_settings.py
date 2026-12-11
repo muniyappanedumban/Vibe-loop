@@ -10,6 +10,9 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .config_resolver import BASE as _BASE
+from .feature_registry import META as _META
+_BASE["features"].setdefault("photoExcept", False); _META["photoExcept"] = ("hush", "vibeloop2", "normal", [])   # R163: hide the chat photo from chosen people (OFF)
 from .security import current_user, audit
 from .v2common import user_json
 
@@ -18,7 +21,7 @@ Who = Literal["everyone", "friends", "nobody"]
 FADES = (None, 3600, 86400, 604800)
 BUBBLES = ("aqua", "ink", "sunset", "night", "lime", "grape")
 HUSH_DEFAULTS = {
-    "typingVisible": True, "privateReactions": False, "allowUrgent": "nobody", "photoVisibility": "everyone", "whoCanCall": "friends", "silenceUnknown": False, "callDataSaver": False, "hideCallAddress": False,
+    "typingVisible": True, "privateReactions": False, "allowUrgent": "nobody", "photoVisibility": "everyone", "photoHideFrom": [], "whoCanCall": "friends", "silenceUnknown": False, "callDataSaver": False, "hideCallAddress": False,
     "notif": {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True, "senders": True},
     "defaultFadeSec": None, "bubbleTheme": "aqua", "fontSize": "m", "enterToSend": False,
     "autoDownload": {"wifi": True, "cellular": False}, "chatLock": False, "blinkUnseen": False,
@@ -37,6 +40,20 @@ def storage_of(db: Session, u: M.User) -> dict:
     from .wm_copy import own_files
     n, b = db.execute(select(func.count(), func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id, own_files())).one()
     return {"uploads": int(n), "bytes": int(b)}
+
+TYPES = (("photos", ("image",)), ("videos", ("video",)), ("voice", ("audio",)), ("files", ("file",)))
+def by_type(rows) -> list[dict]:
+    """R72 storage bar: (kind, files, bytes) rows -> photos, videos, voice, files, other, in that order, empty ones included."""
+    got = {k: (int(n or 0), int(b or 0)) for k, n, b in rows}; out = []
+    for name, kinds in TYPES:
+        mine = [got.pop(k) for k in kinds if k in got]
+        out.append({"type": name, "files": sum(n for n, _ in mine), "bytes": sum(b for _, b in mine)})
+    out.append({"type": "other", "files": sum(n for n, _ in got.values()), "bytes": sum(b for _, b in got.values())}); return out
+
+def storage_types(db: Session, u: M.User) -> list[dict]:
+    """One grouped query on the owner's files (media_files.owner_id is indexed): never a scan of everyone's files."""
+    from .wm_copy import own_files
+    return by_type(db.execute(select(M.MediaFile.kind, func.count(), func.coalesce(func.sum(M.MediaFile.size), 0)).where(M.MediaFile.owner_id == u.id, own_files()).group_by(M.MediaFile.kind)).all())
 
 def payload(db: Session, u: M.User) -> dict:
     return {"settings": hush_of(u), "quietHours": {**QUIET_DEFAULT, **((u.settings or {}).get("quietHours") or {})},
@@ -64,7 +81,7 @@ class MoodIn(BaseModel):
     glow: bool | None = None; city: bool | None = None; seen: bool | None = None; react: Who | None = None; reply: Who | None = None
 class HushPatch(BaseModel):
     mood: MoodIn | None = None
-    typingVisible: bool | None = None; privateReactions: bool | None = None; allowUrgent: Literal["nobody", "friends"] | None = None; photoVisibility: Who | None = None; whoCanCall: Who | None = None; silenceUnknown: bool | None = None; callDataSaver: bool | None = None; hideCallAddress: bool | None = None
+    typingVisible: bool | None = None; privateReactions: bool | None = None; allowUrgent: Literal["nobody", "friends"] | None = None; photoVisibility: Who | None = None; photoHideFrom: list[str] | None = Field(default=None, max_length=500); whoCanCall: Who | None = None; silenceUnknown: bool | None = None; callDataSaver: bool | None = None; hideCallAddress: bool | None = None
     notif: NotifIn | None = None; defaultFadeSec: int | None = None; bubbleTheme: str | None = None
     fontSize: Literal["s", "m", "l", "xl"] | None = None; enterToSend: bool | None = None; autoDownload: AutoDlIn | None = None
     chatLock: bool | None = None; blinkUnseen: bool | None = None; quietHours: QuietIn | None = None
@@ -78,6 +95,12 @@ def patch_hush(b: HushPatch, u: M.User = Depends(current_user), db: Session = De
     d = b.model_dump(exclude_unset=True, by_alias=True)
     if "defaultFadeSec" in d and d["defaultFadeSec"] not in FADES: raise HTTPException(400, "defaultFadeSec must be null, 3600, 86400 or 604800")
     if d.get("bubbleTheme") is not None and d["bubbleTheme"] not in BUBBLES: raise HTTPException(400, "Unknown bubble theme")
+    if d.get("photoHideFrom"):      # R163 (features.photoExcept, OFF); emptying the list always works
+        from .realtime import feature
+        if not feature(db, u, "photoExcept"): raise HTTPException(403, "Not enabled")
+        ids = list(dict.fromkeys(i for i in d["photoHideFrom"] if isinstance(i, str) and 0 < len(i) <= 40 and i != u.id and i != "*"))
+        known = set(db.scalars(select(M.User.id).where(M.User.id.in_(ids)))) if ids else set()
+        d["photoHideFrom"] = [i for i in ids if i in known]
     if d.get("blockScreenshots"):
         from .screen_protect import offered
         if not offered(db, u, "hush"): raise HTTPException(403, "Screenshot protection isn't offered right now")
@@ -104,6 +127,8 @@ def patch_hush(b: HushPatch, u: M.User = Depends(current_user), db: Session = De
     for k, v in d.items():
         if isinstance(v, dict): cur[k] = {**(cur.get(k) or {}), **{a: x for a, x in v.items() if x is not None}}
         elif v is not None or k == "defaultFadeSec": cur[k] = v
+    from .settings_registry import check_write
+    check_write(db, u, {f"settings.hush.{k}": cur.get(k) for k in d})      # VibeControl: only what really changes
     s["hush"] = cur; u.settings = s
     audit(db, u.handle, "hush.settings", ",".join(sorted(b.model_dump(exclude_unset=True)))); db.commit()
     return payload(db, u)
@@ -152,13 +177,13 @@ def collect_chats(u: M.User, db: Session, own_only: bool = False) -> list:
             out.append({"id": c.id, "group": c.group, **({"title": c.title} if c.group else {}),
                         "messages": [{"at": m.at, "from": "me" if m.sender == u.id else "other", "kind": m.kind,
                                       "text": "[message from another person]" if m.sender != u.id else "[encrypted]" if getattr(m, "enc", None) else m.text}
-                                     for m in msgs if not m.deleted and visible(m, u, now)]})
+                                     for m in msgs if not m.deleted and m.kind not in ("viewonce", "snap") and visible(m, u, now)]})
             continue
         names = {x.id: x.handle for x in (db.get(M.User, i) for i in c.members) if x}
         out.append({"id": c.id, "title": c.title, "group": c.group, "members": list(names.values()),
                     "messages": [{"at": m.at, "from": names.get(m.sender, m.sender), "kind": m.kind,
                                   "text": "[encrypted]" if getattr(m, "enc", None) else ("" if m.deleted else m.text)}
-                                 for m in msgs if not m.deleted and visible(m, u, now)]})
+                                 for m in msgs if not m.deleted and m.kind not in ("viewonce", "snap") and visible(m, u, now)]})
     return out
 
 # ---------- push test (to my own devices) ----------
@@ -185,5 +210,5 @@ def storage_breakdown(u: M.User = Depends(current_user), db: Session = Depends(g
         a = m.attachment or {}; size = int(a.get("size") or 0)
         x = per.setdefault(m.conv_id, {"convId": m.conv_id, "title": convs[m.conv_id].title or "Chat", "files": 0, "bytes": 0}); x["files"] += 1; x["bytes"] += size
         files.append({"messageId": m.id, "convId": m.conv_id, "name": a.get("name") or a.get("kind") or "file", "kind": a.get("kind"), "bytes": size, "at": m.at})
-    return {"total": storage_of(db, u), "byChat": sorted(per.values(), key=lambda r: -r["bytes"])[:50],
+    return {"total": storage_of(db, u), "byType": storage_types(db, u), "byChat": sorted(per.values(), key=lambda r: -r["bytes"])[:50],
             "largest": sorted(files, key=lambda f: -f["bytes"])[:20]}

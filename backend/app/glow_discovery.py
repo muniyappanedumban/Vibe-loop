@@ -41,6 +41,7 @@ from .db import get_db
 from . import models as M
 from .security import current_user, audit
 from .perms import perm
+from .glow_limits import lim
 
 router = APIRouter(tags=["glow-discovery"])
 STAFF = perm("config")
@@ -97,6 +98,8 @@ def moods(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 @router.get("/discovery/mood")
 def mood_list(key: str = Query(..., min_length=1, max_length=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A short curated page of one mood, ranked by views and shares. The paged search of the same mood is /search/mood (colour_search),
+    with the same mood list and the same rule (the mood or its #mood tag)."""
     _on(feature(db, u, "moodDiscovery")); cfg = settings(db)["mood"]
     m = next((x for x in cfg["moods"] if x["key"].lower() == key.lower() and x.get("on", True)), None)
     if not m: raise HTTPException(404, "Unknown mood")
@@ -240,7 +243,7 @@ def timebox(minutes: int = Query(..., ge=1, le=240), u: M.User = Depends(current
     if minutes not in cfg["durations"] and minutes > cfg["customMaxMin"]: raise HTTPException(400, f"Pick {', '.join(map(str, cfg['durations']))} minutes or up to {cfg['customMaxMin']}")
     from .glow_visible import Viewer
     from .serial import posts_json
-    V = Viewer(db, u); since = M.now_ms() - WINDOW_DAYS * 86_400_000
+    V = Viewer(db, u); since = M.now_ms() - lim(db, u, "glowDiscoveryDays") * 86_400_000
     cands = db.scalars(select(M.Post).where(M.Post.hidden.is_(False), M.Post.audience == "public", M.Post.publish_at.is_(None), M.Post.at >= since,
                                             M.Post.author_id != u.id, V.authors(M.Post.author_id)).order_by((M.Post.views + M.Post.shares * 5).desc(), M.Post.at.desc()).limit(400)).all()
     cands = [p for p in cands if V.suggest(p)]

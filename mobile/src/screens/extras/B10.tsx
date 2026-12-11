@@ -1,4 +1,5 @@
 import { t as $t } from '../../lib/config';
+import { Mo } from '../../lib/motionKit';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
 import { CollapsibleSection } from '../../components/Collapsible';
@@ -61,7 +62,7 @@ export function SunriseNotes() {
     </Card>
     {!d ? <Wait err={err} retry={reload} /> : <>
       <CollapsibleSection screen="SunriseNotes" id="waiting" index={0} title={`Waiting for sunrise (${d.scheduled.length + d.live.length}/${d.maxPending})`}><Card>
-        {d.scheduled.map(n => <Row key={n.id} icon="clock" title={n.text} sub={`Shows ${when(n.showAt)}`} right={del(n)} />)}
+        {d.scheduled.map(n => <Ev key={n.id} motionKey="hush.r72_squad_moods_hoods_note_unfold_morning" kind="rise"><Row icon="clock" title={n.text} sub={`Shows ${when(n.showAt)}`} right={del(n)} /></Ev>)}
         {d.live.map(n => <Row key={n.id} icon="spark" title={n.text} sub={`On your profile until ${when(n.hideAt)}`} right={del(n)} />)}
         {!d.scheduled.length && !d.live.length ? <Empty text="Nothing scheduled — write one for tomorrow morning." /> : null}
       </Card></CollapsibleSection>
@@ -80,8 +81,8 @@ export function RemixRelays({ navigation }: any) {
   const { toast, show } = useToast(); const [d, err, reload] = useLoad<{ open: Relay[]; closed: Relay[] }>('/addons/b10/relays'); const { busy, run } = useAct(show, reload);
   const [f, setF] = useState({ title: '', first: '', max: '8' });
   const max = parseInt(f.max, 10);
-  const item = (r: Relay) => <Row key={r.id} icon="link" title={r.title} sub={`${r.count}/${r.maxLinks} lines · ${nm(r.owner)}${r.lastLine ? ` · “${r.lastLine}”` : ''}`}
-    right={r.canAdd ? <Tag label={$t("app.screens.extras.B10.your_turn", "YOUR TURN")} /> : undefined} onPress={() => navigation.navigate('RemixRelayChain', { id: r.id })} />;
+  const item = (r: Relay) => <Mo key={r.id} motionKey="glow.r72_glow_extras_relay_chain_link" trigger={r.count}><Row icon="link" title={r.title} sub={`${r.count}/${r.maxLinks} lines · ${nm(r.owner)}${r.lastLine ? ` · “${r.lastLine}”` : ''}`}
+    right={r.canAdd ? <Tag label={$t("app.screens.extras.B10.your_turn", "YOUR TURN")} /> : undefined} onPress={() => navigation.navigate('RemixRelayChain', { id: r.id })} /></Mo>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.extras.B10.remix_relay", "Twist Relay")} sub={$t("app.screens.extras.B10.start_a_story_everyone_adds_one_line_con", "Start a story — everyone adds one line continuing the last")} />
     <Card>
@@ -165,7 +166,7 @@ function PollCard({ p, busy, run, nav }: { p: Poll; busy: boolean; run: (fn: () 
     <Pressable accessibilityRole="button" disabled={!nav || !p.creator} onPress={() => nav && p.creator && nav(p.creator.id)}><Text style={T.tiny}>{nm(p.creator).toUpperCase()}{p.mine ? ' · YOU' : ''}</Text></Pressable>
     <Text style={[T.h3, { marginTop: 4 }]}>{p.question}</Text>
     {p.options.map((o, i) => <View key={i} style={{ marginTop: 8 }}>
-      <Text style={T.small}>{o} · {p.tally[i]}{p.myVote === i ? ' · your vote' : ''}</Text><Bar pct={p.total ? Math.round(100 * p.tally[i] / p.total) : 0} />
+      <Text style={T.small}>{o} · {p.tally[i]}{p.myVote === i ? ' · your vote' : ''}</Text><Mo motionKey="glow.r72_glow_extras_poll_board_results_grow" trigger={p.total}><Bar pct={p.total ? Math.round(100 * p.tally[i] / p.total) : 0} /></Mo>
     </View>)}
     {p.status === 'open' && !p.mine ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
       {p.options.map((o, i) => <Chip key={i} label={o} active={p.myVote === i} onPress={() => !busy && run(() => call('POST', `/addons/b10/polls/${p.id}/vote`, { option: i }), 'Vote saved')} />)}
@@ -252,7 +253,7 @@ export function ComplimentCards({ navigation }: any) {
       </Card>
       <Btn kind="ghost" title={$t("app.screens.extras.B10.view_my_shelf", "View my shelf")} style={{ marginTop: S.md }} onPress={() => navigation.navigate('ComplimentShelf', { id: 'me' })} />
       <CollapsibleSection screen="ComplimentCards" id="cards-for-you" index={0} title={$t("app.screens.extras.B10.cards_for_you", "Cards for you")}><Card>
-        {d.inbox.map(c => <View key={c.id} style={{ marginBottom: S.md }}><CardFace c={c} />
+        {d.inbox.map(c => <View key={c.id} style={{ marginBottom: S.md }}><Mo motionKey="glow.r72_glow_extras_compliment_card_deal"><CardFace c={c} /></Mo>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
             <SmallTag on={c.status === 'shown'} label={c.status === 'shown' ? 'On shelf · take down' : 'Show on shelf'} onPress={() => !busy && run(() => call('POST', `/addons/b10/cards/${c.id}/shelf`, { show: c.status !== 'shown' }), c.status === 'shown' ? 'Taken down' : 'On your shelf')} />
             {c.status === 'pending' ? <SmallTag label={$t("app.screens.extras.B10.keep_private", "Keep private")} onPress={() => !busy && run(() => call('POST', `/addons/b10/cards/${c.id}/shelf`, { show: false }), 'Kept private')} /> : null}

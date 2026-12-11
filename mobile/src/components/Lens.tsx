@@ -9,12 +9,13 @@ import { VibeMoji } from './VibeMoji';
 import { SlowZoom } from './SlowZoom';
 import { lensFx, PORTRAIT_WINDOW as PW } from '../lib/lensFx';
 import { parseLens } from '../lib/recipe';
+import { defOf, lookStyle } from '../lib/filterCatalog';
 
 // Vibe Lenses (count = LENSES.length; copy elsewhere reads it, never a hardcoded number). `t` = tint overlay, `g` = two-stop gradient wash, `f` = frame; the rest are special renderers below.
 type LensDef = { key: string; name: string; t?: string; g?: [string, string, ...string[]]; f?: string };
 export const LENSES: LensDef[] = [
   { key: 'none', name: 'Raw' }, { key: 'warm', name: 'Golden Hour' }, { key: 'cool', name: 'Monsoon' }, { key: 'noir', name: 'Noir' }, { key: 'neon', name: 'Neon Edge' },
-  { key: 'vintage', name: 'Old Reel' }, { key: 'festival', name: 'Festival' }, { key: 'city', name: 'City Lens' }, { key: 'mood', name: 'Mood Lens' }, { key: 'sparkle', name: 'Sparkle' },
+  { key: 'vintage', name: 'Old Film' }, { key: 'festival', name: 'Festival' }, { key: 'city', name: 'City Tint' }, { key: 'mood', name: 'Mood Tint' }, { key: 'sparkle', name: 'Sparkle' },
   { key: 'chai', name: 'Chai Tone', t: 'rgba(176,112,60,0.28)' }, { key: 'mint', name: 'Mint Haze', t: 'rgba(80,220,180,0.22)' }, { key: 'dusk', name: 'Dusk Drive', g: ['rgba(255,120,80,0.30)', 'rgba(80,60,160,0.35)'] },
   { key: 'blush', name: 'Blush', t: 'rgba(255,150,180,0.24)' }, { key: 'arctic', name: 'Arctic', t: 'rgba(170,220,255,0.30)' }, { key: 'matcha', name: 'Matcha', t: 'rgba(150,190,90,0.26)' },
   { key: 'velvet', name: 'Velvet Night', g: ['rgba(40,20,80,0.15)', 'rgba(20,10,40,0.55)'] }, { key: 'sunburst', name: 'Sunburst', g: ['rgba(255,210,80,0.40)', 'rgba(255,120,60,0.05)'] },
@@ -40,8 +41,18 @@ export type LensKey = string;
 
 export function LensOverlay({ lens, city, moji }: { lens?: string | null; city?: string | null; moji?: number }) {
   const { key, strength } = parseLens(lens);
+  const cat = defOf(key);
+  if (cat) return <CatalogOverlay look={lookStyle(cat, strength)} />;
   const o = <Overlay lens={key} city={city} moji={moji} />;
   return strength < 1 ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity: strength }]}>{o}</View> : o;
+}
+/** A catalog look (lib/filterCatalog.ts): colour layers standing in for the CSS filter, a vignette and an existing lens frame. */
+function CatalogOverlay({ look }: { look: ReturnType<typeof lookStyle> }) {
+  return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    {look.layers.map((l, i) => <View key={i} style={[StyleSheet.absoluteFill, l]} />)}
+    {look.vignette > 0 ? <LinearGradient colors={[`rgba(0,0,0,${look.vignette})`, 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', `rgba(0,0,0,${look.vignette})`]} locations={[0, 0.3, 0.7, 1]} style={StyleSheet.absoluteFill} /> : null}
+    {look.frame ? <Overlay lens={look.frame} /> : null}
+  </View>;
 }
 function Overlay({ lens, city, moji = 118 }: { lens?: string | null; city?: string | null; moji?: number }) {
   const def = LENSES.find(l => l.key === lens);

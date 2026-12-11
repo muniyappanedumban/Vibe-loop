@@ -1,3 +1,4 @@
+import { Mo } from '../lib/motionKit';
 // Audio Studio (Soundboard): record with the mic or browse the sound library.
 //  Record → preview → save as your own sound (POST /sounds) and/or post it as an audio Drop (POST /posts kind "audio").
 //  Library → trending this week (GET /sounds/trending) + most used / search (GET /sounds) → preview → "Use this sound" (picked sound is attached to your next post).
@@ -99,7 +100,11 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
 }
 
 function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
-  const rec = useAudioRecorder(RecordingPresets.HIGH_QUALITY); const state = useAudioRecorderState(rec, 250);
+  // R72 slice 3 (features.audioWaveform, OFF = as before): the mic level while recording, drawn as a waveform that stays with the take.
+  const waveOn = useConfig(x => (x.cfg.features as any).audioWaveform === true);
+  const rec = useAudioRecorder(waveOn ? { ...RecordingPresets.HIGH_QUALITY, isMeteringEnabled: true } : RecordingPresets.HIGH_QUALITY); const state = useAudioRecorderState(rec, 250);
+  const [levels, setLevels] = useState<number[]>([]);
+  useEffect(() => { if (!waveOn || !state.isRecording || typeof state.metering !== 'number') return; const v = Math.max(0, Math.min(1, (state.metering + 60) / 60)); setLevels(l => [...l, v].slice(-120)); }, [state.durationMillis]);   // eslint-disable-line react-hooks/exhaustive-deps
   const [mic] = useState(() => micHold({ begin: audio.beginRecording, end: audio.endRecording })); const release = mic.release; useEffect(() => { mic.enter(); return mic.leave; }, [mic]);
   const maxSec = useLimit('soundMaxSec' as LimitKey, 300);
   const [clip, setClip] = useState<{ uri: string; sec: number; url?: string } | null>(null); const fromFile = useConfig(x => (x.cfg.features as any).soundClips === true);   // url: already on the server
@@ -108,7 +113,7 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
     try {
       const p = await AudioModule.requestRecordingPermissionsAsync(); if (mic.left()) return; if (!p.granted) return show('Microphone permission is off', 'err');
       if (!(await mic.take())) return;
-      await rec.prepareToRecordAsync(); if (mic.left()) return; rec.record(); setClip(null);
+      await rec.prepareToRecordAsync(); if (mic.left()) return; rec.record(); setClip(null); setLevels([]);
     } catch (e: any) { release(); if (!mic.left()) show(e?.message ?? 'Could not start recording', 'err'); }
   };
   const stop = async () => {
@@ -147,6 +152,8 @@ function Recorder({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
       <Card dark style={{ alignItems: 'center', paddingVertical: 28 }}>
         <Text style={{ color: '#fff', fontSize: 40, fontWeight: '700' }}>{`${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`}</Text>
         <Text style={{ color: '#cfcfe0', marginTop: 4 }}>{state.isRecording ? 'Recording…' : clip ? 'Recorded — listen below' : `Up to ${maxSec} seconds`}</Text>
+        {waveOn && levels.length ? <Mo motionKey="glow.r72_flicks_video_waveform_draw" style={{ flexDirection: 'row', alignItems: 'center', height: 48, gap: 2, marginTop: 12 }}>
+          {levels.slice(-60).map((v, i) => <View key={i} style={{ width: 3, height: Math.max(3, v * 46), borderRadius: 2, backgroundColor: state.isRecording ? '#FF7AA8' : '#cfcfe0' }} />)}</Mo> : null}
         <Pressable onPress={state.isRecording ? stop : start} accessibilityRole="button" accessibilityLabel={state.isRecording ? 'Stop recording' : 'Start recording'}
           style={{ marginTop: 18, width: 76, height: 76, borderRadius: 38, backgroundColor: state.isRecording ? C.danger : C.violet, alignItems: 'center', justifyContent: 'center' }}>
           <Icon name={state.isRecording ? 'pause' : 'mic'} size={30} color="#fff" />

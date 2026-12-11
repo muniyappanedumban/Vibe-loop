@@ -12,7 +12,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, update
 from sqlalchemy.orm import Session
-from .leaving import away_ids
 from .db import get_db
 from . import models as M
 from .models_sounds import Sound, PostSound
@@ -136,6 +135,17 @@ def get_sound(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     posts = [p for p in _rows if p.author_id not in blocked and can_see(db, p, u, None, _hid)][:PAGE]
     posts.sort(key=lambda p: -p.at)
     return {"sound": sound_json(s, db.get(M.User, s.created_by)), "posts": posts_json(db, posts, u)}
+
+
+@router.get("/posts/{pid}/sound")
+def post_sound(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R72 slice 3 (Flicks sound page, features.flicksSoundPage in the app): the catalogue sound a Drop uses, with the other Drops using it."""
+    _on(db, u, "sounds")
+    from .routes_feed import viewable_post
+    viewable_post(db, pid[:40], u)
+    sid = db.scalar(select(PostSound.sound_id).where(PostSound.post_id == pid[:40]).limit(1))
+    if not sid: raise HTTPException(404, "This Drop has no sound from the library")
+    return get_sound(sid, u, db)
 
 
 class SoundIn(BaseModel):

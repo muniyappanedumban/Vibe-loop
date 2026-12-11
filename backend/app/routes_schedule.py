@@ -119,6 +119,7 @@ def _opened(db: Session, p: M.Post):
     publish_files(db, p); _words(db, p)
     if by := db.get(M.User, p.author_id):
         from .social_notify import mentions; mentions(db, p.text, by, p, "in a Drop")      # the people it names hear of it now, not when it was planned
+        from .hype_circle import after_post as _hype; _hype(db, by, p)      # L731: a scheduled Drop goes to the creator's Hype Circle when it goes live
     _notify(db, p)
 
 
@@ -153,11 +154,14 @@ def schedule_loop(stop: threading.Event, every_sec: int = 30):
         try: from .routes_live import sweep; sweep(db)
         except Exception: log.exception("lives without a host failed"); db.rollback()
         try:
-            from . import jobs, planner, notes, notif_rules, notif_reset, flashcards; jobs.each(db, planner.remind_due, notes.remind_due, notif_rules.digest_due, notif_rules.quiet_due); notif_reset.remind_due(db); flashcards.remind_due(db)  # CAT10K M035/M036 task reminders + event alerts
+            from . import jobs, planner, notes, notif_rules, notif_reset, flashcards; jobs.each(db, planner.remind_due, notes.remind_due, notif_rules.digest_due, notif_rules.quiet_due, __import__('app.business_notify', fromlist=['send_due']).send_due); notif_reset.remind_due(db); flashcards.remind_due(db)  # CAT10K M035/M036 task reminders + event alerts
         except Exception: log.exception("planner reminders failed"); db.rollback()
         try:
             from . import routes_live_schedule; routes_live_schedule.tell_due(db)
         except Exception: log.exception("live reminders failed"); db.rollback()
+        try:
+            from . import biz_webhooks; biz_webhooks.send_due(db)      # L277 (bizWebhooks OFF: returns at once)
+        except Exception: log.exception("business webhooks failed"); db.rollback()
         finally: db.close()
 
 
@@ -222,3 +226,7 @@ def get_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(
     from .routes_feed import viewable_post
     publish_due(db)
     return post_json(db, viewable_post(db, pid[:40], u), u)
+
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_BASE["features"].setdefault("creatorCalendar", False); _META["creatorCalendar"] = ("glow", "vibeloop4", "normal", [])   # L988: a month view of my scheduled Drops (app only), OFF

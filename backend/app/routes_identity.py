@@ -126,6 +126,8 @@ class OtpReqIn(BaseModel): identifier: str = Field(min_length=3, max_length=200)
 @router.post("/auth/otp/request")
 def otp_request(b: OtpReqIn, req: Request, db: Session = Depends(get_db)):
     ident, ip = b.identifier.strip(), client_ip(req)
+    from .sign_in_masters import code_off
+    if code_off(db, resolve(db, ident)): raise HTTPException(403, "Code sign-in is switched off right now")      # R185 item 2
     from .auth_otp import detect, issue
     kind, norm = detect(ident)  # 400 for something that's neither a phone, an email nor an @ID
     if kind == "phone":  # #137: SMS code; unknown or unverified numbers get the same answer and nothing is sent
@@ -154,15 +156,9 @@ class OtpVerifyIn(BaseModel):
     identifier: str = Field(min_length=3, max_length=200); code: str = Field(min_length=1, max_length=10); ticket: str | None = Field(default=None, max_length=60)
     # Only for a sign-up that wasn't surely begun on this phone: whoever proves the address gives their own (SP.own_details)
     birthDate: str | None = Field(default=None, max_length=10); name: str | None = Field(default=None, max_length=60); handle: str | None = Field(default=None, max_length=21)
-@router.post("/auth/otp/verify")
-def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
-    ident, ip = b.identifier.strip(), client_ip(req)
-    from .auth_otp import one_name
-    enforce("otp_verify", one_name(ident), ip=ip)
-    bad = HTTPException(400, "Invalid or expired code")
+def _otp_candidates(db: Session, req: Request, b: OtpVerifyIn, ident: str, channel: str) -> list:
+    """The accounts this code may open, before the code is looked at (moved as it was from otp_verify: same holds, same order)."""
     from . import signup_proof as SP
-    from .auth_otp import detect
-    channel = "sms" if detect(ident)[0] == "phone" else "email"
     if channel == "email" and "@" in ident[1:]: SP.hold(db, ident); users = SP.accounts(db, ident)
     else:
         u = resolve(db, ident); users = [u] if u else []
@@ -172,12 +168,12 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     users = [a for a in users if (a.verified and (channel != "email" or not SP.by_phone_only(a))) or not a.verified and (not (a.password_hash or "!").startswith("!") or SP.begun_here(db, a, req, b.ticket))]
     # A phone proved earlier on a sign-up that isn't surely this one's may be a stranger's: the address's code alone doesn't finish it, or that phone could sign in to it.
     if channel == "email": users = [a for a in users if a.verified or not a.phone_verified or not (a.password_hash or "!").startswith("!") or SP.begun_here(db, a, req, b.ticket) == "sure"]
-    if not users: raise bad
-    r, u = SP.by_code(db, users, purpose="login", channel=channel, code=b.code); SP.use(r)
-    if channel == "sms":
-        from .phone_accounts import choice
-        if pick := choice(db, u, req): return pick      # several accounts with this number: the SMS alone opens none of them
-    if channel == "email" and r.target and r.target.lower() != u.email.lower(): db.rollback(); raise bad   # mailed to the address the account had; asked for while a change was on its way it isn't among the ones that change used up
+    return users
+
+
+def _otp_finish(db: Session, req: Request, b: OtpVerifyIn, u, channel: str, ip: str):
+    """After a right code: the sign-up checks, then the session or the second step (moved as it was from otp_verify: same order, same answers)."""
+    from . import signup_proof as SP
     if channel == "email": SP.own_details(db, u, req, b)      # begun elsewhere: date, name and @ID of whoever proves the address, never the stranger's
     SP.of_age(db, u)      # before a ticket for the second step, too
     if not u.verified and u.phone and not u.phone_verified and (u.password_hash or "!").startswith("!"):
@@ -195,6 +191,27 @@ def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
     return sign_in_or_challenge(db, u, req, "phone code" if channel == "sms" else "email code",
                                 {"user": {**user_json(u), "role": u.role}, "accounts": [user_json(a) for a in accounts], **login_extras(db, u)}, proved=True)
 
+
+@router.post("/auth/otp/verify")
+def otp_verify(b: OtpVerifyIn, req: Request, db: Session = Depends(get_db)):
+    ident, ip = b.identifier.strip(), client_ip(req)
+    from .auth_otp import one_name
+    enforce("otp_verify", one_name(ident), ip=ip)
+    from .sign_in_masters import code_off
+    if code_off(db, resolve(db, ident)): raise HTTPException(403, "Code sign-in is switched off right now")      # R185 item 2
+    bad = HTTPException(400, "Invalid or expired code")
+    from . import signup_proof as SP
+    from .auth_otp import detect
+    channel = "sms" if detect(ident)[0] == "phone" else "email"
+    users = _otp_candidates(db, req, b, ident, channel)
+    if not users: raise bad
+    r, u = SP.by_code(db, users, purpose="login", channel=channel, code=b.code); SP.use(r)
+    if channel == "sms":
+        from .phone_accounts import choice
+        if pick := choice(db, u, req): return pick      # several accounts with this number: the SMS alone opens none of them
+    if channel == "email" and r.target and r.target.lower() != u.email.lower(): db.rollback(); raise bad   # mailed to the address the account had; asked for while a change was on its way it isn't among the ones that change used up
+    return _otp_finish(db, req, b, u, channel, ip)
+
 @router.post("/auth/logout-all")
 def logout_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .session_end import end
@@ -208,7 +225,6 @@ def lookup(handle: str, u: M.User = Depends(current_user), db: Session = Depends
     if len(handle) > 30: raise HTTPException(400, "Invalid @ID")
     t = find_by_handle(db, handle)
     if not t or t.suspended or not (t.verified or t.id == u.id): raise HTTPException(404, "No one with that @ID")
-    from .v2common import pending_deletion_ids
     if t.id != u.id and t.id in __import__("app.v2common", fromlist=["pending"]).pending(db): raise HTTPException(404, "No one with that @ID")   # deletion waiting: as if gone
     friends = are_friends(db, u.id, t.id)
     from .leaving import hidden_from
@@ -271,6 +287,9 @@ def patch_profile(b: ProfilePatch, u: M.User = Depends(current_user), db: Sessio
         t = " ".join((d["tagline"] or "").split())
         if re.search(r"https?:|www\.|@|\.(com|in|net|org)\b", t, re.I): raise HTTPException(400, "Taglines can't contain links or @IDs — add links under Links")
         d["tagline"] = t
+    from .settings_registry import check_write
+    check_write(db, u, {**{f"profile.{k}": v for k, v in d.items() if k != "social_private"}, **({"profile.social_private": d["social_private"]} if d.get("social_private") is not None else {}),
+                        **({"user.last_seen_visible": d["last_seen_visible"]} if d.get("last_seen_visible") is not None else {})})      # VibeControl
     from .routes_profile import apply_v4_profile
     apply_v4_profile(db, u, d)
     private = d.pop("social_private", None)   # null is no answer: it must not make anybody public

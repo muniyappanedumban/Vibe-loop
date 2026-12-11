@@ -77,7 +77,7 @@ def test_brand_rules():
     for m, p in (("POST", "/business/brands"), ("PUT", "/business/brands/br_1"), ("POST", "/business/brands/br_1/archive")): assert need_for(m, p) == "brands.write"
     assert need_for("DELETE", "/business/brands/br_1") == "owner"                       # not listed → owner/admin only
     writers = {r for r, g in GRANTS.items() if "brands.write" in g}; readers = {r for r, g in GRANTS.items() if "brands.read" in g}
-    assert writers == {"owner", "admin", "campaign_manager", "manager"} and readers == set(GRANTS)
+    assert writers == {"owner", "admin", "campaign_manager", "manager", "marketing_manager"} and readers == set(GRANTS)      # marketing manager: R169 §9 (partnerHubRoles)
 
 def test_each_role_reads_what_its_pages_need(client, admin, riya):
     """The Ads Manager's menu follows `can`. Payments and the tax ID are only for roles that may see billing."""

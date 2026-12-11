@@ -1,4 +1,6 @@
+import { ConnectionsDesk } from './pages/ConnectionsDesk';
 import { AskWindow, ask, sure, tell } from './Ask';
+import { APP_SCREENS, ESSENTIAL_SCREENS } from './appScreens';
 import { Fragment, createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { MADE_BY } from './madeBy';
 import { featureOn, registryDefaults, type RegRow } from './switchState';
@@ -17,6 +19,7 @@ import { WorkPricing } from './pages/WorkPricing';
 import { AdsPricing } from './pages/AdsPricing';
 import { GamesDesk } from './pages/GamesDesk';
 import { SmartFilters } from './pages/SmartFilters';
+import { FilterManager } from './pages/FilterManager';
 import { SwitchDesk } from './pages/SwitchDesk';
 import { GameRewards } from './pages/GameRewards';
 import { Competitions } from './pages/Competitions';
@@ -58,6 +61,9 @@ import { AccessDesk } from './pages/AccessDesk';
 import { PublicWebsite } from './pages/PublicWebsite';
 import { ProfessionCertificates } from './pages/ProfessionCertificates';
 import { StudioAdmin } from './pages/StudioAdmin';
+import { ControlTower } from './pages/ControlTower';
+import { PostDesk } from './pages/PostDesk';
+import { SettingsRegistry } from './pages/SettingsRegistry';
 import { OneTapDesk } from './pages/OneTapDesk';
 import { ThemeModeration } from './pages/ThemeModeration';
 import { PrivacyControls } from './pages/PrivacyControls';
@@ -73,13 +79,17 @@ import { GrievanceDesk } from './pages/GrievanceDesk';
 import { PayoutRail, PayoutSend } from './pages/PayoutSend';
 import { IdeaBoard } from './pages/IdeaBoard';
 import { LegalDesk } from './pages/LegalDesk';
+import { CompanyLegal } from './pages/CompanyLegal';
 import { ReconDaily } from './pages/ReconDaily';
 import { AddonDesk } from './pages/AddonDesk';
 import { DisputesPage } from './pages/Disputes';
 import { GeoIndia } from './pages/GeoIndia';
 import { PayMethods } from './pages/PayMethods';
 import { BadgeDesk } from './pages/BadgeDesk';
+import { GlowTools } from './pages/GlowTools';
 import { MotionGraphics } from './pages/MotionGraphics';
+import { VibeMarks } from './pages/VibeMarks';
+import { HookTemplatesPage } from './pages/HookTemplates';
 import { MoneyPauses, RefundRequests } from './pages/RefundRequests';
 import { DisputeReview, LinePicker, type MediaLine } from './pages/MoneyReview';
 import { Translations } from './pages/Translations';
@@ -107,6 +117,7 @@ import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoj
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
 import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
+import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
 import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
@@ -115,6 +126,10 @@ import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { SectionsPage } from './pages/Sections';
 import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
+import { PinningPage } from './pages/Pinning';
+import { WordCardsPage } from './pages/WordCards';
+import { CampusCollegesPage } from './pages/CampusColleges';
+import { MatchVibesPage } from './pages/MatchVibes';
 import { MomentsSettingsPage } from './pages/MomentsSettings';
 import { OnboardingArtPage } from './pages/OnboardingArt';
 import { GifReviewPage } from './pages/GifReview';
@@ -131,16 +146,19 @@ import { limitRows } from './limitRows';
 import { PriceComparePage } from './pages/PriceCompare';
 import { MarketingPlansPage } from './pages/MarketingPlans';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
+import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm viewing for staff
 
 
 export const PAGES = [  // one page per line: new pages are new lines, so parallel PRs merge cleanly
   ['dashboard', 'Mission Control'],
   ['users', 'Members'],
   ['moderation', 'Mod Queue'],
+  ['connections', 'Friends & Connections'],
   ['payouts', 'Cashouts'],
   ['health', 'Vitals'],
   ['costs', 'What VibeLoop costs'],
   ['flags', 'Switchboard'],
+  ['pinning', 'Certificate pinning'],
   ['audit', 'Paper Trail'],
   ['privacy', 'Privacy Desk'],
   ['retention', 'Retention'],
@@ -152,12 +170,16 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['addondesk', 'Add-ons desk'],
   ['ideas', 'Ideas'],
   ['legaldesk', 'Business name & documents'],
+  ['companylegal', 'Company & legal details'],
   ['revenue', 'Revenue Pulse'],
   ['analytics', 'Pulse Analytics'],
   ['bi', 'Business Intel'],
   ['trends', 'Regional Trends'],
   ['feedsearch', 'Feed & Search'],
   ['sounds', 'Sound Library'],
+  ['wordcards', 'Word cards'],
+  ['campus', 'Campus colleges'],
+  ['matchvibes', 'Match Vibes'],
   ['moments', 'Zaps / Sparks'],
   ['obart', 'Onboarding Art'],
   ['gifs', 'GIF Review'],
@@ -187,7 +209,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['emergency', 'Emergency Info Access'],
   ['safetydesk', 'Safety Alerts & Rules'],
   ['childsafety', 'Child Safety'],
-  ['safetytools', 'Live Rooms, Sign-ups & Labels'],
+  ['safetytools', 'Livelane, Sign-ups & Labels'],
   ['wordrules', 'Word Lists & Limits'],
   ['openwork', 'Open Work'],
   ['accounttools', 'Account Tools'],
@@ -207,10 +229,14 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['personbilling', "One person's billing"],
   ['settingshealth', 'Settings health'],
   ['studioadmin', 'Studio Tools'],
+  ['controltower', 'VibeReach ControlTower'],
+  ['postdesk', 'Post desk'],
+  ['settingsregistry', 'Settings registry'],
   ['onetap', 'OneTap Orders'],
   ['themesmod', 'Shared Themes'],
   ['gamesdesk', 'Games'],
   ['smartfilters', 'Smart Filters'],
+  ['filtermanager', 'Filter Manager'],
   ['switchdesk', 'Switch Desk'],
   ['gamerewards', 'Game Rewards'],
   ['competitions', 'Competitions'],
@@ -260,7 +286,10 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['money', 'Money switches'],
   ['paymethods', 'Payment Methods'],
   ['badges', 'Badge Desk'],
+  ['glowtools', 'Glow staff tools'],
   ['motion', 'Motion & Graphics'],
+  ['vibemarks', 'Vibe Marks'],
+  ['hooks', 'Hook Templates'],
   ['plans', 'Backstage Pass'],
   ['countries', 'Country pricing'],
   ['boosts', 'Boosts'],
@@ -299,6 +328,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   websites: 'config.read',
   workdesk: 'moderation.read',
   moderation: 'moderation.read',
+  connections: 'moderation.read',
   payouts: 'payouts.read',
   kyc: 'finance.read',
   workpricing: 'finance.read',
@@ -313,8 +343,10 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   monetization: 'finance.read',
   sparkboost: 'marketing.read',
   flags: 'config.read',
+  pinning: 'security.read',
   gamesdesk: 'config.read',
   smartfilters: 'config.read',
+  filtermanager: 'config.read',
   switchdesk: 'config.read',
   settingsapprovals: 'config.read',
   gamerewards: 'finance.read',
@@ -332,6 +364,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   addondesk: 'moderation.read',
   ideas: 'support.read',
   legaldesk: 'privacy.read',
+  companylegal: 'config.read',
   revenue: 'finance.read',
   announcements: 'content.read',
   promocentre: 'marketing.read',
@@ -370,6 +403,9 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   personbilling: 'finance.read',
   settingshealth: 'config.read',
   studioadmin: 'config.read',
+  settingsregistry: 'config.read',      // R168: saving asks config.write on the server; counts ask analytics.read
+  postdesk: 'moderation.read',      // R94 AD3: browsing; taking down asks moderation on the server
+  controltower: 'adreview.read',      // the server asks perm("adreview"): read on GET
   emergency: 'users.read',   // as the server (emergency.py STAFF = perm("users")); approving needs a Super admin who isn't the asker
   onetap: 'support.read',
   themesmod: 'moderation.read',
@@ -401,6 +437,9 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   trends: 'analytics.read',
   feedsearch: 'config.read',
   sounds: 'content.read',
+  wordcards: 'content.read',
+  campus: 'content.read',
+  matchvibes: 'content.read',
   moments: 'config.read',
   obart: 'content.read',
   gifs: 'content.read',
@@ -416,7 +455,10 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   money: 'finance.read',
   paymethods: 'finance.read',
   badges: 'users.read',
+  glowtools: 'config.read',
   motion: 'config.read',
+  vibemarks: 'config.read',
+  hooks: 'config.read',
   plans: 'finance.read',
   countries: 'finance.read',
   boosts: 'marketing.read',
@@ -861,21 +903,21 @@ function Appeals() {
 
 /** Image/video preview for held media — fetched with the staff token (held files aren't public). */
 function HeldMedia({ url, kind }: { url: string; kind: string }) {
-  const [src, setSrc] = useState<string | null>(null); const [show, setShow] = useState(false);
+  const [src, setSrc] = useState<string | null>(null); const [show, setShow] = useState(false); const [calm] = useCalm();
   useEffect(() => { if (!show) return; let u = ''; fetch(API_URL + url, { headers: { Authorization: 'Bearer ' + getToken() } }).then(r => r.ok ? r.blob() : null).then(b => { if (b) { u = URL.createObjectURL(b); setSrc(u); } }); return () => { if (u) URL.revokeObjectURL(u); }; }, [show, url]);
   if (!show) return <button className="btn sm ghost" onClick={() => setShow(true)}>Show (blurred)</button>;
   if (!src) return <small className="muted">Loading…</small>;
-  return kind === 'video' ? <video src={src} controls style={{ maxWidth: 220, filter: 'blur(14px)' }} onClick={e => ((e.target as HTMLElement).style.filter = 'none')} />
-    : <img src={src} alt="held upload" style={{ maxWidth: 220, filter: 'blur(14px)', cursor: 'pointer' }} onClick={e => ((e.target as HTMLElement).style.filter = 'none')} />;
+  return kind === 'video' ? <HeldVideo src={src} label="held video" />
+    : <img src={src} alt="held upload" style={{ maxWidth: 220, filter: heldFilter(calm), cursor: 'pointer' }} onClick={e => ((e.target as HTMLElement).style.filter = 'none')} />;
 }
 /** A file of a case (evidence, proof): fetched with the staff token through the case, never by a plain link (it would open for whoever finds it). Shown blurred first. */
 function CaseFile({ url, label }: { url: string; label: string }) {
-  const [src, setSrc] = useState<{ u: string; kind: string } | null>(null); const [state, setState] = useState<'idle' | 'loading' | 'gone'>('idle');
+  const [calm] = useCalm(); const [src, setSrc] = useState<{ u: string; kind: string } | null>(null); const [state, setState] = useState<'idle' | 'loading' | 'gone'>('idle');
   useEffect(() => () => { if (src) URL.revokeObjectURL(src.u); }, [src]);
   const open = () => { setState('loading'); fetch(API_URL + url, { headers: { Authorization: 'Bearer ' + getToken() } }).then(r => r.ok ? r.blob() : null)
     .then(b => { if (!b) return setState('gone'); setSrc({ u: URL.createObjectURL(b), kind: b.type }); setState('idle'); }).catch(() => setState('gone')); };
-  if (src) return src.kind.startsWith('image/') ? <img src={src.u} alt={label} style={{ maxWidth: 220, filter: 'blur(14px)', cursor: 'pointer' }} onClick={e => ((e.target as HTMLElement).style.filter = 'none')} />
-    : src.kind.startsWith('video/') ? <video src={src.u} controls style={{ maxWidth: 220 }} /> : <a className="tag" href={src.u} download={label}>Download {label}</a>;
+  if (src) return src.kind.startsWith('image/') ? <img src={src.u} alt={label} style={{ maxWidth: 220, filter: heldFilter(calm), cursor: 'pointer' }} onClick={e => ((e.target as HTMLElement).style.filter = 'none')} />
+    : src.kind.startsWith('video/') ? <HeldVideo src={src.u} label={label} /> : <a className="tag" href={src.u} download={label}>Download {label}</a>;
   return <button className="btn sm ghost" disabled={state === 'loading'} onClick={open}>{state === 'loading' ? 'Loading…' : state === 'gone' ? 'Not available' : `Show ${label} (blurred)`}</button>;
 }
 type ScanRow = { looksLike?: string | null; id: string; owner: string; kind: string; mime: string; size: number; status: string; note: string | null; sha256: string | null; at: number; url: string };
@@ -1358,7 +1400,7 @@ const FEATURE_DESC: Record<string, string> = {
   moodCircle: 'Hush · Mood Circle (choose who sees a Mood, hide from, mute, report)', richReplies: 'Glow · Photo + VibeMoji comments', hoodWatch: 'Hush · Hood Watch (rules, join approvals, mod deletes, ban list)',
   shoppingTags: 'Glow · Shopping tags on Drops (tag your Stash products; needs Stash on)', broadcastChannels: 'Hush · Broadcast channels (one-to-many updates, no ads)',
   searchV2: 'Search v2 (typo-tolerant people, suggestions, history)', highlights: 'Blink archive + Glints', gifLibrary: 'GIFs from uploads (shared pack reviewed first)', blinkStickers: 'Blink stickers (quiz/slider/question/countdown/link)', wellbeing: 'Wellbeing (daily limit, breaks, bedtime, quiet mode)', copyrightFlow: 'Copyright reports + counter-notices', commentsV2: 'Comment edit + pin', notInterested: 'Not interested (feed)', watchEvents: 'View + watch-time tracking', drafts: 'Draft sync', audioPosts: 'Audio posts', sounds: 'Sound library', places: 'Places: location search, map previews, Nearby', orbit: 'Orbit Map: friend location sharing (off until privacy sign-off)',
-  feedDial: 'Glow · Feed Dial (users tune For You: Friends to Discover, Calm to Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
+  feedDial: 'Glow · Feed Dial (users tune Mix: Friends to Discover, Calm to Hype)', moodRing: 'Mood Ring (live Mood colours avatar rings)', echoes: 'Glow · Echo (10-second voice reactions on Drops)',
   hiddenVault: 'Hush · Hidden Vault (PIN-locked chats, decoy PIN)', blinkChains: 'Glow · Blink Chains (friends add frames to one group story)', canvasPosts: 'Glow · Canvas posts (audio + caption layers on a Drop)',
   watchParty: 'Hush · Watch-party (watch a Flick together in sync)', personas: 'Personas (public / Inner Circle / work faces)', videoRender: 'Glow · Video render worker (bake trim/speed, faststart, poster frames)', callsV2: 'Hush · Calls v2 (auto-reconnect on network drop, speaker/earpiece, in-call status)', darkroom: 'Glow · Darkroom (crop/rotate/flip, stickers, drawing on posts)', autoCaptions: 'Glow · Auto captions for video Drops (self-hosted whisper.cpp on the render worker; off until CPU is measured)', showNotReady: 'Show "not ready yet" notices (testers only)',
   dswitch: 'Social and Chat module switch', swipeWorlds: 'Swipe between Social and Chat', chatBubble: 'Floating chat bubble over Glow (off by default — the Glow and Hush switch is the chat entry)', post2chat: 'Share a post into a chat',
@@ -1366,14 +1408,15 @@ const FEATURE_DESC: Record<string, string> = {
   sendLater: 'Scheduled messages', polls: 'Polls in chats', fadeChat: 'Disappearing messages', chatLock: 'Lock a chat behind device auth', payouts: 'Creator payouts', paidLoops: 'Paid Loops', live: 'Live sessions',
   money: 'Money master switch (set from Money switches)', subscriptions: 'Backstage Pass plans', store: 'Stash creator store', tips: 'Props (tips)', ads: 'Boosts (sponsored cards)', platformFees: 'Platform fee on paid orders',
   blog: 'The Loopdown / Hush Notes (blog)', news: 'Fresh Wire (news)', appLinks: 'Get the Apps page', reviews: 'Reviews master switch', productReviews: 'Real Talk product reviews (needs Stash)', vouches: 'Vouches (creator reviews)', speakUp: 'Speak Up reports & tickets', promos: 'VibeLoop brand promos',
-  chatCopy: 'Hush · Copy & Paste', quickPolish: 'Hush · Quick Polish (on-device grammar)', phrasebook: 'Hush · Phrasebook (common phrases)', smartChips: 'Hush · Smart reply chips', slashCommands: 'Hush · Slash commands', mysteryDrop: 'Hush · Mystery Drop', togetherTimer: 'Hush · Together Timer', placeDrop: 'Hush · Place Drop (location card)', partyChat: 'Hush · Party Chat (24h group)', readAloud: 'Hush · Read Aloud', chatExport: 'Hush · Chat export', hopBack: 'Hop Back between modules', hopShare: 'Hop Share to latest chat', outbox: 'Offline Outbox', fileDrop: 'Hush · File Drop (1 GB)', lenses: 'Glow · Vibe Lenses', autoEdit: 'Glow · Auto Edit for video', miniVote: 'Glow · Mini Vote polls', pin3: 'Glow · Pin 3', saveStack: 'Glow · Save Stack', loveTrail: 'Glow · Love Trail', moodDrop: 'Mood Drop', emojiSuggest: 'Emoji suggestions while typing',
+  chatCopy: 'Hush · Copy & Paste', quickPolish: 'Hush · Quick Polish (on-device grammar)', phrasebook: 'Hush · Phrasebook (common phrases)', smartChips: 'Hush · Smart reply chips', slashCommands: 'Hush · Slash commands', mysteryDrop: 'Hush · Mystery Drop', togetherTimer: 'Hush · Together Timer', placeDrop: 'Hush · Place Drop (location card)', partyChat: 'Hush · Party Chat (24h group)', readAloud: 'Hush · Read Aloud', chatExport: 'Hush · Chat export', hopBack: 'Hop Back between modules', hopShare: 'Hop Share to latest chat', outbox: 'Offline Outbox', fileDrop: 'Hush · File Drop (1 GB)', lenses: 'Glow · Vibe Tints', autoEdit: 'Glow · Auto Edit for video', miniVote: 'Glow · Mini Vote polls', pin3: 'Glow · Pin 3', saveStack: 'Glow · Save Stack', loveTrail: 'Glow · Love Trail', moodDrop: 'Mood Drop', emojiSuggest: 'Emoji suggestions while typing',
   realtime: 'Realtime gateway (live messages over WebSocket)', readReceipts: 'Read receipts (seen ticks)', typing: 'Typing indicators', voiceNotes: 'Voice notes in chats', calls: 'Voice & video calls (WebRTC)', push: 'Push notifications (Expo)',
-  e2ee: 'End-to-end encryption (1:1 text, only when both devices have keys)', snaps: 'Zaps (view-once photo drops)', storyViewers: 'Story viewers list', followRequests: 'Follow requests for private accounts', liveCamera: 'Live camera with lens overlays', demoMode: 'Offline demo button on sign-in', chatMedia: 'Hush · Photos & videos in chats', moodMedia: 'Hush · Photo & video Moods', hushSettings: 'Hush · Control Room (Hush settings)',
+  e2ee: 'End-to-end encryption (1:1 text, only when both devices have keys)', snaps: 'Zaps (view-once photo drops)', storyViewers: 'Blink viewers list', followRequests: 'Follow requests for private accounts', liveCamera: 'Live camera with lens overlays', demoMode: 'Offline demo button on sign-in', chatMedia: 'Hush · Photos & videos in chats', moodMedia: 'Hush · Photo & video Moods', hushSettings: 'Hush · Control Room (Hush settings)',
 };
-const SCREEN_KEYS = ['Home', 'Explore', 'Create', 'Motion', 'Profile', 'Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'NewLoop', 'LoopDetail', 'FanReact', 'Archive', 'Copilot', 'Editor', 'Audio', 'Memory',
+const SCREEN_TABS = ['Home', 'Explore', 'Create', 'Motion', 'Profile', 'Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'NewLoop', 'LoopDetail', 'FanReact', 'Archive', 'Copilot', 'Editor', 'Audio', 'Memory',
   'ReleaseGate', 'Earnings', 'Payout', 'Notifications', 'Settings', 'Loops', 'Library', 'Sparks', 'NewPost', 'Vault', 'ChatThread', 'Search', 'Live', 'Emoji', 'Features', 'Growth', 'Trust', 'Learn',
   'SettingsHub', 'ChatRoom', 'NewChat', 'ShareToChat', 'ChatSearch', 'Starred', 'MyCode', 'StatusCompose', 'StatusView', 'CreateTown', 'TownRoom', 'ChangeHandle', 'ChatSecurity', 'LanguageRegion',
   'BubbleMojiGallery', 'Accounts', 'CreatorHub', 'CreateHub'];
+const SCREEN_KEYS = [...new Set([...SCREEN_TABS, ...APP_SCREENS])];   // R160: every screen of the app, the tabs first
 const SCREEN_DESC: Record<string, string> = { CreatorHub: 'Creator Studio dashboard', CreateHub: 'Creator Tools', Vault: 'Keepers' };
 const navDef = (xs: [string, string, string][]) => xs.map(([key, label, icon], i) => ({ key, label, icon, enabled: true, order: i + 1 }));
 /** Mirrors the server's built-in BASE (backend/app/config_resolver.py) so the editor can show inherited values. */
@@ -1635,14 +1678,14 @@ function ScreensPage() {
   const e = useLayerEditor();
   const [q, setQ] = useState('');
   return <Gate rs={e.rs}>{() => <>
-    <LayerBar e={e} note="A screen that is off is hidden in the app and its API routes return 403 where enforced (Payout, Towns, Vibes)." />
+    <LayerBar e={e} note="A screen that is off is hidden in the app. Its server routes close only through the feature switch it belongs to (Features page). Account, safety, law and money-owed screens are always on." />
     <Card title={`Screens · ${SCREEN_KEYS.length}`} extra={<div className="row"><Pill tone="red">{SCREEN_KEYS.filter(k => e.eff.screens[k] === false).length} off</Pill><Search v={q} set={setQ} ph="Filter screens…" /></div>}>
       {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>Language layers can’t switch screens. Pick base, a country, zone or slab.</span></div>}
       <div className="sgrid">{SCREEN_KEYS.filter(k => (k + ' ' + (SCREEN_DESC[k] ?? '')).toLowerCase().includes(q.toLowerCase())).map(k => {
         const on = e.eff.screens[k] !== false; const set = e.draft.screens && k in e.draft.screens;
         return <div key={k} className={'stile' + (on ? '' : ' off') + (set ? ' set' : '')} data-screen={k}>
           <div className="grow"><b>{k}</b>{SCREEN_DESC[k] && <small>{SCREEN_DESC[k]}</small>}<small>{set ? <button className="linkbtn" onClick={() => e.upd(d => { delete d.screens[k]; })}>this layer · clear</button> : 'inherited'}</small></div>
-          <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.screens = { ...(d.screens ?? {}), [k]: !on }; })} /></div>;
+          {ESSENTIAL_SCREENS.includes(k) ? <Pill tone="gray">always on</Pill> : <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.screens = { ...(d.screens ?? {}), [k]: !on }; })} />}</div>;
       })}</div>
     </Card>
   </>}</Gate>;
@@ -1932,7 +1975,7 @@ function DashConfig() {
 
 /* ===================== Money & growth (v3) ===================== */
 type MoneySettings = { money: boolean; subscriptions: boolean; store: boolean; tips: boolean; ads: boolean; platformFees: boolean; feePercent: number; minPayout: number; currency: string };
-type PlanRow = { features?: string[]; id?: string; name: string; perks: string[]; period: 'month' | 'year'; prices: Record<string, number>; active: boolean; demo?: boolean; sort: number };
+type PlanRow = { features?: string[]; id?: string; name: string; perks: string[]; period: 'month' | 'quarter' | 'year'; prices: Record<string, number>; active: boolean; demo?: boolean; sort: number };
 type CountryPricing = Record<string, { currency: string; symbol: string }>;
 type AdRow = { id?: string; title: string; body: string; cta: string; url: string; sponsor: string; places: string[]; active: boolean; demo?: boolean; impressions?: number };
 type AdSlabs = Record<string, { enabled: boolean; places: string[]; frequency: number }>;
@@ -1963,7 +2006,7 @@ function CashFlowPage() {
         <Kpi label="Platform income" value={paise(t.platform)} sub="Fees + Backstage Pass" tone={t.platform ? 'good' : ''} />
         <Kpi label="Paid orders" value={String(i.paidOrders)} sub={`${i.pending} awaiting payment`} />
         <Kpi label="Active Backstage Passes" value={String(i.activeSubscriptions)} sub={paise(t.subs) + ' collected'} />
-        <Kpi label="Boost impressions" value={i.adImpressions.toLocaleString('en-IN')} sub="Ad income ₹0 · no paid booking yet" />
+        <Kpi label="Boost impressions" value={i.adImpressions.toLocaleString('en-IN')} sub={t.ads ? `Ad income ${paise(t.ads)} (when delivered)` : 'No ad income yet'} />
       </div>
       <div className="grid g2-1">
         <Card title="Income by day" extra={<LivePill />}>{i.byDay.length ? <div className="vbars">{i.byDay.slice(-14).map(d => <div key={d.day}><span className="num">{paise(d.fees + d.subs)}</span><i style={{ height: ((d.fees + d.subs) / max) * 160 }} /><small>{d.day.slice(5)}</small></div>)}</div>
@@ -2028,7 +2071,7 @@ function PlansPage() {
       <PendingPlans onChanged={() => { pl.reload(); }} />
       {d.map((p, i) => <div key={p.id ?? i} className="card fsec">
         <div className="row"><input aria-label="Plan name" value={p.name} onChange={e => set(i, { name: e.target.value })} />{p.demo && <Demo />}
-          <select aria-label="Period" value={p.period} onChange={e => set(i, { period: e.target.value as 'month' | 'year' })}><option value="month">per month</option><option value="year">per year</option></select>
+          <select aria-label="Period" value={p.period} onChange={e => set(i, { period: e.target.value as PlanRow['period'] })}><option value="month">per month</option><option value="quarter">per quarter</option><option value="year">per year</option></select>
           <Toggle label="Active" on={p.active} onClick={() => set(i, { active: !p.active })} /><span className="muted small">{p.active ? 'active' : 'inactive'}</span>
           <button className="iconbtn sm" aria-label="Remove plan" onClick={() => setD(d.filter((_, j) => j !== i))}><Icon name="x" size={13} /></button></div>
         {p.id ? <PlanForBusiness p={p} set={f => set(i, { features: f })} /> : null}
@@ -2856,7 +2899,7 @@ GUIDES.push(
     <>In Push Center enter a member’s user id and press <b>Send test</b>; the result and any Expo error appear in Recent sends.</>] },
 );
 /** §05 sidebar: group headers in spec order, a filter box and starred favourites (kept on this browser). */
-function SideNav({ pages, slug, badge }: { pages: (readonly [string, string])[]; slug: string; badge: Partial<Record<string, number>> }) {
+function SideNav({ pages, slug, badge, v2 = false }: { pages: (readonly [string, string])[]; slug: string; badge: Partial<Record<string, number>>; v2?: boolean }) {
   const [f, setF] = useState(''); const [favs, setFavs] = useState<string[]>(loadFavs);
   const toggle = (k: string) => { const n = favs.includes(k) ? favs.filter(x => x !== k) : [...favs, k]; setFavs(n); saveFavs(n); };
   const ql = f.trim().toLowerCase();
@@ -2867,7 +2910,7 @@ function SideNav({ pages, slug, badge }: { pages: (readonly [string, string])[];
   return <nav>
     <input className="navfilter" aria-label="Filter admin pages" placeholder="Find a page…" value={f} onChange={e => setF(e.target.value)} />
     {fav.length ? <><h6 className="navh">Favourites</h6>{fav.map(link)}</> : null}
-    {[...NAV_GROUPS, 'Other' as const].map(g => { const items = shown.filter(([k]) => groupOf(k) === g); return items.length ? <Fragment key={g}><h6 className="navh">{g}</h6>{items.map(link)}</Fragment> : null; })}
+    {(v2 ? [...V2_GROUPS, 'Other' as const] : [...NAV_GROUPS, 'Other' as const]).map(g => { const items = shown.filter(([k]) => (v2 ? v2GroupOf(k) : groupOf(k)) === g); return items.length ? <Fragment key={g}><h6 className="navh">{g}</h6>{items.map(link)}</Fragment> : null; })}
   </nav>;
 }
 
@@ -2968,10 +3011,12 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   addondesk: AddonDesk,
   ideas: IdeaBoard,
   legaldesk: LegalDesk,
+  companylegal: CompanyLegal,
   features: Features,
   feedsearch: FeedSearch,
   finance: FinancePage,
   flags: Flags,
+  pinning: PinningPage,
   geo: GeoIndia,
   grievance: GrievanceDesk,
   helpcentre: HelpCentre,
@@ -2992,13 +3037,17 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   location: LocationPage,
   travel: TravelPage,
   moderation: Moderation,
+  connections: ConnectionsDesk,
   money: MoneyPage,
   navigation: NavigationPage,
   otp: OtpPage,
   pages: PagesPage,
   paymethods: PayMethods,
   badges: BadgeDesk,
+  glowtools: GlowTools,
   motion: MotionGraphics,
+  vibemarks: VibeMarks,
+  hooks: HookTemplatesPage,
   payouts: Payouts,
   plans: PlansPage,
   plugs: PlugsPage,
@@ -3019,6 +3068,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   adspricing: AdsPricing,
   gamesdesk: GamesDesk,
   smartfilters: SmartFilters,
+  filtermanager: FilterManager,
   switchdesk: SwitchDesk,
   gamerewards: GameRewards,
   competitions: Competitions,
@@ -3052,6 +3102,9 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   personbilling: PersonBilling,
   settingshealth: SettingsHealth,
   studioadmin: StudioAdmin,
+  controltower: ControlTower,
+  postdesk: PostDesk,
+  settingsregistry: SettingsRegistry,
   onetap: OneTapDesk,
   themesmod: ThemeModeration,
   privacyctl: PrivacyControls,
@@ -3065,6 +3118,9 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   settings: SettingsPage,
   slabs: SlabsPage,
   sounds: SoundsPage,
+  wordcards: WordCardsPage,
+  campus: CampusCollegesPage,
+  matchvibes: MatchVibesPage,
   moments: MomentsSettingsPage,
   obart: OnboardingArtPage,
   gifs: GifReviewPage,
@@ -3116,6 +3172,8 @@ function Console() {
   const mp = useApi<MyPerms>('/admin/me/permissions');
   const can = (k: string) => !PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => !!mp.data?.perms.includes(x));   // a|b: either
   const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k));
+  // Admin Manager V2: the server switch adminLayoutV2 (config base features, OFF unless the owner turns it on). Strict: only true counts.
+  const layers = useApi<LayersRes>('/admin/config/layers'); const v2 = layers.data?.layers.base?.features?.adminLayoutV2 === true;
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
   const View = VIEWS[slug];
   const title = PAGES.find(p => p[0] === slug)![1];
@@ -3126,7 +3184,7 @@ function Console() {
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <aside className="side" aria-label="Admin navigation">
         <div className="brand"><Logo /><div><b>VibeLoop</b><small>Admin</small></div></div>
-        <SideNav pages={pages} slug={slug} badge={badge} />
+        <SideNav pages={pages} slug={slug} badge={badge} v2={v2} />
         <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
         <p className="madeby side-madeby">{MADE_BY.crafted}</p>
       </aside>
@@ -3221,7 +3279,14 @@ function useFeatureSwitches() {
   const reg = useApi<RegRow[]>('/admin/features/registry');
   const base = layers.data?.layers.base ?? {};
   const on = (k: string) => featureOn(base.features?.[k], k, reg.data);     // unset = the registry default, never assumed ON (R94 J3v2)
-  const flip = (k: string, label: string) => run(() => api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...(base.features ?? {}), [k]: !on(k) } } }), `${label} ${on(k) ? 'switched off' : 'switched on'} for everyone`, layers.reload);
+  // Admin Manager V2: a sensitive switch asks for a reason first; the reason goes with the save (?why=) and into the audit line.
+  const v2 = layers.data?.layers.base?.features?.adminLayoutV2 === true;
+  const flip = async (k: string, label: string) => {
+    let why = '';
+    const sens = reg.data?.find(x => x.key === k)?.sensitivity;
+    if (v2 && sens && sens !== 'normal') { const r = await ask(`Why change “${label}” for everyone? (kept in the audit log)`); if (!r || r.trim().length < 3) return; why = r.trim().slice(0, 300); }   // the server caps the reason at 300
+    run(() => api(`/admin/config/base${why ? '?why=' + encodeURIComponent(why) : ''}`, { method: 'PUT', body: { ...base, features: { ...(base.features ?? {}), [k]: !on(k) } } }), `${label} ${on(k) ? 'switched off' : 'switched on'} for everyone`, layers.reload);
+  };
   const sw = (k: string, label: string) => <span className="row fsw"><span className="small muted">{label}</span><Toggle label={label} on={on(k)} onClick={() => flip(k, label)} disabled={busy || !layers.data || !reg.data} /></span>;
   return { layers, on, sw, base };
 }
@@ -3362,7 +3427,7 @@ type TicketList = { items: TicketRow[]; counts: Record<string, number>; urgentOp
 /** IT Rules 2021 grievance timers from the API (ack 24h; resolve 7d, removal 36h, intimate imagery 2h, legal orders 3h). */
 type TicketSla = { ackDueAt: number; ackAt: number | null; resolveDueAt: number; resolvedAt: number | null; ackOverdue: boolean; resolveOverdue: boolean; windowHours: number };
 const slaLate = (t: TicketRow) => !!t.sla && !['actioned', 'closed'].includes(t.status) && (t.sla.ackOverdue || t.sla.resolveOverdue);
-const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'grievance', 'intimate_imagery', 'child_safety', 'legal_order', 'account_recovery', 'other'];
+const SU_CATS = ['harassment', 'violation', 'complaint', 'collab_dispute', 'scam', 'impersonation', 'self_harm', 'grievance', 'intimate_imagery', 'deepfake', 'child_safety', 'legal_order', 'account_recovery', 'other'];
 const PRI_TONE: Record<string, string> = { urgent: 'red', high: 'amber', normal: 'gray' };
 const SU_STATUS_TONE: Record<string, string> = { open: 'amber', reviewing: 'violet', actioned: 'mint', closed: 'gray' };
 const nice = (s: string) => s.replace('_', ' ');

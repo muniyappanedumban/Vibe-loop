@@ -13,6 +13,7 @@ import { useVoiceRecorder } from '../chat/VoiceNote';
 import { uploadMedia } from '../lib/uploads';
 import { ReadAloud } from '../components/ReadTranslate';
 import { chatbotOn, followable, type Line, type SaathiReply } from '../lib/saathi';
+import { Mo } from '../lib/motionKit';
 
 const LANGS: [string, string][] = [['en', 'English'], ['hi', 'हिन्दी'], ['ta', 'தமிழ்']];
 
@@ -21,6 +22,7 @@ export function Saathi({ navigation, route }: any) {
   const [cid, setCid] = useState<string | null>(null); const [lines, setLines] = useState<Line[]>([]); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null); const [ticket, setTicket] = useState<string | null>(null);
   const [sure, setSure] = useState(false); const [lang, setLang] = useState('en'); const { toast, show } = useToast();
+  const srcOn = useConfig(x => (x.cfg.features as any).saathiSources === true); const suggestOn = useConfig(x => (x.cfg.features as any).saathiSuggest === true); const [openSrc, setOpenSrc] = useState<number | null>(null);   // both OFF
   // Nothing is stored until the first question: the conversation starts on the first Send.
   const start = (): Promise<string> => cid ? Promise.resolve(cid) : call<any>('POST', '/assistant/conversations', { module, lang }).then(c => { setCid(c.id); return c.id as string; });
   useEffect(() => { setLines([{ from: 'saathi', text: 'Hi, I’m Saathi, an automated helper. Ask me about your account, privacy, payments or support.' }]); }, [module]);
@@ -41,7 +43,9 @@ export function Saathi({ navigation, route }: any) {
       <Ev motionKey="both.answer_reveal" kind="rise" when={l.from === 'saathi' && i > 0}><Text style={{ color: C.ink }}>{l.text}</Text></Ev>
       {l.from === 'saathi' ? <ReadAloud text={l.text} lang={lang} /> : null}
       {l.notSent ? <Text style={[T.tiny, { color: C.danger }]}>{$t("app.screens.Saathi.not_sent", "Not sent")}</Text> : null}
-      {(l.articles ?? []).map(a => <Row key={a.slug} icon="book" title={a.title} onPress={() => navigation.navigate('HelpArticle', { slug: a.slug })} />)}
+      {srcOn && (l.articles ?? []).length ? <Chip label={`${openSrc === i ? 'Hide' : 'Show'} sources (${l.articles!.length})`} onPress={() => setOpenSrc(openSrc === i ? null : i)} /> : null}
+      {!srcOn || openSrc === i ? <Mo motionKey="both.r72_shared_saathi_source_expand" now={srcOn}>{(l.articles ?? []).map(a => <Row key={a.slug} icon="book" title={a.title} onPress={() => navigation.navigate('HelpArticle', { slug: a.slug })} />)}</Mo> : null}
+      {suggestOn && l.from === 'saathi' && i === lines.length - 1 && i > 0 && (l.articles ?? []).length ? <Mo motionKey="both.r72_shared_saathi_chips_suggest"><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{l.articles!.slice(0, 3).map(a => <Chip key={a.slug} label={`More about ${a.title}`} onPress={() => setTxt(`Tell me more about ${a.title}`)} />)}</View></Mo> : null}
       {(l.actions ?? []).filter(followable).map(a => <Btn key={a.route} small kind="ghost" title={a.label} onPress={() => navigation.navigate(a.route, { module })} style={{ marginTop: 6 }} />)}
       {l.offerHandover && !ticket ? <Btn small kind="ghost" title={sure ? 'Yes, share this chat with our team' : 'Talk to a person'} onPress={() => (sure ? handover() : setSure(true))} style={{ marginTop: 6 }} /> : null}
     </Card>)}
@@ -57,7 +61,7 @@ export function Saathi({ navigation, route }: any) {
 
 // Voice typing (EM-09-003): hold-free tap to record, tap again to stop; the server's own whisper turns it into text you
 // can check and edit before asking. The clip is deleted on the server right after. Off when features.speechInput is off.
-function VoiceAsk({ onText }: { onText: (t: string) => void }) {
+export function VoiceAsk({ onText, levelsKey }: { onText: (t: string) => void; /** a motion key: small bars beside the button while it records */ levelsKey?: string }) {
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const rec = useVoiceRecorder(async f => {
     setBusy(true);
@@ -67,5 +71,6 @@ function VoiceAsk({ onText }: { onText: (t: string) => void }) {
   }, m => show(m, 'err'));
   if (!feature('speechInput') || !online()) return null;
   return <View style={{ marginBottom: 6 }}>
-    <Btn small kind="ghost" icon="mic" disabled={busy} title={busy ? 'Listening back…' : rec.on ? 'Stop and type it in' : 'Speak your question'} onPress={() => (rec.on ? rec.stop(true) : rec.start())} />{toast}</View>;
+    <Btn small kind="ghost" icon="mic" disabled={busy} title={busy ? 'Listening back…' : rec.on ? 'Stop and type it in' : 'Speak your question'} onPress={() => (rec.on ? rec.stop(true) : rec.start())} />
+    {levelsKey && rec.on ? <Mo motionKey={levelsKey} now><View accessibilityLabel="Recording" style={{ flexDirection: 'row', gap: 3, alignItems: 'flex-end', height: 16, marginTop: 6 }}>{[8, 14, 10, 16, 6].map((h, k) => <View key={k} style={{ width: 4, height: h, borderRadius: 2, backgroundColor: C.danger }} />)}</View></Mo> : null}{toast}</View>;
 }

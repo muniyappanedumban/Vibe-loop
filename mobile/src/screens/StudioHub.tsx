@@ -18,7 +18,7 @@ export function StudioHub({ navigation }: any) {
     // composer). Admin switches hide a module's entry.
     ['Start something', [
       { title: 'Drop', sub: 'Photo, video, text, poll or carousel post', icon: 'image', route: 'NewPost' },
-      { title: 'Blink', sub: 'A 24-hour story', icon: 'spark', route: 'NewPost', params: { mode: 'story' } },
+      { title: 'Blink', sub: 'A photo or video for 24 hours', icon: 'spark', route: 'NewPost', params: { mode: 'story' } },
       { title: 'Hush group', sub: 'Pick friends, then share a QR invite from Group info', icon: 'users', route: 'NewChat', chat: true },
       { title: 'Hood', sub: 'A community with rooms and rules', icon: 'users', route: 'CreateTown', chat: true },
       { title: 'Live', sub: 'Go live on Glow', icon: 'live', route: live ? 'Live' : undefined },
@@ -26,7 +26,7 @@ export function StudioHub({ navigation }: any) {
       { title: 'Ad campaign', sub: !ads && adsRemark ? adsRemark : 'Promote your business on Glow', icon: 'chart', route: ads ? 'BusinessCampaignNew' : undefined, note: !ads && !!adsRemark },
     ]],
     ['Sounds', [{ title: 'Audio Studio', sub: 'Trending sounds, your recordings, use a sound on your next Drop', icon: 'music', route: sounds ? 'Audio' : undefined }]],
-    ['Edit', [{ title: 'New Drop', sub: 'Crop, rotate, 47 lenses incl. festival presets, light, your saved presets', icon: 'image', route: 'NewPost' },
+    ['Edit', [{ title: 'New Drop', sub: 'Crop, rotate, 47 tints incl. festival presets, light, your saved presets', icon: 'image', route: 'NewPost' },
               { title: 'Join clips', sub: 'Trim and join 2–10 of your videos into one', icon: 'film', route: 'JoinClips' },
               { title: 'Studio effects', sub: 'Audiogram, image to motion, freeze frame, lower third, counter', icon: 'film', route: 'StudioFx' },
               { title: 'Studio tools', sub: 'Save in another quality or format, cut a video or a sound', icon: 'film', route: tools ? 'StudioTools' : undefined }]],

@@ -149,7 +149,7 @@ class Post(Base):
     likes_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))   # R44: the author turned likes off
     comments_off: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     author_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True); kind: Mapped[str] = mapped_column(String(20))
-    __table_args__ = (Index("ix_posts_author_at", "author_id", "at"),)
+    __table_args__ = (Index("ix_posts_author_at", "author_id", "at"), Index("ix_posts_lang_at", "lang", "at"))
     text: Mapped[str] = mapped_column(Text); hue: Mapped[int] = mapped_column(Integer, default=200); mood: Mapped[str] = mapped_column(String(30), default="Happy")
     interest: Mapped[str] = mapped_column(String(30), default="Life"); place: Mapped[str | None] = mapped_column(String(120), nullable=True)
     bg: Mapped[str | None] = mapped_column(String(20), nullable=True); slides: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -168,6 +168,7 @@ class Post(Base):
     poll: Mapped[dict | None] = mapped_column(JSON, nullable=True); pinned_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     # multi-photo posts: ordered [{url, kind}] of the author's uploads; scheduled posts: publish_at set until published (hidden from others)
     media: Mapped[list | None] = mapped_column(JSON, nullable=True); publish_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
+    lang: Mapped[str | None] = mapped_column(String(8), nullable=True)   # L1151 Language Pulse: the text's script at create time (language_pulse.detect); older posts None
 
 class PostReaction(Base):
     __tablename__ = "post_reactions"
@@ -358,6 +359,8 @@ class ChatMsg(Base):
     enc: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # v6 E2EE {v,nonce,box,senderKey} — opaque, never logged
     # P02/P18: {"fwd": how often it was passed on (a count, never by whom), "hist": the last 5 earlier texts [{t, at}]}; goes with the text (_no_meta)
     meta: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    thread_root: Mapped[str | None] = mapped_column(String(40), nullable=True)   # R164 threads: the message this reply belongs under (groupThreads)
+    topic: Mapped[str | None] = mapped_column(String(24), nullable=True)         # R164 topics inside one group (groupTopics)
     __table_args__ = (Index("ix_chat_messages_conv_at", "conv_id", "at"), Index("ix_chat_messages_meta_sender", "sender", postgresql_where=sql_text("meta IS NOT NULL")))
 
 @event.listens_for(ChatMsg.deleted, "set")
@@ -892,6 +895,8 @@ Index("ix_notices_at", Notice.at, postgresql_using="brin")
 Index("ix_spark_views_viewer_at", SparkView.viewer_id, SparkView.at)
 Index("ix_chat_messages_send_at", ChatMsg.send_at, postgresql_where=text("send_at IS NOT NULL"))            # asked every 10 seconds: what is due
 Index("ix_chat_messages_sender_at", ChatMsg.sender, ChatMsg.at)      # the spam check of every first message, the storage page
+Index("ix_chat_messages_thread", ChatMsg.conv_id, ChatMsg.thread_root, ChatMsg.at, postgresql_where=text("thread_root IS NOT NULL"))      # R164: one thread, newest last
+Index("ix_chat_messages_topic", ChatMsg.conv_id, ChatMsg.topic, ChatMsg.at, postgresql_where=text("topic IS NOT NULL"))      # R164: one topic of a group
 Index("ix_chat_messages_expires_at", ChatMsg.expires_at, postgresql_where=text("expires_at IS NOT NULL"))
 Index("ix_media_uses_ref_place", MediaUse.ref_id, MediaUse.place)
 Index("ix_users_created_at", User.created_at)

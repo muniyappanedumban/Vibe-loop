@@ -90,3 +90,15 @@ def test_a_sound_among_the_photos(client, riya, monkeypatch):
     monkeypatch.setitem(BASE["features"], "audioSlides", False); cache.clear()          # OFF again: what is in the post may stay, nothing new comes in
     edit = lambda *urls: client.patch(f"/posts/{r.json()['id']}", headers=riya, json={"media": [{"url": x} for x in urls]}).status_code  # noqa: E731
     assert edit(pic, snd) == 200 and edit(pic, _audio("slidenew")) == 400
+
+
+def test_post_sound_page(client, riya):
+    """R72 slice 3: a Drop's sound and the Drops using it; a Drop without a catalogue sound says so."""
+    sid = client.post("/sounds", headers=riya, json={"mediaUrl": _audio("snda9"), "title": "Rain Tap", "genre": "lofi"}).json()["id"]
+    pid = client.post("/posts", headers=riya, json={"kind": "thought", "text": "rain", "sound": sid}).json()["id"]
+    got = client.get(f"/posts/{pid}/sound", headers=riya)
+    assert got.status_code == 200, got.text
+    assert got.json()["sound"]["id"] == sid and got.json()["posts"][0]["id"] == pid
+    bare = client.post("/posts", headers=riya, json={"kind": "thought", "text": "no sound"}).json()["id"]
+    assert client.get(f"/posts/{bare}/sound", headers=riya).status_code == 404
+    assert client.get("/posts/nope/sound", headers=riya).status_code == 404

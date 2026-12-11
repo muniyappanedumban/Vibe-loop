@@ -12,6 +12,8 @@ hush.pacts|C|Groups|hush.packingKits makes Pacts; hush.shopList|S
 hush.tab|C|Groups|hush.sharedBudget, hush.expenseCards|amounts of money people owe; no money moves
 hush.safeArrival|B|Messages|hush.silentCheck|safety: a missed alert matters; location is not collected
 glow.vibeMeter|B|Feed|glowLikes, glow.reactions|S
+musicSticker|Music sticker|Put one of our own sounds on a Blink, with small moving bars
+wordCards|Word cards|Word cards that turn to another Indian language, added by the team
 glow.streakGarden|C|Extensions|hush.chatStreak, hush.habitBuddies|may push people to come back daily
 glow.microChallenges|B|Communities|glow.photoPrompt, glow.dailyDoodle, competitions|public posts
 glow.spotlightWall|B|Explore|socOriginals (60-Second Fame)|chosen by staff
@@ -107,6 +109,48 @@ hush.pollOfPlans|B|Groups|hush.planBoard, hush.deadlinePolls|S
 
 # Every other switch. [category | place] heads a group; then key | name | what it is for
 REST = """
+[B|Studio]
+greenScreen|Green screen|Your own picture behind you in a video filmed in front of a plain green or blue background, made on our server
+slowMagic|Slow Magic|Slow down or speed up one part of your own video, with an optional ease in and out
+stitch|Stitch|Start your video with up to 5 seconds of someone else's public one, when they allow it
+avatarMaker|Avatar maker|Draw your own avatar from parts; the picture is made on our server and stays yours
+faceLenses|Face tints|Drawn tints that follow your face on the front camera; the face is found on the phone only
+faceLens_shades|Face tint: shades|Sunglasses on your eyes (needs Face tints)
+faceLens_crown|Face tint: crown|A crown above your head (needs Face tints)
+faceLens_catEars|Face tint: cat ears|Cat ears on your head (needs Face tints)
+faceLens_bindi|Face tint: bindi|A bindi between your eyes (needs Face tints)
+faceLens_moustache|Face tint: moustache|A moustache above your mouth (needs Face tints)
+faceLens_halo|Face tint: halo|A halo over your head (needs Face tints)
+faceLens_flowerCrown|Face tint: flower crown|A ring of flowers on your head (needs Face tints)
+faceLens_stars|Face tint: stars|Little stars over your head (needs Face tints)
+snapLooks|Zap looks|A Zap keeps its tint, words and town when it reaches the other person
+[B|Explore]
+spotlight|Stage|The most-watched short videos of the last days, never paid for
+friendMap|Friend map|Friends who share their place with you, drawn around you by rough distance only
+loopSeasonal|Festival Loop templates|A festival template for Loops while the team's festival theme is live
+[B|Profile]
+snapScore|Zap count|How many Zaps you sent and got; you choose who may see it
+profileSong|Profile song|One of our own sounds on your profile
+profileThemes|Profile looks|Colours and layout for your own profile
+homeLayout|Home layout|Your own home page: feed, grid or Loops first
+creatorPassport|Creator Passport|One page with a creator's own work, badges and links
+whatNext|What next|The viewer picks what plays after a video
+[B|Groups]
+townIdentity|Hood identity|A Hood's logo and accent colour, set by its owner or admins
+vibeForge|Create together|Invite people to edit one Drop with you; they say yes or no and can leave any time
+[B|Messages]
+chatMultiSelect|Pick several messages|Select many chats or messages at once to act on them
+mentionJump|Jump to my mention|Go straight to where someone mentioned you in a chat
+tonePreview|Tone preview|Hear a notification sound before you choose it
+docPreview|File preview|A chat file says what it is before it opens
+ghostMood|Ghost Mood|Post a Mood that only chosen friends see, for a short time
+[A|Design]
+vibeMarks|VibeMarks|One library of VibeLoop's own icons and emoji; the team publishes art for each mark (two people)
+[C|Money]
+creatorBooks|Creator books|A creator's own costs, supporters and profit estimate; no money moves
+creatorSales|Creator sales|Shop links, thank-you names, sessions and shared sales for creators; no money moves
+[B|Places]
+travel|Places and travel|Places, trips and guides for travel in India, each part with its own switch
 [A|Feed]
 feedDial|Feed Dial|People tune their feed: friends or new people, calm or lively
 feedPrefs|Feed preferences|People choose what their feed shows
@@ -195,6 +239,44 @@ personas|Personas|Public, close-friends and work side of one profile
 postArchive|Post archive|Hide own posts without deleting them
 phoneColors|Own colours|Choose colours kept on this phone
 amoledTheme|Black appearance|A fully black look that saves battery
+voiceIntro|Voice intro|A short voice introduction on your profile
+gameRounds|Game question rounds|At higher levels a game asks one short knowledge or logic question for a bonus
+saathiClaude|Saathi with Claude|Saathi answers what the help pages do not, with Claude Haiku 5.5 (needs the AI plug on)
+voiceCaption|Voice note on a photo|Add a voice note to your own photo post
+loopWhy|Why this Loop scored low|Plain reasons for a low Loop Score, for its creator
+talkCard|Say it instead|Speak a Mood and get the words back, with our own speech-to-text
+vibeSync|VibeSync|People doing the same activity now, across sessions
+reactionSelfie|Reaction Selfie|Answer a chat message with a selfie from the front camera; it is a photo reply the app shows round
+moodBubble|Mood Bubble|Pick a mood in one chat and your own bubbles there take its colour for everyone in it, for a day
+creatorCalendar|Creator Calendar|A month view above my scheduled Drops: how many go live each day; tap a day to see only those
+hypeCircle|Hype Circle|A creator's new public Drops go by themselves, as a share card, into one group they own (adults only, no under-18 members, 5 a day)
+loopCompare|Loop vs previous Loop|A Loop's score and reaction counts next to the owner's previous Loop, for the owner only
+learningArchive|Learning Archive|A Loop archived under its release mark goes by itself into the owner's private creator memory with its plain reasons
+reportDeepfake|Deepfake report reason|Speak Up and the chat report list offer "a made-up picture, video or voice of a real person"; urgent, resolved within 2 hours like morphed images
+vibePulse|VibePulse|One page of your own week: time in the app, what you made and the replies it got, messages sent, pushes Focus held back; this week next to last week, only for you
+installTrack|Install tracking|Counts installs and first use of promoted apps, once each, per product
+certPinning|Certificate pinning|The app checks it talks to the real VibeLoop server, with a remote off switch
+shareReceive|Share into VibeLoop|Share photos, videos, links and text from other apps
+view360Sphere|360 sphere|Turn 360 photos as a real sphere on phones
+dropAlerts|Drop alerts|Be told when a brand you chose launches a new drop
+officialMeetings|Official meetings|Checked meetings with staff
+pageFollow|Follow a page|Be told when a help or rules page you follow changes
+quizTimer|Quiz timer|A countdown bar for each Team Quiz question
+wanderVisited|Visited stops|Tick the Wander List stops you've been to, kept on the phone
+loopStagePill|Loop stages|Shows whether a Loop is testing, released or archived
+hubTabs|Help tabs|Glow and Hush tabs on the Help & Support page
+motionPreview|Motion sample|A tile that plays a sample motion in the motion settings
+settingsReset|Reset to defaults|Puts notifications, quiet hours and quality back to the defaults
+permissionExplain|Permission notes|Says what the phone will ask for, before it asks
+saathiSources|Helper sources|Shows the help articles behind a Saathi answer on request
+saathiSuggest|Helper suggestions|Suggests a follow-up question under a Saathi answer
+speakUpVoice|Speak Up by voice|Say a Speak Up report instead of typing it
+fanTally|Reaction tally|After your own reaction, how a Loop version's reactions add up
+trustScore|Own trust score|Your own score from account age, verification and standing, seen only by you
+vibeMeter|Today's vibe|Your own activity today as a meter, seen only by you
+viewerSwipeDown|Pull down to close|Pull a photo down to close the chat viewer
+searchJump|Open at the message|Search opens the chat at the found message
+draftLabel|Draft label|The chat list shows which chats have an unsent draft
 extensions|Extensions|Where people switch extras on and off
 appIcons|App icons|Choose the app's icon
 tabEditor|Edit tabs|Move or hide the optional tabs
@@ -388,12 +470,40 @@ proPassport|Professional Passport|Certificates and skills
 emojiSections|Emoji sections|Groups in the reaction list
 emojiSuggest|Emoji suggestions|While typing
 mojiFavs|Favourite BubbleMojis|Kept on the phone
+emojiKeyboard|Emoji keyboard|Type our own drawn emojis into chats, comments and posts; older apps see the normal emoji
+landingHelpAsk|Help box on the website|Answers questions on the website from our published help articles only
+motionLibrary|Motion library|Ready-made movements to add to a video in Studio
+partnerships|Business and creator partnerships|Businesses offer paid work to creators and agree terms inside VibeLoop
+publicSite.views|Website view counts|Count how often a public Drop is opened on the website, shown to its creator
+studioWrite|Writing help in Studio|A first caption, title, script or description written by our own text model
+adworks.adLibraryPublic|Public Ad Library|Anyone can see which ads ran in the last 90 days and who paid for them
+adworks.linkRecheck|Ad link re-check|Links in approved ads are checked again every hour; a bad one goes back to review
+uploadHealthGate|Upload health check|A video is refused while the server can't process it, so nothing is kept half done
+searchMoreTypes|Jobs and businesses in search|Glow search also finds open jobs and businesses with a live page
+partnerHubRoles|More business team roles|Marketing manager and customer support roles in a business team
+adPools|House and external ads|Our own products are advertised apart from businesses and are never charged
+adZones|Ad zones|Places with their own advertising rules, switched on one by one by staff
+adCoupons|Ad promo codes|Codes that give a business ad credit (ads only, never paid out), approved by two people, once per business
+bizWebhooks|Business webhooks|Signed messages to a business's own server when a lead arrives (ids only), retried, with a delivery log
+adGroups|Ad groups|Groups of ads inside a campaign; a group can only narrow who and where its ads show
 smartChips|Reply suggestions|Short answers to tap
 smartReplyChoice|Turn off suggestions|The person's own switch
 slashCommands|Slash commands|Type / for a quick action
 quickPolish|Quick Polish|Corrects grammar on the phone
 phrasebook|Phrasebook|Ready phrases
 hinglishTyping|Hinglish typing|Suggestions for Hindi in Latin letters
+autoEditOneTap|Edit for me|One tap gives a posted video a plan of cuts and scene splits, with the splits moved onto the beat; nothing changes until the person keeps it
+autoLook|Look suggestions|Suggests one or two of the app's own looks that suit a posted video's light and colour, and lets the author use one
+autoQuotes|Quotes|Shows up to three lines from a posted video's own captions, spoken in its liveliest parts, for the author to copy
+autoTeaser|Teaser|Joins up to three of a posted video's liveliest parts into one short video the author can post as a new Drop
+autoHighlights|Highlights|Shows how lively each second of a posted video is, numbered parts for a long video and up to three short clips worth sharing, found from the picture and sound only
+drawLayers|Draw on photos|Pen, marker, highlighter, line, arrow, circle and rectangle drawn on a picture, kept as vector strokes and burned into the saved photo or video (needs exportLayers)
+indicTyping|Typing help in seven scripts|Suggestions for Bengali, Gujarati, Gurmukhi, Odia, Telugu, Kannada or Malayalam typed in Latin letters, made on the phone
+dualFrame|Dual Frame|Two chosen photos posted as one picture, side by side or one above the other
+gameMatch|Find a player|Find someone to play a chat game with, and start a game from a chat
+tanglishTyping|Tanglish typing|Suggestions for Tamil typed in Latin letters, made on the phone
+typingThemes|Typing area themes|Colours and backgrounds for the box where people type a message
+autoDub|Dubbing|A posted video's speech in another Indian language, made by the app's own models, for the author to check before using it
 watchParty|Watch together|Watch a Flick at the same time
 chatGames|Games|Master switch for the games in chats
 gameRewards|Game rewards|Master switch for rewards
@@ -478,7 +588,30 @@ rewardGift|Gift rewards|Win a gift
 winnerDetails|Winner details|What a winner must give to receive a prize
 [D|Ads]
 ads|Boosts|Posts shown more for money
+adsBudgetChange|Campaign budget change|Owners change a running campaign budget; only the owner raises; a large raise needs a second person
+adsManagerApp|Ads Manager app|The separate Ads Manager app for advertisers (web and mobile), shown only while adsManager is on
+learnRoute|Learn Route|The Learn Route module: learning discovery and direct navigation (master switch)
+learnRouteMobile|Learn Route in the app|Learn Route visible in the VibeLoop mobile app
+learnRouteWeb|Learn Route on the website|Learn Route on the main VibeLoop website
+learnRouteLanding|Learn Route on the landing page|Learn Route sections on the public landing page
+learnRouteAdsWeb|Learn Route Ads in the Ads website|Learn Route Ads in the Ads Manager website
+learnRouteAdsMobile|Learn Route Ads in the Ads app|Learn Route Ads inside the mobile Ads Manager
+learnRouteSearch|Learn Route search|Search and category filters for Learn Route
+learnRoutePhysical|Physical learning places|Verified physical institutions and centres
+learnRouteOnline|Online learning resources|Verified online courses and learning platforms
+learnRouteNavigate|Learn Route navigation|Open a verified destination in a maps app or a verified course link
+learnRouteMap|Learn Route map|Map view of verified learning destinations
+learnRoutePlanner|Learn Route planner|Multi-stop learning route planner
+learnRouteSaved|Saved learning places|Save favourites and recently viewed learning places
+learnRouteFree|Free learning listings|Free learning listings
+learnRoutePaid|Paid learning listings|Paid learning listings, clearly labelled
+learnRouteFeatured|Featured learning|Featured learning opportunities
+learnRouteHush|Learn Route in Hush|Learn Route integration in Hush
+learnRouteGlow|Learn Route in Glow|Learn Route integration in Glow
+learnRouteNotify|Learn Route notifications|Learning notifications
+learnRouteAds|Learn Route advertisements|Learning-related advertisements
 adsManager|Ads Manager|Master switch for advertisers
+adsManagerApp|Ads Manager in the app|The Ads Manager section inside the main app, for advertisers (R180)
 adsDelivery|Ad delivery|Why an ad did or did not show
 adsOutcomeBilling|Pay per result|Pay for a lead, install or download
 adsGuide|Ads guide|Lessons for advertisers
@@ -492,6 +625,16 @@ adworks.learn|Ads lessons|Lessons inside Ads Manager
 adworks.looks|Ad looks|Ready looks for ads
 adworks.autosave|Autosave|Saves a campaign while it is made
 adworks.measure|Ad results|How an ad did
+adworks.compose|Post to Glow page|A business posts to Glow from the Ads Manager
+adworks.audiences|Saved audiences|Targeting choices a business saves and reuses
+adworks.installs|App installs page|Install campaigns and their verified installs
+adworks.creativeLibrary|Creative library|All of a business's ads in one place
+adworks.team|Team page|People who work on a business account
+adworks.leadsInbox|Leads inbox|The leads a business's ads brought in
+adworks.placeRadius|Place and radius targeting|Ads aimed at a point and a distance; the km range stays in the ads policy
+adworks.hushLanding|Hush business page|The page about Hush for businesses (no ads)
+adworks.planner|Campaign planner|A month calendar of the business's own campaigns in India time; it only reads, dates change in the campaign form
+adworks.brandSwitch|Brand switch|Work on one of the business's brands at a time: the campaign list shows that brand, a new campaign starts with it
 adworks.abTests|Compare two ads|Shows which of two works better
 adworks.adLibrary|Ad library|Public list of ads
 adworks.audienceReport|Audience report|Who saw an ad, in groups
@@ -509,6 +652,159 @@ realmark|RealMark|Mark for real pictures
 [D|Safety and account]
 sealed|Sealed messages|New encryption for chats
 sealedGroups|Sealed groups|The same for groups
+audioSlides|Sound in a photo post|One recording added among the photos and videos of a post; needs Audio posts
+callHold|Hold a call|Put a one-to-one call on hold and pick it up again; letting go of a hold always works
+feedLanguages|Feed languages|Each person picks the languages they read, and the feed prefers posts in those
+moodCity|City on Moods|Show your profile city on a Mood; each person also turns it on for themselves
+safetyNumbers|Safety numbers|Compare a number or scan a QR with a friend to check that a chat's encryption keys are really theirs
+zapTools|Zap camera tools|Gallery, zoom and flash in the Zap camera (the app only)
+webKeyWrap|Locked chat key in the browser|The web app keeps its end-to-end encryption key locked by a browser key that can't be copied out, instead of as plain text
+legalHold|Legal hold|The owner can stop one account from being erased (a court or police order); the person is not told why
+sealedCache|Sealed chat cache|The offline copy of chats on the phone is encrypted with a key kept in the phone's keychain, and the key is deleted at sign-out
+callRelay|Private call route|Calls go only through the relay, so the other person never sees your network address
+callScreenShare|Share screen in calls|Show your screen to the other person during a video call
+resumeScreen|Pick up where you left|The app opens on the screen you were on before it closed
+viewOnceMark|Name on view-once|The viewer's own name is drawn across a view-once photo or video, so a copy says who took it
+safetySignals|Safety signals|Tells staff when an adult writes first to many under-18s, or when new accounts send a wave of reports; names nobody
+supportReportFile|Support report file|Staff can save a support report as one file for a case
+starUnstar|Unstar in Star Box|Take a message out of the Star Box from the list itself
+callMissedLabel|Missed call label|A MISSED label on missed incoming calls in the Ring Log
+callLogSwipe|Swipe to call back|Swipe a Ring Log row left to call back; a tap still calls
+chatDateChips|Date chips in chats|Today, Yesterday or the date between the days of a chat
+chatUnreadDivider|Unread line|An "Unread messages" line where the new messages start, set when the chat opens
+callControlsAutoHide|Hide call buttons|In a video call the buttons hide after 4 seconds and come back on a tap; never with a screen reader, never on the web
+callSwipeAnswer|Slide to answer|Slide to answer a call instead of the Answer button; a tap or a screen reader still answers
+expenseSettled|Settled mark|Anyone in the chat can mark a shared payee card settled, or take it back; everyone sees who and when; no money moves
+meetingPages|Meeting pages|Set up meetings and interviews in the app, with a page for each meeting
+adCallButton|Call button on ads|A "Call now" button on an ad that dials the business's own profile number
+vibeSphere|VibeSphere|One page with what is happening around the person now: friends sharing their place, their Hoods, places with live Blinks; counts only
+vibeQuest|VibeQuest|Missions in the real world; a step can be checking in at a place by its name, never coordinates, never for under-18s
+vibeBridge|VibeBridge|One place for opportunities: open jobs, shifts, skill swaps, collaboration requests waiting, and new leads for a business
+priceCheck|Price check for sellers|When a seller sets a price far off what similar items cost here (a zero too many, paise for rupees), they are asked to look again; nothing is refused or changed
+jobApplicationsExpire|Old job applications go|Applications to a job that closed long ago are deleted with the retention run, unless a complaint about it is open
+ai_spam|Spam check on comments|Our own small model holds a likely spam or scam comment on a public post for the author to review; nothing is deleted, Hush is never read
+suspendDays|Suspensions that end|Staff can suspend an account for 7 or 30 days, and it ends by itself instead of lasting until somebody lifts it
+vibeSafe|VibeSafe|A help page about scams: common tricks, how to spot them and how to report one
+ai_fraud|Likely fraud first|Staff see the fraud flags most likely to be real at the top of the queue; off means newest first
+storeRevoke|Take back a store file|Finance staff can withdraw a store file someone bought, and give it back, with the reason recorded
+adminPostDesk|Admin post desk|Staff can browse recent Glow posts and take one down, the same way a report does; the author is told
+callRelay|Private call route|Calls go only through the relay, so the other person never sees your network address
+callScreenShare|Share screen in calls|Show your screen to the other person during a video call
+resumeScreen|Pick up where you left|The app opens on the screen you were on before it closed
+viewOnceMark|Name on view-once|The viewer's own name is drawn across a view-once photo or video, so a copy says who took it
+safetySignals|Safety signals|Tells staff when an adult writes first to many under-18s, or when new accounts send a wave of reports; names nobody
+supportReportFile|Support report file|Staff can save a support report as one file for a case
+starUnstar|Unstar in Star Box|Take a message out of the Star Box from the list itself
+callMissedLabel|Missed call label|A MISSED label on missed incoming calls in the Ring Log
+callLogSwipe|Swipe to call back|Swipe a Ring Log row left to call back; a tap still calls
+chatDateChips|Date chips in chats|Today, Yesterday or the date between the days of a chat
+chatUnreadDivider|Unread line|An "Unread messages" line where the new messages start, set when the chat opens
+callControlsAutoHide|Hide call buttons|In a video call the buttons hide after 4 seconds and come back on a tap; never with a screen reader, never on the web
+callSwipeAnswer|Slide to answer|Slide to answer a call instead of the Answer button; a tap or a screen reader still answers
+expenseSettled|Settled mark|Anyone in the chat can mark a shared payee card settled, or take it back; everyone sees who and when; no money moves
+worldWindow|World Window|Discover shows what people in another state the person picks are watching (public Drops, counted without names)
+placeBlinks|Blinks from a place|Tap a Blink's place to see the live Blinks for everyone tagged with it; never under-18s, never coordinates
+adEnquiries|Ads that ask for messages|A business can run an ad whose goal is messages or a form from interested people
+adArea|Where an ad runs|A business picks the area its ad runs in; a person's rough place (about 1 km) is used only if they already allowed location elsewhere, and never in Hush
+businessPage|Business page|A business gets its own page with an editor and a card customers see; without GST, Udyam, CIN or FSSAI it says "not verified"
+businessPlans|Business plans|Staff can mark ordinary plans as business plans, giving more people in the workspace and more updates a day
+phoneAccounts|Several accounts on one number|Up to 5 accounts can share one mobile number, and sign-in asks which account to open
+gameHistory|My match history|Each player sees their own past chat game matches; nobody else sees it and it doesn't name the other players
+gameSkill|Fair matches|Find a player pairs people who play about as well as each other
+exploreCaptions|Captions on Explore|A caption under each Explore tile; long ones fade out with "more"
+exploreCollabAvatars|Both faces on collabs|Explore tiles for a collab Drop show both people's pictures
+explorePeek|Peek in Explore|Long-press an Explore tile for a bigger look without leaving the grid
+exploreAltText|Picture description in Peek|The Peek shows the picture's description
+exploreReactions|Reactions in Peek|React to a Drop from the Peek
+exploreSaveToCollection|Save from Peek|Save a Drop to a Save Stack from the Peek
+exploreTranslate|Translate in Peek|Translate a Drop's words from the Peek (also needs translation)
+exploreOwnStats|Own reach in Peek|On your own Drop, the Peek shows its reach since it was published
+exploreSuggestions|People to follow in Explore|Suggested people to follow; "Not now" hides one on this phone and Shuffle reorders them
+flicksSeekTap|Double-tap to skip|Double-tap the left or right side of a Flick to go back or forward 5 seconds
+flicksSpeedChip|Flick speed|Play a Flick at 0.5x, 1x, 1.5x or 2x, for this viewer only
+flicksBuffering|Loading ring|A soft ring while a Flick waits for data
+flicksWatchAgain|Watch again|A Flick stops at its end with "Watch again" instead of looping
+flicksSwipeHint|Swipe hint|The first time someone opens Flicks, "Swipe up for more" shows until they swipe once
+flicksSoundPage|Sound page from Flicks|Tap a Flick's sound to see the sound and the other Drops that use it
+productWishlist|Product heart|A heart on a product, kept only on this phone; nobody else sees it
+productZoom|Product zoom|Tap a product picture to see it full screen with pinch zoom
+audioWaveform|Recording waveform|The mic level while recording is drawn as a waveform that stays with the take
+searchRecentRemove|Remove one recent search|Remove a single recent search instead of only Clear all
+noticeDayHeaders|Notice day headers|Today, This week and Earlier above the notices
+profileCoverParallax|Moving cover|The profile cover moves at half speed as the page scrolls
+highlightsViewer|Watch highlights|Tap a highlight cover to watch its Blinks full screen, one after another
+blinkArchiveMonths|Months in Blink archive|Month headers in the Blink archive instead of one flat grid
+blogReadProgress|Reading line|A thin line at the top of a blog or news page shows how far you have read
+earnDonut|Earnings ring|The "By stream" earnings shown as a ring, each stream's share of the total
+earnPayoutCountdown|Next payout countdown|Shows when the next pending earnings become available and how much
+insightsReachBars|Reach bars|Each top post's reach (or views) shown as a bar in Insights
+growthStreak|Posting streak|Shows how many days in a row you have posted a Drop
+lensTapFocus|Tap to focus|Tap the camera picture to focus there; a square shows where
+lensGrid|Camera grid|Thirds lines on the camera to line up a shot
+liveSignalBars|Live signal bars|The host sees their connection strength when it is weak
+liveNewFollowers|New followers in live|The host sees how many people followed them since the live began; a count only, no names
+flopLessonFlip|Flip to the lesson|A Flop card shows the experiment; a tap turns it to the lesson and back
+editorTimelinePinch|Pinch the timeline|Two fingers on the editor timeline zoom it in and out
+editorClipDrag|Drag clips|Drag a clip along its track; it snaps to the start, the playhead and other clips' edges
+photoTags|Photo tags|Tag people on a photo; the tagged person must approve before anyone else sees it and can remove it any time
+reposts|Reposts|Repost a Drop only when its author allows it, always pointing to the original
+duckCurve|Music under voice|Choose how far the music goes down under your voice when a video is rendered (needs videoTimeline)
+productVariants|Product colours|A seller adds colour versions of a product, shown as swatches with their own picture
+moodGlow|Moods in Glow|A person's Mood can show in Glow too, if they also turn it on; never for private, restricted or under-18 accounts
+blinkLimits|Blink open limits|A Blink's photo or video can be opened only 1, 3 or 5 times and shown for 1 to 10 seconds; it does not stop screenshots
+finishMyLine|Finish My Line|A chat game where up to 12 people each add a part to finish a sentence (also needs chatGames)
+cutroomLooks|Join clips looks|Transitions between clips (fade, black, slide, wipe) and a square or wide video shape in Join clips
+[C|Groups]
+groupThreads|Threads|Replies to a group message gather under it instead of filling the chat
+groupTopics|Topics|A group's admins name topics; each message can belong to one
+groupRoles|Roles|A group's admins make roles that allow or take away posting, links, media, pinning or muting
+groupAutomod|Automatic moderation|A group can refuse links or hold them for review, and limit messages a minute per member
+groupBots|Bots|Bots made by members post in groups that add them, through VibeLoop's own API only
+voiceRooms|Voice room|A group's audio room that stays open, rings nobody, and people drop in
+groupStage|Stage|On a group call only the speakers the host chose can talk; the rest listen
+groupBoost|Community boost|Members whose plan includes it boost a group to unlock more topics and roles
+groupNicknames|Nicknames|A member's name in one group, seen only by that group
+membersTable|Members table|Reads who is in a chat from a table built for very large groups
+[C|Loop modules]
+loopServices|Loop Services|Ask for a service on the public board; verified professionals answer with a price
+queueLive|QueueLive|A verified shop or clinic opens a waiting line; people take a number and see how many are ahead
+splitNow|SplitNow|Whoever paid a shared expense reminds the people who still owe, once a day
+findBack|FindBack|A lost and found board; contact happens in a chat, never through numbers in the post
+liveCart|LiveCart|A seller runs a live video session showing their store's products
+safeCircle|SafeCircle|A quiet alert to a few chosen helpers; not an emergency service
+approveFlow|ApproveFlow|Ask up to 5 people in a chat to approve something in turn
+shiftConnect|ShiftConnect|Shifts offered by verified organisations; workers can ask to swap
+reuseLoop|ReuseLoop|Give away things or ask for them on a public board
+learnLive|LearnLive|Live classes as video sessions with quick quizzes; not recorded
+volunteerNow|VolunteerNow|Volunteering with verified organisations, who mark who came
+[C|Platform]
+liveReactionCounts|Live reaction counter|A post's author sees reaction counts change live
+deviceRateLimit|Per-phone limit|Writes are also counted per phone, to slow many accounts on one phone
+feedWindow|Feed window|For You and Trending rank only the newest posts, for very many users
+unifiedSearch|One search|One search over people, posts, places, food, jobs, businesses and more
+audienceHours|Active hours|A creator sees at which hours their audience reacts, counts only
+vibeRooms|VibeRooms|Room themes the admin keeps; a group's admins apply one in one step
+feedStats|Feed numbers|Staff see how the feed is used: impressions and sources, rounded and never per person
+searchTop|Popular searches|Staff see the most searched words, only words many different people searched
+||||||| parent of 4597ab3fc (Feature inventory notes for vibeloop5's 13 switches (gen_feature_inventory.py stopped without them) [skip ci])
+[C|Admin and settings, vibeloop5]
+adCards|Carousel and event ads|Ads with several cards or an event date, shown in the app when ads are on
+adLeadForm|Lead-form ads|An ad that opens a short form so a business can ask to be contacted
+callFilters|Call filters|Choose who may call: everyone, people you know, or nobody new
+coupons|Plan coupons|Codes that lower the price of a plan, set by staff
+fontChoice|Font choice|Each person picks the letter style the app uses for them
+ghostSchedule|Ghost schedule|Set times when one appears offline in Hush
+homeDistrict|Home district|A person's own district, used for local things they choose
+moneyReminders|Money reminders|Tell people before a price quote ends or when a campaign has used most of its budget
+notifTypes|Notification types|Turn single kinds of notifications on or off, one by one
+supportProblems|Support patterns|Problems that keep coming to support become a help article or a staff task
+vibemojiPictures|VibeMoji pictures|Our own drawn emoji pictures in pickers
+videoControls|Video controls|Playback speed, skip and captions on videos
+watchHistory|Watch history|The Drops one watched, kept for the person and clearable by them
+businessAppeals|Business appeals|A business whose account staff refused can appeal once; staff decide in the one Appeals desk and a reversal only sends it back to review
+featureRulesBusiness|Rules by business|Feature Centre rules can include or leave out businesses by their category or by the business itself
+postVersions|Media versions after posting|Replacing a posted Drop's media keeps its id, likes and comments; the old media is kept as a version the author can see
+draftsRecovery|Draft recovery|The composer keeps a copy on the phone (a week at most) and offers Continue where you left off; posting or Start fresh removes it
 """
 
 # Category D: why people can't have it yet (first match wins: key, then place)

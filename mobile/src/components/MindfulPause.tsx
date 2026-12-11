@@ -2,7 +2,7 @@
 // they can skip. Shown once per app launch, never during a session.
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, Animated } from 'react-native';
-import { MoModal, useReduceMotion } from '../lib/motion';
+import { MoModal, useStillFor } from '../lib/motion';
 import { DUR } from '../theme/motionTokens';
 import { C } from '../theme/tokens';
 import { call } from '../lib/api';
@@ -10,7 +10,7 @@ import { catalogOn, itemId } from '../lib/catalog10k';
 
 let shown = false;
 export function MindfulPause() {
-  const still = useReduceMotion();   // the phone, the admin and the person: the circle stands still, the words and the 5 seconds stay
+  const still = useStillFor('both.mindful_breath');   // the phone, the admin and the person: the circle stands still, the words and the 5 seconds stay
   const [open, setOpen] = useState(false); const [left, setLeft] = useState(5); const scale = useRef(new Animated.Value(0.7)).current;
   useEffect(() => {
     if (shown || !catalogOn(itemId(86, 7, 2), 'glow')) return;

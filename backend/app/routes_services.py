@@ -42,6 +42,8 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def put_mine(items: list[ServiceIn], u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _verified_provider(db, u): raise HTTPException(403, "Offering services needs a verified professional profile or organisation")
     if len(items) > 20: raise HTTPException(400, "Up to 20 services")
+    from .price_book import within_range
+    for i in items: within_range(db, "service", i.pricePaise)      # L865
     out = [{**i.model_dump(), "id": i.id or "svc_" + secrets.token_hex(4)} for i in items]
     from .kvutil import kv_put
     kv_put(db, NS, u.id, {"items": out})   # race-safe
@@ -55,7 +57,9 @@ def theirs(handle: str, u: M.User = Depends(current_user), db: Session = Depends
     from .adult import is_known_adult
     from .routes_meetings import _hidden
     if not t or t.suspended or not _verified_provider(db, t) or (t.id != u.id and (not is_known_adult(t) or _hidden(db, u, [t.id]))): raise HTTPException(404, "No services")      # as the booking
-    return {"provider": {"handle": t.handle, "name": t.name, "verified": True}, "items": [i for i in _list(db, t.id) if i.get("active")]}
+    from .realtime import feature
+    open_ = feature(db, u, "officialMeetings")      # a booking is a meeting: nothing to book while new ones are off
+    return {"provider": {"handle": t.handle, "name": t.name, "verified": True}, "items": [i for i in _list(db, t.id) if i.get("active")] if open_ else []}
 
 class BookIn(BaseModel): startsAt: int; note: str = Field(default="", max_length=500)
 
@@ -63,7 +67,8 @@ class BookIn(BaseModel): startsAt: int; note: str = Field(default="", max_length
 def book(handle: str, sid: str, b: BookIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .v2common import find_by_handle
     from . import models_hiring as H
-    from .routes_meetings import _code
+    from .routes_meetings import _code, assert_open
+    assert_open(db, u)
     t = find_by_handle(db, handle)
     if not t or t.suspended or t.id == u.id or not _verified_provider(db, t): raise HTTPException(404, "No such service")
     svc = next((i for i in _list(db, t.id) if i["id"] == sid and i.get("active")), None)

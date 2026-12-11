@@ -24,7 +24,15 @@ from .ratelimit import enforce, enforce_daily, client_ip
 from .stepup import require_step_up
 
 router = APIRouter()
-RESEND_SEC = 30
+RESEND_SEC, MIN_RESEND_SEC, MAX_RESEND_SEC = 30, 15, 600      # A1 (HARDCODED_AUDIT_7DEC): the admin's limits.otpResendSec when set (> 0), never below 15 s; unset: 30 s as before
+
+
+def resend_sec(db: Session) -> int:
+    """Seconds before a sign-in code can be sent again."""
+    from .user_app import setting
+    try: v = int(setting(db, "limits.otpResendSec") or 0)
+    except (TypeError, ValueError): v = 0
+    return min(MAX_RESEND_SEC, max(MIN_RESEND_SEC, v)) if v > 0 else RESEND_SEC      # a typo (86400) can't lock everyone out of codes for a day
 PHONE_E164 = re.compile(r"^\+[1-9]\d{7,14}$")
 IN_MOBILE = re.compile(r"^[6-9]\d{9}$")
 
@@ -128,12 +136,22 @@ def deliver(db: Session, channel: str, target: str, name: str, code: str, kind: 
     res = connect.run(db, "sms" if channel == "sms" else "email", "auth", attempt)
     if not res.get("ok"): logging.getLogger("vibeloop.otp").warning("%s delivery failed for %s: %s %s", channel, mask_any("phone" if channel == "sms" else "email", target), res.get("message"), res.get("refused") or "")
 
+def sms_total(db: Session) -> None:
+    """R162: the whole service's SMS for a day (limits.smsPerDayTotal, 0 = none). Reaching it is an error in the log, so somebody looks."""
+    import logging
+    from .ratelimit import _deny, limiter
+    from .user_app import setting
+    most = int(setting(db, "limits.smsPerDayTotal") or 0)
+    if most and (retry := limiter.hit("sms:day:all", most, 86_400)):
+        logging.getLogger("vibeloop.otp").error("the day's SMS total (%s) is reached: SMS sign-in codes stop until it resets", most); _deny(retry)
+
 def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: str, identifier: str, ip: str) -> dict:
     """Create (and deliver) a code. A new code supersedes older unused ones of the same user + purpose + channel."""
     from .routes_identity import otp_hash, OTP_TTL_MS
     from .config import DEMO_OTP
     who = identifier.lower()[:200]; to = dict.fromkeys((who, target.lower()[:200]))      # the account, and the number or mail address it goes to
     enforce("otp_request", *to, ip=ip); enforce_daily("otp_send", *to); enforce_daily("otp_send_sms" if channel == "sms" else "otp_send_email", ip=ip)
+    if channel == "sms": sms_total(db)
     code = f"{secrets.randbelow(10**6):06d}"
     if u:
         for old in db.scalars(select(M.OtpRequest).where(M.OtpRequest.user_id == u.id, M.OtpRequest.used_at == None,  # noqa: E711
@@ -146,7 +164,7 @@ def issue(db: Session, u: M.User | None, *, channel: str, purpose: str, target: 
         db.add(M.OtpRequest(user_id=None, identifier=identifier[:200], ip=ip, expires_at=M.now_ms() + OTP_TTL_MS, channel=channel, purpose=purpose))  # no code_hash: nothing to verify. With an end, like a real one: the wait between two codes is the same for everybody
     db.commit()
     if u: deliver(db, channel, target, u.name, code)
-    out = {"sent": True, "channel": channel, "to": mask_any("phone" if channel == "sms" else "email", target), "expiresIn": OTP_TTL_MS // 1000, "resendIn": RESEND_SEC}
+    out = {"sent": True, "channel": channel, "to": mask_any("phone" if channel == "sms" else "email", target), "expiresIn": OTP_TTL_MS // 1000, "resendIn": resend_sec(db)}
     if DEMO_OTP:
         from .demo_codes import shown; out["demoCode"] = shown(db, u, code)
     return out
@@ -173,7 +191,7 @@ def resend_wait(db: Session, u: M.User, purpose: str, channel: str) -> int:
     from .routes_identity import OTP_TTL_MS
     last = db.scalar(select(M.OtpRequest.expires_at).where(M.OtpRequest.user_id == u.id, M.OtpRequest.purpose == purpose, M.OtpRequest.channel == channel,
                                                            M.OtpRequest.expires_at > 0).order_by(M.OtpRequest.at.desc()).limit(1))
-    return max(0, (last - OTP_TTL_MS + RESEND_SEC * 1000 - M.now_ms()) // 1000 + 1) if last else 0
+    return max(0, (last - OTP_TTL_MS + resend_sec(db) * 1000 - M.now_ms()) // 1000 + 1) if last else 0
 
 def pending_signups(db: Session, email: str, req: Request, ticket: str | None = None) -> list[M.User]:
     """Unfinished sign-ups of this email that were begun on the asking phone, newest first."""

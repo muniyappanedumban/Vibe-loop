@@ -30,13 +30,21 @@ SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId"
         "ai": (["provider", "model", "enabled"], ["apiKey"], ["apiKey"]),
         "livekit": (["url", "apiKey"], ["apiSecret"], ["url", "apiKey", "apiSecret"]),  # #97 Glow Live media server (self-hosted SFU)
         "googleSignIn": (["clientIds", "enabled"], [], ["clientIds"])}  # #357 Sign in with Google: OAuth client id(s), comma-separated (public, not secret)  # content-safety scanner webhook (see routes_trust.scan_media)  # Expo push works without a token; the access token is optional
+# Owner 5 Dec: the AI features and the assistant use Claude Haiku 5.5 (the lower-cost model). Typed names like "haiku 5.5" become the API id.
+AI_DEFAULT_MODEL = "claude-haiku-5-5"
+def ai_model_id(v: str) -> str:
+    t = " ".join((v or "").lower().replace("_", " ").replace("-", " ").split())
+    aliases = {"haiku 5.5": "claude-haiku-5-5", "haiku": "claude-haiku-5-5", "claude haiku 5.5": "claude-haiku-5-5",
+               "sonnet 5.5": "claude-sonnet-5-5", "sonnet": "claude-sonnet-5-5", "opus 5.5": "claude-opus-5-5", "opus": "claude-opus-5-5"}
+    return aliases.get(t, (v or "").strip()) or AI_DEFAULT_MODEL
+
 DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "test", "appId": ""},
             "msg91": {"mode": "test", "emailTemplateId": "", "emailSender": "", "emailFromName": "VibeLoop", "smsTemplateId": "", "dltTemplateId": "", "templateId": "", "sender": "", "enabled": False}, "maps": {"mode": "test", "provider": "google"},
             "turn": {"urls": "", "username": ""}, "expo": {}, "scanner": {"url": "", "enabled": False},
             "razorpayx": {"mode": "test", "keyId": "", "accountNumber": ""}, "cashfreePayouts": {"mode": "test", "clientId": ""},
             "payu": {"mode": "test", "merchantKey": ""}, "jioTrueConnect": {"mode": "test", "entityId": "", "senderId": "", "templateId": "", "apiUrl": "", "enabled": False},
             "smtp": {"host": "", "port": "587", "username": "", "fromEmail": "", "fromName": "VibeLoop", "tls": True, "enabled": False},
-            "ai": {"provider": "anthropic", "model": "", "enabled": False}, "livekit": {"url": "", "apiKey": ""}, "googleSignIn": {"clientIds": "", "enabled": False}}
+            "ai": {"provider": "anthropic", "model": AI_DEFAULT_MODEL, "enabled": False}, "livekit": {"url": "", "apiKey": ""}, "googleSignIn": {"clientIds": "", "enabled": False}}
 
 # R154: one key per kind of travel partner. Stored and switched here; nothing calls them until the owner signs with a partner and that part ships.
 PARTNERS = {"stays": "Hotels and stays", "trains": "Trains", "buses": "Buses", "flights": "Flights", "cabs": "Cabs", "foodOrders": "Food", "weather": "Weather"}
@@ -88,6 +96,7 @@ def put_integrations(body: dict = Body(...), a: M.User = Depends(STAFF), db: Ses
                 if k in ("enabled", "tls"): v = bool(v)
                 elif k == "port": v = str(v)
                 elif not isinstance(v, str) or len(v) > 200: raise HTTPException(400, f"{name}.{k} must be text (≤200 chars)")
+                if name == "ai" and k == "model": v = ai_model_id(v) if (raw.get("provider") or vals.get("provider") or "anthropic") == "anthropic" else v
                 raw[k] = v.strip() if isinstance(v, str) else v
             elif k in secret:
                 if v is None: raw.pop(k, None); changed.append(f"{name}.{k}:cleared"); continue
@@ -142,6 +151,8 @@ def test_smtp(cfg: dict) -> dict:
     import smtplib
     from .providers import smtp
     how = {"ssl": "implicit TLS", "starttls": "STARTTLS", "none": "no TLS"}[smtp.tls_mode(cfg)]
+    from .safe_links import outbound_problem
+    if (why := outbound_problem(cfg.get("host"))): return {"ok": False, "message": why}      # a mail service outside, never a port inside our network
     try:
         with smtp.connect(cfg, timeout=10): pass
         return {"ok": True, "message": f"SMTP server accepted the connection{' and login' if cfg.get('username') else ''} over {how} — no email was sent"}
@@ -158,14 +169,32 @@ def test_ai(cfg: dict) -> dict:
         elif prov == "gemini": r = httpx.get("https://generativelanguage.googleapis.com/v1beta/models", params={"key": key}, timeout=TIMEOUT)
         else: return {"ok": False, "message": "Provider must be anthropic, openai or gemini"}
     except httpx.HTTPError as e: return {"ok": False, "message": f"{prov} unreachable ({type(e).__name__})"}
+    if r.status_code == 200 and prov == "anthropic" and cfg.get("model"):      # the list is paged: ask for the one model by id
+        try: m = httpx.get("https://api.anthropic.com/v1/models/" + __import__("urllib.parse").parse.quote(cfg["model"], safe=""), headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=TIMEOUT)
+        except httpx.HTTPError: m = None
+        if m is not None and m.status_code == 404: return {"ok": False, "message": f"anthropic accepted the key, but there is no model named {cfg['model']}. Use {AI_DEFAULT_MODEL}"}
     if r.status_code == 200: return {"ok": True, "message": f"{prov} accepted the key" + (f" (model {cfg['model']})" if cfg.get("model") else "")}
     return {"ok": False, "message": f"{prov} rejected the key — {err_text(r)}"}
 
 def test_stored_only(name: str):
     return lambda cfg: {"ok": True, "message": f"{name} keys are stored (encrypted). VibeLoop doesn't call {name} yet, so they can't be tested live — they'll be used when that adapter ships."}
 
+def test_onetap(app: str):
+    """Food and ride partners (owner 4 Dec): one signed catalogue read. Places nothing."""
+    def run(cfg: dict) -> dict:
+        from . import onetap_connect as K
+        if not K.safe_url(cfg.get("apiUrl")): return {"ok": False, "message": "The address must be https with a real host name"}
+        if not cfg.get("apiSecret"): return {"ok": False, "message": "Add the signing secret (apiSecret) first"}
+        try: K.Partner(app, K.safe_url(cfg["apiUrl"]), cfg["apiKey"], cfg["apiSecret"]).catalog()
+        except K.UnsafeAddress: return {"ok": False, "message": "That address points at a private network or this server. Nothing was sent"}
+        except Exception as e: return {"ok": False, "message": f"The partner didn't answer properly ({type(e).__name__})"}
+        return {"ok": True, "message": "The partner answered a signed request" + ("" if cfg.get("enabled") else ". It is still switched off")}
+    return run
+
 def test_scanner(cfg: dict) -> dict:
     hdr = {"Authorization": f"Bearer {cfg['apiKey']}"} if cfg.get("apiKey") else {}
+    from .safe_links import outbound_problem
+    if (why := outbound_problem(cfg.get("url"), private_ok=True)): return {"ok": False, "message": why}
     try: r = httpx.post(cfg["url"], json={"ping": True}, headers=hdr, timeout=TIMEOUT)
     except httpx.HTTPError as e: return {"ok": False, "message": f"Scanner unreachable ({type(e).__name__})"}
     return {"ok": r.status_code < 400, "message": f"Scanner answered HTTP {r.status_code}"}
@@ -179,6 +208,6 @@ def test_integration(name: str, a: M.User = Depends(STAFF), db: Session = Depend
     cfg = get_config(db, name)
     if not cfg: return {"ok": False, "configured": False, "message": "Not configured — add the keys and save first"}
     from .providers import razorpayx, cashfree_payouts
-    res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "smtp": test_smtp, "ai": test_ai, "payu": test_stored_only("PayU"), "jioTrueConnect": test_stored_only("Jio TrueConnect"), "scanner": test_scanner, **{k: test_stored_only(t) for k, t in PARTNERS.items()}}.get(name, lambda c: {"ok": True, "message": "Saved. This one has no test call; it is tried when the feature is used."})(cfg)
+    res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "smtp": test_smtp, "ai": test_ai, "payu": test_stored_only("PayU"), "jioTrueConnect": test_stored_only("Jio TrueConnect"), "scanner": test_scanner, **{k: test_stored_only(t) for k, t in PARTNERS.items()}, "foodOrders": test_onetap("food"), "cabs": test_onetap("ride")}.get(name, lambda c: {"ok": True, "message": "Saved. This one has no test call; it is tried when the feature is used."})(cfg)
     audit(db, a.handle, "integrations.test", f"{name} ok={res['ok']}"); db.commit()
     return {**res, "configured": True, "mode": cfg.get("mode")}

@@ -39,3 +39,24 @@ def test_cannot_target_own_post_or_counter_open_notice(client, riya, admin):
     n = client.post("/copyright/notices", json={**NOTICE, "postId": pid}, headers=bob).json()
     assert client.post(f"/copyright/notices/{n['id']}/counter", json={"statement": "x" * 30, "signature": "Riya", "consent": True}, headers=riya).status_code == 409
     assert client.post(f"/admin/copyright/{n['id']}/decide", json={"action": "reject"}, headers=admin).json()["status"] == "rejected"
+
+
+def test_a_repeat_infringer_is_flagged_only_when_the_admin_sets_a_number(client, riya, admin):
+    """L62: limits.copyrightRepeatStrikes (0 = off). At that many takedowns the author gets a staff flag (routes_trust.flag)."""
+    from tests.test_v5 import set_features      # noqa: F401  (same admin helpers)
+    bob = login(client, "u5@demo.vibeloop.app")
+    def takedown():
+        with SessionLocal() as db:      # made directly: four posts in a row would meet the posting limit, which isn't what is tested
+            p = M.Post(author_id="u5", kind="thought", text="copied again"); db.add(p); db.commit(); pid = p.id
+        n = client.post("/copyright/notices", json={**NOTICE, "postId": pid}, headers=riya).json()
+        assert client.post(f"/admin/copyright/{n['id']}/decide", json={"action": "takedown"}, headers=admin).status_code == 200
+    flags = lambda: SessionLocal().query(M.SpamFlag).filter_by(user_id="u5", kind="repeat_infringer").count()      # noqa: E731
+    takedown(); takedown(); assert flags() == 0      # off by default
+    base = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
+    r = client.put("/admin/config/base", headers=admin, json={**base, "limits": {**(base.get("limits") or {}), "copyrightRepeatStrikes": 3}}); assert r.status_code == 200, r.text
+    try:
+        takedown(); assert flags() == 1      # the third takedown
+        takedown(); assert flags() == 1      # not again on the fourth
+    finally:
+        base = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
+        client.put("/admin/config/base", headers=admin, json={**base, "limits": {k: v for k, v in (base.get("limits") or {}).items() if k != "copyrightRepeatStrikes"}})

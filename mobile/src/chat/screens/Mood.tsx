@@ -1,3 +1,4 @@
+import { LightStatusBar } from '../../components/LightStatusBar';
 // One Mood, full screen (owner, 3 Dec 2026), and the person's own Mood settings. What staff allow comes with GET /me/moods/rules.
 import { inkOn } from '../../lib/contrast';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -22,7 +23,9 @@ import { dmWith, mayGoPlain, sealBy } from '../sealGate';
 import { chat, normStatus, Status, useChat } from '../useChat';
 import { CAvatar, CBtn, CCard, CHeader, CIconBtn, CInput, CScreen, CToggle, ct, useCToast, when } from '../ui';
 import { VoicePlayer } from '../VoiceNote';
+import { MoodSong } from '../MoodSong';
 import { SignInNeeded } from './Chats';
+import { Mo } from '../../lib/motionKit';
 
 export const audienceName = (a: string) => a === 'close' ? $t("app.chat.screens.Mood.inner_circle", "Inner Circle") : a === 'public' ? $t("app.chat.screens.Mood.everyone", "Everyone")
   : a === 'selected' ? $t("app.chat.screens.Mood.chosen_people", "Chosen people") : $t("app.chat.screens.Mood.my_squad", "My Squad");
@@ -49,7 +52,7 @@ function Note({ icon, title, text, btn, onPress }: { icon: ChatIconName; title: 
     <Text style={[ct.h3, { fontSize: 18, textAlign: 'center' }]} accessibilityRole="header">{title}</Text><Text style={[ct.small, { textAlign: 'center', marginBottom: S.sm }]}>{text}</Text><CBtn small kind="ghost" title={btn} onPress={onPress} /></View>;
 }
 
-export function StatusView({ navigation, route }: any) {
+function StatusViewInner({ navigation, route }: any) {
   const id: string | undefined = route?.params?.id; const ins = useSafeAreaInsets(); const focused = useIsFocused(); const st = useChat(); const { toast, show } = useCToast();
   const moRep = useMotion('hush.report_sent'); const [reported, setReported] = useState(0); const circleOn = useFeature('moodCircle');
   // The list has it, or it is asked for by itself (a link, Glow, an older one). The answer also has a fresh link to the file.
@@ -90,8 +93,8 @@ export function StatusView({ navigation, route }: any) {
     try { if (sealBy(c)) await beside(); else { await mayGoPlain(c, 'share');      // Cancel ends it here: nothing goes
       await call('POST', `/status/${v!.id}/react`, { moji: m }).catch(e => { if (e instanceof ApiError && [403, 404, 409].includes(e.status)) return beside(); throw e; }); } show($t("app.chat.screens.Mood.reaction_sent", "Reaction sent")); }
     catch (e: any) { setReacted(was); show(e.message, true); } };
-  const [sending, setSending] = useState(false);
-  const reply = () => { const t = r.trim(); if (!t || sending) return; setSending(true); chat.replyStatus(v!.id, t, by.id).then(() => { setR(''); show($t("app.chat.screens.Mood.reply_sent", "Reply sent to your chat")); }).catch(e => show(e.message, true)).finally(() => setSending(false)); };
+  const [sending, setSending] = useState(false); const [replied, setReplied] = useState(0);
+  const reply = () => { const t = r.trim(); if (!t || sending) return; setSending(true); chat.replyStatus(v!.id, t, by.id).then(() => { setR(''); setReplied(n => n + 1); show($t("app.chat.screens.Mood.reply_sent", "Reply sent to your chat")); }).catch(e => show(e.message, true)).finally(() => setSending(false)); };
 
   if (!online()) return <SignInNeeded navigation={navigation} />;
   if (gone === 'ended' && !deleting) return <View style={{ flex: 1 }}><CScreen><CHeader title={$t("app.chat.screens.Mood.moods", "Moods")} />
@@ -131,6 +134,7 @@ export function StatusView({ navigation, route }: any) {
             : (kind === 'image' || kind === 'video') && !ready ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#D5DDE0' }}>{$t("app.chat.screens.Mood.loading", "Loading…")}</Text></View> : null}
         </View>
         {v.text && v.kind !== 'text' ? <Text style={{ color: CC.ink, fontSize: 16, lineHeight: 22 }}>{v.text}</Text> : null}
+        <MoodSong key={v.id} id={v.id} song={(v as any).song} mine={mine} onChange={song => setGot({ ...v, song } as any)} />
         {kind === 'video' && same.length > 1 ? <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><CBtn small kind="ghost" disabled={at <= 0} title={$t("app.chat.screens.Mood.previous", "Previous")} onPress={() => go(-1)} /><CBtn small kind="ghost" disabled={at >= same.length - 1} title={$t("app.chat.screens.Mood.next", "Next")} onPress={() => go(1)} /></View> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm }}>
           {mine ? <Pressable onPress={() => { loadViews(); setSheet('views'); }} accessibilityRole="button" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: S.sm, flexShrink: 1 }}><ChatIcon name="eye" size={20} color={CC.ink} fill="transparent" /><Text style={{ color: CC.ink, fontWeight: '600', fontSize: 15, flexShrink: 1 }}>{seen}</Text></Pressable> : <View />}
@@ -138,7 +142,7 @@ export function StatusView({ navigation, route }: any) {
         {mine ? <RedBtn icon="trash" title={$t("app.chat.screens.Mood.delete_mood", "Delete Mood")} disabled={deleting} onPress={() => setSheet('delete')} /> : <>
           {v.canReact !== false ? <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{CHAT_REACTIONS.map(m => <Pressable key={m} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.screens.Mood.react", "React")} ${m}`} accessibilityState={{ selected: reacted === m }} onPress={() => react(m)}
             style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: reacted === m ? CC.tealSoft : 'transparent' }}><BubbleMoji id={m} size={34} /></Pressable>)}</View> : null}
-          {v.canReply !== false ? <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.Mood.reply_privately", "Reply privately")} value={r} onChangeText={setR} maxLength={1000} /></View><CBtn title={$t("app.chat.screens.Mood.send", "Send")} disabled={!r.trim() || sending} onPress={reply} /></View> : null}</>}
+          {v.canReply !== false ? <Mo motionKey="glow.r72_blinks_stories_reply_to_blink_sent" trigger={replied}><View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t("app.chat.screens.Mood.reply_privately", "Reply privately")} value={r} onChangeText={setR} maxLength={1000} /></View><CBtn title={$t("app.chat.screens.Mood.send", "Send")} disabled={!r.trim() || sending} onPress={reply} /></View></Mo> : null}</>}
       </ScrollView></KeyboardAvoidingView>
 
       <Sheet open={sheet === 'delete'} onClose={() => { if (!busy.current) { setSheet(null); setFailed(false); } }}>
@@ -219,3 +223,6 @@ export function MoodSettings({ navigation }: any) {
       <RedBtn icon="trash" disabled={wait} title={wait ? $t("app.chat.screens.Mood.deleting", "Deleting…") : $t("app.chat.screens.Mood.delete_moods", "Delete Moods")} onPress={delAll} /><CBtn kind="ghost" disabled={wait} title={$t("app.chat.screens.Mood.keep_them", "Keep them")} onPress={() => setAsk(false)} /></Sheet>
     {toast}</View>;
 }
+
+/** L1794: a Mood/Blink plays on black: light clock and icons. */
+export function StatusView(p: any) { return <><LightStatusBar /><StatusViewInner {...p} /></>; }

@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from .serial import safe_place as _safe_place, no_coords as _no_coords  # a place is a name, never a position (#64)
 from .db import get_db
 from . import models as M
+from .v2common import publish_as
 from .security import current_user
 from .v2common import are_friends, blocked_between, user_json
 
@@ -112,6 +113,8 @@ class CanvasIn(BaseModel):
     drawing: list[Stroke] | None = Field(default=None, max_length=STROKES_MAX)
 
 def _darkroom(db: Session, u: M.User, b: CanvasIn, old: dict, public: bool = True) -> dict:
+    from .realtime import feature
+    draw_on = feature(db, u, "drawLayers") is True          # R187 (b): drawings are draw layers (with exportLayers, its dependency)
     keys = {"photos", "stickers", "drawing"} & b.model_fields_set
     out = {k: old[k] for k in ("photos", "stickers", "drawing") if k in old and k not in keys}
     if not keys: return out
@@ -120,11 +123,14 @@ def _darkroom(db: Session, u: M.User, b: CanvasIn, old: dict, public: bool = Tru
         eds = []
         for e in b.photos:
             if e is None or (e.rotate % 360 == 0 and not e.flip and not e.crop and e.aspect == "orig" and not (e.filter and e.filter != "none") and not e.light):
-                eds.append(None); continue
+                # no edit, but the picture's shape is kept: a draw layer on it needs its height / width (R187 (b))
+                eds.append({"rotate": 0, "flip": False, "aspect": "orig", "srcAr": round(e.srcAr, 4)} if e is not None and e.srcAr else None); continue
             if e.rotate % 90: raise HTTPException(400, "Rotate in steps of 90°")
             if e.aspect not in ASPECTS: raise HTTPException(400, f"Size must be one of {', '.join(ASPECTS)}")
             from .v2common import LENS_KEYS
-            if e.filter and e.filter not in LENS_KEYS: raise HTTPException(400, "Unknown filter")
+            from . import filter_catalog as FC
+            if e.filter and e.filter not in LENS_KEYS and not FC.usable(db, u, e.filter): raise HTTPException(400, "Unknown filter")
+            if e.filter and not FC.allowed(db, u, e.filter): raise HTTPException(400, "This look is turned off")
             if e.crop and (e.crop.x + e.crop.w > 1.001 or e.crop.y + e.crop.h > 1.001): raise HTTPException(400, "Crop must stay inside the photo")
             eds.append({"rotate": e.rotate % 360, "flip": e.flip, "aspect": e.aspect, **({"crop": {k: round(v, 4) for k, v in e.crop.model_dump().items()}} if e.crop else {}),
                         **({"filter": e.filter} if e.filter and e.filter != "none" else {}), **({"light": round(e.light, 2)} if e.light else {}),
@@ -132,13 +138,44 @@ def _darkroom(db: Session, u: M.User, b: CanvasIn, old: dict, public: bool = Tru
         if any(eds): out["photos"] = eds
     if b.stickers:
         from .layers import check; from .look_recipe import on; from .routes_trust import is_teen
-        out["stickers"] = check(b.stickers, on(db, u), is_teen(u) and public)
+        from .realtime import feature
+        out["stickers"] = check(b.stickers, on(db, u), is_teen(u) and public, feature(db, u, "exportLayers") is True, feature(db, u, "drawLayers") is True)
     if b.drawing:
         if sum(len(s.points) for s in b.drawing) > POINTS_MAX: raise HTTPException(400, "Drawing is too detailed")
         for s in b.drawing:
             if not HEX.match(s.color): raise HTTPException(400, "Brush colour must be #RRGGBB")
             if len(s.points) % 2 or any(not 0 <= v <= 1 for v in s.points): raise HTTPException(400, "Stroke points must be x,y pairs in 0..1")
-        out["drawing"] = [{"color": s.color, "width": s.width, "photo": s.photo, "points": [round(v, 4) for v in s.points]} for s in b.drawing]
+        if not draw_on: out["drawing"] = [{"color": s.color, "width": s.width, "photo": s.photo, "points": [round(v, 4) for v in s.points]} for s in b.drawing]
+    if draw_on: out = _drawings_as_layers(out, b, old, keys, feature(db, u, "exportLayers") is True)   # R187 (b): one format, the draw layer, per photo
+    return out
+
+
+def _drawings_as_layers(out: dict, b: CanvasIn, old: dict, keys: set, placed: bool) -> dict:
+    """R187 (b), with features.drawLayers ON: a drawing is a draw layer per photo (layer_draw.from_r90), never canvas.drawing.
+    DrawPad sends the post's whole drawing (the drawing key): it replaces every draw layer. An old R90 drawing (canvas.drawing) is
+    converted only when the author saves the post again; a photo without its shape keeps its old strokes (never guessed)."""
+    from .layer_draw import from_r90
+    from .layers import Sticker, check
+    photos = out.get("photos") or []
+    shape = {i: round(1 / float(e["srcAr"]), 4) for i, e in enumerate(photos) if isinstance(e, dict) and e.get("srcAr")}
+    base = list(out.get("stickers") or [])
+    if "drawing" in keys:
+        src = [s.model_dump() for s in (b.drawing or [])]
+        base = [x for x in base if x.get("kind") != "draw"]                      # the whole set replaces the post's draw layers
+        missing = sorted({int(s["photo"]) for s in src} - set(shape))
+        if missing: raise HTTPException(400, "Draw on a photo once its size is known (save the edit first)")
+        left = []
+    else:
+        src = old.get("drawing") or []
+        if not src: return out
+        left = sorted({int(s.get("photo", 0) or 0) for s in src} - set(shape))
+    layers = [L for ph in sorted({int(s.get("photo", 0) or 0) for s in src}) if ph in shape and (L := from_r90(src, ph, shape[ph]))]
+    if left: out["drawing"] = [s for s in src if int(s.get("photo", 0) or 0) in left]   # no shape known: these stay as they were
+    else: out.pop("drawing", None)
+    keep = ("kind", "value", "x", "y", "scale", "rot", "color", "photo", "size", "aspect", "strokes")
+    new = check([Sticker(**{k: v for k, v in L.items() if k in keep}) for L in layers], False, placed=placed, draw=True) if layers else []
+    out["stickers"] = base + new
+    if len(out["stickers"]) > STICKERS_MAX: raise HTTPException(400, "Too many layers on this post")
     return out
 
 LAYERS = ("audio", "caption", "photos", "stickers", "drawing")
@@ -242,7 +279,7 @@ def handle_party(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         st = {"postId": p.id, "mediaUrl": p.media_url, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "host": u.id, "playing": False, "pos": 0.0, "updatedAt": now, "by": u.id}
         if row: row.value = st
         else: db.add(M.KV(ns=PARTY_NS, key=c.id, value=st))
-        db.commit(); publish(others, {"type": "party.start", "convId": c.id, "state": st, "from": user_json(u)}); return {"type": "party.state", "convId": c.id, "state": st}
+        db.commit(); publish_as(publish, others, {"type": "party.start", "convId": c.id, "state": st, "from": user_json(u)}, "from", u); return {"type": "party.state", "convId": c.id, "state": st}
     if not row: return err("not_found", "No watch-party in this chat", t)
     if t == "party.sync":
         try: pos = max(0.0, min(36_000.0, float(msg.get("pos", 0))))

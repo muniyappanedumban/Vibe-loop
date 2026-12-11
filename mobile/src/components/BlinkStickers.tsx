@@ -1,5 +1,5 @@
 // Interactive Blink stickers: shown on a Blink in the viewer (answer once), and an editor for your own live Blinks.
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { withParams } from './RouteGuard';
 import { View, Text, Pressable, TextInput, StyleSheet, Linking } from 'react-native';
@@ -9,7 +9,7 @@ import { call, online } from '../lib/api';
 import { ago } from '../lib/util';
 import { Mo } from '../lib/motionKit';
 
-type Sticker = { id: string; kind: 'quiz' | 'slider' | 'question' | 'countdown' | 'link' | 'mention'; config: any; answered: boolean; mine: any; responses: number; counts?: number[] | null; average?: number | null; reminders?: number };
+type Sticker = { id: string; kind: 'quiz' | 'slider' | 'question' | 'countdown' | 'link' | 'mention' | 'music'; config: any; answered: boolean; mine: any; responses: number; counts?: number[] | null; average?: number | null; reminders?: number };
 
 const left = (ms: number) => { const s = Math.max(0, Math.floor((ms - Date.now()) / 1000)); const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60); return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`; };
 
@@ -43,6 +43,11 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
   const [text, setText] = useState(''); const [val, setVal] = useState(50); const [, tick] = useState(0);
   useEffect(() => { if (s.kind !== 'countdown') return; const t = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(t); }, [s.kind]);
   const can = !mine && !s.answered;
+  if (s.kind === 'music') return (   // R72 (features.musicSticker OFF): one of our own sounds; the bars are drawn, not the sound's levels
+    <View accessibilityLabel={`Sound: ${s.config.title}`} style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,.92)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginVertical: 4 }}>
+      <Mo motionKey="glow.r72_blinks_stories_music_sticker_bars"><View style={{ flexDirection: 'row', gap: 2, alignItems: 'flex-end', height: 14 }}>{[6, 12, 9, 14].map((h, k) => <View key={k} style={{ width: 3, height: h, borderRadius: 2, backgroundColor: '#111' }} />)}</View></Mo>
+      <Text style={{ fontWeight: '800', color: '#111' }}>♪ {String(s.config.title ?? '')}</Text>
+    </View>);
   if (s.kind === 'mention') return (
     <Pressable onPress={() => { try { require('../../App').navRef?.navigate?.('CreatorProfile', { id: s.config.userId }); } catch {} }} accessibilityRole="button" accessibilityLabel={`Mentioned ${s.config.name}`}
       style={{ alignSelf: 'center', backgroundColor: 'rgba(255,255,255,.92)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8, marginVertical: 4 }}>
@@ -111,7 +116,7 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
 }
 
 // Editor: add stickers to one of your live Blinks, see responses.
-const KINDS = ['quiz', 'slider', 'question', 'countdown', 'link', 'mention'] as const;
+const KINDS = ['quiz', 'slider', 'question', 'countdown', 'link', 'mention', 'music'] as const;
 export const BlinkStickersEdit = withParams(BlinkStickersEditScreen, ['id'], 'Blink');
 function BlinkStickersEditScreen({ route }: any) {
   const id: string = route?.params?.id; const { toast, show } = useToast();
@@ -119,6 +124,8 @@ function BlinkStickersEditScreen({ route }: any) {
   const [prompt, setPrompt] = useState(''); const [opts, setOpts] = useState(['', '']); const [correct, setCorrect] = useState(0);
   const [emoji, setEmoji] = useState('😍'); const [hours, setHours] = useState(24); const [url, setUrl] = useState('https://'); const [label, setLabel] = useState('');
   const [resp, setResp] = useState<Record<string, any[]>>({}); const [err, setErr] = useState('');
+  const musicOn = useConfig(c => (c.cfg.features as any).musicSticker === true); const [soundId, setSoundId] = useState<string | null>(null); const [sounds, setSounds] = useState<{ id: string; title: string }[]>([]);   // R72, OFF
+  const findSounds = (q: string) => call<{ items: any[] }>('GET', `/sounds?q=${encodeURIComponent(q)}`).then(r => setSounds(r.items.filter(x => x.source === 'original' && x.status === 'active'))).catch(() => setSounds([]));
   const load = () => call<Sticker[]>('GET', `/sparks/${id}/stickers`).then(setItems).catch(e => setErr(e.message));
   useEffect(() => { if (online()) load(); else setErr('Sign in to add stickers.'); }, [id]);
   const add = async () => {
@@ -128,6 +135,7 @@ function BlinkStickersEditScreen({ route }: any) {
     if (kind === 'countdown') body.endsAt = Date.now() + hours * 3_600_000;
     if (kind === 'link') Object.assign(body, { url, label });
     if (kind === 'mention') body.handle = label.trim();
+    if (kind === 'music') { if (!soundId) return show('Pick a sound first', 'err'); body.soundId = soundId; }
     try { await call('POST', `/sparks/${id}/stickers`, body); setPrompt(''); setOpts(['', '']); load(); show('Sticker added'); } catch (e: any) { show(e.message, 'err'); }
   };
   const showResp = (sid: string) => call<any[]>('GET', `/stickers/${sid}/responses`).then(r => setResp(x => ({ ...x, [sid]: r }))).catch(e => show(e.message, 'err'));
@@ -143,9 +151,11 @@ function BlinkStickersEditScreen({ route }: any) {
       ))}
       {!err && items.length < 3 ? (
         <Card>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{KINDS.map(k => <Chip key={k} label={k} active={kind === k} onPress={() => setKind(k)} />)}</View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{KINDS.filter(k => k !== 'music' || musicOn).map(k => <Chip key={k} label={k} active={kind === k} onPress={() => setKind(k)} />)}</View>
           {kind === 'mention' ? <Field label={$t("app.components.BlinkStickers.mention_id", "Mention @ID")} value={label} onChangeText={setLabel} autoCapitalize="none" placeholder="@friend" maxLength={40} /> : null}
-          {kind !== 'link' && kind !== 'mention' ? <Field label={$t("app.components.BlinkStickers.question_title", "Question / title")} value={prompt} onChangeText={setPrompt} maxLength={120} /> : null}
+          {kind === 'music' ? <><Field label={$t("app.components.BlinkStickers.find_our_sound", "Find one of our own sounds")} value={label} onChangeText={v => { setLabel(v); if (v.trim().length >= 2) findSounds(v.trim()); }} maxLength={60} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{sounds.map(x => <Chip key={x.id} label={x.title} active={soundId === x.id} onPress={() => setSoundId(x.id)} />)}</View></> : null}
+          {kind !== 'link' && kind !== 'mention' && kind !== 'music' ? <Field label={$t("app.components.BlinkStickers.question_title", "Question / title")} value={prompt} onChangeText={setPrompt} maxLength={120} /> : null}
           {kind === 'quiz' ? (<>
             {opts.map((o, i) => (
               <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>

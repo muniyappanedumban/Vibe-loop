@@ -40,6 +40,8 @@ def production_problems(env) -> list[str]:
     if ml and len(ml) < MIN_SECRET_LEN: out.append(f"MEDIA_LINK_KEY must be at least {MIN_SECRET_LEN} characters")
     if ml and ml in {env.get(k) for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY") if env.get(k)}:
         out.append("MEDIA_LINK_KEY must differ from JWT_SECRET, APPROVAL_SECRET, OTP_SECRET, MASTER_KEY and AI_HASH_KEY")
+    hp = env.get("HMAC_ROOT_KEY_PREVIOUS") or ""
+    if hp and (len(hp) < MIN_SECRET_LEN or hp == env.get("HMAC_ROOT_KEY")): out.append(f"HMAC_ROOT_KEY_PREVIOUS must be at least {MIN_SECRET_LEN} characters and differ from HMAC_ROOT_KEY")
     hr = env.get("HMAC_ROOT_KEY") or ""   # vibeloop1 4 Dec: the root of the server's own MACs (app/hmac_keys.py); JWT_SECRET signs sign-ins only
     if hr and len(hr) < MIN_SECRET_LEN: out.append(f"HMAC_ROOT_KEY must be at least {MIN_SECRET_LEN} characters")
     if hr and hr in {env.get(k) for k in ("JWT_SECRET", "APPROVAL_SECRET", "OTP_SECRET", "MASTER_KEY", "AI_HASH_KEY", "MEDIA_LINK_KEY") if env.get(k)}:
@@ -83,6 +85,7 @@ AI_HASH_KEY = os.environ.get("AI_HASH_KEY") or _dev_secret("AI_HASH_KEY")   # pr
 PII_INDEX_KEY = os.environ.get("PII_INDEX_KEY") or _dev_secret("PII_INDEX_KEY")   # R113 email/phone blind index: prod required and its own; dev/test: one per checkout
 MEDIA_LINK_KEY = os.environ.get("MEDIA_LINK_KEY") or _dev_secret("MEDIA_LINK_KEY")   # prod: required and its own (a sign-in key rotation leaves media links alone; a JWT leak mints none)
 HMAC_ROOT_KEY = os.environ.get("HMAC_ROOT_KEY") or _dev_secret("HMAC_ROOT_KEY")   # prod: required and its own (app/hmac_keys.py)
+HMAC_ROOT_KEY_PREVIOUS = os.environ.get("HMAC_ROOT_KEY_PREVIOUS") or ""   # R162: during a rotation, what was keyed with the old root still matches (hmac_keys.macs)
 OTP_SECRET = (os.environ.get("OTP_SECRET") or _dev_secret("OTP_SECRET")).encode()
 DEMO_OTP = os.environ.get("DEMO_OTP", "0" if IS_PROD else "1") == "1"
 # Staging/dev money sandbox: with no provider keys configured, payments, refunds and payouts run through a built-in

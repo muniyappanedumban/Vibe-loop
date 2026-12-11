@@ -94,6 +94,21 @@ def test_my_likes(client, me, a, b):
     block(a, b); assert "p_like" not in ids()
 
 
+@pytest.mark.parametrize("state", ["leaving", "suspended", "erased"])
+def test_my_likes_hides_a_leaving_author(client, me, state):
+    """Love Trail keeps out posts by someone leaving, suspended or erased (away_sql in its query, reached through __import__,
+    then can_see per post): a removed or renamed import must not let them back (vibeloop1, 7 Dec)."""
+    post("p_gone"); put(M.PostReaction(user_id=ME, post_id="p_gone", key="spark", at=M.now_ms() + 1000))
+    ids = lambda: [p["id"] for p in client.get("/me/likes", headers=me).json()["items"]]  # noqa: E731
+    assert "p_gone" in ids()
+    with SessionLocal() as db:
+        u = db.get(M.User, OTHER)
+        if state == "suspended": u.suspended = True
+        else: u.settings = {**(u.settings or {}), **({"deleteAt": M.now_ms() + 86_400_000} if state == "leaving" else {"deletedAt": M.now_ms()})}
+        db.commit()
+    assert "p_gone" not in ids()
+
+
 @both
 @pytest.mark.parametrize("path,row", [
     ("/addons/spark/{}/cheer", lambda: M.SparkAnswer(id="x_v", day="2020-01-01", user_id=OTHER, text="hi", cheers=[])),

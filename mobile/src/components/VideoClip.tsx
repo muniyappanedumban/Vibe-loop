@@ -20,9 +20,13 @@ import { useConfig } from '../lib/config';
 import { ClipControls } from './ClipControls';
 import { untouched } from '../lib/travel';
 import { Look360 } from './Look360';
+import { FlickParts } from './FlickParts';
+import { Mo } from '../lib/motionKit';
+import { useMotion } from '../lib/motion';
+import { usePlayerSwitches } from '../lib/playerSwitches';
 
-export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon' };
-export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; own?: { trimStart: number; trimEnd: number }; denoise?: boolean; loudness?: 'off' | 'auto'; voice?: 'deep' | 'high' | 'robot' | 'echo' };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
+export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon'; until?: number };
+export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; /** R171 video tools (render-time, features.videoTools) */ bright?: number; contrast?: number; saturation?: number; rotate?: 0 | 90 | 180 | 270; quality?: 'auto' | 'hd' | 'sd'; own?: { trimStart: number; trimEnd: number }; denoise?: boolean; loudness?: 'off' | 'auto'; voice?: 'deep' | 'high' | 'robot' | 'echo' };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
 
 export function CaptionView({ c }: { c: Caption }) {
   const box = c.style === 'pop' ? s.pop : c.style === 'neon' ? s.neon : s.clean;
@@ -53,10 +57,14 @@ export function VideoClip(props: Parameters<typeof Clip>[0]) {
   if (at === 'far') return <View style={{ width: '100%', height: props.h ?? 420, backgroundColor: '#000' }} />;
   return <Clip {...props} active={(props.active ?? true) && at === 'here'} />;
 }
-function Clip({ uri, edit, lens, city, side, h = 420, autoPlay = true, muted: fixedMuted = true, sound = false, localSound = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, frame, onReady, onError, onEnd }: { /** the clip plays once and then says so (ads) */ onEnd?: () => void; side?: 'glow' | 'hush'; frame?: ViewStyle; seek?: boolean; seekBottom?: number; ctlTop?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean }) {
-  const [prefMuted, setPrefMuted] = useFlickMuted();
+function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay: autoPlayAsked = true, muted: fixedMuted = true, sound = false, localSound = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, frame, onReady, onError, onEnd }: { /** R72 slice 3: the Flicks page's player parts (FlickParts); onTap = the page's own tap */ flick?: { onTap: () => void }; /** the clip plays once and then says so (ads) */ onEnd?: () => void; side?: 'glow' | 'hush'; frame?: ViewStyle; seek?: boolean; seekBottom?: number; ctlTop?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean }) {
+  // L1801: a wide video in a tall feed box was cropped to its middle. In a feed card (not a Flick, not a fixed frame) a landscape video fits whole.
+  const [wide, setWide] = useState(false);
+  const [prefMuted, setPrefMuted] = useFlickMuted(); const stopAtEnd = useConfig(c => (c.cfg.features as any).flicksWatchAgain === true) && !!flick; const karaoke = useMotion('glow.r72_flicks_video_caption_line_karaoke');   // only then is the caption wrapped (off: the tree as before)
   const [localMuted, setLocal] = useLocalVoice(localSound);
   const [onceMuted, setOnceMuted] = useState(false);   // a Zap starts with sound and never changes the Flicks preference
+  const sw = usePlayerSwitches();      // R184 item 3: the playerAutoplay switch folds into autoPlay (app-enforced)
+  const autoPlay = autoPlayAsked && sw.autoplay;
   const muted = once ? onceMuted : sound ? prefMuted : localSound ? localMuted : fixedMuted;
   const toggle = () => once ? setOnceMuted(!muted) : sound ? setPrefMuted(!muted) : setLocal(muted);
   const [fg, setFg] = useState(AppState.currentState !== 'background');
@@ -66,7 +74,7 @@ function Clip({ uri, edit, lens, city, side, h = 420, autoPlay = true, muted: fi
   const pausedNow = React.useRef(paused); pausedNow.current = paused; const speedNow = React.useRef(1); speedNow.current = edit?.speed || 1;
   const link = React.useRef(new SeekLink()); const sample = React.useRef<PlaySample | null>(null);
   const pauseBy = (p: boolean) => { sample.current?.pause(p); setPaused(p); }; const seekBy = (at: number) => { sample.current?.seeked(Date.now()); link.current.asked(at, Date.now()); };
-  useEffect(() => { link.current.reset(); }, [uri]);
+  useEffect(() => { link.current.reset(); setWide(false); }, [uri]);   // L1801: a recycled card forgets the last clip's shape
   useEffect(() => { sample.current?.pause(false); }, [uri, active]);
   useEffect(() => { setPaused(false); }, [uri, active]);   // another clip, or coming back to this one, starts as it always did
   const [late, setLate] = useState(false); useEffect(() => { setLate(false); }, [uri, edit?.trimStart]);   // a moment past the end: the Drop plays as its author left it
@@ -74,7 +82,9 @@ function Clip({ uri, edit, lens, city, side, h = 420, autoPlay = true, muted: fi
   const e: VideoEdit = { trimStart: 0, trimEnd: 0, speed: 1, ...(edit ?? {}), captions: Array.isArray(edit?.captions) ? edit!.captions : [] };   // render worker writes partial edit {render:'queued'}
   const tr = trimOf(e);
   const stream = useStream(once ? '' : uri); const src = once ? uri : stream.src; const [quality, setQuality] = useQuality();
-  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr && !onEnd; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); });
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr && !onEnd && !stopAtEnd; p.muted = muted; p.playbackRate = e.speed || 1; if (e.trimStart) p.currentTime = e.trimStart; if (playing) p.play(); });
+  useEffect(() => { let sub: any; try { sub = player.addListener('videoTrackChange', (ev: any) => { const z = ev?.videoTrack?.size; setWide(!!z && z.width > z.height * 1.05); }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
+  const shownFit = fit === 'cover' && wide && !flick && !frame ? 'contain' : fit;
   // Switch to the HLS stream (or another rung) once known, keeping the play position.
   useEffect(() => { if (once || (src === uri && !stream.renditions.length)) return; try { const now = player.currentTime ?? 0; const at = seek ? link.current.switching(now, Date.now()) : now; player.replace(clipSource(src)); player.currentTime = at; if (playing) player.play(); else player.pause(); } catch {} }, [src]);   // replace() starts by itself on the web
   // With the bar: the place is set again once the new source can play (set right after replace() it can be lost).
@@ -104,22 +114,23 @@ function Clip({ uri, edit, lens, city, side, h = 420, autoPlay = true, muted: fi
     return () => { subs.forEach(x => { try { x.remove(); } catch {} }); if (sample.current === s1) sample.current = null; const got = s1.result(); if (got) { try { require('../lib/telemetry').trackPlayback(got.started, got.stalls); } catch {} } };
   }, [player, wants, sound]);
   useEffect(() => {
-    try { player.loop = !tr && !onEnd; } catch {}   // the native loop restarts at 0, outside the trim
+    try { player.loop = !tr && !onEnd && !stopAtEnd; } catch {}   // the native loop restarts at 0, outside the trim
     let h: any; const look = () => { let ct = 0; try { if (pastEnd(edit, player.duration)) { setLate(true); player.currentTime = ownEdit(edit)?.trimStart || 0; return; } ct = player.currentTime ?? 0; const c = correct(tr, ct); if (c != null) { player.currentTime = c; ct = c; } } catch {} setT(ct); h = setTimeout(look, nextLook(tr, ct, e.speed)); };
     look(); return () => clearTimeout(h);
-  }, [player, e.trimStart, e.trimEnd, e.speed]);
+  }, [player, e.trimStart, e.trimEnd, e.speed, stopAtEnd]);
   useEffect(() => { if (!tr) return; let sub: any; try { sub = player.addListener('playToEnd', () => { try { player.currentTime = tr.a; if (playing) player.play(); } catch {} }); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player, playing, e.trimStart, e.trimEnd]);
   const endCb = React.useRef(onEnd); endCb.current = onEnd;
   useEffect(() => { if (!endCb.current) return; let sub: any; try { sub = player.addListener('playToEnd', () => endCb.current?.()); } catch {} return () => { try { sub?.remove(); } catch {} }; }, [player]);
   useEffect(() => { player.playbackRate = e.speed || 1; }, [e.speed]);
-  const cap = [...e.captions].filter(c => c.at <= t).sort((a, b) => b.at - a.at)[0];
+  const cap = [...e.captions].filter(c => c.at <= t).sort((a, b) => b.at - a.at).find((c, i) => i === 0 && !(typeof c.until === 'number' && t >= c.until));   // L1101: a hook caption ends at until
   return (
     <View style={{ width: '100%', height: h, backgroundColor: '#000', overflow: 'hidden' }}>
-      <SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={frame ?? s.fill} surfaceType={frame ? 'textureView' : 'surfaceView'} contentFit={fit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom>
+      <SlowZoom on={!!lensFx(lens).zoom}><VideoView player={player} style={frame ?? s.fill} surfaceType={frame ? 'textureView' : 'surfaceView'} contentFit={shownFit} nativeControls={false} onFirstFrameRender={() => { if (!cb.current.ready) { cb.current.ready = true; cb.current.onReady?.(); } }} /></SlowZoom>
       <LensOverlay lens={lens} city={city} />
       {seek && !once ? <SeekBar key={uri} player={player} t={t} trim={tr} paused={paused} onPaused={pauseBy} onSeek={seekBy} bottom={seekBottom} /> : null}
       {extra ? <ClipControls player={player} muted={muted} top={(ctlTop ?? 64) + (stream.renditions.length ? 88 : 44)} onReplay={() => { const at = tr?.a ?? 0; seekBy(at); try { player.currentTime = at; } catch {} pauseBy(false); }} /> : null}
-      {cap ? <CaptionView c={cap} /> : null}
+      {cap ? (sound && karaoke ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Mo motionKey="glow.r72_flicks_video_caption_line_karaoke" now trigger={cap.at} key={cap.at} style={StyleSheet.absoluteFill}><CaptionView c={cap} /></Mo></View> : <CaptionView c={cap} />) : null}
+      {flick ? <FlickParts player={player} uri={uri} baseSpeed={e.speed || 1} trimmed={!!tr} onTap={flick.onTap} /> : null}
       {once || !active || !untouched(edit, lens) ? null : <Look360 uri={uri} kind="video" side={side} player={player} style={seek ? { bottom: (seekBottom ?? 60) + 60 } : sound ? { bottom: undefined, top: 150 } : null} />}
       {sound && stream.renditions.length ? <Pressable onPress={() => { const opts = ['auto', ...stream.renditions]; setQuality(opts[(opts.indexOf(quality) + 1) % opts.length]); }} hitSlop={12} accessibilityRole="button"
         accessibilityLabel={`Video quality: ${quality === 'auto' ? 'automatic' : quality}. Tap to change`} style={[s.snd, { top: ctlTop == null ? 108 : ctlTop + 44, width: undefined, paddingHorizontal: 10 }]}>

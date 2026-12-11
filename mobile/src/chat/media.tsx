@@ -3,9 +3,11 @@
 import { picture } from '../lib/picture';
 import { clipSource, showUrl } from '../lib/showUrl';
 import { t as $t } from '../lib/config';
-import { MoModal } from '../lib/motion';
+import { MoModal, useMotion } from '../lib/motion';
+import { useConfig } from '../lib/config';
+import { DUR } from '../theme/motionTokens';
 import React, { useState } from 'react';
-import { View, Text, Pressable, Image, Modal, StyleSheet, ActivityIndicator, PanResponder, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, Image, Modal, StyleSheet, ActivityIndicator, PanResponder, useWindowDimensions, Animated } from 'react-native';
 import { Icon } from '../components/Icon';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { ChatIcon } from './ChatIcon';
@@ -13,6 +15,7 @@ import { CC } from './theme';
 import { useCovered } from '../components/VaultGate';
 import { ensurePlaybackMode } from '../lib/sound';
 import { trimOf, correct, nextLook } from '../lib/trim';
+import { usePlayerSwitches } from '../lib/playerSwitches';
 import { untouched } from '../lib/travel';
 import { Look360 } from '../components/Look360';
 import { EditedMedia } from '../components/EditedMedia';
@@ -35,7 +38,7 @@ function InlineVideo({ uri, h, onError }: { uri: string; h: number; onError?: ()
 }
 
 /** Inline photo/video in a chat bubble. Pending (outbox) items show the local file with an upload overlay. */
-export function ChatMediaBubble({ att, caption, me, pending, progress, failed, onOpen, hold, onLoad, onBroken }: { onBroken?: () => Promise<unknown> | void; att: { url: string | null; kind?: string; mime?: string; durationSec?: number; size?: number }; caption?: string; me: boolean; pending?: boolean; progress?: number; failed?: string; onOpen: () => void; hold?: boolean; onLoad?: () => void }) {
+export function ChatMediaBubble({ att, caption, me, pending, progress, failed, onOpen, hold, onLoad, onBroken, round }: { round?: boolean; onBroken?: () => Promise<unknown> | void; att: { url: string | null; kind?: string; mime?: string; durationSec?: number; size?: number }; caption?: string; me: boolean; pending?: boolean; progress?: number; failed?: string; onOpen: () => void; hold?: boolean; onLoad?: () => void }) {
   const uri = absUrl(att.url); const kind = mediaKind(att); const h = 220; const [bad, setBad] = useState(false); const tried = React.useRef(false);
   React.useEffect(() => { setBad(false); }, [uri]);   // a fresh link: try again
   const broke = () => { if (pending) return; if (tried.current || !onBroken) return setBad(true); tried.current = true; Promise.resolve(onBroken()).catch(() => {}).finally(() => setBad(true)); };
@@ -50,8 +53,8 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
     </View>
   );
   return (
-    <View style={{ width: 230 }}>
-      <Pressable onPress={pending ? undefined : bad ? again : onOpen} accessibilityRole="button" accessibilityLabel={bad ? 'Couldn’t load. Tap to try again' : kind === 'video' ? 'Play video' : 'Open photo'} style={st.frame}>
+    <View style={{ width: round ? 112 : 230 }}>
+      <Pressable onPress={pending ? undefined : bad ? again : onOpen} accessibilityRole="button" accessibilityLabel={bad ? 'Couldn’t load. Tap to try again' : round ? $t("app.chat.media.open_selfie", "Open selfie reaction") : kind === 'video' ? 'Play video' : 'Open photo'} style={round ? [st.frame, { width: 112, height: 112, borderRadius: 56 }] : st.frame}>
         {!uri ? null : bad ? <View style={[st.center, { padding: 14 }]}><Text style={st.pendT}>{$t("app.chat.media.this", "This")} {kind === 'video' ? 'video' : 'photo'} {$t("app.chat.media.couldn_t_be_loaded_it_may_still_be_in_a_", "couldn’t be loaded. It may still be in a safety check, or removed. Tap to try again.")}</Text></View> : kind === 'image' ? <Image source={{ uri: picture(uri, 220) }} resizeMethod="resize" onError={broke} style={{ width: '100%', height: h }} resizeMode="cover" /> : <InlineVideo uri={uri} h={h} onError={broke} />}
         {kind === 'video' && !pending && !bad ? <View style={st.center}><View style={st.play}><Icon name="play" size={22} color="#fff" /></View></View> : null}
         {kind === 'video' && att.durationSec ? <View style={st.badge}><Text style={st.badgeT}>{fmtDur(att.durationSec)}</Text></View> : null}
@@ -68,7 +71,8 @@ const fmtDur = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)
 type ViewMedia = { uri: string; kind: 'image' | 'video'; caption?: string; edit?: { trimStart?: number; trimEnd?: number; speed?: number } | null; photoEdit?: any };
 function FullVideo({ uri, edit }: { uri: string; edit?: ViewMedia['edit'] }) {
   const tr = trimOf(edit);
-  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr; p.playbackRate = edit?.speed || 1; if (tr?.a) p.currentTime = tr.a; });
+  const sw = usePlayerSwitches();      // R184 item 3: presentation switches (app-enforced)
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr; p.playbackRate = edit?.speed || 1; p.muted = !sw.soundOnDefault; if (tr?.a) p.currentTime = tr.a; });
   React.useEffect(() => { let on = true; ensurePlaybackMode().then(() => on && safePlay(player)); return () => { on = false; }; }, [player]);
   // the author's trim holds here too: seeking past it or looping goes back to the trimmed start
   React.useEffect(() => {
@@ -85,6 +89,7 @@ export function ZoomImage({ uri, edit }: { uri: string; edit?: any }) {
   const [t, setT] = useState({ k: 1, x: 0, y: 0 }); const g = React.useRef({ d0: 0, k0: 1, x0: 0, y0: 0, tap: 0 }); const cur = React.useRef(t); cur.current = t;
   const dist = (e: any) => { const [a, b] = e.nativeEvent.touches; return Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY); };
   const pr = React.useMemo(() => PanResponder.create({
+    onPanResponderTerminationRequest: () => cur.current.k <= 1.02 && g.current.d0 === 0,      // zoomed in or mid-pinch: the picture keeps the touch (viewerSwipeDown can't take it)
     onStartShouldSetPanResponder: () => true, onMoveShouldSetPanResponder: () => true,
     onPanResponderGrant: e => { const n = Date.now(); if (n - g.current.tap < 280 && e.nativeEvent.touches.length < 2) setT(c => c.k > 1 ? { k: 1, x: 0, y: 0 } : { ...c, k: 2 }); g.current.tap = n; g.current.d0 = 0; g.current.k0 = cur.current.k; g.current.x0 = cur.current.x; g.current.y0 = cur.current.y; },
     onPanResponderMove: (e, s) => {
@@ -97,6 +102,24 @@ export function ZoomImage({ uri, edit }: { uri: string; edit?: any }) {
     {edit ? <EditedMedia uri={uri} edit={edit} width={W} /> : <Image source={{ uri }} resizeMode="contain" style={StyleSheet.absoluteFill} />}</View></View>;
 }
 /** Fullscreen viewer for a photo or video (tap ✕ or back to close). */
+/** features.viewerSwipeDown (OFF): pull the picture down to close the viewer. One finger, mostly downwards, past a quarter of the screen.
+ *  With the motion place hush.r72_hush_media_private_media_viewer_swipe_down on (and Reduce Motion off) it shrinks away; otherwise it just closes.
+ *  The close button stays, so nobody needs the gesture. */
+function SwipeDown({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const on = useConfig(c => (c.cfg.features as any).viewerSwipeDown === true); const moves = useMotion('hush.r72_hush_media_private_media_viewer_swipe_down');
+  const { height } = useWindowDimensions(); const dy = React.useRef(new Animated.Value(0)).current;
+  const pan = React.useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (e, g) => on && e.nativeEvent.touches.length <= 1 && g.dy > 12 && Math.abs(g.dy) > 2 * Math.abs(g.dx),
+    onPanResponderMove: (_, g) => dy.setValue(Math.max(0, g.dy)),
+    onPanResponderRelease: (_, g) => {
+      if (g.dy > height / 4) { if (moves) Animated.timing(dy, { toValue: height, duration: DUR.micro, useNativeDriver: true }).start(() => { dy.setValue(0); onClose(); }); else { dy.setValue(0); onClose(); } }
+      else Animated.spring(dy, { toValue: 0, useNativeDriver: true }).start();
+    },
+    onPanResponderTerminate: () => Animated.spring(dy, { toValue: 0, useNativeDriver: true }).start(),
+  }), [on, moves, height, onClose, dy]);
+  const scale = dy.interpolate({ inputRange: [0, height], outputRange: [1, 0.6], extrapolate: 'clamp' });
+  return <Animated.View {...(on ? pan.panHandlers : {})} style={{ flex: 1, backgroundColor: '#000', transform: on ? [{ translateY: dy }, { scale }] : [] }}>{children}</Animated.View>;
+}
 export function MediaViewer({ media, onClose, theme = 'hush' }: { media: ViewMedia | null; onClose: () => void; theme?: 'hush' | 'glow' }) {
   const covered = useCovered(); const shared = useViewerOn();
   // #685: with the admin's mediaViewer switch on, chat uses the app's one viewer (rotate, pinch, double tap). Off = the simple viewer below.
@@ -104,12 +127,12 @@ export function MediaViewer({ media, onClose, theme = 'hush' }: { media: ViewMed
   if (shared) return <SharedViewer onClose={onClose} source={media && !covered ? { items: [{ key: media.uri, kind: media.kind, uri: absUrl(media.uri), caption: media.caption, edit: media.edit, photoEdit: media.photoEdit }], currentKey: media.uri, set: media.uri, theme, closeOnBackground: theme === 'hush' } : null} />;
   return (
     <MoModal visible={!!media && !covered} transparent={false} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <SwipeDown onClose={onClose}>
         {media ? (media.kind === 'image' ? <ZoomImage uri={absUrl(media.uri)} edit={media.photoEdit} /> : <FullVideo uri={absUrl(media.uri)} edit={media.edit} />) : null}
         {media && untouched(media.photoEdit, media.edit) ? <Look360 uri={absUrl(media.uri)} kind={media.kind} side={theme} style={{ bottom: media.caption ? 110 : 40 }} /> : null}
         {media?.caption ? <View style={st.cap}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{media.caption}</Text></View> : null}
         <Pressable onPress={onClose} style={st.close} accessibilityLabel={$t("app.chat.media.close_viewer", "Close viewer")} accessibilityRole="button"><ChatIcon name="close" size={22} color="#fff" /></Pressable>
-      </View>
+      </SwipeDown>
     </MoModal>
   );
 }

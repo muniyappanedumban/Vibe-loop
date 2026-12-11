@@ -114,7 +114,10 @@ def reverse(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-
             res = (d.get("results") or [])
             if res: return {"name": res[0].get("formatted_address", "")[:120], "lat": la, "lng": ln, "approximate": True}
         except (httpx.HTTPError, ValueError): pass
-    return {"name": "", "lat": la, "lng": ln, "approximate": True}
+    from .geo_india import nearest_office      # L665: no maps key (or no answer): the nearest imported post office within 15 km, as a name
+    try: office = nearest_office(db, la, ln)
+    except Exception: db.rollback(); office = None      # a database error here must not leave the session in a failed transaction (vibeloop2 read)
+    return {"name": office or "", "lat": la, "lng": ln, "approximate": True, **({"source": "post_office"} if office else {})}
 
 
 @router.get("/places/preview")
@@ -147,7 +150,7 @@ def nearby(lat: float = Query(..., ge=-90, le=90), lng: float = Query(..., ge=-1
            cursor: int = Query(0, ge=0), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Opt-in: public posts tagged with a place within radiusKm (Resonance Radius). Distances rounded to whole km."""
     _on(db, u)
-    from .routes_feed import can_see, blocked_ids
+    from .routes_feed import can_see
     from .serial import area, posts_json
     from .config_resolver import resolve
     try: cap = float((resolve(db, u).get("limits") or {}).get("nearbyMaxKm", 25) or 25)

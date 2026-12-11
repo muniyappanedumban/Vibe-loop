@@ -109,6 +109,7 @@ class JobIn(BaseModel):
     platform: str = Field(default="both", pattern="^(hush|glow|both)$")
     jobType: str = Field(default="full_time", pattern="^(full_time|part_time|contract|internship|freelance)$")
     durationMonths: int | None = Field(default=None, ge=1, le=24)   # internships / contracts
+    orderId: str | None = Field(default=None, max_length=40)        # R149: the paid posting order, needed while fees.jobPostingFee is on
 
 def _check(b: JobIn):
     if b.category not in CATEGORIES: raise HTTPException(400, "Unknown category")
@@ -130,7 +131,10 @@ def create_job(b: JobIn, req: Request, u: M.User = Depends(current_user), db: Se
               skills=[s.strip()[:40] for s in b.skills if s.strip()], salary_min=b.salaryMin, salary_max=b.salaryMax, exp_min=b.expMin, exp_max=b.expMax,
               vacancies=b.vacancies, work_mode=b.workMode, location=b.location.strip(), state=b.state.strip(), deadline_at=M.now_ms() + b.deadlineDays * DAY,
               screening=[q.model_dump() for q in b.screening], platform=b.platform, job_type=b.jobType, duration_months=b.durationMonths, status="pending_review")
-    db.add(j); db.flush(); audit(db, u.handle, "hiring.job_create", f"{j.id} {j.title[:60]}"); db.commit()
+    db.add(j); db.flush()
+    from . import work_fees as WF
+    if WF.asked(db, u, "fees.jobPostingFee"): j_order = WF.use_paid_order(db, u, b.orderId, WF.JOBS, "hiring_job", j.id, "job posting fee"); audit(db, u.handle, "hiring.job_fee", f"{j.id} {j_order}")
+    audit(db, u.handle, "hiring.job_create", f"{j.id} {j.title[:60]}"); db.commit()
     return job_json(j, db, True)
 
 def _my_job(db: Session, u: M.User, jid: str, lock: bool = False) -> H.Job:

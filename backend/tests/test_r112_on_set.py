@@ -5,7 +5,7 @@ from app.main import app  # noqa: F401  (every module's defaults loaded)
 from app.user_app import SETTINGS
 
 ON = {"tabEditor", "amoledTheme", "emojiSections", "smartFolders", "catchUp", "commentThreads", "mentionSuggest", "shareProfileCard",
-      "silentMessages", "creatorHeart", "savedSearches", "topicFollow", "blinkRichReplies", "wellbeing", "adworks.ai", "adworks.learn"}
+      "silentMessages", "creatorHeart", "savedSearches", "topicFollow", "wellbeing", "adworks.ai", "adworks.learn"}
 STAY_OFF = {"gameRewards", "rewardBadge", "rewardSkin", "chatExport", "scheduledLive", "rewardCoupon", "rewardGift", "rewardCash", "winnerDetails", "internships", "assessments", "gamingPassport",
             "proPassport", "membersPosts", "competitions", "adsManager"}
 

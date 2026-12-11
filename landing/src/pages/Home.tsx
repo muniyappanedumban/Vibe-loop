@@ -4,6 +4,7 @@ import { Icon } from '../components/Icon';
 import { ArrowLink, CtaBand, CtaLink, Faq, FeatureCard, Visual } from '../components/ui';
 import { ScreenTour } from '../components/ScreenTour';
 import { ECOSYSTEM, featureBySlug, type Feature } from '../content/features';
+import { say, useSiteLook, withText } from '../lib/siteLook';
 import { HOME_FAQ } from '../content/faq';
 import { LIVE_LANGUAGES } from '../content/languages';
 
@@ -32,6 +33,7 @@ function Spotlight({ f, flip, tint, eyebrow, title, lead, points, cta }: {
 }
 
 export default function Home() {
+  const look = useSiteLook();      // B30: staff's words (admin Websites → landing text), else the text as built
   const glow = featureBySlug('glow')!, hush = featureBySlug('hush')!, loops = featureBySlug('loops')!, hoods = featureBySlug('hoods')!;
   return (
     <>
@@ -45,8 +47,8 @@ export default function Home() {
         <div className="container hero__inner">
           <div>
             <span className="pill"><span className="pill__dot" aria-hidden="true" /> Crafted in Dharmapuri, Tamil Nadu</span>
-            <h1 id="hero-title"><span className="h1-line">Post loud.</span> <span className="h1-line">Talk quiet.</span> <span className="h1-line prism-text">Stay in the loop.</span></h1>
-            <p className="lead">VibeLoop puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Loops, Blinks and Hoods fill in the rest — built India-first.</p>
+            <h1 id="hero-title">{look?.texts?.["home.heroTitle"] || <><span className="h1-line">Post loud.</span> <span className="h1-line">Talk quiet.</span> <span className="h1-line prism-text">Stay in the loop.</span></>}</h1>
+            <p className="lead">{say(look, "home.heroLead", "VibeLoop puts both sides of your social life in one app: Glow, where you show up for everyone, and Hush, where you talk to the few who matter. Loops, Blinks and Hoods fill in the rest \u2014 built India-first.")}</p>
             <div className="btn-row">
               <CtaLink to="/signup" id="hero_get_started" variant="prism">Join the loop</CtaLink>
               <CtaLink to="/features" id="hero_explore" variant="ghost-night">See what's inside</CtaLink>
@@ -67,11 +69,11 @@ export default function Home() {
         <div className="container">
           <div className="section-head">
             <span className="eyebrow">Inside VibeLoop</span>
-            <h2 id="eco-title">One loop. Every side of you.</h2>
+            <h2 id="eco-title">{say(look, "home.ecoTitle", "One loop. Every side of you.")}</h2>
             <p>Each part of VibeLoop does one job well, and they work together — share a Glow post into a Hush chat, or take a Hood conversation private.</p>
           </div>
           <div className="grid grid--3">
-            {ECOSYSTEM.map(s => <FeatureCard key={s} f={featureBySlug(s)!} />)}
+            {ECOSYSTEM.filter(s => !look?.hideFeatures?.includes(s)).map(s => <FeatureCard key={s} f={withText(look, featureBySlug(s)!)} />)}
           </div>
         </div>
       </section>
@@ -81,7 +83,7 @@ export default function Home() {
         <div className="container">
           <div className="section-head section-head--center">
             <span className="eyebrow">Inside the app</span>
-            <h2 id="tour-title">Real screens from VibeLoop.</h2>
+            <h2 id="tour-title">{say(look, "home.tourTitle", "Real screens from VibeLoop.")}</h2>
             <p>Hover or tap any screen to learn more.</p>
           </div>
         </div>
@@ -89,20 +91,20 @@ export default function Home() {
       </section>
 
       {/* F–I. Spotlights */}
-      <Spotlight f={glow} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title="Be seen — on your terms."
-        lead="Glow is the public side of VibeLoop. Post photos, short videos, thoughts and polls, then browse Roam to find creators, tags and Hoods you'd never have stumbled on."
+      <Spotlight f={glow} tint="rgb(43 217 168 / 0.25)" eyebrow="Glow" title={say(look, "home.glowTitle", "Be seen \u2014 on your terms.")}
+        lead={say(look, "home.glowLead", "Glow is the public side of VibeLoop. Post photos, short videos, thoughts and polls, then browse Roam to find creators, tags and Hoods you'd never have stumbled on.")}
         points={['Drops: photos, short videos, thoughts and polls', 'Roam: a discovery grid with search and #tags', 'Private profiles with Knocks (follow requests)', 'You choose who can comment']} cta={{ to: '/features/glow', label: 'Explore Glow' }} />
 
-      <Spotlight f={hush} flip tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title="The quiet side, for the people who matter."
-        lead="Hush has its own space and its own tab bar. Chat one-to-one or in groups, send voice notes and files, and call friends — without your Fans in the room."
+      <Spotlight f={hush} flip tint="rgb(15 95 110 / 0.25)" eyebrow="Hush" title={say(look, "home.hushTitle", "The quiet side, for the people who matter.")}
+        lead={say(look, "home.hushLead", "Hush has its own space and its own tab bar. Chat one-to-one or in groups, send voice notes and files, and call friends \u2014 without your Fans in the room.")}
         points={['Message requests keep strangers out of your inbox', 'Voice notes, photos, video, files and polls', '1:1 voice and video calls', 'Read receipts, typing and chat lock — your choice']} cta={{ to: '/features/hush', label: 'Explore Hush' }} />
 
-      <Spotlight f={loops} tint="rgb(91 76 245 / 0.22)" eyebrow="Loops & Vibeworks" title="Try it small before you go big."
-        lead="Looplab lets you share a draft with a small, private group, see their reactions and a Loop Score, then release it when it's ready. Flicks is where short videos live."
+      <Spotlight f={loops} tint="rgb(91 76 245 / 0.22)" eyebrow="Loops & Vibeworks" title={say(look, "home.loopsTitle", "Try it small before you go big.")}
+        lead={say(look, "home.loopsLead", "Looplab lets you share a draft with a small, private group, see their reactions and a Loop Score, then release it when it's ready. Flicks is where short videos live.")}
         points={['Invite a small group to react to a draft', 'See reactions and a Loop Score', 'Release, rework or archive', 'Lenses, captions and drafts in Vibeworks']} cta={{ to: '/features/loops', label: 'Explore Loops' }} />
 
-      <Spotlight f={hoods} flip tint="rgb(255 194 61 / 0.25)" eyebrow="Hoods" title="Your crowd, with house rules."
-        lead="Start a Hood for your club, your city or your obsession. Talk in topic rooms, pin notices to the board, and set house rules everyone accepts before joining."
+      <Spotlight f={hoods} flip tint="rgb(255 194 61 / 0.25)" eyebrow="Hoods" title={say(look, "home.hoodsTitle", "Your crowd, with house rules.")}
+        lead={say(look, "home.hoodsLead", "Start a Hood for your club, your city or your obsession. Talk in topic rooms, pin notices to the board, and set house rules everyone accepts before joining.")}
         points={['Open or secret Hoods, with invite codes', 'Topic rooms and a notice board', 'Owner and moderator roles', 'Approve new members if you want to']} cta={{ to: '/features/hoods', label: 'Explore Hoods' }} />
 
       {/* J–L. Creators, business, advertisers */}
@@ -110,7 +112,7 @@ export default function Home() {
         <div className="container">
           <div className="section-head">
             <span className="eyebrow">Beyond the scroll</span>
-            <h2 id="who-title">For makers, local businesses and brands.</h2>
+            <h2 id="who-title">{say(look, "home.whoTitle", "For makers, local businesses and brands.")}</h2>
             <p>Whether you create, run a business or advertise, there's a place for you on VibeLoop.</p>
           </div>
           <div className="grid grid--3">
@@ -145,7 +147,7 @@ export default function Home() {
           </div>
           <div>
             <span className="eyebrow"><Icon name="shield" size={16} /> Safety, privacy & wellbeing</span>
-            <h2 id="safety-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>Your rules, built in — not bolted on.</h2>
+            <h2 id="safety-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>{say(look, "home.safetyTitle", "Your rules, built in \u2014 not bolted on.")}</h2>
             <ul className="checks">
               {['A Glassview privacy dashboard that shows exactly what we hold about you', 'Private profile, who-can-message-you and last-seen controls', 'Block and report from any profile, post or chat', 'Daily limits, break reminders, bedtime and quiet mode', 'Two-step sign-in and a list of your signed-in devices', 'Download your data or delete your account (with a grace period)', 'Location is only attached when you tag a place yourself'].map(p => <li key={p}><Icon name="check" size={18} /><span>{p}</span></li>)}
             </ul>
@@ -159,7 +161,7 @@ export default function Home() {
         <div className="container">
           <div className="section-head section-head--center">
             <span className="eyebrow">How it works</span>
-            <h2 id="how-title">From hello to your first loop.</h2>
+            <h2 id="how-title">{say(look, "home.howTitle", "From hello to your first loop.")}</h2>
             <p>You can read everything on this site without an account.</p>
           </div>
           <ol className="steps steps--4">
@@ -176,7 +178,7 @@ export default function Home() {
         <div className="container">
           <div className="section-head">
             <span className="eyebrow">Built around</span>
-            <h2 id="values-title">Promises we design around.</h2>
+            <h2 id="values-title">{say(look, "home.valuesTitle", "Promises we design around.")}</h2>
           </div>
           <div className="grid grid--3">
             {[
@@ -193,8 +195,8 @@ export default function Home() {
         <div className="container container--narrow">
           <div>
             <span className="eyebrow"><Icon name="globe" size={16} /> Your language</span>
-            <h2 id="lang-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>Made for India, in English.</h2>
-            <p className="lead" style={{ marginTop: 'var(--s-4)' }}>VibeLoop is in English. Posts you make offline send themselves when you're back online.</p>
+            <h2 id="lang-title" style={{ fontSize: 'var(--fs-h2)', letterSpacing: 'var(--track-tight)', lineHeight: 1.1, marginTop: 'var(--s-3)' }}>{say(look, "home.langTitle", "Made for India, in English.")}</h2>
+            <p className="lead" style={{ marginTop: 'var(--s-4)' }}>{say(look, "home.langLead", "VibeLoop is in English. Posts you make offline send themselves when you're back online.")}</p>
             {/* R100 (owner, 2 Dec): English only for launch; a language is listed here only once it is reviewed by a native speaker and switched on. */}
             <ul className="lang-chips" aria-label="App languages">
               {LIVE_LANGUAGES.map(([l, code]) => <li key={code} lang={code}>{l}</li>)}

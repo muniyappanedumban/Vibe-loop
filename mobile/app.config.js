@@ -5,6 +5,8 @@
 // ANDROID_VERSION_CODE (CI run number) must increase with every build for updates to install.
 const fs = require('fs');
 const IS_STAGING = process.env.APP_VARIANT === 'staging';
+const IS_ADS = process.env.APP_VARIANT === 'ads';      // Ads Manager app for advertisers (src/ads/AdsRoot.tsx)
+if (IS_ADS) process.env.EXPO_PUBLIC_APP_VARIANT = 'ads';      // index.ts reads this one at bundle time: one setting, both places
 // §18 deep links: the public site host (e.g. the staging site host) comes from the build env, never hard-coded here.
 // Unset = no App Links / universal links (the vibeloop:// scheme still works). The server's /links/resolve decides
 // what a link opens, and assetlinks.json / apple-app-site-association (ANDROID_SHA256 / IOS_APP_IDS) must match the build.
@@ -19,15 +21,16 @@ const HTTPS_ONLY = /^https:\/\//.test(process.env.EXPO_PUBLIC_API_URL || '');
 // 10.0.2.2, localhost) can never reach the server (vibeloop3 screenshot audit). Stop such a build instead of shipping it.
 if ((process.env.APP_VARIANT === 'staging' || process.env.APP_VARIANT === 'production') && !HTTPS_ONLY)
   throw new Error(`APP_VARIANT=${process.env.APP_VARIANT} needs EXPO_PUBLIC_API_URL=https://… (got "${process.env.EXPO_PUBLIC_API_URL || ''}")`);
+if (IS_ADS && !HTTPS_ONLY) throw new Error(`APP_VARIANT=ads needs EXPO_PUBLIC_API_URL=https://… (got "${process.env.EXPO_PUBLIC_API_URL || ''}")`);
 const plugins = (config) => config.plugins.map(p => Array.isArray(p) && p[0] === 'expo-build-properties' && HTTPS_ONLY
   ? [p[0], { ...p[1], android: { ...(p[1].android || {}), usesCleartextTraffic: false } }] : p);
 
 module.exports = ({ config }) => ({
   ...config,
-  name: IS_STAGING ? 'VibeLoop Staging' : config.name,
+  name: IS_ADS ? 'VibeLoop Ads' : IS_STAGING ? 'VibeLoop Staging' : config.name,
   android: {
     ...config.android,
-    package: IS_STAGING ? 'app.vibeloop.mobile.staging' : config.android.package,
+    package: IS_ADS ? 'app.vibeloop.ads' : IS_STAGING ? 'app.vibeloop.mobile.staging' : config.android.package,
     versionCode: Number(process.env.ANDROID_VERSION_CODE || config.android.versionCode),
     intentFilters: [...(config.android.intentFilters || []), ...LINK_FILTERS],
     googleServicesFile: './google-services.json',   // Firebase (FCM) config for both app IDs — push notifications
@@ -38,7 +41,7 @@ module.exports = ({ config }) => ({
   // TestFlight only and show as "VibeLoop β" on the home screen; Android keeps the separate .staging package.
   ios: {
     ...config.ios,
-    bundleIdentifier: config.ios.bundleIdentifier,
+    bundleIdentifier: IS_ADS ? 'app.vibeloop.ads' : config.ios.bundleIdentifier,
     ...(SITE_HOST ? { associatedDomains: [...(config.ios.associatedDomains || []), `applinks:${SITE_HOST}`] } : {}),
     infoPlist: { ...(config.ios.infoPlist || {}), ...(IS_STAGING ? { CFBundleDisplayName: 'VibeLoop β' } : {}) },
     ...(IOS_GOOGLE ? { googleServicesFile: IOS_GOOGLE } : {}),

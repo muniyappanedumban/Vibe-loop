@@ -1,3 +1,5 @@
+import { Mo } from '../lib/motionKit';
+import { useSwitch } from '../lib/config';
 import { InviteCard } from './LoopInvite';
 import { t as $t, useConfig } from '../lib/config';
 import { useFeature } from '../lib/config';
@@ -18,6 +20,9 @@ import { ago, HOUR } from '../lib/util';
 import { call, online, useSession } from '../lib/api';
 import { must } from '../lib/sync';
 import { InviteSupporters, LoopSupport } from './CreatorSales';
+import { LoopWhyCard } from '../components/VoiceBits';
+import { LoopVsPrevious } from '../components/LoopVsPrevious';
+import { LoopRulesLink } from './GlowCreator';
 
 const STATUS: Record<string, { label: string; color: string; bg: string }> = {
   testing: { label: 'TESTING', color: C.violet, bg: C.violetSoft }, locked: { label: 'LOCKED', color: C.inkSoft, bg: '#ECE9F5' },
@@ -63,11 +68,14 @@ export function LoopsScreen({ navigation }: any) {
   );
 }
 
-const TEMPLATES = ['Comedy short', 'Educational', 'Series episode', 'Lifestyle', 'Podcast clip', 'Festival special', 'Cinema', 'Flicks'];
+import { BASE_TEMPLATES, loopTemplates } from '../lib/loopSeasonal';
 export function NewLoop({ navigation, route }: any) {
   const create = useStore(s => s.createLoop);
   const [title, setTitle] = useState('');
-  const [tpl, setTpl] = useState(() => (TEMPLATES.includes(route?.params?.template) ? route.params.template : TEMPLATES[0]));  // PRD-084: Create → Style presets
+  const seasonOn = useConfig(s => (s.cfg.features as any)?.loopSeasonal === true); const fest = useConfig(s => (s.cfg as any).themeCampaign?.name as string | undefined);
+  const festEnd = useConfig(s => (s.cfg as any).themeCampaign?.endAt as number | undefined);
+  const TEMPLATES = React.useMemo(() => loopTemplates({ loopSeasonal: seasonOn }, fest ? { name: fest, endAt: festEnd } : null), [seasonOn, fest, festEnd]);   // L1610: a festival template while the admin's festival theme is live
+  const [tpl, setTpl] = useState(() => (TEMPLATES.includes(route?.params?.template) ? route.params.template : BASE_TEMPLATES[0])   /* the festival one is offered first, never chosen for you */);  // PRD-084: Create → Style presets
   const [size, setSize] = useState(20);
   const [min, setMin] = useState(70);
   const [hook, setHook] = useState('');
@@ -111,13 +119,15 @@ export function NewLoop({ navigation, route }: any) {
   );
 }
 
+/** features.loopStagePill (OFF): where a Loop is, in order. */
+const LOOP_STAGES: [string, string][] = [['testing', 'Testing'], ['released', 'Released'], ['archived', 'Archived']];
 export function LoopDetail({ navigation, route }: any) {
   const id = route?.params?.id ?? 'l1';
   const st = useStore();
   const l = st.loops.find(x => x.id === id); const [inviting, setInviting] = useState(false);
   const [ver, setVer] = useState<'A' | 'B' | undefined>(undefined);
   const [note, setNote] = useState('');
-  const { toast, show } = useToast(); const extras = useLoopExtras();
+  const { toast, show } = useToast(); const extras = useLoopExtras(); const stagesOn = useConfig(c => (c.cfg.features as any).loopStagePill === true);   // OFF
   if (!l) return online() ? <FanReact navigation={navigation} route={route} /> : <Screen><Header title={$t("app.screens.Loops.loop_not_found", "Loop not found")} /></Screen>;   // one I'm a member of isn't in my own list
   const sc = loopScore(l, ver); const b = breakdown(l, ver); const h = loopHealth(l); const sen = sentiment(l);
   const left = Math.max(0, l.openedAt + l.windowHours * HOUR - Date.now());
@@ -128,6 +138,9 @@ export function LoopDetail({ navigation, route }: any) {
       <Screen>
         <Header title={l.title} sub={`${l.template} · ${l.members.length}/${l.sizeLimit} members`} right={<IconBtn name="link" label={$t("app.screens.Loops.invite_link", "Invite link")} onPress={() => { if (online()) return setInviting(x => !x); const c = st.makeInvite(l.id); show(`One-time invite ${c} · expires in 24h`); }} />} />
         {inviting ? <InviteCard id={l.id} invite={l.invite} onClose={() => setInviting(false)} /> : null}
+        <LoopWhyCard lid={l.id} />
+        <LoopVsPrevious lid={l.id} />      {/* L1617: the creator only (server) */}      {/* the server answers only the Loop's creator */}
+        {stagesOn ? <Mo motionKey="glow.r72_loops_lifereel_loop_stage_advance" trigger={l.status} style={{ flexDirection: 'row', gap: 6, marginBottom: 10 }}>{LOOP_STAGES.map(([k, label]) => <Tag key={k} label={label} color={l.status === k ? C.ink : C.inkSoft} bg={l.status === k ? C.lime : C.track} />)}</Mo> : null}
         <LinearGradient colors={['#1B2F86', '#0E1838']} style={s.dark}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
             <ScoreRing score={sc} dark size={124} target={l.minScore} />
@@ -148,6 +161,7 @@ export function LoopDetail({ navigation, route }: any) {
         </LinearGradient>
         <ReleaseNotes loopId={l.id} />
         {extras && !l.demo ? <Btn kind="ghost" icon="users" title={$t("app.screens.Loops.loop_tools", "Report, questions and members")} style={{ marginTop: S.lg }} onPress={() => navigation.navigate('LoopTools', { id: l.id })} /> : null}
+        {!l.demo ? <LoopRulesLink loopId={l.id} mine navigation={navigation} /> : null}
 
         {l.drafts.length > 1 ? (
           <View style={{ flexDirection: 'row', gap: 10, marginTop: S.lg }}>
@@ -229,7 +243,7 @@ export function FanReact({ navigation, route }: any) {
   const [kind, setKind] = useState<VibeKind | null>(null);
   const [text, setText] = useState('');
   const [anon, setAnon] = useState(false);
-  const { toast, show } = useToast();
+  const { toast, show } = useToast(); const tallyOn = useConfig(c => (c.cfg.features as any).fanTally === true);   // features.fanTally (OFF): after your own reaction, how this version's reactions add up
   if (!l) return <Screen><Header title={$t("app.screens.Loops.loop", "Loop")} />{err ? <><LoopOffers only={id} onJoin={() => setN(x => x + 1)} /><LoadError msg={err} onRetry={() => setN(n + 1)} /></> : <Text style={T.small}>{live ? 'Loading…' : 'Sign in to see this Loop'}</Text>}</Screen>;
   const may = canReact(l, me, ver);
   const mine = may === 'notMember' ? null : me;   // only for oneself, and only as a member
@@ -268,6 +282,7 @@ export function FanReact({ navigation, route }: any) {
             </Pressable>
           ))}
         </View>
+        {tallyOn && mine && (l.reactions ?? []).some((r: any) => r.version === d.version && (r.mine === true || r.memberId === mine)) ? <Mo motionKey="glow.r72_loops_lifereel_fan_vote_tally" trigger={(l.reactions ?? []).length} style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>{(['share', 'forme', 'work', 'skip'] as VibeKind[]).map(k => <Text key={k} style={{ flex: 1, color: '#fff', fontSize: 12, textAlign: 'center' }}>{(l.reactions ?? []).filter((r: any) => r.version === d.version && r.kind === k).length}</Text>)}</Mo> : null}
         <Field placeholder={$t("app.screens.Loops.tell_the_creator_why_helps_quality_score", "Tell the creator why (helps quality score)")} value={text} onChangeText={setText} multiline style={{ marginTop: 14, backgroundColor: '#1E1938', borderColor: '#2E2752', color: '#fff' } as any} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 }}>
           <Toggle value={anon} onChange={setAnon} label={$t("app.screens.Loops.anonymous", "Anonymous")} /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Loops.send_anonymously", "Send anonymously")}</Text>
@@ -284,12 +299,21 @@ export function FanReact({ navigation, route }: any) {
 export function Archive({ navigation }: any) {
   const st = useStore();
   const arch = st.loops.filter(l => l.status === 'archived');
+  // R72 slice 3 (features.flopLessonFlip, OFF = cards as before): the card shows the experiment; a tap turns it to the lesson (why + notes) and back.
+  const flipOn = useSwitch('flopLessonFlip'); const [lesson, setLesson] = useState<Record<string, boolean>>({}); const [flips, setFlips] = useState<Record<string, number>>({});
+  const flip = (id: string) => { setLesson(x => ({ ...x, [id]: !x[id] })); setFlips(x => ({ ...x, [id]: (x[id] ?? 0) + 1 })); };
   return (
     <Screen>
       <Header title={$t("app.screens.Loops.flop_files", "Flop Files")} sub={$t("app.screens.Loops.every_experiment_that_didn_t_land_and_wh", "Every experiment that didn't land — and why")} />
       <LinearGradient colors={['#FFF0E3', '#FFE6F2']} style={s.tip}><Icon name="bulb" color={C.tangerine} /><Text style={{ flex: 1, fontWeight: '600' }}>{$t("app.screens.Loops.failed_experiments_stay_here_permanently", "Failed experiments stay here permanently. Learnings survive even if you delete the media.")}</Text></LinearGradient>
-      {arch.map(l => (
-        <Card key={l.id} style={{ marginBottom: 12 }}>
+      {arch.map(l => flipOn && !lesson[l.id] ? (
+        <Mo key={l.id} motionKey="glow.r72_loops_lifereel_lesson_card_flip" trigger={flips[l.id] ?? 0}><Card style={{ marginBottom: 12 }} onPress={() => flip(l.id)}>
+          <View style={{ flexDirection: 'row', gap: 12 }}><Thumb hue={l.drafts[0].hue} w={70} h={96} radius={14} />
+            <View style={{ flex: 1 }}><Tag label={`SCORE ${loopScore(l) ?? '—'}`} color={C.danger} bg={C.dangerSoft} /><Text style={[T.h3, { marginTop: 6 }]}>{l.title}</Text>
+              <Text style={[T.small, { marginTop: 6, color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Loops.tap_for_the_lesson", "Tap for the lesson")}</Text></View></View>
+        </Card></Mo>
+      ) : (
+        <Mo key={l.id} motionKey="glow.r72_loops_lifereel_lesson_card_flip" trigger={flips[l.id] ?? 0}><Card holds style={{ marginBottom: 12 }} onPress={flipOn ? () => flip(l.id) : undefined}>
           <View style={{ flexDirection: 'row', gap: 12 }}>
             <Thumb hue={l.drafts[0].hue} w={70} h={96} radius={14} />
             <View style={{ flex: 1 }}>
@@ -303,7 +327,7 @@ export function Archive({ navigation }: any) {
             <Btn small kind="ghost" title={$t("app.screens.Loops.never_suggest_again", "Never suggest again")} icon="close" onPress={() => st.neverAgain(l.title)} style={{ flex: 1 }} />
             <Btn small kind="ink" title={$t("app.screens.Loops.retry_as_clone", "Retry as clone")} icon="copy" onPress={() => { const id = st.cloneLoop(l.id); navigation.navigate('LoopDetail', { id }); }} style={{ flex: 1 }} />
           </View>
-        </Card>
+        </Card></Mo>
       ))}
       {!arch.length ? <Text style={T.small}>{$t("app.screens.Loops.nothing_archived_yet", "Nothing archived yet.")}</Text> : null}
       <Section title={$t("app.screens.Loops.never_again_list", "Never-again list")}>

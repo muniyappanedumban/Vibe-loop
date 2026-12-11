@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { Icon } from '../icons';
-import { featureKeys, featureOn, isGameSwitch, DEAD, DEAD_NOTE, type RegRow } from '../switchState';
+import { featureKeys, featureOn, isGameSwitch, DEAD, deadNote, type RegRow } from '../switchState';
 import { differing, matrix, scopes } from '../controlMatrix';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -164,7 +164,7 @@ export function AllSwitchesPage() {
             <div className="grow"><b>{r.desc || r.k}</b> <code>{r.sec}.{r.k}</code></div>
             <Pill tone={r.mod === 'hush' ? 'mint' : r.mod === 'glow' ? 'violet' : 'gray'}>{r.mod}</Pill>
             {set ? <Pill tone="violet">this layer</Pill> : <Pill tone="gray">inherited</Pill>}
-            {r.sec === 'features' && DEAD.has(r.k) ? <span title={DEAD_NOTE}><Pill tone="coral">not connected</Pill></span> : null}
+            {r.sec === 'features' && DEAD.has(r.k) ? <span title={deadNote(r.k)}><Pill tone="coral">not connected</Pill></span> : null}
             <Toggle label={`${r.sec}.${r.k}`} on={on} disabled={e.isLang || (r.sec === 'features' && DEAD.has(r.k))} onClick={() => e.upd(d => { d[r.sec] = { ...(d[r.sec] ?? {}), [r.k]: !on }; })} /></div>; })}
         {!rows.length && <p className="empty">No switch matches “{q}”.</p>}
       </Card>

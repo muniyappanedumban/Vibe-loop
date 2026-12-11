@@ -109,6 +109,9 @@ jobs:
       - name: No placeholders in shipped code (EM-23-021)
         run: python ../scripts/check_placeholders.py ..
       - run: alembic upgrade head
+      # The golden video tests (stitch, cutroom, render) need the real ffmpeg; without it they skip with a reason (local runs).
+      - name: ffmpeg for the video tests
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: pytest (this shard's files)
         env: { SHARD: "${{ matrix.shard }}" }
         run: |

@@ -9,6 +9,9 @@ paths = [
   '''backend/tests/test_keys\.py''',
   '''backend/tests/test_plugs_all_keys\.py''',
   '''backend/tests/test_v3\.py''',
+  # Fake API keys in two connector tests ("test-key-1234567890", "kid_1", "s3cret"): never real credentials.
+  '''backend/tests/test_onetap_partner\.py''',
+  '''backend/tests/test_connect_custom\.py''',
   # Fake idempotency keys ('pay_fedcba9876543210') in the checkout state-machine tests (task/checkout-logic-dendo-80).
   '''mobile/test/checkout\.test\.ts''',
   # Motion catalogue (R72, Krishna35250 merge): animation place names like "glow.live_badge_discover" in "key" fields, not secrets (owner approved 2 Dec 2026).
@@ -21,4 +24,9 @@ paths = [
   # Firebase Android client config: its API key is a public app identifier by design (Google: "not a secret").
   # It must be restricted to package app.vibeloop.mobile in Google Cloud Console (owner action).
   '''mobile/google-services\.json''',
+]
+# Animation place names in motionKey="glow.r72_…" props: dotted lowercase names, not secrets (rule-level, owner approved 2 Dec 2026).
+# Matched against the secret value only (dotted lowercase place name, e.g. glow.r72_live_zoom): a real key with case or digits is still reported.
+regexes = [
+  '''^[a-z]+\.[a-z0-9_.]+$''',
 ]

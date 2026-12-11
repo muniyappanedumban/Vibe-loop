@@ -7,6 +7,7 @@ from sqlalchemy import select, or_, and_, text, update
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .v2common import publish_as
 from .security import current_user, require
 from .v2common import are_friends, blocked_between, prof, user_json
 
@@ -20,7 +21,8 @@ def silenced(db: Session, a: M.User, b: M.User) -> bool:
 
 def can_call(db: Session, a: M.User, b: M.User) -> bool:
     if a.id == b.id or b.suspended or blocked_between(db, a.id, b.id): return False
-    who = (((b.settings or {}).get("hush") or {}).get("whoCanCall")) or "friends"  # Hush Control Room
+    from .settings_registry import held
+    who = held(b, "settings.hush.whoCanCall", (((b.settings or {}).get("hush") or {}).get("whoCanCall")) or "friends")  # Hush Control Room; VibeControl rule wins
     if who == "nobody": return False
     if are_friends(db, a.id, b.id): return True
     from .call_links import link_allows  # EM-12-043: a redeemed call link lets this caller ring b for 10 minutes
@@ -75,35 +77,99 @@ def may_start(db: Session, u: M.User, msg: dict, *flags: str) -> bool:
     f = resolve(db, u, client={"mode": "glow" if msg.get("app") == "glow" else "hush"})["features"]
     return all(f.get(k) is True for k in flags)
 
-def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
+def _invite(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     from .realtime import feature, publish, err, hub
+    to = db.get(M.User, str(msg.get("to", ""))[:40]); media = msg.get("media")
+    if media not in ("audio", "video"): return err("bad_request", "media must be audio or video", t)
+    from .user_app import setting as ua_setting
+    if media not in ua_setting(db, "defaults.hush.callTypes", u): return err("disabled", f"{media.capitalize()} calls are turned off", t)
+    if not to or not can_call(db, u, to) or not feature(db, to, "calls"): return err("call_not_allowed", "You can't call this person", t)   # nor is anybody rung who couldn't answer
+    cid = str(msg.get("callId") or M.nid("call"))
+    if not CALL_ID.match(cid) or db.get(M.Call, cid): return err("bad_request", "callId invalid or in use", t)
+    sdp = msg.get("sdp")
+    if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": "call:" + ":".join(sorted((u.id, to.id)))})
+    theirs = db.scalar(select(M.Call.id).where(M.Call.caller_id == to.id, M.Call.callee_id == u.id, M.Call.status == "ringing", M.Call.started_at > M.now_ms() - RING_TIMEOUT_MS).limit(1))
+    if theirs and hub.online(to.id): db.rollback(); return {**err("calling_you", "They are calling you right now", t), "callId": theirs}      # both called at once: the app opens their call
+    c = M.Call(id=cid, caller_id=u.id, callee_id=to.id, media=media); db.add(c); db.commit()
+    if blocked_between(db, u.id, to.id):   # blocked between the check above and this call being saved (end_between commits: it ends this transaction)
+        end_between(db, u.id, to.id); return err("call_not_allowed", "You can't call this person", t)
+    silent = silenced(db, u, to)   # ONE LIST 1475: a caller who isn't a friend rings silently (shown, no sound, no push) when the person asks for it
+    publish_as(publish, [to.id], {"type": "call.invite", "callId": cid, "from": user_json(u), "media": media, "sdp": sdp, "silent": silent}, "from", u)
+    if not hub.online(to.id) and not silent:
+        from . import push
+        from .vault_privacy import hides
+        push.queue(to.id, "call_invite", "VibeLoop" if hides(db, to.id, u.id) else f"{u.name} is calling", "Incoming video call" if media == "video" else "Incoming voice call", {"kind": "call_invite", "route": "Call", "params": {"callId": cid}})
+    return {"type": "call.ringing", "callId": cid}
+
+
+def _ice(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
+    from .realtime import publish
+    if c.status not in ("ringing", "answered"): return None   # late candidates after a hang-up are normal; just don't relay them
+    publish([peer], {"type": "call.ice", "callId": c.id, "candidate": msg.get("candidate")}); db.commit(); return None
+
+
+def _wake_again(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
+    from .realtime import publish, err
+    # Opened from the notification, so this phone never got the ring: it asks, and the caller's phone sends the same offer once more. Nothing of it is kept here.
+    if c.status != "ringing" or u.id != (c.callee_id if t == "call.wake" else c.caller_id): return err("bad_state", f"Call is {c.status}", t)
+    if t == "call.wake": publish([peer], {"type": t, "callId": c.id}); db.commit(); return None
+    sdp = msg.get("sdp")
+    if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
+    publish_as(publish, [peer], {"type": "call.invite", "callId": c.id, "from": user_json(u), "media": c.media, "sdp": sdp, "silent": silenced(db, u, db.get(M.User, peer))}, "from", u); db.commit(); return None
+
+
+def _answer(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
+    from .realtime import publish, err
+    if u.id != c.callee_id or c.status != "ringing": return err("bad_state", f"Call is {c.status}", t)
+    n = db.execute(update(M.Call).where(M.Call.id == c.id, M.Call.status == "ringing").values(status="answered", answered_at=M.now_ms())
+                   .execution_options(synchronize_session=False)).rowcount
+    db.commit(); db.refresh(c)
+    if not n: return err("bad_state", f"Call is {c.status}", t)   # ended (hang-up or block) while this answer was on its way
+    publish([peer, u.id], {"type": "call.answer", "callId": c.id, "sdp": msg.get("sdp"), "by": u.id}); return None
+
+
+def _reject(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
+    from .realtime import publish, err
+    if u.id != c.callee_id or c.status != "ringing": return err("bad_state", f"Call is {c.status}", t)
+    ok = move(db, c, "ringing", "rejected"); db.commit()
+    if not ok: return err("bad_state", f"Call is {c.status}", t)
+    publish([peer, u.id], {"type": "call.reject", "callId": c.id, "by": u.id, "status": c.status}); return None
+
+
+def _renegotiate(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
+    from .realtime import feature, publish, err
+    # Calls v2 (features.callsV2): ICE-restart renegotiation after a network drop, plus in-call status
+    # (muted / camera off / reconnecting) — relayed to the peer only while the call is live.
+    if c.status != "answered": return err("bad_state", f"Call is {c.status}", t)
+    if t != "call.state" and not feature(db, u, "callsV2"): return err("disabled", "Not enabled", t)
+    if t == "call.state":
+        st = msg.get("state") if isinstance(msg.get("state"), dict) else {}
+        out = {k: bool(st[k]) for k in ("muted", "camOff", "reconnecting", "sharing", "held", "ask") if k in st}
+        if out.get("held") and not feature(db, u, "callHold"): return err("disabled", "Not enabled", t)      # letting go of a hold always works
+        publish([peer], {"type": "call.state", "callId": c.id, "by": u.id, "state": out}); return None
+    sdp = msg.get("sdp")
+    if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
+    publish([peer], {"type": t, "callId": c.id, "sdp": sdp, "by": u.id}); return None
+
+
+def _end(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
+    from .realtime import publish
+    if c.status == "ringing": missed(db, c)
+    if c.status == "answered": move(db, c, "answered", "ended")      # also when it was answered at this very moment
+    db.commit()
+    publish([peer, u.id], {"type": "call.end", "callId": c.id, "by": u.id, "status": c.status}); return None
+
+
+def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
+    """One frame of a 1:1 call. Split per frame type (complexity backlog, no change in behaviour): the checks every frame passes stay here;
+    each frame type is its own helper below, with its code unchanged."""
+    from .realtime import feature, publish, err
     if t not in ENDS and not (may_start(db, u, msg, "calls") if t == "call.invite" else feature(db, u, "calls")): return err("disabled", "Not enabled", t)
     if t.startswith("call.group."):
         from . import group_calls
         return group_calls.handle(db, u, t, msg)   # mesh group calls in Hush groups (features.groupCalls)
-    if t == "call.invite":
-        to = db.get(M.User, str(msg.get("to", ""))[:40]); media = msg.get("media")
-        if media not in ("audio", "video"): return err("bad_request", "media must be audio or video", t)
-        from .user_app import setting as ua_setting
-        if media not in ua_setting(db, "defaults.hush.callTypes", u): return err("disabled", f"{media.capitalize()} calls are turned off", t)
-        if not to or not can_call(db, u, to) or not feature(db, to, "calls"): return err("call_not_allowed", "You can't call this person", t)   # nor is anybody rung who couldn't answer
-        cid = str(msg.get("callId") or M.nid("call"))
-        if not CALL_ID.match(cid) or db.get(M.Call, cid): return err("bad_request", "callId invalid or in use", t)
-        sdp = msg.get("sdp")
-        if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
-        db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": "call:" + ":".join(sorted((u.id, to.id)))})
-        theirs = db.scalar(select(M.Call.id).where(M.Call.caller_id == to.id, M.Call.callee_id == u.id, M.Call.status == "ringing", M.Call.started_at > M.now_ms() - RING_TIMEOUT_MS).limit(1))
-        if theirs and hub.online(to.id): db.rollback(); return {**err("calling_you", "They are calling you right now", t), "callId": theirs}      # both called at once: the app opens their call
-        c = M.Call(id=cid, caller_id=u.id, callee_id=to.id, media=media); db.add(c); db.commit()
-        if blocked_between(db, u.id, to.id):   # blocked between the check above and this call being saved (end_between commits: it ends this transaction)
-            end_between(db, u.id, to.id); return err("call_not_allowed", "You can't call this person", t)
-        silent = silenced(db, u, to)   # ONE LIST 1475: a caller who isn't a friend rings silently (shown, no sound, no push) when the person asks for it
-        publish([to.id], {"type": "call.invite", "callId": cid, "from": user_json(u), "media": media, "sdp": sdp, "silent": silent})
-        if not hub.online(to.id) and not silent:
-            from . import push
-            from .vault_privacy import hides
-            push.queue(to.id, "call_invite", "VibeLoop" if hides(db, to.id, u.id) else f"{u.name} is calling", "Incoming video call" if media == "video" else "Incoming voice call", {"kind": "call_invite", "route": "Call", "params": {"callId": cid}})
-        return {"type": "call.ringing", "callId": cid}
+    if t == "call.invite": return _invite(db, u, t, msg)
     c = db.get(M.Call, str(msg.get("callId", ""))[:40])
     if not c or u.id not in (c.caller_id, c.callee_id): return err("not_found", "Call not found", t)
     peer = c.callee_id if u.id == c.caller_id else c.caller_id
@@ -113,46 +179,9 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
             db.refresh(c); publish([u.id], {"type": t, "callId": c.id, "by": u.id, "status": c.status}); return None
         return err("bad_state", "Call is ended", t)
     settle(db, c)
-    if t == "call.ice":
-        if c.status not in ("ringing", "answered"): return None   # late candidates after a hang-up are normal; just don't relay them
-        publish([peer], {"type": "call.ice", "callId": c.id, "candidate": msg.get("candidate")}); db.commit(); return None
-    if t in ("call.wake", "call.again"):
-        # Opened from the notification, so this phone never got the ring: it asks, and the caller's phone sends the same offer once more. Nothing of it is kept here.
-        if c.status != "ringing" or u.id != (c.callee_id if t == "call.wake" else c.caller_id): return err("bad_state", f"Call is {c.status}", t)
-        if t == "call.wake": publish([peer], {"type": t, "callId": c.id}); db.commit(); return None
-        sdp = msg.get("sdp")
-        if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
-        publish([peer], {"type": "call.invite", "callId": c.id, "from": user_json(u), "media": c.media, "sdp": sdp, "silent": silenced(db, u, db.get(M.User, peer))}); db.commit(); return None
-    if t == "call.answer":
-        if u.id != c.callee_id or c.status != "ringing": return err("bad_state", f"Call is {c.status}", t)
-        n = db.execute(update(M.Call).where(M.Call.id == c.id, M.Call.status == "ringing").values(status="answered", answered_at=M.now_ms())
-                       .execution_options(synchronize_session=False)).rowcount
-        db.commit(); db.refresh(c)
-        if not n: return err("bad_state", f"Call is {c.status}", t)   # ended (hang-up or block) while this answer was on its way
-        publish([peer, u.id], {"type": "call.answer", "callId": c.id, "sdp": msg.get("sdp"), "by": u.id}); return None
-    if t == "call.reject":
-        if u.id != c.callee_id or c.status != "ringing": return err("bad_state", f"Call is {c.status}", t)
-        ok = move(db, c, "ringing", "rejected"); db.commit()
-        if not ok: return err("bad_state", f"Call is {c.status}", t)
-        publish([peer, u.id], {"type": "call.reject", "callId": c.id, "by": u.id, "status": c.status}); return None
-    if t in ("call.reoffer", "call.reanswer", "call.state"):
-        # Calls v2 (features.callsV2): ICE-restart renegotiation after a network drop, plus in-call status
-        # (muted / camera off / reconnecting) — relayed to the peer only while the call is live.
-        if c.status != "answered": return err("bad_state", f"Call is {c.status}", t)
-        if t != "call.state" and not feature(db, u, "callsV2"): return err("disabled", "Not enabled", t)
-        if t == "call.state":
-            st = msg.get("state") if isinstance(msg.get("state"), dict) else {}
-            out = {k: bool(st[k]) for k in ("muted", "camOff", "reconnecting", "sharing", "held", "ask") if k in st}
-            if out.get("held") and not feature(db, u, "callHold"): return err("disabled", "Not enabled", t)      # letting go of a hold always works
-            publish([peer], {"type": "call.state", "callId": c.id, "by": u.id, "state": out}); return None
-        sdp = msg.get("sdp")
-        if not isinstance(sdp, (str, dict)): return err("bad_request", "sdp required", t)
-        publish([peer], {"type": t, "callId": c.id, "sdp": sdp, "by": u.id}); return None
-    if t == "call.end":
-        if c.status == "ringing": missed(db, c)
-        if c.status == "answered": move(db, c, "answered", "ended")      # also when it was answered at this very moment
-        db.commit()
-        publish([peer, u.id], {"type": "call.end", "callId": c.id, "by": u.id, "status": c.status}); return None
+    step = {"call.ice": _ice, "call.wake": _wake_again, "call.again": _wake_again, "call.answer": _answer, "call.reject": _reject,
+            "call.reoffer": _renegotiate, "call.reanswer": _renegotiate, "call.state": _renegotiate, "call.end": _end}.get(t)
+    if step: return step(db, u, t, msg, c, peer)
     return err("unknown", f"Unknown frame type {t}", t)
 
 def call_json(c: M.Call, me: M.User, users: dict) -> dict:

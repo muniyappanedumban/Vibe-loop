@@ -26,3 +26,24 @@ def listed(db: Session, u: M.User, kind: str | None, plan: dict, mine: str | Non
     """The plan list: business plans are shown where businesses look, and to whoever has one; not among the ordinary ones."""
     if not on(db, u): return kind is None and (plan["type"] != "business" or plan["id"] == mine)
     return plan["type"] == kind if kind else plan["type"] != "business" or plan["id"] == mine
+
+
+# ---------- R169 §7: the five named slots. Nothing here has a price or turns anything on: staff put a plan of type "business" into a slot ----------
+TIER_NAMES = {"starter": "Business Starter", "growth": "Business Growth", "pro": "Business Pro", "enterprise": "Business Enterprise", "advertiser": "Advertiser Plan"}
+SAYS = {"starter": "Basic business identity, business profile, basic discovery, basic customer enquiries",
+        "growth": "Expanded discovery, business analytics, product catalogue, more business features",
+        "pro": "Advanced campaign tools, team management, advanced analytics, lead management, more permissions",
+        "enterprise": "Several business teams, advanced administration, expanded reporting, custom roles, enterprise controls",
+        "advertiser": "VibeReach access, campaign management, advanced reporting, campaign tools, advertising account management"}
+
+def tiers(db: Session, u: M.User) -> list[dict]:
+    """Each slot with the plan staff put in it (active and offered to this person), or none: then it shows as not offered yet."""
+    from sqlalchemy import select
+    from .plan_extras import meta, offered
+    from .routes_money import country_of, plan_json
+    plans = [p for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True)))]
+    out = []
+    for k in TIER_NAMES:
+        p = next((p for p in plans if (m := meta(db, p.id))["type"] == "business" and m.get("tier") == k and offered(db, u, p.id, m)), None)
+        out.append({"tier": k, "name": TIER_NAMES[k], "includes": SAYS[k], "plan": plan_json(db, p, country_of(u), u) if p else None})
+    return out

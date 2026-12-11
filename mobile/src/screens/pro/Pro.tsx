@@ -5,6 +5,7 @@
 //   LocalJobs (EM-11-012) · ProServices (EM-21-013 offerings) · BookService (EM-17-105 booking; the meetings list is MyMeetings in Jobs.tsx)
 // Every number and list comes from the API — no sample data. Adults only (the server enforces it; screens explain it).
 import { ReportFlag } from '../../components/ReportFlag';
+import { WorkFee } from '../../components/WorkFee';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
@@ -52,9 +53,10 @@ export function ProHome({ navigation }: any) {
       <Row icon="user" title="Jobs near me" onPress={() => navigation.navigate('LocalJobs')} />
       {companies ? <Row icon="user" title="Companies" sub="Verified businesses by state" onPress={() => navigation.navigate('Companies')} /> : null}
       {h.hiring.employer.canPost ? <Row icon="user" title="Hiring" sub={s(h.hiring.employer.jobs, 'job')} onPress={() => navigation.navigate('EmployerJobs')} /> : null}
+      <Row icon="users" title={$t('app.screens.Pro.invitations', 'Workspace invitations')} sub={$t('app.screens.Pro.invitations_sub', 'Join a business that asked you')} onPress={() => navigation.navigate('OrgInvites')} />
       <Row icon="user" title="My services" sub={`${h.services.active} active`} onPress={() => navigation.navigate('ProServices')} />
       {pages && h.organisation.orgId ? <Row icon="shop" title={$t('app.screens.BusinessPage.my_business', 'My business')} sub={$t('app.screens.BusinessPage.my_business_sub', 'Page, customers, team and ads in one place')} onPress={() => navigation.navigate('BusinessHome')} /> : null}
-      <Row icon="user" title="Business account" sub={h.organisation.orgId ? (h.organisation.verified ? 'Verified organisation' : 'Organisation workspace') : 'Register your business'} onPress={() => navigation.navigate(h.organisation.orgId ? 'OrgEnquiries' : 'BusinessRegister')} />
+      <Row icon="user" title="Business account" sub={h.organisation.orgId ? (h.organisation.verified ? 'Verified organisation' : 'Organisation workspace') : 'Register your business'} onPress={() => navigation.navigate(h.organisation.orgId && h.organisation.verified ? 'OrgEnquiries' : 'BusinessRegister')} />
       {h.organisation.owner && h.organisation.orgId && !h.organisation.verified ? <Row icon="check" title={$t('app.screens.BusinessPage.get_verified', 'Get verified (optional)')} onPress={() => navigation.navigate('BusinessRegister')} /> : null}
       {h.organisation.verified ? <Row icon="user" title="Local updates" sub="Post news, offers and events" onPress={() => navigation.navigate('OrgUpdates')} /> : null}
     </> : <Text style={T.small}>Jobs, professional profiles and business tools are for adults (18+).</Text>}
@@ -156,8 +158,9 @@ export function PostJob({ navigation }: any) {
   const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const [j, setJ] = useState<any>({ title: '', category: 'it', description: '', workMode: 'onsite', location: '', state: '', jobType: 'full_time', durationMonths: '', salaryMin: '', salaryMax: '', vacancies: '1' });
   const set = (k: string) => (v: any) => setJ({ ...j, [k]: v }); const num = (v: string) => v.trim() ? Number(v) : null;
-  const send = () => { setBusy(true); call('POST', '/hiring/jobs', { ...j, salaryMin: num(j.salaryMin), salaryMax: num(j.salaryMax), vacancies: num(j.vacancies) ?? 1, durationMonths: num(j.durationMonths) })
-    .then(() => { show('Sent for review'); navigation.goBack(); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
+  const [fee, setFee] = useState(false);   // R149: the server asks the posting fee (fees.jobPostingFee)
+  const send = (orderId?: string) => { setBusy(true); call('POST', '/hiring/jobs', { ...j, salaryMin: num(j.salaryMin), salaryMax: num(j.salaryMax), vacancies: num(j.vacancies) ?? 1, durationMonths: num(j.durationMonths), ...(orderId ? { orderId } : {}) })
+    .then(() => { show('Sent for review'); navigation.goBack(); }).catch(e => { if (e?.status === 402) setFee(true); show(e.message, 'err'); }).finally(() => setBusy(false)); };
   return <Screen>
     <Header title="Post a job" sub="Never ask candidates to pay — such jobs are refused" />
     <Field label="Title" value={j.title} onChangeText={set('title')} maxLength={120} />
@@ -170,7 +173,8 @@ export function PostJob({ navigation }: any) {
     <Field label="Salary from (₹ / year)" value={j.salaryMin} onChangeText={set('salaryMin')} keyboardType="number-pad" />
     <Field label="Salary up to (₹ / year)" value={j.salaryMax} onChangeText={set('salaryMax')} keyboardType="number-pad" />
     <Field label="Vacancies" value={j.vacancies} onChangeText={set('vacancies')} keyboardType="number-pad" />
-    <Btn title={busy ? 'Sending…' : 'Send for review'} disabled={busy} onPress={send} style={{ marginTop: 8 }} />
+    <Btn title={busy ? 'Sending…' : 'Send for review'} disabled={busy} onPress={() => send()} style={{ marginTop: 8 }} />
+    {fee ? <WorkFee sections={['jobs', 'company_jobs']} title={$t('app.components.WorkFee.job_title', 'Job posting fee')} onPaid={id => send(id)} /> : null}
     {toast}
   </Screen>;
 }
@@ -178,7 +182,7 @@ export function PostJob({ navigation }: any) {
 const NEXT: Record<string, string[]> = { applied: ['shortlisted', 'rejected'], shortlisted: ['interview', 'offer', 'rejected'], interview: ['offer', 'rejected'], offer: ['hired', 'rejected'] };
 /** Employer: applicants for one job */
 export function Applicants({ route, navigation }: any) {
-  const pages = useConfig(x => (x.cfg.features as any).meetingPages === true);
+  const pages = useConfig(x => (x.cfg.features as any).meetingPages === true && (x.cfg.features as any).officialMeetings !== false);
   const id = route?.params?.id ?? route?.params?.jobId; const { toast, show } = useToast(); const { data, err, load } = useLoad<any>(`/hiring/jobs/${id}/applications`, [id]);
   const move = (aid: string, status: string) => call('POST', `/hiring/applications/${aid}/status`, { status }).then(() => { show(`Moved to ${status}`); load(); }).catch(e => show(e.message, 'err'));
   return <Screen>

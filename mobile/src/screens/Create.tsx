@@ -1,7 +1,9 @@
 import { t as $t } from '../lib/config';
+import { sectionOn } from '../lib/sectionSwitches';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Mo } from '../lib/motionKit';
-import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, Pressable, StyleSheet, ScrollView, PanResponder } from 'react-native';
+import { useSwitch } from '../lib/config';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Rect, Line } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
@@ -22,12 +24,12 @@ export function CreateHub({ navigation }: any) {
     { icon: 'mic', t: 'Sound Booth', d: 'Cleanup, silence, dual-language', route: 'Audio', c: ['#1B2F86', '#0E1838'] },
     { icon: 'loops', t: 'Loop Lab', d: 'Get real reactions first', route: 'NewLoop', c: ['#0E1838', '#24242E'] },
   ];
-  const screensOn = useConfig(c => c.cfg.screens) as Record<string, boolean>;  // demo-only screens (Editor/Copilot/Live) are off by default
+  const screensOn = useConfig(c => c.cfg.screens) as Record<string, boolean>; const feats = useConfig(c => c.cfg.features);  // demo-only screens (Editor/Copilot/Live) are off by default
   return (
     <Screen>
       <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.Create.creator_tools", "Creator Tools")} sub={$t("app.screens.Create.make_in_private_prove_it_then_go_live", "Make in private. Prove it. Then go live.")} /></Fx>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        {tools.filter(x => screensOn[x.route] !== false).map((x, i) => (
+        {tools.filter(x => screensOn[x.route] !== false && sectionOn(x.route, feats as any)).map((x, i) => (
           <Pressable key={x.t} onPress={() => navigation.navigate(x.route)} style={{ width: '48%' }} accessibilityRole="button" accessibilityLabel={`${x.t}. ${x.d}`}>
             <Mo motionKey="glow.r72_create_make_tool_tile_stagger"><LinearGradient colors={x.c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.tool, i === 0 && { height: 190 }]}>
               <View style={s.toolIcon}><Icon name={x.icon} color="#fff" /></View>
@@ -119,7 +121,25 @@ export function Editor({ navigation }: any) {
   const split = () => sel && clip && t > clip.start && t < clip.start + clip.len && st.clipOp(cs => {
     const c = cs.find(x => x.id === sel)!; const cut = t - c.start; const n = { ...c, id: uid('c'), start: t, len: c.len - cut, label: c.label + ' ·2' }; c.len = cut; return [...cs, n];
   }, 'split');
-  const PX = 12; const tracks: ('video' | 'audio' | 'text')[] = ['video', 'audio', 'text'];
+  // R72 slice 3, each OFF until the admin turns it on: editorTimelinePinch (two fingers on the timeline zoom it, 4 to 48 px a second) and
+  // editorClipDrag (drag the selected clip along its track; it snaps to the start, the playhead and other clips' edges). Off: as before.
+  const pinchOn = useSwitch('editorTimelinePinch'), dragOn = useSwitch('editorClipDrag'); const [px, setPx] = useState(12); const [pinchN, setPinchN] = useState(0);
+  const [drag, setDrag] = useState<{ id: string; dx: number } | null>(null); const [snapN, setSnapN] = useState(0);
+  const now = React.useRef({ px: 12, sel: null as string | null, t: 0 }); now.current = { px: pinchOn ? px : 12, sel, t };
+  const pinch = React.useMemo(() => { let d0 = 0, k0 = 12; const dist = (e: any) => { const [a, b] = e.nativeEvent.touches; return Math.hypot(a.pageX - b.pageX, a.pageY - b.pageY); };
+    return PanResponder.create({ onStartShouldSetPanResponderCapture: e => e.nativeEvent.touches.length === 2, onMoveShouldSetPanResponderCapture: e => e.nativeEvent.touches.length === 2,
+      onPanResponderGrant: e => { d0 = e.nativeEvent.touches.length === 2 ? dist(e) : 0; k0 = now.current.px; },
+      onPanResponderMove: e => { if (e.nativeEvent.touches.length < 2) return; const d = dist(e); if (!d0) { d0 = d; return; } setPx(Math.max(4, Math.min(48, Math.round(k0 * d / d0)))); },
+      onPanResponderRelease: () => setPinchN(n => n + 1) }); }, []);
+  const mover = React.useMemo(() => PanResponder.create({
+    onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 6, onPanResponderTerminationRequest: () => false,
+    onPanResponderMove: (_e, g) => { const id = now.current.sel; if (id) setDrag({ id, dx: g.dx }); },
+    onPanResponderRelease: (_e, g) => { const id = now.current.sel; setDrag(null); if (!id) return; const cs = useStore.getState().clips; const c = cs.find(x => x.id === id); if (!c) return;
+      const dur = c.len / c.speed; let at = Math.max(0, c.start + g.dx / now.current.px); const marks = [0, now.current.t, ...cs.filter(x => x.id !== id && x.track === c.track).flatMap(x => [x.start, x.start + x.len / x.speed])];
+      let snapped = false; for (const m of marks) { if (Math.abs(at - m) < 0.4) { at = m; snapped = true; break; } if (Math.abs(at + dur - m) < 0.4) { at = Math.max(0, m - dur); snapped = true; break; } }
+      if (snapped) setSnapN(n => n + 1);
+      useStore.getState().clipOp(xs => { const x = xs.find(y => y.id === id); if (x) x.start = Math.round(at * 100) / 100; return xs; }, 'move'); } }), []);
+  const PX = pinchOn ? px : 12; const tracks: ('video' | 'audio' | 'text')[] = ['video', 'audio', 'text'];
   const pw = fmt === '16:9' ? 320 : fmt === '1:1' ? 240 : 190;
   if (!st.clips.length) return (
     <Screen>
@@ -145,7 +165,7 @@ export function Editor({ navigation }: any) {
         <View style={{ flex: 1 }} />
         {(Object.keys(FORMATS) as (keyof typeof FORMATS)[]).map(f => <Chip key={f} label={f} active={fmt === f} onPress={() => setFmt(f)} />)}
       </View>
-      <Mo motionKey="glow.r72_flicks_video_split_clip_cut" trigger={st.clips.length}><Card style={{ marginTop: 14, padding: 12 }}>
+      <Mo motionKey="glow.r72_flicks_video_split_clip_cut" trigger={st.clips.length}><Mo motionKey="glow.r72_flicks_video_clip_snap_magnet" trigger={snapN}><Mo motionKey="glow.r72_flicks_video_timeline_zoom_pinch" trigger={pinchN}><View {...(pinchOn ? pinch.panHandlers : {})}><Card style={{ marginTop: 14, padding: 12 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View style={{ width: total * PX + 40 }}>
             <Pressable onPress={(e: any) => setT(Math.max(0, Math.min(total, (e.nativeEvent.locationX ?? 0) / PX)))} style={{ height: 44, flexDirection: 'row' }} accessibilityRole="adjustable" accessibilityLabel={`Playhead ${t.toFixed(1)} seconds. Tap the ruler to move it`}>
@@ -154,7 +174,7 @@ export function Editor({ navigation }: any) {
             {tracks.map(tr => (
               <View key={tr} style={{ height: 44, marginBottom: 6 }}>
                 {st.clips.filter(c => c.track === tr).map(c => (
-                  <Pressable key={c.id} onPress={() => setSel(c.id)} accessibilityRole="button" accessibilityLabel={`Select clip ${c.label}`} accessibilityState={{ selected: sel === c.id }} style={[s.clip, { left: c.start * PX, width: Math.max(44, (c.len / c.speed) * PX - 2), backgroundColor: tr === 'audio' ? hsl(c.hue, 70, 88) : tr === 'text' ? '#FFF3C4' : hsl(c.hue, 70, 60) }, sel === c.id && { borderColor: C.ink, borderWidth: 2.5 }]}>
+                  <Pressable key={c.id} {...(dragOn && sel === c.id ? mover.panHandlers : {})} onPress={() => setSel(c.id)} accessibilityRole="button" accessibilityLabel={`Select clip ${c.label}`} accessibilityState={{ selected: sel === c.id }} style={[s.clip, { left: c.start * PX + (drag?.id === c.id ? drag.dx : 0), width: Math.max(44, (c.len / c.speed) * PX - 2), backgroundColor: tr === 'audio' ? hsl(c.hue, 70, 88) : tr === 'text' ? '#FFF3C4' : hsl(c.hue, 70, 60) }, sel === c.id && { borderColor: C.ink, borderWidth: 2.5 }]}>
                     <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: tr === 'video' ? '#fff' : '#0E1838' }}>{c.label}{c.speed !== 1 ? ` ${c.speed}×` : ''}</Text>
                   </Pressable>
                 ))}
@@ -163,7 +183,7 @@ export function Editor({ navigation }: any) {
             <View pointerEvents="none" style={[s.head, { left: t * PX }]} />
           </View>
         </ScrollView>
-      </Card></Mo>
+      </Card></View></Mo></Mo></Mo>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
         <Chip icon="scissors" label={$t("app.screens.Create.split_at_playhead", "Split at playhead")} onPress={split} />
         <Chip icon="clock" label={$t("app.screens.Create.trim_1s", "Trim −1s")} onPress={() => op('trim', c => (c.len = Math.max(1, c.len - 1)))} />

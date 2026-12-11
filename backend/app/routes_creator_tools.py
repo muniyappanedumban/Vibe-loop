@@ -15,7 +15,10 @@ with plain rules; nothing is guessed by a model.
   PRD-129 private notes       GET/PUT /me/notes/{node}     a private note on any of your graph nodes (post/loop/fan id)
   PRD-118 cited research      GET/POST /me/research {claim, sourceUrl https, sourceDate YYYY-MM-DD}  citation + date required
   PRD-184 removal requests    POST /posts/{pid}/removal-request {reason}  · GET /me/removal-requests · POST /me/removal-requests/{rid} {status}
-  PRD-187 loop conversion     GET /me/loop-conversion  share of your Loops that were released publicly"""
+  PRD-187 loop conversion     GET /me/loop-conversion  share of your Loops that were released publicly
+  L1645/1647/1651 memory      GET/POST /me/creator-memory {kind: worked|failed, text, reason, neverRepeat} · DELETE /me/creator-memory/{id}
+                              what worked, failed ideas with their reason kept, and a "never repeat this" flag that idea-check warns about
+                              (features.creatorMemory, OFF; also needs creatorTools). Private to the person; deleting works with the switch off."""
 import re, time
 from fastapi import APIRouter, Depends, HTTPException, Body
 from sqlalchemy import func, select
@@ -28,6 +31,8 @@ from .kvutil import kv_by
 from .security import current_user, audit
 
 BASE["features"].setdefault("creatorTools", False)
+BASE["features"].setdefault("creatorMemory", False)
+from .feature_registry import META as _META; _META["creatorMemory"] = ("glow", "vibeloop5", "normal", ["creatorTools"])   # L1645/1647/1651 (vibeloop5 bg): what worked, failed ideas and never-repeat flags, OFF
 router = APIRouter()
 IST = 19800
 WORD = re.compile(r"[\wऀ-෿]+", re.U)
@@ -230,7 +235,49 @@ def idea_check(b: dict = Body(...), u: M.User = Depends(current_user), db: Sessi
         if not t: continue
         j = len(q & t) / len(q | t)
         if j >= 0.25: hits.append({"postId": p.id, "similarity": round(j, 2), "text": (p.text or "")[:120], "at": p.at})
-    hits.sort(key=lambda x: -x["similarity"]); return {"repeats": hits[:5], "method": "shared words with your past Drops (Jaccard ≥ 0.25)"}
+    hits.sort(key=lambda x: -x["similarity"]); out = {"repeats": hits[:5], "method": "shared words with your past Drops (Jaccard ≥ 0.25)"}
+    if _memory_on(db, u):      # L1651: what you said never to repeat comes back when an idea looks like it
+        warn = []
+        for m in _kv(db, f"memory:{u.id}", {"items": []}).get("items", []):
+            t = _toks(m.get("text"))
+            if m.get("neverRepeat") and t and (j := len(q & t) / len(q | t)) >= 0.25: warn.append({"id": m["id"], "text": m["text"][:160], "reason": m.get("reason", ""), "similarity": round(j, 2)})
+        out["neverRepeat"] = sorted(warn, key=lambda x: -x["similarity"])[:5]
+    return out
+
+
+# ---- L1645/1647/1651 creator memory: what worked, failed ideas with reasons, never repeat ----
+MEM_KINDS = ("worked", "failed")
+
+def _memory_on(db, u) -> bool:
+    from .realtime import feature
+    return bool(feature(db, u, "creatorMemory"))
+
+def _mem_gate(db, u):
+    _gate(db, u)
+    if not _memory_on(db, u): raise HTTPException(404, "Not available")
+
+@router.get("/me/creator-memory")
+def creator_memory(kind: str | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _mem_gate(db, u); items = _kv(db, f"memory:{u.id}", {"items": []}).get("items", [])
+    return {"items": [x for x in items if not kind or x.get("kind") == kind][::-1]}
+
+@router.post("/me/creator-memory")
+def add_memory(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _mem_gate(db, u)
+    kind = str(b.get("kind", "")); text = " ".join(str(b.get("text", "")).split())[:500]; reason = " ".join(str(b.get("reason", "")).split())[:500]
+    if kind not in MEM_KINDS: raise HTTPException(400, "Say whether it worked or failed")
+    if len(text) < 5: raise HTTPException(400, "Write what it was (5–500 characters)")
+    if kind == "failed" and len(reason) < 5: raise HTTPException(400, "A failed idea keeps its reason: write why it didn't work")
+    pid = b.get("postId")
+    if pid is not None: _own_post(db, u, str(pid))
+    row, items = _items(db, f"memory:{u.id}")
+    if len(items) >= 1000: raise HTTPException(409, "Your memory is full (1000 entries): remove some first")
+    it = {"id": M.nid("cm"), "kind": kind, "text": text, "reason": reason, "neverRepeat": kind == "failed" and b.get("neverRepeat") is True, "postId": pid, "at": M.now_ms()}
+    row.value = {"items": [*items, it]}; db.commit(); return it
+
+@router.delete("/me/creator-memory/{mid}")
+def remove_memory(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _take_out(db, f"memory:{u.id}", mid, "Memory entry"); db.commit(); return {"ok": True}      # deleting one's own words works with the switch off
 
 
 @router.get("/me/notes/{node}")

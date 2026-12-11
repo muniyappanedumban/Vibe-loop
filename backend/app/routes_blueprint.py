@@ -354,6 +354,9 @@ def _allowed_for(spec: dict, u: M.User, app_version: str | None) -> bool:
     if (mv := spec.get("minAppVersion")) and _ver(app_version or "") < _ver(mv): return False
     min_age = (spec.get("access") or {}).get("minAge")
     if min_age:
-        prof = u.profile or {}
-        if prof.get("teen") or (isinstance(prof.get("age"), int) and prof["age"] < min_age): return False
+        prof = u.profile or {}      # L1478: from the birth date only; no birth date = not known to be old enough (never assumed)
+        from .adult import birth_of
+        from .routes_trust import age_of
+        b = birth_of(u)
+        if prof.get("teen") or b is None or age_of(b) < min_age: return False
     return True

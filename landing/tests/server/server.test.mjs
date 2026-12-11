@@ -80,6 +80,21 @@ test('vibeloop proxy reports not connected and only allows auth paths', async ()
   assert.equal((await fetch(base + '/api/vibeloop/auth/login', { method: 'POST' })).status, 503);
   assert.equal((await fetch(base + '/healthz')).status, 200);
 });
+test('the website help box goes through the proxy, read-only, and nothing else of /public does', async () => {
+  const { createServer } = await import('node:http');
+  const seen = []; const up = createServer((q, r) => { seen.push(`${q.method} ${q.url}`); r.writeHead(200, { 'Content-Type': 'application/json' }); r.end('{"on":false}'); });
+  await new Promise(r => up.listen(0, '127.0.0.1', r));
+  const dir = await mkdtemp(join(tmpdir(), 'vl-help-'));
+  const app = createApp({ port: 0, host: '127.0.0.1', dist: new URL('../../dist', import.meta.url).pathname, dataDir: dir, apiOrigin: `http://127.0.0.1:${up.address().port}`, webhook: '', allowedOrigins: [], trustProxy: false });
+  await new Promise(r => app.listen(0, '127.0.0.1', r)); const b = `http://127.0.0.1:${app.address().port}/api/vibeloop`;
+  try {
+    assert.equal((await fetch(b + '/public/help/ask/status')).status, 200);
+    assert.equal((await fetch(b + '/public/help/ask?q=forgot%20password')).status, 200);
+    assert.equal((await fetch(b + '/public/help/asked')).status, 404);
+    assert.equal((await fetch(b + '/public/help/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 404);
+    assert.deepEqual(seen, ['GET /public/help/ask/status', 'GET /public/help/ask?q=forgot%20password']);
+  } finally { app.close(); up.close(); await rm(dir, { recursive: true, force: true }); }
+});
 
 test('staff website settings reach the site through the proxy (GET /web-properties); nothing else new does', async () => {
   const { createServer } = await import('node:http');

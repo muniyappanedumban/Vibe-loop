@@ -222,7 +222,7 @@ def test_user_price_ranges(client, admin, riya):
     db.close()
     assert client.put("/admin/prices/ranges/pro.consultation", json={"min": 50000, "max": 100000}, headers=riya).status_code == 403
     assert client.put("/admin/prices/ranges/pro.consultation", json={"min": 200000, "max": 100000}, headers=admin).status_code == 400
-    assert client.put("/admin/prices/ranges/pro.consultation", json={"min": 50000, "max": 100000, "note": "owner example"}, headers=admin).json()["max"] == 100000
+    assert second(client, client.put("/admin/prices/ranges/pro.consultation", json={"min": 50000, "max": 100000, "note": "owner example"}, headers=admin))["max"] == 100000      # L888: a second person, always
     db = SessionLocal()
     PB.check_range(db, "pro.consultation", 75000)
     for bad in (49999, 100001):

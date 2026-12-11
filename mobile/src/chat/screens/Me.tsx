@@ -1,4 +1,5 @@
 import { useMyBusiness } from '../../screens/BusinessPage';
+import { Mo } from '../../lib/motionKit';
 import { maySignOut } from '../../lib/maySignOut';
 import { dropPhoneKey } from '../../lib/phoneKeys';
 import { t as $t } from '../../lib/config';
@@ -80,7 +81,7 @@ export function ChatMe({ navigation }: any) {
         <CRow icon="ghost" title={$t("app.chat.screens.Me.hidden_identity", "Hidden Identity")} sub={$t("app.chat.screens.Me.only_exact_id_search_by_friends_finds_yo", "Only exact-@ID search by friends finds you")} right={<CToggle value={!!p?.hidden} onChange={v => save({ hidden: v })} label={$t("app.chat.screens.Me.hidden_identity_2", "Hidden identity")} />} />
         <CRow icon="moon" title={$t("app.chat.screens.Me.ghost_hours", "Ghost Hours")} sub={$t("app.chat.screens.Me.hide_online_typing_indicators", "Hide online & typing indicators")} right={<CToggle value={!!p?.ghost_hours} onChange={v => save({ ghost_hours: v })} label={$t("app.chat.screens.Me.ghost_hours_2", "Ghost hours")} />} />
         <CRow icon="clock" title={$t("app.chat.screens.Me.last_seen", "Last seen")} sub={$t("app.chat.screens.Me.off_you_also_won_t_see_others_last_seen", "Off = you also won't see others' last seen")} right={<CToggle value={p?.last_seen_visible !== false} onChange={v => save({ last_seen_visible: v })} label={$t("app.chat.screens.Me.last_seen", "Last seen")} />} />
-        {feats.lifeReel !== false ? <CRow icon="spark" title={$t("app.chat.screens.Me.lifereel", "LifeReel")} sub={$t("app.chat.screens.Me.your_vibeloop_story_hush_counts_only_if_", "Your VibeLoop story — Hush counts only if you choose")} onPress={() => switchModule(navigation, 'social', { screen: 'LifeReel' })} /> : null}
+        {feats.lifeReel !== false ? <CRow icon="spark" title={$t("app.chat.screens.Me.lifereel", "Yearbook")} sub={$t("app.chat.screens.Me.your_vibeloop_story_hush_counts_only_if_", "Your VibeLoop story — Hush counts only if you choose")} onPress={() => switchModule(navigation, 'social', { screen: 'LifeReel' })} /> : null}
         <E2eeRow />
         {feats.push !== false ? <CRow icon="bell" title={$t("app.chat.screens.Me.push_notifications", "Push notifications")} sub={$t("app.chat.screens.Me.tap_to_re_register_this_device", "Tap to (re)register this device")} onPress={() => import('../../lib/push').then(m => m.registerPush()).then(r => show(r.message, !r.ok))} /> : null}
         <CRow icon="check" title={$t("app.chat.screens.Me.read_receipts", "Read receipts")} right={<CToggle value={!!p?.chat_read_receipts} onChange={v => save({ chat_read_receipts: v })} label={$t("app.chat.screens.Me.read_receipts", "Read receipts")} />} />
@@ -159,7 +160,7 @@ export function LanguageRegion() {
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.state_union_territory_optional", "STATE / UNION TERRITORY (OPTIONAL)")}</Text>
         <CInput label={$t("app.chat.screens.Me.pin_code_fills_the_state_for_you", "PIN code (fills the state for you)")} value={pin} onChangeText={v => setPin(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} />
         {pin.length === 6 ? <Text style={[ct.tiny, { marginTop: S.xs }]}>{stateForPin(pin) ? `Looks like ${stateName(stateForPin(pin))} — tap it below to save` : 'We couldn’t match that PIN — pick your state below'}</Text> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{IN_STATES.map(st => <CChip key={st.code} label={st.name} active={myState === st.code || (!myState && stateForPin(pin) === st.code)} onPress={() => !busy && apply({ state: st.code }, `${st.name} saved`).then(() => setMyState(st.code))} />)}</View>
+        <Mo motionKey="both.r72_shared_region_flag_slide" trigger={myState}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{IN_STATES.map(st => <CChip key={st.code} label={st.name} active={myState === st.code || (!myState && stateForPin(pin) === st.code)} onPress={() => !busy && apply({ state: st.code }, `${st.name} saved`).then(() => setMyState(st.code))} />)}</View></Mo>
         <Text style={ct.tiny}>{$t("app.chat.screens.Me.used_for_regional_features_and_language_", "Used for regional features and language suggestions. Your PIN code isn’t saved.")}</Text>
       </CCard> : null}
       <CCard style={{ marginTop: S.md }}>
@@ -207,11 +208,11 @@ export function Accounts({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.Me.your_accounts", "Your accounts")} sub={`${sess.accounts.length} of ${maxAcc} on this device`} />
-      {sess.accounts.map(a => (
+      <Mo motionKey="both.r72_shared_add_account_slot" trigger={sess.accounts.length}>{sess.accounts.map(a => (
         <CCard key={a.id} style={{ marginBottom: S.sm }}>
           <CRow title={a.name} sub={a.handle} right={a.id === sess.activeId ? <ChatIcon name="check" size={22} color={CC.teal} /> : <CBtn small title={$t("app.chat.screens.Me.switch", "Switch")} onPress={() => switchAccount(a.id).then(() => { chat.reset(); loadConfig(); navigation.reset({ index: 0, routes: [{ name: sess.module === 'chat' ? 'ChatMain' : 'Main' }] }); }).catch(e => show(e.message, true))} />} />
           {a.id !== sess.activeId ? <CBtn small kind="ghost" title={$t("app.chat.screens.Me.remove_from_this_device", "Remove from this device")} onPress={() => maySignOut(a.id).then(ok => { if (ok) return forgetAccount(a.id).then(() => dropPhoneKey(a.id)).then(() => forgetSealed(a.id)).then(() => show('Removed')); })} /> : null}
-        </CCard>))}
+        </CCard>))}</Mo>
       {!sess.accounts.length ? <Text style={ct.small}>{$t("app.chat.screens.Me.no_signed_in_accounts", "No signed-in accounts.")}</Text> : null}
       <BusinessRow navigation={navigation} />
       <CBtn icon="plus" title={sess.accounts.length >= maxAcc ? 'Limit reached — remove one to add' : 'Add account'} disabled={sess.accounts.length >= maxAcc} onPress={() => navigation.navigate('SignIn', { add: true })} style={{ marginTop: S.sm }} />

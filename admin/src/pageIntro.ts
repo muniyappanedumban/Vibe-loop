@@ -12,7 +12,7 @@ export const NEXT: Record<string, string> = {
   render: 'Server video edits create render jobs here. Empty means no edit is running; server editing may also be switched off.',
   creators: 'Creator applications appear here when someone applies. Review them from this desk.',
   hooddesk: 'Reports from Hoods (communities) appear here for moderators. Empty means the queue is clear.',
-  adsdesk: 'Ads submitted by businesses wait here for review. With ads off for the first release (NO_ADS), nothing is submitted.',
+  adsdesk: 'Ads submitted by businesses wait here for review. Nothing arrives while the Ads Manager (adsManager) is switched off.',
   campaigns: 'Marketing and notification campaigns are drafted here and run only after approval (sandbox until then).',
   paymethods: 'Choose which payment methods checkout offers. Payments are off in the first release; keys are entered in Integrations by staff.',
   approvals: 'Money changes that need a second person wait here. Empty means nothing is waiting for you.',

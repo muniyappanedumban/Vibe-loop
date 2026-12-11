@@ -1,0 +1,277 @@
+"""R165 one search over every kind of thing (tab vibeloop9). Switch features.unifiedSearch, OFF. GET /search/all?q=&cats=&limit=
+
+It does not search anything new by itself: each category asks the finder that already exists, with that finder's own rules, and only then
+the rules below. Nothing found in one category ever shows in another.
+
+  people, creators   routes_search2.people (here(), away_sql, leaving); creators = people whose role is creator
+  posts, flicks      routes_search2.text_posts (open_to, away_sql, can_see, content prefs); flicks = posts that are a video or a motion
+  hashtags           routes_search2.tags
+  blinks             a Blink still alive, shown to everybody (not close friends, not a chosen list), by somebody here and open to the viewer
+  groups             public groups (Conv.visibility == "public"), only while features.publicGroups is on for the viewer; banned and closed left out
+  hoods              routes_search2.hoods, plus the block / leaving rule its own route lacked
+  places             routes_places._found (imported places when travel is on, then labels used by enough public people)
+  travel, food, stays  travel.TravelPlace by kind (travel.KINDS), each only when that travel part is open to the viewer (travel.may)
+  events             live events that are public and live or planned, by a host who is here
+  jobs               open job posts by somebody here, only while features.jobs is on; never for somebody under 18
+  businesses         verified businesses whose page is live and visible (business_page.visible), filter businessCategory=
+  products           active store products (not demo) while features.store is on; sellers through the same author rule
+  services           open Loop Services posts, Glow side, through the board's own rule (loop_posts.allowed)
+  offers             still-valid offers and events posted by verified businesses whose page u may see (kv biz_update)
+  partnerships       creator partnerships: open briefs before their deadline (marketplace), while features.partnerships is on; not for under-18s
+  ads                active admin ads marked "Sponsored", at most one, only while features.ads is on; never for somebody under 18
+Under 18: the viewer sees no jobs, stays or ads; and an adult sees no under-18 person they aren't already connected to.
+India-only: every place-like result is from the Indian data the app holds; there is no foreign source.
+History: saved like /search/v2 unless private=1 or history is paused (search_ux). Report: each item carries what POST /speakup needs."""
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+from .config_resolver import BASE
+from .db import get_db
+from .feature_registry import META
+from . import models as M
+from .security import current_user
+
+BASE["features"].setdefault("unifiedSearch", False); META["unifiedSearch"] = ("core", "vibeloop9", "normal", [])
+router = APIRouter()
+CATS = ("people", "creators", "posts", "flicks", "blinks", "hashtags", "groups", "hoods", "places", "travel", "food", "stays", "events", "jobs", "ads",
+        "businesses", "products", "services", "offers", "partnerships")      # R169 s10: business search is part of this one search, not a second one
+MARK = {c: f"VL_SEARCH_SEARCH_{n}" for c, n in (("people", "PEOPLE"), ("creators", "CREATORS"), ("posts", "POSTS"), ("flicks", "FLICKS"), ("blinks", "BLINKS"),
+          ("hashtags", "HASHTAGS"), ("groups", "GROUPS"), ("hoods", "COMMUNITIES"), ("places", "LOCATIONS"), ("travel", "TRAVEL"), ("food", "FOOD"),
+          ("stays", "ACCOMMODATION"), ("events", "EVENTS"), ("jobs", "JOBS"), ("businesses", "BUSINESS_OPPORTUNITIES"), ("services", "BUSINESS_OPPORTUNITIES"))}      # the one id library: data/vibemarks.json (tab vibeloop6); ads carry the "Sponsored" label, no mark
+EMPTY = "VL_STATE_EMPTY_SEARCH_RESULTS"
+REPORT = {"people": "user", "creators": "user", "posts": "post", "flicks": "post", "hoods": "hood"}      # speakup target types that exist
+
+
+def _on(db: Session, u: M.User, k: str) -> bool:
+    from .realtime import feature
+    return feature(db, u, k)
+
+
+def _minor(u: M.User) -> bool:
+    from .adult import is_minor
+    return bool(is_minor(u))
+
+
+def _connected(db: Session, u: M.User, ids: list[str]) -> set[str]:
+    if not ids: return set()
+    a = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow", M.Edge.target.in_(ids))))
+    b = set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(ids))))
+    return a | b
+
+
+def _authors_ok(db: Session, u: M.User, ids) -> set[str]:
+    """Authors whose things may show to u here: there (not suspended, erased or leaving, gone_for), and, for an adult viewer, not an
+    under-18 they aren't already connected to (the same rule as the people category)."""
+    from .leaving import gone_for
+    ids = {i for i in ids if i}; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))} if ids else {}
+    ok = {i for i, x in users.items() if not gone_for(u, x)}
+    if not _minor(u):
+        young = {i for i in ok if _minor(users[i])}; ok -= young - _connected(db, u, list(young))
+    return ok
+
+
+def _people(db, u, q, n, creators=False):
+    from .routes_search2 import people, person_json
+    rows = people(db, u, q, n * 3 if creators else n)
+    from .leaving import gone_for
+    rows = [x for x in rows if not gone_for(u, x)]      # the leaving rule asked here too (people() already leaves them out in SQL)
+    if creators: rows = [x for x in rows if (x.role or "") == "creator"]
+    if not _minor(u):      # an adult finds an under-18 only if already connected
+        known = _connected(db, u, [x.id for x in rows]); rows = [x for x in rows if not _minor(x) or x.id in known]
+    return [person_json(x) for x in rows[:n]]
+
+
+def _posts(db, u, q, n, video=False):
+    from .routes_search2 import text_posts
+    from .serial import post_json
+    rows = text_posts(db, u, q, n * 4 if video else n)
+    if video: rows = [p for p in rows if p.media_kind == "video" or p.kind == "motion"]
+    return [post_json(db, p, u) for p in rows[:n]]
+
+
+def _blinks(db, u, q, n):
+    from .leaving import away_sql
+    from .routes_search2 import has, open_to
+    from .blink_rule import alive, for_some, removed
+    rows = db.scalars(select(M.Spark).where(away_sql(M.Spark.author_id, u.id), M.Spark.author_id.in_(open_to(u)), has(func.lower(M.Spark.text), q))
+                      .order_by(M.Spark.at.desc()).limit(n * 4)).all()
+    out = []; ok = _authors_ok(db, u, {s.author_id for s in rows})
+    for s in rows:
+        a = db.get(M.User, s.author_id)
+        if alive(s) and not for_some(s) and not removed(a) and s.author_id in ok: out.append({"id": s.id, "text": (s.text or "")[:140], "at": s.at, "author": {"id": a.id, "handle": a.handle, "name": a.name}})
+    return out[:n]
+
+
+def _groups(db, u, q, n):
+    if not _on(db, u, "publicGroups"): return []
+    from .routes_search2 import esc
+    from .leaving import Leaving
+    rows = db.scalars(select(M.Conv).where(M.Conv.group == True, M.Conv.visibility == "public", func.lower(M.Conv.title).like(f"%{esc(q)}%", escape="\\"))  # noqa: E712
+                      .order_by(M.Conv.last_at.desc().nulls_last()).limit(n * 3)).all()
+    banned = set(db.scalars(select(M.GroupBan.conv_id).where(M.GroupBan.user_id == u.id))) if rows else set()
+    from .routes_groups import closed, settings
+    lv = Leaving(db, u.id).load({settings(c)["owner"] for c in rows})
+    from .v2common import blocked_with
+    owners = [settings(c)["owner"] for c in rows]; no = blocked_with(db, u.id, [o for o in owners if o])
+    return [{"id": c.id, "title": c.title, "category": c.category, "members": len(c.members or [])} for c in rows
+            if c.id not in banned and not closed(c) and settings(c)["owner"] not in no and settings(c)["owner"] not in lv][:n]
+
+
+def _hoods(db, u, q, n):
+    from .routes_search2 import hoods
+    from .v2common import blocked_with
+    rows = hoods(db, q, n * 2, u.id); no = blocked_with(db, u.id, [t.owner_id for t in rows])
+    from .leaving import Leaving
+    lv = Leaving(db, u.id).load({t.owner_id for t in rows})
+    return [{"id": t.id, "name": t.name, "about": (t.about or "")[:140]} for t in rows if t.owner_id not in no and t.owner_id not in lv][:n]
+
+
+def _travel(db, u, q, n, kinds: tuple, part: str):
+    from .travel import TravelPlace, may
+    if not may(db, u, part, "glow"): return []
+    qq = " ".join(q.lower().split())
+    w = [func.lower(TravelPlace.name).startswith(qq, autoescape=True), TravelPlace.kind != "area"]
+    if kinds: w.append(TravelPlace.kind.in_(kinds))
+    return [{"name": p.name, "area": p.area, "kind": p.kind, "lat": p.lat, "lng": p.lng} for p in db.scalars(select(TravelPlace).where(*w).order_by(TravelPlace.name).limit(n))]
+
+
+def _events(db, u, q, n):
+    from .leaving import away_sql
+    from .routes_search2 import esc
+    rows = db.scalars(select(M.LiveEvent).where(func.lower(M.LiveEvent.title).like(f"%{esc(q)}%", escape="\\"), M.LiveEvent.status.in_(("live", "scheduled", "planned")),
+                                                 M.LiveEvent.audience == "public", away_sql(M.LiveEvent.author_id, u.id)).order_by(M.LiveEvent.id.desc()).limit(n)).all()
+    ok = _authors_ok(db, u, {e.author_id for e in rows})
+    return [{"id": e.id, "title": e.title, "status": e.status} for e in rows if e.author_id in ok]
+
+
+def _jobs(db, u, q, n):
+    if _minor(u) or not _on(db, u, "jobs"): return []
+    from .leaving import away_sql
+    from .routes_search2 import esc
+    J = M.JobPost; like = f"%{esc(q)}%"
+    rows = db.scalars(select(J).where(J.status == "open", or_(func.lower(J.title).like(like, escape="\\"), func.lower(J.place).like(like, escape="\\")),
+                                      away_sql(J.owner_id, u.id)).order_by(J.created_at.desc()).limit(n)).all()
+    ok = _authors_ok(db, u, {j.owner_id for j in rows})
+    return [{"id": j.id, "title": j.title, "place": j.place, "district": j.district} for j in rows if j.owner_id in ok]
+
+
+def _ads(db, u, q, n):
+    if _minor(u) or not _on(db, u, "ads"): return []
+    from .routes_search2 import esc
+    like = f"%{esc(q)}%"
+    a = db.scalars(select(M.Ad).where(M.Ad.active == True, or_(func.lower(M.Ad.title).like(like, escape="\\"), func.lower(M.Ad.body).like(like, escape="\\"))).limit(1)).first()  # noqa: E712
+    return [{"id": a.id, "title": a.title, "sponsor": a.sponsor, "label": "Sponsored"}] if a else []
+
+
+def _businesses(db, u, q, n, category: str = ""):
+    """Verified businesses whose page is live and visible to u (business_page.visible: switch, blocks, owner gone). Public data only."""
+    from .business_page import visible, public_json
+    from .models_ads import Advertiser as A
+    from .routes_search2 import esc
+    like = f"%{esc(q)}%"; w = [A.status == "verified", or_(func.lower(A.business_name).like(like, escape="\\"), func.lower(A.category).like(like, escape="\\"))]
+    if category: w.append(func.lower(A.category) == category.lower())
+    out = []; rows = db.scalars(select(A).where(*w).order_by(A.business_name).limit(n * 3)).all(); ok = _authors_ok(db, u, {a.owner_id for a in rows})
+    for a in rows:
+        if a.owner_id in ok and (p := visible(db, a, u)): out.append({"id": a.id, "name": a.business_name, "category": a.category, **public_json(db, a, p, u, True)})
+    return out[:n]
+
+
+def _products(db, u, q, n):
+    from .routes_money import feature_on
+    if not feature_on(db, u, "store"): return []
+    from .routes_search2 import esc
+    like = f"%{esc(q)}%"; P = M.Product
+    from .leaving import away_sql
+    rows = db.scalars(select(P).where(P.active == True, P.demo == False, away_sql(P.creator_id, u.id), or_(func.lower(P.title).like(like, escape="\\"), func.lower(P.desc).like(like, escape="\\"))).order_by(P.at.desc()).limit(n * 3)).all()  # noqa: E712
+    ok = _authors_ok(db, u, {p.creator_id for p in rows})
+    return [{"id": p.id, "title": p.title, "price": p.price, "currency": p.currency, "kind": p.kind, "sellerId": p.creator_id} for p in rows if p.creator_id in ok][:n]
+
+
+def _services(db, u, q, n):
+    """Open service requests and offers on the Loop Services board (loopServices), Glow side only, through that board's own rule."""
+    from .loop_posts import LoopPost, allowed
+    if not allowed(db, u, "loopServices", "glow"): return []
+    from .routes_search2 import esc
+    like = f"%{esc(q)}%"
+    from .leaving import away_sql
+    rows = db.scalars(select(LoopPost).where(LoopPost.module == "loopServices", LoopPost.side == "glow", LoopPost.status == "open", away_sql(LoopPost.owner_id, u.id),
+                                             or_(func.lower(LoopPost.title).like(like, escape="\\"), func.lower(LoopPost.about).like(like, escape="\\"))).limit(n * 3)).all()
+    ok = _authors_ok(db, u, {p.owner_id for p in rows})
+    return [{"id": p.id, "title": p.title, "kind": p.kind, "area": p.area} for p in rows if p.owner_id in ok][:n]
+
+
+def _offers(db, u, q, n):
+    """Offers and events that verified businesses posted (routes_business_buzz, kv biz_update), still valid, from a page u may see."""
+    from .business_page import visible
+    from .models_ads import Advertiser as A
+    from sqlalchemy import String, cast
+    from .routes_search2 import esc
+    now = M.now_ms(); out = []
+    rows = db.scalars(select(M.KV).where(M.KV.ns == "biz_update", func.lower(cast(M.KV.value, String)).like(f"%{esc(q)}%", escape="\\")).limit(n * 5)).all()
+    advs = {r.key.split(":", 1)[0] for r in rows}; byid = {a.id: a for a in db.scalars(select(A).where(A.id.in_(advs)))} if advs else {}
+    ok = _authors_ok(db, u, {a.owner_id for a in byid.values()})      # the same owner rule as businesses: no offer from a business that search hides
+    for r in rows:
+        v = r.value or {}
+        if v.get("kind") not in ("offer", "event") or (v.get("validUntil") or now + 1) < now: continue
+        a = byid.get(r.key.split(":", 1)[0])
+        if a and a.status == "verified" and a.owner_id in ok and visible(db, a, u) and q.lower() in (v.get("text") or "").lower():
+            out.append({"id": r.key, "kind": v["kind"], "text": v.get("text", "")[:200], "validUntil": v.get("validUntil"), "business": {"id": a.id, "name": a.business_name}})
+    return out[:n]
+
+
+def _partnerships(db, u, q, n):
+    """Creator partnerships (marketplace.Brief, tab vibeloop3): open briefs before their deadline only, while features.partnerships is on;
+    never for somebody under 18 (a paid brand deal); owners through the same author rule. The listing's own answer (marketplace.bj)."""
+    if _minor(u) or not _on(db, u, "partnerships"): return []
+    from .marketplace import Brief, bj
+    from .routes_search2 import esc
+    like = f"%{esc(q)}%"
+    from .leaving import away_sql
+    rows = db.scalars(select(Brief).where(Brief.status == "open", Brief.deadline > M.now_ms(), away_sql(Brief.owner_id, u.id), or_(func.lower(Brief.title).like(like, escape="\\"), func.lower(Brief.body).like(like, escape="\\")))
+                      .order_by(Brief.at.desc()).limit(n * 3)).all()
+    ok = _authors_ok(db, u, {b.owner_id for b in rows})
+    return [bj(b, db, u) for b in rows if b.owner_id in ok][:n]
+
+
+def _places(db, u, q, n):
+    from .routes_places import _found
+    return _found(db, u, q)[:n] if len(q) >= 2 else []
+
+
+def finders():
+    from .travel import KINDS
+    food, stays = tuple(KINDS.get("travelFood") or ()), tuple(KINDS.get("travelStays") or ())
+    return {"people": _people, "creators": lambda db, u, q, n: _people(db, u, q, n, True), "posts": _posts, "flicks": lambda db, u, q, n: _posts(db, u, q, n, True),
+            "blinks": _blinks, "hashtags": lambda db, u, q, n: __import__("app.routes_search2", fromlist=["tags"]).tags(db, u, q, n),
+            "groups": _groups, "hoods": _hoods, "places": _places, "travel": lambda db, u, q, n: _travel(db, u, q, n, (), "travel"),
+            "food": lambda db, u, q, n: _travel(db, u, q, n, food, "travelFood"), "stays": lambda db, u, q, n: [] if _minor(u) else _travel(db, u, q, n, stays, "travelStays"),
+            "events": _events, "jobs": _jobs, "ads": _ads, "businesses": _businesses, "products": _products, "services": _services, "offers": _offers, "partnerships": _partnerships}
+
+
+@router.get("/search/all")
+def search_all(q: str = Query(..., min_length=1, max_length=60), cats: str = Query("", max_length=300), limit: int = Query(5, ge=1, le=20), private: bool = False,
+               businessCategory: str = Query("", max_length=40),
+               u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Every category asked (or those in cats=a,b), up to `limit` each. A category that fails is named in "failed", the rest still come."""
+    if not _on(db, u, "unifiedSearch"): raise HTTPException(404, "Not available")
+    from .ratelimit import enforce_write
+    enforce_write("search", u.id, "", db, u)
+    from .routes_search2 import norm
+    qq = norm(q).lstrip("#@")
+    if not qq: return {"q": q, "results": {}, "failed": []}
+    want = [c for c in (cats.split(",") if cats else CATS) if c in CATS]
+    out, failed, F = {}, [], finders()
+    for c in want:
+        sp = db.begin_nested()
+        try:
+            items = (_businesses(db, u, qq, limit, businessCategory) if c == "businesses" else F[c](db, u, qq, limit)); sp.commit()
+            out[c] = [{**x, **({"report": {"targetType": REPORT[c], "targetId": x.get("id")}} if c in REPORT and isinstance(x, dict) and x.get("id") else {})} for x in items]
+        except Exception:
+            sp.rollback(); failed.append(c)
+            import logging; logging.getLogger("vibeloop.search_all").exception("search category %s failed", c)
+    from . import search_ux
+    if not private and any(out.values()) and not search_ux.prefs(u)["historyPaused"]:
+        from .routes_search2 import save_history
+        save_history(db, u, qq, "glow")
+    db.commit()
+    return {"q": qq, "results": out, "failed": failed, "marks": {c: MARK[c] for c in out if c in MARK}, "emptyMark": EMPTY}

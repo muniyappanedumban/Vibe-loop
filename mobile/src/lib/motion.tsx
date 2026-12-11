@@ -27,6 +27,12 @@ export function useReduceMotion(): boolean {
   const phone = usePhoneStill(); const picks = useMyPicks(); const side = useSession(s => here(s.module));
   return useConfig(s => allStill(s.cfg, side, picks, phone));
 }
+/** R165: an animation that played before the per-place switches existed. Still when useReduceMotion says so, and ALSO when the admin
+    turned its own place off (cfg.motion.places[key] === false). With no admin entry this is exactly useReduceMotion(): today's behaviour. */
+export function useStillFor(key: string): boolean {
+  const rm = useReduceMotion(); const off = useConfig(s => adminStill(s.cfg, key));
+  return rm || off;
+}
 /** The phone's Reduce Motion, plain mode or the theme's switch alone: useMotion adds the rest per place, by the place's own side. */
 function usePhoneStill() {
   const [v, setV] = useState(reduce);
@@ -40,11 +46,11 @@ const ND = true;  // native driver for transform / opacity
 /** Tappable with a springy press (scale 0.96) — use for cards, tiles and big buttons. One element, so layout styles
  *  (flex, margins, width) behave exactly like a plain Pressable. */
 const APressable = Animated.createAnimatedComponent(Pressable);
-export function PressScale({ children, style, scaleTo = 0.96, ...p }: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; scaleTo?: number; children?: React.ReactNode }) {
+export function PressScale({ children, style, scaleTo = 0.96, dim = false, ...p }: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle>; scaleTo?: number; /** also fade a little while pressed (a motion place decides) */ dim?: boolean; children?: React.ReactNode }) {
   const s = useRef(new Animated.Value(1)).current; const rm = useReduceMotion();
   const to = (v: number) => { if (rm) return; Animated.spring(s, { toValue: v, useNativeDriver: ND, speed: SPRING.press.speed, bounciness: v === 1 ? SPRING.press.bounciness : 0 }).start(); };
   return (
-    <APressable {...p} onPressIn={(e: any) => { to(scaleTo); p.onPressIn?.(e); }} onPressOut={(e: any) => { to(1); p.onPressOut?.(e); }} onPress={p.onPress ? (e: any) => { buzz(); p.onPress?.(e); } : undefined} style={[style as any, { transform: [{ scale: s }] }]}>
+    <APressable {...p} onPressIn={(e: any) => { to(scaleTo); p.onPressIn?.(e); }} onPressOut={(e: any) => { to(1); p.onPressOut?.(e); }} onPress={p.onPress ? (e: any) => { buzz(); p.onPress?.(e); } : undefined} style={[style as any, { transform: [{ scale: s }] }, dim ? { opacity: s.interpolate({ inputRange: [scaleTo, 1], outputRange: [0.7, 1], extrapolate: 'clamp' }) } : null]}>
       {children}
     </APressable>
   );
@@ -141,6 +147,7 @@ const ROWS: Record<string, Row> = Object.fromEntries((CATALOGUE as Row[]).map(r 
 export function motionAllowed(cfg: any, key: string, reduced: boolean, picks?: MotionPicks): boolean { return placeAllowed(ROWS[key], cfg, key, reduced, picks); }
 import { useConfig } from './config';
 import { myPicks, useMyPicks } from './motionPick';
+import { adminStill } from './motionAllow';
 export function useMotion(key: string): boolean {
   const rm = usePhoneStill(); const picks = useMyPicks();
   return useConfig(s => motionAllowed(s.cfg, key, rm, picks));   // a boolean selector: a bubble re-renders only when ITS answer changes

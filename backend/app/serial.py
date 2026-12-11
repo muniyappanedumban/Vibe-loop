@@ -103,6 +103,10 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
     d["collabStatus"] = st if p.collab else None
     if p.author_id != me.id and p.author_id in pre.get("hide", ()):   # F14: no numbers leave the server; the app shows nothing in their place
         d["reactions"] = {k: 0 for k in d["reactions"] if not k.startswith("m")}; d["reactionsHidden"] = True
+    if p.author_id != me.id and (hm := pre.get("hidem", {}).get(p.author_id)):     # L1676: the author hid these numbers from everybody else
+        for k in hm: d[k] = None
+        if "commentCount" in hm: d["comments"] = []      # the inline preview would count them too
+        d["metricsHidden"] = sorted(hm)
     # Who wrote it and the comments shown with it. /bootstrap's "creators" is only the first accounts with role "creator", so a post by
     # anyone else (or by a later account) had no name in the app and showed "Unknown".
     ids = {p.author_id, *(c.by for c in pre["comments"].get(p.id, []))}
@@ -118,6 +122,22 @@ def counts_hidden(social) -> bool:
     if p is None or p is False: return False
     v = p.get("hideLikes") if isinstance(p, dict) else 0
     return not (v is None or v is False)
+
+METRICS = {"hideViews": "views", "hideShares": "shares", "hideCommentCount": "commentCount"}     # L1676 (tab vibeloop7): reaction counts stay with hideLikes (F14)
+def metrics_hidden(social) -> set[str]:
+    """The numbers of an author's Drops that only the author sees. Unreadable = hidden."""
+    p = social.get("privacy") if isinstance(social, dict) else None
+    if not isinstance(p, dict): return set()
+    return {f for k, f in METRICS.items() if not (p.get(k) is None or p.get(k) is False)}
+
+def hide_metrics_on(db: Session, author: M.User | None) -> bool:
+    """Asked once per author per request (db.info), so a page of one hiding author's Drops resolves their config once."""
+    if author is None: return False
+    memo = db.info.setdefault("vl_hidem_on", {})
+    if author.id not in memo:
+        from .realtime import feature
+        memo[author.id] = feature(db, author, "hideMetrics") is True
+    return memo[author.id]
 
 def author_json(u: M.User) -> dict:
     """The public label next to content: no bio, city, last seen, links or persona faces. Only the Glow photo: avatar_for() falls back
@@ -148,38 +168,69 @@ def authors_for(db: Session, ids: set, me: M.User, away: set | None = None) -> d
     from .trust import add_seals; add_seals(db, list(out.values()), "glow")      # R123
     return out
 
-def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
-    """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1."""
-    ids = [p.id for p in posts]
-    out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set(), "authors": {}, "away": __import__("app.leaving", fromlist=["Away"]).Away(db, me) if me is not None else Leaving(db)}   # owner's rule: inline comments of anyone away (blocked, leaving, deactivated, pending deletion) are not shown
-    if not ids: return out
+def _reacts(db: Session, ids: list) -> dict:
+    out: dict = {}
     for pid, k, n in db.execute(select(M.PostReaction.post_id, M.PostReaction.key, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.post_id, M.PostReaction.key)):
-        out["reacts"].setdefault(pid, {})[k] = n
-    out["hide"] = {i for i, s in db.execute(select(M.User.id, M.User.social).where(M.User.id.in_({p.author_id for p in posts}))) if counts_hidden(s)}
+        out.setdefault(pid, {})[k] = n
+    return out
+
+
+def _author_flags(db: Session, posts: list) -> tuple[set, dict]:
+    socials = list(db.execute(select(M.User.id, M.User.social).where(M.User.id.in_({p.author_id for p in posts}))))
+    hide = {i for i, s in socials if counts_hidden(s)}
+    hidem = {i: m for i, s in socials if (m := metrics_hidden(s)) and hide_metrics_on(db, db.get(M.User, i))}   # L1676: the AUTHOR's choice under the author's switch (features.hideMetrics OFF), whoever looks
+    return hide, hidem
+
+
+def _inline_comments(db: Session, ids: list, me: M.User | None) -> tuple[dict, dict]:
     vis = (M.Comment.post_id.in_(ids), M.Comment.held == False)  # noqa: E712
     if me is not None: vis = (*vis, comments_visible(ids, me))  # inline comments and the count agree with the comments screen
     rn = func.row_number().over(partition_by=M.Comment.post_id, order_by=(M.Comment.at, M.Comment.id)).label("rn")
     sub = select(M.Comment.id, rn).where(*vis).subquery()
+    comments: dict = {}
     for c in db.scalars(select(M.Comment).join(sub, sub.c.id == M.Comment.id).where(sub.c.rn <= POST_COMMENTS_INLINE).order_by(M.Comment.post_id, M.Comment.at, M.Comment.id)):
-        out["comments"].setdefault(c.post_id, []).append(c)
-    out["ccount"] = dict(db.execute(select(M.Comment.post_id, func.count()).where(*vis).group_by(M.Comment.post_id)).all())
+        comments.setdefault(c.post_id, []).append(c)
+    return comments, dict(db.execute(select(M.Comment.post_id, func.count()).where(*vis).group_by(M.Comment.post_id)).all())
+
+
+def _collab(db: Session, posts: list) -> dict:
     # EM-13-111: collab tags need the partner's yes (KV "collab"/<post id>); posts from before this have no row = accepted
     cids = [p.id for p in posts if p.collab]
-    out["collab"] = {r.key: (r.value or {}).get("status") for r in db.scalars(select(M.KV).where(M.KV.ns == "collab", M.KV.key.in_(cids)))} if cids else {}
+    return {r.key: (r.value or {}).get("status") for r in db.scalars(select(M.KV).where(M.KV.ns == "collab", M.KV.key.in_(cids)))} if cids else {}
+
+
+def _duets(db: Session, posts: list) -> dict:
     # a duet without its own file yet plays the other clip as that post shows it now (gone with the post)
     of = {p.edit["duetOf"] for p in posts if isinstance(p.edit, dict) and p.edit.get("duetOf") and not p.edit.get("rendered")}
-    out["duet"] = dict(db.execute(select(M.Post.id, M.Post.media_url).where(M.Post.id.in_(of), M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
-                                                                            M.Post.audience == "public")).all()) if of else {}
+    return dict(db.execute(select(M.Post.id, M.Post.media_url).where(M.Post.id.in_(of), M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
+                                                                     M.Post.audience == "public")).all()) if of else {}
+
+
+def _autocaps(db: Session, posts: list) -> set:
     # rendered posts whose automatic captions were made from another file than the one shown
     auto = {p.id: p for p in posts if isinstance(p.edit, dict) and p.edit.get("rendered") and any(isinstance(c, dict) and c.get("auto") for c in p.edit.get("captions") or [])}
-    out["autocap"] = set()
-    if auto:
-        from .caption_range import auto_from_shown
-        mid = lambda url: (url or "").split("/")[-1].split(".")[0]  # noqa: E731
-        jobs = {r.key: r.value or {} for r in db.scalars(select(M.KV).where(M.KV.ns == "captions", M.KV.key.in_(auto)))}
-        src = {i: jobs.get(i, {}).get("src") or p.edit.get("source") for i, p in auto.items()}
-        secs = dict(db.execute(select(M.MediaFile.id, M.MediaFile.duration_sec).where(M.MediaFile.id.in_({mid(x) for x in [*src.values(), *(p.media_url for p in auto.values())] if x}))).all())
-        out["autocap"] = {i for i, p in auto.items() if not auto_from_shown(jobs.get(i), p.media_url, secs.get(mid(src[i])), secs.get(mid(p.media_url)))}
+    if not auto: return set()
+    from .caption_range import auto_from_shown
+    mid = lambda url: (url or "").split("/")[-1].split(".")[0]  # noqa: E731
+    jobs = {r.key: r.value or {} for r in db.scalars(select(M.KV).where(M.KV.ns == "captions", M.KV.key.in_(auto)))}
+    src = {i: jobs.get(i, {}).get("src") or p.edit.get("source") for i, p in auto.items()}
+    secs = dict(db.execute(select(M.MediaFile.id, M.MediaFile.duration_sec).where(M.MediaFile.id.in_({mid(x) for x in [*src.values(), *(p.media_url for p in auto.values())] if x}))).all())
+    return {i for i, p in auto.items() if not auto_from_shown(jobs.get(i), p.media_url, secs.get(mid(src[i])), secs.get(mid(p.media_url)))}
+
+
+def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
+    """3 queries for any number of posts (reaction counts, inline comments via window function, comment totals) — no N+1.
+    Split into one helper per part (complexity backlog, no change in behaviour); the order stays: the comments are read before
+    the people who wrote them are loaded."""
+    ids = [p.id for p in posts]
+    out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set(), "authors": {}, "away": __import__("app.leaving", fromlist=["Away"]).Away(db, me) if me is not None else Leaving(db)}   # owner's rule: inline comments of anyone away (blocked, leaving, deactivated, pending deletion) are not shown
+    if not ids: return out
+    out["reacts"] = _reacts(db, ids)
+    out["hide"], out["hidem"] = _author_flags(db, posts)
+    out["comments"], out["ccount"] = _inline_comments(db, ids, me)
+    out["collab"] = _collab(db, posts)
+    out["duet"] = _duets(db, posts)
+    out["autocap"] = _autocaps(db, posts)
     if me is not None:
         from .media_scope import held
         out["held"] = held(db, [x for p in posts for x in (p.media_url, *((m or {}).get("url") for m in (p.media or []) if isinstance(m, dict)))])

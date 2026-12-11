@@ -102,7 +102,7 @@ def req_json(r: ApprovalRequest) -> dict:
 
 
 # What staff look at when a request stayed "executing" (the server stopped in between): nothing here is ever carried out again by itself.
-LOOK = {"connect.emergency": "Connect: is the emergency stop off?", "feature.hold_release": "Feature switches: is the hold gone?",
+LOOK = {"campaign.budget": "Campaign budget: is the raise the amount asked for, and does the business have the money for it?", "coupons.ad_add": "Ad credit code: is the amount and the number of uses the ones asked for?", "connect.emergency": "Connect: is the emergency stop off?", "feature.hold_release": "Feature switches: is the hold gone?",
         "store_access": "Store: can the buyer still open the item? Then nothing was taken back.", "earn.tierLimits": "Creator earning: are the membership price limits the ones asked for?",
         "subs.extend": "Subscriptions: does the plan end later, as asked?", "earn.settings": "Creator earning: are the settings the ones asked for?", "kyc.settings": "Payout details: is the check off?",
         "risk.settings": "Fraud flags: are the limits the ones asked for?", "disputes.resolve": "Disputes: is it closed as asked?", "announce.send": "Announcements: was it sent? Never send it twice.",
@@ -122,7 +122,9 @@ LOOK = {"connect.emergency": "Connect: is the emergency stop off?", "feature.hol
         "trust.retention": "Trust rules: are the keep times the ones asked for?",
         "credits.adjust": "Service credits: is the adjustment in the person's credit history? Its key makes a second one impossible.",
         "trust.needed": "Certificates by profession: is it Needed?",
-        "config.layer": "App settings: are the values the ones asked for?"}
+        "config.layer": "App settings: are the values the ones asked for?",
+        "location.rules": "Location rules: is the rule for this feature the one asked for, and is it a narrowing (off) rule?",
+        "location.emergency": "Emergency switch: is it the switch-off (or the lift) that was asked for?"}
 STUCK_MS = 5 * 60_000
 
 # target → executor(db, payload, approver) ; registered by the modules that own the endpoints

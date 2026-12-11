@@ -1,13 +1,21 @@
 """266-place motion config: defaults in /app-config, validated keys, admin artwork slots (images only, scanned, scheduled)."""
+import json, pathlib
+
 from app import motion_cfg as MC
 from app.db import SessionLocal
 from app import models as M
 
+# An explicit expected count, changed on purpose (and logged in CHANGED_EXPECTATIONS) whenever motion keys are added.
+# The server catalogue and its mirror file must both equal it, so a key added in one place only fails here.
+CATALOGUE_ROWS = 1374
+MIRROR_ROWS = len(json.loads((pathlib.Path(__file__).resolve().parents[1] / "app" / "data" / "motion_catalogue.json").read_text()))
+assert MIRROR_ROWS == CATALOGUE_ROWS, "app/data/motion_catalogue.json and the expected count differ: log the change in CHANGED_EXPECTATIONS"
+
 
 def test_catalogue_and_defaults(client):
-    assert len(MC.CATALOGUE) == 1363 and len(MC.KEYS) == 1363 and len(MC.SLOTS) >= 10
+    assert len(MC.CATALOGUE) == CATALOGUE_ROWS and len(MC.KEYS) == CATALOGUE_ROWS and len(MC.SLOTS) >= 10
     c = client.get("/app-config").json()["motion"]
-    assert len(c["places"]) == 1363 and c["places"]["admin.festival_header"] is False and c["places"]["glow.like"] is True
+    assert len(c["places"]) == CATALOGUE_ROWS and c["places"]["admin.festival_header"] is False and c["places"]["glow.like"] is True
 
 
 def test_validation(client, admin):

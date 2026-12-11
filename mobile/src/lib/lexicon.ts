@@ -31,7 +31,7 @@ export const LEXICON: Record<string, string> = {
   "Compliment Cards": "Praisecards",
   "Compliment Shelf": "Praiseshelf",
   "Confession Box": "Confessa",
-  "Control Room": "Cockpit",
+  "Control Room": "VibeControl",   // R168: the owner's names for the settings sections (5 Dec); was Cockpit
   "Countdown Together": "Countalong",
   "Creator Milestones": "Milemarks",
   "Creator Polls Board": "Pollstage",
@@ -75,7 +75,7 @@ export const LEXICON: Record<string, string> = {
   "Hot Take": "Hottake",
   "Hot Take Duels": "Takeoff",
   "House Rules": "Rulebook",
-  "Hush Control Room": "Sanctum",
+  "Hush Control Room": "HushSpace",   // R168; was Sanctum
   "Hush Extras": "Hushplus",
   "Hush Tab": "Hushtab",
   "Hush profile": "Hushself",
@@ -203,6 +203,12 @@ export const TERMS: Record<string, string> = {
   "Remix": "Twist",
   "Streaks": "Flames",
   "Streak": "Flame",
+  // R161 (4 Dec): more words of other platforms; display only
+  "For You": "Mix",
+  "LifeReel": "Yearbook",
+  "Reels": "Flicks",
+  "Reel": "Flick",
+  "Lenses": "Tints",
 };
 
 export const lexName = (title: string) => LEXICON[title] ?? title;

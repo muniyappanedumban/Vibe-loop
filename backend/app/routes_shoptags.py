@@ -31,7 +31,7 @@ def _cards(db: Session, ids: list[str]) -> list[dict]:
     from .routes_store import product_json
     if not ids: return []
     rows = {p.id: p for p in db.scalars(select(M.Product).where(M.Product.id.in_(ids), M.Product.active == True))}  # noqa: E712
-    return [{k: v for k, v in product_json(rows[i]).items() if k in ("id", "creatorId", "title", "price", "mediaUrl", "kind", "demo")} for i in ids if i in rows]
+    return [{k: v for k, v in product_json(rows[i]).items() if k in ("id", "creatorId", "title", "price", "mediaUrl", "kind", "demo")} | ({"orderInChat": True} if rows[i].kind == "physical" else {}) for i in ids if i in rows]      # R164: a shop's thing opens its cart, never a payment
 
 class TagsIn(BaseModel): productIds: list[str] = Field(default_factory=list, max_length=20)   # the hard ceiling; the admin value is checked in set_tags (R96)
 

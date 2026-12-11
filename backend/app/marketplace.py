@@ -106,15 +106,20 @@ def _notice(db: Session, uid: str, title: str, body: str = ""):
 class BriefIn(BaseModel):
     title: str = Field(min_length=5, max_length=120); body: str = Field(min_length=20, max_length=4000)
     deliverable: Literal[DELIVERABLES] = "post"  # type: ignore[valid-type]
-    fee: int = Field(ge=10_000, le=10_000_000); slots: int = Field(default=1, ge=1, le=100); deadline: int
+    fee: int = Field(ge=0, le=1_000_000_000); slots: int = Field(default=1, ge=1, le=100); deadline: int
 
 @router.post("/briefs", dependencies=ON)
 def create(b: BriefIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import my_adv
+    from . import money_limits as ML
+    lo, hi = ML.get(db, "briefFeeMin"), ML.get(db, "briefFeeMax")
+    if not lo <= b.fee <= hi: raise HTTPException(400, f"A brief's fee must be ₹{lo // 100:,} to ₹{hi // 100:,}")
     a = my_adv(db, u)
     # /briefs isn't under /business, so no role is asked here (biz_access). A brief commits the business to pay creators: owner only, like /boosts.
     if a.owner_id != u.id: raise HTTPException(403, "Only the owner of the business can post a brief")
     if a.status != "verified": raise HTTPException(403, "Verify your business first")
+    from .glow_business import allows
+    if not allows(db, a.id, "creatorPartnerships"): raise HTTPException(409, "Creator partnerships are turned off in your Glow Business settings")
     if b.deadline <= M.now_ms(): raise HTTPException(400, "The deadline must be in the future")
     x = Brief(owner_id=u.id, advertiser_id=a.id, title=b.title.strip(), body=b.body.strip(), deliverable=b.deliverable, fee=b.fee, slots=b.slots, deadline=b.deadline)
     db.add(x); db.flush(); audit(db, u.handle, "brief.create", f"{x.id} {b.fee}x{b.slots}"); db.commit(); return bj(x, db, u)

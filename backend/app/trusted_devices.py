@@ -41,3 +41,22 @@ def revoke_untrusted(u: M.User = Depends(current_user), sid: str | None = Depend
     from .e2ee_ready import signed_out; signed_out(db, u.id, ended)
     from .routes_security import event
     event(db, u, "sessions_revoked", f"{n} untrusted device(s)", ""); db.commit(); return {"ok": True, "revoked": n}
+
+
+# R163 (owner, 4 Dec): linked devices get a name their owner chose ("Office laptop"). features.deviceNames, OFF. The name is the owner's only: shown in
+# their own list and security events, never to anybody else.
+from .config_resolver import BASE  # noqa: E402
+from .feature_registry import META  # noqa: E402
+BASE["features"].setdefault("deviceNames", False); META["deviceNames"] = ("hush", "vibeloop2", "normal", [])
+
+
+@router.put("/me/sessions/{ses_id}/name")
+def rename(ses_id: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .realtime import section_on; section_on(db, u, "deviceNames")
+    name = " ".join(str(b.get("name") or "").split())
+    if not isinstance(b.get("name"), str) or not 1 <= len(name) <= 60 or any(ord(c) < 32 for c in name): raise HTTPException(400, "A name of 1 to 60 characters")
+    s = db.get(M.AuthSession, ses_id, with_for_update=True)
+    if not s or s.user_id != u.id or s.revoked_at: raise HTTPException(404, "No such device")
+    from .routes_security import event
+    old, s.device_name = s.device_name, name; event(db, u, "device_renamed", f"{old or ''} -> {name}"[:200], ""); db.commit()
+    return {"id": s.id, "device": s.device_name}

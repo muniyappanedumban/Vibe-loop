@@ -1,0 +1,367 @@
+// Ads Manager app (R176), the read screens (bg vibeloop4; the act screens are tab vibeloop4's). View only: nothing here saves,
+// charges or sends. A page shows only while its switch and the person's role allow it (gates.ts, the website's rules).
+import React, { useCallback, useEffect, useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { S, T } from '../theme/tokens';
+import { Btn, Card, Header, Screen } from '../components/UI';
+import { ApiError } from '../lib/api';
+import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
+import { rupees, statusLabel } from './model';
+import { shownPages } from './gates';
+import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, changeBudget, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
+import { ACTION_WORDS, CampaignAction, budgetOn, checkBudget, mayEditBudget, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
+import { countOrDash, ctrText, dayText, dayTotals, leadLine, paragraphs, rateText, taxRows } from './readModel';
+
+function useLoad<X>(fn: () => Promise<X>, deps: unknown[] = []) {
+  const [data, setData] = useState<X | null>(null); const [err, setErr] = useState<string | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const run = useCallback(() => { setErr(null); fn().then(setData).catch((e: unknown) => setErr(e instanceof ApiError ? e.message : 'Could not load. Check your connection.')); }, deps);
+  useEffect(() => { run(); }, [run]);
+  return { data, err, run };
+}
+
+const Note = ({ text }: { text: string }) => <Card><Text style={T.body}>{text}</Text></Card>;
+const Row = ({ label, value }: { label: string; value: string }) => (
+  <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: S.xs }}><Text style={T.small}>{label}</Text><Text style={T.body}>{value}</Text></View>
+);
+
+
+/** The act rows bg vibeloop4 took: what this campaign may do now, each confirmed first; nothing is sent until the person confirms,
+ *  and the server's own refusal is shown as it said it. */
+function CampaignActions({ campaign, can, onChanged }: { campaign: Campaign; can?: string[]; onChanged: (c: Campaign) => void }) {
+  const [ask, setAsk] = useState<CampaignAction | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const acts = campaignActions(campaign.status, can);
+  if (!acts.length) return null;
+  const go = async (a: CampaignAction) => {
+    setBusy(true); setErr(null);
+    try {
+      const c = a === 'archive' ? await archiveCampaign(campaign.id) : a === 'unarchive' ? await unarchiveCampaign(campaign.id) : await campaignAction(campaign.id, a);
+      setAsk(null); onChanged({ ...campaign, ...c });
+    } catch (e: unknown) { setErr(e instanceof ApiError ? e.message : 'That didn’t go through. Check your connection and try again.'); }
+    finally { setBusy(false); }
+  };
+  return <Card>
+    {ask ? <>
+      <Text style={T.body}>{ACTION_WORDS[ask].confirm}</Text>
+      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+        <Btn small title={ACTION_WORDS[ask].button} disabled={busy} onPress={() => go(ask)} />
+        <Btn small kind="ghost" title="Keep it as it is" disabled={busy} onPress={() => { setAsk(null); setErr(null); }} />
+      </View>
+    </> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+      {acts.map(a => <Btn key={a} small kind={a === 'cancel' ? 'danger' : 'ghost'} title={ACTION_WORDS[a].button} onPress={() => { setErr(null); setAsk(a); }} />)}
+    </View>}
+    {err ? <Text style={[T.small, { marginTop: S.xs }]} accessibilityLiveRegion="polite">{err}</Text> : null}
+  </Card>;
+}
+
+
+/** R177: change a running campaign's budget (behind adsBudgetChange). Writers may lower it; only the owner sees the raise. Checked
+ *  here first, confirmed, then sent; the server checks again and its words are shown. A large raise waits for a second person. */
+function BudgetChange({ campaign, can, owner, onChanged }: { campaign: Campaign; can?: string[]; owner: boolean; onChanged: (c: Campaign) => void }) {
+  const [open, setOpen] = useState(false); const [text, setText] = useState(''); const [why, setWhy] = useState('');
+  const [ask, setAsk] = useState<{ paise: number; raise: boolean } | null>(null); const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  if (!mayEditBudget(campaign.status, can)) return null;
+  const check = () => { const r = checkBudget(text, why, campaign, owner); if (r.ok) { setMsg(null); setAsk({ paise: r.paise, raise: r.raise }); } else setMsg(r.error); };
+  const send = async () => {
+    if (!ask) return; setBusy(true); setMsg(null);
+    try {
+      const r = await changeBudget(campaign.id, ask.paise, why.trim());
+      if ('approvalRequired' in r && r.approvalRequired) setMsg('Waiting for approval: a raise this large needs a second person. The budget changes once they approve.');
+      else { onChanged({ ...campaign, ...(r as Campaign) }); setMsg('Budget changed.'); setOpen(false); setText(''); setWhy(''); }
+      setAsk(null);
+    } catch (e: unknown) { setMsg(e instanceof ApiError ? e.message : 'That didn’t go through. Check your connection and try again.'); setAsk(null); }
+    finally { setBusy(false); }
+  };
+  return <Card>
+    <Text style={T.h3}>Budget</Text>
+    <Text style={T.small}>{rupees(campaign.budget)} · spent {rupees(campaign.spent)}{owner ? '' : ' · you can lower it; only the owner can raise it'}</Text>
+    {!open ? <Btn small kind="ghost" title="Change budget" onPress={() => { setOpen(true); setMsg(null); }} /> : ask ? <>
+      <Text style={[T.body, { marginTop: S.sm }]}>{ask.raise ? 'Raise' : 'Lower'} the budget from {rupees(campaign.budget)} to {rupees(ask.paise)}?{ask.raise ? ' More can be spent from your wallet.' : ''}</Text>
+      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>
+        <Btn small title={ask.raise ? 'Raise budget' : 'Lower budget'} disabled={busy} onPress={send} />
+        <Btn small kind="ghost" title="Keep it as it is" disabled={busy} onPress={() => setAsk(null)} />
+      </View>
+    </> : <>
+      <TextInput value={text} onChangeText={setText} keyboardType="decimal-pad" placeholder="New budget in ₹" accessibilityLabel="New budget in rupees" maxLength={12} style={[T.body, { paddingVertical: S.sm }]} />
+      <TextInput value={why} onChangeText={setWhy} placeholder="Why (shown in your notices)" accessibilityLabel="Reason for the change" maxLength={300} style={[T.body, { paddingVertical: S.sm }]} />
+      <View style={{ flexDirection: 'row', gap: S.sm }}>
+        <Btn small title="Next" onPress={check} />
+        <Btn small kind="ghost" title="Close" onPress={() => { setOpen(false); setMsg(null); }} />
+      </View>
+    </>}
+    {msg ? <Text style={[T.small, { marginTop: S.xs }]} accessibilityLiveRegion="polite">{msg}</Text> : null}
+  </Card>;
+}
+
+/** Campaign detail (row 3): what was set, what the goal achieved, and the numbers by day. */
+export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBack: () => void }) {
+  // There is no GET for one campaign (only PUT and DELETE on /business/campaigns/{cid}): what was set comes from the list row,
+  // and from the report when the role may read reports (it carries the whole campaign).
+  const cid = campaign.id;
+  const [now, setNow] = useState<Campaign>(campaign); const acct = useLoad<Advertiser>(loadAccount);
+  const feats = useLoad<Record<string, unknown>>(loadFeatures); const org = useLoad<{ myRole?: string } | 'none'>(loadOrg);
+  const r = useLoad<GoalResults>(() => loadResults(cid), [cid]);
+  const rep = useLoad<Report>(() => loadReport(cid), [cid]);
+  const tot = rep.data ? dayTotals(rep.data.byDay ?? []) : null;
+  const c = { data: ({ ...(rep.data ?? campaign), status: now.status }) as CampaignFull, err: null as string | null };
+  return <Screen>
+    <Header title={c.data?.name ?? 'Campaign'} sub={c.data ? statusLabel(c.data.status) : undefined} back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    {c.err ? <Note text={c.err} /> : null}
+    <CampaignActions campaign={now} can={acct.data?.can} onChanged={setNow} />
+    {budgetOn(feats.data) && acct.data ? <BudgetChange campaign={now} can={acct.data.can} owner={org.data ? canSetStage(org.data) : false} onChanged={setNow} /> : null}
+    {c.data ? <Card>
+      <Row label="Goal" value={statusLabel(c.data.objective)} />
+      <Row label="Budget" value={rupees(c.data.budget)} />
+      {c.data.dailyCap ? <Row label="A day at most" value={rupees(c.data.dailyCap)} /> : null}
+      <Row label="Spent" value={rupees(c.data.spent)} />
+      <Row label="Runs" value={`${dayText(c.data.startAt)} to ${dayText(c.data.endAt)}`} />
+      {c.data.reviewNote ? <Text style={[T.small, { marginTop: S.xs }]}>{c.data.reviewNote}</Text> : null}
+    </Card> : null}
+    {r.data ? <Card>
+      <Text style={T.tiny}>{r.data.label.toUpperCase()}</Text>
+      <Text style={T.h2}>{r.data.measured ? countOrDash(r.data.count) : '—'}</Text>
+      {r.data.costPer != null ? <Text style={T.small}>{rupees(r.data.costPer)} each</Text> : null}
+      {r.data.note ? <Text style={T.small}>{r.data.note}</Text> : null}
+    </Card> : null}
+    {rep.data && tot ? <Card>
+      <Row label="Impressions" value={countOrDash(rep.data.impressions)} />
+      <Row label="Clicks" value={countOrDash(rep.data.clicks)} />
+      <Row label="Click rate" value={ctrText(rep.data.impressions, rep.data.clicks)} />
+      <Row label="Reach" value={countOrDash(rep.data.reach)} />
+      {rep.data.refunded ? <Row label="Refunded" value={rupees(rep.data.refunded)} /> : null}
+      {rep.data.metricsNote ? <Text style={T.small}>{rep.data.metricsNote}</Text> : null}
+      {(rep.data.byDay ?? []).slice(-14).reverse().map(d => <Row key={d.day} label={d.day} value={`${d.impressions.toLocaleString('en-IN')} seen · ${d.clicks} clicks · ${rupees(d.spend)}`} />)}
+    </Card> : null}
+  </Screen>;
+}
+
+function LeadsView({ onBack }: { onBack: () => void }) {
+  const q = useLoad<{ leads: Lead[]; retentionDays: number }>(loadLeads);
+  const org = useLoad<{ myRole?: string } | 'none'>(loadOrg); const owner = org.data ? canSetStage(org.data) : false;
+  const [ask, setAsk] = useState<{ id: string; stage: string } | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState<{ id: string; text: string } | null>(null);
+  const [stages, setStages] = useState<Record<string, string>>({});
+  const save = async (lid: string, stage: string) => {
+    setBusy(true); setErr(null);
+    try { const r = await setLeadStage(lid, stage); setStages(x => ({ ...x, [lid]: r.stage })); setAsk(null); }
+    catch (e: unknown) { setErr({ id: lid, text: e instanceof ApiError ? (e.message?.trim() || stageError(e.status)) : 'The stage could not be saved. Try again.' }); }      // the server's own words first (bg vibeloop8)
+    finally { setBusy(false); }
+  };
+  return <Screen>
+    <Header title="Leads" sub={q.data ? `Kept for ${q.data.retentionDays} days` : undefined} back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    {q.err ? <Note text={q.err} /> : null}
+    {q.data && !q.data.leads.length ? <Note text="No leads yet." /> : null}
+    {q.data?.leads.map(l => <Card key={l.id}>
+      <Text style={T.body}>{leadLine(l.fields)}</Text>
+      <Text style={T.small}>{dayText(l.at)} · {STAGE_LABEL[stageOf({ stage: stages[l.id] ?? l.stage })]}</Text>
+      {owner && l.stage !== undefined ? (ask?.id === l.id ? <View style={{ marginTop: S.xs }}>
+        <Text style={T.small}>Mark this lead as {STAGE_LABEL[stageOf({ stage: ask.stage })]}?</Text>
+        <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.xs }}>
+          <Btn small title="Yes, change it" disabled={busy} onPress={() => save(l.id, ask.stage)} />
+          <Btn small kind="ghost" title="No" disabled={busy} onPress={() => setAsk(null)} />
+        </View>
+      </View> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.xs }}>
+        {STAGES.filter(st => st !== stageOf({ stage: stages[l.id] ?? l.stage })).map(st => <Btn key={st} small kind="ghost" title={STAGE_LABEL[st]} onPress={() => setAsk({ id: l.id, stage: st })} />)}
+      </View>) : null}
+      {err?.id === l.id ? <Text style={T.small} accessibilityLiveRegion="polite">{err.text}</Text> : null}
+    </Card>)}
+  </Screen>;
+}
+
+function InvoiceView({ iid, onBack }: { iid: string; onBack: () => void }) {
+  const q = useLoad<InvoiceFull>(() => loadInvoice(iid), [iid]);
+  const i = q.data;
+  return <Screen>
+    <Header title={i ? i.number : 'Invoice'} sub={i ? `${i.taxInvoice ? 'Tax invoice' : 'Invoice'} · ${i.month}` : undefined} back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    {q.err ? <Note text={q.err} /> : null}
+    {i ? <Card>
+      {i.seller ? <Text style={T.small}>{i.seller.legalName} · GSTIN {i.seller.gstin}</Text> : null}
+      {i.buyer ? <Text style={T.small}>To {i.buyer.name}{i.buyer.gstin ? ` · GSTIN ${i.buyer.gstin}` : ''}</Text> : null}
+      {i.placeOfSupply ? <Text style={T.small}>Place of supply {i.placeOfSupply}{i.sac ? ` · SAC ${i.sac}` : ''}</Text> : null}
+      {(i.lines ?? []).map((ln, k) => <Row key={k} label={`${ln.description} ${rateText(ln.rateBps)}`} value={rupees(ln.taxable)} />)}
+      <Row label="Taxable" value={rupees(i.taxable)} />
+      {taxRows(i).map(t => <Row key={t.label} label={t.label} value={rupees(t.amount)} />)}
+      <Row label="Total" value={rupees(i.gross)} />
+    </Card> : null}
+  </Screen>;
+}
+
+function InvoicesView({ onBack }: { onBack: () => void }) {
+  const q = useLoad<Invoice[]>(loadInvoices); const [open, setOpen] = useState<string | null>(null);
+  if (open) return <InvoiceView iid={open} onBack={() => setOpen(null)} />;
+  return <Screen>
+    <Header title="Invoices" back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    {q.err ? <Note text={q.err} /> : null}
+    {q.data && !q.data.length ? <Note text="No invoices yet." /> : null}
+    {q.data?.map(i => <Pressable key={i.id} onPress={() => setOpen(i.id)} accessibilityRole="button" accessibilityLabel={`Invoice ${i.number}, ${rupees(i.gross)}`}>
+      <Card><Text style={T.h3}>{i.number}</Text><Text style={T.small}>{i.month} · {rupees(i.gross)} (GST {rupees(i.tax)})</Text></Card>
+    </Pressable>)}
+  </Screen>;
+}
+
+export function ReportsView({ onBack }: { onBack: () => void }) {
+  const q = useLoad<Campaign[]>(loadCampaigns); const [open, setOpen] = useState<string | null>(null);
+  const pick = open ? q.data?.find(c => c.id === open) : null;
+  if (pick) return <CampaignDetail campaign={pick} onBack={() => setOpen(null)} />;
+  return <Screen>
+    <Header title="Reports" sub="Pick a campaign to see its numbers" back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    {q.err ? <Note text={q.err} /> : null}
+    {q.data && !q.data.length ? <Note text="No campaigns yet." /> : null}
+    {q.data?.map(c => <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, report`}>
+      <Card><Text style={T.h3}>{c.name}</Text><Text style={T.small}>{countOrDash(c.impressions)} seen · {countOrDash(c.clicks)} clicks · {rupees(c.spent)}</Text></Card>
+    </Pressable>)}
+  </Screen>;
+}
+
+
+/** Row 10: the advertiser's own creatives, newest first, 50 at a time. */
+export function CreativesView({ onBack }: { onBack: () => void }) {
+  const [rows, setRows] = useState<CreativeRow[]>([]); const [next, setNext] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null); const [done, setDone] = useState(false);
+  const more = useCallback((before: string | null) => { setErr(null); loadCreatives(before).then(r => { setRows(x => before ? [...x, ...r.items] : r.items); setNext(r.next); setDone(true); })
+    .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : 'Could not load. Check your connection.')); }, []);
+  useEffect(() => { more(null); }, [more]);
+  return <Screen>
+    <Header title="Creatives" back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    {err ? <Note text={err} /> : null}
+    {done && !rows.length ? <Note text="No creatives yet." /> : null}
+    {rows.map(c => <Card key={c.id}><Text style={T.h3}>{c.headline || c.title || c.format || c.kind || c.id}</Text><Text style={T.small}>{statusLabel(c.status)} · {dayText(c.at)}</Text></Card>)}
+    {next ? <Btn small kind="ghost" title="Show more" onPress={() => more(next)} /> : null}
+  </Screen>;
+}
+
+/** Row 17: where the money stands after a payment (the same /business/billing the website's result page reads). */
+function BillingView({ onBack }: { onBack: () => void }) {
+  const q = useLoad<Billing>(loadBilling); const b = q.data;
+  return <Screen>
+    <Header title="Billing summary" back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    {q.err ? <Note text={q.err} /> : null}
+    {b ? <Card>
+      <Row label="Wallet" value={rupees(b.wallet)} />
+      <Row label="Can spend now" value={rupees(b.spendable)} />
+      {b.spentThisMonth != null ? <Row label="Spent this month" value={rupees(b.spentThisMonth)} /> : null}
+      {b.spendLimitMonth ? <Row label="Month limit" value={rupees(b.spendLimitMonth)} /> : null}
+      {b.limitLeft != null && b.spendLimitMonth ? <Row label="Left this month" value={rupees(b.limitLeft)} /> : null}
+      {b.creditLimit ? <Row label="Credit" value={rupees(b.creditLimit)} /> : null}
+      <Text style={T.small}>{b.gstOn ? (b.gstin ? `GST invoices to GSTIN ${b.gstin}` : 'GST is added to invoices') : 'GST is not added'}</Text>
+    </Card> : null}
+  </Screen>;
+}
+
+/** Row 27: the ads shown on VibeLoop in the last 90 days, with ranges, not exact figures (the server's own note). */
+export function AdLibraryView({ onBack }: { onBack: () => void }) {
+  const [find, setFind] = useState(''); const [got, setGot] = useState<{ ads: LibraryAd[]; next: string | null; note?: string } | null>(null); const [err, setErr] = useState<string | null>(null);
+  const go = useCallback((before: string | null) => { setErr(null); loadAdLibrary(find.trim(), before).then(r => setGot(x => before && x ? { ...r, ads: [...x.ads, ...r.ads] } : r))
+    .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : 'Could not load. Check your connection.')); }, [find]);
+  useEffect(() => { go(null); }, []);      // eslint-disable-line react-hooks/exhaustive-deps
+  return <Screen>
+    <Header title="Ad library" sub={got?.note} back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    <TextInput value={find} onChangeText={setFind} onSubmitEditing={() => go(null)} placeholder="Find a business" accessibilityLabel="Find a business" maxLength={80} returnKeyType="search" style={[T.body, { paddingVertical: S.sm }]} />
+    {err ? <Note text={err} /> : null}
+    {got && !got.ads.length ? <Note text="No ads found." /> : null}
+    {got?.ads.map(a => <Card key={a.campaignId}>
+      <Text style={T.h3}>{a.sponsor}{a.verified ? ' · verified' : ''}</Text>
+      <Text style={T.small}>{a.running ? 'Running' : 'Ended'} · {dayText(a.startAt)} to {dayText(a.endAt)}</Text>
+      {a.creatives.slice(0, 1).map((c, k) => <Text key={k} style={T.body}>{c.headline || c.title || c.body || ''}</Text>)}
+      <Text style={T.small}>{[a.impressionsRange && `${a.impressionsRange} seen`, a.spendRange && `${a.spendRange} spent`].filter(Boolean).join(' · ')}</Text>
+    </Card>)}
+    {got?.next ? <Btn small kind="ghost" title="Show more" onPress={() => go(got.next)} /> : null}
+  </Screen>;
+}
+
+/** Row 33: what the campaign's numbers suggest, per campaign (empty while the admin's AI switch is off). */
+export function AiView({ onBack }: { onBack: () => void }) {
+  const list = useLoad<Campaign[]>(loadCampaigns); const [open, setOpen] = useState<string | null>(null);
+  const tips = useLoad<{ enabled: boolean; items: Suggestion[] } | null>(() => (open ? loadSuggestions(open) : Promise.resolve(null)), [open]);
+  if (open) return <Screen>
+    <Header title="AI insights" sub={list.data?.find(c => c.id === open)?.name} back={false} />
+    <Btn small kind="ghost" title="Back" onPress={() => setOpen(null)} />
+    {tips.err ? <Note text={tips.err} /> : null}
+    {tips.data && (!tips.data.enabled || !tips.data.items.length) ? <Note text="No suggestions for this campaign right now." /> : null}
+    {tips.data?.items.map((t, k) => <Card key={k}><Text style={T.h3}>{t.title}</Text><Text style={T.small}>{t.explain}</Text></Card>)}
+  </Screen>;
+  return <Screen>
+    <Header title="AI insights" sub="Pick a campaign" back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    {list.err ? <Note text={list.err} /> : null}
+    {list.data?.map(c => <Pressable key={c.id} onPress={() => setOpen(c.id)} accessibilityRole="button" accessibilityLabel={`${c.name}, insights`}><Card><Text style={T.h3}>{c.name}</Text></Card></Pressable>)}
+  </Screen>;
+}
+
+/** Row 32: the Ads Manager guides, text only (never HTML). */
+export function LearnView({ onBack }: { onBack: () => void }) {
+  const a = useLoad<{ items: Guide[] }>(() => loadGuides('ads-learn')); const b = useLoad<{ items: Guide[] }>(() => loadGuides('ads-guide'));
+  const [open, setOpen] = useState<string | null>(null);
+  const one = useLoad<Guide | null>(() => (open ? loadGuide(open) : Promise.resolve(null)), [open]);
+  if (open) return <Screen>
+    <Header title={one.data?.title ?? 'Guide'} sub={one.data?.minutes ? `${one.data.minutes} min read` : undefined} back={false} />
+    <Btn small kind="ghost" title="Back" onPress={() => setOpen(null)} />
+    {one.err ? <Note text={one.err} /> : null}
+    {one.data ? <Card>{paragraphs(one.data.body).map((p, k) => <Text key={k} style={[T.body, { marginBottom: S.xs }]}>{p.kind === 'li' ? '•  ' : ''}{p.text}</Text>)}</Card> : null}
+  </Screen>;
+  const items = [...(a.data?.items ?? []), ...(b.data?.items ?? [])];
+  return <Screen>
+    <Header title="Learn" back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    {a.err && b.err ? <Note text={a.err} /> : null}
+    {a.data && b.data && !items.length ? <Note text="No guides yet." /> : null}
+    {items.map(g => <Pressable key={g.slug} onPress={() => setOpen(g.slug)} accessibilityRole="button" accessibilityLabel={g.title}><Card><Text style={T.h3}>{g.title}</Text>{g.summary ? <Text style={T.small}>{g.summary}</Text> : null}</Card></Pressable>)}
+  </Screen>;
+}
+
+
+/** Row 35: the business's notices, newest first; opening one marks it read (for everybody in the business, as the server keeps it). */
+export function NoticesView({ onBack }: { onBack: () => void }) {
+  const [rows, setRows] = useState<BizNotice[]>([]); const [next, setNext] = useState<NoticeCursor | null>(null); const [err, setErr] = useState<string | null>(null); const [done, setDone] = useState(false);
+  const more = useCallback((cur: NoticeCursor | null) => { setErr(null); loadNotices(cur).then(r => { setRows(x => cur ? [...x, ...r.items.filter(n => !x.some(y => y.id === n.id))] : r.items);
+    setNext(r.nextBefore != null ? { before: r.nextBefore, beforeId: r.nextBeforeId ?? null } : null); setDone(true); })
+    .catch((e: unknown) => setErr(e instanceof ApiError ? e.message : 'Could not load. Check your connection.')); }, []);
+  useEffect(() => { more(null); }, [more]);
+  const open = (n: BizNotice) => { if (n.read) return; setRows(x => x.map(y => (y.id === n.id ? { ...y, read: true } : y)));
+    markNoticeRead(n.id).catch(() => setRows(x => x.map(y => (y.id === n.id ? { ...y, read: false } : y)))); };   // a failed mark shows it unread again
+  return <Screen>
+    <Header title="Notifications" back={false} />
+    <Btn small kind="ghost" title="Back" onPress={onBack} />
+    {err ? <Note text={err} /> : null}
+    {done && !rows.length ? <Note text="No notifications yet." /> : null}
+    {rows.map(n => <Pressable key={n.id} onPress={() => open(n)} accessibilityRole="button" accessibilityLabel={`${n.read ? '' : 'Unread. '}${n.title}`}>
+      <Card><Text style={[T.h3, { opacity: n.read ? 0.7 : 1 }]}>{n.title}</Text>{n.body ? <Text style={T.small}>{n.body}</Text> : null}<Text style={T.small}>{dayText(n.at)}</Text></Card>
+    </Pressable>)}
+    {next != null ? <Btn small kind="ghost" title="Show more" onPress={() => more(next)} /> : null}
+  </Screen>;
+}
+
+/** The More tab: the read pages this person may open, as the website's menu shows them. */
+/** The More list. Inside its own tab (the old variant) it opens pages in place; inside the main app (R180) `open` is given and each
+ *  page is its own stack screen, and `only` limits the list to the pages that are mounted there. */
+export function MoreScreen({ open, only }: { open?: (page: string) => void; only?: readonly string[] } = {}) {
+  const f = useLoad<Record<string, unknown>>(loadFeatures); const a = useLoad<Advertiser>(loadAccount);
+  const [page, setPage] = useState<string | null>(null);
+  const back = () => setPage(null);
+  const pages = f.data && a.data ? shownPages(f.data, a.data.can).filter(p => !only || only.includes(p.page)) : [];
+  const may = (p: string) => page === p && pages.some(x => x.page === p);      // the gate holds for the open page too, not only for the list (tab vibeloop6)
+  if (may('leads')) return <LeadsView onBack={back} />;
+  if (may('analytics')) return <ReportsView onBack={back} />;
+  if (may('invoices')) return <InvoicesView onBack={back} />;
+  if (may('library')) return <CreativesView onBack={back} />;
+  if (may('billing')) return <BillingView onBack={back} />;
+  if (may('ad-library')) return <AdLibraryView onBack={back} />;
+  if (may('ai')) return <AiView onBack={back} />;
+  if (may('learn')) return <LearnView onBack={back} />;
+  if (may('notifications')) return <NoticesView onBack={back} />;
+  return <Screen>
+    <Header title="More" back={false} />
+    {f.err || a.err ? <Note text={(f.err || a.err)!} /> : null}
+    {f.data && a.data && !pages.length ? <Note text="Nothing more here for your role." /> : null}
+    {pages.map(p => <Pressable key={p.page} onPress={() => (open ? open(p.page) : setPage(p.page))} accessibilityRole="button" accessibilityLabel={p.title}>
+      <Card><Text style={T.h3}>{p.title}</Text></Card>
+    </Pressable>)}
+  </Screen>;
+}

@@ -451,12 +451,25 @@ def band(v: int, edges: tuple) -> str:
 def ad_library(q: str = Query("", max_length=80), before: str = Query("", max_length=80), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Transparency (adworks.adLibrary): ads that were shown in the last 90 days: who paid, when, where, ranges of spend and impressions.
     Nobody sees an ad here that they may not be shown: adults-only and restricted ones need a known adult, as in eligible()."""
+    from .realtime import feature
+    if feature(db, u, "adworks.adLibrary") is not True: raise HTTPException(404, "Not found")
+    return library(db, u, q, before, limit)
+
+
+@router.get("/public/ads/library", dependencies=[Depends(_ip_limit("help_search"))])
+def public_ad_library(q: str = Query("", max_length=80), before: str = Query("", max_length=80), limit: int = Query(30, ge=1, le=50), db: Session = Depends(get_db)):
+    """Gap L1552: the Ad Library for anyone, signed out too (adworks.adLibraryPublic, OFF; needs adworks.adLibrary too). Signed out = not a known
+    adult, so adults-only and restricted ads never show here. The same ranges as inside the app; no viewer data."""
+    from .realtime import feature
+    if feature(db, None, "adworks.adLibrary") is not True or feature(db, None, "adworks.adLibraryPublic") is not True: raise HTTPException(404, "Not found")
+    return library(db, None, q, before, limit)
+
+
+def library(db: Session, u: M.User | None, q: str, before: str, limit: int) -> dict:
     from .adult import is_known_adult
     from .paging import _cursor
-    from .realtime import feature
     from .routes_ad_creatives import AdCreative, cr_json
     from .routes_advertisers import RESTRICTED, norm_cat, prohibited
-    if feature(db, u, "adworks.adLibrary") is not True: raise HTTPException(404, "Not found")
     since, C, V = M.now_ms() - 90 * DAY, A.Campaign, A.Advertiser
     s = select(C, V).join(V, V.id == C.advertiser_id).where(C.status.in_(("active", "completed", "paused")), C.end_at >= since, C.impressions > 0)
     if q.strip(): s = s.where(V.business_name.ilike("%" + re.sub(r"([\\%_])", r"\\\1", q.strip()) + "%", escape="\\"))
@@ -464,7 +477,7 @@ def ad_library(q: str = Query("", max_length=80), before: str = Query("", max_le
     rows = db.execute(s.order_by(C.start_at.desc(), C.id.desc()).limit(limit + 1)).all(); nxt = None
     if len(rows) > limit: rows = rows[:limit]; nxt = f"{rows[-1][0].start_at}:{rows[-1][0].id}"
     cat = lambda c: (c.targeting or {}).get("category")
-    rows = [(c, v) for c, v in rows if not prohibited(cat(c)) and (is_known_adult(u) or not ((c.targeting or {}).get("adultsOnly") or norm_cat(cat(c)) in RESTRICTED))]
+    rows = [(c, v) for c, v in rows if not prohibited(cat(c)) and ((u is not None and is_known_adult(u)) or not ((c.targeting or {}).get("adultsOnly") or norm_cat(cat(c)) in RESTRICTED))]
     by: dict[str, list] = {}
     for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id.in_([c.id for c, _ in rows]), AdCreative.status == "approved")): by.setdefault(x.campaign_id, []).append(x)
     out = []

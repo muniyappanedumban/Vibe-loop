@@ -26,4 +26,8 @@ export function pickerQuality(): Pick<ImagePicker.ImagePickerOptions, 'quality' 
   if (Platform.OS !== 'ios') return { quality: photo };
   return { quality: photo, videoExportPreset: q === 'original' ? ImagePicker.VideoExportPreset.Passthrough : q === '1080p' ? ImagePicker.VideoExportPreset.H264_1920x1080 : ImagePicker.VideoExportPreset.H264_1280x720 };
 }
+/** Hush "Original quality" (features.chatMultiSend): photos at quality 1, videos passed through, whatever the saved choice. */
+export function originalQuality(): Pick<ImagePicker.ImagePickerOptions, 'quality' | 'videoExportPreset'> {
+  return Platform.OS === 'ios' ? { quality: 1, videoExportPreset: ImagePicker.VideoExportPreset.Passthrough } : { quality: 1 };
+}
 export const qualityNote = (limits?: any) => { const m = mediaLimitsMB(limits); return `Posted videos are rendered to at most 1280 px tall (720p for vertical video). On Android the video file is sent as recorded; 720p/1080p resizing for video works on iPhone. Photos up to ${m.photo} MB, videos up to ${m.video} MB.`; };

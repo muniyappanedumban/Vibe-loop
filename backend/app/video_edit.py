@@ -15,7 +15,7 @@ Captions out (sec 7): GET /posts/{pid}/captions.srt and .vtt, author only, featu
 second line (e.g. Tanglish under Tamil): both lines go into the file, so a bilingual track is one export."""
 import json
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Body, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy.orm import Session
 from .db import get_db
@@ -75,7 +75,10 @@ def _doc(db: Session, pid: str) -> dict:
 
 @router.get("/posts/{pid}/timeline")
 def get_timeline(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u, "videoTimeline"); p = _mine(db, pid, u); s = _state(p); out = _doc(db, p.id) | s | {"seconds": _seconds(db, s["base"])}; db.commit(); return out
+    _need(db, u, "videoTimeline"); p = _mine(db, pid, u); s = _state(p); out = _doc(db, p.id) | s | {"seconds": _seconds(db, s["base"])}
+    j = db.get(M.KV, ("render", p.id))      # R187 G7: how far a render is (0..0.99) while it runs; the job retries by itself (render.MAX_ATTEMPTS)
+    out["renderProgress"] = (j.value or {}).get("progress") if j and (j.value or {}).get("status") == "running" else None
+    db.commit(); return out
 
 
 def _seconds(db: Session, url: str | None) -> float | None:
@@ -95,7 +98,8 @@ def _seconds(db: Session, url: str | None) -> float | None:
 def _state(p: M.Post) -> dict:
     """render: queued|running|done|failed…; shown: the version the video now has (0 = none); base: the video the timeline's times belong to."""
     e = p.edit or {}; tl = e.get("tl") or {}; on = tl.get("out") == p.media_url
-    return {"render": e.get("render"), "shown": int(tl.get("version") or 0) if on else 0, "base": (e.get("source") if on else None) or p.media_url}
+    return {"render": e.get("render"), "shown": int(tl.get("version") or 0) if on else 0, "base": (e.get("source") if on else None) or p.media_url,
+            "captionsNotBurned": int(tl.get("captionsNotBurned") or 0) if on else 0}      # >0: "Some captions are only in the subtitle file"
 
 
 def _save(db: Session, p: M.Post, u: M.User, tracks: list, why: str) -> dict:
@@ -127,6 +131,23 @@ def put_timeline(pid: str, b: DocIn, u: M.User = Depends(current_user), db: Sess
     return _save(db, p, u, tracks, "edit")
 
 
+@router.put("/posts/{pid}/timeline/duck")
+def put_duck(pid: str, level: Literal["light", "normal", "strong"] = Body(..., embed=True), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R72 (features.duckCurve, OFF): how far the music goes down under the voice when this video is rendered. KV ns "duckcurve" (erased with the Drop's author)."""
+    _need(db, u, "videoTimeline"); _need(db, u, "duckCurve")
+    p = db.get(M.Post, pid[:40])
+    if not p or p.author_id != u.id or p.hidden or p.media_kind != "video": raise HTTPException(404, "Post not found")
+    db.merge(M.KV(ns="duckcurve", key=p.id, value={"level": level})); db.commit(); return {"level": level}
+
+
+@router.get("/posts/{pid}/timeline/duck")
+def get_duck(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "videoTimeline"); _need(db, u, "duckCurve")
+    p = db.get(M.Post, pid[:40])
+    if not p or p.author_id != u.id: raise HTTPException(404, "Post not found")
+    r = db.get(M.KV, ("duckcurve", p.id)); return {"level": (r.value or {}).get("level") if r else "normal"}
+
+
 @router.get("/posts/{pid}/timeline/history")
 def history(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u, "videoTimeline"); p = _mine(db, pid, u)
@@ -147,6 +168,22 @@ def restore(pid: str, b: RestoreIn, u: M.User = Depends(current_user), db: Sessi
 
 
 class RenderIn(BaseModel): version: int = Field(ge=1)
+
+
+@router.post("/posts/{pid}/timeline/render/cancel")
+def render_cancel(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R187 G7: stop the author's own render. Queued: cancelled at once. Running: the worker stops FFmpeg within about a second
+    (render._reporter) and ends the job as cancelled. Nothing changes on the post: the video people see stays as it was."""
+    _need(db, u, "videoTimeline")
+    p = db.get(M.Post, pid[:40], with_for_update=True)
+    if not p or p.author_id != u.id or p.hidden or p.media_kind != "video": raise HTTPException(404, "Post not found")
+    j = db.get(M.KV, ("render", p.id), with_for_update=True); v = dict((j.value or {}) if j else {})
+    if v.get("status") == "queued":
+        j.value = {**v, "status": "cancelled", "error": "Stopped. The video people see is unchanged."}; p.edit = {**(p.edit or {}), "render": "cancelled"}
+    elif v.get("status") == "running": j.value = {**v, "cancel": True}
+    else: raise HTTPException(409, "Nothing is being made right now")
+    audit(db, u.handle, "timeline.render_cancel", p.id); db.commit()
+    return _state(p) | {"renderProgress": None}
 
 
 @router.post("/posts/{pid}/timeline/render")

@@ -13,6 +13,7 @@ import { useTravelOn } from '../lib/travel';
 import { CC } from './theme';
 import { ChatIcon } from './ChatIcon';
 import { areaName } from '../lib/smallRules';
+import { MojiInline } from '../components/MojiText';
 
 // ---------- rich text: *bold* _italic_ ~strike~ `code` ||spoiler|| @mention ----------
 export function RichText({ text, me, onMention, scale = 1 }: { text: string; me: boolean; onMention?: (h: string) => void; scale?: number }) {
@@ -28,7 +29,7 @@ export function RichText({ text, me, onMention, scale = 1 }: { text: string; me:
       if (/^`[^`]+`$/.test(p)) return <Text key={i} style={{ fontFamily: 'monospace', backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft }}>{p.slice(1, -1)}</Text>;
       if (/^\|\|[^|]+\|\|$/.test(p)) return shown[i + p] ? <Text key={i}>{p.slice(2, -2)}</Text> : <Text key={i} accessibilityRole="button" onPress={() => setShown(s => ({ ...s, [i + p]: true }))} style={{ fontSize: 13 * scale, backgroundColor: me ? '#fff' : CC.ink, color: me ? '#0B1F24' : CC.surface }}>{` ${$t("app.chat.smart.hidden_words", "Hidden words")} `}</Text>;   // the words aren't there until they're asked for: nothing can read them out or copy them
       if (/^@[a-z0-9._]{3,20}$/i.test(p)) return <Text key={i} accessibilityRole="link" {...linkKey(() => onMention?.(p))} onPress={() => onMention?.(p)} style={{ fontWeight: '700', color: me ? '#fff' : CC.teal, textDecorationLine: 'underline' }}>{p}</Text>;
-      return <Text key={i}>{p}</Text>;
+      return <Text key={i}><MojiInline s={p} size={Math.round(19 * scale)} /></Text>;
     })}</Text>
   );
 }
@@ -110,9 +111,9 @@ export const suggestOn = (admin: boolean, mine: boolean | undefined) => admin &&
 export const smartReplies = (last?: string) => { if (!last) return []; for (const [re, rs] of RULES) if (re.test(last)) return rs; return []; };
 
 // ---------- local prefs: quick replies, archived & unread chats ----------
-type Prefs = { quick: string[]; archived: string[]; unread: string[]; noSort?: string[]; setSort: (id: string, on: boolean) => void; smartFolders?: boolean; setSmartFolders: (on: boolean) => void; suggest?: boolean; setSuggest: (on: boolean) => void; addQuick: (t: string) => void; removeQuick: (t: string) => void; toggleArchive: (id: string) => void; toggleUnread: (id: string, on?: boolean) => void };
+type Prefs = { quick: string[]; archived: string[]; unread: string[]; noSort?: string[]; setSort: (id: string, on: boolean) => void; smartFolders?: boolean; setSmartFolders: (on: boolean) => void; suggest?: boolean; setSuggest: (on: boolean) => void; typingScript?: string | null; setTypingScript: (k: string | null) => void; addQuick: (t: string) => void; removeQuick: (t: string) => void; toggleArchive: (id: string) => void; toggleUnread: (id: string, on?: boolean) => void };
 export const useChatPrefs = create<Prefs>()(persist((set) => ({
-  quick: ['On my way', 'Call you in 5', 'Can we talk later?', 'Love this'], archived: [], unread: [], noSort: [], setSort: (id, on) => set(s => { const rest = (s.noSort ?? []).filter(x => x !== id); return { noSort: on ? rest : [...rest, id] }; }), smartFolders: true, setSmartFolders: on => set({ smartFolders: on }), suggest: true, setSuggest: on => set({ suggest: on }),
+  quick: ['On my way', 'Call you in 5', 'Can we talk later?', 'Love this'], archived: [], unread: [], noSort: [], setSort: (id, on) => set(s => { const rest = (s.noSort ?? []).filter(x => x !== id); return { noSort: on ? rest : [...rest, id] }; }), smartFolders: true, setSmartFolders: on => set({ smartFolders: on }), suggest: true, setSuggest: on => set({ suggest: on }), typingScript: null, setTypingScript: k => set({ typingScript: k }),
   addQuick: t => set(s => ({ quick: Array.from(new Set([t, ...s.quick])).slice(0, 12) })), removeQuick: t => set(s => ({ quick: s.quick.filter(x => x !== t) })),
   toggleArchive: id => set(s => ({ archived: s.archived.includes(id) ? s.archived.filter(x => x !== id) : [...s.archived, id] })),
   toggleUnread: (id, on) => set(s => { const has = s.unread.includes(id); const want = on ?? !has; return { unread: want ? Array.from(new Set([...s.unread, id])) : s.unread.filter(x => x !== id) }; }),

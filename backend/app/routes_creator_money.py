@@ -18,6 +18,7 @@ from . import models as M
 from .config_resolver import BASE
 from .kvutil import kv_lock
 from .security import current_user, audit
+from .ratelimit import write_limit
 
 router = APIRouter(tags=["creator-money"])
 NS = "creator"
@@ -272,7 +273,7 @@ class TopIn(BaseModel):
 
 
 @router.post("/me/loops/{lid}/invite-top-supporters", dependencies=SALES)
-def invite_top(lid: str, b: TopIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def invite_top(lid: str, b: TopIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     """Invite (never auto-add) the creator's top paying supporters. Each one joins only by accepting; invites last 7 days."""
     lp = db.get(M.Loop, lid)
     if not lp or lp.owner_id != u.id: raise HTTPException(404, "Loop not found")
@@ -346,6 +347,7 @@ def _slot_state(db: Session, s: dict) -> str:
 @router.post("/me/coaching/slots", dependencies=SALES)
 def add_slot(b: SlotIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if b.startAt < M.now_ms() + 3_600_000: raise HTTPException(400, "Slots must start at least 1 hour from now")
+    from .price_book import within_range; within_range(db, "session", b.price)      # L865: the admin's range for sessions, when set
     r = kv_lock(db, NS, f"slots:{u.id}", []); now = M.now_ms()      # a booking holds its slot in the same list
     slots = [s for s in (r.value or []) if s["startAt"] > now or s.get("orderId")]      # a past one nobody booked doesn't count
     if sum(s["startAt"] > now for s in slots) >= 100: raise HTTPException(400, "Up to 100 slots")
@@ -448,6 +450,7 @@ def change_slot(sid: str, b: SlotPatch, u: M.User = Depends(current_user), db: S
     if s["startAt"] <= now: raise HTTPException(409, "This session has started")
     if st == "held": raise HTTPException(409, "Somebody is paying for this session right now. Try again in half an hour")
     if st == "booked" and (new["price"], new["title"]) != (s["price"], s["title"]): raise HTTPException(409, "This session is paid for: only its time can change")
+    if new["price"] != s["price"]: from .price_book import within_range; within_range(db, "session", new["price"])
     moved = (new["startAt"], new["minutes"]) != (s["startAt"], s["minutes"])
     if moved:
         if new["startAt"] < now + 3_600_000: raise HTTPException(400, "Slots must start at least 1 hour from now")

@@ -20,7 +20,7 @@ PROTECT = {**{f"safety.{k}": ("roles.manage", "off") for k in ("ageGate", "paren
            "limits.walletAdminSingleMax": ("roles.manage", "both"),
            "safety.appealWindowDays": ("moderation.write", "lower"),
            **{f"features.{k}": ("security.write", "off") for k in ("e2ee", "sealed", "piiEncrypted")}, "features.sealedOnly": ("security.write", "both"),
-           "security.twoFactor": ("roles.manage", "off"), "features.staff_scopes": ("roles.manage", "off"),      # sign-in without the second step, for the owner too; what limits staff
+           "security.twoFactor": ("roles.manage", "off"), "features.staff_scopes": ("roles.manage", "off"), **{f"features.{k}": ("roles.manage", "off") for k in ("outbox", "push")},      # off breaks messaging / notifications for everyone (vibeloop1): owner only      # sign-in without the second step, for the owner too; what limits staff
            **{f"security.{k}": ("security.write", "off") for k in ("atoDetection", "newDeviceAlerts", "signupBotCheck")},
            **{f"privacy.{k}": ("privacy.write", "off") for k in ("selfDelete", "selfExport", "nominee")}, "privacy.deletionGraceDays": ("privacy.write", "both")}
 
@@ -51,7 +51,8 @@ def _finance(db: Session, a: M.User, switches: list[str]) -> None:
 # Keys of outside services, by the permission of those who answer for them. With a payment key one could call an order paid or move payouts; with the
 # senders of codes or the sign-in one could get into other people's accounts; the others see people's calls and uploads (vibeloop5, 3 Dec 2026).
 PLUGS = {**dict.fromkeys(("razorpay", "cashfree", "payu", "razorpayx", "cashfreePayouts"), "finance.write"),
-         **dict.fromkeys(("smtp", "msg91", "jioTrueConnect", "googleSignIn", "scanner", "livekit", "turn"), "security.write")}
+         **dict.fromkeys(("smtp", "msg91", "jioTrueConnect", "googleSignIn", "scanner", "livekit", "turn"), "security.write"),
+         **dict.fromkeys(("foodOrders", "cabs"), "security.write")}   # owner 4 Dec: the food and ride partners get people's orders
 
 def plug_key(db: Session, a: M.User, name: str) -> None:
     from .perms import money_step_up, user_perms
@@ -116,3 +117,42 @@ def check(db: Session, a: M.User, key: str, before, after, was: str | None = Non
     if money := {k for k in _changed(before, after, "features", base) if k.split(".")[-1] in money_switches()}: _finance(db, a, sorted(money))
     if "free" in _changed(before, after, "entitlements", base): _finance(db, a, ["entitlements.free"])      # what is paid and what is free; "off" stays open to everybody with this page: it is the emergency stop
     if weak := _weakened(db, before, after, base): _weaker(db, a, weak)
+    if key.startswith("plan:"): no_paywall(before, after)
+
+
+def _get(layer, path: str):
+    """A dotted path inside a layer, any depth (vibeloop4 LOW 2); None when any part is missing."""
+    for part in path.split("."):
+        layer = layer.get(part) if isinstance(layer, dict) else None
+    return layer
+
+
+def _taken(layer) -> list[str]:
+    """What a plan layer would take away that must stay: an essential or protected feature switched off, or any protected setting."""
+    from .feature_center import essential
+    feats = (layer.get("features") if isinstance(layer, dict) else None) or {}
+    out = [k for k, v in feats.items() if v is not True and (essential(k) or f"features.{k}" in PROTECT)]
+    return sorted(out + [p for p in PROTECT if not p.startswith("features.") and _get(layer, p) is not None])
+
+
+def no_paywall(before, after) -> None:
+    """L1469: privacy, safety and account recovery are never behind a plan. A plan layer (plan:<id>) may not switch OFF a feature that is
+    essential (feature_center.essential: no rule may take it) or protected (PROTECT), nor set any protected setting; for everybody, the
+    owner too, also for a change approved earlier (vibeloop4 FIX 1). A save that still holds an old one is refused too, so it gets cleaned
+    up (LOW 1); and the resolver ignores them anyway (strip_paywall). Turning such a thing ON for one plan only adds and is allowed."""
+    if bad := _taken(after): refuse(bad, "no_paywall", "Privacy, safety and account recovery are never behind a plan: {} can't be changed in a plan layer.")
+
+
+def strip_paywall(layer: dict) -> dict:
+    """For the resolver: a plan layer without what it may not take (see no_paywall). Nothing old or approved can ever paywall them."""
+    bad = _taken(layer)
+    if not bad: return layer
+    out = {k: (dict(v) if isinstance(v, dict) else v) for k, v in layer.items()}
+    for k in bad:
+        parts = k.split(".") if "." in k else ["features", k]
+        node = out
+        for part in parts[:-1]:
+            if not isinstance(node.get(part), dict): node = None; break
+            node[part] = dict(node[part]); node = node[part]
+        if node is not None: node.pop(parts[-1], None)
+    return out

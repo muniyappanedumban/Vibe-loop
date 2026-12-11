@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .security import current_user, audit
+from .ratelimit import write_limit
 
 router = APIRouter(tags=["leads"])
 NS = "leadinv"
@@ -96,7 +97,7 @@ class InviteIn(BaseModel):
 
 
 @router.post("/lead-forms/{fid}/invites")
-def invite(fid: str, b: InviteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def invite(fid: str, b: InviteIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .routes_leadforms import LeadResponse
     f, j = _form(db, fid, u)
     q = select(LeadResponse).where(LeadResponse.form_id == fid)

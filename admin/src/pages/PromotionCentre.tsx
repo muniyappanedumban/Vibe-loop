@@ -13,7 +13,7 @@ import { BrandTools } from './BrandTools';
 import { PromoEdit } from './PromoEdit';
 import type { PromoFull } from '../promoEdit';
 
-type Settings = { enabled: boolean; killedAt: number | null; nonSkippable: boolean; maxNonSkipSec: number; nonSkipDailyCap: number;
+type Settings = { enabled: boolean; killedAt: number | null; nonSkippable: boolean; maxNonSkipSec: number; nonSkipDailyCap: number; eventCap?: number;
   formats: Record<string, boolean>; promoFormats: string[]; adFormats: string[] };
 type Brand = { id: string; name: string; slug: string; ownership: string; advertiserId: string | null; website: string; verified: boolean; status: string; admins: string[] };
 type Promo = PromoFull & { id: string; brandId: string; channel: string; klass: string; title: string; text: string; format: string; status: string; version: number;
@@ -87,7 +87,8 @@ function SettingsTab({ go }: { go: Go }) {
       <div className="row"><Toggle on={d.nonSkippable} label="Non-skippable allowed" onClick={() => put({ nonSkippable: !d.nonSkippable })} />
         <span>Allow non-skippable (switching on needs a second person when maker-checker is on)</span></div>
       <div className="row"><label>Max non-skippable seconds <input type="number" min={1} max={6} defaultValue={d.maxNonSkipSec} onBlur={e => +e.target.value !== d.maxNonSkipSec && put({ maxNonSkipSec: +e.target.value })} /></label>
-        <label>Per person per day <input type="number" min={1} max={2} defaultValue={d.nonSkipDailyCap} onBlur={e => +e.target.value !== d.nonSkipDailyCap && put({ nonSkipDailyCap: +e.target.value })} /></label></div>
+        <label>Per person per day <input type="number" min={1} max={2} defaultValue={d.nonSkipDailyCap} onBlur={e => +e.target.value !== d.nonSkipDailyCap && put({ nonSkipDailyCap: +e.target.value })} /></label>
+        <label>Events counted per person, promotion and day <input type="number" min={1} max={20} defaultValue={d.eventCap ?? 20} onBlur={e => +e.target.value !== (d.eventCap ?? 20) && put({ eventCap: +e.target.value })} /></label></div>
     </Card>
     <Card title="Formats">
       {[['Promotion Centre', d.promoFormats], ['Business ads', d.adFormats]].map(([l, fs]) => <div key={l as string}><b className="small">{l as string}</b>

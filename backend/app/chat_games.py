@@ -9,7 +9,6 @@ Games: "line3" (2 players: three in a row on a 3×3 grid), "guess" (1 player: gu
 - POST /games/{gid}/leave                   a player leaves; a 2-player game ends
 - GET  /games/{gid}, GET /conv/{cid}/games  members only
 Every change is published to the chat as "game.updated" with the version. Open games expire after 24 h (hourly sweep)."""
-import random
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -47,13 +46,22 @@ def _shape(g: dict) -> dict:
     return out
 REG = {g["id"]: g for g in REGISTRY}
 for _g in REGISTRY: BASE["features"].setdefault(f"game_{_g['id']}", False)     # each game OFF until the admin says exactly true
+from .feature_registry import META as _META      # each game listed for the admin: Glow games lane; no dependsOn (the game screens open outside chats too, so chatGames OFF must not switch them off)
+for _g in REGISTRY: _META.setdefault(f"game_{_g['id']}", ("glow", "vibeloop9", "normal", []))
 SAME_SWITCH = {"badminton4": "badminton", "volleyball4": "volleyball"}         # four phones, two against two: the same game and the same admin switch
 for _k, _of in SAME_SWITCH.items():
     if _of in REG: REG[_k] = {**REG[_of], "id": _k, "min": 4, "max": 4}
+# D3 (owner, 5 Dec): Snakes & Ladders and Moksha Patam are one game behind one switch, game_snakeladder. The old name game_mokshapatam is
+# kept as an alias (feature_registry.ALIASES; config_resolver.OLD_SWITCH_NAMES reads an old saved value as the new name, layer by layer).
+ALIAS = {"mokshapatam": "snakeladder"}
+ALIAS_OF = {v: k for k, v in ALIAS.items()}
 ENGINE = {"tictactoe": "line3", "wordchain": "chain"}                          # registry games the server already judges; the rest are relayed
 def rules_version(gid: str) -> str: return _hl.sha256(_json.dumps(REG[gid]["rules"], ensure_ascii=False).encode()).hexdigest()[:12]
-SEATS = {"line3": 2, "guess": 1, "chain": 12}        # the most who can play
-MIN_PLAYERS = {"line3": 2, "guess": 1, "chain": 1}   # nobody moves until this many have joined
+SEATS = {"line3": 2, "guess": 1, "chain": 12, "finish": 12}        # the most who can play
+MIN_PLAYERS = {"line3": 2, "guess": 1, "chain": 1, "finish": 1}
+BASE["features"].setdefault("finishMyLine", False)      # R164 L1267 Finish My Line: its own switch, OFF, on top of chatGames
+__import__("app.feature_registry", fromlist=["META"]).META["finishMyLine"] = ("hush", "vibeloop2", "normal", ["chatGames"])
+LINE_PARTS, LINE_PART = 30, 40   # Finish My Line: parts per sentence, characters per part
 TTL_MS = 24 * 3600_000
 LINES = [(0, 1, 2), (3, 4, 5), (6, 7, 8), (0, 3, 6), (1, 4, 7), (2, 5, 8), (0, 4, 8), (2, 4, 6)]
 
@@ -97,15 +105,20 @@ RETIRED = {"kabaddi", "gillidanda", "kabaddi2", "gillidanda2"}   # owner R79: ke
 
 def game_open(db: Session, u: M.User, game: str) -> bool:
     """R51: a registry game needs the chats master, its own switch (exactly true) and the person not having turned it off."""
+    if game == "finish":
+        from .realtime import feature
+        return bool(feature(db, u, "finishMyLine"))
     if game in SEATS: return True
-    game = SAME_SWITCH.get(game, game)
+    game = ALIAS.get(SAME_SWITCH.get(game, game), SAME_SWITCH.get(game, game))
     if game in RETIRED: return False
     from . import config_resolver as R
     from .feature_registry import asked
     ck = ("vl_features", u.id if u else None)                                  # the same per-request cache as realtime.feature
     if ck not in db.info: db.info[ck] = R.resolve(db, u)["features"]
     on = asked(db.info[ck], f"game_{game}") is True                            # holds and modes apply as for every switch; keys all known (test_r51_games)
-    return on and game not in set(((u.settings or {}).get("gamesOff") or []))
+    old = ALIAS_OF.get(game)                                                    # D3: an old saved name is read as the new one per layer (config_resolver.OLD_SWITCH_NAMES)
+    off = set(((u.settings or {}).get("gamesOff") or []))
+    return on and game not in off and not (old and old in off)
 
 
 def _game_on(db: Session, u: M.User, game: str):
@@ -198,7 +211,7 @@ def start(cid: str, b: StartIn, u: M.User = Depends(current_user), db: Session =
     _on(db, u); c = _conv(db, cid, u); _game_on(db, u, b.game)
     n = db.scalar(select(func.count()).select_from(M.GameSession).where(M.GameSession.conv_id == c.id, M.GameSession.status == "open", M.GameSession.expires_at > M.now_ms())) or 0
     if n >= 3: raise HTTPException(409, "Finish a game first (3 open at most)")
-    st = new_state(b.game, [u.id]) if judged(b.game) else {"line3": {"cells": [None] * 9}, "guess": {"secret": (__import__('secrets').randbelow(100) + 1), "tries": [], "hint": None}, "chain": {"words": []}, "relay": {"log": []}}[engine(b.game)]
+    st = new_state(b.game, [u.id]) if judged(b.game) else {"line3": {"cells": [None] * 9}, "guess": {"secret": (__import__('secrets').randbelow(100) + 1), "tries": [], "hint": None}, "chain": {"words": []}, "finish": {"line": []}, "relay": {"log": []}}[engine(b.game)]
     g = M.GameSession(conv_id=c.id, game=b.game, players=[u.id], state=st, turn=u.id, created_by=u.id, expires_at=M.now_ms() + TTL_MS)
     db.add(g); db.commit(); _tell(db, g); return game_json(g, u)
 
@@ -254,6 +267,20 @@ def _chain(g: M.GameSession, uid: str, move) -> None:
     g.state = {**g.state, "words": [*words, {"w": w, "by": uid}][-200:]}
     g.turn = g.players[(g.players.index(uid) + 1) % len(g.players)]
     if len(g.state["words"]) >= 200: g.status = "done"
+
+
+def _finish(g: M.GameSession, uid: str, move, db: Session | None = None) -> None:
+    """R164 L1267 Finish My Line: each in turn adds a few words to one sentence (1–40 characters); it ends with . ! or ?, or after 30 parts.
+    Words go through the chat's own message filters, as a message would."""
+    t = " ".join(str(move).split())
+    if not 1 <= len(t) <= LINE_PART: raise HTTPException(400, f"Add 1–{LINE_PART} characters")
+    if db is not None:
+        from .routes_trust import check_message
+        check_message(db, db.get(M.User, uid), db.get(M.Conv, g.conv_id), t)
+    line = [*g.state["line"], {"t": t, "by": uid}]
+    g.state = {**g.state, "line": line}
+    g.turn = g.players[(g.players.index(uid) + 1) % len(g.players)]
+    if t[-1] in ".!?" or len(line) >= LINE_PARTS: g.status = "done"; g.state = {**g.state, "sentence": " ".join(x["t"] for x in line)}
 
 
 LOG_KEEP, LOG_BYTES = 200, 64_000
@@ -366,7 +393,8 @@ def move(gid: str, b: MoveIn, req: Request, u: M.User = Depends(current_user), d
         from .routes_trust import check_message
         if chatless(g): raise HTTPException(400, "Matched games carry no words")   # strangers: no free text between them
         check_message(db, u, db.get(M.Conv, g.conv_id), " ".join(words)[:400])     # the chat's own content rules for any words in a move
-    {"line3": _line3, "guess": _guess, "chain": _chain, "relay": _relay, "rules": _rules}[engine(g.game)](g, u.id, b.move)
+    if engine(g.game) == "finish": _finish(g, u.id, b.move, db)
+    else: {"line3": _line3, "guess": _guess, "chain": _chain, "relay": _relay, "rules": _rules}[engine(g.game)](g, u.id, b.move)
     g.version += 1; g.expires_at = max(g.expires_at, M.now_ms() + (TTL_MS if g.conv_id.startswith("comp:") else 3600_000))      # a competition: silence loses, so the other one has a day
     if g.status == "done":
         from . import game_history; game_history.note(db, g)
@@ -431,7 +459,7 @@ def leave(gid: str, u: M.User = Depends(current_user), db: Session = Depends(get
 def registry(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The 30 games as this person may see them: each with its rules version and whether it is open to them (admin switch AND theirs)."""
     off = set(((u.settings or {}).get("gamesOff") or []))
-    return [{**_shape(g), "rulesVersion": rules_version(g["id"]), "open": game_open(db, u, g["id"]), "mine": g["id"] not in off, "judged": engine(g["id"]) != "relay", "retired": g["id"] in RETIRED, "hidden": g["id"] in RETIRED} for g in REGISTRY]
+    return [{**_shape(g), "rulesVersion": rules_version(g["id"]), "open": game_open(db, u, g["id"]), "mine": g["id"] not in off, "judged": engine(g["id"]) != "relay", "retired": g["id"] in RETIRED, "hidden": g["id"] in RETIRED or g["id"] in ALIAS, "aliasOf": ALIAS.get(g["id"])} for g in REGISTRY]
 
 
 @router.get("/games/{gid}")
@@ -475,7 +503,7 @@ class MineIn(BaseModel): on: bool
 @router.put("/me/games/{game}")
 def my_game(game: str, b: MineIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The person's own ON/OFF for one game (R51). Turning it off always works; on counts only where the admin has it on."""
-    game = SAME_SWITCH.get(game, game)
+    game = SAME_SWITCH.get(game, game); game = ALIAS.get(game, game)
     if game not in REG: raise HTTPException(404, "No such game")
     from .private_account import fresh_settings; fresh_settings(db, u)
     s = dict(u.settings or {}); off = [x for x in (s.get("gamesOff") or []) if x in REG and x != game]

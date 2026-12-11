@@ -217,3 +217,14 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
 [data-mscreen="AdvertiserType"]{margin-bottom:28px}
 .card>h2:first-child,.card>h3:first-child{margin-top:0}
 .ask{width:420px;max-width:92vw;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);padding:20px}.ask::backdrop{background:rgba(0,0,0,.45)}.ask p,.ask label{display:block;margin:0 0 16px;white-space:pre-line;overflow-wrap:anywhere}.ask__row{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}.ask input{margin-bottom:16px}
+/* L1044 Planner (adworks.planner) */
+.plan-bar{align-items:center;flex-wrap:wrap;gap:8px}.plan-month{margin:0 4px;font-size:1.15rem;min-width:11ch;text-align:center}
+.plan-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0 20px}
+.plan-head{font-size:.8rem;color:var(--muted);text-align:center;padding:2px 0}
+.plan-day{background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:84px;padding:4px;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.plan-day--out{background:transparent;border-style:dashed}.plan-day--today{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.plan-date{font-weight:600;font-size:.85rem;font-variant-numeric:tabular-nums}
+.plan-item{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:4px;padding:1px 4px;background:color-mix(in srgb,var(--brand) 14%,var(--surface));color:var(--text);text-decoration:none}
+.plan-item:hover,.plan-item:focus-visible{background:color-mix(in srgb,var(--brand) 26%,var(--surface))}
+.plan-hol{color:var(--warn)}
+@media (max-width:640px){.plan-grid{display:none}}

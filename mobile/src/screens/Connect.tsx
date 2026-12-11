@@ -1,3 +1,4 @@
+import { useSwitch } from '../lib/config';
 import { shown } from '../lib/gone';
 import { isShortId, normSid } from '../lib/shortId';   // R138 search by VibeLoop ID
 import { t as $t } from '../lib/config';
@@ -43,7 +44,8 @@ export function Search({ navigation, route }: any) {
   const filtOn = useCatalogOn(itemId(47, 8, 1), 'glow'); const [only, setOnly] = useState<'' | 'people' | 'posts' | 'tags' | 'hoods' | 'loops'>('');
   const showSec = (k: string) => !filtOn || !only || only === k;
   const [hist, setHist] = useState<{ q: string }[]>([]); const [sugg, setSugg] = useState<any[]>([]);
-  const [histErr, setHistErr] = useState<string | null>(null);   // still in the history: never said to be cleared
+  const [histErr, setHistErr] = useState<string | null>(null);
+  const oneOff = useSwitch('searchRecentRemove');    // R72 slice 3: remove one recent search (OFF = only Clear all)   // still in the history: never said to be cleared
   const loadHist = () => { if (online()) call<any[]>('GET', '/me/search-history').then(setHist).catch(() => {}); };
   useEffect(loadHist, []);
   // Saved searches: only when the admin switched them on (opt-in)
@@ -61,19 +63,29 @@ export function Search({ navigation, route }: any) {
     return () => { on = false; clearTimeout(t); };
   }, [k]);
   // FSI-5 Search v3: one ranked list with how each result matched, a type filter, and "Related" kept separate.
+  const unified = useConfig(x => (x.cfg.features as any).unifiedSearch === true);      // R165 (OFF)
   const [ty, setTy] = useState<'all' | 'people' | 'posts' | 'tags' | 'loops'>('all'); const [tabHits, setTabHits] = useState<Record<string, number>>({});
   const [v3, setV3] = useState<{ results: any[]; related: any[]; expandedWith?: string[]; restricted?: boolean; clickToken?: string } | null>(null);
   useEffect(() => {
     if (!online() || !k) { setV3(null); return; }
-    let on = true; const t = setTimeout(() => call<any>('GET', `/search/v3?q=${encodeURIComponent(k)}&type=${ty}&module=glow&limit=20`).then(x => { if (on) { setV3(x); setV2(null); } })
+    let on = true;
+    if (unified) {      // R165 / duplicate report D1: with unifiedSearch ON the app asks one place (/search/all); v3 and v2 stay for released apps
+      const cats = ({ all: '', people: 'people', posts: 'posts', tags: 'hashtags', loops: 'posts' } as Record<string, string>)[ty];
+      const t1 = setTimeout(() => call<any>('GET', `/search/all?q=${encodeURIComponent(k)}&limit=8${cats ? `&cats=${cats}` : ''}`).then(x => { if (!on) return;
+        const TYPE: Record<string, string> = { people: 'people', creators: 'people', posts: 'posts', flicks: 'posts', hashtags: 'tags', hoods: 'hoods' };
+        const results = Object.entries(x.results ?? {}).flatMap(([c, xs]: [string, any]) => (xs as any[]).map(it => ({ type: TYPE[c] ?? c, id: it.id ?? it.tag, title: it.name ?? it.title ?? (it.tag ? `#${String(it.tag).replace(/^#/, '')}` : it.text ?? ''), sub: it.handle ?? it.category ?? it.area ?? '' })));
+        setV3({ results, related: [] }); setV2(null); }).catch(() => { if (on) setV3(null); }), 300);
+      return () => { on = false; clearTimeout(t1); };
+    }
+    const t = setTimeout(() => call<any>('GET', `/search/v3?q=${encodeURIComponent(k)}&type=${ty}&module=glow&limit=20`).then(x => { if (on) { setV3(x); setV2(null); } })
       .catch(() => { if (!on) return; setV3(null); call<any>('GET', `/search/v2?q=${encodeURIComponent(k)}&type=all&limit=8`).then(x => { if (on) setV2(x); }).catch(() => { if (on) setV2(null); }); }), 300);      // v2 only where v3 is off
     return () => { on = false; clearTimeout(t); };
-  }, [k, ty, again]);
+  }, [k, ty, again, unified]);
   const MATCH: Record<string, string> = { exact: 'Exact', phrase: 'Phrase', prefix: 'Starts with', synonym: 'Also known as', title: 'In title', hashtag: 'Hashtag', partial: 'Partial', typo: 'Close spelling' };
   const openV3 = (x: any) => x.type === 'people' ? navigation.navigate('CreatorProfile', { id: x.id }) : x.type === 'posts' ? navigation.navigate('PostDetail', { id: x.id })
     : x.type === 'tags' ? setQ(x.title) : x.type === 'hoods' ? navigation.navigate('TownRoom', { id: x.id }) : x.type === 'loops' ? navigation.navigate('LoopDetail', { id: x.id }) : undefined;
   const ICON: Record<string, any> = { people: 'users', posts: 'image', tags: 'hash', hoods: 'users', loops: 'loops' };
-  const saveQ = () => { if (online() && k) call('GET', `/search/v2?q=${encodeURIComponent(k)}&type=hoods&limit=1&save=1`).then(loadHist).catch(() => {}); };
+  const saveQ = () => { if (online() && k) call('GET', unified ? `/search/all?q=${encodeURIComponent(k)}&cats=hashtags&limit=1` : `/search/v2?q=${encodeURIComponent(k)}&type=hoods&limit=1&save=1`).then(loadHist).catch(() => {}); };      // ON: one path saves history too
   const clearHist = (one?: string) => call('DELETE', `/me/search-history${one ? `?q=${encodeURIComponent(one)}` : ''}`).then(() => { setHistErr(null); loadHist(); }).catch(e => setHistErr(e?.message ?? 'Not cleared. Please try again.'));
   const r = useMemo(() => k ? {
     creators: srv ? (srv.people.length ? srv.people : (v2?.people ?? []).map((p: any) => ({ ...p, city: '', followers: 0, bio: '' }))).filter((p: any) => !st.blocked.includes(p.id)) : st.creators.filter(c => (c.name + c.handle + c.city + c.bio).toLowerCase().includes(k)),
@@ -99,7 +111,7 @@ export function Search({ navigation, route }: any) {
       </Section> : null}
       {!k ? <><MoodSearch navigation={navigation} /><ColourSearch navigation={navigation} /></> : null}
       <Mo motionKey="glow.r72_discover_search_clear_query_collapse" trigger={clearN}>{!k && hist.length ? <Section title={$t("app.screens.Connect.recent_searches", "Recent searches")} action="Clear all" onAction={() => clearHist()}>{histErr ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: 8 }]}>{histErr}</Text> : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map((h, hi) => <Rise motionKey="glow.recent_searches" index={hi} key={h.q}><Chip label={h.q} icon="clock" onPress={() => setQ(h.q)} /></Rise>)}</View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map((h, hi) => <Rise motionKey="glow.recent_searches" index={hi} key={h.q}>{oneOff ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>{/* R72: useLeave('glow.r72_discover_search_recent_remove_swipe') (vl4-r72) when joined */}<Chip label={h.q} icon="clock" onPress={() => setQ(h.q)} /><Pressable onPress={() => { clearHist(h.q); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.Connect.remove_recent", "Remove {q} from recent searches").replace('{q}', h.q)} style={{ padding: 4 }}><Icon name="close" size={14} color={C.inkSoft} /></Pressable></View> : <Chip label={h.q} icon="clock" onPress={() => setQ(h.q)} />}</Rise>)}</View>
       </Section> : null}</Mo>
       {k && sugg.length ? <Mo motionKey="glow.r72_discover_search_typeahead_row_stagger" now trigger={sugg.map((x: any) => x.text).join('|')}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{sugg.map((x: any) => <Chip key={x.kind + x.text} label={x.text} icon={x.kind === 'history' ? 'clock' : x.kind === 'tag' ? 'hash' : x.kind === 'hood' ? 'users' : 'user'} onPress={() => setQ(x.text)} />)}</View></Mo> : null}
       {k && v3 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{(['all', 'people', 'posts', 'tags', 'loops'] as const).map(t => <Mo key={t} motionKey="glow.r72_discover_search_search_tabs_underline" trigger={tabHits[t] ?? 0}><Chip label={{ all: 'All', people: 'People', posts: 'Drops', tags: 'Hashtags', loops: 'Loops' }[t]} active={ty === t} onPress={() => { setTy(t); setTabHits(h => ({ ...h, [t]: (h[t] ?? 0) + 1 })); }} /></Mo>)}</View> : null}
@@ -112,7 +124,7 @@ export function Search({ navigation, route }: any) {
       {!v3 && showSec('hoods') && v2?.hoods?.length ? <Section title={$t("app.screens.Connect.hoods", "Hoods")}>{v2.hoods.map((h: any) => <Row key={h.id} icon="users" title={h.name} sub={h.about || (h.open ? 'Open Hood' : 'Invite only')} onPress={() => navigation.navigate('TownRoom', { id: h.id })} />)}</Section> : null}
       {!v3 && showSec('loops') && v2?.loops?.length ? <Section title={$t("app.screens.Connect.loops", "Loops")}>{v2.loops.map((l: any) => <Row key={l.id} icon="loops" title={l.title} sub={l.template} onPress={() => navigation.navigate('LoopDetail', { id: l.id })} />)}</Section> : null}
       {!v3?.results?.length && showSec('people') && r?.creators.length ? <Section title={$t("app.screens.Connect.creators", "Creators")}>{r.creators.map(c => <Row key={c.id} title={c.name} sub={`${c.handle} · ${c.city} · ${compact(c.followers)} followers`} onPress={() => navigation.navigate('CreatorProfile', { id: c.id })} right={<Chip label={followLabel(st, c.id)} active={followLabel(st, c.id) === 'Follow'} onPress={() => st.follow(c.id)} />} />)}</Section> : null}
-      {!v3?.results?.length && showSec('posts') && r?.posts.length ? <Section title={$t("app.screens.Connect.posts", "Posts")}>{r.posts.map(p => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} tint={C.pink} title={p.text} sub={`${(p as any).user?.handle ?? creator(p.by).handle} · ${p.mood}`} onPress={online() ? () => navigation.navigate('Comments', { id: p.id }) : undefined} />)}</Section> : null}
+      {!v3?.results?.length && showSec('posts') && r?.posts.length ? <Section title={$t("app.screens.Connect.posts", "Posts")}>{r.posts.map(p => <Row key={p.id} icon={p.kind === 'motion' ? 'film' : p.kind === 'thought' ? 'text' : 'image'} tint={C.pink} title={p.text} sub={`${(p as any).user?.handle ?? creator(p.by, (p as any).authors).handle} · ${p.mood}`} onPress={online() ? () => navigation.navigate('Comments', { id: p.id }) : undefined} />)}</Section> : null}
       {k ? <Row icon="users" title={`Find Hoods matching “${q}”`} sub={$t("app.screens.Connect.communities_live_in_hush_hoods", "Communities live in Hush → Hoods")} onPress={() => navigation.navigate('ChatMain', { screen: tabAlias('Towns') })} /> : null}
       {k ? <Row icon="chat" title={`Search messages for “${q}” in Hush`} sub={$t("app.screens.Connect.opens_find_anything_in_hush", "Opens Find Anything in Hush")} onPress={() => navigation.navigate('ChatSearch')} /> : null}
       {r?.moji.length ? <Section title={$t("app.screens.Connect.vibemoji", "VibeMoji")}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>{r.moji.map(m => <Pressable key={m.id} onPress={() => navigation.navigate('Emoji', { q: m.name })} style={{ alignItems: 'center', width: 70 }}><VibeMoji id={m.id} size={48} /><Text style={{ fontSize: 10, fontWeight: '700', textAlign: 'center', color: C.ink }} numberOfLines={1}>{m.name}</Text></Pressable>)}</View></Section> : null}

@@ -51,7 +51,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
         spend = min(b.budget, b.dailyCap * days) if (b.dailyCap and days) else b.budget
         if spend < b.budget: problems.append(f"With a daily cap of {_rs(b.dailyCap)} over {days} days it can spend at most {_rs(spend)}")
         imp = spend * 1000 // cpm
-        out |= {"rate": {"cpm": cpm}, "perDay": (spend // days) if days else None, "estImpressions": {"min": imp * 6 // 10, "max": imp}}
+        out |= {"rate": {"cpm": cpm}, "perDay": (spend // days) if days else None, "estImpressions": {"min": imp * 6 // 10, "max": imp, "kind": "estimated"}}
         out["rate"]["base"] = pr["base"]
         out["lines"] = [{"label": f"Price per 1,000 people shown{' · ' + pr['slab']['name'] if pr['slab'] else ''}", "amount": pr["base"]},
                         *[{"label": f"{f['name']} ({f['bps'] / 100:g}%)", "amount": f["amount"]} for f in pr["fees"]],
@@ -106,3 +106,4 @@ def bill_preview(cid: str, u: M.User = Depends(current_user), db: Session = Depe
             paid = AO.outcomes(db, c.id); k = out["counts"]["billedOn"]; real = {"clicks": c.clicks, "downloads": paid["downloads"], "verifiedInstalls": paid["installs"]}
             out["counts"] = {**{x: real[x] if x == k else None for x in real}, "billedOn": k}
     return out
+

@@ -47,6 +47,8 @@ export function BusinessHome({ navigation }: any) {
       {boss && b.verified ? <Row icon="send" title={$t('app.screens.BusinessPage.updates', 'News, offers and events')} onPress={go('OrgUpdates')} /> : null}
       {boss && b.verified ? <Row icon="user" title={$t('app.screens.BusinessPage.enquiries', 'Customer enquiries')} onPress={go('OrgEnquiries')} /> : null}
       {boss && b.verified ? <Row icon="user" title={$t('app.screens.BusinessPage.jobs', 'Jobs')} onPress={go('EmployerJobs')} /> : null}
+      {boss ? <Row icon="users" title={$t('app.screens.BusinessPage.team', 'Team')} sub={$t('app.screens.BusinessPage.team_sub', 'Invite people and choose what each can do')} onPress={go('BusinessTeam')} /> : null}
+      {boss ? <Row icon="check" title={$t('app.screens.BusinessPage.legal', 'Legal details')} sub={$t('app.screens.BusinessPage.legal_sub', 'Legal name, address, GSTIN, CIN or Udyam (each optional)')} onPress={go('BusinessRegister')} /> : null}
       <Row icon="spark" title={$t('app.screens.BusinessPage.ads', 'Ads')} onPress={go('Business')} />
       {b.myRole === 'owner' && plans ? <Row icon="star" title={$t('app.screens.BusinessPage.plans', 'Business plans')} sub={$t('app.screens.BusinessPage.plans_sub', 'Optional. You can have one plan at a time, for you or your business.')} onPress={go('BackstagePass', { type: 'business' })} /> : null}
       {b.myRole === 'owner' && !b.verified ? <Row icon="check" title={$t('app.screens.BusinessPage.get_verified', 'Get verified (optional)')} sub={$t('app.screens.BusinessPage.get_verified_sub', 'Shows your phone and address, and opens enquiries and jobs')} onPress={go('BusinessRegister')} /> : null}
