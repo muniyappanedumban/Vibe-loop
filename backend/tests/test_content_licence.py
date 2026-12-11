@@ -47,3 +47,18 @@ def test_staff_edit_the_list_and_all_rights_stays(client, riya, admin, on):
     bad = base + [{"id": "Bad Id", "name": "Bad", "text": "bad id here", "on": True}]
     assert client.put("/admin/licence-terms", headers=admin, json={"terms": bad, "reason": "bad id"}).status_code == 422
     assert client.put("/admin/licence-terms", headers=riya, json={"terms": base, "reason": "not staff"}).status_code in (401, 403)
+
+
+def test_rewording_a_term_later_does_not_change_a_post_that_chose_it(client, riya, admin, on):
+    on()
+    client.put(f"/posts/{P}/licence", headers=riya, json={"term": "credit"})
+    base = client.get("/admin/licence-terms", headers=admin).json()["terms"]
+    new = [{**t, "text": "Now you may also sell it."} if t["id"] == "credit" else t for t in base]
+    assert client.put("/admin/licence-terms", headers=admin, json={"terms": new, "reason": "reword credit"}).status_code == 200
+    assert client.get(f"/posts/{P}/licence", headers=riya).json()["text"] == "You may reuse this if you name me and link to the post."
+    assert next(t for t in client.get("/licence-terms", headers=riya).json() if t["id"] == "credit")["text"] == "Now you may also sell it."
+
+
+def test_the_choice_goes_with_the_post_when_the_account_is_erased():
+    from app.erase_extra import BY_POST
+    assert "content_licence" in BY_POST

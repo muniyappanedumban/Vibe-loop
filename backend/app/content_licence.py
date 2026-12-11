@@ -6,7 +6,8 @@ in the app: staff can rename a term, rewrite its text or switch it off. A post w
   GET  /licence-terms                    the terms people may pick now
   GET  /admin/licence-terms              (config.read)
   PUT  /admin/licence-terms {terms, reason} (config.write) audited; "all-rights" can't be removed or switched off
-Stored as kv content_licence/<post id> {term, at}. A term switched off later keeps showing on posts that already chose it."""
+Stored as kv content_licence/<post id> {term, name, text, at}: the wording the author agreed to, kept as it was. Staff rewriting or
+switching off a term changes what people can pick from now on, never what a post already chose. Erased with the post's author (erase_extra BY_POST)."""
 import re
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -43,8 +44,9 @@ def _visible(db: Session, pid: str, u: M.User) -> M.Post:
 
 def of(db: Session, pid: str) -> dict:
     by_id = {t["id"]: t for t in terms(db)}
-    r = db.get(M.KV, (NS, pid))
-    t = by_id.get((r.value or {}).get("term") if r else DEFAULT) or by_id.get(DEFAULT) or STARTING[0]
+    v = (r.value or {}) if (r := db.get(M.KV, (NS, pid))) else {}
+    if v.get("name") and v.get("text"): return {"term": v["term"], "name": v["name"], "text": v["text"]}     # as agreed when picked
+    t = by_id.get(DEFAULT) or STARTING[0]
     return {"term": t["id"], "name": t["name"], "text": t["text"]}
 
 
@@ -70,9 +72,10 @@ def pick(pid: str, b: PickIn, u: M.User = Depends(current_user), db: Session = D
     if not feature(db, u, "contentLicensing"): raise HTTPException(404, "Not available")
     p = _visible(db, pid, u)
     if p.author_id != u.id: raise HTTPException(403, "Only the author sets the terms")
-    if not any(t["id"] == b.term and t.get("on") for t in terms(db)): raise HTTPException(422, "Pick one of the terms on offer")
+    t = next((t for t in terms(db) if t["id"] == b.term and t.get("on")), None)
+    if t is None: raise HTTPException(422, "Pick one of the terms on offer")
     from .kvutil import kv_put
-    kv_put(db, NS, p.id, {"term": b.term, "at": M.now_ms()}); db.commit()
+    kv_put(db, NS, p.id, {"term": t["id"], "name": t["name"], "text": t["text"], "at": M.now_ms()}); db.commit()
     return {"postId": p.id, **of(db, p.id)}
 
 
