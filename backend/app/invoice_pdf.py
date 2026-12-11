@@ -1,0 +1,44 @@
+"""R193 part 1: an A4 PDF of one of the person's own receipts or tax invoices (features.invoicePdf, OFF).
+
+Made on the server from the saved record (routes_my_orders._doc: the order, its tax snapshot and its series number), never from values the
+app sends. The document title is whatever the record already is: "Tax invoice" only with a number from the owner's GST series, otherwise
+"Receipt with tax details" or "Receipt". Business details come from the admin's GST settings; nothing is filled in when they are blank."""
+import io
+from zoneinfo import ZoneInfo
+
+
+def _rs(paise) -> str:
+    return "Rs " + f"{(int(paise or 0)) / 100:,.2f}"
+
+
+def _date(ms) -> str:
+    from datetime import datetime
+    return datetime.fromtimestamp(ms / 1000, ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y") if ms else ""
+
+
+def render(d: dict, seller: dict, buyer: str) -> bytes:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet
+    from .pdf_fonts import ready, markup, BASE
+    st = getSampleStyleSheet(); body, head = st["BodyText"], st["Heading2"]; body.fontSize = 9
+    if ready(): body.fontName = BASE; head.fontName = BASE
+    P = lambda s: Paragraph(markup(str(s)), body)
+    tax = d.get("tax") or {}; sup = tax.get("supplier") or seller
+    title = d["document"] + (" (TEST: not a real payment)" if d.get("testMode") else "")
+    no = tax.get("number") or d["id"]
+    top = Table([[P(f"<b>{sup.get('legalName') or ''}</b><br/>{sup.get('address') or ''}" + (f"<br/>GSTIN {sup['gstin']}" if sup.get("gstin") else "")),
+                  P(f"No. {no}<br/>Date {_date(d.get('paidAt'))}" + (f"<br/>Place of supply {tax['placeOfSupply']}" if tax.get("placeOfSupply") else ""))]], colWidths=[300, 200])
+    rows = [["Item", "Amount"], [P(d.get("label") or d.get("kind")), _rs(d["amount"])]]
+    if tax:
+        rows += [["Taxable value", _rs(tax["taxable"])]]
+        rows += [[f"IGST {tax['rateBps'] / 100:g}%", _rs(tax["igst"])]] if tax.get("igst") else [[f"CGST {tax['rateBps'] / 200:g}%", _rs(tax["cgst"])], [f"SGST {tax['rateBps'] / 200:g}%", _rs(tax["sgst"])]]
+    rows += [["Total paid", _rs(d["amount"])]]
+    for c in d.get("creditNotes") or []: rows += [[P(f"Credit note {c.get('number') or c['ref']}"), "-" + _rs(c["amount"])]]
+    t = Table(rows, colWidths=[350, 150]); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")),
+                                                                ("ALIGN", (1, 0), (1, -1), "RIGHT")]))
+    buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=f"{d['document']} {no}")
+    doc.build([Paragraph(markup(title), head), top, Spacer(1, 10), P(f"Billed to: {buyer}"), Spacer(1, 8), t, Spacer(1, 10),
+               P(f"Order {d['orderId']} · Status {d['status']} · {d['currency']}"), P("Payment confirmed by the payment provider to VibeLoop's server.")])
+    return buf.getvalue()

@@ -909,6 +909,13 @@
   "place": "Ads",
   "status": "development"
  },
+ "invoicePdf": {
+  "name": "Invoice PDF",
+  "purpose": "Download a receipt or tax invoice as an A4 PDF",
+  "category": "future",
+  "place": "Payments",
+  "status": "development"
+ },
  "adsPrepayFull": {
   "name": "Pay before the ad starts",
   "purpose": "A campaign starts only when the ad wallet covers its whole budget",

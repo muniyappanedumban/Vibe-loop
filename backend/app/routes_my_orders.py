@@ -154,3 +154,16 @@ def my_invoice(oid: str, u: M.User = Depends(current_user), db: Session = Depend
     if not o or o.user_id != u.id or o.status not in ("paid", "refunded") or not o.paid_at: raise HTTPException(404, "Receipt not found")
     from . import money_pauses; money_pauses.check(db, "receipts")
     return _doc(db, o, True)
+
+
+@router.get("/me/invoices/{oid}/pdf")
+def my_invoice_pdf(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """R193: the same receipt as an A4 PDF (features.invoicePdf, OFF: 404). Only the payer's own paid or refunded orders."""
+    from .realtime import feature
+    if feature(db, None, "invoicePdf") is not True: raise HTTPException(404, "Not available")
+    d = my_invoice(oid, u, db)
+    from fastapi.responses import Response
+    from .gst import settings
+    from . import invoice_pdf
+    pdf = invoice_pdf.render(d, settings(db), u.name or u.handle)
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{d["id"]}.pdf"', "Cache-Control": "private, no-store"})
