@@ -633,8 +633,12 @@ function BlinkAt(p: any) {
 function SparksScreen({ navigation, start }: any) {
   const placeOn = useConfig(x => (x.cfg.features as any).placeBlinks === true);   // L1327 (OFF): the Blink's place opens the Blinks from there
   const st = useSocial(); const ins = useSafeAreaInsets();
+  const repostOn = useSwitch('blinkReposts');   // R187 s21: a repost draws its original (agreed with vibeloop6); OFF = today exactly
   const [i, setI] = useState<number>(start); const [prog, setProg] = useState(0); const [sent, setSent] = useState<number | null>(null); const [sentMsg, setSentMsg] = useState<string | null>(null); const [held, setHeld] = useState(false); const chainsOn = useFeature('blinkChains');
   const sp = st.sparks[i]; const c = sp ? creator(sp.by, (sp as any).authors) : null;
+  // R187 s21: a repost Blink has no media of its own; with blinkReposts on and the server's `repost` card present it draws the ORIGINAL
+  // (media, lens, place, layers) through the same calls; otherwise exactly today's Blink.
+  const shown: any = sp && repostOn && !sp.mediaUrl && (sp as any).repost ? { ...sp, ...(sp as any).repost, id: sp.id, text: sp.text } : sp;
   useEffect(() => { if (!sp) return; st.seeSpark(sp.id); setProg(0); setSent(null); }, [i]);
   useEffect(() => { if (!sp || held) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [i, held]);  // hold anywhere to pause
   // #74: one sponsored page after the 3rd Blink (Glow only), auto-continues after 6 s or on tap
@@ -655,7 +659,7 @@ function SparksScreen({ navigation, start }: any) {
   const vote = st.votes[sp.id];
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <View style={StyleSheet.absoluteFill}>{isAudioUrl(sp.mediaUrl) ? <View style={{ flex: 1, backgroundColor: `hsl(${sp.hue}, 55%, 32%)`, alignItems: 'center', justifyContent: 'center', padding: 30 }} accessibilityLabel={$t("app.screens.Social.voice_blink", "Voice Blink")}><Icon name="music" size={56} color="#fff" /><View style={{ width: '90%', marginTop: 20 }}><VoicePlayer uri={mediaUri(sp.mediaUrl)!} me /></View></View> : isVideoUrl(sp.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(sp.mediaUrl)!} lens={lensOf(sp)} city={sp.place} h={2000} sound active={!held} /> : <Media uri={mediaUri(sp.mediaUrl)} hue={sp.hue} lens={lensOf(sp)} city={sp.place} h={winH} />}<CanvasText stickers={(sp as any).layers} base={30} play={!held} /></View>
+      <View style={StyleSheet.absoluteFill}>{isAudioUrl(shown.mediaUrl) ? <View style={{ flex: 1, backgroundColor: `hsl(${shown.hue}, 55%, 32%)`, alignItems: 'center', justifyContent: 'center', padding: 30 }} accessibilityLabel={$t("app.screens.Social.voice_blink", "Voice Blink")}><Icon name="music" size={56} color="#fff" /><View style={{ width: '90%', marginTop: 20 }}><VoicePlayer uri={mediaUri(shown.mediaUrl)!} me /></View></View> : isVideoUrl(shown.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(shown.mediaUrl)!} lens={lensOf(shown)} city={shown.place} h={2000} sound active={!held} /> : <Media uri={mediaUri(shown.mediaUrl)} hue={shown.hue} lens={lensOf(shown)} city={shown.place} h={winH} />}<CanvasText stickers={shown.layers} base={30} play={!held} /></View>
       <Pressable accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.next_blink", "Next Blink")} accessibilityActions={[{ name: 'previous', label: $t("app.screens.Social.previous_blink", "Previous Blink") }]} onAccessibilityAction={() => setI(Math.max(0, i - 1))} style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; x < 120 ? setI(Math.max(0, i - 1)) : advance(); }} />
       <View style={{ position: 'absolute', top: ins.top + 8, left: 12, right: 12 }} pointerEvents="box-none">
         <Mo motionKey="glow.r72_blinks_stories_hold_to_pause_dim" trigger={held}><View style={{ flexDirection: 'row', gap: S.xs }}>{st.sparks.map((_, j) => <Ev key={j} motionKey="glow.progress_bars" kind="pop" when={j === i} trigger={i} style={s.progBg}><View style={[s.progFg, { width: `${j < i ? 100 : j === i ? Math.min(100, prog * 100) : 0}%` }]} /></Ev>)}</View></Mo>

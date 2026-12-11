@@ -28,3 +28,11 @@ test('the Blink viewer shows the actions even when viewers are off', () => {
   const p = src('src/chat/screens/Parity.tsx');
   assert.match(p, /if \(!on \|\| !online\(\)\) return <View[^\n]*<BlinkActions id=\{id\} mine=\{mine\} \/>/);
 });
+
+test('a repost Blink draws its ORIGINAL (server card) only with blinkReposts on; otherwise today exactly', () => {
+  const s = src('src/screens/Social.tsx');
+  assert.match(s, /const repostOn = useSwitch\('blinkReposts'\)/);
+  assert.match(s, /const shown: any = sp && repostOn && !sp\.mediaUrl && \(sp as any\)\.repost \? \{ \.\.\.sp, \.\.\.\(sp as any\)\.repost, id: sp\.id, text: sp\.text \} : sp;/);
+  assert.match(s, /isAudioUrl\(shown\.mediaUrl\)/);
+  assert.match(s, /<CanvasText stickers=\{shown\.layers\}/);
+});
