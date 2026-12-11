@@ -121,7 +121,7 @@ def meta_json(db: Session, m: M.ChatMsg, me: M.User, flags: tuple[bool, bool] | 
     decided by the caller (publish_msg decides them once per kind of reader, not once per member)."""
     fwd_on, edit_on = flags if flags is not None else _meta_flags(db, me)
     x = m.meta or {}; n = x.get("fwd") or 0
-    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") else {}), **({"selfie": True} if x.get("selfie") else {})}      # R163: a business's away or greeting reply
+    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") else {}), **({"selfie": True} if x.get("selfie") else {}), **({"noForward": True} if x.get("noFwd") else {})}      # R163: a business's away or greeting reply
 
 
 def _meta_flags(db: Session, me: M.User) -> tuple[bool, bool]:
@@ -581,6 +581,7 @@ class MsgIn(BaseModel):
     durationSec: int | None = Field(default=None, ge=1, le=300); enc: EncIn | None = None
     encFiles: list[str] = Field(default=[], max_length=10)      # features.e2eeMedia: the encrypted photos/videos whose keys are inside enc
     replyTo: str | None = Field(default=None, max_length=40); poll: PollIn | None = None; viewOnce: bool = False; sendAt: int | None = None
+    noForward: bool = False   # roadmap M52 share permission (features.fileSharePermission, OFF): the sender asks that this file isn't forwarded
     selfie: bool = False      # L1284 Reaction Selfie (features.reactionSelfie, OFF): this photo reply is a selfie reacting to replyTo
     # HGV2-17 Peekvault: a view-once text can allow 1 or 3 opens per person and/or close after a time window
     viewLimit: Literal[1, 3] = 1; viewForSec: int | None = Field(default=None, ge=60, le=7 * 86400)
@@ -705,6 +706,11 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         if enc: raise HTTPException(400, "Selfie reactions aren't in sealed chats yet")      # the mark would sit beside the ciphertext in the clear (bg vibeloop2): a later version puts it inside the seal
         if not (att and str(att.get("mime") or "").startswith("image/")): raise HTTPException(400, "A selfie reaction is one photo")
         extra_kw["meta"] = {**(extra_kw.get("meta") or {}), "selfie": True}
+    if b.noForward:      # M52: only for a file, only with the switch; kept with the message's other marks
+        from .realtime import feature
+        if feature(db, u, "fileSharePermission") is not True: raise HTTPException(403, "Share permission isn't available")
+        if not att: raise HTTPException(400, "Only a file can be kept from forwarding")
+        extra_kw["meta"] = {**(extra_kw.get("meta") or {}), "noFwd": True}
     extra = {"id": b.id} if b.id else {}
     if b.urgent:
         other = next((i for i in c.members if i != u.id), None); t = db.get(M.User, other) if other and not c.group else None
@@ -916,6 +922,7 @@ class ForwardIn(BaseModel): convId: str = Field(min_length=1, max_length=40)
 def forward(mid: str, b: ForwardIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     m, _ = get_msg(db, mid, u)
     if m.deleted or m.kind in ("viewonce", "ping", "system", "snap") or m.enc: raise HTTPException(409, "This message can't be forwarded")
+    if (m.meta or {}).get("noFwd") and m.sender != u.id: raise HTTPException(409, "Its sender asked that this file isn't forwarded")   # M52
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
     from .routes_trust import check_message; check_message(db, u, c, m.text or "")     # sweep 3: a forward passes the target chat's filters
     from . import group_tools; group_tools.check_send(db, c, u, m.text or "", False)
