@@ -177,6 +177,9 @@ export function NewPost({ navigation, route }: any) {
   const tagMemOn = useSwitch('tagMemory') && hashOn; const tagAccount = useSession(x => x.activeId); const [myTags, setMyTags] = useState<string[]>([]);
   useEffect(() => { if (!tagMemOn) return; let live = true; loadTags(tagAccount).then(l => { if (live) setMyTags(l); }); return () => { live = false; }; }, [tagAccount, tagMemOn]);
   const tagOffer = tagMemOn ? offerTags(myTags, text).slice(0, 8) : [];
+  // Owner 12 Dec (c): hashtag and caption ideas from our server, rule-based (features.reelSuggest, OFF); asked only when tapped
+  const sugOn = useSwitch('reelSuggest'); const [sug, setSug] = useState<{ hashtags: string[]; captions: string[] } | null>(null);
+  const askSug = () => { call<{ hashtags: string[]; captions: string[] }>('POST', '/reels/suggest', { text }).then(setSug).catch(() => setSug({ hashtags: [], captions: [] })); };
 
   // A cinema look, and a campaign's saved style (StyleLocks, features.creatorTools OFF)
   const looksNow = LOOKS.filter(lk => lk.lens === 'none' || lenses.some(l => l.key === lk.lens)); const [styleColor, setStyleColor] = useState('');
@@ -487,6 +490,11 @@ export function NewPost({ navigation, route }: any) {
         {mode === 'post' ? <WriteHelp idea={text} kinds={['caption', 'description', 'title']} use={$t("app.screens.Studio.use_text", "Add to my text")} onUse={v => { setText(x => (x.trim() ? `${x.trimEnd()}\n\n${v}` : v).slice(0, 2200)); setAiText(true); }} /> : null}
         {tags.length ? <Mo motionKey="glow.r72_create_make_hashtag_suggest_fan" trigger={tags.length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: -4, marginBottom: 10 }}>{tags.map(t => <Tag key={t} label={t} color={t.startsWith('@') ? C.pink : C.violet} bg={t.startsWith('@') ? C.pinkSoft : C.violetSoft} />)}</View></Mo> : null}
         {tagOffer.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>{tagOffer.map(t => <Chip key={'m' + t} label={t} onPress={() => setText(addTag(text, t, capMax))} />)}</View> : null}
+        {sugOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+          <Chip label={$t('app.screens.Studio.reel_suggest', 'Suggest hashtags and captions')} onPress={askSug} />
+          {sug?.hashtags.map(t => <Chip key={'s' + t} label={t} onPress={() => setText(addTag(text, t, capMax))} />)}
+          {sug?.captions.map(c => <Chip key={'c' + c} label={c} onPress={() => setText((c + ' ' + text).slice(0, capMax))} />)}
+        </View> : null}
 
         <Card>
           <Mo motionKey="glow.r72_create_make_location_pin_drop" trigger={place}><Row icon="pin" title={place || 'Add location'} sub={place ? 'Tap to change' : 'Optional: search or use your area'} onPress={() => setLocOpen(true)} /></Mo>

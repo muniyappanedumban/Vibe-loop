@@ -7372,5 +7372,6 @@
   "app.screens.SendToDevices.copy": "Copy",
   "app.screens.SendToDevices.copied": "Copied",
   "app.screens.SendToDevices.download": "Download",
-  "app.screens.Security.send_to_my_devices": "Send text or a file to my devices"
+  "app.screens.Security.send_to_my_devices": "Send text or a file to my devices",
+  "app.screens.Studio.reel_suggest": "Suggest hashtags and captions"
 }
