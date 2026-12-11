@@ -7344,5 +7344,10 @@
   "app.components.PostSelfie.sent": "Selfie sent to them in Hush",
   "app.chat.screens.People.hood_reported": "Thanks. Our team will look at this Hood.",
   "app.chat.screens.People.report_hood": "Report this Hood",
-  "app.chat.screens.ChatListV2.flame_days": "day Flame"
+  "app.chat.screens.ChatListV2.flame_days": "day Flame",
+  "app.components.MoodTimelineCard.title": "My moods over time",
+  "app.components.MoodTimelineCard.failed": "Your moods didn’t load. Try again later.",
+  "app.components.MoodTimelineCard.loading": "Loading",
+  "app.components.MoodTimelineCard.none": "Tag a Drop with a mood to start your timeline.",
+  "app.components.MoodTimelineCard.week_of": "Week of"
 }
