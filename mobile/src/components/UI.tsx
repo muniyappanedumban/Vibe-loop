@@ -177,12 +177,12 @@ export function ScoreRing({ score, size = 120, stroke = 12, dark, label = 'Loop 
   );
 }
 
-export function Avatar({ name, hue = 260, size = 36, ring, uri }: { name: string; hue?: number; size?: number; ring?: boolean; uri?: string | null }) {
-  const al = avatarLook(design(), size); const rad = al ? al.radius : size / 2; const ringC = al?.ring ?? C.lime;   // R110 (vibeloop4): Saffron squares; null = today
+export function Avatar({ name, hue = 260, size = 36, ring, uri, radius }: { name: string; hue?: number; size?: number; ring?: boolean; uri?: string | null; radius?: number }) {
+  const al = avatarLook(design(), size); const rad = radius ?? (al ? al.radius : size / 2); const ringC = al?.ring ?? C.lime;   // R110 (vibeloop4): Saffron squares; null = today. radius: a screen's own shape (R190 Skyline profile)
   if (uri) return <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}><Image source={{ uri: picture(require('../lib/showUrl').showUrl(uri), size) }} style={{ flex: 1, borderRadius: al ? rad : size, borderWidth: ring ? 2 : 0, borderColor: C.bg }} accessibilityLabel={`${name} photo`} /></View>;
   return (
     <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}>
-      <LinearGradient colors={[hsl(hue, 45, 62), hsl(hue + 30, 40, 46)]} style={{ flex: 1, borderRadius: al ? rad : size, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2 : 0, borderColor: C.bg }}>
+      <LinearGradient colors={[hsl(hue, 45, 62), hsl(hue + 30, 40, 46)]} style={{ flex: 1, borderRadius: al || radius !== undefined ? rad : size, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2 : 0, borderColor: C.bg }}>
         <Text aria-hidden style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.38 }}>{name.slice(0, 1)}</Text>
       </LinearGradient>
     </View>

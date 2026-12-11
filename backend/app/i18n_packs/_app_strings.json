@@ -7266,5 +7266,9 @@
   "app.screens.VibeControl.cat.ads": "Ads preferences",
   "app.screens.VibeControl.cat.a11y": "Accessibility",
   "app.screens.VibeControl.cat.help": "Help and support",
-  "app.screens.VibeControl.cat.legal": "Legal and about"
+  "app.screens.VibeControl.cat.legal": "Legal and about",
+ "app.screens.Money.edit": "Edit",
+ "app.screens.Money.share": "Share",
+ "app.chat.screens.Me.edit": "Edit",
+ "app.chat.screens.Me.share": "Share"
 }

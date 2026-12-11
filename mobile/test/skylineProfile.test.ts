@@ -1,0 +1,24 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const hero = read('src/components/ProfileHero.tsx'), card = read('src/components/SkylineProfileCard.tsx'), btns = read('src/components/SkylineButtons.tsx');
+const money = read('src/screens/Money.tsx'), hushMe = read('src/chat/screens/Me.tsx'), app = read('App.tsx');
+
+test('R190 profile: every Skyline piece comes from useSkyline, so with the switch OFF the screens look as today', () => {
+  assert.match(hero, /const sky = useSkyline\('glow'\); const c = sky\?\.c;/);
+  assert.match(money, /const sky = useSkyline\('glow'\);/); assert.match(money, /\{sky \? <SkylineButtons sky=\{sky\}/);
+  assert.match(hushMe, /const sky = useSkyline\('hush'\);/); assert.match(hushMe, /\{sky \? <SkylineProfileCard sky=\{sky\}/);
+  assert.match(hushMe, /: <>\n\s+<LinearGradient colors=\{AQUA as any\}/);      // OFF: today's ID card, unchanged
+});
+
+test('R190 profile: the new parts take every colour from the tokens (no hex, so no green can slip in)', () => {
+  for (const [name, s] of [['SkylineProfileCard', card], ['SkylineButtons', btns]] as const) assert.doesNotMatch(s, /#[0-9a-fA-F]{3,8}\b/, name);
+});
+
+test('R190 profile: Edit and Share lead to screens the app has', () => {
+  for (const r of ['EditProfile', 'MyCode']) assert.match(app, new RegExp(`\\b${r}\\b`), r);
+  assert.match(money, /onPrimary=\{\(\) => navigation\.navigate\('EditProfile'\)\}/);
+  assert.match(hushMe, /onSecondary=\{\(\) => navigation\.navigate\('MyCode'\)\}/);
+});

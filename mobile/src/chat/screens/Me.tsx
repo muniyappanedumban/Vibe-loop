@@ -1,5 +1,7 @@
 import { useMyBusiness } from '../../screens/BusinessPage';
 import { useStyles } from '../../theme/useStyles';
+import { SkylineProfileCard } from '../../components/SkylineProfileCard';
+import { useSkyline } from '../../theme/skylineHooks';
 import { Mo } from '../../lib/motionKit';
 import { maySignOut } from '../../lib/maySignOut';
 import { dropPhoneKey } from '../../lib/phoneKeys';
@@ -43,6 +45,7 @@ export function ChatMe({ navigation }: any) {
   const maxAcc = useLimit('maxAccounts', MAX_ACCOUNTS);   // R96: the admin key, not a fixed 5
   const moSplit = useMotion('hush.privacy_split'); const moFan = useMotion('both.account_switcher');
   const st = useChat(); const sess = useSession(); const tr = useT(); const p = st.profile; const { toast, show } = useCToast(); const feats = useConfig(s => s.cfg.features);
+  const sky = useSkyline('hush');      // R190 Skyline choice 1; null (switch OFF) = today's ID card
   const [chatBio, setChatBio] = useState(p?.chat_bio ?? ''); const [socialBio, setSocialBio] = useState(p?.social_bio ?? '');
   useEffect(() => { setChatBio(p?.chat_bio ?? ''); setSocialBio(p?.social_bio ?? ''); }, [p?.chat_bio, p?.social_bio]);
   if (!online()) return <SignInNeeded navigation={navigation} />;
@@ -52,11 +55,19 @@ export function ChatMe({ navigation }: any) {
     <View style={{ flex: 1 }}><CScreen>
       <CTop title={tr('nav.ChatMe', 'Me')} right={feats.hushSettings !== false ? <CIconBtn name="gear" label={$t("app.chat.screens.Me.hush_settings", "Hush settings")} onPress={() => navigation.navigate('HushSettings')} /> : undefined} />
       <CollapsibleSection hush screen="ChatMe" id="profile" index={0} title={$t("app.chat.screens.Me.profile", "Profile")}>
+      {sky ? <SkylineProfileCard sky={sky} name={p?.name ?? me?.name ?? ''} handle={p?.handle ?? me?.handle ?? ''} bio={p?.chat_bio ?? undefined} hue={me?.hue ?? 180}
+        avatar={(p as any)?.avatar_chat ?? (p as any)?.avatar_social} onAvatar={() => navigation.navigate('EditProfile', { module: 'chat' })}
+        stats={[{ label: lexName('Squad'), value: st.friends.length, onPress: () => navigation.navigate('Friends') }, { label: 'Groups', value: st.convs.filter(c => c.group).length },
+                { label: lexName('Hoods'), value: st.towns.length, onPress: () => navigation.navigate('Towns') }]}
+        primary={$t("app.chat.screens.Me.edit", "Edit")} onPrimary={() => navigation.navigate('EditProfile', { module: 'chat' })}
+        secondary={$t("app.chat.screens.Me.share", "Share")} onSecondary={() => navigation.navigate('MyCode')} />
+      : <>
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.idCard}>
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('EditProfile', { module: 'chat' })} accessibilityLabel={$t("app.chat.screens.Me.edit_profile", "Edit profile")}><CAvatar name={me?.name ?? ''} h={me?.hue ?? 180} size={60} uri={p?.avatar_chat ?? p?.avatar_social} /></Pressable>
         <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 20 }}>{p?.name ?? me?.name}</Text><Text style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700' }}>{p?.handle ?? me?.handle}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12, marginTop: 2 }}>{$t("app.chat.screens.Me.no_phone_number_linked_ever", "No phone number linked · ever")}</Text></View>
         <Pressable accessibilityRole="button" onPress={() => navigation.navigate('MyCode')} style={s.qrBtn} accessibilityLabel={$t("app.chat.screens.Me.my_code", "My code")}><ChatIcon name="qr" size={22} color="#0B1F24" /></Pressable>
       </LinearGradient>
+      </>}
       </CollapsibleSection>
       <CollapsibleSection hush screen="ChatMe" id="accounts" index={1} title={$t("app.chat.screens.Me.accounts", "Accounts")} summary={`${sess.accounts.length}/${maxAcc}`}>
       <CCard>
