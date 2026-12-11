@@ -167,6 +167,8 @@ for _k in ("blinkRichReplies", "storyViewers", "gifLibrary", "glowFadeChat"): ME
 GLOW7_LOOKS = {"darkroom", "magicFilters", "moodRing", "smartFilters", "sfAnimatedText", "sfCustomTemplates", "sfFestival", "sfMood", "sfWeather", "stickerStudio"}
 # Main app login and account redesign (owner order, 7 Dec): the new screens ship behind this switch, OFF, so nothing changes for users.
 BASE["features"].setdefault("newAuthUI", False); META.setdefault("newAuthUI", ("core", "vibeloop7", "normal", []))
+# L1567 friend badges: a flame and the day count beside a friend with a Chat Flame of 3+ days (Hush chat list). OFF until approved.
+BASE["features"].setdefault("flameBadges", False); META.setdefault("flameBadges", ("hush", "vibeloop7", "normal", ["addons.hush.chatStreak"]))
 # L1648 (register): my Drops' moods over time. OFF until approved.
 BASE["features"].setdefault("moodTimeline", False); META.setdefault("moodTimeline", ("glow", "vibeloop7", "normal", []))
 # L1567 (register): a push when a Chat Flame ends tonight. OFF until approved.
