@@ -619,3 +619,5 @@ BASE["features"].setdefault("chatAlbums", False); META.setdefault("chatAlbums", 
 BASE["features"].setdefault("regionalCalendar", False); META.setdefault("regionalCalendar", ("glow", "vibeloop2", "normal", ["festivalFlow"]))
 # L1621 (register): regional conversation modes, Saathi talks in English, Hinglish, Tanglish or the language's own script. OFF.
 BASE["features"].setdefault("regionalTalkModes", False); META.setdefault("regionalTalkModes", ("core", "vibeloop2", "normal", ["saathiClaude"]))
+# R172/R183 (owner OK 12 Dec: expo-contacts): pick numbers from the phone's contacts on Find by number, only on tap. OFF.
+BASE["features"].setdefault("contactsPicker", False); META.setdefault("contactsPicker", ("core", "vibeloop2", "normal", ["contactMatch"]))
