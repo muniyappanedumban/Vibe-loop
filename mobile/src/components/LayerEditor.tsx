@@ -17,6 +17,9 @@ export function LayerEditor({ list, onChange, max, teenPublic, onError, color }:
   // keyed to the layer's stable id (layerDoc `id`), so a lock never jumps to another layer after a removal or reorder
   const idOf = (x?: Layer) => (x as { id?: string } | undefined)?.id;
   const [locked, setLocked] = useState<string[]>([]); const lid = idOf(l); const isLocked = !!lid && locked.includes(lid);
+  // list order is the draw order (later is on top); each change is one undo step through onChange
+  const move = (i: number, j: number) => { if (j < 0 || j >= list.length || i === j) return; const xs = [...list]; const [m] = xs.splice(i, 1); xs.splice(j, 0, m); onChange(xs); setAt(j); };
+  const dup = (i: number) => { if (list.length >= max) return onError(`Up to ${max} items`); const { id: _drop, ...copy } = list[i] as Layer & { id?: string }; onChange([...list.slice(0, i + 1), copy as Layer, ...list.slice(i + 1)]); setAt(i + 1); };   // the copy gets a new id from layerDoc
   const toggleLock = () => { if (!lid) return; setLocked(ls => (ls.includes(lid) ? ls.filter(i => i !== lid) : [...ls, lid])); };
   const add = (n: Layer) => { const no = problem(list, n, { max, teenPublic }); if (no) return onError(no); onChange([...list, n]); setAt(list.length); setText(''); };
   const set = (p: Partial<Layer>) => { if (isLocked) return; onChange(list.map((x, i) => (i === at ? { ...x, ...p } : x))); };
@@ -34,7 +37,14 @@ export function LayerEditor({ list, onChange, max, teenPublic, onError, color }:
       </ScrollView>
       <Text style={T.small}>{$t("app.components.LayerEditor.moving_theme", "Moving theme")}</Text>
       <View style={row}><Chip label={$t("app.components.LayerEditor.none", "None")} active={!theme} onPress={() => pick(null)} />{THEMES.map(t => <Chip key={t} label={THEME_NAME[t]} active={theme === t} onPress={() => pick(t)} />)}</View>
-      {list.some(x => x.kind !== 'theme') ? <View style={row}>{list.map((x, i) => x.kind === 'theme' ? null : <Chip key={i} label={x.value} active={i === at} onPress={() => setAt(i === at ? -1 : i)} />)}</View> : null}
+      {/* R187 layer list (§11): select, move up/down (later is on top, the export order), duplicate, delete; a locked layer can't move or go */}
+      {list.some(x => x.kind !== 'theme') ? <View style={{ marginTop: 6, gap: 4 }}>{list.map((x, i) => x.kind === 'theme' ? null : (
+        <View key={(x as { id?: string }).id ?? i} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
+          <Chip label={x.value || x.kind} active={i === at} onPress={() => setAt(i === at ? -1 : i)} />
+          <Btn small kind="ghost" title={$t('app.components.LayerEditor.up', 'Up')} disabled={i >= list.length - 1 || locked.includes((x as { id?: string }).id ?? '')} onPress={() => move(i, i + 1)} />
+          <Btn small kind="ghost" title={$t('app.components.LayerEditor.down', 'Down')} disabled={i <= 0 || locked.includes((x as { id?: string }).id ?? '')} onPress={() => move(i, i - 1)} />
+          <Btn small kind="ghost" title={$t('app.components.LayerEditor.duplicate', 'Duplicate')} disabled={list.length >= max} onPress={() => dup(i)} />
+        </View>))}</View> : null}
       {l ? <View>
         <View style={row}>{SIZES.map(([n, s]) => <Chip key={n} label={n} active={(l.scale ?? 1) === s} onPress={() => set({ scale: s })} />)}</View>
         {l.kind === 'text' ? <>
