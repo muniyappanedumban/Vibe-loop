@@ -42,3 +42,29 @@ def render(d: dict, seller: dict, buyer: str) -> bytes:
     doc.build([Paragraph(markup(title), head), top, Spacer(1, 10), P(f"Billed to: {buyer}"), Spacer(1, 8), t, Spacer(1, 10),
                P(f"Order {d['orderId']} · Status {d['status']} · {d['currency']}"), P("Payment confirmed by the payment provider to VibeLoop's server.")])
     return buf.getvalue()
+
+
+def render_ad(d: dict) -> bytes:
+    """An advertiser's monthly ad invoice (routes_ad_billing.inv_json full=True): seller and buyer as recorded when it was made."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet
+    from .pdf_fonts import ready, markup, BASE
+    st = getSampleStyleSheet(); body, head = st["BodyText"], st["Heading2"]; body.fontSize = 9
+    if ready(): body.fontName = BASE; head.fontName = BASE
+    P = lambda s: Paragraph(markup(str(s)), body)
+    se, bu = d.get("seller") or {}, d.get("buyer") or {}
+    title = "Tax invoice" if d.get("taxInvoice") else "Invoice"
+    top = Table([[P(f"<b>{se.get('legalName') or ''}</b><br/>{se.get('address') or ''}" + (f"<br/>GSTIN {se['gstin']}" if se.get("gstin") else "")),
+                  P(f"No. {d.get('number') or d['id']}<br/>Date {_date(d.get('at'))}<br/>Period {d.get('month') or ''}" + (f"<br/>Place of supply {d['placeOfSupply']}" if d.get("placeOfSupply") else ""))]], colWidths=[300, 200])
+    rows = [["Description", "SAC", "Taxable"]] + [[P(x["description"]), d.get("sac") or "", _rs(x["taxable"])] for x in d.get("lines") or []]
+    if d.get("igst"): rows += [["IGST", "", _rs(d["igst"])]]
+    elif d.get("cgst") or d.get("sgst"): rows += [["CGST", "", _rs(d["cgst"])], ["SGST", "", _rs(d["sgst"])]]
+    if d.get("promoDiscount"): rows += [["Paid by promo credit (not billed)", "", "-" + _rs(d["promoDiscount"])]]
+    rows += [["Total", "", _rs(d["gross"])]]
+    t = Table(rows, colWidths=[300, 70, 130]); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")), ("ALIGN", (2, 0), (2, -1), "RIGHT")]))
+    buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=f"{title} {d.get('number') or d['id']}")
+    doc.build([Paragraph(title, head), top, Spacer(1, 10), P(f"Billed to: {bu.get('name') or ''}" + (f", GSTIN {bu['gstin']}" if bu.get("gstin") else "") + (f"<br/>{bu['address']}" if bu.get("address") else "")),
+               Spacer(1, 8), t])
+    return buf.getvalue()
