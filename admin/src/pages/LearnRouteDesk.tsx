@@ -1,0 +1,89 @@
+/* R186 Learn Route (backend/app/routes_learn_route.py; features.learnRoute and its surface switches, all OFF). Categories and listings:
+   nothing shows to people until a listing is verified here, and every change asks for a reason (audited). A dropped category is archived. */
+import { useState } from 'react';
+import { KIT } from '../App';
+import { api, useApi } from '../api';
+import { ask } from '../Ask';
+
+type Cat = { id: string; name: string; order: number; published: boolean; enabled: boolean; archived: boolean };
+type Status = 'pending' | 'verified' | 'rejected' | 'archived';
+type Listing = { id: string; category: string; kind: 'physical' | 'online'; name: string; address: string; url: string; price: 'free' | 'paid' | 'external';
+  status: Status; published: boolean; featured: boolean; summary: string };
+const TONE: Record<Status, string> = { pending: 'amber', verified: 'green', rejected: 'red', archived: 'gray' };
+const blank = { category: '', kind: 'physical' as 'physical' | 'online', name: '', address: '', url: '', price: 'free' as 'free' | 'paid' | 'external', summary: '', pins: '' };
+
+export function LearnRouteDesk() {
+  const { Card, Pill } = KIT;
+  const cats = useApi<{ items: Cat[] }>('/admin/learn-route/categories');
+  const [status, setStatus] = useState<Status | ''>('pending');
+  const list = useApi<{ items: Listing[] }>(`/admin/learn-route/listings${status ? `?status=${status}` : ''}`);
+  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Cat[] | null>(null); const [newCat, setNewCat] = useState(''); const [f, setF] = useState(blank);
+  const live = (cats.data?.items ?? []).filter(c => !c.archived);
+  const rows = draft ?? live;
+  const run = async (fn: () => Promise<unknown>, done: string) => {
+    if (busy) return; setBusy(true); setMsg(null);
+    try { await fn(); setMsg(done); cats.reload(); list.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+  };
+  const why = async (what: string) => { const r = await ask(`Why: ${what}? (kept in the audit log)`); return r && r.trim().length >= 3 ? r.trim().slice(0, 300) : null; };
+  const edit = (i: number, p: Partial<Cat>) => setDraft(rows.map((c, k) => (k === i ? { ...c, ...p } : c)));
+  const move = (i: number, d: number) => { const n = [...rows]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; setDraft(n); };
+  const saveCats = async () => { const reason = await why('save the categories'); if (!reason) return;
+    run(() => api('/admin/learn-route/categories', { method: 'PUT', body: { reason, items: rows.map(c => ({ ...(c.id ? { id: c.id } : {}), name: c.name, published: c.published, enabled: c.enabled })) } }).then(() => setDraft(null)), 'Categories saved'); };
+  const decide = async (l: Listing, to: 'verify' | 'reject' | 'archive' | 'restore') => { const reason = await why(`${to} “${l.name}”`); if (!reason) return;
+    run(() => api(`/admin/learn-route/listings/${l.id}/${to}`, { method: 'POST', body: { reason } }), `${l.name}: done`); };
+  const pins = f.pins.split(',').map(p => p.trim()).filter(Boolean);
+  const ready = !!f.category && f.name.trim().length >= 2 && (f.kind === 'physical' ? f.address.trim().length >= 8 : /^https:\/\//.test(f.url.trim()));
+  const add = async () => { const reason = await why(`add “${f.name.trim()}”`); if (!reason) return;
+    run(() => api('/admin/learn-route/listings', { method: 'POST', body: { category: f.category, kind: f.kind, name: f.name, address: f.address, url: f.url.trim(), price: f.price,
+      summary: f.summary, area: { pins }, published: true, reason } }).then(() => setF(blank)), 'Added. It shows to people only after it is verified.'); };
+  const catName = (id: string) => (cats.data?.items ?? []).find(c => c.id === id)?.name ?? id;
+
+  return <div className="grid">
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    <p className="muted small">Learn Route is OFF until the owner turns on learnRoute and the surface switches (app, website) in All Switches. Only verified listings ever show.</p>
+    <Card title="Categories" extra={<button className="btn sm ghost" disabled={busy} onClick={() => run(() => api('/admin/learn-route/categories/starter', { method: 'POST' }), 'Starter categories added (unpublished)')}>Add the 20 starter categories</button>}>
+      {cats.error ? <p className="muted">{cats.error}</p> : !cats.data ? <p className="muted">Loading…</p> : !rows.length ? <p className="muted">No categories yet.</p> :
+        <table className="tbl"><tbody>{rows.map((c, i) => <tr key={c.id || `new${i}`}>
+          <td><input aria-label="Category name" maxLength={80} value={c.name} onChange={e => edit(i, { name: e.target.value })} /></td>
+          <td><label className="small"><input type="checkbox" checked={c.published} onChange={e => edit(i, { published: e.target.checked })} /> Published</label></td>
+          <td><label className="small"><input type="checkbox" checked={c.enabled} onChange={e => edit(i, { enabled: e.target.checked })} /> On</label></td>
+          <td className="row" style={{ gap: 4 }}><button className="btn sm ghost" aria-label={`Move ${c.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
+            <button className="btn sm ghost" aria-label={`Move ${c.name} down`} disabled={i === rows.length - 1} onClick={() => move(i, 1)}>↓</button>
+            <button className="btn sm ghost" onClick={() => setDraft(rows.filter((_, k) => k !== i))}>Archive</button></td></tr>)}</tbody></table>}
+      <div className="row mt" style={{ gap: 6 }}><input aria-label="New category" placeholder="New category" maxLength={80} value={newCat} onChange={e => setNewCat(e.target.value)} />
+        <button className="btn sm ghost" disabled={newCat.trim().length < 2} onClick={() => { setDraft([...rows, { id: '', name: newCat.trim(), order: rows.length, published: false, enabled: true, archived: false }]); setNewCat(''); }}>Add</button>
+        <button className="btn sm prism" disabled={busy || !draft} onClick={saveCats}>Save categories</button>
+        {draft ? <button className="btn sm ghost" onClick={() => setDraft(null)}>Undo changes</button> : null}</div>
+      <p className="small muted">An archived category is kept with its listings; it can be added back by name.</p>
+    </Card>
+    <Card title="Listings" extra={<select aria-label="Status" value={status} onChange={e => setStatus(e.target.value as Status | '')}>
+      <option value="pending">Waiting for a check</option><option value="verified">Verified</option><option value="rejected">Rejected</option><option value="archived">Archived</option><option value="">All</option></select>}>
+      {list.error ? <p className="muted">{list.error}</p> : !list.data ? <p className="muted">Loading…</p> : !list.data.items.length ? <p className="muted">None here.</p> :
+        <table className="tbl"><tbody>{list.data.items.map(l => <tr key={l.id}>
+          <td><b>{l.name}</b><div className="small muted">{catName(l.category)} · {l.kind === 'physical' ? l.address : l.url} · {l.price}</div></td>
+          <td><Pill tone={TONE[l.status]}>{l.status}</Pill></td>
+          <td className="row" style={{ gap: 4 }}>
+            {l.status === 'pending' || l.status === 'rejected' ? <button className="btn sm prism" disabled={busy} onClick={() => decide(l, 'verify')}>Verify</button> : null}
+            {l.status === 'pending' || l.status === 'verified' ? <button className="btn sm ghost" disabled={busy} onClick={() => decide(l, 'reject')}>Reject</button> : null}
+            {l.status !== 'archived' ? <button className="btn sm ghost" disabled={busy} onClick={() => decide(l, 'archive')}>Archive</button> : <button className="btn sm ghost" disabled={busy} onClick={() => decide(l, 'restore')}>Restore</button>}
+          </td></tr>)}</tbody></table>}
+    </Card>
+    <Card title="New listing">
+      <p className="small muted">Only real places and courses you have checked. A place needs its full address; an online course needs the exact https link to the course, not a home page.</p>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <select aria-label="Category" value={f.category} onChange={e => setF({ ...f, category: e.target.value })}><option value="">Category…</option>{live.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+        <select aria-label="Kind" value={f.kind} onChange={e => setF({ ...f, kind: e.target.value as 'physical' | 'online' })}><option value="physical">A place</option><option value="online">Online</option></select>
+        <select aria-label="Price" value={f.price} onChange={e => setF({ ...f, price: e.target.value as 'free' | 'paid' | 'external' })}><option value="free">Free</option><option value="paid">Paid</option><option value="external">Priced by them</option></select>
+      </div>
+      <input className="mt" aria-label="Name" placeholder="Name" maxLength={120} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
+      {f.kind === 'physical'
+        ? <input className="mt" aria-label="Full address" placeholder="Full address" maxLength={300} value={f.address} onChange={e => setF({ ...f, address: e.target.value })} />
+        : null}
+      <input className="mt" aria-label="Link" placeholder={f.kind === 'online' ? 'Course link (https)' : 'Website (https, optional)'} maxLength={2000} value={f.url} onChange={e => setF({ ...f, url: e.target.value })} />
+      <input className="mt" aria-label="Summary" placeholder="One line about it" maxLength={200} value={f.summary} onChange={e => setF({ ...f, summary: e.target.value })} />
+      <input className="mt" aria-label="Only for PIN codes" placeholder="Only for these PIN codes (comma separated; empty = everywhere)" value={f.pins} onChange={e => setF({ ...f, pins: e.target.value })} />
+      <button className="btn sm prism mt" disabled={busy || !ready} onClick={add}>Add for checking</button>
+    </Card>
+  </div>;
+}
