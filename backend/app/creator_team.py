@@ -1,7 +1,7 @@
 """Creator team roles (gap L1557, 11 Dec): a creator gives other people a role on their account. features.creatorTeams, OFF by default.
 
-Roles: viewer (sees the account's insights), analyst (viewer + exports the insights), editor (analyst + edits the creator's Drops'
-captions and edit tools through may()). The creator stays the only owner; nobody on the team can post as them, see their messages,
+Roles: viewer (sees the account's insights), analyst (viewer + exports the insights), editor (analyst + the creator's Drops' edit tools: the
+same as a VibeForge editor through vibe_forge.may_edit, i.e. photos and the edit timeline, never the caption or the post itself). The creator stays the only owner; nobody on the team can post as them, see their messages,
 touch money or change the team.
   GET    /me/team                         the creator's team, and the accounts I'm on
   POST   /me/team/invite {userId|handle, role}   the creator; the person gets one notice; max 10 people

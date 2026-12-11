@@ -59,7 +59,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'TravelSettings', label: 'Places and travel', sub: 'What you see about places, in Glow and in Hush', icon: 'compass' },
     { route: 'ChatSecurity', label: 'Lockdown', sub: 'Lock, devices, encryption', icon: 'lock' }, { route: 'ChangeHandle', label: 'New @ID', icon: 'user' }] },
   { key: 'hush-moments', label: 'Zaps', icon: 'camera', module: 'chat', rows: [
-    { route: 'LiveCamera', label: 'Lensbox', sub: 'Camera, tints and Zaps', icon: 'camera', needs: 'liveCamera' }, { route: 'BubbleMojiGallery', label: 'BubbleMoji', icon: 'smile', needs: 'bubbleMojiGallery' }] },
+    { route: 'LiveCamera', label: 'Lensbox', sub: 'Camera, tints and Zaps', icon: 'camera', needs: 'liveCamera' }, { route: 'BubbleMojiGallery', label: 'BubbleMoji', icon: 'smile', needs: 'bubbleMojiGallery' }, { route: 'CreatorTeam', label: 'Creator team', icon: 'users', needs: 'creatorTeams' }] },
   { key: 'hush-help', label: 'Help', icon: 'bulb', module: 'chat', rows: [
     { route: 'ContentHub', label: 'Help & Support', icon: 'bulb' }, { route: 'SpeakUp', label: 'Speak Up', sub: 'Report a problem', icon: 'flag' }] },
   { key: 'hush-settings', label: 'Settings', icon: 'gear', module: 'chat', rows: [
