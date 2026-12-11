@@ -2,18 +2,22 @@
 // (GET /qr/scan/{tok}), then join or ask to join (POST /qr/scan/{tok}). Works for Hoods and Hush groups (#252, #158).
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Ev } from '../../lib/motionEvent';
 import { View, Text, Platform } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CInput, CToggleRow, useCToast, ct } from '../ui';
 import { call, online } from '../../lib/api';
 import { chat } from '../useChat';
 import { pastedLink } from '../../lib/pastedLink';
+import { scanKind } from '../../lib/scanKind';
+import { openIncoming } from '../../lib/links';
+import { useSwitch } from '../../lib/config';
 
 const tokenOf = (s: string) => { const m = s.trim().match(/(?:vibeloop:\/\/qr\/|\/qr\/)?([A-Za-z0-9_-]{10,64})$/); return m ? m[1] : null; };
 type Preview = { kind: 'join' | 'request'; target: { kind: 'town' | 'group'; id: string; name: string; rules?: boolean; members?: number; purpose?: string }; alreadyMember: boolean; expiresAt: number };
 
 export function QrJoin({ navigation, route }: any) {
+  const postQr = useSwitch('postQr'); const sent = useRef('');   // owner 12 Dec (d): the scanner also opens post, Flick and profile links (OFF = join codes only)
   const { toast, show } = useCToast(); const [raw, setRaw] = useState<string>(route?.params?.token ?? ''); const [tok, setTok] = useState<string | null>(route?.params?.token ?? null);
   const [pv, setPv] = useState<Preview | null>(null); const [err, setErr] = useState<string | null>(null); const [rules, setRules] = useState(false); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false);
   const Cam = Platform.OS === 'web' ? null : (() => { try { return require('expo-camera'); } catch { return null; } })();
@@ -34,7 +38,7 @@ export function QrJoin({ navigation, route }: any) {
       <CHeader title={$t("app.chat.screens.QrJoin.scan_to_join", "Scan to join")} sub={$t("app.chat.screens.QrJoin.hoods_and_hush_groups", "Hoods and Hush groups")} />
       {!tok ? <>
         {Cam && perm?.granted ? <View style={{ height: 280, borderRadius: 18, overflow: 'hidden', marginBottom: 12 }}>
-          <Cam.CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={({ data }: any) => { const t = tokenOf(String(data)); if (t) setTok(t); }} />
+          <Cam.CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={({ data }: any) => { const k = scanKind(String(data), postQr); if (k?.kind === 'join') setTok(k.token); else if (k?.kind === 'link' && sent.current !== k.url) { sent.current = k.url; openIncoming(k.url, navigation.navigate); } }} />
         </View> : Cam ? <CBtn title={$t("app.chat.screens.QrJoin.allow_the_camera_to_scan", "Allow the camera to scan")} icon="camera" onPress={() => ask()} /> : null}
         <CInput label={$t("app.chat.screens.QrJoin.or_paste_the_invite_link", "Or paste the invite link")} value={raw} onChangeText={setRaw} autoCapitalize="none" placeholder={$t("app.chat.screens.QrJoin.vibeloop_qr", "vibeloop://qr/…")} />
         <CBtn title={$t("app.chat.screens.QrJoin.open", "Open")} disabled={!other && !tokenOf(raw)} onPress={() => other ? navigation.replace(other.route, other.params) : setTok(tokenOf(raw))} />
