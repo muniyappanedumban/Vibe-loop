@@ -7329,5 +7329,13 @@
   "app.components.ProfileThemeCard.circle": "Round",
   "app.components.ProfileThemeCard.soft": "Soft corners",
   "app.components.ProfileThemeCard.square": "Square",
-  "app.components.ProfileThemeCard.frame": "Photo frame"
+  "app.components.ProfileThemeCard.frame": "Photo frame",
+  "app.screens.StickerStore.bought": "Pack added",
+  "app.screens.StickerStore.title": "Sticker packs",
+  "app.screens.StickerStore.sub": "Packs you buy stay yours, even after they leave the store.",
+  "app.screens.StickerStore.empty": "No sticker packs yet. Check back soon.",
+  "app.screens.StickerStore.owned": "In your stickers",
+  "app.screens.StickerStore.buy": "Buy",
+  "app.screens.StickerStore.not_for_sale": "Not on sale right now.",
+  "app.screens.StickerStore.pay_title": "Sticker pack"
 }
