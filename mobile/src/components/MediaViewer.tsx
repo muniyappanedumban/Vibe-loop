@@ -39,11 +39,11 @@ function Photo({ it, W, H, onFail }: { it: ViewerItem; W: number; H: number; onF
     {need && box ? <View pointerEvents="none" style={[{ position: 'absolute', overflow: 'hidden' }, box]}><LensOverlay lens={lensWith(it.lens, it.recipe, looks)} city={it.city} /><CanvasText stickers={it.stickers} /></View> : null}</>;
 }
 
-function Item({ side, it, v, turn, W, H, top, bottom, onFail, again }: { side?: 'glow' | 'hush'; top: number; bottom: number; it: ViewerItem; v: G.View3; turn: number; W: number; H: number; onFail: () => void; again: number }) {
+function Item({ side, it, v, turn, W, H, top, bottom, onFail, again, fill }: { fill?: boolean; side?: 'glow' | 'hush'; top: number; bottom: number; it: ViewerItem; v: G.View3; turn: number; W: number; H: number; onFail: () => void; again: number }) {
   const looks = useLooksOn();
   const t = { transform: [{ translateX: v.x }, { translateY: v.y }, { rotate: `${v.r}deg` }, { scale: v.k * G.fit(v.r, W, H) }] };
   return <View style={[StyleSheet.absoluteFill, { justifyContent: 'center' }, t]}>
-    {it.kind === 'video' ? <VideoClip key={`${it.key}:${again}`} frame={G.turnedFrame(turn, W, H)} uri={it.uri} side={side} edit={it.edit} lens={lensWith(it.lens, it.recipe, looks)} city={it.city} h={H} fit="contain" sound seek seekBottom={bottom + LY.bar} ctlTop={top + LY.header} active onError={onFail} />
+    {it.kind === 'video' ? <VideoClip key={`${it.key}:${again}`} frame={G.turnedFrame(turn, W, H)} uri={it.uri} side={side} edit={it.edit} lens={lensWith(it.lens, it.recipe, looks)} city={it.city} h={H} fit={fill ? 'cover' : 'contain'} sound seek seekBottom={bottom + LY.bar} ctlTop={top + LY.header} active onError={onFail} />
       : it.photoEdit ? <EditedMedia key={again} uri={it.uri} edit={it.photoEdit} width={W}><CanvasText stickers={it.stickers} /></EditedMedia> : <Photo key={again} it={it} W={W} H={H} onFail={onFail} />}
     {it.over ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { justifyContent: 'center', paddingHorizontal: 18 }]}><Text style={[x.over, { color: it.over.color, marginTop: `${(it.over.y - 0.5) * 60}%` as any }]}>{it.over.text}</Text></View> : null}
   </View>;
@@ -60,6 +60,8 @@ function B({ label, t, on, off, hush, wide }: { label: string; t: string; on: ()
 
 function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: () => void; back: React.MutableRefObject<() => void> }) {
   const { width: W, height: H } = useWindowDimensions(); const ins = useSafeAreaInsets();
+  const vz = useConfig(q => (q.cfg.features as any).viewerVideoZoom === true);   // owner item 12 Dec (OFF): pinch zoom and fit/fill while a video plays
+  const [fill, setFill] = useState(false);
   const [key, setKey] = useState(s.currentKey); const [v, setV] = useState<G.View3>(G.HOME); const [drag, setDrag] = useState({ x: 0, y: 0 });
   const [again, setAgain] = useState(0); const [bad, setBad] = useState<string | null>(null);
   const tried = useRef<string | null>(null); const last = useRef(s.items);
@@ -67,12 +69,12 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
   if (it) last.current = s.items;
   const close = onClose; const label = () => s.label?.(key) ?? counter(s.items, key, s.total, !!s.morePrev || !!s.moreNext);
   const prev = step(s.items, key, -1), next = step(s.items, key, 1);
-  const show = (k: string | null) => { if (!k) return; setKey(k); setV(G.HOME); setDrag({ x: 0, y: 0 }); setBad(null); setAgain(0); tried.current = null; s.onCurrent?.(k); };
+  const show = (k: string | null) => { if (!k) return; setKey(k); setV(G.HOME); setFill(false); setDrag({ x: 0, y: 0 }); setBad(null); setAgain(0); tried.current = null; s.onCurrent?.(k); };
   const go = (by: 1 | -1) => { if (i < 0) { const k = after(last.current, s.items, key, by); return k ? show(k) : close(); } const k = by === 1 ? next : prev; if (k) show(k); else if (by === 1 ? s.moreNext : s.morePrev) (by === 1 ? s.loadNext : s.loadPrev)?.(); };
   const w = wants(s.items, key, s.morePrev, s.moreNext); useEffect(() => { if (w.prev) s.loadPrev?.(); if (w.next) s.loadNext?.(); }, [key, s.items.length, w.prev, w.next]);
   useEffect(() => { if (!s.items.length) close(); }, [s.items.length]);
   const fail = () => { if (!it) return; if (tried.current === it.key || !s.refresh) return setBad(it.key); tried.current = it.key; Promise.resolve(s.refresh(it.key)).then(() => setAgain(n => n + 1)).catch(() => setBad(it.key)); };
-  const zoomable = what === 'media' && it?.kind === 'image';
+  const zoomable = what === 'media' && (it?.kind === 'image' || (vz && it?.kind === 'video'));
   useEffect(() => { back.current = () => { if (G.atHome(v)) close(); else setV(G.HOME); }; return () => { back.current = onClose; }; });
   useEffect(() => { const c = label(); AccessibilityInfo.announceForAccessibility?.(`${it?.kind === 'video' ? 'Video' : 'Photo'}${c ? ` ${c}` : ''}`); }, [key]);
   // A fading item closes the viewer at its time while it is on screen. One that had already expired shows a sentence instead.
@@ -125,7 +127,7 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={[StyleSheet.absoluteFill, { transform: [{ translateX: drag.x }, { translateY: drag.y }] }]} {...pr.panHandlers}>
-        {what === 'media' && it && !note ? <Item side={s.theme} it={it} v={zoomable ? v : G.HOME} turn={v.r} W={W} H={H} top={ins.top} bottom={ins.bottom} onFail={fail} again={again} /> : null}
+        {what === 'media' && it && !note ? <Item side={s.theme} it={it} v={zoomable ? v : G.HOME} turn={v.r} W={W} H={H} top={ins.top} bottom={ins.bottom} onFail={fail} again={again} fill={vz && fill} /> : null}
         {note ? <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', padding: 30, gap: 14 }]}><Text style={x.note}>{what === 'pending' || what === 'failed' ? it?.note ?? note : note}</Text>
           {what === 'tap' && it && s.load ? <B wide hush={hush} label={it.kind === 'video' ? 'Load video' : 'Load photo'} t="Tap to load" on={() => s.load!(it.key)} /> : null}
           {what === 'failed' && it && s.retry ? <B wide hush={hush} label={$t("app.components.MediaViewer.try_sending_again", "Try sending again")} t="Retry" on={() => s.retry!(it.key)} /> : null}
@@ -141,10 +143,11 @@ function Shell({ source: s, onClose, back }: { source: ViewerSource; onClose: ()
       </View>
       <View style={[x.row, { bottom: ins.bottom + LY.edge, justifyContent: 'center', gap: 10 }]} pointerEvents="box-none">
         {many ? <B hush={hush} label={$t("app.components.MediaViewer.previous", "Previous")} t="‹" off={i >= 0 && !prev && !s.morePrev} on={() => go(-1)} /> : null}
-        {what === 'media' && it?.kind === 'video' ? <B hush={hush} label={$t("app.components.MediaViewer.rotate", "Rotate")} t="⟳" on={() => setV(G.quarter)} /> : null}
+        {what === 'media' && it?.kind === 'video' && !zoomable ? <B hush={hush} label={$t("app.components.MediaViewer.rotate", "Rotate")} t="⟳" on={() => setV(G.quarter)} /> : null}
+        {vz && what === 'media' && it?.kind === 'video' ? <B hush={hush} label={fill ? $t("app.components.MediaViewer.fit_video", "Show the whole video") : $t("app.components.MediaViewer.fill_video", "Fill the screen")} t={fill ? '⤡' : '⤢'} on={() => setFill(f => !f)} /> : null}
         {zoomable ? <><B hush={hush} label={$t("app.components.MediaViewer.zoom_out", "Zoom out")} t="−" off={!G.zoomed(v)} on={() => setV(q => G.zoomBy(q, 1 / G.VG.STEP_K, W, H))} /><B hush={hush} label={$t("app.components.MediaViewer.zoom_in", "Zoom in")} t="+" off={v.k >= G.VG.MAX_K} on={() => setV(q => G.zoomBy(q, G.VG.STEP_K, W, H))} />
           <B hush={hush} label={$t("app.components.MediaViewer.rotate", "Rotate")} t="⟳" on={() => setV(G.quarter)} /><B hush={hush} label={$t("app.components.MediaViewer.reset_zoom_and_rotation", "Reset zoom and rotation")} t="1:1" off={G.atHome(v)} on={() => setV(G.HOME)} /></> : null}
-        {zoomable && it && untouched(it.photoEdit, it.edit, it.stickers, it.over, it.lens, it.recipe) ? <Look360 uri={it.uri} side={s.theme} style={{ position: 'relative', left: 0, bottom: 0, minHeight: 44 }} /> : null}
+        {zoomable && it?.kind === 'image' && untouched(it.photoEdit, it.edit, it.stickers, it.over, it.lens, it.recipe) ? <Look360 uri={it.uri} side={s.theme} style={{ position: 'relative', left: 0, bottom: 0, minHeight: 44 }} /> : null}
         {many ? <B hush={hush} label={$t("app.components.MediaViewer.next", "Next")} t="›" off={i >= 0 && !next && !s.moreNext} on={() => go(1)} /> : null}
         {s.vertical ? <><B hush={hush} label={$t("app.components.MediaViewer.previous_post", "Previous post")} t="↑" off={s.vertical.hasDown === false} on={s.vertical.down} /><B hush={hush} label={$t("app.components.MediaViewer.next_post", "Next post")} t="↓" off={s.vertical.hasUp === false} on={s.vertical.up} /></> : null}
       </View>

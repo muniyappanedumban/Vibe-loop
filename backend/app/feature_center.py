@@ -182,6 +182,8 @@ BASE["features"].setdefault("moodTimeline", False); META.setdefault("moodTimelin
 # L1567 (register): a push when a Chat Flame ends tonight. OFF until approved.
 # L1531 (register): proven reports of sealed Hush messages (message franking). OFF until approved.
 # L1514 (register): sealed sender: the server delivers sealed Hush messages without learning who sent them. OFF until approved.
+# Owner item 12 Dec (register): pinch zoom and fit/fill while a video plays in the media viewer. OFF until approved.
+BASE["features"].setdefault("viewerVideoZoom", False); META.setdefault("viewerVideoZoom", ("glow", "vibeloop7", "normal", ["mediaViewer"]))
 BASE["features"].setdefault("sealedSender", False); META.setdefault("sealedSender", ("hush", "vibeloop7", "high", ["e2ee"]))
 BASE["features"].setdefault("messageFranking", False); META.setdefault("messageFranking", ("hush", "vibeloop7", "high", ["e2ee"]))
 BASE["features"].setdefault("flameExpiryPush", False); META.setdefault("flameExpiryPush", ("hush", "vibeloop7", "normal", ["addons.hush.chatStreak"]))

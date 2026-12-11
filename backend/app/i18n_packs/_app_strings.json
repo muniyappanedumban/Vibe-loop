@@ -7352,5 +7352,7 @@
   "app.components.MoodTimelineCard.week_of": "Week of",
   "app.chat.screens.Chats.report_proven": "Report with proof",
   "app.chat.screens.Chats.report_proven_none": "This message can't be proven. Report the person instead.",
-  "app.chat.screens.Chats.report_proven_done": "Reported with proof. Only this message is shared with the safety team."
+  "app.chat.screens.Chats.report_proven_done": "Reported with proof. Only this message is shared with the safety team.",
+  "app.components.MediaViewer.fit_video": "Show the whole video",
+  "app.components.MediaViewer.fill_video": "Fill the screen"
 }
