@@ -81,7 +81,7 @@ function FullVideo({ uri, edit }: { uri: string; edit?: ViewMedia['edit'] }) {
     look(); try { sub = player.addListener('playToEnd', () => { try { player.currentTime = tr.a; safePlay(player); } catch {} }); } catch {}
     return () => { clearTimeout(h); try { sub?.remove(); } catch {} };
   }, [player, tr?.a, tr?.b, edit?.speed]);
-  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls />;
+  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{ enable: false }} />;   // stays in the chat viewer, no system fullscreen hand-off (owner bug 12 Dec)
 }
 /** Pinch to zoom (1×–4×), drag while zoomed, double tap toggles 2× — core PanResponder, no extra native module. */
 export function ZoomImage({ uri, edit }: { uri: string; edit?: any }) {
