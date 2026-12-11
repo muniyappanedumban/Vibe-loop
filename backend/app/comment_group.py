@@ -44,3 +44,24 @@ def to_group(pid: str, cid: str, b: ToGroupIn, u: M.User = Depends(write_limit("
     if not kept: raise HTTPException(409, "Nobody else in this thread can be added")
     people = [x.id for x in kept]
     return create_conv(ConvIn(members=people, title=b.title or None, module="hush"), u, db)
+
+
+# ---------- L754 Creator Room: the creator opens one private Hush group with their accepted creator team (creator_team roles,
+# re-checked now: switch, blocks, age). Uses POST /conv's own rules, like the comment thread above. features.creatorRooms (OFF);
+# needs features.creatorTeams too. L755 project access = the team roles themselves (viewer / analyst / editor). ----------
+BASE["features"].setdefault("creatorRooms", False); META["creatorRooms"] = ("hush", "vibeloop9", "social", [])
+
+
+class RoomIn(BaseModel): title: str | None = Field(default=None, max_length=80)
+
+
+@router.post("/me/team/room")
+def creator_room(b: RoomIn, u: M.User = Depends(write_limit("conv_create")), db: Session = Depends(get_db)):
+    from .realtime import feature
+    from .routes_chat import ConvIn, create_conv
+    from . import creator_team as CT
+    if not feature(db, u, "creatorRooms") or not CT._on(db, u): raise HTTPException(404, "Not available")
+    ids = [r.key.split(":", 1)[1] for r in CT._rows(db, u.id) if (r.value or {}).get("status") == "accepted"]
+    people = [x.id for i in ids if (x := db.get(M.User, i)) and not x.suspended and CT.role_of(db, u.id, x)]
+    if not people: raise HTTPException(409, "Nobody on your team has accepted yet")
+    return create_conv(ConvIn(members=people, title=b.title or "Creator room", module="hush"), u, db)

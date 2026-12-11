@@ -4,7 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { call, online } from '../lib/api';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import { Btn, Card, Chip, Field, Header, Screen } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
 
@@ -16,6 +16,7 @@ const roleWord = (r: Role) => (r === 'viewer' ? $t('app.screens.CreatorTeam.view
 const cleanHandle = (h: string) => h.trim().replace(/^@/, '').slice(0, 40);
 
 export function CreatorTeam() {
+  const roomOn = useSwitch('creatorRooms');   // L754 (OFF = as before)
   const [d, setD] = useState<{ team: Row[]; on: Row[]; max: number } | null>(null); const [err, setErr] = useState<string | null>(null);
   const [handle, setHandle] = useState(''); const [role, setRole] = useState<Role>('viewer'); const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
@@ -35,6 +36,8 @@ export function CreatorTeam() {
             <Btn small kind="ghost" title={$t('app.screens.CreatorTeam.remove', 'Remove')} disabled={busy} onPress={() => go(call('DELETE', `/me/team/${x.id}`), $t('app.screens.CreatorTeam.removed', 'Removed from your team'))} />
           </View>
         </View>)}
+      {roomOn && d?.team.some(x => x.status === 'accepted') ? <Btn small kind="ghost" style={{ marginTop: S.sm }} disabled={busy} title={$t('app.screens.CreatorTeam.room', 'Open a room with your team')}
+        onPress={() => go(call('POST', '/me/team/room', {}), $t('app.screens.CreatorTeam.room_made', 'Room made. It’s in Hush.'))} /> : null}
     </Card>
     <Card style={{ marginTop: S.md }}>
       <Field label={$t('app.screens.CreatorTeam.invite_label', 'Add by @ID')} value={handle} onChangeText={setHandle} autoCapitalize="none" />

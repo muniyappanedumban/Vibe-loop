@@ -13,7 +13,7 @@ export function FormCounts({ id, seen }: { id: string; seen: number }) {
       <tbody>{places(f).map(p => <tr key={p.id}><td>{placeName(p.kind)}</td><td>{num(p.views)}</td><td>{num(p.responses)}</td></tr>)}</tbody></table></div>}</>}</Gate>;
 }
 
-type Lead = { id: string; status: string; note?: string; billing?: { billed: boolean } };
+type Lead = { id: string; status: string; note?: string; billing?: { billed: boolean }; contactShown?: boolean };   // L1452: false = phone/email masked until revealed
 export function LeadStep({ r, busy, set }: { r: Lead; busy: boolean; set: (status: string) => void }) {
   if (beingChecked(r.status)) return <span className="pill pill--warn">Being checked</span>;
   return <select value={r.status} disabled={busy} onChange={e => set(e.target.value)} aria-label="Status">{STEPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>;
@@ -35,6 +35,7 @@ export function LeadTools({ form, r, done }: { form: string; r: Lead; done: () =
       <button className="btn btn--primary" disabled={a.busy || (open === 'report' && !reasonOk(text))}>{open === 'note' ? 'Save note' : 'Ask for a check'}</button>
       <button type="button" className="btn btn--link" onClick={() => setOpen('')}>Cancel</button></form>
     : <div className="row"><button className="btn btn--link" onClick={() => show('note')}>{mine ? 'Edit note' : 'Add note'}</button>
+      {r.contactShown === false && <button className="btn btn--link" disabled={a.busy} onClick={() => a.run(async () => { await api(`${url}/reveal`, { method: 'POST' }); done(); })}>Show phone and email</button>}
       {canReport(r) && <button className="btn btn--link" onClick={() => show('report')}>Not a real enquiry?</button>}
       <button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask(deleteAsk(r), 'Delete')) a.run(async () => { await api(url, { method: 'DELETE' }); done(); }); }}>Delete</button></div>}
     <FormError err={a.err} /></>;
