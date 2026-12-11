@@ -141,10 +141,11 @@ export function ListSkeleton({ rows = 4, label = 'Loading' }: { rows?: number; l
 // (config `motion`), or the phone's Reduce Motion is on. Unknown keys are off (typos never animate).
 import CATALOGUE from './motionCatalogue.json';
 import { placeAllowed, type Row } from './motionAllow';
+import { lowEndNow } from './deviceClass';
 import { allStill, type MotionPicks } from './motionRules';
 import { useSession } from './api';
 const ROWS: Record<string, Row> = Object.fromEntries((CATALOGUE as Row[]).map(r => [r.key, r]));
-export function motionAllowed(cfg: any, key: string, reduced: boolean, picks?: MotionPicks): boolean { return placeAllowed(ROWS[key], cfg, key, reduced, picks); }
+export function motionAllowed(cfg: any, key: string, reduced: boolean, picks?: MotionPicks): boolean { return placeAllowed(ROWS[key], cfg, key, reduced, picks, lowEndNow(cfg)); }
 import { useConfig } from './config';
 import { myPicks, useMyPicks } from './motionPick';
 import { adminStill } from './motionAllow';

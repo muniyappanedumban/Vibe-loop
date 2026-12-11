@@ -22,3 +22,9 @@ test('heavy motion: still on a low-end phone unless the admin allows it; normal 
   assert.equal(placeAllowed(light, {}, 'x.light', false, undefined, true), true);
   assert.equal(placeAllowed(heavy, { motion: { heavyLowEnd: true } }, 'x.heavy', true, undefined, true), false);   // Reduce Motion still wins
 });
+
+import { isLowEndFrom } from '../src/lib/deviceClass.ts';
+test('R190 low-end: under 3 GB or before 2018; unknown = not low-end', () => {
+  const G = 1024 ** 3;
+  assert.deepEqual([isLowEndFrom(2 * G, 2022), isLowEndFrom(4 * G, 2016), isLowEndFrom(4 * G, 2021), isLowEndFrom(null, null), isLowEndFrom(0, 0), isLowEndFrom(undefined, 2019)], [true, true, false, false, false, false]);
+});
