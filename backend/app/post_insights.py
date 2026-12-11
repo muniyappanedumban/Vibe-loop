@@ -117,7 +117,7 @@ def _insights(db: Session, u: M.User, p: M.Post) -> dict:
                     "total": {"reach": k(tot), "engagement": k(eng), "saves": k(saves)},
                     "followsAfterView": k(fav), "sources": {s or "other": k(n) for s, n in src.items()},
                     "states": shown})          # 50+ viewers, states with 5+ of them, each coarse; no "other" remainder (it would be exact)
-    return {"postId": p.id, "publishedAt": t0, "windows": out,
+    return {"postId": p.id, "publishedAt": t0, "windows": out, "asOf": now,      # L1674: when these were counted (kept up to 10 min)
             "method": "Reporting windows after publish, not promised delivery. People counts are coarse (multiples of 5; under 5 = 'fewer than 5'); "
                       "a window that adds fewer than 5 people shows the earlier numbers. Reach counts each person once. Follows within 24 h after a view. IST clock."}
 
@@ -142,7 +142,7 @@ def _growth(db: Session, u: M.User, days: int) -> dict:
     both = union(select(o.c.v), select(pd.c.v)).subquery(); only_paid = select(pd.c.v).except_(select(o.c.v)).subquery()
     top = [pid for pid, _ in db.execute(select(M.PostReaction.post_id, func.count()).where(M.PostReaction.post_id.in_(mine), M.PostReaction.at >= since)
                                         .group_by(M.PostReaction.post_id).order_by(func.count().desc()).limit(5)).all()]
-    return {"days": days, "followers": [{"day": d, "net": k(n)} for d, n in sorted(per.items())], "reach7d": k(_count(db, union(select(o7.c.v), select(p7.c.v)).subquery())),
+    return {"asOf": M.now_ms(), "days": days, "followers": [{"day": d, "net": k(n)} for d, n in sorted(per.items())], "reach7d": k(_count(db, union(select(o7.c.v), select(p7.c.v)).subquery())),
             "topPosts": top, "organicVsPaid": {"organic": k(_count(db, o)), "paid": _paid(_count(db, only_paid), few), "total": k(_count(db, both))},
             "method": "New followers per India day (unfollows aren't recorded, so 'net' = new). Coarse counts (multiples of 5; under 5 = 'fewer than 5'). "
                       "Paid = people reached only by boosts or sponsored posts."}
