@@ -39,9 +39,8 @@ def showable(db: Session, p: M.Post | None, viewer: M.User) -> bool:
     from .leaving import blocked_between, gone_for
     from .routes_feed import can_see
     if not p or p.hidden or p.publish_at or p.audience != "public" or not allowed(db, p): return False
-    from .adult import is_minor
     a = db.get(M.User, p.author_id)
-    if not a or gone_for(viewer, a) or is_private(a) or is_minor(a): return False      # never a minor's Drop
+    if not a or gone_for(viewer, a) or is_private(a): return False      # a minor's public Drop may be reposted, always credited (owner, 5 Dec)
     if a.id != viewer.id and blocked_between(db, viewer.id, a.id): return False
     return can_see(db, p, viewer)
 
@@ -101,7 +100,7 @@ def repost_of(pid: str, u: M.User = Depends(current_user), db: Session = Depends
 
 @router.get("/posts/{pid}/repost-info")
 def repost_info(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    """What the app may offer this viewer for a Drop: canRepost is false for their own Drop, reposts off, a minor author or a block."""
+    """What the app may offer this viewer for a Drop: canRepost is false for their own Drop, reposts off, a private account or a block."""
     _on(db, u)
     from .routes_feed import viewable_post
     p = viewable_post(db, pid[:40], u)
