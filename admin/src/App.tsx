@@ -119,6 +119,7 @@ import { VibeMojiPicture } from './pages/VibeMojiPicture';
 import { VIBEMOJI, VIBEMOJI_CATEGORIES, REACTIONS, vibemojiSvg } from './vibemoji';
 import { SECTIONS, ALL_FEATURES } from './features';
 import { PRD, PRD_GROUPS } from './prd';
+import { themeStudioRetired } from './skylineAdmin';
 import { NAV_GROUPS, HELP, HIDDEN_PAGES, groupOf, loadFavs, saveFavs } from './nav';
 import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
@@ -3183,11 +3184,12 @@ function Console() {
   const me = getUser();
   const mp = useApi<MyPerms>('/admin/me/permissions');
   const can = (k: string) => !PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => !!mp.data?.perms.includes(x));   // a|b: either
-  const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k));
   // Admin Manager V2: the server switch adminLayoutV2 (config base features, OFF unless the owner turns it on). Strict: only true counts.
   const layers = useApi<LayersRes>('/admin/config/layers'); const v2 = layers.data?.layers.base?.features?.adminLayoutV2 === true;
+  const retired = themeStudioRetired(layers.data?.layers.base as Parameters<typeof themeStudioRetired>[0]);   // R190: Theme Studio retires when Skyline is on for all and the older designs are off
+  const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k) && !(k === 'themes' && retired));
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
-  const View = VIEWS[slug];
+  const View = slug === 'themes' && retired ? VIEWS.appearance : VIEWS[slug];   // an old link to Theme Studio opens Appearance
   const title = PAGES.find(p => p[0] === slug)![1];
   const badge: Partial<Record<Slug, number>> = { moderation: ov.data?.openReports, payouts: ov.data?.pendingPayouts, privacy: ov.data?.pendingPrivacy };
   return <RouteCtx.Provider value={route}><ToastCtx.Provider value={setToast}>
