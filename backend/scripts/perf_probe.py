@@ -1,4 +1,4 @@
-"""Perf probe (R185 §10 / R187 §26), NOT committed: copied into backend/tests as test_zz_perf_probe.py for one run.
+"""Perf probe (R185 §10 / R187 §26). Not part of the test suite: copy it into backend/tests as test_zz_perf_probe.py for one run, then remove it.
 Seeds N_USERS followed people with posts and one live Blink each, then times /feed, /bootstrap (Blink tray) and /search/all
 as riya: 5 warm-up calls, then RUNS timed calls; p50/p95 in ms and SQL statements per request."""
 import json, os, statistics, time
@@ -11,6 +11,9 @@ OUT = os.environ.get("PP_OUT", "/tmp/perf_probe.json")
 
 
 def _seed(rid):
+    from sqlalchemy.engine import make_url
+    name = make_url(os.environ.get("DATABASE_URL", "")).database or ""
+    if "test" not in name: raise SystemExit(f"perf_probe seeds 10k rows: DATABASE_URL must name a test database, not {name!r}")
     db = SessionLocal(); now = int(time.time() * 1000)
     riya = db.get(M.User, rid)
     tpl = {c.name: getattr(riya, c.key) for c in M.User.__table__.columns}
