@@ -1,7 +1,8 @@
 """L1566 Glow-to-Hush bridge (features.commentToGroup, OFF): the author of a post turns one comment thread into a private Hush group.
   POST /posts/{pid}/comments/{cid}/to-group {title?}  -> the new group (as POST /conv)
 Who: the post's author only. Members: the author of the comment and of its replies (held comments and people who left don't count),
-at most limits.maxGroupSize. Every rule of POST /conv holds: blocks, "only friends may message me", and a group request for anyone
+at most limits.maxGroupSize. Somebody blocked with the author or with an earlier member, and an under-18 with an adult who isn't a
+friend (adult.may_meet), is left out quietly, so the author learns of no block. Every rule of POST /conv holds: blocks, "only friends may message me", and a group request for anyone
 who isn't a friend yet; so nobody is put in a chat they didn't agree to."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -33,6 +34,13 @@ def to_group(pid: str, cid: str, b: ToGroupIn, u: M.User = Depends(write_limit("
     rows = db.scalars(select(M.Comment.by).where(M.Comment.post_id == p.id, M.Comment.held == False,   # noqa: E712
                                                  or_(M.Comment.id == root.id, M.Comment.reply_to == root.id)).order_by(M.Comment.at)).all()
     people = [i for i in dict.fromkeys(rows) if i != u.id]
-    people = [i for i in people if (x := db.get(M.User, i)) and not x.suspended and not gone_for(u, x)]
-    if not people: raise HTTPException(409, "Nobody else is in this thread")
+    people = [x for i in people if (x := db.get(M.User, i)) and not x.suspended and not gone_for(u, x)]
+    from .adult import may_meet
+    blocks = {(a, t) for a, t in db.execute(select(M.Edge.user_id, M.Edge.target).where(M.Edge.kind == "block", M.Edge.user_id.in_([u.id, *[x.id for x in people]]))).all()}
+    apart = lambda a, b: (a.id, b.id) in blocks or (b.id, a.id) in blocks or not may_meet(db, a, b)      # noqa: E731
+    kept: list[M.User] = []
+    for x in people:      # in thread order; someone blocked with, or (an under-18 and an adult who aren't friends) someone already in, is left out quietly, never named
+        if not apart(u, x) and not any(apart(k, x) for k in kept): kept.append(x)
+    if not kept: raise HTTPException(409, "Nobody else in this thread can be added")
+    people = [x.id for x in kept]
     return create_conv(ConvIn(members=people, title=b.title or None, module="hush"), u, db)

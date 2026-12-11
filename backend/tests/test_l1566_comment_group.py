@@ -24,3 +24,16 @@ def test_off_by_default_then_only_the_author_makes_a_group_of_the_thread(client,
     g = r.json(); assert g["title"] == "Trek crew"
     ids = [m["id"] if isinstance(m, dict) else m for m in g["members"]]
     assert all(client.get("/me", headers=h).json()["id"] in ids for h in (a, b))      # the commenter and the one who replied
+
+
+def test_a_block_inside_the_thread_drops_that_person_quietly(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "commentToGroup", True)
+    pid, cid, a, b = _thread(client, riya)
+    aid, bid = (client.get("/me", headers=h).json()["id"] for h in (a, b))
+    assert client.post(f"/edges/block/{aid}", headers=b).status_code == 200
+    try:
+        r = client.post(f"/posts/{pid}/comments/{cid}/to-group", headers=riya, json={})
+        assert r.status_code == 200, r.text
+        ids = [m["id"] if isinstance(m, dict) else m for m in r.json()["members"]]
+        assert aid in ids and bid not in ids and "block" not in r.text.lower()
+    finally: client.post(f"/edges/block/{aid}", headers=b, json={"on": False})
