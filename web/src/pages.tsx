@@ -886,9 +886,10 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
         <h2>Add funds</h2>
         <p className="muted small">Prepaid ad credit for your own Glow campaigns only — not transferable and can’t be cashed out. Your wallet is credited only after the payment provider confirms the payment to our server (closing the payment page doesn’t charge twice; retrying reuses nothing that was paid). Test mode until VibeLoop enables live payments.</p>
         <div className="row">
-          <Field label="Amount (₹)" hint={adv.policy ? `Minimum ${rupees(adv.policy.minTopup)}` : undefined}><input type="number" min={1} step="1" value={amt} onChange={e => setAmt(e.target.value)} /></Field>
+          <Field label="Amount (₹)"><input type="number" min={1} step="1" value={amt} onChange={e => setAmt(e.target.value)} /></Field>
           <button className="btn btn--primary" disabled={top.busy || adv.status !== 'verified'} onClick={topup}>{top.busy ? 'Opening checkout…' : `Pay ${rupees(Math.round(Number(amt) * 100) || 0)}`}</button>
         </div>
+        {adv.policy && <p className="muted small">Minimum {rupees(adv.policy.minTopup)}</p>}
         {adv.status !== 'verified' && <p className="small">Available once your business is verified.</p>}
         {promoOn.data && <form className="row" onSubmit={e => { e.preventDefault(); redeem(); }}>
           <Field label="Promo code" hint="Ad credit from VibeLoop. It pays for ads only and can’t be refunded or cashed out."><input value={code} onChange={e => setCode(e.target.value)} maxLength={40} autoComplete="off" /></Field>
