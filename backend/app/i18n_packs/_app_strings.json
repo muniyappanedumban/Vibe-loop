@@ -7341,5 +7341,7 @@
   "app.chat.screens.Parity.switch_to_video": "Switch to video",
   "app.components.PostSelfie.failed": "That didn’t send",
   "app.components.PostSelfie.react": "React with a selfie",
-  "app.components.PostSelfie.sent": "Selfie sent to them in Hush"
+  "app.components.PostSelfie.sent": "Selfie sent to them in Hush",
+  "app.chat.screens.People.hood_reported": "Thanks. Our team will look at this Hood.",
+  "app.chat.screens.People.report_hood": "Report this Hood"
 }
