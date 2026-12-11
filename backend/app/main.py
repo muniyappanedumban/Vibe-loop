@@ -264,6 +264,7 @@ from . import vibe_circle; app.include_router(vibe_circle.router)  # R167.5 Vibe
 from . import vibe_link; app.include_router(vibe_link.router)  # R167.13 VibeLink (features.vibeLink OFF)
 from . import settings_registry; app.include_router(settings_registry.router)  # R168 VibeControl home + settings registry (features.vibeControl OFF)
 from . import invite_links; app.include_router(invite_links.router)  # L281 invite attribution (features.inviteAttribution OFF)
+from . import push_lang  # noqa: F401  L305 pushes in the person's reviewed language (features.pushInLanguage OFF)
 from . import hush_business; app.include_router(hush_business.router)  # R169 Hush Business (features.hushBusiness OFF)
 from . import routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed
 for _r in (routes_profile, routes_uploads, routes_promos, routes_micro, routes_feed): app.include_router(_r.router)

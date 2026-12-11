@@ -1,0 +1,42 @@
+"""L305: a push is sent in the person's language only while both switches are on and the pack is reviewed; otherwise English, unchanged."""
+import pytest
+from app import models as M, i18n_packs
+from app.cache import cache
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app.push_lang import localise
+
+PACK = {"meta": {"reviewed": True}, "strings": {}, "push": {"New message": "नया संदेश", "Your sign-in code": "आपका साइन-इन कोड"}}
+
+
+@pytest.fixture()
+def hi(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    monkeypatch.setattr(i18n_packs, "pack", lambda code: PACK if code == "hi" else {"meta": {}, "strings": {}})
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); was = u.settings; u.settings = {**(u.settings or {}), "lang": "hi"}; db.commit()
+    yield monkeypatch
+    with SessionLocal() as db: db.get(M.User, "usr_riya").settings = was; db.commit()
+    cache.clear()
+
+
+def say(title, body):
+    with SessionLocal() as db: return localise(db, db.get(M.User, "usr_riya"), title, body)
+
+
+def test_off_by_default_stays_english(hi):
+    assert BASE["features"]["pushInLanguage"] is False
+    assert say("New message", "Your sign-in code") == ("New message", "Your sign-in code")
+
+
+def test_on_with_a_reviewed_pack_translates_known_lines_only(hi):
+    hi.setitem(BASE["features"], "pushInLanguage", True); hi.setitem(BASE["features"], "languagePacks", True); cache.clear()
+    assert say("New message", "Riya sent a photo") == ("नया संदेश", "Riya sent a photo")
+
+
+@pytest.mark.parametrize("why", ["packs off", "machine draft"])
+def test_never_from_a_draft_or_while_packs_are_off(hi, why):
+    hi.setitem(BASE["features"], "pushInLanguage", True); hi.setitem(BASE["features"], "languagePacks", why != "packs off"); cache.clear()
+    if why == "machine draft": hi.setattr(i18n_packs, "pack", lambda code: {**PACK, "meta": {"reviewed": False}})
+    assert say("New message", "x") == ("New message", "x")
