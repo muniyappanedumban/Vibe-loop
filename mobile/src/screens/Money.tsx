@@ -45,10 +45,11 @@ import { publishOnline, payoutOnline } from '../lib/sync';
 
 /** Hold-to-sign: the explicit human approval step that mints a one-time token. */
 function SignButton({ title, onSigned, disabled }: { title: string; onSigned: () => void; disabled?: boolean }) {
+  const skyOn = useSwitch('skyline');      // R190: no green under Skyline (money is the module's blue); OFF = today's green
   const [holding, setHolding] = useState(false);
   return (
     <Pressable disabled={disabled} delayLongPress={900} onPressIn={() => setHolding(true)} onPressOut={() => setHolding(false)} onLongPress={() => { setHolding(false); onSigned(); }} accessibilityRole="button" accessibilityLabel={title} style={{ opacity: disabled ? 0.4 : 1 }}>
-      <LinearGradient colors={holding ? ['#2FB67C', '#2FB67C'] : (PRISM as any)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sign}>
+      <LinearGradient colors={holding ? (skyOn ? [C.money, C.money] : ['#2FB67C', '#2FB67C']) : (PRISM as any)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.sign}>
         <Icon name="fingerprint" color={holding ? C.ink : '#fff'} size={22} />
         <Text style={{ color: holding ? C.ink : '#fff', fontWeight: '700', fontSize: 15 }}>{holding ? 'Keep holding…' : title}</Text>
       </LinearGradient>
