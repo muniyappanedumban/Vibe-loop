@@ -123,7 +123,7 @@ function SkyPreview({ mod, mode, off }: { mod: SkyMod; mode: SkyMode; off: boole
     <div title={`${L[mod]} · ${L[mode]}${off ? ' (off: people can\'t pick it)' : ''}`} style={{ opacity: off ? 0.45 : 1, width: 168, borderRadius: 14, padding: 10, background: previewGround(mod, mode), border: '1px solid var(--line)' }}>
       <div style={{ background: t.surface, border: `1px solid ${t.line}`, borderRadius: 12, padding: 10, backdropFilter: mode === 'glass' ? 'blur(20px)' : undefined }}>
         <div style={{ color: t.ink, fontWeight: 800, fontSize: 13 }}>{L[mod]} · {L[mode]}{off ? ' · off' : ''}</div>
-        <div style={{ color: t.inkSoft, fontSize: 11, margin: '4px 0 8px' }}>Ananya posted a new Glow</div>
+        <div style={{ color: t.inkSoft, fontSize: 11, margin: '4px 0 8px' }}>{mod === 'hush' ? 'Ananya sent you a message' : 'Ananya posted a new Glow'}</div>
         <div style={{ borderRadius: 999, padding: '5px 0', textAlign: 'center', fontSize: 11, fontWeight: 700, color: mode === 'light' ? '#FFFFFF' : SKY[mod].dark.bg, background: `linear-gradient(135deg, ${t.grad[0]}, ${t.grad[1]})` }}>Follow</div>
         <div style={{ color: t.accent, fontSize: 11, marginTop: 6, fontWeight: 600 }}>See profile</div>
       </div>
