@@ -375,6 +375,7 @@ def loop(stop: threading.Event, every_sec: int = 15):
             with SessionLocal() as db:
                 drain_pending(db); n += 1
                 if n % 4 == 0: run_due(db)
+                from .rji_studio import run_studio; run_studio(db)
         except Exception: log.exception("rji loop")
 
 

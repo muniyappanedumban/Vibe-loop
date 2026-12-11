@@ -49,6 +49,8 @@ def missed(db: Session, c: M.Call):
     from .vault_privacy import hides
     caller = db.get(M.User, c.caller_id); who = "" if hides(db, c.callee_id, c.caller_id) else f" from {caller.name if caller else 'someone'}"
     chat_notice(db, c.callee_id, "call", f"Missed {'video' if c.media == 'video' else 'voice'} call{who}", "", "Calls", {"callId": c.id})
+    db.commit()
+    from .rji_phone import on_missed; on_missed(db, c)      # RJI AI auto-answer in chat (rjiPhone + the person's calls switch); never raises
 
 def sweep(db: Session) -> int:
     """Nobody answered and neither phone said so (no battery, no network): the person still hears about the missed call. Runs every few seconds (chat_due.due_loop)."""

@@ -82,7 +82,7 @@ GUARD = {"chat": ("chat", "documents"), "voice": ("voice",), "autoReply": ("auto
          "avatarVideo": ("avatarVideo",), "voiceClone": ("voiceClone",), "autoAnswer": ("autoAnswer",), "support": ("support",), "shield": ("shield",)}
 ACTS = ("medium", "high")           # risks that "pause all" stops
 DEFAULT_SETTINGS = {"switches": {k: (k in ("chat", "voice", "voiceReplies", "scheduling", "memory", "notifications", "support", "video", "shield")) for k in USER_SWITCHES},
-                    "approval": "approve", "paused": False, "lang": "en-IN", "voice": "", "model": "auto",
+                    "approval": "approve", "paused": False, "lang": "en-IN", "voice": "", "model": "auto", "awayText": "",
                     "autoDetect": True, "saveVoiceTranscripts": False, "speechRate": 1.0}      # R192 voice: the other side's language may override lang per conversation; voice turns are kept only with consent
 NS = "rji"
 
@@ -179,6 +179,7 @@ class SettingsIn(BaseModel):
     approval: Literal["suggest", "approve", "auto"] | None = None
     lang: str | None = Field(default=None, max_length=10); voice: str | None = Field(default=None, max_length=40); model: str | None = Field(default=None, max_length=40)
     autoDetect: bool | None = None; saveVoiceTranscripts: bool | None = None; speechRate: float | None = Field(default=None, ge=0.5, le=2.0)
+    awayText: str | None = Field(default=None, max_length=300)      # what RJI says for a missed call (autoAnswer); empty = the default in the caller's language
 
 @router.get("/rji/settings")
 def get_settings(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -194,7 +195,7 @@ def put_settings(b: SettingsIn, u: M.User = Depends(current_user), db: Session =
         bad = [k for k in b.switches if k not in USER_SWITCHES]
         if bad: raise HTTPException(422, f"unknown switch {bad[0]}")
         v["switches"] = {**(v.get("switches") or {}), **b.switches}
-    for k in ("approval", "lang", "voice", "model", "autoDetect", "saveVoiceTranscripts", "speechRate"):
+    for k in ("approval", "lang", "voice", "model", "autoDetect", "saveVoiceTranscripts", "speechRate", "awayText"):
         if getattr(b, k) is not None: v[k] = getattr(b, k)
     row.value = v; audit(db, u.handle, "rji.settings", ",".join(sorted(b.switches or {})) or "prefs"); db.commit()
     return settings_of(db, u)

@@ -16,6 +16,7 @@ What is real here, and what is not:
 import re
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
@@ -144,3 +145,52 @@ def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("confi
         if bad: raise HTTPException(422, f"Not an allowed link scheme: {', '.join(bad)}")
         v["apps"] = {k.strip().lower()[:30]: x.strip()[:120] for k, x in b.apps.items()}
     row.value = v; audit(db, staff.handle, "rji.phone.config", ",".join(k for k in ("wakeWords", "actions", "upiMaxRupees", "apps") if getattr(b, k) is not None)); db.commit(); return admin_get(db)
+
+
+# ---- auto call accept (owner: "auto call accept and message … AI voice call speaking") -------------------------------------------------------
+# VibeLoop calls are WebRTC between two phones; the server carries no audio, so RJI cannot "pick up" and talk inside the call without a media
+# server (not built, needs the owner's yes). What is real: when a call to the person is MISSED or they are on do-not-disturb and their
+# "calls" switch (autoAnswer) is on, RJI replies in the caller's chat at once, in the caller's language, with the disclosure, the person's
+# away text and, where a Piper voice exists, a spoken voice note of it; the caller's answer lands in the inbox like any auto-reply. Pro+.
+AWAY = {"en": "{name} cannot take the call right now. Tell me what it is about and I will pass it on.", "hi": "{name} अभी कॉल नहीं ले सकते। बताइए किस बारे में है, मैं उन्हें बता दूँगा।",
+        "hi-Latn": "{name} abhi call nahi le sakte. Bataiye kis baare mein hai, main unhe bata dunga.", "ta": "{name} இப்போது அழைப்பை எடுக்க முடியாது. என்ன விஷயம் என்று சொல்லுங்கள், நான் தெரிவிக்கிறேன்.",
+        "te": "{name} ఇప్పుడు కాల్ తీసుకోలేరు. విషయం చెప్పండి, నేను తెలియజేస్తాను.", "kn": "{name} ಈಗ ಕರೆ ಸ್ವೀಕರಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. ವಿಷಯ ಹೇಳಿ, ನಾನು ತಿಳಿಸುತ್ತೇನೆ.", "ml": "{name} ഇപ്പോൾ കോൾ എടുക്കാൻ കഴിയില്ല. കാര്യം പറയൂ, ഞാൻ അറിയിക്കാം.",
+        "mr": "{name} आता कॉल घेऊ शकत नाहीत. काय विषय आहे सांगा, मी कळवतो.", "bn": "{name} এখন কল ধরতে পারছেন না। কী বিষয়ে বলুন, আমি জানিয়ে দেব।", "gu": "{name} હમણાં કૉલ લઈ શકતા નથી. શું વિષય છે કહો, હું જણાવી દઈશ.",
+        "pa": "{name} ਹੁਣ ਕਾਲ ਨਹੀਂ ਲੈ ਸਕਦੇ। ਦੱਸੋ ਕਿਸ ਬਾਰੇ ਹੈ, ਮੈਂ ਦੱਸ ਦਿਆਂਗਾ।", "or": "{name} ଏବେ କଲ୍ ନେଇପାରିବେ ନାହିଁ। କଣ ବିଷୟ କୁହନ୍ତୁ, ମୁଁ ଜଣାଇଦେବି।"}
+
+def on_missed(db, c) -> bool:
+    """From calls.missed, after the row says missed. Never raises. True when RJI replied."""
+    try:
+        from . import models as M
+        from .realtime import feature
+        from .rji_ai import gate, settings_of
+        from .rji_lang import base, disclosure
+        from .routes_chat import add_message, open_dm, publish_msg
+        from .v2common import blocked_between
+        from .vault_privacy import hides
+        callee = db.get(M.User, c.callee_id); caller = db.get(M.User, c.caller_id)
+        if not callee or not caller or feature(db, callee, "rjiPhone") is not True: return False
+        s = settings_of(db, callee)
+        if not s["switches"].get("calls") or s.get("paused"): return False
+        try: g = gate(db, callee, "autoAnswer", risk="medium", count=False, switches=False)      # the "calls" switch and the pause were checked above
+        except Exception: return False
+        if blocked_between(db, callee.id, caller.id) or hides(db, callee.id, caller.id): return False
+        conv = open_dm(db, callee, caller)
+        last = db.scalar(select(M.ChatMsg.at).where(M.ChatMsg.conv_id == conv.id, M.ChatMsg.sender == callee.id, M.ChatMsg.meta["auto"].as_string() == "rji-call").order_by(M.ChatMsg.at.desc()).limit(1))
+        if last and M.now_ms() - last < 1_800_000: return False        # once per half hour per caller
+        lang = base(((caller.settings or {}).get("lang")) or (caller.profile or {}).get("lang") or s.get("lang") or "en")
+        text = disclosure(lang, callee.name or callee.handle) + " " + (s.get("awayText") or AWAY.get(lang, AWAY["en"]).format(name=callee.name or callee.handle))
+        with db.begin_nested(): m = add_message(db, conv, callee, "text", text, meta={"auto": "rji-call", "lang": lang, "callId": c.id})
+        spoken = None
+        if s["switches"].get("voiceReplies", True):
+            from .rji_voice import _piper
+            if url := _piper(db, callee, text, lang):
+                mid = url.split("?")[0].split("/")[-1].split(".")[0]
+                with db.begin_nested(): spoken = add_message(db, conv, callee, "audio", "", attachment={"url": f"/media/{mid}.wav", "mime": "audio/wav", "kind": "audio", "name": "rji-ai.wav"}, meta={"auto": "rji-call", "lang": lang})
+        from .security import audit
+        audit(db, callee.handle, "rji.act", f"autoAnswer call {c.id} lang={lang} tier={g['tier']}"); db.commit()
+        publish_msg(db, conv, m)
+        if spoken: publish_msg(db, conv, spoken)
+        return True
+    except Exception:
+        db.rollback(); import logging; logging.getLogger("vibeloop.rji").exception("rji auto-answer"); return False
