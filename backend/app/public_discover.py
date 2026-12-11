@@ -108,10 +108,17 @@ def communities(req: Request, db: Session = Depends(get_db)):
 # ---------------- embeds
 def embeddable(p: M.Post | None, u: M.User | None) -> bool: return S._post_ok(p) and S.indexable_user(u) and shown(u)
 
+EMBED_OFF = "embed_off"      # L1468 (11 Dec): the author turns embedding off for one Drop; KV key = the post id, erased with the Drop (BY_POST)
+
+
+def embed_allowed(db: Session, p: M.Post | None, u: M.User | None) -> bool:
+    """embeddable(), and the author hasn't turned embedding off for this Drop."""
+    return embeddable(p, u) and db.get(M.KV, (EMBED_OFF, p.id)) is None
+
 
 def snippet(req: Request, db: Session, p: M.Post, u: M.User) -> str:
     """The code to copy, on the Drop's own page."""
-    if not embed_on(db) or not embeddable(p, u): return ""
+    if not embed_on(db) or not embed_allowed(db, p, u): return ""
     code = f'<iframe src="{S.cfg(req)["base"]}/embed/p/{p.id}" width="400" height="560" style="border:0" loading="lazy" title="VibeLoop Drop"></iframe>'
     return f"<details class='card'><summary>Put this Drop on your website</summary><p><code>{E(code)}</code></p></details>"
 
@@ -119,7 +126,7 @@ def snippet(req: Request, db: Session, p: M.Post, u: M.User) -> str:
 @router.get("/embed/p/{pid}", response_class=HTMLResponse)
 def embed(pid: str, req: Request, db: Session = Depends(get_db)):
     p = db.get(M.Post, pid[:40]) if embed_on(db) else None; u = db.get(M.User, p.author_id) if p else None
-    ok = embeddable(p, u); c = S.cfg(req)
+    ok = embed_allowed(db, p, u); c = S.cfg(req)
     if not ok: inner = "<p>This Drop isn't available.</p>"
     else:
         poster = _poster(p) if p.media_kind == "video" else None
