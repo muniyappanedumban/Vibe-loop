@@ -1,3 +1,4 @@
+import { noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import { useSectionOn } from '../lib/useSection';
 import React, { useState } from 'react';
@@ -67,7 +68,7 @@ export function Memory({ navigation }: any) {
   const [txt, setTxt] = useState('');
   const { toast, show } = useToast();
   const scored = st.loops.map(l => ({ l, sc: loopScore(l) })).filter(x => x.sc !== null);
-  const topics = topicsOf(st.loops); const colors = [C.violet, '#14B88D', C.pink, C.tangerine, '#6B6785'];
+  const topics = topicsOf(st.loops); const colors = [C.violet, noGreen('#14B88D'), C.pink, C.tangerine, '#6B6785'];
   const nodes = [{ x: 150, y: 110, r: 34, label: 'You', c: C.ink }, ...topics.map((t, i) => ({ ...t, c: colors[i] }))];
   return (
     <View style={{ flex: 1 }}>

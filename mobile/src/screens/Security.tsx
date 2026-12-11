@@ -1,5 +1,6 @@
 // Login safety screens: Security center, Two-factor (authenticator + recovery codes), Devices, Account activity.
 // All data comes from the server (/me/2fa, /me/sessions, /me/security-events); admin switches live in app-config.security.
+import { noGreen } from '../theme/skylineTheme';
 import { Mo } from '../lib/motionKit';
 import { Ev, Leaving, useLeave } from '../lib/motionEvent';
 import { usePulled } from '../lib/usePulled';
@@ -43,7 +44,7 @@ export function SecurityCenter({ navigation }: any) {
       <Fx on={moEnter} kind="rise"><Header title={$t("app.screens.Security.login_security", "Login & security")} sub={$t("app.screens.Security.keep_your_id_yours", "Keep your @ID yours")} /></Fx>
       <Card>
         {sec.twoFactor !== false || mfa?.enabled ? <Row icon="lock" title={$t("app.screens.Security.two_factor_sign_in", "Two-factor sign-in")} sub={mfa ? (mfa.enabled ? `On · ${mfa.recoveryCodesLeft} recovery codes left` : 'Off · add an authenticator app') : '…'}
-          right={mfa ? <Fx on={moTick} kind="pop" changesOnly trigger={mfa.enabled}><Tag label={mfa.enabled ? 'ON' : 'OFF'} color={mfa.enabled ? '#0D795C' : C.inkSoft} bg={mfa.enabled ? C.mintSoft : C.line} /></Fx> : undefined} onPress={() => navigation.navigate('TwoFactor')} /> : null}
+          right={mfa ? <Fx on={moTick} kind="pop" changesOnly trigger={mfa.enabled}><Tag label={mfa.enabled ? 'ON' : 'OFF'} color={mfa.enabled ? noGreen('#0D795C') : C.inkSoft} bg={mfa.enabled ? C.mintSoft : C.line} /></Fx> : undefined} onPress={() => navigation.navigate('TwoFactor')} /> : null}
         {sec.sessionList !== false ? <Row icon="layers" title={$t("app.screens.Security.your_devices", "Your devices")} sub={$t("app.screens.Security.see_where_you_re_signed_in_and_sign_devi", "See where you're signed in and sign devices out")} onPress={() => navigation.navigate('Devices')} /> : null}
         <Row icon="clock" title={$t("app.screens.Security.account_activity", "Account activity")} sub={$t("app.screens.Security.sign_ins_new_devices_and_security_change", "Sign-ins, new devices and security changes")} onPress={() => navigation.navigate('AccountActivity')} />
         <Row icon="link" title={$t("app.screens.Security.sign_in_email", "Sign-in email")} sub={$t("app.screens.Security.change_the_email_you_sign_in_with_codes_", "Change the email you sign in with (codes to old + new inbox)")} onPress={() => navigation.navigate('ChangeEmail')} />
@@ -153,7 +154,7 @@ export function Devices({ navigation }: any) {
         <Header title={$t("app.screens.Security.your_devices", "Your devices")} sub={$t("app.screens.Security.where_your_id_is_signed_in", "Where your @ID is signed in")} />
         {!d ? <Loading err={err} retry={reload} /> : (<>
           <Card>
-            {d.items.map(s => <Leaving key={s.id} going={going.has(s.id)}><Row icon={s.current ? 'check' : 'layers'} tint={s.current ? '#0D795C' : C.violet} title={s.device} sub={`${s.current ? 'This device · ' : ''}active ${ago(s.lastSeen)} · signed in ${ago(s.createdAt)}${s.ip ? ' · ' + s.ip : ''}`}
+            {d.items.map(s => <Leaving key={s.id} going={going.has(s.id)}><Row icon={s.current ? 'check' : 'layers'} tint={s.current ? noGreen('#0D795C') : C.violet} title={s.device} sub={`${s.current ? 'This device · ' : ''}active ${ago(s.lastSeen)} · signed in ${ago(s.createdAt)}${s.ip ? ' · ' + s.ip : ''}`}
               right={<View style={{ flexDirection: 'row', gap: 6 }}>{namesOn ? <Btn small kind="ghost" title={$t("app.screens.Security.rename_device", "Name")} disabled={busy} onPress={() => setNaming({ id: s.id, name: s.device })} /> : null}<Btn small kind={s.current ? 'ghost' : 'danger'} title={$t("app.screens.Security.sign_out", "Sign out")} disabled={busy} onPress={() => { if (going.has(s.id)) return; if (s.current) out(s); else leave(s.id, () => out(s)); }} /></View>} /></Leaving>)}
             {!d.items.length ? <Text style={T.small}>{$t("app.screens.Security.no_active_devices", "No active devices.")}</Text> : null}
           </Card>
@@ -197,7 +198,7 @@ function DeviceCheck() {
 const EV: Record<string, { label: string; icon: any; tint: string }> = {
   sign_in: { label: 'Signed in', icon: 'user', tint: C.violet }, new_device: { label: 'New device', icon: 'flag', tint: C.tangerine },
   mfa_failed: { label: 'Wrong two-factor code', icon: 'flag', tint: C.danger }, recovery_code_used: { label: 'Recovery code used', icon: 'lock', tint: C.tangerine },
-  '2fa_on': { label: 'Two-factor turned on', icon: 'lock', tint: '#0D795C' }, '2fa_off': { label: 'Two-factor turned off', icon: 'lock', tint: C.danger },
+  '2fa_on': { label: 'Two-factor turned on', icon: 'lock', tint: noGreen('#0D795C') }, '2fa_off': { label: 'Two-factor turned off', icon: 'lock', tint: C.danger },
   '2fa_reset_by_staff': { label: 'Two-factor reset by support', icon: 'lock', tint: C.danger }, recovery_codes_new: { label: 'New recovery codes', icon: 'lock', tint: C.violet },
   session_revoked: { label: 'Device signed out', icon: 'layers', tint: C.inkSoft }, sessions_revoked: { label: 'Devices signed out', icon: 'layers', tint: C.inkSoft },
 };
