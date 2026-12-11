@@ -3568,5 +3568,6 @@
   "chatAlbums": {"name": "Albums in chat", "purpose": "Send several photos and videos as one album that shows as a grid", "category": "social", "place": "Hush", "screen": "ChatRoom"},
   "regionalCalendar": {"name": "Regional calendar", "purpose": "Festivals coming up in the state you pick, from the admin festival schedule", "category": "social", "place": "Glow", "screen": "FestivalFlow"},
   "regionalTalkModes": {"name": "Conversation style", "purpose": "Pick how the help assistant talks: English, Hinglish, Tanglish or your language's own script", "category": "core", "place": "Settings", "screen": "VibeControl"},
-  "contactsPicker": {"name": "Pick from contacts", "purpose": "On Find by number, fill the box from your phone contacts when you tap, after the phone asks permission", "category": "social", "place": "Hush", "screen": "FindByNumber"}
+  "contactsPicker": {"name": "Pick from contacts", "purpose": "On Find by number, fill the box from your phone contacts when you tap, after the phone asks permission", "category": "social", "place": "Hush", "screen": "FindByNumber"},
+  "autoSaveOwnPosts": {"name": "Save my posts to my gallery", "purpose": "After your own post goes up, keep a copy of its photo or video in the phone gallery (your choice, off at first)", "category": "social", "place": "Glow", "screen": "Settings"}
 }

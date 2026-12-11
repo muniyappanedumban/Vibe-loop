@@ -7347,5 +7347,7 @@
   "app.screens.FindByNumber.no_permission": "Contacts permission was not given",
   "app.screens.FindByNumber.explain_pick": "Only the numbers you type or pick here are used, and only for this search. Your contacts are read only when you tap Pick from contacts. Turning this off, or deleting your data, removes what we keep.",
   "app.screens.SkySignIn.chip_glow": "Glow: share out loud",
-  "app.screens.SkySignIn.chip_hush": "Hush: private chats"
+  "app.screens.SkySignIn.chip_hush": "Hush: private chats",
+  "app.screens.System.auto_save_own": "Save my posts to my gallery",
+  "app.screens.System.auto_save_own_sub": "After a post goes up, keep a copy of its photo or video on this phone"
 }
