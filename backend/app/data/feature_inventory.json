@@ -3465,6 +3465,12 @@
     "category": "social",
     "place": "Glow posts"
   },
+  "maskedContact": {
+    "name": "Masked lead contact",
+    "purpose": "A lead's phone and email stay masked in the inbox and exports until someone with the inbox right reveals that one lead (audited)",
+    "category": "utility",
+    "place": "Lead forms inbox"
+  },
   "commentToGroup": {
     "name": "Comment thread to group",
     "purpose": "The author of a post turns one comment thread into a private Hush group; group requests, blocks and age rules apply",

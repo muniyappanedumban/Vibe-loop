@@ -281,7 +281,8 @@ def responses(fid: str, resp: Response, status: str | None = None, due: bool = F
     places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
     audit(db, u.handle, "leadform.read", f"{f.id} {len(rows)}"); db.commit()
     from . import lead_billing as LB; bill = LB.billing_of(db, [r.id for r in rows])   # R67: billed / amount / reason per lead, from the wallet
-    return [{"id": r.id, "version": r.form_version, "source": places.get(r.placement_id), "answers": json.loads(decrypt(r.answers) or "{}"),
+    seen = revealed(db, u, [r.id for r in rows])      # L1452: contact masked until revealed (features.maskedContact, OFF)
+    return [{"id": r.id, "version": r.form_version, "source": places.get(r.placement_id), "answers": masked(json.loads(decrypt(r.answers) or "{}"), seen, r.id), "contactShown": seen is None or r.id in seen,
              "marketingOptIn": r.marketing_opt_in, "status": r.status, "assignee": r.assignee, "note": r.note, "followUpAt": fu.get(r.id), "at": r.at, "billing": bill[r.id]} for r in rows]
 
 def purge_expired(db: Session) -> int:
@@ -289,6 +290,7 @@ def purge_expired(db: Session) -> int:
     from sqlalchemy import delete
     n = db.execute(delete(LeadResponse).where(LeadResponse.purge_at <= now_ms())).rowcount
     db.execute(delete(M.KV).where(M.KV.ns == FOLLOW, M.KV.key.not_in(select(LeadResponse.id))))      # a follow-up goes with its answer
+    db.execute(delete(M.KV).where(M.KV.ns == REVEAL, M.KV.key.not_in(select(LeadResponse.id))))      # L1452: a reveal goes with its answer
     db.commit(); return n or 0
 
 
@@ -368,6 +370,7 @@ def revoke_response(fid: str, rid: str, u: M.User = Depends(current_user), db: S
     """Owner deletes a response (e.g. the person asked): the data is gone, not hidden."""
     _on(db, u); f, r = _resp(db, fid, rid, u); db.delete(r)
     if (k := db.get(M.KV, (FOLLOW, rid))): db.delete(k)
+    if (k := db.get(M.KV, (REVEAL, rid))): db.delete(k)      # L1452
     audit(db, u.handle, "leadform.delete_response", rid); db.commit(); return {"deleted": True}
 
 @router.get("/lead-forms/{fid}/export.csv")
@@ -385,8 +388,9 @@ def export_csv(fid: str, req: Request, u: M.User = Depends(current_user), db: Se
     import datetime as dt
     from .csv_safe import row
     ist = dt.timezone(dt.timedelta(hours=5, minutes=30)); n = 0
+    seen = revealed(db, u, None, f.id)
     for r in db.scalars(select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms()).order_by(LeadResponse.at)):
-        a = json.loads(decrypt(r.answers) or "{}")
+        a = masked(json.loads(decrypt(r.answers) or "{}"), seen, r.id)
         # spreadsheet formula injection guard
         w.writerow([dt.datetime.fromtimestamp(r.at / 1000, ist).strftime("%Y-%m-%d %H:%M"), places.get(r.placement_id, ""), r.status, "yes" if r.marketing_opt_in else "no",
                     *row(str(a.get(c, "")) for c in cols)]); n += 1
@@ -458,14 +462,15 @@ except ImportError:
 
 
 # ---------- #347: Excel + PDF exports (same permitted columns, same audit, same formula guard as the CSV) ----------
-def _export_table(db: Session, f: LeadForm) -> tuple[list[str], list[list[str]]]:
+def _export_table(db: Session, f: LeadForm, u: M.User | None = None) -> tuple[list[str], list[list[str]]]:
     import datetime as dt
     from .crypto_store import decrypt
     cols = list(f.spec.get("fields", [])) + [q["id"] for q in f.spec.get("questions", [])]
     places = {p.id: p.kind for p in db.scalars(select(LeadPlacement).where(LeadPlacement.form_id == f.id))}
     ist = dt.timezone(dt.timedelta(hours=5, minutes=30)); rows = []
+    seen = revealed(db, u or db.get(M.User, f.owner_id), None, f.id)
     for r in db.scalars(select(LeadResponse).where(LeadResponse.form_id == f.id, LeadResponse.purge_at > now_ms()).order_by(LeadResponse.at)):
-        a = json.loads(decrypt(r.answers) or "{}")
+        a = masked(json.loads(decrypt(r.answers) or "{}"), seen, r.id)
         rows.append([dt.datetime.fromtimestamp(r.at / 1000, ist).strftime("%Y-%m-%d %H:%M"), places.get(r.placement_id, ""), r.status, "yes" if r.marketing_opt_in else "no",
                      *[("'" + v if (v := str(a.get(c, "")))[:1] in ("=", "+", "-", "@") else v) for c in cols]])
     return ["received_ist", "source", "status", "marketing_opt_in", *cols], rows
@@ -475,7 +480,56 @@ def export_file(fid: str, fmt: Literal["xlsx", "pdf"], req: Request, u: M.User =
     from fastapi.responses import Response
     from . import lead_billing as LB
     _on(db, u); f = _export_form(db, fid, u, req)
-    header, rows = _export_table(db, f)
+    header, rows = _export_table(db, f, u)
     data, mime = LB.export_bytes(fmt, f"{f.name} · leads", header, rows)
     audit(db, u.handle, "leadform.export", f"{f.id} {len(rows)} {fmt}"); db.commit()
     return Response(data, media_type=mime, headers={"Content-Disposition": f'attachment; filename="{f.id}.{fmt}"'})
+
+
+# ---------- L1452 masked contact: phone and email stay masked in the inbox and every export until someone with the inbox right
+# reveals one lead, which is audited and kept (kv leadReveal/<response id> {by, at}; gone with the answer). The respondent's consent is
+# the form's own explicit consent; a lead that is invalid or withdrawn is never revealed. features.maskedContact (OFF = as before). ----------
+from .config_resolver import BASE  # noqa: E402
+from .feature_registry import META  # noqa: E402
+BASE["features"].setdefault("maskedContact", False); META["maskedContact"] = ("glow", "vibeloop9", "privacy", [])
+REVEAL = "leadReveal"
+CONTACT = ("phone", "email")
+
+
+def _mask(k: str, v) -> str:
+    v = str(v or "")
+    if not v: return v
+    if k == "email" and "@" in v:
+        name, dom = v.split("@", 1); return (name[:1] + "•••@" + dom) if name else "•••@" + dom
+    digits = [c for c in v if c.isdigit()]
+    return "••••••" + "".join(digits[-4:]) if len(digits) >= 4 else "••••"
+
+
+def masked(a: dict, seen: set | None, rid: str) -> dict:
+    if seen is None or rid in seen: return a
+    return {k: (_mask(k, v) if k in CONTACT else v) for k, v in a.items()}
+
+
+def revealed(db: Session, u: M.User | None, rids: list[str] | None, fid: str | None = None) -> set | None:
+    """None = masking is off for this person (show everything, as before); else the response ids already revealed."""
+    from .realtime import feature
+    if u is None or not feature(db, u, "maskedContact"): return None
+    q = select(M.KV.key).where(M.KV.ns == REVEAL)
+    q = q.where(M.KV.key.in_(rids)) if rids is not None else q.where(M.KV.key.in_(select(LeadResponse.id).where(LeadResponse.form_id == fid)))
+    return set(db.scalars(q))
+
+
+@router.post("/lead-forms/{fid}/responses/{rid}/reveal")
+def reveal(fid: str, rid: str, u: M.User = Depends(write_limit("lead_reveal")), db: Session = Depends(get_db)):
+    from .crypto_store import decrypt
+    _on(db, u); f = _own(db, fid, u)
+    from .realtime import feature
+    if not feature(db, u, "maskedContact"): raise HTTPException(404, "Not available")
+    r = db.get(LeadResponse, rid)
+    if not r or r.form_id != f.id or r.purge_at <= now_ms(): raise HTTPException(404, "Not found")
+    if r.status in ("invalid", "withdrawn"): raise HTTPException(409, "This person's answer can't be revealed")
+    if not db.get(M.KV, (REVEAL, rid)):
+        db.add(M.KV(ns=REVEAL, key=rid, value={"by": u.id, "at": now_ms(), "form": f.id}))
+    audit(db, u.handle, "leadform.reveal", f"{f.id} {rid}"); db.commit()
+    a = json.loads(decrypt(r.answers) or "{}")
+    return {"id": rid, "contact": {k: a.get(k) for k in CONTACT if a.get(k)}}
