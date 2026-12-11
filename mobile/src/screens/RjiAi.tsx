@@ -9,11 +9,18 @@ import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { useSkyline } from '../theme/skylineHooks';
+import * as Speech from 'expo-speech';
+import { useVoiceRecorder } from '../chat/VoiceNote';
+import { uploadMedia } from '../lib/uploads';
+import { AudioPlayer } from '../components/AudioPlayer';
 
 type Reply = { text: string; label: string; intent: string; source: string; model: string | null; actions: { label: string; route: string }[] };
 type Line = { from: 'user' | 'rji'; text: string; label?: string; source?: string; actions?: Reply['actions'] };
 type Status = { on: boolean; name: string; tier?: string; stopped?: boolean; ownAiOff?: boolean; engines?: Record<string, boolean>; features?: Record<string, { name: string; value: string | number; used: number; engineOn: boolean }>; settings?: Settings };
-type Settings = { switches: Record<string, boolean>; approval: 'suggest' | 'approve' | 'auto'; paused: boolean; lang: string; voice: string; model: string };
+type Settings = { switches: Record<string, boolean>; approval: 'suggest' | 'approve' | 'auto'; paused: boolean; lang: string; voice: string; model: string; autoDetect?: boolean; saveVoiceTranscripts?: boolean; speechRate?: number };
+type Speak = { engine: 'server' | 'device' | 'none'; url?: string; text?: string; lang: string; rate?: number };
+type VoiceTurn = { heard: string; heardLang?: string; conversationId: string | null; reply: Reply | null; speak: Speak | null; stored: boolean; message?: string };
+const LANGS: [string, string][] = [['en-IN', 'English'], ['hi-IN', 'हिन्दी'], ['ta-IN', 'தமிழ்'], ['te-IN', 'తెలుగు'], ['kn-IN', 'ಕನ್ನಡ'], ['ml-IN', 'മലയാളം'], ['mr-IN', 'मराठी'], ['bn-IN', 'বাংলা'], ['gu-IN', 'ગુજરાતી'], ['pa-IN', 'ਪੰਜਾਬੀ'], ['or-IN', 'ଓଡ଼ିଆ']];
 type Plans = { mine: { tier: string; name: string; paid: { tier: string; endsAt: number; source: string } | null; bundled: string | null }; note: string; tiers: { tier: string; name: string; month: number; year: number; trialDays: number; blurb: string; features: Record<string, string | number> }[] };
 const QUICK = ['Summarise my reminders', 'Remind me to call the customer at 5 pm', 'Remember my shop closes on Sunday', 'How do I get my payout?'];
 const rupees = (m: number) => m ? `₹${(m / 100).toLocaleString('en-IN')}` : '₹0';
@@ -29,6 +36,17 @@ export function RjiAi({ navigation }: any) {
   const send = (text?: string) => { const t = (text ?? txt).trim(); if (!t || busy) return; setBusy(true); setTxt(''); setErr(null); setLines(l => [...l, { from: 'user', text: t }]);
     call<{ conversationId: string; reply: Reply }>('POST', '/rji/chat', { text: t, conversationId: cid }).then(r => { setCid(r.conversationId); setLines(l => [...l, { from: 'rji', text: r.reply.text, label: r.reply.label, source: r.reply.source, actions: r.reply.actions }]); })
       .catch(e => setErr(e?.message ?? 'Not sent. Please try again.')).finally(() => setBusy(false)); };
+  const voiceOn = useConfig(x => (x.cfg.features as any).rjiVoice === true); const [heardUrl, setHeardUrl] = useState<string | null>(null);
+  const voiceTurn = async (f: { uri: string; durationSec: number }) => { setBusy(true); setErr(null);
+    try { const up = await uploadMedia(f.uri, 'audio/m4a', 'voice.m4a'); const r = await call<VoiceTurn>('POST', '/rji/voice/turn', { url: up.url, conversationId: cid });
+      if (!r.reply) { setErr(r.message ?? 'Not heard'); return; }
+      if (r.conversationId) setCid(r.conversationId);
+      setLines(l => [...l, { from: 'user', text: r.heard }, { from: 'rji', text: r.reply!.text, label: r.reply!.label, source: r.reply!.source, actions: r.reply!.actions }]);
+      if (r.speak?.engine === 'device' && r.speak.text) Speech.speak(r.speak.text, { language: r.speak.lang, rate: r.speak.rate ?? 1 });
+      else if (r.speak?.engine === 'server' && r.speak.url) setHeardUrl(r.speak.url);
+    } catch (e: any) { setErr(e?.message ?? 'Not sent. Please try again.'); } finally { setBusy(false); } };
+  const rec = useVoiceRecorder(voiceTurn, m => setErr(m));
+  useEffect(() => () => { Speech.stop(); }, []);
   const tier = st?.tier ?? 'free'; const chat = st?.features?.chat;
   return <View style={{ flex: 1 }}><Screen>
     <Header title="RJI AI" sub={$t('app.screens.RjiAi.sub', 'Your assistant · automated · never shares passwords, OTPs or card numbers')}
@@ -44,9 +62,13 @@ export function RjiAi({ navigation }: any) {
         {l.from === 'rji' ? <Text style={{ color: k.soft, fontSize: 11, marginTop: 4 }}>{l.label}{l.source && l.source !== 'rules' ? ` · ${l.source} model` : ''}</Text> : null}
         {l.actions?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{l.actions.map(a => <Chip key={a.route} label={a.label} color={k.accent} onPress={() => { const [r, p] = a.route.split(':'); navigation.navigate(r, p ? { slug: p } : undefined); }} />)}</View> : null}
       </View></View>)}
+    {heardUrl ? <AudioPlayer url={heardUrl} title="RJI AI" start /> : null}
     {err ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}
+    {rec.on ? <Text style={[T.small, { color: k.accent }]}>{$t('app.screens.RjiAi.listening', 'Listening… tap the mic again to send. Nothing is kept unless you turned transcripts on.')}</Text> : null}
     <Field placeholder={$t('app.screens.RjiAi.ask', 'Ask RJI AI')} value={txt} onChangeText={setTxt} onSubmitEditing={() => send()} returnKeyType="send" />
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn title={busy ? '…' : $t('app.screens.RjiAi.send', 'Send')} onPress={() => send()} disabled={busy || !txt.trim()} small style={{ flex: 1 }} />
+      {voiceOn && st?.settings?.switches?.voice !== false ? <Btn icon="mic" title={rec.on ? $t('app.screens.RjiAi.stop', 'Send') : $t('app.screens.RjiAi.speak', 'Speak')} kind={rec.on ? 'danger' : 'ghost'} small disabled={busy}
+        onPress={() => { if (rec.on) rec.stop(true); else if (st?.settings?.switches?.microphone === false) { setErr($t('app.screens.RjiAi.micoff', 'Turn on Microphone access in RJI AI Settings first.')); } else rec.start(); }} /> : null}
       <Btn title={$t('app.screens.RjiAi.settings', 'Settings')} kind="ghost" small onPress={() => navigation.navigate('RjiSettings')} /></View>
   </Screen>{toast}</View>;
 }
@@ -73,6 +95,11 @@ export function RjiSettings({ navigation }: any) {
     {s ? <>
       <Card><Text style={[T.tiny, { color: k.soft }]}>APPROVAL MODE</Text><View style={{ flexDirection: 'row', gap: 6, marginTop: 6 }}>{(['suggest', 'approve', 'auto'] as const).map(m => <Chip key={m} label={m === 'suggest' ? 'Suggest only' : m === 'approve' ? 'Approve each' : 'Automatic'} active={s.approval === m} color={k.accent} onPress={() => save({ approval: m })} />)}</View>
         <Text style={[T.small, { marginTop: 6, color: k.soft }]}>{$t('app.screens.RjiSettings.highrisk', 'Money, security and deletions always ask, whatever you choose.')}</Text></Card>
+      <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiSettings.lang', 'MY LANGUAGE')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>{LANGS.map(([code, name]) => <Chip key={code} label={name} active={s.lang === code} color={k.accent} onPress={() => save({ lang: code })} />)}</View>
+        <ToggleRow label={$t('app.screens.RjiSettings.autodetect', 'Reply in the language I speak or write (Hinglish too)')} value={s.autoDetect !== false} onChange={v => save({ autoDetect: v })} />
+        <ToggleRow label={$t('app.screens.RjiSettings.transcripts', 'Keep transcripts of my voice chats')} value={s.saveVoiceTranscripts === true} onChange={v => save({ saveVoiceTranscripts: v })} />
+        <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiSettings.voicenote', 'Voice is self-hosted or your phone\'s own voice. Nothing you say goes to a paid service. Off: voice chats are answered and forgotten.')}</Text></Card>
       {GROUPS.map(([g, items]) => <Card key={g}><Text style={[T.tiny, { color: k.soft, marginBottom: 4 }]}>{g.toUpperCase()}</Text>
         {items.map(([key, label]) => <ToggleRow key={key} label={label} value={s.switches[key] !== false} onChange={v => save({ switches: { [key]: v } })} />)}</Card>)}
       <Card><Row title="Plans and billing" sub={$t('app.screens.RjiSettings.plans', 'Free Lifetime, or Plus, Pro, Business')} onPress={() => navigation.navigate('RjiPlans')} />

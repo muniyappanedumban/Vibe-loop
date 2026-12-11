@@ -25,7 +25,7 @@ LIST_REM = re.compile(r"\b(my reminders|reminders\??|what did i ask|todo|tasks?)
 LIST_MEM = re.compile(r"\b(my memory|what do you (?:know|remember))\b", re.I)
 HELP = re.compile(r"\b(how do i|how to|help|where is|kaise|eppadi|settings?|payout|password)\b", re.I)
 STOP = re.compile(r"\b(stop (?:all|everything)|pause (?:all|everything)|stop all automations)\b", re.I)
-LABEL = {"en": "RJI AI · automated", "hi": "RJI AI · स्वचालित", "ta": "RJI AI · தானியங்கி"}
+from .rji_lang import LABEL, detect as detect_lang
 
 
 def _doc(db: Session, key: str, default: dict | None = None) -> dict:
@@ -88,17 +88,30 @@ def _help(db: Session, u: M.User, text: str, lang: str) -> tuple[str, list]:
 class ChatIn(BaseModel):
     text: str = Field(min_length=1, max_length=4000); conversationId: str | None = Field(default=None, max_length=40); lang: str | None = Field(default=None, max_length=10)
 
-@router.post("/rji/chat")
-def chat(b: ChatIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def pick_lang(db: Session, u: M.User, s: dict, text: str, asked: str | None, heard: str | None = None) -> str:
+    """The reply's language: what the person asked for this message; else, with auto-detect on (theirs and the admin's), the language of the
+    text (or what whisper heard); else their setting. Codes: rji_lang (hi-Latn = Hinglish)."""
+    from .realtime import feature
+    from .rji_lang import LANGS, base
+    if asked: return asked if asked in LANGS or asked == "hi-Latn" else base(asked)
+    own = base(s.get("lang"))
+    if s.get("autoDetect", True) and feature(db, u, "rjiLangDetect") is True:
+        got = detect_lang(text, own)
+        if got == "en" and heard and base(heard) != "en" and len(text.split()) < 3: return base(heard)
+        return got
+    return own
+
+def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, asked_lang: str | None, ip: str, *, store: bool = True, voice: bool = False, heard: str | None = None, g: dict | None = None) -> dict:
+    """One turn: gate, mask, intent or model, answer in the right language. store=False (a voice turn without transcript consent) keeps nothing."""
     from .assistant import mask
     from .rji_ai import gate, settings_of
-    g = gate(db, u, "chat"); enforce_write("assistant", u.id, client_ip(req))
-    s = settings_of(db, u); lang = (b.lang or s["lang"] or "en")[:2]
-    cid, v = _conv(db, u, b.conversationId, lang)
-    text, had_secret = mask(b.text.strip()); now = M.now_ms()
-    v["messages"].append({"from": "user", "text": text, "at": now})
+    g = g or gate(db, u, "chat"); enforce_write("assistant", u.id, ip)
+    s = settings_of(db, u); text, had_secret = mask(text_in.strip()); lang = pick_lang(db, u, s, text, asked_lang, heard)
+    cid, v = _conv(db, u, conversation_id, lang) if store else (conversation_id or "", {"messages": [], "lang": lang})
+    now = M.now_ms(); v["lang"] = lang
+    v["messages"].append({"from": "user", "text": text, "at": now, **({"voice": True} if voice else {})})
     if not v.get("title"): v["title"] = text[:60]
-    reply = {"from": "rji", "at": now, "automated": True, "label": LABEL.get(lang, LABEL["en"]), "actions": [], "model": None, "source": "rules", "intent": "chat"}
+    reply = {"from": "rji", "at": now, "automated": True, "label": LABEL.get(lang, LABEL["en"]), "lang": lang, "actions": [], "model": None, "source": "rules", "intent": "chat"}
     parts = ["Please don't share passwords, OTPs or card numbers; VibeLoop never asks for them. I hid what you typed."] if had_secret else []
     if STOP.search(text):
         from .rji_ai import stop_all; stop_all(u, db); reply["intent"] = "stop"; parts.append("Done. All your RJI AI automations are paused and the acting switches are off. Chat stays on.")
@@ -115,7 +128,9 @@ def chat(b: ChatIn, req: Request, u: M.User = Depends(current_user), db: Session
         parts.append("I remember: " + " · ".join(x["text"] for x in items[-10:]) if items else "I have nothing in memory for you yet. Say “remember …” to add something.")
     else:
         from . import rji_models
-        ans = rji_models.generate(db, u, g["tier"], v["messages"], s.get("model") or "auto")
+        from .rji_lang import LANGS, base
+        steer = {"from": "system", "text": f"You are RJI AI, VibeLoop's assistant. Answer in {'Hindi written in Latin letters (Hinglish)' if lang == 'hi-Latn' else LANGS[base(lang)][0]}. Use Indian formats: ₹, lakh and crore, dd-mm-yyyy, IST. Be brief and natural."}
+        ans = rji_models.generate(db, u, g["tier"], [steer, *v["messages"]], s.get("model") or "auto")
         if ans: parts.append(ans["text"]); reply["model"], reply["source"] = ans["model"], ans["source"]
         elif HELP.search(text):
             t, acts = _help(db, u, text, lang); reply["intent"] = "help"; parts.append(t); reply["actions"] += acts
@@ -124,8 +139,14 @@ def chat(b: ChatIn, req: Request, u: M.User = Depends(current_user), db: Session
             parts.append("No AI model is available right now (the on-device model is not downloaded and the server model is off or busy). I can still set reminders, remember things and find help pages.")
     reply["text"] = "\n".join(parts)
     v["messages"].append({k: reply[k] for k in ("from", "text", "at", "intent", "source")}); v["messages"] = v["messages"][-KEEP:]; v["at"] = now
-    kv_put(db, NS, f"conv:{cid}", v); db.commit()
-    return {"conversationId": cid, "reply": reply, "tier": g["tier"]}
+    if store: kv_put(db, NS, f"conv:{cid}", v)
+    db.commit()
+    return {"conversationId": cid or None, "reply": reply, "tier": g["tier"], "stored": store}
+
+@router.post("/rji/chat")
+def chat(b: ChatIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    return respond(db, u, b.text, b.conversationId, b.lang, client_ip(req))
+
 
 @router.get("/rji/conversations")
 def conversations(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
