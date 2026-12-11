@@ -7337,5 +7337,6 @@
   "app.screens.StickerStore.owned": "In your stickers",
   "app.screens.StickerStore.buy": "Buy",
   "app.screens.StickerStore.not_for_sale": "Not on sale right now.",
-  "app.screens.StickerStore.pay_title": "Sticker pack"
+  "app.screens.StickerStore.pay_title": "Sticker pack",
+  "app.screens.SignIn.step": "Step"
 }
