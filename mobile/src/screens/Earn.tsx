@@ -13,6 +13,8 @@ import { Screen, Header, Card, Btn, Chip, Row, Section, Segmented, StatStrip, us
 import { call, useSession } from '../lib/api';
 import { ago } from '../lib/util';
 import { useMoney } from './Money2';
+import { useSkyline } from '../theme/skylineHooks';
+import { SkylinePills } from '../components/SkylinePills';
 import type { IconName } from '../components/Icon';
 
 type Balances = { currency: string; available: number; pending: number; held: number; payoutRequested: number; paid: number; gross: number; commission: number;
@@ -32,6 +34,7 @@ const shiftMonth = (m: string, d: number) => { const [y, mo] = m.split('-').map(
 export function EarnDashboard(p: any) { const account = useSession(s => s.activeId); return <Dashboard key={account} {...p} />; }
 function Dashboard({ navigation }: any) {
   const [tab, setTab] = useState<'overview' | 'activity' | 'statement'>('overview');
+  const sky = useSkyline('glow');      // R190 Skyline: the three tabs as pills; null (switch OFF) = today's segmented control
   const [bal, setBal] = useState<Balances | null>(null); const [st, setSt] = useState<Status | null>(null);
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const { toast, show } = useToast();
@@ -47,7 +50,8 @@ function Dashboard({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <Screen>
         <Header title={$t("app.screens.Earn.earn", "Earn")} sub={$t("app.screens.Earn.real_money_only_every_fee_shown", "Real money only — every fee shown")} />
-        <Segmented options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={setTab} />
+        {sky ? <SkylinePills sky={sky} options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={k => setTab(k as typeof tab)} />
+          : <Segmented options={[{ key: 'overview', label: 'Overview' }, { key: 'activity', label: 'Activity' }, { key: 'statement', label: 'Statement' }]} value={tab} onChange={setTab} />}
         {err ? <Card style={{ marginTop: S.md }}><Text style={{ color: C.danger, fontWeight: '700' }}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Earn.try_again", "Try again")} onPress={load} style={{ marginTop: 8, alignSelf: 'flex-start' }} /></Card> : null}
         {!bal && busy ? <ActivityIndicator color={C.violet} style={{ marginTop: 30 }} /> : null}
         {bal && tab === 'overview' ? <Overview bal={bal} st={st} navigation={navigation} reload={load} show={show} /> : null}

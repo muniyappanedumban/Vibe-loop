@@ -25,3 +25,8 @@ test('ProductView: accent price and divider reviews while ON, today\'s look whil
   assert.match(body, /skyP \? \[T\.h1, \{ color: skyP\.c\.accent/);
   assert.match(body, /: \{ marginBottom: 8 \}\}>/);
 });
+test('Earn dashboard: tab pills while ON, segmented control while OFF', () => {
+  const e = readFileSync('src/screens/Earn.tsx', 'utf8');
+  assert.match(e, /const sky = useSkyline\('glow'\)/);
+  assert.match(e, /sky \? <SkylinePills [\s\S]*?: <Segmented /);
+});
