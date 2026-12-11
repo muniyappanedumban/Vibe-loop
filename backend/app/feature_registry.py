@@ -177,6 +177,7 @@ META["moodPick"] = ("glow", "vibeloop4", "normal", [])
 META["passwordChange"] = ("core", "vibeloop2", "normal", [])
 META["blinkShots"] = ("glow", "vibeloop2", "normal", [])
 META["audioSlides"] = ("glow", "vibeloop2", "normal", ["audioPosts"])
+META["signupId"] = ("glow", "vibeloop3", "high", ["trust", "trustVault"])  # R193 sign-up ID proof
 META["relatedPosts"] = ("glow", "vibeloop2", "normal", ["safeSearch"])
 META["safetySignals"] = ("core", "vibeloop4", "normal", [])
 META["contactMatch"] = ("core", "vibeloop2", "normal", [])

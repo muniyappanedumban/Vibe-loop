@@ -163,6 +163,7 @@ from .biz_access import BusinessAccessMiddleware  # noqa: E402
 from .moji_text import TagClean; app.add_middleware(TagClean)   # vibeloop2 MED: stray invisible tag letters removed from JSON bodies before any route or word filter (inside the body cap)
 app.add_middleware(BusinessAccessMiddleware)  # Vibe Reach §03: team roles on every /business/* request
 from .flags_enforce import FeatureGateMiddleware
+from .signup_id import SignupIdMiddleware, router as signup_id_router; app.add_middleware(SignupIdMiddleware); app.include_router(signup_id_router)  # R193
 app.add_middleware(FeatureGateMiddleware)  # Switchboard v2: admin kill switches for newer modules
 from . import locks  # noqa: F401,E402  registers a session listener: at start, never in the middle of another thread's commit
 from . import notice_grouping  # noqa: F401,E402  Quiet Stack: collapse repeat notifications (features.noticeGrouping)
@@ -344,6 +345,7 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     age = may_sign_up(db, b.birthDate)
     u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator", profile={}, settings={})
     apply_age(db, u, b.birthDate, age); apply_defaults(db, u)
+    from .signup_id import mark_new; mark_new(db, u)   # R193
     db.add(u); db.flush(); SP.remember(db, u, req); audit(db, u.handle, "auth.signup")      # which phone began it (Google asks)
     from . import ai_signup; ai_signup.assess(db, u)   # R71: staff review list only (features.ai_signup OFF); never blocks
     from .routes_security import start_session

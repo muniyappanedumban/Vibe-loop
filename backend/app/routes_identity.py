@@ -110,6 +110,7 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
     u = M.User(email=email, handle=stored_handle(b.handle), name=b.name.strip(), password_hash="!otp-only", role="creator", verified=False,
                hue=secrets.randbelow(360), profile={}, settings={})
     apply_age(db, u, b.birthDate, age)
+    from .signup_id import mark_new; mark_new(db, u)   # R193
     from .new_accounts import apply_defaults
     apply_defaults(db, u)
     if phone: u.phone = phone
