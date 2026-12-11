@@ -82,6 +82,8 @@ def live_spark(db: Session, sid: str, u: M.User) -> M.Spark:
     from .blink_rule import Viewer
     s = db.get(M.Spark, sid[:40])
     if not s or not Viewer(db, u).sees(s): raise HTTPException(404, "Blink not found")
+    from .reposts import drop_orphans
+    if not drop_orphans(db, u, [s]): raise HTTPException(404, "Blink not found")   # R187 s21: a repost opened by id never shows without its original
     return s
 
 def looks_unseen(u: M.User) -> bool:

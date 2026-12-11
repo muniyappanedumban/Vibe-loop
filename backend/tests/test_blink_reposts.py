@@ -134,3 +134,27 @@ def test_a_leaving_author_is_not_reposted_or_credited(client, riya, on):
         assert client.get(f"/sparks/{rid}/repost-of", headers=zoya).status_code == 404
         assert rid not in _tray_ids(client, zoya)
     finally: leave(False)
+
+
+def test_a_repost_opened_by_id_is_404_without_its_original(client, riya, on, monkeypatch):
+    """vibeloop1 follow-up: opening the repost Blink directly (view, reply, screenshot: live_spark) follows the same drop rule."""
+    on("blinkReposts"); on("storyViewers")
+    sid = _blink(client, riya); zoya = login(client, U4); me = login(client, "u5@demo.vibeloop.app")
+    rid = client.post(f"/sparks/{sid}/repost", headers=zoya, json={}).json()["id"]
+    assert client.post(f"/sparks/{rid}/view", headers=me).status_code == 200
+    client.put("/me/blink-reposts", headers=riya, json={"allow": False})
+    try: assert client.post(f"/sparks/{rid}/view", headers=me).status_code == 404
+    finally: client.put("/me/blink-reposts", headers=riya, json={"allow": True})
+    on("blinkReposts", False)
+    assert client.post(f"/sparks/{rid}/view", headers=me).status_code == 404       # switch off: no repost is shown at all
+    assert client.post(f"/sparks/{sid}/view", headers=me).status_code == 200       # an ordinary Blink is not affected
+
+
+def test_bootstrap_carries_the_original_card_only_when_on(client, riya, on):
+    """The agreed draw hook: a repost in the tray carries its ORIGINAL to draw; nothing while the switch is off."""
+    on("blinkReposts")
+    sid = _blink(client, riya); zoya = login(client, U4)
+    rid = client.post(f"/sparks/{sid}/repost", headers=zoya, json={}).json()["id"]
+    sp = {s["id"]: s for s in client.get("/bootstrap", headers=zoya).json()["social"]["sparks"]}
+    assert sp[rid]["repost"]["id"] == sid and sp[rid]["repost"]["author"]["id"] == "usr_riya"
+    assert "repost" not in sp.get(sid, {})

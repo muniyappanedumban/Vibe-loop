@@ -217,3 +217,26 @@ def drop_orphans(db: Session, u: M.User, sparks: list) -> list:
         o = db.get(M.Spark, str((kv.value or {}).get("of"))) if on and isinstance(kv.value, dict) else None
         if not on or not blink_showable(db, o, u): bad.add(keys[kv.key])
     return [s for s in sparks if s.id not in bad]
+
+
+def repost_cards(db: Session, u: M.User, sparks: list) -> dict:
+    """{repost id: the ORIGINAL's card} for the Blink viewer to draw the original's photo or video inline (agreed with vibeloop6,
+    11 Dec): its media, hue, lens, place, layers and author. Only for an original this viewer may see now (the same rule as the
+    credit), and nothing while blinkReposts is off: the viewer then draws today's hue and text."""
+    from .realtime import feature
+    if not sparks or not feature(db, u, "blinkReposts"): return {}
+    from sqlalchemy import select
+    from .leaving import gone_for
+    from .routes_media import blink_url, spark_out
+    from . import look_recipe
+    keys = {f"{s.author_id}:{s.id}": s.id for s in sparks}
+    out = {}
+    for kv in db.scalars(select(M.KV).where(M.KV.ns == BR_NS, M.KV.key.in_(list(keys)))):
+        o = db.get(M.Spark, str((kv.value or {}).get("of"))) if isinstance(kv.value, dict) else None
+        if not blink_showable(db, o, u): continue
+        a = db.get(M.User, o.author_id)
+        if not a or gone_for(u, a): continue
+        look = look_recipe.blinks(db, u, [o]).get(o.id, {})
+        out[keys[kv.key]] = {"id": o.id, "mediaUrl": blink_url(o), "hue": o.hue, "lens": o.lens, "place": spark_out(o)["place"],
+                             "layers": look.get("layers") or [], "author": {"id": a.id, "handle": a.handle, "name": a.name}}
+    return out
