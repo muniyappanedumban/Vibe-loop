@@ -6,9 +6,9 @@ private series: members see it, and for everyone else a series with nothing they
 members_posts asks). No new price, no new payment path.
   GET    /creators/{cid}/series          the creator's series this viewer can see something in: title and how many Drops
   GET    /creators/{cid}/series/{sid}    one series: the Drops this viewer can see, in order
-  POST   /me/series {title, postIds}     the creator; own Drops only, at most 50 a series and 30 series
-  PUT    /me/series/{sid} {title, postIds}
-  DELETE /me/series/{sid}
+  POST   /me/drop-series {title, postIds}     the creator; own Drops only, at most 50 a series and 30 series
+  PUT    /me/drop-series/{sid} {title, postIds}
+  DELETE /me/drop-series/{sid}
 KV ns "dropseries", key "<creatorId>:<seriesId>" {title, postIds, at}: erased with the creator (erase_extra BY_PERSON), in their download."""
 import secrets
 from fastapi import APIRouter, Depends, HTTPException
@@ -96,7 +96,7 @@ def one_series(cid: str, sid: str, u: M.User = Depends(current_user), db: Sessio
     return {"id": sid[:20], "title": r.value.get("title"), "posts": posts_json(db, seen, u)}
 
 
-@router.post("/me/series")
+@router.post("/me/drop-series")
 def make(b: SeriesIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     if not _on(db, u): raise HTTPException(404, "Not available")
     if len(_rows(db, u.id)) >= MAX_SERIES: raise HTTPException(409, f"Up to {MAX_SERIES} series")
@@ -105,7 +105,7 @@ def make(b: SeriesIn, u: M.User = Depends(write_limit("post")), db: Session = De
     return {"id": sid}
 
 
-@router.put("/me/series/{sid}")
+@router.put("/me/drop-series/{sid}")
 def change(sid: str, b: SeriesIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _on(db, u): raise HTTPException(404, "Not available")
     r = db.get(M.KV, (NS, f"{u.id}:{sid[:20]}"))
@@ -113,7 +113,7 @@ def change(sid: str, b: SeriesIn, u: M.User = Depends(current_user), db: Session
     r.value = {"title": _title(db, u, b.title), "postIds": _own(db, u, b.postIds), "at": M.now_ms()}; db.commit(); return {"id": sid[:20]}
 
 
-@router.delete("/me/series/{sid}")
+@router.delete("/me/drop-series/{sid}")
 def remove(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     r = db.get(M.KV, (NS, f"{u.id}:{sid[:20]}"))
     if not r: raise HTTPException(404, "Not found")

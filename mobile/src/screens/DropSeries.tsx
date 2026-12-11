@@ -23,10 +23,10 @@ export function DropSeries({ route, navigation }: any) {
   const show = (sid: string) => call<any>('GET', `/creators/${encodeURIComponent(cid)}/series/${sid}`).then(setOpen).catch((e: any) => setMsg(e?.message ?? $t('app.screens.DropSeries.open_failed', "Couldn't open it.")));
   const save = () => { setBusy(true); setMsg(null);
     const body = { title: title.trim(), postIds: pick };
-    (editing ? call('PUT', `/me/series/${editing}`, body) : call('POST', '/me/series', body))
+    (editing ? call('PUT', `/me/drop-series/${editing}`, body) : call('POST', '/me/drop-series', body))
       .then(() => { setTitle(''); setPick([]); setEditing(null); setMsg($t('app.screens.DropSeries.saved', 'Series saved')); load(); })
       .catch((e: any) => setMsg(e?.message ?? $t('app.screens.DropSeries.not_saved', 'That didn’t save. Try again.'))).finally(() => setBusy(false)); };
-  const remove = (sid: string) => { setBusy(true); call('DELETE', `/me/series/${sid}`).then(() => { setOpen(null); load(); }).catch(() => {}).finally(() => setBusy(false)); };
+  const remove = (sid: string) => { setBusy(true); call('DELETE', `/me/drop-series/${sid}`).then(() => { setOpen(null); load(); }).catch(() => {}).finally(() => setBusy(false)); };
   const label = (d: Drop) => (d.text ?? '').trim().slice(0, 40) || (d.kind ?? 'Drop');
   if (open) return <Screen>
     <Header title={open.title} sub={$t('app.screens.DropSeries.series', 'Series')} />
