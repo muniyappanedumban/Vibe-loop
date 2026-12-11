@@ -33,6 +33,7 @@ from .security import current_user, audit
 BASE["features"].setdefault("creatorTools", False)
 BASE["features"].setdefault("creatorMemory", False)
 from .feature_registry import META as _META; _META["creatorMemory"] = ("glow", "vibeloop5", "normal", ["creatorTools"])   # L1645/1647/1651 (vibeloop5 bg): what worked, failed ideas and never-repeat flags, OFF
+BASE["features"].setdefault("exportCheck", False); _META["exportCheck"] = ("glow", "vibeloop9", "normal", ["creatorTools"])   # L1640: a post export answers only when every file is there
 router = APIRouter()
 IST = 19800
 WORD = re.compile(r"[\wऀ-෿]+", re.U)
@@ -500,11 +501,26 @@ def surface_captions(pid: str, u: M.User = Depends(current_user), db: Session = 
     return {"default": p.text, **_kv(db, f"capt:{pid}", {})}
 
 
+def _file_ok(db, p, url) -> bool:
+    """L1640: the link is one of our own media names, its row belongs to the post's author, and the file itself is in storage."""
+    import os
+    from . import storage
+    name = (url or "").rsplit("/", 1)[-1]
+    if not isinstance(url, str) or not re.match(r"^/media/[\w.-]+$", url): return False
+    mf = db.get(M.MediaFile, name.split(".")[0])
+    if not mf or mf.owner_id != p.author_id: return False
+    return storage.exists(name) if storage.is_s3() else os.path.isfile(os.path.join(storage._media_dir(), name))
+
+
 @router.get("/posts/{pid}/export")
 def export_post(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); p = _own_post(db, u, pid)
+    media = [m.get("url") for m in (p.media or []) if isinstance(m, dict)] or ([p.media_url] if p.media_url else [])
+    from .realtime import feature
+    if feature(db, u, "exportCheck") and (bad := [x for x in media if not _file_ok(db, p, x)]):      # L1640: never an export with a link that leads nowhere
+        raise HTTPException(409, {"detail": "Some of this post's files are missing, so it can't be exported", "missing": bad})
     return {"id": p.id, "kind": p.kind, "text": p.text, "tags": p.tags, "at": p.at, "audience": p.audience,
-            "media": [m.get("url") for m in (p.media or []) if isinstance(m, dict)] or ([p.media_url] if p.media_url else []),
+            "media": media,
             "captions": _kv(db, f"capt:{pid}", {}), "note": "Download the media links while signed in; post them yourself if publishing fails."}
 
 
