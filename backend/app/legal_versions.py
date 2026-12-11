@@ -17,8 +17,11 @@ def policy_slugs() -> set[str]:
     from .legal_drafts import DRAFTS
     return set(DRAFTS)
 
-def _page(db: Session, slug: str) -> M.Page:
+def _slug(slug: str) -> None:
     if slug not in policy_slugs(): raise HTTPException(404, "Not a legal policy")
+
+def _page(db: Session, slug: str) -> M.Page:
+    _slug(slug)
     p = db.get(M.Page, slug)
     if not p: raise HTTPException(404, "Page not found")
     return p
@@ -51,7 +54,7 @@ def approve_publish(slug: str, b: RequestIn, a: M.User = Depends(STAFF), db: Ses
 
 @router.get("/legal/policies/{slug}/status")
 def my_status(slug: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _page(db, slug)
+    _slug(slug)
     cur = published_version(db, slug)
     acc = db.get(M.KV, (ACC, f"{slug}:{u.id}"))
     return {"slug": slug, "version": cur, "accepted": cur is not None and bool(acc) and acc.value["version"] == cur}
@@ -60,7 +63,7 @@ class AcceptIn(BaseModel): version: int = Field(ge=1)
 
 @router.post("/legal/policies/{slug}/accept")
 def accept(slug: str, b: AcceptIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _page(db, slug)
+    _slug(slug)
     cur = published_version(db, slug)
     if cur is None or b.version != cur: raise HTTPException(409, "Accept the version that is published now")
     db.merge(M.KV(ns=ACC, key=f"{slug}:{u.id}", value={"version": cur, "at": M.now_ms()})); db.commit()

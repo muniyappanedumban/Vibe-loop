@@ -8,6 +8,7 @@ def test_policy_cannot_be_published_directly(client, admin):
 
 
 def test_request_then_requester_cannot_approve(client, admin):
+    assert client.post("/admin/legal/drafts", headers=admin).status_code in (200, 201)
     p = client.get("/admin/pages/privacy", headers=admin).json()
     r = client.post("/admin/legal/policies/privacy/publish-request", headers=admin, json={"version": p["version"]})
     assert r.status_code == 200, r.text
@@ -16,6 +17,7 @@ def test_request_then_requester_cannot_approve(client, admin):
 
 
 def test_approve_without_request_refused(client, admin):
+    assert client.post("/admin/legal/drafts", headers=admin).status_code in (200, 201)
     r = client.post("/admin/legal/policies/terms/approve", headers=admin, json={"version": 1})
     assert r.status_code == 409, r.text
 
@@ -43,9 +45,11 @@ def test_second_staff_approves_then_user_accepts_the_published_version(client, a
     assert client.post("/admin/legal/policies/privacy/publish-request", headers=admin, json={"version": v}).status_code == 200
     r = client.post("/admin/legal/policies/privacy/approve", headers=second, json={"version": v})
     assert r.status_code == 200, r.text
+    live = r.json()["version"]      # publishing is itself a page version
     st = client.get("/legal/policies/privacy/status", headers=riya).json()
-    assert st == {"slug": "privacy", "version": v, "accepted": False}
-    assert client.post("/legal/policies/privacy/accept", headers=riya, json={"version": v}).status_code == 200
+    assert st == {"slug": "privacy", "version": live, "accepted": False}
+    assert client.post("/legal/policies/privacy/accept", headers=riya, json={"version": v - 1 if v > 1 else 999}).status_code == 409
+    assert client.post("/legal/policies/privacy/accept", headers=riya, json={"version": live}).status_code == 200
     assert client.get("/legal/policies/privacy/status", headers=riya).json()["accepted"] is True
     assert client.patch("/admin/pages/privacy", headers=admin, json={"summary": "edited draft"}).status_code == 200
     assert client.get("/legal/policies/privacy/status", headers=riya).json()["accepted"] is True
