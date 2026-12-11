@@ -13,11 +13,15 @@ export function listingsPath(category: string, q: string, price: '' | LrListing[
   return `/learn-route/listings?${p.toString()}`;
 }
 
+const NO_SCHEMES = new Set(['javascript', 'data', 'file', 'intent', 'content', 'vbscript', 'about', 'blob', 'vibeloop', 'http']);
+/** An app link the phone may open: an app's own scheme, never a script, a file or one of our own screens. */
+export const safeApp = (u: string) => /^[a-z][a-z0-9+.-]{1,30}:\/\//i.test(u) && !NO_SCHEMES.has(u.split(':', 1)[0].toLowerCase());
+
 /** The actions a listing may show, in order: only links the server returned. */
 export function actions(l: LrListing): { kind: 'navigate' | 'app' | 'open'; url: string }[] {
   const out: { kind: 'navigate' | 'app' | 'open'; url: string }[] = [];
-  if (l.navigate) out.push({ kind: 'navigate', url: l.navigate });
-  if (l.appLink) out.push({ kind: 'app', url: l.appLink });
-  if (l.open) out.push({ kind: 'open', url: l.open });
+  if (l.navigate && /^https:\/\//i.test(l.navigate)) out.push({ kind: 'navigate', url: l.navigate });
+  if (l.appLink && safeApp(l.appLink)) out.push({ kind: 'app', url: l.appLink });
+  if (l.open && /^https:\/\//i.test(l.open)) out.push({ kind: 'open', url: l.open });
   return out;
 }
