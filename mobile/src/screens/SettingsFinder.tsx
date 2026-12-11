@@ -48,6 +48,7 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'seccenter', t: 'Security centre', d: 'Security check-up and alerts', route: 'SecurityCenter', words: 'hacked safe checkup' },
   { id: 'twofactor', t: 'Two-step sign-in', d: 'A code as well as your password', route: 'TwoFactor', words: '2fa otp authenticator two factor' },
   { id: 'devices', t: 'Devices', d: 'Where you are signed in; sign out a device', route: 'Devices', words: 'sessions logout phone' },
+  { id: 'handoff', t: 'Send to my devices', d: 'Text or a file between your phone, iPhone and computer', route: 'SendToDevices', words: 'transfer mac windows laptop computer iphone android copy paste send file' },
   { id: 'activity', t: 'Account activity', d: 'Sign-ins and changes to your account', route: 'AccountActivity', words: 'login history' },
   { id: 'delete', t: 'Delete account', d: 'Close your account for good', route: 'DeleteAccount', words: 'remove close deactivate' },
   { id: 'mydata', t: 'My data', d: 'Download a copy of your data', route: 'MyData', words: 'export download copy' },

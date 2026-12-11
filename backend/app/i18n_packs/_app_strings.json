@@ -7352,5 +7352,18 @@
   "app.screens.PostQr.copy": "Copy link",
   "app.screens.PostQr.copied": "Link copied",
   "app.screens.PostQr.share": "Share outside the app",
-  "app.screens.PostQr.scan": "Scan a code"
+  "app.screens.PostQr.scan": "Scan a code",
+  "app.screens.SendToDevices.sent": "Sent to your other devices",
+  "app.screens.SendToDevices.title": "Send to my devices",
+  "app.screens.SendToDevices.sub": "Your phone, iPhone and computer, signed in to this account",
+  "app.screens.SendToDevices.text": "Text or a link",
+  "app.screens.SendToDevices.paste": "Paste",
+  "app.screens.SendToDevices.send": "Send",
+  "app.screens.SendToDevices.photo": "Send a photo or video",
+  "app.screens.SendToDevices.note": "Delivered through VibeLoop only. Deleted as soon as another device gets it, or after 10 minutes.",
+  "app.screens.SendToDevices.video": "A video",
+  "app.screens.SendToDevices.copy": "Copy",
+  "app.screens.SendToDevices.copied": "Copied",
+  "app.screens.SendToDevices.download": "Download",
+  "app.screens.Security.send_to_my_devices": "Send text or a file to my devices"
 }
