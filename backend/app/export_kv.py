@@ -81,6 +81,7 @@ LEFT = {
     "a game question waiting for its answer (seconds; gone once answered)": "gameRounds",
     "Learn Route categories and listings: staff content; who added one is a one-way tag, never a person": "learnRoute",
     "a business's campaign QR codes and their scans per day (no person)": "adqr adqr_n",
+    "staff's experiment log: findings, never a person": "expLog",
     "a business's own reminder date on an answer it received (the answer is the business's, not the person's download)": "leadFollow",
     "in the download already, from elsewhere": "guardian worth_post worth_review phone_also phone_also_of biz_handle",
     "what others wrote or shared, or work between two people": "hushbiz_ok groupHeld groupBoost notes_in planner_in col_shared cheer leadinv org_invite gmatchq gmatched sa_raise sa_told",
