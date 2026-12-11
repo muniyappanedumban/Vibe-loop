@@ -81,6 +81,20 @@ const init: S = { convsOf: null, ready: false, error: null, profile: null, frien
 const newMsgId = () => 'm_' + Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 const once = sendOnce({ newId: newMsgId, now: Date.now, wait: ms => new Promise(r => setTimeout(r, ms)) });
 const sendKey = (convId: string, body: object) => JSON.stringify([useSession.getState().activeId, convId, body]);
+/** L1514 sealed sender (OFF): messages that came through my sealed mailbox live only on this phone; shown in their 1:1 chat. */
+const shared = new Set<string>();
+async function withSealedSender(convId: string) {
+  if (!feature('sealedSender')) return;
+  const c = useChat.getState().convs.find(x => x.id === convId); const peer = c && !c.group ? c.members[0]?.id : null; if (!peer) return;
+  const S = await import('./sealedSender');
+  const sk = `${useSession.getState().activeId}:${peer}`;
+  if (!shared.has(sk)) { shared.add(sk); S.shareAccess(peer).catch(() => shared.delete(sk)); S.loadShared().catch(() => {}); }   // give them my key, pick up theirs
+  const store = await S.pollInbox().catch(() => null); const extra = (store ?? {})[peer] ?? [];
+  if (!extra.length) return;
+  const rows: Msg[] = extra.map(m => ({ id: m.id, convId, from: m.from, kind: 'text', text: '', enc: m.enc, replyTo: null, reactions: [], starred: false, pinned: false, edited: false, deleted: false, at: m.at, expiresAt: null, sendAt: null, poll: null, ref: null, opened: true, status: null }));
+  useChat.setState(s => { const have = new Set((s.msgs[convId] ?? []).map(m => m.id)); const add = rows.filter(r => !have.has(r.id)); return add.length ? { msgs: { ...s.msgs, [convId]: [...(s.msgs[convId] ?? []), ...add].sort((a, b) => a.at - b.at) } } : {}; });
+  decryptAll(convId, rows);
+}
 const afterSend = (convId: string) => Promise.all([chat.openConv(convId), chat.refreshConvs()]);
 export const useChat = create<S>()(() => init); loaded.msgs = () => useChat.getState().msgs;
 const set = useChat.setState; const get = useChat.getState;
@@ -93,7 +107,7 @@ const page = (id: string, c?: Msg, peek = false) => call<Msg[]>('GET', `/conv/${
 const sync = gateSync(chatSync<Msg>({
   page: (id, c) => page(id, c),
   get: id => get().msgs[id] ?? [], older: id => get().older[id], account: () => useSession.getState().activeId,
-  set: (id, rows, older) => { set(s => ({ msgs: { ...s.msgs, [id]: rows }, older: { ...s.older, [id]: older } })); decryptAll(id, rows); },
+  set: (id, rows, older) => { set(s => ({ msgs: { ...s.msgs, [id]: rows }, older: { ...s.older, [id]: older } })); decryptAll(id, rows); withSealedSender(id); },
 }), chatMayLoad);
 /** A read whose answer counts only for the account that asked. */
 const take = async <T,>(p: Promise<T>, use: (r: T) => void): Promise<void> => { const mine = scope(); const r = await p; if (same(mine)) use(r); };
@@ -157,7 +171,9 @@ export const chat = {
   typing(id: string, on: boolean) { if (feature('typing')) rtSend({ type: 'typing', convId: id, on }); },
   /** End-to-end encrypted 1:1 text (NaCl box). Falls back to a clear error — never silently sends plaintext. */
   /** replyTo / sendAt stay outside the ciphertext (routing metadata). Returns keyChanged so the UI can warn. */
-  async sendEncrypted(convId: string, peerId: string, text: string, meta: { replyTo?: string; sendAt?: number; viewOnce?: boolean } = {}) { const me = useSession.getState().activeId; const { enc, keyChanged } = await encryptFor(peerId, text, feature('messageFranking')); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 1 }), id => call('POST', `/conv/${convId}/messages`, { id, kind: 'text', enc, ...meta }), () => afterSend(convId))); await noteSealed(me, convId, true); return { keyChanged }; },
+  async sendEncrypted(convId: string, peerId: string, text: string, meta: { replyTo?: string; sendAt?: number; viewOnce?: boolean } = {}) {
+    if (feature('sealedSender') && !meta.replyTo && !meta.sendAt && !meta.viewOnce && (await (await import('./sealedSender')).sendSealedSender(peerId, text))) { await withSealedSender(convId); return { keyChanged: false } as any; }   // L1514: without my name, when I hold their key
+    const me = useSession.getState().activeId; const { enc, keyChanged } = await encryptFor(peerId, text, feature('messageFranking')); await wrap(once(sendKey(convId, { text, replyTo: meta.replyTo, sealed: 1 }), id => call('POST', `/conv/${convId}/messages`, { id, kind: 'text', enc, ...meta }), () => afterSend(convId))); await noteSealed(me, convId, true); return { keyChanged }; },
   /** features.e2eeMedia: photos/videos sealed on this phone, their keys inside one encrypted message. Needs the network: nothing waits in the outbox with a key in it. */
   async sendEncryptedMedia(convId: string, peerId: string, text: string, list: PickedMedia[], meta: { replyTo?: string; viewOnce?: boolean } = {}) { const me = useSession.getState().activeId; const at = scope();
     const { sealAndUpload } = await import('./sealMedia'); const files: SealedFile[] = [];

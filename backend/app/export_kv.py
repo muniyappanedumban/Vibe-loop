@@ -79,7 +79,7 @@ BY_THEIR_POST = {"nammaVoice": some("lang", "durationSec")}     # L992: the Namm
 
 LEFT = {
     "R72: a marker that a notice was sent; the seller's product colours (in the store listing already); L1567 a marker that a Flame reminder was sent": "phototold prodvar flamewarn",
-    "L1514 sealed sender: a hash of their access key and sealed envelopes waiting for them (only they can open these, on their phone)": "ssaccess ssbox",
+    "L1514 sealed sender: a hash of their access key and sealed envelopes waiting for them (only they can open these, on their phone)": "ssaccess ssbox ssshare",
     "R187 s21: which Blink a repost points at (the repost Blink itself is exported with their Blinks; the original is someone else's)": "blinkrepost",
     "codes, proofs and locks: giving them would weaken the account": "invite_code pwreset campus_code campus_email matchban matchreacted totpUsed email_change email_own late_proof recovered recovery_cooldown signup_from trust_subject short_id_reissue vibeid_link vibeid_link_of phone_key phone_ticket friendcode_of friendcode vibelink_of vibelink hushbiz_day e2eesign e2eevouch e2eeroot",
     "a game question waiting for its answer (seconds; gone once answered)": "gameRounds",

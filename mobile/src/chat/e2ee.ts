@@ -11,6 +11,7 @@ import { asker, KEY_CHANGED, OWN_NEW } from './sealGate';
 import { pairDigits, pinDiff } from './keyPins';
 import { wrap as wrapKey, unwrap as unwrapKey } from './keyWrap';
 import { frank, unfrank } from './frankCore';
+import { openEnvelope } from './sealedSenderCore';
 import { disk as keepDisk } from './sealed/keep';
 import { onLeave, same, scope } from '../lib/accountScope';
 
@@ -197,3 +198,11 @@ export async function confirmDevice(d: MyDevice): Promise<void> {
   const sig = nacl.sign.detached(decodeUTF8(`vibeloop-vouch:v1:${me}:${d.deviceId}:${d.publicKey}`), signer.secretKey);
   await call('POST', `/keys/${encodeURIComponent(d.deviceId)}/vouch`, { by: myDevice, sig: encodeBase64(sig) }); dir.clear();
 }
+
+/** L1514 sealed sender: open an envelope from my mailbox with this device's key (null: not for this device, or not genuine). */
+export async function openSealedEnvelope(envelope: string, serverPk: string) {
+  if (!mine) await ensureKeys(); if (!mine) return null;
+  return openEnvelope(mine.secretKey, envelope, serverPk, Math.floor(Date.now() / 1000));
+}
+/** L1514: the person's confirmed device keys that a sealed-sender envelope is addressed to (my own keys left out). */
+export async function sealKeysOf(userId: string): Promise<string[]> { const me = myPublicKey(); return (await deviceKeys(userId, true)).seal.filter(k => k !== me); }

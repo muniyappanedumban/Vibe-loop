@@ -31,3 +31,12 @@ def test_certificate_delivery_inbox(client, riya, admin):
     items = client.get("/sealed-sender/inbox", headers=a1).json()["items"]; assert [i["envelope"] for i in items] == [ENV]
     assert client.delete(f"/sealed-sender/inbox/{items[0]['id']}", headers=a1).status_code == 200
     assert client.get("/sealed-sender/inbox", headers=a1).json()["items"] == []
+
+def test_share_access_key_sealed_and_not_to_blocked(client, riya, admin):
+    a1 = u(client, "u1"); set_features(client, admin, sealedSender=True)
+    enc = {"v": 2, "nonce": base64.b64encode(b"n" * 24).decode(), "boxes": {key(2): base64.b64encode(b"d" * 40).decode()}, "senderKey": key(1)}
+    assert client.post("/sealed-sender/share/u1", headers=riya, json={"enc": {"v": 2}}).status_code == 400            # must be sealed
+    assert client.post("/sealed-sender/share/usr_riya", headers=riya, json={"enc": enc}).status_code == 404          # not to myself
+    assert client.post("/sealed-sender/share/u1", headers=riya, json={"enc": enc}).status_code == 200
+    got = client.get("/sealed-sender/shared", headers=a1).json()["items"]; assert got == [{"from": "usr_riya", "enc": enc}]
+    assert client.get("/sealed-sender/shared", headers=riya).json()["items"] == []

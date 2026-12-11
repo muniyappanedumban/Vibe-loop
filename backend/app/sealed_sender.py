@@ -23,7 +23,7 @@ from .hmac_keys import subkey
 from .security import current_user
 
 router = APIRouter()
-BOX, ACCESS = "ssbox", "ssaccess"
+BOX, ACCESS, SHARE = "ssbox", "ssaccess", "ssshare"
 CERT_SECS, KEEP_MS, MAX_BOXES = 24 * 3600, 30 * 86400 * 1000, 500
 B64 = r"^[A-Za-z0-9+/]+={0,2}$"
 
@@ -75,6 +75,27 @@ def deliver(uid: str, b: DeliverIn, req: Request, x_access_key: str = Header(def
     from .models import nid
     mid = nid("ss"); db.add(M.KV(ns=BOX, key=f"{uid}:{mid}", value={"e": b.envelope, "at": M.now_ms()})); db.commit()
     return {"id": mid}
+
+class ShareIn(BaseModel): enc: dict
+@router.post("/sealed-sender/share/{uid}")
+def share(uid: str, b: ShareIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Give a person my access key, sealed to their devices (the server can't read it). Not to someone blocked either way."""
+    from .leaving import gone_for, blocked_between
+    _on(db, u); t = db.get(M.User, uid)
+    if not t or t.id == u.id or gone_for(u, t) or blocked_between(db, u.id, t.id): raise HTTPException(404, "Person not found")
+    from .routes_chat import EncIn
+    try: enc = EncIn(**b.enc).model_dump(exclude_none=True)      # the same shape check as a sealed message
+    except Exception: raise HTTPException(400, "That isn't a sealed key")
+    row = db.get(M.KV, (SHARE, f"{uid}:{u.id}"))
+    if row: row.value = {"enc": enc, "at": M.now_ms()}
+    else: db.add(M.KV(ns=SHARE, key=f"{uid}:{u.id}", value={"enc": enc, "at": M.now_ms()}))
+    db.commit(); return {"ok": True}
+
+@router.get("/sealed-sender/shared")
+def shared(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Access keys people shared with me (still sealed): {from, enc}."""
+    _on(db, u)
+    return {"items": [{"from": r.key.split(":", 1)[1], "enc": r.value["enc"]} for r in db.execute(select(M.KV).where(M.KV.ns == SHARE, M.KV.key.like(f"{u.id}:%"))).scalars()]}
 
 @router.get("/sealed-sender/inbox")
 def inbox(limit: int = Query(100, ge=1, le=200), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
