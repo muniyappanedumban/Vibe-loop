@@ -300,7 +300,7 @@ def topup_returned(db: Session, o: M.Order, rid: str, amount: int) -> None:
 class CampaignIn(BaseModel):
     name: str = Field(default="", max_length=120)   # R61: optional; an empty name is given one (validate_campaign)
     type: Literal["sponsored_post", "profile_promotion"] = "sponsored_post"
-    objective: Literal["reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events", "discovery", "enquiries", "creator_promo", "subscriptions"] = "reach"   # R90 goals (ads_goals); the last four R169, OFF until offered
+    objective: Literal["reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events", "discovery", "enquiries", "creator_promo", "subscriptions", "sales", "conversions", "products", "app_engagement", "store_visits", "local"] = "reach"   # R90 goals (ads_goals); the last four R169, OFF until offered
     postId: str | None = Field(default=None, max_length=40)
     creative: dict = Field(default_factory=dict)
     pricing: Literal["cpm", "fixed"] = "cpm"
