@@ -248,6 +248,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
         from .biz_tools import on_shop_paid; on_shop_paid(db, o)
     if o.kind == "ticket":
         from .live_tickets import on_ticket_paid; on_ticket_paid(db, o)
+    if o.kind == "rji":
+        from .rji_plans import on_paid as _rji_paid; _rji_paid(db, o)  # RJI AI plan period starts or extends (separate from the VibeLoop plan)
     audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} fee {o.fee}")
     return o
 

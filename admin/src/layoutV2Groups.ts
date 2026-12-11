@@ -73,6 +73,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   professioncerts: 'People',
   publicwebsite: 'App',
   accessdesk: 'Control',
+  rjiai: 'Control',
   subsdesk: 'People',
   safetyrules: 'Control',
   callsdesk: 'App',

@@ -1,0 +1,108 @@
+"""RJI AI models: where an answer comes from, in this order, each step only when it is switched on for the person and reachable:
+  1 the person's own API key or VibeLoop's external provider (claude_ai; needs rjiExternalModels, the plug, and a tier that has it)
+  2 the VibeLoop server model: an Ollama server (open models, CPU; OLLAMA_URL, default http://127.0.0.1:11434), with a daily quota per tier
+  3 the rule path (rji_chat answers from help articles and the person's own data; never invents).
+On the phone the app runs its own model (Qwen 2.5 1.5B, GGUF in /models) and asks the server only when it cannot; that is the app's side.
+Nothing here is cached across people; what is sent out is scrubbed as claude_ai.scrub does. A model that fails answers None and the next is tried.
+  GET/PUT /admin/rji/models        serverUrl, serverModel, serverOn, externalOn, timeoutSec, byTier (config perm, audited)
+  GET     /admin/rji/models/health  pings the server model and lists what it has"""
+import logging, os
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from . import models as M
+from .db import get_db
+from .kvutil import kv_lock
+from .perms import perm
+from .security import audit
+
+router = APIRouter(tags=["rji-ai"])
+log = logging.getLogger("vibeloop.rji")
+NS = "rji"
+DEFAULTS = {"serverUrl": os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"), "serverModel": "qwen2.5:1.5b-instruct", "serverOn": True, "externalOn": False,
+            "externalModel": "", "timeoutSec": 20, "maxTokens": 400, "serverPerDay": {"free": 30, "plus": 300, "pro": 1000, "business": 5000, "enterprise": 100000}}
+SYSTEM = ("You are RJI AI, the assistant inside VibeLoop, an Indian social and business app. Answer in the language the person writes in "
+          "(Tamil, Hindi, Hinglish and Tanglish are fine), in 1-4 short sentences. You never send, publish, pay or change anything yourself: "
+          "when the person asks for an action, say what you would do and that it needs their OK in the app. Never ask for passwords, OTPs or card numbers.")
+
+
+def config(db: Session) -> dict:
+    r = db.get(M.KV, (NS, "models")); v = (r.value if r else None) or {}
+    out = {**DEFAULTS, **{k: v[k] for k in v if k in DEFAULTS}}; out["serverPerDay"] = {**DEFAULTS["serverPerDay"], **(v.get("serverPerDay") or {})}; return out
+
+def _scrub(text: str) -> str:
+    from .claude_ai import scrub
+    return scrub(text)
+
+def server_reply(cfg: dict, messages: list[dict]) -> str | None:
+    """One call to the Ollama chat API. None when it is off, unreachable, has no such model, or times out."""
+    if not cfg["serverOn"] or not cfg["serverModel"]: return None
+    try:
+        import httpx
+        body = {"model": cfg["serverModel"], "stream": False, "options": {"num_predict": int(cfg["maxTokens"])},
+                "messages": [{"role": "system", "content": SYSTEM}, *[{"role": "assistant" if m["from"] == "rji" else "user", "content": _scrub(m["text"])} for m in messages[-12:]]]}
+        r = httpx.post(cfg["serverUrl"].rstrip("/") + "/api/chat", json=body, timeout=float(cfg["timeoutSec"]))
+        if r.status_code != 200: log.info("server model answered %s", r.status_code); return None
+        t = ((r.json().get("message") or {}).get("content") or "").strip()
+        return t[:2000] or None
+    except Exception as e:
+        log.info("server model not used: %s", type(e).__name__); return None
+
+def external_reply(db: Session, u: M.User, cfg: dict, messages: list[dict]) -> str | None:
+    """The external provider through claude_ai (one place that calls out). Only with the engine on, the plug configured and a tier that has it."""
+    from .realtime import feature
+    from .rji_ai import value_for
+    if not cfg["externalOn"] or feature(db, u, "rjiExternalModels") is not True: return None
+    if value_for(db, u, "externalModels")[1] == "off": return None
+    try:
+        from . import claude_ai
+        if not claude_ai.config(db): return None
+        last = next((m["text"] for m in reversed(messages) if m["from"] == "user"), "")
+        return claude_ai.help_reply(db, last, [], "en")
+    except Exception as e:
+        log.info("external model not used: %s", type(e).__name__); return None
+
+def generate(db: Session, u: M.User, tier: str, messages: list[dict], prefer: str = "auto") -> dict | None:
+    """{text, model, source} or None when no model answered (the caller falls back to rules). Counts a server use against the tier's quota."""
+    cfg = config(db)
+    if prefer in ("auto", "external") and (t := external_reply(db, u, cfg, messages)): return {"text": t, "model": cfg["externalModel"] or "external", "source": "external"}
+    if prefer in ("auto", "server"):
+        from .rji_ai import usage, count_use
+        quota = int(cfg["serverPerDay"].get(tier) or 0)
+        if int(usage(db, u.id).get("server") or 0) < quota and (t := server_reply(cfg, messages)):
+            count_use(db, u.id, "server"); return {"text": t, "model": cfg["serverModel"], "source": "server"}
+    return None
+
+
+STAFF = perm("config")
+class ModelsIn(BaseModel):
+    serverUrl: str | None = Field(default=None, max_length=200, pattern=r"^https?://"); serverModel: str | None = Field(default=None, max_length=80)
+    serverOn: bool | None = None; externalOn: bool | None = None; externalModel: str | None = Field(default=None, max_length=80)
+    timeoutSec: int | None = Field(default=None, ge=2, le=120); maxTokens: int | None = Field(default=None, ge=32, le=4000); serverPerDay: dict[str, int] | None = None
+
+@router.get("/admin/rji/models")
+def get_models(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return config(db)
+
+@router.put("/admin/rji/models")
+def put_models(b: ModelsIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    from .rji_plans import TIERS
+    if b.serverPerDay and any(t not in TIERS or n < 0 for t, n in b.serverPerDay.items()): raise HTTPException(422, "serverPerDay: a tier and a number")
+    row = kv_lock(db, NS, "models", {}); v = dict(row.value or {}); d = b.model_dump(exclude_none=True)
+    if "serverPerDay" in d: d["serverPerDay"] = {**(v.get("serverPerDay") or {}), **d["serverPerDay"]}
+    row.value = {**v, **d}; audit(db, a.handle, "rji.models", ",".join(sorted(d))); db.commit(); return config(db)
+
+@router.get("/admin/rji/models/health")
+def health(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    cfg = config(db); out = {"serverUrl": cfg["serverUrl"], "serverModel": cfg["serverModel"], "reachable": False, "models": [], "hasModel": False}
+    try:
+        import httpx
+        r = httpx.get(cfg["serverUrl"].rstrip("/") + "/api/tags", timeout=3.0)
+        if r.status_code == 200:
+            out["reachable"] = True; out["models"] = [m.get("name") for m in r.json().get("models") or []]
+            out["hasModel"] = any((m or "").split(":")[0] == cfg["serverModel"].split(":")[0] for m in out["models"])
+    except Exception as e: out["error"] = type(e).__name__
+    try:
+        from . import claude_ai
+        out["external"] = {"on": cfg["externalOn"], "configured": bool(claude_ai.config(db))}
+    except Exception: out["external"] = {"on": cfg["externalOn"], "configured": False}
+    return out
