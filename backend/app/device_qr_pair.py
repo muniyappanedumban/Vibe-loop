@@ -2,7 +2,7 @@
 every route answers 404 while it is off. It is routes_device_login's "approve by push" without typing a handle:
 
   POST /auth/qr-pair                      the web app (signed out) → {requestId, secret, qr, expiresIn: 120, pollAfter: 2}
-  GET  /me/qr-pair/{rid}?n=<nonce>        the phone, after scanning → which device, which city (when known), masked IP, when
+  POST /me/qr-pair/{rid}/look {n}         the phone, after scanning → which device, which city (when known), masked IP, when
   POST /me/qr-pair/{rid} {n, approve}     the phone approves or denies
   POST /auth/qr-pair/poll {requestId, secret}  the web app → pending | denied | expired, or the sign-in result
 
@@ -13,7 +13,7 @@ and polling. Every step is audited. An approval counts only while the phone's si
 device login: sign out everywhere ends it). The sign-in goes through sign_in_or_challenge, so 2FA and the new-device
 alert apply as usual."""
 import hmac, secrets
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M
@@ -69,10 +69,15 @@ def _pending(db: Session, rid: str, n: str) -> M.OtpRequest:
     return r
 
 
-@router.get("/me/qr-pair/{rid}")
-def look(rid: str, req: Request, n: str = Query(..., min_length=8, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+class LookIn(BaseModel):
+    n: str = Field(min_length=8, max_length=40)
+
+
+@router.post("/me/qr-pair/{rid}/look")
+def look(rid: str, b: LookIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A POST so the nonce rides in the body, never in a URL that access logs keep."""
     _on(db, u); enforce("device_code", "qrlook:" + u.id)
-    r = _pending(db, rid, n); db.rollback()
+    r = _pending(db, rid, b.n); db.rollback()
     from .v2common import mask_ip
     name, _, city = (r.target or "").partition("|")
     return {"id": r.id, "device": name, "city": city or None, "ip": mask_ip(r.ip) if r.ip else "", "at": r.at, "expiresAt": r.expires_at}

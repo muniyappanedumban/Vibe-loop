@@ -20,8 +20,8 @@ def test_scan_look_approve_sign_in_once(client, riya, admin):
     try:
         d, n = _ask(client); poll = {"requestId": d["requestId"], "secret": d["secret"]}
         assert client.post("/auth/qr-pair/poll", json=poll).json()["status"] == "pending"
-        assert client.get(f"/me/qr-pair/{d['requestId']}", headers=riya, params={"n": "wrongnonce1"}).status_code == 404
-        seen = client.get(f"/me/qr-pair/{d['requestId']}", headers=riya, params={"n": n}).json()
+        assert client.post(f"/me/qr-pair/{d['requestId']}/look", headers=riya, json={"n": "wrongnonce1"}).status_code == 404
+        seen = client.post(f"/me/qr-pair/{d['requestId']}/look", headers=riya, json={"n": n}).json()
         assert seen["device"] == "Chrome on Mac" and "expiresAt" in seen
         assert client.post("/auth/qr-pair/poll", json={**poll, "secret": "y" * 32}).status_code == 400
         assert client.post(f"/me/qr-pair/{d['requestId']}", headers=riya, json={"n": n, "approve": True}).json()["status"] == "approved"

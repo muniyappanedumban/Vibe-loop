@@ -12,7 +12,7 @@ type Ask = { device: string; city: string | null; ip: string; at: number; expire
 export function QrPairApprove({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''); const n = String(route?.params?.n ?? '');
   const { show, toast } = useToast(); const [ask, setAsk] = useState<Ask | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  useEffect(() => { call<Ask>('GET', `/me/qr-pair/${encodeURIComponent(id)}?n=${encodeURIComponent(n)}`).then(setAsk).catch(e => setErr(e.message)); }, [id, n]);
+  useEffect(() => { call<Ask>('POST', `/me/qr-pair/${encodeURIComponent(id)}/look`, { n }).then(setAsk).catch(e => setErr(e.message)); }, [id, n]);
   const decide = async (approve: boolean) => {
     setBusy(true);
     try { await call('POST', `/me/qr-pair/${encodeURIComponent(id)}`, { n, approve }); show(approve ? $t('app.screens.QrPairApprove.done', 'Approved. The computer is signing in.') : $t('app.screens.QrPairApprove.denied', 'Denied')); setTimeout(() => navigation.goBack(), 900); }
