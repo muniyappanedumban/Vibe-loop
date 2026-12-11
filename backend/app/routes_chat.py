@@ -694,7 +694,9 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     if b.replyTo:
         r = db.get(M.ChatMsg, b.replyTo)
         if not r or r.conv_id != c.id or not visible(r, u, now): raise HTTPException(400, "Reply target not in this chat")
-        if isinstance(r.ref, dict) and r.ref.get("type") == "photoChain":      # L1270: a photo chain takes photos, not words
+        # L1270: a photo chain takes photos, not words; only while the switch is on for the sender, and not in a sealed message,
+        # where the server can't see what was attached (the app asks there)
+        if isinstance(r.ref, dict) and r.ref.get("type") == "photoChain" and not enc and __import__("app.realtime", fromlist=["feature"]).feature(db, u, "photoReplyChain") is True:
             if not (att and str(att.get("mime") or "").startswith("image/")): raise HTTPException(400, "This chain takes photos. Reply with a photo")
     if b.selfie:      # L1284: one photo answering one message; shown round by the app. Nothing else about it is new: it is a photo reply
         from .realtime import feature

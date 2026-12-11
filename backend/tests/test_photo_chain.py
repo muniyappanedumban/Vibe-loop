@@ -20,5 +20,7 @@ def test_photo_chain(client, riya, admin):
         assert [m["id"] for m in chain.json()] == [ok.json()["id"]]
         plain = client.post("/conv/cv_u1/messages", headers=a1, json={"text": "a normal message"}).json()["id"]
         assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": "a normal reply", "replyTo": plain}).status_code == 200   # other replies are untouched
+        set_features(client, admin, photoReplyChain=False)          # switched off: a prompt made while on no longer forces photos
+        assert client.post("/conv/cv_u1/messages", headers=a1, json={"text": "words again", "replyTo": root}).status_code == 200
     finally:
         set_features(client, admin, photoReplyChain=False)
