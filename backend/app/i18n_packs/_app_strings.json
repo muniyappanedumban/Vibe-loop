@@ -7336,5 +7336,7 @@
   "app.chat.MoodExtras.views": "Views",
   "app.chat.MoodExtras.views_hidden": "Views are hidden while you don’t share what you see.",
   "app.chat.screens.Chats.a_mood": "A Mood",
-  "app.chat.screens.Chats.open_mood": "Open the Mood"
+  "app.chat.screens.Chats.open_mood": "Open the Mood",
+  "app.chat.screens.Parity.camera_failed": "Couldn't turn on the camera",
+  "app.chat.screens.Parity.switch_to_video": "Switch to video"
 }

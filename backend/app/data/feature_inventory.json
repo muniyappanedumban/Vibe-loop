@@ -3554,5 +3554,6 @@
     "screen": "Sparks"
   },
   "sharedMoods": {"name": "Share a Mood to a chat", "purpose": "Send a Mood you can see into a chat as a card; each reader sees it only if they may see the Mood", "category": "social", "place": "Hush", "screen": "StatusView"},
-  "moodInsights": {"name": "Mood insights", "purpose": "How many saw and reacted to each of your Moods; counts only", "category": "social", "place": "Hush", "screen": "MoodSettings"}
+  "moodInsights": {"name": "Mood insights", "purpose": "How many saw and reacted to each of your Moods; counts only", "category": "social", "place": "Hush", "screen": "MoodSettings"},
+  "callVideoUpgrade": {"name": "Switch a voice call to video", "purpose": "Turn on the camera during a voice call; the call becomes a video call for both", "category": "core", "place": "Hush", "screen": "Call"}
 }
