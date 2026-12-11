@@ -201,12 +201,12 @@ export const chat = {
     enqueue({ id, kind: 'msg', path: `/conv/${convId}/messages`, body: { ...full, kind: body.kind ?? (file ? 'file' : 'text') }, file, fileField: file ? 'attachment' : undefined, label: file ? `${body.kind === 'voice' ? 'Voice note' : body.kind === 'snap' ? lexText('Snap') : file.mime.startsWith('image/') ? 'Photo' : file.mime.startsWith('video/') ? 'Video' : 'File'} · ${file.name}` : `Message · ${body.text.slice(0, 40)}` }, mine.account);
   },
   /** L1203 (features.chatMultiSend): several files of any type, uploaded first, then one request; the server stores all of them or none. */
-  async sendBatch(convId: string, files: UploadFile[], meta: { text?: string; replyTo?: string; expireAfterSec?: number; album?: boolean } = {}) {
+  async sendBatch(convId: string, files: UploadFile[], meta: { text?: string; replyTo?: string; expireAfterSec?: number; album?: boolean; noForward?: boolean } = {}) {
     if (!online()) throw new Error('You are offline — try again when you are connected');
     const mine = scope(); const { uploadMedia } = await import('../lib/uploads'); const { batchItems } = await import('../lib/multiSend'); const urls: string[] = [];
     for (const f of files) { urls.push((await uploadMedia(f.uri, f.mime, f.name)).url); if (!same(mine)) throw new Error('Not sent'); }
     const items = batchItems(urls, files.map(() => newMsgId()), { caption: meta.text, replyTo: meta.replyTo, expireAfterSec: meta.expireAfterSec });
-    await wrap(call('POST', `/conv/${convId}/messages/batch`, { items, ...(meta.album ? { album: true } : {}) })); await shown(afterSend(convId));
+    await wrap(call('POST', `/conv/${convId}/messages/batch`, { items: meta.noForward ? items.map((x: any) => ({ ...x, noForward: true })) : items, ...(meta.album ? { album: true } : {}) })); await shown(afterSend(convId));   // M52: each file keeps the sender's ask
   },
   /** Pending (outbox) messages for a conversation, rendered after the synced ones. */
   pendingFor(convId: string): Msg[] {

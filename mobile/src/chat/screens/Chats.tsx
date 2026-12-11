@@ -445,7 +445,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const sendMany = async (list: { uri: string; name: string; mime: string; size?: number }[]) => {
     show($t("app.chat.screens.Chats.multi_sending", "Sending {n} files…").replace('{n}', String(list.length)));
     const album = albumsOn && list.length >= 2 && list.every(f => /^(image|video)\//.test(f.mime));
-    await chat.sendBatch(id, list.map(f => ({ uri: f.uri, name: f.name, mime: f.mime, size: f.size ?? 0 })), { text: txt.trim(), replyTo: reply?.id, expireAfterSec: expSec || undefined, album });
+    await chat.sendBatch(id, list.map(f => ({ uri: f.uri, name: f.name, mime: f.mime, size: f.size ?? 0 })), { text: txt.trim(), replyTo: reply?.id, expireAfterSec: expSec || undefined, album, noForward: noFwdOn && noFwd });
     setTxt(''); setReply(null); show($t("app.chat.screens.Chats.multi_sent", "{n} files sent").replace('{n}', String(list.length)));
   };
   const pickFiles = () => { setAttach(false); run(async () => {
