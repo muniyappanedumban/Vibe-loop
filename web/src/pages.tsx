@@ -79,7 +79,7 @@ export function SignIn() {
   const title = step.kind === 'mfa' ? 'Enter your 2-step code' : step.kind === 'code' ? 'Enter the code we sent' : 'Sign in to advertise on Glow';
   return (
     <main className="auth" id="main">
-      <div className="auth__glow" aria-hidden /><LookPicker />
+      <div className="auth__glow" aria-hidden />
       <form data-mscreen="SignIn" className="card auth__card rise" onSubmit={submit} aria-labelledby="auth-h">
         <p className="brand brand--lg"><Logo size={36} /> <span>VibeLoop <b>Adforge</b></span></p>
         <h1 id="auth-h">{title}</h1>
