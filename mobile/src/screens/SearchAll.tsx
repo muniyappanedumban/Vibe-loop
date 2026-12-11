@@ -14,7 +14,8 @@ const TITLES: Record<string, string> = {
   places: 'Places', travel: 'Travel', food: 'Food', stays: 'Stays', events: 'Events', jobs: 'Jobs', ads: 'Sponsored',
   businesses: 'Businesses', products: 'Products', services: 'Services', offers: 'Offers', partnerships: 'Creator partnerships',
 };
-type Answer = { q: string; results: Record<string, any[]>; failed: string[]; marks?: Record<string, string>; emptyMark?: string };
+type Answer = { q: string; results: Record<string, any[]>; failed: string[]; marks?: Record<string, string>; emptyMark?: string; more?: Record<string, boolean> };
+type Extra = { items: any[]; page: number; more: boolean };
 
 function label(c: string, x: any): { title: string; sub?: string } {
   if (c === 'people' || c === 'creators') return { title: x.name ?? x.handle, sub: x.handle };
@@ -29,6 +30,17 @@ export function SearchAll({ navigation }: any) {
   const on = useConfig(s => (s.cfg.features as any).unifiedSearch === true);
   const [q, setQ] = useState(''); const [priv, setPriv] = useState(false); const [d, setD] = useState<Answer | null>(null); const [err, setErr] = useState('');
   const { toast, show } = useToast();
+  // R187: "Show more" for one kind (features.searchPaging, OFF): the next page of that kind only; a result already shown is never shown again.
+  const paging = useConfig(s => (s.cfg.features as any).searchPaging === true);
+  const [extra, setExtra] = useState<Record<string, Extra>>({}); const [busy, setBusy] = useState('');
+  useEffect(() => setExtra({}), [d]);
+  const showMore = (c: string) => { if (!d || busy) return;
+    const page = (extra[c]?.page ?? 0) + 1; setBusy(c);
+    call<Answer>('GET', `/search/all?q=${encodeURIComponent(d.q)}&cats=${c}&limit=5&page=${page}${priv ? '&private=1' : ''}`)
+      .then(x => setExtra(e => { const had = new Set([...(d.results[c] ?? []), ...(e[c]?.items ?? [])].map(i => i.id).filter(Boolean));
+        const add = (x.results[c] ?? []).filter(i => !i.id || !had.has(i.id));
+        return { ...e, [c]: { items: [...(e[c]?.items ?? []), ...add], page, more: !!x.more?.[c] } }; }))
+      .catch(err2 => show(err2.message, 'err')).finally(() => setBusy('')); };
   useEffect(() => {
     const k = q.trim(); if (!on || k.length < 1 || !online()) { setD(null); return; }
     let live = true; const t = setTimeout(() => call<Answer>('GET', `/search/all?q=${encodeURIComponent(k)}&limit=5${priv ? '&private=1' : ''}`)
@@ -62,8 +74,9 @@ export function SearchAll({ navigation }: any) {
       {d && !cats.length ? <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
       {cats.map(c => <Card key={c} style={{ marginBottom: S.md }}>
         <Text style={[T.h3, { marginBottom: 6 }]}>{$t(K + c, TITLES[c] ?? c)}</Text>
-        {d!.results[c].map((x, i) => { const l = label(c, x); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}
+        {[...d!.results[c], ...(extra[c]?.items ?? [])].map((x, i) => { const l = label(c, x); return <Row key={`${c}${x.id ?? i}`} title={l.title} sub={l.sub}
           right={x.report ? <Chip label={$t(K + 'report', 'Report')} onPress={() => report(x.report)} /> : undefined} />; })}
+        {paging && (extra[c] ? extra[c].more : d!.more?.[c]) ? <Chip label={busy === c ? $t(K + 'loading', 'Loading…') : $t(K + 'more', 'Show more')} onPress={() => showMore(c)} /> : null}
       </Card>)}
       {d?.failed?.length ? <Text style={T.small}>{$t(K + 'failed', 'Some kinds of results could not be searched just now.')}</Text> : null}
     </Screen>{toast}</View>
