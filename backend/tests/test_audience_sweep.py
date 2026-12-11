@@ -49,9 +49,13 @@ def seeded(monkeypatch):
         ctl = M.Post(author_id=a.id, kind="text", text=f"{MARK} visible control", audience="public"); db.add(ctl); db.flush()
         handles = {"a": a.handle, "b": b.handle}; db.commit()
     yield hid, ctl.id, handles
+    ids = [*posts, ctl.id]
     with SessionLocal() as db:
-        db.query(M.Post).filter(M.Post.id.in_([*posts, ctl.id])).delete(synchronize_session=False)
+        from sqlalchemy import or_
+        db.query(M.KV).filter(or_(*[M.KV.key.contains(i, autoescape=True) for i in ids])).delete(synchronize_session=False)      # view counts and markers GETs wrote
+        db.query(M.Post).filter(M.Post.id.in_(ids)).delete(synchronize_session=False)
         b = db.get(M.User, "u1"); b.profile = {k: v for k, v in (b.profile or {}).items() if k != "social_private"}; db.commit()
+    cache.clear()      # nothing resolved with every feature on outlives this test
 
 
 def fill(path, choice):
