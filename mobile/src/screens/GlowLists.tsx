@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, ScrollView } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { T, S } from '../theme/tokens';
+import { date } from '../lib/locale';
 import { Screen, Header, Card, Chip, Field, Btn } from '../components/UI';
 import { call } from '../lib/api';
 import { useSwitch } from '../lib/config';
@@ -66,7 +67,7 @@ export function FestivalFlow() {
 function ComingUp({ st }: { st: string }) {
   const [rows, setRows] = useState<any[] | null>(null);
   useEffect(() => { setRows(null); call<any>('GET', `/glow/calendar?state=${st}`).then(r => setRows(r.items ?? [])).catch(() => setRows([])); }, [st]);
-  const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const day = (ms: number) => date(ms, { day: 'numeric', month: 'short' });   // India time (lib/locale)
   if (!rows) return null;
   return <View style={{ marginTop: S.lg }}>
     <Text accessibilityRole="header" style={[T.h3, { marginBottom: S.sm }]}>{$t("app.screens.GlowLists.coming_up", "Coming up")}</Text>

@@ -657,14 +657,14 @@ const rowSig = (m: Msg, look: string) => [look, m.text, m.plain, m.edited, m.del
 // M22 albums: the batch's messages share ref {type:'album', id}; the first one draws the grid, the rest are folded into it.
 function AlbumGrid({ msgs, me, onOpen, onLong }: { msgs: any[]; me: boolean; onOpen: (m: any) => void; onLong: (m: any) => void }) {
   const shown = msgs.slice(0, 4), more = msgs.length - shown.length, cap = msgs.find(x => x.text)?.text;
-  return <View style={{ alignSelf: me ? 'flex-end' : 'flex-start', width: 232, marginVertical: 4, marginHorizontal: S.md }} accessibilityLabel={$t("app.chat.screens.Chats.album_of_n", "Album, {n} items").replace('{n}', String(msgs.length))}>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, borderRadius: 16, overflow: 'hidden' }}>
+  return <View style={{ alignSelf: me ? 'flex-end' : 'flex-start', width: 232, marginVertical: S.xs, marginHorizontal: S.md }} accessibilityLabel={$t("app.chat.screens.Chats.album_of_n", "Album, {n} items").replace('{n}', String(msgs.length))}>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, borderRadius: R.md, overflow: 'hidden' }}>
       {shown.map((x, k) => <Pressable key={x.id} accessibilityRole="imagebutton" onPress={() => onOpen(x)} onLongPress={() => onLong(x)} style={{ width: shown.length === 1 ? 232 : 114, height: shown.length <= 2 ? 160 : 114 }}>
         {x.attachment?.url ? <Image source={{ uri: x.attachment.thumb ?? x.attachment.url }} style={{ width: '100%', height: '100%' }} /> : <View style={{ flex: 1, backgroundColor: CC.surface }} />}
         {k === 3 && more > 0 ? <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#fff', fontSize: 22, fontWeight: '700' }}>+{more}</Text></View> : null}
       </Pressable>)}
     </View>
-    {cap ? <Text style={{ color: CC.ink, marginTop: 4 }}>{cap}</Text> : null}
+    {cap ? <Text style={{ color: CC.ink, marginTop: S.xs }}>{cap}</Text> : null}
   </View>;
 }
 
