@@ -77,7 +77,7 @@ function Workspace() {
     if (!mayOpen(adv.can, route)) body = <section className="page narrow"><h1>Your role doesn’t include this</h1><p className="muted">Ask the owner of {adv.businessName} if you need it. <a href="#/team">See your role</a></p></section>;
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'preview') body = <Preview id={seg[1]} />;
     else if (seg[0] === 'compose' && pageOn(f, 'adworks.compose')) body = <Compose />;
-    else if (seg[0] === 'create') body = <CreateHub adv={adv} forms={forms} />;
+    else if (seg[0] === 'create' && pageOn(f, 'adworks.newCampaigns')) body = <CreateHub adv={adv} forms={forms} />;
     else if (seg[0] === 'audiences' && pageOn(f, 'adworks.audiences')) body = <Audiences />;
     else if (seg[0] === 'forms' && forms) body = <LeadForms />;
     else if (seg[0] === 'analytics') body = <Analytics />;

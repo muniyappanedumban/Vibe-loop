@@ -304,6 +304,7 @@ BASE["features"]["staff_scopes"] = False  # R136 item 6: per-staff read-only/dra
 # R132 + R114 Ads Manager web (Glow side only; the web reads features[k] === true): all OFF until the owner turns them on
 # vibeloop7's admin-switch audit: each released Ads Manager page gets its own switch, ON as released (adsManager still closes them all)
 BASE["features"].update(dict.fromkeys(("adworks.compose", "adworks.audiences", "adworks.installs", "adworks.creativeLibrary", "adworks.team", "adworks.hushLanding", "adworks.leadsInbox", "adworks.placeRadius"), True))
+BASE["features"].update(dict.fromkeys(("adworks.newCampaigns", "adworks.walletTopup"), True))   # 12 Dec coverage sweep: starting a campaign and adding money, ON as released; running campaigns, bills and invoices stay open
 BASE["features"]["adworks.planner"] = False      # L1044 / L926 Campaign Planner: a month calendar of the business's own campaigns (web Ads Manager), OFF
 BASE["features"]["adworks.brandSwitch"] = False      # L347 BrandSwitch: work on one brand at a time in the web Ads Manager, OFF
 BASE["features"].update({"adworks.appeals": False, "adworks.audienceReport": False, "adworks.abTests": False, "adworks.teamRoles": False, "adworks.testEvents": False})     # last of the owner's 18 advertiser portal screens (web/src/portal.tsx)
