@@ -526,8 +526,10 @@ def streak_get(cid: str, tz: int = Query(330, ge=-720, le=840), u: M.User = Depe
     return streak_for(db, c, u, tz)
 
 @router.get("/addons/b14/streaks")
-def streaks_all(tz: int = Query(330, ge=-720, le=840), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def streaks_all(tz: int = Query(330, ge=-720, le=840), badges: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_CS, "Chat Flame")
+    from ..adult import is_minor
+    if badges and is_minor(u): return []      # L1567 friend badges: no streak pressure on under-18s, as for the Flame push (until the owner decides)
     convs = db.scalars(select(M.Conv).where(M.Conv.group == False, M.has_member(M.Conv.members, u.id)).limit(60)).all()  # noqa: E712
     out = [s for s in (streak_for(db, c, u, tz) for c in convs if len(c.members) == 2) if s["current"] or s["best"]]
     out.sort(key=lambda s: (-s["current"], -s["best"]))

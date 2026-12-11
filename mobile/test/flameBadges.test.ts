@@ -10,5 +10,5 @@ test('a badge only from FLAME_MIN days', () => {
 test('read from the existing Chat Flame list, only with both switches on', () => {
   const s = readFileSync(new URL('../src/chat/screens/ChatListV2.tsx', import.meta.url), 'utf8');
   assert.match(s, /useFeature\('flameBadges'\), csOn = useFeature\('addons\.hush\.chatStreak'\)/);
-  assert.match(s, /call<any\[\]>\('GET', `\/addons\/b14\/streaks\?tz=330`\)/);
+  assert.match(s, /call<any\[\]>\('GET', `\/addons\/b14\/streaks\?tz=330&badges=1`\)/);
 });

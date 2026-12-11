@@ -25,7 +25,7 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
   const st = useChat(); const shown = useShown();
   const fbOn = useFeature('flameBadges'), csOn = useFeature('addons.hush.chatStreak'); const badgesOn = fbOn && csOn;   // both hooks every render
   const [flames, setFlames] = useState<{ convId: string; current: number }[] | null>(null);
-  useEffect(() => { setFlames(null); if (badgesOn && online()) call<any[]>('GET', `/addons/b14/streaks?tz=330`).then(setFlames).catch(() => setFlames(null)); }, [badgesOn]);
+  useEffect(() => { setFlames(null); if (badgesOn && online()) call<any[]>('GET', `/addons/b14/streaks?tz=330&badges=1`).then(setFlames).catch(() => setFlames(null)); }, [badgesOn]);
   const [q, setQ] = useState('');
   const rows = st.convs
     .filter(c => shown(c.id) && !c.archived && !c.request)

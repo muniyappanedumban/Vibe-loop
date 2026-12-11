@@ -53,3 +53,14 @@ def test_a_muted_chat_or_an_under_18_gets_no_flame_push(client, riya, on, monkey
         finally:
             r = db.get(M.User, "usr_riya"); r.profile = {**(r.profile or {}), "teen": False, "birthDate": "1995-01-01"}; db.commit()
         assert B.flame_warn(db, now) == 1 and told == ["usr_riya"]  # neither: told once
+
+
+def test_badges_list_is_empty_for_an_under_18(client, riya, on):
+    on("addons.hush.chatStreak")
+    with SessionLocal() as db:
+        r = db.get(M.User, "usr_riya"); r.profile = {**(r.profile or {}), "teen": True, "birthDate": "2012-01-01"}; db.commit()
+    try: assert client.get("/addons/b14/streaks?badges=1", headers=riya).json() == []
+    finally:
+        with SessionLocal() as db:
+            r = db.get(M.User, "usr_riya"); r.profile = {**(r.profile or {}), "teen": False, "birthDate": "1995-01-01"}; db.commit()
+    assert client.get("/addons/b14/streaks?badges=1", headers=riya).status_code == 200
