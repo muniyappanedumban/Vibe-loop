@@ -144,6 +144,8 @@ def test_integration_centre_is_honest(client, riya, admin, on):
     assert client.put("/rji/integrations/vibeloop_dm", headers=riya, json={"on": False}).json()["status"] == "off"
     r = client.put("/admin/rji/integrations/telegram", headers=admin, json={"available": True}); assert r.status_code == 200, r.text      # available, still not configured: no keys
     assert client.put("/rji/integrations/telegram", headers=riya, json={"on": True}).status_code == 409
+    assert client.put("/admin/rji/integrations/vibeloop_dm", headers=admin, json={"available": False}).status_code == 409      # VibeLoop's own rows stay
+    assert client.put("/admin/rji/integrations/telegram", headers=admin, json={"configured": True}).json()["items"][2]["configured"] is False   # nothing here marks one configured
     a = client.get("/admin/rji/integrations", headers=admin).json(); assert "cannot set keys" in a["note"] and len(a["items"]) == 6
     assert client.get("/admin/rji/integrations", headers=riya).status_code in (401, 403)
 

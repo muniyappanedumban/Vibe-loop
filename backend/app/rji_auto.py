@@ -363,11 +363,13 @@ class AdminIntIn(BaseModel): available: bool | None = None; note: str | None = F
 
 @router.get("/admin/rji/integrations")
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
-    return {"items": [{"id": p, "name": PROVIDERS[p], **v} for p, v in admin_integrations(db).items()], "note": "configured becomes true only when a provider's keys are set on the server by the owner; this page cannot set keys."}
+    return {"items": [{"id": p, "name": PROVIDERS[p], **v} for p, v in admin_integrations(db).items()],
+            "note": "Outside providers stay unavailable until the owner approves one and it is wired in code with its keys on the server. This page cannot set keys or mark one configured; VibeLoop's own rows cannot be turned off."}
 
 @router.put("/admin/rji/integrations/{pid}")
 def admin_put(pid: str, b: AdminIntIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
     if pid not in PROVIDERS: raise HTTPException(404, "Unknown integration")
+    if pid.startswith("vibeloop") and b.available is False: raise HTTPException(409, "VibeLoop's own messages and comments stay available; turn the rjiMessaging or rjiSocial switch off instead")
     row = kv_lock(db, NS, "integrations", {}); v = dict(row.value or {}); cur = {**ADMIN_DEFAULT[pid], **(v.get(pid) or {})}
     if b.available is not None: cur["available"] = b.available
     if b.note is not None: cur["note"] = b.note
