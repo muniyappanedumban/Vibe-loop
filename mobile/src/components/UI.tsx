@@ -97,13 +97,13 @@ export function Card({ children, style, dark, onPress, holds }: { holds?: boolea
 
 /** The design's own buttons and chips (the eleven); null = as before. */
 export const ctl = () => controls(design(), { main: C.violet, ink: C.ink, line: C.line, surface: C.surface });
-export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small }: { title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
+export function Btn({ title, onPress, kind = 'prism', icon, disabled, style, small, iconOnly }: { /** R187: the icon alone (narrow headers); the title stays the screen-reader label */ iconOnly?: boolean; title: string; onPress?: () => void; kind?: 'prism' | 'ink' | 'ghost' | 'lime' | 'danger'; icon?: IconName; disabled?: boolean; style?: ViewStyle; small?: boolean }) {
   const h = small ? 42 : 54; const k = ctl();
   const fg = kind === 'ghost' ? C.ink : kind === 'lime' ? C.ink : '#fff';
   const content = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: small ? 14 : 20 }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: h, paddingHorizontal: iconOnly && icon ? 12 : small ? 14 : 20 }}>
       {icon ? <Icon name={icon} size={small ? 16 : 19} color={fg} /> : null}
-      <Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16, letterSpacing: 0 }}><Lx s={title} /></Text>
+      {iconOnly && icon ? null : <Text maxFontSizeMultiplier={1.4} style={{ color: fg, fontWeight: '700', fontSize: small ? 14 : 16, letterSpacing: 0 }}><Lx s={title} /></Text>}
     </View>
   );
   const bg = kind === 'ink' ? C.night : kind === 'ghost' ? C.surface : kind === 'lime' ? C.lime : kind === 'danger' ? C.danger : undefined;
@@ -179,7 +179,7 @@ export function ScoreRing({ score, size = 120, stroke = 12, dark, label = 'Loop 
 
 export function Avatar({ name, hue = 260, size = 36, ring, uri, radius }: { name: string; hue?: number; size?: number; ring?: boolean; uri?: string | null; radius?: number }) {
   const al = avatarLook(design(), size); const rad = radius ?? (al ? al.radius : size / 2); const ringC = al?.ring ?? C.lime;   // R110 (vibeloop4): Saffron squares; null = today. radius: a screen's own shape (R190 Skyline profile)
-  if (uri) return <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}><Image source={{ uri: picture(require('../lib/showUrl').showUrl(uri), size) }} style={{ flex: 1, borderRadius: al ? rad : size, borderWidth: ring ? 2 : 0, borderColor: C.bg }} accessibilityLabel={`${name} photo`} /></View>;
+  if (uri) return <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}><Image source={{ uri: picture(require('../lib/showUrl').showUrl(uri), size) }} style={{ flex: 1, borderRadius: al || radius !== undefined ? rad : size, borderWidth: ring ? 2 : 0, borderColor: C.bg }} accessibilityLabel={`${name} photo`} /></View>;
   return (
     <View style={{ width: size, height: size, borderRadius: rad, padding: ring ? 2 : 0, backgroundColor: ring ? ringC : 'transparent' }}>
       <LinearGradient colors={[hsl(hue, 45, 62), hsl(hue + 30, 40, 46)]} style={{ flex: 1, borderRadius: al || radius !== undefined ? rad : size, alignItems: 'center', justifyContent: 'center', borderWidth: ring ? 2 : 0, borderColor: C.bg }}>

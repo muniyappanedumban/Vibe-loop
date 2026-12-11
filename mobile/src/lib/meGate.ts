@@ -3,7 +3,7 @@
 export const ROUTE_NEEDS = new Map<string, string>([
   ['AccountHub', 'newAuthUI'],
   ...['HushSettings', 'HushProfile', 'HushPrivacy', 'HushBlocked', 'HushNotifications', 'HushChats', 'HushArchive', 'HushCalls', 'HushSecurity', 'HushStorage', 'HushAbout'].map(r => [r, 'hushSettings'] as [string, string]),
-  ['LeadFormFill', 'leadForms'], ['FaceTints', 'faceLenses'], ['BubbleMojiGallery', 'bubbleMojiGallery'], ['Call', 'calls'], ['GroupCall', 'groupCalls'], ['CallLog', 'calls'], ['LiveCamera', 'liveCamera'], ['SnapView', 'snaps'], ['HushCatchUp', 'hushCatchUp'], ['StatusView', 'statuses'], ['MoodSettings', 'statuses'], ['CreateTown', 'towns'], ['VibeControl', 'vibeControl'], ['FollowRequests', 'followRequests'], ['CreatorTeam', 'creatorTeams'], ['DropSeries', 'dropSeries'], ['PublishPreview', 'publishRules'],
+  ['LeadFormFill', 'leadForms'], ['FaceTints', 'faceLenses'], ['BubbleMojiGallery', 'bubbleMojiGallery'], ['Call', 'calls'], ['GroupCall', 'groupCalls'], ['CallLog', 'calls'], ['LiveCamera', 'liveCamera'], ['SnapView', 'snaps'], ['HushCatchUp', 'hushCatchUp'], ['StatusView', 'statuses'], ['MoodSettings', 'statuses'], ['CreateTown', 'towns'], ['VibeControl', 'vibeControl'], ['FollowRequests', 'followRequests'], ['CreatorTeam', 'creatorTeams'], ['DropSeries', 'dropSeries'], ['StickerStore', 'stickerStore'], ['PublishPreview', 'publishRules'],
   ['CashFlow', 'money'], ['Features', 'trendcheck'],   // not in App.tsx's needs(): as the default rows have it
 ]);
 const OPT_IN = new Set(['money', 'trendcheck', 'travelList', 'travelTrips', 'travelGuide']);

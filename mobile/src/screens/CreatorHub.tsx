@@ -1,4 +1,5 @@
 import { t as $t } from '../lib/config';
+import { greeting } from '../lib/delight';
 import { sectionOn } from '../lib/sectionSwitches';
 import { routeFor } from '../lib/pushOpen';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -33,7 +34,7 @@ export default function CreatorHub({ navigation }: any) {
   const [bal, setBal] = useState<number | null>(null);   // the server's ledger, in rupees; hidden until it answers
   useEffect(() => { if (!online()) return; let alive = true; const who = scope(); call<any>('GET', '/me/earnings').then(r => { if (alive && same(who) && typeof r?.available === 'number') setBal(r.available / 100); }).catch(() => {}); return () => { alive = false; }; }, []);
   const hr = new Date().getHours();
-  const greet = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+  const [greetKey, greet] = greeting(hr, Math.floor(Date.now() / 86_400_000), useFeature('delight'));   // M87: varied while features.delight is on
   const quick0: { icon: IconName; label: string; route: string; colors: [string, string] }[] = [
     { icon: 'loops', label: 'New Loop', route: 'NewLoop', colors: ['#5B4CF5', '#4A3CE0'] },
     { icon: 'wand', label: 'Idea Engine', route: 'Copilot', colors: ['#1B2F86', '#0E1838'] },
@@ -57,7 +58,7 @@ export default function CreatorHub({ navigation }: any) {
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <Avatar name={st.user.name} hue={280} size={46} ring />
         <View style={{ flex: 1 }}>
-          <Text style={T.small}>{tr('home.greet', greet)},</Text>
+          <Text style={T.small}>{tr(greetKey, greet)},</Text>
           <Text style={[T.h3, { fontSize: 19 }]}>{st.user.name.split(' ')[0]} </Text>
         </View>
         <IconBtn name="search" label={$t("app.screens.CreatorHub.search", "Search")} onPress={() => navigation.navigate('Search')} />

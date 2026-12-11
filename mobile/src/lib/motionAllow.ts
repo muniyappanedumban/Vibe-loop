@@ -6,8 +6,8 @@ export type Row = { key: string; area: string; default: boolean; upload?: boolea
  *  low-end phones (motion.heavyLowEnd, R190; default OFF). Unknown device class = not low-end = today's answer. */
 export function placeAllowed(r: Row | undefined, cfg: any, key: string, reduced: boolean, picks: MotionPicks = NO_PICKS, lowEnd = false): boolean {
   if (!r || reduced) return false;
-  if (cfg?.motion?.master === false) return false;
-  if (lowEnd && r.heavy && cfg?.motion?.heavyLowEnd !== true) return false;   // R124 (vibeloop5 5fb0019c3): the app-wide kill switch, games included
+  if (cfg?.motion?.master === false) return false;   // R124 (vibeloop5 5fb0019c3): the app-wide kill switch, games included
+  if (lowEnd && r.heavy && cfg?.motion?.heavyLowEnd !== true) return false;   // R190: heavy motion stays still on low-end phones
   const mod = key.startsWith('hush.') ? 'chat' : 'social';
   if (cfg?.theme?.[mod]?.motion?.enabled === false) return false;
   // R114 port (motionRules): admin "reduced" and the person's own choice (only while admin lets people choose). A place moves only at
